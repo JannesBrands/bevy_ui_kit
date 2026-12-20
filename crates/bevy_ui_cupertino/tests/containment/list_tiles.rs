@@ -420,7 +420,7 @@ fn list_tile_without_on_tap_is_plain_and_pointer_cancel_resets() {
             .get::<CupertinoListTileRoot>(tappable)
             .unwrap()
             .tap_pending,
-        "PointerCancel resetted the pending press"
+        "PointerCancel reset the pending press"
     );
     assert_eq!(
         app.world().get::<BackgroundColor>(tappable).unwrap().0,

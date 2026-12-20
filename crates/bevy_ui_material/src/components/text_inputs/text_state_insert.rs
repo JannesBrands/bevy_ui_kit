@@ -144,7 +144,7 @@ impl Md3TextFieldState {
     /// punctuation/capitalization context (the character before
     /// the insertion) can then differ from the headless path, and
     /// edits whose changed run shares characters with its
-    /// neighbours can be mis-attributed the same way. When a
+    /// neighbours can be misattributed the same way. When a
     /// native backend can report its selection/range, hosts should
     /// use that explicit range instead of this string diff; until
     /// then this heuristic is the documented pull-path behaviour.

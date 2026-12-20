@@ -10,9 +10,9 @@
 # exact current non-test code line count (zero slack); they must not grow.
 # Remove an exception once its file is at or below the global limit.
 # No exceptions remain: every module is at or below the global limit.
-# (Die Wave-20-Ratchet-Ausnahme für text_field.rs wurde in WP-23-13
-# obsolet, als das Modul durch die Builder-Auslagerung auf 999 Zeilen
-# fiel; die Ausnahme wurde entfernt.)
+# (The Wave-20 ratchet exception for text_field.rs became obsolete in
+# WP-23-13 when the module dropped to 999 lines after the builder split;
+# the exception was removed.)
 # `xtask` joined `include_roots` after the xtask splits (2026-12-13;
 # counts replicated with the counter's semantics — syn `#[cfg(test)]`
 # stripping plus tokei line classification — and to be verified by

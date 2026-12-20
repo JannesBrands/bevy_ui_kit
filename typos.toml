@@ -39,6 +39,15 @@ rustsec = "rustsec"
 fnd = "fnd"
 # French localization word used by Cupertino tests/demo strings.
 sur = "sur"
+remplacement = "remplacement"
+# Flutter form issue IDs in tests (`FO-01`..`FO-03`).
+fo = "fo"
+# Intentional string-test fixtures (`"ba"`, `"Ba"`, `"BA"`, `"hel"`,
+# `"helo"`, `"hree"`) and icon-codepoint hex escapes ending in `ba`.
+ba = "ba"
+hel = "hel"
+helo = "helo"
+hree = "hree"
 # "PN" from "PNGs" in prose.
 pn = "pn"
 # German UI strings: the gallery mirrors the Flutter reference's German

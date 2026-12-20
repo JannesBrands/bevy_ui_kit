@@ -360,7 +360,7 @@ mod tests {
     #[test]
     fn single_line_remap_counts_graphemes_not_scalars() {
         let old = FormattedTextValue::new(String::new(), 0, None, false);
-        // Grapheme: ["e\u{0301}", "\n", "1"] — Caret vor "1" ist Index 2.
+        // Grapheme: ["e\u{0301}", "\n", "1"] — caret before "1" is index 2.
         let new = FormattedTextValue::new("e\u{0301}\n1".to_owned(), 2, Some(2), false);
         let out = TextInputFormatter::SingleLine.format(&old, &new);
         assert_eq!(out.text, "e\u{0301}1");
