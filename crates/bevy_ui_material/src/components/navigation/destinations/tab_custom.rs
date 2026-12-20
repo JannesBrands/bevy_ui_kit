@@ -1,0 +1,328 @@
+//! Per-tab spawning: the tab slot, its content child (label, icon, or a
+//! host custom entity), and its active-indicator overlay node.
+//!
+//! Extracted from `tabs.rs` (md-nav WP-12) to keep that file under the
+//! workspace LOC limit; the strip builder, state, and drag observers
+//! stay there.
+
+use super::animation::Md3TabIndicatorFill;
+use super::model::{
+    Md3NavigationIndicator, Md3TabsStyle, Md3TabsVariant, TAB_ICON_SIZE_DP,
+    TABS_PRIMARY_INDICATOR_MIN_WIDTH_DP, tab_position_description,
+};
+use super::spawn::{Md3TabVariant, spawn_icon};
+use super::tab_indicator::on_tab_activated;
+use super::tab_layout::tab_label_token;
+use super::tabs::{Md3TabItem, Md3TabLabel, Md3TabSpec};
+use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
+use crate::core::interaction::Md3MouseCursor;
+use crate::core::states::Md3Selected;
+use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeTextColor};
+use crate::foundations::typography::{ThemeTextScaleClamp, ThemeTypography};
+use bevy::color::Color;
+use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::ChildSpawnerCommands;
+use bevy::input_focus::tab_navigation::TabIndex;
+use bevy::picking::Pickable;
+use bevy::picking::hover::PickingInteraction;
+use bevy::text::{FontSize, Justify, LineBreak, TextColor, TextFont, TextLayout};
+use bevy::ui::{
+    AlignItems, BackgroundColor, BorderRadius, FlexDirection, JustifyContent, Node, Overflow,
+    PositionType, UiRect, Val, widget::Text,
+};
+use bevy::ui_widgets::{Button as UiButton, Tab};
+
+/// Spawns one tab and installs its selection observer.
+#[allow(
+    clippy::too_many_lines,
+    reason = "cohesive spawn of the widget subtree and its observers"
+)]
+pub(super) fn spawn_tab(
+    parent: &mut ChildSpawnerCommands<'_>,
+    index: usize,
+    total: usize,
+    spec: &Md3TabSpec,
+    selected: bool,
+    variant: Md3TabsVariant,
+    style: Md3TabsStyle,
+    fixed: bool,
+    min_width_dp: f32,
+    theme: &Md3Theme,
+) -> Entity {
+    let scheme = theme.color_scheme();
+    let label_token = tab_label_token(variant, style, selected);
+    let label_color = scheme.color(label_token);
+    // WP-31/NAV-01: themed per-state label scales win over the
+    // `titleSmall` default.
+    let label_style_token = style.resolved_label_style(selected);
+    let label_size_sp = label_style_token.style().size_sp;
+    let accessible_name = spec.accessible_name(index, total);
+
+    // WP-2 (N-27): the label keeps Flutter's merged `Tab x of y` name
+    // (div5-n2 content-child semantics); the localised position also
+    // rides the description so assistive tech can read position apart
+    // from the label.
+    let mut a11y = Md3A11yMeta::new(Md3A11yRole::Tab)
+        .with_label(accessible_name.clone())
+        .with_description(tab_position_description(&theme.locale, index, total));
+    if selected {
+        a11y = a11y.with_selected();
+    }
+
+    let has_icon = spec.icon_id().is_some();
+    let has_label = spec.label_text().is_some();
+    let has_custom = spec.has_custom();
+    // Flutter's `Tab.build` treats a custom `child` exactly like text
+    // (`tabs.dart:199-214`): icon-plus-child is the 72 dp column with an
+    // icon margin, alone it is a 46 dp tab.
+    let icon_only = has_icon && !has_label && !has_custom;
+    let icon_and_label = has_icon && (has_label || has_custom);
+    // Flutter lays a tab out as an expanded (fixed) or intrinsic-width
+    // (scrollable) slot holding an `InkWell`, inside which the tab
+    // semantics wrap a `Center(widthFactor: 1)` around the padded content
+    // (`tabs.dart` › `Tab.build`, `TabBar` wrapping): the semantics rect is
+    // the shrink-wrapped content width at the full strip height, centred
+    // in its slot, never the slot itself. The crate mirrors that split:
+    // this entity is the slot (native `Tab` widget, layout, indicator
+    // host, activation observer) and its single content child below
+    // carries the tab accessibility meta at the content width. The
+    // indicator is painted by the `TabBar` on top of the strip and never
+    // participates in the tab's layout, so the crate's indicator is an
+    // absolute overlay on the slot too. The content bottom padding
+    // reproduces Flutter's `Padding(bottom: 8)` (text tabs),
+    // `Padding(bottom: 6)` (icon + label), and `Padding(bottom: 4)`
+    // (icon-only) while cancelling the taller Bevy text line boxes so the
+    // glyph rows land on the Flutter pixels.
+    let padding_bottom_dp = if icon_and_label {
+        13.0
+    } else if has_label {
+        11.0
+    } else {
+        7.0
+    };
+
+    let mut tab = parent.spawn((
+        Tab,
+        UiButton,
+        PickingInteraction::default(),
+        Md3TabItem {
+            index,
+            label: accessible_name,
+            icon: spec.icon_id().cloned(),
+            custom: spec.custom_entity(),
+        },
+        Md3TabVariant(variant),
+        TabIndex(0),
+        Md3FocusRing::new(),
+        // Flutter's TabBar resolves `WidgetStateMouseCursor.clickable` for
+        // every tab (`material/tabs.dart:2060-2063`); a themed
+        // `mouseCursor` property (WP-31/NAV-01) wins when set.
+        style
+            .mouse_cursor
+            .map_or_else(Md3MouseCursor::clickable, Md3MouseCursor::from_property),
+        Node {
+            flex_grow: if fixed { 1.0 } else { 0.0 },
+            // A zero flex basis makes every fixed slot take an equal share
+            // of the strip, exactly like Flutter's `Expanded` tabs; a
+            // content-sized basis would let wider labels claim wider
+            // slots and shift every following tab centre.
+            flex_basis: if fixed { Val::Px(0.0) } else { Val::Auto },
+            // Md-nav WP-12 (re-audit NAV-08): fixed `Expanded` slots carry
+            // no minimum (they shrink below 90 dp on narrow strips);
+            // scrollable slots use the resolved builder minimum
+            // (intrinsic `0` unless `min_width_dp` was set).
+            min_width: Val::Px(min_width_dp.max(0.0)),
+            height: Val::Percent(100.0),
+            // `TabBar.labelPadding` (default 16 dp, md-nav WP-12 NAV-10).
+            padding: UiRect::horizontal(Val::Px(style.resolved_label_padding_dp())),
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
+            // WP-7 (N-20): long labels clip at the tab edge, never wrap.
+            overflow: Overflow::clip(),
+            // WP-31/NAV-01: themed splash clipping radius.
+            border_radius: BorderRadius::all(Val::Px(style.resolved_splash_border_radius_dp())),
+            ..Default::default()
+        },
+        BackgroundColor(Color::NONE),
+    ));
+    tab.observe(on_tab_activated);
+    if selected {
+        tab.insert(Md3Selected);
+    }
+    let owner = tab.id();
+
+    // WP-31/NAV-01: themed indicator fill wins over the variant role.
+    let indicator_token = style.resolved_indicator_token(variant);
+    let indicator_color = if selected {
+        scheme.color(indicator_token)
+    } else {
+        Color::NONE
+    };
+    // The content child carries the tab semantics at the shrink-wrapped
+    // content width (full strip height), mirroring Flutter's
+    // `Semantics` around `Center(widthFactor: 1, child: label)`. A
+    // scrollable text tab keeps a content floor derived from an explicit
+    // scrollable `min_width_dp` (the resolved minimum minus the slot's
+    // label padding on each side); with the intrinsic default the floor
+    // is `0`. Clicks pass through to the slot, which owns the native
+    // `Tab` widget and its activation.
+    let content_min_width_dp = if min_width_dp > 0.0 && has_label && !has_icon && !has_custom {
+        2.0f32
+            .mul_add(-style.resolved_label_padding_dp(), min_width_dp)
+            .max(0.0)
+    } else {
+        0.0
+    };
+    tab.with_children(|slot| {
+        let mut content = slot.spawn((
+            a11y,
+            Pickable::IGNORE,
+            Node {
+                height: Val::Percent(100.0),
+                min_width: Val::Px(content_min_width_dp),
+                padding: UiRect::new(Val::ZERO, Val::ZERO, Val::ZERO, Val::Px(padding_bottom_dp)),
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                // The 4 dp icon/label gap collapses in the icon-and-label
+                // layout: the crate's icon glyph box already contributes
+                // leading that Flutter's fixed 24 dp `Icon` box does not.
+                row_gap: Val::Px(if icon_and_label { 0.0 } else { 4.0 }),
+                ..Default::default()
+            },
+        ));
+        content.with_children(|content| {
+            if let Some(icon) = spec.icon_id() {
+                let icon_entity = spawn_icon(
+                    content,
+                    icon,
+                    TAB_ICON_SIZE_DP,
+                    Some(label_token),
+                    label_color,
+                    theme,
+                );
+                if icon_and_label {
+                    // `Tab.iconMargin` bottom (md-nav WP-12, NAV-14): a
+                    // per-tab margin wins over the strip-level value,
+                    // which resolves per variant (primary 2 dp,
+                    // secondary 10 dp by default).
+                    let margin_dp = spec
+                        .explicit_icon_margin_dp()
+                        .unwrap_or_else(|| style.resolved_icon_margin_dp(variant));
+                    content.commands().entity(icon_entity).insert(Node {
+                        margin: UiRect::bottom(Val::Px(margin_dp)),
+                        ..Default::default()
+                    });
+                }
+            }
+
+            if let Some(label) = spec.label_text() {
+                // Flutter's default `TabBar` label style is `titleSmall`
+                // (`w500`). The spawn already took the size from that token but
+                // left `TextFont.weight` at Bevy's `400` default, relying on
+                // `sync_theme_typography_system` to rewrite it a frame later;
+                // carry the token weight from the start so the label is never
+                // painted (or measured) at regular weight. Horizontal centring
+                // needs no change: the tab pads symmetrically (`16 dp` left and
+                // right), centres its column children with
+                // `AlignItems::Center`, and centres the primary indicator at
+                // `left: 50%` minus half its width, so label and indicator share
+                // the tab centre by construction.
+                // WP-7 (N-20): strip-local text scale wins over the theme
+                // scale; the clamp component keeps the typography sync
+                // from regrowing the label at theme scale.
+                let label_scale = style
+                    .text_scale
+                    .filter(|scale| scale.is_finite() && *scale > 0.0)
+                    .unwrap_or_else(|| theme.effective_text_scale());
+                let mut label_node = content.spawn((
+                    Md3TabLabel,
+                    Text::new(label.to_owned()),
+                    TextLayout::new(Justify::Center, LineBreak::NoWrap),
+                    TextFont {
+                        font_size: FontSize::Px(label_size_sp * label_scale),
+                        weight: label_style_token.style().font_weight(),
+                        ..Default::default()
+                    },
+                    TextColor(label_color),
+                    ThemeTextColor::new(label_token),
+                    ThemeTypography::new(label_style_token),
+                ));
+                if style.text_scale.is_some() {
+                    label_node.insert(ThemeTextScaleClamp::new(label_scale, label_scale));
+                }
+            }
+        });
+        // `Tab.child` (md-nav WP-12, NAV-14): reparent the host's custom
+        // entity under the content slot *after* the icon row, preserving
+        // Flutter's column order (icon above child,
+        // `material/tabs.dart:206-214`). A visible text label is never
+        // spawned alongside it (Flutter asserts text/child exclusivity,
+        // `tabs.dart:122-130`); `labeled_custom` labels are a11y-only.
+        if let Some(custom_entity) = spec.custom_entity() {
+            content.add_child(custom_entity);
+        }
+
+        // Flutter paints the primary indicator *behind* the label: with the
+        // default label size it spans the measured label width (24 dp
+        // fallback until the first layout measures it) and carries rounded
+        // top corners; explicit tab size keeps the centred 24 dp bar square
+        // (`material/tabs.dart:1619-1635`, `:2798`). Secondary tabs draw a
+        // full-tab-width 2 dp line inset by the tab's 16 dp content padding
+        // (`UnderlineTabIndicator`). Icon-only tabs draw no indicator at all
+        // (the gallery's `BoxDecoration()`), so no node is spawned.
+        if !icon_only {
+            // WP-7 (N-15) / md-nav WP-1 (NAV-01/02): weight, radius, and
+            // bottom resolve from the strip style and variant.
+            let bottom_dp = style.resolved_indicator_bottom();
+            let weight_dp = style.resolved_indicator_weight(variant);
+            let radius_dp = style.resolved_indicator_radius_dp(variant);
+            // `indicatorPadding` horizontal (md-nav WP-12, NAV-14):
+            // deflates the indicator rect on both sides.
+            let indicator_pad_dp = style.resolved_indicator_padding_x_dp();
+            let indicator_node = match variant {
+                Md3TabsVariant::Primary => {
+                    let width_dp = 2.0f32
+                        .mul_add(-indicator_pad_dp, TABS_PRIMARY_INDICATOR_MIN_WIDTH_DP)
+                        .max(0.0);
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: Val::Percent(50.0),
+                        bottom: Val::Px(bottom_dp),
+                        width: Val::Px(width_dp),
+                        height: Val::Px(weight_dp),
+                        margin: UiRect::left(Val::Px(-width_dp * 0.5)),
+                        border_radius: BorderRadius::px(radius_dp, radius_dp, 0.0, 0.0),
+                        ..Default::default()
+                    }
+                }
+                Md3TabsVariant::Secondary => {
+                    let inset_dp = style.resolved_label_padding_dp() + indicator_pad_dp;
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: Val::Px(inset_dp),
+                        right: Val::Px(inset_dp),
+                        bottom: Val::Px(bottom_dp),
+                        height: Val::Px(weight_dp),
+                        ..Default::default()
+                    }
+                }
+            };
+            let mut indicator = slot.spawn((
+                Md3NavigationIndicator { selected },
+                Md3TabIndicatorFill {
+                    token: indicator_token,
+                },
+                Pickable::IGNORE,
+                indicator_node,
+                BackgroundColor(indicator_color),
+            ));
+            if selected {
+                indicator.insert((ThemeBackgroundColor::new(indicator_token), Md3Selected));
+            }
+        }
+    });
+
+    owner
+}

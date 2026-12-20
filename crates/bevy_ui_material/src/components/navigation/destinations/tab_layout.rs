@@ -1,0 +1,519 @@
+//! Measured tab layout and indicator geometry helpers.
+
+use super::animation::{elastic_accelerate, elastic_decelerate};
+use super::model::{
+    Md3TabIndicatorAnimation, Md3TabIndicatorSize, Md3TabsStyle, Md3TabsVariant, TAB_MIN_WIDTH_DP,
+    TABS_PRIMARY_INDICATOR_MIN_WIDTH_DP,
+};
+use super::tabs::{Md3TabItem, Md3TabLabel};
+use crate::foundations::color::SemanticToken;
+use crate::foundations::theme::ThemeBackgroundColor;
+use crate::{f32_to_usize, usize_to_f32};
+use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::Children;
+use bevy::ecs::system::{Commands, Query};
+use bevy::math::Affine2;
+use bevy::ui::{ComputedNode, Node, UiGlobalTransform, Val};
+
+/// One measured tab rectangle in strip coordinates.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct TabLayoutRect {
+    /// Zero-based tab index.
+    pub(super) index: usize,
+    /// Physical left edge inside the strip (mirrored for RTL).
+    pub(super) left: f32,
+    /// Measured (or unified-fallback) tab width.
+    pub(super) width: f32,
+    /// Measured label text width in dp (`0.0` when unmeasured, WP-7 N-16).
+    pub(super) label_width: f32,
+}
+
+/// Measured layout of every tab in a strip, in physical strip coordinates.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct TabLayout {
+    /// Tab rectangles sorted by index.
+    pub(super) rects: Vec<TabLayoutRect>,
+    /// Total content width the rectangles live in.
+    pub(super) content_width: f32,
+}
+
+impl TabLayout {
+    /// Returns the rect of tab `index`, if present.
+    pub(super) fn rect_for(&self, index: usize) -> Option<&TabLayoutRect> {
+        self.rects.iter().find(|rect| rect.index == index)
+    }
+
+    /// Returns the resting indicator `(left, width)` of tab `index`.
+    ///
+    /// `label_padding_dp` / `indicator_padding_x_dp` are the strip's
+    /// resolved paddings (md-nav WP-12, NAV-14): the label padding
+    /// insets the secondary tab-size line, and the indicator padding
+    /// deflates the resulting rect on both sides like Flutter's
+    /// `indicatorPadding` (`material/tabs.dart:619-629`).
+    pub(super) fn indicator_rect_for(
+        &self,
+        index: usize,
+        variant: Md3TabsVariant,
+        size: Option<Md3TabIndicatorSize>,
+        label_padding_dp: f32,
+        indicator_padding_x_dp: f32,
+    ) -> Option<(f32, f32)> {
+        let rect = self.rect_for(index)?;
+        let width = indicator_width_dp(
+            rect,
+            variant,
+            size,
+            label_padding_dp,
+            indicator_padding_x_dp,
+        );
+        Some(((rect.width - width).mul_add(0.5, rect.left), width))
+    }
+}
+
+/// Returns the resting indicator width for `rect` (WP-7, N-16;
+/// md-nav WP-1, NAV-01).
+///
+/// The effective size follows the variant default when `size` is unset
+/// (primary → label, secondary → tab; Flutter's
+/// `_TabsPrimaryDefaultsM3`/`_TabsSecondaryDefaultsM3` defaults,
+/// `material/tabs.dart:2798` and `:2877`). Label size trims to the
+/// measured label width; only an unmeasured label (`label_width == 0`)
+/// falls back to the tab geometry — the centred 24 dp primary bar or
+/// the tab-minus-32 secondary line. Tab size always uses that fallback
+/// geometry.
+pub(super) const fn indicator_width_dp(
+    rect: &TabLayoutRect,
+    variant: Md3TabsVariant,
+    size: Option<Md3TabIndicatorSize>,
+    label_padding_dp: f32,
+    indicator_padding_x_dp: f32,
+) -> f32 {
+    let tab_width = rect.width;
+    let label_sized = match size {
+        Some(Md3TabIndicatorSize::Label) => true,
+        Some(Md3TabIndicatorSize::Tab) => false,
+        None => matches!(variant, Md3TabsVariant::Primary),
+    };
+    let pad = if indicator_padding_x_dp.is_finite() && indicator_padding_x_dp > 0.0 {
+        indicator_padding_x_dp
+    } else {
+        0.0
+    };
+    let base = if label_sized && rect.label_width > 0.0 {
+        rect.label_width.min(tab_width).max(0.0)
+    } else {
+        match variant {
+            Md3TabsVariant::Primary => tab_width.min(TABS_PRIMARY_INDICATOR_MIN_WIDTH_DP),
+            Md3TabsVariant::Secondary => {
+                let label_pad = if label_padding_dp.is_finite() && label_padding_dp > 0.0 {
+                    label_padding_dp
+                } else {
+                    0.0
+                };
+                2.0f32.mul_add(-label_pad, tab_width).max(0.0)
+            }
+        }
+    };
+    // Flutter deflates the indicator rect by `indicatorPadding` on both
+    // sides (`material/tabs.dart:619-629`; md-nav WP-12, NAV-14).
+    2.0f32.mul_add(-pad, base).max(0.0)
+}
+
+/// Builds the measured tab layout of `strip`.
+///
+/// Left edges come from measured `UiGlobalTransform` offsets relative to the
+/// strip when every tab reports one and the offsets are monotonic in index
+/// order; otherwise they are summed widths in index order. Unmeasured tabs
+/// share one unified fallback between the slide and the scroll: the declared
+/// content width is distributed over them when the host declares one, and
+/// the 90 dp Material minimum otherwise (headless hosts). RTL mirrors the
+/// rectangles inside the content width.
+pub(super) fn build_tab_layout(
+    strip: Entity,
+    children: &Query<&Children>,
+    tab_nodes: &Query<(&Md3TabItem, &ComputedNode)>,
+    globals: &Query<&UiGlobalTransform>,
+    label_nodes: &Query<(Entity, &ComputedNode), bevy::ecs::query::With<Md3TabLabel>>,
+    rtl: bool,
+    content_hint: f32,
+) -> Option<TabLayout> {
+    let strip_global_x = globals
+        .get(strip)
+        .ok()
+        .map(|global| Affine2::from(*global).translation.x);
+    let mut tabs: Vec<(usize, f32, Option<f32>, f32)> = children
+        .get(strip)
+        .ok()?
+        .iter()
+        .copied()
+        .filter_map(|child| {
+            let (item, computed) = tab_nodes.get(child).ok()?;
+            let inverse = computed.inverse_scale_factor;
+            let width = (computed.size() * inverse).x;
+            let global_left = match (strip_global_x, globals.get(child).ok()) {
+                (Some(strip_x), Some(global)) => {
+                    Some((Affine2::from(*global).translation.x - strip_x) * inverse)
+                }
+                _ => None,
+            };
+            // WP-7 (N-16): measured label width via the content child.
+            let mut label_width = 0.0f32;
+            if let Ok(content_children) = children.get(child) {
+                for content in content_children.iter().copied() {
+                    if let Ok(text_children) = children.get(content) {
+                        for text in text_children.iter().copied() {
+                            if let Ok((_, label_computed)) = label_nodes.get(text) {
+                                label_width =
+                                    (label_computed.size() * label_computed.inverse_scale_factor).x;
+                            }
+                        }
+                    }
+                }
+            }
+            Some((item.index, width, global_left, label_width))
+        })
+        .collect();
+    if tabs.is_empty() {
+        return None;
+    }
+    tabs.sort_by_key(|(index, _, _, _)| *index);
+    let measured: f32 = tabs.iter().map(|(_, width, _, _)| width.max(0.0)).sum();
+    let unmeasured = tabs.iter().filter(|(_, width, _, _)| *width <= 0.0).count();
+    let declared = content_hint.max(0.0);
+    let fallback = if unmeasured == 0 {
+        0.0
+    } else if declared > measured {
+        (declared - measured) / usize_to_f32(unmeasured)
+    } else {
+        TAB_MIN_WIDTH_DP
+    };
+    let widths: Vec<f32> = Vec::from_fn(tabs.len(), |index| {
+        if tabs[index].1 > 0.0 {
+            tabs[index].1
+        } else {
+            fallback
+        }
+    });
+    let content_width = if declared > 0.0 {
+        declared
+    } else {
+        widths.iter().sum()
+    };
+    let use_globals = tabs.len() > 1
+        && tabs.iter().all(|(_, _, global, _)| global.is_some())
+        && tabs.windows(2).all(|pair| {
+            let a = pair[0].2.unwrap_or(0.0);
+            let b = pair[1].2.unwrap_or(0.0);
+            if rtl { a > b + 0.01 } else { b > a + 0.01 }
+        });
+    let mut accumulated = 0.0;
+    let rects: Vec<TabLayoutRect> = Vec::from_fn(tabs.len(), |position| {
+        let (index, _, global_left, label_width) = tabs[position];
+        let width = widths[position];
+        let left = if use_globals {
+            global_left.unwrap_or(0.0)
+        } else if rtl {
+            content_width - accumulated - width
+        } else {
+            accumulated
+        };
+        accumulated += width;
+        TabLayoutRect {
+            index,
+            left,
+            width,
+            label_width,
+        }
+    });
+    Some(TabLayout {
+        rects,
+        content_width,
+    })
+}
+
+/// Returns the indicator rect at fractional tab position `value`, lerping
+/// piecewise between the adjacent tabs around it (Flutter's linear effect),
+/// or stretching the edges asymmetrically in elastic mode.
+pub(super) fn indicator_rect_at_value(
+    layout: &TabLayout,
+    value: f32,
+    target: f32,
+    variant: Md3TabsVariant,
+    mode: Md3TabIndicatorAnimation,
+    rtl: bool,
+    size: Option<Md3TabIndicatorSize>,
+    label_padding_dp: f32,
+    indicator_padding_x_dp: f32,
+) -> Option<(f32, f32)> {
+    let min_index = layout.rects.iter().map(|rect| rect.index).min()?;
+    let max_index = layout.rects.iter().map(|rect| rect.index).max()?;
+    if min_index == max_index {
+        return layout.indicator_rect_for(
+            min_index,
+            variant,
+            size,
+            label_padding_dp,
+            indicator_padding_x_dp,
+        );
+    }
+    let value = value.clamp(usize_to_f32(min_index), usize_to_f32(max_index));
+    let forward = target >= value;
+    let (from_index, to_index, fraction) = if forward {
+        let lo = f32_to_usize(value.floor());
+        if lo >= max_index {
+            (max_index, max_index, 0.0)
+        } else {
+            (lo, lo + 1, value - usize_to_f32(lo))
+        }
+    } else {
+        let hi = f32_to_usize(value.ceil());
+        if hi <= min_index {
+            (min_index, min_index, 0.0)
+        } else {
+            (hi, hi - 1, usize_to_f32(hi) - value)
+        }
+    };
+    let (a_left, a_width) = layout.indicator_rect_for(
+        from_index,
+        variant,
+        size,
+        label_padding_dp,
+        indicator_padding_x_dp,
+    )?;
+    let (b_left, b_width) = layout.indicator_rect_for(
+        to_index,
+        variant,
+        size,
+        label_padding_dp,
+        indicator_padding_x_dp,
+    )?;
+    match mode {
+        Md3TabIndicatorAnimation::Linear => {
+            let left = f32::mul_add(b_left - a_left, fraction, a_left);
+            let width = f32::mul_add(b_width - a_width, fraction, a_width);
+            Some((left, width.max(0.0)))
+        }
+        Md3TabIndicatorAnimation::Elastic => {
+            // Increasing indices move right in LTR and left in RTL; the
+            // leading edge accelerates while the trailing edge decelerates
+            // (`tabs.dart:732-762`, indexIsChanging branch).
+            let moving_right = forward != rtl;
+            let (left_fraction, right_fraction) = if moving_right {
+                (elastic_accelerate(fraction), elastic_decelerate(fraction))
+            } else {
+                (elastic_decelerate(fraction), elastic_accelerate(fraction))
+            };
+            let left = f32::mul_add(b_left - a_left, left_fraction, a_left);
+            let a_right = a_left + a_width;
+            let b_right = b_left + b_width;
+            let right = f32::mul_add(b_right - a_right, right_fraction, a_right);
+            Some((left, (right - left).max(0.0)))
+        }
+    }
+}
+
+/// Writes an in-flight indicator rect into `node`.
+pub(super) fn set_tab_indicator_slide_geometry(
+    node: &mut Node,
+    variant: Md3TabsVariant,
+    center: f32,
+    width: f32,
+) {
+    let width = width.max(0.0);
+    node.width = Val::Px(width);
+    node.margin.left = Val::Px(0.0);
+    node.right = Val::Auto;
+    match variant {
+        Md3TabsVariant::Primary => {
+            node.left = Val::Px(center);
+            node.margin.left = Val::Px(-width * 0.5);
+        }
+        Md3TabsVariant::Secondary => {
+            node.left = Val::Px(width.mul_add(-0.5, center));
+        }
+    }
+}
+
+/// Restores the resting indicator geometry of `variant` (WP-7, N-16):
+/// label-size indicators rest at their measured label width when the
+/// host tab `rect` is known.
+pub(super) fn reset_tab_indicator_node(
+    node: &mut Node,
+    variant: Md3TabsVariant,
+    size: Option<Md3TabIndicatorSize>,
+    rect: Option<&TabLayoutRect>,
+    label_padding_dp: f32,
+    indicator_padding_x_dp: f32,
+) {
+    node.margin.left = Val::Px(0.0);
+    node.right = Val::Auto;
+    let label_pad = if label_padding_dp.is_finite() && label_padding_dp > 0.0 {
+        label_padding_dp
+    } else {
+        0.0
+    };
+    let pad = if indicator_padding_x_dp.is_finite() && indicator_padding_x_dp > 0.0 {
+        indicator_padding_x_dp
+    } else {
+        0.0
+    };
+    match variant {
+        Md3TabsVariant::Primary => {
+            node.left = Val::Percent(50.0);
+            let width = rect.map_or_else(
+                || {
+                    2.0f32
+                        .mul_add(-pad, TABS_PRIMARY_INDICATOR_MIN_WIDTH_DP)
+                        .max(0.0)
+                },
+                |rect| indicator_width_dp(rect, variant, size, label_pad, pad),
+            );
+            node.width = Val::Px(width);
+            node.margin.left = Val::Px(-width * 0.5);
+        }
+        Md3TabsVariant::Secondary => {
+            if matches!(size, Some(Md3TabIndicatorSize::Label))
+                && let Some(rect) = rect
+                && rect.label_width > 0.0
+            {
+                let width = indicator_width_dp(rect, variant, size, label_pad, pad);
+                node.left = Val::Px((rect.width - width) * 0.5);
+                node.width = Val::Px(width);
+            } else {
+                node.left = Val::Px(label_pad + pad);
+                node.right = Val::Px(label_pad + pad);
+                node.width = Val::Auto;
+            }
+        }
+    }
+}
+
+/// Resolves the label role of a tab, honouring per-instance overrides.
+pub(super) const fn tab_label_token(
+    variant: Md3TabsVariant,
+    style: Md3TabsStyle,
+    selected: bool,
+) -> SemanticToken {
+    if selected {
+        match style.label_color {
+            Some(token) => token,
+            None => variant.label_token(true),
+        }
+    } else {
+        match style.unselected_label_color {
+            Some(token) => token,
+            None => variant.label_token(false),
+        }
+    }
+}
+
+/// Fingerprint of every input [`build_tab_layout`] reads for `strip`.
+///
+/// The tab advance system caches the built layout per strip and rebuilds
+/// only when this fingerprint moves: tab identities/indices, measured tab
+/// sizes, global translations, the strip's own global offset, the declared
+/// content hint, and the direction flag. Hashing the inputs directly (no
+/// allocation) keeps steady-state frames cache-only while any real layout
+/// change — resize, reorder, direction flip — still rebuilds.
+pub(super) fn tab_layout_fingerprint(
+    strip: Entity,
+    children: &Query<&Children>,
+    tab_nodes: &Query<(&Md3TabItem, &ComputedNode)>,
+    globals: &Query<&UiGlobalTransform>,
+    label_nodes: &Query<(Entity, &ComputedNode), bevy::ecs::query::With<Md3TabLabel>>,
+    rtl: bool,
+    content_hint: f32,
+) -> Option<u64> {
+    const fn mix(hash: &mut u64, value: u64) {
+        *hash ^= value;
+        *hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    mix(&mut hash, strip.to_bits());
+    mix(&mut hash, u64::from(rtl));
+    mix(&mut hash, u64::from(content_hint.to_bits()));
+    let strip_global_x = globals
+        .get(strip)
+        .ok()
+        .map(|global| Affine2::from(*global).translation.x);
+    mix(
+        &mut hash,
+        strip_global_x.map_or(u64::MAX, |value| u64::from(value.to_bits())),
+    );
+    let children = children.get(strip).ok()?;
+    let mut measured = 0_usize;
+    for child in children {
+        let Ok((item, computed)) = tab_nodes.get(*child) else {
+            continue;
+        };
+        measured += 1;
+        mix(&mut hash, child.to_bits());
+        mix(&mut hash, item.index as u64);
+        mix(&mut hash, u64::from(computed.size().x.to_bits()));
+        mix(&mut hash, u64::from(computed.size().y.to_bits()));
+        mix(
+            &mut hash,
+            u64::from(computed.inverse_scale_factor.to_bits()),
+        );
+        let global_x = globals
+            .get(*child)
+            .ok()
+            .map(|global| Affine2::from(*global).translation.x);
+        mix(
+            &mut hash,
+            global_x.map_or(u64::MAX, |value| u64::from(value.to_bits())),
+        );
+    }
+    // WP-7: label sizes feed the layout too (label-size indicators).
+    for (entity, computed) in label_nodes.iter() {
+        mix(&mut hash, entity.to_bits());
+        mix(&mut hash, u64::from(computed.size().x.to_bits()));
+    }
+    (measured > 0).then_some(hash)
+}
+
+/// Centres `selected` inside the viewport given a prebuilt [`TabLayout`].
+///
+/// Flutter only has scroll metrics once the strip is laid out
+/// (`TabBarScrollController.applyContentDimensions`), so the caller passes
+/// the explicit [`Md3ScrollViewport`] extents and the strip's measured
+/// width, and the tab geometry comes from the same unified
+/// [`build_tab_layout`] the indicator slide uses (measured
+/// offsets/widths with the shared unmeasured fallback, mirrored for
+/// RTL) — keeping the value deterministic for hosts (and tests) that
+/// drive the viewport explicitly. Takes a prebuilt layout so
+/// cached-layout callers skip the rebuild.
+pub(super) fn centered_tab_offset_for_layout(
+    layout: &TabLayout,
+    selected: usize,
+    declared_viewport: f32,
+    strip_width: f32,
+) -> Option<f32> {
+    let viewport_width = if declared_viewport > 0.0 {
+        declared_viewport
+    } else {
+        strip_width
+    };
+    if viewport_width <= 0.0 || layout.content_width <= viewport_width {
+        return None;
+    }
+    let rect = layout.rect_for(selected)?;
+    let center = f32::mul_add(rect.width, 0.5, rect.left);
+    Some((center - viewport_width / 2.0).clamp(0.0, layout.content_width - viewport_width))
+}
+
+/// Restores or removes the theme token of a settled tab indicator.
+pub(super) fn sync_tab_indicator_token(
+    commands: &mut Commands,
+    entity: Entity,
+    token: SemanticToken,
+    selected: bool,
+) {
+    if selected {
+        commands
+            .entity(entity)
+            .try_insert(ThemeBackgroundColor::new(token));
+    } else {
+        commands.entity(entity).try_remove::<ThemeBackgroundColor>();
+    }
+}

@@ -1,0 +1,60 @@
+Bundled fonts for bevy_ui_kit (workspace gallery/example assets)
+================================================================
+
+Each binary font in this directory is redistributed under the license
+named below, and the full license text is included next to the binaries.
+Copies of the same texts are also kept in
+crates/bevy_ui_material/assets/fonts/.
+
+Inter-Variable.ttf
+  License:  SIL Open Font License 1.1 (OFL-1.1)
+  Text:     OFL-1.1-Inter.txt
+  Holder:   Copyright (c) 2016 The Inter Project Authors
+            (https://github.com/rsms/inter), per the font's name table
+            and license description ("licensed under the SIL Open Font
+            License, Version 1.1").
+
+NotoSans-Regular.ttf, NotoSans-Medium.ttf, NotoSans-Bold.ttf
+  License:  SIL Open Font License 1.1 (OFL-1.1)
+  Text:     OFL-1.1-NotoSans.txt
+  Holder:   Copyright 2015 Google LLC (per the fonts' name tables,
+            which also state the OFL-1.1 license description).
+            The included text is the canonical OFL-1.1 text as
+            distributed with Noto Sans (The Noto Project Authors).
+
+Roboto-Regular.ttf, Roboto-Medium.ttf, Roboto-Bold.ttf
+  License:  Apache License 2.0
+  Text:     Apache-2.0.txt
+  Holder:   Copyright 2011 Google Inc. (per the fonts' name tables:
+            "Licensed under the Apache License, Version 2.0";
+            upstream: Google's Roboto distribution, e.g. the copy in
+            the Flutter SDK's material fonts).
+
+MaterialSymbolsRounded.ttf
+  License:  Apache License 2.0
+  Text:     Apache-2.0.txt
+  Holder:   Copyright 2026 Google LLC (per the font's name table).
+            Material Symbols and Material Icons are distributed by
+            Google from https://github.com/google/material-design-icons
+            under the Apache License 2.0 (that repository's LICENSE,
+            which covers the symbols/variablefont trees as well as
+            the classic icon fonts).
+
+CupertinoIcons.ttf
+  License:  MIT License (the cupertino_icons package license)
+  Text:     MIT-CupertinoIcons.txt
+  Holder:   Copyright (c) 2016 Vladimir Kharlampidi.
+            The bundled file is byte-identical to assets/CupertinoIcons.ttf
+            in the Flutter packages cupertino_icons package
+            (https://github.com/flutter/packages/tree/main/third_party/packages/cupertino_icons),
+            whose LICENSE file is the MIT text included here. Note
+            this differs from the Flutter framework's own BSD-3-Clause
+            license, a copy of which (BSD-3-Clause-Flutter.txt) is
+            included because other parts of this workspace port
+            Flutter framework code (see the repository-root NOTICE);
+            that BSD-3-Clause license does not govern this font file.
+
+The workspace crates themselves are dual-licensed MIT OR Apache-2.0
+(see LICENSE-MIT / LICENSE-APACHE at the repository root and in each
+publishable crate). The fonts above keep their upstream licenses and
+are not covered by the crates' MIT/Apache-2.0 terms.

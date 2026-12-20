@@ -1,0 +1,228 @@
+//! Common button and icon button samples (MD3-A01, MD3-A02).
+
+use bevy_ui_material::Md3IconId;
+use bevy_ui_material::components::actions::{
+    Md3ButtonShape, Md3ButtonSize, Md3ButtonVariant, Md3CommonButton, Md3IconAlignment,
+    Md3IconButton, Md3IconButtonVariant,
+};
+
+use super::helpers;
+use crate::runtime::SampleContext;
+
+/// MD3-A01: Material 3 common buttons across variants, sizes, shapes, icons,
+/// toggle states, and disabled states.
+pub(super) fn spawn_common_button(cx: &mut SampleContext<'_, '_, '_>) {
+    let page = crate::ui::material_page(
+        cx,
+        "Md3CommonButton",
+        "Filled, tonal, outlined, elevated, and text buttons with expressive sizes, shapes, icons, and toggle states.",
+    );
+    let status = helpers::status(cx, page, "Click a button to see its activation event here.");
+
+    let variants = helpers::section(cx, page, "Variants");
+    let row = helpers::row(cx, variants);
+    for (label, variant) in [
+        ("Filled", Md3ButtonVariant::Filled),
+        ("Tonal", Md3ButtonVariant::Tonal),
+        ("Outlined", Md3ButtonVariant::Outlined),
+        ("Elevated", Md3ButtonVariant::Elevated),
+        ("Text", Md3ButtonVariant::Text),
+    ] {
+        let button = Md3CommonButton::new(label)
+            .variant(variant)
+            .minimum_height_dp(Md3ButtonSize::Baseline.hit_target_dp())
+            .spawn(cx.commands, row, cx.md3_theme);
+        helpers::observe_activate(cx, button, status, label);
+    }
+
+    let sizes = helpers::section(cx, page, "Sizes");
+    let row = helpers::row(cx, sizes);
+    for (label, size) in [
+        ("XS", Md3ButtonSize::Xs),
+        ("S", Md3ButtonSize::Small),
+        ("M", Md3ButtonSize::Medium),
+        ("L", Md3ButtonSize::Large),
+        ("XL", Md3ButtonSize::Xl),
+    ] {
+        let button = Md3CommonButton::new(label)
+            .variant(Md3ButtonVariant::Filled)
+            .size(size)
+            .minimum_height_dp(size.hit_target_dp())
+            .spawn(cx.commands, row, cx.md3_theme);
+        helpers::observe_activate(cx, button, status, label);
+    }
+
+    let shapes = helpers::section(cx, page, "Shapes and icons");
+    let row = helpers::row(cx, shapes);
+    for (label, variant, shape, icon, alignment) in [
+        (
+            "Round",
+            Md3ButtonVariant::Filled,
+            Md3ButtonShape::Round,
+            Md3IconId::Add,
+            Md3IconAlignment::Start,
+        ),
+        (
+            "Square",
+            Md3ButtonVariant::Filled,
+            Md3ButtonShape::Square,
+            Md3IconId::Star,
+            Md3IconAlignment::Start,
+        ),
+        (
+            "Outlined",
+            Md3ButtonVariant::Outlined,
+            Md3ButtonShape::Round,
+            Md3IconId::Edit,
+            Md3IconAlignment::End,
+        ),
+        (
+            "Tonal",
+            Md3ButtonVariant::Tonal,
+            Md3ButtonShape::Square,
+            Md3IconId::Share,
+            Md3IconAlignment::Start,
+        ),
+        (
+            "Elevated",
+            Md3ButtonVariant::Elevated,
+            Md3ButtonShape::Round,
+            Md3IconId::Download,
+            Md3IconAlignment::End,
+        ),
+    ] {
+        let button = Md3CommonButton::new(label)
+            .variant(variant)
+            .shape(shape)
+            .icon(icon)
+            .icon_alignment(alignment)
+            .minimum_height_dp(Md3ButtonSize::Baseline.hit_target_dp())
+            .spawn(cx.commands, row, cx.md3_theme);
+        helpers::observe_activate(cx, button, status, label);
+    }
+
+    let toggles = helpers::section(cx, page, "Toggle and disabled states");
+    let row = helpers::row(cx, toggles);
+    for (label, selected) in [("Star on", true), ("Star off", false)] {
+        let button = Md3CommonButton::new(label)
+            .variant(Md3ButtonVariant::Outlined)
+            .icon(Md3IconId::Star)
+            .toggle(selected)
+            .minimum_height_dp(Md3ButtonSize::Baseline.hit_target_dp())
+            .spawn(cx.commands, row, cx.md3_theme);
+        helpers::observe_toggled(cx, button, status, label);
+    }
+    for (label, variant) in [
+        ("Disabled filled", Md3ButtonVariant::Filled),
+        ("Disabled outlined", Md3ButtonVariant::Outlined),
+    ] {
+        let _button = Md3CommonButton::new(label)
+            .variant(variant)
+            .disabled(true)
+            .minimum_height_dp(Md3ButtonSize::Baseline.hit_target_dp())
+            .spawn(cx.commands, row, cx.md3_theme);
+    }
+}
+
+/// MD3-A02: Material 3 icon buttons across variants, toggle states, sizes,
+/// shapes, and disabled states.
+pub(super) fn spawn_icon_button(cx: &mut SampleContext<'_, '_, '_>) {
+    let page = crate::ui::material_page(
+        cx,
+        "Md3IconButton",
+        "Standard, filled, tonal, and outlined icon buttons with toggle selection, expressive sizes, and round or square shapes.",
+    );
+    let status = helpers::status(cx, page, "Click an icon button to see its event here.");
+
+    let variants = helpers::section(cx, page, "Variants");
+    let row = helpers::row(cx, variants);
+    for (label, icon, variant) in [
+        (
+            "Favourite",
+            Md3IconId::Favorite,
+            Md3IconButtonVariant::Standard,
+        ),
+        ("Add", Md3IconId::Add, Md3IconButtonVariant::Filled),
+        ("Edit", Md3IconId::Edit, Md3IconButtonVariant::Tonal),
+        ("Delete", Md3IconId::Delete, Md3IconButtonVariant::Outlined),
+    ] {
+        let button = Md3IconButton::new(icon)
+            .variant(variant)
+            .size(Md3ButtonSize::Medium)
+            .painted_height_dp(Md3ButtonSize::Medium.hit_target_dp())
+            .painted_width_dp(48.0)
+            .padding_dp(0.0)
+            .label(label)
+            .tooltip(label)
+            .spawn(cx.commands, row, cx.md3_theme);
+        helpers::observe_activate(cx, button, status, label);
+    }
+    let _disabled = Md3IconButton::new(Md3IconId::Favorite)
+        .variant(Md3IconButtonVariant::Outlined)
+        .size(Md3ButtonSize::Medium)
+        .painted_height_dp(Md3ButtonSize::Medium.hit_target_dp())
+        .painted_width_dp(48.0)
+        .padding_dp(0.0)
+        .label("Favourite disabled")
+        .disabled(true)
+        .spawn(cx.commands, row, cx.md3_theme);
+
+    let toggles = helpers::section(cx, page, "Toggle selection");
+    let row = helpers::row(cx, toggles);
+    for (label, variant, selected) in [
+        ("Standard on", Md3IconButtonVariant::Standard, true),
+        ("Standard off", Md3IconButtonVariant::Standard, false),
+        ("Filled on", Md3IconButtonVariant::Filled, true),
+        ("Tonal off", Md3IconButtonVariant::Tonal, false),
+        ("Outlined off", Md3IconButtonVariant::Outlined, false),
+    ] {
+        let button = Md3IconButton::new(Md3IconId::CheckBoxOutlineBlank)
+            .selected_icon(Md3IconId::CheckBox)
+            .variant(variant)
+            .size(Md3ButtonSize::Medium)
+            .painted_height_dp(Md3ButtonSize::Medium.hit_target_dp())
+            .painted_width_dp(48.0)
+            .padding_dp(0.0)
+            .toggle(selected)
+            .label(label)
+            .tooltip(label)
+            .spawn(cx.commands, row, cx.md3_theme);
+        helpers::observe_toggled(cx, button, status, label);
+    }
+
+    let sizes = helpers::section(cx, page, "Sizes and shapes");
+    let row = helpers::row(cx, sizes);
+    for (label, size) in [
+        ("XS", Md3ButtonSize::Xs),
+        ("S", Md3ButtonSize::Small),
+        ("M", Md3ButtonSize::Medium),
+        ("L", Md3ButtonSize::Large),
+        ("XL", Md3ButtonSize::Xl),
+    ] {
+        let button = Md3IconButton::new(Md3IconId::Star)
+            .size(size)
+            .painted_height_dp(size.hit_target_dp())
+            .painted_width_dp(48.0)
+            .padding_dp(0.0)
+            .label(label)
+            .tooltip(label)
+            .spawn(cx.commands, row, cx.md3_theme);
+        helpers::observe_activate(cx, button, status, label);
+    }
+    for (label, shape) in [
+        ("Round", Md3ButtonShape::Round),
+        ("Square", Md3ButtonShape::Square),
+    ] {
+        let button = Md3IconButton::new(Md3IconId::Share)
+            .variant(Md3IconButtonVariant::Filled)
+            .shape(shape)
+            .size(Md3ButtonSize::Medium)
+            .painted_height_dp(Md3ButtonSize::Medium.hit_target_dp())
+            .painted_width_dp(48.0)
+            .padding_dp(0.0)
+            .label(label)
+            .tooltip(label)
+            .spawn(cx.commands, row, cx.md3_theme);
+        helpers::observe_activate(cx, button, status, label);
+    }
+}

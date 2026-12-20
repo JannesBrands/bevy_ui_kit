@@ -1,0 +1,24 @@
+bevy_ui_cupertino — third-party attribution
+============================================
+
+`bevy_ui_cupertino` is dual-licensed under MIT OR Apache-2.0 (see
+LICENSE-MIT and LICENSE-APACHE in this directory). It incorporates
+third-party material whose own licenses govern those parts:
+
+- Flutter (BSD-3-Clause, https://github.com/flutter/flutter): substantial
+  portions of the foundations, actions, containment, feedback, navigation,
+  pickers, selection, text inputs, and related tests are ports,
+  translations, or behavioral mirrors of Flutter's Cupertino library. The
+  Cupertino icon codepoints in `src/foundations/icons.rs` mirror Flutter's
+  `CupertinoIcons` definitions from
+  `packages/flutter/lib/src/cupertino/icons.dart`.
+- `cupertino_icons` (MIT, Copyright (c) 2016 Vladimir Kharlampidi): the
+  optional `CupertinoIcons.ttf` font file hosts may load at runtime comes
+  from the separate Flutter `cupertino_icons` package. This crate bundles
+  no font binary; the MIT notice and license text are reproduced in
+  `THIRD_PARTY_NOTICES.md` for hosts that redistribute the font.
+
+The complete Flutter BSD-3-Clause copyright notice, conditions, and
+disclaimer are in `THIRD_PARTY_NOTICES.md` in this crate. Flutter-derived
+portions remain under BSD-3-Clause; the MIT/Apache-2.0 dual license applies
+to the rest of the crate.

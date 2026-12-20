@@ -1,0 +1,32 @@
+iframe {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--quote-border, #3a3f4b);
+  border-radius: 8px;
+  background: #111318;
+}
+
+/* Interactive demos own a scrollable page; give them a viewport-aware height. */
+iframe[src*="/demo/"] {
+  height: clamp(360px, 64vh, 640px) !important;
+}
+
+@supports (height: 1svh) {
+  iframe[src*="/demo/"] {
+    height: clamp(360px, 64svh, 640px) !important;
+  }
+}
+
+@media (max-width: 720px) {
+  iframe[src*="/demo/"] {
+    height: clamp(360px, 68vh, 600px) !important;
+    height: clamp(360px, 68svh, 600px) !important;
+  }
+}
+
+.sample-notes {
+  border-left: 3px solid var(--quote-border, #3a3f4b);
+  padding: 0.25rem 0 0.25rem 1rem;
+  margin: 1rem 0;
+}

@@ -1,0 +1,21 @@
+[book]
+title = "bevy_ui_kit — Interactive Widget Samples"
+description = "Interactive WASM samples and English guides for bevy_ui_foundation, bevy_ui_material, and bevy_ui_cupertino."
+authors = ["Jannes Brands"]
+language = "en"
+src = "src"
+
+[build]
+build-dir = "book"
+create-missing = false
+
+[output.html]
+additional-css = ["styles/iframe.css"]
+additional-js = ["styles/samples.js"]
+default-theme = "ayu"
+preferred-dark-theme = "ayu"
+git-repository-url = "https://github.com/JannesBrands/bevy_ui_kit"
+edit-url-template = "https://github.com/JannesBrands/bevy_ui_kit/edit/main/docs/src/{path}"
+
+[output.html.search]
+limit-results = 40

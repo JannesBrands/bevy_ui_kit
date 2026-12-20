@@ -1,0 +1,69 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-20
+
+First public release of the unified workspace for Bevy 0.20 and Rust 1.100+
+(edition 2024).
+
+### Added
+
+- Three crates in one Cargo workspace:
+  - `bevy_ui_foundation` — design-system-agnostic UI primitives: fluent
+    layout (`Row`, `Column`, `Stack`, flex/grid/table/flow, …), display
+    and clipping, input/gestures/forms, scrolling and virtual lists/grids,
+    motion (springs, timed animations, Flutter easing curves), reactive ECS
+    bindings, and an accessibility bridge. Register with
+    `UiFoundationPlugin`.
+  - `bevy_ui_material` — Material Design 3 foundations (HCT color schemes
+    and tones, typography, shape, elevation, motion), the full component
+    set (actions, communication, containment, navigation, selection, text
+    inputs), ripple and shape-morph effects, optional `serde` derives, and
+    an optional `default-assets` feature that embeds Roboto and Noto Sans.
+    Register with `Md3Plugin`.
+  - `bevy_ui_cupertino` — Cupertino (Apple Human Interface Guidelines)
+    components, foundations, pickers, navigation, selection, and text
+    inputs built on `bevy_ui_foundation`. Register with `CupertinoPlugin`.
+- Unified `gallery` example and a pointer-replay parity interaction driver
+  in the unpublished `material-design-3-examples` crate.
+- Interactive WebAssembly widget samples plus an English guide for every
+  widget in `docs/`, with one manifest (`samples/manifest.toml`) driving
+  docs, routes, and WASM builds.
+- Vendored Flutter parity reference under `tools/` (`material_ui` 1.12.0,
+  the Flutter gallery, interaction scenarios, and committed object-snapshot
+  baselines) and an `xtask parity-diff` budget gate.
+- Native Rust developer tooling: a 1,000 non-test-LOC limit per source file
+  (`xtask loc-check`), sample manifest/router validation (`xtask
+  samples-check`), and CLI/API consistency checks.
+- Pre-commit hooks (zero-dependency `.githooks` and `pre-commit` framework)
+  and GitHub Actions CI covering formatting, Clippy with warnings denied,
+  tests across feature sets, rustdoc, MSRV, package contents, TOML
+  formatting, spell checking, `cargo-deny`, and `cargo-audit`.
+- `bevy_ui_foundation`'s ICU4X-backed localized date module behind the
+  default-on `date` feature.
+
+### Changed
+
+- Workspace lint policy denies `unsafe_code`, `missing_docs`, unwraps in
+  library sources, and the Clippy `all`/`pedantic`/`nursery`/`cargo`
+  groups, with targeted documented allowances only where required.
+- The foundation layer is shared by both design systems; `bevy_ui_material`
+  and `bevy_ui_cupertino` never depend on each other.
+- Documentation includes compiling crate-level quickstart examples, and
+  docs.rs builds `bevy_ui_material` with `default-assets`.
+
+### Removed
+
+- Pre-release deprecated helpers and obsolete aliases ahead of the first
+  release (deprecated foundation focus/shortcut/form/scrollbar helpers,
+  obsolete MD3 elevation overlay helpers, HCT tone helpers, Cupertino
+  `MONTH_NAMES`, and the unused `unicode-width` dependency).
+
+[Unreleased]: https://github.com/JannesBrands/bevy_ui_kit/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/JannesBrands/bevy_ui_kit/releases/tag/v0.1.0

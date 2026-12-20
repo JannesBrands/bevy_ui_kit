@@ -1,0 +1,23 @@
+{
+  "suite": "cupertino",
+  "scenarios": [
+    {
+      "id": "cupertino-button-tap",
+      "category": "cupertino",
+      "section_title": "Cupertino Buttons",
+      "family": "cupertino",
+      "phases": [
+        {
+          "id": "hover",
+          "action": "hover",
+          "target": { "key": "cupertino.button" }
+        },
+        {
+          "id": "tap",
+          "action": "click",
+          "target": { "key": "cupertino.button" }
+        }
+      ]
+    }
+  ]
+}

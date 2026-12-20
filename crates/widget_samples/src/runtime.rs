@@ -1,0 +1,255 @@
+//! Shared sample runtime: query parsing, Bevy app setup, context, error pages.
+
+use bevy::app::{App, AppExit, PluginGroup};
+use bevy::asset::AssetId;
+use bevy::prelude::*;
+use bevy::text::Font;
+use bevy::window::WindowResolution;
+
+/// Parsed sample host options from the URL query (WASM) or first CLI argument.
+#[derive(Resource, Debug, Clone)]
+pub struct SampleEnv {
+    /// Selected sample route, e.g. `foundation-row`. `None` shows the index.
+    pub sample: Option<String>,
+    /// Requested appearance override (`theme=dark|light`), if any.
+    pub theme: Option<String>,
+    /// Whether reduced motion was requested through the query string.
+    pub reduced_motion: bool,
+}
+
+impl Default for SampleEnv {
+    fn default() -> Self {
+        Self {
+            sample: None,
+            theme: None,
+            reduced_motion: false,
+        }
+    }
+}
+
+/// Borrowed context passed to every sample spawn function.
+pub struct SampleContext<'a, 'w, 's> {
+    /// Command queue for spawning UI into the sample root.
+    pub commands: &'a mut Commands<'w, 's>,
+    /// Root entity of the active sample (a full-viewport node).
+    pub parent: Entity,
+    /// Host options parsed from the URL.
+    pub env: &'a SampleEnv,
+    /// Active Material 3 theme snapshot (material family builds only).
+    #[cfg(feature = "runtime-material")]
+    pub md3_theme: &'a bevy_ui_material::Md3Theme,
+    /// Active Cupertino theme snapshot (cupertino family builds only).
+    #[cfg(feature = "runtime-cupertino")]
+    pub cupertino_theme: &'a bevy_ui_cupertino::CupertinoThemeData,
+}
+
+/// Parses a URL query string such as `?sample=foundation-row&theme=dark`.
+#[must_use]
+pub fn parse_query(query: &str) -> SampleEnv {
+    let mut env = SampleEnv::default();
+    for pair in query.trim_start_matches('?').split('&') {
+        if pair.is_empty() {
+            continue;
+        }
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        let value = value.replace("%2D", "-").replace("%2d", "-");
+        match key {
+            "sample" if !value.is_empty() => env.sample = Some(value),
+            "theme" if !value.is_empty() => env.theme = Some(value.to_lowercase()),
+            "motion" => env.reduced_motion = value != "full",
+            _ => {}
+        }
+    }
+    env
+}
+
+#[cfg(target_arch = "wasm32")]
+fn host_query() -> String {
+    web_sys::window()
+        .and_then(|window| window.location().search().ok())
+        .unwrap_or_default()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn host_query() -> String {
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        if let Some(value) = arg.strip_prefix("--sample=") {
+            return format!("?sample={value}");
+        }
+        if arg == "--sample" {
+            if let Some(value) = args.next() {
+                return format!("?sample={value}");
+            }
+        }
+    }
+    if let Ok(sample) = std::env::var("WIDGET_SAMPLE") {
+        if !sample.is_empty() {
+            return format!("?sample={sample}");
+        }
+    }
+    String::new()
+}
+
+fn host_window() -> Window {
+    Window {
+        title: "bevy_ui_kit — Widget Samples".to_owned(),
+        resolution: WindowResolution::new(960, 640),
+        canvas: Some("#bevy".to_owned()),
+        fit_canvas_to_parent: true,
+        ..default()
+    }
+}
+
+/// Builds and runs the sample app.
+#[must_use]
+pub fn run() -> AppExit {
+    let env = parse_query(&host_query());
+    let mut app = App::new();
+    app.add_plugins(
+        DefaultPlugins
+            .set(WindowPlugin {
+                primary_window: Some(host_window()),
+                ..default()
+            })
+            .set(AssetPlugin {
+                file_path: "assets".to_owned(),
+                ..default()
+            }),
+    )
+    .add_plugins(bevy_ui_foundation::UiFoundationPlugin);
+
+    #[cfg(feature = "runtime-material")]
+    app.add_plugins(bevy_ui_material::Md3Plugin);
+
+    #[cfg(feature = "runtime-cupertino")]
+    app.add_plugins(bevy_ui_cupertino::CupertinoPlugin);
+
+    // Bevy's bundled default font is an ASCII-only Fira Mono subset. Replace
+    // the default asset with the bundled Inter face so Unicode punctuation
+    // (·, —, →, …) and accented text render instead of missing-glyph boxes;
+    // the family font resources installed in `setup` cover icon glyphs too.
+    let _ = app.world_mut().resource_mut::<Assets<Font>>().insert(
+        AssetId::default(),
+        Font::from_bytes(include_bytes!("../../../assets/fonts/Inter-Variable.ttf").to_vec()),
+    );
+
+    app.insert_resource(env.clone()).add_systems(Startup, setup);
+    app.run()
+}
+
+fn setup(
+    mut commands: Commands,
+    asset_server: Res<AssetServer>,
+    mut ui_icons: ResMut<bevy_ui_foundation::UiIconRegistry>,
+    env: Res<SampleEnv>,
+    #[cfg(feature = "runtime-material")] md3: Option<Res<bevy_ui_material::Md3Theme>>,
+    #[cfg(feature = "runtime-cupertino")] cupertino: Option<
+        Res<bevy_ui_cupertino::CupertinoThemeData>,
+    >,
+) {
+    let inter = asset_server.load::<Font>("fonts/Inter-Variable.ttf");
+    ui_icons.set_font(inter.clone());
+
+    #[cfg(feature = "runtime-material")]
+    {
+        let material_icons = asset_server.load::<Font>("fonts/MaterialSymbolsRounded.ttf");
+        commands.insert_resource(bevy_ui_material::Md3TextFontOverride::new(inter.clone()));
+        commands.insert_resource(bevy_ui_material::Md3IconFontOverride::new(material_icons));
+        commands.insert_resource(bevy_ui_material::Md3IconRegistry::with_default_assets());
+        commands.insert_resource(bevy_ui_material::Md3FontRegistry::with_default_assets(
+            &asset_server,
+        ));
+    }
+
+    #[cfg(feature = "runtime-cupertino")]
+    {
+        let cupertino_icons = asset_server.load::<Font>("fonts/CupertinoIcons.ttf");
+        commands.insert_resource(bevy_ui_cupertino::CupertinoIconFontOverride(
+            cupertino_icons,
+        ));
+        commands.insert_resource(
+            bevy_ui_cupertino::CupertinoFontRegistry::new()
+                .with_system_fonts(inter.clone(), inter.clone()),
+        );
+    }
+
+    commands.spawn(Camera2d);
+    let root = commands
+        .spawn(Node {
+            width: Val::Vw(100.0),
+            height: Val::Vh(100.0),
+            flex_direction: FlexDirection::Column,
+            ..default()
+        })
+        .id();
+
+    #[cfg(feature = "runtime-material")]
+    let md3_theme = md3.as_deref();
+    #[cfg(feature = "runtime-cupertino")]
+    let cupertino_theme = cupertino.as_deref();
+
+    #[cfg(feature = "runtime-material")]
+    if md3_theme.is_none() {
+        crate::ui::spawn_message_page(
+            &mut commands,
+            root,
+            "Theme unavailable",
+            "The Material design-system plugin did not initialise `Md3Theme`.",
+        );
+        return;
+    }
+    #[cfg(feature = "runtime-cupertino")]
+    if cupertino_theme.is_none() {
+        crate::ui::spawn_message_page(
+            &mut commands,
+            root,
+            "Theme unavailable",
+            "The Cupertino design-system plugin did not initialise `CupertinoThemeData`.",
+        );
+        return;
+    }
+
+    let Some(sample) = env.sample.as_deref() else {
+        crate::ui::spawn_index_page(&mut commands, root, &env);
+        return;
+    };
+
+    let spawned = {
+        #[cfg(any(feature = "runtime-material", feature = "runtime-cupertino"))]
+        let mut cx = SampleContext {
+            commands: &mut commands,
+            parent: root,
+            env: &env,
+            #[cfg(feature = "runtime-material")]
+            md3_theme: {
+                let Some(theme) = md3_theme else {
+                    return;
+                };
+                theme
+            },
+            #[cfg(feature = "runtime-cupertino")]
+            cupertino_theme: {
+                let Some(theme) = cupertino_theme else {
+                    return;
+                };
+                theme
+            },
+        };
+        #[cfg(not(any(feature = "runtime-material", feature = "runtime-cupertino")))]
+        let mut cx = SampleContext {
+            commands: &mut commands,
+            parent: root,
+            env: &env,
+        };
+        crate::samples::spawn(sample, &mut cx)
+    };
+
+    if !spawned {
+        let title = format!("Unknown sample: {sample}");
+        let body = format!(
+            "No sample with this route is included in this family binary. Open the samples index at /samples/ to find the right family and route."
+        );
+        crate::ui::spawn_message_page(&mut commands, root, &title, &body);
+    }
+}

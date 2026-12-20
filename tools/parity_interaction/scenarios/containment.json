@@ -1,0 +1,1173 @@
+{
+  "schema": "parity_interaction.scenarios/v1",
+  "suite": "containment",
+  "description": "Mouse-driven interaction parity for the Containment gallery: ExpansionTile, BottomSheet (standard and modal scrim), DataTable sorting, Stepper step selection and CarouselView tap/drag snapping. Every phase stores a PNG plus target-relative pixel ROIs; callback probes name the Flutter and Bevy contracts.",
+  "viewport": {
+    "width": 1280,
+    "height": 900,
+    "device_pixel_ratio": 1.0
+  },
+  "reduced_motion": true,
+  "flutter_test_sources": [
+    {
+      "file": "packages/flutter/test/material/expansion_tile_test.dart",
+      "behavior": "Tapping the header expands and a second tap collapses (lines 66-171). Hover paints ThemeData.hoverColor over the collapsed background (lines 708-743). The default transition is 200 ms with Curves.easeIn (lines 1381-1518; lib/src/material/expansion_tile.dart:27, 529-530). A disabled tile cannot toggle (lines 1873-1906)."
+    },
+    {
+      "file": "packages/flutter/test/material/bottom_sheet_test.dart",
+      "behavior": "A downward swipe of 150 px on a 200 px sheet dismisses it (lines 93-131) and modal sheets behave the same (lines 492-530). An outside tap dismisses a modal sheet through the barrier (lines 315-390). Close threshold is 50 % of the sheet height or a 700 px/s fling; exit lasts 200 ms (lib/src/material/bottom_sheet.dart:27-31, 290-325)."
+    },
+    {
+      "file": "packages/flutter/test/material/data_table_test.dart",
+      "behavior": "A sortable header invokes onSort(columnIndex, ascending) (lines 375-398); sortAscending controls the arrow orientation (lines 399-434). Rows without onSelectChanged have a disabled InkWell (lines 1658-1684). The gallery table exposes sortColumnIndex 0 / sortAscending true and row order Cupcake, Eclair, Pudding, Yoghurt."
+    },
+    {
+      "file": "packages/flutter/test/material/stepper_test.dart",
+      "behavior": "Tapping a step header calls onStepTapped(index) (lines 28-49); the content transition uses kThemeAnimationDuration = 200 ms (lines 50-92); a disabled step does not call the callback (lines 213-239). The gallery hides the continue/cancel controls on both sides."
+    },
+    {
+      "file": "packages/flutter/test/material/carousel_test.dart",
+      "behavior": "Tapping a visible item calls onTap(index) (lines 136-168, 1280-1315). A -200 px drag on a 300 px item extent snaps to item 1; smaller drags snap back (lines 378-423). Flinging also advances one item (lines 470-521)."
+    },
+    {
+      "file": "crates/bevy_ui_material/src/components/containment/sheets_carousel.rs",
+      "behavior": "Swipe dismissal uses 50 % of the measured height (120 dp fallback) and emits Md3Dismissed with reason Swipe/OutsideClick. Carousel PointerDrag updates scroll_offset and PointerDragEnd snaps to the nearest item and updates active_index."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "expansion_tile_click_expand_collapse",
+      "section": "Expansion tiles",
+      "scroll_y": 0,
+      "widgets": [
+        "ExpansionTile",
+        "ListTile"
+      ],
+      "description": "The 'Collapsed tile' starts closed. Clicking its 56 dp header expands the two-row body over 200 ms easeIn; clicking again collapses it and restores the original height.",
+      "setup": {
+        "reveal": {
+          "key": "containment-expansion-Collapsed tile"
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the body is collapsed at rest",
+              "probe": "textCount",
+              "text": "Collapsed row one",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "collapsed_tile",
+              "target": {
+                "key": "containment-expansion-Collapsed tile"
+              },
+              "pad": 8,
+              "note": "56 dp header, transparent collapsed background, chevron pointing down"
+            }
+          ]
+        },
+        {
+          "id": "click_expands",
+          "action": "click",
+          "target": {
+            "key": "containment-expansion-Collapsed tile"
+          },
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "ExpansionTile.onExpansionChanged",
+              "args": [
+                true
+              ],
+              "probe": "textCount",
+              "text": "Collapsed row one",
+              "equals": 1,
+              "backend_event": "Activate -> Md3ExpansionChanged { expanded: true }"
+            }
+          ],
+          "rois": [
+            {
+              "id": "expanded_tile",
+              "target": {
+                "key": "containment-expansion-Collapsed tile"
+              },
+              "pad": 8,
+              "note": "two body rows revealed; chevron rotated 0.5 turns; expected size_y delta > 20 dp"
+            }
+          ]
+        },
+        {
+          "id": "click_collapses",
+          "action": "click",
+          "target": {
+            "key": "containment-expansion-Collapsed tile"
+          },
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "ExpansionTile.onExpansionChanged",
+              "args": [
+                false
+              ],
+              "probe": "textCount",
+              "text": "Collapsed row one",
+              "equals": 0,
+              "backend_event": "Activate -> Md3ExpansionChanged { expanded: false }"
+            }
+          ],
+          "rois": [
+            {
+              "id": "collapsed_again",
+              "target": {
+                "key": "containment-expansion-Collapsed tile"
+              },
+              "pad": 8,
+              "note": "height restored to the 56 dp header; chevron back at 0 turns"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "expansion_tile_hover",
+      "section": "Expansion tiles",
+      "scroll_y": 0,
+      "widgets": [
+        "ExpansionTile",
+        "ListTile"
+      ],
+      "description": "Hovering the 'Collapsed tile' header paints the ListTile/InkWell hover layer without expanding it. The default light ThemeData.hoverColor is black at 4 %.",
+      "setup": {
+        "reveal": {
+          "key": "containment-expansion-Collapsed tile"
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0
+        },
+        {
+          "id": "hover_header",
+          "action": "hover",
+          "target": {
+            "key": "containment-expansion-Collapsed tile"
+          },
+          "anchor": {
+            "x": 0.65,
+            "y": 0.5
+          },
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover must not expand the tile",
+              "probe": "textCount",
+              "text": "Collapsed row one",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "header_hover_layer",
+              "target": {
+                "key": "containment-expansion-Collapsed tile"
+              },
+              "pad": 8,
+              "note": "ThemeData.hoverColor = black 4 % over the transparent header",
+              "expect": {
+                "token": "black",
+                "alpha": 0.04,
+                "over": "surfaceContainerLow"
+              }
+            }
+          ]
+        },
+        {
+          "id": "leave_header",
+          "action": "move_away",
+          "settle_ms": 150,
+          "rois": [
+            {
+              "id": "header_after_leave",
+              "target": {
+                "key": "containment-expansion-Collapsed tile"
+              },
+              "pad": 8,
+              "note": "hover layer cleared; expected max_delta_e <= 2 against rest"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "expansion_tile_disabled_noop",
+      "section": "Expansion tiles",
+      "scroll_y": 0,
+      "widgets": [
+        "ExpansionTile"
+      ],
+      "description": "The 'Disabled tile' keeps its 38 % ink and cannot expand. Hover paints no state layer and a click must leave the body absent.",
+      "setup": {
+        "reveal": {
+          "key": "containment-expansion-Disabled tile"
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the disabled body is collapsed",
+              "probe": "textCount",
+              "text": "Disabled row",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "disabled_tile_rest",
+              "target": {
+                "key": "containment-expansion-Disabled tile"
+              },
+              "pad": 8,
+              "note": "title/subtitle at 38 % onSurface; header geometry unchanged"
+            }
+          ]
+        },
+        {
+          "id": "hover_disabled_header",
+          "action": "hover",
+          "target": {
+            "key": "containment-expansion-Disabled tile"
+          },
+          "anchor": {
+            "x": 0.65,
+            "y": 0.5
+          },
+          "duration_ms": 250,
+          "rois": [
+            {
+              "id": "disabled_tile_hover",
+              "target": {
+                "key": "containment-expansion-Disabled tile"
+              },
+              "pad": 8,
+              "note": "no hover state layer on a disabled tile"
+            }
+          ]
+        },
+        {
+          "id": "click_disabled_header",
+          "action": "click",
+          "target": {
+            "key": "containment-expansion-Disabled tile"
+          },
+          "settle_ms": 200,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "the disabled tile never expands",
+              "probe": "textCount",
+              "text": "Disabled row",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "disabled_tile_unchanged",
+              "target": {
+                "key": "containment-expansion-Disabled tile"
+              },
+              "pad": 8,
+              "note": "no press layer and no height change"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bottom_sheet_drag_dismiss",
+      "section": "Bottom sheets",
+      "scroll_y": 0,
+      "widgets": [
+        "BottomSheet"
+      ],
+      "description": "The standard preview is a 100 dp sheet inside a 200 dp stage. Dragging 80 dp down (past the 50 % threshold) dismisses it, shows the 'Open Standard bottom sheet' button and completes onClosing.",
+      "setup": {
+        "reveal": {
+          "key": "containment-bottom-sheet-Standard bottom sheet"
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "one standard bottom sheet is mounted",
+              "probe": "typeCount",
+              "type": "BottomSheet",
+              "within": {
+                "key": "containment-bottom-sheet-Standard bottom sheet"
+              },
+              "greater_than": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "standard_sheet_open",
+              "target": {
+                "key": "containment-bottom-sheet-Standard bottom sheet"
+              },
+              "pad": 8,
+              "note": "100 dp surfaceContainerLow sheet with 28 dp top radius over surfaceContainerHighest"
+            }
+          ]
+        },
+        {
+          "id": "drag_down_80dp",
+          "action": "press_and_move",
+          "target": {
+            "key": "containment-bottom-sheet-Standard bottom sheet"
+          },
+          "start": {
+            "x": 0.5,
+            "y": 0.75
+          },
+          "move_by": {
+            "dx": 0,
+            "dy": 0.4,
+            "space": "target_fraction"
+          },
+          "steps": 10,
+          "duration_ms": 200,
+          "capture_before_release": true,
+          "settle_ms": 400,
+          "expect": [
+            {
+              "callback": "BottomSheet.onClosing",
+              "args": [],
+              "probe": "typeCount",
+              "type": "BottomSheet",
+              "within": {
+                "key": "containment-bottom-sheet-Standard bottom sheet"
+              },
+              "equals": 0,
+              "backend_event": "Md3Dismissed { reason: Swipe }"
+            },
+            {
+              "check": "the gallery offers the reopen button after dismissal",
+              "probe": "textCount",
+              "text": "Open Standard bottom sheet",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "sheet_mid_drag",
+              "target": {
+                "key": "containment-bottom-sheet-Standard bottom sheet"
+              },
+              "pad": 8,
+              "note": "capture_before_release: sheet top moved down ~80 dp and reveals the stage background above it"
+            },
+            {
+              "id": "stage_after_dismiss",
+              "target": {
+                "key": "containment-bottom-sheet-Standard bottom sheet"
+              },
+              "pad": 8,
+              "note": "after the 200 ms exit the bottom half is bare surfaceContainerHighest; expected mean_rgba = surfaceContainerHighest"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bottom_sheet_drag_below_threshold",
+      "section": "Bottom sheets",
+      "scroll_y": 0,
+      "widgets": [
+        "BottomSheet"
+      ],
+      "description": "A 30 dp drag on the 100 dp sheet is below the 50 % close threshold. The sheet must animate back to rest and onClosing must not fire.",
+      "setup": {
+        "reveal": {
+          "key": "containment-bottom-sheet-Standard bottom sheet"
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0
+        },
+        {
+          "id": "drag_down_30dp",
+          "action": "press_and_move",
+          "target": {
+            "key": "containment-bottom-sheet-Standard bottom sheet"
+          },
+          "start": {
+            "x": 0.5,
+            "y": 0.75
+          },
+          "move_by": {
+            "dx": 0,
+            "dy": 0.15,
+            "space": "target_fraction"
+          },
+          "steps": 10,
+          "duration_ms": 260,
+          "capture_before_release": true,
+          "settle_ms": 350,
+          "expect": [
+            {
+              "check": "the sheet is still mounted after the short drag",
+              "probe": "typeCount",
+              "type": "BottomSheet",
+              "within": {
+                "key": "containment-bottom-sheet-Standard bottom sheet"
+              },
+              "greater_than": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "sheet_settled_back",
+              "target": {
+                "key": "containment-bottom-sheet-Standard bottom sheet"
+              },
+              "pad": 8,
+              "note": "sheet top returns to the 100 dp docked position; expected max_delta_e <= 2 against rest"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bottom_sheet_scrim_click_dismiss",
+      "section": "Bottom sheets",
+      "scroll_y": 0,
+      "widgets": [
+        "BottomSheet",
+        "ModalBarrier"
+      ],
+      "description": "The modal preview paints a 15.8 % scrim over the stage. Clicking above the sheet dismisses it through the barrier and leaves the bare stage plus the reopen button.",
+      "setup": {
+        "reveal": {
+          "key": "containment-bottom-sheet-Modal bottom sheet"
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the modal sheet and its scrim are mounted",
+              "probe": "typeCount",
+              "type": "BottomSheet",
+              "within": {
+                "key": "containment-bottom-sheet-Modal bottom sheet"
+              },
+              "greater_than": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "modal_sheet_and_scrim",
+              "target": {
+                "key": "containment-bottom-sheet-Modal bottom sheet"
+              },
+              "pad": 8,
+              "note": "upper stage tinted by scrim at 15.8 % black; lower half is the sheet"
+            }
+          ]
+        },
+        {
+          "id": "click_scrim_above_sheet",
+          "action": "click",
+          "target": {
+            "key": "containment-bottom-sheet-Modal bottom sheet"
+          },
+          "anchor": {
+            "x": 0.5,
+            "y": 0.08
+          },
+          "settle_ms": 400,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "BottomSheet.onClosing",
+              "args": [],
+              "probe": "typeCount",
+              "type": "BottomSheet",
+              "within": {
+                "key": "containment-bottom-sheet-Modal bottom sheet"
+              },
+              "equals": 0,
+              "backend_event": "Md3Dismissed { reason: OutsideClick }"
+            },
+            {
+              "check": "the modal reopen button appears",
+              "probe": "textCount",
+              "text": "Open Modal bottom sheet",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "modal_stage_after_dismiss",
+              "target": {
+                "key": "containment-bottom-sheet-Modal bottom sheet"
+              },
+              "pad": 8,
+              "note": "scrim and sheet removed; expected mean_rgba = surfaceContainerHighest over the whole stage"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "data_table_header_click_sorts",
+      "section": "Data table",
+      "scroll_y": 0,
+      "widgets": [
+        "DataTable",
+        "DataColumn"
+      ],
+      "description": "The table starts sorted by Dish ascending. Clicking the Calories header calls onSort(1, true), sorts numerically to Yoghurt, Pudding, Eclair, Cupcake and moves the ascending glyph to Calories.",
+      "setup": {
+        "reveal": {
+          "key": "containment-data-table"
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "Dish is the initial sort column",
+              "probe": "property",
+              "target": {
+                "key": "containment-data-table"
+              },
+              "property": "sortColumnIndex",
+              "equals": 0
+            },
+            {
+              "check": "the initial sort is ascending",
+              "probe": "property",
+              "target": {
+                "key": "containment-data-table"
+              },
+              "property": "sortAscending",
+              "equals": true
+            }
+          ],
+          "rois": [
+            {
+              "id": "data_table_initial",
+              "target": {
+                "key": "containment-data-table"
+              },
+              "pad": 6,
+              "note": "Dish has the '▲' suffix; Yoghurt row carries the 8 % primary selected tint"
+            }
+          ]
+        },
+        {
+          "id": "click_calories_header",
+          "action": "click",
+          "target": {
+            "text": "Calories",
+            "within": {
+              "key": "containment-data-table"
+            }
+          },
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "DataTable.onSort",
+              "args": [
+                1,
+                true
+              ],
+              "probe": "property",
+              "target": {
+                "key": "containment-data-table"
+              },
+              "property": "sortColumnIndex",
+              "equals": 1,
+              "backend_event": "Activate -> Md3DataTableState.sort_column = 1"
+            },
+            {
+              "check": "the new sort stays ascending",
+              "probe": "property",
+              "target": {
+                "key": "containment-data-table"
+              },
+              "property": "sortAscending",
+              "equals": true
+            }
+          ],
+          "rois": [
+            {
+              "id": "calories_sorted_glyph",
+              "target": {
+                "text": "Calories",
+                "within": {
+                  "key": "containment-data-table"
+                }
+              },
+              "pad": 8,
+              "note": "10 dp '▲' suffix appears after Calories; Dish loses its glyph"
+            },
+            {
+              "id": "data_table_reordered",
+              "target": {
+                "key": "containment-data-table"
+              },
+              "pad": 6,
+              "note": "numeric order becomes Yoghurt 159, Pudding 237, Eclair 262, Cupcake 305"
+            }
+          ]
+        }
+      ],
+      "notes": [
+        "The Bevy gallery currently renders only the static .sort(0, true) state. The required backend contract is a clickable heading that updates Md3DataTableState.sort_column/sort_ascending and re-sorts with the existing numeric/text comparator."
+      ]
+    },
+    {
+      "id": "data_table_row_click_noop",
+      "section": "Data table",
+      "scroll_y": 0,
+      "widgets": [
+        "DataTable",
+        "DataRow"
+      ],
+      "description": "The gallery rows have no onSelectChanged, so their InkWell is disabled. Clicking the Eclair row must not select it or paint a press layer.",
+      "setup": {
+        "reveal": {
+          "key": "containment-data-table"
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "Eclair is visible before the click",
+              "probe": "textCount",
+              "text": "Eclair",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "eclair_row_rest",
+              "target": {
+                "text": "Eclair",
+                "within": {
+                  "key": "containment-data-table"
+                }
+              },
+              "pad": 6,
+              "note": "unselected row; only Yoghurt carries the selected tint"
+            }
+          ]
+        },
+        {
+          "id": "click_eclair_row",
+          "action": "click",
+          "target": {
+            "text": "Eclair",
+            "within": {
+              "key": "containment-data-table"
+            }
+          },
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "the row stays unselected",
+              "probe": "textCount",
+              "text": "Eclair",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "eclair_row_after_click",
+              "target": {
+                "text": "Eclair",
+                "within": {
+                  "key": "containment-data-table"
+                }
+              },
+              "pad": 6,
+              "note": "no pressed/selected overlay; expected max_delta_e <= 1.5"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stepper_step_click_activates",
+      "section": "Stepper",
+      "scroll_y": 0,
+      "widgets": [
+        "Stepper",
+        "Step"
+      ],
+      "description": "The vertical stepper starts on Editing (index 1). Tapping Complete moves currentStep to 2 and swaps the visible content; tapping the disabled step is ignored.",
+      "setup": {
+        "reveal": {
+          "key": "containment-stepper-vertical"
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the editing step is active",
+              "probe": "property",
+              "target": {
+                "key": "containment-stepper-vertical"
+              },
+              "property": "currentStep",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "vertical_stepper_initial",
+              "target": {
+                "key": "containment-stepper-vertical"
+              },
+              "pad": 8,
+              "note": "Editing marker primary with edit glyph; active connector primary; Complete grey"
+            }
+          ]
+        },
+        {
+          "id": "click_complete_header",
+          "action": "click",
+          "target": {
+            "text": "Complete",
+            "within": {
+              "key": "containment-stepper-vertical"
+            }
+          },
+          "settle_ms": 300,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "Stepper.onStepTapped",
+              "args": [
+                2
+              ],
+              "probe": "property",
+              "target": {
+                "key": "containment-stepper-vertical"
+              },
+              "property": "currentStep",
+              "equals": 2,
+              "backend_event": "Activate -> Md3StepperState.current_step = 2"
+            }
+          ],
+          "rois": [
+            {
+              "id": "complete_step_active",
+              "target": {
+                "key": "containment-stepper-vertical"
+              },
+              "pad": 8,
+              "note": "Complete title now primary; Editing returns to onSurface; visible content becomes 'Complete step content'"
+            }
+          ]
+        },
+        {
+          "id": "click_disabled_header",
+          "action": "click",
+          "target": {
+            "text": "Disabled",
+            "within": {
+              "key": "containment-stepper-vertical"
+            }
+          },
+          "settle_ms": 200,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "the disabled step does not move the stepper",
+              "probe": "property",
+              "target": {
+                "key": "containment-stepper-vertical"
+              },
+              "property": "currentStep",
+              "equals": 2
+            }
+          ],
+          "rois": [
+            {
+              "id": "stepper_after_disabled_click",
+              "target": {
+                "key": "containment-stepper-vertical"
+              },
+              "pad": 8,
+              "note": "no selection or content change"
+            }
+          ]
+        }
+      ],
+      "notes": [
+        "The Bevy gallery spawns Md3Stepper without click observers. The required contract is Activate on each enabled header followed by Md3StepperState::go_to(index). Both galleries deliberately pass an empty controlsBuilder."
+      ]
+    },
+    {
+      "id": "carousel_click_pages",
+      "section": "Carousel",
+      "scroll_y": 0,
+      "widgets": [
+        "CarouselView"
+      ],
+      "description": "The multi-browse carousel starts on item 0 and shows 2.5 items. Clicking the second visible item calls onTap(1) and animates item 1 to the leading edge over 250 ms.",
+      "setup": {
+        "reveal": {
+          "key": "containment-carousel-Multi-browse"
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "rois": [
+            {
+              "id": "multi_browse_rest",
+              "target": {
+                "key": "containment-carousel-Multi-browse"
+              },
+              "pad": 4,
+              "note": "item 0 leading; itemExtent = 0.4 * viewport + 8 dp gap; all items surfaceContainerHigh"
+            }
+          ]
+        },
+        {
+          "id": "click_second_item",
+          "action": "click",
+          "target": {
+            "key": "containment-carousel-Multi-browse"
+          },
+          "anchor": {
+            "x": 0.6,
+            "y": 0.5
+          },
+          "settle_ms": 400,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "CarouselView.onTap",
+              "args": [
+                1
+              ],
+              "probe": "property",
+              "target": {
+                "key": "containment-carousel-Multi-browse"
+              },
+              "property": "itemSnapping",
+              "equals": true,
+              "backend_event": "Activate -> Md3CarouselState.active_index = 1"
+            }
+          ],
+          "rois": [
+            {
+              "id": "carousel_paged_one_item",
+              "target": {
+                "key": "containment-carousel-Multi-browse"
+              },
+              "pad": 4,
+              "note": "content shifted left by one itemExtent (0.4 * width + 8); expected shift_x_px = -0.4 * width - 8"
+            }
+          ]
+        }
+      ],
+      "notes": [
+        "The Rust carousel sets active_index/scroll_offset immediately on Activate, while Flutter animates with animateToItem over 250 ms. The after-settle ROI is the parity target."
+      ]
+    },
+    {
+      "id": "carousel_drag_snaps",
+      "section": "Carousel",
+      "scroll_y": 0,
+      "widgets": [
+        "CarouselView"
+      ],
+      "description": "Dragging the multi-browse carousel left by a quarter viewport snaps to item 1; dragging right by the same amount snaps back to item 0.",
+      "setup": {
+        "reveal": {
+          "key": "containment-carousel-Multi-browse"
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0
+        },
+        {
+          "id": "drag_left_quarter",
+          "action": "press_and_move",
+          "target": {
+            "key": "containment-carousel-Multi-browse"
+          },
+          "start": {
+            "x": 0.6,
+            "y": 0.5
+          },
+          "move_by": {
+            "dx": -0.25,
+            "dy": 0,
+            "space": "target_fraction"
+          },
+          "steps": 12,
+          "duration_ms": 250,
+          "capture_before_release": true,
+          "settle_ms": 400,
+          "expect": [
+            {
+              "callback": "CarouselView.onIndexChanged",
+              "args": [
+                1
+              ],
+              "probe": "property",
+              "target": {
+                "key": "containment-carousel-Multi-browse"
+              },
+              "property": "itemSnapping",
+              "equals": true,
+              "backend_event": "PointerDragEnd -> Md3CarouselState.snap_to_nearest -> active_index = 1"
+            }
+          ],
+          "rois": [
+            {
+              "id": "carousel_snapped_next",
+              "target": {
+                "key": "containment-carousel-Multi-browse"
+              },
+              "pad": 4,
+              "note": "item 1 leading; expected shift_x_px = -(0.4 * width + 8)"
+            }
+          ]
+        },
+        {
+          "id": "drag_right_quarter",
+          "action": "press_and_move",
+          "target": {
+            "key": "containment-carousel-Multi-browse"
+          },
+          "start": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "move_by": {
+            "dx": 0.25,
+            "dy": 0,
+            "space": "target_fraction"
+          },
+          "steps": 12,
+          "duration_ms": 250,
+          "capture_before_release": true,
+          "settle_ms": 400,
+          "expect": [
+            {
+              "callback": "CarouselView.onIndexChanged",
+              "args": [
+                0
+              ],
+              "probe": "property",
+              "target": {
+                "key": "containment-carousel-Multi-browse"
+              },
+              "property": "itemSnapping",
+              "equals": true,
+              "backend_event": "PointerDragEnd -> active_index = 0"
+            }
+          ],
+          "rois": [
+            {
+              "id": "carousel_snapped_back",
+              "target": {
+                "key": "containment-carousel-Multi-browse"
+              },
+              "pad": 4,
+              "note": "item 0 leading again; expected shift_x_px -2..2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bottom_sheet_open_mid_slide",
+      "section": "Bottom sheets",
+      "scroll_y": 0,
+      "reduced_motion": false,
+      "widgets": [
+        "BottomSheet"
+      ],
+      "description": "Timed midpoint capture of the sheet entry slide: dismiss the standard preview by dragging it out, reopen it with the stage button, and capture at 125 ms of the 250 ms forward(from: 0) entry slide on both backends.",
+      "setup": {
+        "reveal": {
+          "key": "containment-bottom-sheet-Standard bottom sheet"
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "one standard bottom sheet is mounted",
+              "probe": "typeCount",
+              "type": "BottomSheet",
+              "within": {
+                "key": "containment-bottom-sheet-Standard bottom sheet"
+              },
+              "greater_than": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "standard_sheet_open",
+              "target": {
+                "key": "containment-bottom-sheet-Standard bottom sheet"
+              },
+              "pad": 8,
+              "note": "100 dp sheet docked in the stage"
+            }
+          ]
+        },
+        {
+          "id": "drag_down_dismiss",
+          "action": "press_and_move",
+          "target": {
+            "key": "containment-bottom-sheet-Standard bottom sheet"
+          },
+          "start": {
+            "x": 0.5,
+            "y": 0.75
+          },
+          "move_by": {
+            "dx": 0,
+            "dy": 0.4,
+            "space": "target_fraction"
+          },
+          "steps": 10,
+          "duration_ms": 200,
+          "capture_before_release": true,
+          "settle_ms": 400,
+          "expect": [
+            {
+              "callback": "BottomSheet.onClosing",
+              "args": [],
+              "probe": "typeCount",
+              "type": "BottomSheet",
+              "within": {
+                "key": "containment-bottom-sheet-Standard bottom sheet"
+              },
+              "equals": 0,
+              "backend_event": "Md3Dismissed { reason: Swipe }"
+            },
+            {
+              "check": "the gallery offers the reopen button after dismissal",
+              "probe": "textCount",
+              "text": "Open Standard bottom sheet",
+              "equals": 1
+            }
+          ]
+        },
+        {
+          "id": "click_open_mid_slide",
+          "action": "click",
+          "timed": true,
+          "target": {
+            "text": "Open Standard bottom sheet"
+          },
+          "settle_ms": 125,
+          "expect": [
+            {
+              "check": "the sheet remounts immediately on open",
+              "probe": "typeCount",
+              "type": "BottomSheet",
+              "within": {
+                "key": "containment-bottom-sheet-Standard bottom sheet"
+              },
+              "greater_than": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "standard_sheet_mid_entry",
+              "target": {
+                "key": "containment-bottom-sheet-Standard bottom sheet"
+              },
+              "pad": 8,
+              "note": "sheet halfway through its 250 ms entry slide at 125 ms"
+            }
+          ]
+        },
+        {
+          "id": "wait_settled",
+          "action": "wait",
+          "duration_ms": 200,
+          "expect": [
+            {
+              "check": "the sheet is docked after the entry slide",
+              "probe": "typeCount",
+              "type": "BottomSheet",
+              "within": {
+                "key": "containment-bottom-sheet-Standard bottom sheet"
+              },
+              "greater_than": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "standard_sheet_open_settled",
+              "target": {
+                "key": "containment-bottom-sheet-Standard bottom sheet"
+              },
+              "pad": 8,
+              "note": "100 dp sheet fully docked after the 250 ms entry"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

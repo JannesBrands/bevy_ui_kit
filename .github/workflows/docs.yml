@@ -1,0 +1,243 @@
+name: Docs + Widget Samples
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  # Let an in-flight deploy finish even if another commit lands while the
+  # fat/thin LTO sample builds are still running.
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build-docs:
+    name: docs (rustdoc + mdBook)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 1.100
+        with:
+          toolchain: "1.100"
+
+      - name: Install Bevy Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev \
+            libudev-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libx11-dev \
+            libxcb1-dev \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libdrm-dev \
+            libgbm-dev \
+            libegl1-mesa-dev
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+
+      - name: Build rustdoc
+        # The library crates carry pre-existing intra-doc warnings in untouched
+        # modules; keep them non-fatal so the docs deployment stays green.
+        # `widget_samples` itself is clean under `RUSTDOCFLAGS=-D warnings`.
+        run: cargo doc --workspace --no-deps
+
+      - name: Install mdBook
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/mdbook.tar.gz" \
+            https://github.com/rust-lang/mdBook/releases/download/v0.5.4/mdbook-v0.5.4-x86_64-unknown-linux-gnu.tar.gz
+          echo "3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7  $RUNNER_TEMP/mdbook.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/mdbook.tar.gz" -C "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Build mdBook
+        run: mdbook build docs
+
+      - name: Stage license files for the docs site
+        run: |
+          mkdir -p docs/book/licenses/fonts
+          cp LICENSE-MIT LICENSE-APACHE NOTICE docs/book/licenses/
+          cp crates/bevy_ui_foundation/THIRD_PARTY_NOTICES.md \
+            docs/book/licenses/THIRD_PARTY_NOTICES.bevy_ui_foundation.md
+          cp crates/bevy_ui_cupertino/THIRD_PARTY_NOTICES.md \
+            docs/book/licenses/THIRD_PARTY_NOTICES.bevy_ui_cupertino.md
+          cp crates/bevy_ui_material/THIRD_PARTY_NOTICES.md \
+            docs/book/licenses/THIRD_PARTY_NOTICES.bevy_ui_material.md
+          cp assets/fonts/LICENSE.txt \
+            assets/fonts/OFL-1.1-Inter.txt \
+            assets/fonts/OFL-1.1-NotoSans.txt \
+            assets/fonts/Apache-2.0.txt \
+            assets/fonts/MIT-CupertinoIcons.txt \
+            assets/fonts/BSD-3-Clause-Flutter.txt \
+            docs/book/licenses/fonts/
+
+      - name: Check sample manifest / docs / routes
+        run: |
+          cargo run --quiet -p xtask -- samples-check || {
+            echo "::warning::samples-check reported missing samples; deploy continues while coverage is in progress"
+            cargo run --quiet -p xtask -- samples-check --list-missing
+            false
+          }
+
+      - name: Upload rustdoc artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: api
+          path: target/doc
+
+      - name: Upload samples docs artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: samples-docs
+          path: docs/book
+
+  build-samples:
+    name: samples (${{ matrix.family }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [foundation, material, cupertino]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 1.100
+        with:
+          toolchain: "1.100"
+
+      # `rust-toolchain.toml` pins the active toolchain name, so install the
+      # target explicitly for the toolchain Cargo will actually invoke.
+      - name: Add wasm32 target
+        run: |
+          rustup target add wasm32-unknown-unknown
+          rustup target list --installed
+
+      - name: Install Bevy Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev \
+            libudev-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libx11-dev \
+            libxcb1-dev \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libdrm-dev \
+            libgbm-dev \
+            libegl1-mesa-dev
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+        with:
+          key: wasm-${{ matrix.family }}
+
+      - name: Install Trunk
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/trunk.tar.gz" \
+            https://github.com/trunk-rs/trunk/releases/download/v0.22.2/trunk-x86_64-unknown-linux-gnu.tar.gz
+          echo "26fca8a9952e46cd7d8b8b9a2e2c1786c090fc14b8e10b6678ab4d0f9f1a385f  $RUNNER_TEMP/trunk.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/trunk.tar.gz" -C "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Build WASM family binary
+        run: |
+          cargo run --quiet -p xtask -- samples-build \
+            --family "${{ matrix.family }}" \
+            --release \
+            --public-url "/${{ github.event.repository.name }}/demo/${{ matrix.family }}/" \
+            --dist "$GITHUB_WORKSPACE/dist/demo/${{ matrix.family }}"
+
+      - name: Upload family demo artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: demo-${{ matrix.family }}
+          path: dist/demo/${{ matrix.family }}
+
+  deploy:
+    name: deploy GitHub Pages
+    needs: [build-docs, build-samples]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download rustdoc artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: api
+          path: _site/api
+
+      - name: Download samples docs artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: samples-docs
+          path: _site/samples
+
+      - name: Download foundation demo artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: demo-foundation
+          path: _site/demo/foundation
+
+      - name: Download material demo artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: demo-material
+          path: _site/demo/material
+
+      - name: Download cupertino demo artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: demo-cupertino
+          path: _site/demo/cupertino
+
+      - name: Assemble Pages site
+        run: |
+          cat > _site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+            <head>
+              <meta charset="utf-8" />
+              <meta http-equiv="refresh" content="0; url=samples/index.html" />
+              <title>bevy_ui_kit — Interactive Widget Samples</title>
+            </head>
+            <body>
+              <a href="samples/index.html">Open the widget samples</a>
+            </body>
+          </html>
+          HTML
+          touch _site/.nojekyll
+          find _site -maxdepth 3 -type d | sort
+
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

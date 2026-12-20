@@ -1,0 +1,35 @@
+# Maximum allowed failing parity-diff mismatches per suite, enforced by
+# `cargo run --quiet -p xtask -- parity-diff <left-dir> <right-dir>
+# --budget parity-budget.toml` (see the `xtask/src/parity_diff` module docs).
+# Counts are failing mismatches only: `kind` mismatches are excluded
+# unless `--strict-kind` is passed, and under `--keyed-only` the budget
+# applies to the keyed-only counts instead of the default counts.
+# `total` caps the sum over all suites; it is not a suite name.
+# A suite encountered by a run but absent here fails the check: the
+# ratchet must be explicit about every suite.
+# Ratchet semantics: only ever lower these numbers. CI fails on any
+# increase, so regenerate this file only to record a decrease, with
+# `parity-diff ... --write-budget parity-budget.toml`.
+actions = 336
+base_primitives = 827
+communication_text = 413
+containment = 144
+cupertino = 715
+navigation = 568
+selection = 356
+total = 3359
+# Quarterly reduction targets (documentation only — the numbers above
+# stay authoritative until a --write-budget regeneration records a
+# decrease; targets are per-suite ceilings to land by quarter end):
+#   2027-Q1: actions 300, base_primitives 750, communication_text 375,
+#            containment 130, cupertino 650, navigation 515,
+#            selection 320, total 3040
+#   2027-Q2: actions 270, base_primitives 675, communication_text 340,
+#            containment 115, cupertino 585, navigation 465,
+#            selection 290, total 2740
+#   2027-Q3: actions 240, base_primitives 610, communication_text 305,
+#            containment 105, cupertino 525, navigation 420,
+#            selection 260, total 2465
+#   2027-Q4: actions 215, base_primitives 550, communication_text 275,
+#            containment 95, cupertino 475, navigation 380,
+#            selection 235, total 2225

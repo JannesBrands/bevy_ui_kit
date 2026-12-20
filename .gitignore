@@ -1,0 +1,9 @@
+/target
+Cargo.lock
+*.crate
+.DS_Store
+*.swp
+logs/
+/docs/book/
+/dist/
+/crates/widget_samples/dist/

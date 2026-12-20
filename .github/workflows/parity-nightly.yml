@@ -1,0 +1,89 @@
+name: Parity (nightly budget gate)
+
+# Nightly regression gate for the Bevy↔Flutter object-snapshot parity
+# diff. Runs the full 82-scenario Bevy parity driver headlessly and
+# fails when the per-suite mismatch caps in `parity-budget.toml` are
+# exceeded (see the `parity_diff` module docs in xtask). Deliberately
+# NOT part of the push/PR CI: the driver needs a window/display and
+# takes minutes even with a warm build cache, so it runs nightly
+# (and on manual dispatch) instead of blocking every PR.
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: parity-nightly
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  # Software rendering fallback for the headless runner (no GPU);
+  # lavapipe (mesa-vulkan-drivers) is the usual wgpu adapter there.
+  LIBGL_ALWAYS_SOFTWARE: '1'
+
+permissions:
+  contents: read
+
+jobs:
+  parity-budget:
+    name: parity-diff budget (82 scenarios)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 1.100
+        with:
+          toolchain: "1.100"
+
+      - name: Install Bevy Linux dependencies and Xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev \
+            libudev-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-0 \
+            libx11-dev \
+            libxcb1-dev \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libdrm-dev \
+            libgbm-dev \
+            libegl1-mesa-dev \
+            mesa-vulkan-drivers \
+            xvfb
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+
+      # The driver is a windowed Bevy app replaying synthetic pointer
+      # events; under Xvfb winit gets a virtual display and Bevy
+      # renders via software GL/Vulkan. Its exit code only signals
+      # load failures, so the gate below is the snapshot count plus
+      # the budget diff, not the driver exit status.
+      - name: Run parity driver (82 scenarios, headless)
+        run: |
+          xvfb-run -a --server-args="-screen 0 1280x1024x24" \
+            cargo run --quiet -p material-design-3-examples \
+              --example parity_interaction_driver -- \
+              --scenarios-dir tools/parity_interaction/scenarios \
+              --out-dir "$RUNNER_TEMP/parity-bevy" || true
+          count="$(find "$RUNNER_TEMP/parity-bevy" -name snapshot.json | wc -l)"
+          echo "snapshot.json files: $count (expected 82)"
+          if [ "$count" -ne 82 ]; then
+            echo "::error::parity driver did not produce all 82 snapshots"
+            ls "$RUNNER_TEMP/parity-bevy" || true
+            exit 1
+          fi
+
+      - name: Check parity budget
+        run: >-
+          cargo run --quiet -p xtask -- parity-diff
+          "$RUNNER_TEMP/parity-bevy" tools/parity_interaction/expected
+          --budget parity-budget.toml

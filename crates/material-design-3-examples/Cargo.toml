@@ -1,0 +1,67 @@
+[package]
+name = "material-design-3-examples"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Gallery and parity interaction driver examples for bevy_ui_material"
+publish = false
+
+[features]
+default-assets = ["bevy_ui_material/default-assets"]
+
+[dependencies]
+bevy_ui_material = { workspace = true }
+bevy_ui_cupertino = { workspace = true }
+# `date` explicit, matching md3/cupertino (examples drive the pickers).
+bevy_ui_foundation = { workspace = true, features = ["date"] }
+bevy = { workspace = true, default-features = false, features = [
+    "std",
+    "default_app",
+    "bevy_asset",
+    "bevy_camera",
+    "bevy_color",
+    "bevy_core_pipeline",
+    "bevy_image",
+    "bevy_input_focus",
+    "bevy_log",
+    "bevy_mesh",
+    "bevy_picking",
+    "ui_picking",
+    "mouse",
+    "keyboard",
+    "touch",
+    "bevy_render",
+    "bevy_shader",
+    "bevy_sprite",
+    "bevy_sprite_render",
+    "bevy_text",
+    "bevy_ui",
+    "bevy_ui_render",
+    "bevy_ui_widgets",
+    "bevy_window",
+    "bevy_winit",
+    "default_font",
+    "multi_threaded",
+    "png",
+    "wayland",
+    "x11",
+] }
+
+# Only the parity interaction driver example uses `serde_json`; the library
+# (`src/gallery.rs`) and the thin `gallery` binary do not. Examples are dev
+# targets, so this belongs here rather than in `[dependencies]` (where the
+# workspace `unused_dependencies` lint fires for the library target).
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[[example]]
+name = "gallery"
+
+[[example]]
+name = "parity_interaction_driver"
+
+[lints]
+workspace = true

@@ -1,0 +1,64 @@
+name: Bug report
+description: Report incorrect behavior in a crate, example, or the samples/docs site
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please do not use this
+        form for security vulnerabilities; use the private reporting link on
+        the new-issue page instead.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected area
+      options:
+        - bevy_ui_foundation
+        - bevy_ui_material
+        - bevy_ui_cupertino
+        - gallery / examples
+        - interactive samples and docs
+        - build, tooling, or CI
+        - other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version / commit
+      description: Crate version, git commit, and whether you use the default or custom feature set.
+      placeholder: "0.1.0 (commit ...)"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Rust version, Bevy version, GPU/backend (if rendering-related).
+      placeholder: "Linux, Rust 1.100, Bevy 0.20, wgpu Vulkan"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the unexpected behavior and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Code, sample route, or steps that reproduce the problem.
+      render: rust
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or screenshots
+      description: Paste panic messages, Bevy logs, or attach screenshots if useful.
+      render: text
+    validations:
+      required: false

@@ -1,0 +1,40 @@
+# Clippy configuration for bevy_ui_kit.
+msrv = "1.100"
+
+# Domain terms that are valid in doc comments and identifiers, even though
+# they are not plain English words.
+doc-valid-idents = [
+    "Bevy",
+    "Cupertino",
+    "Material",
+    "WGSL",
+    "SDF",
+    "DPI",
+    "DPR",
+    "HiDPI",
+    "Apple",
+    "HIG",
+    "Wayland",
+    "X11",
+    "macOS",
+    "iOS",
+    "GitHub",
+    "AccessKit",
+    "ARIA",
+    "WCAG",
+    "OkLab",
+    "CAM16",
+    "HCT",
+    "sRGB",
+    "RGBA",
+    "RGBA8",
+    "WASM",
+    "GPU",
+    "CPU",
+    "UI",
+    "UX",
+    "MD3",
+    "M3",
+    "ECS",
+    "..",
+]

@@ -1,0 +1,84 @@
+[package]
+name = "bevy_ui_foundation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Standalone, design-system-agnostic foundation UI primitives for Bevy 2D UI"
+documentation = "https://docs.rs/bevy_ui_foundation"
+readme = "../../README.md"
+keywords = ["bevy", "ui", "widgets", "primitives", "gamedev"]
+categories = ["gui", "game-development"]
+include = [
+    "src/**",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md",
+    "README.md",
+]
+
+[features]
+default = ["date"]
+# ICU4X-backed localized date formatting (`src/date.rs`). Opt out with
+# `--no-default-features` to drop this crate's direct ICU4X dependencies
+# and `jiff` (some `icu_*` crates remain transitively via
+# `bevy_text`/`parley`; see lib.rs). Downstream design-system crates in
+# this workspace enable this feature explicitly because their pickers and
+# `Md3Theme::locale`/`CupertinoTheme::locale` are built on it.
+date = ["dep:jiff", "dep:icu_calendar", "dep:icu_datetime", "dep:icu_locale_core"]
+# Serialize/Deserialize derives on the inset quadruples. Opt-in so the
+# default build carries no serde dependency; downstream crates whose
+# public types embed these values (bevy_ui_material's viewport
+# context) enable it alongside their own `serde` feature.
+serde = ["dep:serde"]
+# Plugin-agnostic headless test helpers (`src/test_support.rs`) for the
+# design-system integration suites; enable from a consumer's
+# `[dev-dependencies]`, never from a normal dependency.
+test-support = []
+
+[dependencies]
+bevy = { workspace = true, default-features = false, features = [
+    "std",
+    "bevy_ui",
+    "bevy_ui_widgets",
+    "bevy_ui_render",
+    "bevy_render",
+    "bevy_shader",
+    "bevy_text",
+    "bevy_clipboard",
+    "bevy_color",
+    "bevy_picking",
+    "ui_picking",
+    "bevy_input_focus",
+    "bevy_asset",
+    "bevy_image",
+    "bevy_window",
+    "bevy_log",
+] }
+bevy_a11y = { workspace = true }
+accesskit = { workspace = true }
+# Exact Bevy 0.20 `EditableText` visible-width (`advance('0')`) metric
+# lookup used by the post-measure visible-size restoration pass; both
+# versions match `bevy_text`'s own dependencies.
+parley = { version = "0.11", default-features = false, features = ["std"] }
+swash = "0.2"
+jiff = { workspace = true, optional = true }
+unicode-segmentation = { workspace = true }
+icu_calendar = { workspace = true, optional = true }
+icu_datetime = { workspace = true, optional = true }
+icu_locale_core = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+
+[dev-dependencies]
+bevy_ui_foundation = { path = ".", features = ["test-support"] }
+proptest = { workspace = true }
+# WGSL validation test for the embedded clip-corner shader. Version 30 is
+# already in the lockfile transitively via wgpu (same major); the
+# `wgsl-in` feature only exposes naga's WGSL frontend to the test.
+naga = { version = "30.0.2", features = ["wgsl-in"] }
+
+[lints]
+workspace = true

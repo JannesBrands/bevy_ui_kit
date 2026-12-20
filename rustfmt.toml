@@ -1,0 +1,7 @@
+# rustfmt configuration for bevy_ui_kit.
+# Stable options only, so `cargo fmt` never emits unstable-option warnings
+# on the stable toolchain.
+edition = "2024"
+max_width = 100
+use_field_init_shorthand = true
+use_try_shorthand = true

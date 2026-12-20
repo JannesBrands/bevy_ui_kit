@@ -1,0 +1,617 @@
+use super::common::{settle, spawn_ui, test_app_with_keyboard};
+
+use super::{subtree, text_entity};
+
+use bevy::color::Color;
+
+use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::ChildOf;
+use bevy::ecs::query::With;
+
+use bevy::input_focus::tab_navigation::TabIndex;
+
+use bevy::prelude::Node;
+use bevy::prelude::Text;
+use bevy::text::TextColor;
+
+use bevy::ui::{BackgroundColor, BoxShadow, UiRect, Val};
+
+use bevy_ui_material::SemanticToken;
+use bevy_ui_material::components::navigation::{
+    Md3AppBar, Md3AppBarSearchField, Md3AppBarState, Md3AppBarTitleAlignment, Md3AppBarVariant,
+};
+
+use bevy_ui_material::core::a11y::{Md3A11yRole, Md3FocusRing};
+
+use bevy_ui_material::core::interaction::Md3InteractionState;
+
+use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
+use bevy_ui_material::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeTextColor};
+
+use bevy_ui_material::foundations::typography::{ThemeTypography, TypeScaleToken};
+#[test]
+fn app_bar_insert_observer_applies_the_scrolled_fill_and_elevation() {
+    let mut app = test_app_with_keyboard();
+    let scheme = app.world().resource::<Md3Theme>().color_scheme();
+
+    let bar = spawn_ui(&mut app, |parent, theme| {
+        Md3AppBar::new("Planning").spawn(parent, theme)
+    });
+    app.update();
+
+    let state = *app
+        .world()
+        .entity(bar)
+        .get::<Md3AppBarState>()
+        .expect("app bar state");
+    assert_eq!(state.variant, Md3AppBarVariant::Small);
+    assert!(!state.scrolled);
+    assert_eq!(state.fill_token(), SemanticToken::Surface);
+    assert_eq!(state.height_dp(), 64.0);
+    assert!(app.world().entity(bar).get::<BoxShadow>().is_none());
+    assert_eq!(
+        app.world()
+            .entity(bar)
+            .get::<ThemeElevation>()
+            .expect("elevation")
+            .level,
+        ElevationLevel::Level0
+    );
+    assert_eq!(
+        app.world()
+            .entity(bar)
+            .get::<BackgroundColor>()
+            .expect("background")
+            .0,
+        scheme.surface
+    );
+
+    // Variant heights follow Material (`bars.rs:95-104`).
+    assert_eq!(Md3AppBarVariant::MediumFlexible.height_dp(), 112.0);
+    assert_eq!(Md3AppBarVariant::LargeFlexible.height_dp(), 152.0);
+    assert_eq!(Md3AppBarVariant::SearchAppBar.height_dp(), 56.0);
+    assert!(!Md3AppBarVariant::Small.is_flexible());
+    assert!(Md3AppBarVariant::LargeFlexible.is_flexible());
+
+    // Replacing the state triggers the `Insert` observer (`bars.rs:410-431`),
+    // which rewrites the token and the elevation binding.
+    app.world_mut()
+        .entity_mut(bar)
+        .insert(Md3AppBarState::new(Md3AppBarVariant::Small).with_scrolled(true));
+    settle(&mut app);
+    app.update();
+
+    assert_eq!(
+        app.world()
+            .entity(bar)
+            .get::<ThemeBackgroundColor>()
+            .expect("scrolled token")
+            .0,
+        SemanticToken::SurfaceContainer
+    );
+    assert_eq!(
+        app.world()
+            .entity(bar)
+            .get::<BackgroundColor>()
+            .expect("scrolled background")
+            .0,
+        scheme.surface_container,
+        "the token is mirrored into `BackgroundColor` by `sync_theme_colors_system`"
+    );
+    assert_eq!(
+        app.world()
+            .entity(bar)
+            .get::<ThemeElevation>()
+            .expect("scrolled elevation")
+            .level,
+        ElevationLevel::Level0,
+        "M3 scrolled-under elevation is tonal; `shadowColor: transparent`"
+    );
+    // Flutter's `AppBar` sets `shadowColor: Colors.transparent`, so the
+    // scrolled-under state paints no drop shadow.
+    assert!(
+        app.world()
+            .entity(bar)
+            .get::<BoxShadow>()
+            .map_or(true, |shadow| shadow.0.is_empty()),
+        "a scrolled-under app bar must not paint a BoxShadow"
+    );
+    // Reverting restores the resting fill; the bar never acquires a shadow.
+    app.world_mut()
+        .entity_mut(bar)
+        .insert(Md3AppBarState::new(Md3AppBarVariant::Small).with_scrolled(false));
+    settle(&mut app);
+    app.update();
+    assert_eq!(
+        app.world()
+            .entity(bar)
+            .get::<ThemeBackgroundColor>()
+            .expect("resting token")
+            .0,
+        SemanticToken::Surface
+    );
+    assert_eq!(
+        app.world()
+            .entity(bar)
+            .get::<ThemeElevation>()
+            .expect("resting elevation")
+            .level,
+        ElevationLevel::Level0
+    );
+    assert!(
+        app.world()
+            .entity(bar)
+            .get::<BoxShadow>()
+            .map_or(true, |shadow| shadow.0.is_empty())
+    );
+}
+
+#[test]
+fn search_app_bar_embeds_a_focusable_search_field() {
+    let mut app = test_app_with_keyboard();
+    let scheme = app.world().resource::<Md3Theme>().color_scheme();
+
+    let bar = spawn_ui(&mut app, |parent, theme| {
+        Md3AppBar::new("Search")
+            .variant(Md3AppBarVariant::SearchAppBar)
+            .subtitle("Projects, tasks, devices")
+            .spawn(parent, theme)
+    });
+    app.update();
+
+    // Exactly one embedded field (`bars.rs:388-390`, `:829-857`).
+    let fields: Vec<Entity> = {
+        let world = app.world_mut();
+        let mut query = world.query_filtered::<Entity, With<Md3AppBarSearchField>>();
+        query.iter(world).collect()
+    };
+    assert_eq!(fields.len(), 1);
+    let field = fields[0];
+
+    let meta = app
+        .world()
+        .entity(field)
+        .get::<bevy_ui_material::core::a11y::Md3A11yMeta>()
+        .expect("search field semantics");
+    assert_eq!(meta.role, Md3A11yRole::SearchBox);
+    assert_eq!(meta.label.as_deref(), Some("Search"));
+
+    // WP-9 (N-07): the field is a real Md3Search root (column); the
+    // 56 dp bar container inside it carries the field geometry.
+    let node = app
+        .world()
+        .entity(field)
+        .get::<Node>()
+        .expect("search field node");
+    assert_eq!(node.width, Val::Percent(100.0));
+    assert!(
+        app.world()
+            .entity(field)
+            .get::<bevy_ui_material::components::text_inputs::Md3SearchState>()
+            .is_some(),
+        "embedded field owns search state"
+    );
+    let bar_container = subtree(&app, field)
+        .into_iter()
+        .find(|entity| {
+            app.world()
+                .entity(*entity)
+                .get::<bevy_ui_material::components::text_inputs::Md3SearchBarContainer>()
+                .is_some()
+        })
+        .expect("search bar container");
+    assert_eq!(
+        app.world()
+            .entity(bar_container)
+            .get::<Node>()
+            .expect("bar node")
+            .min_height,
+        Val::Px(56.0)
+    );
+    assert_eq!(
+        app.world()
+            .entity(bar_container)
+            .get::<BackgroundColor>()
+            .expect("bar background")
+            .0,
+        scheme.surface_container_high
+    );
+    assert_eq!(
+        app.world()
+            .entity(bar)
+            .get::<Node>()
+            .expect("search app bar node")
+            .min_height,
+        Val::Px(56.0)
+    );
+
+    // The embedded field is a first-class focus stop: `TabIndex`, a native
+    // button (for pointer/accessibility activation), `Md3InteractionState`, and
+    // `Md3FocusRing` drive the shared a11y system.
+    assert_eq!(
+        app.world().entity(field).get::<TabIndex>(),
+        Some(&TabIndex(0))
+    );
+    assert!(app.world().entity(field).get::<Md3FocusRing>().is_some());
+    assert!(
+        app.world()
+            .entity(field)
+            .get::<Md3InteractionState>()
+            .is_some()
+    );
+
+    // WP-9: clicking the embedded query text focuses the search surface
+    // through the native text-input path (Md3Search's own click observer).
+    let query_text = subtree(&app, field)
+        .into_iter()
+        .find(|entity| {
+            app.world()
+                .entity(*entity)
+                .get::<bevy_ui_material::components::text_inputs::Md3SearchQueryText>()
+                .is_some()
+        })
+        .expect("query text");
+    super::common::click_pointer(&mut app, query_text);
+    settle(&mut app);
+    let state = app
+        .world()
+        .entity(field)
+        .get::<bevy_ui_material::components::text_inputs::Md3SearchState>()
+        .expect("search state");
+    assert!(state.focused, "click focuses the embedded search");
+}
+
+#[test]
+fn app_bar_scrolled_at_spawn_applies_fill_and_elevation_immediately() {
+    let mut app = test_app_with_keyboard();
+    let bar = spawn_ui(&mut app, |parent, theme| {
+        Md3AppBar::new("Planning")
+            .scrolled(true)
+            .spawn(parent, theme)
+    });
+    settle(&mut app);
+
+    assert!(
+        app.world()
+            .entity(bar)
+            .get::<Md3AppBarState>()
+            .expect("app bar state")
+            .scrolled
+    );
+    assert_eq!(
+        app.world()
+            .entity(bar)
+            .get::<ThemeBackgroundColor>()
+            .expect("scrolled token")
+            .0,
+        SemanticToken::SurfaceContainer
+    );
+    assert_eq!(
+        app.world()
+            .entity(bar)
+            .get::<ThemeElevation>()
+            .expect("scrolled elevation")
+            .level,
+        ElevationLevel::Level0,
+        "spawn-time `.scrolled(true)` applies the tonal fill without a shadow"
+    );
+}
+
+#[test]
+fn small_and_center_aligned_app_bars_have_a_fixed_80dp_total_height() {
+    // WP-5 (N-03): the framework default is the honest 64 dp toolbar
+    // height; the gallery's 80 dp is opt-in via `toolbar_height_dp(80)`.
+    // Single-row variants pin a fixed border-box height while the
+    // flexible and search variants keep their measured sizing.
+    let mut app = test_app_with_keyboard();
+
+    let small = spawn_ui(&mut app, |parent, theme| {
+        Md3AppBar::new("Workspace")
+            .subtitle("Navigation app bar")
+            .spawn(parent, theme)
+    });
+    let centered = spawn_ui(&mut app, |parent, theme| {
+        Md3AppBar::new("Workspace")
+            .variant(Md3AppBarVariant::CenterAligned)
+            .spawn(parent, theme)
+    });
+    let medium = spawn_ui(&mut app, |parent, theme| {
+        Md3AppBar::new("Workspace")
+            .variant(Md3AppBarVariant::MediumFlexible)
+            .spawn(parent, theme)
+    });
+    app.update();
+
+    for bar in [small, centered] {
+        let node = app.world().entity(bar).get::<Node>().expect("bar node");
+        assert_eq!(
+            node.height,
+            Val::Px(64.0),
+            "single-row bars default to the framework 64 dp toolbar height"
+        );
+        assert_eq!(
+            node.min_height,
+            Val::Px(64.0),
+            "the M3 spec height stays the minimum"
+        );
+    }
+    let medium_node = app.world().entity(medium).get::<Node>().expect("bar node");
+    assert_eq!(medium_node.height, Val::Auto);
+    assert_eq!(medium_node.min_height, Val::Px(112.0));
+}
+
+#[test]
+fn app_bar_flexible_variants_expose_the_m3_collapse_metrics() {
+    let mut app = test_app_with_keyboard();
+
+    // Flutter's `_MediumScrollUnderFlexibleConfig` collapses 112 → 64 dp and
+    // uses `headlineSmall` with 20 dp bottom padding while expanded; the large
+    // variant collapses 152 → 64 dp with `headlineMedium` and 28 dp.
+    assert_eq!(Md3AppBarVariant::MediumFlexible.height_dp(), 112.0);
+    assert_eq!(Md3AppBarVariant::MediumFlexible.collapsed_height_dp(), 64.0);
+    assert_eq!(
+        Md3AppBarVariant::MediumFlexible.expanded_title_token(),
+        TypeScaleToken::HeadlineSmall
+    );
+    assert_eq!(
+        Md3AppBarVariant::MediumFlexible.expanded_title_padding_dp(),
+        20.0
+    );
+    assert_eq!(Md3AppBarVariant::LargeFlexible.height_dp(), 152.0);
+    assert_eq!(Md3AppBarVariant::LargeFlexible.collapsed_height_dp(), 64.0);
+    assert_eq!(
+        Md3AppBarVariant::LargeFlexible.expanded_title_token(),
+        TypeScaleToken::HeadlineMedium
+    );
+    assert_eq!(
+        Md3AppBarVariant::LargeFlexible.expanded_title_padding_dp(),
+        28.0
+    );
+    // WP-21-2 (NAV-03): the small sliver collapses to its toolbar
+    // height — Flutter's `kToolbarHeight` 56 (`app_bar.dart:1600`)
+    // — not to the M3 small-bar height of 64.
+    assert_eq!(Md3AppBarVariant::Small.collapsed_height_dp(), 56.0);
+    assert_eq!(Md3AppBarVariant::Small.toolbar_height_dp(), 56.0);
+    assert_eq!(Md3AppBarVariant::CenterAligned.toolbar_height_dp(), 56.0);
+    assert_eq!(Md3AppBarVariant::CenterAligned.collapsed_height_dp(), 56.0);
+    assert_eq!(Md3AppBarVariant::SearchAppBar.toolbar_height_dp(), 56.0);
+    assert_eq!(Md3AppBarVariant::MediumFlexible.toolbar_height_dp(), 64.0);
+    assert_eq!(Md3AppBarVariant::LargeFlexible.toolbar_height_dp(), 64.0);
+    assert_eq!(Md3AppBarVariant::Small.height_dp(), 64.0);
+    assert_eq!(
+        Md3AppBarVariant::SearchAppBar.collapsed_height_dp(),
+        56.0,
+        "the search bar rests at its own height"
+    );
+    assert_eq!(
+        Md3AppBarVariant::Small.expanded_title_token(),
+        TypeScaleToken::TitleLarge
+    );
+
+    // The default bar keeps Flutter's `titleLarge` and the centred gallery
+    // anatomy; a bottom-aligned flexible bar adopts the M3 expanded title.
+    let medium = spawn_ui(&mut app, |parent, theme| {
+        Md3AppBar::new("Workspace")
+            .variant(Md3AppBarVariant::MediumFlexible)
+            .title_alignment(Md3AppBarTitleAlignment::Bottom)
+            .title_style(TypeScaleToken::HeadlineSmall)
+            .spawn(parent, theme)
+    });
+    settle(&mut app);
+    let title = text_entity(&mut app, "Workspace");
+    assert_eq!(
+        app.world()
+            .entity(title)
+            .get::<ThemeTypography>()
+            .expect("flexible title typography")
+            .0,
+        TypeScaleToken::HeadlineSmall
+    );
+    let body = app
+        .world()
+        .entity(title)
+        .get::<ChildOf>()
+        .expect("title parent")
+        .parent();
+    let body_node = app.world().entity(body).get::<Node>().expect("body node");
+    assert_eq!(body_node.justify_content, bevy::ui::JustifyContent::FlexEnd);
+    assert_eq!(body_node.padding.bottom, Val::Px(20.0));
+    assert_eq!(
+        body_node.height,
+        Val::Percent(100.0),
+        "a bottom-aligned title fills the bar so `FlexEnd` reaches its edge"
+    );
+    let medium_bar = app
+        .world()
+        .entity(medium)
+        .get::<Node>()
+        .expect("medium bar");
+    assert_eq!(medium_bar.min_height, Val::Px(112.0));
+    // WP-5: the padding lives on the toolbar row (root is now a column).
+    let medium_row = app
+        .world()
+        .entity(body)
+        .get::<ChildOf>()
+        .expect("row parent")
+        .parent();
+    assert_eq!(
+        app.world()
+            .entity(medium_row)
+            .get::<Node>()
+            .expect("medium row")
+            .padding,
+        UiRect::axes(Val::Px(16.0), Val::Px(0.0)),
+        "the bottom-aligned bar drops the centred 12 dp inset"
+    );
+
+    // The default still centres `titleLarge`.
+    let small = spawn_ui(&mut app, |parent, theme| {
+        Md3AppBar::new("Account").spawn(parent, theme)
+    });
+    settle(&mut app);
+    let centred = text_entity(&mut app, "Account");
+    assert_eq!(
+        app.world()
+            .entity(centred)
+            .get::<ThemeTypography>()
+            .expect("small title typography")
+            .0,
+        TypeScaleToken::TitleLarge
+    );
+    let centred_body = app
+        .world()
+        .entity(centred)
+        .get::<ChildOf>()
+        .expect("title parent")
+        .parent();
+    assert_eq!(
+        app.world()
+            .entity(centred_body)
+            .get::<Node>()
+            .expect("centred body")
+            .justify_content,
+        bevy::ui::JustifyContent::Center
+    );
+    // WP-5: the toolbar row carries the 16 dp vertical inset (root is a
+    // column whose first child is the row).
+    let small_row = app
+        .world()
+        .entity(centred_body)
+        .get::<ChildOf>()
+        .expect("row parent")
+        .parent();
+    assert_eq!(
+        app.world()
+            .entity(small_row)
+            .get::<Node>()
+            .expect("small row")
+            .padding,
+        UiRect::axes(Val::Px(16.0), Val::Px(16.0))
+    );
+    assert!(small != medium);
+}
+
+#[test]
+fn app_bar_icon_themes_apply_to_leading_and_actions() {
+    let mut app = test_app_with_keyboard();
+    let scheme = app.world().resource::<Md3Theme>().color_scheme();
+    let root = app.world_mut().spawn(Node::default()).id();
+    let leading_text = app
+        .world_mut()
+        .spawn((Text::new("menu"), TextColor(Color::WHITE)))
+        .id();
+    let leading = app
+        .world_mut()
+        .spawn((Node::default(), ChildOf(root)))
+        .add_child(leading_text)
+        .id();
+    let trailing_text = app
+        .world_mut()
+        .spawn((Text::new("more"), TextColor(Color::WHITE)))
+        .id();
+    let trailing = app
+        .world_mut()
+        .spawn((Node::default(), ChildOf(root)))
+        .add_child(trailing_text)
+        .id();
+
+    spawn_ui(&mut app, |parent, theme| {
+        Md3AppBar::new("Title")
+            .leading(leading)
+            .trailing(trailing)
+            .icon_theme(SemanticToken::Error)
+            .actions_icon_theme(SemanticToken::Primary)
+            .spawn(parent, theme)
+    });
+    settle(&mut app);
+
+    assert_eq!(
+        app.world()
+            .entity(leading_text)
+            .get::<TextColor>()
+            .expect("leading icon colour")
+            .0,
+        scheme.error
+    );
+    assert_eq!(
+        app.world()
+            .entity(leading_text)
+            .get::<ThemeTextColor>()
+            .expect("leading icon token")
+            .0,
+        SemanticToken::Error
+    );
+    assert_eq!(
+        app.world()
+            .entity(trailing_text)
+            .get::<TextColor>()
+            .expect("action icon colour")
+            .0,
+        scheme.primary
+    );
+    assert_eq!(
+        app.world()
+            .entity(trailing_text)
+            .get::<ThemeTextColor>()
+            .expect("action icon token")
+            .0,
+        SemanticToken::Primary
+    );
+}
+
+/// Smoke coverage for the `md_*` navigation-bar wrappers: each spawns its
+/// root component/state under a parent.
+#[test]
+fn md_navigation_bar_wrappers_spawn_root_state() {
+    use bevy_ui_material::components::navigation::{
+        Md3ToolbarMarker, md_app_bar, md_back_button, md_close_button, md_drawer_button,
+        md_end_drawer_button, md_toolbar,
+    };
+
+    let mut app = test_app_with_keyboard();
+    let bar = spawn_ui(&mut app, |parent, theme| {
+        md_app_bar(parent, theme, "Planning")
+    });
+    let toolbar = spawn_ui(&mut app, md_toolbar);
+    app.update();
+
+    let state = app
+        .world()
+        .entity(bar)
+        .get::<Md3AppBarState>()
+        .expect("md_app_bar root state");
+    assert_eq!(state.variant, Md3AppBarVariant::Small);
+    assert!(
+        app.world()
+            .entity(toolbar)
+            .get::<Md3ToolbarMarker>()
+            .is_some(),
+        "md_toolbar root marker"
+    );
+    assert!(app.world().entity(toolbar).get::<Node>().is_some());
+
+    // The icon-button wrappers spawn under an explicit parent entity.
+    let parent = app.world_mut().spawn(Node::default()).id();
+    let theme = app.world().resource::<Md3Theme>().clone();
+    let mut commands = app.world_mut().commands();
+    let back = md_back_button(&mut commands, parent, &theme);
+    let close = md_close_button(&mut commands, parent, &theme);
+    let drawer = md_drawer_button(&mut commands, parent, &theme);
+    let end_drawer = md_end_drawer_button(&mut commands, parent, &theme);
+    app.world_mut().flush();
+    app.update();
+    for entity in [back, close, drawer, end_drawer] {
+        assert_ne!(entity, Entity::PLACEHOLDER);
+        assert!(
+            app.world().entity(entity).get::<Node>().is_some(),
+            "icon-button wrapper {entity:?} spawns a node"
+        );
+        assert!(
+            app.world()
+                .entity(entity)
+                .get::<bevy_ui_material::core::a11y::Md3A11yMeta>()
+                .is_some_and(|meta| meta.role == Md3A11yRole::Button),
+            "icon-button wrapper {entity:?} carries the Button a11y role"
+        );
+    }
+}

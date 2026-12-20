@@ -1,0 +1,40 @@
+Fonts bundled with bevy_ui_material
+====================================
+
+The `default-assets` feature embeds the following font binaries from
+this directory (`src/core/assets.rs` registers them as `embedded://fonts/`
+assets), and the full license text for each is included next to them:
+
+Roboto-Regular.ttf, Roboto-Medium.ttf, Roboto-Bold.ttf
+  License:  Apache License 2.0
+  Text:     Apache-2.0.txt
+  Holder:   Copyright 2011 Google Inc. (per the fonts' name tables:
+            "Licensed under the Apache License, Version 2.0";
+            upstream: Google's Roboto distribution).
+
+NotoSans-Regular.ttf, NotoSans-Medium.ttf, NotoSans-Bold.ttf
+  License:  SIL Open Font License 1.1 (OFL-1.1)
+  Text:     OFL-1.1-NotoSans.txt
+  Holder:   Copyright 2015 Google LLC (per the fonts' name tables,
+            which also state the OFL-1.1 license description).
+            The included text is the canonical OFL-1.1 text as
+            distributed with Noto Sans (The Noto Project Authors).
+
+The remaining license texts in this directory cover workspace fonts and
+upstream code that are not embedded in this crate:
+
+- `OFL-1.1-Inter.txt` — Inter font used by the workspace gallery and
+  samples (the font binary lives in the workspace-root `assets/fonts/`).
+- `MIT-CupertinoIcons.txt` — CupertinoIcons font used by the workspace
+  gallery and samples (the font binary lives in the workspace-root
+  `assets/fonts/`).
+- `BSD-3-Clause-Flutter.txt` — Flutter framework and `material_ui`
+  material ported into this crate (see `THIRD_PARTY_NOTICES.md` in this
+  crate and the repository-root `NOTICE`).
+
+The full per-font mapping for the workspace's gallery/example font
+bundles lives in the workspace-root `assets/fonts/LICENSE.txt`.
+
+The workspace crates themselves are dual-licensed MIT OR Apache-2.0 (see
+`LICENSE-MIT` / `LICENSE-APACHE` in the crate root). The fonts above keep
+their upstream licenses and are not covered by those terms.

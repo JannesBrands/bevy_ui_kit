@@ -1,0 +1,338 @@
+//! Menu open/close display sync (WP-12/WP-29-1).
+
+#![allow(
+    clippy::redundant_pub_crate,
+    reason = "pub(crate) items live in a private submodule and are re-exported at the facade with their original restricted visibility"
+)]
+
+use super::menu_portal::popup_panel_position;
+use super::menu_state::{
+    MENU_CLOSE_SECS, MENU_OPEN_SECS, Md3MenuAnchor, Md3MenuItemFade, Md3MenuItemIndex, Md3MenuKind,
+    Md3MenuState, Md3MenuTransition, Md3PopupMenuPosition, initial_menu_scroll_offset_dp,
+    menu_height_fraction, menu_item_opacity, menu_opacity_fraction,
+    menu_panel_width_constraints_dp, menu_stepped_width_dp,
+};
+use super::menu_submenu::Md3SubmenuPanel;
+use crate::core::events::Md3MenuOpened;
+use crate::foundations::theme::{LayoutDirection, Md3Theme};
+use bevy::color::Alpha;
+use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::{ChildOf, Children};
+use bevy::ecs::system::{Commands, Query, Res};
+use bevy::input_focus::InputFocus;
+use bevy::prelude::TextColor;
+use bevy::time::Time;
+use bevy::ui::{
+    BackgroundColor, BorderColor, ComputedNode, Display, Node, Overflow, ScrollPosition,
+    UiGlobalTransform, Val,
+};
+use bevy::ui_widgets::MenuFocusState;
+use bevy_ui_foundation::{OverlayPortal, TickerGate};
+
+/// Advances menu open/close transitions and mirrors them into the popup.
+///
+/// The spawn snapshot is a one-shot `display` write, so direct state
+/// mutations (application code, [`Md3MenuState::close`] called from a host)
+/// never repainted the surface. This system keeps the popup in lockstep:
+/// opening runs the 500 ms controller with the panel height curve
+/// `Cubic(.3, 0, 0, 1)`, the `Interval(0, 0.1)` opacity leg, and staggered
+/// per-item fades; closing runs the 150 ms reverse with the flipped
+/// emphasized-accelerate height tween. The surface stays mounted
+/// (`Display::Flex`) for the whole closing run and only unmounts when the
+/// controller settles at `0.0`.
+///
+/// Reduced Motion snaps the controller to its target.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one cohesive sync pass over transition, portal, and row fades"
+)]
+pub(crate) fn sync_menu_display_system(
+    time: Option<Res<Time>>,
+    theme: Option<Res<Md3Theme>>,
+    focus: Option<Res<InputFocus>>,
+    mut menus: Query<(
+        Entity,
+        &mut Md3MenuState,
+        &mut Node,
+        &mut BackgroundColor,
+        &mut BorderColor,
+        &mut Md3MenuTransition,
+        &Children,
+        Option<&mut OverlayPortal>,
+        Option<&mut MenuFocusState>,
+        Option<&mut ScrollPosition>,
+    )>,
+    rows: Query<(&Md3MenuItemIndex, &Md3MenuItemFade, &Children)>,
+    mut texts: Query<&mut TextColor>,
+    parents: Query<&ChildOf>,
+    anchors: Query<(&ComputedNode, &UiGlobalTransform)>,
+    submenu_panels: Query<(Entity, &Md3SubmenuPanel)>,
+    mut commands: Commands,
+    ticker_gate: TickerGate,
+) {
+    let dt_secs = time.as_deref().map_or(0.0, Time::delta_secs);
+    let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
+
+    for (
+        entity,
+        mut state,
+        mut node,
+        mut background,
+        mut border,
+        mut transition,
+        children,
+        mut portal,
+        mut menu_focus,
+        mut scroll_position,
+    ) in &mut menus
+    {
+        // `TickerMode` gate (WP-27-3/C-L16, WP-29-1/ANIM-15): a muted
+        // menu accrues its clock without writing the panel display,
+        // height, opacity, row fades, portal, or `Md3MenuOpened`; the
+        // resume step paints the wall-clock position in one frame.
+        if !ticker_gate.allows(entity) {
+            if dt_secs.is_finite() && dt_secs > 0.0 {
+                transition.muted_elapsed_secs += dt_secs;
+            }
+            continue;
+        }
+        let dt_secs = if transition.muted_elapsed_secs > 0.0 {
+            let accrued = std::mem::take(&mut transition.muted_elapsed_secs);
+            if dt_secs.is_finite() {
+                dt_secs + accrued
+            } else {
+                dt_secs
+            }
+        } else {
+            dt_secs
+        };
+        // WP-A01: mirror the open state into the native focus lifecycle
+        // (see `menu_focus::mirror_menu_focus_state`).
+        super::menu_focus::mirror_menu_focus_state(
+            entity,
+            &mut state,
+            &mut transition,
+            menu_focus.as_deref_mut(),
+            focus.as_deref().and_then(InputFocus::get),
+            &submenu_panels,
+            &parents,
+            &mut commands,
+        );
+
+        // WP-12: announce the closed→open edge exactly once
+        // (`Md3MenuOpened`, Flutter `onOpened`/`onOpen`) and scroll the
+        // `initialValue` row into view (`Scrollable.ensureVisible`,
+        // `popup_menu.dart:992-995,1026-1028`). The latch clears on
+        // close so every later open announces (and re-scrolls) again;
+        // menus spawned open start latched and stay silent.
+        if state.is_open() {
+            if !transition.announced_open {
+                transition.announced_open = true;
+                commands.trigger(Md3MenuOpened { entity });
+                if let Some(selected) = state.initial_selected_index {
+                    let pad_px = |value: Val| match value {
+                        Val::Px(px) => px,
+                        _ => 0.0,
+                    };
+                    let inner_height = (transition.full_height_dp
+                        - pad_px(node.padding.top)
+                        - pad_px(node.padding.bottom))
+                    .max(0.0);
+                    let offset = initial_menu_scroll_offset_dp(
+                        &state.items,
+                        selected,
+                        state.gap_dp,
+                        inner_height,
+                        state.resolved_item_height_dp(),
+                    );
+                    if offset > 0.0
+                        && let Some(scroll) = scroll_position.as_mut()
+                    {
+                        scroll.0.y = offset;
+                    }
+                }
+            }
+        } else {
+            transition.announced_open = false;
+        }
+
+        let opening = state.is_open();
+        let target = f32::from(u8::from(opening));
+        let was_settled = (transition.raw - target).abs() <= f32::EPSILON;
+        // F34: opening duration follows the surface kind (PopupMenu 300 ms,
+        // MenuAnchor/Dropdown 500 ms); stored on the transition at spawn.
+        let open_duration =
+            if transition.open_duration_secs.is_finite() && transition.open_duration_secs > 0.0 {
+                transition.open_duration_secs
+            } else {
+                MENU_OPEN_SECS
+            };
+        if reduced_motion || !dt_secs.is_finite() {
+            transition.raw = target;
+        } else if opening {
+            transition.raw = (transition.raw + dt_secs.max(0.0) / open_duration).min(1.0);
+        } else {
+            transition.raw = (transition.raw - dt_secs.max(0.0) / MENU_CLOSE_SECS).max(0.0);
+        }
+        // Entity-anchored panels carry a foundation `OverlayPortal` for
+        // positioning; its `open` mirrors *mounted* (animating or open) so
+        // the portal display sync never collapses the closing animation,
+        // and its placement offset follows the runtime state offset.
+        let direction = theme
+            .as_deref()
+            .map_or(LayoutDirection::Ltr, |theme| theme.direction);
+        if let Some(portal) = portal.as_deref_mut() {
+            let mounted = transition.raw > 0.0 || opening;
+            if portal.open != mounted {
+                portal.open = mounted;
+            }
+            if let Some(placement) = portal.anchor_placement.as_mut() {
+                let desired = if submenu_panels.get(entity).is_ok() {
+                    super::menu_submenu::submenu_node_portal_placement(direction, &node)
+                } else {
+                    let mut desired = state.portal_placement(direction);
+                    // WP-12/M8: PopupMenu surfaces open *over* their button
+                    // by default (`popup_menu_theme.dart:102-106`): the
+                    // panel's top edge aligns with the anchor's top edge
+                    // (`popup_menu.dart:1656-1667`), so the below-anchor
+                    // placement shifts up by the anchor height (known only
+                    // after layout, hence resolved here per frame).
+                    // `Under` keeps the below-anchor placement unchanged.
+                    if transition.kind == Md3MenuKind::PopupMenu
+                        && state.popup_position == Md3PopupMenuPosition::Over
+                        && let Md3MenuAnchor::Entity(anchor_entity) = state.anchor
+                        && let Ok((anchor_computed, _)) = anchors.get(anchor_entity)
+                    {
+                        desired.offset.y = f32::mul_add(
+                            anchor_computed.size().y,
+                            -anchor_computed.inverse_scale_factor,
+                            desired.offset.y,
+                        );
+                    }
+                    desired
+                };
+                if *placement != desired {
+                    *placement = desired;
+                }
+            }
+        }
+        let settled = (transition.raw - target).abs() <= f32::EPSILON;
+        let active = !was_settled || !settled;
+
+        let display = if transition.raw > 0.0 || target > 0.0 {
+            Display::Flex
+        } else {
+            Display::None
+        };
+        if node.display != display {
+            node.display = display;
+        }
+        // Positioning (F32): entity-anchored panels are placed by their
+        // foundation `OverlayPortal` (below the anchor + flip-to-fit
+        // clamp), so this sync only contributes the width constraints —
+        // the anchor-width floor, capped at the anchor width when
+        // `cross_axis_unconstrained` is false (WP-11/M16). Cursor panels
+        // keep the crate's parent-relative cursor coordinates (portal
+        // explicit positions are global, `OverlayOpenPosition`),
+        // clamped into the parent rect by `popup_panel_position`.
+        if let Some((left, top, anchor_width)) = popup_panel_position(
+            state.anchor,
+            state.effective_offset(direction),
+            entity,
+            &parents,
+            &anchors,
+        ) {
+            if matches!(state.anchor, Md3MenuAnchor::Cursor(_)) {
+                let next_left = Val::Px(left);
+                if node.left != next_left {
+                    node.left = next_left;
+                }
+                let next_top = Val::Px(top);
+                if node.top != next_top {
+                    node.top = next_top;
+                }
+            }
+            if let Some(anchor_width) = anchor_width {
+                let (min_width, max_width) = menu_panel_width_constraints_dp(
+                    transition.kind,
+                    anchor_width,
+                    state.cross_axis_unconstrained,
+                );
+                let next_min = Val::Px(min_width);
+                if node.min_width != next_min {
+                    node.min_width = next_min;
+                }
+                let next_max = max_width.map_or(Val::Auto, Val::Px);
+                if node.max_width != next_max {
+                    node.max_width = next_max;
+                }
+            }
+        }
+        // WP-27-2/F29: `PopupMenu` panels snap their laid-out width up
+        // to the 56 dp step grid (`IntrinsicWidth(stepWidth: 56)`,
+        // `popup_menu.dart:759-763`) inside the 112–280 dp clamp.
+        // The previous layout's measured width feeds the next 168/
+        // 224/280 dp floor, converging on the stepped width in one
+        // extra frame; constrained (anchor-tight) panels keep their
+        // exact cap instead.
+        if transition.kind.clamps_width()
+            && state.cross_axis_unconstrained
+            && let Ok((computed, _)) = anchors.get(entity)
+        {
+            let measured_dp = computed.size().x * computed.inverse_scale_factor;
+            if measured_dp > 0.0 {
+                let next_min = Val::Px(menu_stepped_width_dp(measured_dp));
+                if node.min_width != next_min {
+                    node.min_width = next_min;
+                }
+            }
+        }
+        if settled && node.height != Val::Auto {
+            node.height = Val::Auto;
+            // WP-13/SCROLL-17: a settled panel scrolls its (possibly
+            // `max_height`-capped) content through the foundation root
+            // instead of painting rows past the panel box. Uncapped
+            // panels size to their content, so nothing scrolls.
+            node.overflow = Overflow::scroll_y();
+        }
+        if !active {
+            continue;
+        }
+
+        if settled {
+            background.0 = transition.surface_color;
+            *border = BorderColor::all(transition.border_color);
+        } else {
+            let height_fraction = menu_height_fraction(transition.raw, opening);
+            node.height = Val::Px((transition.full_height_dp * height_fraction).max(0.0));
+            node.overflow = Overflow::clip();
+            let opacity = menu_opacity_fraction(transition.raw, opening);
+            background.0 = transition
+                .surface_color
+                .with_alpha(transition.surface_color.alpha() * opacity);
+            *border = BorderColor::all(
+                transition
+                    .border_color
+                    .with_alpha(transition.border_color.alpha() * opacity),
+            );
+        }
+
+        // Per-item stagger: fade every text in the row by the item's slice
+        // of the controller run.
+        let count = state.items.len();
+        let child_entities: Vec<Entity> = children.iter().copied().collect();
+        for child in child_entities {
+            let Ok((index_marker, fade, row_children)) = rows.get(child) else {
+                continue;
+            };
+            let _ = index_marker;
+            let opacity = menu_item_opacity(transition.raw, opening, fade.index, count);
+            let row_children: Vec<Entity> = row_children.iter().copied().collect();
+            for grandchild in row_children {
+                if let Ok(mut color) = texts.get_mut(grandchild) {
+                    color.0 = color.0.with_alpha(fade.base_alpha * opacity);
+                }
+            }
+        }
+    }
+}

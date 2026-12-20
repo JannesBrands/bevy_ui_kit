@@ -1,0 +1,27 @@
+# Per-file non-test code line limit, enforced by the native Rust xtask
+# (`cargo run --quiet -p xtask -- loc-check`; see CONTRIBUTING.md).
+# Applies under `crates/` and `xtask/` (see `include_roots` below),
+# including `tests/` and `examples/` directories; only `benches/` and
+# `target/` are excluded (see `exclude_dirs`). Inline `#[cfg(test)]`
+# items in `src/` files do not count toward the limit (xtask strips
+# them before counting), so a `src/` file may exceed 1,000 total lines
+# when the excess is test code.
+# Files in [exceptions] are legacy oversized modules ratcheted to their
+# exact current non-test code line count (zero slack); they must not grow.
+# Remove an exception once its file is at or below the global limit.
+# No exceptions remain: every module is at or below the global limit.
+# (Die Wave-20-Ratchet-Ausnahme für text_field.rs wurde in WP-23-13
+# obsolet, als das Modul durch die Builder-Auslagerung auf 999 Zeilen
+# fiel; die Ausnahme wurde entfernt.)
+# `xtask` joined `include_roots` after the xtask splits (2026-12-13;
+# counts replicated with the counter's semantics — syn `#[cfg(test)]`
+# stripping plus tokei line classification — and to be verified by
+# `cargo run -p xtask -- loc-check`): parity_diff/mod.rs 549,
+# parity_diff/diff.rs 597, main.rs 554, loc.rs 286 non-test code lines
+# (pre-split parity_diff/mod.rs was 1143, main.rs 838). No xtask file
+# needed a ratcheted exception after the splits; an exception at or
+# below the global limit would itself fail the check as stale.
+
+max_lines = 1000
+include_roots = ["crates", "xtask"]
+exclude_dirs = ["benches", "target"]

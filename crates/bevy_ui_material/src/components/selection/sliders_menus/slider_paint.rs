@@ -1,0 +1,211 @@
+//! Slider paint helpers (md-inputs WP-9), split from `slider_systems.rs`
+//! for the line limit: the shared active-span/thumb/tick painting, the
+//! pressed/focused thumb resize, and the secondary-track repaint.
+
+#![allow(
+    clippy::redundant_pub_crate,
+    reason = "pub(crate) items live in a private submodule and are re-exported at the facade with their original restricted visibility"
+)]
+
+use super::slider_state::{
+    Md3SliderActiveTrack, Md3SliderGeneration, Md3SliderPrimaryThumb, Md3SliderSecondaryTrack,
+    Md3SliderState, Md3SliderTick, Md3SliderUpperThumb, Md3SliderValueBubble, slider_percent,
+    slider_secondary_span, slider_secondary_track_color, slider_tick_color,
+};
+use crate::components::containment::shape_to_border_radius;
+use crate::foundations::color::Md3ColorScheme;
+use crate::foundations::shape::ShapeSpec;
+use crate::foundations::theme::ThemeBackgroundColor;
+use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::Children;
+use bevy::ecs::query::{With, Without};
+use bevy::ecs::system::Query;
+use bevy::ui::{BackgroundColor, BorderRadius, Display, Node, Val};
+
+/// Paints the active track segment, one thumb, and the tick marks for a
+/// normalised `(active_start, active_span)` span plus the thumb's percent.
+///
+/// Shared by the primary-handle value-change path and the custom
+/// upper-thumb drag (which differ only in which thumb `paint_thumb` moves),
+/// so the track/tick painting exists exactly once.
+pub(super) fn paint_slider_span(
+    children: &Children,
+    vertical: bool,
+    active_start: f32,
+    active_span: f32,
+    thumb_fraction: f32,
+    rtl: bool,
+    disabled: bool,
+    generation: Md3SliderGeneration,
+    scheme: Option<&Md3ColorScheme>,
+    active_tracks: &mut Query<
+        &mut Node,
+        (
+            With<Md3SliderActiveTrack>,
+            Without<Md3SliderState>,
+            Without<Md3SliderPrimaryThumb>,
+            Without<Md3SliderUpperThumb>,
+            Without<Md3SliderValueBubble>,
+        ),
+    >,
+    ticks: &mut Query<(&Md3SliderTick, &mut BackgroundColor)>,
+    mut paint_thumb: impl FnMut(Entity, Val),
+) {
+    // WP-13/X3: under RTL the painted anchor/fraction mirror; tick
+    // colours stay in logical space below.
+    let start_percent = slider_percent(super::slider_state::display_span_start(
+        active_start,
+        active_span,
+        rtl,
+    ));
+    let span_percent = slider_percent(active_span);
+    let thumb_percent = slider_percent(super::slider_state::display_fraction(thumb_fraction, rtl));
+    for child in children.iter().copied() {
+        if let Ok(mut node) = active_tracks.get_mut(child) {
+            if vertical {
+                node.height = span_percent;
+                node.bottom = start_percent;
+            } else {
+                node.width = span_percent;
+                node.left = start_percent;
+            }
+        }
+        paint_thumb(child, thumb_percent);
+        if let Ok((tick, mut background)) = ticks.get_mut(child)
+            && let Some(scheme) = scheme
+        {
+            background.0 = slider_tick_color(
+                scheme,
+                generation,
+                tick.position,
+                active_start,
+                active_span,
+                disabled,
+            );
+        }
+    }
+}
+
+/// Returns the corner radius one painted slider part carries
+/// (WP-27-1/MAT-31-Rest): the resolved shape slot clamped to the
+/// part's short edge when set, otherwise the generation fallback
+/// radius (the half-thickness / half-size pill radius the spawn
+/// painted before the geometry slots existed).
+pub(super) fn shape_border_radius(
+    shape: Option<ShapeSpec>,
+    short_edge_dp: f32,
+    fallback_radius_dp: f32,
+) -> BorderRadius {
+    shape.map_or_else(
+        || BorderRadius::all(Val::Px(fallback_radius_dp)),
+        |shape| shape_to_border_radius(shape.clamped_to(short_edge_dp)),
+    )
+}
+
+/// Resizes one thumb node for an `(along-track, cross-track)` handle
+/// size (T15): width/height, the along-track centring margin, and the
+/// pill radius follow the size so a narrowed 2024 handle stays centred
+/// on its percent anchor. A resolved `thumbShape` slot replaces the
+/// pill radius (WP-27-1/MAT-31-Rest).
+pub(super) fn resize_slider_thumb(
+    node: &mut Node,
+    vertical: bool,
+    handle_size: (f32, f32),
+    thumb_shape: Option<ShapeSpec>,
+) {
+    let (along, cross) = handle_size;
+    if vertical {
+        node.width = Val::Px(cross);
+        node.height = Val::Px(along);
+        node.margin.bottom = Val::Px(-along / 2.0);
+    } else {
+        node.width = Val::Px(along);
+        node.height = Val::Px(cross);
+        node.margin.left = Val::Px(-along / 2.0);
+    }
+    node.border_radius = shape_border_radius(thumb_shape, along.min(cross), along / 2.0);
+}
+
+/// Moves one thumb node to `thumb_percent`, resizing it when
+/// `handle_size` is `Some` (T15 pressed/focused narrowing).
+pub(super) fn paint_slider_thumb(
+    node: &mut Node,
+    vertical: bool,
+    thumb_percent: Val,
+    handle_size: Option<(f32, f32)>,
+    thumb_shape: Option<ShapeSpec>,
+) {
+    if vertical {
+        node.bottom = thumb_percent;
+    } else {
+        node.left = thumb_percent;
+    }
+    if let Some(size) = handle_size {
+        resize_slider_thumb(node, vertical, size, thumb_shape);
+    }
+}
+
+/// Repaints the secondary track segment for a primary-handle
+/// `fraction` (T14/MAT-10): the segment follows the thumb while
+/// dragging, appears when the value drops below the secondary value,
+/// and hides (`Display::None`) once the thumb passes it. The colour
+/// is refreshed from the current scheme whenever one is available.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "observer wiring; each query mirrors one slider facet"
+)]
+pub(super) fn paint_slider_secondary_track(
+    children: &Children,
+    vertical: bool,
+    state: &Md3SliderState,
+    fraction: f32,
+    rtl: bool,
+    scheme: Option<&Md3ColorScheme>,
+    secondary_tracks: &mut Query<
+        (
+            &mut Node,
+            &mut BackgroundColor,
+            Option<&ThemeBackgroundColor>,
+        ),
+        (
+            With<Md3SliderSecondaryTrack>,
+            Without<Md3SliderState>,
+            Without<Md3SliderPrimaryThumb>,
+            Without<Md3SliderUpperThumb>,
+            Without<Md3SliderValueBubble>,
+            Without<Md3SliderTick>,
+            Without<Md3SliderActiveTrack>,
+        ),
+    >,
+) {
+    let span = slider_secondary_span(state, fraction);
+    let (start, size) = span.unwrap_or((fraction, 0.0));
+    let start_percent = slider_percent(super::slider_state::display_span_start(start, size, rtl));
+    let size_percent = slider_percent(size);
+    for child in children.iter().copied() {
+        let Ok((mut node, mut background, binding)) = secondary_tracks.get_mut(child) else {
+            continue;
+        };
+        node.display = if span.is_some() {
+            Display::Flex
+        } else {
+            Display::None
+        };
+        if vertical {
+            node.height = size_percent;
+            node.bottom = start_percent;
+        } else {
+            node.width = size_percent;
+            node.left = start_percent;
+        }
+        // WP-24-5: a bound secondary track (the enabled spawn path,
+        // themed or default) is owned by the theme sync through its
+        // `ThemeBackgroundColor` + alpha binding; only the unbound
+        // disabled paint is rewritten here.
+        if binding.is_none()
+            && let Some(scheme) = scheme
+        {
+            background.0 = slider_secondary_track_color(scheme, state.generation, state.disabled);
+        }
+    }
+}

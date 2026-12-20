@@ -1,0 +1,39 @@
+# PageSnap (PageView pattern)
+
+`PageSnap` gives a scroll view Flutter's `PageView` / `PageScrollPhysics` snapping. Enable it with `ScrollView::page_snap(page_extent_px)` or the full controller shape `ScrollView::page_view(initial_page, viewport_fraction)`. A `page_extent_px` of `0.0` derives page size from the measured viewport times `viewport_fraction`. The component exposes `resolved_page_extent`, `page_for_offset`, `offset_for_page`, and `enabled`; a viewport resize recomputes the offset so the current page stays selected instead of drifting.
+
+The moment scroll activity ends, a velocity-biased spring carries the view to the target page with no idle delay. `PageSnap` can also be attached to `VirtualListView` with `.page_snap(...)`. Page-snap views default `allow_implicit_scrolling` to `false` unless a `ScrollPhysicsPolicy` explicitly overrides it, matching Flutter's page physics. Programmatic movement uses `ScrollToPage::jump`, `animate`, `next`, or `previous`, or `ScrollControllerHandle` helpers such as `next_page`; requests arriving before measurement become the pending initial page. Reduced motion snaps immediately. For the wheel-like fixed-item raster, `FixedExtentSnap` is the sibling policy and wins if both are present.
+
+The demo shows four full-width 280 × 210 px (capped to the viewport width) horizontal pages labeled Sky, Amber, Mint, and Violet with the scrollbar hidden, using `ScrollView::horizontal().page_view(0.0, 1.0)`. Drag or flick horizontally to snap to a page, or use **Previous page**, **Next page**, and **Animate to page 3** to send `ScrollToPage` requests. Root accessibility remains a scroll node whose value tracks pixel offsets, and programmatic page requests use the same scroll state as pointer input. Known limitations: pages are ordinary content children, so the builder does not enforce child width or `flex_shrink`; set each page's width and shrink behavior yourself. Page snapping operates on raw start-aligned offsets, without center-sliver semantics.
+
+## Interactive demo
+
+<iframe src="../../demo/foundation/?sample=foundation-pagesnap-pageview-pattern" title="PageSnap (PageView pattern) interactive demo" loading="lazy" style="width:100%;height:640px;border:1px solid #3a3f4b;border-radius:8px" allowfullscreen></iframe>
+
+[Open demo in a new tab](../../demo/foundation/?sample=foundation-pagesnap-pageview-pattern)
+
+## Try it
+
+Drag or flick the horizontal pages and release: the velocity-biased `PageSnap` spring settles on the nearest page. Use **Previous page** and **Next page** to animate one page at a time, and press **Animate to page 3** to jump to the Mint page with an `EaseOut` animation. Watch the page colors move while the scrollbar stays hidden.
+
+## Minimal example
+
+```rust
+use bevy::ecs::message::MessageWriter;
+use bevy::prelude::*;
+use bevy_ui_foundation::*;
+
+fn spawn_pages(mut commands: Commands, mut pages_writer: MessageWriter<ScrollToPage>) {
+    let pages = ScrollView::horizontal()
+        .w_px(300.0)
+        .h_px(180.0)
+        .extents(Vec2::new(300.0, 180.0), Vec2::new(900.0, 180.0))
+        .page_view(1.0, 1.0)
+        .child(SizedBox::from_size(300.0, 180.0))
+        .child(SizedBox::from_size(300.0, 180.0))
+        .child(SizedBox::from_size(300.0, 180.0))
+        .spawn_into(&mut commands, None);
+
+    pages_writer.write(ScrollToPage::next(pages, 0.25, EasingCurve::EaseOut));
+}
+```

@@ -1,0 +1,57 @@
+# pre-commit configuration for bevy_ui_kit.
+# Enable with: pre-commit install
+# (Or use the zero-dependency .githooks/pre-commit instead; see CONTRIBUTING.md.)
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+        exclude: (^|/)assets/
+      - id: mixed-line-ending
+  - repo: local
+    hooks:
+      - id: cargo-fmt
+        name: cargo fmt
+        entry: cargo fmt --all -- --check
+        language: system
+        types: [rust]
+        pass_filenames: false
+      - id: cargo-clippy
+        name: cargo clippy
+        entry: cargo clippy --workspace --all-targets -- -D warnings
+        language: system
+        types: [rust]
+        pass_filenames: false
+      - id: cargo-doc
+        name: cargo doc
+        entry: bash -c 'RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps'
+        language: system
+        types: [rust]
+        pass_filenames: false
+      - id: loc-limit
+        name: loc-limit (1,000 non-test LOC per file)
+        entry: cargo run --quiet -p xtask -- loc-check
+        language: system
+        files: (^crates/.*\.rs$|^loc-limit\.toml$|^xtask/.*$)
+        pass_filenames: false
+      # env -u GIT_*: git exports GIT_INDEX_FILE etc. to hooks run by
+      # `git commit`; without stripping them, the tools' git operations
+      # in ~/.cargo/advisory-db would corrupt this repo's index file.
+      - id: cargo-deny
+        name: cargo deny (advisories, licenses, bans, sources)
+        entry: env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE -u GIT_PREFIX -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES cargo deny --all-features check
+        language: system
+        always_run: true
+        pass_filenames: false
+      - id: cargo-audit
+        name: cargo audit (RustSec advisories)
+        entry: bash -c 'test -f Cargo.lock || cargo generate-lockfile; env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE -u GIT_PREFIX -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES cargo audit'
+        language: system
+        always_run: true
+        pass_filenames: false

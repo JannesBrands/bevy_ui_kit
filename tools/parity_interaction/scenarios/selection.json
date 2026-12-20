@@ -1,0 +1,867 @@
+{
+  "schema": "parity_interaction.scenarios/v1",
+  "suite": "selection",
+  "description": "Mouse-driven interaction parity for the selection widgets: Checkbox, Switch, Radio/RadioGroup, FilterChip/InputChip, Slider, RangeSlider, DropdownMenu, CalendarDatePicker and TimePickerDialog. Each phase stores a PNG and target-relative pixel ROIs for the Python comparison.",
+  "viewport": {
+    "width": 1280,
+    "height": 900,
+    "device_pixel_ratio": 1.0
+  },
+  "reduced_motion": true,
+  "flutter_test_sources": [
+    {
+      "file": "packages/flutter/test/material/checkbox_test.dart",
+      "behavior": "M3 checkbox hover is a mouse moveTo; the state layer fades over 50 ms (lines 955-998, 1194-1200), and a tap flips the boolean value."
+    },
+    {
+      "file": "packages/flutter/test/material/switch_test.dart",
+      "behavior": "A horizontal thumb drag toggles the switch for both LTR and RTL (lines 199-249); the drag must start on the thumb, not on empty space."
+    },
+    {
+      "file": "packages/flutter/test/material/radio_test.dart",
+      "behavior": "M3 radio hover uses the same mouse moveTo state layer (lines 827-884); a radio tap updates the enclosing RadioGroup.groupValue."
+    },
+    {
+      "file": "packages/flutter/test/material/chip_test.dart",
+      "behavior": "FilterChip hover resolves WidgetState.hovered (lines 3605-3675); delete icons are hit-tested as a separate 24 dp target (lines 1573-1622)."
+    },
+    {
+      "file": "packages/flutter/test/material/slider_test.dart",
+      "behavior": "A slider drag moves the thumb immediately from the down position (lines 751-783); discrete sliders repaint while dragged (lines 447-488)."
+    },
+    {
+      "file": "packages/flutter/test/material/range_slider_test.dart",
+      "behavior": "Range thumb drags move the nearest thumb and clamp at min/max (lines 349-437), so a drag near the 80 % end only changes values.end."
+    },
+    {
+      "file": "packages/flutter/test/material/dropdown_menu_test.dart",
+      "behavior": "With requestFocusOnTap false the field shows the click cursor and a tap opens the real menu overlay (lines 2605-2636); menu items are plain MenuItemButtons with hover feedback."
+    },
+    {
+      "file": "packages/flutter/test/material/date_picker_test.dart",
+      "behavior": "Calendar day cells expose hover overlays and a click updates the selected date (lines 1270-1355)."
+    },
+    {
+      "file": "packages/flutter/test/material/time_picker_test.dart",
+      "behavior": "Dial interaction uses pointer drag-select on the hour ring (lines 395-477); the gallery opens the public TimePickerDialog instead of an inline dial."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "checkbox_hover_and_click",
+      "section": "Checkboxes",
+      "scroll_y": 0,
+      "widgets": ["Checkbox"],
+      "description": "The second checkbox row starts unchecked. Hover keeps value false; a click calls onChanged(true).",
+      "setup": {
+        "reveal": {"type": "Checkbox", "index": 1}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "Unchecked row starts false",
+              "probe": "property",
+              "target": {"type": "Checkbox", "index": 1},
+              "property": "value",
+              "equals": false
+            }
+          ],
+          "rois": [
+            {
+              "id": "unchecked_row",
+              "target": {"type": "Checkbox", "index": 1},
+              "pad": 12,
+              "note": "18 dp box inside the 48 dp touch target"
+            }
+          ]
+        },
+        {
+          "id": "hover_unchecked",
+          "action": "hover",
+          "target": {"type": "Checkbox", "index": 1},
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover must not toggle",
+              "probe": "property",
+              "target": {"type": "Checkbox", "index": 1},
+              "property": "value",
+              "equals": false
+            }
+          ],
+          "rois": [
+            {
+              "id": "hover_state_layer",
+              "target": {"type": "Checkbox", "index": 1},
+              "pad": 12,
+              "note": "8 % onSurface hover state layer"
+            }
+          ]
+        },
+        {
+          "id": "click_unchecked",
+          "action": "click",
+          "target": {"type": "Checkbox", "index": 1},
+          "settle_ms": 100,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "Checkbox.onChanged",
+              "args": [true],
+              "probe": "property",
+              "target": {"type": "Checkbox", "index": 1},
+              "property": "value",
+              "equals": true
+            }
+          ],
+          "rois": [
+            {
+              "id": "checked_box",
+              "target": {"type": "Checkbox", "index": 1},
+              "pad": 12,
+              "note": "primary fill and checkmark"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "switch_hover_and_press_and_move",
+      "section": "Switches",
+      "scroll_y": 0,
+      "widgets": ["Switch"],
+      "description": "Bluetooth starts off. The mouse presses the thumb and drags 40 dp to the right; the switch toggles once on release, matching switch_test.dart's drag behaviour.",
+      "setup": {
+        "reveal": {"type": "Switch", "index": 1}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "Bluetooth starts off",
+              "probe": "property",
+              "target": {"type": "Switch", "index": 1},
+              "property": "value",
+              "equals": false
+            }
+          ],
+          "rois": [
+            {
+              "id": "off_switch",
+              "target": {"type": "Switch", "index": 1},
+              "pad": 8,
+              "note": "52x32 off track with the outline thumb"
+            }
+          ]
+        },
+        {
+          "id": "hover_thumb",
+          "action": "hover",
+          "target": {"type": "Switch", "index": 1},
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover must not toggle",
+              "probe": "property",
+              "target": {"type": "Switch", "index": 1},
+              "property": "value",
+              "equals": false
+            }
+          ]
+        },
+        {
+          "id": "drag_thumb_on",
+          "action": "press_and_move",
+          "target": {"type": "Switch", "index": 1},
+          "move_by": {"dx": 40, "dy": 0},
+          "steps": 4,
+          "step_ms": 16,
+          "capture_before_release": true,
+          "settle_ms": 200,
+          "expect": [
+            {
+              "callback": "Switch.onChanged",
+              "args": [true],
+              "probe": "property",
+              "target": {"type": "Switch", "index": 1},
+              "property": "value",
+              "equals": true
+            }
+          ],
+          "rois": [
+            {
+              "id": "on_switch",
+              "target": {"type": "Switch", "index": 1},
+              "pad": 8,
+              "note": "primary on track and dragged thumb"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "radio_click",
+      "section": "Radio buttons",
+      "scroll_y": 0,
+      "widgets": ["Radio<int>", "RadioGroup<int>"],
+      "description": "The enabled group starts on Option A (0). Clicking Option B updates RadioGroup.groupValue to 1.",
+      "setup": {
+        "reveal": {"type": "Radio<int>", "index": 1}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "enabled group starts at 0",
+              "probe": "property",
+              "target": {"key": "selection-radio-enabled-group"},
+              "property": "groupValue",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "enabled_radios",
+              "target": {"key": "selection-radio-enabled-group"},
+              "pad": 8,
+              "note": "three enabled radios, Option A selected"
+            }
+          ]
+        },
+        {
+          "id": "click_option_b",
+          "action": "click",
+          "target": {"type": "Radio<int>", "index": 1},
+          "settle_ms": 100,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "RadioGroup.onChanged",
+              "args": [1],
+              "probe": "property",
+              "target": {"key": "selection-radio-enabled-group"},
+              "property": "groupValue",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "option_b_selected",
+              "target": {"type": "Radio<int>", "index": 1},
+              "pad": 12,
+              "note": "primary radio fill moved to Option B"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "filter_chip_long_press",
+      "section": "Chips",
+      "scroll_y": 0,
+      "widgets": ["FilterChip"],
+      "description": "A long mouse press resolves as a tap on release because the chip has no long-press recognizer; the unselected Filter chip becomes selected.",
+      "setup": {
+        "reveal": {"type": "FilterChip", "text": "Filter"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "Filter starts unselected",
+              "probe": "property",
+              "target": {"type": "FilterChip", "text": "Filter"},
+              "property": "selected",
+              "equals": false
+            }
+          ],
+          "rois": [
+            {
+              "id": "unselected_filter_chip",
+              "target": {"type": "FilterChip", "text": "Filter"},
+              "pad": 6,
+              "note": "surface fill, outlineVariant border, no checkmark"
+            }
+          ]
+        },
+        {
+          "id": "long_press_filter",
+          "action": "long_press",
+          "target": {"type": "FilterChip", "text": "Filter"},
+          "hold_ms": 700,
+          "settle_ms": 150,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "FilterChip.onSelected",
+              "args": [true],
+              "probe": "property",
+              "target": {"type": "FilterChip", "text": "Filter"},
+              "property": "selected",
+              "equals": true
+            }
+          ],
+          "rois": [
+            {
+              "id": "selected_filter_chip",
+              "target": {"type": "FilterChip", "text": "Filter"},
+              "pad": 6,
+              "note": "secondaryContainer fill and checkmark"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "input_chip_delete_click",
+      "section": "Chips",
+      "scroll_y": 0,
+      "widgets": ["InputChip"],
+      "description": "The removable InputChip owns a real close icon. Clicking it calls onDeleted and removes the chip from the flow.",
+      "setup": {
+        "reveal": {"text": "Input removable"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "removable chip exists at rest",
+              "probe": "textCount",
+              "text": "Input removable",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "removable_chip",
+              "target": {"text": "Input removable"},
+              "pad": 10,
+              "note": "avatar, label and 18 dp delete icon"
+            }
+          ]
+        },
+        {
+          "id": "click_delete_icon",
+          "action": "click",
+          "target": {"icon": "Icons.close"},
+          "settle_ms": 100,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "InputChip.onDeleted",
+              "probe": "textCount",
+              "text": "Input removable",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "chips_row_after_delete",
+              "target": {"text": "Input icon"},
+              "pad": 12,
+              "note": "row reflows without the deleted chip"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "slider_press_and_move",
+      "section": "Sliders",
+      "scroll_y": 0,
+      "widgets": ["Slider"],
+      "description": "The continuous slider starts at 40. A 40 dp rightward drag from the track centre moves the thumb and commits the new value on release.",
+      "setup": {
+        "reveal": {"type": "Slider", "index": 0}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "continuous slider starts at 40",
+              "probe": "property",
+              "target": {"type": "Slider", "index": 0},
+              "property": "value",
+              "approximately": 40.0,
+              "tolerance": 0.5
+            }
+          ],
+          "rois": [
+            {
+              "id": "continuous_slider",
+              "target": {"type": "Slider", "index": 0},
+              "pad": 6,
+              "note": "240 dp track with the 20 dp thumb at 40 %"
+            }
+          ]
+        },
+        {
+          "id": "drag_right",
+          "action": "press_and_move",
+          "target": {"type": "Slider", "index": 0},
+          "move_by": {"dx": 40, "dy": 0},
+          "steps": 4,
+          "step_ms": 16,
+          "press_ms": 50,
+          "capture_before_release": true,
+          "settle_ms": 250,
+          "expect": [
+            {
+              "callback": "Slider.onChanged",
+              "probe": "property",
+              "target": {"type": "Slider", "index": 0},
+              "property": "value",
+              "greater_than": 45.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "moved_thumb",
+              "target": {"type": "Slider", "index": 0},
+              "pad": 6,
+              "note": "thumb and active track after the drag"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "range_slider_press_and_move",
+      "section": "Sliders",
+      "scroll_y": 0,
+      "widgets": ["RangeSlider"],
+      "description": "The range preview starts at (20, 80). Pressing the right thumb at its 80 % position and dragging 20 dp right only changes values.end.",
+      "setup": {
+        "reveal": {"type": "RangeSlider", "index": 0}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "range starts at 20..80",
+              "probe": "property",
+              "target": {"type": "RangeSlider", "index": 0},
+              "property": "values",
+              "equals": [20.0, 80.0]
+            }
+          ],
+          "rois": [
+            {
+              "id": "range_slider",
+              "target": {"type": "RangeSlider", "index": 0},
+              "pad": 6,
+              "note": "two thumbs and the secondary active track"
+            }
+          ]
+        },
+        {
+          "id": "drag_end_thumb",
+          "action": "press_and_move",
+          "target": {"type": "RangeSlider", "index": 0},
+          "anchor": {"x": 0.8, "y": 0.5},
+          "move_by": {"dx": 20, "dy": 0},
+          "steps": 4,
+          "step_ms": 16,
+          "press_ms": 50,
+          "capture_before_release": true,
+          "settle_ms": 250,
+          "expect": [
+            {
+              "callback": "RangeSlider.onChanged",
+              "probe": "property",
+              "target": {"type": "RangeSlider", "index": 0},
+              "property": "values.end",
+              "greater_than": 80.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "moved_end_thumb",
+              "target": {"type": "RangeSlider", "index": 0},
+              "pad": 6,
+              "note": "right thumb past its 80 % start"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dropdown_menu_click_select",
+      "section": "Menus",
+      "scroll_y": 0,
+      "widgets": ["DropdownMenu<String>", "MenuItemButton"],
+      "description": "The enabled dropdown starts on Alpha. Clicking the read-only trigger opens the menu overlay; clicking Beta calls onSelected and writes Beta into the field controller.",
+      "setup": {
+        "reveal": {"key": "selection-dropdown-enabled"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "dropdown starts on Alpha",
+              "probe": "property",
+              "target": {"key": "selection-dropdown-enabled"},
+              "property": "text",
+              "equals": "Alpha"
+            }
+          ],
+          "rois": [
+            {
+              "id": "closed_dropdown",
+              "target": {"key": "selection-dropdown-enabled"},
+              "pad": 4,
+              "note": "280 dp filled trigger with the Alpha value"
+            }
+          ]
+        },
+        {
+          "id": "open_menu",
+          "action": "click",
+          "target": {"key": "selection-dropdown-enabled"},
+          "settle_ms": 350,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "DropdownMenu.onOpened",
+              "probe": "textCount",
+              "text": "Beta",
+              "hit_testable": true,
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "dropdown_toast_overlay",
+              "target": {"text": "Beta"},
+              "pad": 20,
+              "note": "menu overlay with Alpha, Beta, Gamma"
+            }
+          ]
+        },
+        {
+          "id": "click_beta",
+          "action": "click",
+          "target": {"text": "Beta"},
+          "settle_ms": 350,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "DropdownMenu.onSelected",
+              "args": ["Beta"],
+              "probe": "property",
+              "target": {"key": "selection-dropdown-enabled"},
+              "property": "text",
+              "equals": "Beta"
+            }
+          ],
+          "rois": [
+            {
+              "id": "dropdown_after_select",
+              "target": {"key": "selection-dropdown-enabled"},
+              "pad": 4,
+              "note": "field value Beta and closed menu"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "date_picker_click_day",
+      "section": "Date pickers",
+      "scroll_y": 0,
+      "widgets": ["CalendarDatePicker"],
+      "description": "The docked calendar starts on 2026-06-15. Clicking day 20 calls onDateChanged and rebuilds CalendarDatePicker.initialDate with day 20.",
+      "setup": {
+        "reveal": {
+          "text": "20",
+          "within": {"type": "CalendarDatePicker", "index": 0}
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "docked picker starts on June 15",
+              "probe": "property",
+              "target": {"type": "CalendarDatePicker", "index": 0},
+              "property": "initialDate.day",
+              "equals": 15
+            }
+          ],
+          "rois": [
+            {
+              "id": "docked_calendar",
+              "target": {"key": "selection-date-docked"},
+              "pad": 4,
+              "note": "368 dp card, June 2026 grid, day 15 selected"
+            }
+          ]
+        },
+        {
+          "id": "click_day_20",
+          "action": "click",
+          "target": {
+            "text": "20",
+            "within": {"type": "CalendarDatePicker", "index": 0}
+          },
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "CalendarDatePicker.onDateChanged",
+              "probe": "property",
+              "target": {"type": "CalendarDatePicker", "index": 0},
+              "property": "initialDate.day",
+              "equals": 20
+            }
+          ],
+          "rois": [
+            {
+              "id": "selected_day_20",
+              "target": {
+                "text": "20",
+                "within": {"type": "CalendarDatePicker", "index": 0}
+              },
+              "pad": 10,
+              "note": "primary selected day circle"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "time_picker_open_and_cancel",
+      "section": "Time pickers",
+      "scroll_y": 0,
+      "widgets": ["TimePickerDialog"],
+      "description": "The dial preview starts at 10:30 and opens the public dial-only TimePickerDialog on tap. Cancel closes the dialog without committing a new time.",
+      "setup": {
+        "reveal": {"key": "selection-time-dial"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "dial preview shows 10 : 30",
+              "probe": "textCount",
+              "text": "10 : 30",
+              "equals": 1
+            },
+            {
+              "check": "no dialog before the tap",
+              "probe": "typeCount",
+              "type": "TimePickerDialog",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "dial_card",
+              "target": {"key": "selection-time-dial"},
+              "pad": 4,
+              "note": "328 dp card with the 256 dp dial"
+            }
+          ]
+        },
+        {
+          "id": "click_time",
+          "action": "click",
+          "target": {
+            "text": "10 : 30",
+            "within": {"key": "selection-time-dial"}
+          },
+          "settle_ms": 450,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "TimePickerDialog shown",
+              "probe": "typeCount",
+              "type": "TimePickerDialog",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "open_dialog",
+              "target": {"type": "TimePickerDialog"},
+              "pad": 4,
+              "note": "dial-only dialog overlay"
+            }
+          ]
+        },
+        {
+          "id": "click_cancel",
+          "action": "click",
+          "target": {"text": "Cancel", "within": {"type": "TimePickerDialog"}},
+          "settle_ms": 450,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "TimePickerDialog cancel",
+              "probe": "typeCount",
+              "type": "TimePickerDialog",
+              "equals": 0
+            },
+            {
+              "check": "preview keeps the committed time",
+              "probe": "textCount",
+              "text": "10 : 30",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "closed_dialog",
+              "target": {"key": "selection-time-dial"},
+              "pad": 4,
+              "note": "card after the dialog dismissal"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "segmented_button_click",
+      "section": "Segmented buttons",
+      "scroll_y": 0,
+      "widgets": ["SegmentedButton<int>"],
+      "description": "The single-select group starts on Favourite (0). Clicking Share swaps the exclusive selection to {1}.",
+      "setup": {
+        "reveal": {
+          "text": "Share",
+          "within": {"type": "SegmentedButton<int>", "index": 0}
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "single-select group starts on Favourite",
+              "probe": "property",
+              "target": {"type": "SegmentedButton<int>", "index": 0},
+              "property": "selected",
+              "equals": [0]
+            }
+          ],
+          "rois": [
+            {
+              "id": "single_segmented_group",
+              "target": {"type": "SegmentedButton<int>", "index": 0},
+              "pad": 4,
+              "note": "40 dp connected pill with Favourite selected"
+            }
+          ]
+        },
+        {
+          "id": "click_share",
+          "action": "click",
+          "target": {
+            "text": "Share",
+            "within": {"type": "SegmentedButton<int>", "index": 0}
+          },
+          "settle_ms": 200,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "SegmentedButton.onSelectionChanged",
+              "args": [1],
+              "probe": "property",
+              "target": {"type": "SegmentedButton<int>", "index": 0},
+              "property": "selected",
+              "equals": [1]
+            }
+          ],
+          "rois": [
+            {
+              "id": "selected_share_segment",
+              "target": {
+                "text": "Share",
+                "within": {"type": "SegmentedButton<int>", "index": 0}
+              },
+              "pad": 8,
+              "note": "selected segment and exclusive checkmark"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sliders_wheel_scroll",
+      "section": "Sliders",
+      "scroll_y": 0,
+      "widgets": ["SingleChildScrollView"],
+      "description": "The slider catalogue is taller than the viewport. Two Linux wheel notches over the body move the gallery's single vertical scroll position.",
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "gallery starts at the top",
+              "probe": "scrollOffset",
+              "equals": 0.0
+            }
+          ]
+        },
+        {
+          "id": "wheel_two_notches",
+          "action": "wheel_scroll",
+          "point": {"x": 640, "y": 450},
+          "scroll_delta": {"dx": 0, "dy": 53},
+          "notches": 2,
+          "settle_ms": 300,
+          "expect": [
+            {
+              "callback": "Scrollable.receivePointerScroll",
+              "args": [106],
+              "probe": "scrollOffset",
+              "greater_than": 0.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "scrolled_slider_rows",
+              "rect": {"x": 16, "y": 300, "width": 1248, "height": 520},
+              "note": "visible slider rows after the wheel scroll"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

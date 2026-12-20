@@ -1,0 +1,2376 @@
+{
+  "schema": "parity_interaction.scenarios/v1",
+  "suite": "cupertino",
+  "description": "Mouse-driven interaction parity for the eight Cupertino showcase sections (Buttons, Selection, Navigation, Lists, Dialogs, Pickers, Text Inputs, Feedback). Every phase stores a PNG and target-relative pixel ROIs for the Python comparison; callback names use the Cupertino contract events and the runner-normalised generic names. scroll_y is the initial offset of the 1280x900 two-column Cupertino grid; each scenario's setup.reveal re-anchors the target afterwards.",
+  "viewport": {
+    "width": 1280,
+    "height": 900,
+    "device_pixel_ratio": 1.0
+  },
+  "reduced_motion": true,
+  "flutter_test_sources": [
+    {
+      "file": "packages/flutter/test/cupertino/button_test.dart",
+      "behavior": "A tap on CupertinoButton runs onPressed (lines 221-248) and fades the child to pressedOpacity 0.4 over 120 ms, then back to 1.0 over 180 ms (lines 259-318; lib/src/cupertino/button.dart:322-323). Hover only updates the mouse cursor (lines 645-675). A long press runs onLongPress when provided (lines 76-94)."
+    },
+    {
+      "file": "packages/flutter/test/cupertino/context_menu_test.dart",
+      "behavior": "A press-and-hold on the child opens the CupertinoContextMenu route (lines 142-183); the last action has no bottom border (lines 530-591); the barrier tap or a downward drag closes it (lines 592-609, 610-651)."
+    },
+    {
+      "file": "packages/flutter/test/cupertino/switch_test.dart",
+      "behavior": "A tap toggles the value (lines 24-53); a horizontal drag past the track midpoint toggles it in both directions (lines 323-366); the thumb snaps visually during the drag but the value commits on release (lines 569-655). Drag commit threshold is 0.7 of the track width (lib/src/cupertino/switch.dart:38-46)."
+    },
+    {
+      "file": "packages/flutter/test/cupertino/slider_test.dart",
+      "behavior": "A tap on the track does not move the thumb (lines 32-67); a horizontal drag moves it immediately and reports onChanged, with onChangeStart/onChangeEnd around the gesture (lines 104-146, 190-243). Edge hits trigger haptics (lines 244-323)."
+    },
+    {
+      "file": "packages/flutter/test/cupertino/segmented_control_test.dart",
+      "behavior": "Tapping a child calls onValueChanged with that child's key and the parent groupValue follows (lines 99-132, 458-486). The selected segment paints the filled background and keeps the others unfilled (lines 279-323)."
+    },
+    {
+      "file": "packages/flutter/test/cupertino/sliding_segmented_control_test.dart",
+      "behavior": "A tap selects the tapped child and re-tapping the selected child is a no-op (lines 233-260); while pressed the thumb scales to 0.95 and a drag across children moves the highlight, committing the child under the pointer on release (lines 1230-1300, 1452-1513)."
+    },
+    {
+      "file": "packages/flutter/test/cupertino/bottom_tab_bar_test.dart",
+      "behavior": "Tapping a CupertinoTabBar item calls onTap with that item index (lines 496-528); hovering a tab updates the cursor on web (lines 650-687). The bar is 50 dp tall (lib/src/cupertino/bottom_tab_bar.dart)."
+    },
+    {
+      "file": "packages/flutter/test/cupertino/list_tile_test.dart",
+      "behavior": "CupertinoListTile paints backgroundColorActivated while an onTap future is running and returns to backgroundColor afterwards (lines 139-183); a tile without onTap has no GestureDetector (lines 184-219)."
+    },
+    {
+      "file": "packages/flutter/test/cupertino/expansion_tile_test.dart",
+      "behavior": "Tapping the header toggles the expansion; the child is absent when collapsed and present (twice during the height animation, once settled) when expanded (lines 18-38). The chevron rotates 90 degrees over the animation (lines 132-177)."
+    },
+    {
+      "file": "packages/flutter/test/cupertino/dialog_test.dart",
+      "behavior": "Tapping a CupertinoDialogAction runs its onPressed (lines 83-119); a press that slides from one action to another activates the action under the pointer on release (lines 202-250); the dialog is not barrier-dismissible by default (lines 570-596)."
+    },
+    {
+      "file": "packages/flutter/test/cupertino/action_sheet_test.dart",
+      "behavior": "Tapping an action runs onPressed (lines 726-760); tapping the modal barrier dismisses the sheet (lines 169-187); the cancel button is a separate group below the actions (lines 22-84)."
+    },
+    {
+      "file": "packages/flutter/test/cupertino/picker_test.dart",
+      "behavior": "onSelectedItemChanged is governed by changeReportingBehavior (default onScrollUpdate; onScrollEnd reports once at the end, lines 417-475); tapping a child requests a snap to that child (lines 867-912). itemExtent defaults to 32 dp (lib/src/cupertino/picker.dart:21)."
+    },
+    {
+      "file": "packages/flutter/test/cupertino/date_picker_test.dart",
+      "behavior": "Each column is a CupertinoPicker wheel; dragging one item extent changes the selected row and the wheel snaps back when the drag stays below half an item (lines 208-242, 900-931, 1349-1380). onDateTimeChanged reports the new DateTime while scrolling (default onScrollUpdate)."
+    },
+    {
+      "file": "packages/flutter/test/cupertino/text_field_test.dart",
+      "behavior": "Text entry drives onChanged; the clear button appears with clearButtonMode editing while text is non-empty and clears the controller when tapped (lines 1411-1530). A focused field owns the caret and selection."
+    },
+    {
+      "file": "packages/flutter/test/cupertino/search_field_test.dart",
+      "behavior": "The xmark clear suffix follows the visibility mode and only shows while editing with text (lines 290-332); tapping it empties the controller and calls onChanged (lines 333-382); onTap is forwarded to the inner text field (lines 438-460)."
+    },
+    {
+      "file": "packages/flutter/test/cupertino/scrollbar_test.dart",
+      "behavior": "The CupertinoScrollbar thumb grows while hovered/dragged and a long-press drag on the thumb scrolls much farther than the same pointer delta on the content (lines 97-169, 248-300); thumbVisibility true keeps the thumb painted from the first frame (lines 499-563)."
+    },
+    {
+      "file": "packages/flutter/test/cupertino/refresh_test.dart",
+      "behavior": "CupertinoSliverRefreshControl calls its builder during the pull with refreshTriggerPullDistance 100 and refreshIndicatorExtent 60 (lines 57-95); releasing below the threshold springs back without a refresh, releasing past it runs onRefresh (lib/src/cupertino/refresh.dart:352-353)."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "cupertino_button_press",
+      "family": "Cupertino",
+      "category": "cupertino_actions",
+      "section": "Cupertino Buttons",
+      "section_title": "Cupertino Buttons",
+      "scroll_y": 0,
+      "widgets": [
+        "CupertinoButton"
+      ],
+      "description": "The keyed plain 'Plain' CupertinoButton is enabled. Hover only updates the mouse cursor; a click fades the child to pressedOpacity 0.4 while held, restores 1.0 after release and increments the 'Taps' counter exactly once (CupertinoActivated).",
+      "flutter_reference": {
+        "file": "packages/flutter/test/cupertino/button_test.dart",
+        "lines": "221-248 (takes taps), 259-295 (fade to 0.4 and back), 296-318 (pressedOpacity), 645-675 (hover cursor only)",
+        "behavior": "CupertinoButton has no hover state layer; pressed opacity is 0.4 with a 120 ms fade-out and a 180 ms fade-in (lib/src/cupertino/button.dart:322-323, 586)."
+      },
+      "setup": {
+        "reveal": {
+          "key": "cupertino.button"
+        }
+      },
+      "expected_callbacks": [
+        "CupertinoActivated"
+      ],
+      "roi": {
+        "x": 0.03,
+        "y": 0.14,
+        "width": 0.44,
+        "height": 0.18,
+        "space": "fraction",
+        "note": "plain button, Taps label and context-menu card in the left grid column"
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the tap counter starts at zero",
+              "probe": "textCount",
+              "text": "Taps: 0",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "plain_button",
+              "target": {
+                "key": "cupertino.button"
+              },
+              "pad": 10,
+              "note": "44 dp minimum size, activeBlue label on no fill"
+            }
+          ]
+        },
+        {
+          "id": "hover_plain",
+          "action": "hover",
+          "target": {
+            "key": "cupertino.button"
+          },
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover must not activate the button",
+              "probe": "textCount",
+              "text": "Taps: 0",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "hover_plain",
+              "target": {
+                "key": "cupertino.button"
+              },
+              "pad": 10,
+              "note": "no hover overlay: only the MouseRegion cursor changes"
+            }
+          ]
+        },
+        {
+          "id": "click_plain",
+          "action": "click",
+          "target": {
+            "key": "cupertino.button"
+          },
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "CupertinoButton.onPressed runs once and emits CupertinoActivated",
+              "callback": "onPressed",
+              "args": [],
+              "probe": "textCount",
+              "text": "Taps: 1",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "pressed_plain",
+              "target": {
+                "key": "cupertino.button"
+              },
+              "pad": 10,
+              "note": "capture_before_release: label and child at opacity 0.4"
+            },
+            {
+              "id": "released_plain",
+              "target": {
+                "key": "cupertino.button"
+              },
+              "pad": 10,
+              "note": "after release: opacity back to 1.0 after the 180 ms fade-in"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cupertino_context_menu_long_press",
+      "family": "Cupertino",
+      "category": "cupertino_actions",
+      "section": "Cupertino Buttons",
+      "section_title": "Cupertino Buttons",
+      "scroll_y": 0,
+      "widgets": [
+        "CupertinoContextMenu",
+        "CupertinoContextMenuAction"
+      ],
+      "description": "A 700 ms press-and-hold on the 'Long press' card opens the CupertinoContextMenu overlay with Copy (doc_on_doc) and a destructive Delete action. Clicking Copy runs the action (CupertinoActivated) and the gallery's no-op callback leaves the route open; a barrier click then dismisses it.",
+      "flutter_reference": {
+        "file": "packages/flutter/test/cupertino/context_menu_test.dart",
+        "lines": "142-183 (open by tap and hold), 530-591 (last action has no border), 592-609 (background tap closes)",
+        "behavior": "The menu opens after a long press on the child, scales the decoy child to kOpenScale and shows the actions beside it; the barrier is dismissible."
+      },
+      "setup": {
+        "reveal": {
+          "text": "Long press"
+        }
+      },
+      "expected_callbacks": [
+        "CupertinoActivated"
+      ],
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the context menu is closed at rest",
+              "probe": "textCount",
+              "text": "Copy",
+              "equals": 0
+            },
+            {
+              "check": "no destructive action is mounted",
+              "probe": "textCount",
+              "text": "Delete",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "context_menu_child",
+              "target": {
+                "text": "Long press"
+              },
+              "pad": 12,
+              "note": "156x84 systemGrey5 card with a 14 dp radius"
+            }
+          ]
+        },
+        {
+          "id": "long_press_card",
+          "action": "long_press",
+          "target": {
+            "text": "Long press"
+          },
+          "hold_ms": 700,
+          "settle_ms": 500,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "the overlay shows the Copy action",
+              "probe": "textCount",
+              "text": "Copy",
+              "equals": 1
+            },
+            {
+              "check": "the overlay shows the destructive Delete action",
+              "probe": "textCount",
+              "text": "Delete",
+              "equals": 1
+            },
+            {
+              "check": "two CupertinoContextMenuActions are mounted",
+              "probe": "typeCount",
+              "type": "CupertinoContextMenuAction",
+              "equals": 2
+            }
+          ],
+          "rois": [
+            {
+              "id": "context_menu_overlay",
+              "target": {
+                "text": "Copy"
+              },
+              "pad": 20,
+              "note": "action column beside the scaled preview; Delete renders in destructive red"
+            }
+          ]
+        },
+        {
+          "id": "click_copy",
+          "action": "click",
+          "target": {
+            "text": "Copy"
+          },
+          "settle_ms": 400,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "CupertinoContextMenuAction.onPressed runs and emits CupertinoActivated",
+              "callback": "onPressed",
+              "args": [],
+              "probe": "textCount",
+              "text": "Copy",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "copy_action_pressed",
+              "target": {
+                "text": "Copy"
+              },
+              "pad": 10,
+              "note": "the gallery callback is a no-op, so the menu route stays open after the click"
+            }
+          ]
+        },
+        {
+          "id": "dismiss_barrier",
+          "action": "click",
+          "point": {
+            "x": 640,
+            "y": 850
+          },
+          "settle_ms": 500,
+          "expect": [
+            {
+              "check": "a barrier tap closes the context menu",
+              "probe": "textCount",
+              "text": "Copy",
+              "equals": 0
+            },
+            {
+              "check": "the Delete action is gone with the route",
+              "probe": "textCount",
+              "text": "Delete",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "child_restored",
+              "target": {
+                "text": "Long press"
+              },
+              "pad": 12,
+              "note": "the child returns to its original rect after the route pops"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cupertino_switch_tap_and_drag",
+      "family": "Cupertino",
+      "category": "cupertino_selection",
+      "section": "Cupertino Selection",
+      "section_title": "Cupertino Selection",
+      "scroll_y": 0,
+      "widgets": [
+        "CupertinoSwitch"
+      ],
+      "description": "The keyed switch starts ON and toggles OFF on tap (CupertinoSwitchChanged false). The unkeyed second switch starts OFF; hovering it must not toggle it, and a 44 dp rightward thumb drag commits ON on release (CupertinoSwitchChanged true). The disabled third switch never changes.",
+      "flutter_reference": {
+        "file": "packages/flutter/test/cupertino/switch_test.dart",
+        "lines": "24-53 (tap toggles), 323-366 (drag toggles), 569-655 (thumb snaps during drag, value commits on release)",
+        "behavior": "The switch is 59x39 dp with a 51 dp track; the drag commit threshold is 0.7 of the track width and the reverse threshold is 0.2 (lib/src/cupertino/switch.dart:30-46)."
+      },
+      "setup": {
+        "reveal": {
+          "key": "cupertino.switch"
+        }
+      },
+      "expected_callbacks": [
+        "CupertinoSwitchChanged",
+        "CupertinoSwitchChanged"
+      ],
+      "roi": {
+        "x": 0.52,
+        "y": 0.14,
+        "width": 0.44,
+        "height": 0.16,
+        "space": "fraction",
+        "note": "switch row in the right grid column; phase ROIs carry the exact target"
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the keyed switch starts on",
+              "probe": "property",
+              "target": {
+                "key": "cupertino.switch"
+              },
+              "property": "value",
+              "equals": true
+            }
+          ],
+          "rois": [
+            {
+              "id": "on_switch",
+              "target": {
+                "key": "cupertino.switch"
+              },
+              "pad": 8,
+              "note": "on track #34C759 with the thumb on the right (59x39 dp)"
+            }
+          ]
+        },
+        {
+          "id": "tap_on_switch",
+          "action": "click",
+          "target": {
+            "key": "cupertino.switch"
+          },
+          "settle_ms": 300,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "CupertinoSwitch.onChanged(false) after the tap emits CupertinoSwitchChanged",
+              "callback": "onChanged",
+              "args": [
+                false
+              ],
+              "probe": "property",
+              "target": {
+                "key": "cupertino.switch"
+              },
+              "property": "value",
+              "equals": false
+            }
+          ],
+          "rois": [
+            {
+              "id": "off_switch",
+              "target": {
+                "key": "cupertino.switch"
+              },
+              "pad": 8,
+              "note": "off track #E9E9EA with the thumb on the left after the 200 ms slide"
+            }
+          ]
+        },
+        {
+          "id": "hover_second_switch",
+          "action": "hover",
+          "target": {
+            "type": "CupertinoSwitch",
+            "index": 1
+          },
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover must not toggle the second switch",
+              "probe": "property",
+              "target": {
+                "type": "CupertinoSwitch",
+                "index": 1
+              },
+              "property": "value",
+              "equals": false
+            }
+          ],
+          "rois": [
+            {
+              "id": "hover_second_switch",
+              "target": {
+                "type": "CupertinoSwitch",
+                "index": 1
+              },
+              "pad": 8,
+              "note": "off switch under the pointer; no pressed or on state"
+            }
+          ]
+        },
+        {
+          "id": "drag_second_switch_on",
+          "action": "press_and_move",
+          "target": {
+            "type": "CupertinoSwitch",
+            "index": 1
+          },
+          "start": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "move_by": {
+            "dx": 44,
+            "dy": 0
+          },
+          "steps": 4,
+          "step_ms": 16,
+          "press_ms": 50,
+          "capture_before_release": true,
+          "settle_ms": 300,
+          "expect": [
+            {
+              "check": "the drag commits on and emits CupertinoSwitchChanged(true)",
+              "callback": "onChanged",
+              "args": [
+                true
+              ],
+              "probe": "property",
+              "target": {
+                "type": "CupertinoSwitch",
+                "index": 1
+              },
+              "property": "value",
+              "equals": true
+            }
+          ],
+          "rois": [
+            {
+              "id": "dragged_switch_on",
+              "target": {
+                "type": "CupertinoSwitch",
+                "index": 1
+              },
+              "pad": 8,
+              "note": "thumb snapped right and track turned #34C759 on release"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cupertino_slider_drag",
+      "family": "Cupertino",
+      "category": "cupertino_selection",
+      "section": "Cupertino Selection",
+      "section_title": "Cupertino Selection",
+      "scroll_y": 0,
+      "widgets": [
+        "CupertinoSlider"
+      ],
+      "description": "The keyed continuous slider starts at 0.4 (40 %). Hover keeps the value, a click on the track does not move the thumb (CupertinoSlider only reacts to drags), and a 120 dp rightward drag moves the thumb and reports CupertinoSliderChanged.",
+      "flutter_reference": {
+        "file": "packages/flutter/test/cupertino/slider_test.dart",
+        "lines": "32-67 (tap does not move), 104-146 (onChangeStart once), 190-243 (drag moves and reports)",
+        "behavior": "The continuous CupertinoSlider has no divisions; the thumb moves immediately with the drag and the value is clamped to min/max."
+      },
+      "setup": {
+        "reveal": {
+          "key": "cupertino.slider"
+        }
+      },
+      "expected_callbacks": [
+        "CupertinoSliderChanged"
+      ],
+      "roi": {
+        "x": 0.52,
+        "y": 0.3,
+        "width": 0.44,
+        "height": 0.1,
+        "space": "fraction",
+        "note": "continuous slider track and the 28 dp thumb"
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the continuous slider starts at 0.4",
+              "probe": "property",
+              "target": {
+                "key": "cupertino.slider"
+              },
+              "property": "value",
+              "approximately": 0.4,
+              "tolerance": 0.001
+            },
+            {
+              "check": "the percentage label mirrors the value",
+              "probe": "textCount",
+              "text": "40 %",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "continuous_slider",
+              "target": {
+                "key": "cupertino.slider"
+              },
+              "pad": 6,
+              "note": "2 dp track, active blue fill to 40 %, 28 dp white thumb"
+            }
+          ]
+        },
+        {
+          "id": "hover_slider",
+          "action": "hover",
+          "target": {
+            "key": "cupertino.slider"
+          },
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover must not change the value",
+              "probe": "property",
+              "target": {
+                "key": "cupertino.slider"
+              },
+              "property": "value",
+              "approximately": 0.4,
+              "tolerance": 0.001
+            }
+          ],
+          "rois": [
+            {
+              "id": "hover_slider",
+              "target": {
+                "key": "cupertino.slider"
+              },
+              "pad": 6,
+              "note": "thumb under the pointer; no value change"
+            }
+          ]
+        },
+        {
+          "id": "tap_track_does_not_move",
+          "action": "click",
+          "target": {
+            "key": "cupertino.slider"
+          },
+          "anchor": {
+            "x": 0.85,
+            "y": 0.5
+          },
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "a tap on the track does not move the Cupertino thumb",
+              "probe": "property",
+              "target": {
+                "key": "cupertino.slider"
+              },
+              "property": "value",
+              "approximately": 0.4,
+              "tolerance": 0.001
+            }
+          ],
+          "rois": [
+            {
+              "id": "thumb_after_tap",
+              "target": {
+                "key": "cupertino.slider"
+              },
+              "pad": 6,
+              "note": "thumb still at 40 % after the tap"
+            }
+          ]
+        },
+        {
+          "id": "drag_right",
+          "action": "press_and_move",
+          "target": {
+            "key": "cupertino.slider"
+          },
+          "start": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "move_by": {
+            "dx": 120,
+            "dy": 0
+          },
+          "steps": 6,
+          "step_ms": 16,
+          "press_ms": 50,
+          "capture_before_release": true,
+          "settle_ms": 250,
+          "expect": [
+            {
+              "check": "the drag reports CupertinoSliderChanged with a larger value",
+              "callback": "onChanged",
+              "probe": "property",
+              "target": {
+                "key": "cupertino.slider"
+              },
+              "property": "value",
+              "greater_than": 0.5
+            }
+          ],
+          "rois": [
+            {
+              "id": "moved_thumb",
+              "target": {
+                "key": "cupertino.slider"
+              },
+              "pad": 6,
+              "note": "thumb and active track past the 50 % point"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cupertino_segmented_tap",
+      "family": "Cupertino",
+      "category": "cupertino_selection",
+      "section": "Cupertino Selection",
+      "section_title": "Cupertino Selection",
+      "scroll_y": 0,
+      "widgets": [
+        "CupertinoSegmentedControl<int>"
+      ],
+      "description": "The Three-segment CupertinoSegmentedControl starts on One (groupValue 0). Hover on Two keeps the selection; a tap moves it to Two and emits CupertinoSegmentedChanged(1).",
+      "flutter_reference": {
+        "file": "packages/flutter/test/cupertino/segmented_control_test.dart",
+        "lines": "99-132 (tap changes the toggle state), 458-486 (tap calls onValueChanged)",
+        "behavior": "The tapped child's key is reported through onValueChanged; the parent is responsible for updating groupValue."
+      },
+      "setup": {
+        "reveal": {
+          "text": "Two"
+        }
+      },
+      "expected_callbacks": [
+        "CupertinoSegmentedChanged"
+      ],
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the segmented control starts on One",
+              "probe": "property",
+              "target": {
+                "type": "CupertinoSegmentedControl<int>"
+              },
+              "property": "groupValue",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "selected_one",
+              "target": {
+                "text": "One"
+              },
+              "pad": 8,
+              "note": "selected segment fill and border around One"
+            }
+          ]
+        },
+        {
+          "id": "hover_two",
+          "action": "hover",
+          "target": {
+            "text": "Two"
+          },
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover must not change the group value",
+              "probe": "property",
+              "target": {
+                "type": "CupertinoSegmentedControl<int>"
+              },
+              "property": "groupValue",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "hover_two",
+              "target": {
+                "text": "Two"
+              },
+              "pad": 8,
+              "note": "unselected segment under the pointer"
+            }
+          ]
+        },
+        {
+          "id": "tap_two",
+          "action": "click",
+          "target": {
+            "text": "Two"
+          },
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "onValueChanged(1) emits CupertinoSegmentedChanged",
+              "callback": "onChanged",
+              "args": [
+                1
+              ],
+              "probe": "property",
+              "target": {
+                "type": "CupertinoSegmentedControl<int>"
+              },
+              "property": "groupValue",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "selected_two",
+              "target": {
+                "text": "Two"
+              },
+              "pad": 8,
+              "note": "selection fill moved from One to Two"
+            },
+            {
+              "id": "unselected_one",
+              "target": {
+                "text": "One"
+              },
+              "pad": 8,
+              "note": "One loses its fill and border emphasis"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cupertino_sliding_segmented_drag",
+      "family": "Cupertino",
+      "category": "cupertino_selection",
+      "section": "Cupertino Selection",
+      "section_title": "Cupertino Selection",
+      "scroll_y": 0,
+      "widgets": [
+        "CupertinoSlidingSegmentedControl<int>"
+      ],
+      "description": "The keyed sliding control starts on Home (0). Pressing Home scales the thumb to 0.95 and dragging across the pill moves the highlight; releasing commits the segment under the pointer (any value other than Home) and emits CupertinoSegmentedChanged.",
+      "flutter_reference": {
+        "file": "packages/flutter/test/cupertino/sliding_segmented_control_test.dart",
+        "lines": "233-260 (tap selects, re-tap is a no-op), 1230-1300 (thumb scales 0.95 while pressed and follows the drag), 1452-1513 (programmatic change is vetoed during a drag)",
+        "behavior": "The thumb is a single sliding pill animated over 200 ms; the value is committed on release, not while dragging."
+      },
+      "setup": {
+        "reveal": {
+          "key": "cupertino.slidingSegmented"
+        }
+      },
+      "expected_callbacks": [
+        "CupertinoSegmentedChanged"
+      ],
+      "roi": {
+        "x": 0.52,
+        "y": 0.52,
+        "width": 0.44,
+        "height": 0.1,
+        "space": "fraction",
+        "note": "sliding segmented pill with the elevated thumb"
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the sliding control starts on Home",
+              "probe": "property",
+              "target": {
+                "key": "cupertino.slidingSegmented"
+              },
+              "property": "groupValue",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "home_thumb",
+              "target": {
+                "key": "cupertino.slidingSegmented"
+              },
+              "pad": 4,
+              "note": "tertiarySystemFill pill with the white thumb under Home"
+            }
+          ]
+        },
+        {
+          "id": "drag_home_toward_plan",
+          "action": "press_and_move",
+          "target": {
+            "text": "Home"
+          },
+          "start": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "move_by": {
+            "dx": 200,
+            "dy": 0
+          },
+          "steps": 8,
+          "step_ms": 16,
+          "press_ms": 100,
+          "capture_before_release": true,
+          "settle_ms": 400,
+          "expect": [
+            {
+              "check": "the release commits a segment right of Home and emits CupertinoSegmentedChanged",
+              "callback": "onChanged",
+              "probe": "property",
+              "target": {
+                "key": "cupertino.slidingSegmented"
+              },
+              "property": "groupValue",
+              "not_equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "moved_thumb",
+              "target": {
+                "key": "cupertino.slidingSegmented"
+              },
+              "pad": 4,
+              "note": "thumb settled on the segment under the release point (Map or Plan)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cupertino_tab_bar_switch",
+      "family": "Cupertino",
+      "category": "cupertino_navigation",
+      "section": "Cupertino Navigation",
+      "section_title": "Cupertino Navigation",
+      "scroll_y": 520,
+      "widgets": [
+        "CupertinoTabBar"
+      ],
+      "description": "The CupertinoTabBar starts on Home (currentIndex 0). Hovering Map keeps it; clicking Map runs onTap(1), moves the active tint to Map and updates currentIndex to 1.",
+      "flutter_reference": {
+        "file": "packages/flutter/test/cupertino/bottom_tab_bar_test.dart",
+        "lines": "496-528 (tap callback reports the index), 650-687 (hover cursor on web)",
+        "behavior": "CupertinoTabBar is a 50 dp translucent bar; the active item uses activeColor and each item has its own GestureDetector."
+      },
+      "setup": {
+        "reveal": {
+          "text": "Map"
+        }
+      },
+      "expected_callbacks": [
+        "CupertinoActivated"
+      ],
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the tab bar starts on Home",
+              "probe": "property",
+              "target": {
+                "type": "CupertinoTabBar"
+              },
+              "property": "currentIndex",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "tab_bar_rest",
+              "target": {
+                "type": "CupertinoTabBar"
+              },
+              "pad": 4,
+              "note": "three items; Home icon and label in activeBlue"
+            }
+          ]
+        },
+        {
+          "id": "hover_map",
+          "action": "hover",
+          "target": {
+            "text": "Map"
+          },
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover must not switch the tab",
+              "probe": "property",
+              "target": {
+                "type": "CupertinoTabBar"
+              },
+              "property": "currentIndex",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "map_hover",
+              "target": {
+                "text": "Map"
+              },
+              "pad": 10,
+              "note": "inactive item under the pointer; no selection change"
+            }
+          ]
+        },
+        {
+          "id": "click_map",
+          "action": "click",
+          "target": {
+            "text": "Map"
+          },
+          "settle_ms": 300,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "CupertinoTabBar.onTap(1) activates the Map item",
+              "callback": "onPressed",
+              "args": [
+                1
+              ],
+              "probe": "property",
+              "target": {
+                "type": "CupertinoTabBar"
+              },
+              "property": "currentIndex",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "tab_bar_after_tap",
+              "target": {
+                "type": "CupertinoTabBar"
+              },
+              "pad": 4,
+              "note": "active tint moved from Home to Map"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cupertino_list_tile_tap",
+      "family": "Cupertino",
+      "category": "cupertino_lists",
+      "section": "Cupertino Lists",
+      "section_title": "Cupertino Lists",
+      "scroll_y": 520,
+      "widgets": [
+        "CupertinoListTile",
+        "CupertinoListSection"
+      ],
+      "description": "The Wi-Fi row has an onTap callback, the Bluetooth row below has none. Hovering Wi-Fi paints nothing persistent; clicking it runs the callback and the activated background flash is gone again after the async tap completes.",
+      "flutter_reference": {
+        "file": "packages/flutter/test/cupertino/list_tile_test.dart",
+        "lines": "139-183 (backgroundColorActivated while onTap runs, then backgroundColor), 184-219 (no GestureDetector without onTap)",
+        "behavior": "A tile with onTap is an InkWell-like gesture target; a tile without onTap has no gesture detector at all."
+      },
+      "setup": {
+        "reveal": {
+          "text": "Wi-Fi"
+        }
+      },
+      "expected_callbacks": [
+        "CupertinoActivated"
+      ],
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the Wi-Fi row is mounted",
+              "probe": "textCount",
+              "text": "Wi-Fi",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "wifi_row",
+              "target": {
+                "text": "Wi-Fi"
+              },
+              "pad": 10,
+              "note": "systemBackground 44 dp row with the wifi leading icon"
+            }
+          ]
+        },
+        {
+          "id": "hover_wifi",
+          "action": "hover",
+          "target": {
+            "text": "Wi-Fi"
+          },
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover keeps the row mounted",
+              "probe": "textCount",
+              "text": "Wi-Fi",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "wifi_hover",
+              "target": {
+                "text": "Wi-Fi"
+              },
+              "pad": 10,
+              "note": "no hover fill: the row stays systemBackground"
+            }
+          ]
+        },
+        {
+          "id": "click_wifi",
+          "action": "click",
+          "target": {
+            "text": "Wi-Fi"
+          },
+          "settle_ms": 350,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "CupertinoListTile.onTap runs (CupertinoListTileActivated)",
+              "callback": "onPressed",
+              "args": [],
+              "probe": "textCount",
+              "text": "Wi-Fi",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "wifi_after_tap",
+              "target": {
+                "text": "Wi-Fi"
+              },
+              "pad": 10,
+              "note": "backgroundColorActivated flash finished; no route was pushed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cupertino_expansion_tile_toggle",
+      "family": "Cupertino",
+      "category": "cupertino_lists",
+      "section": "Cupertino Lists",
+      "section_title": "Cupertino Lists",
+      "scroll_y": 520,
+      "widgets": [
+        "CupertinoExpansionTile"
+      ],
+      "description": "The grouped Advanced tile starts collapsed. A header click expands it (chevron rotates 90 degrees, the content is present during and after the height animation; CupertinoExpansionChanged true), a second click collapses it again (false).",
+      "flutter_reference": {
+        "file": "packages/flutter/test/cupertino/expansion_tile_test.dart",
+        "lines": "18-38 (toggles expansion on tap), 132-177 (animation and icon rotation)",
+        "behavior": "While expanding, the child is found twice (height animation plus fading clone); after settling only once. Collapsing removes it."
+      },
+      "setup": {
+        "reveal": {
+          "text": "Advanced"
+        }
+      },
+      "expected_callbacks": [
+        "CupertinoExpansionChanged",
+        "CupertinoExpansionChanged"
+      ],
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the expanded content is not mounted while collapsed",
+              "probe": "textCount",
+              "text": "Expanded content stays inside the section.",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "collapsed_tile",
+              "target": {
+                "text": "Advanced"
+              },
+              "pad": 8,
+              "note": "header row with the chevron pointing right"
+            }
+          ]
+        },
+        {
+          "id": "click_expand",
+          "action": "click",
+          "target": {
+            "text": "Advanced"
+          },
+          "settle_ms": 450,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "CupertinoExpansionTile.onExpansionChanged(true) emits CupertinoExpansionChanged",
+              "callback": "onExpanded",
+              "args": [
+                true
+              ],
+              "probe": "textCount",
+              "text": "Expanded content stays inside the section.",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "expanded_content",
+              "target": {
+                "text": "Expanded content stays inside the section."
+              },
+              "pad": 8,
+              "note": "expanded child inside the inset grouped section; chevron rotated 90 degrees"
+            }
+          ]
+        },
+        {
+          "id": "click_collapse",
+          "action": "click",
+          "target": {
+            "text": "Advanced"
+          },
+          "settle_ms": 450,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "the second click reports false and removes the content",
+              "callback": "onExpanded",
+              "args": [
+                false
+              ],
+              "probe": "textCount",
+              "text": "Expanded content stays inside the section.",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "collapsed_again",
+              "target": {
+                "text": "Advanced"
+              },
+              "pad": 8,
+              "note": "back to the collapsed header; chevron points right again"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cupertino_dialog_actions",
+      "family": "Cupertino",
+      "category": "cupertino_dialogs",
+      "section": "Cupertino Dialogs",
+      "section_title": "Cupertino Dialogs",
+      "scroll_y": 1080,
+      "widgets": [
+        "CupertinoAlertDialog",
+        "CupertinoDialogAction",
+        "CupertinoActionSheet",
+        "CupertinoActionSheetAction"
+      ],
+      "description": "Two inline dialog previews share this section. Clicking the default Allow action of the alert runs CupertinoDialogAction.onPressed (CupertinoDialogActionActivated); clicking the detached Cancel group of the action sheet runs CupertinoActionSheetAction.onPressed (also CupertinoDialogActionActivated). Both gallery callbacks are no-ops, so the inline previews stay mounted.",
+      "flutter_reference": {
+        "file": "packages/flutter/test/cupertino/dialog_test.dart",
+        "lines": "83-119 (tapping a button calls onPressed), 202-250 (press can slide between actions), 570-596 (not barrier dismissible by default); action_sheet_test.dart:726-760 (action onPressed), 169-187 (barrier dismisses a presented sheet)",
+        "behavior": "CupertinoDialogAction and CupertinoActionSheetAction are button rows; the alert default action uses the bold activeBlue label, the action sheet keeps Cancel in a detached rounded group."
+      },
+      "setup": {
+        "reveal": {
+          "text": "Allow"
+        }
+      },
+      "expected_callbacks": [
+        "CupertinoDialogActionActivated",
+        "CupertinoDialogActionActivated"
+      ],
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the alert dialog title is mounted",
+              "probe": "textCount",
+              "text": "Allow notifications?",
+              "equals": 1
+            },
+            {
+              "check": "both actions are mounted",
+              "probe": "textCount",
+              "text": "Don't Allow",
+              "equals": 1
+            },
+            {
+              "check": "the action sheet title is mounted",
+              "probe": "textCount",
+              "text": "Choose a photo",
+              "equals": 1
+            },
+            {
+              "check": "the Cancel group is mounted inside the sheet",
+              "probe": "textCount",
+              "text": "Cancel",
+              "equals": 1,
+              "within": {
+                "type": "CupertinoActionSheet"
+              }
+            }
+          ],
+          "rois": [
+            {
+              "id": "alert_dialog",
+              "target": {
+                "text": "Allow notifications?"
+              },
+              "pad": 24,
+              "note": "inline 320x220 alert with title, content and two 44 dp actions"
+            },
+            {
+              "id": "action_sheet_rest",
+              "target": {
+                "text": "Choose a photo"
+              },
+              "pad": 24,
+              "note": "inline 320x340 sheet: title, message, Camera, destructive Delete and the detached Cancel group"
+            }
+          ]
+        },
+        {
+          "id": "hover_allow",
+          "action": "hover",
+          "target": {
+            "text": "Allow"
+          },
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover keeps the dialog mounted",
+              "probe": "textCount",
+              "text": "Allow notifications?",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "allow_hover",
+              "target": {
+                "text": "Allow"
+              },
+              "pad": 8,
+              "note": "default action label in bold activeBlue; no persistent hover fill"
+            }
+          ]
+        },
+        {
+          "id": "click_allow",
+          "action": "click",
+          "target": {
+            "text": "Allow"
+          },
+          "settle_ms": 300,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "CupertinoDialogAction.onPressed runs (CupertinoDialogActionActivated)",
+              "callback": "onPressed",
+              "args": [],
+              "probe": "textCount",
+              "text": "Allow notifications?",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "allow_after_click",
+              "target": {
+                "text": "Allow"
+              },
+              "pad": 8,
+              "note": "pressed highlight gone; the inline dialog is still in the flow"
+            }
+          ]
+        },
+        {
+          "id": "hover_cancel",
+          "action": "hover",
+          "target": {
+            "text": "Cancel",
+            "within": {
+              "type": "CupertinoActionSheet"
+            }
+          },
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover keeps the sheet mounted",
+              "probe": "textCount",
+              "text": "Choose a photo",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "cancel_hover",
+              "target": {
+                "text": "Cancel",
+                "within": {
+                  "type": "CupertinoActionSheet"
+                }
+              },
+              "pad": 8,
+              "note": "cancel button in the detached rounded group"
+            }
+          ]
+        },
+        {
+          "id": "click_cancel",
+          "action": "click",
+          "target": {
+            "text": "Cancel",
+            "within": {
+              "type": "CupertinoActionSheet"
+            }
+          },
+          "settle_ms": 300,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "CupertinoActionSheetAction.onPressed runs (CupertinoDialogActionActivated)",
+              "callback": "onPressed",
+              "args": [],
+              "probe": "textCount",
+              "text": "Choose a photo",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "cancel_after_click",
+              "target": {
+                "text": "Cancel",
+                "within": {
+                  "type": "CupertinoActionSheet"
+                }
+              },
+              "pad": 8,
+              "note": "pressed highlight gone; the inline sheet is still in the flow"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cupertino_picker_wheel_snap",
+      "family": "Cupertino",
+      "category": "cupertino_pickers",
+      "section": "Cupertino Pickers",
+      "section_title": "Cupertino Pickers",
+      "scroll_y": 1080,
+      "widgets": [
+        "CupertinoDatePicker",
+        "CupertinoPicker"
+      ],
+      "description": "The date picker's day wheel starts on 15. A 10 dp upward drag stays below half an item extent and snaps back to 15 without reporting a change; a 20 dp drag crosses the midpoint, reports CupertinoDateTimeChanged and snaps to 16. The CupertinoDatePicker columns are built from CupertinoPicker wheels, so this pins the wheel-snap contract on the real widget.",
+      "flutter_reference": {
+        "file": "packages/flutter/test/cupertino/date_picker_test.dart",
+        "lines": "208-242 (onScrollEnd reporting), 900-931 (month column drag), 1349-1380 (day column drag by one row offset)",
+        "behavior": "Rows are 32 dp apart; a drag shorter than half an item returns to the same row, a longer one settles on the next row. CupertinoPicker semantics are in picker_test.dart:417-475, 867-912."
+      },
+      "setup": {
+        "reveal": {
+          "key": "cupertino.datePicker"
+        }
+      },
+      "expected_callbacks": [
+        "CupertinoDateTimeChanged"
+      ],
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the date starts on 2026-06-15",
+              "probe": "textCount",
+              "text": "Date: 2026-06-15",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "date_picker_rest",
+              "target": {
+                "key": "cupertino.datePicker"
+              },
+              "pad": 4,
+              "note": "150 dp three-column date wheel; the selection overlay spans the middle row"
+            }
+          ]
+        },
+        {
+          "id": "drag_below_half_item",
+          "action": "press_and_move",
+          "target": {
+            "text": "15",
+            "within": {
+              "key": "cupertino.datePicker"
+            }
+          },
+          "start": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "move_by": {
+            "dx": 0,
+            "dy": -10
+          },
+          "steps": 4,
+          "step_ms": 16,
+          "press_ms": 50,
+          "capture_before_release": true,
+          "settle_ms": 400,
+          "expect": [
+            {
+              "check": "a sub-half-item drag snaps back without changing the date",
+              "probe": "textCount",
+              "text": "Date: 2026-06-15",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "day_wheel_snapped_back",
+              "target": {
+                "text": "15",
+                "within": {
+                  "key": "cupertino.datePicker"
+                }
+              },
+              "pad": 10,
+              "note": "15 re-centred under the overlay after the snap-back"
+            }
+          ]
+        },
+        {
+          "id": "drag_past_half_item",
+          "action": "press_and_move",
+          "target": {
+            "text": "15",
+            "within": {
+              "key": "cupertino.datePicker"
+            }
+          },
+          "start": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "move_by": {
+            "dx": 0,
+            "dy": -20
+          },
+          "steps": 4,
+          "step_ms": 16,
+          "press_ms": 50,
+          "capture_before_release": true,
+          "settle_ms": 450,
+          "expect": [
+            {
+              "check": "crossing the midpoint reports CupertinoDateTimeChanged and settles on 16",
+              "callback": "onChanged",
+              "probe": "textCount",
+              "text": "Date: 2026-06-16",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "day_wheel_settled",
+              "target": {
+                "text": "16",
+                "within": {
+                  "key": "cupertino.datePicker"
+                }
+              },
+              "pad": 10,
+              "note": "16 centred after the fixed-extent snap"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cupertino_date_picker_column_change",
+      "family": "Cupertino",
+      "category": "cupertino_pickers",
+      "section": "Cupertino Pickers",
+      "section_title": "Cupertino Pickers",
+      "scroll_y": 1080,
+      "widgets": [
+        "CupertinoDatePicker"
+      ],
+      "description": "Dragging the month column down by one item extent moves June to May and reports CupertinoDateTimeChanged. The day and year columns keep their values, so the Date label becomes 2026-05-15.",
+      "flutter_reference": {
+        "file": "packages/flutter/test/cupertino/date_picker_test.dart",
+        "lines": "900-931 (dragging the March column by 32 dp moves to February and re-layouts the day column)",
+        "behavior": "Each column is an independent CupertinoPicker; changing the month revalidates the day count and fires onDateTimeChanged for the combined DateTime."
+      },
+      "setup": {
+        "reveal": {
+          "key": "cupertino.datePicker"
+        }
+      },
+      "expected_callbacks": [
+        "CupertinoDateTimeChanged"
+      ],
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the date starts on 2026-06-15",
+              "probe": "textCount",
+              "text": "Date: 2026-06-15",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "june_selected",
+              "target": {
+                "text": "June",
+                "within": {
+                  "key": "cupertino.datePicker"
+                }
+              },
+              "pad": 8,
+              "note": "month column centred on June"
+            }
+          ]
+        },
+        {
+          "id": "drag_month_down",
+          "action": "press_and_move",
+          "target": {
+            "text": "June",
+            "within": {
+              "key": "cupertino.datePicker"
+            }
+          },
+          "start": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "move_by": {
+            "dx": 0,
+            "dy": 32
+          },
+          "steps": 4,
+          "step_ms": 16,
+          "press_ms": 50,
+          "capture_before_release": true,
+          "settle_ms": 450,
+          "expect": [
+            {
+              "check": "the month wheel reports CupertinoDateTimeChanged for May",
+              "callback": "onChanged",
+              "probe": "textCount",
+              "text": "Date: 2026-05-15",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "may_selected",
+              "target": {
+                "text": "May",
+                "within": {
+                  "key": "cupertino.datePicker"
+                }
+              },
+              "pad": 8,
+              "note": "month column settled on May; day column still 15"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cupertino_text_field_entry",
+      "family": "Cupertino",
+      "category": "cupertino_text_inputs",
+      "section": "Cupertino Text Inputs",
+      "section_title": "Cupertino Text Inputs",
+      "scroll_y": 1760,
+      "widgets": [
+        "CupertinoTextField"
+      ],
+      "description": "The keyed CupertinoTextField starts empty with the 'Type something' placeholder. Clicking focuses it (caret and activeBlue border), typing hello reports CupertinoTextChanged for every edit, updates the controller and reveals the clear suffix; the mirrored 'Value: hello' label follows.",
+      "flutter_reference": {
+        "file": "packages/flutter/test/cupertino/text_field_test.dart",
+        "lines": "1411-1530 (clear button visibility modes, tapping clear calls onChanged), 946-978 (text entry updates the controller)",
+        "behavior": "clearButtonMode editing shows the suffix only while the field is focused and non-empty; each character insertion fires onChanged."
+      },
+      "setup": {
+        "reveal": {
+          "key": "cupertino.textField"
+        }
+      },
+      "expected_callbacks": [
+        "CupertinoTextChanged"
+      ],
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the field starts empty",
+              "probe": "property",
+              "target": {
+                "key": "cupertino.textField"
+              },
+              "property": "controller.text",
+              "equals": ""
+            },
+            {
+              "check": "the mirrored value label is empty",
+              "probe": "textCount",
+              "text": "Value: ",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "empty_text_field",
+              "target": {
+                "key": "cupertino.textField"
+              },
+              "pad": 4,
+              "note": "36 dp rounded field, person prefix and the placeholder"
+            }
+          ]
+        },
+        {
+          "id": "click_field",
+          "action": "click",
+          "target": {
+            "key": "cupertino.textField"
+          },
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "the click focuses the field",
+              "probe": "property",
+              "target": {
+                "key": "cupertino.textField"
+              },
+              "property": "focusNode.hasFocus",
+              "equals": true
+            }
+          ],
+          "rois": [
+            {
+              "id": "focused_text_field",
+              "target": {
+                "key": "cupertino.textField"
+              },
+              "pad": 4,
+              "note": "focused border and caret before any text"
+            }
+          ]
+        },
+        {
+          "id": "type_hello",
+          "action": "key_press",
+          "target": {
+            "key": "cupertino.textField"
+          },
+          "keys": [
+            "h",
+            "e",
+            "l",
+            "l",
+            "o"
+          ],
+          "settle_ms": 250,
+          "expect": [
+            {
+              "check": "typing reports CupertinoTextChanged and commits hello",
+              "callback": "onChanged",
+              "probe": "property",
+              "target": {
+                "key": "cupertino.textField"
+              },
+              "property": "controller.text",
+              "equals": "hello"
+            },
+            {
+              "check": "the mirrored label follows the controller",
+              "probe": "textCount",
+              "text": "Value: hello",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "typed_text_field",
+              "target": {
+                "key": "cupertino.textField"
+              },
+              "pad": 4,
+              "note": "hello with the clear suffix revealed by clearButtonMode editing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cupertino_search_field_filter",
+      "family": "Cupertino",
+      "category": "cupertino_text_inputs",
+      "section": "Cupertino Text Inputs",
+      "section_title": "Cupertino Text Inputs",
+      "scroll_y": 1760,
+      "widgets": [
+        "CupertinoSearchTextField"
+      ],
+      "description": "The keyed CupertinoSearchTextField starts empty with the Search placeholder. Clicking focuses it; typing card filters the query, reports CupertinoTextChanged on each edit and reveals the xmark clear suffix.",
+      "flutter_reference": {
+        "file": "packages/flutter/test/cupertino/search_field_test.dart",
+        "lines": "290-332 (clear suffix visibility), 333-382 (clear removes text and calls onChanged), 438-460 (onTap forwarded to the inner field)",
+        "behavior": "The search field is a decorated text field with a magnifier prefix, an xmark suffix and the standard editing/clear behavior."
+      },
+      "setup": {
+        "reveal": {
+          "key": "cupertino.searchField"
+        }
+      },
+      "expected_callbacks": [
+        "CupertinoTextChanged"
+      ],
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the search field starts empty",
+              "probe": "property",
+              "target": {
+                "key": "cupertino.searchField"
+              },
+              "property": "controller.text",
+              "equals": ""
+            }
+          ],
+          "rois": [
+            {
+              "id": "empty_search_field",
+              "target": {
+                "key": "cupertino.searchField"
+              },
+              "pad": 4,
+              "note": "36 dp rounded field with the magnifier prefix and Search placeholder"
+            }
+          ]
+        },
+        {
+          "id": "click_search_field",
+          "action": "click",
+          "target": {
+            "key": "cupertino.searchField"
+          },
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "the click focuses the search field",
+              "probe": "property",
+              "target": {
+                "key": "cupertino.searchField"
+              },
+              "property": "focusNode.hasFocus",
+              "equals": true
+            }
+          ],
+          "rois": [
+            {
+              "id": "focused_search_field",
+              "target": {
+                "key": "cupertino.searchField"
+              },
+              "pad": 4,
+              "note": "focused border and caret before any query"
+            }
+          ]
+        },
+        {
+          "id": "type_query",
+          "action": "key_press",
+          "target": {
+            "key": "cupertino.searchField"
+          },
+          "keys": [
+            "c",
+            "a",
+            "r",
+            "d"
+          ],
+          "settle_ms": 250,
+          "expect": [
+            {
+              "check": "the query reports CupertinoTextChanged and filters to card",
+              "callback": "onChanged",
+              "probe": "property",
+              "target": {
+                "key": "cupertino.searchField"
+              },
+              "property": "controller.text",
+              "equals": "card"
+            }
+          ],
+          "rois": [
+            {
+              "id": "query_card",
+              "target": {
+                "key": "cupertino.searchField"
+              },
+              "pad": 4,
+              "note": "query card with the xmark clear suffix revealed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cupertino_scrollbar_fade_and_drag",
+      "family": "Cupertino",
+      "category": "cupertino_feedback",
+      "section": "Cupertino Feedback",
+      "section_title": "Cupertino Feedback",
+      "scroll_y": 1760,
+      "widgets": [
+        "CupertinoScrollbar",
+        "ListView"
+      ],
+      "description": "The 120 dp CupertinoScrollbar list has thumbVisibility true. Hovering the thumb lane keeps it fully visible without scrolling; a long-press drag on the 8 dp thumb grows it while dragging and scrolls the 560 dp content much farther than the pointer delta.",
+      "flutter_reference": {
+        "file": "packages/flutter/test/cupertino/scrollbar_test.dart",
+        "lines": "97-169 (long-press thumb drag scrolls more than the pointer delta), 248-300 (thickness and radius grow while dragging), 499-563 (thumbVisibility true paints from the first frame)",
+        "behavior": "The thumb is 8 dp thick at rest and grows (default thicknessWhileDragging) once the long-press drag starts; dragging the thumb maps the small viewport fraction onto the whole content extent."
+      },
+      "setup": {
+        "reveal": {
+          "text": "Scroll row 1"
+        }
+      },
+      "expected_callbacks": [
+        "Scroll-Offset"
+      ],
+      "roi": {
+        "x": 0.03,
+        "y": 0.56,
+        "width": 0.44,
+        "height": 0.18,
+        "space": "fraction",
+        "note": "120 dp scrollbar stage with 28 dp rows"
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the scroll stage starts at the top",
+              "probe": "property",
+              "target": {
+                "type": "CupertinoScrollbar"
+              },
+              "property": "controller.offset",
+              "equals": 0.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "pinned_thumb",
+              "target": {
+                "text": "Scroll row 1"
+              },
+              "pad": 6,
+              "note": "thumb painted at the trailing edge from the first frame (thumbVisibility true)"
+            }
+          ]
+        },
+        {
+          "id": "hover_thumb",
+          "action": "hover",
+          "target": {
+            "type": "CupertinoScrollbar"
+          },
+          "anchor": {
+            "x": 0.99,
+            "y": 0.1
+          },
+          "duration_ms": 400,
+          "expect": [
+            {
+              "check": "hovering the thumb does not scroll",
+              "probe": "property",
+              "target": {
+                "type": "CupertinoScrollbar"
+              },
+              "property": "controller.offset",
+              "equals": 0.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "hovered_thumb",
+              "target": {
+                "type": "CupertinoScrollbar"
+              },
+              "pad": 8,
+              "note": "thumb stays fully opaque while hovered; no track is painted"
+            }
+          ]
+        },
+        {
+          "id": "drag_thumb_down",
+          "action": "press_and_move",
+          "target": {
+            "type": "CupertinoScrollbar"
+          },
+          "start": {
+            "x": 0.99,
+            "y": 0.1
+          },
+          "press_ms": 550,
+          "move_by": {
+            "dx": 0,
+            "dy": 40
+          },
+          "steps": 8,
+          "step_ms": 20,
+          "capture_before_release": true,
+          "settle_ms": 450,
+          "expect": [
+            {
+              "check": "the long-press thumb drag scrolls the list",
+              "callback": "Scroll-Offset",
+              "probe": "property",
+              "target": {
+                "type": "CupertinoScrollbar"
+              },
+              "property": "controller.offset",
+              "greater_than": 40.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "dragged_thumb",
+              "target": {
+                "type": "CupertinoScrollbar"
+              },
+              "pad": 8,
+              "note": "thumb grown while dragging and moved down; rows shifted up by the mapped scroll"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cupertino_refresh_threshold",
+      "family": "Cupertino",
+      "category": "cupertino_feedback",
+      "section": "Cupertino Feedback",
+      "section_title": "Cupertino Feedback",
+      "scroll_y": 1760,
+      "widgets": [
+        "CupertinoSliverRefreshControl",
+        "CustomScrollView"
+      ],
+      "description": "The bouncing refresh list starts at offset 0. Pulling 50 dp overscrolls but stays below refreshTriggerPullDistance 100, so releasing springs back without a refresh. Pulling 130 dp crosses the threshold, arms the 60 dp indicator (captured while held) and runs onRefresh on release before the list settles back to 0.",
+      "flutter_reference": {
+        "file": "packages/flutter/test/cupertino/refresh_test.dart",
+        "lines": "33-95 (no invocations without interaction; builder reports pulledExtent during the pull), 96-122 (no builder call when the overscroll does not move slivers)",
+        "behavior": "refreshTriggerPullDistance is 100 and refreshIndicatorExtent is 60 by default (lib/src/cupertino/refresh.dart:352-353); the armed state appears once the pull passes 100 and onRefresh runs on release."
+      },
+      "setup": {
+        "reveal": {
+          "text": "Refresh row 1"
+        }
+      },
+      "expected_callbacks": [
+        "Scroll-Offset"
+      ],
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the refresh list starts at offset 0",
+              "probe": "scrollOffset",
+              "equals": 0.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "refresh_list_rest",
+              "target": {
+                "text": "Refresh row 1"
+              },
+              "pad": 6,
+              "note": "list under the collapsed refresh sliver"
+            }
+          ]
+        },
+        {
+          "id": "pull_below_threshold",
+          "action": "press_and_move",
+          "target": {
+            "text": "Refresh row 1"
+          },
+          "start": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "move_by": {
+            "dx": 0,
+            "dy": 50
+          },
+          "steps": 5,
+          "step_ms": 20,
+          "press_ms": 50,
+          "capture_before_release": true,
+          "settle_ms": 700,
+          "expect": [
+            {
+              "check": "a 50 dp pull is below the 100 dp trigger and springs back",
+              "probe": "scrollOffset",
+              "equals": 0.0
+            },
+            {
+              "check": "the list stays mounted after the aborted pull",
+              "probe": "textCount",
+              "text": "Refresh row 1",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "below_threshold_pull",
+              "target": {
+                "text": "Refresh row 1"
+              },
+              "pad": 6,
+              "note": "capture_before_release: 50 dp of overscroll, indicator in drag state below the threshold"
+            }
+          ]
+        },
+        {
+          "id": "pull_past_threshold",
+          "action": "press_and_move",
+          "target": {
+            "text": "Refresh row 1"
+          },
+          "start": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "move_by": {
+            "dx": 0,
+            "dy": 130
+          },
+          "steps": 10,
+          "step_ms": 20,
+          "press_ms": 50,
+          "capture_before_release": true,
+          "settle_ms": 900,
+          "expect": [
+            {
+              "check": "after the armed release the list returns to offset 0",
+              "probe": "scrollOffset",
+              "equals": 0.0
+            },
+            {
+              "check": "onRefresh completed and the rows are back",
+              "probe": "textCount",
+              "text": "Refresh row 1",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "armed_refresh",
+              "target": {
+                "text": "Refresh row 1"
+              },
+              "pad": 6,
+              "note": "capture_before_release: 130 dp pull past the threshold, armed indicator at the 60 dp extent"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cupertino_menu_anchor_open_select",
+      "family": "Cupertino",
+      "category": "cupertino_selection",
+      "section": "Cupertino Selection",
+      "section_title": "Cupertino Selection",
+      "scroll_y": 0,
+      "widgets": [
+        "CupertinoMenuAnchor",
+        "CupertinoMenuItem"
+      ],
+      "description": "The Menu Anchor trigger starts closed with no items visible. Clicking it opens the popover panel with Archive, Duplicate and Flag; clicking Duplicate runs its onPressed (CupertinoMenuSelected with index 1) and closes the menu.",
+      "flutter_reference": {
+        "file": "packages/flutter/test/cupertino/menu_anchor_test.dart",
+        "lines": "111-135 (tap toggles the overlay open and closed), 1833-1873 (menu items activated by keyboard); item text style in lib/src/cupertino/menu_anchor.dart:1949-1965 (fixed _DynamicTypeStyle body at 17 pt, -0.43 tracking at scale 1.0, line 161) while the trigger child inherits the ambient DefaultTextStyle (textTheme.text, -0.41 tracking, lib/src/cupertino/text_theme.dart:19-26, installed by app.dart:597)",
+        "behavior": "CupertinoMenuItem resolves its label from the fixed _DynamicTypeStyle table (17 pt forced size, -0.43 letter spacing at textScaler 1.0), not from the Cupertino text theme; the anchor's child is user-supplied and wraps e.g. a CupertinoButton. Activation closes the menu by default (requestCloseOnActivate)."
+      },
+      "setup": {
+        "reveal": {
+          "key": "cupertino.menuAnchor"
+        }
+      },
+      "expected_callbacks": [
+        "CupertinoMenuSelected"
+      ],
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the menu trigger is mounted",
+              "probe": "textCount",
+              "text": "Menu Anchor",
+              "equals": 1
+            },
+            {
+              "check": "no menu item is visible while closed",
+              "probe": "textCount",
+              "text": "Archive",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "menu_trigger_rest",
+              "target": {
+                "text": "Menu Anchor"
+              },
+              "pad": 10,
+              "note": "trigger label with caret; panel hidden inside the closed portal"
+            }
+          ]
+        },
+        {
+          "id": "click_trigger_open",
+          "action": "click",
+          "target": {
+            "text": "Menu Anchor"
+          },
+          "settle_ms": 600,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "clicking the trigger opens the panel with the Archive item",
+              "probe": "textCount",
+              "text": "Archive",
+              "equals": 1
+            },
+            {
+              "check": "the Duplicate item is mounted",
+              "probe": "textCount",
+              "text": "Duplicate",
+              "equals": 1
+            },
+            {
+              "check": "the Flag item is mounted",
+              "probe": "textCount",
+              "text": "Flag",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "menu_panel_open",
+              "target": {
+                "text": "Archive"
+              },
+              "pad": 16,
+              "note": "250 dp popover panel below the trigger with the three 44 dp items"
+            }
+          ]
+        },
+        {
+          "id": "click_item_duplicate",
+          "action": "click",
+          "target": {
+            "text": "Duplicate"
+          },
+          "settle_ms": 600,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "activating Duplicate emits CupertinoMenuSelected with index 1 and closes the menu",
+              "callback": "onSelected",
+              "args": [
+                1
+              ],
+              "probe": "textCount",
+              "text": "Archive",
+              "equals": 0
+            },
+            {
+              "check": "the trigger remains mounted after selection",
+              "probe": "textCount",
+              "text": "Menu Anchor",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "menu_after_select",
+              "target": {
+                "text": "Menu Anchor"
+              },
+              "pad": 10,
+              "note": "panel closed after the item activation; trigger back at rest"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

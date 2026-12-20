@@ -1,0 +1,10 @@
+# cargo-audit configuration for bevy_ui_kit.
+# Docs: https://github.com/RustSec/rustsec/blob/main/cargo-audit/README.md
+
+[advisories]
+# RUSTSEC-2026-0192 (unmaintained): ttf-parser 0.25.1 is a transitive
+# dependency via owned_ttf_parser/ab_glyph/sctk-adwaita/winit/Bevy 0.20;
+# the advisory states no fixed upgrade is available, so it cannot be
+# upgraded away in this workspace. Remove this ignore once upstream
+# (winit/Bevy) moves off ttf-parser or a fixed release exists.
+ignore = ["RUSTSEC-2026-0192"]

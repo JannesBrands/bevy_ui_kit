@@ -1,0 +1,35 @@
+{
+    "name": "md3_gallery_flutter (bevy_ui_kit parity reference)",
+    "short_name": "md3_gallery_flutter",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#6750A4",
+    "theme_color": "#6750A4",
+    "description": "Flutter parity reference gallery for bevy_ui_kit.",
+    "orientation": "portrait-primary",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

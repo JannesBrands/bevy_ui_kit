@@ -1,0 +1,607 @@
+//! Snackbar behavior-split parity tests (md-surfaces WP-3): fixed/floating
+//! animation mapping, width/margin rules, action overflow, swipe dismiss,
+//! and builder overrides. Split from `snackbars.rs` for the LOC limit.
+
+use super::common::{
+    assert_close, hit_data, pointer, pump, px, spawn_widget, test_app_with_raised_clamp,
+};
+use super::{EPS, observe_dismissed, push};
+
+use bevy::app::App;
+use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::Children;
+use bevy::ecs::query::With;
+use bevy::picking::events::{PointerDrag, PointerDragEnd, PointerDragStart};
+use bevy::picking::pointer::PointerButton;
+use bevy::prelude::{Node, Val, Vec2};
+use bevy::ui::{AlignSelf, ComputedNode, FlexDirection, UiRect};
+use bevy_ui_foundation::UiOpacity;
+
+use bevy_ui_material::components::communication::{
+    DismissReason, Md3Snackbar, Md3SnackbarActionButton, Md3SnackbarBehavior,
+    Md3SnackbarBehaviorTag, Md3SnackbarCloseButton, Md3SnackbarDismissDirection,
+    Md3SnackbarTransition, SNACKBAR_TRANSITION_DURATION_SECS,
+};
+
+/// Returns the single action button below `snackbar`.
+fn action_button(app: &mut App, snackbar: Entity) -> Entity {
+    let _ = snackbar;
+    let world = app.world_mut();
+    let mut query = world.query_filtered::<Entity, With<Md3SnackbarActionButton>>();
+    query.iter(world).next().expect("snackbar action button")
+}
+/// Seeds a fake laid-out size on `entity` (the rig's headless layout trick).
+fn seed_computed(app: &mut App, entity: Entity, size: Vec2) {
+    app.world_mut().entity_mut(entity).insert(ComputedNode {
+        size,
+        ..ComputedNode::default()
+    });
+}
+
+#[test]
+fn fixed_snackbar_enter_is_opaque_with_fast_out_slow_in_height() {
+    // F23: fixed bars use `fastOutSlowIn` height and no fade-in — painted
+    // opacity is 1 from the first frame (`snack_bar.dart:30,867-874`).
+    let mut app = test_app_with_raised_clamp();
+    let snackbar = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Snackbar::new("Saved").spawn(commands, parent, theme)
+    });
+    assert_eq!(
+        app.world().get::<Md3SnackbarBehaviorTag>(snackbar),
+        Some(&Md3SnackbarBehaviorTag::new(Md3SnackbarBehavior::Fixed))
+    );
+    let content = app.world().get::<Children>(snackbar).expect("children")[0];
+    seed_computed(&mut app, content, Vec2::new(400.0, 48.0));
+    pump(&mut app, SNACKBAR_TRANSITION_DURATION_SECS * 0.2);
+    assert_close(
+        app.world().get::<UiOpacity>(snackbar).expect("opacity").0,
+        1.0,
+        EPS,
+        "fixed bars never fade in",
+    );
+    let height = px(app.world().get::<Node>(snackbar).expect("node").height);
+    // fastOutSlowIn(0.2) ≈ 0.28 → ≈13 dp of the 48 dp bar (the floating
+    // easeInOutQuart(0.2) would paint only ≈1.5 dp).
+    assert!(
+        height > 5.0 && height < 48.0,
+        "fixed height follows fastOutSlowIn, got {height}"
+    );
+}
+
+#[test]
+fn snackbar_width_only_applies_when_floating_and_zeroes_margin() {
+    // F27: width is floating-only and mutually exclusive with the margin.
+    let mut app = test_app_with_raised_clamp();
+    let floating = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Snackbar::new("Wide")
+            .floating()
+            .with_width(320.0)
+            .spawn(commands, parent, theme)
+    });
+    let node = app.world().get::<Node>(floating).expect("node");
+    assert_eq!(node.width, Val::Px(320.0));
+    assert_eq!(node.margin, UiRect::all(Val::Px(0.0)));
+
+    let fixed = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Snackbar::new("Wide")
+            .with_width(320.0)
+            .spawn(commands, parent, theme)
+    });
+    let node = app.world().get::<Node>(fixed).expect("node");
+    assert_eq!(node.width, Val::Auto, "width is ignored for fixed bars");
+}
+
+#[test]
+fn snackbar_action_overflow_flips_content_to_column() {
+    // F24: action wider than 25 % of the content flips the row to a column
+    // with the action end-aligned (`snack_bar.dart:735-740`).
+    let mut app = test_app_with_raised_clamp();
+    let snackbar = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Snackbar::new("Saved")
+            .floating()
+            .with_action("Undo")
+            .spawn(commands, parent, theme)
+    });
+    let content = app.world().get::<Children>(snackbar).expect("children")[0];
+    let button = action_button(&mut app, snackbar);
+    seed_computed(&mut app, content, Vec2::new(400.0, 48.0));
+    seed_computed(&mut app, button, Vec2::new(200.0, 40.0));
+    pump(&mut app, 0.0);
+    assert_eq!(
+        app.world()
+            .get::<Node>(content)
+            .expect("content")
+            .flex_direction,
+        FlexDirection::Column
+    );
+    assert_eq!(
+        app.world().get::<Node>(button).expect("button").align_self,
+        AlignSelf::End
+    );
+
+    seed_computed(&mut app, button, Vec2::new(40.0, 40.0));
+    pump(&mut app, 0.0);
+    assert_eq!(
+        app.world()
+            .get::<Node>(content)
+            .expect("content")
+            .flex_direction,
+        FlexDirection::Row
+    );
+    assert_eq!(
+        app.world().get::<Node>(button).expect("button").align_self,
+        AlignSelf::Auto
+    );
+}
+
+/// Re-audit F12: Flutter's overflow metric combines the action and the
+/// close icon (`actionAndIconWidth`, `snack_bar.dart:714-740`), so a
+/// small action plus a wide close footprint still flips the row and
+/// end-aligns both trailing controls.
+#[test]
+fn snackbar_overflow_metric_includes_close_icon() {
+    let mut app = test_app_with_raised_clamp();
+    let snackbar = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Snackbar::new("Saved")
+            .floating()
+            .with_action("Undo")
+            .with_close_icon()
+            .spawn(commands, parent, theme)
+    });
+    let content = app.world().get::<Children>(snackbar).expect("children")[0];
+    let button = action_button(&mut app, snackbar);
+    let close = {
+        let world = app.world_mut();
+        let mut query = world.query_filtered::<Entity, With<Md3SnackbarCloseButton>>();
+        query.iter(world).next().expect("close button")
+    };
+    seed_computed(&mut app, content, Vec2::new(400.0, 48.0));
+    // Action alone is 40/400 = 10 % (no overflow); action + close is
+    // 120/400 = 30 % > the 0.25 threshold.
+    seed_computed(&mut app, button, Vec2::new(40.0, 40.0));
+    seed_computed(&mut app, close, Vec2::new(80.0, 40.0));
+    pump(&mut app, 0.0);
+    assert_eq!(
+        app.world()
+            .get::<Node>(content)
+            .expect("content")
+            .flex_direction,
+        FlexDirection::Column,
+        "action + close together overflow"
+    );
+    for trailing in [button, close] {
+        assert_eq!(
+            app.world()
+                .get::<Node>(trailing)
+                .expect("trailing")
+                .align_self,
+            AlignSelf::End,
+            "both trailing controls end-align when flipped"
+        );
+    }
+
+    seed_computed(&mut app, close, Vec2::new(40.0, 40.0));
+    pump(&mut app, 0.0);
+    assert_eq!(
+        app.world()
+            .get::<Node>(content)
+            .expect("content")
+            .flex_direction,
+        FlexDirection::Row,
+        "shrinking the close icon restores the one-line row"
+    );
+    for trailing in [button, close] {
+        assert_eq!(
+            app.world()
+                .get::<Node>(trailing)
+                .expect("trailing")
+                .align_self,
+            AlignSelf::Auto
+        );
+    }
+}
+
+/// Drives one complete swipe of `distance` dp on `snackbar` and pumps the
+/// foundation movement settle (200 ms, `dismissible.dart:114`) to its end.
+fn swipe(app: &mut App, snackbar: Entity, distance: Vec2) {
+    app.world_mut().trigger(PointerDragStart {
+        entity: snackbar,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        hit: hit_data(),
+    });
+    app.world_mut().trigger(PointerDrag {
+        entity: snackbar,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance,
+        delta: distance,
+    });
+    pump(app, 0.0);
+    app.world_mut().trigger(PointerDragEnd {
+        entity: snackbar,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance,
+    });
+    pump(app, 0.25);
+}
+
+/// Drives one complete downward swipe of `dy` dp on `snackbar`.
+fn swipe_down(app: &mut App, snackbar: Entity, dy: f32) {
+    swipe(app, snackbar, Vec2::new(0.0, dy));
+}
+
+#[test]
+fn snackbar_swipe_snaps_back_below_threshold_and_dismisses_above() {
+    // F25/WP-13: the foundation `Dismissible` runtime owns the swipe —
+    // past 40 % of the bar height it dismisses with
+    // `DismissReason::Swipe`; below it the bar settles back and the
+    // runtime releases `Node.top` (`snack_bar.dart:834-848`).
+    let mut app = test_app_with_raised_clamp();
+    let snackbar = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Snackbar::new("Saved").spawn(commands, parent, theme)
+    });
+    seed_computed(&mut app, snackbar, Vec2::new(400.0, 48.0));
+    let dismissed = observe_dismissed(&mut app, snackbar);
+
+    swipe_down(&mut app, snackbar, 8.0);
+    assert_eq!(
+        app.world().get::<Node>(snackbar).expect("node").top,
+        Val::Auto,
+        "below-threshold swipe settles back and releases the offset"
+    );
+    assert!(dismissed.lock().expect("dismiss log").is_empty());
+    assert!(
+        !app.world()
+            .get::<Md3SnackbarTransition>(snackbar)
+            .expect("transition")
+            .exiting
+    );
+
+    swipe_down(&mut app, snackbar, 32.0);
+    assert_eq!(
+        *dismissed.lock().expect("dismiss log"),
+        vec![DismissReason::Swipe]
+    );
+    assert!(
+        app.world()
+            .get::<Md3SnackbarTransition>(snackbar)
+            .expect("transition")
+            .exiting,
+        "dismissed swipe starts the exit transition"
+    );
+}
+
+#[test]
+fn snackbar_swipe_directions_map_onto_foundation_dismissible() {
+    // WP-13/M17: every non-`None` direction installs a foundation
+    // `DismissibleState` on the surface (1:1 mapping, 0.4 threshold,
+    // 200 ms movement, no resize — Flutter `Dismissible` defaults
+    // `dismissible.dart:112-114` plus SnackBar's `resizeDuration: null`,
+    // `snack_bar.dart:837`); `None` installs nothing.
+    use bevy_ui_foundation::{DismissDirection, DismissibleState};
+    let mut app = test_app_with_raised_clamp();
+    for (direction, foundation) in [
+        (Md3SnackbarDismissDirection::Down, DismissDirection::Down),
+        (Md3SnackbarDismissDirection::Up, DismissDirection::Up),
+        (
+            Md3SnackbarDismissDirection::Horizontal,
+            DismissDirection::Horizontal,
+        ),
+        (
+            Md3SnackbarDismissDirection::Vertical,
+            DismissDirection::Vertical,
+        ),
+    ] {
+        assert!(direction.allows_swipe());
+        assert_eq!(direction.foundation_direction(), foundation);
+        let snackbar = spawn_widget(&mut app, |commands, parent, theme| {
+            Md3Snackbar::new("Saved")
+                .dismiss_direction(direction)
+                .spawn(commands, parent, theme)
+        });
+        let state = app
+            .world()
+            .get::<DismissibleState>(snackbar)
+            .expect("swipe surface carries the foundation state");
+        assert_eq!(state.direction, foundation);
+        assert_eq!(state.dismiss_threshold, 0.4);
+        assert_eq!(state.movement_duration_ms, 200.0);
+        assert_eq!(state.resize_duration_ms, 0.0);
+    }
+    assert!(!Md3SnackbarDismissDirection::None.allows_swipe());
+    let none_snackbar = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Snackbar::new("Saved")
+            .dismiss_direction(Md3SnackbarDismissDirection::None)
+            .spawn(commands, parent, theme)
+    });
+    assert!(
+        app.world().get::<DismissibleState>(none_snackbar).is_none(),
+        "None installs no swipe runtime"
+    );
+}
+
+#[test]
+fn snackbar_swipe_up_and_vertical_dismiss_with_upward_travel() {
+    // WP-13/M17: `Up` was previously declared but inert; it now dismisses
+    // on upward travel (negative y), and `Vertical` accepts either sign.
+    for direction in [
+        Md3SnackbarDismissDirection::Up,
+        Md3SnackbarDismissDirection::Vertical,
+    ] {
+        let mut app = test_app_with_raised_clamp();
+        let snackbar = spawn_widget(&mut app, |commands, parent, theme| {
+            Md3Snackbar::new("Saved")
+                .dismiss_direction(direction)
+                .spawn(commands, parent, theme)
+        });
+        seed_computed(&mut app, snackbar, Vec2::new(400.0, 48.0));
+        let dismissed = observe_dismissed(&mut app, snackbar);
+        swipe(&mut app, snackbar, Vec2::new(0.0, -32.0));
+        assert_eq!(
+            *dismissed.lock().expect("dismiss log"),
+            vec![DismissReason::Swipe],
+            "upward swipe dismisses for {direction:?}"
+        );
+        let node = app.world().get::<Node>(snackbar).expect("node");
+        assert_eq!(
+            node.top,
+            Val::Px(-48.0),
+            "dismissal offset travels a full bar height upward for {direction:?}"
+        );
+    }
+}
+
+#[test]
+fn snackbar_swipe_horizontal_uses_width_threshold_both_ways() {
+    // WP-13/M17: horizontal swipes measure against the bar width (40 % of
+    // 400 dp = 160 dp), in both directions.
+    let mut app = test_app_with_raised_clamp();
+    let snackbar = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Snackbar::new("Saved")
+            .dismiss_direction(Md3SnackbarDismissDirection::Horizontal)
+            .spawn(commands, parent, theme)
+    });
+    seed_computed(&mut app, snackbar, Vec2::new(400.0, 48.0));
+    let dismissed = observe_dismissed(&mut app, snackbar);
+
+    swipe(&mut app, snackbar, Vec2::new(100.0, 0.0));
+    assert_eq!(
+        app.world().get::<Node>(snackbar).expect("node").left,
+        Val::Auto,
+        "100 dp is below 40 % of the 400 dp width: snap-back"
+    );
+    assert!(dismissed.lock().expect("dismiss log").is_empty());
+
+    swipe(&mut app, snackbar, Vec2::new(-200.0, 0.0));
+    assert_eq!(
+        *dismissed.lock().expect("dismiss log"),
+        vec![DismissReason::Swipe],
+        "200 dp leftward travel dismisses"
+    );
+    assert_eq!(
+        app.world().get::<Node>(snackbar).expect("node").left,
+        Val::Px(-400.0),
+        "dismissal offset travels a full bar width"
+    );
+}
+
+#[test]
+fn snackbar_horizontal_swipe_yields_to_perpendicular_drag() {
+    // WP-13 step 5: the foundation arena rule rejects a
+    // perpendicular-dominant drag before acceptance, so a vertical drag
+    // on a horizontal snackbar belongs to the enclosing scroll view and
+    // never offsets the bar.
+    let mut app = test_app_with_raised_clamp();
+    let snackbar = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Snackbar::new("Saved")
+            .dismiss_direction(Md3SnackbarDismissDirection::Horizontal)
+            .spawn(commands, parent, theme)
+    });
+    seed_computed(&mut app, snackbar, Vec2::new(400.0, 48.0));
+    let dismissed = observe_dismissed(&mut app, snackbar);
+
+    swipe(&mut app, snackbar, Vec2::new(10.0, 80.0));
+    let node = app.world().get::<Node>(snackbar).expect("node");
+    assert_eq!(node.left, Val::Auto, "perpendicular drag never offsets");
+    assert_eq!(node.top, Val::Auto, "perpendicular drag never offsets");
+    assert!(dismissed.lock().expect("dismiss log").is_empty());
+}
+
+#[test]
+fn snackbar_swipe_dismiss_advances_queue_exactly_once() {
+    // WP-13: the translated dismissal drops the queue entry and reports
+    // `Md3Dismissed(Swipe)` exactly once; the next entry becomes current.
+    use bevy_ui_material::components::communication::Md3SnackbarQueue;
+    let mut app = test_app_with_raised_clamp();
+    let first_listener = app.world_mut().spawn(Node::default()).id();
+    let second_listener = app.world_mut().spawn(Node::default()).id();
+    let first_dismissed = observe_dismissed(&mut app, first_listener);
+    let second_dismissed = observe_dismissed(&mut app, second_listener);
+    {
+        let mut queue = app.world_mut().resource_mut::<Md3SnackbarQueue>();
+        let _ = queue.push(
+            Md3Snackbar::new("First")
+                .persistent()
+                .for_entity(first_listener),
+        );
+        let _ = queue.push(
+            Md3Snackbar::new("Second")
+                .persistent()
+                .for_entity(second_listener),
+        );
+    }
+    let snackbar = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Snackbar::new("First").spawn(commands, parent, theme)
+    });
+    seed_computed(&mut app, snackbar, Vec2::new(400.0, 48.0));
+
+    swipe_down(&mut app, snackbar, 32.0);
+    pump(&mut app, 0.5);
+    assert_eq!(
+        *first_dismissed.lock().expect("dismiss log"),
+        vec![DismissReason::Swipe],
+        "swipe dismissal reported once"
+    );
+    assert!(second_dismissed.lock().expect("dismiss log").is_empty());
+    let queue = app.world().resource::<Md3SnackbarQueue>();
+    assert_eq!(queue.len(), 1);
+    assert_eq!(
+        queue.current().expect("second is current").message,
+        "Second"
+    );
+}
+
+#[test]
+fn snackbar_swipe_horizontal_rtl_still_dismisses() {
+    // WP-13: RTL mirroring inside the foundation runtime keeps a
+    // horizontal swipe dismissible (the bar travels with the drag sign).
+    use bevy_ui_foundation::DismissibleState;
+    let mut app = test_app_with_raised_clamp();
+    let snackbar = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Snackbar::new("Saved")
+            .dismiss_direction(Md3SnackbarDismissDirection::Horizontal)
+            .spawn(commands, parent, theme)
+    });
+    seed_computed(&mut app, snackbar, Vec2::new(400.0, 48.0));
+    if let Some(mut state) = app.world_mut().get_mut::<DismissibleState>(snackbar) {
+        state.rtl = true;
+    }
+    let dismissed = observe_dismissed(&mut app, snackbar);
+    swipe(&mut app, snackbar, Vec2::new(-200.0, 0.0));
+    assert_eq!(
+        *dismissed.lock().expect("dismiss log"),
+        vec![DismissReason::Swipe]
+    );
+}
+
+#[test]
+fn fixed_snackbar_exit_has_no_fade_only_height() {
+    // Re-audit F02: fixed M3 bars are wrapped in no fade transition in
+    // Flutter (`snack_bar.dart:867-874`); the exit is the height curve
+    // alone, so painted opacity stays 1 while the height collapses.
+    let mut app = test_app_with_raised_clamp();
+    let snackbar = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Snackbar::new("Saved").spawn(commands, parent, theme)
+    });
+    let content = app.world().get::<Children>(snackbar).expect("children")[0];
+    seed_computed(&mut app, content, Vec2::new(400.0, 48.0));
+    pump(&mut app, SNACKBAR_TRANSITION_DURATION_SECS);
+    app.world_mut()
+        .get_mut::<Md3SnackbarTransition>(snackbar)
+        .expect("transition")
+        .begin_exit();
+    pump(&mut app, SNACKBAR_TRANSITION_DURATION_SECS * 0.5);
+    assert_close(
+        app.world().get::<UiOpacity>(snackbar).expect("opacity").0,
+        1.0,
+        EPS,
+        "fixed bars never fade out in M3",
+    );
+    let transition = app
+        .world()
+        .get::<Md3SnackbarTransition>(snackbar)
+        .expect("transition");
+    assert_close(transition.exit, 0.5, EPS, "half of the exit");
+    let height = px(app.world().get::<Node>(snackbar).expect("node").height);
+    assert!(
+        height > 0.0 && height < 48.0,
+        "fixed exit collapses the height, got {height}"
+    );
+}
+
+#[test]
+fn snackbar_overrides_and_disabled_action_apply() {
+    // M06/F26/F27: padding, elevation, shape radius, dismiss direction and
+    // bottom inset overrides land on the surface; a disabled action is
+    // inert (no tab stop, disabled marker).
+    use bevy_ui_material::core::layout::Md3EdgeInsets;
+    use bevy_ui_material::{ElevationLevel, Md3Disabled, ThemeElevation};
+
+    let mut app = test_app_with_raised_clamp();
+    let snackbar = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Snackbar::new("Saved")
+            .floating()
+            .with_action("Undo")
+            .action_enabled(false)
+            .padding_override(Md3EdgeInsets::all(10.0))
+            .elevation(ElevationLevel::Level5)
+            .shape_radius_override(12.0)
+            .dismiss_direction(Md3SnackbarDismissDirection::None)
+            .bottom_inset_dp(6.0)
+            .spawn(commands, parent, theme)
+    });
+    let node = app.world().get::<Node>(snackbar).expect("node");
+    assert_eq!(node.border_radius.top_left.x, Val::Px(12.0));
+    assert_eq!(
+        app.world().get::<ThemeElevation>(snackbar),
+        Some(&ThemeElevation::new(ElevationLevel::Level5))
+    );
+    // Floating bottom margin 10 + standalone bottom inset 6.
+    assert_eq!(node.margin.bottom, Val::Px(16.0));
+
+    let content = app.world().get::<Children>(snackbar).expect("children")[0];
+    let content_node = app.world().get::<Node>(content).expect("content");
+    assert_eq!(content_node.padding.left, Val::Px(10.0));
+
+    let button = action_button(&mut app, snackbar);
+    assert!(
+        app.world().get::<Md3Disabled>(button).is_some(),
+        "disabled action carries the disabled marker"
+    );
+    assert!(
+        app.world()
+            .get::<bevy_ui_material::core::a11y::Md3A11yMeta>(button)
+            .is_some_and(|meta| meta.disabled),
+        "disabled action reports disabled a11y"
+    );
+}
+
+/// Re-audit F12: the visibility timer starts only after the entrance
+/// completes (Flutter creates it on animation completion,
+/// `material/scaffold.dart:407-412`), so a hosted surface's first
+/// 250 ms frame does not consume the display duration.
+#[test]
+fn snackbar_queue_timer_waits_for_the_entrance() {
+    use bevy_ui_material::components::communication::Md3SnackbarQueue;
+    let mut app = test_app_with_raised_clamp();
+    let listener = app.world_mut().spawn(Node::default()).id();
+    let dismissed = observe_dismissed(&mut app, listener);
+
+    // The pushed entry (id 0) and the spawned surface (entry id 0) are
+    // the same hosted snackbar.
+    let id = push(
+        &mut app,
+        Md3Snackbar::new("Saved")
+            .with_duration(1.0)
+            .for_entity(listener),
+    );
+    assert_eq!(id, 0);
+    let _surface = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Snackbar::new("Saved").spawn(commands, parent, theme)
+    });
+
+    pump(&mut app, 0.5);
+    assert_eq!(
+        app.world().resource::<Md3SnackbarQueue>().len(),
+        1,
+        "the entrance frame does not feed the timer"
+    );
+    assert!(dismissed.lock().expect("dismiss log").is_empty());
+
+    pump(&mut app, 0.5);
+    assert_eq!(
+        app.world().resource::<Md3SnackbarQueue>().len(),
+        1,
+        "only half of the duration has run since the entrance"
+    );
+    assert!(dismissed.lock().expect("dismiss log").is_empty());
+
+    pump(&mut app, 0.5);
+    assert!(app.world().resource::<Md3SnackbarQueue>().is_empty());
+    assert_eq!(
+        *dismissed.lock().expect("dismiss log"),
+        vec![DismissReason::Programmatic]
+    );
+}

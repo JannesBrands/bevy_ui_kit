@@ -1,0 +1,20 @@
+[package]
+name = "xtask"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Native Rust workspace tooling for bevy_ui_kit (loc-check)"
+publish = false
+
+[dependencies]
+proc-macro2 = { version = "1", features = ["span-locations"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+syn = { version = "3.0.10", features = ["full", "visit"] }
+toml = "1"
+
+[lints]
+workspace = true

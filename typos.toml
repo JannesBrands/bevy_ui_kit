@@ -1,0 +1,60 @@
+# typos (crate-ci/typos) configuration for bevy_ui_kit.
+# Docs: https://github.com/crate-ci/typos/blob/main/docs/reference.md
+
+[files]
+# Binary gallery assets and upstream font licenses are not spellchecked;
+# tools/ holds vendored upstream Flutter/Dart reference code.
+extend-exclude = ["assets/**", "crates/bevy_ui_material/assets/**", "Cargo.lock", "tools/**"]
+
+[default.extend-words]
+# Domain terms: mapping a word to itself marks it as valid.
+bevy = "bevy"
+cupertino = "cupertino"
+wgsl = "wgsl"
+sdf = "sdf"
+dpi = "dpi"
+dpr = "dpr"
+hidpi = "hidpi"
+hig = "hig"
+wayland = "wayland"
+accesskit = "accesskit"
+aria = "aria"
+wcag = "wcag"
+oklab = "oklab"
+cam16 = "cam16"
+hct = "hct"
+srgb = "srgb"
+rgba = "rgba"
+rgba8 = "rgba8"
+wasm = "wasm"
+gpu = "gpu"
+cpu = "cpu"
+ui = "ui"
+ux = "ux"
+md3 = "md3"
+ecs = "ecs"
+a11y = "a11y"
+rustsec = "rustsec"
+# Sample-ID prefix (`FND-L01`, etc.) used in docs, manifests, and tests.
+fnd = "fnd"
+# French localization word used by Cupertino tests/demo strings.
+sur = "sur"
+# "PN" from "PNGs" in prose.
+pn = "pn"
+# German UI strings: the gallery mirrors the Flutter reference's German
+# copy literally (catalog captions, table headers), and picker tests
+# assert German month names from the de ICU locale. Intentional, not
+# typos — mapping each word to itself marks it valid.
+puls = "puls"
+alle = "alle"
+ist = "ist"
+passt = "passt"
+aktion = "aktion"
+ein = "ein"
+suche = "suche"
+januar = "januar"
+februar = "februar"
+juni = "juni"
+juli = "juli"
+oktober = "oktober"
+dezember = "dezember"

@@ -1,0 +1,145 @@
+[package]
+name = "widget_samples"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Interactive WASM widget samples for bevy_ui_kit"
+publish = false
+
+[features]
+default = ["family-foundation", "family-material", "family-cupertino"]
+runtime-material = ["dep:bevy_ui_material", "bevy_ui_material/default-assets"]
+runtime-cupertino = ["dep:bevy_ui_cupertino"]
+family-foundation = [
+    "cat-foundation-layout",
+    "cat-foundation-display",
+    "cat-foundation-input",
+    "cat-foundation-scroll",
+    "cat-foundation-motion",
+    "cat-foundation-reactive",
+    "cat-foundation-a11y",
+]
+family-material = [
+    "runtime-material",
+    "cat-material-foundations",
+    "cat-material-actions",
+    "cat-material-communication",
+    "cat-material-containment",
+    "cat-material-navigation",
+    "cat-material-selection",
+    "cat-material-text_inputs",
+]
+family-cupertino = [
+    "runtime-cupertino",
+    "cat-cupertino-foundations",
+    "cat-cupertino-actions",
+    "cat-cupertino-containment",
+    "cat-cupertino-feedback",
+    "cat-cupertino-navigation",
+    "cat-cupertino-selection",
+    "cat-cupertino-pickers",
+    "cat-cupertino-text_inputs",
+]
+cat-foundation-layout = []
+cat-foundation-display = []
+cat-foundation-input = []
+cat-foundation-scroll = []
+cat-foundation-motion = []
+cat-foundation-reactive = []
+cat-foundation-a11y = []
+cat-material-foundations = ["runtime-material"]
+cat-material-actions = ["runtime-material"]
+cat-material-communication = ["runtime-material"]
+cat-material-containment = ["runtime-material"]
+cat-material-navigation = ["runtime-material"]
+cat-material-selection = ["runtime-material"]
+cat-material-text_inputs = ["runtime-material"]
+cat-cupertino-foundations = ["runtime-cupertino"]
+cat-cupertino-actions = ["runtime-cupertino"]
+cat-cupertino-containment = ["runtime-cupertino"]
+cat-cupertino-feedback = ["runtime-cupertino"]
+cat-cupertino-navigation = ["runtime-cupertino"]
+cat-cupertino-selection = ["runtime-cupertino"]
+cat-cupertino-pickers = ["runtime-cupertino"]
+cat-cupertino-text_inputs = ["runtime-cupertino"]
+
+[dependencies]
+bevy_ui_foundation = { workspace = true, features = ["date"] }
+bevy_ecs = "0.20"
+bevy_ui_material = { workspace = true, optional = true }
+bevy_ui_cupertino = { workspace = true, optional = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+bevy = { workspace = true, default-features = false, features = [
+    "std",
+    "default_app",
+    "bevy_asset",
+    "bevy_camera",
+    "bevy_color",
+    "bevy_core_pipeline",
+    "bevy_image",
+    "bevy_input_focus",
+    "bevy_log",
+    "bevy_mesh",
+    "bevy_picking",
+    "ui_picking",
+    "mouse",
+    "keyboard",
+    "touch",
+    "bevy_render",
+    "bevy_shader",
+    "bevy_sprite",
+    "bevy_sprite_render",
+    "bevy_text",
+    "bevy_ui",
+    "bevy_ui_render",
+    "bevy_ui_widgets",
+    "bevy_window",
+    "bevy_winit",
+    "default_font",
+    "multi_threaded",
+    "png",
+    "wayland",
+    "x11",
+] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+bevy = { workspace = true, default-features = false, features = [
+    "std",
+    "default_app",
+    "bevy_asset",
+    "bevy_camera",
+    "bevy_color",
+    "bevy_core_pipeline",
+    "bevy_image",
+    "bevy_input_focus",
+    "bevy_log",
+    "bevy_mesh",
+    "bevy_picking",
+    "ui_picking",
+    "mouse",
+    "keyboard",
+    "touch",
+    "bevy_render",
+    "bevy_shader",
+    "bevy_sprite",
+    "bevy_sprite_render",
+    "bevy_text",
+    "bevy_ui",
+    "bevy_ui_render",
+    "bevy_ui_widgets",
+    "bevy_window",
+    "bevy_winit",
+    "default_font",
+    "png",
+    "web",
+    "webgl2",
+] }
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = ["Window", "Location"] }
+
+[lints]
+workspace = true

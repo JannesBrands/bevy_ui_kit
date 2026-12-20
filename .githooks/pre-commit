@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Zero-dependency pre-commit hook for bevy_ui_kit.
+# Enable with: git config core.hooksPath .githooks
+# cargo-deny, cargo-audit, typos, and taplo run only when installed on PATH.
+# The 1,000 non-test LOC check (native Rust xtask; syn + built-in counter) always runs.
+# This hook is a fast subset of CI: it never runs `cargo test` or `cargo doc`.
+set -uo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+fail=0
+
+# Conflict markers in staged changes.
+if git diff --cached --no-color -U0 | grep -E '^\+(<{7} |={7}$|>{7} )' >/dev/null; then
+    echo "pre-commit: conflict markers found in staged changes" >&2
+    fail=1
+fi
+
+# Formatting (rustfmt).
+if ! cargo fmt --all -- --check; then
+    echo "pre-commit: cargo fmt failed (run: cargo fmt --all)" >&2
+    fail=1
+fi
+
+# Per-file size limit: at most 1,000 non-test code lines per Rust file
+# under crates/, including tests/ and examples/ (only benches/ and
+# target/ are excluded; see loc-limit.toml. The native Rust xtask parses
+# sources with syn, blanks inline #[cfg(test)] items, and counts code
+# lines with its built-in Rust counter).
+if ! cargo run --quiet -p xtask -- loc-check; then
+    echo "pre-commit: loc-check failed (1,000 non-test LOC limit; run: cargo run --quiet -p xtask -- loc-check --summary)" >&2
+    fail=1
+fi
+
+# Lints (clippy, warnings denied).
+if ! cargo clippy --workspace --all-targets -- -D warnings; then
+    echo "pre-commit: cargo clippy failed" >&2
+    fail=1
+fi
+
+# Dependency security/license checks, when the tools are installed.
+# Cargo.lock is gitignored for this library workspace, so generate it
+# first when missing; either check failing fails the commit.
+# NOTE: git exports GIT_INDEX_FILE/GIT_DIR/GIT_WORK_TREE/GIT_PREFIX to
+# hooks run by `git commit`. cargo-audit/cargo-deny run git operations
+# inside their RustSec advisory database (~/.cargo/advisory-db), and with
+# those variables inherited they would write that repository's index into
+# this repository's index file. Always strip them for these commands.
+if command -v cargo-deny >/dev/null 2>&1 || command -v cargo-audit >/dev/null 2>&1; then
+    if [ ! -f Cargo.lock ]; then
+        if ! env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE -u GIT_PREFIX -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES cargo generate-lockfile; then
+            echo "pre-commit: cargo generate-lockfile failed" >&2
+            fail=1
+        fi
+    fi
+fi
+
+if command -v cargo-deny >/dev/null 2>&1; then
+    if ! env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE -u GIT_PREFIX -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES cargo deny --all-features check; then
+        echo "pre-commit: cargo deny --all-features check failed" >&2
+        fail=1
+    fi
+else
+    echo "pre-commit: cargo-deny not on PATH, skipping cargo deny check" >&2
+fi
+
+if command -v cargo-audit >/dev/null 2>&1; then
+    if ! env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE -u GIT_PREFIX -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES cargo audit; then
+        echo "pre-commit: cargo audit failed" >&2
+        fail=1
+    fi
+else
+    echo "pre-commit: cargo-audit not on PATH, skipping cargo audit" >&2
+fi
+
+if command -v typos >/dev/null 2>&1; then
+    if ! typos; then
+        echo "pre-commit: typos failed" >&2
+        fail=1
+    fi
+else
+    echo "pre-commit: typos not on PATH, skipping" >&2
+fi
+
+if command -v taplo >/dev/null 2>&1; then
+    if ! taplo fmt --check; then
+        echo "pre-commit: taplo fmt --check failed (run: taplo fmt)" >&2
+        fail=1
+    fi
+else
+    echo "pre-commit: taplo not on PATH, skipping taplo fmt --check" >&2
+fi
+
+exit "$fail"

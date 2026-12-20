@@ -1,0 +1,806 @@
+{
+  "schema": "parity_interaction.scenarios/v1",
+  "suite": "communication_text",
+  "description": "Mouse-driven interaction parity for communication and text widgets: Tooltip, SnackBar, MaterialBanner, the static RefreshProgressIndicator previews, TextField, SearchBar and the real SearchAnchor/SearchView. Each phase stores a PNG and target-relative pixel ROIs for the Python comparison.",
+  "viewport": {
+    "width": 1280,
+    "height": 900,
+    "device_pixel_ratio": 1.0
+  },
+  "reduced_motion": true,
+  "flutter_test_sources": [
+    {
+      "file": "packages/flutter/test/material/tooltip_test.dart",
+      "behavior": "A long press opens the tooltip (lines 1266-1273, 1397-1440); the show duration is 1500 ms and the exit fade 100 ms. RawTooltip's long-press recognizer excludes mouse devices, so a mouse pointer opens the tooltip through hoverDelay instead (the gallery sets waitDuration 500 ms)."
+    },
+    {
+      "file": "packages/flutter/test/material/snack_bar_test.dart",
+      "behavior": "SnackBarAction dismisses the bar immediately and a snackbar without an action starts the 4000 ms display timer (lines 2843, 4180)."
+    },
+    {
+      "file": "packages/flutter/test/material/banner_test.dart",
+      "behavior": "MaterialBanner actions are real TextButtons; the gallery's onPressed pushes a ScaffoldMessenger SnackBar, which appears as an overlay."
+    },
+    {
+      "file": "packages/flutter/test/material/refresh_indicator_test.dart",
+      "behavior": "A pull is armed only past the displacement threshold and the indicator returns to its rest offset when released (lines 228-284, 423). The gallery section renders the three catalog states statically, so this replay pins the rest/pulled/refreshing previews instead of a live pull."
+    },
+    {
+      "file": "packages/flutter/test/material/text_field_test.dart",
+      "behavior": "A mouse long press on a TextField behaves exactly like a tap (lines 2026-2041); tapping focuses the field, and the trailing clear action only exists while focused and non-empty (gallery _ClearAction)."
+    },
+    {
+      "file": "packages/flutter/test/material/search_anchor_test.dart",
+      "behavior": "A SearchBar hover paints the state layer and a tap opens the anchor view (lines 367-443); selecting a suggestion closes the view and commits its label into the controller."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "tooltip_hover_long_press_and_timeout",
+      "section": "Tooltips",
+      "scroll_y": 0,
+      "widgets": ["Tooltip"],
+      "description": "The plain tooltip is configured with triggerMode longPress and waitDuration 500 ms. RawTooltip ignores long presses from a mouse, so the pointer is held over the child: a 700 ms hover crosses the 500 ms delay and shows the overlay, a primary-button press then dismisses it through enableTapToDismiss, and moving away keeps it hidden.",
+      "setup": {
+        "reveal": {"text": "Plain tooltip"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "only the child text exists at rest",
+              "probe": "textCount",
+              "text": "Plain tooltip",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "plain_tooltip_child",
+              "target": {"text": "Plain tooltip"},
+              "pad": 12,
+              "note": "inverseSurface child pill, 4 dp radius"
+            }
+          ]
+        },
+        {
+          "id": "hover_plain_waits",
+          "action": "hover",
+          "target": {"text": "Plain tooltip"},
+          "duration_ms": 700,
+          "expect": [
+            {
+              "check": "hover crosses the 500 ms waitDuration",
+              "probe": "textCount",
+              "text": "Plain tooltip",
+              "equals": 2
+            }
+          ],
+          "rois": [
+            {
+              "id": "tooltip_overlay",
+              "target": {"text": "Plain tooltip", "last": true},
+              "pad": 16,
+              "note": "overlay tooltip surface above the child"
+            }
+          ]
+        },
+        {
+          "id": "long_press_plain",
+          "action": "long_press",
+          "target": {"text": "Plain tooltip"},
+          "hold_ms": 700,
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "Tooltip.enableTapToDismiss on primary button down",
+              "probe": "textCount",
+              "text": "Plain tooltip",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "tooltip_after_press",
+              "target": {"text": "Plain tooltip"},
+              "pad": 16,
+              "note": "hover tooltip dismissed by the press"
+            }
+          ]
+        },
+        {
+          "id": "leave_plain",
+          "action": "move_away",
+          "settle_ms": 250,
+          "expect": [
+            {
+              "callback": "Tooltip exit on mouse exit",
+              "probe": "textCount",
+              "text": "Plain tooltip",
+              "equals": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rich_tooltip_action_click",
+      "section": "Tooltips",
+      "scroll_y": 0,
+      "widgets": ["Tooltip", "TextButton", "SnackBar"],
+      "description": "The rich tooltip previews render their action buttons in the flow. Clicking Learn more runs its TextButton.onPressed and shows a real ScaffoldMessenger SnackBar.",
+      "setup": {
+        "reveal": {"text": "Learn more"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "tooltip section has no snackbar at rest",
+              "probe": "typeCount",
+              "type": "SnackBar",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "rich_tooltip_actions",
+              "target": {"text": "Learn more"},
+              "pad": 16,
+              "note": "rich tooltip card with two real action buttons"
+            }
+          ]
+        },
+        {
+          "id": "hover_learn_more",
+          "action": "hover",
+          "target": {"text": "Learn more"},
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover does not fire the action",
+              "probe": "typeCount",
+              "type": "SnackBar",
+              "equals": 0
+            }
+          ]
+        },
+        {
+          "id": "click_learn_more",
+          "action": "click",
+          "target": {"text": "Learn more"},
+          "settle_ms": 350,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "TextButton.onPressed -> ScaffoldMessenger.showSnackBar",
+              "probe": "typeCount",
+              "type": "SnackBar",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "action_snackbar",
+              "target": {"type": "SnackBar"},
+              "pad": 8,
+              "note": "real snackbar overlay at the scaffold bottom"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "snackbar_action_dismiss",
+      "section": "Snackbar",
+      "scroll_y": 0,
+      "widgets": ["SnackBar", "SnackBarAction"],
+      "description": "The section renders six real SnackBars. Clicking the first Undo action dismisses that preview over its 250 ms transition, leaving five bars.",
+      "reduced_motion": false,
+      "setup": {
+        "reveal": {"text": "Undo", "index": 0}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "six snackbar previews are mounted",
+              "probe": "typeCount",
+              "type": "SnackBar",
+              "equals": 6
+            }
+          ],
+          "rois": [
+            {
+              "id": "fixed_action_snackbar",
+              "target": {"text": "Undo", "index": 0},
+              "pad": 12,
+              "note": "fixed 48 dp bar with Undo"
+            }
+          ]
+        },
+        {
+          "id": "hover_undo",
+          "action": "hover",
+          "target": {"text": "Undo", "index": 0},
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover keeps all six bars",
+              "probe": "typeCount",
+              "type": "SnackBar",
+              "equals": 6
+            }
+          ]
+        },
+        {
+          "id": "click_undo",
+          "action": "click",
+          "target": {"text": "Undo", "index": 0},
+          "settle_ms": 350,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "SnackBarAction.onPressed",
+              "probe": "typeCount",
+              "type": "SnackBar",
+              "equals": 5
+            }
+          ],
+          "rois": [
+            {
+              "id": "snackbar_band_after_dismiss",
+              "rect": {"x": 16, "y": 300, "width": 1248, "height": 420},
+              "note": "remaining bars after the first action bar leaves"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "banner_action_snackbar",
+      "section": "Snackbar",
+      "scroll_y": 0,
+      "widgets": ["MaterialBanner", "SnackBar"],
+      "description": "The Retry banner action pushes a ScaffoldMessenger SnackBar. Six in-flow SnackBars are already mounted, so the overlay raises the count to seven.",
+      "setup": {
+        "reveal": {"text": "Retry"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "six in-flow snackbars, no overlay yet",
+              "probe": "typeCount",
+              "type": "SnackBar",
+              "equals": 6
+            },
+            {
+              "check": "four banner previews",
+              "probe": "typeCount",
+              "type": "MaterialBanner",
+              "equals": 4
+            }
+          ],
+          "rois": [
+            {
+              "id": "retry_banner",
+              "target": {"type": "MaterialBanner", "index": 0},
+              "pad": 4,
+              "note": "one-line offline banner with Retry"
+            }
+          ]
+        },
+        {
+          "id": "click_retry",
+          "action": "click",
+          "target": {"text": "Retry"},
+          "settle_ms": 350,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "MaterialBanner action -> ScaffoldMessenger.showSnackBar",
+              "probe": "typeCount",
+              "type": "SnackBar",
+              "equals": 7
+            }
+          ],
+          "rois": [
+            {
+              "id": "banner_snackbar",
+              "target": {"type": "SnackBar", "last": true},
+              "pad": 8,
+              "note": "snackbar overlay created by the banner action"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "refresh_previews_hover",
+      "section": "Loading Indicator",
+      "scroll_y": 0,
+      "widgets": ["RefreshProgressIndicator"],
+      "description": "The gallery renders the three catalog refresh states (rest, pulled 0.6, refreshing) as static RefreshProgressIndicator previews; there is no live scrollable pull in this section. Hovering the pulled preview must not alter the three real indicator widgets.",
+      "setup": {
+        "reveal": {"text": "Pulled 0.6"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "three real refresh indicators",
+              "probe": "typeCount",
+              "type": "RefreshProgressIndicator",
+              "equals": 3
+            }
+          ],
+          "rois": [
+            {
+              "id": "refresh_states",
+              "target": {"text": "Pulled 0.6"},
+              "pad": 40,
+              "note": "rest, 0.6 pull and refreshing previews"
+            }
+          ]
+        },
+        {
+          "id": "hover_pulled",
+          "action": "hover",
+          "target": {"text": "Pulled 0.6"},
+          "duration_ms": 300,
+          "expect": [
+            {
+              "check": "static previews keep their three indicators",
+              "probe": "typeCount",
+              "type": "RefreshProgressIndicator",
+              "equals": 3
+            }
+          ],
+          "rois": [
+            {
+              "id": "pulled_indicator",
+              "target": {"text": "Pulled 0.6"},
+              "pad": 20,
+              "note": "held 0.6 pull: indicator rests 16 dp above the edge"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "text_field_focus_and_clear",
+      "section": "Text Fields – Character Counter",
+      "scroll_y": 0,
+      "widgets": ["TextField"],
+      "description": "The third counter field starts with ABC-123 and the section-filtered capture autofocuses its clear-action demo. A click keeps the focus, and clicking the 24 dp clear action empties the controller while focus stays.",
+      "setup": {
+        "reveal": {"type": "TextField", "index": 2}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "field value",
+              "probe": "property",
+              "target": {"type": "TextField", "index": 2},
+              "property": "controller.text",
+              "equals": "ABC-123"
+            },
+            {
+              "check": "focused clear-action demo starts focused",
+              "probe": "property",
+              "target": {"type": "TextField", "index": 2},
+              "property": "focusNode.hasFocus",
+              "equals": true
+            }
+          ],
+          "rois": [
+            {
+              "id": "counter_field",
+              "target": {"type": "TextField", "index": 2},
+              "pad": 4,
+              "note": "56 dp filled shell with the 7/7 counter"
+            }
+          ]
+        },
+        {
+          "id": "hover_field",
+          "action": "hover",
+          "target": {"type": "TextField", "index": 2},
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover must not focus or clear",
+              "probe": "property",
+              "target": {"type": "TextField", "index": 2},
+              "property": "controller.text",
+              "equals": "ABC-123"
+            }
+          ]
+        },
+        {
+          "id": "click_field",
+          "action": "click",
+          "target": {"type": "TextField", "index": 2},
+          "settle_ms": 200,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "TextField focus",
+              "probe": "property",
+              "target": {"type": "TextField", "index": 2},
+              "property": "focusNode.hasFocus",
+              "equals": true
+            }
+          ],
+          "rois": [
+            {
+              "id": "focused_field_clear",
+              "target": {"type": "TextField", "index": 2},
+              "pad": 4,
+              "note": "focused border and the revealed clear action"
+            }
+          ]
+        },
+        {
+          "id": "click_clear",
+          "action": "click",
+          "target": {"key": "text-field-clear"},
+          "settle_ms": 150,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "Md3TextFieldClearButton.onPressed",
+              "probe": "property",
+              "target": {"type": "TextField", "index": 2},
+              "property": "controller.text",
+              "equals": ""
+            },
+            {
+              "check": "clear keeps focus",
+              "probe": "property",
+              "target": {"type": "TextField", "index": 2},
+              "property": "focusNode.hasFocus",
+              "equals": true
+            }
+          ],
+          "rois": [
+            {
+              "id": "cleared_field",
+              "target": {"type": "TextField", "index": 2},
+              "pad": 4,
+              "note": "empty value under the floating label"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "text_field_mouse_long_press_focus",
+      "section": "Text Inputs",
+      "scroll_y": 0,
+      "widgets": ["TextField"],
+      "description": "text_field_test.dart's 'Mouse long press is just like a tap' applies to the gallery Name field: a 700 ms mouse press on the placeholder focuses the field and leaves a collapsed caret.",
+      "setup": {
+        "reveal": {"type": "TextField", "index": 0}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "Name field is unfocused",
+              "probe": "property",
+              "target": {"type": "TextField", "index": 0},
+              "property": "focusNode.hasFocus",
+              "equals": false
+            }
+          ],
+          "rois": [
+            {
+              "id": "name_field",
+              "target": {"type": "TextField", "index": 0},
+              "pad": 4,
+              "note": "filled 56 dp shell with the Ada Lovelace placeholder"
+            }
+          ]
+        },
+        {
+          "id": "long_press_name",
+          "action": "long_press",
+          "target": {"type": "TextField", "index": 0},
+          "hold_ms": 700,
+          "settle_ms": 200,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "TextField focus (mouse long press behaves like a tap)",
+              "probe": "property",
+              "target": {"type": "TextField", "index": 0},
+              "property": "focusNode.hasFocus",
+              "equals": true
+            }
+          ],
+          "rois": [
+            {
+              "id": "focused_name_field",
+              "target": {"type": "TextField", "index": 0},
+              "pad": 4,
+              "note": "focused 2 dp primary border and caret"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "search_bar_focus_and_clear",
+      "section": "Search – Search Bar",
+      "scroll_y": 0,
+      "widgets": ["SearchBar"],
+      "description": "The fifth search bar starts with the query card and a focus-gated clear action. Clicking the bar focuses it; clicking the clear action empties the controller.",
+      "setup": {
+        "reveal": {"type": "SearchBar", "index": 4}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "search query",
+              "probe": "property",
+              "target": {"type": "SearchBar", "index": 4},
+              "property": "controller.text",
+              "equals": "card"
+            },
+            {
+              "check": "search bar is unfocused",
+              "probe": "property",
+              "target": {"type": "SearchBar", "index": 4},
+              "property": "focusNode.hasFocus",
+              "equals": false
+            }
+          ],
+          "rois": [
+            {
+              "id": "search_bar_query",
+              "target": {"type": "SearchBar", "index": 4},
+              "pad": 4,
+              "note": "56 dp stadium bar with the card query"
+            }
+          ]
+        },
+        {
+          "id": "hover_bar",
+          "action": "hover",
+          "target": {"type": "SearchBar", "index": 4},
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover keeps the query and focus",
+              "probe": "property",
+              "target": {"type": "SearchBar", "index": 4},
+              "property": "focusNode.hasFocus",
+              "equals": false
+            }
+          ]
+        },
+        {
+          "id": "click_bar",
+          "action": "click",
+          "target": {"type": "SearchBar", "index": 4},
+          "settle_ms": 200,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "SearchBar focus",
+              "probe": "property",
+              "target": {"type": "SearchBar", "index": 4},
+              "property": "focusNode.hasFocus",
+              "equals": true
+            }
+          ],
+          "rois": [
+            {
+              "id": "focused_search_bar",
+              "target": {"type": "SearchBar", "index": 4},
+              "pad": 4,
+              "note": "focused bar with the revealed clear action"
+            }
+          ]
+        },
+        {
+          "id": "click_search_clear",
+          "action": "click",
+          "target": {"key": "search-clear"},
+          "settle_ms": 150,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "Md3SearchClearButton.onPressed",
+              "probe": "property",
+              "target": {"type": "SearchBar", "index": 4},
+              "property": "controller.text",
+              "equals": ""
+            }
+          ],
+          "rois": [
+            {
+              "id": "cleared_search_bar",
+              "target": {"type": "SearchBar", "index": 4},
+              "pad": 4,
+              "note": "hint text after the clear action"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "search_view_open_and_select",
+      "section": "Search – Search View",
+      "scroll_y": 0,
+      "widgets": ["SearchAnchor", "SearchBar", "ListTile"],
+      "description": "The grouped preview opens the real SearchAnchor view on a bar click. The view lists the three Components suggestions plus the two Tokens suggestions; clicking the overlay Card commits it into the search controller and closes the view.",
+      "setup": {
+        "reveal": {"type": "SearchBar", "index": 0}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "three static Components group headers",
+              "probe": "textCount",
+              "text": "Components",
+              "equals": 3
+            },
+            {
+              "check": "grouped search starts empty",
+              "probe": "property",
+              "target": {"type": "SearchBar", "index": 0},
+              "property": "controller.text",
+              "equals": ""
+            },
+            {
+              "check": "the static panels use plain text, not ListTiles",
+              "probe": "typeCount",
+              "type": "ListTile",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "grouped_search_preview",
+              "target": {"type": "SearchBar", "index": 0},
+              "pad": 24,
+              "note": "bar + static grouped panel"
+            }
+          ]
+        },
+        {
+          "id": "click_open_view",
+          "action": "click",
+          "target": {"type": "SearchBar", "index": 0},
+          "settle_ms": 450,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "SearchAnchor.openView",
+              "probe": "typeCount",
+              "type": "ListTile",
+              "equals": 5
+            }
+          ],
+          "rois": [
+            {
+              "id": "search_view_overlay",
+              "target": {"type": "ListTile", "index": 0},
+              "pad": 60,
+              "note": "pushed search view with grouped suggestions"
+            }
+          ]
+        },
+        {
+          "id": "click_card_suggestion",
+          "action": "click",
+          "target": {"text": "Card", "last": true},
+          "settle_ms": 500,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "SearchController.closeView",
+              "args": ["Card"],
+              "probe": "property",
+              "target": {"type": "SearchBar", "index": 0},
+              "property": "controller.text",
+              "equals": "Card"
+            },
+            {
+              "check": "view closed back to the static panels",
+              "probe": "typeCount",
+              "type": "ListTile",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "committed_search_query",
+              "target": {"type": "SearchBar", "index": 0},
+              "pad": 8,
+              "note": "bar now shows Card and the panel filters to Card"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "text_inputs_wheel_scroll",
+      "section": "Text Inputs",
+      "scroll_y": 0,
+      "widgets": ["SingleChildScrollView"],
+      "description": "The filled text-field catalogue is taller than the viewport. Two Linux wheel notches over the body move the gallery's single vertical scroll position.",
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "gallery starts at the top",
+              "probe": "scrollOffset",
+              "equals": 0.0
+            }
+          ]
+        },
+        {
+          "id": "wheel_two_notches",
+          "action": "wheel_scroll",
+          "point": {"x": 1000, "y": 450},
+          "scroll_delta": {"dx": 0, "dy": 53},
+          "notches": 2,
+          "settle_ms": 300,
+          "expect": [
+            {
+              "callback": "Scrollable.receivePointerScroll",
+              "args": [106],
+              "probe": "scrollOffset",
+              "greater_than": 0.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "scrolled_text_fields",
+              "rect": {"x": 16, "y": 300, "width": 1248, "height": 520},
+              "note": "visible text-field rows after the wheel scroll"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

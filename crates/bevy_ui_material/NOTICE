@@ -1,0 +1,36 @@
+bevy_ui_material — third-party attribution
+============================================
+
+`bevy_ui_material` is dual-licensed under MIT OR Apache-2.0 (see
+LICENSE-MIT and LICENSE-APACHE in this directory). It incorporates
+third-party material whose own licenses govern those parts:
+
+- Flutter framework and `material_ui` (BSD-3-Clause,
+  https://github.com/flutter/flutter and
+  https://github.com/flutter/packages/tree/main/packages/material_ui):
+  substantial portions of the Material Design 3 widgets, foundations,
+  effects, adaptive scaffolds, and the 1:1 Flutter parity test fixtures
+  are ports, translations, or behavioral mirrors of Flutter and the
+  `material_ui` 1.12.0 package. For example, the ink-sparkle functions in
+  `assets/shaders/md_ripple.wgsl` are ported from Flutter's
+  `shaders/ink_sparkle.frag`.
+- material-color-utilities (Apache-2.0,
+  https://github.com/material-foundation/material-color-utilities): the
+  color scheme / tone-plan / HCT behavior in `src/foundations/color/`
+  (`scheme.rs`, `mod.rs`, `palettes.rs`, `contrast.rs`, `tone_plan.rs`)
+  and `src/foundations/hct.rs` mirrors upstream algorithms, via the
+  tables in the `material-colors` crate. The full Apache License 2.0
+  text is in `LICENSE-APACHE` and `assets/fonts/Apache-2.0.txt`.
+- Fonts: the bundled Roboto and Noto Sans font binaries ship in
+  `assets/fonts/` behind the `default-assets` feature. Roboto is
+  Apache-2.0 (`assets/fonts/Apache-2.0.txt`) and Noto Sans is SIL OFL 1.1
+  (`assets/fonts/OFL-1.1-NotoSans.txt`); see `assets/fonts/LICENSE.txt`
+  for the per-font index. Material Symbols, Inter, and CupertinoIcons
+  fonts are not embedded in this crate.
+
+The complete Flutter BSD-3-Clause copyright notices, conditions, and
+disclaimer (including both the Flutter framework and `material_ui`
+copyright lines) are in `THIRD_PARTY_NOTICES.md` in this crate.
+Flutter-derived and other third-party portions remain under their own
+licenses; the MIT/Apache-2.0 dual license applies to the rest of the
+crate.

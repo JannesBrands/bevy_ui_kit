@@ -1,0 +1,81 @@
+[package]
+name = "bevy_ui_material"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Standalone Material Design 3 UI library for Bevy"
+documentation = "https://docs.rs/bevy_ui_material"
+readme = "../../README.md"
+keywords = ["bevy", "ui", "material-design", "widgets", "gamedev"]
+categories = ["gui", "game-development"]
+include = [
+    "src/**",
+    "assets/shaders/**",
+    "assets/fonts/**",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md",
+    "README.md",
+]
+
+[package.metadata.docs.rs]
+features = ["default-assets"]
+
+[features]
+default = ["bevy_ui_backend", "serde"]
+bevy_ui_backend = []
+default-assets = []
+# Serialize/Deserialize derives on the foundation token types. Default-on
+# for backwards compatibility; `--no-default-features --features
+# bevy_ui_backend` builds without serde. Wave-2 gated the foundations/**
+# derive sites (the only serde users in this crate at the time); if a
+# later wave adds derive sites elsewhere they must join this gate too.
+serde = ["dep:serde", "bevy_ui_foundation/serde"]
+
+[dependencies]
+accesskit = { workspace = true }
+# `date` is explicit (not via the root workspace entry) so this crate
+# never silently loses its pickers / `Md3Theme::locale` if the root
+# entry is ever trimmed; foundation's root entry stays feature-minimal.
+bevy_ui_foundation = { workspace = true, features = ["date"] }
+bevy = { workspace = true, default-features = false, features = [
+    "std",
+    "bevy_ui",
+    "bevy_ui_widgets",
+    "bevy_ui_render",
+    "bevy_text",
+    "bevy_color",
+    "bevy_picking",
+    "ui_picking",
+    "bevy_input_focus",
+    "bevy_render",
+    "bevy_asset",
+    "bevy_image",
+    "bevy_shader",
+    "bevy_window",
+    "bevy_clipboard",
+    "bevy_log",
+] }
+bevy_a11y = { workspace = true }
+serde = { workspace = true, optional = true }
+material-colors = { workspace = true }
+nucleo-matcher = { workspace = true }
+
+[dev-dependencies]
+bevy_ui_foundation = { workspace = true, features = ["test-support"] }
+proptest = { workspace = true }
+# Native clipboard-paste tests (WP-10) name `ClipboardRead` directly; the
+# version matches the `bevy_clipboard` already pulled in via `bevy_text`.
+bevy_clipboard = "0.20"
+# WGSL parse/validate and serde roundtrip tests only (Wave 5). `naga`
+# matches the lockfile major already pulled in via wgpu (30.0.2).
+naga = { version = "30.0.2", features = ["wgsl-in"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

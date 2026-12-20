@@ -1,0 +1,871 @@
+{
+  "schema": "parity_interaction.scenarios/v1",
+  "suite": "base_primitives",
+  "description": "Mouse-driven interaction parity for the base primitives catalog: Scrollbar, GestureDetector, Dismissible, MouseRegion, the anchored overlay and the virtualized list. Every phase stores a PNG plus target-relative pixel ROIs for the Python comparison; the callback probes name the exact Flutter/backend callbacks.",
+  "viewport": {
+    "width": 1280,
+    "height": 900,
+    "device_pixel_ratio": 1.0
+  },
+  "reduced_motion": true,
+  "flutter_test_sources": [
+    {
+      "file": "packages/flutter/test/widgets/scrollbar_test.dart",
+      "behavior": "Hovering the thumb keeps it visible for at least 3 s (lines 727-767); fade-out starts only after _kScrollbarTimeToFade = 600 ms and runs _kScrollbarFadeDuration = 300 ms (lines 768-821, lib/src/widgets/scrollbar.dart:43-45). A hover reveals the thumb before the first scroll (lines 822-853), a 10 dp thumb drag scrolls more than 20 dp (lines 854-904), and a 30 px pointer scroll moves the view 1:1 (lines 2840-2881). Material Scrollbar is 8 dp thick and only grows to 12 dp on hover when trackVisibility is true (lib/src/material/scrollbar.dart:12-13, 300-325)."
+    },
+    {
+      "file": "packages/flutter/test/widgets/gesture_detector_test.dart",
+      "behavior": "A primary tap calls onTap exactly once (lines 801-843). With a long-press recognizer in the arena, tap-down is delayed until kPressTimeout = 100 ms; a press beyond kLongPressTimeout = 500 ms fires onLongPress and cancels the tap (lines 343-477, 478-539). Moving beyond kTouchSlop = 18 dp cancels tap and long press. Constants live in lib/src/gestures/constants.dart:14, 29, 35, 65."
+    },
+    {
+      "file": "packages/flutter/test/widgets/dismissible_test.dart",
+      "behavior": "An LTR endToStart Dismissible only dismisses on a leftward drag (lines 351-367); onDismissed fires after movement and resize (lines 724-780). _kDismissThreshold = 0.4, movementDuration = 200 ms and resizeDuration = 300 ms (lib/src/widgets/dismissible.dart:19-22, 112-114)."
+    },
+    {
+      "file": "packages/flutter/test/widgets/mouse_region_test.dart",
+      "behavior": "A mouse entering the region invokes onEnter (lines 207-240); leaving invokes onExit (lines 241-273); the declared cursor is active while the pointer is inside (lines 667-698)."
+    },
+    {
+      "file": "packages/flutter/test/material/menu_anchor_test.dart",
+      "behavior": "MenuController.open()/close() show and hide the anchored overlay (lines 1177-1221); an outside tap closes it (lines 1222-1264). The gallery uses canPop:false, so the anchor itself is the deterministic toggle."
+    },
+    {
+      "file": "tools/md3_gallery_flutter/lib/main.dart",
+      "behavior": "The base primitives catalog maps the real widgets to keys gallery-gesture, gallery-dismissible, gallery-anchor and gallery-virtual-list; the gesture status label is 'zuletzt: <kind> · <n> Ereignisse' and the reactive bar width is 120 + 16 * events dp."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "scrollbar_hover_holds_fade",
+      "section": "Scrollbars",
+      "scroll_y": 0,
+      "widgets": ["Scrollbar", "ListView"],
+      "description": "Scroll the standard 8-row Scrollbar to reveal the thumb, then hover the thumb for 3 s. The thumb must stay fully opaque and 8 dp thick (trackVisibility is false). Moving away starts the 600 ms hold plus 300 ms fade.",
+      "setup": {
+        "reveal": {"type": "Scrollbar", "near_text": "ScrollView · Standard-Scrollbar (Hover/Fade)", "index": 0}
+      },
+      "phases": [
+        {
+          "id": "scroll_reveals_thumb",
+          "action": "wheel_scroll",
+          "target": {"type": "Scrollbar", "near_text": "ScrollView · Standard-Scrollbar (Hover/Fade)", "index": 0},
+          "anchor": {"x": 0.5, "y": 0.5},
+          "scroll_delta": {"dx": 0, "dy": 1},
+          "settle_ms": 500,
+          "expect": [
+            {
+              "check": "one wheel notch moves the 8-row standard view",
+              "probe": "scrollOffset",
+              "greater_than": 0.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "revealed_thumb",
+              "target": {"type": "Scrollbar", "near_text": "ScrollView · Standard-Scrollbar (Hover/Fade)", "index": 0},
+              "pad": 12,
+              "note": "8 dp right-edge thumb fully opaque after the scroll; expected opaque_fraction >= 0.95",
+              "expect": {"metric": "opaque_fraction", "min": 0.95}
+            }
+          ]
+        },
+        {
+          "id": "hover_thumb_3s",
+          "action": "hover",
+          "target": {"type": "Scrollbar", "near_text": "ScrollView · Standard-Scrollbar (Hover/Fade)", "index": 0},
+          "anchor": {"x": 0.97, "y": 0.08},
+          "duration_ms": 3000,
+          "expect": [
+            {
+              "check": "hovering does not scroll the view",
+              "probe": "scrollOffset",
+              "greater_than": 0.0
+            },
+            {
+              "check": "hover cancels the fade-out for the whole dwell",
+              "probe": "property",
+              "target": {"type": "Scrollbar", "near_text": "ScrollView · Standard-Scrollbar (Hover/Fade)", "index": 0},
+              "property": "thumbVisibility",
+              "equals": false
+            }
+          ],
+          "rois": [
+            {
+              "id": "thumb_after_3s_hover",
+              "target": {"type": "Scrollbar", "near_text": "ScrollView · Standard-Scrollbar (Hover/Fade)", "index": 0},
+              "pad": 12,
+              "note": "thumb still fully opaque and 8 dp thick after 3 s; no track is painted",
+              "expect": {"metric": "edge_x_px", "from": "right", "min": 7, "max": 9}
+            }
+          ]
+        },
+        {
+          "id": "leave_and_fade",
+          "action": "move_away",
+          "settle_ms": 950,
+          "expect": [
+            {
+              "check": "leaving starts the 600 ms hold and 300 ms fade",
+              "probe": "property",
+              "target": {"type": "Scrollbar", "near_text": "ScrollView · Standard-Scrollbar (Hover/Fade)", "index": 0},
+              "property": "thumbVisibility",
+              "equals": false
+            }
+          ],
+          "rois": [
+            {
+              "id": "faded_thumb",
+              "target": {"type": "Scrollbar", "near_text": "ScrollView · Standard-Scrollbar (Hover/Fade)", "index": 0},
+              "pad": 12,
+              "note": "thumb fully faded after 600 ms hold + 300 ms fade; expected opaque_fraction <= 0.02",
+              "expect": {"metric": "opaque_fraction", "max": 0.02}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scrollbar_hover_reveals_without_scroll",
+      "section": "Scrollbars",
+      "scroll_y": 0,
+      "widgets": ["Scrollbar", "ListView"],
+      "description": "At offset 0 the thumb starts hidden. A hover over the known track area fades it in over 300 ms without any scroll, because ScrollMetricsNotification made the bar hit-testable.",
+      "setup": {
+        "reveal": {"type": "Scrollbar", "near_text": "ScrollView · Standard-Scrollbar (Hover/Fade)", "index": 0}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the standard bar starts at offset 0",
+              "probe": "scrollOffset",
+              "equals": 0.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "hidden_thumb",
+              "target": {"type": "Scrollbar", "near_text": "ScrollView · Standard-Scrollbar (Hover/Fade)", "index": 0},
+              "pad": 12,
+              "note": "thumb hidden at rest (thumbVisibility defaults to false); expected opaque_fraction <= 0.02",
+              "expect": {"metric": "opaque_fraction", "max": 0.02}
+            }
+          ]
+        },
+        {
+          "id": "hover_reveals_thumb",
+          "action": "hover",
+          "target": {"type": "Scrollbar", "near_text": "ScrollView · Standard-Scrollbar (Hover/Fade)", "index": 0},
+          "anchor": {"x": 0.97, "y": 0.08},
+          "duration_ms": 400,
+          "expect": [
+            {
+              "check": "hover does not scroll",
+              "probe": "scrollOffset",
+              "equals": 0.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "hover_revealed_thumb",
+              "target": {"type": "Scrollbar", "near_text": "ScrollView · Standard-Scrollbar (Hover/Fade)", "index": 0},
+              "pad": 12,
+              "note": "thumb visible at 8 dp after the 300 ms fade; expected opaque_fraction >= 0.95 and edge width 7..9",
+              "expect": {"metric": "opaque_fraction", "min": 0.95}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scrollbar_hover_thickens_with_track",
+      "section": "Scrollbars",
+      "scroll_y": 0,
+      "widgets": ["Scrollbar", "ListView"],
+      "description": "The second preview sets thumbVisibility and trackVisibility. Hovering the track grows the thumb from 8 dp to _kScrollbarThicknessWithTrack = 12 dp over 200 ms while the track stays visible.",
+      "setup": {
+        "reveal": {"type": "Scrollbar", "near_text": "ScrollView · thumbVisibility + trackVisibility", "index": 0}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "rois": [
+            {
+              "id": "pinned_8dp_thumb",
+              "target": {"type": "Scrollbar", "near_text": "ScrollView · thumbVisibility + trackVisibility", "index": 0},
+              "pad": 12,
+              "note": "thumbVisibility + trackVisibility at rest: 8 dp thumb and a faint track",
+              "expect": {"metric": "edge_x_px", "from": "right", "min": 7, "max": 9}
+            }
+          ]
+        },
+        {
+          "id": "hover_thickens",
+          "action": "hover",
+          "target": {"type": "Scrollbar", "near_text": "ScrollView · thumbVisibility + trackVisibility", "index": 0},
+          "anchor": {"x": 0.97, "y": 0.08},
+          "duration_ms": 300,
+          "rois": [
+            {
+              "id": "pinned_12dp_thumb",
+              "target": {"type": "Scrollbar", "near_text": "ScrollView · thumbVisibility + trackVisibility", "index": 0},
+              "pad": 12,
+              "note": "_kScrollbarThicknessWithTrack: 12 dp thumb after the 200 ms hover animation",
+              "expect": {"metric": "edge_x_px", "from": "right", "min": 11, "max": 13}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scrollbar_wheel_scrolls_view",
+      "section": "Scrollbars",
+      "scroll_y": 0,
+      "widgets": ["Scrollbar", "ListView"],
+      "description": "The pinned preview has alternating row backgrounds. One pointer-wheel notch scrolls the list and reveals the thumb; a second notch back returns to offset 0.",
+      "setup": {
+        "reveal": {"type": "Scrollbar", "near_text": "ScrollView · thumbVisibility + trackVisibility", "index": 0}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "pinned preview starts at offset 0",
+              "probe": "scrollOffset",
+              "equals": 0.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "top_row_high",
+              "target": {"type": "Scrollbar", "near_text": "ScrollView · thumbVisibility + trackVisibility", "index": 0},
+              "pad": 10,
+              "note": "first row uses surfaceContainerHigh"
+            }
+          ]
+        },
+        {
+          "id": "wheel_down",
+          "action": "wheel_scroll",
+          "target": {"type": "Scrollbar", "near_text": "ScrollView · thumbVisibility + trackVisibility", "index": 0},
+          "anchor": {"x": 0.5, "y": 0.5},
+          "scroll_delta": {"dx": 0, "dy": 1},
+          "settle_ms": 350,
+          "expect": [
+            {
+              "callback": "Scrollable.receivePointerScroll",
+              "probe": "scrollOffset",
+              "greater_than": 0.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "list_after_wheel_down",
+              "target": {"type": "Scrollbar", "near_text": "ScrollView · thumbVisibility + trackVisibility", "index": 0},
+              "pad": 10,
+              "note": "alternating row bands shift up; thumb becomes fully opaque"
+            }
+          ]
+        },
+        {
+          "id": "wheel_up",
+          "action": "wheel_scroll",
+          "target": {"type": "Scrollbar", "near_text": "ScrollView · thumbVisibility + trackVisibility", "index": 0},
+          "anchor": {"x": 0.5, "y": 0.5},
+          "scroll_delta": {"dx": 0, "dy": -1},
+          "settle_ms": 350,
+          "expect": [
+            {
+              "check": "second notch returns the view to the top",
+              "probe": "scrollOffset",
+              "equals": 0.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "list_back_at_top",
+              "target": {"type": "Scrollbar", "near_text": "ScrollView · thumbVisibility + trackVisibility", "index": 0},
+              "pad": 10,
+              "note": "row 0 background is visible again"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scrollbar_thumb_drag_scrubs",
+      "section": "Scrollbars",
+      "scroll_y": 0,
+      "widgets": ["Scrollbar", "ListView"],
+      "description": "Dragging the 8 dp thumb down by 10 dp scrolls the view by more than 20 dp because the thumb represents only the viewport fraction of the content.",
+      "setup": {
+        "reveal": {"type": "Scrollbar", "near_text": "ScrollView · thumbVisibility + trackVisibility", "index": 0}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "thumb drag starts at offset 0",
+              "probe": "scrollOffset",
+              "equals": 0.0
+            }
+          ]
+        },
+        {
+          "id": "drag_thumb_10dp",
+          "action": "press_and_move",
+          "target": {"type": "Scrollbar", "near_text": "ScrollView · thumbVisibility + trackVisibility", "index": 0},
+          "start": {"x": 0.97, "y": 0.05},
+          "move_by": {"dx": 0, "dy": 10},
+          "steps": 10,
+          "duration_ms": 200,
+          "capture_before_release": true,
+          "settle_ms": 400,
+          "expect": [
+            {
+              "callback": "Scrollable.receivePointerScroll",
+              "probe": "scrollOffset",
+              "greater_than": 20.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "dragged_thumb",
+              "target": {"type": "Scrollbar", "near_text": "ScrollView · thumbVisibility + trackVisibility", "index": 0},
+              "pad": 12,
+              "note": "thumb top moves ~10 dp; expected shift_y_px 8..12 and a thicker 12 dp hovered thumb"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gesture_detector_click_single_tap",
+      "section": "Input & Overlays",
+      "scroll_y": 0,
+      "widgets": ["GestureDetector"],
+      "description": "A primary click on gallery-gesture must produce exactly one onTap, bump the status label to 'zuletzt: Tap · 1 Ereignisse' and grow the reactive bar by 16 dp.",
+      "setup": {
+        "reveal": {"key": "gallery-gesture"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "no gesture has fired yet",
+              "probe": "textCount",
+              "text": "zuletzt: Tap · 0 Ereignisse",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "gesture_rest",
+              "target": {"key": "gallery-gesture"},
+              "pad": 8,
+              "note": "primaryContainer tap surface and the status/reactive row below"
+            }
+          ]
+        },
+        {
+          "id": "click_center",
+          "action": "click",
+          "target": {"key": "gallery-gesture"},
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "GestureDetector.onTap",
+              "args": [],
+              "probe": "textCount",
+              "text": "zuletzt: Tap · 1 Ereignisse",
+              "equals": 1,
+              "backend_event": "GestureActivated",
+              "backend_state": ["GestureState.taps == 1"]
+            }
+          ],
+          "rois": [
+            {
+              "id": "tap_status_and_bar",
+              "target": {"key": "gallery-gesture"},
+              "pad": 20,
+              "note": "status label changed and the reactive bar is now 136 dp wide (120 + 16)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gesture_detector_long_press_500ms",
+      "section": "Input & Overlays",
+      "scroll_y": 0,
+      "widgets": ["GestureDetector"],
+      "description": "A stationary 650 ms press on gallery-gesture crosses kLongPressTimeout = 500 ms: onLongPress fires once, onTap must not fire, and the status line reads 'zuletzt: LongPress · 1 Ereignisse'.",
+      "setup": {
+        "reveal": {"key": "gallery-gesture"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0
+        },
+        {
+          "id": "long_press_650ms",
+          "action": "long_press",
+          "target": {"key": "gallery-gesture"},
+          "hold_ms": 650,
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "GestureDetector.onLongPress",
+              "args": [],
+              "probe": "textCount",
+              "text": "zuletzt: LongPress · 1 Ereignisse",
+              "equals": 1,
+              "backend_event": "GestureLongPressed"
+            },
+            {
+              "check": "the long press did not also produce a tap record",
+              "probe": "textCount",
+              "text": "zuletzt: Tap · 1 Ereignisse",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "long_press_status_and_bar",
+              "target": {"key": "gallery-gesture"},
+              "pad": 20,
+              "note": "LongPress label and 136 dp reactive bar"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gesture_detector_press_and_move_cancels",
+      "section": "Input & Overlays",
+      "scroll_y": 0,
+      "widgets": ["GestureDetector"],
+      "description": "Press the gesture surface, move 24 dp down (beyond kTouchSlop = 18 dp) before the 500 ms long-press timeout and release. Tap and long press must both be cancelled and the reactive bar stays at 120 dp.",
+      "setup": {
+        "reveal": {"key": "gallery-gesture"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0
+        },
+        {
+          "id": "press_then_move_24dp",
+          "action": "press_and_move",
+          "target": {"key": "gallery-gesture"},
+          "start": {"x": 0.5, "y": 0.5},
+          "move_by": {"dx": 0, "dy": 24},
+          "steps": 8,
+          "step_ms": 15,
+          "capture_before_release": true,
+          "settle_ms": 250,
+          "expect": [
+            {
+              "callback": "GestureDetector.onTapCancel",
+              "args": [],
+              "probe": "textCount",
+              "text": "zuletzt: Tap · 0 Ereignisse",
+              "equals": 1,
+              "backend_event": "GestureTapCancelled"
+            },
+            {
+              "check": "no long press fired after the slop was exceeded",
+              "probe": "textCount",
+              "text": "zuletzt: LongPress · 1 Ereignisse",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "cancelled_gesture",
+              "target": {"key": "gallery-gesture"},
+              "pad": 20,
+              "note": "status line unchanged at 'Tap · 0' and reactive bar still 120 dp"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dismissible_drag_past_threshold",
+      "section": "Input & Overlays",
+      "scroll_y": 0,
+      "widgets": ["Dismissible"],
+      "description": "Drag gallery-dismissible 55 % of its width to the left (endToStart), past the 40 % threshold. onDismissed(endToStart) fires after the 200 ms movement and 300 ms resize; the row leaves the tree.",
+      "setup": {
+        "reveal": {"key": "gallery-dismissible"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the row is mounted at rest",
+              "probe": "typeCount",
+              "type": "Dismissible",
+              "hit_testable": true,
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "dismissible_row",
+              "target": {"key": "gallery-dismissible"},
+              "pad": 10,
+              "note": "40 dp surfaceContainerHigh row with the endToStart gesture"
+            }
+          ]
+        },
+        {
+          "id": "drag_left_55_percent",
+          "action": "press_and_move",
+          "target": {"key": "gallery-dismissible"},
+          "start": {"x": 0.5, "y": 0.5},
+          "move_by": {"dx": -0.55, "dy": 0, "space": "target_fraction"},
+          "steps": 12,
+          "duration_ms": 240,
+          "capture_before_release": true,
+          "settle_ms": 650,
+          "expect": [
+            {
+              "callback": "Dismissible.onDismissed",
+              "args": ["endToStart"],
+              "probe": "typeCount",
+              "type": "Dismissible",
+              "hit_testable": true,
+              "equals": 0,
+              "backend_event": "DismissibleDismissed"
+            },
+            {
+              "check": "the gallery removed the dismissed row",
+              "probe": "textCount",
+              "text": "Dismissible · nach links wischen",
+              "hit_testable": true,
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "row_gone_after_resize",
+              "target": {"key": "gallery-dismissible"},
+              "pad": 10,
+              "note": "row slides left then collapses to height 0; the Input & Overlays card shows its background"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dismissible_drag_below_threshold",
+      "section": "Input & Overlays",
+      "scroll_y": 0,
+      "widgets": ["Dismissible"],
+      "description": "Drag gallery-dismissible only 25 % of its width (below the 40 % threshold) and release. The row settles back over 200 ms and onDismissed must not fire.",
+      "setup": {
+        "reveal": {"key": "gallery-dismissible"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0
+        },
+        {
+          "id": "drag_left_25_percent",
+          "action": "press_and_move",
+          "target": {"key": "gallery-dismissible"},
+          "start": {"x": 0.5, "y": 0.5},
+          "move_by": {"dx": -0.25, "dy": 0, "space": "target_fraction"},
+          "steps": 10,
+          "duration_ms": 240,
+          "capture_before_release": true,
+          "settle_ms": 350,
+          "expect": [
+            {
+              "check": "the drag is below 40 % and settles back",
+              "probe": "typeCount",
+              "type": "Dismissible",
+              "hit_testable": true,
+              "equals": 1
+            },
+            {
+              "check": "the row label is still mounted",
+              "probe": "textCount",
+              "text": "Dismissible · nach links wischen",
+              "hit_testable": true,
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "row_settled_back",
+              "target": {"key": "gallery-dismissible"},
+              "pad": 10,
+              "note": "row returns to its rest offset; expected shift_x_px -1..1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mouse_region_hover_enter_exit",
+      "section": "Input & Overlays",
+      "scroll_y": 0,
+      "widgets": ["MouseRegion"],
+      "description": "A mouse entering the MouseRegion hover target invokes onEnter and activates SystemMouseCursors.click; leaving invokes onExit. The surface itself has no visual state layer.",
+      "setup": {
+        "reveal": {"text": "MouseRegion · Hover-Ziel"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "rois": [
+            {
+              "id": "mouse_region_rest",
+              "target": {"text": "MouseRegion · Hover-Ziel"},
+              "pad": 8,
+              "note": "36 dp surfaceContainerHighest strip, unchanged by hover"
+            }
+          ]
+        },
+        {
+          "id": "enter_region",
+          "action": "hover",
+          "target": {"text": "MouseRegion · Hover-Ziel"},
+          "duration_ms": 250,
+          "expect": [
+            {
+              "callback": "MouseRegion.onEnter",
+              "args": [],
+              "probe": "property",
+              "target": {"text": "MouseRegion · Hover-Ziel"},
+              "property": "cursor",
+              "equals": "SystemMouseCursors.click",
+              "backend_event": "MouseRegionEntered"
+            }
+          ],
+          "rois": [
+            {
+              "id": "mouse_region_hover",
+              "target": {"text": "MouseRegion · Hover-Ziel"},
+              "pad": 8,
+              "note": "no visual state layer; cursor changes only"
+            }
+          ]
+        },
+        {
+          "id": "exit_region",
+          "action": "move_away",
+          "settle_ms": 150,
+          "expect": [
+            {
+              "callback": "MouseRegion.onExit",
+              "args": [],
+              "probe": "property",
+              "target": {"text": "MouseRegion · Hover-Ziel"},
+              "property": "cursor",
+              "equals": "SystemMouseCursors.basic",
+              "backend_event": "MouseRegionExited"
+            }
+          ],
+          "rois": [
+            {
+              "id": "mouse_region_after_exit",
+              "target": {"text": "MouseRegion · Hover-Ziel"},
+              "pad": 8,
+              "note": "unchanged surface after the pointer leaves"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "overlay_anchor_click_toggles",
+      "section": "Input & Overlays",
+      "scroll_y": 0,
+      "widgets": ["MenuAnchor", "MenuItemButton"],
+      "description": "The anchor is wired with canPop:false and toggles the below-start menu. First click opens the 'Anchor · below start' item, second click closes it.",
+      "setup": {
+        "reveal": {"key": "gallery-anchor"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the anchored menu starts closed",
+              "probe": "textCount",
+              "text": "Anchor · below start",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "anchor_closed",
+              "target": {"key": "gallery-anchor"},
+              "pad": 8,
+              "note": "secondaryContainer anchor with no overlay below it"
+            }
+          ]
+        },
+        {
+          "id": "click_opens",
+          "action": "click",
+          "target": {"key": "gallery-anchor"},
+          "settle_ms": 300,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "MenuAnchor.onOpened",
+              "args": [],
+              "probe": "textCount",
+              "text": "Anchor · below start",
+              "equals": 1,
+              "backend_event": "GestureActivated -> OverlayPortal.open = true"
+            }
+          ],
+          "rois": [
+            {
+              "id": "open_menu_below_anchor",
+              "target": {"key": "gallery-anchor"},
+              "pad": 16,
+              "note": "menu surface 8 dp below the anchor with the single MenuItemButton"
+            }
+          ]
+        },
+        {
+          "id": "click_closes",
+          "action": "click",
+          "target": {"key": "gallery-anchor"},
+          "settle_ms": 300,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "the second anchor click closes the menu",
+              "probe": "textCount",
+              "text": "Anchor · below start",
+              "equals": 0,
+              "backend_event": "OverlayPortal.open = false"
+            }
+          ],
+          "rois": [
+            {
+              "id": "anchor_closed_again",
+              "target": {"key": "gallery-anchor"},
+              "pad": 16,
+              "note": "overlay removed; only the anchor strip remains"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "virtual_list_wheel_virtualizes",
+      "section": "Scroll & Virtualisierung",
+      "scroll_y": 0,
+      "widgets": ["ListView", "VirtualListView"],
+      "description": "Wheel the 1,000-row gallery-virtual-list. The viewport must scroll, replace its materialized window (no index 0 row remains at the top) and return to index 0 when the wheel is reversed.",
+      "setup": {
+        "reveal": {"key": "gallery-virtual-list"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the virtual list starts at the top",
+              "probe": "scrollOffset",
+              "equals": 0.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "virtual_list_top",
+              "target": {"key": "gallery-virtual-list"},
+              "pad": 8,
+              "note": "Eintrag 0001 at the viewport top; only the materialized window is built"
+            }
+          ]
+        },
+        {
+          "id": "wheel_down",
+          "action": "wheel_scroll",
+          "target": {"key": "gallery-virtual-list"},
+          "anchor": {"x": 0.5, "y": 0.5},
+          "scroll_delta": {"dx": 0, "dy": 1},
+          "settle_ms": 350,
+          "expect": [
+            {
+              "callback": "Scrollable.receivePointerScroll",
+              "probe": "scrollOffset",
+              "greater_than": 0.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "virtual_list_scrolled",
+              "target": {"key": "gallery-virtual-list"},
+              "pad": 8,
+              "note": "row band moved up; cached rows outside the viewport are not painted"
+            }
+          ]
+        },
+        {
+          "id": "wheel_up",
+          "action": "wheel_scroll",
+          "target": {"key": "gallery-virtual-list"},
+          "anchor": {"x": 0.5, "y": 0.5},
+          "scroll_delta": {"dx": 0, "dy": -1},
+          "settle_ms": 350,
+          "expect": [
+            {
+              "check": "the reverse notch returns to index 0",
+              "probe": "scrollOffset",
+              "equals": 0.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "virtual_list_back",
+              "target": {"key": "gallery-virtual-list"},
+              "pad": 8,
+              "note": "Eintrag 0001 visible again"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

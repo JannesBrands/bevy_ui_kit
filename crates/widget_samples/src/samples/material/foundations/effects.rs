@@ -1,0 +1,589 @@
+//! State layer, ripple, splash, and highlight samples (MD3-F09, F10).
+
+use bevy::color::Alpha;
+use bevy::ecs::observer::On;
+use bevy::ecs::schedule::Schedules;
+use bevy::ecs::system::Query;
+use bevy::input_focus::tab_navigation::TabIndex;
+use bevy::picking::Pickable;
+use bevy::picking::hover::PickingInteraction;
+use bevy::prelude::*;
+use bevy::ui_widgets::Button as UiWidgetButton;
+use bevy_ui_material::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
+use bevy_ui_material::core::events::Activate;
+use bevy_ui_material::core::interaction::Md3InteractionState;
+use bevy_ui_material::effects::{
+    HOVER_STATE_FADE_SECS, PRESSED_STATE_FADE_SECS, RIPPLE_FADE_OUT_CANCEL_SECS,
+};
+use bevy_ui_material::foundations::state_layer::StateLayerTokens;
+use bevy_ui_material::{
+    Md3MaxSplashes, Md3RippleState, Md3ShapeMorphState, Md3SplashFactory, Md3StackedHighlights,
+    Md3StateLayerFade, Md3Theme, MorphShapeId, SemanticToken,
+};
+
+use super::helpers;
+use crate::runtime::SampleContext;
+
+#[derive(Component)]
+struct StateLayerDemo {
+    state: Md3InteractionState,
+    surface: Entity,
+    overlay: Entity,
+    label: Entity,
+    readout: Entity,
+}
+
+fn active_state_name(state: &Md3InteractionState) -> &'static str {
+    if state.disabled {
+        "disabled"
+    } else if state.dragged {
+        "dragged"
+    } else if state.pressed {
+        "pressed"
+    } else if state.hovered {
+        "hovered"
+    } else if state.focused {
+        "focused"
+    } else if state.selected {
+        "selected"
+    } else if state.error {
+        "error"
+    } else {
+        "enabled"
+    }
+}
+
+fn state_layer_summary(theme: &Md3Theme, state: &Md3InteractionState, duration: f32) -> String {
+    format!(
+        "active {} · layer {:.2} · content {:.2} · container {:.2} · fade target {:.2} over {:.3}s{}",
+        active_state_name(state),
+        state.state_layer_alpha(),
+        state.content_alpha(),
+        state.container_alpha(),
+        state.state_layer_alpha(),
+        duration,
+        if theme.reduced_motion {
+            " (reduced motion)"
+        } else {
+            ""
+        },
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn refresh_state_layer(
+    theme: &Md3Theme,
+    state: Md3InteractionState,
+    surface: Entity,
+    overlay: Entity,
+    label: Entity,
+    readout: Entity,
+    backgrounds: &mut Query<&mut BackgroundColor>,
+    text_colors: &mut Query<&mut TextColor>,
+    fades: &mut Query<&mut Md3StateLayerFade>,
+    texts: &mut Query<&mut Text>,
+) -> String {
+    let scheme = theme.color_scheme();
+    let base = if state.disabled {
+        scheme
+            .on_surface
+            .with_alpha(StateLayerTokens::DISABLED_CONTAINER)
+    } else {
+        scheme.primary
+    };
+    if let Ok(mut bg) = backgrounds.get_mut(surface) {
+        bg.0 = base;
+    }
+    if let Ok(mut bg) = backgrounds.get_mut(overlay) {
+        bg.0 = scheme.on_surface.with_alpha(state.state_layer_alpha());
+    }
+    if let Ok(mut color) = text_colors.get_mut(label) {
+        color.0 = if state.disabled {
+            scheme
+                .on_surface
+                .with_alpha(StateLayerTokens::DISABLED_CONTENT)
+        } else {
+            scheme.on_primary
+        };
+    }
+    let pressed_like = state.pressed || state.dragged;
+    let base_duration = if pressed_like {
+        PRESSED_STATE_FADE_SECS
+    } else {
+        HOVER_STATE_FADE_SECS
+    };
+    let duration = if theme.reduced_motion {
+        base_duration * bevy_ui_material::REDUCED_MOTION_SCALE
+    } else {
+        base_duration
+    };
+    if let Ok(mut fade) = fades.get_mut(surface) {
+        let current = fade.alpha();
+        fade.retarget(current, state.state_layer_alpha(), pressed_like, duration);
+    }
+    let summary = state_layer_summary(theme, &state, duration);
+    helpers::update_status(texts, readout, summary.clone());
+    summary
+}
+
+/// MD3-F09: State Layers & Interaction States.
+pub(super) fn spawn_state_layers(cx: &mut SampleContext<'_, '_, '_>) {
+    let page = crate::ui::material_page(
+        cx,
+        "State Layers & Interaction States",
+        "Toggle independent interaction flags and inspect state-layer precedence, disabled alphas, and fade timing.",
+    );
+    let status = helpers::status(
+        cx,
+        page,
+        "Toggle hovered, focused, pressed, dragged, selected, disabled, or error in any combination.",
+    );
+    let theme = cx.md3_theme;
+    let scheme = theme.color_scheme();
+    let readout = helpers::spawn_text(
+        cx,
+        page,
+        state_layer_summary(theme, &Md3InteractionState::new(), HOVER_STATE_FADE_SECS),
+        12.0,
+        scheme.on_surface_variant,
+    );
+
+    let preview = helpers::section(cx, page, "Interactive preview");
+    let surface = cx
+        .commands
+        .spawn((
+            Node {
+                width: Val::Px(280.0),
+                max_width: Val::Percent(100.0),
+                height: Val::Px(112.0),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                border_radius: BorderRadius::all(Val::Px(16.0)),
+                overflow: Overflow::clip(),
+                ..default()
+            },
+            BackgroundColor(scheme.primary),
+            Md3StateLayerFade::default(),
+            ChildOf(preview),
+        ))
+        .id();
+    let overlay = cx
+        .commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                border_radius: BorderRadius::all(Val::Px(16.0)),
+                ..default()
+            },
+            BackgroundColor(scheme.on_surface.with_alpha(0.0)),
+            Pickable::IGNORE,
+            ChildOf(surface),
+        ))
+        .id();
+    let label = cx
+        .commands
+        .spawn((
+            Text::new("State layer surface"),
+            TextFont {
+                font_size: FontSize::Px(theme.scaled_sp(15.0)),
+                ..default()
+            },
+            TextColor(scheme.on_primary),
+            Pickable::IGNORE,
+            ChildOf(surface),
+        ))
+        .id();
+
+    let controls = helpers::section(cx, page, "Interaction flags");
+    let row = helpers::row(cx, controls);
+    let flags: [(&str, fn(&mut Md3InteractionState)); 7] = [
+        ("Hovered", |state| state.hovered = !state.hovered),
+        ("Focused", |state| state.focused = !state.focused),
+        ("Pressed", |state| state.pressed = !state.pressed),
+        ("Dragged", |state| state.dragged = !state.dragged),
+        ("Selected", |state| state.selected = !state.selected),
+        ("Disabled", |state| state.disabled = !state.disabled),
+        ("Error", |state| state.error = !state.error),
+    ];
+    for (name, toggle) in flags {
+        let button = helpers::action_button(cx, row, name);
+        cx.commands.entity(button).observe(
+            move |_: On<Activate>,
+                  mut demos: Query<&mut StateLayerDemo>,
+                  theme: Res<Md3Theme>,
+                  mut backgrounds: Query<&mut BackgroundColor>,
+                  mut text_colors: Query<&mut TextColor>,
+                  mut fades: Query<&mut Md3StateLayerFade>,
+                  mut texts: Query<&mut Text>| {
+                let Ok(mut demo) = demos.single_mut() else {
+                    return;
+                };
+                toggle(&mut demo.state);
+                let state = demo.state;
+                let _ = refresh_state_layer(
+                    &theme,
+                    state,
+                    demo.surface,
+                    demo.overlay,
+                    demo.label,
+                    demo.readout,
+                    &mut backgrounds,
+                    &mut text_colors,
+                    &mut fades,
+                    &mut texts,
+                );
+                helpers::update_status(&mut texts, status, format!("Toggled {name}"));
+            },
+        );
+    }
+    let reset = helpers::action_button(cx, row, "Reset");
+    cx.commands.entity(reset).observe(
+        move |_: On<Activate>,
+              mut demos: Query<&mut StateLayerDemo>,
+              theme: Res<Md3Theme>,
+              mut backgrounds: Query<&mut BackgroundColor>,
+              mut text_colors: Query<&mut TextColor>,
+              mut fades: Query<&mut Md3StateLayerFade>,
+              mut texts: Query<&mut Text>| {
+            let Ok(mut demo) = demos.single_mut() else {
+                return;
+            };
+            demo.state = Md3InteractionState::new();
+            let state = demo.state;
+            let _ = refresh_state_layer(
+                &theme,
+                state,
+                demo.surface,
+                demo.overlay,
+                demo.label,
+                demo.readout,
+                &mut backgrounds,
+                &mut text_colors,
+                &mut fades,
+                &mut texts,
+            );
+            helpers::update_status(&mut texts, status, "All interaction flags cleared");
+        },
+    );
+    let reduced = helpers::action_button(cx, row, "Toggle reduced motion");
+    cx.commands.entity(reduced).observe(
+        move |_: On<Activate>,
+              mut theme: ResMut<Md3Theme>,
+              demos: Query<&StateLayerDemo>,
+              mut backgrounds: Query<&mut BackgroundColor>,
+              mut text_colors: Query<&mut TextColor>,
+              mut fades: Query<&mut Md3StateLayerFade>,
+              mut texts: Query<&mut Text>| {
+            let next = !theme.reduced_motion;
+            theme.set_reduced_motion(next);
+            if let Ok(demo) = demos.single() {
+                let state = demo.state;
+                let _ = refresh_state_layer(
+                    &theme,
+                    state,
+                    demo.surface,
+                    demo.overlay,
+                    demo.label,
+                    demo.readout,
+                    &mut backgrounds,
+                    &mut text_colors,
+                    &mut fades,
+                    &mut texts,
+                );
+            }
+            helpers::update_status(
+                &mut texts,
+                status,
+                format!("Reduced motion: {next} (fades scale to 5%)"),
+            );
+        },
+    );
+
+    let tokens = helpers::section(cx, page, "State-layer tokens");
+    let token_row = helpers::row(cx, tokens);
+    for (name, value) in [
+        ("Hover", StateLayerTokens::HOVER),
+        ("Focus", StateLayerTokens::FOCUS),
+        ("Pressed", StateLayerTokens::PRESSED),
+        ("Dragged", StateLayerTokens::DRAGGED),
+        ("Disabled content", StateLayerTokens::DISABLED_CONTENT),
+        ("Disabled container", StateLayerTokens::DISABLED_CONTAINER),
+    ] {
+        let cell = cx
+            .commands
+            .spawn((
+                Node {
+                    width: Val::Px(118.0),
+                    max_width: Val::Percent(100.0),
+                    flex_direction: FlexDirection::Column,
+                    row_gap: Val::Px(2.0),
+                    ..default()
+                },
+                ChildOf(token_row),
+            ))
+            .id();
+        helpers::spawn_text(
+            cx,
+            cell,
+            format!("{name}: {value:.2}"),
+            12.0,
+            scheme.on_surface,
+        );
+    }
+    helpers::caption(
+        cx,
+        tokens,
+        "Priority: disabled → dragged → pressed → hovered → focused → enabled. Hover and focus fade in 50 ms; press fades in 200 ms.",
+    );
+    cx.commands.entity(page).insert(StateLayerDemo {
+        state: Md3InteractionState::new(),
+        surface,
+        overlay,
+        label,
+        readout,
+    });
+}
+
+#[derive(Component)]
+struct RippleSurface;
+
+#[derive(Component)]
+struct RippleReadout;
+
+fn update_ripple_readout_system(
+    surfaces: Query<(&Md3RippleState, Option<&Md3SplashFactory>), With<RippleSurface>>,
+    mut labels: Query<&mut Text, With<RippleReadout>>,
+) {
+    let Ok((ripple, factory)) = surfaces.single() else {
+        return;
+    };
+    let factory = factory.copied().unwrap_or_default();
+    let text = format!(
+        "phase {:?} · ripple alpha {:.2} · radius progress {:.2} · state layer {:.2} · factory {:?}",
+        ripple.phase,
+        ripple.ripple_alpha(),
+        ripple.radius_progress_for(factory),
+        ripple.state_alpha,
+        factory
+    );
+    for mut label in &mut labels {
+        label.0 = text.clone();
+    }
+}
+
+/// MD3-F10: Ripple, Splash & Highlights.
+pub(super) fn spawn_ripple_highlights(cx: &mut SampleContext<'_, '_, '_>) {
+    let page = crate::ui::material_page(
+        cx,
+        "Ripple, Splash & Highlights",
+        "Press, hold, release, or drag out of a real ripple surface; switch splash factories, corners, and stacked highlights.",
+    );
+    let status = helpers::status(
+        cx,
+        page,
+        "Press and hold the surface, release normally, or drag the pointer out before releasing.",
+    );
+    let theme = cx.md3_theme;
+    let scheme = theme.color_scheme();
+
+    let preview = helpers::section(cx, page, "Ripple surface");
+    let surface = cx
+        .commands
+        .spawn((
+            UiWidgetButton,
+            PickingInteraction::default(),
+            TabIndex(0),
+            Md3FocusRing::new(),
+            Md3A11yMeta::new(Md3A11yRole::Button).with_label("Ripple surface"),
+            Md3InteractionState::new(),
+            {
+                let mut ripple = Md3RippleState::new(SemanticToken::Primary)
+                    .with_state_layer(SemanticToken::OnPrimary)
+                    .with_corner_radii_array([16.0; 4]);
+                ripple.base_alpha = 0.0;
+                ripple
+            },
+            Md3SplashFactory::InkRipple,
+        ))
+        .id();
+    cx.commands.entity(surface).insert((
+        Md3StateLayerFade::default(),
+        Md3StackedHighlights::default(),
+        Md3MaxSplashes::new(3),
+        {
+            let mut morph = Md3ShapeMorphState::resting(MorphShapeId::Square);
+            morph.from_radii_px = [16.0; 4];
+            morph.to_radii_px = [16.0; 4];
+            morph
+        },
+        Node {
+            width: Val::Px(280.0),
+            max_width: Val::Percent(100.0),
+            height: Val::Px(108.0),
+            justify_content: JustifyContent::Center,
+            align_items: AlignItems::Center,
+            border_radius: BorderRadius::all(Val::Px(16.0)),
+            overflow: Overflow::clip(),
+            ..default()
+        },
+        BackgroundColor(scheme.primary),
+        RippleSurface,
+        ChildOf(preview),
+    ));
+    cx.commands.spawn((
+        Text::new("Press, hold, or drag out"),
+        TextFont {
+            font_size: FontSize::Px(theme.scaled_sp(15.0)),
+            ..default()
+        },
+        TextColor(scheme.on_primary),
+        Pickable::IGNORE,
+        ChildOf(surface),
+    ));
+    let readout = helpers::spawn_text(
+        cx,
+        preview,
+        "phase Idle · ripple alpha 0.00 · state layer 0.00 · factory InkRipple",
+        12.0,
+        scheme.on_surface_variant,
+    );
+    cx.commands.entity(readout).insert(RippleReadout);
+    cx.commands.queue(|world: &mut World| {
+        world
+            .resource_mut::<Schedules>()
+            .add_systems(Update, update_ripple_readout_system);
+    });
+
+    let controls = helpers::section(cx, page, "Splash controls");
+    let row = helpers::row(cx, controls);
+    let factory = helpers::action_button(cx, row, "Cycle splash factory");
+    cx.commands.entity(factory).observe(
+        move |_: On<Activate>,
+              mut factories: Query<&mut Md3SplashFactory>,
+              mut texts: Query<&mut Text, Without<RippleReadout>>| {
+            let Ok(mut current) = factories.get_mut(surface) else {
+                return;
+            };
+            let next = match *current {
+                Md3SplashFactory::InkRipple => Md3SplashFactory::InkSparkle,
+                Md3SplashFactory::InkSparkle => Md3SplashFactory::NoSplash,
+                _ => Md3SplashFactory::InkRipple,
+            };
+            *current = next;
+            helpers::update_status(&mut texts, status, format!("Splash factory: {next:?}"));
+        },
+    );
+    let corners = helpers::action_button(cx, row, "Toggle pill corners");
+    cx.commands.entity(corners).observe(
+        move |_: On<Activate>,
+              mut morphs: Query<&mut Md3ShapeMorphState>,
+              mut texts: Query<&mut Text, Without<RippleReadout>>| {
+            let Ok(mut morph) = morphs.get_mut(surface) else {
+                return;
+            };
+            let current = morph.eased_radii();
+            let target = if current[0] > 24.0 {
+                [16.0; 4]
+            } else {
+                [54.0; 4]
+            };
+            morph.retarget_radii(current, target);
+            helpers::update_status(
+                &mut texts,
+                status,
+                format!("Corner radius target: {:.0} dp", target[0]),
+            );
+        },
+    );
+    let stacked = helpers::action_button(cx, row, "Toggle stacked highlights");
+    cx.commands.entity(stacked).observe(
+        move |_: On<Activate>,
+              mut commands: Commands,
+              existing: Query<&Md3StackedHighlights>,
+              mut texts: Query<&mut Text, Without<RippleReadout>>| {
+            if existing.get(surface).is_ok() {
+                commands.entity(surface).remove::<Md3StackedHighlights>();
+                helpers::update_status(&mut texts, status, "Stacked highlights removed");
+            } else {
+                commands
+                    .entity(surface)
+                    .insert(Md3StackedHighlights::default());
+                helpers::update_status(&mut texts, status, "Stacked highlights enabled");
+            }
+        },
+    );
+    let keyboard = helpers::action_button(cx, row, "Simulate keyboard activation");
+    cx.commands.entity(keyboard).observe(
+        move |_: On<Activate>,
+              mut ripples: Query<&mut Md3RippleState>,
+              mut texts: Query<&mut Text, Without<RippleReadout>>| {
+            if let Ok(mut ripple) = ripples.get_mut(surface) {
+                ripple.start_confirmed(Vec2::new(0.5, 0.5));
+                helpers::update_status(
+                    &mut texts,
+                    status,
+                    "start_confirmed: keyboard splash grows and fades",
+                );
+            }
+        },
+    );
+    let cancel = helpers::action_button(cx, row, "Simulate cancelled press");
+    cx.commands.entity(cancel).observe(
+        move |_: On<Activate>,
+              mut ripples: Query<&mut Md3RippleState>,
+              mut texts: Query<&mut Text, Without<RippleReadout>>| {
+            if let Ok(mut ripple) = ripples.get_mut(surface) {
+                ripple.press(Vec2::new(0.3, 0.5));
+                ripple.cancel();
+                helpers::update_status(
+                    &mut texts,
+                    status,
+                    format!(
+                        "Cancelled press fades out over {:.0} ms",
+                        RIPPLE_FADE_OUT_CANCEL_SECS * 1000.0
+                    ),
+                );
+            }
+        },
+    );
+
+    let tokens = helpers::section(cx, page, "Effect tokens");
+    let token_row = helpers::row(cx, tokens);
+    for (name, detail) in [
+        (
+            "InkRipple",
+            "75 ms fade-in · 1 s crawl · 225 ms confirm radius · 375 ms fade",
+        ),
+        (
+            "InkSparkle",
+            "single 617 ms timeline · ignores confirm / cancel",
+        ),
+        ("NoSplash", "no splash painted · state layer still fades"),
+        ("Md3MaxSplashes", "caps overlapping splash children at 3"),
+        (
+            "Md3StackedHighlights",
+            "independent hover / focus / pressed fade channels",
+        ),
+    ] {
+        let cell = cx
+            .commands
+            .spawn((
+                Node {
+                    width: Val::Px(260.0),
+                    max_width: Val::Percent(100.0),
+                    flex_direction: FlexDirection::Column,
+                    row_gap: Val::Px(2.0),
+                    padding: UiRect::all(Val::Px(8.0)),
+                    border_radius: BorderRadius::all(Val::Px(8.0)),
+                    ..default()
+                },
+                BackgroundColor(scheme.surface_container),
+                ChildOf(token_row),
+            ))
+            .id();
+        helpers::spawn_text(cx, cell, name, 12.0, scheme.on_surface);
+        helpers::caption(cx, cell, detail);
+    }
+}

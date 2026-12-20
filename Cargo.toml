@@ -1,0 +1,143 @@
+[workspace]
+members = [
+    "crates/bevy_ui_foundation",
+    "crates/bevy_ui_cupertino",
+    "crates/bevy_ui_material",
+    "crates/material-design-3-examples",
+    "crates/widget_samples",
+    "xtask",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+authors = ["Jannes Brands <brands.jannes@gmail.com>"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/JannesBrands/bevy_ui_kit"
+
+[workspace.dependencies]
+bevy = "0.20"
+bevy_a11y = "0.20"
+# Pinned to bevy_a11y 0.20's accesskit 0.24: our AccessibilityNode
+# constructions must use the same accesskit types bevy_a11y carries.
+# Bump together with bevy, never ahead of it.
+accesskit = "0.24"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+jiff = { version = "1", default-features = false, features = ["std"] }
+unicode-segmentation = "1"
+# Property-based tests (dev-dependency only). Keep the minimal `std` feature
+# set: the fork/timeout runner features add process/tempfile machinery that
+# pure verification properties do not need.
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+material-colors = { version = "0.5", default-features = false, features = ["std"] }
+nucleo-matcher = "0.3"
+icu_calendar = { version = "2", default-features = false, features = ["compiled_data"] }
+icu_datetime = { version = "2", default-features = false, features = ["compiled_data"] }
+icu_locale_core = "2"
+# Feature-minimal on purpose: the workspace consumers (bevy_ui_material,
+# bevy_ui_cupertino, material-design-3-examples) each enable foundation's
+# `date` feature in their own declarations, so external users inherit
+# foundation's defaults only, not this workspace's picker needs.
+bevy_ui_foundation = { path = "crates/bevy_ui_foundation", version = "0.1.0" }
+bevy_ui_cupertino = { path = "crates/bevy_ui_cupertino", version = "0.1.0" }
+bevy_ui_material = { path = "crates/bevy_ui_material", version = "0.1.0" }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+# Favor bundle size for release builds (especially the WASM sample bundles).
+# Thin LTO keeps build memory within GitHub-hosted runner limits while still
+# shrinking the bundles substantially (fat LTO triggered runner shutdowns).
+[profile.release]
+opt-level = "s"
+lto = "thin"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+unreachable_pub = "deny"
+unused_qualifications = "deny"
+unused_imports = "deny"
+unused_mut = "deny"
+# The rest of rustc's `unused` group plus `private_bounds`: warn-by-default
+# lints promoted to hard errors so `cargo check` enforces what CI's
+# `-D warnings` already did.
+unused_variables = "deny"
+unused_visibilities = "deny"
+unused_assignments = "deny"
+dead_code = "deny"
+unreachable_code = "deny"
+unreachable_patterns = "deny"
+unreachable_cfg_select_predicates = "deny"
+unused_must_use = "deny"
+unused_unsafe = "deny"
+unused_attributes = "deny"
+unused_macros = "deny"
+unused_macro_rules = "deny"
+unused_extern_crates = "deny"
+unused_features = "deny"
+unused_labels = "deny"
+unused_parens = "deny"
+unused_braces = "deny"
+redundant_semicolons = "deny"
+unused_doc_comments = "deny"
+unused_allocation = "deny"
+path_statements = "deny"
+map_unit_fn = "deny"
+repeated_reprs = "deny"
+private_bounds = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+cargo = { level = "deny", priority = -1 }
+# Restriction lints
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+mem_forget = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+get_unwrap = "deny"
+empty_structs_with_brackets = "deny"
+rc_buffer = "deny"
+rc_mutex = "deny"
+rest_pat_in_fully_bound_structs = "deny"
+same_name_method = "deny"
+self_named_module_files = "deny"
+str_to_string = "deny"
+undocumented_unsafe_blocks = "deny"
+verbose_file_reads = "deny"
+clone_on_ref_ptr = "deny"
+lossy_float_literal = "deny"
+needless_raw_strings = "deny"
+float_cmp_const = "deny"
+# Only unavoidable Bevy/dependency allows, plus the deliberate
+# per-crate type-prefix naming convention (`Md3*`, `Cupertino*`)
+module_name_repetitions = "allow"
+redundant_feature_names = "allow"
+multiple_crate_versions = "allow"
+type_complexity = "allow"
+# NOTE (2026-12-13): `too_many_arguments` stays allowed workspace-wide.
+# About a hundred local `#[allow]`/`#[expect]` sites (101 mentions in
+# 60 files at last count) were written against this workspace allow;
+# removing it needs a cargo-verified pass over every site. Ratchet
+# plan: after the next verified build, re-enable the lint per crate
+# and fix or locally allow site by site instead of flipping the
+# workspace default in one change.
+too_many_arguments = "allow"
+needless_pass_by_value = "allow"
+
+[workspace.lints.cargo]
+unused_dependencies = "deny"

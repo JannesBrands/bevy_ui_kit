@@ -1,0 +1,867 @@
+use super::common::{
+    activate, background_token, border_token, children_of, chip_state, current_theme, has_text,
+    root, test_app, text_token, tick,
+};
+
+use super::{
+    CHECK_GLYPH, click_pointer, descendants, labeled_descendant, observe_activate, observe_toggled,
+    press_pointer,
+};
+
+use std::assert_matches;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use bevy::app::App;
+use bevy::ecs::observer::On;
+use std::time::Duration;
+
+use bevy::color::Alpha as _;
+use bevy::prelude::{Node, Text};
+
+use bevy::ui::{BackgroundColor, Display, InteractionDisabled, Pressed, UiTransform, Val};
+
+use bevy_ui_material::components::selection::{Md3Chip, Md3ChipDeleted, Md3ChipKind};
+
+use bevy_ui_material::core::assets::{Md3IconId, material_symbol_glyph};
+
+use bevy_ui_material::core::states::{Md3Disabled, Md3Selected};
+use bevy_ui_material::foundations::color::SemanticToken;
+use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
+
+#[test]
+fn filter_chip_hold_toggle_and_deselect_colours() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+
+    let chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Documents", Md3ChipKind::Filter)
+            .checkmark()
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let toggles = observe_toggled(&mut app, chip);
+
+    let paint = children_of(&app, chip)[0];
+    let checkmark = children_of(&app, paint)[0];
+    let label = children_of(&app, paint)[1];
+    // Framework default (`filter_chip.dart:332-338`): an unselected filter
+    // chip label is `onSurfaceVariant`, not the gallery's `onSurface`.
+    assert_eq!(
+        text_token(&app, label),
+        Some(SemanticToken::OnSurfaceVariant)
+    );
+
+    // Holding the pointer only sets `Pressed`; the chip must not toggle before
+    // the click is completed (`bevy_ui_widgets-0.20.1/src/button.rs:60-113`).
+    press_pointer(&mut app, chip);
+    assert_matches!(app.world().entity(chip).get::<Pressed>(), Some(_));
+    assert!(!chip_state(&app, chip).selected);
+    assert!(toggles.lock().expect("toggle log").is_empty());
+
+    click_pointer(&mut app, chip);
+    assert_matches!(app.world().entity(chip).get::<Pressed>(), None);
+    let state = chip_state(&app, chip);
+    assert!(state.selected);
+    assert_eq!(state.kind, Md3ChipKind::Filter);
+    assert_matches!(app.world().entity(chip).get::<Md3Selected>(), Some(_));
+    assert_eq!(*toggles.lock().expect("toggle log"), vec![true]);
+    // Selected filter chip (`filter_chip.dart:341-390`): `secondaryContainer`
+    // fill, transparent side (no border binding), plus the checkmark.
+    assert_eq!(
+        background_token(&app, paint),
+        Some(SemanticToken::SecondaryContainer)
+    );
+    assert_eq!(
+        border_token(&app, paint),
+        None,
+        "a selected chip's side is transparent in Flutter"
+    );
+    assert_eq!(
+        text_token(&app, label),
+        Some(SemanticToken::OnSecondaryContainer)
+    );
+    assert_eq!(
+        app.world().get::<Text>(checkmark).expect("checkmark").0,
+        CHECK_GLYPH
+    );
+    assert_eq!(
+        app.world()
+            .get::<Node>(checkmark)
+            .expect("checkmark node")
+            .display,
+        Display::Flex
+    );
+    // Let the 195 ms select run settle before deselecting, exactly as a
+    // real release sequence would: the reverse run starts from progress 1.
+    tick(&mut app, Duration::from_millis(200));
+
+    // Deselecting restores the flat framework row (`filter_chip.dart`): a
+    // transparent background (Flutter `null`, no theme binding) and the
+    // `outlineVariant` border.
+    click_pointer(&mut app, chip);
+    assert!(!chip_state(&app, chip).selected);
+    assert_eq!(*toggles.lock().expect("toggle log"), vec![true, false]);
+    assert_matches!(app.world().entity(chip).get::<Md3Selected>(), None);
+    assert_eq!(
+        border_token(&app, paint),
+        Some(SemanticToken::OutlineVariant)
+    );
+    assert_eq!(
+        background_token(&app, paint),
+        None,
+        "a flat unselected chip paints no background (Flutter null)"
+    );
+    assert_eq!(
+        text_token(&app, label),
+        Some(SemanticToken::OnSurfaceVariant)
+    );
+    // The checkmark fades/scales out over the reverse run's 50 ms interval
+    // tail inside the full 195 ms controller (`chip.dart:42-44`) before
+    // the slot unmounts and clears its glyph.
+    assert_eq!(
+        app.world()
+            .get::<Node>(checkmark)
+            .expect("checkmark node")
+            .display,
+        Display::Flex,
+        "the checkmark stays mounted during the reverse run"
+    );
+    assert_eq!(
+        app.world().get::<Text>(checkmark).expect("checkmark").0,
+        CHECK_GLYPH,
+        "the glyph survives until the reverse run settles"
+    );
+    tick(&mut app, Duration::from_millis(200));
+    assert_eq!(
+        app.world()
+            .get::<Node>(checkmark)
+            .expect("checkmark node")
+            .display,
+        Display::None
+    );
+    assert_eq!(
+        app.world().get::<Text>(checkmark).expect("checkmark").0,
+        "",
+        "the settled deselected chip clears the checkmark glyph"
+    );
+    let background = app
+        .world()
+        .get::<BackgroundColor>(paint)
+        .expect("chip background")
+        .0;
+    assert!(
+        background.alpha().abs() < f32::EPSILON,
+        "deselecting returns the flat filter chip to a transparent background, got {background:?}"
+    );
+}
+
+#[test]
+fn chip_variants_follow_the_crate_contract() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+
+    let assist = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Plan", Md3ChipKind::Assist).spawn(&mut commands, parent, &theme)
+    };
+    let suggestion = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Tomorrow", Md3ChipKind::Suggestion).spawn(&mut commands, parent, &theme)
+    };
+    let input = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Anna", Md3ChipKind::Input)
+            .selected(true)
+            .trailing_remove()
+            .spawn(&mut commands, parent, &theme)
+    };
+    let elevated = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Lift", Md3ChipKind::Filter)
+            .elevated()
+            .spawn(&mut commands, parent, &theme)
+    };
+    let disabled = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Disabled", Md3ChipKind::Filter)
+            .disabled()
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+
+    // `Filter`, `Choice`, and `Input` chips toggle; `Assist` and
+    // `Suggestion` attach no activation observer.
+    for chip in [assist, suggestion] {
+        let activations = observe_activate(&mut app, chip);
+        let toggles = observe_toggled(&mut app, chip);
+        click_pointer(&mut app, chip);
+        assert_eq!(activations.load(Ordering::SeqCst), 1);
+        assert!(toggles.lock().expect("toggle log").is_empty());
+        assert!(!chip_state(&app, chip).selected);
+    }
+
+    // WP-5/Z-11: input chips toggle like filter chips; the trailing
+    // remove affordance is a separate path (`Md3ChipDeleted`).
+    let input_toggles = observe_toggled(&mut app, input);
+    assert!(chip_state(&app, input).trailing_remove);
+    // Selected input paint before the toggle below deselects it.
+    let input_paint = children_of(&app, input)[0];
+    assert_eq!(
+        background_token(&app, input_paint),
+        Some(SemanticToken::SecondaryContainer)
+    );
+    click_pointer(&mut app, input);
+    assert!(!chip_state(&app, input).selected);
+    assert_eq!(*input_toggles.lock().expect("toggle log"), vec![false]);
+    // Input chips paint `secondaryContainer` while selected
+    // (`input_chip.dart:299-311`); assist labels stay `onSurface`
+    // (`action_chip.dart:289-293`).
+    let paint_of = |app: &App, entity| children_of(app, entity)[0];
+    let assist_label = children_of(&app, paint_of(&app, assist))
+        .into_iter()
+        .find(|child| {
+            app.world()
+                .get::<Text>(*child)
+                .is_some_and(|text| text.0 == "Plan")
+        })
+        .expect("assist label");
+    assert_eq!(
+        text_token(&app, assist_label),
+        Some(SemanticToken::OnSurface)
+    );
+    // A disabled flat filter chip is transparent with the 12 % outline tint
+    // (`filter_chip.dart:341-390`).
+    let scheme = current_theme(&app).color_scheme();
+    assert_eq!(
+        app.world()
+            .get::<BackgroundColor>(paint_of(&app, disabled))
+            .expect("disabled chip background")
+            .0,
+        bevy::color::Color::NONE
+    );
+    assert_eq!(
+        app.world()
+            .get::<bevy::prelude::BorderColor>(paint_of(&app, disabled))
+            .expect("disabled chip border")
+            .top,
+        scheme.color(SemanticToken::OnSurface).with_alpha(0.12)
+    );
+    // The input chip asserted `secondaryContainer` above, before its
+    // click deselected it; flat unselected it now paints transparent.
+    assert_eq!(background_token(&app, paint_of(&app, input)), None);
+
+    // Elevated, unselected chips sit on `surfaceContainerLow`.
+    assert!(chip_state(&app, elevated).elevated);
+    assert_eq!(
+        background_token(&app, paint_of(&app, elevated)),
+        Some(SemanticToken::SurfaceContainerLow)
+    );
+    click_pointer(&mut app, elevated);
+    assert!(chip_state(&app, elevated).selected);
+    assert_eq!(
+        background_token(&app, paint_of(&app, elevated)),
+        Some(SemanticToken::SecondaryContainer)
+    );
+
+    // Disabled chips ignore both the pointer and the semantic path
+    // (`toggles.rs:1962-1969` + `InteractionDisabled`).
+    assert!(
+        app.world()
+            .entity(disabled)
+            .get::<InteractionDisabled>()
+            .is_some()
+    );
+    assert_matches!(app.world().entity(disabled).get::<Md3Disabled>(), Some(_));
+    let disabled_toggles = observe_toggled(&mut app, disabled);
+    click_pointer(&mut app, disabled);
+    activate(&mut app, disabled);
+    assert!(!chip_state(&app, disabled).selected);
+    assert!(disabled_toggles.lock().expect("toggle log").is_empty());
+}
+
+// ---------------------------------------------------------------------------
+// Radio group
+// ---------------------------------------------------------------------------
+
+/// WP-5/Z-11: a custom `select_duration_secs` shortens the select run
+/// measurably (deterministic time advance like the reverse-run test
+/// below); the framework default is 195 ms (`chip.dart:42`).
+#[test]
+fn chip_custom_select_duration_completes_sooner() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+
+    let chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Filter", Md3ChipKind::Filter)
+            .select_duration_secs(0.05)
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    assert_eq!(chip_state(&app, chip).select_duration_secs, 0.05);
+    let paint = children_of(&app, chip)[0];
+    let checkmark = children_of(&app, paint)[0];
+    let scale_of = |app: &App| {
+        app.world()
+            .get::<UiTransform>(checkmark)
+            .expect("checkmark transform")
+            .scale
+            .x
+    };
+
+    activate(&mut app, chip);
+    assert!(chip_state(&app, chip).selected);
+    tick(&mut app, Duration::from_millis(30));
+    let mid = scale_of(&app);
+    assert!(
+        mid > 0.0 && mid < 1.0,
+        "mid-run inside the custom 50 ms controller, got {mid}"
+    );
+    tick(&mut app, Duration::from_millis(30));
+    assert!(
+        (scale_of(&app) - 1.0).abs() < f32::EPSILON,
+        "the custom run settles at 50 ms, well before the 195 ms default"
+    );
+}
+
+/// WP-5/Z-11: `showCheckmark=false` also holds across a runtime toggle:
+/// selecting the chip draws neither the checkmark nor the avatar drawer
+/// out (`chip.dart:1808,1876-1888`).
+#[test]
+fn chip_show_checkmark_false_survives_selection_toggle() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+
+    let chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Anna", Md3ChipKind::Input)
+            .avatar()
+            .show_checkmark(false)
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let paint = children_of(&app, chip)[0];
+    let paint_children = children_of(&app, paint);
+    let checkmark = paint_children[0];
+    let avatar = paint_children[1];
+
+    activate(&mut app, chip);
+    assert!(chip_state(&app, chip).selected);
+    tick(&mut app, Duration::from_millis(300));
+
+    assert_eq!(
+        app.world()
+            .get::<Node>(checkmark)
+            .expect("checkmark node")
+            .display,
+        Display::None,
+        "the checkmark never mounts with showCheckmark=false"
+    );
+    assert_eq!(app.world().get::<Text>(checkmark).expect("checkmark").0, "");
+    let avatar_node = app.world().get::<Node>(avatar).expect("avatar node");
+    assert_eq!(
+        avatar_node.display,
+        Display::Flex,
+        "the avatar stays mounted"
+    );
+    assert_eq!(
+        avatar_node.width,
+        Val::Px(24.0),
+        "the avatar drawer never draws the avatar out"
+    );
+}
+
+#[test]
+fn chip_checkmark_reverse_runs_inside_full_select_controller() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+
+    let chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Filter", Md3ChipKind::Filter)
+            .selected(true)
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let paint = children_of(&app, chip)[0];
+    let checkmark = children_of(&app, paint)[0];
+    let scale_of = |app: &App| {
+        app.world()
+            .get::<UiTransform>(checkmark)
+            .expect("checkmark transform")
+            .scale
+            .x
+    };
+    assert!((scale_of(&app) - 1.0).abs() < f32::EPSILON);
+
+    // Deselecting runs the full 195 ms select controller in reverse
+    // (`chip.dart:42`); the checkmark's 50 ms `_kCheckmarkReverseDuration`
+    // (`chip.dart:44`) is the `Interval(1 - 50/195, 1)` tail of that run,
+    // so the checkmark stays fully painted until ~145 ms and unmounts
+    // only as the controller settles at 195 ms.
+    activate(&mut app, chip);
+    assert!(!chip_state(&app, chip).selected);
+    assert_eq!(
+        app.world()
+            .get::<Node>(checkmark)
+            .expect("chip checkmark")
+            .display,
+        Display::Flex,
+        "the checkmark stays mounted while the reverse run plays"
+    );
+    tick(&mut app, Duration::from_millis(100));
+    let scale = scale_of(&app);
+    assert!(
+        scale > 0.95,
+        "at 100 ms of the 195 ms reverse the checkmark tail has not started, got {scale}"
+    );
+    tick(&mut app, Duration::from_millis(100));
+    assert!(
+        scale_of(&app).abs() < f32::EPSILON,
+        "the reverse settles at 195 ms"
+    );
+    assert_eq!(
+        app.world()
+            .get::<Node>(checkmark)
+            .expect("chip checkmark")
+            .display,
+        Display::None,
+        "the settled reverse unmounts the checkmark"
+    );
+}
+
+/// WP-5/Z-11: at runtime, selecting an avatar chip with
+/// `showCheckmark=false` keeps the avatar at full drawer width and never
+/// mounts the checkmark (the transition gate, not just spawn).
+#[test]
+fn runtime_show_checkmark_false_keeps_avatar_on_toggle() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+
+    let chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Anna", Md3ChipKind::Input)
+            .avatar()
+            .show_checkmark(false)
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+
+    let paint = children_of(&app, chip)[0];
+    let paint_children = children_of(&app, paint);
+    let checkmark = paint_children[0];
+    let avatar = paint_children[1];
+
+    click_pointer(&mut app, chip);
+    assert!(
+        chip_state(&app, chip).selected,
+        "input chips toggle on activation (WP-5/Z-11)"
+    );
+    tick(&mut app, Duration::from_millis(250));
+
+    assert_eq!(
+        app.world().get::<Node>(avatar).expect("avatar node").width,
+        Val::Px(24.0),
+        "the avatar drawer never draws out"
+    );
+    assert_eq!(
+        app.world()
+            .get::<Node>(avatar)
+            .expect("avatar node")
+            .display,
+        Display::Flex,
+        "the avatar stays mounted after selection"
+    );
+    assert_eq!(
+        app.world().get::<Text>(checkmark).expect("checkmark").0,
+        "",
+        "the checkmark glyph never mounts"
+    );
+    assert_eq!(
+        app.world()
+            .get::<Node>(checkmark)
+            .expect("checkmark node")
+            .display,
+        Display::None
+    );
+}
+
+#[test]
+fn elevated_chip_paints_the_level_one_shadow() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Elevated", Md3ChipKind::Assist)
+            .elevated()
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    assert_eq!(
+        app.world()
+            .entity(chip)
+            .get::<ThemeElevation>()
+            .expect("elevated chip elevation")
+            .level,
+        ElevationLevel::Level1
+    );
+
+    let disabled = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Disabled", Md3ChipKind::Assist)
+            .elevated()
+            .disabled()
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    assert_eq!(
+        app.world()
+            .entity(disabled)
+            .get::<ThemeElevation>()
+            .expect("disabled chip elevation")
+            .level,
+        ElevationLevel::Level0
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Wave 6 parity: chips, sliders, list tiles, dropdown menus, picker cancel
+// ---------------------------------------------------------------------------
+
+#[test]
+fn chip_renders_avatar_leading_icon_and_delete_callback() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+
+    let avatar_chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Anna", Md3ChipKind::Input)
+            .avatar()
+            .trailing_remove()
+            .spawn(&mut commands, parent, &theme)
+    };
+    let icon_chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Assist", Md3ChipKind::Assist)
+            .leading_icon("add")
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+
+    // `RawChip` clips a 24 dp avatar into the leading slot and paints the
+    // `person` glyph inside it.
+    let avatar_container = descendants(&app, avatar_chip)
+        .into_iter()
+        .find(|entity| {
+            app.world()
+                .get::<Node>(*entity)
+                .is_some_and(|node| node.width == Val::Px(24.0))
+        })
+        .expect("24 dp avatar container");
+    assert!(
+        has_text(
+            &app,
+            avatar_container,
+            material_symbol_glyph(&Md3IconId::Person)
+        ),
+        "the avatar renders the person glyph"
+    );
+    assert_eq!(
+        background_token(&app, avatar_container),
+        Some(SemanticToken::SurfaceContainerHighest)
+    );
+
+    // The leading icon slot uses the 18 dp icon with the `add` glyph.
+    assert!(
+        has_text(&app, icon_chip, material_symbol_glyph(&Md3IconId::Add)),
+        "Assist chips render their leading icon"
+    );
+
+    // The trailing remove affordance is a separate 18 dp button that reports
+    // through `Md3ChipDeleted` instead of toggling the chip.
+    let delete = labeled_descendant(&app, avatar_chip, "Remove Anna");
+    let deletions = Arc::new(AtomicUsize::new(0));
+    let sink = Arc::clone(&deletions);
+    app.world_mut()
+        .entity_mut(avatar_chip)
+        .observe(move |_: On<Md3ChipDeleted>| {
+            sink.fetch_add(1, Ordering::SeqCst);
+        });
+    let toggles = observe_toggled(&mut app, avatar_chip);
+    click_pointer(&mut app, delete);
+    assert_eq!(deletions.load(Ordering::SeqCst), 1);
+    assert!(
+        toggles.lock().expect("toggle log").is_empty(),
+        "the delete affordance does not toggle the chip"
+    );
+    assert!(
+        !chip_state(&app, avatar_chip).selected,
+        "the chip keeps its own state; the host removes it on the event"
+    );
+}
+
+/// Keyboard activation of the trailing remove affordance reports exactly
+/// one `Md3ChipDeleted` and does not toggle the chip.
+#[test]
+fn chip_trailing_remove_keyboard_deletes() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Anna", Md3ChipKind::Input)
+            .selected(true)
+            .trailing_remove()
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+
+    let delete = labeled_descendant(&app, chip, "Remove Anna");
+    let deletions = Arc::new(AtomicUsize::new(0));
+    let sink = Arc::clone(&deletions);
+    app.world_mut()
+        .entity_mut(chip)
+        .observe(move |_: On<Md3ChipDeleted>| {
+            sink.fetch_add(1, Ordering::SeqCst);
+        });
+    let toggles = observe_toggled(&mut app, chip);
+
+    // The keyboard path: focus the affordance and activate it with the
+    // semantic Activate contract Enter/Space emit.
+    app.world_mut()
+        .resource_mut::<bevy::input_focus::InputFocus>()
+        .set(delete, bevy::input_focus::FocusCause::Navigated);
+    activate(&mut app, delete);
+
+    assert_eq!(
+        deletions.load(Ordering::SeqCst),
+        1,
+        "exactly one deletion is reported"
+    );
+    assert!(
+        toggles.lock().expect("toggle log").is_empty(),
+        "removing does not toggle the chip"
+    );
+    assert!(
+        chip_state(&app, chip).selected,
+        "the chip keeps its own state; the host removes it on the event"
+    );
+}
+
+/// WP-4: chip label padding lerps 8 → 4 dp between text scales 1 and 2.
+#[test]
+fn chip_label_padding_lerps_with_text_scale() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let mut theme = current_theme(&app);
+    theme.set_text_scale(2.0);
+    let chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Anna", Md3ChipKind::Input)
+            .avatar()
+            .spawn(&mut commands, parent, &theme)
+    };
+    let plain = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Plan", Md3ChipKind::Assist).spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+
+    let chip_paint = children_of(&app, chip)[0];
+    let avatar_node = app.world().get::<Node>(chip_paint).expect("chip node");
+    assert_eq!(avatar_node.column_gap, Val::Px(4.0));
+    // Plain inset at scale 2: Flutter padding 8 + label padding 4 = 12 dp
+    // from the outer edge (`chip.dart:2543,2554-2562`); Node padding sits
+    // inside the 1 dp border, so 11 dp here.
+    let plain_paint = children_of(&app, plain)[0];
+    let plain_node = app.world().get::<Node>(plain_paint).expect("chip node");
+    assert_eq!(plain_node.padding.left, Val::Px(11.0));
+    assert_eq!(plain_node.padding.right, Val::Px(11.0));
+}
+
+/// WP-5: RTL chips reverse their slots (avatar at the right edge with the
+/// 8 dp Flutter padding inset, mirrored by `theme.direction`).
+#[test]
+fn rtl_chip_mirrors_avatar_side() {
+    use bevy_ui_material::LayoutDirection;
+
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let mut theme = current_theme(&app);
+    theme.direction = LayoutDirection::Rtl;
+    let chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Anna", Md3ChipKind::Input)
+            .avatar()
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+
+    let paint = children_of(&app, chip)[0];
+    let node = app.world().get::<Node>(paint).expect("chip node");
+    assert_eq!(
+        node.flex_direction,
+        bevy::prelude::FlexDirection::RowReverse
+    );
+    // Leading (avatar) side in RTL: Flutter padding 8 from the outer
+    // edge = 7 dp Node padding inside the 1 dp border; trailing label
+    // inset 8 + labelPadding 8 = 16 outer = 15 dp Node padding.
+    assert_eq!(node.padding.right, Val::Px(7.0));
+    assert_eq!(node.padding.left, Val::Px(15.0));
+}
+
+/// WP-7: chips carry a 48 dp tap-target root around the 32 dp paint child,
+/// with ripple state on the root aimed at the paint surface.
+#[test]
+fn chip_footprint_is_48_with_32_paint() {
+    use bevy_ui_material::effects::ripple::{Md3RipplePaintTarget, Md3RippleState};
+
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Anna", Md3ChipKind::Input).spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+
+    let root_node = app.world().get::<Node>(chip).expect("root node");
+    assert_eq!(root_node.height, Val::Px(48.0));
+    assert_eq!(root_node.min_width, Val::Px(48.0));
+    let paint = children_of(&app, chip)[0];
+    assert_eq!(
+        app.world()
+            .get::<Node>(paint)
+            .expect("paint node")
+            .min_height,
+        Val::Px(32.0)
+    );
+    assert!(app.world().get::<Md3RippleState>(chip).is_some());
+    assert_eq!(
+        app.world()
+            .get::<Md3RipplePaintTarget>(chip)
+            .map(|target| target.0),
+        Some(paint)
+    );
+}
+
+/// WP-7: choice chips toggle like filter chips; plain chips never select
+/// and never show a checkmark.
+#[test]
+fn choice_toggles_and_plain_stays_unselected() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let choice = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Choice", Md3ChipKind::Choice).spawn(&mut commands, parent, &theme)
+    };
+    let plain = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Plain", Md3ChipKind::Plain)
+            .selected(true)
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+
+    let choice_toggles = observe_toggled(&mut app, choice);
+    click_pointer(&mut app, choice);
+    assert!(chip_state(&app, choice).selected);
+    assert_eq!(*choice_toggles.lock().expect("toggle log"), vec![true]);
+
+    click_pointer(&mut app, plain);
+    assert!(
+        chip_state(&app, plain).selected,
+        "plain chips keep their seed state"
+    );
+    let plain_paint = children_of(&app, plain)[0];
+    assert_eq!(
+        background_token(&app, plain_paint),
+        None,
+        "plain chips paint no selected container"
+    );
+}
+
+/// WP-7: a host avatar entity is clipped into the leading slot and the
+/// delete affordance spans the full paint height with its own ripple.
+#[test]
+fn chip_avatar_entity_and_stretched_delete() {
+    use bevy_ui_material::core::assets::Md3ButtonIcon;
+    use bevy_ui_material::effects::ripple::Md3RippleState;
+
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let host_avatar = app
+        .world_mut()
+        .spawn((
+            Node {
+                width: Val::Px(24.0),
+                height: Val::Px(24.0),
+                ..Node::default()
+            },
+            BackgroundColor(bevy::color::Color::srgb(0.2, 0.4, 0.6)),
+        ))
+        .id();
+    let chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Anna", Md3ChipKind::Input)
+            .avatar_entity(host_avatar)
+            .trailing_remove()
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+
+    // The host entity is reparented under the avatar container, which sits
+    // under the paint surface and is 24 dp wide.
+    let avatar_parent = app
+        .world()
+        .get::<bevy::ecs::hierarchy::ChildOf>(host_avatar)
+        .expect("host avatar parent")
+        .parent();
+    assert_eq!(
+        app.world().get::<Node>(avatar_parent).expect("node").width,
+        Val::Px(24.0)
+    );
+    assert!(
+        app.world().get::<Md3ButtonIcon>(host_avatar).is_none(),
+        "the host subtree is untouched"
+    );
+
+    let delete = labeled_descendant(&app, chip, "Remove Anna");
+    assert_eq!(
+        app.world().get::<Node>(delete).expect("delete node").height,
+        Val::Px(32.0),
+        "the delete hit rect spans the full chip paint height"
+    );
+    assert!(app.world().get::<Md3RippleState>(delete).is_some());
+}
+
+/// WP-7: chip tooltip attaches to the root.
+#[test]
+fn chip_tooltip_attaches_to_root() {
+    use bevy_ui_material::components::communication::Md3TooltipState;
+
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Anna", Md3ChipKind::Input)
+            .tooltip("Anna's chips")
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+
+    assert!(app.world().get::<Md3TooltipState>(chip).is_some());
+}

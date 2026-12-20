@@ -1,0 +1,43 @@
+# cargo-deny configuration for bevy_ui_kit (cargo-deny-action v2 schema).
+# Docs: https://embarkstudios.github.io/cargo-deny/
+
+[advisories]
+# Vulnerability advisories always fail the check; yanked crates only warn
+# so a newly yanked transitive release does not break unrelated work.
+yanked = "warn"
+ignore = []
+
+[licenses]
+# Standard permissive/OSI licenses used across Bevy's dependency tree.
+confidence-threshold = 0.8
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "CC0-1.0",
+    "MPL-2.0",
+    "BSL-1.0",
+    "CDLA-Permissive-2.0",
+    "Unlicense",
+    "0BSD",
+]
+exceptions = []
+
+[bans]
+# Bevy's tree legitimately pulls several major versions of some foundational
+# crates, so duplicates warn instead of failing; wildcard version
+# requirements are never acceptable.
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "warn"
+allow-git = []

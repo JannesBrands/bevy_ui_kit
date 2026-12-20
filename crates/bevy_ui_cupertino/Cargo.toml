@@ -1,0 +1,56 @@
+[package]
+name = "bevy_ui_cupertino"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Standalone Cupertino (Apple HIG) UI library for Bevy built on bevy_ui_foundation"
+documentation = "https://docs.rs/bevy_ui_cupertino"
+readme = "../../README.md"
+keywords = ["bevy", "ui", "cupertino", "apple", "widgets"]
+categories = ["gui", "game-development"]
+include = [
+    "src/**",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md",
+    "README.md",
+]
+
+[dependencies]
+accesskit = { workspace = true }
+# `date` explicit: cupertino pickers and `CupertinoTheme::locale` are
+# built on foundation's ICU date module; never lose them silently.
+bevy_ui_foundation = { workspace = true, features = ["date"] }
+bevy = { workspace = true, default-features = false, features = [
+    "std",
+    "bevy_ui",
+    "bevy_ui_widgets",
+    "bevy_text",
+    "bevy_color",
+    "bevy_picking",
+    "ui_picking",
+    "bevy_input_focus",
+    "bevy_asset",
+    "bevy_window",
+    "bevy_clipboard",
+    "bevy_log",
+] }
+bevy_a11y = { workspace = true }
+
+[dev-dependencies]
+bevy_ui_foundation = { workspace = true, features = ["test-support"] }
+proptest = { workspace = true }
+# WP-11 native-editor tests lay out a real `EditableText`: parley
+# selection/caret operations consult the laid-out lines, so they
+# collapse without any font. The embedded default font (the same
+# feature the examples crate enables) gives the harness a layout.
+# Keep `default-features = false`: the workspace `bevy` entry enables Bevy's
+# defaults otherwise, pulling 3D/audio/gltf/winit into every test build.
+bevy = { workspace = true, default-features = false, features = ["default_font"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,1067 @@
+{
+  "schema": "parity_interaction.scenarios/v1",
+  "suite": "navigation",
+  "description": "Mouse-driven interaction parity for the navigation widgets: NavigationBar, the hand-laid NavigationRail cells, the real NavigationDrawer/DrawerController, the top and bottom app bars, TabBar and the toolbars. Every phase records a PNG plus target-relative pixel ROIs for the Python comparison.",
+  "viewport": {
+    "width": 1280,
+    "height": 900,
+    "device_pixel_ratio": 1.0
+  },
+  "reduced_motion": true,
+  "flutter_test_sources": [
+    {
+      "file": "packages/flutter/test/material/navigation_bar_test.dart",
+      "behavior": "Mouse hover is a PointerDeviceKind.mouse moveTo (lines 718-720); destination taps/long presses keep exactly one selectedIndex; the indicator animates over 500 ms with a 100 ms fade."
+    },
+    {
+      "file": "packages/flutter/test/material/navigation_rail_test.dart",
+      "behavior": "Rail destinations use the same mouse hover state layer (lines 3093-3095) and one selected destination; the indicator follows the selection."
+    },
+    {
+      "file": "packages/flutter/test/material/tabs_test.dart",
+      "behavior": "A tab tap calls TabController.animateTo; the indicator animation is 300 ms (lines 1986-1989 and constants.dart:51); hover paints the 8 % onSurface state layer (lines 5082-5114)."
+    },
+    {
+      "file": "packages/flutter/test/material/tooltip_test.dart",
+      "behavior": "A long press opens the tooltip after kLongPressTimeout (500 ms); mouse hover also opens a tooltip when the gesture is not manual (lines 1594-1632)."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "navigation_bar_hover_and_click",
+      "section": "Navigation",
+      "scroll_y": 0,
+      "widgets": [
+        "NavigationBar",
+        "NavigationIndicator"
+      ],
+      "description": "Bar 0 starts on Planning (index 1). Hovering Settings must only paint the state layer; a click must call onDestinationSelected(2) and move the 64x32 indicator pill.",
+      "setup": {
+        "reveal": {
+          "text": "Settings",
+          "within": {
+            "type": "NavigationBar",
+            "index": 0
+          }
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "initial destination",
+              "probe": "property",
+              "target": {
+                "type": "NavigationBar",
+                "index": 0
+              },
+              "property": "selectedIndex",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "bar_0",
+              "target": {
+                "type": "NavigationBar",
+                "index": 0
+              },
+              "pad": 2,
+              "note": "80 dp bar, three destinations, 64x32 pill on Planning"
+            }
+          ]
+        },
+        {
+          "id": "hover_settings",
+          "action": "hover",
+          "target": {
+            "text": "Settings",
+            "within": {
+              "type": "NavigationBar",
+              "index": 0
+            }
+          },
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover must not commit the selection",
+              "probe": "property",
+              "target": {
+                "type": "NavigationBar",
+                "index": 0
+              },
+              "property": "selectedIndex",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "settings_destination",
+              "target": {
+                "text": "Settings",
+                "within": {
+                  "type": "NavigationBar",
+                  "index": 0
+                }
+              },
+              "pad": 10,
+              "note": "hover state layer on the unselected destination"
+            }
+          ]
+        },
+        {
+          "id": "click_settings",
+          "action": "click",
+          "target": {
+            "text": "Settings",
+            "within": {
+              "type": "NavigationBar",
+              "index": 0
+            }
+          },
+          "settle_ms": 600,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "NavigationBar.onDestinationSelected",
+              "args": [
+                2
+              ],
+              "probe": "property",
+              "target": {
+                "type": "NavigationBar",
+                "index": 0
+              },
+              "property": "selectedIndex",
+              "equals": 2
+            },
+            {
+              "check": "destination animation reached its end state",
+              "probe": "property",
+              "target": {
+                "type": "NavigationIndicator",
+                "within": {
+                  "type": "NavigationBar",
+                  "index": 0
+                },
+                "index": 2
+              },
+              "property": "animation.value",
+              "approximately": 1.0,
+              "tolerance": 0.02
+            }
+          ],
+          "rois": [
+            {
+              "id": "moved_indicator",
+              "target": {
+                "type": "NavigationIndicator",
+                "within": {
+                  "type": "NavigationBar",
+                  "index": 0
+                },
+                "index": 2
+              },
+              "pad": 4,
+              "note": "secondaryContainer pill behind Settings"
+            },
+            {
+              "id": "settings_destination",
+              "target": {
+                "text": "Settings",
+                "within": {
+                  "type": "NavigationBar",
+                  "index": 0
+                }
+              },
+              "pad": 10,
+              "note": "selected icon + label colours"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "navigation_rail_hover_and_click",
+      "section": "Navigation rail",
+      "scroll_y": 0,
+      "widgets": [
+        "InkWell",
+        "Icon"
+      ],
+      "description": "The collapsed rail starts on Fields (index 0). Hovering Planning keeps the pill on Fields; clicking moves the secondaryContainer pill and switches the icon to onSecondaryContainer.",
+      "setup": {
+        "reveal": {
+          "icon": "Icons.calendar_today_outlined"
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "Fields icon is the selected content colour",
+              "probe": "property",
+              "target": {
+                "icon": "Icons.home_outlined",
+                "index": 0
+              },
+              "property": "color",
+              "equals_color": "onSecondaryContainer"
+            },
+            {
+              "check": "Planning icon is unselected",
+              "probe": "property",
+              "target": {
+                "icon": "Icons.calendar_today_outlined",
+                "index": 0
+              },
+              "property": "color",
+              "equals_color": "onSurfaceVariant"
+            }
+          ],
+          "rois": [
+            {
+              "id": "collapsed_rail",
+              "target": {
+                "type": "InkWell",
+                "index": 0
+              },
+              "pad": 12,
+              "note": "selected Fields pill in the 80 dp rail"
+            }
+          ]
+        },
+        {
+          "id": "hover_planning",
+          "action": "hover",
+          "target": {
+            "icon": "Icons.calendar_today_outlined",
+            "index": 0
+          },
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover keeps the selected pill on Fields",
+              "probe": "property",
+              "target": {
+                "icon": "Icons.home_outlined",
+                "index": 0
+              },
+              "property": "color",
+              "equals_color": "onSecondaryContainer"
+            }
+          ],
+          "rois": [
+            {
+              "id": "planning_cell",
+              "target": {
+                "icon": "Icons.calendar_today_outlined",
+                "index": 0
+              },
+              "pad": 12,
+              "note": "hover state layer on the Planning cell"
+            }
+          ]
+        },
+        {
+          "id": "click_planning",
+          "action": "click",
+          "target": {
+            "icon": "Icons.calendar_today_outlined",
+            "index": 0
+          },
+          "settle_ms": 200,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "InkWell.onTap (rail selection)",
+              "args": [
+                1
+              ],
+              "probe": "property",
+              "target": {
+                "icon": "Icons.calendar_today_outlined",
+                "index": 0
+              },
+              "property": "color",
+              "equals_color": "onSecondaryContainer"
+            },
+            {
+              "check": "Fields icon returns to the unselected colour",
+              "probe": "property",
+              "target": {
+                "icon": "Icons.home_outlined",
+                "index": 0
+              },
+              "property": "color",
+              "equals_color": "onSurfaceVariant"
+            }
+          ],
+          "rois": [
+            {
+              "id": "moved_pill",
+              "target": {
+                "icon": "Icons.calendar_today_outlined",
+                "index": 0
+              },
+              "pad": 12,
+              "note": "secondaryContainer pill moved to Planning"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "navigation_drawer_click_and_scrim",
+      "section": "Navigation drawer",
+      "scroll_y": 0,
+      "widgets": [
+        "NavigationDrawer",
+        "DrawerController"
+      ],
+      "description": "The modal drawer starts open on Planning (index 1). Clicking Reports calls onDestinationSelected(3); tapping the 16 dp scrim closes the DrawerController and exposes the Open drawer surface.",
+      "setup": {
+        "reveal": {
+          "text": "Reports",
+          "within": {
+            "type": "NavigationDrawer",
+            "index": 2
+          }
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "modal drawer starts on Planning",
+              "probe": "property",
+              "target": {
+                "type": "NavigationDrawer",
+                "index": 2
+              },
+              "property": "selectedIndex",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "modal_drawer",
+              "target": {
+                "type": "NavigationDrawer",
+                "index": 2
+              },
+              "pad": 2,
+              "note": "304 dp drawer on the 320 dp stage"
+            }
+          ]
+        },
+        {
+          "id": "click_reports",
+          "action": "click",
+          "target": {
+            "text": "Reports",
+            "within": {
+              "type": "NavigationDrawer",
+              "index": 2
+            }
+          },
+          "settle_ms": 200,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "NavigationDrawer.onDestinationSelected",
+              "args": [
+                3
+              ],
+              "probe": "property",
+              "target": {
+                "type": "NavigationDrawer",
+                "index": 2
+              },
+              "property": "selectedIndex",
+              "equals": 3
+            }
+          ],
+          "rois": [
+            {
+              "id": "reports_destination",
+              "target": {
+                "text": "Reports",
+                "within": {
+                  "type": "NavigationDrawer",
+                  "index": 2
+                }
+              },
+              "pad": 12,
+              "note": "selected destination pill moves to Reports"
+            }
+          ]
+        },
+        {
+          "id": "click_scrim",
+          "action": "click",
+          "target": {
+            "type": "DrawerController",
+            "index": 0
+          },
+          "anchor": {
+            "x": 0.985,
+            "y": 0.5
+          },
+          "settle_ms": 300,
+          "expect": [
+            {
+              "callback": "DrawerController.onDrawerChanged",
+              "args": [
+                false
+              ],
+              "probe": "textCount",
+              "text": "Open drawer",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "closed_drawer_stage",
+              "target": {
+                "type": "DrawerController",
+                "index": 0
+              },
+              "pad": 2,
+              "note": "stage after the scrim dismissal"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "navigation_drawer_wheel_scroll",
+      "section": "Navigation drawer",
+      "scroll_y": 0,
+      "widgets": [
+        "SingleChildScrollView"
+      ],
+      "description": "The three drawer stages exceed the viewport. Three Linux wheel notches (53 logical pixels each) over the body must move the gallery's single vertical scroll position.",
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "gallery starts at the top",
+              "probe": "scrollOffset",
+              "equals": 0.0
+            }
+          ]
+        },
+        {
+          "id": "wheel_three_notches",
+          "action": "wheel_scroll",
+          "point": {
+            "x": 640,
+            "y": 450
+          },
+          "scroll_delta": {
+            "dx": 0,
+            "dy": 53
+          },
+          "notches": 3,
+          "settle_ms": 300,
+          "expect": [
+            {
+              "callback": "Scrollable.receivePointerScroll",
+              "args": [
+                159
+              ],
+              "probe": "scrollOffset",
+              "greater_than": 0.0
+            }
+          ],
+          "rois": [
+            {
+              "id": "scrolled_drawer_body",
+              "rect": {
+                "x": 16,
+                "y": 300,
+                "width": 1248,
+                "height": 520
+              },
+              "note": "visible drawer bands after the wheel scroll"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "top_app_bar_long_press_tooltip",
+      "section": "Top app bar",
+      "scroll_y": 0,
+      "widgets": [
+        "IconButton",
+        "Tooltip"
+      ],
+      "description": "The More action is a real IconButton with a Material tooltip (default mouse waitDuration 0). Hover opens it immediately. A primary-button press while the tooltip is visible runs enableTapToDismiss, which clears the hover device; the mouse long-press recognizer itself only accepts non-hovering devices.",
+      "setup": {
+        "reveal": {
+          "tooltip": "More"
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "no tooltip overlay at rest",
+              "probe": "textCount",
+              "text": "More",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "more_action",
+              "target": {
+                "tooltip": "More"
+              },
+              "pad": 8,
+              "note": "48 dp icon button in the app bar action slot"
+            }
+          ]
+        },
+        {
+          "id": "hover_more",
+          "action": "hover",
+          "target": {
+            "tooltip": "More"
+          },
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "IconButton mouse tooltip uses the default 0 ms wait",
+              "probe": "textCount",
+              "text": "More",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "more_hover",
+              "target": {
+                "tooltip": "More"
+              },
+              "pad": 8,
+              "note": "8 % onSurfaceVariant hover overlay plus the tooltip"
+            }
+          ]
+        },
+        {
+          "id": "long_press_more",
+          "action": "long_press",
+          "target": {
+            "tooltip": "More"
+          },
+          "hold_ms": 700,
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "Tooltip.enableTapToDismiss on primary button down",
+              "probe": "textCount",
+              "text": "More",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "more_after_press",
+              "target": {
+                "tooltip": "More"
+              },
+              "pad": 60,
+              "note": "hover tooltip dismissed by the press"
+            }
+          ]
+        },
+        {
+          "id": "leave_after_long_press",
+          "action": "move_away",
+          "settle_ms": 250,
+          "expect": [
+            {
+              "check": "mouse tooltip hides on pointer exit",
+              "probe": "textCount",
+              "text": "More",
+              "equals": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bottom_app_bar_fab_long_press_tooltip",
+      "section": "Bottom app bar",
+      "scroll_y": 0,
+      "widgets": [
+        "FloatingActionButton",
+        "Tooltip"
+      ],
+      "description": "The docked FAB is 56x56 and sits 28 dp above the bar. Hovering shows its Edit tooltip (mouse waitDuration 0); pressing it while visible dismisses the tooltip through enableTapToDismiss.",
+      "setup": {
+        "reveal": {
+          "tooltip": "Edit"
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "FAB tooltip is not in the tree before the press",
+              "probe": "textCount",
+              "text": "Edit",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "docked_fab",
+              "target": {
+                "tooltip": "Edit"
+              },
+              "pad": 8,
+              "note": "56 dp FAB straddling the 80 dp docked bar"
+            }
+          ]
+        },
+        {
+          "id": "hover_fab",
+          "action": "hover",
+          "target": {
+            "tooltip": "Edit"
+          },
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "FAB mouse tooltip uses the default 0 ms wait",
+              "probe": "textCount",
+              "text": "Edit",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "fab_tooltip",
+              "target": {
+                "tooltip": "Edit"
+              },
+              "pad": 48,
+              "note": "Edit tooltip above the hovered FAB"
+            }
+          ]
+        },
+        {
+          "id": "long_press_fab",
+          "action": "long_press",
+          "target": {
+            "tooltip": "Edit"
+          },
+          "hold_ms": 700,
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "Tooltip.enableTapToDismiss on primary button down",
+              "probe": "textCount",
+              "text": "Edit",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "fab_after_press",
+              "target": {
+                "tooltip": "Edit"
+              },
+              "pad": 48,
+              "note": "tooltip dismissed while the FAB stays pressed"
+            }
+          ]
+        },
+        {
+          "id": "leave_fab",
+          "action": "move_away",
+          "settle_ms": 250,
+          "expect": [
+            {
+              "check": "FAB tooltip hides when the mouse leaves",
+              "probe": "textCount",
+              "text": "Edit",
+              "equals": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tabs_hover_and_click",
+      "section": "Tabs",
+      "scroll_y": 0,
+      "widgets": [
+        "TabBar",
+        "Tab"
+      ],
+      "description": "The primary fixed TabBar starts on Tokens (index 1). Hovering Overview keeps it; clicking Widgets runs TabController.animateTo(2), whose 300 ms animation has settled by the capture.",
+      "setup": {
+        "reveal": {
+          "text": "Widgets",
+          "within": {
+            "type": "TabBar",
+            "index": 0
+          }
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "primary fixed tabs start on Tokens",
+              "probe": "property",
+              "target": {
+                "type": "TabBar",
+                "index": 0
+              },
+              "property": "controller.index",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "primary_fixed_tabs",
+              "target": {
+                "type": "TabBar",
+                "index": 0
+              },
+              "pad": 2,
+              "note": "48 dp tabs with the 24 dp primary indicator"
+            }
+          ]
+        },
+        {
+          "id": "hover_overview",
+          "action": "hover",
+          "target": {
+            "text": "Overview",
+            "within": {
+              "type": "TabBar",
+              "index": 0
+            }
+          },
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover does not animate the controller",
+              "probe": "property",
+              "target": {
+                "type": "TabBar",
+                "index": 0
+              },
+              "property": "controller.index",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "overview_tab_hover",
+              "target": {
+                "text": "Overview",
+                "within": {
+                  "type": "TabBar",
+                  "index": 0
+                }
+              },
+              "pad": 8,
+              "note": "8 % onSurface hover state layer"
+            }
+          ]
+        },
+        {
+          "id": "click_widgets",
+          "action": "click",
+          "target": {
+            "text": "Widgets",
+            "within": {
+              "type": "TabBar",
+              "index": 0
+            }
+          },
+          "settle_ms": 400,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "TabController.animateTo",
+              "args": [
+                2
+              ],
+              "probe": "property",
+              "target": {
+                "type": "TabBar",
+                "index": 0
+              },
+              "property": "controller.index",
+              "equals": 2
+            }
+          ],
+          "rois": [
+            {
+              "id": "selected_widgets_tab",
+              "target": {
+                "text": "Widgets",
+                "within": {
+                  "type": "TabBar",
+                  "index": 0
+                }
+              },
+              "pad": 8,
+              "note": "primary selected label + indicator after 300 ms"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "toolbars_hover_and_click",
+      "section": "Toolbars",
+      "scroll_y": 0,
+      "widgets": [
+        "IconButton"
+      ],
+      "description": "The 14 toolbar icon buttons are all enabled. Hovering the second and clicking the first must not change the widget count or route (the gallery callbacks are intentionally no-ops, so the observable contract is the unchanged 14-button tree plus the painted ROI).",
+      "setup": {
+        "reveal": {
+          "type": "IconButton",
+          "index": 1
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "four docked + four vibrant + three + three toolbar actions",
+              "probe": "typeCount",
+              "type": "IconButton",
+              "equals": 14
+            }
+          ],
+          "rois": [
+            {
+              "id": "docked_toolbar",
+              "target": {
+                "type": "IconButton",
+                "index": 0
+              },
+              "pad": 24,
+              "note": "first docked toolbar row"
+            }
+          ]
+        },
+        {
+          "id": "hover_second_button",
+          "action": "hover",
+          "target": {
+            "type": "IconButton",
+            "index": 1
+          },
+          "duration_ms": 250,
+          "expect": [
+            {
+              "check": "hover leaves the toolbar tree intact",
+              "probe": "typeCount",
+              "type": "IconButton",
+              "equals": 14
+            }
+          ],
+          "rois": [
+            {
+              "id": "second_button_hover",
+              "target": {
+                "type": "IconButton",
+                "index": 1
+              },
+              "pad": 8,
+              "note": "8 % icon-button hover overlay"
+            }
+          ]
+        },
+        {
+          "id": "click_first_button",
+          "action": "click",
+          "target": {
+            "type": "IconButton",
+            "index": 0
+          },
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "IconButton.onPressed (gallery no-op)",
+              "probe": "typeCount",
+              "type": "IconButton",
+              "equals": 14
+            }
+          ],
+          "rois": [
+            {
+              "id": "first_button_pressed",
+              "target": {
+                "type": "IconButton",
+                "index": 0
+              },
+              "pad": 8,
+              "note": "10 % pressed overlay and ripple"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tabs_click_mid_slide",
+      "section": "Tabs",
+      "scroll_y": 0,
+      "reduced_motion": false,
+      "widgets": [
+        "TabBar",
+        "Tab"
+      ],
+      "description": "Timed midpoint capture: clicking Widgets runs the 300 ms TabController.animateTo; at 150 ms the indicator is mid-slide (Curves.ease(0.5) ~= 0.80 of the way) on both backends, then a wait settles it.",
+      "setup": {
+        "reveal": {
+          "text": "Widgets",
+          "within": {
+            "type": "TabBar",
+            "index": 0
+          }
+        }
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "primary fixed tabs start on Tokens",
+              "probe": "property",
+              "target": {
+                "type": "TabBar",
+                "index": 0
+              },
+              "property": "controller.index",
+              "equals": 1
+            }
+          ],
+          "rois": [
+            {
+              "id": "primary_fixed_tabs",
+              "target": {
+                "type": "TabBar",
+                "index": 0
+              },
+              "pad": 2,
+              "note": "48 dp tabs with the 24 dp primary indicator"
+            }
+          ]
+        },
+        {
+          "id": "click_widgets_mid_slide",
+          "action": "click",
+          "timed": true,
+          "target": {
+            "text": "Widgets",
+            "within": {
+              "type": "TabBar",
+              "index": 0
+            }
+          },
+          "settle_ms": 150,
+          "expect": [
+            {
+              "callback": "TabController.animateTo",
+              "args": [
+                2
+              ],
+              "probe": "property",
+              "target": {
+                "type": "TabBar",
+                "index": 0
+              },
+              "property": "controller.index",
+              "equals": 2
+            }
+          ],
+          "rois": [
+            {
+              "id": "primary_fixed_tabs_mid_slide",
+              "target": {
+                "type": "TabBar",
+                "index": 0
+              },
+              "pad": 2,
+              "note": "indicator mid-slide between Tokens and Widgets at 150 ms of the 300 ms Curves.ease run"
+            }
+          ]
+        },
+        {
+          "id": "wait_settled",
+          "action": "wait",
+          "duration_ms": 200,
+          "expect": [
+            {
+              "check": "indicator settled on Widgets",
+              "probe": "property",
+              "target": {
+                "type": "TabBar",
+                "index": 0
+              },
+              "property": "controller.index",
+              "equals": 2
+            }
+          ],
+          "rois": [
+            {
+              "id": "selected_widgets_tab",
+              "target": {
+                "text": "Widgets",
+                "within": {
+                  "type": "TabBar",
+                  "index": 0
+                }
+              },
+              "pad": 8,
+              "note": "primary selected label + indicator after the full 300 ms slide"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

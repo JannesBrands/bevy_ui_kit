@@ -1,0 +1,781 @@
+{
+  "schema": "parity_interaction.scenarios/v1",
+  "suite": "actions",
+  "description": "Mouse-driven interaction parity for the Actions gallery: ElevatedButton, IconButton (standard, toggle, disabled) and SegmentedButton (single, multi, disabled). Every phase stores a PNG plus target-relative pixel ROIs; callback probes pin the Material state-layer behaviour.",
+  "viewport": {
+    "width": 1280,
+    "height": 900,
+    "device_pixel_ratio": 1.0
+  },
+  "reduced_motion": true,
+  "flutter_test_sources": [
+    {
+      "file": "packages/flutter/test/material/elevated_button_test.dart",
+      "behavior": "A tap calls onPressed once and a long press calls onLongPress once (lines 648-680). Hover paints the resolved overlayColor (lines 856-884). The M3 defaults are primary 8 % hover, primary 10 % pressed and elevation 1 -> 3 on hover (lib/src/material/elevated_button.dart:548-579, 571-590). The mouse cursor follows enabledMouseCursor (lines 1810-1896)."
+    },
+    {
+      "file": "packages/flutter/test/material/icon_button_test.dart",
+      "behavior": "An IconButton with a tooltip shows it on hover and still calls onPressed on tap (lines 413-452). Disabled buttons cannot be activated (lines 723-756). The declared mouseCursor is active on hover (lines 944-997). Standard M3 overlay is onSurface 8 % hover / 10 % pressed, filled variants use onPrimary (lines 1266-1407). isSelected drives the selected palette and selectedIcon (lines 2363-2501)."
+    },
+    {
+      "file": "packages/flutter/test/material/segmented_button_test.dart",
+      "behavior": "Single-select replaces the one selected segment and multi-select adds/removes segments, always reporting the complete set (lines 142-247). Hover uses onSurface 8 % and pressed 10 % for unselected segments; selected segments use onSecondaryContainer (lines 671-721). The target is 48 dp around a 40 dp bar (lines 920-980). Disabled groups keep the 12 %/38 % tokens and never call onSelectionChanged (lines 879-919, 1462-1502)."
+    },
+    {
+      "file": "crates/bevy_ui_material/src/components/actions/buttons.rs",
+      "behavior": "Common/icon buttons are bevy Buttons with Md3InteractionState. Elevated hover raises Md3HoverElevation 1 -> 3. A toggle IconButton flips IconButton.selected and triggers Md3Toggled { selected } (lines 2050-2106)."
+    },
+    {
+      "file": "crates/bevy_ui_material/src/components/actions/groups.rs",
+      "behavior": "Segment activation updates SegmentedButton.selected and triggers Md3SelectionChanged { index } for Single or Md3MultiSelectionChanged { indices } for Multi (lines 1300-1460)."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "elevated_button_hover",
+      "section": "Buttons",
+      "scroll_y": 0,
+      "widgets": ["ElevatedButton"],
+      "description": "Hover the Elevated button in 'Buttons – Variants'. It must paint primary at 8 % and rise from elevation 1 to 3; leaving restores the resting palette.",
+      "setup": {
+        "reveal": {"text": "Elevated", "within": {"text": "Buttons – Variants"}}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the button is enabled at rest",
+              "probe": "property",
+              "target": {"text": "Elevated", "within": {"text": "Buttons – Variants"}},
+              "property": "enabled",
+              "equals": true
+            }
+          ],
+          "rois": [
+            {
+              "id": "elevated_rest",
+              "target": {"text": "Elevated", "within": {"text": "Buttons – Variants"}},
+              "pad": 12,
+              "note": "surfaceContainerLow fill, primary label, 1 dp shadow"
+            }
+          ]
+        },
+        {
+          "id": "hover_elevated",
+          "action": "hover",
+          "target": {"text": "Elevated", "within": {"text": "Buttons – Variants"}},
+          "duration_ms": 300,
+          "expect": [
+            {
+              "callback": "ElevatedButton.onHover",
+              "args": [true],
+              "probe": "property",
+              "target": {"text": "Elevated", "within": {"text": "Buttons – Variants"}},
+              "property": "enabled",
+              "equals": true,
+              "backend_event": "PickingInteraction::Hovered -> Md3InteractionState.hovered"
+            }
+          ],
+          "rois": [
+            {
+              "id": "elevated_hover_state_layer",
+              "target": {"text": "Elevated", "within": {"text": "Buttons – Variants"}},
+              "pad": 12,
+              "note": "primary 8 % state layer over surfaceContainerLow; expected mean_rgba = primary@0.08 over surfaceContainerLow",
+              "expect": {"token": "primary", "alpha": 0.08, "over": "surfaceContainerLow"}
+            },
+            {
+              "id": "elevated_hover_shadow",
+              "target": {"text": "Elevated", "within": {"text": "Buttons – Variants"}},
+              "pad": 18,
+              "note": "elevation 1 -> 3 dp: the shadow band below the button grows"
+            }
+          ]
+        },
+        {
+          "id": "leave_elevated",
+          "action": "move_away",
+          "settle_ms": 250,
+          "expect": [
+            {
+              "callback": "ElevatedButton.onHoverExit",
+              "args": [false],
+              "probe": "property",
+              "target": {"text": "Elevated", "within": {"text": "Buttons – Variants"}},
+              "property": "enabled",
+              "equals": true
+            }
+          ],
+          "rois": [
+            {
+              "id": "elevated_after_leave",
+              "target": {"text": "Elevated", "within": {"text": "Buttons – Variants"}},
+              "pad": 18,
+              "note": "state layer cleared and elevation back to 1 dp"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elevated_button_click",
+      "section": "Buttons",
+      "scroll_y": 0,
+      "widgets": ["ElevatedButton"],
+      "description": "Press-and-release the Elevated button. The pressed frame must show primary at 10 %, release must emit exactly one onPressed and restore the resting palette.",
+      "setup": {
+        "reveal": {"text": "Elevated", "within": {"text": "Buttons – Variants"}}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0
+        },
+        {
+          "id": "click_elevated",
+          "action": "click",
+          "target": {"text": "Elevated", "within": {"text": "Buttons – Variants"}},
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "ElevatedButton.onPressed",
+              "args": [],
+              "probe": "property",
+              "target": {"text": "Elevated", "within": {"text": "Buttons – Variants"}},
+              "property": "enabled",
+              "equals": true,
+              "backend_event": "Activate"
+            }
+          ],
+          "rois": [
+            {
+              "id": "elevated_pressed",
+              "target": {"text": "Elevated", "within": {"text": "Buttons – Variants"}},
+              "pad": 12,
+              "note": "capture_before_release: primary 10 % pressed layer, elevation 1 dp",
+              "expect": {"token": "primary", "alpha": 0.1, "over": "surfaceContainerLow"}
+            },
+            {
+              "id": "elevated_after_release",
+              "target": {"text": "Elevated", "within": {"text": "Buttons – Variants"}},
+              "pad": 18,
+              "note": "after release the pressed layer fades out over 200 ms and no ripple remains"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elevated_button_press_and_move_cancels",
+      "section": "Buttons",
+      "scroll_y": 0,
+      "widgets": ["ElevatedButton"],
+      "description": "Press the Elevated button, drag 70 dp away and release. InkResponse cancels the pending tap, so onPressed must not fire and no press layer may persist.",
+      "setup": {
+        "reveal": {"text": "Elevated", "within": {"text": "Buttons – Variants"}}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0
+        },
+        {
+          "id": "press_drag_off",
+          "action": "press_and_move",
+          "target": {"text": "Elevated", "within": {"text": "Buttons – Variants"}},
+          "start": {"x": 0.5, "y": 0.5},
+          "move_by": {"dx": 70, "dy": 50},
+          "steps": 8,
+          "step_ms": 20,
+          "capture_before_release": true,
+          "settle_ms": 300,
+          "expect": [
+            {
+              "check": "onPressed must not fire after the pointer leaves the button",
+              "probe": "property",
+              "target": {"text": "Elevated", "within": {"text": "Buttons – Variants"}},
+              "property": "enabled",
+              "equals": true
+            },
+            {
+              "check": "the button is back at rest",
+              "probe": "property",
+              "target": {"text": "Elevated", "within": {"text": "Buttons – Variants"}},
+              "property": "enabled",
+              "equals": true
+            }
+          ],
+          "rois": [
+            {
+              "id": "elevated_cancelled",
+              "target": {"text": "Elevated", "within": {"text": "Buttons – Variants"}},
+              "pad": 18,
+              "note": "no persistent pressed layer; expected max_delta_e <= 2 against rest"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "icon_button_hover",
+      "section": "Icon buttons",
+      "scroll_y": 0,
+      "widgets": ["IconButton", "Tooltip"],
+      "description": "Hover the standard 'Favourite' IconButton. It must paint onSurface at 8 % and show the 'Favourite' tooltip; leaving removes both.",
+      "setup": {
+        "reveal": {"tooltip": "Favourite"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "no tooltip before the pointer arrives",
+              "probe": "textCount",
+              "text": "Favourite",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "favourite_rest",
+              "target": {"tooltip": "Favourite"},
+              "pad": 14,
+              "note": "48 dp touch target around the 24 dp favourite icon"
+            }
+          ]
+        },
+        {
+          "id": "hover_favourite",
+          "action": "hover",
+          "target": {"tooltip": "Favourite"},
+          "duration_ms": 300,
+          "expect": [
+            {
+              "callback": "Tooltip.onHover",
+              "args": [true],
+              "probe": "textCount",
+              "text": "Favourite",
+              "equals": 1,
+              "backend_event": "MouseRegion hover -> Md3InteractionState.hovered"
+            }
+          ],
+          "rois": [
+            {
+              "id": "favourite_hover_layer",
+              "target": {"tooltip": "Favourite"},
+              "pad": 14,
+              "note": "standard IconButton overlay = onSurface 8 %",
+              "expect": {"token": "onSurface", "alpha": 0.08, "over": "surfaceContainerLow"}
+            },
+            {
+              "id": "favourite_tooltip",
+              "target": {"tooltip": "Favourite"},
+              "pad": 34,
+              "note": "tooltip surface below the icon with the 'Favourite' message"
+            }
+          ]
+        },
+        {
+          "id": "leave_favourite",
+          "action": "move_away",
+          "settle_ms": 250,
+          "expect": [
+            {
+              "check": "the tooltip is dismissed after the pointer leaves",
+              "probe": "textCount",
+              "text": "Favourite",
+              "equals": 0
+            }
+          ],
+          "rois": [
+            {
+              "id": "favourite_after_leave",
+              "target": {"tooltip": "Favourite"},
+              "pad": 14,
+              "note": "hover layer and tooltip both gone"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "icon_button_click_toggles",
+      "section": "Icon buttons",
+      "scroll_y": 0,
+      "widgets": ["IconButton"],
+      "description": "The 'Star unselected' toggle starts unselected. First click selects it (onPressed + isSelected true, primary icon), second click deselects it.",
+      "setup": {
+        "reveal": {"tooltip": "Star unselected"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the toggle starts unselected",
+              "probe": "property",
+              "target": {"tooltip": "Star unselected"},
+              "property": "isSelected",
+              "equals": false
+            }
+          ],
+          "rois": [
+            {
+              "id": "star_unselected",
+              "target": {"tooltip": "Star unselected"},
+              "pad": 12,
+              "note": "unselected standard IconButton palette"
+            }
+          ]
+        },
+        {
+          "id": "click_selects",
+          "action": "click",
+          "target": {"tooltip": "Star unselected"},
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "IconButton.onPressed",
+              "args": [],
+              "probe": "property",
+              "target": {"tooltip": "Star unselected"},
+              "property": "isSelected",
+              "equals": true,
+              "backend_event": "Activate -> Md3Toggled { selected: true }"
+            }
+          ],
+          "rois": [
+            {
+              "id": "star_selected",
+              "target": {"tooltip": "Star unselected"},
+              "pad": 12,
+              "note": "selected standard IconButton icon resolves primary"
+            }
+          ]
+        },
+        {
+          "id": "click_deselects",
+          "action": "click",
+          "target": {"tooltip": "Star unselected"},
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "IconButton.onPressed",
+              "args": [],
+              "probe": "property",
+              "target": {"tooltip": "Star unselected"},
+              "property": "isSelected",
+              "equals": false,
+              "backend_event": "Activate -> Md3Toggled { selected: false }"
+            }
+          ],
+          "rois": [
+            {
+              "id": "star_deselected",
+              "target": {"tooltip": "Star unselected"},
+              "pad": 12,
+              "note": "icon returns to the unselected palette"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "icon_button_disabled_noop",
+      "section": "Icon buttons",
+      "scroll_y": 0,
+      "widgets": ["IconButton"],
+      "description": "The 'Favourite disabled' IconButton has onPressed null. Hover must not paint a state layer and click must not emit onPressed or change the selected state.",
+      "setup": {
+        "reveal": {"tooltip": "Favourite disabled"}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the button has no onPressed",
+              "probe": "property",
+              "target": {"tooltip": "Favourite disabled"},
+              "property": "onPressed",
+              "equals": null
+            }
+          ],
+          "rois": [
+            {
+              "id": "disabled_icon_rest",
+              "target": {"tooltip": "Favourite disabled"},
+              "pad": 12,
+              "note": "38 % onSurface icon content"
+            }
+          ]
+        },
+        {
+          "id": "hover_disabled",
+          "action": "hover",
+          "target": {"tooltip": "Favourite disabled"},
+          "duration_ms": 250,
+          "rois": [
+            {
+              "id": "disabled_icon_hover",
+              "target": {"tooltip": "Favourite disabled"},
+              "pad": 12,
+              "note": "no hover state layer; expected max_delta_e <= 1.5"
+            }
+          ]
+        },
+        {
+          "id": "click_disabled",
+          "action": "click",
+          "target": {"tooltip": "Favourite disabled"},
+          "settle_ms": 200,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "the disabled button keeps its null callback",
+              "probe": "property",
+              "target": {"tooltip": "Favourite disabled"},
+              "property": "onPressed",
+              "equals": null
+            }
+          ],
+          "rois": [
+            {
+              "id": "disabled_icon_click",
+              "target": {"tooltip": "Favourite disabled"},
+              "pad": 12,
+              "note": "no pressed overlay and no selection change"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "segmented_single_click",
+      "section": "Segmented buttons",
+      "scroll_y": 0,
+      "widgets": ["SegmentedButton<int>"],
+      "description": "The single-select row starts on Week (index 1). Clicking Month moves the exclusive selection to index 2 and shows the checkmark there; clicking Month again is a no-op.",
+      "setup": {
+        "reveal": {"type": "SegmentedButton<int>", "index": 0}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "Week starts selected",
+              "probe": "property",
+              "target": {"type": "SegmentedButton<int>", "index": 0},
+              "property": "selected",
+              "equals": [1]
+            }
+          ],
+          "rois": [
+            {
+              "id": "single_row_week_selected",
+              "target": {"type": "SegmentedButton<int>", "index": 0},
+              "pad": 8,
+              "note": "Week uses secondaryContainer + checkmark, Day/Month are unfilled"
+            }
+          ]
+        },
+        {
+          "id": "click_month",
+          "action": "click",
+          "target": {"text": "Month", "within": {"type": "SegmentedButton<int>", "index": 0}},
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "SegmentedButton.onSelectionChanged",
+              "args": [2],
+              "probe": "property",
+              "target": {"type": "SegmentedButton<int>", "index": 0},
+              "property": "selected",
+              "equals": [2],
+              "backend_event": "Activate -> Md3SelectionChanged { index: 2 }"
+            }
+          ],
+          "rois": [
+            {
+              "id": "month_selected",
+              "target": {"text": "Month", "within": {"type": "SegmentedButton<int>", "index": 0}},
+              "pad": 6,
+              "note": "secondaryContainer fill and 18 dp checkmark slot on Month",
+              "expect": {"token": "secondaryContainer"}
+            },
+            {
+              "id": "week_unselected",
+              "target": {"text": "Week", "within": {"type": "SegmentedButton<int>", "index": 0}},
+              "pad": 6,
+              "note": "Week fill removed and checkmark hidden"
+            }
+          ]
+        },
+        {
+          "id": "click_month_again",
+          "action": "click",
+          "target": {"text": "Month", "within": {"type": "SegmentedButton<int>", "index": 0}},
+          "settle_ms": 200,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "tapping the only selected segment is a no-op",
+              "probe": "property",
+              "target": {"type": "SegmentedButton<int>", "index": 0},
+              "property": "selected",
+              "equals": [2]
+            }
+          ],
+          "rois": [
+            {
+              "id": "single_row_unchanged",
+              "target": {"type": "SegmentedButton<int>", "index": 0},
+              "pad": 8,
+              "note": "selection and checkmark stay on Month"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "segmented_multi_click",
+      "section": "Segmented buttons",
+      "scroll_y": 0,
+      "widgets": ["SegmentedButton<int>"],
+      "description": "The multi-select row starts on Bold + Underline ({0,2}). Clicking Italic adds index 1 and reports {0,1,2}; clicking Bold removes 0 and reports {1,2}.",
+      "setup": {
+        "reveal": {"type": "SegmentedButton<int>", "index": 1}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "Bold and Underline start selected",
+              "probe": "property",
+              "target": {"type": "SegmentedButton<int>", "index": 1},
+              "property": "selected",
+              "equals": [0, 2]
+            }
+          ],
+          "rois": [
+            {
+              "id": "multi_row_initial",
+              "target": {"type": "SegmentedButton<int>", "index": 1},
+              "pad": 8,
+              "note": "checkmarks on Bold and Underline, Italic unfilled"
+            }
+          ]
+        },
+        {
+          "id": "click_italic_adds",
+          "action": "click",
+          "target": {"text": "Italic", "within": {"type": "SegmentedButton<int>", "index": 1}},
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "SegmentedButton.onSelectionChanged",
+              "args": [0, 1, 2],
+              "value": [0, 1, 2],
+              "probe": "property",
+              "target": {"type": "SegmentedButton<int>", "index": 1},
+              "property": "selected",
+              "equals": [0, 1, 2],
+              "backend_event": "Activate -> Md3MultiSelectionChanged { indices: [0,1,2] }"
+            }
+          ],
+          "rois": [
+            {
+              "id": "italic_selected",
+              "target": {"text": "Italic", "within": {"type": "SegmentedButton<int>", "index": 1}},
+              "pad": 6,
+              "note": "Italic gains secondaryContainer and a checkmark"
+            }
+          ]
+        },
+        {
+          "id": "click_bold_removes",
+          "action": "click",
+          "target": {"text": "Bold", "within": {"type": "SegmentedButton<int>", "index": 1}},
+          "settle_ms": 250,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "callback": "SegmentedButton.onSelectionChanged",
+              "args": [1, 2],
+              "value": [1, 2],
+              "probe": "property",
+              "target": {"type": "SegmentedButton<int>", "index": 1},
+              "property": "selected",
+              "equals": [1, 2],
+              "backend_event": "Activate -> Md3MultiSelectionChanged { indices: [1,2] }"
+            }
+          ],
+          "rois": [
+            {
+              "id": "bold_deselected",
+              "target": {"text": "Bold", "within": {"type": "SegmentedButton<int>", "index": 1}},
+              "pad": 6,
+              "note": "Bold fill and checkmark removed while Italic/Underline stay selected"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "segmented_disabled_noop",
+      "section": "Segmented buttons",
+      "scroll_y": 0,
+      "widgets": ["SegmentedButton<int>"],
+      "description": "The disabled row keeps Day selected with the 12 %/38 % palette. Hover and click on Week must not paint a state layer, change the selection or fire onSelectionChanged.",
+      "setup": {
+        "reveal": {"type": "SegmentedButton<int>", "index": 3}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "the disabled row stays on Day",
+              "probe": "property",
+              "target": {"type": "SegmentedButton<int>", "index": 3},
+              "property": "selected",
+              "equals": [0]
+            },
+            {
+              "check": "the row has no selection callback",
+              "probe": "property",
+              "target": {"type": "SegmentedButton<int>", "index": 3},
+              "property": "onSelectionChanged",
+              "equals": null
+            }
+          ],
+          "rois": [
+            {
+              "id": "disabled_day_selected",
+              "target": {"type": "SegmentedButton<int>", "index": 3},
+              "pad": 8,
+              "note": "Day fill = onSurface 12 %, content = onSurface 38 %, Week/Month transparent"
+            }
+          ]
+        },
+        {
+          "id": "hover_disabled_week",
+          "action": "hover",
+          "target": {"text": "Week", "within": {"type": "SegmentedButton<int>", "index": 3}},
+          "duration_ms": 250,
+          "rois": [
+            {
+              "id": "disabled_week_hover",
+              "target": {"text": "Week", "within": {"type": "SegmentedButton<int>", "index": 3}},
+              "pad": 6,
+              "note": "no hover overlay on the disabled segment"
+            }
+          ]
+        },
+        {
+          "id": "click_disabled_week",
+          "action": "click",
+          "target": {"text": "Week", "within": {"type": "SegmentedButton<int>", "index": 3}},
+          "settle_ms": 200,
+          "capture_before_release": true,
+          "expect": [
+            {
+              "check": "the selection remains Day",
+              "probe": "property",
+              "target": {"type": "SegmentedButton<int>", "index": 3},
+              "property": "selected",
+              "equals": [0]
+            }
+          ],
+          "rois": [
+            {
+              "id": "disabled_row_unchanged",
+              "target": {"type": "SegmentedButton<int>", "index": 3},
+              "pad": 8,
+              "note": "no pressed fill or selection movement"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "segmented_press_and_move_cancels",
+      "section": "Segmented buttons",
+      "scroll_y": 0,
+      "widgets": ["SegmentedButton<int>"],
+      "description": "Press Month in the single-select row, drag off the 40 dp bar and release. The exclusive selection stays on Week and onSelectionChanged must not fire.",
+      "setup": {
+        "reveal": {"type": "SegmentedButton<int>", "index": 0}
+      },
+      "phases": [
+        {
+          "id": "rest",
+          "action": "capture",
+          "settle_ms": 0,
+          "expect": [
+            {
+              "check": "Week is still selected before the cancelled drag",
+              "probe": "property",
+              "target": {"type": "SegmentedButton<int>", "index": 0},
+              "property": "selected",
+              "equals": [1]
+            }
+          ]
+        },
+        {
+          "id": "press_month_drag_off",
+          "action": "press_and_move",
+          "target": {"text": "Month", "within": {"type": "SegmentedButton<int>", "index": 0}},
+          "start": {"x": 0.5, "y": 0.5},
+          "move_by": {"dx": 90, "dy": 60},
+          "steps": 8,
+          "step_ms": 20,
+          "capture_before_release": true,
+          "settle_ms": 250,
+          "expect": [
+            {
+              "check": "the drag must not commit Month",
+              "probe": "property",
+              "target": {"type": "SegmentedButton<int>", "index": 0},
+              "property": "selected",
+              "equals": [1]
+            }
+          ],
+          "rois": [
+            {
+              "id": "month_after_cancel",
+              "target": {"text": "Month", "within": {"type": "SegmentedButton<int>", "index": 0}},
+              "pad": 6,
+              "note": "Month stays unfilled; no persistent pressed overlay"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

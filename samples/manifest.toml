@@ -1,0 +1,2593 @@
+version = 1
+
+[[sample]]
+id = "FND-L01"
+family = "foundation"
+category = "Layout & Structure"
+title = "Row"
+slug = "row"
+route = "foundation-row"
+docs = "foundation/row.md"
+
+[[sample]]
+id = "FND-L02"
+family = "foundation"
+category = "Layout & Structure"
+title = "Column"
+slug = "column"
+route = "foundation-column"
+docs = "foundation/column.md"
+
+[[sample]]
+id = "FND-L03"
+family = "foundation"
+category = "Layout & Structure"
+title = "Flex"
+slug = "flex"
+route = "foundation-flex"
+docs = "foundation/flex.md"
+
+[[sample]]
+id = "FND-L04"
+family = "foundation"
+category = "Layout & Structure"
+title = "Expanded"
+slug = "expanded"
+route = "foundation-expanded"
+docs = "foundation/expanded.md"
+
+[[sample]]
+id = "FND-L05"
+family = "foundation"
+category = "Layout & Structure"
+title = "Flexible"
+slug = "flexible"
+route = "foundation-flexible"
+docs = "foundation/flexible.md"
+
+[[sample]]
+id = "FND-L06"
+family = "foundation"
+category = "Layout & Structure"
+title = "Spacer"
+slug = "spacer"
+route = "foundation-spacer"
+docs = "foundation/spacer.md"
+
+[[sample]]
+id = "FND-L07"
+family = "foundation"
+category = "Layout & Structure"
+title = "Stack"
+slug = "stack"
+route = "foundation-stack"
+docs = "foundation/stack.md"
+
+[[sample]]
+id = "FND-L08"
+family = "foundation"
+category = "Layout & Structure"
+title = "Positioned"
+slug = "positioned"
+route = "foundation-positioned"
+docs = "foundation/positioned.md"
+
+[[sample]]
+id = "FND-L09"
+family = "foundation"
+category = "Layout & Structure"
+title = "IndexedStack"
+slug = "indexedstack"
+route = "foundation-indexedstack"
+docs = "foundation/indexedstack.md"
+
+[[sample]]
+id = "FND-L10"
+family = "foundation"
+category = "Layout & Structure"
+title = "Wrap"
+slug = "wrap"
+route = "foundation-wrap"
+docs = "foundation/wrap.md"
+
+[[sample]]
+id = "FND-L11"
+family = "foundation"
+category = "Layout & Structure"
+title = "OverflowBar"
+slug = "overflowbar"
+route = "foundation-overflowbar"
+docs = "foundation/overflowbar.md"
+
+[[sample]]
+id = "FND-L12"
+family = "foundation"
+category = "Layout & Structure"
+title = "Grid"
+slug = "grid"
+route = "foundation-grid"
+docs = "foundation/grid.md"
+
+[[sample]]
+id = "FND-L13"
+family = "foundation"
+category = "Layout & Structure"
+title = "Table"
+slug = "table"
+route = "foundation-table"
+docs = "foundation/table.md"
+
+[[sample]]
+id = "FND-L14"
+family = "foundation"
+category = "Layout & Structure"
+title = "Container"
+slug = "container"
+route = "foundation-container"
+docs = "foundation/container.md"
+
+[[sample]]
+id = "FND-L15"
+family = "foundation"
+category = "Layout & Structure"
+title = "Padding"
+slug = "padding"
+route = "foundation-padding"
+docs = "foundation/padding.md"
+
+[[sample]]
+id = "FND-L16"
+family = "foundation"
+category = "Layout & Structure"
+title = "Center"
+slug = "center"
+route = "foundation-center"
+docs = "foundation/center.md"
+
+[[sample]]
+id = "FND-L17"
+family = "foundation"
+category = "Layout & Structure"
+title = "Align"
+slug = "align"
+route = "foundation-align"
+docs = "foundation/align.md"
+
+[[sample]]
+id = "FND-L18"
+family = "foundation"
+category = "Layout & Structure"
+title = "SizedBox"
+slug = "sizedbox"
+route = "foundation-sizedbox"
+docs = "foundation/sizedbox.md"
+
+[[sample]]
+id = "FND-L19"
+family = "foundation"
+category = "Layout & Structure"
+title = "ConstrainedBox"
+slug = "constrainedbox"
+route = "foundation-constrainedbox"
+docs = "foundation/constrainedbox.md"
+
+[[sample]]
+id = "FND-L20"
+family = "foundation"
+category = "Layout & Structure"
+title = "LimitedBox"
+slug = "limitedbox"
+route = "foundation-limitedbox"
+docs = "foundation/limitedbox.md"
+
+[[sample]]
+id = "FND-L21"
+family = "foundation"
+category = "Layout & Structure"
+title = "FractionallySizedBox"
+slug = "fractionallysizedbox"
+route = "foundation-fractionallysizedbox"
+docs = "foundation/fractionallysizedbox.md"
+
+[[sample]]
+id = "FND-L22"
+family = "foundation"
+category = "Layout & Structure"
+title = "AspectRatio"
+slug = "aspectratio"
+route = "foundation-aspectratio"
+docs = "foundation/aspectratio.md"
+
+[[sample]]
+id = "FND-L23"
+family = "foundation"
+category = "Layout & Structure"
+title = "FittedBox"
+slug = "fittedbox"
+route = "foundation-fittedbox"
+docs = "foundation/fittedbox.md"
+
+[[sample]]
+id = "FND-L24"
+family = "foundation"
+category = "Layout & Structure"
+title = "IntrinsicWidth"
+slug = "intrinsicwidth"
+route = "foundation-intrinsicwidth"
+docs = "foundation/intrinsicwidth.md"
+
+[[sample]]
+id = "FND-L25"
+family = "foundation"
+category = "Layout & Structure"
+title = "IntrinsicHeight"
+slug = "intrinsicheight"
+route = "foundation-intrinsicheight"
+docs = "foundation/intrinsicheight.md"
+
+[[sample]]
+id = "FND-L26"
+family = "foundation"
+category = "Layout & Structure"
+title = "Baseline"
+slug = "baseline"
+route = "foundation-baseline"
+docs = "foundation/baseline.md"
+
+[[sample]]
+id = "FND-L27"
+family = "foundation"
+category = "Layout & Structure"
+title = "IgnoreBaseline"
+slug = "ignorebaseline"
+route = "foundation-ignorebaseline"
+docs = "foundation/ignorebaseline.md"
+
+[[sample]]
+id = "FND-L28"
+family = "foundation"
+category = "Layout & Structure"
+title = "Flow"
+slug = "flow"
+route = "foundation-flow"
+docs = "foundation/flow.md"
+
+[[sample]]
+id = "FND-L29"
+family = "foundation"
+category = "Layout & Structure"
+title = "CustomMultiChildLayout"
+slug = "custommultichildlayout"
+route = "foundation-custommultichildlayout"
+docs = "foundation/custommultichildlayout.md"
+
+[[sample]]
+id = "FND-L30"
+family = "foundation"
+category = "Layout & Structure"
+title = "LayoutBuilder"
+slug = "layoutbuilder"
+route = "foundation-layoutbuilder"
+docs = "foundation/layoutbuilder.md"
+
+[[sample]]
+id = "FND-L31"
+family = "foundation"
+category = "Layout & Structure"
+title = "OrientationBuilder"
+slug = "orientationbuilder"
+route = "foundation-orientationbuilder"
+docs = "foundation/orientationbuilder.md"
+
+[[sample]]
+id = "FND-L32"
+family = "foundation"
+category = "Layout & Structure"
+title = "DeviceOrientationBuilder"
+slug = "deviceorientationbuilder"
+route = "foundation-deviceorientationbuilder"
+docs = "foundation/deviceorientationbuilder.md"
+
+[[sample]]
+id = "FND-L33"
+family = "foundation"
+category = "Layout & Structure"
+title = "OverflowBox"
+slug = "overflowbox"
+route = "foundation-overflowbox"
+docs = "foundation/overflowbox.md"
+
+[[sample]]
+id = "FND-L34"
+family = "foundation"
+category = "Layout & Structure"
+title = "SizedOverflowBox"
+slug = "sizedoverflowbox"
+route = "foundation-sizedoverflowbox"
+docs = "foundation/sizedoverflowbox.md"
+
+[[sample]]
+id = "FND-L35"
+family = "foundation"
+category = "Layout & Structure"
+title = "UnconstrainedBox"
+slug = "unconstrainedbox"
+route = "foundation-unconstrainedbox"
+docs = "foundation/unconstrainedbox.md"
+
+[[sample]]
+id = "FND-L36"
+family = "foundation"
+category = "Layout & Structure"
+title = "ConstraintsTransformBox"
+slug = "constraintstransformbox"
+route = "foundation-constraintstransformbox"
+docs = "foundation/constraintstransformbox.md"
+
+[[sample]]
+id = "FND-L37"
+family = "foundation"
+category = "Layout & Structure"
+title = "Offstage"
+slug = "offstage"
+route = "foundation-offstage"
+docs = "foundation/offstage.md"
+
+[[sample]]
+id = "FND-L38"
+family = "foundation"
+category = "Layout & Structure"
+title = "Visibility"
+slug = "visibility"
+route = "foundation-visibility"
+docs = "foundation/visibility.md"
+
+[[sample]]
+id = "FND-L39"
+family = "foundation"
+category = "Layout & Structure"
+title = "SafeArea"
+slug = "safearea"
+route = "foundation-safearea"
+docs = "foundation/safearea.md"
+
+[[sample]]
+id = "FND-L40"
+family = "foundation"
+category = "Layout & Structure"
+title = "DisplayFeatureSubScreen"
+slug = "displayfeaturesubscreen"
+route = "foundation-displayfeaturesubscreen"
+docs = "foundation/displayfeaturesubscreen.md"
+
+[[sample]]
+id = "FND-L41"
+family = "foundation"
+category = "Layout & Structure"
+title = "Directionality"
+slug = "directionality"
+route = "foundation-directionality"
+docs = "foundation/directionality.md"
+
+[[sample]]
+id = "FND-L42"
+family = "foundation"
+category = "Layout & Structure"
+title = "View"
+slug = "view"
+route = "foundation-view"
+docs = "foundation/view.md"
+
+[[sample]]
+id = "FND-L43"
+family = "foundation"
+category = "Layout & Structure"
+title = "ViewAnchor + ViewCollection"
+slug = "viewanchor-viewcollection"
+route = "foundation-viewanchor-viewcollection"
+docs = "foundation/viewanchor-viewcollection.md"
+
+[[sample]]
+id = "FND-L44"
+family = "foundation"
+category = "Layout & Structure"
+title = "TickerMode"
+slug = "tickermode"
+route = "foundation-tickermode"
+docs = "foundation/tickermode.md"
+
+[[sample]]
+id = "FND-L45"
+family = "foundation"
+category = "Layout & Structure"
+title = "MediaQuery"
+slug = "mediaquery"
+route = "foundation-mediaquery"
+docs = "foundation/mediaquery.md"
+
+[[sample]]
+id = "FND-D01"
+family = "foundation"
+category = "Display, Text & Media"
+title = "UiText"
+slug = "uitext"
+route = "foundation-uitext"
+docs = "foundation/uitext.md"
+
+[[sample]]
+id = "FND-D02"
+family = "foundation"
+category = "Display, Text & Media"
+title = "UiTextSpan (RichText)"
+slug = "uitextspan-richtext"
+route = "foundation-uitextspan-richtext"
+docs = "foundation/uitextspan-richtext.md"
+
+[[sample]]
+id = "FND-D03"
+family = "foundation"
+category = "Display, Text & Media"
+title = "UiSelectableText + SelectionHandle"
+slug = "uiselectabletext-selectionhandle"
+route = "foundation-uiselectabletext-selectionhandle"
+docs = "foundation/uiselectabletext-selectionhandle.md"
+
+[[sample]]
+id = "FND-D04"
+family = "foundation"
+category = "Display, Text & Media"
+title = "UiTextLimits (Overflow & Truncation)"
+slug = "uitextlimits-overflow-truncation"
+route = "foundation-uitextlimits-overflow-truncation"
+docs = "foundation/uitextlimits-overflow-truncation.md"
+
+[[sample]]
+id = "FND-D05"
+family = "foundation"
+category = "Display, Text & Media"
+title = "TextScaler"
+slug = "textscaler"
+route = "foundation-textscaler"
+docs = "foundation/textscaler.md"
+
+[[sample]]
+id = "FND-D06"
+family = "foundation"
+category = "Display, Text & Media"
+title = "DefaultTextStyle"
+slug = "defaulttextstyle"
+route = "foundation-defaulttextstyle"
+docs = "foundation/defaulttextstyle.md"
+
+[[sample]]
+id = "FND-D07"
+family = "foundation"
+category = "Display, Text & Media"
+title = "UiIcon + UiIconRegistry"
+slug = "uiicon-uiiconregistry"
+route = "foundation-uiicon-uiiconregistry"
+docs = "foundation/uiicon-uiiconregistry.md"
+
+[[sample]]
+id = "FND-D08"
+family = "foundation"
+category = "Display, Text & Media"
+title = "UiImage + UiImageFit"
+slug = "uiimage-uiimagefit"
+route = "foundation-uiimage-uiimagefit"
+docs = "foundation/uiimage-uiimagefit.md"
+
+[[sample]]
+id = "FND-D09"
+family = "foundation"
+category = "Display, Text & Media"
+title = "Placeholder"
+slug = "placeholder"
+route = "foundation-placeholder"
+docs = "foundation/placeholder.md"
+
+[[sample]]
+id = "FND-D10"
+family = "foundation"
+category = "Display, Text & Media"
+title = "Divider"
+slug = "divider"
+route = "foundation-divider"
+docs = "foundation/divider.md"
+
+[[sample]]
+id = "FND-D11"
+family = "foundation"
+category = "Display, Text & Media"
+title = "Opacity"
+slug = "opacity"
+route = "foundation-opacity"
+docs = "foundation/opacity.md"
+
+[[sample]]
+id = "FND-D12"
+family = "foundation"
+category = "Display, Text & Media"
+title = "ClipRect"
+slug = "cliprect"
+route = "foundation-cliprect"
+docs = "foundation/cliprect.md"
+
+[[sample]]
+id = "FND-D13"
+family = "foundation"
+category = "Display, Text & Media"
+title = "ClipRRect"
+slug = "cliprrect"
+route = "foundation-cliprrect"
+docs = "foundation/cliprrect.md"
+
+[[sample]]
+id = "FND-D14"
+family = "foundation"
+category = "Display, Text & Media"
+title = "ClipOval"
+slug = "clipoval"
+route = "foundation-clipoval"
+docs = "foundation/clipoval.md"
+
+[[sample]]
+id = "FND-D15"
+family = "foundation"
+category = "Display, Text & Media"
+title = "UiBackdropFilter"
+slug = "uibackdropfilter"
+route = "foundation-uibackdropfilter"
+docs = "foundation/uibackdropfilter.md"
+
+[[sample]]
+id = "FND-D16"
+family = "foundation"
+category = "Display, Text & Media"
+title = "TransformBox"
+slug = "transformbox"
+route = "foundation-transformbox"
+docs = "foundation/transformbox.md"
+
+[[sample]]
+id = "FND-D17"
+family = "foundation"
+category = "Display, Text & Media"
+title = "FractionalTranslation"
+slug = "fractionaltranslation"
+route = "foundation-fractionaltranslation"
+docs = "foundation/fractionaltranslation.md"
+
+[[sample]]
+id = "FND-D18"
+family = "foundation"
+category = "Display, Text & Media"
+title = "Text Layout Metrics"
+slug = "text-layout-metrics"
+route = "foundation-text-layout-metrics"
+docs = "foundation/text-layout-metrics.md"
+
+[[sample]]
+id = "FND-I01"
+family = "foundation"
+category = "Input, Focus, Forms, Overlays"
+title = "GestureDetector"
+slug = "gesturedetector"
+route = "foundation-gesturedetector"
+docs = "foundation/gesturedetector.md"
+
+[[sample]]
+id = "FND-I02"
+family = "foundation"
+category = "Input, Focus, Forms, Overlays"
+title = "InkWell"
+slug = "inkwell"
+route = "foundation-inkwell"
+docs = "foundation/inkwell.md"
+
+[[sample]]
+id = "FND-I03"
+family = "foundation"
+category = "Input, Focus, Forms, Overlays"
+title = "MouseRegion"
+slug = "mouseregion"
+route = "foundation-mouseregion"
+docs = "foundation/mouseregion.md"
+
+[[sample]]
+id = "FND-I04"
+family = "foundation"
+category = "Input, Focus, Forms, Overlays"
+title = "Dismissible"
+slug = "dismissible"
+route = "foundation-dismissible"
+docs = "foundation/dismissible.md"
+
+[[sample]]
+id = "FND-I05"
+family = "foundation"
+category = "Input, Focus, Forms, Overlays"
+title = "OverlayPortal"
+slug = "overlayportal"
+route = "foundation-overlayportal"
+docs = "foundation/overlayportal.md"
+
+[[sample]]
+id = "FND-I06"
+family = "foundation"
+category = "Input, Focus, Forms, Overlays"
+title = "OverlayHost + OverlayEntry"
+slug = "overlayhost-overlayentry"
+route = "foundation-overlayhost-overlayentry"
+docs = "foundation/overlayhost-overlayentry.md"
+
+[[sample]]
+id = "FND-I07"
+family = "foundation"
+category = "Input, Focus, Forms, Overlays"
+title = "PopScope"
+slug = "popscope"
+route = "foundation-popscope"
+docs = "foundation/popscope.md"
+
+[[sample]]
+id = "FND-I08"
+family = "foundation"
+category = "Input, Focus, Forms, Overlays"
+title = "FocusSurface"
+slug = "focussurface"
+route = "foundation-focussurface"
+docs = "foundation/focussurface.md"
+
+[[sample]]
+id = "FND-I09"
+family = "foundation"
+category = "Input, Focus, Forms, Overlays"
+title = "Focus Traversal & FocusKeyHandler"
+slug = "focus-traversal-focuskeyhandler"
+route = "foundation-focus-traversal-focuskeyhandler"
+docs = "foundation/focus-traversal-focuskeyhandler.md"
+
+[[sample]]
+id = "FND-I10"
+family = "foundation"
+category = "Input, Focus, Forms, Overlays"
+title = "Shortcuts"
+slug = "shortcuts"
+route = "foundation-shortcuts"
+docs = "foundation/shortcuts.md"
+
+[[sample]]
+id = "FND-I11"
+family = "foundation"
+category = "Input, Focus, Forms, Overlays"
+title = "Actions"
+slug = "actions"
+route = "foundation-actions"
+docs = "foundation/actions.md"
+
+[[sample]]
+id = "FND-I12"
+family = "foundation"
+category = "Input, Focus, Forms, Overlays"
+title = "FormField"
+slug = "formfield"
+route = "foundation-formfield"
+docs = "foundation/formfield.md"
+
+[[sample]]
+id = "FND-I13"
+family = "foundation"
+category = "Input, Focus, Forms, Overlays"
+title = "FormGroup"
+slug = "formgroup"
+route = "foundation-formgroup"
+docs = "foundation/formgroup.md"
+
+[[sample]]
+id = "FND-I14"
+family = "foundation"
+category = "Input, Focus, Forms, Overlays"
+title = "TextEditCore & Formatters"
+slug = "texteditcore-formatters"
+route = "foundation-texteditcore-formatters"
+docs = "foundation/texteditcore-formatters.md"
+
+[[sample]]
+id = "FND-I15"
+family = "foundation"
+category = "Input, Focus, Forms, Overlays"
+title = "LeaderLink / FollowerLink"
+slug = "leaderlink-followerlink"
+route = "foundation-leaderlink-followerlink"
+docs = "foundation/leaderlink-followerlink.md"
+
+[[sample]]
+id = "FND-I16"
+family = "foundation"
+category = "Input, Focus, Forms, Overlays"
+title = "FeedbackRequested"
+slug = "feedbackrequested"
+route = "foundation-feedbackrequested"
+docs = "foundation/feedbackrequested.md"
+
+[[sample]]
+id = "FND-S01"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "ScrollView"
+slug = "scrollview"
+route = "foundation-scrollview"
+docs = "foundation/scrollview.md"
+
+[[sample]]
+id = "FND-S02"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "ScrollConfig, Physics & ScrollBehavior"
+slug = "scrollconfig-physics-scrollbehavior"
+route = "foundation-scrollconfig-physics-scrollbehavior"
+docs = "foundation/scrollconfig-physics-scrollbehavior.md"
+
+[[sample]]
+id = "FND-S03"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "ScrollbarVisibility"
+slug = "scrollbarvisibility"
+route = "foundation-scrollbarvisibility"
+docs = "foundation/scrollbarvisibility.md"
+
+[[sample]]
+id = "FND-S04"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "ScrollController & PrimaryScrollController"
+slug = "scrollcontroller-primaryscrollcontroller"
+route = "foundation-scrollcontroller-primaryscrollcontroller"
+docs = "foundation/scrollcontroller-primaryscrollcontroller.md"
+
+[[sample]]
+id = "FND-S05"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "ScrollNotification & Metrics"
+slug = "scrollnotification-metrics"
+route = "foundation-scrollnotification-metrics"
+docs = "foundation/scrollnotification-metrics.md"
+
+[[sample]]
+id = "FND-S06"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "EnsureVisible"
+slug = "ensurevisible"
+route = "foundation-ensurevisible"
+docs = "foundation/ensurevisible.md"
+
+[[sample]]
+id = "FND-S07"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "PageSnap (PageView pattern)"
+slug = "pagesnap-pageview-pattern"
+route = "foundation-pagesnap-pageview-pattern"
+docs = "foundation/pagesnap-pageview-pattern.md"
+
+[[sample]]
+id = "FND-S08"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "FixedExtentSnap"
+slug = "fixedextentsnap"
+route = "foundation-fixedextentsnap"
+docs = "foundation/fixedextentsnap.md"
+
+[[sample]]
+id = "FND-S09"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "NestedScrollCoordinator"
+slug = "nestedscrollcoordinator"
+route = "foundation-nestedscrollcoordinator"
+docs = "foundation/nestedscrollcoordinator.md"
+
+[[sample]]
+id = "FND-S10"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "TwoDimensionalScrollView"
+slug = "twodimensionalscrollview"
+route = "foundation-twodimensionalscrollview"
+docs = "foundation/twodimensionalscrollview.md"
+
+[[sample]]
+id = "FND-S11"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "VirtualListView"
+slug = "virtuallistview"
+route = "foundation-virtuallistview"
+docs = "foundation/virtuallistview.md"
+
+[[sample]]
+id = "FND-S12"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "VirtualGridView"
+slug = "virtualgridview"
+route = "foundation-virtualgridview"
+docs = "foundation/virtualgridview.md"
+
+[[sample]]
+id = "FND-S13"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "CustomScrollView"
+slug = "customscrollview"
+route = "foundation-customscrollview"
+docs = "foundation/customscrollview.md"
+
+[[sample]]
+id = "FND-S14"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "SliverToBoxAdapter"
+slug = "slivertoboxadapter"
+route = "foundation-slivertoboxadapter"
+docs = "foundation/slivertoboxadapter.md"
+
+[[sample]]
+id = "FND-S15"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "SliverPadding"
+slug = "sliverpadding"
+route = "foundation-sliverpadding"
+docs = "foundation/sliverpadding.md"
+
+[[sample]]
+id = "FND-S16"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "SliverList"
+slug = "sliverlist"
+route = "foundation-sliverlist"
+docs = "foundation/sliverlist.md"
+
+[[sample]]
+id = "FND-S17"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "SliverFixedExtentList"
+slug = "sliverfixedextentlist"
+route = "foundation-sliverfixedextentlist"
+docs = "foundation/sliverfixedextentlist.md"
+
+[[sample]]
+id = "FND-S18"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "SliverGrid"
+slug = "slivergrid"
+route = "foundation-slivergrid"
+docs = "foundation/slivergrid.md"
+
+[[sample]]
+id = "FND-S19"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "SliverMeasuredList"
+slug = "slivermeasuredlist"
+route = "foundation-slivermeasuredlist"
+docs = "foundation/slivermeasuredlist.md"
+
+[[sample]]
+id = "FND-S20"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "SliverPersistentHeader"
+slug = "sliverpersistentheader"
+route = "foundation-sliverpersistentheader"
+docs = "foundation/sliverpersistentheader.md"
+
+[[sample]]
+id = "FND-S21"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "OverscrollIndicator"
+slug = "overscrollindicator"
+route = "foundation-overscrollindicator"
+docs = "foundation/overscrollindicator.md"
+
+[[sample]]
+id = "FND-S22"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "CollapseLink"
+slug = "collapselink"
+route = "foundation-collapselink"
+docs = "foundation/collapselink.md"
+
+[[sample]]
+id = "FND-S23"
+family = "foundation"
+category = "Scrolling, Virtualization & Slivers"
+title = "Scroll Restoration"
+slug = "scroll-restoration"
+route = "foundation-scroll-restoration"
+docs = "foundation/scroll-restoration.md"
+
+[[sample]]
+id = "FND-M01"
+family = "foundation"
+category = "Motion & Animation"
+title = "AnimatedBox"
+slug = "animatedbox"
+route = "foundation-animatedbox"
+docs = "foundation/animatedbox.md"
+
+[[sample]]
+id = "FND-M02"
+family = "foundation"
+category = "Motion & Animation"
+title = "AnimatedOpacity"
+slug = "animatedopacity"
+route = "foundation-animatedopacity"
+docs = "foundation/animatedopacity.md"
+
+[[sample]]
+id = "FND-M03"
+family = "foundation"
+category = "Motion & Animation"
+title = "AnimatedPadding"
+slug = "animatedpadding"
+route = "foundation-animatedpadding"
+docs = "foundation/animatedpadding.md"
+
+[[sample]]
+id = "FND-M04"
+family = "foundation"
+category = "Motion & Animation"
+title = "AnimatedPositioned"
+slug = "animatedpositioned"
+route = "foundation-animatedpositioned"
+docs = "foundation/animatedpositioned.md"
+
+[[sample]]
+id = "FND-M05"
+family = "foundation"
+category = "Motion & Animation"
+title = "AnimatedPhysicalModel"
+slug = "animatedphysicalmodel"
+route = "foundation-animatedphysicalmodel"
+docs = "foundation/animatedphysicalmodel.md"
+
+[[sample]]
+id = "FND-M06"
+family = "foundation"
+category = "Motion & Animation"
+title = "AnimatedFractionallySizedBox"
+slug = "animatedfractionallysizedbox"
+route = "foundation-animatedfractionallysizedbox"
+docs = "foundation/animatedfractionallysizedbox.md"
+
+[[sample]]
+id = "FND-M07"
+family = "foundation"
+category = "Motion & Animation"
+title = "AnimatedDefaultTextStyle + AnimatedTextStyle"
+slug = "animateddefaulttextstyle-animatedtextstyle"
+route = "foundation-animateddefaulttextstyle-animatedtextstyle"
+docs = "foundation/animateddefaulttextstyle-animatedtextstyle.md"
+
+[[sample]]
+id = "FND-M08"
+family = "foundation"
+category = "Motion & Animation"
+title = "AnimatedRotation"
+slug = "animatedrotation"
+route = "foundation-animatedrotation"
+docs = "foundation/animatedrotation.md"
+
+[[sample]]
+id = "FND-M09"
+family = "foundation"
+category = "Motion & Animation"
+title = "AnimatedScale"
+slug = "animatedscale"
+route = "foundation-animatedscale"
+docs = "foundation/animatedscale.md"
+
+[[sample]]
+id = "FND-M10"
+family = "foundation"
+category = "Motion & Animation"
+title = "AnimatedSlide"
+slug = "animatedslide"
+route = "foundation-animatedslide"
+docs = "foundation/animatedslide.md"
+
+[[sample]]
+id = "FND-M11"
+family = "foundation"
+category = "Motion & Animation"
+title = "AnimatedSize"
+slug = "animatedsize"
+route = "foundation-animatedsize"
+docs = "foundation/animatedsize.md"
+
+[[sample]]
+id = "FND-M12"
+family = "foundation"
+category = "Motion & Animation"
+title = "AnimatedCrossFade"
+slug = "animatedcrossfade"
+route = "foundation-animatedcrossfade"
+docs = "foundation/animatedcrossfade.md"
+
+[[sample]]
+id = "FND-M13"
+family = "foundation"
+category = "Motion & Animation"
+title = "AnimatedSwitcher"
+slug = "animatedswitcher"
+route = "foundation-animatedswitcher"
+docs = "foundation/animatedswitcher.md"
+
+[[sample]]
+id = "FND-M14"
+family = "foundation"
+category = "Motion & Animation"
+title = "AnimatedVisibility"
+slug = "animatedvisibility"
+route = "foundation-animatedvisibility"
+docs = "foundation/animatedvisibility.md"
+
+[[sample]]
+id = "FND-M15"
+family = "foundation"
+category = "Motion & Animation"
+title = "Hero"
+slug = "hero"
+route = "foundation-hero"
+docs = "foundation/hero.md"
+
+[[sample]]
+id = "FND-M16"
+family = "foundation"
+category = "Motion & Animation"
+title = "FadeInImage"
+slug = "fadeinimage"
+route = "foundation-fadeinimage"
+docs = "foundation/fadeinimage.md"
+
+[[sample]]
+id = "FND-M17"
+family = "foundation"
+category = "Motion & Animation"
+title = "TweenAnimationBuilder"
+slug = "tweenanimationbuilder"
+route = "foundation-tweenanimationbuilder"
+docs = "foundation/tweenanimationbuilder.md"
+
+[[sample]]
+id = "FND-M18"
+family = "foundation"
+category = "Motion & Animation"
+title = "TweenColorAnimationBuilder"
+slug = "tweencoloranimationbuilder"
+route = "foundation-tweencoloranimationbuilder"
+docs = "foundation/tweencoloranimationbuilder.md"
+
+[[sample]]
+id = "FND-M19"
+family = "foundation"
+category = "Motion & Animation"
+title = "AnimationController"
+slug = "animationcontroller"
+route = "foundation-animationcontroller"
+docs = "foundation/animationcontroller.md"
+
+[[sample]]
+id = "FND-M20"
+family = "foundation"
+category = "Motion & Animation"
+title = "AnimationValue (explicit handles)"
+slug = "animationvalue-explicit-handles"
+route = "foundation-animationvalue-explicit-handles"
+docs = "foundation/animationvalue-explicit-handles.md"
+
+[[sample]]
+id = "FND-M21"
+family = "foundation"
+category = "Motion & Animation"
+title = "FadeTransition"
+slug = "fadetransition"
+route = "foundation-fadetransition"
+docs = "foundation/fadetransition.md"
+
+[[sample]]
+id = "FND-M22"
+family = "foundation"
+category = "Motion & Animation"
+title = "SlideTransition"
+slug = "slidetransition"
+route = "foundation-slidetransition"
+docs = "foundation/slidetransition.md"
+
+[[sample]]
+id = "FND-M23"
+family = "foundation"
+category = "Motion & Animation"
+title = "ScaleTransition"
+slug = "scaletransition"
+route = "foundation-scaletransition"
+docs = "foundation/scaletransition.md"
+
+[[sample]]
+id = "FND-M24"
+family = "foundation"
+category = "Motion & Animation"
+title = "Tweens & TweenSequence"
+slug = "tweens-tweensequence"
+route = "foundation-tweens-tweensequence"
+docs = "foundation/tweens-tweensequence.md"
+
+[[sample]]
+id = "FND-M25"
+family = "foundation"
+category = "Motion & Animation"
+title = "EasingCurve & CurvedAnimation"
+slug = "easingcurve-curvedanimation"
+route = "foundation-easingcurve-curvedanimation"
+docs = "foundation/easingcurve-curvedanimation.md"
+
+[[sample]]
+id = "FND-M26"
+family = "foundation"
+category = "Motion & Animation"
+title = "Springs & Simulations"
+slug = "springs-simulations"
+route = "foundation-springs-simulations"
+docs = "foundation/springs-simulations.md"
+
+[[sample]]
+id = "FND-M27"
+family = "foundation"
+category = "Motion & Animation"
+title = "UiMotionConfig & ReducedMotion"
+slug = "uimotionconfig-reducedmotion"
+route = "foundation-uimotionconfig-reducedmotion"
+docs = "foundation/uimotionconfig-reducedmotion.md"
+
+[[sample]]
+id = "FND-M28"
+family = "foundation"
+category = "Motion & Animation"
+title = "AnimatedTransformState & Transform Interpolation"
+slug = "animatedtransformstate-transform-interpolation"
+route = "foundation-animatedtransformstate-transform-interpolation"
+docs = "foundation/animatedtransformstate-transform-interpolation.md"
+
+[[sample]]
+id = "FND-R01"
+family = "foundation"
+category = "Reactive & Controlled"
+title = "ValueNotifier"
+slug = "valuenotifier"
+route = "foundation-valuenotifier"
+docs = "foundation/valuenotifier.md"
+
+[[sample]]
+id = "FND-R02"
+family = "foundation"
+category = "Reactive & Controlled"
+title = "ReactiveText"
+slug = "reactivetext"
+route = "foundation-reactivetext"
+docs = "foundation/reactivetext.md"
+
+[[sample]]
+id = "FND-R03"
+family = "foundation"
+category = "Reactive & Controlled"
+title = "ReactiveBuilder"
+slug = "reactivebuilder"
+route = "foundation-reactivebuilder"
+docs = "foundation/reactivebuilder.md"
+
+[[sample]]
+id = "FND-R04"
+family = "foundation"
+category = "Reactive & Controlled"
+title = "ReactiveEffect"
+slug = "reactiveeffect"
+route = "foundation-reactiveeffect"
+docs = "foundation/reactiveeffect.md"
+
+[[sample]]
+id = "FND-R05"
+family = "foundation"
+category = "Reactive & Controlled"
+title = "ReactiveVisible"
+slug = "reactivevisible"
+route = "foundation-reactivevisible"
+docs = "foundation/reactivevisible.md"
+
+[[sample]]
+id = "FND-R06"
+family = "foundation"
+category = "Reactive & Controlled"
+title = "ReactiveProgress"
+slug = "reactiveprogress"
+route = "foundation-reactiveprogress"
+docs = "foundation/reactiveprogress.md"
+
+[[sample]]
+id = "FND-R07"
+family = "foundation"
+category = "Reactive & Controlled"
+title = "KeyedList"
+slug = "keyedlist"
+route = "foundation-keyedlist"
+docs = "foundation/keyedlist.md"
+
+[[sample]]
+id = "FND-R08"
+family = "foundation"
+category = "Reactive & Controlled"
+title = "ControlledSync"
+slug = "controlledsync"
+route = "foundation-controlledsync"
+docs = "foundation/controlledsync.md"
+
+[[sample]]
+id = "FND-A01"
+family = "foundation"
+category = "Accessibility"
+title = "Semantics"
+slug = "semantics"
+route = "foundation-semantics"
+docs = "foundation/semantics.md"
+
+[[sample]]
+id = "FND-A02"
+family = "foundation"
+category = "Accessibility"
+title = "MergeSemantics"
+slug = "mergesemantics"
+route = "foundation-mergesemantics"
+docs = "foundation/mergesemantics.md"
+
+[[sample]]
+id = "FND-A03"
+family = "foundation"
+category = "Accessibility"
+title = "ExcludeSemantics"
+slug = "excludesemantics"
+route = "foundation-excludesemantics"
+docs = "foundation/excludesemantics.md"
+
+[[sample]]
+id = "FND-A04"
+family = "foundation"
+category = "Accessibility"
+title = "BlockSemantics"
+slug = "blocksemantics"
+route = "foundation-blocksemantics"
+docs = "foundation/blocksemantics.md"
+
+[[sample]]
+id = "FND-A05"
+family = "foundation"
+category = "Accessibility"
+title = "Announcements & Semantics Actions"
+slug = "announcements-semantics-actions"
+route = "foundation-announcements-semantics-actions"
+docs = "foundation/announcements-semantics-actions.md"
+
+[[sample]]
+id = "MD3-F01"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Theme & Seed"
+slug = "theme-seed"
+route = "material-theme-seed"
+docs = "material/theme-seed.md"
+
+[[sample]]
+id = "MD3-F02"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Color System, HCT & Roles"
+slug = "color-system-hct-roles"
+route = "material-color-system-hct-roles"
+docs = "material/color-system-hct-roles.md"
+
+[[sample]]
+id = "MD3-F03"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Contrast & Accessible Pairs"
+slug = "contrast-accessible-pairs"
+route = "material-contrast-accessible-pairs"
+docs = "material/contrast-accessible-pairs.md"
+
+[[sample]]
+id = "MD3-F04"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Typography Scale"
+slug = "typography-scale"
+route = "material-typography-scale"
+docs = "material/typography-scale.md"
+
+[[sample]]
+id = "MD3-F05"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Custom Typography & Text Scale"
+slug = "custom-typography-text-scale"
+route = "material-custom-typography-text-scale"
+docs = "material/custom-typography-text-scale.md"
+
+[[sample]]
+id = "MD3-F06"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Shape Scale & Shape Morph"
+slug = "shape-scale-shape-morph"
+route = "material-shape-scale-shape-morph"
+docs = "material/shape-scale-shape-morph.md"
+
+[[sample]]
+id = "MD3-F07"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Elevation & Shadows"
+slug = "elevation-shadows"
+route = "material-elevation-shadows"
+docs = "material/elevation-shadows.md"
+
+[[sample]]
+id = "MD3-F08"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Motion Tokens"
+slug = "motion-tokens"
+route = "material-motion-tokens"
+docs = "material/motion-tokens.md"
+
+[[sample]]
+id = "MD3-F09"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "State Layers & Interaction States"
+slug = "state-layers-interaction-states"
+route = "material-state-layers-interaction-states"
+docs = "material/state-layers-interaction-states.md"
+
+[[sample]]
+id = "MD3-F10"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Ripple, Splash & Highlights"
+slug = "ripple-splash-highlights"
+route = "material-ripple-splash-highlights"
+docs = "material/ripple-splash-highlights.md"
+
+[[sample]]
+id = "MD3-F11"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "ThemeScope"
+slug = "themescope"
+route = "material-themescope"
+docs = "material/themescope.md"
+
+[[sample]]
+id = "MD3-F12"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Theme Transitions & Component Theme Lerp"
+slug = "theme-transitions-component-theme-lerp"
+route = "material-theme-transitions-component-theme-lerp"
+docs = "material/theme-transitions-component-theme-lerp.md"
+
+[[sample]]
+id = "MD3-F13"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Component Themes: Actions"
+slug = "component-themes-actions"
+route = "material-component-themes-actions"
+docs = "material/component-themes-actions.md"
+
+[[sample]]
+id = "MD3-F14"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Component Themes: Surfaces & Navigation"
+slug = "component-themes-surfaces-navigation"
+route = "material-component-themes-surfaces-navigation"
+docs = "material/component-themes-surfaces-navigation.md"
+
+[[sample]]
+id = "MD3-F15"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Component Themes: Selection & Communication"
+slug = "component-themes-selection-communication"
+route = "material-component-themes-selection-communication"
+docs = "material/component-themes-selection-communication.md"
+
+[[sample]]
+id = "MD3-F16"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Input Decoration Theme"
+slug = "input-decoration-theme"
+route = "material-input-decoration-theme"
+docs = "material/input-decoration-theme.md"
+
+[[sample]]
+id = "MD3-F17"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Visual Density & Touch Targets"
+slug = "visual-density-touch-targets"
+route = "material-visual-density-touch-targets"
+docs = "material/visual-density-touch-targets.md"
+
+[[sample]]
+id = "MD3-F18"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Breakpoints & Viewport Context"
+slug = "breakpoints-viewport-context"
+route = "material-breakpoints-viewport-context"
+docs = "material/breakpoints-viewport-context.md"
+
+[[sample]]
+id = "MD3-F19"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Safe Area & MediaQuery Projection"
+slug = "safe-area-mediaquery-projection"
+route = "material-safe-area-mediaquery-projection"
+docs = "material/safe-area-mediaquery-projection.md"
+
+[[sample]]
+id = "MD3-F20"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Direction, Locale & RTL"
+slug = "direction-locale-rtl"
+route = "material-direction-locale-rtl"
+docs = "material/direction-locale-rtl.md"
+
+[[sample]]
+id = "MD3-F21"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Icons & Material Symbols"
+slug = "icons-material-symbols"
+route = "material-icons-material-symbols"
+docs = "material/icons-material-symbols.md"
+
+[[sample]]
+id = "MD3-F22"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Material Accessibility"
+slug = "material-accessibility"
+route = "material-material-accessibility"
+docs = "material/material-accessibility.md"
+
+[[sample]]
+id = "MD3-F23"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Adaptive Navigation Scaffold"
+slug = "adaptive-navigation-scaffold"
+route = "material-adaptive-navigation-scaffold"
+docs = "material/adaptive-navigation-scaffold.md"
+
+[[sample]]
+id = "MD3-F24"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "List-Detail Scaffold"
+slug = "list-detail-scaffold"
+route = "material-list-detail-scaffold"
+docs = "material/list-detail-scaffold.md"
+
+[[sample]]
+id = "MD3-F25"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Supporting-Pane Scaffold"
+slug = "supporting-pane-scaffold"
+route = "material-supporting-pane-scaffold"
+docs = "material/supporting-pane-scaffold.md"
+
+[[sample]]
+id = "MD3-F26"
+family = "material"
+category = "Foundations, Effects & Adaptive"
+title = "Feed Scaffold"
+slug = "feed-scaffold"
+route = "material-feed-scaffold"
+docs = "material/feed-scaffold.md"
+
+[[sample]]
+id = "MD3-A01"
+family = "material"
+category = "Actions"
+title = "Md3CommonButton"
+slug = "md3commonbutton"
+route = "material-md3commonbutton"
+docs = "material/md3commonbutton.md"
+
+[[sample]]
+id = "MD3-A02"
+family = "material"
+category = "Actions"
+title = "Md3IconButton"
+slug = "md3iconbutton"
+route = "material-md3iconbutton"
+docs = "material/md3iconbutton.md"
+
+[[sample]]
+id = "MD3-A03"
+family = "material"
+category = "Actions"
+title = "Md3Fab"
+slug = "md3fab"
+route = "material-md3fab"
+docs = "material/md3fab.md"
+
+[[sample]]
+id = "MD3-A04"
+family = "material"
+category = "Actions"
+title = "Md3ExtendedFab"
+slug = "md3extendedfab"
+route = "material-md3extendedfab"
+docs = "material/md3extendedfab.md"
+
+[[sample]]
+id = "MD3-A05"
+family = "material"
+category = "Actions"
+title = "Md3FabMenu"
+slug = "md3fabmenu"
+route = "material-md3fabmenu"
+docs = "material/md3fabmenu.md"
+
+[[sample]]
+id = "MD3-A06"
+family = "material"
+category = "Actions"
+title = "Md3ButtonGroup"
+slug = "md3buttongroup"
+route = "material-md3buttongroup"
+docs = "material/md3buttongroup.md"
+
+[[sample]]
+id = "MD3-A07"
+family = "material"
+category = "Actions"
+title = "Md3SegmentedButton"
+slug = "md3segmentedbutton"
+route = "material-md3segmentedbutton"
+docs = "material/md3segmentedbutton.md"
+
+[[sample]]
+id = "MD3-A08"
+family = "material"
+category = "Actions"
+title = "Md3SplitButton"
+slug = "md3splitbutton"
+route = "material-md3splitbutton"
+docs = "material/md3splitbutton.md"
+
+[[sample]]
+id = "MD3-A09"
+family = "material"
+category = "Actions"
+title = "Md3ToggleButtons"
+slug = "md3togglebuttons"
+route = "material-md3togglebuttons"
+docs = "material/md3togglebuttons.md"
+
+[[sample]]
+id = "MD3-C01"
+family = "material"
+category = "Communication"
+title = "Md3Badge"
+slug = "md3badge"
+route = "material-md3badge"
+docs = "material/md3badge.md"
+
+[[sample]]
+id = "MD3-C02"
+family = "material"
+category = "Communication"
+title = "Md3Banner"
+slug = "md3banner"
+route = "material-md3banner"
+docs = "material/md3banner.md"
+
+[[sample]]
+id = "MD3-C03"
+family = "material"
+category = "Communication"
+title = "Md3CircleAvatar"
+slug = "md3circleavatar"
+route = "material-md3circleavatar"
+docs = "material/md3circleavatar.md"
+
+[[sample]]
+id = "MD3-C04"
+family = "material"
+category = "Communication"
+title = "Md3ProgressIndicator"
+slug = "md3progressindicator"
+route = "material-md3progressindicator"
+docs = "material/md3progressindicator.md"
+
+[[sample]]
+id = "MD3-C05"
+family = "material"
+category = "Communication"
+title = "Md3LoadingIndicator"
+slug = "md3loadingindicator"
+route = "material-md3loadingindicator"
+docs = "material/md3loadingindicator.md"
+
+[[sample]]
+id = "MD3-C06"
+family = "material"
+category = "Communication"
+title = "Md3RefreshIndicator"
+slug = "md3refreshindicator"
+route = "material-md3refreshindicator"
+docs = "material/md3refreshindicator.md"
+
+[[sample]]
+id = "MD3-C07"
+family = "material"
+category = "Communication"
+title = "Md3Snackbar"
+slug = "md3snackbar"
+route = "material-md3snackbar"
+docs = "material/md3snackbar.md"
+
+[[sample]]
+id = "MD3-C08"
+family = "material"
+category = "Communication"
+title = "Md3SnackbarQueue"
+slug = "md3snackbarqueue"
+route = "material-md3snackbarqueue"
+docs = "material/md3snackbarqueue.md"
+
+[[sample]]
+id = "MD3-C09"
+family = "material"
+category = "Communication"
+title = "Md3Tooltip"
+slug = "md3tooltip"
+route = "material-md3tooltip"
+docs = "material/md3tooltip.md"
+
+[[sample]]
+id = "MD3-X01"
+family = "material"
+category = "Containment"
+title = "Md3Card"
+slug = "md3card"
+route = "material-md3card"
+docs = "material/md3card.md"
+
+[[sample]]
+id = "MD3-X02"
+family = "material"
+category = "Containment"
+title = "Md3Divider"
+slug = "md3divider"
+route = "material-md3divider"
+docs = "material/md3divider.md"
+
+[[sample]]
+id = "MD3-X03"
+family = "material"
+category = "Containment"
+title = "Md3Dialog"
+slug = "md3dialog"
+route = "material-md3dialog"
+docs = "material/md3dialog.md"
+
+[[sample]]
+id = "MD3-X04"
+family = "material"
+category = "Containment"
+title = "Md3SimpleDialog"
+slug = "md3simpledialog"
+route = "material-md3simpledialog"
+docs = "material/md3simpledialog.md"
+
+[[sample]]
+id = "MD3-X05"
+family = "material"
+category = "Containment"
+title = "Md3BottomSheet"
+slug = "md3bottomsheet"
+route = "material-md3bottomsheet"
+docs = "material/md3bottomsheet.md"
+
+[[sample]]
+id = "MD3-X06"
+family = "material"
+category = "Containment"
+title = "Md3SideSheet"
+slug = "md3sidesheet"
+route = "material-md3sidesheet"
+docs = "material/md3sidesheet.md"
+
+[[sample]]
+id = "MD3-X07"
+family = "material"
+category = "Containment"
+title = "Md3Carousel"
+slug = "md3carousel"
+route = "material-md3carousel"
+docs = "material/md3carousel.md"
+
+[[sample]]
+id = "MD3-X08"
+family = "material"
+category = "Containment"
+title = "Md3List"
+slug = "md3list"
+route = "material-md3list"
+docs = "material/md3list.md"
+
+[[sample]]
+id = "MD3-X09"
+family = "material"
+category = "Containment"
+title = "Md3ListItem"
+slug = "md3listitem"
+route = "material-md3listitem"
+docs = "material/md3listitem.md"
+
+[[sample]]
+id = "MD3-X10"
+family = "material"
+category = "Containment"
+title = "Md3ExpansionTile"
+slug = "md3expansiontile"
+route = "material-md3expansiontile"
+docs = "material/md3expansiontile.md"
+
+[[sample]]
+id = "MD3-X11"
+family = "material"
+category = "Containment"
+title = "Md3ExpansionPanelList"
+slug = "md3expansionpanellist"
+route = "material-md3expansionpanellist"
+docs = "material/md3expansionpanellist.md"
+
+[[sample]]
+id = "MD3-X12"
+family = "material"
+category = "Containment"
+title = "Md3DataTable"
+slug = "md3datatable"
+route = "material-md3datatable"
+docs = "material/md3datatable.md"
+
+[[sample]]
+id = "MD3-X13"
+family = "material"
+category = "Containment"
+title = "Md3Stepper"
+slug = "md3stepper"
+route = "material-md3stepper"
+docs = "material/md3stepper.md"
+
+[[sample]]
+id = "MD3-N01"
+family = "material"
+category = "Navigation"
+title = "Md3AppBar"
+slug = "md3appbar"
+route = "material-md3appbar"
+docs = "material/md3appbar.md"
+
+[[sample]]
+id = "MD3-N02"
+family = "material"
+category = "Navigation"
+title = "Md3Toolbar"
+slug = "md3toolbar"
+route = "material-md3toolbar"
+docs = "material/md3toolbar.md"
+
+[[sample]]
+id = "MD3-N03"
+family = "material"
+category = "Navigation"
+title = "Md3Scaffold"
+slug = "md3scaffold"
+route = "material-md3scaffold"
+docs = "material/md3scaffold.md"
+
+[[sample]]
+id = "MD3-N04"
+family = "material"
+category = "Navigation"
+title = "Md3ScaffoldMessenger"
+slug = "md3scaffoldmessenger"
+route = "material-md3scaffoldmessenger"
+docs = "material/md3scaffoldmessenger.md"
+
+[[sample]]
+id = "MD3-N05"
+family = "material"
+category = "Navigation"
+title = "Md3NavigationBar"
+slug = "md3navigationbar"
+route = "material-md3navigationbar"
+docs = "material/md3navigationbar.md"
+
+[[sample]]
+id = "MD3-N06"
+family = "material"
+category = "Navigation"
+title = "Md3NavigationRail"
+slug = "md3navigationrail"
+route = "material-md3navigationrail"
+docs = "material/md3navigationrail.md"
+
+[[sample]]
+id = "MD3-N07"
+family = "material"
+category = "Navigation"
+title = "Md3NavigationDrawer"
+slug = "md3navigationdrawer"
+route = "material-md3navigationdrawer"
+docs = "material/md3navigationdrawer.md"
+
+[[sample]]
+id = "MD3-N08"
+family = "material"
+category = "Navigation"
+title = "Md3NavigationDrawerHeader"
+slug = "md3navigationdrawerheader"
+route = "material-md3navigationdrawerheader"
+docs = "material/md3navigationdrawerheader.md"
+
+[[sample]]
+id = "MD3-N09"
+family = "material"
+category = "Navigation"
+title = "Md3Tabs"
+slug = "md3tabs"
+route = "material-md3tabs"
+docs = "material/md3tabs.md"
+
+[[sample]]
+id = "MD3-N10"
+family = "material"
+category = "Navigation"
+title = "Md3TabBarView"
+slug = "md3tabbarview"
+route = "material-md3tabbarview"
+docs = "material/md3tabbarview.md"
+
+[[sample]]
+id = "MD3-N11"
+family = "material"
+category = "Navigation"
+title = "Back/Close/Drawer Buttons"
+slug = "back-close-drawer-buttons"
+route = "material-back-close-drawer-buttons"
+docs = "material/back-close-drawer-buttons.md"
+
+[[sample]]
+id = "MD3-S01"
+family = "material"
+category = "Selection"
+title = "Md3Checkbox"
+slug = "md3checkbox"
+route = "material-md3checkbox"
+docs = "material/md3checkbox.md"
+
+[[sample]]
+id = "MD3-S02"
+family = "material"
+category = "Selection"
+title = "Md3CheckboxListTile"
+slug = "md3checkboxlisttile"
+route = "material-md3checkboxlisttile"
+docs = "material/md3checkboxlisttile.md"
+
+[[sample]]
+id = "MD3-S03"
+family = "material"
+category = "Selection"
+title = "Md3RadioButton + Group"
+slug = "md3radiobutton-group"
+route = "material-md3radiobutton-group"
+docs = "material/md3radiobutton-group.md"
+
+[[sample]]
+id = "MD3-S04"
+family = "material"
+category = "Selection"
+title = "Md3RadioListTile"
+slug = "md3radiolisttile"
+route = "material-md3radiolisttile"
+docs = "material/md3radiolisttile.md"
+
+[[sample]]
+id = "MD3-S05"
+family = "material"
+category = "Selection"
+title = "Md3Switch"
+slug = "md3switch"
+route = "material-md3switch"
+docs = "material/md3switch.md"
+
+[[sample]]
+id = "MD3-S06"
+family = "material"
+category = "Selection"
+title = "Md3SwitchListTile"
+slug = "md3switchlisttile"
+route = "material-md3switchlisttile"
+docs = "material/md3switchlisttile.md"
+
+[[sample]]
+id = "MD3-S07"
+family = "material"
+category = "Selection"
+title = "Md3Chip"
+slug = "md3chip"
+route = "material-md3chip"
+docs = "material/md3chip.md"
+
+[[sample]]
+id = "MD3-S08"
+family = "material"
+category = "Selection"
+title = "Md3Slider"
+slug = "md3slider"
+route = "material-md3slider"
+docs = "material/md3slider.md"
+
+[[sample]]
+id = "MD3-S09"
+family = "material"
+category = "Selection"
+title = "Md3Menu"
+slug = "md3menu"
+route = "material-md3menu"
+docs = "material/md3menu.md"
+
+[[sample]]
+id = "MD3-S10"
+family = "material"
+category = "Selection"
+title = "Md3MenuBar"
+slug = "md3menubar"
+route = "material-md3menubar"
+docs = "material/md3menubar.md"
+
+[[sample]]
+id = "MD3-S11"
+family = "material"
+category = "Selection"
+title = "Md3SubmenuButton"
+slug = "md3submenubutton"
+route = "material-md3submenubutton"
+docs = "material/md3submenubutton.md"
+
+[[sample]]
+id = "MD3-S12"
+family = "material"
+category = "Selection"
+title = "Md3PopupMenuButton"
+slug = "md3popupmenubutton"
+route = "material-md3popupmenubutton"
+docs = "material/md3popupmenubutton.md"
+
+[[sample]]
+id = "MD3-S13"
+family = "material"
+category = "Selection"
+title = "Md3DropdownMenu"
+slug = "md3dropdownmenu"
+route = "material-md3dropdownmenu"
+docs = "material/md3dropdownmenu.md"
+
+[[sample]]
+id = "MD3-S14"
+family = "material"
+category = "Selection"
+title = "Md3DropdownMenuFormField"
+slug = "md3dropdownmenuformfield"
+route = "material-md3dropdownmenuformfield"
+docs = "material/md3dropdownmenuformfield.md"
+
+[[sample]]
+id = "MD3-S15"
+family = "material"
+category = "Selection"
+title = "Md3DropdownButton"
+slug = "md3dropdownbutton"
+route = "material-md3dropdownbutton"
+docs = "material/md3dropdownbutton.md"
+
+[[sample]]
+id = "MD3-S16"
+family = "material"
+category = "Selection"
+title = "Md3DropdownButtonFormField"
+slug = "md3dropdownbuttonformfield"
+route = "material-md3dropdownbuttonformfield"
+docs = "material/md3dropdownbuttonformfield.md"
+
+[[sample]]
+id = "MD3-S17"
+family = "material"
+category = "Selection"
+title = "Md3DatePicker"
+slug = "md3datepicker"
+route = "material-md3datepicker"
+docs = "material/md3datepicker.md"
+
+[[sample]]
+id = "MD3-S18"
+family = "material"
+category = "Selection"
+title = "Md3InputDatePickerFormField"
+slug = "md3inputdatepickerformfield"
+route = "material-md3inputdatepickerformfield"
+docs = "material/md3inputdatepickerformfield.md"
+
+[[sample]]
+id = "MD3-S19"
+family = "material"
+category = "Selection"
+title = "Md3TimePicker"
+slug = "md3timepicker"
+route = "material-md3timepicker"
+docs = "material/md3timepicker.md"
+
+[[sample]]
+id = "MD3-T01"
+family = "material"
+category = "Text Inputs"
+title = "Md3TextField"
+slug = "md3textfield"
+route = "material-md3textfield"
+docs = "material/md3textfield.md"
+
+[[sample]]
+id = "MD3-T02"
+family = "material"
+category = "Text Inputs"
+title = "Md3TextFormField"
+slug = "md3textformfield"
+route = "material-md3textformfield"
+docs = "material/md3textformfield.md"
+
+[[sample]]
+id = "MD3-T03"
+family = "material"
+category = "Text Inputs"
+title = "Md3Search"
+slug = "md3search"
+route = "material-md3search"
+docs = "material/md3search.md"
+
+[[sample]]
+id = "MD3-T04"
+family = "material"
+category = "Text Inputs"
+title = "Md3Autocomplete"
+slug = "md3autocomplete"
+route = "material-md3autocomplete"
+docs = "material/md3autocomplete.md"
+
+[[sample]]
+id = "MD3-T05"
+family = "material"
+category = "Text Inputs"
+title = "Text Selection Toolbar"
+slug = "text-selection-toolbar"
+route = "material-text-selection-toolbar"
+docs = "material/text-selection-toolbar.md"
+
+[[sample]]
+id = "CUP-F01"
+family = "cupertino"
+category = "Foundations"
+title = "Theme & Appearance"
+slug = "theme-appearance"
+route = "cupertino-theme-appearance"
+docs = "cupertino/theme-appearance.md"
+
+[[sample]]
+id = "CUP-F02"
+family = "cupertino"
+category = "Foundations"
+title = "Colors & DynamicColor"
+slug = "colors-dynamiccolor"
+route = "cupertino-colors-dynamiccolor"
+docs = "cupertino/colors-dynamiccolor.md"
+
+[[sample]]
+id = "CUP-F03"
+family = "cupertino"
+category = "Foundations"
+title = "Text Theme & Text Scaler"
+slug = "text-theme-text-scaler"
+route = "cupertino-text-theme-text-scaler"
+docs = "cupertino/text-theme-text-scaler.md"
+
+[[sample]]
+id = "CUP-F04"
+family = "cupertino"
+category = "Foundations"
+title = "Icons & Icon Theme"
+slug = "icons-icon-theme"
+route = "cupertino-icons-icon-theme"
+docs = "cupertino/icons-icon-theme.md"
+
+[[sample]]
+id = "CUP-F05"
+family = "cupertino"
+category = "Foundations"
+title = "Interface Level"
+slug = "interface-level"
+route = "cupertino-interface-level"
+docs = "cupertino/interface-level.md"
+
+[[sample]]
+id = "CUP-F06"
+family = "cupertino"
+category = "Foundations"
+title = "Focus Halo"
+slug = "focus-halo"
+route = "cupertino-focus-halo"
+docs = "cupertino/focus-halo.md"
+
+[[sample]]
+id = "CUP-F07"
+family = "cupertino"
+category = "Foundations"
+title = "Localizations"
+slug = "localizations"
+route = "cupertino-localizations"
+docs = "cupertino/localizations.md"
+
+[[sample]]
+id = "CUP-F08"
+family = "cupertino"
+category = "Foundations"
+title = "Backdrop Filters"
+slug = "backdrop-filters"
+route = "cupertino-backdrop-filters"
+docs = "cupertino/backdrop-filters.md"
+
+[[sample]]
+id = "CUP-F09"
+family = "cupertino"
+category = "Foundations"
+title = "Haptics"
+slug = "haptics"
+route = "cupertino-haptics"
+docs = "cupertino/haptics.md"
+
+[[sample]]
+id = "CUP-F10"
+family = "cupertino"
+category = "Foundations"
+title = "Font Registry & Design Tokens"
+slug = "font-registry-design-tokens"
+route = "cupertino-font-registry-design-tokens"
+docs = "cupertino/font-registry-design-tokens.md"
+
+[[sample]]
+id = "CUP-A01"
+family = "cupertino"
+category = "Actions"
+title = "CupertinoButton"
+slug = "cupertinobutton"
+route = "cupertino-cupertinobutton"
+docs = "cupertino/cupertinobutton.md"
+
+[[sample]]
+id = "CUP-A02"
+family = "cupertino"
+category = "Actions"
+title = "CupertinoContextMenu"
+slug = "cupertinocontextmenu"
+route = "cupertino-cupertinocontextmenu"
+docs = "cupertino/cupertinocontextmenu.md"
+
+[[sample]]
+id = "CUP-X01"
+family = "cupertino"
+category = "Containment"
+title = "CupertinoAlertDialog + DialogAction"
+slug = "cupertinoalertdialog-dialogaction"
+route = "cupertino-cupertinoalertdialog-dialogaction"
+docs = "cupertino/cupertinoalertdialog-dialogaction.md"
+
+[[sample]]
+id = "CUP-X02"
+family = "cupertino"
+category = "Containment"
+title = "CupertinoActionSheet"
+slug = "cupertinoactionsheet"
+route = "cupertino-cupertinoactionsheet"
+docs = "cupertino/cupertinoactionsheet.md"
+
+[[sample]]
+id = "CUP-X03"
+family = "cupertino"
+category = "Containment"
+title = "CupertinoSheet"
+slug = "cupertinosheet"
+route = "cupertino-cupertinosheet"
+docs = "cupertino/cupertinosheet.md"
+
+[[sample]]
+id = "CUP-X04"
+family = "cupertino"
+category = "Containment"
+title = "CupertinoPopupSurface"
+slug = "cupertinopopupsurface"
+route = "cupertino-cupertinopopupsurface"
+docs = "cupertino/cupertinopopupsurface.md"
+
+[[sample]]
+id = "CUP-X05"
+family = "cupertino"
+category = "Containment"
+title = "CupertinoListTile"
+slug = "cupertinolisttile"
+route = "cupertino-cupertinolisttile"
+docs = "cupertino/cupertinolisttile.md"
+
+[[sample]]
+id = "CUP-X06"
+family = "cupertino"
+category = "Containment"
+title = "CupertinoListSection"
+slug = "cupertinolistsection"
+route = "cupertino-cupertinolistsection"
+docs = "cupertino/cupertinolistsection.md"
+
+[[sample]]
+id = "CUP-X07"
+family = "cupertino"
+category = "Containment"
+title = "CupertinoFormSection"
+slug = "cupertinoformsection"
+route = "cupertino-cupertinoformsection"
+docs = "cupertino/cupertinoformsection.md"
+
+[[sample]]
+id = "CUP-X08"
+family = "cupertino"
+category = "Containment"
+title = "CupertinoFormRow"
+slug = "cupertinoformrow"
+route = "cupertino-cupertinoformrow"
+docs = "cupertino/cupertinoformrow.md"
+
+[[sample]]
+id = "CUP-X09"
+family = "cupertino"
+category = "Containment"
+title = "CupertinoExpansionTile"
+slug = "cupertinoexpansiontile"
+route = "cupertino-cupertinoexpansiontile"
+docs = "cupertino/cupertinoexpansiontile.md"
+
+[[sample]]
+id = "CUP-X10"
+family = "cupertino"
+category = "Containment"
+title = "CupertinoHairline"
+slug = "cupertinohairline"
+route = "cupertino-cupertinohairline"
+docs = "cupertino/cupertinohairline.md"
+
+[[sample]]
+id = "CUP-B01"
+family = "cupertino"
+category = "Feedback"
+title = "CupertinoActivityIndicator"
+slug = "cupertinoactivityindicator"
+route = "cupertino-cupertinoactivityindicator"
+docs = "cupertino/cupertinoactivityindicator.md"
+
+[[sample]]
+id = "CUP-B02"
+family = "cupertino"
+category = "Feedback"
+title = "CupertinoLinearActivityIndicator"
+slug = "cupertinolinearactivityindicator"
+route = "cupertino-cupertinolinearactivityindicator"
+docs = "cupertino/cupertinolinearactivityindicator.md"
+
+[[sample]]
+id = "CUP-B03"
+family = "cupertino"
+category = "Feedback"
+title = "CupertinoScrollbar"
+slug = "cupertinoscrollbar"
+route = "cupertino-cupertinoscrollbar"
+docs = "cupertino/cupertinoscrollbar.md"
+
+[[sample]]
+id = "CUP-B04"
+family = "cupertino"
+category = "Feedback"
+title = "CupertinoRefreshIndicator"
+slug = "cupertinorefreshindicator"
+route = "cupertino-cupertinorefreshindicator"
+docs = "cupertino/cupertinorefreshindicator.md"
+
+[[sample]]
+id = "CUP-B05"
+family = "cupertino"
+category = "Feedback"
+title = "CupertinoSliverRefreshControl"
+slug = "cupertinosliverrefreshcontrol"
+route = "cupertino-cupertinosliverrefreshcontrol"
+docs = "cupertino/cupertinosliverrefreshcontrol.md"
+
+[[sample]]
+id = "CUP-N01"
+family = "cupertino"
+category = "Navigation"
+title = "CupertinoNavigationBar"
+slug = "cupertinonavigationbar"
+route = "cupertino-cupertinonavigationbar"
+docs = "cupertino/cupertinonavigationbar.md"
+
+[[sample]]
+id = "CUP-N02"
+family = "cupertino"
+category = "Navigation"
+title = "CupertinoSliverNavigationBar"
+slug = "cupertinoslivernavigationbar"
+route = "cupertino-cupertinoslivernavigationbar"
+docs = "cupertino/cupertinoslivernavigationbar.md"
+
+[[sample]]
+id = "CUP-N03"
+family = "cupertino"
+category = "Navigation"
+title = "CupertinoPageScaffold"
+slug = "cupertinopagescaffold"
+route = "cupertino-cupertinopagescaffold"
+docs = "cupertino/cupertinopagescaffold.md"
+
+[[sample]]
+id = "CUP-N04"
+family = "cupertino"
+category = "Navigation"
+title = "CupertinoPageTransition"
+slug = "cupertinopagetransition"
+route = "cupertino-cupertinopagetransition"
+docs = "cupertino/cupertinopagetransition.md"
+
+[[sample]]
+id = "CUP-N05"
+family = "cupertino"
+category = "Navigation"
+title = "CupertinoPageRoute"
+slug = "cupertinopageroute"
+route = "cupertino-cupertinopageroute"
+docs = "cupertino/cupertinopageroute.md"
+
+[[sample]]
+id = "CUP-N06"
+family = "cupertino"
+category = "Navigation"
+title = "CupertinoDialogRoute"
+slug = "cupertinodialogroute"
+route = "cupertino-cupertinodialogroute"
+docs = "cupertino/cupertinodialogroute.md"
+
+[[sample]]
+id = "CUP-N07"
+family = "cupertino"
+category = "Navigation"
+title = "CupertinoModalPopupRoute"
+slug = "cupertinomodalpopuproute"
+route = "cupertino-cupertinomodalpopuproute"
+docs = "cupertino/cupertinomodalpopuproute.md"
+
+[[sample]]
+id = "CUP-N08"
+family = "cupertino"
+category = "Navigation"
+title = "CupertinoNavigator"
+slug = "cupertinonavigator"
+route = "cupertino-cupertinonavigator"
+docs = "cupertino/cupertinonavigator.md"
+
+[[sample]]
+id = "CUP-N09"
+family = "cupertino"
+category = "Navigation"
+title = "CupertinoTabBar"
+slug = "cupertinotabbar"
+route = "cupertino-cupertinotabbar"
+docs = "cupertino/cupertinotabbar.md"
+
+[[sample]]
+id = "CUP-N10"
+family = "cupertino"
+category = "Navigation"
+title = "CupertinoTabScaffold"
+slug = "cupertinotabscaffold"
+route = "cupertino-cupertinotabscaffold"
+docs = "cupertino/cupertinotabscaffold.md"
+
+[[sample]]
+id = "CUP-N11"
+family = "cupertino"
+category = "Navigation"
+title = "CupertinoTabView"
+slug = "cupertinotabview"
+route = "cupertino-cupertinotabview"
+docs = "cupertino/cupertinotabview.md"
+
+[[sample]]
+id = "CUP-S01"
+family = "cupertino"
+category = "Selection"
+title = "CupertinoCheckbox"
+slug = "cupertinocheckbox"
+route = "cupertino-cupertinocheckbox"
+docs = "cupertino/cupertinocheckbox.md"
+
+[[sample]]
+id = "CUP-S02"
+family = "cupertino"
+category = "Selection"
+title = "CupertinoRadio + Group"
+slug = "cupertinoradio-group"
+route = "cupertino-cupertinoradio-group"
+docs = "cupertino/cupertinoradio-group.md"
+
+[[sample]]
+id = "CUP-S03"
+family = "cupertino"
+category = "Selection"
+title = "CupertinoSwitch"
+slug = "cupertinoswitch"
+route = "cupertino-cupertinoswitch"
+docs = "cupertino/cupertinoswitch.md"
+
+[[sample]]
+id = "CUP-S04"
+family = "cupertino"
+category = "Selection"
+title = "CupertinoSlider"
+slug = "cupertinoslider"
+route = "cupertino-cupertinoslider"
+docs = "cupertino/cupertinoslider.md"
+
+[[sample]]
+id = "CUP-S05"
+family = "cupertino"
+category = "Selection"
+title = "CupertinoSegmentedControl"
+slug = "cupertinosegmentedcontrol"
+route = "cupertino-cupertinosegmentedcontrol"
+docs = "cupertino/cupertinosegmentedcontrol.md"
+
+[[sample]]
+id = "CUP-S06"
+family = "cupertino"
+category = "Selection"
+title = "CupertinoSlidingSegmentedControl"
+slug = "cupertinoslidingsegmentedcontrol"
+route = "cupertino-cupertinoslidingsegmentedcontrol"
+docs = "cupertino/cupertinoslidingsegmentedcontrol.md"
+
+[[sample]]
+id = "CUP-S07"
+family = "cupertino"
+category = "Selection"
+title = "CupertinoMenuAnchor"
+slug = "cupertinomenuanchor"
+route = "cupertino-cupertinomenuanchor"
+docs = "cupertino/cupertinomenuanchor.md"
+
+[[sample]]
+id = "CUP-P01"
+family = "cupertino"
+category = "Pickers"
+title = "CupertinoPicker"
+slug = "cupertinopicker"
+route = "cupertino-cupertinopicker"
+docs = "cupertino/cupertinopicker.md"
+
+[[sample]]
+id = "CUP-P02"
+family = "cupertino"
+category = "Pickers"
+title = "CupertinoDatePicker"
+slug = "cupertinodatepicker"
+route = "cupertino-cupertinodatepicker"
+docs = "cupertino/cupertinodatepicker.md"
+
+[[sample]]
+id = "CUP-P03"
+family = "cupertino"
+category = "Pickers"
+title = "CupertinoTimerPicker"
+slug = "cupertinotimerpicker"
+route = "cupertino-cupertinotimerpicker"
+docs = "cupertino/cupertinotimerpicker.md"
+
+[[sample]]
+id = "CUP-T01"
+family = "cupertino"
+category = "Text Inputs"
+title = "CupertinoTextField"
+slug = "cupertinotextfield"
+route = "cupertino-cupertinotextfield"
+docs = "cupertino/cupertinotextfield.md"
+
+[[sample]]
+id = "CUP-T02"
+family = "cupertino"
+category = "Text Inputs"
+title = "CupertinoSearchTextField"
+slug = "cupertinosearchtextfield"
+route = "cupertino-cupertinosearchtextfield"
+docs = "cupertino/cupertinosearchtextfield.md"
+
+[[sample]]
+id = "CUP-T03"
+family = "cupertino"
+category = "Text Inputs"
+title = "CupertinoTextFormFieldRow"
+slug = "cupertinotextformfieldrow"
+route = "cupertino-cupertinotextformfieldrow"
+docs = "cupertino/cupertinotextformfieldrow.md"
+
+[[sample]]
+id = "CUP-T04"
+family = "cupertino"
+category = "Text Inputs"
+title = "CupertinoTextSelectionToolbar"
+slug = "cupertinotextselectiontoolbar"
+route = "cupertino-cupertinotextselectiontoolbar"
+docs = "cupertino/cupertinotextselectiontoolbar.md"
+
+[[sample]]
+id = "CUP-T05"
+family = "cupertino"
+category = "Text Inputs"
+title = "CupertinoTextMagnifier"
+slug = "cupertinotextmagnifier"
+route = "cupertino-cupertinotextmagnifier"
+docs = "cupertino/cupertinotextmagnifier.md"

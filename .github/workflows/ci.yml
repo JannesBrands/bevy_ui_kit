@@ -1,0 +1,408 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+# The toolchain is pinned to Rust 1.100 (the MSRV in Cargo.toml, mirrored by
+# rust-toolchain.toml). Every job pins the dtolnay action to a full commit SHA
+# within its master history and passes the toolchain explicitly; keep these in
+# sync when the pin moves.
+
+jobs:
+  fmt:
+    name: fmt
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 1.100
+        with:
+          toolchain: "1.100"
+          components: rustfmt
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+  clippy:
+    name: clippy
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 1.100
+        with:
+          toolchain: "1.100"
+          components: clippy
+
+      - name: Install Bevy Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev \
+            libudev-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libx11-dev \
+            libxcb1-dev \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libdrm-dev \
+            libgbm-dev \
+            libegl1-mesa-dev
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # This job builds three feature sets of the workspace; without
+      # reclaiming the runner's preinstalled toolchains the second
+      # (all-features) build runs out of disk mid-compile.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h .
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 1.100
+        with:
+          toolchain: "1.100"
+
+      - name: Install Bevy Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev \
+            libudev-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libx11-dev \
+            libxcb1-dev \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libdrm-dev \
+            libgbm-dev \
+            libegl1-mesa-dev
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+
+      - name: Run tests
+        run: cargo test --workspace
+
+      # `--workspace` above only builds default features, so the
+      # `default-assets` assets and the serde derives behind them would
+      # never be exercised; this run covers the all-features surface
+      # (including the bevy_ui_material serde/WGSL tests).
+      - name: Run bevy_ui_material tests with all features
+        run: cargo test -p bevy_ui_material --all-features
+
+      - name: Run bevy_ui_foundation tests without default features
+        run: cargo test -p bevy_ui_foundation --no-default-features
+
+      # Example targets are not built by `cargo test --workspace`, so
+      # without this step the gallery/driver unit tests (incl. the
+      # shared build_helpers tests) would never run in CI.
+      - name: Run example tests (gallery + parity driver)
+        run: cargo test -p material-design-3-examples --examples
+
+  # Reports coverage into the job log only (no artifact upload action).
+  # Non-blocking for now (`continue-on-error`): once a baseline is
+  # established this can be switched to a blocking gate.
+  coverage:
+    name: coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 1.100
+        with:
+          toolchain: "1.100"
+
+      - name: Install Bevy Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev \
+            libudev-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libx11-dev \
+            libxcb1-dev \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libdrm-dev \
+            libgbm-dev \
+            libegl1-mesa-dev
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+
+      - name: Install cargo-llvm-cov
+        run: cargo install cargo-llvm-cov --locked --version 0.9.4
+
+      - name: Run tests with coverage summary
+        run: cargo llvm-cov --workspace --summary-only
+
+  doc:
+    name: doc
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 1.100
+        with:
+          toolchain: "1.100"
+
+      - name: Install Bevy Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev \
+            libudev-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libx11-dev \
+            libxcb1-dev \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libdrm-dev \
+            libgbm-dev \
+            libegl1-mesa-dev
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+
+      - name: Build documentation
+        run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
+
+  deny:
+    name: deny
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Check dependencies (cargo-deny)
+        uses: EmbarkStudios/cargo-deny-action@2739ab21c6af9681b483ae4fe5f3d56604407b2b # v2
+
+  audit:
+    name: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 1.100
+        with:
+          toolchain: "1.100"
+
+      # Cargo.lock is gitignored for this library workspace, so the
+      # lockfile cargo-audit scans has to be generated in-job first.
+      - name: Generate Cargo.lock
+        run: cargo generate-lockfile
+
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        with:
+          tool: cargo-audit@0.23.0
+
+      - name: Run cargo audit
+        run: cargo audit
+
+  typos:
+    name: typos
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Check spelling (typos)
+        uses: crate-ci/typos@b41eb62e9a8096c9ba6636e2365d3f56018a203c # master
+
+  loc:
+    name: loc (1,000 non-test LOC)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 1.100
+        with:
+          toolchain: "1.100"
+
+      - name: Check non-test LOC limit
+        run: cargo run --quiet -p xtask -- loc-check --summary
+
+  msrv:
+    name: msrv (Rust 1.100)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 1.100
+        with:
+          toolchain: "1.100"
+
+      - name: Install Bevy Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev \
+            libudev-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libx11-dev \
+            libxcb1-dev \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libdrm-dev \
+            libgbm-dev \
+            libegl1-mesa-dev
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+
+      - name: Check workspace compiles on the MSRV
+        run: cargo check --workspace
+
+  features:
+    name: features (all-features clippy + no-default-features)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # Four different feature combinations are built in this job;
+      # reclaim the preinstalled toolchains first so the later
+      # combinations do not run out of disk (see the `test` job).
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h .
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 1.100
+        with:
+          toolchain: "1.100"
+          components: clippy
+
+      - name: Install Bevy Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev \
+            libudev-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libx11-dev \
+            libxcb1-dev \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libdrm-dev \
+            libgbm-dev \
+            libegl1-mesa-dev
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+
+      - name: Run Clippy with all features
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+      - name: Check bevy_ui_material without default features
+        run: cargo check -p bevy_ui_material --no-default-features
+
+      - name: Check bevy_ui_foundation without default features
+        run: cargo check -p bevy_ui_foundation --no-default-features
+
+      - name: Check bevy_ui_material without default features (Bevy UI backend)
+        run: cargo check -p bevy_ui_material --no-default-features --features bevy_ui_backend
+
+  package:
+    name: package (published contents)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 1.100
+        with:
+          toolchain: "1.100"
+
+      - name: Assert publishable crate contents
+        run: |
+          for crate in bevy_ui_foundation bevy_ui_cupertino bevy_ui_material; do
+            list="$(cargo package -p "$crate" --list --allow-dirty)"
+            echo "$list" | grep -qx "LICENSE-MIT"
+            echo "$list" | grep -qx "LICENSE-APACHE"
+            echo "$list" | grep -qx "NOTICE"
+            echo "$list" | grep -qx "THIRD_PARTY_NOTICES.md"
+            if echo "$list" | grep -q '^tests/'; then
+              echo "$crate package must not ship tests/"; exit 1
+            fi
+          done
+          list="$(cargo package -p bevy_ui_material --list --allow-dirty)"
+          echo "$list" | grep -qx "assets/shaders/md_ripple.wgsl"
+          echo "$list" | grep -qx "assets/shaders/md_shape_morph.wgsl"
+          echo "$list" | grep -qx "assets/fonts/README.md"
+          echo "$list" | grep -qx "assets/fonts/LICENSE.txt"
+          echo "$list" | grep -qx "assets/fonts/BSD-3-Clause-Flutter.txt"
+          echo "$list" | grep -qx "assets/fonts/OFL-1.1-NotoSans.txt"
+          echo "$list" | grep -qx "assets/fonts/Apache-2.0.txt"
+
+  toml:
+    name: toml (taplo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Taplo
+        run: |
+          curl -fsSL -o /tmp/taplo.gz "https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-linux-x86_64.gz"
+          echo "8fe196b894ccf9072f98d4e1013a180306e17d244830b03986ee5e8eabeb6156  /tmp/taplo.gz" | sha256sum -c -
+          gunzip -f /tmp/taplo.gz
+          chmod +x /tmp/taplo
+
+      - name: Check TOML formatting (taplo)
+        run: /tmp/taplo fmt --check

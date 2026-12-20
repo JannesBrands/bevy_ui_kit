@@ -1,0 +1,18 @@
+bevy_ui_foundation — third-party attribution
+==============================================
+
+`bevy_ui_foundation` is dual-licensed under MIT OR Apache-2.0 (see
+LICENSE-MIT and LICENSE-APACHE in this directory). It incorporates
+third-party material whose own licenses govern those parts:
+
+- Flutter (BSD-3-Clause, https://github.com/flutter/flutter): substantial
+  portions of the motion, layout, scrolling, input, accessibility, and
+  text primitives are ports, translations, or behavioral mirrors of the
+  Flutter framework. For example, the three-point cubic easing in
+  `src/motion/curve.rs` is a port of Flutter's
+  `ThreePointCubic.transformInternal`.
+
+The complete BSD-3-Clause copyright notice, conditions, and disclaimer
+are in `THIRD_PARTY_NOTICES.md` in this crate. Flutter-derived portions
+remain under BSD-3-Clause; the MIT/Apache-2.0 dual license applies to the
+rest of the crate.
