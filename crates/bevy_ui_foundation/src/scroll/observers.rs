@@ -14,10 +14,7 @@ use super::drag::lose_carried_momentum_if_stationary;
 use super::keyboard::KeyboardScrollExempt;
 use super::nested::NestedScrollCoordinator;
 use super::nested::NestedScrollSnapshot;
-use super::nested::ancestor_chain;
 use super::nested::distribute;
-use super::nested::forward_leftover_to_ancestors;
-use super::nested::leftover_after;
 use super::physics::ScrollAxis;
 use super::scrollbar::ScrollViewScrollbarTrack;
 use super::state::ScrollViewState;
@@ -65,12 +62,11 @@ use bevy::ui_widgets::ScrollbarThumb as UiScrollbarThumb;
 /// always passes (presses on empty viewport).
 ///
 /// Since found-scroll-sliver WP-5 the outer views stay inactive here on
-/// purpose: the innermost view's drag observer applies its delta first
-/// and forwards the unconsumed remainder up the ancestor chain in the
-/// same event (see [`super::nested`]), so the outer root needs no
-/// tracker activity of its own for the handoff — its velocity/hold
-/// stays untouched and its ballistics run per-view from the forwarded
-/// offsets.
+/// purpose: the innermost view owns the drag gesture for its whole
+/// lifetime (at its edge the delta clamps/absorbs there and is never
+/// forwarded to an ancestor mid-gesture), so the outer root needs no
+/// tracker activity of its own. Discrete wheel notches are separate
+/// events and keep their ancestor chaining in the wheel system.
 ///
 /// Widgets that merely observe presses/taps/hover/activation along the path
 /// (`InkWell` and `GestureDetector` surfaces, buttons, list tiles, MD3
@@ -805,9 +801,9 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
                 return;
             }
             // Accepted scroll drags starve ancestor recognizers of
-            // this sample (the arena half of the win; the leftover
-            // handoff to ancestor *scroll views* below is manual and
-            // unaffected, as their own observers stay inactive).
+            // this sample; ancestor scroll views never take over the
+            // gesture either (their own observers stay inactive and no
+            // leftover is forwarded mid-drag).
             if tracker.scrolling {
                 drag.propagate(false);
             }
@@ -833,17 +829,17 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
                 |_| AxisDirection::from_axis_and_reverse(state.axis, false),
                 |config| config.axis_direction_for(state.axis),
             );
-            let drag_axis = state.axis;
             let offset_delta = direction.offset_delta_for_pointer(applied_pointer);
             // Coordinator distribution (WP-10/SCROLL-07): when this
             // drag root is a `NestedScrollCoordinator` inner, the
             // whole delta distributes through the coordinator table
             // (header collapses towards the end before the inners
             // scroll; inners scroll back towards the start before the
-            // header expands) instead of the legacy handoff below.
-            // This view's tracker stays leading either way; the
-            // release velocity crossing the inner/outer boundary is
-            // the ballistic handoff's job (`nested_ballistic`).
+            // header expands); otherwise the single-view path below
+            // keeps the gesture owned by this view. This view's tracker
+            // stays leading either way; the release velocity crossing
+            // the inner/outer boundary is the ballistic handoff's job
+            // (`nested_ballistic`).
             if let Some(coordinator) = coordinators
                 .iter()
                 .find(|coordinator| coordinator.is_inner(drag_root))
@@ -883,25 +879,14 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
                 let Ok(mut state) = states.get_mut(drag_root) else {
                     return;
                 };
-                let result = state.apply_user_offset(offset_delta);
-                // Nested handoff (WP-5): whatever this (innermost) view did
-                // not consume — clamped at an extent edge, or travelling on
-                // an axis this view does not scroll — is forwarded to the
-                // ancestor chain in this same event, innermost-first. This
-                // view's tracker/velocity/hold stays leading; ancestors
-                // receive the offset only (no fling seeding).
-                let leftover =
-                    leftover_after(offset_delta, result.consumed, drag_axis, state.physics);
-                if leftover != Vec2::ZERO {
-                    let chain = ancestor_chain(drag_root, &parents);
-                    let _ = forward_leftover_to_ancestors(
-                        &chain,
-                        leftover,
-                        direction,
-                        &mut states,
-                        &configs,
-                    );
-                }
+                // A continuous drag gesture that started on this view stays
+                // owned by it for its whole lifetime: when the view reaches
+                // its extent edge the excess is absorbed/clamped here and is
+                // never handed to an ancestor view mid-gesture (the parent's
+                // scrollbar must not take over a gesture that was scrolling
+                // the child). Wheel notches remain separate events and keep
+                // their own ancestor chain.
+                let _ = state.apply_user_offset(offset_delta);
             }
         },
     );

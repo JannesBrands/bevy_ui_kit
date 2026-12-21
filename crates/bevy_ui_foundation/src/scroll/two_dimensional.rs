@@ -3,11 +3,13 @@
 //! found-scroll-sliver WP-9/FEHL-02, simplified).
 //!
 //! Compatibility composition: the two foundation views nested the
-//! way any hand-nested pair nests, so wheel/drag leftover forwarding
+//! way any hand-nested pair nests, so wheel leftover forwarding
 //! (innermost first, WP-5) already routes a vertical wheel over the
 //! inner view to the outer one and a horizontal wheel to the inner
 //! one, exactly the independent-two-axes behaviour the acceptance
-//! tests pin.
+//! tests pin. Continuous pointer drags/pans stay owned by the view
+//! they started on; the true diagonal engine is the dedicated
+//! viewport below.
 //!
 //! SCROLL-01: this nested composition is kept for FEHL-02 handle /
 //! controller compatibility; the **true** single viewport engine is

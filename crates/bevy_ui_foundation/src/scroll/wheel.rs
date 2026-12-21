@@ -13,9 +13,7 @@ use super::drag::estimate_velocity;
 use super::drag::fling_axis_velocity;
 use super::nested::NestedScrollCoordinator;
 use super::nested::NestedScrollSnapshot;
-use super::nested::ancestor_chain;
 use super::nested::distribute;
-use super::nested::forward_leftover_with;
 use super::nested::leftover_after;
 use super::physics::ScrollAxis;
 use super::state::ScrollViewState;
@@ -214,14 +212,12 @@ pub fn handle_mouse_wheel_scroll_system(
                     let target = active_pan
                         .or_else(|| innermost_wheel_target(&candidates_buf, &mut views, &configs));
                     let mut handled = false;
-                    let mut pan_leftover = Vec2::ZERO;
-                    let mut pan_source_direction = AxisDirection::Down;
                     if let Some(target) = target
                         && let Ok((_, mut tracker)) = pans.get_mut(target)
                     {
                         // Reversed views negate the pan delta (WP-4,
                         // unified on `AxisDirection` in WP-3/SCROLL-04).
-                        pan_source_direction = pan_direction(&views, &configs, target);
+                        let pan_source_direction = pan_direction(&views, &configs, target);
                         let delta = pan_source_direction.offset_delta_for_wheel(delta);
                         tracker.active = true;
                         tracker.samples.clear();
@@ -229,11 +225,11 @@ pub fn handle_mouse_wheel_scroll_system(
                         handled = true;
                         // A pan is a new scroll activity: it replaces any
                         // running coast (apply_user_offset stops momentum).
-                        // The unconsumed remainder hands off to ancestors
-                        // (WP-5), like the drag path — or distributes
-                        // coordinator-first when the target is a
-                        // `NestedScrollCoordinator` inner (WP-10).
-                        pan_leftover = apply_pan_delta(
+                        // The pan gesture stays owned by its target view;
+                        // a coordinator inner still distributes through the
+                        // coordinator table, but no legacy ancestor handoff
+                        // runs mid-gesture.
+                        let _ = apply_pan_delta(
                             target,
                             delta,
                             pan_source_direction,
@@ -243,16 +239,6 @@ pub fn handle_mouse_wheel_scroll_system(
                         );
                     }
                     if handled {
-                        if let Some(target) = target {
-                            forward_pan_leftover(
-                                target,
-                                pan_leftover,
-                                pan_source_direction,
-                                &mut views,
-                                &configs,
-                                &parents,
-                            );
-                        }
                         continue;
                     }
                     // No pan-capable target (host-built state without a
@@ -270,7 +256,7 @@ pub fn handle_mouse_wheel_scroll_system(
                             tracker.samples.remove(0);
                         }
                     }
-                    let pan_leftover = apply_pan_delta(
+                    let _ = apply_pan_delta(
                         target,
                         delta,
                         source_direction,
@@ -278,21 +264,12 @@ pub fn handle_mouse_wheel_scroll_system(
                         &configs,
                         &coordinators,
                     );
-                    forward_pan_leftover(
-                        target,
-                        pan_leftover,
-                        source_direction,
-                        &mut views,
-                        &configs,
-                        &parents,
-                    );
                     continue;
                 }
                 TouchPhase::Ended => {
                     let Some(target) = active_pan else { continue };
                     let source_direction = pan_direction(&views, &configs, target);
                     let delta = source_direction.offset_delta_for_wheel(delta);
-                    let mut pan_leftover = Vec2::ZERO;
                     if let Ok((_, mut tracker)) = pans.get_mut(target) {
                         let cumulative =
                             tracker.samples.last().map_or_default(|sample| sample.1) + delta;
@@ -301,7 +278,7 @@ pub fn handle_mouse_wheel_scroll_system(
                             tracker.samples.remove(0);
                         }
                         if delta != Vec2::ZERO {
-                            pan_leftover = apply_pan_delta(
+                            let _ = apply_pan_delta(
                                 target,
                                 delta,
                                 source_direction,
@@ -314,14 +291,6 @@ pub fn handle_mouse_wheel_scroll_system(
                             seed_pan_fling(&mut state, &mut tracker, now_secs, reduced_motion);
                         }
                     }
-                    forward_pan_leftover(
-                        target,
-                        pan_leftover,
-                        source_direction,
-                        &mut views,
-                        &configs,
-                        &parents,
-                    );
                     continue;
                 }
                 TouchPhase::Canceled => {
@@ -561,12 +530,11 @@ fn pan_direction(
 }
 
 /// Applies one pan-step `delta` (already in `source_direction`'s
-/// offset space) to `target` and returns the leftover for
-/// [`forward_pan_leftover`]: the legacy single-view application, or —
-/// when `target` is a [`NestedScrollCoordinator`] inner (WP-10) —
-/// the coordinator distribution ([`distribute`], applied through
-/// `apply_user_offset` like a drag), which consumes the whole step
-/// inside the coordinator set and reports no leftover.
+/// offset space) to `target` and returns the leftover. Continuous pan
+/// steps stay owned by `target` (the caller ignores the leftover for
+/// legacy views), while a [`NestedScrollCoordinator`] inner (WP-10)
+/// distributes the whole step through the coordinator table
+/// ([`distribute`], applied through `apply_user_offset` like a drag).
 #[allow(
     clippy::too_many_arguments,
     reason = "the wheel system's own query set, forwarded whole to the handoff"
@@ -624,56 +592,6 @@ fn apply_pan_delta(
         }
         Err(_) => Vec2::ZERO,
     }
-}
-
-/// Forwards a trackpad pan's unconsumed remainder from `target` up its
-/// ancestor chain (WP-5 nested handoff, innermost first). Ancestors
-/// receive it through `apply_user_offset` in their own reverse
-/// convention; no fling is seeded on them — the pan target's release
-/// velocity (see [`seed_pan_fling`]) stays leading, exactly like a drag.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "the wheel system's own query set, forwarded whole to the handoff"
-)]
-fn forward_pan_leftover(
-    target: Entity,
-    leftover: Vec2,
-    source_direction: AxisDirection,
-    views: &mut Query<(
-        Entity,
-        &mut ScrollViewState,
-        Option<&RelativeCursorPosition>,
-    )>,
-    configs: &Query<&ScrollConfig>,
-    parents: &Query<&ChildOf>,
-) {
-    if leftover == Vec2::ZERO {
-        return;
-    }
-    let chain = ancestor_chain(target, parents);
-    let _ = forward_leftover_with(&chain, leftover, |ancestor, leftover| {
-        let (_, mut state, _) = views.get_mut(ancestor).ok()?;
-        if !state.physics.allows_user_scrolling() || !state.should_accept_user_offset() {
-            return Some(Vec2::ZERO);
-        }
-        let ancestor_reverse = configs.get(ancestor).map_or_else(
-            |_| AxisDirection::from_axis_and_reverse(state.axis, false).is_reversed(),
-            |config| config.axis_direction_for(state.axis).is_reversed(),
-        );
-        let requested = if ancestor_reverse == source_direction.is_reversed() {
-            leftover
-        } else {
-            -leftover
-        };
-        let result = state.apply_user_offset(requested);
-        let after = leftover_after(requested, result.consumed, state.axis, state.physics);
-        let consumed = requested - after;
-        Some(if ancestor_reverse == source_direction.is_reversed() {
-            consumed
-        } else {
-            -consumed
-        })
-    });
 }
 
 /// Seeds the ballistic coast at the end of a trackpad pan from the tracked
