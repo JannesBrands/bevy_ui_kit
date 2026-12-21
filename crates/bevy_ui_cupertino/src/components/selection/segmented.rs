@@ -290,8 +290,8 @@ pub struct CupertinoSegmentedControlState {
     /// each segment's `ComputedNode` by the step system (parallel to
     /// `values`; `0.0` until layout resolves). Their maximum is the
     /// fallback shared basis for hand-built states without labels;
-    /// labelled controls derive the equal widest-label basis from
-    /// [`Self::intrinsic_basis`] instead
+    /// labelled controls derive the equal widest-label basis from the
+    /// internal intrinsic basis instead
     /// (`segmented_control.dart:751-766`).
     pub segment_widths: Vec<f32>,
     /// Whether the control's width is tight (laid out under a
