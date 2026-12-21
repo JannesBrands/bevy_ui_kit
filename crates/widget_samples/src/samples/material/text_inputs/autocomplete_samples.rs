@@ -88,7 +88,7 @@ pub(super) fn spawn_autocomplete(cx: &mut SampleContext<'_, '_, '_>) {
     let fields = helpers::section(cx, page, "Autocomplete fields");
     let row = helpers::row(cx, fields);
 
-    let cell = helpers::cell(cx, row, 44.0);
+    let cell = helpers::cell(cx, row, 30.0);
     helpers::caption(
         cx,
         cell,
@@ -107,7 +107,7 @@ pub(super) fn spawn_autocomplete(cx: &mut SampleContext<'_, '_, '_>) {
         .spawn(cx.commands, cell, theme);
     observe_autocomplete(cx, framework, status, "Framework");
 
-    let cell = helpers::cell(cx, row, 44.0);
+    let cell = helpers::cell(cx, row, 30.0);
     helpers::caption(cx, cell, "Custom prefix builder · try \"ap\" or \"ba\"");
     let fruit = Md3Autocomplete::new("Fruit")
         .hint("Start typing, e.g. \"ap\"")
@@ -117,7 +117,7 @@ pub(super) fn spawn_autocomplete(cx: &mut SampleContext<'_, '_, '_>) {
         .spawn(cx.commands, cell, theme);
     observe_autocomplete(cx, fruit, status, "Fruit");
 
-    let cell = helpers::cell(cx, row, 44.0);
+    let cell = helpers::cell(cx, row, 30.0);
     helpers::caption(cx, cell, "City names · capped pane height");
     let city = Md3Autocomplete::new("City")
         .hint("Try \"lon\" or \"ber\"")

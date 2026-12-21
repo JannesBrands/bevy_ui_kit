@@ -179,10 +179,13 @@ pub(super) fn sample_displayfeaturesubscreen(cx: &mut SampleContext<'_, '_, '_>)
     cx.commands
         .entity(stage)
         .insert(MediaQueryDataComponent::new(media));
+    // 8px author padding insets the pane from the stage edge
+    // (the left sub-screen itself starts at the stage origin).
     let subscreen = DisplayFeatureSubScreen::new()
         .anchor_point(Vec2::new(24.0, 30.0))
         .w_full()
         .h_full()
+        .padding(8.0)
         .child(
             Container::new()
                 .w_px(112.0)
@@ -192,6 +195,19 @@ pub(super) fn sample_displayfeaturesubscreen(cx: &mut SampleContext<'_, '_, '_>)
                 .align_items(AlignItems::Center)
                 .justify_content(JustifyContent::Center)
                 .child(UiText::new("Pane content").size(12.0).color(Color::WHITE)),
+        )
+        .spawn_into(cx.commands, Some(stage));
+    // Draw the 4px fold strip (x=166..170 of the 336px stage) so the
+    // split the sub-screen avoids is visible in the demo.
+    Positioned::new()
+        .left(Val::Px(166.0))
+        .top(Val::Px(0.0))
+        .bottom(Val::Px(0.0))
+        .child(
+            Container::new()
+                .w_px(4.0)
+                .h_full()
+                .bg(Color::srgb(0.85, 0.86, 0.92)),
         )
         .spawn_into(cx.commands, Some(stage));
     let button = button(cx, holder, "Toggle anchor pane");
@@ -377,6 +393,13 @@ pub(super) fn sample_viewanchor_viewcollection(cx: &mut SampleContext<'_, '_, '_
         .bg(PANEL_LIGHT)
         .spawn_into(cx.commands, Some(holder));
     spawn_view_anchor_preview(cx.commands, slot, false);
+    // The panes below all inherit this demo's single window; a real
+    // host assigns each view its own window entity.
+    caption(
+        cx,
+        holder,
+        "Demo panes share the host window; a real host assigns distinct windows per view.",
+    );
     let flipped = Arc::new(AtomicBool::new(false));
     let flipped_click = Arc::clone(&flipped);
     let button = button(cx, holder, "Flip side view");
@@ -423,9 +446,13 @@ pub(super) fn sample_tickermode(cx: &mut SampleContext<'_, '_, '_>) {
         .spawn_into(cx.commands, Some(holder));
     let toggle = button(cx, controls, "Ticker on/off");
     let fade = button(cx, controls, "Fade");
+    // Textual state readout: the background colour alone does not
+    // tell the viewer whether the ticker is currently muted.
+    let status = caption(cx, holder, "Ticker: on");
     cx.commands.entity(toggle).observe(
         move |_: On<GestureActivated>,
-              mut tickers: Query<(&mut TickerModeNode, &mut BackgroundColor)>| {
+              mut tickers: Query<(&mut TickerModeNode, &mut BackgroundColor)>,
+              mut texts: Query<&mut Text>| {
             if let Ok((mut mode, mut background)) = tickers.get_mut(ticker) {
                 mode.enabled = !mode.enabled;
                 background.0 = if mode.enabled {
@@ -433,6 +460,13 @@ pub(super) fn sample_tickermode(cx: &mut SampleContext<'_, '_, '_>) {
                 } else {
                     Color::srgb(0.32, 0.14, 0.14)
                 };
+                if let Ok(mut text) = texts.get_mut(status) {
+                    text.0 = if mode.enabled {
+                        "Ticker: on".to_owned()
+                    } else {
+                        "Ticker: off".to_owned()
+                    };
+                }
             }
         },
     );

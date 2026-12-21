@@ -156,10 +156,19 @@ pub(super) fn action_button(
     parent: Entity,
     label: &str,
 ) -> Entity {
-    Md3CommonButton::new(label)
+    let button = Md3CommonButton::new(label)
         .variant(Md3ButtonVariant::Tonal)
         .minimum_height_dp(Md3ButtonSize::Small.hit_target_dp())
-        .spawn(cx.commands, parent, cx.md3_theme)
+        .spawn(cx.commands, parent, cx.md3_theme);
+    // Sample buttons sit in wrapping rows: keep their natural label width
+    // (wrap to the next line instead of shrinking and wrapping the label).
+    cx.commands
+        .entity(button)
+        .entry::<Node>()
+        .and_modify(|mut node| {
+            node.flex_shrink = 0.0;
+        });
+    button
 }
 
 /// Observes `Activate` on a button and reports it in the status pill.

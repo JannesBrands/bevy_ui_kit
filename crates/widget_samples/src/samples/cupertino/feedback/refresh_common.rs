@@ -114,7 +114,7 @@ pub(super) fn spawn_refresh_list(
         .entry::<Node>()
         .and_modify(|mut node| {
             node.width = Val::Percent(100.0);
-            node.height = Val::Px(190.0);
+            node.height = Val::Px(204.0);
             node.flex_shrink = 0.0;
         });
 

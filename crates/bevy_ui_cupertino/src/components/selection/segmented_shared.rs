@@ -92,15 +92,23 @@ pub(super) fn text_layout_width(layout: &TextLayoutInfo) -> Option<f32> {
     (width.is_finite() && width > 0.0).then_some(width)
 }
 
-/// Intrinsic width of one label in logical pixels: the measured text
-/// layout width when available, else the scaled per-character
+/// Intrinsic width of one label in logical pixels: the larger of the
+/// measured text-layout width and the scaled per-character
 /// approximation at `effective_font_size` (CUP-16/17 `TextScale` basis).
+///
+/// The measured width of an already-wrapped layout reports only the
+/// widest wrapped line, so adopting it verbatim would lock a segment
+/// at its wrapped width (`audit_shared_cupertino_segmented`). The
+/// approximation over the full label is the unwrapped floor; a real
+/// measurement above it (wider glyphs than the average advance) still
+/// wins, so adoption can only grow from the floor.
 pub(super) fn label_intrinsic_width(
     label: &str,
     effective_font_size: f32,
     measured_width: Option<f32>,
 ) -> f32 {
-    measured_width.unwrap_or_else(|| approximate_label_intrinsic_width(label, effective_font_size))
+    let approximate = approximate_label_intrinsic_width(label, effective_font_size);
+    measured_width.map_or(approximate, |measured| measured.max(approximate))
 }
 
 /// Application values of `items` plus the index selected by

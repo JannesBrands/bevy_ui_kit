@@ -17,9 +17,9 @@ use bevy::ui::{
 };
 use bevy::ui_widgets::Button as UiWidgetButton;
 use bevy_ui_foundation::{
-    DISMISS_THRESHOLD, DismissDirection, DismissibleDismissed, DismissibleState, UiOpacity,
-    numeric::interval_progress, on_dismissible_cancel, on_dismissible_drag,
-    on_dismissible_drag_end, on_dismissible_drag_start,
+    DISMISS_THRESHOLD, DismissDirection, DismissibleContent, DismissibleDismissed,
+    DismissibleState, UiOpacity, numeric::interval_progress, on_dismissible_cancel,
+    on_dismissible_drag, on_dismissible_drag_end, on_dismissible_drag_start,
 };
 
 use crate::components::text_inputs::labels::{Md3BuiltInLabel, md3_builtin_label};
@@ -884,6 +884,20 @@ impl Md3Snackbar {
                 Pickable::IGNORE,
             ))
             .id();
+
+        // The clip-content row is the surface's dismissible *content*: the
+        // foundation slot sync treats every unmarked direct child of a
+        // `DismissibleState` parent as a background slot and absolute-fills
+        // (100% x 100%, `Visibility::Hidden` at rest) it, which took the
+        // row out of flow so the `Auto`-height surface laid out at 0px
+        // after the entrance (C07-1/C08-1). Marking it as content keeps it
+        // in flow; the swipe travel itself still lands on the surface
+        // `Node` (the stepper's `offset_root` path, since
+        // `DismissibleState::content` stays `None`), and the transition
+        // sync re-asserts the in-flow offsets before layout.
+        if swipe_enabled {
+            commands.entity(content).insert(DismissibleContent);
+        }
 
         // WP-14: custom content replaces the default message node inside
         // the content row (Flutter's `SnackBar.content` widget,

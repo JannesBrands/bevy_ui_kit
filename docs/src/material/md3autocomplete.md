@@ -14,7 +14,7 @@ The inner field uses the standard filled text-field styling and theme roles, whi
 
 ## Try it
 
-Type a partial option name into the Framework field to filter by case-insensitive substring (try "bev" or "mat"), or into the Fruit field to see its custom prefix-only builder (try "ap" or "bl"). Move the highlight with the arrow keys, Page Up/Down, or Home/End and confirm with Enter, or click a row with the pointer; the status pill reports the selected option and its index, shows each live query while typing, and reports a submitted query when Enter is pressed with no match. Open the City pane to see its capped height (try "lon" or "ber"), and use Clear framework field and Write "Apricot" to fruit to reset or populate those fields. Press Escape while a pane is open to close the pane only while keeping the current text.
+Type a partial option name into the Framework field to filter by case-insensitive substring (try "bev" or "mat"), or into the Fruit field to see its custom prefix-only builder (try "ap" or "ba"). Move the highlight with the arrow keys, Page Up/Down, or Home/End and confirm with Enter, or click a row with the pointer; the status pill reports the selected option and its index, shows each live query while typing, and reports a submitted query when Enter is pressed with no match. Open the City pane to see its capped height (try "lon" or "ber"), and use Clear framework field and Write "Apricot" to fruit to reset or populate those fields. Press Escape while a pane is open to close the pane only while keeping the current text.
 
 ## Minimal example
 

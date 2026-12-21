@@ -1,10 +1,10 @@
 //! Shared layout, status, and observer helpers for Material Text Inputs samples.
 
-use bevy::ecs::hierarchy::ChildSpawnerCommands;
+use bevy::ecs::hierarchy::{ChildSpawnerCommands, Children};
 use bevy::ecs::observer::On;
 use bevy::ecs::system::Query;
 use bevy::prelude::*;
-use bevy::text::FontWeight;
+use bevy::text::{FontWeight, LineBreak, TextLayout};
 use bevy_ui_foundation::{
     Column, CrossAxisAlignment, IntoUiElement, ParentElement, Styled, UiText,
 };
@@ -155,15 +155,57 @@ pub(super) fn update_status(
 }
 
 /// Spawns a compact tonal common button for driving a sample interaction.
+///
+/// The shared button label is shrinkable (`flex_shrink: 1`, wrapping
+/// text), which let the wrapping controls rows squeeze these buttons
+/// down to their longest word and stack the label one word per line
+/// (B25-06/11/12/15). Pinning the root and the label against shrinking
+/// and disabling the label's soft wrap keeps every action button a
+/// single-line pill sized by its full label.
 pub(super) fn action_button(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
     label: &str,
 ) -> Entity {
-    Md3CommonButton::new(label)
+    let button = Md3CommonButton::new(label)
         .variant(Md3ButtonVariant::Tonal)
         .minimum_height_dp(Md3ButtonSize::Small.hit_target_dp())
-        .spawn(cx.commands, parent, cx.md3_theme)
+        .spawn(cx.commands, parent, cx.md3_theme);
+    let label = label.to_owned();
+    cx.commands.queue(move |world: &mut World| {
+        if let Some(mut node) = world.get_mut::<Node>(button) {
+            node.flex_shrink = 0.0;
+        }
+        let mut stack = vec![button];
+        while let Some(entity) = stack.pop() {
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter());
+            }
+            let is_label = world
+                .get::<Text>(entity)
+                .is_some_and(|text| text.0 == label);
+            if is_label {
+                if let Some(mut node) = world.get_mut::<Node>(entity) {
+                    node.flex_shrink = 0.0;
+                }
+                world
+                    .entity_mut(entity)
+                    .insert(TextLayout::linebreak(LineBreak::NoWrap));
+            }
+        }
+    });
+    button
+}
+
+/// Opts a specimen out of its grid cell's stretch alignment so it
+/// shrink-wraps its content width instead of filling the cell
+/// (B25-16: standalone selection toolbars).
+pub(super) fn shrink_wrap_width(cx: &mut SampleContext<'_, '_, '_>, entity: Entity) {
+    cx.commands.queue(move |world: &mut World| {
+        if let Some(mut node) = world.get_mut::<Node>(entity) {
+            node.align_self = AlignSelf::FlexStart;
+        }
+    });
 }
 
 /// Observes `Activate` on a button and reports it in the status pill.

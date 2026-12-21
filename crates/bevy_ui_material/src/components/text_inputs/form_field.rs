@@ -98,6 +98,14 @@ impl Md3TextFormField {
         self
     }
 
+    /// Sets the supporting helper text shown below the field while
+    /// it is valid (a validation/forced error replaces it, B25-05).
+    #[must_use]
+    pub fn supporting_text(mut self, text: impl Into<String>) -> Self {
+        self.field = self.field.supporting_text(text);
+        self
+    }
+
     /// Returns the configured inner text-field state.
     #[must_use]
     pub const fn state(&self) -> &Md3TextFieldState {
@@ -107,7 +115,14 @@ impl Md3TextFormField {
     /// Spawns the inner text field and attaches the form state.
     #[must_use]
     pub fn spawn(&self, parent: &mut ChildSpawnerCommands<'_>, theme: &Md3Theme) -> Entity {
-        let entity = self.field.spawn(parent, theme);
+        // B25-05: a forced error is baked into the inner field state
+        // at spawn (footer + border paint from frame one); the sync
+        // below keeps it winning over the validator afterwards.
+        let mut field = self.field.clone();
+        if let Some(forced) = &self.force_error_text {
+            field = field.error_text(forced.clone());
+        }
+        let entity = field.spawn(parent, theme);
         let order = next_form_field_order();
         parent.commands().entity(entity).insert((
             Md3TextFormFieldState {

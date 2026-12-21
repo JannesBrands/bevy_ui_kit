@@ -240,7 +240,7 @@ pub(super) fn spawn_divider(cx: &mut SampleContext<'_, '_, '_>) {
         .spawn((
             Node {
                 width: Val::Percent(100.0),
-                height: Val::Px(140.0),
+                height: Val::Px(96.0),
                 padding: UiRect::all(Val::Px(16.0)),
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Stretch,
@@ -333,6 +333,7 @@ pub(super) fn spawn_dialog(cx: &mut SampleContext<'_, '_, '_>) {
     let controls = helpers::section(cx, page, "Dialog variants");
     let buttons = helpers::row(cx, controls);
     let stage = helpers::stage(cx, controls, 280.0);
+    helpers::caption(cx, stage, "Closed dialog appears here — open it above.");
     let theme = cx.md3_theme;
     let previews = [
         (
@@ -427,6 +428,7 @@ pub(super) fn spawn_simple_dialog(cx: &mut SampleContext<'_, '_, '_>) {
     let controls = helpers::section(cx, page, "Simple dialog");
     let buttons = helpers::row(cx, controls);
     let stage = helpers::stage(cx, controls, 260.0);
+    helpers::caption(cx, stage, "Closed dialog appears here — open it above.");
     let mut simple = Entity::PLACEHOLDER;
     let theme = cx.md3_theme;
     cx.commands.entity(stage).with_children(|spawner| {

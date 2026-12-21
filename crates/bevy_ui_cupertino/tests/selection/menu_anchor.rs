@@ -451,22 +451,40 @@ fn menu_anchor_trigger_binds_text_style_items_keep_fixed_dynamic_type() {
     });
     let trigger = menu_part(&mut app, menu, CupertinoControlPart::MenuTrigger);
     let item = menu_part(&mut app, menu, CupertinoControlPart::MenuItem(1));
+    // The trigger is a row container (label text + chevron icon
+    // children) since the B10 fix; the label child carries the bound
+    // text style. The expectation is unchanged: the trigger label
+    // binds every field of the distinctive `text` style.
+    let trigger_label = {
+        let children = app
+            .world()
+            .entity(trigger)
+            .get::<Children>()
+            .expect("trigger row children");
+        children
+            .iter()
+            .find_map(|child| {
+                let text = app.world().entity(*child).get::<Text>()?;
+                (text.0 == "Actions").then_some(*child)
+            })
+            .expect("trigger label text child")
+    };
 
-    // Trigger: every field comes from the distinctive bound `text` style.
+    // Trigger label: every field comes from the distinctive bound `text` style.
     let trigger_font = app
         .world()
-        .entity(trigger)
+        .entity(trigger_label)
         .get::<TextFont>()
         .expect("trigger font");
     assert_eq!(trigger_font.font_size, FontSize::Px(23.0));
     assert_eq!(trigger_font.weight, FontWeight(700));
     assert_eq!(
-        app.world().entity(trigger).get::<LetterSpacing>(),
+        app.world().entity(trigger_label).get::<LetterSpacing>(),
         Some(&LetterSpacing::Px(1.7))
     );
     assert_eq!(
         app.world()
-            .entity(trigger)
+            .entity(trigger_label)
             .get::<TextColor>()
             .expect("trigger colour")
             .0,
@@ -474,7 +492,7 @@ fn menu_anchor_trigger_binds_text_style_items_keep_fixed_dynamic_type() {
     );
     assert_eq!(
         app.world()
-            .entity(trigger)
+            .entity(trigger_label)
             .get::<CupertinoTextColor>()
             .map(|binding| binding.0),
         Some(distinctive_color)

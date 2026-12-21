@@ -1,6 +1,6 @@
 //! Shared layout and text helpers for the Cupertino containment samples.
 
-use bevy::asset::AssetServer;
+use bevy::asset::{AssetServer, Assets};
 use bevy::ecs::world::World;
 use bevy::prelude::*;
 use bevy::text::{Font, FontSize, FontWeight, LetterSpacing};
@@ -124,7 +124,12 @@ pub(super) fn wrap_text(cx: &mut SampleContext<'_, '_, '_>, entity: Entity) {
         });
 }
 
-/// Spawns a secondary-colour caption, wrapping long copy to the parent width.
+/// Spawns a caption, wrapping long copy to the parent width.
+///
+/// Explanatory captions use the primary `LABEL` colour rather than
+/// `SECONDARY_LABEL`: at 13 dp the secondary token (153-alpha grey)
+/// blends to only ~3.4:1 on the light card background, below the WCAG
+/// AA 4.5:1 floor for small informational text (audit B1).
 pub(super) fn spawn_caption(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -132,7 +137,7 @@ pub(super) fn spawn_caption(
 ) -> Entity {
     let content = content.into();
     let wrap = content.chars().count() > 44;
-    let entity = spawn_text(cx, parent, content, 13.0, CupertinoColors::SECONDARY_LABEL);
+    let entity = spawn_text(cx, parent, content, 13.0, CupertinoColors::LABEL);
     if wrap {
         wrap_text(cx, entity);
     }
@@ -181,10 +186,25 @@ pub(super) fn spawn_scroll_body(_cx: &mut SampleContext<'_, '_, '_>, page: Entit
     page
 }
 
-/// Loads the bundled `CupertinoIcons.ttf` font override once per app.
+/// Ensures the `CupertinoIcons.ttf` font override points at a loaded font
+/// once per app. A path-based handle inserted by the runtime may never
+/// resolve (e.g. native capture without an `assets/` directory), so when the
+/// existing handle has no loaded asset, fall back to the embedded font.
 pub(super) fn ensure_icon_font(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.queue(|world: &mut World| {
-        if world.get_resource::<CupertinoIconFontOverride>().is_some() {
+        if let Some(existing) = world.get_resource::<CupertinoIconFontOverride>() {
+            let loaded = world
+                .get_resource::<Assets<Font>>()
+                .is_some_and(|assets| assets.get(&existing.0).is_some());
+            if loaded {
+                return;
+            }
+        }
+        if let Some(mut assets) = world.get_resource_mut::<Assets<Font>>() {
+            let handle = assets.add(Font::from_bytes(
+                include_bytes!("../../../../../../assets/fonts/CupertinoIcons.ttf").to_vec(),
+            ));
+            world.insert_resource(CupertinoIconFontOverride(handle));
             return;
         }
         let handle = {

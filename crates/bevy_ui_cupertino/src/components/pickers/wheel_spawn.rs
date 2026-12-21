@@ -14,7 +14,10 @@
 //! inside the scroll root carries the pinned content extent so the
 //! foundation scroll range and Bevy's measured range agree.
 
-use super::wheel_paint::{cylindrical_center_offset_px, origin_translation_x, row_scales};
+use super::wheel_paint::{
+    cylindrical_center_offset_px, drum_edge_opacity, origin_translation_x, row_scales,
+    timer_number_width_px, timer_unit_left_percent,
+};
 use super::{
     AlignItems, BorderRadius, ChildOf, Commands, Component, CupertinoChangeReportingBehavior,
     CupertinoColors, CupertinoDynamicColor, CupertinoSelectionOverlayBuilder,
@@ -118,6 +121,10 @@ pub struct CupertinoWheelLayout {
     pub paint_count: usize,
     /// Paint-cache key: pool anchor at the last full paint.
     pub paint_anchor: i64,
+    /// Paint-cache key: magnified picker font size at the last full
+    /// paint (the timer unit label's `left` derives from it — audit
+    /// P03-2 — so a font-size-only theme edit must bust the cache).
+    pub paint_picker_font_size: f32,
     /// Whether any full paint pass ran for this layout yet.
     pub paint_primed: bool,
 }
@@ -251,6 +258,7 @@ pub(super) fn spawn_wheel_column(
         paint_width: 0.0,
         paint_count: 0,
         paint_anchor: 0,
+        paint_picker_font_size: 0.0,
         paint_primed: false,
     });
 
@@ -285,6 +293,7 @@ pub(super) fn spawn_wheel_column(
                 paint_width: 0.0,
                 paint_count: 0,
                 paint_anchor: 0,
+                paint_picker_font_size: 0.0,
                 paint_primed: false,
             });
         }
@@ -464,6 +473,7 @@ fn spawn_pool_rows(commands: &mut Commands, spawn: PoolRowsSpawn<'_>) {
 
 /// Spawns one pool row slot: a plain text row, or a container filled
 /// by the `VirtualItemBuildFn` delegate for builder wheels.
+#[allow(clippy::too_many_lines)]
 fn spawn_pool_row(commands: &mut Commands, row: PoolRowSpawn<'_>) {
     let state = row.state;
     let item_extent = state.item_extent();
@@ -477,7 +487,19 @@ fn spawn_pool_row(commands: &mut Commands, row: PoolRowSpawn<'_>) {
     let label = logical
         .and_then(|index| state.label_string_at(index))
         .unwrap_or_default();
-    let opacity = logical.map_or(0.0, |index| state.item_opacity(index));
+    // Audit P01-1/P02-1/P03-1: pool slots whose cylindrical span
+    // crosses or leaves the drum spawn hidden (opacity 0) instead of
+    // sliced; the paint sync maintains the same culling per frame.
+    let opacity = logical.map_or(0.0, |index| {
+        drum_edge_opacity(
+            state.item_opacity(index),
+            distance,
+            height,
+            item_extent,
+            state.diameter_ratio(),
+            state.squeeze(),
+        )
+    });
     let scale_xy = logical.map_or(Vec2::ONE, |_| wheel_row_scales(state, distance));
     let top = row.legal_px
         + height / 2.0
@@ -583,9 +605,11 @@ fn wheel_row_scales(state: &CupertinoWheelState, distance: f32) -> Vec2 {
 }
 
 /// Spawns the separate timer unit label node beside the centred
-/// number. Its horizontal position is approximated at 56% of the
-/// column (no measured glyph widths at spawn); the paint sync
-/// rewrites its word and vertical (content-space) top.
+/// number. Its horizontal position derives from the widest number
+/// at the magnified picker size (column centre plus half the number
+/// plus label pad, audit P03-2); the paint sync rewrites its word,
+/// horizontal position, and vertical (content-space) top as the
+/// measured column width and theme font size move.
 #[allow(
     clippy::too_many_arguments,
     reason = "unit label spawn mirrors the wheel column fields"
@@ -606,6 +630,13 @@ fn spawn_timer_unit_label(
     // default the paint sync localizes from the next frame.
     let word =
         initial_word.unwrap_or_else(|| super::timer_unit_word(column_kind, state.selected_index()));
+    // Audit P03-2: clear of the centred number by construction —
+    // centre + half the widest number + pad, expressed against the
+    // spawn-time column width hint (the paint sync re-derives it
+    // from the measured width every pass).
+    let picker_font_size = theme.text_theme.picker.font_size * TIMER_PICKER_FONT_MAGNIFICATION;
+    let number_width = timer_number_width_px(state, picker_font_size);
+    let left_percent = timer_unit_left_percent(number_width, state.paint_width_px(None));
     commands.spawn((
         Text::new(word),
         TextFont {
@@ -634,7 +665,7 @@ fn spawn_timer_unit_label(
         CupertinoTextColor(base),
         Node {
             position_type: PositionType::Absolute,
-            left: Val::Percent(56.0),
+            left: Val::Percent(left_percent),
             top: Val::Px(legal_px + (height / 2.0 - 8.5).max(0.0)),
             ..Node::default()
         },

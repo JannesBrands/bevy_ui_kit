@@ -2,7 +2,7 @@
 
 use bevy::ecs::observer::On;
 use bevy::prelude::*;
-use bevy::ui::{AlignItems, JustifyContent, UiRect, Val};
+use bevy::ui::{AlignItems, AlignSelf, JustifyContent, UiRect, Val};
 use bevy_ui_foundation::prelude::*;
 use bevy_ui_foundation::{
     AlignNode, AspectRatioNode, BaselineNode, ConstrainedBoxNode, FittedBoxNode,
@@ -172,7 +172,12 @@ pub(super) fn sample_center(cx: &mut SampleContext<'_, '_, '_>) {
                 .bg(ACCENT2)
                 .align_items(AlignItems::Center)
                 .justify_content(JustifyContent::Center)
-                .child(UiText::new("Centred").size(12.0).color(Color::WHITE)),
+                // Dark text: white 12px on ACCENT2 only reaches ~3.5:1.
+                .child(
+                    UiText::new("Centred")
+                        .size(12.0)
+                        .color(Color::srgb(0.14, 0.09, 0.07)),
+                ),
         )
         .spawn_into(cx.commands, Some(frame));
     let button = button(cx, holder, "Cycle factors");
@@ -256,13 +261,23 @@ pub(super) fn sample_sizedbox(cx: &mut SampleContext<'_, '_, '_>) {
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
         .spawn_into(cx.commands, Some(holder));
+    // The label sits in a full-size centered wrapper: a bare UiText
+    // child would be tight-forced to the whole box and paint its
+    // glyphs at the top-left corner instead of staying centered.
     let sized = SizedBox::new()
         .size_px(160.0, 84.0)
         .rounded(10.0)
         .bg(ACCENT)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(UiText::new("SizedBox").size(13.0).color(Color::WHITE))
+        .child(
+            Container::new()
+                .w_full()
+                .h_full()
+                .align_items(AlignItems::Center)
+                .justify_content(JustifyContent::Center)
+                .child(UiText::new("SizedBox").size(13.0).color(Color::WHITE)),
+        )
         .spawn_into(cx.commands, Some(frame));
     let button = button(cx, holder, "Cycle size");
     cx.commands.entity(button).observe(
@@ -301,12 +316,21 @@ pub(super) fn sample_constrainedbox(cx: &mut SampleContext<'_, '_, '_>) {
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
         .spawn_into(cx.commands, Some(holder));
+    // Same wrapper pattern as SizedBox: the tight bounds fill the
+    // wrapper, and the wrapper centers the label inside it.
     let constrained = ConstrainedBox::new(BoxConstraints::tight(150.0, 48.0))
         .rounded(8.0)
         .bg(ACCENT)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(UiText::new("Constrained").size(12.0).color(Color::WHITE))
+        .child(
+            Container::new()
+                .w_full()
+                .h_full()
+                .align_items(AlignItems::Center)
+                .justify_content(JustifyContent::Center)
+                .child(UiText::new("Constrained").size(12.0).color(Color::WHITE)),
+        )
         .spawn_into(cx.commands, Some(frame));
     let button = button(cx, holder, "Cycle constraints");
     cx.commands.entity(button).observe(
@@ -347,7 +371,7 @@ pub(super) fn sample_limitedbox(cx: &mut SampleContext<'_, '_, '_>) {
         .h_px(64.0)
         .show_scrollbar(false)
         .spawn_into(cx.commands, Some(viewport));
-    let limited = LimitedBox::new(140.0, 44.0)
+    let mut limited_builder = LimitedBox::new(140.0, 44.0)
         .padding(4.0)
         .rounded(8.0)
         .bg(ACCENT)
@@ -359,9 +383,18 @@ pub(super) fn sample_limitedbox(cx: &mut SampleContext<'_, '_, '_>) {
                 .bg(ACCENT2)
                 .align_items(AlignItems::Center)
                 .justify_content(JustifyContent::Center)
-                .child(UiText::new("260 px child").size(12.0).color(Color::WHITE)),
-        )
-        .spawn_into(cx.commands, Some(scroll));
+                // Dark text: white 12px on ACCENT2 only reaches ~3.5:1.
+                .child(
+                    UiText::new("260 px child")
+                        .size(12.0)
+                        .color(Color::srgb(0.14, 0.09, 0.07)),
+                ),
+        );
+    // Keep the box at its shrink-wrapped 44px height: the horizontal
+    // ScrollView's cross axis would otherwise stretch it to the
+    // viewport height (the height cap is inert on a bounded axis).
+    limited_builder.style_mut().align_self = AlignSelf::FlexStart;
+    let limited = limited_builder.spawn_into(cx.commands, Some(scroll));
     let button = button(cx, holder, "Cycle max width");
     cx.commands.entity(button).observe(
         move |_: On<GestureActivated>, mut boxes: Query<(&mut LimitedBoxNode, &mut Node)>| {
@@ -442,10 +475,19 @@ pub(super) fn sample_aspectratio(cx: &mut SampleContext<'_, '_, '_>) {
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
         .spawn_into(cx.commands, Some(frame));
+    // The caption sits in a full-size centered wrapper: a bare
+    // UiText child would be tight-forced to the whole ratio box and
+    // paint its glyphs at the top-left corner.
+    let wrapper = Container::new()
+        .w_full()
+        .h_full()
+        .align_items(AlignItems::Center)
+        .justify_content(JustifyContent::Center)
+        .spawn_into(cx.commands, Some(aspect));
     let label = UiText::new("2 : 1")
         .size(12.0)
         .color(Color::WHITE)
-        .spawn_into(cx.commands, Some(aspect));
+        .spawn_into(cx.commands, Some(wrapper));
     let button = button(cx, holder, "Cycle ratio");
     cx.commands.entity(button).observe(
         move |_: On<GestureActivated>,
@@ -512,7 +554,18 @@ pub(super) fn sample_intrinsicwidth(cx: &mut SampleContext<'_, '_, '_>) {
         "IntrinsicWidth",
         "IntrinsicWidth snaps to its child's intrinsic width; click to change the step.",
     );
-    let holder = panel(cx, page, 320.0, 196.0);
+    // Explicit holder height (not the panel helper's min-height):
+    // a min-height ancestor would price the intrinsic box's height
+    // interval from the panel minimum and inflate the box to it.
+    let holder = Column::new()
+        .fluid_w(320.0)
+        .h_px(196.0)
+        .padding(12.0)
+        .gap(8.0)
+        .rounded(12.0)
+        .bg(PANEL)
+        .cross_axis_alignment(CrossAxisAlignment::Start)
+        .spawn_into(cx.commands, Some(page));
     let intrinsic = IntrinsicWidth::new()
         .step_width(16.0)
         .padding(4.0)
@@ -551,7 +604,16 @@ pub(super) fn sample_intrinsicheight(cx: &mut SampleContext<'_, '_, '_>) {
         "IntrinsicHeight",
         "IntrinsicHeight tightens to its tallest child; click to change the height step.",
     );
-    let holder = panel(cx, page, 320.0, 230.0);
+    // Explicit holder height for the same reason as IntrinsicWidth.
+    let holder = Column::new()
+        .fluid_w(320.0)
+        .h_px(230.0)
+        .padding(12.0)
+        .gap(8.0)
+        .rounded(12.0)
+        .bg(PANEL)
+        .cross_axis_alignment(CrossAxisAlignment::Start)
+        .spawn_into(cx.commands, Some(page));
     let intrinsic = IntrinsicHeight::new()
         .step_height(16.0)
         .padding(4.0)

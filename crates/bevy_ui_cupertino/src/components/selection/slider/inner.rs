@@ -15,8 +15,8 @@ use super::{
     SLIDER_TRACK_HEIGHT_DP, SLIDER_VELOCITY_THRESHOLD_EXTENTS_PER_SEC, sync_slider_accessibility,
 };
 use crate::foundation::{SemanticsDecrement, SemanticsIncrement, SemanticsSetValue};
-use crate::foundations::colors::CupertinoColors;
 use crate::foundations::colors::CupertinoThemeScope;
+use crate::foundations::colors::{CupertinoColors, CupertinoDynamicColor};
 use crate::foundations::haptics::{CupertinoHapticKind, CupertinoHapticRequested};
 use crate::foundations::theme::{CupertinoBgColor, CupertinoThemeData};
 use bevy::color::Color;
@@ -145,9 +145,10 @@ pub(super) fn spawn_slider(
             ChildOf(parent),
         ))
         .id();
-    // A disabled slider paints exactly like an enabled one (Flutter
-    // dims nothing; only the input handlers and focus stop stand
-    // down), so no opacity is applied here.
+    // Audit B7 deviation: a disabled slider's active track paints
+    // dimmed (see `slider_active_paint_color`) so the state reads
+    // from the track itself, unlike Flutter, which paints a disabled
+    // slider exactly like an enabled one. No root opacity is applied.
 
     // Inner track entity: Bevy slider behavior + focus target. Its size
     // is the travel rectangle Cupertino used (`width - 2 * padding`), so
@@ -224,8 +225,8 @@ pub(super) fn spawn_slider(
             border_radius: BorderRadius::all(Val::Px(SLIDER_TRACK_HEIGHT_DP * 0.5)),
             ..Node::default()
         },
-        BackgroundColor(theme.resolved_color(&state.active_color)),
-        CupertinoBgColor(state.active_color),
+        BackgroundColor(theme.resolved_color(&slider_active_paint_color(&state))),
+        CupertinoBgColor(slider_active_paint_color(&state)),
         Pickable::IGNORE,
         ChildOf(inner),
     ));
@@ -302,6 +303,18 @@ pub(super) fn spawn_slider(
     root
 }
 
+/// Paint colour of the active track (audit B7): a disabled slider
+/// paints its active track at half alpha so it is visibly distinct
+/// from the enabled track at the same value; enabled sliders paint
+/// the configured `active_color` unchanged.
+fn slider_active_paint_color(state: &CupertinoSliderState) -> CupertinoDynamicColor {
+    if state.disabled {
+        state.active_color.scaled_alpha(0.5)
+    } else {
+        state.active_color
+    }
+}
+
 /// Paints the slider track, active track, and thumb.
 ///
 /// `children` are the *inner track entity's* children (the visuals live
@@ -344,7 +357,7 @@ pub(in crate::components::selection) fn paint_slider(
                     node.width = Val::Px(active_width);
                 }
                 if let Some(mut binding) = binding {
-                    binding.0 = state.active_color;
+                    binding.0 = slider_active_paint_color(state);
                 }
             }
             CupertinoControlPart::SliderThumb => {

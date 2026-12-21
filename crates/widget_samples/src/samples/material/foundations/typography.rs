@@ -19,9 +19,10 @@ struct ScaleMetricLabel(TypeScaleToken);
 fn scale_metric_text(theme: &Md3Theme, token: TypeScaleToken) -> String {
     let style = token.style();
     let scale = theme.effective_text_scale();
+    // The token name already sits on the line above; repeating it here made
+    // the metric line wrap mid-word inside the cards.
     format!(
-        "{:?} · {:.1}/{:.1} sp · w{}",
-        token,
+        "{:.1}/{:.1} sp · w{}",
         style.size_sp * scale,
         style.line_height_sp * scale,
         style.weight
@@ -39,9 +40,8 @@ fn refresh_scale_labels<F: bevy::ecs::query::QueryFilter>(
 
 fn scale_summary(theme: &Md3Theme) -> String {
     format!(
-        "{} · text scale {:.2}× · media scaler resolves {:.2}×",
+        "{} · text scale {:.2}×",
         if theme.is_dark() { "Dark" } else { "Light" },
-        theme.effective_text_scale(),
         theme.effective_text_scale(),
     )
 }
@@ -175,30 +175,23 @@ pub(super) fn spawn_typography_scale(cx: &mut SampleContext<'_, '_, '_>) {
                     ..default()
                 },
                 BackgroundColor(theme.color_scheme().surface_container),
+                ThemeBackgroundColor::new(SemanticToken::SurfaceContainer),
                 ChildOf(grid),
             ))
             .id();
-        helpers::spawn_text(
+        helpers::bound_text(
             cx,
             item,
-            format!(
-                "{} ({})",
-                format!("{token:?}"),
-                if token.is_emphasized() {
-                    "emphasized"
-                } else {
-                    "baseline"
-                }
-            ),
+            format!("{token:?}"),
             11.0,
-            theme.color_scheme().on_surface,
+            SemanticToken::OnSurface,
         );
-        let label = helpers::spawn_text(
+        let label = helpers::bound_text(
             cx,
             item,
             scale_metric_text(theme, token),
             10.0,
-            theme.color_scheme().on_surface_variant,
+            SemanticToken::OnSurfaceVariant,
         );
         cx.commands.entity(label).insert(ScaleMetricLabel(token));
     }
@@ -287,16 +280,29 @@ pub(super) fn spawn_custom_typography(cx: &mut SampleContext<'_, '_, '_>) {
         page,
         "Adjust the slot patch and global text scale; the clamped subtree holds its size.",
     );
+    // The clamp subtree spawns active below (clamp_mode 1), so the initial
+    // readout must use the same summary format as after the first click.
+    let initial_demo = CustomTypeDemo {
+        size: 16.0,
+        weight: 400,
+        tracking: 0.0,
+        line_height: 24.0,
+        italic: false,
+        family_index: 0,
+        clamp_mode: 1,
+        clamped_host: Entity::PLACEHOLDER,
+        readout: Entity::PLACEHOLDER,
+    };
     let readout = helpers::spawn_text(
         cx,
         page,
-        "BodyLarge patch: 16sp / lh 24sp / tracking +0.0sp / w400 · unclamped",
+        custom_summary(cx.md3_theme, &initial_demo),
         12.0,
         cx.md3_theme.color_scheme().on_surface_variant,
     );
 
     let preview = helpers::section(cx, page, "Patch and clamp previews");
-    let preview_row = helpers::row(cx, preview);
+    let preview_row = helpers::top_aligned_row(cx, preview);
     let global_cell = helpers::cell(cx, preview_row, 46.0);
     helpers::caption(cx, global_cell, "Global scale (no subtree clamp)");
     let global_panel =

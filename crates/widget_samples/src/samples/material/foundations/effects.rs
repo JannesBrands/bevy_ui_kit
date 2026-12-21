@@ -31,6 +31,7 @@ struct StateLayerDemo {
     overlay: Entity,
     label: Entity,
     readout: Entity,
+    flag_buttons: Vec<Entity>,
 }
 
 fn active_state_name(state: &Md3InteractionState) -> &'static str {
@@ -94,8 +95,14 @@ fn refresh_state_layer(
     if let Ok(mut bg) = backgrounds.get_mut(surface) {
         bg.0 = base;
     }
+    // The overlay must follow the driven fade, not jump to the target: after
+    // the retarget below the fade still reports its starting alpha, and
+    // `advance_state_layer_fade_system` interpolates from there.
+    let start_alpha = fades
+        .get(surface)
+        .map_or_else(|_| state.state_layer_alpha(), |fade| fade.alpha());
     if let Ok(mut bg) = backgrounds.get_mut(overlay) {
-        bg.0 = scheme.on_surface.with_alpha(state.state_layer_alpha());
+        bg.0 = scheme.on_surface.with_alpha(start_alpha);
     }
     if let Ok(mut color) = text_colors.get_mut(label) {
         color.0 = if state.disabled {
@@ -124,6 +131,66 @@ fn refresh_state_layer(
     let summary = state_layer_summary(theme, &state, duration);
     helpers::update_status(texts, readout, summary.clone());
     summary
+}
+
+/// Sample-owned driver for the plain-node state-layer fade: the shared
+/// fade system only advances ripple entities, so this preview advances its
+/// own `Md3StateLayerFade` and paints the interpolated overlay alpha.
+fn advance_state_layer_fade_system(
+    time: Res<Time>,
+    theme: Res<Md3Theme>,
+    demos: Query<&StateLayerDemo>,
+    mut fades: Query<&mut Md3StateLayerFade>,
+    mut backgrounds: Query<&mut BackgroundColor>,
+) {
+    let Ok(demo) = demos.single() else {
+        return;
+    };
+    let Ok(mut fade) = fades.get_mut(demo.surface) else {
+        return;
+    };
+    let alpha = fade.advance(time.delta_secs());
+    if let Ok(mut bg) = backgrounds.get_mut(demo.overlay) {
+        bg.0 = theme
+            .color_scheme()
+            .on_surface
+            .with_alpha(alpha.clamp(0.0, 1.0));
+    }
+}
+
+#[derive(Component)]
+struct FlagButtonLabel {
+    label: Entity,
+    name: &'static str,
+}
+
+fn flag_is_on(state: &Md3InteractionState, name: &str) -> bool {
+    match name {
+        "Hovered" => state.hovered,
+        "Focused" => state.focused,
+        "Pressed" => state.pressed,
+        "Dragged" => state.dragged,
+        "Selected" => state.selected,
+        "Disabled" => state.disabled,
+        "Error" => state.error,
+        _ => false,
+    }
+}
+
+fn find_descendant_text(world: &World, entity: Entity, text: &str) -> Option<Entity> {
+    if let Some(found) = world
+        .get::<Text>(entity)
+        .and_then(|found| (found.0 == text).then_some(entity))
+    {
+        return Some(found);
+    }
+    let children = world.get::<Children>(entity)?;
+    for child in children.iter() {
+        if let Some(found) = find_descendant_text(world, child, text) {
+            return Some(found);
+        }
+    }
+    None
 }
 
 /// MD3-F09: State Layers & Interaction States.
@@ -207,12 +274,23 @@ pub(super) fn spawn_state_layers(cx: &mut SampleContext<'_, '_, '_>) {
         ("Disabled", |state| state.disabled = !state.disabled),
         ("Error", |state| state.error = !state.error),
     ];
+    let mut flag_buttons = Vec::new();
     for (name, toggle) in flags {
         let button = helpers::action_button(cx, row, name);
+        flag_buttons.push(button);
+        // Capture the button's label entity so observers can show state.
+        cx.commands.queue(move |world: &mut World| {
+            if let Some(label) = find_descendant_text(world, button, name) {
+                world
+                    .entity_mut(button)
+                    .insert(FlagButtonLabel { label, name });
+            }
+        });
         cx.commands.entity(button).observe(
             move |_: On<Activate>,
                   mut demos: Query<&mut StateLayerDemo>,
                   theme: Res<Md3Theme>,
+                  button_labels: Query<&FlagButtonLabel>,
                   mut backgrounds: Query<&mut BackgroundColor>,
                   mut text_colors: Query<&mut TextColor>,
                   mut fades: Query<&mut Md3StateLayerFade>,
@@ -222,6 +300,7 @@ pub(super) fn spawn_state_layers(cx: &mut SampleContext<'_, '_, '_>) {
                 };
                 toggle(&mut demo.state);
                 let state = demo.state;
+                let on = flag_is_on(&state, name);
                 let _ = refresh_state_layer(
                     &theme,
                     state,
@@ -234,7 +313,18 @@ pub(super) fn spawn_state_layers(cx: &mut SampleContext<'_, '_, '_>) {
                     &mut fades,
                     &mut texts,
                 );
-                helpers::update_status(&mut texts, status, format!("Toggled {name}"));
+                if let Ok(flag_label) = button_labels.get(button) {
+                    helpers::update_status(
+                        &mut texts,
+                        flag_label.label,
+                        format!("{name}: {}", if on { "on" } else { "off" }),
+                    );
+                }
+                helpers::update_status(
+                    &mut texts,
+                    status,
+                    format!("{name}: {}", if on { "on" } else { "off" }),
+                );
             },
         );
     }
@@ -243,6 +333,7 @@ pub(super) fn spawn_state_layers(cx: &mut SampleContext<'_, '_, '_>) {
         move |_: On<Activate>,
               mut demos: Query<&mut StateLayerDemo>,
               theme: Res<Md3Theme>,
+              button_labels: Query<&FlagButtonLabel>,
               mut backgrounds: Query<&mut BackgroundColor>,
               mut text_colors: Query<&mut TextColor>,
               mut fades: Query<&mut Md3StateLayerFade>,
@@ -251,6 +342,12 @@ pub(super) fn spawn_state_layers(cx: &mut SampleContext<'_, '_, '_>) {
                 return;
             };
             demo.state = Md3InteractionState::new();
+            let flag_buttons = demo.flag_buttons.clone();
+            for flag_button in flag_buttons {
+                if let Ok(flag_label) = button_labels.get(flag_button) {
+                    helpers::update_status(&mut texts, flag_label.label, flag_label.name);
+                }
+            }
             let state = demo.state;
             let _ = refresh_state_layer(
                 &theme,
@@ -337,12 +434,18 @@ pub(super) fn spawn_state_layers(cx: &mut SampleContext<'_, '_, '_>) {
         tokens,
         "Priority: disabled → dragged → pressed → hovered → focused → enabled. Hover and focus fade in 50 ms; press fades in 200 ms.",
     );
+    cx.commands.queue(|world: &mut World| {
+        world
+            .resource_mut::<Schedules>()
+            .add_systems(Update, advance_state_layer_fade_system);
+    });
     cx.commands.entity(page).insert(StateLayerDemo {
         state: Md3InteractionState::new(),
         surface,
         overlay,
         label,
         readout,
+        flag_buttons,
     });
 }
 

@@ -130,7 +130,9 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         .entry::<Node>()
         .and_modify(|mut node| {
             node.width = Val::Percent(100.0);
-            node.height = Val::Px(230.0);
+            // Whole tile rows only: 8 dp grid padding + 4 rows of 64 dp
+            // tiles + 3 row gaps of 4 dp, so no row is sliced mid-tile.
+            node.height = Val::Px(276.0);
         });
 }
 

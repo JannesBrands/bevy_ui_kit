@@ -120,7 +120,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         600,
         CupertinoColors::LABEL,
     );
-    let stage = spawn_stage(cx, search_card, 220.0);
+    let stage = spawn_stage(cx, search_card, 240.0);
     let bar = CupertinoSliverNavigationBar::search(
         "Inbox",
         CupertinoSearchTextField::new().placeholder("Search messages"),
@@ -157,7 +157,7 @@ fn spawn_action_button(
     icon: CupertinoIcon,
     label: &'static str,
 ) -> Entity {
-    let button = spawn_icon_button(cx.commands, parent, cx.cupertino_theme, icon);
+    let button = spawn_icon_button(cx.commands, parent, cx.cupertino_theme, icon, label);
     cx.commands
         .entity(button)
         .insert(SliverActionLabel(label))

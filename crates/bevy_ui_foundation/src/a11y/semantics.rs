@@ -538,6 +538,20 @@ impl SemanticsProperties {
             .with_text_field(true)
     }
 
+    /// Creates progress-indicator properties with a label and a clamped
+    /// numeric range.
+    ///
+    /// A progress indicator announces its value but is not adjustable:
+    /// the sync layer withholds the ranged-control actions for this role
+    /// (see `advertise_enabled_actions`), so only the label and the
+    /// numeric value/bounds are published.
+    #[must_use]
+    pub fn progress_indicator(label: impl Into<String>, value: f64, min: f64, max: f64) -> Self {
+        Self::new(Role::ProgressIndicator)
+            .label(label)
+            .numeric_range(value, min, max)
+    }
+
     /// Sets the accessible name.
     #[must_use]
     pub fn label(mut self, label: impl Into<String>) -> Self {

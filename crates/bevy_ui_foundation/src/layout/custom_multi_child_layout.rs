@@ -22,7 +22,9 @@
 //!   the child entities are never rebuilt or despawned by the
 //!   pass: the same entities stay direct children for the life
 //!   of the layout (state, focus, and scroll survive a delegate
-//!   retune);
+//!   retune). A child appended after spawn is absolutized by the
+//!   runtime pass on its next stamp (see `stamp_child_position`),
+//!   so appended children behave exactly like builder children;
 //! - [`sync_custom_multi_child_layout_system`] prices the incoming
 //!   interval (WP-2, see the `multi_child` module), calls the
 //!   delegate's `getSize` closure and constrains the result into

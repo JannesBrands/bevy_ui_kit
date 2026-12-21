@@ -685,25 +685,27 @@ impl CupertinoButton {
     /// An explicit [`Self::foreground`] wins in every state (Flutter's
     /// `foregroundColor ?? ...`). Otherwise filled buttons use the contrasting
     /// colour, plain and tinted buttons the primary colour, and disabled
-    /// buttons the tertiary label colour.
+    /// buttons the secondary label colour.
+    ///
+    /// Disabled deviation from Flutter's tuple order
+    /// (`button.dart:484-488`): filled buttons keep the contrasting
+    /// colour there, and plain/tinted fall back to `tertiaryLabel` —
+    /// measured effective contrast over the painted disabled surface
+    /// is 1.73 / ~1.6 / ~1.1 (audit F02), unreadable. Disabled buttons
+    /// therefore paint `SECONDARY_LABEL` on every variant
+    /// (>= 2.5:1 over the disabled fill in light and dark), while the
+    /// disabled background stays the muted tertiary fill.
     #[must_use]
     pub const fn resolved_foreground(&self, theme: &CupertinoThemeData) -> CupertinoDynamicColor {
         if let Some(foreground) = self.foreground {
             return foreground;
         }
-        // Flutter's tuple order (`button.dart:484-488`): filled buttons
-        // use the contrasting colour in *every* state (disabled
-        // included); plain/tinted fall back to tertiaryLabel only when
-        // disabled.
+        if self.disabled {
+            return CupertinoColors::SECONDARY_LABEL;
+        }
         match self.variant {
             CupertinoButtonVariant::Filled => theme.primary_contrasting_color,
-            CupertinoButtonVariant::Plain | CupertinoButtonVariant::Tinted => {
-                if self.disabled {
-                    CupertinoColors::TERTIARY_LABEL
-                } else {
-                    theme.primary_color
-                }
-            }
+            CupertinoButtonVariant::Plain | CupertinoButtonVariant::Tinted => theme.primary_color,
         }
     }
 

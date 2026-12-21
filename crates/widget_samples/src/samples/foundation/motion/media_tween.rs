@@ -30,23 +30,37 @@ pub(super) fn hero(cx: &mut SampleContext<'_, '_, '_>) {
         .padding_xy(48.0, 0.0)
         .wrap_row()
         .spawn_into(cx.commands, Some(preview));
+    // Size/colour/radius live on the coloured child container
+    // (batch 12, FND-M15): the default shuttle flies the arrival
+    // hero's children, so the visible fill must be a child, not the
+    // hero entity itself.
     let source = Hero::new("avatar")
         .curve(EasingCurve::FastOutSlowIn)
-        .size_px(96.0, 96.0)
-        .rounded(22.0)
-        .bg(ACCENT)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(UiText::new("Source").size(13.0).color(Color::WHITE))
+        .child(
+            Container::new()
+                .size_px(96.0, 96.0)
+                .rounded(22.0)
+                .bg(ACCENT)
+                .align_items(AlignItems::Center)
+                .justify_content(JustifyContent::Center)
+                .child(UiText::new("Source").size(13.0).color(ON_ACCENT)),
+        )
         .spawn_into(cx.commands, Some(flight_row));
     let dest = Hero::new("avatar")
         .curve(EasingCurve::FastOutSlowIn)
-        .size_px(156.0, 128.0)
-        .rounded(28.0)
-        .bg(ACCENT2)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(UiText::new("Destination").size(14.0).color(Color::WHITE))
+        .child(
+            Container::new()
+                .size_px(156.0, 128.0)
+                .rounded(28.0)
+                .bg(ACCENT2)
+                .align_items(AlignItems::Center)
+                .justify_content(JustifyContent::Center)
+                .child(UiText::new("Destination").size(14.0).color(ON_ACCENT)),
+        )
         .spawn_into(cx.commands, Some(flight_row));
     let host = OverlayHost::spawn(cx.commands, Some(cx.parent));
     let mut registry = HeroRegistry::new();

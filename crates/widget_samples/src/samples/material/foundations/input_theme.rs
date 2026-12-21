@@ -156,6 +156,7 @@ fn rebuild_fields(
             .variant(Md3TextFieldVariant::Filled)
             .value("ada@example.com")
             .supporting_text("Filled container with bottom indicator")
+            .min_width(240.0)
             .is_dense(dense)
             .spawn(spawner, &theme);
         fields.push(filled);
@@ -163,6 +164,7 @@ fn rebuild_fields(
             .variant(Md3TextFieldVariant::Outlined)
             .placeholder("Ada Lovelace")
             .supporting_text("Outlined field")
+            .min_width(240.0)
             .is_dense(dense)
             .spawn(spawner, &theme);
         fields.push(outlined);
@@ -170,7 +172,9 @@ fn rebuild_fields(
             .variant(Md3TextFieldVariant::Outlined)
             .border(Md3InputBorder::None)
             .placeholder("No border")
+            .value("Borderless value")
             .supporting_text("Md3InputBorder::None")
+            .min_width(240.0)
             .is_dense(dense)
             .spawn(spawner, &theme);
         fields.push(borderless);
@@ -178,6 +182,7 @@ fn rebuild_fields(
             .variant(Md3TextFieldVariant::Outlined)
             .value("Autofocus requests focus")
             .supporting_text("Focused border slot")
+            .min_width(240.0)
             .autofocus(true)
             .is_dense(dense)
             .spawn(spawner, &theme);
@@ -185,16 +190,20 @@ fn rebuild_fields(
         let mut error = Md3TextField::new("Validation")
             .variant(Md3TextFieldVariant::Outlined)
             .value("not-an-email")
+            .min_width(240.0)
             .is_dense(dense);
         error = if error_on {
             error.error_text("Enter a valid email address")
         } else {
-            error.supporting_text("No error decoration")
+            error
+                .supporting_text("No error decoration")
+                .min_width(240.0)
         };
         fields.push(error.spawn(spawner, &theme));
         let disabled = Md3TextField::new("Disabled")
             .variant(Md3TextFieldVariant::Filled)
             .value("Locked value")
+            .min_width(240.0)
             .disabled(true)
             .is_dense(dense)
             .spawn(spawner, &theme);
@@ -266,32 +275,39 @@ pub(super) fn spawn_input_decoration_theme(cx: &mut SampleContext<'_, '_, '_>) {
             .variant(Md3TextFieldVariant::Filled)
             .value("ada@example.com")
             .supporting_text("Filled container with bottom indicator")
+            .min_width(240.0)
             .spawn(spawner, theme);
         let _ = Md3TextField::new("Full name")
             .variant(Md3TextFieldVariant::Outlined)
             .placeholder("Ada Lovelace")
             .supporting_text("Outlined field")
+            .min_width(240.0)
             .spawn(spawner, theme);
         let _ = Md3TextField::new("Borderless")
             .variant(Md3TextFieldVariant::Outlined)
             .border(Md3InputBorder::None)
             .placeholder("No border")
+            .value("Borderless value")
             .supporting_text("Md3InputBorder::None")
+            .min_width(240.0)
             .spawn(spawner, theme);
         let _ = Md3TextField::new("Focused")
             .variant(Md3TextFieldVariant::Outlined)
             .value("Autofocus requests focus")
             .supporting_text("Focused border slot")
+            .min_width(240.0)
             .autofocus(true)
             .spawn(spawner, theme);
         let _ = Md3TextField::new("Validation")
             .variant(Md3TextFieldVariant::Outlined)
             .value("not-an-email")
             .supporting_text("No error decoration")
+            .min_width(240.0)
             .spawn(spawner, theme);
         let _ = Md3TextField::new("Disabled")
             .variant(Md3TextFieldVariant::Filled)
             .value("Locked value")
+            .min_width(240.0)
             .disabled(true)
             .spawn(spawner, theme);
     });

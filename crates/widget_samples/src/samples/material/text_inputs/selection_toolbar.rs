@@ -105,15 +105,18 @@ pub(super) fn spawn_selection_toolbar(cx: &mut SampleContext<'_, '_, '_>) {
 
     let cell = helpers::cell(cx, row, 44.0);
     helpers::caption(cx, cell, "Full action set · Cut, Copy, Paste, Select all");
-    let _full = helpers::spawn_widget(cx, cell, |parent, theme| {
+    let full = helpers::spawn_widget(cx, cell, |parent, theme| {
         Md3TextSelectionToolbar::new()
             .actions(Md3TextSelectionAction::ALL)
             .spawn(parent, theme)
     });
+    // The cell stretches its children; the pill must shrink-wrap its
+    // actions instead of filling the cell with dead surface (B25-16).
+    helpers::shrink_wrap_width(cx, full);
 
     let cell = helpers::cell(cx, row, 44.0);
     helpers::caption(cx, cell, "Restricted action set · Copy and Select all");
-    let _restricted = helpers::spawn_widget(cx, cell, |parent, theme| {
+    let restricted = helpers::spawn_widget(cx, cell, |parent, theme| {
         Md3TextSelectionToolbar::new()
             .actions([
                 Md3TextSelectionAction::Copy,
@@ -121,6 +124,7 @@ pub(super) fn spawn_selection_toolbar(cx: &mut SampleContext<'_, '_, '_>) {
             ])
             .spawn(parent, theme)
     });
+    helpers::shrink_wrap_width(cx, restricted);
 
     let anchored = helpers::section(cx, page, "Anchored field toolbars");
     let row = helpers::row(cx, anchored);

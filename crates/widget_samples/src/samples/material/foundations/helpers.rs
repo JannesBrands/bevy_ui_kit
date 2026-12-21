@@ -133,16 +133,43 @@ pub(super) fn update_status<F: QueryFilter>(
     }
 }
 
+/// A full-width wrapping row whose items align to the start (top) instead
+/// of being vertically centred.
+pub(super) fn top_aligned_row(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) -> Entity {
+    let row = row(cx, parent);
+    cx.commands.queue(move |world: &mut World| {
+        if let Some(mut node) = world.get_mut::<Node>(row) {
+            node.align_items = AlignItems::FlexStart;
+        }
+    });
+    row
+}
+
+/// Marks an entity's `Node` as non-shrinking so a wrap row moves the whole
+/// widget to the next line instead of crushing it below intrinsic width.
+pub(super) fn set_no_shrink(cx: &mut SampleContext<'_, '_, '_>, entity: Entity) {
+    cx.commands.queue(move |world: &mut World| {
+        if let Some(mut node) = world.get_mut::<Node>(entity) {
+            node.flex_shrink = 0.0;
+        }
+    });
+}
+
 /// Spawns a compact tonal common button for driving a sample interaction.
 pub(super) fn action_button(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
     label: &str,
 ) -> Entity {
-    Md3CommonButton::new(label)
+    let button = Md3CommonButton::new(label)
         .variant(Md3ButtonVariant::Tonal)
         .minimum_height_dp(Md3ButtonSize::Small.hit_target_dp())
-        .spawn(cx.commands, parent, cx.md3_theme)
+        .spawn(cx.commands, parent, cx.md3_theme);
+    // Sample-side guard against the shared button root shrinking below its
+    // intrinsic width (shared handoff in bevy_ui_material): the wrap row
+    // must break whole buttons onto the next line, not wrap their labels.
+    set_no_shrink(cx, button);
+    button
 }
 
 /// Observes `Activate` on a button and reports it in the status pill.

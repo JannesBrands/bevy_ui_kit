@@ -143,7 +143,9 @@ fn badge_anchor(
         .commands
         .spawn((
             Node {
-                width: Val::Px(72.0),
+                // Audit C01-1: 72px squeezed "Overflow 999+"/"Custom colour"
+                // captions onto two lines; widen so the longest caption fits.
+                width: Val::Px(120.0),
                 max_width: Val::Percent(100.0),
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
@@ -234,19 +236,21 @@ pub(super) fn spawn_progress_indicator(cx: &mut SampleContext<'_, '_, '_>) {
         .with_track_height(8.0)
         .with_end_stop()
         .spawn(cx.commands, stage, cx.md3_theme);
-    helpers::caption(cx, stage, "Animated linear progress bar");
+    let caption = helpers::caption(cx, stage, "Animated linear progress bar");
     let row = helpers::row(cx, stack);
 
     let advance = helpers::action_button(cx, row, "Advance 10%");
     cx.commands.entity(advance).observe(
         move |_: On<Activate>,
               mut states: Query<&mut Md3ProgressState>,
-              mut texts: Query<&mut Text>| {
+              mut texts: Query<&mut Text>,
+              children: Query<&Children>| {
             let Ok(mut state) = states.get_mut(indicator) else {
                 return;
             };
             let next = (state.value().unwrap_or(0.0) + 0.1).min(1.0);
             state.kind = Md3ProgressKind::Determinate(next);
+            set_progress_mode_texts(&mut texts, &children, interactive, caption, false);
             helpers::update_status(
                 &mut texts,
                 status,
@@ -258,11 +262,13 @@ pub(super) fn spawn_progress_indicator(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.entity(reset).observe(
         move |_: On<Activate>,
               mut states: Query<&mut Md3ProgressState>,
-              mut texts: Query<&mut Text>| {
+              mut texts: Query<&mut Text>,
+              children: Query<&Children>| {
             let Ok(mut state) = states.get_mut(indicator) else {
                 return;
             };
             state.kind = Md3ProgressKind::Determinate(0.0);
+            set_progress_mode_texts(&mut texts, &children, interactive, caption, false);
             helpers::update_status(&mut texts, status, "Linear progress: 0%");
         },
     );
@@ -270,15 +276,18 @@ pub(super) fn spawn_progress_indicator(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.entity(toggle).observe(
         move |_: On<Activate>,
               mut states: Query<&mut Md3ProgressState>,
-              mut texts: Query<&mut Text>| {
+              mut texts: Query<&mut Text>,
+              children: Query<&Children>| {
             let Ok(mut state) = states.get_mut(indicator) else {
                 return;
             };
             if state.is_indeterminate() {
                 state.kind = Md3ProgressKind::Determinate(0.5);
+                set_progress_mode_texts(&mut texts, &children, interactive, caption, false);
                 helpers::update_status(&mut texts, status, "Linear progress: determinate 50%");
             } else {
                 state.kind = Md3ProgressKind::Indeterminate;
+                set_progress_mode_texts(&mut texts, &children, interactive, caption, true);
                 helpers::update_status(&mut texts, status, "Linear progress: indeterminate");
             }
         },
@@ -359,6 +368,34 @@ pub(super) fn spawn_progress_indicator(cx: &mut SampleContext<'_, '_, '_>) {
             .wavy()
             .with_size(48.0),
     );
+}
+
+/// Audit C04-1: keeps the interactive section heading (first text child of
+/// the section column) and its caption in step with the indicator mode.
+fn set_progress_mode_texts(
+    texts: &mut Query<&mut Text>,
+    children: &Query<&Children>,
+    section: Entity,
+    caption: Entity,
+    indeterminate: bool,
+) {
+    if let Ok(kids) = children.get(section)
+        && let Some(heading) = kids.iter().next()
+        && let Ok(mut text) = texts.get_mut(heading)
+    {
+        text.0 = if indeterminate {
+            "Interactive indeterminate linear".to_owned()
+        } else {
+            "Interactive determinate linear".to_owned()
+        };
+    }
+    if let Ok(mut text) = texts.get_mut(caption) {
+        text.0 = if indeterminate {
+            "Animated linear progress bar (indeterminate)".to_owned()
+        } else {
+            "Animated linear progress bar".to_owned()
+        };
+    }
 }
 
 fn spawn_linear_item(

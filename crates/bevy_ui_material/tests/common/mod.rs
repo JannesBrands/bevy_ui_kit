@@ -105,6 +105,36 @@ pub(crate) fn node(app: &App, entity: Entity) -> Node {
         .clone()
 }
 
+/// Returns the column wrapper row under a text-field entity
+/// (B25-01). The field's direct children also carry the anchored
+/// selection-toolbar portal, so the wrapper is located by its
+/// 100 %-width column node rather than by position.
+fn text_field_wrapper(app: &App, field: Entity) -> Entity {
+    children_of(app, field)
+        .into_iter()
+        .find(|child| {
+            app.world().get::<Node>(*child).is_some_and(|node| {
+                node.width == Val::Percent(100.0)
+                    && node.flex_direction == bevy::ui::FlexDirection::Column
+            })
+        })
+        .expect("text field wrapper row")
+}
+
+/// Returns the decorated container child of a text-field entity
+/// (B25-01): the field entity is the column wrapper (constraints,
+/// border colour mirrors), its wrapper row's first child is the
+/// `Md3TextFieldContainer` shell carrying border/padding/radius,
+/// fill, and their theme bindings. The container marker itself is
+/// crate-private, so tests locate the shell structurally.
+pub(crate) fn text_field_container(app: &App, field: Entity) -> Entity {
+    let wrapper = text_field_wrapper(app, field);
+    children_of(app, wrapper)
+        .into_iter()
+        .next()
+        .expect("text field container")
+}
+
 /// Builds a headless app (`MinimalPlugins` + `Md3Plugin`) whose clock is
 /// frozen at zero duration: `app.update()` alone never advances animations,
 /// only [`tick`] / [`pump`] move time.

@@ -24,10 +24,18 @@ use bevy_ui_foundation::{
 };
 
 fn spawn_dismissible(commands: &mut Commands, parent: Entity) {
+    // EndToStart drags expose the secondary background; a primary
+    // `background` is still required.
     let row = Dismissible::new()
         .direction(DismissDirection::EndToStart)
         .dismiss_threshold(0.4)
         .background(
+            Container::new()
+                .size_full()
+                .bg(Color::srgb(0.75, 0.25, 0.25))
+                .padding_xy(12.0, 0.0),
+        )
+        .secondary_background(
             Container::new()
                 .size_full()
                 .bg(Color::srgb(0.75, 0.25, 0.25))

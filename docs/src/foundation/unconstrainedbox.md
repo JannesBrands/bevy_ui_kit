@@ -14,7 +14,7 @@ Incoming constraints are priced from ancestor styles in `PostLayout` by `sync_es
 
 ## Try it
 
-Click **Cycle constrained axis** to move `UnconstrainedBox` through freeing both axes, constraining only the horizontal axis, and constraining only the vertical axis, and watch the fixed 250 px child overflow the 190×92 frame differently in each mode. The child, frame, and clipping stay fixed, and the demo has no clipping toggle or parent-resize control.
+Click **Cycle constrained axis** to move `UnconstrainedBox` through freeing both axes, constraining only the horizontal axis, and constraining only the vertical axis, and watch the natural-width `w_full` text child (about 254 px on one line) overflow the 190×92 frame differently in each mode: with the horizontal axis constrained it wraps into the frame, while a free horizontal axis lets it run past the frame on one line. The child text, frame, and clipping stay fixed, and the demo has no clipping toggle or parent-resize control.
 
 ## Minimal example
 

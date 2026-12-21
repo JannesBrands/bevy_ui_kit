@@ -10,9 +10,9 @@ use bevy::ecs::query::{With, Without};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::math::Vec2;
-use bevy::prelude::EntityEvent;
+use bevy::prelude::{EntityEvent, Visibility};
 use bevy::time::Time;
-use bevy::ui::{ComputedNode, Node, UiTransform, Val};
+use bevy::ui::{ComputedNode, Node, PositionType, UiTransform, Val};
 use bevy_ui_foundation::{EasingCurve, TimedCurve, UiOpacity};
 
 use crate::core::layout::Md3EdgeInsets;
@@ -723,6 +723,18 @@ pub fn advance_snackbar_transitions_system(
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Md3SnackbarClipContent;
 
+/// Natural-height fallback of the clip content before its first layout.
+///
+/// The content row is spawned with `min_height: 48dp` (the bar's minimum
+/// footprint: 20dp line + 2 x 14dp vertical padding), so a measured
+/// height of `0` can only mean "not laid out yet". Deriving the surface's
+/// first explicit height from that `0` (or leaving the surface `Auto`
+/// under an out-of-flow child) pinned the shown surface at `0px`
+/// (C07-1/C08-1); using the guaranteed minimum until the first real
+/// measurement lands lets the entrance reveal start from the bar's
+/// minimum height and switch to the exact measured height next frame.
+const SNACKBAR_CLIP_CONTENT_MIN_HEIGHT_DP: f32 = 48.0;
+
 /// Mirrors the snackbar transition onto the painted surface.
 ///
 /// Opacity follows [`Md3SnackbarTransition::opacity`]. The height reveal
@@ -731,6 +743,16 @@ pub struct Md3SnackbarClipContent;
 /// (`natural height × height_factor`, auto once fully shown), while the
 /// [`Md3SnackbarClipContent`] wrapper inside keeps its natural height and
 /// is clipped by the surface. The Y scale stays at `1.0` (no squash).
+///
+/// The communication plugin registers this system in `PostUpdate` before
+/// `UiSystems::Layout`: the foundation dismissible slot sync (in
+/// `Update`) rewrites the clip-content row's offsets while a swipe
+/// travels, and this sync re-asserts the row's authored in-flow geometry
+/// (`Relative`, auto height/offsets, inherited visibility) afterwards so
+/// the layout pass always sees the row contributing its natural height
+/// to the surface — the swipe travel itself lands on the surface node
+/// from the dismissible stepper, never on the row.
+#[allow(clippy::too_many_lines)]
 pub fn sync_snackbar_transition_nodes_system(
     mut surfaces: Query<
         (
@@ -747,7 +769,7 @@ pub fn sync_snackbar_transition_nodes_system(
         ),
     >,
     mut clip_contents: Query<
-        (&ComputedNode, &mut Node),
+        (&ComputedNode, &mut Node, Option<&mut Visibility>),
         (
             With<Md3SnackbarClipContent>,
             Without<Md3SnackbarTransition>,
@@ -815,9 +837,19 @@ pub fn sync_snackbar_transition_nodes_system(
             .copied();
         let measured = content_entity
             .and_then(|content| clip_contents.get(content).ok())
-            .map_or(0.0, |(computed, _)| {
+            .map_or(0.0, |(computed, _, _)| {
                 computed.size().y * computed.inverse_scale_factor()
             });
+        // Before the first layout the row measures 0 while its spawn
+        // guarantees a 48dp minimum, so derive the reveal height from
+        // that minimum instead of pinning the surface at `Px(0)` (which
+        // also risks the `Auto` shown state resolving against an
+        // unmeasured row — C07-1/C08-1).
+        let measured = if measured > 0.0 {
+            measured
+        } else {
+            SNACKBAR_CLIP_CONTENT_MIN_HEIGHT_DP
+        };
         let next_height = if height_factor >= 1.0 {
             Val::Auto
         } else {
@@ -835,8 +867,36 @@ pub fn sync_snackbar_transition_nodes_system(
         // column with the trailing controls end-aligned below the
         // message instead of squeezing the text.
         if let Some(content) = content_entity
-            && let Ok((content_computed, mut content_node)) = clip_contents.get_mut(content)
+            && let Ok((content_computed, mut content_node, content_visibility)) =
+                clip_contents.get_mut(content)
         {
+            // Re-assert the row's authored in-flow geometry before layout
+            // (see the system doc): a relative, auto-sized row is what
+            // gives the `Auto`-height surface its natural height, and the
+            // swipe travel belongs to the surface node, not the row.
+            if content_node.position_type != PositionType::Relative {
+                content_node.position_type = PositionType::Relative;
+            }
+            if content_node.height != Val::Auto {
+                content_node.height = Val::Auto;
+            }
+            if content_node.left != Val::Auto {
+                content_node.left = Val::Auto;
+            }
+            if content_node.right != Val::Auto {
+                content_node.right = Val::Auto;
+            }
+            if content_node.top != Val::Auto {
+                content_node.top = Val::Auto;
+            }
+            if content_node.bottom != Val::Auto {
+                content_node.bottom = Val::Auto;
+            }
+            if let Some(mut visibility) = content_visibility
+                && *visibility != Visibility::Inherited
+            {
+                *visibility = Visibility::Inherited;
+            }
             let content_width = content_computed.size().x * content_computed.inverse_scale_factor();
             let grandchildren = content_children.get(content).ok();
             let action_entity = grandchildren.and_then(|grandchildren| {

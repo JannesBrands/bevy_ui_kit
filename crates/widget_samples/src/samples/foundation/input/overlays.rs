@@ -18,13 +18,16 @@ pub(super) fn sample_overlayportal(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
         "OverlayPortal",
-        "Open the anchored menu; choose an item, click the panel, or press Escape to close the portal.",
+        "Open the anchored menu; choose an item, click outside the menu, or press Escape to close the portal.",
     );
     let holder = panel(cx, page, 360.0, 250.0);
     let status_label = status(cx, holder, "Portal closed. Click Open menu.");
     let anchor = button(cx, holder, "Open menu");
     let portal = OverlayPortalBuilder::new()
         .open(false)
+        // The root is the fullscreen scrim; the 220px card below is the
+        // inner anchored panel, so clicks outside the card dismiss.
+        .fullscreen_scrim(true)
         .anchor(anchor)
         .anchor_below()
         .dismiss_on_scrim(true)
@@ -216,10 +219,12 @@ pub(super) fn sample_overlayhost(cx: &mut SampleContext<'_, '_, '_>) {
               mut texts: Query<&mut Text>| {
             if let Ok(mut host) = hosts.get_mut(host) {
                 if !host.is_mounted(entry_a) {
-                    if let Ok(mut node) = nodes.get_mut(entry_a) {
-                        node.display = Display::Flex;
-                    }
-                    host.insert_entry(entry_a);
+                    set_text(
+                        &mut texts,
+                        status_label,
+                        "Entry A is not mounted — click Show both first.",
+                    );
+                    return;
                 }
                 host.bring_to_front(entry_a);
                 let summary = host_summary(&host, entry_a, entry_b);
@@ -237,6 +242,14 @@ pub(super) fn sample_overlayhost(cx: &mut SampleContext<'_, '_, '_>) {
               mut nodes: Query<&mut Node>,
               mut texts: Query<&mut Text>| {
             if let Ok(mut host) = hosts.get_mut(host) {
+                if !host.is_mounted(entry_b) {
+                    set_text(
+                        &mut texts,
+                        status_label,
+                        "Entry B is not mounted — nothing to remove.",
+                    );
+                    return;
+                }
                 host.remove_entry(entry_b);
                 if let Ok(mut node) = nodes.get_mut(entry_b) {
                     node.display = Display::None;
@@ -256,6 +269,16 @@ pub(super) fn sample_overlayhost(cx: &mut SampleContext<'_, '_, '_>) {
               mut nodes: Query<&mut Node>,
               occluded: Query<&OverlayOccludedNode>,
               mut texts: Query<&mut Text>| {
+            if let Ok(host) = hosts.get(host)
+                && !host.is_mounted(entry_a)
+            {
+                set_text(
+                    &mut texts,
+                    status_label,
+                    "Entry A is not mounted — nothing to remove.",
+                );
+                return;
+            }
             if occluded.get(entry_a).is_ok() {
                 set_text(
                     &mut texts,
@@ -319,6 +342,7 @@ pub(super) fn sample_popscope(cx: &mut SampleContext<'_, '_, '_>) {
     }
     let portal = builder.spawn_into(cx.commands, Some(cx.parent));
     let dialog = Column::new()
+        .main_axis_size(MainAxisSize::Min)
         .fluid_w(380.0)
         .padding(20.0)
         .gap(10.0)
@@ -461,7 +485,9 @@ pub(super) fn sample_leaderlink(cx: &mut SampleContext<'_, '_, '_>) {
                     _ => 24.0,
                 } + event.delta.y;
                 let left = left.clamp(8.0, 214.0);
-                let top = top.clamp(8.0, 148.0);
+                // Follower bottom = top + 22 (leader centre) + 18 (offset)
+                // + 32 (height); cap at 120 keeps it inside the 200px stage.
+                let top = top.clamp(8.0, 120.0);
                 node.left = Val::Px(left);
                 node.top = Val::Px(top);
                 set_text(

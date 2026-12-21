@@ -76,11 +76,12 @@ pub(super) fn spawn_shape_scale(cx: &mut SampleContext<'_, '_, '_>) {
             .commands
             .spawn((
                 Node {
-                    width: Val::Px(82.0),
+                    width: Val::Px(148.0),
                     max_width: Val::Percent(100.0),
                     flex_direction: FlexDirection::Column,
                     align_items: AlignItems::Center,
                     row_gap: Val::Px(4.0),
+                    flex_shrink: 0.0,
                     ..default()
                 },
                 ChildOf(token_row),
@@ -523,6 +524,9 @@ struct MotionDemo {
 #[derive(Component)]
 struct DurationTokenLabel(DurationToken);
 
+#[derive(Component)]
+struct SpringCard(usize);
+
 fn easing_name(token: EasingToken) -> &'static str {
     match token {
         EasingToken::EmphasizedCubic => "Emphasized cubic",
@@ -680,7 +684,7 @@ pub(super) fn spawn_motion_tokens(cx: &mut SampleContext<'_, '_, '_>) {
             max_width: Val::Percent(100.0),
             height: Val::Px(14.0),
             top: Val::Px(2.0),
-            left: Val::Percent(35.0),
+            left: Val::Percent(EasingToken::Standard.sample(0.35) * 100.0),
             border_radius: BorderRadius::all(Val::Px(7.0)),
             ..default()
         },
@@ -717,16 +721,31 @@ pub(super) fn spawn_motion_tokens(cx: &mut SampleContext<'_, '_, '_>) {
     let duration_section = helpers::section(cx, page, "Duration tokens (16 steps)");
     let duration_row = helpers::row(cx, duration_section);
     for token in DurationToken::ALL {
+        let cell = cx
+            .commands
+            .spawn((
+                Node {
+                    width: Val::Px(180.0),
+                    max_width: Val::Percent(100.0),
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::FlexStart,
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+                ChildOf(duration_row),
+            ))
+            .id();
         let label = helpers::spawn_text(
             cx,
-            duration_row,
+            cell,
             duration_label(theme, token),
             10.0,
             scheme.on_surface,
         );
         cx.commands.entity(label).insert(DurationTokenLabel(token));
     }
-    let motion = helpers::action_button(cx, duration_row, "Toggle reduced motion");
+    let motion_row = helpers::row(cx, duration_section);
+    let motion = helpers::action_button(cx, motion_row, "Toggle reduced motion");
     cx.commands.entity(motion).observe(
         move |_: On<Activate>,
               mut theme: ResMut<Md3Theme>,
@@ -748,7 +767,8 @@ pub(super) fn spawn_motion_tokens(cx: &mut SampleContext<'_, '_, '_>) {
 
     let spring_section = helpers::section(cx, page, "Spring presets");
     let spring_row = helpers::row(cx, spring_section);
-    for spring in SpringPreset::ALL {
+    for (index, spring) in SpringPreset::ALL.iter().enumerate() {
+        let spring = *spring;
         let item = cx
             .commands
             .spawn((
@@ -761,7 +781,14 @@ pub(super) fn spawn_motion_tokens(cx: &mut SampleContext<'_, '_, '_>) {
                     border_radius: BorderRadius::all(Val::Px(8.0)),
                     ..default()
                 },
-                BackgroundColor(scheme.surface_container),
+                // The initially highlighted spring (index 0, matching
+                // MotionDemo::spring_index) starts visually selected.
+                BackgroundColor(if index == 0 {
+                    scheme.primary_container
+                } else {
+                    scheme.surface_container
+                }),
+                SpringCard(index),
                 ChildOf(spring_row),
             ))
             .id();
@@ -788,9 +815,21 @@ pub(super) fn spawn_motion_tokens(cx: &mut SampleContext<'_, '_, '_>) {
     }
     let cycle_spring = helpers::action_button(cx, spring_section, "Cycle highlighted spring");
     cx.commands.entity(cycle_spring).observe(
-        move |_: On<Activate>, mut demos: Query<&mut MotionDemo>, mut texts: Query<&mut Text>| {
+        move |_: On<Activate>,
+              mut demos: Query<&mut MotionDemo>,
+              theme: Res<Md3Theme>,
+              mut cards: Query<(&SpringCard, &mut BackgroundColor)>,
+              mut texts: Query<&mut Text>| {
             if let Ok(mut demo) = demos.single_mut() {
                 demo.spring_index = (demo.spring_index + 1) % SpringPreset::ALL.len();
+                let scheme = theme.color_scheme();
+                for (card, mut bg) in &mut cards {
+                    bg.0 = if card.0 == demo.spring_index {
+                        scheme.primary_container
+                    } else {
+                        scheme.surface_container
+                    };
+                }
                 let summary = motion_readout(&demo);
                 let spring = SpringPreset::ALL[demo.spring_index];
                 helpers::update_status(&mut texts, readout, summary);

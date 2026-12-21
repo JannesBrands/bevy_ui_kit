@@ -187,9 +187,9 @@ impl Plugin for Md3CommunicationPlugin {
             (
                 (
                     advance_snackbar_queue_system,
+                    advance_standalone_snackbar_timers_system,
                     feedback::advance_snackbar_transitions_system,
                     feedback::emit_snackbar_shown_system,
-                    feedback::sync_snackbar_transition_nodes_system,
                     feedback::despawn_exited_standalone_snackbars_system,
                 )
                     .chain(),
@@ -223,6 +223,15 @@ impl Plugin for Md3CommunicationPlugin {
                     .chain(),
                 avatar::advance_avatar_transitions_system,
             ),
+        );
+        // The snackbar node sync runs in `PostUpdate` before layout (not
+        // in the `Update` chain above): the foundation dismissible slot
+        // sync rewrites the clip-content row in `Update`, and the sync
+        // must re-assert the row's in-flow geometry after it and before
+        // `UiSystems::Layout` measures the surface (C07-1/C08-1).
+        app.add_systems(
+            PostUpdate,
+            feedback::sync_snackbar_transition_nodes_system.before(UiSystems::Layout),
         );
         app.init_resource::<Md3CommunicationRegistered>();
     }
@@ -267,6 +276,57 @@ pub fn advance_snackbar_queue_system(
             entity,
             reason: DismissReason::Programmatic,
         });
+    }
+}
+
+/// Expires non-persistent standalone snackbars after their visible duration.
+///
+/// The queue resource timer ([`advance_snackbar_queue_system`]) only
+/// covers entries pushed onto [`Md3SnackbarQueue`]; a surface spawned
+/// directly through [`Md3Snackbar::spawn`] carries its own
+/// [`Md3SnackbarEntry`] but previously had no timer, so a close-only bar
+/// (`persist == false`, default 4 s) stayed forever (C07-2). This system
+/// mirrors the queue expiry for standalone surfaces only:
+///
+/// * the timer starts once the entrance completed (`enter >= 1.0`), like
+///   Flutter creating the dismissal timer on animation completion
+///   (`material/scaffold.dart:407-412`) and like the queue system's
+///   entering gate;
+/// * [`Md3SnackbarEntry::advance`] owns the persist/duration rules, so
+///   persistent bars (e.g. action bars by default) and duration-less bars
+///   never expire;
+/// * on expiry it triggers [`Md3Dismissed`] with
+///   [`DismissReason::Programmatic`] on the entry's associated entity,
+///   falling back to the surface itself — for a plain standalone surface
+///   that reaches `on_snackbar_self_dismissed`, which starts the exit and
+///   arms the standalone teardown so the despawn system removes it once
+///   the exit completes.
+///
+/// Queued/messenger surfaces never carry the standalone marker (the
+/// messenger sync owns them, including their queue timer), so they are
+/// untouched and cannot double-expire. Surfaces already exiting are
+/// skipped: their exit was started by a dismissal (swipe, close, action,
+/// or expiry) and owns the teardown from there.
+pub fn advance_standalone_snackbar_timers_system(
+    mut commands: Commands,
+    time: Option<Res<Time>>,
+    mut surfaces: Query<
+        (Entity, &mut Md3SnackbarEntry, &Md3SnackbarTransition),
+        With<feedback::Md3StandaloneSnackbar>,
+    >,
+) {
+    let delta_secs = time.as_ref().map_or(0.0, |time| time.delta_secs());
+    for (entity, mut entry, transition) in &mut surfaces {
+        if transition.exiting || transition.enter < 1.0 {
+            continue;
+        }
+        if entry.advance(delta_secs) {
+            let target = entry.entity.unwrap_or(entity);
+            commands.trigger(Md3Dismissed {
+                entity: target,
+                reason: DismissReason::Programmatic,
+            });
+        }
     }
 }
 

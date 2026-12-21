@@ -172,13 +172,16 @@ fn app_bar_scroll_fill_switches_container_without_shadow() {
         query.iter(world).count()
     };
     assert_eq!(search_fields, 1);
+    // B-22-01: the spawned search bar reserves the stacked 128 dp
+    // total (title/subtitle column + 56 dp field), not the 56 dp
+    // field height `Md3AppBarVariant::height_dp()` still reports.
     assert_eq!(
         app.world()
             .entity(search)
             .get::<Node>()
             .expect("search node")
             .min_height,
-        Val::Px(56.0)
+        Val::Px(128.0)
     );
 }
 

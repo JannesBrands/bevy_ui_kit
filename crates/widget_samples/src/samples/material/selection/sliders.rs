@@ -4,7 +4,8 @@ use bevy::ecs::observer::On;
 use bevy::ecs::system::Query;
 use bevy::prelude::*;
 use bevy_ui_material::components::selection::{
-    Md3Slider, Md3SliderAllowedInteraction, Md3SliderGeneration, Md3SliderOrientation,
+    Md3ShowValueIndicator, Md3Slider, Md3SliderAllowedInteraction, Md3SliderGeneration,
+    Md3SliderOrientation,
 };
 use bevy_ui_material::core::events::Md3SliderChanged;
 
@@ -43,7 +44,9 @@ pub(super) fn spawn_slider(cx: &mut SampleContext<'_, '_, '_>) {
         .bounds(0.0, 100.0)
         .value(40.0)
         .steps(Some(5))
-        .value_label()
+        // AlwaysVisible: the default OnlyForDiscrete bubble only shows
+        // while dragging, so the static preview would show no label.
+        .show_value_indicator(Md3ShowValueIndicator::AlwaysVisible)
         .spawn(cx.commands, cell, theme);
     observe_slider(cx, slider, status, "Discrete");
 
@@ -66,7 +69,7 @@ pub(super) fn spawn_slider(cx: &mut SampleContext<'_, '_, '_>) {
     observe_slider(cx, slider, status, "Centered");
 
     let cell = helpers::cell(cx, grid, 30.0);
-    helpers::caption(cx, cell, "Inset icon and label");
+    helpers::caption(cx, cell, "Inset icon (accessible label: Volume)");
     let slider = Md3Slider::new()
         .bounds(0.0, 100.0)
         .value(60.0)
@@ -82,7 +85,7 @@ pub(super) fn spawn_slider(cx: &mut SampleContext<'_, '_, '_>) {
         .bounds(0.0, 100.0)
         .value(64.0)
         .steps(Some(10))
-        .value_label()
+        .show_value_indicator(Md3ShowValueIndicator::AlwaysVisible)
         .spawn(cx.commands, cell, theme);
     observe_slider(cx, slider, status, "Expressive 2024");
 

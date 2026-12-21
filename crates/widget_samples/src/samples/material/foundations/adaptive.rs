@@ -52,6 +52,22 @@ pub(super) fn stage_shell(
     width: f32,
     height: f32,
 ) -> Entity {
+    stage_shell_with_token(
+        cx,
+        parent,
+        width,
+        height,
+        SemanticToken::SurfaceContainerHigh,
+    )
+}
+
+pub(super) fn stage_shell_with_token(
+    cx: &mut SampleContext<'_, '_, '_>,
+    parent: Entity,
+    width: f32,
+    height: f32,
+    token: SemanticToken,
+) -> Entity {
     let scheme = cx.md3_theme.color_scheme();
     cx.commands
         .spawn((
@@ -66,8 +82,8 @@ pub(super) fn stage_shell(
                 overflow: Overflow::clip(),
                 ..default()
             },
-            BackgroundColor(scheme.surface_container_high),
-            ThemeBackgroundColor::new(SemanticToken::SurfaceContainerHigh),
+            BackgroundColor(scheme.color(token)),
+            ThemeBackgroundColor::new(token),
             ChildOf(parent),
         ))
         .id()
@@ -563,8 +579,7 @@ pub(super) fn spawn_list_detail(cx: &mut SampleContext<'_, '_, '_>) {
         list = Md3List::new()
             .lines(Md3ListItemLines::OneLine)
             .items(DETAIL_TITLES.len())
-            .selected_index(0)
-            .viewport_height(196.0)
+            .viewport_height(224.0)
             .spawn(spawner, theme);
     });
     let detail_pane = cx

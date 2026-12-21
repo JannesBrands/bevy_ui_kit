@@ -150,15 +150,16 @@ fn button_variants_spawn_with_expected_geometry_and_colors() {
             .0,
         CupertinoColors::TERTIARY_SYSTEM_FILL
     );
-    // Disabled *filled* buttons keep the contrasting foreground
-    // (Flutter's tuple order puts the filled style first,
-    // `button.dart:484-488`); plain/tinted disabled use tertiaryLabel.
+    // Audit F02 deviation: disabled buttons paint `SECONDARY_LABEL`
+    // on every variant (Flutter's tuple order kept the contrasting
+    // foreground on disabled filled buttons and tertiaryLabel on
+    // plain/tinted — both unreadable over the disabled fill).
     assert_eq!(
         app.world()
             .get::<CupertinoTextColor>(text_child(&app, disabled))
             .expect("disabled foreground")
             .0,
-        theme.primary_contrasting_color
+        CupertinoColors::SECONDARY_LABEL
     );
 }
 

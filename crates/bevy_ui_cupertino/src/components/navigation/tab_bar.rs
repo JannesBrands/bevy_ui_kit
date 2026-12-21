@@ -38,6 +38,15 @@ pub struct CupertinoTabItem {
     pub active_icon: Option<CupertinoIcon>,
     /// Optional label below the icon.
     pub label: Option<String>,
+    /// Optional screen-reader label for icon-only tabs (audit 28-15):
+    /// painted nowhere — it only feeds the tab's semantics label when
+    /// `label` is `None`. A non-empty value here wins over the visible
+    /// `label` for assistive technology; empty values are ignored.
+    /// When neither is set (plain [`Self::icon_only`]), the spawn
+    /// derives the semantics label from the icon identity (the
+    /// catalog `icon_spec` name when set, else `icon.name()`), so every
+    /// tab is named for screen readers even without visible text.
+    pub semantic_label: Option<String>,
     /// Optional pre-spawned entity shown in place of the glyph icon
     /// while inactive (Flutter's arbitrary item icon widget).
     pub icon_entity: Option<Entity>,
@@ -64,6 +73,7 @@ impl CupertinoTabItem {
             icon,
             active_icon: None,
             label: Some(label.into()),
+            semantic_label: None,
             icon_entity: None,
             active_icon_entity: None,
             icon_spec: None,
@@ -78,11 +88,24 @@ impl CupertinoTabItem {
             icon,
             active_icon: None,
             label: None,
+            semantic_label: None,
             icon_entity: None,
             active_icon_entity: None,
             icon_spec: None,
             active_icon_spec: None,
         }
+    }
+
+    /// Sets the screen-reader label painted nowhere (audit 28-15):
+    /// the assistive-technology name of an icon-only tab, e.g.
+    /// `CupertinoTabItem::icon_only(Home).semantic_label("Home")`.
+    /// A non-empty value wins over the visible `label` for semantics;
+    /// without it the spawn falls back to the visible label, then to
+    /// the icon identity (see the `semantic_label` field docs).
+    #[must_use]
+    pub fn semantic_label(mut self, label: impl Into<String>) -> Self {
+        self.semantic_label = Some(label.into());
+        self
     }
 
     /// Sets the icon shown while the tab is active.
@@ -123,6 +146,35 @@ impl CupertinoTabItem {
     pub const fn active_icon_entity(mut self, entity: Entity) -> Self {
         self.active_icon_entity = Some(entity);
         self
+    }
+}
+
+/// Derived screen-reader label of a tab item with no usable label of
+/// its own (audit 28-15): the painted icon's identity prettified for
+/// announcement (`"house_fill"` -> `"House fill"`, `"home"` ->
+/// `"Home"`). The catalog `icon_spec` names the glyph actually
+/// painted while inactive, so it wins over the typed `icon` name;
+/// an empty/blank derivation falls back to `"Tab"`, keeping every
+/// tab named.
+fn derived_tab_semantics_label(item: &CupertinoTabItem) -> String {
+    let raw = item
+        .icon_spec
+        .and_then(CupertinoIconSpec::name)
+        .unwrap_or_else(|| item.icon.name());
+    let mut label = String::with_capacity(raw.len());
+    for (index, character) in raw.chars().enumerate() {
+        if character == '_' {
+            label.push(' ');
+        } else if index == 0 {
+            label.extend(character.to_uppercase());
+        } else {
+            label.push(character);
+        }
+    }
+    if label.trim().is_empty() {
+        "Tab".to_owned()
+    } else {
+        label
     }
 }
 
@@ -527,8 +579,9 @@ impl CupertinoTabBar {
             // Accessibility: the item label rides on the tab's
             // semantics properties (published by the foundation sync,
             // WP-5/A-07). Transferred at spawn from
-            // `CupertinoTabItem::label` (the visible label Text is
-            // spawned below from the same value); the selected flag is
+            // `CupertinoTabItem` (an explicit `semantic_label` wins,
+            // then the visible `label` — whose Text is spawned below
+            // from the same value — then the derived icon name); the selected flag is
             // seeded from the spawn selection and kept in step by the
             // localization sync from `CupertinoTabBarState`.
             // Boundary: tabs are configured once at spawn — there is no
@@ -536,9 +589,25 @@ impl CupertinoTabBar {
             // `Text` afterwards does not re-sync the properties
             // (respawn the bar to relabel).
             let mut tab_a11y = SemanticsProperties::new(Role::Tab).selected(active);
-            if let Some(label) = &item.label {
-                tab_a11y.label = Some(label.clone());
-            }
+            // Audit 28-15: an explicit `semantic_label` names the tab
+            // for assistive technology without painting visible text;
+            // otherwise the visible label names it, and an icon-only
+            // tab derives its name from the icon identity so it is
+            // never unnamed. Empty strings on either field count as
+            // unset.
+            tab_a11y.label = Some(
+                item.semantic_label
+                    .as_deref()
+                    .filter(|label| !label.is_empty())
+                    .map(str::to_owned)
+                    .or_else(|| {
+                        item.label
+                            .as_deref()
+                            .filter(|label| !label.is_empty())
+                            .map(str::to_owned)
+                    })
+                    .unwrap_or_else(|| derived_tab_semantics_label(item)),
+            );
             let item_entity = commands
                 .spawn((
                     CupertinoTabItemMarker { bar: root, index },

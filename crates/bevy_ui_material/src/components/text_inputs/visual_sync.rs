@@ -28,7 +28,7 @@ use crate::foundations::theme::{
 
 use super::markers::{
     Md3NativeTextInput, Md3SearchClearButton, Md3SearchPlaceholderText, Md3SearchQueryText,
-    Md3TextFieldClearButton, Md3TextFieldCounterText, Md3TextFieldLabelText,
+    Md3TextFieldClearButton, Md3TextFieldContainer, Md3TextFieldCounterText, Md3TextFieldLabelText,
     Md3TextFieldPlaceholderText, Md3TextFieldPrefixText, Md3TextFieldShellStyle,
     Md3TextFieldSuffixText, Md3TextFieldSupportingText, Md3TextFieldValueText,
 };
@@ -118,6 +118,23 @@ pub(super) fn sync_text_field_enabled_system(
     }
 }
 
+/// Per-field decorated-shell plan (B25-01): computed on the field
+/// wrapper row, applied to its [`Md3TextFieldContainer`] child in a
+/// second pass over the same query (border/padding/radius/fill live
+/// on the container; the wrapper keeps width/height constraints).
+#[derive(Clone, Copy)]
+struct TextFieldShellPlan {
+    border: UiRect,
+    border_radius: BorderRadius,
+    padding: UiRect,
+    min_height: Val,
+    max_height: Val,
+    fill: Color,
+    border_color: BorderColor,
+    border_token: Option<SemanticToken>,
+    background_token: Option<SemanticToken>,
+}
+
 /// Synchronises text input state, focus, colours, and accessibility metadata.
 ///
 /// [`InputFocus`] is mirrored into [`Md3TextFieldState::focused`] and
@@ -201,8 +218,13 @@ pub fn sync_text_field_visuals_system(
             Option<&mut BackgroundColor>,
             Option<&mut ThemeBackgroundColor>,
             Option<&Md3TextFieldShellStyle>,
+            Option<&Md3TextFieldContainer>,
         ),
-        Or<(With<Md3TextFieldState>, With<Md3SearchState>)>,
+        Or<(
+            With<Md3TextFieldState>,
+            With<Md3SearchState>,
+            With<Md3TextFieldContainer>,
+        )>,
     >,
     tabs: Query<(), With<bevy::input_focus::tab_navigation::TabIndex>>,
     mut commands: Commands,
@@ -253,6 +275,9 @@ pub fn sync_text_field_visuals_system(
             .as_ref()
             .is_some_and(DetectChanges::is_changed);
 
+    // B25-01: shell plans computed on wrapper rows, applied to their
+    // container children in the second pass below.
+    let mut shell_plans: Vec<(Entity, TextFieldShellPlan)> = Vec::new();
     for (
         entity,
         field_state,
@@ -264,9 +289,10 @@ pub fn sync_text_field_visuals_system(
         mut interaction,
         disabled_marker,
         mut motion,
-        background,
-        mut theme_background,
+        _background,
+        _theme_background,
         shell_style,
+        _container,
     ) in &mut inputs
     {
         if let Some(mut state) = field_state {
@@ -391,34 +417,40 @@ pub fn sync_text_field_visuals_system(
                 );
 
             let decoration = state.decoration_enabled;
+            // B25-01: border/radius/padding paint on the container
+            // child (captured into the shell plan below); the
+            // wrapper keeps only the width/height shell reserves.
+            let (plan_border, plan_radius) = if decoration {
+                let border = match border_kind {
+                    super::decoration::Md3InputBorder::Outline => {
+                        UiRect::all(Val::Px(border_width))
+                    }
+                    super::decoration::Md3InputBorder::Underline => {
+                        UiRect::bottom(Val::Px(border_width))
+                    }
+                    super::decoration::Md3InputBorder::None => UiRect::ZERO,
+                };
+                let radius = if border_kind.is_outline()
+                    && let Some(shape) = border_shape
+                {
+                    BorderRadius::all(Val::Px(shape.clamped_to(56.0).top_left))
+                } else {
+                    shell_style.map_or(BorderRadius::ZERO, |style| style.border_radius)
+                };
+                (border, radius)
+            } else {
+                (UiRect::ZERO, BorderRadius::ZERO)
+            };
+            let (plan_padding, plan_min_height, plan_max_height) = if decoration {
+                shell_style.map_or((UiRect::ZERO, Val::Auto, Val::Auto), |style| {
+                    (style.padding, style.min_height, style.max_height)
+                })
+            } else {
+                (UiRect::ZERO, Val::Auto, Val::Auto)
+            };
             if let Some(mut node) = node {
                 if decoration {
-                    let border = match border_kind {
-                        super::decoration::Md3InputBorder::Outline => {
-                            UiRect::all(Val::Px(border_width))
-                        }
-                        super::decoration::Md3InputBorder::Underline => {
-                            UiRect::bottom(Val::Px(border_width))
-                        }
-                        super::decoration::Md3InputBorder::None => UiRect::ZERO,
-                    };
-                    if node.border != border {
-                        node.border = border;
-                    }
-                    let radius = if border_kind.is_outline()
-                        && let Some(shape) = border_shape
-                    {
-                        BorderRadius::all(Val::Px(shape.clamped_to(56.0).top_left))
-                    } else {
-                        shell_style.map_or(node.border_radius, |style| style.border_radius)
-                    };
-                    if node.border_radius != radius {
-                        node.border_radius = radius;
-                    }
                     if let Some(style) = shell_style {
-                        if node.padding != style.padding {
-                            node.padding = style.padding;
-                        }
                         if node.min_width != style.min_width {
                             node.min_width = style.min_width;
                         }
@@ -436,15 +468,6 @@ pub fn sync_text_field_visuals_system(
                     // md-inputs WP-29-1/MAT-24 + WP-30-1/MAT-24: `decoration: null`
                     // unmounts the whole InputDecorator shell reserves,
                     // width constraints included.
-                    if node.border != UiRect::ZERO {
-                        node.border = UiRect::ZERO;
-                    }
-                    if node.border_radius != BorderRadius::ZERO {
-                        node.border_radius = BorderRadius::ZERO;
-                    }
-                    if node.padding != UiRect::ZERO {
-                        node.padding = UiRect::ZERO;
-                    }
                     if node.min_width != Val::Auto {
                         node.min_width = Val::Auto;
                     }
@@ -472,23 +495,22 @@ pub fn sync_text_field_visuals_system(
             } else if theme_border.is_some() {
                 commands.entity(entity).remove::<ThemeBorderColor>();
             }
-            if let Some(mut border_color) = border_color {
-                // Flutter's disabled tint: outlined outline 12 %, filled
-                // active indicator 38 % `onSurface`
-                // (`input_decorator.dart` › `_InputDecoratorDefaultsM3`).
-                let expected = if !decoration {
-                    Color::NONE
-                } else if disabled {
-                    scheme
-                        .on_surface
-                        .with_alpha(if border_kind.is_outline() { 0.12 } else { 0.38 })
-                } else {
-                    scheme.color(border_token)
-                };
-                let expected = BorderColor::all(expected);
-                if *border_color != expected {
-                    *border_color = expected;
-                }
+            // Flutter's disabled tint: outlined outline 12 %, filled
+            // active indicator 38 % `onSurface`
+            // (`input_decorator.dart` › `_InputDecoratorDefaultsM3`).
+            let expected_border_color = BorderColor::all(if !decoration {
+                Color::NONE
+            } else if disabled {
+                scheme
+                    .on_surface
+                    .with_alpha(if border_kind.is_outline() { 0.12 } else { 0.38 })
+            } else {
+                scheme.color(border_token)
+            });
+            if let Some(mut border_color) = border_color
+                && *border_color != expected_border_color
+            {
+                *border_color = expected_border_color;
             }
             let filled = super::decoration::resolve_filled(&state, input_theme_data.as_ref());
             let background_token = super::decoration::input_fill_token_from(
@@ -507,27 +529,26 @@ pub fn sync_text_field_visuals_system(
             } else {
                 background_token.map_or(Color::NONE, |token| scheme.color(token))
             };
-            if let Some(mut background) = background
-                && background.0 != expected_fill
-            {
-                background.0 = expected_fill;
-            }
-            if decoration
-                && !disabled
-                && let Some(token) = background_token
-            {
-                match theme_background.as_deref_mut() {
-                    Some(binding) if binding.0 != token => binding.0 = token,
-                    Some(_) => {}
-                    None => {
-                        commands
-                            .entity(entity)
-                            .insert(ThemeBackgroundColor::new(token));
-                    }
-                }
-            } else if theme_background.is_some() {
-                commands.entity(entity).remove::<ThemeBackgroundColor>();
-            }
+            // B25-01: the fill (and its token binding) paint on the
+            // container child, applied in the second pass below.
+            shell_plans.push((
+                entity,
+                TextFieldShellPlan {
+                    border: plan_border,
+                    border_radius: plan_radius,
+                    padding: plan_padding,
+                    min_height: plan_min_height,
+                    max_height: plan_max_height,
+                    fill: expected_fill,
+                    border_color: expected_border_color,
+                    border_token: (decoration && !disabled).then_some(border_token),
+                    background_token: if decoration && !disabled {
+                        background_token
+                    } else {
+                        None
+                    },
+                },
+            ));
             let content_alpha = if disabled { 0.38 } else { 1.0 };
 
             let display_token = if disabled {
@@ -859,6 +880,101 @@ pub fn sync_text_field_visuals_system(
                     );
                 }
             });
+        }
+    }
+
+    // B25-01 second pass: apply each field's shell plan to its
+    // decorated container child (border/padding/radius/fill and
+    // their theme bindings).
+    for (
+        entity,
+        _field_state,
+        _search_state,
+        _a11y,
+        node,
+        border_color,
+        theme_border,
+        _interaction,
+        _disabled_marker,
+        _motion,
+        background,
+        theme_background,
+        shell_style,
+        container,
+    ) in &mut inputs
+    {
+        // A split `Md3TextField` wrapper has `Md3TextFieldShellStyle` and
+        // a `Md3TextFieldContainer` child; its plan is applied by the
+        // container entity's own pass. Other `Md3TextFieldState` hosts
+        // (e.g. time-picker input tiles) have no split container and keep
+        // their decoration directly on the field entity.
+        let plan_owner = match container {
+            Some(container) => container.owner,
+            None if shell_style.is_none() => entity,
+            None => continue,
+        };
+        let Some((_, plan)) = shell_plans
+            .iter()
+            .find(|(owner, _plan)| *owner == plan_owner)
+        else {
+            continue;
+        };
+        if let Some(mut node) = node {
+            if node.border != plan.border {
+                node.border = plan.border;
+            }
+            if node.border_radius != plan.border_radius {
+                node.border_radius = plan.border_radius;
+            }
+            if node.padding != plan.padding {
+                node.padding = plan.padding;
+            }
+            if node.min_height != plan.min_height {
+                node.min_height = plan.min_height;
+            }
+            if node.max_height != plan.max_height {
+                node.max_height = plan.max_height;
+            }
+        }
+        if let Some(mut border_color) = border_color
+            && *border_color != plan.border_color
+        {
+            *border_color = plan.border_color;
+        }
+        if let Some(mut background) = background
+            && background.0 != plan.fill
+        {
+            background.0 = plan.fill;
+        }
+        match (plan.border_token, theme_border) {
+            (Some(token), Some(mut binding)) => {
+                if binding.0 != token {
+                    binding.0 = token;
+                }
+            }
+            (Some(token), None) => {
+                commands.entity(entity).insert(ThemeBorderColor::new(token));
+            }
+            (None, Some(_binding)) => {
+                commands.entity(entity).remove::<ThemeBorderColor>();
+            }
+            (None, None) => {}
+        }
+        match (plan.background_token, theme_background) {
+            (Some(token), Some(mut binding)) => {
+                if binding.0 != token {
+                    binding.0 = token;
+                }
+            }
+            (Some(token), None) => {
+                commands
+                    .entity(entity)
+                    .insert(ThemeBackgroundColor::new(token));
+            }
+            (None, Some(_binding)) => {
+                commands.entity(entity).remove::<ThemeBackgroundColor>();
+            }
+            (None, None) => {}
         }
     }
 }

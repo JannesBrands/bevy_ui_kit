@@ -2,6 +2,9 @@
 
 use bevy::ecs::component::Component;
 
+use crate::foundations::color::SemanticToken;
+use crate::foundations::typography::TypeScaleToken;
+
 /// List-item visual density: the free Flutter `VisualDensity` value from
 /// `foundations::visual_density`, re-exported so the list paths resolve
 /// the single shared type.
@@ -105,6 +108,13 @@ const fn sanitize_non_negative_dp(value_dp: f32) -> f32 {
 /// Corner radius of an item in a segmented list.
 pub const SEGMENTED_ITEM_RADIUS_DP: f32 = 12.0;
 
+/// Extra horizontal slot gap of an expressive list item (dp).
+///
+/// Expressive items promise stronger spacing on top of the baseline
+/// 16 dp `horizontalTitleGap`; the bonus widens every slot gap without
+/// changing the height tiers or the Flutter baseline targets.
+pub(super) const EXPRESSIVE_SLOT_GAP_BONUS_DP: f32 = 4.0;
+
 /// Text-line count and resulting height of a list item.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -154,7 +164,14 @@ pub enum Md3ListItemStyle {
     /// Baseline Material Design 3 list item.
     #[default]
     Baseline,
-    /// Material Expressive list item with stronger type and spacing.
+    /// Material Expressive list item with stronger type and spacing:
+    /// emphasized type tokens and a wider slot gap (see
+    /// [`Md3ListItemSpec::headline_type_token`] /
+    /// [`Md3ListItemSpec::effective_gap_dp`]). Combined with
+    /// [`Md3ListItemKind::Segmented`] it also paints the separated
+    /// container surface (see
+    /// [`Md3ListItemSpec::paints_separated_surface`]); baseline
+    /// segmented tiles keep Flutter's plain `Surface` paint.
     Expressive,
 }
 
@@ -374,14 +391,71 @@ impl Md3ListItemSpec {
 
     /// Resolves the effective gap between slots in dp: the 16 dp
     /// `horizontalTitleGap` plus the visual-density adjustment
-    /// (`list_tile.dart:1029,1407`). Never negative.
+    /// (`list_tile.dart:1029,1407`), and the expressive bonus for
+    /// expressive items. Never negative.
     #[must_use]
     pub const fn effective_gap_dp(self) -> f32 {
-        let gap = LIST_ITEM_SLOT_GAP_DP + self.visual_density.horizontal_gap_adjustment_dp();
+        let baseline_gap =
+            LIST_ITEM_SLOT_GAP_DP + self.visual_density.horizontal_gap_adjustment_dp();
+        let gap = if self.style.is_expressive() {
+            baseline_gap + EXPRESSIVE_SLOT_GAP_BONUS_DP
+        } else {
+            baseline_gap
+        };
         if gap.is_finite() && gap > 0.0 {
             gap
         } else {
             0.0
+        }
+    }
+
+    /// Returns `true` when the item paints a separated surface instead
+    /// of the host `Surface`: the expressive segmented generation.
+    ///
+    /// Baseline segmented tiles deliberately keep the Flutter
+    /// `ListTile` paint (`scheme.surface` backing material, selected
+    /// and unselected alike); the separated container fill is the
+    /// documented expressive-segmented look (`rounded, separated`
+    /// items on a contrasting container), which is invisible over a
+    /// same-coloured `Surface` backing.
+    #[must_use]
+    pub const fn paints_separated_surface(self) -> bool {
+        self.style.is_expressive() && self.kind.is_segmented()
+    }
+
+    /// Resolves the default tile background token before explicit
+    /// theme/widget tile colours win: the separated
+    /// `surfaceContainerLow` for expressive segmented items, plain
+    /// `surface` otherwise.
+    #[must_use]
+    pub const fn default_background_token(self) -> SemanticToken {
+        if self.paints_separated_surface() {
+            SemanticToken::SurfaceContainerLow
+        } else {
+            SemanticToken::Surface
+        }
+    }
+
+    /// Resolves the headline type token: the emphasized body token for
+    /// expressive items (same size/line height as baseline, heavier
+    /// weight), the baseline token otherwise.
+    #[must_use]
+    pub const fn headline_type_token(self) -> TypeScaleToken {
+        if self.style.is_expressive() {
+            TypeScaleToken::BodyLargeEmphasized
+        } else {
+            TypeScaleToken::BodyLarge
+        }
+    }
+
+    /// Resolves the supporting type token, mirroring
+    /// [`Self::headline_type_token`] one step down the scale.
+    #[must_use]
+    pub const fn supporting_type_token(self) -> TypeScaleToken {
+        if self.style.is_expressive() {
+            TypeScaleToken::BodyMediumEmphasized
+        } else {
+            TypeScaleToken::BodyMedium
         }
     }
 
@@ -620,6 +694,8 @@ mod tests {
         LIST_ITEM_BASELINE_FRACTION, LIST_ITEM_MIN_VERTICAL_PADDING_DP, LIST_ITEM_SLOT_GAP_DP,
         Md3ListItemLines, Md3ListItemSpec, Md3VisualDensity, list_item_baseline_dp,
     };
+    use crate::foundations::color::SemanticToken;
+    use crate::foundations::typography::TypeScaleToken;
 
     #[test]
     fn target_height_tracks_flutter_density_and_min_tile_height() {
@@ -643,6 +719,56 @@ mod tests {
         assert_eq!(invalid.target_height_dp(false), 48.0);
         let cleared = explicit.min_tile_height(None);
         assert_eq!(cleared.target_height_dp(false), 48.0);
+    }
+
+    #[test]
+    fn expressive_segmented_separates_surface_and_stronger_type() {
+        // Baseline segmented keeps the Flutter Surface paint.
+        let baseline_segmented = Md3ListItemSpec::baseline_segmented(Md3ListItemLines::TwoLine);
+        assert!(!baseline_segmented.paints_separated_surface());
+        assert_eq!(
+            baseline_segmented.default_background_token(),
+            SemanticToken::Surface
+        );
+        assert_eq!(
+            baseline_segmented.headline_type_token(),
+            TypeScaleToken::BodyLarge
+        );
+
+        // Expressive segmented paints the separated container, uses
+        // emphasized type, and widens the slot gap by the bonus.
+        let expressive_segmented = Md3ListItemSpec::expressive_segmented(Md3ListItemLines::TwoLine);
+        assert!(expressive_segmented.paints_separated_surface());
+        assert_eq!(
+            expressive_segmented.default_background_token(),
+            SemanticToken::SurfaceContainerLow
+        );
+        assert_eq!(
+            expressive_segmented.headline_type_token(),
+            TypeScaleToken::BodyLargeEmphasized
+        );
+        assert_eq!(
+            expressive_segmented.supporting_type_token(),
+            TypeScaleToken::BodyMediumEmphasized
+        );
+        assert_eq!(
+            expressive_segmented.effective_gap_dp(),
+            baseline_segmented.effective_gap_dp() + super::EXPRESSIVE_SLOT_GAP_BONUS_DP
+        );
+
+        // Expressive standard keeps Surface but still gets the
+        // stronger type/gap (style is not segmented-only).
+        let expressive_standard = Md3ListItemSpec::expressive(Md3ListItemLines::TwoLine);
+        assert!(!expressive_standard.paints_separated_surface());
+        assert_eq!(
+            expressive_standard.default_background_token(),
+            SemanticToken::Surface
+        );
+        assert_eq!(
+            expressive_standard.headline_type_token(),
+            TypeScaleToken::BodyLargeEmphasized
+        );
+        assert!(expressive_standard.effective_gap_dp() > baseline_segmented.effective_gap_dp());
     }
 
     #[test]

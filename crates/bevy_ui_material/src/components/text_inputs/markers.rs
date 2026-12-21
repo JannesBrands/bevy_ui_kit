@@ -315,6 +315,18 @@ pub struct Md3TextFieldHoverLayer {
     pub owner: Entity,
 }
 
+/// Decorated container child of an `Md3TextField` (B25-01): the
+/// field entity is the plain column wrapper (state, constraints,
+/// footer sibling row); border, fill, padding, and radius paint on
+/// this container so the supporting/error/counter footer sits
+/// *below* the decorated box (Flutter `InputDecorator`), not inside
+/// it. The visual/animation syncs retarget their shell writes here.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Md3TextFieldContainer {
+    /// Owning `Md3TextField` entity.
+    pub(super) owner: Entity,
+}
+
 /// Resolved spawn-time decoration shell metrics of an `Md3TextField`
 /// (md-inputs WP-29-1/MAT-24): lets the runtime `decoration_enabled`
 /// toggle restore padding, corner radius, and min/max height exactly as
@@ -725,7 +737,8 @@ pub(super) fn spawn_text_field_affix(
     reason = "spawn inputs are independent text/colour/style flags mirrored from the field spawn"
 )]
 pub(super) fn spawn_text_field_placeholder(
-    content: &mut ChildSpawnerCommands<'_>,
+    commands: &mut Commands,
+    parent: Entity,
     text: String,
     font_size: f32,
     color: Color,
@@ -734,8 +747,14 @@ pub(super) fn spawn_text_field_placeholder(
     bind_token: bool,
     rtl: bool,
 ) {
-    let mut placeholder = content.spawn((
+    // The hint lives inside the value scroll viewport, absolutely
+    // pinned to its content origin (B25-02): as a flow sibling behind
+    // the `flex_grow` viewport it was pushed to the row's end. Inside
+    // the viewport its start coincides with the value text origin,
+    // after any prefix slot (which sits before the viewport).
+    let mut placeholder = commands.spawn((
         Md3TextFieldPlaceholderText,
+        ChildOf(parent),
         Text::new(text),
         TextFont {
             font_size: FontSize::Px(font_size),
@@ -744,6 +763,10 @@ pub(super) fn spawn_text_field_placeholder(
         TextColor(color),
         Node {
             display: Display::Flex,
+            position_type: PositionType::Absolute,
+            left: if rtl { Val::Auto } else { Val::Px(0.0) },
+            right: if rtl { Val::Px(0.0) } else { Val::Auto },
+            top: Val::Px(0.0),
             ..Node::default()
         },
     ));

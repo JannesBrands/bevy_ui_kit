@@ -61,7 +61,13 @@ pub(super) struct ClearButtonIconQueries<'w, 's> {
             &'static mut TextFont,
             &'static crate::foundations::icons::CupertinoIconGlyph,
         ),
-        Without<CupertinoSearchTextFieldIcon>,
+        (
+            Without<CupertinoSearchTextFieldIcon>,
+            // Glyph-marked prefix/suffix overlays are owned by the
+            // prefix/suffix passes above, not the clear-icon pass.
+            Without<CupertinoTextFieldPrefixText>,
+            Without<CupertinoTextFieldSuffixText>,
+        ),
     >,
 }
 
@@ -217,6 +223,7 @@ pub fn sync_text_field_visuals_system(
             &mut Node,
             &mut TextFont,
             Option<&mut LetterSpacing>,
+            Option<&crate::foundations::icons::CupertinoIconGlyph>,
         ),
         (
             Without<CupertinoTextFieldValueText>,
@@ -225,7 +232,6 @@ pub fn sync_text_field_visuals_system(
             Without<CupertinoTextFieldSurface>,
             Without<CupertinoTextFieldSuffixText>,
             Without<CupertinoSearchTextFieldIcon>,
-            Without<crate::foundations::icons::CupertinoIconGlyph>,
         ),
     >,
     mut suffixes: Query<
@@ -235,6 +241,7 @@ pub fn sync_text_field_visuals_system(
             &mut Node,
             &mut TextFont,
             Option<&mut LetterSpacing>,
+            Option<&crate::foundations::icons::CupertinoIconGlyph>,
         ),
         (
             Without<CupertinoTextFieldValueText>,
@@ -243,7 +250,6 @@ pub fn sync_text_field_visuals_system(
             Without<CupertinoTextFieldSurface>,
             Without<CupertinoTextFieldPrefixText>,
             Without<CupertinoSearchTextFieldIcon>,
-            Without<crate::foundations::icons::CupertinoIconGlyph>,
         ),
     >,
     mut search_icons: Query<
@@ -764,7 +770,7 @@ pub fn sync_text_field_visuals_system(
     // Prefix/suffix overlays follow their visibility modes and their font
     // follows the theme text style at each overlay's resolved subtree
     // scale (C59/C60, WP-3).
-    for (prefix_entity, marker, mut node, mut font, mut spacing) in &mut prefixes {
+    for (prefix_entity, marker, mut node, mut font, mut spacing, glyph) in &mut prefixes {
         if !dirty_owners.contains(&marker.owner) {
             continue;
         }
@@ -780,13 +786,19 @@ pub fn sync_text_field_visuals_system(
         if font.font_size != FontSize::Px(font_size_dp) {
             font.font_size = FontSize::Px(font_size_dp);
         }
-        project_text_font(
-            &mut font,
-            &text_style,
-            scale_inputs.bold_text(),
-            scale_inputs.registry(),
-            None,
-        );
+        // A marked icon glyph keeps its font source: the icon-font
+        // assigner owns it, and projecting the ambient text style
+        // would revert the glyph to the text font. Size and overlay
+        // visibility above/below still follow the prefix as usual.
+        if glyph.is_none() {
+            project_text_font(
+                &mut font,
+                &text_style,
+                scale_inputs.bold_text(),
+                scale_inputs.registry(),
+                None,
+            );
+        }
         let tracking = LetterSpacing::Px(effective_letter_spacing(
             &text_style,
             scale_inputs.letter_spacing_override(),
@@ -806,7 +818,7 @@ pub fn sync_text_field_visuals_system(
             node.display = display_mode;
         }
     }
-    for (suffix_entity, marker, mut node, mut font, mut spacing) in &mut suffixes {
+    for (suffix_entity, marker, mut node, mut font, mut spacing, glyph) in &mut suffixes {
         if !dirty_owners.contains(&marker.owner) {
             continue;
         }
@@ -822,13 +834,16 @@ pub fn sync_text_field_visuals_system(
         if font.font_size != FontSize::Px(font_size_dp) {
             font.font_size = FontSize::Px(font_size_dp);
         }
-        project_text_font(
-            &mut font,
-            &text_style,
-            scale_inputs.bold_text(),
-            scale_inputs.registry(),
-            None,
-        );
+        // Suffix symmetry of the prefix glyph handling above.
+        if glyph.is_none() {
+            project_text_font(
+                &mut font,
+                &text_style,
+                scale_inputs.bold_text(),
+                scale_inputs.registry(),
+                None,
+            );
+        }
         let tracking = LetterSpacing::Px(effective_letter_spacing(
             &text_style,
             scale_inputs.letter_spacing_override(),

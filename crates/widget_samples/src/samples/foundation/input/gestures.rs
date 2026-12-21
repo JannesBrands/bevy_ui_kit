@@ -124,7 +124,11 @@ pub(super) fn sample_inkwell(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.insert_resource(InkDemo::default());
     let holder = panel(cx, page, 360.0, 220.0);
     let status_label = status(cx, holder, "Hover, press, or click the ink well.");
-    let state_label = status(cx, holder, "Hovered: false · Pressed: false");
+    let state_label = status(
+        cx,
+        holder,
+        "Hovered: false · Pressed: false · state layer 0.00",
+    );
     let ink = InkWell::new()
         .padding_xy(22.0, 14.0)
         .rounded(10.0)
@@ -229,7 +233,7 @@ pub(super) fn sample_mouseregion(cx: &mut SampleContext<'_, '_, '_>) {
                 &mut texts,
                 status_label,
                 format!(
-                    "Hovering at ({:.0}, {:.0})",
+                    "Hovering at ({:.0}, {:.0}) — cursor request: pointing hand.",
                     event.position.x, event.position.y
                 ),
             );
@@ -246,6 +250,19 @@ pub(super) fn sample_dismissible(cx: &mut SampleContext<'_, '_, '_>) {
     let holder = panel(cx, page, 360.0, 220.0);
     caption(cx, holder, "Swipe-to-dismiss row (drag left)");
     let status_label = status(cx, holder, "Drag the row to the left to dismiss it.");
+    // EndToStart drags expose the secondary background; the primary
+    // background is still required by the API.
+    let leave_behind = || {
+        Container::new()
+            .w_full()
+            .h_full()
+            .rounded(10.0)
+            .bg(Color::srgb(0.68, 0.24, 0.24))
+            .padding_xy(14.0, 0.0)
+            .align_items(AlignItems::Center)
+            .justify_content(JustifyContent::End)
+            .child(UiText::new("Dismiss").size(12.0).color(WHITE))
+    };
     let row = Dismissible::new()
         .direction(DismissDirection::EndToStart)
         .dismiss_threshold(0.35)
@@ -256,17 +273,8 @@ pub(super) fn sample_dismissible(cx: &mut SampleContext<'_, '_, '_>) {
         .padding_xy(14.0, 0.0)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Start)
-        .background(
-            Container::new()
-                .w_full()
-                .h_full()
-                .rounded(10.0)
-                .bg(Color::srgb(0.68, 0.24, 0.24))
-                .padding_xy(14.0, 0.0)
-                .align_items(AlignItems::Center)
-                .justify_content(JustifyContent::End)
-                .child(UiText::new("Dismiss").size(12.0).color(WHITE)),
-        )
+        .background(leave_behind())
+        .secondary_background(leave_behind())
         .child(UiText::new("Swipe left to dismiss").size(14.0).color(WHITE))
         .spawn_into(cx.commands, Some(holder));
 
@@ -360,11 +368,15 @@ pub(super) fn sample_feedbackrequested(cx: &mut SampleContext<'_, '_, '_>) {
             set_text(
                 &mut texts,
                 status_label,
-                if demo.enabled {
-                    "Feedback enabled — activations trigger FeedbackRequested."
-                } else {
-                    "Feedback disabled — activations stay silent."
-                },
+                format!(
+                    "{} · count = {}.",
+                    if demo.enabled {
+                        "Feedback enabled — activations trigger FeedbackRequested."
+                    } else {
+                        "Feedback disabled — activations stay silent."
+                    },
+                    demo.count
+                ),
             );
         },
     );

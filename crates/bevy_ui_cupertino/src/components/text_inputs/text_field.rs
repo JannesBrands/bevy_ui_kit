@@ -29,6 +29,7 @@ use super::{
 };
 use crate::components::actions::button_semantics;
 use crate::components::shared::spawn_icon_text;
+use crate::foundations::icons::CupertinoIconGlyph;
 use accesskit::{Invalid, Role};
 use bevy::text::{FontWeight, LetterSpacing};
 use bevy_ui_foundation::KeyboardScrollExempt;
@@ -250,6 +251,8 @@ pub(super) fn text_field_semantics(
 )]
 pub struct CupertinoTextField {
     pub(super) state: CupertinoTextFieldState,
+    prefix_icon: Option<CupertinoIcon>,
+    suffix_icon: Option<CupertinoIcon>,
     border_radius_dp: f32,
     border_width_dp: f32,
     pub(super) borderless: bool,
@@ -273,6 +276,8 @@ impl CupertinoTextField {
     pub const fn new() -> Self {
         Self {
             state: CupertinoTextFieldState::new(),
+            prefix_icon: None,
+            suffix_icon: None,
             border_radius_dp: TEXT_FIELD_BORDER_RADIUS_DP,
             border_width_dp: TEXT_FIELD_BORDER_WIDTH_DP,
             borderless: false,
@@ -321,16 +326,46 @@ impl CupertinoTextField {
     }
 
     /// Sets the leading overlay text.
+    ///
+    /// A lone known `CupertinoIcons` glyph (for example
+    /// `CupertinoIcon::Person.glyph()`) is spawned as a marked
+    /// [`CupertinoIconGlyph`] so it paints in the icon font; use
+    /// [`Self::prefix_icon`] to keep the exact icon when several
+    /// icons share one codepoint.
     #[must_use]
     pub fn prefix(mut self, prefix: impl Into<String>) -> Self {
         self.state.prefix = prefix.into();
+        self.prefix_icon = None;
         self
     }
 
     /// Sets the trailing overlay text.
+    ///
+    /// A lone known `CupertinoIcons` glyph is spawned as a marked
+    /// [`CupertinoIconGlyph`], as with [`Self::prefix`]; use
+    /// [`Self::suffix_icon`] to keep the exact icon.
     #[must_use]
     pub fn suffix(mut self, suffix: impl Into<String>) -> Self {
         self.state.suffix = suffix.into();
+        self.suffix_icon = None;
+        self
+    }
+
+    /// Sets the leading overlay as a typed Cupertino icon, spawned
+    /// as a marked [`CupertinoIconGlyph`] in the icon font.
+    #[must_use]
+    pub fn prefix_icon(mut self, icon: CupertinoIcon) -> Self {
+        icon.glyph().clone_into(&mut self.state.prefix);
+        self.prefix_icon = Some(icon);
+        self
+    }
+
+    /// Sets the trailing overlay as a typed Cupertino icon, spawned
+    /// as a marked [`CupertinoIconGlyph`] in the icon font.
+    #[must_use]
+    pub fn suffix_icon(mut self, icon: CupertinoIcon) -> Self {
+        icon.glyph().clone_into(&mut self.state.suffix);
+        self.suffix_icon = Some(icon);
         self
     }
 
@@ -953,6 +988,15 @@ impl CupertinoTextField {
                 TextColor(theme.resolved_color(&CupertinoColors::SECONDARY_LABEL)),
                 TextLayout::justify(Justify::Center),
             ));
+            // A lone known CupertinoIcons glyph (typed via
+            // `prefix_icon` or passed as a string) must paint in the
+            // icon font, not the ambient text font.
+            let prefix_icon = self
+                .prefix_icon
+                .or_else(|| CupertinoIcon::from_glyph(&self.state.prefix));
+            if let Some(icon) = prefix_icon {
+                commands.entity(prefix).insert(CupertinoIconGlyph(icon));
+            }
         }
 
         // The editable slot is a stack (WP-5, C04/C05): the
@@ -1007,6 +1051,13 @@ impl CupertinoTextField {
                 TextColor(theme.resolved_color(&CupertinoColors::SECONDARY_LABEL)),
                 TextLayout::justify(justify),
             ));
+            // Suffix symmetry of the prefix glyph marking above.
+            let suffix_icon = self
+                .suffix_icon
+                .or_else(|| CupertinoIcon::from_glyph(&self.state.suffix));
+            if let Some(icon) = suffix_icon {
+                commands.entity(suffix).insert(CupertinoIconGlyph(icon));
+            }
         }
 
         if self.state.clear_button_mode != CupertinoOverlayVisibilityMode::Never {

@@ -32,7 +32,7 @@ pub(super) fn animated_box(cx: &mut SampleContext<'_, '_, '_>) {
         .bg(ACCENT)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(UiText::new("AnimatedBox").size(14.0).color(Color::WHITE))
+        .child(UiText::new("AnimatedBox").size(14.0).color(ON_ACCENT))
         .spawn_into(cx.commands, Some(preview));
     let controls = wrap_row(cx, card);
     let label = status(cx, card, "Timed · collapsed · 140×76");
@@ -86,10 +86,36 @@ pub(super) fn animated_box(cx: &mut SampleContext<'_, '_, '_>) {
             };
             let use_spring = !state.driver.is_spring();
             if use_spring {
+                // Pin the springs to the rendered pose first (batch 11,
+                // FND-M01): `set_driver` alone leaves the springs on
+                // their stale spawn values, so the next spring retarget
+                // would snap instead of springing from here. The colour
+                // channels are pinned by hand because
+                // `clear_duration_curve` does not cover them.
+                let bg = state.bg_value();
+                state.clear_duration_curve();
+                if let Some(bg) = bg {
+                    let channels = bg.to_srgba();
+                    let mut pin = |spring: &mut Option<SpringScalar>, value: f32| {
+                        if let Some(spring) = spring.as_mut() {
+                            spring.value = value;
+                            spring.target = value;
+                            spring.velocity = 0.0;
+                        }
+                    };
+                    pin(&mut state.bg_r, channels.red);
+                    pin(&mut state.bg_g, channels.green);
+                    pin(&mut state.bg_b, channels.blue);
+                    pin(&mut state.bg_a, channels.alpha);
+                }
                 state.set_driver(MotionDriver::spring(SpringDescription::new(
                     1.0, 320.0, 20.0,
                 )));
-                set_text(&mut texts, label, "Driver: spring (m=1, k=320, c=20)");
+                set_text(
+                    &mut texts,
+                    label,
+                    "Driver: spring (m=1, k=320, c=20) · settles asymptotically, no completion event",
+                );
             } else {
                 state.set_driver(MotionDriver::timed(0.45, EasingCurve::EaseOutBack));
                 set_text(&mut texts, label, "Driver: timed 0.45 s · EaseOutBack");
@@ -119,7 +145,7 @@ pub(super) fn animated_opacity(cx: &mut SampleContext<'_, '_, '_>) {
         .bg(ACCENT3)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(UiText::new("Fade me").size(18.0).color(Color::WHITE))
+        .child(UiText::new("Fade me").size(18.0).color(ON_ACCENT))
         .spawn_into(cx.commands, Some(preview));
     let controls = wrap_row(cx, card);
     let label = status(cx, card, "Opacity 1.00 (fully visible)");
@@ -167,12 +193,16 @@ pub(super) fn animated_padding(cx: &mut SampleContext<'_, '_, '_>) {
         .curve(EasingCurve::EaseOutCubic)
         .padding(12.0)
         .fluid_w(340.0)
-        .h_px(170.0)
+        // Tall enough for the 84 px child at 48 px insets (84 + 96).
+        .h_px(200.0)
         .rounded(14.0)
         .bg(PANEL_LIGHT)
         .border(1.0, BORDER)
-        .align_items(AlignItems::Center)
-        .justify_content(JustifyContent::Center)
+        // Anchored at the start corner (batch 11, FND-M03): a centred
+        // fixed-size child stays centred under symmetric padding, so
+        // the tween would be invisible.
+        .align_items(AlignItems::Start)
+        .justify_content(JustifyContent::Start)
         .child(
             Container::new()
                 .size_px(160.0, 84.0)
@@ -180,7 +210,7 @@ pub(super) fn animated_padding(cx: &mut SampleContext<'_, '_, '_>) {
                 .bg(ACCENT)
                 .align_items(AlignItems::Center)
                 .justify_content(JustifyContent::Center)
-                .child(UiText::new("Content").size(14.0).color(Color::WHITE)),
+                .child(UiText::new("Content").size(14.0).color(ON_ACCENT)),
         )
         .spawn_into(cx.commands, Some(preview));
     let controls = wrap_row(cx, card);
@@ -234,7 +264,7 @@ pub(super) fn animated_positioned(cx: &mut SampleContext<'_, '_, '_>) {
         .bg(ACCENT)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(UiText::new("Slide").size(14.0).color(Color::WHITE))
+        .child(UiText::new("Slide").size(14.0).color(ON_ACCENT))
         .spawn_into(cx.commands, Some(preview));
     let controls = wrap_row(cx, card);
     let label = status(cx, card, "left 24 px · top 28 px");
@@ -289,7 +319,7 @@ pub(super) fn animated_physical_model(cx: &mut SampleContext<'_, '_, '_>) {
         .size_px(190.0, 112.0)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(UiText::new("Physical model").size(14.0).color(Color::WHITE))
+        .child(UiText::new("Physical model").size(14.0).color(ON_ACCENT))
         .spawn_into(cx.commands, Some(preview));
     let controls = wrap_row(cx, card);
     let label = status(cx, card, "Elevation 4 · radius 18 · blue fill");
@@ -355,7 +385,7 @@ pub(super) fn animated_fractionally_sized_box(cx: &mut SampleContext<'_, '_, '_>
                 .bg(ACCENT)
                 .align_items(AlignItems::Center)
                 .justify_content(JustifyContent::Center)
-                .child(UiText::new("Factor box").size(14.0).color(Color::WHITE)),
+                .child(UiText::new("Factor box").size(14.0).color(ON_ACCENT)),
         )
         .spawn_into(cx.commands, Some(preview));
     let controls = wrap_row(cx, card);
@@ -405,11 +435,11 @@ pub(super) fn animated_default_text_style(cx: &mut SampleContext<'_, '_, '_>) {
         .line_height(1.2);
     let widget = AnimatedDefaultTextStyle::new(small, 0.5)
         .curve(EasingCurve::EaseInOut)
-        .child(
-            UiText::new("AnimatedDefaultTextStyle")
-                .size(20.0)
-                .color(ACCENT),
-        )
+        // Two lines so the line-height tween (1.2 <-> 1.4) is visible
+        // (batch 11, FND-M07). The host overwrites descendant font
+        // size/colour while it drives, so no redundant child style
+        // is authored here.
+        .child(UiText::new("AnimatedDefaultTextStyle\nline height shows here"))
         .spawn_into(cx.commands, Some(preview));
     let controls = wrap_row(cx, card);
     let label = status(cx, card, "20 px · normal weight · blue · spacing 0");

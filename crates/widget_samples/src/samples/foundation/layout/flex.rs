@@ -273,13 +273,15 @@ pub(super) fn sample_stack(cx: &mut SampleContext<'_, '_, '_>) {
         "Children overlap in a stack; click to move the positioned badge.",
     );
     let holder = panel(cx, page, 280.0, 224.0);
+    // The layer tile goes through the builder so the stack absolutizes
+    // it at spawn; appending it afterwards would leave it relative.
     let stack = Stack::new()
         .w_px(220.0)
         .h_px(120.0)
         .rounded(12.0)
         .bg(PANEL_LIGHT)
+        .child(tile_element(220.0, 120.0, "Stack layer", ACCENT))
         .spawn_into(cx.commands, Some(holder));
-    tile_wh(cx, stack, 220.0, 120.0, "Stack layer", ACCENT);
     let badge = Positioned::new()
         .left(Val::Px(14.0))
         .top(Val::Px(14.0))
@@ -346,20 +348,27 @@ pub(super) fn sample_indexedstack(cx: &mut SampleContext<'_, '_, '_>) {
         "IndexedStack shows one child at a time; click to cycle its index.",
     );
     let holder = panel(cx, page, 280.0, 210.0);
-    let stack = IndexedStack::new(0)
+    // Pages go through the builder so each one is absolutized at
+    // spawn; appending them afterwards would leave them relative
+    // flex children sharing the stack width.
+    let mut stack_builder = IndexedStack::new(0)
         .fit(StackFit::Loose)
         .w_px(220.0)
         .h_px(96.0)
         .rounded(12.0)
-        .bg(PANEL_LIGHT)
-        .spawn_into(cx.commands, Some(holder));
+        .bg(PANEL_LIGHT);
     for (index, (color, label)) in [(ACCENT, "Page 0"), (ACCENT2, "Page 1"), (ACCENT3, "Page 2")]
         .into_iter()
         .enumerate()
     {
-        let tile = tile_element(220.0, 96.0, format!("{label} · index {index}"), color);
-        tile.spawn_into(cx.commands, Some(stack));
+        stack_builder = stack_builder.child(tile_element(
+            220.0,
+            96.0,
+            format!("{label} · index {index}"),
+            color,
+        ));
     }
+    let stack = stack_builder.spawn_into(cx.commands, Some(holder));
     let button = button(cx, holder, "Next page");
     cx.commands.entity(button).observe(
         move |_: On<GestureActivated>, mut stacks: Query<&mut StackNode>| {

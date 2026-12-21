@@ -2,7 +2,8 @@
 
 use bevy::prelude::*;
 use bevy_ui_cupertino::{
-    CupertinoColors, CupertinoRadio, CupertinoRadioChanged, CupertinoRadioGroupState,
+    CupertinoColors, CupertinoDynamicColor, CupertinoRadio, CupertinoRadioChanged,
+    CupertinoRadioGroupState,
 };
 
 use crate::runtime::SampleContext;
@@ -37,6 +38,10 @@ fn spawn_group_owner(
     owner
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the sample item helper mirrors the radio builder options"
+)]
 fn spawn_option(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -44,6 +49,7 @@ fn spawn_option(
     status: Entity,
     radio: CupertinoRadio,
     label: &'static str,
+    label_color: CupertinoDynamicColor,
 ) -> Entity {
     let row = spawn_node(
         cx,
@@ -59,7 +65,7 @@ fn spawn_option(
         .group(owner)
         .label(label)
         .spawn(cx.commands, row, cx.cupertino_theme);
-    spawn_text(cx, row, label, 14.0, CupertinoColors::LABEL);
+    spawn_text(cx, row, label, 14.0, label_color);
     cx.commands
         .entity(entity)
         .insert(RadioLabel(label))
@@ -108,6 +114,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         status,
         CupertinoRadio::new(0).selected(true),
         "Standard",
+        CupertinoColors::LABEL,
     );
     let _ = spawn_option(
         cx,
@@ -116,6 +123,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         status,
         CupertinoRadio::new(1),
         "Express",
+        CupertinoColors::LABEL,
     );
     let _ = spawn_option(
         cx,
@@ -124,6 +132,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         status,
         CupertinoRadio::new(2),
         "Pickup",
+        CupertinoColors::LABEL,
     );
     let _ = spawn_option(
         cx,
@@ -132,6 +141,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         status,
         CupertinoRadio::new(3).disabled(),
         "Freight (disabled)",
+        CupertinoColors::SECONDARY_LABEL,
     );
     spawn_caption(
         cx,
@@ -160,8 +170,14 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
             ..default()
         },
     );
-    spawn_caption(cx, checkmark_cell, "macOS checkmark style");
-    let checkmark_group = spawn_group_owner(cx, checkmark_cell, Some(1));
+    spawn_caption(
+        cx,
+        checkmark_cell,
+        "macOS checkmark style (only the selected radio shows a glyph)",
+    );
+    // Seed the member value of the initially selected radio (20), not
+    // its position: the group adopts the seed on the first sync.
+    let checkmark_group = spawn_group_owner(cx, checkmark_cell, Some(20));
     let _ = spawn_option(
         cx,
         checkmark_group,
@@ -169,6 +185,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         status,
         CupertinoRadio::new(10).use_checkmark_style(),
         "Small",
+        CupertinoColors::LABEL,
     );
     let _ = spawn_option(
         cx,
@@ -177,6 +194,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         status,
         CupertinoRadio::new(20).selected(true).use_checkmark_style(),
         "Medium",
+        CupertinoColors::LABEL,
     );
     let _ = spawn_option(
         cx,
@@ -185,6 +203,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         status,
         CupertinoRadio::new(30).use_checkmark_style(),
         "Large",
+        CupertinoColors::LABEL,
     );
 
     let colors_cell = spawn_node(
@@ -209,6 +228,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
             .active_color(CupertinoColors::SYSTEM_GREEN)
             .fill_color(CupertinoColors::WHITE),
         "Basic",
+        CupertinoColors::LABEL,
     );
     let _ = spawn_option(
         cx,
@@ -217,6 +237,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         status,
         CupertinoRadio::new(1).active_color(CupertinoColors::SYSTEM_ORANGE),
         "Pro",
+        CupertinoColors::LABEL,
     );
     let _ = spawn_option(
         cx,
@@ -227,6 +248,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
             .active_color(CupertinoColors::SYSTEM_PURPLE)
             .use_checkmark_style(),
         "Team",
+        CupertinoColors::LABEL,
     );
 
     spawn_caption(

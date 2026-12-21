@@ -46,10 +46,10 @@ use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::EntityEvent;
 use bevy::time::Time;
 use bevy::ui::{
-    AlignItems, BackgroundColor, BorderRadius, ComputedNode, Display, JustifyContent, Node,
-    UiTransform, Val, Val2,
+    AlignItems, BackgroundColor, BorderRadius, ComputedNode, Display, FlexDirection,
+    JustifyContent, Node, UiTransform, Val, Val2,
 };
-use bevy::ui_widgets::{Button as UiButton, Dialog, ModalDialog};
+use bevy::ui_widgets::{Button as UiButton, Dialog, ModalDialog, ModalDialogBarrier};
 use bevy_ui_foundation::numeric::percent_translation;
 use bevy_ui_foundation::{
     AnimatedBoxState, AnimatedOpacityState, AnimatedPrimitiveCompleted, AnimatedTransformState,
@@ -264,14 +264,24 @@ where
     }
 
     if state.mode.is_modal() {
-        entity.insert((
-            Dialog,
-            ModalDialog,
-            TabGroup {
-                order: 0,
-                modal: true,
-            },
-        ));
+        // Like a closed dialog, a sheet spawned at the hidden detent
+        // registers no modal trap until `open_sheet` presents it. The
+        // trap rides the same insert as `Dialog`: Bevy's
+        // floating-dialog tracker reads `Without<ModalDialog>` while
+        // the commands flush, so a separate later insert would
+        // misregister the sheet as floating.
+        if state.detent.is_hidden() {
+            entity.insert(Dialog);
+        } else {
+            entity.insert((
+                Dialog,
+                ModalDialog,
+                TabGroup {
+                    order: 0,
+                    modal: true,
+                },
+            ));
+        }
         entity.observe(contain_modal_pointer_press);
         entity.observe(contain_modal_pointer_click);
     }
@@ -286,6 +296,11 @@ where
 
     if let Some(handle) = spec.handle {
         entity.with_children(|child| {
+            // The 48 dp wrapper stays the hit area and Tab stop; the
+            // focus ring moves onto the compact pill so it outlines the
+            // visible handle instead of the whole strip. The
+            // containment plugin mirrors the wrapper's focus onto the
+            // pill (`Md3Focused`) so the shared ring sync lights it.
             let mut wrapper = child.spawn((
                 UiButton,
                 PickingInteraction::default(),
@@ -293,7 +308,6 @@ where
                     sheet: sheet_entity,
                 },
                 TabIndex(0),
-                Md3FocusRing::new(),
                 Md3A11yMeta::new(Md3A11yRole::Button)
                     .with_label(crate::components::text_inputs::labels::md3_builtin_label(
                         &theme.locale,
@@ -307,6 +321,7 @@ where
             wrapper.with_children(|pill_parent| {
                 pill_parent.spawn((
                     Md3SheetDragHandle,
+                    Md3FocusRing::new(),
                     Node {
                         width: Val::Px(handle.pill_width_dp),
                         height: Val::Px(handle.pill_height_dp),
@@ -326,28 +341,64 @@ where
         });
     }
 
-    if let Some(title) = title {
+    // Side sheets lay out as a Row (handle strip beside the content),
+    // so the title/content sections ride in one internal Column
+    // wrapper; bottom sheets keep the historical direct Column layout.
+    let mut content_column: Option<Entity> = None;
+    if spec.axis.horizontal {
         entity.with_children(|child| {
-            spawn_text(
-                child,
-                theme,
-                title,
-                SemanticToken::OnSurface,
-                TypeScaleToken::TitleMedium,
-            );
+            let mut column = child.spawn(Node {
+                flex_direction: FlexDirection::Column,
+                flex_grow: 1.0,
+                flex_shrink: 1.0,
+                min_width: Val::Px(0.0),
+                ..Node::default()
+            });
+            content_column = Some(column.id());
+            column.with_children(|inner| {
+                if let Some(title) = &title {
+                    spawn_text(
+                        inner,
+                        theme,
+                        title.clone(),
+                        SemanticToken::OnSurface,
+                        TypeScaleToken::TitleMedium,
+                    );
+                }
+                content(inner, sheet_entity);
+            });
+        });
+    } else {
+        if let Some(title) = title {
+            entity.with_children(|child| {
+                spawn_text(
+                    child,
+                    theme,
+                    title,
+                    SemanticToken::OnSurface,
+                    TypeScaleToken::TitleMedium,
+                );
+            });
+        }
+
+        // WP-27-3/F31: the builder-closure content slot (Flutter's
+        // required `builder`, wrapped in the sheet `Material`) runs inside
+        // the surface after the handle/title sections; the pre-spawned
+        // `.content(entity)` convenience stays mounted after it.
+        entity.with_children(|child| {
+            content(child, sheet_entity);
         });
     }
 
-    // WP-27-3/F31: the builder-closure content slot (Flutter's
-    // required `builder`, wrapped in the sheet `Material`) runs inside
-    // the surface after the handle/title sections; the pre-spawned
-    // `.content(entity)` convenience stays mounted after it.
-    entity.with_children(|child| {
-        content(child, sheet_entity);
-    });
-
     if let Some(content_entity) = options.content {
-        entity.add_child(content_entity);
+        if let Some(column) = content_column {
+            entity
+                .commands_mut()
+                .entity(column)
+                .add_child(content_entity);
+        } else {
+            entity.add_child(content_entity);
+        }
     }
 
     // WP-27-3/F33: a clipping behaviour keeps the rectangular
@@ -517,6 +568,7 @@ pub(super) fn snap_sheet_to_docked(
 /// zero and the surface hides in the dismissal frame.
 pub(super) fn on_md3_sheet_dismissed(
     dismissed: On<Md3Dismissed>,
+    mut commands: Commands,
     mut sheets: Query<&mut Md3SheetState>,
     mut restorers: Query<&mut Md3SheetRestingDetent>,
     mut resting_fractions: Query<&mut Md3SheetRestingFraction>,
@@ -548,6 +600,12 @@ pub(super) fn on_md3_sheet_dismissed(
         state.set_detent(Md3SheetDetent::Hidden);
         state.drag_offset = 0.0;
     }
+    // The modal registration ends with the dismissal, mirroring the
+    // dialog lifecycle; `open_sheet` reinstalls it.
+    commands
+        .entity(sheet)
+        .remove::<ModalDialog>()
+        .remove::<TabGroup>();
     let drag_axis = axes
         .get(sheet)
         .copied()
@@ -621,6 +679,7 @@ pub(super) fn on_md3_sheet_dismissed(
     // sits directly in its host layout (e.g. a gallery stage), which must
     // never be faded or collapsed here (mirrors the opened handler).
     if let Some(scrim) = nearest_modal_scrim(sheet, &parents, &scrims) {
+        commands.entity(scrim).remove::<ModalDialogBarrier>();
         if let Ok(mut opacity) = opacities.p1().get_mut(scrim) {
             if instant {
                 opacity.opacity.value = 0.0;
@@ -830,6 +889,10 @@ pub(super) fn on_md3_sheet_opened(
         restored_detent.height_fraction()
     };
     state.drag_offset = 0.0;
+    // The modal registration withheld at the hidden spawn (or dropped
+    // on dismissal) is reinstalled by the containment plugin's
+    // sheet-opened observer: this handler is already at Bevy's
+    // system-parameter limit, so it cannot carry `Commands` itself.
     let axis = *axis;
     if let Ok(mut node) = nodes.get_mut(sheet) {
         reset_sheet_translation(&mut node, axis);

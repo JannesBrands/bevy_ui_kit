@@ -169,7 +169,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
     spawn_caption(cx, ms_cell, "Ms · 5-minute and 5-second steps");
     let stage = spawn_stage(cx, ms_cell, Val::Percent(100.0), 120.0);
-    let ms_picker = CupertinoTimerPicker::new(CupertinoTimerPickerMode::Ms, 125)
+    let ms_picker = CupertinoTimerPicker::new(CupertinoTimerPickerMode::Ms, 305)
         .height(120.0)
         .minute_interval(5)
         .second_interval(5)
@@ -177,7 +177,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let readout = spawn_text(
         cx,
         ms_cell,
-        "Timer: 2:05 (125 s)",
+        "Timer: 5:05 (305 s)",
         13.0,
         CupertinoColors::SECONDARY_LABEL,
     );

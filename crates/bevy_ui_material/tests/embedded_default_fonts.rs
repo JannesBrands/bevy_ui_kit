@@ -35,10 +35,12 @@ fn bundled_fonts_load_from_embedded_assets() {
         Some("Roboto"),
         "brand family is Roboto"
     );
+    // Flutter's default typography uses Roboto for both roles; Noto Sans
+    // is registered as a named fallback family (see `with_default_assets`).
     assert_eq!(
         registry.family_name(FontRole::Plain),
-        Some("Noto Sans"),
-        "plain family is Noto Sans"
+        Some("Roboto"),
+        "plain family defaults to Roboto (Noto Sans stays a named family)"
     );
 
     let mut handles = Vec::new();

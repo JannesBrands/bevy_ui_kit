@@ -518,7 +518,7 @@ pub(super) fn slivergrid(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
         "SliverGrid",
-        "A four-column regular-tile SliverGrid virtualizes 72 square tiles by row.",
+        "A four-column regular-tile SliverGrid virtualizes 72 rectangular tiles (58 px tall) by row.",
     );
     let delegate = SliverGridDelegate::FixedCrossAxisCount {
         cross_axis_count: 4,
@@ -665,7 +665,7 @@ pub(super) fn sliverpersistentheader(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
         "SliverPersistentHeader",
-        "Compare a pinned persistent header with a floating one: both shrink from 96 to 44 px, but pinning and reveal differ.",
+        "Compare a pinned persistent header with a floating one: the pinned header shrinks from 96 to 44 px and sticks, while the floating one scrolls off and reveals on reverse scroll.",
     );
     let pinned_spec = SliverPersistentHeader::pinned(44.0, 96.0);
     let floating_spec = SliverPersistentHeader::floating(44.0, 96.0);
@@ -715,7 +715,12 @@ pub(super) fn sliverpersistentheader(cx: &mut SampleContext<'_, '_, '_>) {
             floating_spec.min_extent(),
             floating_spec.max_extent(),
             move |_shrink, _overlap, commands, parent| {
-                spawn_sliver_header(commands, parent, "Floating header · 96 → 44 px", ACCENT2)
+                spawn_sliver_header(
+                    commands,
+                    parent,
+                    "Floating header · 96 px → scrolls off",
+                    ACCENT2,
+                )
             },
         ))
         .sliver(SliverSection::fixed_extent_list(

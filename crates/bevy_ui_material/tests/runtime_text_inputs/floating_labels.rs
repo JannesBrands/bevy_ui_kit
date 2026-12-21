@@ -1,5 +1,6 @@
 use super::common::{
-    color_close, component, settle, spawn_ui, test_app, text_content, tick, type_text,
+    color_close, component, settle, spawn_ui, test_app, text_content, text_field_container, tick,
+    type_text,
 };
 
 use super::{EPSILON, blur, click_pointer, find_marked, focus, with_field_state};
@@ -88,7 +89,7 @@ fn label_and_counter_transitions_respect_duration_and_reduced_motion() {
     tick(&mut app, Duration::ZERO);
     tick(&mut app, Duration::ZERO);
     assert_eq!(
-        component::<Node>(&app, field).border,
+        component::<Node>(&app, text_field_container(&app, field)).border,
         UiRect::bottom(Val::Px(1.0))
     );
     assert_eq!(
@@ -129,7 +130,9 @@ fn label_and_counter_transitions_respect_duration_and_reduced_motion() {
     // The border side lerps on the same eased progress: width
     // `1.0 + fastOutSlowIn(0.5) ≈ 1.775`, colour strictly between the
     // unfocused `onSurfaceVariant` and focused `primary` endpoints.
-    let mid_border = component::<Node>(&app, field).border.bottom;
+    let mid_border = component::<Node>(&app, text_field_container(&app, field))
+        .border
+        .bottom;
     let Val::Px(mid_width) = mid_border else {
         panic!("expected a px border width, got {mid_border:?}");
     };
@@ -147,7 +150,7 @@ fn label_and_counter_transitions_respect_duration_and_reduced_motion() {
     // The full 167 ms reaches `primary` for the label and the 2 dp border.
     tick(&mut app, Duration::from_millis(84));
     assert_eq!(
-        component::<Node>(&app, field).border,
+        component::<Node>(&app, text_field_container(&app, field)).border,
         UiRect::bottom(Val::Px(2.0))
     );
     assert_eq!(

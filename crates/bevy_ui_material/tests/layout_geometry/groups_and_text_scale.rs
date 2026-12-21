@@ -17,7 +17,7 @@ use bevy_ui_material::components::actions::{
 
 use bevy_ui_material::components::containment::Md3Card;
 
-use bevy_ui_material::components::text_inputs::Md3TextField;
+use bevy_ui_material::components::text_inputs::{Md3TextField, Md3TextFieldLabelText};
 
 use bevy_ui_material::core::assets::Md3IconId;
 
@@ -197,6 +197,25 @@ fn text_scale_multiplies_and_sanitises_theme_sp_values() {
     );
 }
 
+/// Returns the `TextFont` size of the field's label node below `root`.
+fn field_label_text_size(app: &App, root: Entity) -> Option<f32> {
+    let mut stack = vec![root];
+    while let Some(entity) = stack.pop() {
+        if app.world().get::<Md3TextFieldLabelText>(entity).is_some()
+            && let Some(font) = app.world().get::<TextFont>(entity)
+        {
+            return match font.font_size {
+                FontSize::Px(size) => Some(size),
+                _ => None,
+            };
+        }
+        if let Some(children) = app.world().get::<Children>(entity) {
+            stack.extend(children.iter().copied());
+        }
+    }
+    None
+}
+
 #[test]
 fn button_card_and_textfield_labels_follow_the_text_scale() {
     for scale in [1.0, 1.5, 2.0] {
@@ -239,7 +258,7 @@ fn button_card_and_textfield_labels_follow_the_text_scale() {
             "layout value",
         );
 
-        let field_size = first_text_size(&app, field).expect("text field label");
+        let field_size = field_label_text_size(&app, field).expect("text field label");
         assert_close(
             field_size,
             scaled_theme.scaled_sp(16.0),

@@ -693,7 +693,6 @@ where
         Md3ModalScrim {
             target: Entity::PLACEHOLDER,
         },
-        ModalDialogBarrier,
         Md3BarrierPressPending::default(),
         visibility,
         md3_scrim_padding(inset),
@@ -719,6 +718,13 @@ where
         ZIndex(Md3ZLayer::ModalScrim.z_index()),
         Md3A11yMeta::new(Md3A11yRole::Generic).with_label(label),
     ));
+    // A surface spawned closed/hidden must not install the stock modal
+    // barrier (it would trap focus and log `NoFocusableEntities` at
+    // rest); the surface's opened observer reinstalls it on open and
+    // the dismissed observer removes it again.
+    if visible {
+        overlay.insert(ModalDialogBarrier);
+    }
     overlay.observe(on_md3_modal_scrim_activated::<S>);
     overlay.observe(on_md3_modal_scrim_clicked::<S>);
     overlay.observe(on_md3_modal_request_close::<S>);

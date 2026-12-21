@@ -71,6 +71,31 @@ pub const SEGMENTED_CONTROL_BORDER_DP: f32 = 1.0;
 /// child's intrinsic width (`segmented_control.dart:751-767`).
 pub const SEGMENTED_CONTROL_PADDING_DP: f32 = 16.0;
 
+/// Minimum horizontal inset reserved on each side of a classic segment
+/// label, inside the segment's own (border-box) flex basis.
+///
+/// Deviation from the Flutter calculator (`_calculateChildSize`,
+/// `segmented_control.dart:751-767`), which sizes every segment to
+/// exactly the widest child's intrinsic width with no per-segment
+/// allowance: with Bevy's border-box `flex_basis` the text content box
+/// is the basis minus borders, so an exactly-intrinsic basis leaves
+/// the label flush against the separator and any wider-than-average
+/// glyph (or a first layout measured while wrapped) wraps the label.
+/// The audit therefore reserves 8 dp per side inside the basis
+/// (`audit_shared_cupertino_segmented`); the segment node still
+/// carries no `padding`, it is the basis itself that grows.
+const SEGMENTED_CONTROL_SEGMENT_MIN_INSET_DP: f32 = 8.0;
+
+/// Shared segment flex basis (border-box) for a widest unwrapped label
+/// intrinsic: the intrinsic plus the minimum inset on both sides.
+fn segment_basis_for_intrinsic(intrinsic_width: f32) -> f32 {
+    if intrinsic_width.is_finite() && intrinsic_width > 0.0 {
+        SEGMENTED_CONTROL_SEGMENT_MIN_INSET_DP.mul_add(2.0, intrinsic_width)
+    } else {
+        0.0
+    }
+}
+
 /// Duration of the classic segment colour fade (`_kFadeDuration`).
 pub const SEGMENTED_CONTROL_FADE_SECS: f32 = 0.165;
 
@@ -167,6 +192,46 @@ impl CupertinoSegmentFade {
 pub const SEGMENTED_CONTROL_DISABLED_TEXT_COLOR: CupertinoDynamicColor =
     CupertinoDynamicColor::new(bevy::color::Color::srgba_u8(122, 122, 122, 115));
 
+/// Readable text colour against every appearance variant of
+/// `background`: near-black on light variants, near-white on dark
+/// ones (per-variant relative luminance of the background composited
+/// over white). Both extremes clear the 3:1 audit floor against any
+/// background on their side of the luminance crossover, unlike the
+/// translucent disabled grey over the 50 %-alpha selected fill, which
+/// measured 1.4:1 (audit B8 / `audit_shared_cupertino_segmented`).
+fn readable_disabled_text(background: CupertinoDynamicColor) -> CupertinoDynamicColor {
+    fn pick(bg: bevy::color::Color) -> bevy::color::Color {
+        let s = bg.to_srgba();
+        let lin = |channel: f32| {
+            let c = channel.mul_add(s.alpha, 1.0 - s.alpha);
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        let luminance = 0.0722f32.mul_add(
+            lin(s.blue),
+            0.7152f32.mul_add(lin(s.green), 0.2126 * lin(s.red)),
+        );
+        if luminance > 0.22 {
+            bevy::color::Color::srgba_u8(35, 35, 35, 255)
+        } else {
+            bevy::color::Color::srgba_u8(245, 245, 245, 255)
+        }
+    }
+    CupertinoDynamicColor {
+        color: pick(background.color),
+        dark_color: pick(background.dark_color),
+        high_contrast_color: pick(background.high_contrast_color),
+        dark_high_contrast_color: pick(background.dark_high_contrast_color),
+        elevated_color: pick(background.elevated_color),
+        dark_elevated_color: pick(background.dark_elevated_color),
+        high_contrast_elevated_color: pick(background.high_contrast_elevated_color),
+        dark_high_contrast_elevated_color: pick(background.dark_high_contrast_elevated_color),
+    }
+}
+
 // `CupertinoSegmentLabels` lives in `segmented_shared`.
 
 /// Runtime state of a [`CupertinoSegmentedControl`].
@@ -201,8 +266,10 @@ pub struct CupertinoSegmentedControlState {
     /// `pressedColor`; default theme primary at 20 % at spawn).
     pub pressed_color: CupertinoDynamicColor,
     /// Explicit disabled fill (Flutter's `disabledColor`), or `None`
-    /// for the derived table (selected: `selected_color` at 50 %,
-    /// unselected: `unselected_color`).
+    /// for the derived table (selected: `unselected_color` with
+    /// readable text when the disabled text colour is also the
+    /// default, else `selected_color` at 50 %; unselected:
+    /// `unselected_color`).
     pub disabled_color: Option<CupertinoDynamicColor>,
     /// Text colour of disabled segments (Flutter's
     /// `disabledTextColor`).
@@ -221,9 +288,10 @@ pub struct CupertinoSegmentedControlState {
     pub width: f32,
     /// Laid-out per-segment widths in logical pixels, adopted from
     /// each segment's `ComputedNode` by the step system (parallel to
-    /// `values`; `0.0` until layout resolves). Their maximum is
-    /// written back as every segment's `flex_basis`, the equal
-    /// widest-label width Flutter computes intrinsically
+    /// `values`; `0.0` until layout resolves). Their maximum is the
+    /// fallback shared basis for hand-built states without labels;
+    /// labelled controls derive the equal widest-label basis from
+    /// [`Self::intrinsic_basis`] instead
     /// (`segmented_control.dart:751-766`).
     pub segment_widths: Vec<f32>,
     /// Whether the control's width is tight (laid out under a
@@ -231,9 +299,18 @@ pub struct CupertinoSegmentedControlState {
     /// segment then takes an equal share of the available width
     /// (`_calculateChildSize`, `segmented_control.dart:751-767`).
     pub width_is_tight: bool,
-    /// Widest label intrinsic width at the current effective text scale
-    /// (the shared segment flex basis before layout clamping; CUP-16/17).
+    /// Shared segment flex basis (border-box) at the current effective
+    /// text scale: the widest label's unwrapped intrinsic width plus
+    /// the per-side minimum inset (`SEGMENTED_CONTROL_SEGMENT_MIN_INSET_DP`;
+    /// CUP-16/17 basis plus the audit inset). Post-layout adoption may
+    /// only raise it from measured layouts (a wrapped measurement must
+    /// never shrink it); a text-scale/theme change recomputes it.
     pub(super) intrinsic_basis: f32,
+    /// Whether [`Self::disabled_text_color`] is the spawn default (no
+    /// explicit `disabledTextColor`): only the default pairing gets
+    /// the audit's readable disabled+selected contrast treatment, an
+    /// explicitly authored colour is respected verbatim.
+    pub(super) disabled_text_color_from_default: bool,
     /// Whether [`Self::selected_color`] was derived from the theme
     /// primary colour at spawn (no explicit `selectedColor`): the
     /// step system re-derives it on runtime `primary_color` changes.
@@ -285,10 +362,26 @@ impl CupertinoSegmentedControlState {
             return (self.unselected_color, self.selected_color);
         };
         if self.is_segment_disabled(value) {
-            let background = match self.disabled_color {
-                Some(color) => color,
-                None if selected => self.selected_color.with_alpha(0.5),
-                None => self.unselected_color,
+            if let Some(color) = self.disabled_color {
+                return (color, self.disabled_text_color);
+            }
+            if selected && self.disabled_text_color_from_default {
+                // Audit deviation from Flutter's derived disabled
+                // table (selected fill at 50 % under the translucent
+                // disabled grey, 1.4:1): the selected segment keeps
+                // its selection readable through a neutral fill (the
+                // unselected colour) and per-variant near-extreme
+                // text, while unselected disabled segments keep the
+                // muted Flutter pairing.
+                return (
+                    self.unselected_color,
+                    readable_disabled_text(self.unselected_color),
+                );
+            }
+            let background = if selected {
+                self.selected_color.with_alpha(0.5)
+            } else {
+                self.unselected_color
             };
             return (background, self.disabled_text_color);
         }
@@ -555,14 +648,16 @@ impl CupertinoSegmentedControl {
         let pressed_color = self
             .pressed_color
             .unwrap_or_else(|| primary.with_alpha(0.2));
-        // Widest label intrinsic at the current text scale: the shared
-        // segment flex basis under loose constraints (CUP-16/17).
+        // Widest label intrinsic at the current text scale plus the
+        // per-side minimum inset: the shared segment flex basis under
+        // loose constraints (CUP-16/17 basis + audit inset).
         let spawn_font_size = theme.scaled_font_size(theme.text_theme.text.font_size);
-        let spawn_intrinsic_basis = self
-            .items
-            .iter()
-            .map(|(_, label)| label_intrinsic_width(label, spawn_font_size, None))
-            .fold(0.0_f32, f32::max);
+        let spawn_intrinsic_basis = segment_basis_for_intrinsic(
+            self.items
+                .iter()
+                .map(|(_, label)| label_intrinsic_width(label, spawn_font_size, None))
+                .fold(0.0_f32, f32::max),
+        );
         let state = CupertinoSegmentedControlState {
             values,
             selected_index,
@@ -583,6 +678,7 @@ impl CupertinoSegmentedControl {
             segment_widths: vec![0.0; self.items.len()],
             width_is_tight: false,
             intrinsic_basis: spawn_intrinsic_basis,
+            disabled_text_color_from_default: self.disabled_text_color.is_none(),
             selected_color_from_primary: self.selected_color.is_none(),
             unselected_color_from_contrasting: self.unselected_color.is_none(),
             border_color_from_primary: self.border_color.is_none(),
@@ -622,11 +718,12 @@ impl CupertinoSegmentedControl {
                 CupertinoSegmentLabels::from_items(&self.items),
                 Node {
                     // Intrinsic width (auto): segments carry `flex_grow: 0`
-                    // with the widest label's intrinsic width as their
-                    // shared flex basis (CUP-16), so the control
-                    // shrink-wraps to the widest child times the count
-                    // like Flutter; the step system caps any post-layout
-                    // adoption at the root's per-segment share.
+                    // with the widest label's intrinsic width plus the
+                    // audit inset as their shared flex basis (CUP-16),
+                    // so the control shrink-wraps to the widest child
+                    // times the count like Flutter; only a tight
+                    // (parent-stretched) root changes the step system's
+                    // basis to the equal available share.
                     //
                     // Height is the Flutter floor, not a tight size:
                     // `_calculateChildSize` takes
@@ -677,16 +774,21 @@ impl CupertinoSegmentedControl {
                 // Flutter sizes every segment to the widest child's
                 // intrinsic width; `flex_grow: 0` with that shared basis
                 // keeps the control at its intrinsic width instead of
-                // stretching into a loose parent (CUP-16).
+                // stretching into a loose parent (CUP-16). The basis
+                // carries the audit minimum inset on both sides (see
+                // `SEGMENTED_CONTROL_SEGMENT_MIN_INSET_DP`), and
+                // `flex_shrink: 0` keeps a constrained row from
+                // squeezing segments below it and wrapping their
+                // labels — the step system re-asserts both.
                 flex_grow: 0.0,
+                flex_shrink: 0.0,
                 flex_basis: Val::Px(intrinsic_basis),
                 justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
-                // No per-segment padding (CUP-07): `_kHorizontalItemPadding`
-                // pads the whole control (the root margin above); Flutter
-                // sizes every segment to the widest child's intrinsic width,
-                // which the step system's width adoption reproduces from the
-                // laid-out segment widths.
+                // No per-segment `padding` (CUP-07): `_kHorizontalItemPadding`
+                // pads the whole control (the root margin above); the
+                // per-label inset lives inside the border-box basis
+                // instead, and the centred label sits inside it.
                 ..Node::default()
             };
             if index != last {
@@ -1077,8 +1179,12 @@ pub(super) fn step_cupertino_classic_segment_system(
                     scale_inputs.factor(entity, root_theme),
                 );
                 let measured = text_layout.and_then(text_layout_width);
-                measured_intrinsic_basis =
-                    measured_intrinsic_basis.max(label_intrinsic_width(label, effective, measured));
+                // `label_intrinsic_width` already floors a wrapped
+                // measurement at the full-label approximation; the
+                // basis candidate adds the per-side audit inset.
+                measured_intrinsic_basis = measured_intrinsic_basis.max(
+                    segment_basis_for_intrinsic(label_intrinsic_width(label, effective, measured)),
+                );
             }
             if let Some(size) = segment_font_size
                 && let Ok(mut font) = fonts.get_mut(entity)
@@ -1133,10 +1239,22 @@ pub(super) fn step_cupertino_classic_segment_system(
             }
         }
         apply_radio_checked_projection(&mut commands, checked_mismatches);
-        if measured_intrinsic_basis > 0.0
-            && (measured_intrinsic_basis - state.intrinsic_basis).abs() > 0.5
-        {
-            state.intrinsic_basis = measured_intrinsic_basis;
+        if measured_intrinsic_basis > 0.0 {
+            // Adoption from a laid-out measurement may only grow the
+            // basis: a measurement taken while the label was wrapped
+            // at a too-narrow width must never shrink it back onto
+            // that wrapped width (the F05/F08/F16 lock-in). A
+            // text-scale/theme change legitimately recomputes the
+            // basis at the new scale (up or down), floored by the
+            // unwrapped approximation inside the candidate itself.
+            let next_basis = if scale_dirty {
+                measured_intrinsic_basis
+            } else {
+                measured_intrinsic_basis.max(state.intrinsic_basis)
+            };
+            if (next_basis - state.intrinsic_basis).abs() > 0.5 {
+                state.intrinsic_basis = next_basis;
+            }
         }
         // Layout pass over the segment nodes: the separator side
         // follows the live direction (RowReverse flips the physical
@@ -1144,7 +1262,7 @@ pub(super) fn step_cupertino_classic_segment_system(
         // basis (`_calculateChildSize`, `segmented_control.dart:751-767`):
         // a tight/stretched parent divides the available width equally
         // (including upscaling), while a loose control shrink-wraps to
-        // its widest label intrinsic capped at the available share.
+        // its widest label intrinsic basis (widest label plus inset).
         let intrinsic_basis = if state.intrinsic_basis > 0.0 {
             state.intrinsic_basis
         } else if labels.is_none() {
@@ -1162,13 +1280,16 @@ pub(super) fn step_cupertino_classic_segment_system(
             .mul_add(-SEGMENTED_CONTROL_BORDER_DP, state.width)
             .max(0.0)
             / segment_count;
-        let adopted_basis = if !has_layout_width {
-            intrinsic_basis
-        } else if tight {
-            available
-        } else {
-            intrinsic_basis.min(available)
-        };
+        // Loose roots keep the intrinsic basis uncapped: the root's
+        // computed width under loose constraints is the *result* of
+        // the segments' bases, not an incoming max-width constraint,
+        // so capping at the root-derived share (`available`) shrank
+        // every segment onto its wrapped measurement and made the
+        // widths unequal (F16). Only a tight (parent-stretched) root
+        // — wider than the intrinsic total — divides its width
+        // equally, as Flutter's `_calculateChildSize` does under
+        // tight constraints.
+        let adopted_basis = if tight { available } else { intrinsic_basis };
         for child in children.iter().copied() {
             let Ok((part, node, ..)) = parts.get_mut(child) else {
                 continue;
@@ -1199,6 +1320,9 @@ pub(super) fn step_cupertino_classic_segment_system(
             }
             if node.flex_grow != 0.0 {
                 node.flex_grow = 0.0;
+            }
+            if node.flex_shrink != 0.0 {
+                node.flex_shrink = 0.0;
             }
         }
     }

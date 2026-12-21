@@ -48,13 +48,14 @@
 use bevy::app::{App, Plugin, PostUpdate, Update};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::ChildSpawnerCommands;
+use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
 use bevy::ecs::lifecycle::RemovedComponents;
 use bevy::ecs::observer::On;
-use bevy::ecs::query::Added;
+use bevy::ecs::query::{Added, Has, With};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::ecs::system::{Commands, Local, Query, ResMut};
+use bevy::ecs::system::{Commands, Local, Query, Res, ResMut};
+use bevy::input_focus::InputFocus;
 use bevy::math::Vec2;
 use bevy::prelude::Color;
 use bevy::text::{FontSize, TextColor, TextFont};
@@ -254,6 +255,49 @@ fn on_md3_traversal_sheet_opened(
     }
 }
 
+/// Reinstalls a modal sheet's focus trap and barrier on reopening.
+///
+/// A sheet spawned at the hidden detent (or dismissed) carries no
+/// `ModalDialog`/modal `TabGroup` and its scrim no
+/// `ModalDialogBarrier`; `open_sheet` restores both here, mirroring
+/// the dialog lifecycle. Lives at plugin level because the sheet's
+/// entity-scoped opened observer is already at Bevy's
+/// system-parameter limit.
+fn on_md3_sheet_modal_opened(
+    opened: On<sheets_carousel::Md3SheetOpened>,
+    mut commands: Commands,
+    sheets: Query<&Md3SheetState>,
+    parents: Query<&ChildOf>,
+    scrims: Query<&Md3ModalScrim>,
+) {
+    if !sheets
+        .get(opened.entity)
+        .is_ok_and(|state| state.mode.is_modal())
+    {
+        return;
+    }
+    // Remove/reinsert `Dialog` in the same flush (mirrors the dialog
+    // lifecycle): a hidden spawn registered the sheet as a floating
+    // dialog, and the remove step deregisters that stale stack entry
+    // before the modal pair lands.
+    commands
+        .entity(opened.entity)
+        .remove::<bevy::ui_widgets::Dialog>();
+    commands.entity(opened.entity).insert((
+        bevy::ui_widgets::Dialog,
+        bevy::input_focus::tab_navigation::TabGroup {
+            order: 0,
+            modal: true,
+        },
+        bevy::ui_widgets::ModalDialog,
+    ));
+    if let Some(scrim) = surfaces::nearest_modal_scrim(opened.entity, &parents, &scrims) {
+        commands
+            .entity(scrim)
+            .insert(bevy::ui_widgets::ModalDialogBarrier);
+    }
+}
+
 /// Publishes [`Md3TraversalEdgeBehavior`] carriers into the foundation
 /// [`FocusScopeState`](bevy_ui_foundation::FocusScopeState) edge policy.
 ///
@@ -297,6 +341,39 @@ pub(crate) fn sync_md3_traversal_edge_behavior_system(
     scope.set_edge_behavior(behavior);
 }
 
+/// Mirrors the sheet-handle wrapper's focus onto its pill.
+///
+/// The wrapper keeps the 48 dp hit area and the `TabIndex` stop, while
+/// the compact pill carries the `Md3FocusRing`. The shared ring sync
+/// lights a ring only for the focused entity itself, so this pass
+/// stamps [`Md3Focused`](crate::core::states::Md3Focused) on the pill
+/// exactly while its wrapper owns `InputFocus`.
+fn sync_md3_sheet_handle_focus_system(
+    focus: Option<Res<InputFocus>>,
+    pills: Query<
+        (Entity, &ChildOf, Has<crate::core::states::Md3Focused>),
+        With<Md3SheetDragHandle>,
+    >,
+    mut commands: Commands,
+) {
+    let Some(focus) = focus else {
+        return;
+    };
+    let focused = focus.get();
+    for (pill, parent, marked) in &pills {
+        let wrapper_focused = focused == Some(parent.parent());
+        if wrapper_focused && !marked {
+            commands
+                .entity(pill)
+                .insert(crate::core::states::Md3Focused);
+        } else if !wrapper_focused && marked {
+            commands
+                .entity(pill)
+                .remove::<crate::core::states::Md3Focused>();
+        }
+    }
+}
+
 /// Marker resource making [`Md3ContainmentPlugin`] idempotent.
 #[derive(Resource, Debug, Default)]
 struct Md3ContainmentRegistered;
@@ -323,6 +400,7 @@ impl Plugin for Md3ContainmentPlugin {
             .add_observer(on_md3_traversal_dismissed)
             .add_observer(on_md3_traversal_dialog_opened)
             .add_observer(on_md3_traversal_sheet_opened)
+            .add_observer(on_md3_sheet_modal_opened)
             // Dialog viewport insets fold directly after the core
             // safe-area fold, so they read the frame's final mirrored
             // insets (the insert hook then animates the scrim padding).
@@ -347,6 +425,8 @@ impl Plugin for Md3ContainmentPlugin {
             // Route traversal edge behaviour publishes into the
             // foundation focus scope (WP-27-3/F36).
             .add_systems(Update, sync_md3_traversal_edge_behavior_system)
+            // Sheet-handle focus mirrors onto the pill's compact ring.
+            .add_systems(Update, sync_md3_sheet_handle_focus_system)
             // Carousel fixed/flex widths re-resolve when the measured
             // viewport width changes (spawn used the nominal 360 dp);
             // lazy carousels keep their ±2 item window materialized.

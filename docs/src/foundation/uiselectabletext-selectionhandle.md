@@ -14,7 +14,7 @@ The single-text scope carries several deliberate limits: multi-text `SelectionAr
 
 ## Try it
 
-Drag across the Variant A paragraph to select text and watch the highlight and start/end handles track the glyphs. Click Select all, Select phrase (the first 18 graphemes), or Clear, and read the status line for the selection range, selected count, and handles/toolbar flags. Variant B shows the non-interactive configuration with pointer selection, cursor, handles, and toolbar disabled.
+Drag across the Variant A paragraph to select text and watch the highlight and start/end handles track the glyphs. Variant A starts with the first phrase selected (`0..16`, “Drag across this”), so the handles and toolbar are visible immediately. Click Select all, Select phrase (the first 16 graphemes), or Clear, and read the status line for the selection range, selected count, and handles/toolbar flags. Variant B shows the non-interactive configuration with pointer selection, cursor, handles, and toolbar disabled.
 
 ## Minimal example
 

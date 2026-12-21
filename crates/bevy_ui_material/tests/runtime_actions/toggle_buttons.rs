@@ -154,15 +154,23 @@ fn toggle_buttons_spawn_paints_flutter_defaults() {
         assert_eq!(outer.min_width, Val::Px(48.0));
         assert_eq!(outer.min_height, Val::Px(48.0));
 
-        // Painted surface: radius 0, padding 0, divider on the
-        // leading edge only.
+        // Painted surface: radius 0, horizontal content padding 8 dp
+        // (audit A09-1), divider on the leading edge only.
         let surface_node = app
             .world()
             .entity(cell.surface)
             .get::<Node>()
             .expect("surface node");
         assert_eq!(surface_node.border_radius, BorderRadius::ZERO);
-        assert_eq!(surface_node.padding, UiRect::ZERO);
+        assert_eq!(
+            surface_node.padding,
+            UiRect {
+                left: Val::Px(8.0),
+                right: Val::Px(8.0),
+                top: Val::Px(0.0),
+                bottom: Val::Px(0.0),
+            }
+        );
         if index == 0 {
             assert_eq!(surface_node.border, UiRect::ZERO);
         } else {

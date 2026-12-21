@@ -19,7 +19,7 @@ use bevy::text::{FontSize, LineBreak, TextColor, TextFont, TextLayout, TextReadW
 use bevy::ui::widget::Text;
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderColor, BorderRadius, FlexDirection, GlobalZIndex, Node,
-    UiRect, Val,
+    PositionType, UiRect, Val,
 };
 use bevy::ui_widgets::Button as UiWidgetButton;
 use bevy::ui_widgets::TextInput;
@@ -659,14 +659,25 @@ impl Md3Search {
                 // Separate hint node: the editor mirror above is rewritten by
                 // Bevy's `TextInputPlugin`, which would erase a placeholder
                 // painted on the same entity as soon as the query is empty.
-                let mut placeholder_entity = bar_child.spawn((
+                // It lives inside the scroll viewport, absolutely pinned
+                // to its origin (B25-08/B-22-01), so it starts at the
+                // query x instead of trailing the `flex_grow` viewport.
+                let mut placeholder_commands = bar_child.commands();
+                let mut placeholder_entity = placeholder_commands.spawn((
                     Md3SearchPlaceholderText,
+                    ChildOf(scroll_view),
                     Text::new(placeholder_text),
                     TextFont {
                         font_size: FontSize::Px(font_size),
                         ..TextFont::default()
                     },
                     TextColor(placeholder_content),
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: Val::Px(0.0),
+                        top: Val::Px(0.0),
+                        ..Node::default()
+                    },
                 ));
                 if !disabled {
                     placeholder_entity.insert(ThemeTextColor::new(SemanticToken::OnSurfaceVariant));

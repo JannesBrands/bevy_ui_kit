@@ -178,51 +178,115 @@ impl AnimatedBoxState {
 
     /// Installs the builder-selected [`MotionDriver`]; see
     /// [`Self::set_duration_curve`] for the timed form.
-    pub const fn set_driver(&mut self, driver: MotionDriver) {
+    ///
+    /// Switching to a spring driver first pins every spring that a timed
+    /// curve currently overrides (background channels included) to its
+    /// rendered timed value and clears the timed curves, so the next
+    /// spring retarget starts from the rendered pose instead of snapping
+    /// back to the stale spring value seeded at spawn. Springs without a
+    /// timed curve keep their value, target, and velocity untouched.
+    pub fn set_driver(&mut self, driver: MotionDriver) {
         self.driver = driver;
+        if driver.is_spring() {
+            self.pin_springs_to_rendered_values(true);
+        }
     }
 
     /// Restores the spring driver and pins the springs to the currently
     /// rendered (timed) values, so later spring setters animate from here.
     pub fn clear_duration_curve(&mut self) {
         self.driver = MotionDriver::default();
-        if let Some(width) = self.width_value()
-            && let Some(spring) = self.width.as_mut()
-        {
-            spring.value = width;
-            spring.target = width;
-            spring.velocity = 0.0;
+        self.pin_springs_to_rendered_values(false);
+    }
+
+    /// Pins existing springs to their rendered values and clears every
+    /// timed curve. With `only_timed_channels`, only properties a timed
+    /// curve currently overrides are pinned (mid-flight springs without
+    /// one keep their trajectory); otherwise every existing spring is
+    /// pinned to its rendered value.
+    fn pin_springs_to_rendered_values(&mut self, only_timed_channels: bool) {
+        const fn pin(spring: &mut Option<SpringScalar>, value: f32) {
+            if let Some(spring) = spring.as_mut() {
+                spring.value = value;
+                spring.target = value;
+                spring.velocity = 0.0;
+            }
         }
-        if let Some(height) = self.height_value()
-            && let Some(spring) = self.height.as_mut()
-        {
-            spring.value = height;
-            spring.target = height;
-            spring.velocity = 0.0;
-        }
-        if let Some(radius) = self.border_radius_value()
-            && let Some(spring) = self.border_radius.as_mut()
-        {
-            spring.value = radius;
-            spring.target = radius;
-            spring.velocity = 0.0;
-        }
+        // Capture the rendered values before any slot is mutated.
+        let pin_width = !only_timed_channels || self.width_timed.is_some();
+        let pin_height = !only_timed_channels || self.height_timed.is_some();
+        let pin_radius = !only_timed_channels || self.border_radius_timed.is_some();
+        let pin_bg = !only_timed_channels || self.bg_timed.is_some();
+        let width = pin_width.then(|| self.width_value()).flatten();
+        let height = pin_height.then(|| self.height_value()).flatten();
+        let radius = pin_radius.then(|| self.border_radius_value()).flatten();
+        let bg = pin_bg.then(|| self.bg_value()).flatten();
         let padding = self.padding_value();
         let margin = self.margin_value();
-        for (spring, edge) in [
-            (&mut self.padding_left, padding.left),
-            (&mut self.padding_top, padding.top),
-            (&mut self.padding_right, padding.right),
-            (&mut self.padding_bottom, padding.bottom),
-            (&mut self.margin_left, margin.left),
-            (&mut self.margin_top, margin.top),
-            (&mut self.margin_right, margin.right),
-            (&mut self.margin_bottom, margin.bottom),
+        let pin_edge = |timed: bool| !only_timed_channels || timed;
+
+        if let Some(width) = width {
+            pin(&mut self.width, width);
+        }
+        if let Some(height) = height {
+            pin(&mut self.height, height);
+        }
+        if let Some(radius) = radius {
+            pin(&mut self.border_radius, radius);
+        }
+        if let Some(bg) = bg {
+            let srgba = bg.to_srgba();
+            pin(&mut self.bg_r, srgba.red.clamp(0.0, 1.0));
+            pin(&mut self.bg_g, srgba.green.clamp(0.0, 1.0));
+            pin(&mut self.bg_b, srgba.blue.clamp(0.0, 1.0));
+            pin(&mut self.bg_a, srgba.alpha.clamp(0.0, 1.0));
+        }
+        for (spring, edge, timed) in [
+            (
+                &mut self.padding_left,
+                padding.left,
+                self.padding_left_timed.is_some(),
+            ),
+            (
+                &mut self.padding_top,
+                padding.top,
+                self.padding_top_timed.is_some(),
+            ),
+            (
+                &mut self.padding_right,
+                padding.right,
+                self.padding_right_timed.is_some(),
+            ),
+            (
+                &mut self.padding_bottom,
+                padding.bottom,
+                self.padding_bottom_timed.is_some(),
+            ),
+            (
+                &mut self.margin_left,
+                margin.left,
+                self.margin_left_timed.is_some(),
+            ),
+            (
+                &mut self.margin_top,
+                margin.top,
+                self.margin_top_timed.is_some(),
+            ),
+            (
+                &mut self.margin_right,
+                margin.right,
+                self.margin_right_timed.is_some(),
+            ),
+            (
+                &mut self.margin_bottom,
+                margin.bottom,
+                self.margin_bottom_timed.is_some(),
+            ),
         ] {
-            if let (Some(spring), Val::Px(px)) = (spring.as_mut(), edge) {
-                spring.value = px;
-                spring.target = px;
-                spring.velocity = 0.0;
+            if pin_edge(timed)
+                && let Val::Px(px) = edge
+            {
+                pin(spring, px);
             }
         }
         self.width_timed = None;

@@ -73,6 +73,10 @@ pub const DATA_TABLE_HORIZONTAL_MARGIN_DP: f32 = 24.0;
 /// Horizontal space between two column cells.
 pub const DATA_TABLE_COLUMN_SPACING_DP: f32 = 56.0;
 
+/// Gap between a heading label and its sort arrow in density-independent
+/// pixels, so the two glyphs do not touch ("Dessert▲").
+pub const DATA_TABLE_SORT_ARROW_GAP_DP: f32 = 4.0;
+
 /// Thickness of the heading and row dividers in density-independent pixels.
 pub const DATA_TABLE_DIVIDER_THICKNESS_DP: f32 = 1.0;
 
@@ -1055,6 +1059,13 @@ fn spawn_cell(
             flex_direction: FlexDirection::Row,
             align_items: AlignItems::Center,
             justify_content: justify,
+            // Heading cells carry a (possibly hidden) sort arrow next to
+            // the label; keep a visible gap between the two glyphs.
+            column_gap: if sort_arrow.is_some() {
+                Val::Px(DATA_TABLE_SORT_ARROW_GAP_DP)
+            } else {
+                Val::ZERO
+            },
             flex_grow: if column.width_dp.is_some() { 0.0 } else { 1.0 },
             width: column.width_dp.map_or(Val::Auto, Val::Px),
             flex_shrink: 0.0,

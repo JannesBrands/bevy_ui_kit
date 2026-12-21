@@ -279,14 +279,17 @@ pub(super) fn spawn_theme_transitions(cx: &mut SampleContext<'_, '_, '_>) {
             } else {
                 ThemeMode::Dark
             });
-            *transition =
-                Md3ThemeTransition::between_themes(&from, &target).with_duration_secs(duration);
+            // `between_themes_with_duration` keeps the reduced-motion snap
+            // (`.with_duration_secs` afterwards would override it back).
+            let built = Md3ThemeTransition::between_themes_with_duration(&from, &target, duration);
+            let effective_duration = built.duration_secs();
+            *transition = built;
             *theme = target;
             helpers::update_status(
                 &mut texts,
                 status,
                 format!(
-                    "Transitioning {:?} → {:?} over {duration:.2}s (reduced motion: {})",
+                    "Transitioning {:?} → {:?} over {effective_duration:.2}s (reduced motion: {})",
                     if from.is_dark() { "Dark" } else { "Light" },
                     if theme.is_dark() { "Dark" } else { "Light" },
                     theme.reduced_motion
@@ -352,7 +355,21 @@ pub(super) fn spawn_theme_transitions(cx: &mut SampleContext<'_, '_, '_>) {
         13.0,
         cx.md3_theme.color_scheme().on_secondary_container,
     );
-    let lerp_controls = helpers::column(cx, lerp_row);
+    // Shrink-wrapped column beside the preview box (a full-width column
+    // would wrap underneath it inside this row).
+    let lerp_controls = cx
+        .commands
+        .spawn((
+            Node {
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::FlexStart,
+                row_gap: Val::Px(8.0),
+                flex_shrink: 0.0,
+                ..default()
+            },
+            ChildOf(lerp_row),
+        ))
+        .id();
     let lerp_readout = helpers::spawn_text(
         cx,
         lerp_controls,

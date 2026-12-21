@@ -209,17 +209,29 @@ pub(super) fn uitext(cx: &mut SampleContext<'_, '_, '_>) {
 
 #[derive(Component, Clone, Copy)]
 struct RichTextState {
+    /// `true` = authored per-span weights are in effect, `false` = the
+    /// uniform bold override from the "Bold spans" toggle is in effect.
     bold: bool,
+    /// `true` = authored per-span backgrounds are in effect, `false` =
+    /// the uniform highlight override is in effect.
     highlight: bool,
     palette: usize,
     narrow: bool,
 }
 
+/// Authored per-span styles captured right after spawn, so the toggles
+/// can restore them exactly instead of flattening every span to one
+/// global override.
+#[derive(Component, Clone)]
+struct RichAuthoredStyles {
+    entries: Vec<(Entity, FontWeight, Color, Option<Color>)>,
+}
+
 fn rich_summary(state: RichTextState) -> String {
     format!(
         "bold spans: {} · highlight: {} · palette {} · width: {} px",
-        if state.bold { "on" } else { "off" },
-        if state.highlight { "on" } else { "off" },
+        if state.bold { "authored" } else { "on" },
+        if state.highlight { "authored" } else { "on" },
         state.palette + 1,
         if state.narrow { 280.0 } else { 560.0 }
     )
@@ -270,18 +282,51 @@ pub(super) fn uitextspan_richtext(cx: &mut SampleContext<'_, '_, '_>) {
         .spawn_into(cx.commands, Some(card));
     let controls = wrap_row(cx, card);
     let state = RichTextState {
-        bold: false,
-        highlight: false,
+        bold: true,
+        highlight: true,
         palette: 0,
         narrow: false,
     };
-    cx.commands.entity(card).insert(state);
+    cx.commands.entity(card).insert((
+        state,
+        RichAuthoredStyles {
+            entries: Vec::new(),
+        },
+    ));
+    // Capture the authored per-span styles once the spawned spans exist,
+    // so toggling back restores them per span.
+    cx.commands.queue(move |world: &mut World| {
+        let mut descendants = Vec::new();
+        let mut stack = vec![target];
+        while let Some(entity) = stack.pop() {
+            let kids: Vec<Entity> = world
+                .get::<Children>(entity)
+                .map_or_else(Vec::new, |c| c.iter().collect());
+            for kid in kids {
+                descendants.push(kid);
+                stack.push(kid);
+            }
+        }
+        let entries: Vec<(Entity, FontWeight, Color, Option<Color>)> = descendants
+            .into_iter()
+            .filter_map(|entity| {
+                let weight = world.get::<TextFont>(entity).map(|f| f.weight)?;
+                let color = world.get::<TextColor>(entity).map(|c| c.0)?;
+                let bg = world.get::<TextBackgroundColor>(entity).map(|b| b.0);
+                Some((entity, weight, color, bg))
+            })
+            .collect();
+        if let Some(mut authored) = world.get_mut::<RichAuthoredStyles>(card) {
+            authored.entries = entries;
+        }
+    });
     let label = status(cx, card, rich_summary(state));
 
     let bold_btn = button(cx, controls, "Bold spans");
     cx.commands.entity(bold_btn).observe(
         move |_: On<GestureActivated>,
               mut states: Query<&mut RichTextState>,
+              authored_styles: Query<&RichAuthoredStyles>,
               children: Query<&Children>,
               mut fonts: Query<&mut TextFont>,
               mut texts: Query<&mut Text>| {
@@ -289,14 +334,19 @@ pub(super) fn uitextspan_richtext(cx: &mut SampleContext<'_, '_, '_>) {
                 return;
             };
             state.bold = !state.bold;
-            let weight = if state.bold {
-                FontWeight::BOLD
+            if state.bold {
+                if let Ok(authored) = authored_styles.get(card) {
+                    for (entity, weight, _, _) in &authored.entries {
+                        if let Ok(mut font) = fonts.get_mut(*entity) {
+                            font.weight = *weight;
+                        }
+                    }
+                }
             } else {
-                FontWeight::NORMAL
-            };
-            for entity in span_descendants(target, &children) {
-                if let Ok(mut font) = fonts.get_mut(entity) {
-                    font.weight = weight;
+                for entity in span_descendants(target, &children) {
+                    if let Ok(mut font) = fonts.get_mut(entity) {
+                        font.weight = FontWeight::BOLD;
+                    }
                 }
             }
             if let Ok(mut text) = texts.get_mut(label) {
@@ -309,6 +359,7 @@ pub(super) fn uitextspan_richtext(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.entity(highlight_btn).observe(
         move |_: On<GestureActivated>,
               mut states: Query<&mut RichTextState>,
+              authored_styles: Query<&RichAuthoredStyles>,
               children: Query<&Children>,
               mut texts: Query<&mut Text>,
               mut commands: Commands| {
@@ -316,13 +367,24 @@ pub(super) fn uitextspan_richtext(cx: &mut SampleContext<'_, '_, '_>) {
                 return;
             };
             state.highlight = !state.highlight;
-            for entity in span_descendants(target, &children) {
-                if state.highlight {
+            if state.highlight {
+                if let Ok(authored) = authored_styles.get(card) {
+                    for (entity, _, _, bg) in &authored.entries {
+                        match bg {
+                            Some(color) => {
+                                commands.entity(*entity).insert(TextBackgroundColor(*color));
+                            }
+                            None => {
+                                commands.entity(*entity).remove::<TextBackgroundColor>();
+                            }
+                        }
+                    }
+                }
+            } else {
+                for entity in span_descendants(target, &children) {
                     commands
                         .entity(entity)
                         .insert(TextBackgroundColor(Color::srgba(1.0, 0.86, 0.32, 0.24)));
-                } else {
-                    commands.entity(entity).remove::<TextBackgroundColor>();
                 }
             }
             if let Ok(mut text) = texts.get_mut(label) {
@@ -335,6 +397,7 @@ pub(super) fn uitextspan_richtext(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.entity(palette_btn).observe(
         move |_: On<GestureActivated>,
               mut states: Query<&mut RichTextState>,
+              authored_styles: Query<&RichAuthoredStyles>,
               children: Query<&Children>,
               mut colors: Query<&mut TextColor>,
               mut texts: Query<&mut Text>| {
@@ -342,10 +405,20 @@ pub(super) fn uitextspan_richtext(cx: &mut SampleContext<'_, '_, '_>) {
                 return;
             };
             state.palette = (state.palette + 1) % 4;
-            let palette = [ACCENT, ACCENT2, ACCENT3, ACCENT4];
-            for (index, entity) in span_descendants(target, &children).into_iter().enumerate() {
-                if let Ok(mut color) = colors.get_mut(entity) {
-                    color.0 = palette[(index + state.palette) % palette.len()];
+            if state.palette == 0 {
+                if let Ok(authored) = authored_styles.get(card) {
+                    for (entity, _, color, _) in &authored.entries {
+                        if let Ok(mut span_color) = colors.get_mut(*entity) {
+                            span_color.0 = *color;
+                        }
+                    }
+                }
+            } else {
+                let palette = [ACCENT, ACCENT2, ACCENT3, ACCENT4];
+                for (index, entity) in span_descendants(target, &children).into_iter().enumerate() {
+                    if let Ok(mut color) = colors.get_mut(entity) {
+                        color.0 = palette[(index + state.palette) % palette.len()];
+                    }
                 }
             }
             if let Ok(mut text) = texts.get_mut(label) {
@@ -444,6 +517,20 @@ pub(super) fn uiselectabletext(cx: &mut SampleContext<'_, '_, '_>) {
         card,
         "Drag in the paragraph, or use the selection controls.",
     );
+    // Start with the phrase selection applied so handles and the toolbar
+    // are visible in the initial state; the status line reports it.
+    cx.commands.queue(move |world: &mut World| {
+        let summary = {
+            let Some(mut state) = world.get_mut::<SelectableTextState>(main) else {
+                return;
+            };
+            state.set_selection(0, 16);
+            selectable_summary(&state)
+        };
+        if let Some(mut text) = world.get_mut::<Text>(label) {
+            text.0 = summary;
+        }
+    });
 
     let select_all = button(cx, controls, "Select all");
     cx.commands.entity(select_all).observe(
@@ -465,7 +552,7 @@ pub(super) fn uiselectabletext(cx: &mut SampleContext<'_, '_, '_>) {
               mut states: Query<&mut SelectableTextState>,
               mut texts: Query<&mut Text>| {
             if let Ok(mut state) = states.get_mut(main) {
-                let end = 18.min(state.grapheme_len());
+                let end = 16.min(state.grapheme_len());
                 state.set_selection(0, end);
                 if let Ok(mut text) = texts.get_mut(label) {
                     text.0 = selectable_summary(&state);

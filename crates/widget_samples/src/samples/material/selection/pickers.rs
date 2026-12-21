@@ -95,7 +95,9 @@ pub(super) fn spawn_date_picker(cx: &mut SampleContext<'_, '_, '_>) {
         modal_section,
         "Calendar with OK and Cancel: day taps are pending until confirmed; Cancel restores the previous date.",
     );
-    let stage = helpers::stage(cx, modal_section, 440.0);
+    // 520 dp: the 440 dp calendar presentation plus the dialog offset
+    // and its OK/Cancel row; a 440 dp stage clipped the actions (B17).
+    let stage = helpers::stage(cx, modal_section, 520.0);
     let modal = Md3DatePicker::new(Md3DatePickerState::new_single(
         Md3DatePickerMode::Modal,
         Md3Date::new(2026, 6, 15),
@@ -199,6 +201,19 @@ pub(super) fn spawn_input_date_picker_form_field(cx: &mut SampleContext<'_, '_, 
     );
 }
 
+/// Pins an input-mode time picker card to its content height. The
+/// widget surface keeps a 360 dp minimum height, but the settled input
+/// presentation is 256 dp, so inline input cards would show a large
+/// empty block under Cancel/OK (audit B24).
+fn hug_input_card(cx: &mut SampleContext<'_, '_, '_>, picker: Entity) {
+    cx.commands
+        .entity(picker)
+        .entry::<Node>()
+        .and_modify(|mut node| {
+            node.min_height = Val::Auto;
+        });
+}
+
 fn time_text(hour: u8, minute: u8, use_24h: bool) -> String {
     if use_24h {
         format!("{hour:02}:{minute:02}")
@@ -285,14 +300,16 @@ pub(super) fn spawn_time_picker(cx: &mut SampleContext<'_, '_, '_>) {
         .mode(Md3TimePickerMode::Input)
         .help_text("Type a time or adjust with arrow keys")
         .spawn(cx.commands, cell, theme);
+    hug_input_card(cx, input);
     observe_time_picker(cx, input, status, "Input picker", false);
 
     let cell = helpers::cell(cx, row, 47.0);
     helpers::caption(cx, cell, "Disabled (07:00, 24-hour)");
-    let _ = Md3TimePicker::new(7, 0, true)
+    let disabled_input = Md3TimePicker::new(7, 0, true)
         .mode(Md3TimePickerMode::Input)
         .disabled()
         .spawn(cx.commands, cell, theme);
+    hug_input_card(cx, disabled_input);
 
     helpers::caption(
         cx,

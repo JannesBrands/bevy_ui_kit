@@ -240,12 +240,6 @@ where
     let mut entity = parent.spawn((
         ThemeContext::Dialog,
         state,
-        Dialog,
-        ModalDialog,
-        TabGroup {
-            order: 0,
-            modal: true,
-        },
         md3_surface_visibility(state.open),
         // The surface fade shares the 150 ms `Curves.easeOut` clock with its
         // barrier: an initially presented dialog plays the entry fade from
@@ -373,6 +367,24 @@ where
         elevation_binding,
         ThemeShadowColor::new(shadow_color.unwrap_or(Color::NONE)),
     ));
+    // `Dialog` (and, while open, its modal trap) lands in one insert
+    // right after the spawn: Bevy's floating-dialog tracker reads
+    // `Without<ModalDialog>` while the spawn commands flush, so an
+    // open surface must never appear with `Dialog` alone, and a
+    // closed one must not carry the trap at all. The opened/dismissed
+    // observers in `dialog.rs` maintain the pair from here.
+    if state.open {
+        entity.insert((
+            Dialog,
+            ModalDialog,
+            TabGroup {
+                order: 0,
+                modal: true,
+            },
+        ));
+    } else {
+        entity.insert(Dialog);
+    }
     // The exact-token binding would repaint the untinted fill over a
     // composited `surfaceTintColor` on the next theme sync, so it is
     // only stamped when no (non-transparent) tint applies.

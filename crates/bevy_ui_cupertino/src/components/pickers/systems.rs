@@ -19,9 +19,9 @@ use super::{
     CupertinoTextColor, CupertinoThemeData, CupertinoTimerColumn, CupertinoTimerPickerState,
     CupertinoWheelFontStyle, CupertinoWheelItemText, CupertinoWheelKind, CupertinoWheelLayout,
     CupertinoWheelState, CupertinoWheelTarget, CupertinoWheelUnitLabel,
-    DATE_COLUMN_SCROLL_DURATION_SECS, EasingCurve, Entity, Node, Query, Res, Text, TextColor, Val,
-    animate_picker_to_item, normalize_date_settle, report_wheel_change, timer_unit_word,
-    usize_to_f32,
+    DATE_COLUMN_SCROLL_DURATION_SECS, EasingCurve, Entity, Node, Query, Res,
+    TIMER_PICKER_FONT_MAGNIFICATION, Text, TextColor, Val, animate_picker_to_item,
+    normalize_date_settle, report_wheel_change, timer_unit_word, usize_to_f32,
 };
 use crate::components::shared::{
     TextScaleInputs, effective_letter_spacing, effective_text_style, project_text_font,
@@ -49,7 +49,10 @@ use bevy_ui_foundation::numeric::i32_to_f32;
 use bevy_ui_foundation::scroll::{FixedExtentSnap, ScrollAxis, ScrollPhysics, ScrollViewState};
 use bevy_ui_foundation::{UiOpacity, VirtualListBuilder};
 
-use super::wheel_paint::{cylindrical_center_offset_px, origin_translation_x, row_scales};
+use super::wheel_paint::{
+    cylindrical_center_offset_px, drum_edge_opacity, origin_translation_x, row_scales,
+    timer_number_width_px, timer_unit_left_percent,
+};
 
 // ── Selection sync ────────────────────────────────────────────────────────
 
@@ -531,7 +534,7 @@ pub(super) fn sync_wheel_fonts_system(
                 let style = &text_theme.picker;
                 (
                     style,
-                    unscaled_style_size(style.font_size) * super::TIMER_PICKER_FONT_MAGNIFICATION,
+                    unscaled_style_size(style.font_size) * TIMER_PICKER_FONT_MAGNIFICATION,
                 )
             }
         };
@@ -641,9 +644,10 @@ fn localized_timer_unit_word(
 /// root's `ScrollPosition` shifts content back to screen space),
 /// and its `UiTransform` carries the non-uniform cylindrical scale
 /// plus the off-axis origin translation from the measured column
-/// width. The spacer height, timer-unit top, and default overlay
-/// top follow the same legal-offset arithmetic. Writes land only on
-/// divergence, so a parked wheel stays quiet.
+/// width. Rows crossing the drum edge cull to opacity 0 (audit
+/// P01-1/P02-1/P03-1). The spacer height, timer-unit top/left, and
+/// default overlay top follow the same legal-offset arithmetic.
+/// Writes land only on divergence, so a parked wheel stays quiet.
 #[allow(
     clippy::too_many_lines,
     reason = "one cohesive paint pass over pool rows, unit label, overlay, and a11y per wheel"
@@ -784,6 +788,11 @@ pub(super) fn sync_wheel_visuals_system(
         // frame. Date columns are exempt: their row validity also
         // follows the owner date at a fixed offset (e.g. February
         // greying day rows while the day wheel itself is parked).
+        // The timer unit label's `left` derives from the magnified
+        // picker font size (audit P03-2), so the size joins the
+        // paint-cache key: a font-size-only theme edit repaints the
+        // label instead of leaving it parked on the old measure.
+        let picker_font_size = theme.text_theme.picker.font_size * TIMER_PICKER_FONT_MAGNIFICATION;
         let cacheable = !matches!(target.kind, CupertinoWheelKind::DateColumn(_));
         if cacheable
             && !loc_changed
@@ -793,6 +802,7 @@ pub(super) fn sync_wheel_visuals_system(
             && layout.paint_width.to_bits() == width_px.to_bits()
             && layout.paint_count == count
             && layout.paint_anchor == anchor
+            && layout.paint_picker_font_size.to_bits() == picker_font_size.to_bits()
         {
             continue;
         }
@@ -801,6 +811,7 @@ pub(super) fn sync_wheel_visuals_system(
         layout.paint_width = width_px;
         layout.paint_count = count;
         layout.paint_anchor = anchor;
+        layout.paint_picker_font_size = picker_font_size;
         layout.paint_primed = true;
 
         let mut selected_label: Option<String> = None;
@@ -839,7 +850,20 @@ pub(super) fn sync_wheel_visuals_system(
             }
 
             let distance = usize_to_f32(item.index) + anchor_f32 - rep_frac;
-            let opacity = logical.map_or(0.0, |index| state.item_opacity(index));
+            // Audit P01-1/P02-1/P03-1: rows whose cylindrical span
+            // crosses or leaves the drum cull to opacity 0 (never
+            // sliced at the edge); inside rows keep the centre/
+            // neighbour split verbatim.
+            let opacity = logical.map_or(0.0, |index| {
+                drum_edge_opacity(
+                    state.item_opacity(index),
+                    distance,
+                    height,
+                    extent,
+                    state.diameter_ratio(),
+                    state.squeeze(),
+                )
+            });
             let valid = logical.is_none_or(|index| {
                 date_owner
                     .as_ref()
@@ -951,7 +975,14 @@ pub(super) fn sync_wheel_visuals_system(
 
         // Timer unit overlay: repaint the word for the centred row's
         // value (localized through the effective localizations) and
-        // keep its content-space top centred like the rows.
+        // keep its content-space top centred like the rows. Its
+        // `left` stays clear of the centred number (audit P03-2):
+        // column centre + half the widest number at the magnified
+        // picker size + label pad, re-derived from the measured
+        // column width every pass (the paint-cache key above busts
+        // on font-size-only theme edits).
+        let timer_number_width = timer_number_width_px(state, picker_font_size);
+        let desired_unit_left = Val::Percent(timer_unit_left_percent(timer_number_width, width_px));
         for (unit, mut text, mut node) in &mut node_access.p2() {
             if unit.wheel != wheel_entity {
                 continue;
@@ -967,6 +998,9 @@ pub(super) fn sync_wheel_visuals_system(
             let desired_top = Val::Px(legal_px + (height / 2.0 - 8.5).max(0.0));
             if node.top != desired_top {
                 node.top = desired_top;
+            }
+            if node.left != desired_unit_left {
+                node.left = desired_unit_left;
             }
         }
 

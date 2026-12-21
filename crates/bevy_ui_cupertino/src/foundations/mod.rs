@@ -25,6 +25,8 @@ pub mod theme_sync;
 
 use bevy::app::{App, Plugin, PostUpdate, Update};
 use bevy::ecs::resource::Resource;
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ui::UiSystems;
 
 pub use backdrop::{
     CUPERTINO_BAR_BACKDROP_BLUR_SIGMA_DP, CUPERTINO_POPUP_BACKDROP_BLUR_SIGMA_DP,
@@ -165,7 +167,23 @@ impl Plugin for CupertinoFoundationsPlugin {
             // hosts that force an ambient text font on every text node in
             // `Update` (as the Material gallery does): in the combined
             // showcase the Cupertino system must be the last font writer.
-            .add_systems(PostUpdate, icons::apply_cupertino_icon_font_system)
+            // It sits in `UiSystems::Prepare` — ahead of the
+            // `UiSystems::Propagate`/`Content` chain — and explicitly
+            // before `bevy_text::detect_text_needs_rerender`, so a
+            // re-stamp lands before Bevy flags the text for re-render
+            // and before `measure_text_system` (in `UiSystems::Content`)
+            // / `text_system` shape the glyphs. Unordered (or
+            // added/changed-glyph-only) assignment loses the race
+            // against the Update override: the layout is then built
+            // with the ambient font and the private-use codepoints
+            // render as fallback boxes, even though the end-of-frame
+            // `TextFont` may look correct in a Cupertino-only app.
+            .add_systems(
+                PostUpdate,
+                icons::apply_cupertino_icon_font_system
+                    .in_set(UiSystems::Prepare)
+                    .before(bevy::text::detect_text_needs_rerender),
+            )
             .init_resource::<CupertinoFoundationsRegistered>();
     }
 }

@@ -5,11 +5,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use bevy::ecs::observer::On;
 use bevy::prelude::*;
-use bevy::ui::{AlignItems, JustifyContent, Val};
+use bevy::ui::{AlignItems, AlignSelf, JustifyContent, Val};
 use bevy_ui_foundation::prelude::*;
 use bevy_ui_foundation::{
-    Axis, GestureActivated, IgnoreBaselineNode, LayoutBuilder, OverflowBoxNode,
-    SizedOverflowBoxNode, UnconstrainedBoxNode,
+    Axis, CustomMultiChildLayoutNode, FlowNode, GestureActivated, IgnoreBaselineNode,
+    LayoutBuilder, OverflowBoxNode, SizedOverflowBoxNode, UnconstrainedBoxNode,
 };
 
 use super::common::*;
@@ -23,8 +23,10 @@ pub(super) fn sample_ignorebaseline(cx: &mut SampleContext<'_, '_, '_>) {
         "IgnoreBaseline opts a child out of baseline alignment; click to toggle it.",
     );
     let holder = panel(cx, page, 340.0, 190.0);
+    // Spacing 6 keeps the three labels (52 + 155 + 77px at their
+    // demo sizes) plus padding inside the 316px panel content width.
     let row = Row::new()
-        .spacing(14.0)
+        .spacing(6.0)
         .padding(8.0)
         .rounded(10.0)
         .bg(PANEL_LIGHT)
@@ -79,22 +81,31 @@ pub(super) fn sample_flow(cx: &mut SampleContext<'_, '_, '_>) {
     })
     .get_size(|_| Vec2::new(316.0, 120.0))
     .constraints_for_child(|_, constraints| constraints.loosen());
+    // Tiles go through the builder so the flow absolutizes them at
+    // the origin; appended tiles would stay relative flex children
+    // and their flex slots would add onto the painted positions.
     let flow = Flow::new(delegate)
         .fluid_w(316.0)
         .h_px(120.0)
         .rounded(10.0)
         .bg(PANEL_LIGHT)
+        .child(tile_element(70.0, 32.0, "One", ACCENT))
+        .child(tile_element(70.0, 32.0, "Two", ACCENT2))
+        .child(tile_element(70.0, 32.0, "Three", ACCENT3))
         .spawn_into(cx.commands, Some(holder));
-    for (label, color) in [("One", ACCENT), ("Two", ACCENT2), ("Three", ACCENT3)] {
-        tile_wh(cx, flow, 70.0, 32.0, label, color);
-    }
     let button = button(cx, holder, "Toggle flow layout");
     let flag = Arc::clone(&spread);
-    cx.commands
-        .entity(button)
-        .observe(move |_: On<GestureActivated>| {
+    cx.commands.entity(button).observe(
+        move |_: On<GestureActivated>, mut flows: Query<&mut FlowNode>| {
             flag.store(!flag.load(Ordering::Relaxed), Ordering::Relaxed);
-        });
+            // The delegate reads captured state, but the flow pass
+            // is change-gated: without an explicit repaint request
+            // the cached placements would stay in effect forever.
+            if let Ok(mut flow_node) = flows.get_mut(flow) {
+                flow_node.request_repaint();
+            }
+        },
+    );
 }
 
 pub(super) fn sample_custommultichildlayout(cx: &mut SampleContext<'_, '_, '_>) {
@@ -122,21 +133,32 @@ pub(super) fn sample_custommultichildlayout(cx: &mut SampleContext<'_, '_, '_>) 
         }
     })
     .get_size(|_| Vec2::new(316.0, 112.0));
+    // Tiles go through the builder so the layout absolutizes them;
+    // appended tiles would stay relative flex children whose slots
+    // add onto the delegate-stamped offsets. Tiles are 32px tall so
+    // the 32px vertical step does not overlap them (10 + 2*32 + 32
+    // = 106 <= 112 container height).
     let layout = CustomMultiChildLayout::new(delegate)
         .fluid_w(316.0)
         .h_px(112.0)
         .rounded(10.0)
         .bg(PANEL_LIGHT)
+        .child(tile_element(80.0, 32.0, "One", ACCENT))
+        .child(tile_element(80.0, 32.0, "Two", ACCENT2))
+        .child(tile_element(80.0, 32.0, "Three", ACCENT3))
         .spawn_into(cx.commands, Some(holder));
-    for (label, color) in [("One", ACCENT), ("Two", ACCENT2), ("Three", ACCENT3)] {
-        tile_wh(cx, layout, 80.0, 34.0, label, color);
-    }
     let button = button(cx, holder, "Toggle delegate layout");
-    cx.commands
-        .entity(button)
-        .observe(move |_: On<GestureActivated>| {
+    cx.commands.entity(button).observe(
+        move |_: On<GestureActivated>, mut layouts: Query<&mut CustomMultiChildLayoutNode>| {
             horizontal.store(!horizontal.load(Ordering::Relaxed), Ordering::Relaxed);
-        });
+            // The delegate reads captured state, but the layout
+            // pass is change-gated: request a relayout so flipping
+            // the flag actually re-runs `perform_layout`.
+            if let Ok(mut node) = layouts.get_mut(layout) {
+                node.request_relayout();
+            }
+        },
+    );
 }
 
 pub(super) fn sample_layoutbuilder(cx: &mut SampleContext<'_, '_, '_>) {
@@ -285,10 +307,13 @@ pub(super) fn sample_overflowbox(cx: &mut SampleContext<'_, '_, '_>) {
         "OverflowBox",
         "OverflowBox gives its child different bounds; click to change the max width.",
     );
-    let holder = panel(cx, page, 340.0, 204.0);
+    let holder = panel(cx, page, 340.0, 260.0);
+    // The frame is tall enough to catch the text overflow at the
+    // 100px max width (~115px of text): the escape stays inside the
+    // frame instead of covering the button below it.
     let frame = Container::new()
         .fluid_w(300.0)
-        .h_px(104.0)
+        .h_px(200.0)
         .rounded(10.0)
         .bg(PANEL_LIGHT)
         .align_items(AlignItems::Center)
@@ -371,24 +396,28 @@ pub(super) fn sample_unconstrainedbox(cx: &mut SampleContext<'_, '_, '_>) {
         "UnconstrainedBox frees one or both axes; click to cycle the constrained axis.",
     );
     let holder = panel(cx, page, 340.0, 212.0);
-    let frame = Container::new()
+    // The frame is centered in the panel so the child's overflow
+    // stays inside the demo card on both sides.
+    let mut frame_builder = Container::new()
         .w_px(190.0)
         .h_px(92.0)
         .rounded(10.0)
         .bg(PANEL_LIGHT)
         .align_items(AlignItems::Center)
-        .justify_content(JustifyContent::Center)
-        .spawn_into(cx.commands, Some(holder));
+        .justify_content(JustifyContent::Center);
+    frame_builder.style_mut().align_self = AlignSelf::Center;
+    let frame = frame_builder.spawn_into(cx.commands, Some(holder));
+    // The child is a natural-width text (~250px on one line): free
+    // axes keep it unwrapped, a constrained horizontal axis wraps
+    // it into the frame. w_full hands the text the transformed
+    // inner width. A fixed 250px child would keep its pixels in
+    // every mode and the cycle would show no difference.
     let unconstrained = UnconstrainedBox::new()
         .child(
-            Container::new()
-                .w_px(250.0)
-                .h_px(38.0)
-                .rounded(8.0)
-                .bg(ACCENT)
-                .align_items(AlignItems::Center)
-                .justify_content(JustifyContent::Center)
-                .child(UiText::new("250 px child").size(12.0).color(Color::WHITE)),
+            UiText::new("Unwrapped child text running past the frame")
+                .size(12.0)
+                .color(Color::WHITE)
+                .w_full(),
         )
         .spawn_into(cx.commands, Some(frame));
     let button = button(cx, holder, "Cycle constrained axis");
@@ -446,9 +475,13 @@ pub(super) fn sample_constraintstransformbox(cx: &mut SampleContext<'_, '_, '_>)
     .padding(6.0)
     .alignment(Alignment::TopLeft)
     .child(
+        // w_full gives the text the transformed inner width: capped
+        // at 110px it wraps there, uncapped it takes its natural
+        // width and runs wide.
         UiText::new("ConstraintsTransformBox rewrites the bounds handed to its child, so text wraps or runs wide.")
             .size(13.0)
-            .color(Color::WHITE),
+            .color(Color::WHITE)
+            .w_full(),
     )
     .spawn_into(cx.commands, Some(frame));
     let button = button(cx, holder, "Toggle transform");

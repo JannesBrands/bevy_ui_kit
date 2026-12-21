@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use accesskit::Role;
 use bevy::app::App;
+use bevy::color::Alpha;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 use bevy::input::keyboard::{Key, KeyCode, KeyboardInput, NativeKey};
@@ -200,9 +201,10 @@ fn slider_colors_follow_builder_and_theme_primary() {
 
 #[test]
 fn slider_disabled_paints_without_dimming() {
-    // Flutter paints a disabled slider exactly like an enabled one
-    // (only interaction stops; `slider.dart:564-602` paints
-    // unconditionally), so no 0.5 opacity is applied.
+    // Audit B7 deviation: Flutter paints a disabled slider exactly
+    // like an enabled one, but the disabled active track now paints
+    // dimmed (half alpha) so the state reads from the track itself.
+    // Still no root `UiOpacity` dimming, and the thumb is unchanged.
     let mut app = selection_test_app();
     let slider = spawn_widget(&mut app, |commands, parent, theme| {
         CupertinoSlider::new(25.0)
@@ -212,7 +214,7 @@ fn slider_disabled_paints_without_dimming() {
     });
     assert!(
         app.world().entity(slider).get::<UiOpacity>().is_none(),
-        "disabled sliders are not dimmed"
+        "disabled sliders carry no root opacity dimming"
     );
     let thumb = slider_part(&app, slider, CupertinoControlPart::SliderThumb);
     let background = app
@@ -227,7 +229,11 @@ fn slider_disabled_paints_without_dimming() {
         .entity(active)
         .get::<BackgroundColor>()
         .expect("active background");
-    assert_eq!(background.0, CupertinoColors::ACTIVE_BLUE.color);
+    assert_eq!(
+        background.0,
+        CupertinoColors::ACTIVE_BLUE.color.with_alpha(0.5),
+        "disabled active track is dimmed to half alpha"
+    );
 }
 
 #[test]

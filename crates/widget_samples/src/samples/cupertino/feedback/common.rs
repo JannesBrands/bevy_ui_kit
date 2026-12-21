@@ -122,7 +122,7 @@ pub(super) fn spawn_caption(
 ) -> Entity {
     let content = content.into();
     let wrap = content.chars().count() > 44;
-    let entity = spawn_text(cx, parent, content, 13.0, CupertinoColors::SECONDARY_LABEL);
+    let entity = spawn_text(cx, parent, content, 13.0, CupertinoColors::LABEL);
     if wrap {
         wrap_text(cx, entity);
     }

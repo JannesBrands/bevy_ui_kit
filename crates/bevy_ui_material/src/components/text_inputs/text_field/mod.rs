@@ -80,6 +80,9 @@ pub struct Md3TextField {
     /// opts out).
     pub(super) selection_handles_enabled: bool,
     pub(super) selection_toolbar_enabled: bool,
+    /// Spawn the supporting/counter footer even when empty (default
+    /// `true`, B25-05); see [`Md3TextField::footer_always_spawned`].
+    always_footer: bool,
 }
 
 // `Color` only implements `PartialEq`, but every stored colour is a finite
@@ -111,6 +114,7 @@ impl Md3TextField {
             tab_index_value: 0,
             selection_handles_enabled: false,
             selection_toolbar_enabled: true,
+            always_footer: true,
         }
     }
 
@@ -281,6 +285,28 @@ impl Md3TextField {
     #[must_use]
     pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
         self.state.placeholder = placeholder.into();
+        self
+    }
+
+    /// Crate-internal: keeps the placeholder visible while the field
+    /// is empty even before the label floats (the dropdown-menu hint
+    /// contract, B5/B10). Plain text fields keep Flutter's
+    /// hint-only-after-float behaviour.
+    #[must_use]
+    pub(crate) const fn hint_always_visible(mut self, visible: bool) -> Self {
+        self.state.hint_always_visible = visible;
+        self
+    }
+
+    /// Crate-internal: spawns the supporting/counter footer row even
+    /// when no supporting, counter, or error text exists yet (the
+    /// default, so a validation error that appears later has a node
+    /// to render into, B25-05). Hosts that own their supporting line
+    /// outside the field (the dropdown-menu trigger) pass `false` to
+    /// keep the legacy spawn-only footer.
+    #[must_use]
+    pub(crate) const fn footer_always_spawned(mut self, always: bool) -> Self {
+        self.always_footer = always;
         self
     }
 
@@ -582,6 +608,17 @@ impl Md3TextField {
         let shell_padding = shell.padding;
         let shell_min_width = shell.min_width_dp.map_or(Val::Auto, Val::Px);
         let shell_max_width = shell.max_width_dp.map_or(Val::Auto, Val::Px);
+        // B25-01: the field entity is the plain column wrapper; the
+        // decorated container below paints border/fill. The border
+        // colour component stays mirrored on the wrapper (it paints
+        // nothing without a border width) beside the container.
+        let spawn_border_color = BorderColor::all(if !decoration {
+            Color::NONE
+        } else if disabled {
+            disabled_border
+        } else {
+            scheme.color(border_token)
+        });
 
         let mut entity = parent.spawn((
             spawned_state,
@@ -602,6 +639,9 @@ impl Md3TextField {
             },
             a11y,
             PickingInteraction::default(),
+            // Mirrored on the container child (B25-01); the wrapper
+            // copy drives the width/height reserves restored by the
+            // visual sync on a runtime decoration flip.
             super::markers::Md3TextFieldShellStyle {
                 padding: shell_padding,
                 border_radius,
@@ -657,27 +697,16 @@ impl Md3TextField {
                 },
                 flex_direction: FlexDirection::Column,
                 justify_content: JustifyContent::Center,
-                padding: if decoration {
-                    shell_padding
-                } else {
-                    UiRect::ZERO
-                },
-                border: if decoration { border } else { UiRect::ZERO },
-                border_radius: if decoration {
-                    border_radius
-                } else {
-                    BorderRadius::ZERO
-                },
+                // B25-01: padding/border/radius live on the decorated
+                // container child; the wrapper itself is undecorated
+                // so the footer row below it stays outside the box.
+                padding: UiRect::ZERO,
+                border: UiRect::ZERO,
+                border_radius: BorderRadius::ZERO,
                 ..Node::default()
             },
-            BackgroundColor(fill),
-            BorderColor::all(if !decoration {
-                Color::NONE
-            } else if disabled {
-                disabled_border
-            } else {
-                scheme.color(border_token)
-            }),
+            BackgroundColor(Color::NONE),
+            spawn_border_color,
         ));
         if !disabled {
             if decoration {
@@ -686,9 +715,8 @@ impl Md3TextField {
             // WP-4/T6: a disabled field is not a tab stop.
             entity.insert((TabIndex(self.tab_index_value), Md3FocusRing::new()));
         }
-        if decoration && let Some(token) = background_token {
-            entity.insert(ThemeBackgroundColor::new(token));
-        }
+        // B25-01: the fill token binding lives on the decorated
+        // container (spawned below), not on this wrapper.
         if disabled {
             entity.insert(Md3Disabled);
         }
@@ -768,7 +796,15 @@ impl Md3TextField {
         // string with `error_decoration` still reserves the footer row.
         let footer_present =
             supporting_present || counter.is_some() || (error && self.state.error_decoration);
-        let supporting_justify = if supporting_present {
+        // B25-05: with the decoration on, spawn the footer row (and
+        // its supporting node) even when empty, initially hidden, so
+        // a validation/forced error appearing after spawn renders
+        // instead of only landing in the state. Hosts that own their
+        // supporting line outside the field (the dropdown-menu
+        // trigger) opt out via `footer_always_spawned(false)`.
+        let spawn_footer = decoration && (self.always_footer || footer_present);
+        let spawn_supporting = spawn_footer && (supporting_present || self.always_footer);
+        let supporting_justify = if supporting_present || counter.is_some() {
             JustifyContent::SpaceBetween
         } else {
             JustifyContent::End
@@ -878,421 +914,501 @@ impl Md3TextField {
         let mut value_entity = Entity::PLACEHOLDER;
 
         entity.with_children(|child| {
-            // Flutter blends the desktop hover tint over the *filled* container
-            // only (`_getHoverColor`, `input_decorator.dart:2137-2142`); the
-            // layer sits behind the label and value so the text stays readable.
-            if decoration && filled && !disabled {
-                let neg = |value: Val| match value {
-                    Val::Px(px) => Val::Px(-px),
-                    other => other,
-                };
-                child.spawn((
-                    Md3TextFieldHoverLayer { owner },
-                    Node {
-                        position_type: PositionType::Absolute,
-                        // Compensate the container padding so the tint covers
-                        // the full filled surface, not just the content box.
-                        left: neg(shell_padding.left),
-                        right: neg(shell_padding.right),
-                        top: neg(shell_padding.top),
-                        bottom: neg(shell_padding.bottom),
-                        border_radius: BorderRadius::px(4.0, 4.0, 0.0, 0.0),
-                        ..Node::default()
-                    },
-                    BackgroundColor(Color::NONE),
-                    Pickable::IGNORE,
-                ));
-            }
-            // WP-4/T1 outlined notch: three top-border segments with a
-            // label-width gap, only while the label floats onto the
-            // border (spawn snapshot; `input_decorator.dart:1580` gap).
-            if decoration && outlined && !label.is_empty() && label_is_floating(&self.state) {
-                let pad_left = match shell_padding.left {
-                    Val::Px(px) => px,
-                    _ => 0.0,
-                };
-                let label_width =
-                    crate::usize_to_f32(label.chars().count()) * label_font_size * 0.6;
-                let notch_token = if error {
-                    SemanticToken::Error
-                } else {
-                    SemanticToken::Outline
-                };
-                let notch_color = if disabled {
-                    disabled_border
-                } else {
-                    scheme.color(notch_token)
-                };
-                let notch = child
-                    .spawn((
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: Val::Px(0.0),
-                            right: Val::Px(0.0),
-                            top: Val::Px(0.0),
-                            height: Val::Px(1.0),
-                            flex_direction: FlexDirection::Row,
-                            ..Node::default()
-                        },
-                        Pickable::IGNORE,
-                    ))
-                    .id();
-                let segment = |commands: &mut bevy::ecs::system::Commands,
-                               width: Val,
-                               grow: f32,
-                               color: Color| {
-                    let entity = commands
-                        .spawn((
-                            super::markers::Md3TextFieldNotchSegment,
-                            Node {
-                                width,
-                                height: Val::Px(1.0),
-                                flex_grow: grow,
-                                ..Node::default()
-                            },
-                            BackgroundColor(color),
-                            ChildOf(notch),
-                            Pickable::IGNORE,
-                        ))
-                        .id();
-                    if !disabled && color != Color::NONE {
-                        commands
-                            .entity(entity)
-                            .insert(ThemeBackgroundColor::new(notch_token));
-                    }
-                    entity
-                };
-                let mut commands = child.commands();
-                segment(&mut commands, Val::Px(pad_left + 4.0), 0.0, notch_color);
-                segment(&mut commands, Val::Px(label_width + 8.0), 0.0, Color::NONE);
-                segment(&mut commands, Val::Auto, 1.0, notch_color);
-            }
-            if decoration && !label.is_empty() {
-                let label_entity = child
-                    .spawn((
-                        Md3TextFieldLabelText,
-                        Text::new(label),
-                        TextFont {
-                            font_size: FontSize::Px(label_font_size),
-                            ..TextFont::default()
-                        },
-                        TextColor(label_color),
-                        // Flutter's floating-label layout box is
-                        // `4 + 0.75 * label font size` (22 dp for the gallery's
-                        // 24 dp label style). Fixing the row keeps the label,
-                        // value and helper on Flutter's raster independently of
-                        // Bevy's font line metrics.
-                        Node {
-                            height: Val::Px(LABEL_ROW_HEIGHT_DP * text_scale),
-                            ..Node::default()
-                        },
-                        UiTransform::from_translation(Val2::px(0.0, label_offset)),
-                    ))
-                    .id();
-                if !disabled && themed_colors.label.is_none() {
-                    child
-                        .commands()
-                        .entity(label_entity)
-                        .insert(ThemeTextColor::new(label_token));
-                }
-            }
-            let content_row = child
+            // B25-01: column wrapper + decorated container. The
+            // container carries border/fill/padding/radius and the
+            // label/value rows; the footer row spawned after the
+            // container block is its sibling below it, inside the
+            // wrapper column (Flutter `InputDecorator`).
+            child
                 .spawn(Node {
-                    flex_direction: if rtl {
-                        FlexDirection::RowReverse
-                    } else {
-                        FlexDirection::Row
-                    },
-                    align_items: AlignItems::Center,
-                    column_gap: Val::Px(4.0),
-                    min_height: Val::Px(value_row_min_height),
+                    flex_direction: FlexDirection::Column,
+                    width: Val::Percent(100.0),
                     ..Node::default()
                 })
-                .id();
-            child
-                .commands()
-                .entity(content_row)
-                .with_children(|content| {
-                    // md-inputs WP-28-1/MAT-24: a pre-spawned prefix
-                    // entity slot wins over the string/icon affix
-                    // (spawn extracted to `markers` for the line limit).
-                    if decoration
-                        && (self.prefix_entity.is_some()
-                            || !prefix.is_empty()
-                            || self.prefix_icon.is_some())
-                    {
-                        super::markers::spawn_text_field_affix(
-                            content,
-                            content_row,
-                            owner,
-                            true,
-                            self.prefix_entity,
-                            &prefix,
-                            self.prefix_icon.as_ref(),
-                            prefix_font_size,
-                            prefix_color,
-                            themed_colors.prefix.is_none().then_some(prefix_token),
-                            prefix_icon_min_width,
-                            affix_display,
-                            disabled,
-                        );
-                    }
-                    // Found-text WP-7/T29 + WP-28-1/TXT-04 rest: every
-                    // value lives in an internal foundation scroll
-                    // view. Single-line fields scroll horizontally
-                    // with `NoWrap` (Flutter `maxLines: 1` text never
-                    // wraps, `widgets/text.dart:666-677`); multiline
-                    // fields scroll vertically inside a viewport capped
-                    // to `max_lines` visible lines so macOS Home/End/
-                    // Page can jump the field viewport
-                    // (`editable_text.dart:5651-5687`). The wrapper is
-                    // spawn-shaped: a runtime `max_lines` flip only
-                    // re-syncs the line-break policy (visual sync),
-                    // mirroring Cupertino.
-                    let multiline = self.state.effective_multiline();
-                    let single_line = !multiline;
-                    let max_height = if multiline {
-                        let (_, maximum) = self.state.visible_line_bounds();
-                        (maximum != usize::MAX).then(|| {
-                            crate::usize_to_f32(maximum)
-                                * super::motion::VALUE_ROW_HEIGHT_DP
-                                * text_scale
-                        })
-                    } else {
-                        None
-                    };
-                    let scroll_view = {
-                        let mut commands = content.commands();
-                        super::markers::spawn_value_scroll_view(
-                            &mut commands,
-                            content_row,
-                            owner,
-                            multiline,
-                            max_height,
-                        )
-                    };
-                    let value_parent = scroll_view;
-                    let value_node = Node {
-                        width: Val::Percent(100.0),
-                        flex_shrink: 0.0,
-                        ..Node::default()
-                    };
-                    let mut value_commands = content.commands();
-                    let mut value_text = value_commands.spawn((
-                        Md3TextFieldValueText,
-                        Md3NativeTextInput::new(owner, native_value.clone()),
-                        Text::new(display),
-                        TextFont {
-                            font_size: FontSize::Px(font_size),
-                            ..TextFont::default()
+                .with_children(|wrap| {
+                    let mut container = wrap.spawn((
+                        super::markers::Md3TextFieldContainer { owner },
+                        super::markers::Md3TextFieldShellStyle {
+                            padding: shell_padding,
+                            border_radius,
+                            min_width: shell_min_width,
+                            max_width: shell_max_width,
+                            min_height: shell.min_height,
+                            max_height: shell.max_height,
                         },
-                        TextColor(content_color),
-                        value_node,
-                        ChildOf(value_parent),
-                        TextInput,
-                        native_editable_text(&native_value, native_max_chars, multiline),
-                    ));
-                    value_entity = value_text.id();
-                    if !disabled {
-                        value_text.insert((
-                            ThemeTextColor::new(display_token),
-                            ThemeColorAlpha::new(1.0),
-                        ));
-                    }
-                    if read_only {
-                        value_text.insert(TextReadWriteMode::ReadOnly);
-                    }
-                    value_text.insert(TextLayout::new(
-                        if rtl { Justify::Right } else { Justify::Left },
-                        if single_line {
-                            LineBreak::NoWrap
-                        } else {
-                            LineBreak::WordBoundary
+                        Node {
+                            flex_direction: FlexDirection::Column,
+                            justify_content: JustifyContent::Center,
+                            padding: if decoration {
+                                shell_padding
+                            } else {
+                                UiRect::ZERO
+                            },
+                            border: if decoration { border } else { UiRect::ZERO },
+                            border_radius: if decoration {
+                                border_radius
+                            } else {
+                                BorderRadius::ZERO
+                            },
+                            min_height: if decoration {
+                                shell.min_height
+                            } else {
+                                Val::Auto
+                            },
+                            max_height: if decoration {
+                                shell.max_height
+                            } else {
+                                Val::Auto
+                            },
+                            ..Node::default()
                         },
+                        BackgroundColor(fill),
+                        spawn_border_color,
                     ));
-                    // The hint sits after the (empty) editor in the flow: the
-                    // caret stays at the content start and the hint is painted
-                    // over the same x position. The sync system blanks it as
-                    // soon as a value exists. The bare `decoration: null` path
-                    // omits the node entirely (md-inputs WP-30-1/MAT-24).
-                    if decoration {
-                        super::markers::spawn_text_field_placeholder(
-                            content,
-                            placeholder_text,
-                            hint_font_size,
-                            placeholder_color,
-                            hint_opacity,
-                            disabled,
-                            themed_colors.hint.is_none(),
-                            rtl,
-                        );
+                    if !disabled && decoration {
+                        container.insert(ThemeBorderColor::new(border_token));
                     }
-                    // WP-5/T7 + found-text WP-7/T15: selection
-                    // highlight pool (positioned by the caret system
-                    // over the selected span, one block per line).
-                    super::markers::spawn_selection_pool(
-                        content,
-                        owner,
-                        font_size,
-                        // WP-26-11/MAT-01: themed selection colour wins.
-                        theme
-                            .text_selection_theme
-                            .and_then(|t| t.selection_color)
-                            .unwrap_or_else(|| {
-                                scheme.color(SemanticToken::Primary).with_alpha(0.4)
-                            }),
-                    );
-                    // WP-11/M02: opt-in foundation selection
-                    // handles, positioned by the caret paint pass
-                    // beside the selection pool.
-                    if self.selection_handles_enabled {
-                        super::selection::spawn_md3_selection_handles(
-                            &mut content.commands(),
-                            content_row,
-                            owner,
-                            theme
-                                .text_selection_theme
-                                .and_then(|t| t.selection_handle_color),
-                        );
+                    if decoration && let Some(token) = background_token {
+                        container.insert(ThemeBackgroundColor::new(token));
                     }
-                    // WP-4/T6 + md-inputs WP-28-1/MAT-12: the caret
-                    // colour resolves through the shared chain
-                    // (error state defaults to `scheme.error`); the
-                    // caret paint pass re-resolves it live.
-                    let (caret_color, caret_token) = super::decoration::resolve_caret_color(
-                        &self.state,
-                        &scheme,
-                        theme.text_selection_theme.and_then(|t| t.cursor_color),
-                        input_theme.as_ref(),
-                    );
-                    super::markers::spawn_text_field_caret(
-                        content,
-                        owner,
-                        self.cursor_width_dp,
-                        self.state.cursor_height.unwrap_or(font_size),
-                        self.cursor_radius_dp,
-                        caret_color,
-                        caret_token,
-                    );
-                    // md-inputs WP-28-1/MAT-24: a pre-spawned suffix
-                    // entity slot wins over the string/icon affix.
-                    if decoration
-                        && (self.suffix_entity.is_some()
-                            || !suffix.is_empty()
-                            || self.suffix_icon.is_some())
-                    {
-                        super::markers::spawn_text_field_affix(
-                            content,
-                            content_row,
-                            owner,
-                            false,
-                            self.suffix_entity,
-                            &suffix,
-                            self.suffix_icon.as_ref(),
-                            suffix_font_size,
-                            suffix_color,
-                            themed_colors.suffix.is_none().then_some(suffix_token),
-                            suffix_icon_min_width,
-                            affix_display,
-                            disabled,
-                        );
-                    }
-                    if self.clear_button {
-                        let clear_visible = !disabled
-                            && !self.state.read_only
-                            && self.state.focused
-                            && value_present;
-                        let clear_color = if disabled {
-                            disabled_content
-                        } else {
-                            scheme.color(SemanticToken::OnSurfaceVariant)
-                        };
-                        let mut clear = content.spawn((
-                            Md3TextFieldClearButton { owner },
-                            UiWidgetButton,
-                            PickingInteraction::default(),
-                            TabIndex(0),
-                            Md3FocusRing::new(),
-                            Md3A11yMeta::new(Md3A11yRole::Button).with_label(md3_builtin_label(
-                                &theme.locale,
-                                Md3BuiltInLabel::Clear,
-                            )),
-                            clear_button_node(clear_visible),
-                            BackgroundColor(Color::NONE),
-                            clear_button_visibility(clear_visible),
-                        ));
-                        clear.observe(on_clear_action_click);
-                        clear.observe(on_clear_action_activate);
-                        clear.with_children(|glyph| {
-                            glyph.spawn((
-                                Text::new("\u{2715}"),
-                                TextFont {
-                                    font_size: FontSize::Px(small_font_size),
-                                    ..TextFont::default()
+                    container.with_children(|child| {
+                        // Flutter blends the desktop hover tint over the *filled* container
+                        // only (`_getHoverColor`, `input_decorator.dart:2137-2142`); the
+                        // layer sits behind the label and value so the text stays readable.
+                        if decoration && filled && !disabled {
+                            let neg = |value: Val| match value {
+                                Val::Px(px) => Val::Px(-px),
+                                other => other,
+                            };
+                            child.spawn((
+                                Md3TextFieldHoverLayer { owner },
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    // Compensate the container padding so the tint covers
+                                    // the full filled surface, not just the content box.
+                                    left: neg(shell_padding.left),
+                                    right: neg(shell_padding.right),
+                                    top: neg(shell_padding.top),
+                                    bottom: neg(shell_padding.bottom),
+                                    border_radius: BorderRadius::px(4.0, 4.0, 0.0, 0.0),
+                                    ..Node::default()
                                 },
-                                TextColor(clear_color),
+                                BackgroundColor(Color::NONE),
+                                Pickable::IGNORE,
                             ));
+                        }
+                        // WP-4/T1 outlined notch: three top-border segments with a
+                        // label-width gap, only while the label floats onto the
+                        // border (spawn snapshot; `input_decorator.dart:1580` gap).
+                        if decoration
+                            && outlined
+                            && !label.is_empty()
+                            && label_is_floating(&self.state)
+                        {
+                            let pad_left = match shell_padding.left {
+                                Val::Px(px) => px,
+                                _ => 0.0,
+                            };
+                            let label_width =
+                                crate::usize_to_f32(label.chars().count()) * label_font_size * 0.6;
+                            let notch_token = if error {
+                                SemanticToken::Error
+                            } else {
+                                SemanticToken::Outline
+                            };
+                            let notch_color = if disabled {
+                                disabled_border
+                            } else {
+                                scheme.color(notch_token)
+                            };
+                            let notch = child
+                                .spawn((
+                                    Node {
+                                        position_type: PositionType::Absolute,
+                                        left: Val::Px(0.0),
+                                        right: Val::Px(0.0),
+                                        top: Val::Px(0.0),
+                                        height: Val::Px(1.0),
+                                        flex_direction: FlexDirection::Row,
+                                        ..Node::default()
+                                    },
+                                    Pickable::IGNORE,
+                                ))
+                                .id();
+                            let segment = |commands: &mut bevy::ecs::system::Commands,
+                                           width: Val,
+                                           grow: f32,
+                                           color: Color| {
+                                let entity = commands
+                                    .spawn((
+                                        super::markers::Md3TextFieldNotchSegment,
+                                        Node {
+                                            width,
+                                            height: Val::Px(1.0),
+                                            flex_grow: grow,
+                                            ..Node::default()
+                                        },
+                                        BackgroundColor(color),
+                                        ChildOf(notch),
+                                        Pickable::IGNORE,
+                                    ))
+                                    .id();
+                                if !disabled && color != Color::NONE {
+                                    commands
+                                        .entity(entity)
+                                        .insert(ThemeBackgroundColor::new(notch_token));
+                                }
+                                entity
+                            };
+                            let mut commands = child.commands();
+                            segment(&mut commands, Val::Px(pad_left + 4.0), 0.0, notch_color);
+                            segment(&mut commands, Val::Px(label_width + 8.0), 0.0, Color::NONE);
+                            segment(&mut commands, Val::Auto, 1.0, notch_color);
+                        }
+                        if decoration && !label.is_empty() {
+                            let label_entity = child
+                                .spawn((
+                                    Md3TextFieldLabelText,
+                                    Text::new(label),
+                                    TextFont {
+                                        font_size: FontSize::Px(label_font_size),
+                                        ..TextFont::default()
+                                    },
+                                    TextColor(label_color),
+                                    // Flutter's floating-label layout box is
+                                    // `4 + 0.75 * label font size` (22 dp for the gallery's
+                                    // 24 dp label style). Fixing the row keeps the label,
+                                    // value and helper on Flutter's raster independently of
+                                    // Bevy's font line metrics.
+                                    Node {
+                                        height: Val::Px(LABEL_ROW_HEIGHT_DP * text_scale),
+                                        ..Node::default()
+                                    },
+                                    UiTransform::from_translation(Val2::px(0.0, label_offset)),
+                                ))
+                                .id();
+                            if !disabled && themed_colors.label.is_none() {
+                                child
+                                    .commands()
+                                    .entity(label_entity)
+                                    .insert(ThemeTextColor::new(label_token));
+                            }
+                        }
+                        let content_row = child
+                            .spawn(Node {
+                                flex_direction: if rtl {
+                                    FlexDirection::RowReverse
+                                } else {
+                                    FlexDirection::Row
+                                },
+                                align_items: AlignItems::Center,
+                                column_gap: Val::Px(4.0),
+                                min_height: Val::Px(value_row_min_height),
+                                ..Node::default()
+                            })
+                            .id();
+                        child
+                            .commands()
+                            .entity(content_row)
+                            .with_children(|content| {
+                                // md-inputs WP-28-1/MAT-24: a pre-spawned prefix
+                                // entity slot wins over the string/icon affix
+                                // (spawn extracted to `markers` for the line limit).
+                                if decoration
+                                    && (self.prefix_entity.is_some()
+                                        || !prefix.is_empty()
+                                        || self.prefix_icon.is_some())
+                                {
+                                    super::markers::spawn_text_field_affix(
+                                        content,
+                                        content_row,
+                                        owner,
+                                        true,
+                                        self.prefix_entity,
+                                        &prefix,
+                                        self.prefix_icon.as_ref(),
+                                        prefix_font_size,
+                                        prefix_color,
+                                        themed_colors.prefix.is_none().then_some(prefix_token),
+                                        prefix_icon_min_width,
+                                        affix_display,
+                                        disabled,
+                                    );
+                                }
+                                // Found-text WP-7/T29 + WP-28-1/TXT-04 rest: every
+                                // value lives in an internal foundation scroll
+                                // view. Single-line fields scroll horizontally
+                                // with `NoWrap` (Flutter `maxLines: 1` text never
+                                // wraps, `widgets/text.dart:666-677`); multiline
+                                // fields scroll vertically inside a viewport capped
+                                // to `max_lines` visible lines so macOS Home/End/
+                                // Page can jump the field viewport
+                                // (`editable_text.dart:5651-5687`). The wrapper is
+                                // spawn-shaped: a runtime `max_lines` flip only
+                                // re-syncs the line-break policy (visual sync),
+                                // mirroring Cupertino.
+                                let multiline = self.state.effective_multiline();
+                                let single_line = !multiline;
+                                let max_height = if multiline {
+                                    let (_, maximum) = self.state.visible_line_bounds();
+                                    (maximum != usize::MAX).then(|| {
+                                        crate::usize_to_f32(maximum)
+                                            * super::motion::VALUE_ROW_HEIGHT_DP
+                                            * text_scale
+                                    })
+                                } else {
+                                    None
+                                };
+                                let scroll_view = {
+                                    let mut commands = content.commands();
+                                    super::markers::spawn_value_scroll_view(
+                                        &mut commands,
+                                        content_row,
+                                        owner,
+                                        multiline,
+                                        max_height,
+                                    )
+                                };
+                                let value_parent = scroll_view;
+                                let value_node = Node {
+                                    width: Val::Percent(100.0),
+                                    flex_shrink: 0.0,
+                                    ..Node::default()
+                                };
+                                let mut value_commands = content.commands();
+                                let mut value_text = value_commands.spawn((
+                                    Md3TextFieldValueText,
+                                    Md3NativeTextInput::new(owner, native_value.clone()),
+                                    Text::new(display),
+                                    TextFont {
+                                        font_size: FontSize::Px(font_size),
+                                        ..TextFont::default()
+                                    },
+                                    TextColor(content_color),
+                                    value_node,
+                                    ChildOf(value_parent),
+                                    TextInput,
+                                    native_editable_text(
+                                        &native_value,
+                                        native_max_chars,
+                                        multiline,
+                                    ),
+                                ));
+                                value_entity = value_text.id();
+                                if !disabled {
+                                    value_text.insert((
+                                        ThemeTextColor::new(display_token),
+                                        ThemeColorAlpha::new(1.0),
+                                    ));
+                                }
+                                if read_only {
+                                    value_text.insert(TextReadWriteMode::ReadOnly);
+                                }
+                                value_text.insert(TextLayout::new(
+                                    if rtl { Justify::Right } else { Justify::Left },
+                                    if single_line {
+                                        LineBreak::NoWrap
+                                    } else {
+                                        LineBreak::WordBoundary
+                                    },
+                                ));
+                                // The hint sits after the (empty) editor in the flow: the
+                                // caret stays at the content start and the hint is painted
+                                // over the same x position. The sync system blanks it as
+                                // soon as a value exists. The bare `decoration: null` path
+                                // omits the node entirely (md-inputs WP-30-1/MAT-24).
+                                if decoration {
+                                    let mut placeholder_commands = content.commands();
+                                    super::markers::spawn_text_field_placeholder(
+                                        &mut placeholder_commands,
+                                        scroll_view,
+                                        placeholder_text,
+                                        hint_font_size,
+                                        placeholder_color,
+                                        hint_opacity,
+                                        disabled,
+                                        themed_colors.hint.is_none(),
+                                        rtl,
+                                    );
+                                }
+                                // WP-5/T7 + found-text WP-7/T15: selection
+                                // highlight pool (positioned by the caret system
+                                // over the selected span, one block per line).
+                                super::markers::spawn_selection_pool(
+                                    content,
+                                    owner,
+                                    font_size,
+                                    // WP-26-11/MAT-01: themed selection colour wins.
+                                    theme
+                                        .text_selection_theme
+                                        .and_then(|t| t.selection_color)
+                                        .unwrap_or_else(|| {
+                                            scheme.color(SemanticToken::Primary).with_alpha(0.4)
+                                        }),
+                                );
+                                // WP-11/M02: opt-in foundation selection
+                                // handles, positioned by the caret paint pass
+                                // beside the selection pool.
+                                if self.selection_handles_enabled {
+                                    super::selection::spawn_md3_selection_handles(
+                                        &mut content.commands(),
+                                        content_row,
+                                        owner,
+                                        theme
+                                            .text_selection_theme
+                                            .and_then(|t| t.selection_handle_color),
+                                    );
+                                }
+                                // WP-4/T6 + md-inputs WP-28-1/MAT-12: the caret
+                                // colour resolves through the shared chain
+                                // (error state defaults to `scheme.error`); the
+                                // caret paint pass re-resolves it live.
+                                let (caret_color, caret_token) =
+                                    super::decoration::resolve_caret_color(
+                                        &self.state,
+                                        &scheme,
+                                        theme.text_selection_theme.and_then(|t| t.cursor_color),
+                                        input_theme.as_ref(),
+                                    );
+                                super::markers::spawn_text_field_caret(
+                                    content,
+                                    owner,
+                                    self.cursor_width_dp,
+                                    self.state.cursor_height.unwrap_or(font_size),
+                                    self.cursor_radius_dp,
+                                    caret_color,
+                                    caret_token,
+                                );
+                                // md-inputs WP-28-1/MAT-24: a pre-spawned suffix
+                                // entity slot wins over the string/icon affix.
+                                if decoration
+                                    && (self.suffix_entity.is_some()
+                                        || !suffix.is_empty()
+                                        || self.suffix_icon.is_some())
+                                {
+                                    super::markers::spawn_text_field_affix(
+                                        content,
+                                        content_row,
+                                        owner,
+                                        false,
+                                        self.suffix_entity,
+                                        &suffix,
+                                        self.suffix_icon.as_ref(),
+                                        suffix_font_size,
+                                        suffix_color,
+                                        themed_colors.suffix.is_none().then_some(suffix_token),
+                                        suffix_icon_min_width,
+                                        affix_display,
+                                        disabled,
+                                    );
+                                }
+                                if self.clear_button {
+                                    let clear_visible = !disabled
+                                        && !self.state.read_only
+                                        && self.state.focused
+                                        && value_present;
+                                    let clear_color = if disabled {
+                                        disabled_content
+                                    } else {
+                                        scheme.color(SemanticToken::OnSurfaceVariant)
+                                    };
+                                    let mut clear = content.spawn((
+                                        Md3TextFieldClearButton { owner },
+                                        UiWidgetButton,
+                                        PickingInteraction::default(),
+                                        TabIndex(0),
+                                        Md3FocusRing::new(),
+                                        Md3A11yMeta::new(Md3A11yRole::Button).with_label(
+                                            md3_builtin_label(
+                                                &theme.locale,
+                                                Md3BuiltInLabel::Clear,
+                                            ),
+                                        ),
+                                        clear_button_node(clear_visible),
+                                        BackgroundColor(Color::NONE),
+                                        clear_button_visibility(clear_visible),
+                                    ));
+                                    clear.observe(on_clear_action_click);
+                                    clear.observe(on_clear_action_activate);
+                                    clear.with_children(|glyph| {
+                                        glyph.spawn((
+                                            Text::new("\u{2715}"),
+                                            TextFont {
+                                                font_size: FontSize::Px(small_font_size),
+                                                ..TextFont::default()
+                                            },
+                                            TextColor(clear_color),
+                                        ));
+                                    });
+                                }
+                            });
+                    });
+                    if spawn_footer {
+                        wrap.spawn((
+                            super::markers::Md3TextFieldFooterRow,
+                            Node {
+                                // Hidden until supporting/error/counter
+                                // text exists (B25-05 always-spawn seam);
+                                // the decoration sync owns the toggle.
+                                display: if footer_present {
+                                    Display::Flex
+                                } else {
+                                    Display::None
+                                },
+                                width: Val::Percent(100.0),
+                                flex_direction: if rtl {
+                                    FlexDirection::RowReverse
+                                } else {
+                                    FlexDirection::Row
+                                },
+                                align_items: AlignItems::Center,
+                                justify_content: supporting_justify,
+                                column_gap: Val::Px(8.0),
+                                margin: UiRect::top(Val::Px(FOOTER_TOP_GAP_DP * text_scale)),
+                                min_height: Val::Px(FOOTER_HEIGHT_DP * text_scale),
+                                ..Node::default()
+                            },
+                        ))
+                        .with_children(|row| {
+                            if spawn_supporting {
+                                let supporting_entity = row
+                                    .spawn((
+                                        Md3TextFieldSupportingText,
+                                        Text::new(supporting),
+                                        TextFont {
+                                            font_size: FontSize::Px(supporting_font_size),
+                                            ..TextFont::default()
+                                        },
+                                        TextColor(supporting_color),
+                                    ))
+                                    .id();
+                                if !disabled && themed_colors.supporting.is_none() {
+                                    row.commands()
+                                        .entity(supporting_entity)
+                                        .insert(ThemeTextColor::new(supporting_token));
+                                }
+                            }
+                            if let Some(counter) = counter {
+                                let counter_entity = row
+                                    .spawn((
+                                        Md3TextFieldCounterText,
+                                        Text::new(counter),
+                                        TextFont {
+                                            font_size: FontSize::Px(counter_font_size),
+                                            ..TextFont::default()
+                                        },
+                                        TextColor(counter_color),
+                                    ))
+                                    .id();
+                                if !disabled && themed_colors.counter.is_none() {
+                                    row.commands()
+                                        .entity(counter_entity)
+                                        .insert(ThemeTextColor::new(counter_token));
+                                }
+                            }
                         });
                     }
                 });
-            if decoration && footer_present {
-                child
-                    .spawn((
-                        super::markers::Md3TextFieldFooterRow,
-                        Node {
-                            width: Val::Percent(100.0),
-                            flex_direction: if rtl {
-                                FlexDirection::RowReverse
-                            } else {
-                                FlexDirection::Row
-                            },
-                            align_items: AlignItems::Center,
-                            justify_content: supporting_justify,
-                            column_gap: Val::Px(8.0),
-                            margin: UiRect::top(Val::Px(FOOTER_TOP_GAP_DP * text_scale)),
-                            min_height: Val::Px(FOOTER_HEIGHT_DP * text_scale),
-                            ..Node::default()
-                        },
-                    ))
-                    .with_children(|row| {
-                        if supporting_present {
-                            let supporting_entity = row
-                                .spawn((
-                                    Md3TextFieldSupportingText,
-                                    Text::new(supporting),
-                                    TextFont {
-                                        font_size: FontSize::Px(supporting_font_size),
-                                        ..TextFont::default()
-                                    },
-                                    TextColor(supporting_color),
-                                ))
-                                .id();
-                            if !disabled && themed_colors.supporting.is_none() {
-                                row.commands()
-                                    .entity(supporting_entity)
-                                    .insert(ThemeTextColor::new(supporting_token));
-                            }
-                        }
-                        if let Some(counter) = counter {
-                            let counter_entity = row
-                                .spawn((
-                                    Md3TextFieldCounterText,
-                                    Text::new(counter),
-                                    TextFont {
-                                        font_size: FontSize::Px(counter_font_size),
-                                        ..TextFont::default()
-                                    },
-                                    TextColor(counter_color),
-                                ))
-                                .id();
-                            if !disabled && themed_colors.counter.is_none() {
-                                row.commands()
-                                    .entity(counter_entity)
-                                    .insert(ThemeTextColor::new(counter_token));
-                            }
-                        }
-                    });
-            }
         });
         // WP-11/M02: opt-in anchored selection toolbar (portal
         // above the value text, policy-filtered at spawn).

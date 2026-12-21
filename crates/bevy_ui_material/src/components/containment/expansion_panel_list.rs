@@ -424,6 +424,13 @@ pub struct Md3ExpansionPanelIdentity {
 #[derive(Debug, Clone)]
 pub struct Md3ExpansionPanelList {
     panels: Vec<Md3ExpansionPanel>,
+    /// Desired initially-open panel index, resolved at spawn against the
+    /// complete panel list (order-independent builder chaining).
+    initial_open: Option<usize>,
+    /// Desired initially-open panel radio `value`, resolved at spawn
+    /// against the complete panel list. Mutually exclusive with
+    /// [`Self::initial_open`]: the last of the two setters wins.
+    initial_open_value: Option<String>,
     radio: bool,
     gap_dp: f32,
     elevation: ElevationLevel,
@@ -440,6 +447,8 @@ impl Md3ExpansionPanelList {
     pub const fn new() -> Self {
         Self {
             panels: Vec::new(),
+            initial_open: None,
+            initial_open_value: None,
             radio: false,
             gap_dp: EXPANSION_PANEL_GAP_DP,
             elevation: ElevationLevel::Level2,
@@ -477,11 +486,15 @@ impl Md3ExpansionPanelList {
     }
 
     /// Opens the panel at `index` and collapses the others.
+    ///
+    /// The wish is stored and resolved at spawn against the complete
+    /// panel list, so chaining `initial_open` before the panels are
+    /// appended works regardless of call order. The last of
+    /// [`Self::initial_open`]/[`Self::initial_open_value`] wins.
     #[must_use]
     pub fn initial_open(mut self, index: usize) -> Self {
-        for (panel_index, panel) in self.panels.iter_mut().enumerate() {
-            panel.expanded = panel_index == index;
-        }
+        self.initial_open = Some(index);
+        self.initial_open_value = None;
         self
     }
 
@@ -492,21 +505,14 @@ impl Md3ExpansionPanelList {
     /// Identity resolution replaces index tracking: panel order can
     /// change without retargeting the open panel. Duplicate values keep
     /// the first match (Flutter asserts uniqueness instead); no match
-    /// collapses every panel.
+    /// collapses every panel. The wish is stored and resolved at spawn
+    /// against the complete panel list, so it may be chained before
+    /// `.panel(...)`. The last of
+    /// [`Self::initial_open`]/[`Self::initial_open_value`] wins.
     #[must_use]
     pub fn initial_open_value(mut self, value: impl Into<String>) -> Self {
-        let value = value.into();
-        let open = expansion_panel_open_index_for_value(
-            &self
-                .panels
-                .iter()
-                .map(|panel| panel.value.clone())
-                .collect::<Vec<_>>(),
-            Some(&value),
-        );
-        for (panel_index, panel) in self.panels.iter_mut().enumerate() {
-            panel.expanded = Some(panel_index) == open;
-        }
+        self.initial_open_value = Some(value.into());
+        self.initial_open = None;
         self
     }
 
@@ -584,7 +590,9 @@ impl Md3ExpansionPanelList {
     )]
     pub fn spawn(self, parent: &mut ChildSpawnerCommands<'_>, theme: &Md3Theme) -> Entity {
         let Self {
-            panels,
+            mut panels,
+            initial_open,
+            initial_open_value,
             radio,
             gap_dp,
             elevation,
@@ -594,6 +602,29 @@ impl Md3ExpansionPanelList {
             divider_color,
             expanded_header_padding,
         } = self;
+        // Resolve the stored initial-open wish now, against the complete
+        // panel list, so builder chaining order does not matter. A value
+        // wish resolves by identity; an out-of-range index (or unmatched
+        // value) collapses every panel, like the former eager setters.
+        // `Some(None)` = a wish was stored but matched nothing (collapse
+        // all); `None` = no wish, keep each panel's authored `expanded`.
+        let resolved_open: Option<Option<usize>> = initial_open_value.as_ref().map_or_else(
+            || initial_open.map(Some),
+            |value| {
+                Some(expansion_panel_open_index_for_value(
+                    &panels
+                        .iter()
+                        .map(|panel| panel.value.clone())
+                        .collect::<Vec<_>>(),
+                    Some(value),
+                ))
+            },
+        );
+        if let Some(open) = resolved_open {
+            for (panel_index, panel) in panels.iter_mut().enumerate() {
+                panel.expanded = Some(panel_index) == open;
+            }
+        }
         let expanded_header_padding = sanitize_expanded_header_padding(expanded_header_padding);
 
         let mut a11y = Md3A11yMeta::new(Md3A11yRole::Region);

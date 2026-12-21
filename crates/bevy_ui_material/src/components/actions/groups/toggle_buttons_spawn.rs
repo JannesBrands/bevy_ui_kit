@@ -389,12 +389,22 @@ pub(super) fn spawn_toggle_cell(
             .insert((Md3Disabled, InteractionDisabled));
     }
 
-    // The painted inner surface: radius 0 and padding 0 exactly like
-    // Flutter's `RoundedRectangleBorder()` TextButton
+    // The painted inner surface: radius 0 like Flutter's
+    // `RoundedRectangleBorder()` TextButton
     // (`toggle_buttons.dart:809,812`); it fills the cross axis of the
     // footprint (painted cross = max(constraints, cross floor)) and
     // carries only its divider border — the group root owns the
-    // outer frame.
+    // outer frame. Horizontal cells pad their content by 8 dp on the
+    // main axis (audit A09-1): with the Flutter-zero padding the cell
+    // was exactly content-tight, so neighbouring icons/labels touched
+    // across the dividers and read as one merged string. Vertical
+    // cells keep the zero main-axis padding (their main axis is the
+    // cross axis here, which the tap-target floor already sizes).
+    let cell_padding = if layout.vertical {
+        [0.0; 4]
+    } else {
+        [8.0, 0.0, 8.0, 0.0]
+    };
     let surface = commands
         .spawn((
             Node {
@@ -410,7 +420,12 @@ pub(super) fn spawn_toggle_cell(
                 },
                 min_width: Val::Px(constraints[0]),
                 min_height: Val::Px(constraints[1]),
-                padding: UiRect::ZERO,
+                padding: UiRect {
+                    left: Val::Px(cell_padding[0]),
+                    top: Val::Px(cell_padding[1]),
+                    right: Val::Px(cell_padding[2]),
+                    bottom: Val::Px(cell_padding[3]),
+                },
                 border: if render_border {
                     divider_border(index, layout, toggle_border_width(toggle_theme))
                 } else {
@@ -507,7 +522,7 @@ pub(super) fn spawn_toggle_cell(
     // cross axis only (`toggle_buttons.dart:765-775`).
     let resolved_tap = tap_target_material(resolve_tap_target_size(theme, layout.tap_target_size));
     let mut geometry_binding =
-        Md3ThemeGeometryBinding::new(constraints[0], constraints[1], [0.0; 4])
+        Md3ThemeGeometryBinding::new(constraints[0], constraints[1], cell_padding)
             .with_density_override(Md3VisualDensity::STANDARD)
             .with_applied_geometry(Md3VisualDensity::STANDARD, resolved_tap)
             .adopting_baseline_on_first_sync();

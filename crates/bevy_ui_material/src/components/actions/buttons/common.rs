@@ -189,16 +189,22 @@ impl CommonButton {
 
     /// Returns the semantic colours for this button.
     ///
-    /// A toggleable common button keeps its variant's resting emphasis palette
-    /// while selected. Flutter's `FilledButton`, `FilledButton.tonal`,
-    /// `OutlinedButton`, `ElevatedButton`, and `TextButton` resolve no
-    /// `WidgetState.selected` colours at all
-    /// (`filled_button_defaults_m3.g.dart`, `filled_tonal_button_defaults_m3.g.dart`,
-    /// `outlined_button_defaults_m3.g.dart`, `elevated_button_defaults_m3.g.dart`,
-    /// `text_button_defaults_m3.g.dart`), so a selected gallery toggle renders
-    /// exactly like its unselected sibling. Only [`IconButton`] has an M3
-    /// selected palette; that is modelled by [`IconButton::colors`]. The
-    /// selection itself still lives on [`Self::toggle_state`] and drives
+    /// A selected toggleable common button whose variant paints no
+    /// container (`Outlined`/`Text`) paints the M3 selected-container
+    /// palette (`secondaryContainer`/`onSecondaryContainer`, the same
+    /// selected language as segmented buttons and filter chips) so the
+    /// selection is visible at rest (audit A01-2: a selected baseline
+    /// toggle otherwise rendered pixel-identically to its unselected
+    /// sibling — no shape morph at the baseline tier and no container
+    /// to tell them apart). Contained variants keep their resting
+    /// palette while selected: Flutter's `FilledButton`,
+    /// `filled` tonal, and `ElevatedButton` resolve no
+    /// `WidgetState.selected` colours
+    /// (`filled_button_defaults_m3.g.dart`,
+    /// `filled_tonal_button_defaults_m3.g.dart`,
+    /// `elevated_button_defaults_m3.g.dart`), and expressive tiers
+    /// additionally morph the selected outline. The selection itself
+    /// lives on [`Self::toggle_state`] and drives
     /// `Md3Toggled`/`Md3Selected`.
     #[must_use]
     pub(crate) const fn colors(&self) -> ActionColors {
@@ -225,9 +231,19 @@ impl CommonButton {
                 elevation: ElevationLevel::Level0,
             };
         }
-        // `self.toggle_state` does not alter the palette: Flutter's
-        // button widgets define no selected colours. See the note above.
         let mut colors = self.resting_colors();
+        // Selected transparent variants paint the selected container
+        // (see the doc above); contained variants keep the resting
+        // palette.
+        if self.toggle_state.is_selected()
+            && matches!(
+                self.variant,
+                Md3ButtonVariant::Outlined | Md3ButtonVariant::Text
+            )
+        {
+            colors.container = Some(SemanticToken::SecondaryContainer);
+            colors.content = SemanticToken::OnSecondaryContainer;
+        }
         if let Some(elevation) = self.style.elevation {
             colors.elevation = elevation;
         }

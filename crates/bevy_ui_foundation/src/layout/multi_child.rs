@@ -27,7 +27,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::system::Query;
 use bevy::math::Vec2;
-use bevy::ui::{BoxSizing, ComputedNode, Node, Val};
+use bevy::ui::{BoxSizing, ComputedNode, Node, PositionType, Val};
 
 /// The finite, non-negative pixel value of a bound, if it is one.
 pub(super) const fn px_bound(value: Val) -> Option<f32> {
@@ -304,10 +304,18 @@ pub(super) fn stamp_child_constraints(
 /// Stamps a delegate `positionChild` offset onto a child root:
 /// `left`/`top` in pixels (non-finite components read as `0.0`),
 /// trailing insets cleared so the offset alone places the child.
+/// The child is absolutized here (the one choke point both delegate
+/// passes stamp through): a child appended after spawn arrives
+/// relative, and Taffy would flow-place it so its flex slot adds on
+/// top of the delegate offset — mirroring the spawn path, which
+/// absolutizes builder children at the origin.
 pub(super) fn stamp_child_position(nodes: &mut Query<&mut Node>, child: Entity, offset: Vec2) {
     let Ok(mut node) = nodes.get_mut(child) else {
         return;
     };
+    if node.position_type != PositionType::Absolute {
+        node.position_type = PositionType::Absolute;
+    }
     let left = Val::Px(finite_or(offset.x, 0.0));
     let top = Val::Px(finite_or(offset.y, 0.0));
     let (current_left, current_top, current_right, current_bottom) =

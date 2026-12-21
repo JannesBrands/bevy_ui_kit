@@ -23,8 +23,8 @@ use crate::core::states::Md3Disabled;
 use crate::foundations::theme::Md3Theme;
 
 use crate::components::actions::buttons::{
-    MIN_ACTION_TARGET_DP, Md3ActionPaintedSurface, Md3ButtonShape, Md3ButtonSize, Md3ButtonVariant,
-    Md3CommonButton, Md3IconButton, Md3IconButtonVariant,
+    MIN_ACTION_TARGET_DP, Md3ActionPaintedSurface, Md3ButtonShape, Md3ButtonSize, Md3ButtonStyle,
+    Md3ButtonVariant, Md3CommonButton, Md3IconButton, Md3IconButtonVariant,
 };
 
 /// Base size the split-label advance tables were measured at, in dp.
@@ -262,6 +262,7 @@ impl Md3SplitButton {
 
     /// Spawns the split button under `parent` and returns the container.
     #[must_use]
+    #[allow(clippy::too_many_lines)]
     pub fn spawn(
         self,
         commands: &mut Commands<'_, '_>,
@@ -295,7 +296,9 @@ impl Md3SplitButton {
                 // The primary action carries the visible label and its own
                 // `ThemeElevation`; the container is a semantic grouping only.
                 // Flutter's split button raises only the `ElevatedButton` half,
-                // so the 2 dp gap and the transparent trigger stay flat.
+                // so the container and the trigger stay flat (the elevated
+                // trigger still paints the primary's container colour so
+                // the two halves dock onto one surface, see below).
                 ChildOf(parent),
             ))
             .id();
@@ -344,23 +347,48 @@ impl Md3SplitButton {
         // `_SplitButton.triggerStyle`), so the trigger paints the full hit
         // height at 48 dp wide and rounds at half the hit height
         // (`trigger_radius` above). The standard trigger used for the
-        // elevated/text variants ignores the painted overrides and keeps
-        // the same hit-target box, matching the Dart style applied to a
-        // plain `IconButton` there.
-        let trigger = Md3IconButton::new(Md3IconId::ArrowDropDown)
+        // elevated/text variants keeps the same hit-target box, matching
+        // the Dart style applied to a plain `IconButton` there — but it
+        // docks onto the primary half with a painted container instead of
+        // floating transparently (audit A08-1): elevated triggers paint
+        // the primary's `surfaceContainerLow` container, text triggers
+        // paint `secondaryContainer`, both flat (level 0) like the Dart
+        // trigger. A disabled trigger carries no tooltip (audit A08-2):
+        // hovering it must not promise the menu activation the disabled
+        // state ignores.
+        let scheme = theme.color_scheme();
+        let mut trigger_builder = Md3IconButton::new(Md3IconId::ArrowDropDown)
             .variant(trigger_variant)
-            .tooltip(md3_builtin_label(&theme.locale, Md3BuiltInLabel::OpenMenu))
             .size(size)
             .painted_height_dp(size.hit_target_dp())
             .painted_width_dp(48.0)
             .label(md3_builtin_label(&theme.locale, Md3BuiltInLabel::OpenMenu))
-            .disabled(disabled)
-            .spawn_with_layout(
-                commands,
-                root,
-                theme,
-                [0.0, trigger_radius, trigger_radius, 0.0],
-            );
+            .disabled(disabled);
+        if !disabled {
+            trigger_builder = trigger_builder
+                .tooltip(md3_builtin_label(&theme.locale, Md3BuiltInLabel::OpenMenu));
+            let docking_color = match variant {
+                Md3ButtonVariant::Elevated => Some(
+                    scheme.color(crate::foundations::color::SemanticToken::SurfaceContainerLow),
+                ),
+                Md3ButtonVariant::Text => {
+                    Some(scheme.color(crate::foundations::color::SemanticToken::SecondaryContainer))
+                }
+                Md3ButtonVariant::Filled | Md3ButtonVariant::Tonal | Md3ButtonVariant::Outlined => {
+                    None
+                }
+            };
+            if let Some(docking_color) = docking_color {
+                trigger_builder =
+                    trigger_builder.style(Md3ButtonStyle::empty().background_color(docking_color));
+            }
+        }
+        let trigger = trigger_builder.spawn_with_layout(
+            commands,
+            root,
+            theme,
+            [0.0, trigger_radius, trigger_radius, 0.0],
+        );
         commands
             .entity(trigger)
             .observe(on_split_menu_trigger_activate);

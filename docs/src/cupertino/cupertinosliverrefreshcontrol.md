@@ -12,7 +12,7 @@ While bound, the view's leading overscroll feeds `CupertinoRefreshControlState::
 
 ## Try it
 
-Choose Default, Compact, or Tall in the preset control (trigger 100/64/128 dp, extent 60/44/72 dp, radius 14/11/16 dp) and drag the Bound bouncing scroll view · 24 rows downward from the top. Release short of the preset trigger distance to see the indicator retract, or pull past it to fire a refresh and enter the hold; press Complete Refresh or wait 1.6 s for auto-completion while the Phase readout tracks pulled distance, progress, and armed state and the log counts triggers. Changing the preset rebuilds the list and control.
+Choose Default, Compact, or Tall in the preset control (trigger 100/64/128 dp, extent 60/44/72 dp, radius 14/11/16 dp) and drag the Bound bouncing scroll view · 24 rows downward from the top. Release short of the preset trigger distance to see the indicator retract, or pull past it to fire a refresh and enter the hold; during that hold, press Complete Refresh or wait 1.6 s for auto-completion while the Phase readout tracks pulled distance, progress, and armed state and the log counts triggers. Changing the preset rebuilds the list and control.
 
 ## Minimal example
 

@@ -182,7 +182,9 @@ fn probe_color() -> CupertinoDynamicColor {
     color.dark_color = Color::srgb_u8(0x5C, 0xD4, 0xDE);
     color.high_contrast_color = Color::srgb_u8(0x00, 0x4F, 0x59);
     color.dark_high_contrast_color = Color::srgb_u8(0x9B, 0xEA, 0xF0);
-    color.elevated_color = Color::srgb_u8(0x13, 0x8A, 0x96);
+    // Clearly lighter than the base quadrant (0x007A86) so Base vs
+    // Elevated is distinguishable at a glance in the scoped panels.
+    color.elevated_color = Color::srgb_u8(0x35, 0xB6, 0xC9);
     color.dark_elevated_color = Color::srgb_u8(0x7C, 0xE3, 0xEB);
     color.high_contrast_elevated_color = Color::srgb_u8(0x00, 0x63, 0x6E);
     color.dark_high_contrast_elevated_color = Color::srgb_u8(0xB8, 0xF2, 0xF6);

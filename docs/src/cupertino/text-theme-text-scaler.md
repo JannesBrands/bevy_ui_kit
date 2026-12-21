@@ -12,7 +12,7 @@ Projection is partial by design: font, size, weight, tracking, line height, deco
 
 ## Try it
 
-Drag the **Base scale** slider between 0.8x and 1.6x and choose **Linear**, **Clamped 0.9-1.2**, or **No scaling** in the segmented control; watch the nine style samples and the resolved-factor readout update with the live scale. The underline, strikethrough, and shadow-metadata specimens in the decorations card stay static and do not scale with the slider.
+Drag the **Base scale** slider between 0.8x and 1.6x and choose **Linear**, **Clamped** (0.9–1.2, shown in the readout), or **No scaling** in the segmented control; watch the nine style samples and the resolved-factor readout update with the live scale. The underline, strikethrough, and shadow-metadata specimens in the decorations card stay static and do not scale with the slider.
 
 ## Minimal example
 

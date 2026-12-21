@@ -4,7 +4,7 @@
 
 Each visible unit is its own snapping wheel—hours range 0–23, minutes and seconds range 0–59—and shows its unit label (`hour`/`hours`, `min.`, `sec.`). Minute and second intervals must be positive divisors of 60; debug builds assert this and release builds fall back to 1. Dragging, flinging, tapping a row, and keyboard stepping all settle on a valid item, and the duration state clamps to the 24-hour ceiling. The picker emits `CupertinoTimerChanged { entity, duration_secs }` on each reportable change and exposes `CupertinoTimerPickerState` for programmatic reads and writes such as `set_duration_secs`, `set_column_index`, `adjust_column`, and `set_enabled`. Every column is an adjustable spin button with unit-specific semantic labels, selection stays synchronized across columns, and reduced-motion settings disable spring overshoot.
 
-The demo shows an `Hms` picker initialized to zero with a `Timer: 0:00:00 (0 s)` readout, plus an `Hm` picker starting at 1 h 1 min (3660 s) with a `Timer: 1:01 (3660 s)` readout and an `Ms` picker starting at 125 s with five-minute and five-second intervals and a `Timer: 2:05 (125 s)` readout. The status pill reports `CupertinoTimerChanged` with the formatted duration and raw seconds.
+The demo shows an `Hms` picker initialized to zero with a `Timer: 0:00:00 (0 s)` readout, plus an `Hm` picker starting at 1 h 1 min (3660 s) with a `Timer: 1:01 (3660 s)` readout and an `Ms` picker starting at 305 s with five-minute and five-second intervals and a `Timer: 5:05 (305 s)` readout (305 s sits on the five-minute/five-second wheel raster, so the displayed wheels and the reported duration agree). The status pill reports `CupertinoTimerChanged` with the formatted duration and raw seconds.
 
 ## Interactive demo
 

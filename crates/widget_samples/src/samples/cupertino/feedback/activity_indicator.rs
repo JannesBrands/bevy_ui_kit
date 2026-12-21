@@ -5,7 +5,8 @@ use bevy::prelude::*;
 use bevy_ui_cupertino::{
     CupertinoActivated, CupertinoActivityIndicator, CupertinoActivityIndicatorState,
     CupertinoColors, CupertinoSegmentedChanged, CupertinoSegmentedControl, CupertinoSlider,
-    CupertinoSliderChanged, CupertinoSwitch, CupertinoSwitchChanged, CupertinoThemeData,
+    CupertinoSliderChanged, CupertinoSliderState, CupertinoSwitch, CupertinoSwitchChanged,
+    CupertinoThemeData,
 };
 
 use crate::runtime::SampleContext;
@@ -122,7 +123,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         progress_row,
         "Determinate progress 0-100% (8 divisions)",
     );
-    let progress = CupertinoSlider::new(0.6)
+    let progress = CupertinoSlider::new(state.progress)
         .range(0.0, 1.0)
         .divisions(8)
         .width(240.0)
@@ -366,6 +367,7 @@ fn on_toggle_spin(
     event: On<CupertinoActivated>,
     buttons: Query<&SpinToggleButton>,
     mut states: Query<&mut ActivityDemoState>,
+    mut sliders: Query<(&mut CupertinoSliderState, &ActivitySliderKind)>,
     theme: Res<CupertinoThemeData>,
     mut spinners: Query<
         (&mut CupertinoActivityIndicatorState, &mut Node),
@@ -385,6 +387,11 @@ fn on_toggle_spin(
         snapshot = Some(*state);
     }
     if let Some(state) = snapshot {
+        for (mut slider, kind) in &mut sliders {
+            if *kind == ActivitySliderKind::Progress {
+                slider.set_value(state.progress);
+            }
+        }
         apply_activity_demo(&theme, state, &mut spinners, &mut statuses);
     }
 }

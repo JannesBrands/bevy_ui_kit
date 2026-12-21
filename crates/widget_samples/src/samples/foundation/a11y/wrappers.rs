@@ -157,7 +157,7 @@ pub(super) fn sample_excludesemantics(cx: &mut SampleContext<'_, '_, '_>) {
     let status_label = caption(
         cx,
         holder,
-        "The inner action remains clickable even while the subtree is excluded from semantics.",
+        "The inner action remains clickable whether or not the subtree is excluded from semantics.",
     );
     let root = ExcludeSemantics::new()
         .excluding(false)
@@ -171,10 +171,10 @@ pub(super) fn sample_excludesemantics(cx: &mut SampleContext<'_, '_, '_>) {
         .gap(6.0)
         .main_axis_size(MainAxisSize::Min)
         .spawn_into(cx.commands, Some(root));
-    let inner_label = UiText::new("Excluded subtree · visible content")
+    let inner_label = UiText::new("Subtree · visible content")
         .size(13.0)
         .color(TEXT)
-        .semantics_label("Excluded subtree label")
+        .semantics_label("Subtree label")
         .spawn_into(cx.commands, Some(inner));
     let inner_button = button(cx, inner, "Inner action");
     let inner_count = UiText::new("Inner activations: 0")

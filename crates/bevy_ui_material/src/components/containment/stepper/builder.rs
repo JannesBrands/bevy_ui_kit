@@ -13,9 +13,9 @@ use super::controls::{
 use super::state::{
     Md3Step, Md3StepperAxis, Md3StepperClipBehavior, Md3StepperConfiguration, Md3StepperState,
     STEPPER_CONNECTOR_THICKNESS_DP, STEPPER_CONTENT_BOTTOM_DP, STEPPER_CONTENT_END_DP,
-    STEPPER_CONTENT_START_DP, STEPPER_CONTROLS_TOTAL_HEIGHT_DP, STEPPER_HEADER_PADDING_DP,
-    STEPPER_ICON_VERTICAL_PADDING_DP, STEPPER_MAX_ICON_SIZE_DP, STEPPER_MIN_ICON_SIZE_DP,
-    STEPPER_TITLE_GAP_DP, stepper_horizontal_header_height,
+    STEPPER_CONTENT_START_DP, STEPPER_CONTROLS_TOP_PADDING_DP, STEPPER_CONTROLS_TOTAL_HEIGHT_DP,
+    STEPPER_HEADER_PADDING_DP, STEPPER_ICON_VERTICAL_PADDING_DP, STEPPER_MAX_ICON_SIZE_DP,
+    STEPPER_MIN_ICON_SIZE_DP, STEPPER_TITLE_GAP_DP, stepper_horizontal_header_height,
 };
 use super::transition::Md3StepperTransition;
 use super::widgets::{
@@ -741,7 +741,6 @@ impl Md3Stepper {
                                 index,
                                 content,
                                 content_padding_rect,
-                                false,
                                 index != current_step,
                                 clip_behavior,
                             );
@@ -750,12 +749,24 @@ impl Md3Stepper {
                     if let Some(custom) = custom_controls {
                         mount_custom_controls(panels, panels_id, custom);
                     } else if show_controls {
+                        // Share the horizontal body's start inset so the
+                        // controls align with the panel text (audit X13-2);
+                        // derived from the resolved content padding, not
+                        // a second hard-coded 24 dp.
+                        let controls_padding = directional_padding(
+                            theme.direction,
+                            content_insets.left,
+                            STEPPER_CONTROLS_TOP_PADDING_DP,
+                            0.0,
+                            0.0,
+                        );
                         spawn_default_step_controls(
                             panels,
                             theme,
                             stepper_entity,
                             current_step,
                             step_count,
+                            controls_padding,
                         );
                     }
                 });
@@ -859,7 +870,6 @@ impl Md3Stepper {
                                 index,
                                 content,
                                 content_padding_rect,
-                                true,
                                 !is_active,
                                 clip_behavior,
                             );
@@ -874,6 +884,16 @@ impl Md3Stepper {
                                     mount_custom_controls(body, body_id, custom);
                                 });
                             } else if show_controls && custom_controls.is_none() {
+                                // Vertical rows live inside the body, which
+                                // already carries the content start padding:
+                                // top padding only, no extra start inset.
+                                let controls_padding = directional_padding(
+                                    theme.direction,
+                                    0.0,
+                                    STEPPER_CONTROLS_TOP_PADDING_DP,
+                                    0.0,
+                                    0.0,
+                                );
                                 list.commands().entity(body_id).with_children(|body| {
                                     spawn_default_step_controls(
                                         body,
@@ -881,6 +901,7 @@ impl Md3Stepper {
                                         stepper_entity,
                                         index,
                                         step_count,
+                                        controls_padding,
                                     );
                                 });
                             }

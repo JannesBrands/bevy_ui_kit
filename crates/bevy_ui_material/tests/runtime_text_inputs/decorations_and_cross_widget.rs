@@ -1,6 +1,6 @@
 use super::common::{
     children_of, color_close, component, field_state, find_text, press_logical_key, settle,
-    spawn_ui, test_app, text_content, tick, type_text,
+    spawn_ui, test_app, text_content, text_field_container, tick, type_text,
 };
 
 use super::{
@@ -134,7 +134,7 @@ fn hover_tints_filled_field_and_darkens_the_indicator() {
     tick(&mut app, Duration::ZERO);
     tick(&mut app, Duration::ZERO);
     assert_eq!(
-        component::<Node>(&app, outlined).border,
+        component::<Node>(&app, text_field_container(&app, outlined)).border,
         UiRect::all(Val::Px(1.0))
     );
     assert_eq!(

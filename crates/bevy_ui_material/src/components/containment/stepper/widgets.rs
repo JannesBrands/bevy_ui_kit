@@ -319,18 +319,18 @@ fn spawn_step_label_text(
     token: SemanticToken,
     type_token: TypeScaleToken,
     dimmed: bool,
-) {
+) -> Entity {
     if dimmed {
         let scheme = theme.color_scheme();
-        let _ = spawn_text_tinted(
+        spawn_text_tinted(
             parent,
             theme,
             text,
             scheme.on_surface.with_alpha(DISABLED_CONTENT_OPACITY),
             type_token,
-        );
+        )
     } else {
-        let _ = spawn_text(parent, theme, text, token, type_token);
+        spawn_text(parent, theme, text, token, type_token)
     }
 }
 
@@ -363,12 +363,16 @@ pub(super) fn spawn_step_label(
             SemanticToken::OnSurface
         }
     });
-    let entity = spawn_text(
+    // Disabled steps dim to 38 % ink like the vertical label path
+    // (`spawn_step_label_text`); the tinted spawn carries no theme-text
+    // mirror, so the alpha survives theme syncs (audit X13-3).
+    let entity = spawn_step_label_text(
         parent,
         theme,
         step.title.clone(),
         token,
         TypeScaleToken::BodyMedium,
+        step.state.is_disabled(),
     );
     parent.commands().entity(entity).insert(Node {
         margin: title_margin,
@@ -444,7 +448,6 @@ pub(super) fn spawn_step_body(
     index: usize,
     content: StepBodyContent<'_>,
     padding: UiRect,
-    centered: bool,
     collapsed: bool,
     clip_behavior: Md3StepperClipBehavior,
 ) -> Entity {
@@ -457,14 +460,14 @@ pub(super) fn spawn_step_body(
             width: Val::Percent(100.0),
             height: if collapsed { Val::Px(0.0) } else { Val::Auto },
             flex_direction: FlexDirection::Column,
-            // Flutter's vertical body centres the shrink-wrapped content in the
-            // full-width `AnimatedCrossFade` (`stepper.dart:791-841`); the
-            // horizontal body stays start-aligned (`stepper.dart:944-968`).
-            align_items: if centered {
-                AlignItems::Center
-            } else {
-                AlignItems::FlexStart
-            },
+            // Both axes start-align their body content: the vertical
+            // body's 60 dp start padding (`STEPPER_CONTENT_START_DP`)
+            // already insets the content under the title, so centring it
+            // in the full width would contradict that inset (audit
+            // X13-1 adjudicated this over the former Flutter
+            // `AnimatedCrossFade` centring reading; the horizontal body
+            // was always start-aligned, `stepper.dart:944-968`).
+            align_items: AlignItems::FlexStart,
             // A collapsed body always clips (its zero height must hide
             // the mounted content); an expanded body follows the
             // stepper's `clipBehavior` (`stepper.dart:382-389`).

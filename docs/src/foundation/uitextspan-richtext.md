@@ -14,7 +14,7 @@ Recognizers such as mouse cursors, enter/exit callbacks, and clickable link call
 
 ## Try it
 
-Click Bold spans to toggle bold weight on all nested spans, Highlight to toggle the background highlight, Palette to cycle four span color rotations, and Width to toggle between 560 px and 280 px. Narrowing the paragraph reflows the rich spans and demonstrates truncation at three lines with an ellipsis; the status line reports bold, highlight, palette, and current width.
+Click Bold spans to toggle a uniform bold weight on all nested spans; clicking again restores the authored per-span weights. Highlight likewise toggles a uniform background highlight and restores the authored highlight on the second click. Palette cycles four span color rotations and returns to the authored span colors after the fourth click. Width toggles between 560 px and 280 px. Narrowing the paragraph reflows the rich spans and demonstrates truncation at three lines with an ellipsis; the status line reports bold, highlight, palette, and current width (the initial state reports the authored bold/highlight spans).
 
 ## Minimal example
 

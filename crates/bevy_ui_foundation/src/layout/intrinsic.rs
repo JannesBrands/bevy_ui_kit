@@ -556,12 +556,23 @@ fn price_intrinsic_interval(
         content_extent(own_computed, RuntimeAxis::Width),
         content_extent(own_computed, RuntimeAxis::Height),
     ];
+    // A flex parent's own pixel `min_*` bounds the parent, not this
+    // child: Flutter's `Flex` hands children loose intervals (tight
+    // only through a flex allocation, which arrives as this node's
+    // own stamped bounds), so a `Column` panel with `min_height`
+    // must not price its intrinsic child at the panel minimum.
+    // Non-flex parents keep the parent-minimum floor below.
+    let parent_is_flex = parents
+        .get(entity)
+        .is_ok_and(|child_of| flex_containers.get(child_of.parent()).is_ok());
     let mut low = [0.0_f32; 2];
     let mut high = [f32::INFINITY; 2];
     for axis in AXES {
         let index = axis_index(axis);
         let mut axis_low = px_bound(min_bounds[index]).unwrap_or(0.0);
-        if let Some(probe) = &probe {
+        if let Some(probe) = &probe
+            && !parent_is_flex
+        {
             // Note: the reconstructed interval's minimum is NOT a
             // child minimum — for a pixel parent it reads tight at
             // the parent's content extent, which would force every

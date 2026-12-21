@@ -85,9 +85,11 @@ pub(super) fn spawn_app_bar(cx: &mut SampleContext<'_, '_, '_>) {
             builder = builder.trailing(more);
         }
         if search {
+            let search_icon = icon_action(cx, column, Md3IconId::Search, "Search", status);
             builder = builder
                 .subtitle("Fields, orders, machines")
-                .search_hint("Search workspace");
+                .search_hint("Search workspace")
+                .search_leading(search_icon);
         } else {
             builder = builder.subtitle("Material navigation");
         }

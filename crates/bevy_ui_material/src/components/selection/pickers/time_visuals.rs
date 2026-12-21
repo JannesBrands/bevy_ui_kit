@@ -16,7 +16,7 @@ use super::time_state::{Md3TimePickerField, Md3TimePickerState};
 use crate::components::text_inputs::Md3TextFieldState;
 use crate::components::text_inputs::labels::{Md3BuiltInLabel, md3_builtin_label};
 use crate::core::a11y::Md3A11yMeta;
-use crate::core::assets::{Md3IconId, material_symbol_glyph};
+use crate::core::assets::{Md3ButtonIcon, Md3IconId, material_symbol_glyph};
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::SemanticToken;
@@ -339,6 +339,7 @@ pub(in crate::components::selection) struct TimePickerVisuals<'w, 's> {
             &'static mut ThemeTextColor,
             Option<&'static Md3TimeFieldValue>,
             Option<&'static Md3PeriodBadge>,
+            Option<&'static mut Md3ButtonIcon>,
         ),
     >,
     pub(super) input_boxes: Query<
@@ -768,7 +769,7 @@ impl TimePickerVisuals<'_, '_> {
         }
 
         let period = if state.is_pm() { "PM" } else { "AM" };
-        for (mut text, mut color, mut theme_color, field, badge) in &mut self.texts {
+        for (mut text, mut color, mut theme_color, field, badge, _button_icon) in &mut self.texts {
             if let Some(field) = field {
                 // An invalid input keeps the user's typed digits on screen
                 // until a valid commit repaints them.
@@ -950,8 +951,15 @@ impl TimePickerVisuals<'_, '_> {
             }
             let glyph = material_symbol_glyph(&icon);
             for child in children.iter().copied() {
-                if let Ok((mut text, ..)) = self.texts.get_mut(child) {
+                if let Ok((mut text, .., mut button_icon)) = self.texts.get_mut(child) {
                     glyph.clone_into(&mut text.0);
+                    // B22: keep the icon marker in step with the
+                    // glyph so the icon font follows mode toggles.
+                    if let Some(marker) = button_icon.as_deref_mut()
+                        && marker.icon != icon
+                    {
+                        marker.icon = icon.clone();
+                    }
                 }
             }
         }

@@ -21,10 +21,11 @@ use crate::foundation::{
     OverlayMenuPlacement, OverlayPortal, ParentElement, ScrollAxis, ScrollView, Styled, UiOpacity,
 };
 use crate::foundations::colors::CupertinoColors;
+use crate::foundations::icons::{CupertinoIcon, CupertinoIconGlyph};
 use crate::foundations::localization::CupertinoLocalizationLabel;
 use crate::foundations::theme::{
-    CupertinoBgColor, CupertinoBorderColor, CupertinoFocusHalo, CupertinoTextColor,
-    CupertinoThemeData,
+    CupertinoBgColor, CupertinoBorderColor, CupertinoFocusHalo, CupertinoIconColor,
+    CupertinoTextColor, CupertinoThemeData,
 };
 use accesskit::Role;
 use bevy::color::Color;
@@ -184,23 +185,18 @@ impl CupertinoMenuAnchor {
         // `text` style restyles the trigger, like the dialog/sheet texts.
         let trigger_style = &theme.text_theme.text;
         let trigger_color = trigger_style.color.unwrap_or(CupertinoColors::LABEL);
+        let trigger_font_size = theme.scaled_style_size(trigger_style);
+        // Audit B10/B11: the trigger is a row of the plain label text
+        // plus a `CupertinoIcon::Chevron` icon-font glyph. The former
+        // trailing U+25BE codepoint is missing from the sample/theme
+        // fonts and rendered as tofu; the icon glyph entity also
+        // gives the bare text its visible button affordance. The
+        // row container carries the part/owner/Button/semantics and
+        // focus surface, like every other row widget's root.
         let trigger = commands
             .spawn((
                 CupertinoControlPart::MenuTrigger,
                 CupertinoMenuOwner(root),
-                Text::new(self.trigger.clone() + " \u{25BE}"),
-                TextFont {
-                    font: trigger_style.font_source(),
-                    font_size: FontSize::Px(theme.scaled_style_size(trigger_style)),
-                    weight: FontWeight(trigger_style.font_weight),
-                    style: trigger_style.font_style.unwrap_or_default(),
-                    font_features: trigger_style.font_features.clone().unwrap_or_default(),
-                    font_variations: trigger_style.resolved_font_variations(),
-                    ..TextFont::default()
-                },
-                LetterSpacing::Px(trigger_style.letter_spacing),
-                TextColor(theme.resolved_color(&trigger_color)),
-                CupertinoTextColor(trigger_color),
                 Button,
                 PickingInteraction::default(),
                 Pickable::default(),
@@ -210,12 +206,52 @@ impl CupertinoMenuAnchor {
                 SemanticsProperties::new(Role::Button).expanded(false),
                 Node {
                     height: Val::Px(MENU_TRIGGER_HEIGHT_DP),
+                    flex_direction: FlexDirection::Row,
                     align_items: AlignItems::Center,
+                    column_gap: Val::Px(4.0),
                     ..Node::default()
                 },
                 ChildOf(root),
             ))
             .id();
+        commands.spawn((
+            Text::new(self.trigger.clone()),
+            TextFont {
+                font: trigger_style.font_source(),
+                font_size: FontSize::Px(trigger_font_size),
+                weight: FontWeight(trigger_style.font_weight),
+                style: trigger_style.font_style.unwrap_or_default(),
+                font_features: trigger_style.font_features.clone().unwrap_or_default(),
+                font_variations: trigger_style.resolved_font_variations(),
+                ..TextFont::default()
+            },
+            LetterSpacing::Px(trigger_style.letter_spacing),
+            TextColor(theme.resolved_color(&trigger_color)),
+            CupertinoTextColor(trigger_color),
+            Node::default(),
+            Pickable::IGNORE,
+            ChildOf(trigger),
+        ));
+        let chevron_binding = theme.icon_theme.dimmed_color(trigger_color);
+        commands
+            .spawn((
+                Text::new(CupertinoIcon::Chevron.glyph()),
+                CupertinoIconGlyph(CupertinoIcon::Chevron),
+                TextFont {
+                    font_size: FontSize::Px(
+                        theme.icon_theme.resolved_size(trigger_font_size, theme),
+                    ),
+                    font_variations: theme.icon_theme.font_variations(),
+                    ..TextFont::default()
+                },
+                Node::default(),
+                Pickable::IGNORE,
+                ChildOf(trigger),
+            ))
+            .insert((
+                CupertinoIconColor(chevron_binding),
+                TextColor(theme.resolved_color(&chevron_binding)),
+            ));
 
         // The portal mounts under a full-viewport overlay host spawned
         // next to the menu root — Flutter's overlay (`cupertino/

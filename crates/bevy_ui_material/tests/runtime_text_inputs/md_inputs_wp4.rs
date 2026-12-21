@@ -1,6 +1,8 @@
 //! md-inputs WP-4 acceptance tests (`plans/md-inputs.md` WP-4).
 
-use super::common::{color_close, component, settle, spawn_ui, test_app, tick};
+use super::common::{
+    color_close, component, settle, spawn_ui, test_app, text_field_container, tick,
+};
 
 use super::find_marked;
 
@@ -85,12 +87,12 @@ fn dense_collapsed_and_disabled_shell_metrics() {
         "dense drops the 56 dp minimum height"
     );
     assert_eq!(
-        component::<Node>(&app, collapsed).padding,
+        component::<Node>(&app, text_field_container(&app, collapsed)).padding,
         UiRect::ZERO,
         "collapsed zeroes the padding"
     );
     assert_eq!(
-        component::<Node>(&app, custom).padding,
+        component::<Node>(&app, text_field_container(&app, custom)).padding,
         UiRect::new(Val::Px(3.0), Val::Px(4.0), Val::Px(5.0), Val::Px(6.0)),
         "explicit content_padding wins over the table"
     );
@@ -102,7 +104,7 @@ fn dense_collapsed_and_disabled_shell_metrics() {
         "disabled field has no tab stop"
     );
     assert_eq!(
-        component::<Node>(&app, no_border).border,
+        component::<Node>(&app, text_field_container(&app, no_border)).border,
         UiRect::ZERO,
         "InputBorder.none paints no border side"
     );
@@ -282,7 +284,7 @@ fn unfocused_error_border_is_1dp_and_hover_recolours_label_and_suffix() {
     let suffix = find_marked::<Md3TextFieldSuffixText>(&app, field).expect("suffix affix");
 
     assert_eq!(
-        component::<Node>(&app, field).border,
+        component::<Node>(&app, text_field_container(&app, field)).border,
         UiRect::bottom(Val::Px(1.0)),
         "unfocused error indicator is 1 dp"
     );
@@ -313,7 +315,7 @@ fn unfocused_error_border_is_1dp_and_hover_recolours_label_and_suffix() {
     tick(&mut app, Duration::ZERO);
 
     assert_eq!(
-        component::<Node>(&app, field).border,
+        component::<Node>(&app, text_field_container(&app, field)).border,
         UiRect::bottom(Val::Px(1.0)),
         "hovered unfocused error border stays 1 dp"
     );
@@ -353,7 +355,7 @@ fn unfocused_error_border_is_1dp_and_hover_recolours_label_and_suffix() {
     super::focus(&mut app, field, bevy::input_focus::FocusCause::Navigated);
     tick(&mut app, Duration::from_millis(200));
     assert_eq!(
-        component::<Node>(&app, field).border,
+        component::<Node>(&app, text_field_container(&app, field)).border,
         UiRect::bottom(Val::Px(2.0)),
         "focused error indicator is 2 dp"
     );

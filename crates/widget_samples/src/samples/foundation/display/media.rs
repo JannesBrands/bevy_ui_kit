@@ -1,5 +1,6 @@
 //! Media and decoration samples: UiIcon, UiImage, Placeholder, Divider.
 
+use bevy::asset::Assets;
 use bevy::color::Alpha;
 use bevy::ecs::observer::On;
 use bevy::prelude::*;
@@ -18,7 +19,7 @@ use super::common::*;
 
 const ICON_SIZES: [f32; 4] = [36.0, 52.0, 68.0, 84.0];
 const ICON_COLORS: [Color; 4] = [ACCENT, ACCENT2, ACCENT3, ACCENT4];
-const ICON_NAMES: [&str; 5] = ["star", "check", "heart", "play", "unknown"];
+const ICON_NAMES: [&str; 6] = ["star", "check", "heart", "play", "unknown", "refresh"];
 const ICON_COLOR_NAMES: [&str; 4] = ["blue", "orange", "green", "purple"];
 
 #[derive(Component, Clone, Copy)]
@@ -108,6 +109,7 @@ pub(super) fn uiicon(cx: &mut SampleContext<'_, '_, '_>) {
         ("play", ACCENT4, None),
         ("sun", TEXT, None),
         ("arrow", ACCENT, None),
+        ("refresh", ACCENT2, None),
         ("unknown", MUTED, None),
         ("literal", ACCENT3, Some("\u{2192}")),
     ] {
@@ -297,7 +299,7 @@ pub(super) fn uiimage(cx: &mut SampleContext<'_, '_, '_>) {
     let card = panel(cx, page, 760.0);
     heading(cx, card, "Image fit preview");
     let frame = Column::new()
-        .fluid_w(340.0)
+        .fluid_w(720.0)
         .h_px(200.0)
         .main_axis_alignment(MainAxisAlignment::Center)
         .cross_axis_alignment(CrossAxisAlignment::Center)
@@ -313,7 +315,35 @@ pub(super) fn uiimage(cx: &mut SampleContext<'_, '_, '_>) {
         .bg(PANEL_LIGHT)
         .border(1.0, BORDER)
         .spawn_into(cx.commands, Some(frame));
+    // Procedural 64x64 image with four different quadrants, so Flip X and
+    // Flip Y are visibly distinct (a symmetric dot would hide both).
     cx.commands.queue(move |world: &mut World| {
+        let mut data = Vec::with_capacity(64 * 64 * 4);
+        for y in 0..64 {
+            for x in 0..64 {
+                let pixel: [u8; 4] = match (x < 32, y < 32) {
+                    (true, true) => [255, 64, 64, 255],
+                    (false, true) => [64, 255, 64, 255],
+                    (true, false) => [64, 64, 255, 255],
+                    (false, false) => [255, 255, 64, 255],
+                };
+                data.extend_from_slice(&pixel);
+            }
+        }
+        let mut procedural = Image::default();
+        procedural.data = Some(data);
+        procedural.texture_descriptor.size.width = 64;
+        procedural.texture_descriptor.size.height = 64;
+        procedural.texture_descriptor.size.depth_or_array_layers = 1;
+        let handle = world
+            .get_resource_mut::<Assets<Image>>()
+            .map(|mut assets| assets.add(procedural));
+        if let Some(handle) = handle {
+            if let Some(mut image_node) = world.get_mut::<ImageNode>(image) {
+                image_node.image = handle;
+            }
+            return;
+        }
         if let Some(server) = world.get_resource::<AssetServer>() {
             let handle: Handle<Image> = server.load("sprites/dot.png");
             if let Some(mut image_node) = world.get_mut::<ImageNode>(image) {
@@ -566,8 +596,8 @@ pub(super) fn placeholder(cx: &mut SampleContext<'_, '_, '_>) {
     let preview = placeholder_element(state).spawn_into(cx.commands, Some(slot));
     state.preview = preview;
     cx.commands.entity(card).insert(state);
-    let label = status(cx, card, placeholder_summary(state));
     let controls = wrap_row(cx, card);
+    let label = status(cx, card, placeholder_summary(state));
     for (text, op) in [
         ("Size", PlaceholderOp::Size),
         ("Stroke", PlaceholderOp::Stroke),

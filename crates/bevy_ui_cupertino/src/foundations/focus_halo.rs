@@ -160,17 +160,27 @@ pub fn cupertino_focus_halo_color(base: Color) -> Color {
 /// focus it, but must not paint the focus indicator. Keyboard traversal clears
 /// [`Self::pointer_focus`] again (through `InputFocusVisible`), which switches
 /// the highlight mode back to traditional keyboard input.
+///
+/// [`Self::suppressed`] is the persistent counterpart (audit CUP-F06:
+/// the sample's "Keyboard focus highlights" switch): while it is set,
+/// halos stay suppressed across keyboard traversal — the clear system
+/// never clears the transient [`Self::pointer_focus`] either, so a host
+/// reading `pointer_focus` while suppressed still sees the suppression.
 #[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct CupertinoFocusHaloPolicy {
     /// `true` after a pointer press until keyboard traversal moves focus.
     pub pointer_focus: bool,
+    /// Persistent suppression: halos never paint while set, and
+    /// keyboard traversal does not clear [`Self::pointer_focus`]
+    /// underneath it. Cleared only by an explicit host write.
+    pub suppressed: bool,
 }
 
 impl CupertinoFocusHaloPolicy {
     /// Returns `true` while focus indicators should follow keyboard input.
     #[must_use]
     pub const fn keyboard_focus(&self) -> bool {
-        !self.pointer_focus
+        !self.pointer_focus && !self.suppressed
     }
 
     /// Pure policy decision for painting a focus halo.
@@ -178,11 +188,11 @@ impl CupertinoFocusHaloPolicy {
     /// The halo is visible only when `focused` is set — the halo entity
     /// itself holds focus or is an ancestor of the focused entity
     /// (Flutter's `hasFocus`, `focus_manager.dart:771-772`) — focus is in
-    /// the keyboard-driven highlight mode, and `focus_visible`
-    /// (`InputFocusVisible`) is set.
+    /// the keyboard-driven highlight mode, neither flag suppresses it,
+    /// and `focus_visible` (`InputFocusVisible`) is set.
     #[must_use]
     pub const fn paints_halo(&self, focused: bool, focus_visible: bool) -> bool {
-        focused && !self.pointer_focus && focus_visible
+        focused && !self.pointer_focus && !self.suppressed && focus_visible
     }
 }
 
@@ -206,11 +216,16 @@ fn on_cupertino_pointer_press(
 
 /// Clears the pointer-focus suppression once keyboard traversal shows the
 /// focus indicator again.
+///
+/// A persistent [`CupertinoFocusHaloPolicy::suppressed`]
+/// suppression is sticky: keyboard traversal neither paints halos nor
+/// clears the transient `pointer_focus` flag underneath it.
 pub fn clear_cupertino_pointer_focus_system(
     focus_visible: Option<Res<InputFocusVisible>>,
     mut policy: ResMut<CupertinoFocusHaloPolicy>,
 ) {
-    if policy.pointer_focus && focus_visible.is_some_and(|visible| visible.0) {
+    if policy.pointer_focus && !policy.suppressed && focus_visible.is_some_and(|visible| visible.0)
+    {
         policy.pointer_focus = false;
     }
 }
@@ -465,9 +480,19 @@ mod tests {
 
         let pointer = CupertinoFocusHaloPolicy {
             pointer_focus: true,
+            suppressed: false,
         };
         assert!(!pointer.keyboard_focus());
         assert!(!pointer.paints_halo(true, true));
+
+        // Persistent suppression (CUP-F06): never paints, even with
+        // keyboard focus visible and the transient flag cleared.
+        let suppressed = CupertinoFocusHaloPolicy {
+            pointer_focus: false,
+            suppressed: true,
+        };
+        assert!(!suppressed.keyboard_focus());
+        assert!(!suppressed.paints_halo(true, true));
     }
 
     #[test]

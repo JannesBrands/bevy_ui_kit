@@ -5,7 +5,7 @@ use bevy::text::{FontSize, FontWeight, LetterSpacing};
 use bevy::ui::{AlignSelf, BorderRadius};
 use bevy_ui_cupertino::{
     CupertinoBgColor, CupertinoColors, CupertinoDynamicColor, CupertinoSegmentedChanged,
-    CupertinoTextColor,
+    CupertinoSegmentedControlState, CupertinoSlidingSegmentedControlState, CupertinoTextColor,
 };
 
 use crate::runtime::SampleContext;
@@ -159,14 +159,35 @@ pub(super) struct SegmentReadout {
 pub(super) fn on_segmented_changed(
     changed: On<CupertinoSegmentedChanged>,
     infos: Query<&SegmentReadout>,
+    classic: Query<&CupertinoSegmentedControlState>,
+    sliding: Query<&CupertinoSlidingSegmentedControlState>,
     mut texts: Query<&mut Text>,
 ) {
     let Ok(info) = infos.get(changed.entity) else {
         return;
     };
-    let label = info
-        .labels
-        .get(changed.value as usize)
+    // The emitted value is an application-defined segment value, not a
+    // label index: resolve it through the control's own value list
+    // (classic or sliding state) before indexing the label table.
+    let position = classic
+        .get(changed.entity)
+        .ok()
+        .and_then(|state| {
+            state
+                .values
+                .iter()
+                .position(|value| *value == changed.value)
+        })
+        .or_else(|| {
+            sliding.get(changed.entity).ok().and_then(|state| {
+                state
+                    .values
+                    .iter()
+                    .position(|value| *value == changed.value)
+            })
+        });
+    let label = position
+        .and_then(|index| info.labels.get(index))
         .copied()
         .unwrap_or("segment");
     update_status(

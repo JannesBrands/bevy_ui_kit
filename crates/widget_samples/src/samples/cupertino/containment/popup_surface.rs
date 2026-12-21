@@ -219,21 +219,27 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         CupertinoColors::LABEL,
     );
     let variant_row = spawn_row(cx, variants, 12.0);
-    for (label, builder, stage_color) in [
+    for (label, builder, stage_color, label_color) in [
         (
             "Default · 13 dp",
             CupertinoPopupSurface::new(),
             CupertinoColors::SYSTEM_TEAL,
+            CupertinoColors::LABEL,
         ),
         (
+            // The unpainted surface is transparent over the dark indigo
+            // stage, so a dark label would be unreadable there (X04-F2);
+            // use a light label for this variant only.
             "Unpainted clip",
             CupertinoPopupSurface::unpainted(),
             CupertinoColors::SYSTEM_INDIGO,
+            CupertinoColors::WHITE,
         ),
         (
             "Blur 0 · radius 24",
             CupertinoPopupSurface::new().blur_sigma(0.0).radius(24.0),
             CupertinoColors::SYSTEM_PINK,
+            CupertinoColors::LABEL,
         ),
     ] {
         let cell = spawn_node(
@@ -263,7 +269,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
                 node.align_items = AlignItems::Center;
                 node.justify_content = JustifyContent::Center;
             });
-        spawn_text(cx, surface, label, 12.0, CupertinoColors::LABEL);
+        spawn_text(cx, surface, label, 12.0, label_color);
     }
 }
 

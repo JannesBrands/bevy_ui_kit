@@ -2,7 +2,8 @@
 
 use bevy::prelude::*;
 use bevy_ui_cupertino::{
-    CupertinoCheckbox, CupertinoCheckboxChanged, CupertinoColors, CupertinoThemeData,
+    CupertinoCheckbox, CupertinoCheckboxChanged, CupertinoColors, CupertinoDynamicColor,
+    CupertinoThemeData,
 };
 
 use crate::runtime::SampleContext;
@@ -33,6 +34,7 @@ fn spawn_item(
     parent: Entity,
     theme: &CupertinoThemeData,
     name: &'static str,
+    label_color: CupertinoDynamicColor,
     checkbox: CupertinoCheckbox,
     tap_target: f32,
     interactive: bool,
@@ -52,7 +54,7 @@ fn spawn_item(
         .tap_target_size(tap_target)
         .label(name)
         .spawn(cx.commands, item, theme);
-    spawn_text(cx, item, name, 14.0, CupertinoColors::LABEL);
+    spawn_text(cx, item, name, 14.0, label_color);
     if interactive {
         cx.commands
             .entity(entity)
@@ -95,6 +97,8 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         600,
         CupertinoColors::LABEL,
     );
+    // Two balanced rows of three: a single wrapping row strands the
+    // sixth item alone on its second line at sample widths.
     let row = spawn_row(cx, states, 18.0);
     for (name, checkbox, interactive) in [
         ("Checked", CupertinoCheckbox::checked(), true),
@@ -104,20 +108,53 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
             CupertinoCheckbox::unchecked().tristate(true),
             true,
         ),
-        ("Indeterminate", CupertinoCheckbox::indeterminate(), true),
-        (
-            "Disabled checked",
-            CupertinoCheckbox::checked().disabled(),
-            false,
-        ),
-        (
-            "Disabled unchecked",
-            CupertinoCheckbox::unchecked().disabled(),
-            false,
-        ),
     ] {
-        let _ = spawn_item(cx, row, theme, name, checkbox, 44.0, interactive, status);
+        let _ = spawn_item(
+            cx,
+            row,
+            theme,
+            name,
+            CupertinoColors::LABEL,
+            checkbox,
+            44.0,
+            interactive,
+            status,
+        );
     }
+    let row = spawn_row(cx, states, 18.0);
+    let _ = spawn_item(
+        cx,
+        row,
+        theme,
+        "Indeterminate",
+        CupertinoColors::LABEL,
+        CupertinoCheckbox::indeterminate(),
+        44.0,
+        true,
+        status,
+    );
+    let _ = spawn_item(
+        cx,
+        row,
+        theme,
+        "Disabled checked",
+        CupertinoColors::SECONDARY_LABEL,
+        CupertinoCheckbox::checked().disabled(),
+        44.0,
+        false,
+        status,
+    );
+    let _ = spawn_item(
+        cx,
+        row,
+        theme,
+        "Disabled unchecked",
+        CupertinoColors::SECONDARY_LABEL,
+        CupertinoCheckbox::unchecked().disabled(),
+        44.0,
+        false,
+        status,
+    );
     spawn_caption(
         cx,
         states,
@@ -138,7 +175,8 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         cx,
         row,
         theme,
-        "Purple fill",
+        "Purple fill (round)",
+        CupertinoColors::LABEL,
         CupertinoCheckbox::checked()
             .active_color(CupertinoColors::SYSTEM_PURPLE)
             .shape_radius(7.0),
@@ -150,7 +188,8 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         cx,
         row,
         theme,
-        "Purple outline",
+        "Purple outline (round)",
+        CupertinoColors::LABEL,
         CupertinoCheckbox::unchecked()
             .side_color(CupertinoColors::SYSTEM_PURPLE)
             .side_width(2.0)
@@ -164,6 +203,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         row,
         theme,
         "Orange check",
+        CupertinoColors::LABEL,
         CupertinoCheckbox::checked()
             .active_color(CupertinoColors::SYSTEM_ORANGE)
             .check_color(CupertinoColors::BLACK)
@@ -177,6 +217,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         row,
         theme,
         "Compact 24 dp",
+        CupertinoColors::LABEL,
         CupertinoCheckbox::unchecked(),
         24.0,
         true,

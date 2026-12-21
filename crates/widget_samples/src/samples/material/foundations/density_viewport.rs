@@ -94,69 +94,100 @@ fn populate_density_host(commands: &mut Commands, theme: &Md3Theme, host: Entity
         .selected(true)
         .spawn(commands, host, theme);
 
-    let footprint = commands
+    // Both specimen boxes follow the tap-target policy (not just density):
+    // a 32×24 spec enforced through `enforce_min_touch_target_with_density`
+    // stays 32×24 under ShrinkWrap and grows to the padded tap target under
+    // Padded. Labels live below the boxes so they never overflow them.
+    let mut spec = Md3LayoutSpec::default()
+        .with_width(Md3SizeMode::Fixed(32.0))
+        .with_height(Md3SizeMode::Fixed(24.0));
+    let _ = enforce_min_touch_target_with_density(&mut spec, density, tap);
+    let spec_dp = |mode: &Md3SizeMode, fallback: f32| match mode {
+        Md3SizeMode::Fixed(value) => *value,
+        _ => fallback,
+    };
+    let box_w = spec_dp(&spec.width, 32.0);
+    let box_h = spec_dp(&spec.height, 24.0);
+    let _ = (min_w, min_h);
+
+    let footprint_cell = commands
         .spawn((
             Node {
-                width: Val::Px(min_w.max(16.0)),
-                max_width: Val::Percent(100.0),
-                height: Val::Px(min_h.max(16.0)),
-                justify_content: JustifyContent::Center,
-                align_items: AlignItems::Center,
-                border_radius: BorderRadius::all(Val::Px(4.0)),
-                border: UiRect::all(Val::Px(1.0)),
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::FlexStart,
+                row_gap: Val::Px(4.0),
+                flex_shrink: 0.0,
                 ..default()
             },
-            BackgroundColor(scheme.secondary_container),
-            BorderColor::all(scheme.outline),
             ChildOf(host),
         ))
         .id();
     commands.spawn((
-        Text::new("32×24"),
+        Node {
+            width: Val::Px(box_w),
+            max_width: Val::Percent(100.0),
+            height: Val::Px(box_h),
+            border_radius: BorderRadius::all(Val::Px(4.0)),
+            border: UiRect::all(Val::Px(1.0)),
+            flex_shrink: 0.0,
+            ..default()
+        },
+        BackgroundColor(scheme.secondary_container),
+        BorderColor::all(scheme.outline),
+        ChildOf(footprint_cell),
+    ));
+    commands.spawn((
+        Text::new(format!("footprint {:.0}×{:.0} dp", box_w, box_h)),
         TextFont {
             font_size: FontSize::Px(theme.scaled_sp(10.0)),
             ..default()
         },
         TextColor(scheme.on_secondary_container),
-        ChildOf(footprint),
+        ChildOf(footprint_cell),
     ));
-    let target = commands
+    let target_cell = commands
         .spawn((
             Node {
-                width: Val::Px(density.tap_target_width_dp()),
-                max_width: Val::Percent(100.0),
-                height: Val::Px(density.tap_target_height_dp()),
-                justify_content: JustifyContent::Center,
-                align_items: AlignItems::Center,
-                border_radius: BorderRadius::all(Val::Px(8.0)),
-                border: UiRect::all(Val::Px(2.0)),
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::FlexStart,
+                row_gap: Val::Px(4.0),
+                flex_shrink: 0.0,
                 ..default()
             },
-            BackgroundColor(scheme.tertiary_container),
-            BorderColor::all(scheme.tertiary),
             ChildOf(host),
         ))
         .id();
-    let label = commands
-        .spawn((
-            Text::new(format!(
-                "tap {:.0} dp · {}",
-                density.tap_target_dp(),
-                if tap.is_shrink_wrap() {
-                    "shrink-wrap"
-                } else {
-                    "padded"
-                }
-            )),
-            TextFont {
-                font_size: FontSize::Px(theme.scaled_sp(10.0)),
-                ..default()
-            },
-            TextColor(scheme.on_tertiary_container),
-            ChildOf(target),
-        ))
-        .id();
-    let _ = label;
+    commands.spawn((
+        Node {
+            width: Val::Px(box_w),
+            max_width: Val::Percent(100.0),
+            height: Val::Px(box_h),
+            border_radius: BorderRadius::all(Val::Px(8.0)),
+            border: UiRect::all(Val::Px(2.0)),
+            flex_shrink: 0.0,
+            ..default()
+        },
+        BackgroundColor(scheme.tertiary_container),
+        BorderColor::all(scheme.tertiary),
+        ChildOf(target_cell),
+    ));
+    commands.spawn((
+        Text::new(format!(
+            "tap {:.0} dp · {}",
+            density.tap_target_dp(),
+            if tap.is_shrink_wrap() {
+                "shrink-wrap"
+            } else {
+                "padded"
+            }
+        )),
+        TextFont {
+            font_size: FontSize::Px(theme.scaled_sp(10.0)),
+            ..default()
+        },
+        TextColor(scheme.on_tertiary_container),
+        ChildOf(target_cell),
+    ));
 }
 
 fn rebuild_density_host(
@@ -319,6 +350,8 @@ struct BreakpointDemo {
     readout: Entity,
     raw_bar: Entity,
     effective_bar: Entity,
+    raw_label: Entity,
+    effective_label: Entity,
 }
 
 fn breakpoint_context(demo: &BreakpointDemo) -> Md3ViewportContext {
@@ -363,6 +396,16 @@ fn refresh_breakpoint_demo(
 ) {
     let context = breakpoint_context(demo);
     helpers::update_status(texts, demo.readout, breakpoint_summary(&context));
+    helpers::update_status(
+        texts,
+        demo.raw_label,
+        format!("raw {:.0} dp", context.width_dp),
+    );
+    helpers::update_status(
+        texts,
+        demo.effective_label,
+        format!("effective {:.0} dp", context.usable_width_dp()),
+    );
     let raw_px = (context.width_dp / 1800.0 * 300.0).clamp(4.0, 300.0);
     let effective_px = (context.usable_width_dp() / 1800.0 * 300.0).clamp(4.0, 300.0);
     if let Ok(mut node) = nodes.get_mut(demo.raw_bar) {
@@ -396,6 +439,7 @@ pub(super) fn spawn_breakpoints(cx: &mut SampleContext<'_, '_, '_>) {
     );
 
     let bars_section = helpers::section(cx, page, "Raw vs effective usable width");
+    let raw_label = helpers::spawn_text(cx, bars_section, "raw 850 dp", 11.0, scheme.on_surface);
     let raw_bar = cx
         .commands
         .spawn((
@@ -410,6 +454,13 @@ pub(super) fn spawn_breakpoints(cx: &mut SampleContext<'_, '_, '_>) {
             ChildOf(bars_section),
         ))
         .id();
+    let effective_label = helpers::spawn_text(
+        cx,
+        bars_section,
+        "effective 850 dp",
+        11.0,
+        scheme.on_surface,
+    );
     let effective_bar = cx
         .commands
         .spawn((
@@ -432,6 +483,8 @@ pub(super) fn spawn_breakpoints(cx: &mut SampleContext<'_, '_, '_>) {
         readout,
         raw_bar,
         effective_bar,
+        raw_label,
+        effective_label,
     };
 
     let controls = helpers::section(cx, page, "Simulated viewport controls");

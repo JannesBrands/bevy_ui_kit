@@ -1,12 +1,18 @@
 //! Md3Search sample (MD3-T03).
 
+use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::ecs::observer::On;
 use bevy::ecs::system::Query;
+use bevy::picking::Pickable;
 use bevy::prelude::*;
+use bevy::text::FontSize;
 use bevy_ui_material::components::text_inputs::{
     Md3Search, Md3SearchItem, Md3SearchState, Md3SearchStyle,
 };
 use bevy_ui_material::core::events::{Activate, Md3SearchViewClosed, Md3SearchViewOpened};
+use bevy_ui_material::{
+    Md3ButtonIcon, Md3IconId, Md3Theme, SemanticToken, ThemeTextColor, material_symbol_glyph,
+};
 
 use super::helpers;
 use crate::runtime::SampleContext;
@@ -20,6 +26,39 @@ fn component_suggestions() -> Vec<Md3SearchItem> {
         Md3SearchItem::new("Primary").with_group("Tokens"),
         Md3SearchItem::new("Surface").with_group("Tokens"),
     ]
+}
+
+/// Spawns the typical leading search affordance for a sample search bar
+/// (B25-10); the widget only renders the leading slot the host supplies.
+fn leading_search_icon(parent: &mut ChildSpawnerCommands<'_>, theme: &Md3Theme) -> Entity {
+    let scheme = theme.color_scheme();
+    let mut icon = parent.spawn((
+        Node {
+            width: Val::Px(24.0),
+            height: Val::Px(24.0),
+            justify_content: JustifyContent::Center,
+            align_items: AlignItems::Center,
+            flex_shrink: 0.0,
+            ..default()
+        },
+        Pickable::IGNORE,
+    ));
+    icon.with_children(|child| {
+        child.spawn((
+            Md3ButtonIcon {
+                icon: Md3IconId::Search,
+            },
+            Text::new(material_symbol_glyph(&Md3IconId::Search)),
+            TextFont {
+                font_size: FontSize::Px(24.0),
+                ..default()
+            },
+            TextColor(scheme.on_surface_variant),
+            ThemeTextColor::new(SemanticToken::OnSurfaceVariant),
+            Pickable::IGNORE,
+        ));
+    });
+    icon.id()
 }
 
 fn observe_search(
@@ -63,6 +102,7 @@ pub(super) fn spawn_search(cx: &mut SampleContext<'_, '_, '_>) {
     helpers::caption(cx, cell, "Contained · interactive search bar");
     let bar = helpers::spawn_widget(cx, cell, |parent, theme| {
         Md3Search::new()
+            .leading(Some(leading_search_icon(parent, theme)))
             .style(Md3SearchStyle::Contained)
             .placeholder("Search components")
             .clear_button(true)
@@ -78,6 +118,7 @@ pub(super) fn spawn_search(cx: &mut SampleContext<'_, '_, '_>) {
     helpers::caption(cx, cell, "Divided · prefilled query");
     let divided = helpers::spawn_widget(cx, cell, |parent, theme| {
         Md3Search::new()
+            .leading(Some(leading_search_icon(parent, theme)))
             .style(Md3SearchStyle::Divided)
             .placeholder("Search components")
             .query("card")
@@ -94,6 +135,7 @@ pub(super) fn spawn_search(cx: &mut SampleContext<'_, '_, '_>) {
     helpers::caption(cx, cell, "Disabled");
     let _ = helpers::spawn_widget(cx, cell, |parent, theme| {
         Md3Search::new()
+            .leading(Some(leading_search_icon(parent, theme)))
             .placeholder("Search unavailable")
             .disabled(true)
             .full_screen(false)
@@ -141,13 +183,16 @@ pub(super) fn spawn_search(cx: &mut SampleContext<'_, '_, '_>) {
     );
 
     let views = helpers::section(cx, page, "Pinned search views");
-    let stage = helpers::stage(cx, views, 220.0);
+    // The stage must contain caption + bar (56 dp) + the 190 dp panel:
+    // 24 dp padding/border + caption + gaps + 56 + 190 ≈ 294 dp (B25-09).
+    let stage = helpers::stage(cx, views, 310.0);
     let row = helpers::row(cx, stage);
 
     let cell = helpers::cell(cx, row, 47.0);
     helpers::caption(cx, cell, "Grouped suggestions");
     let grouped = helpers::spawn_widget(cx, cell, |parent, theme| {
         Md3Search::new()
+            .leading(Some(leading_search_icon(parent, theme)))
             .placeholder("Search components")
             .expanded(true)
             .full_screen(false)
@@ -162,6 +207,7 @@ pub(super) fn spawn_search(cx: &mut SampleContext<'_, '_, '_>) {
     helpers::caption(cx, cell, "Filtered suggestions for \"car\"");
     let filtered = helpers::spawn_widget(cx, cell, |parent, theme| {
         Md3Search::new()
+            .leading(Some(leading_search_icon(parent, theme)))
             .placeholder("Search components")
             .query("car")
             .expanded(true)

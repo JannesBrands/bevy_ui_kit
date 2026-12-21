@@ -301,7 +301,9 @@ fn clip_rrect_element(state: ClipRRectState) -> ClipRRect {
     };
     let mut clip = ClipRRect::new(CLIP_RRECT_RADII[state.radius])
         .clip_behavior(behavior)
-        .size_px(200.0, 120.0);
+        .size_px(200.0, 120.0)
+        .align_items(AlignItems::Center)
+        .justify_content(JustifyContent::Center);
     if state.clip && state.backdrop {
         clip = clip.backdrop_color(PANEL_LIGHT);
     }
@@ -431,6 +433,11 @@ pub(super) fn clipoval(cx: &mut SampleContext<'_, '_, '_>) {
     );
     let card = panel(cx, page, 760.0);
     heading(cx, card, "Oval clipping");
+    caption(
+        cx,
+        card,
+        "Note: the rectangular scissor clips this oval to a rectangle, so the corners remain square (documented Bevy limitation).",
+    );
     let slot = Column::new()
         .fluid_w(360.0)
         .h_px(230.0)
@@ -443,6 +450,8 @@ pub(super) fn clipoval(cx: &mut SampleContext<'_, '_, '_>) {
     let oval = ClipOval::new()
         .clip_behavior(UiClipBehavior::HardEdge)
         .size_px(CLIP_OVAL_SHAPES[1].0, CLIP_OVAL_SHAPES[1].1)
+        .align_items(AlignItems::Center)
+        .justify_content(JustifyContent::Center)
         .bg(Color::srgb(0.10, 0.12, 0.17))
         .spawn_into(cx.commands, Some(slot));
     let child = Container::new()
@@ -589,18 +598,31 @@ pub(super) fn backdrop_filter(cx: &mut SampleContext<'_, '_, '_>) {
         .size_full()
         .spacing(0.0)
         .spawn_into(cx.commands, Some(stage));
-    for color in [
+    for (index, color) in [
         ACCENT,
         ACCENT2,
         ACCENT3,
         ACCENT4,
         Color::srgb(0.82, 0.36, 0.65),
-    ] {
-        Container::new()
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut stripe = Container::new()
+            .width(Val::Percent(20.0))
             .h_full()
             .flex_grow(1.0)
-            .bg(color)
-            .spawn_into(cx.commands, Some(stripes));
+            .bg(color);
+        // Only the outer corners honour the stage rounding (14 px).
+        if index == 0 {
+            stripe.style_mut().border_radius.top_left = Val::Px(14.0).into();
+            stripe.style_mut().border_radius.bottom_left = Val::Px(14.0).into();
+        }
+        if index == 4 {
+            stripe.style_mut().border_radius.top_right = Val::Px(14.0).into();
+            stripe.style_mut().border_radius.bottom_right = Val::Px(14.0).into();
+        }
+        stripe.spawn_into(cx.commands, Some(stripes));
     }
     let surface = Positioned::new()
         .left(Val::Percent(20.0))
@@ -616,7 +638,7 @@ pub(super) fn backdrop_filter(cx: &mut SampleContext<'_, '_, '_>) {
             UiText::new("UiBackdropFilter surface (translucent fallback)")
                 .size(15.0)
                 .color(TEXT)
-                .w_full(),
+                .align(UiTextAlign::Center),
         )
         .spawn_into(cx.commands, Some(stage));
     let state = BackdropState {

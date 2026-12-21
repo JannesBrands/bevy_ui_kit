@@ -692,7 +692,7 @@ pub(super) fn spawn_time_mode_toggle(
             .entity(button)
             .insert((InteractionDisabled, Md3Disabled));
     }
-    let _ = spawn_picker_text(
+    let glyph_entity = spawn_picker_text(
         commands,
         button,
         theme,
@@ -706,6 +706,13 @@ pub(super) fn spawn_time_mode_toggle(
             .unwrap_or(SemanticToken::OnSurfaceVariant),
         TypeScaleToken::TitleLarge,
     );
+    // B22: the glyph is a Material Symbols icon; carry the button
+    // icon marker so the icon-font override applies (the date
+    // picker's header icons do the same). The visuals sync keeps
+    // the marker in step with the mode.
+    commands
+        .entity(glyph_entity)
+        .insert(crate::core::assets::Md3ButtonIcon { icon: icon.clone() });
     if !state.disabled {
         commands.entity(button).observe(on_time_mode_toggled);
     }

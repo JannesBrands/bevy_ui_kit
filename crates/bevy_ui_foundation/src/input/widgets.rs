@@ -723,12 +723,20 @@ impl InkWell {
     /// Creates an ink well with the default 48 dp minimum touch target,
     /// [`HitTestBehavior::Opaque`] hit testing (Flutter's `InkResponse`), and
     /// hover/pressed state tracking.
+    ///
+    /// As a button-like activation surface it also spawns as a sequential
+    /// tab stop carrying Button semantics, so keyboard and assistive
+    /// technology users can reach and activate it without host wiring.
+    /// Owners that know the visible label overwrite the semantics after
+    /// spawning (see the sample `button()` helpers).
     #[must_use]
     pub fn new() -> Self {
         let mut surface = ActivationSurface::new();
         surface.set_min_size(MIN_TOUCH_TARGET_DP);
         surface.track_interaction = true;
         surface.set_hit_test_behavior(HitTestBehavior::Opaque);
+        surface.set_tab_stop(true);
+        surface.set_button_semantics(true);
         Self { surface }
     }
 

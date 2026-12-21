@@ -103,22 +103,24 @@ pub(super) fn spawn_common_button(cx: &mut SampleContext<'_, '_, '_>) {
 
     let toggles = helpers::section(cx, page, "Toggle and disabled states");
     let row = helpers::row(cx, toggles);
-    for (label, selected) in [("Star on", true), ("Star off", false)] {
+    for (label, selected, width) in [("Star on", true, 140.0), ("Star off", false, 148.0)] {
         let button = Md3CommonButton::new(label)
             .variant(Md3ButtonVariant::Outlined)
             .icon(Md3IconId::Star)
             .toggle(selected)
+            .minimum_width_dp(width)
             .minimum_height_dp(Md3ButtonSize::Baseline.hit_target_dp())
             .spawn(cx.commands, row, cx.md3_theme);
         helpers::observe_toggled(cx, button, status, label);
     }
-    for (label, variant) in [
-        ("Disabled filled", Md3ButtonVariant::Filled),
-        ("Disabled outlined", Md3ButtonVariant::Outlined),
+    for (label, variant, width) in [
+        ("Disabled filled", Md3ButtonVariant::Filled, 164.0),
+        ("Disabled outlined", Md3ButtonVariant::Outlined, 172.0),
     ] {
         let _button = Md3CommonButton::new(label)
             .variant(variant)
             .disabled(true)
+            .minimum_width_dp(width)
             .minimum_height_dp(Md3ButtonSize::Baseline.hit_target_dp())
             .spawn(cx.commands, row, cx.md3_theme);
     }

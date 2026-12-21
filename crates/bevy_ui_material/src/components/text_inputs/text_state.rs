@@ -112,6 +112,12 @@ pub struct Md3TextFieldState {
     pub label: String,
     /// Placeholder shown while the field is empty.
     pub placeholder: String,
+    /// Whether the placeholder stays visible while the field is empty
+    /// even before the label floats (crate-internal dropdown-menu
+    /// hint contract, B5/B10): Flutter's `DropdownMenu.hintText`
+    /// paints at rest, unlike a plain text field's hint, which only
+    /// shows once the inline label has floated away.
+    pub hint_always_visible: bool,
     /// Helper text shown below the field.
     pub supporting_text: String,
     /// Validation message; any non-empty value puts the field into its error
@@ -333,6 +339,7 @@ impl PartialEq for Md3TextFieldState {
             && self.selection == other.selection
             && self.label == other.label
             && self.placeholder == other.placeholder
+            && self.hint_always_visible == other.hint_always_visible
             && self.supporting_text == other.supporting_text
             && self.error_text == other.error_text
             && self.error_decoration == other.error_decoration
@@ -397,6 +404,7 @@ impl Md3TextFieldState {
             selection: None,
             label: String::new(),
             placeholder: String::new(),
+            hint_always_visible: false,
             supporting_text: String::new(),
             error_text: String::new(),
             error_decoration: false,

@@ -238,12 +238,14 @@ fn checkbox_paint_tables_by_state_and_appearance() {
     assert_eq!(width, Val::Px(0.0));
     let _ = border;
     // Disabled checked: white at 50 % fill, disabled border.
+    // Audit B4 deviation: alpha 64/255 instead of Flutter's 13/255 so
+    // the border stays visible (>= 1.5 contrast) on a white card.
     let (fill, border, _) = binding(&app, disabled_checked);
     assert_eq!(fill.color, bevy::color::Color::srgba(1.0, 1.0, 1.0, 0.5));
-    assert_eq!(border.color, bevy::color::Color::srgba_u8(0, 0, 0, 13));
+    assert_eq!(border.color, bevy::color::Color::srgba_u8(0, 0, 0, 64));
     // Disabled unchecked: same disabled border table.
     let (_fill, border, width) = binding(&app, disabled_unchecked);
-    assert_eq!(border.color, bevy::color::Color::srgba_u8(0, 0, 0, 13));
+    assert_eq!(border.color, bevy::color::Color::srgba_u8(0, 0, 0, 64));
     assert_eq!(width, Val::Px(1.0));
 }
 

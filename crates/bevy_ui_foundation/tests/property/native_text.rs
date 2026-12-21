@@ -222,7 +222,18 @@ proptest! {
         };
 
         let output = obscured_value_after_pull(&raw, &synced, &native, caret);
-        prop_assert_eq!(grapheme_count(&output), raw_count.saturating_sub(deleted), "raw={:?}, synced_len={}, native_len={}, caret={}", raw, synced_len, native_len, caret);
+        // A pure deletion removes `deleted` graphemes, but deleting between
+        // CR and LF can merge the neighbours into one CRLF cluster, so the
+        // output's grapheme count is bounded by (not always equal to) the
+        // remaining raw count. The exact string check below pins the edit.
+        prop_assert!(
+            grapheme_count(&output) <= raw_count.saturating_sub(deleted),
+            "raw={:?}, synced_len={}, native_len={}, caret={}",
+            raw,
+            synced_len,
+            native_len,
+            caret
+        );
         prop_assert_eq!(output.as_str(), expected.as_str(), "raw={:?}, synced_len={}, native_len={}, caret={}", raw, synced_len, native_len, caret);
     }
 }

@@ -1,4 +1,4 @@
-use super::common::{component, find_text, settle, spawn_ui, test_app};
+use super::common::{component, find_text, settle, spawn_ui, test_app, text_field_container};
 
 use super::{EPSILON, focus};
 
@@ -101,7 +101,8 @@ fn disabled_field_uses_disabled_colors() {
     });
     settle(&mut app);
 
-    let fill = component::<BackgroundColor>(&app, field).0;
+    // B25-01: the fill paints on the decorated container child.
+    let fill = component::<BackgroundColor>(&app, text_field_container(&app, field)).0;
     assert!((fill.alpha() - 0.04).abs() < EPSILON, "fill alpha");
     assert_eq!(
         fill.to_srgba().red,
@@ -241,13 +242,14 @@ fn field_rows_match_the_flutter_floating_label_layout() {
         FlexDirection::Row
     );
 
-    // WP-4/T2: Flutter M3 padding tables per variant.
+    // WP-4/T2: Flutter M3 padding tables per variant (on the
+    // decorated container children, B25-01).
     assert_eq!(
-        component::<Node>(&app, outlined).padding,
+        component::<Node>(&app, text_field_container(&app, outlined)).padding,
         UiRect::new(Val::Px(12.0), Val::Px(12.0), Val::Px(20.0), Val::Px(12.0))
     );
     assert_eq!(
-        component::<Node>(&app, filled).padding,
+        component::<Node>(&app, text_field_container(&app, filled)).padding,
         UiRect::new(Val::Px(12.0), Val::Px(12.0), Val::Px(8.0), Val::Px(8.0))
     );
 }

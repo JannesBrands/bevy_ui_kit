@@ -37,7 +37,7 @@ pub(super) fn spawn_text_field(cx: &mut SampleContext<'_, '_, '_>) {
     helpers::observe_text_events(cx, price, status, "Filled price");
 
     let cell = helpers::cell(cx, row, 30.0);
-    helpers::caption(cx, cell, "Outlined · placeholder and supporting text");
+    helpers::caption(cx, cell, "Outlined · placeholder reveals on focus");
     let email = helpers::spawn_widget(cx, cell, |parent, theme| {
         Md3TextField::new("Email")
             .variant(Md3TextFieldVariant::Outlined)

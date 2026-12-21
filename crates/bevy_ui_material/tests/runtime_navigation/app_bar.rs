@@ -222,7 +222,8 @@ fn search_app_bar_embeds_a_focusable_search_field() {
             .get::<Node>()
             .expect("search app bar node")
             .min_height,
-        Val::Px(56.0)
+        Val::Px(128.0),
+        "the search app bar reserves the stacked title + search-field height"
     );
 
     // The embedded field is a first-class focus stop: `TabIndex`, a native

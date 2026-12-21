@@ -2,7 +2,7 @@
 //! layout widths without an authored width and `TextScale` intrinsic
 //! bases, plus CUP-61 continuous same-segment drags preserving the
 //! thumb spring velocity.
-
+#![allow(clippy::suboptimal_flops)]
 #![allow(clippy::module_name_repetitions)]
 
 use bevy::app::App;
@@ -50,9 +50,10 @@ fn classic_text_scale_updates_intrinsic_flex_basis() {
         .text
         .font_size;
     // Flutter `_calculateChildSize`: widest intrinsic label width
-    // ("Three" = 5 characters at the ambient 17 pt font), scaled with
-    // the effective text scale.
-    let base_basis = 5.0 * base_font_size * 0.55;
+    // ("Three" = 5 characters at the ambient 17 pt font) plus the
+    // audit fix's 8 dp inset on each side, scaled with the effective
+    // text scale.
+    let base_basis = 5.0 * base_font_size * 0.55 + 16.0;
     for value in 0..3 {
         let segment = child_with(&app, control, CupertinoControlPart::Segment(value));
         let Val::Px(basis) = node(&app, segment).flex_basis else {
@@ -66,7 +67,7 @@ fn classic_text_scale_updates_intrinsic_flex_basis() {
         .text_scale = 2.0;
     app.update();
     let scaled_font = base_font_size * 2.0;
-    let scaled_basis = 5.0 * scaled_font * 0.55;
+    let scaled_basis = 5.0 * scaled_font * 0.55 + 16.0;
     for value in 0..3 {
         let segment = child_with(&app, control, CupertinoControlPart::Segment(value));
         let Val::Px(basis) = node(&app, segment).flex_basis else {

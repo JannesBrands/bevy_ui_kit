@@ -43,7 +43,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     spawn_caption(
         cx,
         live_card,
-        "The row provides the prefix, end-aligned child slot, and helper line; a borderless CupertinoTextField is spawned into the slot with child_min_height 34 dp. Type an invalid email and watch the helper swap to a destructive-red error, then fix it to restore the helper.",
+        "The row provides the prefix, end-aligned child slot, and helper line; a borderless CupertinoTextField is spawned into the slot with child_min_height 34 dp. The field flexes to fill the slot, so its text stays start-aligned inside the field (only the slot itself is end-aligned). Type an invalid email and watch the helper swap to a destructive-red error, then fix it to restore the helper.",
     );
     let mut live_field = Entity::PLACEHOLDER;
     let _live_row = CupertinoFormRow::new("")

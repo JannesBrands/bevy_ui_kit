@@ -45,9 +45,13 @@ fn release_modifier(app: &mut App, key: KeyCode) {
         .release(key);
 }
 
-/// Spawns a long multiline field in a 200px parent with a real font
-/// and settles the layout so the value block is genuinely shaped.
+/// Spawns a long multiline field in a `width_px` parent with a real
+/// font and settles the layout so the value block is genuinely shaped.
 fn shaped_field(app: &mut App, max_lines: usize, value: &str) -> Entity {
+    shaped_field_with_width(app, max_lines, value, 200.0)
+}
+
+fn shaped_field_with_width(app: &mut App, max_lines: usize, value: &str, width_px: f32) -> Entity {
     let font = app
         .world_mut()
         .resource_mut::<bevy::asset::Assets<bevy::text::Font>>()
@@ -59,7 +63,7 @@ fn shaped_field(app: &mut App, max_lines: usize, value: &str) -> Entity {
         let mut commands = app.world_mut().commands();
         let parent = commands
             .spawn(Node {
-                width: Val::Px(200.0),
+                width: Val::Px(width_px),
                 ..Node::default()
             })
             .id();
@@ -80,7 +84,7 @@ fn shaped_field(app: &mut App, max_lines: usize, value: &str) -> Entity {
         .entity_mut(field)
         .get_mut::<Node>()
         .expect("field node")
-        .width = Val::Px(200.0);
+        .width = Val::Px(width_px);
     let value_entity = marked::<Md3TextFieldValueText>(app, field);
     let mut text_font = app
         .world()
@@ -119,7 +123,12 @@ fn set_cursor_byte(app: &mut App, field: Entity, byte: usize) {
 #[test]
 fn arrow_down_up_and_page_move_between_visual_lines() {
     let mut app = test_app_with_ui();
-    let field = shaped_field(&mut app, 4, LONG_VALUE);
+    // B25 placeholder fix: at 200px the scroll viewport is now the
+    // correct 176px (200 - 24px padding) instead of 172px, which
+    // wraps LONG_VALUE into fewer lines. Narrowing the fixture by
+    // the same 4px restores the previous 172px viewport and the
+    // multi-line wrap this test navigates.
+    let field = shaped_field_with_width(&mut app, 4, LONG_VALUE, 196.0);
     focus(&mut app, field, FocusCause::Navigated);
     settle(&mut app);
     let (metrics, page_rows) = metrics_of(&app, field);
@@ -185,7 +194,10 @@ fn alt_arrows_and_line_deletes_use_visual_line_boundaries() {
     // Alt+Backspace/Delete delete to that visual boundary, not the
     // paragraph boundary.
     let mut app = test_app_with_ui();
-    let field = shaped_field(&mut app, 4, LONG_VALUE);
+    // 196px fixture: restores the pre-fix 172px viewport (see
+    // arrow_down_up_and_page_move_between_visual_lines) so line 1
+    // stays a middle visual line of LONG_VALUE.
+    let field = shaped_field_with_width(&mut app, 4, LONG_VALUE, 196.0);
     focus(&mut app, field, FocusCause::Navigated);
     settle(&mut app);
     let (metrics, _rows) = metrics_of(&app, field);
@@ -255,7 +267,7 @@ fn alt_arrows_and_line_deletes_use_visual_line_boundaries() {
     // Alt+Delete (fresh field, pre-delete metrics) deletes only
     // forward to the visual line end.
     let mut app = test_app_with_ui();
-    let field = shaped_field(&mut app, 4, LONG_VALUE);
+    let field = shaped_field_with_width(&mut app, 4, LONG_VALUE, 196.0);
     focus(&mut app, field, FocusCause::Navigated);
     settle(&mut app);
     let (metrics, _rows) = metrics_of(&app, field);

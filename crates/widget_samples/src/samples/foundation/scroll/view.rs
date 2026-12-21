@@ -5,6 +5,7 @@
 use bevy::ecs::message::{MessageReader, MessageWriter};
 use bevy::ecs::observer::On;
 use bevy::ecs::schedule::Schedules;
+use bevy::ecs::system::ParamSet;
 use bevy::prelude::*;
 use bevy::ui::AlignItems;
 use bevy_ui_foundation::EasingCurve;
@@ -311,8 +312,12 @@ struct NotificationTally {
 fn notification_readout_system(
     mut reader: MessageReader<ScrollNotification>,
     mut tally: Local<NotificationTally>,
-    mut events: Query<&mut Text, With<NotificationEventLabel>>,
-    mut metrics: Query<&mut Text, With<NotificationMetricsLabel>>,
+    // Both label queries mutate `Text`; the `With` markers alone do not
+    // prove disjointness to Bevy, so the queries share a `ParamSet`.
+    mut labels: ParamSet<(
+        Query<&mut Text, With<NotificationEventLabel>>,
+        Query<&mut Text, With<NotificationMetricsLabel>>,
+    )>,
     states: Query<&ScrollViewState, With<NotificationSource>>,
 ) {
     for notification in reader.read() {
@@ -351,7 +356,7 @@ fn notification_readout_system(
             notification.depth()
         );
     }
-    for mut text in &mut events {
+    for mut text in labels.p0() {
         let last = if tally.last.is_empty() {
             "none"
         } else {
@@ -369,7 +374,7 @@ fn notification_readout_system(
     }
     for state in &states {
         let max = state.finite_max_offset().y;
-        for mut text in &mut metrics {
+        for mut text in labels.p1() {
             text.0 = format!(
                 "Metrics: pixels {:.0} px · range 0..={:.0} px · viewport {:.0} × {:.0} px · axis {:?}",
                 state.offset.y,

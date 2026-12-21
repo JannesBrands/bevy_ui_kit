@@ -2,21 +2,27 @@
 
 use bevy::ecs::schedule::Schedules;
 use bevy::ecs::world::World;
+use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::prelude::*;
-use bevy::ui::PositionType;
+use bevy::ui::auto_directional_navigation::AutoDirectionalNavigation;
+use bevy::ui::{InteractionDisabled, PositionType};
 use bevy_ui_cupertino::{
     CupertinoActivated, CupertinoBackRequested, CupertinoBackSwipe, CupertinoBgColor,
-    CupertinoButton, CupertinoButtonSize, CupertinoColors, CupertinoNavBarLeadingKind,
+    CupertinoButton, CupertinoButtonSize, CupertinoColors, CupertinoFocusHalo,
+    CupertinoFocusHaloColor, CupertinoFocusHaloExactColor, CupertinoNavBarLeadingKind,
     CupertinoNavigationBar, CupertinoPageScaffold, CupertinoPageTransition, CupertinoSwitchChanged,
-    CupertinoThemeData, observe_cupertino_page_transition, spawn_cupertino_page_edge_shadow,
+    CupertinoTextColor, CupertinoThemeData, observe_cupertino_page_transition,
+    spawn_cupertino_page_edge_shadow,
 };
+use bevy_ui_foundation::SemanticsProperties;
 
 use crate::runtime::SampleContext;
 use crate::ui::cupertino_page;
 
 use super::common::{
-    SampleStatus, ensure_icon_font, spawn_caption, spawn_caption_raw, spawn_card, spawn_row,
-    spawn_stage, spawn_status_panel, spawn_text, spawn_text_raw, spawn_text_weighted, spawn_toggle,
+    SampleStatus, center_text, center_text_commands, ensure_icon_font, spawn_caption,
+    spawn_caption_raw, spawn_card, spawn_row, spawn_stage, spawn_status_panel, spawn_text,
+    spawn_text_raw, spawn_text_weighted, spawn_toggle,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -40,6 +46,8 @@ struct TransitionStage {
     incoming: Option<Entity>,
     mode: TransitionMode,
     closing: bool,
+    push: Option<Entity>,
+    pop: Option<Entity>,
 }
 
 #[derive(Component)]
@@ -76,6 +84,8 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         incoming: None,
         mode: TransitionMode::Slide,
         closing: false,
+        push: None,
+        pop: None,
     });
 
     let controls = spawn_card(cx, page);
@@ -108,8 +118,16 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.entity(push).observe(on_push_page);
     let pop = CupertinoButton::tinted("Pop page")
         .size(CupertinoButtonSize::Small)
+        .disabled(true)
         .spawn(cx.commands, row, cx.cupertino_theme);
     cx.commands.entity(pop).observe(on_pop_page);
+    cx.commands
+        .entity(stage)
+        .entry::<TransitionStage>()
+        .and_modify(move |mut stage| {
+            stage.push = Some(push);
+            stage.pop = Some(pop);
+        });
 
     spawn_status_panel(
         cx,
@@ -159,11 +177,12 @@ fn spawn_base_page(cx: &mut SampleContext<'_, '_, '_>, stage: Entity) -> Entity 
         ))
         .id();
     spawn_text_weighted(cx, base, "Root page", 20.0, 600, CupertinoColors::LABEL);
-    spawn_caption(
+    let caption = spawn_caption(
         cx,
         base,
         "Outgoing page · parallaxes to -1/3 in slide mode and stays still for fullscreen dialogs.",
     );
+    center_text(cx, caption);
     base
 }
 
@@ -236,12 +255,13 @@ fn spawn_incoming_page(
         600,
         CupertinoColors::LABEL,
     );
-    let _ = spawn_caption_raw(
+    let caption = spawn_caption_raw(
         commands,
         content,
         theme,
         "Incoming page · drag right from the preview's left edge to scrub the back-swipe, or use the navigation bar Back/Cancel button.",
     );
+    center_text_commands(commands, caption);
     let bar = if mode == TransitionMode::Dialog {
         CupertinoNavigationBar::new(title).leading_kind(CupertinoNavBarLeadingKind::Cancel)
     } else {
@@ -252,6 +272,96 @@ fn spawn_incoming_page(
         .child(content)
         .spawn(commands, page, theme);
     page
+}
+
+/// Queues a live disabled-state sync for a Push/Pop button.
+///
+/// Mutating `CupertinoButton.disabled` alone gates the shared
+/// press/activation observers, but no shared runtime system
+/// re-projects a runtime mutation onto semantics, interaction
+/// gating, focus stops, or colour bindings (`button_sync` only
+/// re-derives colours on its gated full pass). Mirror the spawn-time
+/// projection here so the visible and announced state tracks the
+/// presented page immediately; the spec flag stays the source the
+/// gated pass re-derives from. Focus-halo/directional-navigation
+/// re-stamping follows the spawn projection; the shared runtime
+/// sync for mutated `disabled` remains the proper long-term home.
+fn queue_set_button_disabled(commands: &mut Commands, entity: Entity, disabled: bool) {
+    commands.queue(move |world: &mut World| {
+        let spec = {
+            let Some(mut button) = world.get_mut::<CupertinoButton>(entity) else {
+                return;
+            };
+            button.disabled = disabled;
+            button.clone()
+        };
+        let theme = world.get_resource::<CupertinoThemeData>().cloned();
+
+        if let Some(mut props) = world.get_mut::<SemanticsProperties>(entity) {
+            props.disabled = disabled.then_some(true);
+        }
+
+        if disabled {
+            world.entity_mut(entity).insert(InteractionDisabled);
+            world.entity_mut(entity).remove::<(
+                TabIndex,
+                CupertinoFocusHalo,
+                CupertinoFocusHaloColor,
+                CupertinoFocusHaloExactColor,
+                AutoDirectionalNavigation,
+            )>();
+        } else {
+            world.entity_mut(entity).remove::<InteractionDisabled>();
+            let basis = theme
+                .as_ref()
+                .and_then(|theme| spec.resolved_background(theme))
+                .unwrap_or(CupertinoColors::ACTIVE_BLUE);
+            world.entity_mut(entity).insert((
+                TabIndex(0),
+                CupertinoFocusHalo,
+                AutoDirectionalNavigation::default(),
+                CupertinoFocusHaloColor(basis),
+            ));
+            if let Some(color) = spec.focus_color {
+                world
+                    .entity_mut(entity)
+                    .insert(CupertinoFocusHaloExactColor(color));
+            }
+        }
+
+        let Some(theme) = &theme else {
+            return;
+        };
+        match spec.resolved_background(theme) {
+            Some(background) => {
+                world.entity_mut(entity).insert((
+                    CupertinoBgColor(background),
+                    BackgroundColor(theme.resolved_color(&background)),
+                ));
+            }
+            None => {
+                world
+                    .entity_mut(entity)
+                    .remove::<(CupertinoBgColor, BackgroundColor)>();
+            }
+        }
+        let foreground = spec.resolved_foreground(theme);
+        let children: Vec<Entity> = world
+            .get::<Children>(entity)
+            .map_or_else(Vec::new, |children| children.iter().collect());
+        for child in children {
+            let bound = {
+                let Some(mut binding) = world.get_mut::<CupertinoTextColor>(child) else {
+                    continue;
+                };
+                binding.0 = foreground;
+                true
+            };
+            if bound && let Some(mut color) = world.get_mut::<TextColor>(child) {
+                color.0 = theme.resolved_color(&foreground);
+            }
+        }
+    });
 }
 
 fn pop_presented(
@@ -265,9 +375,16 @@ fn pop_presented(
             && !stage.closing
         {
             stage.closing = true;
+            let (push, pop) = (stage.push, stage.pop);
             commands.entity(page).insert(TransitionClosing);
             if let Ok(mut transition) = transitions.get_mut(page) {
                 transition.dismiss();
+            }
+            if let Some(entity) = push {
+                queue_set_button_disabled(commands, entity, true);
+            }
+            if let Some(entity) = pop {
+                queue_set_button_disabled(commands, entity, true);
             }
             popped = true;
         }
@@ -295,7 +412,14 @@ fn on_push_page(
     let page = spawn_incoming_page(&mut commands, &theme, stage_entity, stage.base, stage.mode);
     stage.incoming = Some(page);
     stage.closing = false;
+    let (push, pop) = (stage.push, stage.pop);
     let mode = stage.mode.label();
+    if let Some(entity) = push {
+        queue_set_button_disabled(&mut commands, entity, true);
+    }
+    if let Some(entity) = pop {
+        queue_set_button_disabled(&mut commands, entity, false);
+    }
     for (mut status, mut text) in &mut statuses {
         status.record(format!("Pushed {mode} page route"));
         text.0 = status.render();
@@ -355,13 +479,23 @@ fn on_transition_back_swipe(
         return;
     };
     let mut marked = false;
+    let mut buttons = (None, None);
     if let Ok(mut stage) = stages.get_mut(link.stage)
         && !stage.closing
         && stage.incoming == Some(swipe.entity)
     {
         stage.closing = true;
+        buttons = (stage.push, stage.pop);
         commands.entity(swipe.entity).insert(TransitionClosing);
         marked = true;
+    }
+    if marked {
+        if let Some(entity) = buttons.0 {
+            queue_set_button_disabled(&mut commands, entity, true);
+        }
+        if let Some(entity) = buttons.1 {
+            queue_set_button_disabled(&mut commands, entity, true);
+        }
     }
     if marked {
         for (mut status, mut text) in &mut statuses {
@@ -418,6 +552,13 @@ fn finish_transition_pop_system(
             if stage.incoming == Some(page) {
                 stage.incoming = None;
                 stage.closing = false;
+                let (push, pop) = (stage.push, stage.pop);
+                if let Some(entity) = push {
+                    queue_set_button_disabled(&mut commands, entity, false);
+                }
+                if let Some(entity) = pop {
+                    queue_set_button_disabled(&mut commands, entity, true);
+                }
             }
         }
         for (mut status, mut text) in &mut statuses {

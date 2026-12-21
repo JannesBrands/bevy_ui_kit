@@ -113,7 +113,7 @@ pub(super) fn easing_curve_curved_animation(cx: &mut SampleContext<'_, '_, '_>) 
     let page = crate::ui::foundation_page(
         cx,
         "EasingCurve & CurvedAnimation",
-        "Cycle standard and bounce/elastic curves, and compare them with a controller-bound CurvedAnimation handle.",
+        "Cycle standard and bounce/elastic curves, and compare them with a controller-bound CurvedAnimation handle. That handle is static in this sample: its controller is never started and no host stepper is registered, so the green tile stays at its initial 0.80 scale (batch 13, FND-M25).",
     );
     let card = panel(cx, page, 780.0);
     heading(cx, card, "Curve easing + curved handle");
@@ -142,9 +142,9 @@ pub(super) fn easing_curve_curved_animation(cx: &mut SampleContext<'_, '_, '_>) 
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
         .child(
-            UiText::new("CurvedAnimation")
+            UiText::new("CurvedAnimation\n(static · 0.80)")
                 .size(12.0)
-                .color(Color::WHITE),
+                .color(ON_ACCENT),
         )
         .spawn_into(cx.commands, Some(row));
     cx.commands
@@ -157,11 +157,18 @@ pub(super) fn easing_curve_curved_animation(cx: &mut SampleContext<'_, '_, '_>) 
         .bg(ACCENT)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(UiText::new("AnimatedScale").size(12.0).color(Color::WHITE))
+        .child(UiText::new("AnimatedScale").size(12.0).color(ON_ACCENT))
         .spawn_into(cx.commands, Some(row));
     let controls = wrap_row(cx, card);
     let curves = demo_curves();
-    let label = status(cx, card, curve_summary(curves[3].0, curves[3].1, 1.0));
+    let label = status(
+        cx,
+        card,
+        format!(
+            "{} · curved handle static at 0.80",
+            curve_summary(curves[3].0, curves[3].1, 1.0)
+        ),
+    );
     cx.commands.entity(card).insert((Step(3), Toggle(false)));
     on_complete(cx, widget, label, "Curve scale transition complete");
 
@@ -217,7 +224,7 @@ pub(super) fn easing_curve_curved_animation(cx: &mut SampleContext<'_, '_, '_>) 
     caption(
         cx,
         card,
-        "The curved handle feeds ScaleTransition; smooth host-synced playback requires register_animation_value_system::<f32>.",
+        "The curved handle feeds ScaleTransition; smooth host-synced playback requires register_animation_value_system::<f32>. Without a stepper it stays at its initial 0.80 scale, as labelled.",
     );
 }
 
@@ -257,7 +264,7 @@ pub(super) fn springs_simulations(cx: &mut SampleContext<'_, '_, '_>) {
         .bg(ACCENT3)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(UiText::new("Spring").size(14.0).color(Color::WHITE))
+        .child(UiText::new("Spring").size(14.0).color(ON_ACCENT))
         .spawn_into(cx.commands, Some(preview));
     let controls = wrap_row(cx, card);
     let label = status(
@@ -360,8 +367,11 @@ pub(super) fn springs_simulations(cx: &mut SampleContext<'_, '_, '_>) {
                 return;
             };
             let samples = [0.05_f32, 0.10, 0.20, 0.40, 0.80];
+            // Show the current sample, then advance (batch 13,
+            // FND-M26): incrementing first skipped t=0.05 on the
+            // first click.
+            let t = samples[probe.0 % samples.len()];
             probe.0 = (probe.0 + 1) % samples.len();
-            let t = samples[probe.0];
             let (desc, _) = demo_spring(step.0);
             let simulation = SpringSimulation::new(desc, 0.0, 1.0, 0.0)
                 .with_tolerance(Tolerance::new(0.001, 0.01));
@@ -409,7 +419,7 @@ pub(super) fn ui_motion_config_reduced_motion(cx: &mut SampleContext<'_, '_, '_>
         .bg(ACCENT)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(UiText::new("Timed").size(13.0).color(Color::WHITE))
+        .child(UiText::new("Timed").size(13.0).color(ON_ACCENT))
         .spawn_into(cx.commands, Some(row));
     let spring_box =
         AnimatedBox::new_spring(SpringDescription::with_damping_ratio(1.0, 300.0, 0.35))
@@ -418,7 +428,7 @@ pub(super) fn ui_motion_config_reduced_motion(cx: &mut SampleContext<'_, '_, '_>
             .bg(ACCENT2)
             .align_items(AlignItems::Center)
             .justify_content(JustifyContent::Center)
-            .child(UiText::new("Spring").size(13.0).color(Color::WHITE))
+            .child(UiText::new("Spring").size(13.0).color(ON_ACCENT))
             .spawn_into(cx.commands, Some(row));
     let controls = wrap_row(cx, card);
     let initial_mode = if initial_reduced { 1 } else { 0 };
@@ -514,7 +524,7 @@ pub(super) fn animated_transform_state(cx: &mut SampleContext<'_, '_, '_>) {
         .bg(ACCENT4)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(UiText::new("Transform").size(14.0).color(Color::WHITE))
+        .child(UiText::new("Transform").size(14.0).color(ON_ACCENT))
         .spawn_into(cx.commands, Some(preview));
     let mut transform_state = AnimatedTransformState::default();
     transform_state.set_target_scale(1.0);

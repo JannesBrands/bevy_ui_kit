@@ -186,6 +186,11 @@ fn on_policy_switch(
     mut status: Query<&mut Text, With<FocusPolicyStatus>>,
 ) {
     policy.pointer_focus = !changed.value;
+    // Persistent suppression (CUP-F06): while the switch is off, Tab
+    // traversal must not resurrect halos — the shared clear system
+    // would otherwise clear `pointer_focus` as soon as
+    // `InputFocusVisible` flips back on.
+    policy.suppressed = !changed.value;
     if let Some(visible) = focus_visible.as_deref_mut() {
         visible.0 = changed.value;
     }

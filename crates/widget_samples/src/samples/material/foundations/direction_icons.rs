@@ -5,7 +5,7 @@ use bevy::color::Alpha;
 use bevy::ecs::observer::On;
 use bevy::ecs::system::Query;
 use bevy::prelude::*;
-use bevy::text::{FontSize, FontWeight};
+use bevy::text::{FontSize, FontVariationTag, FontVariations, FontWeight};
 use bevy_ui_foundation::date::{
     Locale, WeekdayWidth, civil_date, first_weekday_of_locale, format_date_medium, format_weekday,
 };
@@ -131,10 +131,14 @@ pub(super) fn spawn_direction_locale(cx: &mut SampleContext<'_, '_, '_>) {
             ChildOf(preview),
         ))
         .id();
-    for (label, token) in [
-        ("Start", SemanticToken::Primary),
-        ("Middle", SemanticToken::SecondaryContainer),
-        ("End", SemanticToken::Tertiary),
+    for (label, token, on_token) in [
+        ("Start", SemanticToken::Primary, SemanticToken::OnPrimary),
+        (
+            "Middle",
+            SemanticToken::SecondaryContainer,
+            SemanticToken::OnSecondaryContainer,
+        ),
+        ("End", SemanticToken::Tertiary, SemanticToken::OnTertiary),
     ] {
         let chip = cx
             .commands
@@ -145,16 +149,11 @@ pub(super) fn spawn_direction_locale(cx: &mut SampleContext<'_, '_, '_>) {
                     ..default()
                 },
                 BackgroundColor(scheme.color(token)),
+                bevy_ui_material::ThemeBackgroundColor::new(token),
                 ChildOf(preview_row),
             ))
             .id();
-        helpers::spawn_text(
-            cx,
-            chip,
-            label,
-            12.0,
-            scheme.color(SemanticToken::OnPrimary),
-        );
+        helpers::bound_text(cx, chip, label, 12.0, on_token);
     }
     let corner_box = cx
         .commands
@@ -163,6 +162,9 @@ pub(super) fn spawn_direction_locale(cx: &mut SampleContext<'_, '_, '_>) {
                 width: Val::Px(120.0),
                 max_width: Val::Percent(100.0),
                 height: Val::Px(64.0),
+                padding: UiRect::all(Val::Px(8.0)),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
                 border_radius: BorderRadius::px(4.0, 8.0, 12.0, 16.0),
                 ..default()
             },
@@ -392,6 +394,11 @@ fn refresh_icon_visuals(
     for mut font in fonts.iter_mut() {
         font.font_size = FontSize::Px(theme.scaled_sp(demo.size));
         font.weight = FontWeight(demo.weight.clamp(1.0, 1000.0) as u16);
+        font.font_variations = FontVariations::builder()
+            .set(FontVariationTag::new(b"FILL"), demo.fill)
+            .set(FontVariationTag::new(b"GRDE"), demo.grade)
+            .set(FontVariationTag::new(b"opsz"), demo.optical_size)
+            .build();
     }
     for mut text_color in colors.iter_mut() {
         text_color.0 = color;
@@ -421,7 +428,7 @@ pub(super) fn spawn_icons_symbols(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::material_page(
         cx,
         "Icons & Material Symbols",
-        "Browse Md3IconId glyphs, inspect glyph versus geometric-fallback resolution, and vary icon theme size, fill, weight, grade, optical size, and opacity.",
+        "Browse Md3IconId glyphs, inspect glyph versus geometric-fallback resolution, and vary icon theme size, weight, and opacity; fill, grade, and optical size update the theme and glyph font variations.",
     );
     let status = helpers::status(
         cx,
@@ -556,12 +563,15 @@ pub(super) fn spawn_icons_symbols(cx: &mut SampleContext<'_, '_, '_>) {
               mut theme: ResMut<Md3Theme>,
               mut demos: Query<&mut IconDemo>,
               registry: Res<Md3IconRegistry>,
+              mut fonts: Query<&mut TextFont, With<IconGlyph>>,
+              mut colors: Query<&mut TextColor, With<IconGlyph>>,
               mut texts: Query<&mut Text>| {
             let Ok(mut demo) = demos.single_mut() else {
                 return;
             };
             demo.fill = if demo.fill > 0.5 { 0.0 } else { 1.0 };
             apply_icon_theme(&mut theme, &demo);
+            refresh_icon_visuals(&theme, &demo, &mut fonts, &mut colors);
             helpers::update_status(
                 &mut texts,
                 demo.readout,
@@ -608,6 +618,8 @@ pub(super) fn spawn_icons_symbols(cx: &mut SampleContext<'_, '_, '_>) {
               mut theme: ResMut<Md3Theme>,
               mut demos: Query<&mut IconDemo>,
               registry: Res<Md3IconRegistry>,
+              mut fonts: Query<&mut TextFont, With<IconGlyph>>,
+              mut colors: Query<&mut TextColor, With<IconGlyph>>,
               mut texts: Query<&mut Text>| {
             let Ok(mut demo) = demos.single_mut() else {
                 return;
@@ -618,6 +630,7 @@ pub(super) fn spawn_icons_symbols(cx: &mut SampleContext<'_, '_, '_>) {
                 _ => -25.0,
             };
             apply_icon_theme(&mut theme, &demo);
+            refresh_icon_visuals(&theme, &demo, &mut fonts, &mut colors);
             helpers::update_status(
                 &mut texts,
                 demo.readout,
@@ -632,6 +645,8 @@ pub(super) fn spawn_icons_symbols(cx: &mut SampleContext<'_, '_, '_>) {
               mut theme: ResMut<Md3Theme>,
               mut demos: Query<&mut IconDemo>,
               registry: Res<Md3IconRegistry>,
+              mut fonts: Query<&mut TextFont, With<IconGlyph>>,
+              mut colors: Query<&mut TextColor, With<IconGlyph>>,
               mut texts: Query<&mut Text>| {
             let Ok(mut demo) = demos.single_mut() else {
                 return;
@@ -643,6 +658,7 @@ pub(super) fn spawn_icons_symbols(cx: &mut SampleContext<'_, '_, '_>) {
                 _ => 24.0,
             };
             apply_icon_theme(&mut theme, &demo);
+            refresh_icon_visuals(&theme, &demo, &mut fonts, &mut colors);
             helpers::update_status(
                 &mut texts,
                 demo.readout,

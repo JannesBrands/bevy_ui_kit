@@ -1,4 +1,6 @@
-use super::common::{children_of, component, find_text, settle, spawn_ui, test_app};
+use super::common::{
+    children_of, component, find_text, settle, spawn_ui, test_app, text_field_container,
+};
 
 use super::EPSILON;
 
@@ -198,8 +200,9 @@ fn disabled_field_and_search_use_m3_opacity_tokens() {
     });
     settle(&mut app);
 
-    // Filled: `onSurface` 4 % fill, 38 % bottom indicator.
-    let fill = component::<BackgroundColor>(&app, filled).0;
+    // Filled: `onSurface` 4 % fill, 38 % bottom indicator. The fill
+    // paints on the decorated container child (B25-01).
+    let fill = component::<BackgroundColor>(&app, text_field_container(&app, filled)).0;
     assert!((fill.alpha() - 0.04).abs() < EPSILON);
     assert_eq!(fill.to_srgba().red, scheme.on_surface.to_srgba().red);
     let filled_border = component::<BorderColor>(&app, filled).top;

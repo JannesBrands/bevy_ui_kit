@@ -9,7 +9,7 @@ use bevy::ecs::message::MessageWriter;
 use bevy::ecs::observer::On;
 use bevy::ecs::query::With;
 use bevy::ecs::system::Query;
-use bevy::ui::ComputedNode;
+use bevy::ui::{ComputedNode, ZIndex};
 use bevy_ui_foundation::ScrollToTop;
 
 // ── Page scaffold ──────────────────────────────────────────────────────────
@@ -215,16 +215,24 @@ impl CupertinoPageScaffold {
                 // Absolutely position the bar over the content (the
                 // scaffold stack model); the safe-area padding stays
                 // on its own component and grows the measured height.
-                commands.entity(bar_entity).insert(Node {
-                    position_type: PositionType::Absolute,
-                    top: Val::Px(0.0),
-                    left: Val::Px(0.0),
-                    right: Val::Px(0.0),
-                    width: Val::Percent(100.0),
-                    min_height: Val::Px(bar_height),
-                    flex_direction: FlexDirection::Column,
-                    ..Node::default()
-                });
+                // `ZIndex(1)` makes the stack order explicit: the bar
+                // is spawned before the content below, so without it
+                // Bevy would paint the (later) content sibling above
+                // the bar and an opaque banner scrolling underneath
+                // would cover the translucent bar (audit 28-06).
+                commands.entity(bar_entity).insert((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        top: Val::Px(0.0),
+                        left: Val::Px(0.0),
+                        right: Val::Px(0.0),
+                        width: Val::Percent(100.0),
+                        min_height: Val::Px(bar_height),
+                        flex_direction: FlexDirection::Column,
+                        ..Node::default()
+                    },
+                    ZIndex(1),
+                ));
                 overlay_bar = Some((bar_entity, opaque, bar_height));
             }
         }

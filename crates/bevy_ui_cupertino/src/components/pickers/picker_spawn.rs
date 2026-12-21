@@ -3,11 +3,10 @@
 //! the plain `:` separator node.
 
 use super::{
-    AlignItems, BackgroundColor, Color, Commands, CupertinoThemeData, CupertinoTimerColumn,
+    BackgroundColor, Color, Commands, CupertinoThemeData, CupertinoTimerColumn,
     CupertinoWheelFontStyle, CupertinoWheelKind, CupertinoWheelState, DATE_TIME_PICKER_SQUEEZE,
-    Entity, JustifyContent, Node, Pickable, PickerColumnParams, Text, TextColor, TextFont, Val,
-    WheelOverlayParams, WheelSpawnParams, spawn_wheel_column, usize_to_f32, wheel_pickable,
-    wheel_semantics_properties,
+    Entity, Node, Pickable, PickerColumnParams, Text, TextColor, TextFont, Val, WheelOverlayParams,
+    WheelSpawnParams, spawn_wheel_column, usize_to_f32, wheel_pickable, wheel_semantics_properties,
 };
 use crate::components::pickers::{
     CupertinoPickerSelectedIndex, CupertinoWheelDrag, CupertinoWheelTarget,
@@ -16,7 +15,7 @@ use bevy::ecs::hierarchy::ChildOf;
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::math::Vec2;
 use bevy::text::{FontSize, FontWeight, Justify, LetterSpacing, TextLayout};
-use bevy::ui::{FlexDirection, PositionType};
+use bevy::ui::PositionType;
 use bevy_ui_foundation::scroll::{FixedExtentSnap, ScrollPhysics};
 use bevy_ui_foundation::{IntoUiElement, ScrollView, Styled};
 
@@ -249,10 +248,13 @@ pub(super) fn spawn_picker_separator(
         TextLayout::justify(Justify::Center),
         Node {
             width: Val::Percent(width_share_percent),
-            height: Val::Percent(100.0),
-            flex_direction: FlexDirection::Column,
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::Center,
+            // Auto height (audit P02-2): the glyph box hugs the `:`
+            // and the picker row's `align_items: Center` centres it
+            // vertically on the selection row. A full-height text
+            // node with `justify_content: Center` on itself could
+            // never centre its own glyphs (they paint at the top of
+            // the box), pinning the separator to the drum's top edge.
+            height: Val::Auto,
             position_type: PositionType::Relative,
             ..Node::default()
         },

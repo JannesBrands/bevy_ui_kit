@@ -153,8 +153,8 @@ pub(super) fn spawn_list_item(cx: &mut SampleContext<'_, '_, '_>) {
         Md3ListItem::<()>::new()
             .lines(Md3ListItemLines::ThreeLine)
             .headline("Three-line item")
-            .supporting_text("Supporting text on the third line")
-            .leading("●")
+            .supporting_text("Supporting text on the third line\nMore supporting detail")
+            .leading_icon(Md3IconId::Favorite)
             .index(2),
         Md3ListItem::<()>::new()
             .style(Md3ListItemStyle::Expressive)

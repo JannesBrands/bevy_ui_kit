@@ -8,6 +8,7 @@ use bevy::ecs::world::World;
 use bevy::text::TextColor;
 use bevy::ui::widget::Text;
 
+use crate::components::communication::Md3TooltipSurface;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::theme::ThemeTextColor;
 
@@ -34,7 +35,18 @@ pub(super) fn queue_foreground_role(
 /// `Md3IconButton`s), so a style has to walk the descendants instead of relying
 /// on inheritance. Both the resolved [`TextColor`] and the [`ThemeTextColor`]
 /// binding are written, which keeps later theme changes on the same role.
+///
+/// Tooltip subtrees are exempt (B-22-04): a bubble under a vibrant toolbar
+/// item keeps its own `InverseSurface`/`InverseOnSurface` pairing instead of
+/// being repainted with the toolbar foreground (`OnPrimaryContainer` on
+/// `InverseSurface` was unreadable). The [`Md3TooltipSurface`] holder marks
+/// the painted bubble subtree spawned by action tooltips and
+/// [`Md3Tooltip`](crate::components::communication::Md3Tooltip) alike, so the
+/// walk stops there without touching the holder or its descendants.
 fn apply_foreground_role(world: &mut World, entity: Entity, token: SemanticToken, color: Color) {
+    if world.get::<Md3TooltipSurface>(entity).is_some() {
+        return;
+    }
     if world.get::<Text>(entity).is_some() {
         if let Some(mut text_color) = world.get_mut::<TextColor>(entity) {
             text_color.0 = color;

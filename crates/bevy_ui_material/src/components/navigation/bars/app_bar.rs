@@ -651,6 +651,12 @@ impl<A: Bundle> Md3AppBar<A> {
 
     /// Returns the preferred total height: toolbar height (configured
     /// or variant) plus the bottom slot height (WP-5, F-11).
+    ///
+    /// Without an explicit (widget or theme) toolbar height the search
+    /// variant reserves its stacked total
+    /// ([`Md3AppBarVariant::stacked_height_dp`], 128 dp: title/subtitle
+    /// column plus the 56 dp field), not the bare 56 dp field height
+    /// [`Md3AppBarVariant::height_dp`] reports (B-22-01).
     #[must_use]
     pub const fn preferred_height_dp(&self) -> f32 {
         // WP-20-1/F03: a theme toolbar height sits under the widget
@@ -666,7 +672,7 @@ impl<A: Bundle> Md3AppBar<A> {
             Some(height) => height,
             None => match theme_height {
                 Some(height) => height,
-                None => self.variant.height_dp(),
+                None => self.variant.stacked_height_dp(),
             },
         };
         let bottom = if self.bottom.is_some() {
@@ -961,9 +967,11 @@ impl<A: Bundle> Md3AppBar<A> {
         // because content taller than the padding box grows a
         // `min_height` node. A fixed height clamps the total to the
         // Flutter `toolbarHeight` of 80 dp, exactly like Flutter's fixed
-        // toolbar. The flexible (112/152 dp) and search (128 dp stack)
-        // variants keep their `min_height` sizing, which the audit measured
-        // pixel-identical.
+        // toolbar. The flexible (112/152 dp) variants keep their
+        // `min_height` sizing, which the audit measured pixel-identical;
+        // the search variant pins the stacked 128 dp total (B-22-01)
+        // like the single-row bars, since its title/subtitle column plus
+        // the 56 dp field and the 12 dp insets stack to exactly that.
         let vertical_padding = if bottom_aligned {
             0.0
         } else if variant.is_flexible() || variant.has_search_field() {
@@ -975,8 +983,12 @@ impl<A: Bundle> Md3AppBar<A> {
         // (64 dp for small/centre-aligned) unless the host configured an
         // explicit `toolbar_height_dp` (the gallery's 80 dp). Single-row
         // variants pin it as a fixed height like Flutter's toolbar; the
-        // flexible/search stacks keep `min_height` sizing.
-        let resolved_toolbar_height = toolbar_height_dp.unwrap_or_else(|| variant.height_dp());
+        // flexible stacks keep `min_height` sizing. The search variant
+        // resolves to its stacked total (128 dp, B-22-01) so the root
+        // and toolbar row reserve title/subtitle plus field, not the
+        // bare 56 dp field height `height_dp()` reports.
+        let resolved_toolbar_height =
+            toolbar_height_dp.unwrap_or_else(|| variant.stacked_height_dp());
         let fixed_height = match variant {
             Md3AppBarVariant::Small | Md3AppBarVariant::CenterAligned => {
                 Val::Px(resolved_toolbar_height)
@@ -1008,14 +1020,14 @@ impl<A: Bundle> Md3AppBar<A> {
             Md3A11yMeta::new(Md3A11yRole::Generic).with_label(title.clone()),
             Node {
                 width: Val::Percent(100.0),
-                // Single-row variants pin the preferred total (the
-                // safe-area fold adds insets to pixel geometry);
-                // flexible/search stacks keep auto height over the
+                // Single-row variants and the stacked search bar pin the
+                // preferred total (the safe-area fold adds insets to pixel
+                // geometry); flexible bars keep auto height over the
                 // preferred minimum so taller content can still grow.
                 height: match variant {
-                    Md3AppBarVariant::Small | Md3AppBarVariant::CenterAligned => {
-                        Val::Px(preferred_height)
-                    }
+                    Md3AppBarVariant::Small
+                    | Md3AppBarVariant::CenterAligned
+                    | Md3AppBarVariant::SearchAppBar => Val::Px(preferred_height),
                     _ => Val::Auto,
                 },
                 min_height: Val::Px(preferred_height),
@@ -1312,7 +1324,11 @@ impl<A: Bundle> Md3AppBar<A> {
                 Md3AppBarVariant::MediumFlexible | Md3AppBarVariant::LargeFlexible => {
                     variant.height_dp()
                 }
-                _ => variant.height_dp().max(sliver_toolbar_dp),
+                // B-22-01: a linked search bar expands to its stacked
+                // 128 dp total (not the 56 dp field height), matching
+                // the static spawn resolution above; the collapse link
+                // would otherwise immediately reset the root to 56 dp.
+                _ => variant.stacked_height_dp().max(sliver_toolbar_dp),
             });
             let link = CollapseLink::new(
                 scroll,

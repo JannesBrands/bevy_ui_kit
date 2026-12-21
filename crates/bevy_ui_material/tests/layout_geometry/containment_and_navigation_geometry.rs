@@ -207,7 +207,12 @@ fn app_bar_and_list_item_heights_match_the_material_grid() {
     for (bar, variant) in bars.into_iter().zip(Md3AppBarVariant::ALL) {
         let node = node(&app, bar);
         assert_eq!(node.width, Val::Percent(100.0));
-        assert_eq!(node.min_height, Val::Px(variant.height_dp()));
+        let expected_height = if variant == Md3AppBarVariant::SearchAppBar {
+            variant.stacked_height_dp()
+        } else {
+            variant.height_dp()
+        };
+        assert_eq!(node.min_height, Val::Px(expected_height));
         // The gallery builds the small and centre-aligned bars with
         // `toolbarHeight: 80` (Flutter gallery `_topAppBar`/`_centerAlignedAppBar`): a 48 dp action
         // row plus 16 dp vertical padding. The flexible and search bars keep

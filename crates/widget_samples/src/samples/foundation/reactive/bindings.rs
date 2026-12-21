@@ -56,7 +56,7 @@ pub(super) fn sample_reactivevisible(cx: &mut SampleContext<'_, '_, '_>) {
         .child(
             UiText::new("Beta — show_beta predicate")
                 .size(13.0)
-                .color(Color::WHITE),
+                .color(ON_ACCENT2),
         )
         .spawn_into(cx.commands, Some(holder));
     cx.commands
@@ -113,6 +113,23 @@ struct ProgressState {
     progress: f32,
 }
 
+fn progress_readout_label(value: f32) -> String {
+    format!("Progress: {:.0}%", value.clamp(0.0, 1.0) * 100.0)
+}
+
+/// Publishes the current fraction on the readout's ProgressIndicator
+/// semantics (numeric value + label), mirroring the visible text.
+fn publish_progress_semantics(
+    semantics: &mut Query<&mut SemanticsProperties>,
+    readout: Entity,
+    value: f32,
+) {
+    if let Ok(mut props) = semantics.get_mut(readout) {
+        props.numeric_value = Some(f64::from(value.clamp(0.0, 1.0)));
+        props.label = Some(progress_readout_label(value));
+    }
+}
+
 pub(super) fn sample_reactiveprogress(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -126,11 +143,12 @@ pub(super) fn sample_reactiveprogress(cx: &mut SampleContext<'_, '_, '_>) {
         .size(20.0)
         .color(TEXT)
         .spawn_into(cx.commands, Some(holder));
-    cx.commands
-        .entity(readout)
-        .insert(ReactiveText::<ProgressState>::new(|state| {
+    cx.commands.entity(readout).insert((
+        ReactiveText::<ProgressState>::new(|state| {
             format!("Progress: {:.0}%", state.progress.clamp(0.0, 1.0) * 100.0)
-        }));
+        }),
+        SemanticsProperties::progress_indicator(progress_readout_label(0.4), 0.4, 0.0, 1.0),
+    ));
     let track = Container::new()
         .fluid_w(340.0)
         .h_px(20.0)
@@ -164,8 +182,10 @@ pub(super) fn sample_reactiveprogress(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.entity(plus).observe(
         move |_: On<GestureActivated>,
               mut state: ResMut<ProgressState>,
-              mut texts: Query<&mut Text>| {
+              mut texts: Query<&mut Text>,
+              mut semantics: Query<&mut SemanticsProperties>| {
             state.progress = (state.progress + 0.25).clamp(0.0, 1.0);
+            publish_progress_semantics(&mut semantics, readout, state.progress);
             let percent = state.progress * 100.0;
             set_text(&mut texts, log, format!("+25% -> {percent:.0}%"));
         },
@@ -173,8 +193,10 @@ pub(super) fn sample_reactiveprogress(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.entity(minus).observe(
         move |_: On<GestureActivated>,
               mut state: ResMut<ProgressState>,
-              mut texts: Query<&mut Text>| {
+              mut texts: Query<&mut Text>,
+              mut semantics: Query<&mut SemanticsProperties>| {
             state.progress = (state.progress - 0.25).clamp(0.0, 1.0);
+            publish_progress_semantics(&mut semantics, readout, state.progress);
             let percent = state.progress * 100.0;
             set_text(&mut texts, log, format!("-25% -> {percent:.0}%"));
         },
@@ -182,8 +204,10 @@ pub(super) fn sample_reactiveprogress(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.entity(reset).observe(
         move |_: On<GestureActivated>,
               mut state: ResMut<ProgressState>,
-              mut texts: Query<&mut Text>| {
+              mut texts: Query<&mut Text>,
+              mut semantics: Query<&mut SemanticsProperties>| {
             state.progress = 0.0;
+            publish_progress_semantics(&mut semantics, readout, state.progress);
             set_text(&mut texts, log, "Reset -> 0%");
         },
     );

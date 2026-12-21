@@ -139,13 +139,22 @@ fn spawn_bar(
     icon_only: bool,
 ) -> Entity {
     let items: Vec<CupertinoTabItem> = if icon_only {
+        // Audit 28-15: icon-only tabs carry screen-reader labels
+        // matching the labelled mode's names without painting text.
         vec![
-            CupertinoTabItem::icon_only(CupertinoIcon::Home).active_icon(CupertinoIcon::HouseFill),
-            CupertinoTabItem::icon_only(CupertinoIcon::Map).active_icon(CupertinoIcon::MapFill),
-            CupertinoTabItem::icon_only(CupertinoIcon::Bell).active_icon(CupertinoIcon::BellFill),
-            CupertinoTabItem::icon_only(CupertinoIcon::Calendar),
+            CupertinoTabItem::icon_only(CupertinoIcon::Home)
+                .active_icon(CupertinoIcon::HouseFill)
+                .semantic_label("Home"),
+            CupertinoTabItem::icon_only(CupertinoIcon::Map)
+                .active_icon(CupertinoIcon::MapFill)
+                .semantic_label("Map"),
+            CupertinoTabItem::icon_only(CupertinoIcon::Bell)
+                .active_icon(CupertinoIcon::BellFill)
+                .semantic_label("Alerts"),
+            CupertinoTabItem::icon_only(CupertinoIcon::Calendar).semantic_label("Calendar"),
             CupertinoTabItem::icon_only(CupertinoIcon::Settings)
-                .active_icon(CupertinoIcon::SettingsFill),
+                .active_icon(CupertinoIcon::SettingsFill)
+                .semantic_label("Settings"),
         ]
     } else {
         vec![

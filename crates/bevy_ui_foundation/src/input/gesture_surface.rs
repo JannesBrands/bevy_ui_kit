@@ -26,6 +26,7 @@ use super::gesture_core::{
     on_gesture_pointer_press, on_gesture_pointer_release,
 };
 use super::widgets::InkWellInteraction;
+use crate::a11y::SemanticsProperties;
 use crate::core::{AnyUiElement, IntoUiElement, UiStyle};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -35,6 +36,7 @@ use bevy::ecs::system::{Commands, Query};
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{KeyCode, KeyboardInput};
 use bevy::input_focus::FocusedInput;
+use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::picking::events::{
     PointerCancel, PointerClick, PointerDragEnd, PointerPress, PointerRelease,
 };
@@ -65,6 +67,18 @@ pub(super) struct ActivationSurface {
     pub(super) hit_test_behavior: Option<HitTestBehavior>,
     /// Gesture-arena mode for this surface (see [`super::gesture_arena`]).
     pub(super) arena_mode: ArenaMode,
+    /// Whether the surface spawns as a sequential tab stop
+    /// (`TabIndex(0)`), so keyboard focus can reach it and its
+    /// Enter/Space activation path can fire. Only button-like surfaces
+    /// (`InkWell`) opt in; a generic `GestureDetector` recognizer
+    /// surface is not a tab stop by itself.
+    pub(super) tab_stop: bool,
+    /// Whether the surface spawns with Button semantics
+    /// (`SemanticsProperties` with the `button` flag forced). Owners
+    /// that know their visible label overwrite the properties after
+    /// spawning; the shared spawn only guarantees the role and the
+    /// focus/activation behaviour.
+    pub(super) button_semantics: bool,
 }
 
 impl ActivationSurface {
@@ -78,6 +92,8 @@ impl ActivationSurface {
             track_interaction: false,
             hit_test_behavior: None,
             arena_mode: ArenaMode::Exclusive,
+            tab_stop: false,
+            button_semantics: false,
         }
     }
 
@@ -106,6 +122,16 @@ impl ActivationSurface {
         self.arena_mode = arena_mode;
     }
 
+    /// Sets whether the surface spawns as a sequential tab stop.
+    pub(super) const fn set_tab_stop(&mut self, tab_stop: bool) {
+        self.tab_stop = tab_stop;
+    }
+
+    /// Sets whether the surface spawns with Button semantics.
+    pub(super) const fn set_button_semantics(&mut self, button_semantics: bool) {
+        self.button_semantics = button_semantics;
+    }
+
     /// Spawns the node and registers the gesture and activation observers.
     pub(super) fn spawn(
         self,
@@ -121,6 +147,8 @@ impl ActivationSurface {
             track_interaction,
             hit_test_behavior,
             arena_mode,
+            tab_stop,
+            button_semantics,
         } = self;
 
         if let Some(min) = min_size {
@@ -151,6 +179,16 @@ impl ActivationSurface {
 
         if arena_mode != ArenaMode::Exclusive {
             commands.entity(root).insert(arena_mode);
+        }
+
+        if tab_stop {
+            commands.entity(root).insert(TabIndex(0));
+        }
+
+        if button_semantics {
+            commands
+                .entity(root)
+                .insert(SemanticsProperties::default().button(true));
         }
 
         if track_interaction {

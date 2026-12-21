@@ -2,7 +2,7 @@
 
 use bevy::color::Alpha;
 use bevy::prelude::*;
-use bevy::ui::{BorderRadius, Overflow, PositionType};
+use bevy::ui::{BorderRadius, CornerRadius, Overflow, PositionType};
 use bevy_ui_cupertino::{
     CUPERTINO_POPUP_BACKDROP_BLUR_SIGMA_DP, CupertinoActivated, CupertinoBrightness,
     CupertinoButton, CupertinoButtonSize, CupertinoColors, CupertinoSegmentedChanged,
@@ -24,6 +24,9 @@ struct BackdropSpecLabel;
 
 #[derive(Component)]
 struct BackdropPreview;
+
+#[derive(Component)]
+struct BackdropPreviewText;
 
 #[derive(Component, Clone, Copy)]
 struct BackdropDemoState {
@@ -139,7 +142,10 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
             ChildOf(stage),
         ))
         .id();
-    for color in [
+    // The outer stripes carry the stage radius on their outer corners so
+    // no saturated square corners poke past the rounded overlay.
+    let corner = CornerRadius::circular(Val::Px(12.0));
+    for (index, color) in [
         CupertinoColors::SYSTEM_PINK,
         CupertinoColors::SYSTEM_ORANGE,
         CupertinoColors::SYSTEM_YELLOW,
@@ -147,12 +153,31 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         CupertinoColors::SYSTEM_TEAL,
         CupertinoColors::SYSTEM_BLUE,
         CupertinoColors::SYSTEM_PURPLE,
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let border_radius = if index == 0 {
+            BorderRadius {
+                top_left: corner,
+                bottom_left: corner,
+                ..default()
+            }
+        } else if index == 6 {
+            BorderRadius {
+                top_right: corner,
+                bottom_right: corner,
+                ..default()
+            }
+        } else {
+            BorderRadius::default()
+        };
         cx.commands.spawn((
             Node {
                 height: Val::Percent(100.0),
                 flex_grow: 1.0,
                 flex_basis: Val::Px(0.0),
+                border_radius,
                 ..default()
             },
             BackgroundColor(theme.resolved_color(&color)),
@@ -187,11 +212,19 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
             weight: FontWeight(600),
             ..default()
         },
-        TextColor(Color::WHITE),
+        TextColor(preview_text_color(theme)),
+        BackdropPreviewText,
         Node::default(),
         Pickable::IGNORE,
         ChildOf(overlay),
     ));
+}
+
+/// Text colour readable on the translucent fallback fill: the theme
+/// `LABEL` role (dark on light fills, light on dark fills). Fixed white
+/// was white-on-white on the near-white light fill.
+fn preview_text_color(theme: &CupertinoThemeData) -> Color {
+    theme.resolved_color(&CupertinoColors::LABEL)
 }
 
 fn compute_backdrop(
@@ -251,11 +284,16 @@ fn apply_backdrop(
     state: &BackdropDemoState,
     preview: &mut Query<(&mut UiBackdropFilter, &mut BackgroundColor), With<BackdropPreview>>,
     labels: &mut Query<&mut Text, With<BackdropSpecLabel>>,
+    preview_text: &mut Query<&mut TextColor, With<BackdropPreviewText>>,
 ) {
     let (filter, fill) = compute_backdrop(theme, state);
     for (mut spec, mut background) in preview.iter_mut() {
         *spec = filter;
         background.0 = fill;
+    }
+    let text_color = TextColor(preview_text_color(theme));
+    for mut color in preview_text.iter_mut() {
+        *color = text_color;
     }
     let label = backdrop_spec_text(theme, state);
     for mut text in labels.iter_mut() {
@@ -269,10 +307,11 @@ fn on_backdrop_preset_changed(
     mut states: Query<&mut BackdropDemoState>,
     mut preview: Query<(&mut UiBackdropFilter, &mut BackgroundColor), With<BackdropPreview>>,
     mut labels: Query<&mut Text, With<BackdropSpecLabel>>,
+    mut preview_text: Query<&mut TextColor, With<BackdropPreviewText>>,
 ) {
     for mut state in states.iter_mut() {
         state.preset = changed.value;
-        apply_backdrop(&theme, &state, &mut preview, &mut labels);
+        apply_backdrop(&theme, &state, &mut preview, &mut labels, &mut preview_text);
     }
 }
 
@@ -282,10 +321,11 @@ fn on_bar_blur_switch(
     mut states: Query<&mut BackdropDemoState>,
     mut preview: Query<(&mut UiBackdropFilter, &mut BackgroundColor), With<BackdropPreview>>,
     mut labels: Query<&mut Text, With<BackdropSpecLabel>>,
+    mut preview_text: Query<&mut TextColor, With<BackdropPreviewText>>,
 ) {
     for mut state in states.iter_mut() {
         state.blur_enabled = changed.value;
-        apply_backdrop(&theme, &state, &mut preview, &mut labels);
+        apply_backdrop(&theme, &state, &mut preview, &mut labels, &mut preview_text);
     }
 }
 
@@ -295,10 +335,11 @@ fn on_bar_alpha_changed(
     mut states: Query<&mut BackdropDemoState>,
     mut preview: Query<(&mut UiBackdropFilter, &mut BackgroundColor), With<BackdropPreview>>,
     mut labels: Query<&mut Text, With<BackdropSpecLabel>>,
+    mut preview_text: Query<&mut TextColor, With<BackdropPreviewText>>,
 ) {
     for mut state in states.iter_mut() {
         state.bar_alpha = changed.value;
-        apply_backdrop(&theme, &state, &mut preview, &mut labels);
+        apply_backdrop(&theme, &state, &mut preview, &mut labels, &mut preview_text);
     }
 }
 
@@ -308,6 +349,7 @@ fn on_backdrop_brightness(
     mut states: Query<&mut BackdropDemoState>,
     mut preview: Query<(&mut UiBackdropFilter, &mut BackgroundColor), With<BackdropPreview>>,
     mut labels: Query<&mut Text, With<BackdropSpecLabel>>,
+    mut preview_text: Query<&mut TextColor, With<BackdropPreviewText>>,
 ) {
     theme.brightness = Some(
         if matches!(theme.resolved_brightness(), CupertinoBrightness::Dark) {
@@ -317,6 +359,6 @@ fn on_backdrop_brightness(
         },
     );
     for state in states.iter() {
-        apply_backdrop(&theme, &state, &mut preview, &mut labels);
+        apply_backdrop(&theme, &state, &mut preview, &mut labels, &mut preview_text);
     }
 }

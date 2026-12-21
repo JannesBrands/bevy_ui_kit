@@ -15,7 +15,9 @@
 //! (`widgets/text_selection.dart:2910-2933`), and tap-outside unfocus
 //! is gated by pointer kind/platform (`widgets/editable_text.dart:6958-6989`).
 
-use super::common::{component, field_state, hit_data, pointer_at, settle, spawn_ui, test_app};
+use super::common::{
+    component, field_state, hit_data, pointer_at, settle, spawn_ui, test_app, text_field_container,
+};
 
 use super::{find_marked, focus, with_field_state};
 
@@ -352,16 +354,25 @@ fn decoration_disabled_is_complete_bare_path_and_runtime_flip_restores() {
     let dressed = spawn_ui(&mut app, |parent, theme| build(true, parent, theme));
     settle(&mut app);
 
+    // B25-01: height reserves live on the field wrapper; the
+    // decorated shell (border/radius/padding/fill) lives on the
+    // container child.
+    let bare_container = text_field_container(&app, bare);
+    let dressed_container = text_field_container(&app, dressed);
     let bare_node = component::<Node>(&app, bare);
-    assert_eq!(bare_node.border, UiRect::ZERO);
-    assert_eq!(bare_node.border_radius, BorderRadius::ZERO);
-    assert_eq!(bare_node.padding, UiRect::ZERO);
+    let bare_shell = component::<Node>(&app, bare_container);
+    assert_eq!(bare_shell.border, UiRect::ZERO);
+    assert_eq!(bare_shell.border_radius, BorderRadius::ZERO);
+    assert_eq!(bare_shell.padding, UiRect::ZERO);
     assert_eq!(bare_node.min_height, Val::Auto);
     assert_eq!(bare_node.max_height, Val::Auto);
-    assert_eq!(component::<BackgroundColor>(&app, bare).0, Color::NONE);
+    assert_eq!(
+        component::<BackgroundColor>(&app, bare_container).0,
+        Color::NONE
+    );
     assert!(
         app.world()
-            .entity(bare)
+            .entity(bare_container)
             .get::<ThemeBackgroundColor>()
             .is_none()
     );
@@ -379,8 +390,8 @@ fn decoration_disabled_is_complete_bare_path_and_runtime_flip_restores() {
         assert_eq!(missing, None, "bare field spawns no decoration child");
     }
 
-    let initial = component::<Node>(&app, dressed);
-    let dressed_fill = component::<BackgroundColor>(&app, dressed).0;
+    let initial = component::<Node>(&app, dressed_container);
+    let dressed_fill = component::<BackgroundColor>(&app, dressed_container).0;
     assert_ne!(initial.min_height, Val::Auto);
     assert_eq!(initial.max_height, Val::Px(90.0));
     assert_ne!(initial.padding, UiRect::ZERO);
@@ -388,7 +399,7 @@ fn decoration_disabled_is_complete_bare_path_and_runtime_flip_restores() {
     assert_ne!(dressed_fill, Color::NONE);
     assert!(
         app.world()
-            .entity(dressed)
+            .entity(dressed_container)
             .get::<ThemeBackgroundColor>()
             .is_some()
     );
@@ -415,20 +426,23 @@ fn decoration_disabled_is_complete_bare_path_and_runtime_flip_restores() {
         state.decoration_enabled = false;
     });
     settle(&mut app);
-    let hidden_node = component::<Node>(&app, dressed);
+    let hidden_node = component::<Node>(&app, dressed_container);
     assert_eq!(hidden_node.border, UiRect::ZERO);
     assert_eq!(hidden_node.border_radius, BorderRadius::ZERO);
     assert_eq!(hidden_node.padding, UiRect::ZERO);
     assert_eq!(hidden_node.min_height, Val::Auto);
     assert_eq!(hidden_node.max_height, Val::Auto);
-    assert_eq!(component::<BackgroundColor>(&app, dressed).0, Color::NONE);
+    assert_eq!(
+        component::<BackgroundColor>(&app, dressed_container).0,
+        Color::NONE
+    );
     assert_eq!(
         component::<BorderColor>(&app, dressed),
         BorderColor::all(Color::NONE)
     );
     assert!(
         app.world()
-            .entity(dressed)
+            .entity(dressed_container)
             .get::<ThemeBackgroundColor>()
             .is_none()
     );
@@ -449,16 +463,19 @@ fn decoration_disabled_is_complete_bare_path_and_runtime_flip_restores() {
         state.decoration_enabled = true;
     });
     settle(&mut app);
-    let restored = component::<Node>(&app, dressed);
+    let restored = component::<Node>(&app, dressed_container);
     assert_eq!(restored.padding, initial.padding);
     assert_eq!(restored.min_height, initial.min_height);
     assert_eq!(restored.max_height, initial.max_height);
     assert_eq!(restored.border_radius, initial.border_radius);
     assert_eq!(restored.border, initial.border);
-    assert_eq!(component::<BackgroundColor>(&app, dressed).0, dressed_fill);
+    assert_eq!(
+        component::<BackgroundColor>(&app, dressed_container).0,
+        dressed_fill
+    );
     assert!(
         app.world()
-            .entity(dressed)
+            .entity(dressed_container)
             .get::<ThemeBackgroundColor>()
             .is_some()
     );

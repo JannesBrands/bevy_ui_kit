@@ -417,7 +417,7 @@ pub(super) fn spawn_section_label_shell(
             ChildOf(parent),
         ))
         .id();
-    spawn_text_styled_with_size_and_color(
+    let text = spawn_text_styled_with_size_and_color(
         commands,
         wrapper,
         content,
@@ -425,7 +425,19 @@ pub(super) fn spawn_section_label_shell(
         theme,
         font_size_px,
         color,
-    )
+    );
+    // Bound the label to the padded wrapper so long header/footer
+    // text wraps at word boundaries inside the section instead of
+    // running past the right edge (audit T03-1/X10-F1): the styled
+    // spawn's `flex_shrink: 0` + auto width would otherwise size the
+    // row child to its full intrinsic (single-line) width.
+    commands.entity(text).insert(Node {
+        width: Val::Percent(100.0),
+        flex_shrink: 1.0,
+        min_width: Val::Px(0.0),
+        ..Node::default()
+    });
+    text
 }
 
 /// Spawns the grouped-rows shell shared by list and form sections: the

@@ -12,7 +12,7 @@ While the user pulls, the indicator stays partially revealed with `progress()` d
 
 ## Try it
 
-Drag the Bouncing scroll view · 24 rows downward. Release before 100 dp to watch the determinate spinner retract, or pull past 100 dp to emit `CupertinoRefreshTriggered` and arm the refresh; release to enter the refresh hold with the 60 dp extent. Press Complete Refresh or wait for the 1.6 s auto-complete to finish, then watch the spinner retract while the Phase readout tracks mode, pulled distance, progress, and armed state and the log counts triggers.
+Drag the Bouncing scroll view · 24 rows downward. Release before 100 dp to watch the determinate spinner retract, or pull past 100 dp to emit `CupertinoRefreshTriggered` and arm the refresh; release to enter the refresh hold with the 60 dp extent. During that hold, press Complete Refresh or wait for the 1.6 s auto-complete to finish, then watch the spinner retract while the Phase readout tracks mode, pulled distance, progress, and armed state and the log counts triggers.
 
 ## Minimal example
 

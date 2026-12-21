@@ -71,7 +71,7 @@ use bevy::input::keyboard::{KeyCode, KeyboardInput};
 use bevy::input_focus::InputFocus;
 use bevy::math::Vec2;
 use bevy::picking::events::PointerClick;
-use bevy::ui::{BoxShadow, Display, Node};
+use bevy::ui::{BoxShadow, Display, Node, PositionType, Val};
 use bevy::ui_widgets::popover::Popover;
 use bevy::window::PrimaryWindow;
 use std::any::Any;
@@ -108,7 +108,11 @@ use positioning::delegated_popover_placement;
 /// [`Self::dismiss_on_scrim`] is `true`, clicking the scrim (the portal root,
 /// not its children) sets [`Self::open`] to `false`; [`Self::dismiss_on_escape`]
 /// closes it on the `Escape` key. Register [`sync_overlay_portals_system`] (and
-/// [`handle_overlay_escape_system`]) to apply that state to the node.
+/// [`handle_overlay_escape_system`]) to apply that state to the node. For an
+/// anchored portal whose card must not itself be the whole scrim area, build
+/// it with [`OverlayPortalBuilder::fullscreen_scrim`]: the root then covers
+/// its parent at 100% x 100% and an inner anchored panel portal carries the
+/// card.
 ///
 /// When [`Self::anchor`] and [`Self::anchor_placement`] are both set,
 /// [`position_overlay_portals_system`] places the node next to the anchor —
@@ -444,6 +448,10 @@ pub struct OverlayPortalBuilder {
     /// Whether content mounts in a separate overlay child entity under the
     /// portal root instead of directly under the root.
     separate_overlay_child: bool,
+    /// Whether the portal root is a fullscreen scrim (100% x 100%,
+    /// absolute inset-0) and the authored style/anchor describe an inner
+    /// anchored panel portal instead of the root itself.
+    fullscreen_scrim: bool,
     /// Optional rebuild closure for the separate overlay child, re-run on
     /// every (re)mount by [`sync_overlay_portals_system`].
     overlay_child_builder: Option<Arc<dyn Fn(&mut Commands, Entity) + Send + Sync>>,
@@ -468,6 +476,7 @@ impl OverlayPortalBuilder {
             menu_placement: None,
             maintain_state: false,
             separate_overlay_child: false,
+            fullscreen_scrim: false,
             overlay_child_builder: None,
         }
     }
@@ -623,6 +632,29 @@ impl OverlayPortalBuilder {
         self
     }
 
+    /// Splits the portal into a fullscreen scrim root plus an inner
+    /// anchored panel (Flutter's `ModalBarrier` beside the menu panel,
+    /// `cupertino/menu_anchor.dart`): the spawned root is an absolute
+    /// inset-0 `100% x 100%` scrim carrying the [`OverlayPortal`]
+    /// dismissal state, scrim-click observer, and `PopScope` guard,
+    /// while the builder's authored style (card size, padding,
+    /// background, border, radius, shadow), anchor, placement,
+    /// flip-to-fit/menu-placement markers, and explicit open position
+    /// move onto a child panel portal that
+    /// [`position_overlay_portals_system`] places next to the anchor
+    /// inside the scrim. Builder children mount inside the panel (or
+    /// its separate overlay child when also enabled), and a click
+    /// anywhere on the scrim outside the panel dismisses through the
+    /// usual `resolve_pop` path shared with Escape.
+    ///
+    /// The `false` default keeps the established same-entity shape
+    /// where the portal root itself is the (anchored) panel.
+    #[must_use]
+    pub const fn fullscreen_scrim(mut self, fullscreen: bool) -> Self {
+        self.fullscreen_scrim = fullscreen;
+        self
+    }
+
     /// Registers the rebuild closure for the separate overlay child and
     /// enables [`Self::separate_overlay_child`] (Flutter's
     /// `OverlayEntry.builder`, `overlay.dart:127-128`): the closure runs
@@ -676,6 +708,7 @@ impl fmt::Debug for OverlayPortalBuilder {
             .field("menu_placement", &self.menu_placement)
             .field("maintain_state", &self.maintain_state)
             .field("separate_overlay_child", &self.separate_overlay_child)
+            .field("fullscreen_scrim", &self.fullscreen_scrim)
             .finish_non_exhaustive()
     }
 }
@@ -693,6 +726,7 @@ impl ParentElement for OverlayPortalBuilder {
 }
 
 impl IntoUiElement for OverlayPortalBuilder {
+    #[allow(clippy::too_many_lines)]
     fn spawn_into(self, commands: &mut Commands, parent: Option<Entity>) -> Entity {
         let Self {
             mut style,
@@ -709,66 +743,139 @@ impl IntoUiElement for OverlayPortalBuilder {
             menu_placement,
             maintain_state,
             separate_overlay_child,
+            fullscreen_scrim,
             overlay_child_builder,
         } = self;
 
+        // Fullscreen-scrim shape (see `fullscreen_scrim`): the authored
+        // style describes the inner anchored panel, while the root gets
+        // a fresh absolute inset-0 style covering its parent. The
+        // default shape keeps the established same-entity portal.
         if !open {
             style.display = Display::None;
         }
+        let panel_style = if fullscreen_scrim {
+            let panel_style = style;
+            let mut scrim_style = UiStyle {
+                position_type: PositionType::Absolute,
+                left: Val::Px(0.0),
+                top: Val::Px(0.0),
+                right: Val::Px(0.0),
+                bottom: Val::Px(0.0),
+                width: Val::Percent(100.0),
+                height: Val::Percent(100.0),
+                ..Default::default()
+            };
+            if !open {
+                scrim_style.display = Display::None;
+            }
+            style = scrim_style;
+            Some(panel_style)
+        } else {
+            None
+        };
 
         let root = style.spawn_node_entity(commands, parent);
         commands.entity(root).insert(OverlayPortal {
-            anchor,
-            anchor_placement,
+            anchor: if fullscreen_scrim { None } else { anchor },
+            anchor_placement: if fullscreen_scrim {
+                None
+            } else {
+                anchor_placement
+            },
             dismiss_on_scrim,
             dismiss_on_escape,
             open,
             maintain_state,
         });
-        // Delegate positioning to Bevy's popover placement when this portal
-        // is spawnable in Bevy's parent-relative shape: child of its anchor,
-        // anchored placement without a cross-axis offset, and no explicit
-        // open position. Every other shape keeps foundation positioning
-        // (see the module docs).
-        if let Some(placement) = delegated_popover_placement(
-            anchor,
-            anchor_placement,
-            open_position,
-            parent,
-            flip_to_fit,
-            menu_placement,
-        ) {
-            commands.entity(root).insert(Popover {
-                positions: vec![placement],
-                window_margin: 0.0,
+
+        // Content parent and portal-state carrier: the root itself in the
+        // default shape, the inner anchored panel in the fullscreen
+        // shape. The panel carries its own `OverlayPortal` (anchored,
+        // never scrim/escape-dismissing on its own) so the positioning
+        // system places it inside the scrim; its visibility follows the
+        // scrim root, which `sync_overlay_portals_system` collapses to
+        // `Display::None` while closed.
+        let content_parent = if let Some(panel_style) = panel_style {
+            let panel = panel_style.spawn_node_entity(commands, Some(root));
+            commands.entity(panel).insert(OverlayPortal {
+                anchor,
+                anchor_placement,
+                dismiss_on_scrim: false,
+                dismiss_on_escape: false,
+                open,
+                maintain_state,
             });
-        }
-        if let Some(flip_to_fit) = flip_to_fit {
-            commands.entity(root).insert(flip_to_fit);
-        }
-        if let Some(menu_placement) = menu_placement {
-            commands.entity(root).insert(menu_placement);
-        }
+            commands
+                .entity(panel)
+                .insert(OverlayOpenPosition(open_position));
+            if let Some(flip_to_fit) = flip_to_fit {
+                commands.entity(panel).insert(flip_to_fit);
+            }
+            if let Some(menu_placement) = menu_placement {
+                commands.entity(panel).insert(menu_placement);
+            }
+            if let Some(box_shadow) = box_shadow {
+                commands.entity(panel).insert(box_shadow);
+            }
+            panel
+        } else {
+            // Delegate positioning to Bevy's popover placement when this
+            // portal is spawnable in Bevy's parent-relative shape: child
+            // of its anchor, anchored placement without a cross-axis
+            // offset, and no explicit open position. Every other shape
+            // keeps foundation positioning (see the module docs).
+            if let Some(placement) = delegated_popover_placement(
+                anchor,
+                anchor_placement,
+                open_position,
+                parent,
+                flip_to_fit,
+                menu_placement,
+            ) {
+                commands.entity(root).insert(Popover {
+                    positions: vec![placement],
+                    window_margin: 0.0,
+                });
+            }
+            if let Some(flip_to_fit) = flip_to_fit {
+                commands.entity(root).insert(flip_to_fit);
+            }
+            if let Some(menu_placement) = menu_placement {
+                commands.entity(root).insert(menu_placement);
+            }
+            if let Some(box_shadow) = box_shadow {
+                commands.entity(root).insert(box_shadow);
+            }
+            root
+        };
+        // The scrim root never carries the explicit open position in the
+        // fullscreen shape (the panel above owns it, so the positioning
+        // pass cannot offset the 100% root); in the default shape the
+        // root is the positioned portal as before.
         commands
             .entity(root)
-            .insert(OverlayOpenPosition(open_position));
+            .insert(OverlayOpenPosition(if fullscreen_scrim {
+                None
+            } else {
+                open_position
+            }));
         if let Some(pop_scope) = pop_scope {
             commands.entity(root).insert(pop_scope);
-        }
-        if let Some(box_shadow) = box_shadow {
-            commands.entity(root).insert(box_shadow);
         }
         commands.entity(root).observe(on_overlay_scrim_click);
 
         if separate_overlay_child {
             if let Some(builder) = overlay_child_builder.clone() {
-                commands.entity(root).insert(OverlayChildBuilder(builder));
+                commands
+                    .entity(content_parent)
+                    .insert(OverlayChildBuilder(builder));
             }
             // The overlay child is built eagerly (hidden while the portal
             // is closed); the first sync pass discards it again when
             // `maintain_state` is `false`, and the registered builder
             // closure remounts it on the next show.
-            let overlay_child = spawn_overlay_child(commands, root, maintain_state, open);
+            let overlay_child = spawn_overlay_child(commands, content_parent, maintain_state, open);
             if let Some(builder) = &overlay_child_builder {
                 builder(commands, overlay_child);
             }
@@ -777,7 +884,7 @@ impl IntoUiElement for OverlayPortalBuilder {
             }
         } else {
             for child in children {
-                child.spawn_into(commands, Some(root));
+                child.spawn_into(commands, Some(content_parent));
             }
         }
 

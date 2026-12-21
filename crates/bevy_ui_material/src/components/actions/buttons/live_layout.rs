@@ -42,6 +42,11 @@ pub(crate) const fn constrained_fixed_extent(fixed: f32, min: f32, max: Option<f
         Some(maximum) if maximum.is_finite() => maximum.max(safe_min),
         _ => f32::INFINITY,
     };
+    // Equal/inverted bounds (including `-0.0` vs `+0.0`) canonicalize to
+    // the minimum so the inverted-max contract is bit-exact.
+    if upper <= safe_min {
+        return safe_min;
+    }
     fixed.clamp(safe_min, upper)
 }
 

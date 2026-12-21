@@ -12,7 +12,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 use bevy::ecs::query::{Or, With};
 use bevy::ecs::system::{Local, Query};
-use bevy::ui::{BorderRadius, Node, UiRect, Val};
+use bevy::ui::{BorderRadius, JustifyContent, Node, UiRect, Val};
 use bevy_ui_foundation::date::Locale;
 
 use crate::core::a11y::Md3LiveRegion;
@@ -894,6 +894,7 @@ pub(super) fn sync_text_field_decoration_system(
             With<Md3TextFieldNotchSegment>,
         )>,
     >,
+    footers: Query<(), With<Md3TextFieldFooterRow>>,
     mut stack: Local<Vec<Entity>>,
 ) {
     for (entity, state, _children) in &mut fields {
@@ -902,11 +903,44 @@ pub(super) fn sync_text_field_decoration_system(
         } else {
             bevy::ui::Display::None
         };
+        // B25-05: the footer row is spawned even while empty (so a
+        // later validation error can render); it only shows while
+        // supporting/error/counter text exists (or an empty error
+        // decoration reserves the row, WP-1/T4).
+        let supporting = if state.is_error() {
+            state.error_text.as_str()
+        } else {
+            state.supporting_text.as_str()
+        };
+        let counter_present = state.counter_text().is_some();
+        let footer_needed = !supporting.is_empty()
+            || counter_present
+            || (state.is_error() && state.error_decoration);
+        let footer_display = if state.decoration_enabled && footer_needed {
+            bevy::ui::Display::Flex
+        } else {
+            bevy::ui::Display::None
+        };
+        let footer_justify = if !supporting.is_empty() || counter_present {
+            JustifyContent::SpaceBetween
+        } else {
+            JustifyContent::End
+        };
         super::visual_sync::visit_descendants(entity, &children, &mut stack, |child| {
-            if let Ok(mut node) = decorations.get_mut(child)
-                && node.display != display
-            {
-                node.display = display;
+            if let Ok(mut node) = decorations.get_mut(child) {
+                let (target_display, target_justify) = if footers.contains(child) {
+                    (footer_display, Some(footer_justify))
+                } else {
+                    (display, None)
+                };
+                if node.display != target_display {
+                    node.display = target_display;
+                }
+                if let Some(justify) = target_justify
+                    && node.justify_content != justify
+                {
+                    node.justify_content = justify;
+                }
             }
         });
     }

@@ -382,7 +382,12 @@ impl<A: Bundle<Effect: NoBundleEffect>> Md3ListItem<A> {
         // (`containment.dart:1392,1417-1421`), so a selected row shows the
         // same surface as an unselected one and only the text colours
         // change. `Surface` is this crate's equivalent of that backing
-        // material for a standalone item.
+        // material for a standalone item. The one exception is the
+        // expressive segmented generation: its documented separated
+        // segments paint `surfaceContainerLow` over the host surface
+        // (see `Md3ListItemSpec::paints_separated_surface`), while
+        // baseline (including baseline segmented) tiles keep the
+        // Flutter `Surface` paint above.
         // WP-24-5: effective theme = builder clone filled from
         // `Md3Theme.list_tile_theme`; explicit widget tile colours
         // still win, selected falls back to the tile colour.
@@ -395,9 +400,11 @@ impl<A: Bundle<Effect: NoBundleEffect>> Md3ListItem<A> {
             theme_data
                 .selected_tile_color
                 .or(theme_data.tile_color)
-                .unwrap_or(SemanticToken::Surface)
+                .unwrap_or_else(|| spec.default_background_token())
         } else {
-            theme_data.tile_color.unwrap_or(SemanticToken::Surface)
+            theme_data
+                .tile_color
+                .unwrap_or_else(|| spec.default_background_token())
         };
         // M3 disabled list items keep a transparent tile background and dim
         // only the content: `ThemeData.disabledColor` resolves to
@@ -812,7 +819,7 @@ fn spawn_list_item_children(
                         theme,
                         headline,
                         disabled_content,
-                        TypeScaleToken::BodyLarge,
+                        spec.headline_type_token(),
                     )
                 } else {
                     spawn_text(
@@ -820,7 +827,7 @@ fn spawn_list_item_children(
                         theme,
                         headline,
                         text_token,
-                        TypeScaleToken::BodyLarge,
+                        spec.headline_type_token(),
                     )
                 };
                 headline_entity = Some(text);
@@ -844,7 +851,7 @@ fn spawn_list_item_children(
                         theme,
                         supporting,
                         disabled_content,
-                        TypeScaleToken::BodyMedium,
+                        spec.supporting_type_token(),
                     )
                 } else {
                     spawn_text(
@@ -852,7 +859,7 @@ fn spawn_list_item_children(
                         theme,
                         supporting,
                         supporting_token,
-                        TypeScaleToken::BodyMedium,
+                        spec.supporting_type_token(),
                     )
                 };
                 supporting_entity = Some(text);

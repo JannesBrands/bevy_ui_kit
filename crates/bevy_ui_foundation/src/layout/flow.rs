@@ -18,7 +18,10 @@
 //! - children spawn absolutely positioned at the origin (Flutter's
 //!   layout offset is always `Offset.zero`, `flow.dart:333`), so
 //!   Taffy never flow-positions them and an `auto` flow root does
-//!   not measure them;
+//!   not measure them; a child appended after spawn is absolutized
+//!   by the runtime pass on its next stamp (see
+//!   `stamp_child_position`), so appended children behave exactly
+//!   like builder children;
 //! - [`sync_flow_system`] prices the incoming interval (WP-2, see
 //!   the `multi_child` module), calls the delegate's `getSize`
 //!   closure and constrains the result into it, stamps each

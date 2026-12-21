@@ -150,9 +150,15 @@ pub const CHECKBOX_DEFAULT_BORDER_COLOR: CupertinoDynamicColor = CupertinoDynami
 );
 
 /// Disabled border (`_kDisabledBorderColor`, `checkbox.dart:23-26`):
-/// black at alpha 13/255 in both appearances.
+/// black in both appearances.
+///
+/// Audit B4 deviation: alpha is 64/255
+/// instead of Flutter's 13/255 — at 13/255 the border composited
+/// over a white card measures contrast 1.12 (invisible); 64/255
+/// reaches ~1.84 while keeping the muted disabled read (matching
+/// the radio's disabled border token).
 pub const CHECKBOX_DISABLED_BORDER_COLOR: CupertinoDynamicColor =
-    CupertinoDynamicColor::with_dark(Color::srgba_u8(0, 0, 0, 13), Color::srgba_u8(0, 0, 0, 13));
+    CupertinoDynamicColor::with_dark(Color::srgba_u8(0, 0, 0, 64), Color::srgba_u8(0, 0, 0, 64));
 
 /// Disabled check colour (`_kDisabledCheckColor`, `checkbox.dart:19-22`):
 /// black/white at alpha 64/255 by appearance.

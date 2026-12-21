@@ -27,7 +27,7 @@
 )]
 #[path = "common/mod.rs"]
 mod common;
-use common::{children_of, painted_of, spawn_ui, spawn_widget, test_app};
+use common::{children_of, painted_of, spawn_ui, spawn_widget, test_app, text_field_container};
 
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::prelude::Node;
@@ -535,8 +535,16 @@ fn text_field_input_theme_drives_padding_dense_and_constraints() {
         Md3TextField::new("Name").spawn(child, theme)
     });
     let node = app.world().entity(field).get::<Node>().expect("shell node");
+    // B25-01: themed padding paints on the decorated container
+    // child; min-width/min-height constraints stay on the wrapper.
+    let container = text_field_container(&app, field);
+    let shell = app
+        .world()
+        .entity(container)
+        .get::<Node>()
+        .expect("container node");
     assert_eq!(
-        node.padding,
+        shell.padding,
         UiRect::all(Val::Px(7.0)),
         "themed contentPadding"
     );

@@ -2,7 +2,7 @@
 //!
 //! Test bodies are unchanged from the original suite; only their
 //! module placement and imports differ.
-
+#![allow(clippy::suboptimal_flops)]
 #![allow(clippy::module_name_repetitions)]
 #![allow(
     clippy::expect_used,
@@ -67,24 +67,24 @@ fn classic_segmented_insets_and_equalizes_segments() {
 
     // Every segment carries `flex_grow: 0` and the widest label's
     // intrinsic width as its shared flex basis (CUP-16; Flutter sizes
-    // every segment to the widest child's intrinsic width,
-    // `segmented_control.dart:751-767`), so the control shrink-wraps
-    // instead of stretching into a loose parent. Segments carry no
-    // padding of their own (CUP-07): the 16 dp lives only on the outer
-    // control above.
+    // every segment to the widest child's intrinsic width plus the
+    // 8 dp inset on each side (audit fix: intrinsic + 16 dp), so the
+    // control shrink-wraps instead of stretching into a loose parent.
+    // Segments carry no padding of their own (CUP-07): the inset lives
+    // in the basis and the 16 dp outer padding stays on the control.
     let font_size = app
         .world()
         .resource::<bevy_ui_cupertino::foundations::theme::CupertinoThemeData>()
         .text_theme
         .text
         .font_size;
-    let widest_intrinsic = 5.0 * font_size * 0.55;
+    let widest_intrinsic = 5.0 * font_size * 0.55 + 16.0;
     for value in 0..3 {
         let segment = child_with(&app, control, CupertinoControlPart::Segment(value));
         assert_eq!(
             node(&app, segment).flex_basis,
             Val::Px(widest_intrinsic),
-            "segment {value} uses the widest label intrinsic as basis"
+            "segment {value} uses the widest label intrinsic plus inset as basis"
         );
         assert_eq!(node(&app, segment).flex_grow, 0.0);
         assert_eq!(

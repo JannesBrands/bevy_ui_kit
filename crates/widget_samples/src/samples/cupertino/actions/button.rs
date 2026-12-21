@@ -176,7 +176,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         events,
         "CupertinoButtonLongPress: none yet",
         13.0,
-        CupertinoColors::SECONDARY_LABEL,
+        CupertinoColors::LABEL,
     );
     cx.commands
         .entity(long_press_status)
@@ -186,7 +186,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         events,
         "Focus: none yet - press Tab to traverse buttons",
         13.0,
-        CupertinoColors::SECONDARY_LABEL,
+        CupertinoColors::LABEL,
     );
     cx.commands.entity(focus_status).insert(ButtonFocusStatus);
     spawn_caption(

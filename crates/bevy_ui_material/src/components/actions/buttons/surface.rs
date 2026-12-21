@@ -535,11 +535,15 @@ pub(crate) fn spawn_action_parts(
         corner_radii[2],
         corner_radii[3],
     );
-    let outer_node = tap_target_outer_node(
+    let mut outer_node = tap_target_outer_node(
         surface.tap_footprint_dp,
         painted_min_width_dp,
         painted_min_height_dp,
     );
+    // Action roots never shrink below their intrinsic width: a wrapping
+    // row must wrap whole buttons instead of crushing the painted
+    // surface (and wrapping its label) mid-button.
+    outer_node.flex_shrink = 0.0;
 
     let entity = commands.spawn((
         UiWidgetButton,
@@ -975,11 +979,12 @@ pub(crate) fn spawn_action_label(
             ..TextFont::default()
         },
         TextColor(resolved),
-        // Labels shrink to the available width instead of overflowing the
-        // button (Flutter's `Flexible` label, `elevated_button.dart:496-502`).
+        // Labels keep their intrinsic (max-content) width: wrapping rows
+        // wrap whole buttons (the action root opts out of shrinking in
+        // `spawn_action_parts`) instead of crushing multi-word labels
+        // onto two lines.
         Node {
-            flex_shrink: 1.0,
-            min_width: Val::Px(0.0),
+            flex_shrink: 0.0,
             ..Node::default()
         },
         Pickable::IGNORE,

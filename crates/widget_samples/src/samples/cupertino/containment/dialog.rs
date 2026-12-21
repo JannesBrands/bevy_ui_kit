@@ -3,6 +3,7 @@
 
 use bevy::prelude::*;
 use bevy_ui_cupertino::components::containment::CupertinoAlertDialogBarrier;
+use bevy_ui_cupertino::components::containment::CupertinoAlertDialogState;
 use bevy_ui_cupertino::{
     CupertinoActivated, CupertinoAlertDialog, CupertinoAlertDialogDismissed, CupertinoColors,
     CupertinoDialogAction, CupertinoDialogActionActivated, CupertinoDialogActionButton,
@@ -89,7 +90,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
                         .barrier_dismissible(true),
                     DialogOpenKind::Locked => CupertinoAlertDialog::new()
                         .title("Terms updated")
-                        .content("Barrier taps and Escape are ignored while barrier_dismissible is false; choose OK to log activation.")
+                        .content("Barrier taps and Escape are ignored while barrier_dismissible is false; choose OK to dismiss.")
                         .action(CupertinoDialogAction::new("OK").default_action(true))
                         .barrier_dismissible(false),
                 };
@@ -107,7 +108,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     spawn_caption(
         cx,
         controls,
-        "The dialog stays presented after an action activates; dismiss through a dismissible barrier or Escape to observe CupertinoAlertDialogDismissed.",
+        "Dismissible dialogs stay presented after an action activates; dismiss through the barrier or Escape to observe CupertinoAlertDialogDismissed. The locked dialog ignores barrier and Escape, so its OK action dismisses it instead (X01-F1).",
     );
 }
 
@@ -123,11 +124,18 @@ fn format_log(log: &DialogLog) -> String {
     )
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "observer walks to the owning dialog state to dismiss a locked dialog"
+)]
 fn on_dialog_action_activated(
     event: On<CupertinoDialogActionActivated>,
     buttons: Query<&CupertinoDialogActionButton>,
     children: Query<&Children>,
     labels: Query<&Text, (With<CupertinoDialogActionLabel>, Without<DialogLog>)>,
+    parents: Query<&ChildOf>,
+    barriers: Query<&CupertinoAlertDialogBarrier>,
+    mut states: Query<&mut CupertinoAlertDialogState>,
     mut logs: Query<(&mut DialogLog, &mut Text)>,
 ) {
     let Ok(button) = buttons.get(event.entity) else {
@@ -149,6 +157,31 @@ fn on_dialog_action_activated(
         log.activations = log.activations.saturating_add(1);
         log.last_action = format!("{label} ({style})");
         text.0 = format_log(&log);
+    }
+    // X01-F1: a locked-barrier dialog (`barrier_dismissible(false)`) blocks
+    // both library close paths (barrier tap / Escape raise `RequestClose`,
+    // which the locked barrier ignores), so without this the sample would
+    // trap the user in a dialog that can never close. When the owning
+    // barrier is non-dismissible, start the exit directly; the dismissed
+    // observer above despawns the dialog once the exit settles.
+    let mut current = Some(event.entity);
+    let mut barrier_dismissible = true;
+    let mut state_entity = None;
+    for _ in 0..16 {
+        let Some(entity) = current else { break };
+        if let Ok(barrier) = barriers.get(entity) {
+            barrier_dismissible = barrier.dismissible;
+        }
+        if states.get(entity).is_ok() {
+            state_entity = Some(entity);
+        }
+        current = parents.get(entity).ok().map(ChildOf::parent);
+    }
+    if !barrier_dismissible
+        && let Some(entity) = state_entity
+        && let Ok(mut state) = states.get_mut(entity)
+    {
+        state.dismiss();
     }
 }
 

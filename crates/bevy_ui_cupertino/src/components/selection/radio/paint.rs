@@ -25,7 +25,10 @@ use bevy_ui_foundation::ControlledSync;
 /// * ring fill: checkmark style → none; disabled → white at 50 %;
 ///   selected → `active_color`; else `inactive_color`;
 /// * ring border: transparent while selected-and-enabled, the
-///   disabled border while disabled, else the default border;
+///   disabled border while disabled, else the default border
+///   (audit B2 deviation: an unselected checkmark-style radio keeps
+///   the default/disabled resting ring instead of painting nothing —
+///   a fully transparent control is invisible until selected);
 /// * dot: `fill_color` (disabled-selected falls back to the disabled
 ///   inner colour unless `fill_color` was set explicitly — sentinel
 ///   default), sized 5.95 dp only while selected;
@@ -59,14 +62,17 @@ pub(super) fn radio_paint(
     } else {
         ring_fill
     };
-    let (ring_border, ring_border_width) =
-        if state.use_checkmark_style || (state.selected && !state.disabled) {
-            (CupertinoDynamicColor::new(Color::NONE), 0.0)
-        } else if state.disabled {
-            (RADIO_DISABLED_BORDER_COLOR, RADIO_BORDER_DP)
-        } else {
-            (RADIO_DEFAULT_BORDER_COLOR, RADIO_BORDER_DP)
-        };
+    // Audit B2: the checkmark style no longer suppresses the resting
+    // ring — only the selected-and-enabled state (whose checkmark
+    // glyph is the visible affordance) stays borderless, exactly
+    // like the dot style.
+    let (ring_border, ring_border_width) = if state.selected && !state.disabled {
+        (CupertinoDynamicColor::new(Color::NONE), 0.0)
+    } else if state.disabled {
+        (RADIO_DISABLED_BORDER_COLOR, RADIO_BORDER_DP)
+    } else {
+        (RADIO_DEFAULT_BORDER_COLOR, RADIO_BORDER_DP)
+    };
     let dot = if state.use_checkmark_style {
         CupertinoDynamicColor::new(Color::NONE)
     } else if state.disabled

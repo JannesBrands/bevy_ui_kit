@@ -1,6 +1,6 @@
 use super::common::{
     component, field_state, interaction, press_key, press_logical_key, settle, spawn_ui, test_app,
-    text_content, tick, type_text,
+    text_content, text_field_container, tick, type_text,
 };
 
 use super::{
@@ -315,7 +315,7 @@ fn disabled_field_blocks_focus_and_typing_and_marks_native_readonly() {
             .is_none_or(|ring| !ring.is_visible())
     );
     assert_eq!(
-        component::<Node>(&app, field).border,
+        component::<Node>(&app, text_field_container(&app, field)).border,
         UiRect::bottom(Val::Px(1.0))
     );
     let changes = observe_text_changed(&mut app, field);
@@ -386,7 +386,7 @@ fn read_only_field_focuses_selects_and_submits_but_blocks_mutation() {
     );
     tick(&mut app, Duration::from_millis(167));
     assert_eq!(
-        component::<Node>(&app, field).border,
+        component::<Node>(&app, text_field_container(&app, field)).border,
         UiRect::bottom(Val::Px(2.0))
     );
 

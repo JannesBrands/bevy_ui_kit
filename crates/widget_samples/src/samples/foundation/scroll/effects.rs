@@ -203,7 +203,7 @@ pub(super) fn scroll_restoration(cx: &mut SampleContext<'_, '_, '_>) {
     caption(
         cx,
         card,
-        "Scroll each list and let it come to rest, then press the button to despawn and respawn both views.",
+        "Scroll each list and let it come to rest, then press the button once to despawn both views and again to respawn them.",
     );
     let columns = flow_row(cx, card);
 

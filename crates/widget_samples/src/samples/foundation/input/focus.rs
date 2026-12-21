@@ -5,7 +5,7 @@ use bevy::input::ButtonState;
 use bevy::input::keyboard::{KeyCode, KeyboardInput};
 use bevy::input_focus::{FocusGained, FocusLost, FocusedInput};
 use bevy::prelude::*;
-use bevy::ui::{AlignItems, JustifyContent};
+use bevy::ui::{AlignItems, JustifyContent, UiRect, Val};
 use bevy_ui_foundation::prelude::*;
 use bevy_ui_foundation::{
     ActionInvoked, Actions, FocusOrderKey, GestureActivated, InvokeOutcome, KeyEventResult,
@@ -49,6 +49,7 @@ pub(super) fn sample_focussurface(cx: &mut SampleContext<'_, '_, '_>) {
             .h_px(76.0)
             .rounded(10.0)
             .bg(PANEL_LIGHT)
+            .border(1.0, BORDER)
             .align_items(AlignItems::Center)
             .justify_content(JustifyContent::Center)
             .child(UiText::new(label).size(13.0).color(WHITE))
@@ -61,17 +62,34 @@ pub(super) fn sample_focussurface(cx: &mut SampleContext<'_, '_, '_>) {
         cx.commands.entity(card).observe(
             move |_: On<FocusGained>,
                   mut colors: Query<&mut BackgroundColor>,
+                  mut nodes: Query<&mut Node>,
+                  mut borders: Query<&mut BorderColor>,
                   mut texts: Query<&mut Text>| {
                 if let Ok(mut color) = colors.get_mut(card) {
                     color.0 = ACCENT;
+                }
+                if let Ok(mut node) = nodes.get_mut(card) {
+                    node.border = UiRect::all(Val::Px(2.0));
+                }
+                if let Ok(mut border) = borders.get_mut(card) {
+                    *border = BorderColor::all(WHITE);
                 }
                 set_text(&mut texts, status_label, message.clone());
             },
         );
         cx.commands.entity(card).observe(
-            move |_: On<FocusLost>, mut colors: Query<&mut BackgroundColor>| {
+            move |_: On<FocusLost>,
+                  mut colors: Query<&mut BackgroundColor>,
+                  mut nodes: Query<&mut Node>,
+                  mut borders: Query<&mut BorderColor>| {
                 if let Ok(mut color) = colors.get_mut(card) {
                     color.0 = PANEL_LIGHT;
+                }
+                if let Ok(mut node) = nodes.get_mut(card) {
+                    node.border = UiRect::all(Val::Px(1.0));
+                }
+                if let Ok(mut border) = borders.get_mut(card) {
+                    *border = BorderColor::all(BORDER);
                 }
             },
         );
@@ -170,7 +188,7 @@ pub(super) fn sample_shortcuts(cx: &mut SampleContext<'_, '_, '_>) {
     let status_label = status(
         cx,
         holder,
-        "Focused surface ready — press K, J, or Shift+R.",
+        "Focused surface ready — press K, J, or Shift+R. · value 0.",
     );
     let shortcuts = Shortcuts::new()
         .bind(KeyChord::new(KeyCode::KeyK), "increment")
@@ -220,6 +238,7 @@ pub(super) fn sample_shortcuts(cx: &mut SampleContext<'_, '_, '_>) {
     );
     cx.commands.entity(card).observe(
         move |_: On<FocusGained>,
+              demo: Res<ShortcutDemo>,
               mut colors: Query<&mut BackgroundColor>,
               mut texts: Query<&mut Text>| {
             if let Ok(mut color) = colors.get_mut(card) {
@@ -228,7 +247,10 @@ pub(super) fn sample_shortcuts(cx: &mut SampleContext<'_, '_, '_>) {
             set_text(
                 &mut texts,
                 status_label,
-                "Shortcut surface focused — press K, J, or Shift+R.",
+                format!(
+                    "Shortcut surface focused — press K, J, or Shift+R. · value {}.",
+                    demo.value
+                ),
             );
         },
     );

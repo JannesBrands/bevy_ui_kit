@@ -4,7 +4,7 @@
 
 The queue is strictly first-in, first-out; there is no priority field, so ordering is the order of `push` calls. `advance_snackbar_queue_system` advances only the front entry's timer, and only after its surface's entrance transition completes, emitting `Md3Dismissed` with `DismissReason::Programmatic` when it expires. Queue entries are cloneable string-based descriptions, so rich content via `Md3Snackbar::spawn_with_content` is available only for directly spawned standalone bars, not queued ones. Associate an entity with `.for_entity` when your own system needs to observe that dismissal.
 
-The demo runs a real `Md3SnackbarQueue` with controls for Queue message, Queue second, Advance timer 5 s, Dismiss current, and Clear queue, while a readout reports the front entry, waiting count, and next id.
+The demo runs a real `Md3SnackbarQueue` with controls for Queue message, Queue second, Advance timer 5 s, Dismiss current, and Clear queue, while a readout reports the front entry, waiting count, and next id. The demo drives a local queue instance: its standalone front bar expires after its 4-second duration, and the local FIFO then shows the next entry automatically. The **Advance timer 5 s** control still expires the current entry immediately for quick manual stepping.
 
 ## Interactive demo
 
@@ -14,7 +14,7 @@ The demo runs a real `Md3SnackbarQueue` with controls for Queue message, Queue s
 
 ## Try it
 
-Click **Queue message** or **Queue second** and watch only the front bar appear while the rest wait. Use **Advance timer 5 s** or **Dismiss current** to reveal the next entry, then **Clear queue** to empty the queue and see the readout report front none.
+Click **Queue message** or **Queue second** and watch only the front bar appear while the rest wait; it expires after 4 seconds and reveals the next entry. Use **Advance timer 5 s** or **Dismiss current** to move the FIFO forward immediately, then **Clear queue** to empty the queue and see the readout report front none.
 
 ## Minimal example
 

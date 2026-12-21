@@ -265,10 +265,12 @@ pub(super) fn spawn_material_accessibility(cx: &mut SampleContext<'_, '_, '_>) {
             ChildOf(live_box),
         ))
         .id();
-    helpers::caption(
+    helpers::bound_text(
         cx,
         live_box,
         "Status role + live region (Polite by default); Md3A11yPlugin projects Md3A11yMeta onto foundation SemanticsProperties.",
+        12.0,
+        SemanticToken::InverseOnSurface,
     );
 
     let overlay = cx

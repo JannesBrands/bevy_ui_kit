@@ -21,7 +21,10 @@
 //! about that origin needs the translation `origin * (1 - s)` in
 //! Bevy's left-edge-pivoted `UiTransform` space.
 
-use super::{CupertinoWheelState, OVER_AND_UNDER_CENTER_OPACITY, f32_to_i64, usize_to_f32};
+use super::{
+    CupertinoWheelState, OVER_AND_UNDER_CENTER_OPACITY, TIMER_COLUMN_WIDTH_DP,
+    TIMER_PICKER_LABEL_PAD_DP, f32_to_i64, usize_to_f32, widest_picker_text_width,
+};
 use bevy::math::Vec2;
 
 /// Largest visible cylinder angle (`_maxVisibleRadian`,
@@ -110,6 +113,105 @@ pub(super) fn row_scales(
         scale *= magnification;
     }
     scale
+}
+
+/// Whether a pool row spanning `screen_top..screen_top + item_extent`
+/// (drum-relative pixels, the unscaled row box the paint sync
+/// positions) lies fully inside the drum: never sliced by either
+/// drum edge and never painted wholly outside it (audit
+/// P01-1/P02-1/P03-1). The 1 dp tolerance mirrors the audit
+/// expectation: sub-pixel overshoot counts as inside, any real
+/// crossing does not.
+#[must_use]
+pub(super) fn row_fully_inside_drum(screen_top: f32, item_extent: f32, drum_height: f32) -> bool {
+    if !screen_top.is_finite() || !item_extent.is_finite() || !drum_height.is_finite() {
+        return false;
+    }
+    let screen_bottom = screen_top + item_extent;
+    let crosses_top = screen_top < -1.0 && screen_bottom > 1.0;
+    let crosses_bottom = screen_top < drum_height - 1.0 && screen_bottom > drum_height + 1.0;
+    let fully_outside = screen_bottom <= 1.0 || screen_top >= drum_height - 1.0;
+    !crosses_top && !crosses_bottom && !fully_outside
+}
+
+/// Drum-edge culling of a pool row's opacity (audit
+/// P01-1/P02-1/P03-1): a row whose cylindrical screen span crosses
+/// or leaves the drum paints at opacity `0` instead of being sliced
+/// by the drum edge — rows enter the drum whole, never half-cut.
+/// The centred band (`|distance| < 0.5`, the row under the
+/// selection bar) always keeps its base opacity, so a drum shorter
+/// than one item extent still shows its selection. Fully-inside
+/// rows keep `base_opacity` verbatim (centre `1.0`, neighbours
+/// [`OVER_AND_UNDER_CENTER_OPACITY`]).
+#[must_use]
+pub(super) fn drum_edge_opacity(
+    base_opacity: f32,
+    distance_items: f32,
+    drum_height: f32,
+    item_extent: f32,
+    diameter_ratio: f32,
+    squeeze: f32,
+) -> f32 {
+    if base_opacity <= 0.0 || distance_items.abs() < 0.5 {
+        return base_opacity;
+    }
+    let screen_top = drum_height / 2.0
+        + cylindrical_center_offset_px(
+            distance_items,
+            drum_height,
+            item_extent,
+            diameter_ratio,
+            squeeze,
+        )
+        - item_extent / 2.0;
+    if row_fully_inside_drum(screen_top, item_extent, drum_height) {
+        base_opacity
+    } else {
+        0.0
+    }
+}
+
+/// Widest painted number of a timer column at `font_size_px` (the
+/// magnified picker size): the two-digit rows dominate, and the
+/// unit label clears the widest of them (audit P03-2). A wheel
+/// without materialized labels (lazy/hand-built) falls back to the
+/// two-digit `"00"` measure.
+#[must_use]
+pub(super) fn timer_number_width_px(state: &CupertinoWheelState, font_size_px: f32) -> f32 {
+    if state.labels().is_empty() {
+        widest_picker_text_width(&["00".to_owned()], font_size_px)
+    } else {
+        widest_picker_text_width(state.labels(), font_size_px)
+    }
+}
+
+/// Horizontal `left` (percent of the column width) of a timer unit
+/// label (audit P03-2): the column centre plus half the widest
+/// number plus [`TIMER_PICKER_LABEL_PAD_DP`], so the centred number
+/// never runs under its unit word. The dp inset is expressed
+/// against the column width capped at the intrinsic
+/// [`TIMER_COLUMN_WIDTH_DP`]: a stretched edge column keeps at
+/// least the intrinsic-centre offset in percent terms, while a
+/// narrower column uses its actual width so the dp inset itself is
+/// preserved. Clamped into the column (`50..=95` %) for degenerate
+/// narrow columns.
+#[must_use]
+pub(super) fn timer_unit_left_percent(number_width_px: f32, column_width_px: f32) -> f32 {
+    let number = if number_width_px.is_finite() && number_width_px > 0.0 {
+        number_width_px
+    } else {
+        0.0
+    };
+    // The 0.01 dp guard keeps the percent round-trip (dp -> % ->
+    // dp at a different column width) from landing an ulp short of
+    // the required clearance.
+    let inset = number / 2.0 + TIMER_PICKER_LABEL_PAD_DP + 0.01;
+    let reference = if column_width_px.is_finite() && column_width_px > 0.0 {
+        column_width_px.min(TIMER_COLUMN_WIDTH_DP)
+    } else {
+        TIMER_COLUMN_WIDTH_DP
+    };
+    (50.0 + 100.0 * inset / reference).clamp(50.0, 95.0)
 }
 
 /// Horizontal projection origin in pixels from the measured column

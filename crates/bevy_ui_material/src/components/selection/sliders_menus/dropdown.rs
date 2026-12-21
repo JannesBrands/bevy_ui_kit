@@ -62,10 +62,19 @@ use bevy_ui_foundation::{SemanticsCollapse, SemanticsExpand};
 /// `supportingTextPadding: EdgeInsets.only(top: 10)` over a 14 dp
 /// helper line (`selection.dart:1217-1229` in the vendored gallery),
 /// so a helper/error dropdown root is 56 + 10 + 14 = 80 dp tall.
-const SUPPORTING_TOP_GAP_DP: f32 = 10.0;
+pub(super) const SUPPORTING_TOP_GAP_DP: f32 = 10.0;
 
 /// Height of the supporting (helper/error) line.
-const SUPPORTING_LINE_HEIGHT_DP: f32 = 14.0;
+pub(super) const SUPPORTING_LINE_HEIGHT_DP: f32 = 14.0;
+
+/// Supporting (helper/error) line below the trigger (B9): the
+/// form-field sync rewrites its text/colour as validation state
+/// changes (error replaces helper, helper returns when valid).
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Md3DropdownSupportingLine {
+    /// Owning dropdown root.
+    pub(crate) dropdown: Entity,
+}
 
 /// Leading icon slot of a spawned dropdown menu trigger.
 ///
@@ -101,6 +110,10 @@ pub struct Md3DropdownMenuState {
     pub label: String,
     /// Current trigger field text (typed or selected entry label).
     pub text: String,
+    /// Helper line configured at spawn (empty when none); the
+    /// form-field sync restores it into the supporting line once a
+    /// validation error clears (B9).
+    pub(crate) helper_text: String,
     /// Selected entry index, if any.
     pub selected_index: Option<usize>,
     /// Whether the attached menu is open.
@@ -580,13 +593,20 @@ impl Md3DropdownMenu {
             .and_then(|index| items.get(index))
             .and_then(|item| item.leading_icon.clone())
             .or_else(|| items.iter().find_map(|item| item.leading_icon.clone()));
-        let mut field_builder =
-            crate::components::text_inputs::Md3TextField::new(floating_label.clone())
+        let mut field_builder = crate::components::text_inputs::Md3TextField::new(floating_label.clone())
                 .variant(crate::components::text_inputs::Md3TextFieldVariant::Outlined)
                 .value(initial_text.clone())
-                .disabled(disabled);
+                .disabled(disabled)
+                // B5/B10: the dropdown hint paints at rest while no
+                // entry is selected, independent of the floating
+                // label; the supporting line below owns helper/error
+                // text, so the inner field keeps the legacy
+                // spawn-only footer (B9 leaves the row below).
+                .footer_always_spawned(false);
         if let Some(hint) = &self.hint_text {
-            field_builder = field_builder.placeholder(hint.clone());
+            field_builder = field_builder
+                .placeholder(hint.clone())
+                .hint_always_visible(true);
         }
         if let Some(icon_name) = &initial_icon_name {
             field_builder = field_builder.prefix_icon(Md3IconId::Custom(icon_name.clone()));
@@ -645,6 +665,7 @@ impl Md3DropdownMenu {
             };
             let text_scale = theme.effective_text_scale();
             let mut support_text = commands.spawn((
+                Md3DropdownSupportingLine { dropdown: root },
                 Text::new(support.to_owned()),
                 TextFont {
                     font_size: FontSize::Px(theme.scaled_sp(12.0)),
@@ -787,6 +808,7 @@ impl Md3DropdownMenu {
         commands.entity(root).insert(Md3DropdownMenuState {
             label: floating_label,
             text: initial_text.clone(),
+            helper_text: self.helper_text.clone().unwrap_or_default(),
             selected_index,
             open: false,
             items,

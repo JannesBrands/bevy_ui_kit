@@ -8,12 +8,12 @@ use bevy_ui_material::components::actions::{Md3ButtonSize, Md3ButtonVariant, Md3
 use bevy_ui_material::components::communication::Md3ProgressIndicator;
 use bevy_ui_material::components::containment::{Md3Card, Md3CardVariant};
 use bevy_ui_material::components::selection::{Md3Checkbox, Md3Switch};
-use bevy_ui_material::core::events::Activate;
+use bevy_ui_material::core::events::{Activate, Md3CheckboxChanged, Md3CheckboxValue};
 use bevy_ui_material::core::layout::Md3SizeMode;
 use bevy_ui_material::foundations::breakpoints::Md3ViewportContext;
 use bevy_ui_material::{FeedScaffold, SemanticToken, SupportingPaneScaffold, ThemeBackgroundColor};
 
-use super::adaptive::{stage_shell, visual_width};
+use super::adaptive::{stage_shell, stage_shell_with_token, visual_width};
 use super::helpers;
 use crate::runtime::SampleContext;
 
@@ -160,13 +160,35 @@ pub(super) fn spawn_supporting_pane(cx: &mut SampleContext<'_, '_, '_>) {
     let _ = Md3Switch::new(true)
         .semantic_label("Sync")
         .spawn(cx.commands, main_pane, theme);
-    let _ = Md3Checkbox::new()
+    let pin = Md3Checkbox::new()
         .label("Pin supporting pane")
         .spawn(cx.commands, main_pane, theme);
+    cx.commands.entity(pin).observe(
+        move |event: On<Md3CheckboxChanged>,
+              mut demos: Query<&mut SupportingDemo>,
+              mut texts: Query<&mut Text>,
+              mut nodes: Query<&mut Node>| {
+            let Ok(mut demo) = demos.single_mut() else {
+                return;
+            };
+            demo.open = matches!(event.state, Md3CheckboxValue::Checked);
+            refresh_supporting(&demo, &mut texts, &mut nodes);
+            helpers::update_status(
+                &mut texts,
+                status,
+                if demo.open {
+                    "Supporting pane pinned open"
+                } else {
+                    "Supporting pane unpinned"
+                },
+            );
+        },
+    );
     let main_action = Md3CommonButton::new("Primary action")
         .variant(Md3ButtonVariant::Filled)
         .minimum_height_dp(Md3ButtonSize::Small.hit_target_dp())
         .spawn(cx.commands, main_pane, theme);
+    helpers::set_no_shrink(cx, main_action);
     helpers::observe_activate(cx, main_action, status, "Primary action");
 
     let support_pane = cx
@@ -347,7 +369,9 @@ pub(super) fn spawn_feed(cx: &mut SampleContext<'_, '_, '_>) {
     );
 
     let section = helpers::section(cx, page, "Responsive card feed");
-    let stage = stage_shell(cx, section, 1300.0, 280.0);
+    // Surface ground keeps the Filled card (SurfaceContainerHighest)
+    // readable as a card instead of blending into the stage.
+    let stage = stage_shell_with_token(cx, section, 1300.0, 280.0, SemanticToken::Surface);
     let grid = cx
         .commands
         .spawn((

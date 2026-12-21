@@ -350,10 +350,15 @@ fn action_labels_shrink_to_available_width() {
         }
         panic!("label {text:?} not found under {root:?}");
     };
-    shrinkable(label_text(
-        button,
-        "A very long label that must not overflow",
-    ));
+    let common_label = label_text(button, "A very long label that must not overflow");
+    let common_node = app
+        .world()
+        .get::<Node>(common_label)
+        .expect("common button label node");
+    assert_eq!(
+        common_node.flex_shrink, 0.0,
+        "common button labels keep their intrinsic width; the wrapping row wraps whole buttons"
+    );
     shrinkable(label_text(group, "A very long segment label"));
     shrinkable(label_text(chip, "A very long chip label"));
 }

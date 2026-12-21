@@ -24,7 +24,10 @@
 //!   pressed 16 % (`_ToggleButtonDefaultOverlay`, lines 958-980);
 //! * border `onSurface` at 12 % in every state (lines 596-619,
 //!   630-653, 672-695 — all three border colours default to the same
-//!   value), radius `0`, padding `0` (lines 501, 809);
+//!   value), radius `0`, padding `0` in Flutter (lines 501, 809) —
+//!   this crate pads horizontal cells by 8 dp per main-axis side so
+//!   neighbouring content does not touch across the dividers (audit
+//!   A09-1, see `toggle_buttons_spawn`);
 //! * `bodyMedium` text (lines 758-759) and 24 dp icons (line 793);
 //! * a 48 dp minimum per cell (`Size.square(kMinInteractiveDimension)`,
 //!   lines 761-763), or the host `constraints` smallest size, with the

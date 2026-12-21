@@ -31,7 +31,10 @@ use bevy_ui_foundation::{
     PendingAnnouncements, deliver_form_announcement, supports_announce_for,
 };
 
-use super::dropdown::{Md3DropdownMenu, Md3DropdownMenuState};
+use super::dropdown::{
+    Md3DropdownMenu, Md3DropdownMenuState, Md3DropdownSupportingLine, SUPPORTING_LINE_HEIGHT_DP,
+    SUPPORTING_TOP_GAP_DP,
+};
 use super::dropdown_button::{Md3DropdownButton, Md3DropdownButtonState};
 use super::dropdown_controller::Md3DropdownCloseBehavior;
 use super::menu_state::Md3MenuItem;
@@ -40,7 +43,12 @@ use crate::core::a11y::Md3A11yMeta;
 use crate::core::form_order::{Md3FormFieldOrder, next_form_field_order};
 use crate::core::interaction::Md3InteractionState;
 use crate::foundations::color::SemanticToken;
-use crate::foundations::theme::{Md3Theme, ThemeBorderColor};
+use crate::foundations::theme::{Md3Theme, ThemeBorderColor, ThemeTextColor};
+use bevy::color::Alpha;
+use bevy::picking::Pickable;
+use bevy::prelude::{Text, TextColor};
+use bevy::text::TextFont;
+use bevy::ui::{Node, UiRect, Val};
 
 /// Resolves the next error text/decoration flag for `value` under
 /// `focused`, mirroring `sync_text_form_field_system`: forced text
@@ -243,7 +251,15 @@ impl Md3DropdownMenuFormField {
     /// Spawns the wrapped dropdown and attaches the form state.
     #[must_use]
     pub fn spawn(self, commands: &mut Commands, parent: Entity, theme: &Md3Theme) -> Entity {
-        let root = self.menu.spawn(commands, parent, theme);
+        // B9: a forced error is passed into the wrapped menu at
+        // spawn so its supporting line and inner-field error
+        // decoration paint from frame one; the sync below keeps it
+        // winning over the validator afterwards.
+        let menu = match &self.force_error_text {
+            Some(forced) => self.menu.error_text(forced.clone()),
+            None => self.menu,
+        };
+        let root = menu.spawn(commands, parent, theme);
         let order = next_form_field_order();
         commands.entity(root).insert(order);
         let validator = self.validator;
@@ -465,8 +481,10 @@ impl Default for Md3DropdownButtonFormField {
     clippy::too_many_arguments,
     reason = "ECS system signature: the optional media/platform/pending resources preserve the standalone host contract"
 )]
+#[allow(clippy::too_many_lines)]
 pub(crate) fn sync_dropdown_menu_form_field_system(
     mut commands: Commands,
+    theme: Option<Res<Md3Theme>>,
     media: Option<Res<MediaQueryData>>,
     media_components: Query<&MediaQueryDataComponent>,
     parents: Query<&ChildOf>,
@@ -479,7 +497,15 @@ pub(crate) fn sync_dropdown_menu_form_field_system(
         Option<&Md3FormFieldOrder>,
     )>,
     mut fields: Query<&mut Md3TextFieldState>,
+    mut lines: Query<(
+        Entity,
+        &Md3DropdownSupportingLine,
+        &mut Text,
+        &mut TextColor,
+        Option<&mut ThemeTextColor>,
+    )>,
 ) {
+    let scheme = theme.as_deref().map(Md3Theme::color_scheme);
     let mut error_changed = false;
     let mut current_errors: Vec<(u64, Entity, String)> = Vec::new();
     for (root, dropdown, mut form, order) in &mut dropdowns {
@@ -509,6 +535,96 @@ pub(crate) fn sync_dropdown_menu_form_field_system(
                 }
                 if field_state.error_decoration != next_decoration {
                     field_state.error_decoration = next_decoration;
+                }
+            }
+            // B9: mirror the outcome into the supporting line below
+            // the trigger (the error replaces the helper; the
+            // helper returns once valid), spawning the line on
+            // demand when the menu was built without one.
+            let desired_line = if next_text.is_empty() {
+                dropdown.helper_text.clone()
+            } else {
+                next_text.clone()
+            };
+            let line_disabled = dropdown.disabled;
+            let mut line_found = false;
+            for (line_entity, line, mut text, mut color, mut theme_color) in &mut lines {
+                if line.dropdown != root {
+                    continue;
+                }
+                line_found = true;
+                if text.0 != desired_line {
+                    text.0.clone_from(&desired_line);
+                }
+                if line_disabled {
+                    if let Some(scheme) = &scheme {
+                        let expected = scheme.color(SemanticToken::OnSurface).with_alpha(0.38);
+                        if color.0 != expected {
+                            color.0 = expected;
+                        }
+                    }
+                    if theme_color.is_some() {
+                        commands.entity(line_entity).remove::<ThemeTextColor>();
+                    }
+                } else {
+                    let token = if next_text.is_empty() {
+                        SemanticToken::OnSurfaceVariant
+                    } else {
+                        SemanticToken::Error
+                    };
+                    if let Some(scheme) = &scheme {
+                        let expected = scheme.color(token);
+                        if color.0 != expected {
+                            color.0 = expected;
+                        }
+                    }
+                    match theme_color.as_deref_mut() {
+                        Some(binding) if binding.0 != token => binding.0 = token,
+                        Some(_) => {}
+                        None => {
+                            commands
+                                .entity(line_entity)
+                                .insert(ThemeTextColor::new(token));
+                        }
+                    }
+                }
+                break;
+            }
+            if !line_found && !next_text.is_empty() {
+                let scale = theme.as_deref().map_or(1.0, Md3Theme::effective_text_scale);
+                let font_size = theme.as_deref().map_or(12.0, |theme| theme.scaled_sp(12.0));
+                let color = if line_disabled {
+                    scheme.map_or(bevy::color::Color::NONE, |scheme| {
+                        scheme.color(SemanticToken::OnSurface).with_alpha(0.38)
+                    })
+                } else {
+                    scheme.map_or(bevy::color::Color::NONE, |scheme| {
+                        scheme.color(SemanticToken::Error)
+                    })
+                };
+                let mut spawned_line = commands.spawn((
+                    Md3DropdownSupportingLine { dropdown: root },
+                    ChildOf(root),
+                    Text::new(next_text.clone()),
+                    TextFont {
+                        font_size: bevy::text::FontSize::Px(font_size),
+                        ..TextFont::default()
+                    },
+                    TextColor(color),
+                    Node {
+                        height: Val::Px(SUPPORTING_LINE_HEIGHT_DP * scale),
+                        margin: UiRect {
+                            left: Val::Px(16.0 * scale),
+                            right: Val::Px(16.0 * scale),
+                            top: Val::Px(SUPPORTING_TOP_GAP_DP * scale),
+                            bottom: Val::Px(0.0),
+                        },
+                        ..Node::default()
+                    },
+                    Pickable::IGNORE,
+                ));
+                if !line_disabled {
+                    spawned_line.insert(ThemeTextColor::new(SemanticToken::Error));
                 }
             }
             if changed && !next_text.is_empty() {

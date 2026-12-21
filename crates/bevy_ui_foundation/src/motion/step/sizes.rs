@@ -48,7 +48,15 @@ pub(crate) fn step_sizes_system(
         for &child in children {
             if let Ok(computed) = computed_nodes.get(child) {
                 let size = computed.size() * computed.inverse_scale_factor;
-                if size.is_finite() {
+                // A zero `ComputedNode` size before the first layout pass
+                // is not a measurement: accepting it would pin the
+                // container to 0x0 on frame one (and report a spurious
+                // completion before any real size was seen). Discard
+                // both-axes-non-positive sizes until the state first
+                // initialized; afterwards a genuine 0x0 child extent
+                // remains a valid (settled) measurement.
+                let unmeasured_zero = size.x <= 0.0 && size.y <= 0.0;
+                if (state.initialized || !unmeasured_zero) && size.is_finite() {
                     measured.x = measured.x.max(size.x);
                     measured.y = measured.y.max(size.y);
                     any_measured = true;

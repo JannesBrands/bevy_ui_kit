@@ -24,7 +24,7 @@ use crate::foundations::haptics::{CupertinoHapticKind, CupertinoHapticRequested}
 use crate::foundations::scope::{scoped_reduced_motion_or, scoped_theme};
 use crate::foundations::theme::{CupertinoBgColor, CupertinoIconColor, CupertinoTextColor};
 use bevy::ecs::change_detection::DetectChanges;
-use bevy::ecs::query::{Added, With, Without};
+use bevy::ecs::query::{Added, Changed, With, Without};
 use bevy::text::{FontWeight, LetterSpacing};
 use bevy::ui::{BoxShadow, ShadowStyle};
 use bevy_ui_foundation::{SafeAreaInsets, TickerGate};
@@ -373,6 +373,7 @@ pub fn step_cupertino_button_fades_system(
         Option<&CupertinoButton>,
         Option<&CupertinoBgColor>,
     )>,
+    changed_buttons: Query<(), Changed<CupertinoButton>>,
     button_children: Query<&Children>,
     // Label and icon children are distinct spawn entities carrying
     // exactly one binding kind each (see `button.rs` spawn); the
@@ -438,7 +439,14 @@ pub fn step_cupertino_button_fades_system(
         // from the retained `CupertinoButton` spec (variant +
         // explicit overrides) — the theme colour sync alone only
         // re-resolves the copied value. Theme-change frames only.
-        if theme_changed && let (Some(theme), Some(button)) = (theme_ref, button) {
+        // Also re-project on `Changed<CupertinoButton>`: a runtime
+        // mutation of `disabled` (or other retained spec fields) must
+        // refresh the copied background/foreground bindings even when
+        // the theme itself did not change this frame.
+        let button_changed = changed_buttons.contains(entity);
+        if (theme_changed || button_changed)
+            && let (Some(theme), Some(button)) = (theme_ref, button)
+        {
             // WP-26-5/CUP-F02: the refresh derives from the nearest
             // scope snapshot governing this button, not only the
             // global theme.

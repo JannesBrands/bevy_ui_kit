@@ -46,7 +46,7 @@ pub(super) fn spawn_data_table(cx: &mut SampleContext<'_, '_, '_>) {
     helpers::caption(
         cx,
         section,
-        "Text and numeric columns; the Yoghurt row starts selected.",
+        "Text and numeric columns; the Cupcake row starts selected.",
     );
     let theme = cx.md3_theme;
     cx.commands.entity(section).with_children(|spawner| {

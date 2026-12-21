@@ -910,13 +910,30 @@ pub struct CupertinoIconFontOverride(pub Handle<Font>);
 /// Icons with a glyph override in [`CupertinoIconRegistry`] keep the ambient
 /// font, so hosts that ship a custom icon font stay composable. The system is
 /// a no-op while no override resource is inserted.
+///
+/// Registered in `PostUpdate`/`UiSystems::Prepare` before
+/// `bevy_text::detect_text_needs_rerender` (see
+/// `CupertinoFoundationsPlugin`), so the assignment lands before Bevy
+/// marks text for re-render and before the `UiSystems::Content` measure
+/// pass shapes the glyphs. The idle pass also watches
+/// `Changed<TextFont>`: a host override that forces an ambient font in
+/// `Update` (the Material gallery) rewrites the icon nodes' `TextFont`
+/// every frame without touching the glyph component, and only the
+/// `TextFont` change signals that the icon font must be re-stamped
+/// before layout — an added/changed-glyph-only query would let the
+/// ambient font win the steady state and the private-use glyphs would
+/// shape as fallback boxes.
 pub fn apply_cupertino_icon_font_system(
     override_font: Option<Res<CupertinoIconFontOverride>>,
     registry: Option<Res<CupertinoIconRegistry>>,
     mut glyphs: ParamSet<(
         Query<
             (&CupertinoIconGlyph, &mut TextFont),
-            Or<(Added<CupertinoIconGlyph>, Changed<CupertinoIconGlyph>)>,
+            Or<(
+                Added<CupertinoIconGlyph>,
+                Changed<CupertinoIconGlyph>,
+                Changed<TextFont>,
+            )>,
         >,
         Query<(&CupertinoIconGlyph, &mut TextFont)>,
     )>,
@@ -938,9 +955,10 @@ pub fn apply_cupertino_icon_font_system(
             font.font = target.clone();
         }
     };
-    // Idle frames only touch added/changed glyphs; a font-override or
-    // registry change re-applies to every icon (spawn-initial state
-    // arrives via `Added`, never skipped).
+    // Idle frames only touch added/changed glyphs (plus glyphs whose
+    // `TextFont` a host override rewrote — see the system docs); a
+    // font-override or registry change re-applies to every icon
+    // (spawn-initial state arrives via `Added`, never skipped).
     if changed_inputs {
         for (icon, mut font) in &mut glyphs.p1() {
             apply(icon, &mut font);

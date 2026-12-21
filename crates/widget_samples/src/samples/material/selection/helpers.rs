@@ -38,7 +38,9 @@ pub(super) fn row(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) -> Entity 
                 width: Val::Percent(100.0),
                 flex_direction: FlexDirection::Row,
                 flex_wrap: FlexWrap::Wrap,
-                align_items: AlignItems::Center,
+                // Top-align cells so captions line up across specimens
+                // of different heights (audit S03-1/S08-3/S09-3).
+                align_items: AlignItems::FlexStart,
                 column_gap: Val::Px(12.0),
                 row_gap: Val::Px(8.0),
                 ..default()
@@ -160,6 +162,10 @@ pub(super) fn action_button(
     Md3CommonButton::new(label)
         .variant(Md3ButtonVariant::Tonal)
         .minimum_height_dp(Md3ButtonSize::Small.hit_target_dp())
+        // Reserve a single-line width for the label so long captions
+        // ("Inspect validation", "Toggle expressive") do not wrap onto
+        // two or three lines inside the wrapping row (audit B11/B15/B19).
+        .minimum_width_dp(label.chars().count() as f32 * 8.0 + 48.0)
         .spawn(cx.commands, parent, cx.md3_theme)
 }
 

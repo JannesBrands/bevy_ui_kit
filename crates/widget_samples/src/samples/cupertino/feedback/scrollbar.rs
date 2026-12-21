@@ -90,7 +90,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         .entry::<Node>()
         .and_modify(|mut node| {
             node.width = Val::Percent(100.0);
-            node.height = Val::Px(220.0);
+            node.height = Val::Px(210.0);
             node.flex_shrink = 0.0;
         });
 
@@ -155,6 +155,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
             .align_items(AlignItems::Center)
             .justify_content(JustifyContent::Center);
         card.style_mut().flex_shrink = 0.0;
+        card.style_mut().margin = UiRect::horizontal(Val::Px(4.0));
         card = card.child(
             UiText::new(format!("Card {}", index + 1))
                 .size(scaled)

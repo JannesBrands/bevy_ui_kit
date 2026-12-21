@@ -67,6 +67,11 @@ pub(super) fn spawn_fab(cx: &mut SampleContext<'_, '_, '_>) {
         .label("Disabled")
         .tooltip("Disabled")
         .spawn(cx.commands, row, cx.md3_theme);
+    helpers::caption(
+        cx,
+        states,
+        "The disabled FAB paints like an enabled one (Flutter parity) and stays inert.",
+    );
 }
 
 /// MD3-A04: extended FABs across sizes, colour roles, disabled, text-only,
@@ -114,7 +119,7 @@ pub(super) fn spawn_extended_fab(cx: &mut SampleContext<'_, '_, '_>) {
     let row = helpers::row(cx, states);
     let text_only = Md3ExtendedFab::text_only("Compose").spawn(cx.commands, row, cx.md3_theme);
     helpers::observe_activate(cx, text_only, status, "Text-only extended FAB");
-    for (label, expanded) in [("Collapsible on", true), ("Collapsible off", false)] {
+    for (label, expanded) in [("Expanded", true), ("Collapsed", false)] {
         let fab = Md3ExtendedFab::new(Md3IconId::Favorite, label)
             .collapsible(true)
             .expanded(expanded)
@@ -124,6 +129,11 @@ pub(super) fn spawn_extended_fab(cx: &mut SampleContext<'_, '_, '_>) {
     let _disabled = Md3ExtendedFab::new(Md3IconId::Edit, "Disabled")
         .disabled(true)
         .spawn(cx.commands, row, cx.md3_theme);
+    helpers::caption(
+        cx,
+        states,
+        "The collapsed FAB shows its icon only; the disabled FAB paints like an enabled one and stays inert.",
+    );
 }
 
 /// MD3-A05: FAB menus in closed, initially open, and disabled states.
@@ -139,13 +149,18 @@ pub(super) fn spawn_fab_menu(cx: &mut SampleContext<'_, '_, '_>) {
         "Click the trigger to open a menu, then pick an action or close it.",
     );
 
-    let section = helpers::section(cx, page, "States");
-    let row = helpers::row(cx, section);
-    for (label, open, disabled) in [
-        ("Closed menu", false, false),
-        ("Open menu", true, false),
-        ("Disabled menu", false, true),
+    for (title, open, disabled) in [
+        ("Closed", false, false),
+        ("Open", true, false),
+        ("Disabled", false, true),
     ] {
+        let label = match title {
+            "Closed" => "Closed menu",
+            "Open" => "Open menu",
+            _ => "Disabled menu",
+        };
+        let section = helpers::section(cx, page, title);
+        let row = helpers::row(cx, section);
         let menu = Md3FabMenu::new()
             .size(Md3FabSize::Small)
             .trigger_icon(Md3IconId::Add)

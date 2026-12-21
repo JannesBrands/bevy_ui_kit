@@ -22,9 +22,9 @@ use crate::foundations::theme::{
 
 use super::markers::{
     Md3SearchBarContainer, Md3SearchSuggestionButton, Md3SearchViewBarrier, Md3SearchViewDivider,
-    Md3SearchViewHeading, Md3SearchViewIcon, Md3SearchViewPanel, Md3TextFieldCounterText,
-    Md3TextFieldHoverLayer, Md3TextFieldLabelText, Md3TextFieldPlaceholderText,
-    Md3TextFieldValueText,
+    Md3SearchViewHeading, Md3SearchViewIcon, Md3SearchViewPanel, Md3TextFieldContainer,
+    Md3TextFieldCounterText, Md3TextFieldHoverLayer, Md3TextFieldLabelText,
+    Md3TextFieldPlaceholderText, Md3TextFieldValueText,
 };
 use super::motion::{
     LABEL_TRANSITION_SECS, Md3SearchAnchorMotion, Md3SearchViewMotion, Md3TextFieldMotion,
@@ -610,7 +610,8 @@ pub(super) fn animate_search_anchor_system(
 /// when a value changed.
 #[allow(
     clippy::too_many_lines,
-    reason = "cohesive widget visual synchronisation step"
+    private_interfaces,
+    reason = "cohesive widget visual synchronisation step; the container marker is internal to the text-inputs module while the system stays public for standalone hosts"
 )]
 pub fn animate_text_field_visuals_system(
     theme: Option<Res<Md3Theme>>,
@@ -618,14 +619,18 @@ pub fn animate_text_field_visuals_system(
     time: Option<Res<Time>>,
     mut scheme_cache: Option<ResMut<Md3SchemeCache>>,
     children: Query<&Children>,
-    mut fields: Query<(
-        Entity,
-        &Md3TextFieldState,
-        &mut Md3TextFieldMotion,
-        Option<&Md3Disabled>,
-        Option<&mut Node>,
-        Option<&mut BorderColor>,
-    )>,
+    mut fields: Query<
+        (
+            Entity,
+            Option<&Md3TextFieldState>,
+            Option<&mut Md3TextFieldMotion>,
+            Option<&Md3Disabled>,
+            Option<&mut Node>,
+            Option<&mut BorderColor>,
+            Option<&Md3TextFieldContainer>,
+        ),
+        Or<(With<Md3TextFieldState>, With<Md3TextFieldContainer>)>,
+    >,
     mut parts: Query<
         (
             &mut TextColor,
@@ -664,7 +669,13 @@ pub fn animate_text_field_visuals_system(
         None => theme_input_theme,
     };
 
-    for (entity, state, mut motion, disabled, node, border_color) in &mut fields {
+    // B25-01: border tweens computed on wrapper rows are applied to
+    // their container children in the second pass below.
+    let mut border_plans: Vec<(Entity, UiRect, BorderColor)> = Vec::new();
+    for (entity, state, motion, disabled, _node, border_color, _container) in &mut fields {
+        let (Some(state), Some(mut motion)) = (state, motion) else {
+            continue;
+        };
         let focus_target = if state.focused && disabled.is_none() {
             1.0
         } else {
@@ -771,44 +782,39 @@ pub fn animate_text_field_visuals_system(
                 target_border
             };
             motion.border_rendered = lerped_border;
-            if let Some(mut node) = node {
-                if state.decoration_enabled {
-                    // Widths follow `state_border`: 1 dp unfocused, 2 dp
-                    // focused for every enabled state — an unfocused error
-                    // side keeps Flutter's implicit 1 dp `BorderSide` width
-                    // (`input_decorator.dart:5974-6009`; md-inputs WP-4/T16).
-                    let width = if disabled.is_some() || state.effective_border().is_none() {
-                        1.0
-                    } else {
-                        1.0 + factor
-                    };
-                    let border = match state.effective_border() {
-                        super::decoration::Md3InputBorder::Outline => UiRect::all(Val::Px(width)),
-                        super::decoration::Md3InputBorder::Underline => {
-                            UiRect::bottom(Val::Px(width))
-                        }
-                        super::decoration::Md3InputBorder::None => UiRect::ZERO,
-                    };
-                    if node.border != border {
-                        node.border = border;
-                    }
+            // B25-01: the lerped border width paints on the container
+            // child (second pass); the wrapper keeps the lerped
+            // border colour component mirrored.
+            let plan_border_rect = if state.decoration_enabled {
+                // Widths follow `state_border`: 1 dp unfocused, 2 dp
+                // focused for every enabled state — an unfocused error
+                // side keeps Flutter's implicit 1 dp `BorderSide` width
+                // (`input_decorator.dart:5974-6009`; md-inputs WP-4/T16).
+                let width = if disabled.is_some() || state.effective_border().is_none() {
+                    1.0
                 } else {
-                    // md-inputs WP-29-1/MAT-24: `decoration: null` keeps
-                    // the shell border hidden while the focus tween runs.
-                    if node.border != UiRect::ZERO {
-                        node.border = UiRect::ZERO;
-                    }
-                }
-            }
-            if let Some(mut border_color) = border_color {
-                let expected = if state.decoration_enabled {
-                    BorderColor::all(lerped_border)
-                } else {
-                    BorderColor::all(Color::NONE)
+                    1.0 + factor
                 };
-                if *border_color != expected {
-                    *border_color = expected;
+                match state.effective_border() {
+                    super::decoration::Md3InputBorder::Outline => UiRect::all(Val::Px(width)),
+                    super::decoration::Md3InputBorder::Underline => UiRect::bottom(Val::Px(width)),
+                    super::decoration::Md3InputBorder::None => UiRect::ZERO,
                 }
+            } else {
+                // md-inputs WP-29-1/MAT-24: `decoration: null` keeps
+                // the shell border hidden while the focus tween runs.
+                UiRect::ZERO
+            };
+            let plan_border_color = if state.decoration_enabled {
+                BorderColor::all(lerped_border)
+            } else {
+                BorderColor::all(Color::NONE)
+            };
+            border_plans.push((entity, plan_border_rect, plan_border_color));
+            if let Some(mut border_color) = border_color
+                && *border_color != plan_border_color
+            {
+                *border_color = plan_border_color;
             }
         }
         let animate_label = disabled.is_none() && !state.is_error();
@@ -889,6 +895,30 @@ pub fn animate_text_field_visuals_system(
                 background.0 = hover_color;
             }
         });
+    }
+
+    // B25-01 second pass: apply the lerped border rect/colour to
+    // each field's decorated container child.
+    for (_entity, _state, _motion, _disabled, node, border_color, container) in &mut fields {
+        let Some(container) = container else {
+            continue;
+        };
+        let Some((_, plan_border_rect, plan_border_color)) = border_plans
+            .iter()
+            .find(|(owner, _rect, _color)| *owner == container.owner)
+        else {
+            continue;
+        };
+        if let Some(mut node) = node
+            && node.border != *plan_border_rect
+        {
+            node.border = *plan_border_rect;
+        }
+        if let Some(mut border_color) = border_color
+            && *border_color != *plan_border_color
+        {
+            *border_color = *plan_border_color;
+        }
     }
 }
 

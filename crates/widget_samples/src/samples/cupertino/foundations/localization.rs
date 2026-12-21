@@ -53,7 +53,14 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         "Swap CupertinoLocalizations presets and watch every localized label update.",
     );
     let initial = localization_preset(0);
-    let theme_locale = cx.cupertino_theme.locale.as_str().to_owned();
+    let theme_locale = initial.tag.to_owned();
+    // The initially selected preset also writes the theme locale (as the
+    // switch callback does), so status and resource agree from the start.
+    cx.commands.queue(|world: &mut World| {
+        if let Some(mut theme) = world.get_resource_mut::<CupertinoThemeData>() {
+            theme.locale = Locale::parse("en-US").unwrap_or_default();
+        }
+    });
 
     let controls = spawn_card(cx, page);
     spawn_text_weighted(

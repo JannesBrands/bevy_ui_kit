@@ -1,6 +1,6 @@
 //! Shared layout, text, and status helpers for the Cupertino text input samples.
 
-use bevy::asset::AssetServer;
+use bevy::asset::{AssetServer, Assets};
 use bevy::ecs::world::World;
 use bevy::prelude::*;
 use bevy::text::{Font, FontSize, FontWeight, LetterSpacing};
@@ -256,10 +256,25 @@ pub(super) fn spawn_scroll_body(_cx: &mut SampleContext<'_, '_, '_>, page: Entit
     page
 }
 
-/// Loads the bundled `CupertinoIcons.ttf` font override once per app.
+/// Ensures the `CupertinoIcons.ttf` font override points at a loaded font
+/// once per app. A path-based handle inserted by the runtime may never
+/// resolve (e.g. native capture without an `assets/` directory), so when the
+/// existing handle has no loaded asset, fall back to the embedded font.
 pub(super) fn ensure_icon_font(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.queue(|world: &mut World| {
-        if world.get_resource::<CupertinoIconFontOverride>().is_some() {
+        if let Some(existing) = world.get_resource::<CupertinoIconFontOverride>() {
+            let loaded = world
+                .get_resource::<Assets<Font>>()
+                .is_some_and(|assets| assets.get(&existing.0).is_some());
+            if loaded {
+                return;
+            }
+        }
+        if let Some(mut assets) = world.get_resource_mut::<Assets<Font>>() {
+            let handle = assets.add(Font::from_bytes(
+                include_bytes!("../../../../../../assets/fonts/CupertinoIcons.ttf").to_vec(),
+            ));
+            world.insert_resource(CupertinoIconFontOverride(handle));
             return;
         }
         let handle = {

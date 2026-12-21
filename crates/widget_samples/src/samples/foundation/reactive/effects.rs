@@ -43,10 +43,10 @@ pub(super) fn sample_reactivebuilder(cx: &mut SampleContext<'_, '_, '_>) {
             if state.frozen {
                 return ReactiveOutput::Keep;
             }
-            let (label, color) = match state.variant % 3 {
-                0 => ("Variant 0 · Spawn blue card", ACCENT),
-                1 => ("Variant 1 · Spawn amber card", ACCENT2),
-                _ => ("Variant 2 · Spawn green card", ACCENT3),
+            let (label, color, text_color) = match state.variant % 3 {
+                0 => ("Variant 0 · Spawn blue card", ACCENT, Color::WHITE),
+                1 => ("Variant 1 · Spawn amber card", ACCENT2, ON_ACCENT2),
+                _ => ("Variant 2 · Spawn green card", ACCENT3, Color::WHITE),
             };
             ReactiveOutput::spawn(
                 Container::new()
@@ -56,7 +56,7 @@ pub(super) fn sample_reactivebuilder(cx: &mut SampleContext<'_, '_, '_>) {
                     .bg(color)
                     .align_items(AlignItems::Center)
                     .justify_content(JustifyContent::Center)
-                    .child(UiText::new(label).size(14.0).color(Color::WHITE)),
+                    .child(UiText::new(label).size(14.0).color(text_color)),
             )
         }));
     let status_label = caption(cx, holder, "Builder output: variant 0 (not frozen).");
@@ -127,6 +127,7 @@ pub(super) fn sample_reactiveeffect(cx: &mut SampleContext<'_, '_, '_>) {
         .fluid_w(340.0)
         .gap(8.0)
         .main_axis_size(MainAxisSize::Min)
+        .cross_axis_alignment(CrossAxisAlignment::Start)
         .spawn_into(cx.commands, Some(holder));
     let rebuilds = Arc::new(AtomicU32::new(0));
     let run_counter = Arc::clone(&rebuilds);
@@ -142,6 +143,11 @@ pub(super) fn sample_reactiveeffect(cx: &mut SampleContext<'_, '_, '_>) {
                     .spawn_into(commands, Some(entity));
                 for index in 0..state.items {
                     let color = if state.highlight { ACCENT2 } else { ACCENT };
+                    let text_color = if state.highlight {
+                        ON_ACCENT2
+                    } else {
+                        Color::WHITE
+                    };
                     Container::new()
                         .w_px(40.0)
                         .h_px(40.0)
@@ -152,7 +158,7 @@ pub(super) fn sample_reactiveeffect(cx: &mut SampleContext<'_, '_, '_>) {
                         .child(
                             UiText::new(format!("{}", index + 1))
                                 .size(13.0)
-                                .color(Color::WHITE),
+                                .color(text_color),
                         )
                         .spawn_into(commands, Some(tiles));
                 }

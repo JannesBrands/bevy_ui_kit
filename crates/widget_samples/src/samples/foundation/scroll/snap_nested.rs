@@ -5,7 +5,7 @@
 use bevy::ecs::message::MessageWriter;
 use bevy::ecs::observer::On;
 use bevy::prelude::*;
-use bevy::ui::{AlignItems, JustifyContent};
+use bevy::ui::{AlignItems, JustifyContent, Val};
 use bevy_ui_foundation::EasingCurve;
 use bevy_ui_foundation::prelude::*;
 use bevy_ui_foundation::{FixedExtentSnap, GestureActivated, ScrollTo, ScrollViewState};
@@ -144,7 +144,12 @@ pub(super) fn nestedscrollcoordinator(cx: &mut SampleContext<'_, '_, '_>) {
         .extents(Vec2::new(576.0, 260.0), Vec2::new(576.0, 120.0 + 260.0))
         .spawn_into(cx.commands, Some(card));
 
-    Container::new()
+    // The header and the inner view are flex children of the outer
+    // view's 260 px viewport column (380 px of content). Without
+    // shrink protection both compress proportionally to 82 px / 178 px
+    // instead of painting at their declared 120 px / 260 px and being
+    // clipped by the outer viewport.
+    let mut header = Container::new()
         .fluid_w(576.0)
         .h_px(120.0)
         .bg(ACCENT)
@@ -154,16 +159,20 @@ pub(super) fn nestedscrollcoordinator(cx: &mut SampleContext<'_, '_, '_>) {
             UiText::new("Outer collapsible header · 120 px")
                 .size(15.0)
                 .color(Color::WHITE),
-        )
-        .spawn_into(cx.commands, Some(outer));
+        );
+    header.style_mut().flex_shrink = 0.0;
+    header.style_mut().min_height = Val::Px(120.0);
+    header.spawn_into(cx.commands, Some(outer));
 
-    let inner = ScrollView::vertical()
+    let mut inner_builder = ScrollView::vertical()
         .fluid_w(576.0)
         .h_px(260.0)
         .show_scrollbar(true)
         .extents(Vec2::new(576.0, 260.0), Vec2::new(576.0, 20.0 * 30.0))
-        .children(numbered_rows(20, 30.0, "Inner row"))
-        .spawn_into(cx.commands, Some(outer));
+        .children(numbered_rows(20, 30.0, "Inner row"));
+    inner_builder.style_mut().flex_shrink = 0.0;
+    inner_builder.style_mut().min_height = Val::Px(260.0);
+    let inner = inner_builder.spawn_into(cx.commands, Some(outer));
 
     cx.commands
         .entity(outer)

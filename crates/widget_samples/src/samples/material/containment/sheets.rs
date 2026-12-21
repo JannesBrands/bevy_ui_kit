@@ -214,11 +214,21 @@ pub(super) fn spawn_carousel(cx: &mut SampleContext<'_, '_, '_>) {
         helpers::caption(cx, cell, label);
         let stage = helpers::stage(cx, cell, 160.0);
         cx.commands.entity(stage).with_children(|spawner| {
+            let builder_theme = theme.clone();
             let carousel = Md3Carousel::new(layout)
                 .items(5)
                 .height(150.0)
                 .snap(true)
-                .spawn(spawner, theme);
+                .spawn_with_item_builder(spawner, theme, move |child, index| {
+                    child.spawn((
+                        Text::new(format!("Item {index}")),
+                        TextFont {
+                            font_size: FontSize::Px(builder_theme.scaled_sp(16.0)),
+                            ..default()
+                        },
+                        TextColor(builder_theme.color_scheme().on_surface),
+                    ));
+                });
             if index == 0 {
                 primary = carousel;
             }

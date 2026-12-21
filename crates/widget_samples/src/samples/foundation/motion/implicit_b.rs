@@ -30,7 +30,7 @@ pub(super) fn animated_rotation(cx: &mut SampleContext<'_, '_, '_>) {
         .bg(ACCENT)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(UiText::new("Rotate").size(14.0).color(Color::WHITE))
+        .child(UiText::new("Rotate").size(14.0).color(ON_ACCENT))
         .spawn_into(cx.commands, Some(preview));
     let controls = wrap_row(cx, card);
     let label = status(cx, card, "turns = 0.00 (0°)");
@@ -46,7 +46,10 @@ pub(super) fn animated_rotation(cx: &mut SampleContext<'_, '_, '_>) {
             let Ok(mut step) = steps.get_mut(card) else {
                 return;
             };
-            step.0 = (step.0 + 1) % 4;
+            // Turns keep accumulating past 1.0 (batch 11, FND-M08):
+            // wrapping 0.75 -> 0.00 would tween backwards 270 deg
+            // instead of continuing clockwise to the next quarter.
+            step.0 += 1;
             let turns = step.0 as f32 * 0.25;
             if let Ok(mut state) = states.get_mut(widget) {
                 state.set_target_turns(turns);
@@ -54,14 +57,14 @@ pub(super) fn animated_rotation(cx: &mut SampleContext<'_, '_, '_>) {
             set_text(
                 &mut texts,
                 label,
-                format!("turns = {turns:.2} ({:.0}°)", turns * 360.0),
+                format!("turns = {turns:.2} ({:.0}°)", (turns * 360.0) % 360.0),
             );
         },
     );
     caption(
         cx,
         card,
-        "1.0 turn = 360°; AnimatedRotation rotates around the node centre.",
+        "1.0 turn = 360°; turns accumulate past 1.0 so rotation always continues clockwise. AnimatedRotation rotates around the node centre.",
     );
 }
 
@@ -81,7 +84,7 @@ pub(super) fn animated_scale(cx: &mut SampleContext<'_, '_, '_>) {
         .bg(ACCENT3)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(UiText::new("Scale").size(15.0).color(Color::WHITE))
+        .child(UiText::new("Scale").size(15.0).color(ON_ACCENT))
         .spawn_into(cx.commands, Some(preview));
     let controls = wrap_row(cx, card);
     let label = status(cx, card, "scale = 1.00");
@@ -132,7 +135,7 @@ pub(super) fn animated_slide(cx: &mut SampleContext<'_, '_, '_>) {
         .bg(ACCENT2)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(UiText::new("Slide").size(15.0).color(Color::WHITE))
+        .child(UiText::new("Slide").size(15.0).color(ON_ACCENT))
         .spawn_into(cx.commands, Some(preview));
     let controls = wrap_row(cx, card);
     let label = status(cx, card, "offset = (-0.55, 0.00)");
@@ -194,8 +197,17 @@ pub(super) fn animated_size(cx: &mut SampleContext<'_, '_, '_>) {
         .bg(ACCENT)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(UiText::new("Measured child").size(13.0).color(Color::WHITE))
+        .child(UiText::new("Measured child").size(13.0).color(ON_ACCENT))
         .spawn_into(cx.commands, Some(widget));
+    // The measured child must not flex-shrink into a transiently
+    // pinned container (batch 12, FND-M11): with the default shrink
+    // factor a first 0px measurement would squeeze it to its
+    // min-content width and the container would track that instead.
+    cx.commands.queue(move |world: &mut World| {
+        if let Some(mut node) = world.get_mut::<Node>(child) {
+            node.flex_shrink = 0.0;
+        }
+    });
     let controls = wrap_row(cx, card);
     let label = status(cx, card, "Child 150×84 · container tracks measured size");
     cx.commands.entity(card).insert(Toggle(false));
@@ -252,7 +264,7 @@ pub(super) fn animated_cross_fade(cx: &mut SampleContext<'_, '_, '_>) {
         .child(
             UiText::new("First child · 230×110")
                 .size(13.0)
-                .color(Color::WHITE),
+                .color(ON_ACCENT),
         );
     let second = Container::new()
         .fluid_w(320.0)
@@ -264,7 +276,7 @@ pub(super) fn animated_cross_fade(cx: &mut SampleContext<'_, '_, '_>) {
         .child(
             UiText::new("Second child · 320×170")
                 .size(13.0)
-                .color(Color::WHITE),
+                .color(ON_ACCENT),
         );
     let widget = AnimatedCrossFade::new(true, 0.45)
         .curve(EasingCurve::EaseInOut)
@@ -313,7 +325,7 @@ fn switcher_child(index: usize) -> Container {
         .child(
             UiText::new(format!("Child {}", index + 1))
                 .size(16.0)
-                .color(Color::WHITE),
+                .color(ON_ACCENT),
         )
 }
 
@@ -392,11 +404,7 @@ pub(super) fn animated_visibility(cx: &mut SampleContext<'_, '_, '_>) {
         .bg(ACCENT4)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(
-            UiText::new("Visible content")
-                .size(15.0)
-                .color(Color::WHITE),
-        )
+        .child(UiText::new("Visible content").size(15.0).color(ON_ACCENT))
         .spawn_into(cx.commands, Some(preview));
     let controls = wrap_row(cx, card);
     let label = status(cx, card, "Visible · content takes layout space");

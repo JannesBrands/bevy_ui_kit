@@ -6,9 +6,9 @@ use bevy::ui::{AlignItems, JustifyContent};
 use bevy_ui_foundation::EasingCurve;
 use bevy_ui_foundation::prelude::*;
 use bevy_ui_foundation::{
-    AnimatedBoxState, AnimatedOpacityState, AnimatedTransformState, AnimationControllerState,
-    AnimationStatus, AnimationStatusChanged, AnimationValue, FadeTransition, GestureActivated,
-    ScaleTransition, SlideTransition, UiOpacity,
+    AnimatedBoxState, AnimatedOpacityState, AnimatedPrimitiveCompleted, AnimatedTransformState,
+    AnimationControllerState, AnimationStatus, AnimationStatusChanged, AnimationValue,
+    FadeTransition, GestureActivated, MotionDriver, ScaleTransition, SlideTransition, UiOpacity,
 };
 
 use super::common::*;
@@ -50,48 +50,96 @@ pub(super) fn animation_controller(cx: &mut SampleContext<'_, '_, '_>) {
         },
     );
     on_complete(cx, controller, label, "Controller completed / settled");
+    // Repeat-leg chain (batch 12, FND-M19): `Toggle` on the card arms
+    // the return leg. When the proxy finishes the forward repeat leg,
+    // the armed completion starts the timed leg back to empty, so the
+    // bar ends dismissed like the controller instead of stuck full.
+    cx.commands.entity(card).insert(Toggle(false));
+    cx.commands.entity(proxy).observe(
+        move |_: On<AnimatedPrimitiveCompleted>,
+              mut toggles: Query<&mut Toggle>,
+              mut boxes: Query<&mut AnimatedBoxState>| {
+            let Ok(mut armed) = toggles.get_mut(card) else {
+                return;
+            };
+            if !armed.0 {
+                return;
+            }
+            armed.0 = false;
+            if let Ok(mut state) = boxes.get_mut(proxy) {
+                state.set_timed_size(42.0, 28.0, 0.6, EasingCurve::EaseInOutCubic);
+            }
+        },
+    );
 
     let forward_btn = button(cx, controls, "Forward");
     cx.commands.entity(forward_btn).observe(
         move |_: On<GestureActivated>,
               mut controllers: Query<&mut AnimationControllerState>,
+              mut toggles: Query<&mut Toggle>,
               mut boxes: Query<&mut AnimatedBoxState>,
               mut texts: Query<&mut Text>| {
+            if let Ok(mut armed) = toggles.get_mut(card) {
+                armed.0 = false;
+            }
+            let mut duration = 1.2;
             if let Ok(mut state) = controllers.get_mut(controller) {
+                // Proportional proxy leg: forward from a partial
+                // value only needs the remaining fraction of 1.2 s.
+                duration = 1.2 * (1.0 - state.value()).clamp(0.0, 1.0);
                 state.forward();
             }
             if let Ok(mut state) = boxes.get_mut(proxy) {
-                state.set_timed_size(320.0, 28.0, 1.2, EasingCurve::EaseInOutCubic);
+                state.set_timed_size(320.0, 28.0, duration, EasingCurve::EaseInOutCubic);
             }
-            set_text(&mut texts, label, "Forward · 1.2 s");
+            set_text(&mut texts, label, format!("Forward · {duration:.2} s"));
         },
     );
     let reverse_btn = button(cx, controls, "Reverse");
     cx.commands.entity(reverse_btn).observe(
         move |_: On<GestureActivated>,
               mut controllers: Query<&mut AnimationControllerState>,
+              mut toggles: Query<&mut Toggle>,
               mut boxes: Query<&mut AnimatedBoxState>,
               mut texts: Query<&mut Text>| {
+            if let Ok(mut armed) = toggles.get_mut(card) {
+                armed.0 = false;
+            }
+            let mut value = 0.0;
             if let Ok(mut state) = controllers.get_mut(controller) {
+                value = state.value();
                 state.reverse();
             }
+            // Proportional proxy leg (batch 12, FND-M19): reversing
+            // from a partial value takes value x duration, not 1.2 s.
+            let duration = 1.2 * value.clamp(0.0, 1.0);
             if let Ok(mut state) = boxes.get_mut(proxy) {
-                state.set_timed_size(42.0, 28.0, 1.2, EasingCurve::EaseInOutCubic);
+                state.set_timed_size(42.0, 28.0, duration, EasingCurve::EaseInOutCubic);
             }
-            set_text(&mut texts, label, "Reverse · 1.2 s");
+            set_text(
+                &mut texts,
+                label,
+                format!("Reverse · {duration:.2} s (proportional to value {value:.2})"),
+            );
         },
     );
     let repeat_btn = button(cx, controls, "Repeat ×2");
     cx.commands.entity(repeat_btn).observe(
         move |_: On<GestureActivated>,
               mut controllers: Query<&mut AnimationControllerState>,
+              mut toggles: Query<&mut Toggle>,
               mut boxes: Query<&mut AnimatedBoxState>,
               mut texts: Query<&mut Text>| {
             if let Ok(mut state) = controllers.get_mut(controller) {
                 state.repeat(0.6, Some(2), true);
             }
+            // First leg only (0.6 s to full); the armed completion
+            // observer above starts the 0.6 s return leg.
+            if let Ok(mut armed) = toggles.get_mut(card) {
+                armed.0 = true;
+            }
             if let Ok(mut state) = boxes.get_mut(proxy) {
-                state.set_timed_size(320.0, 28.0, 1.2, EasingCurve::EaseInOutCubic);
+                state.set_timed_size(320.0, 28.0, 0.6, EasingCurve::EaseInOutCubic);
             }
             set_text(
                 &mut texts,
@@ -104,18 +152,29 @@ pub(super) fn animation_controller(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.entity(fling_btn).observe(
         move |_: On<GestureActivated>,
               mut controllers: Query<&mut AnimationControllerState>,
+              mut toggles: Query<&mut Toggle>,
               mut boxes: Query<&mut AnimatedBoxState>,
               mut texts: Query<&mut Text>| {
+            if let Ok(mut armed) = toggles.get_mut(card) {
+                armed.0 = false;
+            }
             if let Ok(mut state) = controllers.get_mut(controller) {
                 state.fling(2.5);
             }
             if let Ok(mut state) = boxes.get_mut(proxy) {
-                state.set_timed_size(320.0, 28.0, 0.5, EasingCurve::EaseOutCubic);
+                // The controller flings on Flutter's critically
+                // damped default spring (m=1, k=500, c=2*sqrt(500)),
+                // so the proxy springs the same way instead of
+                // running a fixed 0.5 s timed leg.
+                state.set_driver(MotionDriver::spring(SpringDescription::new(
+                    1.0, 500.0, 44.721_36,
+                )));
+                state.set_target_size(320.0, 28.0);
             }
             set_text(
                 &mut texts,
                 label,
-                "Fling · velocity 2.5 on the default fling spring",
+                "Fling · velocity 2.5 on the default fling spring (proxy springs too)",
             );
         },
     );
@@ -130,10 +189,10 @@ pub(super) fn animation_value_explicit_handles(cx: &mut SampleContext<'_, '_, '_
     let page = crate::ui::foundation_page(
         cx,
         "AnimationValue (explicit handles)",
-        "Use a manual AnimationValue<f32> handle to drive FadeTransition, and keep a controller-bound handle beside it.",
+        "Use a manual AnimationValue<f32> handle to drive FadeTransition. The controller-bound handle has no visible tile and is not visualized here: no host stepper is registered in this sample, so it stays at its initial value (batch 13, FND-M20).",
     );
     let card = panel(cx, page, 760.0);
-    heading(cx, card, "Manual handle · controller-bound handle");
+    heading(cx, card, "Manual handle · bound handle (not visualized)");
     let preview = stage(cx, card, 500.0, 190.0);
     let row = Row::new()
         .spacing(24.0)
@@ -153,7 +212,7 @@ pub(super) fn animation_value_explicit_handles(cx: &mut SampleContext<'_, '_, '_
         .bg(ACCENT3)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(UiText::new("FadeTransition").size(13.0).color(Color::WHITE))
+        .child(UiText::new("FadeTransition").size(13.0).color(ON_ACCENT))
         .spawn_into(cx.commands, Some(row));
     cx.commands
         .entity(fade_node)
@@ -168,7 +227,7 @@ pub(super) fn animation_value_explicit_handles(cx: &mut SampleContext<'_, '_, '_
         .child(
             UiText::new("AnimatedOpacity proxy")
                 .size(12.0)
-                .color(Color::WHITE),
+                .color(ON_ACCENT),
         )
         .spawn_into(cx.commands, Some(row));
     let controls = wrap_row(cx, card);
@@ -206,7 +265,7 @@ pub(super) fn animation_value_explicit_handles(cx: &mut SampleContext<'_, '_, '_
             );
         },
     );
-    let controller_btn = button(cx, controls, "Run controller-bound handle");
+    let controller_btn = button(cx, controls, "Run controller (bound handle not synced)");
     cx.commands.entity(controller_btn).observe(
         move |_: On<GestureActivated>,
               mut controllers: Query<&mut AnimationControllerState>,
@@ -250,7 +309,7 @@ pub(super) fn fade_transition(cx: &mut SampleContext<'_, '_, '_>) {
         .bg(ACCENT3)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(UiText::new("FadeTransition").size(13.0).color(Color::WHITE))
+        .child(UiText::new("FadeTransition").size(13.0).color(ON_ACCENT))
         .spawn_into(cx.commands, Some(row));
     cx.commands
         .entity(fade_node)
@@ -265,7 +324,7 @@ pub(super) fn fade_transition(cx: &mut SampleContext<'_, '_, '_>) {
         .child(
             UiText::new("AnimatedOpacity proxy")
                 .size(12.0)
-                .color(Color::WHITE),
+                .color(ON_ACCENT),
         )
         .spawn_into(cx.commands, Some(row));
     let controls = wrap_row(cx, card);
@@ -342,11 +401,7 @@ pub(super) fn slide_transition(cx: &mut SampleContext<'_, '_, '_>) {
         .bg(ACCENT2)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(
-            UiText::new("SlideTransition")
-                .size(12.0)
-                .color(Color::WHITE),
-        )
+        .child(UiText::new("SlideTransition").size(12.0).color(ON_ACCENT))
         .spawn_into(cx.commands, Some(row));
     cx.commands
         .entity(slide_node)
@@ -361,7 +416,7 @@ pub(super) fn slide_transition(cx: &mut SampleContext<'_, '_, '_>) {
         .child(
             UiText::new("AnimatedSlide proxy")
                 .size(12.0)
-                .color(Color::WHITE),
+                .color(ON_ACCENT),
         )
         .spawn_into(cx.commands, Some(row));
     let controls = wrap_row(cx, card);
@@ -427,11 +482,7 @@ pub(super) fn scale_transition(cx: &mut SampleContext<'_, '_, '_>) {
         .bg(ACCENT3)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
-        .child(
-            UiText::new("ScaleTransition")
-                .size(12.0)
-                .color(Color::WHITE),
-        )
+        .child(UiText::new("ScaleTransition").size(12.0).color(ON_ACCENT))
         .spawn_into(cx.commands, Some(row));
     cx.commands
         .entity(scale_node)
@@ -446,7 +497,7 @@ pub(super) fn scale_transition(cx: &mut SampleContext<'_, '_, '_>) {
         .child(
             UiText::new("AnimatedScale proxy")
                 .size(12.0)
-                .color(Color::WHITE),
+                .color(ON_ACCENT),
         )
         .spawn_into(cx.commands, Some(row));
     let controls = wrap_row(cx, card);

@@ -5,7 +5,7 @@ use bevy::prelude::*;
 use bevy_ui_cupertino::{
     CupertinoActivated, CupertinoColors, CupertinoDynamicColor, CupertinoLinearActivityIndicator,
     CupertinoLinearActivityIndicatorState, CupertinoSegmentedChanged, CupertinoSegmentedControl,
-    CupertinoSlider, CupertinoSliderChanged, CupertinoThemeData,
+    CupertinoSlider, CupertinoSliderChanged, CupertinoSliderState, CupertinoThemeData,
 };
 
 use crate::runtime::SampleContext;
@@ -285,6 +285,7 @@ fn advance_linear_demo_system(
         With<InteractiveLinear>,
     >,
     mut statuses: Query<&mut Text, With<LinearStatus>>,
+    mut sliders: Query<(&mut CupertinoSliderState, &LinearSliderKind)>,
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
     for mut state in &mut states {
@@ -309,6 +310,15 @@ fn advance_linear_demo_system(
         }
         for mut text in &mut statuses {
             text.0 = format_linear_status(*state);
+        }
+        if state.running {
+            for (mut slider, kind) in &mut sliders {
+                if *kind == LinearSliderKind::Progress
+                    && (slider.value - state.progress).abs() > 1e-4
+                {
+                    slider.set_value(state.progress);
+                }
+            }
         }
     }
 }

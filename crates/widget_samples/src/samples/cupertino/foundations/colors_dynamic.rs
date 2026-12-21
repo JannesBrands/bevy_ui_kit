@@ -133,10 +133,12 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         let snapshot = CupertinoThemeData::default()
             .with_brightness(brightness)
             .with_high_contrast(high_contrast);
-        let panel = cx
+        // The caption belongs to the light card, not to the scoped chip
+        // panel: inside the dark scope its SECONDARY_LABEL binding would
+        // re-resolve to light text over the light card (white-on-white).
+        let item = cx
             .commands
             .spawn((
-                CupertinoThemeScope::new(snapshot.clone()),
                 Node {
                     width: Val::Px(196.0),
                     max_width: Val::Percent(100.0),
@@ -145,6 +147,17 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
                     ..default()
                 },
                 ChildOf(quadrant_row),
+            ))
+            .id();
+        let panel = cx
+            .commands
+            .spawn((
+                CupertinoThemeScope::new(snapshot.clone()),
+                Node {
+                    flex_direction: FlexDirection::Column,
+                    ..default()
+                },
+                ChildOf(item),
             ))
             .id();
         cx.commands.spawn((
@@ -159,7 +172,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
             BackgroundColor(snapshot.resolved_color(&probe)),
             ChildOf(panel),
         ));
-        spawn_caption(cx, panel, label);
+        spawn_caption(cx, item, label);
     }
 
     let levels = spawn_card(cx, page);

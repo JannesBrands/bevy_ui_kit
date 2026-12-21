@@ -32,7 +32,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::system::{Commands, Query};
 use bevy::picking::Pickable;
-use bevy::ui::{ComputedNode, Node, PositionType, Val};
+use bevy::ui::{AlignSelf, ComputedNode, Node, PositionType, Val};
 use bevy_a11y::AccessibilityNode;
 
 /// Live stack state for a `Stack`/`IndexedStack` root.
@@ -160,6 +160,28 @@ fn is_positioned(
                 || node.width != Val::Auto
                 || node.height != Val::Auto)
     })
+}
+
+/// Absolutizes one imperatively appended stack child the way the
+/// builder spawn path does (`layout/stack.rs`): a relative child
+/// becomes absolute (with `100%` extents under `StackFit::Expand`)
+/// and its `align_self` returns to `auto` so the stack alignment
+/// owns it. Already-absolute children (an appended `Positioned`, a
+/// hand-placed absolute node) keep their insets and size untouched.
+/// Callers classify `positioned` *before* this runs, so the expand
+/// fill written here cannot reclassify the child as positioned.
+fn adopt_appended_stack_child(child: Entity, fit: StackFit, nodes: &mut Query<&mut Node>) {
+    let Ok(mut node) = nodes.get_mut(child) else {
+        return;
+    };
+    if node.position_type == PositionType::Relative {
+        node.position_type = PositionType::Absolute;
+        if fit == StackFit::Expand {
+            node.width = Val::Percent(100.0);
+            node.height = Val::Percent(100.0);
+        }
+    }
+    node.align_self = AlignSelf::Auto;
 }
 
 /// Resolves the stack's own `min_*` bound on `axis` to logical pixels
@@ -352,6 +374,14 @@ fn apply_indexed_selection(
 /// to the new state in this pass (see `apply_indexed_selection`) and
 /// the marker is updated; settled children are untouched.
 ///
+/// Appended children (WP audit): a direct child attached after spawn
+/// without a `StackChildNode` is adopted on the next pass — absolutized
+/// exactly like a builder child (`StackFit::Expand` fills it to `100%`),
+/// marked, and (for an indexed stack) selected/hidden by position — so
+/// `spawn_into(Some(stack))` behaves like the builder path. A child
+/// appended as `Positioned` (or otherwise already absolute with insets
+/// or a size) keeps its positioned classification and offsets.
+///
 /// Writes are delta-gated, so a settled stack is left untouched.
 #[allow(
     clippy::too_many_lines,
@@ -414,6 +444,12 @@ pub fn sync_stack_runtime_system(
                     || is_positioned(child, &child_info, &nodes),
                     |current| current.positioned,
                 );
+                if current.is_none() {
+                    // Appended after spawn: absolutize like a builder
+                    // child before the selection lands, so the page
+                    // is stack-aligned instead of a relative flex slot.
+                    adopt_appended_stack_child(child, marker.fit, &mut nodes);
+                }
                 apply_indexed_selection(
                     child,
                     selected,
@@ -428,6 +464,32 @@ pub fn sync_stack_runtime_system(
                 commands.entity(child).insert(StackChildNode {
                     positioned,
                     selected,
+                });
+            }
+        } else {
+            // Plain-stack adoption: a direct child appended after
+            // spawn (`spawn_into(Some(stack))`, `ChildOf`) carries no
+            // `StackChildNode` (the builder spawn inserts one per
+            // child). Adopt it on this pass exactly like a builder
+            // child — absolutize (expand fill under `StackFit::Expand`)
+            // and mark it non-positioned/selected, classified before
+            // the absolutize so an appended `Positioned` keeps its
+            // positioned status and insets.
+            for child in children {
+                let child = *child;
+                let has_marker = child_info
+                    .get(child)
+                    .ok()
+                    .and_then(|(marker, _, _, _)| marker)
+                    .is_some();
+                if has_marker {
+                    continue;
+                }
+                let positioned = is_positioned(child, &child_info, &nodes);
+                adopt_appended_stack_child(child, marker.fit, &mut nodes);
+                commands.entity(child).insert(StackChildNode {
+                    positioned,
+                    selected: true,
                 });
             }
         }

@@ -136,7 +136,21 @@ pub(super) fn spawn_theme_seed(cx: &mut SampleContext<'_, '_, '_>) {
         SemanticToken::SurfaceContainerHigh,
         SemanticToken::Outline,
     ] {
-        let item = helpers::column(cx, swatches);
+        let item = cx
+            .commands
+            .spawn((
+                Node {
+                    width: Val::Px(140.0),
+                    max_width: Val::Percent(100.0),
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::FlexStart,
+                    row_gap: Val::Px(8.0),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+                ChildOf(swatches),
+            ))
+            .id();
         helpers::bound_swatch(cx, item, 110.0, 30.0, token);
         helpers::bound_text(
             cx,
@@ -290,16 +304,17 @@ pub(super) fn spawn_color_system(cx: &mut SampleContext<'_, '_, '_>) {
             .commands
             .spawn((
                 Node {
-                    width: Val::Px(104.0),
+                    width: Val::Px(168.0),
                     max_width: Val::Percent(100.0),
                     flex_direction: FlexDirection::Column,
                     row_gap: Val::Px(2.0),
+                    flex_shrink: 0.0,
                     ..default()
                 },
                 ChildOf(role_row),
             ))
             .id();
-        helpers::bound_swatch(cx, item, 94.0, 24.0, token);
+        helpers::bound_swatch(cx, item, 160.0, 24.0, token);
         helpers::caption(cx, item, format!("{token:?}"));
     }
     helpers::caption(
@@ -387,10 +402,13 @@ fn spawn_ramps_in(spawner: &mut ChildSpawnerCommands<'_>, theme: &Md3Theme) {
                             width: Val::Px(28.0),
                             max_width: Val::Percent(100.0),
                             height: Val::Px(18.0),
+                            border: UiRect::all(Val::Px(1.0)),
                             border_radius: BorderRadius::all(Val::Px(4.0)),
+                            flex_shrink: 0.0,
                             ..default()
                         },
                         BackgroundColor(palette.tone(tone as u8)),
+                        BorderColor::all(theme.color_scheme().outline_variant),
                     ));
                 }
             });
@@ -520,8 +538,23 @@ pub(super) fn spawn_contrast_pairs(cx: &mut SampleContext<'_, '_, '_>) {
             ChildOf(pairs_section),
         ))
         .id();
-    let col_a = helpers::column(cx, grid);
-    let col_b = helpers::column(cx, grid);
+    let pair_column = |cx: &mut SampleContext<'_, '_, '_>| {
+        cx.commands
+            .spawn((
+                Node {
+                    width: Val::Percent(49.0),
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::FlexStart,
+                    row_gap: Val::Px(8.0),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+                ChildOf(grid),
+            ))
+            .id()
+    };
+    let col_a = pair_column(cx);
+    let col_b = pair_column(cx);
     for (index, (bg, fg)) in TEXT_CONTRAST_PAIRS.into_iter().enumerate() {
         let parent = if index % 2 == 0 { col_a } else { col_b };
         spawn_pair_row(cx, parent, bg, fg, false);
@@ -622,11 +655,13 @@ fn spawn_pair_row(
                 height: Val::Px(20.0),
                 justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
+                border: UiRect::all(Val::Px(1.0)),
                 border_radius: BorderRadius::all(Val::Px(4.0)),
                 flex_shrink: 0.0,
                 ..default()
             },
             BackgroundColor(scheme.color(bg)),
+            BorderColor::all(scheme.outline_variant),
             ThemeBackgroundColor::new(bg),
             ChildOf(row),
         ))

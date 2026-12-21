@@ -177,7 +177,13 @@ fn spawn_bar(
             bar = bar.leading_kind(CupertinoNavBarLeadingKind::None);
         }
         LeadingMode::Custom => {
-            let bell = spawn_icon_button(commands, host, theme, CupertinoIcon::Bell);
+            let bell = spawn_icon_button(
+                commands,
+                host,
+                theme,
+                CupertinoIcon::Bell,
+                "Custom leading icon",
+            );
             commands
                 .entity(bell)
                 .insert(NavBarActionLabel("Custom leading icon"))
@@ -186,12 +192,12 @@ fn spawn_bar(
         }
     }
     if trailing {
-        let share = spawn_icon_button(commands, host, theme, CupertinoIcon::Share);
+        let share = spawn_icon_button(commands, host, theme, CupertinoIcon::Share, "Share");
         commands
             .entity(share)
             .insert(NavBarActionLabel("Share"))
             .observe(on_trailing_action);
-        let more = spawn_icon_button(commands, host, theme, CupertinoIcon::More);
+        let more = spawn_icon_button(commands, host, theme, CupertinoIcon::More, "More");
         commands
             .entity(more)
             .insert(NavBarActionLabel("More"))

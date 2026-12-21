@@ -17,7 +17,7 @@
 use super::state::{
     Md3StepControlButton, Md3StepControlKind, Md3StepperScrollView,
     STEPPER_CONTROLS_BUTTON_PADDING_DP, STEPPER_CONTROLS_GAP_DP, STEPPER_CONTROLS_HEIGHT_DP,
-    STEPPER_CONTROLS_RADIUS_DP, STEPPER_CONTROLS_TOP_PADDING_DP, step_control_disabled,
+    STEPPER_CONTROLS_RADIUS_DP, step_control_disabled,
 };
 use super::transition::on_md3_step_control_activated;
 use crate::components::containment::{spawn_text, spawn_text_tinted};
@@ -125,6 +125,7 @@ pub(super) fn spawn_default_step_controls(
     owner: Entity,
     index: usize,
     step_count: usize,
+    wrapper_padding: UiRect,
 ) {
     let scheme = theme.color_scheme();
     let dark = scheme.is_dark;
@@ -147,12 +148,11 @@ pub(super) fn spawn_default_step_controls(
     };
     let mut wrapper = parent.spawn(Node {
         flex_direction: FlexDirection::Column,
-        padding: UiRect::new(
-            Val::ZERO,
-            Val::ZERO,
-            Val::Px(STEPPER_CONTROLS_TOP_PADDING_DP),
-            Val::ZERO,
-        ),
+        // The caller supplies the start inset: vertical rows sit inside
+        // a body that already carries the 60 dp content start padding
+        // (top padding only), horizontal rows share the body's start
+        // inset so Continue aligns with the panel text (audit X13-2).
+        padding: wrapper_padding,
         ..Node::default()
     });
     wrapper.with_children(|row_parent| {

@@ -266,6 +266,7 @@ fn rebuild_action_hosts(
     let mut segmented = Md3SegmentedButton::new(Md3SegmentedButtonState::Single)
         .segment("Day")
         .segment("Week")
+        .segment_selected(true)
         .segment("Month")
         .selected([1])
         .selected_icon(Md3IconId::Check);
@@ -468,6 +469,7 @@ fn populate_action_hosts(
     let segmented = Md3SegmentedButton::new(Md3SegmentedButtonState::Single)
         .segment("Day")
         .segment("Week")
+        .segment_selected(true)
         .segment("Month")
         .selected([1])
         .selected_icon(Md3IconId::Check)
@@ -841,8 +843,10 @@ pub(super) fn spawn_component_themes_surfaces(cx: &mut SampleContext<'_, '_, '_>
         .spawn((
             Node {
                 width: Val::Percent(100.0),
-                height: Val::Px(120.0),
-                position_type: PositionType::Relative,
+                height: Val::Percent(100.0),
+                position_type: PositionType::Absolute,
+                left: Val::Px(0.0),
+                top: Val::Px(0.0),
                 ..default()
             },
             ChildOf(dialog_section),

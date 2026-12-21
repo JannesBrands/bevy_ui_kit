@@ -14,7 +14,7 @@ The rail carries a labelled `Navigation` semantic role, and destination labels r
 
 ## Try it
 
-Compare the collapsed labels-hidden and all-labels rails, the expanded rail with its Create FAB, and the modal expansion rail; select destinations to see the rail label and selected index in the status pill, activate the Create FAB to see `Rail FAB activated`, use Toggle modal rail to expand or collapse the modal rail, and dismiss its scrim to see `Modal rail dismissed via ...`.
+Compare the collapsed labels-hidden and all-labels rails, the expanded rail with its Create FAB, and the initially closed modal expansion rail (hidden until toggled); select destinations to see the rail label and selected index in the status pill, activate the Create FAB to see `Rail FAB activated`, use Toggle modal rail to expand or collapse the modal rail, and dismiss its scrim to see `Modal rail dismissed via ...`.
 
 ## Minimal example
 

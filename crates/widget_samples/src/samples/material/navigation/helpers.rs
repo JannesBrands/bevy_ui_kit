@@ -40,7 +40,7 @@ pub(super) fn row(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) -> Entity 
                 width: Val::Percent(100.0),
                 flex_direction: FlexDirection::Row,
                 flex_wrap: FlexWrap::Wrap,
-                align_items: AlignItems::Center,
+                align_items: AlignItems::FlexStart,
                 column_gap: Val::Px(12.0),
                 row_gap: Val::Px(8.0),
                 ..default()
@@ -195,10 +195,20 @@ pub(super) fn action_button(
     parent: Entity,
     label: &str,
 ) -> Entity {
-    Md3CommonButton::new(label)
+    let entity = Md3CommonButton::new(label)
         .variant(Md3ButtonVariant::Tonal)
         .minimum_height_dp(Md3ButtonSize::Small.hit_target_dp())
-        .spawn(cx.commands, parent, cx.md3_theme)
+        .spawn(cx.commands, parent, cx.md3_theme);
+    // The wrapping control row must wrap the whole button onto the next
+    // line instead of shrinking it (and wrapping the label into a
+    // narrow multi-line pill): pin the root against flex shrinking.
+    cx.commands
+        .entity(entity)
+        .entry::<Node>()
+        .and_modify(|mut node| {
+            node.flex_shrink = 0.0;
+        });
+    entity
 }
 
 /// Observes `Activate` on a button and reports it in the status pill.

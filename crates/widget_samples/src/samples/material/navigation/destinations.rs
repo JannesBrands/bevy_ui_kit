@@ -152,7 +152,7 @@ pub(super) fn spawn_navigation_rail(cx: &mut SampleContext<'_, '_, '_>) {
         cx,
         row,
         "Collapsed • labels hidden",
-        96.0,
+        80.0,
         230.0,
         Md3NavigationRail::new(destinations_3()).selected_index(0),
         status,
@@ -161,7 +161,7 @@ pub(super) fn spawn_navigation_rail(cx: &mut SampleContext<'_, '_, '_>) {
         cx,
         row,
         "Collapsed • all labels",
-        112.0,
+        80.0,
         280.0,
         Md3NavigationRail::new(destinations_3())
             .selected_index(1)
@@ -182,7 +182,7 @@ pub(super) fn spawn_navigation_rail(cx: &mut SampleContext<'_, '_, '_>) {
         ))
         .id();
     helpers::caption(cx, expanded_cell, "Expanded with FAB");
-    let expanded_stage = helpers::stage(cx, expanded_cell, 280.0, 290.0);
+    let expanded_stage = helpers::stage(cx, expanded_cell, 256.0, 290.0);
     let fab = Md3Fab::new(Md3IconId::Add)
         .label("Create")
         .tooltip("Create")
@@ -210,8 +210,8 @@ pub(super) fn spawn_navigation_rail(cx: &mut SampleContext<'_, '_, '_>) {
             ChildOf(row),
         ))
         .id();
-    helpers::caption(cx, modal_cell, "Modal expansion");
-    let modal_stage = helpers::stage(cx, modal_cell, 280.0, 230.0);
+    helpers::caption(cx, modal_cell, "Modal expansion (closed — toggle below)");
+    let modal_stage = helpers::stage(cx, modal_cell, 256.0, 230.0);
     let mut modal = Entity::PLACEHOLDER;
     cx.commands.entity(modal_stage).with_children(|spawner| {
         modal = Md3NavigationRail::new(destinations_3())
@@ -277,7 +277,7 @@ pub(super) fn spawn_navigation_drawer(cx: &mut SampleContext<'_, '_, '_>) {
 
     let standard_cell = helpers::cell(cx, row, 47.0);
     helpers::caption(cx, standard_cell, "Standard drawer");
-    let standard_stage = helpers::stage(cx, standard_cell, 320.0, 360.0);
+    let standard_stage = helpers::stage(cx, standard_cell, 304.0, 360.0);
     let mut standard = Entity::PLACEHOLDER;
     cx.commands.entity(standard_stage).with_children(|spawner| {
         standard = Md3NavigationDrawer::new(destinations_5())
@@ -288,8 +288,8 @@ pub(super) fn spawn_navigation_drawer(cx: &mut SampleContext<'_, '_, '_>) {
     helpers::observe_selection(cx, standard, status, "Standard drawer");
 
     let modal_cell = helpers::cell(cx, row, 47.0);
-    helpers::caption(cx, modal_cell, "Modal drawer with divider entry");
-    let modal_stage = helpers::stage(cx, modal_cell, 320.0, 360.0);
+    helpers::caption(cx, modal_cell, "Modal drawer with divider entry (closed)");
+    let modal_stage = helpers::stage(cx, modal_cell, 280.0, 360.0);
     let mut modal = Entity::PLACEHOLDER;
     cx.commands.entity(modal_stage).with_children(|spawner| {
         modal = Md3NavigationDrawer::new(Vec::new())
@@ -377,7 +377,7 @@ pub(super) fn spawn_navigation_drawer_header(cx: &mut SampleContext<'_, '_, '_>)
 
     let basic_cell = helpers::cell(cx, row, 47.0);
     helpers::caption(cx, basic_cell, "Generic header with leading icon");
-    let basic_stage = helpers::stage(cx, basic_cell, 320.0, 200.0);
+    let basic_stage = helpers::stage(cx, basic_cell, 320.0, 169.0);
     let mut basic = Entity::PLACEHOLDER;
     cx.commands.entity(basic_stage).with_children(|spawner| {
         basic = Md3NavigationDrawerHeader::new()
@@ -395,7 +395,7 @@ pub(super) fn spawn_navigation_drawer_header(cx: &mut SampleContext<'_, '_, '_>)
 
     let account_cell = helpers::cell(cx, row, 47.0);
     helpers::caption(cx, account_cell, "Account header with pictures");
-    let account_stage = helpers::stage(cx, account_cell, 320.0, 220.0);
+    let account_stage = helpers::stage(cx, account_cell, 320.0, 169.0);
     let picture = cx
         .commands
         .spawn((

@@ -4,7 +4,7 @@
 
 Overscan follows the same Flutter cache model as `VirtualListView`: the default pixel cache resolves to `0.8 × viewport` (or 250 px), `.cache_extent_px(px)` overrides it, and `.overscan_rows(rows)` sets an explicit row override with priority. Configure the root with `.scroll_config(...)`, `.physics(...)`, `.deceleration_rate(...)`, `.scroll_offset(...)`, `.clip_behavior(...)`, and scrollbar builders including `.show_scrollbar`, `.thumb_visibility`, and `.track_visibility`. The root carries `ScrollViewState` and `ScrollPosition`, is vertically scrollable only, and exposes AccessKit scroll semantics.
 
-The demo shows 600 numbered rounded tiles in a four-column grid (68 px wide × 72 px tall cells) inside a viewport capped at 400 × 220 px with a pinned scrollbar track. **Top** jumps to zero, **Animate to middle** animates to 5,400 px over 0.4 s with `EaseInOut`, and **Jump to end** jumps to the bottom. Known limitations: column widths and row heights are uniform, cells cannot span rows or columns, and the grid scrolls only vertically; a small static grid can use a plain `ScrollView` with a Taffy grid child. The build factory owns cell content, while system placement writes cell sizes and positions, so do not fight those dimensions in the factory.
+The demo shows 600 numbered rounded tiles in a four-column grid (68 px wide × 72 px tall cells) inside a viewport capped at 400 × 220 px with a pinned scrollbar thumb (the pinned track itself is transparent by default, so only the thumb paints). **Top** jumps to zero, **Animate to middle** animates to 5,400 px over 0.4 s with `EaseInOut`, and **Jump to end** jumps to the bottom. Known limitations: column widths and row heights are uniform, cells cannot span rows or columns, and the grid scrolls only vertically; a small static grid can use a plain `ScrollView` with a Taffy grid child. The build factory owns cell content, while system placement writes cell sizes and positions, so do not fight those dimensions in the factory.
 
 ## Interactive demo
 
@@ -14,7 +14,7 @@ The demo shows 600 numbered rounded tiles in a four-column grid (68 px wide × 7
 
 ## Try it
 
-Scroll or drag the four-column grid and watch rows of numbered tiles enter the viewport while the pinned track shows the scroll range. Press **Top**, **Animate to middle**, and **Jump to end** to move through the 600 items, and note the alternating green and purple tile colors.
+Scroll or drag the four-column grid and watch rows of numbered tiles enter the viewport while the pinned thumb at the right edge paints the scroll range (the track is pinned but transparent, so only the thumb is visible). Press **Top**, **Animate to middle**, and **Jump to end** to move through the 600 items, and note the alternating green and purple tile colors.
 
 ## Minimal example
 

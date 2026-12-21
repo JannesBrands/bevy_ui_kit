@@ -88,7 +88,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     spawn_caption(
         cx,
         buttons,
-        "Auto-completes after 1.6 s in the refresh hold; Complete Refresh finishes immediately.",
+        "Auto-completes after 1.6 s in the refresh hold; during that hold, Complete Refresh finishes immediately.",
     );
 
     let list_card = spawn_card(cx, page);

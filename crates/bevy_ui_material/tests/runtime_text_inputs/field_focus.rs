@@ -1,6 +1,6 @@
 use super::common::{
     component, field_state, hit_data, interaction, pointer, press_key, settle, spawn_ui, test_app,
-    tick,
+    text_field_container, tick,
 };
 
 use super::{EPSILON, blur, click_pointer, find_marked, focus};
@@ -136,7 +136,7 @@ fn click_focuses_field_with_pressed_cause_and_suppresses_the_ring() {
     // border transition settles.
     tick(&mut app, Duration::from_millis(167));
     assert_eq!(
-        component::<Node>(&app, filled).border,
+        component::<Node>(&app, text_field_container(&app, filled)).border,
         UiRect::bottom(Val::Px(2.0))
     );
     assert_eq!(
@@ -159,7 +159,7 @@ fn click_focuses_field_with_pressed_cause_and_suppresses_the_ring() {
         Some(outlined_native)
     );
     assert_eq!(
-        component::<Node>(&app, outlined).border,
+        component::<Node>(&app, text_field_container(&app, outlined)).border,
         UiRect::all(Val::Px(2.0))
     );
     assert_eq!(
@@ -381,7 +381,7 @@ fn focus_loss_restores_border_ring_and_interaction_state() {
         "an invisible ring collapses the outline instead of removing it"
     );
     assert_eq!(
-        component::<Node>(&app, field).border,
+        component::<Node>(&app, text_field_container(&app, field)).border,
         UiRect::bottom(Val::Px(1.0))
     );
     assert_eq!(

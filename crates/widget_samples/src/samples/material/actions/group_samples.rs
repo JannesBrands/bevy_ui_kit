@@ -160,10 +160,10 @@ pub(super) fn spawn_segmented_button(cx: &mut SampleContext<'_, '_, '_>) {
         .segment("Day")
         .segment_value(1)
         .segment("Week")
+        .segment_selected(true)
         .segment_value(2)
         .segment("Month")
         .segment_value(3)
-        .selected([1])
         .spawn(cx.commands, row, cx.md3_theme);
     observe_segmented(cx, single, status, "Single select");
 
@@ -171,9 +171,10 @@ pub(super) fn spawn_segmented_button(cx: &mut SampleContext<'_, '_, '_>) {
     let row = helpers::row(cx, section);
     let multi = Md3SegmentedButton::new(Md3SegmentedButtonState::Multi)
         .segment("Bold")
+        .segment_selected(true)
         .segment("Italic")
         .segment("Underline")
-        .selected([0, 2])
+        .segment_selected(true)
         .spawn(cx.commands, row, cx.md3_theme);
     observe_segmented(cx, multi, status, "Multi select");
 
@@ -182,8 +183,8 @@ pub(super) fn spawn_segmented_button(cx: &mut SampleContext<'_, '_, '_>) {
     let custom = Md3SegmentedButton::new(Md3SegmentedButtonState::Single)
         .segment("Bold")
         .segment("Italic")
+        .segment_selected(true)
         .segment("Underline")
-        .selected([1])
         .selected_icon(Md3IconId::Star)
         .spawn(cx.commands, row, cx.md3_theme);
     observe_segmented(cx, custom, status, "Custom icon");
@@ -248,6 +249,11 @@ pub(super) fn spawn_split_button(cx: &mut SampleContext<'_, '_, '_>) {
             .spawn(cx.commands, row, cx.md3_theme);
         observe_split(cx, split, status, label);
     }
+    helpers::caption(
+        cx,
+        section,
+        "Elevated and Text triggers dock with a flat container (surfaceContainerLow / secondaryContainer) so their hit area stays visible; the arrow floats beside the primary button.",
+    );
 
     let section = helpers::section(cx, page, "Sizes");
     let row = helpers::row(cx, section);
@@ -327,6 +333,7 @@ pub(super) fn spawn_toggle_buttons(cx: &mut SampleContext<'_, '_, '_>) {
         .item_icon(Md3IconId::Star, "Star")
         .item_icon(Md3IconId::Favorite, "Favourite")
         .item_icon(Md3IconId::Share, "Share")
+        .constraints_min(128.0, 48.0)
         .selected(0, true)
         .selected(2, true)
         .spawn(cx.commands, row, cx.md3_theme);
@@ -339,6 +346,7 @@ pub(super) fn spawn_toggle_buttons(cx: &mut SampleContext<'_, '_, '_>) {
         .item("Day")
         .item("Week")
         .item("Month")
+        .constraints_min(96.0, 48.0)
         .selected(1, true)
         .spawn(cx.commands, row, cx.md3_theme);
     observe_toggle_group(cx, single, status, "Single select");
@@ -358,6 +366,7 @@ pub(super) fn spawn_toggle_buttons(cx: &mut SampleContext<'_, '_, '_>) {
         .item("Locked")
         .item_selected(true)
         .item("Disabled")
+        .constraints_min(96.0, 48.0)
         .disabled(true)
         .spawn(cx.commands, row, cx.md3_theme);
     let _ = disabled;

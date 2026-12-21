@@ -2,6 +2,7 @@
 
 use bevy::ecs::observer::On;
 use bevy::ecs::system::Query;
+use bevy::picking::Pickable;
 use bevy::prelude::*;
 use bevy_ui_material::SemanticToken;
 use bevy_ui_material::components::containment::{
@@ -28,6 +29,23 @@ pub(super) fn spawn_expansion_tile(cx: &mut SampleContext<'_, '_, '_>) {
     let section = helpers::section(cx, page, "Tiles");
     let column = helpers::column(cx, section);
     let theme = cx.md3_theme;
+    let scheme = theme.color_scheme();
+    // Icon-sized leading slot for the "Leading icon" tile (24dp entity,
+    // matching the chevron/icon slots instead of a text bullet glyph).
+    let leading_dot = cx
+        .commands
+        .spawn((
+            Node {
+                width: Val::Px(24.0),
+                max_width: Val::Percent(100.0),
+                height: Val::Px(24.0),
+                border_radius: BorderRadius::all(Val::Px(12.0)),
+                ..default()
+            },
+            BackgroundColor(scheme.primary),
+            Pickable::IGNORE,
+        ))
+        .id();
     let tiles = [
         (
             "Collapsed tile",
@@ -48,7 +66,7 @@ pub(super) fn spawn_expansion_tile(cx: &mut SampleContext<'_, '_, '_>) {
             "Leading icon",
             Md3ExpansionTile::new("Leading icon")
                 .subtitle("Supporting text")
-                .leading("●")
+                .leading_entity(leading_dot)
                 .child("Leading row one"),
         ),
         (
@@ -148,7 +166,6 @@ pub(super) fn spawn_expansion_panel_list(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.entity(radio_column).with_children(|spawner| {
         let _ = Md3ExpansionPanelList::new()
             .radio(true)
-            .initial_open_value("account")
             .label("Account settings")
             .panel(
                 Md3ExpansionPanel::new("Account")
@@ -169,6 +186,9 @@ pub(super) fn spawn_expansion_panel_list(cx: &mut SampleContext<'_, '_, '_>) {
                     .can_tap_on_header(true)
                     .row("Visibility"),
             )
+            // `initial_open_value` resolves against the panels registered
+            // so far, so it must be chained after the panels it names.
+            .initial_open_value("account")
             .spawn(spawner, theme);
     });
 }

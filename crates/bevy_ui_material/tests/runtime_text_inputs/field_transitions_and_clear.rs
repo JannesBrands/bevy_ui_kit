@@ -1,6 +1,6 @@
 use super::common::{
     children_of, color_close, component, field_state, find_text, press_logical_key, settle,
-    spawn_ui, test_app, tick, type_text,
+    spawn_ui, test_app, text_field_container, tick, type_text,
 };
 
 use super::{
@@ -86,7 +86,7 @@ fn error_text_renders_and_overrides_focus_styling() {
     focus(&mut app, field, FocusCause::Pressed);
     tick(&mut app, Duration::from_millis(167));
     assert_eq!(
-        component::<Node>(&app, field).border,
+        component::<Node>(&app, text_field_container(&app, field)).border,
         UiRect::bottom(Val::Px(2.0))
     );
     assert_eq!(
@@ -465,7 +465,7 @@ fn outlined_border_lerps_from_outline_to_primary_over_167ms() {
 
     focus(&mut app, field, FocusCause::Pressed);
     assert_eq!(
-        component::<Node>(&app, field).border,
+        component::<Node>(&app, text_field_container(&app, field)).border,
         UiRect::all(Val::Px(1.0)),
         "frozen focus frame keeps the unfocused 1 dp outline"
     );
@@ -475,7 +475,10 @@ fn outlined_border_lerps_from_outline_to_primary_over_167ms() {
     );
 
     tick(&mut app, Duration::from_millis(83));
-    let Val::Px(mid_width) = component::<Node>(&app, field).border.top else {
+    let Val::Px(mid_width) = component::<Node>(&app, text_field_container(&app, field))
+        .border
+        .top
+    else {
         panic!("expected a px border width");
     };
     assert!(
@@ -490,7 +493,7 @@ fn outlined_border_lerps_from_outline_to_primary_over_167ms() {
 
     tick(&mut app, Duration::from_millis(84));
     assert_eq!(
-        component::<Node>(&app, field).border,
+        component::<Node>(&app, text_field_container(&app, field)).border,
         UiRect::all(Val::Px(2.0))
     );
     assert_eq!(

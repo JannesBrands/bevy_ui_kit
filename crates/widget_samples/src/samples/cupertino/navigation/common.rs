@@ -1,10 +1,10 @@
 //! Shared layout, text, status, and navigation helpers for the Cupertino
 //! navigation samples.
 
-use bevy::asset::AssetServer;
+use bevy::asset::{AssetServer, Assets};
 use bevy::ecs::world::World;
 use bevy::prelude::*;
-use bevy::text::{Font, FontSize, FontWeight, LetterSpacing};
+use bevy::text::{Font, FontSize, FontWeight, Justify, LetterSpacing, TextLayout};
 use bevy::ui::{BorderRadius, Overflow};
 use bevy_ui_cupertino::{
     CupertinoBgColor, CupertinoButton, CupertinoButtonSize, CupertinoButtonVariant,
@@ -172,6 +172,22 @@ pub(super) fn spawn_caption(
     entity
 }
 
+/// Center-justifies a text entity (for captions sitting under a
+/// centered title, where the full-width wrap would otherwise pin the
+/// text to the left edge).
+pub(super) fn center_text(cx: &mut SampleContext<'_, '_, '_>, entity: Entity) {
+    cx.commands
+        .entity(entity)
+        .insert(TextLayout::justify(Justify::Center));
+}
+
+/// Center-justifies a text entity from raw commands.
+pub(super) fn center_text_commands(commands: &mut Commands, entity: Entity) {
+    commands
+        .entity(entity)
+        .insert(TextLayout::justify(Justify::Center));
+}
+
 /// Spawns a full-width secondary-colour caption from raw commands and theme.
 pub(super) fn spawn_caption_raw(
     commands: &mut Commands,
@@ -222,13 +238,18 @@ pub(super) fn spawn_stage(
 }
 
 /// Spawns a small icon-only Cupertino button (32 dp square) from raw commands.
+///
+/// `label` is the button's accessibility label: with icon content the
+/// label string is what the button publishes to semantics, so every
+/// icon-only button must pass its spoken name here.
 pub(super) fn spawn_icon_button(
     commands: &mut Commands,
     parent: Entity,
     theme: &CupertinoThemeData,
     icon: CupertinoIcon,
+    label: &str,
 ) -> Entity {
-    CupertinoButton::new("")
+    CupertinoButton::new(label)
         .variant(CupertinoButtonVariant::Plain)
         .content(CupertinoWidgetContent::Icon(icon))
         .size(CupertinoButtonSize::Small)
@@ -237,10 +258,25 @@ pub(super) fn spawn_icon_button(
         .spawn(commands, parent, theme)
 }
 
-/// Loads the bundled `CupertinoIcons.ttf` font override once per app.
+/// Ensures the `CupertinoIcons.ttf` font override points at a loaded font
+/// once per app. A path-based handle inserted by the runtime may never
+/// resolve (e.g. native capture without an `assets/` directory), so when the
+/// existing handle has no loaded asset, fall back to the embedded font.
 pub(super) fn ensure_icon_font(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.queue(|world: &mut World| {
-        if world.get_resource::<CupertinoIconFontOverride>().is_some() {
+        if let Some(existing) = world.get_resource::<CupertinoIconFontOverride>() {
+            let loaded = world
+                .get_resource::<Assets<Font>>()
+                .is_some_and(|assets| assets.get(&existing.0).is_some());
+            if loaded {
+                return;
+            }
+        }
+        if let Some(mut assets) = world.get_resource_mut::<Assets<Font>>() {
+            let handle = assets.add(Font::from_bytes(
+                include_bytes!("../../../../../../assets/fonts/CupertinoIcons.ttf").to_vec(),
+            ));
+            world.insert_resource(CupertinoIconFontOverride(handle));
             return;
         }
         let handle = {

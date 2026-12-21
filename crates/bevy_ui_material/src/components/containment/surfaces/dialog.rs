@@ -27,9 +27,11 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
 use bevy::ecs::observer::On;
 use bevy::ecs::system::{Commands, Query, Res};
+use bevy::input_focus::tab_navigation::TabGroup;
 use bevy::math::Vec2;
 use bevy::prelude::EntityEvent;
 use bevy::ui::{Display, Node, Overflow};
+use bevy::ui_widgets::{Dialog, ModalDialog, ModalDialogBarrier};
 use bevy_ui_foundation::{
     AnimatedOpacityState, AnimatedPrimitiveCompleted, AnimatedVisibilityState,
     AnimatedVisibilityTimed, EasingCurve, MainAxisAlignment, OverflowBarAlignment,
@@ -1143,6 +1145,7 @@ impl Default for Md3Dialog {
 /// to zero and both nodes hide in the dismissal frame.
 pub(super) fn on_md3_dialog_dismissed(
     dismissed: On<Md3Dismissed>,
+    mut commands: Commands,
     mut dialogs: Query<&mut Md3DialogState>,
     mut nodes: Query<&mut Node>,
     mut visibilities: Query<&mut Visibility>,
@@ -1157,6 +1160,14 @@ pub(super) fn on_md3_dialog_dismissed(
     if let Ok(mut state) = dialogs.get_mut(dialog) {
         state.open = false;
     }
+    // The modal registration ends with the dismissal (the exit fade
+    // keeps painting from the surface/scrim nodes); `open_dialog`
+    // reinstalls the pair. Removing here also drops the focus trap as
+    // soon as the route starts closing.
+    commands
+        .entity(dialog)
+        .remove::<ModalDialog>()
+        .remove::<TabGroup>();
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
     let (duration_secs, curve) = md3_dialog_fade(reduced_motion);
     if let Ok(mut timed) = timed.get_mut(dialog) {
@@ -1182,6 +1193,7 @@ pub(super) fn on_md3_dialog_dismissed(
     // assembled directly in a host layout must never be faded or
     // collapsed here.
     if let Some(scrim) = nearest_modal_scrim(dialog, &parents, &scrims) {
+        commands.entity(scrim).remove::<ModalDialogBarrier>();
         if let Ok(mut opacity) = scrim_opacity.get_mut(scrim) {
             opacity.set_timed(0.0, duration_secs, curve);
         }
@@ -1218,6 +1230,7 @@ pub fn open_dialog(commands: &mut Commands, entity: Entity) {
 /// from their current value to opaque over 150 ms `Curves.easeOut`.
 pub(super) fn on_md3_dialog_opened(
     opened: On<Md3DialogOpened>,
+    mut commands: Commands,
     mut dialogs: Query<&mut Md3DialogState>,
     mut nodes: Query<&mut Node>,
     mut visibilities: Query<&mut Visibility>,
@@ -1236,6 +1249,24 @@ pub(super) fn on_md3_dialog_opened(
         return;
     }
     state.open = true;
+    // Reinstall the modal registration the closed spawn (or the
+    // dismissal) withheld; the stock `ModalDialog` add observer then
+    // schedules the focus move into the reopened surface. The
+    // `Dialog` remove/reinsert pair first deregisters the closed
+    // surface from Bevy's floating-dialog stack (a closed spawn has
+    // `Dialog` without `ModalDialog`): without it the stale stack
+    // entry would later write `GlobalZIndex` onto the despawned
+    // entity. Reinserting in the same flush, with `ModalDialog`
+    // present, does not re-register it as floating.
+    commands.entity(dialog).remove::<Dialog>();
+    commands.entity(dialog).insert((
+        Dialog,
+        TabGroup {
+            order: 0,
+            modal: true,
+        },
+        ModalDialog,
+    ));
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
     let (duration_secs, curve) = md3_dialog_fade(reduced_motion);
     if let Ok(mut visibility) = visibilities.get_mut(dialog) {
@@ -1252,6 +1283,7 @@ pub(super) fn on_md3_dialog_opened(
         animation.set_visible(true);
     }
     if let Some(scrim) = nearest_modal_scrim(dialog, &parents, &scrims) {
+        commands.entity(scrim).insert(ModalDialogBarrier);
         if let Ok(mut opacity) = scrim_opacity.get_mut(scrim) {
             opacity.set_timed(1.0, duration_secs, curve);
         }

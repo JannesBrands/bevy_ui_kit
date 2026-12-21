@@ -14,9 +14,9 @@ use crate::runtime::SampleContext;
 use crate::ui::cupertino_page;
 
 use super::common::{
-    SampleStatus, ensure_icon_font, nearest_navigator, on_off, route_kind_label, small_button,
-    spawn_caption, spawn_card, spawn_row, spawn_scroll_body, spawn_stage, spawn_status_panel,
-    spawn_text_weighted, spawn_toggle,
+    SampleStatus, center_text, ensure_icon_font, nearest_navigator, on_off, route_kind_label,
+    small_button, spawn_caption, spawn_card, spawn_row, spawn_scroll_body, spawn_stage,
+    spawn_status_panel, spawn_text_weighted, spawn_toggle,
 };
 
 #[derive(Component, Clone, Copy)]
@@ -72,11 +72,12 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         600,
         CupertinoColors::LABEL,
     );
-    spawn_caption(
+    let caption = spawn_caption(
         cx,
         home_content,
         "Open the modal popup route to slide an action sheet up from the bottom over this page.",
     );
+    center_text(cx, caption);
     let home_scaffold = CupertinoPageScaffold::new()
         .navigation_bar(CupertinoNavigationBar::new("Home").back_button(false))
         .child(home_content)

@@ -134,6 +134,24 @@ pub fn run() -> AppExit {
         Font::from_bytes(include_bytes!("../../../assets/fonts/Inter-Variable.ttf").to_vec()),
     );
 
+    // Embed the Cupertino icon font the same way: an AssetServer-loaded
+    // `fonts/CupertinoIcons.ttf` handle is only usable once the async
+    // load finishes (and never resolves when the binary runs without an
+    // `assets/` root), which left every Cupertino glyph on the ambient
+    // font — fallback boxes — for the first frames / in captures.
+    #[cfg(feature = "runtime-cupertino")]
+    {
+        let cupertino_icons = app
+            .world_mut()
+            .resource_mut::<Assets<Font>>()
+            .add(Font::from_bytes(
+                include_bytes!("../../../assets/fonts/CupertinoIcons.ttf").to_vec(),
+            ));
+        app.insert_resource(bevy_ui_cupertino::CupertinoIconFontOverride(
+            cupertino_icons,
+        ));
+    }
+
     app.insert_resource(env.clone()).add_systems(Startup, setup);
     app.run()
 }
@@ -164,10 +182,9 @@ fn setup(
 
     #[cfg(feature = "runtime-cupertino")]
     {
-        let cupertino_icons = asset_server.load::<Font>("fonts/CupertinoIcons.ttf");
-        commands.insert_resource(bevy_ui_cupertino::CupertinoIconFontOverride(
-            cupertino_icons,
-        ));
+        // `CupertinoIconFontOverride` points at the embedded font
+        // inserted in `run()` — no async AssetServer load here, so the
+        // override handle is loaded from the first frame on.
         commands.insert_resource(
             bevy_ui_cupertino::CupertinoFontRegistry::new()
                 .with_system_fonts(inter.clone(), inter.clone()),

@@ -1,5 +1,6 @@
 use super::common::{
-    children_of, component, find_text, settle, spawn_ui, test_app, tick, type_text,
+    children_of, component, find_text, settle, spawn_ui, test_app, text_field_container, tick,
+    type_text,
 };
 
 use super::{EPSILON, focus};
@@ -35,8 +36,23 @@ fn font_px(app: &App, entity: Entity) -> f32 {
 }
 
 /// Returns the footer row that holds supporting text and counter.
+/// B25-01: the footer is a sibling below the decorated container
+/// under the field's column wrapper, not a direct child of the
+/// field entity.
 fn footer_row(app: &App, root: Entity) -> Entity {
-    children_of(app, root)
+    let wrapper = children_of(app, root)
+        .into_iter()
+        .find(|child| {
+            app.world()
+                .entity(*child)
+                .get::<Node>()
+                .is_some_and(|node| {
+                    node.flex_direction == FlexDirection::Column
+                        && node.width == Val::Percent(100.0)
+                })
+        })
+        .expect("text field wrapper row");
+    children_of(app, wrapper)
         .into_iter()
         .find(|child| {
             app.world()
@@ -65,19 +81,23 @@ fn filled_text_field_container_matches_flutter_defaults() {
 
     let node = component::<Node>(&app, field);
     assert_eq!(node.min_height, Val::Px(56.0));
+    // B25-01: padding/border/radius/fill paint on the decorated
+    // container child; the wrapper keeps the height constraint.
+    let container = text_field_container(&app, field);
+    let shell = component::<Node>(&app, container);
     // WP-4/T2: Flutter M3 filled padding table (12, 8, 12, 8).
     assert_eq!(
-        node.padding,
+        shell.padding,
         UiRect::new(Val::Px(12.0), Val::Px(12.0), Val::Px(8.0), Val::Px(8.0))
     );
-    assert_eq!(node.border, UiRect::bottom(Val::Px(1.0)));
-    assert_eq!(node.border_radius, BorderRadius::px(4.0, 4.0, 0.0, 0.0));
+    assert_eq!(shell.border, UiRect::bottom(Val::Px(1.0)));
+    assert_eq!(shell.border_radius, BorderRadius::px(4.0, 4.0, 0.0, 0.0));
     assert_eq!(
-        component::<ThemeBackgroundColor>(&app, field).0,
+        component::<ThemeBackgroundColor>(&app, container).0,
         SemanticToken::SurfaceContainerHighest
     );
     assert_eq!(
-        component::<BackgroundColor>(&app, field).0,
+        component::<BackgroundColor>(&app, container).0,
         scheme.surface_container_highest
     );
     assert_eq!(
@@ -104,12 +124,14 @@ fn outlined_text_field_container_matches_flutter_defaults() {
 
     let node = component::<Node>(&app, field);
     assert_eq!(node.min_height, Val::Px(56.0));
-    assert_eq!(node.border, UiRect::all(Val::Px(1.0)));
-    assert_eq!(node.border_radius, BorderRadius::all(Val::Px(4.0)));
-    assert_eq!(component::<BackgroundColor>(&app, field).0, Color::NONE);
+    let container = text_field_container(&app, field);
+    let shell = component::<Node>(&app, container);
+    assert_eq!(shell.border, UiRect::all(Val::Px(1.0)));
+    assert_eq!(shell.border_radius, BorderRadius::all(Val::Px(4.0)));
+    assert_eq!(component::<BackgroundColor>(&app, container).0, Color::NONE);
     assert!(
         app.world()
-            .entity(field)
+            .entity(container)
             .get::<ThemeBackgroundColor>()
             .is_none()
     );
@@ -145,7 +167,7 @@ fn focus_switches_border_to_two_dp_primary() {
     focus(&mut app, filled);
     tick(&mut app, Duration::from_millis(167));
     assert_eq!(
-        component::<Node>(&app, filled).border,
+        component::<Node>(&app, text_field_container(&app, filled)).border,
         UiRect::bottom(Val::Px(2.0))
     );
     assert_eq!(
@@ -160,7 +182,7 @@ fn focus_switches_border_to_two_dp_primary() {
     focus(&mut app, outlined);
     tick(&mut app, Duration::from_millis(167));
     assert_eq!(
-        component::<Node>(&app, outlined).border,
+        component::<Node>(&app, text_field_container(&app, outlined)).border,
         UiRect::all(Val::Px(2.0))
     );
     assert_eq!(
@@ -168,7 +190,7 @@ fn focus_switches_border_to_two_dp_primary() {
         SemanticToken::Primary
     );
     assert_eq!(
-        component::<Node>(&app, filled).border,
+        component::<Node>(&app, text_field_container(&app, filled)).border,
         UiRect::bottom(Val::Px(1.0)),
         "blur restores the filled indicator"
     );
@@ -194,7 +216,7 @@ fn focused_error_border_uses_two_dp_error() {
     tick(&mut app, Duration::from_millis(167));
 
     assert_eq!(
-        component::<Node>(&app, field).border,
+        component::<Node>(&app, text_field_container(&app, field)).border,
         UiRect::all(Val::Px(2.0))
     );
     assert_eq!(
@@ -290,10 +312,14 @@ fn counter_text_format_and_alignment_match_flutter() {
     let counter = find_text(&app, field, "0/10").expect("counter text");
     assert!((font_px(&app, counter) - 12.0).abs() < EPSILON);
     let row = footer_row(&app, field);
+    // B25-05: the (empty) supporting node always spawns, so the row
+    // distributes supporting/counter with `SpaceBetween` and the
+    // counter stays the trailing (last) footer child at the end.
     assert_eq!(
         component::<Node>(&app, row).justify_content,
-        JustifyContent::End
+        JustifyContent::SpaceBetween
     );
+    assert_eq!(children_of(&app, row).last(), Some(&counter));
 }
 
 /// The empty field shows the hint in `onSurfaceVariant`; once text exists the

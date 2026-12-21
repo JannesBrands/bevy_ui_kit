@@ -160,7 +160,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         .entry::<Node>()
         .and_modify(|mut node| {
             node.width = Val::Px(248.0);
-            node.height = Val::Px(104.0);
+            node.height = Val::Px(146.0);
             node.align_items = AlignItems::Center;
             node.justify_content = JustifyContent::Center;
             node.border_radius = BorderRadius::all(Val::Px(14.0));

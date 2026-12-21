@@ -12,6 +12,7 @@ use crate::core::events::{Activate, Md3Toggled};
 use crate::core::states::Md3Disabled;
 use crate::foundations::theme::Md3Theme;
 use bevy::app::Last;
+use bevy::color::Alpha;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -20,7 +21,11 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Commands, Query};
 use bevy::ecs::world::World;
 use bevy::input_focus::tab_navigation::TabIndex;
-use bevy::prelude::{AlignItems, FlexDirection, Node, Val};
+use bevy::picking::Pickable;
+use bevy::prelude::{
+    AlignItems, BackgroundColor, FlexDirection, FontSize, JustifyContent, Node, Text, TextColor,
+    TextFont, UiRect, Val,
+};
 
 /// Open/closed state of a [`FabMenu`].
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
@@ -180,6 +185,7 @@ impl Md3FabMenu {
                 .label(entry.label.clone())
                 .disabled(disabled)
                 .spawn(commands, root, theme);
+            spawn_visible_action_label(commands, action, theme, &entry.label, disabled);
             commands.entity(action).insert(Md3FabMenuAction {
                 index,
                 label: entry.label,
@@ -237,6 +243,77 @@ impl Default for Md3FabMenu {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// Spawns the visible text label of one menu action beside its FAB.
+///
+/// The label pill hangs off the action root in an absolutely positioned,
+/// full-height holder anchored to the root's right edge (the same holder
+/// pattern as the action tooltip bubble): because it lives *inside* the
+/// action root, the open/close display toggling on the root shows and
+/// hides it together with the FAB, and the menu column layout, observers
+/// (which resolve the menu through the action's parent), and tab stops
+/// keep their historical shape. Without this node the entry label reached
+/// only the FAB's accessibility name and an open menu showed bare icons
+/// (audit A05-2).
+fn spawn_visible_action_label(
+    commands: &mut Commands<'_, '_>,
+    action: Entity,
+    theme: &Md3Theme,
+    label: &str,
+    disabled: bool,
+) {
+    use crate::foundations::color::SemanticToken;
+    let scheme = theme.color_scheme();
+    let holder = commands
+        .spawn((
+            Node {
+                position_type: bevy::ui::PositionType::Absolute,
+                left: Val::Px(-160.0),
+                right: Val::Px(0.0),
+                top: Val::Px(0.0),
+                bottom: Val::Px(0.0),
+                flex_direction: FlexDirection::Row,
+                justify_content: JustifyContent::FlexEnd,
+                align_items: AlignItems::Center,
+                padding: UiRect::right(Val::Px(8.0)),
+                ..Node::default()
+            },
+            Pickable::IGNORE,
+            ChildOf(action),
+        ))
+        .id();
+    let label_size = theme.scaled_sp(
+        crate::foundations::typography::TypeScaleToken::LabelLarge
+            .style()
+            .size_sp,
+    );
+    let content = if disabled {
+        scheme.on_surface.with_alpha(0.38)
+    } else {
+        scheme.on_surface
+    };
+    commands.spawn((
+        Text::new(label.to_owned()),
+        TextFont {
+            font_size: FontSize::Px(label_size),
+            ..TextFont::default()
+        },
+        TextColor(content),
+        BackgroundColor(scheme.color(SemanticToken::SurfaceContainerHigh)),
+        Node {
+            padding: UiRect {
+                left: Val::Px(8.0),
+                top: Val::Px(4.0),
+                right: Val::Px(8.0),
+                bottom: Val::Px(4.0),
+            },
+            border_radius: bevy::prelude::BorderRadius::all(Val::Px(4.0)),
+            ..Node::default()
+        },
+        Pickable::IGNORE,
+        ChildOf(holder),
+    ));
 }
 
 /// Marker resource that makes the FAB-menu tab-stop reconciliation

@@ -23,6 +23,13 @@ struct ScalerState {
     index: usize,
 }
 
+fn scaler_summary(raw: f32) -> String {
+    format!(
+        "raw {raw:.2}× · linear {raw:.2}× · clamped {:.2}× · no-scaling 1.00× · override 1.00×",
+        raw.clamp(0.8, 1.25)
+    )
+}
+
 fn scaled_card(cx: &mut SampleContext<'_, '_, '_>, parent: Entity, title: &str) -> Entity {
     let card = Column::new()
         .w_px(226.0)
@@ -51,15 +58,18 @@ pub(super) fn textscaler(cx: &mut SampleContext<'_, '_, '_>) {
     );
     let card = panel(cx, page, 760.0);
     heading(cx, card, "Scale factor controls");
-    let label = status(
-        cx,
-        card,
-        "Move the factor to see clamped and no-scaling behavior.",
-    );
+    let label = status(cx, card, scaler_summary(SCALER_FACTORS[2]));
     let controls = wrap_row(cx, card);
     let cycle_btn = button(cx, controls, "Cycle factor");
 
     let row = wrap_row(cx, card);
+    // The specimen cards share a height-independent top edge rather than
+    // being vertically centred against each other.
+    cx.commands.queue(move |world: &mut World| {
+        if let Some(mut node) = world.get_mut::<Node>(row) {
+            node.align_items = AlignItems::FlexStart;
+        }
+    });
     let linear_sample = scaled_card(cx, row, "Linear subtree");
     let clamped_sample = scaled_card(cx, row, "Clamped 0.8–1.25");
     let no_scaling_sample = scaled_card(cx, row, "NoScaling");
@@ -73,7 +83,7 @@ pub(super) fn textscaler(cx: &mut SampleContext<'_, '_, '_>) {
         .color(TEXT)
         .w_px(200.0)
         .spawn_into(cx.commands, Some(linear_sample));
-    UiText::new("Local NoScaling override stays 12 px.")
+    UiText::new("Local NoScaling override stays 12\u{a0}px.")
         .size(12.0)
         .color(ACCENT2)
         .text_scaler(TextScaler::no_scaling())
@@ -117,10 +127,7 @@ pub(super) fn textscaler(cx: &mut SampleContext<'_, '_, '_>) {
                 *scaler = TextScaler::clamped(0.8, 1.25, TextScaler::linear(raw));
             }
             if let Ok(mut text) = texts.get_mut(label) {
-                text.0 = format!(
-                    "raw {raw:.2}× · linear {raw:.2}× · clamped {:.2}× · no-scaling 1.00× · override 1.00×",
-                    raw.clamp(0.8, 1.25)
-                );
+                text.0 = scaler_summary(raw);
             }
         },
     );
@@ -458,12 +465,13 @@ pub(super) fn text_layout_metrics(cx: &mut SampleContext<'_, '_, '_>) {
     let wrapper = Column::new()
         .fluid_w(680.0)
         .main_axis_size(MainAxisSize::Min)
+        .cross_axis_alignment(CrossAxisAlignment::Start)
         .spawn_into(cx.commands, Some(frame));
     let target = UiText::new(METRICS_TEXT)
         .size(17.0)
         .color(TEXT)
         .line_height(1.4)
-        .fluid_w(660.0)
+        .fluid_w(680.0)
         .spawn_into(cx.commands, Some(wrapper));
     let caret = cx
         .commands

@@ -3,7 +3,7 @@
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::prelude::*;
 use bevy::text::{FontSize, TextColor, TextCursorStyle, TextFont, TextLayout};
-use bevy::ui::{AlignItems, UiRect, Val};
+use bevy::ui::{AlignItems, JustifyContent, UiRect, Val};
 use bevy_ui_foundation::prelude::*;
 
 use crate::runtime::SampleContext;
@@ -13,10 +13,10 @@ pub(super) const PANEL: Color = Color::srgb(0.12, 0.14, 0.20);
 pub(super) const PANEL_LIGHT: Color = Color::srgb(0.17, 0.20, 0.28);
 pub(super) const FIELD_BG: Color = Color::srgb(0.09, 0.11, 0.16);
 pub(super) const BORDER: Color = Color::srgb(0.28, 0.34, 0.46);
-pub(super) const ACCENT: Color = Color::srgb(0.26, 0.45, 0.86);
-pub(super) const ACCENT2: Color = Color::srgb(0.80, 0.44, 0.28);
+pub(super) const ACCENT: Color = Color::srgb(0.24, 0.41, 0.79);
+pub(super) const ACCENT2: Color = Color::srgb(0.64, 0.35, 0.22);
 pub(super) const ACCENT3: Color = Color::srgb(0.28, 0.66, 0.46);
-pub(super) const PURPLE: Color = Color::srgb(0.58, 0.40, 0.80);
+pub(super) const PURPLE: Color = Color::srgb(0.51, 0.35, 0.70);
 pub(super) const MUTED: Color = Color::srgb(0.68, 0.72, 0.80);
 pub(super) const STATUS: Color = Color::srgb(0.72, 0.88, 1.0);
 pub(super) const ERROR: Color = Color::srgb(1.0, 0.52, 0.48);
@@ -66,7 +66,17 @@ pub(super) fn button(
     parent: Entity,
     text: impl Into<String>,
 ) -> Entity {
-    crate::ui::neutral_button(cx, parent, text)
+    let button = crate::ui::neutral_button(cx, parent, text);
+    // The 48dp touch target leaves the label top-aligned by default;
+    // centre it on both axes.
+    cx.commands
+        .entity(button)
+        .entry::<Node>()
+        .and_modify(|mut node| {
+            node.align_items = AlignItems::Center;
+            node.justify_content = JustifyContent::Center;
+        });
+    button
 }
 
 /// Updates the displayed `Text` string of a label entity.

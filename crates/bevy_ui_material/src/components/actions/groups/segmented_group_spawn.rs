@@ -207,6 +207,15 @@ fn populate_segmented_group(
     // invalidate trailing indices, and a single-select group keeps one.
     spec.selected = clamp_segment_selection(&spec.selected, len, mode.is_multi());
     let selected = spec.selected.clone();
+    // Fold the clamped selection into the seed flags before measuring:
+    // `.selected([..])` sets only `spec.selected`, while the width
+    // measurement reserves the leading slot from `segment.selected`.
+    // The builder spawn already merged per-segment seeds into
+    // `spec.selected`, so the clamped indices are authoritative here
+    // (and on rebuilds, where they are the live selection).
+    for (index, segment) in spec.segments.iter_mut().enumerate() {
+        segment.selected = selected.contains(&index);
+    }
 
     let scheme = theme.color_scheme();
     let segment_width =

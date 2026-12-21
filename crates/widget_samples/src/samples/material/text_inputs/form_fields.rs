@@ -111,16 +111,20 @@ pub(super) fn spawn_text_form_field(cx: &mut SampleContext<'_, '_, '_>) {
     helpers::observe_text_events(cx, forced, status, "Seat");
 
     let cell = helpers::cell(cx, row, 30.0);
-    helpers::caption(cx, cell, "Password · needs at least 8 characters");
+    helpers::caption(
+        cx,
+        cell,
+        "Access code · needs at least 8 characters (plain text: form-field wrapper has no obscure option)",
+    );
     let password = helpers::spawn_widget(cx, cell, |parent, theme| {
-        Md3TextFormField::new("Password")
+        Md3TextFormField::new("Access code")
             .value("short")
             .placeholder("At least 8 characters")
             .validator(require_password)
             .autovalidate(AutovalidateMode::OnUserInteraction)
             .spawn(parent, theme)
     });
-    helpers::observe_text_events(cx, password, status, "Password");
+    helpers::observe_text_events(cx, password, status, "Access code");
 
     let controls = helpers::section(cx, page, "Presets");
     let row = helpers::row(cx, controls);

@@ -470,14 +470,12 @@ fn spawn_side_sheet_surface(
         .unwrap_or(Md3BottomSheetClipBehavior::HardEdge);
     let overflow = (clip_behavior.overflow(), clip_behavior.layout_overflow());
 
-    // WP-6 mirror: a 48 dp button strip on the interior edge
-    // carries the vertical pill; activation dismisses the sheet.
+    // WP-6 mirror: a 48 dp button strip beside the content column
+    // carries the vertical pill; activation dismisses the sheet. The
+    // surface is a Row, so the strip stretches the cross (vertical)
+    // axis instead of anchoring to an interior cross edge.
     let handle = drag_handle.then(|| {
-        let align_self = if side.is_left() {
-            AlignSelf::End
-        } else {
-            AlignSelf::FlexStart
-        };
+        let align_self = AlignSelf::Stretch;
         SheetHandleSpec {
             wrapper_node: Node {
                 width: Val::Px(48.0),
@@ -509,7 +507,9 @@ fn spawn_side_sheet_surface(
         layout_spec: Md3LayoutSpec {
             width: spec_width,
             height: Md3SizeMode::Percent(100.0),
-            direction: Md3Direction::Column,
+            // Row: the handle strip sits beside the internal content
+            // column instead of consuming the whole column height.
+            direction: Md3Direction::Row,
             padding: Md3EdgeInsets::all(16.0),
             overflow: overflow.1,
             ..Md3LayoutSpec::default()
@@ -530,7 +530,7 @@ fn spawn_side_sheet_surface(
             bottom: Val::ZERO,
             width: node_width,
             height: Val::Percent(100.0),
-            flex_direction: FlexDirection::Column,
+            flex_direction: FlexDirection::Row,
             padding: UiRect::all(Val::Px(16.0)),
             border_radius: shape_to_border_radius(shape),
             overflow: overflow.0,

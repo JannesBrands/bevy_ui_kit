@@ -129,10 +129,17 @@ fn toggled_common_buttons_keep_their_resting_palette() {
     };
     app.update();
 
-    // A selected outlined toggle stays transparent with a `primary` label and
+    // A selected outlined toggle uses the selected `secondaryContainer`
+    // surface with an `onSecondaryContainer` label (audit A01-2) and keeps
     // the 1 dp `outline` side; it must not invert to `inverseSurface`.
-    assert_eq!(background_token(&app, outlined), None);
-    assert_eq!(text_token(&app, outlined), Some(SemanticToken::Primary));
+    assert_eq!(
+        background_token(&app, outlined),
+        Some(SemanticToken::SecondaryContainer)
+    );
+    assert_eq!(
+        text_token(&app, outlined),
+        Some(SemanticToken::OnSecondaryContainer)
+    );
     let border = app
         .world()
         .entity(painted_of(&app, outlined))

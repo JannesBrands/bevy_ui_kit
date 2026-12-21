@@ -75,7 +75,10 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
 
     let mode_row = spawn_row(cx, controls, 10.0);
     let segmented = CupertinoSegmentedControl::new(
-        [(0_u32, "Linear"), (1, "Clamped 0.9-1.2"), (2, "No scaling")],
+        // Short segment labels: the long "Clamped 0.9-1.2" wrapped inside
+        // the classic control's intrinsic basis; the range stays in the
+        // status readout ("Clamped { min: 0.9, max: 1.2 }").
+        [(0_u32, "Linear"), (1, "Clamped"), (2, "No scaling")],
         Some(0),
     )
     .spawn(cx.commands, mode_row, cx.cupertino_theme);
