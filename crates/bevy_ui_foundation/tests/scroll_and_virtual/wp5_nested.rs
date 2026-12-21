@@ -23,6 +23,8 @@
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
+use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
+use bevy::input::touch::TouchPhase;
 use bevy::math::Vec2;
 use bevy_ui_foundation::ScrollViewState;
 use bevy_ui_foundation::prelude::*;
@@ -116,10 +118,11 @@ fn velocity_y(app: &App, entity: Entity) -> f32 {
 }
 
 #[test]
-fn drag_at_inner_end_forwards_leftover_to_outer() {
-    // S-08 simplified: the innermost view applies the drag delta first;
-    // at its end (clamping, nothing consumed) the remainder reaches the
-    // outer view in the same event instead of blocking it.
+fn drag_at_inner_end_does_not_transfer_gesture_to_outer() {
+    // A continuous drag gesture that started on the inner view stays
+    // owned by it: when the inner reaches its end the remaining delta is
+    // absorbed at the edge instead of being handed to the outer view
+    // (no parent scrollbar takeover mid-gesture).
     let mut app = scroll_test_app();
     let (outer, inner) = spawn_nested(
         &mut app,
@@ -142,13 +145,54 @@ fn drag_at_inner_end_forwards_leftover_to_outer() {
         "inner stays clamped at its end, got {}",
         offset_y(&app, inner)
     );
-    assert!(
-        (offset_y(&app, outer) - 49.0).abs() < 1e-3,
-        "the unconsumed drag remainder reaches the outer view, got {}",
-        offset_y(&app, outer)
+    assert_eq!(
+        offset_y(&app, outer),
+        0.0,
+        "the outer view must not take over the drag at the inner end"
     );
 
     command_drag_end(&mut app, inner, Vec2::new(0.0, -50.0));
+    app.update();
+}
+
+#[test]
+fn drag_continues_past_inner_end_without_transferring_to_outer() {
+    // The gesture starts on the inner view, scrolls it to its end, and
+    // continues with another drag sample in the same gesture: the outer
+    // view stays untouched for the whole gesture.
+    let mut app = scroll_test_app();
+    let (outer, inner) = spawn_nested(
+        &mut app,
+        280.0,
+        ScrollPhysics::Clamping,
+        Vec2::new(300.0, 500.0),
+    );
+
+    command_drag_start(&mut app, inner);
+    command_trigger_drag(
+        &mut app,
+        inner,
+        Vec2::new(0.0, -11.0),
+        Vec2::new(0.0, -11.0),
+    );
+    assert!((offset_y(&app, inner) - 290.0).abs() < 1e-3);
+    assert_eq!(offset_y(&app, outer), 0.0);
+
+    // Continuing the same gesture beyond the inner end must not hand off.
+    command_trigger_drag(
+        &mut app,
+        inner,
+        Vec2::new(0.0, -51.0),
+        Vec2::new(0.0, -40.0),
+    );
+    assert!((offset_y(&app, inner) - 300.0).abs() < 1e-3);
+    assert_eq!(
+        offset_y(&app, outer),
+        0.0,
+        "continuing the inner drag past its end must not scroll the outer view"
+    );
+
+    command_drag_end(&mut app, inner, Vec2::new(0.0, -51.0));
     app.update();
 }
 
@@ -185,10 +229,10 @@ fn drag_mid_inner_consumes_without_touching_outer() {
 }
 
 #[test]
-fn drag_splits_at_inner_edge_between_inner_and_outer() {
-    // Partial consumption splits the delta: inner takes what remains
-    // of its range, the rest forwards — sum of consumed deltas equals
-    // the drag delta (minus slop), nothing is lost or doubled.
+fn drag_at_inner_edge_clamps_without_transferring_to_outer() {
+    // A drag that starts on the inner view takes it to its edge and
+    // beyond: the inner consumes only what remains of its range, and the
+    // unconsumed remainder is not transferred to the outer view.
     let mut app = scroll_test_app();
     let (outer, inner) = spawn_nested(
         &mut app,
@@ -199,7 +243,7 @@ fn drag_splits_at_inner_edge_between_inner_and_outer() {
 
     command_drag_start(&mut app, inner);
     // 101px of drag travel: 1px mouse slop leaves a 100px offset delta;
-    // the inner range has 20px left, so 80px forwards to the outer.
+    // the inner range has 20px left, so 80px would previously forward.
     command_trigger_drag(
         &mut app,
         inner,
@@ -208,14 +252,59 @@ fn drag_splits_at_inner_edge_between_inner_and_outer() {
     );
 
     assert!((offset_y(&app, inner) - 300.0).abs() < 1e-3);
-    assert!(
-        (offset_y(&app, outer) - 80.0).abs() < 1e-3,
-        "leftover 100 - 20 = 80px reaches the outer view, got {}",
-        offset_y(&app, outer)
+    assert_eq!(
+        offset_y(&app, outer),
+        0.0,
+        "the leftover 100 - 20 = 80px must stay with the inner gesture"
     );
 
     command_drag_end(&mut app, inner, Vec2::new(0.0, -101.0));
     app.update();
+}
+
+#[test]
+fn trackpad_pan_at_inner_end_does_not_transfer_to_outer() {
+    // A trackpad two-finger pan is one continuous gesture too: once the
+    // inner view reaches its end, continued pan deltas stay clamped on
+    // the inner view instead of scrolling the outer view.
+    let mut app = scroll_test_app();
+    let (outer, inner) = spawn_nested(
+        &mut app,
+        250.0,
+        ScrollPhysics::Clamping,
+        Vec2::new(300.0, 500.0),
+    );
+    hover(&mut app, outer);
+    hover(&mut app, inner);
+
+    let send_pan = |app: &mut App, raw_y: f32, phase: TouchPhase| {
+        app.world_mut().write_message(MouseWheel {
+            unit: MouseScrollUnit::Pixel,
+            x: 0.0,
+            y: raw_y,
+            window: Entity::PLACEHOLDER,
+            phase,
+        });
+    };
+
+    // Started + Moved: raw -10 Wayland units -> +53 logical px each.
+    send_pan(&mut app, -10.0, TouchPhase::Started);
+    app.update();
+    assert!((offset_y(&app, inner) - 300.0).abs() < 1e-3);
+    assert_eq!(offset_y(&app, outer), 0.0);
+
+    send_pan(&mut app, -10.0, TouchPhase::Moved);
+    app.update();
+    assert!((offset_y(&app, inner) - 300.0).abs() < 1e-3);
+    assert_eq!(
+        offset_y(&app, outer),
+        0.0,
+        "continuing the pan past the inner end must not scroll the outer view"
+    );
+
+    send_pan(&mut app, 0.0, TouchPhase::Ended);
+    app.update();
+    assert_eq!(offset_y(&app, outer), 0.0);
 }
 
 #[test]

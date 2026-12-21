@@ -1,19 +1,17 @@
-//! Nested-scroll handoff: ancestor walk and the pure leftover
-//! distribution shared by wheel and drag input
-//! (found-scroll-sliver WP-5: S-07/S-08/F-08 simplified), plus the
-//! opt-in [`NestedScrollCoordinator`] distribution of WP-10/SCROLL-07.
+//! Nested-scroll coordination: the opt-in [`NestedScrollCoordinator`]
+//! distribution of WP-10/SCROLL-07 plus the shared [`leftover_after`]
+//! helper used by wheel/pan/drag input.
 //!
-//! Without a coordinator, the legacy form below applies: the innermost
-//! view applies the delta first (its velocity/hold activity stays
-//! leading), and whatever it does not consume is forwarded in the same
-//! frame to the next ancestor, outward. Each view's ballistics still
-//! run for itself — forwarded ancestors receive the offset through
-//! [`super::state::ScrollViewState::apply_user_offset`] (which stops
-//! their momentum) but no fling is seeded on them; the innermost drag's
-//! release velocity leads.
+//! Continuous gestures (pointer drags and trackpad pans) stay owned by
+//! the scroll view they started on: when that view reaches an extent
+//! edge, the excess is clamped/absorbed there and is never transferred
+//! to an ancestor view mid-gesture (the parent's scrollbar must not take
+//! over a gesture that was scrolling the child). Discrete wheel notches
+//! still chain their unconsumed remainder outward innermost-first, as
+//! documented on the wheel system.
 //!
-//! With a [`NestedScrollCoordinator`] on the outer root, wheel and
-//! drag input routed through an inner member instead follows Flutter's
+//! With a [`NestedScrollCoordinator`] on the outer root, wheel, pan and
+//! drag input routed through an inner member follows Flutter's
 //! `NestedScrollView` coordinator table
 //! (`widgets/nested_scroll_view.dart:981-1130`, sign-flipped into this
 //! crate's offset space): a delta towards the end first clears any
@@ -23,48 +21,25 @@
 //! outer header only with what they cannot consume. The pure planner
 //! is [`distribute`]; the ballistic half of the coordinator (residual
 //! velocity crossing the inner/outer boundary) lives in
-//! [`super::nested_ballistic`]. Views without a coordinator keep the
-//! legacy leftover behaviour unchanged.
+//! [`super::nested_ballistic`]. Views without a coordinator keep
+//! single-view gesture ownership.
 
-use super::config::AxisDirection;
-use super::config::ScrollConfig;
-use super::constants::MAX_HIERARCHY_DEPTH;
 use super::physics::ScrollAxis;
 use super::physics::ScrollPhysics;
 use super::state::ScrollViewState;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::ChildOf;
-use bevy::ecs::system::Query;
 use bevy::math::Vec2;
-
-/// Ancestor entities of `entity`, innermost-first (parent, grandparent, …).
-///
-/// Bounded by [`MAX_HIERARCHY_DEPTH`], like every hierarchy walk in this
-/// module, so a corrupted parent chain cannot spin forever.
-pub(super) fn ancestor_chain(entity: Entity, parents: &Query<&ChildOf>) -> Vec<Entity> {
-    let mut chain = Vec::new();
-    let mut current = entity;
-    for _ in 0..MAX_HIERARCHY_DEPTH {
-        let Ok(child_of) = parents.get(current) else {
-            break;
-        };
-        current = child_of.parent();
-        chain.push(current);
-    }
-    chain
-}
 
 /// The part of `requested` a view did **not** consume, per axis.
 ///
 /// `requested` is the offset-space delta handed to the view and
 /// `consumed` what it actually applied. For clamping physics the
 /// unconsumed remainder (including components on axes the view does not
-/// scroll on) is free to move on to the next ancestor. For bouncing
-/// physics the scroll-axis remainder is rubber-band compression the
-/// view itself absorbed (`applyBoundaryConditions` returns `0` — the
-/// edge permits overscroll), so only the non-scroll-axis components
-/// forward.
+/// scroll on) is exposed to wheel chaining. For bouncing physics the
+/// scroll-axis remainder is rubber-band compression the view itself
+/// absorbed (`applyBoundaryConditions` returns `0` — the edge permits
+/// overscroll), so only the non-scroll-axis components forward.
 pub(super) fn leftover_after(
     requested: Vec2,
     consumed: Vec2,
@@ -81,73 +56,6 @@ pub(super) fn leftover_after(
     }
 }
 
-/// Pure distribution loop (WP-5 step 2): walks `chain` innermost-first,
-/// handing each ancestor the current `leftover`; `apply` returns the
-/// consumed part in that same (leftover) space, or `None` when the
-/// entity is not a scroll view at all (leftover passes through).
-pub(super) fn forward_leftover_with<F>(chain: &[Entity], mut leftover: Vec2, mut apply: F) -> Vec2
-where
-    F: FnMut(Entity, Vec2) -> Option<Vec2>,
-{
-    for &ancestor in chain {
-        if leftover == Vec2::ZERO {
-            break;
-        }
-        let Some(consumed) = apply(ancestor, leftover) else {
-            continue;
-        };
-        leftover -= consumed;
-    }
-    leftover
-}
-
-/// Forwards `leftover` (offset space of the innermost view) along
-/// `chain` — innermost ancestor first — and returns what nobody
-/// consumed.
-///
-/// `source_direction` is the innermost view's [`AxisDirection`]
-/// (SCROLL-04/WP-3): an ancestor whose own direction's reversed-ness
-/// differs needs the sign flipped to move the same physical
-/// direction, so the flip is applied on the way in and undone on the
-/// consumed delta on the way back. Ancestors without a
-/// [`ScrollViewState`], or whose state rejects user offsets
-/// (`shouldAcceptUserOffset`, including fits-content), consume nothing
-/// and the leftover passes through them. Applying each ancestor's delta
-/// is `apply_user_offset`, bounce-adjusted through [`leftover_after`].
-pub(super) fn forward_leftover_to_ancestors(
-    chain: &[Entity],
-    leftover: Vec2,
-    source_direction: AxisDirection,
-    states: &mut Query<&mut ScrollViewState>,
-    configs: &Query<&ScrollConfig>,
-) -> Vec2 {
-    forward_leftover_with(chain, leftover, |ancestor, leftover| {
-        let Ok(mut state) = states.get_mut(ancestor) else {
-            return None;
-        };
-        if !state.physics.allows_user_scrolling() || !state.should_accept_user_offset() {
-            return Some(Vec2::ZERO);
-        }
-        let ancestor_reverse = configs.get(ancestor).map_or_else(
-            |_| AxisDirection::from_axis_and_reverse(state.axis, false).is_reversed(),
-            |config| config.axis_direction_for(state.axis).is_reversed(),
-        );
-        let requested = if ancestor_reverse == source_direction.is_reversed() {
-            leftover
-        } else {
-            -leftover
-        };
-        let result = state.apply_user_offset(requested);
-        let after = leftover_after(requested, result.consumed, state.axis, state.physics);
-        let consumed = requested - after;
-        Some(if ancestor_reverse == source_direction.is_reversed() {
-            consumed
-        } else {
-            -consumed
-        })
-    })
-}
-
 /// Opt-in nested-scroll coordinator (WP-10/SCROLL-07).
 ///
 /// The `NestedScrollView` coordinator of
@@ -161,24 +69,24 @@ pub(super) fn forward_leftover_to_ancestors(
 ///     .with_header_extent_px(120.0));
 /// ```
 ///
-/// Wheel and drag deltas whose innermost consumer is one of `inners`
-/// then distribute through [`distribute`] (header collapses before the
-/// inners scroll towards the end; the inners scroll back towards the
-/// start before the header expands) instead of the legacy
-/// innermost-first leftover chain. Input whose innermost consumer is
-/// the outer root itself, and every view set without a coordinator,
-/// keeps the legacy behaviour. Each member keeps its own
+/// Wheel, pan and drag input whose innermost consumer is one of
+/// `inners` distributes through [`distribute`] (header collapses
+/// before the inners scroll towards the end; the inners scroll back
+/// towards the start before the header expands). Input whose innermost
+/// consumer is the outer root itself, and every view set without a
+/// coordinator, keeps single-view ownership for continuous gestures
+/// (wheel notches still chain to ancestors). Each member keeps its own
 /// `bevy_ui::ScrollPosition`; residual ballistic velocity crosses the
 /// inner/outer boundary through
 /// [`super::nested_ballistic::sync_nested_ballistic_system`].
 ///
 /// Members are expected to share one scroll axis/direction family like
 /// Flutter's single-axis coordinator; a member whose
-/// [`AxisDirection`] is reversed relative to the delta's source view
-/// still receives the correctly flipped share (the same flip the
-/// legacy handoff applies), but a cross-axis inner/outer pairing is
-/// only meaningful axis-by-axis ([`distribute`] plans each component
-/// independently against each member's axis mask).
+/// `AxisDirection` is reversed relative to the delta's source view
+/// still receives the correctly flipped share (the same direction flip
+/// the single-view wheel path applies), but a cross-axis inner/outer
+/// pairing is only meaningful axis-by-axis ([`distribute`] plans each
+/// component independently against each member's axis mask).
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct NestedScrollCoordinator {
     /// The outer scroll root (the header-carrying view).

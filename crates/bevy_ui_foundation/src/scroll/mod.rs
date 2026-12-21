@@ -51,9 +51,11 @@
 //! spring or exact-landing friction, with finite-count looping representatives and an
 //! unbounded (`total_count: None`) mode that never materializes items.
 //!
-//! Nested views default to the legacy handoff (WP-5): the innermost
-//! view consumes a wheel/drag delta first and the unconsumed
-//! remainder chains to its ancestors in the same event. Inserting a
+//! Nested views: discrete wheel notches chain the unconsumed
+//! remainder to ancestors innermost-first in the same event. Continuous
+//! gestures (pointer drags and trackpad pans) stay owned by the view
+//! they started on, so a child reaching its edge never hands the rest
+//! of the gesture to a parent scrollbar. Inserting a
 //! [`NestedScrollCoordinator`] on the outer root opts the set into
 //! Flutter's coordinator distribution (WP-10/SCROLL-07; see the
 //! `nested` module docs and [`distribute`]): towards the end the
