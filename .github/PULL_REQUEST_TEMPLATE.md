@@ -8,6 +8,8 @@ Describe the change and the motivation behind it.
 
 ## Checklist
 
+- [ ] Branch is named `<type>/<short-kebab-summary>` and rebased on latest `main` (linear history, no merge commits)
+- [ ] Commits follow Conventional Commits
 - [ ] `cargo fmt --all -- --check`
 - [ ] `cargo clippy --workspace --all-targets -- -D warnings`
 - [ ] Relevant tests pass (and `cargo test --workspace` when feasible)

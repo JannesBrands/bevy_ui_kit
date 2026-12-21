@@ -1,9 +1,11 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
+  # Required checks run on every pull request targeting main. Pushes to main
+  # do not re-run them: linear PR merges land the already-validated tree.
   pull_request:
+    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: "${{ github.workflow }}-${{ github.ref }}"
