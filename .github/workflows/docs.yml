@@ -3,13 +3,14 @@ name: Docs + Widget Samples
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
-  group: pages
-  # Let an in-flight deploy finish even if another commit lands while the
-  # fat/thin LTO sample builds are still running.
-  cancel-in-progress: false
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  # Let an in-flight main deploy finish; cancel superseded PR builds.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -179,6 +180,8 @@ jobs:
   deploy:
     name: deploy GitHub Pages
     needs: [build-docs, build-samples]
+    # Pull requests build docs/samples for validation but never deploy.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

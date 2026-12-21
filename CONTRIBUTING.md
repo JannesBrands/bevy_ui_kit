@@ -175,9 +175,39 @@ Notes:
   is the only place both design systems meet).
 
 
+## Branching and commit style
+
+`main` is protected: direct pushes are disabled, including for admins.
+Every change lands through a pull request targeting `main`.
+
+- Create a topic branch from the latest `main`:
+  `<type>/<short-kebab-case-summary>`, where `<type>` is one of `feat`,
+  `fix`, `docs`, `refactor`, `test`, `chore`, or `perf`.
+  Examples: `fix/nested-scroll-gesture-sticky`, `docs/branching-style`.
+- Commit messages follow Conventional Commits (`fix: …`, `feat: …`,
+  `docs: …`, optional scope), with an imperative subject and a body that
+  explains the motivation when useful.
+- Keep pull requests focused; split unrelated changes into separate PRs.
+- `main` keeps a linear history: PRs are merged with GitHub's
+  **Rebase and merge** (fast-forward-equivalent). Merge commits and squash
+  merging are disabled in the repository settings, and linear history is
+  required by branch protection.
+- Keep your branch up to date by rebasing it onto `main`
+  (`git fetch origin && git rebase origin/main`) rather than merging `main`
+  into the branch. If `main` moved or a conflict occurs, resolve it in the
+  rebase and push the rebased branch with `git push --force-with-lease`.
+- Required status checks are strict: after a rebase, the PR CI checks must
+  run and pass on the updated head before merge. The `CI` workflow runs on
+  every pull request targeting `main` and is intentionally not triggered by
+  pushes to `main`, so merging a validated PR does not re-run the same suite;
+  the `Docs + Widget Samples` workflow builds docs and samples on PRs and
+  deploys GitHub Pages only from `main` (or a manual dispatch).
+
 ## Pull requests
 
 - Keep changes focused; describe behavior changes in `CHANGELOG.md` under an
   `Unreleased` heading.
 - Make sure `git status` is clean apart from your intended changes (the
   repository ignores `/target` and `Cargo.lock`).
+- Rebase onto `main` and re-run the required checks before merging; direct
+  pushes and merge commits on `main` are rejected.
