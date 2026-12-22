@@ -41,6 +41,8 @@ mod common;
 mod feedback;
 #[path = "text_inputs_feedback/keyboard_editing.rs"]
 mod keyboard_editing;
+#[path = "text_inputs_feedback/linear_indicator.rs"]
+mod linear_indicator;
 #[path = "text_inputs_feedback/parity_wp14.rs"]
 mod parity_wp14;
 #[path = "text_inputs_feedback/scrollbar_drag.rs"]

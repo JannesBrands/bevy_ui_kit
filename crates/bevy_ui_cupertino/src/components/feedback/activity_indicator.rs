@@ -6,6 +6,7 @@ use super::{
 use crate::components::shared::reduced_motion;
 use crate::foundations::colors::CupertinoColors;
 use bevy::ecs::change_detection::DetectChangesMut;
+use crate::foundations::theme::CupertinoBgColor;
 use bevy::ecs::query::{Changed, Without};
 use bevy_ui_foundation::TickerGate;
 use bevy_ui_foundation::display::BaseBackgroundColor;
@@ -576,6 +577,7 @@ impl CupertinoLinearActivityIndicator {
                 ..Node::default()
             },
             BackgroundColor(theme.resolved_color(&CupertinoColors::SYSTEM_FILL)),
+            CupertinoBgColor(CupertinoColors::SYSTEM_FILL),
             ChildOf(root),
         ));
         let bar_color = state.color.unwrap_or(CupertinoColors::ACTIVE_BLUE);
@@ -588,6 +590,7 @@ impl CupertinoLinearActivityIndicator {
                 ..Node::default()
             },
             BackgroundColor(theme.resolved_color(&bar_color)),
+            CupertinoBgColor(bar_color),
             ChildOf(root),
         ));
         root
@@ -595,38 +598,37 @@ impl CupertinoLinearActivityIndicator {
 }
 
 /// Repaints linear indicator tracks/bars from changed state
-/// (progress width, height, colours).
+/// (progress width, height, and the bar's colour binding).
+///
+/// Colours themselves are owned by the spawn-time
+/// [`CupertinoBgColor`] bindings, which re-resolve on theme
+/// (brightness) and theme-scope changes without a state edit;
+/// this pass only repoints the bar binding when the state's
+/// colour changes.
 pub fn sync_cupertino_linear_activity_indicators_system(
-    theme: Res<CupertinoThemeData>,
+    mut commands: Commands,
     states: Query<
         (Entity, &CupertinoLinearActivityIndicatorState),
         Changed<CupertinoLinearActivityIndicatorState>,
     >,
     mut tracks: Query<
-        (
-            &CupertinoLinearActivityIndicatorTrack,
-            &mut BackgroundColor,
-            &mut Node,
-        ),
+        (&CupertinoLinearActivityIndicatorTrack, &mut Node),
         Without<CupertinoLinearActivityIndicatorBar>,
     >,
     mut bars: Query<
         (
+            Entity,
             &CupertinoLinearActivityIndicatorBar,
-            &mut BackgroundColor,
             &mut Node,
+            Option<&CupertinoBgColor>,
         ),
         Without<CupertinoLinearActivityIndicatorTrack>,
     >,
 ) {
     for (root, state) in &states {
-        let track_color = theme.resolved_color(&CupertinoColors::SYSTEM_FILL);
-        for (track, mut background, mut node) in &mut tracks {
+        for (track, mut node) in &mut tracks {
             if track.owner != root {
                 continue;
-            }
-            if background.0 != track_color {
-                background.0 = track_color;
             }
             let radius = BorderRadius::all(Val::Px(state.height_dp / 2.0));
             if node.border_radius != radius {
@@ -637,13 +639,15 @@ pub fn sync_cupertino_linear_activity_indicators_system(
                 node.height = height;
             }
         }
-        let bar_color = theme.resolved_color(&state.color.unwrap_or(CupertinoColors::ACTIVE_BLUE));
-        for (bar, mut background, mut node) in &mut bars {
+        let bar_binding = state.color.unwrap_or(CupertinoColors::ACTIVE_BLUE);
+        for (bar_entity, bar, mut node, binding) in &mut bars {
             if bar.owner != root {
                 continue;
             }
-            if background.0 != bar_color {
-                background.0 = bar_color;
+            if binding.is_none_or(|binding| binding.0 != bar_binding) {
+                commands
+                    .entity(bar_entity)
+                    .try_insert(CupertinoBgColor(bar_binding));
             }
             let radius = BorderRadius::all(Val::Px(state.height_dp / 2.0));
             if node.border_radius != radius {
