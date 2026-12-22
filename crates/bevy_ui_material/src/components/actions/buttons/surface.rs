@@ -236,80 +236,17 @@ impl ActionSurface {
     }
 }
 
-/// Glyph returned by [`crate::core::material_symbol_glyph`] for unknown icons.
-const UNRESOLVED_ICON_GLYPH: &str = "\u{2022}";
-
-/// Neutral info mark used when an icon has no known Material Symbols codepoint.
-///
-/// Rendering a checkmark for an unregistered custom icon would falsely read as
-/// a confirmation, so unknown icons fall back to a neutral `info` glyph.
-const FALLBACK_ICON_GLYPH: &str = "\u{E88E}";
-
 /// Resolves the visible Material Symbols glyph of `icon`.
 ///
-/// Every built-in [`Md3IconId`] maps onto its official Material Symbols
-/// codepoint. Custom identifiers resolve through the shared
-/// [`crate::core::material_symbol_glyph`] table and fall back to a neutral
-/// info mark when they are unknown, so an unregistered custom icon never
-/// renders as a checkmark.
+/// Single source of truth: the canonical
+/// [`crate::core::MATERIAL_SYMBOL_GLYPHS`] table through
+/// [`crate::core::material_symbol_glyph`], shared with chips, menus,
+/// lists, text fields, and pickers, so one icon renders the same glyph in
+/// every widget. Unknown custom identifiers fall back to that resolver's
+/// neutral bullet.
 #[must_use]
 pub(crate) fn md3_icon_glyph(icon: &Md3IconId) -> &'static str {
-    match icon {
-        Md3IconId::Menu => "\u{E5D2}",
-        Md3IconId::Close => "\u{E5CD}",
-        Md3IconId::Check => "\u{E5CA}",
-        Md3IconId::Remove => "\u{E15B}",
-        Md3IconId::Add => "\u{E145}",
-        Md3IconId::Delete => "\u{E872}",
-        Md3IconId::Edit => "\u{E3C9}",
-        Md3IconId::Search => "\u{E8B6}",
-        Md3IconId::ArrowBack => "\u{E5C4}",
-        Md3IconId::ArrowForward => "\u{E5C8}",
-        Md3IconId::ArrowDropDown => "\u{E5C5}",
-        Md3IconId::ChevronLeft => "\u{E5CB}",
-        Md3IconId::ChevronRight => "\u{E5CC}",
-        Md3IconId::ExpandMore => "\u{E5CF}",
-        Md3IconId::ExpandLess => "\u{E5CE}",
-        Md3IconId::MoreVert => "\u{E5D4}",
-        Md3IconId::MoreHoriz => "\u{E5D3}",
-        Md3IconId::Home => "\u{E88A}",
-        Md3IconId::Settings => "\u{E8B8}",
-        Md3IconId::Person => "\u{E7FD}",
-        Md3IconId::Favorite => "\u{E87D}",
-        Md3IconId::Star => "\u{E838}",
-        Md3IconId::Info => "\u{E88E}",
-        Md3IconId::Warning => "\u{E002}",
-        Md3IconId::Error => "\u{E000}",
-        Md3IconId::Visibility => "\u{E8F4}",
-        Md3IconId::VisibilityOff => "\u{E8F5}",
-        Md3IconId::RadioButtonChecked => "\u{E837}",
-        Md3IconId::RadioButtonUnchecked => "\u{E836}",
-        Md3IconId::CheckBox => "\u{E834}",
-        Md3IconId::CheckBoxOutlineBlank => "\u{E835}",
-        Md3IconId::IndeterminateCheckBox => "\u{E909}",
-        Md3IconId::CalendarToday => "\u{E935}",
-        Md3IconId::Schedule => "\u{E8B5}",
-        Md3IconId::PlayArrow => "\u{E037}",
-        Md3IconId::Pause => "\u{E034}",
-        Md3IconId::Refresh => "\u{E5D5}",
-        Md3IconId::Download => "\u{F090}",
-        Md3IconId::Upload => "\u{F09B}",
-        Md3IconId::Share => "\u{E80D}",
-        Md3IconId::FilterList => "\u{E152}",
-        Md3IconId::Sort => "\u{E164}",
-        Md3IconId::Clear => "\u{E14C}",
-        Md3IconId::Done => "\u{E876}",
-        Md3IconId::NavigateBefore => "\u{E408}",
-        Md3IconId::NavigateNext => "\u{E409}",
-        Md3IconId::Custom(_) => {
-            let resolved = crate::material_symbol_glyph(icon);
-            if resolved == UNRESOLVED_ICON_GLYPH {
-                FALLBACK_ICON_GLYPH
-            } else {
-                resolved
-            }
-        }
-    }
+    crate::material_symbol_glyph(icon)
 }
 
 /// Marker on an action root naming its painted surface entity.

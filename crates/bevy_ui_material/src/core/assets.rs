@@ -916,6 +916,17 @@ pub const MATERIAL_SYMBOL_GLYPHS: &[(&str, &str)] = &[
     ("chevron_left", "\u{E5CB}"),
     ("chevron_right", "\u{E5CC}"),
     ("visibility", "\u{E8F4}"),
+    ("visibility_off", "\u{E8F5}"),
+    ("radio_button_checked", "\u{E837}"),
+    ("radio_button_unchecked", "\u{E836}"),
+    ("check_box", "\u{E834}"),
+    ("check_box_outline_blank", "\u{E835}"),
+    ("indeterminate_check_box", "\u{E909}"),
+    ("filter_list", "\u{E152}"),
+    ("sort", "\u{E164}"),
+    ("clear", "\u{E14C}"),
+    ("navigate_before", "\u{E408}"),
+    ("navigate_next", "\u{E409}"),
     ("videocam", "\u{E04B}"),
     ("arrow_upward", "\u{E5D8}"),
     ("arrow_downward", "\u{E5DB}"),
@@ -924,6 +935,8 @@ pub const MATERIAL_SYMBOL_GLYPHS: &[(&str, &str)] = &[
     ("expand_more", "\u{E5CF}"),
     ("expand_less", "\u{E5CE}"),
     ("more_vert", "\u{E5D4}"),
+    ("more_horiz", "\u{E5D3}"),
+    ("arrow_drop_down", "\u{E5C5}"),
     ("calendar_today", "\u{E935}"),
     ("schedule", "\u{E8B5}"),
     ("play_arrow", "\u{E037}"),
@@ -964,7 +977,41 @@ mod tests {
     use bevy::asset::Assets;
     use bevy::prelude::Font;
 
-    use super::{FontRole, Md3FontFamily, Md3FontRegistry, Md3IconId};
+    use super::{
+        FontRole, MATERIAL_SYMBOL_GLYPHS, Md3FontFamily, Md3FontRegistry, Md3IconId,
+        material_symbol_glyph,
+    };
+
+    #[test]
+    fn every_named_icon_resolves_to_a_glyph_not_the_bullet() {
+        // Issue #8: the shared table must cover every named `Md3IconId`, so
+        // an icon renders the same glyph in a button and in a chip/menu/list.
+        for (name, icon) in Md3IconId::NAMED_ICONS {
+            let glyph = material_symbol_glyph(icon);
+            assert_ne!(
+                glyph, "\u{2022}",
+                "named icon {name:?} must resolve to a Material Symbols glyph"
+            );
+            assert_eq!(
+                glyph,
+                material_symbol_glyph(&Md3IconId::from(*name)),
+                "named icon {name:?} must resolve identically by name"
+            );
+        }
+        // No duplicate names: the lookup returns the first match.
+        let mut names: Vec<&str> = MATERIAL_SYMBOL_GLYPHS
+            .iter()
+            .map(|(name, _)| *name)
+            .collect();
+        let total = names.len();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(
+            names.len(),
+            total,
+            "no duplicate entries in the glyph table"
+        );
+    }
 
     fn font_handle() -> bevy::prelude::Handle<Font> {
         Assets::<Font>::default().add(Font::from_bytes(Vec::new()))

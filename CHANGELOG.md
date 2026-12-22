@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Chip labels truncate with an ellipsis inside a narrow parent: the
   label carries one-line `UiTextLimits` and the chip root/paint shrink
   (down to the tap-target floor) instead of overflowing.
+- All named `Md3IconId` variants resolve through the one shared
+  `MATERIAL_SYMBOL_GLYPHS` table (13 icons such as `filter_list`, `sort`,
+  `clear`, `visibility_off`, and `navigate_before` previously rendered as a
+  bullet in chips, menus, lists, and text fields while buttons drew them
+  correctly).
 - `Md3Tooltip` surfaces paint in the tooltip z-layer above page content,
   stay visible while moving from the trigger onto rich action links, ignore
   unrelated page-ancestor hover, and dismiss on a second tap in `Tap` mode.
