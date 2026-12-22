@@ -187,6 +187,10 @@ pub(super) struct CupertinoSliderSyncTracker {
     /// The width the visuals were last painted at (repaint compensation for
     /// the selection width-sync system, which passes root children).
     painted_width: f32,
+    /// The `disabled` flag the visuals were last painted with, so a
+    /// runtime flip repaints the active track's half-alpha dim
+    /// without depending on a theme change.
+    painted_disabled: bool,
     /// Whether a Bevy-owned drag is being tracked/re-based.
     drag_tracking: bool,
     /// Whether the last pointer press landed in the thumb hit zone
@@ -226,6 +230,20 @@ pub(super) struct CupertinoSliderSyncTracker {
     /// pass: the logical value and the `ControlledSync` consensus are
     /// direction-free, so only the native copy changes sides.
     last_rtl: bool,
+}
+
+impl CupertinoSliderSyncTracker {
+    /// Whether the width or disabled flag diverged from the last paint.
+    fn needs_repaint(&self, state: &CupertinoSliderState) -> bool {
+        self.painted_width.total_cmp(&state.width) != std::cmp::Ordering::Equal
+            || self.painted_disabled != state.disabled
+    }
+
+    /// Records the width/disabled pair just painted.
+    const fn note_painted(&mut self, state: &CupertinoSliderState) {
+        self.painted_width = state.width;
+        self.painted_disabled = state.disabled;
+    }
 }
 
 /// Identity of the inner track entity: points back at the spawn root that
@@ -902,9 +920,9 @@ pub(super) fn sync_cupertino_slider_bevy_system(
             state.active_color = theme.primary_color;
             paint_slider(inner_children, &state, rtl, &mut parts);
         }
-        if tracker.painted_width.total_cmp(&state.width) != std::cmp::Ordering::Equal {
+        if tracker.needs_repaint(&state) {
             paint_slider(inner_children, &state, rtl, &mut parts);
-            tracker.painted_width = state.width;
+            tracker.note_painted(&state);
         }
         // Accessibility (value/percent/actions/disabled) follows the
         // state even while disabled freezes the value reconciliation.
