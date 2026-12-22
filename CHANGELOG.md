@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A font glyph registered in `Md3IconRegistry` for a custom `Md3IconId`
+  now drives rendered icon text nodes at runtime (registration after spawn
+  works without respawning); registered textures remain unsupported by
+  text-based icon slots and are documented as such.
 - Unselected chips no longer reserve layout space for an invisible
   checkmark; the checkmark slot now stays hidden unless the chip is
   selected or its reverse transition is still running.

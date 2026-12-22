@@ -860,6 +860,72 @@ fn common_button_tooltip_attaches() {
     assert!(app.world().get::<Md3TooltipState>(button).is_some());
 }
 
+/// Issue #9: a glyph registered in `Md3IconRegistry` is what the icon text
+/// node renders (registry first, static table as fallback), including a
+/// registration that happens after the widget spawned.
+#[test]
+fn registered_icon_glyph_replaces_the_static_fallback() {
+    use bevy_ui_material::core::assets::Md3IconRegistry;
+
+    fn icon_text(app: &App, root: Entity, icon: &Md3IconId) -> Option<Entity> {
+        let mut pending = vec![root];
+        while let Some(entity) = pending.pop() {
+            if let Some(marker) = app.world().get::<Md3ButtonIcon>(entity)
+                && &marker.icon == icon
+                && app.world().get::<Text>(entity).is_some()
+            {
+                return Some(entity);
+            }
+            if let Some(children) = app.world().get::<bevy::ecs::hierarchy::Children>(entity) {
+                pending.extend(children.iter());
+            }
+        }
+        None
+    }
+
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let icon = Md3IconId::custom("my_app_icon");
+    let button = {
+        let mut commands = app.world_mut().commands();
+        Md3CommonButton::new("Vehicles")
+            .icon(icon.clone())
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let text = icon_text(&app, button, &icon).expect("icon text node");
+    assert_ne!(
+        app.world().get::<Text>(text).expect("icon text").0,
+        "\u{EA79}",
+        "an unregistered custom icon must not render a glyph nobody registered"
+    );
+
+    // Register after spawn: the sync repaints the existing node.
+    app.world_mut()
+        .resource_mut::<Md3IconRegistry>()
+        .insert_glyph(icon.clone(), '\u{EA79}');
+    app.update();
+    assert_eq!(
+        app.world().get::<Text>(text).expect("icon text").0,
+        "\u{EA79}",
+        "the registered glyph drives the rendered icon text"
+    );
+
+    // An empty icon slot is a state, not a missing codepoint: the sync must
+    // not fill it with the registered glyph.
+    let empty = app
+        .world_mut()
+        .spawn((Md3ButtonIcon { icon }, Text::new("")))
+        .id();
+    app.update();
+    assert_eq!(
+        app.world().get::<Text>(empty).expect("empty text").0,
+        "",
+        "the sync leaves an intentionally empty glyph slot empty"
+    );
+}
+
 /// WP-4: at text scale 2 the baseline padding follows Flutter's
 /// `scaledPadding` stages (24 → 12, text 12/8 → 8/0) and the icon gap
 /// lerps 8 → 4, while heights stay Auto floored at the tier minimum.
