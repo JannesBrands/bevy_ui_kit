@@ -726,8 +726,16 @@ fn snapshot_roots(
             offset: state.offset,
             axis: state.axis,
             mirrored: state.paint_mirrored(),
-            reversed_horizontal: state.axis_direction == AxisDirection::Left,
-            reversed_vertical: state.axis_direction == AxisDirection::Up,
+            // Per-axis aware for two-dimensional roots (issue #46);
+            // every other view keeps the single-direction reading.
+            reversed_horizontal: match state.both_directions {
+                Some((horizontal, _)) => horizontal.is_reversed(),
+                None => state.axis_direction == AxisDirection::Left,
+            },
+            reversed_vertical: match state.both_directions {
+                Some((_, vertical)) => vertical.is_reversed(),
+                None => state.axis_direction == AxisDirection::Up,
+            },
         };
         if !snapshot.measurable() {
             return None;

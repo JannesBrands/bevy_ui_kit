@@ -218,7 +218,7 @@ pub fn handle_mouse_wheel_scroll_system(
                         // Reversed views negate the pan delta (WP-4,
                         // unified on `AxisDirection` in WP-3/SCROLL-04).
                         let pan_source_direction = pan_direction(&views, &configs, target);
-                        let delta = pan_source_direction.offset_delta_for_wheel(delta);
+                        let delta = wheel_delta_for_pair(pan_source_direction, delta);
                         tracker.active = true;
                         tracker.samples.clear();
                         tracker.samples.push((now_secs, delta));
@@ -247,7 +247,7 @@ pub fn handle_mouse_wheel_scroll_system(
                 TouchPhase::Moved => {
                     let Some(target) = active_pan else { continue };
                     let source_direction = pan_direction(&views, &configs, target);
-                    let delta = source_direction.offset_delta_for_wheel(delta);
+                    let delta = wheel_delta_for_pair(source_direction, delta);
                     if let Ok((_, mut tracker)) = pans.get_mut(target) {
                         let cumulative =
                             tracker.samples.last().map_or_default(|sample| sample.1) + delta;
@@ -269,7 +269,7 @@ pub fn handle_mouse_wheel_scroll_system(
                 TouchPhase::Ended => {
                     let Some(target) = active_pan else { continue };
                     let source_direction = pan_direction(&views, &configs, target);
-                    let delta = source_direction.offset_delta_for_wheel(delta);
+                    let delta = wheel_delta_for_pair(source_direction, delta);
                     if let Ok((_, mut tracker)) = pans.get_mut(target) {
                         let cumulative =
                             tracker.samples.last().map_or_default(|sample| sample.1) + delta;
@@ -375,13 +375,19 @@ pub fn handle_mouse_wheel_scroll_system(
                     )
                 },
             );
+            // Per-axis aware (issue #46) like the instant path below.
+            let source_directions = views
+                .get(trigger)
+                .map_or((direction, direction), |(_, state, _)| {
+                    state.direction_pair(direction)
+                });
             let effective = {
                 let value = if flip {
                     Vec2::new(remaining.y, remaining.x)
                 } else {
                     remaining
                 };
-                direction.offset_delta_for_wheel(value)
+                wheel_delta_for_pair(source_directions, value)
             };
             let snapshots: Vec<(Entity, NestedScrollSnapshot)> = std::iter::once(coordinator.outer)
                 .chain(coordinator.inners.iter().copied())
@@ -406,11 +412,8 @@ pub fn handle_mouse_wheel_scroll_system(
                     |_| AxisDirection::from_axis_and_reverse(state.axis, false),
                     |config| config.axis_direction_for(state.axis),
                 );
-                let requested = if member_direction.is_reversed() == direction.is_reversed() {
-                    allocation
-                } else {
-                    -allocation
-                };
+                let requested =
+                    state.offset_delta_from(source_directions, member_direction, allocation);
                 // `pointerScroll` semantics, per member: stopped
                 // momentum, exact clamped consumption, no seeding.
                 state.stop_momentum();
@@ -467,13 +470,17 @@ pub fn handle_mouse_wheel_scroll_system(
                         )
                     },
                 );
+                // Per-axis aware (issue #46): two-dimensional roots
+                // sign each component by its own axis direction;
+                // other views keep the single-direction transform.
+                let directions = state.direction_pair(direction);
                 let transform = |value: Vec2| {
                     let value = if flip {
                         Vec2::new(value.y, value.x)
                     } else {
                         value
                     };
-                    direction.offset_delta_for_wheel(value)
+                    wheel_delta_for_pair(directions, value)
                 };
                 let effective = transform(remaining);
                 // Per-axis distribution (WP-5): this view consumes the part
@@ -507,10 +514,11 @@ pub fn handle_mouse_wheel_scroll_system(
     }
 }
 
-/// The [`AxisDirection`] a pan target scrolls along: its config's
-/// resolved direction for its state axis (SCROLL-04/WP-3), falling
-/// back to the non-reversed derivation for config-less or
-/// state-less targets.
+/// The per-axis directions a pan target scrolls along: its own
+/// two-dimensional pair when set (issue #46), else its config's
+/// resolved direction for its state axis doubled across both
+/// components (SCROLL-04/WP-3), falling back to the non-reversed
+/// derivation for config-less or state-less targets.
 fn pan_direction(
     views: &Query<(
         Entity,
@@ -519,14 +527,24 @@ fn pan_direction(
     )>,
     configs: &Query<&ScrollConfig>,
     target: Entity,
-) -> AxisDirection {
-    let axis = views
+) -> (AxisDirection, AxisDirection) {
+    let (axis, both) = views
         .get(target)
-        .map_or(ScrollAxis::Vertical, |(_, state, _)| state.axis);
-    configs.get(target).map_or_else(
+        .map_or((ScrollAxis::Vertical, None), |(_, state, _)| {
+            (state.axis, state.both_directions)
+        });
+    let fallback = configs.get(target).map_or_else(
         |_| AxisDirection::from_axis_and_reverse(axis, false),
         |config| config.axis_direction_for(axis),
-    )
+    );
+    both.unwrap_or((fallback, fallback))
+}
+
+/// Signs a wheel-space `delta` into pixels space per component of
+/// a direction pair (the pair form of
+/// [`AxisDirection::offset_delta_for_wheel`]).
+fn wheel_delta_for_pair(pair: (AxisDirection, AxisDirection), delta: Vec2) -> Vec2 {
+    Vec2::new(pair.0.sign() * delta.x, pair.1.sign() * delta.y)
 }
 
 /// Applies one pan-step `delta` (already in `source_direction`'s
@@ -542,7 +560,7 @@ fn pan_direction(
 fn apply_pan_delta(
     target: Entity,
     delta: Vec2,
-    source_direction: AxisDirection,
+    source_direction: (AxisDirection, AxisDirection),
     views: &mut Query<(
         Entity,
         &mut ScrollViewState,
@@ -576,11 +594,7 @@ fn apply_pan_delta(
                 |_| AxisDirection::from_axis_and_reverse(state.axis, false),
                 |config| config.axis_direction_for(state.axis),
             );
-            let requested = if member_direction.is_reversed() == source_direction.is_reversed() {
-                allocation
-            } else {
-                -allocation
-            };
+            let requested = state.offset_delta_from(source_direction, member_direction, allocation);
             let _ = state.apply_user_offset(requested);
         }
         return Vec2::ZERO;

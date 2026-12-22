@@ -829,7 +829,10 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
                 |_| AxisDirection::from_axis_and_reverse(state.axis, false),
                 |config| config.axis_direction_for(state.axis),
             );
-            let offset_delta = direction.offset_delta_for_pointer(applied_pointer);
+            // Per-axis aware (issue #46): two-dimensional roots sign
+            // each component by its own axis direction.
+            let offset_delta = state.pointer_offset_delta(direction, applied_pointer);
+            let source_directions = state.direction_pair(direction);
             // Coordinator distribution (WP-10/SCROLL-07): when this
             // drag root is a `NestedScrollCoordinator` inner, the
             // whole delta distributes through the coordinator table
@@ -868,11 +871,11 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
                         |_| AxisDirection::from_axis_and_reverse(member_state.axis, false),
                         |config| config.axis_direction_for(member_state.axis),
                     );
-                    let requested = if member_direction.is_reversed() == direction.is_reversed() {
-                        allocation
-                    } else {
-                        -allocation
-                    };
+                    let requested = member_state.offset_delta_from(
+                        source_directions,
+                        member_direction,
+                        allocation,
+                    );
                     let _ = member_state.apply_user_offset(requested);
                 }
             } else {

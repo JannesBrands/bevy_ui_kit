@@ -239,23 +239,27 @@ fn default_increment(
 }
 
 /// The view direction an intent on `intent_axis` is compared
-/// against: the state's resolved [`AxisDirection`], except that a
-/// [`ScrollAxis::Both`] view (whose resolved direction is the
-/// vertical one) derives its horizontal direction from the same
-/// reversed flag (the pre-existing both-axes sign flip).
+/// against: a two-dimensional root's own per-axis direction
+/// (issue #46), else the state's resolved [`AxisDirection`],
+/// except that a [`ScrollAxis::Both`] view (whose resolved
+/// direction is the vertical one) derives its horizontal
+/// direction from the same reversed flag (the pre-existing
+/// both-axes sign flip).
 const fn view_direction_for_axis(
-    state_direction: AxisDirection,
-    axis: ScrollAxis,
+    state: &ScrollViewState,
     intent_axis: ScrollAxis,
 ) -> AxisDirection {
-    if matches!(axis, ScrollAxis::Both) && matches!(intent_axis, ScrollAxis::Horizontal) {
-        if state_direction.is_reversed() {
-            AxisDirection::Left
-        } else {
-            AxisDirection::Right
+    match (state.both_directions, intent_axis) {
+        (Some((horizontal, _)), ScrollAxis::Horizontal) => horizontal,
+        (Some((_, vertical)), _) => vertical,
+        (None, ScrollAxis::Horizontal) if matches!(state.axis, ScrollAxis::Both) => {
+            if state.axis_direction.is_reversed() {
+                AxisDirection::Left
+            } else {
+                AxisDirection::Right
+            }
         }
-    } else {
-        state_direction
+        (None, _) => state.axis_direction,
     }
 }
 
@@ -274,7 +278,7 @@ fn directional_increment(
     metrics: ScrollMetricsSnapshot,
     calculator: Option<&KeyboardIncrementCalculator>,
 ) -> f32 {
-    let view_direction = view_direction_for_axis(state.axis_direction, state.axis, intent.axis());
+    let view_direction = view_direction_for_axis(state, intent.axis());
     if intent.axis() != view_direction.axis() {
         return 0.0;
     }

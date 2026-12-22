@@ -434,11 +434,12 @@ pub(super) fn finalize_scroll_drag(
     // seeds directly on a reversed one, matching the drag observer's
     // offset signs; SCROLL-04/WP-3). The gate offset negates along
     // with it, which the per-axis absolute-value gate is insensitive to.
-    let candidate = state.axis.mask(
-        state
-            .axis_direction
-            .offset_delta_for_pointer(estimate.velocity),
-    );
+    // Per-axis aware (issue #46): a two-dimensional root signs each
+    // component by its own axis; other views keep the single
+    // `axis_direction` translation.
+    let candidate = state
+        .axis
+        .mask(state.pointer_offset_delta(state.axis_direction, estimate.velocity));
     let min_fling = state.physics.min_fling_velocity();
     let max_fling = state.physics.max_fling_velocity(state.deceleration_rate);
     state.scroll_velocity = Vec2::new(
