@@ -123,6 +123,7 @@ pub(super) fn spawn_slider(
             controlled_sync,
             CupertinoSliderSyncTracker {
                 painted_width: state.width,
+                painted_disabled: state.disabled,
                 drag_tracking: false,
                 press_on_thumb: false,
                 drag_on_thumb: false,

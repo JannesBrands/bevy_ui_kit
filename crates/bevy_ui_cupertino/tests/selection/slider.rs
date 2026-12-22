@@ -237,6 +237,51 @@ fn slider_disabled_paints_without_dimming() {
 }
 
 #[test]
+fn slider_repaints_active_track_when_disabled_changes_at_runtime() {
+    let mut app = selection_test_app();
+    let slider = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoSlider::new(25.0)
+            .range(0.0, 100.0)
+            .spawn(commands, parent, theme)
+    });
+    app.update();
+    let active = slider_part(&app, slider, CupertinoControlPart::SliderActiveTrack);
+    let active_alpha = |app: &App| {
+        app.world()
+            .entity(active)
+            .get::<BackgroundColor>()
+            .expect("active background")
+            .0
+            .alpha()
+    };
+    assert_eq!(
+        active_alpha(&app),
+        CupertinoColors::ACTIVE_BLUE.color.alpha(),
+        "enabled active track paints at full alpha"
+    );
+    app.world_mut()
+        .get_mut::<CupertinoSliderState>(slider)
+        .expect("slider state")
+        .disabled = true;
+    app.update();
+    assert_eq!(
+        active_alpha(&app),
+        CupertinoColors::ACTIVE_BLUE.color.alpha() * 0.5,
+        "disabling at runtime dims the active track"
+    );
+    app.world_mut()
+        .get_mut::<CupertinoSliderState>(slider)
+        .expect("slider state")
+        .disabled = false;
+    app.update();
+    assert_eq!(
+        active_alpha(&app),
+        CupertinoColors::ACTIVE_BLUE.color.alpha(),
+        "re-enabling at runtime restores full alpha"
+    );
+}
+
+#[test]
 fn spawned_rtl_slider_paints_mirrored_geometry() {
     // Flutter reference: RTL mirrors the visual position
     // (`slider.dart:488-498`) and paints the active segment on the
