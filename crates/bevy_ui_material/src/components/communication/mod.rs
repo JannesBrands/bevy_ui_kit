@@ -46,7 +46,6 @@ use std::f32::consts::TAU;
 
 use bevy::app::{App, Plugin, PostUpdate, Update};
 use bevy::color::Alpha as _;
-use bevy::ecs::change_detection::Ref;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::query::{Has, With};
@@ -736,7 +735,7 @@ fn tooltip_hover_flags(
     descendant_hovered: bool,
     own_picking: Option<&PickingInteraction>,
     own_interaction: Option<&Md3InteractionState>,
-    pickings: &Query<Ref<PickingInteraction>>,
+    pickings: &Query<&PickingInteraction>,
     interactions: &Query<&Md3InteractionState>,
     parents: &Query<&ChildOf>,
 ) -> (bool, bool) {
@@ -763,7 +762,7 @@ fn tooltip_hover_flags(
     let Some(trigger) = parents.get(entity).ok().map(ChildOf::parent) else {
         return (false, false);
     };
-    let picking = pickings.get(trigger).ok().map(|picking| *picking);
+    let picking = pickings.get(trigger).ok().copied();
     let interaction = interactions.get(trigger).ok();
     resolve(false, picking, interaction).unwrap_or((false, false))
 }
@@ -800,12 +799,12 @@ fn drive_tooltip_visibility_system(
     mut tooltips: Query<(
         Entity,
         &mut Md3TooltipState,
-        Option<Ref<PickingInteraction>>,
+        Option<&PickingInteraction>,
         Option<&Md3InteractionState>,
         Has<Md3TooltipSurface>,
         Option<&Hovered>,
     )>,
-    pickings: Query<Ref<PickingInteraction>>,
+    pickings: Query<&PickingInteraction>,
     interactions: Query<&Md3InteractionState>,
     parents: Query<&ChildOf>,
     mut previously_hovered: Local<HashMap<Entity, bool>>,
@@ -835,7 +834,7 @@ fn drive_tooltip_visibility_system(
             entity,
             is_spawned_surface,
             hovered_marker.is_some_and(Hovered::get),
-            picking.as_deref(),
+            picking,
             interaction,
             &pickings,
             &interactions,

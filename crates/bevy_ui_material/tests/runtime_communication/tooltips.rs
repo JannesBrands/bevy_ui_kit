@@ -5,6 +5,8 @@ use super::common::{
 
 use super::EPS;
 
+use bevy::app::App;
+use bevy::ecs::entity::Entity;
 use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::{BackgroundColor, Node, Visibility};
 
@@ -635,6 +637,29 @@ fn plain_tooltip_paints_flutter_grey_alpha_and_repaints_on_dark() {
     );
 }
 
+/// Spawns a trigger node carrying the picking interaction component that
+/// [`Md3Tooltip::spawn`] expects on its parent.
+fn spawn_tooltip_trigger(app: &mut App) -> Entity {
+    app.world_mut()
+        .spawn((Node::default(), PickingInteraction::default()))
+        .id()
+}
+
+/// Spawns a tooltip attached to `trigger` with the active theme.
+fn spawn_tooltip_under_trigger(
+    app: &mut App,
+    trigger: Entity,
+    build: impl FnOnce(Md3Tooltip) -> Md3Tooltip,
+) -> Entity {
+    let active_theme = current_theme(app);
+    let tooltip = {
+        let mut commands = app.world_mut().commands();
+        build(Md3Tooltip::plain("Info")).spawn(&mut commands, trigger, &active_theme)
+    };
+    app.world_mut().flush();
+    tooltip
+}
+
 /// Tooltip surfaces are overlays above regular page content. Spawned as
 /// children of their trigger, a local z-index only orders them among the
 /// trigger's children, so later page siblings (controls, captions) painted
@@ -670,7 +695,6 @@ fn tooltip_does_not_show_when_only_a_page_ancestor_is_hovered() {
     use bevy::ecs::hierarchy::ChildOf;
 
     let mut app = test_app_with_raised_clamp();
-    let active_theme = current_theme(&app);
     let page = app.world_mut().spawn(Node::default()).id();
     let trigger = app
         .world_mut()
@@ -680,13 +704,7 @@ fn tooltip_does_not_show_when_only_a_page_ancestor_is_hovered() {
             ChildOf(page),
         ))
         .id();
-    let tooltip = {
-        let mut commands = app.world_mut().commands();
-        Md3Tooltip::plain("Info")
-            .with_hover_delay(0.0)
-            .spawn(&mut commands, trigger, &active_theme)
-    };
-    app.world_mut().flush();
+    let tooltip = spawn_tooltip_under_trigger(&mut app, trigger, |tip| tip.with_hover_delay(0.0));
 
     app.world_mut()
         .entity_mut(page)
@@ -720,19 +738,12 @@ fn rich_tooltip_stays_visible_while_a_descendant_action_is_hovered() {
     use bevy::picking::hover::Hovered;
 
     let mut app = test_app_with_raised_clamp();
-    let active_theme = current_theme(&app);
-    let trigger = app
-        .world_mut()
-        .spawn((Node::default(), PickingInteraction::default()))
-        .id();
-    let tooltip = {
-        let mut commands = app.world_mut().commands();
+    let trigger = spawn_tooltip_trigger(&mut app);
+    let tooltip = spawn_tooltip_under_trigger(&mut app, trigger, |_| {
         Md3Tooltip::rich("Title", "Body")
             .add_action("Action")
             .with_hover_delay(0.0)
-            .spawn(&mut commands, trigger, &active_theme)
-    };
-    app.world_mut().flush();
+    });
     assert!(
         app.world().get::<Hovered>(tooltip).is_some(),
         "rich tooltip surface must opt into Bevy's descendant-inclusive Hovered tracking"
@@ -773,16 +784,12 @@ fn rich_tooltip_stays_visible_while_a_descendant_action_is_hovered() {
 #[test]
 fn tooltip_hover_transfers_from_trigger_to_surface_without_rehover_delay() {
     let mut app = test_app_with_raised_clamp();
-    let active_theme = current_theme(&app);
-    let parent = app.world_mut().spawn(Node::default()).id();
-    let tooltip = {
-        let mut commands = app.world_mut().commands();
+    let parent = spawn_tooltip_trigger(&mut app);
+    let tooltip = spawn_tooltip_under_trigger(&mut app, parent, |_| {
         Md3Tooltip::rich("Title", "Body")
             .add_action("Action")
             .with_hover_delay(0.3)
-            .spawn(&mut commands, parent, &active_theme)
-    };
-    app.world_mut().flush();
+    });
 
     app.world_mut()
         .entity_mut(parent)
@@ -888,7 +895,7 @@ fn dismiss_all_tooltips_hides_and_latches_every_tooltip() {
 }
 
 /// Laid-out logical rect of `entity` under a real `UiPlugin` layout.
-fn laid_out_rect(app: &bevy::app::App, entity: bevy::ecs::entity::Entity) -> bevy::math::Rect {
+fn laid_out_rect(app: &App, entity: Entity) -> bevy::math::Rect {
     use bevy::ui::{ComputedNode, UiGlobalTransform};
     let entity_ref = app.world().entity(entity);
     let computed = entity_ref.get::<ComputedNode>().expect("computed node");

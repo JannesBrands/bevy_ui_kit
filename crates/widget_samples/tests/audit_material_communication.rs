@@ -189,6 +189,27 @@ fn button_painted_for_label(app: &mut App, label: &str) -> Entity {
         .map_or(root, |marker| marker.painted)
 }
 
+/// Finds the tooltip surface whose supporting text matches `supporting_text`.
+fn tooltip_surface_for(app: &mut App, supporting_text: &str) -> Entity {
+    let world = app.world_mut();
+    let mut query = world.query::<(Entity, &Md3TooltipState)>();
+    query
+        .iter(world)
+        .find_map(|(entity, state)| (state.supporting_text() == supporting_text).then_some(entity))
+        .unwrap_or_else(|| panic!("tooltip surface for {supporting_text:?} not found"))
+}
+
+/// Hovers `trigger` long enough for the sample's 0.3 s hover delay and
+/// 150 ms enter fade to complete.
+fn hover_tooltip_trigger(app: &mut App, trigger: Entity) {
+    app.world_mut()
+        .entity_mut(trigger)
+        .insert(PickingInteraction::Hovered);
+    for _ in 0..5 {
+        pump(app, 0.1);
+    }
+}
+
 /// Triggers the semantic `Activate` event on `entity` and runs one frame.
 fn activate(app: &mut App, entity: Entity) {
     app.world_mut().trigger(Activate { entity });
@@ -465,31 +486,13 @@ fn audit_c08_demo_uses_manual_timer_mechanics() {
 #[test]
 fn audit_c09_rich_tooltip_card_has_readable_width() {
     let mut app = sample_app("material-md3tooltip");
-    let text_entity = find_text(&mut app, "Rich with actions");
-    let trigger = ancestors(&app, text_entity)
-        .into_iter()
-        .find(|a| app.world().get::<UiWidgetButton>(*a).is_some())
-        .expect("rich-actions trigger");
-    app.world_mut()
-        .entity_mut(trigger)
-        .insert(PickingInteraction::Hovered);
-    // Hover delay 0.3s + fade-in, in small steps.
-    for _ in 0..10 {
-        pump(&mut app, 0.1);
-    }
-    pump(&mut app, 0.0);
-
-    let (surface, visible) = {
-        let world = app.world_mut();
-        let mut query = world.query::<(Entity, &Md3TooltipState)>();
-        query
-            .iter(world)
-            .find_map(|(entity, state)| {
-                (state.supporting_text() == "Both action links are real buttons.")
-                    .then_some((entity, state.is_visible()))
-            })
-            .expect("C09-1: rich actions tooltip state")
-    };
+    let trigger = button_root_for_label(&mut app, "Rich with actions");
+    hover_tooltip_trigger(&mut app, trigger);
+    let surface = tooltip_surface_for(&mut app, "Both action links are real buttons.");
+    let visible = app
+        .world()
+        .get::<Md3TooltipState>(surface)
+        .is_some_and(Md3TooltipState::is_visible);
     let _ = app.world().get::<Md3TooltipSurface>(surface);
     let size = computed_size(&app, surface);
     let supporting = find_text(&mut app, "Both action links are real buttons.");
@@ -522,27 +525,9 @@ fn audit_c09_rich_tooltip_card_has_readable_width() {
 #[test]
 fn audit_c09_rich_tooltip_card_is_not_oversized() {
     let mut app = sample_app("material-md3tooltip");
-    let text_entity = find_text(&mut app, "Rich with actions");
-    let trigger = ancestors(&app, text_entity)
-        .into_iter()
-        .find(|a| app.world().get::<UiWidgetButton>(*a).is_some())
-        .expect("rich-actions trigger");
-    app.world_mut()
-        .entity_mut(trigger)
-        .insert(PickingInteraction::Hovered);
-    for _ in 0..10 {
-        pump(&mut app, 0.1);
-    }
-    let surface = {
-        let world = app.world_mut();
-        let mut query = world.query::<(Entity, &Md3TooltipState)>();
-        query
-            .iter(world)
-            .find_map(|(entity, state)| {
-                (state.supporting_text() == "Both action links are real buttons.").then_some(entity)
-            })
-            .expect("rich-actions tooltip surface")
-    };
+    let trigger = button_root_for_label(&mut app, "Rich with actions");
+    hover_tooltip_trigger(&mut app, trigger);
+    let surface = tooltip_surface_for(&mut app, "Both action links are real buttons.");
     let size = computed_size(&app, surface);
     assert!(
         size.x <= 320.0,
@@ -558,33 +543,11 @@ fn audit_c09_rich_tooltip_card_is_not_oversized() {
 #[test]
 fn audit_c09_rich_tooltip_action_link_is_reachable_from_trigger() {
     let mut app = sample_app("material-md3tooltip");
-    let trigger_text = find_text(&mut app, "Rich with actions");
-    let trigger = ancestors(&app, trigger_text)
-        .into_iter()
-        .find(|a| app.world().get::<UiWidgetButton>(*a).is_some())
-        .expect("rich-actions trigger");
-    let surface = {
-        let world = app.world_mut();
-        let mut query = world.query::<(Entity, &Md3TooltipState)>();
-        query
-            .iter(world)
-            .find_map(|(entity, state)| {
-                (state.supporting_text() == "Both action links are real buttons.").then_some(entity)
-            })
-            .expect("rich-actions tooltip surface")
-    };
-    let action_text = find_text(&mut app, "Learn more");
-    let action_button = ancestors(&app, action_text)
-        .into_iter()
-        .find(|a| app.world().get::<UiWidgetButton>(*a).is_some())
-        .expect("rich-actions Learn more button");
+    let trigger = button_root_for_label(&mut app, "Rich with actions");
+    let surface = tooltip_surface_for(&mut app, "Both action links are real buttons.");
+    let action_button = button_root_for_label(&mut app, "Learn more");
 
-    app.world_mut()
-        .entity_mut(trigger)
-        .insert(PickingInteraction::Hovered);
-    for _ in 0..5 {
-        pump(&mut app, 0.1);
-    }
+    hover_tooltip_trigger(&mut app, trigger);
     assert!(
         app.world()
             .get::<Md3TooltipState>(surface)
@@ -633,36 +596,12 @@ fn audit_c09_rich_tooltip_action_link_is_reachable_from_trigger() {
 /// leaves and re-enters.
 #[test]
 fn audit_c09_dismiss_all_button_clears_tooltips() {
-    use bevy_ui_material::components::actions::buttons::CommonButton;
-
     let mut app = sample_app("material-md3tooltip");
-    let trigger_text = find_text(&mut app, "Rich");
-    let trigger = ancestors(&app, trigger_text)
-        .into_iter()
-        .find(|a| app.world().get::<UiWidgetButton>(*a).is_some())
-        .expect("Rich trigger");
-    let surface = {
-        let world = app.world_mut();
-        let mut query = world.query::<(Entity, &Md3TooltipState)>();
-        query
-            .iter(world)
-            .find_map(|(entity, state)| {
-                (state.supporting_text() == "Supporting text with more detail.").then_some(entity)
-            })
-            .expect("Rich tooltip surface")
-    };
-    let dismiss_text = find_text(&mut app, "Dismiss all tooltips");
-    let dismiss = ancestors(&app, dismiss_text)
-        .into_iter()
-        .find(|a| app.world().get::<CommonButton>(*a).is_some())
-        .expect("Dismiss all tooltips button");
+    let trigger = button_root_for_label(&mut app, "Rich");
+    let surface = tooltip_surface_for(&mut app, "Supporting text with more detail.");
+    let dismiss = button_root_for_label(&mut app, "Dismiss all tooltips");
 
-    app.world_mut()
-        .entity_mut(trigger)
-        .insert(PickingInteraction::Hovered);
-    for _ in 0..4 {
-        pump(&mut app, 0.1);
-    }
+    hover_tooltip_trigger(&mut app, trigger);
     assert!(
         app.world()
             .get::<Md3TooltipState>(surface)
@@ -695,10 +634,7 @@ fn audit_c09_dismiss_all_button_clears_tooltips() {
         .entity_mut(trigger)
         .insert(PickingInteraction::None);
     pump(&mut app, 0.0);
-    app.world_mut()
-        .entity_mut(trigger)
-        .insert(PickingInteraction::Hovered);
-    pump(&mut app, 0.4);
+    hover_tooltip_trigger(&mut app, trigger);
     assert!(
         app.world()
             .get::<Md3TooltipState>(surface)
