@@ -29,6 +29,8 @@ use bevy_ui_foundation::{
     FocusId, FocusScopeState, FormFieldState, MergeSemantics, ParentElement, Semantics,
     SemanticsProperties, announce,
 };
+use std::cell::RefCell;
+use std::sync::Once;
 
 use common::{children_of, spawn_root, test_app, tick};
 
@@ -39,6 +41,45 @@ const fn action_request(entity: Entity, action: Action) -> ActionRequest {
         target_node: NodeId(entity.to_bits()),
         data: None,
     })
+}
+
+thread_local! {
+    /// Warnings logged on the current test thread (tests run in
+    /// parallel, so a global sink would mix their records).
+    static CAPTURED_WARNINGS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Records every `log` record at warn level or below into the current
+/// thread's [`CAPTURED_WARNINGS`].
+struct WarningCapture;
+
+impl log::Log for WarningCapture {
+    fn enabled(&self, metadata: &log::Metadata) -> bool {
+        metadata.level() <= log::Level::Warn
+    }
+
+    fn log(&self, record: &log::Record) {
+        if record.level() <= log::Level::Warn {
+            CAPTURED_WARNINGS.with(|warnings| {
+                warnings.borrow_mut().push(record.args().to_string());
+            });
+        }
+    }
+
+    fn flush(&self) {}
+}
+
+/// Installs the warning logger once, then returns the warnings `run`
+/// produced on this thread.
+fn captured_warnings(run: impl FnOnce()) -> Vec<String> {
+    static INSTALL: Once = Once::new();
+    INSTALL.call_once(|| {
+        log::set_logger(&WarningCapture).expect("install the warning capture logger");
+        log::set_max_level(log::LevelFilter::Warn);
+    });
+    CAPTURED_WARNINGS.with(|warnings| warnings.borrow_mut().clear());
+    run();
+    CAPTURED_WARNINGS.with(|warnings| warnings.borrow().clone())
 }
 
 // --- WP-16: merge properties, exclude/block toggles, bounds, announce TTL ---
@@ -249,6 +290,45 @@ fn removing_semantics_properties_removes_the_node() {
     assert!(
         app.world().get::<AccessibilityNode>(entity).is_none(),
         "no stale node after properties removal"
+    );
+}
+
+#[test]
+fn despawning_semantics_properties_queues_no_failing_command() {
+    // Despawning runs both the remove and despawn hooks; removing the node
+    // from an already-despawned entity logs a warning per command. Only the
+    // remove hook (with a silent removal) may remain.
+    let mut app = test_app();
+    let entity = app
+        .world_mut()
+        .spawn(SemanticsProperties::new(Role::Button).label("Save"))
+        .id();
+    app.update();
+    assert!(app.world().get::<AccessibilityNode>(entity).is_some());
+
+    let warnings = captured_warnings(|| {
+        app.world_mut().entity_mut(entity).despawn();
+        app.update();
+    });
+    assert!(
+        warnings.is_empty(),
+        "despawning a semantic entity must not queue failing commands, got {warnings:?}"
+    );
+
+    // Removing the properties from a living entity still removes the node.
+    let living = app
+        .world_mut()
+        .spawn(SemanticsProperties::new(Role::Button).label("Keep"))
+        .id();
+    app.update();
+    assert!(app.world().get::<AccessibilityNode>(living).is_some());
+    app.world_mut()
+        .entity_mut(living)
+        .remove::<SemanticsProperties>();
+    app.update();
+    assert!(
+        app.world().get::<AccessibilityNode>(living).is_none(),
+        "removing live properties still removes the synced node"
     );
 }
 
