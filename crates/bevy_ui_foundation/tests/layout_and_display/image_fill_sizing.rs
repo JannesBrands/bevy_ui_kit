@@ -26,6 +26,7 @@ use bevy::image::Image;
 use bevy::math::Vec2;
 use bevy::ui::widget::{ImageNode, NodeImageMode};
 use bevy::ui::{AlignItems, ContentSize, FlexDirection, Node, Val};
+use bevy_ui_foundation::FadeInImageState;
 use bevy_ui_foundation::prelude::*;
 
 use super::common::{computed_size, spawn_root, test_app_with_ui};
@@ -225,4 +226,46 @@ fn fill_does_not_remeasure_on_idle_frames() {
     let before = changed(&app);
     settle(&mut app);
     assert_eq!(changed(&app), before);
+}
+
+/// Spawns a `FadeInImage` with a 200x100 placeholder and returns the
+/// root, the placeholder, and the target image.
+fn spawn_fade(app: &mut App, configure: impl FnOnce(FadeInImage) -> FadeInImage) -> [Entity; 3] {
+    let placeholder = add_image(app, 200, 100);
+    let target = add_image(app, 400, 400);
+    let root = spawn_root(app, configure(FadeInImage::new(placeholder, target)));
+    settle(app);
+    let state = app.world().get::<FadeInImageState>(root).unwrap();
+    [root, state.placeholder_entity, state.image_entity]
+}
+
+#[test]
+fn filling_fade_in_image_without_size_uses_the_placeholder_size() {
+    let mut app = test_app_with_ui();
+    for entity in spawn_fade(&mut app, |fade| fade.fit(UiImageFit::Fill)) {
+        assert_size(&app, entity, Vec2::new(200.0, 100.0));
+    }
+}
+
+#[test]
+fn filling_fade_in_image_fills_an_explicit_size() {
+    // Larger and smaller than the placeholder, neither with its aspect ratio.
+    for size in [Vec2::new(300.0, 60.0), Vec2::new(60.0, 90.0)] {
+        let mut app = test_app_with_ui();
+        let entities = spawn_fade(&mut app, |fade| {
+            fade.fit(UiImageFit::Fill).size_px(size.x, size.y)
+        });
+        for entity in entities {
+            assert_size(&app, entity, size);
+        }
+    }
+}
+
+#[test]
+fn containing_fade_in_image_without_size_uses_the_placeholder_size() {
+    let mut app = test_app_with_ui();
+    let [root, placeholder, _] = spawn_fade(&mut app, |fade| fade);
+    for entity in [root, placeholder] {
+        assert_size(&app, entity, Vec2::new(200.0, 100.0));
+    }
 }
