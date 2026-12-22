@@ -502,3 +502,12 @@ fn grid_spawns_cells_at_2d_positions_with_physics_builder() {
     assert_eq!(node.top, Val::Px(50.0), "row 1 * 50px");
     assert_eq!(node.left, Val::Px(200.0), "column 2 * 100px");
 }
+
+#[test]
+fn virtual_list_whose_viewport_equals_its_content_does_not_scroll() {
+    // 100 * 72.7 is not exactly representable in f32 and rounds down.
+    let mut state = VirtualListState::new(100, 72.7, 0.0);
+    state.set_viewport_extent(100.0 * 72.7);
+    assert_eq!(state.max_scroll().to_bits(), 0.0_f32.to_bits());
+    assert_eq!(state.scroll_by(10.0).to_bits(), 0.0_f32.to_bits());
+}

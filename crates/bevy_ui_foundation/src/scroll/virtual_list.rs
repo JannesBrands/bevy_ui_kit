@@ -223,8 +223,11 @@ impl VirtualListState {
     /// Largest legal scroll offset in logical pixels.
     #[must_use]
     pub const fn max_scroll(&self) -> f32 {
-        let max =
-            usize_to_f32(self.total_count).mul_add(self.item_extent_px, -self.viewport_extent_px);
+        // Not `mul_add`: the content extent has to round like it does in
+        // `sync_virtual_lists_system`, or a viewport of exactly that extent
+        // keeps a tiny scroll range.
+        let content_extent_px = usize_to_f32(self.total_count) * self.item_extent_px;
+        let max = content_extent_px - self.viewport_extent_px;
         if max > 0.0 { max } else { 0.0 }
     }
 
