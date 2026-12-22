@@ -9,6 +9,7 @@
 
 use std::collections::HashMap;
 
+use bevy::ecs::change_detection::DetectChanges as _;
 use bevy::prelude::{Font, Handle, Image, Resource};
 
 /// Typographic role a font is used for.
@@ -326,6 +327,18 @@ pub enum Md3IconResolution<'a> {
 ///
 /// The registry starts empty, keeping the crate asset-agnostic. Use
 /// [`Self::geometric_fallback`] to render essential marks without assets.
+///
+/// Explicit font glyphs registered here drive rendered icon text nodes for
+/// [`Md3IconId::Custom`] entries at runtime
+/// (`sync_md3_icon_glyphs_system`): an icon text entity marked with
+/// [`Md3ButtonIcon`] repaints with the registered codepoint, so a custom icon
+/// registered after spawn replaces the static table's fallback without
+/// respawning the widget. Without a registered entry the widget keeps the
+/// glyph resolved from the canonical [`MATERIAL_SYMBOL_GLYPHS`] table at
+/// spawn. Named variants keep their canonical glyph (their text nodes are
+/// shared with host-supplied glyph strings). Registered textures are not
+/// painted by the text-based icon slots (a `Text` node cannot draw an
+/// image); hosts that need image icons mount their own image nodes.
 #[derive(Resource, Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct Md3IconRegistry {
@@ -662,6 +675,52 @@ pub fn apply_md3_font_overrides_system(
         };
         if font.font != *source {
             font.font = source.clone();
+        }
+    }
+}
+
+/// Applies host-registered glyph overrides from [`Md3IconRegistry`] to rendered
+/// icon text nodes of custom icons.
+///
+/// Widgets resolve their glyph synchronously at spawn from the canonical
+/// [`MATERIAL_SYMBOL_GLYPHS`] table (theme snapshot contract); this system is
+/// the runtime override on top: when the registry carries an explicit
+/// [`Md3IconGlyph::Font`] for an entity's [`Md3ButtonIcon`] whose id is a
+/// [`Md3IconId::Custom`] entry, the painted text is rewritten to that
+/// codepoint. Late registrations (after spawn) and runtime icon swaps are
+/// therefore honoured without respawning.
+///
+/// Named variants keep the canonical table glyph: their text nodes are also
+/// used for host-supplied leading glyphs (banner, expansion tile) that merely
+/// borrow the icon font, and a named-id override would clobber those strings.
+///
+/// Empty text (an unchecked checkbox or a hidden chip checkmark) is left
+/// empty: an absent glyph is a state, not a missing codepoint. Registered
+/// textures are skipped (a text node cannot paint an image).
+pub fn sync_md3_icon_glyphs_system(
+    registry: Option<bevy::prelude::Res<Md3IconRegistry>>,
+    mut icons: bevy::ecs::system::Query<(&Md3ButtonIcon, &mut bevy::ui::widget::Text)>,
+) {
+    let Some(registry) = registry else {
+        return;
+    };
+    let registry_changed = registry.is_changed();
+    for (icon, mut text) in &mut icons {
+        if !matches!(icon.icon, Md3IconId::Custom(_)) {
+            continue;
+        }
+        if !registry_changed && !text.is_changed() {
+            continue;
+        }
+        if text.0.is_empty() {
+            continue;
+        }
+        let Some(Md3IconGlyph::Font(glyph)) = registry.get(&icon.icon) else {
+            continue;
+        };
+        if text.0.len() != glyph.len_utf8() || !text.0.starts_with(*glyph) {
+            text.0.clear();
+            text.0.push(*glyph);
         }
     }
 }

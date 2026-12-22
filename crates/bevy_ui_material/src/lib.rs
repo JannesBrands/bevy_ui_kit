@@ -312,7 +312,7 @@ pub use core::assets::{
     FontRole, MATERIAL_SYMBOL_GLYPHS, Md3ButtonIcon, Md3FontFamily, Md3FontRegistry,
     Md3IconFontOverride, Md3IconGlyph, Md3IconId, Md3IconRegistry, Md3IconResolution,
     Md3TextFontOverride, apply_md3_font_overrides_system, material_symbol_glyph,
-    populate_foundation_icon_registry,
+    populate_foundation_icon_registry, sync_md3_icon_glyphs_system,
 };
 pub use core::interaction::{
     Md3InteractionState, Md3LongPress, Md3MouseCursor, Md3ScrolledUnder, Md3TouchGestureState,
@@ -575,6 +575,10 @@ fn register_md3_core_update_chain(app: &mut App) {
                 components::containment::surfaces::sync_theme_shape_system,
                 sync_md3_scrollbar_theme_system,
                 apply_md3_font_overrides_system,
+                // Registry-driven glyph overrides run after the font overrides
+                // and after the widget repaint systems that may rewrite icon
+                // text from the static tables: the host registration wins.
+                sync_md3_icon_glyphs_system,
                 attach_md3_ripple_materials_system,
                 // WP-25-3/FOK-18: the ripple paint reads the
                 // focused flag `sync_focus_interaction_state_system`
