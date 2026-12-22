@@ -1165,7 +1165,7 @@ pub(super) fn sync_cupertino_tab_bar_fonts_system(
         match spacing.as_deref_mut() {
             Some(spacing_mut) => *spacing_mut = tracking,
             None => {
-                commands.entity(entity).insert(tracking);
+                commands.entity(entity).try_insert(tracking);
             }
         }
         if let (Some(binding), Some(color)) = (binding.as_deref_mut(), color.as_deref_mut()) {
