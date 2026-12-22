@@ -2022,6 +2022,132 @@ mod tests {
     }
 
     #[test]
+    fn focus_in_direction_out_of_band_tie_prefers_main_axis_nearest_down() {
+        // Issue #43: both candidates share the closest horizontal edge
+        // (x=30, 20 from the focused center x=10), so Flutter's
+        // `_sortClosestEdgesByDistancePreferHorizontal` secondary key —
+        // main-axis (vertical) center distance — decides: near (20)
+        // beats far (190), even though far's center is nearer on the
+        // cross axis (25 vs 55) and far registered first.
+        let mut scope = FocusScopeState::new();
+        for id in ["cur", "far", "near"] {
+            scope.register(id);
+        }
+        scope.set_rect("cur", Vec2::ZERO, Vec2::splat(20.0));
+        scope.set_rect("far", Vec2::new(30.0, 190.0), Vec2::new(10.0, 20.0));
+        scope.set_rect("near", Vec2::new(30.0, 20.0), Vec2::new(70.0, 20.0));
+        assert!(scope.focus("cur"));
+        assert_eq!(scope.focus_in_direction(FocusDirection::Down), Some("near"));
+    }
+
+    #[test]
+    fn focus_in_direction_out_of_band_tie_prefers_main_axis_nearest_up() {
+        // Mirrored issue geometry: same closest-edge tie (x=30, 20 from
+        // the focused center x=10) with both candidates above.
+        let mut scope = FocusScopeState::new();
+        for id in ["cur", "far-up", "near-up"] {
+            scope.register(id);
+        }
+        scope.set_rect("cur", Vec2::new(0.0, 200.0), Vec2::splat(20.0));
+        scope.set_rect("far-up", Vec2::new(30.0, 10.0), Vec2::new(10.0, 20.0));
+        scope.set_rect("near-up", Vec2::new(30.0, 180.0), Vec2::new(70.0, 20.0));
+        assert!(scope.focus("cur"));
+        assert_eq!(
+            scope.focus_in_direction(FocusDirection::Up),
+            Some("near-up")
+        );
+    }
+
+    #[test]
+    fn focus_in_direction_out_of_band_tie_prefers_main_axis_nearest_right() {
+        // Transposed issue geometry: same closest vertical edge tie
+        // (y=30, 20 from the focused center y=10), candidates right.
+        let mut scope = FocusScopeState::new();
+        for id in ["cur", "far-right", "near-right"] {
+            scope.register(id);
+        }
+        scope.set_rect("cur", Vec2::ZERO, Vec2::splat(20.0));
+        scope.set_rect("far-right", Vec2::new(190.0, 30.0), Vec2::new(20.0, 10.0));
+        scope.set_rect("near-right", Vec2::new(20.0, 30.0), Vec2::new(20.0, 70.0));
+        assert!(scope.focus("cur"));
+        assert_eq!(
+            scope.focus_in_direction(FocusDirection::Right),
+            Some("near-right")
+        );
+    }
+
+    #[test]
+    fn focus_in_direction_out_of_band_tie_prefers_main_axis_nearest_left() {
+        // Transposed and mirrored: same closest vertical edge tie
+        // (y=30, 20 from the focused center y=10), candidates left.
+        let mut scope = FocusScopeState::new();
+        for id in ["cur", "far-left", "near-left"] {
+            scope.register(id);
+        }
+        scope.set_rect("cur", Vec2::new(200.0, 0.0), Vec2::splat(20.0));
+        scope.set_rect("far-left", Vec2::new(10.0, 30.0), Vec2::new(20.0, 10.0));
+        scope.set_rect("near-left", Vec2::new(180.0, 30.0), Vec2::new(20.0, 70.0));
+        assert!(scope.focus("cur"));
+        assert_eq!(
+            scope.focus_in_direction(FocusDirection::Left),
+            Some("near-left")
+        );
+    }
+
+    #[test]
+    fn focus_in_direction_in_band_tie_still_prefers_cross_axis_nearest() {
+        // In-band stays `_sortByDistancePreferVertical`: primary
+        // main-axis center distance, secondary cross-axis. Both
+        // in-band candidates tie at 50 vertically, so the nearer one
+        // horizontally (registered second) wins, and the nearer
+        // out-of-band candidate still loses to the band.
+        let mut scope = FocusScopeState::new();
+        for id in ["cur", "in-cross-far", "in-cross-near", "out-near"] {
+            scope.register(id);
+        }
+        scope.set_rect("cur", Vec2::new(50.0, 0.0), Vec2::new(40.0, 20.0));
+        scope.set_rect("in-cross-far", Vec2::new(50.0, 50.0), Vec2::new(10.0, 20.0));
+        scope.set_rect(
+            "in-cross-near",
+            Vec2::new(55.0, 50.0),
+            Vec2::new(30.0, 20.0),
+        );
+        scope.set_rect("out-near", Vec2::new(120.0, 25.0), Vec2::new(20.0, 20.0));
+        assert!(scope.focus("cur"));
+        assert_eq!(
+            scope.focus_in_direction(FocusDirection::Down),
+            Some("in-cross-near")
+        );
+    }
+
+    #[test]
+    fn focus_in_direction_out_of_band_primary_edge_decides() {
+        // Primary key alone decides: the edge-nearer candidate wins
+        // even though it is much farther along the main axis (190 vs
+        // 20) and registered second.
+        let mut scope = FocusScopeState::new();
+        for id in ["cur", "edge-far-main-near", "edge-near-main-far"] {
+            scope.register(id);
+        }
+        scope.set_rect("cur", Vec2::ZERO, Vec2::splat(20.0));
+        scope.set_rect(
+            "edge-far-main-near",
+            Vec2::new(20.0, 60.0),
+            Vec2::new(20.0, 10.0),
+        );
+        scope.set_rect(
+            "edge-near-main-far",
+            Vec2::new(190.0, 25.0),
+            Vec2::new(20.0, 10.0),
+        );
+        assert!(scope.focus("cur"));
+        assert_eq!(
+            scope.focus_in_direction(FocusDirection::Right),
+            Some("edge-near-main-far")
+        );
+    }
+
+    #[test]
     fn focus_in_direction_without_focus_picks_the_extreme_rect() {
         let mut scope = FocusScopeState::new();
         scope.register("bottom");
