@@ -364,6 +364,21 @@ class _CupertinoSelectionSectionState
             2: Text('Plan'),
           },
         ),
+        const _CupertinoCaption('CupertinoMenuAnchor'),
+        CupertinoMenuAnchor(
+          key: const ValueKey<String>('cupertino.menuAnchor'),
+          menuChildren: <Widget>[
+            CupertinoMenuItem(onPressed: _noop, child: const Text('Archive')),
+            CupertinoMenuItem(onPressed: _noop, child: const Text('Duplicate')),
+            CupertinoMenuItem(onPressed: _noop, child: const Text('Flag')),
+          ],
+          builder: (context, controller, child) => CupertinoButton(
+            onPressed: () =>
+                controller.isOpen ? controller.close() : controller.open(),
+            child: child!,
+          ),
+          child: const Text('Menu Anchor'),
+        ),
       ],
     );
   }
