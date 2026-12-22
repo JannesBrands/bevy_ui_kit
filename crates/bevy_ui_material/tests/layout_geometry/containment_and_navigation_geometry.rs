@@ -17,10 +17,10 @@ use bevy::ui::{
 
 use bevy_ui_material::components::containment::{
     CARD_CORNER_RADIUS_DP, DIALOG_BASIC_MIN_WIDTH_DP, DIALOG_CORNER_RADIUS_DP,
-    LIST_ITEM_END_PADDING_DP, LIST_ITEM_START_PADDING_DP, Md3Card, Md3CardVariant, Md3Dialog,
-    Md3DialogAction, Md3List, Md3ListItem, Md3ListItemIndex, Md3ListItemKind, Md3ListItemLines,
-    Md3SideSheet, ONE_LINE_HEIGHT_DP, SEGMENTED_ITEM_RADIUS_DP, SIDE_SHEET_MODAL_RADIUS_DP,
-    THREE_LINE_HEIGHT_DP, TWO_LINE_HEIGHT_DP,
+    LIST_ITEM_END_PADDING_DP, LIST_ITEM_START_PADDING_DP, Md3BottomSheet, Md3Card, Md3CardVariant,
+    Md3Dialog, Md3DialogAction, Md3List, Md3ListItem, Md3ListItemIndex, Md3ListItemKind,
+    Md3ListItemLines, Md3SideSheet, ONE_LINE_HEIGHT_DP, SEGMENTED_ITEM_RADIUS_DP,
+    SIDE_SHEET_MODAL_RADIUS_DP, THREE_LINE_HEIGHT_DP, TWO_LINE_HEIGHT_DP,
 };
 
 use bevy_ui_material::components::navigation::{Md3AppBar, Md3AppBarVariant};
@@ -628,4 +628,134 @@ fn dialog_custom_content_and_full_screen_stretch() {
         TOLERANCE,
         "full-screen title wrapper width",
     );
+}
+
+/// Issue #19: a capped bottom sheet centres horizontally instead of sticking
+/// to the leading edge, in both the standard and the modal presentation.
+#[test]
+fn bottom_sheet_centres_under_wide_parents() {
+    for modal in [false, true] {
+        let mut app = test_app_with_ui();
+        let (root, sheet) = spawn_sized(&mut app, Vec2::new(1206.0, 800.0), |parent, theme| {
+            let builder = Md3BottomSheet::new().title("Sheet");
+            let builder = if modal { builder.modal() } else { builder };
+            builder.spawn(parent, theme)
+        });
+        assert_close(
+            size_of(&app, sheet).x,
+            640.0,
+            TOLERANCE,
+            "capped sheet width",
+        );
+        assert_close(
+            centre_of(&app, sheet).x,
+            centre_of(&app, root).x,
+            TOLERANCE,
+            "sheet centre",
+        );
+        // Docking is untouched: the sheet's bottom edge stays on the
+        // parent's bottom edge.
+        let sheet_bottom = size_of(&app, sheet)
+            .y
+            .mul_add(0.5, centre_of(&app, sheet).y);
+        let root_bottom = size_of(&app, root).y.mul_add(0.5, centre_of(&app, root).y);
+        assert_close(sheet_bottom, root_bottom, TOLERANCE, "sheet bottom edge");
+    }
+}
+
+/// Issue #19 with a narrow parent, a custom cap and an explicitly unbounded
+/// width: the sheet fills a narrow parent and centres only when capped.
+#[test]
+fn bottom_sheet_width_caps_stay_centred() {
+    let mut app = test_app_with_ui();
+    let (root, narrow) = spawn_sized(&mut app, Vec2::new(500.0, 800.0), |parent, theme| {
+        Md3BottomSheet::new().spawn(parent, theme)
+    });
+    assert_close(
+        size_of(&app, narrow).x,
+        size_of(&app, root).x,
+        TOLERANCE,
+        "narrow sheet width",
+    );
+    assert_close(
+        centre_of(&app, narrow).x,
+        centre_of(&app, root).x,
+        TOLERANCE,
+        "narrow sheet centre",
+    );
+
+    let mut app = test_app_with_ui();
+    let (root, capped) = spawn_sized(&mut app, Vec2::new(1206.0, 800.0), |parent, theme| {
+        Md3BottomSheet::new()
+            .max_width_dp(480.0)
+            .spawn(parent, theme)
+    });
+    assert_close(size_of(&app, capped).x, 480.0, TOLERANCE, "custom cap");
+    assert_close(
+        centre_of(&app, capped).x,
+        centre_of(&app, root).x,
+        TOLERANCE,
+        "custom-capped sheet centre",
+    );
+
+    let mut app = test_app_with_ui();
+    let (root, unbounded) = spawn_sized(&mut app, Vec2::new(1206.0, 800.0), |parent, theme| {
+        Md3BottomSheet::new().unbounded_width().spawn(parent, theme)
+    });
+    assert_close(
+        size_of(&app, unbounded).x,
+        size_of(&app, root).x,
+        TOLERANCE,
+        "unbounded sheet width",
+    );
+}
+
+/// Issue #19 side effects: the drag handle follows the centred sheet, the
+/// drag transform stays vertical-only, and side sheets keep their leading
+/// dock.
+#[test]
+fn bottom_sheet_handle_transform_and_side_sheet_stay_correct() {
+    let mut app = test_app_with_ui();
+    let (_, sheet) = spawn_sized(&mut app, Vec2::new(1206.0, 800.0), |parent, theme| {
+        Md3BottomSheet::new()
+            .drag_handle(true)
+            .title("Handle")
+            .spawn(parent, theme)
+    });
+    let handle = children_of(&app, sheet)
+        .into_iter()
+        .find(|child| node(&app, *child).height == Val::Px(48.0))
+        .expect("drag handle wrapper");
+    assert_close(
+        centre_of(&app, handle).x,
+        centre_of(&app, sheet).x,
+        TOLERANCE,
+        "handle wrapper centre",
+    );
+    let pill = children_of(&app, handle)[0];
+    assert_close(
+        centre_of(&app, pill).x,
+        centre_of(&app, sheet).x,
+        TOLERANCE,
+        "drag pill centre",
+    );
+    // The drag transform is a percentage vertical offset; centring must not
+    // move it into the horizontal axis.
+    let transform = app
+        .world()
+        .get::<bevy::ui::UiTransform>(sheet)
+        .expect("sheet transform");
+    assert_eq!(
+        transform.translation.x,
+        Val::Percent(0.0),
+        "no horizontal drag translation"
+    );
+
+    let mut app = test_app_with_ui();
+    let (_, side) = spawn_sized(&mut app, Vec2::new(1206.0, 800.0), |parent, theme| {
+        Md3SideSheet::new().spawn(parent, theme)
+    });
+    let (side_left, _) = x_edges(&app, side);
+    assert_close(side_left, 0.0, TOLERANCE, "side sheet stays docked leading");
+    assert_eq!(node(&app, side).width, Val::Px(304.0), "side sheet width");
 }

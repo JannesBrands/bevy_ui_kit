@@ -166,7 +166,11 @@ fn modal_sheets_are_bounded_by_the_display_feature_sub_screen_layout() {
         Some(&Pickable::IGNORE),
         "sheet route wrappers are transparent to picking as well"
     );
-    assert_sheet_geometry(&app, bottom, 810.0, 640.0, 400.0);
+    // The 640 dp capped sheet centres in the 790 dp sub-screen
+    // (`Align(alignment: Alignment.bottomCenter)`), so it starts 75 dp in:
+    // 810 + (790 - 640) / 2 = 885. It used to stick to the sub-screen's
+    // leading edge; Flutter centres a sheet narrower than its parent.
+    assert_sheet_geometry(&app, bottom, 885.0, 640.0, 400.0);
     assert_sheet_geometry(&app, leading, 0.0, 304.0, 800.0);
     // Trailing side sheet docks to the right edge of the left sub-screen
     // (790), not the full 1600 dp window or its hinge gap.

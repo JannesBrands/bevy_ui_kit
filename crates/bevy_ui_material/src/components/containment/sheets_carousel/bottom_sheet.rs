@@ -1149,6 +1149,11 @@ where
             right: Val::ZERO,
             bottom: Val::ZERO,
             width: Val::Percent(100.0),
+            // Flutter docks a bottom sheet centred horizontally
+            // (`Align(alignment: Alignment.bottomCenter)`): when the width
+            // cap leaves free space, auto margins split it evenly instead of
+            // pinning the sheet to the leading edge.
+            margin: UiRect::horizontal(Val::Auto),
             min_width: resolved_constraints.width_floor.map_or(Val::Auto, Val::Px),
             max_width: resolved_constraints.width_cap.map_or(Val::Auto, Val::Px),
             min_height: resolved_constraints.height_floor.map_or(Val::Auto, Val::Px),
