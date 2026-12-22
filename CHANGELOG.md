@@ -60,6 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (280 dp) instead of the oversized 440 dp workaround.
 - `CupertinoAlertDialog` two-button actions now share the row equally
   (zero flex basis) and stack when either label exceeds its half-row slot.
+- `CupertinoNavigationBar` no longer pads the trailing slot when it is
+  empty, so a centred title stays centred without a trailing widget.
 
 ### Changed
 

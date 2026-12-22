@@ -919,10 +919,14 @@ impl CupertinoNavigationBar {
                     flex_direction: rtl_row_direction(theme.direction),
                     align_items: AlignItems::Center,
                     column_gap: Val::Px(8.0),
-                    padding: mirror_ui_rect(
-                        UiRect::right(Val::Px(NAV_BAR_EDGE_PADDING_DP)),
-                        theme.direction,
-                    ),
+                    padding: if self.trailing.is_empty() {
+                        UiRect::default()
+                    } else {
+                        mirror_ui_rect(
+                            UiRect::right(Val::Px(NAV_BAR_EDGE_PADDING_DP)),
+                            theme.direction,
+                        )
+                    },
                     ..Node::default()
                 },
                 Pickable::IGNORE,
