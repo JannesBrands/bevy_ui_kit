@@ -15,10 +15,10 @@
 //! * Font and tab-stop syncs are unchanged from the pre-WP-3 stack.
 
 use super::{
-    Changed, Commands, CupertinoColors, CupertinoDatePickerState, CupertinoPickerSelectedIndex,
-    CupertinoTextColor, CupertinoThemeData, CupertinoTimerColumn, CupertinoTimerPickerState,
-    CupertinoWheelFontStyle, CupertinoWheelItemText, CupertinoWheelKind, CupertinoWheelLayout,
-    CupertinoWheelState, CupertinoWheelTarget, CupertinoWheelUnitLabel,
+    Changed, Commands, CupertinoColors, CupertinoDateColumn, CupertinoDatePickerState,
+    CupertinoPickerSelectedIndex, CupertinoTextColor, CupertinoThemeData, CupertinoTimerColumn,
+    CupertinoTimerPickerState, CupertinoWheelFontStyle, CupertinoWheelItemText, CupertinoWheelKind,
+    CupertinoWheelLayout, CupertinoWheelState, CupertinoWheelTarget, CupertinoWheelUnitLabel,
     DATE_COLUMN_SCROLL_DURATION_SECS, EasingCurve, Entity, Node, Query, Res,
     TIMER_PICKER_FONT_MAGNIFICATION, Text, TextColor, Val, animate_picker_to_item,
     normalize_date_settle, report_wheel_change, timer_unit_word, usize_to_f32,
@@ -382,10 +382,17 @@ pub(super) fn sync_date_picker_localizations_system(
 /// [`CupertinoDatePickerState`] (200 ms `easeInOut`; meridiem 300 ms
 /// `easeOut`). Wheels that caused the change already sit on the new index
 /// and are left alone, as are wheels mid-drag.
+///
+/// The day column's weekday prefixes (`show_day_of_week`) are computed
+/// from the selected year/month at spawn, so a month/year edit also
+/// regenerates the day wheel's materialized labels and semantics
+/// labels (Flutter rebuilds the day column for the new month);
+/// without the weekday the plain day numbers compare equal and no
+/// write lands.
 pub(super) fn sync_date_column_programmatic_system(
     owners: Query<(Entity, &CupertinoDatePickerState), Changed<CupertinoDatePickerState>>,
     mut wheels: Query<(
-        &CupertinoWheelState,
+        &mut CupertinoWheelState,
         &CupertinoWheelTarget,
         &mut ScrollViewState,
         &FixedExtentSnap,
@@ -393,19 +400,28 @@ pub(super) fn sync_date_column_programmatic_system(
     )>,
 ) {
     for (owner, state) in &owners {
-        for (wheel, target, mut scroll, snap, tracker) in &mut wheels {
+        for (mut wheel, target, mut scroll, snap, tracker) in &mut wheels {
             if target.owner != owner {
                 continue;
             }
             let CupertinoWheelKind::DateColumn(column) = target.kind else {
                 continue;
             };
+            if column == CupertinoDateColumn::Day && wheel.label_provider.is_none() {
+                let labels = state.column_labels(column);
+                if wheel.labels != labels {
+                    wheel.labels.clone_from(&labels);
+                    wheel
+                        .semantics_labels
+                        .clone_from(&state.column_semantics_labels(column));
+                }
+            }
             let Some(desired) = state.selected_index(column) else {
                 continue;
             };
             let (duration, curve) = state.column_scroll_animation(column);
             animate_column_toward(
-                wheel,
+                &wheel,
                 &mut scroll,
                 snap,
                 tracker.is_some_and(bevy_ui_foundation::ScrollDragTracker::is_active),
