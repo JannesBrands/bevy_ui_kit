@@ -17,6 +17,7 @@ use crate::core::states::{Md3Disabled, Md3Selected};
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeTextColor};
 use bevy::color::{Alpha, Color};
+use bevy::ecs::change_detection::{DetectChangesMut, Mut};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
@@ -681,8 +682,8 @@ pub(super) fn apply_bar_icon_shift(
 /// repaint the settled colour over the fade) and restored on settle.
 pub(super) fn apply_destination_pill_visual(
     pill: Entity,
-    background: &mut BackgroundColor,
-    node: &mut Node,
+    background: &mut Mut<'_, BackgroundColor>,
+    node: &mut Mut<'_, Node>,
     token: SemanticToken,
     scheme: Option<&Md3ColorScheme>,
     animation: &Md3DestinationSelectionAnimation,
@@ -692,27 +693,32 @@ pub(super) fn apply_destination_pill_visual(
         return;
     };
     let base = scheme.color(token);
-    if animation.is_settled_unselected() {
-        background.0 = Color::NONE;
-        // Resting invisible pill keeps its full layout width; the paint is
-        // what the dismissal scale hides.
-        node.width = Val::Px(animation.pill_width_dp);
-        if animation.pill_token_active {
-            commands.entity(pill).remove::<ThemeBackgroundColor>();
-        }
+    // Compute the desired paint first, then write only on a difference:
+    // a settled pill recomputes the same colour and width every frame, and
+    // an unconditional assignment would mark the pill changed each frame.
+    // The resting invisible pill keeps its full layout width; the paint is
+    // what the dismissal scale hides.
+    let (desired_color, desired_width) = if animation.is_settled_unselected() {
+        (Color::NONE, Val::Px(animation.pill_width_dp))
     } else if animation.is_settled_selected() {
-        background.0 = base;
-        node.width = Val::Px(animation.pill_width_dp);
+        (base, Val::Px(animation.pill_width_dp))
+    } else {
+        (
+            base.with_alpha(base.alpha() * animation.fade),
+            Val::Px(animation.pill_width_dp * animation.scale().max(0.4)),
+        )
+    };
+    background.set_if_neq(BackgroundColor(desired_color));
+    if node.width != desired_width {
+        node.width = desired_width;
+    }
+    if animation.is_settled_selected() {
         if !animation.pill_token_active {
             commands
                 .entity(pill)
                 .insert(ThemeBackgroundColor::new(token));
         }
-    } else {
-        background.0 = base.with_alpha(base.alpha() * animation.fade);
-        node.width = Val::Px(animation.pill_width_dp * animation.scale().max(0.4));
-        if animation.pill_token_active {
-            commands.entity(pill).remove::<ThemeBackgroundColor>();
-        }
+    } else if animation.pill_token_active {
+        commands.entity(pill).remove::<ThemeBackgroundColor>();
     }
 }

@@ -225,6 +225,8 @@ mod navigation_bar;
 mod navigation_drawer;
 #[path = "runtime_navigation/navigation_rail.rs"]
 mod navigation_rail;
+#[path = "runtime_navigation/pill_idle.rs"]
+mod pill_idle;
 #[path = "runtime_navigation/safe_area.rs"]
 mod safe_area;
 #[path = "runtime_navigation/tab_bar_view.rs"]
