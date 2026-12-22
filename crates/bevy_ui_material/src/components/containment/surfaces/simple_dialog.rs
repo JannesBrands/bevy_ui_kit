@@ -32,7 +32,9 @@
 use super::dialog::{Md3Dialog, Md3DialogClipBehavior};
 use super::dialog_sections::dialog_padding_scale_factor;
 use super::dialog_viewport::Md3DialogAlignment;
-use crate::components::actions::buttons::{Md3ButtonVariant, Md3CommonButton, md3_icon_glyph};
+use crate::components::actions::buttons::{
+    Md3ButtonIcon, Md3ButtonVariant, Md3CommonButton, md3_icon_glyph,
+};
 use crate::components::containment::insets_to_rect;
 use crate::core::assets::Md3IconId;
 use crate::core::events::{Activate, DismissReason, Md3Dismissed};
@@ -618,6 +620,11 @@ fn spawn_simple_dialog_option_row(
         commands.entity(slot).with_children(|child| {
             child.spawn((
                 Text::new(md3_icon_glyph(&Md3IconId::Check)),
+                // Same icon-font marker as the dialog icon section: without
+                // it the check glyph falls back to the default text font.
+                Md3ButtonIcon {
+                    icon: Md3IconId::Check,
+                },
                 TextFont {
                     font_size: FontSize::Px(theme.scaled_sp(24.0)),
                     ..TextFont::default()

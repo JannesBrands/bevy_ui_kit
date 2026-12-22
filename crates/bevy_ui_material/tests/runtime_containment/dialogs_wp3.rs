@@ -6,7 +6,7 @@
 use super::common::{
     children_of, has_text, scrim_for, spawn_ui_frame, test_app, test_app_with_step,
 };
-use super::{advance_frames, background_alpha, dismiss_log, observe_dismissed};
+use super::{advance_frames, background_alpha, dismiss_log, observe_dismissed, subtree};
 
 use std::time::Duration;
 
@@ -121,6 +121,26 @@ fn dialog_icon_actions_and_scrollable_sections_spawn() {
         .get::<Node>(viewport_child)
         .expect("viewport node");
     assert_eq!(viewport_node.overflow, bevy::ui::Overflow::scroll_y());
+
+    // Issue #17: the icon glyph must carry the icon-font marker, otherwise
+    // the font override never applies and the Material symbol renders as a
+    // missing-glyph box.
+    let icon_glyph = subtree(&app, viewport_child)
+        .into_iter()
+        .find(|entity| {
+            app.world()
+                .get::<bevy_ui_material::Md3ButtonIcon>(*entity)
+                .is_some()
+        })
+        .expect("icon glyph inside the scrollable viewport");
+    assert_eq!(
+        app.world()
+            .get::<bevy_ui_material::Md3ButtonIcon>(icon_glyph)
+            .expect("icon marker")
+            .icon,
+        bevy_ui_material::Md3IconId::Info,
+        "the dialog icon text node carries Md3ButtonIcon"
+    );
 
     // The action row carries the foundation OverflowBar state.
     let row = children_of(&app, dialog)
@@ -298,6 +318,16 @@ fn simple_dialog_options_selected_check_and_activation() {
             .expect("glyph text")
             .0,
         "\u{E5CA}"
+    );
+    // Issue #17: the check glyph is an icon text node too, so it needs the
+    // same icon-font marker as the dialog icon section.
+    assert_eq!(
+        app.world()
+            .get::<bevy_ui_material::Md3ButtonIcon>(glyphs[0])
+            .expect("check icon marker")
+            .icon,
+        bevy_ui_material::Md3IconId::Check,
+        "the selected-option check carries Md3ButtonIcon"
     );
     assert!(
         children_of(&app, children_of(&app, rows[0])[0]).is_empty(),

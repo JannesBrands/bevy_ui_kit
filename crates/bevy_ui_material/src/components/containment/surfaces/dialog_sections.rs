@@ -26,7 +26,7 @@
     reason = "pub(crate) helpers live in a private submodule and are consumed by the sibling dialog module"
 )]
 
-use crate::components::actions::buttons::md3_icon_glyph;
+use crate::components::actions::buttons::{Md3ButtonIcon, md3_icon_glyph};
 use crate::components::containment::{insets_to_rect, spawn_text};
 use crate::core::assets::Md3IconId;
 use crate::core::layout::Md3EdgeInsets;
@@ -285,6 +285,10 @@ pub(crate) fn spawn_dialog_header_sections(
             .with_children(|child| {
                 child.spawn((
                     Text::new(md3_icon_glyph(&icon)),
+                    // The icon font override only reaches text nodes
+                    // carrying this marker; without it the glyph is drawn
+                    // with the default text font (tofu box).
+                    Md3ButtonIcon { icon },
                     TextFont {
                         font_size: FontSize::Px(theme.scaled_sp(24.0)),
                         ..TextFont::default()
