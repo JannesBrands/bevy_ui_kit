@@ -71,7 +71,9 @@
 //! fallbacks and the media overrides still apply, exactly as in
 //! Flutter.
 
+use super::dim_color;
 use super::non_negative;
+use super::opacity::{BaseTextColor, UiOpacity, effective_opacity_of};
 use super::text::{UiTextAlign, UiTextWidthBasis};
 use super::text_direction::{UiDirectionality, nearest_ui_directionality};
 use super::text_limits::{UiTextLimits, UiTextOverflow};
@@ -734,6 +736,7 @@ pub fn sync_ui_text_style_system(
     changed_media_components: Query<(), Changed<MediaQueryDataComponent>>,
     parents: Query<&ChildOf>,
     changed_parents: Query<(), Changed<ChildOf>>,
+    opacities: Query<&UiOpacity>,
     default_styles: Query<&UiDefaultTextStyle>,
     directionals: Query<&UiDirectionality>,
     animated_styles: Query<&AnimatedDefaultTextStyleState>,
@@ -742,6 +745,7 @@ pub fn sync_ui_text_style_system(
         Ref<UiTextBaseStyle>,
         &mut TextFont,
         &mut TextColor,
+        Option<&mut BaseTextColor>,
         Option<&mut UiTextBaseFontSize>,
         Option<&mut LineHeight>,
         Option<&mut LetterSpacing>,
@@ -765,6 +769,7 @@ pub fn sync_ui_text_style_system(
         base,
         mut font,
         mut text_color,
+        mut base_text_color,
         mut base_font_size,
         mut line_height,
         mut letter_spacing,
@@ -806,11 +811,15 @@ pub fn sync_ui_text_style_system(
             .direction
             .or_else(|| nearest_ui_directionality(entity, &directionals, &parents))
             .or(base.spawn_direction);
+        // The live opacity chain, not the cached `EffectiveOpacity`, so the
+        // dimmed colour is correct even before propagation runs this frame.
+        let opacity = effective_opacity_of(entity, &parents, &opacities);
         apply_effective_style(
             &mut commands,
             entity,
             &mut font,
             &mut text_color,
+            base_text_color.as_deref_mut(),
             base_font_size.as_deref_mut(),
             line_height.as_deref_mut(),
             letter_spacing.as_deref_mut(),
@@ -821,6 +830,7 @@ pub fn sync_ui_text_style_system(
             limits_suppressed.is_some(),
             width_basis.as_deref_mut(),
             &effective,
+            opacity,
             size_may_move,
             direction,
         );
@@ -841,6 +851,7 @@ fn apply_effective_style(
     entity: Entity,
     font: &mut TextFont,
     text_color: &mut TextColor,
+    base_text_color: Option<&mut BaseTextColor>,
     base_font_size: Option<&mut UiTextBaseFontSize>,
     line_height: Option<&mut LineHeight>,
     letter_spacing: Option<&mut LetterSpacing>,
@@ -851,6 +862,7 @@ fn apply_effective_style(
     limits_suppressed: bool,
     width_basis: Option<&mut UiTextWidthBasis>,
     effective: &EffectiveUiTextStyle,
+    opacity: f32,
     size_may_move: bool,
     direction: Option<TextDirection>,
 ) {
@@ -869,9 +881,14 @@ fn apply_effective_style(
     if font.width != effective.width {
         font.width = effective.width;
     }
-    if text_color.0 != effective.color {
-        text_color.0 = effective.color;
-    }
+    apply_text_color(
+        commands,
+        entity,
+        text_color,
+        base_text_color,
+        effective.color,
+        opacity,
+    );
     // The pre-scaler size belongs to the base/default layers (and
     // to `AnimatedDefaultTextStyle` while it runs): a bare media
     // or direction change must not re-derive it.
@@ -947,6 +964,41 @@ fn apply_effective_style(
             effective,
             direction,
         );
+    }
+}
+
+/// Writes the authored text colour and its opacity-dimmed render value.
+///
+/// [`propagate_opacity_system`](super::propagate_opacity_system) dims
+/// `TextColor` from the authored `BaseTextColor`; writing the undimmed
+/// style colour here would undo the ancestor opacity for a frame, or
+/// permanently when the media query is marked changed every frame. Both
+/// writers therefore agree on the same split: the authored colour is the
+/// base and the rendered colour is that base dimmed by the live opacity
+/// chain. Without an existing capture a base is only inserted when
+/// opacity actually applies.
+fn apply_text_color(
+    commands: &mut Commands,
+    entity: Entity,
+    text_color: &mut TextColor,
+    base_text_color: Option<&mut BaseTextColor>,
+    authored: Color,
+    opacity: f32,
+) {
+    let dimmed = dim_color(authored, opacity);
+    if text_color.0 != dimmed {
+        text_color.0 = dimmed;
+    }
+    match base_text_color {
+        Some(base) => {
+            if base.0 != authored {
+                base.0 = authored;
+            }
+        }
+        None if opacity < 1.0 => {
+            commands.entity(entity).try_insert(BaseTextColor(authored));
+        }
+        None => {}
     }
 }
 
