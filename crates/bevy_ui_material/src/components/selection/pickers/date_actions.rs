@@ -5,7 +5,10 @@
 //! under the LOC limit; the repaint machinery stays in `date_visuals`
 //! and these observers drive it through [`DatePickerVisuals::sync`].
 
-use super::common::{Md3DateCancel, Md3DateChanged, Md3DatePickerCommitted, Md3PickerCancelled};
+use super::common::{
+    DATE_PICKER_YEAR_PAGE_YEARS, Md3DateCancel, Md3DateChanged, Md3DatePickerCommitted,
+    Md3PickerCancelled,
+};
 use super::date_state::{Md3DatePickerSelection, Md3DatePickerState, date_key, parse_date_text};
 use super::date_visuals::{
     DatePickerVisuals, Md3DateConfirm, Md3DateDayCell, Md3DateModeToggle, Md3DateMonthStep,
@@ -302,12 +305,16 @@ pub(super) fn on_date_month_step(
             if !state.can_next_decade() {
                 return;
             }
-            state.visible_year = state.decade_start().saturating_add(10);
+            state.visible_year = state
+                .decade_start()
+                .saturating_add(DATE_PICKER_YEAR_PAGE_YEARS);
         } else {
             if !state.can_previous_decade() {
                 return;
             }
-            state.visible_year = state.decade_start().saturating_sub(10);
+            state.visible_year = state
+                .decade_start()
+                .saturating_sub(DATE_PICKER_YEAR_PAGE_YEARS);
         }
         state.clamp_visible_to_bounds();
     } else if step.forward {

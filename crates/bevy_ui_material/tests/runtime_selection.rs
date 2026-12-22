@@ -106,6 +106,8 @@ mod chips;
 mod date_picker_interactions;
 #[path = "runtime_selection/date_pickers.rs"]
 mod date_pickers;
+#[path = "runtime_selection/date_year_grid.rs"]
+mod date_year_grid;
 #[path = "runtime_selection/disabled_toggles_theme.rs"]
 mod disabled_toggles_theme;
 #[path = "runtime_selection/md_inputs_wp1.rs"]

@@ -32,6 +32,10 @@ use bevy::ui_widgets::Button as UiWidgetButton;
 /// Number of cells in the six-week date picker grid.
 pub const DATE_PICKER_GRID_CELLS: usize = 42;
 
+/// Number of years on one year-grid page: the grid, the paging
+/// chevrons, and the decade bounds all step by this one page size.
+pub(super) const DATE_PICKER_YEAR_PAGE_YEARS: i32 = 10;
+
 /// Width of a date picker surface in logical pixels.
 ///
 /// 368 dp leaves 342 dp of content, which is what Flutter's `CalendarDatePicker`
