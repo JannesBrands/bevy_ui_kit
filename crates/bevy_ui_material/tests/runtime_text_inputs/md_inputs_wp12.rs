@@ -224,3 +224,51 @@ fn autocomplete_custom_builder_and_max_height() {
     assert_eq!(state(&app, root).highlighted, Some(1));
     let _ = Md3InteractionState::new();
 }
+
+/// Issue #33: selecting the option that already equals the field text
+/// emits no change event, so no suppression may stay armed — the next
+/// input must recompute instead of being swallowed.
+#[test]
+fn autocomplete_selecting_current_text_does_not_swallow_next_input() {
+    let mut app = test_app();
+    let root = spawn_autocomplete(&mut app);
+    app.update();
+    let field = state(&app, root).field;
+    focus(&mut app, field, FocusCause::Navigated);
+
+    let selected: Arc<Mutex<Vec<(usize, String)>>> = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&selected);
+    app.world_mut()
+        .entity_mut(root)
+        .observe(move |event: On<Md3AutocompleteSelected>| {
+            sink.lock()
+                .expect("selected log")
+                .push((event.index, event.text.clone()));
+        });
+
+    type_text(&mut app, field, "Apple");
+    assert_eq!(state(&app, root).filtered_indices, vec![0]);
+    press_key(&mut app, field, KeyCode::Enter, Key::Enter);
+    assert_eq!(
+        *selected.lock().expect("selected log"),
+        vec![(0, "Apple".to_owned())],
+        "selection event still fires for the equal option"
+    );
+    let current = state(&app, root);
+    assert!(!current.is_open, "selection closes the pane");
+    assert!(
+        !current.suppress_requery,
+        "no change event was emitted, so no suppression may stay armed"
+    );
+
+    // The next input recomputes instead of being swallowed.
+    type_text(&mut app, field, "B");
+    let current = state(&app, root);
+    assert_eq!(current.query, "B", "query follows the next input");
+    assert_eq!(
+        current.filtered_indices,
+        vec![2],
+        "options recompute for the next input"
+    );
+    assert!(current.is_open, "pane reopens for the new query");
+}

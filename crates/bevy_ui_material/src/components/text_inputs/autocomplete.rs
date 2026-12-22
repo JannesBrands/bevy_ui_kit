@@ -297,11 +297,13 @@ fn apply_autocomplete_selection_to(
     let Some(text) = state.options.get(option_index).cloned() else {
         return;
     };
-    state.suppress_requery = true;
     state.is_open = false;
     state.query.clone_from(&text);
     state.rows_dirty = true;
+    // Suppress only a change event that is really coming: an unchanged text
+    // emits none, and a flag left armed would swallow the next user input.
     if let Some(changed) = field_state.set_value(field, text.clone()) {
+        state.suppress_requery = true;
         commands.trigger(changed);
     }
     commands.trigger(Md3AutocompleteSelected {
