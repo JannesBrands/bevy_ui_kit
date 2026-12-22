@@ -228,10 +228,16 @@ fn side_sheet_scrim_dismisses_and_swipe_drags_dismiss_horizontally() {
             .all(|child| app.world().get::<Md3SheetDragHandle>(child).is_none()),
         "the drag handle is opt-in to keep the static rendering unchanged"
     );
-    // WP-6: the pill lives inside the wrapper button.
+    // WP-6: the pill lives inside the wrapper button. A leading sheet
+    // carries its handle strip at the interior (trailing) edge, so find
+    // the wrapper by its pill instead of assuming it leads the row.
     let handle_wrapper = children_of(&app, handle_sheet)
         .into_iter()
-        .next()
+        .find(|child| {
+            children_of(&app, *child)
+                .iter()
+                .any(|grandchild| app.world().get::<Md3SheetDragHandle>(*grandchild).is_some())
+        })
         .expect("handle wrapper");
     assert!(
         children_of(&app, handle_wrapper)

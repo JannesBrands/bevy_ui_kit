@@ -52,6 +52,38 @@ fn test_app() -> App {
     app
 }
 
+/// Like [`test_app`], but with real `UiPlugin` layout so geometry
+/// assertions (label insets inside carousel items) measure laid-out
+/// rects instead of zero-sized nodes.
+fn layout_test_app() -> App {
+    use bevy::asset::AssetApp as _;
+    use bevy::time::{Time, Virtual};
+
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        bevy::camera::visibility::VisibilityPlugin,
+        AssetPlugin::default(),
+        bevy::input::InputPlugin,
+        PickingPlugin,
+        InteractionPlugin,
+        bevy::text::TextPlugin,
+        bevy::ui::UiPlugin,
+        bevy_ui_foundation::UiFoundationPlugin,
+        Md3Plugin,
+    ));
+    app.init_asset::<Image>();
+    app.init_asset::<TextureAtlasLayout>();
+    app.init_asset::<Mesh>();
+    app.init_asset::<bevy::mesh::skinning::SkinnedMeshInverseBindposes>();
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
+    app.world_mut()
+        .resource_mut::<Time<Virtual>>()
+        .set_max_delta(Duration::from_secs(60));
+    app.update();
+    app
+}
+
 fn spawn_sample(app: &mut App, route: &str) {
     let theme = app.world().resource::<Md3Theme>().clone();
     let env = SampleEnv::default();
@@ -251,6 +283,67 @@ fn audit_sample_carousel_items_are_labelled() {
         assert!(
             texts.iter().any(|t| t == label),
             "carousel sample should label its items ({label} missing)"
+        );
+    }
+}
+
+#[test]
+fn audit_sample_carousel_item_labels_sit_inside_their_items() {
+    // X07 follow-up: bare item-builder text lands at the surface's
+    // top-left corner, where the 28 dp item radius clips its first
+    // glyphs ("Item 0" renders as "em 0"). The labels must sit inside
+    // the item slot with a clear inset from every edge.
+    use bevy::ui::{ComputedNode, UiGlobalTransform};
+    use bevy_ui_material::components::containment::Md3CarouselItemIndex;
+
+    fn laid_out_rect(app: &App, entity: Entity) -> Rect {
+        let entity_ref = app.world().entity(entity);
+        let computed = entity_ref.get::<ComputedNode>().expect("computed node");
+        let inverse = computed.inverse_scale_factor;
+        let centre = entity_ref
+            .get::<UiGlobalTransform>()
+            .expect("global transform")
+            .translation
+            * inverse;
+        Rect::from_center_size(centre, computed.size() * inverse)
+    }
+
+    let mut app = layout_test_app();
+    spawn_sample(&mut app, "material-md3carousel");
+    for _ in 0..3 {
+        app.update();
+    }
+    let labels: Vec<Entity> = {
+        let world = app.world_mut();
+        let mut query = world.query::<(Entity, &Text)>();
+        query
+            .iter(world)
+            .filter_map(|(entity, text)| (text.0 == "Item 0").then_some(entity))
+            .collect()
+    };
+    assert!(
+        labels.len() >= 4,
+        "expected an Item 0 label per layout, got {}",
+        labels.len()
+    );
+    for label in labels {
+        let slot = ancestors(&app, label, 8)
+            .into_iter()
+            .find(|ancestor| {
+                app.world()
+                    .get::<Md3CarouselItemIndex>(*ancestor)
+                    .is_some_and(|index| index.0 == 0)
+            })
+            .expect("carousel item slot for Item 0");
+        let text_rect = laid_out_rect(&app, label);
+        let slot_rect = laid_out_rect(&app, slot);
+        assert!(
+            text_rect.min.x >= slot_rect.min.x + 8.0
+                && text_rect.min.y >= slot_rect.min.y + 8.0
+                && text_rect.max.x <= slot_rect.max.x - 8.0
+                && text_rect.max.y <= slot_rect.max.y - 8.0,
+            "carousel label rect {text_rect:?} must sit inside its item slot {slot_rect:?} \
+             with at least 8dp inset (corner radius must not clip the glyphs)"
         );
     }
 }

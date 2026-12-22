@@ -1170,6 +1170,7 @@ where
         sizing_fraction,
         safe_area_policy,
         handle,
+        handle_at_end: false,
     };
     spawn_sheet_surface(
         parent,

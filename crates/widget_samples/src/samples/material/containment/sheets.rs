@@ -198,6 +198,25 @@ pub(super) fn spawn_carousel(cx: &mut SampleContext<'_, '_, '_>) {
     let section = helpers::section(cx, page, "Carousel layouts");
     let row = helpers::row(cx, section);
     let theme = cx.md3_theme;
+    let tile_scheme = theme.color_scheme();
+    let tile_colors = [
+        (
+            tile_scheme.primary_container,
+            tile_scheme.on_primary_container,
+        ),
+        (
+            tile_scheme.secondary_container,
+            tile_scheme.on_secondary_container,
+        ),
+        (
+            tile_scheme.tertiary_container,
+            tile_scheme.on_tertiary_container,
+        ),
+        (
+            tile_scheme.surface_container_high,
+            tile_scheme.on_surface_variant,
+        ),
+    ];
     let mut primary = Entity::PLACEHOLDER;
     for (index, (label, layout)) in [
         ("Multi-browse", Md3CarouselLayout::MultiBrowse),
@@ -218,14 +237,34 @@ pub(super) fn spawn_carousel(cx: &mut SampleContext<'_, '_, '_>) {
                 .height(150.0)
                 .snap(true)
                 .spawn_with_item_builder(spawner, theme, move |child, index| {
-                    child.spawn((
-                        Text::new(format!("Item {index}")),
-                        TextFont {
-                            font_size: FontSize::Px(builder_theme.scaled_sp(16.0)),
-                            ..default()
-                        },
-                        TextColor(builder_theme.color_scheme().on_surface),
-                    ));
+                    // A full-size centered tile (the Flutter gallery's
+                    // `Center` + label pattern): bare text would land in
+                    // the surface's top-left corner, where the 28 dp item
+                    // radius clips its first glyphs. The per-index fills
+                    // keep neighbouring items distinguishable at a glance.
+                    let (fill, foreground) = tile_colors[index % tile_colors.len()];
+                    child
+                        .spawn((
+                            Node {
+                                width: Val::Percent(100.0),
+                                height: Val::Percent(100.0),
+                                align_items: AlignItems::Center,
+                                justify_content: JustifyContent::Center,
+                                padding: UiRect::all(Val::Px(16.0)),
+                                ..default()
+                            },
+                            BackgroundColor(fill),
+                        ))
+                        .with_children(|tile| {
+                            tile.spawn((
+                                Text::new(format!("Item {index}")),
+                                TextFont {
+                                    font_size: FontSize::Px(builder_theme.scaled_sp(16.0)),
+                                    ..default()
+                                },
+                                TextColor(foreground),
+                            ));
+                        });
                 });
             if index == 0 {
                 primary = carousel;

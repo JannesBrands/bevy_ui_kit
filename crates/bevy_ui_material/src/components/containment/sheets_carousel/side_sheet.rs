@@ -219,10 +219,11 @@ impl Md3SideSheet {
 
     /// Sets the initial detent.
     ///
-    /// Side sheets settle detents with the same parity as bottom sheets:
-    /// inward travel expands, outward travel from Expanded collapses (the
-    /// width resolves as the detent fraction of the configured width), and
-    /// a qualifying outward swipe hides the sheet.
+    /// Side-sheet detents are a crate extension (Flutter's `BottomSheet`
+    /// never steps detents on drag): inward travel expands a collapsed
+    /// sheet, outward travel from Expanded collapses it (the width
+    /// resolves as the detent fraction of the configured width), and a
+    /// qualifying outward swipe hides the sheet.
     #[must_use]
     pub const fn detent(mut self, detent: Md3SheetDetent) -> Self {
         self.state.set_detent(detent);
@@ -363,6 +364,37 @@ impl Md3SideSheet {
     /// Spawns the side sheet, wrapped in a scrim when modal.
     #[must_use]
     pub fn spawn(self, parent: &mut ChildSpawnerCommands<'_>, theme: &Md3Theme) -> Entity {
+        self.spawn_inner(parent, theme, |_content, _sheet| {})
+    }
+
+    /// Spawns the side sheet with builder-closure `content`, mirroring
+    /// [`Md3BottomSheet::spawn_with_content`](super::Md3BottomSheet::spawn_with_content):
+    /// the closure runs inside the sheet surface's content column after
+    /// the title; a pre-spawned [`Self::content`] entity stays mounted
+    /// after it when both are set.
+    #[must_use]
+    pub fn spawn_with_content<F>(
+        self,
+        parent: &mut ChildSpawnerCommands<'_>,
+        theme: &Md3Theme,
+        content: F,
+    ) -> Entity
+    where
+        F: FnOnce(&mut ChildSpawnerCommands<'_>, Entity),
+    {
+        self.spawn_inner(parent, theme, content)
+    }
+
+    /// Shared spawn body for [`Self::spawn`] / [`Self::spawn_with_content`].
+    fn spawn_inner<F>(
+        self,
+        parent: &mut ChildSpawnerCommands<'_>,
+        theme: &Md3Theme,
+        content: F,
+    ) -> Entity
+    where
+        F: FnOnce(&mut ChildSpawnerCommands<'_>, Entity),
+    {
         let Self {
             state,
             placement,
@@ -388,6 +420,7 @@ impl Md3SideSheet {
                 drag_handle,
                 swipe_to_dismiss,
                 &options,
+                content,
             );
         }
 
@@ -414,6 +447,7 @@ impl Md3SideSheet {
                     drag_handle,
                     swipe_to_dismiss,
                     &options,
+                    content,
                 )
             },
         )
@@ -431,7 +465,7 @@ impl Default for Md3SideSheet {
     clippy::too_many_lines,
     reason = "cohesive side-sheet surface spawn: shape, dock insets, unit-size rounding, safe-area, handle and spec/node assembly in one step"
 )]
-fn spawn_side_sheet_surface(
+fn spawn_side_sheet_surface<F>(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
     state: Md3SheetState,
@@ -442,7 +476,11 @@ fn spawn_side_sheet_surface(
     drag_handle: bool,
     swipe_to_dismiss: Md3SwipeToDismiss,
     options: &SheetSurfaceOptions,
-) -> Entity {
+    content: F,
+) -> Entity
+where
+    F: FnOnce(&mut ChildSpawnerCommands<'_>, Entity),
+{
     let shape = match side {
         Md3ResolvedSide::Left => ShapeSpec::corners([0.0, corner_radius_dp, corner_radius_dp, 0.0]),
         Md3ResolvedSide::Right => {
@@ -545,6 +583,10 @@ fn spawn_side_sheet_surface(
         sizing_fraction,
         safe_area_policy: None,
         handle,
+        // Interior edge: a left-docked sheet carries its strip after the
+        // content column (right edge), a right-docked sheet before it
+        // (left edge) — the Flutter gallery side-sheet alignment.
+        handle_at_end: side.is_left(),
     };
     spawn_sheet_surface(
         parent,
@@ -554,6 +596,6 @@ fn spawn_side_sheet_surface(
         spec,
         options,
         title,
-        |_, _| {},
+        content,
     )
 }

@@ -237,40 +237,95 @@ fn sheet_handle_ring_lights_on_pill_when_wrapper_focused() {
     );
 }
 
-/// H3 structure: the side-sheet surface is a Row whose second child is a
-/// Column content wrapper holding the title.
+/// H3 structure: the side-sheet surface is a Row whose handle strip sits at
+/// the interior (non-docked) edge — after the Column content wrapper for a
+/// leading sheet, before it for a trailing sheet (Flutter gallery
+/// `_ContainmentDragHandle` alignment, `containment.dart:1179-1188`).
 #[test]
 fn side_sheet_surface_is_row_with_column_content() {
+    fn handle_wrapper_of(app: &bevy::app::App, sheet: Entity) -> Entity {
+        children_of(app, sheet)
+            .into_iter()
+            .find(|child| {
+                children_of(app, *child)
+                    .iter()
+                    .any(|grandchild| app.world().get::<Md3SheetDragHandle>(*grandchild).is_some())
+            })
+            .expect("handle wrapper")
+    }
+
+    for trailing in [false, true] {
+        let mut app = test_app_with_ui();
+        let sheet = spawn_ui_frame(&mut app, |parent, theme| {
+            let mut builder = Md3SideSheet::new()
+                .title("Side sheet")
+                .width(180.0)
+                .drag_handle(true)
+                .standard();
+            if trailing {
+                builder = builder.trailing();
+            }
+            builder.spawn(parent, theme)
+        });
+        let node = app.world().get::<Node>(sheet).expect("side sheet node");
+        assert_eq!(node.flex_direction, FlexDirection::Row);
+        let children = children_of(&app, sheet);
+        // The first two children are the content column and the handle
+        // wrapper (order depends on the docked edge); any later children
+        // are the shape-clip occluders the side sheet's default clipping
+        // spawns on the surface.
+        assert!(
+            children.len() >= 2,
+            "row needs a handle wrapper and a content column, got {children:?}"
+        );
+        let (column, wrapper) = if trailing {
+            (children[1], children[0])
+        } else {
+            (children[0], children[1])
+        };
+        assert_eq!(
+            wrapper,
+            handle_wrapper_of(&app, sheet),
+            "trailing={trailing}: handle strip must sit at the interior edge"
+        );
+        let column_node = app
+            .world()
+            .get::<Node>(column)
+            .expect("content column node");
+        assert_eq!(column_node.flex_direction, FlexDirection::Column);
+        assert!(
+            subtree_texts(&app, column)
+                .iter()
+                .any(|t| t == "Side sheet"),
+            "trailing={trailing}: the title lives inside the content column"
+        );
+    }
+}
+
+/// Side sheets expose the same closure-content spawn path as bottom sheets
+/// (the shared sheet surface runs closure content inside the content
+/// column); the pre-spawned `.content(entity)` slot stays available beside
+/// it.
+#[test]
+fn side_sheet_spawn_with_content_mounts_closure_content() {
     let mut app = test_app_with_ui();
     let sheet = spawn_ui_frame(&mut app, |parent, theme| {
         Md3SideSheet::new()
-            .title("Leading sheet")
+            .title("Closure sheet")
             .width(180.0)
             .drag_handle(true)
-            .standard()
-            .spawn(parent, theme)
+            .spawn_with_content(parent, theme, |content, _sheet| {
+                content.spawn(Text::new("Closure content"));
+            })
     });
-    let node = app.world().get::<Node>(sheet).expect("side sheet node");
-    assert_eq!(node.flex_direction, FlexDirection::Row);
-    let children = children_of(&app, sheet);
-    // The first two children are the handle wrapper and the content
-    // column; any later children are the shape-clip occluders the
-    // side sheet's default clipping spawns on the surface.
+    let texts = subtree_texts(&app, sheet);
     assert!(
-        children.len() >= 2,
-        "row needs a handle wrapper and a content column, got {children:?}"
+        texts.iter().any(|t| t == "Closure sheet"),
+        "title stays mounted beside closure content, got {texts:?}"
     );
-    let column = children[1];
-    let column_node = app
-        .world()
-        .get::<Node>(column)
-        .expect("content column node");
-    assert_eq!(column_node.flex_direction, FlexDirection::Column);
     assert!(
-        subtree_texts(&app, column)
-            .iter()
-            .any(|t| t == "Leading sheet"),
-        "the title lives inside the content column"
+        texts.iter().any(|t| t == "Closure content"),
+        "closure content mounts inside the side sheet, got {texts:?}"
     );
 }
 
