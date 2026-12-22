@@ -20,7 +20,7 @@
 //! components are a component-sync concern (the button font sync
 //! owns its icons), not re-resolved here.
 
-use bevy::ecs::change_detection::{DetectChanges, Ref};
+use bevy::ecs::change_detection::{DetectChanges, Mut, Ref};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -130,11 +130,12 @@ pub fn sync_cupertino_icon_theme_system(
     let fallback_theme = CupertinoThemeData::default();
     let global_theme = theme.as_deref().unwrap_or(&fallback_theme);
 
+    // `Mut` keeps equal values unmarked; plain `&mut` would not.
     let apply = |entity: Entity,
                  binding: &CupertinoIconThemeBinding,
-                 font: &mut TextFont,
-                 color_binding: &mut CupertinoIconColor,
-                 text_color: Option<&mut TextColor>| {
+                 font: &mut Mut<TextFont>,
+                 color_binding: &mut Mut<CupertinoIconColor>,
+                 text_color: Option<&mut Mut<TextColor>>| {
         let scoped = scoped_theme(entity, global_theme, &theme_scopes, &parents);
         let icon_theme = &scoped.icon_theme;
         let size = icon_theme.resolved_size_with_explicit_and_factor(
@@ -171,7 +172,7 @@ pub fn sync_cupertino_icon_theme_system(
                 binding,
                 &mut font,
                 &mut color_binding,
-                text_color.as_deref_mut(),
+                text_color.as_mut(),
             );
         }
     } else {
@@ -181,7 +182,7 @@ pub fn sync_cupertino_icon_theme_system(
                 binding,
                 &mut font,
                 &mut color_binding,
-                text_color.as_deref_mut(),
+                text_color.as_mut(),
             );
         }
     }
