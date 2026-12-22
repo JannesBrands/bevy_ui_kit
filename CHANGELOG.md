@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Md3SearchViewThemeData` or `Md3Theme::search_view_theme`) across
   typed-query updates instead of reverting to the style default;
   themed elevation and shape follow the same update.
+- `CupertinoButton` keeps its pressed look when the pointer moves
+  inside it on HiDPI displays and at non-default `UiScale` values.
 - Chip labels truncate with an ellipsis inside a narrow parent: the
   label carries one-line `UiTextLimits` and the chip root/paint shrink
   (down to the tap-target floor) instead of overflowing.
