@@ -69,7 +69,16 @@ pub fn enforce_min_touch_target_system(
                 ),
                 |theme| (theme.visual_density, theme.material_tap_target_size),
             );
-            let _ = enforce_min_touch_target_with_density(&mut spec, density, tap_target_size);
+            // Taking `&mut spec` would DerefMut (marking the spec
+            // changed) even when the minimum is already met, so the
+            // layout apply would rerun on every idle frame
+            // (issue #50). Enforce on a copy and only take the
+            // mutable deref when the spec actually grows, so a real
+            // growth still triggers layout exactly once.
+            let mut candidate = *spec;
+            if enforce_min_touch_target_with_density(&mut candidate, density, tap_target_size) {
+                *spec = candidate;
+            }
         }
     }
 }
