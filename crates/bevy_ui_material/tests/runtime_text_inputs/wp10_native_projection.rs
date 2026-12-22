@@ -532,6 +532,93 @@ fn native_autocomplete_typing_arrows_and_enter_commit_via_projection() {
         "the write-back reaches the native buffer via the push phase"
     );
     assert!(!auto_state(&app).is_open, "selection closes the pane");
+    assert_eq!(
+        auto_state(&app).filtered_indices,
+        vec![0, 1],
+        "the write-back does not requery or reopen the pane"
+    );
+    assert!(
+        !auto_state(&app).suppress_requery,
+        "suppression is consumed by the write-back change"
+    );
+
+    // The next native edit after a different-option selection recomputes.
+    type_native_char(&mut app, 'x');
+    settle_frames(&mut app, 3);
+    assert_eq!(
+        auto_state(&app).query,
+        "Apricotx",
+        "next input after selection is processed"
+    );
+}
+
+/// Issue #33 (native): selecting the option equal to the current text
+/// emits no `Md3TextChanged` through the projection, so the suppression
+/// must never arm — the next native edit recomputes instead of being
+/// swallowed.
+#[test]
+fn native_autocomplete_selecting_current_text_does_not_swallow_next_edit() {
+    let mut app = native_app();
+    let root = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Autocomplete::new("Fruit")
+            .options(["Apple", "Apricot", "Banana"])
+            .spawn(commands, parent, theme)
+    });
+    settle_frames(&mut app, 2);
+    let auto_state = |app: &App| {
+        app.world()
+            .get::<Md3AutocompleteState>(root)
+            .expect("autocomplete state")
+            .clone()
+    };
+    let field = auto_state(&app).field;
+    let native = focus_native(&mut app, root);
+
+    for ch in "Apple".chars() {
+        type_native_char(&mut app, ch);
+    }
+    settle_frames(&mut app, 3);
+    assert_eq!(auto_state(&app).filtered_indices, vec![0]);
+    assert!(auto_state(&app).is_open);
+
+    // Enter selects the highlighted Apple, which already is the text.
+    write_key(
+        &mut app,
+        KeyboardInput {
+            key_code: KeyCode::Enter,
+            logical_key: Key::Enter,
+            state: ButtonState::Pressed,
+            text: None,
+            repeat: false,
+            window: Entity::PLACEHOLDER,
+        },
+    );
+    settle_frames(&mut app, 4);
+    let current = auto_state(&app);
+    assert!(!current.is_open, "selection closes the pane");
+    assert!(
+        !current.suppress_requery,
+        "no change event was emitted, so no suppression may stay armed"
+    );
+    assert_eq!(current.query, "Apple");
+    assert_eq!(field_state(&app, field).value, "Apple");
+    assert_eq!(
+        component::<EditableText>(&app, native).value().to_string(),
+        "Apple",
+        "the buffer already holds the selected text"
+    );
+
+    // The next native edit recomputes instead of being swallowed.
+    type_native_char(&mut app, 'x');
+    settle_frames(&mut app, 3);
+    let current = auto_state(&app);
+    assert_eq!(current.query, "Applex", "query follows the next edit");
+    assert_eq!(
+        current.filtered_indices,
+        Vec::<usize>::new(),
+        "options recompute for the next edit"
+    );
+    assert!(!current.is_open, "no matches keep the pane closed");
 }
 
 /// Programmatic controller writes are the push phase's input: a host

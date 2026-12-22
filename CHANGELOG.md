@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Chip labels truncate with an ellipsis inside a narrow parent: the
   label carries one-line `UiTextLimits` and the chip root/paint shrink
   (down to the tap-target floor) instead of overflowing.
+- `Md3Autocomplete` no longer swallows the next input after selecting
+  the option that already equals the field text; the options refresh
+  on every edit following a selection.
 - All named `Md3IconId` variants resolve through the one shared
   `MATERIAL_SYMBOL_GLYPHS` table (13 icons such as `filter_list`, `sort`,
   `clear`, `visibility_off`, and `navigate_before` previously rendered as a
