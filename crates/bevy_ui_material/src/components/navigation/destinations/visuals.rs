@@ -5,7 +5,7 @@ use super::model::{
     Md3NavigationBadge, Md3NavigationDrawerBarrier, Md3NavigationDrawerEdgeStrip,
     Md3NavigationIcon, Md3NavigationIndicator, Md3NavigationIndicatorStyle, Md3NavigationItem,
     Md3NavigationLabel, Md3NavigationLabelBehavior, Md3NavigationRailIndicator, Md3NavigationScrim,
-    Md3NavigationState,
+    Md3NavigationState, NAVIGATION_BAR_LABEL_GAP_DP,
 };
 use super::spawn::Md3NavigationIconSelection;
 use crate::components::actions::buttons::md3_icon_glyph;
@@ -15,7 +15,7 @@ use crate::core::assets::Md3ButtonIcon;
 use crate::core::events::{DismissReason, Md3Dismissed, Md3SelectionChanged};
 use crate::core::states::{Md3Disabled, Md3Selected};
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
-use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeTextColor};
+use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha, ThemeTextColor};
 use bevy::color::{Alpha, Color};
 use bevy::ecs::change_detection::{DetectChangesMut, Mut};
 use bevy::ecs::entity::Entity;
@@ -28,7 +28,8 @@ use bevy::picking::events::{PointerDrag, PointerDragEnd};
 use bevy::text::TextColor;
 use bevy::time::Time;
 use bevy::ui::{
-    BackgroundColor, Display, InteractionDisabled, Node, UiTransform, Val, widget::Text,
+    BackgroundColor, ComputedNode, Display, InteractionDisabled, Node, UiTransform, Val,
+    widget::Text,
 };
 use bevy::ui_widgets::{Activate, RequestClose};
 
@@ -650,26 +651,71 @@ pub(super) fn on_drawer_edge_strip_pointer_drag_end(
     }
 }
 
-/// Shifts a navigation-bar icon by half the label height times the label
-/// animation value, mirroring `_NavigationDestinationLayoutDelegate`
-/// (`navigation_bar.dart:1103-1131`): unselected icons are centred, selected
-/// ones ride up by half the label height so icon + label centre as a group.
-pub(super) fn apply_bar_icon_shift(
-    icon: Entity,
+/// Vertical offset of a navigation-bar destination group, mirroring
+/// `_NavigationDestinationLayoutDelegate` (`navigation_bar.dart:1124-1160`).
+///
+/// Flutter centres the icon alone at animation 0 and the icon+label group at
+/// animation 1. The flex column already centres the group whenever the label
+/// occupies space, so only the difference remains: `(1 - value) * extent / 2`
+/// downwards. `label` is the destination's label node, if it has one, and its
+/// extent is the item gap plus the label box (the `labelPadding` equivalent).
+pub(super) fn bar_group_shift_dp<F: bevy::ecs::query::QueryFilter>(
+    label: Option<Entity>,
+    labels: &Query<
+        (
+            &mut Node,
+            Option<&mut ThemeColorAlpha>,
+            Option<&ComputedNode>,
+        ),
+        F,
+    >,
     label_value: f32,
-    label_height_dp: f32,
+    token_label_height_dp: f32,
+) -> f32 {
+    let extent_dp = label.map_or(0.0, |label| {
+        let Ok((label_node, _, computed)) = labels.get(label) else {
+            return 0.0;
+        };
+        if label_node.display == Display::None {
+            return 0.0;
+        }
+        // A zero height means the text has not been measured yet (no font),
+        // so keep the token line height the delegate would see.
+        let height_dp = computed
+            .map(|computed| computed.size().y * computed.inverse_scale_factor())
+            .filter(|height| *height > 0.0)
+            .unwrap_or(token_label_height_dp);
+        NAVIGATION_BAR_LABEL_GAP_DP + height_dp
+    });
+    (1.0 - label_value) * extent_dp * 0.5
+}
+
+/// Sets a navigation-bar destination group's vertical transform offset
+/// (positive dp moves the group down), mirroring
+/// `_NavigationDestinationLayoutDelegate` (`navigation_bar.dart:1124-1160`).
+///
+/// Flutter centres the icon alone while the label is hidden and the
+/// icon+label group once the label is shown:
+/// `iconY = size/2 - (icon/2 + label/2 * animation)`. The Bevy flex column
+/// already centres the group whenever the label occupies space, so the
+/// remaining offset is `(1 - label value) * label extent / 2`, applied to
+/// the indicator pill (with its glyph) and to the label together. When the
+/// label takes no space the extent is zero and no transform is needed.
+pub(super) fn apply_bar_group_shift(
+    target: Entity,
+    offset_y_dp: f32,
     transforms: &mut Query<&mut UiTransform>,
     commands: &mut Commands,
 ) {
-    let offset_y = Val::Px(-label_value * label_height_dp * 0.5);
-    if let Ok(mut transform) = transforms.get_mut(icon) {
+    let offset_y = Val::Px(offset_y_dp);
+    if let Ok(mut transform) = transforms.get_mut(target) {
         if transform.translation.y != offset_y {
             transform.translation.y = offset_y;
         }
-    } else {
+    } else if offset_y_dp != 0.0 {
         let mut transform = UiTransform::IDENTITY;
         transform.translation.y = offset_y;
-        commands.entity(icon).insert(transform);
+        commands.entity(target).insert(transform);
     }
 }
 

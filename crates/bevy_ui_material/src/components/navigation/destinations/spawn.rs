@@ -8,7 +8,8 @@ use super::model::{
     Md3NavigationBadge, Md3NavigationDestination, Md3NavigationDrawerEdgeStrip, Md3NavigationIcon,
     Md3NavigationIndicator, Md3NavigationIndicatorStyle, Md3NavigationItem, Md3NavigationLabel,
     Md3NavigationLabelBehavior, Md3NavigationRailIndicator, Md3NavigationScrim, Md3TabsVariant,
-    NAVIGATION_ITEM_HEIGHT_DP, NAVIGATION_RAIL_COLLAPSED_WIDTH_DP, tab_position_description,
+    NAVIGATION_BAR_LABEL_GAP_DP, NAVIGATION_ITEM_HEIGHT_DP, NAVIGATION_RAIL_COLLAPSED_WIDTH_DP,
+    tab_position_description,
 };
 use super::systems::on_navigation_item_dismissed;
 use super::visuals::{
@@ -230,7 +231,7 @@ pub(super) fn spawn_destination_item(
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Center,
             justify_content: JustifyContent::Center,
-            row_gap: Val::Px(4.0),
+            row_gap: Val::Px(NAVIGATION_BAR_LABEL_GAP_DP),
             ..Default::default()
         },
         Md3DestinationLayout::RailCollapsed => Node {
