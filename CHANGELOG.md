@@ -42,6 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Md3Autocomplete` no longer swallows the next input after selecting
   the option that already equals the field text; the options refresh
   on every edit following a selection.
+- Overlay entries covered by an opaque entry restore exactly when it is
+  removed: a `Node` inserted while covered keeps its `display` instead
+  of staying `Display::None`, and an `AccessibilityNode` created by the
+  occlusion is removed instead of being left visible on the entry.
 - All named `Md3IconId` variants resolve through the one shared
   `MATERIAL_SYMBOL_GLYPHS` table (13 icons such as `filter_list`, `sort`,
   `clear`, `visibility_off`, and `navigate_before` previously rendered as a

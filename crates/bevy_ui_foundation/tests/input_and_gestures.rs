@@ -56,6 +56,8 @@ mod ink_well;
 mod mouse_region;
 #[path = "input_and_gestures/overlay_entries.rs"]
 mod overlay_entries;
+#[path = "input_and_gestures/overlay_occlusion_restore.rs"]
+mod overlay_occlusion_restore;
 #[path = "input_and_gestures/overlay_portal.rs"]
 mod overlay_portal;
 #[path = "input_and_gestures/overlay_positioning.rs"]
