@@ -20,7 +20,7 @@ use bevy::ui::ZIndex;
 use bevy_ui_material::components::containment::sheets_carousel::{Md3SheetOpened, open_sheet};
 use bevy_ui_material::components::containment::{
     BOTTOM_SHEET_DRAG_HANDLE_HEIGHT_DP, BOTTOM_SHEET_DRAG_HANDLE_WIDTH_DP, Md3DialogOpened,
-    Md3SheetDetent, Md3SheetDragHandle, open_dialog,
+    Md3SheetDragHandle, open_dialog,
 };
 use bevy_ui_material::core::events::Md3Dismissed;
 use bevy_ui_material::core::interaction::Md3InteractionState;
@@ -495,9 +495,7 @@ fn spawn_bottom_sheet_preview(
         spawn_sheet_preview_content(commands, stage, theme, title, DragHandlePlacement::Centered);
     let mut sheet = Entity::PLACEHOLDER;
     commands.entity(stage).with_children(|child| {
-        let builder = Md3BottomSheet::new()
-            .detent(Md3SheetDetent::Collapsed)
-            .content(content);
+        let builder = Md3BottomSheet::new().content(content);
         sheet = if modal {
             builder.modal().spawn(child, theme)
         } else {

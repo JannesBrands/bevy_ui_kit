@@ -15,6 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `material-md3tooltip` sample sizes rich tooltip cards to their content
   (280 dp) instead of the oversized 440 dp workaround.
 
+### Changed
+
+- `Md3BottomSheet` now matches Flutter's `BottomSheet` defaults: content-sized
+  by default, modal sheets capped at 9/16 of the parent unless
+  `scroll_controlled` is set, drag gestures only move toward dismissal (no
+  upward detent expansion), and dismissal uses half the measured sheet height
+  without a 48 dp floor. Explicit fraction/multi-detent sizing remains
+  available as a crate extension.
+
 ## [0.1.0] - 2026-12-20
 
 First public release of the unified workspace for Bevy 0.20 and Rust 1.100+

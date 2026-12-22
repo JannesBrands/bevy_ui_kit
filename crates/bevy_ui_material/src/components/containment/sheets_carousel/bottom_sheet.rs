@@ -30,6 +30,14 @@ pub const BOTTOM_SHEET_TOP_RADIUS_DP: f32 = 28.0;
 /// Maximum width of a Material Design 3 bottom sheet.
 const BOTTOM_SHEET_MAX_WIDTH_DP: f32 = 640.0;
 
+/// Default modal height cap as a fraction of the parent height.
+///
+/// Flutter's `_kDefaultScrollControlDisabledMaxHeightRatio = 9.0 / 16.0`
+/// (`material/bottom_sheet.dart:32`) caps a modal sheet unless
+/// `isScrollControlled` is true. Standard/persistent sheets are not capped
+/// by the modal route.
+pub const BOTTOM_SHEET_MODAL_MAX_HEIGHT_RATIO: f32 = 9.0 / 16.0;
+
 /// Default opacity of a modal bottom sheet's barrier: `Colors.black54`.
 ///
 /// Flutter's route default is black at 54 %
@@ -187,7 +195,7 @@ impl Default for SheetSurfaceOptions {
     fn default() -> Self {
         Self {
             content: None,
-            sizing: Md3SheetSizing::Fraction(0.5),
+            sizing: Md3SheetSizing::Content,
             detent_fractions: Vec::new(),
             max_width_dp: None,
             max_fraction_height: None,
@@ -239,10 +247,13 @@ pub struct Md3BottomSheet {
 }
 
 impl Md3BottomSheet {
-    /// Creates a standard, collapsed bottom sheet.
+    /// Creates a standard, content-sized bottom sheet.
     ///
-    /// WP-6 (N-30): the drag handle defaults **off** (Flutter's
-    /// behaviour) — opt in with [`Self::drag_handle`].
+    /// Flutter's `BottomSheet` wraps its builder content; use
+    /// [`Self::sizing`] with [`Md3SheetSizing::Fraction`] for the crate's
+    /// explicit percentage-detent extension. WP-6 (N-30): the drag handle
+    /// defaults **off** (Flutter's behaviour) — opt in with
+    /// [`Self::drag_handle`].
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -256,7 +267,7 @@ impl Md3BottomSheet {
             barrier_label: None,
             options: SheetSurfaceOptions {
                 content: None,
-                sizing: Md3SheetSizing::Fraction(0.5),
+                sizing: Md3SheetSizing::Content,
                 detent_fractions: Vec::new(),
                 max_width_dp: None,
                 max_fraction_height: None,
@@ -296,6 +307,12 @@ impl Md3BottomSheet {
     }
 
     /// Sets the initial detent.
+    ///
+    /// The detent records the logical open state and drives height only
+    /// with the explicit [`Md3SheetSizing::Fraction`] extension; the
+    /// default [`Md3SheetSizing::Content`] keeps Flutter's content-driven
+    /// height (still capped to 9/16 on modal routes unless
+    /// [`Self::scroll_controlled`]).
     #[must_use]
     pub const fn detent(mut self, detent: Md3SheetDetent) -> Self {
         self.state.set_detent(detent);
@@ -312,8 +329,9 @@ impl Md3BottomSheet {
         self
     }
 
-    /// Sets the sizing mode (WP-6, N-29): fraction-of-viewport (the
-    /// default, synced from [`Self::detent`]) or content-sized.
+    /// Sets the sizing mode (WP-6, N-29): content-sized (the default,
+    /// matching Flutter's `BottomSheet`) or an explicit fraction-of-viewport
+    /// detent extension.
     #[must_use]
     pub const fn sizing(mut self, sizing: Md3SheetSizing) -> Self {
         self.options.sizing = sizing;
@@ -328,6 +346,11 @@ impl Md3BottomSheet {
     /// Configures snap fractions (WP-6, F-07), e.g. `&[0.25, 0.5, 1.0]`.
     /// Values are clamped/sorted at spawn; an empty usable list leaves
     /// the legacy detent stepping in place.
+    ///
+    /// This is a crate extension (analogous to Flutter's
+    /// `DraggableScrollableSheet`) and only drives height with
+    /// [`Md3SheetSizing::Fraction`]; the default content-sized sheet keeps
+    /// Flutter `BottomSheet`'s dismiss-or-settle drag behavior.
     #[must_use]
     pub fn detent_fractions(mut self, fractions: &[f32]) -> Self {
         self.options.detent_fractions = fractions.to_vec();
@@ -364,7 +387,12 @@ impl Md3BottomSheet {
         self
     }
 
-    /// Caps the sheet height at a viewport fraction (WP-6, N-31).
+    /// Caps the sheet height at a viewport fraction.
+    ///
+    /// On modal sheets without [`Self::scroll_controlled`] this overrides
+    /// Flutter's default 9/16 `scrollControlDisabledMaxHeightRatio` cap;
+    /// on standard sheets and scroll-controlled modal sheets it remains an
+    /// explicit crate constraint cap.
     #[must_use]
     pub const fn max_fraction_height(mut self, fraction: f32) -> Self {
         self.options.max_fraction_height = if fraction.is_finite() {
@@ -672,8 +700,9 @@ impl Md3BottomSheet {
         self
     }
 
-    /// Marks the sheet scroll-controlled (`isScrollControlled`): with
-    /// content sizing the 9/16 height cap lifts (WP-6, N-31).
+    /// Marks the sheet scroll-controlled (Flutter's `isScrollControlled`):
+    /// lifts the default 9/16 modal height cap so content or explicit
+    /// fraction detents can fill the parent (WP-6, N-31).
     #[must_use]
     pub const fn scroll_controlled(mut self, scroll_controlled: bool) -> Self {
         self.options.scroll_controlled = scroll_controlled;
@@ -1032,37 +1061,31 @@ where
         theme_data.background_color
     }
     .unwrap_or(SemanticToken::SurfaceContainerLow);
-    // WP-6 (N-29): fraction sizing keeps the percent-detent height
-    // bit-identical; content sizing is auto with Flutter's 9/16 cap
-    // (lifted when scroll-controlled), or an explicit fraction cap.
+    // Flutter parity: content sizing is auto height; modal sheets carry the
+    // 9/16 route cap unless scroll-controlled (or an explicit fraction cap
+    // overrides the ratio), and standard sheets are uncapped. The explicit
+    // fraction sizing extension applies the same modal cap while keeping
+    // its percentage detent height.
     let sizing_fraction = options.sizing.resolved_fraction(state.detent);
     // WP-27-3/F34: full constraint edges (see
     // `resolve_sheet_constraints`); an explicit dp height cap wins
     // over the internal fraction caps.
     let resolved_constraints = resolve_sheet_constraints(options);
+    let fraction_cap = options.max_fraction_height.or_else(|| {
+        (state.mode.is_modal() && !options.scroll_controlled)
+            .then_some(BOTTOM_SHEET_MODAL_MAX_HEIGHT_RATIO)
+    });
+    let height_cap = resolved_constraints.height_cap.map_or_else(
+        || fraction_cap.map(|fraction| Val::Percent(fraction * 100.0)),
+        |cap_dp| Some(Val::Px(cap_dp)),
+    );
     let (height, spec_height, max_height) = if options.sizing.is_content() {
-        let cap = resolved_constraints.height_cap.map_or_else(
-            || match options.max_fraction_height {
-                Some(fraction) => Some(Val::Percent(fraction * 100.0)),
-                None if options.scroll_controlled => None,
-                None => Some(Val::Percent(56.25)),
-            },
-            |cap_dp| Some(Val::Px(cap_dp)),
-        );
-        (Val::Auto, Md3SizeMode::Fit, cap)
+        (Val::Auto, Md3SizeMode::Fit, height_cap)
     } else {
-        let cap = resolved_constraints.height_cap.map_or_else(
-            || {
-                options
-                    .max_fraction_height
-                    .map(|fraction| Val::Percent(fraction * 100.0))
-            },
-            |cap_dp| Some(Val::Px(cap_dp)),
-        );
         (
             Val::Percent(sizing_fraction * 100.0),
             Md3SizeMode::Percent(sizing_fraction * 100.0),
-            cap,
+            height_cap,
         )
     };
     let clip_behavior = options

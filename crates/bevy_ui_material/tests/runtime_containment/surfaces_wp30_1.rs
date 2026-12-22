@@ -30,7 +30,7 @@ use bevy_ui_foundation::{MediaQueryDataComponent, PaddingDeltaLayer, SafeAreaNod
 
 use bevy_ui_material::components::containment::surfaces::Md3DialogInsetPadding;
 use bevy_ui_material::components::containment::{
-    Md3BottomSheet, Md3Dialog, Md3DialogState, Md3SideSheet,
+    Md3BottomSheet, Md3Dialog, Md3DialogState, Md3SheetSizing, Md3SideSheet,
 };
 use bevy_ui_material::core::events::DismissReason;
 use bevy_ui_material::core::layout::Md3EdgeInsets;
@@ -132,6 +132,7 @@ fn modal_sheets_are_bounded_by_the_display_feature_sub_screen_layout() {
         commands.entity(root).with_children(|parent| {
             bottom = Md3BottomSheet::new()
                 .modal()
+                .sizing(Md3SheetSizing::Fraction(0.5))
                 .title("Bottom")
                 .anchor_point(Vec2::new(1200.0, 400.0))
                 .spawn(parent, &theme);

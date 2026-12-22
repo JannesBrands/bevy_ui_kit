@@ -473,7 +473,7 @@ fn bottom_sheet_detents_drag_and_swipe() {
     assert_eq!(state.detent, Md3SheetDetent::Collapsed);
 
     let node = app.world().get::<Node>(sheet).expect("sheet node");
-    assert_eq!(node.height, Val::Percent(50.0));
+    assert_eq!(node.height, Val::Auto);
     assert_eq!(node.bottom, Val::ZERO);
 
     let shape = app.world().get::<ThemeShape>(sheet).expect("sheet shape");

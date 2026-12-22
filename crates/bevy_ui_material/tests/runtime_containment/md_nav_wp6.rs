@@ -56,8 +56,8 @@ fn node(app: &App, entity: Entity) -> Node {
 
 #[test]
 fn wp6_content_sizing_spawns_auto_height_with_nine_sixteenth_cap() {
-    // WP-6 (N-29): content-sized sheets are auto height capped at
-    // 9/16 of the viewport (`bottom_sheet.dart` max extent ratio).
+    // WP-6 (N-29): content-sized modal sheets are auto height capped at
+    // 9/16 of the parent (`bottom_sheet.dart` modal route ratio).
     let mut app = test_app();
     let content = app
         .world_mut()
@@ -69,6 +69,7 @@ fn wp6_content_sizing_spawns_auto_height_with_nine_sixteenth_cap() {
         .id();
     let sheet = spawn_ui_frame(&mut app, |parent, theme| {
         Md3BottomSheet::new()
+            .modal()
             .sizing(Md3SheetSizing::Content)
             .content(content)
             .spawn(parent, theme)
@@ -85,17 +86,118 @@ fn wp6_content_sizing_spawns_auto_height_with_nine_sixteenth_cap() {
         "content entity is mounted in the sheet"
     );
 
-    // Scroll-controlled lifts the cap.
+    // Scroll-controlled lifts the modal cap.
     let mut app = test_app();
     let content = app.world_mut().spawn(Node::default()).id();
     let sheet = spawn_ui_frame(&mut app, |parent, theme| {
         Md3BottomSheet::new()
+            .modal()
             .sizing(Md3SheetSizing::Content)
             .scroll_controlled(true)
             .content(content)
             .spawn(parent, theme)
     });
     assert_eq!(node(&app, sheet).max_height, Val::Auto);
+}
+
+#[test]
+fn bottom_sheet_defaults_to_content_sizing_with_modal_nine_sixteenth_cap() {
+    let mut app = test_app();
+
+    // Flutter's BottomSheet wraps its builder content; it is not a fixed
+    // 50 % detent, and a persistent/standard sheet has no 9/16 route cap.
+    let standard = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3BottomSheet::new().title("Standard").spawn(parent, theme)
+    });
+    let standard_node = node(&app, standard);
+    assert_eq!(standard_node.height, Val::Auto);
+    assert_eq!(standard_node.max_height, Val::Auto);
+
+    // ModalBottomSheetRoute constrains its child to 9/16 of the parent
+    // unless isScrollControlled is true.
+    let modal = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3BottomSheet::new()
+            .modal()
+            .title("Modal")
+            .spawn(parent, theme)
+    });
+    let modal_node = node(&app, modal);
+    assert_eq!(modal_node.height, Val::Auto);
+    assert_eq!(modal_node.max_height, Val::Percent(56.25));
+
+    let scroll_controlled = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3BottomSheet::new()
+            .modal()
+            .scroll_controlled(true)
+            .title("Scroll controlled")
+            .spawn(parent, theme)
+    });
+    let scroll_node = node(&app, scroll_controlled);
+    assert_eq!(scroll_node.height, Val::Auto);
+    assert_eq!(scroll_node.max_height, Val::Auto);
+
+    // The explicit fraction sizing extension still respects the modal cap;
+    // scroll_controlled lifts it, while a standard sheet is not capped.
+    let modal_fraction = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3BottomSheet::new()
+            .modal()
+            .sizing(Md3SheetSizing::Fraction(1.0))
+            .title("Modal fraction")
+            .spawn(parent, theme)
+    });
+    let modal_fraction_node = node(&app, modal_fraction);
+    assert_eq!(modal_fraction_node.height, Val::Percent(100.0));
+    assert_eq!(modal_fraction_node.max_height, Val::Percent(56.25));
+
+    let modal_fraction_scroll = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3BottomSheet::new()
+            .modal()
+            .sizing(Md3SheetSizing::Fraction(1.0))
+            .scroll_controlled(true)
+            .title("Modal fraction scroll")
+            .spawn(parent, theme)
+    });
+    assert_eq!(node(&app, modal_fraction_scroll).max_height, Val::Auto);
+
+    let standard_fraction = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3BottomSheet::new()
+            .sizing(Md3SheetSizing::Fraction(1.0))
+            .title("Standard fraction")
+            .spawn(parent, theme)
+    });
+    assert_eq!(node(&app, standard_fraction).max_height, Val::Auto);
+}
+
+#[test]
+fn bottom_sheet_drag_never_expands_upward() {
+    let mut app = test_app_with_step(Duration::from_millis(100));
+    let sheet = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3BottomSheet::new().title("Drag").spawn(parent, theme)
+    });
+
+    // Flutter's BottomSheet clamps the animation value to 0..1: an upward
+    // drag is ignored and releasing it settles back to the open state.
+    swipe_sheet(&mut app, sheet, Vec2::new(0.0, -160.0));
+    let state = sheet_state(&app, sheet);
+    assert_eq!(
+        state.detent,
+        Md3SheetDetent::Collapsed,
+        "upward drag must not expand a bottom sheet"
+    );
+    assert_eq!(state.drag_offset, 0.0);
+    let sheet_node = node(&app, sheet);
+    assert_eq!(sheet_node.height, Val::Auto);
+    assert_eq!(sheet_node.bottom, Val::ZERO);
+}
+
+#[test]
+fn bottom_sheet_dismiss_threshold_is_half_the_sheet_height() {
+    // Flutter's `_kCloseProgressThreshold = 0.5`: an 80 dp sheet dismisses
+    // after 40 dp of downward travel; there is no additional 48 dp floor.
+    let gesture = Md3SwipeToDismiss::new();
+    assert_eq!(gesture.min_distance_dp, 0.0);
+    assert!(gesture.should_dismiss_for_height(40.0, 0.0, 80.0));
+    assert!(!gesture.should_dismiss_for_height(39.0, 0.0, 80.0));
 }
 
 #[test]
@@ -107,6 +209,7 @@ fn wp6_detent_fractions_snap_on_drag_end() {
     let sheet = spawn_ui_frame(&mut app, |parent, theme| {
         Md3BottomSheet::new()
             .detent(Md3SheetDetent::Expanded)
+            .sizing(Md3SheetSizing::Fraction(1.0))
             .detent_fractions(&[0.3, 0.6, 1.0])
             .spawn(parent, theme)
     });

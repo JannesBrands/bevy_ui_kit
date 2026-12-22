@@ -9,8 +9,7 @@ use bevy_ui_material::components::containment::sheets_carousel::{
 };
 use bevy_ui_material::components::containment::{
     Md3BottomSheet, Md3Carousel, Md3CarouselIndexChanged, Md3CarouselItemTapped, Md3CarouselLayout,
-    Md3CarouselState, Md3SheetDetent, Md3SideSheet, animate_carousel_to_item,
-    jump_carousel_to_item,
+    Md3CarouselState, Md3SideSheet, animate_carousel_to_item, jump_carousel_to_item,
 };
 use bevy_ui_material::core::events::{Activate, DismissReason, Md3Dismissed};
 
@@ -103,12 +102,12 @@ pub(super) fn spawn_bottom_sheet(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::material_page(
         cx,
         "Md3BottomSheet",
-        "Standard and modal bottom sheets with collapsed detents, drag handles, swipe interaction, and dismiss/reopen controls.",
+        "Standard and modal content-sized bottom sheets with drag handles, swipe-to-dismiss, and dismiss/reopen controls.",
     );
     let status = helpers::status(
         cx,
         page,
-        "Drag or activate a sheet handle to dismiss it, then reopen it.",
+        "Drag down or activate a sheet handle to dismiss it, then reopen it.",
     );
 
     let section = helpers::section(cx, page, "Bottom sheets");
@@ -123,7 +122,6 @@ pub(super) fn spawn_bottom_sheet(cx: &mut SampleContext<'_, '_, '_>) {
         cx.commands.entity(stage).with_children(|spawner| {
             let builder = Md3BottomSheet::new()
                 .title(label)
-                .detent(Md3SheetDetent::Collapsed)
                 .drag_handle(true)
                 .content(content);
             sheet = if modal {

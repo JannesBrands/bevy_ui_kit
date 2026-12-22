@@ -138,11 +138,11 @@ fn safe_area_insets_grow_bars_and_pad_content() {
     assert_eq!(px(node.padding.bottom), 28.0, "12 dp base + 16 dp bottom");
     assert_eq!(px(node.padding.top), 12.0);
 
-    // Sheet with use_safe_area: bottom padding only, detent
-    // percent height untouched. Without it: unchanged.
+    // Sheet with use_safe_area: bottom padding only, content-sized
+    // height untouched. Without it: unchanged.
     let node = node_component(&app, sheet_safe);
     assert_eq!(px(node.padding.bottom), 28.0, "12 dp base + 16 dp bottom");
-    assert_eq!(node.height, Val::Percent(50.0));
+    assert_eq!(node.height, Val::Auto);
     let node = node_component(&app, sheet_plain);
     assert_eq!(px(node.padding.bottom), 12.0, "no use_safe_area, no inset");
 }

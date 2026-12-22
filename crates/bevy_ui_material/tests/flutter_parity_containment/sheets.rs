@@ -61,7 +61,10 @@ fn bottom_sheet_defaults_match_flutter() {
     assert_eq!(node.left, Val::ZERO);
     assert_eq!(node.right, Val::ZERO);
     assert_eq!(node.bottom, Val::ZERO);
-    assert_eq!(node.height, Val::Percent(50.0));
+    // Flutter's BottomSheet wraps its content; the crate's default is
+    // content-sized too (the 50 % detent is the explicit Fraction extension).
+    assert_eq!(node.height, Val::Auto);
+    assert_eq!(node.max_height, Val::Auto);
 
     let shape = app.world().get::<ThemeShape>(sheet).expect("sheet shape");
     assert!(close_enough(

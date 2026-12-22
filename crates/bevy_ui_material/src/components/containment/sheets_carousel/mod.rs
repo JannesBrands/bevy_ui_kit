@@ -1,10 +1,11 @@
 //! Material Design 3 bottom sheets, side sheets, and carousels.
 //!
-//! Bottom sheets dock to the bottom edge with a 28 dp top corner radius, a
-//! drag handle, hidden/collapsed/expanded detents, and swipe-to-dismiss
-//! support. Side sheets dock to the leading or trailing edge and mirror
-//! automatically for right-to-left layouts. Carousels implement all six
-//! Material Design 3 layouts, including snapping and parallax.
+//! Bottom sheets dock to the bottom edge with a 28 dp top corner radius,
+//! content sizing (with the modal 9/16 cap and optional fraction detents),
+//! an opt-in drag handle, and swipe-to-dismiss support. Side sheets dock to
+//! the leading or trailing edge and mirror automatically for right-to-left
+//! layouts. Carousels implement all six Material Design 3 layouts, including
+//! snapping and parallax.
 
 mod bottom_sheet;
 mod carousel;
@@ -24,8 +25,8 @@ pub use crate::core::events::{
 };
 pub use bottom_sheet::{
     BOTTOM_SHEET_BARRIER_ALPHA, BOTTOM_SHEET_DRAG_HANDLE_HEIGHT_DP,
-    BOTTOM_SHEET_DRAG_HANDLE_WIDTH_DP, BOTTOM_SHEET_TOP_RADIUS_DP, Md3BottomSheet,
-    Md3BottomSheetClipBehavior,
+    BOTTOM_SHEET_DRAG_HANDLE_WIDTH_DP, BOTTOM_SHEET_MODAL_MAX_HEIGHT_RATIO,
+    BOTTOM_SHEET_TOP_RADIUS_DP, Md3BottomSheet, Md3BottomSheetClipBehavior,
 };
 pub use carousel::{
     CAROUSEL_ANIMATE_TO_ITEM_CURVE_POINTS, CAROUSEL_ANIMATE_TO_ITEM_SECS, CAROUSEL_ITEM_RADIUS_DP,
