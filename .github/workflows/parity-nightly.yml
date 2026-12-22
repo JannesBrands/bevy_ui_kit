@@ -1,7 +1,7 @@
 name: Parity (nightly budget gate)
 
 # Nightly regression gate for the Bevy↔Flutter object-snapshot parity
-# diff. Runs the full 82-scenario Bevy parity driver headlessly and
+# diff. Runs every scenario of the Bevy parity driver headlessly and
 # fails when the per-suite mismatch caps in `parity-budget.toml` are
 # exceeded (see the `parity_diff` module docs in xtask). Deliberately
 # NOT part of the push/PR CI: the driver needs a window/display and
@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   parity-budget:
-    name: parity-diff budget (82 scenarios)
+    name: parity-diff budget (all scenarios)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -67,7 +67,7 @@ jobs:
       # renders via software GL/Vulkan. Its exit code only signals
       # load failures, so the gate below is the snapshot count plus
       # the budget diff, not the driver exit status.
-      - name: Run parity driver (82 scenarios, headless)
+      - name: Run parity driver (all scenarios, headless)
         run: |
           xvfb-run -a --server-args="-screen 0 1280x1024x24" \
             cargo run --quiet -p material-design-3-examples \
@@ -75,9 +75,11 @@ jobs:
               --scenarios-dir tools/parity_interaction/scenarios \
               --out-dir "$RUNNER_TEMP/parity-bevy" || true
           count="$(find "$RUNNER_TEMP/parity-bevy" -name snapshot.json | wc -l)"
-          echo "snapshot.json files: $count (expected 82)"
-          if [ "$count" -ne 82 ]; then
-            echo "::error::parity driver did not produce all 82 snapshots"
+          expected="$(jq -s 'map(.scenarios | length) | add' \
+            tools/parity_interaction/scenarios/*.json)"
+          echo "snapshot.json files: $count (expected $expected)"
+          if [ "$count" -ne "$expected" ]; then
+            echo "::error::parity driver produced $count of $expected snapshots"
             ls "$RUNNER_TEMP/parity-bevy" || true
             exit 1
           fi
