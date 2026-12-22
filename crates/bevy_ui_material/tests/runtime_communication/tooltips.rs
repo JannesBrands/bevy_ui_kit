@@ -635,6 +635,203 @@ fn plain_tooltip_paints_flutter_grey_alpha_and_repaints_on_dark() {
     );
 }
 
+/// Tooltip surfaces are overlays above regular page content. Spawned as
+/// children of their trigger, a local z-index only orders them among the
+/// trigger's children, so later page siblings (controls, captions) painted
+/// over the card; the tooltip layer must be a global z-index.
+#[test]
+fn tooltip_surfaces_paint_in_the_tooltip_z_layer() {
+    use bevy::ui::GlobalZIndex;
+    use bevy_ui_material::core::layout::Md3ZLayer;
+
+    let mut app = test_app_with_raised_clamp();
+    let plain = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Tooltip::plain("Plain").spawn(commands, parent, theme)
+    });
+    let rich = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Tooltip::rich("Title", "Body").spawn(commands, parent, theme)
+    });
+    let expected = GlobalZIndex(Md3ZLayer::Tooltip.z_index());
+    for (name, entity) in [("plain", plain), ("rich", rich)] {
+        assert_eq!(
+            app.world().get::<GlobalZIndex>(entity),
+            Some(&expected),
+            "{name} tooltip surface must paint in the tooltip z-layer above page content"
+        );
+    }
+}
+
+/// Only the tooltip's own trigger (and, for rich tooltips, the tooltip
+/// surface itself) is a hover target. Walking past the trigger to page or
+/// scroll ancestors made every tooltip treat a pointer anywhere in the page
+/// as hovering it, showing a tooltip at rest and latching the others.
+#[test]
+fn tooltip_does_not_show_when_only_a_page_ancestor_is_hovered() {
+    use bevy::ecs::hierarchy::ChildOf;
+
+    let mut app = test_app_with_raised_clamp();
+    let active_theme = current_theme(&app);
+    let page = app.world_mut().spawn(Node::default()).id();
+    let trigger = app
+        .world_mut()
+        .spawn((
+            Node::default(),
+            PickingInteraction::default(),
+            ChildOf(page),
+        ))
+        .id();
+    let tooltip = {
+        let mut commands = app.world_mut().commands();
+        Md3Tooltip::plain("Info")
+            .with_hover_delay(0.0)
+            .spawn(&mut commands, trigger, &active_theme)
+    };
+    app.world_mut().flush();
+
+    app.world_mut()
+        .entity_mut(page)
+        .insert(PickingInteraction::Hovered);
+    pump(&mut app, 0.5);
+    assert!(
+        !tooltip_state(&app, tooltip).is_visible(),
+        "hovering a page ancestor must not show the tooltip"
+    );
+
+    app.world_mut()
+        .entity_mut(page)
+        .insert(PickingInteraction::None);
+    app.world_mut()
+        .entity_mut(trigger)
+        .insert(PickingInteraction::Hovered);
+    pump(&mut app, 0.05);
+    assert!(
+        tooltip_state(&app, tooltip).is_visible(),
+        "hovering the actual trigger still shows the tooltip"
+    );
+}
+
+/// Rich tooltip action buttons are pickable children of the tooltip
+/// surface. When the pointer is over an action button, the button blocks
+/// lower hits, so the surface's own `PickingInteraction` is `None`; Bevy's
+/// descendant-inclusive `Hovered` marker keeps the surface hovered so the
+/// tooltip stays visible long enough to click the action.
+#[test]
+fn rich_tooltip_stays_visible_while_a_descendant_action_is_hovered() {
+    use bevy::picking::hover::Hovered;
+
+    let mut app = test_app_with_raised_clamp();
+    let active_theme = current_theme(&app);
+    let trigger = app
+        .world_mut()
+        .spawn((Node::default(), PickingInteraction::default()))
+        .id();
+    let tooltip = {
+        let mut commands = app.world_mut().commands();
+        Md3Tooltip::rich("Title", "Body")
+            .add_action("Action")
+            .with_hover_delay(0.0)
+            .spawn(&mut commands, trigger, &active_theme)
+    };
+    app.world_mut().flush();
+    assert!(
+        app.world().get::<Hovered>(tooltip).is_some(),
+        "rich tooltip surface must opt into Bevy's descendant-inclusive Hovered tracking"
+    );
+
+    app.world_mut()
+        .entity_mut(trigger)
+        .insert(PickingInteraction::Hovered);
+    pump(&mut app, 0.05);
+    assert!(tooltip_state(&app, tooltip).is_visible(), "hover shows");
+
+    // Pointer moves onto an action button: the trigger is no longer
+    // hovered and the blocking action button keeps the surface's own
+    // PickingInteraction at None, but Hovered becomes true for the surface.
+    app.world_mut()
+        .entity_mut(trigger)
+        .insert(PickingInteraction::None);
+    app.world_mut()
+        .entity_mut(tooltip)
+        .insert((PickingInteraction::None, Hovered(true)));
+    pump(&mut app, 0.05);
+    assert!(
+        tooltip_state(&app, tooltip).is_visible(),
+        "descendant action hover keeps the rich tooltip visible"
+    );
+    pump(&mut app, 0.2);
+    assert!(
+        tooltip_state(&app, tooltip).is_visible(),
+        "the tooltip stays visible while the action button is hovered"
+    );
+}
+
+/// The tooltip surface is part of the hover target: moving the pointer from
+/// the trigger toward a rich tooltip's action links crosses the 24 dp gap,
+/// which briefly ends the trigger hover. Re-entering the still-painted
+/// surface must cancel the pending exit and resume the tooltip immediately
+/// instead of restarting the hover delay and fading out under the pointer.
+#[test]
+fn tooltip_hover_transfers_from_trigger_to_surface_without_rehover_delay() {
+    let mut app = test_app_with_raised_clamp();
+    let active_theme = current_theme(&app);
+    let parent = app.world_mut().spawn(Node::default()).id();
+    let tooltip = {
+        let mut commands = app.world_mut().commands();
+        Md3Tooltip::rich("Title", "Body")
+            .add_action("Action")
+            .with_hover_delay(0.3)
+            .spawn(&mut commands, parent, &active_theme)
+    };
+    app.world_mut().flush();
+
+    app.world_mut()
+        .entity_mut(parent)
+        .insert(PickingInteraction::Hovered);
+    pump(&mut app, 0.35);
+    assert!(
+        tooltip_state(&app, tooltip).is_visible(),
+        "trigger hover shows the tooltip after its delay"
+    );
+
+    // Pointer crosses the gap below the trigger: logical visibility ends and
+    // the exit delay starts, while the surface stays painted.
+    app.world_mut()
+        .entity_mut(parent)
+        .insert(PickingInteraction::None);
+    pump(&mut app, 0.016);
+    assert!(
+        !tooltip_state(&app, tooltip).is_visible(),
+        "leaving the trigger starts the exit delay"
+    );
+    assert!(
+        tooltip_state(&app, tooltip).is_painted(),
+        "the exit delay keeps the surface painted"
+    );
+
+    // Pointer enters the tooltip surface on its way to an action link: the
+    // pending exit is cancelled and the already-shown tooltip stays visible
+    // without waiting out the 0.3 s hover delay again.
+    app.world_mut()
+        .entity_mut(tooltip)
+        .insert(PickingInteraction::Hovered);
+    pump(&mut app, 0.016);
+    assert!(
+        tooltip_state(&app, tooltip).is_visible(),
+        "hovering the tooltip surface keeps it visible"
+    );
+    pump(&mut app, 0.2);
+    assert!(
+        tooltip_state(&app, tooltip).is_visible(),
+        "the tooltip stays visible while its surface is hovered"
+    );
+    assert_close(
+        tooltip_state(&app, tooltip).fade(),
+        1.0,
+        EPS,
+        "the resumed tooltip stays fully opaque",
+    );
+}
+
 /// Flutter's `RawTooltip.dismissAllToolTips()`
 /// (`widgets/raw_tooltip.dart:484-491`) dismisses every open tooltip; the
 /// crate helper hides all of them and latches each one, so a still-hovered

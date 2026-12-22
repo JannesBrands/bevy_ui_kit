@@ -10,12 +10,12 @@ use bevy::ecs::system::{Commands, Local, Query};
 use bevy::ecs::world::World;
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::picking::Pickable;
-use bevy::picking::hover::PickingInteraction;
+use bevy::picking::hover::{Hovered, PickingInteraction};
 use bevy::prelude::{EntityEvent, Text, TextColor, Visibility};
 use bevy::text::{FontSize, TextFont};
 use bevy::ui::{
-    AlignItems, BackgroundColor, BorderRadius, FlexDirection, JustifyContent, Node, PositionType,
-    UiRect, Val,
+    AlignItems, BackgroundColor, BorderRadius, FlexDirection, GlobalZIndex, JustifyContent, Node,
+    PositionType, UiRect, Val,
 };
 use bevy::ui_widgets::Button as UiWidgetButton;
 use bevy_ui_foundation::UiOpacity;
@@ -26,6 +26,7 @@ use bevy_ui_foundation::input::{
 use bevy_ui_foundation::numeric::non_negative_or;
 
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
+use crate::core::layout::Md3ZLayer;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::component_themes_more::Md3TooltipThemeData;
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation};
@@ -773,10 +774,20 @@ impl Md3Tooltip {
                         .unwrap_or_else(|| scheme.color(SemanticToken::SurfaceContainer)),
                 ),
                 ThemeElevation::new(ElevationLevel::Level2),
+                // The surface is an absolutely positioned child of its
+                // trigger, so a local z-index would only order it among the
+                // trigger's children. The global tooltip layer lifts it above
+                // later page siblings (controls, captions, scroll content).
+                GlobalZIndex(Md3ZLayer::Tooltip.z_index()),
                 // The drive system reads the surface's own picking state
-                // first (falling back to ancestors), so carry the component
-                // from spawn instead of relying on picking to insert it.
+                // first (falling back to its trigger parent), so carry the
+                // component from spawn instead of relying on picking to
+                // insert it.
                 PickingInteraction::default(),
+                // Descendant-inclusive hover: action buttons are pickable
+                // children and block the surface's own hit, so the surface
+                // still needs to know when one of them is hovered.
+                Hovered(false),
                 Visibility::Hidden,
                 UiOpacity(0.0),
                 Pickable {
@@ -910,6 +921,7 @@ impl Md3Tooltip {
                 // sync's deferred insert can land after that capture has
                 // already multiplied the fill by the zero enter fade.
                 BaseBackgroundColor(plain_paint),
+                GlobalZIndex(Md3ZLayer::Tooltip.z_index()),
                 PickingInteraction::default(),
                 Visibility::Hidden,
                 UiOpacity(0.0),
