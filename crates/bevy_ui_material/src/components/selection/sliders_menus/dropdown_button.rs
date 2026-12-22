@@ -742,23 +742,38 @@ impl Md3DropdownButton {
         if let Some(icon) = self.icon {
             commands.entity(icon).insert(ChildOf(trigger));
         } else {
-            commands.spawn((
-                Md3DropdownButtonArrow { dropdown: root },
-                Md3ButtonIcon {
-                    icon: Md3IconId::ArrowDropDown,
-                },
-                UiTransform::default(),
-                Text::new(super::menu_state::ARROW_DROP_DOWN_GLYPH),
-                TextFont {
-                    font_size: FontSize::Px(24.0),
-                    ..TextFont::default()
-                },
-                TextColor(scheme.color(SemanticToken::OnSurfaceVariant)),
-                ThemeTextColor::new(SemanticToken::OnSurfaceVariant),
-                TextLayout::justify(Justify::Center),
-                Pickable::IGNORE,
-                ChildOf(trigger),
-            ));
+            let arrow = commands
+                .spawn((
+                    Md3DropdownButtonArrow { dropdown: root },
+                    Md3ButtonIcon {
+                        icon: Md3IconId::ArrowDropDown,
+                    },
+                    UiTransform::default(),
+                    Text::new(super::menu_state::ARROW_DROP_DOWN_GLYPH),
+                    TextFont {
+                        font_size: FontSize::Px(24.0),
+                        ..TextFont::default()
+                    },
+                    TextColor(if disabled {
+                        // Flutter dims a disabled icon to `onSurface` at 38 %.
+                        scheme
+                            .color(SemanticToken::OnSurface)
+                            .with_alpha(StateLayerTokens::DISABLED_CONTENT)
+                    } else {
+                        scheme.color(SemanticToken::OnSurfaceVariant)
+                    }),
+                    TextLayout::justify(Justify::Center),
+                    Pickable::IGNORE,
+                    ChildOf(trigger),
+                ))
+                .id();
+            if !disabled {
+                // The theme binding would repaint the opaque enabled role
+                // over the dimmed disabled colour.
+                commands
+                    .entity(arrow)
+                    .insert(ThemeTextColor::new(SemanticToken::OnSurfaceVariant));
+            }
         }
         let _ = label_entity;
         // WP-27-1/MAT-17: a custom `underline` entity replaces the

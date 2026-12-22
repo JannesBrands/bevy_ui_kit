@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Disabled `Md3DropdownMenu` and `Md3DropdownButton` arrows paint `onSurface`
+  at 38 % (or the explicit `disabled_color`) instead of the opaque enabled
+  colour.
 - A font glyph registered in `Md3IconRegistry` for a custom `Md3IconId`
   now drives rendered icon text nodes at runtime (registration after spawn
   works without respawning); registered textures remain unsupported by
