@@ -6,22 +6,26 @@ use super::common::{
 use super::{EPSILON, blur, click_pointer, find_marked, focus, with_field_state};
 
 use bevy::app::App;
-use bevy::color::Alpha;
+use bevy::color::{Alpha, Color};
 use std::time::Duration;
 
 use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::Children;
 
 use bevy::input_focus::FocusCause;
 
+use bevy::math::Rect;
 use bevy::prelude::Node;
 
 use bevy::text::{FontSize, TextColor, TextFont};
 
-use bevy::ui::{BorderColor, UiRect, UiTransform, Val};
+use bevy::ui::{
+    BorderColor, ComputedNode, PositionType, UiGlobalTransform, UiRect, UiTransform, Val,
+};
 
 use bevy_ui_material::components::text_inputs::{
     Md3TextField, Md3TextFieldCounterText, Md3TextFieldLabelText, Md3TextFieldMotion,
-    Md3TextFieldPlaceholderText, Md3TextFieldValueText,
+    Md3TextFieldNotchSegment, Md3TextFieldPlaceholderText, Md3TextFieldValueText,
 };
 
 use bevy_ui_material::{Md3Theme, SemanticToken, ThemeTextColor};
@@ -412,4 +416,527 @@ fn error_text_shakes_the_floating_label_for_167ms() {
     assert!(!motion.is_shaking(), "the shake finishes after 167 ms");
     assert!(motion.shake_offset_dp().abs() < EPSILON);
     assert!(translate_x(&app, label).abs() < EPSILON);
+}
+
+/// Issue #20: the floated label of an outlined field must sit centred on the
+/// top border inside the notch gap, and the field must keep its 56 dp height
+/// instead of growing by the 22 dp label row.
+#[test]
+fn outlined_floating_label_sits_in_the_notch_without_a_label_row() {
+    use bevy::ui::{ComputedNode, UiGlobalTransform};
+
+    fn laid_out_rect(app: &App, entity: Entity) -> Rect {
+        let entity_ref = app.world().entity(entity);
+        let computed = entity_ref.get::<ComputedNode>().expect("computed node");
+        let inverse = computed.inverse_scale_factor;
+        let centre = entity_ref
+            .get::<UiGlobalTransform>()
+            .expect("global transform")
+            .translation
+            * inverse;
+        Rect::from_center_size(centre, computed.size() * inverse)
+    }
+
+    let mut app = super::common::test_app_with_ui();
+    // Install the bundled font synchronously (as the sample runtime does):
+    // without a loaded font the label never shapes and measures zero.
+    {
+        use bevy::asset::AssetId;
+        use bevy::text::Font;
+        let bytes = include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec();
+        let _ = app
+            .world_mut()
+            .resource_mut::<bevy::asset::Assets<Font>>()
+            .insert(AssetId::default(), Font::from_bytes(bytes.clone()));
+        let inter = app
+            .world_mut()
+            .resource_mut::<bevy::asset::Assets<Font>>()
+            .add(Font::from_bytes(bytes));
+        app.world_mut()
+            .insert_resource(bevy_ui_material::Md3TextFontOverride::new(inter));
+    }
+    app.update();
+    let theme = app.world().resource::<Md3Theme>().clone();
+    let parent = app
+        .world_mut()
+        .spawn(Node {
+            width: Val::Px(400.0),
+            flex_direction: bevy::ui::FlexDirection::Column,
+            align_items: bevy::ui::AlignItems::Stretch,
+            ..Node::default()
+        })
+        .id();
+    let mut field = Entity::PLACEHOLDER;
+    let mut commands = app.world_mut().commands();
+    commands.entity(parent).with_children(|spawner| {
+        field = Md3TextField::new("Outlined label")
+            .variant(bevy_ui_material::components::text_inputs::Md3TextFieldVariant::Outlined)
+            .value("Value")
+            .spawn(spawner, &theme);
+    });
+    for _ in 0..6 {
+        app.update();
+    }
+
+    let container = text_field_container(&app, field);
+    let label = find_marked::<Md3TextFieldLabelText>(&app, field).expect("label");
+    let notches = {
+        let world = app.world_mut();
+        let mut query = world.query::<(Entity, &Md3TextFieldNotchSegment)>();
+        query
+            .iter(world)
+            .map(|(entity, _)| entity)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(notches.len(), 3, "outlined notch has three segments");
+    // The ECS query order is archetype order, not spawn order: identify
+    // the left segment, gap, and right segment by their x position.
+    let mut notch_rects: Vec<Rect> = notches
+        .iter()
+        .map(|notch| laid_out_rect(&app, *notch))
+        .collect();
+    notch_rects.sort_by(|a, b| a.min.x.total_cmp(&b.min.x));
+
+    let container_rect = laid_out_rect(&app, container);
+    let label_rect = laid_out_rect(&app, label);
+    let first_notch = notch_rects[0];
+    let gap_notch = notch_rects[1];
+
+    assert!(
+        (container_rect.height() - 56.0).abs() <= 1.5,
+        "outlined field keeps its 56 dp shell height, got {}",
+        container_rect.height()
+    );
+    assert!(
+        (label_rect.center().y - container_rect.min.y).abs() <= 1.5,
+        "floated label is centred on the top border: label {:?} vs border {}",
+        label_rect,
+        container_rect.min.y
+    );
+    assert!(
+        label_rect.min.x >= first_notch.max.x - 0.5 && label_rect.max.x <= gap_notch.max.x + 0.5,
+        "floated label sits inside the notch gap: label {:?} gap {}..{}",
+        label_rect,
+        first_notch.max.x,
+        gap_notch.max.x
+    );
+}
+
+/// Returns the laid-out rect of `entity` in logical pixels.
+fn rect_of(app: &App, entity: Entity) -> Rect {
+    let entity_ref = app.world().entity(entity);
+    let computed = entity_ref.get::<ComputedNode>().expect("computed node");
+    let inverse = computed.inverse_scale_factor;
+    let centre = entity_ref
+        .get::<UiGlobalTransform>()
+        .expect("global transform")
+        .translation
+        * inverse;
+    Rect::from_center_size(centre, computed.size() * inverse)
+}
+
+/// Installs the bundled font synchronously so text shapes during layout.
+fn install_bundled_font(app: &mut App) {
+    use bevy::asset::AssetId;
+    use bevy::text::Font;
+    let bytes = include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec();
+    let _ = app
+        .world_mut()
+        .resource_mut::<bevy::asset::Assets<Font>>()
+        .insert(AssetId::default(), Font::from_bytes(bytes.clone()));
+    let inter = app
+        .world_mut()
+        .resource_mut::<bevy::asset::Assets<Font>>()
+        .add(Font::from_bytes(bytes));
+    app.world_mut()
+        .insert_resource(bevy_ui_material::Md3TextFontOverride::new(inter));
+}
+
+/// Spawns one field of `variant` under a 400 dp column in a UI app.
+fn ui_field(
+    variant: bevy_ui_material::components::text_inputs::Md3TextFieldVariant,
+    value: &str,
+) -> (App, Entity) {
+    let mut app = super::common::test_app_with_ui();
+    install_bundled_font(&mut app);
+    app.update();
+    let theme = app.world().resource::<Md3Theme>().clone();
+    let parent = app
+        .world_mut()
+        .spawn(Node {
+            width: Val::Px(400.0),
+            flex_direction: bevy::ui::FlexDirection::Column,
+            align_items: bevy::ui::AlignItems::Stretch,
+            ..Node::default()
+        })
+        .id();
+    let mut field = Entity::PLACEHOLDER;
+    let mut commands = app.world_mut().commands();
+    commands.entity(parent).with_children(|spawner| {
+        field = Md3TextField::new("Outlined label")
+            .variant(variant)
+            .value(value)
+            .spawn(spawner, &theme);
+    });
+    for _ in 0..6 {
+        tick(&mut app, Duration::ZERO);
+    }
+    (app, field)
+}
+
+/// Returns the inner corner node painting an outer notch segment
+/// (the segment itself is its clip wrapper).
+fn segment_corner(app: &App, segment: Entity) -> Entity {
+    app.world()
+        .entity(segment)
+        .get::<Children>()
+        .and_then(|children| children.iter().next().copied())
+        .expect("segment wrapper corner child")
+}
+
+/// Returns the notch segment entities and rects sorted by laid-out x.
+fn notch_segments(app: &App, field: Entity) -> Vec<(Entity, Rect)> {
+    let mut segments: Vec<(Entity, Rect)> = super::descendants(app, field)
+        .into_iter()
+        .filter(|entity| {
+            app.world()
+                .entity(*entity)
+                .get::<Md3TextFieldNotchSegment>()
+                .is_some()
+        })
+        .map(|entity| (entity, rect_of(app, entity)))
+        .collect();
+    segments.sort_by(|a, b| a.1.min.x.total_cmp(&b.1.min.x));
+    segments
+}
+
+/// Issue #20 runtime follow-up: an outlined field spawned empty must gain
+/// the absolute label and notch on focus/typing (56 dp in every state),
+/// lose them back on clear+blur, and match the border colour/thickness
+/// while focused and in error.
+#[test]
+fn outlined_label_tracks_float_state_at_runtime() {
+    let (mut app, field) = ui_field(
+        bevy_ui_material::components::text_inputs::Md3TextFieldVariant::Outlined,
+        "",
+    );
+    let scheme = app.world().resource::<Md3Theme>().color_scheme();
+    let container = text_field_container(&app, field);
+    let label = find_marked::<Md3TextFieldLabelText>(&app, field).expect("label");
+
+    // Empty and blurred: 56 dp, label centred inline at the value start,
+    // gap closed, and no container top border underneath the gap.
+    let segments = notch_segments(&app, field);
+    assert_eq!(segments.len(), 3, "notch segments exist from spawn");
+    assert_eq!(
+        component::<Node>(&app, label).position_type,
+        PositionType::Absolute,
+        "outlined label never joins the row flow"
+    );
+    assert_eq!(
+        component::<BorderColor>(&app, container).top,
+        Color::NONE,
+        "the container top border colour must not paint through the notch gap"
+    );
+    let container_rect = rect_of(&app, container);
+    let label_rect = rect_of(&app, label);
+    assert!(
+        (container_rect.height() - 56.0).abs() <= 1.5,
+        "empty outlined shell is 56 dp, got {}",
+        container_rect.height()
+    );
+    assert!(
+        (label_rect.center().y - container_rect.center().y).abs() <= 2.0,
+        "inline label is vertically centred in the shell: label {label_rect:?} shell {container_rect:?}"
+    );
+    assert!(
+        (label_rect.min.x - container_rect.min.x - 13.0).abs() <= 3.0,
+        "inline label starts at the value start: label {label_rect:?} shell {container_rect:?}"
+    );
+    assert!(
+        segments[1].1.width() <= 1.5,
+        "gap is closed while inline, got {:?}",
+        segments[1].1
+    );
+    assert!(
+        ((segments[0].1.width() + segments[2].1.width()) - container_rect.width()).abs() <= 1.5,
+        "closed segments cover the whole top border without a seam: {segments:?} vs {container_rect:?}"
+    );
+
+    // Halfway through the 167 ms travel: height constant, label between
+    // the inline centre and the top border.
+    click_pointer(&mut app, field);
+    tick(&mut app, Duration::from_millis(83));
+    let container_rect = rect_of(&app, container);
+    let label_rect = rect_of(&app, label);
+    assert!(
+        (container_rect.height() - 56.0).abs() <= 1.5,
+        "shell stays 56 dp mid-transition, got {}",
+        container_rect.height()
+    );
+    assert!(
+        label_rect.center().y > container_rect.min.y + 3.0
+            && label_rect.center().y < container_rect.center().y - 3.0,
+        "label travels between inline and border positions, got {label_rect:?}"
+    );
+
+    // Settled focused: label on the border inside the open gap; segments
+    // carry the focused 2 dp primary border.
+    tick(&mut app, Duration::from_millis(84));
+    tick(&mut app, Duration::ZERO);
+    let segments = notch_segments(&app, field);
+    let container_rect = rect_of(&app, container);
+    let label_rect = rect_of(&app, label);
+    assert!(
+        (container_rect.height() - 56.0).abs() <= 1.5,
+        "focused outlined shell is 56 dp, got {}",
+        container_rect.height()
+    );
+    assert!(
+        (label_rect.center().y - container_rect.min.y).abs() <= 1.5,
+        "focused label is centred on the top border: {label_rect:?} vs {container_rect:?}"
+    );
+    assert!(
+        label_rect.min.x >= segments[0].1.max.x - 0.5
+            && label_rect.max.x <= segments[1].1.max.x + 0.5,
+        "focused label sits inside the open gap: label {label_rect:?} segments {segments:?}"
+    );
+    assert_eq!(
+        component::<Node>(&app, segment_corner(&app, segments[0].0))
+            .border
+            .top,
+        Val::Px(2.0),
+        "focused corner thickness matches the 2 dp border"
+    );
+    let border_color = component::<BorderColor>(&app, container).left;
+    assert!(
+        color_close(
+            component::<BorderColor>(&app, segment_corner(&app, segments[0].0)).top,
+            border_color
+        ) && color_close(border_color, scheme.primary),
+        "focused corner colour matches the primary border"
+    );
+
+    // Typing then blurring keeps the floated label on the border.
+    type_text(&mut app, "Ada");
+    blur(&mut app);
+    tick(&mut app, Duration::from_millis(200));
+    tick(&mut app, Duration::ZERO);
+    let container_rect = rect_of(&app, container);
+    let label_rect = rect_of(&app, label);
+    let segments = notch_segments(&app, field);
+    assert!(
+        (container_rect.height() - 56.0).abs() <= 1.5,
+        "filled outlined shell is 56 dp, got {}",
+        container_rect.height()
+    );
+    assert!(
+        (label_rect.center().y - container_rect.min.y).abs() <= 1.5,
+        "typed label stays on the top border after blur: {label_rect:?}"
+    );
+    assert!(
+        label_rect.min.x >= segments[0].1.max.x - 0.5
+            && label_rect.max.x <= segments[1].1.max.x + 0.5,
+        "typed label stays inside the gap: label {label_rect:?} segments {segments:?}"
+    );
+
+    // A runtime label text change widens the gap around the new text.
+    let gap_before = segments[1].1.width();
+    with_field_state(&mut app, field, |state| {
+        state.label = "A much longer outlined label".to_owned();
+    });
+    tick(&mut app, Duration::from_millis(200));
+    tick(&mut app, Duration::ZERO);
+    let segments = notch_segments(&app, field);
+    let label_rect = rect_of(&app, label);
+    assert!(
+        segments[1].1.width() > gap_before + 20.0,
+        "gap follows the longer label: {} -> {}",
+        gap_before,
+        segments[1].1.width()
+    );
+    assert!(
+        label_rect.min.x >= segments[0].1.max.x - 0.5
+            && label_rect.max.x <= segments[1].1.max.x + 0.5,
+        "renamed label sits inside the widened gap: label {label_rect:?} segments {segments:?}"
+    );
+    with_field_state(&mut app, field, |state| {
+        state.label = "Outlined label".to_owned();
+    });
+    tick(&mut app, Duration::from_millis(200));
+
+    // Focused error: segment colour and thickness follow the border.
+    click_pointer(&mut app, field);
+    tick(&mut app, Duration::from_millis(200));
+    with_field_state(&mut app, field, |state| {
+        state.error_text = "Required".to_owned();
+    });
+    tick(&mut app, Duration::from_millis(250));
+    tick(&mut app, Duration::ZERO);
+    let segments = notch_segments(&app, field);
+    let border_color = component::<BorderColor>(&app, container).left;
+    assert!(
+        color_close(
+            component::<BorderColor>(&app, segment_corner(&app, segments[0].0)).top,
+            border_color
+        ) && color_close(border_color, scheme.error),
+        "error corner colour matches the error border, corner {:?} border {:?}",
+        component::<BorderColor>(&app, segment_corner(&app, segments[0].0)).top,
+        border_color
+    );
+    assert_eq!(
+        component::<Node>(&app, segment_corner(&app, segments[0].0))
+            .border
+            .top,
+        Val::Px(2.0),
+        "focused error corner is 2 dp thick"
+    );
+
+    // Clear + blur + clear error: back inline, gap closed, still 56 dp.
+    with_field_state(&mut app, field, |state| {
+        state.value = String::new();
+        state.cursor = 0;
+        state.error_text = String::new();
+    });
+    blur(&mut app);
+    tick(&mut app, Duration::from_millis(200));
+    tick(&mut app, Duration::ZERO);
+    let segments = notch_segments(&app, field);
+    let container_rect = rect_of(&app, container);
+    let label_rect = rect_of(&app, label);
+    assert!(
+        (container_rect.height() - 56.0).abs() <= 1.5,
+        "cleared outlined shell is 56 dp, got {}",
+        container_rect.height()
+    );
+    assert!(
+        (label_rect.center().y - container_rect.center().y).abs() <= 2.0,
+        "cleared label returns inline: {label_rect:?} vs {container_rect:?}"
+    );
+    assert!(
+        segments[1].1.width() <= 1.5,
+        "gap closes again after clear+blur, got {:?}",
+        segments[1].1
+    );
+
+    // Decoration toggle hides the label/notch and restores them inline.
+    with_field_state(&mut app, field, |state| {
+        state.decoration_enabled = false;
+    });
+    tick(&mut app, Duration::from_millis(200));
+    tick(&mut app, Duration::ZERO);
+    assert_eq!(
+        component::<Node>(&app, container).border,
+        UiRect::ZERO,
+        "decoration off drops the whole shell border"
+    );
+    assert_eq!(
+        component::<Node>(&app, label).display,
+        bevy::ui::Display::None,
+        "decoration off hides the label"
+    );
+    with_field_state(&mut app, field, |state| {
+        state.decoration_enabled = true;
+    });
+    tick(&mut app, Duration::from_millis(200));
+    tick(&mut app, Duration::ZERO);
+    let container_rect = rect_of(&app, container);
+    let label_rect = rect_of(&app, label);
+    assert!(
+        (container_rect.height() - 56.0).abs() <= 1.5,
+        "decoration restore keeps the 56 dp shell, got {}",
+        container_rect.height()
+    );
+    assert!(
+        (label_rect.center().y - container_rect.center().y).abs() <= 2.0,
+        "decoration restore brings the label back inline: {label_rect:?}"
+    );
+
+    // A runtime text-scale change keeps the inline geometry centred.
+    app.world_mut().resource_mut::<Md3Theme>().text_scale = 1.5;
+    tick(&mut app, Duration::from_millis(200));
+    tick(&mut app, Duration::ZERO);
+    let container_rect = rect_of(&app, container);
+    let label_rect = rect_of(&app, label);
+    assert!(
+        (container_rect.height() - 56.0).abs() <= 1.5,
+        "text scale keeps the 56 dp shell, got {}",
+        container_rect.height()
+    );
+    assert!(
+        (label_rect.center().y - container_rect.center().y).abs() <= 2.5,
+        "text scale keeps the inline label centred: {label_rect:?} vs {container_rect:?}"
+    );
+    app.world_mut().resource_mut::<Md3Theme>().text_scale = 1.0;
+    tick(&mut app, Duration::from_millis(200));
+    tick(&mut app, Duration::ZERO);
+
+    // Idle frames write nothing on the label or segment nodes.
+    let watched: Vec<Entity> = std::iter::once(label)
+        .chain(segments.iter().map(|(entity, _)| *entity))
+        .collect();
+    let ticks_before: Vec<_> = watched
+        .iter()
+        .map(|entity| {
+            app.world()
+                .entity(*entity)
+                .get_change_ticks::<Node>()
+                .expect("node ticks")
+                .changed
+        })
+        .collect();
+    for _ in 0..3 {
+        tick(&mut app, Duration::ZERO);
+    }
+    for (entity, before) in watched.iter().zip(ticks_before) {
+        let after = app
+            .world()
+            .entity(*entity)
+            .get_change_ticks::<Node>()
+            .expect("node ticks")
+            .changed;
+        assert_eq!(before, after, "idle frame marked node {entity:?} changed");
+    }
+}
+
+/// Filled fields keep the in-flow label row: no notch segments, relative
+/// label, and the spawn height across focus changes.
+#[test]
+fn filled_label_keeps_its_row_and_height() {
+    let (mut app, field) = ui_field(
+        bevy_ui_material::components::text_inputs::Md3TextFieldVariant::Filled,
+        "Value",
+    );
+    let container = text_field_container(&app, field);
+    let label = find_marked::<Md3TextFieldLabelText>(&app, field).expect("label");
+    assert!(
+        notch_segments(&app, field).is_empty(),
+        "filled has no notch"
+    );
+    assert_eq!(
+        component::<Node>(&app, label).position_type,
+        PositionType::Relative,
+        "filled label stays in the row flow"
+    );
+    let height_before = rect_of(&app, container).height();
+    let label_rect = rect_of(&app, label);
+    let container_rect = rect_of(&app, container);
+    assert!(
+        label_rect.center().y > container_rect.min.y + 10.0,
+        "filled label sits in its row below the top edge: {label_rect:?}"
+    );
+    click_pointer(&mut app, field);
+    tick(&mut app, Duration::from_millis(200));
+    blur(&mut app);
+    tick(&mut app, Duration::from_millis(200));
+    let height_after = rect_of(&app, container).height();
+    assert!(
+        (height_after - height_before).abs() <= 1.5,
+        "filled height unchanged across focus: {height_before} -> {height_after}"
+    );
+    assert_eq!(
+        component::<Node>(&app, label).position_type,
+        PositionType::Relative,
+        "filled label stays relative after focus/blur"
+    );
 }

@@ -106,8 +106,22 @@ pub(super) struct Md3TextFieldPrefixSlot {
 pub struct Md3TextFieldSuffixText;
 
 /// Marks one segment of the outlined-field label notch (WP-4/T1).
+/// The outer segments are clip wrappers; see
+/// `Md3TextFieldNotchCorner` for the node painting each corner.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Md3TextFieldNotchSegment;
+
+/// Inner corner node of an outer outlined notch segment (issue #20).
+///
+/// Bevy clamps every resolved corner radius to half of the node's
+/// shorter side, so a corner painted on a node sized to the arc
+/// alone resolves a smaller radius than the container's. The corner
+/// node is therefore sized at least twice the container's resolved
+/// radius in both directions and clipped by its
+/// [`Md3TextFieldNotchSegment`] wrapper to the visible extent up to
+/// the label gap; only its top border colour paints.
+#[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) struct Md3TextFieldNotchCorner;
 
 /// Marks the query `Text` child of an `Md3Search`.
 ///
@@ -334,6 +348,11 @@ pub(super) struct Md3TextFieldContainer {
 /// `decoration: null`, `text_field.dart:1763-1777`).
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub(super) struct Md3TextFieldShellStyle {
+    /// Whether the shell spawned the outlined notch pieces (an
+    /// outlined, labelled, decorated field): the container keeps its
+    /// full border widths but leaves the top colour transparent, and
+    /// the corner pieces paint the top edge around the label gap.
+    pub(super) has_notch: bool,
     /// Resolved content padding.
     pub(super) padding: UiRect,
     /// Resolved shell corner radius.

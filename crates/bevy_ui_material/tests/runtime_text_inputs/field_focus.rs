@@ -160,7 +160,7 @@ fn click_focuses_field_with_pressed_cause_and_suppresses_the_ring() {
     );
     assert_eq!(
         component::<Node>(&app, text_field_container(&app, outlined)).border,
-        UiRect::all(Val::Px(2.0))
+        UiRect::new(Val::Px(2.0), Val::Px(2.0), Val::Px(2.0), Val::Px(2.0))
     );
     assert_eq!(
         component::<ThemeBorderColor>(&app, outlined).0,

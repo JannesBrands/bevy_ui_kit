@@ -393,8 +393,9 @@ pub use foundations::text_theme::{
 pub use foundations::theme::{
     BASELINE_SEED, DEFAULT_SEED, LayoutDirection, MAX_TEXT_SCALE, MIN_TEXT_SCALE, Md3InkColors,
     Md3MaterialTapTargetSize, Md3SchemeCache, Md3Theme, Md3ThemeDensity, ResolvedTheme,
-    ThemeBackgroundColor, ThemeBorderColor, ThemeColorAlpha, ThemeColorExact, ThemeContext,
-    ThemeIconColor, ThemeMode, ThemeTextColor, nearest_theme_context, sync_theme_colors_system,
+    ThemeBackgroundColor, ThemeBorderColor, ThemeBorderTopTransparent, ThemeColorAlpha,
+    ThemeColorExact, ThemeContext, ThemeIconColor, ThemeMode, ThemeTextColor,
+    nearest_theme_context, sync_theme_colors_system,
 };
 // WP-31/THEME-01 action-icon theme types (own statement so parallel
 // surface WPs adding names above merge without rewrap conflicts).

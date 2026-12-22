@@ -1,5 +1,6 @@
 //! Builder and visual shell of a Material Design 3 text field.
 
+mod outlined_label;
 mod theme_methods;
 
 use bevy::color::{Alpha, Color};
@@ -15,7 +16,7 @@ use bevy::text::{
 use bevy::ui::widget::Text;
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderColor, BorderRadius, Display, FlexDirection, JustifyContent,
-    Node, PositionType, UiRect, UiTransform, Val, Val2,
+    Node, PositionType, UiRect, Val,
 };
 use bevy::ui_widgets::Button as UiWidgetButton;
 use bevy::ui_widgets::TextInput;
@@ -33,12 +34,12 @@ use super::interaction::{on_clear_action_activate, on_clear_action_click};
 use super::labels::{Md3BuiltInLabel, md3_builtin_label};
 use super::markers::{
     Md3NativeTextInput, Md3TextFieldClearButton, Md3TextFieldCounterText, Md3TextFieldHoverLayer,
-    Md3TextFieldLabelText, Md3TextFieldSupportingText, Md3TextFieldValueText, Md3TextFieldVariant,
-    clear_button_node, clear_button_visibility,
+    Md3TextFieldSupportingText, Md3TextFieldValueText, Md3TextFieldVariant, clear_button_node,
+    clear_button_visibility,
 };
 use super::motion::{
-    FOOTER_HEIGHT_DP, FOOTER_TOP_GAP_DP, LABEL_ROW_HEIGHT_DP, Md3TextFieldMotion, hint_target,
-    label_is_floating, label_visual,
+    FOOTER_HEIGHT_DP, FOOTER_TOP_GAP_DP, Md3TextFieldMotion, hint_target, label_is_floating,
+    label_visual,
 };
 use super::text_state::{Md3TextFieldState, Md3TextFormatter, native_editable_text};
 use super::visual_sync::sync_a11y_text_geometry;
@@ -386,41 +387,6 @@ impl Md3TextField {
         self
     }
 
-    /// Sets the caret width in device-independent pixels.
-    ///
-    /// Flutter's `TextField.cursorWidth` defaults to `2.0`; non-finite or
-    /// negative values keep the default.
-    #[must_use]
-    pub const fn cursor_width(mut self, width_dp: f32) -> Self {
-        if width_dp.is_finite() && width_dp >= 0.0 {
-            self.cursor_width_dp = width_dp;
-        }
-        self
-    }
-
-    /// Sets the caret corner radius in device-independent pixels.
-    ///
-    /// Flutter derives `cursorRadius` from the caret width by default; the
-    /// crate paints a `1 dp` rounded rule.
-    #[must_use]
-    pub const fn cursor_radius(mut self, radius_dp: f32) -> Self {
-        if radius_dp.is_finite() && radius_dp >= 0.0 {
-            self.cursor_radius_dp = radius_dp;
-        }
-        self
-    }
-
-    /// Overrides the caret colour.
-    ///
-    /// Without an override the caret paints [`SemanticToken::Primary`]. An
-    /// explicit colour detaches the caret from the theme binding so the
-    /// override survives the colour sync.
-    #[must_use]
-    pub const fn cursor_color(mut self, color: Color) -> Self {
-        self.state.cursor_color = Some(color);
-        self
-    }
-
     /// Appends one text formatter to the user-edit pipeline.
     ///
     /// Formatters run in declaration order on typing, pasting, deleting, `IME`
@@ -643,6 +609,7 @@ impl Md3TextField {
             // copy drives the width/height reserves restored by the
             // visual sync on a runtime decoration flip.
             super::markers::Md3TextFieldShellStyle {
+                has_notch: decoration && outlined && !self.state.label.is_empty(),
                 padding: shell_padding,
                 border_radius,
                 min_width: shell_min_width,
@@ -744,6 +711,20 @@ impl Md3TextField {
         );
         let small_font_size = 12.0 * text_scale;
         let label = self.state.label.clone();
+        // Outlined labelled fields paint the top edge with the notch
+        // pieces: the container keeps its full border widths (uniform
+        // corner bands, and the width source the sync reads) but its
+        // top colour goes transparent so no paint shows through the
+        // gap (issue #20 runtime follow-up).
+        let has_notch = decoration && outlined && !label.is_empty();
+        let container_border = if decoration { border } else { UiRect::ZERO };
+        let container_border_color = if has_notch {
+            let mut color = spawn_border_color;
+            color.top = Color::NONE;
+            color
+        } else {
+            spawn_border_color
+        };
         // Flutter draws the label inline (full size, on the value line) while
         // the field is blurred and empty, and floats it above the container
         // once focused or filled (`_RenderDecoration.labelShouldWithdraw`).
@@ -929,6 +910,7 @@ impl Md3TextField {
                     let mut container = wrap.spawn((
                         super::markers::Md3TextFieldContainer { owner },
                         super::markers::Md3TextFieldShellStyle {
+                            has_notch,
                             padding: shell_padding,
                             border_radius,
                             min_width: shell_min_width,
@@ -944,7 +926,7 @@ impl Md3TextField {
                             } else {
                                 UiRect::ZERO
                             },
-                            border: if decoration { border } else { UiRect::ZERO },
+                            border: container_border,
                             border_radius: if decoration {
                                 border_radius
                             } else {
@@ -963,7 +945,7 @@ impl Md3TextField {
                             ..Node::default()
                         },
                         BackgroundColor(fill),
-                        spawn_border_color,
+                        container_border_color,
                     ));
                     if !disabled && decoration {
                         container.insert(ThemeBorderColor::new(border_token));
@@ -997,103 +979,34 @@ impl Md3TextField {
                                 Pickable::IGNORE,
                             ));
                         }
-                        // WP-4/T1 outlined notch: three top-border segments with a
-                        // label-width gap, only while the label floats onto the
-                        // border (spawn snapshot; `input_decorator.dart:1580` gap).
-                        if decoration
-                            && outlined
-                            && !label.is_empty()
-                            && label_is_floating(&self.state)
-                        {
-                            let pad_left = match shell_padding.left {
-                                Val::Px(px) => px,
-                                _ => 0.0,
-                            };
-                            let label_width =
-                                crate::usize_to_f32(label.chars().count()) * label_font_size * 0.6;
-                            let notch_token = if error {
-                                SemanticToken::Error
-                            } else {
-                                SemanticToken::Outline
-                            };
-                            let notch_color = if disabled {
-                                disabled_border
-                            } else {
-                                scheme.color(notch_token)
-                            };
-                            let notch = child
-                                .spawn((
-                                    Node {
-                                        position_type: PositionType::Absolute,
-                                        left: Val::Px(0.0),
-                                        right: Val::Px(0.0),
-                                        top: Val::Px(0.0),
-                                        height: Val::Px(1.0),
-                                        flex_direction: FlexDirection::Row,
-                                        ..Node::default()
-                                    },
-                                    Pickable::IGNORE,
-                                ))
-                                .id();
-                            let segment = |commands: &mut bevy::ecs::system::Commands,
-                                           width: Val,
-                                           grow: f32,
-                                           color: Color| {
-                                let entity = commands
-                                    .spawn((
-                                        super::markers::Md3TextFieldNotchSegment,
-                                        Node {
-                                            width,
-                                            height: Val::Px(1.0),
-                                            flex_grow: grow,
-                                            ..Node::default()
-                                        },
-                                        BackgroundColor(color),
-                                        ChildOf(notch),
-                                        Pickable::IGNORE,
-                                    ))
-                                    .id();
-                                if !disabled && color != Color::NONE {
-                                    commands
-                                        .entity(entity)
-                                        .insert(ThemeBackgroundColor::new(notch_token));
-                                }
-                                entity
-                            };
-                            let mut commands = child.commands();
-                            segment(&mut commands, Val::Px(pad_left + 4.0), 0.0, notch_color);
-                            segment(&mut commands, Val::Px(label_width + 8.0), 0.0, Color::NONE);
-                            segment(&mut commands, Val::Auto, 1.0, notch_color);
-                        }
-                        if decoration && !label.is_empty() {
-                            let label_entity = child
-                                .spawn((
-                                    Md3TextFieldLabelText,
-                                    Text::new(label),
-                                    TextFont {
-                                        font_size: FontSize::Px(label_font_size),
-                                        ..TextFont::default()
-                                    },
-                                    TextColor(label_color),
-                                    // Flutter's floating-label layout box is
-                                    // `4 + 0.75 * label font size` (22 dp for the gallery's
-                                    // 24 dp label style). Fixing the row keeps the label,
-                                    // value and helper on Flutter's raster independently of
-                                    // Bevy's font line metrics.
-                                    Node {
-                                        height: Val::Px(LABEL_ROW_HEIGHT_DP * text_scale),
-                                        ..Node::default()
-                                    },
-                                    UiTransform::from_translation(Val2::px(0.0, label_offset)),
-                                ))
-                                .id();
-                            if !disabled && themed_colors.label.is_none() {
-                                child
-                                    .commands()
-                                    .entity(label_entity)
-                                    .insert(ThemeTextColor::new(label_token));
-                            }
-                        }
+                        // WP-4/T1 outlined notch + floated label (spawn
+                        // snapshot; extracted to `outlined_label`).
+                        outlined_label::spawn_notch_and_label(
+                            child,
+                            &outlined_label::Inputs {
+                                state: &self.state,
+                                decoration,
+                                outlined,
+                                disabled_border,
+                                shell_padding,
+                                border_width: match border.top {
+                                    Val::Px(px) => px,
+                                    _ => 1.0,
+                                },
+                                border_token: (!disabled).then_some(border_token),
+                                border_radius,
+                                shell_min_height: shell.min_height,
+                                scheme: &scheme,
+                                label: &label,
+                                label_font_size,
+                                label_color,
+                                label_offset,
+                                text_scale,
+                                label_token: (!disabled).then_some(label_token),
+                                themed_label: themed_colors.label,
+                                rtl,
+                            },
+                        );
                         let content_row = child
                             .spawn(Node {
                                 flex_direction: if rtl {

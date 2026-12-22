@@ -1268,6 +1268,19 @@ impl ThemeBorderColor {
     }
 }
 
+/// Marker holding a [`ThemeBorderColor`] binding's top side
+/// transparent in [`sync_theme_colors_system`].
+///
+/// The outlined text field's notch shell uses it: its corner pieces
+/// paint the top edge around the label gap, so an opaque container
+/// top would repaint a line through the gap and ping-pong writes
+/// against the systems holding the top transparent. The other sides
+/// follow the token as usual.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[non_exhaustive]
+pub struct ThemeBorderTopTransparent;
+
 /// Text colour that follows a semantic role.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -1624,6 +1637,7 @@ pub fn sync_theme_colors_system(
         Ref<ThemeBorderColor>,
         &mut BorderColor,
         Option<Ref<ThemeColorAlpha>>,
+        Has<ThemeBorderTopTransparent>,
     )>,
     mut texts: Query<
         (
@@ -1695,7 +1709,7 @@ pub fn sync_theme_colors_system(
         }
     }
 
-    for (entity, token, mut border, alpha) in &mut borders {
+    for (entity, token, mut border, alpha, top_transparent) in &mut borders {
         if !theme_changed
             && !token.is_changed()
             && !alpha.as_ref().is_some_and(Ref::is_changed)
@@ -1714,12 +1728,22 @@ pub fn sync_theme_colors_system(
             &parents,
             false,
         );
-        if border.top != expected
+        let top = if top_transparent {
+            Color::NONE
+        } else {
+            expected
+        };
+        if border.top != top
             || border.right != expected
             || border.bottom != expected
             || border.left != expected
         {
-            *border = BorderColor::all(expected);
+            *border = BorderColor {
+                left: expected,
+                top,
+                right: expected,
+                bottom: expected,
+            };
         }
     }
 

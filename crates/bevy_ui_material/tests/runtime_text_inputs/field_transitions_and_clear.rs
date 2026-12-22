@@ -466,8 +466,8 @@ fn outlined_border_lerps_from_outline_to_primary_over_167ms() {
     focus(&mut app, field, FocusCause::Pressed);
     assert_eq!(
         component::<Node>(&app, text_field_container(&app, field)).border,
-        UiRect::all(Val::Px(1.0)),
-        "frozen focus frame keeps the unfocused 1 dp outline"
+        UiRect::new(Val::Px(1.0), Val::Px(1.0), Val::Px(1.0), Val::Px(1.0)),
+        "frozen focus frame keeps the unfocused 1 dp outline (top edge on the notch segments)"
     );
     assert_eq!(
         component::<BorderColor>(&app, field),
@@ -477,7 +477,7 @@ fn outlined_border_lerps_from_outline_to_primary_over_167ms() {
     tick(&mut app, Duration::from_millis(83));
     let Val::Px(mid_width) = component::<Node>(&app, text_field_container(&app, field))
         .border
-        .top
+        .left
     else {
         panic!("expected a px border width");
     };
@@ -494,7 +494,7 @@ fn outlined_border_lerps_from_outline_to_primary_over_167ms() {
     tick(&mut app, Duration::from_millis(84));
     assert_eq!(
         component::<Node>(&app, text_field_container(&app, field)).border,
-        UiRect::all(Val::Px(2.0))
+        UiRect::new(Val::Px(2.0), Val::Px(2.0), Val::Px(2.0), Val::Px(2.0))
     );
     assert_eq!(
         component::<BorderColor>(&app, field),
