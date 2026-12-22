@@ -1,3 +1,4 @@
+use super::button_pointer::point_inside_inflated;
 use super::{
     AlignItems, BackgroundColor, ChildOf, Commands, Component, ComputedNode, CupertinoBgColor,
     CupertinoColors, CupertinoDynamicColor, CupertinoIcon, CupertinoIconColor, CupertinoIconGlyph,
@@ -12,10 +13,12 @@ use crate::components::shared::apply_text_style_decorations;
 use crate::foundations::theme::{
     CupertinoFocusHalo, CupertinoFocusHaloColor, CupertinoFocusHaloExactColor,
 };
+use bevy::ecs::system::Res;
 use bevy::input_focus::{AutoFocus, FocusGained, FocusLost};
 use bevy::picking::cursor::EntityCursor;
 use bevy::picking::pointer::PointerButton;
 use bevy::text::LetterSpacing;
+use bevy::ui::UiScale;
 use bevy_ui_foundation::{MouseCursor, SemanticsProperties};
 
 // ── Shared geometry ─────────────────────────────────────────────────────
@@ -1493,21 +1496,6 @@ fn on_button_tap_cancelled(
     }
 }
 
-/// Whether `point` lies inside the node's rect inflated by `slop`
-/// pixels (Flutter's `paintBounds.inflate(tapMoveSlop)`,
-/// `button.dart:392-416`). Corner rounding is ignored at slop distance.
-fn point_inside_inflated(
-    node: &ComputedNode,
-    transform: &UiGlobalTransform,
-    point: bevy::math::Vec2,
-    slop: f32,
-) -> bool {
-    let scale = node.inverse_scale_factor;
-    let size = node.size() * scale;
-    let local = point - transform.translation * scale;
-    local.x.abs() <= size.x.mul_add(0.5, slop) && local.y.abs() <= size.y.mul_add(0.5, slop)
-}
-
 /// Restores opacity when the pointer leaves the button while held.
 /// With an opt-in press slop, leaving the exact bounds only un-presses
 /// (the hold survives within the inflated rect) instead of cancelling.
@@ -1516,6 +1504,7 @@ fn on_button_pointer_out(
     buttons: Query<&CupertinoButton>,
     mut states: Query<&mut CupertinoButtonState>,
     nodes: Query<(&ComputedNode, &UiGlobalTransform)>,
+    ui_scale: Option<Res<UiScale>>,
 ) {
     let Ok(mut state) = states.get_mut(out.entity) else {
         return;
@@ -1526,7 +1515,13 @@ fn on_button_pointer_out(
     if slop > 0.0
         && let Ok((node, transform)) = nodes.get(out.entity)
     {
-        let inside = point_inside_inflated(node, transform, out.pointer.position, slop);
+        let inside = point_inside_inflated(
+            node,
+            transform,
+            out.pointer.position,
+            slop,
+            ui_scale.as_deref(),
+        );
         let opacity = buttons
             .get(out.entity)
             .map_or(1.0, CupertinoButton::pressed_opacity_or_full);
@@ -1544,6 +1539,7 @@ fn on_button_pointer_move(
     buttons: Query<&CupertinoButton>,
     mut states: Query<&mut CupertinoButtonState>,
     nodes: Query<(&ComputedNode, &UiGlobalTransform)>,
+    ui_scale: Option<Res<UiScale>>,
 ) {
     let Ok(mut state) = states.get_mut(moved.entity) else {
         return;
@@ -1558,11 +1554,13 @@ fn on_button_pointer_move(
         return;
     };
     let slop = button.press_slop.max(0.0);
-    let inside = if slop > 0.0 {
-        point_inside_inflated(node, transform, moved.pointer.position, slop)
-    } else {
-        node.contains_point(*transform, moved.pointer.position)
-    };
+    let inside = point_inside_inflated(
+        node,
+        transform,
+        moved.pointer.position,
+        slop,
+        ui_scale.as_deref(),
+    );
     state.set_inside_with_slop(inside, button.pressed_opacity_or_full(), slop);
 }
 

@@ -70,6 +70,7 @@ use bevy::ui::{
 };
 
 mod button;
+mod button_pointer;
 mod button_sync;
 mod context_menu;
 mod context_menu_runtime;
