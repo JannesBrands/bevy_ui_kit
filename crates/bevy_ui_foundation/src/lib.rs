@@ -134,19 +134,19 @@ pub use display::{
     TextLayoutCaretPosition, TextLayoutCluster, TextLayoutLine, TextLayoutMetrics,
     TextLayoutSelectionRect, TextScaler, TransformBox, UiBackdropFilter, UiClipBehavior,
     UiDefaultTextStyle, UiDirectionality, UiEllipsisAdvanceCache, UiIcon, UiIconGlyphOverride,
-    UiIconMarker, UiIconRegistry, UiImage, UiImageFit, UiOpacity, UiSelectableText, UiText,
-    UiTextAlign, UiTextBaseFontSize, UiTextBaseStyle, UiTextLimits, UiTextLocale, UiTextOverflow,
-    UiTextSectionState, UiTextSpan, UiTextTruncationState, UiTextWidthBasis,
-    apply_ui_text_limits_system, compose_text_scale, copy_selectable_selection,
+    UiIconMarker, UiIconRegistry, UiImage, UiImageFillMarker, UiImageFit, UiOpacity,
+    UiSelectableText, UiText, UiTextAlign, UiTextBaseFontSize, UiTextBaseStyle, UiTextLimits,
+    UiTextLocale, UiTextOverflow, UiTextSectionState, UiTextSpan, UiTextTruncationState,
+    UiTextWidthBasis, apply_ui_text_limits_system, compose_text_scale, copy_selectable_selection,
     effective_opacity_of, grapheme_hit_at_pointer, grapheme_hit_from_glyphs,
     grapheme_index_from_glyphs, is_selection_handle, minimal_caret_scroll_offset_x,
     minimal_caret_scroll_offset_y, nearest_text_scaler, nearest_ui_default_text_style,
     nearest_ui_directionality, propagate_opacity_system, register_clip_corner_shader,
     sanitize_text_scale_bounds, sanitize_text_scale_factor, selection_handle_insets,
     selection_handle_position, spawn_selection_handles, spawn_shape_clip_occluders, spawn_text,
-    sync_clip_corner_materials_system, sync_selectable_text_paint_system,
-    sync_selectable_text_position_system, sync_ui_icons_system, sync_ui_text_scaler_system,
-    sync_ui_text_style_system, text_layout_pointer_position,
+    sync_clip_corner_materials_system, sync_fill_image_content_size_system,
+    sync_selectable_text_paint_system, sync_selectable_text_position_system, sync_ui_icons_system,
+    sync_ui_text_scaler_system, sync_ui_text_style_system, text_layout_pointer_position,
 };
 pub use input::{
     ActionDispatcher, ActionHandler, ActionInvoked, ActionListener, ActionOverrides,
@@ -635,6 +635,20 @@ fn register_media_query_systems(app: &mut App) {
         );
 }
 
+/// Registers the fill-image intrinsic measure in `UiSystems::Content`
+/// after Bevy's own image sizing, so Bevy's clear of non-`Auto`
+/// measures on an image change cannot win the frame over the
+/// measure [`sync_fill_image_content_size_system`] installs for
+/// `UiImage::fill` nodes before layout runs.
+fn register_fill_image_sizing(app: &mut App) {
+    app.add_systems(
+        PostUpdate,
+        sync_fill_image_content_size_system
+            .in_set(bevy::ui::UiSystems::Content)
+            .after(bevy::ui::widget::update_image_content_size_system),
+    );
+}
+
 /// Registers the runtime-sizing systems in `PostUpdate` /
 /// `UiSystems::PostLayout` (WP-13/A-18), after Bevy's `text_system`
 /// (the same slot [`apply_ui_text_limits_system`] uses).
@@ -1081,6 +1095,7 @@ impl Plugin for UiFoundationPlugin {
             );
         register_media_query_systems(app);
         register_ui_text_systems(app);
+        register_fill_image_sizing(app);
         register_runtime_sizing_systems(app);
     }
 

@@ -3,7 +3,7 @@
 use super::{dim_color, finite, non_negative};
 use crate::core::{IntoUiElement, Styled, UiStyle};
 use crate::motion::helpers::attach_local_opacity;
-use bevy::asset::Handle;
+use bevy::asset::{Assets, Handle};
 use bevy::color::Color;
 use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::component::Component;
@@ -13,12 +13,13 @@ use bevy::ecs::query::{Added, Changed, Or};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Commands, Local, Query, Res};
 use bevy::image::Image;
+use bevy::math::UVec2;
 use bevy::picking::Pickable;
 use bevy::text::{
     Font, FontSize, FontSource, FontVariationTag, FontVariations, TextColor, TextFont,
 };
-use bevy::ui::widget::{ImageNode, NodeImageMode, Text};
-use bevy::ui::{Node, Val};
+use bevy::ui::widget::{ImageMeasure, ImageNode, NodeImageMode, Text};
+use bevy::ui::{ComputedUiRenderTargetInfo, ContentSize, Node, NodeMeasure, Val};
 use std::collections::{HashMap, HashSet};
 
 /// Glyph used by [`UiIconRegistry::resolve`] when a name is not registered.
@@ -386,6 +387,8 @@ pub enum UiImageFit {
     #[default]
     Contain,
     /// Stretch to the node bounds, ignoring the aspect ratio (`BoxFit.fill`).
+    /// Layout still follows the image size like [`UiImageFit::Contain`]:
+    /// see [`UiImage::fill`].
     Fill,
 }
 
@@ -431,6 +434,16 @@ impl UiImage {
     }
 
     /// Stretches the texture to the node bounds (`BoxFit.fill`).
+    ///
+    /// Sizing follows Flutter's `Image`: with no explicit size the
+    /// node takes the image's natural size, with only a width or only
+    /// a height the other dimension follows the aspect ratio, and
+    /// with both dimensions set the texture distorts into exactly
+    /// that box. The natural-size measure comes from
+    /// [`sync_fill_image_content_size_system`] (registered by
+    /// [`UiFoundationPlugin`](crate::UiFoundationPlugin)); without
+    /// it a missing dimension collapses to zero, because Bevy
+    /// measures only [`NodeImageMode::Auto`].
     #[must_use]
     pub const fn fill(mut self) -> Self {
         self.fit = UiImageFit::Fill;
@@ -470,6 +483,19 @@ impl UiImage {
     }
 }
 
+/// Marks a fill-fitted [`UiImage`] entity and caches the texture
+/// size last installed as its intrinsic measure by
+/// [`sync_fill_image_content_size_system`].
+#[derive(Component, Debug, Clone, Default, PartialEq, Eq)]
+pub struct UiImageFillMarker {
+    /// Texture size behind the installed measure; zero while none is
+    /// installed (the image asset has not loaded yet).
+    pub(crate) texture_size: UVec2,
+    /// Render-target scale factor behind the installed measure, kept
+    /// as bits so the change check stays exact.
+    pub(crate) scale_factor_bits: u32,
+}
+
 impl Styled for UiImage {
     fn style_mut(&mut self) -> &mut UiStyle {
         &mut self.style
@@ -496,8 +522,71 @@ impl IntoUiElement for UiImage {
             image_node.image_mode = NodeImageMode::Stretch;
         }
         commands.entity(entity).insert(image_node);
+        if fit == UiImageFit::Fill {
+            commands.entity(entity).insert(UiImageFillMarker::default());
+        }
         attach_local_opacity(commands, entity, &style);
         entity
+    }
+}
+
+/// Installs the intrinsic image measure on fill-fitted [`UiImage`]
+/// nodes (those carrying [`UiImageFillMarker`]).
+///
+/// Bevy measures a texture only for [`NodeImageMode::Auto`] and
+/// clears the measure for every other mode, so a
+/// [`NodeImageMode::Stretch`] node without an explicit size would
+/// collapse to 0x0 even though Stretch is the paint `BoxFit.fill`
+/// needs. This system mirrors Bevy's `update_image_content_size_system`
+/// for marked nodes: the loaded texture size (scaled by the render
+/// target) becomes an [`ImageMeasure`], which keeps the aspect ratio
+/// when only one dimension is set and yields the natural size when
+/// neither is. An asset that has not loaded yet installs no measure,
+/// and a swapped handle replaces it. The measure is written only when
+/// the size or scale factor changed or Bevy cleared it. Register after
+/// `update_image_content_size_system` in `UiSystems::Content` so the
+/// clear Bevy performs for non-`Auto` modes on an image change
+/// cannot win the frame over the measure installed here;
+/// [`UiFoundationPlugin`](crate::UiFoundationPlugin) does so.
+pub fn sync_fill_image_content_size_system(
+    textures: Option<Res<Assets<Image>>>,
+    mut query: Query<(
+        &ImageNode,
+        &mut ContentSize,
+        &mut UiImageFillMarker,
+        &ComputedUiRenderTargetInfo,
+    )>,
+) {
+    for (image, mut content_size, mut marker, target) in &mut query {
+        let texture_size = textures
+            .as_deref()
+            .and_then(|assets| assets.get(&image.image))
+            .map(Image::size);
+        match texture_size {
+            Some(size) => {
+                let scale_factor = target.scale_factor();
+                // A change that is not our own is Bevy clearing the
+                // measure, which it does on every `ImageNode` change.
+                if content_size.is_changed()
+                    || size != marker.texture_size
+                    || scale_factor.to_bits() != marker.scale_factor_bits
+                {
+                    content_size.set(NodeMeasure::Image(ImageMeasure {
+                        size: size.as_vec2() * scale_factor,
+                        visual_box: image.visual_box,
+                    }));
+                    marker.texture_size = size;
+                    marker.scale_factor_bits = scale_factor.to_bits();
+                }
+            }
+            None => {
+                if marker.texture_size != UVec2::ZERO {
+                    content_size.clear();
+                    marker.texture_size = UVec2::ZERO;
+                    marker.scale_factor_bits = 0;
+                }
+            }
+        }
     }
 }
 

@@ -12,6 +12,14 @@
 //!     .add_systems(Update, (sync_ui_icons_system, propagate_opacity_system));
 //! ```
 //!
+//! [`UiImage::fill`](UiImage::fill) needs no manual registration
+//! either: the [`UiFoundationPlugin`](crate::UiFoundationPlugin)
+//! registers [`sync_fill_image_content_size_system`] in `PostUpdate`
+//! after Bevy's image sizing, which gives fill-fitted nodes the
+//! intrinsic measure Bevy only installs for `NodeImageMode::Auto`
+//! (without it, an unsized fill image collapses to 0x0). Hosts that
+//! skip the plugin register it the same way.
+//!
 //! [`UiTextLimits`] needs no manual registration: the
 //! [`UiFoundationPlugin`](crate::UiFoundationPlugin) registers
 //! [`apply_ui_text_limits_system`] in `PostUpdate` after Bevy's UI text
@@ -57,8 +65,8 @@ pub use default_text_style::{
     nearest_ui_default_text_style, sync_ui_text_style_system,
 };
 pub use icon::{
-    FALLBACK_GLYPH, UiIcon, UiIconGlyphOverride, UiIconMarker, UiIconRegistry, UiImage, UiImageFit,
-    sync_ui_icons_system,
+    FALLBACK_GLYPH, UiIcon, UiIconGlyphOverride, UiIconMarker, UiIconRegistry, UiImage,
+    UiImageFillMarker, UiImageFit, sync_fill_image_content_size_system, sync_ui_icons_system,
 };
 pub use opacity::{
     BaseBackgroundColor, BaseBorderColor, BaseBoxShadow, BaseImageColor, BaseOutlineColor,
