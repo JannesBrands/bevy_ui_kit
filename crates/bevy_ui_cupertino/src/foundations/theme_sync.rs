@@ -171,14 +171,10 @@ pub fn sync_cupertino_brightness_from_window_system(
         theme.platform_brightness = platform;
     }
 
-    if let Some(data) = media.as_deref_mut() {
+    // Read through the shared reference: `as_deref_mut` alone marks the
+    // resource as changed.
+    if let Some(data) = media.as_deref() {
         let converged = converged_flag(theme.high_contrast, data.high_contrast, *previous_contrast);
-        if theme.high_contrast != converged {
-            theme.high_contrast = converged;
-        }
-        if data.high_contrast != converged {
-            data.high_contrast = converged;
-        }
         *previous_contrast = (converged, converged);
 
         // Text-scale convergence (CUP-03, the MD3 media-query
@@ -216,11 +212,20 @@ pub fn sync_cupertino_brightness_from_window_system(
                 }
             }
         };
-        if data.text_scaler != winner_scaler {
-            data.text_scaler = winner_scaler.clone();
+        let media_write = data.high_contrast != converged || data.text_scaler != winner_scaler;
+        if theme.high_contrast != converged {
+            theme.high_contrast = converged;
         }
         if theme.effective_text_scale().to_bits() != winner_factor.to_bits() {
             theme.text_scale = winner_factor;
+        }
+        if media_write && let Some(data) = media.as_deref_mut() {
+            if data.high_contrast != converged {
+                data.high_contrast = converged;
+            }
+            if data.text_scaler != winner_scaler {
+                data.text_scaler = winner_scaler.clone();
+            }
         }
         *previous_text_scale = Some((winner_factor, winner_scaler));
     }

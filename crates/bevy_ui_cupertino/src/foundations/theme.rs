@@ -41,7 +41,7 @@
 
 use bevy::app::{App, Plugin, Update};
 use bevy::color::Color;
-use bevy::ecs::change_detection::{DetectChanges, Ref};
+use bevy::ecs::change_detection::{DetectChanges, DetectChangesMut, Ref};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -861,8 +861,7 @@ pub fn sync_cupertino_theme_colors_system(
     // inserted. The per-kind difference is only how the resolved
     // colour is compared/applied and constructed.
     macro_rules! sync_binding_loop {
-        ($query:ident, $target:ty, $apply:expr, $make:expr) => {{
-            let apply: fn(&mut $target, Color) = $apply;
+        ($query:ident, $target:ty, $make:expr) => {{
             let make: fn(Color) -> $target = $make;
             for (entity, binding, target) in &mut $query {
                 let binding_due = theme_changed
@@ -874,57 +873,19 @@ pub fn sync_cupertino_theme_colors_system(
                 }
                 let expected = resolve(entity, &binding.0);
                 if let Some(mut target) = target {
-                    apply(&mut target, expected);
+                    // A `&mut target` borrow would already mark the
+                    // component as changed.
+                    target.set_if_neq(make(expected));
                 } else {
                     commands.entity(entity).try_insert(make(expected));
                 }
             }
         }};
     }
-    sync_binding_loop!(
-        backgrounds,
-        BackgroundColor,
-        |slot, expected| {
-            if slot.0 != expected {
-                slot.0 = expected;
-            }
-        },
-        BackgroundColor
-    );
-    sync_binding_loop!(
-        borders,
-        BorderColor,
-        |slot, expected| {
-            if slot.top != expected
-                || slot.right != expected
-                || slot.bottom != expected
-                || slot.left != expected
-            {
-                *slot = BorderColor::all(expected);
-            }
-        },
-        BorderColor::all
-    );
-    sync_binding_loop!(
-        texts,
-        TextColor,
-        |slot, expected| {
-            if slot.0 != expected {
-                slot.0 = expected;
-            }
-        },
-        TextColor
-    );
-    sync_binding_loop!(
-        icons,
-        TextColor,
-        |slot, expected| {
-            if slot.0 != expected {
-                slot.0 = expected;
-            }
-        },
-        TextColor
-    );
+    sync_binding_loop!(backgrounds, BackgroundColor, BackgroundColor);
+    sync_binding_loop!(borders, BorderColor, BorderColor::all);
+    sync_binding_loop!(texts, TextColor, TextColor);
+    sync_binding_loop!(icons, TextColor, TextColor);
 }
 
 pub use super::focus_halo::{
@@ -1013,17 +974,22 @@ pub use super::theme_sync::{
 
 #[cfg(test)]
 mod tests {
-    use bevy::app::App;
+    use bevy::app::{App, Last};
     use bevy::color::Color;
+    use bevy::ecs::change_detection::DetectChanges;
     use bevy::ecs::entity::Entity;
     use bevy::ecs::hierarchy::ChildOf;
-    use bevy::ui::BackgroundColor;
+    use bevy::ecs::query::Changed;
+    use bevy::ecs::resource::Resource;
+    use bevy::ecs::system::{Query, Res, ResMut};
+    use bevy::text::TextColor;
+    use bevy::ui::{BackgroundColor, BorderColor};
     use bevy::window::{PrimaryWindow, Window, WindowTheme, WindowThemeChanged};
 
     use super::{
-        CupertinoBgColor, CupertinoIconThemeData, CupertinoTextColor, CupertinoTextDirection,
-        CupertinoTextScaler, CupertinoTextStyle, CupertinoTextThemeData, CupertinoThemeData,
-        CupertinoThemePlugin,
+        CupertinoBgColor, CupertinoBorderColor, CupertinoIconColor, CupertinoIconThemeData,
+        CupertinoTextColor, CupertinoTextDirection, CupertinoTextScaler, CupertinoTextStyle,
+        CupertinoTextThemeData, CupertinoThemeData, CupertinoThemePlugin,
     };
     use crate::foundations::colors::{
         CupertinoBrightness, CupertinoColors, CupertinoDynamicColor, CupertinoInterfaceLevel,
@@ -1048,6 +1014,47 @@ mod tests {
             .entity(entity)
             .get::<BackgroundColor>()
             .map(|background| background.0)
+    }
+
+    /// Per-frame change counts recorded by [`count_changes_probe`].
+    #[derive(Resource, Default)]
+    struct ChangeCounts {
+        frames: Vec<(bool, bool, usize, usize, usize)>,
+    }
+
+    /// Records, once per frame in `Last`, whether the theme/media
+    /// resources changed and how many bound colour components changed.
+    fn count_changes_probe(
+        theme: Res<CupertinoThemeData>,
+        media: Option<Res<bevy_ui_foundation::MediaQueryData>>,
+        backgrounds: Query<(), Changed<BackgroundColor>>,
+        texts: Query<(), Changed<TextColor>>,
+        borders: Query<(), Changed<BorderColor>>,
+        mut counts: ResMut<ChangeCounts>,
+    ) {
+        counts.frames.push((
+            theme.is_changed(),
+            media.as_ref().is_some_and(DetectChanges::is_changed),
+            backgrounds.iter().count(),
+            texts.iter().count(),
+            borders.iter().count(),
+        ));
+    }
+
+    fn install_change_probe(app: &mut App) {
+        app.init_resource::<ChangeCounts>()
+            .add_systems(Last, count_changes_probe);
+    }
+
+    fn clear_change_counts(app: &mut App) {
+        app.world_mut()
+            .resource_mut::<ChangeCounts>()
+            .frames
+            .clear();
+    }
+
+    fn change_frames(app: &App) -> Vec<(bool, bool, usize, usize, usize)> {
+        app.world().resource::<ChangeCounts>().frames.clone()
     }
 
     #[test]
@@ -2068,7 +2075,7 @@ mod tests {
         let text_inside = world
             .spawn((
                 CupertinoTextColor(probe),
-                bevy::text::TextColor(sentinel),
+                TextColor(sentinel),
                 ChildOf(scope_root),
             ))
             .id();
@@ -2085,9 +2092,7 @@ mod tests {
         assert_eq!(background_of(&app, nested), Some(Color::WHITE));
         assert_eq!(background_of(&app, outside), Some(Color::WHITE));
         assert_eq!(
-            app.world()
-                .get::<bevy::text::TextColor>(text_inside)
-                .map(|text| text.0),
+            app.world().get::<TextColor>(text_inside).map(|text| text.0),
             Some(Color::BLACK)
         );
         assert_eq!(background_of(&app, spawn_time_authored), Some(authored));
@@ -2447,5 +2452,158 @@ mod tests {
             assert_eq!(background_of(&app, *binding), Some(Color::BLACK));
         }
         assert_eq!(background_of(&app, beyond_bound), Some(Color::WHITE));
+    }
+
+    /// Issue #55: on idle frames after settling, neither the theme
+    /// resource nor any bound colour component may be marked changed.
+    /// The app mirrors the gallery composition (`CupertinoPlugin`
+    /// registers the reduced-motion bridge next to the theme plugin),
+    /// so an unconditional mutable borrow in that bridge — or in the
+    /// colour sync's apply path — shows up here as a nonzero count.
+    #[test]
+    fn idle_frames_do_not_mark_theme_or_bound_colours_changed() {
+        let mut app = App::new();
+        app.add_plugins((CupertinoThemePlugin, crate::CupertinoMotionSyncPlugin));
+        app.init_resource::<bevy_ui_foundation::UiMotionConfig>()
+            .insert_resource(bevy_ui_foundation::MediaQueryData::default());
+        install_change_probe(&mut app);
+
+        let probe = CupertinoDynamicColor::with_dark(Color::WHITE, Color::BLACK);
+        let constant = Color::srgb_u8(0x12, 0x34, 0x56);
+        let sentinel = Color::srgb_u8(0xAB, 0xCD, 0xEF);
+        let world = app.world_mut();
+        world.spawn((CupertinoBgColor(probe), BackgroundColor(sentinel)));
+        world.spawn((
+            CupertinoBgColor(CupertinoDynamicColor::new(constant)),
+            BackgroundColor(constant),
+        ));
+        // Binding without a target: inserted on the first pass, then idle.
+        world.spawn(CupertinoBgColor(probe));
+        world.spawn((CupertinoTextColor(probe), TextColor(sentinel)));
+        world.spawn((CupertinoBorderColor(probe), BorderColor::all(sentinel)));
+        world.spawn((CupertinoIconColor(probe), TextColor(sentinel)));
+        let scope_root = world
+            .spawn(CupertinoThemeScope::new(
+                CupertinoThemeData::default().with_brightness(CupertinoBrightness::Dark),
+            ))
+            .id();
+        world.spawn((
+            CupertinoBgColor(probe),
+            BackgroundColor(sentinel),
+            ChildOf(scope_root),
+        ));
+
+        // Settle: first-pass resolution/insertion/convergence writes.
+        for _ in 0..5 {
+            app.update();
+        }
+        clear_change_counts(&mut app);
+        for _ in 0..5 {
+            app.update();
+        }
+        assert_eq!(
+            change_frames(&app),
+            vec![(false, false, 0, 0, 0); 5],
+            "idle frames must not mark the theme, media query, or any \
+             bound BackgroundColor/TextColor/BorderColor as changed"
+        );
+    }
+
+    /// Issue #55, real-change arrival: a theme or binding change marks
+    /// only the colours whose resolved value actually differs, in the
+    /// same frame — a binding edit that resolves to the same colour
+    /// marks nothing, and the following dark switch lands at once.
+    #[test]
+    fn theme_and_binding_changes_mark_only_actually_changed_colours() {
+        let mut app = App::new();
+        app.add_plugins(CupertinoThemePlugin);
+        install_change_probe(&mut app);
+
+        let probe = CupertinoDynamicColor::with_dark(Color::WHITE, Color::BLACK);
+        let constant = Color::srgb_u8(0x12, 0x34, 0x56);
+        let sentinel = Color::srgb_u8(0xAB, 0xCD, 0xEF);
+        let dynamic_bg = app
+            .world_mut()
+            .spawn((CupertinoBgColor(probe), BackgroundColor(sentinel)))
+            .id();
+        let constant_bg = app
+            .world_mut()
+            .spawn((
+                CupertinoBgColor(CupertinoDynamicColor::new(constant)),
+                BackgroundColor(sentinel),
+            ))
+            .id();
+        let dynamic_text = app
+            .world_mut()
+            .spawn((CupertinoTextColor(probe), TextColor(sentinel)))
+            .id();
+        let constant_text = app
+            .world_mut()
+            .spawn((
+                CupertinoTextColor(CupertinoDynamicColor::new(constant)),
+                TextColor(sentinel),
+            ))
+            .id();
+
+        for _ in 0..3 {
+            app.update();
+        }
+        assert_eq!(background_of(&app, dynamic_bg), Some(Color::WHITE));
+        assert_eq!(background_of(&app, constant_bg), Some(constant));
+
+        // Binding edit that resolves identically under light: no writes.
+        let new_dark = Color::srgb_u8(0x01, 0x02, 0x03);
+        if let Some(mut binding) = app.world_mut().get_mut::<CupertinoBgColor>(dynamic_bg) {
+            binding.0.dark_color = new_dark;
+        }
+        clear_change_counts(&mut app);
+        app.update();
+        let frames = change_frames(&app);
+        assert_eq!(frames.len(), 1);
+        assert_eq!(
+            frames[0].2, 0,
+            "a binding edit resolving to the same colour must not mark \
+             BackgroundColor changed"
+        );
+        assert_eq!(background_of(&app, dynamic_bg), Some(Color::WHITE));
+
+        // Theme switch to dark: exactly the dynamic colours change,
+        // in this same frame; constant colours are untouched.
+        app.world_mut()
+            .resource_mut::<CupertinoThemeData>()
+            .brightness = Some(CupertinoBrightness::Dark);
+        clear_change_counts(&mut app);
+        app.update();
+        let frames = change_frames(&app);
+        assert_eq!(frames.len(), 1);
+        assert_eq!(
+            frames[0].2, 1,
+            "only the dynamic BackgroundColor may change on the theme switch"
+        );
+        assert_eq!(
+            frames[0].3, 1,
+            "only the dynamic TextColor may change on the theme switch"
+        );
+        assert_eq!(background_of(&app, dynamic_bg), Some(new_dark));
+        assert_eq!(background_of(&app, constant_bg), Some(constant));
+        assert_eq!(
+            app.world()
+                .entity(dynamic_text)
+                .get::<TextColor>()
+                .map(|c| c.0),
+            Some(Color::BLACK)
+        );
+        assert_eq!(
+            app.world()
+                .entity(constant_text)
+                .get::<TextColor>()
+                .map(|c| c.0),
+            Some(constant)
+        );
+
+        // Back to idle: the next frame is write-free again.
+        clear_change_counts(&mut app);
+        app.update();
+        assert_eq!(change_frames(&app), vec![(false, false, 0, 0, 0)]);
     }
 }
