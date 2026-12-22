@@ -276,8 +276,8 @@ fn data_table_sort_arrow_accrues_while_muted_and_jumps_on_resume() {
         "no transform/text-colour write while muted"
     );
 
-    // Resume jumps to the accrued EaseIn midpoint (≈0.99 rad, alpha
-    // dipped to one half through the rotation).
+    // Resume jumps to the accrued EaseIn midpoint (≈0.99 rad) at full
+    // alpha: rotation does not affect opacity.
     set_ticker(&mut app, table, true);
     tick(&mut app, Duration::ZERO);
     let (mid_angle, mid_color) = painted(&app, arrow);
@@ -288,8 +288,8 @@ fn data_table_sort_arrow_accrues_while_muted_and_jumps_on_resume() {
     let mid_alpha = mid_color.to_srgba().alpha;
     let start_alpha = start_color.to_srgba().alpha;
     assert!(
-        mid_alpha > start_alpha * 0.3 && mid_alpha < start_alpha * 0.7,
-        "the resume frame paints the accrued opacity dip, got {mid_alpha} from {start_alpha}"
+        (mid_alpha - start_alpha).abs() < 1e-3,
+        "the resume frame keeps full alpha through the rotation, got {mid_alpha} from {start_alpha}"
     );
 
     // Settle the rotation, then exercise the sortedness fade clock the
@@ -330,8 +330,8 @@ fn data_table_sort_arrow_accrues_while_muted_and_jumps_on_resume() {
         "the resumed fade-in is part-way through its 150 ms at 75 ms, got {gained_alpha}"
     );
     assert!(
-        lost_alpha > 0.0 && lost_alpha < 0.4,
-        "the resumed fade-out is part-way through its 150 ms at 75 ms, got {lost_alpha}"
+        (lost_alpha - 0.7756).abs() < 0.03,
+        "the resumed fade-out is fastOutSlowIn(0.5) at 75 ms, got {lost_alpha}"
     );
 }
 

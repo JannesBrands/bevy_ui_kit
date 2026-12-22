@@ -293,7 +293,7 @@ fn data_table_sort_arrow_appears_for_newly_sorted_column() {
 
     // 75 ms in: the new arrow is part-way through its fade-in
     // (`fastOutSlowIn(0.5) ≈ 0.78`) at the ascending angle, and the old
-    // arrow is fading out on the flipped curve.
+    // arrow is fading out through the same forward curve value.
     tick(&mut app, Duration::from_millis(75));
     let gained = arrow_transition(&app, 1);
     assert!(
@@ -308,8 +308,8 @@ fn data_table_sort_arrow_appears_for_newly_sorted_column() {
     );
     let lost = arrow_transition(&app, 0);
     assert!(
-        lost.opacity() > 0.0 && lost.opacity() < 0.4,
-        "previous arrow fades out on the flipped curve, got {}",
+        (lost.opacity() - 0.7756).abs() < 0.03,
+        "previous arrow fades out on the forward curve fastOutSlowIn(0.5), got {}",
         lost.opacity()
     );
 
@@ -398,7 +398,7 @@ fn sort_arrow_mid_flight_retarget_reverses_rotation() {
     );
 
     // Flip back before the turn completes: the retarget reverses towards
-    // the rotation's start offset (0), dipping opacity at its midpoint.
+    // the rotation's start offset (0) with opacity unaffected.
     activate(&mut app, heading_cell);
     tick(&mut app, Duration::from_millis(75));
     let retargeted = transition(&app);
@@ -408,8 +408,8 @@ fn sort_arrow_mid_flight_retarget_reverses_rotation() {
         retargeted.angle_radians()
     );
     assert!(
-        (retargeted.opacity() - 0.5).abs() < 0.15,
-        "opacity dips to one half at the reversed rotation midpoint, got {}",
+        (retargeted.opacity() - 1.0).abs() < 1e-3,
+        "opacity stays full at the reversed rotation midpoint, got {}",
         retargeted.opacity()
     );
 
@@ -472,14 +472,14 @@ fn sort_arrow_fade_retarget_uses_proportional_duration() {
             .expect("sort arrow transition")
     };
 
-    // Move the sort to Calories: column 0 fades out on the flipped curve.
+    // Move the sort to Calories: column 0 fades out on the forward curve.
     let calories_heading = heading_cell(&app, 1);
     activate(&mut app, calories_heading);
     tick(&mut app, Duration::from_millis(75));
     let fading_out = arrow_transition(&app, 0).opacity();
     assert!(
-        fading_out > 0.0 && fading_out < 0.4,
-        "half-way through the reverse fade, got {fading_out}"
+        (fading_out - 0.7756).abs() < 0.03,
+        "half-way through the fade-out is fastOutSlowIn(0.5), got {fading_out}"
     );
 
     // Re-gain the sort on column 0 mid-fade, then let the proportional
@@ -502,6 +502,159 @@ fn sort_arrow_fade_retarget_uses_proportional_duration() {
     assert!(
         arrow_transition(&app, 1).opacity().abs() < 1e-3,
         "the other column's fade settles hidden on the same clock"
+    );
+}
+
+/// Flipping direction on the sorted column must not fade the arrow:
+/// Flutter drives opacity only from the sortedness controller
+/// (`_opacityAnimation`, `data_table.dart:1361-1364`), while rotation
+/// runs on a separate controller (`data_table.dart:1366-1369`), so at
+/// the 75 ms rotation midpoint the arrow stays fully opaque in both
+/// the transition getter and the painted `TextColor` alpha.
+#[test]
+fn sort_arrow_keeps_full_opacity_halfway_through_direction_flip() {
+    let mut app = test_app_containment(Duration::ZERO);
+    let table = spawn_ui(&mut app, |parent, theme| {
+        Md3DataTable::new()
+            .column("Dish")
+            .numeric_column("Calories")
+            .row(["Yoghurt", "159"])
+            .row(["Cupcake", "305"])
+            .sort(0, true)
+            .spawn(parent, theme)
+    });
+    tick(&mut app, Duration::ZERO);
+
+    let heading_cell = subtree(&app, table)
+        .into_iter()
+        .find(|entity| {
+            app.world()
+                .get::<Md3DataTableCell>(*entity)
+                .is_some_and(|cell| cell.row.is_none() && cell.column == 0)
+        })
+        .expect("Dish heading cell");
+    let arrow = subtree(&app, table)
+        .into_iter()
+        .find(|entity| {
+            app.world()
+                .get::<Md3DataTableSortArrow>(*entity)
+                .is_some_and(|arrow| arrow.column == 0)
+        })
+        .expect("sort arrow");
+    let transition = |app: &App| {
+        *app.world()
+            .get::<Md3DataTableSortArrowTransition>(arrow)
+            .expect("sort arrow transition")
+    };
+    let painted_alpha = |app: &App| {
+        app.world()
+            .get::<bevy::text::TextColor>(arrow)
+            .expect("arrow text colour")
+            .0
+            .alpha()
+    };
+    let settled_alpha = painted_alpha(&app);
+    assert!(
+        (transition(&app).opacity() - 1.0).abs() < 1e-3,
+        "settled sorted arrow is fully opaque"
+    );
+
+    // Activate the same heading again: direction flips, rotation starts.
+    activate(&mut app, heading_cell);
+    tick(&mut app, Duration::from_millis(75));
+    let mid = transition(&app);
+    assert!(
+        (mid.progress() - 0.5).abs() < 1e-3,
+        "halfway through the 150 ms rotation, got {}",
+        mid.progress()
+    );
+    assert!(
+        (mid.angle_radians() - 0.9907).abs() < 0.01,
+        "easeIn midpoint angle, got {}",
+        mid.angle_radians()
+    );
+    assert!(
+        (mid.opacity() - 1.0).abs() < 1e-3,
+        "opacity stays full while rotating, got {}",
+        mid.opacity()
+    );
+    assert!(
+        (painted_alpha(&app) - settled_alpha).abs() < 1e-3,
+        "painted alpha stays full while rotating, got {} from {settled_alpha}",
+        painted_alpha(&app)
+    );
+
+    tick(&mut app, Duration::from_millis(75));
+    assert!(
+        (transition(&app).opacity() - 1.0).abs() < 1e-3,
+        "settled descending arrow is fully opaque"
+    );
+}
+
+/// The sortedness fade-out must use the forward `fastOutSlowIn` curve,
+/// like Flutter's `CurvedAnimation` without a `reverseCurve`
+/// (`data_table.dart:1361-1364` always applies `curve` to the
+/// controller value). A quarter of the way through the 150 ms fade-out
+/// the controller sits at 0.75, so opacity is `fastOutSlowIn(0.75) ≈
+/// 0.96` — the flipped curve would give `1 - fastOutSlowIn(0.25) ≈
+/// 0.76` instead.
+#[test]
+fn sort_arrow_fade_out_uses_forward_curve_at_quarter_point() {
+    let mut app = test_app_containment(Duration::ZERO);
+    let table = spawn_ui(&mut app, |parent, theme| {
+        Md3DataTable::new()
+            .column("Dish")
+            .numeric_column("Calories")
+            .row(["Yoghurt", "159"])
+            .row(["Cupcake", "305"])
+            .sort(0, true)
+            .spawn(parent, theme)
+    });
+    tick(&mut app, Duration::ZERO);
+
+    let arrow_transition = |app: &App, column: usize| {
+        let arrow = subtree(app, table)
+            .into_iter()
+            .find(|entity| {
+                app.world()
+                    .get::<Md3DataTableSortArrow>(*entity)
+                    .is_some_and(|arrow| arrow.column == column)
+            })
+            .expect("sort arrow");
+        *app.world()
+            .get::<Md3DataTableSortArrowTransition>(arrow)
+            .expect("sort arrow transition")
+    };
+    let calories_heading = subtree(&app, table)
+        .into_iter()
+        .find(|entity| {
+            app.world()
+                .get::<Md3DataTableCell>(*entity)
+                .is_some_and(|cell| cell.row.is_none() && cell.column == 1)
+        })
+        .expect("Calories heading cell");
+
+    activate(&mut app, calories_heading);
+    tick(&mut app, Duration::from_micros(37_500));
+    let lost = arrow_transition(&app, 0).opacity();
+    assert!(
+        (lost - 0.9594).abs() < 0.03,
+        "fade-out at a quarter point is fastOutSlowIn(0.75), got {lost}"
+    );
+    let gained = arrow_transition(&app, 1).opacity();
+    assert!(
+        (gained - 0.2366).abs() < 0.03,
+        "fade-in at a quarter point is fastOutSlowIn(0.25), got {gained}"
+    );
+
+    tick(&mut app, Duration::from_micros(112_500));
+    assert!(
+        arrow_transition(&app, 0).opacity().abs() < 1e-3,
+        "previous arrow hidden after 150 ms"
+    );
+    assert!(
+        (arrow_transition(&app, 1).opacity() - 1.0).abs() < 1e-3,
+        "new arrow fully visible after 150 ms"
     );
 }
 
