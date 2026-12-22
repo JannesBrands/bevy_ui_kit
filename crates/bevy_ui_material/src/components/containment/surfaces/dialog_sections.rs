@@ -35,9 +35,9 @@ use crate::foundations::theme::Md3Theme;
 use crate::foundations::typography::TypeScaleToken;
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::picking::Pickable;
-use bevy::text::{FontSize, TextColor, TextFont};
+use bevy::text::{FontSize, Justify, TextColor, TextFont, TextLayout};
 use bevy::ui::widget::Text;
-use bevy::ui::{AlignItems, FlexDirection, Node, Val};
+use bevy::ui::{AlignItems, FlexDirection, JustifyContent, Node, Val};
 
 /// Dialog horizontal padding at text scale 1.0 (the `_scalePadding` base).
 const SECTION_PADDING_DP: f32 = 24.0;
@@ -267,6 +267,7 @@ pub(crate) fn spawn_dialog_header_sections(
     title: Option<String>,
     paddings: Md3DialogSectionPaddings,
 ) {
+    let has_icon = icon.is_some();
     if let Some(icon) = icon {
         // Flutter M3 icon section: `secondary` glyph at the default 24 dp
         // icon size, centred above the title (`dialog.dart` defaults).
@@ -305,21 +306,38 @@ pub(crate) fn spawn_dialog_header_sections(
             });
     }
     if let Some(title) = title {
+        // Flutter centres the title only when an icon sits above it
+        // (`textAlign: icon == null ? TextAlign.start : TextAlign.center`,
+        // `dialog.dart:843-846`); the wrapper spans the dialog width so the
+        // alignment actually has room to act.
         let padding = paddings.title.unwrap_or_default();
         parent
             .spawn(Node {
                 padding: insets_to_rect(padding),
                 flex_shrink: 0.0,
+                justify_content: if has_icon {
+                    JustifyContent::Center
+                } else {
+                    JustifyContent::FlexStart
+                },
                 ..Node::default()
             })
             .with_children(|child| {
-                spawn_text(
+                let text = spawn_text(
                     child,
                     theme,
                     title,
                     SemanticToken::OnSurface,
                     TypeScaleToken::HeadlineSmall,
                 );
+                if has_icon {
+                    // Centre every line of a wrapped title, not only the
+                    // text block (`TextAlign.center`).
+                    child
+                        .commands()
+                        .entity(text)
+                        .insert(TextLayout::justify(Justify::Center));
+                }
             });
     }
 }

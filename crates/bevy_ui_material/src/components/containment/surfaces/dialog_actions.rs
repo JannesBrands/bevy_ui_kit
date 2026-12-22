@@ -15,7 +15,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
 use bevy::ecs::system::Commands;
 use bevy::prelude::EntityEvent;
-use bevy::ui::{FlexDirection, Node, Val};
+use bevy::ui::{AlignItems, FlexDirection, Node, Val};
 use bevy_ui_foundation::{
     MainAxisAlignment, OverflowBarAlignment, OverflowBarNode, TextDirection, VerticalDirection,
 };
@@ -205,13 +205,14 @@ pub(crate) fn spawn_dialog_actions(
         LayoutDirection::Rtl => TextDirection::Rtl,
         LayoutDirection::Ltr => TextDirection::Ltr,
     };
+    let alignment = config.alignment.unwrap_or(MainAxisAlignment::End);
     let row = commands
         .spawn((
             OverflowBarNode {
                 // Flutter `OverflowBar` wiring (`dialog.dart:891-895`):
                 // every slot falls back to its M3 default when unset.
                 spacing: config.spacing_dp(),
-                alignment: Some(config.alignment.unwrap_or(MainAxisAlignment::End)),
+                alignment: Some(alignment),
                 overflow_spacing: config.overflow_spacing_dp(),
                 overflow_alignment: config
                     .overflow_alignment
@@ -222,7 +223,19 @@ pub(crate) fn spawn_dialog_actions(
                 width_is_runtime_fill: false,
             },
             Node {
-                flex_direction: FlexDirection::Row,
+                // The runtime `OverflowBar` system only rewrites the node
+                // when the bar flips between row and column, so the spawn
+                // has to carry the initial horizontal layout itself:
+                // resolved main-axis alignment, centred cross axis, and the
+                // RTL row direction (`apply_horizontal`).
+                flex_direction: if text_direction == TextDirection::Rtl {
+                    FlexDirection::RowReverse
+                } else {
+                    FlexDirection::Row
+                },
+                justify_content: alignment.justify_content(),
+                align_items: AlignItems::Center,
+                column_gap: Val::Px(config.spacing_dp()),
                 width: Val::Auto,
                 padding: insets_to_rect(padding),
                 // WP-21-1/D3: the actions row is intrinsic in Flutter's
