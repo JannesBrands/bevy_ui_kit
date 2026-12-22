@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `clear`, `visibility_off`, and `navigate_before` previously rendered as a
   bullet in chips, menus, lists, and text fields while buttons drew them
   correctly).
+- Disabled checkboxes, switches, and radio buttons repaint on theme changes
+  like enabled ones instead of keeping the previous scheme's fixed colours.
 - `Md3Tooltip` surfaces paint in the tooltip z-layer above page content,
   stay visible while moving from the trigger onto rich action links, ignore
   unrelated page-ancestor hover, and dismiss on a second tap in `Tap` mode.

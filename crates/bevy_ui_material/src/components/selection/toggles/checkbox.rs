@@ -23,12 +23,13 @@ use crate::foundations::state_property::{
 };
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeTextColor};
 use bevy::color::Color;
+use bevy::ecs::change_detection::{DetectChanges, Ref};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
-use bevy::ecs::query::{Changed, Has, Or, With};
-use bevy::ecs::system::{Commands, Query, Res, SystemParam};
+use bevy::ecs::query::{Has, With};
+use bevy::ecs::system::{Commands, Local, Query, Res, SystemParam};
 use bevy::picking::Pickable;
 use bevy::prelude::{Text, TextColor};
 use bevy::text::{FontSize, TextFont, TextLayout};
@@ -1033,18 +1034,32 @@ pub(super) fn on_checkbox_value_changed(
 )]
 pub(crate) fn sync_checkbox_state_system(
     mut visuals: CheckboxVisuals,
-    changed: Query<
-        (Entity, &Md3CheckboxState),
-        Or<(Changed<Md3CheckboxState>, Changed<Md3InteractionState>)>,
-    >,
+    changed: Query<(
+        Entity,
+        Ref<Md3CheckboxState>,
+        Option<Ref<Md3InteractionState>>,
+    )>,
     mut syncs: Query<&mut ControlledSync<Option<bool>>>,
     theme: Option<Res<Md3Theme>>,
+    mut theme_tracker: Local<Option<Md3Theme>>,
     mut commands: Commands,
 ) {
+    // A disabled repaint writes fixed colours and drops the theme
+    // bindings, so a theme change must repaint it too (issue #29); the
+    // chip sync tracks the theme the same way.
+    let theme_dirty = crate::foundations::theme_scope::track_global_theme_change(
+        theme.as_deref(),
+        &mut theme_tracker,
+    );
     let scheme = theme.as_deref().map(Md3Theme::color_scheme);
     let pending: Vec<(Entity, Md3CheckboxValue, bool, bool)> = changed
         .iter()
-        .map(|(entity, state)| (entity, state.value, state.error, state.disabled))
+        .filter(|(_, state, interaction)| {
+            theme_dirty
+                || state.is_changed()
+                || interaction.as_ref().is_some_and(DetectChanges::is_changed)
+        })
+        .map(|(entity, state, _)| (entity, state.value, state.error, state.disabled))
         .collect();
     for (entity, value, error, disabled) in pending {
         // Own-side write: after the repaint below mirrors the projection
