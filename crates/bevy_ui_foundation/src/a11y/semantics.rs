@@ -65,10 +65,7 @@ use bevy_a11y::{AccessibilityNode, AccessibilityRequested};
 /// hook; a `Button`'s required node is re-inserted by Bevy and belongs
 /// to the button again).
 #[derive(Component, Debug, Clone, PartialEq)]
-#[component(
-    on_remove = remove_accessibility_node,
-    on_despawn = remove_accessibility_node
-)]
+#[component(on_remove = remove_accessibility_node)]
 #[allow(
     clippy::struct_excessive_bools,
     reason = "disabled/selected/slider/text_field/container/explicit_child_nodes/exclude_semantics/block_user_actions are independent AccessKit/Flutter flags mirroring SemanticsProperties state; grouping them into enums would break direct field assignment downstream"
@@ -371,15 +368,20 @@ impl Default for SemanticsProperties {
 }
 
 /// Removes the foundation-owned `AccessibilityNode` when the
-/// properties go away (`on_remove`/`on_despawn` hook, WP-16/SEM-04):
-/// without it a stale node outlived its properties forever. On
-/// entities whose node is Bevy-required (a widgets `Button`), Bevy
-/// re-inserts its own node right after, which is the correct owner.
+/// properties go away (`on_remove` hook, WP-16/SEM-04): without it a
+/// stale node outlived its properties forever. On entities whose node
+/// is Bevy-required (a widgets `Button`), Bevy re-inserts its own node
+/// right after, which is the correct owner.
+///
+/// `on_remove` also runs during a despawn, so no `on_despawn` hook is
+/// needed (running both queued the same removal twice). The removal is
+/// silent because by the time the queued command applies the entity may
+/// already be despawned.
 fn remove_accessibility_node(mut world: DeferredWorld, context: HookContext) {
     world
         .commands()
         .entity(context.entity)
-        .remove::<AccessibilityNode>();
+        .try_remove::<AccessibilityNode>();
 }
 
 /// Reserved `CustomAction` id of the long-press preset.

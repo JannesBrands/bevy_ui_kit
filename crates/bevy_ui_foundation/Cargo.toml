@@ -74,6 +74,9 @@ serde = { workspace = true, optional = true }
 
 [dev-dependencies]
 bevy_ui_foundation = { path = ".", features = ["test-support"] }
+# Captures the `log::warn` a failing queued command emits, so the
+# semantics lifecycle tests can assert that despawning logs nothing.
+log = "0.4"
 proptest = { workspace = true }
 # WGSL validation test for the embedded clip-corner shader. Version 30 is
 # already in the lockfile transitively via wgpu (same major); the
