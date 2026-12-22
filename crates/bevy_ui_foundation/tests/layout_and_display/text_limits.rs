@@ -777,6 +777,62 @@ fn nested_spans_shape_like_the_flat_equivalent() {
 }
 
 #[test]
+fn height_cropped_no_wrap_text_still_ellipsizes() {
+    // A fixed-height parent lets Parley shape only the lines that fit;
+    // the shaped line then ends before the original text does even
+    // though its advance fits the width. That is still an overflow:
+    // the rest exists but cannot paint, so one-line ellipsis limits
+    // must truncate the visible line instead of leaving the full string.
+    let (mut app, font) = font_test_app();
+    let original = "A very long title that cannot possibly fit into a narrow bar";
+    let parent = app
+        .world_mut()
+        .spawn(Node {
+            width: Val::Px(120.0),
+            height: Val::Px(24.0),
+            ..Default::default()
+        })
+        .id();
+    let entity = {
+        let mut commands = app.world_mut().commands();
+        let spawned = UiText::new(original)
+            .font(font)
+            .size(16.0)
+            .no_wrap()
+            .max_lines(1)
+            .overflow(UiTextOverflow::Ellipsis)
+            .spawn_into(&mut commands, Some(parent));
+        drop(commands);
+        app.world_mut().flush();
+        spawned
+    };
+    // The app bar's title is a flex child that resolves to a bounded
+    // width and one line of height; pin the same bounds here.
+    constrain_width(&mut app, entity, 120.0);
+    app.world_mut()
+        .entity_mut(entity)
+        .get_mut::<Node>()
+        .expect("text node")
+        .max_height = Val::Px(24.0);
+    for _ in 0..8 {
+        app.update();
+    }
+    let text = text_content(&app, entity).expect("text component");
+    assert!(
+        text.ends_with('\u{2026}'),
+        "height-cropped no-wrap text must ellipsize, got {text:?}"
+    );
+    assert!(
+        text.len() < original.len(),
+        "truncated text must be shorter than the original: {text:?}"
+    );
+    assert!(
+        shaped_line_count(&app, entity) <= 1,
+        "truncated text must stay on one shaped line"
+    );
+}
+
+#[test]
 fn unbounded_text_width_basis_is_parent_sized_longest_word_pinned() {
     // T09 pin (WP-10 decision): Flutter's default
     // `textWidthBasis.parent` (`widgets/text.dart:70,703-704`)
