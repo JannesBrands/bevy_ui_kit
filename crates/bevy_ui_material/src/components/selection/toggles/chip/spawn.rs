@@ -47,6 +47,7 @@ use bevy::ui::{
     JustifyContent, Node, UiRect, UiTransform, Val,
 };
 use bevy::ui_widgets::Button as UiWidgetButton;
+use bevy_ui_foundation::{UiTextLimits, UiTextOverflow};
 
 impl Md3Chip {
     /// Spawns the chip as a child of `parent`.
@@ -243,6 +244,11 @@ impl Md3Chip {
                     height: Val::Px(root_height_dp),
                     min_height: Val::Px(root_height_dp),
                     min_width: Val::Px(tap_footprint),
+                    max_width: Val::Percent(100.0),
+                    // Issue #11: in a narrower-than-label parent the chip
+                    // shrinks (down to the tap-target floor) so the label
+                    // can truncate instead of overflowing the parent.
+                    flex_shrink: 1.0,
                     align_items: AlignItems::Center,
                     justify_content: JustifyContent::Center,
                     ..Node::default()
@@ -362,6 +368,12 @@ impl Md3Chip {
                     column_gap: Val::Px(label_padding),
                     justify_content: JustifyContent::Center,
                     align_items: AlignItems::Center,
+                    // Issue #11: the paint surface shrinks with the root
+                    // so the label's ellipsis truncation can engage in a
+                    // narrow parent.
+                    flex_shrink: 1.0,
+                    min_width: Val::Px(0.0),
+                    max_width: Val::Percent(100.0),
                     ..Node::default()
                 },
                 BackgroundColor(background_color),
@@ -605,8 +617,15 @@ impl Md3Chip {
                 },
                 TextColor(content_color),
                 // Chip labels never wrap (`chip.dart:1445-1451` maxLines 1,
-                // softWrap false) and shrink to the available width.
+                // softWrap false) and shrink to the available width; the
+                // limits record ends an over-wide label in an ellipsis
+                // inside the chip instead of painting past its edge
+                // (issue #11).
                 TextLayout::no_wrap(),
+                UiTextLimits {
+                    max_lines: Some(1),
+                    overflow: UiTextOverflow::Ellipsis,
+                },
                 Node {
                     flex_shrink: 1.0,
                     min_width: Val::Px(0.0),
