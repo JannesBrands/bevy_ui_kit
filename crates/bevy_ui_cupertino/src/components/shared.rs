@@ -728,27 +728,27 @@ pub(crate) fn sync_text_style_decorations(
     line_height: LineHeight,
 ) {
     let mut styled = commands.entity(entity);
-    styled.insert(line_height);
+    styled.try_insert(line_height);
     if style.decoration.is_underline() {
-        styled.insert(Underline);
+        styled.try_insert(Underline);
     } else {
-        styled.remove::<Underline>();
+        styled.try_remove::<Underline>();
     }
     if style.decoration.is_strikethrough() {
-        styled.insert(Strikethrough);
+        styled.try_insert(Strikethrough);
     } else {
-        styled.remove::<Strikethrough>();
+        styled.try_remove::<Strikethrough>();
     }
     if let Some(color) = style.resolved_decoration_color(theme) {
-        styled.insert((UnderlineColor(color), StrikethroughColor(color)));
+        styled.try_insert((UnderlineColor(color), StrikethroughColor(color)));
     } else {
-        styled.remove::<UnderlineColor>();
-        styled.remove::<StrikethroughColor>();
+        styled.try_remove::<UnderlineColor>();
+        styled.try_remove::<StrikethroughColor>();
     }
     if let Some(background) = style.resolved_background_color(theme) {
-        styled.insert(TextBackgroundColor(background));
+        styled.try_insert(TextBackgroundColor(background));
     } else {
-        styled.remove::<TextBackgroundColor>();
+        styled.try_remove::<TextBackgroundColor>();
     }
 }
 

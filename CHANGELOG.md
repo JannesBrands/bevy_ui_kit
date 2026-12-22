@@ -45,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   correctly).
 - Disabled checkboxes, switches, and radio buttons repaint on theme changes
   like enabled ones instead of keeping the previous scheme's fixed colours.
+- Despawning a Cupertino widget while a theme refresh is queued no longer
+  panics the app: the button, nav bar, tab bar, and context menu refresh
+  systems queue their background/foreground and text-style component writes
+  with the fallible `try_insert`/`try_remove` variants.
 - `Md3Tooltip` surfaces paint in the tooltip z-layer above page content,
   stay visible while moving from the trigger onto rich action links, ignore
   unrelated page-ancestor hover, and dismiss on a second tap in `Tap` mode.

@@ -13,6 +13,8 @@ use bevy::app::App;
 use bevy::asset::Handle;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
+use bevy::ecs::schedule::{IntoScheduleConfigs, Schedule};
+use bevy::ecs::system::Commands;
 use bevy::text::{
     Font, FontSize, FontSource, FontVariationTag, FontVariations, LineHeight, Strikethrough,
     TextFont, Underline,
@@ -20,10 +22,10 @@ use bevy::text::{
 use bevy::ui::Node;
 
 use bevy_ui_cupertino::components::actions::{
-    CupertinoButton, CupertinoButtonLabel, CupertinoButtonSize,
+    CupertinoButton, CupertinoButtonLabel, CupertinoButtonSize, step_cupertino_button_fades_system,
 };
 use bevy_ui_cupertino::foundation::{MediaQueryData, TextScaler};
-use bevy_ui_cupertino::foundations::colors::CupertinoThemeScope;
+use bevy_ui_cupertino::foundations::colors::{CupertinoColors, CupertinoThemeScope};
 use bevy_ui_cupertino::foundations::icon_theme::CupertinoIconThemeData;
 use bevy_ui_cupertino::foundations::icons::{CupertinoIcon, CupertinoIconGlyph};
 use bevy_ui_cupertino::foundations::text_scaler::CupertinoTextScaler;
@@ -481,4 +483,35 @@ fn theme_scope_snapshot_governs_button_text_and_icon_theme() {
         17.0 * 1.2,
         "removal restores the 1.2 icon ratio"
     );
+}
+
+#[test]
+fn despawning_button_during_theme_refresh_does_not_panic() {
+    // Regression: on a theme change the button refresh queued
+    // `insert`/`remove` commands on the button entity. When a host
+    // despawned the button in the same frame, those commands ran against a
+    // dead entity and panicked under Bevy's default error handler. The
+    // schedule below queues the despawn ahead of the button system and
+    // applies both buffers in one sync point (`chain_ignore_deferred`), so
+    // the despawn is applied first and the refresh targets a dead entity.
+    let mut app = actions_test_app();
+    let parent = root(&mut app);
+    let filled = spawn_button(&mut app, parent, CupertinoButton::filled("Doomed"));
+    app.update();
+
+    app.world_mut()
+        .resource_mut::<CupertinoThemeData>()
+        .primary_color = CupertinoColors::SYSTEM_RED;
+
+    let mut schedule = Schedule::default();
+    schedule.add_systems(
+        (
+            move |mut commands: Commands| commands.entity(filled).despawn(),
+            step_cupertino_button_fades_system,
+        )
+            .chain_ignore_deferred(),
+    );
+    schedule.run(app.world_mut());
+
+    assert!(app.world().get_entity(filled).is_err(), "button despawned");
 }

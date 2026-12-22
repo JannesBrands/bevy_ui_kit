@@ -160,7 +160,7 @@ pub fn sync_cupertino_button_fonts_system(
                     match spacing.as_deref_mut() {
                         Some(spacing_mut) => *spacing_mut = tracking,
                         None => {
-                            commands.entity(entity).insert(tracking);
+                            commands.entity(entity).try_insert(tracking);
                         }
                     }
                     // The button foreground is always derived from

@@ -456,13 +456,13 @@ pub fn step_cupertino_button_fades_system(
                     let resolved = scoped_snapshot.resolved_color(&background);
                     commands
                         .entity(entity)
-                        .insert((CupertinoBgColor(background), BackgroundColor(resolved)));
+                        .try_insert((CupertinoBgColor(background), BackgroundColor(resolved)));
                 }
                 None if bg_binding.is_some() => {
                     commands
                         .entity(entity)
-                        .remove::<CupertinoBgColor>()
-                        .insert(BackgroundColor(Color::NONE));
+                        .try_remove::<CupertinoBgColor>()
+                        .try_insert(BackgroundColor(Color::NONE));
                 }
                 None => {}
             }
@@ -895,7 +895,7 @@ pub fn step_cupertino_context_menu_system(
                     match spacing.as_deref_mut() {
                         Some(spacing_mut) => *spacing_mut = tracking,
                         None => {
-                            commands.entity(entity).insert(tracking);
+                            commands.entity(entity).try_insert(tracking);
                         }
                     }
                     if let (Some(binding_color), Some(color)) =
@@ -927,7 +927,7 @@ pub fn step_cupertino_context_menu_system(
                         match spacing.as_deref_mut() {
                             Some(spacing_mut) => *spacing_mut = tracking,
                             None => {
-                                commands.entity(entity).insert(tracking);
+                                commands.entity(entity).try_insert(tracking);
                             }
                         }
                     }
