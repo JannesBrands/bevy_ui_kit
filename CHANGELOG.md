@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Unselected chips no longer reserve layout space for an invisible
+  checkmark; the checkmark slot now stays hidden unless the chip is
+  selected or its reverse transition is still running.
+- Chip labels truncate with an ellipsis inside a narrow parent: the
+  label carries one-line `UiTextLimits` and the chip root/paint shrink
+  (down to the tap-target floor) instead of overflowing.
 - `Md3Tooltip` surfaces paint in the tooltip z-layer above page content,
   stay visible while moving from the trigger onto rich action links, ignore
   unrelated page-ancestor hover, and dismiss on a second tap in `Tap` mode.

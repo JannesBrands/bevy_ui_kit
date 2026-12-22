@@ -17,7 +17,7 @@ use bevy::ecs::observer::On;
 use std::time::Duration;
 
 use bevy::color::Alpha as _;
-use bevy::prelude::{Node, Text};
+use bevy::prelude::{Entity, Node, Text};
 
 use bevy::ui::{BackgroundColor, Display, InteractionDisabled, Pressed, UiTransform, Val};
 
@@ -864,4 +864,155 @@ fn chip_tooltip_attaches_to_root() {
     app.update();
 
     assert!(app.world().get::<Md3TooltipState>(chip).is_some());
+}
+
+/// Issue #7: an unselected chip must not reserve layout space for its
+/// checkmark. The state sync used to force the checkmark node to
+/// `Display::Flex` with the glyph mounted; with no transition running
+/// nothing hid it again, so the label sat right of centre — and a later
+/// theme change re-triggered the same wrong sync.
+#[test]
+fn unselected_chip_checkmark_stays_hidden_after_sync_and_theme_change() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Documents", Md3ChipKind::Filter)
+            .checkmark()
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let paint = children_of(&app, chip)[0];
+    let checkmark = children_of(&app, paint)[0];
+
+    for _ in 0..3 {
+        tick(&mut app, Duration::from_millis(50));
+    }
+    assert_eq!(
+        app.world()
+            .get::<Node>(checkmark)
+            .expect("checkmark node")
+            .display,
+        Display::None,
+        "unselected chip checkmark node must stay hidden after sync"
+    );
+    assert_eq!(
+        app.world().get::<Text>(checkmark).expect("checkmark").0,
+        "",
+        "unselected chip checkmark glyph must stay unmounted"
+    );
+
+    // A theme change replays the sync; it must not resurrect the slot.
+    app.world_mut()
+        .resource_mut::<bevy_ui_material::Md3Theme>()
+        .system_is_dark = true;
+    for _ in 0..3 {
+        tick(&mut app, Duration::from_millis(50));
+    }
+    assert_eq!(
+        app.world()
+            .get::<Node>(checkmark)
+            .expect("checkmark node")
+            .display,
+        Display::None,
+        "theme change must not resurrect the unselected checkmark slot"
+    );
+    assert_eq!(
+        app.world().get::<Text>(checkmark).expect("checkmark").0,
+        "",
+        "theme change must not remount the checkmark glyph"
+    );
+}
+
+/// Issue #11: a chip label that cannot fit must end in an ellipsis
+/// inside the chip instead of running past its edge.
+#[test]
+fn chip_label_truncates_with_ellipsis_in_narrow_parent() {
+    use bevy::ui::ComputedNode;
+    use bevy_ui_foundation::{UiTextLimits, UiTextOverflow};
+
+    let mut app = super::common::test_app_with_ui();
+    // Install the bundled font synchronously (as the sample runtime does):
+    // without a loaded font the label never shapes and measures zero.
+    {
+        use bevy::asset::AssetId;
+        use bevy::text::Font;
+        let bytes = include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec();
+        let _ = app
+            .world_mut()
+            .resource_mut::<bevy::asset::Assets<Font>>()
+            .insert(AssetId::default(), Font::from_bytes(bytes.clone()));
+        let inter = app
+            .world_mut()
+            .resource_mut::<bevy::asset::Assets<Font>>()
+            .add(Font::from_bytes(bytes));
+        app.world_mut()
+            .insert_resource(bevy_ui_material::Md3TextFontOverride::new(inter));
+    }
+    app.update();
+    let theme = current_theme(&app);
+    let parent = app
+        .world_mut()
+        .spawn(Node {
+            width: Val::Px(120.0),
+            height: Val::Px(48.0),
+            flex_direction: bevy::prelude::FlexDirection::Row,
+            ..Default::default()
+        })
+        .id();
+    let chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new(
+            "A very long label that cannot possibly fit into a narrow chip",
+            Md3ChipKind::Filter,
+        )
+        .checkmark()
+        .spawn(&mut commands, parent, &theme)
+    };
+    app.world_mut().flush();
+    for _ in 0..6 {
+        app.update();
+    }
+
+    let label = {
+        let world = app.world_mut();
+        let mut query = world.query::<(Entity, &Text)>();
+        query
+            .iter(world)
+            .find_map(|(entity, text)| {
+                (text.0.starts_with("A very long") || text.0.starts_with("A very"))
+                    .then_some(entity)
+            })
+            .expect("chip label text")
+    };
+    assert_eq!(
+        app.world().get::<UiTextLimits>(label),
+        Some(&UiTextLimits {
+            max_lines: Some(1),
+            overflow: UiTextOverflow::Ellipsis,
+        }),
+        "chip label must carry one-line ellipsis limits"
+    );
+    let applied = app
+        .world()
+        .get::<Text>(label)
+        .expect("chip label text")
+        .0
+        .clone();
+    assert!(
+        applied.ends_with('\u{2026}'),
+        "truncated chip label must end in an ellipsis, got {applied:?}"
+    );
+
+    let chip_width = app
+        .world()
+        .get::<ComputedNode>(chip)
+        .map_or(0.0, |computed| {
+            computed.size().x * computed.inverse_scale_factor
+        });
+    assert!(
+        chip_width <= 120.0,
+        "chip must respect its narrow parent width, laid out {chip_width}px"
+    );
 }

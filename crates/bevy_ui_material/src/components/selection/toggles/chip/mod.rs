@@ -865,7 +865,13 @@ impl ChipVisuals<'_, '_> {
         }
         sync_toggle_tab_stop(commands, entity, !disabled, self.tabs.contains(entity));
         sync_chip_directional_marker(commands, entity, !disabled);
-        if let Ok(mut transition) = self.transitions.get_mut(entity) {
+        // A deselect replayed with no reverse run in flight is settled
+        // hidden: the checkmark sync below must then keep the slot
+        // `Display::None` instead of remounting the glyph on every sync
+        // (issue #7) — only a still-running reverse keeps it mounted so
+        // the transition system can fade it out and hide it at settle.
+        let checkmark_reverse_running = if let Ok(mut transition) = self.transitions.get_mut(entity)
+        {
             // Both directions run the full select controller (default
             // 195 ms, `chip.dart:42`); the checkmark's 50 ms reverse tail
             // and the avatar drawer stay proportional interval curves
@@ -874,7 +880,10 @@ impl ChipVisuals<'_, '_> {
                 f32::from(u8::from(selected)),
                 state.effective_select_duration_secs(),
             );
-        }
+            !transition.curve.completed && transition.curve.to <= 0.0
+        } else {
+            false
+        };
 
         // The same framework row the builder applies at spawn
         // (`chip_visual_tokens`): transparent paints carry no theme binding,
@@ -1099,9 +1108,13 @@ impl ChipVisuals<'_, '_> {
                 // Flutter animates transform and opacity, not the font
                 // (`chip.dart:1067-1070`). WP-5: with `showCheckmark=false`
                 // the glyph never mounts (the transition gate keeps it
-                // hidden mid-run as well).
+                // hidden mid-run as well). Issue #7: a settled unselected
+                // chip (no reverse run in flight) keeps the slot hidden and
+                // the glyph unmounted so it reserves no layout space.
                 font.font_size = FontSize::Px(CHIP_ICON_DP);
-                if state.show_checkmark.unwrap_or(true) {
+                let show_glyph =
+                    state.show_checkmark.unwrap_or(true) && (selected || checkmark_reverse_running);
+                if show_glyph {
                     CHECK_GLYPH.clone_into(&mut text.0);
                     if let Some(mut node) = node {
                         node.display = Display::Flex;
