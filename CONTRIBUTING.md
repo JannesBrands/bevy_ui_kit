@@ -208,8 +208,9 @@ Every change lands through a pull request targeting `main`.
 
 ## Pull requests
 
-- Keep changes focused; describe behavior changes in `CHANGELOG.md` under an
-  `Unreleased` heading.
+- Keep changes focused, and describe behavior changes in the pull request
+  and the commit message. Do not edit `CHANGELOG.md`: its entries are written
+  once per release, so that parallel pull requests do not conflict.
 - Make sure `git status` is clean apart from your intended changes (the
   repository ignores `/target` and `Cargo.lock`).
 - Rebase onto `main` when GitHub reports a conflict, then re-run the

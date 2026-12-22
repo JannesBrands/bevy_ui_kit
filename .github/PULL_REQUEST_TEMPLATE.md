@@ -15,7 +15,7 @@ Describe the change and the motivation behind it.
 - [ ] Relevant tests pass (and `cargo test --workspace` when feasible)
 - [ ] `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`
 - [ ] `cargo run --quiet -p xtask -- loc-check --summary` (if Rust files changed)
-- [ ] `CHANGELOG.md` updated under `Unreleased` for user-visible changes
+- [ ] User-visible changes are described above; `CHANGELOG.md` is left alone (written at release)
 - [ ] Public items include doc comments and doc links resolve
 
 ## Related issues
