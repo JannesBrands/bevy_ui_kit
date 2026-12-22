@@ -616,3 +616,139 @@ fn md_navigation_bar_wrappers_spawn_root_state() {
         );
     }
 }
+
+/// Issue #10: the toolbar title stays on one line and ends in an
+/// ellipsis instead of wrapping inside the fixed-height bar.
+#[test]
+fn app_bar_title_carries_one_line_ellipsis_limits() {
+    use bevy::text::{LineBreak, TextLayout};
+    use bevy_ui_foundation::{UiTextLimits, UiTextOverflow};
+    use bevy_ui_material::components::navigation::Md3AppBarTitle;
+
+    let mut app = test_app_with_keyboard();
+    let _bar = spawn_ui(&mut app, |parent, theme| {
+        Md3AppBar::new("A very long title that cannot possibly fit into a narrow bar")
+            .spawn(parent, theme)
+    });
+    app.update();
+
+    let title = {
+        let world = app.world_mut();
+        let mut query = world.query_filtered::<Entity, With<Md3AppBarTitle>>();
+        query.iter(world).next().expect("app bar title entity")
+    };
+    assert_eq!(
+        app.world().entity(title).get::<UiTextLimits>(),
+        Some(&UiTextLimits {
+            max_lines: Some(1),
+            overflow: UiTextOverflow::Ellipsis,
+        }),
+        "app bar title must carry one-line ellipsis limits"
+    );
+    assert_eq!(
+        app.world()
+            .entity(title)
+            .get::<TextLayout>()
+            .map(|layout| layout.linebreak),
+        Some(LineBreak::NoWrap),
+        "app bar title must not wrap"
+    );
+    let node = app.world().entity(title).get::<Node>().expect("title node");
+    assert_eq!(
+        node.flex_shrink, 1.0,
+        "title shrinks within the toolbar row"
+    );
+    assert_eq!(
+        node.min_width,
+        Val::Px(0.0),
+        "title may shrink below its text width"
+    );
+}
+
+/// Issue #10 behavioral half: in a 200 dp parent the long title is
+/// truncated to one ellipsis-terminated line inside the bar.
+#[test]
+fn long_app_bar_title_truncates_with_ellipsis() {
+    use bevy::asset::AssetId;
+    use bevy::text::Font;
+    use bevy::ui::ComputedNode;
+    use bevy_ui_material::components::navigation::Md3AppBarTitle;
+
+    let mut app = super::common::test_app_with_ui();
+    // Install the bundled font synchronously (as the sample runtime
+    // does) so the title shapes and measures in this harness.
+    {
+        let bytes = include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec();
+        let _ = app
+            .world_mut()
+            .resource_mut::<bevy::asset::Assets<Font>>()
+            .insert(AssetId::default(), Font::from_bytes(bytes.clone()));
+        let inter = app
+            .world_mut()
+            .resource_mut::<bevy::asset::Assets<Font>>()
+            .add(Font::from_bytes(bytes));
+        app.world_mut()
+            .insert_resource(bevy_ui_material::Md3TextFontOverride::new(inter.clone()));
+        // The typography sync rewrites token-bound text (the title) to
+        // the registry family handle; point both roles at the loaded
+        // font so shaping measures real advances in this harness.
+        let family = bevy_ui_material::core::assets::Md3FontFamily::new()
+            .with_regular(inter.clone())
+            .with_medium(inter.clone())
+            .with_bold(inter);
+        app.world_mut().insert_resource(
+            bevy_ui_material::core::assets::Md3FontRegistry::new()
+                .with_plain(family.clone())
+                .with_brand(family),
+        );
+    }
+    app.update();
+    let theme = app.world().resource::<Md3Theme>().clone();
+    let parent = app
+        .world_mut()
+        .spawn(Node {
+            width: Val::Px(200.0),
+            height: Val::Px(64.0),
+            ..Default::default()
+        })
+        .id();
+    let mut bar = Entity::PLACEHOLDER;
+    let mut commands = app.world_mut().commands();
+    commands.entity(parent).with_children(|spawner| {
+        bar = Md3AppBar::new("A very long title that cannot possibly fit into a narrow bar")
+            .spawn(spawner, &theme);
+    });
+    let _ = bar;
+    app.world_mut().flush();
+    for _ in 0..20 {
+        app.update();
+    }
+
+    let title = {
+        let world = app.world_mut();
+        let mut query = world.query_filtered::<Entity, With<Md3AppBarTitle>>();
+        query.iter(world).next().expect("app bar title entity")
+    };
+    let applied = app
+        .world()
+        .entity(title)
+        .get::<Text>()
+        .expect("title text")
+        .0
+        .clone();
+    assert!(
+        applied.ends_with('\u{2026}'),
+        "long app bar title must end in an ellipsis, got {applied:?}"
+    );
+    let title_width = app
+        .world()
+        .entity(title)
+        .get::<ComputedNode>()
+        .map_or(0.0, |computed| {
+            computed.size().x * computed.inverse_scale_factor
+        });
+    assert!(
+        title_width <= 200.0,
+        "truncated title must fit the 200dp bar, laid out {title_width}px"
+    );
+}

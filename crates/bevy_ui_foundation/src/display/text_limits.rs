@@ -35,7 +35,8 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Commands, Query, ResMut};
 use bevy::picking::Pickable;
 use bevy::text::{
-    ComputedTextBlock, Justify, LetterSpacing, LineBreak, TextColor, TextFont, TextLayout, TextSpan,
+    ComputedTextBlock, FontSize, Justify, LetterSpacing, LineBreak, TextColor, TextFont,
+    TextLayout, TextSpan,
 };
 use bevy::ui::widget::Text;
 use bevy::ui::{ComputedNode, Display, Node};
@@ -210,6 +211,13 @@ pub struct UiTextTruncationState {
     /// change, or a [`TextFont`]/[`TextLayout`]/[`UiTextLimits`]
     /// change).
     pub(crate) pending_reevaluation: bool,
+    /// Shaping inputs the last evaluation ran against, compared by
+    /// value. Bevy change ticks can report a `TextFont` as changed when
+    /// a system merely takes `&mut TextFont` without altering its value;
+    /// a tick-based gate would then restore a valid truncation every
+    /// frame and oscillate. Value comparison keeps a spurious touch a
+    /// no-op (Flutter re-lays out only on real style changes).
+    pub(crate) applied_inputs: Option<(FontSize, LineBreak, UiTextLimits)>,
     /// Per-section originals/applied strings in depth-first order.
     /// Empty only on a host-constructed [`UiTextTruncationState::new`]
     /// before the limits system first reconciles it against the
@@ -283,6 +291,7 @@ impl UiTextTruncationState {
             applied_hash,
             applied_content_width: -1.0,
             pending_reevaluation: true,
+            applied_inputs: None,
         }
     }
 
@@ -299,6 +308,7 @@ impl UiTextTruncationState {
             applied_hash: 0,
             applied_content_width: -1.0,
             pending_reevaluation: true,
+            applied_inputs: None,
             sections,
         };
         state.refresh_concatenated();
@@ -702,6 +712,11 @@ struct TruncationCut {
 /// a [`LineBreak::NoWrap`] line wider than the content box
 /// (compared exactly, no tolerance) cuts at that line for every
 /// policy *except* `Visible`, whose line runs past the bounds.
+/// Shaping that was cropped by the node's height bounds (the shaped
+/// lines end before the original text does) also counts as overflow
+/// once the visible line count reaches the limit: the remaining
+/// content exists but cannot paint, so the last visible line is cut
+/// and marked like any other max-lines overflow.
 fn truncation_cut(
     original: &str,
     originals: &[String],
@@ -716,10 +731,19 @@ fn truncation_cut(
         // has no last-visible-line index here.
         return None;
     }
+    let wide_line = (is_no_wrap && limits.overflow != UiTextOverflow::Visible)
+        .then(|| lines.iter().position(|line| line.advance > content_width))
+        .flatten();
     let line_index = if lines.len() > limit {
         limit - 1
-    } else if is_no_wrap && limits.overflow != UiTextOverflow::Visible {
-        lines.iter().position(|line| line.advance > content_width)?
+    } else if let Some(line_index) = wide_line {
+        line_index
+    } else if lines.len() >= limit
+        && lines
+            .last()
+            .is_some_and(|last| last.range_end < original.len())
+    {
+        lines.len() - 1
     } else {
         return None;
     };
@@ -1035,10 +1059,14 @@ pub fn apply_ui_text_limits_system(
                 .get(span_entity)
                 .is_ok_and(|(_text, font, _spacing)| font.is_some_and(|font| font.is_changed()))
         });
-        let structure_dirty = text_layout.is_changed()
-            || text_font.is_changed()
-            || limits.is_changed()
-            || span_font_changed;
+        // Value-based gate: Bevy change ticks can report `TextFont` as
+        // changed when a system only takes `&mut TextFont` without
+        // altering its value, which would restore a valid truncation
+        // every frame. Only real style changes count (Flutter re-lays
+        // out on value changes too).
+        let current_inputs = (text_font.font_size, text_layout.linebreak, *limits);
+        let structure_dirty =
+            state.applied_inputs.as_ref() != Some(&current_inputs) || span_font_changed;
         // Host-edit gate, cheapest first (section strings were just
         // reconciled above): then the width/structure gate. Our own
         // writes update the applied strings in lockstep, so the
@@ -1067,6 +1095,7 @@ pub fn apply_ui_text_limits_system(
                 }
                 state.refresh_concatenated();
                 state.applied_content_width = content_width;
+                state.applied_inputs = Some(current_inputs);
                 state.pending_reevaluation = true;
                 continue;
             }
@@ -1118,6 +1147,7 @@ pub fn apply_ui_text_limits_system(
         if limits.max_lines == Some(0) {
             if state.original.is_empty() {
                 state.applied_content_width = content_width;
+                state.applied_inputs = Some(current_inputs);
                 state.pending_reevaluation = false;
                 continue;
             }
@@ -1128,6 +1158,7 @@ pub fn apply_ui_text_limits_system(
             }
             state.refresh_concatenated();
             state.applied_content_width = content_width;
+            state.applied_inputs = Some(current_inputs);
             state.pending_reevaluation = false;
             continue;
         }
@@ -1142,6 +1173,7 @@ pub fn apply_ui_text_limits_system(
         ) else {
             // Fits: the applied strings already are the originals.
             state.applied_content_width = content_width;
+            state.applied_inputs = Some(current_inputs);
             state.pending_reevaluation = false;
             continue;
         };
@@ -1199,6 +1231,7 @@ pub fn apply_ui_text_limits_system(
         }
         state.refresh_concatenated();
         state.applied_content_width = content_width;
+        state.applied_inputs = Some(current_inputs);
         state.pending_reevaluation = false;
     }
 }

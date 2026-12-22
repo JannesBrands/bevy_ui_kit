@@ -5,7 +5,7 @@ use bevy::ecs::bundle::Bundle;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
-use bevy::text::{FontSize, TextColor, TextFont};
+use bevy::text::{FontSize, TextColor, TextFont, TextLayout};
 use bevy::ui::widget::Text;
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderRadius, FlexDirection, JustifyContent, Node, Overflow,
@@ -41,7 +41,9 @@ use crate::foundations::safe_area_sync::{Md3SafeAreaPolicy, sanitize_safe_area_i
 use crate::foundations::state_property::{Md3StateProperty, resolve_state_property};
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha, ThemeTextColor};
 use crate::foundations::typography::{ThemeTextScaleClamp, ThemeTypography, TypeScaleToken};
-use bevy_ui_foundation::{CollapseFraction, CollapseLink, TextScaler};
+use bevy_ui_foundation::{
+    CollapseFraction, CollapseLink, TextScaler, UiTextLimits, UiTextOverflow,
+};
 
 /// Explicit container fill stamped at spawn (WP-20-1/F03, WP-30-1/MAT-26).
 ///
@@ -1162,6 +1164,12 @@ impl<A: Bundle> Md3AppBar<A> {
                 // space.
                 let body_node = Node {
                     flex_grow: 1.0,
+                    // Issue #10: the in-flow title body shrinks below the
+                    // title's intrinsic width (down to zero) so a long
+                    // title truncates inside the bar instead of pushing
+                    // past the actions.
+                    flex_shrink: 1.0,
+                    min_width: Val::Px(0.0),
                     height: if bottom_aligned && !variant.is_centered() {
                         Val::Percent(100.0)
                     } else {
@@ -1209,19 +1217,43 @@ impl<A: Bundle> Md3AppBar<A> {
                             font_size: FontSize::Px(style.size_sp * capped_scale),
                             ..Default::default()
                         },
+                        // Issue #10: Flutter's toolbar title stays on one
+                        // line and ellipsizes instead of wrapping inside
+                        // the fixed-height bar.
+                        TextLayout::no_wrap(),
+                        UiTextLimits {
+                            max_lines: Some(1),
+                            overflow: UiTextOverflow::Ellipsis,
+                        },
+                        Node {
+                            flex_shrink: 1.0,
+                            min_width: Val::Px(0.0),
+                            ..Default::default()
+                        },
                         TextColor(scheme.color(foreground_token)),
                         ThemeTextColor::new(foreground_token),
                         ThemeTypography::new(title_style_token),
                         ThemeTextScaleClamp::new(0.0, 1.34),
                     ));
                     if let Some(subtitle) = subtitle {
-                        spawn_text(
+                        let subtitle_entity = spawn_text(
                             column,
                             theme,
                             subtitle,
                             SemanticToken::OnSurfaceVariant,
                             TypeScaleToken::BodyMedium,
                         );
+                        column.commands().entity(subtitle_entity).insert((
+                            UiTextLimits {
+                                max_lines: Some(1),
+                                overflow: UiTextOverflow::Ellipsis,
+                            },
+                            Node {
+                                flex_shrink: 1.0,
+                                min_width: Val::Px(0.0),
+                                ..Default::default()
+                            },
+                        ));
                     }
                     if variant.has_search_field() {
                         spawn_search_field(
