@@ -245,6 +245,13 @@ impl Plugin for Md3A11yPlugin {
                     sync_focus_ring_visual_system,
                     enforce_min_touch_target_system,
                     project_md3_a11y_meta_system,
+                    // Disabled controls leave the tab order; their tab stop
+                    // and focus ring are restored on re-enable (issue #30).
+                    (
+                        super::park_disabled_tab_stops_system,
+                        super::restore_enabled_tab_stops_system,
+                    )
+                        .chain(),
                 )
                     .chain(),
             );

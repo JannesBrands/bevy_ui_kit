@@ -1086,3 +1086,52 @@ fn md_time_picker_wrapper_spawns_root_state() {
     assert_eq!((state.hour, state.minute), (9, 30));
     assert!(!state.use_24h);
 }
+
+/// Issue #30: disabled picker controls leave the tab order instead of
+/// keeping `TabIndex(0)` beside `InteractionDisabled`, and rejoin it when the
+/// picker is re-enabled at runtime.
+#[test]
+fn disabled_time_picker_controls_have_no_tab_stops() {
+    use bevy::input_focus::tab_navigation::TabIndex;
+    use bevy::ui::InteractionDisabled;
+
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let picker = {
+        let mut commands = app.world_mut().commands();
+        Md3TimePicker::new(7, 0, true)
+            .disabled()
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    app.update();
+
+    let dead_tab_stops = |app: &App| {
+        descendants(app, picker)
+            .into_iter()
+            .filter(|entity| {
+                let entity = app.world().entity(*entity);
+                entity.get::<TabIndex>().is_some() && entity.get::<InteractionDisabled>().is_some()
+            })
+            .count()
+    };
+    assert_eq!(
+        dead_tab_stops(&app),
+        0,
+        "disabled picker controls must leave the tab order"
+    );
+
+    // Re-enabling at runtime restores their tab stops.
+    app.world_mut()
+        .get_mut::<Md3TimePickerState>(picker)
+        .expect("time picker state")
+        .disabled = false;
+    app.update();
+    app.update();
+    let live = descendants(&app, picker)
+        .into_iter()
+        .filter(|entity| app.world().entity(*entity).get::<TabIndex>().is_some())
+        .count();
+    assert!(live > 0, "re-enabled picker controls rejoin the tab order");
+}

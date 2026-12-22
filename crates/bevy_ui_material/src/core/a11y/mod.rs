@@ -22,6 +22,7 @@ mod focus;
 mod ime;
 mod meta;
 mod systems;
+mod tab_stop;
 mod touch;
 
 pub use direction::{
@@ -53,6 +54,7 @@ pub use systems::{
     Md3A11yPlugin, enforce_min_touch_target_system, project_md3_a11y_meta_system,
     sync_md3_a11y_nodes_system,
 };
+pub(crate) use tab_stop::{park_disabled_tab_stops_system, restore_enabled_tab_stops_system};
 pub use touch::{
     Md3SwipeAxis, Md3TouchOutcome, Md3TouchThresholds, classify_touch_gesture, is_long_press,
     is_pull_to_refresh, should_swipe_to_dismiss, swipe_dismiss_progress,
