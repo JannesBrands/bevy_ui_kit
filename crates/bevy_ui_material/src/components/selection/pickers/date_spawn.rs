@@ -3,7 +3,8 @@
 use super::common::{
     ARROW_DROP_DOWN_GLYPH, CHEVRON_LEFT_GLYPH, CHEVRON_RIGHT_GLYPH, DATE_PICKER_CELL_DP,
     DATE_PICKER_COLUMN_PERCENT, DATE_PICKER_HEADER_DP, DATE_PICKER_ICON_DP, DATE_PICKER_NAV_DP,
-    Md3DatePageSlide, date_grid_pad_dp, date_grid_row_dp, spawn_picker_row, spawn_picker_text,
+    DATE_PICKER_YEAR_PAGE_YEARS, Md3DatePageSlide, date_grid_pad_dp, date_grid_row_dp,
+    spawn_picker_row, spawn_picker_text,
 };
 use super::date_actions::{
     on_date_day_activated, on_date_input_submitted, on_date_mode_toggled, on_date_month_step,
@@ -597,9 +598,29 @@ fn spawn_date_year_button(
     button
 }
 
-/// Spawns the year grid (WP-10/DP3): twelve years of the visible
-/// decade page in three columns of 52 dp rows; the header chevrons
-/// page decades while it shows.
+/// Spawns one inert filler cell for the short last year row.
+///
+/// Ten years in three columns leave the last row one cell short;
+/// the filler keeps its width and column so the year above stays
+/// aligned. It carries no button, focus, picking, or a11y so it is
+/// never interacted with or announced.
+fn spawn_date_year_placeholder(commands: &mut Commands, parent: Entity) {
+    commands.spawn((
+        Node {
+            width: Val::Percent(100.0 / 3.0),
+            height: Val::Px(52.0),
+            flex_shrink: 0.0,
+            ..Node::default()
+        },
+        BackgroundColor(Color::NONE),
+        Pickable::IGNORE,
+        ChildOf(parent),
+    ));
+}
+
+/// Spawns the year grid (WP-10/DP3): one decade page of ten years
+/// in three columns of 52 dp rows, the last row padded with inert
+/// placeholders; the header chevrons page decades while it shows.
 fn spawn_date_years(
     commands: &mut Commands,
     container: Entity,
@@ -611,8 +632,12 @@ fn spawn_date_years(
     for row_offset in [0, 3, 6, 9] {
         let row = spawn_picker_row(commands, container, 0.0);
         for column in 0..3 {
-            let year = decade + row_offset + column;
-            let _ = spawn_date_year_button(commands, row, theme, state, picker, year);
+            if row_offset + column < DATE_PICKER_YEAR_PAGE_YEARS {
+                let year = decade + row_offset + column;
+                let _ = spawn_date_year_button(commands, row, theme, state, picker, year);
+            } else {
+                spawn_date_year_placeholder(commands, row);
+            }
         }
     }
 }

@@ -1,6 +1,8 @@
 //! Date-picker presentation modes and runtime state.
 
-use super::common::{DATE_PICKER_GRID_CELLS, Md3PickerDialogOrientation};
+use super::common::{
+    DATE_PICKER_GRID_CELLS, DATE_PICKER_YEAR_PAGE_YEARS, Md3PickerDialogOrientation,
+};
 use crate::components::text_inputs::labels::{Md3BuiltInLabel, md3_builtin_label};
 use crate::core::events::{Md3Date, Md3DatePicked};
 use bevy::ecs::component::Component;
@@ -574,23 +576,28 @@ impl Md3DatePickerState {
     /// `visible_year` (year-grid paging unit, WP-10/DP3).
     #[must_use]
     pub const fn decade_start(&self) -> i32 {
-        self.visible_year - self.visible_year.rem_euclid(10)
+        self.visible_year - self.visible_year.rem_euclid(DATE_PICKER_YEAR_PAGE_YEARS)
     }
 
     /// Returns `true` when the year-grid chevrons may page one decade
-    /// backwards inside the bounds.
+    /// backwards inside the bounds: an earlier selectable year must
+    /// exist before this page starts.
     #[must_use]
     pub fn can_previous_decade(&self) -> bool {
         self.min_date
-            .is_none_or(|min| self.decade_start() + 1 >= min.year)
+            .is_none_or(|min| self.decade_start() > min.year)
     }
 
     /// Returns `true` when the year-grid chevrons may page one decade
-    /// forwards inside the bounds.
+    /// forwards inside the bounds: a later selectable year must exist
+    /// at or after the next page starts.
     #[must_use]
     pub fn can_next_decade(&self) -> bool {
-        self.max_date
-            .is_none_or(|max| self.decade_start() + 10 <= max.year)
+        self.max_date.is_none_or(|max| {
+            self.decade_start()
+                .saturating_add(DATE_PICKER_YEAR_PAGE_YEARS)
+                <= max.year
+        })
     }
 
     /// Sets the current date that is outlined in the calendar.

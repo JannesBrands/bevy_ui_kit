@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   now drives rendered icon text nodes at runtime (registration after spawn
   works without respawning); registered textures remain unsupported by
   text-based icon slots and are documented as such.
+- The date-picker year grid shows one ten-year decade per page (it
+  previously showed twelve years while paging by ten, repeating two
+  years per turn), and its paging chevrons disable when no earlier or
+  later selectable year exists.
 - Unselected chips no longer reserve layout space for an invisible
   checkmark; the checkmark slot now stays hidden unless the chip is
   selected or its reverse transition is still running.

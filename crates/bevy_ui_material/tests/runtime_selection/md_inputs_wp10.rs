@@ -186,7 +186,7 @@ fn year_grid_paging_and_pick() {
     let next = labeled_descendant(&app, picker, "Next month");
     click_pointer(&mut app, next);
     app.update();
-    assert!(has_label(&app, picker, "2041"), "next decade page");
+    assert!(has_label(&app, picker, "2039"), "next decade page");
     assert!(!has_label(&app, picker, "2026"), "previous decade gone");
 
     // Picking 2035 returns to the day grid on that year.
