@@ -31,12 +31,13 @@ use crate::foundations::state_property::{
 };
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor};
 use bevy::color::{Alpha, Color};
+use bevy::ecs::change_detection::{DetectChanges, Ref};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
-use bevy::ecs::query::{Changed, Has, Or, With, Without};
-use bevy::ecs::system::{Commands, Query, Res, SystemParam};
+use bevy::ecs::query::{Has, With, Without};
+use bevy::ecs::system::{Commands, Local, Query, Res, SystemParam};
 use bevy::picking::Pickable;
 use bevy::prelude::{Text, TextColor};
 use bevy::text::{FontSize, TextFont, TextLayout};
@@ -1215,18 +1216,32 @@ pub(super) fn on_switch_value_changed(
 )]
 pub(crate) fn sync_switch_state_system(
     mut visuals: SwitchVisuals,
-    changed: Query<
-        (Entity, &Md3SwitchState, &Children),
-        Or<(Changed<Md3SwitchState>, Changed<Md3InteractionState>)>,
-    >,
+    changed: Query<(
+        Entity,
+        Ref<Md3SwitchState>,
+        &Children,
+        Option<Ref<Md3InteractionState>>,
+    )>,
     mut syncs: Query<&mut ControlledSync<bool>>,
     theme: Option<Res<Md3Theme>>,
+    mut theme_tracker: Local<Option<Md3Theme>>,
     mut commands: Commands,
 ) {
+    // See `sync_checkbox_state_system`: disabled switches write fixed
+    // colours, so a theme change must repaint them too (issue #29).
+    let theme_dirty = crate::foundations::theme_scope::track_global_theme_change(
+        theme.as_deref(),
+        &mut theme_tracker,
+    );
     let scheme = theme.as_deref().map(Md3Theme::color_scheme);
     let pending: Vec<(Entity, bool, bool, bool, bool, Vec<Entity>)> = changed
         .iter()
-        .map(|(entity, state, children)| {
+        .filter(|(_, state, _, interaction)| {
+            theme_dirty
+                || state.is_changed()
+                || interaction.as_ref().is_some_and(DetectChanges::is_changed)
+        })
+        .map(|(entity, state, children, _)| {
             (
                 entity,
                 state.checked,
