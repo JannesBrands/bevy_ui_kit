@@ -77,6 +77,11 @@ pub struct CupertinoWheelItemText {
     pub unit_column: Option<CupertinoTimerColumn>,
     /// Base dynamic colour before the wheel dims it.
     pub base: CupertinoDynamicColor,
+    /// Effective base colour last painted (the valid/invalid base
+    /// after the validity swap): a text-theme colour edit updates
+    /// [`Self::base`] through the font sync, and this marker tells
+    /// the paint sync the row still owes a repaint.
+    pub painted_base: CupertinoDynamicColor,
     /// Opacity currently applied to [`Self::base`].
     pub opacity: f32,
     /// Whether the painted row is selectable (date columns only,
@@ -560,6 +565,7 @@ fn spawn_pool_row(commands: &mut Commands, row: PoolRowSpawn<'_>) {
         built: None,
         unit_column: row.params.unit_column,
         base: row.base,
+        painted_base: row.base,
         opacity,
         valid: true,
         scale: scale_xy.y,
