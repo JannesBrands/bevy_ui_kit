@@ -663,18 +663,32 @@ fn time_picker_fields_period_and_actions_are_interactive() {
     );
     assert_eq!(dial_digits(&app, picker).len(), 12);
 
-    // The AM/PM badge flips 13:05 to 01:05 and back.
+    // Both period halves are visible; clicking the inactive AM flips
+    // 13:05 to 01:05, clicking PM flips it back (a click on the already
+    // selected half is a no-op, like Flutter's `_setAm`/`_setPm`).
+    assert!(has_text(&app, picker, "AM"));
+    assert!(has_text(&app, picker, "PM"));
     let pm_badge = labeled_descendant(&app, picker, "PM");
     click_pointer(&mut app, pm_badge);
     let state = *app
         .world()
         .get::<Md3TimePickerState>(picker)
         .expect("time picker state");
-    assert_eq!((state.hour, state.minute), (1, 5));
-    assert!(has_text(&app, picker, "AM"));
-    assert_eq!(picker_field_text(&app, picker, "Hour"), "01");
+    assert_eq!(
+        (state.hour, state.minute),
+        (13, 5),
+        "clicking the already selected PM half keeps 13:05"
+    );
     let am_badge = labeled_descendant(&app, picker, "AM");
     click_pointer(&mut app, am_badge);
+    let state = *app
+        .world()
+        .get::<Md3TimePickerState>(picker)
+        .expect("time picker state");
+    assert_eq!((state.hour, state.minute), (1, 5));
+    assert_eq!(picker_field_text(&app, picker, "Hour"), "01");
+    let pm_badge = labeled_descendant(&app, picker, "PM");
+    click_pointer(&mut app, pm_badge);
     assert_eq!(
         app.world()
             .get::<Md3TimePickerState>(picker)
@@ -682,7 +696,6 @@ fn time_picker_fields_period_and_actions_are_interactive() {
             .hour,
         13
     );
-    assert!(has_text(&app, picker, "PM"));
 
     // `OK` confirms the pending time.
     let picked = observe_time_picked(&mut app, picker);

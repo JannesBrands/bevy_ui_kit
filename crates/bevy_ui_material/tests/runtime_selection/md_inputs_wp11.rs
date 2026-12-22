@@ -1,6 +1,6 @@
 //! md-inputs WP-11 acceptance tests (`plans/md-inputs.md` WP-11).
 
-use super::common::{current_theme, has_text, root, test_app};
+use super::common::{children_of, current_theme, has_text, root, test_app};
 use super::{click_pointer, descendants, labeled_descendant};
 
 use bevy::app::App;
@@ -9,7 +9,8 @@ use bevy::input::ButtonInput;
 use bevy::input::keyboard::KeyCode;
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::prelude::{Display, Node};
-use bevy::ui::{BorderColor, UiRect, Val};
+use bevy::text::TextColor;
+use bevy::ui::{BackgroundColor, BorderColor, UiRect, Val};
 
 use bevy_ui_foundation::date::Locale;
 use bevy_ui_material::components::selection::{
@@ -20,6 +21,7 @@ use bevy_ui_material::core::a11y::Md3A11yMeta;
 use bevy_ui_material::core::events::Md3TextSubmitted;
 use bevy_ui_material::core::interaction::Md3InteractionState;
 use bevy_ui_material::foundations::color::SemanticToken;
+use bevy_ui_material::foundations::component_themes_more::Md3TimePickerThemeData;
 use bevy_ui_material::foundations::theme::Md3Theme;
 
 const fn px(value: Val) -> f32 {
@@ -355,15 +357,34 @@ fn empty_initial_time_and_tile_geometry() {
         Display::None,
         "empty initial hides the hand"
     );
-    let badge = labeled_descendant(&app, picker, "AM");
-    let node = app.world().get::<Node>(badge).expect("badge node");
-    assert!(
-        (px(node.width) - 52.0).abs() < 1e-3,
-        "dial period badge 52 wide"
+    // Issue #22: the portrait period control stacks both halves (AM/PM),
+    // 52 dp wide and 80 dp tall overall (40 dp per half).
+    let am = labeled_descendant(&app, picker, "AM");
+    let pm = labeled_descendant(&app, picker, "PM");
+    let am_node = app.world().get::<Node>(am).expect("AM node");
+    assert_eq!(
+        am_node.width,
+        Val::Percent(100.0),
+        "each dial period half fills the 52 dp control width"
     );
     assert!(
-        (px(node.height) - 80.0).abs() < 1e-3,
-        "dial period badge 80 tall"
+        (px(am_node.height) - 40.0).abs() < 1e-3,
+        "dial period half 40 tall"
+    );
+    let column = app
+        .world()
+        .get::<bevy::ecs::hierarchy::ChildOf>(am)
+        .expect("AM parent")
+        .parent();
+    let column_node = app.world().get::<Node>(column).expect("period column");
+    assert!(
+        (px(column_node.height) - 80.0).abs() < 1e-3,
+        "dial period control 80 tall"
+    );
+    let pm_node = app.world().get::<Node>(pm).expect("PM node");
+    assert!(
+        (px(pm_node.height) - 40.0).abs() < 1e-3,
+        "dial period PM half 40 tall"
     );
 }
 
@@ -412,7 +433,7 @@ fn input_focused_and_error_borders_are_two_dp_without_fill() {
     let scheme = current_theme(&app).color_scheme();
     let background = app
         .world()
-        .get::<bevy::ui::BackgroundColor>(hour_box)
+        .get::<BackgroundColor>(hour_box)
         .expect("box background");
     assert_ne!(
         background.0,
@@ -425,7 +446,7 @@ fn input_focused_and_error_borders_are_two_dp_without_fill() {
     // Focused (valid) box also paints a 2 dp border. Focus lands on
     // the native text child (as a real click does), which is how the
     // decoration sync resolves the owning field's focus.
-    let text_child = super::common::children_of(&app, hour_box)[0];
+    let text_child = children_of(&app, hour_box)[0];
     set_focus(&mut app, text_child);
     // Clear the invalid latch with a valid commit first.
     {
@@ -514,4 +535,81 @@ fn portrait_modal_surface_is_borderless_with_24_padding() {
     let node = app.world().get::<Node>(picker).expect("root node");
     assert_eq!(node.padding, UiRect::all(Val::Px(24.0)));
     assert_eq!(node.border, UiRect::ZERO);
+}
+
+/// Regression (WP-31/THEME-03 after issue #22): the themed day-period
+/// segment roles paint the unselected half at spawn and move with the
+/// selection when the other half is tapped — background and label swap
+/// between the selected and unselected roles in both directions.
+#[test]
+fn time_picker_period_tap_moves_themed_segment_colors() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let mut theme = current_theme(&app);
+    theme.time_picker_theme = Some(Md3TimePickerThemeData {
+        day_period_background_color: Some(SemanticToken::Error),
+        selected_day_period_background_color: Some(SemanticToken::Tertiary),
+        day_period_text_color: Some(SemanticToken::OnError),
+        selected_day_period_text_color: Some(SemanticToken::OnTertiary),
+        ..Md3TimePickerThemeData::default()
+    });
+    let scheme = theme.color_scheme();
+    let picker = {
+        let mut commands = app.world_mut().commands();
+        Md3TimePicker::new(10, 30, false)
+            .mode(Md3TimePickerMode::Dial)
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+
+    let segment_colors = |app: &App, segment: Entity| {
+        let background = app
+            .world()
+            .get::<BackgroundColor>(segment)
+            .map(|color| color.0);
+        let text = children_of(app, segment)
+            .into_iter()
+            .find_map(|child| app.world().get::<TextColor>(child).map(|color| color.0));
+        (background, text)
+    };
+    let selected = (
+        Some(scheme.color(SemanticToken::Tertiary)),
+        Some(scheme.color(SemanticToken::OnTertiary)),
+    );
+    let unselected = (
+        Some(scheme.color(SemanticToken::Error)),
+        Some(scheme.color(SemanticToken::OnError)),
+    );
+
+    let am = labeled_descendant(&app, picker, "AM");
+    let pm = labeled_descendant(&app, picker, "PM");
+    assert_eq!(segment_colors(&app, am), selected, "spawn: AM selected");
+    assert_eq!(segment_colors(&app, pm), unselected, "spawn: PM unselected");
+
+    click_pointer(&mut app, pm);
+    app.update();
+    assert_eq!(
+        segment_colors(&app, am),
+        unselected,
+        "after tapping PM: AM takes the unselected colours"
+    );
+    assert_eq!(
+        segment_colors(&app, pm),
+        selected,
+        "after tapping PM: PM takes the selected colours"
+    );
+
+    let am = labeled_descendant(&app, picker, "AM");
+    click_pointer(&mut app, am);
+    app.update();
+    assert_eq!(
+        segment_colors(&app, am),
+        selected,
+        "after tapping AM back: AM takes the selected colours"
+    );
+    assert_eq!(
+        segment_colors(&app, pm),
+        unselected,
+        "after tapping AM back: PM takes the unselected colours"
+    );
 }

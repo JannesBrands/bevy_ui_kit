@@ -4,9 +4,8 @@ use super::common::{Md3PickerCancelled, Md3TimeCancel, Md3TimePickerCommitted};
 use super::dialog_host::{dismiss_picker_dialog, picker_hosted_by};
 use super::time_state::{Md3TimePickerField, Md3TimePickerState};
 use super::time_visuals::{
-    Md3PeriodButton, Md3PeriodSegment, Md3TimeConfirm, Md3TimeDial, Md3TimeDialDigit,
-    Md3TimeDialDragging, Md3TimeDialLayout, Md3TimeFieldButton, Md3TimeInputField,
-    Md3TimeModeToggle, TimePickerVisuals,
+    Md3PeriodSegment, Md3TimeConfirm, Md3TimeDial, Md3TimeDialDigit, Md3TimeDialDragging,
+    Md3TimeDialLayout, Md3TimeFieldButton, Md3TimeInputField, Md3TimeModeToggle, TimePickerVisuals,
 };
 use crate::components::text_inputs::Md3TextFieldState;
 use crate::components::text_inputs::labels::{Md3BuiltInLabel, md3_builtin_label};
@@ -119,28 +118,6 @@ pub(super) fn on_time_mode_toggled(
         Md3TimePickerMode::Input
     };
     visuals.sync(toggle.picker, *state, theme.as_deref(), &mut commands);
-}
-
-/// Flips `AM`/`PM` when the user clicks the day-period badge.
-pub(super) fn on_time_period_activated(
-    activate: On<Activate>,
-    buttons: Query<&Md3PeriodButton>,
-    mut pickers: Query<&mut Md3TimePickerState>,
-    mut visuals: TimePickerVisuals,
-    theme: Option<Res<Md3Theme>>,
-    mut commands: Commands,
-) {
-    let Ok(button) = buttons.get(activate.entity) else {
-        return;
-    };
-    let Ok(mut state) = pickers.get_mut(button.picker) else {
-        return;
-    };
-    if state.disabled {
-        return;
-    }
-    let _ = state.toggle_period();
-    visuals.sync(button.picker, *state, theme.as_deref(), &mut commands);
 }
 
 /// Sets the day period from one half of the landscape segmented control.

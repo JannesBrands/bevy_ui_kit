@@ -5,7 +5,8 @@ use super::common::{
     TIME_DIAL_DIAMETER_DP, TIME_DIAL_DIGIT_DP, TIME_DIAL_HAND_WIDTH_DP, TIME_DIAL_INNER_RADIUS_DP,
     TIME_DIAL_RADIUS_DP, TIME_DIALOG_DIAL_DP, TIME_DIALOG_DIAL_INNER_RADIUS_DP,
     TIME_DIALOG_DIAL_RADIUS_DP, TIME_DIALOG_DIGIT_DP, TIME_DIALOG_HAND_WIDTH_DP, angle_lerp,
-    picker_disabled_container, time_dialog_text_scale, time_picker_mode_height,
+    period_segment_colors, picker_disabled_container, time_dialog_text_scale,
+    time_picker_mode_height,
 };
 use super::dialog_host::Md3PickerDialogHost;
 use super::time_dial_spawn::{
@@ -816,22 +817,17 @@ impl TimePickerVisuals<'_, '_> {
             if let Some(badge) = badge
                 && badge.picker == picker
             {
-                // Segmented dialog halves keep their own `AM`/`PM` label:
-                // the selected half reads `onTertiaryContainer`, the other
-                // `onSurfaceVariant` (`time_picker.dart:3700-3725`).
+                // Segment halves keep their own `AM`/`PM` label, painted
+                // with the selected/unselected day-period label roles
+                // (`time_picker.dart:3700-3725`).
                 if let Some(segment_pm) = badge.segment_pm {
                     (if segment_pm { "PM" } else { "AM" }).clone_into(&mut text.0);
-                    // WP-31/THEME-03: themed period segment labels.
+                    // WP-31/THEME-03: themed period segment labels,
+                    // resolved with the spawn path.
                     let text_token = if state.disabled {
                         SemanticToken::OnSurface
-                    } else if segment_pm == state.is_pm() {
-                        picker_theme
-                            .selected_day_period_text_color
-                            .unwrap_or(SemanticToken::OnTertiaryContainer)
                     } else {
-                        picker_theme
-                            .day_period_text_color
-                            .unwrap_or(SemanticToken::OnSurfaceVariant)
+                        period_segment_colors(&picker_theme, segment_pm == state.is_pm()).1
                     };
                     if let Some(scheme) = scheme {
                         color.0 = scheme.color(text_token);
@@ -856,10 +852,9 @@ impl TimePickerVisuals<'_, '_> {
         }
 
         // The day-period badge is an actual button: keep its accessible label
-        // and enabled state in step with the 12-hour picker. Landscape dialog
-        // segments instead keep their own label and paint the selected half
-        // `tertiaryContainer` over a transparent ground
-        // (`time_picker.dart:3692-3700`).
+        // and enabled state in step with the 12-hour picker. Segment halves
+        // instead keep their own label and paint the selected/unselected
+        // day-period fills (`time_picker.dart:3692-3700`).
         for (entity, button, mut background, mut interaction, mut a11y, segment) in
             &mut self.periods
         {
@@ -874,23 +869,27 @@ impl TimePickerVisuals<'_, '_> {
                 a11y.selected = selected;
                 a11y.disabled = state.disabled;
                 a11y.label = Some(if segment_pm { "PM" } else { "AM" }.to_owned());
-                // WP-31/THEME-03: themed selected-segment fill.
-                let segment_token = picker_theme.selected_day_period_background();
+                // WP-31/THEME-03: themed segment fill, resolved with
+                // the spawn path (the unselected half paints its themed
+                // role when set, transparent otherwise).
+                let (background_token, _) = period_segment_colors(&picker_theme, selected);
                 background.0 = if state.disabled {
                     scheme
                         .as_ref()
                         .map_or(Color::NONE, picker_disabled_container)
-                } else if selected {
-                    scheme
-                        .as_ref()
-                        .map_or(Color::NONE, |scheme| scheme.color(segment_token))
                 } else {
-                    Color::NONE
+                    background_token.map_or(Color::NONE, |token| {
+                        scheme
+                            .as_ref()
+                            .map_or(Color::NONE, |scheme| scheme.color(token))
+                    })
                 };
-                if selected && !state.disabled {
+                if let Some(token) = background_token
+                    && !state.disabled
+                {
                     commands
                         .entity(entity)
-                        .insert(ThemeBackgroundColor::new(segment_token));
+                        .insert(ThemeBackgroundColor::new(token));
                 } else {
                     commands.entity(entity).remove::<ThemeBackgroundColor>();
                 }

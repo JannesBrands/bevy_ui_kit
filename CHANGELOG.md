@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Disabled `Md3DropdownMenu` and `Md3DropdownButton` arrows paint `onSurface`
   at 38 % (or the explicit `disabled_color`) instead of the opaque enabled
   colour.
+- 12-hour time pickers show both `AM` and `PM` with the active period
+  highlighted in portrait dial and input mode (like Flutter's day-period
+  column), instead of a single badge that only showed the current period.
+  `day_period_background_color` now fills the unselected half in every
+  orientation, and `period_badge_text_color` is the fallback label role of
+  both halves.
 - A font glyph registered in `Md3IconRegistry` for a custom `Md3IconId`
   now drives rendered icon text nodes at runtime (registration after spawn
   works without respawning); registered textures remain unsupported by
