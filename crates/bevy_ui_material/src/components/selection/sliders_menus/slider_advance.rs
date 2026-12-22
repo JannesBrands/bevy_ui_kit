@@ -391,7 +391,10 @@ pub(crate) fn advance_slider_value_indicators_system(
                     root_w,
                     bubble_w,
                 );
-                bubble_node.left = slider_percent(clamped);
+                let clamped_percent = slider_percent(clamped);
+                if bubble_node.left != clamped_percent {
+                    bubble_node.left = clamped_percent;
+                }
                 continue;
             }
             let Ok((
@@ -438,26 +441,45 @@ pub(crate) fn advance_slider_value_indicators_system(
                 resize_slider_thumb(&mut node, vertical, handle_size, state.thumb_shape);
             }
             if tap_dirty && secondary {
-                node.display = if secondary_span.is_some() {
+                let display = if secondary_span.is_some() {
                     Display::Flex
                 } else {
                     Display::None
                 };
+                if node.display != display {
+                    node.display = display;
+                }
                 if vertical {
-                    node.height = secondary_size_percent;
-                    node.bottom = secondary_start_percent;
+                    if node.height != secondary_size_percent {
+                        node.height = secondary_size_percent;
+                    }
+                    if node.bottom != secondary_start_percent {
+                        node.bottom = secondary_start_percent;
+                    }
                 } else {
-                    node.width = secondary_size_percent;
-                    node.left = secondary_start_percent;
+                    if node.width != secondary_size_percent {
+                        node.width = secondary_size_percent;
+                    }
+                    if node.left != secondary_start_percent {
+                        node.left = secondary_start_percent;
+                    }
                 }
             }
             if tap_dirty && active_track {
                 if vertical {
-                    node.height = span_percent;
-                    node.bottom = start_percent;
+                    if node.height != span_percent {
+                        node.height = span_percent;
+                    }
+                    if node.bottom != start_percent {
+                        node.bottom = start_percent;
+                    }
                 } else {
-                    node.width = span_percent;
-                    node.left = start_percent;
+                    if node.width != span_percent {
+                        node.width = span_percent;
+                    }
+                    if node.left != start_percent {
+                        node.left = start_percent;
+                    }
                 }
             }
             if stop_dot {
@@ -481,29 +503,44 @@ pub(crate) fn advance_slider_value_indicators_system(
                 let visible = state.generation.is_2024()
                     && state.steps.is_none()
                     && displayed_fraction < trailing_fraction - 1.0e-4;
-                node.display = if visible {
+                let display = if visible {
                     Display::Flex
                 } else {
                     Display::None
                 };
+                if node.display != display {
+                    node.display = display;
+                }
             }
             if overlay_follow && overlay {
                 if vertical {
-                    node.bottom = thumb_percent;
-                } else {
+                    if node.bottom != thumb_percent {
+                        node.bottom = thumb_percent;
+                    }
+                } else if node.left != thumb_percent {
                     node.left = thumb_percent;
                 }
                 // WP-6/SL5: halo radius tweens 0 -> 24 (diameter 48)
                 // with the reaction, at primary@0.10 full strength.
                 let progress = overlay_progress.clamp(0.0, 1.0);
                 let size = super::slider_state::SLIDER_OVERLAY_DP * progress;
-                node.width = Val::Px(size);
-                node.height = Val::Px(size);
-                node.margin.left = Val::Px(-size / 2.0);
+                let size_val = Val::Px(size);
+                if node.width != size_val {
+                    node.width = size_val;
+                }
+                if node.height != size_val {
+                    node.height = size_val;
+                }
+                let half_neg = Val::Px(-size / 2.0);
+                if node.margin.left != half_neg {
+                    node.margin.left = half_neg;
+                }
                 if vertical {
-                    node.margin.bottom = Val::Px(-size / 2.0);
-                } else {
-                    node.margin.top = Val::Px(-size / 2.0);
+                    if node.margin.bottom != half_neg {
+                        node.margin.bottom = half_neg;
+                    }
+                } else if node.margin.top != half_neg {
+                    node.margin.top = half_neg;
                 }
                 if let (Some(mut background), Some(scheme)) = (background, scheme.as_ref()) {
                     // WP-27-1: a themed overlay colour wins over the
@@ -511,7 +548,10 @@ pub(crate) fn advance_slider_value_indicators_system(
                     let overlay_token = style_ref
                         .overlay_token(effective_interaction)
                         .unwrap_or(SemanticToken::Primary);
-                    background.0 = scheme.color(overlay_token).with_alpha(0.10 * progress);
+                    let color = scheme.color(overlay_token).with_alpha(0.10 * progress);
+                    if background.0 != color {
+                        background.0 = color;
+                    }
                 }
             } else if fade_dirty && paint_role.is_some() {
                 // The background move stays inside the branch body so
@@ -522,7 +562,7 @@ pub(crate) fn advance_slider_value_indicators_system(
                     // properties (enabled end against the enabled
                     // interaction, disabled end from the dedicated disabled
                     // properties at the M3 alphas, `onSurface` otherwise).
-                    background.0 = match paint_role {
+                    let fade_color = match paint_role {
                         Some(SliderPaintRole::InactiveTrack) => {
                             scheme.color(live_enabled.inactive_track).mix(
                                 &slider_disabled_role_color(
@@ -570,6 +610,9 @@ pub(crate) fn advance_slider_value_indicators_system(
                             )
                         }
                     };
+                    if background.0 != fade_color {
+                        background.0 = fade_color;
+                    }
                     if fade_settled_now {
                         // Bindings follow the settled end state so the
                         // theme-colour sync keeps this colour afterwards.

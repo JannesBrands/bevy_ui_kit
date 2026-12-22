@@ -16,6 +16,7 @@ use crate::core::interaction::Md3InteractionState;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor};
 use bevy::color::Color;
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::query::{Has, With, Without};
@@ -291,29 +292,47 @@ pub(crate) fn sync_slider_track_geometry_system(
                 } else {
                     segments.end_stop_visible
                 };
-                node.display = if visible {
+                let display = if visible {
                     Display::Flex
                 } else {
                     Display::None
                 };
+                if node.display != display {
+                    node.display = display;
+                }
             }
         }
     }
 }
 
-fn paint_segment(node: &mut Node, vertical: bool, rtl: bool, segment: Option<(f32, f32)>) {
+fn paint_segment(node: &mut Mut<'_, Node>, vertical: bool, rtl: bool, segment: Option<(f32, f32)>) {
+    // Compare through the shared dereference first: a mutable
+    // dereference marks `Node` changed even for a same-value store,
+    // which would re-dirty layout on every idle frame.
     let Some((start, span)) = segment else {
-        node.display = Display::None;
+        if node.display != Display::None {
+            node.display = Display::None;
+        }
         return;
     };
-    node.display = Display::Flex;
+    if node.display != Display::Flex {
+        node.display = Display::Flex;
+    }
     let start_pos = slider_percent(display_span_start(start, span, rtl));
     let span_pct = slider_percent(span);
     if vertical {
-        node.height = span_pct;
-        node.bottom = start_pos;
+        if node.height != span_pct {
+            node.height = span_pct;
+        }
+        if node.bottom != start_pos {
+            node.bottom = start_pos;
+        }
     } else {
-        node.width = span_pct;
-        node.left = start_pos;
+        if node.width != span_pct {
+            node.width = span_pct;
+        }
+        if node.left != start_pos {
+            node.left = start_pos;
+        }
     }
 }
