@@ -60,7 +60,7 @@ jobs:
         # The library crates carry pre-existing intra-doc warnings in untouched
         # modules; keep them non-fatal so the docs deployment stays green.
         # `widget_samples` itself is clean under `RUSTDOCFLAGS=-D warnings`.
-        run: cargo doc --workspace --no-deps
+        run: cargo doc --workspace --no-deps --all-features
 
       - name: Install mdBook
         run: |
