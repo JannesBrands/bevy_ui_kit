@@ -82,9 +82,9 @@ pub use text_theme::{
 pub use theme::{
     BASELINE_SEED, DEFAULT_SEED, LayoutDirection, MAX_TEXT_SCALE, MAX_THEME_CONTEXT_DEPTH,
     Md3ActionIconKind, Md3ActionIconThemeData, Md3SchemeCache, Md3Theme, Md3ThemeDensity,
-    ResolvedTheme, ThemeBackgroundColor, ThemeBorderColor, ThemeColorAlpha, ThemeColorExact,
-    ThemeContext, ThemeIconColor, ThemeMode, ThemeTextColor, nearest_theme_context,
-    sync_theme_colors_system,
+    ResolvedTheme, ThemeBackgroundColor, ThemeBorderColor, ThemeBorderTopTransparent,
+    ThemeColorAlpha, ThemeColorExact, ThemeContext, ThemeIconColor, ThemeMode, ThemeTextColor,
+    nearest_theme_context, sync_theme_colors_system,
 };
 pub use theme_geometry_sync::{Md3ThemeGeometryBinding, sync_theme_geometry_system};
 pub use theme_ink::Md3InkColors;

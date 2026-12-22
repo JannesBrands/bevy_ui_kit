@@ -8,23 +8,26 @@
 //! compatibility source and gains independent overrides resolved by
 //! `effective_filled()` / `effective_border()` on the state.
 
+use bevy::ecs::change_detection::Mut;
+use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 use bevy::ecs::query::{Or, With};
-use bevy::ecs::system::{Local, Query};
-use bevy::ui::{BorderRadius, JustifyContent, Node, UiRect, Val};
+use bevy::ecs::system::{Commands, Local, Query};
+use bevy::ui::{BorderColor, BorderRadius, JustifyContent, Node, UiRect, Val};
 use bevy_ui_foundation::date::Locale;
 
 use crate::core::a11y::Md3LiveRegion;
 use crate::core::interaction::Md3InteractionState;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::state_property::Md3StateProperty;
-use crate::foundations::theme::Md3Theme;
+use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor};
 
 use super::labels::md3_remaining_character_count;
 use super::markers::{
     Md3TextFieldCounterText, Md3TextFieldFooterRow, Md3TextFieldHoverLayer, Md3TextFieldLabelText,
-    Md3TextFieldNotchSegment, Md3TextFieldPlaceholderText, Md3TextFieldSupportingText,
+    Md3TextFieldNotchSegment, Md3TextFieldPlaceholderText, Md3TextFieldShellStyle,
+    Md3TextFieldSupportingText,
 };
 use super::motion::label_is_floating;
 use super::text_state::Md3TextFieldState;
@@ -77,6 +80,86 @@ pub enum Md3CounterMode {
     /// is truncated when it commits (Flutter
     /// `truncateAfterCompositionEnds`).
     TruncateAfterCompositionEnds,
+}
+
+/// Container border colour for the shell plan: notch shells keep
+/// full border widths but leave the top transparent, since the corner
+/// pieces paint the top edge around the label gap.
+pub(super) fn notch_color(
+    color: BorderColor,
+    style: Option<&Md3TextFieldShellStyle>,
+) -> BorderColor {
+    if style.is_some_and(|style| style.has_notch) {
+        BorderColor {
+            top: bevy::color::Color::NONE,
+            ..color
+        }
+    } else {
+        color
+    }
+}
+
+/// A theme colour binding component wrapping one [`SemanticToken`].
+pub(super) trait TokenBinding: Component {
+    /// The bound token.
+    fn token(&self) -> SemanticToken;
+    /// The bound token, mutably.
+    fn token_mut(&mut self) -> &mut SemanticToken;
+    /// A binding for `token`.
+    fn new_token(token: SemanticToken) -> Self;
+}
+
+impl TokenBinding for ThemeBorderColor {
+    fn token(&self) -> SemanticToken {
+        self.0
+    }
+
+    fn token_mut(&mut self) -> &mut SemanticToken {
+        &mut self.0
+    }
+
+    fn new_token(token: SemanticToken) -> Self {
+        Self::new(token)
+    }
+}
+
+impl TokenBinding for ThemeBackgroundColor {
+    fn token(&self) -> SemanticToken {
+        self.0
+    }
+
+    fn token_mut(&mut self) -> &mut SemanticToken {
+        &mut self.0
+    }
+
+    fn new_token(token: SemanticToken) -> Self {
+        Self::new(token)
+    }
+}
+
+/// Syncs one theme colour binding to its desired token: updates the
+/// wrapped token, inserts the binding, or removes it, matching the
+/// shell plan of the text-field visual sync.
+pub(super) fn sync_token_binding<T: TokenBinding>(
+    commands: &mut Commands,
+    entity: Entity,
+    desired: Option<SemanticToken>,
+    binding: Option<Mut<'_, T>>,
+) {
+    match (desired, binding) {
+        (Some(token), Some(mut binding)) => {
+            if binding.token() != token {
+                *binding.token_mut() = token;
+            }
+        }
+        (Some(token), None) => {
+            commands.entity(entity).insert(T::new_token(token));
+        }
+        (None, Some(_binding)) => {
+            commands.entity(entity).remove::<T>();
+        }
+        (None, None) => {}
+    }
 }
 
 /// Resolves the `(token, width)` border side for a field state.

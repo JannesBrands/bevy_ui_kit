@@ -25,7 +25,7 @@ use super::markers::{
     Md3SearchBarContainer, Md3SearchSuggestionButton, Md3SearchViewBarrier, Md3SearchViewDivider,
     Md3SearchViewHeading, Md3SearchViewIcon, Md3SearchViewPanel, Md3TextFieldContainer,
     Md3TextFieldCounterText, Md3TextFieldHoverLayer, Md3TextFieldLabelText,
-    Md3TextFieldPlaceholderText, Md3TextFieldValueText,
+    Md3TextFieldPlaceholderText, Md3TextFieldShellStyle, Md3TextFieldValueText,
 };
 use super::motion::{
     LABEL_TRANSITION_SECS, Md3SearchAnchorMotion, Md3SearchViewMotion, Md3TextFieldMotion,
@@ -648,6 +648,7 @@ pub fn animate_text_field_visuals_system(
             Option<&mut Node>,
             Option<&mut BorderColor>,
             Option<&Md3TextFieldContainer>,
+            Option<&Md3TextFieldShellStyle>,
         ),
         Or<(With<Md3TextFieldState>, With<Md3TextFieldContainer>)>,
     >,
@@ -692,7 +693,9 @@ pub fn animate_text_field_visuals_system(
     // B25-01: border tweens computed on wrapper rows are applied to
     // their container children in the second pass below.
     let mut border_plans: Vec<(Entity, UiRect, BorderColor)> = Vec::new();
-    for (entity, state, motion, disabled, _node, border_color, _container) in &mut fields {
+    for (entity, state, motion, disabled, _node, border_color, _container, _shell_style) in
+        &mut fields
+    {
         let (Some(state), Some(mut motion)) = (state, motion) else {
             continue;
         };
@@ -919,7 +922,9 @@ pub fn animate_text_field_visuals_system(
 
     // B25-01 second pass: apply the lerped border rect/colour to
     // each field's decorated container child.
-    for (_entity, _state, _motion, _disabled, node, border_color, container) in &mut fields {
+    for (_entity, _state, _motion, _disabled, node, border_color, container, shell_style) in
+        &mut fields
+    {
         let Some(container) = container else {
             continue;
         };
@@ -934,10 +939,19 @@ pub fn animate_text_field_visuals_system(
         {
             node.border = *plan_border_rect;
         }
+        // Notch shells leave the container top colour transparent
+        // (the corner pieces paint the top edge); widths stay full.
+        let container_color = if shell_style.is_some_and(|style| style.has_notch) {
+            let mut color = *plan_border_color;
+            color.top = Color::NONE;
+            color
+        } else {
+            *plan_border_color
+        };
         if let Some(mut border_color) = border_color
-            && *border_color != *plan_border_color
+            && *border_color != container_color
         {
-            *border_color = *plan_border_color;
+            *border_color = container_color;
         }
     }
 }

@@ -91,6 +91,7 @@ mod markers;
 mod motion;
 mod native_projection;
 mod native_sync;
+mod outlined_sync;
 mod search_bar;
 mod search_bar_constraints;
 mod search_bar_style;
@@ -359,6 +360,13 @@ impl Plugin for Md3TextInputsPlugin {
                     cleanup_search_view_barriers_system.after(animate_search_view_system),
                 )
                     .chain(),
+            )
+            // Outlined label/notch geometry copies the container's
+            // lerped border paint, so it runs after the transition.
+            .add_systems(
+                Update,
+                outlined_sync::sync_outlined_text_field_system
+                    .after(animate_text_field_visuals_system),
             );
         app.init_resource::<Md3TextInputsRegistered>();
     }

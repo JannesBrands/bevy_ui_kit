@@ -1,6 +1,7 @@
 //! Text-field variant/filled and decoration-metric setters (split from
 //! `text_field.rs` for the line limit, WP-24-5/WP-29-1).
 
+use bevy::color::Color;
 use bevy::ui::UiRect;
 
 use super::{Md3TextField, Md3TextFieldVariant};
@@ -57,6 +58,41 @@ impl Md3TextField {
         if width_dp.is_finite() && width_dp >= 0.0 {
             self.max_width_dp = Some(width_dp);
         }
+        self
+    }
+
+    /// Sets the caret width in device-independent pixels.
+    ///
+    /// Flutter's `TextField.cursorWidth` defaults to `2.0`; non-finite or
+    /// negative values keep the default.
+    #[must_use]
+    pub const fn cursor_width(mut self, width_dp: f32) -> Self {
+        if width_dp.is_finite() && width_dp >= 0.0 {
+            self.cursor_width_dp = width_dp;
+        }
+        self
+    }
+
+    /// Sets the caret corner radius in device-independent pixels.
+    ///
+    /// Flutter derives `cursorRadius` from the caret width by default; the
+    /// crate paints a `1 dp` rounded rule.
+    #[must_use]
+    pub const fn cursor_radius(mut self, radius_dp: f32) -> Self {
+        if radius_dp.is_finite() && radius_dp >= 0.0 {
+            self.cursor_radius_dp = radius_dp;
+        }
+        self
+    }
+
+    /// Overrides the caret colour.
+    ///
+    /// Without an override the caret paints [`crate::foundations::color::SemanticToken::Primary`]. An
+    /// explicit colour detaches the caret from the theme binding so the
+    /// override survives the colour sync.
+    #[must_use]
+    pub const fn cursor_color(mut self, color: Color) -> Self {
+        self.state.cursor_color = Some(color);
         self
     }
 }

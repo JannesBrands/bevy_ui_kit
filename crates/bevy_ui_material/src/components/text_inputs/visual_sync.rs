@@ -531,6 +531,8 @@ pub fn sync_text_field_visuals_system(
             };
             // B25-01: the fill (and its token binding) paint on the
             // container child, applied in the second pass below.
+            let plan_border_color =
+                super::decoration::notch_color(expected_border_color, shell_style);
             shell_plans.push((
                 entity,
                 TextFieldShellPlan {
@@ -540,7 +542,7 @@ pub fn sync_text_field_visuals_system(
                     min_height: plan_min_height,
                     max_height: plan_max_height,
                     fill: expected_fill,
-                    border_color: expected_border_color,
+                    border_color: plan_border_color,
                     border_token: (decoration && !disabled).then_some(border_token),
                     background_token: if decoration && !disabled {
                         background_token
@@ -946,36 +948,18 @@ pub fn sync_text_field_visuals_system(
         {
             background.0 = plan.fill;
         }
-        match (plan.border_token, theme_border) {
-            (Some(token), Some(mut binding)) => {
-                if binding.0 != token {
-                    binding.0 = token;
-                }
-            }
-            (Some(token), None) => {
-                commands.entity(entity).insert(ThemeBorderColor::new(token));
-            }
-            (None, Some(_binding)) => {
-                commands.entity(entity).remove::<ThemeBorderColor>();
-            }
-            (None, None) => {}
-        }
-        match (plan.background_token, theme_background) {
-            (Some(token), Some(mut binding)) => {
-                if binding.0 != token {
-                    binding.0 = token;
-                }
-            }
-            (Some(token), None) => {
-                commands
-                    .entity(entity)
-                    .insert(ThemeBackgroundColor::new(token));
-            }
-            (None, Some(_binding)) => {
-                commands.entity(entity).remove::<ThemeBackgroundColor>();
-            }
-            (None, None) => {}
-        }
+        super::decoration::sync_token_binding(
+            &mut commands,
+            entity,
+            plan.border_token,
+            theme_border,
+        );
+        super::decoration::sync_token_binding(
+            &mut commands,
+            entity,
+            plan.background_token,
+            theme_background,
+        );
     }
 }
 

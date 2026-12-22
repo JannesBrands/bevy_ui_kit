@@ -9,7 +9,7 @@
 # Files in [exceptions] are legacy oversized modules ratcheted to their
 # exact current non-test code line count (zero slack); they must not grow.
 # Remove an exception once its file is at or below the global limit.
-# The widget-sample audit fixes (2026-12-21) ratcheted four Material
+# The widget-sample audit fixes (2026-12-21) ratcheted Material
 # modules just above the 1,000-line limit; they must not grow and should
 # be split in a follow-up cleanup.
 
@@ -24,10 +24,6 @@ reason = "Widget-sample audit A01-2 selected toggle colors; ratcheted until the 
 [exceptions."crates/bevy_ui_material/src/components/text_inputs/search_bar.rs"]
 max_lines = 1003
 reason = "Widget-sample audit B25-08/B-22-01 absolute placeholder and hint positioning; ratcheted until the search bar module is split."
-
-[exceptions."crates/bevy_ui_material/src/components/text_inputs/text_field/mod.rs"]
-max_lines = 1067
-reason = "Widget-sample audit B25-01 wrapper/container split and B25-02/B25-05 footer/placeholder fixes; ratcheted until the text_field module is split."
 
 [exceptions."crates/bevy_ui_material/src/components/text_inputs/visual_sync.rs"]
 max_lines = 1082

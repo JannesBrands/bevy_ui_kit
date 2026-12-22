@@ -135,7 +135,7 @@ fn hover_tints_filled_field_and_darkens_the_indicator() {
     tick(&mut app, Duration::ZERO);
     assert_eq!(
         component::<Node>(&app, text_field_container(&app, outlined)).border,
-        UiRect::all(Val::Px(1.0))
+        UiRect::new(Val::Px(1.0), Val::Px(1.0), Val::Px(1.0), Val::Px(1.0))
     );
     assert_eq!(
         component::<ThemeBorderColor>(&app, outlined).0,

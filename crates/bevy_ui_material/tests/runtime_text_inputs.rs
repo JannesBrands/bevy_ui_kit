@@ -251,6 +251,8 @@ mod md_inputs_wp5_counter;
 mod md_inputs_wp7_caret_visibility;
 #[path = "runtime_text_inputs/md_nav_wp9.rs"]
 mod md_nav_wp9;
+#[path = "runtime_text_inputs/outlined_notch_geometry.rs"]
+mod outlined_notch_geometry;
 #[path = "runtime_text_inputs/search_animation_and_clear.rs"]
 mod search_animation_and_clear;
 #[path = "runtime_text_inputs/search_core.rs"]

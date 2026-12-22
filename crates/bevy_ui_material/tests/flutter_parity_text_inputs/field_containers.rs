@@ -126,7 +126,10 @@ fn outlined_text_field_container_matches_flutter_defaults() {
     assert_eq!(node.min_height, Val::Px(56.0));
     let container = text_field_container(&app, field);
     let shell = component::<Node>(&app, container);
-    assert_eq!(shell.border, UiRect::all(Val::Px(1.0)));
+    assert_eq!(
+        shell.border,
+        UiRect::new(Val::Px(1.0), Val::Px(1.0), Val::Px(1.0), Val::Px(1.0))
+    );
     assert_eq!(shell.border_radius, BorderRadius::all(Val::Px(4.0)));
     assert_eq!(component::<BackgroundColor>(&app, container).0, Color::NONE);
     assert!(
@@ -183,7 +186,7 @@ fn focus_switches_border_to_two_dp_primary() {
     tick(&mut app, Duration::from_millis(167));
     assert_eq!(
         component::<Node>(&app, text_field_container(&app, outlined)).border,
-        UiRect::all(Val::Px(2.0))
+        UiRect::new(Val::Px(2.0), Val::Px(2.0), Val::Px(2.0), Val::Px(2.0))
     );
     assert_eq!(
         component::<ThemeBorderColor>(&app, outlined).0,
@@ -217,7 +220,7 @@ fn focused_error_border_uses_two_dp_error() {
 
     assert_eq!(
         component::<Node>(&app, text_field_container(&app, field)).border,
-        UiRect::all(Val::Px(2.0))
+        UiRect::new(Val::Px(2.0), Val::Px(2.0), Val::Px(2.0), Val::Px(2.0))
     );
     assert_eq!(
         component::<ThemeBorderColor>(&app, field).0,
