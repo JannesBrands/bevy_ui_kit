@@ -1,10 +1,13 @@
 name: CI
 
 on:
-  # Required checks run on every pull request targeting main. Pushes to main
-  # do not re-run them: linear PR merges land the already-validated tree.
+  # Required checks run on every pull request targeting main and on every
+  # merge-queue group (the queue validates the rebased batch before it
+  # lands). Pushes to main do not re-run them: linear PR merges land the
+  # already-validated tree.
   pull_request:
     branches: [main]
+  merge_group:
   workflow_dispatch:
 
 concurrency:
