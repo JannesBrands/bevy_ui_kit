@@ -202,8 +202,9 @@ install is needed. If a file ever exceeds the limit, split it into
 submodules/subfolders or deduplicate it; the only alternative is a
 reasoned ratchet in `loc-limit.toml` (an `[exceptions]` entry pinned to
 the file's exact current count, zero slack, with a required `reason`) —
-no exceptions remain today, and a ratchet must be removed again once
-its file is back within the limit. All repository tooling is native
+currently four Material modules are ratcheted there until they are
+split, and a ratchet must be removed again once its file is back within
+the limit. All repository tooling is native
 Rust (`xtask`) or Bash; there is no Python anywhere in this repo.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full development workflow.
