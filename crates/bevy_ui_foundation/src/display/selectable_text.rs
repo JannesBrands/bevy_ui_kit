@@ -64,8 +64,10 @@ use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
+use bevy::ecs::lifecycle::HookContext;
 use bevy::ecs::observer::On;
 use bevy::ecs::system::{Commands, Query, ResMut};
+use bevy::ecs::world::DeferredWorld;
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::picking::events::{PointerDrag, PointerPress};
@@ -117,6 +119,10 @@ pub(super) fn resolved_text_entity(owner: Entity, state: &SelectableTextState) -
 /// sync re-renders. Pointer observers, selection handles, and the
 /// toolbar all write through the same setters a host uses.
 #[derive(Component, Debug, Clone, PartialEq)]
+#[component(
+    on_remove = despawn_selectable_toolbar,
+    on_despawn = despawn_selectable_toolbar
+)]
 #[allow(
     clippy::struct_excessive_bools,
     reason = "the flags mirror Flutter SelectableText options (showCursor, enableInteractiveSelection) plus WP-11 handle/toolbar opt-ins"
@@ -396,6 +402,21 @@ impl SelectableTextState {
             .map(|segment| grapheme_count(segment))
             .sum()
     }
+}
+
+/// Despawns the owner's toolbar portal when its state is removed
+/// or its entity despawns (issue #44): the portal is a sibling of
+/// the text under the shared parent, so the hierarchy alone never
+/// takes it along. `try_despawn` keeps the parent-cascade and
+/// toolbar-first orders (portal already gone) harmless no-ops.
+fn despawn_selectable_toolbar(mut world: DeferredWorld, context: HookContext) {
+    let Some(portal) = world
+        .get::<SelectableTextState>(context.entity)
+        .and_then(|state| state.toolbar_entity)
+    else {
+        return;
+    };
+    world.commands().entity(portal).try_despawn();
 }
 
 /// Emitted on the selectable-text owner when a copy is requested
@@ -1782,5 +1803,239 @@ mod tests {
             },
             "hello"
         );
+    }
+
+    fn spawn_parent(app: &mut App) -> Entity {
+        let parent = app.world_mut().spawn(Node::default()).id();
+        app.world_mut().flush();
+        parent
+    }
+
+    fn spawn_selectable_under(app: &mut App, parent: Entity, builder: UiSelectableText) -> Entity {
+        let root = {
+            let mut commands = app.world_mut().commands();
+            builder.spawn_into(&mut commands, Some(parent))
+        };
+        app.world_mut().flush();
+        root
+    }
+
+    fn toolbar_portals(app: &mut App) -> Vec<Entity> {
+        let mut query = app
+            .world_mut()
+            .query::<(Entity, &super::SelectableTextToolbarPortal)>();
+        query.iter(app.world()).map(|(entity, _)| entity).collect()
+    }
+
+    fn toolbar_button_count(app: &mut App) -> usize {
+        let mut query = app
+            .world_mut()
+            .query::<&super::SelectableTextToolbarButton>();
+        query.iter(app.world()).count()
+    }
+
+    // Issue #44: the toolbar portal is a sibling of the text under
+    // the same parent, so despawning only the text used to leave
+    // the portal (and its buttons) behind.
+    #[test]
+    fn toolbar_portal_despawns_when_text_despawns_under_parent() {
+        let mut app = test_app();
+        let parent = spawn_parent(&mut app);
+        let root = spawn_selectable_under(
+            &mut app,
+            parent,
+            UiSelectableText::new("hello").selection_toolbar(true),
+        );
+        let portals = toolbar_portals(&mut app);
+        assert_eq!(portals.len(), 1, "one portal spawned beside the text");
+        assert!(toolbar_button_count(&mut app) > 0, "portal carries buttons");
+
+        app.world_mut().despawn(root);
+        app.update();
+
+        assert!(app.world().get_entity(parent).is_ok(), "parent survives");
+        for portal in portals {
+            assert!(
+                app.world().get_entity(portal).is_err(),
+                "the toolbar portal despawns with its text"
+            );
+        }
+        assert_eq!(
+            toolbar_button_count(&mut app),
+            0,
+            "the toolbar buttons despawn with the portal"
+        );
+    }
+
+    // Issue #44 (no-parent shape): a parentless text's portal has
+    // no hierarchy link to the text at all and must still go.
+    #[test]
+    fn toolbar_portal_despawns_when_parentless_text_despawns() {
+        let mut app = test_app();
+        let root = spawn_selectable(
+            &mut app,
+            UiSelectableText::new("hello").selection_toolbar(true),
+        );
+        let portals = toolbar_portals(&mut app);
+        assert_eq!(portals.len(), 1, "one portal spawned beside the text");
+
+        app.world_mut().despawn(root);
+        app.update();
+
+        for portal in portals {
+            assert!(
+                app.world().get_entity(portal).is_err(),
+                "the toolbar portal despawns with its parentless text"
+            );
+        }
+    }
+
+    // Issue #44: despawning the shared parent takes text and
+    // toolbar together (hierarchy cascade, no double despawn).
+    #[test]
+    fn toolbar_portal_and_text_despawn_with_parent() {
+        let mut app = test_app();
+        let parent = spawn_parent(&mut app);
+        let root = spawn_selectable_under(
+            &mut app,
+            parent,
+            UiSelectableText::new("hello").selection_toolbar(true),
+        );
+        let portals = toolbar_portals(&mut app);
+        assert_eq!(portals.len(), 1, "one portal spawned beside the text");
+
+        app.world_mut().despawn(parent);
+        app.update();
+
+        assert!(app.world().get_entity(root).is_err(), "text despawns");
+        for portal in portals {
+            assert!(
+                app.world().get_entity(portal).is_err(),
+                "the toolbar portal despawns with the parent"
+            );
+        }
+    }
+
+    // Issue #44: removing the state component (without despawning
+    // the entity) despawns the toolbar too — the portal only ever
+    // serves that state, so keeping it would leak a dead toolbar.
+    #[test]
+    fn toolbar_portal_despawns_when_state_component_removed() {
+        let mut app = test_app();
+        let parent = spawn_parent(&mut app);
+        let root = spawn_selectable_under(
+            &mut app,
+            parent,
+            UiSelectableText::new("hello").selection_toolbar(true),
+        );
+        let portals = toolbar_portals(&mut app);
+        assert_eq!(portals.len(), 1, "one portal spawned beside the text");
+
+        app.world_mut()
+            .entity_mut(root)
+            .remove::<SelectableTextState>();
+        app.update();
+
+        assert!(
+            app.world().get_entity(root).is_ok(),
+            "the entity itself survives the component removal"
+        );
+        for portal in portals {
+            assert!(
+                app.world().get_entity(portal).is_err(),
+                "the toolbar portal despawns with its state"
+            );
+        }
+    }
+
+    // Issue #44: a toolbar that is currently open (visible) goes
+    // away with its text like a closed one.
+    #[test]
+    fn open_toolbar_portal_despawns_when_text_despawns() {
+        let mut app = test_app();
+        let parent = spawn_parent(&mut app);
+        let root = spawn_selectable_under(
+            &mut app,
+            parent,
+            UiSelectableText::new("hello world").selection_toolbar(true),
+        );
+        let portal_entity = owner_state(&app, root)
+            .toolbar_entity
+            .expect("portal spawned");
+        insert_line_layout(&mut app, root);
+        press(&mut app, root, Vec2::new(65.0, 10.0), 1);
+        drag(&mut app, root, Vec2::new(25.0, 10.0));
+        app.update();
+        assert!(
+            app.world()
+                .get::<OverlayPortal>(portal_entity)
+                .unwrap()
+                .open,
+            "the toolbar is open before the despawn"
+        );
+
+        app.world_mut().despawn(root);
+        app.update();
+
+        assert!(
+            app.world().get_entity(portal_entity).is_err(),
+            "the open toolbar portal despawns with its text"
+        );
+    }
+
+    // Issue #44: despawning the toolbar first must not turn the
+    // later text despawn into an error.
+    #[test]
+    fn despawning_toolbar_first_then_text_is_clean() {
+        let mut app = test_app();
+        let parent = spawn_parent(&mut app);
+        let root = spawn_selectable_under(
+            &mut app,
+            parent,
+            UiSelectableText::new("hello").selection_toolbar(true),
+        );
+        let portal_entity = owner_state(&app, root)
+            .toolbar_entity
+            .expect("portal spawned");
+
+        app.world_mut().despawn(portal_entity);
+        app.update();
+        assert!(
+            app.world().get_entity(portal_entity).is_err(),
+            "the portal is gone first"
+        );
+
+        app.world_mut().despawn(root);
+        app.update();
+        assert!(
+            app.world().get_entity(root).is_err(),
+            "the text despawns cleanly afterwards"
+        );
+    }
+
+    // Issue #44: a list/page rebuilding its text under one parent
+    // must not accumulate portals.
+    #[test]
+    fn rebuilding_text_ten_times_leaves_one_toolbar_portal() {
+        let mut app = test_app();
+        let parent = spawn_parent(&mut app);
+        let mut current: Option<Entity> = None;
+        for _ in 0..10 {
+            if let Some(old) = current {
+                app.world_mut().despawn(old);
+                app.update();
+            }
+            current = Some(spawn_selectable_under(
+                &mut app,
+                parent,
+                UiSelectableText::new("hello").selection_toolbar(true),
+            ));
+            app.update();
+            assert_eq!(
+                toolbar_portals(&mut app).len(),
+                1,
+                "exactly one portal after each rebuild"
+            );
+        }
     }
 }
