@@ -531,3 +531,52 @@ fn date_picker_rows_repaint_when_the_text_style_colour_changes() {
         "parked day rows repaint with the new text style colour"
     );
 }
+
+#[test]
+fn day_weekday_labels_follow_the_selected_month_and_year() {
+    let mut app = pickers_test_app();
+    let picker = spawn_date_picker(
+        &mut app,
+        &CupertinoDatePicker::new(
+            CupertinoDatePickerMode::Date,
+            CupertinoDateTime::new(2024, 6, 15, 0, 0, 0),
+        )
+        .show_day_of_week(true),
+    );
+    settle(&mut app);
+    let day_wheel = date_column_wheel(&app, picker, CupertinoDateColumn::Day);
+    let day15_label = |app: &App| {
+        descendants_with::<CupertinoWheelItemText>(app, picker)
+            .into_iter()
+            .find_map(|row| {
+                let item = app.world().entity(row).get::<CupertinoWheelItemText>()?;
+                (item.wheel == day_wheel && item.logical_index == Some(14))
+                    .then(|| item.label.clone())
+            })
+            .expect("day 15 pool row")
+    };
+    assert_eq!(day15_label(&app), "Sat 15", "15 June 2024 was a Saturday");
+
+    app.world_mut()
+        .get_mut::<CupertinoDatePickerState>(picker)
+        .expect("date picker state")
+        .set_date_time(CupertinoDateTime::new(2024, 7, 15, 0, 0, 0));
+    settle(&mut app);
+
+    assert_eq!(
+        day15_label(&app),
+        "Mon 15",
+        "15 July 2024 is a Monday; weekday labels regenerate with the month"
+    );
+    let wheel = wheel(&app, day_wheel);
+    assert_eq!(
+        wheel.labels()[14],
+        "Mon 15",
+        "wheel label vector regenerated"
+    );
+    assert_eq!(
+        wheel.semantics_label_at(14),
+        Some("Mon 15"),
+        "semantics labels regenerate with the month"
+    );
+}
