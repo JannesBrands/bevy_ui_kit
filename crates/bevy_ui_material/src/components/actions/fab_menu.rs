@@ -270,7 +270,10 @@ fn spawn_visible_action_label(
             Node {
                 position_type: bevy::ui::PositionType::Absolute,
                 left: Val::Px(-160.0),
-                right: Val::Px(0.0),
+                // Anchor the holder's right edge to the FAB's left edge so
+                // the pill sits beside the FAB (with an 8px gap) instead of
+                // covering its icon.
+                right: Val::Percent(100.0),
                 top: Val::Px(0.0),
                 bottom: Val::Px(0.0),
                 flex_direction: FlexDirection::Row,
