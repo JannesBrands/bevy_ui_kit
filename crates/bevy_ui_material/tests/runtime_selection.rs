@@ -160,6 +160,8 @@ mod slider_animation;
 mod slider_wp10;
 #[path = "runtime_selection/sliders.rs"]
 mod sliders;
+#[path = "runtime_selection/time_picker_day_period.rs"]
+mod time_picker_day_period;
 #[path = "runtime_selection/time_pickers.rs"]
 mod time_pickers;
 #[path = "runtime_selection/wp28_1_directional.rs"]

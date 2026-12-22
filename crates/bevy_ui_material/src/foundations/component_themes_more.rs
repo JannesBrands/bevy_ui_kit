@@ -1304,8 +1304,9 @@ impl Md3SnackBarThemeData {
 /// Beyond the dialog surface slots (background role, elevation,
 /// shape), the dial/input/help/period slots Flutter carries paint
 /// inside the picker: dial fill/hand/labels (active and inactive),
-/// hour/minute field tiles and labels, day-period badge and segment
-/// colours, the entry-mode toggle glyph, the input tiles, the
+/// hour/minute field tiles and labels, day-period segment colours
+/// (with the badge label role as their text fallback), the
+/// entry-mode toggle glyph, the input tiles, the
 /// selector separator, and the cancel/confirm action foregrounds.
 /// Colour slots are semantic tokens repainted through `Theme*Color`
 /// bindings; every field defaults to `None`, keeping the previous
@@ -1357,17 +1358,24 @@ pub struct Md3TimePickerThemeData {
     /// Field tile corner geometry (`TimePickerThemeData.hourMinuteShape`);
     /// only the top-left radius resolves onto the tile.
     pub hour_minute_shape: Option<ShapeSpec>,
-    /// Day-period badge fill role (`TimePickerThemeData.dayPeriodColor`;
-    /// default `primary`).
+    /// Unselected day-period segment fill role
+    /// (`TimePickerThemeData.dayPeriodColor`); unset keeps the
+    /// unselected half transparent (the M3 default). The selected
+    /// half paints [`Self::selected_day_period_background_color`]
+    /// instead.
     pub day_period_background_color: Option<SemanticToken>,
-    /// Selected landscape segment fill role (default
+    /// Selected day-period segment fill role (default
     /// `tertiaryContainer`).
     pub selected_day_period_background_color: Option<SemanticToken>,
-    /// Unselected segment label role (default `onSurfaceVariant`).
+    /// Unselected segment label role (default `onSurfaceVariant`,
+    /// falling back to [`Self::period_badge_text_color`] when unset).
     pub day_period_text_color: Option<SemanticToken>,
-    /// Selected segment label role (default `onTertiaryContainer`).
+    /// Selected segment label role (default `onTertiaryContainer`,
+    /// falling back to [`Self::period_badge_text_color`] when unset).
     pub selected_day_period_text_color: Option<SemanticToken>,
-    /// Day-period badge label role (default `onPrimary`).
+    /// Fallback day-period label role for either segment half when
+    /// its specific text role above is unset (the former toggling
+    /// badge's label role; unset keeps each half's own M3 default).
     pub period_badge_text_color: Option<SemanticToken>,
     /// Day-period control corner geometry
     /// (`TimePickerThemeData.dayPeriodShape`); the badge tile's radius
@@ -1526,7 +1534,7 @@ impl Md3TimePickerThemeData {
         }
     }
 
-    /// Resolves the selected landscape day-period segment fill role
+    /// Resolves the selected day-period segment fill role
     /// (default `tertiaryContainer`).
     #[must_use]
     pub fn selected_day_period_background(&self) -> SemanticToken {

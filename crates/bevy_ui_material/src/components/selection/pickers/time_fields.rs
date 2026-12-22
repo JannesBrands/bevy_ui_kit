@@ -2,11 +2,10 @@
 
 use super::common::{
     TIME_DIALOG_HEADER_WIDTH_DP, TIME_DIALOG_PERIOD_HEIGHT_DP, TIME_DIALOG_PERIOD_ROW_DP,
-    picker_disabled_container, picker_disabled_content, spawn_picker_text,
+    period_segment_colors, picker_disabled_container, picker_disabled_content, spawn_picker_text,
 };
 use super::time_handlers::{
-    on_time_input_clicked, on_time_input_submitted, on_time_period_activated,
-    on_time_period_segment_activated,
+    on_time_input_clicked, on_time_input_submitted, on_time_period_segment_activated,
 };
 use super::time_state::{Md3TimePickerField, Md3TimePickerOrientation, Md3TimePickerState};
 use super::time_visuals::{
@@ -172,118 +171,37 @@ pub(super) fn spawn_time_field(
     field
 }
 
-/// Spawns a clickable `AM`/`PM` badge for 12-hour presentations.
-///
-/// Flutter's `_DialDayPeriodControl`/`_TimePickerInput` period selector flips
-/// the day period when tapped (`time_picker.dart:600-700`), so the badge is a
-/// real button rather than static text.
-pub(super) fn spawn_period_badge(
-    commands: &mut Commands,
-    parent: Entity,
-    theme: &Md3Theme,
-    state: Md3TimePickerState,
-    picker: Entity,
-    height_dp: f32,
-) -> Entity {
-    let scheme = theme.color_scheme();
-    let period = if state.is_pm() { "PM" } else { "AM" };
-    // WP-31/THEME-03: themed period badge roles + radius.
-    let picker_theme = theme.time_picker_theme.clone().unwrap_or_default();
-    let badge_token = picker_theme
-        .day_period_background_color
-        .unwrap_or(SemanticToken::Primary);
-    let badge_radius = picker_theme.day_period_shape.map_or(8.0, |shape| {
-        let radius = shape.top_left;
-        if radius.is_finite() && radius >= 0.0 {
-            radius
-        } else {
-            8.0
-        }
-    });
-    let background = if state.disabled {
-        picker_disabled_container(&scheme)
-    } else {
-        scheme.color(badge_token)
-    };
-    let mut a11y = Md3A11yMeta::new(Md3A11yRole::Button).with_label(period);
-    if state.disabled {
-        a11y = a11y.with_disabled();
-    }
-    let mut badge = commands.spawn((
-        UiWidgetButton,
-        Md3PeriodButton { picker },
-        PickingInteraction::default(),
-        Md3FocusRing::new(),
-        Md3InteractionState {
-            disabled: state.disabled,
-            ..Md3InteractionState::new()
-        },
-        a11y,
-        Node {
-            // WP-11/TP4: vertical day-period segment, 52 dp wide and
-            // `height_dp` tall (80 dial / 72 input).
-            width: Val::Px(52.0),
-            height: Val::Px(height_dp),
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::Center,
-            border_radius: BorderRadius::all(Val::Px(badge_radius)),
-            ..Node::default()
-        },
-        BackgroundColor(background),
-        ChildOf(parent),
-    ));
-    if state.disabled {
-        badge.insert((InteractionDisabled, Md3Disabled));
-    } else {
-        badge.insert((TabIndex(0), ThemeBackgroundColor::new(badge_token)));
-    }
-    let badge = badge.id();
-    if !state.disabled {
-        commands.entity(badge).observe(on_time_period_activated);
-    }
-    let text = spawn_picker_text(
-        commands,
-        badge,
-        theme,
-        period,
-        picker_theme
-            .period_badge_text_color
-            .unwrap_or(SemanticToken::OnPrimary),
-        TypeScaleToken::LabelLarge,
-    );
-    if state.disabled {
-        commands
-            .entity(text)
-            .remove::<ThemeTextColor>()
-            .insert(TextColor(picker_disabled_content(&scheme)));
-    }
-    commands.entity(text).insert(Md3PeriodBadge {
-        picker,
-        segment_pm: None,
-    });
-    badge
+/// Geometry of one `AM`/`PM` period segment.
+struct PeriodSegmentGeometry {
+    width: Val,
+    height: Val,
+    border_radius: BorderRadius,
 }
 
-/// Spawns one half of the landscape `AM`/`PM` segmented control.
+/// Spawns one `AM`/`PM` period segment button.
 ///
-/// Each half is 108 dp wide and 38 dp tall (`dayPeriodLandscapeSize`
-/// 216x38 split in two, `time_picker.dart:3682,702-746`); the selected half
-/// paints `tertiaryContainer`, the other stays transparent on the dialog
-/// surface inside an `outline` border with 8 dp outer corners
-/// (`time_picker.dart:3692-3700`).
-pub(super) fn spawn_dial_period_segment(
+/// Shared by the landscape row (108x38 halves, left/right rounding), the
+/// portrait dial column and the input-mode column (52 dp wide halves stacked
+/// vertically, top/bottom rounding). Each half is a real button: the selected
+/// half paints the selected day-period background and text roles, the other
+/// paints the unselected day-period roles (transparent fill when unset)
+/// inside the outline border (Flutter `_AmPmButton`,
+/// `time_picker.dart:702-746`).
+fn spawn_period_segment(
     commands: &mut Commands,
     parent: Entity,
     theme: &Md3Theme,
     state: Md3TimePickerState,
     picker: Entity,
     pm: bool,
+    geometry: PeriodSegmentGeometry,
 ) -> Entity {
     let scheme = theme.color_scheme();
     let selected = state.is_pm() == pm;
-    // WP-31/THEME-03: themed period segment roles.
+    // WP-31/THEME-03: themed period segment roles, resolved once for
+    // spawn and the runtime sync alike.
     let picker_theme = theme.time_picker_theme.clone().unwrap_or_default();
-    let segment_token = picker_theme.selected_day_period_background();
+    let (background_token, text_token) = period_segment_colors(&picker_theme, selected);
     let label = if pm { "PM" } else { "AM" };
     let mut a11y = Md3A11yMeta::new(Md3A11yRole::Button).with_label(label);
     if selected {
@@ -292,13 +210,6 @@ pub(super) fn spawn_dial_period_segment(
     if state.disabled {
         a11y = a11y.with_disabled();
     }
-    // AM rounds its left corners, PM its right corners
-    // (`time_picker.dart:711-724`).
-    let border_radius = if pm {
-        BorderRadius::px(0.0, 8.0, 8.0, 0.0)
-    } else {
-        BorderRadius::px(8.0, 0.0, 0.0, 8.0)
-    };
     let mut segment = commands.spawn((
         UiWidgetButton,
         Md3PeriodButton { picker },
@@ -312,25 +223,27 @@ pub(super) fn spawn_dial_period_segment(
         },
         a11y,
         Node {
-            width: Val::Px(TIME_DIALOG_HEADER_WIDTH_DP / 2.0),
-            height: Val::Px(TIME_DIALOG_PERIOD_HEIGHT_DP),
+            width: geometry.width,
+            height: geometry.height,
             padding: UiRect::ZERO,
             align_items: AlignItems::Center,
             justify_content: JustifyContent::Center,
             border: UiRect::all(Val::Px(1.0)),
-            border_radius,
+            border_radius: geometry.border_radius,
             ..Node::default()
         },
-        BackgroundColor(if selected && !state.disabled {
-            scheme.color(segment_token)
-        } else {
+        BackgroundColor(if state.disabled {
             Color::NONE
+        } else {
+            background_token.map_or(Color::NONE, |token| scheme.color(token))
         }),
         BorderColor::all(scheme.color(SemanticToken::Outline)),
         ChildOf(parent),
     ));
-    if selected && !state.disabled {
-        segment.insert(ThemeBackgroundColor::new(segment_token));
+    if let Some(token) = background_token
+        && !state.disabled
+    {
+        segment.insert(ThemeBackgroundColor::new(token));
     }
     if state.disabled {
         segment.insert((InteractionDisabled, Md3Disabled));
@@ -343,15 +256,6 @@ pub(super) fn spawn_dial_period_segment(
             .entity(segment)
             .observe(on_time_period_segment_activated);
     }
-    let text_token = if selected {
-        picker_theme
-            .selected_day_period_text_color
-            .unwrap_or(SemanticToken::OnTertiaryContainer)
-    } else {
-        picker_theme
-            .day_period_text_color
-            .unwrap_or(SemanticToken::OnSurfaceVariant)
-    };
     let text = spawn_picker_text(
         commands,
         segment,
@@ -360,11 +264,120 @@ pub(super) fn spawn_dial_period_segment(
         text_token,
         TypeScaleToken::TitleMedium,
     );
+    if state.disabled {
+        commands
+            .entity(text)
+            .remove::<ThemeTextColor>()
+            .insert(TextColor(picker_disabled_content(&scheme)));
+    }
     commands.entity(text).insert(Md3PeriodBadge {
         picker,
         segment_pm: Some(pm),
     });
     segment
+}
+
+/// Spawns the portrait/input `AM`/`PM` control for 12-hour presentations.
+///
+/// Flutter's `_DayPeriodControl` stacks both halves in a column in portrait
+/// dial and input mode (`time_picker.dart:651-700`): `AM` on top with its top
+/// corners rounded, `PM` below with its bottom corners rounded, the whole
+/// control 52 dp wide and `height_dp` tall (80 dial / 72 input). Showing both
+/// halves (instead of one toggling badge) makes the inactive period visible
+/// and tap-selectable.
+pub(super) fn spawn_period_badge(
+    commands: &mut Commands,
+    parent: Entity,
+    theme: &Md3Theme,
+    state: Md3TimePickerState,
+    picker: Entity,
+    height_dp: f32,
+) -> Entity {
+    let picker_theme = theme.time_picker_theme.clone().unwrap_or_default();
+    let badge_radius = picker_theme.day_period_shape.map_or(8.0, |shape| {
+        let radius = shape.top_left;
+        if radius.is_finite() && radius >= 0.0 {
+            radius
+        } else {
+            8.0
+        }
+    });
+    let column = commands
+        .spawn((
+            Node {
+                width: Val::Px(52.0),
+                height: Val::Px(height_dp),
+                flex_direction: FlexDirection::Column,
+                ..Node::default()
+            },
+            ChildOf(parent),
+        ))
+        .id();
+    let half = height_dp / 2.0;
+    let _ = spawn_period_segment(
+        commands,
+        column,
+        theme,
+        state,
+        picker,
+        false,
+        PeriodSegmentGeometry {
+            width: Val::Percent(100.0),
+            height: Val::Px(half),
+            border_radius: BorderRadius::px(badge_radius, badge_radius, 0.0, 0.0),
+        },
+    );
+    let _ = spawn_period_segment(
+        commands,
+        column,
+        theme,
+        state,
+        picker,
+        true,
+        PeriodSegmentGeometry {
+            width: Val::Percent(100.0),
+            height: Val::Px(half),
+            border_radius: BorderRadius::px(0.0, 0.0, badge_radius, badge_radius),
+        },
+    );
+    column
+}
+
+/// Spawns one half of the landscape `AM`/`PM` segmented control.
+///
+/// Each half is 108 dp wide and 38 dp tall (`dayPeriodLandscapeSize`
+/// 216x38 split in two, `time_picker.dart:3682,702-746`); the selected half
+/// paints the selected day-period role, the other the unselected role
+/// when themed (transparent otherwise) on the dialog surface inside an
+/// `outline` border with 8 dp outer corners (`time_picker.dart:3692-3700`).
+pub(super) fn spawn_dial_period_segment(
+    commands: &mut Commands,
+    parent: Entity,
+    theme: &Md3Theme,
+    state: Md3TimePickerState,
+    picker: Entity,
+    pm: bool,
+) -> Entity {
+    // AM rounds its left corners, PM its right corners
+    // (`time_picker.dart:711-724`).
+    let border_radius = if pm {
+        BorderRadius::px(0.0, 8.0, 8.0, 0.0)
+    } else {
+        BorderRadius::px(8.0, 0.0, 0.0, 8.0)
+    };
+    spawn_period_segment(
+        commands,
+        parent,
+        theme,
+        state,
+        picker,
+        pm,
+        PeriodSegmentGeometry {
+            width: Val::Px(TIME_DIALOG_HEADER_WIDTH_DP / 2.0),
+            height: Val::Px(TIME_DIALOG_PERIOD_HEIGHT_DP),
+            border_radius,
+        },
+    )
 }
 
 /// Spawns the landscape `AM`/`PM` segmented row.

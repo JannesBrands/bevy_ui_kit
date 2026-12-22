@@ -7,6 +7,7 @@ use crate::core::events::Md3Date;
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
+use crate::foundations::component_themes_more::Md3TimePickerThemeData;
 use crate::foundations::motion::sample_cubic;
 use crate::foundations::state_layer::StateLayerTokens;
 use crate::foundations::theme::{Md3Theme, ThemeTextColor};
@@ -876,6 +877,37 @@ pub(super) fn picker_disabled_container(scheme: &Md3ColorScheme) -> Color {
         .with_alpha(StateLayerTokens::DISABLED_CONTAINER)
 }
 
+/// Resolves the `(fill, label)` roles of one day-period segment half
+/// from the picker theme: the selected half paints the selected
+/// day-period background with its label, the unselected half paints
+/// `day_period_background_color` (transparent when unset) with its
+/// label. Each label falls back to `period_badge_text_color` before
+/// its M3 default (`onTertiaryContainer` selected, `onSurfaceVariant`
+/// unselected). Spawn and the runtime sync share this resolution so
+/// tapping between halves keeps the themed colours.
+pub(super) fn period_segment_colors(
+    theme: &Md3TimePickerThemeData,
+    selected: bool,
+) -> (Option<SemanticToken>, SemanticToken) {
+    if selected {
+        (
+            Some(theme.selected_day_period_background()),
+            theme
+                .selected_day_period_text_color
+                .or(theme.period_badge_text_color)
+                .unwrap_or(SemanticToken::OnTertiaryContainer),
+        )
+    } else {
+        (
+            theme.day_period_background_color,
+            theme
+                .day_period_text_color
+                .or(theme.period_badge_text_color)
+                .unwrap_or(SemanticToken::OnSurfaceVariant),
+        )
+    }
+}
+
 /// Spawns one `Cancel` or `OK` text button.
 pub(super) fn spawn_picker_action(
     commands: &mut Commands,
@@ -1006,11 +1038,13 @@ mod tests {
     )]
     use super::{
         Md3DateDialogKind, Md3PickerDialogOrientation, date_dialog_geometry,
-        date_dialog_text_scale, date_grid_pad_dp, date_grid_row_dp, time_dialog_geometry,
-        time_dialog_text_scale,
+        date_dialog_text_scale, date_grid_pad_dp, date_grid_row_dp, period_segment_colors,
+        time_dialog_geometry, time_dialog_text_scale,
     };
     use crate::components::selection::pickers::date_state::Md3DatePickerMode;
     use crate::components::selection::pickers::time_state::Md3TimePickerMode;
+    use crate::foundations::color::SemanticToken;
+    use crate::foundations::component_themes_more::Md3TimePickerThemeData;
     use crate::foundations::theme::Md3Theme;
 
     /// Shorthand for a single-date dialog geometry request at scale 1.0,
@@ -1338,5 +1372,57 @@ mod tests {
         assert_eq!(date_grid_pad_dp(Portrait), 12.0);
         assert_eq!(date_grid_pad_dp(Landscape), 8.0);
         assert_eq!(date_grid_pad_dp(Unknown), 8.0);
+    }
+
+    #[test]
+    fn period_segment_colors_defaults_fallback_and_specific_wins() {
+        let default = Md3TimePickerThemeData::default();
+        assert_eq!(
+            period_segment_colors(&default, true),
+            (
+                Some(SemanticToken::TertiaryContainer),
+                SemanticToken::OnTertiaryContainer
+            )
+        );
+        assert_eq!(
+            period_segment_colors(&default, false),
+            (None, SemanticToken::OnSurfaceVariant),
+            "unset unselected fill stays transparent"
+        );
+
+        // The badge label role is the fallback for either half; the
+        // unselected fill role paints only the unselected half.
+        let fallback = Md3TimePickerThemeData {
+            day_period_background_color: Some(SemanticToken::Error),
+            period_badge_text_color: Some(SemanticToken::OnError),
+            ..Md3TimePickerThemeData::default()
+        };
+        assert_eq!(
+            period_segment_colors(&fallback, true),
+            (
+                Some(SemanticToken::TertiaryContainer),
+                SemanticToken::OnError
+            )
+        );
+        assert_eq!(
+            period_segment_colors(&fallback, false),
+            (Some(SemanticToken::Error), SemanticToken::OnError)
+        );
+
+        // Specific per-half text roles win over the badge fallback.
+        let specific = Md3TimePickerThemeData {
+            day_period_text_color: Some(SemanticToken::Secondary),
+            selected_day_period_text_color: Some(SemanticToken::Tertiary),
+            period_badge_text_color: Some(SemanticToken::OnError),
+            ..Md3TimePickerThemeData::default()
+        };
+        assert_eq!(
+            period_segment_colors(&specific, true).1,
+            SemanticToken::Tertiary
+        );
+        assert_eq!(
+            period_segment_colors(&specific, false).1,
+            SemanticToken::Secondary
+        );
     }
 }
