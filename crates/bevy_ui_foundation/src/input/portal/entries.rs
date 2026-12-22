@@ -95,9 +95,17 @@ impl OverlayEntry {
 /// topmost opaque entry and removes it — restoring every overwritten
 /// component — once the entry is back onstage or leaves the host list.
 /// The `previous_*` fields are the values captured when the occlusion
-/// started (later external writes to `Display`/`Pickable` while occluded
-/// are adopted as the new restore values, so a portal opened under an
-/// opaque entry still restores to visible when the occlusion lifts).
+/// started — except `previous_display`, which is (re)captured at the
+/// moment the display override is first applied, so a `Node` inserted
+/// while covered restores its own display. Later external writes to
+/// `Display`/`Pickable`/`TickerModeNode` while occluded that differ
+/// from the override value are adopted as the new restore values (a
+/// portal opened under an opaque entry still restores to visible when
+/// the occlusion lifts); writes equal to the override value are
+/// indistinguishable from the override itself and keep the captured
+/// value. An [`AccessibilityNode`] the app inserts while covered is
+/// adopted the same way when it is visible; one inserted already
+/// hidden is indistinguishable from a node occlusion created.
 /// Hosts should not insert or mutate this component by hand.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(
@@ -124,6 +132,10 @@ pub struct OverlayOccludedNode {
     /// Whether occlusion set the accessibility hidden flag (skipped
     /// entries only; a pre-existing hidden flag is left alone).
     pub accessibility_hidden_by_occlusion: bool,
+    /// Whether occlusion created the [`AccessibilityNode`] (the entry
+    /// had none when the skipped override was applied), so restore
+    /// removes it instead of merely unhiding it.
+    pub accessibility_node_created_by_occlusion: bool,
     /// Whether occlusion added [`FocusExcluded`] (absent at capture).
     pub focus_excluded_by_occlusion: bool,
 }
@@ -142,7 +154,10 @@ enum OverlayOcclusionKind {
 
 /// Restores every component [`OverlayOccludedNode`] overrode and drops
 /// the marker (the inverse of the apply pass in
-/// [`sync_overlay_host_entries_system`]).
+/// [`sync_overlay_host_entries_system`]). Entry commands use the
+/// silenced `try_*` variants throughout the sync: a host list may
+/// still hold the id of an entry despawned while covered, and
+/// applying to it must be a no-op rather than an error.
 #[allow(
     clippy::too_many_arguments,
     reason = "one restore pass over the five overridden components; each query mirrors one component"
@@ -156,9 +171,13 @@ fn restore_overlay_occlusion(
     accessibility_nodes: &mut Query<&mut AccessibilityNode>,
     commands: &mut Commands,
 ) {
+    // A component whose current value differs from the override value
+    // was written by the app since the last covered pass (possibly in
+    // the same interval as the lift): adopt it and leave it alone.
     if marker.display_overridden
         && let Some(previous) = marker.previous_display
         && let Ok(mut node) = nodes.get_mut(entity)
+        && node.display == Display::None
     {
         node.display = previous;
     }
@@ -166,14 +185,21 @@ fn restore_overlay_occlusion(
         match marker.previous_pickable {
             Some(previous) => match pickables.get_mut(entity) {
                 Ok(mut pickable) => {
-                    *pickable = previous;
+                    if *pickable == Pickable::IGNORE {
+                        *pickable = previous;
+                    }
                 }
                 Err(_) => {
-                    commands.entity(entity).insert(previous);
+                    commands.entity(entity).try_insert(previous);
                 }
             },
             None => {
-                commands.entity(entity).remove::<Pickable>();
+                if pickables
+                    .get_mut(entity)
+                    .is_ok_and(|pickable| *pickable == Pickable::IGNORE)
+                {
+                    commands.entity(entity).try_remove::<Pickable>();
+                }
             }
         }
     }
@@ -181,27 +207,41 @@ fn restore_overlay_occlusion(
         match marker.previous_ticker {
             Some(previous) => match tickers.get_mut(entity) {
                 Ok(mut ticker) => {
-                    *ticker = previous;
+                    if !ticker.enabled {
+                        *ticker = previous;
+                    }
                 }
                 Err(_) => {
-                    commands.entity(entity).insert(previous);
+                    commands.entity(entity).try_insert(previous);
                 }
             },
             None => {
-                commands.entity(entity).remove::<TickerModeNode>();
+                if tickers.get_mut(entity).is_ok_and(|ticker| !ticker.enabled) {
+                    commands.entity(entity).try_remove::<TickerModeNode>();
+                }
             }
         }
     }
     if marker.focus_excluded_by_occlusion {
-        commands.entity(entity).remove::<FocusExcluded>();
+        commands.entity(entity).try_remove::<FocusExcluded>();
     }
-    if marker.accessibility_hidden_by_occlusion
+    if marker.accessibility_node_created_by_occlusion {
+        // Remove the node occlusion created, unless it is visible —
+        // then the app inserted or unhid it while covered and it is
+        // app-owned, so it stays.
+        let adopted_visible = accessibility_nodes
+            .get_mut(entity)
+            .is_ok_and(|node| !node.0.is_hidden());
+        if !adopted_visible {
+            commands.entity(entity).try_remove::<AccessibilityNode>();
+        }
+    } else if marker.accessibility_hidden_by_occlusion
         && let Ok(mut node) = accessibility_nodes.get_mut(entity)
         && node.0.is_hidden()
     {
         node.0.clear_hidden();
     }
-    commands.entity(entity).remove::<OverlayOccludedNode>();
+    commands.entity(entity).try_remove::<OverlayOccludedNode>();
 }
 
 /// Marks an entity as the separate overlay child of a portal root.
@@ -273,8 +313,10 @@ pub(super) fn spawn_overlay_child(
 /// `maintain_state: false`). Every override is recorded in an
 /// [`OverlayOccludedNode`] marker at occlusion time and restored when the
 /// entry returns onstage or leaves the host list; external writes to
-/// `Display`/`Pickable` while occluded are adopted as the new restore
-/// values (see the marker docs).
+/// `Display`/`Pickable`/`TickerModeNode` while occluded are adopted as
+/// the new restore values (see the marker docs). An `AccessibilityNode`
+/// occlusion created for an entry that had none is removed again on
+/// restore, and idle frames rewrite no occluded component.
 ///
 /// Z-order: entries that are not (yet) children of the host are left out
 /// of the `Children` reorder — mounting an entity under the host is the
@@ -389,15 +431,15 @@ pub fn sync_overlay_host_entries_system(
             pickable_overridden: false,
             ticker_overridden: false,
             accessibility_hidden_by_occlusion: false,
+            accessibility_node_created_by_occlusion: false,
             focus_excluded_by_occlusion: focus_excluded.get(entity).is_err(),
         });
         if prior.is_some() {
             // Adopt external writes made while occluded as the new
             // restore values before re-applying our overrides, so a
             // portal opened under an opaque entry restores its current
-            // display/pickability when the occlusion lifts.
-            if kind == OverlayOcclusionKind::Skipped
-                && marker.display_overridden
+            // display/pickability/ticking when the occlusion lifts.
+            if marker.display_overridden
                 && let Ok(node) = nodes.get_mut(entity)
                 && node.display != Display::None
             {
@@ -407,6 +449,13 @@ pub fn sync_overlay_host_entries_system(
                 let current = pickables.get_mut(entity).ok().map(|held| *held);
                 if current != marker.previous_pickable && current != Some(Pickable::IGNORE) {
                     marker.previous_pickable = current;
+                }
+            }
+            if marker.ticker_overridden {
+                let current = tickers.get_mut(entity).ok().map(|held| *held);
+                let disabled = TickerModeNode { enabled: false };
+                if current != marker.previous_ticker && current != Some(disabled) {
+                    marker.previous_ticker = current;
                 }
             }
         }
@@ -421,7 +470,19 @@ pub fn sync_overlay_host_entries_system(
             marker.display_overridden = false;
         }
         if kind == OverlayOcclusionKind::Maintained && marker.accessibility_hidden_by_occlusion {
-            if let Ok(mut node) = accessibility_nodes.get_mut(entity)
+            if marker.accessibility_node_created_by_occlusion {
+                // Maintained entries stay in the accessibility tree
+                // only with a node they already had: remove the one
+                // occlusion created, unless the app made it visible
+                // while covered (adopted as app-owned).
+                let adopted_visible = accessibility_nodes
+                    .get_mut(entity)
+                    .is_ok_and(|node| !node.0.is_hidden());
+                if !adopted_visible {
+                    commands.entity(entity).try_remove::<AccessibilityNode>();
+                }
+                marker.accessibility_node_created_by_occlusion = false;
+            } else if let Ok(mut node) = accessibility_nodes.get_mut(entity)
                 && node.0.is_hidden()
             {
                 node.0.clear_hidden();
@@ -431,6 +492,13 @@ pub fn sync_overlay_host_entries_system(
         marker.maintain_state = kind == OverlayOcclusionKind::Maintained;
         if kind == OverlayOcclusionKind::Skipped {
             if let Ok(mut node) = nodes.get_mut(entity) {
+                if !marker.display_overridden {
+                    // First override of this `Node` in this occlusion
+                    // episode (inserted while covered, or the entry
+                    // switched from maintained to skipped): capture
+                    // its current display now, not at marker creation.
+                    marker.previous_display = Some(node.display);
+                }
                 if node.display != Display::None {
                     node.display = Display::None;
                 }
@@ -440,40 +508,50 @@ pub fn sync_overlay_host_entries_system(
                 if !node.0.is_hidden() {
                     node.0.set_hidden();
                     marker.accessibility_hidden_by_occlusion = true;
+                    // A visible node is not the fresh hidden one
+                    // occlusion inserted: the app inserted or
+                    // unhid it while covered, so restore keeps it
+                    // (and unhides it) instead of removing it.
+                    marker.accessibility_node_created_by_occlusion = false;
                 }
             } else {
                 let mut fresh = AccessibilityNode::default();
                 fresh.0.set_hidden();
-                commands.entity(entity).insert(fresh);
+                commands.entity(entity).try_insert(fresh);
                 marker.accessibility_hidden_by_occlusion = true;
+                marker.accessibility_node_created_by_occlusion = true;
             }
         }
         match pickables.get_mut(entity) {
             Ok(mut pickable) => {
-                *pickable = Pickable::IGNORE;
+                if *pickable != Pickable::IGNORE {
+                    *pickable = Pickable::IGNORE;
+                }
             }
             Err(_) => {
-                commands.entity(entity).insert(Pickable::IGNORE);
+                commands.entity(entity).try_insert(Pickable::IGNORE);
             }
         }
         marker.pickable_overridden = true;
         match tickers.get_mut(entity) {
             Ok(mut ticker) => {
-                ticker.enabled = false;
+                if ticker.enabled {
+                    ticker.enabled = false;
+                }
             }
             Err(_) => {
                 commands
                     .entity(entity)
-                    .insert(TickerModeNode { enabled: false });
+                    .try_insert(TickerModeNode { enabled: false });
             }
         }
         marker.ticker_overridden = true;
         if focus_excluded.get(entity).is_err() {
-            commands.entity(entity).insert(FocusExcluded);
+            commands.entity(entity).try_insert(FocusExcluded);
             marker.focus_excluded_by_occlusion = true;
         }
         if prior != Some(marker) {
-            commands.entity(entity).insert(marker);
+            commands.entity(entity).try_insert(marker);
         }
     }
 }
