@@ -734,12 +734,18 @@ impl Md3DropdownMenu {
                     ..TextFont::default()
                 },
                 TextColor(if disabled {
-                    theme_data
-                        .disabled_color
-                        .unwrap_or_else(|| scheme.color(SemanticToken::OnSurfaceVariant))
+                    // Flutter dims a disabled suffix icon to `onSurface`
+                    // at 38 %; an explicit `disabledColor` wins.
+                    theme_data.disabled_color.unwrap_or_else(|| {
+                        scheme
+                            .color(SemanticToken::OnSurface)
+                            .with_alpha(StateLayerTokens::DISABLED_CONTENT)
+                    })
                 } else {
                     scheme.color(SemanticToken::OnSurfaceVariant)
                 }),
+                // The theme binding would repaint the opaque enabled role over
+                // the dimmed disabled colour, so a disabled caret is unbound.
                 ThemeTextColor::new(SemanticToken::OnSurfaceVariant),
                 bevy::text::TextLayout::justify(bevy::text::Justify::Center),
                 Node {
@@ -762,11 +768,9 @@ impl Md3DropdownMenu {
             commands
                 .entity(caret)
                 .insert((InteractionDisabled, Md3Disabled));
-            if theme_data.disabled_color.is_some() {
-                // The themed disabled colour is a concrete snapshot:
-                // drop the token binding so the colour sync keeps it.
-                commands.entity(caret).remove::<ThemeTextColor>();
-            }
+            // The disabled colour (themed or dimmed) is a concrete
+            // snapshot: drop the token binding so the colour sync keeps it.
+            commands.entity(caret).remove::<ThemeTextColor>();
         } else {
             commands
                 .entity(caret)

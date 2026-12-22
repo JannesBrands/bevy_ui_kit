@@ -983,3 +983,126 @@ fn dropdown_filter_remaps_selection_by_index_with_duplicate_labels() {
         "the selected filtered row is the second Apple (index 2), not the first label match"
     );
 }
+
+/// Issue #21: a disabled dropdown's arrow is dimmed (`onSurface` at 38 %)
+/// and keeps an explicit `disabled_color` instead of the opaque
+/// `onSurfaceVariant` theme binding.
+#[test]
+fn disabled_dropdown_arrow_is_dimmed_and_respects_disabled_color() {
+    use bevy::color::Alpha;
+
+    use bevy_ui_material::components::selection::Md3DropdownButton;
+    use bevy_ui_material::components::selection::sliders_menus::Md3DropdownArrow;
+    use bevy_ui_material::foundations::state_layer::StateLayerTokens;
+    use bevy_ui_material::foundations::theme::ThemeTextColor;
+
+    fn descendant_with<T: bevy::ecs::component::Component>(
+        app: &App,
+        root: Entity,
+    ) -> Option<Entity> {
+        let mut pending = vec![root];
+        while let Some(entity) = pending.pop() {
+            if app.world().get::<T>(entity).is_some() {
+                return Some(entity);
+            }
+            if let Some(children) = app.world().get::<bevy::ecs::hierarchy::Children>(entity) {
+                pending.extend(children.iter());
+            }
+        }
+        None
+    }
+
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let scheme = theme.color_scheme();
+
+    let plain = {
+        let mut commands = app.world_mut().commands();
+        Md3DropdownMenu::new("Plain")
+            .disabled()
+            .items([Md3MenuItem::new("a", "A")])
+            .spawn(&mut commands, parent, &theme)
+    };
+    let themed_color = bevy::color::Color::srgb(0.2, 0.4, 0.6);
+    let themed = {
+        let mut commands = app.world_mut().commands();
+        let mut builder = Md3DropdownMenu::new("Themed")
+            .disabled()
+            .items([Md3MenuItem::new("a", "A")]);
+        builder = builder.theme_data(bevy_ui_material::Md3DropdownMenuThemeData {
+            disabled_color: Some(themed_color),
+            ..bevy_ui_material::Md3DropdownMenuThemeData::default()
+        });
+        builder.spawn(&mut commands, parent, &theme)
+    };
+    let button = {
+        let mut commands = app.world_mut().commands();
+        Md3DropdownButton::new()
+            .items(["A"])
+            .disabled(true)
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+
+    let plain_arrow = descendant_with::<Md3DropdownArrow>(&app, plain).expect("menu arrow");
+    let plain_color = app
+        .world()
+        .get::<TextColor>(plain_arrow)
+        .expect("arrow color")
+        .0;
+    assert_eq!(
+        plain_color,
+        scheme
+            .color(bevy_ui_material::SemanticToken::OnSurface)
+            .with_alpha(StateLayerTokens::DISABLED_CONTENT),
+        "disabled menu arrow paints onSurface at 38 %"
+    );
+    assert!(
+        app.world().get::<ThemeTextColor>(plain_arrow).is_none(),
+        "no theme binding may overwrite the dimmed disabled colour"
+    );
+
+    let themed_arrow = descendant_with::<Md3DropdownArrow>(&app, themed).expect("themed arrow");
+    assert_eq!(
+        app.world()
+            .get::<TextColor>(themed_arrow)
+            .expect("themed arrow color")
+            .0,
+        themed_color,
+        "explicit disabled_color wins"
+    );
+    assert!(app.world().get::<ThemeTextColor>(themed_arrow).is_none());
+
+    // The dropdown-button caret is a private marker; locate it as the arrow
+    // glyph text under the button.
+    let button_arrow = {
+        let mut pending = vec![button];
+        let mut found = None;
+        while let Some(entity) = pending.pop() {
+            if let Some(text) = app.world().get::<Text>(entity)
+                && text.0 == "\u{E5C5}"
+            {
+                found = Some(entity);
+                break;
+            }
+            if let Some(children) = app.world().get::<bevy::ecs::hierarchy::Children>(entity) {
+                pending.extend(children.iter());
+            }
+        }
+        found.expect("button arrow")
+    };
+    let button_color = app
+        .world()
+        .get::<TextColor>(button_arrow)
+        .expect("button arrow color")
+        .0;
+    assert_eq!(
+        button_color,
+        scheme
+            .color(bevy_ui_material::SemanticToken::OnSurface)
+            .with_alpha(StateLayerTokens::DISABLED_CONTENT),
+        "disabled dropdown-button arrow paints onSurface at 38 %"
+    );
+    assert!(app.world().get::<ThemeTextColor>(button_arrow).is_none());
+}
