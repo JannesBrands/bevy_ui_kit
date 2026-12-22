@@ -192,12 +192,15 @@ Every change lands through a pull request targeting `main`.
   **Rebase and merge** (fast-forward-equivalent). Merge commits and squash
   merging are disabled in the repository settings, and linear history is
   required by branch protection.
-- Keep your branch up to date by rebasing it onto `main`
+- Keep your branch reasonably fresh: rebase it onto `main`
   (`git fetch origin && git rebase origin/main`) rather than merging `main`
-  into the branch. If `main` moved or a conflict occurs, resolve it in the
-  rebase and push the rebased branch with `git push --force-with-lease`.
-- Required status checks are strict: after a rebase, the PR CI checks must
-  run and pass on the updated head before merge. The `CI` workflow runs on
+  into the branch. If a conflict occurs, resolve it in the rebase and push
+  the rebased branch with `git push --force-with-lease`.
+- Required status checks are not strict: a pull request does not have to be
+  up to date with `main` to merge. GitHub rebases the PR's commits onto the
+  latest `main` at merge time (**Rebase and merge**), so a branch that fell
+  behind only needs a rebase when GitHub reports a real conflict (or when
+  the checks must be re-run on newer base code). The `CI` workflow runs on
   every pull request targeting `main` and is intentionally not triggered by
   pushes to `main`, so merging a validated PR does not re-run the same suite;
   the `Docs + Widget Samples` workflow builds docs and samples on PRs and
@@ -209,5 +212,6 @@ Every change lands through a pull request targeting `main`.
   `Unreleased` heading.
 - Make sure `git status` is clean apart from your intended changes (the
   repository ignores `/target` and `Cargo.lock`).
-- Rebase onto `main` and re-run the required checks before merging; direct
-  pushes and merge commits on `main` are rejected.
+- Rebase onto `main` when GitHub reports a conflict, then re-run the
+  required checks before merging; direct pushes and merge commits on `main`
+  are rejected.
