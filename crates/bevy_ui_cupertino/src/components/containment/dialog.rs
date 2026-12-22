@@ -604,12 +604,31 @@ impl CupertinoDialogAction {
     }
 
     /// Spawns the action under `parent`.
+    ///
+    /// The flex basis stays `Val::Auto` so the action keeps its
+    /// content size in either axis when a host lays it out on its
+    /// own; the dialog's horizontal row overrides it with a zero
+    /// basis (see `spawn_with_flex_basis`) so the two actions share
+    /// the row equally instead of growing from their label widths.
     #[must_use]
     pub fn spawn(
         &self,
         commands: &mut Commands,
         parent: Entity,
         theme: &CupertinoThemeData,
+    ) -> Entity {
+        self.spawn_with_flex_basis(commands, parent, theme, Val::Auto)
+    }
+
+    /// Spawns the action with an explicit flex basis (the dialog
+    /// row passes `Val::Px(0.0)` while horizontal and `Val::Auto`
+    /// once stacked, where the basis would size the height).
+    fn spawn_with_flex_basis(
+        &self,
+        commands: &mut Commands,
+        parent: Entity,
+        theme: &CupertinoThemeData,
+        flex_basis: Val,
     ) -> Entity {
         // Dialog text never scales below 1.0 (`withClampedTextScaling`,
         // `cupertino/dialog.dart:438-441`) and the action padding scales
@@ -629,6 +648,7 @@ impl CupertinoDialogAction {
                 },
                 Node {
                     flex_grow: 1.0,
+                    flex_basis,
                     min_height: Val::Px(DIALOG_ACTION_MIN_HEIGHT_DP),
                     min_width: Val::Px(0.0),
                     justify_content: JustifyContent::Center,
@@ -1173,8 +1193,19 @@ impl CupertinoAlertDialog {
                     commands, actions,
                 );
                 let last = scroll_actions.len().saturating_sub(1);
+                // The zero basis only belongs to the horizontal
+                // row, where equal `flex_grow` shares must start
+                // from zero; stacked vertically the basis would
+                // size each action's height and flatten tall
+                // labels, so the stack keeps `Val::Auto`.
+                let flex_basis = if orientation.is_horizontal() {
+                    Val::Px(0.0)
+                } else {
+                    Val::Auto
+                };
                 for (index, action) in scroll_actions.iter().enumerate() {
-                    let _ = action.spawn(commands, actions, &scroll_theme);
+                    let _ =
+                        action.spawn_with_flex_basis(commands, actions, &scroll_theme, flex_basis);
                     if index != last {
                         let _ = spawn_dialog_action_divider(
                             commands,
@@ -1394,10 +1425,10 @@ fn derive_dialog_actions_min_height(
 /// For a two-action dialog, each action's intrinsic width — its
 /// label's `TextLayoutInfo` run width plus the button's horizontal
 /// padding, falling back to the laid-out slot width before any text
-/// layout exists — is summed against the resolved dialog width, and
-/// on overflow the provisional horizontal row flips to a vertical
-/// stack (dividers re-shaped to match) — Flutter's
-/// `_useHorizontalLayout` intrinsic-width rule
+/// layout exists — is compared against its half-row slot, and when
+/// either action overflows that slot the provisional horizontal row
+/// flips to a vertical stack (dividers re-shaped to match) —
+/// Flutter's `_useHorizontalLayout` intrinsic-width rule
 /// (`cupertino/dialog.dart:2562-2585`). The decision is taken once
 /// per dialog (`CupertinoDialogActions::measured`); until a layout
 /// pass supplies both widths the provisional spawn orientation stands.
@@ -1441,7 +1472,7 @@ pub fn step_cupertino_alert_dialogs_system(
         if marker.measured {
             continue;
         }
-        let mut total_width = 0.0f32;
+        let mut widths: Vec<f32> = Vec::new();
         let mut action_count = 0usize;
         let mut all_measured = true;
         for child in children {
@@ -1458,7 +1489,7 @@ pub fn step_cupertino_alert_dialogs_system(
                 &divider_nodes,
             );
             if let Some(width) = intrinsic_width {
-                total_width += width;
+                widths.push(width);
             } else {
                 all_measured = false;
                 break;
@@ -1470,31 +1501,44 @@ pub fn step_cupertino_alert_dialogs_system(
         marker.measured = true;
         // Flutter: horizontal only when every action's max intrinsic
         // width fits its half-row slot (`cupertino/dialog.dart:
-        // 2562-2585`). Summing both intrinsic widths (plus the divider
-        // between them) against the dialog width is the same
-        // inequality gathered from one layout pass. Exactly two
-        // actions reach here, so exactly one divider.
-        let divider_total = DIALOG_DIVIDER_THICKNESS_DP;
-        if total_width + divider_total > marker.dialog_width_dp
-            && marker.orientation.is_horizontal()
-        {
+        // 2562-2585`). Exactly two actions reach here, so exactly
+        // one divider between them comes off the row width first.
+        let half_row = (marker.dialog_width_dp - DIALOG_DIVIDER_THICKNESS_DP) / 2.0;
+        if widths.iter().any(|width| *width > half_row) && marker.orientation.is_horizontal() {
             flips.push(container);
         }
     }
     for container in flips {
-        let divider_entities: Vec<Entity> = containers.get(container).map_or_else(
-            |_| Vec::new(),
-            |(_, _, _, children)| {
-                children
-                    .iter()
-                    .copied()
-                    .filter(|child| divider_markers.get(*child).is_ok())
-                    .collect()
-            },
-        );
+        let (divider_entities, action_entities): (Vec<Entity>, Vec<Entity>) =
+            containers.get(container).map_or_else(
+                |_| (Vec::new(), Vec::new()),
+                |(_, _, _, children)| {
+                    (
+                        children
+                            .iter()
+                            .copied()
+                            .filter(|child| divider_markers.get(*child).is_ok())
+                            .collect(),
+                        children
+                            .iter()
+                            .copied()
+                            .filter(|child| action_buttons.get(*child).is_ok())
+                            .collect(),
+                    )
+                },
+            );
         if let Ok((_, mut marker, mut node, _)) = containers.get_mut(container) {
             marker.orientation = CupertinoDialogActionOrientation::Vertical;
             node.flex_direction = FlexDirection::Column;
+        }
+        // The zero basis sized the actions' widths in the row; in
+        // the stack it would size their heights and flatten tall
+        // labels, so restore the content-sized basis. The divider
+        // query is the plain `&mut Node` fetch already in scope.
+        for action in action_entities {
+            if let Ok(mut node) = divider_nodes.get_mut(action) {
+                node.flex_basis = Val::Auto;
+            }
         }
         for divider in divider_entities {
             set_dialog_divider_orientation(
@@ -2279,6 +2323,210 @@ mod tests {
             CupertinoDialogActionOrientation::Horizontal
         );
         assert!(marker.measured);
+    }
+
+    #[test]
+    fn two_dialog_actions_share_the_row_equally() {
+        let mut app = test_app();
+        let theme = app.world().resource::<CupertinoThemeData>().clone();
+        let _surface = spawn_dialog_with_theme(&mut app, &theme);
+        let actions = entities_with::<CupertinoDialogActionButton>(&mut app);
+        assert_eq!(actions.len(), 2);
+        for action in actions {
+            assert_eq!(
+                app.world().get::<Node>(action).unwrap().flex_basis,
+                Val::Px(0.0),
+                "equal flex-grow shares must start from a zero basis, \
+                 not from each label's intrinsic width"
+            );
+        }
+    }
+
+    #[test]
+    fn action_exceeding_its_half_row_stacks_even_when_the_sum_fits() {
+        let mut app = test_app();
+        let theme = app.world().resource::<CupertinoThemeData>().clone();
+        let _surface = spawn_dialog_with_theme(&mut app, &theme);
+        let actions = entities_with::<CupertinoDialogActionButton>(&mut app);
+        assert_eq!(actions.len(), 2);
+        for (index, action) in actions.into_iter().enumerate() {
+            let width = if index == 0 { 200.0 } else { 50.0 };
+            app.world_mut().entity_mut(action).insert(ComputedNode {
+                size: Vec2::new(width, 45.0),
+                inverse_scale_factor: 1.0,
+                ..ComputedNode::default()
+            });
+        }
+        app.update();
+        let mut query = app.world_mut().query::<&CupertinoDialogActions>();
+        let marker = query.iter(app.world()).next().expect("actions marker");
+        assert_eq!(
+            marker.orientation,
+            CupertinoDialogActionOrientation::Vertical,
+            "200 dp exceeds its half-row slot although 200 + 50 dp fits \
+             the 270 dp dialog"
+        );
+        assert!(marker.measured);
+        // The flip to vertical restores the content-sized basis:
+        // a zero basis would size each action's height instead of
+        // its width and flatten tall labels.
+        for action in entities_with::<CupertinoDialogActionButton>(&mut app) {
+            assert_eq!(
+                app.world().get::<Node>(action).unwrap().flex_basis,
+                Val::Auto,
+                "stacked action {action:?}"
+            );
+        }
+    }
+
+    /// App with Bevy's real `UiPlugin` layout (plus the containment
+    /// plugin), so `ComputedNode` sizes come from Taffy.
+    fn real_layout_test_app() -> App {
+        use bevy::asset::AssetApp as _;
+        use bevy::image::{Image, TextureAtlasLayout};
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            bevy::asset::AssetPlugin::default(),
+            bevy::input::InputPlugin,
+            bevy::picking::PickingPlugin,
+            bevy::picking::InteractionPlugin,
+            bevy::text::TextPlugin,
+            bevy::ui::UiPlugin,
+            bevy_ui_foundation::UiFoundationPlugin,
+            crate::foundations::CupertinoFoundationsPlugin,
+            super::super::CupertinoContainmentPlugin,
+        ));
+        app.init_asset::<Image>();
+        app.init_asset::<TextureAtlasLayout>();
+        app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+            Duration::ZERO,
+        ));
+        app.update();
+        app
+    }
+
+    /// Loads the workspace Roboto fixture onto every dialog action
+    /// label so text shapes at real metrics, then settles layout.
+    fn shape_action_labels(app: &mut App) {
+        let font = app
+            .world_mut()
+            .resource_mut::<bevy::asset::Assets<bevy::text::Font>>()
+            .add(bevy::text::Font::from_bytes(
+                include_bytes!("../../../../../assets/fonts/Roboto-Regular.ttf").to_vec(),
+            ));
+        for label in entities_with::<CupertinoDialogActionLabel>(app) {
+            app.world_mut()
+                .get_mut::<TextFont>(label)
+                .expect("label font")
+                .font = bevy::text::FontSource::Handle(font.clone());
+        }
+        for _ in 0..6 {
+            app.update();
+        }
+    }
+
+    /// `(label, computed size)` per dialog action, by label text.
+    fn action_sizes(app: &mut App) -> Vec<(String, Vec2)> {
+        let actions = entities_with::<CupertinoDialogActionButton>(app);
+        actions
+            .into_iter()
+            .map(|action| {
+                let label = app
+                    .world()
+                    .get::<Children>(action)
+                    .expect("action children")
+                    .iter()
+                    .find_map(|child| {
+                        app.world()
+                            .get::<bevy::ui::widget::Text>(*child)
+                            .map(|text| text.0.clone())
+                    })
+                    .expect("action label text");
+                let size = app
+                    .world()
+                    .get::<ComputedNode>(action)
+                    .expect("action computed node")
+                    .size;
+                (label, size)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn horizontal_pair_gets_equal_widths_for_labels_of_different_length() {
+        let mut app = real_layout_test_app();
+        let theme = app.world().resource::<CupertinoThemeData>().clone();
+        let mut commands = app.world_mut().commands();
+        let parent = commands
+            .spawn(Node {
+                width: Val::Px(400.0),
+                height: Val::Px(600.0),
+                ..Node::default()
+            })
+            .id();
+        let _surface = CupertinoAlertDialog::new()
+            .title("Allow notifications?")
+            .action(CupertinoDialogAction::new("Delete"))
+            .action(CupertinoDialogAction::new("No"))
+            .inline_preview(true)
+            .spawn(&mut commands, parent, &theme);
+        app.world_mut().flush();
+        shape_action_labels(&mut app);
+        let sizes = action_sizes(&mut app);
+        assert_eq!(sizes.len(), 2, "sizes: {sizes:?}");
+        assert!(
+            (sizes[0].1.x - sizes[1].1.x).abs() < 1.0,
+            "both actions share the row equally regardless of label \
+             length, got {sizes:?}"
+        );
+        assert!(
+            sizes.iter().all(|(_, size)| size.x > 100.0),
+            "each action takes about half of the 270 dp dialog, got {sizes:?}"
+        );
+    }
+
+    #[test]
+    fn stacked_actions_with_a_tall_label_keep_their_full_height() {
+        let mut app = real_layout_test_app();
+        let theme = app.world().resource::<CupertinoThemeData>().clone();
+        let mut commands = app.world_mut().commands();
+        let parent = commands
+            .spawn(Node {
+                width: Val::Px(400.0),
+                height: Val::Px(600.0),
+                ..Node::default()
+            })
+            .id();
+        let _surface = CupertinoAlertDialog::new()
+            .title("Title")
+            .action(CupertinoDialogAction::new("Short"))
+            .action(CupertinoDialogAction::new(
+                "Line one\nLine two\nLine three\nLine four",
+            ))
+            .action(CupertinoDialogAction::new("Other"))
+            .inline_preview(true)
+            .spawn(&mut commands, parent, &theme);
+        app.world_mut().flush();
+        shape_action_labels(&mut app);
+        let sizes = action_sizes(&mut app);
+        assert_eq!(sizes.len(), 3, "sizes: {sizes:?}");
+        let tall = sizes
+            .iter()
+            .find(|(label, _)| label.contains("Line one"))
+            .expect("tall action");
+        assert!(
+            tall.1.y > DIALOG_ACTION_MIN_HEIGHT_DP + 10.0,
+            "the four-line label keeps its full height above the \
+             45 dp minimum, got {tall:?} (all: {sizes:?})"
+        );
+        for action in entities_with::<CupertinoDialogActionButton>(&mut app) {
+            assert_eq!(
+                app.world().get::<Node>(action).unwrap().flex_basis,
+                Val::Auto,
+                "stacked action {action:?} must not carry the horizontal zero basis"
+            );
+        }
     }
 
     #[test]
