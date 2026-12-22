@@ -332,3 +332,220 @@ fn overflow_bar_cell_prices_single_line_row_intrinsic() {
         "OverflowBar cell intrinsic is the single-line row width",
     );
 }
+
+// --- Idle-write regression (issue #57): intrinsic table proxies must
+// not be rewritten on frames where nothing changed. ---
+
+use bevy::ecs::query::Changed;
+use bevy::ecs::resource::Resource;
+use bevy::ecs::system::{Query, ResMut, SystemParam};
+use bevy::text::{FontSize, LetterSpacing, LineHeight, TextFont, TextLayout};
+use bevy::ui::Node;
+use bevy::ui::widget::{ImageNode, Text};
+use bevy_ui_foundation::layout::{TableCellNode, TableNode};
+
+#[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
+struct ChangedCounts {
+    node: usize,
+    text: usize,
+    font: usize,
+    image: usize,
+    layout: usize,
+    spacing: usize,
+    line_height: usize,
+    table_node: usize,
+    cell_node: usize,
+}
+
+#[derive(Resource, Default)]
+struct ChangedLog {
+    frames: Vec<ChangedCounts>,
+}
+
+#[derive(SystemParam)]
+struct ChangedQueries<'w, 's> {
+    nodes: Query<'w, 's, (), Changed<Node>>,
+    texts: Query<'w, 's, (), Changed<Text>>,
+    fonts: Query<'w, 's, (), Changed<TextFont>>,
+    images: Query<'w, 's, (), Changed<ImageNode>>,
+    layouts: Query<'w, 's, (), Changed<TextLayout>>,
+    spacings: Query<'w, 's, (), Changed<LetterSpacing>>,
+    line_heights: Query<'w, 's, (), Changed<LineHeight>>,
+    table_nodes: Query<'w, 's, (), Changed<TableNode>>,
+    cell_nodes: Query<'w, 's, (), Changed<TableCellNode>>,
+}
+
+fn count_changed_in_last(queries: ChangedQueries, mut log: ResMut<ChangedLog>) {
+    log.frames.push(ChangedCounts {
+        node: queries.nodes.iter().count(),
+        text: queries.texts.iter().count(),
+        font: queries.fonts.iter().count(),
+        image: queries.images.iter().count(),
+        layout: queries.layouts.iter().count(),
+        spacing: queries.spacings.iter().count(),
+        line_height: queries.line_heights.iter().count(),
+        table_node: queries.table_nodes.iter().count(),
+        cell_node: queries.cell_nodes.iter().count(),
+    });
+}
+
+/// Spawns the issue table (one intrinsic column, ten text rows) in a
+/// definite-width root and returns the table entity.
+fn spawn_issue_table(app: &mut App, font: &Handle<Font>) -> Entity {
+    // A flex filler column keeps the definite parent from growing the
+    // priced intrinsic column to the full parent width.
+    let mut table = Table::new()
+        .column_width(TableColumnWidth::Intrinsic { flex: None })
+        .column_width(TableColumnWidth::Flex(1.0));
+    for r in 0..10 {
+        table = table.row(
+            TableRow::new()
+                .child(
+                    TableCell::new().child(
+                        UiText::new(format!("cell {r}"))
+                            .font(font.clone())
+                            .size(16.0),
+                    ),
+                )
+                .child(TableCell::new().child(Container::new().h_px(20.0))),
+        );
+    }
+    let root = spawn_root(
+        app,
+        Container::new()
+            .size_px(600.0, 400.0)
+            .align_items(bevy::ui::AlignItems::FlexStart)
+            .child(table),
+    );
+    settle(app);
+    children_of(app, root)[0]
+}
+
+fn updates(app: &mut App, count: usize) {
+    for _ in 0..count {
+        app.update();
+    }
+}
+
+#[test]
+fn intrinsic_table_idle_frames_do_not_rewrite_proxies() {
+    // Issue #57: after settling, idle frames must not mark any
+    // component changed (the measuring copies included).
+    let mut app = test_app_with_ui();
+    let font = load_font(&mut app);
+    app.init_resource::<ChangedLog>();
+    app.add_systems(bevy::app::Last, count_changed_in_last);
+    let _table = spawn_issue_table(&mut app, &font);
+    settle(&mut app);
+    updates(&mut app, 8);
+    app.world_mut().resource_mut::<ChangedLog>().frames.clear();
+    updates(&mut app, 3);
+    let frames = app.world().resource::<ChangedLog>().frames.clone();
+    assert_eq!(frames.len(), 3, "one count record per idle frame");
+    for frame in &frames {
+        assert_eq!(frame.node, 0, "idle Node writes: {frame:?}");
+        assert_eq!(frame.text, 0, "idle Text writes: {frame:?}");
+        assert_eq!(frame.font, 0, "idle TextFont writes: {frame:?}");
+        assert_eq!(frame.image, 0, "idle ImageNode writes: {frame:?}");
+        assert_eq!(frame.layout, 0, "idle TextLayout writes: {frame:?}");
+        assert_eq!(frame.spacing, 0, "idle LetterSpacing writes: {frame:?}");
+        assert_eq!(frame.line_height, 0, "idle LineHeight writes: {frame:?}");
+        assert_eq!(frame.table_node, 0, "idle TableNode writes: {frame:?}");
+        assert_eq!(frame.cell_node, 0, "idle TableCellNode writes: {frame:?}");
+    }
+}
+
+#[test]
+fn intrinsic_table_proxy_follows_text_and_font_size_changes() {
+    let mut app = test_app_with_ui();
+    let font = load_font(&mut app);
+    let table = spawn_issue_table(&mut app, &font);
+    let cell = children_of(&app, table)[0];
+    let before = table_cell_max_width_px(&app, cell);
+    assert!(before > 0.0, "column priced before the edit");
+
+    app.world_mut()
+        .entity_mut(cell)
+        .get_mut::<Text>()
+        .unwrap()
+        .0 = "a considerably longer piece of cell text".to_owned();
+    updates(&mut app, 6);
+    let after_text = table_cell_max_width_px(&app, cell);
+    assert!(
+        after_text > before + 30.0,
+        "longer text must widen the priced column: before={before}, after={after_text}"
+    );
+
+    app.world_mut()
+        .entity_mut(cell)
+        .get_mut::<TextFont>()
+        .unwrap()
+        .font_size = FontSize::Px(32.0);
+    updates(&mut app, 6);
+    let after_font = table_cell_max_width_px(&app, cell);
+    assert!(
+        after_font > after_text + 20.0,
+        "larger font must widen the priced column: after_text={after_text}, after_font={after_font}"
+    );
+}
+
+#[test]
+fn intrinsic_table_proxy_follows_node_style_and_added_child() {
+    // Node style: an explicit cell width prices the column at once.
+    let mut app = test_app_with_ui();
+    let font = load_font(&mut app);
+    let table = spawn_issue_table(&mut app, &font);
+    let cell = children_of(&app, table)[0];
+    app.world_mut()
+        .entity_mut(cell)
+        .get_mut::<Node>()
+        .unwrap()
+        .width = Val::Px(180.0);
+    updates(&mut app, 6);
+    assert_close(
+        table_cell_max_width_px(&app, cell),
+        180.0,
+        1.5,
+        "explicit cell width re-prices the intrinsic column",
+    );
+
+    // Added child: a second 90px child joins the 40px first child in
+    // the row cell, so the intrinsic width becomes 40 + 90.
+    let mut app = test_app_with_ui();
+    let (_table, cells) = spawn_table(
+        &mut app,
+        600.0,
+        vec![
+            TableColumnWidth::Intrinsic { flex: None },
+            TableColumnWidth::Flex(1.0),
+        ],
+        vec![
+            TableCell::new().child(Container::new().child(Container::new().size_px(40.0, 20.0))),
+            TableCell::new().child(Container::new().h_px(20.0)),
+        ],
+    );
+    let cell = cells[0];
+    assert_close(
+        table_cell_max_width_px(&app, cell),
+        40.0,
+        1.5,
+        "single-child cell intrinsic width before the edit",
+    );
+    let extra = {
+        let mut commands = app.world_mut().commands();
+        let entity = Container::new()
+            .size_px(90.0, 20.0)
+            .spawn_into(&mut commands, None);
+        drop(commands);
+        app.world_mut().flush();
+        entity
+    };
+    app.world_mut().entity_mut(cell).add_child(extra);
+    updates(&mut app, 6);
+    assert_close(
+        table_cell_max_width_px(&app, cell),
+        130.0,
+        1.5,
+        "added child widens the intrinsic column",
+    );
+}

@@ -681,18 +681,25 @@ pub fn sync_table_runtime_system(
             .unwrap_or(0.0);
         // Keep the per-cell proxy slots aligned with the flattened
         // direct children; cells that vanished lose their hosts.
-        resize_proxy_slots(
-            &mut commands,
-            &mut marker.proxies,
-            cell_entities.len(),
-            &host_source,
-        );
-        resize_proxy_slots(
-            &mut commands,
-            &mut marker.min_proxies,
-            cell_entities.len(),
-            &host_source,
-        );
+        // Taking `&mut` on the table record ticks it changed even for a
+        // same-length (idle) pass, so resize only on a real length
+        // difference (issue #57).
+        if marker.proxies.len() != cell_entities.len() {
+            resize_proxy_slots(
+                &mut commands,
+                &mut marker.proxies,
+                cell_entities.len(),
+                &host_source,
+            );
+        }
+        if marker.min_proxies.len() != cell_entities.len() {
+            resize_proxy_slots(
+                &mut commands,
+                &mut marker.min_proxies,
+                cell_entities.len(),
+                &host_source,
+            );
+        }
         let needs_pricing: Vec<bool> = marker.columns.iter().map(column_needs_pricing).collect();
         // Maintain the untightened max-content and min-content proxy
         // clones for cells in priced columns (module docs). Mirroring
@@ -707,12 +714,12 @@ pub fn sync_table_runtime_system(
                 let recorded = cell_records.get(*cell).map_or((None, None), |record| {
                     (record.applied_min_width, record.applied_max_width)
                 });
-                sync_cell_proxy(
+                let host = sync_cell_proxy(
                     &mut commands,
                     *cell,
                     recorded.0,
                     recorded.1,
-                    &mut marker.proxies[index],
+                    marker.proxies[index],
                     ProxyMode::MaxContent,
                     &host_source,
                     &children,
@@ -721,12 +728,15 @@ pub fn sync_table_runtime_system(
                     &proxy_markers_a,
                     &proxy_markers_b,
                 );
-                sync_cell_proxy(
+                if marker.proxies[index] != Some(host) {
+                    marker.proxies[index] = Some(host);
+                }
+                let host = sync_cell_proxy(
                     &mut commands,
                     *cell,
                     recorded.0,
                     recorded.1,
-                    &mut marker.min_proxies[index],
+                    marker.min_proxies[index],
                     ProxyMode::MinContent,
                     &host_source,
                     &children,
@@ -735,6 +745,9 @@ pub fn sync_table_runtime_system(
                     &proxy_markers_a,
                     &proxy_markers_b,
                 );
+                if marker.min_proxies[index] != Some(host) {
+                    marker.min_proxies[index] = Some(host);
+                }
             }
         }
         // Intrinsic measurement (module docs): the widest untightened
@@ -877,8 +890,15 @@ pub fn sync_table_runtime_system(
             (min_rec, max_rec)
         };
         if let Ok(mut record) = cell_records.get_mut(job.cell) {
-            record.applied_min_width = new_records.0;
-            record.applied_max_width = new_records.1;
+            // Assign only on difference: a mutable field write ticks
+            // the record changed even when the stamp already settled
+            // (issue #57).
+            if record.applied_min_width != new_records.0 {
+                record.applied_min_width = new_records.0;
+            }
+            if record.applied_max_width != new_records.1 {
+                record.applied_max_width = new_records.1;
+            }
         }
     }
 }
