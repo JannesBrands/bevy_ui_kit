@@ -124,9 +124,12 @@ fn is_passthrough_shaped(node: &Node) -> bool {
 /// whose last semantic descendant goes away (properties removed,
 /// entity reparented) loses its marker and — when nobody else owns
 /// semantics on the entity and its node is still in the plain
-/// passthrough shape — its node. Registered last in the foundation
-/// A11y chain (after the properties/exclude/block/merge/announce
-/// syncs) and gated like the other syncs.
+/// passthrough shape — its node. A marked entity whose node was
+/// rewritten by another writer (it no longer has that shape) is treated
+/// as its owner instead: the marker is removed and the node kept.
+/// Registered last in the foundation A11y chain (after the
+/// properties/exclude/block/merge/announce syncs) and gated like the
+/// other syncs.
 pub fn sync_semantics_passthrough_system(
     mut commands: Commands,
     requested: Option<Res<AccessibilityRequested>>,
@@ -176,8 +179,13 @@ pub fn sync_semantics_passthrough_system(
         if marker.is_some() {
             existing_markers.insert(entity);
         }
+        // The marker only claims the plain shape this sync writes. A node
+        // with real content was written by someone else: keep it and give
+        // up ownership (the marker is dropped in the maintenance pass).
+        let foreign_node =
+            marker.is_some() && node.is_some_and(|node| !is_passthrough_shaped(&node.0));
         let owns_node = properties.is_some()
-            || (node.is_some() && marker.is_none())
+            || (node.is_some() && (marker.is_none() || foreign_node))
             || excluded.is_some_and(|marker| marker.excluding)
             || merge.is_some()
             || announce.is_some();
