@@ -587,6 +587,15 @@ impl Md3TooltipState {
         self.hover_dismissed = false;
         self.exit_pending_secs = 0.0;
         self.touch_hold = false;
+        // Flutter cancels a pending dismissal and forwards immediately while
+        // the controller is still active (exit delay or reverse fade running);
+        // only a fully dismissed tooltip waits out `hoverDelay` again.
+        // Re-entering the painted surface (e.g. moving from the trigger onto
+        // a rich tooltip's action links) therefore resumes the shown tooltip
+        // instead of restarting the hover delay while the exit fade finishes.
+        if self.fade > 0.0 {
+            self.visible = true;
+        }
     }
 
     /// Ends the hover gesture and starts the `exitDuration` delay.

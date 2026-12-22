@@ -4,7 +4,7 @@
 
 Plain tooltips use the compact inverse decoration (grey-700 in light mode, white in dark mode, at 0.9 alpha) with a desktop or touch profile; rich tooltips use `SurfaceContainer` at elevation level 2 with a title, supporting text, and primary action links. `.spawn(commands, parent, theme)` attaches an `OverlayPortal` surface anchored to the parent trigger, starting hidden and flipping or clamping within the viewport. The trigger needs picking interaction so the visibility driver can respond to hover or press; `.exclude_from_semantics(bool)`, `Md3TooltipVisibility`, and `dismiss_all_tooltips(commands)` control accessibility and global visibility. `Md3TooltipTriggered` fires once per appearance, and rich action activation hides the surface. An empty message spawns no overlay and returns the parent.
 
-The demo anchors all four variants to focusable triggers and reports trigger and dismissal events.
+The demo anchors all four variants to focusable triggers and reports trigger events plus rich-action dismissals.
 
 ## Interactive demo
 

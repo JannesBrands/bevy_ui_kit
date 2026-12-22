@@ -60,6 +60,24 @@ fn sample_app(route: &str) -> App {
     app.world_mut()
         .resource_mut::<Time<Virtual>>()
         .set_max_delta(Duration::from_secs(60));
+    // Real fonts, installed like the sample runtime, so text measurements
+    // match the rendered sample (Inter rather than the ASCII fallback).
+    {
+        use bevy::asset::AssetId;
+        use bevy::text::Font;
+        let _ = app.world_mut().resource_mut::<Assets<Font>>().insert(
+            AssetId::default(),
+            Font::from_bytes(include_bytes!("../../../assets/fonts/Inter-Variable.ttf").to_vec()),
+        );
+        let inter = app
+            .world_mut()
+            .resource_mut::<Assets<Font>>()
+            .add(Font::from_bytes(
+                include_bytes!("../../../assets/fonts/Inter-Variable.ttf").to_vec(),
+            ));
+        app.world_mut()
+            .insert_resource(bevy_ui_material::Md3TextFontOverride::new(inter));
+    }
     app.update();
 
     let theme = app.world().resource::<Md3Theme>().clone();
@@ -495,6 +513,197 @@ fn audit_c09_rich_tooltip_card_has_readable_width() {
     assert!(
         opacity >= 0.99,
         "C09-1: shown rich card must be opaque, UiOpacity={opacity}"
+    );
+}
+
+/// Audit C09-1 follow-up: the rich tooltip card must size to its content
+/// rather than keeping the 440 px audit workaround, which was much wider
+/// than the text and overflowed narrow viewports.
+#[test]
+fn audit_c09_rich_tooltip_card_is_not_oversized() {
+    let mut app = sample_app("material-md3tooltip");
+    let text_entity = find_text(&mut app, "Rich with actions");
+    let trigger = ancestors(&app, text_entity)
+        .into_iter()
+        .find(|a| app.world().get::<UiWidgetButton>(*a).is_some())
+        .expect("rich-actions trigger");
+    app.world_mut()
+        .entity_mut(trigger)
+        .insert(PickingInteraction::Hovered);
+    for _ in 0..10 {
+        pump(&mut app, 0.1);
+    }
+    let surface = {
+        let world = app.world_mut();
+        let mut query = world.query::<(Entity, &Md3TooltipState)>();
+        query
+            .iter(world)
+            .find_map(|(entity, state)| {
+                (state.supporting_text() == "Both action links are real buttons.").then_some(entity)
+            })
+            .expect("rich-actions tooltip surface")
+    };
+    let size = computed_size(&app, surface);
+    assert!(
+        size.x <= 320.0,
+        "C09: rich tooltip card must fit its content and a 320px viewport, got {:.1}px wide",
+        size.x
+    );
+}
+
+/// Audit C09-1 follow-up: the rich tooltip action links must be reachable
+/// from the trigger. Moving the pointer from the trigger to the card crosses
+/// the 24 dp gap; the surface must resume while the pointer is over it, and
+/// clicking an action link must dismiss the tooltip with the Action reason.
+#[test]
+fn audit_c09_rich_tooltip_action_link_is_reachable_from_trigger() {
+    let mut app = sample_app("material-md3tooltip");
+    let trigger_text = find_text(&mut app, "Rich with actions");
+    let trigger = ancestors(&app, trigger_text)
+        .into_iter()
+        .find(|a| app.world().get::<UiWidgetButton>(*a).is_some())
+        .expect("rich-actions trigger");
+    let surface = {
+        let world = app.world_mut();
+        let mut query = world.query::<(Entity, &Md3TooltipState)>();
+        query
+            .iter(world)
+            .find_map(|(entity, state)| {
+                (state.supporting_text() == "Both action links are real buttons.").then_some(entity)
+            })
+            .expect("rich-actions tooltip surface")
+    };
+    let action_text = find_text(&mut app, "Learn more");
+    let action_button = ancestors(&app, action_text)
+        .into_iter()
+        .find(|a| app.world().get::<UiWidgetButton>(*a).is_some())
+        .expect("rich-actions Learn more button");
+
+    app.world_mut()
+        .entity_mut(trigger)
+        .insert(PickingInteraction::Hovered);
+    for _ in 0..5 {
+        pump(&mut app, 0.1);
+    }
+    assert!(
+        app.world()
+            .get::<Md3TooltipState>(surface)
+            .is_some_and(Md3TooltipState::is_visible),
+        "C09: hovering the trigger shows the rich tooltip"
+    );
+
+    // One frame with the pointer in the gap between trigger and card.
+    app.world_mut()
+        .entity_mut(trigger)
+        .insert(PickingInteraction::None);
+    pump(&mut app, 0.016);
+    // The pointer reaches the tooltip card. (The widget-level test covers
+    // the action button blocking the surface hit and Bevy's Hovered marker
+    // keeping the surface hovered in that case.)
+    app.world_mut()
+        .entity_mut(surface)
+        .insert(PickingInteraction::Hovered);
+    pump(&mut app, 0.016);
+    assert!(
+        app.world()
+            .get::<Md3TooltipState>(surface)
+            .is_some_and(Md3TooltipState::is_visible),
+        "C09: the rich tooltip stays visible when the pointer moves onto its action"
+    );
+
+    app.world_mut().trigger(Activate {
+        entity: action_button,
+    });
+    pump(&mut app, 0.0);
+    assert!(
+        app.world()
+            .get::<Md3TooltipState>(surface)
+            .is_some_and(|state| !state.is_visible()),
+        "C09: activating Learn more dismisses the rich tooltip"
+    );
+    assert!(
+        find_texts_containing(&mut app, "Action tooltip dismissed (Action)").len() == 1,
+        "C09: status pill reports the action dismissal; texts: {:?}",
+        find_texts_containing(&mut app, "tooltip")
+    );
+}
+
+/// Audit C09 interaction: Dismiss all tooltips clears the visible surface,
+/// reports the status, and latches the hovered trigger until the pointer
+/// leaves and re-enters.
+#[test]
+fn audit_c09_dismiss_all_button_clears_tooltips() {
+    use bevy_ui_material::components::actions::buttons::CommonButton;
+
+    let mut app = sample_app("material-md3tooltip");
+    let trigger_text = find_text(&mut app, "Rich");
+    let trigger = ancestors(&app, trigger_text)
+        .into_iter()
+        .find(|a| app.world().get::<UiWidgetButton>(*a).is_some())
+        .expect("Rich trigger");
+    let surface = {
+        let world = app.world_mut();
+        let mut query = world.query::<(Entity, &Md3TooltipState)>();
+        query
+            .iter(world)
+            .find_map(|(entity, state)| {
+                (state.supporting_text() == "Supporting text with more detail.").then_some(entity)
+            })
+            .expect("Rich tooltip surface")
+    };
+    let dismiss_text = find_text(&mut app, "Dismiss all tooltips");
+    let dismiss = ancestors(&app, dismiss_text)
+        .into_iter()
+        .find(|a| app.world().get::<CommonButton>(*a).is_some())
+        .expect("Dismiss all tooltips button");
+
+    app.world_mut()
+        .entity_mut(trigger)
+        .insert(PickingInteraction::Hovered);
+    for _ in 0..4 {
+        pump(&mut app, 0.1);
+    }
+    assert!(
+        app.world()
+            .get::<Md3TooltipState>(surface)
+            .is_some_and(Md3TooltipState::is_visible),
+        "C09: hovering Rich shows its tooltip"
+    );
+
+    app.world_mut().trigger(Activate { entity: dismiss });
+    pump(&mut app, 0.0);
+    assert!(
+        app.world()
+            .get::<Md3TooltipState>(surface)
+            .is_some_and(|state| !state.is_visible()),
+        "C09: Dismiss all tooltips hides the visible tooltip"
+    );
+    assert!(
+        find_texts_containing(&mut app, "All visible tooltips dismissed").len() == 1,
+        "C09: status reports the global dismissal"
+    );
+
+    // The still-hovered trigger stays latched until the pointer leaves.
+    pump(&mut app, 0.4);
+    assert!(
+        app.world()
+            .get::<Md3TooltipState>(surface)
+            .is_some_and(|state| !state.is_visible()),
+        "C09: dismissed tooltip does not re-show while the pointer stays"
+    );
+    app.world_mut()
+        .entity_mut(trigger)
+        .insert(PickingInteraction::None);
+    pump(&mut app, 0.0);
+    app.world_mut()
+        .entity_mut(trigger)
+        .insert(PickingInteraction::Hovered);
+    pump(&mut app, 0.4);
+    assert!(
+        app.world()
+            .get::<Md3TooltipState>(surface)
+            .is_some_and(Md3TooltipState::is_visible),
+        "C09: leaving and re-entering shows the tooltip again"
     );
 }
 

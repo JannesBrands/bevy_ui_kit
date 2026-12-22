@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `Md3Tooltip` surfaces paint in the tooltip z-layer above page content,
+  stay visible while moving from the trigger onto rich action links, ignore
+  unrelated page-ancestor hover, and dismiss on a second tap in `Tap` mode.
+- The `material-md3tooltip` sample sizes rich tooltip cards to their content
+  (280 dp) instead of the oversized 440 dp workaround.
+
 ## [0.1.0] - 2026-12-20
 
 First public release of the unified workspace for Bevy 0.20 and Rust 1.100+

@@ -49,12 +49,12 @@ use bevy::color::Alpha as _;
 use bevy::ecs::change_detection::Ref;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
-use bevy::ecs::query::With;
+use bevy::ecs::query::{Has, With};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Local, Query, Res, ResMut};
 use bevy::math::{Rot2, Vec2};
-use bevy::picking::hover::PickingInteraction;
+use bevy::picking::hover::{Hovered, PickingInteraction};
 use bevy::prelude::Visibility;
 use bevy::time::Time;
 use bevy::ui::{
@@ -719,50 +719,53 @@ fn advance_loading_orb_nodes_system(
 
 /// Resolves the `(hovered, pressed)` flags driving one tooltip.
 ///
-/// The search starts at the tooltip's own entity and walks up its ancestors
-/// (mirroring how `sync_tooltip_nodes_system` resolves a painted bubble
-/// through its holder/anchor to the state root, and how Flutter's
-/// `Tooltip` tracks hover on the wrapped child rather than on the overlay
-/// bubble): the first entity publishing either
-/// [`PickingInteraction`] or the backend-synced
-/// [`Md3InteractionState`] (synced from picking, see
-/// `sync_bevy_ui_interaction_system`) decides. Walking ancestors is
-/// what makes plain [`Md3Tooltip::spawn`](feedback::Md3Tooltip::spawn)
-/// hosts show at all: their surface carries the state but is spawned
-/// hidden and (for plain tooltips) `Pickable::IGNORE`, so picking never
-/// reports the surface itself — the hover arrives on the parent trigger.
+/// A rich tooltip surface is itself pickable, and its action buttons are
+/// pickable children: Bevy's descendant-inclusive [`Hovered`] marker keeps
+/// the surface hovered while the pointer is over either the card or an
+/// action button (the blocking button leaves the surface's own
+/// [`PickingInteraction`] at `None`). A spawned [`Md3TooltipSurface`] also
+/// resolves the hover of its direct parent trigger, because plain tooltip
+/// surfaces are spawned hidden and `Pickable::IGNORE` and never receive
+/// picking themselves. The lookup deliberately stops at the owning trigger:
+/// walking further up to page/scroll ancestors made every tooltip treat a
+/// pointer anywhere in the page as hovering its trigger, showing a tooltip
+/// at rest and latching the other tooltips as displaced.
 fn tooltip_hover_flags(
     entity: Entity,
+    is_spawned_surface: bool,
+    descendant_hovered: bool,
     own_picking: Option<&PickingInteraction>,
     own_interaction: Option<&Md3InteractionState>,
     pickings: &Query<Ref<PickingInteraction>>,
     interactions: &Query<&Md3InteractionState>,
     parents: &Query<&ChildOf>,
 ) -> (bool, bool) {
-    let mut current = Some(entity);
-    for _ in 0..8 {
-        let Some(current_entity) = current else {
-            break;
-        };
-        let (picking, interaction) = if current_entity == entity {
-            (own_picking.copied(), own_interaction)
-        } else {
-            (
-                pickings.get(current_entity).ok().map(|picking| *picking),
-                interactions.get(current_entity).ok(),
-            )
-        };
-        let hovered = picking.is_some_and(|picking| !matches!(picking, PickingInteraction::None))
+    let resolve = |descendant_hovered: bool,
+                   picking: Option<PickingInteraction>,
+                   interaction: Option<&Md3InteractionState>|
+     -> Option<(bool, bool)> {
+        let hovered = descendant_hovered
+            || picking.is_some_and(|picking| !matches!(picking, PickingInteraction::None))
             || interaction.is_some_and(|state| state.hovered || state.pressed);
-        if hovered {
-            let pressed = picking
-                .is_some_and(|picking| matches!(picking, PickingInteraction::Pressed))
-                || interaction.is_some_and(|state| state.pressed);
-            return (true, pressed);
+        if !hovered {
+            return None;
         }
-        current = parents.get(current_entity).ok().map(ChildOf::parent);
+        let pressed = picking.is_some_and(|picking| matches!(picking, PickingInteraction::Pressed))
+            || interaction.is_some_and(|state| state.pressed);
+        Some((true, pressed))
+    };
+    if let Some(flags) = resolve(descendant_hovered, own_picking.copied(), own_interaction) {
+        return flags;
     }
-    (false, false)
+    if !is_spawned_surface {
+        return (false, false);
+    }
+    let Some(trigger) = parents.get(entity).ok().map(ChildOf::parent) else {
+        return (false, false);
+    };
+    let picking = pickings.get(trigger).ok().map(|picking| *picking);
+    let interaction = interactions.get(trigger).ok();
+    resolve(false, picking, interaction).unwrap_or((false, false))
 }
 
 /// Drives [`Md3TooltipState`] from the ECS picking interaction.
@@ -799,6 +802,8 @@ fn drive_tooltip_visibility_system(
         &mut Md3TooltipState,
         Option<Ref<PickingInteraction>>,
         Option<&Md3InteractionState>,
+        Has<Md3TooltipSurface>,
+        Option<&Hovered>,
     )>,
     pickings: Query<Ref<PickingInteraction>>,
     interactions: Query<&Md3InteractionState>,
@@ -821,11 +826,15 @@ fn drive_tooltip_visibility_system(
     seen.clear();
     just_shown.clear();
     visible_now.clear();
-    for (entity, mut tooltip, picking, interaction) in &mut tooltips {
+    for (entity, mut tooltip, picking, interaction, is_spawned_surface, hovered_marker) in
+        &mut tooltips
+    {
         seen.insert(entity);
         let was_visible = tooltip.is_visible();
         let (hovered, pressed) = tooltip_hover_flags(
             entity,
+            is_spawned_surface,
+            hovered_marker.is_some_and(Hovered::get),
             picking.as_deref(),
             interaction,
             &pickings,
@@ -855,6 +864,10 @@ fn drive_tooltip_visibility_system(
             tooltip.begin_long_press();
         } else if press_released && !hovered {
             tooltip.end_long_press();
+            // A touch release ends the tap-to-dismiss latch: the next tap is
+            // a fresh gesture and may show the tooltip again. A release while
+            // still hovered keeps the latch until the pointer leaves.
+            tooltip.hover_dismissed = false;
         }
         previously_hovered.insert(entity, hovered);
         previously_pressed.insert(entity, pressed);
@@ -881,8 +894,10 @@ fn drive_tooltip_visibility_system(
         let was_visible_before_press = tooltip.is_visible();
         match tooltip.trigger_mode {
             // Flutter's tap mode shows the tooltip on a tap instead of
-            // waiting for the long-press timeout.
-            Md3TooltipTriggerMode::Tap if pressed => tooltip.show(),
+            // waiting for the long-press timeout. A tap on a visible tooltip
+            // dismissed it in `begin_long_press` (latched via
+            // `hover_dismissed`), so do not immediately show it again.
+            Md3TooltipTriggerMode::Tap if pressed && !tooltip.hover_dismissed => tooltip.show(),
             Md3TooltipTriggerMode::LongPress if pressed => {
                 let _ = tooltip.advance_long_press(delta_secs);
             }
@@ -925,7 +940,7 @@ fn drive_tooltip_visibility_system(
             .or_else(|| visible_now.first().copied());
         for entity in visible_now.iter().copied() {
             if Some(entity) != keeper
-                && let Ok((_, mut tooltip, _, _)) = tooltips.get_mut(entity)
+                && let Ok((_, mut tooltip, _, _, _, _)) = tooltips.get_mut(entity)
             {
                 tooltip.end_hover();
                 tooltip.hover_dismissed = true;
@@ -934,7 +949,7 @@ fn drive_tooltip_visibility_system(
     }
     *any_visible_before = tooltips
         .iter()
-        .any(|(_, tooltip, _, _)| tooltip.is_visible());
+        .any(|(_, tooltip, _, _, _, _)| tooltip.is_visible());
     previously_hovered.retain(|entity, _| seen.contains(entity));
     previously_pressed.retain(|entity, _| seen.contains(entity));
 }

@@ -559,6 +559,66 @@ fn tooltip_visibility_resource_suppresses_shows() {
     );
 }
 
+/// Flutter's `enableTapToDismiss` (default `true`) also applies to a tooltip
+/// shown in `Tap` mode: tapping the trigger again dismisses the visible
+/// tooltip instead of re-showing it in the same frame, and a fresh tap after
+/// release shows it again.
+#[test]
+fn tap_mode_second_tap_dismisses_and_next_tap_shows_again() {
+    let mut app = test_app_with_raised_clamp();
+    let tap = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Tooltip::plain("Tap")
+            .with_hover_delay(10.0)
+            .with_trigger_mode(Md3TooltipTriggerMode::Tap)
+            .spawn(commands, parent, theme)
+    });
+
+    app.world_mut()
+        .entity_mut(tap)
+        .insert(PickingInteraction::Pressed);
+    pump(&mut app, 0.0);
+    assert!(
+        tooltip_state(&app, tap).is_visible(),
+        "first tap shows the tooltip"
+    );
+
+    app.world_mut()
+        .entity_mut(tap)
+        .insert(PickingInteraction::None);
+    pump(&mut app, 0.0);
+    assert!(
+        tooltip_state(&app, tap).is_visible(),
+        "release starts the touch hold"
+    );
+
+    app.world_mut()
+        .entity_mut(tap)
+        .insert(PickingInteraction::Pressed);
+    pump(&mut app, 0.0);
+    assert!(
+        !tooltip_state(&app, tap).is_visible(),
+        "second tap dismisses the visible tooltip"
+    );
+    pump(&mut app, 0.2);
+    assert!(
+        !tooltip_state(&app, tap).is_visible(),
+        "the same held tap does not re-show the tooltip"
+    );
+
+    app.world_mut()
+        .entity_mut(tap)
+        .insert(PickingInteraction::None);
+    pump(&mut app, 0.0);
+    app.world_mut()
+        .entity_mut(tap)
+        .insert(PickingInteraction::Pressed);
+    pump(&mut app, 0.0);
+    assert!(
+        tooltip_state(&app, tap).is_visible(),
+        "a fresh tap after release shows the tooltip again"
+    );
+}
+
 /// Flutter's `enableTapToDismiss` (default `true`,
 /// `material/tooltip.dart:131`) gates the press-dismiss of a
 /// hover-visible tooltip (`widgets/raw_tooltip.dart:726-734`): with it

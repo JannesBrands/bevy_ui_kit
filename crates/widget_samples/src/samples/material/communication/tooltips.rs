@@ -46,7 +46,9 @@ pub(super) fn spawn_tooltip(cx: &mut SampleContext<'_, '_, '_>) {
     let rich_surface = Md3Tooltip::rich("Rich tooltip", "Supporting text with more detail.")
         // Audit C09-1: without a width floor the absolute rich card
         // shrink-wraps to the trigger box and squeezes its text multi-line.
-        .min_width_dp(440.0)
+        // 280 dp matches the intrinsic width of the sample copy and still
+        // fits a 320 dp viewport with the portal's 10 dp margins.
+        .min_width_dp(280.0)
         .with_hover_delay(0.3)
         .spawn(cx.commands, rich, cx.md3_theme);
     observe_tooltip(cx, rich_surface, status, "Rich tooltip");
@@ -54,7 +56,7 @@ pub(super) fn spawn_tooltip(cx: &mut SampleContext<'_, '_, '_>) {
     let untitled = tooltip_trigger(cx, row, "Rich without title");
     helpers::observe_activate(cx, untitled, status, "Untitled trigger");
     let untitled_surface = Md3Tooltip::rich_without_title("Supporting text without a heading.")
-        .min_width_dp(440.0)
+        .min_width_dp(280.0)
         .with_hover_delay(0.3)
         .spawn(cx.commands, untitled, cx.md3_theme);
     observe_tooltip(cx, untitled_surface, status, "Untitled rich tooltip");
@@ -62,7 +64,7 @@ pub(super) fn spawn_tooltip(cx: &mut SampleContext<'_, '_, '_>) {
     let actions = tooltip_trigger(cx, row, "Rich with actions");
     helpers::observe_activate(cx, actions, status, "Action tooltip trigger");
     let actions_surface = Md3Tooltip::rich("With actions", "Both action links are real buttons.")
-        .min_width_dp(440.0)
+        .min_width_dp(280.0)
         .with_hover_delay(0.3)
         .add_action("Learn more")
         .add_action("Dismiss")
