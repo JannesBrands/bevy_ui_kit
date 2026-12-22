@@ -156,6 +156,65 @@ pub(super) struct SheetSurfaceSpec {
     pub(super) safe_area_policy: Option<Md3SafeAreaPolicy>,
     /// Optional drag handle.
     pub(super) handle: Option<SheetHandleSpec>,
+    /// Whether the handle strip spawns after the content (side sheets at
+    /// the interior edge: a left-docked sheet carries its strip last, a
+    /// right-docked sheet first; bottom sheets spawn it first).
+    pub(super) handle_at_end: bool,
+}
+
+/// Spawns one sheet drag-handle strip (48 dp hit-area wrapper button with
+/// the compact pill inside) under `entity`.
+///
+/// The 48 dp wrapper stays the hit area and Tab stop; the focus ring moves
+/// onto the compact pill so it outlines the visible handle instead of the
+/// whole strip. The containment plugin mirrors the wrapper's focus onto the
+/// pill (`Md3Focused`) so the shared ring sync lights it.
+fn spawn_sheet_handle(
+    entity: &mut EntityCommands,
+    theme: &Md3Theme,
+    handle: SheetHandleSpec,
+    sheet_entity: Entity,
+) {
+    let scheme = theme.color_scheme();
+    entity.with_children(|child| {
+        let mut wrapper = child.spawn((
+            UiButton,
+            PickingInteraction::default(),
+            Md3SheetHandleButton {
+                sheet: sheet_entity,
+            },
+            TabIndex(0),
+            Md3A11yMeta::new(Md3A11yRole::Button)
+                .with_label(crate::components::text_inputs::labels::md3_builtin_label(
+                    &theme.locale,
+                    crate::components::text_inputs::labels::Md3BuiltInLabel::Close,
+                ))
+                .with_description(handle.description),
+            handle.wrapper_node,
+            BackgroundColor(bevy::color::Color::NONE),
+        ));
+        wrapper.observe(on_md3_sheet_handle_activated);
+        wrapper.with_children(|pill_parent| {
+            pill_parent.spawn((
+                Md3SheetDragHandle,
+                Md3FocusRing::new(),
+                Node {
+                    width: Val::Px(handle.pill_width_dp),
+                    height: Val::Px(handle.pill_height_dp),
+                    border_radius: BorderRadius::all(Val::Px(
+                        handle.pill_width_dp.min(handle.pill_height_dp) / 2.0,
+                    )),
+                    ..Node::default()
+                },
+                BackgroundColor(
+                    handle
+                        .pill_color
+                        .unwrap_or_else(|| scheme.color(SemanticToken::OnSurfaceVariant)),
+                ),
+                Pickable::IGNORE,
+            ));
+        });
+    });
 }
 
 /// Spawns a sheet surface below a (modal) scrim or host parent.
@@ -294,51 +353,10 @@ where
     entity.observe(on_md3_sheet_transition_completed);
     install_sheet_drag_observers(&mut entity, sheet_entity);
 
-    if let Some(handle) = spec.handle {
-        entity.with_children(|child| {
-            // The 48 dp wrapper stays the hit area and Tab stop; the
-            // focus ring moves onto the compact pill so it outlines the
-            // visible handle instead of the whole strip. The
-            // containment plugin mirrors the wrapper's focus onto the
-            // pill (`Md3Focused`) so the shared ring sync lights it.
-            let mut wrapper = child.spawn((
-                UiButton,
-                PickingInteraction::default(),
-                Md3SheetHandleButton {
-                    sheet: sheet_entity,
-                },
-                TabIndex(0),
-                Md3A11yMeta::new(Md3A11yRole::Button)
-                    .with_label(crate::components::text_inputs::labels::md3_builtin_label(
-                        &theme.locale,
-                        crate::components::text_inputs::labels::Md3BuiltInLabel::Close,
-                    ))
-                    .with_description(handle.description),
-                handle.wrapper_node,
-                BackgroundColor(bevy::color::Color::NONE),
-            ));
-            wrapper.observe(on_md3_sheet_handle_activated);
-            wrapper.with_children(|pill_parent| {
-                pill_parent.spawn((
-                    Md3SheetDragHandle,
-                    Md3FocusRing::new(),
-                    Node {
-                        width: Val::Px(handle.pill_width_dp),
-                        height: Val::Px(handle.pill_height_dp),
-                        border_radius: BorderRadius::all(Val::Px(
-                            handle.pill_width_dp.min(handle.pill_height_dp) / 2.0,
-                        )),
-                        ..Node::default()
-                    },
-                    BackgroundColor(
-                        handle
-                            .pill_color
-                            .unwrap_or_else(|| scheme.color(SemanticToken::OnSurfaceVariant)),
-                    ),
-                    Pickable::IGNORE,
-                ));
-            });
-        });
+    let handle_at_end = spec.handle_at_end;
+    let mut handle = spec.handle;
+    if !handle_at_end && let Some(handle) = handle.take() {
+        spawn_sheet_handle(&mut entity, theme, handle, sheet_entity);
     }
 
     // Side sheets lay out as a Row (handle strip beside the content),
@@ -388,6 +406,10 @@ where
         entity.with_children(|child| {
             content(child, sheet_entity);
         });
+    }
+
+    if handle_at_end && let Some(handle) = handle.take() {
+        spawn_sheet_handle(&mut entity, theme, handle, sheet_entity);
     }
 
     if let Some(content_entity) = options.content {

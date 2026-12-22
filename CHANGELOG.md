@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `Md3SideSheet` places its drag-handle strip at the interior edge for both
+  docked sides and gains `spawn_with_content` closure spawning (parity with
+  `Md3BottomSheet`); the `material-md3carousel` sample centers its item
+  labels on per-item fills so the 28 dp item radius no longer clips them.
 - `Md3BottomSheet` now matches Flutter's `BottomSheet` defaults: content-sized
   by default, modal sheets capped at 9/16 of the parent unless
   `scroll_controlled` is set, drag gestures only move toward dismissal (no
