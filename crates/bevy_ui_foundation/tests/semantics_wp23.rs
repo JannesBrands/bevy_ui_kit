@@ -193,6 +193,79 @@ fn passthrough_on_plain_ancestors_and_cleanup_on_removal() {
 }
 
 #[test]
+fn foreign_node_on_passthrough_container_is_kept_and_marker_released() {
+    // SEM-01 ownership: the passthrough marker only claims the plain
+    // `Unknown` node the sync itself writes. A real node another system
+    // (or the host) puts on the container must be kept, and the marker
+    // released instead of the node being reset to `Unknown`.
+    let mut app = test_app();
+    let root = app.world_mut().spawn(Node::default()).id();
+    let wrapper = app
+        .world_mut()
+        .spawn((
+            Node::default(),
+            ComputedNode {
+                size: Vec2::new(80.0, 40.0),
+                ..ComputedNode::default()
+            },
+            UiGlobalTransform::default(),
+            ChildOf(root),
+        ))
+        .id();
+    app.world_mut().spawn((
+        Node::default(),
+        ChildOf(wrapper),
+        SemanticsProperties::new(Role::Button).label("Save"),
+    ));
+    app.update();
+    assert!(
+        app.world()
+            .get::<SemanticsPassthroughNode>(wrapper)
+            .is_some(),
+        "nodeless container starts as a passthrough"
+    );
+
+    // Geometry updates of a genuine passthrough still land.
+    app.world_mut()
+        .get_mut::<ComputedNode>(wrapper)
+        .expect("computed node")
+        .size = Vec2::new(120.0, 60.0);
+    app.update();
+    let bounds = app
+        .world()
+        .get::<AccessibilityNode>(wrapper)
+        .expect("passthrough node")
+        .bounds()
+        .expect("bounds");
+    assert_eq!(
+        (bounds.x0, bounds.y0, bounds.x1, bounds.y1),
+        (-60.0, -30.0, 60.0, 30.0),
+        "live layout changes still update the passthrough bounds"
+    );
+
+    // Another writer claims the node: the sync must stand down.
+    let mut foreign = accesskit::Node::new(Role::Dialog);
+    foreign.set_label("mine");
+    app.world_mut()
+        .entity_mut(wrapper)
+        .insert(AccessibilityNode(foreign));
+    app.update();
+
+    assert!(
+        app.world()
+            .get::<SemanticsPassthroughNode>(wrapper)
+            .is_none(),
+        "the marker is released when the node is no longer ours"
+    );
+    let node = app
+        .world()
+        .get::<AccessibilityNode>(wrapper)
+        .expect("foreign node kept");
+    assert_eq!(node.role(), Role::Dialog, "foreign role is not overwritten");
+    assert_eq!(node.label(), Some("mine"), "foreign label is kept");
+}
+
+#[test]
 fn semantic_ancestor_keeps_own_node_without_passthrough_marker() {
     // SEM-01 ownership: an ancestor carrying its own semantics keeps
     // its real node (no `Unknown` replacement, no marker); only the
