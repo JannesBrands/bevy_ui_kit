@@ -545,26 +545,31 @@ pub(super) fn pick_directional_candidate(
         };
         (coord - at).abs()
     };
+    // Center distances along the main (movement) and cross axes.
+    let main_axis = |p: Vec2| match direction {
+        FocusDirection::Down | FocusDirection::Up => (p.y - center.y).abs(),
+        FocusDirection::Left | FocusDirection::Right => (p.x - center.x).abs(),
+    };
+    let cross_axis = |p: Vec2| match direction {
+        FocusDirection::Down | FocusDirection::Up => (p.x - center.x).abs(),
+        FocusDirection::Left | FocusDirection::Right => (p.y - center.y).abs(),
+    };
     pool.iter()
         .min_by(|a, b| {
             let (ac, bc) = (center_of(a), center_of(b));
-            let primary = match (direction, prefer_band) {
-                (FocusDirection::Down | FocusDirection::Up, true) => (ac.y - center.y)
-                    .abs()
-                    .partial_cmp(&(bc.y - center.y).abs()),
-                (FocusDirection::Left | FocusDirection::Right, true) => (ac.x - center.x)
-                    .abs()
-                    .partial_cmp(&(bc.x - center.x).abs()),
-                (_, false) => edge_distance(a).partial_cmp(&edge_distance(b)),
+            // Flutter key order (`focus_traversal.dart`): in-band sorts by
+            // main-axis center distance, then cross-axis; out-of-band sorts
+            // by cross-axis closest edge, then main-axis center distance.
+            let primary = if prefer_band {
+                main_axis(ac).partial_cmp(&main_axis(bc))
+            } else {
+                edge_distance(a).partial_cmp(&edge_distance(b))
             }
             .unwrap_or(Ordering::Equal);
-            let secondary = match direction {
-                FocusDirection::Down | FocusDirection::Up => (ac.x - center.x)
-                    .abs()
-                    .partial_cmp(&(bc.x - center.x).abs()),
-                FocusDirection::Left | FocusDirection::Right => (ac.y - center.y)
-                    .abs()
-                    .partial_cmp(&(bc.y - center.y).abs()),
+            let secondary = if prefer_band {
+                cross_axis(ac).partial_cmp(&cross_axis(bc))
+            } else {
+                main_axis(ac).partial_cmp(&main_axis(bc))
             }
             .unwrap_or(Ordering::Equal);
             primary.then(secondary).then_with(|| a.0.cmp(&b.0))
