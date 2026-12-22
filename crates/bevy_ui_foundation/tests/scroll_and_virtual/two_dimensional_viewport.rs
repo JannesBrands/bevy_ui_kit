@@ -20,6 +20,7 @@
     clippy::assert_is_empty
 )]
 
+use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 use bevy::ecs::system::RunSystemOnce as _;
@@ -38,7 +39,7 @@ use bevy_ui_foundation::scroll::{
 };
 
 use super::common::{scroll_test_app, test_app_with_ui, tick};
-use super::{command_drag_start, command_trigger_drag, hover};
+use super::{command_drag_end, command_drag_start, command_trigger_drag, hover};
 
 fn text_cell(
     vicinity: TwoDimensionalVicinity,
@@ -485,4 +486,321 @@ fn diagonal_pointer_drag_scrolls_both_axes() {
         offset.y.signum(),
         "both components share the diagonal sign"
     );
+}
+
+/// Spawns a centered 10x10 grid (100px cells, 200px viewport, max
+/// offset 800 per axis) at offset `(400, 400)` with the given axis
+/// directions, settled through two ticks.
+fn spawn_centered_grid(
+    app: &mut App,
+    horizontal: AxisDirection,
+    vertical: AxisDirection,
+    offset: Vec2,
+) -> Entity {
+    let root = {
+        let mut commands = app.world_mut().commands();
+        let entity = TwoDimensionalGridView::uniform(10, 10, Vec2::new(100.0, 100.0), text_cell)
+            .viewport_extent(Vec2::new(200.0, 200.0))
+            .cache_extent_px(Vec2::ZERO)
+            .axis_directions(horizontal, vertical)
+            .offset(offset)
+            .spawn_into(&mut commands, None);
+        app.world_mut().flush();
+        entity
+    };
+    tick(app, 0.01);
+    tick(app, 0.01);
+    root
+}
+
+fn paint_of(app: &App, root: Entity, vicinity: TwoDimensionalVicinity) -> Vec2 {
+    app.world()
+        .entity(root)
+        .get::<TwoDimensionalViewportState>()
+        .unwrap()
+        .last_placements[&vicinity]
+        .paint_offset_px
+}
+
+fn offset_of(app: &App, root: Entity) -> Vec2 {
+    app.world()
+        .entity(root)
+        .get::<ScrollViewState>()
+        .unwrap()
+        .offset
+}
+
+#[test]
+fn drag_and_wheel_follow_pointer_in_all_axis_direction_combinations() {
+    // Issue #46: with `Left` the viewport mirrors horizontal paint,
+    // so a rightward drag must increase the pixels offset for the
+    // cell to follow the pointer; the symmetric holds for `Up`.
+    // All four combinations must paint the dragged cell in the
+    // pointer's physical direction, and a wheel notch must paint
+    // the cell the same physical way in every combination (only
+    // the pixels offset sign flips per axis direction).
+    let cell = TwoDimensionalVicinity::new(4, 4);
+    for (horizontal, vertical) in [
+        (AxisDirection::Right, AxisDirection::Down),
+        (AxisDirection::Left, AxisDirection::Down),
+        (AxisDirection::Right, AxisDirection::Up),
+        (AxisDirection::Left, AxisDirection::Up),
+    ] {
+        // --- Drag: right 40px, then down 40px (same gesture). ---
+        let mut app = scroll_test_app();
+        let root = spawn_centered_grid(&mut app, horizontal, vertical, Vec2::new(400.0, 400.0));
+        let paint0 = paint_of(&app, root, cell);
+        command_drag_start(&mut app, root);
+        tick(&mut app, 0.01);
+        command_trigger_drag(&mut app, root, Vec2::new(40.0, 0.0), Vec2::new(40.0, 0.0));
+        tick(&mut app, 0.01);
+        tick(&mut app, 0.01);
+        let paint1 = paint_of(&app, root, cell);
+        assert_eq!(
+            paint1.x - paint0.x,
+            38.0,
+            "drag right: cell follows pointer +38 ({horizontal:?}/{vertical:?})"
+        );
+        assert_eq!(paint1.y, paint0.y, "drag right: no vertical paint move");
+        // The painted Node position agrees with the placement.
+        let cell_entity = app
+            .world()
+            .entity(root)
+            .get::<TwoDimensionalViewportState>()
+            .unwrap()
+            .materialized[&cell];
+        assert_eq!(
+            app.world().entity(cell_entity).get::<Node>().unwrap().left,
+            Val::Px(paint1.x)
+        );
+        // Pixels offset moves against the drag on a normal axis and
+        // with it on a reversed one.
+        let expect_x = if horizontal == AxisDirection::Left {
+            438.0
+        } else {
+            362.0
+        };
+        assert_eq!(offset_of(&app, root).x, expect_x, "drag right pixels x");
+
+        command_trigger_drag(&mut app, root, Vec2::new(40.0, 40.0), Vec2::new(0.0, 40.0));
+        tick(&mut app, 0.01);
+        tick(&mut app, 0.01);
+        let paint2 = paint_of(&app, root, cell);
+        assert_eq!(
+            paint2.y - paint1.y,
+            40.0,
+            "drag down: cell follows pointer +40 ({horizontal:?}/{vertical:?})"
+        );
+        assert_eq!(paint2.x, paint1.x, "drag down: no horizontal paint move");
+        // The second sample of the gesture applies in full (no slop).
+        let expect_y = if vertical == AxisDirection::Up {
+            440.0
+        } else {
+            360.0
+        };
+        assert_eq!(offset_of(&app, root).y, expect_y, "drag down pixels y");
+
+        // --- Wheel: one right notch (x=+1), one up notch (y=-1). ---
+        let mut app = scroll_test_app();
+        let root = spawn_centered_grid(&mut app, horizontal, vertical, Vec2::new(400.0, 400.0));
+        let paint0 = paint_of(&app, root, cell);
+        hover(&mut app, root);
+        app.world_mut().write_message(MouseWheel {
+            unit: MouseScrollUnit::Line,
+            x: 1.0,
+            y: -1.0,
+            window: Entity::PLACEHOLDER,
+            phase: TouchPhase::Moved,
+        });
+        tick(&mut app, 0.01);
+        tick(&mut app, 0.01);
+        let paint1 = paint_of(&app, root, cell);
+        assert_eq!(
+            paint1 - paint0,
+            Vec2::new(-53.0, -53.0),
+            "wheel notches paint the same physical way in every combination \
+             ({horizontal:?}/{vertical:?})"
+        );
+        let expect_x = if horizontal == AxisDirection::Left {
+            347.0
+        } else {
+            453.0
+        };
+        let expect_y = if vertical == AxisDirection::Up {
+            347.0
+        } else {
+            453.0
+        };
+        assert_eq!(
+            offset_of(&app, root),
+            Vec2::new(expect_x, expect_y),
+            "wheel pixels offset ({horizontal:?}/{vertical:?})"
+        );
+    }
+}
+
+#[test]
+fn two_dimensional_fling_continues_in_drag_direction() {
+    // A steady diagonal drag released at ~1000 px/s per axis seeds
+    // a fling whose pixels-space velocity sign follows each axis'
+    // direction, so the coast keeps the content moving with the
+    // drag on both axes (issue #46, mixed combinations included).
+    let cell = TwoDimensionalVicinity::new(4, 4);
+    for (horizontal, vertical) in [
+        (AxisDirection::Left, AxisDirection::Down),
+        (AxisDirection::Right, AxisDirection::Up),
+        (AxisDirection::Left, AxisDirection::Up),
+    ] {
+        let mut app = scroll_test_app();
+        let root = {
+            let mut commands = app.world_mut().commands();
+            let entity = TwoDimensionalGridView::uniform(100, 100, Vec2::new(100.0, 100.0), text_cell)
+                    .viewport_extent(Vec2::new(200.0, 200.0))
+                    // Wide cache keeps the tracked cell materialized
+                    // through the whole coast.
+                    .cache_extent_px(Vec2::new(500.0, 500.0))
+                    .axis_directions(horizontal, vertical)
+                    .offset(Vec2::new(400.0, 400.0))
+                    .spawn_into(&mut commands, None);
+            app.world_mut().flush();
+            entity
+        };
+        tick(&mut app, 0.01);
+        tick(&mut app, 0.01);
+        command_drag_start(&mut app, root);
+        tick(&mut app, 0.01);
+        for step in 1..=8u32 {
+            let travelled = 10.0 * step as f32;
+            command_trigger_drag(
+                &mut app,
+                root,
+                Vec2::new(travelled, travelled),
+                Vec2::new(10.0, 10.0),
+            );
+            tick(&mut app, 0.01);
+        }
+        let paint_before_fling = paint_of(&app, root, cell);
+        let offset_before_fling = offset_of(&app, root);
+        command_drag_end(&mut app, root, Vec2::new(80.0, 80.0));
+        tick(&mut app, 0.01);
+        let velocity = app
+            .world()
+            .entity(root)
+            .get::<ScrollViewState>()
+            .unwrap()
+            .scroll_velocity;
+        let horizontal_fling_sign = if horizontal == AxisDirection::Left {
+            1.0
+        } else {
+            -1.0
+        };
+        let vertical_fling_sign = if vertical == AxisDirection::Up {
+            1.0
+        } else {
+            -1.0
+        };
+        assert!(
+            velocity.x.signum() == horizontal_fling_sign && velocity.x.abs() > 500.0,
+            "fling vx {velocity:?} for {horizontal:?}/{vertical:?}"
+        );
+        assert!(
+            velocity.y.signum() == vertical_fling_sign && velocity.y.abs() > 500.0,
+            "fling vy {velocity:?} for {horizontal:?}/{vertical:?}"
+        );
+        // The coast keeps moving the painted cell with the drag
+        // (down-right) on both axes.
+        tick(&mut app, 0.05);
+        tick(&mut app, 0.05);
+        tick(&mut app, 0.05);
+        let paint_after = paint_of(&app, root, cell);
+        assert!(
+            paint_after.x > paint_before_fling.x && paint_after.y > paint_before_fling.y,
+            "coast paints down-right ({horizontal:?}/{vertical:?}): \
+             {paint_before_fling:?} -> {paint_after:?}"
+        );
+        let offset_after = offset_of(&app, root);
+        assert!(
+            (offset_after.x - offset_before_fling.x).signum() == horizontal_fling_sign
+                && (offset_after.y - offset_before_fling.y).signum() == vertical_fling_sign,
+            "coast pixels direction ({horizontal:?}/{vertical:?})"
+        );
+    }
+}
+
+#[test]
+fn two_dimensional_drag_and_wheel_clamp_at_both_ends() {
+    // `Left`/`Down` at the far end: dragging right (pixels forward)
+    // clamps at max; dragging back leaves the end. `Right`/`Up` at
+    // the start: dragging left/up clamps at 0.
+    let cell = TwoDimensionalVicinity::new(9, 9);
+    let mut app = scroll_test_app();
+    let root = spawn_centered_grid(
+        &mut app,
+        AxisDirection::Left,
+        AxisDirection::Down,
+        Vec2::new(800.0, 800.0),
+    );
+    let paint0 = paint_of(&app, root, cell);
+    command_drag_start(&mut app, root);
+    tick(&mut app, 0.01);
+    command_trigger_drag(&mut app, root, Vec2::new(40.0, 40.0), Vec2::new(40.0, 40.0));
+    tick(&mut app, 0.01);
+    tick(&mut app, 0.01);
+    assert_eq!(
+        offset_of(&app, root),
+        Vec2::new(800.0, 762.0),
+        "x clamps at max while y still scrolls back"
+    );
+    assert_eq!(
+        paint_of(&app, root, cell).x,
+        paint0.x,
+        "clamped axis does not paint past the end"
+    );
+
+    let mut app = scroll_test_app();
+    let root = spawn_centered_grid(
+        &mut app,
+        AxisDirection::Right,
+        AxisDirection::Up,
+        Vec2::ZERO,
+    );
+    // Cell (4,4) is outside the zero-cache window at offset 0; use
+    // the origin cell for the paint comparison instead.
+    let origin = TwoDimensionalVicinity::new(0, 0);
+    let paint0 = paint_of(&app, root, origin);
+    // Dragging right on `Right` and up on `Up` both drive the
+    // pixels offset backward, past the start edge.
+    command_drag_start(&mut app, root);
+    tick(&mut app, 0.01);
+    command_trigger_drag(
+        &mut app,
+        root,
+        Vec2::new(40.0, -40.0),
+        Vec2::new(40.0, -40.0),
+    );
+    tick(&mut app, 0.01);
+    tick(&mut app, 0.01);
+    assert_eq!(
+        offset_of(&app, root),
+        Vec2::ZERO,
+        "both axes clamp at the start edge"
+    );
+    assert_eq!(
+        paint_of(&app, root, origin),
+        paint0,
+        "clamped drag does not paint past the start"
+    );
+    // Wheel notches past the start edge also clamp (x=-1 is pixels
+    // backward on `Right`; y=-1 is pixels backward on `Up`).
+    hover(&mut app, root);
+    app.world_mut().write_message(MouseWheel {
+        unit: MouseScrollUnit::Line,
+        x: -1.0,
+        y: -1.0,
+        window: Entity::PLACEHOLDER,
+        phase: TouchPhase::Moved,
+    });
+    tick(&mut app, 0.01);
+    tick(&mut app, 0.01);
+    assert_eq!(offset_of(&app, root), Vec2::ZERO, "wheel clamps at start");
 }

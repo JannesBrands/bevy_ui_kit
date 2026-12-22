@@ -544,6 +544,16 @@ pub struct ScrollViewState {
     /// arithmetic would otherwise drift the offset whenever the
     /// measured maximum changed between frames).
     pub(super) last_written_scroll_position: Vec2,
+    /// Per-axis `(horizontal, vertical)` leading directions for a
+    /// true two-dimensional viewport root (issue #46): the single
+    /// [`Self::axis_direction`] cannot express mixed pairs like
+    /// `Left`/`Down`, and input signs must follow each axis' paint
+    /// mirroring or the content moves against the pointer on the
+    /// mismatched axis. `None` for every other view, whose input
+    /// paths keep deriving both components from the one direction
+    /// exactly as before. Set at two-dimensional spawn and kept in
+    /// sync from `TwoDimensionalViewportState` by its sync pass.
+    pub(super) both_directions: Option<(AxisDirection, AxisDirection)>,
 }
 
 impl Default for ScrollViewState {
@@ -597,6 +607,7 @@ impl Default for ScrollViewState {
             paint_window_shift: Vec2::ZERO,
             paint_window_max: None,
             last_written_scroll_position: Vec2::ZERO,
+            both_directions: None,
         }
     }
 }
@@ -697,6 +708,53 @@ impl ScrollViewState {
         self.flex_content
             && self.axis_direction.is_reversed()
             && matches!(self.axis, ScrollAxis::Vertical | ScrollAxis::Horizontal)
+    }
+
+    /// Translates a pointer-drag delta into pixels space per axis:
+    /// a two-dimensional root ([`Self::both_directions`] set) signs
+    /// each component by its own axis direction so the content
+    /// follows the pointer on both axes; every other view keeps the
+    /// single-direction translation of `fallback` (the caller's
+    /// config-derived direction) exactly as before.
+    #[must_use]
+    pub(super) fn pointer_offset_delta(
+        &self,
+        fallback: AxisDirection,
+        pointer_delta: Vec2,
+    ) -> Vec2 {
+        match self.both_directions {
+            Some((horizontal, vertical)) => Vec2::new(
+                -horizontal.sign() * pointer_delta.x,
+                -vertical.sign() * pointer_delta.y,
+            ),
+            None => fallback.offset_delta_for_pointer(pointer_delta),
+        }
+    }
+
+    /// The `(horizontal, vertical)` directions input is signed by:
+    /// the own pair of a two-dimensional root, else `fallback` (the
+    /// caller's config-derived direction) for both components.
+    #[must_use]
+    pub(super) fn direction_pair(&self, fallback: AxisDirection) -> (AxisDirection, AxisDirection) {
+        self.both_directions.unwrap_or((fallback, fallback))
+    }
+
+    /// Converts a delta from the pixels space of a view with the
+    /// `source` directions into the pixels space of this view, which
+    /// flips each component whose directions differ. `fallback` is
+    /// this view's config-derived direction.
+    #[must_use]
+    pub(super) fn offset_delta_from(
+        &self,
+        source: (AxisDirection, AxisDirection),
+        fallback: AxisDirection,
+        delta: Vec2,
+    ) -> Vec2 {
+        let (horizontal, vertical) = self.direction_pair(fallback);
+        Vec2::new(
+            source.0.sign() * horizontal.sign() * delta.x,
+            source.1.sign() * vertical.sign() * delta.y,
+        )
     }
 
     /// Maps a pixels-space offset to the painted

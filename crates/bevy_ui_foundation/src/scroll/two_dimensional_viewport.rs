@@ -325,6 +325,28 @@ fn sane_extent_vec(value: Vec2) -> Vec2 {
     Vec2::new(axis(value.x), axis(value.y))
 }
 
+/// Sanitizes a configured direction pair the way paint does:
+/// anything but `Left` paints (and signs) as `Right`, anything but
+/// `Up` as `Down`, so release-mode misuse of the other variants
+/// cannot desync input signs from painted mirroring.
+const fn sanitized_axis_pair(
+    horizontal: AxisDirection,
+    vertical: AxisDirection,
+) -> (AxisDirection, AxisDirection) {
+    (
+        if matches!(horizontal, AxisDirection::Left) {
+            AxisDirection::Left
+        } else {
+            AxisDirection::Right
+        },
+        if matches!(vertical, AxisDirection::Up) {
+            AxisDirection::Up
+        } else {
+            AxisDirection::Down
+        },
+    )
+}
+
 /// Sanitizes an offset vector: non-finite components become `0.0`.
 const fn sane_offset_vec(value: Vec2) -> Vec2 {
     Vec2::new(
@@ -580,6 +602,14 @@ impl IntoUiElement for TwoDimensionalViewportView {
             ..ScrollViewState::default()
         };
         scroll_state.axis_direction = config.axis_direction_for(ScrollAxis::Both);
+        // Per-axis input signs follow the paint directions above
+        // (issue #46): the single `axis_direction` public field
+        // keeps the vertical-primary derivation for compatibility,
+        // but drag/wheel/fling sign each component by its own axis.
+        scroll_state.both_directions = Some(sanitized_axis_pair(
+            horizontal_axis_direction,
+            vertical_axis_direction,
+        ));
         scroll_state.apply_effective_physics(&config.effective_physics());
         scroll_state.set_extents(viewport_extent_px, content_extent_px);
         let _ = scroll_state.jump_to(requested_offset);
@@ -801,6 +831,16 @@ pub fn sync_two_dimensional_viewport_system(
 ) {
     for (root, mut viewport, binding, mut scroll, computed) in &mut viewports {
         let state_changed = viewport.is_changed();
+        // Keep the shared state's per-axis input signs matched to
+        // the paint directions (issue #46), including host writes
+        // to the viewport directions after spawn.
+        let pair = sanitized_axis_pair(
+            viewport.horizontal_axis_direction,
+            viewport.vertical_axis_direction,
+        );
+        if scroll.both_directions != Some(pair) {
+            scroll.both_directions = Some(pair);
+        }
         let measured = measured_viewport_extent(computed);
         let viewport_extent = if viewport.auto_measure && measured.x > 0.0 && measured.y > 0.0 {
             measured
