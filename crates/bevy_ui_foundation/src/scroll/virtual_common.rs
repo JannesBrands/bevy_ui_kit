@@ -185,9 +185,11 @@ pub(super) fn resolve_requested_offset(
     }
 }
 
-/// Writes a system-owned main/cell size into `slot` and records it in
-/// `written`, so a later extent change can tell the system's own
-/// pixel size from an explicit host size:
+/// Decides whether a system-owned main/cell size slot must be
+/// rewritten to `target_px`, so a later extent change can tell the
+/// system's own pixel size from an explicit host size. The caller
+/// writes a returned target to the slot and to `written`; `None`
+/// means that nothing has to be written:
 ///
 /// - an `Auto` slot always takes the target (and becomes owned);
 /// - a pixel slot equal to the recorded `written` value is the
@@ -197,19 +199,22 @@ pub(super) fn resolve_requested_offset(
     clippy::float_cmp,
     reason = "slot equality against the recorded system-written pixel is exact by construction"
 )]
-pub(super) fn apply_system_written_size(slot: &mut Val, written: &mut Option<f32>, target_px: f32) {
+pub(super) fn system_written_size_target(
+    slot: Val,
+    written: Option<f32>,
+    target_px: f32,
+) -> Option<f32> {
     let target = Val::Px(target_px);
-    if *slot == Val::Auto {
-        *slot = target;
-        *written = Some(target_px);
-    } else if let (Val::Px(current), Some(written_px)) = (*slot, *written)
-        && current == written_px
-    {
-        if *slot != target {
-            *slot = target;
-        }
-        *written = Some(target_px);
+    if slot == Val::Auto {
+        return Some(target_px);
     }
+    if let (Val::Px(current), Some(written_px)) = (slot, written)
+        && current == written_px
+        && slot != target
+    {
+        return Some(target_px);
+    }
+    None
 }
 
 #[cfg(test)]

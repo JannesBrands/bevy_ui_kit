@@ -29,13 +29,13 @@ use super::state::ScrollViewState;
 use super::view::ScrollContentWrapper;
 use super::view::insert_root_pickable;
 use super::view::resolve_spawn_config;
-use super::virtual_common::apply_system_written_size;
 use super::virtual_common::cache_overscan_items;
 use super::virtual_common::clamped_scroll_offset;
 use super::virtual_common::measured_viewport_extent_px;
 use super::virtual_common::resolve_requested_offset;
 use super::virtual_common::resolved_cache_extent_px as resolve_cache_extent_px;
 use super::virtual_common::sanitized_item_extent_px;
+use super::virtual_common::system_written_size_target;
 use super::virtual_common::visible_range_with_overscan;
 use super::virtual_grid_layout::VirtualGridItemSpec;
 use super::virtual_grid_layout::VirtualGridLayout;
@@ -1043,16 +1043,18 @@ pub fn position_virtual_grid_items_system(
         }
         let column_extent_px = item.column_extent_px.max(0.0);
         let row_extent_px = item.row_extent_px.max(0.0);
-        apply_system_written_size(
-            &mut node.width,
-            &mut item.system_written_width_px,
-            column_extent_px,
-        );
-        apply_system_written_size(
-            &mut node.height,
-            &mut item.system_written_height_px,
-            row_extent_px,
-        );
+        if let Some(px) =
+            system_written_size_target(node.width, item.system_written_width_px, column_extent_px)
+        {
+            node.width = Val::Px(px);
+            item.system_written_width_px = Some(px);
+        }
+        if let Some(px) =
+            system_written_size_target(node.height, item.system_written_height_px, row_extent_px)
+        {
+            node.height = Val::Px(px);
+            item.system_written_height_px = Some(px);
+        }
     }
 }
 

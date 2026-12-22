@@ -52,6 +52,7 @@ use crate::motion::UiMotionConfig;
 use bevy::color::Alpha;
 use bevy::color::Color;
 use bevy::ecs::change_detection::DetectChangesMut;
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -761,8 +762,8 @@ impl GlowPaint {
     fn paint_edge(
         &self,
         edge: ScrollOverscrollGlowEdge,
-        node: &mut Node,
-        background: &mut BackgroundColor,
+        mut node: Mut<'_, Node>,
+        mut background: Mut<'_, BackgroundColor>,
     ) {
         let horizontal_edge = edge.axis == ScrollAxis::Horizontal;
         if !self.edge_visible(edge) {
@@ -779,25 +780,39 @@ impl GlowPaint {
         };
         let size_px = component(sizes, horizontal_edge) * glow_height_px(main, cross);
         let color = self.color.with_alpha(opacity);
-        if background.0 != color {
-            background.0 = color;
-        }
+        background
+            .reborrow()
+            .map_unchanged(|background| &mut background.0)
+            .set_if_neq(color);
         if horizontal_edge {
-            node.width = Val::Px(size_px);
+            node.reborrow()
+                .map_unchanged(|node| &mut node.width)
+                .set_if_neq(Val::Px(size_px));
         } else {
-            node.height = Val::Px(size_px);
+            node.reborrow()
+                .map_unchanged(|node| &mut node.height)
+                .set_if_neq(Val::Px(size_px));
         }
     }
 }
 
-fn paint_zero(node: &mut Node, background: &mut BackgroundColor, horizontal_edge: bool) {
-    if background.0 != GLOW_TRANSPARENT {
-        background.0 = GLOW_TRANSPARENT;
-    }
+fn paint_zero(
+    mut node: Mut<'_, Node>,
+    mut background: Mut<'_, BackgroundColor>,
+    horizontal_edge: bool,
+) {
+    background
+        .reborrow()
+        .map_unchanged(|background| &mut background.0)
+        .set_if_neq(GLOW_TRANSPARENT);
     if horizontal_edge {
-        node.width = Val::Px(0.0);
+        node.reborrow()
+            .map_unchanged(|node| &mut node.width)
+            .set_if_neq(Val::Px(0.0));
     } else {
-        node.height = Val::Px(0.0);
+        node.reborrow()
+            .map_unchanged(|node| &mut node.height)
+            .set_if_neq(Val::Px(0.0));
     }
 }
 
@@ -898,19 +913,15 @@ pub fn sync_overscroll_indicators_system(
             }
         }
     }
-    for (edge_entity, child_of, edge, mut node, mut background) in &mut edges {
+    for (edge_entity, child_of, edge, node, background) in &mut edges {
         match paints.get(&child_of.parent()) {
-            Some(paint) => paint.paint_edge(*edge, &mut node, &mut background),
+            Some(paint) => paint.paint_edge(*edge, node, background),
             None if views.contains(child_of.parent()) => {
                 // The root no longer asks for glow (spec removed or
                 // switched to stretch): the leftover edges go away.
                 commands.entity(edge_entity).despawn();
             }
-            None => paint_zero(
-                &mut node,
-                &mut background,
-                edge.axis == ScrollAxis::Horizontal,
-            ),
+            None => paint_zero(node, background, edge.axis == ScrollAxis::Horizontal),
         }
     }
 }

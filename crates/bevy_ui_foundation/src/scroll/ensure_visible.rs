@@ -57,6 +57,9 @@ use accesskit::Node as AccessKitNode;
 use accesskit::Role;
 use accesskit::ScrollHint;
 use bevy::a11y::AccessibilityNode;
+use bevy::ecs::change_detection::DetectChanges;
+use bevy::ecs::change_detection::DetectChangesMut;
+use bevy::ecs::change_detection::Ref;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -413,10 +416,17 @@ pub(super) fn scroll_accessibility_node() -> AccessibilityNode {
 /// actually send them here; advertised once, guarded by
 /// `supports_action`.
 pub fn sync_scroll_accessibility_system(
-    mut views: Query<(&ScrollViewState, &mut AccessibilityNode)>,
+    mut views: Query<(Ref<ScrollViewState>, &mut AccessibilityNode)>,
 ) {
     for (state, mut accessibility) in &mut views {
-        let node = &mut accessibility.0;
+        // The state and the node itself are the only inputs.
+        if !state.is_changed() && !accessibility.is_changed() {
+            continue;
+        }
+        // Project onto a copy: a mutable borrow would mark the node as
+        // changed even when it already matches.
+        let mut projected = accessibility.0.clone();
+        let node = &mut projected;
         for action in [Action::SetScrollOffset, Action::ScrollToPoint] {
             if !node.supports_action(action) {
                 node.add_action(action);
@@ -490,6 +500,10 @@ pub fn sync_scroll_accessibility_system(
                 node,
             );
         }
+        accessibility
+            .reborrow()
+            .map_unchanged(|accessibility| &mut accessibility.0)
+            .set_if_neq(projected);
     }
 }
 

@@ -20,6 +20,8 @@ use super::scrollbar::ScrollbarSide;
 use super::scrollbar::ScrollbarVisibility;
 use super::state::ScrollViewState;
 use super::view::ScrollContentWrapper;
+use bevy::ecs::change_detection::DetectChangesMut;
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::change_detection::Ref;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -204,7 +206,7 @@ pub(super) fn fix_wrapper_flex(
 /// main-axis margin does not move the track node — it shrinks the
 /// thumb's traversable travel inside it (`thumb_state`).
 pub(super) fn pin_track_geometry(
-    node: &mut Node,
+    mut node: Mut<'_, Node>,
     visibility: &ScrollbarVisibility,
     state: &ScrollViewState,
 ) {
@@ -212,28 +214,30 @@ pub(super) fn pin_track_geometry(
     let (pad_start, _pad_end) = visibility.resolved_track_padding();
     let cross_margin = Val::Px(visibility.resolved_cross_axis_margin_px());
     if visibility.axis == ScrollAxis::Horizontal {
-        let height = Val::Px(thickness);
-        if node.height != height {
-            node.height = height;
-        }
+        node.reborrow()
+            .map_unchanged(|node| &mut node.height)
+            .set_if_neq(Val::Px(thickness));
         match visibility.side {
             ScrollbarSide::Start => {
-                if node.top != cross_margin {
-                    node.top = cross_margin;
-                }
-                node.bottom = Val::Auto;
+                node.reborrow()
+                    .map_unchanged(|node| &mut node.top)
+                    .set_if_neq(cross_margin);
+                node.reborrow()
+                    .map_unchanged(|node| &mut node.bottom)
+                    .set_if_neq(Val::Auto);
             }
             ScrollbarSide::End => {
-                if node.bottom != cross_margin {
-                    node.bottom = cross_margin;
-                }
-                node.top = Val::Auto;
+                node.reborrow()
+                    .map_unchanged(|node| &mut node.bottom)
+                    .set_if_neq(cross_margin);
+                node.reborrow()
+                    .map_unchanged(|node| &mut node.top)
+                    .set_if_neq(Val::Auto);
             }
         }
-        let start = Val::Px(pad_start);
-        if node.left != start {
-            node.left = start;
-        }
+        node.reborrow()
+            .map_unchanged(|node| &mut node.left)
+            .set_if_neq(Val::Px(pad_start));
         // Pin the track length to the measured viewport extent in px
         // instead of relying on `Percent(100)` resolution: while a
         // flex/percent parent is still indefinite (spawn/resize
@@ -241,39 +245,39 @@ pub(super) fn pin_track_geometry(
         // height, stretching the track (and its thumb) far beyond the
         // viewport and over neighbouring chrome.
         if state.viewport_extent.x > 0.0 {
-            let width = Val::Px(visibility.track_length_px(state.viewport_extent.x));
-            if node.width != width {
-                node.width = width;
-            }
+            node.reborrow()
+                .map_unchanged(|node| &mut node.width)
+                .set_if_neq(Val::Px(visibility.track_length_px(state.viewport_extent.x)));
         }
     } else {
-        let width = Val::Px(thickness);
-        if node.width != width {
-            node.width = width;
-        }
+        node.reborrow()
+            .map_unchanged(|node| &mut node.width)
+            .set_if_neq(Val::Px(thickness));
         match visibility.side {
             ScrollbarSide::Start => {
-                if node.left != cross_margin {
-                    node.left = cross_margin;
-                }
-                node.right = Val::Auto;
+                node.reborrow()
+                    .map_unchanged(|node| &mut node.left)
+                    .set_if_neq(cross_margin);
+                node.reborrow()
+                    .map_unchanged(|node| &mut node.right)
+                    .set_if_neq(Val::Auto);
             }
             ScrollbarSide::End => {
-                if node.right != cross_margin {
-                    node.right = cross_margin;
-                }
-                node.left = Val::Auto;
+                node.reborrow()
+                    .map_unchanged(|node| &mut node.right)
+                    .set_if_neq(cross_margin);
+                node.reborrow()
+                    .map_unchanged(|node| &mut node.left)
+                    .set_if_neq(Val::Auto);
             }
         }
-        let start = Val::Px(pad_start);
-        if node.top != start {
-            node.top = start;
-        }
+        node.reborrow()
+            .map_unchanged(|node| &mut node.top)
+            .set_if_neq(Val::Px(pad_start));
         if state.viewport_extent.y > 0.0 {
-            let height = Val::Px(visibility.track_length_px(state.viewport_extent.y));
-            if node.height != height {
-                node.height = height;
-            }
+            node.reborrow()
+                .map_unchanged(|node| &mut node.height)
+                .set_if_neq(Val::Px(visibility.track_length_px(state.viewport_extent.y)));
         }
     }
 }
