@@ -11,8 +11,8 @@ use bevy::prelude::{Node, Vec2};
 use bevy::ui::{Display, Val};
 use bevy_ui_material::components::containment::{
     BOTTOM_SHEET_DRAG_HANDLE_HEIGHT_DP, BOTTOM_SHEET_DRAG_HANDLE_WIDTH_DP, Md3BottomSheet,
-    Md3SheetDetent, Md3SheetDragHandle, SHEET_DETENT_DISTANCE_DP, SHEET_DISMISS_DISTANCE_DP,
-    dismiss_sheet,
+    Md3SheetDetent, Md3SheetDragHandle, Md3SheetSizing, SHEET_DETENT_DISTANCE_DP,
+    SHEET_DISMISS_DISTANCE_DP, dismiss_sheet,
 };
 use bevy_ui_material::core::events::DismissReason;
 use std::time::Duration;
@@ -49,10 +49,12 @@ fn sheet_drag_handle_is_decorative_and_drags_drive_the_state() {
     // observer. The handle is opt-in now (Flutter default off).
     //
     // A 100 ms manual step keeps the derived velocity below the dismissal
-    // threshold for an 80 dp drag from Expanded (which steps down).
+    // threshold; explicit fraction sizing keeps the 50 % sheet extent this
+    // test exercises independent of the content-sized Flutter default.
     let mut app = test_app_with_step(Duration::from_millis(100));
     let sheet = spawn_ui_frame(&mut app, |parent, theme| {
         Md3BottomSheet::new()
+            .sizing(Md3SheetSizing::Fraction(0.5))
             .drag_handle(true)
             .title("Handle")
             .spawn(parent, theme)
@@ -123,7 +125,7 @@ fn sheet_drag_handle_is_decorative_and_drags_drive_the_state() {
     );
     assert!(dismiss_log(&dismissals).is_empty());
 
-    // Dragging inward expands the collapsed sheet.
+    // Dragging inward does not expand a Flutter BottomSheet.
     app.world_mut().trigger(PointerDragStart {
         entity: handle,
         pointer: pointer(),
@@ -145,12 +147,11 @@ fn sheet_drag_handle_is_decorative_and_drags_drive_the_state() {
         distance: Vec2::new(0.0, -(SHEET_DETENT_DISTANCE_DP + 16.0)),
     });
     app.update();
-    assert_eq!(sheet_state(&app, sheet).detent, Md3SheetDetent::Expanded);
+    assert_eq!(sheet_state(&app, sheet).detent, Md3SheetDetent::Collapsed);
     assert_eq!(display_of(&app, sheet), Display::Flex);
 
-    // Dragging outward collapses it again without dismissing. WP-6:
-    // slow the clock so the 80 dp release is a drag step-down, not a
-    // 700 dp/s fling (which dismisses under the unified rule).
+    // Dragging outward below the dismiss threshold settles back open
+    // without dismissing.
     app.world_mut()
         .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
             Duration::from_secs(1),

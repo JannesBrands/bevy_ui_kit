@@ -30,11 +30,12 @@ use bevy_ui_material::core::events::DismissReason;
 #[test]
 fn sheet_pointer_drag_never_pulls_the_surface_further_open() {
     // Flutter's `BottomSheet` and `Drawer` only travel toward their docked edge
-    // while open; inward movement selects the next detent on release but never
-    // lifts the surface past its resting position (`bottom_sheet.dart`
-    // `_handleDragUpdate` clamps the extent, `drawer.dart` clamps the animation
-    // value to 0..1). The crate records inward travel separately
-    // (`Md3SheetDragTracker::inward_dp`) and clamps the live translation at the
+    // while open; inward movement never lifts the surface past its resting
+    // position and a bottom sheet release settles back open instead of
+    // stepping detents (`bottom_sheet.dart` `_handleDragUpdate` clamps the
+    // extent, `drawer.dart` clamps the animation value to 0..1). The crate
+    // records inward travel separately (`Md3SheetDragTracker::inward_dp`) for
+    // the side-sheet detent extension and clamps the live translation at the
     // docked edge (`sheets_carousel.rs` `apply_sheet_drag_event`).
     let mut app = test_app_with_step(Duration::from_millis(100));
 
@@ -97,7 +98,11 @@ fn sheet_pointer_drag_never_pulls_the_surface_further_open() {
         distance: Vec2::new(0.0, -320.0),
     });
     app.update();
-    assert_eq!(sheet_state(&app, bottom).detent, Md3SheetDetent::Expanded);
+    assert_eq!(
+        sheet_state(&app, bottom).detent,
+        Md3SheetDetent::Collapsed,
+        "Flutter's BottomSheet never expands upward; the release settles back open"
+    );
 
     // A leading side sheet is dismissed by dragging left; dragging right is
     // inward and must be clamped at the leading edge.
@@ -311,15 +316,16 @@ fn sheet_drag_translates_the_surface_and_dismiss_threshold_follows_height() {
     assert_eq!(sheet_state(&app, sheet).detent, Md3SheetDetent::Collapsed);
 
     // Proportional threshold on a measured 200 dp sheet: 100 dp dismisses,
-    // 99 dp does not. The 48 dp floor protects short sheets.
+    // 99 dp does not. Flutter's close threshold is exactly half the sheet
+    // height (no extra pixel floor).
     let gesture = *app
         .world()
         .get::<Md3SwipeToDismiss>(sheet)
         .expect("sheet swipe config");
     assert!(gesture.should_dismiss_for_height(100.0, 0.0, 200.0));
     assert!(!gesture.should_dismiss_for_height(99.0, 0.0, 200.0));
-    assert!(!gesture.should_dismiss_for_height(47.0, 0.0, 80.0));
-    assert!(gesture.should_dismiss_for_height(48.0, 0.0, 80.0));
+    assert!(!gesture.should_dismiss_for_height(39.0, 0.0, 80.0));
+    assert!(gesture.should_dismiss_for_height(40.0, 0.0, 80.0));
 
     let mut state = sheet_state(&app, sheet);
     state.sheet_height_dp = 200.0;
@@ -528,7 +534,8 @@ fn sheet_drag_release_settles_without_teleport_and_flings() {
         "settle ends docked at zero offset"
     );
 
-    // Inward fling expands, tweening the surface height 200 dp -> 400 dp.
+    // An inward fling never expands a Flutter BottomSheet; the surface
+    // settles back at its open content extent.
     app.world_mut().trigger(PointerDragStart {
         entity: sheet,
         pointer: pointer(),
@@ -552,19 +559,16 @@ fn sheet_drag_release_settles_without_teleport_and_flings() {
         distance: Vec2::new(0.0, -80.0),
     });
     app.update();
-    assert_eq!(sheet_state(&app, sheet).detent, Md3SheetDetent::Expanded);
-    match app.world().get::<Node>(sheet).expect("sheet node").height {
-        Val::Px(height) => assert!(
-            height > 200.0 && height < 400.0,
-            "detent resize tweens the height, got {height} dp"
-        ),
-        other => panic!("detent resize should tween pixel height, got {other:?}"),
-    }
-    advance_frames(&mut app, 40);
+    assert_eq!(sheet_state(&app, sheet).detent, Md3SheetDetent::Collapsed);
     assert_eq!(
         app.world().get::<Node>(sheet).expect("sheet node").height,
-        Val::Percent(100.0),
-        "the completed resize restores the percentage detent height"
+        Val::Auto,
+        "upward drag leaves the content-sized surface height unchanged"
+    );
+    advance_frames(&mut app, 40);
+    assert!(
+        translation_percent(&app, sheet).y.abs() < 0.01,
+        "the upward gesture settles docked at zero offset"
     );
 
     // A fast outward fling (30 dp in one 10 ms event = 3000 dp/s) dismisses

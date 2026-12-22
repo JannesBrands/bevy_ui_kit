@@ -6,7 +6,7 @@ use bevy::ui::{Display, Val};
 use bevy_ui_foundation::UiOpacity;
 use bevy_ui_material::components::containment::sheets_carousel::open_sheet;
 use bevy_ui_material::components::containment::{
-    Md3BottomSheet, Md3SheetDetent, Md3SheetState, Md3SideSheet, dismiss_sheet,
+    Md3BottomSheet, Md3SheetDetent, Md3SheetSizing, Md3SheetState, Md3SideSheet, dismiss_sheet,
 };
 use bevy_ui_material::core::events::DismissReason;
 use std::time::Duration;
@@ -15,7 +15,7 @@ use std::time::Duration;
 fn open_sheet_restores_the_open_detent_and_plays_the_entry_transition() {
     // The gallery's "Open …" fallback calls `open_sheet`, the inverse of
     // `dismiss_sheet`. It returns the detent to the builder's open resting
-    // state (collapsed bottom sheet, expanded side sheet), resets the live drag
+    // state (open bottom sheet, expanded side sheet), resets the live drag
     // translation, and rewinds the visibility spring so the fade restarts at
     // zero (Flutter `_controller.forward(from: 0)` in
     // `lib/sections/containment.dart`).
@@ -51,8 +51,8 @@ fn open_sheet_restores_the_open_detent_and_plays_the_entry_transition() {
     assert_eq!(display_of(&app, scrim), Display::Flex);
     assert_eq!(
         app.world().get::<Node>(bottom).expect("sheet node").height,
-        Val::Percent(50.0),
-        "the collapsed detent height is restored"
+        Val::Auto,
+        "the default content-sized sheet stays auto height after reopening"
     );
 
     // The entry transition restarts from zero and climbs on the next frames.
@@ -118,6 +118,7 @@ fn open_sheet_restores_the_detent_the_sheet_was_dismissed_from() {
     let sheet = spawn_ui_frame(&mut app, |parent, theme| {
         Md3BottomSheet::new()
             .modal()
+            .sizing(Md3SheetSizing::Fraction(0.5))
             .title("Bookmarked")
             .spawn(parent, theme)
     });

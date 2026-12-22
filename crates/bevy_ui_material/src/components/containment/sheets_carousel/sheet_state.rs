@@ -30,7 +30,12 @@ pub const SHEET_DISMISS_DISTANCE_DP: f32 = 120.0;
 pub const SHEET_DISMISS_HEIGHT_FRACTION: f32 = 0.5;
 
 /// Lower bound of the proportional dismiss threshold, in logical pixels.
-pub const SHEET_DISMISS_MIN_DISTANCE_DP: f32 = 48.0;
+///
+/// Flutter's `BottomSheet` dismisses once the drag passes
+/// `_kCloseProgressThreshold = 0.5` of the sheet height with no pixel
+/// floor (`bottom_sheet.dart`), so the default is `0.0`. Hosts can still
+/// opt into a floor through [`Md3SwipeToDismiss::min_distance`].
+pub const SHEET_DISMISS_MIN_DISTANCE_DP: f32 = 0.0;
 
 /// Drag velocity after which a sheet is dismissed.
 ///
@@ -40,14 +45,12 @@ pub const SHEET_DISMISS_MIN_DISTANCE_DP: f32 = 48.0;
 /// the next detent when detent fractions are configured).
 pub const SHEET_DISMISS_VELOCITY_DP_S: f32 = 700.0;
 
-/// Inward drag distance that expands a collapsed sheet or collapses an expanded
-/// sheet.
+/// Inward drag distance that expands a collapsed side sheet or collapses an
+/// expanded side sheet.
 ///
-/// Material bottom sheets use their 50 % detent as a resting point; Flutter's
-/// `BottomSheet` settles to the next detent once the drag crosses the halfway
-/// point between two detents (`bottom_sheet.dart` `_minFlingVelocity` /
-/// `_closeThreshold`). The crate keeps an explicit 64 dp gesture threshold so
-/// the transition is deterministic and testable.
+/// Side sheets are a crate extension and keep the detent stepping from the
+/// legacy percentage model. Flutter's `BottomSheet` never changes detents on
+/// release; its drag only moves toward dismissal and settles back open.
 pub const SHEET_DETENT_DISTANCE_DP: f32 = 64.0;
 
 /// Duration of the sheet enter transition in seconds.
@@ -212,22 +215,19 @@ pub const SHEET_FLING_VELOCITY_DP_S: f32 = 700.0;
 
 /// How a sheet surface derives its extent (WP-6, N-29).
 ///
-/// `Fraction` keeps the percent-detent model (the crate's historical
-/// behaviour, bit-identical by default); `Content` sizes the sheet to
-/// its content with Flutter's 9/16 viewport cap.
-#[derive(Component, Debug, Clone, Copy, PartialEq)]
+/// `Content` is the default for [`Md3BottomSheet`](super::Md3BottomSheet)
+/// and mirrors Flutter's `BottomSheet`: the surface wraps its content,
+/// with the modal route capping it at 9/16 of the parent unless
+/// `isScrollControlled` (`scroll_controlled`) is true. `Fraction` is the
+/// crate's explicit percentage-detent extension.
+#[derive(Component, Debug, Default, Clone, Copy, PartialEq)]
 pub enum Md3SheetSizing {
     /// Extent is a fraction of the viewport (bottom height / side width).
     Fraction(f32),
-    /// Extent follows the content, capped at 9/16 of the viewport
-    /// unless the sheet is scroll-controlled.
+    /// Extent follows the content, with the modal 9/16 cap unless the
+    /// sheet is scroll-controlled.
+    #[default]
     Content,
-}
-
-impl Default for Md3SheetSizing {
-    fn default() -> Self {
-        Self::Fraction(0.5)
-    }
 }
 
 impl Md3SheetSizing {
@@ -403,7 +403,8 @@ pub enum Md3SheetDetent {
     /// Sheet covers half of the viewport.
     #[default]
     Collapsed,
-    /// Sheet covers the full viewport height.
+    /// Sheet covers the full viewport height (fraction sizing; modal sheets
+    /// still apply the 9/16 route cap unless `scroll_controlled` is set).
     Expanded,
 }
 
@@ -441,7 +442,9 @@ pub struct Md3SheetState {
     ///
     /// Mirrors [`Self::detent`] for the legacy enum detents
     /// (0.0/0.5/1.0) and carries the exact configured snap fraction
-    /// when [`Md3SheetDetents`] are attached.
+    /// when [`Md3SheetDetents`] are attached. With the default
+    /// content sizing the fraction is metadata for the logical detent and
+    /// does not drive the surface height.
     pub fraction: f32,
     /// Current drag offset in density-independent pixels.
     pub drag_offset: f32,
@@ -579,9 +582,11 @@ impl Md3SheetState {
     /// `directional_delta_dp` is signed along the outward axis: positive means
     /// the sheet was pulled toward its docked edge (down for a bottom sheet,
     /// toward the nearest side for a side sheet). Outward travel past the
-    /// dismiss threshold hides the sheet; inward travel past
-    /// [`SHEET_DETENT_DISTANCE_DP`] expands a collapsed sheet, and outward
-    /// travel past the same threshold collapses an expanded sheet.
+    /// dismiss threshold hides the sheet. Bottom sheets otherwise settle back
+    /// open like Flutter's `BottomSheet`; side sheets keep the crate's
+    /// detent stepping (inward travel past [`SHEET_DETENT_DISTANCE_DP`]
+    /// expands a collapsed side sheet, outward travel from Expanded collapses
+    /// it).
     ///
     /// [`Self::settle`] stays the pure dismissal primitive so existing hosts
     /// keep the old contract; pointer input uses this richer variant.
@@ -604,18 +609,18 @@ impl Md3SheetState {
             return Some(DismissReason::Swipe);
         }
         self.drag_offset = 0.0;
-        // Settle parity: side sheets step through the same detents as bottom
-        // sheets (inward travel expands, outward travel from Expanded
-        // collapses); only the resolved extent differs (see
-        // [`Md3SheetState::dismiss_extent_dp`]).
-        match self.detent {
-            _ if directional_delta_dp <= -SHEET_DETENT_DISTANCE_DP => {
-                self.set_detent(Md3SheetDetent::Expanded);
+        // Flutter's BottomSheet never changes detents on release; the side
+        // sheet is a crate extension and keeps its detent stepping.
+        if !self.kind.is_bottom() {
+            match self.detent {
+                _ if directional_delta_dp <= -SHEET_DETENT_DISTANCE_DP => {
+                    self.set_detent(Md3SheetDetent::Expanded);
+                }
+                Md3SheetDetent::Expanded if directional_delta_dp >= SHEET_DETENT_DISTANCE_DP => {
+                    self.set_detent(Md3SheetDetent::Collapsed);
+                }
+                _ => {}
             }
-            Md3SheetDetent::Expanded if directional_delta_dp >= SHEET_DETENT_DISTANCE_DP => {
-                self.set_detent(Md3SheetDetent::Collapsed);
-            }
-            _ => {}
         }
         None
     }
@@ -737,7 +742,8 @@ impl Md3SwipeToDismiss {
     /// A sheet that has not been measured yet falls back to
     /// [`Self::distance_threshold_dp`]; measured sheets use
     /// `max(min_distance_dp, distance_fraction * height)`, matching Flutter's
-    /// `_kCloseProgressThreshold = 0.5` and the gallery's 48 dp floor.
+    /// `_kCloseProgressThreshold = 0.5`. The default `min_distance_dp` is
+    /// zero (Flutter parity); hosts can opt into a floor explicitly.
     #[must_use]
     pub const fn resolved_distance_threshold(&self, sheet_height_dp: f32) -> f32 {
         if sheet_height_dp > 0.0 {

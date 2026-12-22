@@ -10,8 +10,7 @@ use super::sheet_interaction::{detent_for_fraction, sheet_proportional_duration}
 use super::sheet_state::{
     Md3SheetAnimationStyle, Md3SheetDetent, Md3SheetDetents, Md3SheetDragAxis, Md3SheetDragTracker,
     Md3SheetRestingDetent, Md3SheetRestingFraction, Md3SheetSizing, Md3SheetState,
-    Md3SwipeToDismiss, SHEET_DETENT_DISTANCE_DP, SHEET_DISMISS_MIN_DISTANCE_DP,
-    SHEET_FLING_VELOCITY_DP_S, sheet_outward_offset,
+    Md3SwipeToDismiss, SHEET_DETENT_DISTANCE_DP, SHEET_FLING_VELOCITY_DP_S, sheet_outward_offset,
 };
 use crate::components::containment::{axis_dominant, drag_axes};
 use crate::core::events::{DismissReason, Md3Dismissed};
@@ -117,11 +116,12 @@ pub(super) fn apply_sheet_drag_event(
             tracker.inward_dp = 0.0;
         }
         // Flutter's `BottomSheet`/`Drawer` can only be dragged toward their
-        // docked edge while open: inward travel expands (or collapses) the
-        // next detent on release, but the surface itself never leaves its
-        // resting position and must not be pulled further open than it already
-        // is. Clamp the live translation at the docked edge (outward >= 0), so
-        // a bottom sheet only moves down and a side sheet only moves outward.
+        // docked edge while open: the surface itself never leaves its resting
+        // position and must not be pulled further open than it already is.
+        // Clamp the live translation at the docked edge (outward >= 0), so a
+        // bottom sheet only moves down and a side sheet only moves outward.
+        // Side sheets still record inward travel for their detent extension;
+        // bottom sheets ignore upward travel on release as well.
         tracker.live_offset_dp = (tracker.live_offset_dp + outward_dp).max(0.0);
         live_dp = tracker.live_offset_dp;
         if let Some(time) = time {
@@ -200,8 +200,8 @@ pub(super) struct SheetDragFinish {
 /// fraction. Side sheets store their full expanded width as `extent_dp`, so
 /// their ratio is already a viewport fraction and is used unchanged. When
 /// no extent was measured (`extent_dp <= 0.0`), fall back to twice the live
-/// drag (floored at [`SHEET_DISMISS_MIN_DISTANCE_DP`]) and use the ratio
-/// unchanged, preserving the previous unmeasured behaviour.
+/// drag (with a tiny floor so a zero drag cannot divide by zero) and use the
+/// ratio unchanged, preserving the previous unmeasured behaviour.
 #[must_use]
 fn current_fraction_after_drag(
     previous_fraction: f32,
@@ -212,7 +212,7 @@ fn current_fraction_after_drag(
     let settle_extent = if extent_dp > 0.0 {
         extent_dp
     } else {
-        live_dp.max(SHEET_DISMISS_MIN_DISTANCE_DP) * 2.0
+        live_dp.max(1.0) * 2.0
     };
     let sheet_fraction = live_dp / settle_extent;
     let viewport_delta = if is_bottom && extent_dp > 0.0 {
@@ -326,16 +326,15 @@ pub(super) fn finish_sheet_drag(
         previous_detent.height_fraction()
     };
 
-    // Outcome: (is_dismissal, target detent, target fraction). Settle
-    // parity: bottom and side sheets step identically; only the axis
-    // and the resolved extent differ. WP-6 unified rule (N-32): an
-    // outward fling at/above 700 dp/s or outward travel past half the
-    // extent dismisses — except the legacy Expanded step-down below.
+    // Outcome: (is_dismissal, target detent, target fraction). Flutter's
+    // BottomSheet only moves toward the docked edge and release either
+    // dismisses or settles back open; it never steps to another detent.
+    // Side sheets are a crate extension and keep their detent stepping.
     let (dismiss, target_detent, target_fraction) = if !dominant {
         (false, previous_detent, previous_fraction)
     } else if let Some(fractions) = &detents {
-        // Configured fractions: snap by release position, or by fling
-        // direction past the neighbouring snap point.
+        // Explicit multi-detent extension (not Flutter's default
+        // BottomSheet drag): snap by release position or fling direction.
         let current_fraction =
             current_fraction_after_drag(previous_fraction, live_dp, extent_dp, is_bottom);
         let dismiss_now = can_dismiss
@@ -377,6 +376,14 @@ pub(super) fn finish_sheet_drag(
                 (false, detent_for_fraction(target), target)
             }
         }
+    } else if is_bottom {
+        // Flutter `_handleDragEnd`: outward fling past 700 dp/s or travel
+        // past half the sheet height dismisses; otherwise settle back open.
+        if can_dismiss && (by_distance || by_velocity) {
+            (true, Md3SheetDetent::Hidden, 0.0)
+        } else {
+            (false, previous_detent, previous_fraction)
+        }
     } else if can_dismiss && by_distance {
         (true, Md3SheetDetent::Hidden, 0.0)
     } else if detent_delta_dp <= -SHEET_DETENT_DISTANCE_DP {
@@ -401,7 +408,7 @@ pub(super) fn finish_sheet_drag(
     let settle_extent_dp = if extent_dp > 0.0 {
         extent_dp
     } else {
-        (live_dp.max(SHEET_DISMISS_MIN_DISTANCE_DP)) * 2.0
+        live_dp.max(1.0) * 2.0
     };
     let fraction = convert_live_drag_to_slide(
         sheet,
