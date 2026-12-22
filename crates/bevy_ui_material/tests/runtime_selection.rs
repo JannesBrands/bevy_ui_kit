@@ -160,6 +160,8 @@ mod radio;
 mod selection_transitions;
 #[path = "runtime_selection/slider_animation.rs"]
 mod slider_animation;
+#[path = "runtime_selection/slider_idle_writes.rs"]
+mod slider_idle_writes;
 #[path = "runtime_selection/slider_wp10.rs"]
 mod slider_wp10;
 #[path = "runtime_selection/sliders.rs"]

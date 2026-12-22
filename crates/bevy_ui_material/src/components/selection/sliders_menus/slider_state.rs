@@ -15,11 +15,8 @@ use crate::u32_to_f32;
 use bevy::color::{Alpha, Color};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::Children;
-use bevy::ecs::query::With;
-use bevy::ecs::system::Query;
-use bevy::prelude::{EntityEvent, Text};
-use bevy::ui::{Node, Val};
+use bevy::prelude::EntityEvent;
+use bevy::ui::Val;
 
 /// Default length of a slider without an explicit length, in logical pixels.
 ///
@@ -1635,67 +1632,6 @@ pub(super) const fn logical_pointer_value(
         min + max - payload
     } else {
         payload
-    }
-}
-
-/// Shows or hides a slider's value bubble and refreshes its label.
-pub(super) fn refresh_slider_value_bubble(
-    slider: Entity,
-    children: &Children,
-    state: &Md3SliderState,
-    position: f32,
-    rtl: bool,
-    value: f32,
-    visible: bool,
-    label_override: Option<&str>,
-    root_width_dp: f32,
-    bubbles: &mut Query<
-        (&mut Md3SliderValueBubble, &mut Node, &Children),
-        With<Md3SliderValueBubble>,
-    >,
-    bubble_texts: &mut Query<&mut Text, With<Md3SliderValueBubbleText>>,
-) {
-    if !state.value_label {
-        return;
-    }
-    let text = label_override
-        .filter(|label| !label.is_empty())
-        .map_or_else(
-            || {
-                state
-                    .label_text
-                    .as_ref()
-                    .map_or_else(|| slider_value_text(value), String::from)
-            },
-            str::to_owned,
-        );
-    let width = super::slider_indicator::bubble_width(&text, state.generation, 14.0);
-    for child in children.iter().copied() {
-        let Ok((mut bubble, mut node, bubble_children)) = bubbles.get_mut(child) else {
-            continue;
-        };
-        if bubble.slider != slider {
-            continue;
-        }
-        bubble.visible = visible;
-        if visible {
-            bubble.hold_remaining = None;
-        }
-        // WP-6/SL4: keep the bubble on screen (8 dp edge inset);
-        // WP-13/X3: under RTL the centre mirrors first.
-        let clamped = super::slider_indicator::clamped_bubble_center_fraction(
-            display_fraction(position, rtl),
-            root_width_dp,
-            width,
-        );
-        node.left = slider_percent(clamped);
-        node.width = Val::Px(width);
-        node.margin.left = Val::Px(-width / 2.0);
-        for text_entity in bubble_children.iter().copied() {
-            if let Ok(mut label) = bubble_texts.get_mut(text_entity) {
-                text.clone_into(&mut label.0);
-            }
-        }
     }
 }
 

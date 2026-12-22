@@ -16,6 +16,7 @@ use crate::components::containment::shape_to_border_radius;
 use crate::foundations::color::Md3ColorScheme;
 use crate::foundations::shape::ShapeSpec;
 use crate::foundations::theme::ThemeBackgroundColor;
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 use bevy::ecs::query::{With, Without};
@@ -62,19 +63,29 @@ pub(super) fn paint_slider_span(
     let thumb_percent = slider_percent(super::slider_state::display_fraction(thumb_fraction, rtl));
     for child in children.iter().copied() {
         if let Ok(mut node) = active_tracks.get_mut(child) {
+            // Guard every store: a mutable dereference flags the node
+            // changed even when the painted value is unchanged.
             if vertical {
-                node.height = span_percent;
-                node.bottom = start_percent;
+                if node.height != span_percent {
+                    node.height = span_percent;
+                }
+                if node.bottom != start_percent {
+                    node.bottom = start_percent;
+                }
             } else {
-                node.width = span_percent;
-                node.left = start_percent;
+                if node.width != span_percent {
+                    node.width = span_percent;
+                }
+                if node.left != start_percent {
+                    node.left = start_percent;
+                }
             }
         }
         paint_thumb(child, thumb_percent);
         if let Ok((tick, mut background)) = ticks.get_mut(child)
             && let Some(scheme) = scheme
         {
-            background.0 = slider_tick_color(
+            let color = slider_tick_color(
                 scheme,
                 generation,
                 tick.position,
@@ -82,6 +93,9 @@ pub(super) fn paint_slider_span(
                 active_span,
                 disabled,
             );
+            if background.0 != color {
+                background.0 = color;
+            }
         }
     }
 }
@@ -108,36 +122,53 @@ pub(super) fn shape_border_radius(
 /// on its percent anchor. A resolved `thumbShape` slot replaces the
 /// pill radius (WP-27-1/MAT-31-Rest).
 pub(super) fn resize_slider_thumb(
-    node: &mut Node,
+    node: &mut Mut<'_, Node>,
     vertical: bool,
     handle_size: (f32, f32),
     thumb_shape: Option<ShapeSpec>,
 ) {
     let (along, cross) = handle_size;
     if vertical {
-        node.width = Val::Px(cross);
-        node.height = Val::Px(along);
-        node.margin.bottom = Val::Px(-along / 2.0);
+        if node.width != Val::Px(cross) {
+            node.width = Val::Px(cross);
+        }
+        if node.height != Val::Px(along) {
+            node.height = Val::Px(along);
+        }
+        if node.margin.bottom != Val::Px(-along / 2.0) {
+            node.margin.bottom = Val::Px(-along / 2.0);
+        }
     } else {
-        node.width = Val::Px(along);
-        node.height = Val::Px(cross);
-        node.margin.left = Val::Px(-along / 2.0);
+        if node.width != Val::Px(along) {
+            node.width = Val::Px(along);
+        }
+        if node.height != Val::Px(cross) {
+            node.height = Val::Px(cross);
+        }
+        if node.margin.left != Val::Px(-along / 2.0) {
+            node.margin.left = Val::Px(-along / 2.0);
+        }
     }
-    node.border_radius = shape_border_radius(thumb_shape, along.min(cross), along / 2.0);
+    let radius = shape_border_radius(thumb_shape, along.min(cross), along / 2.0);
+    if node.border_radius != radius {
+        node.border_radius = radius;
+    }
 }
 
 /// Moves one thumb node to `thumb_percent`, resizing it when
 /// `handle_size` is `Some` (T15 pressed/focused narrowing).
 pub(super) fn paint_slider_thumb(
-    node: &mut Node,
+    node: &mut Mut<'_, Node>,
     vertical: bool,
     thumb_percent: Val,
     handle_size: Option<(f32, f32)>,
     thumb_shape: Option<ShapeSpec>,
 ) {
     if vertical {
-        node.bottom = thumb_percent;
-    } else {
+        if node.bottom != thumb_percent {
+            node.bottom = thumb_percent;
+        }
+    } else if node.left != thumb_percent {
         node.left = thumb_percent;
     }
     if let Some(size) = handle_size {
@@ -186,17 +217,28 @@ pub(super) fn paint_slider_secondary_track(
         let Ok((mut node, mut background, binding)) = secondary_tracks.get_mut(child) else {
             continue;
         };
-        node.display = if span.is_some() {
+        let display = if span.is_some() {
             Display::Flex
         } else {
             Display::None
         };
+        if node.display != display {
+            node.display = display;
+        }
         if vertical {
-            node.height = size_percent;
-            node.bottom = start_percent;
+            if node.height != size_percent {
+                node.height = size_percent;
+            }
+            if node.bottom != start_percent {
+                node.bottom = start_percent;
+            }
         } else {
-            node.width = size_percent;
-            node.left = start_percent;
+            if node.width != size_percent {
+                node.width = size_percent;
+            }
+            if node.left != start_percent {
+                node.left = start_percent;
+            }
         }
         // WP-24-5: a bound secondary track (the enabled spawn path,
         // themed or default) is owned by the theme sync through its
@@ -205,7 +247,10 @@ pub(super) fn paint_slider_secondary_track(
         if binding.is_none()
             && let Some(scheme) = scheme
         {
-            background.0 = slider_secondary_track_color(scheme, state.generation, state.disabled);
+            let color = slider_secondary_track_color(scheme, state.generation, state.disabled);
+            if background.0 != color {
+                background.0 = color;
+            }
         }
     }
 }

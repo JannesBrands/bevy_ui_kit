@@ -27,13 +27,13 @@
 //! slider accessibility node: the root (primary handle) and the
 //! range upper thumb.
 
+use super::slider_bubbles::refresh_slider_value_bubble;
 use super::slider_paint::{paint_slider_secondary_track, paint_slider_span};
 use super::slider_state::{
     Md3SliderActiveTrack, Md3SliderChangeEnd, Md3SliderChangeStart, Md3SliderInactiveTrack,
     Md3SliderOrientation, Md3SliderOverlay, Md3SliderPrimaryThumb, Md3SliderSecondaryTrack,
     Md3SliderState, Md3SliderTapAnimation, Md3SliderTick, Md3SliderUpperThumb,
-    Md3SliderValueBubble, Md3SliderValueBubbleText, SLIDER_DEFAULT_LENGTH_DP,
-    refresh_slider_value_bubble, slider_active_span,
+    Md3SliderValueBubble, Md3SliderValueBubbleText, SLIDER_DEFAULT_LENGTH_DP, slider_active_span,
 };
 use crate::core::a11y::Md3A11yMeta;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor};
@@ -576,8 +576,10 @@ fn apply_semantics_adjustment(
                 |child, thumb_percent| {
                     if let Ok(mut node) = upper_thumbs.get_mut(child) {
                         if vertical {
-                            node.bottom = thumb_percent;
-                        } else {
+                            if node.bottom != thumb_percent {
+                                node.bottom = thumb_percent;
+                            }
+                        } else if node.left != thumb_percent {
                             node.left = thumb_percent;
                         }
                     }
@@ -599,8 +601,10 @@ fn apply_semantics_adjustment(
                 |child, thumb_percent| {
                     if let Ok(mut node) = primary_thumbs.get_mut(child) {
                         if vertical {
-                            node.bottom = thumb_percent;
-                        } else {
+                            if node.bottom != thumb_percent {
+                                node.bottom = thumb_percent;
+                            }
+                        } else if node.left != thumb_percent {
                             node.left = thumb_percent;
                         }
                     }

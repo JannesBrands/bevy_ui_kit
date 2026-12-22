@@ -5,6 +5,7 @@
     reason = "pub(crate) items live in a private submodule and are re-exported at the facade with their original restricted visibility"
 )]
 
+use super::slider_bubbles::refresh_slider_value_bubble;
 use super::slider_paint::{paint_slider_secondary_track, paint_slider_span, paint_slider_thumb};
 use super::slider_state::{
     Md3RangeThumb, Md3ShowValueIndicator, Md3SliderActiveTrack, Md3SliderAllowedInteraction,
@@ -14,8 +15,7 @@ use super::slider_state::{
     Md3SliderTapAnimation, Md3SliderThumbPress, Md3SliderTick, Md3SliderUpperThumb,
     Md3SliderUpperThumbActive, Md3SliderValueBubble, Md3SliderValueBubbleText,
     SLIDER_DEFAULT_LENGTH_DP, SLIDER_TAP_BASE_SECS, default_range_thumb_selector, display_fraction,
-    logical_pointer_value, normalize, refresh_slider_value_bubble, slider_active_span,
-    slider_percent,
+    logical_pointer_value, normalize, slider_active_span, slider_percent,
 };
 use crate::core::a11y::Md3A11yMeta;
 use crate::core::interaction::Md3InteractionState;

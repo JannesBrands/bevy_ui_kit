@@ -3,7 +3,8 @@
 
 use super::slider_state::{
     Md3SliderEnableTransition, Md3SliderOverlayState, Md3SliderState, Md3SliderStyleProperties,
-    Md3SliderTapAnimation, Md3SliderValueBubble, SLIDER_VALUE_BUBBLE_SECS,
+    Md3SliderTapAnimation, Md3SliderValueBubble, Md3SliderValueBubbleText,
+    SLIDER_VALUE_BUBBLE_SECS, display_fraction, slider_percent, slider_value_text,
 };
 use crate::core::interaction::Md3InteractionState;
 use crate::foundations::theme::ThemeBackgroundColor;
@@ -12,7 +13,8 @@ use bevy::ecs::hierarchy::Children;
 use bevy::ecs::query::With;
 use bevy::ecs::system::Query;
 use bevy::math::Vec2;
-use bevy::ui::{BackgroundColor, Display, Node, UiTransform};
+use bevy::prelude::Text;
+use bevy::ui::{BackgroundColor, Display, Node, UiTransform, Val};
 
 /// Advances every value-indicator bubble: focus/drag visibility, the
 /// release hold, and the show/hide easing.
@@ -52,7 +54,9 @@ pub(super) fn advance_slider_bubbles(
         // keeps it briefly after a drag ends.
         if let Ok((_, state, interaction, _, _, _, _, _)) = sliders.get(bubble.slider) {
             if interaction.dragged {
-                bubble.hold_remaining = None;
+                if bubble.hold_remaining.is_some() {
+                    bubble.hold_remaining = None;
+                }
             } else if let Some(remaining) = bubble.hold_remaining {
                 let remaining = remaining - dt_secs.max(0.0);
                 if reduced_motion || remaining <= 0.0 || !dt_secs.is_finite() {
@@ -67,8 +71,12 @@ pub(super) fn advance_slider_bubbles(
                     .show_value_indicator
                     .shows(state.steps.is_some(), true)
             {
-                bubble.visible = true;
-                bubble.hold_remaining = None;
+                if !bubble.visible {
+                    bubble.visible = true;
+                }
+                if bubble.hold_remaining.is_some() {
+                    bubble.hold_remaining = None;
+                }
             }
         }
         let desired = f32::from(u8::from(bubble.visible));
@@ -78,8 +86,12 @@ pub(super) fn advance_slider_bubbles(
             bubble.elapsed = 0.0;
         }
         if reduced_motion || !dt_secs.is_finite() {
-            bubble.progress = desired;
-            bubble.elapsed = 0.0;
+            if bubble.progress.to_bits() != desired.to_bits() {
+                bubble.progress = desired;
+            }
+            if bubble.elapsed != 0.0 {
+                bubble.elapsed = 0.0;
+            }
         } else if (bubble.progress - desired).abs() > f32::EPSILON {
             bubble.elapsed += dt_secs.max(0.0);
             let t = (bubble.elapsed / SLIDER_VALUE_BUBBLE_SECS).clamp(0.0, 1.0);
@@ -110,6 +122,80 @@ pub(super) fn advance_slider_bubbles(
         let scale = Vec2::splat(bubble.progress.clamp(0.0, 1.0));
         if transform.scale != scale {
             transform.scale = scale;
+        }
+    }
+}
+
+/// Shows or hides a slider's value bubble and refreshes its label.
+pub(super) fn refresh_slider_value_bubble(
+    slider: Entity,
+    children: &Children,
+    state: &Md3SliderState,
+    position: f32,
+    rtl: bool,
+    value: f32,
+    visible: bool,
+    label_override: Option<&str>,
+    root_width_dp: f32,
+    bubbles: &mut Query<
+        (&mut Md3SliderValueBubble, &mut Node, &Children),
+        With<Md3SliderValueBubble>,
+    >,
+    bubble_texts: &mut Query<&mut Text, With<Md3SliderValueBubbleText>>,
+) {
+    if !state.value_label {
+        return;
+    }
+    let text = label_override
+        .filter(|label| !label.is_empty())
+        .map_or_else(
+            || {
+                state
+                    .label_text
+                    .as_ref()
+                    .map_or_else(|| slider_value_text(value), String::from)
+            },
+            str::to_owned,
+        );
+    let width = super::slider_indicator::bubble_width(&text, state.generation, 14.0);
+    for child in children.iter().copied() {
+        let Ok((mut bubble, mut node, bubble_children)) = bubbles.get_mut(child) else {
+            continue;
+        };
+        if bubble.slider != slider {
+            continue;
+        }
+        if bubble.visible != visible {
+            bubble.visible = visible;
+        }
+        if visible && bubble.hold_remaining.is_some() {
+            bubble.hold_remaining = None;
+        }
+        // WP-6/SL4: keep the bubble on screen (8 dp edge inset);
+        // WP-13/X3: under RTL the centre mirrors first.
+        let clamped = super::slider_indicator::clamped_bubble_center_fraction(
+            display_fraction(position, rtl),
+            root_width_dp,
+            width,
+        );
+        let left = slider_percent(clamped);
+        if node.left != left {
+            node.left = left;
+        }
+        let bubble_width = Val::Px(width);
+        if node.width != bubble_width {
+            node.width = bubble_width;
+        }
+        let half_neg = Val::Px(-width / 2.0);
+        if node.margin.left != half_neg {
+            node.margin.left = half_neg;
+        }
+        for text_entity in bubble_children.iter().copied() {
+            if let Ok(mut label) = bubble_texts.get_mut(text_entity)
+                && label.0 != text
+            {
+                text.clone_into(&mut label.0);
+            }
         }
     }
 }
