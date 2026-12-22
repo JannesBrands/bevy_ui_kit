@@ -15,6 +15,7 @@ use crate::core::a11y::Md3A11yMeta;
 use crate::core::events::{Md3SearchViewClosed, Md3SearchViewOpened};
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
+use crate::foundations::elevation::ThemeElevation;
 use crate::foundations::motion::{DurationToken, MotionTokens};
 use crate::foundations::theme::{
     Md3SchemeCache, Md3Theme, ThemeBackgroundColor, ThemeColorAlpha, ThemeTextColor, resolve_scheme,
@@ -32,10 +33,11 @@ use super::motion::{
 };
 use super::search_bar::{
     Md3SearchViewContent, Md3SearchViewRendered, Md3SearchViewRowFocus, Md3SearchViewSlot,
-    restore_search_view_row_focus, search_view_panel_node, search_view_slots, search_view_token,
+    restore_search_view_row_focus, search_view_panel_node, search_view_slots,
     spawn_search_view_divider, spawn_search_view_heading, spawn_search_view_panel,
     spawn_search_view_row,
 };
+use super::search_panel::{search_view_background_token, search_view_panel_elevation};
 use super::search_state::Md3SearchState;
 use super::text_state::Md3TextFieldState;
 use super::visual_sync::visit_descendants;
@@ -80,6 +82,7 @@ pub(super) fn sync_search_view_system(
             &mut BackgroundColor,
             Option<&mut ThemeBackgroundColor>,
             &mut Node,
+            Option<&mut ThemeElevation>,
         ),
         (With<Md3SearchViewPanel>, Without<Md3SearchSuggestionButton>),
     >,
@@ -124,7 +127,7 @@ pub(super) fn sync_search_view_system(
 
         if !state.expanded {
             if let Some(panel) = panel
-                && let Ok((_, mut motion, _, _, _)) = panels.get_mut(panel)
+                && let Ok((_, mut motion, _, _, _, _)) = panels.get_mut(panel)
                 && !motion.is_closing()
             {
                 // Flutter pops the view route; `animate_search_view_system`
@@ -137,8 +140,14 @@ pub(super) fn sync_search_view_system(
 
         let content = Md3SearchViewContent::of(state);
         if let Some(panel) = panel {
-            let Ok((mut rendered, mut motion, mut panel_bg, panel_token, mut panel_node)) =
-                panels.get_mut(panel)
+            let Ok((
+                mut rendered,
+                mut motion,
+                mut panel_bg,
+                panel_token,
+                mut panel_node,
+                panel_elevation,
+            )) = panels.get_mut(panel)
             else {
                 continue;
             };
@@ -169,8 +178,9 @@ pub(super) fn sync_search_view_system(
             let heading_color = scheme.color(SemanticToken::OnSurfaceVariant);
             let divider_color = scheme.color(SemanticToken::Outline);
 
-            // The panel container follows the style, as at spawn.
-            let view_token = search_view_token(state.style);
+            // The panel container follows the shared effective view
+            // theme, as at spawn, so a themed background survives.
+            let view_token = search_view_background_token(state, theme);
             let expected_panel_bg = scheme.color(view_token);
             if panel_bg.0 != expected_panel_bg {
                 panel_bg.0 = expected_panel_bg;
@@ -183,6 +193,16 @@ pub(super) fn sync_search_view_system(
                 commands
                     .entity(panel)
                     .insert(ThemeBackgroundColor::new(view_token));
+            }
+            let expected_elevation = search_view_panel_elevation(state, theme);
+            match panel_elevation {
+                Some(mut elevation) if *elevation != expected_elevation => {
+                    *elevation = expected_elevation;
+                }
+                Some(_) => {}
+                None => {
+                    commands.entity(panel).insert(expected_elevation);
+                }
             }
 
             // Full-screen / constraint edits land on the recycled panel

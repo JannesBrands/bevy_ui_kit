@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unselected chips no longer reserve layout space for an invisible
   checkmark; the checkmark slot now stays hidden unless the chip is
   selected or its reverse transition is still running.
+- The search view panel keeps its themed background (from
+  `Md3SearchViewThemeData` or `Md3Theme::search_view_theme`) across
+  typed-query updates instead of reverting to the style default;
+  themed elevation and shape follow the same update.
 - Chip labels truncate with an ellipsis inside a narrow parent: the
   label carries one-line `UiTextLimits` and the chip root/paint shrink
   (down to the tap-target floor) instead of overflowing.
