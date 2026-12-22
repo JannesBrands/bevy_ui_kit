@@ -2,7 +2,7 @@ use super::curve::EasingCurve;
 use super::helpers::{attach_local_opacity, sanitize_duration};
 use super::timed::TimedCurve;
 use crate::core::{IntoUiElement, Styled, UiStyle};
-use crate::display::{UiImageFit, UiOpacity};
+use crate::display::{UiImageFillMarker, UiImageFit, UiOpacity};
 use bevy::asset::Handle;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -10,7 +10,7 @@ use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::system::Commands;
 use bevy::image::Image;
 use bevy::ui::widget::ImageNode;
-use bevy::ui::{Node, PositionType, Val};
+use bevy::ui::{AlignSelf, Node, Overflow, PositionType, Val};
 
 /// Flutter `FadeInImage` default fade-in duration (`700 ms`).
 pub const FADE_IN_IMAGE_DEFAULT_DURATION_SECS: f32 = 0.7;
@@ -241,23 +241,44 @@ impl IntoUiElement for FadeInImage {
 
         let mut placeholder_node = ImageNode::new(placeholder);
         let mut image_node = ImageNode::new(image);
-        if placeholder_fit.unwrap_or(fit) == UiImageFit::Fill {
+        let placeholder_fills = placeholder_fit.unwrap_or(fit) == UiImageFit::Fill;
+        if placeholder_fills {
             placeholder_node.image_mode = bevy::ui::widget::NodeImageMode::Stretch;
         }
         if fit == UiImageFit::Fill {
             image_node.image_mode = bevy::ui::widget::NodeImageMode::Stretch;
         }
+        // The placeholder sizes the widget. A filling one also follows
+        // a root that is larger or smaller than the image. The hidden
+        // overflow lets it shrink below the image size; a `min_width`
+        // of zero would do that too, but Bevy's image measure takes a
+        // minimum as the size.
+        let placeholder_layout = if placeholder_fills {
+            Node {
+                flex_grow: 1.0,
+                overflow: Overflow::hidden(),
+                align_self: AlignSelf::Stretch,
+                ..Node::default()
+            }
+        } else {
+            Node {
+                flex_shrink: 0.0,
+                ..Node::default()
+            }
+        };
         let placeholder_entity = commands
             .spawn((
-                Node {
-                    flex_shrink: 0.0,
-                    ..Node::default()
-                },
+                placeholder_layout,
                 placeholder_node,
                 UiOpacity(1.0),
                 ChildOf(entity),
             ))
             .id();
+        if placeholder_fills {
+            commands
+                .entity(placeholder_entity)
+                .insert(UiImageFillMarker::default());
+        }
         let image_entity = commands
             .spawn((
                 Node {

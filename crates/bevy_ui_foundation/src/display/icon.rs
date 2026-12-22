@@ -483,7 +483,8 @@ impl UiImage {
     }
 }
 
-/// Marks a fill-fitted [`UiImage`] entity and caches the texture
+/// Marks a filling image ([`UiImage`] or the placeholder of a
+/// [`FadeInImage`](crate::FadeInImage)) and caches the texture
 /// size last installed as its intrinsic measure by
 /// [`sync_fill_image_content_size_system`].
 #[derive(Component, Debug, Clone, Default, PartialEq, Eq)]
