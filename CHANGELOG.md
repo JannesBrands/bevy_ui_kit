@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Disabled controls leave the tab order: a parked `TabIndex` and focus ring
+  are restored when the control is enabled again (a disabled 24-hour time
+  picker previously kept 27 dead tab stops).
 - Disabled `Md3DropdownMenu` and `Md3DropdownButton` arrows paint `onSurface`
   at 38 % (or the explicit `disabled_color`) instead of the opaque enabled
   colour.
