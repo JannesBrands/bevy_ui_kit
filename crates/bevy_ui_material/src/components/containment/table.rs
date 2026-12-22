@@ -18,11 +18,10 @@
 //! (`data_table.dart:960-1010`).
 //!
 //! The sort-arrow fade/rotation runs on foundation `TimedCurve` clocks in
-//! `Md3DataTableSortArrowTransition` (rotation in angle space on
-//! `EaseIn`; the fade keeps its direction-aware flipped curve by running a
-//! linear `TimedCurve` controller under `curved_progress`, because a
-//! `TimedCurve` applies a single easing to its value and cannot switch to
-//! the flipped curve on reverse).
+//! `Md3DataTableSortArrowTransition`: rotation in angle space on `EaseIn`,
+//! and opacity as Flutter's `CurvedAnimation` without a `reverseCurve`
+//! (`fastOutSlowIn` of the sortedness controller in both directions),
+//! independent of the rotation.
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -218,21 +217,21 @@ pub struct Md3DataTableSortArrow {
 ///
 /// The rotation runs over 150 ms on Flutter's `Curves.easeIn`
 /// (`easeIn(0.5) ≈ 0.315`, so the arrow has turned ≈ 0.99 rad at the 75 ms
-/// midpoint) while the opacity dips through the rotation; the sortedness
-/// fade runs over 150 ms on `fastOutSlowIn` (flipped in reverse) towards
-/// visible while the column is sorted and hidden otherwise. Reduced Motion
-/// resolves both instantly. [`animate_md3_data_table_sort_arrows_system`]
-/// advances the component from [`Time`].
+/// midpoint); the sortedness fade runs over 150 ms on `fastOutSlowIn`
+/// towards visible while the column is sorted and hidden otherwise, with
+/// no influence from the rotation. Reduced Motion resolves both
+/// instantly. [`animate_md3_data_table_sort_arrows_system`] advances the
+/// component from [`Time`].
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Md3DataTableSortArrowTransition {
     /// Rotation clock in angle space: from the flip's start angle to its
     /// target (`EaseIn` over 150 ms). Settled flips always turn a further
     /// π by rebuilding this curve from the current value.
     rotation: TimedCurve,
-    /// Sortedness-fade clock in controller space (linear, 0→1): the
-    /// direction-aware `fastOutSlowIn` shaping stays in
-    /// [`Self::opacity`] via `curved_progress`, exactly as the former
-    /// hand-rolled counter split clock and curve.
+    /// Sortedness-fade clock in controller space (linear, 0→1):
+    /// [`Self::opacity`] applies `fastOutSlowIn` to its value in both
+    /// directions, like Flutter's `CurvedAnimation` without a
+    /// `reverseCurve`.
     fade_controller: TimedCurve,
     /// Sort direction observed on the previous frame.
     ascending: bool,
@@ -286,46 +285,21 @@ impl Md3DataTableSortArrowTransition {
         self.rotation.value()
     }
 
-    /// Whether the fade controller is travelling back towards hidden
-    /// (its rebuilt target sits below its start).
-    const fn fade_reverse(&self) -> bool {
-        self.fade_controller.to < self.fade_controller.from
-    }
-
     /// Returns the current opacity factor in `0.0..=1.0`.
     ///
-    /// The sortedness fade multiplies a dip to one half at the midpoint of
-    /// a direction flip, matching `_SortArrow`'s fade-through-rotation.
+    /// Only the sortedness fade contributes: `fastOutSlowIn` of the fade
+    /// controller in both directions, as in Flutter's `_SortArrow`
+    /// `CurvedAnimation` without a `reverseCurve`
+    /// (`data_table.dart:1361-1364`). The rotation runs on a separate
+    /// controller and does not affect opacity.
     #[must_use]
     pub fn opacity(&self) -> f32 {
-        let fade = curved_progress(self.fade_controller.value(), self.fade_reverse());
-        if self.rotation.is_complete() {
-            fade
-        } else {
-            fade * 0.5f32.mul_add(
-                -(self.rotation.progress() * std::f32::consts::PI).sin(),
-                1.0,
-            )
-        }
+        EasingCurve::FastOutSlowIn.ease(self.fade_controller.value().clamp(0.0, 1.0))
     }
 }
 
 /// Duration of the sort-arrow fade and rotation (150 ms, `data_table.dart:834`).
 const SORT_ARROW_DURATION_SECS: f32 = 0.150;
-
-/// Samples a direction-aware `fastOutSlowIn` controller value (flipped curve
-/// in reverse, like the input-decorator label transition).
-fn curved_progress(controller: f32, reverse: bool) -> f32 {
-    let controller = controller.clamp(0.0, 1.0);
-    if reverse {
-        EasingCurve::FastOutSlowIn
-            .try_flipped()
-            .unwrap_or(EasingCurve::FastOutSlowIn)
-            .ease(controller)
-    } else {
-        EasingCurve::FastOutSlowIn.ease(controller)
-    }
-}
 
 /// Builder for a Material Design 3 data table.
 ///
@@ -1200,11 +1174,10 @@ pub fn animate_md3_data_table_sort_arrows_system(
         let sorted = state.sort_column == Some(arrow.column);
         let ascending = state.sort_ascending;
 
-        // Sortedness fade (150 ms, `fastOutSlowIn`, flipped in reverse).
-        // The clock is a linear `TimedCurve` controller rebuilt towards a
-        // new target with a duration proportional to the remaining
-        // controller distance, so travel speed and the flipped reverse
-        // shaping in `curved_progress` match the former counter exactly.
+        // Sortedness fade (150 ms, `fastOutSlowIn` in both directions via
+        // `opacity()`). The clock is a linear `TimedCurve` controller
+        // rebuilt towards a new target with a duration proportional to
+        // the remaining controller distance.
         let fade_target: f32 = if sorted { 1.0 } else { 0.0 };
         // Exact endpoint comparison: both sides are the literal `0.0`/`1.0`
         // fade targets, never computed floats.

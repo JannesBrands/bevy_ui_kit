@@ -57,6 +57,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   panics the app: the button, nav bar, tab bar, and context menu refresh
   systems queue their background/foreground and text-style component writes
   with the fallible `try_insert`/`try_remove` variants.
+- Data-table sort arrows keep full opacity while rotating to the new
+  direction and fade out on the forward `fastOutSlowIn` curve like
+  Flutter's `_SortArrow` (previously dipped to half opacity
+  mid-rotation and faded out on a flipped curve).
 - `Md3Tooltip` surfaces paint in the tooltip z-layer above page content,
   stay visible while moving from the trigger onto rich action links, ignore
   unrelated page-ancestor hover, and dismiss on a second tap in `Tap` mode.

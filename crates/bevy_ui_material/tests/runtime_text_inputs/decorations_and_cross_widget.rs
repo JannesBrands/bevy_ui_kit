@@ -420,8 +420,8 @@ fn stepper_step_change_cross_fades_bodies() {
 }
 
 /// Flipping the sort direction rotates the same arrow by π over 150 ms on
-/// `Curves.easeIn` (`π * easeIn(0.5) ≈ 0.99 rad` at the 75 ms midpoint) with
-/// a fade dip through the rotation.
+/// `Curves.easeIn` (`π * easeIn(0.5) ≈ 0.99 rad` at the 75 ms midpoint)
+/// without changing its opacity.
 ///
 /// Sources: `_SortArrow` rotation and 150 ms fade (`data_table.dart:834,
 /// 1353-1356`; `Curves.easeIn` is `Cubic(0.42, 0.0, 1.0, 1.0)`,
@@ -471,8 +471,8 @@ fn data_table_sort_arrow_rotates_halfway_at_75ms() {
         transition.angle_radians()
     );
     assert!(
-        (transition.opacity() - 0.5).abs() < 0.03,
-        "fade dips to one half at the rotation midpoint, got {}",
+        (transition.opacity() - 1.0).abs() < EPSILON,
+        "opacity stays full at the rotation midpoint, got {}",
         transition.opacity()
     );
 
