@@ -306,6 +306,9 @@ fn navigation_bar_matches_flutter_slot_insets_and_back_chevron() {
         UiRect::default()
     );
 
+    // This bar has no trailing widget, so the trailing slot carries
+    // no edge padding: an empty slot's padding would measure as slot
+    // width and push the centred title off centre.
     let trailing = single::<CupertinoNavBarTrailing>(&mut app);
     assert_eq!(
         app.world()
@@ -313,7 +316,7 @@ fn navigation_bar_matches_flutter_slot_insets_and_back_chevron() {
             .get::<Node>()
             .expect("trailing node")
             .padding,
-        UiRect::right(Val::Px(NAV_BAR_EDGE_PADDING_DP))
+        UiRect::default()
     );
 
     // The implied back button starts at the bar edge; Flutter insets its
@@ -359,6 +362,28 @@ fn navigation_bar_pads_a_user_leading_slot() {
             .expect("leading node")
             .padding,
         UiRect::left(Val::Px(NAV_BAR_EDGE_PADDING_DP))
+    );
+}
+
+#[test]
+fn navigation_bar_pads_a_trailing_slot_only_when_it_has_content() {
+    let mut app = navigation_test_app();
+    let action = app.world_mut().spawn_empty().id();
+    spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoNavigationBar::new("Title")
+            .trailing(action)
+            .spawn(commands, parent, theme)
+    });
+
+    let trailing = single::<CupertinoNavBarTrailing>(&mut app);
+    assert_eq!(
+        app.world()
+            .entity(trailing)
+            .get::<Node>()
+            .expect("trailing node")
+            .padding,
+        UiRect::right(Val::Px(NAV_BAR_EDGE_PADDING_DP)),
+        "a populated trailing slot keeps its edge inset"
     );
 }
 
