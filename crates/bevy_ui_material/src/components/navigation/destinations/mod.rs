@@ -23,6 +23,7 @@ mod drawer_header;
 mod model;
 mod nav_theme;
 mod options;
+mod scrim;
 mod spawn;
 mod systems;
 mod tab_custom;
@@ -90,6 +91,7 @@ pub(crate) use animation::{
     reason = "re-export keeps the original `destinations::` path reachable for sibling-module imports; see the block comment above"
 )]
 pub(crate) use model::Md3NavigationLabel;
+pub(crate) use scrim::sync_navigation_scrim_state_system;
 #[allow(
     unused_imports,
     reason = "re-export keeps the original `destinations::` path reachable for sibling-module imports; see the block comment above"
@@ -97,7 +99,7 @@ pub(crate) use model::Md3NavigationLabel;
 pub(crate) use spawn::Md3TabVariant;
 pub(crate) use systems::{
     sync_navigation_drawer_edge_strips_system, sync_navigation_item_state_layer_system,
-    sync_navigation_scrim_state_system, sync_navigation_surface_state_system,
+    sync_navigation_surface_state_system,
 };
 #[allow(
     unused_imports,
