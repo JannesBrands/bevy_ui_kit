@@ -3,7 +3,7 @@
 //! and edge-drag width. Flutter refs inline.
 
 use super::common::{activate, spawn_ui, test_app_with_keyboard, tick};
-use super::{destinations, items_of};
+use super::{destinations, items_of, scrims};
 
 use std::time::Duration;
 
@@ -14,7 +14,8 @@ use bevy::ui::{BackgroundColor, BorderRadius, Display, Overflow, Val};
 
 use bevy_ui_material::components::navigation::{
     Md3NavigationDrawer, Md3NavigationDrawerEdgeStrip, Md3NavigationDrawerPlacement,
-    Md3NavigationDrawerVariant, Md3NavigationRail, Md3NavigationScrim, Md3NavigationState,
+    Md3NavigationDrawerVariant, Md3NavigationRail, Md3NavigationRailMode, Md3NavigationScrim,
+    Md3NavigationState,
 };
 use bevy_ui_material::foundations::theme::{LayoutDirection, Md3Theme};
 
@@ -218,5 +219,47 @@ fn wp10_zero_edge_drag_width_disables_the_strip() {
         strip_node.display,
         Display::Flex,
         "no active edge strip at zero width"
+    );
+}
+
+#[test]
+fn wp10_despawned_modal_drawer_takes_its_scrim_with_it() {
+    // The scrim is a sibling of the panel, not its child: when a host
+    // despawns an open modal drawer, the orphaned scrim must not stay
+    // behind blocking pointer input.
+    let mut app = test_app_with_keyboard();
+    let drawer = spawn_ui(&mut app, |parent, theme| {
+        Md3NavigationDrawer::new(destinations(3))
+            .variant(Md3NavigationDrawerVariant::Modal)
+            .open(true)
+            .spawn(parent, theme)
+    });
+    app.update();
+    assert_eq!(scrims(&mut app).len(), 1, "open modal drawer has a scrim");
+    app.world_mut().entity_mut(drawer).despawn();
+    app.update();
+    assert!(
+        scrims(&mut app).is_empty(),
+        "the drawer scrim despawns together with its drawer"
+    );
+}
+
+#[test]
+fn wp10_despawned_modal_rail_takes_its_scrim_with_it() {
+    // The modal rail shares the scrim path with the drawer.
+    let mut app = test_app_with_keyboard();
+    let rail = spawn_ui(&mut app, |parent, theme| {
+        Md3NavigationRail::new(destinations(3))
+            .mode(Md3NavigationRailMode::Modal)
+            .expanded(true)
+            .spawn(parent, theme)
+    });
+    app.update();
+    assert_eq!(scrims(&mut app).len(), 1, "open modal rail has a scrim");
+    app.world_mut().entity_mut(rail).despawn();
+    app.update();
+    assert!(
+        scrims(&mut app).is_empty(),
+        "the rail scrim despawns together with its rail"
     );
 }
