@@ -17,10 +17,14 @@ use std::time::Duration;
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
-use bevy::prelude::{FlexDirection, MinimalPlugins, Node, Text, Time, Val, Virtual};
+use bevy::prelude::{Display, FlexDirection, MinimalPlugins, Node, Text, Time, Val, Virtual};
 use bevy::time::TimeUpdateStrategy;
+use bevy::ui::{ComputedNode, UiGlobalTransform};
 use bevy_ui_material::components::actions::buttons::CommonButton;
-use bevy_ui_material::components::actions::{Md3ToggleButtonCell, SegmentedButton, ToggleButtons};
+use bevy_ui_material::components::actions::{
+    FabMenu, Md3FabMenuState, Md3ToggleButtonCell, SegmentedButton, ToggleButtons,
+};
+use bevy_ui_material::core::events::Activate;
 use bevy_ui_material::{Md3MaterialTapTargetSize, Md3Theme, Md3VisualDensity};
 use widget_samples::runtime::{SampleContext, SampleEnv};
 use widget_samples::samples::spawn as spawn_sample;
@@ -249,6 +253,182 @@ fn a05_3_disabled_fab_menu_is_captioned_in_sample() {
         texts.iter().any(|text| text == "Disabled"),
         "A05-3: disabled FAB menu must be captioned so it differs from the closed one; \
          texts: {texts:?}"
+    );
+}
+
+/// A05 visual layout: in the real sample the open menu's action labels must
+/// stay inside the page (the label pill sits to the left of its FAB, so a
+/// left-aligned menu would clip them at the page edge).
+#[test]
+fn a05_fab_menu_sample_action_labels_stay_inside_the_page() {
+    let mut app = sample_app("material-md3fabmenu");
+    let open_menu = {
+        let world = app.world_mut();
+        let mut query = world.query::<(&FabMenu, &Md3FabMenuState)>();
+        query
+            .iter(world)
+            .find(|(spec, state)| !spec.disabled && state.open)
+            .map(|(spec, _)| spec.clone())
+            .expect("initially open menu")
+    };
+    fn laid_out_rect(app: &App, entity: Entity) -> bevy::math::Rect {
+        let entity_ref = app.world().entity(entity);
+        let computed = entity_ref.get::<ComputedNode>().expect("computed node");
+        let inverse = computed.inverse_scale_factor;
+        let centre = entity_ref
+            .get::<UiGlobalTransform>()
+            .expect("global transform")
+            .translation
+            * inverse;
+        bevy::math::Rect::from_center_size(centre, computed.size() * inverse)
+    }
+    fn descendant_with_text(app: &App, root: Entity, label: &str) -> Option<Entity> {
+        let mut stack = vec![root];
+        while let Some(entity) = stack.pop() {
+            if app
+                .world()
+                .entity(entity)
+                .get::<Text>()
+                .is_some_and(|text| text.0 == label)
+            {
+                return Some(entity);
+            }
+            if let Some(children) = app
+                .world()
+                .entity(entity)
+                .get::<bevy::ecs::hierarchy::Children>()
+            {
+                stack.extend(children.iter().copied());
+            }
+        }
+        None
+    }
+    for (action, label) in open_menu.actions.iter().zip(["Edit", "Share"]) {
+        let label_entity = descendant_with_text(&app, *action, label)
+            .unwrap_or_else(|| panic!("visible label {label:?} missing"));
+        let rect = laid_out_rect(&app, label_entity);
+        assert!(
+            rect.min.x >= 0.0,
+            "A05: open-menu label {label:?} rect {rect:?} clips outside the page left edge"
+        );
+    }
+}
+
+/// A05 interactive check on the real sample: trigger opens/closes, action
+/// and close buttons close, disabled trigger stays inert, and the status pill
+/// follows the toggled state.
+#[test]
+fn a05_fab_menu_sample_interaction_cycles_and_respects_disabled() {
+    let mut app = sample_app("material-md3fabmenu");
+    let menus: Vec<(Entity, FabMenu, bool)> = {
+        let world = app.world_mut();
+        let mut query = world.query::<(Entity, &FabMenu, &Md3FabMenuState)>();
+        query
+            .iter(world)
+            .map(|(entity, spec, state)| (entity, spec.clone(), state.open))
+            .collect()
+    };
+    assert_eq!(menus.len(), 3, "sample spawns Closed, Open, Disabled menus");
+    let closed = menus
+        .iter()
+        .find(|(_, spec, open)| !spec.disabled && !*open)
+        .expect("closed enabled menu");
+    let open = menus
+        .iter()
+        .find(|(_, spec, open)| !spec.disabled && *open)
+        .expect("initially open menu");
+    let disabled = menus
+        .iter()
+        .find(|(_, spec, _)| spec.disabled)
+        .expect("disabled menu");
+
+    let is_open = |app: &App, root: Entity| {
+        app.world()
+            .get::<Md3FabMenuState>(root)
+            .expect("menu state")
+            .open
+    };
+    let display = |app: &App, entity: Entity| {
+        app.world()
+            .get::<Node>(entity)
+            .expect("menu child node")
+            .display
+    };
+
+    // The initially open menu shows actions + close, hides its trigger.
+    assert_eq!(display(&app, open.1.trigger), Display::None);
+    assert_eq!(display(&app, open.1.close.expect("close")), Display::Flex);
+    for action in &open.1.actions {
+        assert_eq!(display(&app, *action), Display::Flex);
+    }
+
+    // Closed menu: trigger opens it and status updates.
+    assert_eq!(display(&app, closed.1.trigger), Display::Flex);
+    assert_eq!(display(&app, closed.1.close.expect("close")), Display::None);
+    app.world_mut().trigger(Activate {
+        entity: closed.1.trigger,
+    });
+    app.update();
+    app.world_mut().flush();
+    app.update();
+    assert!(is_open(&app, closed.0), "trigger opens the closed menu");
+    assert_eq!(display(&app, closed.1.trigger), Display::None);
+    assert_eq!(display(&app, closed.1.close.expect("close")), Display::Flex);
+    for action in &closed.1.actions {
+        assert_eq!(display(&app, *action), Display::Flex);
+    }
+    assert!(
+        all_texts(&mut app)
+            .iter()
+            .any(|text| text.contains("Closed menu: menu open")),
+        "status reports the open state"
+    );
+
+    // Choosing an action closes the menu again.
+    app.world_mut().trigger(Activate {
+        entity: closed.1.actions[0],
+    });
+    app.update();
+    app.world_mut().flush();
+    app.update();
+    assert!(
+        !is_open(&app, closed.0),
+        "action activation closes the menu"
+    );
+    assert_eq!(display(&app, closed.1.trigger), Display::Flex);
+    assert_eq!(display(&app, closed.1.close.expect("close")), Display::None);
+    assert!(
+        all_texts(&mut app)
+            .iter()
+            .any(|text| text.contains("Closed menu: menu closed")),
+        "status reports the closed state"
+    );
+
+    // Reopen and close via the dedicated close button.
+    app.world_mut().trigger(Activate {
+        entity: closed.1.trigger,
+    });
+    app.update();
+    app.world_mut().flush();
+    app.update();
+    assert!(is_open(&app, closed.0));
+    app.world_mut().trigger(Activate {
+        entity: closed.1.close.expect("close"),
+    });
+    app.update();
+    app.world_mut().flush();
+    app.update();
+    assert!(!is_open(&app, closed.0), "close button closes the menu");
+
+    // Disabled menu ignores activation.
+    app.world_mut().trigger(Activate {
+        entity: disabled.1.trigger,
+    });
+    app.update();
+    app.world_mut().flush();
+    assert!(
+        !is_open(&app, disabled.0),
+        "disabled FAB menu must never open"
     );
 }
 

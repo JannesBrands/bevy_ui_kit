@@ -31,7 +31,7 @@
 )]
 #[path = "common/mod.rs"]
 mod common;
-use common::{current_theme, painted_of, root, test_app, test_app_with_ui};
+use common::{current_theme, painted_of, root, spawn_widget_frame, test_app, test_app_with_ui};
 
 use bevy::app::App;
 use bevy::color::{Alpha, Color};
@@ -514,6 +514,75 @@ fn a08_2_disabled_split_trigger_has_no_tooltip() {
         app.world().get::<Md3TooltipState>(spec.trigger).is_none(),
         "A08-2: disabled split trigger must not carry a hover tooltip"
     );
+}
+
+// ---------------------------------------------------------------------------
+// A05-2 follow-up: the visible action labels must sit beside (not on top of)
+// their action FABs. The absolute label holder previously used `right: 0`,
+// which made the label pill cover the FAB's icon.
+// ---------------------------------------------------------------------------
+fn laid_out_rect(app: &App, entity: Entity) -> bevy::math::Rect {
+    let entity_ref = app.world().entity(entity);
+    let computed = entity_ref.get::<ComputedNode>().expect("computed node");
+    let inverse = computed.inverse_scale_factor;
+    let centre = entity_ref
+        .get::<bevy::ui::UiGlobalTransform>()
+        .expect("global transform")
+        .translation
+        * inverse;
+    bevy::math::Rect::from_center_size(centre, computed.size() * inverse)
+}
+
+fn descendant_with_text(app: &App, root: Entity, label: &str) -> Option<Entity> {
+    let mut stack = vec![root];
+    while let Some(entity) = stack.pop() {
+        if app
+            .world()
+            .entity(entity)
+            .get::<Text>()
+            .is_some_and(|text| text.0 == label)
+        {
+            return Some(entity);
+        }
+        if let Some(children) = app
+            .world()
+            .entity(entity)
+            .get::<bevy::ecs::hierarchy::Children>()
+        {
+            stack.extend(children.iter().copied());
+        }
+    }
+    None
+}
+
+#[test]
+fn a05_2_fab_menu_action_labels_sit_beside_their_fabs() {
+    use bevy_ui_material::components::actions::{FabMenu, Md3FabSize};
+
+    let mut app = test_app_with_ui();
+    install_fonts(&mut app);
+    let menu = spawn_widget_frame(&mut app, |commands, parent, theme| {
+        Md3FabMenu::new()
+            .size(Md3FabSize::Small)
+            .trigger_icon(Md3IconId::Add)
+            .action(Md3IconId::Edit, "Edit")
+            .action(Md3IconId::Share, "Share")
+            .open(true)
+            .spawn(commands, parent, theme)
+    });
+    settle(&mut app);
+    let spec = app.world().get::<FabMenu>(menu).expect("fab menu").clone();
+    for (action, label) in spec.actions.iter().zip(["Edit", "Share"]) {
+        let label_entity = descendant_with_text(&app, *action, label)
+            .unwrap_or_else(|| panic!("visible label {label:?} missing"));
+        let action_rect = laid_out_rect(&app, *action);
+        let label_rect = laid_out_rect(&app, label_entity);
+        assert!(
+            label_rect.max.x <= action_rect.min.x - 7.5,
+            "A05-2: label {label:?} rect {label_rect:?} must sit left of its action FAB \
+             {action_rect:?} with an 8px gap, not cover it"
+        );
+    }
 }
 
 // ---------------------------------------------------------------------------

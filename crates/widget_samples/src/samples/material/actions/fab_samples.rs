@@ -161,6 +161,15 @@ pub(super) fn spawn_fab_menu(cx: &mut SampleContext<'_, '_, '_>) {
         };
         let section = helpers::section(cx, page, title);
         let row = helpers::row(cx, section);
+        // Action labels hang to the left of their FAB; right-align the menu
+        // row so the pills stay inside the page instead of clipping at the
+        // left edge.
+        cx.commands
+            .entity(row)
+            .entry::<Node>()
+            .and_modify(|mut node| {
+                node.justify_content = JustifyContent::FlexEnd;
+            });
         let menu = Md3FabMenu::new()
             .size(Md3FabSize::Small)
             .trigger_icon(Md3IconId::Add)
