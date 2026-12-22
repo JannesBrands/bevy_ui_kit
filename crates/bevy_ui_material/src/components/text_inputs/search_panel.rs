@@ -44,6 +44,7 @@ use bevy_ui_foundation::{
 };
 
 use crate::foundations::color::SemanticToken;
+use crate::foundations::component_themes_more::Md3SearchViewThemeData;
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation};
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha};
 
@@ -197,6 +198,53 @@ pub(super) fn on_search_pointer_press_outside(
     }
 }
 
+/// Resolves the effective view theme for `state` under `theme`.
+///
+/// The state-stamped builder theme wins field-wise, with missing
+/// fields filled from `Md3Theme::search_view_theme`; this is the one
+/// resolution the spawn and the recycling update share, so a themed
+/// panel never changes identity between the two (issue #34).
+pub(super) fn resolve_search_view_theme(
+    state: &Md3SearchState,
+    theme: &Md3Theme,
+) -> Md3SearchViewThemeData {
+    state
+        .view_theme_data
+        .clone()
+        .unwrap_or_default()
+        .filled_from_opt(theme.search_view_theme.as_ref())
+}
+
+/// Resolves the panel background token: the effective theme's
+/// `background_color`, or the style default ([`search_view_token`]).
+pub(super) fn search_view_background_token(
+    state: &Md3SearchState,
+    theme: &Md3Theme,
+) -> SemanticToken {
+    resolve_search_view_theme(state, theme)
+        .background_color
+        .unwrap_or_else(|| search_view_token(state.style))
+}
+
+/// Resolves the panel elevation: the effective theme's `elevation`,
+/// or the style default (level 3 contained, level 0 divided).
+pub(super) fn search_view_panel_elevation(
+    state: &Md3SearchState,
+    theme: &Md3Theme,
+) -> ThemeElevation {
+    ThemeElevation::new(
+        resolve_search_view_theme(state, theme)
+            .elevation
+            .unwrap_or_else(|| {
+                if state.style.is_divided() {
+                    ElevationLevel::Level0
+                } else {
+                    ElevationLevel::Level3
+                }
+            }),
+    )
+}
+
 /// Builds the panel `Node` for `state` under `theme`.
 ///
 /// One recipe for the spawn and the recycling sync (which rewrites the
@@ -214,11 +262,7 @@ pub(super) fn search_view_panel_node(state: &Md3SearchState, theme: &Md3Theme) -
     let full_screen = state.resolved_full_screen(theme.preferred_touch_profile);
     // WP-24-5: a themed panel shape wins over the style radius
     // (full-screen panels stay square).
-    let themed_radius = state
-        .view_theme_data
-        .clone()
-        .unwrap_or_default()
-        .filled_from_opt(theme.search_view_theme.as_ref())
+    let themed_radius = resolve_search_view_theme(state, theme)
         .shape
         .and_then(|shape| {
             let radius = shape.top_left;
@@ -306,16 +350,9 @@ pub(super) fn spawn_search_view_panel(
     motion: Md3SearchViewMotion,
 ) -> Entity {
     let scheme = theme.color_scheme();
-    // WP-24-5: effective view theme = state-stamped builder theme
-    // filled from `Md3Theme.search_view_theme`.
-    let view_theme_data = state
-        .view_theme_data
-        .clone()
-        .unwrap_or_default()
-        .filled_from_opt(theme.search_view_theme.as_ref());
-    let view_token = view_theme_data
-        .background_color
-        .unwrap_or_else(|| search_view_token(state.style));
+    // WP-24-5: background/elevation resolve through the shared
+    // effective-view-theme helpers the recycling update also uses.
+    let view_token = search_view_background_token(state, theme);
     let heading_color = scheme.color(SemanticToken::OnSurfaceVariant);
     let font_size = 16.0 * theme.effective_text_scale();
     let small_font_size = 12.0 * theme.effective_text_scale();
@@ -328,13 +365,7 @@ pub(super) fn spawn_search_view_panel(
     // 20 dp row height stays as the documented gallery parity (see
     // spawn_search_view_row); the position is the WP-26-9 portal
     // overlay below the bar.
-    let panel_elevation = ThemeElevation::new(view_theme_data.elevation.unwrap_or_else(|| {
-        if state.style.is_divided() {
-            ElevationLevel::Level0
-        } else {
-            ElevationLevel::Level3
-        }
-    }));
+    let panel_elevation = search_view_panel_elevation(state, theme);
     // WP-26-9/MAT-20 + WP-28-1/F-19-Rest + WP-29-1/F-47/F-48: Flutter's
     // `_SearchViewRoute` mounts its transparent `ModalBarrier` as an
     // overlay entry in the route's Navigator overlay

@@ -22,7 +22,8 @@ use bevy::picking::events::PointerClick;
 use bevy::picking::pointer::PointerButton;
 use bevy::prelude::Node;
 
-use bevy::ui::{BorderRadius, Val};
+use bevy::color::Color;
+use bevy::ui::{BackgroundColor, BorderRadius, Val};
 
 use bevy_ui_material::components::text_inputs::{
     Md3Search, Md3SearchItem, Md3SearchQueryText, Md3SearchStyle, Md3SearchSuggestionButton,
@@ -32,7 +33,8 @@ use bevy_ui_material::components::text_inputs::{
 use bevy_ui_material::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing, Md3FocusTraversal};
 
 use bevy_ui_material::{
-    ElevationLevel, SemanticToken, ThemeBackgroundColor, ThemeElevation, ThemeTextColor,
+    ElevationLevel, Md3SearchViewThemeData, Md3Theme, SemanticToken, ShapeSpec,
+    ThemeBackgroundColor, ThemeElevation, ThemeTextColor,
 };
 
 /// A click on the search bar focuses the surface and opens the search view,
@@ -622,5 +624,233 @@ fn search_view_rebuild_preserves_row_focus() {
         app.world().resource::<InputFocus>().get(),
         Some(row_after),
         "focus survives the rebuild on the retained Alpine row"
+    );
+}
+
+/// Returns the panel's `(ThemeBackgroundColor token, BackgroundColor)` pair.
+fn panel_background(app: &App, search: Entity) -> (SemanticToken, Color) {
+    let panel = find_marked::<Md3SearchViewPanel>(app, search).expect("open panel");
+    (
+        component::<ThemeBackgroundColor>(app, panel).0,
+        component::<BackgroundColor>(app, panel).0,
+    )
+}
+
+/// A background/elevation/shape set through `Md3Theme::search_view_theme`
+/// paints the spawned panel and survives a typed-query content update
+/// (issue #34); a runtime edit of the stamped state theme is picked
+/// up by the next content update.
+#[test]
+fn search_view_theme_background_survives_typed_query_update() {
+    let mut app = test_app();
+    app.world_mut().resource_mut::<Md3Theme>().search_view_theme = Some(Md3SearchViewThemeData {
+        background_color: Some(SemanticToken::TertiaryContainer),
+        elevation: Some(ElevationLevel::Level1),
+        shape: Some(ShapeSpec::symmetrical(12.0)),
+    });
+    let scheme = app.world().resource::<Md3Theme>().color_scheme();
+    let search = spawn_ui(&mut app, |parent, theme| {
+        Md3Search::new()
+            .expanded(true)
+            .suggestions([
+                Md3SearchItem::new("Alpha"),
+                Md3SearchItem::new("Alpine"),
+                Md3SearchItem::new("Beta"),
+            ])
+            .spawn(parent, theme)
+    });
+    settle(&mut app);
+
+    let panel = find_marked::<Md3SearchViewPanel>(&app, search).expect("open panel");
+    assert_eq!(
+        panel_background(&app, search),
+        (
+            SemanticToken::TertiaryContainer,
+            scheme.color(SemanticToken::TertiaryContainer)
+        ),
+        "spawn paints the themed background"
+    );
+    assert_eq!(
+        component::<ThemeElevation>(&app, panel).level,
+        ElevationLevel::Level1
+    );
+    assert_eq!(
+        component::<Node>(&app, panel).border_radius,
+        BorderRadius::all(Val::Px(12.0))
+    );
+
+    focus(&mut app, search, FocusCause::Pressed);
+    type_text(&mut app, "al");
+    tick(&mut app, Duration::ZERO);
+    tick(&mut app, Duration::ZERO);
+    assert_eq!(
+        search_state(&app, search).query,
+        "al",
+        "typing edits the query"
+    );
+
+    let panel_after = find_marked::<Md3SearchViewPanel>(&app, search).expect("rebuilt panel");
+    assert_eq!(panel_after, panel, "the update recycles the same panel");
+    assert_eq!(
+        panel_background(&app, search),
+        (
+            SemanticToken::TertiaryContainer,
+            scheme.color(SemanticToken::TertiaryContainer)
+        ),
+        "the themed background survives the typed-query update"
+    );
+    assert_eq!(
+        component::<ThemeElevation>(&app, panel_after).level,
+        ElevationLevel::Level1,
+        "the themed elevation survives the update"
+    );
+    assert_eq!(
+        component::<Node>(&app, panel_after).border_radius,
+        BorderRadius::all(Val::Px(12.0)),
+        "the themed shape survives the update"
+    );
+
+    // A runtime edit of the stamped state theme lands on the next
+    // content update, like a rebuild. (The spawn-time stamp snapshots
+    // the `Md3Theme` value, so the state is the runtime-editable copy.)
+    with_search_state(&mut app, search, |state| {
+        state.view_theme_data = Some(Md3SearchViewThemeData {
+            background_color: Some(SemanticToken::SecondaryContainer),
+            elevation: Some(ElevationLevel::Level5),
+            shape: Some(ShapeSpec::symmetrical(4.0)),
+        });
+        let _ = state.set_query(Entity::PLACEHOLDER, "alp");
+    });
+    tick(&mut app, Duration::ZERO);
+    tick(&mut app, Duration::ZERO);
+    assert_eq!(
+        panel_background(&app, search),
+        (
+            SemanticToken::SecondaryContainer,
+            scheme.color(SemanticToken::SecondaryContainer)
+        ),
+        "the edited state-theme background replaces the spawned one"
+    );
+    assert_eq!(
+        component::<ThemeElevation>(&app, panel_after).level,
+        ElevationLevel::Level5,
+        "the edited state-theme elevation replaces the spawned one"
+    );
+    assert_eq!(
+        component::<Node>(&app, panel_after).border_radius,
+        BorderRadius::all(Val::Px(4.0)),
+        "the edited state-theme shape replaces the spawned one"
+    );
+}
+
+/// A per-widget `view_theme_data` background wins over
+/// `Md3Theme::search_view_theme` and survives a typed-query update.
+#[test]
+fn search_view_widget_theme_background_survives_typed_query_update() {
+    let mut app = test_app();
+    app.world_mut().resource_mut::<Md3Theme>().search_view_theme = Some(Md3SearchViewThemeData {
+        background_color: Some(SemanticToken::TertiaryContainer),
+        elevation: None,
+        shape: None,
+    });
+    let scheme = app.world().resource::<Md3Theme>().color_scheme();
+    let search = spawn_ui(&mut app, |parent, theme| {
+        Md3Search::new()
+            .expanded(true)
+            .view_theme_data(Md3SearchViewThemeData {
+                background_color: Some(SemanticToken::SecondaryContainer),
+                elevation: Some(ElevationLevel::Level2),
+                shape: None,
+            })
+            .suggestions([
+                Md3SearchItem::new("Alpha"),
+                Md3SearchItem::new("Alpine"),
+                Md3SearchItem::new("Beta"),
+            ])
+            .spawn(parent, theme)
+    });
+    settle(&mut app);
+    assert_eq!(
+        panel_background(&app, search),
+        (
+            SemanticToken::SecondaryContainer,
+            scheme.color(SemanticToken::SecondaryContainer)
+        ),
+        "spawn paints the per-widget background over the theme"
+    );
+
+    focus(&mut app, search, FocusCause::Pressed);
+    type_text(&mut app, "al");
+    tick(&mut app, Duration::ZERO);
+    tick(&mut app, Duration::ZERO);
+    assert_eq!(
+        search_state(&app, search).query,
+        "al",
+        "typing edits the query"
+    );
+    assert_eq!(
+        panel_background(&app, search),
+        (
+            SemanticToken::SecondaryContainer,
+            scheme.color(SemanticToken::SecondaryContainer)
+        ),
+        "the per-widget background survives the typed-query update"
+    );
+    let panel = find_marked::<Md3SearchViewPanel>(&app, search).expect("rebuilt panel");
+    assert_eq!(
+        component::<ThemeElevation>(&app, panel).level,
+        ElevationLevel::Level2,
+        "the per-widget elevation survives the update"
+    );
+}
+
+/// Without any view theme the contained default (`surfaceContainerHigh`,
+/// elevation level 3) is unchanged by a typed-query update.
+#[test]
+fn search_view_default_background_survives_typed_query_update() {
+    let mut app = test_app();
+    let scheme = app.world().resource::<Md3Theme>().color_scheme();
+    let search = spawn_ui(&mut app, |parent, theme| {
+        Md3Search::new()
+            .expanded(true)
+            .suggestions([
+                Md3SearchItem::new("Alpha"),
+                Md3SearchItem::new("Alpine"),
+                Md3SearchItem::new("Beta"),
+            ])
+            .spawn(parent, theme)
+    });
+    settle(&mut app);
+    assert_eq!(
+        panel_background(&app, search),
+        (
+            SemanticToken::SurfaceContainerHigh,
+            scheme.color(SemanticToken::SurfaceContainerHigh)
+        ),
+        "spawn paints the contained default background"
+    );
+
+    focus(&mut app, search, FocusCause::Pressed);
+    type_text(&mut app, "al");
+    tick(&mut app, Duration::ZERO);
+    tick(&mut app, Duration::ZERO);
+    assert_eq!(
+        search_state(&app, search).query,
+        "al",
+        "typing edits the query"
+    );
+    assert_eq!(
+        panel_background(&app, search),
+        (
+            SemanticToken::SurfaceContainerHigh,
+            scheme.color(SemanticToken::SurfaceContainerHigh)
+        ),
+        "the default background survives the typed-query update"
+    );
+    let panel = find_marked::<Md3SearchViewPanel>(&app, search).expect("rebuilt panel");
+    assert_eq!(
+        component::<ThemeElevation>(&app, panel).level,
+        ElevationLevel::Level3,
+        "the default contained elevation is unchanged"
     );
 }
