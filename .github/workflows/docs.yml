@@ -95,9 +95,9 @@ jobs:
       - name: Check sample manifest / docs / routes
         run: |
           cargo run --quiet -p xtask -- samples-check || {
-            echo "::warning::samples-check reported missing samples; deploy continues while coverage is in progress"
+            echo "::error::samples-check reported missing samples; the docs are not deployed until they are complete"
             cargo run --quiet -p xtask -- samples-check --list-missing
-            false
+            exit 1
           }
 
       - name: Upload rustdoc artifact
