@@ -1,5 +1,6 @@
 use super::common::{
-    activate, children_of, click_pointer, settle, spawn_ui, test_app_with_keyboard, tick,
+    activate, assert_close, children_of, click_pointer, current_theme, settle, spawn_ui,
+    test_app_with_keyboard, test_app_with_ui, tick,
 };
 
 use super::{
@@ -716,7 +717,7 @@ fn navigation_bar_swaps_the_selected_icon() {
 }
 
 #[test]
-fn navigation_bar_selection_animation_fades_scales_and_shifts_the_icon() {
+fn navigation_bar_selection_animation_fades_scales_and_shifts_the_indicator() {
     let mut app = test_app_with_keyboard();
     let scheme = app.world().resource::<Md3Theme>().color_scheme();
     let bar = spawn_ui(&mut app, |parent, theme| {
@@ -726,20 +727,9 @@ fn navigation_bar_selection_animation_fades_scales_and_shifts_the_icon() {
     });
     app.update();
     let items = items_of(&app, bar);
-    let icon_of = |app: &App, item: Entity| {
-        subtree(app, item)
-            .into_iter()
-            .find(|entity| {
-                app.world()
-                    .entity(*entity)
-                    .get::<Md3NavigationIcon>()
-                    .is_some()
-            })
-            .expect("destination icon")
-    };
-    let icon_y = |app: &App, item: Entity| match app
+    let pill_y = |app: &App, item: Entity| match app
         .world()
-        .entity(icon_of(app, item))
+        .entity(indicator_of(app, item).expect("indicator pill"))
         .get::<UiTransform>()
         .map(|transform| transform.translation.y)
     {
@@ -753,9 +743,10 @@ fn navigation_bar_selection_animation_fades_scales_and_shifts_the_icon() {
             .map_or(1.0, |alpha| alpha.get())
     };
 
-    // Settled: selected icon rides up by half the 16 dp label height.
-    assert!((icon_y(&app, items[0].0) - (-8.0)).abs() < 0.01);
-    assert_eq!(icon_y(&app, items[1].0), 0.0);
+    // Settled: the shown group needs no shift; the hidden pill moves down
+    // by half the label extent (16 dp line height + 4 dp gap) / 2 = 10.
+    assert_eq!(pill_y(&app, items[0].0), 0.0);
+    assert!((pill_y(&app, items[1].0) - 10.0).abs() < 0.01);
 
     activate(&mut app, items[1].0);
     // Both labels stay laid out; alphas still reflect the frozen controllers.
@@ -784,8 +775,8 @@ fn navigation_bar_selection_animation_fades_scales_and_shifts_the_icon() {
         "the outgoing label fades out on the same curve past halfway"
     );
     assert!(
-        icon_y(&app, items[1].0) < -4.0 && icon_y(&app, items[1].0) > -8.0,
-        "the icon shifts by half the label height · eased past halfway"
+        pill_y(&app, items[1].0) > 0.0 && pill_y(&app, items[1].0) < 10.0,
+        "the indicator eases from the hidden towards the shown centre past halfway"
     );
     assert_eq!(
         label_node(&app, items[1].0).map(|label| {
@@ -802,8 +793,8 @@ fn navigation_bar_selection_animation_fades_scales_and_shifts_the_icon() {
     finish_navigation_bar_selection(&mut app);
     assert_eq!(label_alpha(&app, items[1].0), 1.0);
     assert_eq!(label_alpha(&app, items[0].0), 0.0);
-    assert!((icon_y(&app, items[1].0) - (-8.0)).abs() < 0.01);
-    assert_eq!(icon_y(&app, items[0].0), 0.0);
+    assert_eq!(pill_y(&app, items[1].0), 0.0);
+    assert!((pill_y(&app, items[0].0) - 10.0).abs() < 0.01);
     assert_eq!(
         app.world()
             .entity(pill)
@@ -964,4 +955,189 @@ fn core_only_app_requires_explicit_navigation_plugin() {
         app.is_plugin_added::<Md3NavigationPlugin>(),
         "adding Md3NavigationPlugin explicitly registers the systems"
     );
+}
+
+/// Returns the laid-out centre and size of `entity` in logical pixels.
+fn laid_out(app: &App, entity: Entity) -> (bevy::math::Vec2, bevy::math::Vec2) {
+    let node = app
+        .world()
+        .get::<bevy::ui::ComputedNode>(entity)
+        .expect("computed node");
+    let transform = app
+        .world()
+        .get::<bevy::ui::UiGlobalTransform>(entity)
+        .expect("global transform");
+    (transform.translation, node.size())
+}
+
+/// Spawns a navigation bar under a fixed 400 x 720 root with real layout.
+fn spawn_bar_with_layout(
+    app: &mut App,
+    behavior: Md3NavigationLabelBehavior,
+    text_scale: f32,
+) -> Entity {
+    app.world_mut()
+        .resource_mut::<Md3Theme>()
+        .set_text_scale(text_scale);
+    let theme = current_theme(app);
+    let mut bar = Entity::PLACEHOLDER;
+    {
+        let mut commands = app.world_mut().commands();
+        let root = commands
+            .spawn(Node {
+                width: Val::Px(400.0),
+                height: Val::Px(720.0),
+                flex_direction: bevy::ui::FlexDirection::Column,
+                ..Node::default()
+            })
+            .id();
+        commands.entity(root).with_children(|parent| {
+            bar = Md3NavigationBar::new(destinations(3))
+                .label_behavior(behavior)
+                .spawn(parent, &theme);
+        });
+    }
+    app.world_mut().flush();
+    app.update();
+    bar
+}
+
+/// Headless apps have no default font, so text measures zero height.
+/// Install the crate's Noto Sans on the labels so their box has the real,
+/// text-scale-dependent extent the Flutter delegate measures.
+fn install_label_font(app: &mut App) {
+    let font = bevy::text::Font::from_bytes(
+        include_bytes!("../../assets/fonts/NotoSans-Regular.ttf").to_vec(),
+    );
+    let handle = app
+        .world_mut()
+        .resource_mut::<bevy::asset::Assets<bevy::text::Font>>()
+        .add(font);
+    let world = app.world_mut();
+    let mut query = world
+        .query_filtered::<&mut bevy::text::TextFont, bevy::ecs::query::Without<Md3NavigationIcon>>(
+        );
+    for mut text_font in query.iter_mut(world) {
+        text_font.font = bevy::text::FontSource::Handle(handle.clone());
+    }
+}
+
+/// Returns `(pill, glyph, label)` of one destination.
+fn destination_parts(app: &App, item: Entity) -> (Entity, Entity, Option<Entity>) {
+    let pill = indicator_of(app, item).expect("indicator pill");
+    let glyph = subtree(app, item)
+        .into_iter()
+        .find(|entity| app.world().get::<Md3NavigationIcon>(*entity).is_some())
+        .expect("destination icon");
+    let label = children_of(app, item)
+        .into_iter()
+        .find(|entity| app.world().get::<Text>(*entity).is_some());
+    (pill, glyph, label)
+}
+
+#[test]
+fn navigation_bar_icon_stays_centred_in_its_indicator_for_every_label_behavior() {
+    // Flutter's `_NavigationDestinationLayoutDelegate` centres the icon alone
+    // at animation 0 and the icon+label group at 1
+    // (`navigation_bar.dart:1124-1160`), and the indicator is drawn around
+    // the icon rect (`_IndicatorInkWell.getRectCallback`,
+    // `navigation_bar.dart:655-666`). So:
+    //   pill centre = item centre - value * (label extent) / 2,
+    //   label centre = pill centre + pill/2 + labelPadding top + label/2,
+    // for every label behaviour and text scale.
+    for text_scale in [1.0, 2.0] {
+        for behavior in [
+            Md3NavigationLabelBehavior::AlwaysShow,
+            Md3NavigationLabelBehavior::OnlyShowSelected,
+            Md3NavigationLabelBehavior::AlwaysHide,
+        ] {
+            let mut app = test_app_with_ui();
+            let bar = spawn_bar_with_layout(&mut app, behavior, text_scale);
+            install_label_font(&mut app);
+            app.update();
+            // Select the middle destination so onlyShowSelected animates.
+            let items = navigation_items(&mut app);
+            activate(&mut app, items[1].0);
+
+            let check = |app: &mut App, expected_value: &dyn Fn(usize) -> f32, what: &str| {
+                for (item, index) in navigation_items(app) {
+                    let (pill, glyph, label) = destination_parts(app, item);
+                    let (item_centre, _) = laid_out(app, item);
+                    let (pill_centre, _) = laid_out(app, pill);
+                    let (glyph_centre, _) = laid_out(app, glyph);
+                    assert_close(
+                        pill_centre.y,
+                        glyph_centre.y,
+                        // Bevy rounds node edges to whole pixels.
+                        0.51,
+                        &format!("{what} {behavior:?} item{index}: glyph in pill"),
+                    );
+                    let Some(label) = label else {
+                        assert_close(
+                            pill_centre.y,
+                            item_centre.y,
+                            0.75,
+                            &format!("{what} {behavior:?} item{index}: icon alone centred"),
+                        );
+                        continue;
+                    };
+                    let (label_centre, label_size) = laid_out(app, label);
+                    // Flutter's labelSize is the text box plus its top
+                    // `labelPadding`; the crate keeps the 4 dp on the item.
+                    let extent = 4.0 + label_size.y;
+                    let value = expected_value(index);
+                    let expected_pill = item_centre.y - value * extent * 0.5;
+                    assert_close(
+                        pill_centre.y,
+                        expected_pill,
+                        0.75,
+                        &format!("{what} {behavior:?} item{index}: pill"),
+                    );
+                    let expected_label = pill_centre.y + 16.0 + 4.0 + label_size.y * 0.5;
+                    assert_close(
+                        label_centre.y,
+                        expected_label,
+                        0.75,
+                        &format!("{what} {behavior:?} item{index}: label"),
+                    );
+                }
+            };
+
+            if behavior == Md3NavigationLabelBehavior::OnlyShowSelected {
+                // Mid-flight: the incoming item's value is between 0 and 1.
+                tick(&mut app, Duration::from_millis(125));
+                let items = navigation_items(&mut app);
+                for (item, _) in [items[0], items[1]] {
+                    let (pill, _, label) = destination_parts(&app, item);
+                    let (item_centre, _) = laid_out(&app, item);
+                    let (pill_centre, _) = laid_out(&app, pill);
+                    let label = label.expect("mid-animation label");
+                    let (label_centre, label_size) = laid_out(&app, label);
+                    let extent = 4.0 + label_size.y;
+                    assert!(
+                        pill_centre.y > item_centre.y - extent * 0.5
+                            && pill_centre.y < item_centre.y,
+                        "{behavior:?} scale{text_scale} mid: pill {pill_centre:?} between the hidden and shown centres",
+                    );
+                    assert_close(
+                        label_centre.y,
+                        pill_centre.y + 16.0 + 4.0 + label_size.y * 0.5,
+                        0.75,
+                        "mid: label follows the pill",
+                    );
+                }
+            }
+            for _ in 0..5 {
+                tick(&mut app, Duration::from_millis(100));
+            }
+
+            let expected = move |index: usize| match behavior {
+                Md3NavigationLabelBehavior::AlwaysShow => 1.0,
+                Md3NavigationLabelBehavior::OnlyShowSelected if index == 1 => 1.0,
+                _ => 0.0,
+            };
+            check(&mut app, &expected, &format!("scale{text_scale} settled"));
+            assert!(app.world().get::<Md3NavigationState>(bar).is_some());
+        }
+    }
 }

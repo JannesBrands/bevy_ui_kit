@@ -15,8 +15,8 @@ use bevy::ui::{JustifyContent, UiTransform, Val};
 
 use bevy_ui_material::SemanticToken;
 use bevy_ui_material::components::navigation::{
-    Md3NavigationBar, Md3NavigationDestination, Md3NavigationIcon, Md3NavigationRail,
-    Md3NavigationRailGroup, Md3NavigationState,
+    Md3NavigationBar, Md3NavigationDestination, Md3NavigationIcon, Md3NavigationLabelBehavior,
+    Md3NavigationRail, Md3NavigationRailGroup, Md3NavigationState,
 };
 use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::core::layout::Md3ScrollViewport;
@@ -321,48 +321,59 @@ fn wp4_disabled_rail_uses_on_surface_bar_uses_on_surface_variant() {
     );
 }
 
-fn icon_shift_y(label_style: TypeScaleToken) -> f32 {
+/// Returns `(selected, unselected)` pill shifts of a bar with
+/// `label_style`: after selecting destination 2, item 2 is fully shown and
+/// item 0 is fully hidden.
+fn icon_shift_y(label_style: TypeScaleToken) -> (f32, f32) {
     let mut app = super::common::test_app_with_keyboard();
     let bar = spawn_ui(&mut app, |parent, theme| {
         Md3NavigationBar::new(destinations(3))
+            .label_behavior(Md3NavigationLabelBehavior::OnlyShowSelected)
             .label_style(label_style)
             .spawn(parent, theme)
     });
     app.update();
     let items = children_of(&app, bar);
     activate(&mut app, items[2]);
-    for _ in 0..3 {
+    for _ in 0..6 {
         tick(&mut app, Duration::from_millis(100));
     }
-    let icon = subtree(&app, items[2])
-        .into_iter()
-        .find(|entity| {
-            app.world()
-                .entity(*entity)
-                .get::<Md3NavigationIcon>()
-                .is_some()
-        })
-        .expect("icon");
-    let transform = app
-        .world()
-        .entity(icon)
-        .get::<UiTransform>()
-        .expect("icon shift");
-    match transform.translation.y {
-        Val::Px(y) => y,
-        other => panic!("expected px shift, got {other:?}"),
-    }
+    let shift_y = |item: Entity| {
+        let pill = super::indicator_of(&app, item).expect("indicator pill");
+        match app
+            .world()
+            .entity(pill)
+            .get::<UiTransform>()
+            .map(|transform| transform.translation.y)
+        {
+            Some(Val::Px(y)) => y,
+            other => panic!("expected px shift, got {other:?}"),
+        }
+    };
+    (shift_y(items[2]), shift_y(items[0]))
 }
 
 #[test]
-fn wp4_icon_shift_derives_from_label_token_line_height() {
-    // WP-4 (N-39): the shift is half the label token's line height
-    // (LabelMedium 16 dp vs LabelLarge 20 dp), not a hardcoded 16.
-    let medium = icon_shift_y(TypeScaleToken::LabelMedium);
-    let large = icon_shift_y(TypeScaleToken::LabelLarge);
-    assert!(medium < 0.0, "selected icon rides up, got {medium}");
+fn wp4_icon_shift_follows_the_navigation_layout_delegate() {
+    // Flutter's `_NavigationDestinationLayoutDelegate`
+    // (`navigation_bar.dart:1124-1160`) centres the icon alone at
+    // animation 0 and the icon+label group at 1. The flex group already
+    // reserves the label, so the hiding pill moves down by half the label
+    // extent: (line height + 4 dp label gap) / 2. LabelMedium is 16 dp,
+    // LabelLarge 20 dp, so 10 dp vs 12 dp.
+    for label_style in [TypeScaleToken::LabelMedium, TypeScaleToken::LabelLarge] {
+        let (selected, unselected) = icon_shift_y(label_style);
+        assert_eq!(selected, 0.0, "{label_style:?}: shown group needs no shift");
+        let expected = f32::midpoint(label_style.style().line_height_sp, 4.0);
+        assert!(
+            (unselected - expected).abs() < 0.01,
+            "{label_style:?}: hidden pill shifts down by half the label extent, got {unselected}, want {expected}"
+        );
+    }
+    let (_, medium) = icon_shift_y(TypeScaleToken::LabelMedium);
+    let (_, large) = icon_shift_y(TypeScaleToken::LabelLarge);
     assert!(
-        large < medium,
-        "larger line height shifts further up: {large} vs {medium}"
+        large > medium,
+        "larger line height shifts further down: {large} vs {medium}"
     );
 }

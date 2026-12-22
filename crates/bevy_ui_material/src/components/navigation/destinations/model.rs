@@ -103,6 +103,15 @@ pub const NAVIGATION_DRAWER_EDGE_DRAG_WIDTH_DP: f32 = 20.0;
 /// Height of a navigation or drawer item in density-independent pixels.
 pub const NAVIGATION_ITEM_HEIGHT_DP: f32 = 56.0;
 
+/// Gap between a navigation-bar destination's indicator and its label.
+///
+/// Flutter's M3 `NavigationBar` has no flex gap: the 4 dp separation is the
+/// label's default `labelPadding` top edge (`navigation_bar.dart:270-273`,
+/// `_NavigationBarDefaultsM3.labelPadding`). The crate keeps that gap on the
+/// item column, so the label extent used by the icon-shift delegate math
+/// adds it back.
+pub(super) const NAVIGATION_BAR_LABEL_GAP_DP: f32 = 4.0;
+
 /// Opacity of the M3 scrim token (`ColorScheme.scrim`, 32 %).
 ///
 /// Kept as the named token for surfaces whose barrier is the M3 scrim

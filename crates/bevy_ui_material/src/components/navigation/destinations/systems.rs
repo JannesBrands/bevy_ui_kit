@@ -17,7 +17,7 @@ use super::model::{
 };
 use super::spawn::{Md3TabVariant, spawn_scrim_commands};
 use super::tabs::Md3TabItem;
-use super::visuals::{apply_bar_icon_shift, apply_destination_pill_visual};
+use super::visuals::{apply_bar_group_shift, apply_destination_pill_visual, bar_group_shift_dp};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3KeyboardDismissed};
 use crate::core::events::{DismissReason, Md3Dismissed};
 use crate::core::interaction::Md3InteractionState;
@@ -38,8 +38,8 @@ use bevy::picking::Pickable;
 use bevy::text::TextColor;
 use bevy::time::Time;
 use bevy::ui::{
-    AlignItems, BackgroundColor, Display, FlexDirection, InteractionDisabled, JustifyContent, Node,
-    UiRect, UiTransform, Val,
+    AlignItems, BackgroundColor, ComputedNode, Display, FlexDirection, InteractionDisabled,
+    JustifyContent, Node, UiRect, UiTransform, Val,
 };
 use bevy_ui_foundation::{TickerGate, numeric::interval_progress};
 
@@ -98,7 +98,11 @@ pub(crate) fn sync_navigation_surface_state_system(
         ),
     >,
     mut labels: Query<
-        (&mut Node, Option<&mut ThemeColorAlpha>),
+        (
+            &mut Node,
+            Option<&mut ThemeColorAlpha>,
+            Option<&ComputedNode>,
+        ),
         (
             With<Md3NavigationLabel>,
             Without<Md3NavigationItem>,
@@ -391,7 +395,7 @@ pub(crate) fn sync_navigation_surface_state_system(
                         Display::None
                     };
                     for item_child in item_children.into_iter().flatten().copied() {
-                        if let Ok((mut label_node, alpha)) = labels.get_mut(item_child) {
+                        if let Ok((mut label_node, alpha, _)) = labels.get_mut(item_child) {
                             if label_node.display != label_display {
                                 label_node.display = label_display;
                             }
@@ -580,12 +584,16 @@ pub(crate) fn sync_navigation_surface_state_system(
             // value; the label value follows the behaviour (always shown,
             // always hidden, or the emphasized selection curve for
             // `onlyShowSelected`) and drives both the label fade and the
-            // icon's half-label-height shift.
+            // group shift.
             let behavior = label_behavior.copied().unwrap_or_default();
-            // WP-4 (N-39): the icon shift is half the *label token's* line
-            // height (Flutter measures the rendered label), so a bar with
-            // a `label_style` override shifts by its own token, not 16 dp.
-            let bar_label_height_dp = theme.as_deref().map_or(16.0, |theme| {
+            // Flutter's delegate measures the label box (`navigation_bar.dart
+            // :1129-1137`): the rendered label height plus its top
+            // `labelPadding`. The crate keeps the 4 dp separation on the item
+            // column, so the label extent is that gap plus the label node's
+            // laid-out height. Before the first layout (or in a layout-less
+            // host) fall back to the label token's line height, which is what
+            // the rendered text measures.
+            let token_label_height_dp = theme.as_deref().map_or(16.0, |theme| {
                 // Label scaling clamps at 1.3 (Flutter
                 // `navigation_bar.dart:31`), matching the
                 // `TextScaler::clamped_max(1.3)` on spawned labels.
@@ -619,6 +627,16 @@ pub(crate) fn sync_navigation_surface_state_system(
                         Md3NavigationLabelBehavior::AlwaysHide => 0.0,
                         Md3NavigationLabelBehavior::OnlyShowSelected => anim.label_eased(),
                     };
+                    // Flutter centres the icon alone at animation 0 and the
+                    // icon+label group at 1 (`navigation_bar.dart:1132-1138`).
+                    let label = children.get(child).ok().and_then(|item_children| {
+                        item_children
+                            .iter()
+                            .find(|item_child| labels.contains(**item_child))
+                            .copied()
+                    });
+                    let group_shift_dp =
+                        bar_group_shift_dp(label, &labels, label_value, token_label_height_dp);
                     if let Ok(item_children) = children.get(child) {
                         for &item_child in item_children {
                             if let Ok((pill_entity, mut pill_bg, mut pill_node, pill_style)) =
@@ -636,26 +654,28 @@ pub(crate) fn sync_navigation_surface_state_system(
                                     &anim,
                                     &mut commands,
                                 );
-                                if let Ok(grandchildren) = children.get(item_child) {
-                                    for &grandchild in grandchildren {
-                                        if icons.contains(grandchild) {
-                                            apply_bar_icon_shift(
-                                                grandchild,
-                                                label_value,
-                                                bar_label_height_dp,
-                                                &mut transforms,
-                                                &mut commands,
-                                            );
-                                        }
-                                    }
+                                if let Ok(grandchildren) = children.get(item_child)
+                                    && grandchildren
+                                        .iter()
+                                        .any(|grandchild| icons.contains(*grandchild))
+                                {
+                                    // The pill hosts the glyph, so the pill
+                                    // takes the shift and the glyph stays
+                                    // centred inside it (Flutter draws the
+                                    // indicator around the icon rect).
+                                    apply_bar_group_shift(
+                                        item_child,
+                                        group_shift_dp,
+                                        &mut transforms,
+                                        &mut commands,
+                                    );
                                 }
                                 continue;
                             }
                             if icons.contains(item_child) {
-                                apply_bar_icon_shift(
+                                apply_bar_group_shift(
                                     item_child,
-                                    label_value,
-                                    bar_label_height_dp,
+                                    group_shift_dp,
                                     &mut transforms,
                                     &mut commands,
                                 );
@@ -667,7 +687,7 @@ pub(crate) fn sync_navigation_surface_state_system(
                             // their content stays always visible while
                             // the pill and selection still animate.
                             if behavior == Md3NavigationLabelBehavior::OnlyShowSelected
-                                && let Ok((mut label_node, alpha)) = labels.get_mut(item_child)
+                                && let Ok((mut label_node, alpha, _)) = labels.get_mut(item_child)
                             {
                                 if label_node.display != Display::Flex {
                                     label_node.display = Display::Flex;
@@ -681,6 +701,14 @@ pub(crate) fn sync_navigation_surface_state_system(
                                         .entity(item_child)
                                         .insert(ThemeColorAlpha::new(label_value));
                                 }
+                                // The label moves with the pill so their
+                                // distance stays Flutter's icon+label block.
+                                apply_bar_group_shift(
+                                    item_child,
+                                    group_shift_dp,
+                                    &mut transforms,
+                                    &mut commands,
+                                );
                             }
                         }
                     }
