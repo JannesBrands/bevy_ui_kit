@@ -793,8 +793,24 @@ pub(super) fn sync_wheel_visuals_system(
         // paint-cache key: a font-size-only theme edit repaints the
         // label instead of leaving it parked on the old measure.
         let picker_font_size = theme.text_theme.picker.font_size * TIMER_PICKER_FONT_MAGNIFICATION;
+        // A text-theme colour edit updates each row's `base`
+        // through the font sync, but a parked wheel would fail
+        // every cache key above and stay on the old colour: bust
+        // the cache while any row's effective base diverges from
+        // its last painted base (a plain colour compare per row,
+        // still skipping the cylindrical projection).
+        let base_stale = node_access.p1().iter().any(|(_, item, ..)| {
+            item.wheel == wheel_entity
+                && item.painted_base
+                    != if item.valid {
+                        item.base
+                    } else {
+                        CupertinoColors::INACTIVE_GRAY
+                    }
+        });
         let cacheable = !matches!(target.kind, CupertinoWheelKind::DateColumn(_));
         if cacheable
+            && !base_stale
             && !loc_changed
             && layout.paint_primed
             && layout.paint_offset_items.to_bits() == rep_frac.to_bits()
@@ -907,20 +923,28 @@ pub(super) fn sync_wheel_visuals_system(
                     .as_ref()
                     .is_none_or(|(column, owner_state)| owner_state.row_is_valid(*column, index))
             });
-            if (item.opacity - opacity).abs() > f32::EPSILON || item.valid != valid {
+            // Invalid rows paint `inactiveGray` (Flutter
+            // `_themeTextStyle(isValid: false)`,
+            // `date_picker.dart:56-61`); builder-built subtrees
+            // keep host colours and only lose their slot's own
+            // accessibility node below (Flutter
+            // `ExcludeSemantics`, `date_picker.dart:904-911`).
+            let base = if valid {
+                item.base
+            } else {
+                CupertinoColors::INACTIVE_GRAY
+            };
+            // A text-theme colour edit lands in `item.base`
+            // through the font sync while the wheel is parked;
+            // repaint when the effective base diverges from the
+            // last painted one, not only on opacity/validity.
+            if (item.opacity - opacity).abs() > f32::EPSILON
+                || item.valid != valid
+                || item.painted_base != base
+            {
                 item.opacity = opacity;
                 item.valid = valid;
-                // Invalid rows paint `inactiveGray` (Flutter
-                // `_themeTextStyle(isValid: false)`,
-                // `date_picker.dart:56-61`); builder-built subtrees
-                // keep host colours and only lose their slot's own
-                // accessibility node below (Flutter
-                // `ExcludeSemantics`, `date_picker.dart:904-911`).
-                let base = if valid {
-                    item.base
-                } else {
-                    CupertinoColors::INACTIVE_GRAY
-                };
+                item.painted_base = base;
                 if let Some(text_color) = text_color.as_deref_mut() {
                     let dimmed = base.scaled_alpha(opacity);
                     text_color.0 = theme.resolved_color(&dimmed);

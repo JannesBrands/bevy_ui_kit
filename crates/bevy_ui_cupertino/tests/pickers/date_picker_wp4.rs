@@ -11,6 +11,7 @@
 )]
 
 use bevy::app::App;
+use bevy::prelude::TextColor;
 use bevy_a11y::AccessibilityNode;
 
 use bevy_ui_cupertino::components::pickers::{
@@ -20,10 +21,11 @@ use bevy_ui_cupertino::components::pickers::{
     TIMER_PICKER_FONT_MAGNIFICATION, is_leap_year,
 };
 use bevy_ui_cupertino::foundations::colors::CupertinoColors;
-use bevy_ui_cupertino::foundations::theme::CupertinoTextColor;
+use bevy_ui_cupertino::foundations::theme::{CupertinoTextColor, CupertinoThemeData};
 
-use super::common::{children_of, pickers_test_app, wheel};
+use super::common::{children_of, descendants_with, pickers_test_app, wheel};
 use super::date_picker::{date_column_wheel, spawn_date_picker};
+use super::settle;
 
 // ── WP-4: validity gate, predicate, order, meridiem ECS ────────────────
 
@@ -469,4 +471,63 @@ fn hour_minute_semantics_formats_come_from_localizations() {
         let picker_order = CupertinoDateOrder::from(order);
         assert_eq!(DatePickerDateOrder::from(picker_order), order);
     }
+}
+
+#[test]
+fn date_picker_rows_repaint_when_the_text_style_colour_changes() {
+    let mut app = pickers_test_app();
+    let picker = spawn_date_picker(
+        &mut app,
+        &CupertinoDatePicker::new(
+            CupertinoDatePickerMode::Date,
+            CupertinoDateTime::new(2024, 6, 15, 0, 0, 0),
+        ),
+    );
+    settle(&mut app);
+    let day_wheel = date_column_wheel(&app, picker, CupertinoDateColumn::Day);
+    let centred_text_colour = |app: &App| {
+        let selected = app
+            .world()
+            .entity(day_wheel)
+            .get::<bevy_ui_cupertino::components::pickers::CupertinoWheelState>()
+            .expect("day wheel state")
+            .selected_index();
+        descendants_with::<CupertinoWheelItemText>(app, picker)
+            .into_iter()
+            .find(|row| {
+                let item = app
+                    .world()
+                    .entity(*row)
+                    .get::<CupertinoWheelItemText>()
+                    .unwrap();
+                item.wheel == day_wheel && item.logical_index == Some(selected)
+            })
+            .and_then(|row| {
+                app.world()
+                    .entity(row)
+                    .get::<TextColor>()
+                    .map(|colour| colour.0)
+            })
+            .expect("centred day row text colour")
+    };
+    let before = centred_text_colour(&app);
+    assert_ne!(
+        before,
+        CupertinoColors::SYSTEM_RED.color,
+        "spawn defaults do not use the red being introduced"
+    );
+
+    app.world_mut()
+        .resource_mut::<CupertinoThemeData>()
+        .text_theme
+        .date_time_picker
+        .color = Some(CupertinoColors::SYSTEM_RED);
+    settle(&mut app);
+
+    let theme = app.world().resource::<CupertinoThemeData>().clone();
+    assert_eq!(
+        centred_text_colour(&app),
+        theme.resolved_color(&CupertinoColors::SYSTEM_RED),
+        "parked day rows repaint with the new text style colour"
+    );
 }
