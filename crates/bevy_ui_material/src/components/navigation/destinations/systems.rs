@@ -28,6 +28,7 @@ use crate::foundations::theme::{
     Md3SchemeCache, Md3Theme, ThemeBackgroundColor, ThemeColorAlpha, resolve_scheme,
 };
 use bevy::color::{Alpha, Color, Mix};
+use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
@@ -249,11 +250,15 @@ pub(crate) fn sync_navigation_surface_state_system(
                     };
                     // The 200 ms destination controller advances from its
                     // current value towards the (possibly just replaced)
-                    // selection, like `_destinationControllers[i]`.
+                    // selection, like `_destinationControllers[i]`. Advance
+                    // a copy and write back only on a difference, so a
+                    // settled destination is not marked changed each frame.
                     let anim_snapshot =
                         selection_anims.get_mut(child).ok().map(|(item, mut anim)| {
                             let selected = item.index == state.selected_index;
-                            anim.advance(dt_secs, reduced_motion, selected);
+                            let mut next = *anim;
+                            next.advance(dt_secs, reduced_motion, selected);
+                            anim.set_if_neq(next);
                             (selected, *anim)
                         });
                     let selected = anim_snapshot.map_or(selected_marker, |(selected, _)| selected);
@@ -424,7 +429,10 @@ pub(crate) fn sync_navigation_surface_state_system(
                     if let Some((_, anim)) = anim_snapshot
                         && let Ok((_, mut real_anim)) = selection_anims.get_mut(child)
                     {
-                        real_anim.pill_token_active = pill_token_active_after(&anim);
+                        let token_active = pill_token_active_after(&anim);
+                        if real_anim.pill_token_active != token_active {
+                            real_anim.pill_token_active = token_active;
+                        }
                     }
                 }
             }
@@ -523,7 +531,9 @@ pub(crate) fn sync_navigation_surface_state_system(
                 };
                 let anim_snapshot = selection_anims.get_mut(child).ok().map(|(item, mut anim)| {
                     let selected = item.index == state.selected_index;
-                    anim.advance(dt_secs, reduced_motion, selected);
+                    let mut next = *anim;
+                    next.advance(dt_secs, reduced_motion, selected);
+                    anim.set_if_neq(next);
                     (selected, *anim)
                 });
                 let Some((_, anim)) = anim_snapshot else {
@@ -558,7 +568,10 @@ pub(crate) fn sync_navigation_surface_state_system(
                     commands.entity(child).remove::<ThemeBackgroundColor>();
                 }
                 if let Ok((_, mut real_anim)) = selection_anims.get_mut(child) {
-                    real_anim.pill_token_active = pill_token_active_after(&anim);
+                    let token_active = pill_token_active_after(&anim);
+                    if real_anim.pill_token_active != token_active {
+                        real_anim.pill_token_active = token_active;
+                    }
                 }
             }
             drawer_variant.is_some_and(|variant| variant.is_modal()) && (progress > 0.0 || open)
@@ -590,7 +603,9 @@ pub(crate) fn sync_navigation_surface_state_system(
                     let anim_snapshot =
                         selection_anims.get_mut(child).ok().map(|(item, mut anim)| {
                             let selected = item.index == state.selected_index;
-                            anim.advance(dt_secs, reduced_motion, selected);
+                            let mut next = *anim;
+                            next.advance(dt_secs, reduced_motion, selected);
+                            anim.set_if_neq(next);
                             (selected, *anim)
                         });
                     let Some((_, anim)) = anim_snapshot else {
@@ -670,7 +685,10 @@ pub(crate) fn sync_navigation_surface_state_system(
                         }
                     }
                     if let Ok((_, mut real_anim)) = selection_anims.get_mut(child) {
-                        real_anim.pill_token_active = pill_token_active_after(&anim);
+                        let token_active = pill_token_active_after(&anim);
+                        if real_anim.pill_token_active != token_active {
+                            real_anim.pill_token_active = token_active;
+                        }
                     }
                 }
             }
