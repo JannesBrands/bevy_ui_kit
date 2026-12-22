@@ -1188,7 +1188,7 @@ fn paint_scrollbars(
     >,
 ) {
     // Flutter `RawScrollbar` visibility, hover thickness/color, and painting.
-    for (child_of, mut visibility, mut node, mut background, children) in &mut bars {
+    for (child_of, mut visibility, node, mut background, children) in &mut bars {
         let Ok((_, state, _, _, cursor, _, _, _, _, _, _, _)) = views.get(child_of.parent()) else {
             continue;
         };
@@ -1203,7 +1203,6 @@ fn paint_scrollbars(
         };
         let scrolled = (state.offset - visibility.last_offset).abs().max_element()
             > SCROLL_ACTIVITY_EPSILON_PX;
-        visibility.last_offset = state.offset;
 
         // The thumb carries `ScrollbarDragState` while it is dragged
         // (native widget hosts, or the foundation's own WP-9 thumb-drag
@@ -1217,23 +1216,35 @@ fn paint_scrollbars(
                     .is_ok_and(|(_, _, drag)| drag.is_some_and(|drag| drag.dragging))
             })
         });
-        visibility.dragged = dragged;
-
         // Hover means *over the painted scrollbar* (strip, plus the
         // transparent-discovery region around the thumb centre), never over
         // the viewport content in general — Flutter's `_hoverIsActive`.
         let hovered = pointer_over_scrollbar(state, &visibility, cursor, scrollable);
 
-        visibility.advance(
-            dt_secs,
-            scrolled || dragged,
-            hovered,
-            scrollable,
-            reduced_motion,
-        );
+        // The fade/hover advance rewrites its fields every call, so
+        // run it through bypass and flag the component only when a
+        // field actually moved (ARCH-FND-01): a settled bar (fade at
+        // target, idle timer capped) must not churn `Changed` on
+        // idle frames, while any real animation progress still does.
+        let before = *visibility;
+        {
+            let raw = visibility.bypass_change_detection();
+            raw.last_offset = state.offset;
+            raw.dragged = dragged;
+            raw.advance(
+                dt_secs,
+                scrolled || dragged,
+                hovered,
+                scrollable,
+                reduced_motion,
+            );
+        }
+        if *visibility != before {
+            visibility.set_changed();
+        }
 
         let thickness = visibility.thickness;
-        pin_track_geometry(&mut node, &visibility, state);
+        pin_track_geometry(node, &visibility, state);
 
         let opacity = visibility.eased_opacity();
         let track_alpha = if visibility.mode.track_visibility() {

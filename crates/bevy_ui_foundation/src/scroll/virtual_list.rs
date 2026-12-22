@@ -20,7 +20,6 @@ use super::state::ScrollViewState;
 use super::view::ScrollContentWrapper;
 use super::view::insert_root_pickable;
 use super::view::resolve_spawn_config;
-use super::virtual_common::apply_system_written_size;
 use super::virtual_common::cache_overscan_items;
 use super::virtual_common::clamped_scroll_offset;
 use super::virtual_common::main_of;
@@ -29,6 +28,7 @@ use super::virtual_common::measured_viewport_extent_px;
 use super::virtual_common::resolve_requested_offset;
 use super::virtual_common::resolved_cache_extent_px as resolve_cache_extent_px;
 use super::virtual_common::sanitized_item_extent_px;
+use super::virtual_common::system_written_size_target;
 use super::virtual_common::visible_range_with_overscan;
 use crate::core::AnyUiElement;
 use crate::core::IntoUiElement;
@@ -1377,11 +1377,14 @@ pub fn position_virtual_list_items_system(
                     node.bottom = bottom;
                 }
             }
-            apply_system_written_size(
-                &mut node.width,
-                &mut item.system_written_main_size_px,
+            if let Some(px) = system_written_size_target(
+                node.width,
+                item.system_written_main_size_px,
                 main_size_px,
-            );
+            ) {
+                node.width = Val::Px(px);
+                item.system_written_main_size_px = Some(px);
+            }
         } else {
             if node.top != main_inset {
                 node.top = main_inset;
@@ -1395,11 +1398,14 @@ pub fn position_virtual_list_items_system(
                     node.right = right;
                 }
             }
-            apply_system_written_size(
-                &mut node.height,
-                &mut item.system_written_main_size_px,
+            if let Some(px) = system_written_size_target(
+                node.height,
+                item.system_written_main_size_px,
                 main_size_px,
-            );
+            ) {
+                node.height = Val::Px(px);
+                item.system_written_main_size_px = Some(px);
+            }
         }
     }
 }
