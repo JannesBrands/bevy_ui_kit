@@ -708,6 +708,11 @@ impl Md3Tooltip {
         let constraint_max_width = state.max_width_dp.map_or(Val::Auto, Val::Px);
         let constraint_min_height = state.min_height_dp.map_or(Val::Auto, Val::Px);
         let constraint_max_height = state.max_height_dp.map_or(Val::Auto, Val::Px);
+        // The surface is an absolutely positioned child of its trigger, so a
+        // local z-index would only order it among the trigger's children. The
+        // global tooltip layer lifts it above later page siblings (controls,
+        // captions, scroll content).
+        let tooltip_z_index = GlobalZIndex(Md3ZLayer::Tooltip.z_index());
         let is_rich = state.is_rich();
         let exclude_from_semantics = state.exclude_from_semantics;
         let title = state.title().map(str::to_owned);
@@ -774,11 +779,7 @@ impl Md3Tooltip {
                         .unwrap_or_else(|| scheme.color(SemanticToken::SurfaceContainer)),
                 ),
                 ThemeElevation::new(ElevationLevel::Level2),
-                // The surface is an absolutely positioned child of its
-                // trigger, so a local z-index would only order it among the
-                // trigger's children. The global tooltip layer lifts it above
-                // later page siblings (controls, captions, scroll content).
-                GlobalZIndex(Md3ZLayer::Tooltip.z_index()),
+                tooltip_z_index,
                 // The drive system reads the surface's own picking state
                 // first (falling back to its trigger parent), so carry the
                 // component from spawn instead of relying on picking to
@@ -921,7 +922,7 @@ impl Md3Tooltip {
                 // sync's deferred insert can land after that capture has
                 // already multiplied the fill by the zero enter fade.
                 BaseBackgroundColor(plain_paint),
-                GlobalZIndex(Md3ZLayer::Tooltip.z_index()),
+                tooltip_z_index,
                 PickingInteraction::default(),
                 Visibility::Hidden,
                 UiOpacity(0.0),
