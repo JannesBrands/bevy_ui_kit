@@ -23,7 +23,7 @@ use crate::components::text_inputs::labels::{Md3BuiltInLabel, md3_builtin_label}
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
 use crate::core::assets::Md3IconId;
 use crate::core::layout::{
-    Md3Direction, Md3EdgeInsets, Md3LayoutSpec, Md3ScrollViewport, Md3SizeMode,
+    Md3Align, Md3Direction, Md3EdgeInsets, Md3LayoutSpec, Md3ScrollViewport, Md3SizeMode,
 };
 use crate::foundations::color::SemanticToken;
 use crate::foundations::elevation::{
@@ -292,6 +292,11 @@ where
             },
             overflow: clip_behavior.layout_overflow(),
             direction: Md3Direction::Column,
+            // Every section spans the dialog width like Flutter's
+            // `Column(crossAxisAlignment: stretch)` (`dialog.dart:960-983`):
+            // the actions `OverflowBar` then aligns inside the full width and
+            // the icon wrapper centres across it.
+            align: Md3Align::Stretch,
             // WP-3/M03: the surface itself is unpadded and gapless; every
             // section wrapper carries its Flutter padding instead.
             gap_dp: 0.0,

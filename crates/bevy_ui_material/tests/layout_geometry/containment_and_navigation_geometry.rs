@@ -1,26 +1,85 @@
-use super::common::{assert_close, children_of, node, spawn_tree_with_theme, test_app};
+use super::common::{
+    assert_close, children_of, current_theme, node, spawn_tree_with_theme, test_app,
+    test_app_with_ui,
+};
 
 use super::TOLERANCE;
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::ChildSpawnerCommands;
 
 use bevy::math::Vec2;
 
-use bevy::ui::{BorderColor, BorderRadius, BoxShadow, Node, Overflow, UiRect, Val};
+use bevy::ui::{
+    BorderColor, BorderRadius, BoxShadow, ComputedNode, Node, Overflow, UiGlobalTransform, UiRect,
+    Val,
+};
 
 use bevy_ui_material::components::containment::{
     CARD_CORNER_RADIUS_DP, DIALOG_BASIC_MIN_WIDTH_DP, DIALOG_CORNER_RADIUS_DP,
     LIST_ITEM_END_PADDING_DP, LIST_ITEM_START_PADDING_DP, Md3Card, Md3CardVariant, Md3Dialog,
-    Md3List, Md3ListItem, Md3ListItemIndex, Md3ListItemKind, Md3ListItemLines, Md3SideSheet,
-    ONE_LINE_HEIGHT_DP, SEGMENTED_ITEM_RADIUS_DP, SIDE_SHEET_MODAL_RADIUS_DP, THREE_LINE_HEIGHT_DP,
-    TWO_LINE_HEIGHT_DP,
+    Md3DialogAction, Md3List, Md3ListItem, Md3ListItemIndex, Md3ListItemKind, Md3ListItemLines,
+    Md3SideSheet, ONE_LINE_HEIGHT_DP, SEGMENTED_ITEM_RADIUS_DP, SIDE_SHEET_MODAL_RADIUS_DP,
+    THREE_LINE_HEIGHT_DP, TWO_LINE_HEIGHT_DP,
 };
 
 use bevy_ui_material::components::navigation::{Md3AppBar, Md3AppBarVariant};
 
 use bevy_ui_material::core::layout::{Md3LayoutSpec, Md3ScrollViewport, Md3VirtualListState};
 
-use bevy_ui_material::{ElevationLevel, ThemeContext, ThemeElevation};
+use bevy_ui_material::foundations::theme::{LayoutDirection, Md3Theme};
+use bevy_ui_material::{ElevationLevel, Md3IconId, ThemeContext, ThemeElevation};
+
+/// Spawns `spawn` under a fixed-size root in the real-layout app and runs one
+/// frame, returning `(root, widget)`. `UiPlugin` resolves `ComputedNode`
+/// sizes and `UiGlobalTransform` positions from Taffy.
+fn spawn_sized(
+    app: &mut App,
+    size: Vec2,
+    spawn: impl FnOnce(&mut ChildSpawnerCommands<'_>, &Md3Theme) -> Entity,
+) -> (Entity, Entity) {
+    let theme = current_theme(app);
+    let mut widget = Entity::PLACEHOLDER;
+    let root = {
+        let mut commands = app.world_mut().commands();
+        let root = commands
+            .spawn(Node {
+                width: Val::Px(size.x),
+                height: Val::Px(size.y),
+                ..Node::default()
+            })
+            .id();
+        commands.entity(root).with_children(|parent| {
+            widget = spawn(parent, &theme);
+        });
+        root
+    };
+    app.update();
+    (root, widget)
+}
+
+/// Computed layout size of `entity` in logical pixels.
+fn size_of(app: &App, entity: Entity) -> Vec2 {
+    app.world()
+        .get::<ComputedNode>(entity)
+        .expect("laid-out node has a ComputedNode")
+        .size()
+}
+
+/// Global centre of `entity` (Bevy's `UiGlobalTransform` translation).
+fn centre_of(app: &App, entity: Entity) -> Vec2 {
+    app.world()
+        .get::<UiGlobalTransform>(entity)
+        .expect("laid-out node has a UiGlobalTransform")
+        .translation
+}
+
+/// Horizontal edges `(left, right)` of `entity`.
+fn x_edges(app: &App, entity: Entity) -> (f32, f32) {
+    let centre = centre_of(app, entity).x;
+    let half = size_of(app, entity).x * 0.5;
+    (centre - half, centre + half)
+}
 
 /// Returns the number of materialized, index-bearing list items below `list`.
 fn materialized_items(app: &App, list: Entity) -> usize {
@@ -352,4 +411,221 @@ fn scroll_and_virtual_list_layout_invariants_hold() {
     // resolves to 0.0 and syncs back into viewport_size; content_size and
     // clamped_offset still stay bounded.
     assert_eq!(list_viewport.clamped_offset(), Vec2::new(0.0, 1_000.0));
+}
+
+/// Finds the first descendant (breadth-first, `root` included) matching
+/// `predicate`.
+fn find_in_subtree(
+    app: &App,
+    root: Entity,
+    predicate: impl Fn(&App, Entity) -> bool,
+) -> Option<Entity> {
+    let mut queue = std::collections::VecDeque::from([root]);
+    while let Some(entity) = queue.pop_front() {
+        if predicate(app, entity) {
+            return Some(entity);
+        }
+        queue.extend(children_of(app, entity));
+    }
+    None
+}
+
+/// Issue #18: the dialog surface stretches its sections to the surface
+/// width, so the actions `OverflowBar` can end-align and the icon/title can
+/// centre (Flutter's `Column(crossAxisAlignment: stretch)`,
+/// `dialog.dart:960-983`).
+#[test]
+fn dialog_sections_stretch_and_align_inside_the_surface() {
+    let mut app = test_app_with_ui();
+    let (_, dialog) = spawn_sized(&mut app, Vec2::new(900.0, 800.0), |parent, theme| {
+        Md3Dialog::new()
+            .icon(Md3IconId::Info)
+            .title("Heads up")
+            .supporting_text("Body copy")
+            .actions([Md3DialogAction::new("Cancel"), Md3DialogAction::new("OK")])
+            .spawn(parent, theme)
+    });
+    // The `OverflowBar` runtime pass runs in `PostLayout`, so its alignment
+    // lands on the next frame's layout.
+    app.update();
+
+    let dialog_width = size_of(&app, dialog).x;
+    let dialog_centre = centre_of(&app, dialog).x;
+
+    // Icon wrapper spans the surface and the glyph is centred in it.
+    let icon_wrapper = children_of(&app, dialog)[0];
+    assert_close(
+        size_of(&app, icon_wrapper).x,
+        dialog_width,
+        TOLERANCE,
+        "icon wrapper width",
+    );
+    let glyph = children_of(&app, icon_wrapper)[0];
+    assert_close(
+        centre_of(&app, glyph).x,
+        dialog_centre,
+        TOLERANCE,
+        "icon centre",
+    );
+
+    // With an icon, the title text is centred too (`TextAlign.center`).
+    let title_wrapper = children_of(&app, dialog)[1];
+    let title = children_of(&app, title_wrapper)[0];
+    assert_close(
+        centre_of(&app, title).x,
+        dialog_centre,
+        TOLERANCE,
+        "title centre",
+    );
+
+    // The actions row spans the surface, and its buttons are end-aligned.
+    let actions = find_in_subtree(&app, dialog, |app, entity| {
+        app.world()
+            .get::<bevy_ui_foundation::OverflowBarNode>(entity)
+            .is_some()
+    })
+    .expect("actions overflow bar");
+    assert_close(
+        size_of(&app, actions).x,
+        dialog_width,
+        TOLERANCE,
+        "actions row width",
+    );
+    let buttons = children_of(&app, actions);
+    assert_eq!(buttons.len(), 2);
+    let (_, dialog_right) = x_edges(&app, dialog);
+    let (_, last_right) = x_edges(&app, buttons[1]);
+    assert_close(
+        last_right,
+        dialog_right - 24.0,
+        TOLERANCE,
+        "last action right edge",
+    );
+}
+
+/// Issue #18 in RTL: the `OverflowBar` lays out `RowReverse`, so the end
+/// alignment lands on the trailing (left) edge.
+#[test]
+fn dialog_actions_end_align_mirrors_in_rtl() {
+    let mut app = test_app_with_ui();
+    app.world_mut().resource_mut::<Md3Theme>().direction = LayoutDirection::Rtl;
+    let (_, dialog) = spawn_sized(&mut app, Vec2::new(900.0, 800.0), |parent, theme| {
+        Md3Dialog::new()
+            .title("Heads up")
+            .actions([Md3DialogAction::new("Cancel"), Md3DialogAction::new("OK")])
+            .spawn(parent, theme)
+    });
+    app.update();
+    let actions = find_in_subtree(&app, dialog, |app, entity| {
+        app.world()
+            .get::<bevy_ui_foundation::OverflowBarNode>(entity)
+            .is_some()
+    })
+    .expect("actions overflow bar");
+    let buttons = children_of(&app, actions);
+    let (dialog_left, _) = x_edges(&app, dialog);
+    let min_left = buttons
+        .iter()
+        .map(|button| x_edges(&app, *button).0)
+        .fold(f32::INFINITY, f32::min);
+    assert_close(
+        min_left,
+        dialog_left + 24.0,
+        TOLERANCE,
+        "end-aligned action group in RTL",
+    );
+    // RTL lays the actions out right-to-left (`RowReverse`): the first
+    // action sits at the right of the group.
+    assert!(
+        x_edges(&app, buttons[0]).0 > x_edges(&app, buttons[1]).0,
+        "the first action is the rightmost one in RTL"
+    );
+}
+
+/// Issue #18 with overflowing actions: the `OverflowBar` flips to a column
+/// whose `End` alignment right-aligns every stacked button.
+#[test]
+fn dialog_stacked_actions_align_end() {
+    let mut app = test_app_with_ui();
+    let (_, dialog) = spawn_sized(&mut app, Vec2::new(900.0, 800.0), |parent, theme| {
+        Md3Dialog::new()
+            .max_width(280.0)
+            .actions([
+                Md3DialogAction::new("First"),
+                Md3DialogAction::new("Second"),
+                Md3DialogAction::new("Third"),
+                Md3DialogAction::new("Fourth"),
+                Md3DialogAction::new("Fifth"),
+                Md3DialogAction::new("Sixth"),
+            ])
+            .spawn(parent, theme)
+    });
+    // The overflow bar measures children after the first layout pass and
+    // lays the flipped column out on the following one.
+    app.update();
+    app.update();
+    let actions = find_in_subtree(&app, dialog, |app, entity| {
+        app.world()
+            .get::<bevy_ui_foundation::OverflowBarNode>(entity)
+            .is_some()
+    })
+    .expect("actions overflow bar");
+    assert!(
+        !app.world()
+            .get::<bevy_ui_foundation::OverflowBarNode>(actions)
+            .expect("bar")
+            .horizontal,
+        "long actions overflow into a column"
+    );
+    let buttons = children_of(&app, actions);
+    assert_eq!(buttons.len(), 6);
+    let (dialog_left, dialog_right) = x_edges(&app, dialog);
+    assert!(
+        dialog_right > dialog_left,
+        "dialog has a real laid-out width"
+    );
+    let mut previous_y = f32::NEG_INFINITY;
+    for button in &buttons {
+        let (_, right) = x_edges(&app, *button);
+        assert_close(right, dialog_right - 24.0, TOLERANCE, "action right edge");
+        let y = centre_of(&app, *button).y;
+        assert!(y > previous_y, "actions stack vertically in spawn order");
+        previous_y = y;
+    }
+}
+
+/// Issue #18 for custom content and full-screen dialogs: the host subtree
+/// and every section still span the surface width.
+#[test]
+fn dialog_custom_content_and_full_screen_stretch() {
+    let mut app = test_app_with_ui();
+    let mut custom = Entity::PLACEHOLDER;
+    let (_, dialog) = spawn_sized(&mut app, Vec2::new(900.0, 800.0), |parent, theme| {
+        Md3Dialog::new()
+            .title("Custom")
+            .spawn_with_content(parent, theme, |content, _dialog| {
+                custom = content.spawn(Node::default()).id();
+            })
+    });
+    assert_close(
+        size_of(&app, custom).x,
+        size_of(&app, dialog).x,
+        TOLERANCE,
+        "custom content width",
+    );
+
+    let mut app = test_app_with_ui();
+    let (_, full) = spawn_sized(&mut app, Vec2::new(900.0, 800.0), |parent, theme| {
+        Md3Dialog::new()
+            .full_screen()
+            .title("Page")
+            .spawn(parent, theme)
+    });
+    let title_wrapper = children_of(&app, full)[0];
+    assert_close(
+        size_of(&app, title_wrapper).x,
+        size_of(&app, full).x,
+        TOLERANCE,
+        "full-screen title wrapper width",
+    );
 }
