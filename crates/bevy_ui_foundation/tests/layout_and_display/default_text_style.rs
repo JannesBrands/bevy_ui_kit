@@ -867,6 +867,81 @@ fn selectable_text_keeps_limits_suppressed_under_ancestor_limits() {
     );
 }
 
+fn text_alpha(app: &bevy::app::App, entity: Entity) -> f32 {
+    color_of(app, entity).to_srgba().alpha
+}
+
+#[test]
+fn opacity_survives_style_sync_rewrites_for_root_and_spans() {
+    // #15: the default-style sync re-derives the authored `TextColor`; it
+    // must never overwrite the opacity-dimmed colour `propagate_opacity_system`
+    // wrote, whichever input marked the sync as changed (media query,
+    // ancestor default, base style, runtime opacity, opacity removal).
+    let mut app = test_app();
+    let (opacity_root, text) = {
+        let mut commands = app.world_mut().commands();
+        let root = Opacity::new(0.5).spawn_into(&mut commands, None);
+        let text = UiText::new("root")
+            .spans([UiTextSpan::new("span")])
+            .spawn_into(&mut commands, Some(root));
+        app.world_mut().flush();
+        (root, text)
+    };
+    let span = children_of(&app, text)[0];
+    let assert_dimmed = |app: &bevy::app::App, expected: f32, what: &str| {
+        let root_alpha = text_alpha(app, text);
+        let span_alpha = text_alpha(app, span);
+        assert!(
+            (root_alpha - expected).abs() < 1e-4,
+            "{what}: root alpha {root_alpha}, expected {expected}"
+        );
+        assert!(
+            (span_alpha - expected).abs() < 1e-4,
+            "{what}: span alpha {span_alpha}, expected {expected}"
+        );
+    };
+
+    app.update();
+    assert_dimmed(&app, 0.5, "initial opacity");
+
+    // A media-query change forces the style sync in the same frame.
+    app.world_mut().resource_mut::<MediaQueryData>().bold_text = true;
+    app.update();
+    assert_dimmed(&app, 0.5, "after media change");
+
+    // An ancestor default style change re-derives the authored colour.
+    app.world_mut()
+        .entity_mut(opacity_root)
+        .insert(UiDefaultTextStyle::new().color(Color::srgb(0.0, 1.0, 0.0)));
+    app.update();
+    assert_dimmed(&app, 0.5, "after ancestor default change");
+
+    // A runtime base-style change re-derives it again.
+    app.world_mut()
+        .entity_mut(text)
+        .get_mut::<UiTextBaseStyle>()
+        .expect("base style")
+        .color = Some(Color::srgb(0.0, 0.0, 1.0));
+    app.update();
+    assert_dimmed(&app, 0.5, "after base style change");
+
+    // A runtime opacity change dims further.
+    app.world_mut()
+        .entity_mut(opacity_root)
+        .get_mut::<UiOpacity>()
+        .expect("opacity")
+        .0 = 0.25;
+    app.update();
+    assert_dimmed(&app, 0.25, "after opacity change");
+
+    // Removing the opacity restores the authored colour.
+    app.world_mut()
+        .entity_mut(opacity_root)
+        .remove::<UiOpacity>();
+    app.update();
+    assert_dimmed(&app, 1.0, "after opacity removal");
+}
+
 #[test]
 fn pane_media_query_overrides_shadow_the_resource_for_their_subtree() {
     // ADAPT-01: Flutter merges the *nearest* `MediaQuery`'s overrides
