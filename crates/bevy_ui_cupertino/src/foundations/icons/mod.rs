@@ -35,7 +35,7 @@
 use std::collections::HashMap;
 
 use bevy::asset::Handle;
-use bevy::ecs::change_detection::{DetectChanges, Ref};
+use bevy::ecs::change_detection::{DetectChanges, Mut, Ref};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -944,7 +944,8 @@ pub fn apply_cupertino_icon_font_system(
     let changed_inputs =
         override_font.is_changed() || registry.as_ref().is_some_and(DetectChanges::is_changed);
     let target = FontSource::Handle(override_font.0.clone());
-    let apply = |icon: &CupertinoIconGlyph, font: &mut TextFont| {
+    // `Mut` keeps an equal font unmarked; `&mut TextFont` would not.
+    let apply = |icon: &CupertinoIconGlyph, font: &mut Mut<TextFont>| {
         if registry
             .as_deref()
             .is_some_and(|registry| registry.override_for(icon.0).is_some())
@@ -1014,10 +1015,10 @@ fn resolved_icon_glyph(
 fn sync_one_icon(
     entity: Entity,
     icon: CupertinoIconGlyph,
-    text: &mut Text,
-    font: &mut TextFont,
+    text: &mut Mut<Text>,
+    font: &mut Mut<TextFont>,
     label: Option<&CupertinoIconSemanticLabel>,
-    node: Option<&mut SemanticsProperties>,
+    node: Option<&mut Mut<SemanticsProperties>>,
     registry: Option<&CupertinoIconRegistry>,
     rtl: bool,
     icon_theme: Option<CupertinoIconThemeData>,
@@ -1139,7 +1140,7 @@ pub fn sync_cupertino_icons_system(
                 &mut text,
                 &mut font,
                 label,
-                node.as_deref_mut(),
+                node.as_mut(),
                 registry,
                 rtl,
                 Some(icon_theme),
@@ -1158,7 +1159,7 @@ pub fn sync_cupertino_icons_system(
                 &mut text,
                 &mut font,
                 label,
-                node.as_deref_mut(),
+                node.as_mut(),
                 registry,
                 rtl,
                 None,
