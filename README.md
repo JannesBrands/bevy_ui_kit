@@ -177,7 +177,7 @@ security tools with `cargo install --locked cargo-audit cargo-deny`:
 | Formatting | `rustfmt` (`rustfmt.toml`) | `cargo fmt --all -- --check` |
 | Lints | `clippy` (`clippy.toml`, workspace lints) | `cargo clippy --workspace --all-targets -- -D warnings` |
 | Tests | `cargo test` | `cargo test --workspace` |
-| Documentation | `rustdoc` | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps` |
+| Documentation | `rustdoc` | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features` |
 | Dependencies/licenses | `cargo-deny` (`deny.toml`) | `cargo deny --all-features check` |
 | Security advisories | `cargo-audit` (`.cargo/audit.toml`) | `cargo audit` |
 | Spelling | `typos` (`typos.toml`) | `typos` |

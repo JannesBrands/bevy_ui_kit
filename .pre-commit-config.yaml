@@ -30,7 +30,7 @@ repos:
         pass_filenames: false
       - id: cargo-doc
         name: cargo doc
-        entry: bash -c 'RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps'
+        entry: bash -c 'RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features'
         language: system
         types: [rust]
         pass_filenames: false

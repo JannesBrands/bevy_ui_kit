@@ -133,7 +133,7 @@ runs, and all of them must pass with zero warnings:
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
 cargo check -p bevy_ui_foundation --no-default-features
 cargo check -p bevy_ui_material --no-default-features
 cargo check -p bevy_ui_material --no-default-features --features bevy_ui_backend
@@ -169,7 +169,7 @@ Notes:
   test-assertion lints (`unwrap_used`, `expect_used`, `panic`, …) because a
   failing assertion there is a test failure, not a production panic.
 - Public items need doc comments (`missing_docs` is denied), and doc links
-  must resolve (`RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`).
+  must resolve (`RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features`).
 - Keep the layering intact: `bevy_ui_cupertino` and `bevy_ui_material` build on
   `bevy_ui_foundation` and never depend on each other (the gallery example
   is the only place both design systems meet).
