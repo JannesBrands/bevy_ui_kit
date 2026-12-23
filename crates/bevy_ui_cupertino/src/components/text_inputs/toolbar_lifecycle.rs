@@ -890,26 +890,19 @@ pub fn sync_text_selection_toolbar_lifecycle_system(
 )]
 mod tests {
     use super::*;
+    use crate::components::text_inputs::test_support::{assert_close, find_one};
     use crate::foundations::colors::CupertinoDynamicColor;
     use bevy::app::App;
     use bevy::asset::AssetId;
-    use bevy::camera::NormalizedRenderTarget;
     use bevy::ecs::hierarchy::Children;
     use bevy::math::Rect as MathRect;
     use bevy::picking::backend::HitData;
-    use bevy::picking::events::{Pointer, PointerDrag, PointerOut, PointerOver, PointerPress};
-    use bevy::picking::pointer::{Location, PointerButton, PointerId};
+    use bevy::picking::events::{PointerDrag, PointerOut, PointerOver, PointerPress};
+    use bevy::picking::pointer::PointerButton;
     use bevy::prelude::MinimalPlugins;
     use bevy::text::{GlyphAtlasInfo, PositionedGlyph, TextLayoutInfo};
     use bevy::ui::ComputedNode;
-
-    /// Closeness assert for the non-binary-exact Flutter decimals.
-    fn assert_close(actual: f32, expected: f32) {
-        assert!(
-            (actual - expected).abs() < 0.0001,
-            "{actual} should be within tolerance of {expected}"
-        );
-    }
+    use bevy_ui_foundation::test_support::pointer_at;
 
     // CUP-08 constants (Flutter
     // `cupertino/desktop_text_selection_toolbar.dart:19-45` and
@@ -1131,27 +1124,6 @@ mod tests {
             size: Vec2::new(110.0, 20.0),
             ..TextLayoutInfo::default()
         }
-    }
-
-    fn pointer_at(position: Vec2) -> Pointer {
-        Pointer::new(
-            PointerId::Mouse,
-            Location {
-                target: NormalizedRenderTarget::None {
-                    width: 1280,
-                    height: 720,
-                },
-                position,
-            },
-        )
-    }
-
-    fn find_one<T: Component>(app: &mut App) -> Entity {
-        let mut query = app.world_mut().query::<(Entity, &T)>();
-        query
-            .iter(app.world())
-            .next()
-            .map_or(Entity::PLACEHOLDER, |(entity, _)| entity)
     }
 
     /// Settles the 125 ms toolbar entry fade (foundation opacity

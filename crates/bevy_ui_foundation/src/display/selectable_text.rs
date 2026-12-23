@@ -1302,15 +1302,15 @@ mod tests {
     use crate::core::IntoUiElement;
     use crate::display::selection_handles::SelectionHandle;
     use crate::input::OverlayPortal;
+    use crate::test_support::pointer_at;
     use bevy::app::App;
     use bevy::asset::AssetId;
-    use bevy::camera::NormalizedRenderTarget;
     use bevy::clipboard::Clipboard;
     use bevy::ecs::entity::Entity;
     use bevy::math::{Rect, Vec2};
     use bevy::picking::backend::HitData;
-    use bevy::picking::events::{Pointer, PointerDrag, PointerPress};
-    use bevy::picking::pointer::{Location, PointerButton, PointerId};
+    use bevy::picking::events::{PointerDrag, PointerPress};
+    use bevy::picking::pointer::PointerButton;
     use bevy::prelude::{MinimalPlugins, Visibility};
     use bevy::text::{GlyphAtlasInfo, PositionedGlyph, TextLayoutInfo};
     use bevy::ui::widget::Text;
@@ -1384,23 +1384,10 @@ mod tests {
         ));
     }
 
-    fn pointer(position: Vec2) -> Pointer {
-        Pointer::new(
-            PointerId::Mouse,
-            Location {
-                target: NormalizedRenderTarget::None {
-                    width: 1280,
-                    height: 720,
-                },
-                position,
-            },
-        )
-    }
-
     fn press(app: &mut App, owner: Entity, position: Vec2, count: u8) {
         app.world_mut().trigger(PointerPress {
             entity: owner,
-            pointer: pointer(position),
+            pointer: pointer_at(position),
             button: PointerButton::Primary,
             hit: HitData::new(owner, 0.0, None, None),
             count,
@@ -1410,7 +1397,7 @@ mod tests {
     fn drag(app: &mut App, owner: Entity, position: Vec2) {
         app.world_mut().trigger(PointerDrag {
             entity: owner,
-            pointer: pointer(position),
+            pointer: pointer_at(position),
             button: PointerButton::Primary,
             distance: Vec2::ZERO,
             delta: Vec2::ZERO,

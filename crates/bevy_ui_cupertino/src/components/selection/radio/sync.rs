@@ -403,27 +403,15 @@ mod tests {
         reason = "inline tests assert on entities/components that must exist after spawn"
     )]
     use super::*;
-    use crate::foundations::CupertinoFoundationsPlugin;
+    use crate::components::selection::test_support::test_app;
     use crate::foundations::theme::CupertinoThemeData;
     use crate::{
         CupertinoRadio, CupertinoRadioChanged, CupertinoRadioGroupState, CupertinoRadioState,
-        CupertinoSelectionPlugin,
     };
     use bevy::app::App;
     use bevy::ecs::observer::On;
-    use bevy::prelude::MinimalPlugins;
     use bevy::ui::Node;
     use std::sync::{Arc, Mutex};
-
-    /// Headless app with the selection plugin (foundations + Bevy radio
-    /// group observers), mirroring the radio tests in `mod.rs`.
-    fn test_app() -> App {
-        let mut app = App::new();
-        app.add_plugins(MinimalPlugins);
-        app.add_plugins(CupertinoFoundationsPlugin);
-        app.add_plugins(CupertinoSelectionPlugin);
-        app
-    }
 
     /// Spawns a two-member group (`10`, `20`) under a fresh owner, with
     /// the `selected` / `disabled` values flagged on their member.

@@ -1455,21 +1455,9 @@ pub(super) fn step_cupertino_checkbox_system(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{CupertinoSelectionPlugin, foundations::CupertinoFoundationsPlugin};
+    use crate::components::selection::test_support::test_app;
     use bevy::app::App;
-    use bevy::prelude::MinimalPlugins;
     use bevy_a11y::AccessibilityNode;
-
-    /// Headless app; Bevy's `True`/`False` accessibility mapping is
-    /// simulated per entity in the test (the sync system is the unit
-    /// under test, not the `UiPlugin` observers that normally write it).
-    fn test_app() -> App {
-        let mut app = App::new();
-        app.add_plugins(MinimalPlugins);
-        app.add_plugins(CupertinoFoundationsPlugin);
-        app.add_plugins(CupertinoSelectionPlugin);
-        app
-    }
 
     /// Simulates Bevy's accessibility observers for the spawned value:
     /// `True` when `Checked` is present, `False` otherwise.

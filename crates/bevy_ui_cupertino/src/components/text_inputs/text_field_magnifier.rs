@@ -399,26 +399,19 @@ mod tests {
         CupertinoTextFieldValueText, CupertinoThemeData,
     };
     use super::*;
+    use crate::components::text_inputs::test_support::{assert_close, find_one};
     use bevy::app::App;
     use bevy::asset::AssetId;
-    use bevy::camera::NormalizedRenderTarget;
     use bevy::ecs::hierarchy::Children;
     use bevy::math::Rect;
-    use bevy::picking::events::{Pointer, PointerDrag, PointerDragEnd};
-    use bevy::picking::pointer::{Location, PointerButton, PointerId};
+    use bevy::picking::events::{PointerDrag, PointerDragEnd};
+    use bevy::picking::pointer::PointerButton;
     use bevy::prelude::MinimalPlugins;
     use bevy::text::{GlyphAtlasInfo, PositionedGlyph, TextLayoutInfo};
     use bevy::time::{Time, TimeUpdateStrategy, Virtual};
     use bevy::ui::{ComputedNode, UiGlobalTransform, Val2};
+    use bevy_ui_foundation::test_support::pointer_at;
     use std::time::Duration;
-
-    /// Closeness assert for the non-binary-exact Flutter decimals.
-    fn assert_close(actual: f32, expected: f32) {
-        assert!(
-            (actual - expected).abs() < 0.0001,
-            "{actual} should be within tolerance of {expected}"
-        );
-    }
 
     // CUP-17 geometry (Flutter `cupertino/magnifier.dart:44-46,249,
     // 304-317`): 80x47.5 loupe, elliptical 60x50 radius, resistance
@@ -544,14 +537,6 @@ mod tests {
         app.update();
     }
 
-    fn find_one<T: Component>(app: &mut App) -> Entity {
-        let mut query = app.world_mut().query::<(Entity, &T)>();
-        query
-            .iter(app.world())
-            .next()
-            .map_or(Entity::PLACEHOLDER, |(entity, _)| entity)
-    }
-
     /// 11 glyph centres 10 px apart on one 20 dp line.
     fn synthetic_layout() -> TextLayoutInfo {
         TextLayoutInfo {
@@ -576,19 +561,6 @@ mod tests {
             size: Vec2::new(110.0, 20.0),
             ..TextLayoutInfo::default()
         }
-    }
-
-    fn pointer_at(position: Vec2) -> Pointer {
-        Pointer::new(
-            PointerId::Mouse,
-            Location {
-                target: NormalizedRenderTarget::None {
-                    width: 1280,
-                    height: 720,
-                },
-                position,
-            },
-        )
     }
 
     /// Spawns a focused-ready field with the synthetic layout and

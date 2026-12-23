@@ -50,6 +50,8 @@ mod sliding_segmented;
 mod switch;
 mod switch_drag;
 mod switch_visuals;
+#[cfg(test)]
+mod test_support;
 mod width_sync;
 
 pub use self::checkbox::{

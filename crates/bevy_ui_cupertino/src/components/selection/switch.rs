@@ -1515,19 +1515,9 @@ mod tests {
         reason = "inline tests assert on entities/components that must exist after spawn"
     )]
     use super::*;
-    use crate::{CupertinoSelectionPlugin, foundations::CupertinoFoundationsPlugin};
+    use crate::components::selection::test_support::test_app;
     use bevy::app::App;
-    use bevy::prelude::MinimalPlugins;
     use bevy_a11y::AccessibilityNode;
-
-    /// Headless app with the selection plugin.
-    fn test_app() -> App {
-        let mut app = App::new();
-        app.add_plugins(MinimalPlugins);
-        app.add_plugins(CupertinoFoundationsPlugin);
-        app.add_plugins(CupertinoSelectionPlugin);
-        app
-    }
 
     #[test]
     fn toggle_syncs_accessibility_toggled_state() {
