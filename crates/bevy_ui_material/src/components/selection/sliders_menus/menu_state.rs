@@ -620,7 +620,9 @@ pub struct Md3MenuState {
     pub items: Vec<Md3MenuItem>,
     /// Extra gap between entries in logical pixels.
     pub gap_dp: f32,
-    /// Whether item separators are drawn.
+    /// Whether a divider is drawn after every entry except the last one.
+    ///
+    /// Applied at spawn, because a live menu does not rebuild its rows.
     pub show_dividers: bool,
     /// Index of the selected entry, if any.
     pub selected_index: Option<usize>,
