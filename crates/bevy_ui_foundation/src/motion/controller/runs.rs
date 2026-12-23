@@ -1,3 +1,10 @@
+//! Run storage and stepping for [`AnimationControllerState`].
+//!
+//! [`ControllerSimulation`] is the simulation a controller is currently
+//! evaluating. [`AnimationSimulation`] adapts the scroll layer's physics
+//! simulations so friction, gravity or spring trajectories can drive a
+//! controller.
+
 use super::super::spring::{ReducedMotionStyle, SpringScalar, SpringSimulation};
 use super::super::timed::TimedCurve;
 use super::state::{AnimationControllerState, AnimationDirection, AnimationStatus, clamp_bounded};
@@ -59,16 +66,16 @@ pub(super) enum ControllerSimulation {
 
 /// Owned adapter over the scroll layer's concrete [`Simulation`]s.
 ///
-/// The value type [`AnimationControllerState::animate_with`] /
-/// [`AnimationControllerState::animate_back_with_simulation`] accept
-/// (WP-2, ANIM-04), so a friction/gravity/spring trajectory computed
-/// for scrolling can drive a controller on the existing controller
-/// step system instead of living only under `scroll/`. The variants
-/// wrap exactly the simulation types the scroll layer already
-/// implements the [`Simulation`] trait for; use the clamping variants
-/// when the trajectory must respect explicit output limits inside
-/// the simulation itself (on top of the controller's own per-tick
-/// bound clamp).
+/// This is the value type [`AnimationControllerState::animate_with`] /
+/// [`AnimationControllerState::animate_back_with_simulation`] accept (WP-2,
+/// ANIM-04), so a friction/gravity/spring trajectory computed for scrolling
+/// can drive a controller on the existing controller step system instead of
+/// living only under `scroll/`.
+///
+/// The variants wrap exactly the simulation types the scroll layer already
+/// implements the [`Simulation`] trait for. Use the clamping variants when the
+/// trajectory must respect explicit output limits inside the simulation
+/// itself (on top of the controller's own per-tick bound clamp).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum AnimationSimulation {
     /// Fluid-drag trajectory (Flutter `FrictionSimulation`,
@@ -81,16 +88,17 @@ pub enum AnimationSimulation {
     /// `physics/gravity_simulation.dart:56-94`).
     Gravity(GravitySimulation),
     /// Analytic damped-spring trajectory (Flutter `SpringSimulation`,
-    /// `physics/spring_simulation.dart:204-396`). Unlike a fling
-    /// spring, an underdamped spring is fine here — that is exactly
-    /// what `animateWith` is for (`animation/animation_controller.dart:788-793`).
+    /// `physics/spring_simulation.dart:204-396`). Unlike a fling spring, an
+    /// underdamped spring is fine here — that is exactly what `animateWith` is
+    /// for (`animation/animation_controller.dart:788-793`).
     ///
-    /// WP-23-2/ANIM-03: this wraps the motion-layer
-    /// [`SpringSimulation`] (default tolerance `±0.001`,
-    /// `physics/tolerance.dart:20-23`), **not** the scroll layer's
-    /// `ScrollSpringSimulation` (DPR scroll tolerance `1.0`/`20.0`),
-    /// whose done-test would call a `0.0..=1.0` controller spring done
-    /// almost immediately and snap it to the end value. The scroll
+    /// WP-23-2/ANIM-03: this wraps the motion-layer [`SpringSimulation`]
+    /// (default tolerance `±0.001`, `physics/tolerance.dart:20-23`), **not**
+    /// the scroll layer's `ScrollSpringSimulation` (DPR scroll tolerance
+    /// `1.0`/`20.0`).
+    ///
+    /// The scroll spring's done-test would call a `0.0..=1.0` controller
+    /// spring done almost immediately and snap it to the end value. The scroll
     /// simulation stays scroll-internal.
     Spring(SpringSimulation),
     /// Android spline ballistic trajectory
@@ -280,27 +288,28 @@ impl Simulation for AnimationSimulation {
 }
 
 impl AnimationControllerState {
-    /// Advances the controller by `dt_secs`, reporting whether the
-    /// rendered value changed.
+    /// Advances the controller by `dt_secs`, reporting whether the rendered
+    /// value changed.
     ///
-    /// While [`Self::muted`], elapsed time accrues but the value is
-    /// frozen and no status change is reported; the accrued delta is
-    /// applied in one step after unmuting (queued transitions then
-    /// flush in order). With reduced motion the active timed
-    /// simulation follows `style` (snap, or `20×` fast in
-    /// [`ReducedMotionStyle::Scale`] mode) unless the behaviour is
-    /// [`super::state::AnimationBehavior::Preserve`], which ignores
-    /// reduced motion entirely. Repeat periods and caller-owned
-    /// external simulations are never rescaled (WP-2, ANIM-05);
-    /// fling springs take their `200×` velocity boost here at the
-    /// first step instead of snapping in Scale mode (WP-2, ANIM-06).
+    /// While [`Self::muted`], elapsed time accrues but the value is frozen and
+    /// no status change is reported. The accrued delta is applied in one step
+    /// after unmuting, and queued transitions then flush in order.
     ///
-    /// The ECS controller step system is the usual driver for
-    /// controller components, but a host may
-    /// also embed a controller inside its own state component (the
-    /// Cupertino switch's `0.0..=1.0` position controller) and step
-    /// it manually from its own system; such embedded drivers drain
-    /// the queued status transitions through
+    /// With reduced motion the active timed simulation follows `style` (snap,
+    /// or `20×` fast in [`ReducedMotionStyle::Scale`] mode) unless the
+    /// behaviour is [`super::state::AnimationBehavior::Preserve`], which
+    /// ignores reduced motion entirely.
+    ///
+    /// Repeat periods and caller-owned external simulations are never rescaled
+    /// (WP-2, ANIM-05). Fling springs take their `200×` velocity boost here at
+    /// the first step instead of snapping in Scale mode (WP-2, ANIM-06).
+    ///
+    /// The ECS controller step system is the usual driver for controller
+    /// components, but a host may also embed a controller inside its own state
+    /// component (the Cupertino switch's `0.0..=1.0` position controller) and
+    /// step it manually from its own system.
+    ///
+    /// Such embedded drivers drain the queued status transitions through
     /// [`Self::take_status_change`] themselves instead of receiving
     /// `AnimationStatusChanged` events on an entity.
     #[allow(
@@ -436,6 +445,10 @@ impl AnimationControllerState {
         self.value.total_cmp(&before) != Ordering::Equal
     }
 
+    /// Lands a finished timed run on its target and posts the terminal status.
+    ///
+    /// The status follows the run direction: `Completed` forward,
+    /// `Dismissed` reverse.
     fn finish_timed(&mut self) {
         let Some(ControllerSimulation::Timed(curve)) = self.simulation else {
             return;
@@ -450,6 +463,11 @@ impl AnimationControllerState {
         self.set_status(status);
     }
 
+    /// Lands a settled fling on the bound it flew past and posts the terminal
+    /// status.
+    ///
+    /// It also flags `pending_primitive_completed`, because a settled fling
+    /// spring reports completion like the timed primitives do (WP-2, ANIM-07).
     fn finish_flight(&mut self) {
         let Some(ControllerSimulation::Fling { .. }) = self.simulation else {
             return;
@@ -471,6 +489,13 @@ impl AnimationControllerState {
         self.pending_primitive_completed = true;
     }
 
+    /// Ends an external-simulation run and posts the terminal status.
+    ///
+    /// The status comes from the run direction, not the final position
+    /// (Flutter `_tick`, `animation/animation_controller.dart:940-944`): an
+    /// `animate_with` run completes and an `animate_back_with` run dismisses.
+    /// When `spring_settled` is set, the run also flags
+    /// `pending_primitive_completed`.
     fn finish_driven(&mut self, spring_settled: bool) {
         let Some(ControllerSimulation::Driven { .. }) = self.simulation else {
             return;
@@ -492,6 +517,11 @@ impl AnimationControllerState {
         }
     }
 
+    /// Advances a repeating run to `elapsed_secs` and updates value, direction
+    /// and status.
+    ///
+    /// A non-positive period stops the run. With a finite `count`, the run
+    /// finishes once `elapsed_secs` reaches the exit time.
     #[allow(
         clippy::too_many_arguments,
         reason = "one field per repeating-simulation parameter; a struct would only restate the enum variant"
@@ -533,6 +563,11 @@ impl AnimationControllerState {
         self.set_status(status);
     }
 
+    /// Lands a finished repeat run on its final leg's value and posts the
+    /// terminal status.
+    ///
+    /// The final leg ends at the maximum, except an even number of alternating
+    /// legs, which ends back at the minimum.
     fn finish_repeat(&mut self, min: f32, max: f32, reverse: bool, count: u32) {
         // The final leg ends at the maximum, except an even number
         // of alternating legs, which ends back at the minimum. (The

@@ -1,3 +1,6 @@
+//! Step system for fade-in images: advances the placeholder and target
+//! fades, honouring the sequential-mode delay.
+
 use crate::display::UiOpacity;
 use crate::layout::TickerGate;
 use crate::motion::animated_box::AnimatedPrimitiveCompleted;

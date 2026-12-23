@@ -1,3 +1,5 @@
+//! Animated switcher: child-switching container and its layered fade state.
+
 use super::curve::EasingCurve;
 use super::helpers::{attach_local_opacity, sanitize_duration};
 use super::timed::TimedCurve;
@@ -93,13 +95,16 @@ impl AnimatedSwitcherState {
     /// layer at opacity `0` and fades in. Returns the new layer entity.
     ///
     /// Intended to be called from a system holding both `Commands` and the
-    /// state query. The outgoing fade's duration is the reverse duration
-    /// scaled by the current child's rendered opacity (Flutter's
-    /// proportional reverse), and interrupting a fade-in reverses its
-    /// incoming curve back down instead of jumping to the outgoing curve
-    /// (see [`SwitcherChild::retrace_curve`]). An unkeyed switch clears
-    /// the current identity key; use [`Self::switch_to_keyed`] to switch
-    /// by identity instead.
+    /// state query.
+    ///
+    /// The outgoing fade's duration is the reverse duration scaled by the
+    /// current child's rendered opacity (Flutter's proportional reverse),
+    /// and interrupting a fade-in reverses its incoming curve back down
+    /// instead of jumping to the outgoing curve (see
+    /// [`SwitcherChild::retrace_curve`]).
+    ///
+    /// An unkeyed switch clears the current identity key; use
+    /// [`Self::switch_to_keyed`] to switch by identity instead.
     pub fn switch_to(&mut self, commands: &mut Commands, child: impl IntoUiElement) -> Entity {
         self.current_key = None;
         self.switch_to_inner(commands, child)
@@ -108,6 +113,7 @@ impl AnimatedSwitcherState {
     /// Switches to `child` under the identity `key` (Flutter's key-based
     /// child identity): when `key` equals the current child's key this is
     /// a no-op — no layer is spawned and nothing fades — returning `None`.
+    ///
     /// Otherwise it behaves exactly like [`Self::switch_to`] (including
     /// clearing nothing: the new key becomes current) and returns the new
     /// layer entity.
@@ -181,11 +187,14 @@ impl AnimatedSwitcherState {
 /// Both layers occupy the same cell of the host's grid container (the
 /// cross-fade pattern in `cross_fade_size.rs`), so the implicit track
 /// sizes to the largest layer and the smaller layer is centered in it
-/// by the host's `align_items`/`justify_items` — the `Stack` sizing
-/// and centering of Flutter's default `layoutBuilder`
-/// (`animated_switcher.dart:228-239`). In-flow layers (instead of the
-/// old absolute `0, 0` nodes) also contribute to the host's auto size,
-/// so a switcher in an auto-sized parent no longer collapses to zero.
+/// by the host's `align_items`/`justify_items`.
+///
+/// This is the `Stack` sizing and centering of Flutter's default
+/// `layoutBuilder` (`animated_switcher.dart:228-239`).
+///
+/// In-flow layers (instead of the old absolute `0, 0` nodes) also
+/// contribute to the host's auto size, so a switcher in an auto-sized
+/// parent no longer collapses to zero.
 fn spawn_switcher_layer(commands: &mut Commands, host: Entity, opacity: f32) -> Entity {
     let layer_style = UiStyle {
         grid_row: GridPlacement::start(1),

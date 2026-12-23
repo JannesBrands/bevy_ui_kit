@@ -4,31 +4,36 @@
 //! Flutter paints two handles at the endpoints of a live selection
 //! (`cupertino/text_selection.dart:26-55,72-180`): a 12 dp ball
 //! (radius 6, `_kSelectionHandleRadius`) with a 2 dp stem dropping
-//! from it (the stem rect starts `2 × radius − overlap` below the
-//! top, overlapping the ball by
-//! `_kSelectionHandleOverlap = 1.5`). The handle box is
-//! `12 × (lineHeight + 10.5)` ([`cupertino_selection_handle_size`],
-//! `getHandleSize`, `text_selection.dart:75-80`); the left/start
-//! handle stands unflipped with its ball above the line, the
-//! right/end handle is rotated by π so its ball hangs below the
-//! line (`buildHandle`, `text_selection.dart:137-146`). On iOS the
-//! handle kinds follow the field's direction rather than each
-//! endpoint's own box direction (`text_selection.dart:558-592`), and
-//! a collapsed selection shows no handles at all — the field hides
+//! from it. The stem rect starts `2 × radius − overlap` below the
+//! top, overlapping the ball by `_kSelectionHandleOverlap = 1.5`.
+//!
+//! The handle box is `12 × (lineHeight + 10.5)`
+//! ([`cupertino_selection_handle_size`], `getHandleSize`,
+//! `text_selection.dart:75-80`). The left/start handle stands
+//! unflipped with its ball above the line; the right/end handle is
+//! rotated by π so its ball hangs below the line (`buildHandle`,
+//! `text_selection.dart:137-146`).
+//!
+//! On iOS the handle kinds follow the field's direction rather than
+//! each endpoint's own box direction (`text_selection.dart:558-592`).
+//! A collapsed selection shows no handles at all: the field hides
 //! them unless the selection is live and was not keyboard-driven
-//! (`_shouldShowSelectionHandles`, `cupertino/text_field.dart:1198-1224`).
+//! (`_shouldShowSelectionHandles`,
+//! `cupertino/text_field.dart:1198-1224`).
 //!
 //! `bevy_ui` has no custom-painter path for the teardrop outline, so
 //! the handle is composed from plain `bevy_ui` nodes under the
 //! field's stack (the `super::text_field_stack` slot, next to the
 //! caret): a round ball node and a stem rect node carrying the
-//! theme's `selectionHandleColor`. The root carries the foundation
-//! [`SelectionHandle`] marker (shared handle identity, so the usual
-//! `is_selection_handle` guards recognise it) plus
-//! [`CupertinoTextFieldSelectionHandle`]; the drag observer moves
-//! the dragged endpoint through the pointer glyph hit-test
-//! (`super::text_field_pointer`). Positioning and visibility are
-//! owned by the caret-scroll pass
+//! theme's `selectionHandleColor`.
+//!
+//! The root carries the foundation [`SelectionHandle`] marker
+//! (shared handle identity, so the usual `is_selection_handle`
+//! guards recognise it) plus [`CupertinoTextFieldSelectionHandle`];
+//! the drag observer moves the dragged endpoint through the pointer
+//! glyph hit-test (`super::text_field_pointer`).
+//!
+//! Positioning and visibility are owned by the caret-scroll pass
 //! (`super::text_field_scroll::sync_text_field_caret_scroll_system`),
 //! which already derives endpoint glyph geometry from the value's
 //! `TextLayoutInfo`; the pure geometry below mirrors Flutter's
@@ -150,6 +155,7 @@ pub fn cupertino_selection_handle_insets(
 /// The root is an absolute node in the field's stack sized by
 /// [`cupertino_selection_handle_size`]; its ball/stem children
 /// ([`CupertinoTextFieldSelectionHandlePart`]) paint the teardrop.
+///
 /// The paint pass in `super::text_field_scroll` positions it from
 /// the selection endpoint glyphs and toggles its display with
 /// `CupertinoTextFieldState::should_show_selection_handles`;
@@ -182,8 +188,10 @@ pub struct CupertinoTextFieldSelectionHandlePart {
 /// box derives from the nominal line height at `font_size_dp`
 /// (`font × TEXT_FIELD_LINE_HEIGHT_FACTOR`); the pass re-derives it
 /// from the laid-out line height every frame, so text scaling
-/// reaches the handles. Each root also carries the foundation
-/// [`SelectionHandle`] marker and the handle-drag observer.
+/// reaches the handles.
+///
+/// Each root also carries the foundation [`SelectionHandle`] marker
+/// and the handle-drag observer.
 pub(super) fn spawn_selection_handles(
     commands: &mut Commands,
     stack: Entity,

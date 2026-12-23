@@ -92,9 +92,10 @@ use bevy_ui_foundation::numeric::fraction_or;
 /// This is *not* the seed behind the defaults: `Md3Theme::default()` and
 /// `Md3ColorScheme::default_light/dark` deliberately use the M3 baseline
 /// purple ([`BASELINE_SEED`]) so they reproduce Flutter's stock M3 scheme
-/// (`theme_data.dart:444,3380-3382`, primary `0xFF6750A4`) and
+/// (`theme_data.dart:444,3380-3382`, primary `0xFF6750A4`).
+///
 /// `Md3Theme::default().color_scheme()` equals
-/// `Md3ColorScheme::default_light()`. `with_default_seed()` (and the
+/// `Md3ColorScheme::default_light()`, and `with_default_seed()` (and the
 /// `brand_*` schemes) remain the migration path that repaints the default
 /// from the brand green.
 pub const DEFAULT_SEED: Color = Color::srgb_u8(0x38, 0x8E, 0x3C);
@@ -112,15 +113,19 @@ pub const MAX_TEXT_SCALE: f32 = 3.0;
 /// This is the sanitisation rule for *per-subtree* clamps
 /// (`ThemeTextScaleClamp` in `foundations/typography.rs`): Flutter
 /// clamps the ambient `TextScaler` per subtree (`media_query.dart`
-/// `textScaler.clamp`, `text_scaler.dart:62-134`), and a clamp's
-/// bounds, like the global factor, are a host decision rather than a
-/// hard-coded `[0.5, 3.0]` window: a finite pair with
-/// `0.0 <= min <= max` and `max > 0.0` is kept as-is, everything else
-/// (non-finite bounds, a negative minimum, or an inverted range)
-/// falls back to the [`MIN_TEXT_SCALE`]..=[`MAX_TEXT_SCALE`] default
-/// pair. Direct field writes are repaired by the same rule on every
-/// effective read. (The theme's former global `text_scale_range`
-/// field was removed in WP-10 — the global factor is unbounded.)
+/// `textScaler.clamp`, `text_scaler.dart:62-134`).
+///
+/// A clamp's bounds, like the global factor, are a host decision rather
+/// than a hard-coded `[0.5, 3.0]` window: a finite pair with
+/// `0.0 <= min <= max` and `max > 0.0` is kept as-is.
+///
+/// Everything else (non-finite bounds, a negative minimum, or an
+/// inverted range) falls back to the
+/// [`MIN_TEXT_SCALE`]..=[`MAX_TEXT_SCALE`] default pair. Direct field
+/// writes are repaired by the same rule on every effective read.
+///
+/// (The theme's former global `text_scale_range` field was removed in
+/// WP-10 — the global factor is unbounded.)
 pub(crate) const fn sanitize_text_scale_range(min: f32, max: f32) -> (f32, f32) {
     if min.is_finite() && max.is_finite() && min >= 0.0 && max >= min && max > 0.0 {
         (min, max)
@@ -320,14 +325,16 @@ impl LayoutDirection {
 ///
 /// [`Self::text_scale`] is the deprecated legacy global text-scale
 /// override: change it through [`Self::set_text_scale`] (or read it
-/// through [`Self::effective_text_scale`]); the media-query
-/// projection sync mirrors its effective value into the foundation
-/// `MediaQueryData.text_scaler` while no host media value is driven
-/// there (WP-7), and hosts should prefer driving the media query
-/// directly. The global factor is unbounded — Flutter's platform
-/// scaler knows no global ceiling, and fixed-size surfaces clamp
-/// per subtree instead (WP-10 removed the never-applied
-/// `text_scale_range` field).
+/// through [`Self::effective_text_scale`]).
+///
+/// The media-query projection sync mirrors its effective value into the
+/// foundation `MediaQueryData.text_scaler` while no host media value is
+/// driven there (WP-7), and hosts should prefer driving the media query
+/// directly.
+///
+/// The global factor is unbounded — Flutter's platform scaler knows no
+/// global ceiling, and fixed-size surfaces clamp per subtree instead
+/// (WP-10 removed the never-applied `text_scale_range` field).
 #[derive(Resource, Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct Md3Theme {
@@ -346,22 +353,28 @@ pub struct Md3Theme {
     /// Flutter selects its plain-tooltip defaults from `TargetPlatform`:
     /// desktop platforms paint `24 dp` minimum height / `8 dp` horizontal
     /// padding / `12 sp` text, mobile platforms (Android/iOS/Fuchsia) paint
-    /// `32 dp` / `16 dp` / `14 sp` (`material/tooltip.dart:426-448`). Bevy
-    /// exposes no pointer-kind/`TargetPlatform` source, so — like
+    /// `32 dp` / `16 dp` / `14 sp` (`material/tooltip.dart:426-448`).
+    ///
+    /// Bevy exposes no pointer-kind/`TargetPlatform` source, so — like
     /// [`Self::system_is_dark`] — the host owns this hint: `Some(true)` asks
     /// for the touch profile, `Some(false)` for the desktop profile, and
-    /// the default `None` keeps the desktop profile. An explicit per-tooltip
-    /// `touch_profile` always wins over this hint.
+    /// the default `None` keeps the desktop profile.
+    ///
+    /// An explicit per-tooltip `touch_profile` always wins over this hint.
     pub preferred_touch_profile: Option<bool>,
     /// Optional target-platform override (Flutter `ThemeData.platform`,
-    /// `theme_data.dart:1309-1310`): platform-split behaviour (secondary-tap
-    /// word selection, tap-outside unfocus, typography defaults) resolves
-    /// through [`Self::effective_target_platform`] so a host can run another
+    /// `theme_data.dart:1309-1310`).
+    ///
+    /// Platform-split behaviour (secondary-tap word selection, tap-outside
+    /// unfocus, typography defaults) resolves through
+    /// [`Self::effective_target_platform`] so a host can run another
     /// platform's interaction model. `None` (the default) uses the compile
-    /// target ([`Md3TargetPlatform::current`]). On `wasm32` the compile target
-    /// cannot inspect the browser OS and falls back to Android (Flutter maps
-    /// `navigator`'s OS in `foundation/_platform_web.dart:45-59`), so web hosts
-    /// should set this override from the browser OS.
+    /// target ([`Md3TargetPlatform::current`]).
+    ///
+    /// On `wasm32` the compile target cannot inspect the browser OS and
+    /// falls back to Android (Flutter maps `navigator`'s OS in
+    /// `foundation/_platform_web.dart:45-59`), so web hosts should set this
+    /// override from the browser OS.
     pub platform: Option<Md3TargetPlatform>,
     /// Colour contrast level used for scheme generation.
     pub contrast: ContrastLevel,
@@ -371,11 +384,12 @@ pub struct Md3Theme {
     ///
     /// `None` (the default) resolves through the preset enum; `Some`
     /// values are sanitised onto `-1.0..=1.0` at resolution time
-    /// (`NaN` counts as standard `0.0`). Prefer
-    /// [`Self::set_contrast_value`] / [`Self::with_contrast_value`]
-    /// over direct writes, and note that [`Self::set_contrast`]
-    /// clears this field so the enum setter stays the single writer
-    /// path back to preset behaviour.
+    /// (`NaN` counts as standard `0.0`).
+    ///
+    /// Prefer [`Self::set_contrast_value`] / [`Self::with_contrast_value`]
+    /// over direct writes, and note that [`Self::set_contrast`] clears this
+    /// field so the enum setter stays the single writer path back to preset
+    /// behaviour.
     pub contrast_value: Option<f32>,
     /// Scheme variant used to spread the seed across the palettes.
     pub variant: SchemeVariant,
@@ -389,13 +403,15 @@ pub struct Md3Theme {
     /// its colour. Overrides survive appearance, contrast, variant, and
     /// seed changes because they are applied *after* generation on every
     /// [`Self::color_scheme`] call, and they take part in the scheme cache
-    /// key so changing one regenerates the cached scheme. Prefer
-    /// [`Self::with_color_override`] / [`Self::clear_color_overrides`] over
-    /// pushing directly. The optional surface tint has no
-    /// [`SemanticToken`], so it cannot go through this list; it is
-    /// overridden theme-wide through [`Self::surface_tint`] instead
-    /// (WP-28-1/MAT-07) and follows an overridden `primary` through
-    /// its fallback while unset.
+    /// key so changing one regenerates the cached scheme.
+    ///
+    /// Prefer [`Self::with_color_override`] /
+    /// [`Self::clear_color_overrides`] over pushing directly.
+    ///
+    /// The optional surface tint has no [`SemanticToken`], so it cannot go
+    /// through this list; it is overridden theme-wide through
+    /// [`Self::surface_tint`] instead (WP-28-1/MAT-07) and follows an
+    /// overridden `primary` through its fallback while unset.
     pub color_overrides: Vec<(SemanticToken, Color)>,
     /// Theme-wide surface-tint override (Flutter's
     /// `ColorScheme.fromSeed(surfaceTint:)` named parameter,
@@ -404,8 +420,9 @@ pub struct Md3Theme {
     /// `Some` is applied by [`Self::color_scheme`] *after* the
     /// per-role overrides, so it wins over the `primary` fallback —
     /// and survives seed/appearance/contrast changes and takes part
-    /// in the scheme cache key exactly like an override. `None`
-    /// (the default) leaves the generated scheme's tint unset, so
+    /// in the scheme cache key exactly like an override.
+    ///
+    /// `None` (the default) leaves the generated scheme's tint unset, so
     /// [`Md3ColorScheme::surface_tint`] resolves to the (possibly
     /// overridden) `primary` (`color_scheme.dart:1133`). Prefer
     /// [`Self::with_surface_tint`] / [`Self::set_surface_tint`].
@@ -424,6 +441,7 @@ pub struct Md3Theme {
     /// Deprecated since WP-10: drive
     /// `bevy_ui_foundation::MediaQueryData::text_scaler` (or the
     /// legacy-sync fallback through [`Self::set_text_scale`]) instead.
+    ///
     /// The field is removed in a follow-up release once the WP-6
     /// media-query migration is complete for all hosts; per-subtree
     /// clamps (`ThemeTextScaleClamp`, `TextScaler::clamped_max`)
@@ -437,15 +455,18 @@ pub struct Md3Theme {
     pub direction: LayoutDirection,
     /// Free visual density lowering minimum sizes, vertical padding, and
     /// the padded tap target (Flutter `VisualDensity`,
-    /// `theme_data.dart:3183-3236`). [`Md3Theme::default`] takes the
-    /// platform-adaptive value ([`Md3VisualDensity::ADAPTIVE_PLATFORM_DENSITY`]:
-    /// compact on desktop, standard elsewhere, like Flutter's `ThemeData`
+    /// `theme_data.dart:3183-3236`).
+    ///
+    /// [`Md3Theme::default`] takes the platform-adaptive value
+    /// ([`Md3VisualDensity::ADAPTIVE_PLATFORM_DENSITY`]: compact on
+    /// desktop, standard elsewhere, like Flutter's `ThemeData`
     /// constructor). Direct-`Node` builders stamp an
     /// `Md3ThemeGeometryBinding` at spawn, so a later density edit
     /// re-derives their minima/padding/footprint at runtime (WP-27-1).
     pub visual_density: Md3VisualDensity,
     /// Theme-wide minimum tap-target policy (Flutter
-    /// `ThemeData.materialTapTargetSize`, `theme_data.dart:403-410`):
+    /// `ThemeData.materialTapTargetSize`, `theme_data.dart:403-410`).
+    ///
     /// [`Md3MaterialTapTargetSize::Padded`] enforces the density-adjusted
     /// 48 dp minimum, [`Md3MaterialTapTargetSize::ShrinkWrap`] imposes no
     /// minimum. [`Md3Theme::default`] takes the platform default
@@ -479,41 +500,46 @@ pub struct Md3Theme {
     /// nearest scope > transitional theme > this field >
     /// [`Md3SplashFactory::DEFAULT`], mirroring
     /// `widget.splashFactory ?? Theme.splashFactory`,
-    /// `ink_well.dart:598,1115`). `None` (the default) keeps the
-    /// platform default. Blends discretely in
-    /// [`Md3Theme::lerp`] (`theme_data.dart:1960`). Prefer
+    /// `ink_well.dart:598,1115`).
+    ///
+    /// `None` (the default) keeps the platform default. Blends discretely
+    /// in [`Md3Theme::lerp`] (`theme_data.dart:1960`). Prefer
     /// [`Self::with_splash_factory`] / [`Self::set_splash_factory`]
     /// or read the resolution through
     /// [`Self::effective_splash_factory`].
     pub splash_factory: Option<Md3SplashFactory>,
-    /// Theme-wide text theme (`ThemeData.textTheme`, WP-7/F08):
-    /// per-slot host patches merged field-wise over Flutter's default
-    /// localized theme by the typography sync (so unset slots keep
-    /// the default family / `black`/`white` slot colours and token
-    /// metrics). `None` (the default) means no host patches.
+    /// Theme-wide text theme (`ThemeData.textTheme`, WP-7/F08).
+    ///
+    /// Per-slot host patches are merged field-wise over Flutter's default
+    /// localized theme by the typography sync (so unset slots keep the
+    /// default family / `black`/`white` slot colours and token metrics).
+    /// `None` (the default) means no host patches.
     pub text_theme: Option<crate::foundations::text_theme::Md3TextTheme>,
-    /// Primary text theme (`ThemeData.primaryTextTheme`, WP-7/F08):
-    /// a separate theme navigation surfaces (`AppBar`) read through
-    /// [`Self::effective_primary_text_theme`]; the typography sync
-    /// never falls back to it (WP-28-1/MAT-04) — Flutter always
-    /// merges a default under both text themes separately
-    /// (`theme_data.dart:508-525`), selected there by the primary
-    /// colour's estimated brightness (WP-29-1/MAT-04).
+    /// Primary text theme (`ThemeData.primaryTextTheme`, WP-7/F08).
+    ///
+    /// A separate theme navigation surfaces (`AppBar`) read through
+    /// [`Self::effective_primary_text_theme`]; the typography sync never
+    /// falls back to it (WP-28-1/MAT-04) — Flutter always merges a default
+    /// under both text themes separately (`theme_data.dart:508-525`),
+    /// selected there by the primary colour's estimated brightness
+    /// (WP-29-1/MAT-04).
     pub primary_text_theme: Option<crate::foundations::text_theme::Md3TextTheme>,
     /// Typography aggregate (`ThemeData.typography`,
-    /// `theme_data.dart:505-507`, WP-28-1/MAT-04 + WP-29-1/MAT-04):
-    /// when set, the typography sync resolves tokens through the
+    /// `theme_data.dart:505-507`, WP-28-1/MAT-04 + WP-29-1/MAT-04).
+    ///
+    /// When set, the typography sync resolves tokens through the
     /// *localized* aggregate — geometry theme for the locale's script
     /// category below the brightness colour theme below
     /// [`Self::text_theme`] (Flutter `Theme.of` + `ThemeData.localize`,
-    /// `theme.dart:152`). `None` (the default) synthesizes Flutter's
-    /// default aggregate
+    /// `theme.dart:152`).
+    ///
+    /// `None` (the default) synthesizes Flutter's default aggregate
     /// `Typography.material2021(platform: current, colorScheme:
-    /// effective scheme)` at resolution time (so it tracks the
-    /// effective appearance, seed, and colour overrides) and merges
-    /// it below the host [`Self::text_theme`] /
-    /// [`Self::primary_text_theme`] layers. Prefer
-    /// [`Self::with_typography`] / [`Self::set_typography`], e.g.
+    /// effective scheme)` at resolution time (so it tracks the effective
+    /// appearance, seed, and colour overrides) and merges it below the
+    /// host [`Self::text_theme`] / [`Self::primary_text_theme`] layers.
+    ///
+    /// Prefer [`Self::with_typography`] / [`Self::set_typography`], e.g.
     /// `Md3Typography::material_2021_for(platform, Some(&scheme))`.
     pub typography: Option<crate::foundations::text_theme::Md3Typography>,
     /// Theme-wide primary font family name (`ThemeData.fontFamily`,
@@ -526,10 +552,12 @@ pub struct Md3Theme {
     /// the primary family; missing names are skipped (WP-7/F09).
     pub font_family_fallback: Vec<String>,
     /// Locale used for date formatting and calendar week start, such as
-    /// `"en-US"` or `"de-DE"`. Date pickers re-read it per frame and
-    /// rewrite their picker state when it changes (the frame sync in
-    /// `date_visuals`), and the text-field semantics counter resolves
-    /// against it in the visual sync — no respawn needed (WP-27-1).
+    /// `"en-US"` or `"de-DE"`.
+    ///
+    /// Date pickers re-read it per frame and rewrite their picker state
+    /// when it changes (the frame sync in `date_visuals`), and the
+    /// text-field semantics counter resolves against it in the visual sync
+    /// — no respawn needed (WP-27-1).
     pub locale: Locale,
     // Component themes (WP-24-5/MAT-01, Flutter `ThemeData` fields
     // `theme_data.dart:1005-1457`): each builder reads its field at
@@ -581,9 +609,11 @@ pub struct Md3Theme {
     pub icon_theme: Option<Md3IconThemeData>,
     /// Input-decoration theme (`ThemeData.inputDecorationTheme`,
     /// complete since WP-27-1; see
-    /// [`Md3InputDecorationThemeData`]). The canonical field: where
-    /// both this and [`Self::input_border_theme`] are set, this field
-    /// wins per field (see [`Self::effective_input_decoration_theme`]).
+    /// [`Md3InputDecorationThemeData`]).
+    ///
+    /// The canonical field: where both this and
+    /// [`Self::input_border_theme`] are set, this field wins per field
+    /// (see [`Self::effective_input_decoration_theme`]).
     pub input_decoration_theme: Option<Md3InputDecorationThemeData>,
     /// Legacy WP-24-5 subset slot (`ThemeData.inputDecorationTheme`
     /// border/fill/shape subset), merged *under*
@@ -785,11 +815,12 @@ impl Md3Theme {
         self.resolved().is_dark()
     }
 
-    /// Returns the effective input-decoration theme (WP-27-1): the
-    /// canonical [`Self::input_decoration_theme`] filled per field
+    /// Returns the effective input-decoration theme (WP-27-1).
+    ///
+    /// The canonical [`Self::input_decoration_theme`] filled per field
     /// from the legacy [`Self::input_border_theme`] subset slot, or
-    /// whichever slot is set alone. `None` when neither is set (the
-    /// M3 input defaults then govern).
+    /// whichever slot is set alone. `None` when neither is set (the M3
+    /// input defaults then govern).
     #[must_use]
     pub fn effective_input_decoration_theme(&self) -> Option<Md3InputDecorationThemeData> {
         match (&self.input_decoration_theme, &self.input_border_theme) {
@@ -847,10 +878,11 @@ impl Md3Theme {
     /// [`Self::color_overrides`] are applied after seed generation, so they
     /// survive appearance, contrast, variant, and seed changes, and an
     /// overridden primary also moves the surface-tint fallback
-    /// (`Md3ColorScheme::surface_tint`). [`Self::surface_tint`] applies
-    /// after the overrides (WP-28-1/MAT-07): when set it wins over the
-    /// fallback; when `None` the tint follows the (possibly
-    /// overridden) primary, exactly like Flutter's
+    /// (`Md3ColorScheme::surface_tint`).
+    ///
+    /// [`Self::surface_tint`] applies after the overrides (WP-28-1/MAT-07):
+    /// when set it wins over the fallback; when `None` the tint follows the
+    /// (possibly overridden) primary, exactly like Flutter's
     /// `surfaceTint ?? primary` getter (`color_scheme.dart:1133`).
     ///
     /// The result is a plain value type. Callers that reuse it across frames
@@ -1039,8 +1071,9 @@ impl Md3Theme {
     ///
     /// No range clamp is applied: the global factor is unbounded
     /// (WP-10 removed the never-applied `text_scale_range` field and
-    /// its accessors; clamp per subtree instead). This also repairs
-    /// a value assigned directly to the deprecated
+    /// its accessors; clamp per subtree instead).
+    ///
+    /// This also repairs a value assigned directly to the deprecated
     /// [`Self::text_scale`] field.
     #[must_use]
     #[allow(
@@ -1061,8 +1094,9 @@ impl Md3Theme {
 
     /// Returns the effective text scale additionally capped at `max`
     /// (md-inputs WP-13/X4): per-control Flutter clamps (date 1.3,
-    /// time 1.1/1.3 by mode) compose on top of the theme range. A
-    /// non-finite or non-positive `max` leaves the effective scale
+    /// time 1.1/1.3 by mode) compose on top of the theme range.
+    ///
+    /// A non-finite or non-positive `max` leaves the effective scale
     /// untouched.
     #[must_use]
     pub const fn clamped_text_scale(&self, max: f32) -> f32 {
@@ -1159,11 +1193,13 @@ impl ThemeContext {
     ///
     /// The base [`SemanticToken::Surface`] and
     /// [`SemanticToken::SurfaceContainerLowest`] roles escalate to at least the
-    /// context's container tier. Container roles from
-    /// [`SemanticToken::SurfaceContainerLow`] upwards are already deliberate
-    /// surface choices — the Material defaults select them per component — so
-    /// they resolve unchanged instead of being raised a second time. Every
-    /// non-surface role also resolves unchanged.
+    /// context's container tier.
+    ///
+    /// Container roles from [`SemanticToken::SurfaceContainerLow`] upwards
+    /// are already deliberate surface choices — the Material defaults
+    /// select them per component — so they resolve unchanged instead of
+    /// being raised a second time. Every non-surface role also resolves
+    /// unchanged.
     #[must_use]
     pub const fn resolve(self, scheme: Md3ColorScheme, token: SemanticToken) -> Color {
         let Some(rank) = surface_tier_rank(token) else {
@@ -1231,8 +1267,9 @@ impl ThemeBackgroundColor {
     /// this path (WP-21-1/D1): an outlined card's `surface`
     /// (`card.dart:383`, `_OutlinedCardDefaultsM3.color`) and a full-screen
     /// dialog's `surface` (`dialog.dart:1947`,
-    /// `_DialogFullscreenDefaultsM3.backgroundColor`) paint that exact role,
-    /// while a plain binding on the same entity would be escalated by the
+    /// `_DialogFullscreenDefaultsM3.backgroundColor`) paint that exact role.
+    ///
+    /// A plain binding on the same entity would be escalated by the
     /// entity's own [`ThemeContext::Card`]/[`ThemeContext::Dialog`] to
     /// `surfaceContainerHigh`/`surfaceContainerHighest`. Generic subtree
     /// bindings keep the escalating [`Self::new`] path.
@@ -1300,10 +1337,12 @@ impl ThemeTextColor {
 /// The colour sync writes this binding into the entity's [`TextColor`]
 /// (the one generic colour component `bevy_ui` text/icon nodes carry)
 /// whenever the entity also has a `TextColor` to write; a
-/// [`ThemeTextColor`] binding on the same entity takes precedence. Icon
-/// entities without a `TextColor` stay untouched — their widgets keep
-/// resolving this marker themselves (honouring a [`ThemeColorAlpha`]
-/// via [`ThemeColorAlpha::apply`] where they bind one).
+/// [`ThemeTextColor`] binding on the same entity takes precedence.
+///
+/// Icon entities without a `TextColor` stay untouched — their widgets
+/// keep resolving this marker themselves (honouring a
+/// [`ThemeColorAlpha`] via [`ThemeColorAlpha::apply`] where they bind
+/// one).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[non_exhaustive]
@@ -1319,12 +1358,13 @@ impl ThemeIconColor {
 
 /// Optional alpha multiplier applied on top of a theme colour binding.
 ///
-/// A binding without this component resolves to the opaque scheme colour. With
-/// it, [`sync_theme_colors_system`] multiplies the resolved colour's alpha by
-/// [`Self::0`], so disabled widgets can stay bound to
+/// A binding without this component resolves to the opaque scheme colour.
+///
+/// With it, [`sync_theme_colors_system`] multiplies the resolved colour's
+/// alpha by [`Self::0`], so disabled widgets can stay bound to
 /// [`SemanticToken::OnSurface`] at Material's `0.12`/`0.38` opacities and
-/// survive runtime light/dark, contrast, seed, or variant switches instead of
-/// baking a stale colour at spawn time.
+/// survive runtime light/dark, contrast, seed, or variant switches instead
+/// of baking a stale colour at spawn time.
 ///
 /// The `ThemeBackgroundColor::with_alpha` (and the matching `with_alpha`
 /// builders on the other bindings) construct the pair, which is a `Bundle`:
@@ -1488,8 +1528,10 @@ fn expected_theme_color(
 /// its whole subtree, not just the moved entity itself.
 ///
 /// The ancestor walk only runs while `moved` is non-empty — idle
-/// frames never pay for it — and stays bounded by
-/// [`MAX_THEME_CONTEXT_DEPTH`] like the context walk.
+/// frames never pay for it.
+///
+/// It stays bounded by [`MAX_THEME_CONTEXT_DEPTH`] like the context
+/// walk.
 fn subtree_moved(entity: Entity, moved: &HashSet<Entity>, parents: &Query<&ChildOf>) -> bool {
     ancestor_in_entity_set(entity, moved, parents)
 }
@@ -1555,38 +1597,49 @@ pub struct ThemeTextColorAnimated;
 
 /// Re-resolves every themed background, border, and text colour.
 ///
-/// All three binding kinds resolve through the nearest [`ThemeContext`], so
-/// surface tokens escalate consistently inside cards, dialogs, sheets,
-/// menus, and HUDs regardless of which component carries the binding. The
-/// one exception is a background binding marked [`ThemeColorExact`], which
-/// resolves its token exactly (WP-21-1/D1 final component surfaces).
+/// All three binding kinds resolve through the nearest [`ThemeContext`],
+/// so surface tokens escalate consistently inside cards, dialogs, sheets,
+/// menus, and HUDs regardless of which component carries the binding.
+///
+/// The one exception is a background binding marked [`ThemeColorExact`],
+/// which resolves its token exactly (WP-21-1/D1 final component surfaces).
 ///
 /// The scheme itself resolves per entity (Flutter `Theme.of`): the
 /// nearest [`ThemeScope`] wins for its subtree, then a published
 /// transitional theme, then the global resource (through a published
-/// transitional scheme when present). Scope edits and reparenting
-/// across a scope re-resolve the affected subtree in the same frame;
-/// entities outside every scope are unaffected.
+/// transitional scheme when present).
+///
+/// Scope edits and reparenting across a scope re-resolve the affected
+/// subtree in the same frame; entities outside every scope are
+/// unaffected.
 ///
 /// The system is idempotent and change-gated: a binding is only re-resolved
 /// when the theme changed, a theme transition published or cleared a
 /// blended scheme, the entity (or an ancestor) was reparented, the binding
-/// or its alpha changed, or the painted colour was written externally (the
-/// palette-transition runtime relies on that last path, and it runs after
-/// this system in the core chain). A value is written only when it differs
-/// from the expected colour, so a runtime light/dark, contrast, or seed
-/// switch updates the whole scene in one frame while idle frames stay
-/// write-free and never re-walk ancestor chains. Reparenting is detected
-/// through `Changed<ChildOf>` plus removed `ChildOf` links: moving a
-/// bound entity — or any ancestor of one — into a different
-/// `ThemeContext` re-resolves the affected subtree in the same frame,
-/// with the ancestor walk running only for entities under a moved root.
+/// or its alpha changed, or the painted colour was written externally.
+///
+/// The palette-transition runtime relies on that last path, and it runs
+/// after this system in the core chain.
+///
+/// A value is written only when it differs from the expected colour, so a
+/// runtime light/dark, contrast, or seed switch updates the whole scene in
+/// one frame while idle frames stay write-free and never re-walk ancestor
+/// chains.
+///
+/// Reparenting is detected through `Changed<ChildOf>` plus removed
+/// `ChildOf` links: moving a bound entity — or any ancestor of one —
+/// into a different `ThemeContext` re-resolves the affected subtree in
+/// the same frame.
+///
+/// The ancestor walk runs only for entities under a moved root.
 ///
 /// Text and icon bindings share the `TextColor` write path: an entity
 /// with a [`ThemeTextColor`] resolves that token, an entity with only a
 /// [`ThemeIconColor`] resolves the icon token into its `TextColor`, and
-/// the text binding wins when both are present. Icon entities without a
-/// `TextColor` are not matched and stay untouched.
+/// the text binding wins when both are present.
+///
+/// Icon entities without a `TextColor` are not matched and stay
+/// untouched.
 ///
 /// An optional [`ThemeColorAlpha`] on the same entity multiplies the resolved
 /// colour's alpha, which keeps disabled `0.12`/`0.38` bindings reactive across

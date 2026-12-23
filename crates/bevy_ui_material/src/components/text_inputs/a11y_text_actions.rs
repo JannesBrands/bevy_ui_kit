@@ -1,49 +1,54 @@
 //! Assistive-technology text actions for MD3 text fields and search
 //! bars (found-text-input WP-9/T28).
 //!
-//! [`handle_md3_text_action_requests`] reads the same Bevy
-//! `ActionRequest` stream as the foundation dispatch
-//! (`bevy_ui_foundation::a11y`) — which cannot import this crate's
-//! states and therefore drops these actions — and applies the two
-//! textual AccessKit actions to the target's
+//! [`handle_md3_text_action_requests`] reads the same Bevy `ActionRequest`
+//! stream as the foundation dispatch (`bevy_ui_foundation::a11y`), which
+//! cannot import this crate's states and therefore drops these actions.
+//!
+//! It applies the two textual AccessKit actions to the target's
 //! [`Md3TextFieldState`]/[`Md3SearchState`], mirroring Flutter's
 //! `RenderEditable` semantics configuration
 //! (`rendering/editable.dart:1380-1386`):
 //!
 //! * `SetTextSelection` — Flutter's `onSetSelection`
-//!   (`editable.dart:1533-1535`): anchor/focus grapheme indices into
-//!   the published `character_lengths`, clamped by the state
-//!   setters, through the central selection policy
-//!   ([`Md3TextFieldState::can_select`]: a read-only obscured field
-//!   refuses interactive selection, WP-3/T24). Positions naming a
-//!   foreign node are dropped, as multi-run selections have no
-//!   single-field meaning here.
-//! * `ReplaceSelectedText` — delete the selection (empty payload)
-//!   or insert the payload over it through the field's normal
-//!   user-insert pipeline (smart punctuation, capitalization,
-//!   formatters, grapheme limit), so a screen-reader edit is
-//!   indistinguishable from typing or pasting. Refused while edits
-//!   are blocked ([`Md3TextFieldState::selection_policy`]'s
-//!   `can_paste`: read-only or disabled; obscured fields may be
-//!   edited, like password typing).
+//!   (`editable.dart:1533-1535`): anchor/focus grapheme indices into the
+//!   published `character_lengths`, clamped by the state setters, through the
+//!   central selection policy.
+//!
+//!   A read-only obscured field refuses interactive selection
+//!   ([`Md3TextFieldState::can_select`], WP-3/T24). Positions naming a
+//!   foreign node are dropped, as multi-run selections have no single-field
+//!   meaning here.
+//! * `ReplaceSelectedText` — delete the selection (empty payload) or insert
+//!   the payload over it through the field's normal user-insert pipeline
+//!   (smart punctuation, capitalization, formatters, grapheme limit), so a
+//!   screen-reader edit is indistinguishable from typing or pasting.
+//!
+//!   Edits are refused while blocked
+//!   ([`Md3TextFieldState::selection_policy`]'s `can_paste`: read-only or
+//!   disabled; obscured fields may be edited, like password typing).
 //! * `SetValue` with a textual payload — Flutter's `onSetText`
-//!   (`editable.dart:1403-1411`): replace the whole value through
-//!   the same insert pipeline (select-all + insert/delete) with the
-//!   caret collapsed at the end; a numeric payload is dropped.
+//!   (`editable.dart:1403-1411`): replace the whole value through the same
+//!   insert pipeline (select-all + insert/delete) with the caret collapsed at
+//!   the end; a numeric payload is dropped.
 //!
 //! Applied edits emit the usual [`Md3TextChanged`] event and feed the
 //! host `Time` clock into the state's `*_at` methods (WP-28-1/TXT-07),
 //! sharing the anchored 500 ms undo throttle with keyboard/IME edits.
+//!
 //! The system runs in `Update` before the native-buffer push
 //! (`sync_native_text_input_system`), so with the native
 //! `TextInputPlugin` pipeline installed the controller write reaches
 //! `EditableText` in the same frame exactly like a programmatic
-//! `set_value` — Bevy's widgets handle no text actions themselves,
-//! so this handler is the only a11y text-action path in either mode.
-//! Requests for despawned entities, entities carrying neither MD3
-//! text state, and missing/mistyped payloads are dropped silently
-//! (the AccessKit contract). AccessKit 0.24 carries no
-//! cursor-by-word/character actions (Flutter's
+//! `set_value`.
+//!
+//! Bevy's widgets handle no text actions themselves, so this handler is
+//! the only a11y text-action path in either mode. Requests for despawned
+//! entities, entities carrying neither MD3 text state, and
+//! missing/mistyped payloads are dropped silently (the AccessKit
+//! contract).
+//!
+//! AccessKit 0.24 carries no cursor-by-word/character actions (Flutter's
 //! `onMoveCursorByWord`/`onMoveCursorByCharacter`,
 //! `editable.dart:1388-1399`), so nothing is mapped for them.
 

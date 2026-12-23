@@ -39,13 +39,16 @@ pub enum UiClipBehavior {
 
 /// Rounded-rectangle clip container mirroring Flutter's `ClipRRect`.
 ///
-/// Bevy's UI scissor is axis-aligned, so children are cut at the rectangular
-/// bounds, not along the rounded corners. Setting a
-/// [`backdrop_color`](Self::backdrop_color) (the solid colour behind this
-/// node) spawns corner-cutout occluder quads that paint that colour outside
-/// the rounded corners, reproducing Flutter's corner cut for content that
-/// bleeds to the corners. Without a backdrop colour the node keeps the
-/// rectangular scissor behaviour (its own background still rounds).
+/// Bevy's UI scissor is axis-aligned, so children are cut at the
+/// rectangular bounds, not along the rounded corners.
+///
+/// Setting a [`backdrop_color`](Self::backdrop_color) (the solid
+/// colour behind this node) spawns corner-cutout occluder quads that
+/// paint that colour outside the rounded corners. That reproduces
+/// Flutter's corner cut for content that bleeds to the corners.
+///
+/// Without a backdrop colour the node keeps the rectangular scissor
+/// behaviour (its own background still rounds).
 pub struct ClipRRect {
     /// Corner radius in logical pixels.
     pub radius_px: f32,
@@ -304,10 +307,11 @@ pub const CLIP_CORNER_WGSL: &str = include_str!("../clip_corner.wgsl");
 /// Per-app handle of the registered corner-cutout shader.
 ///
 /// [`register_clip_corner_shader`] stores the handle it added to the
-/// current app's `Assets<Shader>` here so a second registration in the
-/// same app reuses the existing asset instead of adding a duplicate,
-/// while a different app (which has no such resource yet) always gets
-/// its own fresh shader instance.
+/// current app's `Assets<Shader>` here.
+///
+/// A second registration in the same app then reuses the existing
+/// asset instead of adding a duplicate. A different app (which has
+/// no such resource yet) always gets its own fresh shader instance.
 ///
 /// `pub(crate)` because the `display` module's re-export list is owned
 /// by a separate change; widen it there when that list is next touched.
@@ -322,13 +326,16 @@ pub(crate) struct ClipCornerShaderHandle(pub Option<Handle<Shader>>);
 ///
 /// Bevy's `UiMaterial` trait offers no per-world shader hook (the
 /// associated function receives no `World`), so the handle necessarily
-/// lives in static storage. Unlike the previous `OnceLock`,
-/// registration *replaces* it: a second `App` in the same process (the
-/// test-suite pattern) registers its own shader instance and becomes
-/// the active handle instead of silently referencing the first app's
-/// stale assets. Concurrent live apps still share the most recently
-/// registered handle — an inherent limitation of the trait API,
-/// documented here rather than hidden.
+/// lives in static storage.
+///
+/// Unlike the previous `OnceLock`, registration *replaces* it. A
+/// second `App` in the same process (the test-suite pattern) registers
+/// its own shader instance and becomes the active handle instead of
+/// silently referencing the first app's stale assets.
+///
+/// Concurrent live apps still share the most recently registered
+/// handle — an inherent limitation of the trait API, documented here
+/// rather than hidden.
 static CLIP_CORNER_SHADER: Mutex<Option<Handle<Shader>>> = Mutex::new(None);
 
 /// Uniform block consumed by the corner-cutout shader.
@@ -358,15 +365,20 @@ impl UiMaterial for ClipCornerMaterial {
 /// Registers the embedded corner-cutout shader in this app's
 /// `Assets<Shader>` and remembers its handle.
 ///
-/// Every app gets its own shader instance: the first registration in an
-/// app adds the asset to *that* app's storage (so a second `App` in the
-/// same process never inherits a stale handle from the first) and
-/// records it in the per-app `ClipCornerShaderHandle` resource; repeat
-/// registrations in the same app reuse the recorded handle while it
-/// still resolves in that app's storage instead of adding a duplicate.
-/// Returns `false`
-/// only when the app has no shader asset storage (headless
-/// `MinimalPlugins` runs without a renderer keep the rectangular clip).
+/// Every app gets its own shader instance.
+///
+/// The first registration in an app adds the asset to *that* app's
+/// storage (so a second `App` in the same process never inherits a
+/// stale handle from the first) and records it in the per-app
+/// `ClipCornerShaderHandle` resource.
+///
+/// Repeat registrations in the same app reuse the recorded handle
+/// while it still resolves in that app's storage instead of adding a
+/// duplicate.
+///
+/// Returns `false` only when the app has no shader asset storage.
+/// Headless `MinimalPlugins` runs without a renderer keep the
+/// rectangular clip.
 #[must_use]
 pub fn register_clip_corner_shader(app: &mut App) -> bool {
     if let Some(handle) = app
@@ -457,13 +469,17 @@ fn resolve_clip_material(
 /// Attaches [`ClipCornerMaterial`] nodes to [`ClipCornerOccluder`]
 /// quads spawned by [`ClipRRect`].
 ///
-/// Material assets are deduplicated by their exact uniforms: identical
-/// occluders (across corners and clips, and across frames) share one asset
-/// instead of adding a new one per occluder change, and cache entries for
-/// uniform combinations no longer desired by any occluder are pruned so
-/// their strong handles drop and asset tracking can free the asset. Inert
-/// without `Assets<ClipCornerMaterial>` (the `UiMaterialPlugin` registers it
-/// when a renderer is present).
+/// Material assets are deduplicated by their exact uniforms.
+///
+/// Identical occluders (across corners and clips, and across frames)
+/// share one asset instead of adding a new one per occluder change.
+///
+/// Cache entries for uniform combinations no longer desired by any
+/// occluder are pruned so their strong handles drop and asset tracking
+/// can free the asset.
+///
+/// Inert without `Assets<ClipCornerMaterial>` (the `UiMaterialPlugin`
+/// registers it when a renderer is present).
 #[allow(
     clippy::implicit_hasher,
     reason = "the used-material set is concrete per-system Local state, not a caller-facing hasher-generic API"
@@ -509,16 +525,23 @@ pub fn sync_clip_corner_materials_system(
 /// `Overflow::clip()` node into a shape clip along its rounded corners.
 ///
 /// `radii` are the four corner radii in `[top_left, top_right,
-/// bottom_right, bottom_left]` order (the `ShapeSpec`-family order);
-/// corners with a zero (or non-finite) radius get no quad — a rectangular
-/// scissor already cuts them exactly. Each quad covers one
-/// `radius x radius` corner square; the shader paints the backdrop
-/// outside the arc and discards inside it, so children bleeding into the
-/// corners are cut along the rounded edge. The backdrop must match what
-/// paints behind the clipped node (a dialog's scrim, a known parent
-/// fill, …): hosts that cannot name it keep the plain rectangular clip,
-/// exactly like [`ClipRRect::backdrop_color`]. Callers keep the node's
-/// own `Overflow::clip()` so content is also bounded by the rectangle.
+/// bottom_right, bottom_left]` order (the `ShapeSpec`-family order).
+///
+/// Corners with a zero (or non-finite) radius get no quad — a
+/// rectangular scissor already cuts them exactly.
+///
+/// Each quad covers one `radius x radius` corner square. The shader
+/// paints the backdrop outside the arc and discards inside it, so
+/// children bleeding into the corners are cut along the rounded edge.
+///
+/// The backdrop must match what paints behind the clipped node (a
+/// dialog's scrim, a known parent fill, …). Hosts that cannot name it
+/// keep the plain rectangular clip, exactly like
+/// [`ClipRRect::backdrop_color`].
+///
+/// Callers keep the node's own `Overflow::clip()` so content is also
+/// bounded by the rectangle.
+///
 /// A high local [`ZIndex`] keeps the occluders above the clipped
 /// children even when hosts attach those children after this node was
 /// spawned, and they never intercept picking.

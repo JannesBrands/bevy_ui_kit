@@ -26,6 +26,7 @@ use bevy_ui_material::{
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// Returns the three sample navigation destinations.
 fn destinations() -> Vec<Md3NavigationDestination> {
     vec![
         Md3NavigationDestination::new(0, "Home", Md3IconId::Home),
@@ -34,6 +35,7 @@ fn destinations() -> Vec<Md3NavigationDestination> {
     ]
 }
 
+/// Returns the display label for a destination `index`.
 fn destination_label(index: usize) -> &'static str {
     match index {
         0 => "Home",
@@ -42,10 +44,12 @@ fn destination_label(index: usize) -> &'static str {
     }
 }
 
+/// Scales a simulated viewport `width` into the preview's visual width in pixels.
 pub(super) fn visual_width(width: f32) -> f32 {
     (width * 0.62).clamp(300.0, 820.0)
 }
 
+/// Spawns a rounded preview stage with the default surface token and returns it.
 pub(super) fn stage_shell(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -61,6 +65,7 @@ pub(super) fn stage_shell(
     )
 }
 
+/// Spawns a rounded preview stage tinted by `token` and returns it.
 pub(super) fn stage_shell_with_token(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -93,6 +98,7 @@ pub(super) fn stage_shell_with_token(
 // MD3-F23: Adaptive Navigation Scaffold
 // ---------------------------------------------------------------------------
 
+/// State for the adaptive navigation sample, including the entities it refreshes.
 #[derive(Component)]
 struct AdaptiveNavDemo {
     width: f32,
@@ -107,6 +113,7 @@ struct AdaptiveNavDemo {
     readout: Entity,
 }
 
+/// Resolves the navigation pattern for the demo viewport and updates its widgets and readouts.
 fn refresh_adaptive_nav(
     demo: &AdaptiveNavDemo,
     texts: &mut Query<&mut Text>,
@@ -417,6 +424,7 @@ pub(super) fn spawn_adaptive_navigation(cx: &mut SampleContext<'_, '_, '_>) {
 // MD3-F24: List-Detail Scaffold
 // ---------------------------------------------------------------------------
 
+/// State for the list-detail sample, including the entities it refreshes.
 #[derive(Component)]
 struct ListDetailDemo {
     width: f32,
@@ -440,6 +448,7 @@ const DETAIL_TITLES: [&str; 5] = [
     "User research",
 ];
 
+/// Resolves the list-detail layout for the demo viewport and updates its panes and readouts.
 fn refresh_list_detail(
     demo: &ListDetailDemo,
     texts: &mut Query<&mut Text>,

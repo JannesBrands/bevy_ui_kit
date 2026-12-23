@@ -8,8 +8,10 @@ mod flex;
 mod runtime;
 mod structure;
 
+/// A sample handler that spawns one layout demo page.
 type Handler = for<'a, 'b, 'c> fn(&mut SampleContext<'a, 'b, 'c>);
 
+/// Returns the sample handler for `route`, or `None` when the route is unknown.
 fn handler_for(route: &str) -> Option<Handler> {
     Some(match route {
         "foundation-row" => flex::sample_row,
@@ -61,6 +63,7 @@ fn handler_for(route: &str) -> Option<Handler> {
     })
 }
 
+/// Spawns the layout sample for `route` and reports whether a handler existed.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     let Some(handler) = handler_for(route) else {
         return false;

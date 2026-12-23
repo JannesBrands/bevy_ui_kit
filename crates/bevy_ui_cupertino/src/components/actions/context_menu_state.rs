@@ -1,3 +1,8 @@
+//! State and animation timeline for the Cupertino context menu.
+//!
+//! Holds the staged preview and popup timeline, drag and fling handling,
+//! and spawning of the action rows shown in the open menu.
+
 use super::{
     AlignItems, BackgroundColor, CUPERTINO_CONTEXT_MENU_ACTION_HEIGHT_DP,
     CUPERTINO_CONTEXT_MENU_BACKGROUND, CUPERTINO_CONTEXT_MENU_DRAG_DAMPING,
@@ -88,25 +93,34 @@ impl CupertinoContextMenuState {
         (self.timeline / CUPERTINO_CONTEXT_MENU_TOTAL_SECS).clamp(0.0, 1.0)
     }
 
-    /// Scale of the anchor child: `1.0` at rest growing to
-    /// [`Self::open_scale`] across the preview phase following
-    /// Flutter's decoy rect `TweenSequence`
-    /// (`cupertino/context_menu.dart:689-711`): a begin pause
-    /// (weight [`CUPERTINO_CONTEXT_MENU_PREVIEW_BEGIN_PAUSE_WEIGHT`],
-    /// ≈133 ms of the 800 ms preview) holds the rest rect, then the
-    /// rect grows with `easeOutSine` (weight
-    /// [`CUPERTINO_CONTEXT_MENU_PREVIEW_OPEN_WEIGHT`]). During the
-    /// popup phase the scale stays at the open target; a close from
-    /// the menu/open phase instead shrinks it back to `1.0` over the
-    /// 335 ms popup reverse, shaped by `easeInBack` exactly like
-    /// Flutter's `_rectAnimatableReverse` (`cupertino/context_menu.dart:995-997,918`):
-    /// the route reverse tweens the child rect from its scaled final
-    /// rect back to the original rect concurrently with the sheet.
-    /// An early-release preview close (timeline still in the preview
-    /// segment) retraces the preview curve below. The open target is
-    /// the safe-area-clamped scale (see [`Self::open_scale_for`]),
-    /// defaulting to [`CUPERTINO_CONTEXT_MENU_OPEN_SCALE`] without
-    /// layout.
+    /// Scale of the anchor child during the preview growth.
+    ///
+    /// At rest the scale is `1.0`. Across the preview phase it grows
+    /// to [`Self::open_scale`], following Flutter's decoy rect
+    /// `TweenSequence` (`cupertino/context_menu.dart:689-711`).
+    ///
+    /// * A begin pause (weight
+    ///   [`CUPERTINO_CONTEXT_MENU_PREVIEW_BEGIN_PAUSE_WEIGHT`],
+    ///   ≈133 ms of the 800 ms preview) holds the rest rect.
+    /// * The rect then grows with `easeOutSine` (weight
+    ///   [`CUPERTINO_CONTEXT_MENU_PREVIEW_OPEN_WEIGHT`]).
+    ///
+    /// During the popup phase the scale stays at the open target.
+    ///
+    /// On a close from the menu or open phase, it instead shrinks
+    /// back to `1.0` over the 335 ms popup reverse. That reverse is
+    /// shaped by `easeInBack`, exactly like Flutter's
+    /// `_rectAnimatableReverse`
+    /// (`cupertino/context_menu.dart:995-997,918`): the route reverse
+    /// tweens the child rect from its scaled final rect back to the
+    /// original rect, concurrently with the sheet.
+    ///
+    /// An early-release preview close, while the timeline is still
+    /// in the preview segment, retraces the preview curve instead.
+    ///
+    /// The open target is the safe-area-clamped scale (see
+    /// [`Self::open_scale_for`]), defaulting to
+    /// [`CUPERTINO_CONTEXT_MENU_OPEN_SCALE`] without layout.
     #[must_use]
     pub fn child_scale(&self) -> f32 {
         if self.timeline <= 0.0 {
@@ -130,30 +144,37 @@ impl CupertinoContextMenuState {
         (self.open_scale - 1.0).mul_add(eased, 1.0)
     }
 
-    /// Corner radius of the preview surface in logical pixels:
-    /// `12 * popup progress` (Flutter's default preview builder clip,
-    /// `cupertino/context_menu.dart:461`, and the documented
-    /// `Interval(animationOpensAt, 1.0)` radius tween, `:167-171`), so
-    /// the surface stays square through the preview and rounds only
-    /// as the popup phase runs — in both directions, since the popup
-    /// progress retraces on close.
+    /// Corner radius of the preview surface, in logical pixels.
+    ///
+    /// This is `12 * popup progress`, matching Flutter's default
+    /// preview builder clip (`cupertino/context_menu.dart:461`) and
+    /// the documented `Interval(animationOpensAt, 1.0)` radius tween
+    /// (`:167-171`).
+    ///
+    /// The surface therefore stays square through the preview and
+    /// rounds only as the popup phase runs, in both directions,
+    /// since the popup progress retraces on close.
     #[must_use]
     pub fn preview_radius_dp(&self) -> f32 {
         CUPERTINO_CONTEXT_MENU_PREVIEW_RADIUS_DP * self.popup_progress()
     }
 
-    /// Strength of the preview end box shadow in `0.0..=1.0`: the
-    /// decoy decoration tween runs over `Interval(0,
-    /// animationOpensAt)` of the combined animation
+    /// Strength of the preview end box shadow, in `0.0..=1.0`.
+    ///
+    /// The decoy decoration tween runs over
+    /// `Interval(0, animationOpensAt)` of the combined animation
     /// (`cupertino/context_menu.dart:713-720`), i.e. linearly across
-    /// the preview phase, reaching the full end shadow
+    /// the preview phase. It reaches the full end shadow
     /// (`0x40000000`, blur 10, spread 0.5) exactly as the popup phase
-    /// begins. It stays at full strength while the popup phase runs
-    /// forwards, retraces with the preview progress on an
-    /// early-release close, and fades with the popup progress over
-    /// the 335 ms route reverse when closing from the menu/open
-    /// phase (concurrently with the preview radius/scale shrink), so
-    /// it reaches zero exactly as the timeline jumps closed.
+    /// begins.
+    ///
+    /// It stays at full strength while the popup phase runs forwards.
+    ///
+    /// On an early-release close it retraces with the preview
+    /// progress. When closing from the menu or open phase, it
+    /// instead fades with the popup progress over the 335 ms route
+    /// reverse, concurrently with the preview radius and scale
+    /// shrink. It reaches zero exactly as the timeline jumps closed.
     #[must_use]
     pub fn preview_shadow_factor(&self) -> f32 {
         if self.closing && self.timeline >= CUPERTINO_CONTEXT_MENU_PREVIEW_SECS {
@@ -163,12 +184,17 @@ impl CupertinoContextMenuState {
         }
     }
 
-    /// Safe-area-clamped open scale for a child rect, mirroring
-    /// Flutter's `_getScaleFactor` (`cupertino/context_menu.dart:436-448`):
-    /// the largest scale that keeps the expanded child inside the
-    /// safe area (per-edge `2 * distance / extent` factors, smallest
-    /// wins), clamped into `1.02..=1.15`. Degenerate geometry (no
-    /// layout yet) falls back to the unclamped open scale.
+    /// Safe-area-clamped open scale for a child rect.
+    ///
+    /// This mirrors Flutter's `_getScaleFactor`
+    /// (`cupertino/context_menu.dart:436-448`): the largest scale
+    /// that keeps the expanded child inside the safe area.
+    ///
+    /// It uses per-edge `2 * distance / extent` factors, with the
+    /// smallest winning, clamped into `1.02..=1.15`.
+    ///
+    /// Degenerate geometry (no layout yet) falls back to the
+    /// unclamped open scale.
     #[must_use]
     pub fn open_scale_for(
         child_center: Vec2,
@@ -234,19 +260,25 @@ impl CupertinoContextMenuState {
         }
     }
 
-    /// Starts the reverse close animation; the portal stays mounted until
-    /// the timeline reaches zero.
+    /// Starts the reverse close animation.
     ///
-    /// From the menu/open phase (`timeline >= PREVIEW_SECS`) only the
-    /// popup segment reverses: [`Self::advance`] runs the timeline
+    /// The portal stays mounted until the timeline reaches zero.
+    ///
+    /// From the menu or open phase (`timeline >= PREVIEW_SECS`), only
+    /// the popup segment reverses. [`Self::advance`] runs the timeline
     /// back down to `PREVIEW_SECS` over at most
-    /// [`CUPERTINO_CONTEXT_MENU_POPUP_SECS`] (335 ms, sheet shaped by
-    /// `easeInBack`, preview shrinking concurrently — Flutter's route
-    /// pop, `cupertino/context_menu.dart:786-799,816,995-1003`, whose
-    /// decoy/`_openController` was already reset when the route
-    /// pushed, `:495-505`) and then jumps straight to closed. A close
-    /// begun in the preview segment (early release before the route
-    /// exists) retraces the preview proportionally instead.
+    /// [`CUPERTINO_CONTEXT_MENU_POPUP_SECS`] (335 ms), then jumps
+    /// straight to closed.
+    ///
+    /// In that reverse, the sheet is shaped by `easeInBack` and the
+    /// preview shrinks concurrently. This matches Flutter's route
+    /// pop (`cupertino/context_menu.dart:786-799,816,995-1003`),
+    /// whose decoy and `_openController` were already reset when the
+    /// route pushed (`:495-505`).
+    ///
+    /// A close begun in the preview segment, i.e. an early release
+    /// before the route exists, retraces the preview proportionally
+    /// instead.
     pub const fn begin_close(&mut self) {
         if self.timeline > 0.0 {
             self.closing = true;
@@ -411,16 +443,23 @@ impl CupertinoContextMenuState {
         }
     }
 
-    /// Ends a swipe pan (Flutter's `_onPanEnd`): a fling (either
-    /// direction past [`CUPERTINO_CONTEXT_MENU_MIN_FLING_VELOCITY_DP_S`])
-    /// first plays the 64 ms pre-phase — `+100 dy` further down for a
-    /// downward fling, back to `dy = 0` for an upward one — and only
-    /// then dismisses (downward) or settles home (upward), via
-    /// [`Self::advance_drag_fling`]. A non-fling release that shrank
-    /// the child to [`CUPERTINO_CONTEXT_MENU_DRAG_MIN_SCALE`]
-    /// dismisses along the existing reverse close timeline; anything
-    /// else springs back home. Returns `true` when the menu is (or,
-    /// after the pre-phase, will be) dismissing.
+    /// Ends a swipe pan, as in Flutter's `_onPanEnd`.
+    ///
+    /// A fling in either direction past
+    /// [`CUPERTINO_CONTEXT_MENU_MIN_FLING_VELOCITY_DP_S`] first plays
+    /// the 64 ms pre-phase, via [`Self::advance_drag_fling`]:
+    ///
+    /// * A downward fling moves `+100 dy` further down, then dismisses.
+    /// * An upward fling moves back to `dy = 0`, then settles home.
+    ///
+    /// A non-fling release that shrank the child to
+    /// [`CUPERTINO_CONTEXT_MENU_DRAG_MIN_SCALE`] dismisses along the
+    /// existing reverse close timeline.
+    ///
+    /// Anything else springs back home.
+    ///
+    /// Returns `true` when the menu is, or after the pre-phase will
+    /// be, dismissing.
     #[must_use]
     pub fn drag_end(&mut self, velocity_y: f32) -> bool {
         if !self.drag.is_dragging() {
@@ -451,11 +490,16 @@ impl CupertinoContextMenuState {
         false
     }
 
-    /// Advances the fling pre-phase by `delta_secs` (64 ms linear in
-    /// Flutter: the move controller tween from the release offset to
-    /// `dy + 100` or back to `0`, `cupertino/context_menu.dart:1116-1140`).
-    /// On completion a downward fling continues into the reverse
-    /// close; an upward fling settles home (zero offset, full scale).
+    /// Advances the fling pre-phase by `delta_secs`.
+    ///
+    /// This is the 64 ms linear pre-phase from Flutter: the move
+    /// controller tweens from the release offset to `dy + 100` or
+    /// back to `0` (`cupertino/context_menu.dart:1116-1140`).
+    ///
+    /// On completion, a downward fling continues into the reverse
+    /// close. An upward fling settles home, with zero offset and
+    /// full scale.
+    ///
     /// Returns `true` while the drag translation changed.
     #[must_use]
     pub fn advance_drag_fling(&mut self, delta_secs: f32, reduced_motion: bool) -> bool {
@@ -772,13 +816,16 @@ pub(super) fn spawn_context_menu_action(
     row
 }
 
-/// Tags adapter-spawned action content (CUP-23): the `Text`/`Icon`/
-/// `NamedIcon` roots spawned by
+/// Tags adapter-spawned action content (CUP-23).
+///
+/// The `Text`, `Icon`, and `NamedIcon` roots spawned by
 /// [`CupertinoWidgetContent::spawn_into`] take the Flutter
 /// `Flexible(child:)` shrink (`flex_shrink: 1.0`, like the legacy
-/// label), and the style-bound `Text` root additionally carries the
-/// 16 pt action label's live-scale marker (CUP-22). Host-owned
-/// image/entity/element subtrees stay untouched.
+/// label).
+///
+/// The style-bound `Text` root additionally carries the 16 pt
+/// action label's live-scale marker (CUP-22). Host-owned image,
+/// entity, and element subtrees stay untouched.
 fn tag_spawned_action_content(
     commands: &mut Commands,
     spawned: Entity,

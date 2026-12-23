@@ -1,3 +1,7 @@
+//! State of the animation controller: lifecycle status, reduced-motion
+//! behaviour and the `AnimationControllerState` component that drives timed,
+//! spring and repeating runs.
+
 use super::super::curve::EasingCurve;
 use super::super::driver::Simulation;
 use super::super::helpers::sanitize_duration;
@@ -98,16 +102,19 @@ impl AnimationStatus {
 /// changes (the ECS equivalent of Flutter's status listeners,
 /// `animation/animation_controller.dart:925-934`).
 ///
-/// Events are flushed by the controller step system in transition
-/// order: every transition is queued when it happens (WP-2, ANIM-07),
-/// so a run that starts and finishes between two steps reports
-/// `forward` and then `completed` instead of one coalesced net change.
+/// Events are flushed by the controller step system in transition order:
+/// every transition is queued when it happens (WP-2, ANIM-07), so a run that
+/// starts and finishes between two steps reports `forward` and then
+/// `completed` instead of one coalesced net change.
+///
 /// A transition performed while [`AnimationControllerState::muted`] is
-/// deferred until the controller is unmuted and stepped again, but
-/// stays queued in order while muted. Value changes carry no dedicated
-/// per-tick event (Flutter notifies value listeners every tick); hosts
-/// observe them through Bevy's `Changed<AnimationControllerState>`
-/// filter instead, and [`Self::status`] carries the lifecycle edge.
+/// deferred until the controller is unmuted and stepped again, but stays
+/// queued in order while muted.
+///
+/// Value changes carry no dedicated per-tick event (Flutter notifies value
+/// listeners every tick); hosts observe them through Bevy's
+/// `Changed<AnimationControllerState>` filter instead, and [`Self::status`]
+/// carries the lifecycle edge.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AnimationStatusChanged {
     /// The entity carrying the controller.
@@ -139,12 +146,16 @@ pub const FLING_TOLERANCE_DISTANCE: f32 = 0.01;
 /// `animation/animation_controller.dart:451`).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(super) enum AnimationDirection {
+    /// Heading towards the upper bound.
     #[default]
     Forward,
+    /// Heading towards the lower bound.
     Reverse,
 }
 
 impl AnimationDirection {
+    /// Maps the internal direction onto the matching running
+    /// [`AnimationStatus`].
     pub(super) const fn to_status(self) -> AnimationStatus {
         match self {
             Self::Forward => AnimationStatus::Forward,
@@ -160,44 +171,49 @@ impl AnimationDirection {
 /// `TickerProvider`-driven controller
 /// (`animation/animation_controller.dart:230-298`).
 ///
-/// The rendered output is [`Self::value`] (bound-clamped like
-/// Flutter's clamped `_value` in `_tick`,
-/// `animation/animation_controller.dart:939`; curve-eased only for
-/// runs started with an explicit curve — see [`Self::curve`]); hosts
-/// read it from their own systems or observe
+/// The rendered output is [`Self::value`], bound-clamped like Flutter's
+/// clamped `_value` in `_tick` (`animation/animation_controller.dart:939`)
+/// and curve-eased only for runs started with an explicit curve (see
+/// [`Self::curve`]). Hosts read it from their own systems or observe
 /// [`AnimationStatusChanged`] for status transitions and Bevy's
-/// `Changed<AnimationControllerState>` for value changes. There is no
-/// ticker: elapsed time accrues only while the step system advances
-/// the component, and [`Self::muted`] freezes the visible value and
-/// defers events while the simulation clock keeps running (the accrued
-/// delta is applied in one step on unmute) — the ECS reading of
-/// Flutter's muted ticker (`scheduler/ticker.dart`).
+/// `Changed<AnimationControllerState>` for value changes.
 ///
-/// Curve ownership (WP-2, ANIM-03): Flutter's controller carries no
-/// curve field (`animation/animation_controller.dart:585,645-666`);
-/// curves come from a `CurvedAnimation` wrapper or a per-call
-/// `curve:` argument (default linear). The canonical paths here are
-/// therefore [`Self::animate_to_with`]/[`Self::animate_back_with`]
-/// (explicit per-call curve) and the
-/// [`crate::motion::CurvedAnimation`] binding over a linear controller
-/// value. [`Self::curve`]/[`Self::reverse_curve`] remain only as a
-/// deprecated fallback read by [`Self::forward`]/[`Self::reverse`]
-/// (which have no per-call curve in Flutter either) for existing
-/// callers; [`Self::animate_to`]/[`Self::animate_back`] always run
-/// linear, exactly like Flutter's defaults.
+/// There is no ticker: elapsed time accrues only while the step system
+/// advances the component. [`Self::muted`] freezes the visible value and
+/// defers events while the simulation clock keeps running (the accrued delta
+/// is applied in one step on unmute) — the ECS reading of Flutter's muted
+/// ticker (`scheduler/ticker.dart`).
+///
+/// Curve ownership (WP-2, ANIM-03): Flutter's controller carries no curve
+/// field (`animation/animation_controller.dart:585,645-666`); curves come
+/// from a `CurvedAnimation` wrapper or a per-call `curve:` argument (default
+/// linear).
+///
+/// The canonical paths here are therefore
+/// [`Self::animate_to_with`]/[`Self::animate_back_with`] (explicit per-call
+/// curve) and the [`crate::motion::CurvedAnimation`] binding over a linear
+/// controller value.
+///
+/// [`Self::curve`]/[`Self::reverse_curve`] remain only as a deprecated
+/// fallback read by [`Self::forward`]/[`Self::reverse`] (which have no
+/// per-call curve in Flutter either) for existing callers;
+/// [`Self::animate_to`]/[`Self::animate_back`] always run linear, exactly
+/// like Flutter's defaults.
 ///
 /// Proportional retargeting follows Flutter's `_animateToInternal`
-/// (`animation/animation_controller.dart:660-670`): the run duration
-/// is the direction's full duration scaled by
-/// `|target - value| / (upper_bound - lower_bound)` (fraction `1.0`
-/// for an infinite range), computed from the *unclamped* target, so
-/// interrupting or reversing a run arrives at the same speed instead
-/// of restarting the full duration. The target itself is clamped only
-/// per tick (`:939`), so `animate_to(2.0)` on `0.0..=1.0` keeps its
-/// beyond-bound target for the full (doubled) duration while the
-/// reported value pins at the bound. Unbounded controllers
-/// ([`Self::unbounded`]) have no finite forward/reverse target:
-/// `forward`/`reverse`/`repeat`/`fling` are no-ops there, drive them
+/// (`animation/animation_controller.dart:660-670`): the run duration is the
+/// direction's full duration scaled by
+/// `|target - value| / (upper_bound - lower_bound)` (fraction `1.0` for an
+/// infinite range), computed from the *unclamped* target, so interrupting or
+/// reversing a run arrives at the same speed instead of restarting the full
+/// duration.
+///
+/// The target itself is clamped only per tick (`:939`), so `animate_to(2.0)`
+/// on `0.0..=1.0` keeps its beyond-bound target for the full (doubled)
+/// duration while the reported value pins at the bound.
+///
+/// Unbounded controllers ([`Self::unbounded`]) have no finite forward/reverse
+/// target: `forward`/`reverse`/`repeat`/`fling` are no-ops there, drive them
 /// with `animate_to`/`animate_back`.
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct AnimationControllerState {
@@ -310,6 +326,9 @@ impl AnimationControllerState {
         deprecated,
         reason = "the constructor initializes the deprecated fallback curve fields to linear/none"
     )]
+    /// Shared constructor behind [`Self::new`] and [`Self::unbounded`]: clamps
+    /// the initial value into the bounds and derives the starting status from
+    /// it.
     fn with_bounds_inner(
         lower_bound: f32,
         upper_bound: f32,
@@ -624,12 +643,13 @@ impl AnimationControllerState {
     /// `animateTo`, `animation/animation_controller.dart:585-604`).
     ///
     /// Without an explicit curve the run is **linear** (Flutter's
-    /// `curve = Curves.linear` default, `:585`; WP-2, ANIM-03) — it
-    /// does not read the deprecated [`Self::curve`] fallback field.
-    /// Use [`Self::animate_to_with`] for a curved run. The target is
-    /// not clamped up front: the proportional duration and the
-    /// interpolation use the raw target and only the reported value
-    /// is clamped to the bounds per tick (`:660-670,939`).
+    /// `curve = Curves.linear` default, `:585`; WP-2, ANIM-03) — it does not
+    /// read the deprecated [`Self::curve`] fallback field. Use
+    /// [`Self::animate_to_with`] for a curved run.
+    ///
+    /// The target is not clamped up front: the proportional duration and the
+    /// interpolation use the raw target and only the reported value is
+    /// clamped to the bounds per tick (`:660-670,939`).
     pub fn animate_to(&mut self, target: f32) {
         self.animate_internal(
             target,
@@ -660,11 +680,12 @@ impl AnimationControllerState {
     /// `animation/animation_controller.dart:585-604`).
     ///
     /// This is the canonical curved path (WP-2, ANIM-03): an explicit
-    /// duration is the total run duration, not scaled by the remaining
-    /// bounds fraction (Flutter's `_animateToInternal` takes a provided
-    /// `duration` as the simulation duration verbatim,
-    /// `animation/animation_controller.dart:642-670`). A run to the
-    /// current value still completes immediately.
+    /// duration is the total run duration, not scaled by the remaining bounds
+    /// fraction (Flutter's `_animateToInternal` takes a provided `duration` as
+    /// the simulation duration verbatim,
+    /// `animation/animation_controller.dart:642-670`).
+    ///
+    /// A run to the current value still completes immediately.
     pub fn animate_to_with(&mut self, target: f32, duration_secs: f32, curve: EasingCurve) {
         self.animate_explicit(target, duration_secs, curve, AnimationDirection::Forward);
     }
@@ -684,16 +705,16 @@ impl AnimationControllerState {
     /// spring, clamped/bounded compositions) now drive the controller
     /// on the existing step system instead of only the scroll layer.
     ///
-    /// The status is pinned to `forward` for the whole run
-    /// (`:813-819`) and switches to `completed` when the simulation
-    /// reports done, whatever direction the trajectory travels; the
-    /// reported value is the simulation position clamped to the
-    /// bounds per tick (`:802,939`), starting at the clamped
-    /// simulation start position (`:860`). Reduced motion does not rescale
-    /// the caller's simulation — its timebase is the caller's, like
-    /// a [`Self::repeat`] period (WP-2, ANIM-05). A spring simulation
-    /// that settles also reports `AnimatedPrimitiveCompleted` through
-    /// the step system.
+    /// The status is pinned to `forward` for the whole run (`:813-819`) and
+    /// switches to `completed` when the simulation reports done, whatever
+    /// direction the trajectory travels; the reported value is the simulation
+    /// position clamped to the bounds per tick (`:802,939`), starting at the
+    /// clamped simulation start position (`:860`).
+    ///
+    /// Reduced motion does not rescale the caller's simulation — its timebase
+    /// is the caller's, like a [`Self::repeat`] period (WP-2, ANIM-05). A
+    /// spring simulation that settles also reports
+    /// `AnimatedPrimitiveCompleted` through the step system.
     pub fn animate_with(&mut self, simulation: AnimationSimulation) {
         self.start_external(simulation, AnimationDirection::Forward);
     }
@@ -715,26 +736,28 @@ impl AnimationControllerState {
     /// (Flutter's `repeat`,
     /// `animation/animation_controller.dart:714-742`).
     ///
-    /// The sweep starts mid-period at the current value
-    /// (Flutter's `_initialT`). With `reverse`, sweeps alternate
-    /// direction and the status follows the leg (see
-    /// [`Self::status`]). `count` iterations terminate the repeat
-    /// on the final leg's end bound — a deliberate deviation from
-    /// Flutter's `_RepeatingSimulation`
-    /// (`animation/animation_controller.dart:998-1054`), whose value
-    /// wraps at the exact exit tick, so a
-    /// stepped finish would freeze wherever the tick overshoots;
-    /// this stepper lands on the leg end instead, with the coherent
+    /// The sweep starts mid-period at the current value (Flutter's
+    /// `_initialT`). With `reverse`, sweeps alternate direction and the
+    /// status follows the leg (see [`Self::status`]).
+    ///
+    /// `count` iterations terminate the repeat on the final leg's end bound.
+    /// That is a deliberate deviation from Flutter's `_RepeatingSimulation`
+    /// (`animation/animation_controller.dart:998-1054`), whose value wraps at
+    /// the exact exit tick, so a stepped finish would freeze wherever the tick
+    /// overshoots.
+    ///
+    /// This stepper lands on the leg end instead, with the coherent
     /// `dismissed`/`completed` status for that bound (pinned by the
-    /// controller integration tests). A zero-count
-    /// or non-positive period is ignored, as is a repeat on
+    /// controller integration tests).
+    ///
+    /// A zero count or non-positive period is ignored, as is a repeat on
     /// infinite bounds (give `animate_to` those instead).
     ///
-    /// Reduced motion never rescales or snaps a repeat (WP-2,
-    /// ANIM-05): `_RepeatingSimulation` carries no `0.05` scale
-    /// (`animation/animation_controller.dart:998-1054`), so the
-    /// period runs unchanged in both reduced-motion styles and an
-    /// endless repeat cannot finish early.
+    /// Reduced motion never rescales or snaps a repeat (WP-2, ANIM-05):
+    /// `_RepeatingSimulation` carries no `0.05` scale
+    /// (`animation/animation_controller.dart:998-1054`), so the period runs
+    /// unchanged in both reduced-motion styles and an endless repeat cannot
+    /// finish early.
     pub fn repeat(&mut self, period_secs: f32, count: Option<u32>, reverse: bool) {
         let period_secs = sanitize_duration(period_secs);
         if period_secs <= 0.0 || count == Some(0) {
@@ -773,13 +796,13 @@ impl AnimationControllerState {
     /// and lands on that bound with status `completed`/`dismissed`.
     ///
     /// Under reduced motion ([`ReducedMotionStyle::Scale`] with
-    /// [`AnimationBehavior::Normal`]) the first step multiplies the
-    /// seeded velocity by `200` before advancing (WP-2, ANIM-06):
-    /// Flutter scales the velocity when animations are disabled
-    /// (`:784-786`), and the ECS step system is where the
-    /// `UiMotionConfig` reduced-motion state is visible, so the
-    /// boost no longer needs the deprecated [`Self::fling_styled`]
-    /// side channel.
+    /// [`AnimationBehavior::Normal`]) the first step multiplies the seeded
+    /// velocity by `200` before advancing (WP-2, ANIM-06).
+    ///
+    /// Flutter scales the velocity when animations are disabled (`:784-786`),
+    /// and the ECS step system is where the `UiMotionConfig` reduced-motion
+    /// state is visible, so the boost no longer needs the deprecated
+    /// [`Self::fling_styled`] side channel.
     ///
     /// No-op for a non-finite velocity or an infinite bound in the
     /// flight direction.
@@ -823,18 +846,20 @@ impl AnimationControllerState {
     /// `fling(springDescription:)`,
     /// `animation/animation_controller.dart:773-797`).
     ///
-    /// Flutter asserts the spring is not underdamped (an oscillating
-    /// spring cannot fling, `:788-794`); here an underdamped
-    /// `damping` trips the same assertion in debug builds
-    /// (`debug_assert!`, WP-2) and is raised to the
-    /// critically-damped value in release builds instead of being
-    /// rejected, so a shipped fling still lands monotonically. Use
-    /// [`Self::animate_with`] with an explicit spring simulation
-    /// when an underdamped flight is intentional.
+    /// Flutter asserts the spring is not underdamped (an oscillating spring
+    /// cannot fling, `:788-794`); here an underdamped `damping` trips the same
+    /// assertion in debug builds (`debug_assert!`, WP-2) and is raised to the
+    /// critically-damped value in release builds instead of being rejected, so
+    /// a shipped fling still lands monotonically.
+    ///
+    /// Use [`Self::animate_with`] with an explicit spring simulation when an
+    /// underdamped flight is intentional.
     pub fn fling_with_spring(&mut self, velocity: f32, mass: f32, stiffness: f32, damping: f32) {
         self.start_fling(velocity, mass, stiffness, damping, true);
     }
 
+    /// Starts a spring fling towards the bound in the velocity's direction,
+    /// raising underdamped springs to critical damping in release builds.
     fn start_fling(
         &mut self,
         velocity: f32,
@@ -901,13 +926,13 @@ impl AnimationControllerState {
     ///
     /// There is no ticker to swap in the ECS model (Flutter's
     /// `resync(TickerProvider)`,
-    /// `animation/animation_controller.dart:338-342`): repeat, fling
-    /// and external simulations are already anchored to their
-    /// absolute simulation state, so only timed runs observe changed
-    /// `duration_secs`/curve fields here; idle controllers are
-    /// unaffected. The re-anchored run keeps easing with the
-    /// deprecated curve fallback fields, like
-    /// [`Self::forward`]/[`Self::reverse`].
+    /// `animation/animation_controller.dart:338-342`): repeat, fling and
+    /// external simulations are already anchored to their absolute simulation
+    /// state, so only timed runs observe changed `duration_secs`/curve fields
+    /// here; idle controllers are unaffected.
+    ///
+    /// The re-anchored run keeps easing with the deprecated curve fallback
+    /// fields, like [`Self::forward`]/[`Self::reverse`].
     #[allow(
         deprecated,
         reason = "resync re-anchors timed runs onto the still-supported fallback curve fields"
@@ -927,6 +952,7 @@ impl AnimationControllerState {
         )));
     }
 
+    /// Reverse duration in seconds, falling back to the forward duration.
     const fn reverse_duration(&self) -> f32 {
         match self.reverse_duration_secs {
             Some(duration) => duration,
@@ -938,6 +964,8 @@ impl AnimationControllerState {
         deprecated,
         reason = "the fallback reader for the deprecated curve fields (forward/reverse/resync only)"
     )]
+    /// Curve used by the legacy `forward`/`reverse`/`resync` paths for
+    /// `direction`, honouring the deprecated fallback fields.
     const fn active_curve(&self, direction: AnimationDirection) -> EasingCurve {
         match direction {
             AnimationDirection::Forward => self.curve,
@@ -948,6 +976,8 @@ impl AnimationControllerState {
         }
     }
 
+    /// Starts a timed run whose duration is `full_duration_secs` scaled by the
+    /// fraction of the bound range still to travel.
     fn animate_internal(
         &mut self,
         target: f32,

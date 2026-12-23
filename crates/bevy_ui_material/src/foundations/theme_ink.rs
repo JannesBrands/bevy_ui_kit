@@ -4,17 +4,22 @@
 //! Flutter's `ThemeData` carries these colours as concrete fields
 //! (`theme_data.dart:1206-1269`); widgets without their own ink colours
 //! resolve them from the theme (`ink_well.dart:1037-1039` for highlights,
-//! `:1095-1096` for the splash). [`Md3Theme`] stores them as
-//! `Option<Color>` fields (`None` = "derive the Flutter default"), and
-//! [`Md3InkColors`] is the fully resolved value: [`Md3Theme::ink_colors`]
-//! substitutes the per-brightness defaults from `theme_data.dart:467-468`
-//! (hover/focus) and `:500-502` (disabled/highlight/splash).
+//! `:1095-1096` for the splash).
+//!
+//! [`Md3Theme`] stores them as `Option<Color>` fields (`None` = "derive the
+//! Flutter default"), and [`Md3InkColors`] is the fully resolved value:
+//! [`Md3Theme::ink_colors`] substitutes the per-brightness defaults from
+//! `theme_data.dart:467-468` (hover/focus) and `:500-502`
+//! (disabled/highlight/splash).
 //!
 //! Consumption note: M3 buttons and the FAB resolve their overlay through
 //! `ButtonStyle.overlayColor` (`elevated_button.dart:548-560`), which takes
-//! precedence over the theme ink colours (`ink_well.dart:1363-1367`), so the
-//! ripple runtime only reads the theme hover/focus colours for plain
-//! `InkWell` surfaces (see `Md3StateLayerFade` in `effects::state_layer`).
+//! precedence over the theme ink colours (`ink_well.dart:1363-1367`).
+//!
+//! So the ripple runtime only reads the theme hover/focus colours for
+//! plain `InkWell` surfaces (see `Md3StateLayerFade` in
+//! `effects::state_layer`).
+//!
 //! The pressed-highlight grey and splash grey are consumed by the stacked
 //! plain-`InkWell` highlights (WP-6); their resolved values already live
 //! here so that work reads the theme instead of constants.
@@ -26,9 +31,11 @@ use bevy::color::Color;
 
 use crate::foundations::theme::Md3Theme;
 
-/// Fully resolved theme-wide ink colours: every field is a concrete
-/// [`Color`] (alpha included), exactly as Flutter's non-null `ThemeData`
-/// fields present them (`theme_data.dart:1206-1269`).
+/// Fully resolved theme-wide ink colours.
+///
+/// Every field is a concrete [`Color`] (alpha included), exactly as
+/// Flutter's non-null `ThemeData` fields present them
+/// (`theme_data.dart:1206-1269`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Md3InkColors {
@@ -45,8 +52,10 @@ pub struct Md3InkColors {
 }
 
 impl Md3InkColors {
-    /// Flutter's light-brightness ink defaults (`theme_data.dart:467-468,500-502`):
-    /// hover/focus are black at `0.04`/`0.12` opacity (`withOpacity` rounds
+    /// Flutter's light-brightness ink defaults
+    /// (`theme_data.dart:467-468,500-502`).
+    ///
+    /// Hover/focus are black at `0.04`/`0.12` opacity (`withOpacity` rounds
     /// to alpha bytes `10`/`31`), highlight `0x66BCBCBC`, splash
     /// `0x66C8C8C8`, disabled `black38` (`0x61000000`).
     pub const LIGHT: Self = Self {
@@ -57,8 +66,10 @@ impl Md3InkColors {
         disabled: Color::srgba_u8(0x00, 0x00, 0x00, 0x61),
     };
 
-    /// Flutter's dark-brightness ink defaults (`theme_data.dart:467-468,500-502`):
-    /// hover/focus are white at `0.04`/`0.12` opacity, highlight and splash
+    /// Flutter's dark-brightness ink defaults
+    /// (`theme_data.dart:467-468,500-502`).
+    ///
+    /// Hover/focus are white at `0.04`/`0.12` opacity, highlight and splash
     /// are both `0x40CCCCCC`, disabled is `white38` (`0x61FFFFFF`).
     pub const DARK: Self = Self {
         hover: Color::srgba_u8(0xFF, 0xFF, 0xFF, 0x0A),
@@ -76,8 +87,10 @@ impl Md3InkColors {
     }
 
     /// Resolves the five optional theme fields against the brightness
-    /// defaults: a `Some` field wins verbatim, `None` derives the Flutter
-    /// default for `is_dark` (`theme_data.dart:467-502`).
+    /// defaults.
+    ///
+    /// A `Some` field wins verbatim, `None` derives the Flutter default for
+    /// `is_dark` (`theme_data.dart:467-502`).
     #[must_use]
     pub const fn resolve(
         is_dark: bool,
@@ -121,8 +134,9 @@ impl Default for Md3InkColors {
 }
 
 impl Md3Theme {
-    /// Resolves the theme-wide ink colours for the current appearance:
-    /// each `Option<Color>` field that is `Some` wins verbatim, `None`
+    /// Resolves the theme-wide ink colours for the current appearance.
+    ///
+    /// Each `Option<Color>` field that is `Some` wins verbatim, `None`
     /// derives the Flutter default for the resolved brightness
     /// (`theme_data.dart:467-502`).
     #[must_use]

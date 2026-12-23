@@ -58,8 +58,10 @@ pub struct Md3TimeDial {
 /// The inline portrait dial uses the 256 dp clock with 100 dp label radius
 /// and 32 dp markers, while Flutter's landscape dialog dial is constrained
 /// to a 244 dp box with a 94 dp label radius and a 48 dp selected marker
-/// (`time_picker.dart:51,1043-1049,3748`). Keeping the geometry on the dial
-/// root lets ring respawns and hand tweens repaint either clock correctly.
+/// (`time_picker.dart:51,1043-1049,3748`).
+///
+/// Keeping the geometry on the dial root lets ring respawns and hand tweens
+/// repaint either clock correctly.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 #[allow(
     clippy::struct_field_names,
@@ -196,9 +198,10 @@ pub(super) struct Md3TimeVisualSnapshot {
 
 /// Effective time-picker theme stamped by the builder at spawn
 /// (WP-31/THEME-03): the builder `theme_data(…)` clone filled from
-/// `Md3Theme::time_picker_theme`. The frame sync repaints
-/// dial/field/period/input colours from it (falling back to the
-/// resource theme's field), mirroring the date picker's stamp.
+/// `Md3Theme::time_picker_theme`.
+///
+/// The frame sync repaints dial/field/period/input colours from it (falling
+/// back to the resource theme's field), mirroring the date picker's stamp.
 #[derive(Component, Debug, Clone, PartialEq)]
 pub(super) struct Md3TimeEffectiveTheme {
     /// The merged picker theme resolved at spawn.
@@ -405,7 +408,9 @@ impl TimePickerVisuals<'_, '_> {
 
     /// Respawns the content container of `picker` for `state`'s
     /// presentation (WP-11 rebuild machinery, mirroring the date
-    /// picker): despawns the old body and spawns the new one through
+    /// picker).
+    ///
+    /// Despawns the old body and spawns the new one through
     /// `spawn_time_content`, then records the new key.
     pub(super) fn rebuild_time_content(
         &mut self,

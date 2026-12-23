@@ -155,9 +155,10 @@ const EXPRESSIVE_TERTIARY_ROTATIONS: [f32; 9] =
 ///
 /// Mirrors `DynamicScheme.getRotatedHue` / upstream `getPiecewiseValue`
 /// from `material_color_utilities` (used by Flutter's `SchemeVibrant` /
-/// `SchemeExpressive`, `material/color_scheme.dart`): intervals are
-/// lower-inclusive — `[hues[index], hues[index + 1])` — so a seed hue
-/// exactly on a breakpoint (0, 41, 61, …) takes that interval's
+/// `SchemeExpressive`, `material/color_scheme.dart`).
+///
+/// Intervals are lower-inclusive — `[hues[index], hues[index + 1])` — so a
+/// seed hue exactly on a breakpoint (0, 41, 61, …) takes that interval's
 /// rotation instead of falling through unrotated. Hues outside every
 /// interval (at or above the final breakpoint) fall through unrotated.
 pub(super) fn rotated_hue(source_hue: f32, hues: &[f32], rotations: &[f32]) -> f32 {
@@ -252,9 +253,10 @@ fn temp_at(index: usize, temps_by_hue: &[f32], input_temp: f32) -> f32 {
 ///
 /// Scheme generation is normally driven by a single seed color, so a small
 /// bound is ample. Entries are kept in most-recently-used order and the
-/// least-recently-used entry is evicted past the bound, so an alternating
-/// pair of seeds never pays a full rebuild the way the previous
-/// clear-everything policy did.
+/// least-recently-used entry is evicted past the bound.
+///
+/// An alternating pair of seeds therefore never pays a full rebuild the way
+/// the previous clear-everything policy did.
 const MAX_CACHED_TEMPERATURE_CACHES: usize = 16;
 
 /// Exact identity of a [`TemperatureCache`] input, by component bit patterns.
@@ -287,15 +289,19 @@ impl TemperatureCacheKey {
 ///
 /// Building a cache gamut-maps 361 hues through the full `HCT` solver, which
 /// dominates `Content`/`Fidelity` scheme generation, yet the result is a pure
-/// function of the seed's exact `hue`/`chroma`/`tone`. `TemperatureCache::new`
-/// is only called from [`SchemeVariant::palettes`], deep inside
-/// `Md3ColorScheme::from_seed`, whose public signature has no place to thread
-/// a cache through without breaking it (or adding new public API), so the
-/// memo lives here instead: a process-wide list behind a [`Mutex`] that
-/// hands out [`Arc`] handles to the built cache (the previous deep clone of
-/// the three ~361-entry vectors per hit is gone). The list is kept in
-/// most-recently-used order (hits move their entry to the back) and evicts
-/// the least-recently-used entry past
+/// function of the seed's exact `hue`/`chroma`/`tone`.
+///
+/// `TemperatureCache::new` is only called from [`SchemeVariant::palettes`],
+/// deep inside `Md3ColorScheme::from_seed`, whose public signature has no
+/// place to thread a cache through without breaking it (or adding new
+/// public API).
+///
+/// The memo therefore lives here instead: a process-wide list behind a
+/// [`Mutex`] that hands out [`Arc`] handles to the built cache (the previous
+/// deep clone of the three ~361-entry vectors per hit is gone).
+///
+/// The list is kept in most-recently-used order (hits move their entry to
+/// the back) and evicts the least-recently-used entry past
 /// [`MAX_CACHED_TEMPERATURE_CACHES`] instead of clearing everything. A
 /// poisoned lock simply skips memoisation and rebuilds, which keeps the
 /// fallback semantics identical.

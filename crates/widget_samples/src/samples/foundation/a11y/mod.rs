@@ -7,6 +7,7 @@ mod wrappers;
 
 use crate::runtime::SampleContext;
 
+/// Dispatches an accessibility route to its sample, returning whether it matched.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "foundation-semantics" => basic::sample_semantics(cx),

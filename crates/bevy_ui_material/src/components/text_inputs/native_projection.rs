@@ -2,13 +2,14 @@
 //! controller state (WP-10/A-04).
 //!
 //! With Bevy's native pipeline installed, [`EditableText`] is the live
-//! editor (Flutter's `TextEditingController` is the *model* the Md3 state
-//! projects, `flutter/lib/src/widgets/editable_text.dart:231`): the
-//! upstream `TextInputPlugin` turns keyboard/`IME`/clipboard/pointer
-//! input into queued `TextEdit`s and `apply_text_edits` applies them in
+//! editor. Flutter's `TextEditingController` is the *model* the Md3
+//! state projects (`flutter/lib/src/widgets/editable_text.dart:231`).
+//!
+//! The upstream `TextInputPlugin` turns keyboard/`IME`/clipboard/pointer
+//! input into queued `TextEdit`s, and `apply_text_edits` applies them in
 //! `PostUpdate`. This system runs immediately **after** that set
-//! (`EditableTextSystems`) and pulls every buffer whose
-//! [`EditableText`] changed (`Changed<EditableText>`):
+//! (`EditableTextSystems`) and pulls every buffer whose [`EditableText`]
+//! changed (`Changed<EditableText>`):
 //!
 //! * the committed text is sanitised (`\n`/`\r` stripped single-line,
 //!   kept multiline — md-inputs WP-1/T02), truncated to
@@ -25,27 +26,31 @@
 //!   into [`Md3TextFieldState::ime_preedit`] /
 //!   [`Md3SearchState::ime_preedit`] so display splicing and caret
 //!   positioning keep working while composition is in progress, and
-//!   clears on commit/cancel. For an obscured field the compose
-//!   region in the native buffer is rewritten with masks first
-//!   (WP-23-13/MAT-05: the editor paints glyphs from its raw buffer,
-//!   so a raw preedit would leak cleartext until commit; the commit
-//!   itself lands through the value pull because `ImeCommit` clears
-//!   the compose region before inserting the real string);
+//!   clears on commit/cancel;
+//! * for an obscured field the compose region in the native buffer is
+//!   rewritten with masks first (WP-23-13/MAT-05: the editor paints
+//!   glyphs from its raw buffer, so a raw preedit would leak cleartext
+//!   until commit; the commit itself lands through the value pull because
+//!   `ImeCommit` clears the compose region before inserting the real
+//!   string);
 //! * whenever sanitisation, formatting, truncation, or re-masking made
 //!   the accepted representation differ from the buffer, the corrected
 //!   text is pushed back into the editor in the same pass and recorded
-//!   as the agreed stand — the resulting `Changed<EditableText>` re-runs
+//!   as the agreed stand. The resulting `Changed<EditableText>` re-runs
 //!   this system next frame as a no-op comparison, so phases converge
 //!   without event loops.
 //!
 //! Programmatic writes flow the other way in `Update`
 //! (`sync_native_text_input_system`'s push phase), which defers while
-//! native edits are in flight, so the phases have a fixed order — push
-//! (programmatic) in `Update`, native application (`apply_text_edits`),
-//! then pull in `PostUpdate` — instead of the former same-frame
-//! tie-break. A programmatic write that races a live native edit lands
-//! after it (the pull reconciles first; the next push forwards whatever
-//! the state then holds).
+//! native edits are in flight.
+//!
+//! The phases therefore have a fixed order: push (programmatic) in
+//! `Update`, native application (`apply_text_edits`), then pull in
+//! `PostUpdate`, instead of the former same-frame tie-break.
+//!
+//! A programmatic write that races a live native edit lands after it:
+//! the pull reconciles first, and the next push forwards whatever the
+//! state then holds.
 //!
 //! The system is gated on [`NativeTextInputActive`]: headless hosts
 //! keep the bidirectional bridge in `native_sync`, which owns buffers
@@ -198,10 +203,10 @@ fn project_search_text(
 
 /// Projects the native compose state onto a text field's `IME` preedit
 /// (display splice only; the committed value stays in the buffer).
-/// For an obscured field the buffer's compose region is masked in
-/// place first (MAT-05), and the projection keeps the real preedit
-/// text — it reaches only the masked `display_text` projection,
-/// never a raw sink.
+///
+/// For an obscured field the buffer's compose region is masked in place
+/// first (MAT-05), and the projection keeps the real preedit text: it
+/// reaches only the masked `display_text` projection, never a raw sink.
 fn project_field_preedit(
     editable: &mut EditableText,
     state: &mut Md3TextFieldState,

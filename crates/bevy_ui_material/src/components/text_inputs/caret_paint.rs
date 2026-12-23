@@ -5,7 +5,9 @@
 //! ([`TextLayoutMetrics`] over Bevy's shaped `ComputedTextBlock`):
 //! the caret boundary and its line's top/height are glyph-accurate
 //! cluster positions, and the selection paints one rect per covered
-//! line from a small block pool. Without a shaped block (headless
+//! line from a small block pool.
+//!
+//! Without a shaped block (headless
 //! hosts before the first layout pass) the former proportional
 //! `TextLayoutInfo` mapping — and finally the average-advance
 //! estimate — remains the fallback, so the paint never disappears.
@@ -13,15 +15,19 @@
 //! The blink phase resets on focus gain *and* on any value or
 //! selection change (Flutter restarts `_startCursorBlink` on every
 //! edit/selection move, `editable_text.dart:3780-3782,4962-4965`;
-//! T16). Reduced Motion keeps the caret steadily visible — a
-//! deliberate accessibility deviation from Flutter's stopped-ticker
+//! T16).
+//!
+//! Reduced Motion keeps the caret steadily visible — a deliberate
+//! accessibility deviation from Flutter's stopped-ticker
 //! invisibility, pinned by test (WP-7 decision record).
 //!
 //! Every field and search bar keeps the caret inside its internal
 //! value scroll view (T29, md-inputs WP-7/T09 Stufe 1 +
 //! WP-28-1/TXT-04 rest): horizontal for single-line fields/search and
-//! vertical for multiline fields. The caret rect inflated by
-//! Flutter's 20px `scrollPadding` (`editable_text.dart:4644-4690`,
+//! vertical for multiline fields.
+//!
+//! The caret rect inflated by Flutter's 20px `scrollPadding`
+//! (`editable_text.dart:4644-4690`,
 //! `1751-1763`) is minimally revealed, in both editing modes, each
 //! through the driver that owns the painted glyph shift:
 //!
@@ -46,12 +52,16 @@
 //! Extents are published from the shaped metrics while headless
 //! (blurred fields included, so the foundation scroll/a11y readers
 //! see the real range; the reveal itself still requires focus,
-//! as in Flutter). A runtime flip to multiline resets the wrapper
+//! as in Flutter).
+//!
+//! A runtime flip to multiline resets the wrapper
 //! offset to zero so wrapped text is never shifted out of view.
+//!
 //! Without shaped layout info the pass is a no-op (the reveal
 //! lands one frame after the first layout, exactly like
-//! Flutter's post-frame `showCaretOnScreen`). The reveal is
-//! instant (`jump_to`), not Flutter's 100 ms
+//! Flutter's post-frame `showCaretOnScreen`).
+//!
+//! The reveal is instant (`jump_to`), not Flutter's 100 ms
 //! `animateTo` (`editable_text.dart:4620-4622`) — Stufe 1
 //! simplification, mirroring the Cupertino precedent. RTL fields
 //! share the layout-space offset formula. Before the first layout,
@@ -858,12 +868,14 @@ pub(super) fn blink_text_field_caret_system(
 /// and edit application still reveal the native viewport on focus
 /// gains and edits, and the render extraction subtracts that
 /// offset from every glyph on top of the `ScrollPosition` node
-/// shift, double-scrolling the text away from the caret. Every
-/// field and search bar now carries an internal value scroll view
+/// shift, double-scrolling the text away from the caret.
+///
+/// Every field and search bar now carries an internal value scroll view
 /// (horizontal single-line, vertical multiline), so this pins all
 /// wrapped owners after both Bevy passes (registration in `mod.rs`),
-/// making it the last viewport write before extraction. Native
-/// hosts are untouched: there the native viewport offset is the
+/// making it the last viewport write before extraction.
+///
+/// Native hosts are untouched: there the native viewport offset is the
 /// reveal (and the pointer mapping's input), harmonised by the
 /// margin sync in [`blink_text_field_caret_system`].
 pub(super) fn sync_headless_field_viewport_system(
@@ -884,7 +896,9 @@ pub(super) fn sync_headless_field_viewport_system(
 
 /// Maps a grapheme index to an x offset in logical pixels (the
 /// pre-WP-7 proportional mapping, retained as the no-layout
-/// fallback): with layout glyphs the caret grapheme maps
+/// fallback).
+///
+/// With layout glyphs the caret grapheme maps
 /// proportionally to a glyph ordinal and the boundary is the
 /// midpoint between neighbouring glyph centres, converted by the
 /// layout scale factor. Without layout an average advance of
@@ -941,10 +955,14 @@ pub(super) type Md3FieldScrolls<'w, 's> = Query<
 /// Jumps the field's internal value scroll viewport for a macOS
 /// scroll-only intent (WP-27-1/TXT-04 rest + WP-28-1/TXT-04 rest;
 /// Flutter `ScrollToDocumentBoundaryIntent` / `ScrollIntent`,
-/// `editable_text.dart:5651-5687`): `page: Some(forward)` pages by
+/// `editable_text.dart:5651-5687`).
+///
+/// `page: Some(forward)` pages by
 /// one viewport, `None` jumps to the document boundary. Works for
 /// single-line fields and search bars (horizontal) as well as
-/// multiline fields (vertical). The caret never moves; the jump
+/// multiline fields (vertical).
+///
+/// The caret never moves; the jump
 /// latches a scroll hold (the state's blink signature) so the
 /// caret-paint reveal does not immediately pull the viewport back.
 pub(super) fn apply_mac_scroll<S: TextEditState>(

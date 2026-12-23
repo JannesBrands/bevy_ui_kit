@@ -11,6 +11,7 @@ use super::common::{
     spawn_text, spawn_text_weighted, status_pill,
 };
 
+/// Spawns one segmented control with its readout and shared change handler.
 fn spawn_control(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -35,6 +36,7 @@ fn spawn_control(
     entity
 }
 
+/// Builds the sample page with classic segmented controls and disabled variants.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,

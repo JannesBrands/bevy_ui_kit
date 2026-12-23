@@ -23,14 +23,16 @@ pub enum TraversalEdgeBehavior {
     Leave,
     /// Keep the current focus at the edge (`stop`).
     Stop,
-    /// Transfer focus to the parent scope at the edge (`parentScope`):
-    /// requesting the next focus past the last entry of a nested scope
-    /// unfocuses that scope and lands on the first traversable node
-    /// after the scope in its parent scope — never on the scope entry
-    /// itself (WP-10/FOK-04; Flutter `focus_traversal.dart:617-653`).
-    /// Symmetrically backwards at the first entry. When no enclosing
-    /// parent scope (or no neighbor in it) exists, Flutter falls back
-    /// to `closedLoop` — so does this variant.
+    /// Transfer focus to the parent scope at the edge (`parentScope`).
+    ///
+    /// Requesting the next focus past the last entry of a nested scope
+    /// unfocuses that scope and lands on the first traversable node after
+    /// the scope in its parent scope, never on the scope entry itself
+    /// (WP-10/FOK-04; Flutter `focus_traversal.dart:617-653`). Symmetrically
+    /// backwards at the first entry.
+    ///
+    /// When no enclosing parent scope (or no neighbor in it) exists, Flutter
+    /// falls back to `closedLoop` — so does this variant.
     ParentScope,
 }
 
@@ -112,9 +114,11 @@ fn compare_order_keys(left: &FocusOrderKey, right: &FocusOrderKey) -> Ordering {
     }
 }
 
-/// How [`FocusScopeState`] orders IDs for Tab traversal, mirroring Flutter's
-/// `FocusTraversalPolicy` family (`WidgetOrderTraversalPolicy`,
-/// `ReadingOrderTraversalPolicy`, `OrderedTraversalPolicy`).
+/// How [`FocusScopeState`] orders IDs for Tab traversal.
+///
+/// Mirrors Flutter's `FocusTraversalPolicy` family
+/// (`WidgetOrderTraversalPolicy`, `ReadingOrderTraversalPolicy`,
+/// `OrderedTraversalPolicy`).
 ///
 /// The default is [`TraversalPolicy::WidgetOrder`] — registration order —
 /// matching the behavior this scope had before the policy existed. Flutter's
@@ -125,19 +129,22 @@ pub enum TraversalPolicy {
     /// Traversal follows registration ([`FocusScopeState::order`]) order.
     #[default]
     WidgetOrder,
-    /// Traversal follows geometry bands (top-to-bottom, then in reading
-    /// direction within a horizontal band) from the rects supplied via
-    /// [`FocusScopeState::set_rect`]. The reading direction comes from
-    /// [`FocusScopeState::text_direction`] (WP-10/FOK-05: LTR left-edge
-    /// ascending, RTL right-edge descending, mirroring Flutter's
-    /// `sortWithDirectionality`, `focus_traversal.dart:1490-1501`).
-    /// IDs without a rect keep their widget order as the final block
-    /// after all rect-bearing IDs.
+    /// Traversal follows geometry bands: top-to-bottom, then in reading
+    /// direction within a horizontal band.
+    ///
+    /// The rects come from [`FocusScopeState::set_rect`], and the reading
+    /// direction from [`FocusScopeState::text_direction`] (WP-10/FOK-05: LTR
+    /// left-edge ascending, RTL right-edge descending, mirroring Flutter's
+    /// `sortWithDirectionality`, `focus_traversal.dart:1490-1501`). IDs
+    /// without a rect keep their widget order as the final block after all
+    /// rect-bearing IDs.
     ReadingOrder,
-    /// Traversal follows the per-ID [`FocusOrderKey`]s: keyed IDs first in
-    /// key order (ties in widget order), then unkeyed IDs in widget order
-    /// (the secondary policy of this adaptation; Flutter's
-    /// `OrderedTraversalPolicy` defaults its secondary to reading order).
+    /// Traversal follows the per-ID [`FocusOrderKey`]s.
+    ///
+    /// Keyed IDs come first in key order (ties in widget order), then unkeyed
+    /// IDs in widget order. This is the secondary policy of this adaptation;
+    /// Flutter's `OrderedTraversalPolicy` defaults its secondary to reading
+    /// order.
     Ordered {
         /// `(id, key)` pairs in declaration order; first key per ID wins.
         keys: Vec<(String, FocusOrderKey)>,
@@ -147,69 +154,87 @@ pub enum TraversalPolicy {
 /// Ordered keyboard focus traversal state for a scope (dialog, form, panel).
 ///
 /// IDs are registered in visual or logical order. Focus methods return `None`
-/// when the scope has no registered IDs; forward and backward traversal honor
-/// [`Self::skipped`] (Flutter's `skipTraversal`), focusability/exclusion flags,
-/// [`Self::edge_behavior`] (sequential) /
-/// [`Self::directional_edge_behavior`] (directional), and the effective order
-/// from [`Self::traversal_policy`] (widget order by default).
+/// when the scope has no registered IDs.
+///
+/// Forward and backward traversal honor [`Self::skipped`] (Flutter's
+/// `skipTraversal`), focusability/exclusion flags, [`Self::edge_behavior`]
+/// (sequential) / [`Self::directional_edge_behavior`] (directional), and the
+/// effective order from [`Self::traversal_policy`] (widget order by default).
 ///
 /// Parent links ([`Self::register_child`]) model Flutter's focus tree closely
 /// enough for ancestor queries: [`Self::has_focus`] is true for the primary
 /// focus and all of its ancestors, while [`Self::has_primary_focus`] is true
-/// only for the focused node. `descendants_are_focusable` /
-/// `descendants_are_traversable` exclude whole subtrees just like the
-/// corresponding `FocusNode` flags.
+/// only for the focused node.
+///
+/// `descendants_are_focusable` / `descendants_are_traversable` exclude whole
+/// subtrees just like the corresponding `FocusNode` flags.
 ///
 /// # Relationship to `bevy_input_focus`
 ///
-/// Bevy 0.20.1's entity-based system covers part of this surface: configured
-/// with `TabIndex` + `TabGroup`, `TabNavigation` gives entities a tab order
-/// (group order, then `TabIndex`, then hierarchy order), sequential-skip via a
-/// negative `TabIndex` (direct focusing still allowed), always-wrapping
-/// next/previous plus first/last, modal groups that cycle internally, and
-/// ancestor checks (`is_focus_within`) over `ChildOf`. `DirectionalNavigation`
-/// adds arrow/gamepad navigation over entity graphs; this type offers the
-/// string-scope analogue instead ([`Self::focus_in_direction`] over rects,
-/// filled from bound entities by `sync_focus_rects_system`).
+/// Bevy 0.20.1's entity-based system covers part of this surface.
 ///
-/// What Bevy does not provide, and what keeps this model separate: string IDs
-/// detached from entities (no `TabGroup` ancestor, window, or spawned node
-/// required), `Leave`/`Stop` edge behavior (Bevy tabbing always wraps),
-/// `canRequestFocus` and the `descendantsAreFocusable` /
-/// `descendantsAreTraversable` subtree flags, a focus-history stack with
-/// [`UnfocusDisposition`], and a `ButtonInput` trigger that works headless —
-/// Bevy's observer instead needs `KeyboardInput` messages dispatched to a
-/// primary window. For bound entities the two models stay in sync both
-/// ways (FOK-01): [`super::FocusSurface`] spawns a `TabIndex`, and
-/// [`super::mirror_input_focus_system`] mirrors focus between this
-/// scope and `InputFocus` — while the
-/// [`super::focus_navigation::NativeTabNavigationActive`]
-/// probe reports Bevy's native tab engine registered (tab navigation
-/// plus input dispatch) and a primary window exists for its observer,
-/// Bevy owns Tab and the scope follows, while the headless
-/// message-routed traversal runs in every other shape (no native engine,
-/// headless hosts included; a primary window alone never decides).
+/// Configured with `TabIndex` + `TabGroup`, `TabNavigation` gives entities a
+/// tab order (group order, then `TabIndex`, then hierarchy order),
+/// sequential-skip via a negative `TabIndex` (direct focusing still allowed),
+/// always-wrapping next/previous plus first/last, modal groups that cycle
+/// internally, and ancestor checks (`is_focus_within`) over `ChildOf`.
+///
+/// `DirectionalNavigation` adds arrow/gamepad navigation over entity graphs;
+/// this type offers the string-scope analogue instead
+/// ([`Self::focus_in_direction`] over rects, filled from bound entities by
+/// `sync_focus_rects_system`).
+///
+/// What Bevy does not provide, and what keeps this model separate:
+///
+/// - String IDs detached from entities (no `TabGroup` ancestor, window, or
+///   spawned node required).
+/// - `Leave`/`Stop` edge behavior (Bevy tabbing always wraps).
+/// - `canRequestFocus` and the `descendantsAreFocusable` /
+///   `descendantsAreTraversable` subtree flags.
+/// - A focus-history stack with [`UnfocusDisposition`].
+/// - A `ButtonInput` trigger that works headless. Bevy's observer instead
+///   needs `KeyboardInput` messages dispatched to a primary window.
+///
+/// For bound entities the two models stay in sync both ways (FOK-01):
+/// [`super::FocusSurface`] spawns a `TabIndex`, and
+/// [`super::mirror_input_focus_system`] mirrors focus between this scope and
+/// `InputFocus`.
+///
+/// While the [`super::focus_navigation::NativeTabNavigationActive`] probe
+/// reports Bevy's native tab engine registered (tab navigation plus input
+/// dispatch) and a primary window exists for its observer, Bevy owns Tab and
+/// the scope follows.
+///
+/// The headless message-routed traversal runs in every other shape (no
+/// native engine, headless hosts included; a primary window alone never
+/// decides).
+///
 /// While the probe reports the native engine registered,
 /// [`super::sync_focus_tab_indices_system`] also publishes this scope's
 /// effective order ([`Self::traversal_ids`]: widget, reading, or ordered
 /// policy, lexical keys included) as distinct `TabIndex` ranks on bound
-/// surfaces — non-traversable surfaces get `-1`, explicit builder
-/// indices are exempt (WP-21-1/FOK-01) — so the native observer steps
-/// in the scope's order, not hierarchy order over truncated spawn
-/// indices. The sequential/directional edge split (FOK-02) applies to
-/// this scope's own traversal; under the native engine a
-/// non-`closedLoop` sequential edge (`leaveFlutterView`/`stop`/
-/// `parentScope`) is owned by the foundation dispatch terminal step
-/// (WP-23-3), which computes the target from this scope and stops
-/// the bubble before the window step — Bevy's always-wrapping
-/// observer only owns `closedLoop` (Flutter's default), where
-/// wrapping is the policy.
+/// surfaces.
+///
+/// Non-traversable surfaces get `-1`, and explicit builder indices are exempt
+/// (WP-21-1/FOK-01), so the native observer steps in the scope's order, not
+/// hierarchy order over truncated spawn indices.
+///
+/// The sequential/directional edge split (FOK-02) applies to this scope's own
+/// traversal. Under the native engine, a non-`closedLoop` sequential edge
+/// (`leaveFlutterView`/`stop`/`parentScope`) is owned by the foundation
+/// dispatch terminal step (WP-23-3), which computes the target from this
+/// scope and stops the bubble before the window step.
+///
+/// Bevy's always-wrapping observer only owns `closedLoop` (Flutter's
+/// default), where wrapping is the policy.
 ///
 /// The `Vec` fields are public API, so no derived index (e.g.
 /// `HashMap<String, usize>`) is cached on the struct: direct field mutation
-/// would silently stale it. Indexes are built per call where they pay off
-/// ([`Self::set_order`], [`Self::unfocus`]), and ancestor checks walk the
-/// parent chain without allocating.
+/// would silently stale it.
+///
+/// Indexes are built per call where they pay off ([`Self::set_order`],
+/// [`Self::unfocus`]), and ancestor checks walk the parent chain without
+/// allocating.
 #[derive(Resource, Debug, Clone, PartialEq)]
 pub struct FocusScopeState {
     /// Registered focusable IDs in traversal order.
@@ -221,24 +246,29 @@ pub struct FocusScopeState {
     pub skipped: Vec<String>,
     /// Behavior when sequential traversal (Tab / Shift+Tab,
     /// [`Self::focus_next`] / [`Self::focus_prev`]) runs past the first or
-    /// last entry — Flutter's `traversalEdgeBehavior`
+    /// last entry.
+    ///
+    /// Mirrors Flutter's `traversalEdgeBehavior`
     /// (`focus_manager.dart:1365`, default `closedLoop`).
     pub edge_behavior: TraversalEdgeBehavior,
     /// Behavior when directional traversal ([`Self::focus_in_direction`])
-    /// runs past the edge — Flutter's `directionalTraversalEdgeBehavior`
-    /// (`focus_manager.dart:1366`, default `stop`: directional moves stay
-    /// at the edge instead of wrapping like sequential Tab).
+    /// runs past the edge.
+    ///
+    /// Mirrors Flutter's `directionalTraversalEdgeBehavior`
+    /// (`focus_manager.dart:1366`, default `stop`: directional moves stay at
+    /// the edge instead of wrapping like sequential Tab).
     pub directional_edge_behavior: TraversalEdgeBehavior,
     /// Previously focused IDs, most recent last (Flutter's focus history).
     pub history: Vec<String>,
     /// Per-scope focused-child history stacks (WP-10/FOK-04), keyed by
     /// enclosing scope ID — `""` is the root scope — each stack deduped
-    /// with the most recent focused child last (Flutter's
-    /// `_focusedChildren`, `focus_manager.dart:1409-1411`, maintained by
-    /// `_setAsFocusedChildForScope`, `:1231-1235`). The legacy flat
-    /// [`Self::history`] stack above stays maintained alongside for
-    /// compatibility; [`UnfocusDisposition::PreviouslyFocusedChild`]
-    /// restores from the enclosing scope's stack first.
+    /// with the most recent focused child last.
+    ///
+    /// Mirrors Flutter's `_focusedChildren`, `focus_manager.dart:1409-1411`,
+    /// maintained by `_setAsFocusedChildForScope`, `:1231-1235`. The legacy
+    /// flat [`Self::history`] stack above stays maintained alongside for
+    /// compatibility; [`UnfocusDisposition::PreviouslyFocusedChild`] restores
+    /// from the enclosing scope's stack first.
     pub scope_histories: HashMap<String, Vec<String>>,
     /// `(child, parent)` focus-tree links.
     pub parents: Vec<(String, String)>,
@@ -253,59 +283,65 @@ pub struct FocusScopeState {
     /// Effective traversal order policy (default [`TraversalPolicy::WidgetOrder`]).
     pub traversal_policy: TraversalPolicy,
     /// `(id, origin, size)` geometry used by
-    /// [`TraversalPolicy::ReadingOrder`] and
-    /// [`Self::focus_in_direction`], supplied via [`Self::set_rect`]
-    /// (hosts read these from layout; `sync_focus_rects_system` fills them
-    /// from bound entities' `ComputedNode` + `UiGlobalTransform`).
+    /// [`TraversalPolicy::ReadingOrder`] and [`Self::focus_in_direction`].
+    ///
+    /// Supplied via [`Self::set_rect`] (hosts read these from layout;
+    /// `sync_focus_rects_system` fills them from bound entities'
+    /// `ComputedNode` + `UiGlobalTransform`).
     pub rects: Vec<(String, Vec2, Vec2)>,
     /// Focus requests for not-yet-registered IDs, flushed by
     /// [`Self::register`] (Flutter's deferred `requestFocus` for detached
     /// nodes, `focus_manager.dart` marked-for-focus).
     pub pending_focus: Vec<String>,
     /// Registered ID of the enclosing scope node that
-    /// [`UnfocusDisposition::Scope`] focuses first when designated
-    /// (Flutter unfocuses to the nearest enclosing `FocusScopeNode`).
-    /// Without a designation, `Scope` lands on the first traversable
-    /// node after the enclosing scope in its parent scope (the
-    /// `parentScope` edge target, WP-10/FOK-04); with neither, it
-    /// simply clears focus. Hosts designate via
-    /// [`Self::set_scope_parent`]; bound surfaces derive their
-    /// enclosing scope from the `ChildOf` chain instead (see
+    /// [`UnfocusDisposition::Scope`] focuses first when designated.
+    ///
+    /// Flutter unfocuses to the nearest enclosing `FocusScopeNode`. Without
+    /// a designation, `Scope` lands on the first traversable node after the
+    /// enclosing scope in its parent scope (the `parentScope` edge target,
+    /// WP-10/FOK-04); with neither, it simply clears focus. Hosts designate
+    /// via [`Self::set_scope_parent`]; bound surfaces derive their enclosing
+    /// scope from the `ChildOf` chain instead (see
     /// `sync_focus_tree_links_system`).
     pub scope_parent: Option<String>,
-    /// Reading direction of this scope's subtree root (WP-10/FOK-05):
-    /// mirrors [`TraversalPolicy::ReadingOrder`] band ordering — LTR
-    /// picks left edges ascending, RTL right edges descending
-    /// (Flutter's ambient `Directionality` of the traversal group,
+    /// Reading direction of this scope's subtree root (WP-10/FOK-05).
+    ///
+    /// Mirrors [`TraversalPolicy::ReadingOrder`] band ordering: LTR picks
+    /// left edges ascending, RTL right edges descending (Flutter's ambient
+    /// `Directionality` of the traversal group,
     /// `focus_traversal.dart:1490-1501`). Hosts set it directly or via
-    /// [`Self::set_text_direction`]; the surface sync derives it from
-    /// a top-level surface's `Node.direction`.
+    /// [`Self::set_text_direction`]; the surface sync derives it from a
+    /// top-level surface's `Node.direction`.
     pub text_direction: TextDirection,
     /// Whether the keyboard focus indicator should be shown for the
-    /// focused ID (the `FocusHighlightMode` lite of WP-10; Flutter's
-    /// `FocusManager.highlightMode`, `focus_manager.dart:1551-1567`):
-    /// `true` after keyboard traversal, `false` after pointer or
-    /// assistive-technology focus. Maintained by the foundation systems
-    /// (polling traversal, the `InputFocus` mirror, the accessibility
-    /// handler, and `FocusSurface` autofocus); direct [`Self::focus`]
-    /// calls do not change it.
+    /// focused ID (the `FocusHighlightMode` lite of WP-10).
+    ///
+    /// Mirrors Flutter's `FocusManager.highlightMode`,
+    /// `focus_manager.dart:1551-1567`: `true` after keyboard traversal,
+    /// `false` after pointer or assistive-technology focus.
+    ///
+    /// Maintained by the foundation systems (polling traversal, the
+    /// `InputFocus` mirror, the accessibility handler, and `FocusSurface`
+    /// autofocus); direct [`Self::focus`] calls do not change it.
     pub focus_visible: bool,
-    /// Sequential-focus navigation starting point (WP-16/SEM-05):
-    /// the registered ID assistive technology last marked via AccessKit
-    /// `SetSequentialFocusNavigationStartingPoint` (the `sortKey`
-    /// substitute — AccessKit 0.24 carries no sort key). While nothing
-    /// is focused, sequential traversal resumes after (forward) or
-    /// before (backward) this anchor instead of entering at the
-    /// scope's remembered child / first or last entry; the anchor
-    /// itself need not be traversable. `None` keeps the classic
-    /// re-entry behaviour.
+    /// Sequential-focus navigation starting point (WP-16/SEM-05).
+    ///
+    /// The registered ID assistive technology last marked via AccessKit
+    /// `SetSequentialFocusNavigationStartingPoint` (the `sortKey` substitute
+    /// — AccessKit 0.24 carries no sort key).
+    ///
+    /// While nothing is focused, sequential traversal resumes after (forward)
+    /// or before (backward) this anchor instead of entering at the scope's
+    /// remembered child / first or last entry; the anchor itself need not be
+    /// traversable. `None` keeps the classic re-entry behaviour.
     pub sequential_focus_starting_point: Option<String>,
 }
 
 impl Default for FocusScopeState {
-    /// Creates an empty scope with Flutter's edge defaults: sequential
-    /// traversal wraps (`closedLoop`, `focus_manager.dart:1365`) while
-    /// directional traversal stops at the edge (`stop`, `:1366`) — the
+    /// Creates an empty scope with Flutter's edge defaults.
+    ///
+    /// Sequential traversal wraps (`closedLoop`, `focus_manager.dart:1365`)
+    /// while directional traversal stops at the edge (`stop`, `:1366`) — the
     /// split the derived `Default` cannot express from one enum default.
     fn default() -> Self {
         Self {
@@ -361,7 +397,9 @@ impl FocusScopeState {
     }
 
     /// Removes `id` from the scope entirely, purging every list that can
-    /// mention it: traversal order, skipped/flag lists, focus history,
+    /// mention it.
+    ///
+    /// That covers traversal order, skipped/flag lists, focus history,
     /// parent links (as child and as parent), reading-order rects,
     /// pending-focus queue, ordered-policy keys, and the scope-parent
     /// designation.
@@ -403,10 +441,12 @@ impl FocusScopeState {
     }
 
     /// Records the layout rect of `id` for [`TraversalPolicy::ReadingOrder`]
-    /// and [`Self::focus_in_direction`] (Flutter's reading-order and
-    /// directional sorts consume `RenderBox` geometry; in this string scope
-    /// the host supplies `(origin, size)` instead — `sync_focus_rects_system`
-    /// fills these from bound entities' `ComputedNode`).
+    /// and [`Self::focus_in_direction`].
+    ///
+    /// Flutter's reading-order and directional sorts consume `RenderBox`
+    /// geometry; in this string scope the host supplies `(origin, size)`
+    /// instead (`sync_focus_rects_system` fills these from bound entities'
+    /// `ComputedNode`).
     ///
     /// The rect is stored even when `id` is not registered yet, so geometry
     /// may precede [`Self::register`]; returns `true` when `id` is already
@@ -438,16 +478,19 @@ impl FocusScopeState {
     }
 
     /// Sets the subtree-root reading direction used by
-    /// [`TraversalPolicy::ReadingOrder`] band ordering (WP-10/FOK-05;
-    /// Flutter's ambient `Directionality` of the enclosing traversal
-    /// group, `focus_traversal.dart:1463-1465,1496-1499`).
+    /// [`TraversalPolicy::ReadingOrder`] band ordering (WP-10/FOK-05).
+    ///
+    /// Mirrors Flutter's ambient `Directionality` of the enclosing traversal
+    /// group, `focus_traversal.dart:1463-1465,1496-1499`.
     pub const fn set_text_direction(&mut self, direction: TextDirection) {
         self.text_direction = direction;
     }
 
     /// Assigns `key` to `id` for [`TraversalPolicy::Ordered`], switching the
-    /// policy to `Ordered` when it is not already (Flutter's
-    /// `FocusTraversalOrder` widget assigns a `FocusOrder` per subtree).
+    /// policy to `Ordered` when it is not already.
+    ///
+    /// Mirrors Flutter's `FocusTraversalOrder` widget, which assigns a
+    /// `FocusOrder` per subtree.
     ///
     /// Returns `false` when `id` is not registered.
     pub fn set_order_key(&mut self, id: impl Into<String>, key: FocusOrderKey) -> bool {
@@ -696,10 +739,11 @@ impl FocusScopeState {
         true
     }
 
-    /// Returns `true` when `id` is excluded from traversal: either its own
-    /// `skipTraversal` flag is set, or an ancestor disabled descendant
-    /// traversal (Flutter's `skipTraversal` getter folds in every
-    /// ancestor's `!descendantsAreTraversable`).
+    /// Returns `true` when `id` is excluded from traversal.
+    ///
+    /// That is the case when either its own `skipTraversal` flag is set, or
+    /// an ancestor disabled descendant traversal (Flutter's `skipTraversal`
+    /// getter folds in every ancestor's `!descendantsAreTraversable`).
     #[must_use]
     pub fn is_skipped(&self, id: &str) -> bool {
         self.skipped.iter().any(|existing| existing == id)
@@ -712,23 +756,28 @@ impl FocusScopeState {
 
     /// Sets the sequential traversal edge behavior (Flutter's
     /// `traversalEdgeBehavior`, `focus_manager.dart:1365`; default
-    /// `closedLoop`). Directional moves use
-    /// [`Self::set_directional_edge_behavior`] instead (FOK-02).
+    /// `closedLoop`).
+    ///
+    /// Directional moves use [`Self::set_directional_edge_behavior`] instead
+    /// (FOK-02).
     pub const fn set_edge_behavior(&mut self, behavior: TraversalEdgeBehavior) {
         self.edge_behavior = behavior;
     }
 
     /// Sets the directional traversal edge behavior (Flutter's
     /// `directionalTraversalEdgeBehavior`, `focus_manager.dart:1366`;
-    /// default `stop`). Sequential Tab keeps using
-    /// [`Self::set_edge_behavior`].
+    /// default `stop`).
+    ///
+    /// Sequential Tab keeps using [`Self::set_edge_behavior`].
     pub const fn set_directional_edge_behavior(&mut self, behavior: TraversalEdgeBehavior) {
         self.directional_edge_behavior = behavior;
     }
 
     /// Returns the indices of [`Self::order`] in effective traversal order
-    /// for [`Self::traversal_policy`] (indices, so public-field mutation can
-    /// never stale a cached permutation).
+    /// for [`Self::traversal_policy`].
+    ///
+    /// Indices, not IDs, so public-field mutation can never stale a cached
+    /// permutation.
     pub(crate) fn sorted_indices(&self) -> Vec<usize> {
         match &self.traversal_policy {
             TraversalPolicy::WidgetOrder => (0..self.order.len()).collect(),
@@ -850,10 +899,11 @@ impl FocusScopeState {
         self.can_request_focus(parent).then(|| parent.clone())
     }
 
-    /// Restores the most recent history entry that can still request
-    /// focus (skipping the outgoing ID itself and entries that became
-    /// unfocusable, e.g. through the flag setters that call this);
-    /// falls back to the validated scope-parent, mirroring Flutter's
+    /// Restores the most recent history entry that can still request focus,
+    /// skipping the outgoing ID itself and entries that became unfocusable
+    /// (e.g. through the flag setters that call this).
+    ///
+    /// Falls back to the validated scope-parent, mirroring Flutter's
     /// "no previously focused child behaves like `scope`".
     fn restore_previous_focus(&mut self) {
         let outgoing = self.focused.clone();
@@ -904,19 +954,21 @@ impl FocusScopeState {
     }
 
     /// Clears focus according to Flutter's [`UnfocusDisposition`], returning
-    /// the ID focused afterwards (`None` — the false-equivalent — when
-    /// nothing, or no nonexistent-then-restorable ID, remains focused).
+    /// the ID focused afterwards.
     ///
-    /// `Scope` clears the enclosing scope's focus history plus the
-    /// legacy flat stack (Flutter clears `_focusedChildren`,
+    /// The return is `None` (the false-equivalent) when nothing, or no
+    /// nonexistent-then-restorable ID, remains focused.
+    ///
+    /// `Scope` clears the enclosing scope's focus history plus the legacy
+    /// flat stack (Flutter clears `_focusedChildren`,
     /// `focus_manager.dart:932-945`), then focuses the registered
-    /// scope-parent designated via [`Self::set_scope_parent`] if any,
-    /// otherwise the first traversable node after the enclosing scope
-    /// in its parent scope (the `parentScope` edge target,
-    /// WP-10/FOK-04), otherwise nothing.
-    /// `PreviouslyFocusedChild` restores the most recent history entry
-    /// that can still request focus, falling back to `Scope`.
-    /// `View` is a deprecated alias for `Scope`+Clear.
+    /// scope-parent designated via [`Self::set_scope_parent`] if any.
+    ///
+    /// Otherwise it focuses the first traversable node after the enclosing
+    /// scope in its parent scope (the `parentScope` edge target,
+    /// WP-10/FOK-04), or nothing. `PreviouslyFocusedChild` restores the most
+    /// recent history entry that can still request focus, falling back to
+    /// `Scope`. `View` is a deprecated alias for `Scope`+Clear.
     #[allow(
         deprecated,
         reason = "`View` is retained as a deprecated Scope+Clear alias and handled here"
@@ -1031,27 +1083,33 @@ impl FocusScopeState {
     /// from `sync_focus_rects_system`).
     ///
     /// Mirrors Flutter's directional traversal
-    /// (`DirectionalFocusTraversalPolicyMixin`, `focus_traversal.dart`):
-    /// candidates are the traversable IDs whose center lies beyond the
+    /// (`DirectionalFocusTraversalPolicyMixin`, `focus_traversal.dart`).
+    ///
+    /// Candidates are the traversable IDs whose center lies beyond the
     /// focused rect's edge in that direction (Flutter's
-    /// `_sortAndFilter{Vertically,Horizontally}`); among them, IDs
-    /// intersecting the focused rect's band on the cross axis win, picked
-    /// by center distance along the direction (ties: cross-axis distance,
-    /// then traversal position). Without an in-band candidate, Flutter
-    /// picks the rect whose closest edge is nearest horizontally
-    /// (vertical moves; `_sortClosestEdgesByDistancePreferHorizontal`) or
-    /// vertically (horizontal moves), ties by center distance on the other
-    /// axis. With no focused rect, the extreme rect in the direction is
-    /// picked (topmost for `Down`, bottommost for `Up`, leftmost for
-    /// `Right`, rightmost for `Left`), like `findFirstFocusInDirection`.
+    /// `_sortAndFilter{Vertically,Horizontally}`). Among them, IDs
+    /// intersecting the focused rect's band on the cross axis win, picked by
+    /// center distance along the direction (ties: cross-axis distance, then
+    /// traversal position).
+    ///
+    /// Without an in-band candidate, Flutter picks the rect whose closest
+    /// edge is nearest horizontally (vertical moves;
+    /// `_sortClosestEdgesByDistancePreferHorizontal`) or vertically
+    /// (horizontal moves), ties by center distance on the other axis.
+    ///
+    /// With no focused rect, the extreme rect in the direction is picked
+    /// (topmost for `Down`, bottommost for `Up`, leftmost for `Right`,
+    /// rightmost for `Left`), like `findFirstFocusInDirection`.
+    ///
     /// At the edge, [`Self::directional_edge_behavior`] applies (Flutter's
     /// `directionalTraversalEdgeBehavior`, `focus_manager.dart:1366`,
     /// default `stop` — FOK-02, independent of the sequential
-    /// [`Self::edge_behavior`]): `Stop` stays, `Leave` clears,
-    /// `ClosedLoop` wraps to the far side, and `ParentScope` moves to
-    /// the first traversable node after the enclosing scope in its
-    /// parent scope (falling back to the wrap). Returns the focused ID
-    /// afterwards.
+    /// [`Self::edge_behavior`]).
+    ///
+    /// `Stop` stays, `Leave` clears, `ClosedLoop` wraps to the far side, and
+    /// `ParentScope` moves to the first traversable node after the enclosing
+    /// scope in its parent scope (falling back to the wrap). Returns the
+    /// focused ID afterwards.
     pub fn focus_in_direction(&mut self, direction: FocusDirection) -> Option<&str> {
         let candidates = self.directional_candidates();
         if candidates.is_empty() {

@@ -11,6 +11,7 @@ mod slider;
 mod sliding_segmented;
 mod switch;
 
+/// Spawns the sample for `route`, returning `false` if the route is unknown.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "cupertino-cupertinocheckbox" => {

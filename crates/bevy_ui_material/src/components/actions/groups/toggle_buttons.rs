@@ -3,13 +3,17 @@
 //! Flutter's `ToggleButtons` (`toggle_buttons.dart`) is a stateless,
 //! host-driven row or column of toggle cells: the host owns the
 //! selection list and `onPressed(index)` rewrites it however it wants
-//! (`toggle_buttons.dart:74-174`). This crate's ECS convention instead
-//! stores the selection on the [`ToggleButtons`] root component and
-//! rewrites it from the cell `Activate` observer, so hosts read or
-//! mutate the component directly and react through the `Md3Toggled`
-//! and `Md3MultiSelectionChanged` events. Neither event fires for
-//! programmatic component mutations (the `Changed` sync owns repaint
-//! only), mirroring the segmented-button observer/sync split.
+//! (`toggle_buttons.dart:74-174`).
+//!
+//! This crate's ECS convention instead stores the selection on the
+//! [`ToggleButtons`] root component and rewrites it from the cell
+//! `Activate` observer, so hosts read or mutate the component directly
+//! and react through the `Md3Toggled` and `Md3MultiSelectionChanged`
+//! events.
+//!
+//! Neither event fires for programmatic component mutations (the
+//! `Changed` sync owns repaint only), mirroring the segmented-button
+//! observer/sync split.
 //!
 //! Paint defaults (Flutter `toggle_buttons.dart`):
 //!

@@ -19,6 +19,7 @@ const DAYS: &[&str] = &["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const OVERLAY_OFF: &[&str] = &["Alpha", "Bravo", "Charlie", "Delta"];
 const LOCKED: &[&str] = &["Locked A", "Locked B", "Locked C"];
 
+/// Links a wheel picker to its labels and the texts updated on each selection.
 #[derive(Component)]
 struct WheelInfo {
     labels: &'static [&'static str],
@@ -26,6 +27,7 @@ struct WheelInfo {
     status: Entity,
 }
 
+/// Updates the readout and status texts when a wheel picker reports a new selection.
 fn on_picker_changed(
     changed: On<CupertinoPickerChanged>,
     infos: Query<&WheelInfo>,
@@ -47,6 +49,7 @@ fn on_picker_changed(
     );
 }
 
+/// Builds one titled cell containing a wheel picker and its change readout.
 fn wheel_cell(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -84,6 +87,7 @@ fn wheel_cell(
     entity
 }
 
+/// Builds the sample page with bounded, looping, magnifier, and disabled wheels.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,

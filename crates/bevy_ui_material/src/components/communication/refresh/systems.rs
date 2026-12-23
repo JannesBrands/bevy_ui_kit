@@ -68,12 +68,13 @@ pub fn emit_refresh_requests_system(
 ///
 /// Travel follows [`Md3RefreshIndicatorState::position_factor`] (overshooting
 /// to `1.5 × displacement` at the arm point, resting at `1.0 ×` after the
-/// snap), opacity follows
-/// [`Md3RefreshIndicatorState::painted_opacity`], the surface scale follows
-/// the `done` scale-out, the ring rotates by the preserved spin angle, and
-/// the arrowhead container scales by
-/// [`Md3RefreshIndicatorState::arrowhead_scale`] so the triangle grows with
-/// the pull exactly like Flutter's `Interval(0.1, 0.33)` arrowhead.
+/// snap), opacity follows [`Md3RefreshIndicatorState::painted_opacity`], and
+/// the surface scale follows the `done` scale-out.
+///
+/// The ring rotates by the preserved spin angle, and the arrowhead container
+/// scales by [`Md3RefreshIndicatorState::arrowhead_scale`] so the triangle
+/// grows with the pull exactly like Flutter's `Interval(0.1, 0.33)`
+/// arrowhead.
 pub fn sync_refresh_indicator_nodes_system(
     mut surfaces: Query<
         (

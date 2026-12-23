@@ -8,15 +8,19 @@
 //! The surface spawns no native `bevy_ui_widgets::Button` (WP-22-2/F-02):
 //! upstream `Button` observers stop event propagation to ancestors on
 //! press/release/click, which starved an outer gesture surface of the
-//! press before its recognizers could even arm. The effects downstream
-//! layers actually consumed from `Button` — the `Pressed` marker Md3
-//! ripple/highlight observers listen for via `Add<Pressed>`, and
-//! `Activate` from a primary click or Enter/Space — are reproduced by
-//! the `on_surface_*` observers below, none of which calls
-//! `propagate(false)`: propagation control stays with the gesture
-//! arena alone (the eager-press stop in `on_gesture_pointer_press` and
-//! the double-tap drag hold in `on_gesture_pointer_drag`, both in
-//! `gesture_core`).
+//! press before its recognizers could even arm.
+//!
+//! The effects downstream layers actually consumed from `Button` are
+//! reproduced by the `on_surface_*` observers below:
+//!
+//! - the `Pressed` marker Md3 ripple/highlight observers listen for via
+//!   `Add<Pressed>`,
+//! - `Activate` from a primary click or Enter/Space.
+//!
+//! None of those observers calls `propagate(false)`: propagation control
+//! stays with the gesture arena alone (the eager-press stop in
+//! `on_gesture_pointer_press` and the double-tap drag hold in
+//! `on_gesture_pointer_drag`, both in `gesture_core`).
 
 use super::gesture_arena::ArenaMode;
 use super::gesture_core::{
@@ -45,7 +49,8 @@ use bevy::ui::{InteractionDisabled, Pressed, Val};
 use bevy::ui_widgets::{Activate, ActivateOnPress};
 use std::sync::Arc;
 
-/// Shared surface configuration for [`crate::input::GestureDetector`] and [`crate::input::InkWell`].
+/// Shared surface configuration for [`crate::input::GestureDetector`] and
+/// [`crate::input::InkWell`].
 pub(super) struct ActivationSurface {
     /// Layout and visual style of the interactive node.
     pub(super) style: UiStyle,
@@ -57,7 +62,7 @@ pub(super) struct ActivationSurface {
     pub(super) callbacks: GestureCallbacks,
     /// Whether hover/pressed interaction state is tracked on the entity.
     pub(super) track_interaction: bool,
-    /// Hit-test policy mirrored onto [`Pickable`].
+    /// Hit-test policy mirrored onto `Pickable`.
     ///
     /// `None` means the author never chose one: the spawn-time default
     /// resolves to [`HitTestBehavior::Translucent`] for a childless surface
@@ -267,14 +272,15 @@ impl ActivationSurface {
     }
 }
 
-/// Marks a primary press with [`Pressed`], mirroring upstream
-/// `Button`'s press observer (`bevy_ui_widgets/button.rs`,
-/// `button_on_pointer_down`) minus its `propagate(false)`: design-system
-/// ripple/highlight observers key off `Add<Pressed>` and must keep
-/// working on gesture surfaces, while the event keeps bubbling so
-/// ancestor surfaces arm their recognizers too (F-02). A surface
-/// carrying [`ActivateOnPress`] additionally activates at press, like
-/// upstream menu buttons.
+/// Marks a primary press with [`Pressed`], mirroring upstream `Button`'s
+/// press observer (`bevy_ui_widgets/button.rs`, `button_on_pointer_down`)
+/// minus its `propagate(false)`.
+///
+/// Design-system ripple/highlight observers key off `Add<Pressed>` and must
+/// keep working on gesture surfaces, while the event keeps bubbling so
+/// ancestor surfaces arm their recognizers too (F-02). A surface carrying
+/// [`ActivateOnPress`] additionally activates at press, like upstream menu
+/// buttons.
 fn on_surface_pointer_press(
     press: On<PointerPress>,
     mut states: Query<(Has<Pressed>, Has<InteractionDisabled>, Has<ActivateOnPress>)>,
@@ -376,14 +382,16 @@ fn on_surface_pointer_click(
 }
 
 /// Emits [`Activate`] when the focused surface itself receives an
-/// Enter/Space press (upstream `button_on_key_event` minus the
-/// propagation stop). `FocusedInput` bubbles from the focused entity
-/// through its ancestors, rewriting `focused_entity` to the current
-/// bubble entity at each step; comparing it against
-/// `original_event_target()` therefore selects exactly the step where
-/// this surface *is* the focused entity — an ancestor surface must
-/// not fire for a focused descendant, matching upstream's
-/// focused-entity query.
+/// Enter/Space press (upstream `button_on_key_event` minus the propagation
+/// stop).
+///
+/// `FocusedInput` bubbles from the focused entity through its ancestors,
+/// rewriting `focused_entity` to the current bubble entity at each step;
+/// comparing it against `original_event_target()` therefore selects exactly
+/// the step where this surface *is* the focused entity.
+///
+/// An ancestor surface must not fire for a focused descendant, matching
+/// upstream's focused-entity query.
 fn on_surface_focused_key(
     event: On<FocusedInput<KeyboardInput>>,
     disabled: Query<(), With<InteractionDisabled>>,

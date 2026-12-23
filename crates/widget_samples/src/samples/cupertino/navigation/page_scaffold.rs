@@ -21,6 +21,7 @@ use super::common::{
 const TOP_SAFE_AREA_DP: f32 = 44.0;
 const KEYBOARD_INSET_DP: f32 = 120.0;
 
+/// Which scaffold setting a configure-card switch controls.
 #[derive(Clone, Copy)]
 enum ScaffoldToggleKind {
     ShowBar,
@@ -31,9 +32,11 @@ enum ScaffoldToggleKind {
     KeyboardInset,
 }
 
+/// Marks a switch with the `ScaffoldToggleKind` setting it changes.
 #[derive(Component)]
 struct ScaffoldToggle(ScaffoldToggleKind);
 
+/// Holds the preview's current switch settings and the scaffold entity they built.
 #[derive(Component, Clone, Copy)]
 struct ScaffoldConfig {
     show_bar: bool,
@@ -45,6 +48,7 @@ struct ScaffoldConfig {
     scaffold: Option<Entity>,
 }
 
+/// Builds the scaffold demo with switches for the bar, insets, and keyboard resizing.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -132,6 +136,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Formats the status headline from the bar state and the inset values in `dp`.
 fn format_status(config: &ScaffoldConfig) -> String {
     let bar = if !config.show_bar {
         "off"
@@ -157,6 +162,7 @@ fn format_status(config: &ScaffoldConfig) -> String {
     )
 }
 
+/// Spawns a scrollable scaffold preview shaped by `config` and returns the scaffold entity.
 fn spawn_scaffold_preview(
     commands: &mut Commands,
     theme: &CupertinoThemeData,
@@ -239,6 +245,7 @@ fn spawn_scaffold_preview(
     scaffold.spawn(commands, host, theme)
 }
 
+/// Despawns the old preview scaffold, rebuilds it from `config`, and refreshes the status.
 fn rebuild_scaffold(
     commands: &mut Commands,
     theme: &CupertinoThemeData,
@@ -256,6 +263,7 @@ fn rebuild_scaffold(
     }
 }
 
+/// Applies a switch change to the inset resources and rebuilds the scaffold preview.
 fn on_toggle_changed(
     changed: On<CupertinoSwitchChanged>,
     toggles: Query<&ScaffoldToggle>,
@@ -299,6 +307,7 @@ fn on_toggle_changed(
     }
 }
 
+/// Emits a `CupertinoStatusBarTap` scoped to the preview scaffold, then logs it.
 fn on_status_bar_tap_button(
     _activated: On<CupertinoActivated>,
     configs: Query<&ScaffoldConfig>,

@@ -16,6 +16,7 @@ use bevy_ui_material::{Md3IconId, SemanticToken};
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// The three-destination set (Home, Plan, Settings) shared by the bar and rail samples.
 fn destinations_3() -> Vec<Md3NavigationDestination> {
     vec![
         Md3NavigationDestination::new(0, "Home", Md3IconId::Home),
@@ -24,6 +25,7 @@ fn destinations_3() -> Vec<Md3NavigationDestination> {
     ]
 }
 
+/// The four-destination set (Home, Plan, Tasks, Settings) used by label variants.
 fn destinations_4() -> Vec<Md3NavigationDestination> {
     vec![
         Md3NavigationDestination::new(0, "Home", Md3IconId::Home),
@@ -33,6 +35,7 @@ fn destinations_4() -> Vec<Md3NavigationDestination> {
     ]
 }
 
+/// The five-destination set (Home, Plan, Tasks, Reports, Settings) used by drawers.
 fn destinations_5() -> Vec<Md3NavigationDestination> {
     vec![
         Md3NavigationDestination::new(0, "Home", Md3IconId::Home),
@@ -99,6 +102,7 @@ pub(super) fn spawn_navigation_bar(cx: &mut SampleContext<'_, '_, '_>) {
     }
 }
 
+/// Spawns one captioned rail preview in a fixed stage, observes its selection, and returns it.
 fn spawn_rail_cell(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,

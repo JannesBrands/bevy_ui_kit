@@ -38,6 +38,10 @@ const UI_TEXT_COLOR_NAMES: [&str; 4] = ["white", "blue", "orange", "green"];
 const UI_TEXT_ALIGN_NAMES: [&str; 4] = ["left", "center", "right", "justify"];
 const UI_TEXT_DECORS: [&str; 4] = ["none", "underline", "strikethrough", "both"];
 
+/// Indices of the currently selected `UiText` style options.
+///
+/// Each field indexes one of the option tables used by the sample controls:
+/// size, weight, color, alignment, and decoration.
 #[derive(Component, Clone, Copy)]
 struct UiTextState {
     size: usize,
@@ -47,6 +51,7 @@ struct UiTextState {
     decor: usize,
 }
 
+/// Builds the status line that describes the current `UiText` style options.
 fn ui_text_summary(state: UiTextState) -> String {
     format!(
         "{} px · weight {} · {} · align {} · {}",
@@ -58,6 +63,8 @@ fn ui_text_summary(state: UiTextState) -> String {
     )
 }
 
+/// Renders the `UiText` sample with live controls for size, weight, color,
+/// alignment, and decoration.
 pub(super) fn uitext(cx: &mut SampleContext<'_, '_, '_>) {
     let page = foundation_page(
         cx,
@@ -207,6 +214,11 @@ pub(super) fn uitext(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-D02: UiTextSpan (RichText)
 // ---------------------------------------------------------------------------
 
+/// Toggle state for the rich-text sample.
+///
+/// The `bold` and `highlight` flags choose between authored per-span styles
+/// and uniform overrides, while `palette` and `narrow` drive the color and
+/// width controls.
 #[derive(Component, Clone, Copy)]
 struct RichTextState {
     /// `true` = authored per-span weights are in effect, `false` = the
@@ -227,6 +239,7 @@ struct RichAuthoredStyles {
     entries: Vec<(Entity, FontWeight, Color, Option<Color>)>,
 }
 
+/// Builds the status line for the rich-text toggles.
 fn rich_summary(state: RichTextState) -> String {
     format!(
         "bold spans: {} · highlight: {} · palette {} · width: {} px",
@@ -237,6 +250,7 @@ fn rich_summary(state: RichTextState) -> String {
     )
 }
 
+/// Collects every descendant entity of `root` by walking `Children`.
 fn span_descendants(root: Entity, children: &Query<&Children>) -> Vec<Entity> {
     let mut out = Vec::new();
     let mut stack = vec![root];
@@ -251,6 +265,8 @@ fn span_descendants(root: Entity, children: &Query<&Children>) -> Vec<Entity> {
     out
 }
 
+/// Renders the nested `UiTextSpan` rich-text sample with bold, highlight,
+/// palette, and width toggles.
 pub(super) fn uitextspan_richtext(cx: &mut SampleContext<'_, '_, '_>) {
     let page = foundation_page(
         cx,
@@ -452,6 +468,8 @@ pub(super) fn uitextspan_richtext(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-D03: UiSelectableText + SelectionHandle
 // ---------------------------------------------------------------------------
 
+/// Formats a `SelectableTextState` as a status line with the selection range,
+/// selected and total lengths, and the handles and toolbar flags.
 fn selectable_summary(state: &SelectableTextState) -> String {
     let range = state.selection_range().map_or_else(
         || "none".to_owned(),
@@ -466,6 +484,8 @@ fn selectable_summary(state: &SelectableTextState) -> String {
     )
 }
 
+/// Renders the `UiSelectableText` sample with an interactive paragraph, a
+/// non-interactive variant, and selection controls.
 pub(super) fn uiselectabletext(cx: &mut SampleContext<'_, '_, '_>) {
     let page = foundation_page(
         cx,
@@ -590,6 +610,8 @@ const LIMIT_OVERFLOWS: [UiTextOverflow; 4] = [
 ];
 const LIMIT_OVERFLOW_NAMES: [&str; 4] = ["Clip", "Ellipsis", "Fade", "Visible"];
 
+/// Indices of the currently selected text-limit options, plus the soft-wrap
+/// flag.
 #[derive(Component, Clone, Copy)]
 struct LimitsState {
     width: usize,
@@ -598,6 +620,7 @@ struct LimitsState {
     wrap: bool,
 }
 
+/// Builds the status line that describes the current text-limit settings.
 fn limits_summary(state: LimitsState) -> String {
     format!(
         "width {} px · max_lines {} · overflow {} · soft wrap {}",
@@ -608,6 +631,8 @@ fn limits_summary(state: LimitsState) -> String {
     )
 }
 
+/// Renders the `UiTextLimits` sample with controls for width, line cap,
+/// overflow policy, and soft wrapping.
 pub(super) fn uitextlimits(cx: &mut SampleContext<'_, '_, '_>) {
     let page = foundation_page(
         cx,

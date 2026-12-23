@@ -2,24 +2,27 @@
 //!
 //! Flutter paints each row through
 //! `MatrixUtils.createCylindricalProjectionTransform` (radius =
-//! `height * diameterRatio / 2`, angle from the row's fractional
-//! position, perspective `0.003`,
-//! `rendering/list_wheel_viewport.dart:866-882,926-963`). Bevy's
-//! `UiTransform` has rotation/scale/translation but no perspective
-//! axis, so this module applies the simplified model the plan
-//! sanctions (C27 UMSETZEN-VEREINFACHT): the row centre travels to
-//! `sin(angle) * radius` instead of the linear `distance * extent`,
-//! the row scales non-uniformly (`cos(angle)` vertically, the
-//! perspective `w`-divide horizontally), and the magnifier zoom
-//! applies to the centred row when enabled. A true perspective
-//! matrix remains the documented approximation boundary (F10).
+//! `height * diameterRatio / 2`, angle from the row's fractional position,
+//! perspective `0.003`, `rendering/list_wheel_viewport.dart:866-882,926-963`).
+//!
+//! Bevy's `UiTransform` has rotation/scale/translation but no perspective
+//! axis, so this module applies the simplified model the plan sanctions
+//! (C27 UMSETZEN-VEREINFACHT): the row centre travels to `sin(angle) *
+//! radius` instead of the linear `distance * extent`.
+//!
+//! The row scales non-uniformly (`cos(angle)` vertically, the perspective
+//! `w`-divide horizontally), and the magnifier zoom applies to the centred
+//! row when enabled. A true perspective matrix remains the documented
+//! approximation boundary (F10).
 //!
 //! The off-axis origin (C26) follows Flutter's
 //! `_centerOriginTransform`/`_magnifyTransform`: the projection and
 //! magnifier centre sits at `width * (0.5 - offAxisFraction)`
-//! (`list_wheel_viewport.dart:1021-1047`). `UiTransform` scales a
-//! node about its own centre, so a full-width row scaled by `s` about
-//! that origin needs the translation `(origin - width / 2) * (1 - s)`.
+//! (`list_wheel_viewport.dart:1021-1047`).
+//!
+//! `UiTransform` scales a node about its own centre, so a full-width row
+//! scaled by `s` about that origin needs the translation
+//! `(origin - width / 2) * (1 - s)`.
 
 use super::{
     CupertinoTimerColumn, CupertinoWheelState, OVER_AND_UNDER_CENTER_OPACITY,
@@ -83,13 +86,14 @@ pub(super) fn cylindrical_center_offset_px(
     angle.sin() * radius
 }
 
-/// Non-uniform paint scales of a row at `distance_items` from the
-/// centre: `(perspective_scale, cos(angle) * perspective_scale)`,
-/// magnified by the configured zoom for the centred row when the
-/// magnifier is on. `perspective_scale` is the simplified `w`-divide
-/// `1 / (1 + perspective * radius * (1 - cos(angle)))` — exactly `1`
-/// at the centre for every perspective (Flutter pre-scales its
-/// matrix the same way, `painting/matrix_utils.dart:577-580`).
+/// Non-uniform paint scales of a row at `distance_items` from the centre:
+/// `(perspective_scale, cos(angle) * perspective_scale)`, magnified by the
+/// configured zoom for the centred row when the magnifier is on.
+///
+/// `perspective_scale` is the simplified `w`-divide
+/// `1 / (1 + perspective * radius * (1 - cos(angle)))` — exactly `1` at the
+/// centre for every perspective (Flutter pre-scales its matrix the same
+/// way, `painting/matrix_utils.dart:577-580`).
 #[must_use]
 pub(super) fn row_scales(
     distance_items: f32,
@@ -119,12 +123,12 @@ pub(super) fn row_scales(
 }
 
 /// Whether a pool row spanning `screen_top..screen_top + item_extent`
-/// (drum-relative pixels, the unscaled row box the paint sync
-/// positions) lies fully inside the drum: never sliced by either
-/// drum edge and never painted wholly outside it (audit
-/// P01-1/P02-1/P03-1). The 1 dp tolerance mirrors the audit
-/// expectation: sub-pixel overshoot counts as inside, any real
-/// crossing does not.
+/// (drum-relative pixels, the unscaled row box the paint sync positions)
+/// lies fully inside the drum: never sliced by either drum edge and never
+/// painted wholly outside it (audit P01-1/P02-1/P03-1).
+///
+/// The 1 dp tolerance mirrors the audit expectation: sub-pixel overshoot
+/// counts as inside, any real crossing does not.
 #[must_use]
 pub(super) fn row_fully_inside_drum(screen_top: f32, item_extent: f32, drum_height: f32) -> bool {
     if !screen_top.is_finite() || !item_extent.is_finite() || !drum_height.is_finite() {
@@ -137,15 +141,15 @@ pub(super) fn row_fully_inside_drum(screen_top: f32, item_extent: f32, drum_heig
     !crosses_top && !crosses_bottom && !fully_outside
 }
 
-/// Drum-edge culling of a pool row's opacity (audit
-/// P01-1/P02-1/P03-1): a row whose cylindrical screen span crosses
-/// or leaves the drum paints at opacity `0` instead of being sliced
-/// by the drum edge — rows enter the drum whole, never half-cut.
-/// The centred band (`|distance| < 0.5`, the row under the
-/// selection bar) always keeps its base opacity, so a drum shorter
-/// than one item extent still shows its selection. Fully-inside
-/// rows keep `base_opacity` verbatim (centre `1.0`, neighbours
-/// [`OVER_AND_UNDER_CENTER_OPACITY`]).
+/// Drum-edge culling of a pool row's opacity (audit P01-1/P02-1/P03-1):
+/// a row whose cylindrical screen span crosses or leaves the drum paints
+/// at opacity `0` instead of being sliced by the drum edge — rows enter
+/// the drum whole, never half-cut.
+///
+/// The centred band (`|distance| < 0.5`, the row under the selection bar)
+/// always keeps its base opacity, so a drum shorter than one item extent
+/// still shows its selection. Fully-inside rows keep `base_opacity`
+/// verbatim (centre `1.0`, neighbours [`OVER_AND_UNDER_CENTER_OPACITY`]).
 #[must_use]
 pub(super) fn drum_edge_opacity(
     base_opacity: f32,
@@ -215,11 +219,12 @@ pub(super) struct TimerColumnLayout {
 }
 
 impl TimerColumnLayout {
-    /// Layout of column `position` of `column_count` equally wide
-    /// columns. In `hms` the hour group starts `30` dp from the start
-    /// edge, the minute group is centred and the second group ends
-    /// `30` dp before the end edge. With two columns the groups sit at
-    /// the outer half padding, but at least `30` dp from the edge.
+    /// Layout of column `position` of `column_count` equally wide columns.
+    ///
+    /// In `hms` the hour group starts `30` dp from the start edge, the
+    /// minute group is centred and the second group ends `30` dp before the
+    /// end edge. With two columns the groups sit at the outer half padding,
+    /// but at least `30` dp from the edge.
     #[must_use]
     pub(super) fn new(
         column_width_px: f32,
@@ -262,12 +267,13 @@ impl TimerColumnLayout {
     }
 }
 
-/// Widest timer unit word of `column` in `localizations`, measured
-/// at the magnified picker size — Flutter measures the label
-/// widths with the magnified text style even though the word
-/// paints at 17 pt (`date_picker.dart:2402,2431-2439`), so the
-/// group padding keeps that slack. The hour column considers
-/// both its singular and plural words.
+/// Widest timer unit word of `column` in `localizations`, measured at the
+/// magnified picker size.
+///
+/// Flutter measures the label widths with the magnified text style even
+/// though the word paints at 17 pt (`date_picker.dart:2402,2431-2439`), so
+/// the group padding keeps that slack. The hour column considers both its
+/// singular and plural words.
 #[must_use]
 pub(super) fn timer_label_width_px(
     localizations: &CupertinoLocalizations,
@@ -305,12 +311,13 @@ pub(super) const fn row_translation_x(
 }
 
 impl CupertinoWheelState {
-    /// Target domain index for a pointer tap at viewport-local `local_y`,
-    /// inverting the cylindrical projection (`item_center_y`) when layout
-    /// is available: solve `sin(angle(d)) * radius = local_y - height/2`
-    /// for the row distance `d`, then round the fractional position
-    /// `offset + d` to the nearest row. Use [`Self::linear_tap_index_for_local_y`]
-    /// only for the layout-free headless fallback.
+    /// Target domain index for a pointer tap at viewport-local `local_y`.
+    ///
+    /// Inverts the cylindrical projection (`item_center_y`) when layout is
+    /// available: solve `sin(angle(d)) * radius = local_y - height/2` for the
+    /// row distance `d`, then round the fractional position `offset + d` to
+    /// the nearest row. Use [`Self::linear_tap_index_for_local_y`] only for
+    /// the layout-free headless fallback.
     #[must_use]
     pub fn tap_index_for_local_y(&self, local_y: f32) -> i64 {
         let height = self.drum_height();
@@ -373,12 +380,13 @@ impl CupertinoWheelState {
             )
     }
 
-    /// Signed slot distance of `index` from the representative
-    /// fractional offset (negative above the centre, positive
-    /// below; looping indices take the wrapped representative
-    /// nearest the offset). Computed pivot-relative (CUP-04): at a
-    /// domain index millions of rows out, an `f32` domain fraction
-    /// would quantize the sub-item part this distance lives on.
+    /// Signed slot distance of `index` from the representative fractional
+    /// offset (negative above the centre, positive below; looping indices
+    /// take the wrapped representative nearest the offset).
+    ///
+    /// Computed pivot-relative (CUP-04): at a domain index millions of rows
+    /// out, an `f32` domain fraction would quantize the sub-item part this
+    /// distance lives on.
     #[must_use]
     #[allow(
         clippy::cast_precision_loss,

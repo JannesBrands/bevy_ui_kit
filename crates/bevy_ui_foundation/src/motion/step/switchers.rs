@@ -1,3 +1,5 @@
+//! Step systems for hero flights and animated switchers.
+
 use crate::core::{IntoUiElement, UiStyle};
 use crate::display::UiOpacity;
 use crate::input::OverlayHost;
@@ -85,9 +87,11 @@ struct HeroContentPlan {
 /// Plans a hero's flight content: taken under the shuttle when
 /// `take_for_shuttle` and the hero has children (Flutter's default
 /// shuttle shows the arrival hero's child, `heroes.dart:144-147`),
-/// otherwise hidden in place — every child when the hero has children
-/// (the hero's own layout slot stays, so a placeholder can take the
-/// content's place), or the hero entity itself when childless.
+/// otherwise hidden in place.
+///
+/// Hidden in place means every child when the hero has children (the
+/// hero's own layout slot stays, so a placeholder can take the content's
+/// place), or the hero entity itself when childless.
 fn plan_hero_content(content: Vec<Entity>, take_for_shuttle: bool) -> HeroContentPlan {
     if take_for_shuttle && !content.is_empty() {
         return HeroContentPlan {
@@ -112,13 +116,16 @@ fn plan_hero_content(content: Vec<Entity>, take_for_shuttle: bool) -> HeroConten
 
 /// Queues the visibility/reparenting effects of a [`HeroContentPlan`]:
 /// in-place children and a self-hidden hero become
-/// [`Visibility::Hidden`] with their tickers paused
-/// (`TickerModeNode { enabled: false }`, WP-23-4/OV-06 — Flutter keeps
-/// the offstage hero subtree built but stops its tickers while the
-/// shuttle flies, `heroes.dart:144-147`-adjacent placeholder handling);
-/// shuttle children are reparented under the shuttle entity (their
+/// [`Visibility::Hidden`] with their tickers paused.
+///
+/// The pause is `TickerModeNode { enabled: false }` (WP-23-4/OV-06):
+/// Flutter keeps the offstage hero subtree built but stops its tickers
+/// while the shuttle flies (`heroes.dart:144-147`-adjacent placeholder
+/// handling).
+///
+/// Shuttle children are reparented under the shuttle entity; their
 /// visibility is left untouched, so the default shuttle shows them
-/// exactly as the hero did).
+/// exactly as the hero did.
 fn queue_hero_content_plan(
     commands: &mut Commands,
     entity: Entity,
@@ -160,9 +167,10 @@ fn restore_hero_content(
     }
 }
 
-/// Resolves the arc control point for a new flight. Precedence mirrors
-/// Flutter's `createHeroRectTween` (destination hero's factory first,
-/// `heroes.dart:493`): the flight-target hero's
+/// Resolves the arc control point for a new flight.
+///
+/// Precedence mirrors Flutter's `createHeroRectTween` (destination hero's
+/// factory first, `heroes.dart:493`): the flight-target hero's
 /// [`HeroCreateRectTween`], then the origin hero's, then the legacy
 /// builder-supplied [`HeroState::arc_control`] on either hero (target
 /// first); `None` (straight lerp) when nothing provides one.
@@ -197,20 +205,25 @@ fn resolve_arc_control(
 ///
 /// Runs before the motion step chain so a flight requested between
 /// frames spawns its shuttle on the next frame and is stepped in that
-/// same frame. For each pending request the paired heroes' rects are
-/// resolved ([`hero_rect`]), the origin hero's content is hidden, the
+/// same frame.
+///
+/// For each pending request the paired heroes' rects are resolved
+/// ([`hero_rect`]), the origin hero's content is hidden, the
 /// flight-origin hero gains its placeholder (when configured), and the
 /// shuttle mounts as a new entry on the overlay host — the request's
 /// `overlay_host`, or the registry entity itself when the request does
-/// not name one. Without a shuttle builder at any level the arrival
-/// hero's children fly under the shuttle (the default shuttle); with
-/// one, its content is hidden in place. A request whose tag is
-/// already flying diverts the shuttle: the flight retargets onto the
-/// currently paired target rect ([`HeroState::update_destination`])
-/// and the new target's content joins the flight (hidden in place, or
-/// taken under the shuttle in default mode); the previous target
-/// stays hidden, matching Flutter's diverted
-/// `endFlight(keepPlaceholder: true)` (`heroes.dart:590-610`).
+/// not name one.
+///
+/// Without a shuttle builder at any level the arrival hero's children
+/// fly under the shuttle (the default shuttle); with one, its content is
+/// hidden in place.
+///
+/// A request whose tag is already flying diverts the shuttle: the
+/// flight retargets onto the currently paired target rect
+/// ([`HeroState::update_destination`]) and the new target's content
+/// joins the flight (hidden in place, or taken under the shuttle in
+/// default mode). The previous target stays hidden, matching Flutter's
+/// diverted `endFlight(keepPlaceholder: true)` (`heroes.dart:590-610`).
 ///
 /// `TickerMode` gate (WP-27-3/ANIM-15): while the registry entity
 /// sits under a disabled gate its pending queue is not drained —
@@ -436,11 +449,12 @@ fn begin_flight_geometry(
 /// Starts a fresh flight for a request with no running flight:
 /// resolves rects and curve, hides the origin hero's content, spawns
 /// the origin hero's placeholder (when configured), and mounts the
-/// shuttle on the overlay host. The arrival hero's content is hidden
-/// in place in builder mode; in default mode (no builder at any
-/// level) its children are reparented under the shuttle instead, so
-/// the shuttle flies the destination content like Flutter's default.
-/// Records the flight in the registry.
+/// shuttle on the overlay host.
+///
+/// The arrival hero's content is hidden in place in builder mode; in
+/// default mode (no builder at any level) its children are reparented
+/// under the shuttle instead, so the shuttle flies the destination
+/// content like Flutter's default. Records the flight in the registry.
 fn begin_hero_flight(
     commands: &mut Commands,
     registry_entity: Entity,
@@ -562,10 +576,12 @@ fn begin_hero_flight(
 
 /// Hangs a flight's default-shuttle children back under the previous
 /// target hero, hidden (a diverted-away target stays hidden, like in
-/// builder mode). With `record_under_current_role` the returned
-/// children are also recorded under the previous target's current
-/// source/dest role, so arrival still restores them when that hero
-/// remains the arrival hero; returns the returned children either way.
+/// builder mode).
+///
+/// With `record_under_current_role` the returned children are also
+/// recorded under the previous target's current source/dest role, so
+/// arrival still restores them when that hero remains the arrival hero;
+/// returns the returned children either way.
 fn return_default_shuttle_children(
     commands: &mut Commands,
     shuttle: Entity,
@@ -598,9 +614,10 @@ fn return_default_shuttle_children(
 /// Joins one newly paired hero's content into a diverted flight:
 /// queued per its [`HeroContentPlan`] (hidden in place, or taken
 /// under the shuttle in default mode) and recorded in the flight's
-/// restore lists for the hero's role (`is_source`). `unhide_taken`
-/// restores visibility on taken children that a previous pairing had
-/// hidden in place as the origin hero.
+/// restore lists for the hero's role (`is_source`).
+///
+/// `unhide_taken` restores visibility on taken children that a
+/// previous pairing had hidden in place as the origin hero.
 fn divert_prepare_hero(
     commands: &mut Commands,
     shuttle: Entity,
@@ -772,8 +789,9 @@ fn aborted_flight_opacity(abort_progress: f32, progress: f32) -> f32 {
 
 /// Re-reads the flight-target hero's live rect before a step
 /// (Flutter's `onTick` destination update, `heroes.dart:661-679`): a
-/// moved destination retargets via [`HeroState::update_destination`];
-/// a target that no longer resolves to a finite rect (despawned, or
+/// moved destination retargets via [`HeroState::update_destination`].
+///
+/// A target that no longer resolves to a finite rect (despawned, or
 /// stripped of both state and laid-out rect) aborts the flight at its
 /// current progress. A merely not-yet-laid-out hero (zero size while
 /// still registered) keeps the last known rect.
@@ -813,6 +831,7 @@ fn track_hero_flight_target(
 /// `_performAnimationUpdate`, `heroes.dart:595-610`): arrival restores
 /// the target hero and emits completion; a cancelled (aborted) flight
 /// restores the origin hero instead and keeps the target hidden.
+///
 /// Either way the placeholder and shuttle despawn and the registry /
 /// host entries are removed.
 fn land_hero_flight(
@@ -898,18 +917,23 @@ fn land_hero_flight(
 /// `heroes.dart:661-690`): before each step the flight-target hero's
 /// rect is re-read and a moved destination retargets the flight via
 /// [`HeroState::update_destination`] (no position jump, remaining
-/// duration preserved). When the target hero no longer resolves to a
-/// finite rect (despawned or stripped of its laid-out rect), the
-/// flight aborts: it keeps flying to its last destination while the
-/// shuttle fades out over the remaining leg, then lands *cancelled* —
-/// the flight-origin hero's content is restored and the target stays
-/// hidden (Flutter's dismissed branch, `heroes.dart:603-609`) — instead
-/// of the normal arrival landing (hanging default-shuttle children
-/// back under the arriving hero, restoring it, keeping the departure
-/// hero hidden, removing any placeholder, and emitting
-/// [`AnimatedPrimitiveCompleted`] for the arriving hero,
-/// `heroes.dart:590-610`). The shuttle entry and registry flight are
-/// removed either way.
+/// duration preserved).
+///
+/// When the target hero no longer resolves to a finite rect
+/// (despawned or stripped of its laid-out rect), the flight aborts: it
+/// keeps flying to its last destination while the shuttle fades out
+/// over the remaining leg, then lands *cancelled*.
+///
+/// A cancelled landing restores the flight-origin hero's content and
+/// leaves the target hidden (Flutter's dismissed branch,
+/// `heroes.dart:603-609`), instead of the normal arrival landing.
+///
+/// Arrival hangs default-shuttle children back under the arriving hero,
+/// restores it, keeps the departure hero hidden, removes any
+/// placeholder, and emits [`AnimatedPrimitiveCompleted`] for the
+/// arriving hero (`heroes.dart:590-610`).
+///
+/// The shuttle entry and registry flight are removed either way.
 pub(crate) fn step_hero_flights_system(
     time: Option<Res<Time>>,
     config: Option<Res<UiMotionConfig>>,

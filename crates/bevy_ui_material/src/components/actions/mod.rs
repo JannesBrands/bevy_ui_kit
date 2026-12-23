@@ -10,9 +10,11 @@
 //! Colours are theme-bound mirrors: mutating the effective theme (global
 //! resource replacement, scope, or transitional theme) or the action spec
 //! refreshes them through the runtime sync systems, including concrete
-//! disabled/style colours that have no theme token. Density/tap-target
-//! geometry (`ButtonStyle.visualDensity`, `materialTapTargetSize`) is
-//! bound through [`Md3ThemeGeometryBinding`](crate::Md3ThemeGeometryBinding)
+//! disabled/style colours that have no theme token.
+//!
+//! Density/tap-target geometry (`ButtonStyle.visualDensity`,
+//! `materialTapTargetSize`) is bound through
+//! [`Md3ThemeGeometryBinding`](crate::Md3ThemeGeometryBinding)
 //! on common (fixed-size included), icon (constrained included), FAB,
 //! segmented, toggle-button, and chip roots, so runtime theme changes
 //! rewrite the density/tap-target minima and footprint in place.
@@ -22,6 +24,7 @@
 //! tier and fixed-size bounds, extended-FAB size/icon-size/padding/
 //! typography/content gap, and segmented group geometry (density,
 //! tap-target, direction, and text scale trigger an in-place group rebuild).
+//!
 //! Remaining spawn-time snapshots: explicit per-widget geometry such as
 //! `Fab` diameters/corner radii, `IconButton` painted-size and padding
 //! overrides, chip visual height (only its height/padding floor follows
@@ -47,8 +50,9 @@ struct Md3ActionsRegistered;
 /// This is the primary registration path for the runtime syncs the
 /// builders previously registered lazily at spawn time
 /// (`ensure_action_sync_runtime` in `buttons/systems.rs` remains as a
-/// warned fallback for hosts that never add this plugin). Performance
-/// and ordering are unchanged: the same nine systems run in
+/// warned fallback for hosts that never add this plugin).
+///
+/// Performance and ordering are unchanged: the same nine systems run in
 /// `PostUpdate`, and the FAB-menu tab-stop reconciliation in `Last`,
 /// exactly as the lazy paths scheduled them. Adding the plugin twice
 /// registers the systems exactly once.

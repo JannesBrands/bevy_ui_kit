@@ -14,6 +14,9 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Rotates a node in quarter turns using a timed duration and curve.
+///
+/// Turns accumulate past 1.0 so the rotation always continues clockwise.
 pub(super) fn animated_rotation(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -68,6 +71,7 @@ pub(super) fn animated_rotation(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Retargets a uniform scale with an `EaseOutBack` curve that briefly overshoots.
 pub(super) fn animated_scale(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -119,6 +123,9 @@ pub(super) fn animated_scale(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Translates a node by a fraction of its own size.
+///
+/// The layout space is unchanged; offsets are percentages of width and height.
 pub(super) fn animated_slide(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -174,6 +181,9 @@ pub(super) fn animated_slide(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Animates a container's own size to match its measured child as the child resizes.
+///
+/// A separate reverse duration applies when the child shrinks.
 pub(super) fn animated_size(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -246,6 +256,7 @@ pub(super) fn animated_size(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Cross-fades between two children while the container size interpolates between them.
 pub(super) fn animated_cross_fade(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -314,6 +325,7 @@ pub(super) fn animated_cross_fade(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Builds the indexed, colour-coded child used by the switcher sample.
 fn switcher_child(index: usize) -> Container {
     let colors = [ACCENT, ACCENT2, ACCENT3, ACCENT4];
     Container::new()
@@ -329,6 +341,9 @@ fn switcher_child(index: usize) -> Container {
         )
 }
 
+/// Switches between keyed children so the outgoing layer fades out.
+///
+/// The incoming layer fades in at the same time.
 pub(super) fn animated_switcher(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -385,6 +400,7 @@ pub(super) fn animated_switcher(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Fades content out before collapsing it to `Display::None`, then back in on show.
 pub(super) fn animated_visibility(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

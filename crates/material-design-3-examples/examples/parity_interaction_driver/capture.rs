@@ -17,16 +17,19 @@ pub(crate) const SCREENSHOT_MIN_FRAMES: u32 = 4;
 /// a cap a render/disk failure hangs the driver forever.
 pub(crate) const SCREENSHOT_MAX_FRAMES: u32 = 600;
 
+/// A screenshot request that has been issued but whose PNG is not yet known
+/// to be on disk.
 #[derive(Debug)]
 pub(crate) struct PendingShot {
     pub(crate) path: PathBuf,
     pub(crate) frames: u32,
 }
 
-/// Returns `true` while a pending screenshot still has to be waited on:
-/// increments the frame counter and clears the shot once it is ready. On
-/// timeout the shot is cleared, `had_error` is set (so the driver exits
-/// non-zero), and a warning with the path and frame count is logged.
+/// Returns `true` while a pending screenshot still has to be waited on.
+///
+/// Each call increments the frame counter and clears the shot once it is
+/// ready. On timeout the shot is cleared, `had_error` is set (so the driver
+/// exits non-zero), and a warning with the path and frame count is logged.
 pub(crate) fn shot_still_pending(state: &mut crate::replay::ReplayState) -> bool {
     let Some(mut pending) = state.shot.take() else {
         return false;

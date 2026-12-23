@@ -88,11 +88,14 @@ fn register_progress_runtime(world: &mut World) {
 ///
 /// Determinate states sample the wave at the frozen effective phase zero and
 /// clip the active paint at their value, so neither the dot positions nor
-/// their colours move between frames. Indeterminate states advance both the
-/// wave phase and the sweeping fill, so regular dots travel vertically and
-/// switch between the active and track paints as the fill boundary crosses
-/// them, while the head dot also follows the fill horizontally. Reduced
-/// Motion (read from the theme, like the ring system below) keeps the
+/// their colours move between frames.
+///
+/// Indeterminate states advance both the wave phase and the sweeping fill, so
+/// regular dots travel vertically and switch between the active and track
+/// paints as the fill boundary crosses them, while the head dot also follows
+/// the fill horizontally.
+///
+/// Reduced Motion (read from the theme, like the ring system below) keeps the
 /// effective phase at zero and leaves the indeterminate fill unclipped.
 /// Without a theme the positions still sync and only the paint stays at its
 /// spawn colours.
@@ -196,11 +199,12 @@ pub(crate) fn sync_progress_wave_nodes_system(
 /// Repaints every wavy circular dot from its owning [`Md3ProgressState`].
 ///
 /// Positions recompute through [`circular_wave_radius_dp`] at the effective
-/// wave phase (zero when determinate or under Reduced Motion), so the stop
-/// dot stays on the wavy path as the scallop travels. Regular dots clip at
-/// the wave fill fraction and switch between the indicator and track paints;
-/// the stop dot always paints the stop colour. Without a theme only the
-/// positions sync.
+/// wave phase (zero when determinate or under Reduced Motion), so the stop dot
+/// stays on the wavy path as the scallop travels.
+///
+/// Regular dots clip at the wave fill fraction and switch between the
+/// indicator and track paints; the stop dot always paints the stop colour.
+/// Without a theme only the positions sync.
 pub(crate) fn sync_circular_wave_dots_system(
     theme: Option<Res<Md3Theme>>,
     mut scheme_cache: Option<ResMut<Md3SchemeCache>>,
@@ -388,13 +392,15 @@ pub(crate) fn progress_fill_segment(state: &Md3ProgressState, bar: u8) -> (f32, 
 /// Returns one logical linear track segment as
 /// `(start, end, start_gap_dp, end_gap_dp)` fractions/`dp`.
 ///
-/// Determinate segment `0` spans `value..1` and starts after the ramped
-/// track gap (`progress_indicator.dart:267-273`). Indeterminate segments
-/// flank the two staggered bars in paint order
-/// (`progress_indicator.dart:299-348`): segment `0` runs from the first
-/// head to the trailing edge, segment `1` from the second head to the
-/// first tail, segment `2` from the leading edge to the second tail; each
-/// gapped edge carries the ramped gap of its neighbouring endpoint, as
+/// Determinate segment `0` spans `value..1` and starts after the ramped track
+/// gap (`progress_indicator.dart:267-273`).
+///
+/// Indeterminate segments flank the two staggered bars in paint order
+/// (`progress_indicator.dart:299-348`): segment `0` runs from the first head to
+/// the trailing edge, segment `1` from the second head to the first tail,
+/// segment `2` from the leading edge to the second tail.
+///
+/// Each gapped edge carries the ramped gap of its neighbouring endpoint, as
 /// Flutter's `getEffectiveTrackGapFraction` adjustments do
 /// (`progress_indicator.dart:300-347`). Segments outside the painted count
 /// return a zero-width span at the leading edge.
@@ -438,10 +444,11 @@ pub(crate) fn linear_track_segment(state: &Md3ProgressState, segment: u8) -> (f3
 ///
 /// The segment stretches between percentage insets mirroring Flutter's
 /// logical `start..end` span (mirrored for RTL like the fill bars, via
-/// [`mirror_progress_segment`]'s `1 - end..1 - start` rule); the ramped
-/// track gaps ride as pixel margins on the gapped edges, which represents
-/// the `dp` gap exactly without needing the laid-out track width the way
-/// Flutter's `trackGapFraction` does (`progress_indicator.dart:262`).
+/// [`mirror_progress_segment`]'s `1 - end..1 - start` rule).
+///
+/// The ramped track gaps ride as pixel margins on the gapped edges, which
+/// represents the `dp` gap exactly without needing the laid-out track width
+/// the way Flutter's `trackGapFraction` does (`progress_indicator.dart:262`).
 /// Used by both the spawn path and the runtime fill painter.
 pub(crate) fn linear_track_segment_insets(
     state: &Md3ProgressState,

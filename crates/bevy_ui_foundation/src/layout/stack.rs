@@ -25,8 +25,9 @@ use bevy_a11y::AccessibilityNode;
 /// child is laid out absolutely; children without explicit edge insets are
 /// placed by the stack's alignment (Flutter's `Stack.alignment`, default
 /// [`AlignmentDirectional::TopStart`]), while a [`Positioned`] keeps its own
-/// edge offsets. Use [`Self::fit`] to stretch non-positioned children to the
-/// stack size.
+/// edge offsets.
+///
+/// Use [`Self::fit`] to stretch non-positioned children to the stack size.
 ///
 /// Flutter sizes a stack to its largest non-positioned child, or to the
 /// biggest size its parent allows when it has only positioned children
@@ -34,12 +35,14 @@ use bevy_a11y::AccessibilityNode;
 /// measure absolutely positioned children for an `auto` parent, so that
 /// sizing is reconstructed one frame later by `sync_stack_runtime_system`
 /// (registered by [`UiFoundationPlugin`](crate::UiFoundationPlugin)) from
-/// the children's laid-out sizes: an `auto` axis becomes the largest
-/// non-positioned child's extent plus this stack's padding/border, or the
-/// parent's content extent when there are no such children and the parent
-/// chain is definite. The target is floored by the stack's own `min_*`
-/// bounds and clamped to a definite incoming maximum (Flutter's
-/// `constraints.constrain` on the computed size, `stack.dart:651`).
+/// the children's laid-out sizes.
+///
+/// An `auto` axis becomes the largest non-positioned child's extent plus this
+/// stack's padding/border, or the parent's content extent when there are no
+/// such children and the parent chain is definite. The target is floored by
+/// the stack's own `min_*` bounds and clamped to a definite incoming maximum
+/// (Flutter's `constraints.constrain` on the computed size, `stack.dart:651`).
+///
 /// Passthrough children fill a definite-sized stack (its own pixel size
 /// included) to `100%` per definite axis. An explicit size via
 /// [`Styled::size_px`]/[`Styled::size_full`] always wins and is never
@@ -215,9 +218,11 @@ impl IntoUiElement for Stack {
 /// Flutter's sense (`StackParentData.isPositioned`,
 /// `rendering/stack.dart:242`): at least one edge inset or an explicit
 /// size remained after start/end resolution and the both-edges
-/// precedence below. Positioned children do not contribute to the
-/// stack's runtime-measured size; a naked `Positioned::new()` (no
-/// insets, no size) is an ordinary Stack-aligned child and does.
+/// precedence below.
+///
+/// Positioned children do not contribute to the stack's runtime-measured
+/// size; a naked `Positioned::new()` (no insets, no size) is an ordinary
+/// Stack-aligned child and does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
 pub struct PositionedNode;
 
@@ -230,23 +235,26 @@ pub struct PositionedNode;
 ///
 /// Per axis, at most two of the leading edge, trailing edge, and explicit
 /// size should be set — Flutter asserts this (`widgets/basic.dart` ›
-/// `Positioned`, mirrored by a debug assert at spawn). When both edges are
-/// set anyway, the edges win and the explicit width/height is discarded at
-/// spawn, matching Flutter's `positionedChildConstraints`
-/// (`rendering/stack.dart:254`, where both edges derive the tight size and
-/// `width`/`height` are ignored); with only one edge set, the explicit size
-/// is respected. The precedence runs exactly once at spawn, after
-/// start/end resolution, so `start`/`end` and `left`/`right`/`top`/`bottom`
-/// follow the same rule. An explicit size may be given through
-/// [`Self::width`]/[`Self::height`] or the `Styled` size setters
-/// (`w_px`, `size_px`, …); both paths feed the same spawn-time rule, with
-/// the later call winning when both are used.
+/// `Positioned`, mirrored by a debug assert at spawn).
+///
+/// When both edges are set anyway, the edges win and the explicit
+/// width/height is discarded at spawn, matching Flutter's
+/// `positionedChildConstraints` (`rendering/stack.dart:254`, where both
+/// edges derive the tight size and `width`/`height` are ignored); with only
+/// one edge set, the explicit size is respected.
+///
+/// The precedence runs exactly once at spawn, after start/end resolution,
+/// so `start`/`end` and `left`/`right`/`top`/`bottom` follow the same rule.
+/// An explicit size may be given through [`Self::width`]/[`Self::height`]
+/// or the `Styled` size setters (`w_px`, `size_px`, …); both paths feed the
+/// same spawn-time rule, with the later call winning when both are used.
 ///
 /// Classification (WP-8/C17): a child is *positioned* only when, after
 /// that resolution, at least one inset or an explicit width/height is
 /// set — Flutter's `isPositioned` is exactly "any of
-/// top/right/bottom/left/width/height non-null" (`stack.dart:242`). A
-/// naked `Positioned::new()` therefore contributes to its stack's size
+/// top/right/bottom/left/width/height non-null" (`stack.dart:242`).
+///
+/// A naked `Positioned::new()` therefore contributes to its stack's size
 /// like any other non-positioned child, and an explicit size alone
 /// (no insets) already makes it positioned.
 pub struct Positioned {
@@ -506,16 +514,19 @@ impl IntoUiElement for Positioned {
 /// Non-selected children stay alive and *laid out* in the entity tree --
 /// Flutter's `RenderIndexedStack` measures every child even though only
 /// the selected one paints (`rendering/stack.dart:765`) -- but are hidden
-/// from painting, picking, and assistive technology: a non-selected child
-/// root gets [`Visibility::Hidden`], zero local/effective opacity,
-/// [`Pickable::IGNORE`], a hidden `AccessibilityNode`, and a
-/// [`FocusExcluded`] marker (the same maintain-size hide pattern as
-/// `Visibility` in `layout/visibility.rs`; Bevy 0.20's layout pass ignores
-/// the `Visibility` component, so the child keeps its computed size while
-/// `Display::None` would have removed it). As with [`Stack`], children are
-/// absolutely positioned and an `auto`-sized stack is measured by
-/// `sync_stack_runtime_system` to the largest child, selected or not; an
-/// explicit size always wins.
+/// from painting, picking, and assistive technology.
+///
+/// A non-selected child root gets [`Visibility::Hidden`], zero
+/// local/effective opacity, [`Pickable::IGNORE`], a hidden
+/// `AccessibilityNode`, and a [`FocusExcluded`] marker. That is the same
+/// maintain-size hide pattern as `Visibility` in `layout/visibility.rs`:
+/// Bevy 0.20's layout pass ignores the `Visibility` component, so the
+/// child keeps its computed size while `Display::None` would have removed
+/// it.
+///
+/// As with [`Stack`], children are absolutely positioned and an
+/// `auto`-sized stack is measured by `sync_stack_runtime_system` to the
+/// largest child, selected or not; an explicit size always wins.
 ///
 /// The display index is live state: it is seeded into
 /// [`StackNode::index`](super::runtime_stack::StackNode) at spawn, and

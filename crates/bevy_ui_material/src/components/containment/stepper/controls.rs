@@ -3,16 +3,19 @@
 //! Flutter lays the vertical steps out in a `ListView`
 //! (`stepper.dart:844-876`) and the horizontal panels plus one controls
 //! row in a vertical `ListView` (`stepper.dart:956-970`), both driven by
-//! `widget.physics`; the default controls are a `48 dp` row (top padding
+//! `widget.physics`. The default controls are a `48 dp` row (top padding
 //! `16`, horizontal button padding `16`, radius `2`, cancel start gap
 //! `8`) whose Continue/Cancel buttons fire `onStepContinue` /
-//! `onStepCancel` (`stepper.dart:600-678`). This module spawns the
-//! foundation scroll bundle both axes share (the same assembly the
-//! drawer list and the tab strip use: `ScrollViewState` +
+//! `onStepCancel` (`stepper.dart:600-678`).
+//!
+//! This module spawns the foundation scroll bundle both axes share (the
+//! same assembly the drawer list and the tab strip use: `ScrollViewState` +
 //! `ScrollPosition` + `ScrollConfig` + drag observers, never the stock
-//! `ScrollArea` wheel path) and the default controls row, whose buttons
-//! move the stepper state and emit `Md3StepContinue` /
-//! `Md3StepCancelled` through the observer in `transition.rs`.
+//! `ScrollArea` wheel path).
+//!
+//! It also spawns the default controls row, whose buttons move the stepper
+//! state and emit `Md3StepContinue` / `Md3StepCancelled` through the
+//! observer in `transition.rs`.
 
 use super::state::{
     Md3StepControlButton, Md3StepControlKind, Md3StepperScrollView,
@@ -50,9 +53,11 @@ use bevy_ui_foundation::{
 /// The container carries the foundation scroll bundle with the
 /// builder's `physics` materialised on the `ScrollConfig`, the
 /// `ScrollViewState`, and the viewport bounce flag (spawn-time only,
-/// like every other Md3 scroll root). `flex_grow: 1` with a zero minimum
-/// height mirrors Flutter's `shrinkWrap: true` list: natural height in
-/// an unconstrained column, bounded (and scrolling) in a sized stage.
+/// like every other Md3 scroll root).
+///
+/// `flex_grow: 1` with a zero minimum height mirrors Flutter's
+/// `shrinkWrap: true` list: natural height in an unconstrained column,
+/// bounded (and scrolling) in a sized stage.
 pub(super) fn spawn_stepper_scroll_view(
     parent: &mut ChildSpawnerCommands<'_>,
     physics: ScrollPhysics,
@@ -93,10 +98,11 @@ pub(super) fn spawn_stepper_scroll_view(
 /// A single pre-spawned entity can only mount once: vertical steppers
 /// place it in the spawn-active step's body, horizontal steppers in the
 /// single controls row below the panels. Its inner buttons are the
-/// host's own; drive the stepper through `Md3StepperState` writes. In
-/// a vertical stepper the transition system re-parents the entity into
-/// the active step's body on every step change (WP-25-4, NAV-12), the
-/// way Flutter rebuilds `controlsBuilder` for each step
+/// host's own; drive the stepper through `Md3StepperState` writes.
+///
+/// In a vertical stepper the transition system re-parents the entity
+/// into the active step's body on every step change (WP-25-4, NAV-12),
+/// the way Flutter rebuilds `controlsBuilder` for each step
 /// (`stepper.dart:830`); the horizontal row is shared and stays put.
 pub(super) fn mount_custom_controls(
     parent: &mut ChildSpawnerCommands<'_>,
@@ -113,9 +119,10 @@ pub(super) fn mount_custom_controls(
 ///
 /// Continue is disabled on the last step and Cancel on the first, the
 /// mirror of Flutter leaving the corresponding callback `null` (a
-/// disabled `TextButton`), derived by [`step_control_disabled`]. The
-/// transition system re-derives the horizontal stepper's single shared
-/// row live on step changes (WP-25-4, NAV-12; `stepper.dart:967`
+/// disabled `TextButton`), derived by [`step_control_disabled`].
+///
+/// The transition system re-derives the horizontal stepper's single
+/// shared row live on step changes (WP-25-4, NAV-12; `stepper.dart:967`
 /// rebuilds it with `widget.currentStep`); the vertical per-body rows
 /// are spawned with their own body's index, which never changes, so
 /// they stay correct without a repaint.
@@ -193,7 +200,9 @@ pub(super) fn spawn_default_step_controls(
 /// Continue (primary/on-primary per brightness), an explicit tint for
 /// Cancel (`black54` light / `white70` dark, `stepper.dart:613-616`).
 enum ControlForeground {
+    /// Label painted from a semantic colour token.
     Token(SemanticToken),
+    /// Label painted with an explicit colour.
     Tinted(Color),
 }
 

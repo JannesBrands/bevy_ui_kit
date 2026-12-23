@@ -17,7 +17,9 @@ use bevy::input::keyboard::KeyCode;
 ///
 /// Gated per view by [`ScrollConfig::drag_devices`]: pointer drags filter
 /// on the press's [`GesturePointerKind`], and phased trackpad pans filter
-/// on [`Self::TrackpadPan`]. Bevy exposes no stylus pointer kind, so
+/// on [`Self::TrackpadPan`].
+///
+/// Bevy exposes no stylus pointer kind, so
 /// [`Self::Pen`] gates the `Unknown`/custom kind (which resolves slops
 /// like touch, as Flutter's `unknown` does) — see
 /// [`ScrollConfig::device_for_kind`].
@@ -177,9 +179,12 @@ impl ScrollPlatform {
 /// (`ScrollView.getDirection`, `widgets/scroll_view.dart:439-440`):
 /// a vertical view is [`Self::Down`] (or [`Self::Up`] when reversed),
 /// a horizontal one [`Self::Right`] (or [`Self::Left`] when reversed).
+///
 /// [`ScrollConfig::axis_direction`] may pin a direction explicitly;
 /// an explicit value whose axis does not match the view's axis is
-/// ignored in favour of the derivation. There is deliberately no
+/// ignored in favour of the derivation.
+///
+/// There is deliberately no
 /// locale/`Directionality` auto-derivation (an RTL horizontal view is
 /// expressed as [`Self::Left`] explicitly or via `reverse`) — this
 /// crate has no ambient text-direction concept to derive one from.
@@ -187,7 +192,9 @@ impl ScrollPlatform {
 /// Offsets stay in Flutter *pixels* space (`0` at the start edge,
 /// maximum at the end edge) for every direction: [`Self::Up`] and
 /// [`Self::Left`] only say the start edge is physically at the
-/// bottom/right. The sign helpers below translate physical input
+/// bottom/right.
+///
+/// The sign helpers below translate physical input
 /// (pointer travel, wheel deltas, keyboard intents) into that pixels
 /// space; the sync pass mirrors the painted
 /// [`bevy::ui::ScrollPosition`] (`max - pixels`) and flips the
@@ -324,7 +331,9 @@ impl AxisDirection {
 /// [`Self::AverageBoundaryPointers`] on Apple platforms and
 /// [`Self::LatestPointer`] elsewhere
 /// (`widgets/scroll_configuration.dart:122-138`);
-/// [`ScrollConfig::platform`] applies that mapping. A plain
+/// [`ScrollConfig::platform`] applies that mapping.
+///
+/// A plain
 /// [`ScrollConfig::default`] keeps [`Self::Ignore`], the historical
 /// foundation behaviour before SCROLL-05 (like the default drag-device
 /// set, a documented compatibility deviation from Flutter's
@@ -359,7 +368,9 @@ pub enum MultitouchDragStrategy {
 /// starts scrolling the view (past the slop, on the first applied
 /// update — Flutter's `ScrollUpdateNotification` with drag details,
 /// `widgets/scroll_view.dart:550-560`), the foundation clears Bevy's
-/// [`bevy::input_focus::InputFocus`] authority. It deliberately never
+/// [`bevy::input_focus::InputFocus`] authority.
+///
+/// It deliberately never
 /// touches the focus-scope authority (`FocusScopeState`): the two are
 /// separate in this crate, and writing both would resurrect the
 /// double-authority conflict the focus layer documents. Focus inside
@@ -383,13 +394,17 @@ pub enum ScrollViewKeyboardDismissBehavior {
 /// Spawned on every [`super::view::ScrollView`]/[`super::virtual_list::VirtualListView`]
 /// root (the builder's `.scroll_config(...)` wins over the defaults, and
 /// the builder's explicit `physics`/`deceleration_rate`/`always_scrollable`
-/// calls win over the config's). The defaults preserve the historical
+/// calls win over the config's).
+///
+/// The defaults preserve the historical
 /// behaviour exactly — every device allowed (mouse drags included,
 /// a documented deviation from Flutter's touch-only `dragDevices`
 /// default, because mouse drag is the primary scroll input of
 /// Bevy desktop/game UI), Shift as the axis-flip modifier, clamping
 /// physics — so inserting this component changes nothing until a host
-/// opts in. A builder-spawned root that set neither a config nor the
+/// opts in.
+///
+/// A builder-spawned root that set neither a config nor the
 /// per-field calls additionally inherits live from the nearest
 /// [`super::behavior::ScrollBehaviorComponent`] ancestor, else the
 /// app-wide [`super::behavior::ScrollBehaviorResource`]
@@ -408,7 +423,9 @@ pub struct ScrollConfig {
     /// Bouncing deceleration rate paired with [`Self::physics`].
     pub deceleration_rate: ScrollDecelerationRate,
     /// Explicit platform this config was built for (`None` for a plain
-    /// default/host-hand-built config). [`Self::platform`] presets stamp
+    /// default/host-hand-built config).
+    ///
+    /// [`Self::platform`] presets stamp
     /// it; the field is carried for the platform-gated consumers (keyboard
     /// modifiers, scrollbar thumb-drag rules) and for the
     /// [`super::behavior::ScrollBehaviorResource`] inheritance of WP-2
@@ -422,14 +439,16 @@ pub struct ScrollConfig {
     /// [`Self::physics`]) onto the view state — every override it carries
     /// (fling distance, drag-start threshold, implicit/selection-edge
     /// scrolling, always-scrollable, spring, deferred loading) wins over
-    /// the corresponding plain-check defaults. `None` keeps the plain
-    /// enum fast-path resolution.
+    /// the corresponding plain-check defaults.
+    ///
+    /// `None` keeps the plain enum fast-path resolution.
     pub physics_policy: Option<ScrollPhysicsPolicy>,
     /// Pointer devices allowed to scroll this view (`dragDevices`).
     pub drag_devices: ScrollDragDevices,
     /// How concurrent pointers combine while dragging
     /// (`ScrollBehavior.getMultitouchDragStrategy`,
     /// `widgets/scroll_configuration.dart:122-138`; SCROLL-05/WP-29-1).
+    ///
     /// Defaults to [`MultitouchDragStrategy::Ignore`]; the
     /// [`Self::platform`] preset stamps Flutter's platform default
     /// ([`MultitouchDragStrategy::AverageBoundaryPointers`] on iOS/macOS,
@@ -444,7 +463,9 @@ pub struct ScrollConfig {
     /// and drag deltas apply with flipped sign (F-03), and a
     /// single-axis view's content wrapper flips to the reverse flex
     /// direction so the content grows against the reading direction
-    /// (SCROLL-04/WP-3). Automatic RTL-locale derivation is
+    /// (SCROLL-04/WP-3).
+    ///
+    /// Automatic RTL-locale derivation is
     /// deliberately not built — there is no Directionality concept
     /// in this crate to derive it from; set
     /// [`Self::axis_direction`] explicitly for an RTL start.
@@ -648,7 +669,9 @@ impl ScrollConfig {
     /// Resolves the effective physics values this config materializes onto
     /// a view state: the [`ScrollPhysicsPolicy`] chain flattened against
     /// the final [`Self::physics`] when a policy is set, the plain
-    /// base-physics defaults otherwise. [`Self::always_scrollable`] always
+    /// base-physics defaults otherwise.
+    ///
+    /// [`Self::always_scrollable`] always
     /// folds in (a policy's always-scrollable override can only add to it
     /// at this layer), so legacy configs resolve exactly as before.
     #[must_use]

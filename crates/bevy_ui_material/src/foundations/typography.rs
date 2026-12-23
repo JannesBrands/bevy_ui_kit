@@ -8,20 +8,25 @@
 //! Sizes and line heights are expressed in scale-independent pixels
 //! (`sp`) and are multiplied by the active global text scale — the
 //! foundation media query's scaler (WP-7), falling back to the
-//! theme's `text_scale` while no media-query resource exists;
-//! tracking is expressed in `sp` too but, like Flutter, is not
+//! theme's `text_scale` while no media-query resource exists.
+//! Tracking is expressed in `sp` too but, like Flutter, is not
 //! scaled.
 //!
-//! [`sync_theme_typography_system`] is the runtime half of the scale: it writes
-//! the token's size, line height, weight, tracking, and font handle into the
-//! [`TextFont`], [`LineHeight`], and [`LetterSpacing`] components of every text
-//! node bound to a [`ThemeTypography`], so Rust text advances and line boxes
-//! match Flutter's `TextTheme`. A [`ThemeTypographyStyle`] custom style on an
-//! ancestor outranks the token binding, a foundation `TextScaler` ancestor
-//! outranks the global factor, and a [`ThemeTextScaleClamp`] ancestor
-//! narrows (or disables) the global text scale for its subtree. Icons
-//! ([`Md3ButtonIcon`]) are excluded because their glyph font exposes its own
-//! weight axis.
+//! [`sync_theme_typography_system`] is the runtime half of the scale: it
+//! writes the token's size, line height, weight, tracking, and font handle
+//! into the [`TextFont`], [`LineHeight`], and [`LetterSpacing`] components of
+//! every text node bound to a [`ThemeTypography`], so Rust text advances and
+//! line boxes match Flutter's `TextTheme`.
+//!
+//! Precedence and exclusions:
+//!
+//! - a [`ThemeTypographyStyle`] custom style on an ancestor outranks the
+//!   token binding;
+//! - a foundation `TextScaler` ancestor outranks the global factor;
+//! - a [`ThemeTextScaleClamp`] ancestor narrows (or disables) the global
+//!   text scale for its subtree;
+//! - icons ([`Md3ButtonIcon`]) are excluded because their glyph font
+//!   exposes its own weight axis.
 
 use std::ops::DerefMut;
 
@@ -62,8 +67,10 @@ use crate::foundations::text_theme::{
 /// Flutter's `Material` installs `textTheme.bodyMedium` as the ambient
 /// `DefaultTextStyle`, so every raw `Text` that overrides only `fontSize`
 /// inherits this multiplier (with `leadingDistribution: even`) instead of
-/// keeping the engine's `1.2` default. Widgets that render ad-hoc gallery text
-/// should therefore use `size_sp * AMBIENT_LINE_HEIGHT_RATIO` as the line box.
+/// keeping the engine's `1.2` default.
+///
+/// Widgets that render ad-hoc gallery text should therefore use
+/// `size_sp * AMBIENT_LINE_HEIGHT_RATIO` as the line box.
 pub const AMBIENT_LINE_HEIGHT_RATIO: f32 = 20.0 / 14.0;
 
 /// A resolved Material Design 3 type style.
@@ -170,13 +177,14 @@ impl TypeStyle {
 
     /// Returns the style's tracking as a Bevy [`LetterSpacing`].
     ///
-    /// Flutter's text scaler scales only the font size in the Dart
-    /// layer (`text_style.dart:1424` applies `textScaler.scale` to
-    /// `fontSize`; `letterSpacing` is passed through unscaled,
-    /// `text_style.dart:1367`), so tracking must not follow the text
-    /// scale. The `text_scale` parameter is retained for call-site
-    /// compatibility and intentionally ignored: at scale `2.0` a
-    /// `bodyMedium` style still reports `LetterSpacing::Px(0.25)`.
+    /// Flutter's text scaler scales only the font size in the Dart layer:
+    /// `text_style.dart:1424` applies `textScaler.scale` to `fontSize`, while
+    /// `letterSpacing` is passed through unscaled (`text_style.dart:1367`).
+    /// Tracking must therefore not follow the text scale.
+    ///
+    /// The `text_scale` parameter is retained for call-site compatibility and
+    /// intentionally ignored: at scale `2.0` a `bodyMedium` style still
+    /// reports `LetterSpacing::Px(0.25)`.
     #[must_use]
     pub const fn letter_spacing(self, _text_scale: f32) -> LetterSpacing {
         LetterSpacing::Px(self.tracking_sp)
@@ -185,14 +193,17 @@ impl TypeStyle {
     /// Linearly interpolates between this style and `other` at `t`.
     ///
     /// Mirrors Flutter's `TextStyle.lerp` (`text_style.dart:1147-1336`)
-    /// restricted to the fields this token carries: size, line height,
-    /// and tracking interpolate linearly (the interpolated values pass
-    /// through the sanitised `with_*` builders, so a non-finite
-    /// endpoint keeps this style's value), the weight interpolates and
-    /// is rounded and clamped to the `1..=1000` axis, and the
-    /// `font_role` flips at the midpoint (`t < 0.5` keeps this style's
-    /// role — the analogue of Flutter's `fontFamily` step). `t` is
-    /// clamped to `0.0..=1.0` with non-finite counting as `0.0`, and
+    /// restricted to the fields this token carries:
+    ///
+    /// - size, line height, and tracking interpolate linearly; the
+    ///   interpolated values pass through the sanitised `with_*` builders,
+    ///   so a non-finite endpoint keeps this style's value;
+    /// - the weight interpolates, then is rounded and clamped to the
+    ///   `1..=1000` axis;
+    /// - the `font_role` flips at the midpoint (`t < 0.5` keeps this style's
+    ///   role), the analogue of Flutter's `fontFamily` step.
+    ///
+    /// `t` is clamped to `0.0..=1.0` with non-finite counting as `0.0`, and
     /// the endpoints are exact.
     #[must_use]
     pub fn lerp(self, other: Self, t: f32) -> Self {
@@ -532,12 +543,14 @@ impl ThemeTypography {
 /// an entity's `TextColor` (WP-30-1/MAT-24).
 ///
 /// Presence marks the entity's `TextColor` as owned by the typography
-/// sync: while the live `TextColor` equals the recorded colour, every
-/// theme/scope/transitional slot-colour change rewrites it (so light ↔
-/// dark and `AnimatedTheme` transitions follow `onSurface` instead of
-/// freezing on the first slot colour). If the host changes `TextColor`
-/// after a sync write, the mismatch converts the entity to
-/// [`Md3TextColorExplicit`] and the host colour wins from then on.
+/// sync. While the live `TextColor` equals the recorded colour, every
+/// theme/scope/transitional slot-colour change rewrites it, so light ↔ dark
+/// and `AnimatedTheme` transitions follow `onSurface` instead of freezing on
+/// the first slot colour.
+///
+/// If the host changes `TextColor` after a sync write, the mismatch converts
+/// the entity to [`Md3TextColorExplicit`] and the host colour wins from then
+/// on.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Md3AppliedTextColor(pub Color);
 
@@ -547,8 +560,9 @@ pub struct Md3AppliedTextColor(pub Color);
 /// The sync's fallback heuristic still treats Bevy's required default
 /// `TextColor::WHITE` as "unset" and non-white host colours as explicit;
 /// attach this marker to protect a deliberately white `TextColor` (or any
-/// host-chosen colour) without relying on the sentinel. A
-/// [`ThemeTextColor`] binding also owns the colour path independently.
+/// host-chosen colour) without relying on the sentinel.
+///
+/// A [`ThemeTextColor`] binding also owns the colour path independently.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Md3TextColorExplicit;
 
@@ -558,16 +572,18 @@ pub struct Md3TextColorExplicit;
 /// token binding can only pick one of the 30 fixed styles, a custom style
 /// built from a token through the sanitised `with_*` builders (or
 /// [`TypeStyle::lerp`]) carries host-specific sizes, weights, and tracking
-/// without forking the token table. Flutter's equivalent is an explicit
-/// `TextStyle` installed through `DefaultTextStyle`/`TextTheme.merge`
-/// (`text_theme.dart`, `typography.dart`).
+/// without forking the token table.
 ///
-/// Precedence: in [`sync_theme_typography_system`] the nearest custom
-/// style at or above a text node outranks every token binding in its
-/// subtree — a custom style on a subtree root therefore overrides the
-/// token a widget binds deeper inside that subtree, while neighbouring
-/// subtrees without the component keep their token. Colour is
-/// deliberately not part of the style: it stays the separate
+/// Flutter's equivalent is an explicit `TextStyle` installed through
+/// `DefaultTextStyle`/`TextTheme.merge` (`text_theme.dart`, `typography.dart`).
+///
+/// Precedence: in [`sync_theme_typography_system`] the nearest custom style
+/// at or above a text node outranks every token binding in its subtree. A
+/// custom style on a subtree root therefore overrides the token a widget
+/// binds deeper inside that subtree, while neighbouring subtrees without the
+/// component keep their token.
+///
+/// Colour is deliberately not part of the style: it stays the separate
 /// `ThemeTextColor` binding.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq)]
 pub struct ThemeTypographyStyle(pub TypeStyle);
@@ -589,20 +605,22 @@ impl ThemeTypographyStyle {
 /// Per-subtree clamp (or opt-out) for the theme text scale.
 ///
 /// Flutter gives every subtree its own `TextScaler`
-/// (`media_query.dart`, `text_scaler.dart:62-134`): `TextScaler.noScaling`
-/// (`text_scaler.dart:32`) keeps descendants at their base size whatever
-/// the ambient scale is, and `.clamp(minScaleFactor:, maxScaleFactor:)`
-/// narrows the ambient factor for that subtree. This component is the ECS
-/// equivalent: the nearest clamp at or above a text node is resolved by
-/// [`sync_theme_typography_system`] against the global text scale
-/// (the media-query scaler, with the theme factor as fallback),
-/// so HUDs and fixed-format panels can opt out of accessibility scaling
-/// (or narrow it) without changing the global scale.
+/// (`media_query.dart`, `text_scaler.dart:62-134`):
+/// `TextScaler.noScaling` (`text_scaler.dart:32`) keeps descendants at
+/// their base size whatever the ambient scale is, and
+/// `.clamp(minScaleFactor:, maxScaleFactor:)` narrows the ambient factor
+/// for that subtree.
+///
+/// This component is the ECS equivalent: the nearest clamp at or above a
+/// text node is resolved by [`sync_theme_typography_system`] against the
+/// global text scale (the media-query scaler, with the theme factor as
+/// fallback), so HUDs and fixed-format panels can opt out of accessibility
+/// scaling (or narrow it) without changing the global scale.
 ///
 /// Build it through [`Self::new`] (enabled clamp) or [`Self::no_scaling`]
-/// (disabled scaling); the fields stay readable and writable for hosts
-/// that drive the clamp from settings, and [`Self::sanitized`] repairs
-/// direct writes.
+/// (disabled scaling); the fields stay readable and writable for hosts that
+/// drive the clamp from settings, and [`Self::sanitized`] repairs direct
+/// writes.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct ThemeTextScaleClamp {
     /// Inclusive lower bound of the subtree scale factor.
@@ -836,6 +854,7 @@ impl TypographyBinding {
 /// Resolved geometry plus the patch-derived extras (`italic`, family
 /// chain) the concrete [`TypeStyle`] cannot carry (WP-7/F08).
 struct ResolvedTypography {
+    /// Style after all layers are applied.
     style: TypeStyle,
     /// Effective patch after all layers (family/italic/fallback source).
     patch: PartialTypeStyle,
@@ -1116,9 +1135,11 @@ impl TypographySyncContext<'_, '_> {
 ///
 /// Flutter renders every `TextTheme` style with those properties. The crate
 /// used to apply only the size at spawn time (and then only weight/tracking
-/// at runtime), which left labels narrower than Flutter and ignored
-/// runtime `text_scale` changes. The system is idempotent — values are
-/// written only when they differ — so idle frames stay write-free.
+/// at runtime), which left labels narrower than Flutter and ignored runtime
+/// `text_scale` changes.
+///
+/// The system is idempotent: values are written only when they differ, so
+/// idle frames stay write-free.
 ///
 /// Resolution per text node (WP-7/F08, field-wise, lowest first):
 ///
@@ -1144,52 +1165,56 @@ impl TypographySyncContext<'_, '_> {
 /// [`Md3DefaultTextStyle`] ancestor makes `BodyMedium` the base
 /// (MAT-12); other unbound host text is left untouched.
 ///
-/// * Font handle: when an [`Md3FontRegistry`] resource is present,
-///   the family chain resolves in order — effective patch family →
-///   theme `font_family` → patch fallback list → theme fallback
-///   list → role family (`font_for_family_chain`, WP-7/F09;
-///   missing names are skipped). The node's existing font —
-///   including a host-custom font — is left untouched when nothing
-///   resolves. While an `Md3TextFontOverride` is installed the
-///   registry is not consulted, so the two never overwrite each other.
+/// * Font handle: when an [`Md3FontRegistry`] resource is present, the
+///   family chain resolves in order (`font_for_family_chain`, WP-7/F09):
+///   effective patch family → theme `font_family` → patch fallback list →
+///   theme fallback list → role family. Missing names are skipped.
+///   - The node's existing font, including a host-custom font, is left
+///     untouched when nothing resolves.
+///   - While an `Md3TextFontOverride` is installed the registry is not
+///     consulted, so the two never overwrite each other.
 /// * Italic: written to `TextFont.style` only when the effective
 ///   patch sets it (WP-7/M8, `fontStyle`).
-/// * Colour: the localized slot colour (the platform `black54`/
-///   `white70`… opacities or a scheme-applied `displayColor`/
-///   `bodyColor`, WP-28-1/MAT-04/05; default aggregate colours
-///   since WP-29-1/MAT-04) is written to `TextColor` when the
-///   effective patch sets one — *unless* the entity carries a
-///   [`ThemeTextColor`] binding (the colour sync owns that write
-///   path) or [`Md3TextColorExplicit`]. Sync-written colours are
-///   tracked with [`Md3AppliedTextColor`] so later theme changes
-///   update them (MAT-24); a host edit after a sync write converts
-///   the entity to explicit ownership. Bevy's required
-///   `TextColor::default()` is `Color::WHITE`, so white acts as the
-///   unset placeholder on first sync and non-white host colours (for
-///   example the M3 disabled `onSurface` 38 % tints) stay protected;
-///   attach [`Md3TextColorExplicit`] to protect a deliberate white
-///   host colour. Slots without a colour leave `TextColor` untouched.
-///   Explicit widget colours outrank the theme style, as in Flutter's
-///   `TextStyle.merge`.
-/// * Scale: the global factor is the nearest media query's
-///   `text_scaler` resolved against `1.0` (Flutter's
-///   `MediaQueryData.textScaler`, `media_query.dart:222`): a hosted
-///   [`MediaQueryDataComponent`] ancestor shadows the resource
-///   (WP-24-3/ADAPT-01), the [`MediaQueryData`] resource applies
-///   whenever it exists, and the theme's effective (sanitised,
-///   unclamped) scale is the fallback otherwise — the Md3
-///   projection sync mirrors the theme factor into the media query
-///   while no host media value is driven, so theme-only hosts keep
-///   scaling through the one source. The effective factor is
-///   `compose_text_scale(global, nearest_scaler, nearest_clamp)`:
-///   the foundation scaler resolves first and the nearest
+/// * Colour: the localized slot colour is written to `TextColor` when the
+///   effective patch sets one. It is the platform `black54`/`white70`…
+///   opacities or a scheme-applied `displayColor`/`bodyColor`
+///   (WP-28-1/MAT-04/05; default aggregate colours since WP-29-1/MAT-04).
+///   - It is skipped when the entity carries a [`ThemeTextColor`] binding
+///     (the colour sync owns that write path) or
+///     [`Md3TextColorExplicit`].
+///   - Sync-written colours are tracked with [`Md3AppliedTextColor`] so
+///     later theme changes update them (MAT-24); a host edit after a sync
+///     write converts the entity to explicit ownership.
+///   - Bevy's required `TextColor::default()` is `Color::WHITE`, so white
+///     acts as the unset placeholder on first sync, and non-white host
+///     colours (for example the M3 disabled `onSurface` 38 % tints) stay
+///     protected.
+///   - Attach [`Md3TextColorExplicit`] to protect a deliberate white host
+///     colour.
+///   - Slots without a colour leave `TextColor` untouched.
+///   - Explicit widget colours outrank the theme style, as in Flutter's
+///     `TextStyle.merge`.
+/// * Scale: the global factor is the nearest media query's `text_scaler`
+///   resolved against `1.0` (Flutter's `MediaQueryData.textScaler`,
+///   `media_query.dart:222`):
+///   - a hosted [`MediaQueryDataComponent`] ancestor shadows the resource
+///     (WP-24-3/ADAPT-01);
+///   - the [`MediaQueryData`] resource applies whenever it exists;
+///   - otherwise the theme's effective (sanitised, unclamped) scale is the
+///     fallback. The Md3 projection sync mirrors the theme factor into the
+///     media query while no host media value is driven, so theme-only hosts
+///     keep scaling through the one source.
+///
+///   The effective factor is `compose_text_scale(global, nearest_scaler,
+///   nearest_clamp)`: the foundation scaler resolves first and the nearest
 ///   [`ThemeTextScaleClamp`] wraps the result (WP-7/F10,
-///   `withClampedTextScaling`, `text_scaler.dart:62-134`), so both
-///   stages compose. Only `fontSize` scales (Flutter scales just the size
-///   in the Dart layer, `text_style.dart:1424`): tracking is written
-///   unscaled, and the line height is the style's ratio
-///   ([`LineHeight::RelativeToFont`]) so it follows the scaled size
-///   without the sync multiplying pixels itself.
+///   `withClampedTextScaling`, `text_scaler.dart:62-134`), so both stages
+///   compose.
+///
+///   Only `fontSize` scales (Flutter scales just the size in the Dart layer,
+///   `text_style.dart:1424`): tracking is written unscaled, and the line
+///   height is the style's ratio ([`LineHeight::RelativeToFont`]) so it
+///   follows the scaled size without the sync multiplying pixels itself.
 ///
 /// A missing [`LineHeight`] component is inserted on the first run; text nodes
 /// spawned through `bevy::text::Text` already carry one as a required

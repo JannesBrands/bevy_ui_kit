@@ -23,23 +23,28 @@ use super::common::{
 
 const TAB_NAMES: [&str; 2] = ["Home", "Map"];
 
+/// Marks the button that pushes a details route on its tab's own navigator stack.
 #[derive(Component)]
 struct TabViewPushButton {
     tab_index: usize,
     tab_name: &'static str,
 }
 
+/// Marks the button that pops the details route from the nearest navigator.
 #[derive(Component)]
 struct TabViewPopButton;
 
+/// Links the on-screen stack readout to the tab scaffold it reports on.
 #[derive(Component)]
 struct TabViewStatusText {
     scaffold: Entity,
 }
 
+/// Marker resource so the stack readout system is registered only once.
 #[derive(Resource, Default)]
 struct TabViewSampleSystems;
 
+/// Builds the sample page with two tab views that each keep their own navigator stack.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -130,6 +135,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Registers the per-frame stack readout system the first time the sample is shown.
 fn ensure_systems(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.queue(|world: &mut World| {
         if world.get_resource::<TabViewSampleSystems>().is_some() {
@@ -142,6 +148,7 @@ fn ensure_systems(cx: &mut SampleContext<'_, '_, '_>) {
     });
 }
 
+/// Creates one tab's root page, shown as the initial route in that tab's navigator.
 fn spawn_tab_root_page(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -192,6 +199,7 @@ fn spawn_tab_root_page(
         .spawn(cx.commands, parent, cx.cupertino_theme)
 }
 
+/// Spawns a small tinted button directly from commands without a `SampleContext`.
 fn raw_small_button(
     commands: &mut Commands,
     parent: Entity,
@@ -203,6 +211,7 @@ fn raw_small_button(
         .spawn(commands, parent, theme)
 }
 
+/// Pushes a details page onto the navigator nearest the activated push button.
 fn on_push_details(
     activated: On<CupertinoActivated>,
     buttons: Query<&TabViewPushButton>,
@@ -269,6 +278,7 @@ fn on_push_details(
     let _ = push_cupertino_page_route(&mut commands, navigator, route, &theme);
 }
 
+/// Pops the top route from the navigator nearest the activated pop button.
 fn on_pop_details(
     activated: On<CupertinoActivated>,
     buttons: Query<&TabViewPopButton>,
@@ -284,6 +294,7 @@ fn on_pop_details(
     }
 }
 
+/// Records a pushed route and the resulting navigator depth in the status panel.
 fn on_route_pushed(
     event: On<CupertinoRoutePushed>,
     states: Query<&CupertinoNavigatorState>,
@@ -302,6 +313,7 @@ fn on_route_pushed(
     }
 }
 
+/// Records a popped route and the resulting navigator depth in the status panel.
 fn on_route_popped(
     event: On<CupertinoRoutePopped>,
     states: Query<&CupertinoNavigatorState>,
@@ -320,6 +332,7 @@ fn on_route_popped(
     }
 }
 
+/// Records the newly selected tab index and name in the status panel.
 fn on_tab_changed(
     event: On<CupertinoTabChanged>,
     mut statuses: Query<(&mut SampleStatus, &mut Text)>,
@@ -334,6 +347,7 @@ fn on_tab_changed(
     }
 }
 
+/// Refreshes the readout with each tab's route names, depth, and the active tab.
 fn update_tab_view_stacks_system(
     statuses: Query<(&TabViewStatusText, &mut Text)>,
     navigators: Query<(Entity, &CupertinoNavigatorState)>,

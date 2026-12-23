@@ -1,3 +1,5 @@
+//! Step systems for animated padding, positioned insets and fractional sizing.
+
 use crate::layout::TickerGate;
 use crate::motion::animated_box::AnimatedPrimitiveCompleted;
 use crate::motion::fractional::{AnimatedFractionallySizedBoxState, FractionallySizedLayer};

@@ -1,3 +1,5 @@
+//! Step system applying explicit fade, slide and scale transition bindings.
+
 use super::super::animation_handle::{
     AnimationValue, FadeTransition, ScaleTransition, SlideTransition,
 };
@@ -30,18 +32,20 @@ use std::collections::HashMap;
 /// Local exclusions: the fade query excludes `AnimatedOpacityState` /
 /// `AnimatedVisibilityState` / `CrossFadeLayer` because those own the
 /// same [`UiOpacity`] component (single owner, mirroring
-/// `step_opacities_system`). Slide/scale write disjoint `UiTransform`
-/// fields; co-locating them with their implicit counterparts
-/// (`AnimatedSlide` / `AnimatedScale`) on one node is unsupported
-/// (last writer wins per frame order).
+/// `step_opacities_system`).
+///
+/// Slide/scale write disjoint `UiTransform` fields; co-locating them
+/// with their implicit counterparts (`AnimatedSlide` / `AnimatedScale`)
+/// on one node is unsupported (last writer wins per frame order).
 ///
 /// `TickerMode` gate (WP-26-4/C-L16, muted accrual WP-27-3/ANIM-15):
 /// a binding node under a disabled gate is not written at all, even
-/// when its handle value moved (bindings carry no clock of their
-/// own — the handle's source accrued while gated and itself jumps
-/// on resume, and a manually moved handle lands on the node in one
-/// step when the gate re-opens, rather than tracking live while
-/// hidden).
+/// when its handle value moved.
+///
+/// Bindings carry no clock of their own: the handle's source accrued
+/// while gated and itself jumps on resume, and a manually moved handle
+/// lands on the node in one step when the gate re-opens, rather than
+/// tracking live while hidden.
 pub(crate) fn step_transitions_system(
     mut queries: ParamSet<(
         Query<

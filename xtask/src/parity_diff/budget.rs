@@ -56,11 +56,13 @@ pub(super) fn suite_for_snapshots(
 /// Suites encountered during the comparison (recorded in
 /// `TreeDiff::file_suites`) appear with a zero count when they have no
 /// failing mismatches, so `--write-budget` pins them explicitly and
-/// `--budget` reports them when their entry is missing. A mismatch
-/// whose file has no recorded suite falls back to the first path
-/// component of its file identity. `kind` mismatches are excluded
-/// unless `strict_kind` is set — the same definition of failing the
-/// summary line uses.
+/// `--budget` reports them when their entry is missing.
+///
+/// A mismatch whose file has no recorded suite falls back to the first
+/// path component of its file identity.
+///
+/// `kind` mismatches are excluded unless `strict_kind` is set — the same
+/// definition of failing the summary line uses.
 pub(super) fn aggregate_failing_by_suite(
     diff: &TreeDiff,
     strict_kind: bool,
@@ -83,9 +85,10 @@ pub(super) fn aggregate_failing_by_suite(
     counts
 }
 
-/// Checks aggregated counts against a budget, returning one formatted
-/// violation line per exceeded cap, in suite order (the optional
-/// `total` cap is reported last). A suite with no budget entry is a
+/// Checks aggregated counts against a budget.
+///
+/// Returns one formatted violation line per exceeded cap, in suite order (the
+/// optional `total` cap is reported last). A suite with no budget entry is a
 /// violation listing the suite, whatever its count.
 pub(super) fn budget_violations(
     counts: &BTreeMap<String, usize>,

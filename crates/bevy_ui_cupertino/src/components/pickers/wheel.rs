@@ -3,23 +3,29 @@
 //! Since WP-3 the wheel offset is owned by the foundation scroll stack:
 //! every spawned wheel root is a foundation `ScrollView` carrying
 //! `ScrollViewState`/`ScrollPosition` (pixels) plus a `FixedExtentSnap`
-//! policy, and the foundation sync pass steps drags, wheel notches,
-//! flings, and programmatic animations there (Flutter
+//! policy.
+//!
+//! The foundation sync pass steps drags, wheel notches, flings, and
+//! programmatic animations there (Flutter
 //! `ListWheelScrollView`/`FixedExtentScrollPhysics`,
-//! `cupertino/picker.dart:356-373`). This type is the Cupertino paint
-//! and selection adapter on top of that owner: it caches the pixel
-//! offset mirrored from `ScrollViewState`, derives the selected
-//! representative index, and carries the cylindrical paint parameters
-//! consumed by `wheel_paint.rs`.
+//! `cupertino/picker.dart:356-373`).
+//!
+//! This type is the Cupertino paint and selection adapter on top of that
+//! owner: it caches the pixel offset mirrored from `ScrollViewState`,
+//! derives the selected representative index, and carries the cylindrical
+//! paint parameters consumed by `wheel_paint.rs`.
 //!
 //! The mutating helpers (`drag_by`, `end_drag`, `tick`, …) remain for
 //! detached, headless use of a bare `CupertinoWheelState` with no ECS
-//! scroll components around it; they delegate every physics decision
-//! to an internal foundation `FixedExtentSnap` mirror (no local phase
-//! machine), and the ECS sync pass overwrites the mirror from the
-//! entity's real `FixedExtentSnap`/`ScrollViewState` every frame.
-//! Hosts driving a spawned wheel must write the foundation components
-//! (or the `jump_picker_to_item`/`animate_picker_to_item` helpers in
+//! scroll components around it.
+//!
+//! They delegate every physics decision to an internal foundation
+//! `FixedExtentSnap` mirror (no local phase machine), and the ECS sync
+//! pass overwrites the mirror from the entity's real
+//! `FixedExtentSnap`/`ScrollViewState` every frame.
+//!
+//! Hosts driving a spawned wheel must write the foundation components (or
+//! the `jump_picker_to_item`/`animate_picker_to_item` helpers in
 //! `picker.rs`), never the detached helpers.
 
 use super::{
@@ -35,12 +41,13 @@ use bevy::math::Vec2;
 use bevy_ui_foundation::numeric::{finite_or, positive_or};
 use bevy_ui_foundation::{FixedExtentSnap, ScrollPhysics, ScrollViewState, Tolerance};
 
-/// Lazily generated row labels of a wheel (CUP-14): computes the
-/// label of one representative index on demand, mirroring
-/// Flutter's `IndexedWidgetBuilder` (`cupertino/picker.dart`)
-/// instead of materializing a `Vec<String>` for every row of a
-/// multi-million-row column. Wrapped so [`CupertinoWheelState`]
-/// keeps its `Debug`/`Clone`/`PartialEq` derives (equality is
+/// Lazily generated row labels of a wheel (CUP-14).
+///
+/// Computes the label of one representative index on demand, mirroring Flutter's
+/// `IndexedWidgetBuilder` (`cupertino/picker.dart`) instead of materializing a `Vec<String>` for
+/// every row of a multi-million-row column.
+///
+/// Wrapped so [`CupertinoWheelState`] keeps its `Debug`/`Clone`/`PartialEq` derives (equality is
 /// allocation identity, like the date picker's predicate `Arc`).
 #[derive(Clone)]
 pub(super) struct WheelLabelProvider(Arc<dyn Fn(usize) -> String + Send + Sync + 'static>);
@@ -73,13 +80,12 @@ impl PartialEq for WheelLabelProvider {
 
 /// Paint/selection adapter of one wheel drum.
 ///
-/// The continuous scroll offset lives in pixels on the entity's
-/// foundation `ScrollViewState`/`ScrollPosition`; [`Self::offset`]
-/// derives the fractional item index from that mirror
-/// (`offset_px / item_extent`, representative-wrapped when looping),
-/// and [`Self::selected_index`] is the representative item nearest the
-/// offset, exactly like Flutter's `FixedExtentScrollController`
-/// (`widgets/list_wheel_scroll_view.dart:408-425`).
+/// The continuous scroll offset lives in pixels on the entity's foundation
+/// `ScrollViewState`/`ScrollPosition`; [`Self::offset`] derives the fractional item index from
+/// that mirror (`offset_px / item_extent`, representative-wrapped when looping).
+///
+/// [`Self::selected_index`] is the representative item nearest the offset, exactly like
+/// Flutter's `FixedExtentScrollController` (`widgets/list_wheel_scroll_view.dart:408-425`).
 #[derive(Component, Debug, Clone, PartialEq)]
 #[allow(
     clippy::struct_excessive_bools,
@@ -718,14 +724,13 @@ impl CupertinoWheelState {
 
     /// Number of row entities the virtualized slot pool materializes.
     ///
-    /// The pool spans the larger of the visible-slot count and the
-    /// drum height in slots (`ceil(drum_height / item_extent)`), plus
-    /// `WHEEL_POOL_BUFFER_SLOTS` on each side, then caps at the item
-    /// count for bounded wheels (a 3-row wheel spawns 3 rows, as
-    /// before) and at three laps for looping wheels (a wrapping wheel
-    /// still shows real neighbours, but never more than the pool
-    /// needs). The default drum (7 visible slots) therefore spawns 11
-    /// rows regardless of the label count.
+    /// The pool spans the larger of the visible-slot count and the drum height in slots
+    /// (`ceil(drum_height / item_extent)`), plus `WHEEL_POOL_BUFFER_SLOTS` on each side.
+    ///
+    /// It then caps at the item count for bounded wheels (a 3-row wheel spawns 3 rows, as
+    /// before) and at three laps for looping wheels (a wrapping wheel still shows real
+    /// neighbours, but never more than the pool needs). The default drum (7 visible slots)
+    /// therefore spawns 11 rows regardless of the label count.
     #[must_use]
     pub fn slot_pool_size(&self) -> usize {
         let count = self.item_count;
@@ -1123,17 +1128,16 @@ impl CupertinoWheelState {
         None
     }
 
-    /// Starts the foundation snap settle for the current release
-    /// velocity without advancing time (a zero-length step begins
-    /// the settle exactly like the sync pass's first step).
+    /// Starts the foundation snap settle for the current release velocity without advancing
+    /// time (a zero-length step begins the settle exactly like the sync pass's first step).
     ///
-    /// A release whose friction projection lands past an edge is
-    /// scenarios 1–2 of `FixedExtentSnap`: Flutter leaves it to the
-    /// parent ballistics (`BouncingScrollSimulation`), so the
-    /// detached mirror reports the `Ballistic` phase and
-    /// [`Self::advance_inner`] coasts through the parent momentum
-    /// until the projection re-enters the range and the snap takes
-    /// over — exactly the foundation sync pass's deferral dance.
+    /// A release whose friction projection lands past an edge is scenarios 1–2 of
+    /// `FixedExtentSnap`: Flutter leaves it to the parent ballistics
+    /// (`BouncingScrollSimulation`), so the detached mirror reports the `Ballistic` phase.
+    ///
+    /// [`Self::advance_inner`] then coasts through the parent momentum until the projection
+    /// re-enters the range and the snap takes over, exactly the foundation sync pass's
+    /// deferral dance.
     fn prime_settle(&mut self) {
         let velocity = self.velocity_px;
         if self

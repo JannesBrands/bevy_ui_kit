@@ -4,18 +4,21 @@
 //! Flutter paints two selection handles at the endpoints of an active
 //! selection (`widgets/text_selection.dart:109-117,553-590,1239-1362`):
 //! dragging the start handle moves the selection's base, dragging the
-//! end handle moves its extent. This module is the foundation half of
-//! that surface: the [`SelectionHandle`] component, the two handle
-//! nodes ([`spawn_selection_handles`]), the drag observer that moves
-//! a [`SelectableTextState`](super::SelectableTextState) endpoint,
-//! and the pure positioning helper
-//! ([`selection_handle_position`]) shared with the design crates.
+//! end handle moves its extent.
+//!
+//! This module is the foundation half of that surface: the
+//! [`SelectionHandle`] component, the two handle nodes
+//! ([`spawn_selection_handles`]), the drag observer that moves a
+//! [`SelectableTextState`](super::SelectableTextState) endpoint, and
+//! the pure positioning helper ([`selection_handle_position`]) shared
+//! with the design crates.
 //!
 //! The magnifier loupe itself is not built here (WP-11 verdict M02
 //! stood for the foundation half): Bevy 0.20 has no overlay-loupe
 //! primitive, so the loupe is a design-crate overlay — Cupertino
 //! spawns it beside these handles in its text fields (WP-21-3/CUP-17)
 //! feeding it the same endpoint geometry this module resolves.
+//!
 //! The handle glyph itself is a simplified round knob, not Flutter's
 //! teardrop; hosts restyle it through the plain `Node` /
 //! `BackgroundColor` components on the spawned entities.
@@ -25,11 +28,12 @@
 //! `ComputedTextBlock`, glyph-accurate per line) and falls back to
 //! the `TextLayoutInfo` glyph centres (proportional ordinal mapping,
 //! the same approximation the glyph hit-test documents) when no
-//! shaped block is available yet. Design crates whose handles live
-//! outside the text node (Md3) position through
-//! [`selection_handle_insets`] from their own paint pass and register
-//! their own drag observer; the foundation drag observer here only
-//! acts on owners carrying a `SelectableTextState`.
+//! shaped block is available yet.
+//!
+//! Design crates whose handles live outside the text node (Md3)
+//! position through [`selection_handle_insets`] from their own paint
+//! pass and register their own drag observer; the foundation drag
+//! observer here only acts on owners carrying a `SelectableTextState`.
 
 use super::selectable_text::{SelectableTextLayouts, SelectableTextState};
 use crate::numeric::{f32_to_usize, positive_or, usize_to_f32};
@@ -268,8 +272,10 @@ pub fn spawn_selection_handles(
 
 /// Foundation handle drag: moves the dragged endpoint of the
 /// owner's [`SelectableTextState`] to the grapheme under the
-/// pointer (via the shared glyph hit-test). Owners without that
-/// component (Md3 fields) are left to their own drag observer.
+/// pointer (via the shared glyph hit-test).
+///
+/// Owners without that component (Md3 fields) are left to their own
+/// drag observer.
 fn on_selection_handle_drag(
     drag: On<PointerDrag>,
     handles: Query<&SelectionHandle>,

@@ -15,6 +15,7 @@ use bevy_ui_material::{
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// Toggles and host entities for the input decoration theme sample.
 #[derive(Component)]
 struct InputThemeDemo {
     host: Entity,
@@ -26,6 +27,7 @@ struct InputThemeDemo {
     readout: Entity,
 }
 
+/// Cycles `Auto`, `Always`, and `Never` floating-label behavior by index.
 fn label_behavior(index: usize) -> Md3FloatingLabelBehavior {
     match index % 3 {
         0 => Md3FloatingLabelBehavior::Auto,
@@ -34,6 +36,10 @@ fn label_behavior(index: usize) -> Md3FloatingLabelBehavior {
     }
 }
 
+/// Builds the input decoration theme from the demo toggles.
+///
+/// `standalone` builds the variant used for the standalone resource, with a filled
+/// container and tertiary outlines instead of the surface-toned theme field.
 fn build_input_theme(demo: &InputThemeDemo, standalone: bool) -> Md3InputDecorationThemeData {
     let mut theme = Md3InputDecorationThemeData::new();
     theme.floating_label_behavior = Some(label_behavior(demo.label_behavior_index));
@@ -106,6 +112,7 @@ fn build_input_theme(demo: &InputThemeDemo, standalone: bool) -> Md3InputDecorat
     theme
 }
 
+/// Formats the theme/resource toggles, label behavior, dense and error flags.
 fn input_theme_summary(demo: &InputThemeDemo) -> String {
     format!(
         "theme field {} · standalone resource {} · label {:?} · dense {} · error {}",
@@ -121,6 +128,7 @@ fn input_theme_summary(demo: &InputThemeDemo) -> String {
     )
 }
 
+/// Mirrors the demo toggles into the theme field and the standalone resource.
 fn sync_theme_resources(commands: &mut Commands, theme: &mut Md3Theme, demo: &InputThemeDemo) {
     theme.input_decoration_theme = if demo.theme_field_on {
         Some(build_input_theme(demo, false))
@@ -134,6 +142,7 @@ fn sync_theme_resources(commands: &mut Commands, theme: &mut Md3Theme, demo: &In
     }
 }
 
+/// Despawns and respawns the demo text fields, observing their text changes.
 fn rebuild_fields(
     commands: &mut Commands,
     theme: &Md3Theme,

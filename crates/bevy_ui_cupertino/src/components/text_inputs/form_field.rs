@@ -1,3 +1,9 @@
+//! Form-integrated text field row.
+//!
+//! [`CupertinoTextFormFieldRow`] wraps a [`CupertinoTextField`] in a
+//! [`CupertinoFormRow`], mirrors the field value into [`FormFieldState`],
+//! validates it on the configured schedule and paints the inline error text.
+
 use super::{
     Commands, Component, CupertinoColors, CupertinoSubmitted, CupertinoTextCapitalization,
     CupertinoTextColor, CupertinoTextField, CupertinoTextFieldState, CupertinoTextFormFieldLink,
@@ -69,7 +75,10 @@ impl CupertinoValidatorId {
         }
     }
 
-    /// Stable semantic name.
+    /// Returns the stable semantic name of the validator.
+    ///
+    /// The name identifies the variant for hosts and logs, for example
+    /// `required` or `min_length`; it never includes the configured length.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -102,6 +111,10 @@ pub struct CupertinoTextFormFieldOrder(u64);
 
 static NEXT_FORM_FIELD_ORDER: AtomicU64 = AtomicU64::new(0);
 
+/// Returns the next spawn ordinal for a form row.
+///
+/// Rows are numbered in spawn order so the first validation error can be
+/// picked deterministically.
 fn next_form_field_order() -> CupertinoTextFormFieldOrder {
     CupertinoTextFormFieldOrder(NEXT_FORM_FIELD_ORDER.fetch_add(1, Ordering::Relaxed))
 }
@@ -421,25 +434,29 @@ impl CupertinoTextFormFieldRow {
     }
 }
 
-/// Bidirectionally mirrors the field value and the row's
-/// [`FormFieldState`], validates per the row's
-/// [`AutovalidateMode`], and paints the inline error text
-/// (WP-11, C59).
+/// Mirrors values between fields and form rows, validates, and paints errors.
 ///
-/// `last_value` is the last agreed value: a field-side divergence
-/// (user edit or programmatic field write) flows into the form
-/// state through `didChange`; a form-side divergence (host
-/// `set_value`/`reset_to_initial`) flows back into the field state
-/// instead of being overwritten next frame. When any validation error
-/// changes in one sync pass, the announcement is the first non-empty
-/// error across all rows in stable form/spawn order (not merely the
-/// lowest field entity index among this pass's changed rows), on that
-/// field's entity, gated by its effective
-/// `MediaQuery.supports_announce` and delivered through the shared
-/// platform delay policy (WP-26-3/TXT-09 + WP-28-1/TXT-09 +
-/// WP-29-1/TXT-09 rest; Flutter's `validate()` announcement,
-/// `form.dart:395-431`). The error is mirrored into the field state so
-/// its node publishes `invalid` at runtime.
+/// Bidirectionally syncs each field value with its row's [`FormFieldState`],
+/// validates per the row's [`AutovalidateMode`] and paints the inline error
+/// text (WP-11, C59).
+///
+/// `last_value` is the last agreed value: a field-side divergence (user edit
+/// or programmatic field write) flows into the form state through
+/// `didChange`; a form-side divergence (host `set_value`/`reset_to_initial`)
+/// flows back into the field state instead of being overwritten next frame.
+///
+/// When any validation error changes in one sync pass, the announcement is
+/// the first non-empty error across all rows in stable form/spawn order (not
+/// merely the lowest field entity index among this pass's changed rows), on
+/// that field's entity.
+///
+/// It is gated by the field's effective `MediaQuery.supports_announce` and
+/// delivered through the shared platform delay policy (WP-26-3/TXT-09 +
+/// WP-28-1/TXT-09 + WP-29-1/TXT-09 rest; Flutter's `validate()`
+/// announcement, `form.dart:395-431`).
+///
+/// The error is mirrored into the field state so its node publishes
+/// `invalid` at runtime.
 #[allow(
     clippy::too_many_arguments,
     reason = "ECS system signature: the optional media/platform/pending resources preserve the standalone host contract"

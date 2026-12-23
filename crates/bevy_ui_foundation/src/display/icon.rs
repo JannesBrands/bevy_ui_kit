@@ -252,8 +252,10 @@ fn warn_unknown_icon_once(name: &str) {
     );
 }
 
-/// Hard bound for the warned-unknown-name set in [`sync_ui_icons_system`]:
-/// past this many distinct unknown names the set is cleared wholesale
+/// Hard bound for the warned-unknown-name set in
+/// [`sync_ui_icons_system`].
+///
+/// Past this many distinct unknown names the set is cleared wholesale
 /// (same deterministic policy as the date formatter cache) so a stream
 /// of unique bogus names cannot grow it without limit; names may then
 /// warn once more.
@@ -306,18 +308,22 @@ fn apply_icon(
 /// [`UiIconRegistry`].
 ///
 /// Per-entity [`UiIconGlyphOverride`] values win over the registry lookup.
+///
 /// A name with neither an override nor a registry glyph renders
 /// [`FALLBACK_GLYPH`] (as it did silently before) and is reported once per
 /// unknown name for the lifetime of this system instance (the warned set
 /// clears wholesale past 256 names; see `WARNED_UNKNOWN_CAPACITY`).
 ///
 /// Gating: the system is idle unless something it depends on changed.
+///
 /// A [`UiIconRegistry`] mutation (glyph registered/replaced after spawn,
 /// font changed) refreshes *all* icons; otherwise only icons whose
 /// [`UiIconMarker`]/[`UiIconGlyphOverride`] was added or changed are
-/// re-resolved. External edits to an icon's rendered [`Text`] alone no
-/// longer get overwritten while idle — edit the marker/override (or the
-/// registry) to force a re-resolve.
+/// re-resolved.
+///
+/// External edits to an icon's rendered [`Text`] alone no longer get
+/// overwritten while idle — edit the marker/override (or the registry)
+/// to force a re-resolve.
 #[allow(
     clippy::implicit_hasher,
     reason = "the warned-name set is concrete per-system Local state, not a caller-facing hasher-generic API"
@@ -439,7 +445,9 @@ impl UiImage {
     /// node takes the image's natural size, with only a width or only
     /// a height the other dimension follows the aspect ratio, and
     /// with both dimensions set the texture distorts into exactly
-    /// that box. The natural-size measure comes from
+    /// that box.
+    ///
+    /// The natural-size measure comes from
     /// [`sync_fill_image_content_size_system`] (registered by
     /// [`UiFoundationPlugin`](crate::UiFoundationPlugin)); without
     /// it a missing dimension collapses to zero, because Bevy
@@ -483,9 +491,11 @@ impl UiImage {
     }
 }
 
-/// Marks a filling image ([`UiImage`] or the placeholder of a
-/// [`FadeInImage`](crate::FadeInImage)) and caches the texture
-/// size last installed as its intrinsic measure by
+/// Marks a filling image and caches its last installed intrinsic
+/// texture size.
+///
+/// Applies to a [`UiImage`] or the placeholder of a
+/// [`FadeInImage`](crate::FadeInImage); the measure is installed by
 /// [`sync_fill_image_content_size_system`].
 #[derive(Component, Debug, Clone, Default, PartialEq, Eq)]
 pub struct UiImageFillMarker {
@@ -538,17 +548,23 @@ impl IntoUiElement for UiImage {
 /// clears the measure for every other mode, so a
 /// [`NodeImageMode::Stretch`] node without an explicit size would
 /// collapse to 0x0 even though Stretch is the paint `BoxFit.fill`
-/// needs. This system mirrors Bevy's `update_image_content_size_system`
+/// needs.
+///
+/// This system mirrors Bevy's `update_image_content_size_system`
 /// for marked nodes: the loaded texture size (scaled by the render
 /// target) becomes an [`ImageMeasure`], which keeps the aspect ratio
 /// when only one dimension is set and yields the natural size when
-/// neither is. An asset that has not loaded yet installs no measure,
-/// and a swapped handle replaces it. The measure is written only when
-/// the size or scale factor changed or Bevy cleared it. Register after
-/// `update_image_content_size_system` in `UiSystems::Content` so the
-/// clear Bevy performs for non-`Auto` modes on an image change
-/// cannot win the frame over the measure installed here;
-/// [`UiFoundationPlugin`](crate::UiFoundationPlugin) does so.
+/// neither is.
+///
+/// An asset that has not loaded yet installs no measure, and a
+/// swapped handle replaces it. The measure is written only when
+/// the size or scale factor changed or Bevy cleared it.
+///
+/// Register after `update_image_content_size_system` in
+/// `UiSystems::Content` so the clear Bevy performs for non-`Auto`
+/// modes on an image change cannot win the frame over the measure
+/// installed here; [`UiFoundationPlugin`](crate::UiFoundationPlugin)
+/// does so.
 pub fn sync_fill_image_content_size_system(
     textures: Option<Res<Assets<Image>>>,
     mut query: Query<(

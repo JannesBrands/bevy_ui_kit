@@ -154,8 +154,10 @@ impl<A: Bundle> Md3NavigationDrawerHeader<A> {
     /// (`take(3)`, `material/user_accounts_drawer_header.dart:43`) in a
     /// row at the top-end corner, each in a square
     /// `otherAccountsPicturesSize` box (default 40 dp, `:297`); extra
-    /// entities are dropped. The crate stacks the row above the text
-    /// block instead of overlaying Flutter's `Stack`.
+    /// entities are dropped.
+    ///
+    /// The crate stacks the row above the text block instead of
+    /// overlaying Flutter's `Stack`.
     #[must_use]
     pub fn other_pictures(mut self, pictures: Vec<Entity>) -> Self {
         self.other_pictures = pictures;
@@ -261,11 +263,12 @@ impl<A: Bundle> Md3NavigationDrawerHeader<A> {
     /// The maintained inset grows the 161 dp height and the top
     /// padding by the same amount (Flutter:
     /// `height: statusBarHeight + _kDrawerHeaderHeight`, padding
-    /// `add(EdgeInsets.only(top: statusBarHeight))`), so the
-    /// content box keeps its height. A custom [`Self::padding`]
-    /// top is the base the inset is added to. Calling
-    /// [`Self::top_inset_dp`] afterwards re-enables it with the
-    /// pinned value.
+    /// `add(EdgeInsets.only(top: statusBarHeight))`), so the content box
+    /// keeps its height.
+    ///
+    /// A custom [`Self::padding`] top is the base the inset is added
+    /// to. Calling [`Self::top_inset_dp`] afterwards re-enables it with
+    /// the pinned value.
     #[must_use]
     pub const fn maintain_top(mut self, maintain: bool) -> Self {
         self.maintain_top = maintain;
@@ -628,11 +631,13 @@ pub(super) fn on_drawer_details_activated(
 /// Delegates to [`Md3NavigationDrawerHeader`]: account name maps to the
 /// `bodyLarge` title, account email to the `bodyMedium` subtitle, the
 /// picture entity to the 72 dp account picture, and the details flag to
-/// the account-details button — no separate layout is duplicated. The
-/// remaining Flutter fields delegate likewise: `otherAccountsPictures`
-/// (up to three 40 dp pictures), `currentAccountPictureSize`,
-/// `otherAccountsPicturesSize`, `arrowColor`, `decoration`, and
-/// `margin` (`material/user_accounts_drawer_header.dart:290-339`).
+/// the account-details button — no separate layout is duplicated.
+///
+/// The remaining Flutter fields delegate likewise:
+/// `otherAccountsPictures` (up to three 40 dp pictures),
+/// `currentAccountPictureSize`, `otherAccountsPicturesSize`,
+/// `arrowColor`, `decoration`, and `margin`
+/// (`material/user_accounts_drawer_header.dart:290-339`).
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Md3UserAccountsDrawerHeader {
     account_name: Option<String>,
@@ -693,10 +698,12 @@ impl Md3UserAccountsDrawerHeader {
         self
     }
 
-    /// Places other accounts' pictures (`otherAccountsPictures`;
-    /// md-nav WP-3, NAV-F7): up to three 40 dp pictures in a row at
-    /// the header's top-end corner (`Size.square(40.0)` default,
-    /// `material/user_accounts_drawer_header.dart:43,297`).
+    /// Places other accounts' pictures (`otherAccountsPictures`).
+    ///
+    /// Up to three 40 dp pictures sit in a row at the header's top-end
+    /// corner (`Size.square(40.0)` default,
+    /// `material/user_accounts_drawer_header.dart:43,297`; md-nav WP-3,
+    /// NAV-F7).
     #[must_use]
     pub fn other_pictures(mut self, pictures: Vec<Entity>) -> Self {
         self.other_pictures = pictures;

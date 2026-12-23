@@ -20,44 +20,64 @@ use crate::core::layout::{
 
 /// Applies changed [`Md3LayoutSpec`] components to the entity's [`Node`].
 ///
-/// The system preserves visual properties that were configured independently (background,
-/// border radius, borders, ...) and only writes the fields owned by the layout specification.
-/// A scrollable spec only maps to the node's scroll `Overflow`: this system never inserts
-/// Bevy's stock `ScrollArea`, whose phase-blind wheel observer writes `ScrollPosition`
-/// directly and would fight the foundation wheel/ballistic pipeline (see
-/// `bevy_ui_foundation::scroll`). Scrollable entities carry a foundation
-/// [`ScrollViewState`] instead, which is the single wheel/drag writer for its
-/// `ScrollPosition`; a stale stock `ScrollArea` on such an entity is removed here so
-/// exactly one writer remains. Breaking change for hosts that drove spec scrollables
-/// through the stock wheel path: spawn the foundation scroll bundle
+/// The system preserves visual properties that were configured
+/// independently (background, border radius, borders, ...) and only
+/// writes the fields owned by the layout specification.
+///
+/// A scrollable spec only maps to the node's scroll `Overflow`.
+/// This system never inserts Bevy's stock `ScrollArea`, whose
+/// phase-blind wheel observer writes `ScrollPosition` directly and
+/// would fight the foundation wheel/ballistic pipeline (see
+/// `bevy_ui_foundation::scroll`).
+///
+/// Scrollable entities carry a foundation [`ScrollViewState`]
+/// instead, which is the single wheel/drag writer for its
+/// `ScrollPosition`.
+/// A stale stock `ScrollArea` on such an entity is removed here so
+/// exactly one writer remains.
+///
+/// Breaking change for hosts that drove spec scrollables through
+/// the stock wheel path: spawn the foundation scroll bundle
 /// (`ScrollViewState` + `ScrollPosition`) with the spec instead.
 ///
-/// Bounds ownership is tracked per entity: when a spec previously wrote a
-/// `Some` bound and the new spec reports `None` for it, the node bound is
-/// reset to [`Val::Auto`] (it previously kept the stale pixel bound
-/// forever). Bounds that were never spec-owned (configured directly on the
-/// node before any spec wrote them) are still preserved untouched. The
-/// per-entity records are pruned through
-/// [`RemovedComponents<Md3LayoutSpec>`] when the spec component is removed
-/// or its entity despawns, so neither map grows with every entity that
-/// ever carried a spec (PERF-MD3-01).
+/// Bounds ownership is tracked per entity.
+/// When a spec previously wrote a `Some` bound and the new spec
+/// reports `None` for it, the node bound is reset to [`Val::Auto`].
+/// It previously kept the stale pixel bound forever.
+///
+/// Bounds that were never spec-owned (configured directly on the
+/// node before any spec wrote them) are still preserved untouched.
+///
+/// The per-entity records are pruned through
+/// [`RemovedComponents<Md3LayoutSpec>`] when the spec component is
+/// removed or its entity despawns, so neither map grows with every
+/// entity that ever carried a spec (PERF-MD3-01).
 ///
 /// Field ownership (WP-13/A-18, WP-29-1/F-12, see
-/// `bevy_ui_foundation::layout`): this apply owns only the spec fields
-/// below and runs before layout. It never writes `Node::display`
-/// (`Display` belongs to the visibility/runtime layer, so a hidden
-/// dialog or sheet stays `Display::None`), and `padding`/`overflow` are
-/// only written when the Node still holds the spec-applied value or the
-/// corresponding spec field changed explicitly — a runtime mutation of
-/// those Node fields is preserved across unrelated spec updates. An
-/// entity carrying a foundation runtime marker (`FlexContainerNode`,
-/// `StackNode`, `OverflowBarNode`, `LimitedBoxNode`, loose
-/// `FlexChildKind`) additionally keeps its runtime-owned fields — the
-/// guard built from those markers makes the apply preserve a
-/// runtime-filled pixel main-axis/`Stack` extent instead of resetting it
-/// to `auto`, skip the `OverflowBar`-owned direction/alignment/gap
-/// writes, skip a `LimitedBox`-owned maximum (including its released-bound
-/// reset), and leave a loose flex wrapper's `flex_grow` alone.
+/// `bevy_ui_foundation::layout`): this apply owns only the spec
+/// fields below and runs before layout.
+/// It never writes `Node::display` (`Display` belongs to the
+/// visibility/runtime layer, so a hidden dialog or sheet stays
+/// `Display::None`).
+///
+/// `padding`/`overflow` are only written when the `Node` still
+/// holds the spec-applied value or the corresponding spec field
+/// changed explicitly — a runtime mutation of those `Node` fields
+/// is preserved across unrelated spec updates.
+///
+/// An entity carrying a foundation runtime marker
+/// (`FlexContainerNode`, `StackNode`, `OverflowBarNode`,
+/// `LimitedBoxNode`, loose `FlexChildKind`) additionally keeps its
+/// runtime-owned fields.
+///
+/// The guard built from those markers makes the apply:
+/// * preserve a runtime-filled pixel main-axis/`Stack` extent
+///   instead of resetting it to `auto`,
+/// * skip the `OverflowBar`-owned direction/alignment/gap writes,
+/// * skip a `LimitedBox`-owned maximum (including its
+///   released-bound reset), and
+/// * leave a loose flex wrapper's `flex_grow` alone.
+///
 /// Explicit `Px`/`Percent` spec values still win; the `PostLayout`
 /// runtime systems in turn never rewrite an explicit extent.
 pub fn apply_bevy_ui_layout_system(
@@ -145,9 +165,11 @@ pub fn apply_bevy_ui_layout_system(
     }
 }
 
-/// Removes the layout records of entities whose [`Md3LayoutSpec`] was
-/// removed (PERF-MD3-01): both per-entity maps drop the entity, so a
-/// despawned or spec-stripped entity leaves no stale record behind.
+/// Removes layout records of entities whose spec was removed.
+///
+/// Both per-entity maps drop the [`Md3LayoutSpec`] records
+/// (PERF-MD3-01), so a despawned or spec-stripped entity leaves no
+/// stale record behind.
 /// Entities that are not in either map are ignored.
 fn prune_removed_layout_records(
     previous_bounds: &mut HashMap<Entity, [bool; 4]>,
@@ -329,7 +351,7 @@ const fn apply_spec(spec: &Md3LayoutSpec, node: &mut Node) {
     );
 }
 
-/// [`apply_spec`] with the runtime-field guard: fields owned by the
+/// `apply_spec` with the runtime-field guard: fields owned by the
 /// entity's foundation runtime markers (see [`SpecRuntimeGuard`]) and
 /// runtime-mutated `padding`/`overflow` are preserved instead of being
 /// overwritten by the spec. `Node::display` is never written: the

@@ -16,6 +16,7 @@ const USAGE: &str = "Usage: cargo run --quiet -p xtask -- samples-build \
                      (--family <foundation|material|cupertino> [--public-url <url>] \
                      [--release] [--dist <dir>] | --all)";
 
+/// Parsed options for one `samples-build` run.
 #[derive(Debug)]
 struct BuildOptions {
     families: Vec<String>,
@@ -68,6 +69,8 @@ pub(super) fn run(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Parses `samples-build` arguments; `Ok(None)` means `--help` was
+/// requested.
 fn parse_args(args: &[String]) -> Result<Option<BuildOptions>, String> {
     if args.len() == 1 && matches!(args[0].as_str(), "--help" | "-h" | "help") {
         return Ok(None);
@@ -148,6 +151,7 @@ fn parse_args(args: &[String]) -> Result<Option<BuildOptions>, String> {
     }))
 }
 
+/// Consumes the next argument as a flag's value.
 fn next_value<'a>(args: &'a [String], index: &mut usize, flag: &str) -> Result<&'a str, String> {
     *index += 1;
     args.get(*index)
@@ -155,6 +159,7 @@ fn next_value<'a>(args: &'a [String], index: &mut usize, flag: &str) -> Result<&
         .ok_or_else(|| format!("`{flag}` requires a value\n{USAGE}"))
 }
 
+/// Stores a flag's value, rejecting a second occurrence of the same flag.
 fn set_once<T>(slot: &mut Option<T>, value: T, flag: &str) -> Result<(), String> {
     if slot.is_some() {
         return Err(format!("`{flag}` was specified more than once"));
@@ -163,6 +168,7 @@ fn set_once<T>(slot: &mut Option<T>, value: T, flag: &str) -> Result<(), String>
     Ok(())
 }
 
+/// Builds one family's sample site with Trunk into its dist directory.
 #[allow(
     clippy::print_stdout,
     reason = "CLI tool: samples-build prints the Trunk command it runs"

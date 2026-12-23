@@ -96,12 +96,15 @@ pub(super) fn spawn_step_header(
 
 /// Spawns the error-step marker: Flutter draws a filled triangle
 /// (`_buildTriangle`, `stepper.dart:549-576, 592-596`) rather than a
-/// circle. The Material Symbols `warning` glyph is the same triangle
-/// with the exclamation mark, so it reproduces the shape without a
-/// custom mesh. An explicit `marker_text` override bypasses this path
-/// and falls through to the circle in `spawn_step_marker`, mirroring a
-/// Flutter `stepIconBuilder` that returns `Text('!')` for the error
-/// step (`containment.dart:2032, 2146-2147`).
+/// circle.
+///
+/// The Material Symbols `warning` glyph is the same triangle with the
+/// exclamation mark, so it reproduces the shape without a custom mesh.
+///
+/// An explicit `marker_text` override bypasses this path and falls
+/// through to the circle in `spawn_step_marker`, mirroring a Flutter
+/// `stepIconBuilder` that returns `Text('!')` for the error step
+/// (`containment.dart:2032, 2146-2147`).
 fn spawn_error_triangle_marker(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
@@ -431,12 +434,14 @@ pub(super) fn spawn_horizontal_step_label(
 /// Flutter's cross-fade second child / `Visibility` panel
 /// (`stepper.dart:823-839, 933-942`).
 ///
-/// A `collapsed` body (every inactive step) keeps its content mounted at zero
-/// height with zero padding and fully transparent ink, clipped by the
-/// body's `Overflow::clip()` — the same clip Flutter puts around the
+/// A `collapsed` body (every inactive step) keeps its content mounted at
+/// zero height with zero padding and fully transparent ink, clipped by
+/// the body's `Overflow::clip()` — the same clip Flutter puts around the
 /// content (`ClipRect`, `stepper.dart:829, 939`) and the banner/drawer
-/// height reveals use for their animated explicit heights. The transition
-/// restores the padding and lerps the height when the step activates.
+/// height reveals use for their animated explicit heights.
+///
+/// The transition restores the padding and lerps the height when the
+/// step activates.
 ///
 /// WP-29-1 (NAV-05): the body payload is either plain text (spawned with
 /// the faded `ThemeColorAlpha` ink) or a pre-spawned host entity reparented

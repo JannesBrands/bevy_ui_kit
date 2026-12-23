@@ -23,25 +23,28 @@
 //! Bevy/Taffy exposes no incoming-constraint probe, so
 //! [`sync_escape_boxes_system`] reconstructs the incoming interval from
 //! the ancestor styles (`runtime_interval`, via
-//! `runtime_common::parent_probe`, WP-2) in `UiSystems::PostLayout`,
-//! prices a content-box [`BoxConstraints`] for the box root, writes the
-//! per-widget inner interval onto the inner node in pixels, and clamps
-//! the outer extent where Flutter's `constrain` prescribes it. The
-//! writes land in the next layout pass — the accepted one-pass lag of
-//! every runtime system (there is no solver hook, unlike Flutter's
-//! `performLayout`).
+//! `runtime_common::parent_probe`, WP-2) in `UiSystems::PostLayout`.
+//!
+//! It prices a content-box [`BoxConstraints`] for the box root, writes the
+//! per-widget inner interval onto the inner node in pixels, and clamps the
+//! outer extent where Flutter's `constrain` prescribes it. The writes land
+//! in the next layout pass: the accepted one-pass lag of every runtime
+//! system (there is no solver hook, unlike Flutter's `performLayout`).
 //!
 //! Pricing mirrors the other sizing passes (`runtime_sizing`,
-//! `runtime_wrap`): the high end is the effective incoming maximum
-//! (reconstructed interval, measured-parent fallback on a definite
-//! chain) minus own margins; the low end is a *loose* interval minimum
-//! (a tight point interval describes a definite ancestor box that is
-//! loose for its children in Taffy and must not raise the floor), the
-//! direct parent's pixel minimum, and the root's own pixel `min_*`
-//! stamps (a tight `SizedBox`/`ConstrainedBox` parent stamps those in
-//! the sizing pass that runs earlier in the same `PostLayout` chain).
-//! Own padding/border deflate the interval into the content box the
-//! inner node receives.
+//! `runtime_wrap`). The high end is the effective incoming maximum
+//! (reconstructed interval, measured-parent fallback on a definite chain)
+//! minus own margins.
+//!
+//! The low end combines a *loose* interval minimum (a tight point interval
+//! describes a definite ancestor box that is loose for its children in
+//! Taffy and must not raise the floor), the direct parent's pixel minimum,
+//! and the root's own pixel `min_*` stamps (a tight
+//! `SizedBox`/`ConstrainedBox` parent stamps those in the sizing pass that
+//! runs earlier in the same `PostLayout` chain).
+//!
+//! Own padding/border deflate the interval into the content box the inner
+//! node receives.
 //!
 //! Deliberate boundaries, shared with the other runtime passes:
 //!
@@ -55,19 +58,19 @@
 //!   definite chain only.
 //! - An explicit pixel child keeps its pixels against a smaller inner
 //!   maximum (its root is pinned with `flex_shrink: 0` at spawn, the
-//!   pre-existing escape-hatch behaviour): the *outer* box is still
+//!   pre-existing escape-hatch behaviour). The *outer* box is still
 //!   clamped to the incoming interval, but a `Px(200)` child in a
 //!   `0..100` inner box paints 200 px wide instead of being resized to
-//!   100 px the way a Flutter render child would be constrained. Text
-//!   and other measured children do wrap/shrink to the inner bounds.
+//!   100 px the way a Flutter render child would be constrained.
+//! - Text and other measured children do wrap/shrink to the inner bounds.
 //! - Outer clamps for `DeferToChild`/`UnconstrainedBox`/
 //!   `ConstraintsTransformBox` only rewrite an extent when the
 //!   measured child size itself sits *outside* the priced interval
 //!   (and release the recorded pixel clamp back to `auto` once the
 //!   child is back inside), so a Taffy stretch/flex allocation inside
-//!   the interval is never overridden. `SizedOverflowBox` instead
-//!   recomputes `constrain(requested)` every frame it owns the
-//!   extent, like the `SizedBox` enforce pass.
+//!   the interval is never overridden.
+//! - `SizedOverflowBox` instead recomputes `constrain(requested)` every
+//!   frame it owns the extent, like the `SizedBox` enforce pass.
 
 use super::box_constraints::BoxConstraints;
 use super::escape::OverflowBoxFit;
@@ -101,13 +104,13 @@ pub type BoxConstraintsTransformFn =
 /// (WP-21-2/C-03).
 ///
 /// Spawned with the widget's authored pixel bounds (`None` = unset,
-/// inherit the incoming bound at runtime, `rendering/shifted_box.dart`
-/// › `_getInnerConstraints`) and consumed by
-/// [`sync_escape_boxes_system`]. The fields are public so hosts can
-/// retune the bounds at runtime; `applied_width`/`applied_height`
-/// record the pixel extents the pass last wrote for a
-/// [`OverflowBoxFit::DeferToChild`] outer clamp (how the pass tells its
-/// own clamp from a host-chosen extent).
+/// inherit the incoming bound at runtime, `rendering/shifted_box.dart` ›
+/// `_getInnerConstraints`) and consumed by [`sync_escape_boxes_system`].
+///
+/// The fields are public so hosts can retune the bounds at runtime;
+/// `applied_width`/`applied_height` record the pixel extents the pass last
+/// wrote for a [`OverflowBoxFit::DeferToChild`] outer clamp (how the pass
+/// tells its own clamp from a host-chosen extent).
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
 pub struct OverflowBoxNode {
     /// Authored minimum width given to the child (`None` = inherit).
@@ -130,14 +133,14 @@ pub struct OverflowBoxNode {
 /// Live requested size for a [`SizedOverflowBox`](super::SizedOverflowBox)
 /// root (WP-21-2/C-04).
 ///
-/// Captured at spawn from the root's pixel extents (`None` on an axis
-/// whose extent was not a finite pixel value — that axis then keeps
-/// whatever extent the host chose) and consumed by
-/// [`sync_escape_boxes_system`] to write
-/// `constrain(requested)` (`rendering/shifted_box.dart:1113-1116`) onto
-/// the root while the pass owns the extent. `applied_*` records the
-/// pixel extent last written, distinguishing the pass's own clamp from
-/// a host retune.
+/// Captured at spawn from the root's pixel extents (`None` on an axis whose
+/// extent was not a finite pixel value: that axis then keeps whatever
+/// extent the host chose) and consumed by [`sync_escape_boxes_system`] to
+/// write `constrain(requested)` (`rendering/shifted_box.dart:1113-1116`)
+/// onto the root while the pass owns the extent.
+///
+/// `applied_*` records the pixel extent last written, distinguishing the
+/// pass's own clamp from a host retune.
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
 pub struct SizedOverflowBoxNode {
     /// Requested width in logical pixels, if concrete at spawn.
@@ -154,11 +157,12 @@ pub struct SizedOverflowBoxNode {
 /// root (WP-21-2/C-05).
 ///
 /// `constrained_axis` is the axis whose incoming interval the child
-/// retains (`Some(Axis::Horizontal)` keeps the width interval and
-/// frees the height, and vice versa — Flutter's `_axisToTransform`,
+/// retains (`Some(Axis::Horizontal)` keeps the width interval and frees
+/// the height, and vice versa: Flutter's `_axisToTransform`,
 /// `widgets/basic.dart:3218-3233`); `None` frees both axes.
-/// `applied_*` records the pixel extents the pass last wrote for the
-/// outer `constrain(child)` clamp.
+///
+/// `applied_*` records the pixel extents the pass last wrote for the outer
+/// `constrain(child)` clamp.
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
 pub struct UnconstrainedBoxNode {
     /// Axis retaining the incoming constraints, if any.
@@ -173,12 +177,14 @@ pub struct UnconstrainedBoxNode {
 /// [`ConstraintsTransformBox`](super::ConstraintsTransformBox) root
 /// (WP-21-2/C-05).
 ///
-/// Consumed by [`sync_escape_boxes_system`]: the transform is applied
-/// to the priced incoming constraints and the result written onto the
-/// inner node in pixels; `applied_*` records the pixel extents last
-/// written for the outer `constrain(child)` clamp. Hosts may replace
-/// `transform` at runtime (like Flutter's `constraintsTransform`
-/// setter); the next pass then prices the child under the new transform.
+/// Consumed by [`sync_escape_boxes_system`]: the transform is applied to
+/// the priced incoming constraints and the result written onto the inner
+/// node in pixels; `applied_*` records the pixel extents last written for
+/// the outer `constrain(child)` clamp.
+///
+/// Hosts may replace `transform` at runtime (like Flutter's
+/// `constraintsTransform` setter); the next pass then prices the child
+/// under the new transform.
 #[derive(Component, Clone)]
 pub struct ConstraintsTransformBoxNode {
     /// Transform from incoming to child constraints.
@@ -410,14 +416,16 @@ fn inner_of(children: Option<&Children>) -> Option<Entity> {
 /// Flutter's `size = constraints.constrain(child.size)`
 /// (`DeferToChild`, `UnconstrainedBox`, `ConstraintsTransformBox`).
 ///
-/// Only runtime-owned extents are rewritten: `auto`, or the pixel
-/// extent recorded in `applied`. When the child itself is back inside
-/// the interval a recorded clamp is released to `auto` so the box
-/// follows its child again instead of staying pinned at a stale size;
-/// an indefinite axis releases a recorded clamp the same way (the
-/// wrap pass's release rule). A Taffy stretch/flex allocation inside
-/// the interval is left alone (the child-within-interval case never
-/// writes a non-recorded extent). A host-chosen extent always wins.
+/// Only runtime-owned extents are rewritten: `auto`, or the pixel extent
+/// recorded in `applied`. When the child itself is back inside the
+/// interval a recorded clamp is released to `auto` so the box follows its
+/// child again instead of staying pinned at a stale size; an indefinite
+/// axis releases a recorded clamp the same way (the wrap pass's release
+/// rule).
+///
+/// A Taffy stretch/flex allocation inside the interval is left alone (the
+/// child-within-interval case never writes a non-recorded extent). A
+/// host-chosen extent always wins.
 fn constrain_outer_axis(
     nodes: &mut Query<&mut Node>,
     root: Entity,
@@ -488,9 +496,10 @@ fn measured_border(
 /// `UiSystems::PostLayout`, immediately after
 /// [`sync_sizing_boxes_system`](super::sync_sizing_boxes_system) so a
 /// tight parent's pixel stamps on these roots are already visible when
-/// the incoming interval is priced. Hosts that skip the plugin should
-/// register it by hand in `PostUpdate`/`UiSystems::PostLayout` after
-/// the sizing pass.
+/// the incoming interval is priced.
+///
+/// Hosts that skip the plugin should register it by hand in
+/// `PostUpdate`/`UiSystems::PostLayout` after the sizing pass.
 ///
 /// Per widget, with the priced incoming content interval `C`:
 ///

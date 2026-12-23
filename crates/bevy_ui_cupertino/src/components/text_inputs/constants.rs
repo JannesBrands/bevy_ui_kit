@@ -1,3 +1,10 @@
+//! Cupertino text-input constants and small geometry helpers.
+//!
+//! Logical-pixel sizes, colours, and timing values for text fields, search
+//! fields, the selection toolbar, the magnifier, and the caret, each traced
+//! to its Flutter source where possible, plus the [`hairline_width_dp`] and
+//! [`ios_caret_opacity_at`] helpers.
+
 use super::{Color, CupertinoDynamicColor};
 
 // ---------------------------------------------------------------------------

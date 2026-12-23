@@ -36,6 +36,7 @@
 //! unbounded main axis shrink-wraps to the same content extent
 //! `ListBody` reports, so the `SingleChildScrollView` + `ListBody`
 //! pairing ports as a scroll view around a flex-free `Column`.
+//!
 //! The only divergence is allocation: flex/`Expanded` is the
 //! `Column`'s extra capability, never needed by `ListBody` —
 //! hosts that must not grow children simply omit them.
@@ -44,7 +45,9 @@
 //! `packages/flutter/lib/src/widgets/`: [`Align`] defaults to
 //! [`Alignment::Center`], [`Row`]/[`Column`] use
 //! [`CrossAxisAlignment::Center`] and [`Stack`] absolutely positions
-//! non-[`Positioned`] children. Both flex containers translate
+//! non-[`Positioned`] children.
+//!
+//! Both flex containers translate
 //! `MainAxisSize::Max` into `100%` on the main axis, but a [`Column`] defaults to
 //! an `auto` height because Bevy's percentages resolve against the parent's
 //! final height: inside an auto-sized parent (a scrolling page, a card, a `Wrap`
@@ -69,11 +72,14 @@
 //! [`sync_custom_multi_child_layout_system`], [`sync_layout_direction_system`],
 //! [`sync_custom_alignment_system`], and
 //! [`release_container_fill_system`] — in `PostUpdate` /
-//! `UiSystems::PostLayout` (WP-13/A-18). Hosts that register systems
+//! `UiSystems::PostLayout` (WP-13/A-18).
+//!
+//! Hosts that register systems
 //! by hand should use the same schedules: manual `Update`
 //! registration still works (the systems are delta-gated, so a double
 //! registration beside the plugin is a benign no-op second run), but
 //! it measures the previous frame's layout instead of this frame's.
+//!
 //! [`LayoutBuilder`] generalises the `OverflowBar`/gallery post-layout
 //! measurement pattern: a builder closure re-runs when the resolved
 //! incoming constraints change under its [`RebuildFilter`] (its rebuilt
@@ -81,6 +87,7 @@
 //! module); the reusing constructor keeps child entities (and their
 //! focus/scroll/text state) across rebuilds, and [`OrientationBuilder`]
 //! / [`DeviceOrientationBuilder`] rebuild only on an orientation flip.
+//!
 //! In `PostLayout` the runtime systems read this frame's fresh
 //! [`ComputedNode`](bevy::ui::ComputedNode) sizes, so
 //! `MainAxisSize.max` column fills, flex-child tightening, stack
@@ -89,11 +96,14 @@
 //! write lag Taffy imposes (there is no solver hook to write back
 //! mid-layout, unlike Flutter's `performLayout`,
 //! `rendering/flex.dart:1308`).
+//!
 //! Their incoming maxima/minima are reconstructed from the ancestor
 //! styles as constraint *intervals* (WP-2/C03, `runtime_interval`):
 //! fills inside shrink-wrapping ancestors see the definite maximum (and
 //! minima, for [`LayoutBuilder`]) above those ancestors instead of the
-//! ancestors' content sizes. Where reconstruction cannot know better —
+//! ancestors' content sizes.
+//!
+//! Where reconstruction cannot know better —
 //! flex/grid allocation on a breaking axis, viewport-relative extents,
 //! a percentage chain to the root — the systems fall back to the
 //! measured parent content on a definite chain.
@@ -105,7 +115,9 @@
 //! frame's [`ComputedNode`](bevy::ui::ComputedNode) and writes [`Node`]
 //! styles for the *next* layout pass; there is no solver hook to feed a
 //! measured extent back mid-layout the way Flutter's `performLayout`
-//! does. This applies to every runtime-owned widget in the table below —
+//! does.
+//!
+//! This applies to every runtime-owned widget in the table below —
 //! flex (`Row`/`Column`/`Flex`) fills and child tightening, `Stack`,
 //! `Wrap`, `Grid`, `Table` track/decorations, `OverflowBar`, sizing and
 //! escape boxes, `FittedBox`, `IntrinsicWidth`/`IntrinsicHeight`,
@@ -129,7 +141,9 @@
 //! **First-frame-critical layouts** should spawn explicit pixel (or
 //! definite percentage) extents on the runtime-owned axes, or pre-size
 //! the containing parent, so the first layout pass already carries the
-//! final bounds. Otherwise derived geometry (fills, child bounds,
+//! final bounds.
+//!
+//! Otherwise derived geometry (fills, child bounds,
 //! baseline offsets, window extents) settles after one additional layout
 //! pass; headless hosts and tests should advance at least two passes
 //! before asserting it. Explicit host extents always win over runtime
@@ -163,7 +177,9 @@
 //! Explicit extents always win over runtime fills: the runtime
 //! systems only rewrite the spawn values they own (`auto`, `100%`, or
 //! a pixel value they wrote themselves), never a host-chosen
-//! `Px`/`Percent`. Design-crate spec applies must not write the
+//! `Px`/`Percent`.
+//!
+//! Design-crate spec applies must not write the
 //! runtime-owned fields of an entity carrying a runtime marker —
 //! the Md3 backend enforces this with a field guard in
 //! `apply_bevy_ui_layout_system` (WP-13 step 3; after the Md3
@@ -204,10 +220,11 @@ const fn sanitize_extent(value: f32) -> f32 {
     }
 }
 
-/// Returns `(min, max)` following Flutter's `BoxConstraints.normalize()`:
-/// the minimum is clamped to `>= 0.0` and the maximum is raised to at least
-/// the minimum (`rendering/box.dart` › `normalize`), so `100.0/90.0` becomes
-/// tight `100.0/100.0` instead of lowering the minimum.
+/// Returns `(min, max)` following Flutter's `BoxConstraints.normalize()`.
+///
+/// The minimum is clamped to `>= 0.0` and the maximum is raised to at
+/// least the minimum (`rendering/box.dart` › `normalize`), so `100.0/90.0`
+/// becomes tight `100.0/100.0` instead of lowering the minimum.
 #[must_use]
 const fn ordered_extents(min: f32, max: f32) -> (f32, f32) {
     let min = sanitize_extent(min);
@@ -286,8 +303,9 @@ fn flex_style(direction: FlexDirection) -> UiStyle {
     }
 }
 
-/// Forces `auto` axes of a just-spawned child root to `100%` of its parent,
-/// mirroring the tight child constraints Flutter hands to single-child
+/// Forces `auto` axes of a just-spawned child root to `100%` of its parent.
+///
+/// This mirrors the tight child constraints Flutter hands to single-child
 /// render objects (for example `RenderConstrainedBox` in
 /// `rendering/proxy_box.dart` › `performLayout`, or the fractional child in
 /// `FractionallySizedBox`'s spawn below).
@@ -332,9 +350,10 @@ fn fraction_val(factor: f32) -> Val {
 }
 
 /// Resolves right-to-left text on a flex style by setting the node's
-/// inline direction, matching Flutter's `Flex` resolution of
-/// `textDirection` (`rendering/flex.dart` › `_flipMainAxis` /
-/// `_flipCrossAxis`).
+/// inline direction.
+///
+/// This matches Flutter's `Flex` resolution of `textDirection`
+/// (`rendering/flex.dart` › `_flipMainAxis` / `_flipCrossAxis`).
 ///
 /// Taffy resolves `FlexStart`/`FlexEnd` against `direction`: a horizontal
 /// main axis packs from the right in RTL (exactly the geometry the old
@@ -352,10 +371,12 @@ fn apply_flex_text_direction(style: &mut UiStyle, text_direction: TextDirection)
 
 /// Mirrors a flex style for [`VerticalDirection::Up`], matching Flutter's
 /// `Flex.verticalDirection` resolution (`rendering/flex.dart` ›
-/// `_flipMainAxis`/`_flipCrossAxis`): a vertical main axis reverses its child
-/// order (`Column` becomes `ColumnReverse` and back), while a horizontal main
-/// axis flips its cross-axis alignment instead. [`VerticalDirection::Down`]
-/// leaves the style untouched.
+/// `_flipMainAxis`/`_flipCrossAxis`).
+///
+/// A vertical main axis reverses its child order (`Column` becomes
+/// `ColumnReverse` and back), while a horizontal main axis flips its
+/// cross-axis alignment instead. [`VerticalDirection::Down`] leaves the
+/// style untouched.
 fn apply_flex_vertical_direction(style: &mut UiStyle, vertical_direction: VerticalDirection) {
     if vertical_direction == VerticalDirection::Down {
         return;

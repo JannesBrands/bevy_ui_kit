@@ -13,9 +13,12 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Shared activation counter for the semantics wrapper samples.
 #[derive(Resource, Default)]
 struct WrapperCounter(i32);
 
+/// Builds the `MergeSemantics` sample: a merged counter group with annotated, plain, and
+/// interactive children, plus controls to toggle the marker and inspect the tree.
 pub(super) fn sample_mergesemantics(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -145,6 +148,8 @@ pub(super) fn sample_mergesemantics(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Builds the `ExcludeSemantics` sample: a subtree that can be hidden from assistive technology
+/// while its inner button stays clickable, with controls to toggle and inspect it.
 pub(super) fn sample_excludesemantics(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -251,6 +256,8 @@ pub(super) fn sample_excludesemantics(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Builds the `BlockSemantics` sample: a dialog-like sibling that hides earlier-painted siblings
+/// from assistive technology, with controls to toggle blocking and inspect the tree.
 pub(super) fn sample_blocksemantics(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

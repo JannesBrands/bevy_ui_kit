@@ -6,6 +6,7 @@ use super::*;
 // Control bar (primitives layout + MD3 buttons)
 // ---------------------------------------------------------------------------
 
+/// Spawns the sticky control bar: title block, status line and option groups.
 pub(super) fn spawn_header(commands: &mut Commands, root: Entity, theme: &Md3Theme) {
     let scheme = theme.color_scheme();
 
@@ -117,6 +118,7 @@ pub(super) fn spawn_header(commands: &mut Commands, root: Entity, theme: &Md3The
     spawn_utility_controls(commands, controls, theme);
 }
 
+/// Spawns the "More" group with the seed-colour and direction buttons.
 fn spawn_utility_controls(commands: &mut Commands, parent: Entity, theme: &Md3Theme) {
     let group = spawn_control_group(commands, parent, theme, "More");
     // The Dart "More" buttons carry `_outlinedPillStyle` (same
@@ -150,6 +152,7 @@ fn spawn_utility_controls(commands: &mut Commands, parent: Entity, theme: &Md3Th
         });
 }
 
+/// Spawns the design-system option group for each gallery family.
 fn spawn_family_controls(commands: &mut Commands, parent: Entity, theme: &Md3Theme) {
     let group = spawn_control_group(commands, parent, theme, "Design system");
     for (index, family) in GalleryFamily::ALL.into_iter().enumerate() {
@@ -164,6 +167,7 @@ fn spawn_family_controls(commands: &mut Commands, parent: Entity, theme: &Md3The
     }
 }
 
+/// Spawns the light/dark polarity options.
 fn spawn_polarity_controls(commands: &mut Commands, parent: Entity, theme: &Md3Theme) {
     let group = spawn_control_group(commands, parent, theme, "Polarity");
     for (index, label) in ["Light", "Dark"].into_iter().enumerate() {
@@ -171,6 +175,7 @@ fn spawn_polarity_controls(commands: &mut Commands, parent: Entity, theme: &Md3T
     }
 }
 
+/// Spawns the standard/medium/high contrast options.
 fn spawn_contrast_controls(commands: &mut Commands, parent: Entity, theme: &Md3Theme) {
     let group = spawn_control_group(commands, parent, theme, "Contrast");
     for (index, label) in ["Standard", "Medium", "High"].into_iter().enumerate() {
@@ -178,6 +183,7 @@ fn spawn_contrast_controls(commands: &mut Commands, parent: Entity, theme: &Md3T
     }
 }
 
+/// Spawns the reduced-motion on/off options.
 fn spawn_motion_controls(commands: &mut Commands, parent: Entity, theme: &Md3Theme) {
     let group = spawn_control_group(commands, parent, theme, "Reduced Motion");
     for (index, label) in ["On", "Off"].into_iter().enumerate() {
@@ -185,6 +191,7 @@ fn spawn_motion_controls(commands: &mut Commands, parent: Entity, theme: &Md3The
     }
 }
 
+/// Spawns one viewport option per breakpoint preset.
 fn spawn_breakpoint_controls(commands: &mut Commands, parent: Entity, theme: &Md3Theme) {
     let group = spawn_control_group(commands, parent, theme, "Viewport");
     for (index, preset) in Breakpoint::ALL.into_iter().enumerate() {
@@ -199,6 +206,7 @@ fn spawn_breakpoint_controls(commands: &mut Commands, parent: Entity, theme: &Md
     }
 }
 
+/// Spawns a captioned group and returns the row that holds its option pills.
 fn spawn_control_group(
     commands: &mut Commands,
     parent: Entity,
@@ -227,6 +235,7 @@ fn spawn_control_group(
     Row::new().gap(6.0).spawn_into(commands, Some(group))
 }
 
+/// Spawns one tonal option pill that applies its group and index on activation.
 fn spawn_option(
     commands: &mut Commands,
     parent: Entity,
@@ -261,6 +270,7 @@ fn spawn_option(
         .observe(on_option_activated);
 }
 
+/// Applies the activated option to the theme, layout and family state.
 fn on_option_activated(
     activate: On<Activate>,
     options: Query<&OptionButton>,
@@ -274,6 +284,7 @@ fn on_option_activated(
     option.apply(&mut theme, &mut layout, &mut family);
 }
 
+/// Advances the theme mode light → dark → light.
 const fn cycle_mode(theme: &mut Md3Theme) {
     theme.mode = match theme.mode {
         ThemeMode::Light => ThemeMode::Dark,
@@ -281,6 +292,7 @@ const fn cycle_mode(theme: &mut Md3Theme) {
     };
 }
 
+/// Advances the contrast level standard → medium → high → standard.
 const fn cycle_contrast(theme: &mut Md3Theme) {
     theme.contrast = match theme.contrast {
         ContrastLevel::Standard => ContrastLevel::Medium,
@@ -289,6 +301,7 @@ const fn cycle_contrast(theme: &mut Md3Theme) {
     };
 }
 
+/// Switches to the next seed colour in `SEEDS`, wrapping around.
 fn cycle_seed(theme: &mut Md3Theme) {
     let index = SEEDS
         .iter()
@@ -297,6 +310,7 @@ fn cycle_seed(theme: &mut Md3Theme) {
     theme.seed_color = SEEDS[index % SEEDS.len()];
 }
 
+/// Flips the layout direction between LTR and RTL.
 const fn toggle_direction(theme: &mut Md3Theme) {
     theme.direction = if theme.direction.is_rtl() {
         LayoutDirection::Ltr
@@ -305,6 +319,7 @@ const fn toggle_direction(theme: &mut Md3Theme) {
     };
 }
 
+/// Maps the T/C/S/M/R/B keys to the theme and layout toggles.
 pub(crate) fn apply_keyboard_shortcuts(
     keys: Res<ButtonInput<KeyCode>>,
     mut theme: ResMut<Md3Theme>,
@@ -330,6 +345,7 @@ pub(crate) fn apply_keyboard_shortcuts(
     }
 }
 
+/// Builds the status line summarising theme, motion and breakpoint state.
 #[must_use]
 fn status_text(theme: &Md3Theme, layout: &GalleryLayout, motion: &UiMotionConfig) -> String {
     let seed = SEEDS
@@ -358,6 +374,7 @@ fn status_text(theme: &Md3Theme, layout: &GalleryLayout, motion: &UiMotionConfig
     )
 }
 
+/// Updates the status label whenever the theme, layout or motion changes.
 pub(crate) fn sync_status_label(
     theme: Res<Md3Theme>,
     layout: Res<GalleryLayout>,
@@ -375,6 +392,7 @@ pub(crate) fn sync_status_label(
     }
 }
 
+/// Refreshes each option pill's label when the theme, layout or family changes.
 pub(crate) fn sync_option_labels(
     theme: Res<Md3Theme>,
     layout: Res<GalleryLayout>,
@@ -399,6 +417,7 @@ pub(crate) fn sync_option_labels(
     }
 }
 
+/// Propagates the theme's writing direction to every UI node.
 pub(crate) fn sync_layout_direction(
     theme: Res<Md3Theme>,
     mut last_rtl: Local<Option<bool>>,
@@ -462,6 +481,7 @@ fn primitive_card_width_px(container_width: f32) -> f32 {
     (width - 0.01).max(0.0)
 }
 
+/// Syncs primitive card widths to the measured row and the preview frame to the layout.
 pub(crate) fn sync_preview_width(
     layout: Res<GalleryLayout>,
     cards_rows: Query<(Entity, &ComputedNode), With<PrimitiveCardsRow>>,

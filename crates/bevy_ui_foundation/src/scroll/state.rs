@@ -55,6 +55,8 @@ impl ScrollDelta {
 /// [`ScrollViewState::resume`] restarts it with the captured velocity.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct ScrollHold {
+    /// Ballistic velocity captured when the hold started, in logical pixels
+    /// per second.
     pub(super) velocity: Vec2,
 }
 
@@ -164,17 +166,24 @@ impl ScrollExtentsMeasured {
 /// [`ScrollViewState::take_animation_completion`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct ScrollAnimationCompletion {
+    /// Offset the animation settled at.
     pub(super) target: Vec2,
+    /// Whether the animation reached its target.
     pub(super) completed: bool,
 }
 
 /// Running programmatic scroll started by [`ScrollViewState::animate_to`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct ScrollAnimation {
+    /// Offset the animation started from.
     pub(super) from: Vec2,
+    /// Offset the animation moves towards.
     pub(super) target: Vec2,
+    /// Seconds elapsed since the animation started.
     pub(super) elapsed: f32,
+    /// Total animation length in seconds.
     pub(super) duration: f32,
+    /// Easing applied to the elapsed fraction.
     pub(super) curve: EasingCurve,
 }
 
@@ -185,42 +194,44 @@ pub(super) struct ScrollAnimation {
 /// This component deliberately mixes two field groups with different
 /// writers:
 ///
-/// * **Semantic fields** (`offset`, `viewport_extent`,
-///   `content_extent`, `min_extent`, `physics` and the other flattened
-///   policy fields, `scroll_velocity`, `tolerance`,
-///   `measured_extents`, …) are the public contract. Hosts write them
-///   through the methods ([`Self::jump_to`], [`Self::scroll_by`],
-///   [`Self::set_extents`], …) or a live [`super::config::ScrollConfig`]
-///   component; foundation sync systems write them only through
-///   equality-gated normal `Mut` writes or `bypass_change_detection`
-///   plus an explicit `set_changed()` when a semantic value actually
-///   moved, so `Changed<ScrollViewState>` observers downstream see
-///   real changes in the frame they happen and stay silent on idle
-///   frames.
-/// * **Sync-owned bookkeeping** (the `pub(super)` fields:
-///   `pending_*`, `notification_*`, `last_notified_offset`,
-///   `overscroll_indicator`, `restoration_applied`,
-///   `behavior_spawn*`, `paint_window_*`, animation/rubber-band
-///   internals) belongs to the foundation sync systems alone. Hosts
-///   must not write them. Sync systems may drain/update them through
-///   `bypass_change_detection` *without* `set_changed()` — that is
-///   the documented exception, not a hiding workaround: a bookkeeping
-///   drain (e.g. notification emission, the per-frame overscroll
-///   indicator clock) carries no semantic change, and flagging it
-///   would make the next sync pass misread its own bookkeeping as an
-///   external write (blocking auto-measure and `ScrollPosition`
-///   adoption). `last_written_scroll_position` is the last-written
-///   snapshot the sync pass compares native `ScrollPosition` writes
-///   against to tell its own mirrored writes from host input.
+/// * **Semantic fields** (`offset`, `viewport_extent`, `content_extent`,
+///   `min_extent`, `physics` and the other flattened policy fields,
+///   `scroll_velocity`, `tolerance`, `measured_extents`, …) are the public
+///   contract.
+/// * **Semantic writes by hosts** go through the methods ([`Self::jump_to`],
+///   [`Self::scroll_by`], [`Self::set_extents`], …) or a live
+///   [`super::config::ScrollConfig`] component.
+/// * **Semantic writes by foundation sync systems** use only equality-gated
+///   normal `Mut` writes, or `bypass_change_detection` plus an explicit
+///   `set_changed()` when a semantic value actually moved.
+/// * So `Changed<ScrollViewState>` observers downstream see real changes in
+///   the frame they happen and stay silent on idle frames.
+/// * **Sync-owned bookkeeping** (the `pub(super)` fields: `pending_*`,
+///   `notification_*`, `last_notified_offset`, `overscroll_indicator`,
+///   `restoration_applied`, `behavior_spawn*`, `paint_window_*`,
+///   animation/rubber-band internals) belongs to the foundation sync
+///   systems alone. Hosts must not write them.
+/// * **Bookkeeping drains** may use `bypass_change_detection` *without*
+///   `set_changed()`: that is the documented exception, not a hiding
+///   workaround.
+/// * A drain (for example notification emission, or the per-frame overscroll
+///   indicator clock) carries no semantic change. Flagging it would make the
+///   next sync pass misread its own bookkeeping as an external write
+///   (blocking auto-measure and `ScrollPosition` adoption).
+/// * **`last_written_scroll_position`** is the last-written snapshot the sync
+///   pass compares native `ScrollPosition` writes against, to tell its own
+///   mirrored writes from host input.
 ///
-/// The offset is measured in logical pixels from the top-left content corner. User
-/// input clamps into `min_extent..=max_offset` under
-/// [`ScrollPhysics::Clamping`] (`0.0..=max_offset` at the default
-/// minimum; WP-9), while programmatic
-/// [`Self::jump_to`]/[`Self::animate_to`] set the offset unclamped (Flutter
-/// `forcePixels`, `widgets/scroll_position_with_single_context.dart:197-195`)
-/// and the settle path in
-/// [`super::sync::sync_scroll_views_system`] springs/clamps it back.
+/// The offset is measured in logical pixels from the top-left content corner.
+///
+/// User input clamps into `min_extent..=max_offset` under
+/// [`ScrollPhysics::Clamping`] (`0.0..=max_offset` at the default minimum;
+/// WP-9).
+///
+/// Programmatic [`Self::jump_to`]/[`Self::animate_to`] set the offset
+/// unclamped instead (Flutter `forcePixels`,
+/// `widgets/scroll_position_with_single_context.dart:197-195`); the settle
+/// path in [`super::sync::sync_scroll_views_system`] springs/clamps it back.
 #[derive(Component, Debug, Clone, PartialEq)]
 #[allow(
     clippy::struct_excessive_bools,
@@ -1018,16 +1029,19 @@ impl ScrollViewState {
     /// [`ScrollPhysics::apply_physics_to_user_offset`]: inside the range it
     /// passes unchanged, past an edge under [`ScrollPhysics::Bouncing`] it is
     /// rubber-banded (a `50 px` drag at `50 px` of overscroll in a `400 px`
-    /// viewport moves `≈19.9 px`). The result is then positioned with
-    /// `setPixels` semantics: [`ScrollPhysics::Clamping`] clamps into
-    /// `min_extent..=max_offset` (WP-9; reporting the rejected excess
-    /// as overscroll), while
+    /// viewport moves `≈19.9 px`).
+    ///
+    /// The result is then positioned with `setPixels` semantics.
+    /// [`ScrollPhysics::Clamping`] clamps into `min_extent..=max_offset`
+    /// (WP-9; reporting the rejected excess as overscroll), while
     /// [`ScrollPhysics::Bouncing`] permits the out-of-range position so its
     /// spring can return it on release. Unlike [`Self::scroll_by`] (the wheel
     /// path, which always clamps like `pointerScroll`), this is the *drag*
-    /// path. A view that rejects user offsets (`NeverScrollable`, or nothing
-    /// to scroll) consumes nothing. Any running animation or ballistic coast
-    /// is replaced, matching Flutter's activity replacement on drag start.
+    /// path.
+    ///
+    /// A view that rejects user offsets (`NeverScrollable`, or nothing to
+    /// scroll) consumes nothing. Any running animation or ballistic coast is
+    /// replaced, matching Flutter's activity replacement on drag start.
     #[must_use]
     pub fn apply_user_offset(&mut self, delta: Vec2) -> ScrollDelta {
         self.animation = None;

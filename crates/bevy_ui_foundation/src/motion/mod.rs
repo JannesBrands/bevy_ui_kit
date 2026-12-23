@@ -5,14 +5,17 @@
 //! [`AnimatedBox`], [`AnimatedOpacity`], [`AnimatedVisibility`],
 //! [`AnimatedCrossFade`], [`AnimatedScale`], [`AnimatedRotation`], and
 //! [`AnimatedSlide`] spawn regular Bevy UI nodes with a state component.
+//!
 //! The explicit counterparts [`FadeTransition`], [`SlideTransition`], and
 //! [`ScaleTransition`] instead bind an externally driven
 //! [`AnimationValue`] handle onto an existing node (the host registers
 //! the generic handle stepper per value type via
 //! [`register_animation_value_system`]; the remaining `*Transition`
-//! widgets stay unmodelled — the implicit `Animated*` widgets cover them)
-//! attached. [`crate::UiFoundationPlugin`] advances them with one chained
-//! step system per primitive domain (see the `step` module) and controls
+//! widgets stay unmodelled — the implicit `Animated*` widgets cover
+//! them) attached.
+//!
+//! [`crate::UiFoundationPlugin`] advances them with one chained step
+//! system per primitive domain (see the `step` module) and controls
 //! accessibility through [`UiMotionConfig`]:
 //!
 //! ```ignore
@@ -23,14 +26,16 @@
 //! Not modelled (documented blockers): Flutter's `AnimatedAlign` tweens a
 //! continuous `Alignment(x, y)` in `-1.0..=1.0`, but Bevy layout alignment is
 //! the discrete nine-way [`crate::layout::Alignment`] enum behind `align_items` /
-//! `justify_content`; the only continuous substitute (a percentage
+//! `justify_content`. The only continuous substitute (a percentage
 //! `UiTransform` translation) moves pixels without affecting layout, so it
 //! would fake the layout effect and is deliberately not shipped.
+//!
 //! `SliverAnimatedOpacity` has no equivalent either: this crate has no sliver
 //! viewport model (scroll views are plain nodes), so there is no sliver child
-//! to fade — use [`AnimatedOpacity`] over scroll content instead. Custom
-//! `AnimatedCrossFade` `layoutBuilder` callbacks are likewise not modelled;
-//! only Flutter's default stack arrangement exists
+//! to fade — use [`AnimatedOpacity`] over scroll content instead.
+//!
+//! Custom `AnimatedCrossFade` `layoutBuilder` callbacks are likewise not
+//! modelled; only Flutter's default stack arrangement exists
 //! ([`CrossFadeLayoutBuilder`]).
 
 mod animated_box;

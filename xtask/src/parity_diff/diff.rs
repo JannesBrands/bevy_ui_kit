@@ -11,6 +11,8 @@ use super::{
 
 // ── Snapshot diff ───────────────────────────────────────────────────────────
 
+/// Diffs two snapshots, returning the mismatches and the number of left
+/// nodes compared.
 pub(super) fn diff_snapshots(
     file: &str,
     left: &Snapshot,
@@ -69,6 +71,7 @@ pub(super) fn diff_snapshots(
     Ok((mismatches, nodes))
 }
 
+/// One node's alignment identity plus its normalized kind and text keys.
 #[derive(Debug, Clone)]
 pub(super) struct AlignedNode {
     alignment: String,
@@ -92,6 +95,7 @@ impl AlignedNode {
     }
 }
 
+/// Matches the nodes of one phase and reports every mismatch.
 fn diff_phase(
     reporter: &mut Reporter<'_>,
     left: &Phase,
@@ -195,17 +199,21 @@ fn diff_phase(
     Ok(())
 }
 
-/// Pairs unmatched leaf nodes sharing a parent alignment, normalized
-/// kind, and a unique non-empty text identity on both sides. Runs
-/// before the ordinal fallback so a fully-empty sibling (a phantom
+/// Pairs unmatched leaf nodes by parent alignment, normalized kind, and a
+/// unique non-empty text identity on both sides.
+///
+/// Runs before the ordinal fallback so a fully-empty sibling (a phantom
 /// widget one backend mounts ahead of its text-bearing siblings) cannot
-/// steal the ordinal pairing of the node whose text matches; the empty
-/// node then pairs ordinally only if a counterpart remains, or stays
-/// missing/extra. Pairs are same-kind by construction, so unlike rescue
-/// pairs they are not reported as `kind` mismatches. Leaves only:
-/// container text is a truncated descendant join, and pairing
-/// containers out of ordinal order would orphan their children's
-/// parent alignments (which embed the container's ordinal).
+/// steal the ordinal pairing of the node whose text matches. The empty node
+/// then pairs ordinally only if a counterpart remains, or stays
+/// missing/extra.
+///
+/// Pairs are same-kind by construction, so unlike rescue pairs they are not
+/// reported as `kind` mismatches.
+///
+/// Leaves only: container text is a truncated descendant join, and pairing
+/// containers out of ordinal order would orphan their children's parent
+/// alignments (which embed the container's ordinal).
 fn text_first_matches(
     left: &[AlignedNode],
     right: &[AlignedNode],
@@ -214,6 +222,8 @@ fn text_first_matches(
     matched_left: &mut [Option<usize>],
     matched_right: &mut [bool],
 ) {
+    /// Groups unmatched leaf nodes by parent alignment, kind, and text
+    /// identity.
     fn groups(
         aligned: &[AlignedNode],
         matched: &[bool],
@@ -262,6 +272,7 @@ fn rescue_matches(
     rescued_left: &mut [bool],
     matched_right: &mut [bool],
 ) {
+    /// Groups unmatched nodes by parent alignment and normalized text.
     fn groups(aligned: &[AlignedNode], matched: &[bool]) -> HashMap<(String, String), Vec<usize>> {
         let mut groups: HashMap<(String, String), Vec<usize>> = HashMap::new();
         for (index, entry) in aligned.iter().enumerate() {
@@ -293,6 +304,7 @@ fn rescue_matches(
     }
 }
 
+/// Compares two matched nodes field by field and reports each difference.
 fn compare_matched_nodes(
     reporter: &mut Reporter<'_>,
     left: &Node,
@@ -404,10 +416,12 @@ fn compare_matched_nodes(
     }
 }
 
-/// Optional-bool fields (`a11y.toggled`/`expanded`, interaction state):
-/// compared only when both sides report a value — a one-sided null means
-/// that backend does not surface the state, not that it disagrees.
-/// Hovered is additionally skipped for containers: "pointer somewhere
+/// Compares optional-bool fields (`a11y.toggled`/`expanded`, interaction
+/// state).
+///
+/// A field is compared only when both sides report a value: a one-sided null
+/// means that backend does not surface the state, not that it disagrees.
+/// Hovered is additionally skipped for containers, where "pointer somewhere
 /// inside" vs "not a hover-tracking widget" is not a disagreement.
 fn compare_optional_bool_fields(
     reporter: &mut Reporter<'_>,
@@ -442,6 +456,7 @@ fn compare_optional_bool_fields(
     }
 }
 
+/// Reports the first diverging callback between two callback lists.
 fn compare_callbacks(reporter: &mut Reporter<'_>, left: &[Callback], right: &[Callback]) {
     reporter.node = None;
     let common = left.len().min(right.len());
@@ -463,6 +478,7 @@ fn compare_callbacks(reporter: &mut Reporter<'_>, left: &[Callback], right: &[Ca
     reporter.push("callback", Some(field), left_summary, right_summary);
 }
 
+/// Whether two callbacks agree on event, identity, and payload.
 fn callbacks_equal(left: &Callback, right: &Callback) -> bool {
     if left.event != right.event {
         return false;
@@ -490,6 +506,7 @@ fn callbacks_equal(left: &Callback, right: &Callback) -> bool {
 
 // ── Alignment ───────────────────────────────────────────────────────────────
 
+/// Computes the alignment identity of every node in a phase.
 pub(super) fn compute_alignments(nodes: &[Node]) -> Result<Vec<AlignedNode>, String> {
     let kind_norms: Vec<String> = nodes
         .iter()
@@ -527,6 +544,7 @@ pub(super) fn compute_alignments(nodes: &[Node]) -> Result<Vec<AlignedNode>, Str
     Ok(aligned)
 }
 
+/// Memoizing computer for node alignment identities.
 struct AlignmentComputer<'a> {
     nodes: &'a [Node],
     kind_norms: Vec<String>,
@@ -534,6 +552,8 @@ struct AlignmentComputer<'a> {
 }
 
 impl AlignmentComputer<'_> {
+    /// Returns the cached or freshly computed alignment of one node,
+    /// detecting parent cycles.
     fn alignment(&mut self, index: usize, visiting: &mut HashSet<usize>) -> Result<String, String> {
         if let Some(done) = &self.memo[index] {
             return Ok(done.clone());
@@ -548,6 +568,8 @@ impl AlignmentComputer<'_> {
         Ok(alignment)
     }
 
+    /// Computes one node's alignment: its key, or an anonymous ordinal
+    /// within its parent alignment and kind.
     fn alignment_inner(
         &mut self,
         index: usize,
@@ -593,6 +615,8 @@ impl AlignmentComputer<'_> {
         self.nodes[index].key.is_none() && matches!(self.kind_norms[index].as_str(), "" | "scroll")
     }
 
+    /// Returns the alignment of the nearest non-transparent ancestor, or an
+    /// empty string at the root.
     fn parent_alignment_of(
         &mut self,
         index: usize,
@@ -623,49 +647,59 @@ impl AlignmentComputer<'_> {
     }
 }
 
-/// Normalizes a widget kind into the shared cross-backend vocabulary:
-/// lowercase, generic parameters dropped (`RadioGroup<int>`), separators
-/// removed (`TextField`/`text-field` → `textfield`), `md3`/`cupertino`
-/// prefixes and `widget`/`state`/`root`/`component` suffixes stripped,
-/// then alias families folded (`SingleChildScrollView`/`scroll` →
-/// `scroll`, any `*Button` → `button`, `*Picker` → `picker`, …). The
-/// aliases exist because the two emitters report native type names
+/// Normalizes a widget kind into the shared cross-backend vocabulary.
+///
+/// Normalization lowercases the kind, drops generic parameters
+/// (`RadioGroup<int>`), removes separators (`TextField`/`text-field` →
+/// `textfield`), strips `md3`/`cupertino` prefixes and
+/// `widget`/`state`/`root`/`component` suffixes, then folds alias families
+/// (`SingleChildScrollView`/`scroll` → `scroll`, any `*Button` → `button`,
+/// `*Picker` → `picker`, …).
+///
+/// The aliases exist because the two emitters report native type names
 /// (`FilledButton` vs the Bevy `button` marker mapping); identity still
-/// comes from the alignment, this only keeps anonymous alignment and
-/// kind reporting meaningful. Three framework-family name pairs are
-/// folded the same way, each provable from both emitters: Bevy's
-/// `Md3DropdownMenuState` maps to `dropdown` while Flutter reports the
-/// `DropdownMenu<T>` widget type (`dropdownmenu` → `dropdown`); Bevy's
-/// Cupertino search field carries `CupertinoTextFieldState` and maps
-/// to `text-field` while Flutter reports `CupertinoSearchTextField`
-/// (`searchtextfield` → `textfield`); and `RepaintBoundary` is a
-/// child-passthrough wrapper with no Bevy counterpart (Bevy reports
-/// its keyed root container as `node`), so it joins the wildcard
-/// wrapper group below. Two further specific-name pairs are folded
-/// (WP-J, from the WP-A2 classification): Flutter `TabBar`
-/// (`tabbar`) → `tabs`, matching the Bevy tab strip's kind in
-/// `kind_for` (`.../parity_interaction_driver/snapshot/mod.rs:380`);
-/// the Flutter kind is `runtimeType.toString()`
-/// (`tools/md3_gallery_flutter/test/parity_snapshot.dart:687`) over
-/// the `TabBar` built at
+/// comes from the alignment, this only keeps anonymous alignment and kind
+/// reporting meaningful.
+///
+/// Three framework-family name pairs are folded the same way, each provable
+/// from both emitters:
+///
+/// - Bevy's `Md3DropdownMenuState` maps to `dropdown` while Flutter reports
+///   the `DropdownMenu<T>` widget type (`dropdownmenu` → `dropdown`).
+/// - Bevy's Cupertino search field carries `CupertinoTextFieldState` and maps
+///   to `text-field` while Flutter reports `CupertinoSearchTextField`
+///   (`searchtextfield` → `textfield`).
+/// - `RepaintBoundary` is a child-passthrough wrapper with no Bevy
+///   counterpart (Bevy reports its keyed root container as `node`), so it
+///   joins the wildcard wrapper group below.
+///
+/// Two further specific-name pairs are folded (WP-J, from the WP-A2
+/// classification): Flutter `TabBar` (`tabbar`) → `tabs`, matching the Bevy
+/// tab strip's kind in `kind_for`
+/// (`.../parity_interaction_driver/snapshot/mod.rs:380`); the Flutter kind
+/// is `runtimeType.toString()`
+/// (`tools/md3_gallery_flutter/test/parity_snapshot.dart:687`) over the
+/// `TabBar` built at
 /// `tools/md3_gallery_flutter/lib/sections/navigation.dart:1371`, and
 /// aliasing the `tabbar` spelling to `tabs` stays correct if the Bevy
 /// emitter adopts that spelling while `tabs` remains its kind today.
-/// Individual `Tab` nodes stay `tab`, distinct from `tabs`. And the
-/// Flutter gallery-private `_ContainmentStage` (normalized with its
-/// leading underscore stripped, like every kind above) →
-/// wildcard `""` like `RepaintBoundary`: it is a passthrough wrapper
+/// Individual `Tab` nodes stay `tab`, distinct from `tabs`.
+///
+/// The Flutter gallery-private `_ContainmentStage` (normalized with its
+/// leading underscore stripped, like every kind above) maps to wildcard `""`
+/// like `RepaintBoundary`: it is a passthrough wrapper
 /// (`tools/md3_gallery_flutter/lib/sections/containment.dart:2225,2238`)
-/// with no widget family of its own, and Bevy carries the same parity
-/// key on its plain stage node (`crates/material-design-3-examples/
-/// src/gallery/containment.rs:310`; the stage is a bare `Node` at
-/// `src/gallery/containment_extra.rs:466`, reported as `node` by
-/// `kind_for` at `snapshot/mod.rs:451`). Everything else from the A2
-/// list stays classified-only and is deliberately not folded here:
-/// `node`↔`Text`, the `GestureDetector`/`Dismissible`/
-/// `CupertinoPicker` kind rows, the carousel `SizedBox`, the stepper
-/// `KeyedSubtree`, `Wrap`/`Column` layout proxies, and the
-/// time/date-picker gallery cards — those are emitter/gallery-side
+/// with no widget family of its own, and Bevy carries the same parity key on
+/// its plain stage node
+/// (`crates/material-design-3-examples/src/gallery/containment.rs:310`; the
+/// stage is a bare `Node` at `src/gallery/containment_extra.rs:466`,
+/// reported as `node` by `kind_for` at `snapshot/mod.rs:451`).
+///
+/// Everything else from the A2 list stays classified-only and is
+/// deliberately not folded here: `node`↔`Text`, the
+/// `GestureDetector`/`Dismissible`/`CupertinoPicker` kind rows, the carousel
+/// `SizedBox`, the stepper `KeyedSubtree`, `Wrap`/`Column` layout proxies,
+/// and the time/date-picker gallery cards. Those are emitter/gallery-side
 /// contracts (WP-B3), not differ aliases.
 pub(super) fn normalize_kind(kind: &str) -> String {
     let lowered = kind.to_ascii_lowercase();
@@ -725,11 +759,13 @@ pub(super) fn normalize_kind(kind: &str) -> String {
     }
 }
 
+/// Normalizes node text for comparison.
+///
 /// Trims and collapses whitespace, drops icon-font Private Use Area
-/// codepoints (`U+E000..=U+F8FF`, rendering artifacts rather than
-/// content text — see the module doc), and strips one leading
-/// radio/segmented indicator glyph (`●`, `○`, `◐`) that only one
-/// backend's label carries; `None` normalizes to empty.
+/// codepoints (`U+E000..=U+F8FF`, rendering artifacts rather than content
+/// text — see the module doc), and strips one leading radio/segmented
+/// indicator glyph (`●`, `○`, `◐`) that only one backend's label carries;
+/// `None` normalizes to empty.
 pub(super) fn normalize_text(text: Option<&str>) -> String {
     text.map_or_else(String::new, |text| {
         let without_private_use: String = text

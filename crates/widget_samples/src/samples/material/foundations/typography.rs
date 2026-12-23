@@ -13,9 +13,11 @@ use bevy_ui_material::{
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// Tags a metric line with its type token so the text can be refreshed.
 #[derive(Component)]
 struct ScaleMetricLabel(TypeScaleToken);
 
+/// Formats a token's size, line height, and weight at the current text scale.
 fn scale_metric_text(theme: &Md3Theme, token: TypeScaleToken) -> String {
     let style = token.style();
     let scale = theme.effective_text_scale();
@@ -29,6 +31,7 @@ fn scale_metric_text(theme: &Md3Theme, token: TypeScaleToken) -> String {
     )
 }
 
+/// Rewrites every scale metric label after the text scale changes.
 fn refresh_scale_labels<F: bevy::ecs::query::QueryFilter>(
     theme: &Md3Theme,
     labels: &mut Query<(&ScaleMetricLabel, &mut Text), F>,
@@ -38,6 +41,7 @@ fn refresh_scale_labels<F: bevy::ecs::query::QueryFilter>(
     }
 }
 
+/// Summarises appearance and the current text scale.
 fn scale_summary(theme: &Md3Theme) -> String {
     format!(
         "{} · text scale {:.2}×",
@@ -202,9 +206,11 @@ pub(super) fn spawn_typography_scale(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Marks the readout text that shows the current text scale.
 #[derive(Component)]
 struct ScaleReadout;
 
+/// Editable typography state for the custom sample plus the entities it updates.
 #[derive(Component)]
 struct CustomTypeDemo {
     size: f32,
@@ -218,6 +224,7 @@ struct CustomTypeDemo {
     readout: Entity,
 }
 
+/// Builds the `BodyLarge` slot patch from the demo's current values.
 fn custom_patch(demo: &CustomTypeDemo) -> PartialTypeStyle {
     PartialTypeStyle::new()
         .with_size_sp(demo.size)
@@ -227,6 +234,7 @@ fn custom_patch(demo: &CustomTypeDemo) -> PartialTypeStyle {
         .with_italic(demo.italic)
 }
 
+/// Installs the demo's slot patch and font-family choice on the theme.
 fn apply_custom_text_theme(theme: &mut Md3Theme, demo: &CustomTypeDemo) {
     theme.text_theme =
         Some(Md3TextTheme::new().with_slot(TypeScaleToken::BodyLarge, custom_patch(demo)));
@@ -246,6 +254,7 @@ fn apply_custom_text_theme(theme: &mut Md3Theme, demo: &CustomTypeDemo) {
     }
 }
 
+/// Describes the resolved `BodyLarge` style, family, scale, and clamp mode.
 fn custom_summary(theme: &Md3Theme, demo: &CustomTypeDemo) -> String {
     let resolved = theme.resolved_text_style(TypeScaleToken::BodyLarge);
     let family = theme

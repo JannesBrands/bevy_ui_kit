@@ -69,9 +69,10 @@ pub(super) fn curves_ease_in_out_cubic_emphasized(t: f32) -> f32 {
 ///
 /// Flutter's `NavigationRail` lerps the extended width over
 /// `kThemeAnimationDuration = 200 ms` with `Curves.easeInOut`
-/// (`navigation_rail.dart:618-635`). The crate keeps the interpolation on the
-/// surface root so the collapsed and expanded item layouts can follow the same
-/// progress value.
+/// (`navigation_rail.dart:618-635`).
+///
+/// The crate keeps the interpolation on the surface root so the collapsed and
+/// expanded item layouts can follow the same progress value.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Md3NavigationSurfaceTransition {
     /// Current eased progress, `0.0` collapsed and `1.0` expanded.
@@ -134,15 +135,16 @@ impl Md3NavigationSurfaceTransition {
 ///
 /// Flutter's `DrawerController` fits the drawer into its slot with
 /// `Align(widthFactor: _controller.value)` and settles over
-/// `_kBaseSettleDuration = 246 ms` (`material/drawer.dart:68`, `:694-713`). The
-/// crate expresses the reveal through the configured
-/// [`Md3NavigationDrawerRevealMode`] (md-nav WP-15, NAV-13; md-nav
-/// WP-21-1, NAV-01): by default the allocated panel width itself
-/// follows the progress (`progress × width_dp` on the panel `Node`,
-/// see [`drawer_reveal_width_dp`]), or — with
-/// [`Md3NavigationDrawerRevealMode::Translation`] /
-/// [`Md3NavigationDrawerRevealMode::Squeeze`] — a `UiTransform`
-/// translation / `scale.x` at constant layout width (see
+/// `_kBaseSettleDuration = 246 ms` (`material/drawer.dart:68`, `:694-713`).
+///
+/// The crate expresses the reveal through the configured
+/// [`Md3NavigationDrawerRevealMode`] (md-nav WP-15, NAV-13; md-nav WP-21-1,
+/// NAV-01). By default the allocated panel width itself follows the progress
+/// (`progress × width_dp` on the panel `Node`, see [`drawer_reveal_width_dp`]).
+///
+/// With [`Md3NavigationDrawerRevealMode::Translation`] or
+/// [`Md3NavigationDrawerRevealMode::Squeeze`] the reveal is instead a
+/// `UiTransform` translation or `scale.x` at constant layout width (see
 /// [`drawer_reveal_transform`]).
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Md3NavigationDrawerTransition {
@@ -288,13 +290,17 @@ impl Md3NavigationDrawerTransition {
     /// half-way threshold (`drawerCallback`) reports the drawer open.
     ///
     /// Shared by the panel drag and the closed drawer's edge strip so both
-    /// gestures drive the same settle state. `delta_dp` is the event's
-    /// incremental travel and `distance_dp` its total travel from the
-    /// down position (both already sign-adjusted for direction); the
-    /// configured [`Self::drag_start_behavior`] selects between them on
-    /// the first event (md-nav WP-3, NAV-F6, simplified): `Down` replays
-    /// the total `distance_dp` including the pre-acceptance travel,
-    /// Flutter's default `Start` debits it and applies only `delta_dp`.
+    /// gestures drive the same settle state.
+    ///
+    /// `delta_dp` is the event's incremental travel and `distance_dp` its
+    /// total travel from the down position (both already sign-adjusted for
+    /// direction).
+    ///
+    /// The configured [`Self::drag_start_behavior`] selects between them on
+    /// the first event (md-nav WP-3, NAV-F6, simplified): `Down` replays the
+    /// total `distance_dp` including the pre-acceptance travel, while Flutter's
+    /// default `Start` debits it and applies only `delta_dp`.
+    ///
     /// Bevy delivers no separate arena-win callback, so the first
     /// `PointerDrag` event stands in for the acceptance point.
     pub(super) fn drag_by(&mut self, delta_dp: f32, distance_dp: f32, dt_secs: f32) -> bool {
@@ -346,15 +352,18 @@ impl Md3NavigationDrawerTransition {
 /// `progress` (`0.0` closed, `1.0` open) under `reveal_mode`
 /// (md-nav WP-21-1, NAV-01).
 ///
-/// [`Md3NavigationDrawerRevealMode::WidthFactor`] (the default) is
-/// Flutter's `Align(widthFactor: _controller.value)` allocation
+/// [`Md3NavigationDrawerRevealMode::WidthFactor`] (the default) is Flutter's
+/// `Align(widthFactor: _controller.value)` allocation
 /// (`material/drawer.dart:721-730`): the panel's allocated width is
-/// `progress × width_dp` from the docked edge, so the surface sync
-/// writes it onto the panel `Node` and Taffy re-lays the content out
-/// in the factored width. The opt-in modes allocate the full width
-/// constantly and paint the reveal through [`UiTransform`] instead
-/// (see [`drawer_reveal_transform`]). Non-finite progress reads as
-/// closed and the width sanitises like [`sanitize_drawer_width_dp`].
+/// `progress × width_dp` from the docked edge, so the surface sync writes it
+/// onto the panel `Node` and Taffy re-lays the content out in the factored
+/// width.
+///
+/// The opt-in modes allocate the full width constantly and paint the reveal
+/// through [`UiTransform`] instead (see [`drawer_reveal_transform`]).
+///
+/// Non-finite progress reads as closed and the width sanitises like
+/// [`sanitize_drawer_width_dp`].
 pub(super) const fn drawer_reveal_width_dp(
     progress: f32,
     width_dp: f32,
@@ -374,26 +383,28 @@ pub(super) const fn drawer_reveal_width_dp(
 /// panel [`UiTransform`] for `reveal_mode` (md-nav WP-15, NAV-13;
 /// md-nav WP-21-1, NAV-01).
 ///
-/// Flutter allocates `progress × width` from the docked edge and aligns
-/// the panel inside it (`Align(widthFactor:)` between the outer dock
-/// alignment and the inner opposite alignment,
-/// `material/drawer.dart:721-730`, `:642-645`).
-/// [`Md3NavigationDrawerRevealMode::WidthFactor`] (the default) needs
-/// no transform at all: the reveal lives in the allocated width (see
-/// [`drawer_reveal_width_dp`]), so this mapping is the identity and
-/// the content re-lays out instead of sliding or distorting.
-/// [`Md3NavigationDrawerRevealMode::Translation`] reproduces the
-/// crate's established slide: the panel translates by the remaining
-/// width, so a closed drawer rests exactly one width off its docked
-/// edge. [`Md3NavigationDrawerRevealMode::Squeeze`] instead scales
-/// the panel horizontally by the progress at constant layout width.
-/// Bevy scales a node about its top-left corner, so a right-docked
-/// panel additionally translates by the remaining width to keep its
-/// outer edge anchored at the docked edge; a left-docked panel needs
-/// no translation. All modes agree at the settled ends (`1.0` →
-/// identity, `0.0` → fully hidden by the surface sync's display
-/// rule); non-finite progress reads as closed and the width sanitises
-/// like [`sanitize_drawer_width_dp`].
+/// Flutter allocates `progress × width` from the docked edge and aligns the
+/// panel inside it (`Align(widthFactor:)` between the outer dock alignment and
+/// the inner opposite alignment, `material/drawer.dart:721-730`, `:642-645`).
+///
+/// [`Md3NavigationDrawerRevealMode::WidthFactor`] (the default) needs no
+/// transform at all: the reveal lives in the allocated width (see
+/// [`drawer_reveal_width_dp`]), so this mapping is the identity and the content
+/// re-lays out instead of sliding or distorting.
+///
+/// [`Md3NavigationDrawerRevealMode::Translation`] reproduces the crate's
+/// established slide: the panel translates by the remaining width, so a closed
+/// drawer rests exactly one width off its docked edge.
+///
+/// [`Md3NavigationDrawerRevealMode::Squeeze`] instead scales the panel
+/// horizontally by the progress at constant layout width. Bevy scales a node
+/// about its top-left corner, so a right-docked panel additionally translates
+/// by the remaining width to keep its outer edge anchored at the docked edge; a
+/// left-docked panel needs no translation.
+///
+/// All modes agree at the settled ends (`1.0` → identity, `0.0` → fully hidden
+/// by the surface sync's display rule); non-finite progress reads as closed and
+/// the width sanitises like [`sanitize_drawer_width_dp`].
 pub(super) const fn drawer_reveal_transform(
     progress: f32,
     width_dp: f32,
@@ -430,8 +441,9 @@ pub(super) const fn drawer_reveal_transform(
 /// Mirrors Flutter's `_SelectableAnimatedBuilder` controllers: each
 /// destination owns an `AnimationController` (500 ms for the bar, 200 ms for
 /// the rail) that is forwarded/reversed from its *current* value when the
-/// selection changes, so an interruption continues without a jump. The
-/// separate 100 ms fade controller drives the indicator opacity.
+/// selection changes, so an interruption continues without a jump.
+///
+/// The separate 100 ms fade controller drives the indicator opacity.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Md3DestinationSelectionAnimation {
     /// Raw controller value, `0.0` unselected to `1.0` selected.
@@ -649,7 +661,7 @@ impl Md3TabStripScroll {
 
 /// Last tab visuals applied to a strip.
 ///
-/// The tab advance system compares [`Md3TabsState`] against this record every
+/// The tab advance system compares `Md3TabsState` against this record every
 /// frame, so programmatic replacement of the state (the one path the
 /// activation observers cannot see) repaints through the exact same sync as
 /// a click — one robust path instead of observer-only bookkeeping.
@@ -670,8 +682,9 @@ pub(crate) struct Md3TabsVisualSync {
 /// Flutter drives the indicator rect from the `TabController` animation and
 /// defaults that controller to `kTabScrollDuration = 300 ms`
 /// (`material/constants.dart:51`, `material/tab_controller.dart:119`), using
-/// `Curves.ease` (`TabController.animateTo`, `tab_controller.dart:262`). The
-/// Material motion token table maps the same duration to `Medium2`; the
+/// `Curves.ease` (`TabController.animateTo`, `tab_controller.dart:262`).
+///
+/// The Material motion token table maps the same duration to `Medium2`; the
 /// `Standard` easing token is the crate's closest equivalent of `Curves.ease`.
 pub(super) const TAB_INDICATOR_DURATION: DurationToken = DurationToken::Medium2;
 // The single easing shared by the indicator rect, the label colour blend,
@@ -684,13 +697,15 @@ pub(super) const TAB_INDICATOR_DURATION: DurationToken = DurationToken::Medium2;
 
 /// Colour source for one tab active-indicator node.
 ///
-/// Tab indicators deliberately do not carry [`ThemeBackgroundColor`]: the
+/// Tab indicators deliberately do not carry `ThemeBackgroundColor`: the
 /// active colour is animated, and a theme token would be re-applied verbatim
-/// by `sync_theme_colors_system` on every frame. Keeping the role on the
-/// indicator lets the animation system resolve the current scheme (and react
-/// to theme changes) while the fill is in flight.
+/// by `sync_theme_colors_system` on every frame.
+///
+/// Keeping the role on the indicator lets the animation system resolve the
+/// current scheme (and react to theme changes) while the fill is in flight.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct Md3TabIndicatorFill {
+    /// Semantic role the indicator fill resolves each frame.
     pub(super) token: SemanticToken,
 }
 
@@ -701,9 +716,13 @@ pub(crate) struct Md3TabIndicatorFill {
 /// role change fades the painted fill instead of snapping it.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Md3TabIndicatorColorAnimation {
+    /// Colour the interpolation starts from.
     pub(super) from: Color,
+    /// Colour the interpolation heads towards.
     pub(super) to: Color,
+    /// Elapsed time of the interpolation in seconds.
     pub(super) elapsed_secs: f32,
+    /// Duration of the interpolation in seconds.
     pub(super) duration_secs: f32,
 }
 
@@ -726,16 +745,18 @@ impl Md3TabIndicatorColorAnimation {
 /// In-flight slide of the tab active indicator from one tab to another.
 ///
 /// Flutter's `TabController` animates a fractional index value with
-/// `Curves.ease` over `kTabScrollDuration = 300 ms`, and the painter lerps
-/// the rect between the two tabs adjacent to that fractional value
-/// (`material/tabs.dart` › `_IndicatorPainter._applyLinearEffect`). The
-/// crate mirrors the fractional model: [`Self::from_value`] is the fractional
-/// position captured when the slide (re)started, so interrupting A→B with a
-/// selection of C continues from the current interpolated position instead
-/// of teleporting back to a tab centre. Each frame re-samples
-/// `from_value + (to_index − from_value)·ease(t)` and lerps between the
-/// adjacent tabs around that value, which also makes multi-tab jumps pass
-/// through every intermediate tab.
+/// `Curves.ease` over `kTabScrollDuration = 300 ms`, and the painter lerps the
+/// rect between the two tabs adjacent to that fractional value
+/// (`material/tabs.dart` › `_IndicatorPainter._applyLinearEffect`).
+///
+/// The crate mirrors the fractional model: [`Self::from_value`] is the
+/// fractional position captured when the slide (re)started, so interrupting
+/// A→B with a selection of C continues from the current interpolated position
+/// instead of teleporting back to a tab centre.
+///
+/// Each frame re-samples `from_value + (to_index − from_value)·ease(t)` and
+/// lerps between the adjacent tabs around that value, which also makes
+/// multi-tab jumps pass through every intermediate tab.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Md3TabIndicatorSlide {
     /// Fractional tab position when this slide (re)started.
@@ -792,11 +813,12 @@ pub(super) fn elastic_accelerate(fraction: f32) -> f32 {
 ///
 /// Flutter's `_TabStyle` lerps the label colour from the old role to the new
 /// one with the `TabController` animation (`material/tabs.dart` ›
-/// `_TabStyle._resolveWithLabelColor`). The node keeps its
-/// [`ThemeTextColor`] token so theme changes still resolve correctly; the
-/// rendered [`TextColor`] is blended by the state-layer system, which runs
-/// after [`crate::foundations::theme::sync_theme_colors_system`] and therefore
-/// owns the final colour for the duration of the blend.
+/// `_TabStyle._resolveWithLabelColor`).
+///
+/// The node keeps its `ThemeTextColor` token so theme changes still resolve
+/// correctly; the rendered [`TextColor`] is blended by the state-layer system,
+/// which runs after [`crate::foundations::theme::sync_theme_colors_system`]
+/// and therefore owns the final colour for the duration of the blend.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Md3TabTextAnimation {
     /// Colour the blend starts from.
@@ -810,7 +832,7 @@ pub(crate) struct Md3TabTextAnimation {
 }
 
 /// Returns whether the pill token binding must be (re)installed after
-/// [`apply_destination_pill_visual`] ran for this animation snapshot.
+/// `apply_destination_pill_visual` ran for this animation snapshot.
 pub(super) const fn pill_token_active_after(animation: &Md3DestinationSelectionAnimation) -> bool {
     animation.is_settled_selected()
 }

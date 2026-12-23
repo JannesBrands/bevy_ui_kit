@@ -145,6 +145,7 @@ pub(super) fn spawn_card(cx: &mut SampleContext<'_, '_, '_>) {
     });
 }
 
+/// Divider variant shown in the interactive preview slot.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum DividerPick {
     Full,
@@ -152,6 +153,7 @@ enum DividerPick {
     Middle,
 }
 
+/// Spawns a small themed text label above a divider preview.
 fn text_line(spawner: &mut ChildSpawnerCommands<'_>, theme: &Md3Theme, text: &str) {
     spawner.spawn((
         Text::new(text),

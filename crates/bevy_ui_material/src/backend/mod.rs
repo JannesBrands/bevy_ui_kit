@@ -1,9 +1,14 @@
 //! Layout backend adapters.
 //!
-//! Core layout types in [`crate::core::layout`] are intentionally backend-neutral. An adapter
-//! implements [`Md3LayoutBackend`] to teach a concrete UI stack how to consume
-//! [`crate::core::layout::Md3LayoutSpec`], write back [`crate::core::layout::Md3MeasuredSize`],
-//! and bridge pointer interaction into [`crate::core::interaction::Md3InteractionState`].
+//! Core layout types in [`crate::core::layout`] are intentionally
+//! backend-neutral.
+//!
+//! An adapter implements [`Md3LayoutBackend`] to teach a concrete
+//! UI stack how to consume
+//! [`crate::core::layout::Md3LayoutSpec`], write back
+//! [`crate::core::layout::Md3MeasuredSize`], and bridge pointer
+//! interaction into
+//! [`crate::core::interaction::Md3InteractionState`].
 
 use bevy::app::App;
 

@@ -7,6 +7,7 @@ mod date_picker;
 mod picker;
 mod timer_picker;
 
+/// Spawns the sample for `route`, returning `false` if the route is unknown.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "cupertino-cupertinopicker" => {

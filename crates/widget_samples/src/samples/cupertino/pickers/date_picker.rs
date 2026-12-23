@@ -14,6 +14,7 @@ use super::common::{
     status_pill, update_status,
 };
 
+/// Selects which fields of the current value a readout line shows.
 #[derive(Clone, Copy)]
 enum DateDisplay {
     Date,
@@ -21,6 +22,7 @@ enum DateDisplay {
     MonthYear,
 }
 
+/// Links a date picker to the readout and status texts updated on each change.
 #[derive(Component)]
 struct DateReadout {
     display: DateDisplay,
@@ -28,6 +30,7 @@ struct DateReadout {
     status: Entity,
 }
 
+/// Formats `date` as a readout line according to the chosen display kind.
 fn format_display(display: DateDisplay, date: CupertinoDateTime) -> String {
     match display {
         DateDisplay::Date => format!(
@@ -49,6 +52,7 @@ fn format_display(display: DateDisplay, date: CupertinoDateTime) -> String {
     }
 }
 
+/// Updates the readout and status texts when a date picker reports a new value.
 fn on_date_changed(
     changed: On<CupertinoDateTimeChanged>,
     infos: Query<&DateReadout>,
@@ -67,6 +71,7 @@ fn on_date_changed(
     );
 }
 
+/// Builds the sample page with date, time, and month-year picker variants.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,

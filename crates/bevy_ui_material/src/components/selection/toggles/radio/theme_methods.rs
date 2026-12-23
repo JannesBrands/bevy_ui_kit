@@ -75,11 +75,13 @@ pub(super) struct ThemedRadioSpawn {
     pub(super) side_width_dp: f32,
 }
 
-/// Resolves the themed spawn geometry (WP-27-1): themed density/
-/// tap-target fill the builder defaults (`visualDensity`/
-/// `materialTapTargetSize`, `radio_theme.dart:78-89`); an explicit
-/// builder tap-target other than the `Padded` default wins; the
-/// themed dot radius fills the builder's default diameter (sentinel:
+/// Resolves the themed spawn geometry (WP-27-1).
+///
+/// Themed density and tap-target fill the builder defaults
+/// (`visualDensity`/`materialTapTargetSize`, `radio_theme.dart:78-89`); an
+/// explicit builder tap-target other than the `Padded` default wins.
+///
+/// The themed dot radius fills the builder's default diameter (sentinel:
 /// Flutter's 4.5 dp default radius, Ø9).
 #[must_use]
 #[allow(
@@ -176,11 +178,12 @@ pub(super) fn themed_side_token(
         .unwrap_or(fallback)
 }
 
-/// Spawns the ring and dot indicator under `entity` (WP-27-1 split
-/// for the line limit): `Radio` M3 defaults resolve both through
-/// `fillColor`; a disabled option uses `onSurface` at 38 %
-/// (`radio_defaults_m3.g.dart:20-40`). A themed `side` colour/width
-/// governs the ring only; the dot keeps the fill token.
+/// Spawns the ring and dot indicator under `entity` (WP-27-1 split for the
+/// line limit).
+///
+/// `Radio` M3 defaults resolve both through `fillColor`; a disabled option
+/// uses `onSurface` at 38 % (`radio_defaults_m3.g.dart:20-40`). A themed
+/// `side` colour/width governs the ring only; the dot keeps the fill token.
 #[allow(
     clippy::too_many_arguments,
     reason = "indicator inputs are independent spawn values; grouping them would invent a throwaway config type used once"

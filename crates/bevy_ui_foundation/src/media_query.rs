@@ -2,19 +2,22 @@
 //! foundation, equivalent to Flutter's `MediaQueryData`
 //! (`widgets/media_query.dart:206-251,651-909`).
 //!
-//! Flutter carries every per-view value — logical size, device pixel
-//! ratio, the four inset groups, the global text scaler, gesture
-//! settings, platform brightness, and the accessibility/navigation
-//! flags — in one data object that subtrees shadow through nested
-//! `MediaQuery` widgets. In Bevy there is no widget tree, so this type
-//! is both a [`Resource`] (the primary window's values, maintained by
+//! Flutter carries every per-view value in one data object that
+//! subtrees shadow through nested `MediaQuery` widgets: logical size,
+//! device pixel ratio, the four inset groups, the global text scaler,
+//! gesture settings, platform brightness, and the
+//! accessibility/navigation flags.
+//!
+//! In Bevy there is no widget tree, so this type is both a
+//! [`Resource`] (the primary window's values, maintained by
 //! [`sync_media_query_system`]) and a [`Component`] (a pane/split-screen
 //! ancestor hosts its own value for its subtree;
-//! [`nearest_media_query`] resolves it). Aspect-precise dependency
-//! tracking like Flutter's `MediaQuery` aspects does not exist in ECS
-//! and is deliberately not modelled: consumers read the fields they
-//! need from the one nearest walk, and `Changed<MediaQueryData>`
-//! granularity is enough.
+//! [`nearest_media_query`] resolves it).
+//!
+//! Aspect-precise dependency tracking like Flutter's `MediaQuery`
+//! aspects does not exist in ECS and is deliberately not modelled:
+//! consumers read the fields they need from the one nearest walk, and
+//! `Changed<MediaQueryData>` granularity is enough.
 //!
 //! Sources, per field group (see [`sync_media_query_system`]):
 //! * `size` / `device_pixel_ratio` mirror Bevy's `Window` entities —
@@ -38,11 +41,11 @@
 //!   of inventing a second one.
 //! * `reduce_motion` (Flutter's `reduceMotion`, the crossfade
 //!   preference flag, `media_query.dart:763-767`) synchronises
-//!   bidirectionally with [`UiMotionConfig::reduced_motion`]
-//!   through the same previous-pair rule as `sync_reduced_motion`;
-//!   `disable_animations` is the separate engine flag
-//!   (`media_query.dart:734-742`) and stays host-fed — the two
-//!   flags are not conflated (WP-9/ADAPT-01).
+//!   bidirectionally with [`UiMotionConfig::reduced_motion`] through
+//!   the same previous-pair rule as `sync_reduced_motion`.
+//! * `disable_animations` is the separate engine flag
+//!   (`media_query.dart:734-742`) and stays host-fed; the two flags
+//!   are not conflated (WP-9/ADAPT-01).
 //! * `display_features` / `display_corner_radii` and the text-style
 //!   overrides are host-fed (winit offers no source) and preserved
 //!   by the sync; [`MediaQueryData::remove_display_features`]
@@ -50,21 +53,22 @@
 //!   `layout::DisplayFeatureSubScreen` consumes the features.
 //! * The remaining platform/a11y flags (`platform_brightness` is fed
 //!   by the Md3 projection from `Md3Theme.system_is_dark`) are a
-//!   documented host-fed data surface with Flutter's defaults; only
-//!   the flags with a consumer in this workspace are wired
-//!   (`supports_announce` gates the form-validation announcements via
-//!   [`supports_announce_for`], WP-28-1/TXT-09).
+//!   documented host-fed data surface with Flutter's defaults.
+//! * Only the flags with a consumer in this workspace are wired:
+//!   `supports_announce` gates the form-validation announcements via
+//!   [`supports_announce_for`] (WP-28-1/TXT-09).
 //!
 //! The text-style overrides (`boldText`,
 //! `lineHeightScaleFactorOverride`, `letterSpacingOverride`,
 //! `wordSpacingOverride`, `media_query.dart:235,241-244`) are stored
 //! here and consumed by the `UiText` style sync
 //! ([`crate::display::sync_ui_text_style_system`], Flutter
-//! `widgets/text.dart:731-750`): `boldText` forces bold weight and the
-//! spacing overrides replace the corresponding style fields on
-//! `UiText`-owned text. `wordSpacing` and `paragraphSpacing` have no
-//! Bevy 0.20 component, so they are carried as stored fields only (no
-//! faked shaping effect).
+//! `widgets/text.dart:731-750`).
+//!
+//! `boldText` forces bold weight and the spacing overrides replace the
+//! corresponding style fields on `UiText`-owned text. `wordSpacing` and
+//! `paragraphSpacing` have no Bevy 0.20 component, so they are carried
+//! as stored fields only (no faked shaping effect).
 
 use crate::UiMotionConfig;
 use crate::display::TextScaler;
@@ -169,8 +173,9 @@ impl NavigationMode {
 }
 
 /// Media orientation derived from the logical size, mirroring
-/// Flutter's `Orientation` (`media_query.dart:34-41`): landscape iff
-/// `width > height`, a square size is portrait
+/// Flutter's `Orientation` (`media_query.dart:34-41`).
+///
+/// Landscape iff `width > height`, a square size is portrait
 /// (`media_query.dart:913-915`).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -275,8 +280,10 @@ impl GestureSettings {
 
 /// Sanitises a line-height scale-factor override: finite and
 /// `>= 0.0` passes, anything else collapses to `None` (the override
-/// is absent). A negative factor would invert line boxes, which
-/// Flutter's `TextStyle.height` assertion rejects in spirit
+/// is absent).
+///
+/// A negative factor would invert line boxes, which Flutter's
+/// `TextStyle.height` assertion rejects in spirit
 /// (`painting/text_style.dart:514` asserts only against `NaN`; the
 /// `UiText::line_height` builder applies the same `>= 0.0` rule).
 const fn sanitize_line_height_override(value: Option<f32>) -> Option<f32> {
@@ -304,9 +311,10 @@ const fn sanitize_insets(insets: SafeAreaInsets) -> SafeAreaInsets {
 
 /// Returns a sanitised text scaler, rebuilding `Clamped` bounds
 /// through the constructor so a direct variant literal cannot smuggle
-/// non-finite factors past [`MediaQueryData::sanitized`]. `Custom`
-/// function pointers pass through (their *results* are sanitised on
-/// every [`TextScaler::resolve_factor`] read).
+/// non-finite factors past [`MediaQueryData::sanitized`].
+///
+/// `Custom` function pointers pass through (their *results* are
+/// sanitised on every [`TextScaler::resolve_factor`] read).
 fn sanitize_text_scaler(scaler: TextScaler) -> TextScaler {
     scaler.sanitized()
 }
@@ -315,28 +323,33 @@ fn sanitize_text_scaler(scaler: TextScaler) -> TextScaler {
 /// `MediaQueryData`, `media_query.dart:206-251`).
 ///
 /// The app-wide singleton is this type as a [`Resource`]; the
-/// per-entity form is [`MediaQueryDataComponent`]. The split is
-/// forced by Bevy 0.20's resource model: `derive(Resource)` registers
-/// a required `IsResource` marker whose `on_insert` hook *removes*
-/// any second instance of the type, so a resource type cannot also
-/// live as a component on window/pane entities (inserting it there
+/// per-entity form is [`MediaQueryDataComponent`].
+///
+/// The split is forced by Bevy 0.20's resource model: `derive(Resource)`
+/// registers a required `IsResource` marker whose `on_insert` hook
+/// *removes* any second instance of the type, so a resource type cannot
+/// also live as a component on window/pane entities (inserting it there
 /// would be silently dropped once the singleton exists).
-/// [`nearest_media_query`] resolves the component a
-/// pane ancestor hosts over the resource fallback. The fields are
-/// public (the host-fed data surface), so direct writes are possible;
-/// [`Self::sanitized`] and every read derived here repair corrupt
-/// values (non-finite/negative dimensions and insets collapse to
+/// [`nearest_media_query`] resolves the component a pane ancestor hosts
+/// over the resource fallback.
+///
+/// The fields are public (the host-fed data surface), so direct writes
+/// are possible; [`Self::sanitized`] and every read derived here repair
+/// corrupt values (non-finite/negative dimensions and insets collapse to
 /// `0.0`, a corrupt pixel ratio to `1.0`, a corrupt touch slop to
 /// `kTouchSlop`) exactly like the neighbouring inset resources.
 ///
 /// `padding` is *derived*, never stored:
 /// `max(0, viewPadding - viewInsets)` per edge
-/// (`media_query.dart:160-165`). [`Self::remove_padding`] therefore
-/// expresses Flutter's stored-field surgery on `view_padding` alone —
-/// removing an edge reduces the basis by the derived padding amount,
-/// which reproduces the Flutter result for the derived value while
-/// keeping the residual view padding for `maintainBottomViewPadding`
-/// consumers (`media_query.dart:1101-1106`, `safe_area.dart:117-119`).
+/// (`media_query.dart:160-165`).
+///
+/// [`Self::remove_padding`] therefore expresses Flutter's stored-field
+/// surgery on `view_padding` alone: removing an edge reduces the basis
+/// by the derived padding amount.
+///
+/// So the derived value still matches Flutter, and the residual view
+/// padding stays available to `maintainBottomViewPadding` consumers
+/// (`media_query.dart:1101-1106`, `safe_area.dart:117-119`).
 #[derive(Debug, Clone, PartialEq, Resource)]
 #[allow(
     clippy::struct_excessive_bools,
@@ -452,8 +465,10 @@ pub struct MediaQueryData {
 }
 
 impl Default for MediaQueryData {
-    /// Flutter's `MediaQueryData()` defaults (`media_query.dart:214-245`):
-    /// zero size, pixel ratio `1.0`, zero insets, linear `1.0` text
+    /// Flutter's `MediaQueryData()` defaults
+    /// (`media_query.dart:214-245`).
+    ///
+    /// Zero size, pixel ratio `1.0`, zero insets, linear `1.0` text
     /// scaler, `kTouchSlop` gesture settings, light brightness, every
     /// flag `false`, traditional navigation, no display features,
     /// no corner radii, and no text-style overrides.
@@ -500,8 +515,10 @@ impl MediaQueryData {
 
     /// Creates media data from a Bevy [`Window`]'s logical size and
     /// scale factor (Flutter's `MediaQueryData.fromView`,
-    /// `media_query.dart:325-326`); the inset/platform fields start at
-    /// their defaults for the sync (or the host) to fill.
+    /// `media_query.dart:325-326`).
+    ///
+    /// The inset/platform fields start at their defaults for the sync
+    /// (or the host) to fill.
     #[must_use]
     pub fn from_window(window: &Window) -> Self {
         Self::new(
@@ -510,8 +527,9 @@ impl MediaQueryData {
         )
     }
 
-    /// Returns a sanitised copy, repairing direct field writes:
-    /// size/insets collapse to `0.0` when non-finite or negative, the
+    /// Returns a sanitised copy, repairing direct field writes.
+    ///
+    /// Size/insets collapse to `0.0` when non-finite or negative, the
     /// pixel ratio to `1.0`, the touch slop to `kTouchSlop`, and the
     /// text scaler is rebuilt through its sanitising constructors.
     #[must_use]
@@ -540,8 +558,10 @@ impl MediaQueryData {
 
     /// Derives the usable padding, Flutter's `MediaQuery.padding`:
     /// `max(0, viewPadding - viewInsets)` per edge
-    /// (`media_query.dart:160-165`). Both groups are sanitised on
-    /// read, so a direct field write cannot produce negative padding.
+    /// (`media_query.dart:160-165`).
+    ///
+    /// Both groups are sanitised on read, so a direct field write
+    /// cannot produce negative padding.
     #[must_use]
     pub const fn padding(&self) -> SafeAreaInsets {
         let basis = sanitize_insets(self.view_padding);
@@ -593,7 +613,9 @@ impl MediaQueryData {
 
     /// Returns a copy whose derived [`Self::padding`] equals the
     /// given insets: the basis becomes `padding + view_insets` per
-    /// edge, the `copyWith(padding:)` slot under the derived-padding
+    /// edge.
+    ///
+    /// This is the `copyWith(padding:)` slot under the derived-padding
     /// invariant (see the type docs).
     #[must_use]
     pub const fn with_padding(mut self, padding: SafeAreaInsets) -> Self {
@@ -805,8 +827,10 @@ impl MediaQueryData {
 
     /// Returns a copy with all four text-style overrides replaced
     /// (Flutter's `applyTextStyleOverrides`,
-    /// `media_query.dart:1000-1035`): each argument overwrites its
-    /// override, `None` clearing it; every other field is kept.
+    /// `media_query.dart:1000-1035`).
+    ///
+    /// Each argument overwrites its override, `None` clearing it;
+    /// every other field is kept.
     #[must_use]
     pub const fn apply_text_style_overrides(
         mut self,
@@ -837,8 +861,9 @@ impl MediaQueryData {
     }
 }
 
-/// The per-entity component form of [`MediaQueryData`]: hosted by a
-/// window entity (maintained by
+/// The per-entity component form of [`MediaQueryData`].
+///
+/// It is hosted by a window entity (maintained by
 /// [`sync_media_query_window_components_system`]) or by a pane
 /// ancestor shadowing the resource for its subtree.
 ///
@@ -899,11 +924,15 @@ const fn inset_edges_mut(insets: &mut SafeAreaInsets) -> [&mut f32; 4] {
 impl MediaQueryData {
     /// Creates a copy with the given edges' padding removed,
     /// mirroring Flutter's `removePadding`
-    /// (`media_query.dart:1085-1120`): each removed edge's derived
-    /// padding is subtracted from the view padding
-    /// (`max(0, viewPadding - padding)`), so the residual view
-    /// padding survives for a nested `maintainBottomViewPadding`
-    /// consumer while the derived padding on that edge becomes zero.
+    /// (`media_query.dart:1085-1120`).
+    ///
+    /// Each removed edge's derived padding is subtracted from the view
+    /// padding (`max(0, viewPadding - padding)`).
+    ///
+    /// The residual view padding therefore survives for a nested
+    /// `maintainBottomViewPadding` consumer while the derived padding
+    /// on that edge becomes zero.
+    ///
     /// With every flag `false` the (sanitised) value is returned
     /// unmodified, like Flutter's early return.
     #[must_use]
@@ -929,10 +958,12 @@ impl MediaQueryData {
 
     /// Creates a copy with the given edges' view insets removed,
     /// mirroring Flutter's `removeViewInsets`
-    /// (`media_query.dart:1123-1158`): each removed edge reduces the
-    /// view padding by the view-inset amount
-    /// (`max(0, viewPadding - viewInsets)`) and zeroes the transient
-    /// inset, leaving the derived padding on that edge unchanged.
+    /// (`media_query.dart:1123-1158`).
+    ///
+    /// Each removed edge reduces the view padding by the view-inset
+    /// amount (`max(0, viewPadding - viewInsets)`) and zeroes the
+    /// transient inset, leaving the derived padding on that edge
+    /// unchanged.
     #[must_use]
     pub fn remove_view_insets(self, remove: UiRect<bool>) -> Self {
         let mut result = self.sanitized();
@@ -956,9 +987,10 @@ impl MediaQueryData {
 
     /// Creates a copy with the given edges' view padding removed,
     /// mirroring Flutter's `removeViewPadding`
-    /// (`media_query.dart:1161-1198`): each removed edge zeroes the
-    /// view padding (and with it the derived padding), leaving the
-    /// transient view insets untouched.
+    /// (`media_query.dart:1161-1198`).
+    ///
+    /// Each removed edge zeroes the view padding (and with it the
+    /// derived padding), leaving the transient view insets untouched.
     #[must_use]
     pub fn remove_view_padding(self, remove: UiRect<bool>) -> Self {
         let mut result = self.sanitized();
@@ -973,9 +1005,10 @@ impl MediaQueryData {
     }
 
     /// Returns the sub-screen closest to `anchor` for this media
-    /// query's size and display features: the anchor is capped into
-    /// the size bounds first (Flutter's `_capOffset` +
-    /// `_closestToAnchorPoint`,
+    /// query's size and display features.
+    ///
+    /// The anchor is capped into the size bounds first (Flutter's
+    /// `_capOffset` + `_closestToAnchorPoint`,
     /// `display_feature_sub_screen.dart:103-108,141-153`), so an
     /// infinite anchor selects the bottom-right sub-screen. A query
     /// without splitting features returns the full bounds.
@@ -998,9 +1031,10 @@ impl MediaQueryData {
     }
 
     /// Creates a copy adjusted to `sub_screen`, mirroring Flutter's
-    /// `removeDisplayFeatures` (`media_query.dart:1202-1238`): the
-    /// `padding`/`viewPadding`/`viewInsets` edges facing away from
-    /// the sub-screen shrink by the avoided amounts and features
+    /// `removeDisplayFeatures` (`media_query.dart:1202-1238`).
+    ///
+    /// The `padding`/`viewPadding`/`viewInsets` edges facing away
+    /// from the sub-screen shrink by the avoided amounts and features
     /// outside the sub-screen are dropped.
     ///
     /// Two documented adaptations of the Flutter original:
@@ -1011,12 +1045,15 @@ impl MediaQueryData {
     ///   viewInsets)`, see the type docs), so the three stored
     ///   groups cannot all match Flutter's independent fields when
     ///   both the view padding and the view insets exceed the cut.
-    ///   The derived padding and the view padding follow Flutter
-    ///   exactly (the consumers that read them — `SafeArea` and
-    ///   `maintainBottomViewPadding`); the view insets absorb the
-    ///   difference (`viewInsets' = viewPadding' - padding'`) to
-    ///   keep the derived invariant coherent. With no transient
-    ///   insets (the foldable norm) all three groups match Flutter.
+    ///
+    /// For that second point, the derived padding and the view padding
+    /// follow Flutter exactly (the consumers that read them: `SafeArea`
+    /// and `maintainBottomViewPadding`).
+    ///
+    /// The view insets absorb the difference
+    /// (`viewInsets' = viewPadding' - padding'`) to keep the derived
+    /// invariant coherent. With no transient insets (the foldable
+    /// norm) all three groups match Flutter.
     ///
     /// A sub-screen coinciding with the full size returns the
     /// (sanitised) value unmodified, like Flutter's early return.
@@ -1065,8 +1102,10 @@ impl MediaQueryData {
 /// `nearest_text_scaler`/`nearest_viewport_context`; `None` means no
 /// ancestor carries a component value and the caller uses the
 /// [`MediaQueryData`] resource (Flutter's pane/split-screen shadowing
-/// of the ambient `MediaQuery`). The returned clone is sanitised, so
-/// direct field writes on the component cannot poison readers.
+/// of the ambient `MediaQuery`).
+///
+/// The returned clone is sanitised, so direct field writes on the
+/// component cannot poison readers.
 #[must_use]
 pub fn nearest_media_query(
     entity: Entity,
@@ -1136,9 +1175,10 @@ const fn view_insets_quad(value: &ViewInsets) -> SafeAreaInsets {
     ))
 }
 
-/// Resolves the WP-1 inset mirrors both syncs share: the basis is
-/// `ViewPaddingInsets` while driven, falling back to the legacy
-/// [`SafeAreaInsets`] while it is all zero (the rule
+/// Resolves the WP-1 inset mirrors both syncs share.
+///
+/// The basis is `ViewPaddingInsets` while driven, falling back to
+/// the legacy [`SafeAreaInsets`] while it is all zero (the rule
 /// `sync_safe_area_system` derives from); the transient group is
 /// `ViewInsets`. Absent resources yield `None` (preserve current).
 ///
@@ -1185,11 +1225,12 @@ pub(crate) fn basis_and_transient(
 ///   `ViewPaddingInsets`, falling back to the legacy
 ///   [`SafeAreaInsets`] while the view padding is all zero (the same
 ///   rule `sync_safe_area_system` derives from), transient group from
-///   `ViewInsets`. Absent resources preserve the current values, so
-///   headless hosts scheduling the system standalone keep their
-///   host-fed fields. The resources are read-only here: the derived
-///   padding is never written back into a basis (no shrink loop).
-///   Hosts therefore drive insets through those resources (or, in Md3
+///   `ViewInsets`.
+/// * Absent resources preserve the current values, so headless hosts
+///   scheduling the system standalone keep their host-fed fields.
+///   The resources are read-only here: the derived padding is never
+///   written back into a basis (no shrink loop).
+/// * Hosts therefore drive insets through those resources (or, in Md3
 ///   apps, through `Md3ViewportContext`, whose sync maintains them);
 ///   direct writes to the resource's inset fields are mirrors'
 ///   outputs and are overwritten by the next sync.
@@ -1201,7 +1242,8 @@ pub(crate) fn basis_and_transient(
 /// * `reduce_motion` <-> [`UiMotionConfig::reduced_motion`]:
 ///   bidirectional through the previous-pair rule of
 ///   `sync_reduced_motion` (the media-query side wins a same-frame
-///   tie). `disable_animations` (the engine flag), `text_scaler`,
+///   tie).
+/// * `disable_animations` (the engine flag), `text_scaler`,
 ///   `system_gesture_insets`, `display_features`,
 ///   `display_corner_radii`, the text-style overrides, and the
 ///   platform flags are host-fed and preserved.
@@ -1276,12 +1318,16 @@ pub fn sync_media_query_system(
 }
 
 /// Returns `true` when any mirror field of `current` differs from
-/// `previous`: every field except the per-window geometry (`size`,
+/// `previous`.
+///
+/// That is every field except the per-window geometry (`size`,
 /// `device_pixel_ratio`), which each window component derives from
-/// its own `Window`. The inset groups travel with the mirror fields
-/// so a host driving the resource insets directly (no WP-1 resource)
-/// still refreshes the per-window components; when the WP-1 mirrors
-/// are present they overwrite the component insets after the copy.
+/// its own `Window`.
+///
+/// The inset groups travel with the mirror fields so a host driving
+/// the resource insets directly (no WP-1 resource) still refreshes the
+/// per-window components; when the WP-1 mirrors are present they
+/// overwrite the component insets after the copy.
 fn mirror_fields_differ(previous: &MediaQueryData, current: &MediaQueryData) -> bool {
     previous.view_padding != current.view_padding
         || previous.view_insets != current.view_insets
@@ -1309,10 +1355,12 @@ fn mirror_fields_differ(previous: &MediaQueryData, current: &MediaQueryData) -> 
         || previous.paragraph_spacing_override != current.paragraph_spacing_override
 }
 
-/// Previous mirror state of [`sync_media_query_window_components_system`]:
-/// the sanitised resource the components were last seeded/refreshed
-/// from plus the WP-1 basis/transient pair applied then (the
-/// anti-loop tracker: the sync's own writes never re-trigger it).
+/// Previous mirror state of [`sync_media_query_window_components_system`].
+///
+/// It stores the sanitised resource the components were last
+/// seeded/refreshed from plus the WP-1 basis/transient pair applied
+/// then (the anti-loop tracker: the sync's own writes never
+/// re-trigger it).
 #[doc(hidden)]
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct MediaQueryMirror {
@@ -1328,25 +1376,30 @@ pub struct MediaQueryMirror {
 /// from its own logical size/ratio plus the WP-1 inset mirrors,
 /// inserting the component on first sight (the WP-4 multi-window
 /// pattern — `nearest_media_query` then resolves a window's subtree
-/// value from its window entity), mirroring Flutter's per-view
-/// `MediaQueryData.fromView` (`media_query.dart:324-375`): every view
-/// carries the platform-fed fields (text scaler, brightness,
-/// gesture settings, display features, corner radii, flags), not
-/// just size/ratio.
+/// value from its window entity).
+///
+/// This mirrors Flutter's per-view `MediaQueryData.fromView`
+/// (`media_query.dart:324-375`): every view carries the platform-fed
+/// fields (text scaler, brightness, gesture settings, display
+/// features, corner radii, flags), not just size/ratio.
 ///
 /// Mirror fields (everything except size/ratio) are seeded from the
 /// [`MediaQueryData`] resource when a component is created and
 /// refreshed onto *every* window component whenever they change on
-/// the resource (tracked against a [`MediaQueryMirror`] snapshot),
-/// so a secondary window never shadows a host-driven resource
+/// the resource (tracked against a [`MediaQueryMirror`] snapshot).
+///
+/// So a secondary window never shadows a host-driven resource
 /// scaler/brightness with creation-time defaults — the precondition
 /// for the `nearest_media_query` consumers (safe area, text) to read
-/// window components safely. A hand edit of a window component's
-/// mirror fields therefore survives only until the resource field
-/// next changes; per-subtree divergence belongs on a pane component
-/// below the window, which this sync never touches. Without the
-/// resource (standalone scheduling) components seed from the
-/// defaults and keep their existing fields across refreshes.
+/// window components safely.
+///
+/// A hand edit of a window component's mirror fields therefore
+/// survives only until the resource field next changes; per-subtree
+/// divergence belongs on a pane component below the window, which
+/// this sync never touches.
+///
+/// Without the resource (standalone scheduling) components seed from
+/// the defaults and keep their existing fields across refreshes.
 /// Registered by `UiFoundationPlugin` chained directly after
 /// [`sync_media_query_system`]; hosts scheduling the resource sync
 /// standalone get the resource only.

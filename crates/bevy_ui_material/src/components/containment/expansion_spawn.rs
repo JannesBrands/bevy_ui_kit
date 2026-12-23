@@ -273,10 +273,12 @@ pub(super) fn rebuild_expansion_header(
 ///
 /// Returns `(body, content)`. F51: Flutter wraps the body in
 /// `Align(center)` with `CrossAxisAlignment.center`
-/// (`expansion_tile.dart:680-692`) — the wrapper shrink-wraps and centres
-/// (`align_self` from `expanded_alignment` when set, else the cross-axis
-/// alignment), and the content column aligns children on the cross axis
-/// instead of stretching full width.
+/// (`expansion_tile.dart:680-692`).
+///
+/// The wrapper shrink-wraps and centres (`align_self` from
+/// `expanded_alignment` when set, else the cross-axis alignment), and the
+/// content column aligns children on the cross axis instead of
+/// stretching full width.
 pub(super) fn spawn_expansion_body(
     child: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,

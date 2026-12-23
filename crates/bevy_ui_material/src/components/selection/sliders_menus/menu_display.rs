@@ -34,13 +34,16 @@ use bevy_ui_foundation::{OverlayPortal, TickerGate};
 ///
 /// The spawn snapshot is a one-shot `display` write, so direct state
 /// mutations (application code, [`Md3MenuState::close`] called from a host)
-/// never repainted the surface. This system keeps the popup in lockstep:
-/// opening runs the 500 ms controller with the panel height curve
-/// `Cubic(.3, 0, 0, 1)`, the `Interval(0, 0.1)` opacity leg, and staggered
-/// per-item fades; closing runs the 150 ms reverse with the flipped
-/// emphasized-accelerate height tween. The surface stays mounted
-/// (`Display::Flex`) for the whole closing run and only unmounts when the
-/// controller settles at `0.0`.
+/// never repainted the surface.
+///
+/// This system keeps the popup in lockstep: opening runs the 500 ms
+/// controller with the panel height curve `Cubic(.3, 0, 0, 1)`, the
+/// `Interval(0, 0.1)` opacity leg, and staggered per-item fades; closing
+/// runs the 150 ms reverse with the flipped emphasized-accelerate height
+/// tween.
+///
+/// The surface stays mounted (`Display::Flex`) for the whole closing run
+/// and only unmounts when the controller settles at `0.0`.
 ///
 /// Reduced Motion snaps the controller to its target.
 #[allow(

@@ -1,4 +1,5 @@
-//! Slider keyboard observers (md-inputs WP-7/SL3+RS1), split from `slider_systems.rs` for the line limit.
+//! Slider keyboard observers (md-inputs WP-7/SL3+RS1), split from
+//! `slider_systems.rs` for the line limit.
 
 use super::slider_bubbles::refresh_slider_value_bubble;
 use super::slider_paint::{paint_slider_secondary_track, paint_slider_span, paint_slider_thumb};
@@ -24,7 +25,7 @@ use bevy::ui_widgets::SliderValue;
 /// observer (registered after it) stops propagation and owns the
 /// Flutter keyboard contract: 5 % / `1/divisions` steps on all four
 /// arrows (RTL-mirrored horizontally), Home/End bounds, with the
-/// ChangeStart/Changed/ChangeEnd bracket the pointer path produces.
+/// `ChangeStart`/`Changed`/`ChangeEnd` bracket the pointer path produces.
 #[allow(
     clippy::too_many_arguments,
     clippy::too_many_lines,

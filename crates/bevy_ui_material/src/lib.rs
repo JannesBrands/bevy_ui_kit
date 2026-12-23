@@ -500,11 +500,6 @@ fn register_md3_effect_shaders(app: &mut App) {
     let _ = register_md3_shape_morph_shader(app);
 }
 
-/// Registers the per-window viewport-context mirrors
-/// (WP-24-3/ADAPT-04): every window entity carries its own
-/// `Md3ViewportContextComponent`, refreshed after the media-query
-/// projection settles and before the safe-area fold reads the
-/// nearest context. Kept out of `build` for its line budget.
 /// Registers the ripple observers and the ordered `Update` chain
 /// (extracted from `build` for its line budget).
 fn register_md3_core_update_chain(app: &mut App) {
@@ -602,6 +597,12 @@ fn register_md3_core_update_chain(app: &mut App) {
         );
 }
 
+/// Registers the per-window viewport-context mirrors.
+///
+/// Every window entity carries its own `Md3ViewportContextComponent`
+/// (WP-24-3/ADAPT-04), refreshed after the media-query projection settles
+/// and before the safe-area fold reads the nearest context. Kept out of
+/// `build` for its line budget.
 fn register_md3_per_window_contexts(app: &mut App) {
     app.add_systems(
         Update,
@@ -969,22 +970,24 @@ fn derived_padding_quadruple(
 
 /// Resolves the one inset truth both sides project to.
 ///
-/// Each group — basis (`view_padding`), transient insets
-/// (`view_insets`), and the legacy safe-area mirror — is resolved
-/// independently against `previous`: whichever side changed since the
-/// last projection wins that group, and the foundation side wins a
-/// same-group tie (it is the single inset source). The safe-area
-/// group only ever acts as a *legacy basis*: while no basis change
-/// arrived and either the resolved view insets are zero (pure legacy
-/// mode — without transient insets Flutter's padding and view padding
-/// coincide) or no basis was established yet (a first-frame host that
-/// drives only the keyboard against the legacy safe area must not lose
-/// that basis), a safe-area change on either side (the pre-existing
-/// direct-field host pattern) becomes the basis. Otherwise the derived
-/// padding is recomputed from basis and view insets and safe-area
-/// writes are overwritten by the projection. The derived value is
-/// never fed back into the basis, so an open keyboard cannot erode it
-/// frame over frame.
+/// Each group — basis (`view_padding`), transient insets (`view_insets`),
+/// and the legacy safe-area mirror — is resolved independently against
+/// `previous`: whichever side changed since the last projection wins that
+/// group, and the foundation side wins a same-group tie (it is the single
+/// inset source).
+///
+/// The safe-area group only ever acts as a *legacy basis*: while no basis
+/// change arrived and one of these holds, a safe-area change on either side
+/// (the pre-existing direct-field host pattern) becomes the basis:
+/// * the resolved view insets are zero (pure legacy mode — without transient
+///   insets Flutter's padding and view padding coincide),
+/// * no basis was established yet (a first-frame host that drives only the
+///   keyboard against the legacy safe area must not lose that basis).
+///
+/// Otherwise the derived padding is recomputed from basis and view insets and
+/// safe-area writes are overwritten by the projection. The derived value is
+/// never fed back into the basis, so an open keyboard cannot erode it frame
+/// over frame.
 fn resolve_inset_projection(
     md3_safe_area: bevy_ui_foundation::SafeAreaInsets,
     md3_view_padding: bevy_ui_foundation::SafeAreaInsets,
@@ -1056,30 +1059,36 @@ fn resolve_inset_projection(
 /// `Changed<Window>`: when the primary window's logical size or scale
 /// factor differs from the stored one, the context is updated in place
 /// (insets retained; a pure scale-factor change with no size change
-/// also lands). While no primary window exists the first changed
-/// window drives the resource instead (the foundation media-query
-/// fallback, WP-24-3/ADAPT-04) — a secondary window's resize never
-/// rewrites the resource while a primary exists. Per-window
-/// component mirrors for *every* window are maintained separately by
-/// `sync_md3_window_viewport_contexts_system`.
+/// also lands).
 ///
-/// For insets this system is the merged successor of the former
-/// viewport sync (foundation → context mirror) and safe-area bridge
-/// (context → foundation): one [`bevy::ecs::system::Local`]-guided
-/// projection (see `resolve_inset_projection`) writes the resolved
-/// basis, view insets, and derived padding to *both* truths —
-/// [`Md3ViewportContext::view_padding`] / `view_insets` / `safe_area`
-/// and the foundation `ViewPaddingInsets` / `ViewInsets` /
-/// `SafeAreaInsets` resources — so scaffold geometry and foundation
-/// `SafeAreaNode` padding never disagree, in windowed and headless
-/// apps alike. The foundation is the single inset source: it wins
-/// same-frame ties, hosts may equally drive the Md3 context fields
-/// (whoever changed since the last projection wins their group), and
-/// derived padding is never written back into a basis field. Hosts
-/// that drive adaptive layouts from a custom pane size may overwrite
-/// the resource in systems ordered after this one — the
-/// change-tracking means unchanged frames never rewrite it, so such
-/// overrides survive.
+/// While no primary window exists the first changed window drives the
+/// resource instead (the foundation media-query fallback, WP-24-3/ADAPT-04);
+/// a secondary window's resize never rewrites the resource while a primary
+/// exists.
+///
+/// Per-window component mirrors for *every* window are maintained separately
+/// by `sync_md3_window_viewport_contexts_system`.
+///
+/// For insets this system is the merged successor of the former viewport sync
+/// (foundation → context mirror) and safe-area bridge (context → foundation).
+///
+/// One [`bevy::ecs::system::Local`]-guided projection (see
+/// `resolve_inset_projection`) writes the resolved basis, view insets, and
+/// derived padding to *both* truths: [`Md3ViewportContext::view_padding`] /
+/// `view_insets` / `safe_area` and the foundation `ViewPaddingInsets` /
+/// `ViewInsets` / `SafeAreaInsets` resources.
+///
+/// Scaffold geometry and foundation `SafeAreaNode` padding therefore never
+/// disagree, in windowed and headless apps alike.
+///
+/// The foundation is the single inset source: it wins same-frame ties, hosts
+/// may equally drive the Md3 context fields (whoever changed since the last
+/// projection wins their group), and derived padding is never written back
+/// into a basis field.
+///
+/// Hosts that drive adaptive layouts from a custom pane size may overwrite
+/// the resource in systems ordered after this one — the change-tracking means
+/// unchanged frames never rewrite it, so such overrides survive.
 #[allow(
     clippy::float_cmp,
     reason = "window-size/scale change detection must be exact: an epsilon would either rewrite the resource every frame or miss real resizes"
@@ -1202,14 +1211,16 @@ pub fn sync_md3_viewport_context_system(
 ///
 /// `Md3CorePlugin` no longer registers this system: the merged
 /// [`sync_md3_viewport_context_system`] supersedes it (bidirectional,
-/// `Local`-guided). Standalone, the bridge keeps its former contract —
-/// inert while neither Md3 inset field is driven, so legacy
-/// foundation-only hosts keep the foundation as their single source —
-/// with the basis-loss fixed: the effective basis is the Md3
-/// `view_padding` when driven, else the foundation basis, else the
-/// legacy foundation safe area, and that basis (never the shrunk
-/// derived padding) is what lands in `ViewPaddingInsets`. Writes are
-/// equality-guarded.
+/// `Local`-guided).
+///
+/// Standalone, the bridge keeps its former contract: inert while neither Md3
+/// inset field is driven, so legacy foundation-only hosts keep the foundation
+/// as their single source.
+///
+/// The basis-loss is fixed: the effective basis is the Md3 `view_padding` when
+/// driven, else the foundation basis, else the legacy foundation safe area,
+/// and that basis (never the shrunk derived padding) is what lands in
+/// `ViewPaddingInsets`. Writes are equality-guarded.
 pub fn sync_md3_safe_area_bridge_system(
     viewport: bevy::ecs::system::Res<Md3ViewportContext>,
     mut insets: Option<bevy::ecs::system::ResMut<bevy_ui_foundation::SafeAreaInsets>>,

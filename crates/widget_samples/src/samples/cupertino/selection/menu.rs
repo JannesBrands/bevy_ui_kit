@@ -13,6 +13,7 @@ use super::common::{
     update_status,
 };
 
+/// Links a menu anchor to its name, item labels, and the texts updated on selection.
 #[derive(Component)]
 struct MenuInfo {
     name: &'static str,
@@ -21,6 +22,7 @@ struct MenuInfo {
     status: Entity,
 }
 
+/// Updates the readout and status texts when a menu item is selected.
 fn on_menu_selected(
     changed: On<CupertinoMenuSelected>,
     owners: Query<&CupertinoMenuOwner>,
@@ -49,6 +51,7 @@ fn on_menu_selected(
     );
 }
 
+/// Creates the fixed-width column that holds one menu variant.
 fn menu_cell(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) -> Entity {
     spawn_node(
         cx,
@@ -64,6 +67,7 @@ fn menu_cell(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) -> Entity {
     )
 }
 
+/// Builds the sample page with anchored menu and width, tap, and disabled variants.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,

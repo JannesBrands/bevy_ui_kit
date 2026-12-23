@@ -1,9 +1,10 @@
-//! Options for persistent-header slivers (Flutter
-//! `OverScrollHeaderStretchConfiguration`,
+//! Options for persistent-header slivers.
+//!
+//! Mirrors Flutter's `OverScrollHeaderStretchConfiguration`,
 //! `FloatingHeaderSnapConfiguration`,
 //! `PersistentHeaderShowOnScreenConfiguration` and the delegate
-//! `shouldRebuild` hook,
-//! `rendering/sliver_persistent_header.dart:25-112,487-505`).
+//! `shouldRebuild` hook
+//! (`rendering/sliver_persistent_header.dart:25-112,487-505`).
 //!
 //! Split from `sliver_persistent_header` to keep both modules under
 //! the workspace file limit (SCROLL-02).
@@ -15,8 +16,8 @@ use std::fmt;
 use std::sync::Arc;
 
 /// Flutter's default `stretchTriggerOffset` in logical pixels
-/// (`OverScrollHeaderStretchConfiguration`, `rendering/
-/// sliver_persistent_header.dart:43`).
+/// (`OverScrollHeaderStretchConfiguration`,
+/// `rendering/sliver_persistent_header.dart:43`).
 pub const DEFAULT_STRETCH_TRIGGER_OFFSET_PX: f32 = 100.0;
 
 /// Default snap animation duration in seconds (Flutter
@@ -99,11 +100,12 @@ impl OverScrollHeaderStretchConfiguration {
         )
     }
 
-    /// Whether a stretch transition `previous -> current` crosses
-    /// the trigger threshold upward, and whether a callback is
-    /// installed (Flutter's `stretchOffset >= offset &&
-    /// _lastStretchOffset <= offset` check,
-    /// `sliver_persistent_header.dart:255-259`).
+    /// Whether a stretch transition `previous -> current` crosses the
+    /// trigger threshold upward, and a callback is installed.
+    ///
+    /// This is Flutter's `stretchOffset >= offset &&
+    /// _lastStretchOffset <= offset` check
+    /// (`sliver_persistent_header.dart:255-259`).
     #[must_use]
     pub fn crosses_trigger(&self, previous_stretch_px: f32, current_stretch_px: f32) -> bool {
         if self.on_stretch_trigger.is_none() {
@@ -280,11 +282,12 @@ impl PersistentHeaderShowOnScreenConfiguration {
     }
 
     /// Resolves the target effective scroll offset for a
-    /// show-on-screen expansion, or `None` when the request does not
-    /// expand the child (`resolve_expand_extent` returns no larger
-    /// extent than the current child). Flutter's target is
-    /// `maxExtent - targetExtent` (`sliver_persistent_header.dart:
-    /// 754`).
+    /// show-on-screen expansion.
+    ///
+    /// Returns `None` when the request does not expand the child
+    /// (`resolve_expand_extent` returns no larger extent than the
+    /// current child). Flutter's target is
+    /// `maxExtent - targetExtent` (`sliver_persistent_header.dart:754`).
     #[must_use]
     pub fn target_scroll_offset(
         &self,

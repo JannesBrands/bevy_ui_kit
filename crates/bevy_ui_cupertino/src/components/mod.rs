@@ -6,16 +6,20 @@
 //! ## Plugin contract
 //!
 //! Every keyboard-focusable Cupertino surface carries a `TabIndex`.
+//!
 //! [`CupertinoPlugin`](crate::CupertinoPlugin) registers Bevy's
 //! `TabNavigationPlugin`, `DirectionalNavigationPlugin`,
 //! `InputDispatchPlugin` (when `InputPlugin` is present) and
 //! `ButtonPlugin` guarded itself — in `build` and again in `finish`, so
-//! the registration order against `DefaultPlugins` does not matter —
-//! and adds the full `bevy_ui_widgets` subset in a full app (`UiPlugin`,
-//! picking and window present), exactly like the Md3 bundle. Hosts only
-//! supply the window/renderer/input stack (`DefaultPlugins` or its
-//! equivalents); no widget or navigation plugin is a host duty. Headless
-//! `MinimalPlugins` hosts keep the headless-safe subset the group
+//! the registration order against `DefaultPlugins` does not matter.
+//!
+//! It adds the full `bevy_ui_widgets` subset in a full app (`UiPlugin`,
+//! picking and window present), exactly like the Md3 bundle.
+//!
+//! Hosts only supply the window/renderer/input stack (`DefaultPlugins` or its
+//! equivalents); no widget or navigation plugin is a host duty.
+//!
+//! Headless `MinimalPlugins` hosts keep the headless-safe subset the group
 //! plugins register.
 
 pub mod actions;

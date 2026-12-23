@@ -1,3 +1,10 @@
+//! iOS-style search field: builder, spawn, and live-filter helper.
+//!
+//! Spawns the shared text-field stack with a leading magnifier, a
+//! trailing clear button, and optional scroll-driven chrome fading
+//! (`search_scroll`). Mirrors Flutter's `CupertinoSearchTextField`
+//! (`cupertino/search_field.dart`).
+
 use super::CLEAR_BUTTON_ACCESSIBILITY_LABEL;
 use super::search_scroll::CupertinoSearchScrollLink;
 use super::text_field_stack::{

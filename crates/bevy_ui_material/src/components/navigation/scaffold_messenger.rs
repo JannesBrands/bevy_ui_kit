@@ -3,12 +3,15 @@
 //! Flutter's `ScaffoldMessengerState` (`material/scaffold.dart:314-472`)
 //! owns the snackbar queue and presents its front entry in every
 //! registered `Scaffold`'s snackbar slot, completing a
-//! `SnackBarClosedReason` future per snackbar. Bevy/ECS has no
-//! future-per-widget idiom, so this messenger instead wraps the existing
-//! [`Md3SnackbarQueue`] FIFO in a [`Resource`] and a sync system:
-//! [`Md3ScaffoldMessenger::show`] assigns the queue id, the sync spawns
-//! the queue front into the registered scaffold's snackbar host, and
-//! dismissal is reported through the crate's existing
+//! `SnackBarClosedReason` future per snackbar.
+//!
+//! Bevy/ECS has no future-per-widget idiom, so this messenger instead
+//! wraps the existing [`Md3SnackbarQueue`] FIFO in a [`Resource`] and a
+//! sync system: [`Md3ScaffoldMessenger::show`] assigns the queue id, the
+//! sync spawns the queue front into the registered scaffold's snackbar
+//! host.
+//!
+//! Dismissal is reported through the crate's existing
 //! [`Md3Dismissed`]/[`DismissReason`] events (timer expiry, hide, and
 //! remove all map to [`DismissReason::Programmatic`], the same reason the
 //! legacy queue timer already used).
@@ -16,9 +19,10 @@
 //! Registration is deliberately singular (plan F02/M01 simplification):
 //! the messenger delivers to one host — either the entity passed to
 //! [`Md3ScaffoldMessenger::register_host`], or the snackbar host of the
-//! first [`Md3ScaffoldState`] the sync
-//! visits. Flutter's "show simultaneously on all scaffolds" behaviour is
-//! not reproduced.
+//! first [`Md3ScaffoldState`] the sync visits.
+//!
+//! Flutter's "show simultaneously on all scaffolds" behaviour is not
+//! reproduced.
 
 use bevy::ecs::entity::Entity;
 use bevy::ecs::resource::Resource;

@@ -98,10 +98,11 @@ pub(super) const SURFACE_CONTAINER_HIGHEST_LIGHT_CONTRAST: ContrastCurve =
 ///
 /// Mirrors `material_color_utilities`' `ContrastCurve`, which stores
 /// values for the levels `-1.0` (low), `0.0` (normal/standard), `0.5`
-/// (medium), and `1.0` (high); intermediate levels interpolate
-/// piecewise-linearly between the neighbouring anchors (upstream
-/// `ContrastCurve.get`, driven by Flutter's `contrastLevel` in
-/// `color_scheme.dart:1973-1977`).
+/// (medium), and `1.0` (high).
+///
+/// Intermediate levels interpolate piecewise-linearly between the
+/// neighbouring anchors (upstream `ContrastCurve.get`, driven by Flutter's
+/// `contrastLevel` in `color_scheme.dart:1973-1977`).
 #[derive(Debug, Clone, Copy)]
 pub(super) struct ContrastCurve {
     /// Requirement at low contrast (`-1.0`).
@@ -132,9 +133,11 @@ impl ContrastCurve {
     /// exactly like upstream `ContrastCurve.get`: at or below `-1.0`
     /// the `low` value, between `-1.0` and `0.0` a `low`→`standard`
     /// blend, then `standard`→`medium`, then `medium`→`high`, and at
-    /// or above `1.0` the `high` value. The input is sanitised onto
-    /// `-1.0..=1.0` first (`NaN` counts as standard `0.0`), so the
-    /// preset levels return their anchors bit-exactly.
+    /// or above `1.0` the `high` value.
+    ///
+    /// The input is sanitised onto `-1.0..=1.0` first (`NaN` counts as
+    /// standard `0.0`), so the preset levels return their anchors
+    /// bit-exactly.
     pub(super) fn at_value(self, contrast: f32) -> f32 {
         let contrast = sanitize_contrast_value(contrast);
         if contrast <= -1.0 {
@@ -218,11 +221,12 @@ pub(super) fn foreground_tone(background_tone: f32, ratio: f32) -> f32 {
 ///
 /// This is the directional counterpart of [`foreground_tone`] for callers
 /// (such as `ensure_contrast`) that carry an explicit polarity preference
-/// instead of the tone-based light-foreground heuristic. The preferred
-/// side's `lighter`/`darker` solve wins when it reaches `ratio`; otherwise
-/// the opposite side is tried, and when neither side reaches it the
-/// higher-contrast extreme (`0.0` or `100.0`) is returned so the result is
-/// always the best achievable tone.
+/// instead of the tone-based light-foreground heuristic.
+///
+/// The preferred side's `lighter`/`darker` solve wins when it reaches
+/// `ratio`; otherwise the opposite side is tried. When neither side reaches
+/// it, the higher-contrast extreme (`0.0` or `100.0`) is returned so the
+/// result is always the best achievable tone.
 #[allow(
     clippy::redundant_pub_crate,
     reason = "the pub(crate) visibility is widened through the color module re-export used by foundations::hct"
@@ -259,12 +263,13 @@ pub(crate) fn directional_foreground_tone(
 /// Resolves a tone against one background using an upstream contrast curve.
 ///
 /// Mirrors `DynamicColor`'s "no contrast pair" case, including the `T50..T59`
-/// awkward-zone adjustment for background roles. At a decreasing
-/// (negative) contrast level the nominal tone is always replaced by
-/// the foreground tone for the interpolated requirement — upstream's
-/// `decreasing_contrast` branch (`color_spec_2021` tone case 2) — so
-/// low-contrast schemes actually soften toward the background instead
-/// of keeping standard nominals that merely pass the lower curve.
+/// awkward-zone adjustment for background roles.
+///
+/// At a decreasing (negative) contrast level the nominal tone is always
+/// replaced by the foreground tone for the interpolated requirement --
+/// upstream's `decreasing_contrast` branch (`color_spec_2021` tone case 2).
+/// So low-contrast schemes actually soften toward the background instead of
+/// keeping standard nominals that merely pass the lower curve.
 pub(super) fn resolve_tone_against(
     background_tone: f32,
     nominal_tone: f32,
@@ -333,12 +338,13 @@ pub(super) fn resolve_tone_against_two(
 
 /// Resolves a `ToneDeltaPair`: a nearer and a farther role sharing a background.
 ///
-/// Mirrors `DynamicColor.getTone`'s pair branch, including the delta expansion,
-/// the contraction fallback, and the `T50..T59` awkward-zone handling. At a
-/// decreasing contrast level both nominals are always re-solved through
-/// the foreground tone (upstream's `decreasing_contrast` branch in tone
-/// case 1) before the delta is applied. Returns `(nearer_tone,
-/// farther_tone)`.
+/// Mirrors `DynamicColor.getTone`'s pair branch, including the delta
+/// expansion, the contraction fallback, and the `T50..T59` awkward-zone
+/// handling.
+///
+/// At a decreasing contrast level both nominals are always re-solved through
+/// the foreground tone (upstream's `decreasing_contrast` branch in tone case
+/// 1) before the delta is applied. Returns `(nearer_tone, farther_tone)`.
 #[allow(
     clippy::too_many_arguments,
     reason = "mirrors upstream ToneDeltaPair.getTone's nine inputs (background, nearer/farther nominals and curves, delta, direction, stay-together, level); grouping them would hide the table mapping"

@@ -4,22 +4,26 @@
 //! section (icon, title, content, actions) carries its own padding inside
 //! the surface column (`dialog.dart:798-895`), and the M3 actions padding
 //! defaults to `EdgeInsets.only(left: 24, right: 24, bottom: 24)`
-//! (`dialog.dart:1993`). Until WP-3 this crate instead padded the surface
-//! uniformly by 24 dp and separated the sections with a 16 dp row gap, so
-//! a title-only dialog ended 24 dp below the title instead of Flutter's
-//! 20 dp and the content-to-actions distance was 16 dp instead of 24 dp.
+//! (`dialog.dart:1993`).
+//!
+//! Until WP-3 this crate instead padded the surface uniformly by 24 dp and
+//! separated the sections with a 16 dp row gap, so a title-only dialog
+//! ended 24 dp below the title instead of Flutter's 20 dp and the
+//! content-to-actions distance was 16 dp instead of 24 dp.
+//!
 //! The paddings now live on per-section wrapper `Node`s, the surface
 //! padding and gap are zero, and [`dialog_section_paddings`] is the single
 //! pure table both spawns (string sections and custom content) read.
 //!
 //! The horizontal scale factor follows Flutter's `_scalePadding`
 //! (`dialog.dart:1891-1896`): the text scale is clamped to `1.0..=2.0` and
-//! the factor lerps from `1.0` down to `1/3`. Flutter applies it to the
-//! left/right edges of every section, to the icon's top edge, to the
-//! title's top edge only when there is no icon above it (so the pair
-//! keeps a fixed distance), and to the content's top edge only when
-//! neither icon nor title precedes it. Bottom edges and the actions
-//! padding are never scaled.
+//! the factor lerps from `1.0` down to `1/3`.
+//!
+//! Flutter applies it to the left/right edges of every section, to the
+//! icon's top edge, to the title's top edge only when there is no icon
+//! above it (so the pair keeps a fixed distance), and to the content's top
+//! edge only when neither icon nor title precedes it. Bottom edges and the
+//! actions padding are never scaled.
 
 #![allow(
     clippy::redundant_pub_crate,
@@ -255,10 +259,12 @@ pub(crate) const fn dialog_section_paddings(
 /// The wrappers are plain `bevy_ui` nodes: the surface column stretches
 /// them full-width and the padding inside each wrapper reproduces
 /// Flutter's `Padding` widgets around the sections
-/// (`dialog.dart:798-877`). The icon wrapper centres its glyph, matching
-/// the centred icon above a centred title in Flutter. Both wrappers are
-/// intrinsic (`flex_shrink: 0`, WP-21-1/D3): when a height-capped basic
-/// dialog shrinks, only the content section gives up height (Flutter's
+/// (`dialog.dart:798-877`).
+///
+/// The icon wrapper centres its glyph, matching the centred icon above a
+/// centred title in Flutter. Both wrappers are intrinsic
+/// (`flex_shrink: 0`, WP-21-1/D3): when a height-capped basic dialog
+/// shrinks, only the content section gives up height (Flutter's
 /// `Flexible` content child, `dialog.dart:920-931`), never the header.
 pub(crate) fn spawn_dialog_header_sections(
     parent: &mut ChildSpawnerCommands<'_>,
@@ -348,8 +354,10 @@ pub(crate) fn spawn_dialog_header_sections(
 /// (WP-21-1/D3, Flutter `Flexible(child: contentWidget)`,
 /// `dialog.dart:920-931`): `flex_shrink: 1` with `min_height: 0` lets a
 /// height-capped non-scrollable dialog shrink the content instead of
-/// pushing the actions off-screen. Without it (the scrollable viewport
-/// and historical paths) the wrapper keeps the default minimum size.
+/// pushing the actions off-screen.
+///
+/// Without it (the scrollable viewport and historical paths) the wrapper
+/// keeps the default minimum size.
 pub(crate) fn spawn_dialog_supporting_section(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
@@ -385,9 +393,11 @@ pub(crate) fn spawn_dialog_supporting_section(
 /// subtree rides in the same flexible padded wrapper the supporting-text
 /// section uses (`padding` is `Some`; WP-29-1/F39 keeps the wrapper flexible
 /// on the full-screen path too, mirroring `Flexible(child: contentWidget)`,
-/// `dialog.dart:917-920`). Without an override the historical unpadded
-/// `Dialog(child:)` path stays (a full-screen page or `SimpleDialog`'s own
-/// scroll padding must not be doubled).
+/// `dialog.dart:917-920`).
+///
+/// Without an override the historical unpadded `Dialog(child:)` path stays
+/// (a full-screen page or `SimpleDialog`'s own scroll padding must not be
+/// doubled).
 pub(crate) fn spawn_dialog_custom_content_section<F>(
     parent: &mut ChildSpawnerCommands<'_>,
     padding: Option<Md3EdgeInsets>,

@@ -456,13 +456,15 @@ impl Md3Badge {
     /// Spawns the badge as an overlay on `parent`.
     ///
     /// A small badge is a `6 × 6 dp` [`SemanticToken::Error`] dot anchored at
-    /// the configured corner ([`Md3BadgeAlignment::TopEnd`] by default). A
-    /// large badge is at least `16 dp` wide and tall (`min_width`/
+    /// the configured corner ([`Md3BadgeAlignment::TopEnd`] by default).
+    ///
+    /// A large badge is at least `16 dp` wide and tall (`min_width`/
     /// `min_height`, so scaled text grows the pill past both), grows with
     /// its verbatim label, and paints the label in
-    /// [`SemanticToken::OnError`] unless overridden. The placement mirrors
-    /// Flutter's stacked `AlignmentDirectional` badge with its `(4, -4)`
-    /// offset; the offset only applies to labelled badges
+    /// [`SemanticToken::OnError`] unless overridden.
+    ///
+    /// The placement mirrors Flutter's stacked `AlignmentDirectional` badge
+    /// with its `(4, -4)` offset; the offset only applies to labelled badges
     /// (`badge.dart:243`). The badge root carries no accessibility role of
     /// its own — like Flutter, the label text node speaks for itself.
     #[must_use]
@@ -580,10 +582,13 @@ impl Md3Badge {
 ///
 /// Horizontal placement: the default `TopEnd` corner keeps the
 /// percent-plus-negative-margin anchoring exactly; the other corners
-/// resolve directionally to a physical corner first. Vertical placement:
-/// `_RenderBadge` adds `(0, 8)` to the offset and subtracts half the label
-/// height, so a `16 dp` badge at `(4, -4)` paints at `top: -4` on a top
-/// corner; bottom corners mirror that against the parent's bottom edge.
+/// resolve directionally to a physical corner first.
+///
+/// Vertical placement: `_RenderBadge` adds `(0, 8)` to the offset and
+/// subtracts half the label height, so a `16 dp` badge at `(4, -4)` paints
+/// at `top: -4` on a top corner; bottom corners mirror that against the
+/// parent's bottom edge.
+///
 /// The offset is directional in Flutter (the RTL default mirrors x) and
 /// only applies to labelled badges.
 fn badge_anchor(

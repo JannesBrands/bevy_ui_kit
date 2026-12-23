@@ -19,6 +19,7 @@ use bevy_ui_material::core::events::{
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// Observes activation and toggle events on every item of a button group.
 fn observe_button_group(cx: &mut SampleContext<'_, '_, '_>, group: Entity, status: Entity) {
     cx.commands.queue(move |world: &mut World| {
         let items = world
@@ -197,6 +198,7 @@ pub(super) fn spawn_segmented_button(cx: &mut SampleContext<'_, '_, '_>) {
         .spawn(cx.commands, row, cx.md3_theme);
 }
 
+/// Observes selection changes on a segmented button and reports indices and values.
 fn observe_segmented(
     cx: &mut SampleContext<'_, '_, '_>,
     root: Entity,
@@ -280,6 +282,7 @@ pub(super) fn spawn_split_button(cx: &mut SampleContext<'_, '_, '_>) {
         .spawn(cx.commands, row, cx.md3_theme);
 }
 
+/// Observes the split button's menu toggle and its primary action.
 fn observe_split(
     cx: &mut SampleContext<'_, '_, '_>,
     root: Entity,
@@ -372,6 +375,7 @@ pub(super) fn spawn_toggle_buttons(cx: &mut SampleContext<'_, '_, '_>) {
     let _ = disabled;
 }
 
+/// Observes selection changes on a toggle-button group and reports the selected indices.
 fn observe_toggle_group(
     cx: &mut SampleContext<'_, '_, '_>,
     root: Entity,

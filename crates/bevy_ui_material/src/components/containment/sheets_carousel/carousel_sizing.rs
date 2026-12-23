@@ -3,22 +3,27 @@
 //! Flutter's `CarouselView` selects its sizing through the constructor:
 //! the default constructor takes a required fixed `itemExtent`
 //! (`carousel.dart:150`), while `CarouselView.weighted` takes required
-//! `flexWeights` (`carousel.dart:216`). The length of `flexWeights`
-//! encodes how many items are visible at a time and each visible item's
-//! extent is its weight's share of the viewport extent — the integers
-//! must be greater than zero (`carousel.dart:448-457`).
+//! `flexWeights` (`carousel.dart:216`).
+//!
+//! The length of `flexWeights` encodes how many items are visible at a
+//! time, and each visible item's extent is its weight's share of the
+//! viewport extent. The integers must be greater than zero
+//! (`carousel.dart:448-457`).
 //!
 //! Flutter's weighted layout is *dynamic*: item extents morph while
 //! scrolling (`consumeMaxWeight`, `shrinkExtent`). At spawn the crate
 //! resolves static proportions once (item `i` gets
 //! `weight[i % len] / sum(weights)` of the viewport minus the gaps
-//! between one visible cycle, repeated per cycle); at runtime
-//! [`morphing_extent_at`] applies Flutter's `_buildItemExtent` formulas
-//! (`carousel.dart:1074-1120`) per frame from the logical scroll offset
-//! (WP-21-2), so visible items grow/shrink as the leading item leaves
-//! the viewport. The crate's flex-row positioning stays the WP-7
-//! simplification: only the extents follow Flutter, layout offsets are
-//! still the cumulative flex positions shifted by the scroll offset.
+//! between one visible cycle, repeated per cycle).
+//!
+//! At runtime [`morphing_extent_at`] applies Flutter's
+//! `_buildItemExtent` formulas (`carousel.dart:1074-1120`) per frame
+//! from the logical scroll offset (WP-21-2), so visible items
+//! grow/shrink as the leading item leaves the viewport.
+//!
+//! The crate's flex-row positioning stays the WP-7 simplification:
+//! only the extents follow Flutter, layout offsets are still the
+//! cumulative flex positions shifted by the scroll offset.
 
 use crate::usize_to_f32;
 
@@ -44,9 +49,11 @@ pub enum Md3CarouselSizing {
     #[default]
     Preset,
     /// Fixed extent per item in dp (Flutter `itemExtent`,
-    /// `carousel.dart:150`). A non-positive or non-finite value is the
-    /// unset sentinel and resolves exactly like [`Self::Preset`],
-    /// preserving the pre-WP-7 meaning of `item_extent(0.0)`.
+    /// `carousel.dart:150`).
+    ///
+    /// A non-positive or non-finite value is the unset sentinel and
+    /// resolves exactly like [`Self::Preset`], preserving the pre-WP-7
+    /// meaning of `item_extent(0.0)`.
     ItemExtent(f32),
     /// Relative weights cycling over the items (Flutter `flexWeights`,
     /// `carousel.dart:216,448-457`). Only the first
@@ -256,7 +263,9 @@ pub(super) const fn flex_extent_at(
 }
 
 /// Index of the first maximum entry in `weights[..len]`, or `0` for an
-/// empty list. Mirrors Flutter's `weights.indexOf(weights.max)`
+/// empty list.
+///
+/// Mirrors Flutter's `weights.indexOf(weights.max)`
 /// (`carousel.dart:595,1722,1999`): the max-weight deduction applied
 /// to `initialItem`/`leadingItem` when `consumeMaxWeight` is on.
 pub(super) const fn first_max_weight_index(
@@ -278,9 +287,10 @@ pub(super) const fn first_max_weight_index(
 }
 
 /// Whether `weights[..len]` is a usable Flutter weight list: non-empty
-/// and every entry positive (Flutter asserts this at
-/// `carousel.dart:456,699-701`; the crate falls back to static
-/// proportions for invalid lists instead of morphing).
+/// and every entry positive.
+///
+/// Flutter asserts this at `carousel.dart:456,699-701`; the crate falls
+/// back to static proportions for invalid lists instead of morphing.
 pub(super) const fn weights_are_valid(
     weights: &[i32; MAX_CAROUSEL_FLEX_WEIGHTS],
     len: usize,
@@ -315,8 +325,9 @@ pub(super) const fn valid_flex_weights(sizing: &Md3CarouselSizing) -> Option<(&[
 
 /// One flex cycle's extent unit in dp: the viewport minus the gaps
 /// inside one cycle, shared proportionally by the weights
-/// (`extentUnit`, `carousel.dart:1123-1125`). Returns `0.0` for
-/// non-flex or invalid-weight sizings.
+/// (`extentUnit`, `carousel.dart:1123-1125`).
+///
+/// Returns `0.0` for non-flex or invalid-weight sizings.
 #[allow(
     clippy::cast_precision_loss,
     reason = "weights are validated positive first; only their proportions matter, so float rounding is irrelevant"
@@ -335,10 +346,11 @@ pub(super) fn flex_extent_unit(sizing: &Md3CarouselSizing, viewport_dp: f32, gap
     if total <= 0.0 { 0.0 } else { available / total }
 }
 
-/// Flutter's per-item scroll step for weighted carousels in crate
-/// units: the first weight's extent (`firstChildExtent`,
-/// `carousel.dart:1127`) plus one gap (the crate's pitch includes the
-/// gap; with `gap_dp == 0` this is exactly Flutter's step).
+/// Flutter's per-item scroll step for weighted carousels in crate units.
+///
+/// The step is the first weight's extent (`firstChildExtent`,
+/// `carousel.dart:1127`) plus one gap: the crate's pitch includes the
+/// gap, so with `gap_dp == 0` this is exactly Flutter's step.
 #[must_use]
 pub(super) fn flex_first_child_step(
     sizing: &Md3CarouselSizing,
@@ -356,8 +368,9 @@ pub(super) fn flex_first_child_step(
     first + gap_dp.max(0.0)
 }
 
-/// Raw (pre-deduction) item index for `scroll_offset_dp` at `step`:
-/// Flutter's `floor(pixels / firstChildExtent)` with the
+/// Raw (pre-deduction) item index for `scroll_offset_dp` at `step`.
+///
+/// This is Flutter's `floor(pixels / firstChildExtent)` with the
 /// precision-tolerance snap to the nearest integer
 /// (`carousel.dart:1154-1160,1173-1179`, tolerance widened to f32
 /// epsilon scale). Negative scroll offsets clamp to item 0.
@@ -376,12 +389,15 @@ pub(super) fn flex_raw_index_for_scroll(scroll_offset_dp: f32, step_dp: f32) -> 
     crate::f32_to_usize(raw.max(0.0))
 }
 
-/// Leading item for a controller `initialItem` under `sizing`
-/// (Flutter `_getInitialLeadingItem`, `carousel.dart:592-599`): for
-/// flex weights the first maximum-weight slot is deducted
+/// Leading item for a controller `initialItem` under `sizing`.
+///
+/// Mirrors Flutter's `_getInitialLeadingItem` (`carousel.dart:592-599`):
+/// for flex weights the first maximum-weight slot is deducted
 /// (`initialItem - firstMaxWeightIndex`), clamped at 0 (and at the
-/// last item). Non-flex sizings lead with the item itself. Returns
-/// `None` for non-flex sizings so callers keep their own resolution.
+/// last item). Non-flex sizings lead with the item itself.
+///
+/// Returns `None` for non-flex sizings so callers keep their own
+/// resolution.
 #[must_use]
 pub(super) fn flex_initial_leading_index(
     sizing: &Md3CarouselSizing,
@@ -401,12 +417,13 @@ pub(super) fn flex_initial_leading_index(
     })
 }
 
-/// Flutter `CarouselController.animateToItem` target leading index
-/// for flex weights (`carousel.dart:1999-2007`): with
-/// `consumeMaxWeight` the target item itself occupies the max slot
-/// (leading index = item), without it the max slot is deducted.
-/// The result clamps into `0..item_count`. Returns `None` for
-/// non-flex sizings.
+/// Flutter `CarouselController.animateToItem` target leading index for
+/// flex weights (`carousel.dart:1999-2007`).
+///
+/// With `consumeMaxWeight` the target item itself occupies the max slot
+/// (leading index = item), without it the max slot is deducted. The
+/// result clamps into `0..item_count`. Returns `None` for non-flex
+/// sizings.
 #[must_use]
 pub(super) fn flex_controller_leading_index(
     sizing: &Md3CarouselSizing,
@@ -457,6 +474,7 @@ pub(super) fn flex_controller_leading_index(
 /// deducted by the first maximum-weight index
 /// (`carousel.dart:1145-1161`), so virtual leading items before item
 /// 0 let the first real items occupy the later (larger) slots.
+///
 /// Infinite carousels map the logical `index` into the window modulo
 /// the item count (Flutter wraps the built item as
 /// `index % itemCount`, `carousel.dart:602-605`).

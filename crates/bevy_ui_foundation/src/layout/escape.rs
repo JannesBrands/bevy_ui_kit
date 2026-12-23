@@ -7,9 +7,10 @@
 //! `SizedOverflowBox`/`ConstraintsTransformBox`;
 //! `rendering/shifted_box.dart` › `RenderConstrainedOverflowBox`,
 //! `RenderSizedOverflowBox`, `RenderConstraintsTransformBox`).
+//!
 //! Bevy/Taffy has no incoming constraint probe at spawn time, so each
-//! widget spawns an outer node sized by the request and an inner node,
-//! and [`sync_escape_boxes_system`](super::sync_escape_boxes_system)
+//! widget spawns an outer node sized by the request and an inner node.
+//! [`sync_escape_boxes_system`](super::sync_escape_boxes_system)
 //! (WP-21-2/C-03..C-05, `runtime_escape`) prices the incoming interval
 //! from the ancestor styles in `PostLayout` and writes the Flutter
 //! inner constraints onto the inner node in pixels:
@@ -30,17 +31,18 @@
 //!
 //! Both nodes paint with visible overflow (unless
 //! [`UnconstrainedBox::clip`]/[`ConstraintsTransformBox::clip`] asks
-//! for a hard clip) so the child can draw past the outer box. The
-//! runtime writes inherit the one-layout-pass lag of every post-layout
-//! system: the first frame lays the child out under the spawn-time
-//! bounds (authored bounds for `OverflowBox`, unbounded for the
-//! others), the priced bounds land in the next pass.
+//! for a hard clip) so the child can draw past the outer box.
+//!
+//! The runtime writes inherit the one-layout-pass lag of every
+//! post-layout system: the first frame lays the child out under the
+//! spawn-time bounds (authored bounds for `OverflowBox`, unbounded for
+//! the others), the priced bounds land in the next pass.
 //!
 //! Outer and inner nodes of every escape box carry
 //! [`PassThroughNode`](super::runtime_common::PassThroughNode)
-//! (WP-24-2/C-L01): flex-parent qualification for an
-//! `Expanded`/`Flexible` below the box walks through the pair to the
-//! real flex container above it, instead of misreading the inner
+//! (WP-24-2/C-L01). This gives flex-parent qualification for an
+//! `Expanded`/`Flexible` below the box: it walks through the pair to
+//! the real flex container above it, instead of misreading the inner
 //! node's default `Row` direction as the container axis.
 //!
 //! **Breaking** versus the pre-WP-21-2 widgets: `UnconstrainedBox`
@@ -48,6 +50,7 @@
 //! between the root and the child, like `OverflowBox` already did
 //! since WP-7, so children are no longer direct children of the
 //! `UnconstrainedBox` root; migrate `ChildOf` walks one level down.
+//!
 //! The marker components are public and host-retunable (like the other
 //! runtime markers): adding fields to them is a breaking change.
 
@@ -111,20 +114,24 @@ pub enum OverflowBoxFit {
 /// parent's content box on each `auto` axis at spawn; `DeferToChild`
 /// shrink-wraps and its outer extent is clamped to
 /// `constrain(child)` by the runtime pass) and paints with visible
-/// overflow. An inner node carries the child's bounds with
-/// `flex_shrink: 0`: each authored bound (see the `min_width`/
-/// `max_width`/`min_height`/`max_height` setters) wins, and every
-/// *unset* bound inherits the corresponding incoming parent bound at
-/// runtime (`_minWidth ?? constraints.minWidth` and friends,
-/// `rendering/shifted_box.dart:708-714`) instead of staying unbounded
-/// — so `OverflowBox::new()` in a 100 px parent lays a text child out
-/// 100 px wide, it does not overflow until the authored bounds (or the
+/// overflow.
+///
+/// An inner node carries the child's bounds with `flex_shrink: 0`.
+/// Each authored bound (see the `min_width`/`max_width`/`min_height`/
+/// `max_height` setters) wins, and every *unset* bound inherits the
+/// corresponding incoming parent bound at runtime
+/// (`_minWidth ?? constraints.minWidth` and friends,
+/// `rendering/shifted_box.dart:708-714`) instead of staying unbounded.
+///
+/// So `OverflowBox::new()` in a 100 px parent lays a text child out
+/// 100 px wide; it does not overflow until the authored bounds (or the
 /// child's own explicit size) say so. The child is laid out inside the
 /// inner node, so e.g. `max_width(1000.0)` in a 100-wide parent really
-/// gives the child 1000 px of room. **Breaking** versus the pre-WP-7
-/// widget: the bounds moved from the outer node to a new inner entity,
-/// so children are no longer direct children of the [`OverflowBox`]
-/// root.
+/// gives the child 1000 px of room.
+///
+/// **Breaking** versus the pre-WP-7 widget: the bounds moved from the
+/// outer node to a new inner entity, so children are no longer direct
+/// children of the [`OverflowBox`] root.
 pub struct OverflowBox {
     style: UiStyle,
     fit: OverflowBoxFit,
@@ -305,21 +312,26 @@ impl IntoUiElement for OverflowBox {
 /// `UnconstrainedBox`, `widgets/basic.dart:3172-3233`).
 ///
 /// The outer box shrink-wraps (`auto` + `flex_shrink: 0` + zero pixel
-/// minima, which disable Taffy's min-content floor). An inner node
-/// carries the transformed constraints: with no
+/// minima, which disable Taffy's min-content floor).
+///
+/// An inner node carries the transformed constraints: with no
 /// [`constrained_axis`](Self::constrained_axis) both axes are freed
-/// (`0..∞`, so the child keeps its natural size past a narrow parent);
-/// with `Some(Axis::Horizontal)` the width axis *retains* the incoming
+/// (`0..∞`, so the child keeps its natural size past a narrow parent).
+///
+/// With `Some(Axis::Horizontal)` the width axis *retains* the incoming
 /// parent interval (the child wraps/clamps at the parent width) while
-/// the height is freed, and vice versa — Flutter's `_axisToTransform`
-/// (`widthUnconstrained`/`heightUnconstrained` presets,
-/// `widgets/basic.dart:3004-3023`, `:3218-3233`), priced by the
-/// runtime pass instead of the former spawn-time `100%` fill. The
-/// outer extent is clamped to `constrain(child)` per axis
+/// the height is freed, and vice versa. These are Flutter's
+/// `_axisToTransform` (`widthUnconstrained`/`heightUnconstrained`
+/// presets, `widgets/basic.dart:3004-3023`, `:3218-3233`), priced by
+/// the runtime pass instead of the former spawn-time `100%` fill.
+///
+/// The outer extent is clamped to `constrain(child)` per axis
 /// (`rendering/shifted_box.dart:929-937`), so the box reports at most
 /// the parent extent on a freed axis while the child overflows
-/// visibly. Overflow paints visibly unless [`clip`](Self::clip) asks
-/// for a hard clip (Flutter's `Clip.none` default / `hardEdge`).
+/// visibly.
+///
+/// Overflow paints visibly unless [`clip`](Self::clip) asks for a hard
+/// clip (Flutter's `Clip.none` default / `hardEdge`).
 ///
 /// **Breaking** versus the pre-WP-21-2 widget: children now spawn
 /// under a new inner node (see the module docs), and `constrained_axis`
@@ -369,6 +381,7 @@ impl UnconstrainedBox {
     /// keeps the width interval constrained and leaves the height
     /// unconstrained, and vice versa), mirroring Flutter's
     /// `UnconstrainedBox.constrainedAxis` (`widgets/basic.dart:3218`).
+    ///
     /// Applied by the runtime pass to the inner node — see the type
     /// docs.
     #[must_use]
@@ -472,11 +485,12 @@ impl IntoUiElement for UnconstrainedBox {
 /// rewrites it to `constraints.constrain(requestedSize)` each frame it
 /// owns the extent (`:1113-1116`), so an 800 px box in a 100 px parent
 /// reports 100 px (and grows back to 800 px when the parent does),
-/// while an explicit host extent retune after spawn always wins. The
-/// inner node receives the *full incoming* parent interval (not the
-/// requested size), so the child wraps at the parent extent, is laid
-/// out beyond the requested bounds with flex shrinking pinned, and
-/// paints with visible overflow past the requested box.
+/// while an explicit host extent retune after spawn always wins.
+///
+/// The inner node receives the *full incoming* parent interval (not
+/// the requested size), so the child wraps at the parent extent, is
+/// laid out beyond the requested bounds with flex shrinking pinned,
+/// and paints with visible overflow past the requested box.
 pub struct SizedOverflowBox {
     style: UiStyle,
     alignment: Alignment,
@@ -589,19 +603,24 @@ impl IntoUiElement for SizedOverflowBox {
 /// the runtime pass prices the incoming interval ([`BoxConstraints`]
 /// from the ancestor styles) and writes the transformed ends onto the
 /// inner node in pixels, then clamps the outer extent to
-/// `constrain(child)` (`rendering/shifted_box.dart:929-937`). Preset
-/// constructors mirror Flutter's static transforms
-/// (`widgets/basic.dart:2996-3053`): [`unmodified`](Self::unmodified),
-/// [`unconstrained`](Self::unconstrained),
-/// [`width_unconstrained`](Self::width_unconstrained),
-/// [`height_unconstrained`](Self::height_unconstrained),
-/// [`max_width_unconstrained`](Self::max_width_unconstrained),
-/// [`max_height_unconstrained`](Self::max_height_unconstrained), and
-/// [`max_unconstrained`](Self::max_unconstrained); [`new`](Self::new)
-/// takes a custom closure. Overflow paints visibly unless
-/// [`clip`](Self::clip) asks for a hard clip (Flutter's default
-/// `Clip.none`; the debug overflow indicator has no `bevy_ui`
-/// equivalent and is not drawn).
+/// `constrain(child)` (`rendering/shifted_box.dart:929-937`).
+///
+/// Preset constructors mirror Flutter's static transforms
+/// (`widgets/basic.dart:2996-3053`):
+///
+/// - [`unmodified`](Self::unmodified)
+/// - [`unconstrained`](Self::unconstrained)
+/// - [`width_unconstrained`](Self::width_unconstrained)
+/// - [`height_unconstrained`](Self::height_unconstrained)
+/// - [`max_width_unconstrained`](Self::max_width_unconstrained)
+/// - [`max_height_unconstrained`](Self::max_height_unconstrained)
+/// - [`max_unconstrained`](Self::max_unconstrained)
+///
+/// [`new`](Self::new) takes a custom closure.
+///
+/// Overflow paints visibly unless [`clip`](Self::clip) asks for a hard
+/// clip (Flutter's default `Clip.none`; the debug overflow indicator
+/// has no `bevy_ui` equivalent and is not drawn).
 ///
 /// The transform must return normalized constraints (Flutter asserts
 /// `isNormalized`); the pass normalizes the result defensively.
@@ -680,6 +699,8 @@ impl ConstraintsTransformBox {
         Self::with_transform(Arc::new(transform_max_unconstrained))
     }
 
+    /// Builds a box around `transform` with centered alignment, no
+    /// clipping, and the shared shrink-wrapping style.
     fn with_transform(transform: BoxConstraintsTransformFn) -> Self {
         Self {
             style: UiStyle {

@@ -211,16 +211,16 @@ impl Md3TimePicker {
     /// Sets the modal presentation (WP-22-7, F-09), orthogonal to the
     /// entry [`Self::mode`].
     ///
-    /// `true` composes the picker surface into an `Md3Dialog`
-    /// wrapper at spawn — modal scrim, focus trap, barrier dismissal,
-    /// and Escape, like Flutter's `TimePickerDialog` building a
-    /// `Dialog` (`time_picker.dart:2662-2674`) presented by a
-    /// `DialogRoute`. `OK`/`Cancel` dismiss the hosting dialog; a
-    /// barrier/Escape dismissal restores the last confirmed time and
-    /// emits `Md3PickerCancelled`. `false` (the default) spawns the
-    /// naked inline surface, which hosts may still embed in a dialog
-    /// of their own (the landscape content layout expects exactly
-    /// that, see [`Self::landscape_dial`]).
+    /// `true` composes the picker surface into an `Md3Dialog` wrapper at
+    /// spawn: modal scrim, focus trap, barrier dismissal, and Escape, like
+    /// Flutter's `TimePickerDialog` building a `Dialog`
+    /// (`time_picker.dart:2662-2674`) presented by a `DialogRoute`.
+    ///
+    /// `OK`/`Cancel` dismiss the hosting dialog; a barrier/Escape dismissal
+    /// restores the last confirmed time and emits `Md3PickerCancelled`.
+    /// `false` (the default) spawns the naked inline surface, which hosts
+    /// may still embed in a dialog of their own (the landscape content
+    /// layout expects exactly that, see [`Self::landscape_dial`]).
     #[must_use]
     pub const fn modal(mut self, modal: bool) -> Self {
         self.state.modal = modal;
@@ -239,14 +239,15 @@ impl Md3TimePicker {
     /// 80 dp hour/minute tiles, the segmented day-period control, and the
     /// dial on the right (`time_picker.dart:2409,3028,3076-3096`).
     ///
-    /// The landscape root is content-only (transparent, unpadded) in
-    /// every presentation — the one contract for this picker
-    /// (WP-22-7): either host it in a dialog surface yourself, which
-    /// supplies the 24 dp padding, 28 dp radius, elevation, and
-    /// scrim, or combine with [`Self::modal`] (`true`) and the spawn
-    /// composes that hosting `Md3Dialog` (572 dp wide: the 24 dp
-    /// content padding around the 524 dp content) for you. Only
-    /// affects dial mode.
+    /// The landscape root is content-only (transparent, unpadded) in every
+    /// presentation, the one contract for this picker (WP-22-7): either
+    /// host it in a dialog surface yourself, which supplies the 24 dp
+    /// padding, 28 dp radius, elevation, and scrim, or combine with
+    /// [`Self::modal`] (`true`) and the spawn composes that hosting
+    /// `Md3Dialog` for you.
+    ///
+    /// The composed dialog is 572 dp wide: the 24 dp content padding around
+    /// the 524 dp content. Only affects dial mode.
     #[must_use]
     pub const fn landscape_dial(mut self) -> Self {
         self.landscape_dial = true;
@@ -256,12 +257,13 @@ impl Md3TimePicker {
 
     /// Overrides the dialog orientation snapshot (md-inputs WP-9/X4).
     ///
-    /// `Landscape` is the structural alias of [`Self::landscape_dial`]
-    /// for dial mode; `Portrait` keeps the inline portrait geometry
-    /// (310×468 dial / 312×252 input). Without an override the spawn
-    /// resolves the orientation from `Md3ViewportContext` for the
-    /// root width only — the landscape subtree stays builder-driven
-    /// because it is structural, not a metric patch.
+    /// `Landscape` is the structural alias of [`Self::landscape_dial`] for
+    /// dial mode; `Portrait` keeps the inline portrait geometry (310×468
+    /// dial / 312×252 input).
+    ///
+    /// Without an override the spawn resolves the orientation from
+    /// `Md3ViewportContext` for the root width only: the landscape subtree
+    /// stays builder-driven because it is structural, not a metric patch.
     #[must_use]
     pub const fn dialog_orientation(mut self, orientation: Md3PickerDialogOrientation) -> Self {
         self.state.dialog_orientation = orientation;
@@ -285,14 +287,15 @@ impl Md3TimePicker {
     /// Spawns the picker as a child of `parent` and returns the
     /// picker entity.
     ///
-    /// Presentation contract (WP-22-7, F-09), the same one the date
-    /// picker follows: without [`Self::modal`] this spawns the naked
-    /// inline surface; with `.modal(true)` it composes the surface
-    /// into an `Md3Dialog` wrapper under `parent` — modal scrim,
-    /// focus trap, barrier dismissal, and Escape included — mirroring
-    /// Flutter's `TimePickerDialog` building a `Dialog`
-    /// (`time_picker.dart:2662-2674`). The hosting dialog surface is
-    /// the picker's ancestor carrying `Md3DialogState`.
+    /// Presentation contract (WP-22-7, F-09), the same one the date picker
+    /// follows: without [`Self::modal`] this spawns the naked inline
+    /// surface; with `.modal(true)` it composes the surface into an
+    /// `Md3Dialog` wrapper under `parent`, including modal scrim, focus
+    /// trap, barrier dismissal, and Escape.
+    ///
+    /// This mirrors Flutter's `TimePickerDialog` building a `Dialog`
+    /// (`time_picker.dart:2662-2674`). The hosting dialog surface is the
+    /// picker's ancestor carrying `Md3DialogState`.
     #[must_use]
     pub fn spawn(self, commands: &mut Commands, parent: Entity, theme: &Md3Theme) -> Entity {
         if !self.state.modal {

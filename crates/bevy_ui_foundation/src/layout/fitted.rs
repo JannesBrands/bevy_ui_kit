@@ -2,34 +2,41 @@
 //! (WP-14/F04).
 //!
 //! Flutter's `FittedBox` (`widgets/basic.dart:2122-2181`) lays its
-//! child out unconstrained, sizes itself with
+//! child out unconstrained and sizes itself with
 //! `constrainSizeAndAttemptToPreserveAspectRatio(childSize)` against
 //! the incoming constraints (`rendering/proxy_box.dart:2914-2935`;
-//! `scaleDown` loosens first, then constrains), and paints the child
-//! through the [`applyBoxFit`] transform (`rendering/proxy_box.dart:
-//! 2966-2982`): the source sub-rectangle that `fit` selects is scaled
-//! onto the destination rectangle and both are inscribed by the
-//! alignment.
+//! `scaleDown` loosens first, then constrains).
+//!
+//! It paints the child through the `applyBoxFit` transform
+//! (`rendering/proxy_box.dart:2966-2982`): the source sub-rectangle
+//! that `fit` selects is scaled onto the destination rectangle, and
+//! both are inscribed by the alignment.
 //!
 //! Bevy has no paint-time transform between a box and its child, so
 //! this specialization splits the work like the other runtime sizing
-//! passes: the outer node takes the fitted size (written in pixels
-//! from the reconstructed incoming interval, WP-2) and the child
-//! root keeps its *unscaled* layout — its `ComputedNode` is
-//! unchanged, exactly like Flutter's child layout — while a
-//! [`UiTransform`] scale plus translation on the child root
-//! reproduces the paint transform. Bevy scales a `UiTransform`
-//! about the node's centre, so the translation compensates that
-//! pivot: `desired_topleft - layout_topleft - (child - scaled) / 2`
-//! per axis, where `desired_topleft` is `dest_topleft -
-//! scale * source_topleft` from Flutter's formula above. Picking
-//! follows the same global transform, like Flutter's transformed
-//! hit test (`rendering/proxy_box.dart:3024-3037`).
+//! passes:
 //!
-//! The pass runs in `UiSystems::PostLayout` and therefore settles
-//! one layout pass after the child's first measurement, with the
-//! usual one-frame lag on resizes (the accepted Taffy boundary
-//! documented in [`super`]).
+//! - The outer node takes the fitted size, written in pixels from the
+//!   reconstructed incoming interval (WP-2).
+//! - The child root keeps its *unscaled* layout: its `ComputedNode`
+//!   is unchanged, exactly like Flutter's child layout.
+//! - A [`UiTransform`] scale plus translation on the child root
+//!   reproduces the paint transform.
+//!
+//! Bevy scales a `UiTransform` about the node's centre, so the
+//! translation compensates that pivot:
+//! `desired_topleft - layout_topleft - (child - scaled) / 2` per axis,
+//! where `desired_topleft` is
+//! `dest_topleft - scale * source_topleft` from Flutter's formula
+//! above.
+//!
+//! Picking follows the same global transform, like Flutter's
+//! transformed hit test (`rendering/proxy_box.dart:3024-3037`).
+//!
+//! The pass runs in `UiSystems::PostLayout`, so it settles one layout
+//! pass after the child's first measurement, with the usual one-frame
+//! lag on resizes (the accepted Taffy boundary documented in
+//! [`super`]).
 
 use super::align::Alignment;
 use super::box_constraints::BoxConstraints;
@@ -177,14 +184,17 @@ impl FittedBoxFit {
 }
 
 /// Flutter's `RenderFittedBox` own-size rule
-/// (`rendering/proxy_box.dart:2918-2930`) on a content-box interval:
-/// every fit except `scaleDown` preserves the child's aspect ratio
-/// into `constraints`
+/// (`rendering/proxy_box.dart:2918-2930`) on a content-box interval.
+///
+/// Every fit except `scaleDown` preserves the child's aspect ratio into
+/// `constraints`
 /// (`BoxConstraints::constrain_size_and_attempt_to_preserve_aspect_ratio`,
-/// WP-1); `scaleDown` loosens the interval first and constrains the
-/// preserved size back into the original one, so a tight width still
-/// stretches the box (`fitted_box_test.dart` › `BoxFit.scaleDown
-/// matches size of child`: 200-wide tight, 100x50 child -> 200x50).
+/// WP-1).
+///
+/// `scaleDown` loosens the interval first and constrains the preserved
+/// size back into the original one, so a tight width still stretches
+/// the box (`fitted_box_test.dart` › `BoxFit.scaleDown matches size of
+/// child`: 200-wide tight, 100x50 child -> 200x50).
 #[must_use]
 pub(super) const fn fitted_own_size(
     fit: FittedBoxFit,
@@ -223,11 +233,12 @@ const fn snapped_alignment(alignment: Alignment) -> Alignment {
 }
 
 /// The `(scale, translation)` pair reproducing Flutter's paint
-/// transform (`rendering/proxy_box.dart:2969-2982`) on the child
-/// root: `scale` is `dest / source` per axis, and `translation`
-/// moves the centre-pivoted scaled child so its visual top-left
-/// lands at `dest_topleft - scale * source_topleft` (the inscribe
-/// offsets) instead of its Taffy layout top-left.
+/// transform (`rendering/proxy_box.dart:2969-2982`) on the child root.
+///
+/// `scale` is `dest / source` per axis. `translation` moves the
+/// centre-pivoted scaled child so its visual top-left lands at
+/// `dest_topleft - scale * source_topleft` (the inscribe offsets)
+/// instead of its Taffy layout top-left.
 fn fitted_transform(
     fit: FittedBoxFit,
     alignment: Alignment,
@@ -257,11 +268,14 @@ fn fitted_transform(
 /// Spawned by `FittedBox` on the outer root and consumed by
 /// [`sync_fitted_boxes_system`]. The fields are public so hosts can
 /// retune an existing box at runtime: changing `fit` or `alignment`
-/// re-fits on the next `PostLayout` pass (the pass also re-asserts
-/// the outer node's alignment keywords from `alignment`, so the
-/// marker owns that placement). `owns_extents` is captured at spawn
-/// (both outer axes were `auto`); when it is `false` the measured
-/// outer size is authoritative and the pass never writes extents.
+/// re-fits on the next `PostLayout` pass.
+///
+/// The pass also re-asserts the outer node's alignment keywords from
+/// `alignment`, so the marker owns that placement. `owns_extents` is
+/// captured at spawn (both outer axes were `auto`); when it is
+/// `false` the measured outer size is authoritative and the pass never
+/// writes extents.
+///
 /// `applied_width`/`applied_height` record the border-box pixel
 /// extents this pass last wrote, which is how it tells its own fill
 /// from a host-chosen size.
@@ -287,28 +301,30 @@ pub struct FittedBoxNode {
 /// Defaults follow Flutter: `fit: BoxFit.contain`,
 /// `alignment: Alignment.center`, `clipBehavior: Clip.none`.
 ///
-/// The child is laid out once at its natural size inside an inner
-/// node (unbounded constraints, shrinking pinned, overflow
-/// visible — the escape-box pattern) and is *not* resized: the
-/// runtime pass scales its root through `UiTransform`, so the
-/// child's `ComputedNode` — and every measurement other systems
-/// take from it — stays at the natural size, exactly like
-/// Flutter's paint-time transform. See the module docs for the
-/// size rule, the centre-pivot translation, and the one-pass lag.
+/// The child is laid out once at its natural size inside an inner node
+/// (unbounded constraints, shrinking pinned, overflow visible — the
+/// escape-box pattern) and is *not* resized. The runtime pass scales
+/// its root through `UiTransform`, so the child's `ComputedNode` — and
+/// every measurement other systems take from it — stays at the natural
+/// size, exactly like Flutter's paint-time transform.
 ///
-/// Field ownership: [`sync_fitted_boxes_system`] owns the outer
-/// node's `width`/`height` (when it owns extents), its
-/// `align_items`/`justify_content`, and the child root's
-/// `UiTransform` scale/translation (rotation is preserved). A
-/// child root carrying its own `UiTransform` (for example a
-/// `TransformBox`) therefore loses its translation/scale to the
-/// fit; compose transforms on a wrapper inside the child instead.
+/// See the module docs for the size rule, the centre-pivot
+/// translation, and the one-pass lag.
 ///
-/// `FittedBox` is a single-child widget like Flutter's: only the
-/// first child root is fitted; further children stay in the inner
-/// row at natural size. An absolutely positioned first child is
-/// measured for the box size but not transformed (its layout
-/// position is the host's own insets, not the alignment inscribe).
+/// Field ownership: [`sync_fitted_boxes_system`] owns the outer node's
+/// `width`/`height` (when it owns extents), its
+/// `align_items`/`justify_content`, and the child root's `UiTransform`
+/// scale/translation (rotation is preserved).
+///
+/// A child root carrying its own `UiTransform` (for example a
+/// `TransformBox`) therefore loses its translation/scale to the fit;
+/// compose transforms on a wrapper inside the child instead.
+///
+/// `FittedBox` is a single-child widget like Flutter's: only the first
+/// child root is fitted; further children stay in the inner row at
+/// natural size. An absolutely positioned first child is measured for
+/// the box size but not transformed (its layout position is the host's
+/// own insets, not the alignment inscribe).
 pub struct FittedBox {
     style: UiStyle,
     fit: FittedBoxFit,
@@ -450,13 +466,16 @@ struct PricedInterval {
 }
 
 /// Prices the content-box incoming interval for `entity`, like the
-/// `AspectRatio` pass: minima are its own pixel `min_*` stamps (a
-/// tight parent such as `SizedBox` stamps them in pixels earlier
-/// in the same `PostLayout` chain) floored by the parent pixel
-/// minimum; maxima are its pixel `max_*` stamps cut by the
-/// reconstructed definite maximum (WP-2) minus own margins.
-/// Padding/border deflate the interval into the content box the
-/// fit inscribes into.
+/// `AspectRatio` pass.
+///
+/// Minima are its own pixel `min_*` stamps (a tight parent such as
+/// `SizedBox` stamps them in pixels earlier in the same `PostLayout`
+/// chain) floored by the parent pixel minimum. Maxima are its pixel
+/// `max_*` stamps cut by the reconstructed definite maximum (WP-2)
+/// minus own margins.
+///
+/// Padding/border deflate the interval into the content box the fit
+/// inscribes into.
 fn price_interval(
     entity: Entity,
     parents: &Query<&ChildOf>,
@@ -792,8 +811,9 @@ fn write_kind_transform(
 /// [`UiFoundationPlugin`](crate::UiFoundationPlugin) immediately
 /// after [`sync_sizing_boxes_system`](super::sync_sizing_boxes_system)
 /// — a tight `SizedBox` parent stamps its pixel bounds in that
-/// earlier pass, and this pass prices them in the same frame. Its
-/// own writes land in the next layout pass (the accepted one-pass
+/// earlier pass, and this pass prices them in the same frame.
+///
+/// Its own writes land in the next layout pass (the accepted one-pass
 /// lag). Hosts that skip the plugin should register it by hand in
 /// `PostUpdate`/`UiSystems::PostLayout` after the sizing pass.
 pub fn sync_fitted_boxes_system(

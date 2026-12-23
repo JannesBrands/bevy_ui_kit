@@ -562,10 +562,11 @@ pub(super) fn spawn_time_display(
 /// Spawns the dial surface inside `parent` for the picker `picker`.
 ///
 /// The landscape dialog dial lives in a padded dial area beside the header,
-/// so its layout parent and its owning picker differ. A 12-hour dial shows
-/// `1..=12` on one ring; the 24-hour dial shows `00..=23` across an outer
-/// and an inner ring (`_dialRingFor24Hour`); the minute ring shows the
-/// twelve five-minute markers.
+/// so its layout parent and its owning picker differ.
+///
+/// A 12-hour dial shows `1..=12` on one ring; the 24-hour dial shows
+/// `00..=23` across an outer and an inner ring (`_dialRingFor24Hour`); the
+/// minute ring shows the twelve five-minute markers.
 pub(super) fn spawn_time_dial_in(
     commands: &mut Commands,
     parent: Entity,
@@ -626,10 +627,11 @@ pub(super) fn spawn_time_dial_in(
     dial
 }
 
-/// Spawns the dial/input toggle button (WP-11/TP2): a 48 dp icon
-/// button whose glyph/label name the *target* presentation — edit
-/// glyph + "Enter time" while the dial shows, schedule glyph +
-/// "Select time" while the inputs show.
+/// Spawns the dial/input toggle button (WP-11/TP2).
+///
+/// It is a 48 dp icon button whose glyph and label name the *target*
+/// presentation: edit glyph + "Enter time" while the dial shows, schedule
+/// glyph + "Select time" while the inputs show.
 pub(super) fn spawn_time_mode_toggle(
     commands: &mut Commands,
     parent: Entity,
@@ -710,11 +712,12 @@ pub(super) fn spawn_time_mode_toggle(
     button
 }
 
-/// Spawns the mode-dependent body into a content container
-/// (WP-11/TP2 rebuild machinery, mirroring the date picker): the
-/// headline+dial for dial presentations (incl. the deprecated
-/// `Scroll` alias), the structured inputs for input presentations.
-/// Used by the builder's initial spawn and the visuals rebuild.
+/// Spawns the mode-dependent body into a content container.
+///
+/// This is the WP-11/TP2 rebuild machinery, mirroring the date picker: the
+/// headline and dial for dial presentations (including the deprecated
+/// `Scroll` alias), the structured inputs for input presentations. Used by
+/// the builder's initial spawn and the visuals rebuild.
 pub(super) fn spawn_time_content(
     commands: &mut Commands,
     container: Entity,

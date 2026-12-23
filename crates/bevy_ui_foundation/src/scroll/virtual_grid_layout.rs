@@ -4,15 +4,17 @@
 //!
 //! A [`VirtualGridLayout`] precomputes deterministic row-major
 //! placements for items whose cross-axis span and main-axis extent
-//! vary per index. Items are packed left-to-right in rows of
-//! `column_count` columns: an item occupies `column_span` contiguous
-//! columns (clamped to `1..=column_count`) and gets its own main-axis
-//! extent (non-finite or non-positive values fall back to the grid's
-//! uniform `row_extent_px`). A row's height is the maximum resolved
-//! extent of its items; `row_starts` / `row_tops` prefix tables make
-//! visible-window range lookups binary-search fast while the uniform
-//! `VirtualGridState` path keeps O(1) arithmetic without allocating a
-//! plan.
+//! vary per index.
+//!
+//! Items are packed left-to-right in rows of `column_count` columns: an
+//! item occupies `column_span` contiguous columns (clamped to
+//! `1..=column_count`) and gets its own main-axis extent (non-finite or
+//! non-positive values fall back to the grid's uniform `row_extent_px`).
+//!
+//! A row's height is the maximum resolved extent of its items;
+//! `row_starts` / `row_tops` prefix tables make visible-window range
+//! lookups binary-search fast while the uniform `VirtualGridState` path
+//! keeps O(1) arithmetic without allocating a plan.
 
 use super::virtual_common::sanitized_item_extent_px;
 use crate::numeric::{finite_or, non_negative_or, usize_to_f32};

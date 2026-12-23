@@ -1,3 +1,11 @@
+//! Cupertino sliding segmented control with a sliding thumb.
+//!
+//! [`CupertinoSlidingSegmentedControl`] is the builder; the runtime state
+//! lives in [`CupertinoSlidingSegmentedControlState`]. This file owns the
+//! geometry helpers and the thumb/content spring simulations, the
+//! `observers` submodule handles pointer and keyboard input, and `paint`
+//! draws the thumb, separators, and segment content.
+
 use super::segmented_shared::{
     CupertinoSegmentLabels, CupertinoSegmentedChanged, apply_segment_focus_or_disabled,
     approximate_label_intrinsic_width, collect_segment_items, index_of_segment_value,
@@ -408,21 +416,22 @@ pub struct CupertinoSlidingSegmentedControlState {
     /// explicit-duration `animateTo`, which does not scale
     /// `Curves.ease` durations by remaining fraction; CUP-62).
     pub separator_opacities: Vec<TimedCurve>,
-    /// Momentary-mode dedup token (re-audit C-03, F-16/WP-26-10):
-    /// set when the release/finish observer emits a momentary tap,
-    /// so a click `ValueChange<Entity>` proposal paired with that
-    /// same press (delivered after the release by a synthetic
-    /// dispatcher) is swallowed instead of firing a second
-    /// `CupertinoSegmentedChanged`. Its lifetime is bound to the
-    /// press cycle (the WP-23-6 switch-arena pattern): cleared by
-    /// `PointerDragEnd` (an outside release commits there and no
-    /// click follows), by cancel, by the next press, when consumed
-    /// by the paired proposal, and by an idle step pass with no
-    /// press open — never by a held release alone in a way that
-    /// could eat a later keyboard/semantic activation (the
-    /// `Activate` observer does not consult it at all: a
-    /// `RadioButton` emits no automatic `Activate`, so every
-    /// `Activate` reaching the control is genuine).
+    /// Momentary-mode dedup token (re-audit C-03, F-16/WP-26-10).
+    ///
+    /// Set when the release/finish observer emits a momentary tap, so a
+    /// click `ValueChange<Entity>` proposal paired with that same press
+    /// (delivered after the release by a synthetic dispatcher) is swallowed
+    /// instead of firing a second `CupertinoSegmentedChanged`.
+    ///
+    /// Its lifetime is bound to the press cycle (the WP-23-6 switch-arena
+    /// pattern): cleared by `PointerDragEnd` (an outside release commits
+    /// there and no click follows), by cancel, by the next press, when
+    /// consumed by the paired proposal, and by an idle step pass with no
+    /// press open. It is never cleared by a held release alone in a way that
+    /// could eat a later keyboard/semantic activation: the `Activate`
+    /// observer does not consult it at all, and a `RadioButton` emits no
+    /// automatic `Activate`, so every `Activate` reaching the control is
+    /// genuine.
     pub momentary_press_emitted: bool,
 }
 
@@ -596,6 +605,8 @@ impl CupertinoSlidingSegmentedControlState {
         self.index_at_visual_x(x, rtl)
     }
 
+    /// Resolves an x position to the logical segment index under it, walking
+    /// the segments in visual order so RTL positions hit the mirrored slots.
     fn index_at_visual_x(&self, x: f32, rtl: bool) -> usize {
         let count = self.values.len();
         if count == 0 {

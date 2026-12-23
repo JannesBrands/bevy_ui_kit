@@ -72,10 +72,11 @@ impl Md3ProgressIndicator {
         }
     }
 
-    /// Sets the component-theme overrides (`ProgressIndicatorThemeData`,
-    /// WP-24-5) resolved under the widget colour overrides and over
-    /// `Md3Theme::progress_indicator_theme` (stamped onto the state
-    /// at spawn; explicit `with_*_color` values still win).
+    /// Sets the component-theme overrides.
+    ///
+    /// `ProgressIndicatorThemeData` (WP-24-5) resolves under the widget colour
+    /// overrides and over `Md3Theme::progress_indicator_theme` (stamped onto the
+    /// state at spawn; explicit `with_*_color` values still win).
     #[must_use]
     pub const fn theme_data(mut self, theme_data: Md3ProgressIndicatorThemeData) -> Self {
         self.theme_data = Some(theme_data);
@@ -169,9 +170,10 @@ impl Md3ProgressIndicator {
     /// Sets the circular diameter in device-independent pixels.
     ///
     /// The ring spawns with this as a minimum size (Flutter's loose
-    /// `constraints` minimum, 36 dp under the 2023 style and 40 dp
-    /// post-2023 by default), so a larger parent box does not stretch the
-    /// ring and a smaller one overflows like Flutter's minimum would.
+    /// `constraints` minimum, 36 dp under the 2023 style and 40 dp post-2023 by
+    /// default), so a larger parent box does not stretch the ring and a smaller
+    /// one overflows like Flutter's minimum would.
+    ///
     /// Non-positive or non-finite values clear the override back to the
     /// year-aware default.
     #[must_use]
@@ -194,11 +196,12 @@ impl Md3ProgressIndicator {
     ///
     /// Mirrors Flutter's `CircularProgressIndicator.padding` /
     /// `circularTrackPadding` (`progress_indicator.dart:1006-1011`): the
-    /// ring box keeps its (year-aware) diameter and the padding wraps
-    /// around it, so the painted footprint grows by twice the padding on
-    /// each axis. Without an override the padding is 4 dp post-2023 and
-    /// 0 dp under the 2023 style; an explicit `0` suppresses it.
-    /// Non-finite or negative values clear the override.
+    /// ring box keeps its (year-aware) diameter and the padding wraps around
+    /// it, so the painted footprint grows by twice the padding on each axis.
+    ///
+    /// Without an override the padding is 4 dp post-2023 and 0 dp under the
+    /// 2023 style; an explicit `0` suppresses it. Non-finite or negative
+    /// values clear the override.
     #[must_use]
     pub const fn with_circular_track_padding(mut self, padding_dp: f32) -> Self {
         self.state.circular_track_padding_dp = if padding_dp.is_finite() && padding_dp >= 0.0 {
@@ -220,9 +223,10 @@ impl Md3ProgressIndicator {
     /// Mirrors Flutter's `strokeAlign` (`progress_indicator.dart:941-949`):
     /// [`Md3ProgressStrokeAlign::Inside`] draws the stroke fully inside the
     /// ring path, [`Md3ProgressStrokeAlign::Center`] centred on it and
-    /// [`Md3ProgressStrokeAlign::Outside`] fully outside. Without an
-    /// override the 2023 style centres the stroke and the post-2023 style
-    /// aligns it inside.
+    /// [`Md3ProgressStrokeAlign::Outside`] fully outside.
+    ///
+    /// Without an override the 2023 style centres the stroke and the post-2023
+    /// style aligns it inside.
     #[must_use]
     pub const fn with_stroke_align(mut self, align: Md3ProgressStrokeAlign) -> Self {
         self.state.stroke_align = Some(align);
@@ -366,31 +370,37 @@ impl Md3ProgressIndicator {
 
     /// Spawns the progress indicator as a child of `parent`.
     ///
-    /// Constraints stay loose like Flutter's (`minWidth`/`minHeight`
-    /// instead of tight boxes): a flat linear indicator fills the parent
-    /// width with a minimum track height, and a circular ring keeps its
-    /// minimum diameter inside a larger parent. In RTL the linear fill and
-    /// stop dot mirror to the right edge. A flat linear indicator is a `100 % × 4 dp`
+    /// Constraints stay loose like Flutter's (`minWidth`/`minHeight` instead of
+    /// tight boxes): a flat linear indicator fills the parent width with a
+    /// minimum track height, and a circular ring keeps its minimum diameter
+    /// inside a larger parent. In RTL the linear fill and stop dot mirror to
+    /// the right edge.
+    ///
+    /// A flat linear indicator is a `100 % × 4 dp`
     /// [`SemanticToken::SecondaryContainer`] track with a
     /// [`SemanticToken::Primary`] fill child. A wavy linear indicator instead
     /// paints sampled sine dots ([`spawn_linear_wave_dots`]) on a transparent
     /// track tall enough for the wave, rescaled to the track's computed width
-    /// by the wave painter. A flat circular indicator is a ring box
-    /// (36 dp under the 2023 style, 40 dp plus twice the 4 dp circular
-    /// track padding post-2023) whose painted arc is a sequence of
-    /// `Md3ProgressArcTick` children at the stroke-align-aware centreline
-    /// radius: determinate rings follow the value (with a
-    /// `secondaryContainer` track behind the gap post-2023), indeterminate
-    /// rings run Flutter's `1333 ms` head/tail sweep plus the independent
-    /// `2222 ms` rotation. A wavy circular indicator paints scalloped dots
-    /// ([`spawn_circular_wave_dots`]) driven by the circular wave painter.
-    /// Explicit colour overrides
-    /// ([`Self::with_color`]/[`Self::with_track_color`]/
-    /// [`Self::with_stop_color`]) paint without a theme binding so the theme
-    /// sync cannot clobber them. Determinate indicators carry the
-    /// accessible progress-bar role and publish their value as a `0`–`100`
-    /// percentage range; indeterminate indicators carry the
-    /// loading-spinner role with no range, as Flutter does
+    /// by the wave painter.
+    ///
+    /// A flat circular indicator is a ring box (36 dp under the 2023 style,
+    /// 40 dp plus twice the 4 dp circular track padding post-2023) whose
+    /// painted arc is a sequence of `Md3ProgressArcTick` children at the
+    /// stroke-align-aware centreline radius.
+    ///
+    /// Determinate rings follow the value (with a `secondaryContainer` track
+    /// behind the gap post-2023); indeterminate rings run Flutter's `1333 ms`
+    /// head/tail sweep plus the independent `2222 ms` rotation. A wavy circular
+    /// indicator paints scalloped dots ([`spawn_circular_wave_dots`]) driven by
+    /// the circular wave painter.
+    ///
+    /// Explicit colour overrides ([`Self::with_color`]/
+    /// [`Self::with_track_color`]/[`Self::with_stop_color`]) paint without a
+    /// theme binding so the theme sync cannot clobber them.
+    ///
+    /// Determinate indicators carry the accessible progress-bar role and
+    /// publish their value as a `0`–`100` percentage range; indeterminate
+    /// indicators carry the loading-spinner role with no range, as Flutter does
     /// (`progress_indicator.dart:146-161`).
     #[must_use]
     #[allow(
@@ -703,10 +713,12 @@ impl Md3ProgressIndicator {
 /// Spawns the gapped track segment children of a flat linear indicator.
 ///
 /// Determinate indicators paint one segment after the value; indeterminate
-/// indicators paint the three segments flanking their bars (Flutter draws
-/// the track only outside the fills plus the ramped gap,
-/// `progress_indicator.dart:266-348`). The runtime fill painter owns the
-/// segment insets from spawn on (`linear_track_segment_insets`).
+/// indicators paint the three segments flanking their bars (Flutter draws the
+/// track only outside the fills plus the ramped gap,
+/// `progress_indicator.dart:266-348`).
+///
+/// The runtime fill painter owns the segment insets from spawn on
+/// (`linear_track_segment_insets`).
 #[allow(
     clippy::too_many_arguments,
     reason = "cohesive segment spawn mirroring the fill spawn recipe"
@@ -752,10 +764,11 @@ fn spawn_linear_track_segments(
 ///
 /// The dot hugs the trailing edge (right in LTR, left in RTL, mirroring
 /// Flutter's `drawStopIndicator` switch on `textDirection`,
-/// `progress_indicator.dart:243-246`): its centre sits one dot radius
-/// inside the edge (`Offset(size.width - maxRadius, maxRadius)`), so the
-/// track gap does not inset it — the gap only separates the fill from the
-/// track segment, never the stop dot from the edge.
+/// `progress_indicator.dart:243-246`): its centre sits one dot radius inside
+/// the edge (`Offset(size.width - maxRadius, maxRadius)`).
+///
+/// The track gap does not inset the dot: the gap only separates the fill from
+/// the track segment, never the stop dot from the edge.
 fn spawn_linear_end_stop(
     commands: &mut Commands,
     track: Entity,
@@ -854,9 +867,10 @@ fn spawn_circular_end_stop(
 /// indeterminate ring passes its current `initial_arc` so the first rendered
 /// frame already shows the moving (or, under Reduced Motion, the static
 /// reference) arc instead of spawning blank while the lazily registered
-/// animation has not run yet; that animation owns the ticks and their colour
-/// from then on, so they bind no theme token (a token would overwrite the
-/// four-colour cycle each frame).
+/// animation has not run yet.
+///
+/// That animation owns the ticks and their colour from then on, so they bind
+/// no theme token (a token would overwrite the four-colour cycle each frame).
 #[allow(
     clippy::too_many_arguments,
     reason = "arc tick spawn mirrors the ring geometry inputs"
@@ -958,12 +972,13 @@ fn spawn_circular_track_ticks(
 /// Approximates the indeterminate circular arc with `bevy_ui` border quarters.
 ///
 /// A rounded border exposes four quarter arcs. The communication sync system
-/// still writes this fallback for indeterminate rings (with the indicator's
-/// own stroke width), and `animate_indeterminate_rings_system` clears it
-/// again before layout so the tick-based head/tail animation is not doubled.
-/// Determinate rings paint one [`Md3ProgressArcTick`] per angular step
-/// instead, so their sweep follows the exact value rather than snapping to
-/// quarter turns.
+/// still writes this fallback for indeterminate rings (with the indicator's own
+/// stroke width), and `animate_indeterminate_rings_system` clears it again
+/// before layout so the tick-based head/tail animation is not doubled.
+///
+/// Determinate rings paint one [`Md3ProgressArcTick`] per angular step instead,
+/// so their sweep follows the exact value rather than snapping to quarter
+/// turns.
 pub(crate) const fn circular_arc_border_with_stroke(sweep_radians: f32, stroke_dp: f32) -> UiRect {
     let quarter = TAU / 4.0;
     let half = TAU / 2.0;

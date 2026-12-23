@@ -1,11 +1,14 @@
 //! Default `bevy_ui` layout and interaction backend.
 //!
-//! [`Md3BevyUiPlugin`] is the drop-in adapter for applications that use Bevy's built-in UI. It
-//! translates [`Md3LayoutSpec`](crate::core::layout::Md3LayoutSpec) into
-//! [`Node`](bevy::ui::Node) properties, mirrors [`ComputedNode`](bevy::ui::ComputedNode) sizes
-//! into [`Md3MeasuredSize`](crate::core::layout::Md3MeasuredSize), and bridges
-//! [`PickingInteraction`](bevy::picking::hover::PickingInteraction) into
-//! [`Md3InteractionState`](crate::core::interaction::Md3InteractionState).
+//! [`Md3BevyUiPlugin`] is the drop-in adapter for applications that
+//! use Bevy's built-in UI.
+//!
+//! It translates [`Md3LayoutSpec`](crate::core::layout::Md3LayoutSpec)
+//! into [`Node`](bevy::ui::Node) properties, mirrors
+//! [`ComputedNode`](bevy::ui::ComputedNode) sizes into
+//! [`Md3MeasuredSize`](crate::core::layout::Md3MeasuredSize), and
+//! bridges [`PickingInteraction`](bevy::picking::hover::PickingInteraction)
+//! into [`Md3InteractionState`](crate::core::interaction::Md3InteractionState).
 //!
 //! The plugin is headless-safe: it only registers ECS systems and never requires a renderer,
 //! window, or asset server.
@@ -15,22 +18,29 @@
 //! The layout apply below runs in `PostUpdate` *before*
 //! `UiSystems::Layout` and owns only the spec fields listed on
 //! `apply_bevy_ui_layout_system` (flex structure, gaps, padding
-//! basis, overflow, explicit extents). `Node::display` is never
-//! written by the apply: the visibility/runtime layer owns it, so a
-//! hidden dialog or sheet keeps `Display::None`. `padding` and
-//! `overflow` are spec-owned only while the node still holds the
-//! spec-applied value (or the spec field changed explicitly);
-//! runtime mutations of those fields survive unrelated spec updates.
+//! basis, overflow, explicit extents).
+//!
+//! `Node::display` is never written by the apply: the
+//! visibility/runtime layer owns it, so a hidden dialog or sheet
+//! keeps `Display::None`.
+//!
+//! `padding` and `overflow` are spec-owned only while the node
+//! still holds the spec-applied value (or the spec field changed
+//! explicitly); runtime mutations of those fields survive
+//! unrelated spec updates.
+//!
 //! The foundation's runtime sizing systems run *after* layout in
 //! `UiSystems::PostLayout` and own the runtime fields on entities
 //! carrying their markers (`FlexContainerNode`, `StackNode`,
 //! `GridNode`, `OverflowBarNode`, the sizing-box markers — see the
-//! ownership table in `bevy_ui_foundation::layout`). The apply
-//! preserves those runtime-owned fields on marker entities instead of
-//! resetting them (explicit `Px`/`Percent` spec values still win, and
-//! the runtime systems in turn never rewrite an explicit extent), so
-//! spec and runtime writes cannot overwrite each other within one
-//! layout pass.
+//! ownership table in `bevy_ui_foundation::layout`).
+//!
+//! The apply preserves those runtime-owned fields on marker
+//! entities instead of resetting them.
+//! Explicit `Px`/`Percent` spec values still win, and the runtime
+//! systems in turn never rewrite an explicit extent, so spec and
+//! runtime writes cannot overwrite each other within one layout
+//! pass.
 
 use bevy::app::{App, Plugin, PostUpdate, PreUpdate, Update};
 use bevy::ecs::resource::Resource;

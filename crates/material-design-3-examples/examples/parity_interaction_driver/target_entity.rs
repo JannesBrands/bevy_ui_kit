@@ -64,6 +64,12 @@ fn log_substring_choice(
     }
 }
 
+/// Resolves a scenario target spec to one entity.
+///
+/// String specs match text; object specs resolve `key`, `type`, `tooltip`
+/// and `within` selectors, and fall back to a text, label or icon needle.
+/// Laid-out candidates win over hidden ones, and ties are broken by the
+/// tiered choice described in `tier_choice`.
 pub(crate) fn resolve_entity(
     spec: &Value,
     texts: &Query<(Entity, &Text, &UiGlobalTransform, &ComputedNode)>,
@@ -647,6 +653,10 @@ fn icon_glyph(icon: &str) -> Option<String> {
     Some(glyph.to_string())
 }
 
+/// Resolves a target spec to a `TargetHit`.
+///
+/// Bare `x`/`y` specs resolve directly to a screen point; everything else
+/// goes through `resolve_entity` and reports the entity's centre and size.
 pub(crate) fn resolve_target(
     spec: &Value,
     window: Vec2,
@@ -701,6 +711,12 @@ pub(crate) fn resolve_target(
     })
 }
 
+/// Extracts an `(x, y)` point from a coordinate spec.
+///
+/// Object specs may name a `space` (or `units`): `fraction`, `normalized`,
+/// `normalised` and `relative` scale by the window, while `target_fraction`
+/// maps into a reference `(centre, size)` rect. Arrays and numeric strings
+/// fall back to their first two numbers.
 pub(crate) fn point_pair(
     spec: &Value,
     window: Vec2,

@@ -1,3 +1,4 @@
+//! Timed scalar and colour transitions, tween types, and timed configuration.
 use super::controller::AnimationBehavior;
 use super::curve::EasingCurve;
 use super::helpers::{SAME_TARGET_EPSILON, sanitize_duration};
@@ -24,10 +25,11 @@ fn timed_progress(elapsed_secs: f32, duration_secs: f32) -> f32 {
 /// Settled early-out: a completed transition whose elapsed time
 /// already equals its duration is left untouched (further steps are
 /// value-idempotent), so hosts ticking settled curves every frame
-/// pay one comparison instead of a recompute. The guard is phrased
-/// on `elapsed == duration` rather than `completed` alone so a
-/// hand-written `completed = true` with time remaining still takes
-/// the legacy path (and snaps `elapsed` up to the duration).
+/// pay one comparison instead of a recompute.
+///
+/// The guard is phrased on `elapsed == duration` rather than `completed`
+/// alone so a hand-written `completed = true` with time remaining still
+/// takes the legacy path (and snaps `elapsed` up to the duration).
 #[allow(
     clippy::float_cmp,
     reason = "exact elapsed==duration pinning is the documented legacy-path guard above"
@@ -57,16 +59,19 @@ fn timed_step_core(
     }
 }
 
-/// Muted advance core (WP-27-3/C-L16, ANIM-15): the wall clock keeps
-/// running while a Flutter ticker is muted (`TickerMode(enabled:
-/// false)`, `widgets/ticker_provider.dart:42-44` — "Animations driven
-/// by such tickers are not paused, they just don't call their
-/// callbacks. Time still elapses"), so elapsed time accrues exactly
-/// like a normal step but the `completed` flag is deliberately left
-/// untouched: the first enabled step after the mute pins completion
-/// and reports it (systems write the jumped-to value and fire their
-/// completion edge exactly once on that resume frame). A zero
-/// duration stays born-completed at its duration, as constructed.
+/// Muted advance core (WP-27-3/C-L16, ANIM-15).
+///
+/// The wall clock keeps running while a Flutter ticker is muted
+/// (`TickerMode(enabled: false)`, `widgets/ticker_provider.dart:42-44`:
+/// "Animations driven by such tickers are not paused, they just don't
+/// call their callbacks. Time still elapses"). Elapsed time therefore
+/// accrues exactly like a normal step, but the `completed` flag is
+/// deliberately left untouched.
+///
+/// The first enabled step after the mute pins completion and reports
+/// it: systems write the jumped-to value and fire their completion edge
+/// exactly once on that resume frame. A zero duration stays
+/// born-completed at its duration, as constructed.
 fn timed_accrue_core(
     elapsed_secs: &mut f32,
     duration_secs: f32,
@@ -109,15 +114,15 @@ pub struct TimedCurve {
     pub duration_secs: f32,
     /// Full (non-proportional) transition duration in seconds.
     ///
-    /// Proportional retargets never mutate this field — they always
-    /// recompute from it (Flutter's controller keeps the full
-    /// `duration` and derives the simulation duration from the
-    /// remaining fraction, `animation/animation_controller.dart:660-670`),
-    /// so repeated proportional retargets cannot compound-shrink
-    /// the duration. [`Self::set_target`] restarts at this duration;
-    /// hosts that configure a restart duration write this field
-    /// (not `duration_secs`, which a proportional leg may have
-    /// shortened).
+    /// Proportional retargets never mutate this field: they always recompute
+    /// from it (Flutter's controller keeps the full `duration` and derives the
+    /// simulation duration from the remaining fraction,
+    /// `animation/animation_controller.dart:660-670`), so repeated
+    /// proportional retargets cannot compound-shrink the duration.
+    ///
+    /// [`Self::set_target`] restarts at this duration; hosts that configure a
+    /// restart duration write this field (not `duration_secs`, which a
+    /// proportional leg may have shortened).
     pub full_duration_secs: f32,
     /// Easing applied to the linear progress.
     pub curve: EasingCurve,
@@ -185,13 +190,17 @@ impl TimedCurve {
     /// possibly shortened `duration_secs`, so repeated proportional
     /// retargets cannot compound-shrink) and `range` is
     /// `|to - from|` of the transition being interrupted.
+    ///
     /// [`Self::set_target`] (full restart) remains the implicit-widget
     /// behaviour; use this for controller-style retargets that should arrive
-    /// at the same speed. On a settled curve (`from == to`) there is no
-    /// range to scale by, so — like Flutter's infinite-range fraction
-    /// (`animation/animation_controller.dart:660-662`) — the run takes
-    /// the full duration instead of snapping to the target, unless the
-    /// full duration is zero or the target is the current value.
+    /// at the same speed.
+    ///
+    /// On a settled curve (`from == to`) there is no range to scale by, so —
+    /// like Flutter's infinite-range fraction
+    /// (`animation/animation_controller.dart:660-662`) — the run takes the
+    /// full duration instead of snapping to the target, unless the full
+    /// duration is zero or the target is the current value.
+    ///
     /// For repeated retargets against fixed bounds prefer
     /// [`crate::motion::AnimationControllerState`], which scales by
     /// `upper_bound - lower_bound` like Flutter's controller.
@@ -280,11 +289,12 @@ impl TimedCurve {
     /// Advances the transition by `dt_secs` under the given reduced-motion
     /// `style` and reports whether `value` changed.
     ///
-    /// [`ReducedMotionStyle::Snap`] with `reduced_motion` completes
-    /// immediately (identical to [`Self::step`]); with
-    /// [`ReducedMotionStyle::Scale`] and `reduced_motion` the effective
-    /// delta is multiplied by [`crate::motion::REDUCED_MOTION_DT_SCALE`]
-    /// (`20×`, so a 10 s transition ends after 500 ms of simulated time).
+    /// - [`ReducedMotionStyle::Snap`] with `reduced_motion` completes
+    ///   immediately (identical to [`Self::step`]).
+    /// - [`ReducedMotionStyle::Scale`] with `reduced_motion` multiplies the
+    ///   effective delta by [`crate::motion::REDUCED_MOTION_DT_SCALE`] (`20×`,
+    ///   so a 10 s transition ends after 500 ms of simulated time).
+    ///
     /// Without reduced motion the style has no effect.
     #[must_use]
     pub fn step_styled(
@@ -305,16 +315,18 @@ impl TimedCurve {
         self.value().total_cmp(&before) != Ordering::Equal
     }
 
-    /// Accrues muted elapsed time (WP-27-3/C-L16, ANIM-15): advances
-    /// [`Self::elapsed_secs`] by the styled delta exactly like
-    /// [`Self::step_styled`] but does not pin [`Self::completed`] and
-    /// reports nothing. The motion step systems call this while the
-    /// [`TickerModeNode`](crate::layout::TickerModeNode) gate is
-    /// disabled and suppress every write/event for that frame; the
-    /// value therefore stays at its last written state while hidden
-    /// and jumps to the wall-clock position (or completion) on the
-    /// first enabled step, mirroring a muted Flutter ticker
-    /// (`scheduler/ticker.dart`).
+    /// Accrues muted elapsed time (WP-27-3/C-L16, ANIM-15).
+    ///
+    /// Advances [`Self::elapsed_secs`] by the styled delta exactly like
+    /// [`Self::step_styled`], but does not pin [`Self::completed`] and reports
+    /// nothing.
+    ///
+    /// The motion step systems call this while the
+    /// [`TickerModeNode`](crate::layout::TickerModeNode) gate is disabled and
+    /// suppress every write/event for that frame. The value therefore stays at
+    /// its last written state while hidden and jumps to the wall-clock position
+    /// (or completion) on the first enabled step, mirroring a muted Flutter
+    /// ticker (`scheduler/ticker.dart`).
     pub fn accrue_muted(&mut self, dt_secs: f32, reduced_motion: bool, style: ReducedMotionStyle) {
         timed_accrue_core(
             &mut self.elapsed_secs,
@@ -393,9 +405,10 @@ impl TimedColor {
 
     /// Proportional retarget, mirroring [`TimedCurve::set_target_proportional`]:
     /// the new duration scales with the remaining per-channel distance
-    /// relative to the interrupted transition's range, always computed
-    /// from the immutable [`Self::full_duration_secs`] — never by
-    /// multiplying the current (possibly already shortened) duration,
+    /// relative to the interrupted transition's range.
+    ///
+    /// It is always computed from the immutable [`Self::full_duration_secs`] —
+    /// never by multiplying the current (possibly already shortened) duration,
     /// which compounded and shrank on every repeated retarget.
     pub fn set_target_proportional(&mut self, next: Color) {
         let full_duration_secs = self.full_duration_secs;
@@ -542,10 +555,12 @@ impl TimedColor {
 ///
 /// `on_end == false` suppresses that event for transitions started under
 /// this config; direct `set_timed_*` calls without a config keep the
-/// historical always-emit behaviour. With no config at all, states keep the
-/// spring behaviour existing callers (Material/Cupertino) rely on — Flutter
-/// requires `duration`, but inventing one would silently change spring-tuned
-/// fades, so the timed path is strictly opt-in per widget.
+/// historical always-emit behaviour.
+///
+/// With no config at all, states keep the spring behaviour existing callers
+/// (Material/Cupertino) rely on. Flutter requires `duration`, but inventing one
+/// would silently change spring-tuned fades, so the timed path is strictly
+/// opt-in per widget.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TimedConfig {
     /// Transition duration in seconds.
@@ -720,10 +735,11 @@ impl Tween {
     /// Returns the value at linear progress `t` (Flutter's `Tween.transform`).
     ///
     /// The endpoints are exact — `transform(0.0)` is `begin` and
-    /// `transform(1.0)` is `end`, matching Flutter's `Tween.transform`
-    /// guard (`animation/tween.dart:362-369`) — and a tween with
-    /// `begin == end` returns that value for every finite `t` instead of
-    /// `NaN` (which `(end - begin)` would produce for infinite endpoints).
+    /// `transform(1.0)` is `end`, matching Flutter's `Tween.transform` guard
+    /// (`animation/tween.dart:362-369`) — and a tween with `begin == end`
+    /// returns that value for every finite `t` instead of `NaN` (which
+    /// `(end - begin)` would produce for infinite endpoints).
+    ///
     /// Values outside `0.0..=1.0` still extrapolate, as in Flutter.
     #[must_use]
     #[allow(

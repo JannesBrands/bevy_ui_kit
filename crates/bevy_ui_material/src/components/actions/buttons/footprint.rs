@@ -10,12 +10,13 @@
 //! Bevy picking hit-tests only a node's border box, so the footprint
 //! cannot be reserved as [`Node::margin`] (the historical `action_node`
 //! trick): margin lives outside the pick rect and the 4 dp strips around
-//! a 40 dp surface stayed dead click area. The builders here therefore
-//! produce the *painted* node only; [`super::surface::spawn_action_parts`]
-//! wraps it in the foundation's outer tap-target node
-//! (`bevy_ui_foundation::tap_target_outer_node`), floored at the
-//! footprint inside the pickable border box with the painted surface
-//! centred in it.
+//! a 40 dp surface stayed dead click area.
+//!
+//! The builders here therefore produce the *painted* node only;
+//! [`super::surface::spawn_action_parts`] wraps it in the foundation's
+//! outer tap-target node (`bevy_ui_foundation::tap_target_outer_node`),
+//! floored at the footprint inside the pickable border box with the
+//! painted surface centred in it.
 
 #![allow(
     clippy::redundant_pub_crate,
@@ -60,8 +61,9 @@ pub(crate) fn action_node(height_dp: f32, min_width_dp: f32, padding: [f32; 4]) 
     }
 }
 
-/// Resolves the effective tap-target mode of one action spec: the
-/// per-widget override wins, otherwise the theme's
+/// Resolves the effective tap-target mode of one action spec.
+///
+/// The per-widget override wins, otherwise the theme's
 /// `materialTapTargetSize` applies, mirroring Flutter's resolution
 /// `widget tapTargetSize ?? theme.materialTapTargetSize`
 /// (`button_style_button.dart:445-447`, `icon_button.dart:1155`,
@@ -80,7 +82,8 @@ pub(crate) const fn resolve_tap_target_size(
     }
 }
 
-/// Returns the density-adjusted tap-target footprint a spawn reserves:
+/// Returns the density-adjusted tap-target footprint a spawn reserves.
+///
 /// `0` for shrink-wrap, otherwise the theme density's padded target
 /// (48 dp standard, 40 dp compact — Flutter's `kMinInteractiveDimension`
 /// plus the resolved density's `dy`, `button_style_button.dart:579-588`).
@@ -107,8 +110,10 @@ pub(crate) const fn footprint_dp_for_density(
 }
 
 /// Returns the tap-target footprint for widgets whose Flutter defaults
-/// pin `VisualDensity.standard`: `48 dp` while padded (the unadjusted
-/// `kMinInteractiveDimension`), `0` while shrink-wrapped, regardless of
+/// pin `VisualDensity.standard`.
+///
+/// That is `48 dp` while padded (the unadjusted
+/// `kMinInteractiveDimension`) and `0` while shrink-wrapped, regardless of
 /// the theme density. Icon buttons resolve `standard` in every M3
 /// default style (`icon_button.dart:1152,1294,1436,1573`), and FABs go
 /// through `RawMaterialButton`, whose own default is likewise
@@ -133,8 +138,10 @@ const BASELINE_MIN_WIDTH_DP: f32 = 64.0;
 /// the expressive tiers are `64x32 / 64x40 / 64x56 / 64x96 / 64x136`
 /// (`elevated_button_defaults_m3e.g.dart` › `minimumSize`); the 48 dp tap
 /// target is padded *outside* that painted surface (see the module docs),
-/// never painted. Minimum width keeps the gallery mirror instead: the
-/// baseline tier keeps `64 dp`, every expressive tier sizes down to the
+/// never painted.
+///
+/// Minimum width keeps the gallery mirror instead: the baseline tier keeps
+/// `64 dp`, every expressive tier sizes down to the
 /// [`MIN_ACTION_TARGET_DP`] (`48 dp`) floor (`actions.dart` ›
 /// `_ActionSize.minWidth`), which the deterministic capture audit confirmed
 /// (the old uniform `64 dp` made XS/S buttons `16 dp` too wide). The gallery
@@ -165,6 +172,8 @@ pub(super) fn common_button_extent(size: Md3ButtonSize, density: Md3VisualDensit
 /// `minWidth`/`minHeight` (`button_style_button.dart:580-584`).
 #[must_use]
 pub(crate) const fn painted_min_extent(node: &Node) -> (f32, f32) {
+    /// Resolves one axis: the minimum pixel value, else the explicit
+    /// pixel value, else `0`.
     const fn axis(minimum: Val, explicit: Val) -> f32 {
         match minimum {
             Val::Px(value) => value.max(0.0),
@@ -189,15 +198,19 @@ pub(crate) const fn tap_target_material(size: Md3TapTargetSize) -> Md3MaterialTa
 }
 
 /// Builds the runtime geometry binding of a common button from its
-/// spawn inputs (WP-27-1/MAT-12): the undensitised base minima and
-/// padding (post border-subtraction and RTL swap, pre vertical
-/// density delta — the binding re-applies the delta from the
-/// effective theme every frame), recorded with the spawn density and
-/// resolved tap policy as the sync baseline. The caller stamps it on
-/// the root after `spawn_action_parts` and fills `painted_entity`.
+/// spawn inputs (WP-27-1/MAT-12).
+///
+/// It records the undensitised base minima and padding (post
+/// border-subtraction and RTL swap, pre vertical density delta — the
+/// binding re-applies the delta from the effective theme every frame),
+/// with the spawn density and resolved tap policy as the sync baseline.
+/// The caller stamps it on the root after `spawn_action_parts` and fills
+/// `painted_entity`.
+///
 /// Fixed-size buttons also carry the binding (WP-30-1/B18): their tight
-/// `fixedSize` axes travel in [`Md3ThemeGeometryHints`](crate::Md3ThemeGeometryHints)
-/// and are re-clamped by the geometry sync against the current density.
+/// `fixedSize` axes travel in
+/// [`Md3ThemeGeometryHints`](crate::Md3ThemeGeometryHints) and are
+/// re-clamped by the geometry sync against the current density.
 #[must_use]
 pub(crate) fn common_button_geometry_binding(
     spec: &super::common::CommonButton,

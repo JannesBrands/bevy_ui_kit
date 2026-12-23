@@ -47,7 +47,7 @@ pub(crate) const CIRCULAR_WAVE_DOT_COUNT: usize = 24;
 /// mirroring the gallery reference ring.
 pub(super) const CIRCULAR_WAVE_LOBES: f32 = 5.0;
 
-/// Nominal track width in `dp` sampled by a wavy linear [`Md3ProgressIndicator::spawn`].
+/// Nominal track width in `dp` sampled by a wavy linear `Md3ProgressIndicator::spawn`.
 ///
 /// A spawned linear track is `100 %` wide, so its pixel width is only known
 /// after layout. Dots are sampled at this gallery reference width (180 dp,
@@ -67,12 +67,14 @@ pub const LOADING_ARC_SWEEP_DEGREES: f32 = 298.0;
 /// Returns the static `(start, sweep)` a loading orb paints.
 ///
 /// Clockwise from the top (the tick convention of
-/// [`circular_arc_tick_visible_arc`]), Flutter's frozen specimen leaves the
+/// `circular_arc_tick_visible_arc`), Flutter's frozen specimen leaves the
 /// `62°` gap centred on the bottom edge: the `298°` arc runs from `211°`
 /// through the top to `149°` (`_kLoadingGapRotation`,
-/// `communication.dart:22-26`, applied at `:1141-1144`). Unlike the former
-/// border ring — whose rounded corners bled into the open quarter and tapered
-/// the arc ends — tick visibility reproduces that footprint exactly.
+/// `communication.dart:22-26`, applied at `:1141-1144`).
+///
+/// Unlike the former border ring, whose rounded corners bled into the open
+/// quarter and tapered the arc ends, tick visibility reproduces that footprint
+/// exactly.
 pub(crate) fn loading_arc_window() -> (f32, f32) {
     let sweep = TAU * (LOADING_ARC_SWEEP_DEGREES / 360.0);
     let gap = TAU - sweep;
@@ -81,11 +83,12 @@ pub(crate) fn loading_arc_window() -> (f32, f32) {
 
 /// Returns the outline-radius factor of one loading shape at `angle`.
 ///
-/// `angle` is radians clockwise from the orb's top (the tick convention).
-/// The factors normalize each shape's shader edge distance
-/// (`md_shape_morph.wgsl`) onto the circle radius: the cookie's six soft
-/// lobes (scallop edge `0.68 + 0.045·cos(6θ)`, for
-/// [`MorphShapeId::Cookie6Sided`]) and the clover's four lobes (edge
+/// `angle` is radians clockwise from the orb's top (the tick convention). The
+/// factors normalize each shape's shader edge distance (`md_shape_morph.wgsl`)
+/// onto the circle radius.
+///
+/// The cookie has six soft lobes (scallop edge `0.68 + 0.045·cos(6θ)`, for
+/// [`MorphShapeId::Cookie6Sided`]) and the clover four lobes (edge
 /// `0.46 + 0.26·|cos(2θ)|`, lobes on the axes). Every other shape paints the
 /// plain circle; the loading cycle only uses the three shapes above.
 #[must_use]
@@ -131,10 +134,12 @@ pub fn loading_eased_progress(morph: &Md3ShapeMorphState) -> f32 {
 /// This is the same [`EasingToken::Standard`] sampling
 /// [`loading_eased_progress`] applies to the fallback, so the GPU shader and
 /// the `bevy_ui` fallback morph in lockstep instead of the shader running
-/// linearly. The uniform writer lives in `crate::effects::shape_morph`
+/// linearly.
+///
+/// The uniform writer lives in `crate::effects::shape_morph`
 /// (`update_md3_shape_morph_materials_system` writes the raw
-/// `morph.progress` today); this helper is the single sampling point
-/// that writer should consume.
+/// `morph.progress` today); this helper is the single sampling point that
+/// writer should consume.
 #[must_use]
 pub fn loading_shader_progress(morph: &Md3ShapeMorphState) -> f32 {
     loading_eased_progress(morph)
@@ -145,12 +150,15 @@ pub fn loading_shader_progress(morph: &Md3ShapeMorphState) -> f32 {
 ///
 /// Retained for the plugin orb writer in `mod.rs`
 /// (`advance_loading_orb_nodes_system`), which still mirrors the morph onto
-/// the orb container's corner radius/rotation. The painted outline itself is
-/// owned by the tick painter below ([`loading_morph_centreline_radius`]):
-/// the former corner-radius-only morph left a plain `bevy_ui` border ring
-/// whose open bottom quarter bled shut at `14 dp` and widened as the radius
-/// shrank — a squashing ring, not the morphing outline Flutter paints. A
-/// scale pulse would still read as squashing, so scale stays neutral.
+/// the orb container's corner radius/rotation.
+///
+/// The painted outline itself is owned by the tick painter below
+/// ([`loading_morph_centreline_radius`]): the former corner-radius-only morph
+/// left a plain `bevy_ui` border ring whose open bottom quarter bled shut at
+/// `14 dp` and widened as the radius shrank, a squashing ring rather than the
+/// morphing outline Flutter paints.
+///
+/// A scale pulse would still read as squashing, so scale stays neutral.
 pub(crate) fn loading_morph_visual(morph: &Md3ShapeMorphState) -> (f32, f32, f32) {
     let eased = loading_eased_progress(morph);
     let radius = lerp(
@@ -198,14 +206,16 @@ pub(super) fn loading_curve_point(
 /// chord direction between the curve points at the neighbouring half-step
 /// angles (`index ± 0.5`), and the width is that chord length plus
 /// [`LOADING_ARC_TICK_OVERLAP_DP`], floored at [`LOADING_ARC_TICK_WIDTH_DP`].
-/// Aligning each tick to the curve tangent (instead of the circle tangent)
-/// is what keeps steep morph slopes — e.g. the `Clover4Leaf` radius dropping
-/// from 12.6 dp to 8.05 dp over 45° — from tearing into jagged,
-/// stair-stepped dashes: consecutive ticks now form a smooth, continuous,
-/// gapless stroke along the curve for Circle, `Cookie6Sided`, and `Clover4Leaf`.
-/// Under Reduced Motion the curve is the plain circle, the tangent reduces
-/// to the tick angle, and the chord-plus-overlap is below the width floor,
-/// so the geometry is exactly the former circle placement.
+///
+/// Aligning each tick to the curve tangent (instead of the circle tangent) is
+/// what keeps steep morph slopes from tearing into jagged, stair-stepped
+/// dashes: for example the `Clover4Leaf` radius drops from 12.6 dp to 8.05 dp
+/// over 45°. Consecutive ticks now form a smooth, continuous, gapless stroke
+/// along the curve for Circle, `Cookie6Sided`, and `Clover4Leaf`.
+///
+/// Under Reduced Motion the curve is the plain circle, the tangent reduces to
+/// the tick angle, and the chord-plus-overlap is below the width floor, so the
+/// geometry is exactly the former circle placement.
 pub(super) fn loading_tick_geometry(
     morph: Option<&Md3ShapeMorphState>,
     reduced_motion: bool,

@@ -6,14 +6,17 @@
 //!
 //! The pattern copies `text_inputs/form_field.rs`
 //! (`Md3TextFormField`): a thin builder plus a `Changed`-gated sync
-//! system. The validator receives the selected entry's committed
-//! *value* (empty string when nothing is selected — Flutter passes
-//! `null`), `force_error_text` always wins, and a newly appearing
-//! error is announced assertively. For the menu the error lands on
-//! the inner text field's decoration state (border/label, exactly
-//! like the builder's own `error_text` spawn path); for the button
-//! it lands on the trigger's underline colour and accessibility
-//! error hint.
+//! system.
+//!
+//! The validator receives the selected entry's committed *value*
+//! (empty string when nothing is selected — Flutter passes `null`),
+//! `force_error_text` always wins, and a newly appearing error is
+//! announced assertively.
+//!
+//! For the menu the error lands on the inner text field's decoration
+//! state (border/label, exactly like the builder's own `error_text`
+//! spawn path); for the button it lands on the trigger's underline
+//! colour and accessibility error hint.
 
 #![allow(
     clippy::redundant_pub_crate,

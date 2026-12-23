@@ -1,15 +1,16 @@
 //! Dropdown menu field, state, and synchronization.
 //!
-//! WP-18/F-04 boundary: this surface deliberately does *not*
-//! adopt upstream `ListBox`. Its popup is an `Md3Menu` on
-//! upstream `MenuPopup`/`MenuItem` (see `menu.rs`), whose items are
-//! actions — they may carry leading icons, disabled states and
-//! submenus — not selectable listbox rows. `ListBox` adoption
-//! applies to the autocomplete's bounded selection popup instead
-//! (`text_inputs/listbox_bridge.rs`); long/virtualised lists keep
-//! the foundation `VirtualListView`. A future selection-only menu
-//! kind with a bounded item count (<~100 materialised rows) could
-//! revisit this, but the generic menu cannot.
+//! WP-18/F-04 boundary: this surface deliberately does *not* adopt
+//! upstream `ListBox`. Its popup is an `Md3Menu` on upstream
+//! `MenuPopup`/`MenuItem` (see `menu.rs`), whose items are actions,
+//! not selectable listbox rows: they may carry leading icons,
+//! disabled states and submenus.
+//!
+//! `ListBox` adoption applies to the autocomplete's bounded selection
+//! popup instead (`text_inputs/listbox_bridge.rs`); long/virtualised
+//! lists keep the foundation `VirtualListView`. A future
+//! selection-only menu kind with a bounded item count (<~100
+//! materialised rows) could revisit this, but the generic menu cannot.
 
 #![allow(
     clippy::redundant_pub_crate,
@@ -136,8 +137,8 @@ pub struct Md3DropdownMenuState {
     /// Host-supplied focus-node entity (WP-27-1/MAT-18; Flutter
     /// `focusNode`, `dropdown_menu.dart:502`), or `None` when the
     /// inner field carries the tab stop itself. See
-    /// [`Self::focus_node`] on the builder for the registration
-    /// contract.
+    /// [`Md3DropdownMenu::focus_node`] on the builder for the
+    /// registration contract.
     pub focus_node: Option<Entity>,
     /// Indices of `items` currently shown in the menu (filter state).
     pub(super) filtered_indices: Vec<usize>,
@@ -374,13 +375,16 @@ impl Md3DropdownMenu {
     }
 
     /// Sets the search callback used when search is enabled
-    /// (md-inputs WP-8/T08): receives the field text and the full item
-    /// labels and returns the index (into that full list) of the entry
-    /// to highlight, or `None` for no match — Flutter's
-    /// `SearchCallback` (`dropdown_menu.dart:43-49,603-629`), whose
-    /// default is the first case-insensitive contains match
-    /// (`:888-899`). Out-of-range indices clear the highlight. The
-    /// menu list itself is never narrowed by search.
+    /// (md-inputs WP-8/T08).
+    ///
+    /// It receives the field text and the full item labels and returns
+    /// the index (into that full list) of the entry to highlight, or
+    /// `None` for no match. This is Flutter's `SearchCallback`
+    /// (`dropdown_menu.dart:43-49,603-629`), whose default is the
+    /// first case-insensitive contains match (`:888-899`).
+    ///
+    /// Out-of-range indices clear the highlight. The menu list itself
+    /// is never narrowed by search.
     #[must_use]
     pub const fn search_callback(mut self, callback: fn(&str, &[String]) -> Option<usize>) -> Self {
         self.search_callback = Some(callback);
@@ -449,13 +453,16 @@ impl Md3DropdownMenu {
     }
 
     /// Binds a host-owned focus-node entity (WP-27-1/MAT-18; Flutter
-    /// `focusNode`, `dropdown_menu.dart:502`): the pre-spawned entity
-    /// receives the marker, the `TabIndex(0)` tab stop, and the
-    /// focus ring instead of the inner text field (a disabled menu
-    /// registers the marker only), and focus landing on it (tab or
-    /// programmatic `InputFocus.set`) hands off to the editable
-    /// field in the frame sync. The entity is carried on the state
-    /// as [`Md3DropdownMenuState::focus_node`].
+    /// `focusNode`, `dropdown_menu.dart:502`).
+    ///
+    /// The pre-spawned entity receives the marker, the `TabIndex(0)` tab
+    /// stop, and the focus ring instead of the inner text field (a
+    /// disabled menu registers the marker only). Focus landing on it (tab
+    /// or programmatic `InputFocus.set`) hands off to the editable field
+    /// in the frame sync.
+    ///
+    /// The entity is carried on the state as
+    /// [`Md3DropdownMenuState::focus_node`].
     #[must_use]
     pub const fn focus_node(mut self, entity: Entity) -> Self {
         self.focus_node = Some(entity);

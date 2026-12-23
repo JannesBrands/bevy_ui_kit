@@ -52,9 +52,11 @@ use bevy_ui_foundation::{
 /// scrolled-under fill in every state, while a theme
 /// `AppBarThemeData.backgroundColor` state property is resolved against
 /// [`WidgetState.scrolledUnder`](bevy_ui_foundation::WidgetState) on every
-/// scrolled flip (`app_bar.dart:534-535,916-953`): the state-insert observer
-/// and the sliver-link adapter consult this marker instead of deriving the
-/// fill from [`Md3AppBarState::fill_token`] alone.
+/// scrolled flip (`app_bar.dart:534-535,916-953`).
+///
+/// The state-insert observer and the sliver-link adapter consult this
+/// marker instead of deriving the fill from
+/// [`Md3AppBarState::fill_token`] alone.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(
     clippy::redundant_pub_crate,
@@ -109,19 +111,21 @@ pub struct Md3AppBarTitle;
 /// `fraction` is `0.0` fully expanded and `1.0` fully collapsed to
 /// [`Md3AppBarVariant::collapsed_height_dp`]; hosts derive it from their
 /// scroll offset (`offset / (expanded - collapsed)`) since Bevy has no
-/// sliver contract. Inserting or mutating this component interpolates
-/// the root height, swaps the title token at the halfway point, and
-/// scales the expanded-title bottom padding. Without it the bar keeps
-/// its static spawned height.
+/// sliver contract.
 ///
-/// Scroll-coupled bars (WP-11) drive this component from the
-/// foundation collapse link instead (see [`Md3AppBar::sliver_link`]);
-/// negative fractions stretch the bar past its expanded height (the
-/// sync clamps them to `-1.0` and the height formula extrapolates
-/// linearly, while the title token/padding stay at their expanded
-/// values). Fractions above `1.0` (WP-21-2, NAV-03) scroll an
-/// unpinned bar off: the sync extends them until the toolbar
-/// portion reaches `0.0`.
+/// Inserting or mutating this component interpolates the root height,
+/// swaps the title token at the halfway point, and scales the
+/// expanded-title bottom padding. Without it the bar keeps its static
+/// spawned height.
+///
+/// Scroll-coupled bars (WP-11) drive this component from the foundation
+/// collapse link instead (see [`Md3AppBar::sliver_link`]); negative
+/// fractions stretch the bar past its expanded height (the sync clamps
+/// them to `-1.0` and the height formula extrapolates linearly, while the
+/// title token/padding stay at their expanded values).
+///
+/// Fractions above `1.0` (WP-21-2, NAV-03) scroll an unpinned bar off:
+/// the sync extends them until the toolbar portion reaches `0.0`.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Md3AppBarCollapse {
     /// Collapse fraction (clamped by the sync; negative values are
@@ -320,9 +324,11 @@ impl<A: Bundle> Md3AppBar<A> {
     /// [`Md3AppBarLeadingContext`](super::auto_leading::Md3AppBarLeadingContext)
     /// is stamped on an ancestor (the scaffold); the button follows
     /// Flutter's priority — drawer over dismissal
-    /// (`material/app_bar.dart:1008-1015`). Bars with an explicit
-    /// [`Self::leading`] are never implied, and `false` opts out
-    /// entirely, leaving the title to stretch to the start.
+    /// (`material/app_bar.dart:1008-1015`).
+    ///
+    /// Bars with an explicit [`Self::leading`] are never implied, and
+    /// `false` opts out entirely, leaving the title to stretch to the
+    /// start.
     #[must_use]
     pub const fn automatically_imply_leading(mut self, imply: bool) -> Self {
         self.automatically_imply_leading = imply;
@@ -384,10 +390,11 @@ impl<A: Bundle> Md3AppBar<A> {
     /// Wins over [`Self::theme_data`]'s elevation slots; stored as a
     /// [`ThemeElevation`] binding on the bar root, so a non-zero
     /// resting height paints the elevation shadow (subject to
-    /// [`Self::shadow_color`]). Unset, the bar keeps the tonal M3
-    /// default: level 0 in both states with the `surface` →
-    /// `surfaceContainer` scrolled-under fill swap — Flutter's
-    /// implicit 3 dp scrolled-under rung (`app_bar.dart:2524`)
+    /// [`Self::shadow_color`]).
+    ///
+    /// Unset, the bar keeps the tonal M3 default: level 0 in both states
+    /// with the `surface` → `surfaceContainer` scrolled-under fill swap.
+    /// Flutter's implicit 3 dp scrolled-under rung (`app_bar.dart:2524`)
     /// stays tonal instead of painting a shadow.
     #[must_use]
     pub const fn elevation(mut self, elevation: ElevationLevel) -> Self {
@@ -517,8 +524,9 @@ impl<A: Bundle> Md3AppBar<A> {
     ///
     /// Painting follows Flutter's `AppBar` transform
     /// `Interval(0.25, 1.0, fastOutSlowIn)` (`app_bar.dart:984-989`):
-    /// values at or below `0.25` paint fully transparent. With a
-    /// [`Self::sliver_link`] the scroll-computed Flutter delegate
+    /// values at or below `0.25` paint fully transparent.
+    ///
+    /// With a [`Self::sliver_link`] the scroll-computed Flutter delegate
     /// opacity (`app_bar.dart:1371-1372`) replaces this static value
     /// every frame. Out-of-range values clamp to `0.0..=1.0`;
     /// non-finite values fall back to `1.0`.
@@ -597,15 +605,17 @@ impl<A: Bundle> Md3AppBar<A> {
     /// behind the toolbar row like Flutter's `Stack`), stamped
     /// `PositionType::Absolute` with zero insets, `Overflow::clip`,
     /// and `Pickable::IGNORE` — the host owns its subtree and its
-    /// content sizing inside the full bar extent. Combined with
-    /// [`Self::sliver_link`], the collapse-link adapter owns the
-    /// entity's alpha (the existing endpoint swap at the `0.5`
-    /// collapse threshold); a `flexible_space` supplied through
-    /// [`Md3SliverLinkOptions::flexible_space`](super::sliver_link::Md3SliverLinkOptions::flexible_space)
-    /// takes precedence over this slot for the link. Flutter's
-    /// `FlexibleSpaceBar` collapse/stretch modes (parallax/pin/
-    /// zoom/blur) are not modelled — see the sliver-link module
-    /// Restlücke.
+    /// content sizing inside the full bar extent.
+    ///
+    /// Combined with [`Self::sliver_link`], the collapse-link adapter
+    /// owns the entity's alpha (the existing endpoint swap at the `0.5`
+    /// collapse threshold); a `flexible_space` on
+    /// [`Md3SliverLinkOptions`] takes precedence over this slot for
+    /// the link.
+    ///
+    /// Flutter's `FlexibleSpaceBar` collapse/stretch modes
+    /// (parallax/pin/zoom/blur) are not modelled — see the sliver-link
+    /// module Restlücke.
     #[must_use]
     pub const fn flexible_space(mut self, entity: Entity) -> Self {
         self.flexible_space = Some(entity);
@@ -687,17 +697,20 @@ impl<A: Bundle> Md3AppBar<A> {
     /// from the entity's `ScrollPosition` (`pinned`/`floating`/
     /// `snap`/`stretch` per [`Md3SliverLinkOptions`]) and the MD3
     /// adapter maps it onto [`Md3AppBarCollapse`] plus the
-    /// scrolled-under fill — the Bevy stand-in for a
-    /// `SliverAppBar` (`material/app_bar.dart:1567-1613`) without a
-    /// sliver protocol. Bars without a link keep the static spawned
-    /// height (host-driven fraction unchanged).
+    /// scrolled-under fill.
+    ///
+    /// This is the Bevy stand-in for a `SliverAppBar`
+    /// (`material/app_bar.dart:1567-1613`) without a sliver protocol.
+    /// Bars without a link keep the static spawned height (host-driven
+    /// fraction unchanged).
     ///
     /// Heights come from the variant ([`Md3AppBarVariant::height_dp`]
     /// expanded, [`Md3AppBarVariant::collapsed_height_dp`] collapsed
     /// = [`Md3AppBarVariant::toolbar_height_dp`], md-nav WP-21-2)
-    /// unless `options` overrides them; a small bar's collapsed
-    /// height follows an explicitly configured toolbar height like
-    /// Flutter's `collapsedHeight ?? toolbarHeight`
+    /// unless `options` overrides them.
+    ///
+    /// A small bar's collapsed height follows an explicitly configured
+    /// toolbar height like Flutter's `collapsedHeight ?? toolbarHeight`
     /// (`material/app_bar.dart:2093`), while the flexible variants
     /// keep their 64 dp config collapsed height.
     ///
@@ -708,6 +721,7 @@ impl<A: Bundle> Md3AppBar<A> {
     /// "`collapsedHeight` has to be larger than or equal to
     /// `toolbarHeight`", `material/app_bar.dart:1612-1613`) or when
     /// `snap` is set without `floating` (`material/app_bar.dart:1609`).
+    ///
     /// Call [`Self::toolbar_height_dp`]/[`Self::theme_data`] before
     /// this method so the assert sees the final toolbar height.
     #[must_use]

@@ -216,11 +216,14 @@ pub(super) fn spawn_stop_dot(
     entity
 }
 
-/// Syncs every slider's track segments and 2024 stop indicators each
-/// frame: paints the gapped active/inactive track segments (`MAT-01`),
-/// keeps both range stop dots bound to their own thumbs (`MAT-02`), and
-/// reacts to interaction-state gap reduction. Runs after the advance
-/// system so discrete tap animations and live repaints win the frame.
+/// Syncs every slider's track segments and 2024 stop indicators each frame.
+///
+/// Paints the gapped active/inactive track segments (`MAT-01`), keeps both
+/// range stop dots bound to their own thumbs (`MAT-02`), and reacts to
+/// interaction-state gap reduction.
+///
+/// Runs after the advance system so discrete tap animations and live repaints
+/// win the frame.
 pub(crate) fn sync_slider_track_geometry_system(
     theme: Option<Res<Md3Theme>>,
     sliders: Query<(
@@ -302,6 +305,13 @@ pub(crate) fn sync_slider_track_geometry_system(
     }
 }
 
+/// Positions one track segment node from its normalised `(start, span)`, or
+/// hides the node when the segment does not paint.
+///
+/// Vertical sliders drive `bottom`/`height` and horizontal sliders
+/// `left`/`width`; `rtl` mirrors the start through `display_span_start`.
+/// Values are only written when they change, so an idle frame does not
+/// re-dirty layout.
 fn paint_segment(node: &mut Mut<'_, Node>, vertical: bool, rtl: bool, segment: Option<(f32, f32)>) {
     // Compare through the shared dereference first: a mutable
     // dereference marks `Node` changed even for a same-value store,

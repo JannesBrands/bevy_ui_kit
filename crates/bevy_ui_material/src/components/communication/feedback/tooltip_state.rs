@@ -16,10 +16,12 @@ use bevy_ui_foundation::numeric::{fraction_or, positive_or};
 /// _defaultWaitDuration` with `_defaultWaitDuration = Duration.zero`
 /// (`material/tooltip.dart:394,550`), and `package:material_ui` 1.12.0 does
 /// the same (`lib/src/tooltip.dart:431,627`), mapping it onto
-/// `RawTooltip.hoverDelay`. A host that wants the 500 ms dwell the gallery's
-/// communication demo passes explicitly (`waitDuration: _wait`, 500 ms)
-/// opts in with `Md3Tooltip::with_hover_delay`; action tooltips on icon
-/// buttons and FABs already pass `0.0` explicitly and are unaffected.
+/// `RawTooltip.hoverDelay`.
+///
+/// A host that wants the 500 ms dwell the gallery's communication demo
+/// passes explicitly (`waitDuration: _wait`, 500 ms) opts in with
+/// `Md3Tooltip::with_hover_delay`; action tooltips on icon buttons and FABs
+/// already pass `0.0` explicitly and are unaffected.
 pub const DEFAULT_TOOLTIP_HOVER_DELAY_SECS: f32 = 0.0;
 
 /// Default long-press delay before a tooltip appears, in seconds.
@@ -80,7 +82,9 @@ pub const TOOLTIP_VIEWPORT_MARGIN_DP: f32 = 10.0;
 /// Flutter derives the profile from `TargetPlatform`
 /// (`material/tooltip.dart:426-448`: desktop `24 dp`/`8 dp`/`12 sp`, mobile
 /// `32 dp`/`16 dp`/`14 sp`); Bevy exposes no platform source, so resolution
-/// is `explicit > theme_hint > desktop`. The theme hint is
+/// is `explicit > theme_hint > desktop`.
+///
+/// The theme hint is
 /// [`Md3Theme::preferred_touch_profile`](crate::foundations::theme::Md3Theme::preferred_touch_profile).
 #[must_use]
 pub const fn resolve_touch_profile(explicit: Option<bool>, theme_hint: Option<bool>) -> bool {
@@ -255,9 +259,10 @@ pub struct Md3TooltipState {
     /// `Some(true)` selects the touch profile (Flutter's mobile branch:
     /// `32 dp` minimum height, `16 dp` horizontal padding, `14 sp` font,
     /// `material/tooltip.dart:426-448`); `Some(false)` selects the desktop
-    /// defaults (`24 dp` / `8 dp` / `12 sp`) even on a touch host. Resolve
-    /// the effective profile with [`Self::effective_touch_profile`]; the
-    /// crate never sniffs the host OS itself.
+    /// defaults (`24 dp` / `8 dp` / `12 sp`) even on a touch host.
+    ///
+    /// Resolve the effective profile with [`Self::effective_touch_profile`];
+    /// the crate never sniffs the host OS itself.
     pub touch_profile: Option<bool>,
     /// Whether showing the tooltip through a tap or long press requests
     /// platform feedback (Flutter's `enableFeedback`, default `true`:
@@ -266,8 +271,9 @@ pub struct Md3TooltipState {
     /// When `true`, the communication runtime emits
     /// [`Md3TooltipFeedbackRequested`](super::tooltip::Md3TooltipFeedbackRequested)
     /// on the hidden-to-visible tap/long-press transition and hosts map it
-    /// to their platform sound/haptics (Bevy has no feedback engine);
-    /// hover shows never request feedback, matching Flutter's
+    /// to their platform sound/haptics (Bevy has no feedback engine).
+    ///
+    /// Hover shows never request feedback, matching Flutter's
     /// `Feedback.forTap`/`forLongPress` call sites
     /// (`widgets/raw_tooltip.dart:736-760`).
     pub enable_feedback: bool,
@@ -282,10 +288,11 @@ pub struct Md3TooltipState {
     /// tooltip container (default `EdgeInsets.zero`,
     /// `material/tooltip.dart:179-194,391`); this crate collapses it to a
     /// uniform `dp` value (like [`Self::padding_dp`]'s horizontal-only
-    /// override). `0.0` (the default) keeps Flutter's
-    /// `positionDependentBox` viewport margin of
-    /// [`TOOLTIP_VIEWPORT_MARGIN_DP`]; a positive value replaces it through
-    /// [`Self::effective_flip_margin_dp`].
+    /// override).
+    ///
+    /// `0.0` (the default) keeps Flutter's `positionDependentBox` viewport
+    /// margin of [`TOOLTIP_VIEWPORT_MARGIN_DP`]; a positive value replaces it
+    /// through [`Self::effective_flip_margin_dp`].
     pub margin_dp: f32,
     /// Minimum width constraint in `dp` for the spawned surface
     /// (Flutter's `Tooltip.constraints` minimum width,
@@ -523,13 +530,15 @@ impl Md3TooltipState {
     /// The raw controller value ([`Self::fade_progress`]) moves linearly over
     /// [`TOOLTIP_ENTER_FADE_SECS`] on entry and [`TOOLTIP_EXIT_FADE_SECS`] on
     /// exit (Flutter's `150 ms`/`75 ms` `_kDefaultAnimationStyle`), and the
-    /// painted opacity is `fastOutSlowIn(raw)` in both directions — the same
-    /// `CurvedAnimation` Flutter applies while the controller reverses, so a
-    /// mid-fade reversal stays continuous. A pending `exitDuration` delay
-    /// holds the current opacity before the fade-out starts, mirroring
-    /// Flutter's `_mouseExitTimer`. Reduced Motion jumps straight to the end
-    /// state, matching Flutter's `AccessibilityFeatures.disableAnimations`
-    /// handling.
+    /// painted opacity is `fastOutSlowIn(raw)` in both directions.
+    ///
+    /// That is the same `CurvedAnimation` Flutter applies while the controller
+    /// reverses, so a mid-fade reversal stays continuous.
+    ///
+    /// A pending `exitDuration` delay holds the current opacity before the
+    /// fade-out starts, mirroring Flutter's `_mouseExitTimer`. Reduced Motion
+    /// jumps straight to the end state, matching Flutter's
+    /// `AccessibilityFeatures.disableAnimations` handling.
     pub fn advance_fade(&mut self, delta_secs: f32, reduced_motion: bool) {
         let mut remaining = delta_secs;
         if self.exit_pending_secs > 0.0 && !self.visible {
@@ -613,14 +622,17 @@ impl Md3TooltipState {
     /// Advances the hover timer and returns the new visibility.
     ///
     /// The tooltip becomes visible once the accumulated hover time reaches
-    /// [`Self::hover_delay_secs`]. A zero delay shows it immediately. Once
-    /// visible it stays visible for as long as the pointer hovers: Flutter's
-    /// mouse path schedules no auto-hide (`_handleMouseEnter` in
+    /// [`Self::hover_delay_secs`]. A zero delay shows it immediately.
+    ///
+    /// Once visible it stays visible for as long as the pointer hovers:
+    /// Flutter's mouse path schedules no auto-hide (`_handleMouseEnter` in
     /// `widgets/raw_tooltip.dart:778-800` only schedules the show; the hide
-    /// comes from `_handleMouseExit`). [`Self::show_duration_secs`] is the
-    /// *touch* delay and never dismisses a hovered tooltip. A hover that was
-    /// dismissed by tap-to-dismiss or displaced by another tooltip stays
-    /// hidden until the pointer leaves and enters again.
+    /// comes from `_handleMouseExit`).
+    ///
+    /// [`Self::show_duration_secs`] is the *touch* delay and never dismisses
+    /// a hovered tooltip. A hover that was dismissed by tap-to-dismiss or
+    /// displaced by another tooltip stays hidden until the pointer leaves and
+    /// enters again.
     #[must_use]
     pub const fn advance_hover(&mut self, delta_secs: f32) -> bool {
         let positive = delta_secs.is_finite() && delta_secs > 0.0;
@@ -641,12 +653,14 @@ impl Md3TooltipState {
     /// Resets the long-press timer for a new press.
     ///
     /// Beginning a press on an already-visible (hover-shown) tooltip
-    /// dismisses it, mirroring `RawTooltip`'s tap-to-dismiss path: for a
-    /// hovering (mouse) pointer the long-press recognizer only accepts
+    /// dismisses it, mirroring `RawTooltip`'s tap-to-dismiss path.
+    ///
+    /// For a hovering (mouse) pointer the long-press recognizer only accepts
     /// non-hovering devices, so a primary pointer-down is not a trigger
     /// gesture and `_handleTapToDismiss` runs instead
     /// (`widgets/raw_tooltip.dart:672-746`, gated on `enableTapToDismiss`,
     /// default `true`, `material/tooltip.dart:155` in `material_ui`).
+    ///
     /// The dismissal latches `hover_dismissed` so the same held press does
     /// not re-show the tooltip through the long-press timer; a press that
     /// starts while hidden (the touch long-press path) is unaffected.
@@ -667,9 +681,10 @@ impl Md3TooltipState {
     /// (Flutter's `touchDelay`, `_handlePressUp` in
     /// `widgets/raw_tooltip.dart:762-767` schedules the dismiss with that
     /// delay instead of reversing at once), then hides through
-    /// [`Self::advance_touch_hold`]. A non-positive `show_duration_secs`
-    /// hides immediately, and a press that never showed the tooltip simply
-    /// resets the long-press timer.
+    /// [`Self::advance_touch_hold`].
+    ///
+    /// A non-positive `show_duration_secs` hides immediately, and a press
+    /// that never showed the tooltip simply resets the long-press timer.
     pub const fn end_long_press(&mut self) {
         self.long_press_elapsed_secs = 0.0;
         if !self.visible {
@@ -770,11 +785,14 @@ impl Md3TooltipState {
     /// `Colors.white` at `0.9` alpha in dark brightness
     /// (`material/tooltip.dart:496-512`, `package:material_ui` 1.12.0
     /// `lib/src/tooltip.dart:562-578`; Flutter quantises `withOpacity(0.9)`
-    /// to ARGB alpha `0xE6`). The M3 `inverseSurface` token is deliberately
-    /// *not* used here: Flutter's framework and `material_ui` tooltips never
-    /// adopted it, and painting the opaque token rendered the bubble far
-    /// darker and fully opaque next to Flutter's translucent grey. The rich
-    /// M3 Expressive surface uses [`SemanticToken::SurfaceContainer`]
+    /// to ARGB alpha `0xE6`).
+    ///
+    /// The M3 `inverseSurface` token is deliberately *not* used here:
+    /// Flutter's framework and `material_ui` tooltips never adopted it, and
+    /// painting the opaque token rendered the bubble far darker and fully
+    /// opaque next to Flutter's translucent grey.
+    ///
+    /// The rich M3 Expressive surface uses [`SemanticToken::SurfaceContainer`]
     /// directly and is unaffected.
     #[must_use]
     pub const fn surface_color(scheme: &Md3ColorScheme) -> Color {

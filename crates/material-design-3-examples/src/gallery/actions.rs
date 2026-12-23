@@ -684,6 +684,8 @@ fn spawn_segmented_disabled(commands: &mut Commands, body: Entity, theme: &Md3Th
         .spawn(commands, disabled, theme);
 }
 
+/// Spawns the Actions section with every button, icon-button, FAB,
+/// split-button, button-group and segmented-button demo.
 pub(super) fn spawn_actions_section(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
     let section = spawn_section(commands, grid, "Actions", theme);
     let body = spawn_column(commands, section);

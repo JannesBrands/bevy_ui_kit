@@ -1,3 +1,5 @@
+//! Step system for the animated physical model: colour, shadow and border radius.
+
 use crate::layout::TickerGate;
 use crate::motion::animated_box::AnimatedPrimitiveCompleted;
 use crate::motion::fractional::FractionallySizedLayer;

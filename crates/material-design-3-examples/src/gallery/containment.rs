@@ -35,6 +35,7 @@ use super::containment_extra::{
 use super::shared::spawn_heading;
 use super::*;
 
+/// Spawns the containment section with every documented containment preview.
 pub(super) fn spawn_containment_section(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
     let section = spawn_section(commands, grid, "Containment", theme);
     let body = spawn_column(commands, section);
@@ -55,6 +56,8 @@ pub(super) fn spawn_containment_section(commands: &mut Commands, grid: Entity, t
 // Cards
 // ---------------------------------------------------------------------------
 
+/// Spawns the card previews: three media variants plus an interactive and a
+/// disabled card.
 fn spawn_cards(commands: &mut Commands, body: Entity, theme: &Md3Theme) {
     spawn_heading(
         commands,
@@ -123,6 +126,8 @@ fn spawn_cards(commands: &mut Commands, body: Entity, theme: &Md3Theme) {
     );
 }
 
+/// Spawns one full-width media card: a coloured media block, title,
+/// supporting text and actions.
 fn spawn_media_card(
     commands: &mut Commands,
     parent: Entity,
@@ -162,6 +167,7 @@ fn spawn_media_card(
     spawn_card_actions(commands, card, theme);
 }
 
+/// Spawns the coloured media block at the top of a card, with a centred label.
 fn spawn_card_media(
     commands: &mut Commands,
     card: Entity,
@@ -195,6 +201,8 @@ fn spawn_card_media(
     );
 }
 
+/// Spawns the right-aligned text and filled action buttons at the bottom of a
+/// card.
 fn spawn_card_actions(commands: &mut Commands, card: Entity, theme: &Md3Theme) {
     let row = spawn_end_row(commands, card);
     // The Dart card actions carry `_containmentBaselineButtonStyle`
@@ -285,6 +293,7 @@ struct DialogPreview<'a> {
     full_screen: bool,
 }
 
+/// Spawns the dialog previews: basic, with icon and full-screen.
 fn spawn_dialogs(commands: &mut Commands, body: Entity, theme: &Md3Theme) {
     spawn_heading(
         commands,
@@ -320,6 +329,7 @@ fn spawn_dialogs(commands: &mut Commands, body: Entity, theme: &Md3Theme) {
     }
 }
 
+/// Spawns one dialog inside a 240 dp stage, then wires its reopen fallback.
 fn spawn_dialog_preview(
     commands: &mut Commands,
     parent: Entity,
@@ -453,11 +463,13 @@ fn spawn_dialog_open_button(
 // Bottom and side sheets
 // ---------------------------------------------------------------------------
 
-/// Tags a stage sheet with the Flutter stage's `ValueKey`
-/// (`containment-bottom-sheet-<title>` / `containment-side-sheet-<title>`)
-/// so the parity driver resolves `{"key": ...}` scenario targets on the
-/// Bevy side exactly as on the Flutter side. Gallery-spawned once per
-/// stage, so leaking the formatted key is acceptable here.
+/// Tags a stage sheet with the Flutter stage's `ValueKey`.
+///
+/// The key is `containment-bottom-sheet-<title>` or
+/// `containment-side-sheet-<title>`, so the parity driver resolves
+/// `{"key": ...}` scenario targets on the Bevy side exactly as on the Flutter
+/// side. Gallery-spawned once per stage, so leaking the formatted key is
+/// acceptable here.
 pub(super) fn tag_sheet_parity_key(
     commands: &mut Commands,
     sheet: Entity,
@@ -468,6 +480,7 @@ pub(super) fn tag_sheet_parity_key(
     commands.entity(sheet).insert(ParityKey(key));
 }
 
+/// Spawns the standard and modal bottom-sheet previews.
 fn spawn_bottom_sheets(commands: &mut Commands, body: Entity, theme: &Md3Theme) {
     spawn_heading(
         commands,
@@ -483,6 +496,8 @@ fn spawn_bottom_sheets(commands: &mut Commands, body: Entity, theme: &Md3Theme) 
     spawn_bottom_sheet_preview(commands, body, theme, true, "Modal bottom sheet");
 }
 
+/// Spawns one bottom-sheet stage with drag-handle content, then its reopen
+/// fallback.
 fn spawn_bottom_sheet_preview(
     commands: &mut Commands,
     parent: Entity,
@@ -506,6 +521,7 @@ fn spawn_bottom_sheet_preview(
     spawn_sheet_open_button(commands, stage, theme, sheet, title);
 }
 
+/// Spawns the standard and modal side-sheet previews.
 fn spawn_side_sheets(commands: &mut Commands, body: Entity, theme: &Md3Theme) {
     spawn_heading(
         commands,
@@ -521,6 +537,8 @@ fn spawn_side_sheets(commands: &mut Commands, body: Entity, theme: &Md3Theme) {
     spawn_side_sheet_preview(commands, body, theme, true, true, "Modal side sheet");
 }
 
+/// Spawns one side-sheet stage with drag-handle content, then its reopen
+/// fallback.
 fn spawn_side_sheet_preview(
     commands: &mut Commands,
     parent: Entity,
@@ -568,15 +586,17 @@ enum DragHandlePlacement {
 /// handle pill above the title text.
 ///
 /// Mirrors the Flutter gallery's hand-built preview content
-/// (`_ContainmentDragHandle`, `containment.dart:1230-1273`): the pill
-/// itself carries the `containment-drag-handle-Dismiss <title>` parity key
-/// (the padded slot around it stays unkeyed), the bottom-sheet slot keeps
-/// the 4/12 dp vertical rhythm and the side-sheet slot the 8 dp horizontal
-/// rhythm. The widget builders' own 48 dp handle buttons
+/// (`_ContainmentDragHandle`, `containment.dart:1230-1273`): the pill itself
+/// carries the `containment-drag-handle-Dismiss <title>` parity key (the
+/// padded slot around it stays unkeyed), the bottom-sheet slot keeps the
+/// 4/12 dp vertical rhythm and the side-sheet slot the 8 dp horizontal
+/// rhythm.
+///
+/// The widget builders' own 48 dp handle buttons
 /// (`Md3BottomSheet::drag_handle`, WP-6) centre the pill in a full-height
-/// strip instead, which would move both the pill and the title away from
-/// the Flutter gallery geometry, so the previews build the pill here and
-/// pass the column via the builders' `content` slot.
+/// strip instead, which would move both the pill and the title away from the
+/// Flutter gallery geometry, so the previews build the pill here and pass the
+/// column via the builders' `content` slot.
 fn spawn_sheet_preview_content(
     commands: &mut Commands,
     stage: Entity,
@@ -657,12 +677,13 @@ fn spawn_sheet_preview_content(
 
 /// Spawns the hidden "Open …" fallback that appears once a sheet is closed.
 ///
-/// Mirrors `_ContainmentBottomSheetStageState` / `_ContainmentSideSheetStageState`
-/// in the Flutter gallery's containment section: both stages
-/// swap the sheet for a centred `TextButton` labelled `Open <title>` after the
-/// close transition, and pressing it animates the sheet back in
-/// (`_controller.forward(from: 0)`). [`open_sheet`](open_sheet) is the Bevy
-/// equivalent of that forward-from-zero restart.
+/// Mirrors `_ContainmentBottomSheetStageState` /
+/// `_ContainmentSideSheetStageState` in the Flutter gallery's containment
+/// section: both stages swap the sheet for a centred `TextButton` labelled
+/// `Open <title>` after the close transition, and pressing it animates the
+/// sheet back in (`_controller.forward(from: 0)`).
+/// [`open_sheet`](open_sheet) is the Bevy equivalent of that forward-from-zero
+/// restart.
 fn spawn_sheet_open_button(
     commands: &mut Commands,
     stage: Entity,

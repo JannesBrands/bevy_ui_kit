@@ -3,10 +3,12 @@
 //! Bevy's slider widget is left-to-right: a rightward drag and
 //! `ArrowRight` increase its `SliderValue`, `Home` jumps to the native
 //! range start, and `End` to the native range end (verified against
-//! `bevy_ui_widgets` 0.20.1 `slider.rs`). Flutter's Cupertino slider
-//! paints the thumb at the mirrored travel position in RTL
-//! (`visualPosition = 1 - value`, `cupertino/slider.dart:488-498`) and
-//! mirrors drag deltas (`slider.dart:515-518`).
+//! `bevy_ui_widgets` 0.20.1 `slider.rs`).
+//!
+//! Flutter's Cupertino slider paints the thumb at the mirrored travel
+//! position in RTL (`visualPosition = 1 - value`,
+//! `cupertino/slider.dart:488-498`) and mirrors drag deltas
+//! (`slider.dart:515-518`).
 //!
 //! Instead of standing Bevy's widget down in RTL (the former runtime
 //! direction gate, which made the `Slider` component's presence depend
@@ -15,11 +17,12 @@
 //! two spaces is the involution below, applied only at the two
 //! boundaries — native→logical in the `ValueChange<f32>` observer and
 //! logical→native when a value is written into `SliderValue` (spawn,
-//! the programmatic sync, and the Cupertino apply path). Drags and
-//! `ArrowLeft`/`ArrowRight` then map correctly in both directions
-//! with no direction-specific input code. `Home`/`End` remain Bevy's
-//! native track ends, so in RTL `Home` lands on the logical maximum
-//! and `End` on the logical minimum (the visual track start/end).
+//! the programmatic sync, and the Cupertino apply path).
+//!
+//! Drags and `ArrowLeft`/`ArrowRight` then map correctly in both
+//! directions with no direction-specific input code. `Home`/`End` remain
+//! Bevy's native track ends, so in RTL `Home` lands on the logical
+//! maximum and `End` on the logical minimum (the visual track start/end).
 
 /// Mirrors `value` in `[min, max]`: the identity in LTR, and
 /// `min + max - value` in RTL. The translation is an involution — the

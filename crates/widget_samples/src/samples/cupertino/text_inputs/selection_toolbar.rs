@@ -21,21 +21,27 @@ use super::common::{
     update_status, wrap_text,
 };
 
+/// Marks the dark log panel that mirrors toolbar and field events.
 #[derive(Component)]
 struct T04Status;
 
+/// Marks the label that shows the primary field's current value.
 #[derive(Component)]
 struct T04ValueLabel;
 
+/// Marks the label that shows the primary field's selection.
 #[derive(Component)]
 struct T04SelectionLabel;
 
+/// Marks the field whose selection the toolbar actions target.
 #[derive(Component)]
 struct T04PrimaryField;
 
+/// A short name used when logging events from a field.
 #[derive(Component)]
 struct T04FieldTag(&'static str);
 
+/// Which selection shortcut a button performs.
 #[derive(Clone, Copy)]
 enum T04SelectMode {
     Range,
@@ -43,12 +49,14 @@ enum T04SelectMode {
     Collapse,
 }
 
+/// A button that selects text in `field` using `mode`.
 #[derive(Component, Clone, Copy)]
 struct T04SelectButton {
     field: Entity,
     mode: T04SelectMode,
 }
 
+/// Formats a field's selection range and selected text for display.
 fn selection_text(state: &CupertinoTextFieldState) -> String {
     match state.selection_range() {
         Some((start, end)) => format!("Selection: \"{}\" ({start}..{end})", state.selected_text()),
@@ -56,6 +64,7 @@ fn selection_text(state: &CupertinoTextFieldState) -> String {
     }
 }
 
+/// Applies a selection shortcut to the button's field and focuses it.
 fn on_select_button(
     event: On<CupertinoActivated>,
     buttons: Query<&T04SelectButton>,
@@ -102,6 +111,7 @@ fn on_select_button(
     }
 }
 
+/// Spawns a small button that runs `mode` on `field`.
 #[allow(
     clippy::too_many_arguments,
     reason = "sample setup threads UI entities and the field anchor together"
@@ -121,6 +131,7 @@ fn spawn_select_button(
     button
 }
 
+/// Spawns the `CupertinoTextSelectionToolbar` sample page.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,

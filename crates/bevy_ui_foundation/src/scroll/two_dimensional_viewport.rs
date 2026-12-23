@@ -26,7 +26,9 @@
 //! (`:1326-1333`). It receives a [`TwoDimensionalLayoutQuery`]
 //! (viewport extent, scroll offset, resolved cache extent) and
 //! returns the full content extent plus the children intersecting the
-//! cache window. [`super::two_dimensional_grid::TwoDimensionalGridDelegate`]
+//! cache window.
+//!
+//! [`super::two_dimensional_grid::TwoDimensionalGridDelegate`]
 //! implements the common fixed-cell lattice delegate; custom delegates
 //! can implement arbitrary spanning/variable layouts.
 //!
@@ -34,10 +36,13 @@
 //! [`TwoDimensionalViewportBinding`] (delegate + child factory),
 //! [`ScrollViewState`] (both axes), `ScrollPosition`,
 //! `RelativeCursorPosition`, the scroll accessibility node and the
-//! shared drag observers. [`sync_two_dimensional_viewport_systems`]
-//! runs after [`super::sync::sync_scroll_views_system`] and
+//! shared drag observers.
+//!
+//! [`sync_two_dimensional_viewport_system`] runs after
+//! [`super::sync::sync_scroll_views_system`] and
 //! [`position_two_dimensional_children_system`] writes each child's
 //! absolute paint rect; the root clips both axes (`Overflow::clip()`).
+//!
 //! Because the viewport writes child positions directly, it does not
 //! need a flex content wrapper or spacer.
 
@@ -107,7 +112,7 @@ pub struct TwoDimensionalChildGeometry {
     /// Child slot identifier (`ChildVicinity`).
     pub vicinity: TwoDimensionalVicinity,
     /// Leading edge in content coordinates along each axis (before
-    /// subtractin the scroll offset and before axis-direction
+    /// subtracting the scroll offset and before axis-direction
     /// mirroring).
     pub layout_offset_px: Vec2,
     /// Child extent along each axis.
@@ -351,9 +356,11 @@ const fn sane_offset_vec(value: Vec2) -> Vec2 {
 /// The default root style fills its parent (`width`/`height: 100%`),
 /// clips both axes (`Overflow::clip()`), and carries the shared
 /// foundation scroll components (state, position, cursor, a11y node,
-/// drag observers) so physics, wheel, drag, programmatic `ScrollTo`,
-/// notifications and metrics work on both axes independently or
-/// diagonally. See the module docs for the engine contract.
+/// drag observers).
+///
+/// Physics, wheel, drag, programmatic `ScrollTo`, notifications and
+/// metrics therefore work on both axes independently or diagonally.
+/// See the module docs for the engine contract.
 pub struct TwoDimensionalViewportView {
     /// Root style (`Styled` delegates here).
     style: UiStyle,

@@ -19,18 +19,22 @@ use super::common::{
     spawn_text_weighted, wrap_text,
 };
 
+/// Marks the status text reporting the current icon size, colour, and opacity.
 #[derive(Component)]
 struct IconThemeStatus;
 
+/// Marks each glyph entity restyled by the icon theme controls.
 #[derive(Component)]
 struct IconBrowserGlyph;
 
+/// Stores an icon's display name and `Flutter` name for search matching.
 #[derive(Component)]
 struct IconCatalogTile {
     name: &'static str,
     flutter_name: &'static str,
 }
 
+/// Holds the icon size, colour choice, and opacity selected in the controls.
 #[derive(Component, Clone, Copy)]
 struct IconBrowserState {
     size: f32,
@@ -48,6 +52,7 @@ const ICON_COLORS: [(&str, CupertinoDynamicColor); 5] = [
 
 const ICON_SIZES: [f32; 3] = [20.0, 28.0, 36.0];
 
+/// Builds the `CUP-F04` page with a searchable icon browser and theme controls.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -136,6 +141,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         });
 }
 
+/// Spawns a labelled tile for every icon in the curated typed set.
 fn spawn_icon_grid(commands: &mut Commands, parent: Entity, theme: &CupertinoThemeData) -> Entity {
     let grid = commands
         .spawn((
@@ -211,6 +217,7 @@ fn spawn_icon_grid(commands: &mut Commands, parent: Entity, theme: &CupertinoThe
     grid
 }
 
+/// Formats the current size, colour name, and opacity for the status text.
 fn icon_status_text(state: &IconBrowserState) -> String {
     let (color_name, _) = ICON_COLORS[state.color_index % ICON_COLORS.len()];
     format!(
@@ -219,6 +226,7 @@ fn icon_status_text(state: &IconBrowserState) -> String {
     )
 }
 
+/// Applies the selected size, colour, and opacity to the theme and glyphs.
 fn apply_icon_theme(
     state: &IconBrowserState,
     theme: &mut CupertinoThemeData,
@@ -245,6 +253,7 @@ fn apply_icon_theme(
     }
 }
 
+/// Advances the icon size to the next preset and reapplies the theme.
 fn on_cycle_size(
     _: On<CupertinoActivated>,
     mut theme: ResMut<CupertinoThemeData>,
@@ -265,6 +274,7 @@ fn on_cycle_size(
     }
 }
 
+/// Advances to the next icon colour and reapplies the theme.
 fn on_cycle_color(
     _: On<CupertinoActivated>,
     mut theme: ResMut<CupertinoThemeData>,
@@ -281,6 +291,7 @@ fn on_cycle_color(
     }
 }
 
+/// Stores the slider opacity and reapplies the icon theme.
 fn on_opacity_slider_changed(
     changed: On<CupertinoSliderChanged>,
     mut theme: ResMut<CupertinoThemeData>,
@@ -297,6 +308,7 @@ fn on_opacity_slider_changed(
     }
 }
 
+/// Shows only tiles whose name or `Flutter` name contains the search text.
 fn on_icon_search(
     changed: On<CupertinoTextChanged>,
     mut tiles: Query<(&IconCatalogTile, &mut Node)>,

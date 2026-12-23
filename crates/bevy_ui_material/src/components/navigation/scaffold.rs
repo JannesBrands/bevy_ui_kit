@@ -2,52 +2,61 @@
 //!
 //! Flutter's `Scaffold` (`material/scaffold.dart:1683-1713`) composes an
 //! app bar, a body, a bottom navigation bar, persistent footer buttons, a
-//! floating action button, snackbars, and drawers into one layout with
-//! `contentTop`/`contentBottom` geometry (`scaffold.dart:1038-1112`). This
-//! module mirrors that as a Bevy flex column plus an absolute overlay host:
-//! the app-bar slot spans the top, the body slot grows into the middle, the
-//! footer and bottom-bar slots stack at the bottom, and the FAB, snackbar
-//! host, and drawer host live in the overlay.
+//! floating action button, snackbars, and drawers into one layout, with
+//! `contentTop`/`contentBottom` geometry (`scaffold.dart:1038-1112`).
 //!
-//! WP-9 adds the remaining Flutter slots as hosts in the same tree:
-//! the end drawer (a second full-size overlay host, topmost), the
-//! persistent bottom sheet (anchored on `contentBottom` inside the
-//! overlay, below the drawers), and the material banner (a full-width
-//! strip below the app bar that pushes the body content down), plus
-//! the `persistentFooterAlignment`/`persistentFooterDecoration`
-//! attributes and the `drawerEdgeDragWidth` override (see
-//! [`super::scaffold_slots`]). Re-audit F08's root background is the
-//! explicit `background_color` builder value or the theme `surface`
-//! (`scaffoldBackgroundColor`, `theme_data.dart:453`).
+//! This module mirrors it as a Bevy flex column plus an absolute overlay
+//! host: the app-bar slot spans the top, the body slot grows in the middle,
+//! and the footer and bottom-bar slots stack at the bottom. The FAB,
+//! snackbar host, and drawer host live in the overlay.
+//!
+//! WP-9 adds the remaining Flutter slots as hosts in the same tree: the
+//! end drawer (a second full-size overlay host, topmost), the persistent
+//! bottom sheet (anchored on `contentBottom` inside the overlay, below the
+//! drawers), and the material banner (a full-width strip below the app bar
+//! that pushes the body content down).
+//!
+//! It also adds the
+//! `persistentFooterAlignment`/`persistentFooterDecoration` attributes and
+//! the `drawerEdgeDragWidth` override (see [`super::scaffold_slots`]).
+//!
+//! Re-audit F08: the root background is the explicit `background_color`
+//! builder value or the theme `surface` (`scaffoldBackgroundColor`,
+//! `theme_data.dart:453`).
 //!
 //! App-bar auto-leading (md-nav WP-7, NAV-04): a host that spawns its
 //! navigation drawer into `drawer_host_entity` can stamp an
-//! `Md3AppBarLeadingContext` carrying that drawer entity on this
-//! scaffold root. Any app bar below the scaffold without an explicit
-//! leading then implies a drawer button (or a back/close button when
-//! the context carries dismissal instead), mirroring Flutter's
-//! `automaticallyImplyLeading` (`material/app_bar.dart:197`,
-//! `:1008-1015`); the implication is deferred to a frame sync, so the
-//! context may be stamped after the scaffold spawned. End-drawer
-//! implication into trailing actions is not part of that simplified
-//! scope — hosts spawn an end-drawer button manually.
+//! `Md3AppBarLeadingContext` carrying that drawer entity on this scaffold
+//! root.
 //!
-//! Deliberate simplifications against Flutter (documented in
-//! `plans/md-surfaces.md`, F01/M01): the FAB animator is the
-//! simplified WP-10 pass (scale-out/jump/scale-in over
-//! `2 × kFloatingActionButtonSegue`, no entrance rotation; see
-//! [`super::scaffold_fab`]), the body `MediaQuery` padding rewrite
-//! is published as a foundation `MediaQueryDataComponent` on the
-//! body slot by [`sync_md3_scaffold_system`] (WP-24-3/ADAPT-02:
-//! `_BodyBuilder`'s `copyWith(padding:)` surgery,
-//! `scaffold.dart:977-982`, so a `SafeArea` inside the body reads
-//! the app-bar/bottom-widgets-inflated padding once instead of
-//! counting the window insets a second time) on top of the same
-//! values the geometry layer exposes
-//! ([`Md3ScaffoldGeometry::body_top_padding_dp`] /
-//! [`Md3ScaffoldGeometry::body_bottom_padding_dp`]), and only the
-//! first registered scaffold receives messenger snackbars (see
-//! `scaffold_messenger`).
+//! Any app bar below the scaffold without an explicit leading then implies
+//! a drawer button (or a back/close button when the context carries
+//! dismissal instead), mirroring Flutter's `automaticallyImplyLeading`
+//! (`material/app_bar.dart:197`, `:1008-1015`).
+//!
+//! The implication is deferred to a frame sync, so the context may be
+//! stamped after the scaffold spawned. End-drawer implication into trailing
+//! actions is not part of that simplified scope: hosts spawn an end-drawer
+//! button manually.
+//!
+//! Deliberate simplifications against Flutter are documented in
+//! `plans/md-surfaces.md` (F01/M01):
+//!
+//! * The FAB animator is the simplified WP-10 pass: scale-out, jump,
+//!   scale-in over `2 × kFloatingActionButtonSegue`, with no entrance
+//!   rotation (see [`super::scaffold_fab`]).
+//! * The body `MediaQuery` padding rewrite is published as a foundation
+//!   `MediaQueryDataComponent` on the body slot by
+//!   [`sync_md3_scaffold_system`] (WP-24-3/ADAPT-02), on top of the same
+//!   values the geometry layer exposes
+//!   ([`Md3ScaffoldGeometry::body_top_padding_dp`] /
+//!   [`Md3ScaffoldGeometry::body_bottom_padding_dp`]).
+//! * That rewrite mirrors `_BodyBuilder`'s `copyWith(padding:)` surgery
+//!   (`scaffold.dart:977-982`), so a `SafeArea` inside the body reads the
+//!   app-bar/bottom-widgets-inflated padding once instead of counting the
+//!   window insets a second time.
+//! * Only the first registered scaffold receives messenger snackbars (see
+//!   `scaffold_messenger`).
 
 use bevy::color::Color;
 use bevy::ecs::component::Component;
@@ -102,7 +111,7 @@ pub const SCAFFOLD_FAB_STANDARD_DIAMETER_DP: f32 = 56.0;
 /// computation in Flutter's `_ScaffoldLayout.performLayout`
 /// (`material/scaffold.dart:1034-1112`): distances are measured from the
 /// scaffold's top/bottom edges in `dp` after the bottom widgets, safe area,
-/// and view insets are verrechnet.
+/// and view insets are combined.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
 pub struct Md3ScaffoldGeometry {
@@ -189,14 +198,18 @@ pub(crate) const fn sanitise_extent(extent_dp: f32) -> f32 {
 /// `bottom_height_dp` is the combined footer + bottom-bar height and
 /// `app_bar_height_dp` the app-bar slot height, as last measured by
 /// [`sync_md3_scaffold_system`] (or `0.0` before the first measurement).
+///
 /// The formulas follow `_ScaffoldLayout` (`scaffold.dart:1034-1112`):
 /// `contentBottom` is the bottom edge raised by the greater of the bottom
-/// widgets and the minimum bottom inset, and `extend_body` only extends
-/// the body underneath the bottom widgets while the minimum inset fits
-/// underneath them too. This is the slot-free resolution; the banner-
-/// and bottom-sheet-aware variant is
-/// [`super::scaffold_slots::resolve_scaffold_geometry_with_slots`],
-/// which this function delegates to with zero slot heights.
+/// widgets and the minimum bottom inset.
+///
+/// `extend_body` only extends the body underneath the bottom widgets while
+/// the minimum inset fits underneath them too.
+///
+/// This is the slot-free resolution; the banner- and bottom-sheet-aware
+/// variant is
+/// [`super::scaffold_slots::resolve_scaffold_geometry_with_slots`], which
+/// this function delegates to with zero slot heights.
 #[must_use]
 #[deprecated = "use resolve_scaffold_geometry_with_slots with zero slot heights"]
 pub fn resolve_scaffold_geometry(
@@ -328,9 +341,10 @@ impl Md3ScaffoldState {
 
     /// Resolves the effective edge-drag width for a drawer in this
     /// scaffold (Flutter's `drawerEdgeDragWidth ?? 20 + padding`,
-    /// `material/drawer.dart:653-661`). Hosts that spawn a drawer
-    /// outside the scaffold's drawer hosts pass this to
-    /// `Md3NavigationDrawer::edge_drag_width_dp`; strips spawned
+    /// `material/drawer.dart:653-661`).
+    ///
+    /// Hosts that spawn a drawer outside the scaffold's drawer hosts pass
+    /// this to `Md3NavigationDrawer::edge_drag_width_dp`; strips spawned
     /// inside the hosts are retuned by [`sync_md3_scaffold_system`].
     #[must_use]
     #[deprecated = "use the free effective_drawer_edge_drag_width_dp in scaffold_slots"]
@@ -361,12 +375,16 @@ impl Md3ScaffoldState {
 /// Configure the geometry flags, the static FAB location, the root
 /// background, and the WP-9 slot attributes, then call [`Self::spawn`]
 /// with slot closures (or [`Self::spawn_with_slots`] for the full slot
-/// set). Each closure receives the slot's `ChildSpawnerCommands` and
-/// spawns its widget tree into the slot (for example
-/// `Md3AppBar::new(..).spawn(slot, theme)`); empty closures leave the
-/// slot empty. The footer, drawer, end-drawer, bottom-sheet, and
-/// banner slots are host containers: populate them after spawn
-/// through the [`Md3ScaffoldState`] entity handles.
+/// set).
+///
+/// Each closure receives the slot's `ChildSpawnerCommands` and spawns its
+/// widget tree into the slot (for example
+/// `Md3AppBar::new(..).spawn(slot, theme)`); empty closures leave the slot
+/// empty.
+///
+/// The footer, drawer, end-drawer, bottom-sheet, and banner slots are host
+/// containers: populate them after spawn through the [`Md3ScaffoldState`]
+/// entity handles.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[allow(
     clippy::struct_excessive_bools,
@@ -441,11 +459,13 @@ impl Md3Scaffold {
     }
 
     /// Sets whether the body extends underneath the material banner
-    /// instead of being pushed below it. Flutter has no such scaffold
-    /// parameter: it derives the behaviour from a non-zero banner
-    /// elevation (`extendBodyBehindMaterialBanner`,
-    /// `scaffold.dart:3107-3113`); this flag is the scaffold-level
-    /// equivalent for banners spawned through the banner slot.
+    /// instead of being pushed below it.
+    ///
+    /// Flutter has no such scaffold parameter: it derives the behaviour
+    /// from a non-zero banner elevation
+    /// (`extendBodyBehindMaterialBanner`, `scaffold.dart:3107-3113`); this
+    /// flag is the scaffold-level equivalent for banners spawned through
+    /// the banner slot.
     #[must_use]
     pub const fn extend_body_behind_material_banner(mut self, extend: bool) -> Self {
         self.extend_body_behind_material_banner = extend;
@@ -546,11 +566,13 @@ impl Md3Scaffold {
     }
 
     /// Sets the `drawerEdgeDragWidth` override in `dp` (Flutter,
-    /// `scaffold.dart:1710,1973`): `Some(width)` wins verbatim for the
-    /// edge-drag strips of drawers spawned inside this scaffold's
-    /// drawer hosts (`0.0` disables a strip), `None` keeps each drawer
-    /// builder's width (Flutter default 20 dp plus alignment-side
-    /// padding). Negative or non-finite widths sanitise to `0.0`.
+    /// `scaffold.dart:1710,1973`).
+    ///
+    /// `Some(width)` wins verbatim for the edge-drag strips of drawers
+    /// spawned inside this scaffold's drawer hosts (`0.0` disables a
+    /// strip); `None` keeps each drawer builder's width (Flutter default
+    /// 20 dp plus alignment-side padding). Negative or non-finite widths
+    /// sanitise to `0.0`.
     #[must_use]
     #[allow(
         clippy::missing_const_for_fn,
@@ -607,8 +629,9 @@ impl Md3Scaffold {
     /// `app_bar`, `body`, and `bottom_bar` closures spawn their widget
     /// trees into the matching full-width slot; `fab`, when given, spawns
     /// into the absolutely positioned FAB wrapper in the overlay host.
-    /// The root carries [`Md3ScaffoldState`] with every slot entity handle.
-    /// The WP-9 slots (end drawer, bottom sheet, banner) stay empty
+    ///
+    /// The root carries [`Md3ScaffoldState`] with every slot entity
+    /// handle. The WP-9 slots (end drawer, bottom sheet, banner) stay empty
     /// hosts here; use [`Self::spawn_with_slots`] to spawn into them.
     pub fn spawn<FAppBar, FBody, FBottom, FFab>(
         self,
@@ -642,14 +665,18 @@ impl Md3Scaffold {
     /// root entity.
     ///
     /// Behaves exactly like [`Self::spawn`] for the app-bar/body/
-    /// bottom-bar/FAB slots, and additionally spawns the given
-    /// closures into the new hosts: `banner` into the full-width strip
-    /// below the app bar, `bottom_sheet` into the persistent bottom
-    /// sheet anchored on `contentBottom`, and `end_drawer` into the
-    /// topmost end-drawer host (for example an end-placement
-    /// `Md3NavigationDrawer`). A `None` slot stays an empty host that
-    /// hosts can populate later through the [`Md3ScaffoldState`]
-    /// handles. Existing [`Self::spawn`] callers are unaffected.
+    /// bottom-bar/FAB slots, and additionally spawns the given closures
+    /// into the new hosts:
+    ///
+    /// * `banner` into the full-width strip below the app bar,
+    /// * `bottom_sheet` into the persistent bottom sheet anchored on
+    ///   `contentBottom`,
+    /// * `end_drawer` into the topmost end-drawer host (for example an
+    ///   end-placement `Md3NavigationDrawer`).
+    ///
+    /// A `None` slot stays an empty host that hosts can populate later
+    /// through the [`Md3ScaffoldState`] handles. Existing [`Self::spawn`]
+    /// callers are unaffected.
     #[allow(
         clippy::too_many_lines,
         reason = "cohesive spawn of the slot tree and its hosts"
@@ -1055,30 +1082,39 @@ fn initial_fab_node(location: Md3FabLocation, direction: LayoutDirection) -> Nod
 /// Keeps every scaffold's slot geometry in step with the viewport.
 ///
 /// Registered by `Md3NavigationPlugin`. Per scaffold the system measures
-/// the app-bar, bottom-widget, banner, and bottom-sheet heights,
-/// resolves [`Md3ScaffoldGeometry`], then writes back: the root's bottom
-/// padding (the residual inset below the in-flow bottom widgets, or the
-/// body's own bottom inset when the body extends behind them), the
-/// absolute positioning of the extend slots, the banner top and the
-/// body slot's top padding (the banner's `contentTop` share), the
-/// bottom-sheet host's `contentBottom` anchor, the FAB wrapper offsets
-/// (plus the WP-10 location animator when `fab_location` changed),
-/// the snackbar host's bottom offset, and the drawer edge-drag strip
-/// base widths under the drawer hosts. It also publishes the body
-/// slot's `MediaQueryDataComponent` — `_BodyBuilder`'s padding
-/// surgery (`scaffold.dart:977-982`, see `scaffold_body_media_query`)
-/// over the nearest hosted media query reduced by `SafeArea`
-/// ancestors — updated only when the derived value changes, so a
-/// `SafeArea` inside the body reads the inflated top/bottom padding
-/// exactly once (WP-24-3/ADAPT-02). The scaffold's own geometry
-/// (`contentBottom`, `minInsets`, FAB margins) resolves against
-/// that same nearest media query projected back to a viewport
-/// context (WP-25-1/ADAPT-24), like Flutter reading
-/// `MediaQuery.of(context)` once for both; without a hosted
-/// ancestor the base derives from the viewport resource, so plain
-/// hosts are unchanged. Missing viewport/theme resources degrade
-/// to zero insets and LTR, mirroring the headless tolerance of the
-/// other frame systems.
+/// the app-bar, bottom-widget, banner, and bottom-sheet heights, resolves
+/// [`Md3ScaffoldGeometry`], then writes back:
+///
+/// * the root's bottom padding (the residual inset below the in-flow
+///   bottom widgets, or the body's own bottom inset when the body extends
+///   behind them),
+/// * the absolute positioning of the extend slots,
+/// * the banner top and the body slot's top padding (the banner's
+///   `contentTop` share),
+/// * the bottom-sheet host's `contentBottom` anchor,
+/// * the FAB wrapper offsets (plus the WP-10 location animator when
+///   `fab_location` changed),
+/// * the snackbar host's bottom offset,
+/// * the drawer edge-drag strip base widths under the drawer hosts.
+///
+/// It also publishes the body slot's `MediaQueryDataComponent`:
+/// `_BodyBuilder`'s padding surgery (`scaffold.dart:977-982`, see
+/// `scaffold_body_media_query`) over the nearest hosted media query reduced
+/// by `SafeArea` ancestors.
+///
+/// The component is updated only when the derived value changes, so a
+/// `SafeArea` inside the body reads the inflated top/bottom padding exactly
+/// once (WP-24-3/ADAPT-02).
+///
+/// The scaffold's own geometry (`contentBottom`, `minInsets`, FAB margins)
+/// resolves against that same nearest media query projected back to a
+/// viewport context (WP-25-1/ADAPT-24), like Flutter reading
+/// `MediaQuery.of(context)` once for both.
+///
+/// Without a hosted ancestor the base derives from the viewport resource,
+/// so plain hosts are unchanged. Missing viewport/theme resources degrade
+/// to zero insets and LTR, mirroring the headless tolerance of the other
+/// frame systems.
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive per-scaffold geometry write-back for every slot"

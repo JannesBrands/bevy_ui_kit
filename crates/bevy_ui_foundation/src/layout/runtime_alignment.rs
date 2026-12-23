@@ -2,11 +2,12 @@
 //!
 //! Flutter positions children with `Alignment.alongOffset(size - childSize)`
 //! everywhere (`rendering/shifted_box.dart:364-371`; `rendering/stack.dart`),
-//! carrying continuous factors through `Alignment(x, y)`. Taffy alignment
-//! keywords only express the nine discrete values, so [`Align`]/[`Center`]
-//! already position a continuous alignment in pixels while the stack and
-//! shifted-box family used to snap it to the nearest keyword. This pass
-//! extends the same `along_offset` placement to:
+//! carrying continuous factors through `Alignment(x, y)`.
+//!
+//! Taffy alignment keywords only express the nine discrete values, so
+//! `Align`/`Center` already position a continuous alignment in pixels while
+//! the stack and shifted-box family used to snap it to the nearest keyword.
+//! This pass extends the same `along_offset` placement to:
 //!
 //! - `Stack`/`IndexedStack`: every non-positioned direct child is shifted
 //!   to `alongOffset(content - child)` with relative insets, keeping its
@@ -45,8 +46,10 @@ use bevy::ui::{ComputedNode, Node, Val};
 /// Spawned by `Container`, `FractionallySizedBox` and the escape boxes
 /// only when the widget's alignment is an [`Alignment::Custom`]; the
 /// widget's own alignment keywords are reset to start/start at spawn so
-/// the relative `left`/`top` offset is the entire placement. Consumed by
-/// [`sync_custom_alignment_system`]. Fixed at spawn (retune = respawn).
+/// the relative `left`/`top` offset is the entire placement.
+///
+/// Consumed by [`sync_custom_alignment_system`]. Fixed at spawn
+/// (retune = respawn).
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
 pub struct CustomAlignmentNode {
     alignment: Alignment,
@@ -79,9 +82,10 @@ impl CustomAlignmentNode {
 ///
 /// Stacks lay non-positioned children out absolutely in Taffy and size
 /// the stack from their measured extents; the runtime offset must not
-/// reclassify such a child as a Flutter `Positioned` child. Consumed by
-/// `is_positioned` in `runtime_stack`. Crate-owned: hosts should not
-/// insert or edit it.
+/// reclassify such a child as a Flutter `Positioned` child.
+///
+/// Consumed by `is_positioned` in `runtime_stack`. Crate-owned: hosts
+/// should not insert or edit it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
 pub struct StackOffsetNode;
 

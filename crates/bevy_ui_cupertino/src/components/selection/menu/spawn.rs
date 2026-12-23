@@ -64,10 +64,11 @@ impl CupertinoMenuAnchor {
     /// The panel width resolves dynamically from the viewport width and
     /// the effective text scale (`_CupertinoMenuWidth.fromScreenWidth`,
     /// `cupertino/menu_anchor.dart:116-144`: 250 phone / 262 tablet /
-    /// 370 phone large-text / 343 tablet large-text) and its placement
-    /// follows Flutter's menu layout delegate (ratio side/alignment,
-    /// flip across the anchor midpoint, 8 dp attachment gap and
-    /// viewport padding) unless [`Self::placement`] overrides it.
+    /// 370 phone large-text / 343 tablet large-text).
+    ///
+    /// The placement follows Flutter's menu layout delegate (ratio
+    /// side/alignment, flip across the anchor midpoint, 8 dp attachment
+    /// gap and viewport padding) unless [`Self::placement`] overrides it.
     #[must_use]
     pub fn new(trigger: impl Into<String>) -> Self {
         Self {

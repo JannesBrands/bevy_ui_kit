@@ -1,11 +1,13 @@
-//! Native menu focus lifecycle for Md3 menus (WP-A01).
+//! Native menu focus lifecycle for Material Design 3 menus (WP-A01).
 //!
 //! Split out of `menu.rs` for the LOC limit: this module mirrors
 //! `Md3MenuState::open` into the native `MenuFocusState` lifecycle of
 //! `bevy_ui_widgets` so `MenuPlugin` owns the focus-loss close
 //! (Flutter `TapRegion.onTapOutside` → `close()`,
-//! `menu_anchor.dart:3867`), and carries the press-driven outside
-//! close the native focus-loss path cannot express (WP-21-3/M3).
+//! `menu_anchor.dart:3867`).
+//!
+//! It also carries the press-driven outside close the native
+//! focus-loss path cannot express (WP-21-3/M3).
 
 #![allow(
     clippy::redundant_pub_crate,
@@ -32,10 +34,12 @@ fn entity_inside_subtree(target: Entity, root: Entity, parents: &Query<&ChildOf>
             .any(|ancestor| ancestor == root)
 }
 
-/// Returns `true` when `target` lives inside a submenu panel whose
-/// parent-menu chain leads back to `menu_entity` (WP-28-1/F-18: submenu
-/// panels are sibling overlay portals under the host, no longer `ChildOf`
-/// the parent menu, so the subtree walk alone cannot see them).
+/// Returns `true` when `target` lives inside a submenu panel of `menu_entity`.
+///
+/// The panel's parent-menu chain must lead back to `menu_entity`
+/// (WP-28-1/F-18: submenu panels are sibling overlay portals under the host,
+/// no longer `ChildOf` the parent menu, so the subtree walk alone cannot see
+/// them).
 pub(super) fn entity_inside_submenu_chain(
     target: Entity,
     menu_entity: Entity,
@@ -62,12 +66,14 @@ pub(super) fn entity_inside_submenu_chain(
     false
 }
 
-/// Returns `true` when `target` belongs to the menu surface itself or,
-/// for entity-anchored menus, to the anchor's subtree (the dropdown
-/// text field, caret, or trigger button). This is the "inside" region
-/// of Flutter's menu `TapRegion` (`menu_anchor.dart:3864-3869`): taps
-/// on the anchor do not count as outside taps. Open submenu panels of
-/// the menu are part of its scope as well.
+/// Returns `true` when `target` belongs to the menu's "inside" region.
+///
+/// That is the menu surface itself or, for entity-anchored menus, the
+/// anchor's subtree (the dropdown text field, caret, or trigger button).
+/// Open submenu panels of the menu are part of its scope as well.
+///
+/// This matches Flutter's menu `TapRegion` (`menu_anchor.dart:3864-3869`):
+/// taps on the anchor do not count as outside taps.
 fn entity_inside_menu_scope(
     target: Entity,
     menu_entity: Entity,
@@ -92,28 +98,29 @@ fn entity_inside_menu_scope(
 /// and anchor (WP-A01, WP-21-3/M3, Flutter `TapRegion.onTapOutside` →
 /// `close()`, `menu_anchor.dart:3867`).
 ///
-/// Registered once by `Md3SelectionPlugin`; only the original-target
-/// hop acts (the press bubbles through ancestors afterwards). The
-/// native `menu_on_lose_focus` close cannot cover every kind: for
-/// [`Md3MenuKind::Dropdown`] that system keeps a menu open only while
-/// focus is *inside the popup subtree*, but a dropdown's focus
-/// legitimately stays in its text field (`dropdown_menu.dart` keeps
-/// the field's `FocusNode` while the `MenuAnchor` panel is open), so
-/// the native close would fire immediately on open. For popup kinds
-/// the native close is focus-loss based, so a press that lands on a
-/// non-focusable surface (nothing moves focus) used to leave the
-/// panel open (WP-21-3/M3, `popup_menu.dart:1004-1007`); this observer
-/// is the press-driven equivalent for every kind and runs first: the
-/// closed state makes any later native `CloseAll` a no-op, so no
-/// dismissal is reported twice. The press itself is not consumed
-/// (Flutter's `consumeOutsideTap` defaults to `false`), so the
-/// outside widget still receives it.
+/// Registered once by `Md3SelectionPlugin`; only the original-target hop
+/// acts (the press bubbles through ancestors afterwards).
 ///
-/// Inline `Parent`-anchored previews keep their exemption: they are
-/// in-flow stand-ins, not overlay popups, and an unrelated press
-/// elsewhere must not dismiss them. Submenu panels are
-/// `Parent`-anchored too but carry [`Md3SubmenuPanel`] and behave as
-/// popups here.
+/// The native `menu_on_lose_focus` close cannot cover every kind. For
+/// [`Md3MenuKind::Dropdown`] that system keeps a menu open only while focus
+/// is *inside the popup subtree*, but a dropdown's focus legitimately stays
+/// in its text field (`dropdown_menu.dart` keeps the field's `FocusNode`
+/// while the `MenuAnchor` panel is open), so the native close would fire
+/// immediately on open. For popup kinds the native close is focus-loss
+/// based, so a press that lands on a non-focusable surface (nothing moves
+/// focus) used to leave the panel open (WP-21-3/M3,
+/// `popup_menu.dart:1004-1007`).
+///
+/// This observer is the press-driven equivalent for every kind and runs
+/// first: the closed state makes any later native `CloseAll` a no-op, so no
+/// dismissal is reported twice. The press itself is not consumed (Flutter's
+/// `consumeOutsideTap` defaults to `false`), so the outside widget still
+/// receives it.
+///
+/// Inline `Parent`-anchored previews keep their exemption: they are in-flow
+/// stand-ins, not overlay popups, and an unrelated press elsewhere must not
+/// dismiss them. Submenu panels are `Parent`-anchored too but carry
+/// [`Md3SubmenuPanel`] and behave as popups here.
 pub(crate) fn on_menu_pointer_press_outside(
     press: On<PointerPress>,
     parents: Query<&ChildOf>,
@@ -147,29 +154,28 @@ pub(crate) fn on_menu_pointer_press_outside(
 /// Mirrors one menu's open state into its native focus lifecycle
 /// (WP-A01) and runs the dropdown-kind focus watch.
 ///
-/// Popup kinds acquire focus: `Opening(First)` hands the first
-/// enabled row to native `menu_acquire_focus`, which focuses it and
-/// settles on `Open`; once open, native `menu_on_lose_focus` closes
-/// the menu (`CloseAll` → `OutsideClick` dismissal in the crate's
-/// `on_menu_event`) whenever focus leaves the panel subtree. Inline
-/// `Parent`-anchored previews keep `Closed` (they are in-flow
-/// stand-ins, not overlay popups, and must not steal focus at spawn).
-/// A menu with no enabled row never enters `Opening` (native acquire
-/// would warn every frame). The portal scrim stays disabled
-/// (`dismiss_on_scrim: false`), so outside taps still reach their
-/// target.
+/// Popup kinds acquire focus: `Opening(First)` hands the first enabled row
+/// to native `menu_acquire_focus`, which focuses it and settles on `Open`;
+/// once open, native `menu_on_lose_focus` closes the menu (`CloseAll` →
+/// `OutsideClick` dismissal in the crate's `on_menu_event`) whenever focus
+/// leaves the panel subtree.
 ///
-/// The Dropdown kind deliberately stays `Closed`: its focus remains
-/// in the anchor text field, outside the popup subtree, so the
-/// native focus-loss close would fire immediately on open. Its
-/// outside-click close is the focus watch here plus
-/// [`on_menu_pointer_press_outside`] (which also covers a press
-/// outside before focus ever entered the anchor subtree). The watch
-/// arms once focus is inside the menu/anchor scope and closes with
-/// `OutsideClick` when focus leaves it again (moved to another
-/// widget, or cleared by an outside press in a full app); a dropdown
-/// opened with no focus inside (programmatic/headless activation)
-/// stays open meanwhile.
+/// Inline `Parent`-anchored previews keep `Closed` (they are in-flow
+/// stand-ins, not overlay popups, and must not steal focus at spawn). A menu
+/// with no enabled row never enters `Opening` (native acquire would warn
+/// every frame). The portal scrim stays disabled (`dismiss_on_scrim: false`),
+/// so outside taps still reach their target.
+///
+/// The Dropdown kind deliberately stays `Closed`: its focus remains in the
+/// anchor text field, outside the popup subtree, so the native focus-loss
+/// close would fire immediately on open. Its outside-click close is the
+/// focus watch here plus [`on_menu_pointer_press_outside`] (which also
+/// covers a press outside before focus ever entered the anchor subtree).
+///
+/// The watch arms once focus is inside the menu/anchor scope and closes
+/// with `OutsideClick` when focus leaves it again (moved to another widget,
+/// or cleared by an outside press in a full app); a dropdown opened with no
+/// focus inside (programmatic/headless activation) stays open meanwhile.
 pub(super) fn mirror_menu_focus_state(
     entity: Entity,
     state: &mut Md3MenuState,

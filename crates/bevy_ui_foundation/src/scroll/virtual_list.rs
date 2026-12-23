@@ -98,12 +98,14 @@ pub struct VirtualListState {
     /// priority over [`Self::cache_extent_px`] (WP-8/S-22).
     pub overscan_is_explicit: bool,
     /// Keep-alive retention bound (WP-8/S-24): at most this many
-    /// out-of-range items stay materialized (hidden via
-    /// [`Visibility::Hidden`]; Bevy 0.20's `Display` is a `Node` field,
-    /// not a component Commands can insert, and rows are absolutely
-    /// positioned so hidden rows hold no layout space) instead of
-    /// being despawned; `0` (the default) despawns immediately, as
-    /// before. Re-entry restores [`Visibility::Inherited`].
+    /// out-of-range items stay materialized instead of being despawned;
+    /// `0` (the default) despawns immediately, as before. Re-entry
+    /// restores [`Visibility::Inherited`].
+    ///
+    /// Retained items are hidden via [`Visibility::Hidden`]: Bevy 0.20's
+    /// `Display` is a `Node` field, not a component Commands can insert,
+    /// and rows are absolutely positioned so hidden rows hold no layout
+    /// space.
     pub keep_alive_max: usize,
     /// Indices currently retained out of range by keep-alive, oldest
     /// first (eviction order); every entry is also in
@@ -146,10 +148,11 @@ pub struct VirtualListState {
     /// index. The scroll range stays the finite spacer
     /// (`total_count * item_extent_px`); hosts paint/normalize laps
     /// through [`super::fixed_extent::FixedExtentSnap`]. Defaults to
-    /// `false`. The mapping is captured when a row materializes:
-    /// changing it on a live list rewrites
-    /// [`VirtualListItemPosition`]s but does not rebuild rows that
-    /// already exist.
+    /// `false`.
+    ///
+    /// The mapping is captured when a row materializes: changing it on a
+    /// live list rewrites [`VirtualListItemPosition`]s but does not
+    /// rebuild rows that already exist.
     pub looping: bool,
 }
 
@@ -304,16 +307,19 @@ impl VirtualListState {
     ///
     /// `build_item` receives the representative index
     /// ([`Self::representative_index`]: `index_offset`-shifted,
-    /// modulo-wrapped when [`Self::looping`]), [`Commands`], and the list container so it can
-    /// spawn and parent the row itself. Existing entities for still-visible indices are preserved
-    /// and their [`VirtualListItemPosition`] is rewritten whenever it
-    /// actually changes (WP-8/S-24): an `item_extent_px` change
-    /// repositions occupied rows in the same reconcile instead of
-    /// leaving stale offsets until recycle, while an unchanged
-    /// placement is not re-inserted per scroll frame. Out-of-range items despawn immediately unless
-    /// keep-alive retention ([`Self::keep_alive_max`]) holds them
-    /// hidden; a retained item re-entering the range keeps its entity
-    /// (and host component state) and gets its display restored.
+    /// modulo-wrapped when [`Self::looping`]), [`Commands`], and the list
+    /// container so it can spawn and parent the row itself.
+    ///
+    /// Existing entities for still-visible indices are preserved and their
+    /// [`VirtualListItemPosition`] is rewritten whenever it actually changes
+    /// (WP-8/S-24): an `item_extent_px` change repositions occupied rows in
+    /// the same reconcile instead of leaving stale offsets until recycle,
+    /// while an unchanged placement is not re-inserted per scroll frame.
+    ///
+    /// Out-of-range items despawn immediately unless keep-alive retention
+    /// ([`Self::keep_alive_max`]) holds them hidden; a retained item
+    /// re-entering the range keeps its entity (and host component state)
+    /// and gets its display restored.
     pub fn reconcile(
         &mut self,
         commands: &mut Commands,
@@ -562,8 +568,9 @@ impl VirtualListView {
     /// [`ScrollPosition`], and [`RelativeCursorPosition`] (deliberately no stock
     /// `bevy_ui_widgets::ScrollArea`, whose wheel observer would kill a seeded
     /// trackpad-pan coast — see the module docs), so mouse-wheel input scrolls the
-    /// list out of the box. Rows are positioned at
-    /// `index * item_extent_px` inside a content spacer of
+    /// list out of the box.
+    ///
+    /// Rows are positioned at `index * item_extent_px` inside a content spacer of
     /// `total_count * item_extent_px` logical pixels.
     #[must_use]
     pub fn new(
@@ -1333,8 +1340,10 @@ pub fn sync_virtual_lists_system(
 /// the main-axis inset to `index * item_extent_px` (`top` when vertical,
 /// `left` when horizontal; filling the cross axis when the row has no
 /// explicit cross size), so scroll order always matches logical item order
-/// regardless of `HashMap` iteration order. The main-axis size follows
-/// `item_extent_px` changes for sizes this system wrote (recorded in
+/// regardless of `HashMap` iteration order.
+///
+/// The main-axis size follows `item_extent_px` changes for sizes this
+/// system wrote (recorded in
 /// [`VirtualListItemPosition::system_written_main_size_px`]); explicit
 /// host pixel sizes are never rewritten.
 ///

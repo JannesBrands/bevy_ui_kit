@@ -56,23 +56,29 @@ pub struct IconButton {
     /// Width tier.
     pub width: Md3IconButtonWidth,
     /// Explicit painted-height override in logical pixels, mirroring a
-    /// Flutter `ButtonStyle.minimumSize`/`fixedSize` height. Applies only
-    /// to variants with a painted surface ([`Md3IconButtonVariant::has_painted_surface`]);
-    /// the standard variant keeps its hit-target box. When unset, the size
-    /// tier's [`Md3ButtonSize::height_dp`] paints. Hosts mirroring the
-    /// Flutter gallery's `_iconButtonStyle` (`fixedSize: Size(48, hitHeight)`,
-    /// `actions.dart`) pass the tier's hit height here (and
-    /// [`Self::painted_width_dp`] `48`) so the surface fills the hit box.
+    /// Flutter `ButtonStyle.minimumSize`/`fixedSize` height.
+    ///
+    /// Applies only to variants with a painted surface
+    /// ([`Md3IconButtonVariant::has_painted_surface`]); the standard variant
+    /// keeps its hit-target box. When unset, the size tier's
+    /// [`Md3ButtonSize::height_dp`] paints.
+    ///
+    /// Hosts mirroring the Flutter gallery's `_iconButtonStyle`
+    /// (`fixedSize: Size(48, hitHeight)`, `actions.dart`) pass the tier's
+    /// hit height here (and [`Self::painted_width_dp`] `48`) so the surface
+    /// fills the hit box.
     pub painted_height_dp: Option<f32>,
     /// Explicit painted-width override in logical pixels (see
-    /// [`Self::painted_height_dp`]). When unset but a painted height is
-    /// overridden, the width follows the height (the square standard-width
-    /// tiers paint `height x height`); otherwise the tier's expressive
-    /// `minimumSize` width for [`Self::width`] paints
-    /// ([`Md3IconButtonWidth::painted_width_dp`]).
+    /// [`Self::painted_height_dp`]).
+    ///
+    /// When unset but a painted height is overridden, the width follows the
+    /// height (the square standard-width tiers paint `height x height`);
+    /// otherwise the tier's expressive `minimumSize` width for
+    /// [`Self::width`] paints ([`Md3IconButtonWidth::painted_width_dp`]).
     pub painted_width_dp: Option<f32>,
-    /// Explicit horizontal padding override in logical pixels, applied on
-    /// each side in place of the size-derived default
+    /// Explicit horizontal padding override in logical pixels.
+    ///
+    /// Applied on each side in place of the size-derived default
     /// (`size.horizontal_padding_dp() * 0.5`, which reproduces Flutter's
     /// default 8 dp padding at the small tier). The Flutter gallery's
     /// `_iconButtonStyle` overrides padding to zero inside its fixed-size
@@ -104,16 +110,20 @@ pub struct IconButton {
     /// resolves against the theme's `materialTapTargetSize` at spawn.
     pub tap_target_size: Option<Md3TapTargetSize>,
     /// Optional painted-size constraints (`IconButton.constraints`,
-    /// `icon_button.dart:535-553`): the minima become the painted node's
-    /// `min_width`/`min_height` (in place of the tier size) and the
-    /// maxima its `max_width`/`max_height`, mirroring Flutter's mapping
-    /// onto `minimumSize`/`maximumSize` (`icon_button.dart:721-726`).
+    /// `icon_button.dart:535-553`).
+    ///
+    /// The minima become the painted node's `min_width`/`min_height` (in
+    /// place of the tier size) and the maxima its
+    /// `max_width`/`max_height`, mirroring Flutter's mapping onto
+    /// `minimumSize`/`maximumSize` (`icon_button.dart:721-726`).
+    ///
     /// The padded tap target still floors the outer footprint at 48 dp
     /// around a smaller painted surface; only `shrinkWrap` lets the
     /// footprint follow the constraints down. Like the painted-size
-    /// overrides above, this is a spawn-time snapshot. Flutter's
-    /// `splashRadius` parameter has no M3 effect (the M3 defaults resolve
-    /// no splash radius), so this crate deliberately exposes no
+    /// overrides above, this is a spawn-time snapshot.
+    ///
+    /// Flutter's `splashRadius` parameter has no M3 effect (the M3 defaults
+    /// resolve no splash radius), so this crate deliberately exposes no
     /// splash-radius field.
     pub constraints: Option<Md3IconButtonConstraints>,
     /// Flat per-instance style overrides (`Md3ButtonStyle`).
@@ -183,11 +193,12 @@ impl IconButton {
     /// whose interior cut-outs (`check_box`'s check) show the container
     /// colour. Material Symbols carries both designs in one codepoint, so
     /// the filled design is requested through the `FILL` font variation
-    /// exactly while the explicit `selected_icon` is displayed. A toggle
-    /// without a `selected_icon` keeps showing its resting (outline) glyph
-    /// while selected — like the gallery's "Star selected" `star_border`
-    /// specimen, whose interior stays transparent in Flutter — so selection
-    /// alone never fills the glyph.
+    /// exactly while the explicit `selected_icon` is displayed.
+    ///
+    /// A toggle without a `selected_icon` keeps showing its resting
+    /// (outline) glyph while selected — like the gallery's "Star selected"
+    /// `star_border` specimen, whose interior stays transparent in Flutter
+    /// — so selection alone never fills the glyph.
     #[must_use]
     pub const fn shows_filled_selected_icon(&self) -> bool {
         self.toggle_state.is_selected() && self.selected_icon.is_some()
@@ -201,10 +212,12 @@ impl IconButton {
     /// `32/40/56/96/136` dp heights (`icon_button_defaults_m3e.g.dart` ›
     /// `minimumSize`) — unless [`Self::painted_height_dp`] overrides it.
     /// The 48 dp tap target is padded *outside* that surface (see
-    /// `action_node`), never painted. The transparent standard variant
-    /// paints the same surface for its ripple/wash (radius `20`, not the
-    /// 48 dp hit box), exactly like Flutter's 40 dp `Material` centred in
-    /// the tap target (`button_style_button.dart:595-613`).
+    /// `action_node`), never painted.
+    ///
+    /// The transparent standard variant paints the same surface for its
+    /// ripple/wash (radius `20`, not the 48 dp hit box), exactly like
+    /// Flutter's 40 dp `Material` centred in the tap target
+    /// (`button_style_button.dart:595-613`).
     #[must_use]
     pub const fn effective_painted_height_dp(&self) -> f32 {
         match self.painted_height_dp {
@@ -443,8 +456,10 @@ impl Md3IconButton {
 
     /// Overrides the painted height in logical pixels, mirroring a
     /// Flutter `ButtonStyle` whose `minimumSize`/`fixedSize` height is set
-    /// explicitly. Unset, filled/tonal/outlined buttons paint at the size
-    /// tier's framework height (`40` dp at Small/Baseline, `32/40/56/96/136`
+    /// explicitly.
+    ///
+    /// Unset, filled/tonal/outlined buttons paint at the size tier's
+    /// framework height (`40` dp at Small/Baseline, `32/40/56/96/136`
     /// dp expressively) inside the padded tap target. The standard
     /// variant ignores the override (it paints no surface).
     #[must_use]

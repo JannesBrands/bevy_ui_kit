@@ -134,13 +134,14 @@ impl Md3AppBarVariant {
     ///
     /// Flutter's base `SliverAppBar` defaults `toolbarHeight` to
     /// `kToolbarHeight` = 56 dp (`material/app_bar.dart:1600`,
-    /// `material/constants.dart:30`), so the small/centre-aligned and
-    /// search variants use [`APP_BAR_TOOLBAR_HEIGHT_DP`]; the named
-    /// medium/large constructors default it to their config collapsed
-    /// height of 64 dp (`app_bar.dart:1671,1742,2580,2603`). This is
-    /// the *sliver* toolbar height: the non-sliver M3 small bar keeps
-    /// its 64 dp spec height ([`Self::height_dp`], the M3
-    /// `toolbarHeight` default at `app_bar.dart:2526`).
+    /// `material/constants.dart:30`), so the small/centre-aligned and search
+    /// variants use [`APP_BAR_TOOLBAR_HEIGHT_DP`]. The named medium/large
+    /// constructors default it to their config collapsed height of 64 dp
+    /// (`app_bar.dart:1671,1742,2580,2603`).
+    ///
+    /// This is the *sliver* toolbar height: the non-sliver M3 small bar keeps
+    /// its 64 dp spec height ([`Self::height_dp`], the M3 `toolbarHeight`
+    /// default at `app_bar.dart:2526`).
     #[must_use]
     pub const fn toolbar_height_dp(self) -> f32 {
         match self {
@@ -153,12 +154,13 @@ impl Md3AppBarVariant {
     ///
     /// WP-21-2 (NAV-03): the collapsed height is derived from the
     /// toolbar height ([`Self::toolbar_height_dp`]) exactly like
-    /// Flutter — the base `SliverAppBar` defaults
+    /// Flutter. The base `SliverAppBar` defaults
     /// `collapsedHeight ?? toolbarHeight` (`material/app_bar.dart:2093`),
     /// so a small sliver collapses 64 → 56 dp instead of the old
     /// always-64, and the medium/large configs collapse to their
-    /// 64 dp toolbar height (`app_bar.dart:2580,2603`). The crate
-    /// renders flexible variants at their expanded height; hosts
+    /// 64 dp toolbar height (`app_bar.dart:2580,2603`).
+    ///
+    /// The crate renders flexible variants at their expanded height; hosts
     /// that implement the collapse themselves can read this value.
     #[must_use]
     pub const fn collapsed_height_dp(self) -> f32 {
@@ -169,9 +171,11 @@ impl Md3AppBarVariant {
     ///
     /// Medium top app bars use `headlineSmall` (24 sp) and large ones
     /// `headlineMedium` (28 sp) while expanded; every other variant keeps
-    /// `titleLarge` (22 sp). [`crate::components::navigation::Md3AppBar`] renders `titleLarge` for all
-    /// variants, matching the gallery reference; callers that drive the M3
-    /// collapse pass this token to
+    /// `titleLarge` (22 sp).
+    ///
+    /// [`crate::components::navigation::Md3AppBar`] renders `titleLarge`
+    /// for all variants, matching the gallery reference; callers that drive
+    /// the M3 collapse pass this token to
     /// [`crate::components::navigation::Md3AppBar::title_style`].
     #[must_use]
     pub const fn expanded_title_token(self) -> TypeScaleToken {
@@ -213,8 +217,9 @@ pub(super) const fn sanitize_bar_opacity(opacity: f32) -> f32 {
 /// Runtime state of an app bar.
 ///
 /// Inserting a new state re-applies the scroll-triggered fill through the
-/// observer that every [`crate::components::navigation::Md3AppBar`] installs, so applications can simply
-/// replace the component when their scroll offset crosses the threshold:
+/// observer that every [`crate::components::navigation::Md3AppBar`]
+/// installs, so applications can simply replace the component when their
+/// scroll offset crosses the threshold:
 ///
 /// ```ignore
 /// app.world_mut()
@@ -267,9 +272,10 @@ impl Md3AppBarState {
     /// ([`Md3AppBarVariant::stacked_height_dp`]): the search variant
     /// reports the honest 128 dp total (72 dp title/subtitle column
     /// plus the 56 dp field), not the 56 dp field height that
-    /// [`Md3AppBarVariant::height_dp`] keeps reporting (md-nav WP-5,
-    /// NAV-16; Flutter `AppBar.preferredSize` is toolbar plus bottom,
-    /// `material/app_bar.dart:230`).
+    /// [`Md3AppBarVariant::height_dp`] keeps reporting.
+    ///
+    /// See md-nav WP-5/NAV-16; Flutter's `AppBar.preferredSize` is the
+    /// toolbar plus the bottom slot (`material/app_bar.dart:230`).
     #[must_use]
     pub const fn height_dp(self) -> f32 {
         self.variant.stacked_height_dp()

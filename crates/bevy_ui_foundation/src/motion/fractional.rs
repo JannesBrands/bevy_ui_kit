@@ -1,3 +1,6 @@
+//! `AnimatedFractionallySizedBox`: animates its child's size as a fraction
+//! of the parent box, mirroring Flutter's widget of the same name.
+
 use super::curve::EasingCurve;
 use super::driver::{MotionDriver, SpringDescription};
 use super::helpers::animated_driver_builder;
@@ -177,6 +180,9 @@ impl AnimatedFractionallySizedBoxState {
         self.set_timed_height_factor_opt(Some(height_factor), duration_secs, curve);
     }
 
+    /// Timed width retarget that accepts `None` to clear the axis
+    /// (pass-through); shared by [`Self::set_timed_width_factor`] and
+    /// [`Self::set_timed_factors`].
     fn set_timed_width_factor_opt(
         &mut self,
         width_factor: Option<f32>,
@@ -186,6 +192,9 @@ impl AnimatedFractionallySizedBoxState {
         self.retarget_timed_factor(0, width_factor, duration_secs, curve);
     }
 
+    /// Timed height retarget that accepts `None` to clear the axis
+    /// (pass-through); shared by [`Self::set_timed_height_factor`] and
+    /// [`Self::set_timed_factors`].
     fn set_timed_height_factor_opt(
         &mut self,
         height_factor: Option<f32>,
@@ -401,13 +410,15 @@ fn fraction_percent(factor: f32) -> Val {
 /// Unlike the static `FractionallySizedBox` (which spawns children directly
 /// when no factor is set), the animated box always creates its inner
 /// fractional node so factors can be retargeted later; a pass-through axis
-/// renders the inner node at `100%`, which is layout-identical. Like the
-/// static box, fractional axes keep an `auto` outer extent that
+/// renders the inner node at `100%`, which is layout-identical.
+///
+/// Like the static box, fractional axes keep an `auto` outer extent that
 /// shrink-wraps the inner node (sized in pixels by
 /// `sync_sizing_boxes_system` in definite parents, reading the current
-/// animated factors from the state component). The fractional step
-/// runs in `UiSystems::PostLayout` immediately before that sizing
-/// pass (WP-13/A-18), which supersedes its inner percentage on
+/// animated factors from the state component).
+///
+/// The fractional step runs in `UiSystems::PostLayout` immediately before
+/// that sizing pass (WP-13/A-18), which supersedes its inner percentage on
 /// definite axes.
 pub struct AnimatedFractionallySizedBox {
     width_factor: Option<f32>,

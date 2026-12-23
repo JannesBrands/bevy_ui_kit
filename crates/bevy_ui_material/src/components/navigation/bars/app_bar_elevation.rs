@@ -28,11 +28,12 @@ use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor};
 /// `widget > builder theme > Md3Theme.app_bar_theme > M3 default`
 /// (Flutter `AppBar.elevation`/`scrolledUnderElevation`/
 /// `shadowColor`/`surfaceTintColor`, `app_bar.dart:203-207,948-955`).
-/// The state-insert observer and the sliver-link adapter both
-/// re-apply it when the scrolled flag flips, so hosts only ever
-/// toggle [`Md3AppBarState`]. Defaults stay tonal: both elevations
-/// resolve to level 0 and no shadow/tint components are stamped
-/// unless a value was explicitly resolved.
+///
+/// The state-insert observer and the sliver-link adapter both re-apply it
+/// when the scrolled flag flips, so hosts only ever toggle
+/// [`Md3AppBarState`]. Defaults stay tonal: both elevations resolve to
+/// level 0 and no shadow/tint components are stamped unless a value was
+/// explicitly resolved.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 #[allow(
     clippy::redundant_pub_crate,
@@ -75,8 +76,10 @@ impl Md3AppBarElevationStyle {
 /// Resolves one elevation slot: the widget/builder binding wins,
 /// then the continuous theme `dp`, then the discrete theme level
 /// (md-nav WP-26-6/NAV-02; `*_dp` wins over the level field,
-/// WP-26-1 precedent). Non-finite/negative theme `dp` values are
-/// ignored rather than collapsing the slot to 0.
+/// WP-26-1 precedent).
+///
+/// Non-finite/negative theme `dp` values are ignored rather than
+/// collapsing the slot to 0.
 pub(super) fn resolve_app_bar_elevation(
     widget: Option<ThemeElevation>,
     theme_dp: Option<f32>,
@@ -95,8 +98,9 @@ pub(super) fn resolve_app_bar_elevation(
 /// non-picking background layer (WP-26-6/NAV-04): absolute with
 /// zero insets (Flutter hands `flexibleSpace` the bar's full size
 /// in its `Stack`, `app_bar.dart:1195`), clipped to the bar, and
-/// ignored by picking so the toolbar row keeps its hits. The
-/// entity's own subtree/content sizing is untouched.
+/// ignored by picking so the toolbar row keeps its hits.
+///
+/// The entity's own subtree/content sizing is untouched.
 pub(super) fn stamp_flexible_space(commands: &mut Commands, entity: Entity) {
     commands.entity(entity).insert(Pickable::IGNORE);
     commands.queue(move |world: &mut bevy::ecs::world::World| {
@@ -119,10 +123,11 @@ pub(super) fn stamp_flexible_space(commands: &mut Commands, entity: Entity) {
 /// tonal `surfaceContainer` fill and sets
 /// `shadowColor: Colors.transparent` (`app_bar_defaults_m3.g.dart`),
 /// so [`ThemeElevation`] stays at [`ElevationLevel::Level0`] and no
-/// drop shadow paints. Bars that resolved elevations via the
-/// builder/theme slots re-apply their `Md3AppBarElevationStyle`
-/// (resting ↔ scrolled-under binding, shadow colour, tinted fill
-/// snapshot) on every state insert.
+/// drop shadow paints.
+///
+/// Bars that resolved elevations via the builder/theme slots re-apply
+/// their `Md3AppBarElevationStyle` (resting ↔ scrolled-under binding,
+/// shadow colour, tinted fill snapshot) on every state insert.
 pub(super) fn on_app_bar_state_inserted(
     insert: On<Insert<Md3AppBarState>>,
     states: Query<&Md3AppBarState>,
@@ -186,7 +191,9 @@ pub(super) fn on_app_bar_state_inserted(
 ///
 /// Covers both inserts (spawn / host replacement, also handled by the
 /// state observer) and in-place mutations such as the sliver-link adapter's
-/// `set_scrolled`; the marker is what the central
+/// `set_scrolled`.
+///
+/// The marker is what the central
 /// [`crate::core::interaction::sync_md3_scrolled_under_system`] mirrors as
 /// well, so app bars feed `WidgetState.scrolledUnder` like Flutter's
 /// `_AppBarState._scrolledUnder` (`material/app_bar.dart:824-882`).

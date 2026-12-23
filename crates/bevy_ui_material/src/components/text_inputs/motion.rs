@@ -10,24 +10,29 @@ use super::{Md3SearchState, Md3TextFieldState};
 
 /// Time-driven open/close transition of an `Md3SearchViewPanel`.
 ///
-/// Flutter pushes the `SearchView` as a route whose `transitionDuration` is
-/// `_kOpenViewDuration` = 600 ms (`search_anchor.dart:38-39`). The rect tween
-/// uses `Curves.easeInOutCubicEmphasized` and the content fades on staggered
-/// intervals: the surface over the first half, the divider over the first
-/// sixth, the icons over the second sixth, and the result list from
-/// `133/600` to `233/600` (`search_anchor.dart:40-48`).
+/// Flutter pushes the `SearchView` as a route whose `transitionDuration`
+/// is `_kOpenViewDuration` = 600 ms (`search_anchor.dart:38-39`).
 ///
-/// The Rust shell cannot tween a route rect, so the panel translates and scales
-/// out of the bar while the surface and the list fade with the same intervals.
+/// The rect tween uses `Curves.easeInOutCubicEmphasized` and the content
+/// fades on staggered intervals: the surface over the first half, the
+/// divider over the first sixth, the icons over the second sixth, and the
+/// result list from `133/600` to `233/600`
+/// (`search_anchor.dart:40-48`).
+///
+/// The Rust shell cannot tween a route rect, so the panel translates and
+/// scales out of the bar while the surface and the list fade with the
+/// same intervals.
+///
 /// `animate_search_view_system` advances the component from `Time`;
-/// clicking a result or pressing `Escape` starts the reverse transition before
-/// the panel is despawned. Reduced Motion resolves the transition immediately.
+/// clicking a result or pressing `Escape` starts the reverse transition
+/// before the panel is despawned. Reduced Motion resolves the transition
+/// immediately.
 ///
 /// The closing transition samples every interval through its flipped
 /// `reverseCurve` (`search_anchor.dart` wraps each `Interval` in
-/// `FlippedCurve` for the pop): at controller progress `p` a closing element
-/// reads `1 - interval(1 - p)`, so the elements that faded in last disappear
-/// first.
+/// `FlippedCurve` for the pop): at controller progress `p` a closing
+/// element reads `1 - interval(1 - p)`, so the elements that faded in
+/// last disappear first.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Md3SearchViewMotion {
     /// Linear progress from closed (`0.0`) to fully open (`1.0`).
@@ -157,14 +162,17 @@ impl Md3SearchViewMotion {
 /// Fade transition of the collapsed `Md3Search` anchor bar.
 ///
 /// Flutter fades the anchor (the `SearchBar`) out over 150 ms as the view
-/// route opens and back in as it closes (`search_anchor.dart`); the fade runs
-/// on `fastOutSlowIn` with the flipped curve in reverse, like the label
-/// transition of the input decorator. `animate_search_anchor_system`
-/// advances the component from `Time` and applies [`Self::opacity`] to the
-/// bar container's `ThemeColorAlpha`. A statically spawned expanded search
-/// is settled builder state (the panel likewise spawns settled), so its bar
-/// stays visible until the expansion state first changes at runtime;
-/// Reduced Motion resolves the fade immediately.
+/// route opens and back in as it closes (`search_anchor.dart`). The fade
+/// runs on `fastOutSlowIn` with the flipped curve in reverse, like the
+/// label transition of the input decorator.
+///
+/// `animate_search_anchor_system` advances the component from `Time` and
+/// applies [`Self::opacity`] to the bar container's `ThemeColorAlpha`.
+///
+/// A statically spawned expanded search is settled builder state (the
+/// panel likewise spawns settled), so its bar stays visible until the
+/// expansion state first changes at runtime; Reduced Motion resolves the
+/// fade immediately.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Md3SearchAnchorMotion {
     /// Linear controller progress from bar visible (`0.0`) to faded (`1.0`).
@@ -275,34 +283,44 @@ const SHAKE_OSCILLATIONS: f32 = 1.5;
 ///
 /// Flutter's `InputDecorator` animates the floating label over
 /// `_kTransitionDuration = 167 ms` (`input_decorator.dart:40`) through a
-/// `CurvedAnimation` with the `fastOutSlowIn` curve forward and its flipped
-/// curve in reverse: the label scales from `1.0` to `_kFinalLabelScale`
-/// (`0.75`, `input_decorator.dart:42`), translates from its inline position
-/// (`labelShouldWithdraw == false`, i.e. blurred and empty) to the container
-/// edge, and cross-fades between its unfocused and focused colours. The
-/// inline hint fades independently over `_kHintFadeTransitionDuration =
-/// 20 ms` (`input_decorator.dart:63`, `AnimatedOpacity` on `fastOutSlowIn`),
-/// driven by its own small controller rather than a scaled copy of the label
-/// progress. When an error message appears or changes, the shaking-label
-/// controller (`_shakingLabelController`, `input_decorator.dart:2029`) plays
-/// a 167 ms horizontal shake of the floating label. The character counter has
-/// no animation in Flutter (only an `AnimatedDefaultTextStyle` restyle on
-/// style changes), so it never pulses.
+/// `CurvedAnimation` with the `fastOutSlowIn` curve forward and its
+/// flipped curve in reverse.
 ///
-/// The border indicator animates on the same controller: Flutter's
-/// `_BorderContainer` (`input_decorator.dart:222-228, 247-251`) owns a second
-/// 167 ms `AnimationController` on the identical `fastOutSlowIn` curve
-/// (flipped in reverse) and lerps the resolved border side (`BorderSide`
-/// width and colour, `input_border.dart:214-232`) whenever the focused
-/// border resolves differently. This shell reuses the focus controller
-/// progress above instead of a second timer: [`Self::eased_focus_progress`]
-/// drives both border width (`1.0` unfocused to `2.0` focused,
-/// `input_decorator.dart:5972, 5980`) and border colour (unfocused
-/// `outline`/`onSurfaceVariant`, focused `primary`; `error` while in the
-/// error state). `sync_text_field_visuals_system` still paints the target
-/// token/width in the focus frame (the fallback for shells without motion
-/// state); `animate_text_field_visuals_system` overwrites them with the
-/// lerped values in the same frame and on every frame until the controller
+/// The label scales from `1.0` to `_kFinalLabelScale` (`0.75`,
+/// `input_decorator.dart:42`), translates from its inline position
+/// (`labelShouldWithdraw == false`, i.e. blurred and empty) to the
+/// container edge, and cross-fades between its unfocused and focused
+/// colours.
+///
+/// The inline hint fades independently over
+/// `_kHintFadeTransitionDuration = 20 ms` (`input_decorator.dart:63`,
+/// `AnimatedOpacity` on `fastOutSlowIn`), driven by its own small
+/// controller rather than a scaled copy of the label progress.
+///
+/// When an error message appears or changes, the shaking-label
+/// controller (`_shakingLabelController`, `input_decorator.dart:2029`)
+/// plays a 167 ms horizontal shake of the floating label. The character
+/// counter has no animation in Flutter (only an
+/// `AnimatedDefaultTextStyle` restyle on style changes), so it never
+/// pulses.
+///
+/// The border indicator animates on the same controller. Flutter's
+/// `_BorderContainer` (`input_decorator.dart:222-228, 247-251`) owns a
+/// second 167 ms `AnimationController` on the identical `fastOutSlowIn`
+/// curve (flipped in reverse) and lerps the resolved border side
+/// (`BorderSide` width and colour, `input_border.dart:214-232`)
+/// whenever the focused border resolves differently.
+///
+/// This shell reuses the focus controller progress above instead of a
+/// second timer: [`Self::eased_focus_progress`] drives both border width
+/// (`1.0` unfocused to `2.0` focused, `input_decorator.dart:5972, 5980`)
+/// and border colour (unfocused `outline`/`onSurfaceVariant`, focused
+/// `primary`; `error` while in the error state).
+///
+/// `sync_text_field_visuals_system` still paints the target token/width
+/// in the focus frame (the fallback for shells without motion state);
+/// `animate_text_field_visuals_system` overwrites them with the lerped
+/// values in the same frame and on every frame until the controller
 /// settles.
 ///
 /// `animate_text_field_visuals_system` advances the component from the
@@ -580,8 +598,10 @@ fn approach(value: f32, target: f32, step: f32) -> f32 {
 /// `_labelShouldWithdraw = !isEmpty || (isFocused && enabled)`
 /// (`input_decorator.dart:1964`): a disabled non-empty field still
 /// floats its label, while focus alone only withdraws it when enabled
-/// (md-inputs WP-4/T17). The `floatingLabelBehavior` override (WP-4/T3)
-/// still wins: `always` floats even disabled/empty, `never` never floats.
+/// (md-inputs WP-4/T17).
+///
+/// The `floatingLabelBehavior` override (WP-4/T3) still wins: `always`
+/// floats even disabled/empty, `never` never floats.
 pub(super) const fn label_is_floating(state: &Md3TextFieldState) -> bool {
     match state.floating_label_behavior {
         super::decoration::Md3FloatingLabelBehavior::Always => true,
@@ -610,8 +630,9 @@ pub(super) fn hint_alpha(state: &Md3TextFieldState, motion: Option<&Md3TextField
 /// Flutter fades the hint in over `_kHintFadeTransitionDuration` once the
 /// label floats away (`input_decorator.dart:58-63`); the fade has its own
 /// controller, so it completes long before the 167 ms label transition.
-/// Without a label (or with a value, which blanks the hint text itself) the
-/// hint target is fully visible.
+///
+/// Without a label (or with a value, which blanks the hint text itself)
+/// the hint target is fully visible.
 pub(super) const fn hint_target(state: &Md3TextFieldState) -> f32 {
     if !state.value.is_empty() || state.label.is_empty() || label_is_floating(state) {
         1.0
@@ -625,10 +646,12 @@ const FINAL_LABEL_SCALE: f32 = 0.75;
 
 /// Height of the floating-label layout row in device-independent pixels.
 ///
-/// Flutter allocates `contentPadding.top + floatingLabelHeight` above the input
-/// line. For the M3 filled field that is `8 + (4 + 0.75 * 16) = 24`; the
-/// gallery's hand-tuned shell uses a 22 dp label row plus its own 7/8 dp top
-/// padding, which the crate mirrors so both rasterizers land on the same rows.
+/// Flutter allocates `contentPadding.top + floatingLabelHeight` above the
+/// input line. For the M3 filled field that is `8 + (4 + 0.75 * 16) = 24`.
+///
+/// The gallery's hand-tuned shell uses a 22 dp label row plus its own 7/8
+/// dp top padding, which the crate mirrors so both rasterizers land on the
+/// same rows.
 pub(super) const LABEL_ROW_HEIGHT_DP: f32 = 22.0;
 
 /// Height of the value/input line in device-independent pixels.

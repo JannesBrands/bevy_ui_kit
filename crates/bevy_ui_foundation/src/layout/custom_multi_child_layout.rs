@@ -7,9 +7,10 @@
 //! `MultiChildLayoutDelegate.getSize`, then runs
 //! `performLayout(size)` in which the delegate calls
 //! `layoutChild(id, constraints)` exactly once per child and
-//! `positionChild(id, offset)` to place it. Children are identified
-//! by a `LayoutId` each; the size returned by `layoutChild` feeds
-//! the next child's constraints and position (the
+//! `positionChild(id, offset)` to place it.
+//!
+//! Children are identified by a `LayoutId` each; the size returned by
+//! `layoutChild` feeds the next child's constraints and position (the
 //! `FollowTheLeader` example in `custom_layout.dart:81-99`).
 //!
 //! Bevy/Taffy exposes neither the incoming constraints nor a
@@ -44,20 +45,27 @@
 //! Deliberate boundaries: `layoutChild` cannot lay the child out
 //! synchronously (no solver hook), so its return value is priced
 //! from this frame's measurement constrained into the requested
-//! interval — a tight request therefore reports the tight size
-//! immediately, and a loose size settles one pass after a content
-//! change, like every runtime pass here. A child the delegate
-//! forgets to lay out debug-asserts (Flutter throws the same
-//! error, `custom_layout.dart:190-205`) and falls back to loose
+//! interval.
+//!
+//! A tight request therefore reports the tight size immediately, and a
+//! loose size settles one pass after a content change, like every runtime
+//! pass here.
+//!
+//! A child the delegate forgets to lay out debug-asserts (Flutter throws
+//! the same error, `custom_layout.dart:190-205`) and falls back to loose
 //! container constraints at the origin; laying a child out twice
-//! debug-asserts and keeps the first call. The delegate owns
-//! each child root's bounds and insets while it stands in the
-//! layout. Delegate invalidation mirrors `RenderCustomMultiChildLayoutBox`:
-//! a delegate swap is filtered through
+//! debug-asserts and keeps the first call.
+//!
+//! The delegate owns each child root's bounds and insets while it stands
+//! in the layout.
+//!
+//! Delegate invalidation mirrors `RenderCustomMultiChildLayoutBox`: a
+//! delegate swap is filtered through
 //! [`CustomMultiChildLayoutDelegate::should_relayout`] (default: closure
 //! identity of `getSize`/`performLayout`, so a fresh closure relayouts),
 //! and [`CustomMultiChildLayoutNode::request_relayout`] is the ECS
 //! counterpart of Flutter's relayout listenable (`markNeedsLayout`).
+//!
 //! A settled layout with unchanged constraints, children and child
 //! measurements skips the delegate closures entirely; cached constraints
 //! and offsets are still re-applied delta-gated so the delegate keeps
@@ -105,11 +113,11 @@ pub type MultiChildShouldRelayoutFn = Arc<
 
 /// The layout-time view of a [`CustomMultiChildLayout`] handed to the delegate.
 ///
-/// Mirrors the `layoutChild`/`positionChild`/`hasChild` surface
-/// of `MultiChildLayoutDelegate`
-/// (`rendering/custom_layout.dart:122-210`). Child ids are
-/// indexes into the child list (see the module docs). The context
-/// is valid for one `performLayout` invocation inside
+/// Mirrors the `layoutChild`/`positionChild`/`hasChild` surface of
+/// `MultiChildLayoutDelegate` (`rendering/custom_layout.dart:122-210`).
+///
+/// Child ids are indexes into the child list (see the module docs). The
+/// context is valid for one `performLayout` invocation inside
 /// [`sync_custom_multi_child_layout_system`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct MultiChildLayoutContext {
@@ -162,15 +170,17 @@ impl MultiChildLayoutContext {
         self.child_sizes.get(index).copied()
     }
 
-    /// Asks child `index` to lay out under `constraints` and
-    /// returns its size: the child's measured size constrained
-    /// into the normalized interval (Flutter lays the child out
-    /// synchronously and returns its fresh size,
-    /// `rendering/custom_layout.dart:146-182`; here the stamp
-    /// lands in the next layout pass, so a tight request reports
-    /// the tight size now and a loose size settles a pass later).
-    /// Must be called exactly once per child per pass — a second
-    /// call debug-asserts and is ignored.
+    /// Asks child `index` to lay out under `constraints` and returns its
+    /// size: the child's measured size constrained into the normalized
+    /// interval.
+    ///
+    /// Flutter lays the child out synchronously and returns its fresh size
+    /// (`rendering/custom_layout.dart:146-182`); here the stamp lands in the
+    /// next layout pass, so a tight request reports the tight size now and a
+    /// loose size settles a pass later.
+    ///
+    /// Must be called exactly once per child per pass — a second call
+    /// debug-asserts and is ignored.
     pub fn layout_child(&mut self, index: usize, constraints: BoxConstraints) -> Vec2 {
         let normalized = constraints.normalize();
         debug_assert!(
@@ -219,14 +229,16 @@ impl MultiChildLayoutContext {
 /// The delegate behind a [`CustomMultiChildLayout`], mirroring Flutter's delegate as closures.
 ///
 /// Mirrors Flutter's `MultiChildLayoutDelegate`
-/// (`rendering/custom_layout.dart:122-304`). Delegate swaps are
-/// filtered through [`Self::should_relayout`] like
+/// (`rendering/custom_layout.dart:122-304`).
+///
+/// Delegate swaps are filtered through [`Self::should_relayout`] like
 /// `RenderCustomMultiChildLayoutBox.delegate`
-/// (`rendering/custom_layout.dart:372-382`); the relayout listenable
-/// is the explicit [`CustomMultiChildLayoutNode::request_relayout`].
+/// (`rendering/custom_layout.dart:372-382`); the relayout listenable is the
+/// explicit [`CustomMultiChildLayoutNode::request_relayout`].
+///
 /// The default predicate compares closure identities (a fresh
-/// `getSize`/`performLayout` closure requests relayout); supply a
-/// predicate when the delegate carries comparable state.
+/// `getSize`/`performLayout` closure requests relayout); supply a predicate
+/// when the delegate carries comparable state.
 #[derive(Clone)]
 pub struct CustomMultiChildLayoutDelegate {
     sizer: MultiChildGetSizeFn,
@@ -398,13 +410,16 @@ struct CustomLayoutCache {
 /// Live custom-layout state of a [`CustomMultiChildLayout`] root.
 ///
 /// Spawned by [`CustomMultiChildLayout`] and consumed by
-/// [`sync_custom_multi_child_layout_system`]. `delegate` is
-/// public so hosts can swap the closures on a live layout (the
-/// next pass filters the swap through `shouldRelayout` — Flutter's
-/// delegate setter); `applied_*` record the border-box pixel extents
-/// the pass last wrote. Use [`Self::request_relayout`] to model
-/// Flutter's relayout listenable / dirty notification. Adding fields
-/// here is a breaking change for external struct literals.
+/// [`sync_custom_multi_child_layout_system`].
+///
+/// `delegate` is public so hosts can swap the closures on a live layout
+/// (the next pass filters the swap through `shouldRelayout` — Flutter's
+/// delegate setter); `applied_*` record the border-box pixel extents the
+/// pass last wrote.
+///
+/// Use [`Self::request_relayout`] to model Flutter's relayout listenable /
+/// dirty notification. Adding fields here is a breaking change for external
+/// struct literals.
 #[derive(Clone, Component)]
 pub struct CustomMultiChildLayoutNode {
     /// The delegate sizing the layout and placing its children.
@@ -444,14 +459,16 @@ impl std::fmt::Debug for CustomMultiChildLayoutNode {
 /// equivalent to Flutter's `CustomMultiChildLayout`
 /// (`widgets/basic.dart:2692`).
 ///
-/// The delegate's `getSize` fixes the container size independent
-/// of the children (Flutter's rule — a size that must derive
-/// from child sizes is a custom render object there, and a
-/// `Stack`-measured or flex layout here); `performLayout` then
-/// decides every child's constraints (`layoutChild`) and offset
-/// (`positionChild`) by index. Unlike [`super::LayoutBuilder`], child
-/// entities are preserved across delegate retunes and resizes —
-/// only their `Node` bounds and insets are restamped.
+/// The delegate's `getSize` fixes the container size independent of the
+/// children (Flutter's rule — a size that must derive from child sizes is a
+/// custom render object there, and a `Stack`-measured or flex layout here).
+///
+/// `performLayout` then decides every child's constraints (`layoutChild`)
+/// and offset (`positionChild`) by index.
+///
+/// Unlike [`super::LayoutBuilder`], child entities are preserved across
+/// delegate retunes and resizes — only their `Node` bounds and insets are
+/// restamped.
 ///
 /// Field ownership: [`sync_custom_multi_child_layout_system`]
 /// owns the root's runtime-sized `width`/`height` and each child
@@ -677,12 +694,13 @@ fn sync_one_custom_multi_child_layout(
 ///
 /// Runs in `UiSystems::PostLayout`, registered by
 /// [`UiFoundationPlugin`](crate::UiFoundationPlugin) after
-/// [`sync_flow_system`](super::sync_flow_system) (the chained
-/// runtime tuple is full; these passes register beside it) so a
-/// tight parent's pixel stamps from the sizing pass price the
-/// incoming interval in the same frame. Its own writes land in
-/// the next layout pass (the accepted one-pass lag). Hosts that
-/// skip the plugin should register it by hand in
+/// [`sync_flow_system`](super::sync_flow_system) (the chained runtime tuple
+/// is full; these passes register beside it) so a tight parent's pixel
+/// stamps from the sizing pass price the incoming interval in the same
+/// frame.
+///
+/// Its own writes land in the next layout pass (the accepted one-pass lag).
+/// Hosts that skip the plugin should register it by hand in
 /// `PostUpdate`/`UiSystems::PostLayout` after the sizing pass.
 pub fn sync_custom_multi_child_layout_system(
     mut layouts: Query<(Entity, &mut CustomMultiChildLayoutNode, Option<&Children>)>,

@@ -3,28 +3,40 @@
 //! Mirrors Flutter's `cupertino/button.dart`, `context_menu.dart`, and
 //! `context_menu_action.dart`:
 //!
-//! * [`CupertinoButton`] - plain, tinted, and filled `iOS` buttons. Pointer down
-//!   fades the whole surface to [`CupertinoButton::pressed_opacity`] over
-//!   [`CUPERTINO_BUTTON_PRESS_FADE_SECS`] and release restores full opacity over
-//!   [`CUPERTINO_BUTTON_RELEASE_FADE_SECS`]. Dragging away or a pointer cancel
-//!   abandons the activation; pointer, keyboard, and semantic activation
-//!   all emit [`CupertinoActivated`] through the single foundation
-//!   `GestureActivated` path (F-14) — the tap observers only paint the fade.
-//! * [`CupertinoContextMenu`] - long-press anchor (secondary click is an
-//!   explicit opt-in trigger) that opens a
-//!   [`CupertinoContextMenuAction`] list in an [`OverlayPortal`]. The preview
-//!   scale already grows while the press is held (before the long press
-//!   fires), a downward swipe past Flutter's dismiss threshold closes the
-//!   menu, and selecting an action emits [`CupertinoActivated`] for the
-//!   action entity without closing the menu (Flutter's action tap is
-//!   only `onTap: widget.onPressed`, `context_menu_action.dart:111`);
+//! * [`CupertinoButton`] - plain, tinted, and filled `iOS` buttons.
+//!
+//!   Pointer down fades the whole surface to
+//!   [`CupertinoButton::pressed_opacity`] over
+//!   [`CUPERTINO_BUTTON_PRESS_FADE_SECS`]. Release restores full
+//!   opacity over [`CUPERTINO_BUTTON_RELEASE_FADE_SECS`].
+//!
+//!   Dragging away or a pointer cancel abandons the activation.
+//!   Pointer, keyboard, and semantic activation all emit
+//!   [`CupertinoActivated`] through the single foundation
+//!   `GestureActivated` path (F-14). The tap observers only paint
+//!   the fade.
+//!
+//! * [`CupertinoContextMenu`] - a long-press anchor that opens a
+//!   [`CupertinoContextMenuAction`] list in an [`OverlayPortal`].
+//!
+//!   Secondary click is an explicit opt-in trigger. The preview
+//!   scale already grows while the press is held, before the long
+//!   press fires. A downward swipe past Flutter's dismiss
+//!   threshold closes the menu.
+//!
+//!   Selecting an action emits [`CupertinoActivated`] for the
+//!   action entity without closing the menu. This matches Flutter,
+//!   where the action tap is only `onTap: widget.onPressed`
+//!   (`context_menu_action.dart:111`).
+//!
 //!   `Escape`, the scrim (background tap), and the swipe close it
 //!   without an event.
 //!
-//! The press fade is stored as plain ECS state ([`CupertinoButtonState`] plus
-//! [`UiOpacity`]) and advanced by [`step_cupertino_button_fades_system`], so the
-//! whole module runs headless under `MinimalPlugins` without a renderer,
-//! window, or asset server.
+//! The press fade is stored as plain ECS state
+//! ([`CupertinoButtonState`] plus [`UiOpacity`]) and advanced by
+//! [`step_cupertino_button_fades_system`]. The whole module runs
+//! headless under `MinimalPlugins`, without a renderer, window,
+//! or asset server.
 
 use std::collections::HashSet;
 
@@ -139,12 +151,13 @@ struct CupertinoActionsRegistered;
 
 /// Registers the Cupertino action widgets' runtime.
 ///
-/// The plugin is idempotent and headless-safe: it initialises
-/// `ButtonInput<KeyCode>` for `Escape` dismissal and registers the gesture,
-/// overlay, press-fade, and live button-font-scaling systems
-/// ([`sync_cupertino_button_fonts_system`] owns label/icon sizes at
-/// the resolved subtree text scale, WP-3/C-03) without requiring a
-/// renderer or window.
+/// The plugin is idempotent and headless-safe.
+///
+/// It initialises `ButtonInput<KeyCode>` for `Escape` dismissal and
+/// registers the gesture, overlay, press-fade, and live
+/// button-font-scaling systems. [`sync_cupertino_button_fonts_system`]
+/// owns label and icon sizes at the resolved subtree text scale
+/// (WP-3/C-03). No renderer or window is required.
 #[derive(Default)]
 pub struct CupertinoActionsPlugin;
 

@@ -41,6 +41,7 @@ use bevy_ui_material::{
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// Despawns every child of `host` so a themed widget can be respawned in its place.
 pub(super) fn clear_children(commands: &mut Commands, children: &Query<&Children>, host: Entity) {
     if let Ok(kids) = children.get(host) {
         for child in kids {
@@ -53,6 +54,8 @@ pub(super) fn clear_children(commands: &mut Commands, children: &Query<&Children
 // MD3-F13: Component Themes: Actions
 // ---------------------------------------------------------------------------
 
+/// Tracks the global-theme and builder-override toggles plus the widget hosts of the
+/// actions sample.
 #[derive(Component)]
 struct ActionThemeDemo {
     global_on: bool,
@@ -62,6 +65,7 @@ struct ActionThemeDemo {
     groups_host: Entity,
 }
 
+/// Writes the button-family theme fields on `Md3Theme`, or clears them when `on` is false.
 fn apply_action_theme(theme: &mut Md3Theme, on: bool) {
     if !on {
         theme.filled_button_theme = None;
@@ -134,6 +138,7 @@ fn apply_action_theme(theme: &mut Md3Theme, on: bool) {
     });
 }
 
+/// Clears and respawns the action widgets using the current theme and override state.
 fn rebuild_action_hosts(
     commands: &mut Commands,
     theme: &Md3Theme,
@@ -397,6 +402,7 @@ pub(super) fn spawn_component_themes_actions(cx: &mut SampleContext<'_, '_, '_>)
     cx.commands.entity(page).insert(demo);
 }
 
+/// Spawns the initial action widgets into the demo hosts, which are empty at this point.
 fn populate_action_hosts(
     cx: &mut SampleContext<'_, '_, '_>,
     demo: &ActionThemeDemo,
@@ -505,6 +511,8 @@ fn populate_action_hosts(
 // MD3-F14: Component Themes: Surfaces & Navigation
 // ---------------------------------------------------------------------------
 
+/// Tracks the global-theme and builder-override toggles, the surface and navigation widget
+/// hosts, and the live dialog entity.
 #[derive(Component)]
 struct SurfaceThemeDemo {
     global_on: bool,
@@ -518,6 +526,8 @@ struct SurfaceThemeDemo {
     dialog: Entity,
 }
 
+/// Writes the app bar, card, dialog, navigation, menu, and divider theme fields, or clears
+/// them when `on` is false.
 fn apply_surface_theme(theme: &mut Md3Theme, on: bool) {
     if !on {
         theme.app_bar_theme = None;
@@ -584,6 +594,7 @@ fn apply_surface_theme(theme: &mut Md3Theme, on: bool) {
     let _ = scheme;
 }
 
+/// Returns the Home, Search, and Settings destinations shared by the bar and rail previews.
 fn destinations() -> Vec<Md3NavigationDestination> {
     vec![
         Md3NavigationDestination::new(0, "Home", Md3IconId::Home),
@@ -592,6 +603,8 @@ fn destinations() -> Vec<Md3NavigationDestination> {
     ]
 }
 
+/// Clears and respawns the surface and navigation widgets, returning the newly spawned
+/// dialog entity so the caller can keep it for later opening.
 fn rebuild_surfaces(
     commands: &mut Commands,
     theme: &Md3Theme,

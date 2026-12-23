@@ -19,27 +19,36 @@ use bevy::math::Vec2;
 use bevy::picking::pointer::PointerId;
 use std::time::Duration;
 
-/// Drag-tracking state for one [`super::view::ScrollView`] (Flutter's `ScrollDragController`
-/// plus its `VelocityTracker`).
+/// Drag-tracking state for one [`super::view::ScrollView`].
 ///
-/// Spawned on every [`super::view::ScrollView`]/[`super::virtual_list::VirtualListView`] root by
-/// `register_scroll_drag_observers`. Bevy dispatches `PointerDragStart`/
-/// `PointerDrag`/`PointerDragEnd` to the entity where the press started and
-/// propagates them to ancestors, so the observers on the scroll root emulate
-/// Flutter's gesture arena: a drag only drives this view when the press
-/// target reaches the root without passing a widget that owns the drag itself
-/// (a dismissible row, a nested scroll view) or the built-in scrollbar
-/// thumb/track (whose native drag already owns the position). Since
-/// WP-25-9/GEST-12 the root also joins the shared gesture arena as a
-/// `ScrollDrag` member and accepts at its slop break, so a competing
-/// child drag recognizer and the scroll resolve deterministically —
-/// the loser neither scrolls nor flings. Widgets that
-/// stop `PointerDragStart` propagation themselves (`bevy_ui_widgets` sliders and
-/// text inputs) never reach this observer at all. Tap/press/hover observers on
-/// the path (`InkWell` surfaces, buttons, `Activate` handlers) deliberately do
-/// **not** block the drag: in Flutter a tap recognizer loses the arena to the
-/// scrollable's drag recognizer once the pointer travels past the slop, so
-/// dragging on a button or list tile scrolls the enclosing view.
+/// Covers Flutter's `ScrollDragController` plus its `VelocityTracker`.
+///
+/// Spawned on every [`super::view::ScrollView`]/[`super::virtual_list::VirtualListView`]
+/// root by `register_scroll_drag_observers`.
+///
+/// Bevy dispatches `PointerDragStart`/`PointerDrag`/`PointerDragEnd` to the
+/// entity where the press started and propagates them to ancestors.
+///
+/// The observers on the scroll root emulate Flutter's gesture arena: a drag
+/// only drives this view when the press target reaches the root without
+/// passing a widget that owns the drag itself (a dismissible row, a nested
+/// scroll view) or the built-in scrollbar thumb/track (whose native drag
+/// already owns the position).
+///
+/// Since WP-25-9/GEST-12 the root also joins the shared gesture arena as a
+/// `ScrollDrag` member and accepts at its slop break, so a competing child
+/// drag recognizer and the scroll resolve deterministically: the loser
+/// neither scrolls nor flings.
+///
+/// Widgets that stop `PointerDragStart` propagation themselves
+/// (`bevy_ui_widgets` sliders and text inputs) never reach this observer at
+/// all.
+///
+/// Tap/press/hover observers on the path (`InkWell` surfaces, buttons,
+/// `Activate` handlers) deliberately do **not** block the drag: in Flutter a
+/// tap recognizer loses the arena to the scrollable's drag recognizer once the
+/// pointer travels past the slop, so dragging on a button or list tile scrolls
+/// the enclosing view.
 #[derive(Component, Debug, Clone, PartialEq)]
 #[allow(
     clippy::struct_excessive_bools,
@@ -81,9 +90,11 @@ pub struct ScrollDragTracker {
     pub(super) held_velocity: Vec2,
     /// Whether the sync pass has observed the tracking pointer actually
     /// pressed (mouse button in `ButtonInput<MouseButton>`, or a touch in
-    /// `Touches`) during this hold/drag. The watchdog only finalizes on a
-    /// pressed→released transition it actually witnessed, so synthetic
-    /// drags driven without input resources are never truncated early.
+    /// `Touches`) during this hold/drag.
+    ///
+    /// The watchdog only finalizes on a pressed→released transition it
+    /// actually witnessed, so synthetic drags driven without input resources
+    /// are never truncated early.
     pub(super) saw_pointer_down: bool,
     /// Whether the drag has travelled past the touch slop and started
     /// applying offsets.
@@ -94,22 +105,25 @@ pub struct ScrollDragTracker {
     /// (`physics.carriedMomentum(heldVelocity)`); zero for other policies.
     pub(super) carried_velocity: Vec2,
     /// Elapsed time of the last non-zero pointer movement (Flutter's
-    /// `_lastNonStationaryTimestamp`, `widgets/scroll_activity.dart:292,401`):
-    /// updated by the drag observer on every non-zero `PointerDrag` delta,
+    /// `_lastNonStationaryTimestamp`, `widgets/scroll_activity.dart:292,401`).
+    ///
+    /// Updated by the drag observer on every non-zero `PointerDrag` delta,
     /// and read by the carried-momentum loss (20 ms) and the drag-start
     /// threshold re-arming (50 ms) rules.
     pub(super) last_non_stationary_secs: f32,
     /// Per-axis accumulated pointer travel since the motion last stopped,
     /// while a drag-start threshold is being enforced
-    /// (`_offsetSinceLastStop`, `widgets/scroll_activity.dart:294-296`):
-    /// `Some(accumulated)` per axis while accumulating, `None` per axis
-    /// when already in motion (or no threshold is configured). Flutter's
+    /// (`_offsetSinceLastStop`, `widgets/scroll_activity.dart:294-296`).
+    ///
+    /// `Some(accumulated)` per axis while accumulating, `None` per axis when
+    /// already in motion (or no threshold is configured). Flutter's
     /// controller is single-axis; the two axes accumulate independently.
     pub(super) offset_since_stop: [Option<f32>; 2],
     /// Drag-start distance-motion threshold captured at drag start
-    /// (`motionStartDistanceThreshold`, `widgets/scroll_activity.dart:260-273`
-    /// — the policy value the drag began with, mirroring how the fling
-    /// gate captures its slop): `Some(3.5)` for bouncing by default.
+    /// (`motionStartDistanceThreshold`, `widgets/scroll_activity.dart:260-273`).
+    ///
+    /// This is the policy value the drag began with, mirroring how the fling
+    /// gate captures its slop: `Some(3.5)` for bouncing by default.
     pub(super) drag_start_threshold: Option<f32>,
     /// Resolved hit slop (kind-aware) for this drag, captured at drag start
     /// from [`crate::input::GestureConfig`]; the fling gate compares the
@@ -194,18 +208,24 @@ pub(super) fn clear_drag_tracking(tracker: &mut ScrollDragTracker) {
     tracker.drag_start_threshold = None;
 }
 
-/// Trackpad-pan tracking state for one [`super::view::ScrollView`] (Flutter's pan gesture
-/// recognizer feeding `ScrollDragController`).
+/// Trackpad-pan tracking state for one [`super::view::ScrollView`].
+///
+/// Mirrors Flutter's pan gesture recognizer feeding `ScrollDragController`.
 ///
 /// Spawned alongside [`ScrollDragTracker`] on every scroll root.
-/// [`super::wheel::handle_mouse_wheel_scroll_system`] records `(time_secs, cumulative
-/// requested scroll delta)` samples while a pixel-wheel pan gesture
-/// (`TouchPhase::Started` → `Moved` → `Ended`, the sequence winit produces
-/// for Wayland/libinput smooth axis scroll) is in flight; on `Ended` the
-/// tracked velocity seeds [`ScrollViewState::scroll_velocity`] through the
-/// same fling gates as a drag release, so the view coasts ballistically
-/// after the fingers lift. Phase-less pixel wheel input never activates
-/// this tracker and stays instant (`pointerScroll`).
+///
+/// [`super::wheel::handle_mouse_wheel_scroll_system`] records
+/// `(time_secs, cumulative requested scroll delta)` samples while a
+/// pixel-wheel pan gesture (`TouchPhase::Started` → `Moved` → `Ended`, the
+/// sequence winit produces for Wayland/libinput smooth axis scroll) is in
+/// flight.
+///
+/// On `Ended` the tracked velocity seeds [`ScrollViewState::scroll_velocity`]
+/// through the same fling gates as a drag release, so the view coasts
+/// ballistically after the fingers lift.
+///
+/// Phase-less pixel wheel input never activates this tracker and stays
+/// instant (`pointerScroll`).
 #[derive(Component, Debug, Clone, PartialEq, Default)]
 pub struct ScrollPanTracker {
     /// Whether a pan gesture is currently driving this view.
@@ -224,19 +244,21 @@ impl ScrollPanTracker {
     }
 }
 
-/// One axis of the Flutter drag-recognizer fling gate
-/// (`VerticalDragGestureRecognizer.isFlingGesture` plus the bouncing
-/// carried-momentum rule of `ScrollDragController.end`).
+/// One axis of the Flutter drag-recognizer fling gate.
+///
+/// Mirrors `VerticalDragGestureRecognizer.isFlingGesture` plus the bouncing
+/// carried-momentum rule of `ScrollDragController.end`.
 ///
 /// Returns `0.0` unless the velocity exceeds the physics' minimum fling
-/// velocity and the travelled distance exceeds `min_distance`; otherwise
-/// the velocity clamped to the physics' maximum fling velocity, plus the
-/// carried momentum when it still applies (same direction, not
-/// substantially slower, pointer did not sit stationary). `min_distance`
-/// is the resolved kind-aware hit slop (Flutter's
+/// velocity and the travelled distance exceeds `min_distance`. Otherwise it
+/// returns the velocity clamped to the physics' maximum fling velocity, plus
+/// the carried momentum when it still applies (same direction, not
+/// substantially slower, pointer did not sit stationary).
+///
+/// `min_distance` is the resolved kind-aware hit slop (Flutter's
 /// `minFlingDistance ?? computeHitSlop(kind, gestureSettings)`,
 /// `gestures/monodrag.dart:944`) and `travelled` is the velocity window's
-/// [`VelocityEstimate::offset`] component — Flutter gates on the tracker
+/// [`VelocityEstimate::offset`] component. Flutter gates on the tracker
 /// window offset, not on the drag's total distance.
 pub(super) fn fling_axis_velocity(
     velocity: f32,
@@ -268,19 +290,21 @@ pub(super) fn fling_axis_velocity(
     velocity
 }
 
-/// Irreversibly drops the bouncing carried momentum once the pointer
-/// has been stationary for over
+/// Irreversibly drops the bouncing carried momentum after a stationary gap.
+///
+/// Triggers once the pointer has been stationary for over
 /// [`MOMENTUM_RETAIN_STATIONARY_SECS`] (`20 ms`,
 /// `ScrollDragController.momentumRetainStationaryDurationThreshold`,
 /// `widgets/scroll_activity.dart:333-341`; S-13).
 ///
 /// Called on every drag event *before* the event's own movement updates
-/// [`ScrollDragTracker::last_non_stationary_secs`]: the first event arriving
-/// after a longer stillness loses the carried momentum even if the
-/// pointer moves fast again right before release (Flutter's
-/// `_maybeLoseMomentum` during the drag, not only the release-time
-/// check in [`fling_axis_velocity`]). Returns `true` when momentum was
-/// dropped by this call.
+/// [`ScrollDragTracker::last_non_stationary_secs`]. The first event arriving
+/// after a longer stillness loses the carried momentum even if the pointer
+/// moves fast again right before release (Flutter's `_maybeLoseMomentum`
+/// during the drag, not only the release-time check in
+/// [`fling_axis_velocity`]).
+///
+/// Returns `true` when momentum was dropped by this call.
 pub(super) fn lose_carried_momentum_if_stationary(
     tracker: &mut ScrollDragTracker,
     now_secs: f32,
@@ -297,22 +321,27 @@ pub(super) fn lose_carried_momentum_if_stationary(
     }
 }
 
-/// One axis of the bouncing drag-start motion threshold
-/// (`ScrollDragController._adjustForScrollStartThreshold`,
-/// `widgets/scroll_activity.dart:343-391`; SCROLL-03).
+/// One axis of the bouncing drag-start motion threshold.
+///
+/// Mirrors `ScrollDragController._adjustForScrollStartThreshold`
+/// (`widgets/scroll_activity.dart:343-391`; SCROLL-03).
 ///
 /// `offset_since_stop` is the axis' accumulation state
-/// (`_offsetSinceLastStop`): `None` means already in motion (or no
-/// threshold configured) and the offset passes through transparently.
-/// While accumulating, deltas sum into the state and apply nothing until
-/// the accumulated travel breaks `threshold`; the breaking delta then
-/// eases in at `threshold / 3` (capped at the delta itself) — unless the
-/// delta itself is a deliberate break (`> 24 px`,
-/// `_bigThresholdBreakDistance`), which passes unaffected. A zero delta
-/// after more than [`DRAG_MOTION_STOPPED_SECS`] of stillness re-arms the
-/// accumulation (`None` → `Some(0.0)`) and applies nothing, exactly like
-/// Flutter's stationary update. Invalid thresholds (non-finite,
-/// non-positive) disable the gate for the axis.
+/// (`_offsetSinceLastStop`): `None` means already in motion (or no threshold
+/// configured) and the offset passes through transparently.
+///
+/// While accumulating, deltas sum into the state and apply nothing until the
+/// accumulated travel breaks `threshold`. The breaking delta then eases in at
+/// `threshold / 3` (capped at the delta itself), unless the delta itself is a
+/// deliberate break (`> 24 px`, `_bigThresholdBreakDistance`), which passes
+/// unaffected.
+///
+/// A zero delta after more than [`DRAG_MOTION_STOPPED_SECS`] of stillness
+/// re-arms the accumulation (`None` → `Some(0.0)`) and applies nothing,
+/// exactly like Flutter's stationary update.
+///
+/// Invalid thresholds (non-finite, non-positive) disable the gate for the
+/// axis.
 #[allow(
     clippy::float_cmp,
     reason = "exact zero is Flutter's stationary-delta sentinel in _adjustForScrollStartThreshold"
@@ -356,11 +385,13 @@ pub(super) fn adjust_axis_for_drag_start_threshold(
     }
 }
 
-/// Applies [`adjust_axis_for_drag_start_threshold`] per axis to a
-/// post-slop pointer delta (the value the drag observer is about to feed
-/// `apply_user_offset`, sign-flipped there): the tracker's captured
-/// threshold and per-axis accumulation state drive both axes, using the
-/// tracker's last-non-stationary time for the re-arming gap check.
+/// Applies [`adjust_axis_for_drag_start_threshold`] per axis to a post-slop
+/// pointer delta.
+///
+/// The delta is the value the drag observer is about to feed to
+/// `apply_user_offset` (sign-flipped there). The tracker's captured threshold
+/// and per-axis accumulation state drive both axes, using the tracker's
+/// last-non-stationary time for the re-arming gap check.
 pub(super) fn adjust_for_drag_start_threshold(
     tracker: &mut ScrollDragTracker,
     applied_pointer: Vec2,
@@ -386,21 +417,25 @@ pub(super) fn adjust_for_drag_start_threshold(
     )
 }
 
-/// Ends the active drag on `tracker`, seeding `state.scroll_velocity` from
+/// Ends the active drag on `tracker` and seeds `state.scroll_velocity` from
 /// the tracked pointer velocity through the fling gates.
 ///
-/// Shared by the `PointerDragEnd` observer, the drag-start observer (a new
-/// drag finalizes a previous drag whose end event never arrived), and the
-/// `sync_scroll_views_system` watchdog (finalizes a mouse drag whose
-/// `PointerDragEnd` was swallowed by an intermediate widget that stops
-/// propagation, e.g. a `bevy_ui_widgets` `Button`). The fling distance
-/// gate compares the velocity estimate's window offset (newest − oldest
-/// sample inside the tracker horizon) against the drag's resolved hit
-/// slop — Flutter's `isFlingGesture(estimate, kind)` rule
-/// (`gestures/monodrag.dart:942-955`), where a short fast flick whose
-/// window offset stays within the slop is deliberately *not* a fling.
-/// With `reduced_motion` no fling velocity is seeded. No-op (apart from
-/// clearing any hold) when no drag is active.
+/// Shared by the `PointerDragEnd` observer and the drag-start observer: a new
+/// drag finalizes a previous drag whose end event never arrived.
+///
+/// The `sync_scroll_views_system` watchdog also uses it to finalize a mouse
+/// drag whose `PointerDragEnd` was swallowed by an intermediate widget that
+/// stops propagation, e.g. a `bevy_ui_widgets` `Button`.
+///
+/// The fling distance gate compares the velocity estimate's window offset
+/// (newest − oldest sample inside the tracker horizon) against the drag's
+/// resolved hit slop. This is Flutter's `isFlingGesture(estimate, kind)` rule
+/// (`gestures/monodrag.dart:942-955`), where a short fast flick whose window
+/// offset stays within the slop is deliberately *not* a fling.
+///
+/// With `reduced_motion` no fling velocity is seeded.
+///
+/// No-op (apart from clearing any hold) when no drag is active.
 pub(super) fn finalize_scroll_drag(
     state: &mut ScrollViewState,
     tracker: &mut ScrollDragTracker,
@@ -468,19 +503,23 @@ pub(super) fn finalize_scroll_drag(
     state.reset_rubber_band_decision();
 }
 
-/// Full velocity estimate for one pointer track, mirroring Flutter's
-/// `VelocityEstimate` (`gestures/velocity_tracker.dart:87-111`).
+/// Full velocity estimate for one pointer track.
 ///
-/// `offset` is the displacement between the newest and oldest sample that
-/// fed the estimate (the window, not the whole drag) and `duration` the
-/// elapsed time between them; drag fling gates read `offset`, exactly like
-/// Flutter's `isFlingGesture`. `confidence` is the least-squares fit's
-/// coefficient of determination (product of the per-axis values), or `1.0`
-/// for the weighted trackers and for Flutter's zero-velocity fallthroughs
-/// (too few samples, singular fit, pointer stopped) — see
-/// [`estimate_velocity_with_kind`]. An estimate from *no* samples at all
-/// has confidence `0.0`, since Flutter returns `null` there and no fit was
-/// even attempted.
+/// Mirrors Flutter's `VelocityEstimate`
+/// (`gestures/velocity_tracker.dart:87-111`).
+///
+/// `offset` is the displacement between the newest and oldest sample that fed
+/// the estimate (the window, not the whole drag) and `duration` the elapsed
+/// time between them; drag fling gates read `offset`, exactly like Flutter's
+/// `isFlingGesture`.
+///
+/// `confidence` is the least-squares fit's coefficient of determination
+/// (product of the per-axis values), or `1.0` for the weighted trackers and
+/// for Flutter's zero-velocity fallthroughs (too few samples, singular fit,
+/// pointer stopped) — see [`estimate_velocity_with_kind`].
+///
+/// An estimate from *no* samples at all has confidence `0.0`, since Flutter
+/// returns `null` there and no fit was even attempted.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct VelocityEstimate {
     /// Estimated velocity in logical pixels per second at the newest
@@ -515,12 +554,14 @@ impl VelocityEstimate {
 ///
 /// Samples `(time_secs, cumulative_distance)` are walked newest-first over a
 /// `DRAG_VELOCITY_HORIZON_SECS` horizon, breaking on a gap over
-/// `DRAG_VELOCITY_STOP_GAP_SECS`; fewer than
-/// `DRAG_VELOCITY_MIN_SAMPLES` samples, or a newest sample older than the
-/// stop gap, estimate zero. The velocity is the derivative at the newest
-/// sample of the least-squares quadratic fit over the window (Flutter solves
-/// the same degree-2 fit and reads coefficient `[1]` in newest-relative
-/// time).
+/// `DRAG_VELOCITY_STOP_GAP_SECS`.
+///
+/// Fewer than `DRAG_VELOCITY_MIN_SAMPLES` samples, or a newest sample older
+/// than the stop gap, estimate zero.
+///
+/// The velocity is the derivative at the newest sample of the least-squares
+/// quadratic fit over the window (Flutter solves the same degree-2 fit and
+/// reads coefficient `[1]` in newest-relative time).
 #[must_use]
 pub fn estimate_pointer_velocity(samples: &[(f32, Vec2)], now_secs: f32) -> Vec2 {
     estimate_velocity_with_kind(samples, now_secs, VelocityTrackerKind::LeastSquares).velocity
@@ -539,17 +580,18 @@ pub fn estimate_velocity(samples: &[(f32, Vec2)], now_secs: f32) -> VelocityEsti
 /// Faithful to each Flutter tracker (`gestures/velocity_tracker.dart`):
 ///
 /// * No samples at all → [`VelocityEstimate::ZERO`] (Flutter: `null`).
-/// * Newest sample older than the 40 ms stop gap (or a non-finite clock)
-///   → zero velocity/offset/duration with confidence `1.0` (Flutter's
+/// * Newest sample older than the 40 ms stop gap (or a non-finite clock) →
+///   zero velocity/offset/duration with confidence `1.0` (Flutter's
 ///   `_assumePointerMoveStoppedMilliseconds` rule).
 /// * [`VelocityTrackerKind::LeastSquares`] walks the samples newest-first
-///   over the 100 ms horizon with the 40 ms gap break; fewer than the
-///   minimum sample size, or a singular quadratic fit on either axis,
-///   falls through to **zero velocity with the window offset preserved**
-///   and confidence `1.0` (Flutter discards the fit entirely when either
-///   axis fails — there is no linear fallback). A successful fit returns
-///   the derivative at the newest sample and the per-axis R² confidence
-///   product (`LeastSquaresSolver`, `gestures/lsq_solver.dart:144-202`).
+///   over the 100 ms horizon with the 40 ms gap break.
+/// * For least squares, fewer than the minimum sample size, or a singular
+///   quadratic fit on either axis, falls through to **zero velocity with the
+///   window offset preserved** and confidence `1.0` (Flutter discards the fit
+///   entirely when either axis fails — there is no linear fallback).
+/// * A successful least-squares fit returns the derivative at the newest
+///   sample and the per-axis R² confidence product (`LeastSquaresSolver`,
+///   `gestures/lsq_solver.dart:144-202`).
 /// * The weighted iOS/macOS trackers average the three newest segment
 ///   velocities with [`VelocityTrackerKind::segment_weights`] (missing
 ///   segments contribute zero, weights are *not* renormalised), with
@@ -730,9 +772,11 @@ fn det3(m: [[f32; 3]; 3]) -> f32 {
     f32::mul_add(m02, m10.mul_add(m21, -(m11 * m20)), first)
 }
 
-/// Coefficients `[a, b, c]` of the least-squares quadratic
-/// `a + b*t + c*t²` fit over `(t, y)` points (normal equations, Cramer
-/// solve), or `None` when the quadratic system is singular.
+/// Coefficients `[a, b, c]` of the least-squares quadratic `a + b*t + c*t²`
+/// fit over `(t, y)` points.
+///
+/// Uses the normal equations and a Cramer solve; returns `None` when the
+/// quadratic system is singular.
 ///
 /// Unlike the previous helper there is deliberately no linear fallback:
 /// Flutter's `LeastSquaresSolver.solve(2)` returns `null` for a singular

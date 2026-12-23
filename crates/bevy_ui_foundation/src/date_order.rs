@@ -2,13 +2,16 @@
 //!
 //! These are the system-agnostic counterparts of Flutter's
 //! `DatePickerDateOrder` and `DatePickerDateTimeOrder`
-//! (`cupertino/localizations.dart:22-65`): they describe the
-//! left-to-right order of a date picker's columns, so both design
-//! crates (and any host locale) can speak about the same orders
-//! without either design crate depending on the other. The types are
-//! pure data — no locale derivation lives here; a host or a
-//! localizations resource picks the order explicitly, exactly like
-//! Flutter's `CupertinoLocalizations.datePickerDateOrder` getter.
+//! (`cupertino/localizations.dart:22-65`).
+//!
+//! They describe the left-to-right order of a date picker's columns,
+//! so both design crates (and any host locale) can speak about the
+//! same orders without either design crate depending on the other.
+//!
+//! The types are pure data — no locale derivation lives here. A host
+//! or a localizations resource picks the order explicitly, exactly
+//! like Flutter's `CupertinoLocalizations.datePickerDateOrder`
+//! getter.
 
 /// Order of the columns inside a date picker in date mode
 /// (Flutter `DatePickerDateOrder`, `cupertino/localizations.dart:45-65`).

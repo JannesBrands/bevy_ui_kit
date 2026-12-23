@@ -7,71 +7,74 @@
 //! `Focus` widget (`focus_scope.dart`):
 //!
 //! * Spawning a [`FocusSurface`] puts a [`FocusId`], a
-//!   [`FocusSurfaceState`], and a Bevy `TabIndex` on the entity
-//!   (derived by `super::focus_navigation::derived_tab_index`:
-//!   explicit [`FocusSurface::tab_index`] > `skip_traversal` ⇒ `-1` >
-//!   numeric [`FocusSurface::order_key`] > `0`; an explicit index also
-//!   marks the surface exempt from rank ownership), plus a `TabGroup` when
-//!   the builder opted
-//!   into [`FocusSurface::tab_group`] (the surface then groups its
-//!   descendants — Bevy excludes `TabGroup` entities themselves from
-//!   tab stops, so a group surface is traversable only over its subtree).
-//!   An `Added` sync registers the ID in the scope (applying the
-//!   focusability/traversal builder flags) and records the ID ↔ entity
-//!   pair in [`FocusEntityMap`]. A component remove/despawn hook
-//!   unregisters again, so the scope and the map can never leak a
-//!   despawned surface.
+//!   [`FocusSurfaceState`], and a Bevy `TabIndex` on the entity. The index
+//!   is derived by `super::focus_navigation::derived_tab_index`: explicit
+//!   [`FocusSurface::tab_index`] > `skip_traversal` ⇒ `-1` > numeric
+//!   [`FocusSurface::order_key`] > `0`. An explicit index also marks the
+//!   surface exempt from rank ownership.
+//! * The builder's [`FocusSurface::tab_group`] option adds a `TabGroup`: the
+//!   surface then groups its descendants. Bevy excludes `TabGroup` entities
+//!   themselves from tab stops, so a group surface is traversable only over
+//!   its subtree.
+//! * An `Added` sync registers the ID in the scope (applying the
+//!   focusability/traversal builder flags) and records the ID ↔ entity pair
+//!   in [`FocusEntityMap`]. A component remove/despawn hook unregisters
+//!   again, so the scope and the map can never leak a despawned surface.
 //! * `autofocus(bool)` mirrors Flutter's `Focus.autofocus`
 //!   (`focus_scope.dart:206-216`): on the first sync it requests focus only
-//!   when the *enclosing* scope has no focused child yet (Flutter's
-//!   `_Autofocus.applyIfValid` checks `scope.focusedChild == null`,
-//!   `focus_manager.dart:152-170`), so nested scopes autofocus
-//!   independently while top-level surfaces keep first-wins, and then
-//!   sets both the scope and [`InputFocus`] (when that resource exists).
+//!   when the *enclosing* scope has no focused child yet, then sets both the
+//!   scope and [`InputFocus`] (when that resource exists).
+//! * The autofocus gate matches Flutter's `_Autofocus.applyIfValid`, which
+//!   checks `scope.focusedChild == null` (`focus_manager.dart:152-170`):
+//!   nested scopes autofocus independently, while top-level surfaces keep
+//!   first-wins.
 //! * Mirroring is bidirectional (FOK-01) in one system,
-//!   [`mirror_input_focus_system`]: it focuses the bound ID whenever
-//!   [`InputFocus`] points at a bound entity, and writes
-//!   `InputFocus::set(.., FocusCause::Auto)` when the scope's focused ID
-//!   changes programmatically (`scope.focus(..)`, headless polling steps,
-//!   …) — one shared last-synced-pair baseline for both directions, so
-//!   neither side reverts the other, an external `InputFocus::clear()` is
-//!   not re-pushed, and unbound entities are never counteracted (widgets
-//!   that drive [`InputFocus`] directly, as the design-system crates do
-//!   heavily, stay authoritative for themselves). A `FocusGained` observer
-//!   maintains the scope's `focus_visible` highlight flag from
-//!   [`FocusCause`] (keyboard navigation shows the indicator, pointer
-//!   presses hide it — Flutter's `FocusHighlightMode.traditional` vs
-//!   `touch`, `focus_manager.dart:1551-1567`); the reverse sync's `Auto`
-//!   cause leaves it untouched, matching direct `scope.focus(..)` calls.
-//! * While Bevy's `TabNavigationPlugin` is registered, its observer
-//!   stays authoritative for `Tab` (the foundation polling traversal is
-//!   gated by the [`super::NativeTabNavigationActive`] probe — see
+//!   [`mirror_input_focus_system`]:
+//!   * It focuses the bound ID whenever [`InputFocus`] points at a bound
+//!     entity.
+//!   * It writes `InputFocus::set(.., FocusCause::Auto)` when the scope's
+//!     focused ID changes programmatically (`scope.focus(..)`, headless
+//!     polling steps, …).
+//!   * One shared last-synced-pair baseline serves both directions: neither
+//!     side reverts the other, and an external `InputFocus::clear()` is not
+//!     re-pushed.
+//!   * Unbound entities are never counteracted. Widgets that drive
+//!     [`InputFocus`] directly, as the design-system crates do heavily,
+//!     stay authoritative for themselves.
+//! * A `FocusGained` observer maintains the scope's `focus_visible`
+//!   highlight flag from [`FocusCause`]: keyboard navigation shows the
+//!   indicator, pointer presses hide it (Flutter's
+//!   `FocusHighlightMode.traditional` vs `touch`,
+//!   `focus_manager.dart:1551-1567`).
+//! * The reverse sync's `Auto` cause leaves the flag untouched, matching
+//!   direct `scope.focus(..)` calls.
+//! * While Bevy's `TabNavigationPlugin` is registered, its observer stays
+//!   authoritative for `Tab`, and the mirror above keeps the string scope in
+//!   step. The foundation polling traversal is gated by the
+//!   [`super::NativeTabNavigationActive`] probe (see
 //!   [`super::handle_focus_traversal_system`] and
-//!   [`super::focus_navigation`]) and the mirror above keeps the string
-//!   scope in step. One authority, one order (WP-21-1/FOK-01): while
-//!   the probe reports the native engine registered,
-//!   [`super::sync_focus_tab_indices_system`] publishes the scope's
-//!   effective traversal order (widget, reading, or ordered — lexical
-//!   keys included) as distinct `TabIndex` ranks on bound surfaces and
-//!   `-1` on non-traversable ones, updating them when registration,
-//!   policy, flags, or layout rects change; explicit builder indices
-//!   are exempt. Because surfaces spawn their `TabIndex`, Bevy
-//!   tabbing lands on them without host wiring once a `TabGroup`
-//!   ancestor gathers them (WP-22-1/F-01 + WP-25-3/F-38: the
-//!   interaction registrations spawn the non-modal root group on the
-//!   primary window at `Startup`, which gathers window-parented
-//!   subtrees, and materialize the same root group on parentless UI
-//!   root containers, which the window group cannot reach; a
-//!   subtree outside every `Node` root still needs a real group
-//!   ancestor — a group container entity, or an enclosing surface
-//!   built with [`FocusSurface::tab_group`] — for Bevy's gathering to
-//!   walk, and its focuses stay on the fallback engines per the
-//!   per-entity gate, WP-25-3/FOK-18). Until a group gathers the
-//!   current focus, the polling traversal runs as the
-//!   one stepping engine (gated by
-//!   [`super::TabGroupGatherable::is_gatherable_for`]) and its steps
-//!   publish to
-//!   `InputFocus` when bound; without the plugin (headless hosts
+//!   [`super::focus_navigation`]).
+//! * One authority, one order (WP-21-1/FOK-01): while the probe reports the
+//!   native engine registered, [`super::sync_focus_tab_indices_system`]
+//!   publishes the scope's effective traversal order (widget, reading, or
+//!   ordered, lexical keys included) as distinct `TabIndex` ranks on bound
+//!   surfaces and `-1` on non-traversable ones.
+//! * It updates those ranks when registration, policy, flags, or layout
+//!   rects change; explicit builder indices are exempt.
+//! * Because surfaces spawn their `TabIndex`, Bevy tabbing lands on them
+//!   without host wiring once a `TabGroup` ancestor gathers them
+//!   (WP-22-1/F-01 + WP-25-3/F-38). The interaction registrations spawn the
+//!   non-modal root group on the primary window at `Startup`, which gathers
+//!   window-parented subtrees, and materialize the same root group on
+//!   parentless UI root containers, which the window group cannot reach.
+//! * A subtree outside every `Node` root still needs a real group ancestor
+//!   (a group container entity, or an enclosing surface built with
+//!   [`FocusSurface::tab_group`]) for Bevy's gathering to walk. Its focuses
+//!   stay on the fallback engines per the per-entity gate, WP-25-3/FOK-18.
+//! * Until a group gathers the current focus, the polling traversal runs as
+//!   the one stepping engine (gated by
+//!   [`super::TabGroupGatherable::is_gatherable_for`]) and its steps publish
+//!   to `InputFocus` when bound. Without the plugin (headless hosts
 //!   included) it always does.
 
 use super::focus::{FocusOrderKey, FocusScopeState};
@@ -112,12 +115,15 @@ use std::fmt;
 /// traversal flags: a `Changed` pass in [`sync_focus_surfaces_system`]
 /// unregisters the previous ID (when this entity still owns it) and
 /// registers the new state — including the sibling [`FocusId`] mirror —
-/// but never re-fires autofocus. One spawn-time derivation is *not*
-/// recomputed on mutation: which surfaces carry an explicit builder
-/// `TabIndex` (see `ExplicitTabIndex`) is fixed at spawn, and clearing
-/// a previously set `order_key` at runtime is not supported (setting or
-/// changing a key is). The spawned `TabIndex` value itself is only the
-/// initial derivation: while Bevy's native tab engine is registered,
+/// but never re-fires autofocus.
+///
+/// One spawn-time derivation is *not* recomputed on mutation: which
+/// surfaces carry an explicit builder `TabIndex` (see `ExplicitTabIndex`)
+/// is fixed at spawn, and clearing a previously set `order_key` at runtime
+/// is not supported (setting or changing a key is).
+///
+/// The spawned `TabIndex` value itself is only the initial derivation:
+/// while Bevy's native tab engine is registered,
 /// [`super::sync_focus_tab_indices_system`] republishes the scope's
 /// effective traversal order as distinct ranks on non-explicit surfaces
 /// (FOK-01).
@@ -161,11 +167,13 @@ pub struct FocusSurfaceState {
 /// (builder [`FocusSurface::tab_index`]).
 ///
 /// [`super::sync_focus_tab_indices_system`] owns the `TabIndex` of every
-/// bound surface under the native tab engine — publishing the scope's
-/// effective traversal order — and leaves marked surfaces untouched:
-/// an explicit index is the host taking responsibility for that stop's
-/// position relative to the ranked ones. Spawn-derived indices (skip
-/// traversal, numeric order key, default) are not marked.
+/// bound surface under the native tab engine, publishing the scope's
+/// effective traversal order.
+///
+/// Marked surfaces are left untouched: an explicit index is the host taking
+/// responsibility for that stop's position relative to the ranked ones.
+/// Spawn-derived indices (skip traversal, numeric order key, default) are
+/// not marked.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ExplicitTabIndex;
 
@@ -301,15 +309,16 @@ impl FocusEntityMap {
 /// ```
 ///
 /// The spawned entity carries [`FocusId`], [`FocusSurfaceState`], and a
-/// Bevy `TabIndex` derived from `skip_traversal`, a numeric
+/// Bevy `TabIndex`. The index is derived from `skip_traversal`, a numeric
 /// [`Self::order_key`], or an explicit [`Self::tab_index`] override
-/// (precedence in `super::focus_navigation::derived_tab_index`); the
-/// first [`sync_focus_surfaces_system`]
-/// pass registers the ID in [`FocusScopeState`] (and records
-/// [`FocusEntityMap`]). Nested surfaces (a surface spawned under another
-/// surface) link their IDs with `register_child` at sync time, which
-/// powers [`super::TraversalEdgeBehavior::ParentScope`] edges and
-/// ancestor focus queries.
+/// (precedence in `super::focus_navigation::derived_tab_index`); the first
+/// [`sync_focus_surfaces_system`] pass registers the ID in
+/// [`FocusScopeState`] (and records [`FocusEntityMap`]).
+///
+/// Nested surfaces (a surface spawned under another surface) link their IDs
+/// with `register_child` at sync time, which powers
+/// [`super::TraversalEdgeBehavior::ParentScope`] edges and ancestor focus
+/// queries.
 #[allow(
     clippy::struct_excessive_bools,
     reason = "builder mirrors FocusSurfaceState's independent Flutter Focus flags one setter each; grouping them would change the fluent API shape"
@@ -384,21 +393,24 @@ impl FocusSurface {
 
     /// Sets the explicit Bevy sequential-focus index spawned on the
     /// surface (negative values stay out of Bevy tab order but remain
-    /// directly focusable). Without this call the index derives from
-    /// [`Self::skip_traversal`] and [`Self::order_key`]: `-1` when
-    /// skipped, else the numeric order key's clamped value, else `0`
-    /// — so Bevy's `TabNavigation` lands on plain surfaces with no
-    /// host wiring beyond a `TabGroup` ancestor (FOK-01). The full
-    /// precedence lives in one place:
+    /// directly focusable).
+    ///
+    /// Without this call the index derives from [`Self::skip_traversal`] and
+    /// [`Self::order_key`]: `-1` when skipped, else the numeric order key's
+    /// clamped value, else `0`. The full precedence lives in one place:
     /// `super::focus_navigation::derived_tab_index`.
     ///
+    /// With that derived `0`, Bevy's `TabNavigation` lands on plain surfaces
+    /// with no host wiring beyond a `TabGroup` ancestor (FOK-01).
+    ///
     /// Setting an index also exempts this surface from tab-index rank
-    /// ownership (WP-21-1/FOK-01): while the native tab engine is
-    /// registered, [`super::sync_focus_tab_indices_system`] republishes
-    /// the scope's effective traversal order as ranks on every bound
-    /// surface *except* explicit ones, so the host's explicit value
-    /// survives — and its position relative to the ranked stops is the
-    /// host's responsibility.
+    /// ownership (WP-21-1/FOK-01): while the native tab engine is registered,
+    /// [`super::sync_focus_tab_indices_system`] republishes the scope's
+    /// effective traversal order as ranks on every bound surface *except*
+    /// explicit ones.
+    ///
+    /// The host's explicit value therefore survives, and its position
+    /// relative to the ranked stops is the host's responsibility.
     #[must_use]
     pub const fn tab_index(mut self, index: i32) -> Self {
         self.tab_index = Some(index);
@@ -408,19 +420,24 @@ impl FocusSurface {
     /// Assigns a Flutter `FocusOrder` key to this surface
     /// (`NumericFocusOrder` / `LexicalFocusOrder`,
     /// `focus_traversal.dart:1847,1884` — the `FocusTraversalOrder`
-    /// widget's per-subtree order). The key registers into the string
-    /// scope's ordered policy at sync; a numeric key additionally
-    /// derives the spawned Bevy `TabIndex` (clamped to `>= 0`, unless
-    /// an explicit [`Self::tab_index`] or [`Self::skip_traversal`]
-    /// wins) as the *initial* value. While the native tab engine is
-    /// registered, [`super::sync_focus_tab_indices_system`] then
-    /// republishes the scope's effective order as distinct ranks
-    /// (WP-21-1/FOK-01) — which also gives lexical keys, fractional or
-    /// negative numeric keys, and the ordered policy's unkeyed tail a
-    /// native order instead of the spawn-time truncation/clamp and
-    /// hierarchy tie-breaks. Setting any key switches the scope to
-    /// ordered traversal (keyed surfaces first, the rest in widget
-    /// order), mirroring Flutter's `OrderedTraversalPolicy`.
+    /// widget's per-subtree order).
+    ///
+    /// The key registers into the string scope's ordered policy at sync. A
+    /// numeric key additionally derives the spawned Bevy `TabIndex` (clamped
+    /// to `>= 0`, unless an explicit [`Self::tab_index`] or
+    /// [`Self::skip_traversal`] wins) as the *initial* value.
+    ///
+    /// While the native tab engine is registered,
+    /// [`super::sync_focus_tab_indices_system`] then republishes the scope's
+    /// effective order as distinct ranks (WP-21-1/FOK-01).
+    ///
+    /// That native order also covers lexical keys, fractional or negative
+    /// numeric keys, and the ordered policy's unkeyed tail, replacing the
+    /// spawn-time truncation/clamp and hierarchy tie-breaks.
+    ///
+    /// Setting any key switches the scope to ordered traversal (keyed
+    /// surfaces first, the rest in widget order), mirroring Flutter's
+    /// `OrderedTraversalPolicy`.
     #[must_use]
     pub fn order_key(mut self, key: FocusOrderKey) -> Self {
         self.order_key = Some(key);
@@ -428,14 +445,17 @@ impl FocusSurface {
     }
 
     /// Marks this surface as a Bevy tab group for its subtree (Flutter's
-    /// `FocusTraversalGroup` grouping, `focus_traversal.dart:2099`):
-    /// descendant surfaces tab within this group (`order` sorts groups
-    /// against each other; `modal` cycles internally like a dialog
-    /// scope). Bevy gathering excludes entities carrying `TabGroup`
-    /// from tab stops themselves, so a group surface is reached through
-    /// its children, not as a stop — the usual shape is a group surface
-    /// wrapping the tabbable surfaces. Hosts that group under a plain
-    /// container instead put `TabGroup` on that container once.
+    /// `FocusTraversalGroup` grouping, `focus_traversal.dart:2099`).
+    ///
+    /// Descendant surfaces tab within this group: `order` sorts groups
+    /// against each other, and `modal` cycles internally like a dialog
+    /// scope.
+    ///
+    /// Bevy gathering excludes entities carrying `TabGroup` from tab stops
+    /// themselves, so a group surface is reached through its children, not
+    /// as a stop. The usual shape is a group surface wrapping the tabbable
+    /// surfaces. Hosts that group under a plain container instead put
+    /// `TabGroup` on that container once.
     #[must_use]
     pub const fn tab_group(mut self, order: i32, modal: bool) -> Self {
         self.tab_group = Some(TabGroup { order, modal });
@@ -471,12 +491,13 @@ impl FocusSurface {
         self
     }
 
-    /// Flutter's `ExcludeFocus` equivalent (`focus_scope.dart:958`):
-    /// while `excluding`, descendants are neither focusable nor
-    /// traversable and this surface itself is skipped by traversal and
-    /// cannot request focus. Setting `excluding` back to `false`
-    /// restores all four flags (the builder-order caveat applies:
-    /// later overlapping builder calls win over this one).
+    /// Flutter's `ExcludeFocus` equivalent (`focus_scope.dart:958`): while
+    /// `excluding`, descendants are neither focusable nor traversable, and
+    /// this surface itself is skipped by traversal and cannot request focus.
+    ///
+    /// Setting `excluding` back to `false` restores all four flags (the
+    /// builder-order caveat applies: later overlapping builder calls win over
+    /// this one).
     #[must_use]
     pub const fn exclude_focus(mut self, excluding: bool) -> Self {
         self.descendants_focusable = !excluding;
@@ -574,20 +595,23 @@ impl IntoUiElement for FocusSurface {
 
 /// The single write path pairing a string-scope focus with Bevy's
 /// [`InputFocus`] for callers that must move both in one step
-/// (autofocus, assistive-technology `Focus` requests): focuses `id`
-/// in the scope (when registered) and sets `InputFocus` to `entity`.
+/// (autofocus, assistive-technology `Focus` requests).
 ///
-/// `visible` drives the scope's keyboard-indicator flag: `Some(true)`
-/// shows it only when the scope focus landed, `Some(false)` hides it
-/// whenever a scope is present (AT focus always hides it), `None`
-/// leaves it untouched. `always_set_input` publishes to `InputFocus`
-/// even when the scope side could not focus (the AT contract); the
-/// autofocus caller passes `false` so a rejected scope focus never
-/// moves `InputFocus` either. Returns whether the scope focus landed.
+/// It focuses `id` in the scope (when registered) and sets `InputFocus` to
+/// `entity`.
 ///
-/// The bidirectional mirror ([`mirror_input_focus_system`]) is *not*
-/// routed through this helper: it is the loop-guard owner and only
-/// ever writes the side that changed.
+/// `visible` drives the scope's keyboard-indicator flag: `Some(true)` shows
+/// it only when the scope focus landed, `Some(false)` hides it whenever a
+/// scope is present (AT focus always hides it), `None` leaves it untouched.
+///
+/// `always_set_input` publishes to `InputFocus` even when the scope side
+/// could not focus (the AT contract); the autofocus caller passes `false` so
+/// a rejected scope focus never moves `InputFocus` either. Returns whether
+/// the scope focus landed.
+///
+/// The bidirectional mirror ([`mirror_input_focus_system`]) is *not* routed
+/// through this helper: it is the loop-guard owner and only ever writes the
+/// side that changed.
 #[allow(
     clippy::too_many_arguments,
     reason = "one cohesive paired-focus write over the optional scope/input resources and their policies"
@@ -630,15 +654,16 @@ pub(crate) fn focus_both(
 /// [`FocusScopeState`], records them in [`FocusEntityMap`], links nested
 /// surfaces to their parent surface's ID, and applies autofocus.
 ///
-/// Runtime-mutated states (`Changed` without `Added`) re-register
-/// through the same passes minus autofocus: the previous ID is
-/// unregistered when this entity still owns it, the new ID and flags
-/// are applied, and the [`FocusId`] mirror follows — see the
-/// [`FocusSurfaceState`] docs for the spawn-time derivations that are
-/// deliberately not recomputed.
+/// Runtime-mutated states (`Changed` without `Added`) re-register through
+/// the same passes minus autofocus: the previous ID is unregistered when
+/// this entity still owns it, the new ID and flags are applied, and the
+/// [`FocusId`] mirror follows.
 ///
-/// No-op without both resources (headless partial plugin stacks stay
-/// silent instead of panicking). Registered by
+/// See the [`FocusSurfaceState`] docs for the spawn-time derivations that
+/// are deliberately not recomputed.
+///
+/// No-op without both resources (headless partial plugin stacks stay silent
+/// instead of panicking). Registered by
 /// [`super::AppInteractionUiExt::register_interaction_primitives`].
 #[allow(
     clippy::too_many_arguments,
@@ -836,10 +861,12 @@ fn bound_focus_id(
 
 /// Last-synced pair baselines for [`mirror_input_focus_system`]: the
 /// `InputFocus` side (`(entity, bound ID)`, `None` = no target) and the
-/// scope side (`(focused ID, bound entity)`). One shared baseline pair
-/// for both directions is the loop guard — after either direction acts,
-/// both baselines are rewritten to the post-action state, so the other
-/// direction cannot re-observe its own effect as a fresh change.
+/// scope side (`(focused ID, bound entity)`).
+///
+/// One shared baseline pair for both directions is the loop guard: after
+/// either direction acts, both baselines are rewritten to the post-action
+/// state, so the other direction cannot re-observe its own effect as a
+/// fresh change.
 #[derive(Debug, Default)]
 pub struct InputFocusMirrorLocal {
     /// Last synced `InputFocus` pair (entity, bound ID).
@@ -851,29 +878,28 @@ pub struct InputFocusMirrorLocal {
 /// Mirrors focus bidirectionally between [`InputFocus`] and
 /// [`FocusScopeState`] (FOK-01, the SEM-03/F-09 desync fix).
 ///
-/// * `InputFocus` → scope: when input focus points at a bound entity
-///   (see `bound_focus_id`) whose ID is registered, the scope follows
-///   it. Unbound entities and a cleared focus leave the scope untouched,
-///   so widgets driving `InputFocus` directly are never counteracted.
-/// * Scope → `InputFocus`: when the scope's focused ID changes
-///   (programmatic `scope.focus(..)`, headless polling steps, history
-///   restores), the bound entity becomes the `InputFocus` target with
-///   [`FocusCause::Auto`] — programmatic assignment leaves the scope's
-///   `focus_visible` indicator untouched, exactly like a direct
-///   `scope.focus(..)` call — and clearing the scope focus
-///   (`blur`/`unfocus`) clears `InputFocus` when it still points at the
-///   previously bound entity. Unbound (pure string) scope IDs never
-///   touch `InputFocus`.
+/// * `InputFocus` → scope: when input focus points at a bound entity (see
+///   `bound_focus_id`) whose ID is registered, the scope follows it. Unbound
+///   entities and a cleared focus leave the scope untouched, so widgets
+///   driving `InputFocus` directly are never counteracted.
+/// * Scope → `InputFocus`: a changed scope focus (programmatic
+///   `scope.focus(..)`, headless polling steps, history restores) becomes
+///   the `InputFocus` target with [`FocusCause::Auto`]. The `focus_visible`
+///   indicator stays untouched, like a direct `scope.focus(..)` call.
+/// * Clearing the scope focus (`blur`/`unfocus`) clears `InputFocus` when it
+///   still points at the previously bound entity. Unbound (pure string)
+///   scope IDs never touch `InputFocus`.
 ///
 /// Loop guard: the system tracks the last synced pair on *both* sides
-/// (`InputFocusMirrorLocal`) and acts only on the side that changed
-/// since the sync; after acting it rewrites both baselines to the
-/// post-action state in the same run. Neither direction can therefore
-/// re-observe the other's effect as a new change (no resurrection of a
-/// blurred scope focus, no re-push of an externally cleared
-/// `InputFocus`). When both sides changed between runs, the
-/// Bevy-native side wins — `InputFocus` is the authority under a
-/// primary window, and the scope is pulled to match it.
+/// (`InputFocusMirrorLocal`) and acts only on the side that changed since
+/// the sync. After acting it rewrites both baselines to the post-action
+/// state in the same run.
+///
+/// Neither direction can therefore re-observe the other's effect as a new
+/// change (no resurrection of a blurred scope focus, no re-push of an
+/// externally cleared `InputFocus`). When both sides changed between runs,
+/// the Bevy-native side wins: `InputFocus` is the authority under a primary
+/// window, and the scope is pulled to match it.
 pub fn mirror_input_focus_system(
     mut focus: Option<ResMut<InputFocus>>,
     map: Option<Res<FocusEntityMap>>,
@@ -970,18 +996,22 @@ pub(super) fn bound_entity(
 
 /// `FocusGained` observer backing the scope's `focus_visible` flag:
 /// keyboard navigation (`Navigated`) shows the indicator, pointer presses
-/// (`Pressed`) hide it, and programmatic assignment (`Auto` — autofocus and
-/// assistive-technology focus, which [`bevy::input_focus`] cannot
-/// distinguish) leaves the flag to whoever assigned focus. The gained ID
-/// also syncs into the scope, same as [`mirror_input_focus_system`].
+/// (`Pressed`) hide it.
+///
+/// Programmatic assignment (`Auto` — autofocus and assistive-technology
+/// focus, which [`bevy::input_focus`] cannot distinguish) leaves the flag to
+/// whoever assigned focus. The gained ID also syncs into the scope, same as
+/// [`mirror_input_focus_system`].
 ///
 /// `FocusGained` auto-propagates up the hierarchy (upstream
 /// `gained_and_lost.rs`), so this global observer also runs for every
 /// ancestor of the gained entity, with `gained.entity` rewritten to that
-/// ancestor. Only the run on the original target may sync the scope —
-/// otherwise focusing a nested surface would re-focus its enclosing
-/// surface in the scope (the `original_event_target` guard the rest of
-/// the workspace uses for propagated observers).
+/// ancestor.
+///
+/// Only the run on the original target may sync the scope: otherwise
+/// focusing a nested surface would re-focus its enclosing surface in the
+/// scope. That is the `original_event_target` guard the rest of the
+/// workspace uses for propagated observers.
 pub(super) fn sync_scope_on_focus_gained(
     gained: On<FocusGained>,
     map: Option<Res<FocusEntityMap>>,
@@ -1013,12 +1043,14 @@ pub(super) fn sync_scope_on_focus_gained(
 /// Fills [`FocusScopeState`] rects from bound entities' laid-out geometry.
 ///
 /// The geometry is `ComputedNode` size + `UiGlobalTransform` center in
-/// logical pixels — the same conversion `position_overlay_portals_system`
-/// uses for anchor rects — so `ReadingOrder` traversal and
-/// [`FocusScopeState::focus_in_direction`] work on spawned surfaces
-/// without host wiring. The read is the previous frame's layout, like the
-/// other foundation layout consumers. Zero-sized (not yet laid out) nodes
-/// and already-current rects are left alone.
+/// logical pixels, the same conversion `position_overlay_portals_system`
+/// uses for anchor rects. `ReadingOrder` traversal and
+/// [`FocusScopeState::focus_in_direction`] therefore work on spawned
+/// surfaces without host wiring.
+///
+/// The read is the previous frame's layout, like the other foundation layout
+/// consumers. Zero-sized (not yet laid out) nodes and already-current rects
+/// are left alone.
 pub fn sync_focus_rects_system(
     map: Option<Res<FocusEntityMap>>,
     mut scope: Option<ResMut<FocusScopeState>>,

@@ -14,6 +14,7 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Demonstrates `Table` with flexible columns and a button that cycles the column policies.
 pub(super) fn sample_table(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -76,6 +77,7 @@ pub(super) fn sample_table(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `Container` and cycles its alignment between corners and center.
 pub(super) fn sample_container(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -107,6 +109,7 @@ pub(super) fn sample_container(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `Padding` and cycles its directional inset rect.
 pub(super) fn sample_padding(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -145,6 +148,7 @@ pub(super) fn sample_padding(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `Center`, which centres its child and scales to a factor of it.
 pub(super) fn sample_center(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -198,6 +202,7 @@ pub(super) fn sample_center(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `Align`, which positions its child inside itself, cycling the alignment.
 pub(super) fn sample_align(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -246,6 +251,7 @@ pub(super) fn sample_align(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `SizedBox`, which enforces a tight box size, cycling its dimensions.
 pub(super) fn sample_sizedbox(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -301,6 +307,7 @@ pub(super) fn sample_sizedbox(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `ConstrainedBox` applying extra constraints, swinging between tight bounds.
 pub(super) fn sample_constrainedbox(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -353,6 +360,7 @@ pub(super) fn sample_constrainedbox(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `LimitedBox` capping an unbounded axis inside a horizontal scroll view.
 pub(super) fn sample_limitedbox(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -411,6 +419,7 @@ pub(super) fn sample_limitedbox(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `FractionallySizedBox` sizing its child as a fraction of its parent.
 pub(super) fn sample_fractionallysizedbox(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -454,6 +463,7 @@ pub(super) fn sample_fractionallysizedbox(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `AspectRatio` preserving a width/height ratio that cycles on click.
 pub(super) fn sample_aspectratio(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -510,6 +520,7 @@ pub(super) fn sample_aspectratio(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `FittedBox` scaling its child into the box while cycling the fit policy.
 pub(super) fn sample_fittedbox(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -548,6 +559,7 @@ pub(super) fn sample_fittedbox(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `IntrinsicWidth` snapping to its child's intrinsic width in steps.
 pub(super) fn sample_intrinsicwidth(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -598,6 +610,7 @@ fn tile_rhombus() -> Container {
         .child(UiText::new("120 px child").size(12.0).color(Color::WHITE))
 }
 
+/// Demonstrates `IntrinsicHeight` tightening to its tallest child in height steps.
 pub(super) fn sample_intrinsicheight(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -641,6 +654,7 @@ pub(super) fn sample_intrinsicheight(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `Baseline` positioning its child by its text baseline.
 pub(super) fn sample_baseline(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

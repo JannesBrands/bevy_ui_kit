@@ -4,39 +4,49 @@
 //! Flutter shows a loupe while the user drags a selection (touch
 //! drag, long-press drag, or a selection-handle drag) on Android
 //! and iOS (`cupertino/text_field.dart:1049-1067,1594-1595`,
-//! `widgets/text_selection.dart:2807,3170,3229`): the
-//! `CupertinoTextMagnifier` (`cupertino/magnifier.dart:34-48`) follows
-//! the gesture horizontally, resists downward movement by
+//! `widgets/text_selection.dart:2807,3170,3229`).
+//!
+//! The `CupertinoTextMagnifier` (`cupertino/magnifier.dart:34-48`)
+//! follows the gesture horizontally, resists downward movement by
 //! `dragResistance`, hides once the gesture passes
 //! `hideBelowThreshold` below the caret line, and animates in/out
-//! over 150 ms while gliding to each new position over 45 ms. The
-//! loupe itself is 80×47.5 with an elliptical 60×50 corner radius, a
-//! 2 dp primary-colour border, and a focal point below its centre
-//! (`kMagnifierAboveFocalPoint = -26`, `magnifier.dart:249-263,304-317`).
+//! over 150 ms while gliding to each new position over 45 ms.
+//!
+//! The loupe itself is 80×47.5 with an elliptical 60×50 corner
+//! radius, a 2 dp primary-colour border, and a focal point below its
+//! centre (`kMagnifierAboveFocalPoint = -26`,
+//! `magnifier.dart:249-263,304-317`).
 //!
 //! Bevy has no framebuffer-sampling loupe primitive, so — like the
 //! selection handles (WP-19-1/CUP-18) — the loupe is composed from
 //! plain `bevy_ui` nodes in the field's stack
 //! (`super::text_field_stack`, next to the caret and handles): an
 //! elliptical, clipped loupe node whose child is a clone of the
-//! value text positioned so the caret point sits under the loupe's
+//! value text.
+//!
+//! The clone is positioned so the caret point sits under the loupe's
 //! focal point at 1:1 (Flutter's default `magnificationScale` is
-//! also 1.0, `magnifier.dart:262,341-342`). The clone paints the
-//! field's display text (bullets on secure fields), so a secure
-//! secret never reaches the loupe. Positioning, visibility, and
-//! the 45/150 ms animations are owned by the caret-scroll pass
-//! (`super::text_field_scroll::sync_text_field_caret_scroll_system`);
-//! the pointer observers stamp the live gesture onto this component
+//! also 1.0, `magnifier.dart:262,341-342`). It paints the field's
+//! display text (bullets on secure fields), so a secure secret never
+//! reaches the loupe.
+//!
+//! Positioning, visibility, and the 45/150 ms animations are owned
+//! by the caret-scroll pass
+//! (`super::text_field_scroll::sync_text_field_caret_scroll_system`).
+//! The pointer observers stamp the live gesture onto this component
 //! (`note_magnifier_gesture`) and clear it on drag end/cancel
 //! (`hide_magnifier_for_owner`), mirroring Flutter's
 //! `showMagnifier`/`updateMagnifier`/`hideMagnifier` calls.
 //!
 //! Platform gating: Flutter's built-in configuration shows the
 //! loupe only on Android/iOS and shows nothing on desktop
-//! (`text_field.dart:1049-1067,1453-1471`). This crate has no platform
-//! resource to read (the foundation deliberately never auto-detects
-//! the OS), so the loupe defaults on — the touch-drag path it
-//! models — and desktop hosts gate it off either with
+//! (`text_field.dart:1049-1067,1453-1471`).
+//!
+//! This crate has no platform resource to read (the foundation
+//! deliberately never auto-detects the OS), so the loupe defaults on
+//! — the touch-drag path it models.
+//!
+//! Desktop hosts gate it off either with
 //! [`CupertinoTextField::magnifier_enabled`] `false` (Flutter's
 //! `TextMagnifierConfiguration.disabled()`) or, since WP-23-11/
 //! CUP-08, by selecting the desktop form factor, which the caret
@@ -181,6 +191,7 @@ pub fn cupertino_magnifier_in_out_translation_y(in_out: f32) -> f32 {
 /// logical px) the pointer observers stamp, the endpoint the
 /// loupe's focal point tracks, and the 45 ms drag-position /
 /// 150 ms in-out animation curves the caret-scroll pass steps.
+///
 /// The pass shows the loupe only while a drag is live
 /// (its `dragging` flag), the field is enabled and focused, the
 /// gesture has not passed the hide-below threshold, and glyph
@@ -271,9 +282,10 @@ pub(super) fn hide_magnifier_for_owner(
 /// The root starts hidden (`Display::None`, opacity 0) sized
 /// 80×47.5 with the elliptical 60×50 corner radius and a 2 dp
 /// primary-colour outline; its child is the cloned value text the
-/// caret-scroll pass aligns under the focal point. The initial
-/// clone width is the loupe width; the pass re-derives it from the
-/// laid-out value width every frame.
+/// caret-scroll pass aligns under the focal point.
+///
+/// The initial clone width is the loupe width; the pass re-derives
+/// it from the laid-out value width every frame.
 pub(super) fn spawn_text_magnifier(
     commands: &mut Commands,
     stack: Entity,

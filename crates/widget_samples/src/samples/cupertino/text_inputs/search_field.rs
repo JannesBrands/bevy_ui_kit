@@ -25,21 +25,26 @@ const FRAMEWORKS: [&str; 10] = [
     "Swift", "Kotlin", "Rust", "Bevy", "Fuchsia", "Flutter", "Go", "C++", "Python", "Ruby",
 ];
 
+/// Marks the status pill that mirrors search field events.
 #[derive(Component)]
 struct T02Status;
 
+/// Marks the inner scroll view whose offset fades the search chrome.
 #[derive(Component)]
 struct T02FadeScroll;
 
+/// A button request to jump the inner list to a vertical offset in pixels.
 #[derive(Component)]
 struct T02ScrollCommand(f32);
 
+/// The two labels that show a live query and its matches.
 #[derive(Clone, Copy)]
 struct SearchLive {
     query_label: Entity,
     results_label: Entity,
 }
 
+/// Returns the framework names that contain `query`, ignoring case.
 fn filter_items(query: &str) -> Vec<&'static str> {
     let needle = query.to_lowercase();
     FRAMEWORKS
@@ -49,6 +54,7 @@ fn filter_items(query: &str) -> Vec<&'static str> {
         .collect()
 }
 
+/// Observes one search field and mirrors its events into the status labels.
 fn observe_search(
     cx: &mut SampleContext<'_, '_, '_>,
     field: Entity,
@@ -124,6 +130,7 @@ fn observe_search(
     );
 }
 
+/// Jumps the fading list to the requested offset and reports the result.
 fn on_scroll_command(
     event: On<CupertinoActivated>,
     commands: Query<&T02ScrollCommand>,
@@ -148,6 +155,7 @@ fn on_scroll_command(
     }
 }
 
+/// Spawns the `CupertinoSearchTextField` sample page.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,

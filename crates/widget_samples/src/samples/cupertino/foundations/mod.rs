@@ -14,6 +14,7 @@ mod localization;
 mod text_theme_scaler;
 mod theme_appearance;
 
+/// Dispatches `route` to the matching foundations sample, if any.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "cupertino-theme-appearance" => {

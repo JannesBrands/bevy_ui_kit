@@ -220,20 +220,22 @@ impl<A: Bundle> Md3NavigationDrawer<A> {
         self
     }
 
-    /// Sets the component-theme overrides
-    /// (`NavigationDrawerThemeData`, WP-24-5) resolved under the
-    /// widget `background`/`elevation`/`scrim_color` parameters and
-    /// over `Md3Theme::navigation_drawer_theme`.
+    /// Sets the navigation-drawer component-theme overrides.
+    ///
+    /// The values (`NavigationDrawerThemeData`, WP-24-5) are resolved
+    /// under the widget `background`/`elevation`/`scrim_color`
+    /// parameters and over `Md3Theme::navigation_drawer_theme`.
     #[must_use]
     pub const fn theme_data(mut self, theme_data: Md3NavigationDrawerThemeData) -> Self {
         self.theme_data = Some(theme_data);
         self
     }
 
-    /// Sets the legacy drawer-theme overrides (`DrawerThemeData`,
-    /// WP-26-11/MAT-01) resolved below the navigation-drawer theme
-    /// and under the explicit widget parameters (including
-    /// [`Self::width_dp`]).
+    /// Sets the legacy drawer-theme overrides.
+    ///
+    /// `DrawerThemeData` (WP-26-11/MAT-01) is resolved below the
+    /// navigation-drawer theme and under the explicit widget
+    /// parameters (including [`Self::width_dp`]).
     #[must_use]
     pub const fn drawer_theme_data(mut self, theme_data: Md3DrawerThemeData) -> Self {
         self.drawer_theme = Some(theme_data);
@@ -247,18 +249,21 @@ impl<A: Bundle> Md3NavigationDrawer<A> {
     /// (`material/drawer.dart:653-661`: `_kEdgeDragWidth +
     /// MediaQuery.padding` on the start side); the value wins over
     /// the viewport's start-side inset and also applies when no
-    /// viewport context exists. Negative or non-finite values
-    /// sanitise to `0.0`.
+    /// viewport context exists.
+    ///
+    /// Negative or non-finite values sanitise to `0.0`.
     #[must_use]
     pub const fn start_inset_dp(mut self, inset_dp: f32) -> Self {
         self.start_inset_dp = Some(sanitize_safe_area_inset(inset_dp));
         self
     }
 
-    /// Replaces the destination list with a scrollable entry list
-    /// (WP-8, N-25): destinations, dividers, and custom entities in
-    /// order. When set (non-empty), the constructor destinations are
-    /// ignored and selection indexes count destination entries only.
+    /// Replaces the destination list with a scrollable entry list.
+    ///
+    /// Entries (WP-8, N-25) are destinations, dividers, and custom
+    /// entities in order. When set (non-empty), the constructor
+    /// destinations are ignored and selection indexes count
+    /// destination entries only.
     #[must_use]
     pub fn entries(mut self, entries: Vec<Md3DrawerEntry>) -> Self {
         self.entries = entries;
@@ -284,9 +289,10 @@ impl<A: Bundle> Md3NavigationDrawer<A> {
     /// Desktop note (WP-10, N-24; md-nav WP-15, NAV-13; md-nav WP-21-1,
     /// NAV-01): by default the panel grows from the docked edge through
     /// its allocated width (`WidthFactor`); the `Translation` slide and
-    /// the `Squeeze` scale remain opt-in via `reveal_mode`. The
-    /// edge-drag gesture is not auto-disabled per platform — desktop
-    /// hosts pass `enable_open_drag_gesture(false)` to opt out.
+    /// the `Squeeze` scale remain opt-in via `reveal_mode`.
+    ///
+    /// The edge-drag gesture is not auto-disabled per platform —
+    /// desktop hosts pass `enable_open_drag_gesture(false)` to opt out.
     #[must_use]
     pub const fn placement(
         mut self,
@@ -296,11 +302,12 @@ impl<A: Bundle> Md3NavigationDrawer<A> {
         self
     }
 
-    /// Sets the modal scrim alpha (default 0.54 = Flutter's
-    /// `Colors.black54`, `drawer.dart:694`; md-nav WP-21-1, NAV-02).
-    /// Pass `NAVIGATION_SCRIM_OPACITY` (0.32) explicitly for the M3
-    /// scrim token instead. Non-finite values fall back to the 0.54
-    /// default.
+    /// Sets the modal scrim alpha.
+    ///
+    /// The default is 0.54, Flutter's `Colors.black54`
+    /// (`drawer.dart:694`; md-nav WP-21-1, NAV-02). Pass
+    /// `NAVIGATION_SCRIM_OPACITY` (0.32) explicitly for the M3 scrim
+    /// token instead. Non-finite values fall back to the 0.54 default.
     #[must_use]
     pub const fn scrim_alpha(mut self, alpha: f32) -> Self {
         self.scrim_alpha = fraction_or(alpha, super::model::NAVIGATION_DRAWER_SCRIM_OPACITY);
@@ -330,13 +337,14 @@ impl<A: Bundle> Md3NavigationDrawer<A> {
     /// md-nav WP-3, NAV-F6).
     ///
     /// Flutter's `Drawer` takes `BoxConstraints.expand(width: width ??
-    /// _kWidth)` with `_kWidth = 304.0` (`material/drawer.dart:61,276`);
-    /// the value lands on the root `Node`'s `width`/`max_width` (scaled
-    /// by the reveal progress in the default `WidthFactor` mode,
-    /// md-nav WP-21-1, NAV-01) and also drives the slide translation,
-    /// the drag-progress conversion, and the fling threshold (all
-    /// width-relative in Flutter). Non-finite or non-positive values
-    /// fall back to 304 dp.
+    /// _kWidth)` with `_kWidth = 304.0` (`material/drawer.dart:61,276`).
+    /// The value lands on the root `Node`'s `width`/`max_width` (scaled
+    /// by the reveal progress in the default `WidthFactor` mode, md-nav
+    /// WP-21-1, NAV-01) and also drives the slide translation, the
+    /// drag-progress conversion, and the fling threshold (all
+    /// width-relative in Flutter).
+    ///
+    /// Non-finite or non-positive values fall back to 304 dp.
     #[must_use]
     pub const fn width_dp(mut self, width_dp: f32) -> Self {
         self.width_dp = sanitize_drawer_width_dp(width_dp);
@@ -349,14 +357,16 @@ impl<A: Bundle> Md3NavigationDrawer<A> {
     /// md-nav WP-3, NAV-F6).
     ///
     /// Simplified mapping (UMSETZEN-VEREINFACHT): Bevy has no
-    /// arena-win callback separate from its `PointerDrag` events, so
+    /// arena-win callback separate from its `PointerDrag` events.
+    ///
     /// [`DragStartBehavior::Down`] replays the first event's total
     /// travel from the down position (Flutter's `down`,
-    /// `material/drawer.dart:366-369`), while the default
+    /// `material/drawer.dart:366-369`). The default
     /// [`DragStartBehavior::Start`] debits the pre-acceptance travel
     /// and applies only each event's incremental delta (`start`,
-    /// `drawer.dart:366-368`). Both the panel drag and the edge-strip
-    /// drag follow the setting.
+    /// `drawer.dart:366-368`).
+    ///
+    /// Both the panel drag and the edge-strip drag follow the setting.
     #[must_use]
     pub const fn drag_start_behavior(mut self, behavior: DragStartBehavior) -> Self {
         self.drag_start_behavior = behavior;
@@ -368,28 +378,34 @@ impl<A: Bundle> Md3NavigationDrawer<A> {
     ///
     /// Flutter fits the panel into its slot with
     /// `Align(widthFactor: _controller.value)` (`material/drawer.dart:725`),
-    /// so the allocated width grows from the docked edge. The default
-    /// [`Md3NavigationDrawerRevealMode::WidthFactor`] mirrors the
-    /// allocation on the panel `Node`: the surface sync writes
-    /// `progress × width` into `width`/`max_width`, Taffy re-lays the
-    /// content out in the factored width, and the transform stays at
-    /// identity. The docked edge is anchored by the host layout (the
-    /// flex start/end or absolute placement the host gives the panel —
-    /// the Bevy analogue of Flutter's outer `Align` at the docked
-    /// edge, `drawer.dart:642-645`).
+    /// so the allocated width grows from the docked edge.
+    ///
+    /// [`Md3NavigationDrawerRevealMode::WidthFactor`] is the default. It
+    /// mirrors the allocation on the panel `Node`: the surface sync
+    /// writes `progress × width` into `width`/`max_width`, Taffy
+    /// re-lays the content out in the factored width, and the transform
+    /// stays at identity.
+    ///
+    /// The docked edge is anchored by the host layout (the flex
+    /// start/end or absolute placement the host gives the panel — the
+    /// Bevy analogue of Flutter's outer `Align` at the docked edge,
+    /// `drawer.dart:642-645`).
+    ///
     /// [`Md3NavigationDrawerRevealMode::Translation`] keeps the crate's
-    /// established slide (the panel translates by the remaining width
-    /// at constant layout width).
-    /// [`Md3NavigationDrawerRevealMode::Squeeze`] instead paints
+    /// established slide: the panel translates by the remaining width
+    /// at constant layout width.
+    ///
+    /// [`Md3NavigationDrawerRevealMode::Squeeze`] paints
     /// `UiTransform.scale.x = progress` at constant layout width,
     /// anchored at the docked edge, so at half progress the panel
     /// occupies half its width with no slide translation (left-docked;
     /// right-docked panels shift by the remaining width to keep the
-    /// outer edge anchored) — but the content paints squeezed instead
-    /// of re-laying out, which is why it is not the default. The
-    /// settle, the fling thresholds, and the edge-drag geometry are
-    /// mode-agnostic: both drags keep mapping finger travel to
-    /// progress over the configured width.
+    /// outer edge anchored). The content paints squeezed instead of
+    /// re-laying out, which is why it is not the default.
+    ///
+    /// The settle, the fling thresholds, and the edge-drag geometry are
+    /// mode-agnostic: both drags keep mapping finger travel to progress
+    /// over the configured width.
     ///
     /// Desktop note: Flutter only offers the edge-drag strip on
     /// non-desktop platforms (`drawer.dart:663-664`) and skips the
@@ -909,9 +925,10 @@ impl<A: Bundle> Md3NavigationDrawer<A> {
 /// `drawerTheme.endShape` for an End drawer regardless of RTL, and
 /// per the theme modelling rules `shape` carries its portable radius
 /// in its top-left corner while `end_shape` carries it in its
-/// top-right corner. The non-matching shape is the fallback; with
-/// neither set (or a non-finite/negative radius) the radius defaults
-/// to 16 dp.
+/// top-right corner.
+///
+/// The non-matching shape is the fallback; with neither set (or a
+/// non-finite/negative radius) the radius defaults to 16 dp.
 #[must_use]
 fn resolve_drawer_theme_radius_dp(
     placement: super::model::Md3NavigationDrawerPlacement,
@@ -939,8 +956,10 @@ fn resolve_drawer_theme_radius_dp(
 /// inside the panel and focuses a descendant shortly after the install,
 /// and (with the scrim's `ModalDialogBarrier`) turns Escape/scrim presses
 /// into `RequestClose`, which the scrim observer translates into the
-/// drawer dismissal. A drawer that opens at runtime gets the same trap
-/// from the surface sync when its scrim spawns.
+/// drawer dismissal.
+///
+/// A drawer that opens at runtime gets the same trap from the surface
+/// sync when its scrim spawns.
 fn install_modal_drawer_trap(root: &mut EntityCommands<'_>) {
     // Shared with modal rails since WP-2 (helper lives in `spawn.rs`).
     install_modal_trap(root);

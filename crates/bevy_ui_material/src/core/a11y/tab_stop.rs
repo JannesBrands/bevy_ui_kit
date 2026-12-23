@@ -7,7 +7,7 @@
 //! picker contains 27 of them, issue #30).
 //!
 //! The two systems here keep the tab order in step with the disabled
-//! marker: [`park_disabled_tab_stops_system`] removes the tab stop and the
+//! marker. [`park_disabled_tab_stops_system`] removes the tab stop and the
 //! focus ring from a newly disabled entity while remembering them in
 //! [`Md3ParkedTabStop`], and [`restore_enabled_tab_stops_system`] puts them
 //! back when the marker is removed. Widgets that manage their own tab stops

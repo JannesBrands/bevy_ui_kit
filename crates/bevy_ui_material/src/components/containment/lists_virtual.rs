@@ -1,22 +1,27 @@
 //! Runtime windowing for virtualized [`Md3List`](super::lists::Md3List)s.
 //!
 //! At spawn the list materializes the window for its initial scroll offset.
-//! This module owns the runtime half: whenever the list's scroll moves —
-//! a foundation `ScrollViewState` change (wheel/drag/ballistic drivers,
-//! WP-13/SCROLL-17), a host [`Md3ScrollViewport`] input write, a backend
-//! `ScrollPosition` change, or a measured viewport resize —
-//! [`sync_virtual_list_window_system`]
-//! recomputes the visible range and diffs it against the materialized
-//! rows kept in [`Md3VirtualMaterialized`] — rows whose index stays in
-//! the window keep their entity, only entering indices spawn, leaving
-//! indices despawn, and the two pitch-sized spacers are recreated with
-//! the new window's heights (they are stateless layout nodes),
-//! preserving the logical scroll extent, so scrolling a 10,000-item
-//! list never materializes more than the visible window plus
-//! overscan. The spawn recipe (item spec, density,
-//! gap, pitch, configured viewport height) travels on the list root as
-//! [`Md3VirtualListRecipe`] because the generated items carry no spec
-//! of their own to rebuild from.
+//! This module owns the runtime half: whenever the list's scroll moves,
+//! [`sync_virtual_list_window_system`] recomputes the visible range and
+//! diffs it against the materialized rows kept in
+//! [`Md3VirtualMaterialized`].
+//!
+//! A scroll move is any of: a foundation `ScrollViewState` change
+//! (wheel/drag/ballistic drivers, WP-13/SCROLL-17), a host
+//! [`Md3ScrollViewport`] input write, a backend `ScrollPosition` change, or
+//! a measured viewport resize.
+//!
+//! The diff keeps rows whose index stays in the window (same entity),
+//! spawns entering indices, and despawns leaving indices. The two
+//! pitch-sized spacers are recreated with the new window's heights (they
+//! are stateless layout nodes), preserving the logical scroll extent.
+//!
+//! As a result, scrolling a 10,000-item list never materializes more than
+//! the visible window plus overscan.
+//!
+//! The spawn recipe (item spec, density, gap, pitch, configured viewport
+//! height) travels on the list root as [`Md3VirtualListRecipe`], because
+//! the generated items carry no spec of their own to rebuild from.
 
 use crate::{f32_to_usize, usize_to_f32};
 use bevy::ecs::change_detection::{DetectChanges, Ref};
@@ -56,11 +61,14 @@ pub(super) struct Md3VirtualListRecipe {
 /// Installed by [`sync_virtual_list_window_system`] on its first diff
 /// (bootstrapped from the spawn-time children, so the spawn path in
 /// `super::lists` needs no change) and refreshed on every later diff.
+///
 /// The recipe and selection snapshot record what the retained rows
-/// were spawned with: a recipe change invalidates every row (rows
-/// carry no spec of their own to re-derive geometry from), and a
-/// selection change respawns only the previously/newly selected rows
-/// whose painted selection would otherwise go stale.
+/// were spawned with.
+///
+/// A recipe change invalidates every row (rows carry no spec of their own
+/// to re-derive geometry from), and a selection change respawns only the
+/// previously/newly selected rows whose painted selection would otherwise
+/// go stale.
 #[derive(Component, Debug, Clone, PartialEq)]
 pub(super) struct Md3VirtualMaterialized {
     /// Materialized row entity per logical index (ascending order).
@@ -236,10 +244,13 @@ pub(super) fn spawn_virtual_window_children(
 /// [`Md3ContainmentPlugin`](super::Md3ContainmentPlugin)) and only touches
 /// lists whose foundation [`ScrollViewState`], whose
 /// [`Md3ScrollViewport`] host input, or whose backend [`ScrollPosition`]
-/// changed since the last frame; an unchanged window is a no-op so
-/// steady-state scrolling costs one range comparison per list. The
-/// viewport height resolves from the measured
-/// [`Md3ScrollViewport::viewport_size`] when layout has reported one and
+/// changed since the last frame.
+///
+/// An unchanged window is a no-op, so steady-state scrolling costs one
+/// range comparison per list.
+///
+/// The viewport height resolves from the measured
+/// [`Md3ScrollViewport::viewport_size`] when layout has reported one, and
 /// falls back to the configured spawn height before that. Without a
 /// [`Md3Theme`] resource the window is left stale rather than spawning
 /// unthemed items.
@@ -247,16 +258,18 @@ pub(super) fn spawn_virtual_window_children(
 /// Rows still inside the new window keep their entity (the
 /// [`Md3VirtualMaterialized`] map), only entering indices spawn through
 /// the same [`spawn_generated_item`] recipe the spawn path uses, and
-/// leaving indices despawn. The stateless spacers are recreated with
-/// the new window's heights on every diff. New children spawn
-/// appended (the only order a child spawner offers), so when the
-/// appended order differs from the logical window order the parent's
-/// children are replaced with the desired sequence — retained and new
-/// entities alike survive that reorder. A recipe change respawns every
-/// row; a selection change respawns only the rows whose painted
-/// selection flips. Despawned rows are removed from the map in the
-/// same pass, and despawning the list itself despawns its children
-/// with it, so no row entity can outlive its list.
+/// leaving indices despawn.
+///
+/// The stateless spacers are recreated with the new window's heights on
+/// every diff. New children spawn appended (the only order a child
+/// spawner offers), so when the appended order differs from the logical
+/// window order the parent's children are replaced with the desired
+/// sequence: retained and new entities alike survive that reorder.
+///
+/// A recipe change respawns every row; a selection change respawns only
+/// the rows whose painted selection flips. Despawned rows are removed from
+/// the map in the same pass, and despawning the list itself despawns its
+/// children with it, so no row entity can outlive its list.
 #[allow(
     clippy::too_many_lines,
     clippy::option_if_let_else,

@@ -16,6 +16,7 @@ use bevy_ui_material::{Md3IconId, Md3Theme};
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// The three destinations shown in the scaffold's bottom navigation bar.
 fn destinations() -> Vec<Md3NavigationDestination> {
     vec![
         Md3NavigationDestination::new(0, "Home", Md3IconId::Home),
@@ -24,6 +25,7 @@ fn destinations() -> Vec<Md3NavigationDestination> {
     ]
 }
 
+/// Spawns the scaffold body slot content: a heading and supporting text.
 fn scaffold_body(
     body: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,

@@ -4,14 +4,18 @@
 //! Flutter's `showDatePicker`/`showTimePicker`/`showDateRangePicker`
 //! push a dialog route whose `Future` completes with the confirmed
 //! value on `OK` and with `null` on Cancel (`date_picker.dart:196`,
-//! `time_picker.dart:3246`). Bevy has no navigator or future, so the
-//! route is composed instead: the wrapper spawns the modal picker
-//! (which since WP-22-7/F-09 already presents inside an `Md3Dialog`
-//! host with scrim, focus trap, and barrier/Escape dismissal) and a
-//! completion callback receives exactly one value — `Some(..)` when
-//! `OK` confirms (`Md3DatePicked`/`Md3TimePicked`), `None` on
-//! Cancel, barrier tap, or Escape (`Md3PickerCancelled`, which the
-//! dialog dismissal observers emit for every non-confirm path).
+//! `time_picker.dart:3246`).
+//!
+//! Bevy has no navigator or future, so the route is composed instead:
+//! the wrapper spawns the modal picker (which since WP-22-7/F-09
+//! already presents inside an `Md3Dialog` host with scrim, focus trap,
+//! and barrier/Escape dismissal) and a completion callback receives
+//! exactly one value.
+//!
+//! That value is `Some(..)` when `OK` confirms
+//! (`Md3DatePicked`/`Md3TimePicked`), or `None` on Cancel, barrier tap,
+//! or Escape (`Md3PickerCancelled`, which the dialog dismissal
+//! observers emit for every non-confirm path).
 //!
 //! The Flutter `builder` parameter (a widget wrapper around the
 //! dialog) has no `bevy_ui` widget-slot equivalent and is not
@@ -137,14 +141,16 @@ fn on_show_time_cancelled(
 /// Shows the modal single-date picker route (WP-23-14, MAT-29).
 ///
 /// Mirrors Flutter's `showDatePicker` (`date_picker.dart:196-202`):
-/// `first_date`/`last_date` are required bounds and `initial` is
-/// the seeded selected date, debug-asserted at spawn against the
-/// bounds and predicates (`date_picker.dart:341-349`,
-/// WP-23-14/MAT-08). `entry_mode` defaults are the caller's choice;
-/// pass [`Md3DatePickerEntryMode::Calendar`] for Flutter's default
-/// calendar start with the input toggle. `on_complete` fires
-/// exactly once: with `Some(date)` on `OK`, or `None` on
-/// Cancel/barrier/Escape. Returns the picker entity (the hosting
+/// `first_date`/`last_date` are required bounds and `initial` is the
+/// seeded selected date, debug-asserted at spawn against the bounds and
+/// predicates (`date_picker.dart:341-349`, WP-23-14/MAT-08).
+///
+/// `entry_mode` defaults are the caller's choice; pass
+/// [`Md3DatePickerEntryMode::Calendar`] for Flutter's default calendar
+/// start with the input toggle.
+///
+/// `on_complete` fires exactly once: with `Some(date)` on `OK`, or `None`
+/// on Cancel/barrier/Escape. Returns the picker entity (the hosting
 /// dialog is its `Md3DialogState` ancestor).
 #[must_use]
 #[allow(
@@ -180,10 +186,11 @@ pub fn show_date_picker(
 /// Mirrors Flutter's `showDateRangePicker`: required
 /// `first_date`/`last_date` bounds, the seeded range start/end
 /// debug-asserted at spawn (WP-23-14/MAT-08), and `entry_mode` for
-/// the initial calendar/input presentation. `on_complete` fires
-/// exactly once with the confirmed `(start, end)` pair on `OK`
-/// (confirm is gated until the range is complete) or `None` on
-/// Cancel/barrier/Escape. Returns the picker entity.
+/// the initial calendar/input presentation.
+///
+/// `on_complete` fires exactly once with the confirmed `(start, end)`
+/// pair on `OK` (confirm is gated until the range is complete) or `None`
+/// on Cancel/barrier/Escape. Returns the picker entity.
 #[must_use]
 #[allow(
     clippy::too_many_arguments,

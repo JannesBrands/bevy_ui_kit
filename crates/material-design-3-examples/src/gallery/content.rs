@@ -6,6 +6,8 @@ use super::*;
 // Preview frame and content rebuild
 // ---------------------------------------------------------------------------
 
+/// Spawns the vertical page scroller with Material scrollbar colours and
+/// geometry.
 pub(super) fn spawn_page_scroller(
     commands: &mut Commands,
     root: Entity,
@@ -37,6 +39,8 @@ pub(super) fn spawn_page_scroller(
     scroller
 }
 
+/// Spawns the preview frame column inside `scroller`, sized from the gallery
+/// layout.
 pub(super) fn spawn_preview_frame(
     commands: &mut Commands,
     scroller: Entity,
@@ -60,10 +64,12 @@ pub(super) fn spawn_preview_frame(
 
 /// Rebuilds the showcase whenever the generated colour scheme changes.
 ///
-/// `bevy_ui_foundation` deliberately stays design-system agnostic, so its nodes
-/// carry inline colours instead of theme tokens. Rebuilding the preview keeps
-/// the primitives and the MD3 categories visually consistent after a live
-/// polarity, contrast, seed, or variant change without touching the control bar.
+/// `bevy_ui_foundation` deliberately stays design-system agnostic, so its
+/// nodes carry inline colours instead of theme tokens.
+///
+/// Rebuilding the preview keeps the primitives and the MD3 categories
+/// visually consistent after a live polarity, contrast, seed, or variant
+/// change without touching the control bar.
 pub fn rebuild_preview_on_scheme_change(
     mut commands: Commands,
     theme: Res<Md3Theme>,
@@ -128,6 +134,7 @@ pub fn spawn_family_gallery_content(
 // Layout helpers
 // ---------------------------------------------------------------------------
 
+/// Spawns the wrapping row grid that holds the Material or Cupertino sections.
 pub(super) fn spawn_grid(commands: &mut Commands, root: Entity) -> Entity {
     commands
         .spawn((
@@ -145,6 +152,8 @@ pub(super) fn spawn_grid(commands: &mut Commands, root: Entity) -> Entity {
         .id()
 }
 
+/// Spawns one titled section card, hidden when a different section filter is
+/// active.
 pub(super) fn spawn_section(
     commands: &mut Commands,
     grid: Entity,
@@ -211,6 +220,7 @@ pub(super) fn spawn_section(
     section
 }
 
+/// Spawns a full-width column with the gallery's 10 dp row gap.
 pub(super) fn spawn_column(commands: &mut Commands, parent: Entity) -> Entity {
     commands
         .spawn((
@@ -225,6 +235,7 @@ pub(super) fn spawn_column(commands: &mut Commands, parent: Entity) -> Entity {
         .id()
 }
 
+/// Spawns a full-width wrapping row with 12 dp column and 8 dp row gaps.
 pub(super) fn spawn_row(commands: &mut Commands, parent: Entity) -> Entity {
     commands
         .spawn((

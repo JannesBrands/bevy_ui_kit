@@ -86,14 +86,18 @@ fn is_delegated_popover(
 }
 
 /// Whether a delegated (child-of-anchor) portal placement would overhang
-/// the root viewport, comparing the unclamped [`anchored_position`] against
-/// the foundation oracle it would be clamped/flipped to.
+/// the root viewport.
+///
+/// It compares the unclamped [`anchored_position`] against the foundation
+/// oracle it would be clamped/flipped to.
 ///
 /// Returns `None` while the overhang is undecidable (missing anchor,
 /// placement, parent, or viewport rect, or a zero-sized rect from the first
 /// layout frame), so callers never convert or re-attach on undecidable
-/// evidence. A flip-to-fit portal reports `Some(true)` as soon as the
-/// flipped oracle differs from the unclamped placement.
+/// evidence.
+///
+/// A flip-to-fit portal reports `Some(true)` as soon as the flipped oracle
+/// differs from the unclamped placement.
 #[allow(
     clippy::too_many_arguments,
     reason = "positioning inputs are read straight from the system queries; grouping them into a struct would only hide the fingerprint fields"
@@ -160,17 +164,20 @@ fn delegated_portal_overhangs(
 ///
 /// The fields are exactly the quantities the positioning math consumes:
 /// the anchor entity and placement, the flip-to-fit marker, the explicit
-/// open position, the
-/// portal's own laid-out size and scale factor, the parent rect, the root
-/// (viewport) rect, and the anchor rect — the last three already resolved
-/// through `ComputedNode` + `UiGlobalTransform`, so anchor motion (layout,
-/// `UiTransform`/`Transform` animation, window resize) surfaces here on
-/// the next frame after the layout pass. `carries_popover`, its position
-/// count, and the Bevy-popover registration flag cover the
-/// delegation/conversion branch: a viewport resize changes the root rect,
-/// so delegated portals are re-evaluated for overhang instead of staying
-/// skipped, and a conversion frame can never hit the cache because
-/// removing the `Popover` flips `carries_popover` on the next frame.
+/// open position, the portal's own laid-out size and scale factor, the
+/// parent rect, the root (viewport) rect, and the anchor rect.
+///
+/// The last three are already resolved through `ComputedNode` +
+/// `UiGlobalTransform`, so anchor motion (layout, `UiTransform`/`Transform`
+/// animation, window resize) surfaces here on the next frame after the
+/// layout pass.
+///
+/// `carries_popover`, its position count, and the Bevy-popover registration
+/// flag cover the delegation/conversion branch: a viewport resize changes
+/// the root rect, so delegated portals are re-evaluated for overhang
+/// instead of staying skipped, and a conversion frame can never hit the
+/// cache because removing the `Popover` flips `carries_popover` on the next
+/// frame.
 ///
 /// The portal `UiTransform` is deliberately not a fingerprint field: this
 /// system only resets it while converting a delegated portal (or handing
@@ -213,25 +220,30 @@ pub(super) enum PortalOutcome {
 ///
 /// Portals spawned under their anchor whose placement delegates to Bevy
 /// (see the module docs) are positioned by Bevy's popover placement system
-/// and skipped here — except when the placement would overhang the root
-/// rect: Bevy never shifts a portal back inside the viewport, so those
-/// portals are converted to foundation positioning (their `Popover` is
-/// removed and the `UiTransform` Bevy wrote is reset) and clamped through
+/// and skipped here.
+///
+/// The exception is a placement that would overhang the root rect: Bevy
+/// never shifts a portal back inside the viewport, so those portals are
+/// converted to foundation positioning (their `Popover` is removed and the
+/// `UiTransform` Bevy wrote is reset) and clamped through
 /// [`anchored_position_in_viewport`], matching Flutter's toolbar layout
-/// delegate. The conversion is not permanent (WP-12/FOK-10): once the
-/// placement fits the root rect again, the `Popover` is re-attached and
-/// Bevy owns the portal again (see the re-attach branch below). Portals
-/// carrying [`OverlayFlipToFit`] instead flip to the
-/// opposite anchor side through [`anchored_position_flipped`] when the
-/// requested side does not fit (mirroring Flutter's `positionDependentBox`),
-/// and a marker inserted at runtime converts a delegated portal to that
-/// foundation path the same way an overhang does. When Bevy's `PopoverPlugin`
-/// is not registered through
+/// delegate.
+///
+/// The conversion is not permanent (WP-12/FOK-10): once the placement fits
+/// the root rect again, the `Popover` is re-attached and Bevy owns the
+/// portal again (see the re-attach branch below).
+///
+/// Portals carrying [`OverlayFlipToFit`] instead flip to the opposite
+/// anchor side through [`anchored_position_flipped`] when the requested
+/// side does not fit (mirroring Flutter's `positionDependentBox`), and a
+/// marker inserted at runtime converts a delegated portal to that
+/// foundation path the same way an overhang does. When Bevy's
+/// `PopoverPlugin` is not registered through
 /// [`crate::UiFoundationPlugin`] (no [`BevyPopoverRegistered`] resource),
 /// every portal keeps foundation positioning.
 ///
-/// The foundation path reads the anchor's resolved [`ComputedNode`] rect and
-/// [`UiGlobalTransform`], applies [`OverlayAnchorPlacement`] through
+/// The foundation path reads the anchor's resolved [`ComputedNode`] rect
+/// and [`UiGlobalTransform`], applies [`OverlayAnchorPlacement`] through
 /// [`anchored_position_in_viewport`] (clamped to the parent's rect — or the
 /// root rect for child-of-anchor portals and [`OverlayRootViewport`]), and writes absolute `left` / `top`
 /// on the portal node in logical pixels relative to the portal's parent. An
@@ -240,15 +252,16 @@ pub(super) enum PortalOutcome {
 /// converts a delegated portal back to foundation positioning.
 ///
 /// Runs in `Update` (registered by
-/// [`crate::input::AppInteractionUiExt::register_interaction_primitives`]), so the
-/// foundation path uses the layout resolved in the previous frame — the same
-/// one-frame contract as [`super::sync_overlay_portals_system`]. Delegated portals
-/// instead take Bevy's current-frame placement in `PostUpdate`.
+/// [`crate::input::AppInteractionUiExt::register_interaction_primitives`]),
+/// so the foundation path uses the layout resolved in the previous frame —
+/// the same one-frame contract as [`super::sync_overlay_portals_system`].
+/// Delegated portals instead take Bevy's current-frame placement in
+/// `PostUpdate`.
 ///
 /// The pass stays unfiltered (anchor geometry can move without any portal
-/// component changing), but a per-portal fingerprint cache skips
-/// the recomputation and the `Node` writes while every positioning input
-/// is unchanged; entries for despawned portals are pruned each run.
+/// component changing), but a per-portal fingerprint cache skips the
+/// recomputation and the `Node` writes while every positioning input is
+/// unchanged; entries for despawned portals are pruned each run.
 #[allow(
     clippy::too_many_lines,
     reason = "single routing pass over delegated and fallback portals"

@@ -11,6 +11,7 @@ use super::communication_extra::{
 use super::shared::{spawn_caption, spawn_heading};
 use super::*;
 
+/// Spawns every communication demo section (badges, progress, loading, snackbar, tooltip).
 pub(super) fn spawn_communication_section(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
     spawn_badges_section(commands, grid, theme);
     spawn_progress_section(commands, grid, theme);
@@ -23,6 +24,7 @@ pub(super) fn spawn_communication_section(commands: &mut Commands, grid: Entity,
 // Badges
 // ---------------------------------------------------------------------------
 
+/// Spawns the badge and circle-avatar section.
 fn spawn_badges_section(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
     let section = spawn_section(commands, grid, "Badges", theme);
     let body = spawn_column(commands, section);
@@ -339,6 +341,7 @@ fn spawn_badge_anchor(
 // Progress indicators
 // ---------------------------------------------------------------------------
 
+/// Spawns the progress-indicator section with linear, circular and wavy variants.
 fn spawn_progress_section(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
     let section = spawn_section(commands, grid, "Progress Indicators", theme);
     let body = spawn_column(commands, section);
@@ -459,6 +462,7 @@ fn spawn_circular_four_color_item(
     spawn_caption(commands, item, theme, caption, 11.0);
 }
 
+/// Spawns a 190 dp column that holds one progress indicator and its caption.
 fn spawn_progress_item(commands: &mut Commands, parent: Entity, centered: bool) -> Entity {
     commands
         .spawn((
@@ -498,13 +502,14 @@ fn spawn_linear_item(
 
 /// Expressive wavy linear track rendered as a sampled sine of dots.
 ///
-/// Mirrors the Flutter gallery's custom painter (`communication.dart`): the
-/// crate's `spawn_linear_wave_dots` owns the wave
-/// `y = amplitude * sin(x / wavelength * τ + phase * τ)`. Determinate demos
-/// pin the phase at zero (static sine clipped at the value, with the thicker
-/// head dot at the fill point); indeterminate demos sweep the fill 0→100 %
-/// on the 1800 ms controller cycle. Reduced Motion freezes the indeterminate
-/// phase at zero with every dot active.
+/// Mirrors the Flutter gallery's custom painter (`communication.dart`): the crate's
+/// `spawn_linear_wave_dots` owns the wave
+/// `y = amplitude * sin(x / wavelength * τ + phase * τ)`.
+///
+/// Determinate demos pin the phase at zero (static sine clipped at the value, with the
+/// thicker head dot at the fill point); indeterminate demos sweep the fill 0→100 % on the
+/// 1800 ms controller cycle. Reduced Motion freezes the indeterminate phase at zero with
+/// every dot active.
 fn spawn_linear_wavy_item(
     commands: &mut Commands,
     parent: Entity,
@@ -653,6 +658,7 @@ fn spawn_circular_wavy_item(
     spawn_caption(commands, item, theme, caption, 11.0);
 }
 
+/// Spawns the trailing stop dot on the wavy circular ring at the given value.
 fn spawn_circular_stop_dot(
     commands: &mut Commands,
     parent: Entity,

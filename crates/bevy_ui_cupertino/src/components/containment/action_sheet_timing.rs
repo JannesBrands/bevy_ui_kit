@@ -21,8 +21,10 @@ impl CupertinoActionSheetState {
     /// for the current leg (CUP-07), progress eases from the leg's
     /// start value to its target over that duration along
     /// [`Self::animation_curve`] (snapping under reduced motion,
-    /// like the spring); with neither duration set the standard
-    /// spring advances, byte-identical to the historical timing.
+    /// like the spring).
+    ///
+    /// With neither duration set the standard spring advances,
+    /// byte-identical to the historical timing.
     #[must_use]
     pub fn advance(&mut self, dt_secs: f32, reduced_motion: bool) -> bool {
         let duration = if self.progress_spring.target == 0.0 {
@@ -69,9 +71,11 @@ impl CupertinoActionSheetState {
     /// Starts the reverse slide down.
     ///
     /// Only starts the animation: the settled-dismissed event
-    /// ([`CupertinoActionSheetDismissed`](crate::CupertinoActionSheetDismissed)) fires from the step system
-    /// once the spring settles at `0`, and picking/tabbing are
-    /// disabled for the exit. The sheet is never auto-despawned.
+    /// ([`CupertinoActionSheetDismissed`](crate::CupertinoActionSheetDismissed))
+    /// fires from the step system once the spring settles at `0`, and
+    /// picking/tabbing are disabled for the exit.
+    ///
+    /// The sheet is never auto-despawned.
     pub const fn dismiss(&mut self) {
         self.dismissed_reported = false;
         self.exit_interaction_off = false;

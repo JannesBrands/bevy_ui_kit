@@ -211,10 +211,11 @@ pub struct DismissibleState {
     pub release_velocity: Vec2,
     /// Settle speed in logical pixels per second for the current
     /// [`DismissiblePhase::Settling`] run; `0.0` means the default
-    /// `extent / movement_duration` speed. A fling release stores the
-    /// controller-fraction speed here (`|velocity| / 300` fractions per
-    /// second times the main-axis extent, Flutter
-    /// `widgets/dismissible.dart:521,526`).
+    /// `extent / movement_duration` speed.
+    ///
+    /// A fling release stores the controller-fraction speed here:
+    /// `|velocity| / 300` fractions per second times the main-axis
+    /// extent (Flutter `widgets/dismissible.dart:521,526`).
     pub settle_velocity_px_per_s: f32,
     /// Whether a deferred/synchronous confirmation already accepted this
     /// dismissal, so the stepper proceeds to the resize instead of
@@ -257,18 +258,23 @@ pub struct DismissibleState {
     /// This is the *eased* factor applied to [`Self::resize_start_height`]:
     /// it stays `1.0` for the first 40 % of the resize animation and then
     /// follows `Interval(0.4, 1.0, Curves.ease)` (see
-    /// [`crate::input::dismissible_resize_height_factor`]). The linear animation progress
-    /// is tracked separately in [`Self::resize_elapsed_secs`].
+    /// [`crate::input::dismissible_resize_height_factor`]).
+    ///
+    /// The linear animation progress is tracked separately in
+    /// [`Self::resize_elapsed_secs`].
     pub resize_progress: f32,
     /// Linear elapsed time of the resize animation, in seconds.
     pub resize_elapsed_secs: f32,
-    /// Settle-animation seconds accrued while the `TickerMode` gate
-    /// is disabled (WP-27-3/C-L16, ANIM-15): the stepper adds them
-    /// to the next enabled settle step so the row jumps to its
-    /// wall-clock offset (Flutter's muted ticker — time elapses,
-    /// callbacks/writes pause) instead of crawling the frozen
-    /// remainder. Cleared whenever the phase is not `Settling` and
-    /// consumed (zeroed) by the resume step.
+    /// Settle-animation seconds accrued while the `TickerMode` gate is
+    /// disabled (WP-27-3/C-L16, ANIM-15).
+    ///
+    /// The stepper adds them to the next enabled settle step so the row
+    /// jumps to its wall-clock offset instead of crawling the frozen
+    /// remainder (Flutter's muted ticker: time elapses, callbacks and
+    /// writes pause).
+    ///
+    /// Cleared whenever the phase is not `Settling`, and consumed
+    /// (zeroed) by the resume step.
     pub muted_elapsed_secs: f32,
     /// Current animation phase.
     pub phase: DismissiblePhase,
@@ -417,11 +423,15 @@ impl DismissibleState {
 
     /// Classifies a release `velocity` (logical px/s) as a dismiss fling,
     /// mirroring Flutter's `_describeFlingGesture`
-    /// (`widgets/dismissible.dart:468-498`): the main-axis component must
-    /// reach [`DISMISS_MIN_FLING_VELOCITY`] and beat the cross-axis
-    /// component by [`DISMISS_MIN_FLING_VELOCITY_DELTA`]; a fling at zero
-    /// main-axis extent is never a fling. The fling direction is compared
-    /// against the current drag direction to split forward/reverse.
+    /// (`widgets/dismissible.dart:468-498`).
+    ///
+    /// The main-axis component must reach [`DISMISS_MIN_FLING_VELOCITY`]
+    /// and beat the cross-axis component by
+    /// [`DISMISS_MIN_FLING_VELOCITY_DELTA`]; a fling at zero main-axis
+    /// extent is never a fling.
+    ///
+    /// The fling direction is compared against the current drag direction
+    /// to split forward/reverse.
     #[must_use]
     pub fn describe_fling(&self, velocity: Vec2) -> DismissFlingKind {
         let (extent, main, cross) = if self.direction.is_horizontal() {
@@ -486,13 +496,15 @@ impl DismissibleState {
 
     /// Resolves a pending asynchronous `confirmDismiss` decision.
     ///
-    /// `accepted` follows Flutter: `true` dismisses, `false` (and a resolved
-    /// `null`) settles the row back. Does nothing unless the state is in
-    /// [`DismissiblePhase::AwaitingConfirmation`]. Acceptance re-enters
-    /// [`DismissiblePhase::Settling`] already at the dismissal offset with
-    /// [`Self::confirmed_dismissal`] set, so the stepper proceeds straight
-    /// to the resize on the next frame without consulting `confirmDismiss`
-    /// again (Flutter `_startResizeAnimation` after the awaited
+    /// `accepted` follows Flutter: `true` dismisses, `false` (and a
+    /// resolved `null`) settles the row back. Does nothing unless the
+    /// state is in [`DismissiblePhase::AwaitingConfirmation`].
+    ///
+    /// Acceptance re-enters [`DismissiblePhase::Settling`] already at
+    /// the dismissal offset with [`Self::confirmed_dismissal`] set, so
+    /// the stepper proceeds straight to the resize on the next frame
+    /// without consulting `confirmDismiss` again (Flutter
+    /// `_startResizeAnimation` after the awaited
     /// `_confirmStartResizeAnimation`, `widgets/dismissible.dart:548-574`).
     pub fn resolve_confirm_dismiss(&mut self, accepted: bool) {
         if self.phase != DismissiblePhase::AwaitingConfirmation {

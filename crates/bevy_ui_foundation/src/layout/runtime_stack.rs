@@ -3,17 +3,20 @@
 //! Flutter sizes a stack while laying out (`rendering/stack.dart` ›
 //! `_computeSize`, `:622`): the largest non-positioned child wins, and a
 //! stack with only positioned children takes the biggest size the incoming
-//! constraints allow. Bevy/Taffy does not measure absolutely positioned
-//! children for an `auto` parent, so [`sync_stack_runtime_system`]
-//! reconstructs Flutter's sizing in `UiSystems::PostLayout`
-//! (WP-13/A-18) from this frame's fresh [`ComputedNode`] sizes; its
-//! `Node` writes land in the next layout pass — the same accepted
-//! one-pass lag as `OverflowBar` (`layout/overflow_bar.rs`).
-//! `RenderIndexedStack` measures
-//! every child the same way (`rendering/stack.dart:765`, layout is O(N)
-//! even though only the selected child paints), so hidden indexed
-//! children keep contributing here. The same pass keeps the live
-//! [`StackNode::index`] selection applied to the children (WP-8/C18).
+//! constraints allow.
+//!
+//! Bevy/Taffy does not measure absolutely positioned children for an
+//! `auto` parent, so [`sync_stack_runtime_system`] reconstructs Flutter's
+//! sizing in `UiSystems::PostLayout` (WP-13/A-18) from this frame's fresh
+//! [`ComputedNode`] sizes. Its `Node` writes land in the next layout pass:
+//! the same accepted one-pass lag as `OverflowBar`
+//! (`layout/overflow_bar.rs`).
+//!
+//! `RenderIndexedStack` measures every child the same way
+//! (`rendering/stack.dart:765`, layout is O(N) even though only the
+//! selected child paints), so hidden indexed children keep contributing
+//! here. The same pass keeps the live [`StackNode::index`] selection
+//! applied to the children (WP-8/C18).
 
 use super::flex::StackFit;
 use super::runtime_alignment::StackOffsetNode;
@@ -51,13 +54,15 @@ pub struct StackNode {
     /// `index: null`).
     ///
     /// Live state (WP-8/C18): hosts retune an existing indexed stack by
-    /// mutating this field — `sync_stack_runtime_system` flips the
-    /// per-child `selected` state (visibility, opacity, `Pickable`,
-    /// the a11y-hidden flag, and the [`FocusExcluded`] marker) to match
-    /// on the next post-layout pass, mirroring Flutter's index setter
-    /// (`rendering/stack.dart:785`). A plain [`Stack`](super::Stack)
-    /// carries `None` and `indexed == false`, so the field is inert
-    /// there.
+    /// mutating this field.
+    ///
+    /// `sync_stack_runtime_system` flips the per-child `selected` state
+    /// (visibility, opacity, `Pickable`, the a11y-hidden flag, and the
+    /// [`FocusExcluded`] marker) to match on the next post-layout pass,
+    /// mirroring Flutter's index setter (`rendering/stack.dart:785`).
+    ///
+    /// A plain [`Stack`](super::Stack) carries `None` and
+    /// `indexed == false`, so the field is inert there.
     pub index: Option<usize>,
 }
 
@@ -68,9 +73,10 @@ pub struct StackNode {
 /// indistinguishable from a host-chosen pixel size on the `Node`
 /// alone. This record is that distinction: a current extent equal to
 /// the recorded fill is runtime-owned and is re-measured after a
-/// resize, while any other pixel extent stays an explicit host
-/// choice. Inserted and maintained by the runtime system; hosts
-/// should not insert it by hand.
+/// resize, while any other pixel extent stays an explicit host choice.
+///
+/// Inserted and maintained by the runtime system; hosts should not
+/// insert it by hand.
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
 pub struct StackFillNode {
     /// Runtime-filled width in logical pixels, if this system wrote it.
@@ -166,10 +172,12 @@ fn is_positioned(
 /// builder spawn path does (`layout/stack.rs`): a relative child
 /// becomes absolute (with `100%` extents under `StackFit::Expand`)
 /// and its `align_self` returns to `auto` so the stack alignment
-/// owns it. Already-absolute children (an appended `Positioned`, a
-/// hand-placed absolute node) keep their insets and size untouched.
-/// Callers classify `positioned` *before* this runs, so the expand
-/// fill written here cannot reclassify the child as positioned.
+/// owns it.
+///
+/// Already-absolute children (an appended `Positioned`, a hand-placed
+/// absolute node) keep their insets and size untouched. Callers classify
+/// `positioned` *before* this runs, so the expand fill written here
+/// cannot reclassify the child as positioned.
 fn adopt_appended_stack_child(child: Entity, fit: StackFit, nodes: &mut Query<&mut Node>) {
     let Ok(mut node) = nodes.get_mut(child) else {
         return;
@@ -189,6 +197,7 @@ fn adopt_appended_stack_child(child: Entity, fit: StackFit, nodes: &mut Query<&m
 /// reconstructed incoming-interval maximum (`rendering/box.dart` ›
 /// `enforce` semantics for the bound), falling back to the effective
 /// (measured-fallback) maximum while the interval itself is unknown.
+///
 /// `Auto` and unresolvable units contribute no floor.
 fn own_min_px(min_bound: Val, interval_max: Option<f32>, effective_max: Option<f32>) -> f32 {
     match min_bound {
@@ -205,16 +214,19 @@ fn own_min_px(min_bound: Val, interval_max: Option<f32>, effective_max: Option<f
 ///
 /// Only the *transition* is applied (the caller diffs against
 /// `StackChildNode::selected`), so a settled child keeps whatever its
-/// widget/motion systems wrote. Deselection sets/inserts
-/// `Visibility::Hidden`, zero `UiOpacity`/`EffectiveOpacity`,
-/// `Pickable::IGNORE`, the a11y-hidden *flag* (existing
-/// `AccessibilityNode` props are preserved — only `set_hidden` flips),
-/// and [`FocusExcluded`]; selection restores `Visibility::Inherited`
-/// and a full `EffectiveOpacity` in place (the forms the opacity
-/// propagation pass itself maintains — removing
-/// `EffectiveOpacity` would be re-inserted at `1.0` there anyway),
-/// removes the inserted `UiOpacity`/`Pickable` (absence is Bevy's
-/// default for both), and clears the a11y-hidden flag in place.
+/// widget/motion systems wrote.
+///
+/// Deselection sets/inserts `Visibility::Hidden`, zero
+/// `UiOpacity`/`EffectiveOpacity`, `Pickable::IGNORE`, the a11y-hidden
+/// *flag* (existing `AccessibilityNode` props are preserved — only
+/// `set_hidden` flips), and [`FocusExcluded`].
+///
+/// Selection restores `Visibility::Inherited` and a full
+/// `EffectiveOpacity` in place (the forms the opacity propagation pass
+/// itself maintains — removing `EffectiveOpacity` would be re-inserted
+/// at `1.0` there anyway). It also removes the inserted
+/// `UiOpacity`/`Pickable` (absence is Bevy's default for both), and
+/// clears the a11y-hidden flag in place.
 #[allow(
     clippy::too_many_arguments,
     reason = "one transition pass over the five hide components; grouping the queries would hide the per-component presence handling"
@@ -327,7 +339,9 @@ fn apply_indexed_selection(
 /// Like [`update_overflow_bars_system`](super::update_overflow_bars_system),
 /// this runs in `UiSystems::PostLayout` (WP-13/A-18), so it measures
 /// this frame's fresh layout and a stack reaches its measured size in
-/// the first layout pass after spawn or resize. Hosts that register
+/// the first layout pass after spawn or resize.
+///
+/// Hosts that register
 /// [`UiFoundationPlugin`](crate::UiFoundationPlugin) get this system
 /// automatically.
 ///
@@ -354,19 +368,24 @@ fn apply_indexed_selection(
 /// Every target is then floored by the stack's own `min_*` bound
 /// (percentage minima resolved against the incoming interval maximum,
 /// WP-8/C16) and clamped to the definite incoming maximum minus the
-/// stack's margins — Flutter's `constraints.constrain` on the computed
-/// size (`stack.dart:651`), with the floor winning a min/max conflict
-/// the way `normalize` raises the maximum (`rendering/box.dart`).
+/// stack's margins.
+///
+/// That is Flutter's `constraints.constrain` on the computed size
+/// (`stack.dart:651`), with the floor winning a min/max conflict the way
+/// `normalize` raises the maximum (`rendering/box.dart`).
 ///
 /// Passthrough fill (WP-8/C16) keys off the stack's *definite* size per
-/// axis, decided independently of the stack's own extent: a runtime
+/// axis, decided independently of the stack's own extent. A runtime
 /// parent-biggest fill, a host pixel/viewport extent, or a percentage
-/// extent over a definite parent chain all make the axis definite, and
-/// non-positioned children with an `auto` axis then receive `100%` —
-/// so a passthrough child fills a pixel-sized stack too, not only a
-/// parent-biggest one. (Flutter passes its incoming constraints through
-/// unchanged, `stack.dart:634`; definiteness of the stack's own size
-/// stands in for that interval here.)
+/// extent over a definite parent chain all make the axis definite.
+///
+/// Non-positioned children with an `auto` axis then receive `100%` — so
+/// a passthrough child fills a pixel-sized stack too, not only a
+/// parent-biggest one.
+///
+/// (Flutter passes its incoming constraints through unchanged,
+/// `stack.dart:634`; definiteness of the stack's own size stands in for
+/// that interval here.)
 ///
 /// Indexed selection (WP-8/C18): for an `indexed` stack whose
 /// [`StackNode::index`] no longer matches a child's
@@ -375,12 +394,13 @@ fn apply_indexed_selection(
 /// the marker is updated; settled children are untouched.
 ///
 /// Appended children (WP audit): a direct child attached after spawn
-/// without a `StackChildNode` is adopted on the next pass — absolutized
-/// exactly like a builder child (`StackFit::Expand` fills it to `100%`),
-/// marked, and (for an indexed stack) selected/hidden by position — so
-/// `spawn_into(Some(stack))` behaves like the builder path. A child
-/// appended as `Positioned` (or otherwise already absolute with insets
-/// or a size) keeps its positioned classification and offsets.
+/// without a `StackChildNode` is adopted on the next pass. It is
+/// absolutized exactly like a builder child (`StackFit::Expand` fills it
+/// to `100%`), marked, and (for an indexed stack) selected/hidden by
+/// position, so `spawn_into(Some(stack))` behaves like the builder path.
+///
+/// A child appended as `Positioned` (or otherwise already absolute with
+/// insets or a size) keeps its positioned classification and offsets.
 ///
 /// Writes are delta-gated, so a settled stack is left untouched.
 #[allow(

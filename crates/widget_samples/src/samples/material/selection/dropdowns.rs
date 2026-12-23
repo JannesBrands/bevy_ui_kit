@@ -15,12 +15,14 @@ use bevy_ui_material::core::events::Activate;
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// Validates that a choice was made, returning an error message when the value is empty.
 fn require_choice(value: &str) -> Option<String> {
     value
         .is_empty()
         .then(|| "Please choose an option".to_owned())
 }
 
+/// Validates the choice, rejecting the `work` value with an error message.
 fn reject_work(value: &str) -> Option<String> {
     (value == "work").then(|| "Work is not available here".to_owned())
 }

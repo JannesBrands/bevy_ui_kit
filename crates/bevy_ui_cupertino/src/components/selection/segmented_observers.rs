@@ -5,14 +5,16 @@
 //! Since the WP-10 consolidation the classic control rides Bevy's
 //! `RadioGroup` exactly like `radio/`: the root carries
 //! `bevy_ui_widgets::RadioGroup`, every segment carries `RadioButton`
-//! (not `Button`), and Bevy's `RadioGroupPlugin` proposals
-//! (`ValueChange<Entity>` from pointer clicks, focused `Space`/`Enter`,
-//! and group-focused arrows/`Home`/`End`) are applied by the single
-//! [`apply_cupertino_segment_selection`] routine. The segment
-//! `Activate` observer remains the semantic-activation path (assistive
-//! technologies, host code, tests) and funnels into the same routine;
-//! `RadioButton` emits no automatic `Activate`, so the two paths can
-//! never double-fire.
+//! (not `Button`).
+//!
+//! Bevy's `RadioGroupPlugin` proposals (`ValueChange<Entity>` from pointer
+//! clicks, focused `Space`/`Enter`, and group-focused arrows/`Home`/`End`)
+//! are applied by the single [`apply_cupertino_segment_selection`] routine.
+//!
+//! The segment `Activate` observer remains the semantic-activation path
+//! (assistive technologies, host code, tests) and funnels into the same
+//! routine; `RadioButton` emits no automatic `Activate`, so the two paths
+//! can never double-fire.
 
 use super::segmented::CupertinoSegmentedControlState;
 use super::segmented_paint::paint_classic_segments;
@@ -46,6 +48,7 @@ use bevy_ui_foundation::SemanticsProperties;
 /// widget-specific state/paint/event work stays here, while the
 /// exclusive `Checked` write-back is the shared
 /// [`apply_radio_checked_projection`] core in `selection/shared.rs`.
+///
 /// Disabled segments (whole-control or per-segment) reject the
 /// application, matching the state gate both observers relied on
 /// before the consolidation.
@@ -118,9 +121,12 @@ pub(super) fn apply_cupertino_segment_selection(
 /// propose the clicked/keyboard-selected member here (pointer click on
 /// a `RadioButton`, focused `Space`/`Enter` on a segment, and
 /// arrows/`Home`/`End` while the `RadioGroup` root itself is focused).
+///
 /// Disabled members reject proposals (Bevy's own observers gate on
 /// `InteractionDisabled`, but a directly delivered event bypasses that
-/// gate). This observer supersedes Bevy's `radio_self_update` helper —
+/// gate).
+///
+/// This observer supersedes Bevy's `radio_self_update` helper —
 /// registering both would race two `Checked` writes, so hosts must not
 /// add it for Cupertino segmented controls.
 pub(super) fn on_cupertino_segment_group_value_change(
@@ -150,10 +156,11 @@ pub(super) fn on_cupertino_segment_group_value_change(
 ///
 /// The segment carries `RadioButton`, not `Button`, so Bevy emits no
 /// automatic `Activate` for clicks or focused keys (those flow through
-/// `ValueChange<Entity>` instead); this observer serves
-/// host-triggered semantic activation (assistive technologies, tests)
-/// and applies the selection exactly like the native path via
-/// [`apply_cupertino_segment_selection`].
+/// `ValueChange<Entity>` instead).
+///
+/// This observer therefore serves host-triggered semantic activation
+/// (assistive technologies, tests) and applies the selection exactly like
+/// the native path via [`apply_cupertino_segment_selection`].
 pub(super) fn on_classic_segment_activate(
     activate: On<Activate>,
     segments_q: Query<&CupertinoControlPart>,
@@ -284,10 +291,11 @@ fn clear_classic_pressed(
 /// Bevy's group key handler only fires when the group root itself is
 /// focused; a click or programmatic/tab focus lands on the segment
 /// (roving `TabIndex`), so this observer mirrors the radio module's
-/// item-focused handler (`radio/observers.rs`): it triggers the same
-/// `ValueChange<bool>` / `ValueChange<Entity>` pair the group handler
-/// triggers, and selection/paint/`Checked` are applied solely by
-/// [`on_cupertino_segment_group_value_change`], never here.
+/// item-focused handler (`radio/observers.rs`).
+///
+/// It triggers the same `ValueChange<bool>` / `ValueChange<Entity>` pair
+/// the group handler triggers, and selection/paint/`Checked` are applied
+/// solely by [`on_cupertino_segment_group_value_change`], never here.
 #[allow(
     clippy::too_many_arguments,
     reason = "observer resolution queries for segment/group/focus"

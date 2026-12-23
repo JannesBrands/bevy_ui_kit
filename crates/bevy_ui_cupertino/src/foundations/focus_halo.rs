@@ -2,35 +2,42 @@
 //!
 //! [`CupertinoFocusHalo`] follows Flutter's `FocusHighlightMode.traditional`:
 //! the halo is painted only for focus acquired through keyboard traversal,
-//! never for a pointer press. The policy lives in
-//! [`CupertinoFocusHaloPolicy`]; the paint is a `bevy_ui` `Outline`
-//! (width [`CUPERTINO_FOCUS_HALO_WIDTH_DP`], colour from the HSL derivation
-//! in [`cupertino_focus_halo_color`]), so the halo neither shifts layout
-//! nor overwrites the widget's own border colour. A halo carrier paints
-//! while the focused entity is the carrier itself or one of its
-//! descendants — Flutter's `hasFocus` semantics
+//! never for a pointer press.
+//!
+//! The policy lives in [`CupertinoFocusHaloPolicy`]. The paint is a `bevy_ui`
+//! `Outline` (width [`CUPERTINO_FOCUS_HALO_WIDTH_DP`], colour from the HSL
+//! derivation in [`cupertino_focus_halo_color`]), so the halo neither shifts
+//! layout nor overwrites the widget's own border colour.
+//!
+//! A halo carrier paints while the focused entity is the carrier itself or
+//! one of its descendants — Flutter's `hasFocus` semantics
 //! (`focus_manager.dart:771-772`), where the ancestor of the primary-focus
 //! node counts as focused and the halo wraps its child subtree
-//! (`cupertino_focus_halo.dart:117-125`) — so a halo on a broad container
-//! (up to the screen root) lights whenever keyboard focus is anywhere
-//! inside it; there is no always-on halo at the screen root itself. The
-//! default colour basis is the fixed `CupertinoColors::ACTIVE_BLUE`
-//! (`cupertino_focus_halo.dart:109-113`), never the theme's
-//! `primaryColor`; an entity may override it per widget with
-//! [`CupertinoFocusHaloColor`] (the HSL derivation) or
-//! [`CupertinoFocusHaloExactColor`] (verbatim `focusColor`).
+//! (`cupertino_focus_halo.dart:117-125`).
 //!
-//! The carrier entity is the widget's *visual part* (switch track,
-//! checkbox indicator, radio ring), not the focus-owning root, so
-//! the `bevy_ui` outline radius derives from the part's own
-//! `BorderRadius` — Flutter's per-widget shapes (track inflated by
-//! 1.75 at r=15.5, box inflated by 1, circle at r+1.5). Ring width
-//! and band offset are per-carrier via [`CupertinoFocusHaloGeometry`]
-//! (defaults: the generic 3.5 dp halo at offset 0, the band Flutter
-//! strokes centred on the part edge). Because focus itself stays on
-//! the widget root, a part carrier also paints while an *ancestor*
-//! holds focus. The rounded-superellipse shape has no `bevy_ui`
-//! equivalent and is not supported.
+//! So a halo on a broad container (up to the screen root) lights whenever
+//! keyboard focus is anywhere inside it; there is no always-on halo at the
+//! screen root itself.
+//!
+//! The default colour basis is the fixed `CupertinoColors::ACTIVE_BLUE`
+//! (`cupertino_focus_halo.dart:109-113`), never the theme's `primaryColor`.
+//! An entity may override it per widget with [`CupertinoFocusHaloColor`]
+//! (the HSL derivation) or [`CupertinoFocusHaloExactColor`] (verbatim
+//! `focusColor`).
+//!
+//! The carrier entity is the widget's *visual part* (switch track, checkbox
+//! indicator, radio ring), not the focus-owning root, so the `bevy_ui`
+//! outline radius derives from the part's own `BorderRadius` — Flutter's
+//! per-widget shapes (track inflated by 1.75 at r=15.5, box inflated by 1,
+//! circle at r+1.5).
+//!
+//! Ring width and band offset are per-carrier via
+//! [`CupertinoFocusHaloGeometry`] (defaults: the generic 3.5 dp halo at
+//! offset 0, the band Flutter strokes centred on the part edge).
+//!
+//! Because focus itself stays on the widget root, a part carrier also
+//! paints while an *ancestor* holds focus. The rounded-superellipse shape
+//! has no `bevy_ui` equivalent and is not supported.
 
 use bevy::app::{App, Plugin, Update};
 use bevy::color::{Alpha, Color, Hsla};
@@ -63,9 +70,10 @@ pub struct CupertinoFocusHalo;
 /// Flutter's halo basis is fixed: `_effectiveFocusOutlineColor` always
 /// derives from `CupertinoColors.activeBlue`
 /// (`cupertino_focus_halo.dart:109-113`), never from the focused
-/// widget's own accent or the theme's `primaryColor`. An entity may
-/// carry this component next to [`CupertinoFocusHalo`] to supply a
-/// different (Bevy-side) basis, e.g. for widget-specific rings;
+/// widget's own accent or the theme's `primaryColor`.
+///
+/// An entity may carry this component next to [`CupertinoFocusHalo`] to
+/// supply a different (Bevy-side) basis, e.g. for widget-specific rings;
 /// without it the halo derives from the theme-resolved
 /// [`CupertinoColors::ACTIVE_BLUE`]. The derivation itself lives in
 /// [`cupertino_focus_halo_color`].
@@ -76,8 +84,9 @@ pub struct CupertinoFocusHaloColor(pub CupertinoDynamicColor);
 ///
 /// Mirrors Flutter's explicit `focusColor` on widgets whose focus
 /// outline uses the given colour as-is (`cupertino/button.dart:490-499`:
-/// `widget.focusColor ?? HSLColor.fromColor(...)...`): when this
-/// component sits next to [`CupertinoFocusHalo`] it wins over
+/// `widget.focusColor ?? HSLColor.fromColor(...)...`).
+///
+/// When this component sits next to [`CupertinoFocusHalo`] it wins over
 /// [`CupertinoFocusHaloColor`] and the halo paints the theme-resolved
 /// colour unchanged, at the standard halo width.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
@@ -85,20 +94,25 @@ pub struct CupertinoFocusHaloExactColor(pub CupertinoDynamicColor);
 
 /// Per-carrier halo ring geometry: stroke width and band offset.
 ///
-/// Flutter strokes each widget's focus ring centred on a rect
-/// inflated from the visual part (`trackRRect.inflate(1.75)` with a
-/// 3.5 stroke in `cupertino/switch.dart:1291-1298`,
-/// `outer.inflate(1)` with a 3.5 stroke in
-/// `cupertino/checkbox.dart:656-663`, a circle at
-/// `_kOuterRadius + _kFocusOutlineStrokeWidth / 2` with a 3.0 stroke
-/// in `cupertino/radio.dart:53,600-606`). A `bevy_ui` `Outline`
-/// instead paints the band `[offset, offset + width]` *outside* the
-/// node edge, so the equivalent offset is `inflate − width / 2`
-/// (0.0 for the switch track and the radio ring, −0.75 for the
-/// checkbox box); the radius the outline derives from the part's
-/// `BorderRadius` then matches Flutter's outer stroke edge
-/// box-for-box. Without this component the generic halo geometry
-/// (width [`CUPERTINO_FOCUS_HALO_WIDTH_DP`], offset 0.0) applies.
+/// Flutter strokes each widget's focus ring centred on a rect inflated
+/// from the visual part:
+///
+/// * `trackRRect.inflate(1.75)` with a 3.5 stroke in
+///   `cupertino/switch.dart:1291-1298`,
+/// * `outer.inflate(1)` with a 3.5 stroke in
+///   `cupertino/checkbox.dart:656-663`,
+/// * a circle at `_kOuterRadius + _kFocusOutlineStrokeWidth / 2` with a
+///   3.0 stroke in `cupertino/radio.dart:53,600-606`.
+///
+/// A `bevy_ui` `Outline` instead paints the band `[offset, offset + width]`
+/// *outside* the node edge, so the equivalent offset is
+/// `inflate − width / 2` (0.0 for the switch track and the radio ring,
+/// −0.75 for the checkbox box).
+///
+/// The radius the outline derives from the part's `BorderRadius` then
+/// matches Flutter's outer stroke edge box-for-box. Without this component
+/// the generic halo geometry (width [`CUPERTINO_FOCUS_HALO_WIDTH_DP`],
+/// offset 0.0) applies.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct CupertinoFocusHaloGeometry {
     /// Ring stroke width in logical pixels.
@@ -156,9 +170,11 @@ pub fn cupertino_focus_halo_color(base: Color) -> Color {
 ///
 /// [`Self::suppressed`] is the persistent counterpart (audit CUP-F06:
 /// the sample's "Keyboard focus highlights" switch): while it is set,
-/// halos stay suppressed across keyboard traversal — the clear system
-/// never clears the transient [`Self::pointer_focus`] either, so a host
-/// reading `pointer_focus` while suppressed still sees the suppression.
+/// halos stay suppressed across keyboard traversal.
+///
+/// The clear system never clears the transient [`Self::pointer_focus`]
+/// either, so a host reading `pointer_focus` while suppressed still sees
+/// the suppression.
 #[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct CupertinoFocusHaloPolicy {
     /// `true` after a pointer press until keyboard traversal moves focus.
@@ -225,36 +241,49 @@ pub fn clear_cupertino_pointer_focus_system(
 
 /// Paints [`CupertinoFocusHalo`] as a `bevy_ui` [`Outline`].
 ///
-/// While the focused entity ([`InputFocus`]) is the halo entity itself,
-/// one of its descendants, or one of its *ancestors* — Flutter's
-/// `hasFocus` counts every ancestor of the primary-focus node as
-/// focused (`focus_manager.dart:771-772`), and the Flutter halo wraps
-/// its child subtree in a `Focus` (`cupertino_focus_halo.dart:117-125`);
-/// the ancestor arm covers visual-part carriers (a switch track under
-/// its focused root) — focus is keyboard-driven, and
-/// `InputFocusVisible` is set, the outline paints in the HSL-derived
-/// colour ([`cupertino_focus_halo_color`]) of the entity's
-/// [`CupertinoFocusHaloColor`] basis — or the entity's
-/// [`CupertinoFocusHaloExactColor`] verbatim, when present (Flutter's
-/// explicit `focusColor` wins over the derivation,
-/// `cupertino/button.dart:490-499`) — or, by default, the theme-resolved
-/// fixed [`CupertinoColors::ACTIVE_BLUE`] basis — Flutter never derives
-/// the halo from `primaryColor`, `cupertino_focus_halo.dart:109-113`).
+/// The halo paints while focus is keyboard-driven and `InputFocusVisible`
+/// is set, and the focused entity ([`InputFocus`]) is the halo entity
+/// itself, one of its descendants, or one of its *ancestors*.
+///
+/// Flutter's `hasFocus` counts every ancestor of the primary-focus node as
+/// focused (`focus_manager.dart:771-772`), and the Flutter halo wraps its
+/// child subtree in a `Focus` (`cupertino_focus_halo.dart:117-125`).
+///
+/// The ancestor arm covers visual-part carriers (a switch track under its
+/// focused root).
+///
+/// The painted colour is:
+///
+/// * the entity's [`CupertinoFocusHaloExactColor`] verbatim, when present
+///   (Flutter's explicit `focusColor` wins over the derivation,
+///   `cupertino/button.dart:490-499`),
+/// * else the HSL-derived [`cupertino_focus_halo_color`] of the entity's
+///   [`CupertinoFocusHaloColor`] basis,
+/// * else the same derivation of the theme-resolved fixed
+///   [`CupertinoColors::ACTIVE_BLUE`] basis (Flutter never derives the
+///   halo from `primaryColor`, `cupertino_focus_halo.dart:109-113`).
+///
 /// Ring width and band offset come from the entity's
-/// [`CupertinoFocusHaloGeometry`] when present, else the generic
-/// [`CUPERTINO_FOCUS_HALO_WIDTH_DP`] at offset `0.0`; otherwise the
-/// width collapses to `0.0` with [`Color::NONE`]. The focused entity's
-/// ancestor chain (itself first) is collected once per run over
-/// `ChildOf` links for at most `bevy_ui_foundation::MAX_ANCESTOR_WALK`
-/// steps, so a corrupted hierarchy cycle stops at the bound; a focused
-/// entity that no longer exists in the hierarchy contributes only
-/// itself and therefore matches no living halo. Painting through
-/// `Outline` is layout-neutral (focus changes never resize the node)
-/// and leaves the widget's own `BorderColor`/`BorderRadius` untouched
-/// — `bevy_ui` derives the outline radius from the node's
-/// `BorderRadius`. The system writes only when a value differs, so
-/// idle frames stay change-detection free, and it tolerates entities
-/// without an existing [`Outline`] by inserting one.
+/// [`CupertinoFocusHaloGeometry`] when present, else
+/// [`CUPERTINO_FOCUS_HALO_WIDTH_DP`] at offset `0.0`. When the halo does
+/// not paint, the width collapses to `0.0` with [`Color::NONE`].
+///
+/// The focused entity's ancestor chain (itself first) is collected once
+/// per run over `ChildOf` links for at most
+/// `bevy_ui_foundation::MAX_ANCESTOR_WALK` steps, so a corrupted hierarchy
+/// cycle stops at the bound.
+///
+/// A focused entity that no longer exists in the hierarchy contributes
+/// only itself and therefore matches no living halo.
+///
+/// Painting through `Outline` is layout-neutral (focus changes never
+/// resize the node) and leaves the widget's own `BorderColor`/`BorderRadius`
+/// untouched — `bevy_ui` derives the outline radius from the node's
+/// `BorderRadius`.
+///
+/// The system writes only when a value differs, so idle frames stay
+/// change-detection free, and it tolerates entities without an existing
+/// [`Outline`] by inserting one.
 pub fn sync_cupertino_focus_halo_system(
     theme: Res<CupertinoThemeData>,
     focus: Option<Res<InputFocus>>,

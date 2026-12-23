@@ -8,6 +8,8 @@ mod overlays;
 
 use crate::runtime::SampleContext;
 
+/// Dispatches a sample route to its handler, returning `false` when the route
+/// is unknown.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "foundation-gesturedetector" => gestures::sample_gesturedetector(cx),

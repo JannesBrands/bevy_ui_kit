@@ -5,51 +5,63 @@
 //! [`CupertinoScrollbarVisibility`] delegates its fade/idle/drag state
 //! machine to the foundation
 //! `bevy_ui_foundation::scroll::ScrollbarVisibility` (the wrapped
-//! [`Self::foundation`] value), configured with the iOS timings
-//! (`250 ms` fade, `1200 ms` time-to-fade) through its
-//! `with_timings` builder and driven through the dragging-aware
-//! `advance_with_state` entry point taking a `ScrollbarAdvance` input.
+//! [`CupertinoScrollbarVisibility::foundation`] value).
+//!
+//! It is configured with the iOS timings (`250 ms` fade, `1200 ms`
+//! time-to-fade) through its `with_timings` builder and driven through the
+//! dragging-aware `advance_with_state` entry point taking a
+//! `ScrollbarAdvance` input.
+//!
 //! The foundation value owns the linear fade controller, the idle hold
 //! (reset by scroll, hover, or drag), the pinned-visible modes, and the
-//! `fastOutSlowIn` eased opacity; this module mirrors those results
-//! into its public fields ([`CupertinoScrollbarVisibility::opacity`],
+//! `fastOutSlowIn` eased opacity. This module mirrors those results into its
+//! public fields ([`CupertinoScrollbarVisibility::opacity`],
 //! [`CupertinoScrollbarVisibility::fade_progress`],
 //! [`CupertinoScrollbarVisibility::idle_secs`]) so hosts and tests keep
 //! reading the same surface as before the delegation.
 //!
-//! One behaviour stays deliberately local, around the foundation
-//! opacity: the animated `3 dp → 8 dp` thickness resize over `100 ms`.
-//! The foundation switches thickness instantly on hover/track state
-//! (Flutter's Material `_thickness` resolver), so the resize is
-//! animated here against the drag flag while the painted alpha follows
-//! the foundation's eased opacity. Margins, the minimum thumb length,
-//! and the dynamic thumb colour likewise stay Cupertino-owned because
-//! they are spawn/paint inputs, not state-machine inputs.
+//! One behaviour stays deliberately local, around the foundation opacity:
+//! the animated `3 dp → 8 dp` thickness resize over `100 ms`.
 //!
-//! The wrapped [`ScrollView`] is spawned with `show_scrollbar(false)` so
-//! the foundation never spawns its own overlay: the Cupertino track
-//! spawned here (carrying this module's visibility state) is the single
-//! scrollbar driver routed through [`sync_cupertino_scrollbars_system`].
+//! The foundation switches thickness instantly on hover/track state
+//! (Flutter's Material `_thickness` resolver), so the resize is animated here
+//! against the drag flag while the painted alpha follows the foundation's
+//! eased opacity.
+//!
+//! Margins, the minimum thumb length, and the dynamic thumb colour likewise
+//! stay Cupertino-owned because they are spawn/paint inputs, not state-machine
+//! inputs.
+//!
+//! The wrapped [`ScrollView`] is spawned with `show_scrollbar(false)` so the
+//! foundation never spawns its own overlay: the Cupertino track spawned here
+//! (carrying this module's visibility state) is the single scrollbar driver
+//! routed through [`sync_cupertino_scrollbars_system`].
 //!
 //! Thumb dragging rides the foundation physics since WP-23-9/CUP-05
-//! (= SCROLL-03): the thumb carries the foundation drag bookkeeping
-//! (`ScrollbarThumbDrag`, `ScrollPanTracker`, `ScrollbarDragState`)
-//! and the observers registered by
-//! `bevy_ui_foundation::register_scrollbar_thumb_drag_observers`, so a
-//! drag moves the owner through
+//! (= SCROLL-03).
+//!
+//! The thumb carries the foundation drag bookkeeping (`ScrollbarThumbDrag`,
+//! `ScrollPanTracker`, `ScrollbarDragState`) and the observers registered by
+//! `bevy_ui_foundation::register_scrollbar_thumb_drag_observers`.
+//!
+//! A drag moves the owner through
 //! [`ScrollViewState::apply_user_offset`](bevy_ui_foundation::ScrollViewState::apply_user_offset)
-//! — rubber-banding past the edges under bouncing physics on
-//! mobile platforms, clamped into range on desktop platforms, with a
-//! release fling seeded through the drag gates on mobile only
-//! (Flutter `widgets/scrollbar.dart:1746-1768,1811,1890-1909`). The
-//! track additionally carries a foundation `ScrollbarVisibility`
-//! component (no `ScrollViewScrollbarTrack` marker, so the foundation
-//! sync pass never paints this bar) whose minima and margins describe
-//! the painted thumb the drag ratio is derived from; this module's
-//! sync pass paints the thumb's percent geometry from the same
-//! inputs. Bevy's native `bevy_ui_widgets::Scrollbar` pair is no
-//! longer spawned: its observers wrote the clamped `ScrollPosition`
-//! directly, with no rubber-band and no release fling.
+//! — rubber-banding past the edges under bouncing physics on mobile
+//! platforms, clamped into range on desktop platforms.
+//!
+//! On mobile a release seeds a fling through the drag gates, exactly like
+//! Flutter's `position.drag` routing
+//! (`widgets/scrollbar.dart:1746-1768,1811,1890-1909`).
+//!
+//! The track additionally carries a foundation `ScrollbarVisibility`
+//! component (no `ScrollViewScrollbarTrack` marker, so the foundation sync
+//! pass never paints this bar) whose minima and margins describe the painted
+//! thumb the drag ratio is derived from; this module's sync pass paints the
+//! thumb's percent geometry from the same inputs.
+//!
+//! Bevy's native `bevy_ui_widgets::Scrollbar` pair is no longer spawned: its
+//! observers wrote the clamped `ScrollPosition` directly, with no rubber-band
+//! and no release fling.
 
 use super::{
     Alpha, BVec2, BackgroundColor, BorderRadius, ChildOf, Color, Commands, Component,
@@ -74,13 +86,15 @@ use bevy_ui_foundation::scroll::{
 
 /// Cupertino scroll preset (found-scroll-sliver WP-4).
 ///
-/// The iOS platform configuration (bouncing physics, normal
-/// deceleration) for hosts building scroll views by hand — pass it per
-/// view via `ScrollView::scroll_config`, or insert
-/// [`cupertino_scroll_behavior`] once as the app-wide resource
-/// instead (WP-2/SCROLL-02). [`CupertinoScrollbar`] does not apply it
-/// implicitly — its own scroll behavior is the later
-/// cupertino-components wave.
+/// The iOS platform configuration (bouncing physics, normal deceleration) for
+/// hosts building scroll views by hand.
+///
+/// Pass it per view via `ScrollView::scroll_config`, or insert
+/// [`cupertino_scroll_behavior`] once as the app-wide resource instead
+/// (WP-2/SCROLL-02).
+///
+/// [`CupertinoScrollbar`] does not apply it implicitly — its own scroll
+/// behavior is the later cupertino-components wave.
 #[must_use]
 pub fn cupertino_scroll_config() -> ScrollConfig {
     ScrollConfig::platform(ScrollPlatform::Ios)
@@ -98,9 +112,10 @@ pub fn cupertino_scroll_config() -> ScrollConfig {
 /// Insert it once when building the app —
 /// `app.insert_resource(cupertino_scroll_behavior())`, before or after
 /// adding `UiFoundationPlugin` — and every foundation scroll root
-/// without an explicit physics/config inherits the preset live
-/// (a nearer `ScrollBehaviorComponent` pane ancestor, WP-24-8, still
-/// shadows it). Nothing is seeded automatically.
+/// without an explicit physics/config inherits the preset live.
+///
+/// A nearer `ScrollBehaviorComponent` pane ancestor (WP-24-8) still shadows
+/// it. Nothing is seeded automatically.
 #[must_use]
 pub fn cupertino_scroll_behavior() -> ScrollBehaviorResource {
     ScrollBehaviorResource::platform(ScrollPlatform::Ios).with_overscroll(false)
@@ -189,10 +204,11 @@ pub fn ease_in_out(t: f32) -> f32 {
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct CupertinoScrollbarVisibility {
     /// Delegated foundation fade/idle/drag state, configured with the iOS
-    /// timings (`250 ms` fade, `1200 ms` time-to-fade). Its `opacity` is
-    /// the linear fade controller mirrored into
+    /// timings (`250 ms` fade, `1200 ms` time-to-fade).
+    ///
+    /// Its `opacity` is the linear fade controller mirrored into
     /// [`Self::fade_progress`], and its eased opacity is mirrored into
-    /// [`Self::opacity`]; its thickness fields stay at the resting value
+    /// [`Self::opacity`]. Its thickness fields stay at the resting value
     /// because the visible thickness is the local animated resize.
     pub foundation: ScrollbarVisibility,
     /// Scroll axis of the owning view.
@@ -437,20 +453,23 @@ pub struct CupertinoScrollbarThumb {
 ///
 /// The scroll view is spawned without the primitive's Material scrollbar;
 /// this builder adds its own track, thumb, and [`CupertinoScrollbarVisibility`]
-/// state so the iOS thickness and fade timings apply. Thumb dragging is
-/// handled by the foundation thumb-drag observers
+/// state so the iOS thickness and fade timings apply.
+///
+/// Thumb dragging is handled by the foundation thumb-drag observers
 /// (`register_scrollbar_thumb_drag_observers`, WP-23-9/CUP-05): a drag
 /// drives the owner through
 /// [`ScrollViewState::apply_user_offset`](bevy_ui_foundation::ScrollViewState::apply_user_offset)
-/// at Flutter's `getTrackToScroll` ratio over the painted thumb, so
-/// under bouncing physics the thumb rubber-bands past the edges and
-/// a mobile release seeds a fling, exactly like Flutter's
-/// `position.drag` routing (`widgets/scrollbar.dart:1746-1768,1811,1890-1909`).
-/// Desktop platforms (per the owner's `ScrollConfig`) clamp the drag
-/// target into range and release at velocity zero. Track presses
-/// never page (WP-14/C54): the track is `Pickable::IGNORE`, so only
-/// thumb drags (and content presses) reach the picking backend,
-/// matching iOS.
+/// at Flutter's `getTrackToScroll` ratio over the painted thumb.
+///
+/// Under bouncing physics the thumb rubber-bands past the edges and a mobile
+/// release seeds a fling, exactly like Flutter's `position.drag` routing
+/// (`widgets/scrollbar.dart:1746-1768,1811,1890-1909`). Desktop platforms
+/// (per the owner's `ScrollConfig`) clamp the drag target into range and
+/// release at velocity zero.
+///
+/// Track presses never page (WP-14/C54): the track is `Pickable::IGNORE`, so
+/// only thumb drags (and content presses) reach the picking backend, matching
+/// iOS.
 ///
 /// [`Self::spawn`] takes `&mut self` because queued child elements cannot be
 /// cloned; they are moved into the spawned scroll view.
@@ -557,22 +576,24 @@ impl CupertinoScrollbar {
     }
 
     /// Overrides the minimum overscroll thumb length (Flutter's
-    /// `_kScrollbarMinOverscrollLength`, default 8 dp; wired into the
-    /// painted thumb geometry and the drag ratio by the sync pass,
-    /// WP-14/C54 + WP-23-9).
+    /// `_kScrollbarMinOverscrollLength`, default 8 dp).
+    ///
+    /// Wired into the painted thumb geometry and the drag ratio by the sync
+    /// pass (WP-14/C54 + WP-23-9).
     #[must_use]
     pub const fn min_overscroll(mut self, min_overscroll_dp: f32) -> Self {
         self.min_overscroll_dp = non_negative_or(min_overscroll_dp, 0.0);
         self
     }
 
-    /// Attaches the scrollbar to an existing scroll view root
-    /// (WP-14/C54) instead of spawning a wrapped one — the
-    /// `scroll_entity` binding pattern: the target must already
-    /// carry the foundation `ScrollViewState`/`ScrollPosition`
-    /// pair (e.g. a host-built `ScrollView`), and the track/thumb
-    /// are spawned as its children. Queued [`Self::child`] elements
-    /// belong to the owned-view mode and are not spawned here.
+    /// Attaches the scrollbar to an existing scroll view root (WP-14/C54)
+    /// instead of spawning a wrapped one.
+    ///
+    /// This is the `scroll_entity` binding pattern: the target must already
+    /// carry the foundation `ScrollViewState`/`ScrollPosition` pair (e.g. a
+    /// host-built `ScrollView`), and the track/thumb are spawned as its
+    /// children. Queued [`Self::child`] elements belong to the owned-view mode
+    /// and are not spawned here.
     #[must_use]
     pub const fn scroll_entity(mut self, entity: Entity) -> Self {
         self.scroll_root = Some(entity);
@@ -883,9 +904,10 @@ fn traversable_track_length(axis: ScrollAxis, viewport_extent: bevy::math::Vec2)
     2.0f32.mul_add(-SCROLLBAR_MAIN_AXIS_MARGIN_DP, viewport_main)
 }
 
-/// Pins the track node's main-axis length to the traversable extent
-/// and clears the trailing inset (the foundation sync's pin for its
-/// own bars), once the viewport is measured.
+/// Pins the track node's main-axis length to the traversable extent.
+///
+/// Clears the trailing inset (the foundation sync's pin for its own bars),
+/// once the viewport is measured.
 fn pin_track_length(node: &mut Mut<'_, Node>, axis: ScrollAxis, viewport_extent: bevy::math::Vec2) {
     let traversable = traversable_track_length(axis, viewport_extent);
     if !traversable.is_finite() || traversable <= 0.0 {
@@ -910,15 +932,15 @@ fn pin_track_length(node: &mut Mut<'_, Node>, axis: ScrollAxis, viewport_extent:
     }
 }
 
-/// Paints the thumb node's main-axis percent size/position from
-/// `thumb_fraction_and_offset_for_with_min` — the 36 dp minimum, the
-/// configured overscroll minimum (Flutter's `_setThumbExtent`
-/// mapping, `widgets/scrollbar.dart:422-460`, WP-14/C54) and the
-/// traversable track length, i.e. the same source the foundation
-/// drag ratio reads. The track node is pinned to that traversable
-/// length above, so the fractions read directly as percents of the
-/// track; paint-mirrored (reversed) views mirror the start, as in
-/// the foundation sync pass.
+/// Paints the thumb node's main-axis percent size and position.
+///
+/// Reads `thumb_fraction_and_offset_for_with_min` with the 36 dp minimum,
+/// the configured overscroll minimum (Flutter's `_setThumbExtent` mapping,
+/// `widgets/scrollbar.dart:422-460`, WP-14/C54) and the traversable track
+/// length, i.e. the same source the foundation drag ratio reads. The track
+/// node is pinned to that traversable length above, so the fractions read
+/// directly as percents of the track. Paint-mirrored (reversed) views mirror
+/// the start, as in the foundation sync pass.
 fn paint_thumb_geometry(
     node: &mut Mut<'_, Node>,
     visibility: &CupertinoScrollbarVisibility,

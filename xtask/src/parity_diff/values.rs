@@ -5,24 +5,29 @@
 use super::{COLOR_ALPHA_TOL, COLOR_CHANNEL_TOL, Node, RADIUS_TOL, Rect};
 use serde_json::Value;
 
+/// Serializes a node to JSON (null if it cannot be serialized).
 pub(super) fn node_to_value(node: &Node) -> Value {
     serde_json::to_value(node).unwrap_or(Value::Null)
 }
 
+/// Serializes an optional rect to JSON (null when absent).
 pub(super) fn rect_to_value(rect: Option<&Rect>) -> Value {
     rect.map_or(Value::Null, |rect| {
         serde_json::to_value(rect).unwrap_or(Value::Null)
     })
 }
 
+/// Serializes a callback to JSON (null if it cannot be serialized).
 pub(super) fn callback_to_value(callback: &super::Callback) -> Value {
     serde_json::to_value(callback).unwrap_or(Value::Null)
 }
 
+/// Converts an optional string to a JSON value (null when absent).
 pub(super) fn opt_string_value(value: Option<&String>) -> Value {
     value.map_or(Value::Null, |text| Value::String(text.clone()))
 }
 
+/// Converts an optional bool to a JSON value (null when absent).
 #[allow(
     clippy::option_if_let_else,
     reason = "`Option::map_or` is not const-stable, so the match form is required here"
@@ -34,6 +39,8 @@ pub(super) const fn opt_bool_value(value: Option<bool>) -> Value {
     }
 }
 
+/// Compares two optional rects component-wise within `eps`; both absent
+/// is equal, one absent is not.
 pub(super) fn rects_equal(left: Option<&Rect>, right: Option<&Rect>, eps: f64) -> bool {
     match (left, right) {
         (None, None) => true,
@@ -81,6 +88,8 @@ pub(super) fn values_equal(left: &Value, right: &Value, tol: f64) -> bool {
     }
 }
 
+/// Compares two `#RRGGBBAA` colors channel-wise within the color
+/// tolerances; unparsable colors fall back to exact string equality.
 pub(super) fn colors_equal(left: &str, right: &str) -> bool {
     match (parse_color(left), parse_color(right)) {
         (Some(left_rgba), Some(right_rgba)) => {
@@ -103,6 +112,8 @@ fn parse_color(value: &str) -> Option<[u8; 4]> {
     Some(channels)
 }
 
+/// Compares optional radii within `RADIUS_TOL`; a one-sided value counts
+/// as equal because tier-2 fields compare only when both sides have one.
 pub(super) fn radii_equal(left: Option<&Value>, right: Option<&Value>) -> bool {
     let left_value = left.filter(|value| !matches!(value, Value::Null));
     let right_value = right.filter(|value| !matches!(value, Value::Null));

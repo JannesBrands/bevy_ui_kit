@@ -12,16 +12,20 @@ use super::*;
 
 /// Whether the clear-action demo of `section` should own the initial focus.
 ///
-/// The clear affordance is only visible while its owner is focused. Flutter's
-/// `EditableText` scrolls a field into view when it gains focus, so the
-/// unfiltered gallery and the long variant sections never autofocus (that
-/// would move the captured window). A section-filtered capture focuses the one
-/// short demo inside its section; exactly one demo holds focus at a time,
-/// matching the single `InputFocus` resource.
+/// The clear affordance is only visible while its owner is focused.
+/// Flutter's `EditableText` scrolls a field into view when it gains focus, so
+/// the unfiltered gallery and the long variant sections never autofocus (that
+/// would move the captured window).
+///
+/// A section-filtered capture focuses the one short demo inside its section;
+/// exactly one demo holds focus at a time, matching the single `InputFocus`
+/// resource.
 fn autofocus_clear_action(section: &str) -> bool {
     section_filter().as_deref() == Some(section)
 }
 
+/// Spawns the Text Inputs category: filled and outlined fields, character
+/// counters, search bars, and search views.
 pub(super) fn spawn_text_input_section(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
     // Keep the MD3 category heading as the first card; its content is the
     // filled variant, the outlined variant follows in its own section.

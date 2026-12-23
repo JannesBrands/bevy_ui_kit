@@ -9,6 +9,7 @@ mod table_stepper;
 
 use crate::runtime::SampleContext;
 
+/// Spawns the Containment sample for `route`, returning `false` when the route is unknown.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "material-md3card" => surfaces::spawn_card(cx),

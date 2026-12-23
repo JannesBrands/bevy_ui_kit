@@ -14,11 +14,14 @@ pub(crate) fn callback_key(raw: &str) -> String {
 }
 
 /// Canonical callback name for an expect-callback string or a recorded
-/// event name. Port of the Flutter driver's
-/// `_normalise_expectation_callback` alias/contains chain, so both
-/// sides filter and name phase callbacks identically. `None` means the
-/// name has no canonical counterpart (e.g. the internal `state`
-/// transition events) and never matches an expect declaration.
+/// event name.
+///
+/// Port of the Flutter driver's `_normalise_expectation_callback`
+/// alias/contains chain, so both sides filter and name phase callbacks
+/// identically.
+///
+/// `None` means the name has no canonical counterpart (e.g. the internal
+/// `state` transition events) and never matches an expect declaration.
 pub(crate) fn canonical_callback_name(raw: &str) -> Option<&'static str> {
     let key = callback_key(raw);
     if key.is_empty() {

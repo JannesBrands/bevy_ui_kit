@@ -1,7 +1,8 @@
-//! Spawn helpers for [`super::sliver_view::CustomScrollView`]:
-//! the spacer node, the per-section containers inside it, and the
-//! root scroll state seeded from the spawn-time totals (split out
-//! of `sliver_view` for the code-size limit, WP-25-10).
+//! Spawn helpers for [`super::sliver_view::CustomScrollView`].
+//!
+//! Covers the spacer node, the per-section containers inside it, and
+//! the root scroll state seeded from the spawn-time totals (split
+//! out of `sliver_view` for the code-size limit, WP-25-10).
 
 use super::behavior::ScrollBehaviorSpawnFlags;
 use super::config::AxisDirection;
@@ -73,10 +74,11 @@ pub(super) fn spawn_sliver_spacer(
 }
 
 /// Spawns one absolute container per section inside the spacer and
-/// returns them in sequence order. Each container carries the
-/// paint-order [`ZIndex`] for its index (WP-26-8/SCROLL-32) and,
-/// on a reversed axis, its mirrored spacer slot (SCROLL-31) —
-/// the per-frame sync recomputes both thereafter.
+/// returns them in sequence order.
+///
+/// Each container carries the paint-order [`ZIndex`] for its index
+/// (WP-26-8/SCROLL-32) and, on a reversed axis, its mirrored spacer
+/// slot (SCROLL-31); the per-frame sync recomputes both thereafter.
 pub(super) fn spawn_section_containers(
     commands: &mut Commands,
     sections: &[SliverSection],
@@ -122,9 +124,11 @@ pub(super) fn spawn_section_containers(
 }
 
 /// Builds the root [`ScrollViewState`] for a spawned sliver
-/// viewport in Flutter pixels (SCROLL-31/WP-28-1): the legal range
-/// and offset come from the centered mapping, while the painted
-/// window shift/maximum map the state onto the spacer coordinates.
+/// viewport in Flutter pixels (SCROLL-31/WP-28-1).
+///
+/// The legal range and offset come from the centered mapping, while
+/// the painted window shift/maximum map the state onto the spacer
+/// coordinates.
 pub(super) fn sliver_scroll_state(
     axis: ScrollAxis,
     axis_direction: AxisDirection,
@@ -291,11 +295,12 @@ pub(super) fn initial_layout_and_reconcile(args: InitialSliverLayout<'_, '_, '_,
 
 /// Resolves the spawn-time [`ScrollConfig`] and inheritance flags
 /// for a `CustomScrollView` (split out of `spawn_into` for the
-/// function-size limit, WP-26-8). The builder direction is
-/// always explicit: the viewport state derives its axis
-/// direction from the builder field at spawn, so an inherited
-/// resource direction must not clobber the resolved config (and
-/// with it the main sync's mirrored paint) on frame one.
+/// function-size limit, WP-26-8).
+///
+/// The builder direction is always explicit: the viewport state
+/// derives its axis direction from the builder field at spawn, so an
+/// inherited resource direction must not clobber the resolved config
+/// (and with it the main sync's mirrored paint) on frame one.
 #[allow(
     clippy::fn_params_excessive_bools,
     reason = "builder spawn flags mirrored into the inheritance markers"

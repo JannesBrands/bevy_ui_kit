@@ -18,6 +18,8 @@ use bevy_ui_material::components::selection::{
 use bevy_ui_material::core::events::{Activate, Md3Date, Md3TimePicked};
 use bevy_ui_material::{Md3DatePicker, Md3PopupMenuButton, Md3TimePicker};
 
+/// Spawns the Selection category: checkboxes, radio buttons, switches, chips,
+/// sliders, menus, date and time pickers, and segmented buttons.
 pub(super) fn spawn_selection_section(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
     // One global Activate observer opens the time-picker dialog for taps on
     // the dial preview cards: button descendants stop PointerClick
@@ -751,15 +753,18 @@ pub(super) fn spawn_selection_section(commands: &mut Commands, grid: Entity, the
         .spawn(commands, body, theme);
 }
 
-/// Spawns a menu-preview toggle: a shrink-wrapped plain wrapper carrying
-/// the parity key with the caption text inside, mirroring Flutter's keyed
+/// Spawns a menu-preview toggle: a shrink-wrapped wrapper with the parity key.
+///
+/// The caption text sits inside the wrapper, mirroring Flutter's keyed
 /// `InkWell` around the caption `Text` (`selection.dart:2468-2496`). The
-/// wrapper shrink-wraps to the text width (the `InkWell` rect), so the
-/// keyed node's rect matches Flutter's while the caption stays a plain
-/// unkeyed `Text` leaf beneath it. The wrapper still reports the generic
-/// `node` kind: naming it `InkWell` is an emitter-side promotion (the
-/// Cupertino sized-box precedent in the driver's `sole_picker_child_kind`),
-/// deliberately not forced from the gallery layer.
+/// wrapper shrink-wraps to the text width (the `InkWell` rect), so the keyed
+/// node's rect matches Flutter's while the caption stays a plain unkeyed
+/// `Text` leaf beneath it.
+///
+/// The wrapper still reports the generic `node` kind: naming it `InkWell` is
+/// an emitter-side promotion (the Cupertino sized-box precedent in the
+/// driver's `sole_picker_child_kind`), deliberately not forced from the
+/// gallery layer.
 fn spawn_menu_toggle(
     commands: &mut Commands,
     parent: Entity,
@@ -781,10 +786,11 @@ fn spawn_menu_toggle(
     wrapper
 }
 
-/// Shrink-wraps a menu-toggle caption to its text width: Flutter keys the
-/// caption `InkWell`, whose rect is the text width (`selection.dart:2468-2496`),
-/// while the gallery column would otherwise stretch the `Text` node to the
-/// full section width.
+/// Shrink-wraps a menu-toggle caption to its text width.
+///
+/// Flutter keys the caption `InkWell`, whose rect is the text width
+/// (`selection.dart:2468-2496`), while the gallery column would otherwise
+/// stretch the `Text` node to the full section width.
 fn shrink_wrap_caption(commands: &mut Commands, caption: Entity) {
     commands.entity(caption).insert(Node {
         align_self: AlignSelf::FlexStart,
@@ -792,14 +798,17 @@ fn shrink_wrap_caption(commands: &mut Commands, caption: Entity) {
     });
 }
 
-/// Pins an inline menu preview panel to Flutter's fixed 280 dp width
-/// (`SizedBox(width: 280)` around the panel, `selection.dart:2515-2517`):
-/// the 8 dp panel padding then leaves the 264 dp rows Flutter builds
-/// (`selection.dart:2513,2567`), and the panel matches the 280 dp dropdown
-/// fields above it. An inline `Md3Menu` panel otherwise stretches to its
-/// full-width column. The menu display sync only rewrites `height` while
-/// animating and `min_width` for popup-anchored panels, so the pinned
-/// width survives for these parent-anchored previews.
+/// Pins an inline menu preview panel to Flutter's fixed 280 dp width.
+///
+/// Flutter wraps the panel in `SizedBox(width: 280)`
+/// (`selection.dart:2515-2517`): the 8 dp panel padding then leaves the
+/// 264 dp rows Flutter builds (`selection.dart:2513,2567`), and the panel
+/// matches the 280 dp dropdown fields above it. An inline `Md3Menu` panel
+/// otherwise stretches to its full-width column.
+///
+/// The menu display sync only rewrites `height` while animating and
+/// `min_width` for popup-anchored panels, so the pinned width survives for
+/// these parent-anchored previews.
 fn pin_menu_preview_width(commands: &mut Commands, panel: Entity) {
     commands
         .entity(panel)
@@ -810,8 +819,9 @@ fn pin_menu_preview_width(commands: &mut Commands, panel: Entity) {
         });
 }
 
-/// Spawns the full-width keyed card wrapper around a picker preview,
-/// mirroring Flutter's `_SelectionDatePickerCard`/`_SelectionTimePickerCard`
+/// Spawns the full-width keyed card wrapper around a picker preview.
+///
+/// Mirrors Flutter's `_SelectionDatePickerCard`/`_SelectionTimePickerCard`
 /// (`Align(centerLeft)` around the fixed-width picker in
 /// `selection.dart:1687-1699,2089-2102`): the `ValueKey` sits on the card,
 /// which spans the section width, and the picker keeps its intrinsic width,
@@ -862,14 +872,15 @@ fn subtree_has_picker_action(
 /// Opens the landscape time-picker dialog for a tapped dial preview.
 ///
 /// The Flutter gallery card wraps the preview in an `InkWell` whose tap
-/// calls `showTimePicker` (`selection.dart:2020-2040,2098-2099`); the Bevy
+/// calls `showTimePicker` (`selection.dart:2020-2040,2098-2099`). The Bevy
 /// gallery wires the same tap (any click on the card except its own
 /// `Cancel`/`OK` actions) to a modal landscape [`Md3TimePicker`] at the
-/// gallery root (WP-22-7: `.modal(true)` composes the hosting dialog —
-/// 572 dp wide with the 16/24 dp inset, `time_picker.dart:2666-2673` —
-/// inside the picker's own spawn). `Cancel` restores and dismisses,
-/// `OK` commits the dialog time back into the preview and dismisses,
-/// both through the picker's own modal handlers.
+/// gallery root (WP-22-7: `.modal(true)` composes the hosting dialog, 572 dp
+/// wide with the 16/24 dp inset, `time_picker.dart:2666-2673`, inside the
+/// picker's own spawn).
+///
+/// `Cancel` restores and dismisses, `OK` commits the dialog time back into
+/// the preview and dismisses, both through the picker's own modal handlers.
 fn open_time_picker_dialog(
     picker_entity: Entity,
     target: Entity,
@@ -927,9 +938,11 @@ fn open_time_picker_dialog(
     );
 }
 
-/// Global Activate handler: a tap on any button inside a dial time-picker
-/// preview card (headline fields, dial digits, period badge) opens the
-/// landscape dialog, mirroring the Flutter gallery card's InkWell.
+/// Global `Activate` handler for the dial time-picker previews.
+///
+/// A tap on any button inside a dial preview card (headline fields, dial
+/// digits, period badge) opens the landscape dialog, mirroring the Flutter
+/// gallery card's `InkWell`.
 fn open_time_picker_dialog_global(
     activate: On<Activate>,
     roots: Query<Entity, With<GalleryRoot>>,
@@ -979,14 +992,17 @@ fn open_time_picker_dialog_global(
     );
 }
 
-/// Spawns the transparent tap overlay behind a dial preview card's content
-/// (the InkWell equivalent): as the first child it sits under every real
-/// button, so headline/digit/action taps keep their own behaviour, while
-/// taps on the card's empty areas (padding, gaps, dial background) land on
-/// the overlay and open the landscape dialog. Button descendants stop
-/// PointerClick propagation (`bevy_ui_widgets::Button`), so neither the
-/// root observer nor a root Activate observer (targeted, non-bubbling)
-/// can see those taps — the overlay's own Activate is the reliable path.
+/// Spawns the transparent tap overlay behind a dial preview card's content.
+///
+/// The overlay is the `InkWell` equivalent: as the first child it sits under
+/// every real button, so headline/digit/action taps keep their own behaviour,
+/// while taps on the card's empty areas (padding, gaps, dial background) land
+/// on the overlay and open the landscape dialog.
+///
+/// Button descendants stop `PointerClick` propagation
+/// (`bevy_ui_widgets::Button`), so neither the root observer nor a root
+/// `Activate` observer (targeted, non-bubbling) can see those taps; the
+/// overlay's own `Activate` is the reliable path.
 fn attach_time_picker_dialog_opener(commands: &mut Commands, card: Entity) {
     let overlay = commands
         .spawn((

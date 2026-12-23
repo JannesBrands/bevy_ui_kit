@@ -116,15 +116,21 @@ impl PaletteFrom {
     }
 }
 
-/// Direct colours a disabled action surface paints, resolved exactly like
-/// the spawn path in `surface.rs` (`spawn_action_parts`): the container is
-/// the style's `disabled_background_color` when set, otherwise the
-/// `onSurface` 12 % tint for surfaces that carry a container token; the
-/// content is the style's `disabled_foreground_color` when set, otherwise
-/// `onSurface` at 38 % (`filled_button.dart` › `_FilledButtonDefaultsM3`
-/// disabled background/foreground, `icon_button.dart` ›
-/// `_IconButtonDefaultsM3`); the border is the style side colour when set,
-/// otherwise the same 12 % tint for surfaces that carry a border token.
+/// Direct colours a disabled action surface paints.
+///
+/// Resolved exactly like the spawn path in `surface.rs`
+/// (`spawn_action_parts`):
+///
+/// - The container is the style's `disabled_background_color` when set,
+///   otherwise the `onSurface` 12 % tint for surfaces that carry a container
+///   token.
+/// - The content is the style's `disabled_foreground_color` when set,
+///   otherwise `onSurface` at 38 % (`filled_button.dart` ›
+///   `_FilledButtonDefaultsM3` disabled background/foreground,
+///   `icon_button.dart` › `_IconButtonDefaultsM3`).
+/// - The border is the style side colour when set, otherwise the same 12 %
+///   tint for surfaces that carry a border token.
+///
 /// `None` container/border means transparent (text buttons, unselected
 /// outlined icon toggles).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -178,11 +184,11 @@ pub(super) const fn style_side_color(style: &Md3ButtonStyle, selected: bool) -> 
 }
 
 /// Builds the per-state elevation binding from a style's
-/// pressed/focused/disabled elevation slots (WP-24-6), or `None`
-/// when none is set (the historical resting+hover binding applies).
-/// `hover_fallback` is the level the variant hover channel would
-/// have used, so enabling a per-state slot never drops the hover
-/// raise.
+/// pressed/focused/disabled elevation slots (WP-24-6).
+///
+/// Returns `None` when none is set (the historical resting+hover binding
+/// applies). `hover_fallback` is the level the variant hover channel would
+/// have used, so enabling a per-state slot never drops the hover raise.
 pub(super) fn button_style_base_elevation(
     style: &Md3ButtonStyle,
     resting: ElevationLevel,
@@ -212,26 +218,31 @@ pub(super) fn button_style_base_elevation(
 
 /// Rewrites every colour binding of an action after its selection changed.
 ///
-/// Toggling a button must update the painted container, the outline, the label
-/// and icon children, the ripple roles, and the elevation together; leaving
-/// any of them would leave the surface painting the previous selection's
-/// colours. `entity` is the interaction root (it keeps the transition, the
-/// content `TextColor` ancestor binding, and the elevation bindings);
-/// `painted` is the inner surface named by `Md3ActionPaintedSurface`
+/// Toggling a button must update the painted container, the outline, the
+/// label and icon children, the ripple roles, and the elevation together;
+/// leaving any of them would leave the surface painting the previous
+/// selection's colours.
+///
+/// `entity` is the interaction root (it keeps the transition, the content
+/// `TextColor` ancestor binding, and the elevation bindings); `painted` is
+/// the inner surface named by `Md3ActionPaintedSurface`
 /// (container/border/`ThemeElevation` mirrors live there), and `children`
-/// are the painted surface's children. The `Theme*` token mirrors move to
-/// the target palette immediately, while the direct resolved colours start
-/// from the captured [`PaletteFrom`] and blend over `200 ms`
-/// (`Curves.fastOutSlowIn`, Flutter's `Material` rebuild animation) through
-/// an [`Md3ActionPaletteTransition`] advanced by the effects runtime.
-/// Reduced Motion collapses the transition to a snap. A direct
-/// `border_color` (disabled tint or style side colour) is painted without a
-/// theme token mirror, exactly like the spawn path. In the base-elevation
-/// branch the resting level follows `colors`, but the per-state levels of
-/// the existing binding (`base_elevation`, read by the caller through the
-/// toggle visuals' base query) survive the repaint: a toggle or sync must
-/// never drop a FAB's pressed/focused/hover levels by rewriting a bare
-/// binding (re-audit A05).
+/// are the painted surface's children.
+///
+/// The `Theme*` token mirrors move to the target palette immediately, while
+/// the direct resolved colours start from the captured [`PaletteFrom`] and
+/// blend over `200 ms` (`Curves.fastOutSlowIn`, Flutter's `Material` rebuild
+/// animation) through an [`Md3ActionPaletteTransition`] advanced by the
+/// effects runtime. Reduced Motion collapses the transition to a snap.
+///
+/// A direct `border_color` (disabled tint or style side colour) is painted
+/// without a theme token mirror, exactly like the spawn path.
+///
+/// In the base-elevation branch the resting level follows `colors`, but the
+/// per-state levels of the existing binding (`base_elevation`, read by the
+/// caller through the toggle visuals' base query) survive the repaint.
+/// A toggle or sync must never drop a FAB's pressed/focused/hover levels by
+/// rewriting a bare binding (re-audit A05).
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive widget visual synchronisation step"
@@ -425,12 +436,14 @@ pub(super) fn apply_action_palette(
     }
 }
 
-/// Resolves the live per-state `Md3ButtonStyle` surface-tint slot on top
-/// of the container resolution (WP-28-1/B01): a direct container colour
-/// already wins over the tint at spawn, so the tint only blends over the
-/// semantic container token at the resting elevation opacity. The result
-/// is the direct container override the palette path animates to and
-/// paints without a `ThemeBackgroundColor` binding.
+/// Resolves the live per-state `Md3ButtonStyle` surface-tint slot on top of
+/// the container resolution (WP-28-1/B01).
+///
+/// A direct container colour already wins over the tint at spawn, so the
+/// tint only blends over the semantic container token at the resting
+/// elevation opacity. The result is the direct container override the
+/// palette path animates to and paints without a `ThemeBackgroundColor`
+/// binding.
 pub(super) fn style_container_override(
     theme: &Md3Theme,
     style: &Md3ButtonStyle,
@@ -493,16 +506,18 @@ pub(super) fn apply_action_ripple(
     ripple.state_layer_token = colors.state_layer;
 }
 
-/// Mirrors a palette's per-state state-layer roles into the surface's
-/// fade and stacked highlights after a toggle/`Changed` repaint, so a
-/// selection flip swaps the hover/pressed/focus washes together with
-/// the container/content palette (an outlined icon toggle's hover wash
-/// is `onSurfaceVariant` unselected but `onInverseSurface` selected).
+/// Mirrors a palette's per-state state-layer roles into the surface's fade
+/// and stacked highlights after a toggle/`Changed` repaint.
+///
+/// A selection flip then swaps the hover/pressed/focus washes together with
+/// the container/content palette (an outlined icon toggle's hover wash is
+/// `onSurfaceVariant` unselected but `onInverseSurface` selected).
+///
 /// Only the token fields and the focus alpha move: explicit tints (a
-/// style's `overlayColor`, a FAB's hover/focus/splash colours) survive
-/// the repaint untouched, exactly like the ripple roles above. The
-/// focus alpha resolves from `colors` (the `0.08` outlined row) times
-/// the spawn-time alpha scale, mirroring `spawn_action_parts`.
+/// style's `overlayColor`, a FAB's hover/focus/splash colours) survive the
+/// repaint untouched, exactly like the ripple roles above. The focus alpha
+/// resolves from `colors` (the `0.08` outlined row) times the spawn-time
+/// alpha scale, mirroring `spawn_action_parts`.
 pub(super) fn apply_state_layer_tokens(
     fade: Option<&mut Md3StateLayerFade>,
     stacked: Option<&mut Md3StackedHighlights>,

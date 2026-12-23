@@ -37,10 +37,12 @@ use bevy::math::Vec2;
 /// `requested` is the offset-space delta handed to the view and
 /// `consumed` what it actually applied. For clamping physics the
 /// unconsumed remainder (including components on axes the view does not
-/// scroll on) is exposed to wheel chaining. For bouncing physics the
-/// scroll-axis remainder is rubber-band compression the view itself
-/// absorbed (`applyBoundaryConditions` returns `0` — the edge permits
-/// overscroll), so only the non-scroll-axis components forward.
+/// scroll on) is exposed to wheel chaining.
+///
+/// For bouncing physics the scroll-axis remainder is rubber-band
+/// compression the view itself absorbed (`applyBoundaryConditions`
+/// returns `0` — the edge permits overscroll), so only the
+/// non-scroll-axis components forward.
 pub(super) fn leftover_after(
     requested: Vec2,
     consumed: Vec2,
@@ -73,21 +75,25 @@ pub(super) fn leftover_after(
 /// Wheel, pan and drag input whose innermost consumer is one of
 /// `inners` distributes through [`distribute`] (header collapses
 /// before the inners scroll towards the end; the inners scroll back
-/// towards the start before the header expands). Input whose innermost
-/// consumer is the outer root itself, and every view set without a
-/// coordinator, keeps single-view ownership for continuous gestures
-/// (wheel notches still chain to ancestors). Each member keeps its own
-/// `bevy_ui::ScrollPosition`; residual ballistic velocity crosses the
-/// inner/outer boundary through
+/// towards the start before the header expands).
+///
+/// Input whose innermost consumer is the outer root itself, and every
+/// view set without a coordinator, keeps single-view ownership for
+/// continuous gestures (wheel notches still chain to ancestors).
+///
+/// Each member keeps its own `bevy_ui::ScrollPosition`; residual
+/// ballistic velocity crosses the inner/outer boundary through
 /// [`super::nested_ballistic::sync_nested_ballistic_system`].
 ///
 /// Members are expected to share one scroll axis/direction family like
-/// Flutter's single-axis coordinator; a member whose
-/// `AxisDirection` is reversed relative to the delta's source view
-/// still receives the correctly flipped share (the same direction flip
-/// the single-view wheel path applies), but a cross-axis inner/outer
-/// pairing is only meaningful axis-by-axis ([`distribute`] plans each
-/// component independently against each member's axis mask).
+/// Flutter's single-axis coordinator. A member whose `AxisDirection` is
+/// reversed relative to the delta's source view still receives the
+/// correctly flipped share (the same direction flip the single-view
+/// wheel path applies).
+///
+/// A cross-axis inner/outer pairing is only meaningful axis-by-axis
+/// ([`distribute`] plans each component independently against each
+/// member's axis mask).
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct NestedScrollCoordinator {
     /// The outer scroll root (the header-carrying view).
@@ -198,15 +204,19 @@ pub(super) const fn header_caps_component(axis: ScrollAxis, horizontal: bool) ->
 /// (`widgets/nested_scroll_view.dart:981-1130`) with its finger-space
 /// signs flipped into offset space, per component:
 ///
-/// | delta component | 1st | 2nd | 3rd |
-/// |---|---|---|---|
-/// | `> 0` (towards end) | each inner's overscroll (`offset < 0`) cleared | outer, capped at the remaining header extent when `header_extent_px > 0` | inners, in listed order |
-/// | `< 0` (towards start) | inners, in listed order, down to their start | outer, expanding its header | — (leftover is overscroll) |
+/// * `> 0` (towards end): first each inner's overscroll (`offset < 0`)
+///   is cleared, then the outer scrolls, capped at the remaining header
+///   extent when `header_extent_px > 0`, then the inners scroll in
+///   listed order.
+/// * `< 0` (towards start): first the inners scroll in listed order,
+///   down to their start, then the outer expands its header; the
+///   leftover is overscroll.
 ///
 /// Rooms are the legal-range distances (`max_offset - offset` towards
 /// the end, `offset` towards the start), zeroed on axes a member does
 /// not scroll on or when the member does not
 /// [`accepts_user_offset`](NestedScrollSnapshot::accepts_user_offset).
+///
 /// Allocations are in shared pixels space: a caller applying an
 /// allocation to a member whose direction is reversed relative to the
 /// delta's source view flips the sign first (exactly the legacy

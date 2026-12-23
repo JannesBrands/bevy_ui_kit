@@ -1,11 +1,13 @@
 //! FAB theme geometry resolution (WP-28-1/B02+B26).
 //!
 //! Shared helpers for the standard and extended FAB spawns and the
-//! extended-FAB runtime sync: resolves `FloatingActionButtonThemeData`'s
-//! constraint family (`sizeConstraints`/`smallSizeConstraints`/
-//! `largeSizeConstraints`/`extendedSizeConstraints`), the extended
-//! padding/label token/icon-label spacing, and the runtime geometry
-//! binding stamped on extended FABs (`Md3ThemeGeometryBinding`).
+//! extended-FAB runtime sync.
+//!
+//! They resolve `FloatingActionButtonThemeData`'s constraint family
+//! (`sizeConstraints`/`smallSizeConstraints`/`largeSizeConstraints`/
+//! `extendedSizeConstraints`), the extended padding/label token/icon-label
+//! spacing, and the runtime geometry binding stamped on extended FABs
+//! (`Md3ThemeGeometryBinding`).
 
 #![allow(
     clippy::redundant_pub_crate,
@@ -41,13 +43,13 @@ fn constrain_extent(base: f32, min: Option<f32>, max: Option<f32>) -> f32 {
     base.clamp(min, max)
 }
 
-/// Resolves the painted square of a standard FAB from its tier/override
-/// diameter and the theme's per-size `BoxConstraints` slots
-/// (`floating_action_button_theme.dart:151-165`): the base diameter is
-/// constrained per axis by the matching slot (`sizeConstraints` for the
-/// standard and expressive medium tiers, `smallSizeConstraints` for
-/// small, `largeSizeConstraints` for large). Unset slots keep the tier
-/// diameter.
+/// Resolves the painted square of a standard FAB from its tier/override diameter.
+///
+/// The theme's per-size `BoxConstraints` slots
+/// (`floating_action_button_theme.dart:151-165`) constrain the base diameter per
+/// axis: `sizeConstraints` for the standard and expressive medium tiers,
+/// `smallSizeConstraints` for small, `largeSizeConstraints` for large. Unset
+/// slots keep the tier diameter.
 #[must_use]
 pub(crate) fn fab_painted_size(
     size: Md3FabSize,
@@ -237,13 +239,16 @@ pub(crate) fn standard_fab_geometry_binding(
     binding
 }
 
-/// Builds the theme geometry binding of an extended FAB from its current
-/// spec state (expanded/collapsed, icon presence, size, tap target) and
-/// the resolved theme geometry slots. The FAB defaults pin
-/// `VisualDensity.standard` (`floating_action_button.dart:584`,
-/// `button.dart:70`), so the binding carries a standard density override;
-/// the widget tap-target policy stays unpinned so an unset value follows
-/// the effective theme's `materialTapTargetSize` at runtime.
+/// Builds the theme geometry binding of an extended FAB from its current spec state.
+///
+/// The spec state is expanded/collapsed, icon presence, size, and tap target,
+/// combined with the resolved theme geometry slots.
+///
+/// The FAB defaults pin `VisualDensity.standard`
+/// (`floating_action_button.dart:584`, `button.dart:70`), so the binding carries
+/// a standard density override; the widget tap-target policy stays unpinned so
+/// an unset value follows the effective theme's `materialTapTargetSize` at
+/// runtime.
 #[must_use]
 pub(crate) fn extended_fab_geometry_binding(
     fab: &ExtendedFab,

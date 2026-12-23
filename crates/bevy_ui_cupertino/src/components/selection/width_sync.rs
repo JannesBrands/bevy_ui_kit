@@ -25,20 +25,21 @@ use bevy::ui::{ComputedNode, Val};
 
 /// Adopts the resolved root width of percentage-width controls.
 ///
-/// Sliders and sliding segmented controls fill their parent by default, like
-/// their Flutter counterparts under tight constraints. Their track, thumb, and
-/// pointer math need the width in logical pixels, which only layout knows; the
-/// authored fallback is kept until layout resolves a size (and in headless
-/// harnesses without a UI layout pass).
+/// Sliders and sliding segmented controls fill their parent by default,
+/// like their Flutter counterparts under tight constraints. Their track,
+/// thumb, and pointer math need the width in logical pixels, which only
+/// layout knows; the authored fallback is kept until layout resolves a
+/// size (and in headless harnesses without a UI layout pass).
 ///
 /// Sliding segments additionally track scaled/measured label intrinsic
-/// widths (CUP-16/17): `TextScale` changes and shaped text layouts refresh
-/// `label_widths`, a resolved layout width wider than the intrinsic sum
-/// marks the control tight (stretched/tight parent without an authored
-/// width), and the Flutter-clamped per-segment widths (`segment_width_at`)
-/// are written back as each segment's `flex_basis`. The laid-out root
-/// height is adopted into `laid_out_height`, so layout and painted geometry
-/// agree in tight parents and scaled labels.
+/// widths (CUP-16/17). `TextScale` changes and shaped text layouts
+/// refresh `label_widths`, a resolved layout width wider than the
+/// intrinsic sum marks the control tight (stretched/tight parent without
+/// an authored width), and the Flutter-clamped per-segment widths
+/// (`segment_width_at`) are written back as each segment's `flex_basis`.
+///
+/// The laid-out root height is adopted into `laid_out_height`, so layout
+/// and painted geometry agree in tight parents and scaled labels.
 #[allow(
     clippy::too_many_arguments,
     clippy::too_many_lines,

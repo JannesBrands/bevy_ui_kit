@@ -331,15 +331,18 @@ pub enum Md3IconResolution<'a> {
 ///
 /// Explicit font glyphs registered here drive rendered icon text nodes for
 /// [`Md3IconId::Custom`] entries at runtime
-/// (`sync_md3_icon_glyphs_system`): an icon text entity marked with
+/// (`sync_md3_icon_glyphs_system`). An icon text entity marked with
 /// [`Md3ButtonIcon`] repaints with the registered codepoint, so a custom icon
 /// registered after spawn replaces the static table's fallback without
-/// respawning the widget. Without a registered entry the widget keeps the
-/// glyph resolved from the canonical [`MATERIAL_SYMBOL_GLYPHS`] table at
-/// spawn. Named variants keep their canonical glyph (their text nodes are
-/// shared with host-supplied glyph strings). Registered textures are not
-/// painted by the text-based icon slots (a `Text` node cannot draw an
-/// image); hosts that need image icons mount their own image nodes.
+/// respawning the widget.
+///
+/// * Without a registered entry the widget keeps the glyph resolved from the
+///   canonical [`MATERIAL_SYMBOL_GLYPHS`] table at spawn.
+/// * Named variants keep their canonical glyph; their text nodes are shared
+///   with host-supplied glyph strings.
+/// * Registered textures are not painted by the text-based icon slots (a
+///   `Text` node cannot draw an image). Hosts that need image icons mount
+///   their own image nodes.
 #[derive(Resource, Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct Md3IconRegistry {
@@ -431,6 +434,7 @@ impl Md3IconRegistry {
         registry
     }
 
+    /// Registers every glyph of the canonical Material Symbols table.
     #[cfg(feature = "default-assets")]
     fn register_material_symbols(&mut self) {
         // Single source of truth: derive the registry from
@@ -462,13 +466,15 @@ pub struct Md3ButtonIcon {
 /// Fonts for one [`FontRole`], split by weight.
 ///
 /// Each weight bucket also carries an ordered fallback list
-/// (`regular_fallbacks` etc., WP-7/F09): when the bucket's primary handle
-/// is missing — or as substitutes before the next weight bucket is
-/// consulted — the first available list entry wins, mirroring Flutter's
-/// `fontFamilyFallback` chain (`theme_data.dart:510-517`,
-/// `text_style.dart` `fontFamilyFallback`). Bevy shapes a text run with
-/// exactly one font handle, so this is a *resolution* chain, not
-/// per-glyph multi-font shaping (a documented Bevy limit).
+/// (`regular_fallbacks` etc., WP-7/F09). When the bucket's primary handle is
+/// missing, the first available list entry wins; fallbacks are also
+/// substitutes consulted before the next weight bucket. This mirrors
+/// Flutter's `fontFamilyFallback` chain (`theme_data.dart:510-517`,
+/// `text_style.dart` `fontFamilyFallback`).
+///
+/// Bevy shapes a text run with exactly one font handle, so this is a
+/// *resolution* chain, not per-glyph multi-font shaping (a documented Bevy
+/// limit).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Md3FontFamily {
@@ -557,12 +563,14 @@ impl Md3FontFamily {
     ///
     /// The requested bucket (400/500/700 ranges, as in
     /// [`Md3FontRegistry::set_font`]) is consulted as *primary then its
-    /// ordered fallbacks*, then the neighbouring buckets in the same
-    /// order — so a missing regular falls back to the first regular
-    /// fallback before any medium handle, exactly the
-    /// `fontFamilyFallback` first-available-wins rule per bucket.
+    /// ordered fallbacks*, then the neighbouring buckets in the same order.
+    ///
+    /// So a missing regular falls back to the first regular fallback before
+    /// any medium handle: exactly the `fontFamilyFallback`
+    /// first-available-wins rule per bucket.
     #[must_use]
     pub fn font_for_weight(&self, weight: u16) -> Option<&Handle<Font>> {
+        /// Returns the bucket's primary handle, else its first fallback.
         fn bucket<'a>(
             primary: Option<&'a Handle<Font>>,
             fallbacks: &'a [Handle<Font>],
@@ -597,12 +605,16 @@ pub struct Md3FontRegistry {
 
 /// Resource that forces every non-icon text node onto one typeface.
 ///
-/// Hosts insert this to guarantee that the whole scene shares a single font —
-/// the gallery uses it for Inter, which is the same face the Flutter gallery
-/// inherits from `ThemeData.fontFamily`. [`apply_md3_font_overrides_system`]
-/// replaces *every* [`TextFont`](bevy::text::TextFont), including nodes that already carry an explicit
-/// handle, so no text node keeps a leftover default or registry face. Icon text
-/// nodes ([`Md3ButtonIcon`]) are handled by [`Md3IconFontOverride`]
+/// Hosts insert this to guarantee that the whole scene shares a single font.
+/// The gallery uses it for Inter, the same face the Flutter gallery inherits
+/// from `ThemeData.fontFamily`.
+///
+/// [`apply_md3_font_overrides_system`] replaces *every*
+/// [`TextFont`](bevy::text::TextFont), including nodes that already carry an
+/// explicit handle, so no text node keeps a leftover default or registry
+/// face.
+///
+/// Icon text nodes ([`Md3ButtonIcon`]) are handled by [`Md3IconFontOverride`]
 /// instead. Texts with a [`UiPinnedTextFont`] keep their font.
 #[derive(Resource, Debug, Clone)]
 #[non_exhaustive]
@@ -637,10 +649,12 @@ impl Md3IconFontOverride {
 ///
 /// The system is opt-in (it is a no-op while the resources are absent) and
 /// idempotent: a font source is assigned only when it differs, so steady-state
-/// frames do not dirty the text components. Font hinting is part of the
-/// override: it is only enabled on text nodes while a
-/// [`Md3TextFontOverride`] is installed, matching the opt-in contract above
-/// (previously hinting flipped on unconditionally, contradicting the docs).
+/// frames do not dirty the text components.
+///
+/// Font hinting is part of the override: it is only enabled on text nodes
+/// while a [`Md3TextFontOverride`] is installed, matching the opt-in contract
+/// above (previously hinting flipped on unconditionally, contradicting the
+/// docs).
 pub fn apply_md3_font_overrides_system(
     text_font: Option<bevy::prelude::Res<Md3TextFontOverride>>,
     icon_font: Option<bevy::prelude::Res<Md3IconFontOverride>>,
@@ -686,11 +700,12 @@ pub fn apply_md3_font_overrides_system(
 ///
 /// Widgets resolve their glyph synchronously at spawn from the canonical
 /// [`MATERIAL_SYMBOL_GLYPHS`] table (theme snapshot contract); this system is
-/// the runtime override on top: when the registry carries an explicit
-/// [`Md3IconGlyph::Font`] for an entity's [`Md3ButtonIcon`] whose id is a
-/// [`Md3IconId::Custom`] entry, the painted text is rewritten to that
-/// codepoint. Late registrations (after spawn) and runtime icon swaps are
-/// therefore honoured without respawning.
+/// the runtime override on top.
+///
+/// When the registry carries an explicit [`Md3IconGlyph::Font`] for an
+/// entity's [`Md3ButtonIcon`] whose id is a [`Md3IconId::Custom`] entry, the
+/// painted text is rewritten to that codepoint. Late registrations (after
+/// spawn) and runtime icon swaps are therefore honoured without respawning.
 ///
 /// Named variants keep the canonical table glyph: their text nodes are also
 /// used for host-supplied leading glyphs (banner, expansion tile) that merely
@@ -892,20 +907,22 @@ impl Md3FontRegistry {
     ///
     /// Flutter's default typography uses Roboto for *every* role
     /// (`typography.dart:376-379` blackMountainView);
-    /// `ThemeData.fontFamily` defaults to the platform face instead of
-    /// a brand/plain split. The default registry therefore puts Roboto
-    /// in both the Brand and Plain slots (hosts can still split the
-    /// roles explicitly via [`Self::with_brand`] / [`Self::with_plain`]),
-    /// and registers the bundled Noto Sans as a named family so a
-    /// host can name it in `font_family_fallback` (WP-7/F09).
+    /// `ThemeData.fontFamily` defaults to the platform face instead of a
+    /// brand/plain split.
+    ///
+    /// The default registry therefore puts Roboto in both the Brand and Plain
+    /// slots (hosts can still split the roles explicitly via
+    /// [`Self::with_brand`] / [`Self::with_plain`]), and registers the bundled
+    /// Noto Sans as a named family so a host can name it in
+    /// `font_family_fallback` (WP-7/F09).
     ///
     /// The font files ship inside this crate (`assets/fonts/`) and are
     /// registered as embedded assets by `Md3CorePlugin` when the
     /// `default-assets` feature is enabled (see
-    /// `register_embedded_default_fonts`), so the
-    /// `embedded://fonts/…` paths below resolve without any files in
-    /// the host's asset root. Hosts
-    /// that use this constructor without `Md3CorePlugin` must register
+    /// `register_embedded_default_fonts`), so the `embedded://fonts/…` paths
+    /// below resolve without any files in the host's asset root.
+    ///
+    /// Hosts that use this constructor without `Md3CorePlugin` must register
     /// the embedded fonts themselves (or provide the files on disk).
     #[cfg(feature = "default-assets")]
     #[must_use]

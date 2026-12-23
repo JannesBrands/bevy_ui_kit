@@ -2,8 +2,9 @@
 //!
 //! [`Md3ViewportContext::safe_area`](crate::foundations::breakpoints::Md3ViewportContext::safe_area)
 //! carries the platform insets (mirrored from the foundation
-//! `SafeAreaInsets` resource by `sync_md3_viewport_context_system`), but a
-//! resource alone moves no layout: this module is the runtime half that
+//! `SafeAreaInsets` resource by `sync_md3_viewport_context_system`).
+//!
+//! A resource alone moves no layout: this module is the runtime half that
 //! turns those insets into [`Node`] padding and heights. It is the Bevy
 //! equivalent of the `SafeArea` widgets Flutter wraps its bars in:
 //!
@@ -25,39 +26,45 @@
 //!
 //! The Bevy model has no `MediaQuery` widget tree, so each surface instead
 //! carries a [`Md3SafeAreaPolicy`] component describing which edges it
-//! maintains. [`sync_md3_safe_area_system`] runs in `Update` directly
-//! after the viewport sync and rewrites the marked roots from a captured
-//! base geometry plus the effective inset, so at zero insets the layout
-//! is byte-identical to a widget that never heard of safe areas, and a
-//! later inset change re-derives the node from the base instead of
-//! accumulating padding frame over frame. Explicit per-edge builder
-//! overrides on the policy win over the viewport value for that edge,
-//! and also apply when no viewport resource exists at all (the system
-//! takes the context as an `Option`).
+//! maintains.
+//!
+//! [`sync_md3_safe_area_system`] runs in `Update` directly after the
+//! viewport sync and rewrites the marked roots from a captured base
+//! geometry plus the effective inset, so at zero insets the layout is
+//! byte-identical to a widget that never heard of safe areas, and a later
+//! inset change re-derives the node from the base instead of accumulating
+//! padding frame over frame.
+//!
+//! Explicit per-edge builder overrides on the policy win over the viewport
+//! value for that edge, and also apply when no viewport resource exists at
+//! all (the system takes the context as an `Option`).
 //!
 //! The effective viewport insets resolve per surface from its nearest
 //! hosted ancestor (WP-24-3/ADAPT-01): a foundation
 //! `MediaQueryDataComponent` (pane, scaffold body, display-feature
 //! sub-screen, window) or an `Md3ViewportContextComponent` (adaptive
-//! pane, window), whichever host is closer — mirroring Flutter's
-//! `MediaQuery.paddingOf(context)` (`widgets/safe_area.dart:115`) —
-//! and only then fall back to the [`Md3ViewportContext`] resource. A
-//! scaffold body therefore folds its `_BodyBuilder` surgery values,
-//! not the window's full insets a second time.
+//! pane, window), whichever host is closer.
+//!
+//! This mirrors Flutter's `MediaQuery.paddingOf(context)`
+//! (`widgets/safe_area.dart:115`) and only then falls back to the
+//! [`Md3ViewportContext`] resource. A scaffold body therefore folds its
+//! `_BodyBuilder` surgery values, not the window's full insets a second
+//! time.
 //!
 //! Auto-derived pane contexts are transparent in that walk
 //! (WP-25-1/ADAPT-23): the adaptive pane sync marks the zero-inset
 //! contexts it derives for classification with
-//! [`Md3AutoPaneViewportContext`], and this fold skips marked
-//! contexts — a `NavigationBar` the adaptive sync spawns inside a
-//! measured pane therefore keeps the window bottom safe area
-//! instead of folding the pane's classification zeros, matching
-//! Flutter, where the pane's `LayoutBuilder` leaves
-//! `MediaQuery.padding` untouched for its subtree. The resolution
-//! also carries each host's `viewPadding` basis alongside its
-//! derived padding, so a policy with
-//! [`Md3SafeAreaPolicy::maintain_bottom_view_padding`] reads the
-//! full bottom basis under an open keyboard
+//! [`Md3AutoPaneViewportContext`], and this fold skips marked contexts.
+//!
+//! A `NavigationBar` the adaptive sync spawns inside a measured pane
+//! therefore keeps the window bottom safe area instead of folding the
+//! pane's classification zeros, matching Flutter, where the pane's
+//! `LayoutBuilder` leaves `MediaQuery.padding` untouched for its subtree.
+//!
+//! The resolution also carries each host's `viewPadding` basis alongside
+//! its derived padding, so a policy with
+//! [`Md3SafeAreaPolicy::maintain_bottom_view_padding`] reads the full
+//! bottom basis under an open keyboard
 //! (`widgets/safe_area.dart:117-119`, WP-25-1/ADAPT-11).
 
 use bevy::ecs::component::Component;
@@ -91,21 +98,23 @@ pub(crate) const fn sanitize_safe_area_inset(inset_dp: f32) -> f32 {
 /// Attach one to a widget root (the navigation and sheet builders do
 /// this for their surfaces); [`sync_md3_safe_area_system`] then keeps
 /// the node's padding — and, for fixed-height bars, its height — in
-/// step with [`Md3ViewportContext::safe_area`]. The geometry the inset
-/// is added to is captured from the node on the first frame the policy
-/// is seen (see [`capture_md3_safe_area_bases_system`]), so hosts that
-/// insert a policy by hand should do so before the first frame runs
-/// the sync, or the already-adjusted values become the base.
+/// step with [`Md3ViewportContext::safe_area`].
 ///
-/// The geometry folding is deliberately boring: for a
-/// maintained edge the *padding* grows by the inset, and when
-/// [`Self::extend_height`] is set the fixed (or minimum) height grows
-/// by the same amount, which is exactly Flutter's
-/// `height + MediaQuery.padding` preferred-size contract for bars
+/// The geometry the inset is added to is captured from the node on the
+/// first frame the policy is seen (see
+/// [`capture_md3_safe_area_bases_system`]), so hosts that insert a
+/// policy by hand should do so before the first frame runs the sync, or
+/// the already-adjusted values become the base.
+///
+/// The geometry folding is deliberately boring: for a maintained edge the
+/// *padding* grows by the inset, and when [`Self::extend_height`] is set
+/// the fixed (or minimum) height grows by the same amount. That is exactly
+/// Flutter's `height + MediaQuery.padding` preferred-size contract for bars
 /// (`material/app_bar.dart:1189-1190`, `material/drawer_header.dart:84-90`).
-/// With [`Self::extend_width`] the maintained horizontal insets grow
-/// the fixed width instead of the padding — the drawer's edge-drag
-/// strip (`material/drawer.dart:653-661`).
+///
+/// With [`Self::extend_width`] the maintained horizontal insets grow the
+/// fixed width instead of the padding — the drawer's edge-drag strip
+/// (`material/drawer.dart:653-661`).
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 #[allow(
     clippy::struct_excessive_bools,
@@ -356,10 +365,11 @@ impl Md3SafeAreaPolicy {
 
     /// Resolves the effective insets, reading the maintained bottom
     /// edge from `view_padding_basis` when
-    /// [`Self::maintain_bottom_view_padding`] is set (Flutter's
-    /// `SafeArea.maintainBottomViewPadding` substitution,
-    /// `widgets/safe_area.dart:117-119`): under an open keyboard the
-    /// derived padding bottom collapses to zero while the full
+    /// [`Self::maintain_bottom_view_padding`] is set.
+    ///
+    /// This mirrors Flutter's `SafeArea.maintainBottomViewPadding`
+    /// substitution (`widgets/safe_area.dart:117-119`): under an open
+    /// keyboard the derived padding bottom collapses to zero while the full
     /// `viewPadding` bottom (e.g. a 34 dp gesture bar) survives.
     ///
     /// A `None` basis (or flag off) keeps the
@@ -550,9 +560,10 @@ impl Md3SafeAreaBase {
 ///
 /// A zero inset returns the base untouched (percent and `auto`
 /// lengths survive identity syncs bit-for-bit). A positive inset on
-/// a non-pixel base keeps the base on the owner node; the dp term is
-/// carried by a synthetic [`PaddingDeltaLayer`] child so both the
-/// authored percentage/auto value and the inset apply in layout
+/// a non-pixel base keeps the base on the owner node.
+///
+/// The dp term is carried by a synthetic [`PaddingDeltaLayer`] child so
+/// both the authored percentage/auto value and the inset apply in layout
 /// (ADAPT-12, ADAPT-30, Flutter's `Padding` wrapper composition).
 #[cfg(test)]
 const fn add_inset(base: Val, inset_dp: f32) -> Val {
@@ -565,7 +576,7 @@ const fn add_inset(base: Val, inset_dp: f32) -> Val {
 /// `extend_height`/`extend_width` only grow a fixed pixel extent:
 /// writing `Px(inset)` over an `Auto` height/width would collapse the
 /// content-sized geometry instead of keeping it (ADAPT-12). Padding
-/// and pixel minimum sizes still fold through [`add_inset`].
+/// and pixel minimum sizes still fold through `add_inset`.
 const fn add_px_extent(base: Val, inset_dp: f32) -> Val {
     match base {
         Val::Px(value) => Val::Px(value + inset_dp),
@@ -615,10 +626,11 @@ struct ResolvedViewportInsets {
 /// ([`Md3AutoPaneViewportContext`], WP-25-1/ADAPT-23) are *not*
 /// inset hosts: the walk skips them for the Md3-context side and
 /// keeps ascending, so a surface inside a measured pane folds the
-/// window insets, not the pane's classification zeros. Foundation
-/// media-query hosts are unaffected (the pane sync never publishes
-/// one), and unmarked manual pane contexts keep hosting exactly as
-/// before.
+/// window insets, not the pane's classification zeros.
+///
+/// Foundation media-query hosts are unaffected (the pane sync never
+/// publishes one), and unmarked manual pane contexts keep hosting exactly
+/// as before.
 fn resolved_viewport_insets(
     entity: Entity,
     media_components: &Query<&MediaQueryDataComponent>,
@@ -686,15 +698,16 @@ fn resolved_viewport_insets(
 /// `sync_md3_viewport_context_system`, so it always sees the final
 /// mirrored insets of the frame (per carrier, the nearest hosted
 /// media query / viewport context shadows the resource — see the
-/// module docs); host systems ordered after the core
-/// chain may still overwrite the viewport resource, and the *next*
-/// frame's sync picks that up from the captured base. Node fields
-/// are only written when the derived value differs, so a steady
-/// frame does not dirty the layout. The `bevy_ui` backend plugin
+/// module docs). Host systems ordered after the core chain may still
+/// overwrite the viewport resource, and the *next* frame's sync picks
+/// that up from the captured base.
+///
+/// Node fields are only written when the derived value differs, so a
+/// steady frame does not dirty the layout. The `bevy_ui` backend plugin
 /// registers the same system again in `PostUpdate` after its
-/// layout-spec apply (which rewrites changed spec paddings from
-/// the spec itself), so a spec change and the safe-area fold land
-/// in the same frame instead of one frame apart.
+/// layout-spec apply (which rewrites changed spec paddings from the
+/// spec itself), so a spec change and the safe-area fold land in the
+/// same frame instead of one frame apart.
 #[allow(
     clippy::too_many_lines,
     reason = "one cohesive per-surface fold shared by all four edges plus the mixed-pixel padding layer update"

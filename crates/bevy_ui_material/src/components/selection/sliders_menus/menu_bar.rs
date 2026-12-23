@@ -5,6 +5,7 @@
 //! horizontal bar row of section triggers, the controller state that
 //! tracks which section is open, and the sibling hover gate Flutter
 //! gives `MenuBar` children (`menu_anchor.dart:843-904,1750-1790`).
+//!
 //! Each section is a text-variant button toggling an entity-anchored
 //! `Md3Menu` panel (the same spawn path dropdowns use), so nested
 //! submenus, portal placement, focus lifecycle, and dismissal events
@@ -36,14 +37,15 @@ use bevy::ui::{BackgroundColor, FlexDirection, Node};
 ///
 /// Mirrors Flutter's `MenuController` role for a bar
 /// (`menu_anchor.dart:368-376`): the bar's trigger observers are the
-/// only writers during pointer interaction — activating a section
-/// toggles it, and hovering a sibling while one section is open
-/// switches to the hovered section (the sibling hover gate). Panel
-/// closes that bypass the triggers (item selection, Escape) leave the
-/// recorded section in place until the next trigger interaction,
-/// where the hover gate re-validates it against the panels and
-/// clears it when none is open; the state is an interaction hint,
-/// not a second source of truth for [`Md3MenuState::open`].
+/// only writers during pointer interaction.
+///
+/// Activating a section toggles it, and hovering a sibling while one
+/// section is open switches to the hovered section (the sibling hover
+/// gate). Panel closes that bypass the triggers (item selection,
+/// Escape) leave the recorded section in place until the next trigger
+/// interaction, where the hover gate re-validates it against the
+/// panels and clears it when none is open. The state is an interaction
+/// hint, not a second source of truth for [`Md3MenuState::open`].
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Md3MenuBarState {
     /// Index (in spawn order) of the section whose panel is open.
@@ -222,10 +224,12 @@ fn spawn_section_trigger(
 ///
 /// Spawning returns `(bar, sections)`: the bar row entity (carrying
 /// [`Md3MenuBarState`]) and one `(trigger, menu)` pair per section in
-/// spawn order. Activating a trigger toggles its section (closing any
-/// open sibling); hovering a sibling trigger while a section is open
-/// switches to it (Flutter's sibling hover gate — hover alone never
-/// opens the first section).
+/// spawn order.
+///
+/// Activating a trigger toggles its section (closing any open sibling);
+/// hovering a sibling trigger while a section is open switches to it
+/// (Flutter's sibling hover gate — hover alone never opens the first
+/// section).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Md3MenuBar {
     sections: Vec<Md3MenuBarSection>,

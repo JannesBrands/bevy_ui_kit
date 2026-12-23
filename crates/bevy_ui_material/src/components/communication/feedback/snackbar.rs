@@ -76,13 +76,16 @@ pub const FAST_OUT_SLOW_IN_CURVE: [f32; 4] = crate::foundations::motion::FAST_OU
 /// Evaluates Flutter's `Curves.fastOutSlowIn` at normalized time `t`.
 ///
 /// Values outside `0.0..=1.0` are clamped and the endpoints map to `0.0`/`1.0`,
-/// matching Flutter's `Cubic.transform`. The evaluation delegates to the
-/// canonical foundation `fast_out_slow_in` (the same
-/// `cubic_bezier_ease(0.4, 0.0, 0.2, 1.0, …)` solver `sample_cubic` routed
-/// through); the `t.clamp(0.0, 1.0)` pre-clamp is kept because it is part
-/// of this helper's historical edge semantics — it maps `+∞` to `1.0`,
-/// where the foundation solver alone maps every non-finite `t` to `0.0`,
-/// while `NaN` still propagates through the clamp to the solver's `0.0`.
+/// matching Flutter's `Cubic.transform`.
+///
+/// The evaluation delegates to the canonical foundation `fast_out_slow_in`
+/// (the same `cubic_bezier_ease(0.4, 0.0, 0.2, 1.0, …)` solver
+/// `sample_cubic` routed through).
+///
+/// The `t.clamp(0.0, 1.0)` pre-clamp is kept because it is part of this
+/// helper's historical edge semantics: it maps `+∞` to `1.0`, where the
+/// foundation solver alone maps every non-finite `t` to `0.0`, while `NaN`
+/// still propagates through the clamp to the solver's `0.0`.
 #[must_use]
 pub fn fast_out_slow_in(t: f32) -> f32 {
     bevy_ui_foundation::scroll::fast_out_slow_in(t.clamp(0.0, 1.0))
@@ -91,10 +94,12 @@ pub fn fast_out_slow_in(t: f32) -> f32 {
 /// Applies a cubic `Interval(begin, end, curve)` to normalized progress.
 ///
 /// Mirrors Flutter's `Interval.transformInternal`: progress is clamped into
-/// the interval, remapped to `0.0..=1.0`, then run through `curve`. The
-/// remap delegates to the foundation [`interval_progress`] primitive
+/// the interval, remapped to `0.0..=1.0`, then run through `curve`.
+///
+/// The remap delegates to the foundation [`interval_progress`] primitive
 /// (MD3-07), which is total: degenerate intervals act as a step at `end`
 /// and indeterminate ratios (e.g. a `NaN` interval bound) map to `0.0`.
+///
 /// A non-finite `t` keeps this helper's historical snackbar semantics
 /// (`NaN`/`±∞` → `0.0`, before the curve) instead of the foundation's
 /// endpoint clamping for infinities, so callers feeding an unbounded
@@ -131,13 +136,16 @@ pub const SNACKBAR_FLOATING_HORIZONTAL_PADDING_DP: f32 = 16.0;
 /// Vertical content padding of a snackbar in device-independent pixels.
 ///
 /// Flutter's `_singleLineVerticalPadding` is `14.0`
-/// (`material/snack_bar.dart:27`). The SDK applies it to the *content*
-/// (`snack_bar.dart:771-774`: the padded `Expanded` message inside the row),
-/// not to the bar itself: with the default (null) `padding` the bar's own
-/// vertical padding is `0`, the one-line message footprint is
-/// `20 + 2 × 14 = 48 dp`, and a trailing action/close control keeps its
-/// 40 dp painted height inside a 48 dp padded tap footprint
-/// (`snack_bar.dart:745-759`, `button_style_button.dart` › `_InputPadding`).
+/// (`material/snack_bar.dart:27`).
+///
+/// The SDK applies it to the *content* (`snack_bar.dart:771-774`: the padded
+/// `Expanded` message inside the row), not to the bar itself. With the
+/// default (null) `padding` the bar's own vertical padding is `0`, the
+/// one-line message footprint is `20 + 2 × 14 = 48 dp`, and a trailing
+/// action/close control keeps its 40 dp painted height inside a 48 dp padded
+/// tap footprint (`snack_bar.dart:745-759`, `button_style_button.dart` ›
+/// `_InputPadding`).
+///
 /// Putting the 14 dp on the bar instead stacked it on top of the 40 dp
 /// controls and painted a 68 dp bar wherever an action or close icon was
 /// present.
@@ -188,8 +196,9 @@ impl Md3SnackbarAction {
 /// surface carries a `DismissibleState` with the mapped direction, and
 /// the foundation drag runtime owns slop, threshold, fling, axis-arena
 /// and settle behaviour (Flutter wraps the bar in a `Dismissible`,
-/// `material/snack_bar.dart:834-848`). The Flutter default for snackbars
-/// is `down` (`snack_bar.dart:799-800`).
+/// `material/snack_bar.dart:834-848`).
+///
+/// The Flutter default for snackbars is `down` (`snack_bar.dart:799-800`).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Md3SnackbarDismissDirection {
@@ -510,12 +519,14 @@ impl Md3Snackbar {
     ///
     /// Without an override the message paints
     /// [`SemanticToken::InverseOnSurface`] and the action label
-    /// [`SemanticToken::InversePrimary`]. An explicit colour detaches
-    /// both texts from their theme bindings so the override is not
-    /// overwritten each frame; a disabled action keeps its muted
-    /// disabled colour. With custom content from
-    /// [`Self::spawn_with_content`] the override still reaches the
-    /// action label — the closure's own widgets paint themselves.
+    /// [`SemanticToken::InversePrimary`].
+    ///
+    /// An explicit colour detaches both texts from their theme bindings so the
+    /// override is not overwritten each frame; a disabled action keeps its muted
+    /// disabled colour.
+    ///
+    /// With custom content from [`Self::spawn_with_content`] the override still
+    /// reaches the action label — the closure's own widgets paint themselves.
     #[must_use]
     pub const fn with_foreground_color(mut self, color: Color) -> Self {
         self.foreground_color = Some(color);
@@ -565,15 +576,18 @@ impl Md3Snackbar {
     /// The surface uses [`SemanticToken::InverseSurface`] at elevation level 3
     /// with a `4 dp` corner radius. The message is announced politely through
     /// the status role, and an optional action button paints its label in
-    /// [`SemanticToken::InversePrimary`]. Using the action emits [`Activate`],
-    /// removes the matching [`Md3SnackbarQueue`] entry, and reports
-    /// [`Md3Dismissed`] with [`DismissReason::Action`], matching Flutter's
-    /// `SnackBar` action completing the snackbar. The spawned surface's
-    /// [`Md3SnackbarEntry::action_entity`] carries the action button entity
-    /// (WP-14), so hosts can observe [`Activate`] on it themselves — the
-    /// ECS-native equivalent of Flutter's `SnackBarAction.onPressed`
-    /// (`material/snack_bar.dart:96,137`); the internal dismissal above
-    /// still runs.
+    /// [`SemanticToken::InversePrimary`].
+    ///
+    /// Using the action emits [`Activate`], removes the matching
+    /// [`Md3SnackbarQueue`] entry, and reports [`Md3Dismissed`] with
+    /// [`DismissReason::Action`], matching Flutter's `SnackBar` action
+    /// completing the snackbar.
+    ///
+    /// The spawned surface's [`Md3SnackbarEntry::action_entity`] carries the
+    /// action button entity (WP-14), so hosts can observe [`Activate`] on it
+    /// themselves — the ECS-native equivalent of Flutter's
+    /// `SnackBarAction.onPressed` (`material/snack_bar.dart:96,137`); the
+    /// internal dismissal above still runs.
     #[must_use]
     pub fn spawn(self, commands: &mut Commands, parent: Entity, theme: &Md3Theme) -> Entity {
         let entity = Self::spawn_entry_inner(
@@ -598,21 +612,23 @@ impl Md3Snackbar {
     ///
     /// Identical to [`Self::spawn`] except `content` replaces the default
     /// message `Text` node inside the snackbar's content row (Flutter's
-    /// `SnackBar.content` widget, `material/snack_bar.dart:306-310`): the
-    /// bar frame, the optional action and close affordances, the swipe
-    /// runtime and the dismissal semantics are unchanged, so the closure
-    /// typically spawns a text/icon row with its own `Node` sizing (the
-    /// row keeps the 48 dp minimum height; the default message's 14 dp
-    /// vertical padding is the closure's responsibility).
+    /// `SnackBar.content` widget, `material/snack_bar.dart:306-310`).
     ///
-    /// The builder's message string is not painted, but it stays on the
-    /// entry as the surface's accessibility label and queue-matching
-    /// text. This direct-spawn variant is the only rich-content path:
-    /// a one-shot closure cannot be stored in the `Clone`
-    /// [`Md3SnackbarQueue`] entry, so queued/messenger snackbars remain
-    /// string-based (see [`Md3SnackbarQueue`]). Hosts observe the action
-    /// through [`Md3SnackbarEntry::action_entity`] on the returned
-    /// surface, exactly as with [`Self::spawn`].
+    /// The bar frame, the optional action and close affordances, the swipe
+    /// runtime and the dismissal semantics are unchanged, so the closure
+    /// typically spawns a text/icon row with its own `Node` sizing (the row
+    /// keeps the 48 dp minimum height; the default message's 14 dp vertical
+    /// padding is the closure's responsibility).
+    ///
+    /// The builder's message string is not painted, but it stays on the entry
+    /// as the surface's accessibility label and queue-matching text.
+    ///
+    /// This direct-spawn variant is the only rich-content path: a one-shot
+    /// closure cannot be stored in the `Clone` [`Md3SnackbarQueue`] entry, so
+    /// queued/messenger snackbars remain string-based (see
+    /// [`Md3SnackbarQueue`]). Hosts observe the action through
+    /// [`Md3SnackbarEntry::action_entity`] on the returned surface, exactly as
+    /// with [`Self::spawn`].
     #[must_use]
     pub fn spawn_with_content<F>(
         self,
@@ -1120,9 +1136,10 @@ fn find_snackbar_surface(
 /// A messenger-hosted surface carries its queue id, so the messenger's own
 /// queue is consulted first; the legacy queue resource path keeps manually
 /// spawned snackbars working (matched by associated entity when set,
-/// otherwise by the visible entry's message). Returns the entity the
-/// [`Md3Dismissed`] report targets: the removed entry's associated entity,
-/// else `entry.entity`, else the surface itself.
+/// otherwise by the visible entry's message).
+///
+/// Returns the entity the [`Md3Dismissed`] report targets: the removed
+/// entry's associated entity, else `entry.entity`, else the surface itself.
 fn resolve_snackbar_dismissal(
     entry: &Md3SnackbarEntry,
     surface: Entity,
@@ -1160,17 +1177,19 @@ fn resolve_snackbar_dismissal(
 /// [`Md3Snackbar::spawn`] is not owned by any queue, so its own
 /// [`Md3Dismissed`] — the event whose `entity` field is this surface —
 /// must start the exit here; the despawn system then removes the marked
-/// standalone surface once the exit completes. Dismissals targeting an
-/// associated host entity never reach this entity-scoped observer, so
-/// queued/messenger lifecycles (which begin the exit in their own
-/// observers and despawn from the messenger sync) are unchanged.
+/// standalone surface once the exit completes.
+///
+/// Dismissals targeting an associated host entity never reach this
+/// entity-scoped observer, so queued/messenger lifecycles (which begin the
+/// exit in their own observers and despawn from the messenger sync) are
+/// unchanged.
 ///
 /// Only the dismissal that itself starts the exit arms the teardown
 /// ([`Md3StandaloneDismissed`], and only on [`Md3StandaloneSnackbar`]
-/// surfaces): when the swipe-dismissal observer has already begun the
-/// exit before reporting `Md3Dismissed`, this observer is a no-op and
-/// the surface keeps its host-owned lifetime, as do surfaces whose exit
-/// a host posed directly via [`Md3SnackbarTransition::begin_exit`].
+/// surfaces): when the swipe-dismissal observer has already begun the exit
+/// before reporting `Md3Dismissed`, this observer is a no-op and the surface
+/// keeps its host-owned lifetime, as do surfaces whose exit a host posed
+/// directly via [`Md3SnackbarTransition::begin_exit`].
 fn on_snackbar_self_dismissed(
     dismissed: On<Md3Dismissed>,
     mut transitions: Query<&mut Md3SnackbarTransition>,
@@ -1194,9 +1213,11 @@ fn on_snackbar_self_dismissed(
 /// Flutter's `SnackBar` action calls `ScaffoldMessenger.hideCurrentSnackBar`
 /// after the callback returns; the crate mirrors that by removing the matching
 /// [`Md3SnackbarQueue`] entry and emitting [`Md3Dismissed`] with
-/// [`DismissReason::Action`]. An entry associated through
-/// [`Md3Snackbar::for_entity`] is matched by that entity; otherwise the visible
-/// entry is removed when its message matches the clicked snackbar.
+/// [`DismissReason::Action`].
+///
+/// An entry associated through [`Md3Snackbar::for_entity`] is matched by that
+/// entity; otherwise the visible entry is removed when its message matches the
+/// clicked snackbar.
 fn on_snackbar_action_activate(
     activate: On<Activate>,
     parents: Query<&ChildOf>,
@@ -1284,7 +1305,9 @@ const SNACKBAR_SWIPE_MOVEMENT_DURATION_MS: f32 = 200.0;
 /// The foundation runtime fires [`DismissibleDismissed`] exactly once,
 /// after the movement animation reaches the dismissal offset (with
 /// `resizeDuration: null` there is no resize phase,
-/// `snack_bar.dart:837`). This observer mirrors Flutter's `onDismissed`
+/// `snack_bar.dart:837`).
+///
+/// This observer mirrors Flutter's `onDismissed`
 /// (`snack_bar.dart:843-845`): start the bar's exit transition, drop the
 /// queue entry (messenger first, then the legacy queue — the messenger
 /// sync then despawns the surface and advances the FIFO), and report

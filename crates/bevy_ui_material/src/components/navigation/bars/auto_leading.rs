@@ -2,11 +2,13 @@
 //!
 //! Flutter's `AppBar` fills an empty leading slot itself when
 //! `automaticallyImplyLeading` is true (the default,
-//! `material/app_bar.dart:197`): a `DrawerButton` when the ambient
-//! `Scaffold` has a drawer, otherwise a `CloseButton` for a
-//! fullscreen-dialog route or a `BackButton` when the route can be
-//! dismissed (`material/app_bar.dart:1008-1015`; the close/back split
-//! follows `parentRoute.fullscreenDialog` at `:922`).
+//! `material/app_bar.dart:197`).
+//!
+//! It spawns a `DrawerButton` when the ambient `Scaffold` has a drawer,
+//! otherwise a `CloseButton` for a fullscreen-dialog route or a
+//! `BackButton` when the route can be dismissed
+//! (`material/app_bar.dart:1008-1015`; the close/back split follows
+//! `parentRoute.fullscreenDialog` at `:922`).
 //!
 //! Bevy builders spawn before any scaffold/route context exists, so the
 //! implication is deferred to a frame sync instead of spawn-time magic:
@@ -15,13 +17,16 @@
 //! the bar's `ChildOf` chain, resolves exactly one button kind, and
 //! spawns the matching existing button builder ([`Md3DrawerButton`],
 //! [`Md3BackButton`], or [`Md3CloseButton`]) into the leading slot.
+//!
 //! Bars with an explicit `leading()` or with
 //! `automatically_imply_leading(false)` never change; bars without a
-//! context keep their spawn tree untouched (the leading slot is only
-//! created when a button is actually implied). End-drawer implication
-//! into the trailing actions (Flutter's `automaticallyImplyActions`,
-//! `app_bar.dart:1112-1114`) is deliberately out of this simplified
-//! scope — hosts spawn an `Md3EndDrawerButton` manually.
+//! context keep their spawn tree untouched (a leading slot the bar did
+//! not spawn is only created when a button is actually implied).
+//!
+//! End-drawer implication into the trailing actions (Flutter's
+//! `automaticallyImplyActions`, `app_bar.dart:1112-1114`) is deliberately
+//! out of this simplified scope — hosts spawn an `Md3EndDrawerButton`
+//! manually.
 
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -43,11 +48,12 @@ use crate::foundations::theme::Md3Theme;
 /// Stamp one on the scaffold root (or any ancestor of the bar); the
 /// nearest stamped ancestor wins, mirroring Flutter's
 /// `Scaffold.of(context)` / `ModalRoute.of(context)` lookups
-/// (`material/app_bar.dart:920-922`). `drawer` is the navigation-drawer
-/// root entity (an entity with [`Md3NavigationState`], typically a
-/// drawer spawned into the scaffold's drawer host); `can_dismiss`
-/// mirrors `parentRoute.impliesAppBarDismissal` and
-/// `fullscreen_dialog` mirrors `parentRoute.fullscreenDialog`, which
+/// (`material/app_bar.dart:920-922`).
+///
+/// `drawer` is the navigation-drawer root entity (an entity with
+/// [`Md3NavigationState`], typically a drawer spawned into the scaffold's
+/// drawer host); `can_dismiss` mirrors `parentRoute.impliesAppBarDismissal`
+/// and `fullscreen_dialog` mirrors `parentRoute.fullscreenDialog`, which
 /// selects the close glyph over the back glyph.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Md3AppBarLeadingContext {
@@ -144,6 +150,7 @@ impl Md3AppBarAutoLeadingKind {
 /// bar (explicit leading or `leadingWidth`); it stays `None` for bars
 /// that spawned without either, and the auto-leading sync creates it as
 /// the toolbar row's first child only when a button is implied.
+///
 /// `leading_taken` starts true for bars with an explicit `leading()`
 /// and flips true once an auto button is implied (or a host populates
 /// the slot directly), which makes the implication idempotent — later
@@ -265,6 +272,7 @@ fn on_auto_leading_activate(
 /// [`Md3AppBarAutoLeadingButton`] plus its activation observer, and
 /// flips `leading_taken` so later frames (and later context changes,
 /// including removal of the context) never respawn or flicker it.
+///
 /// Registered by `Md3NavigationPlugin`.
 #[allow(
     clippy::too_many_arguments,

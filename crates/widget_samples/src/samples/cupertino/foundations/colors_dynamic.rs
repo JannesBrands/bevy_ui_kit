@@ -1,4 +1,4 @@
-//! `CUP-F02`: Colors & DynamicColor (`cupertino-colors-dynamiccolor`).
+//! `CUP-F02`: Colors & `DynamicColor` (`cupertino-colors-dynamiccolor`).
 
 use bevy::prelude::*;
 use bevy::ui::BorderRadius;
@@ -16,6 +16,7 @@ use super::common::{
     spawn_text_weighted,
 };
 
+/// Marks the status text showing the live resolved brightness and contrast.
 #[derive(Component)]
 struct ColorsStatus;
 
@@ -34,6 +35,7 @@ const PALETTE: [(&str, CupertinoDynamicColor); 12] = [
     ("systemGrey", CupertinoColors::SYSTEM_GREY),
 ];
 
+/// Builds the `CUP-F02` page showing dynamic colours under live theme changes.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -225,6 +227,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     }
 }
 
+/// Builds the eight-quadrant probe colour used across all resolution panels.
 fn probe_color() -> CupertinoDynamicColor {
     let mut color = CupertinoDynamicColor::new(Color::srgb_u8(0x1D, 0x4E, 0xD8));
     color.dark_color = Color::srgb_u8(0x64, 0x9D, 0xFF);
@@ -237,6 +240,7 @@ fn probe_color() -> CupertinoDynamicColor {
     color
 }
 
+/// Returns the display name for an interface level, treating other values as base.
 fn level_name(level: CupertinoUserInterfaceLevel) -> &'static str {
     match level {
         CupertinoUserInterfaceLevel::Elevated => "Elevated",
@@ -244,6 +248,7 @@ fn level_name(level: CupertinoUserInterfaceLevel) -> &'static str {
     }
 }
 
+/// Formats the resolved brightness, contrast, level, and probe colour as hex.
 fn format_status(theme: &CupertinoThemeData) -> String {
     let brightness = match theme.resolved_brightness() {
         CupertinoBrightness::Dark => "Dark",
@@ -267,12 +272,14 @@ fn format_status(theme: &CupertinoThemeData) -> String {
     )
 }
 
+/// Rewrites the status text from the current theme settings.
 fn refresh_status(theme: &CupertinoThemeData, status: &mut Query<&mut Text, With<ColorsStatus>>) {
     for mut text in status.iter_mut() {
         text.0 = format_status(theme);
     }
 }
 
+/// Flips the theme brightness and refreshes the status text.
 fn on_toggle_brightness(
     _: On<CupertinoActivated>,
     mut theme: ResMut<CupertinoThemeData>,
@@ -285,6 +292,7 @@ fn on_toggle_brightness(
     refresh_status(&theme, &mut status);
 }
 
+/// Flips the high-contrast setting and refreshes the status text.
 fn on_toggle_contrast(
     _: On<CupertinoActivated>,
     mut theme: ResMut<CupertinoThemeData>,
@@ -294,6 +302,7 @@ fn on_toggle_contrast(
     refresh_status(&theme, &mut status);
 }
 
+/// Switches the theme between base and elevated level and refreshes the status.
 fn on_toggle_level(
     _: On<CupertinoActivated>,
     mut theme: ResMut<CupertinoThemeData>,

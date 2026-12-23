@@ -3,9 +3,11 @@
 //! Flutter's `FormState._validate` gates the first validation error
 //! behind `MediaQuery.supportsAnnounceOf(context)` and, on iOS, sends
 //! it through a one-second delayed future
-//! (`widgets/form.dart:30,405-429`). The foundation has no platform
-//! announcement service, so `super::announce` remains the
-//! delivery sink; this module owns the two pieces around it:
+//! (`widgets/form.dart:30,405-429`).
+//!
+//! The foundation has no platform announcement service, so
+//! `super::announce` remains the delivery sink; this module owns the
+//! two pieces around it:
 //!
 //! * [`AnnouncementPlatform`]: the host-injectable platform profile
 //!   (`defaultTargetPlatform` in Flutter, resolved from the compile
@@ -81,8 +83,11 @@ impl AnnouncementPlatform {
 /// One queued delayed announcement.
 #[derive(Debug, Clone, PartialEq)]
 struct PendingAnnouncement {
+    /// Entity that should receive the announcement when it fires.
     entity: Entity,
+    /// Announcement text to deliver after the delay.
     message: String,
+    /// Seconds of host time left before `message` is delivered.
     remaining_secs: f32,
 }
 

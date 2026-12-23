@@ -19,20 +19,27 @@ use super::common::{
     spawn_caption, spawn_card, spawn_column, spawn_row, spawn_text, spawn_text_weighted,
 };
 
+/// Marks the status text so scale observers can find and refresh it.
 #[derive(Component)]
 struct ScaleStatus;
 
+/// Holds the base scale and scaling mode shared by the demo observers.
 #[derive(Component, Clone, Copy)]
 struct ScaleDemoState {
+    /// Base factor from the slider, before the mode is applied.
     base: f32,
+    /// Mode index: `0` linear, `1` clamped, `2` no scaling.
     mode: u32,
 }
 
+/// Records a specimen's unscaled size so scaling can recompute it.
 #[derive(Component, Clone, Copy)]
 struct ScaledSample {
+    /// Unscaled font size in points.
     base_size: f32,
 }
 
+/// Builds the sample page with live scale controls and style specimens.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -168,6 +175,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Resolves the factor for `mode` at `base` through `CupertinoTextScaler`.
 fn compute_factor(mode: u32, base: f32) -> f32 {
     match mode {
         1 => CupertinoTextScaler::Clamped { min: 0.9, max: 1.2 }.resolve(base),
@@ -176,6 +184,7 @@ fn compute_factor(mode: u32, base: f32) -> f32 {
     }
 }
 
+/// Returns the display name for a scaling `mode` index.
 fn mode_name(mode: u32) -> &'static str {
     match mode {
         1 => "Clamped { min: 0.9, max: 1.2 }",
@@ -184,6 +193,7 @@ fn mode_name(mode: u32) -> &'static str {
     }
 }
 
+/// Formats the status line for `mode`, `base`, and the resolved `factor`.
 fn scale_status_text(mode: u32, base: f32, factor: f32) -> String {
     format!(
         "Base: {base:.2}x · CupertinoTextScaler::{} · Resolved factor: {factor:.2}x · theme.text_scale",
@@ -191,6 +201,7 @@ fn scale_status_text(mode: u32, base: f32, factor: f32) -> String {
     )
 }
 
+/// Spawns one styled text specimen, optionally tracking it for rescaling.
 fn spawn_style_sample(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -251,6 +262,7 @@ fn spawn_style_sample(
     entity
 }
 
+/// Writes the resolved factor to `theme` and resizes every tracked specimen.
 fn apply_scale(
     mode: u32,
     base: f32,
@@ -268,6 +280,7 @@ fn apply_scale(
     }
 }
 
+/// Stores the slider value as the base scale and reapplies scaling.
 fn on_scale_slider_changed(
     changed: On<CupertinoSliderChanged>,
     mut theme: ResMut<CupertinoThemeData>,
@@ -281,6 +294,7 @@ fn on_scale_slider_changed(
     }
 }
 
+/// Stores the selected mode and reapplies scaling at the current base.
 fn on_scale_mode_changed(
     changed: On<CupertinoSegmentedChanged>,
     mut theme: ResMut<CupertinoThemeData>,

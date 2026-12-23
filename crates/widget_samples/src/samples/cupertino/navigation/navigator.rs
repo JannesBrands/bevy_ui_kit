@@ -19,6 +19,7 @@ use super::common::{
     spawn_status_panel, spawn_text_raw, spawn_text_weighted,
 };
 
+/// Which home-page button opened a route, so `on_open_page` can dispatch it.
 #[derive(Clone, Copy)]
 enum NavigatorOpenKind {
     Details,
@@ -26,9 +27,11 @@ enum NavigatorOpenKind {
     About,
 }
 
+/// Marks a home-page button with the `NavigatorOpenKind` it should open.
 #[derive(Component)]
 struct NavigatorOpenButton(NavigatorOpenKind);
 
+/// Action a button inside a pushed page should perform on the route stack.
 #[derive(Clone, Copy)]
 enum NavigatorPageAction {
     PushSummary,
@@ -37,9 +40,11 @@ enum NavigatorPageAction {
     PopUntilRoot,
 }
 
+/// Marks an in-page button with the `NavigatorPageAction` it should run.
 #[derive(Component)]
 struct NavigatorPageActionButton(NavigatorPageAction);
 
+/// Operation requested by a button in the stack-controls card below the stage.
 #[derive(Clone, Copy)]
 enum NavigatorControl {
     PushDetails,
@@ -51,9 +56,11 @@ enum NavigatorControl {
     Snapshot,
 }
 
+/// Marks a stack-controls button with the `NavigatorControl` it should run.
 #[derive(Component)]
 struct NavigatorControlButton(NavigatorControl);
 
+/// Builds the three-page navigator demo with its live stack controls and status log.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -166,6 +173,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Formats the status headline as stack depth plus the route names, or `(empty)`.
 fn format_headline(state: Option<&CupertinoNavigatorState>) -> String {
     let depth = state.map_or(0, CupertinoNavigatorState::depth);
     let routes = state.map_or_else(Vec::new, |state| {
@@ -183,6 +191,7 @@ fn format_headline(state: Option<&CupertinoNavigatorState>) -> String {
     format!("Stack depth: {depth} · routes: {rendered}")
 }
 
+/// Spawns a small tinted `CupertinoButton` directly under `parent`, bypassing `SampleContext`.
 fn raw_small_button(
     commands: &mut Commands,
     parent: Entity,
@@ -194,6 +203,7 @@ fn raw_small_button(
         .spawn(commands, parent, theme)
 }
 
+/// Spawns a page scaffold with a titled bar and returns the scaffold and its content node.
 fn spawn_titled_page(
     commands: &mut Commands,
     theme: &CupertinoThemeData,
@@ -222,6 +232,7 @@ fn spawn_titled_page(
     (scaffold, content)
 }
 
+/// Builds the `details` page content, including buttons to push, replace, or pop.
 fn spawn_details_page(
     commands: &mut Commands,
     theme: &CupertinoThemeData,
@@ -272,6 +283,7 @@ fn spawn_details_page(
     scaffold
 }
 
+/// Builds the `summary` page content, including buttons to pop or unwind to the root.
 fn spawn_summary_page(
     commands: &mut Commands,
     theme: &CupertinoThemeData,
@@ -320,6 +332,7 @@ fn spawn_summary_page(
     scaffold
 }
 
+/// Pushes a newly built `details` page route onto `navigator`.
 fn push_details(commands: &mut Commands, theme: &CupertinoThemeData, navigator: Entity) {
     let scaffold = spawn_details_page(commands, theme, navigator);
     let route = CupertinoPageRoute::new()
@@ -330,6 +343,7 @@ fn push_details(commands: &mut Commands, theme: &CupertinoThemeData, navigator: 
     let _ = push_cupertino_page_route(commands, navigator, route, theme);
 }
 
+/// Pushes a newly built `summary` page route onto `navigator`.
 fn push_summary(commands: &mut Commands, theme: &CupertinoThemeData, navigator: Entity) {
     let scaffold = spawn_summary_page(commands, theme, navigator);
     let route = CupertinoPageRoute::new()
@@ -340,6 +354,7 @@ fn push_summary(commands: &mut Commands, theme: &CupertinoThemeData, navigator: 
     let _ = push_cupertino_page_route(commands, navigator, route, theme);
 }
 
+/// Replaces the top route on `navigator` with a newly built `summary` page.
 fn replace_with_summary(commands: &mut Commands, theme: &CupertinoThemeData, navigator: Entity) {
     let scaffold = spawn_summary_page(commands, theme, navigator);
     let route = CupertinoPageRoute::new()
@@ -350,6 +365,7 @@ fn replace_with_summary(commands: &mut Commands, theme: &CupertinoThemeData, nav
     let _ = push_replacement_cupertino_page_route(commands, navigator, route, theme);
 }
 
+/// Handles a home-page button activation by pushing the matching page or named route.
 fn on_open_page(
     activated: On<CupertinoActivated>,
     buttons: Query<&NavigatorOpenButton>,
@@ -380,6 +396,7 @@ fn on_open_page(
     }
 }
 
+/// Handles an in-page button activation in the nearest navigator's route stack.
 fn on_page_action(
     activated: On<CupertinoActivated>,
     buttons: Query<&NavigatorPageActionButton>,
@@ -409,6 +426,7 @@ fn on_page_action(
     }
 }
 
+/// Runs the selected stack-control operation and records the outcome in the status panel.
 fn on_control(
     activated: On<CupertinoActivated>,
     buttons: Query<&NavigatorControlButton>,
@@ -487,6 +505,7 @@ fn on_control(
     }
 }
 
+/// Records a `CupertinoRoutePushed` event, with route kind and stack depth, in the status panel.
 fn on_route_pushed(
     event: On<CupertinoRoutePushed>,
     states: Query<&CupertinoNavigatorState>,
@@ -505,6 +524,7 @@ fn on_route_pushed(
     }
 }
 
+/// Records a `CupertinoRoutePopped` event, with route kind and stack depth, in the status panel.
 fn on_route_popped(
     event: On<CupertinoRoutePopped>,
     states: Query<&CupertinoNavigatorState>,
@@ -523,6 +543,7 @@ fn on_route_popped(
     }
 }
 
+/// Records a `CupertinoRouteReplaced` event, with route kind and depth, in the status panel.
 fn on_route_replaced(
     event: On<CupertinoRouteReplaced>,
     states: Query<&CupertinoNavigatorState>,

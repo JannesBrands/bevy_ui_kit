@@ -4,6 +4,11 @@
 
 use super::*;
 
+/// Builds the snapshot JSON node for one entity.
+///
+/// Derives its key, text, accessibility flags, interaction state, bounds
+/// and colours from the snapshot queries, using `kind` for the widget
+/// family and `parent_index` for the snapshot parent.
 pub(super) fn build_node(
     entity: Entity,
     parent_index: Option<usize>,

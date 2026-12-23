@@ -25,15 +25,17 @@ use super::footprint::{common_button_extent, tap_target_material};
 use super::icon_button::IconButton;
 use super::types::{Md3IconAlignment, scaled_icon_gap_dp};
 
-/// Constrains one finite fixed-size axis by its minimum/maximum
-/// (`ButtonStyle.fixedSize` through `effectiveConstraints.constrain`,
-/// MD3-04): a non-finite minimum repairs to `0.0`, a missing or
-/// non-finite maximum is unbounded, and a finite maximum below the
-/// minimum lifts to the minimum — so the clamp range is always valid
-/// and finite-bounded above by construction. A `NaN` fixed value also
-/// repairs to the (repaired) minimum instead of panicking `clamp`.
-/// Shared by the spawn path (`common.rs`) and the live layout below so
-/// both resolve fixed sizes identically.
+/// Constrains one finite fixed-size axis by its minimum/maximum.
+///
+/// This mirrors `ButtonStyle.fixedSize` through
+/// `effectiveConstraints.constrain` (MD3-04): a non-finite minimum repairs
+/// to `0.0`, a missing or non-finite maximum is unbounded, and a finite
+/// maximum below the minimum lifts to the minimum — so the clamp range is
+/// always valid and finite-bounded above by construction.
+///
+/// A `NaN` fixed value also repairs to the (repaired) minimum instead of
+/// panicking `clamp`. Shared by the spawn path (`common.rs`) and the live
+/// layout below so both resolve fixed sizes identically.
 pub(crate) const fn constrained_fixed_extent(fixed: f32, min: f32, max: Option<f32>) -> f32 {
     let safe_min = finite_or(min, 0.0);
     if fixed.is_nan() {
@@ -92,9 +94,11 @@ pub(crate) fn fixed_size_hints(fixed_size_dp: Option<[f32; 2]>) -> Option<Md3The
 /// Fills a common-button spec's unset size/alignment slots from its
 /// resolved style (WP-31/BTN-01; spec field > style > variant — the
 /// spec's default `Start` alignment counts as unset because the field
-/// has no `Option` form). Runs at spawn before the M2 `button_theme`
-/// layer, which stays the lowest fill; the runtime sync mirrors the
-/// same fill in [`common_live_layout`].
+/// has no `Option` form).
+///
+/// Runs at spawn before the M2 `button_theme` layer, which stays the
+/// lowest fill; the runtime sync mirrors the same fill in
+/// [`common_live_layout`].
 pub(crate) fn apply_style_geometry_fill(spec: &mut CommonButton) {
     if spec.minimum_width_dp.is_none() {
         spec.minimum_width_dp = spec.style.minimum_size_dp.map(|size| size[0]);

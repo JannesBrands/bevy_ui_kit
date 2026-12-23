@@ -5,8 +5,9 @@
 //! `measure_text_system` ambiguous in `UiSystems::Content`. A UI
 //! `Text` + `EditableText` node with `visible_lines`/`visible_width`
 //! set needs the editable custom measure to win, while an ordinary
-//! field (neither value set) needs the text measure to win. The
-//! foundation serialises the editable pass before text measurement
+//! field (neither value set) needs the text measure to win.
+//!
+//! The foundation serialises the editable pass before text measurement
 //! (so an ordinary field never loses its `ContentSize`), and this
 //! post-measure pass re-applies the custom measure for visible-size
 //! fields, mirroring Bevy's own height/width calculation.
@@ -71,6 +72,8 @@ const fn maybe_clamp(mut value: f32, min: Option<f32>, max: Option<f32>) -> f32 
     value
 }
 
+/// Converts a parley `FontFamilyName` into the `QueryFamily` a font
+/// collection query takes, borrowing the family name for the query.
 fn query_family<'a>(family: &'a FontFamilyName<'_>) -> QueryFamily<'a> {
     match family {
         FontFamilyName::Named(name) => QueryFamily::Named(name.as_ref()),

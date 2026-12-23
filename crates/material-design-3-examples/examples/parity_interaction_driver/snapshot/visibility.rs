@@ -38,7 +38,8 @@ pub(super) fn subtree_picking_hovered(
 }
 
 /// Effective visibility: hidden when the entity or any ancestor is
-/// `Visibility::Hidden` (`Inherited` defers upward).
+/// `Visibility::Hidden` (`Inherited` defers upward) or has `Display::None`
+/// (mounted but never painted).
 pub(super) fn effectively_visible(entity: Entity, queries: &SnapshotQueries) -> bool {
     let mut current = Some(entity);
     for _ in 0..MAX_ANCESTORS {

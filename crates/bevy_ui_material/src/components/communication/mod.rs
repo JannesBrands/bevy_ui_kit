@@ -31,9 +31,10 @@
 //! Like the containment and actions categories, these builders snapshot
 //! geometry and colours from the [`Md3Theme`] at spawn
 //! (`builder.spawn(commands, parent, theme)`); later theme changes do not
-//! relayout already-spawned surfaces. Runtime changes go through the
-//! state components the spawn installs (`Md3ProgressState`,
-//! `Md3TooltipState`, the snackbar entry/transition, …).
+//! relayout already-spawned surfaces.
+//!
+//! Runtime changes go through the state components the spawn installs
+//! (`Md3ProgressState`, `Md3TooltipState`, the snackbar entry/transition, …).
 
 pub mod avatar;
 pub mod banner;
@@ -245,8 +246,9 @@ impl Plugin for Md3CommunicationPlugin {
 /// Flutter creates the dismissal timer only once the entrance animation
 /// completes (`material/scaffold.dart:407-412`): when a spawned surface
 /// for the front entry exists and is still entering, this frame's delta
-/// is not fed to the timer (re-audit F12). Queue-only entries without a
-/// surface keep the plain timer behaviour.
+/// is not fed to the timer (re-audit F12).
+///
+/// Queue-only entries without a surface keep the plain timer behaviour.
 pub fn advance_snackbar_queue_system(
     mut commands: Commands,
     time: Option<Res<Time>>,
@@ -281,11 +283,12 @@ pub fn advance_snackbar_queue_system(
 /// Expires non-persistent standalone snackbars after their visible duration.
 ///
 /// The queue resource timer ([`advance_snackbar_queue_system`]) only
-/// covers entries pushed onto [`Md3SnackbarQueue`]; a surface spawned
+/// covers entries pushed onto [`Md3SnackbarQueue`]. A surface spawned
 /// directly through [`Md3Snackbar::spawn`] carries its own
 /// [`Md3SnackbarEntry`] but previously had no timer, so a close-only bar
-/// (`persist == false`, default 4 s) stayed forever (C07-2). This system
-/// mirrors the queue expiry for standalone surfaces only:
+/// (`persist == false`, default 4 s) stayed forever (C07-2).
+///
+/// This system mirrors the queue expiry for standalone surfaces only:
 ///
 /// * the timer starts once the entrance completed (`enter >= 1.0`), like
 ///   Flutter creating the dismissal timer on animation completion
@@ -296,16 +299,19 @@ pub fn advance_snackbar_queue_system(
 ///   never expire;
 /// * on expiry it triggers [`Md3Dismissed`] with
 ///   [`DismissReason::Programmatic`] on the entry's associated entity,
-///   falling back to the surface itself — for a plain standalone surface
-///   that reaches `on_snackbar_self_dismissed`, which starts the exit and
-///   arms the standalone teardown so the despawn system removes it once
-///   the exit completes.
+///   falling back to the surface itself;
+/// * a plain standalone surface that receives the dismissal reaches
+///   `on_snackbar_self_dismissed`, which starts the exit and arms the
+///   standalone teardown, so the despawn system removes it once the exit
+///   completes.
 ///
 /// Queued/messenger surfaces never carry the standalone marker (the
 /// messenger sync owns them, including their queue timer), so they are
-/// untouched and cannot double-expire. Surfaces already exiting are
-/// skipped: their exit was started by a dismissal (swipe, close, action,
-/// or expiry) and owns the teardown from there.
+/// untouched and cannot double-expire.
+///
+/// Surfaces already exiting are skipped: their exit was started by a
+/// dismissal (swipe, close, action, or expiry) and owns the teardown from
+/// there.
 pub fn advance_standalone_snackbar_timers_system(
     mut commands: Commands,
     time: Option<Res<Time>>,
@@ -368,14 +374,17 @@ pub fn advance_loading_indicators_system(
 /// A determinate indicator drives one fill from `0` to `value`. An
 /// indeterminate indicator owns two staggered bars whose head/tail endpoints
 /// follow Flutter's `_kIndeterminateLinearDuration = 1800 ms` curves
-/// (`progress_indicator.dart:187-208`). Reduced Motion freezes the state phase
-/// at its representative quarter cycle, so the same mapping paints a stable
-/// snapshot instead of spinning. Under an RTL theme the painted segment
-/// mirrors to the trailing(start) edge — the runtime counterpart of the
-/// spawn-time mirror — and the linear stop dot follows the direction,
-/// flush with the trailing edge. Gapped post-2023 indicators additionally
-/// repaint their track segment children (`linear_track_segment_insets`)
-/// from the same state.
+/// (`progress_indicator.dart:187-208`).
+///
+/// Reduced Motion freezes the state phase at its representative quarter
+/// cycle, so the same mapping paints a stable snapshot instead of spinning.
+///
+/// Under an RTL theme the painted segment mirrors to the trailing(start)
+/// edge — the runtime counterpart of the spawn-time mirror — and the linear
+/// stop dot follows the direction, flush with the trailing edge.
+///
+/// Gapped post-2023 indicators additionally repaint their track segment
+/// children (`linear_track_segment_insets`) from the same state.
 fn sync_progress_fill_nodes_system(
     theme: Option<Res<Md3Theme>>,
     mut fills: Query<
@@ -509,13 +518,17 @@ fn sync_progress_fill_nodes_system(
 /// Indeterminate rings keep the documented three-quarter border arc, which
 /// the `PostUpdate` indeterminate painter clears again before layout; their
 /// ticks are painted by that painter, not here.
-/// Determinate rings hide or reveal their [`Md3ProgressArcTick`] children so the
-/// painted sweep follows the real value instead of the old quarter-turn
+///
+/// Determinate rings hide or reveal their [`Md3ProgressArcTick`] children so
+/// the painted sweep follows the real value instead of the old quarter-turn
 /// approximation, and their [`Md3ProgressTrackTick`] children paint the
-/// inactive track past the value. The markers are internal to
+/// inactive track past the value.
+///
+/// The markers are internal to
 /// [`Md3ProgressIndicator::spawn`](indicators::Md3ProgressIndicator::spawn), so
-/// custom rings (such as the gallery's wavy dot rings) are untouched. The
-/// ring's accessibility role/range follows determinate↔indeterminate
+/// custom rings (such as the gallery's wavy dot rings) are untouched.
+///
+/// The ring's accessibility role/range follows determinate↔indeterminate
 /// transitions like the linear fill painter's.
 fn sync_progress_ring_nodes_system(
     mut commands: Commands,
@@ -722,13 +735,16 @@ fn advance_loading_orb_nodes_system(
 /// pickable children: Bevy's descendant-inclusive [`Hovered`] marker keeps
 /// the surface hovered while the pointer is over either the card or an
 /// action button (the blocking button leaves the surface's own
-/// [`PickingInteraction`] at `None`). A spawned [`Md3TooltipSurface`] also
-/// resolves the hover of its direct parent trigger, because plain tooltip
-/// surfaces are spawned hidden and `Pickable::IGNORE` and never receive
-/// picking themselves. The lookup deliberately stops at the owning trigger:
-/// walking further up to page/scroll ancestors made every tooltip treat a
-/// pointer anywhere in the page as hovering its trigger, showing a tooltip
-/// at rest and latching the other tooltips as displaced.
+/// [`PickingInteraction`] at `None`).
+///
+/// A spawned [`Md3TooltipSurface`] also resolves the hover of its direct
+/// parent trigger, because plain tooltip surfaces are spawned hidden and
+/// `Pickable::IGNORE` and never receive picking themselves.
+///
+/// The lookup deliberately stops at the owning trigger: walking further up to
+/// page/scroll ancestors made every tooltip treat a pointer anywhere in the
+/// page as hovering its trigger, showing a tooltip at rest and latching the
+/// other tooltips as displaced.
 fn tooltip_hover_flags(
     entity: Entity,
     is_spawned_surface: bool,
@@ -770,27 +786,35 @@ fn tooltip_hover_flags(
 /// Drives [`Md3TooltipState`] from the ECS picking interaction.
 ///
 /// Mirrors Flutter's `RawTooltip` input handling
-/// (`widgets/raw_tooltip.dart:768-812`): a hovered target accumulates the hover
-/// delay, a press accumulates the 500 ms long-press delay
+/// (`widgets/raw_tooltip.dart:768-812`): a hovered target accumulates the
+/// hover delay, a press accumulates the 500 ms long-press delay
 /// (`gestures/constants.dart:29`), and leaving the target hides the tooltip.
-/// Hover and press flags are resolved per frame (see
-/// `tooltip_hover_flags`) rather than gated on `PickingInteraction` change
-/// detection on the state entity itself: a state whose component is only
-/// inserted by picking after spawn, or whose hover is published on the
-/// trigger parent / through `Md3InteractionState`, must not miss its enter
-/// edge and stay hidden forever. Hover edges only: re-beginning hover on
-/// every frame (e.g. Pressed -> Hovered on release) would clear the
-/// tap-to-dismiss latch and instantly re-show the tooltip while the pointer
-/// is still over the target. Flutter keeps the dismissal until the pointer
-/// actually leaves, and only one tooltip is visible at a time: a tooltip
-/// that shows dismisses the others (latched until their pointer leaves),
-/// and moving straight from one tooltip to the next bypasses the hover
-/// delay (`raw_tooltip.dart:790-798`). Timers are not animations; only the
-/// enter and exit fade snaps to its end state under Reduced Motion. A touch
-/// release keeps a shown tooltip visible for its `show_duration_secs`
-/// (`touchDelay`) before the exit fade, and a hovered tooltip never
-/// auto-hides; when the press-release and hover-leave edges land on the same
-/// frame the release owns the hide so the touch hold can start.
+///
+/// Hover and press flags are resolved per frame (see `tooltip_hover_flags`)
+/// rather than gated on `PickingInteraction` change detection on the state
+/// entity itself: a state whose component is only inserted by picking after
+/// spawn, or whose hover is published on the trigger parent / through
+/// `Md3InteractionState`, must not miss its enter edge and stay hidden
+/// forever.
+///
+/// Hover edges only: re-beginning hover on every frame (e.g. Pressed ->
+/// Hovered on release) would clear the tap-to-dismiss latch and instantly
+/// re-show the tooltip while the pointer is still over the target. Flutter
+/// keeps the dismissal until the pointer actually leaves.
+///
+/// Only one tooltip is visible at a time: a tooltip that shows dismisses the
+/// others (latched until their pointer leaves), and moving straight from one
+/// tooltip to the next bypasses the hover delay
+/// (`raw_tooltip.dart:790-798`).
+///
+/// Timers are not animations; only the enter and exit fade snaps to its end
+/// state under Reduced Motion.
+///
+/// A touch release keeps a shown tooltip visible for its
+/// `show_duration_secs` (`touchDelay`) before the exit fade, and a hovered
+/// tooltip never auto-hides; when the press-release and hover-leave edges
+/// land on the same frame the release owns the hide so the touch hold can
+/// start.
 fn drive_tooltip_visibility_system(
     mut commands: Commands,
     time: Option<Res<Time>>,
@@ -953,11 +977,13 @@ fn drive_tooltip_visibility_system(
     previously_pressed.retain(|entity, _| seen.contains(entity));
 }
 
-/// Keeps one surface's [`OverlayFlipToFit`] marker in step with its
-/// tooltip state: inserts it (with the effective margin) when flipping is
-/// on, rewrites its margin when [`Md3TooltipState::margin_dp`] changes,
-/// and removes it when flipping is off. Extracted from
-/// `sync_tooltip_nodes_system` to keep that system within the line limit.
+/// Keeps one surface's [`OverlayFlipToFit`] marker in step with its tooltip
+/// state.
+///
+/// Inserts it (with the effective margin) when flipping is on, rewrites its
+/// margin when [`Md3TooltipState::margin_dp`] changes, and removes it when
+/// flipping is off. Extracted from `sync_tooltip_nodes_system` to keep that
+/// system within the line limit.
 #[allow(
     clippy::too_many_arguments,
     reason = "system-shaped helper mirroring the sync system's own parameters"
@@ -998,11 +1024,14 @@ fn sync_tooltip_flip_marker(
 ///
 /// Plain bubbles are additionally repainted with Flutter's default decoration
 /// colour ([`Md3TooltipState::plain_background_color`], grey 700 / white at
-/// `0.9` alpha): the paint is written onto the bubble's background *and* its
+/// `0.9` alpha).
+///
+/// The paint is written onto the bubble's background *and* its
 /// opacity-propagation base colour every frame the brightness requires, so
 /// the translucent colour survives both theme sync (which would otherwise
 /// restore the opaque `inverseSurface` token the action bubbles bind) and
 /// `UiOpacity` propagation (which derives the painted alpha from the base).
+///
 /// An explicit `background_color_override` replaces the default paint on
 /// either variant. Rich surfaces without an override keep their
 /// `SurfaceContainer` binding untouched.

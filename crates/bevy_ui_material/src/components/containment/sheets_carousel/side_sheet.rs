@@ -457,7 +457,15 @@ impl Default for Md3SideSheet {
     }
 }
 
-/// Spawns a side sheet surface.
+/// Spawns a side sheet surface docked at `side` and returns its entity.
+///
+/// The surface is a full-height `Row`: the content column plus, when
+/// `drag_handle` is set, a 48 dp handle strip carrying the vertical pill.
+/// In fraction sizing the width is `width_dp` scaled by the sizing fraction;
+/// content sizing fits the content instead. The shape rounds only the
+/// interior edge, and the clip behaviour defaults to `HardEdge` (the
+/// historical side-sheet default). Modal sheets are in-flow children of the
+/// route wrapper; standard sheets are absolutely positioned.
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive side-sheet surface spawn: shape, dock insets, unit-size rounding, safe-area, handle and spec/node assembly in one step"

@@ -19,18 +19,18 @@
 //!   `margin.top` with `baseline - childBaselineDistance`
 //!   (recorded ownership: a host margin is adopted as the base
 //!   and restored on release; a non-pixel margin is left alone).
-//!   The alphabetic baseline distance is extracted from the first
-//!   shaped text line in the child's subtree
-//!   ([`bevy::text::TextLayoutInfo`] glyph origins — the WP-13
-//!   spike outcome: the parley glyph origin is the baseline
-//!   point, recovered exactly from
-//!   `position - rect/2 - atlas offset`); without shaped text the
-//!   distance falls back to the child's height, exactly like
-//!   Flutter's `?? childSize.height`
-//!   (`rendering/shifted_box.dart:1578`). The ideographic kind
-//!   maps to the same alphabetic extraction (the documented Bevy
-//!   boundary, mirroring the flex `TextBaseline::Ideographic`
-//!   note in `flex.rs`).
+//!   - The alphabetic baseline distance is extracted from the first
+//!     shaped text line in the child's subtree
+//!     ([`bevy::text::TextLayoutInfo`] glyph origins — the WP-13
+//!     spike outcome: the parley glyph origin is the baseline
+//!     point, recovered exactly from
+//!     `position - rect/2 - atlas offset`).
+//!   - Without shaped text the distance falls back to the child's
+//!     height, exactly like Flutter's `?? childSize.height`
+//!     (`rendering/shifted_box.dart:1578`).
+//!   - The ideographic kind maps to the same alphabetic extraction
+//!     (the documented Bevy boundary, mirroring the flex
+//!     `TextBaseline::Ideographic` note in `flex.rs`).
 //! - The flex baseline pass (`runtime_flex`) stamps participating
 //!   items' margin-top so all text baselines share the deepest
 //!   baseline distance (Flutter's `RenderFlex` baseline
@@ -41,10 +41,12 @@
 //! Both baseline passes are runtime writes in `PostLayout`: the stamped
 //! margins and the derived box sizes take effect in the next Taffy layout
 //! pass, so a text shape/resize trails by one layout pass (the documented
-//! LAYOUT-05 one-pass lag). Hosts that need a baseline-correct first frame
-//! should spawn explicit extents and pre-shaped text rather than relying
-//! on the measured baseline distance in frame zero; see the `layout`
-//! module's "One-pass runtime timing (LAYOUT-05)" section.
+//! LAYOUT-05 one-pass lag).
+//!
+//! Hosts that need a baseline-correct first frame should spawn explicit
+//! extents and pre-shaped text rather than relying on the measured baseline
+//! distance in frame zero; see the `layout` module's "One-pass runtime timing
+//! (LAYOUT-05)" section.
 //!
 //! See the `intrinsic` module for the companion intrinsic-sizing
 //! widgets.
@@ -71,7 +73,9 @@ use std::ops::DerefMut;
 /// the child shifts by `baseline − childBaselineDistance`
 /// (`rendering/shifted_box.dart:1580`: `top = baseline −
 /// childBaseline`, negative when the requested baseline sits above
-/// the child's own). Non-finite inputs read as `0.0`.
+/// the child's own).
+///
+/// Non-finite inputs read as `0.0`.
 #[must_use]
 pub(super) const fn baseline_top_offset(baseline: f32, child_baseline_distance: f32) -> f32 {
     let baseline = positive_or(baseline, 0.0);
@@ -94,13 +98,13 @@ pub(super) const fn baseline_box_height(top: f32, child_height: f32) -> f32 {
 
 /// Live [`Baseline`] state of a [`Baseline`] root.
 ///
-/// Spawned by [`Baseline`] and consumed by
-/// [`sync_baseline_system`]. `baseline`/`baseline_type` are public
-/// so hosts can retune an existing box (the next pass re-stamps the
-/// child margin); the margin records are crate bookkeeping (the
-/// adopted host base margin-top and the total margin-top last
-/// written) — hosts must not edit them. Adding fields here is a
-/// breaking change for external struct literals.
+/// Spawned by [`Baseline`] and consumed by [`sync_baseline_system`].
+/// `baseline`/`baseline_type` are public so hosts can retune an existing box
+/// (the next pass re-stamps the child margin); the margin records are crate
+/// bookkeeping (the adopted host base margin-top and the total margin-top
+/// last written) — hosts must not edit them.
+///
+/// Adding fields here is a breaking change for external struct literals.
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
 #[allow(
     clippy::struct_field_names,
@@ -238,6 +242,8 @@ pub fn text_layout_first_baseline_px(layout: &TextLayoutInfo) -> Option<f32> {
     first_line_baseline(layout)
 }
 
+/// Baseline of the first shaped line in `layout`, or `None` when nothing has
+/// shaped yet.
 fn first_line_baseline(layout: &TextLayoutInfo) -> Option<f32> {
     let mut earliest: Option<&bevy::text::PositionedGlyph> = None;
     for glyph in &layout.glyphs {
@@ -356,15 +362,16 @@ pub(super) fn subtree_ignores_baseline(
 /// (height `top + childHeight`, clamped into the incoming
 /// constraints by the parent's own layout).
 ///
-/// Implementation ([`sync_baseline_system`]): the shift is a
-/// recorded `margin.top` stamp on the child root, re-derived every
-/// `PostLayout` pass from the child's measured baseline distance
-/// (first shaped text line in the subtree; see the module docs
-/// for the extraction and the ideographic boundary). A host
-/// margin on the child becomes the stamp base and is preserved;
-/// a percentage margin is left alone (the stamp cannot re-derive
-/// it) and the child then stays unshifted. An absolutely
-/// positioned child keeps its insets and is not shifted.
+/// Implementation ([`sync_baseline_system`]): the shift is a recorded
+/// `margin.top` stamp on the child root, re-derived every `PostLayout` pass
+/// from the child's measured baseline distance (first shaped text line in the
+/// subtree; see the module docs for the extraction and the ideographic
+/// boundary).
+///
+/// A host margin on the child becomes the stamp base and is preserved; a
+/// percentage margin is left alone (the stamp cannot re-derive it) and the
+/// child then stays unshifted. An absolutely positioned child keeps its insets
+/// and is not shifted.
 ///
 /// The box is a single-child widget like Flutter's: only the
 /// first child root is shifted.
@@ -525,16 +532,16 @@ impl IntoUiElement for IgnoreBaseline {
     }
 }
 
-/// Applies the margin-top shift of every [`BaselineNode`] box:
+/// Applies the margin-top shift of every [`BaselineNode`] box.
 ///
-/// the child's baseline (or its bottom, without shaped text) is
-/// placed `baseline` pixels below the box top by stamping the
-/// child root's `margin.top` (`rendering/shifted_box.dart:1580`).
+/// The child's baseline (or its bottom, without shaped text) is placed
+/// `baseline` pixels below the box top by stamping the child root's
+/// `margin.top` (`rendering/shifted_box.dart:1580`).
+///
 /// Runs in `UiSystems::PostLayout` after
-/// [`sync_intrinsic_system`](super::sync_intrinsic_system)
-/// (registered by
-/// [`UiFoundationPlugin`](crate::UiFoundationPlugin)); the stamp
-/// lands in the next layout pass.
+/// [`sync_intrinsic_system`](super::sync_intrinsic_system) (registered by
+/// [`UiFoundationPlugin`](crate::UiFoundationPlugin)); the stamp lands in the
+/// next layout pass.
 pub fn sync_baseline_system(
     mut baselines: Query<(Entity, &mut BaselineNode, Option<&Children>)>,
     children: Query<&Children>,

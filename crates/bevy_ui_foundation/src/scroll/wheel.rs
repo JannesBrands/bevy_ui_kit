@@ -41,74 +41,93 @@ use std::cmp::Reverse;
 /// Containers are visited innermost-first and the delta is distributed
 /// along the chain (found-scroll-sliver WP-5, S-07 simplified from
 /// Flutter's `NestedScrollView` coordinator,
-/// `widgets/nested_scroll_view.dart:981-1022`): each view registers only
-/// for the part it can actually consume — `shouldAcceptUserOffset`
-/// (including fits-content views, Flutter's
-/// `ScrollableState._receivedPointerSignal` gate,
-/// `widgets/scrollable.dart:955-965`) decides registration, the clamped
-/// target moving (or bouncing rubber-band consumption on its scroll
-/// axes) decides the stop condition, and the unconsumed remainder is
-/// forwarded to the next candidate in the same event. Components along
-/// axes a view does not scroll on are untouched by
+/// `widgets/nested_scroll_view.dart:981-1022`). Each view registers only
+/// for the part it can actually consume:
+///
+/// - `shouldAcceptUserOffset` (including fits-content views, Flutter's
+///   `ScrollableState._receivedPointerSignal` gate,
+///   `widgets/scrollable.dart:955-965`) decides registration.
+/// - The clamped target moving (or bouncing rubber-band consumption on
+///   its scroll axes) decides the stop condition.
+/// - The unconsumed remainder is forwarded to the next candidate in the
+///   same event.
+///
+/// Components along axes a view does not scroll on are untouched by
 /// [`ScrollViewState::scroll_by`]'s axis mask and likewise pass on.
 /// (Pre-WP-5 this system trapped the whole same-axis remainder at the
 /// innermost view, mirroring the `PointerSignalResolver`'s single
 /// registered handler; the nested handoff replaces that trap.)
-/// When the innermost eligible view is a
-/// [`NestedScrollCoordinator`] inner instead (WP-10/SCROLL-07), the
-/// whole event distributes through the coordinator table
-/// ([`super::nested::distribute`]) and this legacy chain is skipped.
+///
+/// When the innermost eligible view is a [`NestedScrollCoordinator`]
+/// inner instead (WP-10/SCROLL-07), the whole event distributes through
+/// the coordinator table ([`super::nested::distribute`]) and this legacy
+/// chain is skipped.
 ///
 /// A hovered view whose physics disallows user scrolling
 /// ([`super::physics::ScrollPhysics::NeverScrollable`], Flutter's
-/// `NeverScrollableScrollPhysics` with `allowUserScrolling == false`) does
-/// not register in Flutter's `_receivedPointerSignal` either
-/// (`shouldAcceptUserOffset` is false), so the event propagates to the next
-/// ancestor that allows scrolling; this system likewise skips it instead
-/// of trapping the event.
+/// `NeverScrollableScrollPhysics` with `allowUserScrolling == false`)
+/// does not register in Flutter's `_receivedPointerSignal` either
+/// (`shouldAcceptUserOffset` is false), so the event propagates to the
+/// next ancestor that allows scrolling; this system likewise skips it
+/// instead of trapping the event.
 ///
 /// The system is headless-safe: when no [`MouseWheel`] message resource
-/// exists (for example in a test app without the input plugin) the optional reader is absent and
-/// the system returns without touching the world. States without a [`RelativeCursorPosition`], or
-/// whose cursor position has not been measured yet, scroll unconditionally; measured states are
-/// gated on pointer hover.
+/// exists (for example in a test app without the input plugin) the
+/// optional reader is absent and the system returns without touching the
+/// world. States without a [`RelativeCursorPosition`], or whose cursor
+/// position has not been measured yet, scroll unconditionally; measured
+/// states are gated on pointer hover.
 ///
-/// [`MouseScrollUnit::Line`] notches move `53 px` (Flutter's Linux embedder
-/// `kScrollOffsetMultiplier`, see `WHEEL_LINE_HEIGHT_PX`). Phase-less
-/// [`MouseScrollUnit::Pixel`] deltas are physical pixels and convert to logical pixels
-/// at `1 / scale_factor` of the event's window (`1.0` when the window is missing, e.g.
-/// headless). Phased trackpad-pan pixel deltas instead scale by
-/// `(53.0 / 10.0) / scale_factor` — winit already multiplied the raw Wayland axis value
-/// by the scale factor, and Flutter's GTK embedder computes
-/// `(wl / 10.0) * 53.0 * scale / dpr`, so the raw winit delta must be rescaled by
-/// `5.3 / scale_factor` to land on the same logical pixels (see
-/// `WAYLAND_AXIS_DIVISOR`). Holding Shift flips the
-/// wheel axes for mouse input, exactly like Flutter's
-/// `ScrollBehavior.pointerAxisModifiers` (`shiftLeft`/`shiftRight` by
-/// default): a vertical view then consumes the event's horizontal component
-/// (`ScrollableState._pointerSignalEventDelta`,
-/// `widgets/scrollable.dart:934-952`). Like Flutter's `pointerScroll`, the
-/// delta is applied directly and exactly: it never seeds
-/// [`ScrollViewState::scroll_velocity`], so a notch moves the view by
-/// precisely the consumed distance and stops there (any running drag-fling
-/// momentum is cancelled, as a new scroll activity replaces the old one).
+/// # Delta scaling
+///
+/// [`MouseScrollUnit::Line`] notches move `53 px` (Flutter's Linux
+/// embedder `kScrollOffsetMultiplier`, see `WHEEL_LINE_HEIGHT_PX`).
+///
+/// Phase-less [`MouseScrollUnit::Pixel`] deltas are physical pixels and
+/// convert to logical pixels at `1 / scale_factor` of the event's window
+/// (`1.0` when the window is missing, e.g. headless).
+///
+/// Phased trackpad-pan pixel deltas instead scale by
+/// `(53.0 / 10.0) / scale_factor` — winit already multiplied the raw
+/// Wayland axis value by the scale factor, and Flutter's GTK embedder
+/// computes `(wl / 10.0) * 53.0 * scale / dpr`, so the raw winit delta
+/// must be rescaled by `5.3 / scale_factor` to land on the same logical
+/// pixels (see `WAYLAND_AXIS_DIVISOR`).
+///
+/// Holding Shift flips the wheel axes for mouse input, exactly like
+/// Flutter's `ScrollBehavior.pointerAxisModifiers` (`shiftLeft`/`shiftRight`
+/// by default): a vertical view then consumes the event's horizontal
+/// component (`ScrollableState._pointerSignalEventDelta`,
+/// `widgets/scrollable.dart:934-952`).
+///
+/// Like Flutter's `pointerScroll`, the delta is applied directly and
+/// exactly: it never seeds [`ScrollViewState::scroll_velocity`], so a
+/// notch moves the view by precisely the consumed distance and stops
+/// there (any running drag-fling momentum is cancelled, as a new scroll
+/// activity replaces the old one).
+///
+/// # Trackpad pans
 ///
 /// Trackpad two-finger pans are the one wheel-shaped exception. On
-/// Wayland/libinput, winit reports a smooth pan as pixel wheel events with
-/// `TouchPhase::Started` → `Moved` → `Ended` phases (the `Ended` arrives
-/// with the compositor's axis-stop notification when the fingers lift), and
-/// Flutter treats that stream as a pan gesture: deltas apply while the
-/// fingers move, and the release velocity seeds a ballistic fling that
-/// coasts on after the last event. This system mirrors that: a phased pixel
-/// event (`Started`/`Ended`/`Canceled`, or `Moved` while the target view's
+/// Wayland/libinput, winit reports a smooth pan as pixel wheel events
+/// with `TouchPhase::Started` → `Moved` → `Ended` phases (the `Ended`
+/// arrives with the compositor's axis-stop notification when the fingers
+/// lift), and Flutter treats that stream as a pan gesture: deltas apply
+/// while the fingers move, and the release velocity seeds a ballistic
+/// fling that coasts on after the last event.
+///
+/// This system mirrors that: a phased pixel event
+/// (`Started`/`Ended`/`Canceled`, or `Moved` while the target view's
 /// [`ScrollPanTracker`] is already active) feeds that tracker with the
 /// `5.3 / scale_factor` logical delta, applies through `applyUserOffset`
 /// semantics, and on `Ended` seeds [`ScrollViewState::scroll_velocity`]
 /// through the drag fling gates (never under reduced motion, which stops
 /// dead). `Canceled` ends the pan with zero velocity, like Flutter's
-/// `goBallistic(0)`. Pixel events with only `Moved` and no active pan
-/// (high-resolution mouse wheels; X11, where winit never emits pan phases)
-/// stay on the instant `pointerScroll` path above and never coast.
+/// `goBallistic(0)`.
+///
+/// Pixel events with only `Moved` and no active pan (high-resolution
+/// mouse wheels; X11, where winit never emits pan phases) stay on the
+/// instant `pointerScroll` path above and never coast.
 #[allow(
     clippy::too_many_lines,
     reason = "one cohesive wheel/pan event drain: pan phases, scaling, and the instant pointerScroll path share per-event state"
@@ -545,11 +564,13 @@ fn wheel_delta_for_pair(pair: (AxisDirection, AxisDirection), delta: Vec2) -> Ve
 }
 
 /// Applies one pan-step `delta` (already in `source_direction`'s
-/// offset space) to `target` and returns the leftover. Continuous pan
-/// steps stay owned by `target` (the caller ignores the leftover for
-/// legacy views), while a [`NestedScrollCoordinator`] inner (WP-10)
-/// distributes the whole step through the coordinator table
-/// ([`distribute`], applied through `apply_user_offset` like a drag).
+/// offset space) to `target` and returns the leftover.
+///
+/// Continuous pan steps stay owned by `target` (the caller ignores the
+/// leftover for legacy views). A [`NestedScrollCoordinator`] inner
+/// (WP-10) instead distributes the whole step through the coordinator
+/// table ([`distribute`], applied through `apply_user_offset` like a
+/// drag).
 #[allow(
     clippy::too_many_arguments,
     reason = "the wheel system's own query set, forwarded whole to the handoff"
@@ -605,12 +626,14 @@ fn apply_pan_delta(
     }
 }
 
-/// Seeds the ballistic coast at the end of a trackpad pan from the tracked
-/// cumulative pan deltas, through the same per-axis fling gates as a drag
-/// release (minimum/maximum fling velocity and travelled distance). The pan
-/// delta is already in scroll-offset sign convention (wheel-down moves the
-/// offset forward), so the tracked velocity seeds directly. Reduced motion
-/// never seeds: the view stops with the fingers.
+/// Seeds the ballistic coast at the end of a trackpad pan from the
+/// tracked cumulative pan deltas, through the same per-axis fling gates
+/// as a drag release (minimum/maximum fling velocity and travelled
+/// distance).
+///
+/// The pan delta is already in scroll-offset sign convention (wheel-down
+/// moves the offset forward), so the tracked velocity seeds directly.
+/// Reduced motion never seeds: the view stops with the fingers.
 fn seed_pan_fling(
     state: &mut ScrollViewState,
     tracker: &mut ScrollPanTracker,

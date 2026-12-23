@@ -16,19 +16,22 @@ use bevy_ui_foundation::{
 impl Md3TextFieldState {
     /// Sets or clears the `IME` preedit string without touching the value.
     ///
-    /// An empty string clears the composition. The pub field is the
-    /// mirror of the backing core's composing state (found-text-input
-    /// WP-5/T17): setting a preedit also records a collapsed composing
-    /// range at the caret on the core, so `core.composing_range()`
-    /// consumers and the `IME` drains agree on whether a composition
-    /// is in progress. The preedit text itself stays outside the
-    /// committed value until [`Self::commit_ime`], matching Bevy's
-    /// native `EditableText` (whose preedit is likewise excluded from
-    /// its value); the foundation core materialises it only for
-    /// `FormFieldState`. An enforced field caps the preedit at the
-    /// remaining budget; `EnforcementNone` /
-    /// `TruncateAfterCompositionEnds` fields let it exceed the limit
-    /// while composing (md-inputs WP-5/T10).
+    /// An empty string clears the composition.
+    ///
+    /// The pub field is the mirror of the backing core's composing
+    /// state (found-text-input WP-5/T17): setting a preedit also
+    /// records a collapsed composing range at the caret on the core,
+    /// so `core.composing_range()` consumers and the `IME` drains agree
+    /// on whether a composition is in progress.
+    ///
+    /// The preedit text itself stays outside the committed value until
+    /// [`Self::commit_ime`], matching Bevy's native `EditableText`
+    /// (whose preedit is likewise excluded from its value); the
+    /// foundation core materialises it only for `FormFieldState`.
+    ///
+    /// An enforced field caps the preedit at the remaining budget;
+    /// `EnforcementNone` / `TruncateAfterCompositionEnds` fields let it
+    /// exceed the limit while composing (md-inputs WP-5/T10).
     pub fn set_ime_preedit(&mut self, text: impl Into<String>) {
         let text = text.into();
         // md-inputs WP-5/T10: only an enforced field caps a live
@@ -58,13 +61,14 @@ impl Md3TextFieldState {
     }
 
     /// Applies one `Ime::Preedit` update (found-text-input WP-5/T17):
-    /// `text` becomes the composing string at the caret. `_cursor` is
-    /// Bevy's preedit cursor `(anchor, focus)` byte offsets inside
-    /// `text`; the wrapper caret stays at the insertion point while
-    /// composing (the preedit is outside the value, so a caret inside
-    /// it has no pub-field coordinate — visual placement inside the
-    /// composition belongs to the glyph caret paint), and the commit
-    /// rests the caret after the committed text.
+    /// `text` becomes the composing string at the caret.
+    ///
+    /// `_cursor` is Bevy's preedit cursor `(anchor, focus)` byte offsets
+    /// inside `text`; the wrapper caret stays at the insertion point
+    /// while composing (the preedit is outside the value, so a caret
+    /// inside it has no pub-field coordinate — visual placement inside
+    /// the composition belongs to the glyph caret paint), and the
+    /// commit rests the caret after the committed text.
     pub fn apply_ime_preedit(&mut self, text: &str, _cursor: Option<(usize, usize)>) {
         self.set_ime_preedit(text);
     }

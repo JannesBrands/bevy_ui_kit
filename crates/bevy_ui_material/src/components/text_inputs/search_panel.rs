@@ -2,26 +2,30 @@
 //! divider, and the suggestion/result panel subtree.
 //!
 //! Split out of `search_bar.rs` (the builder + bar shell) to keep both
-//! files under the line limit; `search_bar` re-exports these spawns so
-//! the animation sync keeps importing them from there. The panel
-//! mirrors Flutter's `SearchView` route (`search_anchor.dart`): a
-//! `minWidth 360` / `minHeight 240` view (square and unpadded when
+//! files under the line limit; `search_bar` re-exports these spawns so the
+//! animation sync keeps importing them from there.
+//!
+//! The panel mirrors Flutter's `SearchView` route (`search_anchor.dart`):
+//! a `minWidth 360` / `minHeight 240` view (square and unpadded when
 //! full-screen, radius `28`/`8` floating), a `1 dp` divider under the
 //! header bar, then the suggestion/result slots.
 //!
-//! Since WP-26-9/MAT-20 the panel is an *overlay*, like Flutter's
-//! route. WP-28-1/F-19-Rest completes the route's modal barrier, and
+//! Since WP-26-9/MAT-20 the panel is an *overlay*, like Flutter's route.
+//! WP-28-1/F-19-Rest completes the route's modal barrier, and
 //! WP-29-1/F-47/F-48 mounts that transparent `OverlayPortal` scrim
-//! ([`Md3SearchViewBarrier`]) at the viewport/route root (outside the
-//! search root's padding, offset, scroll, and overflow-clip ancestors)
-//! instead of parent-relative under the search root. An outside tap
-//! absorbs the hit and dismisses the view exactly once
-//! (`_SearchViewRoute` is a `PopupRoute` with `barrierDismissible: true`,
-//! `barrierColor: transparent`, `search_anchor.dart:587,662,665`), while
-//! the panel is a direct child of the search root with an absolutely
-//! positioned anchored portal (below-start with the root's 8 dp row gap).
-//! The barrier stays open during the 600 ms pop transition and is
-//! despawned by `animate_search_view_system` at its end.
+//! ([`Md3SearchViewBarrier`]) at the viewport/route root instead of
+//! parent-relative under the search root.
+//!
+//! That root sits outside the search root's padding, offset, scroll and
+//! overflow-clip ancestors. An outside tap absorbs the hit and dismisses
+//! the view exactly once: `_SearchViewRoute` is a `PopupRoute` with
+//! `barrierDismissible: true` and `barrierColor: transparent`
+//! (`search_anchor.dart:587,662,665`).
+//!
+//! The panel itself is a direct child of the search root with an
+//! absolutely positioned anchored portal (below-start with the root's
+//! 8 dp row gap). The barrier stays open during the 600 ms pop transition
+//! and is despawned by `animate_search_view_system` at its end.
 
 use bevy::color::Color;
 use bevy::ecs::component::Component;
@@ -86,14 +90,16 @@ fn close_search_view_once(owner: Entity, searches: &mut Query<&mut Md3SearchStat
 /// Closes the owning search view when the transparent barrier is clicked
 /// outside the panel (WP-28-1/F-19-Rest).
 ///
-/// Only the original-target hop acts (clicks inside the panel are
-/// separate entities above the barrier and never bubble through it), and
-/// the expanded check makes repeated taps idempotent so dismissal lands
-/// exactly once. The click is absorbed (`propagate(false)`) so lower
-/// widgets never see it. The barrier portal is deliberately spawned with
-/// `dismiss_on_scrim: false` (WP-29-1/F-48): its own state-driven close
-/// keeps the 600 ms pop transition visible instead of hiding the root
-/// through `OverlayPortal::open`.
+/// Only the original-target hop acts: clicks inside the panel are separate
+/// entities above the barrier and never bubble through it. The expanded
+/// check makes repeated taps idempotent, so dismissal lands exactly once,
+/// and the click is absorbed (`propagate(false)`) so lower widgets never
+/// see it.
+///
+/// The barrier portal is deliberately spawned with `dismiss_on_scrim:
+/// false` (WP-29-1/F-48): its own state-driven close keeps the 600 ms pop
+/// transition visible instead of hiding the root through
+/// `OverlayPortal::open`.
 fn on_search_view_barrier_click(
     mut click: On<PointerClick>,
     barriers: Query<&Md3SearchViewBarrier>,
@@ -140,15 +146,17 @@ fn target_inside_search(
 /// Closes the topmost open search view when the pressed pointer target is
 /// outside it (WP-28-1/F-19-Rest, WP-29-1/F-47).
 ///
-/// This is the headless/synthetic-event equivalent of Flutter's
-/// route-level modal barrier: real picking already routes outside taps to
-/// the topmost [`Md3SearchViewBarrier`], but a host/test that synthesizes
-/// a press on an unrelated widget must dismiss the open view as well.
-/// Only the original-target hop acts; a press inside the topmost route's
-/// search subtree, its panel, or its barrier is ignored (the barrier's own
-/// click observer owns that dismissal), and only the topmost route — the
-/// highest [`Md3SearchViewRouteOrder`] among expanded searches — closes,
-/// so route stacking does not collapse underlying search views.
+/// This is the headless/synthetic-event equivalent of Flutter's route-level
+/// modal barrier: real picking already routes outside taps to the topmost
+/// [`Md3SearchViewBarrier`], but a host/test that synthesizes a press on an
+/// unrelated widget must dismiss the open view as well. Only the
+/// original-target hop acts.
+///
+/// A press inside the topmost route's search subtree, its panel or its
+/// barrier is ignored (the barrier's own click observer owns that
+/// dismissal), and only the topmost route closes: the highest
+/// [`Md3SearchViewRouteOrder`] among expanded searches, so route stacking
+/// does not collapse underlying search views.
 pub(super) fn on_search_pointer_press_outside(
     press: On<PointerPress>,
     parents: Query<&ChildOf>,
@@ -239,15 +247,18 @@ pub(super) fn search_view_panel_elevation(
 ///
 /// One recipe for the spawn and the recycling sync (which rewrites the
 /// node when the hash changes), so a runtime `full_screen` /
-/// `view_constraints` edit lands exactly like a respawn: full-screen
-/// panels are square (`RoundedRectangleBorder()`,
-/// `search_anchor.dart:1951-1953`) with zero padding
-/// (`search_anchor.dart:1127-1129`); floating panels keep radius `28`
-/// (contained) / `8` (divided) and `8 x 4` padding. The width floor is
-/// the view constraint (`360 dp` by default, `search_anchor.dart:1962`)
-/// clamped by the resolved maximum (`min(viewMaxWidth, screen)`,
-/// `search_anchor.dart:1138`); the height floor is the `240 dp`
-/// constraint minimum.
+/// `view_constraints` edit lands exactly like a respawn:
+///
+/// - full-screen panels are square (`RoundedRectangleBorder()`,
+///   `search_anchor.dart:1951-1953`) with zero padding
+///   (`search_anchor.dart:1127-1129`);
+/// - floating panels keep radius `28` (contained) / `8` (divided) and
+///   `8 x 4` padding.
+///
+/// The width floor is the view constraint (`360 dp` by default,
+/// `search_anchor.dart:1962`) clamped by the resolved maximum
+/// (`min(viewMaxWidth, screen)`, `search_anchor.dart:1138`); the height
+/// floor is the `240 dp` constraint minimum.
 pub(super) fn search_view_panel_node(state: &Md3SearchState, theme: &Md3Theme) -> Node {
     let full_screen = state.resolved_full_screen(theme.preferred_touch_profile);
     // WP-24-5: a themed panel shape wins over the style radius
@@ -483,15 +494,16 @@ pub(super) fn spawn_search_view_panel(
 /// Mounts a freshly spawned search barrier at the viewport/route root
 /// (WP-29-1/F-47).
 ///
-/// Flutter inserts `_SearchViewRoute`'s `ModalBarrier` into the
-/// Navigator's `Overlay` (`routes.dart:2352`), which is the full-route
-/// top layer, never the in-flow search subtree. The resolved anchor is the
-/// outermost ancestor [`OverlayHost`] (registering the barrier as an
-/// entry), or the topmost UI root when no overlay host is present; both
-/// sit outside any intermediate padding, offset, scroll, or overflow-clip
-/// ancestor, so the absolute 100 % × 100 % barrier covers the whole
-/// route viewport. The route-order stamp feeds the topmost-only synthetic
-/// outside-press dismissal.
+/// Flutter inserts `_SearchViewRoute`'s `ModalBarrier` into the Navigator's
+/// `Overlay` (`routes.dart:2352`), which is the full-route top layer, never
+/// the in-flow search subtree. The resolved anchor is the outermost
+/// ancestor [`OverlayHost`] (registering the barrier as an entry), or the
+/// topmost UI root when no overlay host is present.
+///
+/// Both sit outside any intermediate padding, offset, scroll or
+/// overflow-clip ancestor, so the absolute 100 % × 100 % barrier covers the
+/// whole route viewport. The route-order stamp feeds the topmost-only
+/// synthetic outside-press dismissal.
 fn mount_search_view_barrier(world: &mut World, barrier: Entity, owner: Entity) {
     if world.get::<Md3SearchViewBarrier>(barrier).is_none() {
         return;

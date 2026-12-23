@@ -2,9 +2,12 @@
 //!
 //! Flutter exports `BackButton`, `BackButtonIcon`, `CloseButton`, and
 //! `CloseButtonIcon` from `material/buttons.dart` (re-exported by
-//! `material/back_button.dart`). They are plain [`IconButton`](crate::components::actions::IconButton)s with a fixed
-//! icon and a localized tooltip, so the crate expresses them as thin wrappers
-//! around [`Md3IconButton`] instead of duplicating the action-surface wiring.
+//! `material/back_button.dart`).
+//!
+//! They are plain [`IconButton`](crate::components::actions::IconButton)s with
+//! a fixed icon and a localized tooltip, so the crate expresses them as thin
+//! wrappers around [`Md3IconButton`] instead of duplicating the action-surface
+//! wiring.
 //!
 //! ```ignore
 //! let back = Md3BackButton::new().spawn(commands, app_bar, theme);

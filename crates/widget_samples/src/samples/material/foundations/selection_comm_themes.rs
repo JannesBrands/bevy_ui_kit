@@ -26,6 +26,7 @@ use crate::runtime::SampleContext;
 // MD3-F15: Component Themes: Selection & Communication
 // ---------------------------------------------------------------------------
 
+/// Theme toggles and host entities for the selection/communication sample.
 #[derive(Component)]
 struct SelectionThemeDemo {
     global_selection_on: bool,
@@ -37,6 +38,7 @@ struct SelectionThemeDemo {
     badge_anchor: Entity,
 }
 
+/// Sets or clears the global checkbox, switch, slider, and chip themes.
 fn apply_selection_theme(theme: &mut Md3Theme, on: bool) {
     if !on {
         theme.checkbox_theme = None;
@@ -74,6 +76,7 @@ fn apply_selection_theme(theme: &mut Md3Theme, on: bool) {
     let _ = scheme;
 }
 
+/// Sets or clears the global badge, banner, progress, and snackbar themes.
 fn apply_comm_theme(theme: &mut Md3Theme, on: bool) {
     if !on {
         theme.badge_theme = None;
@@ -105,6 +108,7 @@ fn apply_comm_theme(theme: &mut Md3Theme, on: bool) {
     });
 }
 
+/// Rebuilds all themed widgets in their host nodes with the current theme.
 fn rebuild_selection_hosts(
     commands: &mut Commands,
     theme: &Md3Theme,

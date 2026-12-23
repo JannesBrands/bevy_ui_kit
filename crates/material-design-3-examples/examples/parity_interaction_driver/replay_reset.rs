@@ -9,6 +9,10 @@ use crate::replay::ReplayState;
 use crate::trackers::{InteractionTracker, ScrollOffsetTracker, SemanticTracker};
 use material_design_3_examples::gallery::*;
 
+/// Rebuilds the gallery for the next scenario when a reset is pending.
+///
+/// Applies the scenario's family and preview width, despawns the old
+/// gallery roots and cameras, clears the trackers, and re-runs `setup`.
 pub(crate) fn reset_gallery_when_requested(
     mut state: ResMut<ReplayState>,
     mut commands: Commands,
@@ -58,10 +62,12 @@ pub(crate) fn reset_gallery_when_requested(
     setup(commands, theme, layout, assets);
 }
 
+/// Fills the fresh preview after a replay reset.
+///
 /// `setup` spawns an empty `PreviewFrame`; the gallery normally fills it
-/// from `rebuild_preview_on_scheme_change` when the theme changes.  A replay
+/// from `rebuild_preview_on_scheme_change` when the theme changes. A replay
 /// reset reuses the same theme, so that system correctly sees no scheme
-/// change and would leave the fresh preview empty.  Populate it explicitly
+/// change and would leave the fresh preview empty. Populate it explicitly
 /// one frame after the reset commands have been applied.
 pub(crate) fn populate_reset_preview(
     mut state: ResMut<ReplayState>,

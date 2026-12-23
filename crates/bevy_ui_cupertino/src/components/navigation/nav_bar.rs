@@ -1,3 +1,6 @@
+//! Navigation bar root: the `CupertinoNavigationBar` builder, the marker
+//! components of its spawned subtree, and the title-scaling sync pass.
+
 use super::nav_bar_leading::{
     on_nav_search_section_press, spawn_back_button, spawn_cancel_button, spawn_search_cancel_button,
 };
@@ -113,12 +116,13 @@ pub struct CupertinoNavBarSearchCancel;
 
 /// Backdrop-blur parameters of a navigation bar.
 ///
-/// Flutter's `_wrapWithBackground` filter
-/// (`cupertino/nav_bar.dart:252-258`): sigma 10 dp, enabled only
-/// below full alpha and when `enableBackgroundFilterBlur` holds.
-/// Mirrored at spawn into the root's foundation `UiBackdropFilter`
-/// spec — `bevy_ui` has no backdrop pass to paint it (translucent
-/// fills remain the documented fallback), so a host backdrop pass
+/// Mirrors Flutter's `_wrapWithBackground` filter
+/// (`cupertino/nav_bar.dart:252-258`): sigma 10 dp, enabled only below full
+/// alpha and when `enableBackgroundFilterBlur` holds.
+///
+/// At spawn the parameters are copied into the root's foundation
+/// `UiBackdropFilter` spec. `bevy_ui` has no backdrop pass to paint it
+/// (translucent fills remain the documented fallback), so a host backdrop pass
 /// consumes the spec (see `foundations::backdrop`).
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct CupertinoNavBarBackdropBlur {
@@ -387,13 +391,15 @@ impl CupertinoNavigationBar {
         self.scroll_entity
     }
 
-    /// Sets the implied leading affordance explicitly (C38): `Back`
-    /// (chevron + label), `Cancel` (fullscreen-dialog text button), or
-    /// `None`. An explicit kind wins over [`Self::back_button`] /
-    /// [`Self::implies_leading`]; an explicit [`Self::leading`] entity
-    /// still wins over every kind. Without a kind the bar keeps the
-    /// legacy behaviour (`Back` exactly when the implied back button
-    /// would spawn).
+    /// Sets the implied leading affordance explicitly (C38).
+    ///
+    /// `Back` is a chevron plus label, `Cancel` a fullscreen-dialog text button,
+    /// and `None` neither. An explicit kind wins over [`Self::back_button`] and
+    /// [`Self::implies_leading`], while an explicit [`Self::leading`] entity
+    /// still wins over every kind.
+    ///
+    /// Without a kind the bar keeps the legacy behaviour: `Back` exactly when
+    /// the implied back button would spawn.
     #[must_use]
     pub const fn leading_kind(mut self, kind: CupertinoNavBarLeadingKind) -> Self {
         self.leading_kind = Some(kind);
@@ -496,13 +502,16 @@ impl CupertinoNavigationBar {
         self.always_show_middle
     }
 
-    /// Sets the host route title used by the automatic title
-    /// derivation (C-07): when `automaticallyImplyTitle` holds (the
-    /// default, [`Self::automatically_imply_title`]) and no explicit
-    /// title is configured, a sliver-style bar derives its large title
-    /// from it and a static bar derives its middle title (Flutter
-    /// `_derivedTitle`, `cupertino/nav_bar.dart:1972-1984`). Bevy has
-    /// no route stack, so the host supplies the current route's title.
+    /// Sets the host route title used by the automatic title derivation (C-07).
+    ///
+    /// When `automaticallyImplyTitle` holds (the default,
+    /// [`Self::automatically_imply_title`]) and no explicit title is
+    /// configured, a sliver-style bar derives its large title from it and a
+    /// static bar derives its middle title (Flutter's `_derivedTitle`,
+    /// `cupertino/nav_bar.dart:1972-1984`).
+    ///
+    /// Bevy has no route stack, so the host supplies the current route's
+    /// title.
     #[must_use]
     pub fn route_title(mut self, title: impl Into<String>) -> Self {
         self.route_title = Some(title.into());
@@ -550,11 +559,12 @@ impl CupertinoNavigationBar {
         }
     }
 
-    /// Attaches a search field to the bottom slot (the searchable
-    /// sliver variant, `CupertinoSliverNavigationBar.search`,
-    /// `cupertino/nav_bar.dart:1009-1038`): the field sits at its
-    /// damped 36 dp height under the large title, and tapping it
-    /// toggles the active search morph (Cancel slides in, row and
+    /// Attaches a search field to the bottom slot: the searchable sliver
+    /// variant (`CupertinoSliverNavigationBar.search`,
+    /// `cupertino/nav_bar.dart:1009-1038`).
+    ///
+    /// The field sits at its damped 36 dp height under the large title, and
+    /// tapping it toggles the active search morph (Cancel slides in, row and
     /// large title collapse over 300 ms). Prefer the
     /// [`CupertinoSliverNavigationBar::search`](super::CupertinoSliverNavigationBar::search)
     /// constructor.
@@ -591,15 +601,17 @@ impl CupertinoNavigationBar {
         self
     }
 
-    /// Keeps the bar clear of the top safe-area inset (the status bar /
-    /// notch), mirroring Flutter's `SafeArea` around the toolbar with
-    /// the bar height grown by `MediaQuery.padding.top`
-    /// (`cupertino/nav_bar.dart:1860-1865`). Default `true`; set
-    /// `false` when the host already pads for the inset itself, so the
-    /// inset is not applied twice. The inset is driven at runtime by
-    /// the foundation `sync_safe_area_system` (registered by
-    /// `UiFoundationPlugin`, which `CupertinoPlugin` bundles); at a
-    /// zero inset the layout is unchanged.
+    /// Keeps the bar clear of the top safe-area inset (the status bar or
+    /// notch).
+    ///
+    /// Mirrors Flutter's `SafeArea` around the toolbar with the bar height
+    /// grown by `MediaQuery.padding.top` (`cupertino/nav_bar.dart:1860-1865`).
+    /// Default `true`; set `false` when the host already pads for the inset
+    /// itself, so the inset is not applied twice.
+    ///
+    /// The inset is driven at runtime by the foundation `sync_safe_area_system`
+    /// (registered by `UiFoundationPlugin`, which `CupertinoPlugin` bundles);
+    /// at a zero inset the layout is unchanged.
     #[must_use]
     pub const fn apply_safe_area(mut self, apply: bool) -> Self {
         self.apply_safe_area = apply;
@@ -1184,20 +1196,21 @@ fn measured_slot_width_dp(computed: &ComputedNode) -> Option<f32> {
     (width.is_finite() && width > 0.0).then_some(width)
 }
 
-/// Post-layout middle-title inset sync (CUP-06): Flutter's
-/// `NavigationToolbar` measures the leading/trailing slot boxes
+/// Post-layout middle-title inset sync (CUP-06).
+///
+/// Flutter's `NavigationToolbar` measures the leading/trailing slot boxes
 /// every layout pass and keeps `middleSpacing` (6 dp,
-/// `cupertino/nav_bar.dart:1849`) between the middle title and
-/// each slot. The spawn code only approximates the slot widths
-/// from the configured slot kinds; this pass replaces the
-/// approximation with the measured `ComputedNode` widths once
-/// layout supplies them, and keeps the spawn values untouched
-/// until then (or whenever a slot measures to zero). Writes land
+/// `cupertino/nav_bar.dart:1849`) between the middle title and each slot.
+///
+/// The spawn code only approximates the slot widths from the configured slot
+/// kinds; this pass replaces the approximation with the measured
+/// `ComputedNode` widths once layout supplies them, and keeps the spawn values
+/// untouched until then (or whenever a slot measures to zero). Writes land
 /// only on divergence, so an idle bar stays untouched.
 ///
-/// It rides `sync_cupertino_nav_bar_fonts_system` (the nav bar's
-/// registered `Update` pass in this module) rather than a new
-/// system, keeping the plugin registration untouched.
+/// It rides `sync_cupertino_nav_bar_fonts_system` (the nav bar's registered
+/// `Update` pass in this module) rather than a new system, keeping the plugin
+/// registration untouched.
 fn sync_nav_bar_middle_insets(
     is_rtl: bool,
     mut middles: Query<(Entity, &mut Node), With<CupertinoNavBarMiddle>>,
@@ -1244,14 +1257,16 @@ fn sync_nav_bar_middle_insets(
     }
 }
 
-/// Live text scaling for nav-bar titles (C56, WP-3 gate): each
-/// title resolves its scale through the subtree scalers (a
-/// scaffold-owned bar carries `NoScaling`, so its titles stay
-/// authored; a standalone bar clamps to `1.0..=1.235`, Flutter's
-/// `_clampedTextScaler`, `cupertino/nav_bar.dart:2203-2206`). Large
-/// titles use the damped factor instead (`_dampScaleFactor`,
-/// `:261-266`). Idle frames return unless a scale input (theme,
-/// media query, subtree scaler, or scope) changed or was removed.
+/// Live text scaling for nav-bar titles (C56, WP-3 gate).
+///
+/// Each title resolves its scale through the subtree scalers: a scaffold-owned
+/// bar carries `NoScaling`, so its titles stay authored, while a standalone
+/// bar clamps to `1.0..=1.235` (Flutter's `_clampedTextScaler`,
+/// `cupertino/nav_bar.dart:2203-2206`). Large titles use the damped factor
+/// instead (`_dampScaleFactor`, `:261-266`).
+///
+/// Idle frames return unless a scale input (theme, media query, subtree
+/// scaler, or scope) changed or was removed.
 pub(super) fn sync_cupertino_nav_bar_fonts_system(
     theme: Res<CupertinoThemeData>,
     registry: Option<Res<CupertinoFontRegistry>>,

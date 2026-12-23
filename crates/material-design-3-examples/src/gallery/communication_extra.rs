@@ -27,6 +27,8 @@ use super::*;
 // Loading indicator
 // ---------------------------------------------------------------------------
 
+/// Spawns the loading indicator section: contained/uncontained indicators and
+/// the three refresh states.
 pub(super) fn spawn_loading_section(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
     let section = spawn_section(commands, grid, "Loading Indicator", theme);
     let body = spawn_column(commands, section);
@@ -292,6 +294,8 @@ fn spawn_static_refresh_surface(
     }
 }
 
+/// Spawns one 96 dp loading indicator cell, contained or uncontained, with a
+/// caption below it.
 fn spawn_loading_item(
     commands: &mut Commands,
     parent: Entity,
@@ -364,9 +368,10 @@ const SNACKBAR_PREVIEW_CYCLE_SECS: f32 = SNACKBAR_TRANSITION_DURATION_SECS * 2.0
 /// Each frame writes the phase's `enter`/`exit` values onto the public
 /// [`Md3SnackbarTransition`] fields; the communication plugin's own
 /// transition systems advance the same component between writes (at most one
-/// frame step) and paint it through `UiOpacity`. Reduced Motion pins every
-/// preview visible with no transitions, like Flutter's
-/// `MediaQuery.disableAnimations`.
+/// frame step) and paint it through `UiOpacity`.
+///
+/// Reduced Motion pins every preview visible with no transitions, like
+/// Flutter's `MediaQuery.disableAnimations`.
 pub(crate) fn animate_snackbar_preview_loop(
     time: Res<Time>,
     theme: Res<Md3Theme>,
@@ -419,6 +424,8 @@ pub(crate) fn animate_snackbar_preview_loop(
     }
 }
 
+/// Spawns the snackbar section: looping previews plus banner variants that
+/// acknowledge through a snackbar.
 pub(super) fn spawn_snackbar_section(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
     let section = spawn_section(commands, grid, "Snackbar", theme);
     let body = spawn_column(commands, section);
@@ -606,9 +613,11 @@ struct SnackbarSpec {
     floating: bool,
 }
 
-/// Looping snackbar preview with the crate's fixed/floating metrics:
-/// 24 dp content padding for fixed bars, 16 dp plus the 15/5/15/10 inset for
-/// floating bars, a 48 dp row, 4 dp corners and level-3 elevation.
+/// Spawns one looping snackbar preview with the crate's fixed or floating
+/// metrics.
+///
+/// Fixed bars use 24 dp content padding; floating bars use 16 dp plus the
+/// 15/5/15/10 inset, a 48 dp row, 4 dp corners and level-3 elevation.
 ///
 /// The bar carries a [`Md3SnackbarTransition`] and [`UiOpacity`] so
 /// [`animate_snackbar_preview_loop`] can drive it through the Flutter
@@ -773,8 +782,10 @@ fn spawn_snackbar_preview(
     }
 }
 
-/// One banner preview: caption first, then the real `Md3Banner` surface.
-/// Returns the banner entity so the section can observe its actions.
+/// Spawns one banner preview and returns the banner entity.
+///
+/// The caption comes first, then the real `Md3Banner` surface; the returned
+/// entity lets the section observe the banner's actions.
 fn spawn_banner_preview(
     commands: &mut Commands,
     parent: Entity,
@@ -790,6 +801,7 @@ fn spawn_banner_preview(
 // Tooltips
 // ---------------------------------------------------------------------------
 
+/// Spawns the tooltip section with plain, rich and rich-with-actions previews.
 pub(super) fn spawn_tooltip_section(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
     let section = spawn_section(commands, grid, "Tooltips", theme);
     let body = spawn_column(commands, section);
@@ -836,6 +848,8 @@ pub(super) fn spawn_tooltip_section(commands: &mut Commands, grid: Entity, theme
     );
 }
 
+/// Spawns one tooltip preview: a caption, then a hoverable surface with its
+/// title, supporting text and actions.
 fn spawn_tooltip_preview(
     commands: &mut Commands,
     parent: Entity,

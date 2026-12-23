@@ -2,18 +2,20 @@
 //!
 //! The driver loads JSON scenarios (by default the bundled sample in
 //! `examples/parity_driver/scenarios`) and replays their pointer gestures
-//! inside a real Bevy gallery app. Instead of moving the OS cursor it
-//! writes genuine Bevy window events (`CursorMoved`, `MouseButtonInput`,
-//! `MouseWheel`), so the normal `bevy_picking` / `bevy_ui_widgets` pipeline
-//! resolves the interaction and the Material Design 3 components emit their
-//! usual ECS events.
+//! inside a real Bevy gallery app.
+//!
+//! Instead of moving the OS cursor it writes genuine Bevy window events
+//! (`CursorMoved`, `MouseButtonInput`, `MouseWheel`), so the normal
+//! `bevy_picking` / `bevy_ui_widgets` pipeline resolves the interaction and the
+//! Material Design 3 components emit their usual ECS events.
 //!
 //! For every interaction phase the driver renders the gallery into the
 //! `<out>/<scenario>/frames/bevy_<phase>.png` directory/name scheme and
 //! records every observed callback, semantic event and
 //! interaction-state transition in `<out>/<scenario>/bevy_callbacks.json`
-//! (plus a JSON-lines mirror that can be passed as `--bevy-log`). The
-//! default output directory is `logs/parity/interaction/bevy` under the
+//! (plus a JSON-lines mirror that can be passed as `--bevy-log`).
+//!
+//! The default output directory is `logs/parity/interaction/bevy` under the
 //! workspace root (covered by the `logs/` gitignore entry).
 //!
 //! Usage:
@@ -32,8 +34,9 @@
 //! The gallery is used as a normal dependency on the
 //! `material_design_3_examples` library crate (`src/gallery.rs`), so the
 //! replay always exercises the exact same layout as the `gallery` example
-//! binary. No UI code is duplicated or modified. The Flutter counterpart
-//! of this driver is vendored at
+//! binary. No UI code is duplicated or modified.
+//!
+//! The Flutter counterpart of this driver is vendored at
 //! `tools/md3_gallery_flutter/test/parity_interaction_driver_test.dart`
 //! (see `tools/README.md`); both drivers consume the shared scenarios in
 //! `tools/parity_interaction/scenarios/`.
@@ -113,6 +116,8 @@ use trackers::{
     track_scroll_offsets, track_semantic_states,
 };
 
+/// Builds the replay app: the gallery's own plugins and systems plus the
+/// driver's replay state, trackers and callback observers.
 fn build_driver_app(options: DriverOptions, scenarios: Vec<ScenarioPlan>) -> App {
     let window = Window {
         title: "Material Design 3 + Base Widgets — Gallery (parity replay)".to_owned(),
@@ -213,6 +218,10 @@ fn build_driver_app(options: DriverOptions, scenarios: Vec<ScenarioPlan>) -> App
     app
 }
 
+/// Parses the driver options, loads the scenario plans and runs the replay.
+///
+/// Prints the option help when parsing fails, and returns an error exit when
+/// scenario entries could not be loaded or no scenario matched the filters.
 fn parity_main() -> AppExit {
     let options = match DriverOptions::parse() {
         Ok(options) => options,
@@ -278,6 +287,7 @@ fn parity_main() -> AppExit {
     app.run()
 }
 
+/// Entry point: delegates to `parity_main` and returns its `AppExit`.
 fn main() -> AppExit {
     parity_main()
 }

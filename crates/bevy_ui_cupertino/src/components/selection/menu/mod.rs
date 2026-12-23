@@ -1,3 +1,8 @@
+//! Cupertino menu anchor widget: builder, state and layout constants.
+//!
+//! The `spawn`, `sync`, `observers` and `type_ahead` submodules implement the
+//! anchor; this module re-exports their public API.
+
 mod observers;
 mod spawn;
 mod state;

@@ -190,9 +190,10 @@ impl ShapeSpec {
         }
     }
 
-    /// Resolves this physical spec for a writing direction: RTL swaps
-    /// the left/right corner pairs (`top_left ↔ top_right`,
-    /// `bottom_left ↔ bottom_right`), LTR is the identity. Mirrors the
+    /// Resolves this physical spec for a writing direction.
+    ///
+    /// RTL swaps the left/right corner pairs (`top_left` ↔ `top_right`,
+    /// `bottom_left` ↔ `bottom_right`); LTR is the identity. Mirrors the
     /// directional resolution of Flutter's `BorderRadiusDirectional`
     /// (`painting/border_radius.dart` › `resolve`).
     #[must_use]
@@ -208,9 +209,10 @@ impl ShapeSpec {
         }
     }
 
-    /// Linearly interpolates every corner towards `other` at `t`
-    /// (clamped to `0.0..=1.0`; non-finite `t` collapses to `0.0`).
-    /// Radii pass through `sanitize_radius`, so interpolation between
+    /// Linearly interpolates every corner towards `other` at `t`.
+    ///
+    /// `t` is clamped to `0.0..=1.0`, and a non-finite `t` collapses to
+    /// `0.0`. Radii pass through `sanitize_radius`, so interpolation between
     /// [`ShapeToken::Full`] infinities stays well-defined.
     #[must_use]
     pub const fn lerp(self, other: Self, t: f32) -> Self {

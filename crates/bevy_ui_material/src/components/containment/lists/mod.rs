@@ -8,18 +8,24 @@
 //! (`list_tile.dart:1620`).
 //!
 //! Very long lists can opt into windowing through [`Md3List::virtualized`].
-//! The spawned list keeps a [`Md3VirtualListState`](crate::core::layout::Md3VirtualListState) whose visible range only
-//! materializes the items that intersect the viewport plus the configured
-//! overscan, so 10,000 logical items still cost `O(visible_window)` entities.
+//! The spawned list keeps a
+//! [`Md3VirtualListState`](crate::core::layout::Md3VirtualListState) whose
+//! visible range only materializes the items that intersect the viewport plus
+//! the configured overscan, so 10,000 logical items still cost
+//! `O(visible_window)` entities.
+//!
 //! The window is not a spawn-time snapshot: the containment plugin's
-//! virtual-list sync system observes the list's foundation
-//! `ScrollViewState` (plus the host [`Md3ScrollViewport`](crate::core::layout::Md3ScrollViewport) input and
+//! virtual-list sync system observes the list's foundation `ScrollViewState`
+//! (plus the host
+//! [`Md3ScrollViewport`](crate::core::layout::Md3ScrollViewport) input and
 //! backend `ScrollPosition`) and recycles the window children whenever
 //! the scroll offset (or the measured viewport height) moves,
 //! preserving the logical extent with pitch-sized spacers around the
-//! materialized items. The root itself is a foundation scroll root
-//! (WP-13/SCROLL-17): Material config, drag observers, wheel/drag/
-//! fling and notifications all run through `bevy_ui_foundation::scroll`.
+//! materialized items.
+//!
+//! The root itself is a foundation scroll root (WP-13/SCROLL-17): Material
+//! config, drag observers, wheel/drag/fling and notifications all run through
+//! `bevy_ui_foundation::scroll`.
 //!
 //! The list-item text-colour selection transition
 //! (`Md3ListItemTextColorTransition`) runs on the foundation `TimedColor`

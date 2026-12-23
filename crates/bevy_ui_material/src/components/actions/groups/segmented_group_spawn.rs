@@ -46,10 +46,12 @@ use super::segmented_style::{Md3ExpandedInsets, Md3SegmentedStyle};
 /// a mismatch (host mutated `expanded`, `expanded_insets`, `direction`,
 /// `tap_target_size`, `style`, `mode`, `show_checkmark`, or
 /// `selected_icon`) means the painted subtree no longer matches the spec
-/// and the group must be rebuilt under the same root. Selection-only and
-/// segment-list mutations are detected separately (segment list by
-/// comparing [`Md3Segment`](super::segmented::Md3Segment) seeds
-/// against the spawned items, selection by the fast-path repaint).
+/// and the group must be rebuilt under the same root.
+///
+/// Selection-only and segment-list mutations are detected separately
+/// (segment list by comparing
+/// [`Md3Segment`](super::segmented::Md3Segment) seeds against the spawned
+/// items, selection by the fast-path repaint).
 #[derive(Component, Debug, Clone, PartialEq)]
 pub(crate) struct Md3SegmentedGroupSnapshot {
     pub(crate) mode: Md3SegmentedButtonState,

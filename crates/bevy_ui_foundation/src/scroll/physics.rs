@@ -61,12 +61,13 @@ impl ScrollAxis {
     }
 
     /// `bevy_ui` [`Overflow`] for a [`ScrollClipBehavior`]
-    /// (found-scroll-sliver WP-3/S-28): `HardEdge` is the axis mapping
-    /// of [`Self::overflow`]; `None` additionally leaves the
-    /// non-scrolled cross axis [`OverflowAxis::Visible`] so cross-axis
-    /// overhang (shadows, popovers) paints instead of clipping.
-    /// Flutter's `Clip.antiAlias` collapses to `Visible` here — Bevy
-    /// has no anti-aliased clip mode.
+    /// (found-scroll-sliver WP-3/S-28).
+    ///
+    /// `HardEdge` is the axis mapping of [`Self::overflow`]; `None` additionally
+    /// leaves the non-scrolled cross axis [`OverflowAxis::Visible`] so cross-axis
+    /// overhang (shadows, popovers) paints instead of clipping. Flutter's
+    /// `Clip.antiAlias` collapses to `Visible` here — Bevy has no anti-aliased
+    /// clip mode.
     #[must_use]
     pub const fn overflow_with_clip(self, clip: ScrollClipBehavior) -> Overflow {
         match clip {
@@ -152,8 +153,9 @@ impl ScrollDecelerationRate {
 ///   by the physics (zero overscroll) and user deltas past the edge are
 ///   rubber-banded by [`Self::apply_physics_to_user_offset`].
 /// * [`Self::NeverScrollable`] rejects all user input while programmatic
-///   [`super::state::ScrollViewState::jump_to`] and [`super::state::ScrollViewState::animate_to`] keep
-///   working (`NeverScrollableScrollPhysics`).
+///   [`super::state::ScrollViewState::jump_to`] and
+///   [`super::state::ScrollViewState::animate_to`] keep working
+///   (`NeverScrollableScrollPhysics`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub enum ScrollPhysics {
@@ -170,8 +172,10 @@ impl ScrollPhysics {
     /// Drag-start distance-motion threshold in logical pixels, or `None`
     /// when no threshold is enforced
     /// (`ScrollPhysics.dragStartDistanceMotionThreshold`,
-    /// `widgets/scroll_physics.dart:511`): only [`Self::Bouncing`] sets one
-    /// (`3.5 px`, `widgets/scroll_physics.dart:929`; SCROLL-03). A
+    /// `widgets/scroll_physics.dart:511`).
+    ///
+    /// Only [`Self::Bouncing`] sets one (`3.5 px`,
+    /// `widgets/scroll_physics.dart:929`; SCROLL-03). A
     /// [`super::policy::ScrollPhysicsPolicy`] override replaces this
     /// default when set.
     #[must_use]
@@ -305,19 +309,25 @@ impl ScrollPhysics {
     /// This function's `offset` is a *pixels-space* delta: positive moves
     /// the scroll position towards larger pixel values (towards the end
     /// of the content), and the returned value is added to `pixels` by
-    /// the caller. Flutter's `applyPhysicsToUserOffset` instead takes a
-    /// finger-space delta and the caller *subtracts* the result:
+    /// the caller.
+    ///
+    /// Flutter's `applyPhysicsToUserOffset` instead takes a finger-space
+    /// delta and the caller *subtracts* the result:
     /// `setPixels(pixels - physics.applyPhysicsToUserOffset(this, delta))`
     /// (`widgets/scroll_position_with_single_context.dart:129-131`), so a
-    /// positive Flutter argument moves the position *backwards*. The
-    /// easing test below is therefore mirrored relative to Flutter's
+    /// positive Flutter argument moves the position *backwards*.
+    ///
+    /// The easing test below is therefore mirrored relative to Flutter's
     /// (`offset < 0` past the start / `offset > 0` past the end here vs.
     /// `scroll_physics.dart:846-847` there) and the end-to-end behaviour
-    /// is identical: this crate's drag path feeds the already-negated
-    /// pixels delta (`ScrollViewState::apply_user_offset` documents the
-    /// convention, mirroring Flutter negating the drag delta). Direct
-    /// ports must negate their Flutter delta on the way in (or negate
-    /// the result); feeding a raw finger delta mixes up easing and
+    /// is identical.
+    ///
+    /// This crate's drag path feeds the already-negated pixels delta
+    /// (`ScrollViewState::apply_user_offset` documents the convention,
+    /// mirroring Flutter negating the drag delta).
+    ///
+    /// Direct ports must negate their Flutter delta on the way in (or
+    /// negate the result); feeding a raw finger delta mixes up easing and
     /// tensioning and swaps the rubber-band fractions.
     #[must_use]
     pub fn apply_physics_to_user_offset(
@@ -416,10 +426,11 @@ impl ScrollPhysics {
     ///
     /// Only [`Self::Bouncing`] carries momentum (the other policies return
     /// `0.0`): `sign(v) * min(0.000_816 * |v|^1.967, 40000)`
-    /// (`widgets/scroll_physics.dart:921-924`). The drag-end handler adds this
-    /// to the release velocity when the fling continues in the same
-    /// direction fast enough (see `ScrollDragController.end`,
-    /// `widgets/scroll_activity.dart:429-441`).
+    /// (`widgets/scroll_physics.dart:921-924`).
+    ///
+    /// The drag-end handler adds this to the release velocity when the fling
+    /// continues in the same direction fast enough (see
+    /// `ScrollDragController.end`, `widgets/scroll_activity.dart:429-441`).
     #[must_use]
     pub fn carried_momentum(self, existing_velocity: f32) -> f32 {
         if self != Self::Bouncing || !existing_velocity.is_finite() || existing_velocity == 0.0 {

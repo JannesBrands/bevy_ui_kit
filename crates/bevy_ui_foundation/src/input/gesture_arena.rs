@@ -323,14 +323,18 @@ impl Default for PointerArena {
 }
 
 impl PointerArena {
+    /// Creates an empty arena in the open state.
     fn new() -> Self {
         Self::default()
     }
 
+    /// Resets the idle frame counter after arena activity, delaying the
+    /// stale-arena reaping in [`update_gesture_arenas_system`].
     const fn touch(&mut self) {
         self.idle_frames = 0;
     }
 
+    /// Finds the member for `(entity, kind)` when it joined this arena.
     fn find(&self, entity: Entity, kind: GestureArenaKind) -> Option<GestureArenaMember> {
         self.members
             .iter()
@@ -348,6 +352,8 @@ impl PointerArena {
             .unwrap_or(member)
     }
 
+    /// Whether `(entity, kind)` may emit its terminal callbacks (the
+    /// per-arena form of [`GestureArenaState::emission_allowed`]).
     fn emission_allowed(&self, entity: Entity, kind: GestureArenaKind) -> bool {
         let Some(member) = self.find(entity, kind) else {
             // Passive observer (no family callback, hence no member):

@@ -166,13 +166,14 @@ fn on_containment_action_activated(
 /// Registers the containment widgets' animation systems.
 ///
 /// The plugin is idempotent and headless-safe: it never requires a renderer,
-/// window, asset server, or picking backend. It also registers Bevy's
-/// `ButtonPlugin` (pointer/keyboard `Activate` for dialog actions, list
-/// tiles, expansion headers, and sheet scrims) and `ModalDialogPlugin`
-/// (modal tab trap, barrier-press and Escape `RequestClose` for presented
-/// dialogs and action sheets) — each only when the host has not added it
-/// already, the navigation plugin's guard pattern (both are unique plugins
-/// Bevy panics on when added twice).
+/// window, asset server, or picking backend.
+///
+/// It also registers Bevy's `ButtonPlugin` (pointer/keyboard `Activate` for
+/// dialog actions, list tiles, expansion headers, and sheet scrims) and
+/// `ModalDialogPlugin` (modal tab trap, barrier-press and Escape `RequestClose`
+/// for presented dialogs and action sheets). Each is added only when the host
+/// has not added it already, following the navigation plugin's guard pattern:
+/// both are unique plugins that Bevy panics on when added twice.
 #[derive(Default)]
 pub struct CupertinoContainmentPlugin;
 

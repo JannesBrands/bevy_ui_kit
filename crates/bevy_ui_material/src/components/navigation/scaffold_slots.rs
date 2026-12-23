@@ -7,14 +7,17 @@
 //! exposed: an `endDrawer` mirrored against `drawer`, a persistent
 //! `bottomSheet`, the messenger `materialBanner`, plus the
 //! `persistentFooterAlignment` / `persistentFooterDecoration` pair and
-//! the `drawerEdgeDragWidth` override. This module carries the pure
-//! geometry for the new slots ([`resolve_scaffold_geometry_with_slots`]),
-//! the footer attribute enums, the edge-drag width resolution, the
-//! `_BodyBuilder` body media-query surgery the scaffold sync
-//! publishes on the body slot (WP-24-3/ADAPT-02), and the
-//! host-`Node` spawn helpers the scaffold spawn delegates to, so
-//! `scaffold.rs` stays a wiring module. Layout remains plain `bevy_ui`
-//! flex/absolute positioning — no second engine.
+//! the `drawerEdgeDragWidth` override.
+//!
+//! This module carries the pure geometry for the new slots
+//! ([`resolve_scaffold_geometry_with_slots`]), the footer attribute
+//! enums, the edge-drag width resolution, the `_BodyBuilder` body
+//! media-query surgery the scaffold sync publishes on the body slot
+//! (WP-24-3/ADAPT-02), and the host-`Node` spawn helpers the scaffold
+//! spawn delegates to, so `scaffold.rs` stays a wiring module.
+//!
+//! Layout remains plain `bevy_ui` flex/absolute positioning — no second
+//! engine.
 //!
 //! Flutter geometry notes (the values below follow them exactly):
 //!
@@ -344,9 +347,10 @@ fn media_query_from_md3_viewport(viewport: &Md3ViewportContext) -> MediaQueryDat
 /// host its body surgery starts from — instead of the
 /// `Md3ViewportContext` resource, mirroring Flutter reading
 /// `MediaQuery.of(context)` once for both
-/// (`scaffold.dart:966-982,3217-3225`). Without a hosted ancestor
-/// the base already derives from that resource, so geometry is
-/// unchanged for plain hosts.
+/// (`scaffold.dart:966-982,3217-3225`).
+///
+/// Without a hosted ancestor the base already derives from that
+/// resource, so geometry is unchanged for plain hosts.
 pub(super) fn md3_viewport_from_media_query(media: &MediaQueryData) -> Md3ViewportContext {
     let mut context = Md3ViewportContext::new(media.size.x, media.size.y)
         .with_device_pixel_ratio(media.device_pixel_ratio)

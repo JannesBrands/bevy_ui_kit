@@ -5,19 +5,23 @@
 //! `SingleActivator` (a *logical* key plus exact modifier flags),
 //! `CharacterActivator` (the produced character plus exact
 //! Alt/Control/Meta, Shift unchecked because the character encodes
-//! it), and `LogicalKeySet` (an exact set of logical keys). Bevy's
-//! `KeyboardInput` carries both views of a press — the physical
+//! it), and `LogicalKeySet` (an exact set of logical keys).
+//!
+//! Bevy's `KeyboardInput` carries both views of a press — the physical
 //! `KeyCode` (`KeyS` is the same cap on every layout) and the
 //! layout-resolved `logical_key` (`Key::Character("s")` is whatever
-//! cap the active layout labels *s*) plus the produced `text` — so
-//! the physical chord stays available as
+//! cap the active layout labels *s*) plus the produced `text`.
+//!
+//! So the physical chord stays available as
 //! [`ShortcutActivator::Key`], and the two Flutter families map onto
 //! [`LogicalKeyChord`] and [`CharacterChord`] over the logical key /
-//! text. On QWERTZ, for example, Ctrl+Z (undo) is the physical
-//! `KeyY` cap producing logical `"z"`: a `LogicalKeyChord::new("z")`
-//! with Control fires there, a physical `KeyChord` for `KeyZ` does
-//! not — exactly Flutter's `SingleActivator(LogicalKeyboardKey.keyZ,
-//! control: true)` (`shortcuts.dart:433-581`).
+//! text.
+//!
+//! On QWERTZ, for example, Ctrl+Z (undo) is the physical `KeyY` cap
+//! producing logical `"z"`: a `LogicalKeyChord::new("z")` with Control
+//! fires there, a physical `KeyChord` for `KeyZ` does not — exactly
+//! Flutter's `SingleActivator(LogicalKeyboardKey.keyZ, control: true)`
+//! (`shortcuts.dart:433-581`).
 //!
 //! Repeat handling follows Flutter for the new types
 //! (`includeRepeats` defaults to `true`, opt out per binding); the
@@ -162,8 +166,10 @@ impl ShortcutActivator {
 /// layout characters (case-sensitive: `"s"` and `"S"` are different
 /// logical keys, the latter normally produced with Shift held and
 /// therefore also requiring the Shift modifier bit) or a named key
-/// such as [`Key::Escape`]/[`Key::F5`]. Modifier matching is exact
-/// (all four flags), like Flutter's per-flag booleans.
+/// such as [`Key::Escape`]/[`Key::F5`].
+///
+/// Modifier matching is exact (all four flags), like Flutter's per-flag
+/// booleans.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct LogicalKeyChord {
     /// The logical key that must be pressed.
@@ -239,9 +245,10 @@ impl LogicalKeyChord {
 /// (case-sensitive) and the Alt/Control/Meta held state equals the
 /// declared flags exactly; Shift is *not* checked, because the
 /// character already encodes it (`"?"` is Shift+`/` on US layouts).
-/// When the event carries no text (control combinations often
-/// produce none), the logical [`Key::Character`] is the fallback —
-/// it is the same produced character on Bevy's side.
+///
+/// When the event carries no text (control combinations often produce
+/// none), the logical [`Key::Character`] is the fallback — it is the same
+/// produced character on Bevy's side.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[allow(
     clippy::struct_excessive_bools,

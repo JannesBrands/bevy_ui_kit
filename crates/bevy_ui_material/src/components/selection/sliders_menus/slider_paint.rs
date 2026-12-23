@@ -101,10 +101,12 @@ pub(super) fn paint_slider_span(
 }
 
 /// Returns the corner radius one painted slider part carries
-/// (WP-27-1/MAT-31-Rest): the resolved shape slot clamped to the
-/// part's short edge when set, otherwise the generation fallback
-/// radius (the half-thickness / half-size pill radius the spawn
-/// painted before the geometry slots existed).
+/// (WP-27-1/MAT-31-Rest).
+///
+/// The resolved shape slot is clamped to the part's short edge when set;
+/// otherwise the generation fallback radius applies, the half-thickness /
+/// half-size pill radius the spawn painted before the geometry slots
+/// existed.
 pub(super) fn shape_border_radius(
     shape: Option<ShapeSpec>,
     short_edge_dp: f32,
@@ -116,11 +118,11 @@ pub(super) fn shape_border_radius(
     )
 }
 
-/// Resizes one thumb node for an `(along-track, cross-track)` handle
-/// size (T15): width/height, the along-track centring margin, and the
-/// pill radius follow the size so a narrowed 2024 handle stays centred
-/// on its percent anchor. A resolved `thumbShape` slot replaces the
-/// pill radius (WP-27-1/MAT-31-Rest).
+/// Resizes one thumb node for an `(along-track, cross-track)` handle size (T15).
+///
+/// Width/height, the along-track centring margin, and the pill radius follow
+/// the size, so a narrowed 2024 handle stays centred on its percent anchor. A
+/// resolved `thumbShape` slot replaces the pill radius (WP-27-1/MAT-31-Rest).
 pub(super) fn resize_slider_thumb(
     node: &mut Mut<'_, Node>,
     vertical: bool,
@@ -176,11 +178,12 @@ pub(super) fn paint_slider_thumb(
     }
 }
 
-/// Repaints the secondary track segment for a primary-handle
-/// `fraction` (T14/MAT-10): the segment follows the thumb while
-/// dragging, appears when the value drops below the secondary value,
-/// and hides (`Display::None`) once the thumb passes it. The colour
-/// is refreshed from the current scheme whenever one is available.
+/// Repaints the secondary track segment for a primary-handle `fraction` (T14/MAT-10).
+///
+/// The segment follows the thumb while dragging, appears when the value
+/// drops below the secondary value, and hides (`Display::None`) once the
+/// thumb passes it. The colour is refreshed from the current scheme
+/// whenever one is available.
 #[allow(
     clippy::too_many_arguments,
     reason = "observer wiring; each query mirrors one slider facet"

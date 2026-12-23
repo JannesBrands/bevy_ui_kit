@@ -66,25 +66,32 @@ const fn sanitize_insets(insets: Md3EdgeInsets) -> Md3EdgeInsets {
 /// copy of every step's content text for the deterministic fallback body
 /// heights it lerps between. Mutating a [`Md3Step`] after spawn therefore
 /// has no effect on a spawned stepper — respawn the stepper to change
-/// content. Selection (`current_step`) is runtime state and does move
-/// without respawning.
+/// content.
+///
+/// Selection (`current_step`) is runtime state and does move without
+/// respawning.
 ///
 /// WP-29-1 (NAV-05) adds Flutter's step configuration surface:
 /// `margin`/`margin_dp`, `stepIconMargin`/`step_icon_margin_dp`,
 /// `headerPadding`/`header_padding_dp`,
 /// `contentPadding`/`content_padding_dp`, horizontal `elevation`/
 /// `elevation_dp`, and the `onStepTapped` gate (`on_step_tapped(false)`
-/// leaves headers non-interactive). [`Md3Step::content`] accepts either
-/// plain text or a pre-spawned host entity ([`Md3Step::content_entity`]).
+/// leaves headers non-interactive).
+///
+/// [`Md3Step::content`] accepts either plain text or a pre-spawned host
+/// entity ([`Md3Step::content_entity`]).
 ///
 /// WP-31 (NAV-02) completes the remaining Flutter surface: per-step
 /// [`Md3Step::style`] (`Step.stepStyle`), the global connector colour
 /// property (`connector_color`), the step-icon box constraints
 /// (`step_icon_width_dp`/`step_icon_height_dp`/`step_icon_size_dp`,
-/// Flutter's `24..=80 dp` range), `clip_behavior`
-/// (`Stepper.clipBehavior`), and optional custom title/subtitle
-/// entities on [`Md3Step`] (plain strings stay the default). The
-/// resolved configuration lands on the root as
+/// Flutter's `24..=80 dp` range), and `clip_behavior`
+/// (`Stepper.clipBehavior`).
+///
+/// Optional custom title/subtitle entities on [`Md3Step`] stay
+/// supported too (plain strings remain the default).
+///
+/// The resolved configuration lands on the root as
 /// [`Md3StepperConfiguration`] for hosts/tests to inspect.
 ///
 /// ```ignore
@@ -224,10 +231,11 @@ impl Md3Stepper {
     /// places it in the spawn-active step's body and re-parents it into
     /// the active step's body on every step change (WP-25-4, NAV-12),
     /// a horizontal stepper mounts it in its single controls row below
-    /// the panels. The entity's own buttons are host-owned — drive the
-    /// stepper by writing [`Md3StepperState`]; the built-in
-    /// `Md3StepContinue` / `Md3StepCancelled` events only fire from the
-    /// default controls.
+    /// the panels.
+    ///
+    /// The entity's own buttons are host-owned — drive the stepper by
+    /// writing [`Md3StepperState`]; the built-in `Md3StepContinue` /
+    /// `Md3StepCancelled` events only fire from the default controls.
     #[must_use]
     pub const fn custom_controls(mut self, controls: Entity) -> Self {
         self.custom_controls = Some(controls);

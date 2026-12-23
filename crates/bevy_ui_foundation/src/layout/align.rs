@@ -25,11 +25,13 @@ use bevy::ui::{AlignItems, JustifyContent, Node, UiRect, Val};
 /// branch order:
 ///
 /// 1. A childless container whose (effective) constraints are not tight
-///    always takes the childless branch — `LimitedBox(0)` around
-///    `ConstrainedBox.expand` — whether or not it carries a decoration or an
-///    alignment, expanding to a bounded parent and collapsing to `0` on an
-///    unbounded axis. The fill is recorded in a [`ContainerFill`] marker so
-///    attaching a child after spawn releases the filled axes again.
+///    always takes the childless branch: `LimitedBox(0)` around
+///    `ConstrainedBox.expand`, whether or not it carries a decoration or an
+///    alignment. It expands to a bounded parent and collapses to `0` on an
+///    unbounded axis.
+///
+///    The fill is recorded in a [`ContainerFill`] marker, so attaching a
+///    child after spawn releases the filled axes again.
 /// 2. Otherwise, a container with an [`alignment`](Self::alignment) *and* a
 ///    child expands so the alignment has room to position the child (in
 ///    Flutter the inner `Align`); an alignment without a child never fills
@@ -63,8 +65,9 @@ impl Container {
     /// The alignment is stored and applied at spawn: it fills each `auto`
     /// axis to `100%` (like Flutter's inner `Align`), while an explicit
     /// [`Styled::width`]/[`Styled::height`] on either axis — set before or
-    /// after this call — is kept instead of being overwritten. Discrete
-    /// alignments map to Taffy keywords; a continuous
+    /// after this call — is kept instead of being overwritten.
+    ///
+    /// Discrete alignments map to Taffy keywords; a continuous
     /// [`Alignment::Custom`] positions the child at
     /// [`Alignment::along_offset`] through the shared runtime alignment
     /// pass (WP-29-1/C-L26).
@@ -79,12 +82,14 @@ impl Container {
     /// Applies additional box constraints, mirroring `Container.constraints`.
     ///
     /// The constraints are stored and folded at spawn (Flutter folds the
-    /// constructor's `width`/`height` into the constraints via
-    /// `tighten`, `widgets/container.dart:282-285`): the effective
-    /// constraints are `constraints.tighten(px_width, px_height)` over the
-    /// pixel extents set via [`Styled::w_px`]/[`Styled::h_px`] (in either
-    /// builder order), written onto the style as `min_*`/`max_*`, with the
-    /// pixel extents themselves dropped to `auto` on tightened axes.
+    /// constructor's `width`/`height` into the constraints via `tighten`,
+    /// `widgets/container.dart:282-285`).
+    ///
+    /// The effective constraints are `constraints.tighten(px_width, px_height)`
+    /// over the pixel extents set via [`Styled::w_px`]/[`Styled::h_px`] (in
+    /// either builder order), written onto the style as `min_*`/`max_*`, with
+    /// the pixel extents themselves dropped to `auto` on tightened axes.
+    ///
     /// `Container::constraints(...).w_px(150.0)` therefore clamps to the
     /// constraint maximum in either order. Min/max set directly through
     /// [`Styled`] builders are overwritten by the folded constraints.
@@ -130,11 +135,13 @@ impl ParentElement for Container {
 ///
 /// The fill is a spawn-time decision: hosts commonly spawn a container and
 /// attach children afterwards, so "no children" at spawn does not prove the
-/// container stays empty. The marker records exactly which axes the fill
-/// raised from `auto`; the runtime system releases those axes back to
-/// `auto` once children appear (Flutter shrink-wraps a decorated container
-/// *with* a child), and removes the marker. A container that never gains
-/// children keeps the expansion, matching Flutter's childless branch.
+/// container stays empty.
+///
+/// The marker records exactly which axes the fill raised from `auto`; the
+/// runtime system releases those axes back to `auto` once children appear
+/// (Flutter shrink-wraps a decorated container *with* a child), and removes
+/// the marker. A container that never gains children keeps the expansion,
+/// matching Flutter's childless branch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
 pub struct ContainerFill {
     /// `true` when the width axis was raised from `auto` to `100%`.
@@ -149,10 +156,11 @@ pub struct ContainerFill {
 /// Only axes still sitting at exactly `100%` are released, so a host that
 /// retuned the extent after spawn keeps its value; the marker is removed
 /// either way (the release decision is one-shot, like the other runtime
-/// sizing systems). Registered by `UiFoundationPlugin` in
-/// `UiSystems::PostLayout` (WP-13/A-18), alongside the flex/stack
-/// runtime systems; the release therefore lands in the next layout
-/// pass after the children appear.
+/// sizing systems).
+///
+/// Registered by `UiFoundationPlugin` in `UiSystems::PostLayout`
+/// (WP-13/A-18), alongside the flex/stack runtime systems; the release
+/// therefore lands in the next layout pass after the children appear.
 pub fn release_container_fill_system(
     fills: Query<(Entity, &ContainerFill)>,
     children: Query<&Children>,
@@ -299,10 +307,11 @@ const fn clamped_padding_edge(value: Val) -> Val {
 /// Adds a padding inset around its children, equivalent to Flutter's `Padding`.
 ///
 /// Physical constructors ([`Self::all`], [`Self::only`], [`Self::rect`]) are
-/// direction-independent. [`Self::directional`] stores start/end insets that
-/// resolve against [`Self::text_direction`] at spawn (Flutter's
-/// `EdgeInsetsDirectional` under `Directionality`): in RTL the start inset
-/// lands on the physical right edge.
+/// direction-independent.
+///
+/// [`Self::directional`] stores start/end insets that resolve against
+/// [`Self::text_direction`] at spawn (Flutter's `EdgeInsetsDirectional` under
+/// `Directionality`): in RTL the start inset lands on the physical right edge.
 #[derive(Default)]
 pub struct Padding {
     style: UiStyle,
@@ -398,13 +407,14 @@ impl Padding {
         }
     }
 
-    /// Sets the text direction used to resolve [`Self::directional`]
-    /// insets, mirroring the ambient `Directionality` Flutter reads
-    /// (`widgets/basic.dart:2340`, `Padding` reads
-    /// `Directionality.maybeOf`). An explicit direction wins over an
-    /// ambient [`Directionality`](super::Directionality); without either
-    /// the spawn resolves the ambient direction, then LTR. Physical
-    /// padding is unaffected.
+    /// Sets the text direction used to resolve [`Self::directional`] insets,
+    /// mirroring the ambient `Directionality` Flutter reads
+    /// (`widgets/basic.dart:2340`, `Padding` reads `Directionality.maybeOf`).
+    ///
+    /// An explicit direction wins over an ambient
+    /// [`Directionality`](super::Directionality); without either the spawn
+    /// resolves the ambient direction, then LTR. Physical padding is
+    /// unaffected.
     #[must_use]
     pub const fn text_direction(mut self, direction: TextDirection) -> Self {
         self.text_direction = Some(direction);
@@ -507,12 +517,14 @@ fn is_expand_extent(extent: Val) -> bool {
 
 /// Spawns an `Align`/`Center` root: factored axes start `auto`
 /// (shrink-wrap), and every root carries an [`AlignNode`] marker for
-/// `sync_sizing_boxes_system` — factored axes keep the factor rule,
-/// unfactored full-size axes record `expand` so the runtime pass fills
-/// a definite parent in pixels and releases a known-unbounded axis
-/// (scroll) back to `auto` instead of leaving a static `100%` against
-/// an auto-sized parent (WP-7/C15), and a continuous
-/// [`Alignment::Custom`] is positioned fractionally by the same pass.
+/// `sync_sizing_boxes_system`.
+///
+/// Factored axes keep the factor rule. Unfactored full-size axes record
+/// `expand`, so the runtime pass fills a definite parent in pixels and
+/// releases a known-unbounded axis (scroll) back to `auto` instead of
+/// leaving a static `100%` against an auto-sized parent (WP-7/C15). A
+/// continuous [`Alignment::Custom`] is positioned fractionally by the same
+/// pass.
 fn spawn_align_like(
     mut style: UiStyle,
     alignment: Alignment,
@@ -700,11 +712,13 @@ pub enum Alignment {
     /// Continuous alignment factors, mirroring Flutter's
     /// `Alignment(x, y)`: `-1.0` is the left/top edge, `1.0` the
     /// right/bottom edge, `0.0` the center; values outside that range
-    /// extrapolate. [`Align`]/[`Center`], [`Container`], stacks, and
-    /// the fractional/escape boxes position children fractionally from
-    /// these factors (`along_offset`); [`Self::align_items`]/
-    /// [`Self::justify_content`] still provide the nearest discrete
-    /// Taffy keyword for standalone style mapping.
+    /// extrapolate.
+    ///
+    /// [`Align`]/[`Center`], [`Container`], stacks, and the
+    /// fractional/escape boxes position children fractionally from these
+    /// factors (`along_offset`); [`Self::align_items`]/
+    /// [`Self::justify_content`] still provide the nearest discrete Taffy
+    /// keyword for standalone style mapping.
     Custom {
         /// Horizontal factor (`-1.0` left, `1.0` right).
         x: f32,
@@ -922,8 +936,9 @@ impl AlignmentDirectional {
 /// Flutter's `Align` expands to the incoming constraints when they are bounded
 /// and shrink-wraps otherwise. Bevy cannot inspect the incoming bounds, so the
 /// node fills its parent on both axes by default; override either axis with
-/// [`Styled::width`]/[`Styled::height`] when shrink-wrapping is required, or
-/// set [`Self::width_factor`]/[`Self::height_factor`] to size an axis to that
+/// [`Styled::width`]/[`Styled::height`] when shrink-wrapping is required.
+///
+/// Set [`Self::width_factor`]/[`Self::height_factor`] to size an axis to that
 /// multiple of the child's extent at runtime (Flutter's
 /// `Align(widthFactor: ..., heightFactor: ...)` shrink-wrap rule,
 /// `rendering/shifted_box.dart` › `RenderAlign`), resolved one frame after

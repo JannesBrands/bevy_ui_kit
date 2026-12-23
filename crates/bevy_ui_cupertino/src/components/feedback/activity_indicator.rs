@@ -1,3 +1,10 @@
+//! Cupertino activity indicators: the radial tick spinner and the linear
+//! progress bar.
+//!
+//! Mirrors Flutter's `cupertino/activity_indicator.dart`: the radial spinner
+//! paints eight ticks whose alphas fade around the ring, and the linear
+//! indicator paints a rounded progress fill over a `systemFill` track.
+
 use super::{
     AlignItems, Alpha, BackgroundColor, BorderRadius, ChildOf, Color, Commands, Component,
     CupertinoDynamicColor, CupertinoThemeData, Entity, JustifyContent, Node, PositionType, Query,

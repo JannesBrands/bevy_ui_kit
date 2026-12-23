@@ -85,13 +85,13 @@ pub fn enforce_min_touch_target_system(
 
 /// Builds the `AccessKit` node that represents one MD3 widget.
 ///
-/// WP-15/SEM-01 consolidation: the node is produced by the foundation
-/// preset adapter ([`Md3A11yMeta::to_semantics_properties`]) through
-/// the foundation's single `to_accesskit_node` implementation — the
-/// former MD3 hand-built node is gone. Remaining differences are the
-/// intended SEM-03 corrections (`ScrollIntoView` everywhere, ranged /
-/// text actions on the roles that honour them, exclusive
-/// expand/collapse); see the adapter's docs.
+/// WP-15/SEM-01 consolidation: the node is produced by the foundation preset adapter
+/// ([`Md3A11yMeta::to_semantics_properties`]) through the foundation's single
+/// `to_accesskit_node` implementation. The former MD3 hand-built node is gone.
+///
+/// Remaining differences are the intended SEM-03 corrections: `ScrollIntoView` everywhere,
+/// ranged/text actions on the roles that honour them, and exclusive expand/collapse. See the
+/// adapter's docs.
 #[cfg(test)]
 pub(super) fn accesskit_node_for(
     meta: &Md3A11yMeta,
@@ -101,21 +101,19 @@ pub(super) fn accesskit_node_for(
         .to_accesskit_node()
 }
 
-/// Projects [`Md3A11yMeta`] (plus the interaction state's
-/// disabled/selected/error flags) onto foundation
-/// [`SemanticsProperties`] (WP-5/A-07).
+/// Projects [`Md3A11yMeta`] (plus the interaction state's disabled/selected/error flags) onto
+/// foundation [`SemanticsProperties`] (WP-5/A-07).
 ///
-/// This replaces the former direct `AccessibilityNode` writer: the
-/// foundation sync is now the single node writer for MD3 entities.
-/// Entities carrying host-supplied `SemanticsProperties` without the
-/// projection marker are skipped (host-owned — the foundation sync
-/// alone writes their node); projection-owned properties (marked
-/// `Md3A11yProjected`) are kept in sync from the meta and only
-/// rewritten when the derived properties actually differ, so idle
-/// frames stay write-free. The system is registered by
-/// [`Md3A11yPlugin`] and is safe to run on its own when the
-/// foundation sync is present (`Md3CorePlugin` bundles
-/// `UiFoundationPlugin` for core hosts).
+/// This replaces the former direct `AccessibilityNode` writer: the foundation sync is now the
+/// single node writer for MD3 entities.
+///
+/// Entities carrying host-supplied `SemanticsProperties` without the projection marker are
+/// skipped (host-owned; the foundation sync alone writes their node). Projection-owned
+/// properties (marked `Md3A11yProjected`) are kept in sync from the meta and only rewritten when
+/// the derived properties actually differ, so idle frames stay write-free.
+///
+/// The system is registered by [`Md3A11yPlugin`] and is safe to run on its own when the
+/// foundation sync is present (`Md3CorePlugin` bundles `UiFoundationPlugin` for core hosts).
 pub fn project_md3_a11y_meta_system(
     mut commands: Commands,
     mut projected: Query<

@@ -45,6 +45,8 @@ pub(crate) fn warn_once(key: String, message: String) {
     }
 }
 
+/// Whether `text` matches `needle` after trimming: exact equality, or a
+/// substring match when `needle` is at least three bytes long.
 pub(crate) fn text_matches(text: &str, needle: &str) -> bool {
     let text = text.trim();
     let needle = needle.trim();
@@ -57,19 +59,21 @@ pub(crate) fn text_is_exact(text: &str, needle: &str) -> bool {
     text.trim() == needle.trim()
 }
 
-/// Chooses among laid-out text candidates given per-candidate
-/// `(strict_descendant_of_within, exact_text)` flags in the caller's
-/// sort order (strict, exact, nearest-scope, reading order).
+/// Chooses among laid-out text candidates, best tier first.
 ///
-/// Tiers, best first: strict+exact, strict, exact. The first
-/// candidate in the best non-empty tier wins (Flutter's
-/// `find.text(...).first` semantics inside the `within` scope), so
-/// an exact `"Allow"` resolves over substring hits like
+/// `flags` holds `(strict_descendant_of_within, exact_text)` per candidate in
+/// the caller's sort order (strict, exact, nearest-scope, reading order).
+/// Tiers, best first: strict+exact, strict, exact. The first candidate in the
+/// best non-empty tier wins (Flutter's `find.text(...).first` semantics
+/// inside the `within` scope).
+///
+/// So an exact `"Allow"` resolves over substring hits like
 /// `"Allow notifications?"`/`"Don't Allow"`, and an exact `"Elevated"`
-/// resolves to the candidate nearest its caption instead of being
-/// declared ambiguous over the disabled duplicate further down.
-/// Substring-only candidates resolve only when unique; several
-/// substring hits stay unresolved.
+/// resolves to the candidate nearest its caption instead of being declared
+/// ambiguous over the disabled duplicate further down.
+///
+/// Substring-only candidates resolve only when unique; several substring hits
+/// stay unresolved.
 pub(crate) fn tier_choice(flags: &[(bool, bool)]) -> Option<usize> {
     if flags.is_empty() {
         return None;
@@ -87,12 +91,21 @@ pub(crate) fn tier_choice(flags: &[(bool, bool)]) -> Option<usize> {
     if flags.len() == 1 { Some(0) } else { None }
 }
 
+/// Whether an a11y meta's optional label matches `needle` via
+/// [`text_matches`]; unlabelled metas never match.
 pub(crate) fn a11y_matches(meta: &Md3A11yMeta, needle: &str) -> bool {
     meta.label
         .as_deref()
         .is_some_and(|label| text_matches(label, needle))
 }
 
+/// The `(centre, size)` of a matched entity, in logical pixels.
+///
+/// The centre comes from the matched node itself. For the size, the nearest
+/// interactive ancestor (button, segment, slider, ...) wins when its centre is
+/// plausible for the matched rect; otherwise the node's own size is used.
+/// Returns `None` for hidden or not-yet-laid-out nodes so the caller can retry
+/// on a later frame.
 pub(crate) fn node_rect(
     start: Entity,
     nodes: &Query<(&UiGlobalTransform, &ComputedNode)>,
@@ -153,6 +166,8 @@ pub(crate) fn node_rect(
     Some((center, own_size))
 }
 
+/// Whether `entity` is `scope` itself or sits below it in the hierarchy
+/// (bounded to 64 parent hops).
 pub(crate) fn is_descendant_of(
     mut entity: Entity,
     scope: Entity,
@@ -336,6 +351,13 @@ pub(crate) fn sorted_by_position(mut items: Vec<(Entity, Vec2)>) -> Vec<(Entity,
     items
 }
 
+/// `(entity, centre)` pairs for every entity carrying marker `T`, in query
+/// order, skipping zero-size (hidden) candidates whenever any visible one
+/// exists.
+///
+/// Section-filtered previews hide other sections with `Display::None` instead
+/// of unmounting them (the Flutter gallery unmounts them), so index-based
+/// finders must not count hidden markers.
 pub(crate) fn marker_positions<T>(
     query: &Query<(Entity, &UiGlobalTransform, &ComputedNode), With<T>>,
 ) -> Vec<(Entity, Vec2)>
@@ -408,22 +430,29 @@ pub(crate) fn slider_positions(
 /// Resolves a Material `{"type":"Scrollbar", ...}` target against the
 /// `bevy_ui_foundation` scrollbar lanes the gallery spawns.
 ///
-/// With `near_text`, candidates are scored by their *owner* `ScrollView`
-/// (the lane's parent), not by the lane centre: the Flutter driver's
-/// `near_text` handling (`parity_interaction_driver_test.dart`) scores
-/// the candidate widget by `rect.top` relative to the caption —
-/// candidates starting below the caption win by their gap below it,
-/// candidates starting above it are penalised by a large constant. In
-/// Bevy the lane centre is misleading (the page scroller's lane spans
-/// the full page height, so its centre can sit just below a mid-page
-/// caption even though the page starts far above it), whereas the owner
-/// rect's top is the structural start of the scrollable that follows
-/// the caption in document order. The demo lane directly under its
-/// caption has the smallest non-negative gap; the enclosing page lane
-/// (owner top above the caption) is penalised. Ties break by owner top,
-/// then lane centre. `index` selects among the scored candidates and
-/// `last` takes the final one, as in the generic target resolution.
-/// Without `near_text`, lanes are taken in reading order.
+/// Without `near_text`, lanes are taken in reading order; `index` selects one
+/// and `last` takes the final one.
+///
+/// With `near_text`, candidates are scored by their *owner* `ScrollView` (the
+/// lane's parent), not by the lane centre.
+///
+/// The Flutter driver's `near_text` handling
+/// (`parity_interaction_driver_test.dart`) scores the candidate widget by
+/// `rect.top` relative to the caption: candidates starting below the caption
+/// win by their gap below it, candidates starting above it are penalised by a
+/// large constant.
+///
+/// In Bevy the lane centre is misleading: the page scroller's lane spans the
+/// full page height, so its centre can sit just below a mid-page caption even
+/// though the page starts far above it. The owner rect's top is instead the
+/// structural start of the scrollable that follows the caption in document
+/// order.
+///
+/// The demo lane directly under its caption therefore has the smallest
+/// non-negative gap; the enclosing page lane (owner top above the caption) is
+/// penalised. Ties break by owner top, then lane centre. `index` selects among
+/// the scored candidates and `last` takes the final one, as in the generic
+/// target resolution.
 pub(crate) fn resolve_md3_scrollbar(
     object: &serde_json::Map<String, Value>,
     texts: &Query<(Entity, &Text, &UiGlobalTransform, &ComputedNode)>,
@@ -575,11 +604,12 @@ pub(crate) fn resolve_md3_scrollbar(
 }
 
 /// Resolves a type-only target (`{"type":"TextField","index":n}` and
-/// friends) that carries no text to match. Label-carrying specs keep the
-/// generic text path unless an a11y label matches. Otherwise the
-/// component-state marker query wins — the gallery spawns those state
-/// components on the widget roots — with the a11y role as fallback.
-/// Types without a queryable marker stay unresolved (the caller's
+/// friends) that carries no text to match.
+///
+/// Label-carrying specs keep the generic text path unless an a11y label
+/// matches. Otherwise the component-state marker query wins (the gallery
+/// spawns those state components on the widget roots), with the a11y role as
+/// fallback. Types without a queryable marker stay unresolved (the caller's
 /// retry/fallback path applies, as before).
 pub(crate) fn resolve_type_only_target(
     type_name: &str,

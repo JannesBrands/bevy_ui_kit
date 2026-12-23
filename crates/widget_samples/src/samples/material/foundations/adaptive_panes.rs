@@ -21,6 +21,8 @@ use crate::runtime::SampleContext;
 // MD3-F25: Supporting-Pane Scaffold
 // ---------------------------------------------------------------------------
 
+/// Live state of the supporting-pane sample: the simulated viewport width, whether the
+/// supporting pane was requested, and the entities it re-lays out.
 #[derive(Component)]
 struct SupportingDemo {
     width: f32,
@@ -31,6 +33,8 @@ struct SupportingDemo {
     readout: Entity,
 }
 
+/// Resolves the supporting-pane layout for the demo width and applies pane widths,
+/// visibility, and the readout text.
 fn refresh_supporting(
     demo: &SupportingDemo,
     texts: &mut Query<&mut Text>,
@@ -297,6 +301,8 @@ pub(super) fn spawn_supporting_pane(cx: &mut SampleContext<'_, '_, '_>) {
 // MD3-F26: Feed Scaffold
 // ---------------------------------------------------------------------------
 
+/// Live state of the feed sample: the simulated width, spacing, column-width limits, and
+/// the stage, grid, and readout entities.
 #[derive(Component)]
 struct FeedDemo {
     width: f32,
@@ -308,6 +314,8 @@ struct FeedDemo {
     readout: Entity,
 }
 
+/// Resolves the feed layout for the demo settings and writes the grid template, gaps, and
+/// readout text.
 fn refresh_feed(demo: &FeedDemo, texts: &mut Query<&mut Text>, nodes: &mut Query<&mut Node>) {
     let context = Md3ViewportContext::new(demo.width, 900.0);
     let layout = FeedScaffold::with_min_column_width(demo.min_width)

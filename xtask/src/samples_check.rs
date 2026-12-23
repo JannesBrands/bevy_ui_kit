@@ -19,6 +19,7 @@ const FAMILIES: [&str; 3] = ["foundation", "material", "cupertino"];
 const MIN_PROSE_WORDS: usize = 120;
 const USAGE: &str = "Usage: cargo run --quiet -p xtask -- samples-check [--list-missing]";
 
+/// Deserialized contents of `samples/manifest.toml`.
 #[derive(Debug, Deserialize)]
 struct Manifest {
     version: u32,
@@ -26,6 +27,7 @@ struct Manifest {
     sample: Vec<Sample>,
 }
 
+/// One manifest entry: a widget demo with its docs page and route.
 #[derive(Debug, Deserialize)]
 struct Sample {
     id: String,
@@ -37,6 +39,7 @@ struct Sample {
     docs: String,
 }
 
+/// Per-family totals of samples and of docs pages and routes found or missing.
 #[derive(Debug, Default)]
 struct FamilySummary {
     samples: usize,
@@ -46,6 +49,7 @@ struct FamilySummary {
     routes_missing: usize,
 }
 
+/// A sample whose docs page was not found under `docs/src/`.
 #[derive(Debug)]
 struct MissingDoc {
     id: String,
@@ -54,6 +58,7 @@ struct MissingDoc {
     docs_path: String,
 }
 
+/// A sample whose route literal was not registered in its family's Rust sources.
 #[derive(Debug)]
 struct MissingRoute {
     id: String,
@@ -62,6 +67,7 @@ struct MissingRoute {
     source_dir: String,
 }
 
+/// Results of one validation run, shared by the default and `--list-missing` output.
 #[derive(Debug)]
 struct CheckReport {
     total_samples: usize,
@@ -72,6 +78,7 @@ struct CheckReport {
 }
 
 impl CheckReport {
+    /// Creates an empty report with a zeroed summary for every known family.
     fn new() -> Self {
         let summaries = FAMILIES
             .iter()
@@ -86,11 +93,13 @@ impl CheckReport {
         }
     }
 
+    /// Returns the total of errors, missing docs and missing routes.
     const fn issue_count(&self) -> usize {
         self.errors.len() + self.missing_docs.len() + self.missing_routes.len()
     }
 }
 
+/// Ids, routes, docs paths and `(family, slug)` pairs seen so far, to detect duplicates.
 #[derive(Default)]
 struct SeenFields {
     ids: BTreeSet<String>,
@@ -154,6 +163,7 @@ pub(super) fn run(args: &[String]) -> ExitCode {
     }
 }
 
+/// Parses the manifest text and rejects versions other than 1.
 fn parse_manifest(text: &str) -> Result<Manifest, String> {
     let manifest: Manifest =
         toml::from_str(text).map_err(|error| format!("samples/manifest.toml: {error}"))?;
@@ -166,6 +176,7 @@ fn parse_manifest(text: &str) -> Result<Manifest, String> {
     Ok(manifest)
 }
 
+/// Reads `samples/manifest.toml` under `root` and validates every sample entry.
 fn run_check(root: &Path) -> Result<CheckReport, String> {
     let manifest_path = root.join("samples/manifest.toml");
     let manifest_text = fs::read_to_string(&manifest_path)
@@ -196,6 +207,7 @@ fn run_check(root: &Path) -> Result<CheckReport, String> {
     Ok(report)
 }
 
+/// Builds a readable label for a sample, falling back to its position when the id is empty.
 fn sample_label(sample: &Sample, index: usize) -> String {
     if sample.id.trim().is_empty() {
         format!("sample #{}", index + 1)
@@ -204,6 +216,7 @@ fn sample_label(sample: &Sample, index: usize) -> String {
     }
 }
 
+/// Records an error for each required sample field that is empty or whitespace.
 fn validate_required_fields(sample: &Sample, label: &str, errors: &mut Vec<String>) {
     let required = [
         ("id", sample.id.as_str()),
@@ -221,6 +234,7 @@ fn validate_required_fields(sample: &Sample, label: &str, errors: &mut Vec<Strin
     }
 }
 
+/// Records an error for each id, route, docs path or `(family, slug)` pair already seen.
 fn check_duplicates(sample: &Sample, label: &str, seen: &mut SeenFields, errors: &mut Vec<String>) {
     if !seen.ids.insert(sample.id.clone()) {
         errors.push(format!("{label}: duplicate sample id `{}`", sample.id));
@@ -246,6 +260,7 @@ fn check_duplicates(sample: &Sample, label: &str, seen: &mut SeenFields, errors:
     }
 }
 
+/// Checks that the sample's docs page exists, updates the family summary and validates it.
 fn check_docs(root: &Path, sample: &Sample, label: &str, report: &mut CheckReport) {
     let docs_path = root.join("docs/src").join(&sample.docs);
     let docs_display = format!("docs/src/{}", sample.docs);
@@ -275,6 +290,10 @@ fn check_docs(root: &Path, sample: &Sample, label: &str, report: &mut CheckRepor
     }
 }
 
+/// Checks that the sample's route literal appears in its family's Rust sources.
+///
+/// Loads each family's sources once and caches them in `family_sources`. Updates
+/// the family summary and records a [`MissingRoute`] when the literal is absent.
 fn check_route(
     root: &Path,
     sample: &Sample,
@@ -311,6 +330,7 @@ fn check_route(
     Ok(())
 }
 
+/// Validates a docs page's heading, prose word count and embedded `<iframe>`.
 fn validate_docs(sample: &Sample, text: &str, docs_display: &str, errors: &mut Vec<String>) {
     let label = if sample.id.trim().is_empty() {
         format!("sample with route `{}`", sample.route)
@@ -335,6 +355,7 @@ fn validate_docs(sample: &Sample, text: &str, docs_display: &str, errors: &mut V
     }
 }
 
+/// Concatenates every `.rs` file under `dir`, or returns `None` if it is not a directory.
 fn load_rust_sources(dir: &Path) -> Result<Option<String>, String> {
     if !dir.is_dir() {
         return Ok(None);
@@ -351,6 +372,7 @@ fn load_rust_sources(dir: &Path) -> Result<Option<String>, String> {
     Ok(Some(combined))
 }
 
+/// Recursively collects all `.rs` files under `dir` into `files`.
 fn collect_rust_files(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
     let entries = fs::read_dir(dir)
         .map_err(|error| format!("failed to read directory {}: {error}", dir.display()))?;
@@ -386,6 +408,7 @@ fn has_markdown_heading(text: &str) -> bool {
     })
 }
 
+/// Returns the byte index of the first `<iframe`, matched case-insensitively.
 fn find_first_iframe_index(text: &str) -> Option<usize> {
     text.to_ascii_lowercase().find("<iframe")
 }
@@ -406,6 +429,7 @@ fn prose_words_before_iframe(text: &str) -> usize {
     words
 }
 
+/// Verifies that `text` embeds exactly one `<iframe>` whose `src` equals `expected_src`.
 fn check_iframe(text: &str, expected_src: &str) -> Result<(), String> {
     let iframes = extract_iframe_srcs(text);
     match iframes.as_slice() {
@@ -426,6 +450,10 @@ fn check_iframe(text: &str, expected_src: &str) -> Result<(), String> {
     }
 }
 
+/// Extracts the `src` value of every `<iframe>` tag, using `None` when it has none.
+///
+/// A tag whose `src` attribute is missing yields `None`; a tag that is never
+/// closed also yields `None` and ends the scan.
 fn extract_iframe_srcs(text: &str) -> Vec<Option<String>> {
     let lower = text.to_ascii_lowercase();
     let mut srcs = Vec::new();
@@ -451,6 +479,7 @@ fn extract_iframe_srcs(text: &str) -> Vec<Option<String>> {
     srcs
 }
 
+/// Returns the index of the `>` closing a tag, ignoring `>` inside quoted values.
 fn find_tag_end(text: &str, from: usize) -> Option<usize> {
     let mut quote: Option<char> = None;
     for (offset, ch) in text[from..].char_indices() {
@@ -469,6 +498,7 @@ fn find_tag_end(text: &str, from: usize) -> Option<usize> {
     None
 }
 
+/// Parses a tag body and returns the last `src` value, quoted or bare.
 fn extract_src_attribute(body: &str) -> Option<String> {
     let bytes = body.as_bytes();
     let mut index = 0;
@@ -535,6 +565,7 @@ fn extract_src_attribute(body: &str) -> Option<String> {
     clippy::print_stdout,
     reason = "CLI tool: per-family sample summary is printed to stdout"
 )]
+/// Prints the total sample count and a per-family breakdown of docs and routes.
 fn print_summary(report: &CheckReport) {
     println!(
         "samples-check: {} sample(s) in manifest",
@@ -559,6 +590,7 @@ fn print_summary(report: &CheckReport) {
     clippy::print_stderr,
     reason = "CLI tool: samples-check reports results on stdout and failures on stderr"
 )]
+/// Prints the full report and returns a failing exit code when any issue was found.
 fn report_default(report: &CheckReport) -> ExitCode {
     print_summary(report);
     let issues = report.issue_count();
@@ -595,6 +627,7 @@ fn report_default(report: &CheckReport) -> ExitCode {
     clippy::print_stdout,
     reason = "CLI tool: --list-missing prints its informational report to stdout"
 )]
+/// Prints the summary plus every missing docs page, missing route and other error.
 fn report_missing(report: &CheckReport) {
     print_summary(report);
     println!("missing docs ({}):", report.missing_docs.len());

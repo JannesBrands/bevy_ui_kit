@@ -180,26 +180,33 @@ pub use bevy_ui_foundation::TraversalEdgeBehavior;
 ///
 /// Flutter assigns this policy per modal route: `showDialog` takes a
 /// `traversalEdgeBehavior` argument and defaults it to `closedLoop`
-/// (`dialog.dart:1551-1553,1631,1665`), while `showModalBottomSheet` has no
-/// such parameter (`bottom_sheet.dart:1286-1333`) — its
-/// `ModalBottomSheetRoute` falls back to
-/// `Navigator.routeTraversalEdgeBehavior` (`routes.dart:1120-1134`), whose
-/// default is `parentScope` (`navigator.dart:1278,1606`).
+/// (`dialog.dart:1551-1553,1631,1665`).
+///
+/// `showModalBottomSheet` has no such parameter
+/// (`bottom_sheet.dart:1286-1333`): its `ModalBottomSheetRoute` falls back
+/// to `Navigator.routeTraversalEdgeBehavior` (`routes.dart:1120-1134`),
+/// whose default is `parentScope` (`navigator.dart:1278,1606`).
 ///
 /// Bevy has no Navigator route stack or per-route focus-scope node. This
 /// crate models each route's open lifetime with this carrier component next
 /// to the modal `TabGroup`, and publishes the most recently opened carrier
 /// into its single foundation
-/// [`FocusScopeState`](bevy_ui_foundation::FocusScopeState) (whose
-/// terminal-step dispatch owns every non-`closedLoop` edge). An unset dialog
-/// policy resolves to Flutter's `closedLoop`; an unset modal-sheet policy
-/// resolves to Flutter's route default `parentScope`, and
-/// [`Md3BottomSheet::traversal_edge_behavior`](sheets_carousel::Md3BottomSheet::traversal_edge_behavior)
-/// is a Bevy extension to override it (a standard sheet is not a route and
-/// publishes none). While the route is open the carrier publishes its
-/// policy; dismissing it removes the carrier (the resolved policy is
-/// stashed so `open_dialog`/`open_sheet` restores it) and the stack falls
-/// back to the next open route or `closedLoop` when the top one ends.
+/// [`FocusScopeState`](bevy_ui_foundation::FocusScopeState).
+///
+/// That scope's terminal-step dispatch owns every non-`closedLoop` edge.
+///
+/// An unset dialog policy resolves to Flutter's `closedLoop`; an unset
+/// modal-sheet policy resolves to Flutter's route default `parentScope`,
+/// and [`Md3BottomSheet::traversal_edge_behavior`][sheet-edge] is a Bevy
+/// extension to override it (a standard sheet is not a route and publishes
+/// none).
+///
+/// While the route is open the carrier publishes its policy; dismissing it
+/// removes the carrier (the resolved policy is stashed so
+/// `open_dialog`/`open_sheet` restores it) and the stack falls back to the
+/// next open route or `closedLoop` when the top one ends.
+///
+/// [sheet-edge]: sheets_carousel::Md3BottomSheet::traversal_edge_behavior
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Md3TraversalEdgeBehavior(pub TraversalEdgeBehavior);
 
@@ -259,11 +266,11 @@ fn on_md3_traversal_sheet_opened(
 /// Reinstalls a modal sheet's focus trap and barrier on reopening.
 ///
 /// A sheet spawned at the hidden detent (or dismissed) carries no
-/// `ModalDialog`/modal `TabGroup` and its scrim no
-/// `ModalDialogBarrier`; `open_sheet` restores both here, mirroring
-/// the dialog lifecycle. Lives at plugin level because the sheet's
-/// entity-scoped opened observer is already at Bevy's
-/// system-parameter limit.
+/// `ModalDialog`/modal `TabGroup` and its scrim no `ModalDialogBarrier`;
+/// `open_sheet` restores both here, mirroring the dialog lifecycle.
+///
+/// Lives at plugin level because the sheet's entity-scoped opened observer
+/// is already at Bevy's system-parameter limit.
 fn on_md3_sheet_modal_opened(
     opened: On<sheets_carousel::Md3SheetOpened>,
     mut commands: Commands,
@@ -303,10 +310,12 @@ fn on_md3_sheet_modal_opened(
 /// [`FocusScopeState`](bevy_ui_foundation::FocusScopeState) edge policy.
 ///
 /// This is the crate's single-scope adaptation of Flutter's per-route focus
-/// scopes: the carrier stack picks the most recently added open route so a
+/// scopes: the carrier stack picks the most recently added open route, so a
 /// dismissed top route restores the underlying open route's behaviour
-/// (WP-28-2/F36), and an empty stack restores the base scope's `closedLoop`
-/// default (`focus_manager.dart:1365`).
+/// (WP-28-2/F36).
+///
+/// An empty stack restores the base scope's `closedLoop` default
+/// (`focus_manager.dart:1365`).
 pub(crate) fn sync_md3_traversal_edge_behavior_system(
     added: Query<(Entity, &Md3TraversalEdgeBehavior), Added<Md3TraversalEdgeBehavior>>,
     carriers: Query<&Md3TraversalEdgeBehavior>,
@@ -554,10 +563,14 @@ pub(crate) const fn directional_padding(
 ///
 /// The cross axis only vetoes the gesture once it exceeds both the primary
 /// travel and the tap slop (`8 dp`, mirroring
-/// [`Md3TouchGestureState::TAP_SLOP_DP`](crate::core::interaction::Md3TouchGestureState)): sub-slop jitter on the
-/// cross axis never cancels an otherwise axis-consistent drag, and a purely
-/// cross-axis drag beyond the slop is left for the cross-axis consumer
-/// instead of being consumed by this gesture.
+/// [`Md3TouchGestureState::TAP_SLOP_DP`][tap-slop]).
+///
+/// Sub-slop jitter on the cross axis never cancels an otherwise
+/// axis-consistent drag, and a purely cross-axis drag beyond the slop is
+/// left for the cross-axis consumer instead of being consumed by this
+/// gesture.
+///
+/// [tap-slop]: crate::core::interaction::Md3TouchGestureState
 pub(crate) fn axis_dominant(primary_dp: f32, cross_dp: f32) -> bool {
     let primary = primary_dp.abs();
     let cross = cross_dp.abs();

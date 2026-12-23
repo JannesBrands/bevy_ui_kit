@@ -9,24 +9,30 @@
 //!
 //! `bevy_ui` 0.20 has no equivalent pass: `bevy_ui_render` draws UI
 //! nodes back-to-front from extracted quads and exposes no scene
-//! texture to `UiMaterial` shaders, so a `UiMaterial` fragment can
-//! only tint its own quad — there is no backdrop to sample. (The
-//! only blur in the renderer is the analytic box-shadow falloff,
-//! which is not a backdrop filter.)
+//! texture to `UiMaterial` shaders.
+//!
+//! A `UiMaterial` fragment can therefore only tint its own quad —
+//! there is no backdrop to sample. (The only blur in the renderer is
+//! the analytic box-shadow falloff, which is not a backdrop filter.)
 //!
 //! This module therefore defines the *specification* such a pass
-//! consumes: [`UiBackdropFilter`] carries the exact parameters
-//! Flutter would paint with (blur sigma, colour matrix, enabled
-//! flag) and design systems stamp it on the surface entity at spawn
-//! (see `bevy_ui_cupertino`'s popup/dialog/action-sheet/navigation-bar
-//! surfaces). A host with a real backdrop pass — a custom render
-//! graph node sampling the captured frame, or a future `bevy_ui`
-//! backdrop feature — reads the component and paints it; hosts
-//! without one keep the translucent fill as the documented
-//! fallback. The spec is deliberately *not* faked with CPU-side
-//! blurred stand-ins: nothing here alters what stock `bevy_ui`
-//! paints, so an unconsumed spec is visually inert rather than a
-//! fake frosted-glass effect.
+//! consumes.
+//!
+//! [`UiBackdropFilter`] carries the exact parameters Flutter would
+//! paint with (blur sigma, colour matrix, enabled flag). Design
+//! systems stamp it on the surface entity at spawn (see
+//! `bevy_ui_cupertino`'s popup/dialog/action-sheet/navigation-bar
+//! surfaces).
+//!
+//! A host with a real backdrop pass — a custom render graph node
+//! sampling the captured frame, or a future `bevy_ui` backdrop
+//! feature — reads the component and paints it. Hosts without one
+//! keep the translucent fill as the documented fallback.
+//!
+//! The spec is deliberately *not* faked with CPU-side blurred
+//! stand-ins: nothing here alters what stock `bevy_ui` paints, so an
+//! unconsumed spec is visually inert rather than a fake frosted-glass
+//! effect.
 
 use crate::numeric::non_negative_or;
 use bevy::ecs::component::Component;

@@ -2,45 +2,59 @@
 //!
 //! A scheme is derived from one seed color: five tonal palettes are built from
 //! the seed, a tone plan is selected for the requested appearance and contrast
-//! level, and every role is resolved from those two inputs. Roles are exposed
-//! as [`SemanticToken`] so widgets never hard-code a color; they ask for a role
-//! and let the active scheme resolve it.
+//! level, and every role is resolved from those two inputs.
+//!
+//! Roles are exposed as [`SemanticToken`] so widgets never hard-code a color;
+//! they ask for a role and let the active scheme resolve it.
 //!
 //! The tone plan implements upstream `Spec2021` dynamic colors (the
 //! `ColorSpec2021` tables in `material-colors` 0.5) inside this crate's own
-//! resolver: every role family's nominal tone — including the `Monochrome`
-//! overrides and the `Content`/`Fidelity` container rules — is passed
-//! through the upstream `ContrastCurve` requirements against
-//! `highestSurface` (`surfaceBright` in dark, `surfaceDim` in light), the
-//! `ToneDeltaPair` constraints between a role and its container, and the
-//! two-background solver for the fixed roles. The `HCT` solver itself is
-//! the candidate crate's `f64` upstream port, so it rounds in-gamut colors
-//! the same way upstream's `HctSolver` does at every tone, near-black
-//! included. That yields the same resolved tones — and therefore the same
-//! colors — as `ColorScheme.fromSeed` in Flutter, including the High
-//! Contrast palettes where containers flip light in dark appearance. Roles
-//! are materialised on the same opaque 8-bit ARGB grid as upstream's
+//! resolver.
+//!
+//! Every role family's nominal tone — including the `Monochrome` overrides
+//! and the `Content`/`Fidelity` container rules — is shaped by three upstream
+//! mechanisms:
+//!
+//! - the `ContrastCurve` requirements against `highestSurface`
+//!   (`surfaceBright` in dark, `surfaceDim` in light)
+//! - the `ToneDeltaPair` constraints between a role and its container
+//! - the two-background solver for the fixed roles
+//!
+//! The `HCT` solver itself is the candidate crate's `f64` upstream port, so
+//! it rounds in-gamut colors the same way upstream's `HctSolver` does at
+//! every tone, near-black included.
+//!
+//! That yields the same resolved tones — and therefore the same colors — as
+//! `ColorScheme.fromSeed` in Flutter, including the High Contrast palettes
+//! where containers flip light in dark appearance.
+//!
+//! Roles are materialised on the same opaque 8-bit ARGB grid as upstream's
 //! `Hct.toInt()`, so render-space colour management cannot drift a channel
 //! that sits near a rounding boundary.
 //!
 //! The generated scheme therefore enforces the `WCAG 2.1` pairing invariant
 //! from the design model through [`TEXT_CONTRAST_PAIRS`] and
-//! [`UI_CONTRAST_PAIRS`]: text pairs reach `>= 4.5:1` at
-//! [`ContrastLevel::Standard`] and [`ContrastLevel::Medium`], `>= 7.0:1` at
-//! [`ContrastLevel::High`], and UI boundaries reach `>= 3.0:1`; the upstream
-//! contrast curves are stricter than these floors at Medium and High. At
-//! [`ContrastLevel::Low`] (and other negative continuous levels) the
+//! [`UI_CONTRAST_PAIRS`]:
+//!
+//! - text pairs reach `>= 4.5:1` at [`ContrastLevel::Standard`] and
+//!   [`ContrastLevel::Medium`], and `>= 7.0:1` at [`ContrastLevel::High`]
+//! - UI boundaries reach `>= 3.0:1`
+//!
+//! The upstream contrast curves are stricter than these floors at Medium and
+//! High.
+//!
+//! At [`ContrastLevel::Low`] (and other negative continuous levels) the
 //! upstream low curves intentionally drop below those floors — the
 //! documented targets are [`ContrastLevel::min_text_ratio`] (`3.0:1`) and
 //! [`ContrastLevel::min_ui_ratio`] (`1.5:1`) instead.
 //!
 //! There is intentionally no deprecated `SurfaceTint` token: the scheme
 //! stores the tint as an optional field that falls back to `primary`
-//! (Flutter's `surfaceTint` getter, `color_scheme.dart:1129-1133`), while
-//! elevation is expressed by surface container tiers and the elevation
-//! scale instead. Per-role customisation lives in
-//! [`Md3ColorScheme::with_color`] / [`Md3ColorScheme::lerp`] and the
-//! theme-level override list applied by
+//! (Flutter's `surfaceTint` getter, `color_scheme.dart:1129-1133`). Elevation
+//! is expressed by surface container tiers and the elevation scale instead.
+//!
+//! Per-role customisation lives in [`Md3ColorScheme::with_color`] /
+//! [`Md3ColorScheme::lerp`] and the theme-level override list applied by
 //! [`crate::foundations::theme::Md3Theme::color_scheme`].
 
 mod contrast;
@@ -66,6 +80,7 @@ pub(crate) use contrast::directional_foreground_tone;
 /// This is the single quantisation helper for the crate: the HCT solver
 /// adapter, scheme role materialisation, and the scheme cache key all snap
 /// through it so every consumer lands on the same 8-bit ARGB grid.
+///
 /// Non-finite channels collapse to `0` (`f32_to_u8` saturates a `NaN`
 /// product to zero), which cannot occur for solver-produced colours.
 pub(crate) fn quantise_channel_u8(value: f32) -> u8 {

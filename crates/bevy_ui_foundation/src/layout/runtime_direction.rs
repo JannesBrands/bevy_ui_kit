@@ -2,11 +2,12 @@
 //!
 //! Flutter's `Directionality` is inherited widget data: changing it
 //! rebuilds every dependent descendant (`widgets/basic.dart:177-207`).
-//! The spawn-time [`super::Directionality`] scope resolves a subtree
-//! once while spawning; this module adds the live ECS half. A host
-//! inserts, changes, or removes the runtime
-//! [`UiDirectionality`](crate::display::UiDirectionality) component on
-//! any ancestor, and [`sync_layout_direction_system`] re-resolves every
+//! The spawn-time [`super::Directionality`] scope resolves a subtree once
+//! while spawning; this module adds the live ECS half.
+//!
+//! A host inserts, changes, or removes the runtime
+//! [`UiDirectionality`](crate::display::UiDirectionality) component on any
+//! ancestor, and [`sync_layout_direction_system`] re-resolves every
 //! existing direction-sensitive widget root in `UiSystems::PostLayout`:
 //!
 //! - `Row`/`Column`/`Flex`: `Node::direction` (`InlineDirection::Rtl`
@@ -21,10 +22,10 @@
 //!   [`TableNode::columns`], per-row cell order, and both per-cell
 //!   proxy slots (max-content `proxies` and min-content `min_proxies`) —
 //!   so logical column 0 stays at the right edge without proxy churn.
-//!   Decoration overlay children
-//!   ([`TableOverlayNode`](super::table_decoration::TableOverlayNode))
-//!   are not cells: they keep their child positions while only the
-//!   actual cells swap within their rows;
+//!   - Decoration overlay children
+//!     ([`TableOverlayNode`](super::table_decoration::TableOverlayNode))
+//!     are not cells: they keep their child positions while only the
+//!     actual cells swap within their rows;
 //! - `OverflowBar`: re-resolves `Node::flex_direction`, main-axis
 //!   `justify_content` and the overflow column's `align_items` from the
 //!   live [`OverflowBarNode::text_direction`] (WP-29-1/C-L23);
@@ -33,15 +34,16 @@
 //!   insets from the spawn-time base edges.
 //!
 //! Precedence per widget is explicit `text_direction(...)` > nearest
-//! runtime [`UiDirectionality`] ancestor-or-self > direction captured
-//! at spawn (the ambient [`super::Directionality`] scope, or the
-//! documented [`TextDirection::Ltr`] fallback). A widget spawned
-//! without any direction scope still starts LTR — standalone spawns
-//! stay legal — but is no longer frozen there: adding a
+//! runtime [`UiDirectionality`] ancestor-or-self > direction captured at
+//! spawn (the ambient [`super::Directionality`] scope, or the documented
+//! [`TextDirection::Ltr`] fallback).
+//!
+//! A widget spawned without any direction scope still starts LTR
+//! (standalone spawns stay legal) but is no longer frozen there: adding a
 //! `UiDirectionality` ancestor later takes effect on the next frame.
-//! Writes are change-gated: a widget whose resolved direction matches
-//! its applied direction is untouched, so steady-state frames stay
-//! write-free.
+//!
+//! Writes are change-gated: a widget whose resolved direction matches its
+//! applied direction is untouched, so steady-state frames stay write-free.
 
 use super::align::Alignment;
 use super::flex::{TextDirection, VerticalDirection};
@@ -215,10 +217,11 @@ impl TableDirectionNode {
 /// Spawned by [`super::OverflowBar`] alongside the live
 /// [`OverflowBarNode`]; consumed by [`sync_layout_direction_system`],
 /// which re-applies the bar's active horizontal or vertical layout when
-/// the resolved direction changes. Precedence is the shared contract:
-/// explicit `text_direction(...)` > nearest live
-/// [`UiDirectionality`](crate::display::UiDirectionality) ancestor > the
-/// spawn-time direction.
+/// the resolved direction changes.
+///
+/// Precedence is the shared contract: explicit `text_direction(...)` >
+/// nearest live [`UiDirectionality`](crate::display::UiDirectionality)
+/// ancestor > the spawn-time direction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
 pub struct OverflowBarDirectionNode {
     explicit: Option<TextDirection>,
@@ -342,13 +345,15 @@ fn reverse_row_chunks_vec<T>(values: &mut [T], row_lengths: &[usize]) {
     }
 }
 
-/// Reverses the *cell* entries of a table's [`Children`] within each
-/// row chunk, leaving decoration overlays at their child positions:
-/// row-decoration overlays sit before the cells and border overlays
-/// after them (see the `table_decoration` module), and the reversal
-/// must swap only the actual cells within their rows — grouping the
-/// non-overlay positions by `row_lengths` does exactly that. Ragged
-/// trailing rows beyond the cell list are left untouched.
+/// Reverses the *cell* entries of a table's [`Children`] within each row
+/// chunk, leaving decoration overlays at their child positions.
+///
+/// Row-decoration overlays sit before the cells and border overlays after
+/// them (see the `table_decoration` module), and the reversal must swap
+/// only the actual cells within their rows: grouping the non-overlay
+/// positions by `row_lengths` does exactly that.
+///
+/// Ragged trailing rows beyond the cell list are left untouched.
 fn reverse_children_row_chunks(
     children: &mut Children,
     row_lengths: &[usize],
@@ -382,6 +387,7 @@ fn reverse_children_row_chunks(
 /// Registered by [`crate::UiFoundationPlugin`] in
 /// `UiSystems::PostLayout` before the runtime sizing chain, so table
 /// column reversal is visible to the grid/table pass in the same frame.
+///
 /// Each widget only writes when its resolved direction differs from the
 /// applied one, so steady-state frames are write-free.
 #[allow(

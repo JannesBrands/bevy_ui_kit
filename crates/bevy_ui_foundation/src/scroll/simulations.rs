@@ -32,11 +32,13 @@ impl SpringDescription {
 /// Pure and testable: [`Self::position_at`]/[`Self::velocity_at`] (also
 /// exposed under Flutter's names [`Self::x`]/[`Self::dx`]) evaluate the exact
 /// solution for the spring's damping class (over-, under-, or critically
-/// damped) at `time_secs`. Once the trajectory is within tolerance of the end
-/// position at rest ([`Self::is_done_at`]), the position snaps exactly to
-/// `end` (Flutter `ScrollSpringSimulation.x`,
-/// `physics/spring_simulation.dart:279`); the velocity stays raw, as
-/// Flutter's inherited `dx` does (`:270-280`).
+/// damped) at `time_secs`.
+///
+/// Once the trajectory is within tolerance of the end position at rest
+/// ([`Self::is_done_at`]), the position snaps exactly to `end` (Flutter
+/// `ScrollSpringSimulation.x`, `physics/spring_simulation.dart:279`).
+///
+/// The velocity stays raw, as Flutter's inherited `dx` does (`:270-280`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ScrollSpringSimulation {
     /// Spring constants driving the trajectory.
@@ -142,10 +144,11 @@ impl ScrollSpringSimulation {
     ///
     /// Flutter's `ScrollSpringSimulation` overrides only `x` to snap at
     /// `isDone` (`physics/spring_simulation.dart:270-280`); the inherited
-    /// `dx` keeps reporting the analytic velocity, which is merely
-    /// *below* the tolerance velocity once done. Callers that need a
-    /// hard stop check [`Self::is_done_at`] themselves (the scroll
-    /// momentum advance does).
+    /// `dx` keeps reporting the analytic velocity, which is merely *below*
+    /// the tolerance velocity once done.
+    ///
+    /// Callers that need a hard stop check [`Self::is_done_at`] themselves
+    /// (the scroll momentum advance does).
     #[must_use]
     pub fn velocity_at(&self, time_secs: f32) -> f32 {
         self.raw_solution(time_secs).1
@@ -170,9 +173,13 @@ impl ScrollSpringSimulation {
 /// Faithful port of Flutter's ballistic reformulation of Android's
 /// `SplineOverScroller`: for any initial velocity it travels the same total
 /// distance as Android, but the deceleration depends only on the current
-/// velocity, so the simulation can be restarted mid-flight from the current
-/// position/velocity (which is how [`super::state::ScrollViewState::advance_momentum`]
-/// steps it frame by frame) and still land on the same trajectory.
+/// velocity.
+///
+/// The simulation can therefore be restarted mid-flight from the current
+/// position/velocity (which is how
+/// [`super::state::ScrollViewState::advance_momentum`] steps it frame by
+/// frame) and still land on the same trajectory.
+///
 /// `x(t) = position + distance * (1 - (1 - t/D)^kDec)`,
 /// `dx(t) = velocity * (1 - t/D)^(kDec - 1)` with `t/D` clamped to `0..=1`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -185,10 +192,11 @@ pub struct ClampingScrollSimulation {
     pub friction: f32,
     /// Done tolerance (`Simulation.tolerance`,
     /// `widgets/scroll_simulation.dart:170`); [`Self::new`] defaults to
-    /// `Tolerance::for_dpr(1.0)`. Flutter's clamping simulation only
-    /// consults it in a debug assert (`:245`), so `is_done_at` stays
-    /// duration-based and the field is carried for API parity
-    /// (found-scroll-sliver WP-2).
+    /// `Tolerance::for_dpr(1.0)`.
+    ///
+    /// Flutter's clamping simulation only consults it in a debug assert
+    /// (`:245`), so `is_done_at` stays duration-based and the field is
+    /// carried for API parity (found-scroll-sliver WP-2).
     pub tolerance: Tolerance,
 }
 
@@ -326,12 +334,15 @@ impl ClampingScrollSimulation {
 /// (Flutter `BouncingScrollSimulation`, `widgets/scroll_simulation.dart:18-132`).
 ///
 /// In range the particle coasts on `FrictionSimulation(0.135, ...)`
-/// (optionally with the fast rate's constant deceleration); the moment that
-/// friction trajectory would cross an extent, the simulation hands over —
-/// at the crossing time and with the friction velocity there, capped at
-/// [`Self::MAX_SPRING_TRANSFER_VELOCITY`] — to a [`ScrollSpringSimulation`]
-/// anchored at that extent. Started out of range, it is a spring simulation
-/// towards the nearest extent from the start.
+/// (optionally with the fast rate's constant deceleration).
+///
+/// The moment that friction trajectory would cross an extent, the simulation
+/// hands over to a [`ScrollSpringSimulation`] anchored at that extent — at
+/// the crossing time and with the friction velocity there, capped at
+/// [`Self::MAX_SPRING_TRANSFER_VELOCITY`].
+///
+/// Started out of range, it is a spring simulation towards the nearest
+/// extent from the start.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BouncingScrollSimulation {
     /// Position at `t = 0`, in logical pixels.
@@ -350,10 +361,11 @@ pub struct BouncingScrollSimulation {
     pub constant_deceleration: f32,
     /// Done tolerance (`Simulation.tolerance`,
     /// `widgets/scroll_simulation.dart:41`); [`Self::new`] defaults to
-    /// `Tolerance::for_dpr(1.0)`. The tolerance propagates to both
-    /// sub-simulations (friction leg and transfer/overscroll springs),
-    /// exactly as Flutter assigns `simulation..tolerance = tolerance`
-    /// (`:116`; found-scroll-sliver WP-2).
+    /// `Tolerance::for_dpr(1.0)`.
+    ///
+    /// The tolerance propagates to both sub-simulations (friction leg and
+    /// transfer/overscroll springs), exactly as Flutter assigns
+    /// `simulation..tolerance = tolerance` (`:116`; found-scroll-sliver WP-2).
     pub tolerance: Tolerance,
 }
 
@@ -457,10 +469,12 @@ impl BouncingScrollSimulation {
 
     /// Time at which the friction trajectory reaches `target`
     /// (`FrictionSimulation.timeAtX`, Newton from `0`, 10 iterations), or
-    /// infinity when it never does. A `target` exactly at the start
-    /// position is reached at `t = 0` (Flutter `timeAtX`,
-    /// `physics/friction_simulation.dart:148-150`), so a fling starting
-    /// exactly on an extent transfers into the spring immediately.
+    /// infinity when it never does.
+    ///
+    /// A `target` exactly at the start position is reached at `t = 0`
+    /// (Flutter `timeAtX`, `physics/friction_simulation.dart:148-150`), so a
+    /// fling starting exactly on an extent transfers into the spring
+    /// immediately.
     fn friction_time_at_x(&self, target: f32) -> f32 {
         self.friction_simulation().time_at_x(target)
     }

@@ -4,63 +4,80 @@
 //! same-frame tie-breaking:
 //!
 //! * **Native pipeline installed** (`Md3NativeTextEditingEnabled`): the
-//!   `bevy::ui_widgets::TextInputPlugin` is the live editor — keyboard,
-//!   `IME`, clipboard, and pointer caret live only in `EditableText`. This
-//!   system then runs as the **push phase** only (`Update`): a programmatic
-//!   controller write on [`Md3TextFieldState`] / [`Md3SearchState`] is
-//!   pushed into the buffer (masked representation for obscured fields),
-//!   and the push defers while native edits are in flight
+//!   `bevy::ui_widgets::TextInputPlugin` is the live editor. Keyboard,
+//!   `IME`, clipboard, and pointer caret live only in `EditableText`.
+//!
+//!   This system then runs as the **push phase** only (`Update`): a
+//!   programmatic controller write on [`Md3TextFieldState`] /
+//!   [`Md3SearchState`] is pushed into the buffer (masked representation
+//!   for obscured fields).
+//! * the push defers while native edits are in flight
 //!   (`pending_edits`/`pending_paste`) or while the buffer still diverges
-//!   from the last agreed stand — the **pull phase**
-//!   (`super::native_projection::project_native_text_edits_system`,
-//!   `PostUpdate` after `EditableTextSystems`) reconciles those first, so
-//!   a live native edit deterministically lands before the next push and
-//!   no caret-restoration heuristic is needed. The Material state is the
-//!   `TextEditingController`-equivalent projection (Flutter
-//!   `editable_text.dart:231`): hosts write it through
-//!   `set_value`/`set_cursor`/`set_selection`, which the push phase then
-//!   forwards.
+//!   from the last agreed stand.
 //! * **Headless** (no `TextPlugin`/`TextInputPlugin`): there is no native
 //!   edit application to order against, so this system keeps the original
-//!   bidirectional bridge in one pass — the Material keyboard engine edits
+//!   bidirectional bridge in one pass. The Material keyboard engine edits
 //!   the state directly and the push mirrors it, while a directly written
-//!   buffer is pulled back (sanitised, formatted, grapheme-limited). The
-//!   both-sides-changed branch (native text wins, Material caret restored)
-//!   exists only on this path.
+//!   buffer is pulled back (sanitised, formatted, grapheme-limited).
 //!
-//! Shared pull rules on both paths: line breaks are stripped unless the
-//! field is effectively multiline (md-inputs WP-1/T02; search queries are
-//! always single-line), the *effective* grapheme limit is enforced per
-//! grapheme cluster (md-inputs WP-5/T10: an `EnforcementNone` field
-//! accepts overlong native edits, a `TruncateAfterCompositionEnds`
-//! field only while its buffer is composing; the native
-//! `max_characters` projection mirrors that decision per frame), the
-//! legacy formatter pipeline runs, the native selection mirrors into
-//! the state, and `Md3TextChanged` fires on any value change.
+//!   The both-sides-changed branch (native text wins, Material caret
+//!   restored) exists only on this path.
+//!
+//! The **pull phase**
+//! (`super::native_projection::project_native_text_edits_system`,
+//! `PostUpdate` after `EditableTextSystems`) reconciles those first, so a
+//! live native edit deterministically lands before the next push and no
+//! caret-restoration heuristic is needed.
+//!
+//! The Material state is the `TextEditingController`-equivalent
+//! projection (Flutter `editable_text.dart:231`): hosts write it through
+//! `set_value`/`set_cursor`/`set_selection`, which the push phase then
+//! forwards.
+//!
+//! Shared pull rules on both paths:
+//!
+//! * line breaks are stripped unless the field is effectively multiline
+//!   (md-inputs WP-1/T02; search queries are always single-line);
+//! * the *effective* grapheme limit is enforced per grapheme cluster
+//!   (md-inputs WP-5/T10): an `EnforcementNone` field accepts overlong
+//!   native edits, a `TruncateAfterCompositionEnds` field only while its
+//!   buffer is composing; the native `max_characters` projection mirrors
+//!   that decision per frame;
+//! * the legacy formatter pipeline runs;
+//! * the native selection mirrors into the state;
+//! * `Md3TextChanged` fires on any value change.
+//!
 //! `sync_text_field_visuals_system` then refreshes the value text, the
 //! counter, and the (masked) a11y value.
 //!
 //! Obscured-safety (md-inputs WP-1/T01, WP-23-13/MAT-05) applies to
-//! every push and pull: for an obscured field the buffer only ever
-//! holds the masked representation (one mask character per grapheme,
-//! Flutter `obscureText`/`obscuringCharacter`,
-//! `text_field.dart:274,330-345`); `Md3NativeTextInput::synced_value`
-//! stores that masked comparison stand. A pull computes the grapheme
-//! diff (common prefix/suffix) between the synchronised masked stand
-//! and the native buffer and applies the inserted/deleted middle
-//! piece (real characters) to the raw value — the masked string is
-//! never adopted as the value. Caret byte offsets are translated
-//! through grapheme indices between the raw and the masked string
-//! geometry. `IME` composition (which `EditableText::value` excludes)
-//! is never part of a push: only the committed value is exported.
-//! The transient compose region the native editor paints from its
-//! raw buffer is rewritten with masks by the projection phase
-//! (`mask_obscured_compose` in the foundation, MAT-05), so no
-//! composing cleartext reaches the glyphs either; committing is
-//! unaffected because `ImeCommit` clears the compose region before
-//! inserting the real string. The briefly revealed latest character
-//! (MAT-05) lives only in the `display_text` projection, never in
-//! this buffer.
+//! every push and pull.
+//!
+//! For an obscured field the buffer only ever holds the masked
+//! representation: one mask character per grapheme (Flutter
+//! `obscureText`/`obscuringCharacter`, `text_field.dart:274,330-345`).
+//! `Md3NativeTextInput::synced_value` stores that masked comparison
+//! stand.
+//!
+//! A pull computes the grapheme diff (common prefix/suffix) between the
+//! synchronised masked stand and the native buffer, and applies the
+//! inserted/deleted middle piece (real characters) to the raw value; the
+//! masked string is never adopted as the value. Caret byte offsets are
+//! translated through grapheme indices between the raw and the masked
+//! string geometry.
+//!
+//! `IME` composition (which `EditableText::value` excludes) is never
+//! part of a push: only the committed value is exported.
+//!
+//! The transient compose region the native editor paints from its raw
+//! buffer is rewritten with masks by the projection phase
+//! (`mask_obscured_compose` in the foundation, MAT-05), so no composing
+//! cleartext reaches the glyphs either.
+//!
+//! Committing is unaffected because `ImeCommit` clears the compose
+//! region before inserting the real string. The briefly revealed latest
+//! character (MAT-05) lives only in the `display_text` projection, never
+//! in this buffer.
 //!
 //! The agreed text and caret live in [`Md3NativeTextInput`]; systems only
 //! write when a comparison fails, so idle frames neither mutate a
@@ -153,11 +170,13 @@ pub fn sync_native_text_input_system(
 }
 
 /// Whether the native editor currently holds an `IME` composition
-/// (its compose range is present). The committed-buffer pull keys its
-/// `TruncateAfterCompositionEnds` exemption off this live buffer
-/// state, not the state's preedit mirror, which the projection phase
-/// only refreshes after the pull — a just-committed composition must
-/// already truncate in the same pull (md-inputs WP-5/T10).
+/// (its compose range is present).
+///
+/// The committed-buffer pull keys its `TruncateAfterCompositionEnds`
+/// exemption off this live buffer state, not the state's preedit
+/// mirror, which the projection phase only refreshes after the pull. A
+/// just-committed composition must already truncate in the same pull
+/// (md-inputs WP-5/T10).
 fn native_is_composing(editable: &EditableText) -> bool {
     editable.editor().raw_compose().is_some()
 }
@@ -269,19 +288,19 @@ fn push_native_search(
 ///
 /// `raw_value` and `representation` are the same text unless the field
 /// is obscured, in which case `representation` is the masked string
-/// (md-inputs WP-1/T01): only the representation ever reaches the
+/// (md-inputs WP-1/T01). Only the representation ever reaches the
 /// native buffer, while `cursor`/`selection` are raw byte offsets that
 /// [`byte_in_representation`] translates into the representation's
 /// geometry through grapheme indices. The mirror records the
 /// representation as its comparison stand and the raw caret/selection
 /// as the agreed selection.
 ///
-/// `set_text` leaves the editor's old selection untouched (only clamped by
-/// the next layout), so the caret is restored explicitly: when
-/// `queue_edits` is set (native plugin installed) the selection is rebuilt
-/// from the text start with queued `TextEdit` moves; either way the agreed
-/// caret is recorded in the mirror so later native selection changes can be
-/// told apart from our own pushes.
+/// `set_text` leaves the editor's old selection untouched (only clamped
+/// by the next layout), so the caret is restored explicitly. When
+/// `queue_edits` is set (native plugin installed) the selection is
+/// rebuilt from the text start with queued `TextEdit` moves. Either way
+/// the agreed caret is recorded in the mirror so later native selection
+/// changes can be told apart from our own pushes.
 pub(super) fn push_state_value(
     native: &mut Mut<'_, Md3NativeTextInput>,
     editable: &mut Mut<'_, EditableText>,
@@ -645,13 +664,15 @@ pub(super) fn pull_native_search_text(
 
 /// Mirrors the native selection into [`Md3TextFieldState`].
 ///
-/// The state setters snap both offsets down to grapheme-cluster boundaries,
-/// matching the cluster stepping of `bevy_text`'s native deletion and cursor
-/// edits even when the native value was reformatted or truncated on the way
-/// back. For an obscured field the native offsets address the masked
-/// buffer, so they are translated through grapheme indices into raw byte
-/// offsets first (md-inputs WP-1/T01); the raw and masked grapheme
-/// counts agree because the pull applied the same diff to the value.
+/// The state setters snap both offsets down to grapheme-cluster
+/// boundaries, matching the cluster stepping of `bevy_text`'s native
+/// deletion and cursor edits even when the native value was reformatted
+/// or truncated on the way back.
+///
+/// For an obscured field the native offsets address the masked buffer,
+/// so they are translated through grapheme indices into raw byte offsets
+/// first (md-inputs WP-1/T01). The raw and masked grapheme counts agree
+/// because the pull applied the same diff to the value.
 pub(super) fn apply_native_selection(editable: &EditableText, state: &mut Md3TextFieldState) {
     let (focus, selection) = native_selection_key(editable);
     if !state.obscure_text {
@@ -701,9 +722,10 @@ pub(super) fn apply_native_search_selection(editable: &EditableText, state: &mut
 /// Single-line text (and every search query) must not gain `\n`/`\r`
 /// from pasted or composed text, mirroring Flutter's
 /// `FilteringTextInputFormatter.singleLineFormatter` for
-/// `maxLines == 1` (`editable_text.dart:990-994`). An effectively
-/// multiline field keeps `\n` and only normalises `\r` away
-/// (md-inputs WP-1/T02). The limit is re-applied because the native
+/// `maxLines == 1` (`editable_text.dart:990-994`).
+///
+/// An effectively multiline field keeps `\n` and only normalises `\r`
+/// away (md-inputs WP-1/T02). The limit is re-applied because the native
 /// widget counts characters while Material counts user-perceived
 /// grapheme clusters.
 fn sanitize_native_buffer(text: &str, max_chars: Option<usize>, allow_newlines: bool) -> String {

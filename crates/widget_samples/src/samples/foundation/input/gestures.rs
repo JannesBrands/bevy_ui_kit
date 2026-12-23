@@ -15,6 +15,7 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Resource counting each gesture reported by the detector pad.
 #[derive(Resource, Default)]
 struct GestureDemo {
     taps: u32,
@@ -23,6 +24,7 @@ struct GestureDemo {
     drag_total: f32,
 }
 
+/// Writes the current gesture counts and drag total to the status label.
 fn report_gesture(texts: &mut Query<&mut Text>, status: Entity, demo: &GestureDemo) {
     set_text(
         texts,
@@ -34,6 +36,8 @@ fn report_gesture(texts: &mut Query<&mut Text>, status: Entity, demo: &GestureDe
     );
 }
 
+/// Renders the `GestureDetector` sample with observers for tap, double-tap,
+/// long-press, and horizontal drag.
 pub(super) fn sample_gesturedetector(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -90,11 +94,13 @@ pub(super) fn sample_gesturedetector(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Resource counting activations of the ink well.
 #[derive(Resource, Default)]
 struct InkDemo {
     taps: u32,
 }
 
+/// Writes the ink well's hover, press, and state-layer values to its label.
 fn report_ink_state(
     interactions: &Query<&InkWellInteraction>,
     texts: &mut Query<&mut Text>,
@@ -115,6 +121,7 @@ fn report_ink_state(
     }
 }
 
+/// Renders the `InkWell` sample with hover, press, and activation reporting.
 pub(super) fn sample_inkwell(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -176,6 +183,8 @@ pub(super) fn sample_inkwell(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Renders the `MouseRegion` sample tracking pointer entry, exit, and hover
+/// position.
 pub(super) fn sample_mouseregion(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -241,6 +250,8 @@ pub(super) fn sample_mouseregion(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Renders the `Dismissible` sample where a left swipe past the threshold
+/// removes the row.
 pub(super) fn sample_dismissible(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -295,12 +306,16 @@ pub(super) fn sample_dismissible(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Resource tracking whether feedback requests are enabled and how many were
+/// made.
 #[derive(Resource)]
 struct FeedbackDemo {
     enabled: bool,
     count: u32,
 }
 
+/// Renders the `FeedbackRequested` sample: activation triggers the event only
+/// while feedback is enabled.
 pub(super) fn sample_feedbackrequested(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

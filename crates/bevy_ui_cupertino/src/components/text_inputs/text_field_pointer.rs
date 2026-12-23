@@ -5,11 +5,12 @@
 //! WP-11/A-03: these observers write the controller state in both
 //! pipeline modes (the press lands on the pickable surface, while the
 //! native value entity is `Pickable::IGNORE` inside the stack, so
-//! upstream's own pointer observer never sees it). In native mode the
-//! press also focuses the field — the native sync's focus redirect
-//! then moves `InputFocus` onto the value entity — and the push phase
-//! forwards the placed caret/selection into the native editor, whose
-//! layout paints caret and selection from there on.
+//! upstream's own pointer observer never sees it).
+//!
+//! In native mode the press also focuses the field — the native sync's
+//! focus redirect then moves `InputFocus` onto the value entity — and
+//! the push phase forwards the placed caret/selection into the native
+//! editor, whose layout paints caret and selection from there on.
 
 use super::text_field::focus_text_field;
 use super::text_field_magnifier::{hide_magnifier_for_owner, note_magnifier_gesture};
@@ -200,11 +201,12 @@ pub(super) fn on_text_field_pointer_drag(
 
 /// Observer: dragging a selection handle moves only its endpoint
 /// (WP-19-1/CUP-18; Flutter's handle pan recognizers,
-/// `widgets/text_selection.dart:2138-2158`). Propagation stops at
-/// the handle so the surface drag observer never also extends the
-/// selection for the same gesture. Runs in both pipeline modes:
-/// the endpoint write lands on the controller state and the native
-/// push phase forwards it into the editor buffer.
+/// `widgets/text_selection.dart:2138-2158`).
+///
+/// Propagation stops at the handle so the surface drag observer never
+/// also extends the selection for the same gesture. Runs in both
+/// pipeline modes: the endpoint write lands on the controller state and
+/// the native push phase forwards it into the editor buffer.
 pub(super) fn on_text_field_selection_handle_drag(
     mut drag: On<PointerDrag>,
     handles: Query<&CupertinoTextFieldSelectionHandle>,

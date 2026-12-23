@@ -8,6 +8,7 @@
 //! cells, then [`TableBorder::paint`] — inner vertical lines, inner
 //! horizontal lines, and finally the outer sides in top/right/bottom/
 //! left order with left on top (`rendering/table_border.dart:282-336`).
+//!
 //! Bevy has no paint pass to hook, so the port spawns absolutely
 //! positioned overlay children on the table root instead:
 //!
@@ -29,22 +30,28 @@
 //! after [`sync_table_runtime_system`](super::sync_table_runtime_system)
 //! and sizes/positions every overlay from this frame's laid-out cell
 //! rects (the usual one-pass write lag: the writes land in the next
-//! layout pass). Geometry is computed in the root's *padding-box*
-//! coordinates — Taffy's absolute-inset basis for a grid container
-//! (insets start inside the root's own `Node::border`) — from logical
-//! rects ([`logical_rect`](crate::core::logical_rect), i.e.
+//! layout pass).
+//!
+//! Geometry is computed in the root's *padding-box* coordinates —
+//! Taffy's absolute-inset basis for a grid container (insets start
+//! inside the root's own `Node::border`) — from logical rects
+//! ([`logical_rect`](crate::core::logical_rect), i.e.
 //! `UiGlobalTransform` centres and `ComputedNode` sizes scaled by each
-//! node's `inverse_scale_factor`). Row bands are derived cumulatively
-//! (each row starts at the previous row's maximum cell bottom, the
-//! first at its cells' top edge), column boundaries from the laid-out
-//! cell groups on both sides. Writes happen only when a value actually
-//! changes (exact-epsilon comparison), so settled tables stay
-//! write-free; a table without layout yet is left untouched instead of
-//! panicking.
+//! node's `inverse_scale_factor`).
+//!
+//! Row bands are derived cumulatively (each row starts at the previous
+//! row's maximum cell bottom, the first at its cells' top edge), column
+//! boundaries from the laid-out cell groups on both sides.
+//!
+//! Writes happen only when a value actually changes (exact-epsilon
+//! comparison), so settled tables stay write-free; a table without
+//! layout yet is left untouched instead of panicking.
 //!
 //! The overlay *structure* is fixed at spawn: adding or removing a
 //! border or row decoration after spawn does not create or destroy
-//! overlay nodes. Mutating the stored configuration
+//! overlay nodes.
+//!
+//! Mutating the stored configuration
 //! ([`TableNode::border`](super::TableNode::border) sides,
 //! [`TableNode::row_decorations`](super::TableNode::row_decorations))
 //! does take effect on the next pass for the nodes that exist —
@@ -593,8 +600,9 @@ pub enum TableOverlayNode {
 }
 
 /// Creates the shared initial absolute node for an overlay: pinned at
-/// the padding-box origin with zero extent (the decoration sync
-/// sizes it after the first layout) and no picking.
+/// the padding-box origin with `right`/`bottom` left `Auto`, carrying
+/// `width`, `height` and `radius`. The decoration sync completes its
+/// geometry after the first layout, and callers add `Pickable::IGNORE`.
 fn overlay_node(width: f32, height: f32, radius: BorderRadius) -> Node {
     Node {
         position_type: PositionType::Absolute,
@@ -790,8 +798,8 @@ fn set_px(field: &mut Val, desired: f32) {
     }
 }
 
-/// The laid-out cell rects and table extents one decoration pass
-/// prices every overlay from, all in padding-box coordinates.
+/// The table extents and derived bands one decoration pass prices
+/// every overlay from, all in padding-box coordinates.
 struct TableGeometry {
     /// Padding-box width of the table root (logical pixels).
     table_width: f32,

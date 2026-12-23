@@ -3,32 +3,35 @@
 //! WP-5/SCROLL-09 + FEHL-09, re-audit S-09/S-10).
 //!
 //! Target resolution mirrors Flutter's `ScrollAction.invoke`: the
-//! scroll view enclosing the focused entity ([`InputFocus`]) wins;
-//! when focus sits outside every scroll view (or nowhere), the
-//! primary fallback applies — `PrimaryScrollController.maybeOf`'s
-//! nearest-ancestor resolution first (a
-//! [`super::control::PrimaryScrollControllerComponent`] at or above
-//! the focused entity, WP-24-8), then the app-wide
-//! [`PrimaryScrollController`] resource — but only when it resolves
-//! to exactly one scroll root (Flutter asserts the single-position
-//! case, `widgets/scrollable_helpers.dart:464-483`; this system
-//! silently does nothing for zero or several clients). A nearer
-//! ancestor primary shadows the resource wholesale, even when empty
-//! (Flutter's `.none` analogue): the fallback never falls through.
-//! Focus inside a [`KeyboardScrollExempt`] subtree disables keyboard
-//! scrolling entirely (including the primary fallback): the focused
-//! widget owns the keys.
+//! scroll view enclosing the focused entity ([`InputFocus`]) wins.
+//! When focus sits outside every scroll view (or nowhere), the primary
+//! fallback applies.
+//!
+//! That fallback is `PrimaryScrollController.maybeOf`'s nearest-ancestor
+//! resolution first (a [`super::control::PrimaryScrollControllerComponent`]
+//! at or above the focused entity, WP-24-8), then the app-wide
+//! [`PrimaryScrollController`] resource — but only when it resolves to
+//! exactly one scroll root (Flutter asserts the single-position case,
+//! `widgets/scrollable_helpers.dart:464-483`; this system silently does
+//! nothing for zero or several clients).
+//!
+//! A nearer ancestor primary shadows the resource wholesale, even when
+//! empty (Flutter's `.none` analogue): the fallback never falls
+//! through. Focus inside a [`KeyboardScrollExempt`] subtree disables
+//! keyboard scrolling entirely (including the primary fallback): the
+//! focused widget owns the keys.
 //!
 //! Arrow keys are gated by the platform modifier the target view's
 //! [`ScrollConfig::platform`] implies (Flutter's shortcut tables,
 //! `widgets/app.dart:1294-1313,1337-1348,1367-1395`): Ctrl on
 //! Windows/Linux/Android/Fuchsia, Meta on macOS/iOS, plain (legacy /
-//! web-style) when no platform is stamped. Plain arrows on a
-//! platform-stamped view are focus traversal, so they never scroll
-//! here. `PageUp`/`PageDown` need no modifier on any platform.
-//! `Home`/`End` are a documented Bevy extension (Flutter's
-//! `ScrollIntent` defaults have no such intents) and follow the
-//! arrow modifier rule.
+//! web-style) when no platform is stamped.
+//!
+//! Plain arrows on a platform-stamped view are focus traversal, so they
+//! never scroll here. `PageUp`/`PageDown` need no modifier on any
+//! platform. `Home`/`End` are a documented Bevy extension (Flutter's
+//! `ScrollIntent` defaults have no such intents) and follow the arrow
+//! modifier rule.
 //!
 //! Accepted intents still pass two gates before anything moves
 //! (Flutter `ScrollAction.invoke`, `widgets/scrollable_helpers.dart:503-517`):
@@ -37,12 +40,15 @@
 //! and measured fits-content views stay put), and the directional
 //! increment must match the view's axis (PageUp/PageDown only scroll
 //! vertically, Left/Right only horizontally on single-axis views;
-//! `Both` views take both). The step size comes from the optional
-//! [`KeyboardIncrementCalculator`] component, else the Flutter
-//! defaults: 50 px per line, 80 % of the viewport per page. Arrow
-//! and page intents translate through the view's
-//! [`AxisDirection`] (WP-3): on a reversed view `ArrowDown` decreases
-//! the offset. Everything animates over 100 ms `EaseInOut` via
+//! `Both` views take both).
+//!
+//! The step size comes from the optional [`KeyboardIncrementCalculator`]
+//! component, else the Flutter defaults: 50 px per line, 80 % of the
+//! viewport per page.
+//!
+//! Arrow and page intents translate through the view's [`AxisDirection`]
+//! (WP-3): on a reversed view `ArrowDown` decreases the offset.
+//! Everything animates over 100 ms `EaseInOut` via
 //! [`ScrollViewState::animate_to`] (reduced motion snaps).
 
 use super::config::AxisDirection;
@@ -105,13 +111,15 @@ pub type KeyboardIncrementCalculatorFn = Arc<dyn Fn(ScrollIncrementDetails) -> f
 /// WP-5/SCROLL-09).
 ///
 /// Insert it on a scroll root to replace the default step sizes
-/// (50 px line / 80 % viewport page). The closure receives the step
-/// kind and the view's [`ScrollIncrementDetails::metrics`] and
-/// returns the (unsigned-by-convention) increment magnitude; the
-/// directional sign is applied afterwards exactly like Flutter's
-/// `getDirectionalIncrement` (`widgets/scrollable_helpers.dart:452-460`).
-/// A non-finite return falls back to the default for that step kind,
-/// so a broken closure cannot wedge the view.
+/// (50 px line / 80 % viewport page).
+///
+/// The closure receives the step kind and the view's
+/// [`ScrollIncrementDetails::metrics`] and returns the
+/// (unsigned-by-convention) increment magnitude; the directional sign
+/// is applied afterwards exactly like Flutter's `getDirectionalIncrement`
+/// (`widgets/scrollable_helpers.dart:452-460`). A non-finite return
+/// falls back to the default for that step kind, so a broken closure
+/// cannot wedge the view.
 ///
 /// This lives on its own component — not on [`ScrollConfig`] —
 /// because a closure is neither `PartialEq` nor a plain data value
@@ -238,13 +246,13 @@ fn default_increment(
     }
 }
 
-/// The view direction an intent on `intent_axis` is compared
-/// against: a two-dimensional root's own per-axis direction
-/// (issue #46), else the state's resolved [`AxisDirection`],
-/// except that a [`ScrollAxis::Both`] view (whose resolved
-/// direction is the vertical one) derives its horizontal
-/// direction from the same reversed flag (the pre-existing
-/// both-axes sign flip).
+/// The view direction an intent on `intent_axis` is compared against.
+///
+/// For a two-dimensional root it is the root's own per-axis direction
+/// (issue #46), else the state's resolved [`AxisDirection`]. A
+/// [`ScrollAxis::Both`] view (whose resolved direction is the vertical
+/// one) derives its horizontal direction from the same reversed flag
+/// (the pre-existing both-axes sign flip).
 const fn view_direction_for_axis(
     state: &ScrollViewState,
     intent_axis: ScrollAxis,
@@ -263,13 +271,14 @@ const fn view_direction_for_axis(
     }
 }
 
-/// Signed pixels-space increment for one directional intent
-/// (Flutter `ScrollAction.getDirectionalIncrement`,
-/// `widgets/scrollable_helpers.dart:452-460`): `+increment` when the
-/// intent direction equals the view's direction on that axis,
-/// `-increment` when it is the opposite, `0.0` when the intent's
-/// axis does not match the view's axis at all. The magnitude comes
-/// from `calculator` when present and finite, else the Flutter
+/// Signed pixels-space increment for one directional intent (Flutter
+/// `ScrollAction.getDirectionalIncrement`,
+/// `widgets/scrollable_helpers.dart:452-460`).
+///
+/// `+increment` when the intent direction equals the view's direction
+/// on that axis, `-increment` when it is the opposite, `0.0` when the
+/// intent's axis does not match the view's axis at all. The magnitude
+/// comes from `calculator` when present and finite, else the Flutter
 /// defaults (50 px line, 80 % page).
 fn directional_increment(
     intent: AxisDirection,

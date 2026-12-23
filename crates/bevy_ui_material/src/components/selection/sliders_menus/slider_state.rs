@@ -21,35 +21,38 @@ use bevy::ui::Val;
 /// Default length of a slider without an explicit length, in logical pixels.
 ///
 /// Flutter's unbounded-width preference is the 144 dp minimum track
-/// (`_minPreferredTrackWidth`, `slider.dart:1216`) plus the widest
-/// slider part, the 48 dp overlay (`_maxSliderPartWidth`,
-/// `slider.dart:1700-1725`) — 192 dp in total. The spawn root still
-/// takes `Percent(100)` of a bounded parent; this length is only the
-/// minimum fallback and the nominal length for unmeasured conversions
-/// (range separation, the 2024 track gap). (T28)
+/// (`_minPreferredTrackWidth`, `slider.dart:1216`) plus the widest slider
+/// part, the 48 dp overlay (`_maxSliderPartWidth`, `slider.dart:1700-1725`)
+/// — 192 dp in total.
+///
+/// The spawn root still takes `Percent(100)` of a bounded parent; this length
+/// is only the minimum fallback and the nominal length for unmeasured
+/// conversions (range separation, the 2024 track gap). (T28)
 pub const SLIDER_DEFAULT_LENGTH_DP: f32 = 192.0;
 
-/// Minimum separation of the two range-slider handles for the 2023/M2
-/// generation, in logical pixels along the track (Flutter M2 defaults
-/// `minThumbSeparation => 8`, `range_slider.dart:2152`). The 2024/M3
-/// generation separates by 0 dp (`range_slider.dart:2233`) and discrete
-/// sliders always separate by 0 (`_minThumbSeparationValue`,
+/// Minimum separation of the two range-slider handles, in logical pixels
+/// along the track, for the 2023/M2 generation.
+///
+/// Flutter M2 defaults `minThumbSeparation => 8` (`range_slider.dart:2152`).
+/// The 2024/M3 generation separates by 0 dp (`range_slider.dart:2233`) and
+/// discrete sliders always separate by 0 (`_minThumbSeparationValue`,
 /// `range_slider.dart:1007-1008`); see
 /// [`Md3SliderGeneration::min_thumb_separation_dp`].
 pub(super) const SLIDER_RANGE_MIN_SEPARATION_DP: f32 = 8.0;
 
-/// Converts the minimum handle separation into value units for a track
-/// of `track_width_dp` logical pixels over `span` value units.
+/// Converts the minimum handle separation into value units for a track of
+/// `track_width_dp` logical pixels over `span` value units.
 ///
-/// The single separation rule shared by both range setters, the drag
-/// observers (which pass the measured track width) and the frame sync
-/// (which re-asserts the separation against the measured width after
-/// any programmatic write): discrete sliders separate by `0.0`,
-/// otherwise `separation_dp` (the theme override when set, else the
-/// generation separation — WP-27-1/MAT-31-Rest) scaled by
-/// `span / track_width_dp` (Flutter divides by `_trackRect.width`,
-/// `range_slider.dart:1007-1008`). A non-positive span or width yields
-/// `0.0` (no separation enforced).
+/// This is the single separation rule shared by both range setters, the drag
+/// observers (which pass the measured track width) and the frame sync (which
+/// re-asserts the separation against the measured width after any
+/// programmatic write).
+///
+/// Discrete sliders separate by `0.0`, otherwise `separation_dp` (the theme
+/// override when set, else the generation separation — WP-27-1/MAT-31-Rest)
+/// is scaled by `span / track_width_dp` (Flutter divides by `_trackRect.width`,
+/// `range_slider.dart:1007-1008`). A non-positive span or width yields `0.0`
+/// (no separation enforced).
 #[must_use]
 pub(super) const fn range_min_separation(
     span: f32,
@@ -331,15 +334,15 @@ pub enum Md3ShowValueIndicator {
 /// Allowed pointer interactions of a slider (md-inputs WP-10/T30,
 /// Flutter `SliderInteraction`, `slider.dart:46-73`).
 ///
-/// The mode gates pointer gestures only — keyboard adjustment and
-/// assistive-technology increment/decrement/set-value stay available
-/// in every mode, exactly as Flutter (`increaseAction`/
-/// `decreaseAction` never consult `allowedInteraction`,
-/// `slider.dart:1994-2018`). Pointer gating happens in the MD3
-/// observers over the native `SliderValue` pipeline (the native
-/// `TrackClick` mapping is [`Self::track_click`]); the value-change
-/// observer is the mirror's only writer, so a mode-forbidden payload
-/// never lands in the native mirror at all (the painted thumb never
+/// The mode gates pointer gestures only: keyboard adjustment and
+/// assistive-technology increment/decrement/set-value stay available in every
+/// mode, exactly as Flutter (`increaseAction`/`decreaseAction` never consult
+/// `allowedInteraction`, `slider.dart:1994-2018`).
+///
+/// Pointer gating happens in the MD3 observers over the native `SliderValue`
+/// pipeline (the native `TrackClick` mapping is [`Self::track_click`]); the
+/// value-change observer is the mirror's only writer, so a mode-forbidden
+/// payload never lands in the native mirror at all (the painted thumb never
 /// moves either).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -386,13 +389,14 @@ impl Md3SliderAllowedInteraction {
         !self.requires_thumb() || on_thumb
     }
 
-    /// Maps the mode onto the native `bevy_ui_widgets` track-click
-    /// behaviour: modes that never snap on a track press use the
-    /// relative-drag `Drag` pipeline (the native drag payload is the
-    /// drag-start value plus the pointer delta, mirroring Flutter's
+    /// Maps the mode onto the native `bevy_ui_widgets` track-click behaviour.
+    ///
+    /// Modes that never snap on a track press use the relative-drag `Drag`
+    /// pipeline (the native drag payload is the drag-start value plus the
+    /// pointer delta, mirroring Flutter's
     /// `_currentDragValue += primaryDelta / trackWidth` for
-    /// `slideOnly`/`slideThumb`, `slider.dart:1655-1657`); tap modes
-    /// keep the current `Snap` press payload.
+    /// `slideOnly`/`slideThumb`, `slider.dart:1655-1657`); tap modes keep the
+    /// current `Snap` press payload.
     #[must_use]
     pub const fn track_click(self) -> bevy::ui_widgets::TrackClick {
         if self.allows_tap_snap() {
@@ -649,14 +653,16 @@ impl Md3SliderState {
     }
 
     /// Re-asserts the symmetric range separation for `track_width_dp`
-    /// (MAT-03): the lower handle is clamped to at most
-    /// `range_end - separation` first, then the upper handle to at
-    /// least `value + separation` — both floored/capped at the bounds,
-    /// so an out-of-separation pair settles with the upper handle
-    /// keeping its position where the bounds allow. A non-positive
-    /// width falls back to [`SLIDER_DEFAULT_LENGTH_DP`]. Shared by
-    /// [`Self::set_bounds`] and the frame sync, whose measured width
-    /// can differ from the setters' nominal default length.
+    /// (MAT-03).
+    ///
+    /// The lower handle is clamped to at most `range_end - separation` first,
+    /// then the upper handle to at least `value + separation`; both are
+    /// floored/capped at the bounds, so an out-of-separation pair settles with
+    /// the upper handle keeping its position where the bounds allow.
+    ///
+    /// A non-positive width falls back to [`SLIDER_DEFAULT_LENGTH_DP`]. Shared
+    /// by [`Self::set_bounds`] and the frame sync, whose measured width can
+    /// differ from the setters' nominal default length.
     pub(super) const fn enforce_range_separation(&mut self, track_width_dp: f32) {
         if !self.kind.is_range() {
             return;
@@ -684,8 +690,10 @@ impl Md3SliderState {
     /// [`Self::set_range_end`]: Flutter clamps the start drag at
     /// `end - _minThumbSeparationValue`, `range_slider.dart:1417-1420`),
     /// with the separation converted against
-    /// [`SLIDER_DEFAULT_LENGTH_DP`]; the frame sync re-asserts it
-    /// against the measured track width.
+    /// [`SLIDER_DEFAULT_LENGTH_DP`].
+    ///
+    /// The frame sync re-asserts the separation against the measured track
+    /// width.
     #[must_use]
     pub const fn set_value(&mut self, value: f32) -> f32 {
         let upper = if self.kind.is_range() {
@@ -700,25 +708,27 @@ impl Md3SliderState {
 
     /// Sets the upper value of a range slider.
     ///
-    /// The result is snapped and clamped to at least
-    /// `value + separation` (MAT-03: the generation's separation in dp
-    /// — 8 dp for 2023/M2, 0 dp for 2024/M3, 0 dp when discrete —
-    /// converted from track pixels against
-    /// [`SLIDER_DEFAULT_LENGTH_DP`]); the bound itself clamps at `max`.
-    /// Flutter clamps the end drag at
+    /// The result is snapped and clamped to at least `value + separation`
+    /// (MAT-03: the generation's separation in dp, converted from track
+    /// pixels against [`SLIDER_DEFAULT_LENGTH_DP`]); the bound itself clamps
+    /// at `max`.
+    ///
+    /// The generation separation is 8 dp for 2023/M2, 0 dp for 2024/M3 and
+    /// 0 dp when discrete. Flutter clamps the end drag at
     /// `start + _minThumbSeparationValue` (`range_slider.dart:1421-1426`).
     #[must_use]
     pub const fn set_range_end(&mut self, value: f32) -> f32 {
         self.set_range_end_with_track_width(value, SLIDER_DEFAULT_LENGTH_DP)
     }
 
-    /// Sets the upper value of a range slider against a measured track
-    /// width (the drag path): the separation is
-    /// `range_min_separation` for `track_width_dp`, falling back to
-    /// [`SLIDER_DEFAULT_LENGTH_DP`] for a non-positive width, so a narrow
-    /// track enforces the full generation separation instead of the
-    /// nominal-length fraction. The frame sync re-asserts the same rule
-    /// after writes.
+    /// Sets the upper value of a range slider against a measured track width
+    /// (the drag path).
+    ///
+    /// The separation is `range_min_separation` for `track_width_dp`, falling
+    /// back to [`SLIDER_DEFAULT_LENGTH_DP`] for a non-positive width, so a
+    /// narrow track enforces the full generation separation instead of the
+    /// nominal-length fraction. The frame sync re-asserts the same rule after
+    /// writes.
     #[must_use]
     pub const fn set_range_end_with_track_width(&mut self, value: f32, track_width_dp: f32) -> f32 {
         let snapped = snap_and_clamp(value, self.min, self.max, self.steps);
@@ -810,14 +820,16 @@ impl Md3SliderState {
         snap_and_clamp(self.value, self.min, self.max, self.steps)
     }
 
-    /// Returns one adjustment step in value units, shared by the
-    /// keyboard path and the assistive-technology semantics actions
-    /// (WP-10/T05): `1/divisions` of the span on discrete sliders,
-    /// otherwise 5 % of the span — Flutter's `_semanticActionUnit`
-    /// (`slider.dart:1980`: `divisions != null ? 1.0 / divisions :
-    /// _adjustmentUnit`) with the non-iOS/macOS `_adjustmentUnit` of
-    /// `0.05` (`slider.dart:1492-1505`, the same 5 % the keyboard
-    /// contract uses). A degenerate span steps by `0.0`.
+    /// Returns one adjustment step in value units, shared by the keyboard path
+    /// and the assistive-technology semantics actions (WP-10/T05).
+    ///
+    /// Discrete sliders step by `1/divisions` of the span, otherwise by 5 % of
+    /// the span: Flutter's `_semanticActionUnit` (`slider.dart:1980`:
+    /// `divisions != null ? 1.0 / divisions : _adjustmentUnit`) with the
+    /// non-iOS/macOS `_adjustmentUnit` of `0.05` (`slider.dart:1492-1505`, the
+    /// same 5 % the keyboard contract uses).
+    ///
+    /// A degenerate span steps by `0.0`.
     #[must_use]
     pub const fn semantic_step(&self) -> f32 {
         let span = self.max - self.min;
@@ -982,29 +994,32 @@ pub(super) fn slider_active_span_for(state: &Md3SliderState, fraction: f32) -> (
 /// Returns the secondary track segment's logical `(start, span)` for a
 /// primary-handle `fraction`, or `None` when no segment paints (T14).
 ///
-/// Flutter paints the secondary segment only while the secondary value
-/// sits past the thumb in the direction of increasing value
-/// (`showSecondaryTrack`, `slider_parts.dart:372-393`): logically
-/// `secondary > value`, checked before any RTL mirroring — under RTL
-/// both positions mirror, so the condition is unchanged. The segment
-/// spans from the thumb to the secondary value.
+/// Flutter paints the secondary segment only while the secondary value sits
+/// past the thumb in the direction of increasing value (`showSecondaryTrack`,
+/// `slider_parts.dart:372-393`): logically `secondary > value`, checked
+/// before any RTL mirroring, since under RTL both positions mirror and the
+/// condition is unchanged.
+///
+/// The segment spans from the thumb to the secondary value.
 pub(super) fn slider_secondary_span(state: &Md3SliderState, fraction: f32) -> Option<(f32, f32)> {
     let secondary = normalize(state.secondary_track_value?, state.min, state.max);
     (secondary > fraction).then_some((fraction, secondary - fraction))
 }
 
-/// Live slider colour properties (WP-24-5 spawn wiring, WP-26-2/MAT-31
-/// live repaint).
+/// Live slider colour properties (WP-24-5 spawn wiring, WP-26-2/MAT-31 live
+/// repaint).
 ///
-/// Carries the full effective `widget > builder theme >
-/// Md3Theme.slider_theme` [`Md3StateProperty`] per colour role (like
-/// the switch style properties on the toggles), instead of tokens
-/// stamped against the spawn interaction. The advance loop resolves
-/// them against the living
-/// [`Md3InteractionState`] every frame ([`Self::enabled_paints`] /
-/// [`Self::disabled_paints`]), so hovered/pressed/focused/dragged
-/// variants reach the paint; token bindings on the painted children
-/// keep scheme repaint ownership between interaction changes.
+/// Carries the full effective
+/// `widget > builder theme > Md3Theme.slider_theme` [`Md3StateProperty`] per
+/// colour role (like the switch style properties on the toggles), instead of
+/// tokens stamped against the spawn interaction.
+///
+/// The advance loop resolves them against the living [`Md3InteractionState`]
+/// every frame ([`Self::enabled_paints`] / [`Self::disabled_paints`]), so
+/// hovered/pressed/focused/dragged variants reach the paint; token bindings on
+/// the painted children keep scheme repaint ownership between interaction
+/// changes.
+///
 /// `None` per role keeps the M3 generation defaults.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Md3SliderStyleProperties {
@@ -1213,9 +1228,10 @@ pub struct Md3SliderOverlay {
 /// Flutter animates the discrete position controller towards a tapped value
 /// over `75 ms / distance` on `Curves.easeInOut` (`slider.dart:1278-1285`)
 /// while the logical value (and the `onChanged` payload) already carries the
-/// tapped stop. `displayed_fraction` is the normalised position the thumb
-/// and track paint from; it catches up to the logical value when the run
-/// settles.
+/// tapped stop.
+///
+/// `displayed_fraction` is the normalised position the thumb and track paint
+/// from; it catches up to the logical value when the run settles.
 #[derive(Component, Debug, Clone, Copy)]
 pub(crate) struct Md3SliderTapAnimation {
     /// Normalised fraction currently painted.
@@ -1291,22 +1307,23 @@ pub(crate) struct Md3SliderGestureActive;
 /// Picking delivers press/drag events to every hovered entity, so a drag that
 /// starts on the upper thumb also reaches the slider root, where the native
 /// single-value slider would drive the *lower* handle to the pointer position
-/// (the start thumb jumping to the drag point). While this marker is present
-/// the native payload path is suppressed and only the upper-thumb drag
-/// observer moves `range_end`; the lower value stays put, mirroring Flutter's
-/// `RangeSlider` thumb selection (`range_slider.dart` `_startInteraction`
-/// picks one thumb and drags only that one).
+/// (the start thumb jumping to the drag point).
+///
+/// While this marker is present the native payload path is suppressed and
+/// only the upper-thumb drag observer moves `range_end`; the lower value stays
+/// put, mirroring Flutter's `RangeSlider` thumb selection (`range_slider.dart`
+/// `_startInteraction` picks one thumb and drags only that one).
 #[derive(Component, Debug, Default, Clone, Copy)]
 pub(crate) struct Md3SliderUpperThumbActive;
 
-/// Pointer-gesture record for the interaction-mode gate (WP-10/T30):
-/// present from a pointer press (or a press-less drag start) until
-/// release/cancel, remembering whether the gesture landed on a thumb.
+/// Pointer-gesture record for the interaction-mode gate (WP-10/T30), present
+/// from a pointer press (or a press-less drag start) until release/cancel.
 ///
-/// The press value needs no separate record: suppressed payloads never
-/// mutate [`Md3SliderState`], so the value the value-change observer
-/// re-asserts into the native mirror is always the current state value;
-/// the painted thumb is gated before any repaint.
+/// It remembers whether the gesture landed on a thumb. The press value needs
+/// no separate record: suppressed payloads never mutate [`Md3SliderState`],
+/// so the value the value-change observer re-asserts into the native mirror is
+/// always the current state value; the painted thumb is gated before any
+/// repaint.
 #[derive(Component, Debug, Default, Clone, Copy)]
 pub(crate) struct Md3SliderPointerGate {
     /// Whether the press/drag start landed on a primary or upper thumb.
@@ -1318,13 +1335,14 @@ pub(crate) struct Md3SliderPointerGate {
     pub(super) range_upper: Option<bool>,
 }
 
-/// Drag-start anchor recorded for the RTL pointer conversion
-/// (MAT-01): present from `PointerDragStart` until release/cancel,
-/// it pairs the logical Material value at drag start with the native
-/// `SliderValue` the native drag offsets its payloads from. The two
-/// can differ after a snapped RTL track tap (the tap snaps the logical
-/// value into the mirror without snapping the drag's native offset
-/// base), which is exactly why both are recorded.
+/// Drag-start anchor recorded for the RTL pointer conversion (MAT-01),
+/// present from `PointerDragStart` until release/cancel.
+///
+/// It pairs the logical Material value at drag start with the native
+/// `SliderValue` the native drag offsets its payloads from. The two can differ
+/// after a snapped RTL track tap (the tap snaps the logical value into the
+/// mirror without snapping the drag's native offset base), which is exactly
+/// why both are recorded.
 #[derive(Component, Debug, Default, Clone, Copy)]
 pub(crate) struct Md3SliderDragAnchor {
     /// Logical state value at drag start.
@@ -1333,15 +1351,16 @@ pub(crate) struct Md3SliderDragAnchor {
     pub(super) native: f32,
 }
 
-/// Set by the thumb-registered press observers while a gesture that
-/// landed on a thumb owns the slider (WP-10/T30).
+/// Set by the thumb-registered press observers while a gesture that landed on
+/// a thumb owns the slider (WP-10/T30).
 ///
-/// `PointerPress` propagates with `PointerTraversal`, which rewrites
-/// the event entity to each ancestor — by the time the root press
-/// observer runs, the thumb origin is no longer visible in the
-/// event, so the thumb observers (registered on the thumb entities
-/// themselves, like the upper-thumb activation) record it here; the
-/// value-change gate ORs this marker with the gate record.
+/// `PointerPress` propagates with `PointerTraversal`, which rewrites the event
+/// entity to each ancestor: by the time the root press observer runs, the
+/// thumb origin is no longer visible in the event, so the thumb observers
+/// (registered on the thumb entities themselves, like the upper-thumb
+/// activation) record it here.
+///
+/// The value-change gate ORs this marker with the gate record.
 #[derive(Component, Debug, Default, Clone, Copy)]
 pub(crate) struct Md3SliderThumbPress;
 
@@ -1539,12 +1558,15 @@ pub(super) enum Md3RangeThumb {
 
 /// Port of Flutter's `_defaultRangeThumbSelector`
 /// (`range_slider.dart:610-647`), in normalised (`0.0..=1.0`) track
-/// fractions: the touch radius is half of
-/// `max(thumb_width_dp, 48 dp)` (`_minTouchTargetWidth`, `:426,618`);
-/// when both thumbs are inside it, the drag displacement `dx_dp`
-/// chooses (negative towards the start under LTR, mirrored under RTL)
-/// and a zero displacement selects nothing (the overlap pause); in
-/// every other case the thumb before the handles' midpoint wins
+/// fractions.
+///
+/// The touch radius is half of `max(thumb_width_dp, 48 dp)`
+/// (`_minTouchTargetWidth`, `:426,618`). When both thumbs are inside it, the
+/// drag displacement `dx_dp` chooses (negative towards the start under LTR,
+/// mirrored under RTL) and a zero displacement selects nothing (the overlap
+/// pause).
+///
+/// In every other case the thumb before the handles' midpoint wins
 /// (`tap * 2 < start + end`, ties go to the end thumb).
 #[must_use]
 pub(super) const fn default_range_thumb_selector(
@@ -1584,26 +1606,30 @@ pub(super) const fn default_range_thumb_selector(
 /// Converts a native `bevy_ui_widgets` slider payload into the logical
 /// (Material) value for pointer gestures (MAT-01).
 ///
-/// The native pipeline reports *visual* positions: a track tap snap is
-/// the absolute visual fraction (`slider.dart:1560-1570` mirrors it
-/// with `_getValueFromVisualPosition`), while a drag payload is the
-/// drag-start offset plus the physical pointer delta, whose logical
-/// direction Flutter negates under RTL (`slider.dart:1651-1655`) —
-/// mirroring the absolute drag payload would jump the thumb whenever
-/// the drag-start offset is not the track centre, so drag payloads
-/// mirror the delta around the recorded [`Md3SliderDragAnchor`]
-/// instead. The anchor's logical half is the pointer's logical
-/// position at drag start (the snapped tap value for the selected
-/// thumb, or the paused tap), which differs from the native offset
-/// base whenever the routed thumb is not the lower one; in that case
-/// even LTR drags must apply the delta around the anchor rather than
-/// the raw payload. When the anchor pair agrees (the ordinary
-/// lower/single-thumb drag) and under LTR the raw payload already is
-/// the logical value and passes through bit-identical. Payloads
-/// without a recorded pointer gesture (programmatic sets,
-/// host-driven `ValueChange`s, the zero-stepped native keyboard
-/// path) are already logical and pass through raw; vertical payloads
-/// (`rtl == false` with an agreeing anchor) do as well.
+/// The native pipeline reports *visual* positions: a track tap snap is the
+/// absolute visual fraction (`slider.dart:1560-1570` mirrors it with
+/// `_getValueFromVisualPosition`), while a drag payload is the drag-start
+/// offset plus the physical pointer delta, whose logical direction Flutter
+/// negates under RTL (`slider.dart:1651-1655`).
+///
+/// Mirroring the absolute drag payload would jump the thumb whenever the
+/// drag-start offset is not the track centre, so drag payloads mirror the
+/// delta around the recorded [`Md3SliderDragAnchor`] instead.
+///
+/// The anchor's logical half is the pointer's logical position at drag start
+/// (the snapped tap value for the selected thumb, or the paused tap), which
+/// differs from the native offset base whenever the routed thumb is not the
+/// lower one; in that case even LTR drags must apply the delta around the
+/// anchor rather than the raw payload.
+///
+/// When the anchor pair agrees (the ordinary lower/single-thumb drag) and
+/// under LTR the raw payload already is the logical value and passes through
+/// bit-identical.
+///
+/// Payloads without a recorded pointer gesture (programmatic sets,
+/// host-driven `ValueChange`s, the zero-stepped native keyboard path) are
+/// already logical and pass through raw; vertical payloads (`rtl == false`
+/// with an agreeing anchor) do as well.
 #[must_use]
 pub(super) const fn logical_pointer_value(
     rtl: bool,

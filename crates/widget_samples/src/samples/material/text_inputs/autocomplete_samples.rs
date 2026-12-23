@@ -11,6 +11,8 @@ use bevy_ui_material::core::events::{Activate, Md3TextChanged, Md3TextSubmitted}
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// Returns the indexes of `options` whose lowercase text starts with the
+/// lowercase `text`.
 fn prefix_only(text: &str, options: &[String]) -> Vec<usize> {
     let needle = text.to_lowercase();
     options
@@ -21,6 +23,8 @@ fn prefix_only(text: &str, options: &[String]) -> Vec<usize> {
         .collect()
 }
 
+/// Reports selections from the autocomplete rooted at `root` in the status
+/// pill, prefixed with `label`.
 fn observe_autocomplete(
     cx: &mut SampleContext<'_, '_, '_>,
     root: Entity,

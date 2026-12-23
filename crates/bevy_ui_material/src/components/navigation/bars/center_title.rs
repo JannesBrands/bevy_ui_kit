@@ -3,16 +3,18 @@
 //! Flutter's `NavigationToolbar` centres the middle widget in the *full*
 //! toolbar width and then clamps its start into the interval left by the
 //! leading/trailing slots plus `middleSpacing`
-//! (`widgets/navigation_toolbar.dart:130-157` in the Flutter SDK). The
-//! crate keeps its in-flow flex body (so a long title clips inside the
+//! (`widgets/navigation_toolbar.dart:130-157` in the Flutter SDK).
+//!
+//! The crate keeps its in-flow flex body (so a long title clips inside the
 //! body instead of painting over the actions) and a measured sync shifts
 //! the body by the difference between that clamped start and the
 //! remaining-space centre the flex layout produces (`Welle-2` plan WP-5).
+//!
 //! Measurements come from the previous frame's `ComputedNode` sizes and
 //! text layouts — the documented one-frame lag every `ComputedNode`
 //! reader in this crate accepts; before the first layout (or in headless
-//! hosts without `UiPlugin`) an estimated shift derived from the spawn-time slot
-//! widths is used instead.
+//! hosts without `UiPlugin`) an estimated shift derived from the spawn-time
+//! slot widths is used instead.
 
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;

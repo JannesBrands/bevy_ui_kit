@@ -23,15 +23,19 @@ use super::common::{
     small_button, spawn_caption, spawn_card, spawn_row, spawn_text, spawn_text_weighted, wrap_text,
 };
 
+/// Marks the status text reporting the preview font and registry size.
 #[derive(Component)]
 struct FontRegistryStatus;
 
+/// Marks the pangram text whose font changes with the selected choice.
 #[derive(Component)]
 struct FontSwitchSample;
 
+/// Stores which preview font a switcher button selects.
 #[derive(Component, Clone, Copy)]
 struct FontChoice(u32);
 
+/// Builds the `CUP-F10` page for the font registry and design tokens.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -178,6 +182,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Loads the bundled fonts and registers their family names.
 fn install_font_handles(commands: &mut Commands) {
     commands.queue(|world: &mut World| {
         let (inter, noto, bold) = {
@@ -199,6 +204,7 @@ fn install_font_handles(commands: &mut Commands) {
     });
 }
 
+/// Applies the chosen font to the sample text and updates the status.
 fn on_font_choice(
     event: On<CupertinoActivated>,
     choices: Query<&FontChoice>,

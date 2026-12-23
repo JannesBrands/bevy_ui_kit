@@ -9,19 +9,22 @@
 //! layers a widget-supplied property over an optional theme-resource
 //! property. Builders store resolvers and write the resolved value at
 //! spawn; runtime repaint follows the existing `Theme*Color` token
-//! mirrors. Since WP-24-5 the four toggle/slider types and the
-//! input-border type also live as [`Md3Theme`](super::theme::Md3Theme)
-//! fields (Flutter's `ThemeData.checkboxTheme` etc.): spawns read the
-//! theme field under a builder-supplied `theme_data` clone, which sits
-//! under the widget's own property — `widget > builder theme >
-//! Md3Theme field > M3 default`, with per-state fallthrough between
-//! the widget property and the effective theme property. Inserting
-//! the standalone `*ThemeData` resource alone remains inert for the
-//! toggle/slider types (spawns have no `World` access); it is kept as
+//! mirrors.
+//!
+//! Since WP-24-5 the four toggle/slider types and the input-border type
+//! also live as [`Md3Theme`](super::theme::Md3Theme) fields (Flutter's
+//! `ThemeData.checkboxTheme` etc.): spawns read the theme field under a
+//! builder-supplied `theme_data` clone, which sits under the widget's own
+//! property — `widget > builder theme > Md3Theme field > M3 default`,
+//! with per-state fallthrough between the widget property and the
+//! effective theme property.
+//!
+//! Inserting the standalone `*ThemeData` resource alone remains inert for
+//! the toggle/slider types (spawns have no `World` access); it is kept as
 //! the value type the theme field and the builder clones carry. The
-//! input-decoration standalone resource is the exception: the
-//! text-field visual sync reads it per frame and wins per field over
-//! the theme field (WP-27-1).
+//! input-decoration standalone resource is the exception: the text-field
+//! visual sync reads it per frame and wins per field over the theme field
+//! (WP-27-1).
 
 use crate::core::interaction::Md3InteractionState;
 use crate::foundations::color::SemanticToken;
@@ -47,13 +50,17 @@ pub type Md3StateColor = Md3StateProperty<Color>;
 /// Resolution order: `disabled > error > selected > pressed > dragged >
 /// hovered > focused > scrolled_under > default`. The order mirrors the M3
 /// default resolvers, which let the disabled palette win over every other
-/// state (`checkbox_defaults_m3.g.dart`, `switch.dart:2254-2259`). The
-/// dragged slot mirrors Flutter's `WidgetState.dragged`
+/// state (`checkbox_defaults_m3.g.dart`, `switch.dart:2254-2259`).
+///
+/// The dragged slot mirrors Flutter's `WidgetState.dragged`
 /// (`widget_state.dart:168-218`, re-audit-3 F12): sliders and sheets
-/// resolve a distinct value while being dragged. The `scrolled_under` slot
-/// mirrors `WidgetState.scrolledUnder` (`widget_state.dart:201-205`),
-/// populated from the [`crate::core::interaction::Md3ScrolledUnder`]
-/// marker (MAT-06); like Flutter, it adds no state-layer opacity of its own.
+/// resolve a distinct value while being dragged.
+///
+/// The `scrolled_under` slot mirrors `WidgetState.scrolledUnder`
+/// (`widget_state.dart:201-205`), populated from the
+/// [`crate::core::interaction::Md3ScrolledUnder`] marker (MAT-06); like
+/// Flutter, it adds no state-layer opacity of its own.
+///
 /// Use [`Md3StateResolver`] for arbitrary composed constraints, custom rule
 /// order, or `resolve_with` closures.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -366,8 +373,9 @@ pub fn resolve_state_resolver<T: Clone>(
 ///
 /// Carried by [`Md3Theme::checkbox_theme`](super::theme::Md3Theme::checkbox_theme)
 /// and by the builder's `theme_data` clone; every checkbox that does
-/// not supply its own builder property reads it at spawn. Flutter's
-/// `mouseCursor`/`splashRadius`/`materialTapTargetSize`/
+/// not supply its own builder property reads it at spawn.
+///
+/// Flutter's `mouseCursor`/`splashRadius`/`materialTapTargetSize`/
 /// `visualDensity` theme fields are not modelled: the cursor follows
 /// the backend marker derivation, the splash radius follows the node
 /// geometry, and the tap target/density come from the theme-wide
@@ -422,6 +430,7 @@ impl Md3CheckboxThemeData {
 /// builder slot has no unset state (the dot diameter and the
 /// tap-target size default to the Flutter defaults) resolve only
 /// while the builder still holds its default — see the radio spawn.
+///
 /// Flutter's `mouseCursor` stays unmodelled: the cursor follows the
 /// backend marker derivation (MAT-18), not a theme paint slot.
 #[derive(Resource, Debug, Clone, Default, PartialEq)]
@@ -496,12 +505,14 @@ impl Md3RadioThemeData {
 /// `switch_theme.dart:56-100`, simplified).
 ///
 /// Carried by [`Md3Theme::switch_theme`](super::theme::Md3Theme::switch_theme)
-/// and by the builder's `theme_data` clone (WP-24-5). Flutter's
-/// `thumbIcon`/`padding` theme fields are builder-owned here (the
-/// builder's `with_icons` flag and the fixed track geometry), and
+/// and by the builder's `theme_data` clone (WP-24-5).
+///
+/// Flutter's `thumbIcon`/`padding` theme fields are builder-owned here
+/// (the builder's `with_icons` flag and the fixed track geometry), and
 /// `splashRadius`/`materialTapTargetSize` come from node geometry and
-/// the theme-wide tap-target field respectively. The thumb shadow
-/// elevation (WP-27-1/MAT-16) models Flutter's internal
+/// the theme-wide tap-target field respectively.
+///
+/// The thumb shadow elevation (WP-27-1/MAT-16) models Flutter's internal
 /// `_SwitchConfig.thumbShadow` (`switch.dart:1489,2017,2373`): the
 /// spawn resolves it to a `ThemeElevation` binding on the thumb, so
 /// `Some(0.0)` paints no shadow and `None` keeps the M3 default
@@ -561,19 +572,23 @@ impl Md3SwitchThemeData {
 /// the Bevy-portable fields).
 ///
 /// Carried by [`Md3Theme::slider_theme`](super::theme::Md3Theme::slider_theme)
-/// and by the builder's `theme_data` clone. Shapes map onto the
-/// painted nodes' corner radii (`ShapeSpec` clamped to the painted
-/// extent, the crate's `BorderRadius` equivalent of Flutter's
-/// component shapes); `trackHeight`/`thumbSize`/
-/// `minThumbSeparation`/`trackGap` land on the slider state at spawn
-/// and govern every repaint through it; the 2024 pressed-state thumb
-/// narrowing is generation-owned geometry resolved by the advance
-/// loop. Deliberately absent: `year2023` (the builder's generation
-/// field), `allowedInteraction`/`mouseCursor`/`thumbSelector` (builder
-/// and backend slots), `showValueIndicator` and
-/// `valueIndicatorTextStyle` (builder slots), the range-thumb selector
-/// functions, and `overlappingShapeStrokeColor` (the crate paints no
-/// overlapping-shape indicator).
+/// and by the builder's `theme_data` clone.
+///
+/// Shapes map onto the painted nodes' corner radii (`ShapeSpec` clamped
+/// to the painted extent, the crate's `BorderRadius` equivalent of
+/// Flutter's component shapes).
+///
+/// `trackHeight`/`thumbSize`/`minThumbSeparation`/`trackGap` land on the
+/// slider state at spawn and govern every repaint through it; the 2024
+/// pressed-state thumb narrowing is generation-owned geometry resolved
+/// by the advance loop.
+///
+/// Deliberately absent: `year2023` (the builder's generation field),
+/// `allowedInteraction`/`mouseCursor`/`thumbSelector` (builder and
+/// backend slots), `showValueIndicator` and `valueIndicatorTextStyle`
+/// (builder slots), the range-thumb selector functions, and
+/// `overlappingShapeStrokeColor` (the crate paints no overlapping-shape
+/// indicator).
 #[derive(Resource, Debug, Clone, Default, PartialEq)]
 pub struct Md3SliderThemeData {
     /// Track height in dp (`SliderThemeData.trackHeight`); wins over

@@ -9,52 +9,56 @@ use bevy::ecs::entity::Entity;
 use bevy::math::{Vec2, Vec4};
 use bevy_ui_foundation::numeric::{finite_or, fraction_or};
 
-/// Radius-growth duration after a press is *confirmed* in seconds
+/// Radius-growth duration after a press is *confirmed*, in seconds
 /// (`225 ms`, `Curves.ease` in `material/ink_ripple.dart:21`).
 ///
-/// `confirm()`
-/// swaps the radius controller's duration to this value and calls
-/// `forward()` (`ink_ripple.dart:199-201`), so the controller value — and
-/// with it the eased radius — completes over the *remaining* fraction
-/// (`animation_controller.dart:660-666`), i.e. the value advances at
-/// `1 / 225 ms` until it reaches `1.0`.
+/// `confirm()` swaps the radius controller's duration to this value and
+/// calls `forward()` (`ink_ripple.dart:199-201`).
 ///
-/// It is not the held-press duration:
-/// see [`RIPPLE_UNCONFIRMED_RADIUS_SECS`].
+/// So the controller value — and with it the eased radius — completes
+/// over the *remaining* fraction (`animation_controller.dart:660-666`):
+/// the value advances at `1 / 225 ms` until it reaches `1.0`.
+///
+/// It is not the held-press duration: see
+/// [`RIPPLE_UNCONFIRMED_RADIUS_SECS`].
 pub const RIPPLE_RADIUS_SECS: f32 = 0.225;
 
-/// Radius-growth duration of an *unconfirmed* (still held) press in seconds.
+/// Radius-growth duration of an *unconfirmed* (still held) press, in
+/// seconds.
 ///
-/// (`1 s`, `ink_ripple.dart:19` › `_kUnconfirmedRippleDuration`, applied at
-/// `ink_ripple.dart:152`): the radius controller starts on this duration
-/// and crawls through `Curves.ease` for a full second while the pointer
-/// stays down.
+/// This is the `1 s` `_kUnconfirmedRippleDuration` from
+/// `ink_ripple.dart:19`, applied at `ink_ripple.dart:152`: the radius
+/// controller starts on this duration and crawls through `Curves.ease`
+/// for a full second while the pointer stays down.
 ///
-/// Only `confirm()` accelerates it to
-/// [`RIPPLE_RADIUS_SECS`]. Growing a held ripple over `225 ms` instead made
-/// the Bevy wavefront reach the held park ~4.4x sooner than Flutter's
-/// (radius at `50 %` of target: `~66 ms` vs Flutter's `~196 ms`).
+/// Only `confirm()` accelerates it to [`RIPPLE_RADIUS_SECS`]. Growing a
+/// held ripple over `225 ms` instead made the Bevy wavefront reach the
+/// held park ~4.4x sooner than Flutter's (radius at `50 %` of target:
+/// `~66 ms` vs Flutter's `~196 ms`).
 pub const RIPPLE_UNCONFIRMED_RADIUS_SECS: f32 = 1.0;
 
 /// Initial radius of the Flutter radius tween as a fraction of its target.
 ///
-/// (`0.30`, `ink_ripple.dart:155-158`: `Tween(begin: _targetRadius * 0.30,
-/// end: _targetRadius + 5.0)` chained through `Curves.ease`): the splash
-/// appears at `60 %` of its final diameter the instant the press lands and
-/// eases the remaining `70 %` out.
+/// This is `0.30` (`ink_ripple.dart:155-158`:
+/// `Tween(begin: _targetRadius * 0.30, end: _targetRadius + 5.0)` chained
+/// through `Curves.ease`): the splash appears at `60 %` of its final
+/// diameter the instant the press lands and eases the remaining `70 %`
+/// out.
 ///
-/// The tween fraction maps onto the held
-/// park as `0.30 + 0.70 * eased` on the CPU; the shader inverts that
-/// mapping to evaluate Flutter's exact pixel radius
-/// (`0.30 * target -> target + 5`, see [`RIPPLE_FINAL_RADIUS_OVERSHOOT_PX`]
-/// and the `InkRipple` branch of `md_ripple.wgsl`).
+/// The tween fraction maps onto the held park as `0.30 + 0.70 * eased`
+/// on the CPU; the shader inverts that mapping to evaluate Flutter's
+/// exact pixel radius (`0.30 * target -> target + 5`, see
+/// [`RIPPLE_FINAL_RADIUS_OVERSHOOT_PX`] and the `InkRipple` branch of
+/// `md_ripple.wgsl`).
 pub const RIPPLE_INITIAL_RADIUS_FRACTION: f32 = 0.30;
 
 /// Logical-pixel overshoot of Flutter's final ink radius past its target
 /// radius.
 ///
-/// (`+ 5.0`, `ink_ripple.dart:158`: `end: _targetRadius + 5.0`), where the
-/// target is the half-diagonal (`_getTargetRadius`, `ink_ripple.dart:43-53`).
+/// This is the `+ 5.0` in `ink_ripple.dart:158` (`end: _targetRadius +
+/// 5.0`), where the target is the half-diagonal (`_getTargetRadius`,
+/// `ink_ripple.dart:43-53`).
+///
 /// Flutter measures both in logical pixels and lets the canvas scale them
 /// by the device pixel ratio; the WGSL shader therefore receives this
 /// logical value multiplied by its `scale_factor` uniform (see
@@ -126,27 +130,35 @@ pub const RIPPLE_FADE_OUT_CANCEL_SECS: f32 = 0.075;
 
 /// Shader radius progress a held ripple settles on.
 ///
-/// The WGSL shader now receives alpha as a separate uniform
-/// (`ripple_alpha_progress`, fed from [`Md3RippleState::ripple_alpha`]), so
-/// this value only parks the *radius*: holding at `0.5` keeps the wavefront
-/// on screen indefinitely at full alpha. During a confirmed or cancelled
-/// fade-out the radius uniform likewise never passes the park — it
-/// completes to `0.5` (over the remaining `225 ms` fraction after a
-/// confirm, or along the `1 s` crawl after a cancel) and stays there while
-/// the alpha uniform drains, exactly like Flutter, whose radius tween
-/// ends at `target + 5` (`ink_ripple.dart:158`) and whose fade-out never
-/// touches the radius controller duration again (`confirm()` only swaps
-/// it to `225 ms` once, `ink_ripple.dart:199-201`). The previous sweep of
-/// the radius uniform from the park to `1.0` over the fade-out painted a
-/// disc up to ~2x Flutter's final radius during the drain (modelled at
-/// `+58 %`..`+71 %` at `300 ms` after release for a `100x40` button).
-/// Only the idle sentinel `1.0` sits past the park, at alpha `0`. The
-/// park is reached on Flutter's unconfirmed clock — the `1 s`
+/// The WGSL shader receives alpha as a separate uniform
+/// (`ripple_alpha_progress`, fed from [`Md3RippleState::ripple_alpha`]),
+/// so this value only parks the *radius*: holding at `0.5` keeps the
+/// wavefront on screen indefinitely at full alpha.
+///
+/// During a confirmed or cancelled fade-out the radius uniform likewise
+/// never passes the park. It completes to `0.5` (over the remaining
+/// `225 ms` fraction after a confirm, or along the `1 s` crawl after a
+/// cancel) and stays there while the alpha uniform drains.
+///
+/// That matches Flutter, whose radius tween ends at `target + 5`
+/// (`ink_ripple.dart:158`) and whose fade-out never touches the radius
+/// controller duration again (`confirm()` only swaps it to `225 ms`
+/// once, `ink_ripple.dart:199-201`).
+///
+/// The previous sweep of the radius uniform from the park to `1.0` over
+/// the fade-out painted a disc up to ~2x Flutter's final radius during
+/// the drain (modelled at `+58 %`..`+71 %` at `300 ms` after release for
+/// a `100x40` button). Only the idle sentinel `1.0` sits past the park,
+/// at alpha `0`.
+///
+/// The park is reached on Flutter's unconfirmed clock: the `1 s`
 /// `Curves.ease` crawl from [`RIPPLE_INITIAL_RADIUS_FRACTION`]
-/// (`ink_ripple.dart:19,152,157-158`) — because Flutter's target radius
-/// is the half-diagonal (`ink_ripple.dart:50-52`), so `0.5` here is
-/// Flutter's final radius from the (justified) box centre; the shader
-/// inverts the park mapping to recover the exact pixel radius.
+/// (`ink_ripple.dart:19,152,157-158`).
+///
+/// Flutter's target radius is the half-diagonal
+/// (`ink_ripple.dart:50-52`), so `0.5` here is Flutter's final radius
+/// from the (justified) box centre; the shader inverts the park mapping
+/// to recover the exact pixel radius.
 pub const RIPPLE_HELD_PROGRESS: f32 = 0.5;
 
 /// `Curves.ease` control points (`cubic-bezier(0.25, 0.1, 0.25, 1.0)`) used
@@ -157,7 +169,7 @@ pub const RIPPLE_EASE_CURVE: [f32; 4] = crate::foundations::motion::EASE;
 /// Fraction of the confirmed fade-out controller during which the alpha
 /// stays full (`225 / 375`, `ink_ripple.dart:26` › `_kFadeOutIntervalStart`).
 ///
-/// Applied by the `Interval(0.6, 1.0)` tween at `ink_ripple.dart:193-195`):
+/// Applied by the `Interval(0.6, 1.0)` tween at `ink_ripple.dart:193-195`:
 /// the `375 ms` fade-out only drains over its last `150 ms`.
 pub const RIPPLE_FADE_OUT_INTERVAL_START: f32 = 225.0 / 375.0;
 
@@ -202,15 +214,16 @@ pub const SPARKLE_NOISE_ALPHA_FADE_OUT_START: f32 = 40.0 / 90.0;
 
 /// Phase of the Flutter `InkRipple` state machine.
 ///
-/// `Expanding` covers the overlapping fade-in (`75 ms`) and the unconfirmed
-/// radius crawl (`1 s`, `Curves.ease`, from the `30 %` initial radius);
-/// `Held` is the persisted, fully grown ripple an unconfirmed (still
-/// pressed) splash parks on once the crawl completes; the two
-/// `FadingOut*` phases drain the *alpha* over the confirmed (`375 ms`,
-/// radius completing over the remaining `225 ms` fraction and then
-/// resting at [`RIPPLE_HELD_PROGRESS`]) or cancelled (`75 ms`, radius
-/// continuing along the `1 s` crawl) fade-out — Flutter never sweeps the
-/// radius past its final `target + 5` during a fade-out.
+/// `Expanding` covers the overlapping fade-in (`75 ms`) and the
+/// unconfirmed radius crawl (`1 s`, `Curves.ease`, from the `30 %`
+/// initial radius). `Held` is the persisted, fully grown ripple an
+/// unconfirmed (still pressed) splash parks on once the crawl completes.
+///
+/// The two `FadingOut*` phases drain the *alpha* over the confirmed
+/// (`375 ms`, radius completing over the remaining `225 ms` fraction and
+/// then resting at [`RIPPLE_HELD_PROGRESS`]) or cancelled (`75 ms`,
+/// radius continuing along the `1 s` crawl) fade-out. Flutter never
+/// sweeps the radius past its final `target + 5` during a fade-out.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Md3RipplePhase {
@@ -240,22 +253,27 @@ impl Md3RipplePhase {
 /// Flutter's `ThemeData` picks the factory by platform
 /// (`material/theme_data.dart:415-420`): Material 3 on Android (non-web)
 /// defaults to [`Md3SplashFactory::InkSparkle`], every other platform to
-/// [`Md3SplashFactory::InkRipple`]; Material 2 defaults to `InkSplash`,
-/// which this crate does not model. [`Md3SplashFactory::DEFAULT`] mirrors
-/// that rule, so desktop surfaces keep the established `InkRipple`
-/// visuals while Android builds get the M3 sparkle by default. Flutter
-/// also ships `NoSplash.splashFactory` (no splash feature at all, while
-/// the separate `InkHighlight` state layer still paints), modelled here
-/// as [`Md3SplashFactory::NoSplash`].
+/// [`Md3SplashFactory::InkRipple`]. Material 2 defaults to `InkSplash`,
+/// which this crate does not model.
+///
+/// [`Md3SplashFactory::DEFAULT`] mirrors that rule, so desktop surfaces
+/// keep the established `InkRipple` visuals while Android builds get the
+/// M3 sparkle by default.
+///
+/// Flutter also ships `NoSplash.splashFactory` (no splash feature at all,
+/// while the separate `InkHighlight` state layer still paints), modelled
+/// here as [`Md3SplashFactory::NoSplash`].
 ///
 /// Attach this component to a surface to override the default for that
-/// surface only; without it the ripple systems resolve the
-/// effective theme's `splashFactory` field
+/// surface only. Without it the ripple systems resolve the effective
+/// theme's `splashFactory` field
 /// ([`Md3Theme::splash_factory`](crate::foundations::theme::Md3Theme::splash_factory),
 /// scope > transitional > global, WP-28-1/MAT-09) and finally
-/// [`Md3SplashFactory::DEFAULT`]. It is a sibling
-/// component rather than a field of [`Md3RippleState`] because several
-/// widget builders construct that state with exhaustive struct literals.
+/// [`Md3SplashFactory::DEFAULT`].
+///
+/// It is a sibling component rather than a field of [`Md3RippleState`]
+/// because several widget builders construct that state with exhaustive
+/// struct literals.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Md3SplashFactory {
@@ -351,12 +369,14 @@ pub const DRAGGED_STATE_ALPHA: f32 = DRAGGED_OPACITY;
 /// Mirrors Flutter's `_InkSparkleFactory.constantSeed`
 /// (`ink_sparkle.dart`, the seed `constantTurbulenceSeedSplashFactory`
 /// and every test run use — "In tests, randomness can cause flakes").
-/// Hosts that need reproducible sparkles insert
-/// [`Md3RippleSparkleSeed`] with this value; the press runtime otherwise
-/// derives a per-press seed from the entity and a press counter (see
-/// `sparkle_seed_for` in the systems module), staying inside Flutter's
-/// random-seed range (`Random().nextDouble() * 1000.0`,
-/// `ink_sparkle.dart:172`).
+///
+/// Hosts that need reproducible sparkles insert [`Md3RippleSparkleSeed`]
+/// with this value.
+///
+/// The press runtime otherwise derives a per-press seed from the entity
+/// and a press counter (see `sparkle_seed_for` in the systems module),
+/// staying inside Flutter's random-seed range
+/// (`Random().nextDouble() * 1000.0`, `ink_sparkle.dart:172`).
 pub const SPARKLE_CONSTANT_SEED: f32 = 1337.0;
 
 /// Ambient ripple state attached to an MD3 interactive surface.
@@ -385,10 +405,11 @@ pub struct Md3RippleState {
     pub phase: Md3RipplePhase,
     /// Seconds since the current ripple was pressed; drives the `75 ms`
     /// fade-in and the `1 s` unconfirmed eased radius crawl, and keeps
-    /// counting through a fade-out so a quick tap still finishes growing
-    /// (the press age at confirm/cancel is recoverable as
+    /// counting through a fade-out so a quick tap still finishes growing.
+    ///
+    /// The press age at confirm/cancel is recoverable as
     /// `press_elapsed_secs - fade_elapsed_secs`, because both clocks
-    /// advance together once a fade-out starts).
+    /// advance together once a fade-out starts.
     pub press_elapsed_secs: f32,
     /// Seconds since the current fade-out (confirmed or cancelled) began.
     pub fade_elapsed_secs: f32,
@@ -397,7 +418,7 @@ pub struct Md3RippleState {
     /// Retained for observability (and by the exhaustive struct literals
     /// of the widget builders): since the fade-out radius sweep was
     /// removed, the radius during a fade-out derives directly from
-    /// [`Md3RippleState::radius_progress`] instead of from this capture —
+    /// [`Md3RippleState::radius_progress`] instead of from this capture.
     /// Flutter's radius tween simply completes to its final
     /// `target + 5` and rests there while the alpha drains
     /// (`ink_ripple.dart:157-158,199-201`).
@@ -422,12 +443,13 @@ pub struct Md3RippleState {
 /// Paints this entity's `Md3RippleMaterial` on another UI node.
 ///
 /// The ripple *state* stays on the owning entity (interaction, fade,
-/// gesture, `Pressed` observers and the per-frame
-/// advance all key on it), but the GPU material node is attached to — and
-/// its uniforms are fed through — the target entity instead. This exists
-/// for segmented buttons: their 48 dp touch-target root owns the state,
-/// while Flutter clips each segment's ink to the 38 dp surface inside the
-/// 1 dp group outline (`segmented_button.dart` ›
+/// gesture, `Pressed` observers and the per-frame advance all key on it),
+/// but the GPU material node is attached to — and its uniforms are fed
+/// through — the target entity instead.
+///
+/// This exists for segmented buttons: their 48 dp touch-target root owns
+/// the state, while Flutter clips each segment's ink to the 38 dp surface
+/// inside the 1 dp group outline (`segmented_button.dart` ›
 /// `_RenderSegmentedButton.paint` clips every child to the stadium's
 /// inner path, then paints the border over it). Painting the material on
 /// the touch-target root let the hover wash paint 4 dp above and below
@@ -442,14 +464,17 @@ pub struct Md3RipplePaintTarget(pub Entity);
 /// (`ink_ripple.dart` fade tweens run on `color.alpha`; the M3 pressed
 /// overlay resolves to `0.10`, `elevated_button.dart:548-560`), so the
 /// splash strength equals the pressed state-layer alpha of that press —
-/// it must not follow the fade-out target after release. The runtime
-/// writes this component in the `Pressed` observer from
-/// [`Md3StateLayerFade::pressed_alpha`](crate::effects::state_layer::Md3StateLayerFade::pressed_alpha)
-/// (or [`PRESSED_STATE_ALPHA`] without a fade) and leaves it untouched
-/// until the next press. It is a sibling component rather than a field
-/// of [`Md3RippleState`] because the widget builders construct that
-/// state with exhaustive struct literals; surfaces that never receive a
-/// press fall back to [`PRESSED_STATE_ALPHA`].
+/// it must not follow the fade-out target after release.
+///
+/// The runtime writes this component in the `Pressed` observer from the
+/// [`pressed_alpha`](crate::effects::state_layer::Md3StateLayerFade::pressed_alpha)
+/// field of `Md3StateLayerFade` (or [`PRESSED_STATE_ALPHA`] without a
+/// fade) and leaves it untouched until the next press.
+///
+/// It is a sibling component rather than a field of [`Md3RippleState`]
+/// because the widget builders construct that state with exhaustive
+/// struct literals; surfaces that never receive a press fall back to
+/// [`PRESSED_STATE_ALPHA`].
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Md3RippleSplashAlpha(pub f32);
 
@@ -472,15 +497,18 @@ impl Md3RippleSplashAlpha {
 /// `sparkle_seed` uniform.
 ///
 /// Flutter seeds each sparkle randomly in `0.0..1000.0`
-/// (`ink_sparkle.dart:172`) so identical presses do not speckle alike;
-/// a constant seed exists for tests (`constantTurbulenceSeed`, `1337.0`,
-/// see [`SPARKLE_CONSTANT_SEED`]). The press runtime writes a
-/// deterministic seed derived from the entity bits and a press counter
-/// (different entities and repeated presses get different seeds, the
-/// same inputs reproduce the same seed); hosts override it by inserting
-/// this component directly — e.g. with [`SPARKLE_CONSTANT_SEED`] for
-/// reproducible screenshots — until the next press rewrites it. Sibling
-/// component for the same reason as [`Md3RippleSplashAlpha`].
+/// (`ink_sparkle.dart:172`) so identical presses do not speckle alike; a
+/// constant seed exists for tests (`constantTurbulenceSeed`, `1337.0`,
+/// see [`SPARKLE_CONSTANT_SEED`]).
+///
+/// The press runtime writes a deterministic seed derived from the entity
+/// bits and a press counter (different entities and repeated presses get
+/// different seeds, the same inputs reproduce the same seed).
+///
+/// Hosts override it by inserting this component directly — e.g. with
+/// [`SPARKLE_CONSTANT_SEED`] for reproducible screenshots — until the
+/// next press rewrites it. Sibling component for the same reason as
+/// [`Md3RippleSplashAlpha`].
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Md3RippleSparkleSeed(pub f32);
 
@@ -663,16 +691,19 @@ impl Md3RippleState {
     /// at `1.0` for the first `225 ms` and only then drains over the last
     /// `150 ms`, because Flutter drives the `IntTween` through
     /// `Interval(_kFadeOutIntervalStart, 1.0)` (`ink_ripple.dart:26,193-195`).
+    ///
     /// Cancelled (`75 ms`, `ink_ripple.dart:23`): this returns the full
     /// Flutter alpha instead of a multiplicative factor, because
     /// `cancel()` stops the fade-in controller and presets the fade-out
     /// controller to `1 - fadeIn.value` (`ink_ripple.dart:208-218`), then
     /// `animateTo(1.0, duration: 75 ms)` drives that same
-    /// `Interval(0.6, 1.0)` tween — so after a completed fade-in the alpha
-    /// stays full for the first `45 ms` and drains over the last `30 ms`,
-    /// and a cancel mid-fade-in snaps the alpha to the preset interval
-    /// value. [`Self::alpha_progress`] uses this value directly for a
-    /// cancelled ripple instead of the fade-in × fade-out product.
+    /// `Interval(0.6, 1.0)` tween.
+    ///
+    /// So after a completed fade-in the alpha stays full for the first
+    /// `45 ms` and drains over the last `30 ms`, and a cancel mid-fade-in
+    /// snaps the alpha to the preset interval value.
+    /// [`Self::alpha_progress`] uses this value directly for a cancelled
+    /// ripple instead of the fade-in × fade-out product.
     #[must_use]
     pub const fn fade_out_alpha(&self) -> f32 {
         match self.phase {
@@ -796,15 +827,19 @@ impl Md3RippleState {
     /// radius tween from [`RIPPLE_INITIAL_RADIUS_FRACTION`] to `1.0`).
     ///
     /// While unconfirmed this is the controller value after
-    /// `press_elapsed / 1 s` (`ink_ripple.dart:19,152`); a confirmed press
-    /// continues from the controller value it had at the confirm
-    /// (`(press - fade) / 1 s`, both clocks advancing together) at the
-    /// `225 ms` rate (`ink_ripple.dart:199-201` ›
-    /// `AnimationController.forward`, whose remaining-fraction scaling in
-    /// `animation_controller.dart:660-666` makes the value complete after
-    /// `(1 - v) * 225 ms`); a cancelled press leaves the `1 s` crawl
-    /// untouched (`cancel()` never touches the radius controller,
-    /// `ink_ripple.dart:208-218`).
+    /// `press_elapsed / 1 s` (`ink_ripple.dart:19,152`).
+    ///
+    /// A confirmed press continues from the controller value it had at
+    /// the confirm (`(press - fade) / 1 s`, both clocks advancing
+    /// together) at the `225 ms` rate (`ink_ripple.dart:199-201` ›
+    /// `AnimationController.forward`).
+    ///
+    /// The controller's remaining-fraction scaling
+    /// (`animation_controller.dart:660-666`) makes the value complete after
+    /// `(1 - v) * 225 ms`.
+    ///
+    /// A cancelled press leaves the `1 s` crawl untouched (`cancel()`
+    /// never touches the radius controller, `ink_ripple.dart:208-218`).
     #[must_use]
     pub const fn radius_progress(&self) -> f32 {
         match self.phase {
@@ -851,13 +886,16 @@ impl Md3RippleState {
     /// [`Md3RippleState::radius_progress`] that drives the radius tween
     /// (`ink_ripple.dart:243` applies `Curves.ease` to the raw controller
     /// value, and `:157-158` chains the identical curve into the radius
-    /// tween) — so the centre migrates from the press point to the box
-    /// centre in lockstep with the disc's growth: barely moved during a
-    /// short hold (`ease(0.1) ≈ 0.095` at `100 ms`), at the box centre
-    /// once the crawl completes, and on the remaining-`225 ms` clock
-    /// after a confirm. A cancelled press keeps crawling on the `1 s`
-    /// clock for its `75 ms` fade-out (`cancel()` never touches the
-    /// radius controller, `ink_ripple.dart:208-218`). The stored
+    /// tween).
+    ///
+    /// So the centre migrates from the press point to the box centre in
+    /// lockstep with the disc's growth: barely moved during a short hold
+    /// (`ease(0.1) ≈ 0.095` at `100 ms`), at the box centre once the crawl
+    /// completes, and on the remaining-`225 ms` clock after a confirm.
+    ///
+    /// A cancelled press keeps crawling on the `1 s` clock for its `75 ms`
+    /// fade-out (`cancel()` never touches the radius controller,
+    /// `ink_ripple.dart:208-218`). The stored
     /// [`Md3RippleState::ripple_origin`] field remains the raw press
     /// point; only the value fed to the shader's `ripple_origin` uniform
     /// is justified.
@@ -899,16 +937,21 @@ impl Md3RippleState {
 
     /// Advances the ripple by `delta_secs` under `factory`.
     ///
-    /// Non-finite or non-positive deltas are ignored. For `InkRipple`,
-    /// while pressed the radius eases out over the `1 s` unconfirmed crawl
-    /// and the ripple then *persists* at [`RIPPLE_HELD_PROGRESS`] for as
-    /// long as it is held (Flutter's unconfirmed splash); a confirm
-    /// (`375 ms`) or cancel (`75 ms`) drains only the *alpha* — the
-    /// radius completes to the park over the remaining `225 ms` fraction
-    /// (confirm) or along the `1 s` crawl (cancel) and rests there, as in
-    /// Flutter, whose radius tween ends at `target + 5`
-    /// (`ink_ripple.dart:158`) with no fade-out radius sweep. For `InkSparkle` the single `617 ms` timeline runs to
-    /// completion regardless of the phase (Flutter's
+    /// Non-finite or non-positive deltas are ignored.
+    ///
+    /// For `InkRipple`, while pressed the radius eases out over the `1 s`
+    /// unconfirmed crawl and the ripple then *persists* at
+    /// [`RIPPLE_HELD_PROGRESS`] for as long as it is held (Flutter's
+    /// unconfirmed splash).
+    ///
+    /// A confirm (`375 ms`) or cancel (`75 ms`) drains only the *alpha*:
+    /// the radius completes to the park over the remaining `225 ms`
+    /// fraction (confirm) or along the `1 s` crawl (cancel) and rests
+    /// there. That matches Flutter, whose radius tween ends at
+    /// `target + 5` (`ink_ripple.dart:158`) with no fade-out radius sweep.
+    ///
+    /// For `InkSparkle` the single `617 ms` timeline runs to completion
+    /// regardless of the phase (Flutter's
     /// `InteractiveInkFeature.confirm/cancel` are no-ops
     /// `ink_well.dart:59,65`), and [`Self::ripple_progress`] carries the
     /// sparkle radius scale instead of the parked held progress.

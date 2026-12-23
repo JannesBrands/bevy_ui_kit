@@ -9,12 +9,13 @@ use super::*;
 /// emitting snapshot entities in document order.
 ///
 /// Scoping: on the gallery-root chain, only the path down to the
-/// `PreviewFrame` (and everything below it) is traversed — the header /
+/// `PreviewFrame` (and everything below it) is traversed. The header /
 /// control-bar chrome above the preview is gallery furniture, not widget
-/// parity, and the Flutter collector scopes identically. Overlay roots
-/// outside the gallery root are traversed fully. The gallery root itself
-/// is kept (both sides key it `md3-gallery-root`) so preview nodes share
-/// the same snapshot parent.
+/// parity, and the Flutter collector scopes identically.
+///
+/// Overlay roots outside the gallery root are traversed fully. The gallery
+/// root itself is kept (both sides key it `md3-gallery-root`) so preview
+/// nodes share the same snapshot parent.
 pub(super) fn collect_nodes(queries: &SnapshotQueries) -> Vec<Value> {
     let preview = queries.previews.iter().next();
     // The preview's own scroller is a snapshot node even when it carries

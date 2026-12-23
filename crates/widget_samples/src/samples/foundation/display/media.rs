@@ -22,6 +22,7 @@ const ICON_COLORS: [Color; 4] = [ACCENT, ACCENT2, ACCENT3, ACCENT4];
 const ICON_NAMES: [&str; 6] = ["star", "check", "heart", "play", "unknown", "refresh"];
 const ICON_COLOR_NAMES: [&str; 4] = ["blue", "orange", "green", "purple"];
 
+/// Size, color, name and star-glyph indices for the `UiIcon` sample.
 #[derive(Component, Clone, Copy)]
 struct IconState {
     size: usize,
@@ -30,6 +31,7 @@ struct IconState {
     star_glyph: usize,
 }
 
+/// Formats the icon name, size, color, registry star glyph and fallback note.
 fn icon_summary(state: IconState) -> String {
     let glyph = if state.star_glyph == 0 { "★" } else { "●" };
     format!(
@@ -38,6 +40,7 @@ fn icon_summary(state: IconState) -> String {
     )
 }
 
+/// Registers the demo glyphs in the `UiIconRegistry` and points it at the Inter font.
 fn register_icon_glyphs(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.queue(|world: &mut World| {
         let font = world
@@ -60,6 +63,7 @@ fn register_icon_glyphs(cx: &mut SampleContext<'_, '_, '_>) {
     });
 }
 
+/// Builds the `UiIcon` sample: a registry gallery plus controls for size, color, name and glyph.
 pub(super) fn uiicon(cx: &mut SampleContext<'_, '_, '_>) {
     let page = foundation_page(
         cx,
@@ -234,6 +238,7 @@ const IMAGE_SIZES: [(f32, f32); 4] = [
 ];
 const IMAGE_TINT_NAMES: [&str; 4] = ["white", "warm", "cool", "white 45%"];
 
+/// Fit mode, size, tint and flip flags for the `UiImage` sample.
 #[derive(Component, Clone, Copy)]
 struct ImageState {
     fit_fill: bool,
@@ -243,6 +248,7 @@ struct ImageState {
     flip_y: bool,
 }
 
+/// Returns the tint color and alpha for a tint index.
 fn image_tint(index: usize) -> (Color, f32) {
     match index % 4 {
         0 => (Color::WHITE, 1.0),
@@ -252,6 +258,7 @@ fn image_tint(index: usize) -> (Color, f32) {
     }
 }
 
+/// Formats the fit mode, image size, tint name and flip flags.
 fn image_summary(state: ImageState) -> String {
     let (width, height) = IMAGE_SIZES[state.size];
     format!(
@@ -265,6 +272,7 @@ fn image_summary(state: ImageState) -> String {
     )
 }
 
+/// Applies the state's size, fit mode, tint and flips to the image node.
 fn apply_image_state(
     state: ImageState,
     image: Entity,
@@ -290,6 +298,7 @@ fn apply_image_state(
     }
 }
 
+/// Builds the `UiImage` sample: a procedural test image with fit, size, tint and flip controls.
 pub(super) fn uiimage(cx: &mut SampleContext<'_, '_, '_>) {
     let page = foundation_page(
         cx,
@@ -465,6 +474,7 @@ const PLACEHOLDER_COLOR_NAMES: [&str; 3] = ["blue", "orange", "green"];
 const PLACEHOLDER_SLOT_WIDTH: f32 = 700.0;
 const PLACEHOLDER_SLOT_HEIGHT: f32 = 190.0;
 
+/// Size, stroke, color, expand and child flags plus the current preview entity.
 #[derive(Component, Clone, Copy)]
 struct PlaceholderState {
     size: usize,
@@ -475,6 +485,7 @@ struct PlaceholderState {
     preview: Entity,
 }
 
+/// Formats the fallback extent, stroke width, color, expand and child state.
 fn placeholder_summary(state: PlaceholderState) -> String {
     format!(
         "fallback {}×{} · stroke {} px · {} · expand {} · child {}",
@@ -495,6 +506,7 @@ fn placeholder_summary(state: PlaceholderState) -> String {
     )
 }
 
+/// Builds a `Placeholder` for the current state, optionally expanded and with an overlay child.
 fn placeholder_element(state: PlaceholderState) -> Placeholder {
     let (width, height) = if state.expand {
         (PLACEHOLDER_SLOT_WIDTH, PLACEHOLDER_SLOT_HEIGHT)
@@ -519,6 +531,7 @@ fn placeholder_element(state: PlaceholderState) -> Placeholder {
     placeholder
 }
 
+/// The setting changed by one `Placeholder` control button.
 #[derive(Clone, Copy)]
 enum PlaceholderOp {
     Size,
@@ -528,6 +541,7 @@ enum PlaceholderOp {
     Child,
 }
 
+/// Attaches an observer to `button_entity` that applies `op` and rebuilds the preview.
 fn observe_placeholder_op(
     cx: &mut SampleContext<'_, '_, '_>,
     button_entity: Entity,
@@ -568,6 +582,7 @@ fn observe_placeholder_op(
     );
 }
 
+/// Builds the `Placeholder` sample: a configurable stroked box with corner diagonals.
 pub(super) fn placeholder(cx: &mut SampleContext<'_, '_, '_>) {
     let page = foundation_page(
         cx,
@@ -618,6 +633,7 @@ const DIVIDER_THICKNESSES: [f32; 3] = [1.0, 2.0, 4.0];
 const DIVIDER_SPACES: [f32; 4] = [8.0, 16.0, 24.0, 32.0];
 const DIVIDER_INDENTS: [f32; 4] = [0.0, 12.0, 24.0, 40.0];
 
+/// Axis, thickness, space, indent and rounding settings plus the current preview entity.
 #[derive(Component, Clone, Copy)]
 struct DividerState {
     horizontal: bool,
@@ -628,6 +644,7 @@ struct DividerState {
     preview: Entity,
 }
 
+/// Formats the divider axis, thickness, space, indent and rounding.
 fn divider_summary(state: DividerState) -> String {
     format!(
         "{} · {} px · space {} · indent {} · rounded {}",
@@ -643,6 +660,7 @@ fn divider_summary(state: DividerState) -> String {
     )
 }
 
+/// Builds a `Divider` for the current state.
 fn divider_element(state: DividerState) -> Divider {
     let axis = if state.horizontal {
         DividerAxis::Horizontal
@@ -660,6 +678,7 @@ fn divider_element(state: DividerState) -> Divider {
     divider
 }
 
+/// The setting changed by one `Divider` control button.
 #[derive(Clone, Copy)]
 enum DividerOp {
     Axis,
@@ -669,6 +688,7 @@ enum DividerOp {
     Rounded,
 }
 
+/// Attaches an observer to `button_entity` that applies `op` and rebuilds the preview.
 fn observe_divider_op(
     cx: &mut SampleContext<'_, '_, '_>,
     button_entity: Entity,
@@ -719,6 +739,8 @@ fn observe_divider_op(
     );
 }
 
+/// Builds the `Divider` sample: an interactive divider plus static `Divider::m3` and vertical
+/// examples.
 pub(super) fn divider(cx: &mut SampleContext<'_, '_, '_>) {
     let page = foundation_page(
         cx,

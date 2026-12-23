@@ -17,12 +17,15 @@ use super::common::{
     spawn_scroll_body, spawn_text_weighted,
 };
 
+/// Marks the status panel that mirrors form change and save events.
 #[derive(Component)]
 struct T03Status;
 
+/// Marks the button that requests validation for every form row.
 #[derive(Component)]
 struct T03ValidateAll;
 
+/// Logs text changes, masking secure values behind bullets.
 fn on_form_changed(
     changed: On<CupertinoTextChanged>,
     links: Query<&CupertinoTextFormFieldLink>,
@@ -51,6 +54,7 @@ fn on_form_changed(
     }
 }
 
+/// Logs saved rows, masking secure values behind bullets.
 fn on_form_saved(
     saved: On<CupertinoTextFormFieldSaved>,
     rows: Query<&CupertinoTextFormFieldRowState>,
@@ -82,6 +86,7 @@ fn on_form_saved(
     }
 }
 
+/// Requests validation on every row and reports how many were asked.
 fn on_validate_all(
     event: On<CupertinoActivated>,
     buttons: Query<&T03ValidateAll>,
@@ -103,6 +108,7 @@ fn on_validate_all(
     }
 }
 
+/// Spawns the `CupertinoTextFormFieldRow` sample page.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,

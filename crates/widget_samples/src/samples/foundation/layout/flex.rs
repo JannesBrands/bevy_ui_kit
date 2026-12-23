@@ -10,6 +10,7 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Demonstrates `Row`, a horizontal flex container, cycling the main-axis alignment.
 pub(super) fn sample_row(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -45,6 +46,7 @@ pub(super) fn sample_row(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `Column`, a vertical flex container, cycling the main-axis distribution.
 pub(super) fn sample_column(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -78,6 +80,7 @@ pub(super) fn sample_column(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `Flex` and toggles it between row and column directions.
 pub(super) fn sample_flex(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -127,6 +130,7 @@ pub(super) fn sample_flex(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `Expanded` children filling the main axis while cycling their flex weights.
 pub(super) fn sample_expanded(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -189,6 +193,7 @@ pub(super) fn sample_expanded(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates loose versus tight `Flexible` children by widening the loose one.
 pub(super) fn sample_flexible(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -230,6 +235,7 @@ pub(super) fn sample_flexible(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `Spacer` sharing leftover space while cycling one spacer's flex factor.
 pub(super) fn sample_spacer(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -266,6 +272,7 @@ pub(super) fn sample_spacer(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `Stack` overlapping children while moving a positioned badge.
 pub(super) fn sample_stack(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -306,6 +313,7 @@ pub(super) fn sample_stack(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `Positioned` pinning children inside a stack and flipping edges.
 pub(super) fn sample_positioned(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -341,6 +349,7 @@ pub(super) fn sample_positioned(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `IndexedStack` showing one child at a time while cycling the index.
 pub(super) fn sample_indexedstack(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -380,6 +389,7 @@ pub(super) fn sample_indexedstack(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `Wrap` flowing children into runs that reflow as the width changes.
 pub(super) fn sample_wrap(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -419,6 +429,7 @@ pub(super) fn sample_wrap(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `OverflowBar` laying out in a row and falling back to a column on overflow.
 pub(super) fn sample_overflowbar(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -460,6 +471,7 @@ pub(super) fn sample_overflowbar(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `Grid` tiling with a max cross-axis extent while resizing the grid.
 pub(super) fn sample_grid(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

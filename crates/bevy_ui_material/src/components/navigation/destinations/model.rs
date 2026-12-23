@@ -126,10 +126,11 @@ pub const NAVIGATION_SCRIM_OPACITY: f32 = 0.32;
 /// Black at 54 % (`material/drawer.dart:694`:
 /// `widget.scrimColor ?? DrawerTheme.of(context).scrimColor ??
 /// Colors.black54`), multiplied by the reveal progress at runtime
-/// (`drawer.dart:695-698`). Hosts override it per drawer via
-/// `Md3NavigationDrawer::scrim_alpha`; the M3 scrim token
-/// ([`NAVIGATION_SCRIM_OPACITY`], 0.32) remains available for surfaces
-/// that want the tonal scrim instead (md-nav WP-21-1, NAV-02).
+/// (`drawer.dart:695-698`).
+///
+/// Hosts override it per drawer via `Md3NavigationDrawer::scrim_alpha`; the M3
+/// scrim token ([`NAVIGATION_SCRIM_OPACITY`], 0.32) remains available for
+/// surfaces that want the tonal scrim instead (md-nav WP-21-1, NAV-02).
 pub const NAVIGATION_DRAWER_SCRIM_OPACITY: f32 = 0.54;
 
 /// Content height of a text-only or icon-only tab (Flutter `_kTabHeight`).
@@ -194,14 +195,15 @@ pub const TAB_ICON_MARGIN_SECONDARY_DP: f32 = 10.0;
 /// width has not been measured yet (headless layout estimation in
 /// `tab_layout`).
 ///
-/// This is deliberately *not* a `Node` minimum width any more (md-nav
-/// WP-12, re-audit NAV-08): Flutter lays fixed tabs out as `Expanded`
-/// slots with no minimum (`material/tabs.dart:2109-2111`) and scrollable
-/// tabs at their intrinsic width, so the spawned tab `min_width` defaults
-/// to `0` (see [`Md3TabsStyle::resolved_min_width_dp`]); hosts that want a
-/// floor on a scrollable strip pass `min_width_dp` explicitly. The
-/// constant is retained for the unmeasured-layout fallback and for
-/// back-compat.
+/// This is deliberately *not* a `Node` minimum width any more (md-nav WP-12,
+/// re-audit NAV-08): Flutter lays fixed tabs out as `Expanded` slots with no
+/// minimum (`material/tabs.dart:2109-2111`) and scrollable tabs at their
+/// intrinsic width, so the spawned tab `min_width` defaults to `0` (see
+/// [`Md3TabsStyle::resolved_min_width_dp`]).
+///
+/// Hosts that want a floor on a scrollable strip pass `min_width_dp`
+/// explicitly. The constant is retained for the unmeasured-layout fallback
+/// and for back-compat.
 pub const TAB_MIN_WIDTH_DP: f32 = 90.0;
 
 /// Maximum number of characters displayed in a destination badge.
@@ -278,32 +280,41 @@ pub struct Md3NavigationDestination {
     /// Pre-spawned host-built content entity (md-nav WP-13, NAV-F4).
     ///
     /// Flutter destinations carry arbitrary widgets in their icon slot:
-    /// `NavigationDestination.icon` is a `Widget`
-    /// (`material/navigation_bar.dart:389-419`) painted over a
-    /// `NavigationIndicator` in a centred `Stack` (`:471-497`),
-    /// `NavigationRailDestination.icon`/`selectedIcon` are `Widget`s with
-    /// the indicator behind them (`material/navigation_rail.dart:1131-1172`),
-    /// and `NavigationDrawerDestination.icon` is likewise a `Widget`
-    /// (`material/navigation_drawer.dart:219-256`, `:284-297`). This field
-    /// is the crate's entity-slot analogue: when set, spawn reparents the
-    /// entity under the destination's content slot (inside the pill for
-    /// bar/rail layouts, in the icon slot of the drawer row) *instead of*
-    /// the icon glyph and the visible text label, so the host owns the
-    /// whole depiction. The entity keeps its own `Node` layout — the
-    /// builder neither restyles nor resizes it — and should be
-    /// `Pickable::IGNORE` at its root if pointer presses must reach the
-    /// destination button, exactly like the crate's own icon nodes. The
-    /// selection pill, state layer, badge, and the accessibility
-    /// label/description on the item root (still fed by
-    /// [`Self::label`]) are unchanged, and the custom content is always
-    /// visible regardless of the bar/rail label behaviour; the
-    /// [`Self::selected_icon`] glyph swap does not apply while custom
-    /// content is set. Each entity can be placed in one destination only:
-    /// `Some` on a second destination reparents it there, and the
-    /// destination tree owns it afterwards — despawning the destination
-    /// (or a surface that respawns its destinations, like the adaptive
-    /// scaffold's hard swap) despawns the entity with it, exactly like
-    /// `Md3DrawerEntry::Custom` entries and tab-bar-view pages.
+    ///
+    /// - `NavigationDestination.icon` is a `Widget`
+    ///   (`material/navigation_bar.dart:389-419`) painted over a
+    ///   `NavigationIndicator` in a centred `Stack` (`:471-497`).
+    /// - `NavigationRailDestination.icon`/`selectedIcon` are `Widget`s with
+    ///   the indicator behind them
+    ///   (`material/navigation_rail.dart:1131-1172`).
+    /// - `NavigationDrawerDestination.icon` is likewise a `Widget`
+    ///   (`material/navigation_drawer.dart:219-256`, `:284-297`).
+    ///
+    /// This field is the crate's entity-slot analogue: when set, spawn
+    /// reparents the entity under the destination's content slot (inside the
+    /// pill for bar/rail layouts, in the icon slot of the drawer row) *instead
+    /// of* the icon glyph and the visible text label, so the host owns the
+    /// whole depiction.
+    ///
+    /// The entity keeps its own `Node` layout — the builder neither restyles
+    /// nor resizes it — and should be `Pickable::IGNORE` at its root if
+    /// pointer presses must reach the destination button, exactly like the
+    /// crate's own icon nodes.
+    ///
+    /// The selection pill, state layer, badge, and the accessibility
+    /// label/description on the item root (still fed by [`Self::label`]) are
+    /// unchanged, and the custom content is always visible regardless of the
+    /// bar/rail label behaviour; the [`Self::selected_icon`] glyph swap does
+    /// not apply while custom content is set.
+    ///
+    /// Each entity can be placed in one destination only: `Some` on a second
+    /// destination reparents it there, and the destination tree owns it
+    /// afterwards.
+    ///
+    /// Despawning the destination (or a surface that respawns its
+    /// destinations, like the adaptive scaffold's hard swap) despawns the
+    /// entity with it, exactly like `Md3DrawerEntry::Custom` entries and
+    /// tab-bar-view pages.
     pub custom_widget: Option<Entity>,
 }
 
@@ -631,16 +642,17 @@ impl Md3NavigationDrawerPlacement {
 /// Flutter reveals the panel through `Align(widthFactor: _controller.value)`
 /// between an outer align at the docked edge and an inner align at the
 /// opposite edge (`material/drawer.dart:721-730`, `:642-645`), so the
-/// allocated width — and with it the visible panel — grows from the
-/// docked edge instead of the panel sliding across the surface. The
-/// default [`Self::WidthFactor`] mirrors that allocation on the panel
-/// `Node` itself: the surface sync writes `progress × width_dp` into
-/// the node's `width`/`max_width`, so Taffy re-lays the content out in
-/// the factored width (no scale distortion, no slide translation).
-/// [`Self::Translation`] (the crate's original slide by the remaining
-/// width) and [`Self::Squeeze`] (`UiTransform.scale.x = progress` at
-/// constant layout width, which paints the content squeezed) remain
-/// available as opt-ins.
+/// allocated width — and with it the visible panel — grows from the docked
+/// edge instead of the panel sliding across the surface.
+///
+/// The default [`Self::WidthFactor`] mirrors that allocation on the panel
+/// `Node` itself: the surface sync writes `progress × width_dp` into the
+/// node's `width`/`max_width`, so Taffy re-lays the content out in the
+/// factored width (no scale distortion, no slide translation).
+///
+/// [`Self::Translation`] (the crate's original slide by the remaining width)
+/// and [`Self::Squeeze`] (`UiTransform.scale.x = progress` at constant layout
+/// width, which paints the content squeezed) remain available as opt-ins.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Md3NavigationDrawerRevealMode {
@@ -758,15 +770,16 @@ impl Md3TabIndicatorAnimation {
 /// Size the tab active indicator is trimmed to.
 ///
 /// Mirrors Flutter's `TabBarIndicatorSize` (`material/tabs.dart`): `Tab`
-/// spans the tab geometry (centred 24 dp primary bar, or the secondary
-/// line inset by 16 dp), `Label` trims to the measured label width
-/// (WP-7, N-16). The size also selects the default
-/// [`Md3TabIndicatorAnimation`] the way Flutter does. With no explicit
-/// size, primary strips default to `Label`
-/// (`_TabsPrimaryDefaultsM3.indicatorSize`, `material/tabs.dart:2798`)
-/// and secondary strips to `Tab`
-/// (`_TabsSecondaryDefaultsM3.indicatorSize`, `material/tabs.dart:2877`);
-/// see [`Md3TabsStyle::resolved_indicator_size`].
+/// spans the tab geometry (centred 24 dp primary bar, or the secondary line
+/// inset by 16 dp), `Label` trims to the measured label width (WP-7, N-16).
+///
+/// The size also selects the default [`Md3TabIndicatorAnimation`] the way
+/// Flutter does.
+///
+/// With no explicit size, primary strips default to `Label`
+/// (`_TabsPrimaryDefaultsM3.indicatorSize`, `material/tabs.dart:2798`) and
+/// secondary strips to `Tab` (`_TabsSecondaryDefaultsM3.indicatorSize`,
+/// `material/tabs.dart:2877`); see [`Md3TabsStyle::resolved_indicator_size`].
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Md3TabIndicatorSize {
@@ -858,21 +871,25 @@ pub struct Md3TabsStyle {
     /// [`Md3TabIndicatorSize`] and [`Self::resolved_indicator_size`].
     pub indicator_size: Option<Md3TabIndicatorSize>,
     /// Overrides the indicator weight in dp (`TabBar.indicatorWeight`,
-    /// WP-7 N-15). The value is Flutter's *raw* field: it drives the strip
-    /// height through [`Self::resolved_layout_indicator_weight`] (default
-    /// 2 dp; `0` contributes nothing, as in the gallery's custom-indicator
-    /// strips), while the painted bar thickness resolves separately
-    /// through [`Self::resolved_indicator_weight`]: the maximum of this
-    /// value (2 dp when unset) and the (variant, size) default — 3 dp for
-    /// label-size primary, 2 dp otherwise (`material/tabs.dart:1619-1624`).
+    /// WP-7 N-15).
+    ///
+    /// The value is Flutter's *raw* field: it drives the strip height through
+    /// [`Self::resolved_layout_indicator_weight`] (default 2 dp; `0`
+    /// contributes nothing, as in the gallery's custom-indicator strips).
+    ///
+    /// The painted bar thickness resolves separately through
+    /// [`Self::resolved_indicator_weight`]: the maximum of this value (2 dp
+    /// when unset) and the (variant, size) default — 3 dp for label-size
+    /// primary, 2 dp otherwise (`material/tabs.dart:1619-1624`).
     pub indicator_weight_dp: Option<f32>,
-    /// Overrides the indicator bottom inset in dp (WP-7 N-15); `None`
-    /// keeps Flutter's framework default of `0` (the indicator sits on
-    /// the strip's bottom edge, `TabBar.indicatorPadding =
-    /// EdgeInsets.zero`, `material/tabs.dart:1021`; md-nav WP-12,
-    /// re-audit NAV-09). The Flutter *gallery* passes 12 dp for text tabs
-    /// and 8 dp for icon-and-label tabs — pass those values explicitly to
-    /// reproduce the gallery strip.
+    /// Overrides the indicator bottom inset in dp (WP-7 N-15); `None` keeps
+    /// Flutter's framework default of `0` (the indicator sits on the strip's
+    /// bottom edge, `TabBar.indicatorPadding = EdgeInsets.zero`,
+    /// `material/tabs.dart:1021`; md-nav WP-12, re-audit NAV-09).
+    ///
+    /// The Flutter *gallery* passes 12 dp for text tabs and 8 dp for
+    /// icon-and-label tabs — pass those values explicitly to reproduce the
+    /// gallery strip.
     pub indicator_bottom_dp: Option<f32>,
     /// Overrides the horizontal indicator padding in dp
     /// (`TabBar.indicatorPadding` horizontal component, deflating the
@@ -1003,11 +1020,12 @@ impl Md3TabsStyle {
         }
     }
 
-    /// Resolves the *layout* indicator weight in dp: the configured raw
-    /// value (including `0`), otherwise Flutter's default raw
-    /// `indicatorWeight` of 2 dp (`material/tabs.dart:1020`). This — not
-    /// the painted thickness — is what `TabBar.preferredSize` adds to the
-    /// tab content height (`tabs.dart:1516`) and what the build pads
+    /// Resolves the *layout* indicator weight in dp: the configured raw value
+    /// (including `0`), otherwise Flutter's default raw `indicatorWeight` of
+    /// 2 dp (`material/tabs.dart:1020`).
+    ///
+    /// This — not the painted thickness — is what `TabBar.preferredSize` adds
+    /// to the tab content height (`tabs.dart:1516`) and what the build pads
     /// below each tab (`tabs.dart:2090`).
     #[must_use]
     pub const fn resolved_layout_indicator_weight(self) -> f32 {
@@ -1017,17 +1035,21 @@ impl Md3TabsStyle {
         }
     }
 
-    /// Resolves the painted indicator thickness in dp (WP-7, N-15;
-    /// md-nav WP-1, NAV-02): Flutter's effective weight is the maximum of
-    /// the configured raw weight (2 dp when unset, `material/tabs.dart:1020`)
-    /// and the (variant, resolved size) default — 3 dp for label-size
-    /// primary, 2 dp for tab-size primary and for either secondary size
-    /// (`material/tabs.dart:1619-1624`, `:2862-2867`, `:2941`). A raw
-    /// layout weight of `0` therefore still paints the default bar
-    /// (3 dp primary-label / 2 dp otherwise), mirroring Flutter strips
-    /// that pass a custom indicator with weight 0. The weight is a
-    /// strip-level value in Flutter, so it does not depend on any
-    /// single tab carrying a label.
+    /// Resolves the painted indicator thickness in dp (WP-7, N-15; md-nav
+    /// WP-1, NAV-02).
+    ///
+    /// Flutter's effective weight is the maximum of the configured raw weight
+    /// (2 dp when unset, `material/tabs.dart:1020`) and the (variant, resolved
+    /// size) default: 3 dp for label-size primary, 2 dp for tab-size primary
+    /// and for either secondary size (`material/tabs.dart:1619-1624`,
+    /// `:2862-2867`, `:2941`).
+    ///
+    /// A raw layout weight of `0` therefore still paints the default bar
+    /// (3 dp primary-label / 2 dp otherwise), mirroring Flutter strips that
+    /// pass a custom indicator with weight 0.
+    ///
+    /// The weight is a strip-level value in Flutter, so it does not depend on
+    /// any single tab carrying a label.
     #[must_use]
     pub const fn resolved_indicator_weight(self, variant: Md3TabsVariant) -> f32 {
         let default_weight = match (variant, self.resolved_indicator_size(variant)) {
@@ -1060,13 +1082,17 @@ impl Md3TabsStyle {
         }
     }
 
-    /// Resolves the indicator bottom inset in dp (WP-7, N-15; md-nav
-    /// WP-12, re-audit NAV-09): the configured value wins; otherwise
-    /// Flutter's framework default `0` (`TabBar.indicatorPadding =
-    /// EdgeInsets.zero`, `material/tabs.dart:1021`), so the painted bar
-    /// sits on the strip's bottom edge above the divider. The gallery's
-    /// 12 dp / 8 dp bottoms are gallery choices, not framework defaults;
-    /// pass `indicator_bottom_dp(12.0)` / `(8.0)` for gallery parity.
+    /// Resolves the indicator bottom inset in dp (WP-7, N-15; md-nav WP-12,
+    /// re-audit NAV-09).
+    ///
+    /// The configured value wins; otherwise Flutter's framework default `0`
+    /// (`TabBar.indicatorPadding = EdgeInsets.zero`,
+    /// `material/tabs.dart:1021`), so the painted bar sits on the strip's
+    /// bottom edge above the divider.
+    ///
+    /// The gallery's 12 dp / 8 dp bottoms are gallery choices, not framework
+    /// defaults; pass `indicator_bottom_dp(12.0)` / `(8.0)` for gallery
+    /// parity.
     #[must_use]
     pub const fn resolved_indicator_bottom(self) -> f32 {
         match self.indicator_bottom_dp {
@@ -1377,12 +1403,13 @@ pub struct Md3NavigationIndicator {
 
 /// Active-indicator pill of an *expanded* navigation rail destination.
 ///
-/// Flutter's extended rail wraps the icon in the same
-/// `SecondaryContainer` indicator as the collapsed rail when `useIndicator`
-/// is enabled (the M3 default, `navigation_rail.dart` › `useIndicator` and
-/// `_RailDestination`). The expanded rail keeps a separate marker because its
-/// indicator is a direct child of the row and must not be mistaken for the
-/// collapsed icon pill by `NavigationVisuals`.
+/// Flutter's extended rail wraps the icon in the same `SecondaryContainer`
+/// indicator as the collapsed rail when `useIndicator` is enabled (the M3
+/// default, `navigation_rail.dart` › `useIndicator` and `_RailDestination`).
+///
+/// The expanded rail keeps a separate marker because its indicator is a
+/// direct child of the row and must not be mistaken for the collapsed icon
+/// pill by `NavigationVisuals`.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Md3NavigationRailIndicator {
     /// Whether the owning destination is selected.
@@ -1406,8 +1433,9 @@ pub struct Md3NavigationScrim {
 /// gesture detector at the start edge (`drawer.dart:663-679`); the crate
 /// spawns this strip as a *sibling* of the drawer root (the panel is
 /// `Display::None` while dismissed, so a child strip could never be picked)
-/// and links it back to its owner like [`Md3NavigationScrim`]. The strip
-/// carries no a11y paint of its own, mirroring Flutter's
+/// and links it back to its owner like [`Md3NavigationScrim`].
+///
+/// The strip carries no a11y paint of its own, mirroring Flutter's
 /// `excludeFromSemantics: true` edge detector.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Md3NavigationDrawerEdgeStrip {
@@ -1435,13 +1463,16 @@ pub struct Md3NavigationRailMarker;
 /// wrapper (md-nav WP-26-6/NAV-01).
 ///
 /// Flutter wraps the destination group in a `Flexible` whose
-/// `Align(alignment: Alignment(0, groupAlignment))` positions it
-/// continuously (`navigation_rail.dart:566-568`); the wrapper is
-/// the `Flexible` equivalent (`flex_grow: 1.0`) between the fixed
-/// leading (FAB) slot above and a `trailingAtBottom` slot below,
-/// and its first/last children are the alignment spacer pair
-/// (`flex_grow` `(a + 1) : (1 - a)`). Scrollable rails carry no
-/// group wrapper: their group lives in the scroll viewport.
+/// `Align(alignment: Alignment(0, groupAlignment))` positions it continuously
+/// (`navigation_rail.dart:566-568`).
+///
+/// The wrapper is the `Flexible` equivalent (`flex_grow: 1.0`) between the
+/// fixed leading (FAB) slot above and a `trailingAtBottom` slot below, and its
+/// first/last children are the alignment spacer pair
+/// (`flex_grow` `(a + 1) : (1 - a)`).
+///
+/// Scrollable rails carry no group wrapper: their group lives in the scroll
+/// viewport.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Md3NavigationRailGroup;
 

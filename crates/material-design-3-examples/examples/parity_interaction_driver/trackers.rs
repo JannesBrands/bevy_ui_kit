@@ -38,6 +38,8 @@ pub(crate) struct StateSnapshot {
     pub(crate) a11y_selected: Option<bool>,
 }
 
+/// Previous interaction snapshots per entity, plus per-phase press and
+/// hover bookkeeping used to suppress departure-teleport callbacks.
 #[derive(Resource, Debug, Default)]
 pub(crate) struct InteractionTracker {
     pub(crate) previous: HashMap<Entity, StateSnapshot>,
@@ -47,25 +49,28 @@ pub(crate) struct InteractionTracker {
     pub(crate) long_press_fired: HashSet<Entity>,
     /// Phase the hover-leave suppression below was seeded for.
     pub(crate) last_phase: String,
-    /// Entities hovered when the current phase began. Every phase
-    /// starts with a departure teleport to a window corner, so the
-    /// first `hovered: true -> false` of an initially-hovered entity
-    /// is that teleport leaving, not the phase's gesture — recording
-    /// it shadowed the phase target's own enter under the snapshot's
-    /// first-`(event, key)` dedup (elevated-button hover recorded the
-    /// previous button's leave instead of the target's enter).
+    /// Entities hovered when the current phase began.
+    ///
+    /// Every phase starts with a departure teleport to a window corner, so
+    /// the first `hovered: true -> false` of an initially-hovered entity is
+    /// that teleport leaving, not the phase's gesture.
+    ///
+    /// Recording it shadowed the phase target's own enter under the
+    /// snapshot's first-`(event, key)` dedup (elevated-button hover recorded
+    /// the previous button's leave instead of the target's enter).
     /// Suppressed unless the phase itself is a move-away.
     pub(crate) phase_start_hovered: HashSet<Entity>,
-    /// `MouseRegion` entities hovered when the current phase began,
-    /// seeded alongside `phase_start_hovered` from `MouseRegionState`.
-    /// The `MouseRegionExited` observer (`observers.rs`) applies the
-    /// same departure-teleport suppression to its `onHover(false)`
-    /// record: in the full-suite run the pointer is already over the
-    /// mouse-region target when `enter_region` starts (the reveal
-    /// slid it under the stationary pointer left by the previous
-    /// scenario), so the first departure move recorded a false
-    /// `onHover` that shadowed the genuine enter under the
-    /// snapshot's first-`(event, key)` dedup.
+    /// `MouseRegion` entities hovered when the current phase began.
+    ///
+    /// Seeded alongside `phase_start_hovered` from `MouseRegionState`. The
+    /// `MouseRegionExited` observer (`observers.rs`) applies the same
+    /// departure-teleport suppression to its `onHover(false)` record.
+    ///
+    /// In the full-suite run the pointer is already over the mouse-region
+    /// target when `enter_region` starts (the reveal slid it under the
+    /// stationary pointer left by the previous scenario), so the first
+    /// departure move recorded a false `onHover` that shadowed the genuine
+    /// enter under the snapshot's first-`(event, key)` dedup.
     pub(crate) phase_start_mouse_regions: HashSet<Entity>,
 }
 
@@ -91,6 +96,10 @@ pub(crate) struct ScrollOffsetTracker {
     pub(crate) previous: HashMap<Entity, Vec2>,
 }
 
+/// Mirrors interaction-state edges into the callback log.
+///
+/// Emits `onHover` and `state` changes for every `Md3InteractionState`, and
+/// synthesizes `onLongPress` for text and search fields after a 500 ms hold.
 pub(crate) fn track_interaction_states(
     replay: Res<ReplayState>,
     mut log: ResMut<CallbackLog>,
@@ -335,29 +344,34 @@ const CAROUSEL_NOMINAL_VIEWPORT_DP: f32 = 360.0;
 /// The carousel page `track_semantic_states` reports as `onSelected`.
 ///
 /// Mirrors Flutter `CarouselView.onIndexChanged` reporting
-/// (`material_ui/carousel.dart`): `_CarouselViewState._handleScroll`
-/// fires when `_CarouselPosition.leadingItem` changes, and
-/// `leadingItem` is `getItemFromPixels(pixels, viewport).toInt()` —
-/// the fractional page `pixels / itemExtent` *truncated* (the leading
-/// item only advances once it is completely out of view), clamped to
-/// the item range. The Bevy `scroll_offset` is live during a drag, so
-/// a drag crossing a whole pitch reports the new leading page
-/// mid-drag; at rest the offset equals `offset_for_index(active)`
-/// (the widget writes exactly that on tap/keyboard paging and on
-/// drag settlement), where the settled `active_index` wins (the
-/// clamped last page's truncated lead can sit below it).
+/// (`material_ui/carousel.dart`): `_CarouselViewState._handleScroll` fires
+/// when `_CarouselPosition.leadingItem` changes, and `leadingItem` is
+/// `getItemFromPixels(pixels, viewport).toInt()`.
+///
+/// That is the fractional page `pixels / itemExtent` *truncated* (the
+/// leading item only advances once it is completely out of view), clamped
+/// to the item range. The Bevy `scroll_offset` is live during a drag, so a
+/// drag crossing a whole pitch reports the new leading page mid-drag.
+///
+/// At rest the offset equals `offset_for_index(active)` (the widget writes
+/// exactly that on tap/keyboard paging and on drag settlement), where the
+/// settled `active_index` wins (the clamped last page's truncated lead can
+/// sit below it).
 ///
 /// Residual for `carousel_drag_snaps`: a quarter-viewport drag is
-/// ~0.25 viewport ≈ 0.62 of the multi-browse pitch (0.4 viewport +
-/// 8 dp), so neither the truncated lead nor the settled index ever
-/// leaves 0 and this tracker correctly records nothing — while the
-/// Flutter snapshot carries `onSelected` 1 (drag left) / 0 (drag
-/// right) derived from the scenario's declared `args`, gated only by
+/// ~0.25 viewport ≈ 0.62 of the multi-browse pitch (0.4 viewport + 8 dp),
+/// so neither the truncated lead nor the settled index ever leaves 0 and
+/// this tracker correctly records nothing.
+///
+/// The Flutter snapshot instead carries `onSelected` 1 (drag left) / 0
+/// (drag right) derived from the scenario's declared `args`, gated only by
 /// the `itemSnapping` property probe (`_collectCallbackEvents` in
-/// `parity_interaction_driver_test.dart`); a Flutter mouse drag
-/// never reaches the scrollable at all (`ScrollBehavior.dragDevices`
-/// excludes mouse, and the parity driver has no carousel fallback),
-/// so the real `onIndexChanged` never fired there either.
+/// `parity_interaction_driver_test.dart`).
+///
+/// A Flutter mouse drag never reaches the scrollable at all
+/// (`ScrollBehavior.dragDevices` excludes mouse, and the parity driver has
+/// no carousel fallback), so the real `onIndexChanged` never fired there
+/// either.
 fn carousel_reported_page(state: &Md3CarouselState, viewport_width: f32) -> usize {
     let settled_offset = state.offset_for_index(state.active_index, viewport_width);
     if (state.scroll_offset - settled_offset).abs() <= 0.01 {
@@ -375,11 +389,12 @@ fn carousel_reported_page(state: &Md3CarouselState, viewport_width: f32) -> usiz
 /// `onSelected`.
 ///
 /// Flutter's `DropdownMenu.onSelected` fires with the chosen entry's
-/// value when an entry is picked, so the tracked value is the
-/// selected entry's label (e.g. `"Beta"` for index 1 of
-/// Alpha/Beta/Gamma) — not the floating label (unchanged by
-/// selection since WP-8/DD2) and not typed filter text (changes
-/// while typing without selecting). No selection reports empty.
+/// value when an entry is picked, so the tracked value is the selected
+/// entry's label (e.g. `"Beta"` for index 1 of Alpha/Beta/Gamma).
+///
+/// It is not the floating label (unchanged by selection since WP-8/DD2)
+/// and not typed filter text (changes while typing without selecting).
+/// No selection reports empty.
 fn dropdown_selected_label(
     selected_index: Option<usize>,
     items: &[bevy_ui_material::components::selection::Md3MenuItem],
@@ -389,15 +404,11 @@ fn dropdown_selected_label(
         .map_or_else(String::new, |item| item.label.clone())
 }
 
-/// Mirrors semantic state transitions that have no dedicated ECS event
-/// (dropdown open/selection, data-table sort, carousel index, search
-/// view expansion, drawer open, tooltip press-dismiss, date selection,
-/// overlay portals) into the callback log under their canonical
-/// Flutter names.
-/// Grouped queries for [`track_semantic_states`]: grouped so the
-/// system stays under Bevy's 16-parameter `SystemParamFunction`
-/// limit (the tooltip mirror added picking/interaction
-/// queries on top of the original fifteen).
+/// Grouped queries for [`track_semantic_states`].
+///
+/// Grouped so the system stays under Bevy's 16-parameter
+/// `SystemParamFunction` limit (the tooltip mirror added picking and
+/// interaction queries on top of the original fifteen).
 #[derive(bevy::ecs::system::SystemParam)]
 pub(crate) struct SemanticQueries<'w, 's> {
     tooltips: Query<'w, 's, (Entity, &'static Md3TooltipState)>,
@@ -406,6 +417,12 @@ pub(crate) struct SemanticQueries<'w, 's> {
     portals: Query<'w, 's, (Entity, &'static OverlayPortal)>,
 }
 
+/// Mirrors semantic state transitions that have no dedicated ECS event
+/// into the callback log under their canonical Flutter names.
+///
+/// Covers dropdown open/selection, data-table sort, carousel index, search
+/// view expansion, drawer open, tooltip press-dismiss, date selection and
+/// overlay portals.
 #[allow(
     clippy::too_many_arguments,
     reason = "one tracker per widget family; grouping further would hide the per-family queries"

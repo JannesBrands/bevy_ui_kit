@@ -1,38 +1,41 @@
 //! Component theme-data resources (WP-20-1 / re-audit-3 F03).
 //!
 //! Flutter carries one `*ThemeData` per component in `ThemeData` fields
-//! (`theme_data.dart:576-579`, e.g. `sliderTheme`, `tabBarTheme`) and the
-//! matching `material/*_theme.dart` file, and every widget resolves its
-//! properties as `widget > theme > M3 defaults`
-//! (`checkbox_theme.dart`, `card_theme.dart`, …). This module is the
-//! Bevy-idiomatic equivalent for the components the re-audit lists
-//! (`AppBar`, Card, Dialog, Chip, `TabBar`, `NavigationBar`, FAB, Menu,
-//! plus Divider from WP-21-1/D4): each type is a plain [`Resource`] whose
-//! fields are `None` by default, and
-//! the component builders accept it through a fluent `theme_data(…)`
-//! method and resolve it under the widget's own parameters via
-//! `resolve_state_property` (colour slots) or the plain
-//! `widget.or(theme).unwrap_or(default)` chain (shape/elevation/style
-//! slots).
+//! (`theme_data.dart:576-579`, e.g. `sliderTheme`, `tabBarTheme`) and in the
+//! matching `material/*_theme.dart` file. Every widget resolves its properties
+//! as `widget > theme > M3 defaults` (`checkbox_theme.dart`,
+//! `card_theme.dart`, …).
 //!
-//! Spawns have no `World` access (see `toggles/checkbox.rs`), so
-//! hosts carry the theme either as a clone on the builder
-//! (`theme_data(…)`, WP-20-1) or — since WP-24-5 — as a field of
-//! [`Md3Theme`](super::theme::Md3Theme) (`ThemeData.cardTheme` et
-//! al.), which every builder receives at spawn and reads under its
-//! own `theme_data` clone: `widget > builder theme > Md3Theme field >
-//! M3 default`, with per-state fallthrough between the widget
-//! property and the effective theme property. Inserting the
-//! standalone resource alone stays inert (no `World` access at
-//! spawn); it remains the value type both carriers use. Runtime
-//! repaint keeps working because the resolved tokens land on the
-//! existing `Theme*Color` / `ThemeShape` / `ThemeElevation`
-//! bindings. Only Bevy-portable Flutter fields are modelled; fields
-//! Bevy cannot carry (e.g. `shadowColor` on surfaces without a
-//! shadow channel) are deliberately absent instead of silently
-//! stored. The additional component
-//! types live in [`super::component_themes_more`]; the per-type
-//! `ThemeData.lerp` counterparts live in
+//! This module is the Bevy-idiomatic equivalent for the components the
+//! re-audit lists (`AppBar`, Card, Dialog, Chip, `TabBar`, `NavigationBar`,
+//! FAB, Menu, plus Divider from WP-21-1/D4). Each type is a plain
+//! [`Resource`] whose fields are `None` by default. Component builders accept
+//! it through a fluent `theme_data(…)` method and resolve it under the
+//! widget's own parameters, either through `resolve_state_property` (colour
+//! slots) or through the plain `widget.or(theme).unwrap_or(default)` chain
+//! (shape/elevation/style slots).
+//!
+//! Spawns have no `World` access (see `toggles/checkbox.rs`), so hosts carry
+//! the theme in one of two ways:
+//!
+//! - as a clone on the builder (`theme_data(…)`, WP-20-1), or
+//! - since WP-24-5, as a field of [`Md3Theme`](super::theme::Md3Theme)
+//!   (`ThemeData.cardTheme` et al.), which every builder receives at spawn.
+//!
+//! Builders read it under their own `theme_data` clone, giving the order
+//! `widget > builder theme > Md3Theme field > M3 default`, with per-state
+//! fallthrough between the widget property and the effective theme property.
+//! Inserting the standalone resource alone stays inert (there is no `World`
+//! access at spawn); it remains the value type both carriers use.
+//!
+//! Runtime repaint keeps working because the resolved tokens land on the
+//! existing `Theme*Color` / `ThemeShape` / `ThemeElevation` bindings. Only
+//! Bevy-portable Flutter fields are modelled. Fields Bevy cannot carry (e.g.
+//! `shadowColor` on surfaces without a shadow channel) are deliberately
+//! absent instead of silently stored.
+//!
+//! The additional component types live in [`super::component_themes_more`];
+//! the per-type `ThemeData.lerp` counterparts live in
 //! [`super::component_theme_lerp`].
 
 use super::color::SemanticToken;
@@ -201,9 +204,11 @@ pub struct Md3ChipThemeData {
     pub press_elevation: Option<ElevationLevel>,
 }
 
-/// Four optional dp bounds mirroring a Flutter `BoxConstraints` slot on
-/// a FAB theme (`FloatingActionButtonThemeData.sizeConstraints` and its
-/// per-type siblings, `floating_action_button_theme.dart:151-165`).
+/// Four optional dp bounds mirroring a Flutter `BoxConstraints` slot on a FAB
+/// theme.
+///
+/// These cover `FloatingActionButtonThemeData.sizeConstraints` and its
+/// per-type siblings (`floating_action_button_theme.dart:151-165`).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Md3FabSizeConstraints {
     /// Minimum width in dp.
@@ -364,17 +369,16 @@ pub struct Md3NavigationBarThemeData {
 /// (`FloatingActionButtonThemeData`,
 /// `floating_action_button_theme.dart:71-148`).
 ///
-/// Completed in WP-24-6/B02: the focused elevation and the
-/// focus/hover/splash overlay colours (`focusColor`/`hoverColor`/
-/// `splashColor`, concrete colours in Flutter) resolve under the
-/// FAB spec's own fields of the same names, and `iconSize` /
-/// `enableFeedback` fill the matching spec slots. WP-28-1/B02 adds
-/// the `sizeConstraints` family (`sizeConstraints`/
-/// `smallSizeConstraints`/`largeSizeConstraints`/
-/// `extendedSizeConstraints`), `extendedPadding`,
-/// `extendedTextStyle`, and `extendedIconLabelSpacing` resolved at
-/// spawn under the FAB spec's own fields; `mouseCursor` follows the
-/// backend marker derivation.
+/// Completed in WP-24-6/B02: the focused elevation and the focus/hover/splash
+/// overlay colours (`focusColor`/`hoverColor`/`splashColor`, concrete colours
+/// in Flutter) resolve under the FAB spec's own fields of the same names, and
+/// `iconSize` / `enableFeedback` fill the matching spec slots.
+///
+/// WP-28-1/B02 adds the `sizeConstraints` family (`sizeConstraints`/
+/// `smallSizeConstraints`/`largeSizeConstraints`/`extendedSizeConstraints`),
+/// `extendedPadding`, `extendedTextStyle`, and `extendedIconLabelSpacing`,
+/// resolved at spawn under the FAB spec's own fields; `mouseCursor` follows
+/// the backend marker derivation.
 #[derive(Resource, Debug, Clone, Default, PartialEq)]
 pub struct Md3FloatingActionButtonThemeData {
     /// Container colour (`FloatingActionButtonThemeData.backgroundColor`).

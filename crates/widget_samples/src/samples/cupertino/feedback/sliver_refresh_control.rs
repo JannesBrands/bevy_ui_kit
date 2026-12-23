@@ -1,4 +1,4 @@
-//! `CUP-B05`: CupertinoSliverRefreshControl
+//! `CUP-B05`: `CupertinoSliverRefreshControl`
 //! (`cupertino-cupertinosliverrefreshcontrol`).
 
 use bevy::prelude::*;
@@ -18,15 +18,19 @@ use super::refresh_common::{
     spawn_complete_button, spawn_refresh_list,
 };
 
+/// Marks the segmented control that selects the refresh geometry preset.
 #[derive(Component)]
 struct RefreshPresetControl;
 
+/// Marks the text showing the active refresh geometry settings.
 #[derive(Component)]
 struct RefreshConfigLabel;
 
+/// Marks the holder rebuilt with a new list when the preset changes.
 #[derive(Component)]
 struct RefreshListHolder;
 
+/// Builds the `CUP-B05` page for comparing refresh geometry presets.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -118,6 +122,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let _ = spawn_refresh_list(cx.commands, holder, theme, spec, 24);
 }
 
+/// Maps a preset index to its name and geometry, defaulting to the default preset.
 fn preset(value: u32) -> (&'static str, RefreshSpec) {
     match value {
         1 => (
@@ -147,6 +152,7 @@ fn preset(value: u32) -> (&'static str, RefreshSpec) {
     }
 }
 
+/// Formats a preset name and geometry for the configuration label.
 fn format_config(name: &str, spec: &RefreshSpec) -> String {
     format!(
         "Preset: {name} · trigger {:.0} dp · extent {:.0} dp · radius {:.0} dp · linked scroll entity",
@@ -154,6 +160,7 @@ fn format_config(name: &str, spec: &RefreshSpec) -> String {
     )
 }
 
+/// Rebuilds the refresh list and control for the newly selected preset.
 fn on_preset_changed(
     changed: On<CupertinoSegmentedChanged>,
     controls: Query<&RefreshPresetControl>,

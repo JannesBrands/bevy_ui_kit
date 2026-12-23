@@ -33,26 +33,28 @@ const MAX_CURSOR_WALK: usize = 64;
 /// (WP-27-1/F-27).
 ///
 /// The plugin is the workspace's canonical cursor owner: it reads
-/// [`EntityCursor`] components off hovered entities (walking ancestors)
-/// and writes the window [`CursorIcon`] in `PreUpdate`
-/// (`PickingSystems::Last`), with the host's
-/// [`DefaultCursor`](bevy::picking::cursor::DefaultCursor) as the
-/// no-hover fallback. The design-crate bundles register it (guarded,
-/// full-stack only) next to `PointerFocusPlugin`; a host may also add
-/// it directly. While this probe is on, the foundation
-/// [`sync_mouse_region_cursor_system`] and the Material backend's
-/// interaction sync *stamp* [`EntityCursor`] instead of writing the
-/// window themselves, so exactly one writer owns the window cursor.
-/// While it is off (headless hosts, foundation-only apps) those systems
-/// keep their legacy direct window writes, unchanged.
+/// [`EntityCursor`] components off hovered entities (walking ancestors) and
+/// writes the window [`CursorIcon`] in `PreUpdate` (`PickingSystems::Last`),
+/// with the host's [`DefaultCursor`](bevy::picking::cursor::DefaultCursor) as
+/// the no-hover fallback.
+///
+/// The design-crate bundles register it (guarded, full-stack only) next to
+/// `PointerFocusPlugin`; a host may also add it directly. While this probe is
+/// on, the foundation [`sync_mouse_region_cursor_system`] and the Material
+/// backend's interaction sync *stamp* [`EntityCursor`] instead of writing the
+/// window themselves, so exactly one writer owns the window cursor. While it
+/// is off (headless hosts, foundation-only apps) those systems keep their
+/// legacy direct window writes, unchanged.
 ///
 /// Latched exactly like [`super::NativeTabNavigationActive`]: seeded by
 /// [`crate::UiFoundationPlugin`] / `register_interaction_primitives`,
-/// re-evaluated in `finish` (and by the design bundles after they
-/// register the plugin), and upgraded at `Startup` when the plugin's
-/// `DefaultCursor` resource is present. The resource is absent when
-/// the cursor system is used standalone without either registration;
-/// it then keeps the legacy direct writer (headless-first default).
+/// re-evaluated in `finish` (and by the design bundles after they register the
+/// plugin), and upgraded at `Startup` when the plugin's `DefaultCursor`
+/// resource is present.
+///
+/// The resource is absent when the cursor system is used standalone without
+/// either registration; it then keeps the legacy direct writer
+/// (headless-first default).
 #[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct NativeCursorIconActive(pub bool);
 
@@ -132,24 +134,26 @@ pub struct MouseRegionHovered {
 /// Publishes enter / exit / hover callbacks plus [`MouseRegionState`]. The
 /// cursor request is exposed as data ([`MouseCursor`]) and resolved by
 /// [`sync_mouse_region_cursor_system`] (registered by
-/// [`crate::input::AppInteractionUiExt::register_interaction_primitives`]): hovered
-/// regions are considered in hit order (front-most first, from the
-/// picking [`HoverMap`]; hierarchy depth is only the no-hit-data
-/// fallback), each walking up its ancestors, and the first
-/// non-deferred cursor wins (Flutter's first-non-deferred rule,
-/// `services/mouse_cursor.dart:71-73`). With Bevy's
-/// [`CursorIconPlugin`] registered (the [`NativeCursorIconActive`]
-/// probe) the winning region carries an [`EntityCursor`] stamp and
-/// the plugin owns the window write; without it the sync writes the
-/// window directly, and leaving the region restores the platform
-/// default either way.
+/// [`crate::input::AppInteractionUiExt::register_interaction_primitives`]).
+///
+/// Hovered regions are considered in hit order (front-most first, from the
+/// picking [`HoverMap`]; hierarchy depth is only the no-hit-data fallback).
+/// Each walks up its ancestors, and the first non-deferred cursor wins
+/// (Flutter's first-non-deferred rule, `services/mouse_cursor.dart:71-73`).
+///
+/// With Bevy's [`CursorIconPlugin`] registered (the [`NativeCursorIconActive`]
+/// probe) the winning region carries an [`EntityCursor`] stamp and the plugin
+/// owns the window write. Without it the sync writes the window directly, and
+/// leaving the region restores the platform default either way.
 ///
 /// `opaque` defaults to `true`, matching Flutter's `MouseRegion`: the region
 /// blocks entities below it. `opaque(false)` maps to
-/// [`HitTestBehavior::Translucent`]. This is the correct mapping, not a
-/// conflation: Flutter's `MouseRegion.opaque` steers exactly this hit-test
-/// blocking (`RenderMouseRegion`, `rendering/proxy_box.dart`), while hover
-/// tracking itself is independent of the flag in both frameworks.
+/// [`HitTestBehavior::Translucent`].
+///
+/// This is the correct mapping, not a conflation: Flutter's `MouseRegion.opaque`
+/// steers exactly this hit-test blocking (`RenderMouseRegion`,
+/// `rendering/proxy_box.dart`), while hover tracking itself is independent of
+/// the flag in both frameworks.
 pub struct MouseRegion {
     /// Layout and visual style of the region node.
     style: UiStyle,
@@ -166,7 +170,8 @@ pub struct MouseRegion {
 }
 
 impl MouseRegion {
-    /// Creates a transparent, opaque hover region with no callbacks.
+    /// Creates a hover region with a default (transparent) style and opaque hit
+    /// testing, and no callbacks.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -360,23 +365,24 @@ fn on_mouse_region_move(
 
 /// Resolves the cursor claimed by the hovered [`MouseRegion`]s, if any.
 ///
-/// Hovered regions are considered in hit order — front-most first, by
-/// the picking [`HoverMap`]'s per-entity hit depth for the mouse
-/// pointer (the UI backend assigns increasing depth back-to-front
-/// along its render stack, so the smallest depth is the front-most
-/// hit; WP-27-1/F-27 replaces the former hierarchy-depth proxy, which
-/// misordered overlapping sibling subtrees). Each candidate walks up
-/// its ancestors: the first region requesting a system cursor wins,
-/// while [`MouseCursor::Defer`] regions fall through to the region
-/// behind them — Flutter's first-non-deferred rule
-/// (`services/mouse_cursor.dart:71-73`). Returns the claiming region
-/// and its icon. `None` means no hovered region claims a cursor, so
-/// other cursor owners keep theirs.
+/// Hovered regions are considered in hit order — front-most first, by the
+/// picking [`HoverMap`]'s per-entity hit depth for the mouse pointer.
 ///
-/// When no hit data exists at all (headless hosts driving
-/// `PointerOver` by hand, unit tests), candidates fall back to
-/// deepest-first hierarchy order — the pre-F-27 behaviour, kept only
-/// as the no-backend tie-break.
+/// The UI backend assigns increasing depth back-to-front along its render
+/// stack, so the smallest depth is the front-most hit (WP-27-1/F-27 replaces
+/// the former hierarchy-depth proxy, which misordered overlapping sibling
+/// subtrees).
+///
+/// Each candidate walks up its ancestors: the first region requesting a system
+/// cursor wins, while [`MouseCursor::Defer`] regions fall through to the region
+/// behind them — Flutter's first-non-deferred rule
+/// (`services/mouse_cursor.dart:71-73`). Returns the claiming region and its
+/// icon. `None` means no hovered region claims a cursor, so other cursor owners
+/// keep theirs.
+///
+/// When no hit data exists at all (headless hosts driving `PointerOver` by
+/// hand, unit tests), candidates fall back to deepest-first hierarchy order —
+/// the pre-F-27 behaviour, kept only as the no-backend tie-break.
 fn resolve_mouse_region_cursor(
     regions: &Query<(Entity, &MouseRegionState)>,
     parents: &Query<&ChildOf>,
@@ -442,30 +448,33 @@ fn apply_window_cursor_icon(
 /// Drives the cursor from hovered [`MouseRegion`]s and bare
 /// [`crate::input::GestureDetector`]s, mirroring Flutter's `MouseCursorManager` fallback.
 ///
-/// Flutter's `GestureDetector` has no cursor property (`widgets/gesture_detector.dart`),
-/// so hovering one leaves the basic arrow in place, while an enclosing
-/// `MouseRegion(cursor: …)` still applies (the detector contributes no cursor
-/// candidate of its own). This system runs in `Update` — after design-system
-/// backends that resolve cursors in `PreUpdate` (for example the Material
-/// backend, which reads the `Button` every gesture surface spawns and would
-/// otherwise hand a bare detector the pointing-hand cursor) and before the
-/// winit backend consumes [`CursorIcon`] in `Last` — and it only writes when
-/// a hovered region claims a cursor, when a bare detector is hovered (basic
-/// arrow), or when a previously owned cursor's hover ended (restore the
-/// default). Every other hover keeps the cursor its owner already resolved.
+/// Flutter's `GestureDetector` has no cursor property
+/// (`widgets/gesture_detector.dart`), so hovering one leaves the basic arrow in
+/// place, while an enclosing `MouseRegion(cursor: …)` still applies (the
+/// detector contributes no cursor candidate of its own).
 ///
-/// Canonical owner (WP-27-1/F-27): while the [`NativeCursorIconActive`]
-/// probe reports Bevy's [`CursorIconPlugin`] registered, this system
-/// never touches the window — it stamps [`EntityCursor`] onto the
-/// claiming region (or the hovered bare detector, with the default
-/// icon) and removes its own stamp when the claim ends, leaving the
-/// single window write to the plugin. A stamp is only removed while
-/// it still matches the one this system wrote, so a host or
-/// design-backend stamp on the same entity is never clobbered on
-/// removal (the claiming frame itself overwrites, exactly like the
-/// legacy window write did). With the probe off or absent the legacy
-/// direct window writer below keeps foundation-only and headless
-/// hosts working unchanged.
+/// This system runs in `Update` — after design-system backends that resolve
+/// cursors in `PreUpdate` (for example the Material backend, which reads the
+/// `Button` every gesture surface spawns and would otherwise hand a bare
+/// detector the pointing-hand cursor) and before the winit backend consumes
+/// [`CursorIcon`] in `Last`.
+///
+/// It only writes when a hovered region claims a cursor, when a bare detector
+/// is hovered (basic arrow), or when a previously owned cursor's hover ended
+/// (restore the default). Every other hover keeps the cursor its owner already
+/// resolved.
+///
+/// Canonical owner (WP-27-1/F-27): while the [`NativeCursorIconActive`] probe
+/// reports Bevy's [`CursorIconPlugin`] registered, this system never touches
+/// the window. It stamps [`EntityCursor`] onto the claiming region (or the
+/// hovered bare detector, with the default icon) and removes its own stamp when
+/// the claim ends, leaving the single window write to the plugin.
+///
+/// A stamp is only removed while it still matches the one this system wrote, so
+/// a host or design-backend stamp on the same entity is never clobbered on
+/// removal (the claiming frame itself overwrites, exactly like the legacy
+/// window write did). With the probe off or absent the legacy direct window
+/// writer below keeps foundation-only and headless hosts working unchanged.
 #[allow(
     clippy::too_many_arguments,
     reason = "one system bundling the region/detector/window queries, the cursor-plugin probe, and the hover map; each parameter is one distinct input"

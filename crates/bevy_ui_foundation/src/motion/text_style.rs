@@ -1,3 +1,4 @@
+//! Animated default text style host and its timed animation state.
 use super::curve::EasingCurve;
 use super::helpers::animated_builder_traits;
 use super::helpers::{attach_local_opacity, non_negative_or, sanitize_duration, spawn_children};
@@ -30,16 +31,16 @@ pub struct IgnoreAnimatedTextStyle;
 /// subset of Flutter's `TextStyle`): font size, fill colour, and weight
 /// always drive; the remaining fields are optional drives.
 ///
-/// `None` for an optional field means *not driven* — descendants keep
-/// whatever letter spacing / line height / background / underline
-/// colour / slant / width they already have, so existing three-field
-/// targets behave exactly as before. `Some` lerps (or, for the discrete
-/// slant/width/weight, flips at the eased midpoint) following
-/// Flutter's `TextStyle.lerp` (`painting/text_style.dart:1147-1333`):
-/// colours and the numeric fields interpolate, everything else is
-/// discrete at `t < 0.5`. A drive that starts from `None` lerps from
-/// the Bevy default for that property (0 px letter spacing, 1.2
-/// relative line height, transparent colour) — the documented
+/// `None` for an optional field means *not driven*: descendants keep whatever
+/// letter spacing, line height, background, underline colour, slant or width
+/// they already have, so existing three-field targets behave exactly as before.
+///
+/// `Some` lerps (or, for the discrete slant/width/weight, flips at the eased
+/// midpoint) following Flutter's `TextStyle.lerp`
+/// (`painting/text_style.dart:1147-1333`): colours and the numeric fields
+/// interpolate, everything else is discrete at `t < 0.5`. A drive that starts
+/// from `None` lerps from the Bevy default for that property (0 px letter
+/// spacing, 1.2 relative line height, transparent colour) — the documented
 /// substitute for Flutter's null-field lerp rules.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AnimatedTextStyle {
@@ -248,27 +249,34 @@ fn retarget_color(
 /// and underline colours tween continuously; weight, slant, and width
 /// flip at the eased midpoint (Flutter's discrete `t < 0.5` rule for
 /// non-lerpable fields, `painting/text_style.dart:1287-1332`).
+///
 /// Optional fields (`None` in the target) are not driven at all.
 ///
 /// The step system applies the rendered style to every descendant carrying
 /// [`bevy::text::TextFont`]/[`bevy::text::TextColor`] while the animation
 /// runs (and once more on the settling frame) — including descendants
-/// added after spawn, as long as they arrive before settle — except
-/// subtrees rooted at a nested [`AnimatedDefaultTextStyleState`],
-/// whose own animation wins there (Flutter's nested `DefaultTextStyle`
-/// shadowing), and subtrees marked [`IgnoreAnimatedTextStyle`]. Once
-/// settled, the descendant walk stops entirely: descendants added later
-/// keep their authored style and host edits to descendant fonts after
-/// settle are no longer overridden. Bevy has no inherited text style,
-/// so unlike Flutter this host *overrides* explicit per-text styles in
-/// its subtree rather than only filling in unset ones (the documented
-/// simplified semantics, decision M05); authors who need a fixed label
-/// inside should mark it [`IgnoreAnimatedTextStyle`] (for `UiText`,
-/// `ignore_animated_text_style(true)`), place it outside the host, or
-/// in a nested host. Non-pixel [`bevy::text::FontSize`] values on
-/// descendants are overwritten with pixel sizes. `textAlign`,
-/// `softWrap`, `overflow`, and `maxLines` are not animated (Flutter
-/// does not animate them either) and are not modelled here.
+/// added after spawn, as long as they arrive before settle. Two subtrees are
+/// skipped:
+///
+/// - subtrees rooted at a nested [`AnimatedDefaultTextStyleState`], whose own
+///   animation wins there (Flutter's nested `DefaultTextStyle` shadowing);
+/// - subtrees marked [`IgnoreAnimatedTextStyle`].
+///
+/// Once settled, the descendant walk stops entirely: descendants added later
+/// keep their authored style, and host edits to descendant fonts after settle
+/// are no longer overridden.
+///
+/// Bevy has no inherited text style, so unlike Flutter this host *overrides*
+/// explicit per-text styles in its subtree rather than only filling in unset
+/// ones (the documented simplified semantics, decision M05). Authors who need
+/// a fixed label inside should mark it [`IgnoreAnimatedTextStyle`] (for
+/// `UiText`, `ignore_animated_text_style(true)`), place it outside the host, or
+/// use a nested host.
+///
+/// Non-pixel [`bevy::text::FontSize`] values on descendants are overwritten
+/// with pixel sizes. `textAlign`, `softWrap`, `overflow`, and `maxLines` are
+/// not animated (Flutter does not animate them either) and are not modelled
+/// here.
 #[derive(Component, Debug, Clone)]
 pub struct AnimatedDefaultTextStyleState {
     /// Timed font size in logical pixels.
@@ -360,6 +368,7 @@ impl AnimatedDefaultTextStyleState {
         self.apply(style, sanitize_duration(duration_secs), curve);
     }
 
+    /// Retargets every driven field from the rendered style onto a new clock.
     fn apply(&mut self, style: AnimatedTextStyle, duration_secs: f32, curve: EasingCurve) {
         let font_size = non_negative_or(style.font_size, 0.0);
         let letter_target = sanitized_letter_spacing(style.letter_spacing);
@@ -443,6 +452,8 @@ impl AnimatedDefaultTextStyleState {
         self.all_completed()
     }
 
+    /// Whether every driven curve (font size, colour, and each optional drive)
+    /// has settled.
     fn all_completed(&self) -> bool {
         self.font_size.completed
             && self.color.completed

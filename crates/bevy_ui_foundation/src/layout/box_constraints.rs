@@ -4,6 +4,7 @@
 //! `rendering/box.dart` (`BoxConstraints`): normalization, deflation,
 //! tightening/enforcement, aspect-ratio-preserving sizing, infinite-axis
 //! queries, copy-with replacement, and the scaling/remainder operators.
+//!
 //! This module holds no widgets and touches no ECS state; the sizing
 //! widgets that consume the type live in [`super::constraints`].
 
@@ -70,16 +71,18 @@ const fn tight_finite_axis(value: Option<f32>) -> (f32, f32) {
 /// [`Self::new`] and hold non-normalized extents (`min > max`, negatives,
 /// `NaN`). Every operation here normalizes its inputs first (Flutter's
 /// `normalize`: minima clamp to `>= 0.0`, maxima rise to at least the
-/// minimum), and `apply_to` normalizes before writing a style, so
-/// only direct field reads on a hand-built literal can observe the raw
+/// minimum), and `apply_to` normalizes before writing a style.
+///
+/// Only direct field reads on a hand-built literal can observe the raw
 /// values; call [`Self::normalize`] to sanitize those explicitly.
 ///
 /// [`Self::new`], the `with_*` setters, and [`Self::copy_with`] additionally
 /// assert in debug builds that their extent arguments are neither `NaN`
 /// nor negative (positive infinity is legal), mirroring Flutter's
 /// `debugAssertIsValid` (`rendering/box.dart:565-599`); in release builds
-/// such arguments sanitize and order like ordinary invalid extents. The
-/// `min > max` half of Flutter's validity check is deliberately not
+/// such arguments sanitize and order like ordinary invalid extents.
+///
+/// The `min > max` half of Flutter's validity check is deliberately not
 /// asserted: `new` stays normalizing (maxima rise to minima) because
 /// internal callers rely on that.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -307,10 +310,12 @@ impl BoxConstraints {
     /// Returns a normalized copy with the given fields replaced, mirroring
     /// Flutter's `copyWith({minWidth, maxWidth, minHeight, maxHeight})`
     /// (`rendering/box.dart:185-197`): a `None` field keeps the current
-    /// (normalized) value. Replacements go through [`Self::new`], so they
-    /// assert in debug when `NaN`/negative and the result is normalized
-    /// (a raised minimum lifts its maximum), exactly like Flutter's
-    /// `BoxConstraints` construction after substitution.
+    /// (normalized) value.
+    ///
+    /// Replacements go through [`Self::new`], so they assert in debug when
+    /// `NaN`/negative and the result is normalized (a raised minimum lifts
+    /// its maximum), exactly like Flutter's `BoxConstraints` construction
+    /// after substitution.
     #[must_use]
     pub const fn copy_with(
         self,
@@ -492,23 +497,27 @@ impl BoxConstraints {
     /// The iteration order is Flutter's, and the order is observable:
     /// tight constraints return [`Self::smallest`]; an empty size
     /// (`width <= 0.0 || height <= 0.0` after sanitizing, like
-    /// [`Self::constrain_size`]) returns plain [`Self::constrain_size`];
-    /// otherwise the width is capped at `max_width`, then the height at
-    /// `max_height`, then raised to `min_width`, then to `min_height`
-    /// (each step recomputing the other axis from the ratio), and the
-    /// result is finally clamped per axis — so conflicting minima can
-    /// still break the ratio in the last step, exactly as in Flutter.
+    /// [`Self::constrain_size`]) returns plain [`Self::constrain_size`].
     ///
-    /// Doubly-unbounded fallback: Flutter's helper itself never throws
-    /// for unbounded maxima — with a finite size it simply constrains
-    /// that size (the minima still apply). The
-    /// both-axes-unbounded throw lives in the *caller*
+    /// Otherwise the width is capped at `max_width`, then the height at
+    /// `max_height`, then raised to `min_width`, then to `min_height` (each
+    /// step recomputing the other axis from the ratio), and the result is
+    /// finally clamped per axis — so conflicting minima can still break the
+    /// ratio in the last step, exactly as in Flutter.
+    ///
+    /// Doubly-unbounded fallback: Flutter's helper itself never throws for
+    /// unbounded maxima — with a finite size it simply constrains that size
+    /// (the minima still apply).
+    ///
+    /// The both-axes-unbounded throw lives in the *caller*
     /// `RenderAspectRatio._applyAspectRatio`
     /// (`rendering/proxy_box.dart:525-534`), which has no given size to
-    /// preserve; a future aspect-ratio runtime pass must debug-assert a
-    /// bounded axis there before choosing a size, while `FittedBox`-style
-    /// callers legitimately pass unbounded constraints with a natural
-    /// child size and get that size back.
+    /// preserve.
+    ///
+    /// A future aspect-ratio runtime pass must debug-assert a bounded axis
+    /// there before choosing a size, while `FittedBox`-style callers
+    /// legitimately pass unbounded constraints with a natural child size and
+    /// get that size back.
     #[must_use]
     pub const fn constrain_size_and_attempt_to_preserve_aspect_ratio(
         self,
@@ -653,12 +662,13 @@ impl BoxConstraints {
 
     /// Scales every bound by the inverse of `factor`, truncated toward
     /// zero to a whole number per bound, mirroring Dart's truncating-division
-    /// operator `~/` (`rendering/box.dart:457-464`). Dart throws when the
-    /// quotient is infinite/`NaN` (for example an unbounded maximum
-    /// `~/ factor`); this crate instead keeps infinite quotients
-    /// infinite (an unbounded axis stays unbounded) and lets `NaN`
-    /// quotients assert in debug / sanitize in release via
-    /// [`Self::new`], matching the crate's other sanitizers.
+    /// operator `~/` (`rendering/box.dart:457-464`).
+    ///
+    /// Dart throws when the quotient is infinite/`NaN` (for example an
+    /// unbounded maximum `~/ factor`); this crate instead keeps infinite
+    /// quotients infinite (an unbounded axis stays unbounded) and lets `NaN`
+    /// quotients assert in debug / sanitize in release via [`Self::new`],
+    /// matching the crate's other sanitizers.
     #[must_use]
     pub const fn int_divide(self, factor: f32) -> Self {
         let this = self.normalize();
@@ -674,8 +684,10 @@ impl BoxConstraints {
     /// mirroring Flutter's `operator %` (`rendering/box.dart:467-474`):
     /// the result lies in `0.0..|value|` regardless of signs (Dart's
     /// `%`), unlike Rust's truncating `%`, whose sign follows the
-    /// dividend. Infinite bounds yield `NaN` remainders, which assert in
-    /// debug / sanitize in release via [`Self::new`].
+    /// dividend.
+    ///
+    /// Infinite bounds yield `NaN` remainders, which assert in debug /
+    /// sanitize in release via [`Self::new`].
     #[must_use]
     pub const fn remainder(self, value: f32) -> Self {
         let this = self.normalize();

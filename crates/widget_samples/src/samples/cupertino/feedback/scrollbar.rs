@@ -1,4 +1,4 @@
-//! `CUP-B03`: CupertinoScrollbar (`cupertino-cupertinoscrollbar`).
+//! `CUP-B03`: `CupertinoScrollbar` (`cupertino-cupertinoscrollbar`).
 
 use bevy::prelude::*;
 use bevy_ui_cupertino::{
@@ -14,9 +14,11 @@ use super::common::{
     spawn_caption, spawn_card, spawn_dark_log_panel, spawn_scroll_body, spawn_text_weighted,
 };
 
+/// Marks the log panel that reports the selected scrollbar visibility mode.
 #[derive(Component)]
 struct ScrollbarStatus;
 
+/// Builds the `CUP-B03` page with vertical and horizontal overlay scrollbars.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -174,6 +176,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         });
 }
 
+/// Formats a visibility mode with the resting and dragged thumb dimensions.
 fn format_mode(mode: ScrollbarVisibilityMode) -> String {
     let label = match mode {
         ScrollbarVisibilityMode::Auto => "Auto fade",

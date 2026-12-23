@@ -14,6 +14,10 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Pairs two tagged heroes in a `HeroRegistry`.
+///
+/// A shuttle then flies across the overlay between the laid-out rects, forward
+/// on push and back on pop.
 pub(super) fn hero(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -103,6 +107,9 @@ pub(super) fn hero(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Fades a tinted placeholder out and a target image in.
+///
+/// The replay can run in sequential or fade-in-over mode.
 pub(super) fn fade_in_image(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -207,6 +214,9 @@ pub(super) fn fade_in_image(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Retargets a scalar tween between 0 and 1 and observes its completion.
+///
+/// A paired `AnimatedBox` visualises the same progress.
 pub(super) fn tween_animation_builder(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -279,6 +289,9 @@ pub(super) fn tween_animation_builder(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Retargets a colour tween between blue and orange and observes completion.
+///
+/// A paired `AnimatedBox` shows the current fill as a swatch.
 pub(super) fn tween_color_animation_builder(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

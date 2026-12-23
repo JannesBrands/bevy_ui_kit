@@ -1,3 +1,7 @@
+//! Leading-slot widgets of the navigation bar: the implied back and Cancel
+//! buttons, and the observers that turn their activation into a back request
+//! or a search toggle.
+
 use super::nav_bar::{
     CupertinoNavBarBackButton, CupertinoNavBarBackLabel, CupertinoNavBarCancelButton,
     CupertinoNavBarLeadingButtonKind, CupertinoNavigationBarMarker,

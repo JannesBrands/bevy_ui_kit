@@ -3,16 +3,22 @@
 //! Flutter's `TextStyle.fontFamily` is a *name*
 //! (`painting/text_style.dart:574-581`); the Cupertino defaults name
 //! `CupertinoSystemText` / `CupertinoSystemDisplay`
-//! (`cupertino/text_theme.dart:19-26,81-88`). Bevy renders from
-//! `Handle<Font>`s, so a name becomes a glyph source only when the
-//! host loads the matching font and registers its handle here. This
-//! registry is that name→handle table: a
-//! [`CupertinoTextStyle`]'s explicit handle
-//! ([`CupertinoTextStyle::font_family`]) wins, then the registry
-//! entry for its [`CupertinoTextStyle::font_family_name`], then
-//! Bevy's ambient font — the same precedence the styled spawn and
-//! the font syncs apply (see
-//! [`CupertinoTextStyle::font_source_with_registry`]).
+//! (`cupertino/text_theme.dart:19-26,81-88`).
+//!
+//! Bevy renders from `Handle<Font>`s, so a name becomes a glyph source
+//! only when the host loads the matching font and registers its handle
+//! here.
+//!
+//! This registry is that name→handle table. Resolution order:
+//!
+//! 1. a [`CupertinoTextStyle`]'s explicit handle
+//!    ([`CupertinoTextStyle::font_family`]),
+//! 2. the registry entry for its
+//!    [`CupertinoTextStyle::font_family_name`],
+//! 3. Bevy's ambient font.
+//!
+//! That is the same precedence the styled spawn and the font syncs
+//! apply (see [`CupertinoTextStyle::font_source_with_registry`]).
 
 use std::collections::HashMap;
 
@@ -28,10 +34,11 @@ use super::text_theme::{
 /// CUP-F01).
 ///
 /// Insert as a resource (directly or via
-/// [`crate::CupertinoFoundationsPlugin`]-hosted apps' startup code);
-/// an absent resource is treated as an empty registry, so hosts that
+/// [`crate::CupertinoFoundationsPlugin`]-hosted apps' startup code).
+/// An absent resource is treated as an empty registry, so hosts that
 /// attach handles to styles directly
 /// ([`CupertinoTextStyle::with_font_family`]) keep working unchanged.
+///
 /// The two Flutter system-family names have a convenience
 /// registration ([`Self::with_system_fonts`]).
 #[derive(Resource, Debug, Default, Clone)]
@@ -114,12 +121,12 @@ impl CupertinoFontRegistry {
 
 impl CupertinoTextStyle {
     /// The Bevy font source for this style with registry resolution
-    /// (WP-26-5, CUP-F01): the explicit [`Self::font_family`] handle
-    /// when set, else the `registry` entry for
-    /// [`Self::font_family_name`] when a registry is supplied and
-    /// the name is registered, else the ambient default
-    /// ([`FontSource::default`], byte-identical to
-    /// [`Self::font_source`]).
+    /// (WP-26-5, CUP-F01).
+    ///
+    /// Uses the explicit [`Self::font_family`] handle when set, else the
+    /// `registry` entry for [`Self::font_family_name`] when a registry is
+    /// supplied and the name is registered, else the ambient default
+    /// ([`FontSource::default`], byte-identical to [`Self::font_source`]).
     #[must_use]
     pub fn font_source_with_registry(
         &self,

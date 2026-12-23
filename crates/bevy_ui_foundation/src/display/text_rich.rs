@@ -4,10 +4,12 @@
 //!
 //! Spans spawn as Bevy [`TextSpan`] entities in a hierarchy mirroring
 //! the authored tree, so Bevy's own span walk shapes them depth-first
-//! exactly like the flat form. Every property inherits per property:
-//! a span (or child span) overrides only the fields it sets, the rest
-//! flows from its parent span, then the `UiText` base, then the
-//! recorded [`UiTextBaseStyle`] chain drives the live style sync.
+//! exactly like the flat form.
+//!
+//! Every property inherits per property: a span (or child span)
+//! overrides only the fields it sets, the rest flows from its parent
+//! span, then the `UiText` base, then the recorded [`UiTextBaseStyle`]
+//! chain drives the live style sync.
 
 use super::default_text_style::UiTextBaseStyle;
 use super::non_negative;
@@ -31,14 +33,18 @@ use bevy::text::{
 /// `UiText::text_scale`, font weight, width, slant, features,
 /// variations, line height, letter spacing, background color) from
 /// its parent span — or the [`UiText`](super::UiText) base for
-/// top-level spans — and overrides only the properties it sets. The
-/// recorded span base style ([`UiTextBaseStyle`]) chains span →
+/// top-level spans — and overrides only the properties it sets.
+///
+/// The recorded span base style ([`UiTextBaseStyle`]) chains span →
 /// parent span → root → ancestor default for the live style sync.
+///
 /// Spans are spawned as Bevy [`TextSpan`] children (recursively, via
 /// [`UiTextSpan::children`]) of the text entity, in order, after the
 /// base `UiText::text` string; a span's own `text` precedes its
-/// children, as in Flutter. Multi-section limits enforcement
-/// rewrites these sections per [`UiTextLimits`](super::UiTextLimits).
+/// children, as in Flutter.
+///
+/// Multi-section limits enforcement rewrites these sections per
+/// [`UiTextLimits`](super::UiTextLimits).
 ///
 /// Recognizers (`painting/text_span.dart:79-93`, `mouseCursor`,
 /// `onEnter`/`onExit`) are deliberately not carried: Bevy 0.20 span

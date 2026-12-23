@@ -24,6 +24,7 @@ use bevy_ui_material::{
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// Entities and interaction flags for the state-layer preview on the page.
 #[derive(Component)]
 struct StateLayerDemo {
     state: Md3InteractionState,
@@ -34,6 +35,7 @@ struct StateLayerDemo {
     flag_buttons: Vec<Entity>,
 }
 
+/// Returns the name of the most significant active flag, in precedence order.
 fn active_state_name(state: &Md3InteractionState) -> &'static str {
     if state.disabled {
         "disabled"
@@ -54,6 +56,7 @@ fn active_state_name(state: &Md3InteractionState) -> &'static str {
     }
 }
 
+/// Formats the active state, the layer/content/container alphas, and the fade duration.
 fn state_layer_summary(theme: &Md3Theme, state: &Md3InteractionState, duration: f32) -> String {
     format!(
         "active {} · layer {:.2} · content {:.2} · container {:.2} · fade target {:.2} over {:.3}s{}",
@@ -71,6 +74,9 @@ fn state_layer_summary(theme: &Md3Theme, state: &Md3InteractionState, duration: 
     )
 }
 
+/// Repaints the preview for a new interaction state and retargets its fade.
+///
+/// Returns the formatted summary that was written to the readout.
 #[allow(clippy::too_many_arguments)]
 fn refresh_state_layer(
     theme: &Md3Theme,
@@ -158,12 +164,14 @@ fn advance_state_layer_fade_system(
     }
 }
 
+/// Links a flag button to the label entity that shows its on/off state.
 #[derive(Component)]
 struct FlagButtonLabel {
     label: Entity,
     name: &'static str,
 }
 
+/// Returns whether the named interaction flag is set on `state`.
 fn flag_is_on(state: &Md3InteractionState, name: &str) -> bool {
     match name {
         "Hovered" => state.hovered,
@@ -177,6 +185,7 @@ fn flag_is_on(state: &Md3InteractionState, name: &str) -> bool {
     }
 }
 
+/// Finds the first descendant of `entity` whose `Text` equals `text`.
 fn find_descendant_text(world: &World, entity: Entity, text: &str) -> Option<Entity> {
     if let Some(found) = world
         .get::<Text>(entity)
@@ -449,12 +458,15 @@ pub(super) fn spawn_state_layers(cx: &mut SampleContext<'_, '_, '_>) {
     });
 }
 
+/// Marks the entity whose ripple state feeds the readout.
 #[derive(Component)]
 struct RippleSurface;
 
+/// Marks the text entity that displays the current ripple state.
 #[derive(Component)]
 struct RippleReadout;
 
+/// Writes the ripple phase, alphas, radius progress, and splash factory to the readout.
 fn update_ripple_readout_system(
     surfaces: Query<(&Md3RippleState, Option<&Md3SplashFactory>), With<RippleSurface>>,
     mut labels: Query<&mut Text, With<RippleReadout>>,

@@ -17,20 +17,22 @@ use bevy_a11y::AccessibilityNode;
 /// Excludes the carrying subtree from keyboard focus (Flutter's
 /// `ExcludeFocus`, `widgets/focus_scope.dart`).
 ///
-/// This is the shared marker the indexed-stack runtime stamps on
-/// non-selected children (`layout/runtime_stack.rs`, WP-8/C18 — Flutter
-/// wraps hidden indexed children in `ExcludeFocus`,
-/// `widgets/indexed_stack.dart:453`) and that [`Visibility`] stamps on
-/// hidden subtrees without `maintain_focusability` (WP-21-3/C-06 —
-/// Flutter wraps every hidden child in
-/// `ExcludeFocus(excluding: !visible && !maintainFocusability)`,
-/// `widgets/indexed_stack.dart:453`). Presence is the whole contract:
-/// `sync_focus_excluded_system` (`input/focus_tree.rs`) makes the
-/// foundation focus scope skip marked subtrees in traversal, refuses
-/// their surfaces focus, and clears an `InputFocus` held inside one.
-/// Bevy's native `TabNavigationPlugin` does not read the marker —
-/// under it the scope stays a mirror and this sync clears the mirrored
-/// pair (the documented boundary from WP-9).
+/// This is the shared marker, stamped in two places:
+///
+/// - the indexed-stack runtime stamps it on non-selected children
+///   (`layout/runtime_stack.rs`, WP-8/C18; Flutter wraps hidden indexed
+///   children in `ExcludeFocus`, `widgets/indexed_stack.dart:453`);
+/// - [`Visibility`] stamps it on hidden subtrees without
+///   `maintain_focusability` (WP-21-3/C-06; Flutter wraps every hidden
+///   child in `ExcludeFocus(excluding: !visible && !maintainFocusability)`,
+///   `widgets/indexed_stack.dart:453`).
+///
+/// Presence is the whole contract: `sync_focus_excluded_system`
+/// (`input/focus_tree.rs`) makes the foundation focus scope skip marked
+/// subtrees in traversal, refuses their surfaces focus, and clears an
+/// `InputFocus` held inside one. Bevy's native `TabNavigationPlugin` does
+/// not read the marker: under it the scope stays a mirror and this sync
+/// clears the mirrored pair (the documented boundary from WP-9).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
 pub struct FocusExcluded;
 
@@ -41,32 +43,37 @@ pub struct FocusExcluded;
 /// Flutter wraps in `TickerMode(enabled: visible)` — `maintainState`
 /// without `maintainSize` or `maintainAnimation`
 /// (`widgets/indexed_stack.dart:464-468`) — with [`Self::enabled`]
-/// carrying the `visible` flag. Hero flights stamp it on content
-/// hidden in place while the shuttle flies, and overlay occlusion
-/// stamps it on paused entries (`motion/step/switchers.rs`,
-/// `input/portal/entries.rs`). Hosts can stamp it directly or spawn
-/// the [`TickerMode`] widget, which carries the same marker.
+/// carrying the `visible` flag.
+///
+/// Hero flights stamp it on content hidden in place while the shuttle
+/// flies, and overlay occlusion stamps it on paused entries
+/// (`motion/step/switchers.rs`, `input/portal/entries.rs`). Hosts can
+/// stamp it directly or spawn the [`TickerMode`] widget, which carries
+/// the same marker.
 ///
 /// The motion step systems gate on this marker via
 /// [`TickerGate::allows`]: the effective mode of an entity is the
 /// logical AND over the entity itself and every `TickerModeNode`
 /// ancestor (Flutter's `TickerModeData.enabled`,
-/// `widgets/ticker_provider.dart`) — a nested `enabled: true` never
-/// re-enables ticking inside a disabled ancestor. While disabled
-/// the gate mutes exactly like a Flutter ticker
+/// `widgets/ticker_provider.dart`). A nested `enabled: true` never
+/// re-enables ticking inside a disabled ancestor.
+///
+/// While disabled the gate mutes exactly like a Flutter ticker
 /// (`widgets/ticker_provider.dart:42-44`, `scheduler/ticker.dart`):
-/// elapsed time keeps accruing into every animated state
-/// (controllers through `AnimationControllerState::muted`'s
-/// buffer, timed curves through their muted accrual, springs
-/// through their exact analytic step), but no property is written
-/// and no completion/status event fires until re-enabled. The
-/// resume step therefore jumps to the current wall-clock position
-/// — or lands the run outright if the mute outlasted it — instead
-/// of resuming a frozen intermediate. The gate precedes the
-/// controller's own `muted` flag only in the sense that both feed
-/// the same accrual buffer: time under a disabled gate accrues
-/// even into a controller that is not itself muted, and a manually
-/// muted controller under an enabled gate behaves identically.
+/// elapsed time keeps accruing into every animated state (controllers
+/// through `AnimationControllerState::muted`'s buffer, timed curves
+/// through their muted accrual, springs through their exact analytic
+/// step), but no property is written and no completion/status event
+/// fires until re-enabled.
+///
+/// The resume step therefore jumps to the current wall-clock position
+/// — or lands the run outright if the mute outlasted it — instead of
+/// resuming a frozen intermediate.
+///
+/// The gate precedes the controller's own `muted` flag only in the
+/// sense that both feed the same accrual buffer: time under a disabled
+/// gate accrues even into a controller that is not itself muted, and a
+/// manually muted controller under an enabled gate behaves identically.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
 pub struct TickerModeNode {
     /// Whether animations in the subtree may advance (`TickerMode.enabled`).
@@ -78,7 +85,9 @@ pub struct TickerModeNode {
 /// `ChildOf` ancestor carries [`TickerModeNode`] with
 /// `enabled == false` (the logical AND of Flutter's
 /// `TickerModeData.enabled`); no marker anywhere means enabled, the
-/// Flutter default. The walk is bounded by
+/// Flutter default.
+///
+/// The walk is bounded by
 /// [`MAX_ANCESTOR_WALK`](crate::core::MAX_ANCESTOR_WALK): a corrupt
 /// hierarchy cycle (or a chain deeper than the bound) never reaches
 /// a root, so it degrades to muted rather than enabled — a subtree
@@ -132,24 +141,28 @@ impl TickerGate<'_, '_> {
 ///
 /// Spawns a root carrying [`TickerModeNode`] with the requested
 /// `enabled` flag, so every motion step system mutes or unmutes the
-/// wrapped subtree through [`TickerGate::allows`]: while disabled,
-/// elapsed time keeps accruing into the wrapped animations but no
-/// writes or completion/status events fire, and re-enabling jumps
-/// each animation to its wall-clock position (Flutter's muted
-/// ticker — animations are "not paused, they just don't call their
-/// callbacks", `widgets/ticker_provider.dart:42-44`). The effective
-/// mode is the logical AND over this widget and every `TickerMode`
-/// ancestor (a nested `enabled: true` never re-enables inside a
-/// disabled ancestor), matching `TickerModeData.enabled`. Toggling
-/// is a runtime flip of the root's [`TickerModeNode`], not a
+/// wrapped subtree through [`TickerGate::allows`].
+///
+/// While disabled, elapsed time keeps accruing into the wrapped
+/// animations but no writes or completion/status events fire, and
+/// re-enabling jumps each animation to its wall-clock position
+/// (Flutter's muted ticker — animations are "not paused, they just
+/// don't call their callbacks", `widgets/ticker_provider.dart:42-44`).
+///
+/// The effective mode is the logical AND over this widget and every
+/// `TickerMode` ancestor (a nested `enabled: true` never re-enables
+/// inside a disabled ancestor), matching `TickerModeData.enabled`.
+/// Toggling is a runtime flip of the root's [`TickerModeNode`], not a
 /// respawn.
 ///
-/// `force_frames` mirrors Flutter's `TickerMode.forceFrames`
-/// (tickers forcing frames even when none would be scheduled,
+/// `force_frames` mirrors Flutter's `TickerMode.forceFrames` (tickers
+/// forcing frames even when none would be scheduled,
 /// `ticker_provider.dart:47-53`) as a documented Bevy no-op: Bevy
 /// drives `Update` every frame regardless of ticker activity, so
-/// there is no idle scheduler to force frames into. The builder is
-/// kept for API parity; the flag is accepted and ignored at spawn.
+/// there is no idle scheduler to force frames into.
+///
+/// The builder is kept for API parity; the flag is accepted and
+/// ignored at spawn.
 pub struct TickerMode {
     style: UiStyle,
     enabled: bool,
@@ -229,13 +242,15 @@ impl IntoUiElement for TickerMode {
 
 /// Hides its child without laying it out, equivalent to Flutter's `Offstage`.
 ///
-/// `offstage == true` maps to [`Display::None`], which removes the subtree from
-/// layout, painting, and hit-testing, and marks the root hidden for AccessKit
-/// (mirroring [`Visibility`]'s hidden-subtree handling) so assistive
-/// technology never announces the offstage content. Flutter's offstage
-/// children still receive focus and run animations; Bevy systems continue to
-/// run on the entities, but there is no layout-driven input handling while
-/// hidden.
+/// `offstage == true` maps to [`Display::None`], which removes the
+/// subtree from layout, painting, and hit-testing, and marks the root
+/// hidden for AccessKit (mirroring [`Visibility`]'s hidden-subtree
+/// handling) so assistive technology never announces the offstage
+/// content.
+///
+/// Flutter's offstage children still receive focus and run animations;
+/// Bevy systems continue to run on the entities, but there is no
+/// layout-driven input handling while hidden.
 pub struct Offstage {
     style: UiStyle,
     hidden: bool,
@@ -331,18 +346,17 @@ impl IntoUiElement for Offstage {
 /// - everything `false` (the default): an invisible child is replaced by
 ///   [`Self::replacement`] (a zero-sized box by default) and is not spawned at
 ///   all;
-/// - `maintain_state`: the child stays alive but is removed from layout via
-///   [`Display::None`] (Flutter's `Offstage` path); without
+/// - `maintain_state`: the child stays alive but is removed from layout
+///   via [`Display::None`] (Flutter's `Offstage` path). Without
 ///   `maintain_animation` the root additionally carries a
-///   [`TickerModeNode`] with `enabled == visible` (Flutter's
-///   `TickerMode` wrap — the motion step systems gate on it, see the
-///   marker's docs);
+///   [`TickerModeNode`] with `enabled == visible` (Flutter's `TickerMode`
+///   wrap; the motion step systems gate on it, see the marker's docs);
 /// - `maintain_size`: the child keeps its layout slot and is made fully
-///   transparent through [`UiOpacity`]; unless `maintain_interactivity`
-///   is set the root also gets Bevy's `Visibility::Hidden` (the picking
-///   backend skips inherited invisibility subtree-wide, like the
-///   indexed stack — a root-level `Pickable::IGNORE` alone left
-///   descendants clickable) and `Pickable::IGNORE`;
+///   transparent through [`UiOpacity`]. Unless `maintain_interactivity`
+///   is set the root also gets Bevy's `Visibility::Hidden` and
+///   `Pickable::IGNORE`. The picking backend skips inherited
+///   invisibility subtree-wide, like the indexed stack, so a root-level
+///   `Pickable::IGNORE` alone would leave descendants clickable;
 /// - `maintain_semantics`: a hidden but laid-out child keeps its accessibility
 ///   semantics; otherwise the hidden subtree is marked hidden for AccessKit;
 /// - `maintain_focusability`: a hidden child keeps keyboard focusability;
@@ -699,9 +713,11 @@ impl IntoUiElement for ExcludeSemantics {
 /// Spawns a root carrying a [`BlockSemanticsNode`] component; while
 /// `blocking` is true the sync hides every semantic entity painted
 /// before it in the `Children`-order depth-first paint order of its
-/// nearest semantics boundary container (or topmost ancestor), including
-/// cousins in earlier sibling subtrees, stopping at the blocker
-/// (Flutter `proxy_box.dart:4244-4275`; WP-16/SEM-04 + WP-29-1/SEM-05).
+/// nearest semantics boundary container (or topmost ancestor),
+/// including cousins in earlier sibling subtrees, stopping at the
+/// blocker (Flutter `proxy_box.dart:4244-4275`; WP-16/SEM-04 +
+/// WP-29-1/SEM-05).
+///
 /// Layout, painting, and picking are untouched, and the blocker itself
 /// stays exposed. Toggling `blocking` (or removing the component)
 /// restores exactly the nodes the blocker hid.

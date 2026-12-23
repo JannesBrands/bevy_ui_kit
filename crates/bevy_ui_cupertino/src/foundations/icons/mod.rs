@@ -9,28 +9,35 @@
 //! The curated catalog ([`CupertinoIcon::ALL`]) covers the core glyphs
 //! plus filled, tab, toolbar, and transport variants. Beyond that typed
 //! subset, the full Flutter catalog (1,322 names; see the generated
-//! `catalog` submodule) is reachable by name through
-//! [`CupertinoIcon::glyph_for_name`], through the builder-ready
-//! [`CupertinoIconSpec`] (`Typed` for the curated 81, `Named` for
-//! every other catalog name), and through the foundation
-//! [`UiIconRegistry`] (keyed on `&'static str`), which
-//! [`CupertinoIcon::register_catalog`] fills and
-//! `CupertinoFoundationsPlugin` pre-fills with the catalog (host entries
-//! registered before the plugin win; host entries written afterwards win
-//! over the catalog).
+//! `catalog` submodule) is reachable by name in three ways:
 //!
-//! Hosts that ship a different icon font can override individual glyphs through
-//! [`CupertinoIconRegistry`]; [`sync_cupertino_icons_system`] copies the
-//! resolved glyph into the [`Text`] of every [`CupertinoIconGlyph`] entity,
-//! mirrors the four `matchTextDirection` icons ([`CupertinoIcon::Back`],
-//! [`CupertinoIcon::Forward`], [`CupertinoIcon::LeftChevron`], and
-//! [`CupertinoIcon::RightChevron`]) under an RTL effective direction —
-//! the nearest [`CupertinoThemeScope`]'s when one governs the icon,
-//! else the global theme's (WP-24-7, CUP-F02) — (unless overridden),
-//! writes [`CupertinoIconSemanticLabel`]s onto the entity's
-//! accessibility node, and warns once when glyphs render without any icon
-//! font registered. Named (string-keyed) icons are not flipped at
-//! runtime: the host picks the direction-specific name explicitly.
+//! - through [`CupertinoIcon::glyph_for_name`];
+//! - through the builder-ready [`CupertinoIconSpec`] (`Typed` for the
+//!   curated 81, `Named` for every other catalog name);
+//! - through the foundation [`UiIconRegistry`] (keyed on `&'static str`),
+//!   which [`CupertinoIcon::register_catalog`] fills and
+//!   `CupertinoFoundationsPlugin` pre-fills with the catalog (host entries
+//!   registered before the plugin win; host entries written afterwards win
+//!   over the catalog).
+//!
+//! Hosts that ship a different icon font can override individual glyphs
+//! through [`CupertinoIconRegistry`]. [`sync_cupertino_icons_system`]:
+//!
+//! - copies the resolved glyph into the [`Text`] of every
+//!   [`CupertinoIconGlyph`] entity;
+//! - mirrors the four `matchTextDirection` icons ([`CupertinoIcon::Back`],
+//!   [`CupertinoIcon::Forward`], [`CupertinoIcon::LeftChevron`], and
+//!   [`CupertinoIcon::RightChevron`]) under an RTL effective direction,
+//!   unless overridden;
+//! - writes [`CupertinoIconSemanticLabel`]s onto the entity's
+//!   accessibility node;
+//! - warns once when glyphs render without any icon font registered.
+//!
+//! The effective direction is the nearest [`CupertinoThemeScope`]'s when
+//! one governs the icon, else the global theme's (WP-24-7, CUP-F02).
+//!
+//! Named (string-keyed) icons are not flipped at runtime: the host picks
+//! the direction-specific name explicitly.
 
 use std::collections::HashMap;
 
@@ -64,9 +71,10 @@ pub use theme_sync::{CupertinoIconThemeBinding, sync_cupertino_icon_theme_system
 ///
 /// Legacy public API, test-only in practice: [`CupertinoIcon::glyph`] is an
 /// exhaustive match mapping every variant to a real `CupertinoIcons`
-/// codepoint, so no variant ever returns this fallback in-crate. It is kept
-/// for host code that extends the registry (and for tests asserting that no
-/// icon collapses to the fallback).
+/// codepoint, so no variant ever returns this fallback in-crate.
+///
+/// It is kept for host code that extends the registry (and for tests
+/// asserting that no icon collapses to the fallback).
 pub const FALLBACK_GLYPH: &str = "\u{25a1}";
 
 /// Cupertino icons used by the Cupertino component family.
@@ -541,9 +549,11 @@ impl CupertinoIcon {
     /// For most variants this equals [`Self::name`]; the twelve whose
     /// historical Rust name differs from the Flutter field name return
     /// the canonical catalog key instead (`Edit` → `"pencil"`, `Menu` →
-    /// `"bars"`, `SettingsFill` → `"gear_solid"`, ...). The name is a
-    /// key of the generated catalog, so `glyph_for_name` applied to
-    /// `flutter_name()` returns `Some(icon.glyph())` for every variant.
+    /// `"bars"`, `SettingsFill` → `"gear_solid"`, ...).
+    ///
+    /// The name is a key of the generated catalog, so `glyph_for_name`
+    /// applied to `flutter_name()` returns `Some(icon.glyph())` for every
+    /// variant.
     #[must_use]
     pub const fn flutter_name(self) -> &'static str {
         match self {
@@ -635,6 +645,7 @@ impl CupertinoIcon {
     /// `CupertinoIcons` set (`icons.dart:77-91,278-293`): `left_chevron`,
     /// `right_chevron`, `back`, and `forward` — here [`Self::LeftChevron`],
     /// [`Self::RightChevron`], [`Self::Back`], and [`Self::Forward`].
+    ///
     /// [`Self::ChevronBack`] and [`Self::ChevronForward`] carry the same
     /// codepoints as `back`/`forward` but do **not** flip in Flutter, so
     /// they stay unmirrored here too.
@@ -652,13 +663,16 @@ impl CupertinoIcon {
 ///
 /// [`CupertinoIconSpec::Typed`] wraps one of the 81 curated
 /// [`CupertinoIcon`] variants (the common case, with RTL mirroring
-/// for the four `matchTextDirection` glyphs); [`Self::Named`] carries
-/// any of the other 1,322−81 Flutter `CupertinoIcons` field names and
-/// resolves through [`CupertinoIcon::glyph_for_name`] at spawn —
-/// named icons are never mirrored under RTL (the host picks the
-/// direction-specific name explicitly), matching the foundation
-/// named-icon spawn path. Unknown names resolve to `None` from
-/// [`Self::glyph`] and spawn with the foundation fallback glyph.
+/// for the four `matchTextDirection` glyphs).
+///
+/// [`Self::Named`] carries any of the other 1,322−81 Flutter
+/// `CupertinoIcons` field names and resolves through
+/// [`CupertinoIcon::glyph_for_name`] at spawn. Named icons are never
+/// mirrored under RTL (the host picks the direction-specific name
+/// explicitly), matching the foundation named-icon spawn path.
+///
+/// Unknown names resolve to `None` from [`Self::glyph`] and spawn with
+/// the foundation fallback glyph.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum CupertinoIconSpec {
@@ -873,8 +887,9 @@ pub struct CupertinoIconSemanticLabel(pub &'static str);
 /// [`sync_cupertino_icons_system`] increments this exactly once (per app)
 /// when icon glyphs exist without a [`CupertinoIconFontOverride`] and
 /// without a per-icon [`CupertinoIconRegistry`] override, so hosts see a
-/// single `bevy::log::warn!` instead of silent fallback boxes. Registered
-/// by `CupertinoFoundationsPlugin`.
+/// single `bevy::log::warn!` instead of silent fallback boxes.
+///
+/// Registered by `CupertinoFoundationsPlugin`.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CupertinoIconFontWarningState {
     warnings: u32,
@@ -900,6 +915,7 @@ impl CupertinoIconFontWarningState {
 /// Hosts load `CupertinoIcons.ttf` (from Flutter's `cupertino_icons`
 /// package) and insert this resource; [`apply_cupertino_icon_font_system`]
 /// then assigns it to the `TextFont` of every [`CupertinoIconGlyph`] entity.
+///
 /// Without the resource, icons keep the ambient text font and their
 /// private-use-area glyphs render as fallback boxes.
 #[derive(Resource, Debug, Clone)]
@@ -915,10 +931,11 @@ pub struct CupertinoIconFontOverride(pub Handle<Font>);
 /// `bevy_text::detect_text_needs_rerender` (see
 /// `CupertinoFoundationsPlugin`), so the assignment lands before Bevy
 /// marks text for re-render and before the `UiSystems::Content` measure
-/// pass shapes the glyphs. The assigned icons carry [`UiPinnedTextFont`],
-/// so an app-wide font override leaves them alone. The idle pass also
-/// watches `Changed<TextFont>` for hosts that write the font of an icon
-/// without looking at that marker.
+/// pass shapes the glyphs.
+///
+/// The assigned icons carry [`UiPinnedTextFont`], so an app-wide font
+/// override leaves them alone. The idle pass also watches `Changed<TextFont>`
+/// for hosts that write the font of an icon without looking at that marker.
 pub fn apply_cupertino_icon_font_system(
     override_font: Option<Res<CupertinoIconFontOverride>>,
     registry: Option<Res<CupertinoIconRegistry>>,
@@ -990,8 +1007,9 @@ pub fn apply_cupertino_icon_font_system(
 /// direction, a [`CupertinoIcon::matches_text_direction`] icon mirrors to
 /// its opposite-direction counterpart (`Back` ↔ `Forward` and
 /// `LeftChevron` ↔ `RightChevron`, the mirrors `bevy_ui` text can
-/// express without a render-side flip); every other icon keeps its own
-/// glyph.
+/// express without a render-side flip).
+///
+/// Every other icon keeps its own glyph.
 fn resolved_icon_glyph(
     icon: CupertinoIcon,
     registry: Option<&CupertinoIconRegistry>,
@@ -1015,11 +1033,12 @@ fn resolved_icon_glyph(
 /// Syncs one icon row; returns whether the icon needs the icon font
 /// (no registry override), for the missing-font warning.
 ///
-/// `rtl` is the entity's effective (scoped) direction and
-/// `icon_theme` the effective icon theme on a full re-resolve pass
-/// (`None` on the added/changed-rows pass, where spawn-time values
-/// stand): a full pass rewrites `TextFont.font_variations` from it
-/// (WP-24-7, CUP-F02), mirroring the spawn-time projection in
+/// `rtl` is the entity's effective (scoped) direction and `icon_theme`
+/// the effective icon theme on a full re-resolve pass (`None` on the
+/// added/changed-rows pass, where spawn-time values stand).
+///
+/// A full pass rewrites `TextFont.font_variations` from it (WP-24-7,
+/// CUP-F02), mirroring the spawn-time projection in
 /// `components::shared::spawn_icon_text`.
 #[allow(
     clippy::too_many_arguments,
@@ -1067,11 +1086,13 @@ fn sync_one_icon(
 ///
 /// Direction and icon theme resolve through the nearest
 /// [`CupertinoThemeScope`] snapshot when one governs the icon
-/// (WP-24-7, CUP-F02 — Flutter's `CupertinoTheme` subtree carries its
-/// implied `IconTheme` and direction to every descendant,
-/// `cupertino/theme.dart:69-73,122-131`): a scoped RTL flips the
-/// `matchTextDirection` glyphs under an LTR global theme, and a scope
-/// edit re-resolves every icon's glyph and variable-font axes.
+/// (WP-24-7, CUP-F02). Flutter's `CupertinoTheme` subtree carries its
+/// implied `IconTheme` and direction to every descendant
+/// (`cupertino/theme.dart:69-73,122-131`).
+///
+/// So a scoped RTL flips the `matchTextDirection` glyphs under an LTR
+/// global theme, and a scope edit re-resolves every icon's glyph and
+/// variable-font axes.
 ///
 /// The system is safe in headless apps: with no icons spawned it only
 /// iterates an empty query. A registry override suppresses both the RTL

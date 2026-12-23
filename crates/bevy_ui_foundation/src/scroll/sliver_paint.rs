@@ -1,33 +1,42 @@
 //! Sliver paint helpers: paint order, reversed-axis placement
 //! mirroring, and persistent-header container placement through
-//! padding (Flutter `SliverPaintOrder`,
-//! `rendering/viewport.dart:161-178,1416-1431`; found-scroll-sliver
+//! padding.
+//!
+//! The paint order follows Flutter's `SliverPaintOrder`
+//! (`rendering/viewport.dart:161-178,1416-1431`; found-scroll-sliver
 //! WP-26-8/SCROLL-31/32/33).
 //!
 //! Bevy paints later siblings above earlier ones at equal local
 //! `ZIndex`, so the section containers carry explicit descending
 //! (or ascending, for `lastIsTop`) `ZIndex` values stamped from
-//! [`SliverPaintOrder::z_index_for`]. A reversed axis
-//! ([`super::config::AxisDirection::Up`]/[`super::config::AxisDirection::Left`])
-//! mirrors every
-//! main-axis placement inside the total spacer extent — section
-//! containers at the container level and items inside their
-//! container — which is the absolute-positioning equivalent of
-//! Flutter painting a reversed viewport from the end edge.
+//! [`SliverPaintOrder::z_index_for`].
+//!
+//! A reversed axis ([`super::config::AxisDirection::Up`]/
+//! [`super::config::AxisDirection::Left`]) mirrors every main-axis
+//! placement inside the total spacer extent: section containers at
+//! the container level and items inside their container. This is the
+//! absolute-positioning equivalent of Flutter painting a reversed
+//! viewport from the end edge.
 //!
 //! Persistent headers paint from their layout paint position
-//! rather than their spacer slot. The placement helper descends
-//! through [`SliverSection::Padding`] layers with the same
-//! constraint adjustment `RenderSliverEdgeInsetsPadding` applies
-//! (`sliver_padding.dart` inner-constraints math), so a padded
-//! header (including a floating one) resolves against its inner
-//! scroll offset and its padding is accounted for in the container
-//! offset. Reverse-*growth* headers (before a center sliver) use the
+//! rather than their spacer slot.
+//!
+//! The placement helper descends through [`SliverSection::Padding`]
+//! layers with the same constraint adjustment
+//! `RenderSliverEdgeInsetsPadding` applies (`sliver_padding.dart`
+//! inner-constraints math).
+//!
+//! A padded header (including a floating one) resolves against its
+//! inner scroll offset, and its padding is accounted for in the
+//! container offset.
+//!
+//! Reverse-*growth* headers (before a center sliver) use the
 //! mirrored Flutter paint formula: the effective growth axis is
 //! flipped (`applyGrowthDirectionToAxisDirection`), whose absolute
-//! paint offset is `viewport - effectiveLayoutOffset - child` (the
-//! pinned header sticks to that leading edge,
-//! `rendering/viewport.dart:1268,1845,1896`,
+//! paint offset is `viewport - effectiveLayoutOffset - child`.
+//!
+//! The pinned header sticks to that leading edge
+//! (`rendering/viewport.dart:1268,1845,1896`,
 //! `rendering/sliver_persistent_header.dart:421-447`; SCROLL-33/
 //! WP-28-1).
 
@@ -68,11 +77,13 @@ pub enum SliverPaintOrder {
 
 impl SliverPaintOrder {
     /// Local `ZIndex` for the section at `index` in a sequence of
-    /// `count` sections: strictly descending for
-    /// [`Self::FirstIsTop`] (section 0 highest), strictly
-    /// ascending for [`Self::LastIsTop`] (last section highest).
-    /// Values start at `1` so the default `ZIndex(0)` of unstyled
-    /// siblings never ties a stamped container.
+    /// `count` sections.
+    ///
+    /// The values are strictly descending for [`Self::FirstIsTop`]
+    /// (section 0 highest) and strictly ascending for
+    /// [`Self::LastIsTop`] (last section highest). They start at `1`
+    /// so the default `ZIndex(0)` of unstyled siblings never ties a
+    /// stamped container.
     #[must_use]
     pub fn z_index_for(self, index: usize, count: usize) -> i32 {
         let rank = match self {
@@ -84,10 +95,11 @@ impl SliverPaintOrder {
 }
 
 /// Mirrors a main-axis placement inside the total spacer extent
-/// (reversed-axis paint, SCROLL-31): a placement at
-/// `main_offset_px` with `main_extent_px` lands at
-/// `total - (offset + extent)`, so the first section sits at the
-/// end edge and later sections grow back toward the start.
+/// (reversed-axis paint, SCROLL-31).
+///
+/// A placement at `main_offset_px` with `main_extent_px` lands at
+/// `total - (offset + extent)`, so the first section sits at the end
+/// edge and later sections grow back toward the start.
 #[must_use]
 pub(super) const fn mirrored_main_offset(
     main_offset_px: f32,
@@ -183,10 +195,12 @@ pub(super) struct PaddingDescent {
     /// (growth-forward `before` side; used by forward placement).
     pub before_paint_px: f32,
     /// Summed painted trailing padding portion in the paint window
-    /// (growth-forward `after` side; used by reverse-growth placement,
-    /// whose physical offset inside a padding sliver is Flutter's
+    /// (growth-forward `after` side).
+    ///
+    /// Used by reverse-growth placement, whose physical offset inside
+    /// a padding sliver is Flutter's
     /// `paintOffset(before + scrollExtent, mainAxisPadding +
-    /// scrollExtent)`, `sliver_padding.dart:191-206`).
+    /// scrollExtent)`, `sliver_padding.dart:191-206`.
     pub after_paint_px: f32,
     /// Summed sanitised leading (growth-forward `before`) padding.
     pub leading_px: f32,
@@ -204,10 +218,11 @@ impl PaddingDescent {
 
 /// Descends `constraints` through the padding layers of `section`
 /// exactly like `RenderSliverEdgeInsetsPadding.performLayout`
-/// (`rendering/sliver_padding.dart:108-230`): each layer shifts
-/// the scroll offset by its leading padding, adjusts the cache
-/// origin/overlap, and subtracts the painted leading portion
-/// from the remaining extents.
+/// (`rendering/sliver_padding.dart:108-230`).
+///
+/// Each layer shifts the scroll offset by its leading padding,
+/// adjusts the cache origin/overlap, and subtracts the painted
+/// leading portion from the remaining extents.
 #[must_use]
 pub(super) fn descend_padding(
     constraints: &SliverConstraints,
@@ -289,24 +304,34 @@ pub(super) fn nested_header_layout(
 }
 
 /// Container paint placement for a (possibly padded) persistent
-/// header section: `(spacer_offset_px, container_main_extent_px)`
-/// such that the header child paints at its layout paint position
-/// in viewport space (pinned at the leading edge, floating-
-/// revealed on reverse scroll, or scrolled off) while the spacer
-/// keeps reserving the full padded scroll extent.
+/// header section.
+///
+/// Returns `(spacer_offset_px, container_main_extent_px)` such that
+/// the header child paints at its layout paint position in viewport
+/// space (pinned at the leading edge, floating-revealed on reverse
+/// scroll, or scrolled off).
+///
+/// The spacer keeps reserving the full padded scroll extent.
 ///
 /// Forward growth adds the painted leading padding and subtracts the
 /// summed leading padding (the child sits at container-local leading
-/// padding). Reverse growth mirrors the Flutter physical paint offset
-/// (`applyGrowthDirectionToAxisDirection` flips the axis): the child
-/// viewport position is `viewport_main - effectiveLayoutOffset -
-/// geometry.paintExtent + trailing_paint + header_paintExtent -
-/// child_position - child_extent`, placed in the container at local
-/// trailing padding (the visually leading pad in reverse growth).
-/// Top-level headers shrink their container to the resolved child
-/// extent; padded headers keep the laid-out scroll extent. Returns
-/// `None` for non-header sections; `header_state == None` resolves
-/// statelessly (`effective = actual`, the spawn-time placement).
+/// padding).
+///
+/// Reverse growth mirrors the Flutter physical paint offset
+/// (`applyGrowthDirectionToAxisDirection` flips the axis), so the
+/// child viewport position is
+/// `viewport_main - effectiveLayoutOffset - geometry.paintExtent +
+/// trailing_paint + header_paintExtent - child_position -
+/// child_extent`.
+///
+/// The header is placed in the container at local trailing padding
+/// (the visually leading pad in reverse growth). Top-level headers
+/// shrink their container to the resolved child extent; padded
+/// headers keep the laid-out scroll extent.
+///
+/// Returns `None` for non-header sections; `header_state == None`
+/// resolves statelessly (`effective = actual`, the spawn-time
+/// placement).
 #[must_use]
 pub(super) fn header_container_placement(
     section: &SliverSection,
@@ -354,15 +379,17 @@ pub(super) fn header_container_placement(
 /// Section-container placements for one laid-out sequence.
 ///
 /// Standard sections sit at their preceding scroll extent.
+///
 /// Persistent headers instead paint from their layout paint
 /// position: the container's spacer offset is
-/// `layout_offset + global_offset + child_position`, so the
-/// child paints exactly at `layout_offset + child_position` in
-/// viewport space — pinned at the leading edge,
-/// floating-revealed on reverse scroll, or scrolled off —
-/// while the spacer keeps reserving the full `scroll_extent`
-/// for following sections. On a reversed axis the final
-/// placement mirrors inside the total extent.
+/// `layout_offset + global_offset + child_position`, so the child
+/// paints exactly at `layout_offset + child_position` in viewport
+/// space (pinned at the leading edge, floating-revealed on reverse
+/// scroll, or scrolled off).
+///
+/// The spacer keeps reserving the full `scroll_extent` for following
+/// sections. On a reversed axis the final placement mirrors inside
+/// the total extent.
 #[must_use]
 pub(super) fn collect_section_writes(
     state: &SliverViewportState,

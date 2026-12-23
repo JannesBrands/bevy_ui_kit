@@ -1,12 +1,14 @@
 //! Host entity slots for expansion tiles (SURF-01).
 //!
-//! Split out of `expansion.rs` for the LOC limit: the
+//! Split out of `expansion.rs` for the LOC limit. It holds the
 //! [`Md3ExpansionTile::leading_entity`] /
 //! [`Md3ExpansionTile::trailing_entity`] builders, the slot-resolution
 //! plan the header spawn consumes, and the spawn-time reparenting of
-//! host subtrees into the header row. Flutter's `leading`/`trailing`
-//! are arbitrary widgets (`expansion_tile.dart:169,222`); the crate's
-//! string slots remain the default when no entity is supplied.
+//! host subtrees into the header row.
+//!
+//! Flutter's `leading`/`trailing` are arbitrary widgets
+//! (`expansion_tile.dart:169,222`); the crate's string slots remain the
+//! default when no entity is supplied.
 
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
@@ -57,11 +59,13 @@ pub(super) const fn expansion_slot_plan(
 }
 
 /// Reparents host slot subtrees into the header row (SURF-01): leading
-/// first, trailing last. `insert_children` sets `ChildOf` and detaches
-/// any previous parent; the entities are direct header children, so
-/// header-builder rebuilds (label column only) and chevron painting
-/// (keyed on `Md3ExpansionTileParts::icon`, suppressed in these slots)
-/// never overwrite them.
+/// first, trailing last.
+///
+/// `insert_children` sets `ChildOf` and detaches any previous parent.
+/// The entities are direct header children, so header-builder rebuilds
+/// (label column only) and chevron painting (keyed on
+/// `Md3ExpansionTileParts::icon`, suppressed in these slots) never
+/// overwrite them.
 pub(super) fn reparent_expansion_slots(
     child: &mut ChildSpawnerCommands<'_>,
     header: Entity,

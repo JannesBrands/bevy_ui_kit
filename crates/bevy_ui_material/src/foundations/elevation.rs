@@ -2,11 +2,12 @@
 //!
 //! Elevation levels map to the six official shadow heights in
 //! device-independent pixels. Hover and focus raise an element by one level,
-//! clamped at [`ElevationLevel::Level5`]. Material Design 3 expresses elevation
-//! primarily through the surface container ladder and a surface tint;
-//! [`apply_surface_tint`] implements Flutter's
-//! `ElevationOverlay.applySurfaceTint` opacity table without storing a separate
-//! `SurfaceTint` semantic token.
+//! clamped at [`ElevationLevel::Level5`].
+//!
+//! Material Design 3 expresses elevation primarily through the surface
+//! container ladder and a surface tint; [`apply_surface_tint`] implements
+//! Flutter's `ElevationOverlay.applySurfaceTint` opacity table without storing
+//! a separate `SurfaceTint` semantic token.
 
 use bevy_ui_foundation::numeric::{fraction_or, non_negative_or};
 use std::collections::HashSet;
@@ -101,13 +102,15 @@ impl ElevationLevel {
         }
     }
 
-    /// Returns the level nearest the linearly interpolated elevation
-    /// height at `t` (clamped to `0.0..=1.0`; non-finite counts as
-    /// `0.0`), mirroring Flutter's continuous `lerpDouble` on elevation
-    /// values (`theme_data.dart` › `CardThemeData.lerp` et al.) projected
-    /// onto the six discrete levels: the interpolated `dp` height picks
-    /// the closest level, exact ties go to the higher level (the
-    /// `t < 0.5` midpoint rule applied to heights). Endpoints are exact.
+    /// Returns the level nearest the linearly interpolated elevation height
+    /// at `t`.
+    ///
+    /// `t` is clamped to `0.0..=1.0` (non-finite counts as `0.0`) and the
+    /// endpoints are exact. This mirrors Flutter's continuous `lerpDouble` on
+    /// elevation values (`theme_data.dart` › `CardThemeData.lerp` et al.)
+    /// projected onto the six discrete levels: the interpolated `dp` height
+    /// picks the closest level, and exact ties go to the higher level (the
+    /// `t < 0.5` midpoint rule applied to heights).
     #[must_use]
     pub fn lerp(self, other: Self, t: f32) -> Self {
         let t = fraction_or(t, 0.0);
@@ -164,33 +167,33 @@ impl ElevationLevel {
 
     /// Builds the `bevy_ui` drop shadow for this level.
     ///
-    /// The layers come from the single Flutter `kElevationToShadow`
-    /// anchor table behind [`Self::box_shadow_at_dp`]
-    /// (`material/shadows.dart`), selected at this level's [`Self::dp`]
-    /// via `anchor_layers`, so a discrete level and the continuous
-    /// elevation at the same `dp` can never drift apart (the former
-    /// hand-transcribed table carried Flutter's 2 dp values on the
-    /// 3 dp [`Self::Level2`]). Each tuple reorders Flutter's
-    /// `(offset.y, blurRadius, spreadRadius)` fields into
-    /// `(alpha, y_offset, spread, blur)` with the table's
+    /// The layers come from the single Flutter `kElevationToShadow` anchor
+    /// table behind [`Self::box_shadow_at_dp`] (`material/shadows.dart`),
+    /// selected at this level's [`Self::dp`] via `anchor_layers`.
+    ///
+    /// This keeps a discrete level and the continuous elevation at the same
+    /// `dp` from drifting apart; the former hand-transcribed table carried
+    /// Flutter's 2 dp values on the 3 dp [`Self::Level2`].
+    ///
+    /// Each tuple reorders Flutter's `(offset.y, blurRadius, spreadRadius)`
+    /// fields into `(alpha, y_offset, spread, blur)` with the table's
     /// `_kKeyUmbraOpacity` (`0x33` = 0.20), `_kKeyPenumbraOpacity`
-    /// (`0x24` = 0.14), and `_kAmbientShadowOpacity` (`0x1F` = 0.12)
-    /// alphas.
+    /// (`0x24` = 0.14), and `_kAmbientShadowOpacity` (`0x1F` = 0.12) alphas.
     ///
-    /// Deviation (renderer, not tokens): these numbers are calibrated
-    /// against Flutter's own blur rendering; Bevy's box-shadow shader
-    /// (4-sample integration) fed the same tokens will not composite to
-    /// byte-identical shadow profiles. The exact Flutter tokens stay
-    /// auditable against upstream, accepting the renderer-side
-    /// difference.
+    /// Deviation (renderer, not tokens): these numbers are calibrated against
+    /// Flutter's own blur rendering; Bevy's box-shadow shader (4-sample
+    /// integration) fed the same tokens will not composite to byte-identical
+    /// shadow profiles. The exact Flutter tokens stay auditable against
+    /// upstream, accepting the renderer-side difference.
     ///
-    /// The shadow reuses `shadow_color` and applies the per-level shadow
-    /// layer alpha, vertical offset, spread, and blur values; the colour's
-    /// own alpha scales each layer alpha, so a fully transparent colour
-    /// (`Color::NONE`, Flutter's `Colors.transparent` shadow default for
-    /// M3 dialogs) builds invisible layers.
-    /// [`Self::Level0`] renders no shadow at all,
-    /// which `bevy_ui` expresses as an empty [`BoxShadow`].
+    /// The shadow reuses `shadow_color` and applies the per-level shadow layer
+    /// alpha, vertical offset, spread, and blur values; the colour's own alpha
+    /// scales each layer alpha, so a fully transparent colour (`Color::NONE`,
+    /// Flutter's `Colors.transparent` shadow default for M3 dialogs) builds
+    /// invisible layers.
+    ///
+    /// [`Self::Level0`] renders no shadow at all, which `bevy_ui` expresses as
+    /// an empty [`BoxShadow`].
     #[must_use]
     pub fn box_shadow(self, shadow_color: Color) -> BoxShadow {
         BoxShadow(
@@ -212,14 +215,17 @@ impl ElevationLevel {
     /// Builds the drop shadow for a continuous elevation in `dp`.
     ///
     /// Material animates elevation changes (for example a `1 → 3 dp` hover
-    /// raise on an elevated button) instead of snapping them. This interpolates
-    /// the alpha, offset, spread, and blur tokens between the two adjacent
-    /// entries of Flutter's exact `kElevationToShadow` anchor table
-    /// (`material/shadows.dart`: 0/1/2/3/4/6/8/9/12/16/24 dp) so a 200 ms
+    /// raise on an elevated button) instead of snapping them.
+    ///
+    /// This interpolates the alpha, offset, spread, and blur tokens between the
+    /// two adjacent entries of Flutter's exact `kElevationToShadow` anchor
+    /// table (`material/shadows.dart`: 0/1/2/3/4/6/8/9/12/16/24 dp) so a 200 ms
     /// hover transition stays smooth and every anchor reproduces Flutter
-    /// bit-for-bit. The discrete M3 [`Self::box_shadow`] levels delegate
-    /// to the same anchors. Values at or below zero return the empty
-    /// [`BoxShadow`]; values above `24 dp` clamp to the 24 dp anchor.
+    /// bit-for-bit.
+    ///
+    /// The discrete M3 [`Self::box_shadow`] levels delegate to the same
+    /// anchors. Values at or below zero return the empty [`BoxShadow`]; values
+    /// above `24 dp` clamp to the 24 dp anchor.
     #[must_use]
     pub fn box_shadow_at_dp(dp: f32, shadow_color: Color) -> BoxShadow {
         if !dp.is_finite() || dp <= 0.0 {
@@ -395,17 +401,19 @@ pub fn surface_tint_opacity_at_dp(dp: f32) -> f32 {
 /// Applies the Material 3 surface tint at `elevation_dp`.
 ///
 /// Mirrors Flutter `ElevationOverlay.applySurfaceTint`
-/// (`material/elevation_overlay.dart:31-38`): a `None` tint, or one
-/// exactly `Colors.transparent` ([`Color::NONE`]), returns `surface`
-/// unchanged; otherwise the tint — its alpha *replaced* by the
-/// elevation-derived opacity (`surfaceTint.withOpacity(opacity)`,
-/// RGB kept) — is composited *over* the surface with premultiplied
-/// source-over alpha blending (Flutter's `Color.alphaBlend`). For
-/// opaque colours this reproduces the previous `Color::mix` result;
-/// for translucent inputs the result alpha and channels follow
-/// source-over instead of a straight channel lerp, and a tint whose
-/// alpha is `0` but whose RGB is not black still applies (Flutter's
-/// equality check is against `Colors.transparent` exactly).
+/// (`material/elevation_overlay.dart:31-38`): a `None` tint, or one exactly
+/// `Colors.transparent` ([`Color::NONE`]), returns `surface` unchanged.
+///
+/// Otherwise the tint — its alpha *replaced* by the elevation-derived opacity
+/// (`surfaceTint.withOpacity(opacity)`, RGB kept) — is composited *over* the
+/// surface with premultiplied source-over alpha blending (Flutter's
+/// `Color.alphaBlend`).
+///
+/// For opaque colours this reproduces the previous `Color::mix` result; for
+/// translucent inputs the result alpha and channels follow source-over instead
+/// of a straight channel lerp. A tint whose alpha is `0` but whose RGB is not
+/// black still applies (Flutter's equality check is against
+/// `Colors.transparent` exactly).
 #[must_use]
 pub fn apply_surface_tint(surface: Color, surface_tint: Option<Color>, elevation_dp: f32) -> Color {
     let Some(tint) = surface_tint else {
@@ -446,15 +454,15 @@ pub fn apply_surface_tint(surface: Color, surface_tint: Option<Color>, elevation
 /// Binds an entity's shadow height to an [`ElevationLevel`], optionally
 /// at a continuous `dp` height between levels.
 ///
-/// Flutter's `elevation` is a free `double` (`card.dart:185`,
-/// `dialog.dart`, `bottom_sheet.dart:199`, `popup_menu.dart:1813-1838`):
-/// intermediate heights such as 2, 4, or 10 dp are ordinary values, not
-/// the six M3 rungs. [`Self::new`] keeps the discrete level (the
-/// historical binding); [`Self::at_dp`] carries the exact height in
-/// [`Self::override_dp`] alongside the nearest level, and the shadow
-/// sync resolves the override through
-/// [`ElevationLevel::box_shadow_at_dp`], so every anchor height
-/// reproduces Flutter's `kElevationToShadow` table exactly.
+/// Flutter's `elevation` is a free `double` (`card.dart:185`, `dialog.dart`,
+/// `bottom_sheet.dart:199`, `popup_menu.dart:1813-1838`): intermediate
+/// heights such as 2, 4, or 10 dp are ordinary values, not the six M3 rungs.
+///
+/// [`Self::new`] keeps the discrete level (the historical binding);
+/// [`Self::at_dp`] carries the exact height in [`Self::override_dp`] alongside
+/// the nearest level, and the shadow sync resolves the override through
+/// [`ElevationLevel::box_shadow_at_dp`], so every anchor height reproduces
+/// Flutter's `kElevationToShadow` table exactly.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct ThemeElevation {
@@ -537,15 +545,16 @@ impl From<f32> for ThemeElevation {
 
 /// Per-entity shadow colour overriding the theme's shadow role.
 ///
-/// Flutter's `Material.shadowColor` is a per-widget property: the M3
-/// dialog defaults it to `Colors.transparent`
-/// (`_DialogDefaultsM3.shadowColor`, `material/dialog.dart`), so a
-/// basic dialog carries its 6 dp elevation with no painted shadow.
-/// Entities spawn this component next to their [`ThemeElevation`] when
-/// they need that behaviour; [`sync_theme_elevation_shadows_system`]
-/// then builds the shadow from this colour instead of the theme's
-/// shadow role, and a fully transparent colour suppresses the shadow
-/// layer entirely (no `BoxShadow` component is written), exactly like
+/// Flutter's `Material.shadowColor` is a per-widget property: the M3 dialog
+/// defaults it to `Colors.transparent`
+/// (`_DialogDefaultsM3.shadowColor`, `material/dialog.dart`), so a basic
+/// dialog carries its 6 dp elevation with no painted shadow.
+///
+/// Entities spawn this component next to their [`ThemeElevation`] when they
+/// need that behaviour; [`sync_theme_elevation_shadows_system`] then builds
+/// the shadow from this colour instead of the theme's shadow role, and a
+/// fully transparent colour suppresses the shadow layer entirely (no
+/// `BoxShadow` component is written), exactly like
 /// [`ElevationLevel::Level0`].
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct ThemeShadowColor(pub Color);
@@ -576,16 +585,16 @@ impl ThemeShadowColor {
 /// Keeps [`BoxShadow`] in sync with [`ThemeElevation`] and [`Md3Theme`].
 ///
 /// Entities with a non-zero [`ThemeElevation`] receive a [`BoxShadow`] built by
-/// [`ElevationLevel::box_shadow_at_dp`] at the binding's effective
-/// height (continuous overrides included) using the theme's shadow
-/// role — or the
-/// entity's [`ThemeShadowColor`] override when one is bound (Flutter's
-/// per-widget `Material.shadowColor`; M3 dialogs bind a transparent one,
-/// so their elevation paints no shadow). The shadow role resolves per
-/// entity like `Theme.of` (nearest `ThemeScope`, then the transitional
-/// theme, then the global resource). Existing shadows are rewritten
-/// only when the level, the override, or the theme changed, and a value
-/// is written only when it differs from the expected one, so idle frames
+/// [`ElevationLevel::box_shadow_at_dp`] at the binding's effective height
+/// (continuous overrides included) using the theme's shadow role. When the
+/// entity also binds a [`ThemeShadowColor`], that override wins instead
+/// (Flutter's per-widget `Material.shadowColor`; M3 dialogs bind a transparent
+/// one, so their elevation paints no shadow).
+///
+/// The shadow role resolves per entity like `Theme.of` (nearest `ThemeScope`,
+/// then the transitional theme, then the global resource). Existing shadows are
+/// rewritten only when the level, the override, or the theme changed, and a
+/// value is written only when it differs from the expected one, so idle frames
 /// stay write-free. Level 0 entities keep no shadow component at all.
 ///
 /// The system only touches ECS data and therefore runs in fully headless apps

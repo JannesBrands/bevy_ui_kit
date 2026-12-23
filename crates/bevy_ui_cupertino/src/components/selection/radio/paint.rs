@@ -163,11 +163,12 @@ pub(super) fn paint_radio(
 /// Applies a group selection to the group state, every member, and their
 /// `Checked` projection, returning whether anything changed.
 ///
-/// `winner` is the resolved member entity when known (activation paths);
-/// otherwise the member carrying `winner_value` wins. The consensus
-/// marker is adopted with the write so the sync system never re-reads
-/// this correction as a fresh Bevy-side edit. Emits [`CupertinoRadioChanged`]
-/// for the newly selected member when `emit` and the selection moved.
+/// `winner` is the resolved member entity when known (activation paths); otherwise the member
+/// carrying `winner_value` wins.
+///
+/// The consensus marker is adopted with the write so the sync system never re-reads this
+/// correction as a fresh Bevy-side edit. Emits [`CupertinoRadioChanged`] for the newly
+/// selected member when `emit` and the selection moved.
 #[allow(
     clippy::too_many_arguments,
     reason = "observer resolution queries for group, members, and parts"

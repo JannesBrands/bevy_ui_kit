@@ -258,14 +258,15 @@ impl Md3EdgeInsets {
     /// Flutter's `EdgeInsetsDirectional.resolve`
     /// (`painting/edge_insets.dart`).
     ///
-    /// This is the directional-resolution entry point for consumer
-    /// insets (WP-10): the viewport's physical
+    /// This is the directional-resolution entry point for consumer insets
+    /// (WP-10): the viewport's physical
     /// `foundations::breakpoints::SafeAreaInsets` deliberately has no
-    /// `resolve` — notch/system insets stay physical, and only
-    /// logical start/end padding mirrors with the text direction.
+    /// `resolve` — notch/system insets stay physical, and only logical
+    /// start/end padding mirrors with the text direction.
+    ///
     /// Values are passed through unsanitised, like every other
-    /// [`Md3EdgeInsets`] constructor; callers needing clamped edges
-    /// sanitise first (see `sanitized_margin` in the card surface).
+    /// [`Md3EdgeInsets`] constructor; callers needing clamped edges sanitise
+    /// first (see `sanitized_margin` in the card surface).
     #[must_use]
     pub const fn resolve(self, direction: LayoutDirection) -> Self {
         match direction {
@@ -462,30 +463,34 @@ impl Md3MeasuredSize {
 
 /// Scroll viewport declaration shared by every layout backend.
 ///
-/// Since WP-2/A-16, [`Md3ScrollViewport::offset`] is a pure *host input*:
-/// the desired scroll offset in logical pixels, written by hosts and by
-/// Md3's own drivers (tab-strip centring, carousel drags). The default
-/// `bevy_ui` backend projects it into `bevy_ui::ScrollPosition`
-/// (`apply_bevy_ui_scroll_offset_system`); it is **not** a mirror of the
-/// live position any more — no system writes it back from the backend.
-/// The live rendered offset is read from `bevy_ui::ScrollPosition` /
-/// `bevy_ui_foundation::ScrollViewState` at the use site (Flutter's
-/// `ScrollPosition.pixels` likewise lives on the position, not on a
-/// mirrored widget state, `scrollable.dart:560`). Core systems own the
-/// content extents; the backend keeps [`Md3ScrollViewport::viewport_size`]
-/// measured from layout. That keeps scrolling, clipping, and
-/// virtualization consistent across backends with exactly one writer
-/// per position.
+/// Since WP-2/A-16, [`Md3ScrollViewport::offset`] is a pure *host input*: the
+/// desired scroll offset in logical pixels, written by hosts and by Md3's own
+/// drivers (tab-strip centring, carousel drags).
 ///
-/// WP-13/SCROLL-17 completes the consolidation on the foundation
-/// engine: every Md3 scroll root spawns the foundation bundle
-/// (`ScrollViewState` + `ScrollPosition` + `ScrollConfig` from
-/// `material_scroll_config`, plus the foundation drag observers), so
-/// wheel/drag/fling/notifications/keyboard all run through
-/// `bevy_ui_foundation::scroll` — never the stock `ScrollArea` wheel
-/// path. Hosts that need the live position read
-/// `ScrollViewState::offset` (or drive it via `ScrollTo`); writing
-/// this struct's `offset` remains the declarative host-input path.
+/// The default `bevy_ui` backend projects it into `bevy_ui::ScrollPosition`
+/// (`apply_bevy_ui_scroll_offset_system`). It is **not** a mirror of the live
+/// position any more: no system writes it back from the backend.
+///
+/// The live rendered offset is read from `bevy_ui::ScrollPosition` /
+/// `bevy_ui_foundation::ScrollViewState` at the use site. Flutter's
+/// `ScrollPosition.pixels` likewise lives on the position, not on a mirrored
+/// widget state (`scrollable.dart:560`).
+///
+/// Core systems own the content extents; the backend keeps
+/// [`Md3ScrollViewport::viewport_size`] measured from layout. That keeps
+/// scrolling, clipping, and virtualization consistent across backends with
+/// exactly one writer per position.
+///
+/// WP-13/SCROLL-17 completes the consolidation on the foundation engine:
+/// every Md3 scroll root spawns the foundation bundle (`ScrollViewState` +
+/// `ScrollPosition` + `ScrollConfig` from `material_scroll_config`, plus the
+/// foundation drag observers).
+///
+/// So wheel/drag/fling/notifications/keyboard all run through
+/// `bevy_ui_foundation::scroll` — never the stock `ScrollArea` wheel path.
+/// Hosts that need the live position read `ScrollViewState::offset` (or
+/// drive it via `ScrollTo`); writing this struct's `offset` remains the
+/// declarative host-input path.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq)]
 pub struct Md3ScrollViewport {
     /// Desired scroll offset input in logical pixels, increasing from
@@ -553,11 +558,12 @@ pub struct Md3VirtualListState {
     /// Extra items kept alive before and after the visible window.
     ///
     /// Only consulted when [`Self::overscan_is_explicit`] is set (the
-    /// [`Self::new`] constructor and `Md3List::virtualized` set it, so
-    /// their windows are unchanged); otherwise the overscan derives
-    /// from the pixel cache extent per [`Self::effective_overscan`]
-    /// (WP-13/SCROLL-17, mirroring the foundation's
-    /// `VirtualListState::effective_overscan`).
+    /// [`Self::new`] constructor and `Md3List::virtualized` set it, so their
+    /// windows are unchanged).
+    ///
+    /// Otherwise the overscan derives from the pixel cache extent per
+    /// [`Self::effective_overscan`] (WP-13/SCROLL-17, mirroring the
+    /// foundation's `VirtualListState::effective_overscan`).
     pub overscan: usize,
     /// Whether [`Self::overscan`] was set explicitly, giving it
     /// priority over [`Self::cache_extent_px`].

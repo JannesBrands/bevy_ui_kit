@@ -155,6 +155,7 @@ pub(super) fn queue_search_slot_foreground(
 ) {
     for &entity in entities {
         commands.queue(move |world: &mut World| {
+            /// Repaints one entity's text colour and recurses into its children.
             fn apply(world: &mut World, entity: Entity, token: SemanticToken, color: Color) {
                 if world.get::<Text>(entity).is_some() {
                     if let Some(mut text_color) = world.get_mut::<TextColor>(entity) {

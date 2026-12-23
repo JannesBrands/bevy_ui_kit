@@ -4,65 +4,70 @@
 //!
 //! [`CupertinoTextScaler`] mirrors Flutter's `TextScaler`
 //! (`painting/text_scaler.dart:20-45,62-134`) as a builder convenience
-//! over [`CupertinoThemeData::text_scale`](super::theme::CupertinoThemeData::text_scale):
-//! hosts apply it with `with_text_scaler`, or resolve a factor for a
-//! base scale with [`CupertinoTextScaler::resolve`]. Sanitising
-//! delegates to the single foundation rule
+//! over [`CupertinoThemeData::text_scale`](super::theme::CupertinoThemeData::text_scale).
+//! Hosts apply it with `with_text_scaler`, or resolve a factor for a base
+//! scale with [`CupertinoTextScaler::resolve`].
+//!
+//! Sanitising delegates to the single foundation rule
 //! ([`bevy_ui_foundation::sanitize_text_scale_factor`] /
 //! [`bevy_ui_foundation::sanitize_text_scale_bounds`], federated by
-//! `found-text-input` WP-1): finite and `>= 0.0` passes through —
-//! including `0.0`, which Flutter allows (`text_scaler.dart:79`) —
-//! anything else becomes `1.0`, and invalid clamp bounds collapse to
-//! the open `0.0..=∞` range. There is deliberately no global
-//! `[0.5, 3.0]` window in the resolution anymore (the deprecated
-//! legacy constants on `CupertinoThemeData` remain readable only);
-//! Flutter knows only per-subtree clamps (`text_scaler.dart:62-75`).
+//! `found-text-input` WP-1). Finite and `>= 0.0` passes through, including
+//! `0.0`, which Flutter allows (`text_scaler.dart:79`); anything else
+//! becomes `1.0`. Invalid clamp bounds collapse to the open `0.0..=∞`
+//! range.
 //!
-//! For subtree (Dynamic Type) scaling, convert the builder enum onto
-//! the foundation component with `TextScaler::from(...)` and attach it
-//! to an ancestor: under the foundation's replace-the-inherited
-//! nesting (`text_scaler.dart:20-45`), `Linear` replaces the global
-//! factor and `NoScaling` restores `1.0`, while `Clamped` narrows the
-//! inherited factor — exactly the legacy [`CupertinoTextScaler::resolve`]
-//! semantics, pinned by the equivalence-matrix test below. Runtime
-//! font syncs resolve a subtree factor through
-//! `components::shared::resolved_theme_text_scale` (WP-2 core, rolled
-//! out to every font sync by WP-3, with a driven foundation
-//! media-query scaler as the inherited source above the theme
-//! factor, CUP-03).
+//! There is deliberately no global `[0.5, 3.0]` window in the resolution
+//! anymore (the deprecated legacy constants on `CupertinoThemeData` remain
+//! readable only); Flutter knows only per-subtree clamps
+//! (`text_scaler.dart:62-75`).
+//!
+//! For subtree (Dynamic Type) scaling, convert the builder enum onto the
+//! foundation component with `TextScaler::from(...)` and attach it to an
+//! ancestor. Under the foundation's replace-the-inherited nesting
+//! (`text_scaler.dart:20-45`), `Linear` replaces the global factor,
+//! `NoScaling` restores `1.0`, and `Clamped` narrows the inherited factor.
+//! This is exactly the legacy [`CupertinoTextScaler::resolve`] semantics,
+//! pinned by the equivalence-matrix test below.
+//!
+//! Runtime font syncs resolve a subtree factor through
+//! `components::shared::resolved_theme_text_scale` (WP-2 core, rolled out
+//! to every font sync by WP-3, with a driven foundation media-query scaler
+//! as the inherited source above the theme factor, CUP-03).
 
 /// Sanitises a raw text scale factor by delegating to the central
-/// foundation rule ([`bevy_ui_foundation::sanitize_text_scale_factor`]):
-/// finite and `>= 0.0` passes through unchanged — including `0.0`,
-/// which Flutter allows (`TextScaler.linear(0)`,
-/// `painting/text_scaler.dart:79`) — while non-finite or negative
-/// values fall back to `1.0` (unscaled). There is deliberately no
-/// range clamp: Flutter knows no global scale window
-/// (`painting/text_scaler.dart:62-75`), only per-subtree clamps.
+/// foundation rule ([`bevy_ui_foundation::sanitize_text_scale_factor`]).
+///
+/// Finite and `>= 0.0` passes through unchanged, including `0.0`, which
+/// Flutter allows (`TextScaler.linear(0)`, `painting/text_scaler.dart:79`),
+/// while non-finite or negative values fall back to `1.0` (unscaled).
+/// There is deliberately no range clamp: Flutter knows no global scale
+/// window (`painting/text_scaler.dart:62-75`), only per-subtree clamps.
 pub(crate) const fn sanitize_text_scale(scale: f32) -> f32 {
     bevy_ui_foundation::sanitize_text_scale_factor(scale)
 }
 
 /// Sanitises a [`CupertinoTextScaler::Clamped`] `(min, max)` pair by
 /// delegating to the central foundation rule
-/// ([`bevy_ui_foundation::sanitize_text_scale_bounds`]): a finite
-/// `0.0 <= min <= max` pair passes through; anything else (a
-/// non-finite or negative minimum, an inverted range) collapses to
-/// the open `0.0..=∞` range. Mirrors Flutter's `TextScaler.clamp`
-/// asserts (`painting/text_scaler.dart:62-75`).
+/// ([`bevy_ui_foundation::sanitize_text_scale_bounds`]).
+///
+/// A finite `0.0 <= min <= max` pair passes through; anything else (a
+/// non-finite or negative minimum, an inverted range) collapses to the open
+/// `0.0..=∞` range. Mirrors Flutter's `TextScaler.clamp` asserts
+/// (`painting/text_scaler.dart:62-75`).
 pub(crate) const fn sanitize_text_scale_bounds(min: f32, max: f32) -> (f32, f32) {
     bevy_ui_foundation::sanitize_text_scale_bounds(min, max)
 }
 
 /// The identity factor mapping: the inherited factor passes through
-/// unchanged. Used as the inner of a converted
-/// [`CupertinoTextScaler::Clamped`] so the clamp narrows the
-/// inherited factor (Flutter's `ambientScaler.clamp(...)`,
-/// `text_scaler.dart:62-75`) instead of freezing it — under the
-/// foundation's replace semantics a `Linear(1.0)` inner would resolve
-/// to the constant `1.0` (see the migration note in
-/// `bevy_ui_foundation::display::text_scaler`); `clamped_max` uses
-/// the same identity shape.
+/// unchanged.
+///
+/// Used as the inner scaler of a converted [`CupertinoTextScaler::Clamped`],
+/// so the clamp narrows the inherited factor (Flutter's
+/// `ambientScaler.clamp(...)`, `text_scaler.dart:62-75`) instead of freezing
+/// it. Under the foundation's replace semantics a `Linear(1.0)` inner would
+/// resolve to the constant `1.0` (see the migration note in
+/// `bevy_ui_foundation::display::text_scaler`); `clamped_max` uses the same
+/// identity shape.
 const fn identity_factor(factor: f32) -> f32 {
     factor
 }
@@ -72,13 +77,16 @@ const fn identity_factor(factor: f32) -> f32 {
 ///
 /// This is a builder convenience that maps onto the theme's plain
 /// [`CupertinoThemeData::text_scale`](super::theme::CupertinoThemeData::text_scale)
-/// `f32` field (kept for compatibility with hosts that read or assign
-/// it directly; every effective read through
-/// `CupertinoThemeData::effective_text_scale` re-sanitises it). Apply
-/// it with
+/// `f32` field.
+///
+/// The field is kept for compatibility with hosts that read or assign it
+/// directly; every effective read through
+/// `CupertinoThemeData::effective_text_scale` re-sanitises it.
+///
+/// Apply it with
 /// [`CupertinoThemeData::with_text_scaler`](super::theme::CupertinoThemeData::with_text_scaler),
-/// resolve a factor for a subtree with [`Self::resolve`], or convert
-/// it onto the foundation component for subtree scaling
+/// resolve a factor for a subtree with [`Self::resolve`], or convert it onto
+/// the foundation component for subtree scaling
 /// (`bevy_ui_foundation::TextScaler::from(scaler)`).
 #[derive(Debug, Clone, Copy)]
 pub enum CupertinoTextScaler {
@@ -96,11 +104,14 @@ pub enum CupertinoTextScaler {
         /// Inclusive upper bound of the resolved scale factor.
         max: f32,
     },
-    /// Font-size-dependent custom scaler: the plain function pointer
-    /// maps the input font size to the scaled font size, mirroring
-    /// Flutter's open `TextScaler.scale(fontSize)` subclass hook
-    /// (`painting/text_scaler.dart:34-45`). Converted onto the
-    /// foundation [`TextScaler::CustomScale`](bevy_ui_foundation::TextScaler::CustomScale)
+    /// Font-size-dependent custom scaler.
+    ///
+    /// The plain function pointer maps the input font size to the scaled
+    /// font size, mirroring Flutter's open `TextScaler.scale(fontSize)`
+    /// subclass hook (`painting/text_scaler.dart:34-45`).
+    ///
+    /// Converted onto the foundation
+    /// [`TextScaler::CustomScale`](bevy_ui_foundation::TextScaler::CustomScale)
     /// component, it scales each font size non-linearly.
     Custom(fn(f32) -> f32),
     /// No scaling: the resolved factor is always `1.0`, whatever the
@@ -144,13 +155,14 @@ impl CupertinoTextScaler {
 
     /// Resolves this scaler to a concrete scale factor for `base_scale`.
     ///
-    /// [`Self::Linear`] ignores the base, [`Self::NoScaling`] ignores it
-    /// too, and [`Self::Clamped`] sanitises the base and then clamps it
-    /// into its sanitised bounds. [`Self::Custom`] is font-size
-    /// dependent; this factor form evaluates it at unit font size
-    /// (`scale(1.0)`), while [`Self::scale`] evaluates the real size.
-    /// Sanitising is the foundation rule (finite and `>= 0.0`, else
-    /// `1.0`, no global range clamp — Flutter has none,
+    /// [`Self::Linear`] ignores the base, and [`Self::NoScaling`] ignores it
+    /// too. [`Self::Clamped`] sanitises the base and then clamps it into its
+    /// sanitised bounds. [`Self::Custom`] is font-size dependent; this
+    /// factor form evaluates it at unit font size (`scale(1.0)`), while
+    /// [`Self::scale`] evaluates the real size.
+    ///
+    /// Sanitising is the foundation rule (finite and `>= 0.0`, else `1.0`,
+    /// with no global range clamp since Flutter has none,
     /// `painting/text_scaler.dart:62-75`).
     #[must_use]
     pub fn resolve(self, base_scale: f32) -> f32 {
@@ -170,10 +182,11 @@ impl CupertinoTextScaler {
     /// Mirrors Flutter's `TextScaler.scale(fontSize)`
     /// (`painting/text_scaler.dart:41-45`): a non-finite or negative
     /// `font_size` resolves to `0.0` instead of propagating into a
-    /// `FontSize`. A [`Self::Custom`] callback receives the sanitised
-    /// font size directly and ignores `base_scale` (Flutter's replacing
-    /// custom subclass), with a non-finite or negative callback output
-    /// falling back to the input size.
+    /// `FontSize`.
+    ///
+    /// A [`Self::Custom`] callback receives the sanitised font size directly
+    /// and ignores `base_scale` (Flutter's replacing custom subclass), with a
+    /// non-finite or negative callback output falling back to the input size.
     #[must_use]
     pub fn scale(self, font_size: f32, base_scale: f32) -> f32 {
         if !font_size.is_finite() || font_size < 0.0 {
@@ -198,16 +211,19 @@ impl CupertinoTextScaler {
 ///
 /// The mapping preserves [`CupertinoTextScaler::resolve`] semantics
 /// against any inherited factor (pinned by the equivalence-matrix
-/// test): `Linear(f)` replaces the inherited factor with the
-/// sanitised `f` and `NoScaling` restores `1.0` — Flutter's
-/// replace-the-`MediaQuery` nesting (`text_scaler.dart:20-45`) — and
+/// test): `Linear(f)` replaces the inherited factor with the sanitised
+/// `f`, and `NoScaling` restores `1.0` - Flutter's
+/// replace-the-`MediaQuery` nesting (`text_scaler.dart:20-45`).
 /// `Clamped { min, max }` narrows the inherited factor into the
-/// sanitised bounds. The clamp wraps the identity mapping rather
-/// than a `Linear(1.0)` inner: under the foundation's replace
-/// semantics `Linear(1.0)` would freeze the factor at `1.0` clamped,
-/// whereas Flutter's `clamp` passes the ambient scaler through and
-/// only narrows its result (`text_scaler.dart:62-75,127-131`; the
-/// same identity shape as the foundation's own `clamped_max`).
+/// sanitised bounds.
+///
+/// The clamp wraps the identity mapping rather than a `Linear(1.0)` inner:
+/// under the foundation's replace semantics `Linear(1.0)` would freeze the
+/// factor at `1.0` clamped, whereas Flutter's `clamp` passes the ambient
+/// scaler through and only narrows its result
+/// (`text_scaler.dart:62-75,127-131`). This is the same identity shape as
+/// the foundation's own `clamped_max`.
+///
 /// `Custom` becomes [`bevy_ui_foundation::TextScaler::CustomScale`],
 /// passing the font-size-dependent hook through unchanged.
 impl From<CupertinoTextScaler> for bevy_ui_foundation::TextScaler {

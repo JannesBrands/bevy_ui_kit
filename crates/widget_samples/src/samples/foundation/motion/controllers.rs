@@ -15,6 +15,9 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Drives an `AnimationController` forward, in reverse, repeating and flinging.
+///
+/// Status events update the label, and a box acts as a visible progress proxy.
 pub(super) fn animation_controller(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -185,6 +188,9 @@ pub(super) fn animation_controller(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Compares a manual `AnimationValue<f32>` handle with a controller-bound one.
+///
+/// The bound handle has no host stepper here, so it stays at its initial value.
 pub(super) fn animation_value_explicit_handles(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -287,6 +293,9 @@ pub(super) fn animation_value_explicit_handles(cx: &mut SampleContext<'_, '_, '_
     );
 }
 
+/// Binds an `AnimationValue<f32>` handle to a node's `UiOpacity` via `FadeTransition`.
+///
+/// Buttons write the handle and a proxy shows the same fade with easing.
 pub(super) fn fade_transition(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -376,6 +385,9 @@ pub(super) fn fade_transition(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Binds an `AnimationValue<Vec2>` handle to `SlideTransition`.
+///
+/// The offset is a fractional translation of the node's own size.
 pub(super) fn slide_transition(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -460,6 +472,9 @@ pub(super) fn slide_transition(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Binds an `AnimationValue<f32>` handle to `ScaleTransition`.
+///
+/// The value becomes a uniform scale on the node's `UiTransform`.
 pub(super) fn scale_transition(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

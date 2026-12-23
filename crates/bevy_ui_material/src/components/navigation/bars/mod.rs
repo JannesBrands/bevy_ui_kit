@@ -4,11 +4,16 @@
 //! flexible, center-aligned, and search) plus the expressive toolbar that
 //! supersedes the deprecated bottom app bar. A docked toolbar can host a FAB
 //! through its FAB slot, which renders the "bottom app bar with FAB" pattern.
-//! Both components follow the crate's
-//! uniform builder contract: a fluent builder spawns a themed entity tree.
-//! App bars switch from [`SemanticToken::Surface`](crate::foundations::color::SemanticToken::Surface) to
-//! [`SemanticToken::SurfaceContainer`](crate::foundations::color::SemanticToken::SurfaceContainer) when their [`Md3AppBarState`] is marked
-//! as scrolled, which is the Material "scroll-triggered fill" behaviour.
+//!
+//! Both components follow the crate's uniform builder contract: a fluent
+//! builder spawns a themed entity tree.
+//!
+//! App bars switch from
+//! [`SemanticToken::Surface`](crate::foundations::color::SemanticToken::Surface) to
+//! [`SemanticToken::SurfaceContainer`](crate::foundations::color::SemanticToken::SurfaceContainer)
+//! when their [`Md3AppBarState`] is marked as scrolled, which is the Material
+//! "scroll-triggered fill" behaviour.
+//!
 //! Like Flutter's `AppBar.scrolledUnderElevation` the scrolled state is
 //! *tonal* by default: Material sets `shadowColor: Colors.transparent`, so
 //! the bar paints no drop shadow unless a host resolves explicit

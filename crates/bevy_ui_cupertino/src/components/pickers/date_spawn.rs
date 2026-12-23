@@ -75,13 +75,13 @@ impl CupertinoDatePicker {
         self
     }
 
-    /// Sizes the picker content to its parent (`100%` width and
-    /// height) even when explicit sizes are set. Retained for
-    /// source compatibility: CUP-03 made parent-filling the
-    /// default (Flutter `date_picker.dart:232-233` "Sizes itself
-    /// to its parent"), so this now only overrides an explicit
-    /// [`Self::width`]/[`Self::height`]; `fill_parent(false)`
-    /// keeps the explicit sizes, and unset sizes fill either way.
+    /// Sizes the picker content to its parent (`100%` width and height).
+    ///
+    /// Retained for source compatibility: CUP-03 made parent-filling the
+    /// default (Flutter `date_picker.dart:232-233` "Sizes itself to its
+    /// parent"), so this now only overrides an explicit
+    /// [`Self::width`]/[`Self::height`]. `fill_parent(false)` keeps the
+    /// explicit sizes, and unset sizes fill either way.
     #[must_use]
     pub const fn fill_parent(mut self, fill_parent: bool) -> Self {
         self.fill_parent = fill_parent;
@@ -207,13 +207,16 @@ impl CupertinoDatePicker {
         self
     }
 
-    /// Snapshots the AM/PM labels, the today label, the hour/minute
-    /// semantics formats, and the date-column order from a
-    /// localization resource value (WP-13/WP-7). Spawning cannot read
-    /// the `CupertinoLocalizations` resource (spawn signatures take
-    /// the theme), so hosts pass the resource value they inserted for
-    /// their sync systems; a later [`Self::date_order`] call wins over
-    /// the snapshotted order.
+    /// Snapshots picker labels and date order from a localization resource.
+    ///
+    /// Reads the AM/PM labels, the today label, the hour/minute semantics
+    /// formats, and the date-column order from a localization resource
+    /// value (WP-13/WP-7).
+    ///
+    /// Spawning cannot read the `CupertinoLocalizations` resource (spawn
+    /// signatures take the theme), so hosts pass the resource value they
+    /// inserted for their sync systems; a later [`Self::date_order`] call
+    /// wins over the snapshotted order.
     #[must_use]
     pub fn localizations(
         mut self,

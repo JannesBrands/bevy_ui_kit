@@ -15,6 +15,7 @@ use super::common::{
     spawn_text, spawn_text_weighted, status_pill, update_status, wrap_text,
 };
 
+/// Observes one text field and mirrors its events into the status and live labels.
 fn observe_field(
     cx: &mut SampleContext<'_, '_, '_>,
     field: Entity,
@@ -82,6 +83,7 @@ fn observe_field(
     );
 }
 
+/// Spawns the `CupertinoTextField` sample page.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,

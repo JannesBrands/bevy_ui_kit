@@ -1,3 +1,7 @@
+//! Opacity and visibility animations: Flutter's `AnimatedOpacity` and the
+//! `AnimatedSwitcher`/`FadeTransition` combination as [`AnimatedVisibility`],
+//! driven by spring or timed-curve state components.
+
 use super::curve::EasingCurve;
 use super::driver::{MotionDriver, SpringDescription};
 use super::helpers::animated_driver_builder;
@@ -129,6 +133,7 @@ impl AnimatedOpacityState {
     /// born completed, so the pending flag — not the completion edge —
     /// carries them) or was incomplete before this step (the legacy
     /// edge for directly assigned curves).
+    ///
     /// Springs keep the reduced-motion snap boolean in both styles
     /// (documented WP-1 deviation: a spring has no Flutter duration to
     /// scale); timed curves honour `style` via
@@ -314,12 +319,13 @@ pub struct AnimatedVisibilityTimed {
     ///
     /// `None` reuses the forward curve passed to [`Self::set_visible`].
     pub switch_out_curve: Option<EasingCurve>,
-    /// Builder-selected driver (T053/WP-1). When it is a timed driver,
-    /// the step system starts a timed fade on the next frame after
-    /// [`AnimatedVisibilityState::set_visible`] flips the logical state,
-    /// so hosts keep using the existing spring setter API. This lives
-    /// here — not on [`AnimatedVisibilityState`] — because external
-    /// crates build that state with struct literals.
+    /// Builder-selected driver (T053/WP-1).
+    ///
+    /// When it is a timed driver, the step system starts a timed fade on
+    /// the next frame after [`AnimatedVisibilityState::set_visible`]
+    /// flips the logical state, so hosts keep using the existing spring
+    /// setter API. This lives here — not on [`AnimatedVisibilityState`] —
+    /// because external crates build that state with struct literals.
     pub driver: MotionDriver,
     /// Pure completion-emission flag (`onEnd`); never changes the driver.
     pub emit_on_end: bool,

@@ -12,47 +12,60 @@
 //!   highlighting update the rendered tree.
 //!
 //! Both widgets are backend-neutral state machines. [`Md3TextFieldState`] and
-//! [`Md3SearchState`] are the controller projection — the crate equivalent of
-//! Flutter's `TextEditingController` (`editable_text.dart:231`) — and emit the
-//! semantic `Md3TextChanged` / `Md3TextSubmitted` payloads; the builders spawn
-//! the default `bevy_ui` visual shell (label/value children, native mirror,
-//! observers, and focus ring) on top of that state. The label, hint, hover,
-//! error shake, caret blink, and search-view transitions advance from `Time`
-//! through [`Md3TextFieldMotion`] and resolve immediately under Reduced
-//! Motion; the character counter is not animated.
+//! [`Md3SearchState`] are the controller projection, the crate equivalent of
+//! Flutter's `TextEditingController` (`editable_text.dart:231`), and emit the
+//! semantic `Md3TextChanged` / `Md3TextSubmitted` payloads.
+//!
+//! The builders spawn the default `bevy_ui` visual shell (label/value
+//! children, native mirror, observers, and focus ring) on top of that state.
+//!
+//! The label, hint, hover, error shake, caret blink, and search-view
+//! transitions advance from `Time` through [`Md3TextFieldMotion`] and resolve
+//! immediately under Reduced Motion; the character counter is not animated.
 //!
 //! Edit authority follows the installed pipeline (WP-10/A-04). The visual
 //! shell attaches the native [`bevy::ui_widgets::TextInput`] widget to the
 //! value entity of each field and to the query entity of each search bar.
+//!
 //! When the host runs `TextPlugin` + `TextInputPlugin`, the native
 //! `EditableText` is the live editor (keyboard, clipboard, `IME`, pointer
-//! caret) and the Material state is its projection: native edits pull into
-//! the state in `PostUpdate` ([`project_native_text_edits_system`], after
-//! `EditableTextSystems` applies them), while programmatic controller writes
-//! push into the buffer in `Update` ([`sync_native_text_input_system`]) —
-//! ordered phases, no same-frame tie-break, and the Material keyboard
-//! engine then only forwards `Enter` (submit / Next / Previous tab
-//! stepping) and search-specific keys. Without the native pipeline
-//! (headless `MinimalPlugins` hosts) the state machine itself is the
-//! editor and the same two systems bridge both directions in `Update`.
-//! Either way the Material contracts — single line, grapheme limit,
-//! formatters, counter, masked a11y — are enforced on the native buffer and
-//! on the projected value alike. The headless insert pipeline additionally
-//! runs the WP-8/T26 preparation (smart dashes/quotes and capitalization,
-//! gated off for obscured fields) and, when a `bevy::clipboard::Clipboard`
-//! resource is present, copy/cut/paste against it directly (a cut deletes
-//! only after the write succeeds); without the resource the
-//! `Md3TextSelectionActionRequested` events remain the host-facing legacy
-//! path.
+//! caret) and the Material state is its projection.
 //!
-//! Flutter's motion contracts are reproduced time-driven rather than snapped:
-//! the floating label scales `1.0 → 0.75` and travels from its inline position
-//! to the container edge over `_kTransitionDuration` (167 ms,
-//! `input_decorator.dart:40`), the inline hint fades in over
-//! `_kHintFadeTransitionDuration` (20 ms, `input_decorator.dart:63`), and the
-//! `SearchView` route grows and fades in over `_kOpenViewDuration` (600 ms,
-//! `search_anchor.dart:38-48`). Reduced Motion resolves all of them in their
-//! end state immediately.
+//! Native edits pull into the state in `PostUpdate`
+//! ([`project_native_text_edits_system`], after `EditableTextSystems` applies
+//! them), while programmatic controller writes push into the buffer in
+//! `Update` ([`sync_native_text_input_system`]).
+//!
+//! The phases are ordered with no same-frame tie-break, and the Material
+//! keyboard engine then only forwards `Enter` (submit / Next / Previous tab
+//! stepping) and search-specific keys.
+//!
+//! Without the native pipeline (headless `MinimalPlugins` hosts) the state
+//! machine itself is the editor and the same two systems bridge both
+//! directions in `Update`.
+//!
+//! Either way the Material contracts (single line, grapheme limit,
+//! formatters, counter, masked a11y) are enforced on the native buffer and
+//! on the projected value alike.
+//!
+//! The headless insert pipeline additionally runs the WP-8/T26 preparation
+//! (smart dashes/quotes and capitalization, gated off for obscured fields)
+//! and, when a `bevy::clipboard::Clipboard` resource is present,
+//! copy/cut/paste against it directly (a cut deletes only after the write
+//! succeeds).
+//!
+//! Without the resource the `Md3TextSelectionActionRequested` events remain
+//! the host-facing legacy path.
+//!
+//! Flutter's motion contracts are reproduced time-driven rather than snapped.
+//! The floating label scales `1.0 → 0.75` and travels from its inline
+//! position to the container edge over `_kTransitionDuration` (167 ms,
+//! `input_decorator.dart:40`), and the inline hint fades in over
+//! `_kHintFadeTransitionDuration` (20 ms, `input_decorator.dart:63`).
+//!
+//! The `SearchView` route grows and fades in over `_kOpenViewDuration`
+//! (600 ms, `search_anchor.dart:38-48`). Reduced Motion resolves all of them
+//! in their end state immediately.
 
 use bevy::app::{App, Plugin, PostUpdate, Update};
 use bevy::ecs::resource::Resource;

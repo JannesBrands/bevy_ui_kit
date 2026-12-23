@@ -104,12 +104,15 @@ pub(super) fn spawn_cupertino_sections(commands: &mut Commands, grid: Entity, th
 // Shared helpers
 // ---------------------------------------------------------------------------
 
-/// Section body column for a Cupertino section: full-width, gap-free
-/// (`flex_direction: Column` with no row gap, unlike the shared
-/// `spawn_column` whose 10 dp gap would drift every band), with the
-/// section's tuned top/bottom padding. The eight Cupertino sections differ
-/// only in those paddings (tops 5/0/3/3/5/5/2/5 dp, bottom always 0), so the
-/// per-section values are passed in and the node shape lives here once.
+/// Builds the full-width, gap-free body column for a Cupertino section.
+///
+/// It is full-width and gap-free: `flex_direction: Column` with no row gap,
+/// unlike the shared `spawn_column` whose 10 dp gap would drift every band.
+/// It also carries the section's tuned top/bottom padding.
+///
+/// The eight Cupertino sections differ only in those paddings (tops
+/// 5/0/3/3/5/5/2/5 dp, bottom always 0), so the per-section values are passed
+/// in and the node shape lives here once.
 pub(super) fn spawn_cupertino_body(
     commands: &mut Commands,
     parent: Entity,
@@ -149,18 +152,19 @@ pub(super) fn spawn_cupertino_caption(
     spawn_cupertino_caption_with_bottom_padding(commands, parent, theme, text, 6.0);
 }
 
-/// Caption line with an explicit bottom padding.
+/// Spawns a caption line with an explicit bottom padding.
 ///
-/// Flutter's `_Section` column stretches its children
-/// (`main.dart:2052`), so the caption `Text` spans the full section width
-/// at 13 px tall (11 pt Inter). The holder is therefore a column (the
-/// stretch cross-axis makes the label fill the width instead of
-/// shrink-wrapping in the default row direction) and the label carries an
-/// absolute 13 px line height instead of Bevy's natural 14 px line box.
-/// The holder's bottom padding is `bottom_dp + 1` so the caption *block*
-/// height stays exactly what the tuned sections measured before (callers
-/// passing 5 dp get Flutter's true 31 dp block: 12 + 13 + 6); only the
-/// text rect itself changes.
+/// Flutter's `_Section` column stretches its children (`main.dart:2052`), so
+/// the caption `Text` spans the full section width at 13 px tall (11 pt
+/// Inter). The holder is therefore a column (the stretch cross-axis makes the
+/// label fill the width instead of shrink-wrapping in the default row
+/// direction) and the label carries an absolute 13 px line height instead of
+/// Bevy's natural 14 px line box.
+///
+/// The holder's bottom padding is `bottom_dp + 1` so the caption block height
+/// stays exactly what the tuned sections measured before (callers passing
+/// 5 dp get Flutter's true 31 dp block: 12 + 13 + 6); only the text rect
+/// itself changes.
 pub(super) fn spawn_cupertino_caption_with_bottom_padding(
     commands: &mut Commands,
     parent: Entity,
@@ -276,6 +280,7 @@ fn on_continuous_slider_changed(
 // Buttons
 // ---------------------------------------------------------------------------
 
+/// Spawns the Cupertino buttons, tap counter and context menu section.
 fn spawn_buttons_section(
     commands: &mut Commands,
     grid: Entity,
@@ -352,6 +357,7 @@ fn spawn_buttons_section(
 // Selection
 // ---------------------------------------------------------------------------
 
+/// Spawns the switch, checkbox, radio, slider and segmented-control section.
 fn spawn_selection_section(
     commands: &mut Commands,
     grid: Entity,
@@ -510,6 +516,7 @@ fn spawn_selection_section(
 // Navigation
 // ---------------------------------------------------------------------------
 
+/// Spawns the nav bar, sliver nav bar, tab bar and page scaffold section.
 fn spawn_navigation_section(
     commands: &mut Commands,
     grid: Entity,
@@ -529,6 +536,7 @@ fn spawn_navigation_section(
     // Spawns a standalone nav-bar icon for a leading/trailing slot: a square
     // `box_dp` node with the glyph centred at `font_dp`, mirroring Flutter's
     // bare `Icon` slots and its icon-only small buttons.
+    /// Spawns a square `box_dp` icon slot with the glyph centred at `font_dp`.
     fn spawn_nav_icon(
         commands: &mut Commands,
         parent: Entity,

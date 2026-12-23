@@ -41,13 +41,14 @@ const SPLIT_BASELINE_MIN_WIDTH_DP: f32 = 64.0;
 /// indexed by `code point - 32` for ASCII 32..=126 (<code>' '..='~'</code>).
 ///
 /// Measured from the shipped `Inter-Variable.ttf` advances: Flutter's
-/// `TextPainter` intrinsic width is the unhinted advance sum, while
-/// Bevy's hinted text layout rounds every glyph advance up to the
-/// pixel grid, inflating an auto-width common button by roughly
-/// 1-1.5 dp per label. The weight-400 table below is the same
-/// measurement at regular weight (it matches the segmented-button
-/// table, which was measured at that weight); the 500 table covers
-/// the label/title tiers split buttons actually paint with.
+/// `TextPainter` intrinsic width is the unhinted advance sum, while Bevy's
+/// hinted text layout rounds every glyph advance up to the pixel grid,
+/// inflating an auto-width common button by roughly 1-1.5 dp per label.
+///
+/// The weight-400 table below is the same measurement at regular weight (it
+/// matches the segmented-button table, which was measured at that weight);
+/// the 500 table covers the label/title tiers split buttons actually paint
+/// with.
 const SPLIT_LABEL_ADVANCE_W500_DP: [f32; 95] = [
     3.73, 4.26, 6.92, 8.94, 9.04, 13.90, 9.15, 4.38, 5.16, 5.16, 7.29, 9.34, 4.25, 6.47, 4.25,
     5.17, 9.04, 5.81, 8.63, 8.78, 9.19, 8.44, 8.82, 8.00, 8.81, 8.82, 4.25, 4.42, 9.34, 9.34, 9.34,
@@ -100,14 +101,15 @@ fn split_label_width_dp(label: &str, label_size: f32, weight500: bool) -> f32 {
 
 /// Explicit painted width of a split-button primary half, in dp.
 ///
-/// Flutter sizes the primary to its intrinsic width (unhinted text
-/// advances plus horizontal padding, the 1 dp outline sitting inside
-/// that padding), so the width is fractional. Bevy layout snaps node
-/// sizes to whole pixels, so the closest representation is the same
-/// fractional width: it rounds to the nearest pixel instead of the
-/// hinted measurement's round-up, which otherwise accumulates about
-/// a pixel per button across a wrap row of split buttons. The
-/// minimum-width floor mirrors `common_button_extent`.
+/// Flutter sizes the primary to its intrinsic width (unhinted text advances
+/// plus horizontal padding, the 1 dp outline sitting inside that padding), so
+/// the width is fractional.
+///
+/// Bevy layout snaps node sizes to whole pixels, so the closest
+/// representation is the same fractional width: it rounds to the nearest
+/// pixel instead of the hinted measurement's round-up, which otherwise
+/// accumulates about a pixel per button across a wrap row of split buttons.
+/// The minimum-width floor mirrors `common_button_extent`.
 fn split_primary_width_dp(
     theme: &Md3Theme,
     size: Md3ButtonSize,

@@ -1,34 +1,38 @@
 //! Shared spawn helpers for Cupertino component subtrees.
 //!
-//! [`spawn_text`] and [`spawn_icon_text`] are the single canonical forms of
-//! the text/icon node spawns that formerly lived in the navigation,
-//! selection, and containment helpers. The icon spawns (and their
-//! `*_themed` variants, which take no explicit colour) apply the theme's
-//! [`CupertinoThemeData::icon_theme`] — Flutter's `size ??
-//! iconTheme.size ?? fallback` precedence (WP-28-1, CUP-F06), opacity
-//! baked into the colour binding, variable-font axes, and the
-//! `apply_text_scaling` gate — with an explicit spawn colour always
-//! winning over `icon_theme.color`, which itself wins over the primary
-//! colour, and every spawn stamping a live
-//! [`CupertinoIconThemeBinding`] so later theme edits re-apply
-//! (WP-5, C-07/F-02; see [`crate::foundations::icon_theme`]). `spawn_text` keeps the dominant
-//! containment signature (content, size, weight, dynamic colour, theme) and
-//! its exact component bundle; callers that previously relied on the
-//! navigation/selection copies' centred `TextLayout` insert
-//! `TextLayout::justify(Justify::Center)` after spawning, so every call
-//! site keeps its previous components. [`spawn_text_styled`] is the
-//! style-driven sibling (WP-8, C-10): size/weight/tracking/colour come
-//! from the [`CupertinoTextStyle`] itself, and its font handle,
-//! line-height ratio, and decoration project onto `TextFont.font`,
-//! `LineHeight::RelativeToFont`, and `Underline`/`Strikethrough`.
-//! WP-26-5 (CUP-F01 rest): every style-bound label spawn rides the
-//! styled path (`spawn_text_styled_with_size` /
-//! `spawn_text_styled_with_size_and_color` for caller-derived sizes
-//! and widget-owned colours), and the font syncs re-project the
-//! whole effective style plus the media-query text overrides
-//! ([`project_text_font`], [`sync_text_style_decorations`]). The
-//! scalar [`spawn_text`] remains only for glyph spawns without a
-//! bound style (checkbox/radio/menu checkmarks).
+//! [`spawn_text`] and [`spawn_icon_text`] are the canonical text and icon
+//! node spawns that formerly lived in the navigation, selection, and
+//! containment helpers. The styled spawns and the font/decoration
+//! projection helpers live here too.
+//!
+//! Icon spawns apply the theme's [`CupertinoThemeData::icon_theme`],
+//! following Flutter's `size ?? iconTheme.size ?? fallback` precedence
+//! (WP-28-1, CUP-F06): opacity is baked into the colour binding,
+//! variable-font axes and the `apply_text_scaling` gate apply, and every
+//! spawn stamps a live [`CupertinoIconThemeBinding`] so later theme edits
+//! re-apply (WP-5, C-07/F-02; see [`crate::foundations::icon_theme`]). The
+//! `*_themed` variants take no explicit colour. Colour precedence is the
+//! explicit spawn colour, then `icon_theme.color`, then the primary colour.
+//!
+//! [`spawn_text`] keeps the dominant containment signature (content, size,
+//! weight, dynamic colour, theme) and its exact component bundle. Callers
+//! that previously relied on the navigation/selection copies' centred
+//! `TextLayout` insert `TextLayout::justify(Justify::Center)` after
+//! spawning, so every call site keeps its previous components.
+//!
+//! [`spawn_text_styled`] is the style-driven sibling (WP-8, C-10):
+//! size/weight/tracking/colour come from the [`CupertinoTextStyle`] itself,
+//! and its font handle, line-height ratio, and decoration project onto
+//! `TextFont.font`, `LineHeight::RelativeToFont`, and
+//! `Underline`/`Strikethrough`.
+//!
+//! WP-26-5 (CUP-F01 rest): every style-bound label spawn rides the styled
+//! path (`spawn_text_styled_with_size` / `spawn_text_styled_with_size_and_color`
+//! for caller-derived sizes and widget-owned colours), and the font syncs
+//! re-project the whole effective style plus the media-query text overrides
+//! ([`project_text_font`], [`sync_text_style_decorations`]). The scalar
+//! [`spawn_text`] remains only for glyph spawns without a bound style
+//! (checkbox/radio/menu checkmarks).
 
 /// Returns `true` when reduced motion is in effect: the Cupertino theme flag
 /// OR the foundation motion config.
@@ -180,37 +184,36 @@ pub(crate) const fn scaled_size_for_factor(base_size: f32, factor: f32) -> f32 {
     }
 }
 
-/// Resolves the effective text scale factor for `entity` (WP-2 core,
-/// C-02; WP-3 rollout, C-03/CUP-03).
+/// Resolves the effective text scale factor for `entity` (WP-2 core, C-02;
+/// WP-3 rollout, C-03/CUP-03).
 ///
-/// The inherited factor is the nearest [`CupertinoThemeScope`]
-/// snapshot's `effective_text_scale()` when a scope is in reach —
-/// walking `ChildOf` from the entity itself (a scoped root's own
-/// text resolves under its scope) for at most
-/// `bevy_ui_foundation::MAX_ANCESTOR_WALK` steps, mirroring the
-/// colour sync's bounded scope walk — else the global theme factor.
-/// A driven foundation media-query scaler (`media`, Flutter's
-/// `MediaQueryData.textScaler`, `widgets/media_query.dart:222`)
-/// then resolves against that inherited factor, scoped or not
-/// (CUP-T01): Flutter's nested `CupertinoTheme` carries no
-/// text-scale field (`cupertino/theme.dart:179-197`), so the
-/// `MediaQuery` scaler flows into every subtree independently —
-/// replacing shapes (`Linear`, `NoScaling`) ignore the inherited
-/// factor, pass-through clamps narrow it (the scope factor stays
-/// the base they clamp). An identity media scaler (`Linear(1.0)`,
-/// the foundation default) is treated as not driven, so the
-/// inherited factor stands and theme-only hosts keep scaling
-/// exactly as before (the theme/media projection in
-/// `foundations::theme_sync` converges the two sources whenever
-/// the theme plugin runs). The nearest foundation [`TextScaler`]
-/// at or above the entity (via [`nearest_text_scaler`], the MD3
-/// typography pattern) then resolves against that inherited
-/// factor: `Linear`/`NoScaling` replace it, a pass-through clamp
-/// narrows it (Flutter's replace-the-`MediaQuery` nesting,
-/// `painting/text_scaler.dart:20-45` and
-/// `widgets/media_query.dart` `textScaler`). With no scaler in
-/// reach the inherited factor itself is the result, so a scoped
-/// subtree and a plain subtree both degrade to the previous global
+/// The inherited factor is:
+/// - the nearest [`CupertinoThemeScope`] snapshot's `effective_text_scale()`
+///   when a scope is in reach, else the global theme factor. The scope walk
+///   starts at the entity itself (a scoped root's own text resolves under its
+///   scope), follows `ChildOf` for at most
+///   `bevy_ui_foundation::MAX_ANCESTOR_WALK` steps, and mirrors the colour
+///   sync's bounded walk.
+/// - then the driven foundation media-query scaler (`media`, Flutter's
+///   `MediaQueryData.textScaler`, `widgets/media_query.dart:222`), scoped or
+///   not (CUP-T01). Flutter's nested `CupertinoTheme` carries no text-scale
+///   field (`cupertino/theme.dart:179-197`), so the `MediaQuery` scaler flows
+///   into every subtree independently. Replacing shapes (`Linear`,
+///   `NoScaling`) ignore the inherited factor; pass-through clamps narrow it
+///   (the scope factor stays the base they clamp). An identity media scaler
+///   (`Linear(1.0)`, the foundation default) counts as not driven, so the
+///   inherited factor stands and theme-only hosts keep scaling exactly as
+///   before (the theme/media projection in `foundations::theme_sync`
+///   converges the two sources whenever the theme plugin runs).
+/// - then the nearest foundation [`TextScaler`] at or above the entity (via
+///   [`nearest_text_scaler`], the MD3 typography pattern): `Linear`/
+///   `NoScaling` replace the factor, a pass-through clamp narrows it
+///   (Flutter's replace-the-`MediaQuery` nesting,
+///   `painting/text_scaler.dart:20-45` and `widgets/media_query.dart`
+///   `textScaler`).
+///
+/// With no scaler in reach the inherited factor itself is the result, so a
+/// scoped subtree and a plain subtree both degrade to the previous global
 /// behaviour.
 #[allow(
     clippy::redundant_pub_crate,
@@ -291,18 +294,22 @@ pub(crate) const fn text_scale_inputs_dirty(
 }
 
 /// The grouped text-scale inputs every WP-3 font sync consumes
-/// (C-02/C-03, CUP-03): the foundation media-query resource, the
-/// `Changed` filter queries plus the plain read queries for
-/// subtree [`TextScaler`]s and [`CupertinoThemeScope`]s, the
-/// `ChildOf` walk query, and the removal drains. Grouping keeps
-/// the cohesive step systems (whose parameter lists are already
-/// near Bevy's 16-parameter limit) at one extra parameter.
+/// (C-02/C-03, CUP-03).
 ///
-/// Call [`Self::dirty`] exactly once per system run, before any
-/// early return: it drains the `RemovedComponents` stores so
-/// removals never accumulate past the frame they happened in, and
-/// it settles this frame's theme-vs-media decision for
-/// [`Self::factor`] (see [`Self::dirty`]).
+/// It bundles:
+/// - the foundation media-query resource;
+/// - the `Changed` filter queries and the plain read queries for subtree
+///   [`TextScaler`]s and [`CupertinoThemeScope`]s;
+/// - the `ChildOf` walk query;
+/// - the removal drains.
+///
+/// Grouping keeps the cohesive step systems (whose parameter lists are
+/// already near Bevy's 16-parameter limit) at one extra parameter.
+///
+/// Call [`Self::dirty`] exactly once per system run, before any early
+/// return: it drains the `RemovedComponents` stores so removals never
+/// accumulate past the frame they happened in, and it settles this frame's
+/// theme-vs-media decision for [`Self::factor`] (see [`Self::dirty`]).
 #[derive(SystemParam)]
 #[allow(
     clippy::redundant_pub_crate,
@@ -326,29 +333,28 @@ pub(crate) struct TextScaleInputs<'w, 's> {
 }
 
 impl TextScaleInputs<'_, '_> {
-    /// Drains the removal stores, settles the theme-vs-media
-    /// decision for this frame, and returns `true` when any
-    /// text-scale input changed since the last run (see
-    /// [`text_scale_inputs_dirty`]); `theme_changed` is the caller's
-    /// `Res<CupertinoThemeData>::is_changed()` snapshot and
-    /// `theme_factor` its effective scale (`None` without a theme
-    /// resource). Must be called exactly once per run, before
-    /// [`Self::factor`].
+    /// Drains the removal stores, settles the theme-vs-media decision for
+    /// this frame, and returns `true` when any text-scale input changed since
+    /// the last run (see [`text_scale_inputs_dirty`]).
     ///
-    /// The media decision keeps same-frame convergence
-    /// order-independent: the theme/media projection
-    /// (`foundations::theme_sync`) mirrors an edited theme factor
-    /// into the media scaler, but font syncs may run before it in
-    /// the same frame and would otherwise read the stale
-    /// pre-edit scaler. So a theme-factor edit wins the frame it
-    /// lands on (the projection's own tie rule); an unchanged
-    /// theme factor lets a driven (non-identity) media scaler
-    /// stand — cover­ing media edits and the converged state
-    /// alike — and on the first frame a seeded media scaler is
-    /// honoured only against a default (`1.0`) theme factor,
-    /// mirroring the projection's first-frame rule. Unrelated
-    /// theme edits (colours, brightness) leave the factor equal,
-    /// so a driven media scaler never flickers out.
+    /// `theme_changed` is the caller's `Res<CupertinoThemeData>::is_changed()`
+    /// snapshot and `theme_factor` its effective scale (`None` without a theme
+    /// resource). Must be called exactly once per run, before [`Self::factor`].
+    ///
+    /// The media decision keeps same-frame convergence order-independent. The
+    /// theme/media projection (`foundations::theme_sync`) mirrors an edited
+    /// theme factor into the media scaler, but font syncs may run before it in
+    /// the same frame and would otherwise read the stale pre-edit scaler. So:
+    /// - a theme-factor edit wins the frame it lands on (the projection's own
+    ///   tie rule);
+    /// - an unchanged theme factor lets a driven (non-identity) media scaler
+    ///   stand, covering media edits and the converged state alike;
+    /// - on the first frame a seeded media scaler is honoured only against a
+    ///   default (`1.0`) theme factor, mirroring the projection's first-frame
+    ///   rule.
+    ///
+    /// Unrelated theme edits (colours, brightness) leave the factor equal, so
+    /// a driven media scaler never flickers out.
     pub(crate) fn dirty(&mut self, theme_changed: bool, theme_factor: Option<f32>) -> bool {
         let scalers_changed = self.scalers_changed.iter().next().is_some();
         let scopes_changed = self.scopes_changed.iter().next().is_some();
@@ -495,23 +501,23 @@ impl TextScaleInputs<'_, '_> {
         self.media().and_then(sanitised_line_height_override)
     }
 
-    /// Resolves the effective text-scale factor for `entity` under
-    /// `theme` (see [`resolved_theme_text_scale`]): scope snapshot
-    /// (else the global theme factor), then the media-query scaler
-    /// when this frame's [`Self::dirty`] decision awarded it —
-    /// including under a scope, which only supplies the inherited
-    /// base (CUP-T01) — then the nearest subtree [`TextScaler`].
+    /// Resolves the effective text-scale factor for `entity` under `theme`
+    /// (see [`resolved_theme_text_scale`]).
     ///
-    /// One tie-break keeps the converged projection from defeating
-    /// the scope: when the awarded media scaler is exactly
-    /// `Linear(theme.effective_text_scale())`, it is
-    /// indistinguishable from the theme/media projection's echo of
-    /// the global theme factor (`foundations::theme_sync`), so a
-    /// scoped subtree keeps its snapshot factor instead. A
-    /// host-driven scaler that differs from that echo (any
-    /// pass-through clamp or custom shape, or a `Linear` at another
-    /// factor while no projection has converged the pair) still
-    /// resolves against the scope factor as above.
+    /// The order is: the scope snapshot (else the global theme factor), then
+    /// the media-query scaler when this frame's [`Self::dirty`] decision
+    /// awarded it (including under a scope, which only supplies the inherited
+    /// base, CUP-T01), then the nearest subtree [`TextScaler`].
+    ///
+    /// One tie-break keeps the converged projection from defeating the scope:
+    /// when the awarded media scaler is exactly
+    /// `Linear(theme.effective_text_scale())`, it is indistinguishable from
+    /// the theme/media projection's echo of the global theme factor
+    /// (`foundations::theme_sync`), so a scoped subtree keeps its snapshot
+    /// factor instead. A host-driven scaler that differs from that echo (any
+    /// pass-through clamp or custom shape, or a `Linear` at another factor
+    /// while no projection has converged the pair) still resolves against the
+    /// scope factor as above.
     pub(crate) fn factor(&self, entity: Entity, theme: &CupertinoThemeData) -> f32 {
         let media = if self.media_wins.unwrap_or(false) {
             self.media.as_deref()
@@ -602,18 +608,21 @@ pub(crate) const fn style_binding_color(style: &CupertinoTextStyle) -> Cupertino
     }
 }
 
-/// Projects a text style onto a live [`TextFont`] (WP-26-5,
-/// CUP-F01/F02/F05): the font source (explicit handle, else the
-/// `registry` entry for the style's family name, else ambient),
-/// the weight (media-query `boldText` wins — Flutter merges
-/// `FontWeight.bold` over every style, `widgets/text.dart:731-733`
-/// — else an explicit `weight_override` for state-owned weights
-/// such as the sliding-segmented highlight, else the style's
-/// weight), the slant (`fontStyle`), the OpenType features, and
-/// the variable-font axes. Returns whether any field changed, so
-/// change-gated syncs stay write-free on idle style values. The
-/// size is *not* touched: callers own their scale derivation
-/// (nav clamp, damped large title, fixed action sizes).
+/// Projects a text style onto a live [`TextFont`] (WP-26-5, CUP-F01/F02/F05).
+///
+/// It writes:
+/// - the font source: explicit handle, else the `registry` entry for the
+///   style's family name, else ambient;
+/// - the weight: media-query `boldText` wins (Flutter merges
+///   `FontWeight.bold` over every style, `widgets/text.dart:731-733`), else
+///   an explicit `weight_override` for state-owned weights such as the
+///   sliding-segmented highlight, else the style's weight;
+/// - the slant (`fontStyle`), the OpenType features, and the variable-font
+///   axes.
+///
+/// Returns whether any field changed, so change-gated syncs stay write-free
+/// on idle style values. The size is *not* touched: callers own their scale
+/// derivation (nav clamp, damped large title, fixed action sizes).
 #[allow(
     clippy::redundant_pub_crate,
     reason = "crate-visible helper shared across component groups"
@@ -806,19 +815,22 @@ pub(super) fn spawn_text(
         .id()
 }
 
-/// Applies a spawned text node's [`CupertinoTextStyle`] decorations
-/// (WP-8, C-10; WP-24-7, CUP-F01): inserts `LineHeight::RelativeToFont`
-/// when the style carries a valid ratio, the
-/// `Underline`/`Strikethrough` components its decoration names, their
-/// `UnderlineColor`/`StrikethroughColor` when a decoration colour is
-/// set (resolved against `theme`, inserted independently of the stroke
-/// like the foundation `UiText` decorations), and
-/// `TextBackgroundColor` when a background colour is set. A default
-/// style inserts nothing, so existing spawns keep their exact component
-/// set. Shared by [`spawn_text_styled`] and the button label spawn;
-/// the runtime font syncs reconcile the same components through
-/// [`sync_text_style_decorations`] (WP-26-5), so a live style edit
-/// reaches already-spawned labels instead of only new spawns.
+/// Applies a spawned text node's [`CupertinoTextStyle`] decorations (WP-8,
+/// C-10; WP-24-7, CUP-F01).
+///
+/// It inserts:
+/// - `LineHeight::RelativeToFont` when the style carries a valid ratio;
+/// - the `Underline`/`Strikethrough` components its decoration names;
+/// - their `UnderlineColor`/`StrikethroughColor` when a decoration colour is
+///   set (resolved against `theme`, inserted independently of the stroke
+///   like the foundation `UiText` decorations);
+/// - `TextBackgroundColor` when a background colour is set.
+///
+/// A default style inserts nothing, so existing spawns keep their exact
+/// component set. Shared by [`spawn_text_styled`] and the button label
+/// spawn; the runtime font syncs reconcile the same components through
+/// [`sync_text_style_decorations`] (WP-26-5), so a live style edit reaches
+/// already-spawned labels instead of only new spawns.
 #[allow(
     clippy::redundant_pub_crate,
     reason = "crate-visible helper shared across component groups"
@@ -847,28 +859,29 @@ pub(crate) fn apply_text_style_decorations(
     }
 }
 
-/// Spawns a text node styled entirely by a [`CupertinoTextStyle`]
-/// (WP-8, C-10; WP-24-7, CUP-F01 — the standard style-driven spawn).
+/// Spawns a text node styled entirely by a [`CupertinoTextStyle`] (WP-8,
+/// C-10; WP-24-7, CUP-F01, the standard style-driven spawn).
 ///
-/// The style-driven sibling of [`spawn_text`]: the size derives from
-/// the style at the theme's effective text scale
-/// (`theme.scaled_style_size`, Flutter's `textScaler.scale(fontSize)`,
-/// `painting/text_scaler.dart:41-45`), the weight and letter tracking
-/// ride along, the colour binding is the style's resolved binding
-/// colour (foreground paint over plain colour, falling back to
-/// `CupertinoColors::LABEL`, the `style_color` fallback the navigation
-/// helpers already use for a colourless style), and the font handle /
-/// slant / OpenType features / variable-font axes project onto
-/// `TextFont.font` (a `FontSource::Handle`), `TextFont.style`,
-/// `TextFont.font_features`, and `TextFont.font_variations`, while the
-/// line-height ratio / decoration / decoration colours / background
-/// colour land as components via [`apply_text_style_decorations`]. A
-/// default style therefore spawns with the ambient font, Bevy's
-/// default line height, and no decoration components — the scalar form
-/// plus its `LetterSpacing`. Carried-but-unprojected fields
-/// (`wordSpacing`, `shadows`, decoration style/thickness — see the
-/// `foundations::text_theme` module docs) stay on the style value the
-/// caller holds.
+/// The style-driven sibling of [`spawn_text`]:
+/// - the size derives from the style at the theme's effective text scale
+///   (`theme.scaled_style_size`, Flutter's `textScaler.scale(fontSize)`,
+///   `painting/text_scaler.dart:41-45`);
+/// - the weight and letter tracking ride along;
+/// - the colour binding is the style's resolved binding colour (foreground
+///   paint over plain colour, falling back to `CupertinoColors::LABEL`, the
+///   `style_color` fallback the navigation helpers already use for a
+///   colourless style);
+/// - the font handle, slant, OpenType features, and variable-font axes
+///   project onto `TextFont.font` (a `FontSource::Handle`), `TextFont.style`,
+///   `TextFont.font_features`, and `TextFont.font_variations`;
+/// - the line-height ratio, decoration, decoration colours, and background
+///   colour land as components via [`apply_text_style_decorations`].
+///
+/// A default style therefore spawns with the ambient font, Bevy's default
+/// line height, and no decoration components: the scalar form plus its
+/// `LetterSpacing`. Carried-but-unprojected fields (`wordSpacing`, `shadows`,
+/// decoration style/thickness, see the `foundations::text_theme` module docs)
+/// stay on the style value the caller holds.
 pub(super) fn spawn_text_styled(
     commands: &mut Commands,
     parent: Entity,
@@ -888,16 +901,17 @@ pub(super) fn spawn_text_styled(
     )
 }
 
-/// Spawns a styled text node at a caller-derived size (WP-26-5,
-/// CUP-F01 adoption): the [`spawn_text_styled`] facets with the
-/// size taken verbatim — the nav-clamp (`1.0..=1.235`), damped
-/// large-title, no-scaling, and fixed-product sizes callers
-/// already derive — and the colour binding taken from `color`
-/// (widget-owned colours such as secondary-label subtitles or the
-/// destructive red keep their precedence while slant, features,
-/// variations, tracking, decorations, and the font handle ride
-/// the effective style). Weight overrides ride a cloned style
-/// with `font_weight` adjusted by the caller.
+/// Spawns a styled text node at a caller-derived size (WP-26-5, CUP-F01
+/// adoption).
+///
+/// It has the [`spawn_text_styled`] facets, with the size taken verbatim:
+/// the nav-clamp (`1.0..=1.235`), damped large-title, no-scaling, and
+/// fixed-product sizes callers already derive. The colour binding comes from
+/// `color`, so widget-owned colours such as secondary-label subtitles or the
+/// destructive red keep their precedence, while slant, features, variations,
+/// tracking, decorations, and the font handle ride the effective style.
+/// Weight overrides ride a cloned style with `font_weight` adjusted by the
+/// caller.
 #[allow(
     clippy::redundant_pub_crate,
     reason = "crate-visible helper shared across component groups"
@@ -1163,21 +1177,22 @@ fn spawn_named_icon_glyph(
         .id()
 }
 
-/// Spawns a Cupertino icon glyph by catalog name with a semantic
-/// icon-colour binding (WP-4/C-04).
+/// Spawns a Cupertino icon glyph by catalog name with a semantic icon-colour
+/// binding (WP-4/C-04).
 ///
 /// The name resolves through the generated catalog
 /// ([`CupertinoIcon::glyph_for_name`], Flutter field names such as
-/// `"umbrella_fill"` plus the curated legacy names) and is carried on
-/// the entity as a foundation [`UiIconMarker`], so the shared
-/// `UiIconRegistry` remains the runtime source for the glyph. Unknown
-/// names spawn with the foundation fallback glyph. Unlike the typed
-/// [`spawn_icon_text`] path, the named path is **not** mirrored under
-/// RTL at runtime: the host selects the direction-specific name
-/// explicitly (for example `"left_chevron"` vs. `"right_chevron"`).
-/// The theme's `icon_theme` applies exactly as in [`spawn_icon_text`]
-/// (explicit `color` and size own their precedence; opacity, axes,
-/// and the scaling gate come from the theme).
+/// `"umbrella_fill"` plus the curated legacy names) and is carried on the
+/// entity as a foundation [`UiIconMarker`], so the shared `UiIconRegistry`
+/// remains the runtime source for the glyph. Unknown names spawn with the
+/// foundation fallback glyph.
+///
+/// Unlike the typed [`spawn_icon_text`] path, the named path is **not**
+/// mirrored under RTL at runtime: the host selects the direction-specific
+/// name explicitly (for example `"left_chevron"` vs. `"right_chevron"`). The
+/// theme's `icon_theme` applies exactly as in [`spawn_icon_text`] (explicit
+/// `color` and size own their precedence; opacity, axes, and the scaling gate
+/// come from the theme).
 pub(super) fn spawn_named_icon_text(
     commands: &mut Commands,
     parent: Entity,

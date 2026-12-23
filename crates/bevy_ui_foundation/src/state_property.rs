@@ -2,15 +2,20 @@
 //!
 //! Backend-neutral, zero-dependency counterpart of Flutter's `WidgetState`
 //! and `WidgetStatesConstraint` (`widgets/widget_state.dart:49-131,
-//! 168-225`): eight independent state flags form a compact [`WidgetStates`]
-//! bit set, and [`WidgetStatesConstraint`] predicates combine single states
-//! with logical and/or/not plus the unconditional [`WidgetStatesConstraint::ANY`]
-//! (`WidgetState.any`, `widget_state.dart:225`).
+//! 168-225`).
+//!
+//! Eight independent state flags form a compact [`WidgetStates`] bit set,
+//! and [`WidgetStatesConstraint`] predicates combine single states with
+//! logical and/or/not plus the unconditional
+//! [`WidgetStatesConstraint::ANY`] (`WidgetState.any`,
+//! `widget_state.dart:225`).
 //!
 //! Evaluating a constraint against a state set reads the one-byte flag set
 //! by value and never allocates (no `HashSet<WidgetState>` per resolution as
-//! in Dart). Design-system crates build their per-state property resolvers
-//! on top of these predicates, e.g. `bevy_ui_material`'s `Md3StateResolver`
+//! in Dart).
+//!
+//! Design-system crates build their per-state property resolvers on top of
+//! these predicates, e.g. `bevy_ui_material`'s `Md3StateResolver`
 //! (`from_map` / `resolveWith` / field-slot sugar).
 
 use core::ops::{BitAnd, BitOr, Not};
@@ -207,6 +212,7 @@ impl Not for WidgetStates {
 /// (`WidgetState.any`), and compose them with [`Self::and`] /
 /// [`Self::or`] / [`Self::negated`] or the `&`, `|`, and `!` operators
 /// (for example `WidgetState::Pressed & !WidgetState::Disabled`).
+///
 /// [`Self::is_satisfied_by`] evaluates the tree against a [`WidgetStates`]
 /// flag set without allocating.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

@@ -74,9 +74,10 @@ pub const MENU_ATTACHMENT_OFFSET_DP: f32 = 8.0;
 ///
 /// The scale normalized against the 17 pt base
 /// (`textScaler.scale(17) - 17`, `cupertino/menu_anchor.dart:66-105`)
-/// must reach [`MENU_LARGE_TEXT_MIN_NORMALIZED`]. A non-finite or
-/// negative factor sanitises to `1.0` (no large-text mode), mirroring
-/// the foundation text-scaler sanitiser and Flutter's
+/// must reach [`MENU_LARGE_TEXT_MIN_NORMALIZED`].
+///
+/// A non-finite or negative factor sanitises to `1.0` (no large-text
+/// mode), mirroring the foundation text-scaler sanitiser and Flutter's
 /// `TextScaler.noScaling` normalized `0`.
 #[must_use]
 pub fn cupertino_menu_large_text_enabled(text_scale_factor: f32) -> bool {
@@ -95,10 +96,12 @@ pub fn cupertino_menu_large_text_enabled(text_scale_factor: f32) -> bool {
 /// (`cupertino/menu_anchor.dart:116-144`): phone widths (`< 768`) use
 /// the iOS widths, tablet widths the iPadOS widths, and large-text
 /// mode (see [`cupertino_menu_large_text_enabled`]) the accessible
-/// widths. An unknown screen width (zero or non-finite, e.g. before
-/// the first window/media sync) counts as phone-width, so a menu
-/// spawned before its inputs land starts at the iOS width and the
-/// size sync corrects it once they arrive.
+/// widths.
+///
+/// An unknown screen width (zero or non-finite, e.g. before the first
+/// window/media sync) counts as phone-width, so a menu spawned before
+/// its inputs land starts at the iOS width and the size sync corrects it
+/// once they arrive.
 #[must_use]
 pub fn cupertino_menu_width_dp(screen_width_dp: f32, text_scale_factor: f32) -> f32 {
     let large_text = cupertino_menu_large_text_enabled(text_scale_factor);
@@ -124,9 +127,10 @@ pub const MENU_FONT_DP: f32 = 17.0;
 /// Item labels are *not* theme-bound in Flutter: they resolve from the
 /// fixed `_DynamicTypeStyle.body` table
 /// (`cupertino/menu_anchor.dart:157-161,1959-1965`), whose scale-1.0 entry
-/// (17 pt) carries `-0.43` tracking; `_resolveDefaultTextStyle` then forces
-/// the size to 17 pt but keeps the resolved tracking. The trigger, by
-/// contrast, inherits the ambient `DefaultTextStyle`
+/// (17 pt) carries `-0.43` tracking. `_resolveDefaultTextStyle` then forces
+/// the size to 17 pt but keeps the resolved tracking.
+///
+/// The trigger, by contrast, inherits the ambient `DefaultTextStyle`
 /// (`textTheme.text`, `-0.41`, `cupertino/text_theme.dart:19-26`), so it
 /// binds to `theme.text_theme.text` at spawn instead.
 pub const MENU_ITEM_LETTER_SPACING_DP: f32 = -0.43;

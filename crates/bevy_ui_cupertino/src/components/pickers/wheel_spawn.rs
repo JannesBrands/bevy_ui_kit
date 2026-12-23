@@ -877,6 +877,9 @@ pub(super) struct PickerColumnParams {
 }
 
 impl PickerColumnParams {
+    /// Default column parameters: the default item extent, full width
+    /// share, the date/time magnification and perspective, magnifier on,
+    /// per-update change reporting, and no overrides or builder hooks.
     pub(super) const fn new() -> Self {
         Self {
             item_extent: DEFAULT_ITEM_EXTENT,

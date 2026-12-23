@@ -347,9 +347,10 @@ pub struct Md3ExpansionTileParts {
 /// Flutter rebuilds the `children` widget list from the widget tree on
 /// every expansion; the ECS equivalent is this closure, re-invoked
 /// whenever a `maintain_state: false` body is rebuilt after a settled
-/// collapse discarded the previous subtree. Stored as an
-/// `Arc<dyn Fn>` (the foundation `OverlayChildBuilder` precedent) so
-/// builders and the runtime config stay `Clone`.
+/// collapse discarded the previous subtree.
+///
+/// Stored as an `Arc<dyn Fn>` (the foundation `OverlayChildBuilder`
+/// precedent) so builders and the runtime config stay `Clone`.
 #[derive(Clone)]
 pub struct Md3ExpansionContentBuilder(
     pub Arc<dyn Fn(&mut ChildSpawnerCommands<'_>, &Md3Theme) + Send + Sync>,
@@ -403,11 +404,14 @@ impl Md3ExpansionHeaderBuilder {
 ///
 /// Installed on the tile root at spawn; the header/icon observers and the
 /// frame system read it to implement `canTapOnHeader` (F55) and
-/// `maintainState` (F52/WP-21-4/E1). The body recipe (rows and/or content
-/// builder) is retained here only when `maintain_state` is `false`, so a
-/// collapsed tile can rebuild its whole body subtree on the next
-/// expansion exactly like Flutter recreates the child subtree; the
-/// header builder is always retained because the header rebuilds on
+/// `maintainState` (F52/WP-21-4/E1).
+///
+/// The body recipe (rows and/or content builder) is retained here only when
+/// `maintain_state` is `false`, so a collapsed tile can rebuild its whole
+/// body subtree on the next expansion exactly like Flutter recreates the
+/// child subtree.
+///
+/// The header builder is always retained because the header rebuilds on
 /// every toggle regardless of `maintain_state`.
 #[derive(Component, Debug, Clone)]
 pub struct Md3ExpansionTileConfig {
@@ -748,13 +752,14 @@ impl Md3ExpansionTile {
     /// Sets whether body state survives collapse (`maintainState`,
     /// `expansion_tile.dart:132,872`).
     ///
-    /// Defaults to `false`, like Flutter: once a collapse fully settles
-    /// the *entire* body subtree is discarded — tile-owned rows and any
-    /// host-attached or builder-spawned children alike — and rebuilt from
-    /// the retained recipe (rows and/or [`Self::content_builder`]) on the
-    /// next expansion (`expansible.dart:500-517`). Host-attached children
-    /// without a recipe are not recreated. `true` keeps the subtree alive
-    /// (hidden) across collapse.
+    /// Defaults to `false`, like Flutter: once a collapse fully settles the
+    /// *entire* body subtree is discarded — tile-owned rows and any
+    /// host-attached or builder-spawned children alike — and rebuilt from the
+    /// retained recipe (rows and/or [`Self::content_builder`]) on the next
+    /// expansion (`expansible.dart:500-517`).
+    ///
+    /// Host-attached children without a recipe are not recreated. `true` keeps
+    /// the subtree alive (hidden) across collapse.
     #[must_use]
     pub const fn maintain_state(mut self, maintain: bool) -> Self {
         self.maintain_state = maintain;
@@ -762,12 +767,16 @@ impl Md3ExpansionTile {
     }
 
     /// Sets the header's target height in dp (`minTileHeight`,
-    /// `expansion_tile.dart:663`): an explicit positive finite value
-    /// replaces the subtitle/dense tier entirely (Flutter
+    /// `expansion_tile.dart:663`).
+    ///
+    /// An explicit positive finite value replaces the subtitle/dense tier
+    /// entirely (Flutter
     /// `_targetTileHeight = _minTileHeight ?? _defaultTileHeight`,
     /// `list_tile.dart:1503`), exactly like the crate's `ListTile` spec
-    /// (`target_height_dp`); taller content still grows the header past
-    /// it because the header node carries it as a minimum height.
+    /// (`target_height_dp`).
+    ///
+    /// Taller content still grows the header past it because the header node
+    /// carries it as a minimum height.
     #[must_use]
     pub const fn min_tile_height(mut self, height_dp: f32) -> Self {
         self.min_tile_height_dp = Some(height_dp);
@@ -815,10 +824,11 @@ impl Md3ExpansionTile {
     /// Sets the body-content recipe (WP-21-4/E1/E2), replacing the
     /// string [`Self::child`] rows.
     ///
-    /// The closure runs into the tile's content column at spawn (when
-    /// the body is materialized) and again on every rebuild after a
+    /// The closure runs into the tile's content column at spawn (when the
+    /// body is materialized) and again on every rebuild after a
     /// `maintain_state: false` collapse discarded the previous subtree,
     /// mirroring Flutter recreating `children` from the widget tree.
+    ///
     /// It must therefore be re-runnable (`Fn`, not `FnOnce`); capturing
     /// builders work because it is stored as an `Arc<dyn Fn>`.
     #[must_use]

@@ -3,12 +3,14 @@
 //! Flutter's `ModalBottomSheetRoute.buildPage` wraps the route content in
 //! `SafeArea(bottom: false, child: content)` when `useSafeArea` is true and
 //! in `MediaQuery.removePadding(removeTop: true, ...)` otherwise
-//! (`material/bottom_sheet.dart:1164-1166`). The route's Foundation
-//! `DisplayFeatureSubScreen` wrapper publishes the `remove_display_features`
-//! reduction; this system publishes the further-reduced query on the sheet
-//! surface so nested `SafeAreaNode`/`Scaffold` content does not re-add the
-//! insets the sheet route already consumed (top always; the edges the
-//! `Md3SafeAreaPolicy` maintains).
+//! (`material/bottom_sheet.dart:1164-1166`).
+//!
+//! The route's Foundation `DisplayFeatureSubScreen` wrapper publishes the
+//! `remove_display_features` reduction; this system publishes the
+//! further-reduced query on the sheet surface so nested
+//! `SafeAreaNode`/`Scaffold` content does not re-add the insets the sheet
+//! route already consumed (top always; the edges the `Md3SafeAreaPolicy`
+//! maintains).
 
 #![allow(
     clippy::redundant_pub_crate,
@@ -21,6 +23,8 @@ use bevy::ecs::query::With;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy_ui_foundation::{MediaQueryData, MediaQueryDataComponent, nearest_media_query};
 
+/// Per-edge boolean flags (`UiRect<bool>`) marking which physical padding
+/// edges a consumer has taken.
 type EdgeFlags = bevy_ui_foundation::layout::UiRect<bool>;
 
 use super::sheet_state::Md3SheetState;

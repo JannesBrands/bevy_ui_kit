@@ -18,8 +18,10 @@ impl CupertinoAlertDialogState {
     /// for the current leg (CUP-07), progress eases from the leg's
     /// start value to its target over that duration along
     /// [`Self::animation_curve`] (snapping under reduced motion,
-    /// like the spring); with neither duration set the standard
-    /// spring advances, byte-identical to the historical timing.
+    /// like the spring).
+    ///
+    /// With neither duration set the standard spring advances,
+    /// byte-identical to the historical timing.
     #[must_use]
     pub fn advance(&mut self, dt_secs: f32, reduced_motion: bool) -> bool {
         let duration = if self.progress_spring.target == 0.0 {
@@ -46,11 +48,13 @@ impl CupertinoAlertDialogState {
 }
 
 impl CupertinoAlertDialog {
-    /// Sets the fixed-duration entry animation (Flutter's
-    /// `insetAnimationDuration` applied to the presenting leg,
-    /// CUP-07): the dialog eases to presented over `duration` along
-    /// [`Self::animation_curve`] instead of following the standard
-    /// spring. Unset (the default) keeps the spring timing.
+    /// Sets the fixed-duration entry animation.
+    ///
+    /// This applies Flutter's `insetAnimationDuration` to the
+    /// presenting leg (CUP-07): the dialog eases to presented over
+    /// `duration` along [`Self::animation_curve`] instead of
+    /// following the standard spring. Unset (the default) keeps the
+    /// spring timing.
     #[must_use]
     pub const fn enter_duration(mut self, duration: Duration) -> Self {
         self.enter_duration = Some(duration);
@@ -63,8 +67,9 @@ impl CupertinoAlertDialog {
         self.enter_duration
     }
 
-    /// Sets the fixed-duration exit animation (CUP-07): the dismiss
-    /// fade eases to zero over `duration` along
+    /// Sets the fixed-duration exit animation (CUP-07).
+    ///
+    /// The dismiss fade eases to zero over `duration` along
     /// [`Self::animation_curve`]. Unset (the default) keeps the
     /// spring timing.
     #[must_use]
@@ -88,9 +93,11 @@ impl CupertinoAlertDialog {
         self
     }
 
-    /// Sets the easing curve of the fixed-duration legs (Flutter's
-    /// `insetAnimationCurve`); ignored while no duration is set and
-    /// the standard spring drives the animation.
+    /// Sets the easing curve of the fixed-duration legs.
+    ///
+    /// This uses Flutter's `insetAnimationCurve`. The curve is
+    /// ignored while no duration is set and the standard spring
+    /// drives the animation.
     #[must_use]
     pub const fn animation_curve(mut self, curve: EasingCurve) -> Self {
         self.animation_curve = curve;

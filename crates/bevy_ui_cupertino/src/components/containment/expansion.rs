@@ -1,3 +1,14 @@
+//! Expansion tiles.
+//!
+//! This module defines `CupertinoExpansionTile`, a collapsible
+//! list row with a tappable header, a rotating chevron and an
+//! animated body. It also defines the tile's runtime state and
+//! its header, body, content, chevron and text marker
+//! components.
+//!
+//! Its step system advances every tile and mirrors the tile
+//! state into the node tree.
+
 use super::shared::{logical_node_size, scaled, step_timing};
 use crate::components::actions::button_semantics;
 use crate::components::content::CupertinoWidgetContent;
@@ -95,8 +106,10 @@ pub struct CupertinoExpansionTileBody;
 /// WP-11/C51: the wrapper clips/animates height while this node
 /// always lays out at the body's full measured height, mirroring
 /// Flutter's `ClipRect` + `Align(heightFactor)` pair
-/// (`widgets/expansible.dart:512-515`). Its laid-out height is the
-/// pre-measurement the height animation runs against.
+/// (`widgets/expansible.dart:512-515`).
+///
+/// Its laid-out height is the pre-measurement the height
+/// animation runs against.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CupertinoExpansionTileContent;
 
@@ -196,9 +209,11 @@ impl CupertinoExpansionTileState {
     }
 
     /// Raw linear controller value of the current leg in
-    /// `0.0..=1.0` (Flutter's `_animationController` value before
-    /// the curve is applied, `widgets/expansible.dart:433-452`):
-    /// the interpolation between the leg's endpoints at linear
+    /// `0.0..=1.0`.
+    ///
+    /// This is Flutter's `_animationController` value before the
+    /// curve is applied (`widgets/expansible.dart:433-452`): the
+    /// interpolation between the leg's endpoints at linear
     /// progress, without easing.
     #[must_use]
     pub fn raw_factor(self) -> f32 {
@@ -208,11 +223,13 @@ impl CupertinoExpansionTileState {
             .clamp(0.0, 1.0)
     }
 
-    /// Body opacity: the *raw* linear controller value in fade
-    /// mode (Flutter's `FadeTransition` reads the uncurved
-    /// animation, `cupertino/expansion_tile.dart:211-245` —
-    /// re-audit C-14), fully opaque in clip mode. The height
-    /// itself always follows the eased [`Self::height_factor`].
+    /// Body opacity for the current transition mode.
+    ///
+    /// In fade mode this is the *raw* linear controller value
+    /// (Flutter's `FadeTransition` reads the uncurved animation,
+    /// `cupertino/expansion_tile.dart:211-245` — re-audit C-14);
+    /// in clip mode the body is fully opaque. The height itself
+    /// always follows the eased [`Self::height_factor`].
     #[must_use]
     pub fn body_opacity(self) -> f32 {
         if self.transition_mode.is_fade() {

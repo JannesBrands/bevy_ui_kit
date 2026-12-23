@@ -6,7 +6,9 @@
 //! `lerp` (`text_theme.dart:273-694`); `Typography`
 //! (`material/typography.dart:175-327`) bundles the colour themes
 //! (`black`/`white`) with the geometry themes (`englishLike`, `dense`,
-//! `tall`). This module is the Bevy value equivalent:
+//! `tall`).
+//!
+//! This module is the Bevy value equivalent:
 //!
 //! * [`PartialTypeStyle`] is a sparse `TextStyle` patch — every field
 //!   `Option`, so [`PartialTypeStyle::merge_over`] inherits unset fields
@@ -19,28 +21,30 @@
 //!   values — the WP-7 acceptance criterion.
 //! * [`Md3Typography`] mirrors Flutter's aggregate: `black`/`white`
 //!   carry family and slot colours (per platform variant, WP-28-1/
-//!   MAT-04), the geometry themes carry the metrics. The concrete
-//!   [`TypeStyle`] still has no colour field, so the patch colour is
-//!   written to `TextColor` by the typography sync unless a
-//!   `ThemeTextColor` binding on the same entity wins (Flutter's
-//!   explicit widget colour outranks the theme style).
+//!   MAT-04), the geometry themes carry the metrics.
+//! * The concrete [`TypeStyle`] still has no colour field, so the
+//!   patch colour is written to `TextColor` by the typography sync
+//!   unless a `ThemeTextColor` binding on the same entity wins
+//!   (Flutter's explicit widget colour outranks the theme style).
 //! * Bevy limits are explicit, not silent (WP-7 step 6 / M8): fields
-//!   the Bevy text stack cannot carry — `TextStyle.shadows`,
-//!   `textBaseline` (`dense`'s ideographic baseline), `leadingDistribution`,
-//!   word spacing, decoration colour/style, background/foreground
-//!   paints and OpenType features beyond what `TextFont` already
-//!   exposes — are *not offered* as fields here. What Bevy does carry
-//!   (`TextFont.style`) is offered: `italic`. True per-glyph
-//!   multi-font shaping is also a Bevy limit (one `FontSource` per
-//!   run); the `fontFamilyFallback` chain picks one registered
-//!   family handle per node, first available wins.
+//!   the Bevy text stack cannot carry are *not offered* here. This
+//!   covers `TextStyle.shadows`, `textBaseline` (`dense`'s ideographic
+//!   baseline), `leadingDistribution`, word spacing, decoration
+//!   colour/style, background/foreground paints and OpenType features
+//!   beyond what `TextFont` exposes.
+//! * What Bevy does carry (`TextFont.style`) is offered: `italic`.
+//!   True per-glyph multi-font shaping is also a Bevy limit (one
+//!   `FontSource` per run); the `fontFamilyFallback` chain picks one
+//!   registered family handle per node, first available wins.
 //!
 //! Resolution in the typography sync, lowest to highest precedence:
 //! token style → theme [`Md3TextTheme`] slot → ancestor
 //! [`ThemeTypographyPatch`] layers (root-first, nearest last) →
 //! legacy [`ThemeTypographyStyle`](super::typography::ThemeTypographyStyle)
-//! complete style. Font family names resolve slot/patch family →
-//! theme `font_family` → their fallback lists → role family.
+//! complete style.
+//!
+//! Font family names resolve slot/patch family → theme `font_family` →
+//! their fallback lists → role family.
 
 use bevy::color::Color;
 use bevy::ecs::component::Component;
@@ -57,14 +61,17 @@ use crate::foundations::typography_aggregate::Md3TargetPlatform;
 /// Semantically Flutter's `TextStyle` with `inherit: true`
 /// (`painting/text_style.dart`): unset fields inherit from the layer
 /// below when the patch is merged ([`Self::merge_over_partial`]) or
-/// applied to a concrete style ([`Self::apply_to`]). Colour *is* a
-/// field (WP-28-1/MAT-04/05 — Flutter's `black`/`white` slot colours
-/// and `TextTheme.apply` display/body colours live here), but the
-/// concrete [`TypeStyle`] cannot carry it, so [`Self::apply_to`]
-/// drops it and the typography sync writes it to `TextColor`
-/// instead. Decoration and the other fields Bevy cannot carry are
-/// not offered at all (see the module docs); `italic` maps onto
-/// Bevy's `TextFont.style`.
+/// applied to a concrete style ([`Self::apply_to`]).
+///
+/// Colour *is* a field (WP-28-1/MAT-04/05 — Flutter's `black`/`white`
+/// slot colours and `TextTheme.apply` display/body colours live here),
+/// but the concrete [`TypeStyle`] cannot carry it, so
+/// [`Self::apply_to`] drops it and the typography sync writes it to
+/// `TextColor` instead.
+///
+/// Decoration and the other fields Bevy cannot carry are not offered
+/// at all (see the module docs); `italic` maps onto Bevy's
+/// `TextFont.style`.
 #[derive(Debug, Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct PartialTypeStyle {
@@ -230,16 +237,18 @@ impl PartialTypeStyle {
     }
 
     /// Applies this patch field-wise over `base` (`TextStyle.merge`
-    /// semantics, `text_style.dart:1078`): set fields win, unset
-    /// fields inherit the base values — a size-only patch over the
-    /// `BodyMedium` token keeps its weight and tracking and scales the
-    /// inherited line box by the size ratio, because Flutter's
-    /// `TextStyle.height` is a `fontSize` multiplier
-    /// (`text_style.dart:133-134,1022,1035-1037,1084-1112`, MAT-27).
-    /// An explicit `line_height_sp` on the patch still wins verbatim.
+    /// semantics, `text_style.dart:1078`): set fields win, unset fields
+    /// inherit the base values.
+    ///
+    /// A size-only patch over the `BodyMedium` token keeps its weight
+    /// and tracking and scales the inherited line box by the size
+    /// ratio, because Flutter's `TextStyle.height` is a `fontSize`
+    /// multiplier (`text_style.dart:133-134,1022,1035-1037,1084-1112`,
+    /// MAT-27). An explicit `line_height_sp` on the patch still wins
+    /// verbatim.
+    ///
     /// The patch colour is dropped here ([`TypeStyle`] carries none);
-    /// read it through [`Self::color`] /
-    /// `Md3TextTheme::resolved_color`.
+    /// read it through [`Self::color`] / `Md3TextTheme::resolved_color`.
     #[must_use]
     pub fn apply_to(self, base: TypeStyle) -> TypeStyle {
         let patch = self.sanitized();
@@ -273,8 +282,9 @@ impl PartialTypeStyle {
     /// unset, the inherited line height scales with the size ratio
     /// (Flutter's multiplier semantics, MAT-27): merging a 30 sp host
     /// patch over the 14/20 sp `englishLike` slot yields a 42.86 sp
-    /// line box, not the unscaled 20 sp. An explicit line height on
-    /// `self` wins verbatim.
+    /// line box, not the unscaled 20 sp.
+    ///
+    /// An explicit line height on `self` wins verbatim.
     #[must_use]
     pub fn merge_over_partial(self, base: Self) -> Self {
         let this = self.sanitized();
@@ -320,6 +330,7 @@ impl PartialTypeStyle {
     /// one set side otherwise (Flutter's null rule). Discrete fields
     /// (`font_role`, family, fallback, italic) flip at `t = 0.5`,
     /// deferring to the other side when the chosen side is unset.
+    ///
     /// `t` clamps to `0.0..=1.0` with non-finite counting as `0.0`;
     /// endpoints are exact.
     #[must_use]
@@ -398,31 +409,39 @@ impl PartialTypeStyle {
     }
 
     /// Applies Flutter `TextStyle.apply` factors to the *set* fields
-    /// (`text_style.dart:970-1050`, WP-28-1/MAT-05 + WP-29-1/MAT-05):
-    /// size/tracking scale by `factor` then shift by `delta`; the
-    /// font weight shifts by `font_weight_delta` *index steps* on
-    /// Flutter's `FontWeight.values` ladder (`w100..w900`, clamped —
-    /// see [`shifted_font_weight`]); and the line height is recomputed
-    /// in Flutter's multiplier units with the *post-transform* size,
-    /// `new_size * (height * height_factor + height_delta)`, where
+    /// (`text_style.dart:970-1050`, WP-28-1/MAT-05 + WP-29-1/MAT-05).
+    ///
+    /// Size and tracking scale by their factor, then shift by their
+    /// delta. The font weight shifts by `font_weight_delta` *index
+    /// steps* on Flutter's `FontWeight.values` ladder (`w100..w900`,
+    /// clamped — see [`shifted_font_weight`]).
+    ///
+    /// The line height is recomputed in Flutter's multiplier units with
+    /// the *post-transform* size:
+    /// `new_size * (height * height_factor + height_delta)`. Here
     /// `height` is the style's multiplier and `height_delta` is in
-    /// multiplier units — *not* sp. Flutter applies `fontSize` and
-    /// `height` independently and derives the rendered line box from
-    /// the resulting pair (`text_style.dart:1022,1035-1037`,
-    /// `height` is a multiple of `fontSize`), so scaling the size
-    /// scales the line box too. At `bodyMedium` (14sp, height `1.43`,
-    /// `typography.dart:2110`) `height_delta: 0.2` therefore yields
-    /// `14 * 1.63 = 22.82sp`, never `20.2sp`; with
-    /// `font_size_factor: 2.0, font_size_delta: 1.0, height_factor: 0.5`
-    /// the size becomes `29sp` and the line box `29 * 0.715 = 20.735sp`.
+    /// multiplier units, *not* sp.
+    ///
+    /// Flutter applies `fontSize` and `height` independently and
+    /// derives the rendered line box from the resulting pair
+    /// (`text_style.dart:1022,1035-1037`, `height` is a multiple of
+    /// `fontSize`), so scaling the size scales the line box too.
+    ///
+    /// At `bodyMedium` (14sp, height `1.43`, `typography.dart:2110`)
+    /// `height_delta: 0.2` therefore yields `14 * 1.63 = 22.82sp`, never
+    /// `20.2sp`; with `font_size_factor: 2.0, font_size_delta: 1.0,
+    /// height_factor: 0.5` the size becomes `29sp` and the line box
+    /// `29 * 0.715 = 20.735sp`.
+    ///
     /// The pre-transform size (or the slot token's size for a sparse
-    /// patch) derives the multiplier; the multiplier is the canonical
-    /// Flutter table value when the patch still carries the baseline
-    /// token's size/line-height pair, and the derived
-    /// `line_height_sp / size_sp` quotient otherwise.
-    /// Unset fields stay unset; a set family/fallback replaces; a
-    /// set display/body colour replaces the slot colour of its
-    /// group (`display_group` — see [`Md3TextTheme::apply`]).
+    /// patch) derives the multiplier. It is the canonical Flutter table
+    /// value when the patch still carries the baseline token's
+    /// size/line-height pair, and the derived `line_height_sp / size_sp`
+    /// quotient otherwise.
+    ///
+    /// Unset fields stay unset; a set family/fallback replaces; a set
+    /// display/body colour replaces the slot colour of its group
+    /// (`display_group` — see [`Md3TextTheme::apply`]).
     fn apply_factors(
         self,
         apply: &Md3TextThemeApply,
@@ -502,8 +521,9 @@ const fn flutter_baseline_height_multiplier(token: TypeScaleToken) -> f32 {
 }
 
 /// Shifts `weight` by `delta` index steps on Flutter's
-/// `FontWeight.values` ladder (`text_style.dart:1023-1028`): the
-/// ladder is `w100..w900` (indices `0..=8`), the shifted index
+/// `FontWeight.values` ladder (`text_style.dart:1023-1028`).
+///
+/// The ladder is `w100..w900` (indices `0..=8`), the shifted index
 /// clamps to the ladder ends, and the result is the ladder weight.
 /// Bevy weights between ladder steps (from a `lerp`, e.g. `550`)
 /// first round to the nearest step.
@@ -527,11 +547,12 @@ fn shifted_font_weight(weight: u16, delta: i32) -> u16 {
 ///
 /// `display_color` lands on the display slots, `headline_large`/
 /// `headline_medium` and `body_small`; `body_color` on the rest
-/// (`text_theme.dart:386-388,412-667`). Decoration parameters and
-/// word-spacing factors exist in Flutter's `apply` but are
-/// deliberately *not* offered: Bevy has no decoration component to
-/// carry them and exposes only letter spacing (module docs).
-/// `height_delta` is in Flutter multiplier units (see
+/// (`text_theme.dart:386-388,412-667`).
+///
+/// Decoration parameters and word-spacing factors exist in Flutter's
+/// `apply` but are deliberately *not* offered: Bevy has no decoration
+/// component to carry them and exposes only letter spacing (module
+/// docs). `height_delta` is in Flutter multiplier units (see
 /// `PartialTypeStyle::apply_factors`).
 #[derive(Debug, Clone, Default, PartialEq)]
 #[non_exhaustive]
@@ -709,6 +730,7 @@ impl Md3TextThemeApply {
 /// slot — or a slot with only some fields set — inherits the rest
 /// from the token when resolved ([`Self::resolved_style`]), which is
 /// Flutter's `TextStyle.merge` inheritance (`text_theme.dart:360-381`).
+///
 /// Emphasized Bevy tokens share their baseline twin's slot; see
 /// [`Self::resolved_style`] for the weight rule.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -806,14 +828,17 @@ impl Md3TextTheme {
 
     /// A colour theme in the shape of Flutter's `Typography.black`
     /// for Android/Fuchsia (`blackMountainView`,
-    /// `typography.dart:376-471`): every slot is a patch carrying
-    /// only the `Roboto` family and its slot colour (`black54` for
-    /// the display group, `black87` for most body slots, opaque
-    /// black for `titleSmall`/`labelMedium`/`labelSmall`).
+    /// `typography.dart:376-471`).
+    ///
+    /// Every slot is a patch carrying only the `Roboto` family and its
+    /// slot colour (`black54` for the display group, `black87` for most
+    /// body slots, opaque black for
+    /// `titleSmall`/`labelMedium`/`labelSmall`).
+    ///
     /// Geometry (size, height, tracking, weight) stays unset so it
     /// inherits from the geometry theme when merged. Since
-    /// WP-28-1/MAT-04 the slot colours are recorded on the patch;
-    /// for other platforms use [`Self::black_for_platform`].
+    /// WP-28-1/MAT-04 the slot colours are recorded on the patch; for
+    /// other platforms use [`Self::black_for_platform`].
     #[must_use]
     pub fn black() -> Self {
         Self::black_for_platform(Md3TargetPlatform::Android)
@@ -979,6 +1004,7 @@ impl Md3TextTheme {
     /// theme's values.
     #[must_use]
     pub fn merge(self, other: Self) -> Self {
+        /// Merges one slot pair, `above` over `below`.
         fn merge_slot(
             below: Option<PartialTypeStyle>,
             above: Option<PartialTypeStyle>,
@@ -1016,6 +1042,7 @@ impl Md3TextTheme {
     /// for a fully-populated transformed theme.
     #[must_use]
     pub fn apply(self, apply: &Md3TextThemeApply) -> Self {
+        /// Applies `apply` to one present slot, leaving absent slots absent.
         fn transform(
             slot: Option<PartialTypeStyle>,
             token: TypeScaleToken,
@@ -1083,6 +1110,7 @@ impl Md3TextTheme {
     /// itself flips at the endpoint).
     #[must_use]
     pub fn lerp(self, other: Self, t: f32) -> Self {
+        /// Interpolates one slot pair, keeping a slot present on only one side.
         fn lerp_slot(
             below: Option<PartialTypeStyle>,
             above: Option<PartialTypeStyle>,
@@ -1142,9 +1170,12 @@ impl Md3TextTheme {
     /// Emphasized tokens read their baseline twin's slot. A slot
     /// weight equal to the *baseline* twin's weight (the common case
     /// of a fully-populated baseline theme) does not clobber the
-    /// emphasized weight — the Bevy emphasized scale exists only on
-    /// tokens, has no Flutter `TextTheme` slot, and silently losing
-    /// it when a host installs the stock theme would be a regression.
+    /// emphasized weight.
+    ///
+    /// The Bevy emphasized scale exists only on tokens and has no
+    /// Flutter `TextTheme` slot, so silently losing it when a host
+    /// installs the stock theme would be a regression.
+    ///
     /// A slot weight that differs from the baseline twin's weight is
     /// a deliberate host choice and applies to emphasized tokens too.
     #[must_use]
@@ -1175,10 +1206,11 @@ impl Md3TextTheme {
 /// `material_localizations.dart` / `typography.dart:286-293`).
 ///
 /// Flutter picks one of the three geometry themes per locale;
-/// [`Md3Typography::geometry_theme`] does the same. Dense/tall
-/// geometry differs from English only in baseline handling Bevy
-/// cannot carry (documented no-op in [`Md3TextTheme::dense`]), but
-/// the category selection itself is preserved so hosts routing by
+/// [`Md3Typography::geometry_theme`] does the same.
+///
+/// Dense/tall geometry differs from English only in baseline handling
+/// Bevy cannot carry (documented no-op in [`Md3TextTheme::dense`]),
+/// but the category selection itself is preserved so hosts routing by
 /// locale keep working when Bevy grows the field.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -1228,8 +1260,10 @@ impl Md3ScriptCategory {
 /// The `black`/`white` themes carry family and slot colours (the
 /// platform variants of WP-28-1/MAT-04); the geometry themes are
 /// identical metrics, differing only in baseline handling Bevy
-/// cannot carry. Hosts that need the Flutter distinction can still
-/// route by [`Md3ScriptCategory`] and replace any theme wholesale.
+/// cannot carry.
+///
+/// Hosts that need the Flutter distinction can still route by
+/// [`Md3ScriptCategory`] and replace any theme wholesale.
 #[derive(Debug, Clone, Default, PartialEq)]
 #[non_exhaustive]
 pub struct Md3Typography {
@@ -1256,9 +1290,11 @@ impl Md3Typography {
     /// Builds the Material 2021 aggregate (`typography.dart:175-207`):
     /// the Android `black`/`white` (`MountainView`) family/colour
     /// themes, and the English-like metrics for all three geometry
-    /// themes. Flutter's factory defaults `platform` to Android;
-    /// for other platforms (and for the scheme-applied slot colours
-    /// of `material2021(platform:, colorScheme:)`) use
+    /// themes.
+    ///
+    /// Flutter's factory defaults `platform` to Android; for other
+    /// platforms (and for the scheme-applied slot colours of
+    /// `material2021(platform:, colorScheme:)`) use
     /// [`Self::material_2021_for`].
     #[must_use]
     pub fn material_2021() -> Self {
@@ -1278,11 +1314,12 @@ impl Md3Typography {
 
     /// Resolves the effective text theme for `category` and `dark`
     /// (Flutter's `localize` merge order,
-    /// `theme_data.dart:1760-1763`): the geometry theme *below*,
-    /// the matching `black`/`white` colour theme above it, so slot
-    /// colours and family intent win where set and geometry fills
-    /// the rest (`typography.dart:254-284`). Host overrides layer
-    /// on top through [`Self::localized_text_theme`].
+    /// `theme_data.dart:1760-1763`).
+    ///
+    /// The geometry theme sits *below* and the matching `black`/`white`
+    /// colour theme above it, so slot colours and family intent win
+    /// where set and geometry fills the rest (`typography.dart:254-284`).
+    /// Host overrides layer on top through [`Self::localized_text_theme`].
     #[must_use]
     pub fn text_theme_for(&self, category: Md3ScriptCategory, dark: bool) -> Md3TextTheme {
         self.localized_text_theme(category, dark, None)
@@ -1350,8 +1387,10 @@ impl Md3Typography {
 /// This is the WP-7 ancestor layer between the theme slot and the
 /// legacy complete style: patches on ancestors apply root-first
 /// (farthest first, nearest last), each inheriting the fields it
-/// leaves unset from the layers below — Flutter's nested
-/// `DefaultTextStyle.merge` chain (`material.dart` ambient style).
+/// leaves unset from the layers below.
+///
+/// It mirrors Flutter's nested `DefaultTextStyle.merge` chain
+/// (`material.dart` ambient style).
 #[derive(Component, Debug, Default, Clone, PartialEq)]
 pub struct ThemeTypographyPatch(pub PartialTypeStyle);
 
@@ -1375,10 +1414,12 @@ impl ThemeTypographyPatch {
 /// the ambient `DefaultTextStyle` (`material.dart:476-477`), so raw
 /// `Text` nodes inherit its geometry. The Md3 sync deliberately does
 /// *not* do this unconditionally — it would overwrite host-chosen
-/// `TextFont` sizes on every unbound text node. Attaching this
-/// component opts a subtree in: unbound text nodes resolve against
-/// the `BodyMedium` token (through the theme slot first), then this
-/// patch field-wise. Nodes with token/custom bindings ignore it.
+/// `TextFont` sizes on every unbound text node.
+///
+/// Attaching this component opts a subtree in: unbound text nodes
+/// resolve against the `BodyMedium` token (through the theme slot
+/// first), then this patch field-wise. Nodes with token/custom
+/// bindings ignore it.
 #[derive(Component, Debug, Default, Clone, PartialEq)]
 pub struct Md3DefaultTextStyle(pub PartialTypeStyle);
 
@@ -1412,12 +1453,15 @@ impl Md3Theme {
     }
 
     /// Sets the primary text theme (`ThemeData.primaryTextTheme`,
-    /// WP-28-1/MAT-04): a *separate* theme Flutter merges its own
-    /// default under (`theme_data.dart:508-525`) and navigation
-    /// surfaces (`AppBar`) read directly through
-    /// `effective_primary_text_theme`. It is deliberately *not* the
-    /// typography sync's fallback any more — the sync resolves the
-    /// localized `textTheme` (see [`Self::effective_text_theme`]).
+    /// WP-28-1/MAT-04).
+    ///
+    /// This is a *separate* theme Flutter merges its own default under
+    /// (`theme_data.dart:508-525`), and navigation surfaces (`AppBar`)
+    /// read it directly through `effective_primary_text_theme`.
+    ///
+    /// It is deliberately *not* the typography sync's fallback any
+    /// more: the sync resolves the localized `textTheme` (see
+    /// [`Self::effective_text_theme`]).
     pub fn set_primary_text_theme(&mut self, text_theme: Option<Md3TextTheme>) {
         self.primary_text_theme = text_theme;
     }
@@ -1437,26 +1481,29 @@ impl Md3Theme {
     /// * the aggregate is [`Self::typography`] when set, otherwise
     ///   Flutter's `ThemeData` default
     ///   `Typography.material2021(platform: current, colorScheme: effective scheme)`
-    ///   (`theme_data.dart:505-507`) — the `typography: None` field is
-    ///   the sentinel for that derived default, so it follows the
-    ///   theme's effective scheme (appearance, seed, overrides)
-    ///   instead of freezing colours at construction time;
+    ///   (`theme_data.dart:505-507`);
+    /// * the `typography: None` field is the sentinel for that derived
+    ///   default, so it follows the theme's effective scheme
+    ///   (appearance, seed, overrides) instead of freezing colours at
+    ///   construction time;
     /// * the geometry theme for [`Self::locale`](Md3Theme::locale)'s
-    ///   script category is merged *below* the brightness colour
-    ///   theme (`black`/`white`) merged below the host
-    ///   [`Self::text_theme`] — host fields always win, unset fields
-    ///   inherit geometry, then colour (the default thus supplies
-    ///   platform family and `black`/`white` slot colours, e.g.
-    ///   `onSurface` in the effective appearance).
+    ///   script category is merged *below* the brightness colour theme
+    ///   (`black`/`white`), which is merged below the host
+    ///   [`Self::text_theme`];
+    /// * host fields always win, unset fields inherit geometry, then
+    ///   colour (the default thus supplies platform family and
+    ///   `black`/`white` slot colours, e.g. `onSurface` in the
+    ///   effective appearance).
     ///
     /// `primary_text_theme` is *not* consulted — Flutter keeps it
     /// separate (`theme_data.dart:524-525`) and `AppBar`-style
     /// surfaces read [`Self::effective_primary_text_theme`] instead.
     ///
     /// The result is owned because localization merges three layers
-    /// into a fresh value; the sync recomputes it per entity from
-    /// the effective (scoped/transitional/global) theme. The
-    /// `Option` return is kept for API compatibility and is always
+    /// into a fresh value; the sync recomputes it per entity from the
+    /// effective (scoped/transitional/global) theme.
+    ///
+    /// The `Option` return is kept for API compatibility and is always
     /// `Some` since the default aggregate is always resolvable.
     #[must_use]
     pub fn effective_text_theme(&self) -> Option<Md3TextTheme> {
@@ -1464,11 +1511,12 @@ impl Md3Theme {
     }
 
     /// Localized text theme resolved with a caller-supplied effective
-    /// scheme for the `typography: None` default path (used by the
-    /// typography sync so the default aggregate reuses the shared
-    /// scheme cache instead of regenerating it per entity). When a
-    /// host aggregate is installed the scheme is not consulted; when
-    /// none is supplied the theme's own scheme is computed.
+    /// scheme for the `typography: None` default path.
+    ///
+    /// The typography sync uses this so the default aggregate reuses
+    /// the shared scheme cache instead of regenerating it per entity.
+    /// When a host aggregate is installed the scheme is not consulted;
+    /// when none is supplied the theme's own scheme is computed.
     #[must_use]
     pub(crate) fn effective_text_theme_with_scheme(
         &self,

@@ -9,6 +9,7 @@ mod search_field;
 mod selection_toolbar;
 mod text_field;
 
+/// Dispatches a text input route to its sample, returning whether it matched.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "cupertino-cupertinotextfield" => {

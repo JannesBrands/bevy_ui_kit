@@ -3,44 +3,52 @@
 //! Flutter resolves the effective scaler on every build from the
 //! nearest `MediaQuery` (or the widget's own `textScaler`), so an
 //! ambient scale change re-renders text without the widget being
-//! rebuilt by hand (`widgets/text.dart:755-760`). The Bevy equivalent
-//! is this sync system: `UiText` records each root's and span's
-//! unscaled base size in [`UiTextBaseFontSize`] at spawn, and
-//! [`sync_ui_text_scaler_system`] rewrites `TextFont.font_size` to
-//! the base times the resolved factor whenever the nearest
-//! [`TextScaler`] at or above the entity, the base itself, or the
-//! global media-query factor changes.
+//! rebuilt by hand (`widgets/text.dart:755-760`).
+//!
+//! The Bevy equivalent is this sync system: `UiText` records each
+//! root's and span's unscaled base size in [`UiTextBaseFontSize`] at
+//! spawn, and [`sync_ui_text_scaler_system`] rewrites
+//! `TextFont.font_size` to the base times the resolved factor whenever
+//! the nearest [`TextScaler`] at or above the entity, the base itself,
+//! or the global media-query factor changes.
 //!
 //! The global (inherited) factor is the nearest media query's
-//! `text_scaler`
-//! ([`MediaQueryData::text_scaler`](crate::MediaQueryData::text_scaler);
-//! Flutter's `MediaQueryData.textScaler` from the nearest ambient
-//! `MediaQuery`, `media_query.dart:222,328,377-378`), resolved
-//! against `1.0` — the host/OS-fed source WP-7 unified on. The
-//! nearest `TextScaler` component resolves against that global (so
+//! `text_scaler` ([`MediaQueryData::text_scaler`](crate::MediaQueryData::text_scaler)),
+//! resolved against `1.0` - the host/OS-fed source WP-7 unified on.
+//! This matches Flutter's `MediaQueryData.textScaler` from the nearest
+//! ambient `MediaQuery` (`media_query.dart:222,328,377-378`).
+//!
+//! The nearest `TextScaler` component resolves against that global:
 //! a subtree `clamped_max(1.3)` caps the media factor at `1.3`,
-//! `Linear` replaces it, and `NoScaling` ignores it — Flutter's
-//! replace nesting, `text_scaler.dart:20-45,62-75`); a font-size
-//! `CustomScale` maps the base size directly (`scale(fontSize)`); with
-//! no component the global factor applies directly. Per entity the
-//! nearest [`MediaQueryDataComponent`](crate::MediaQueryDataComponent)
-//! ancestor wins (WP-24-3/ADAPT-01: pane, scaffold-body, and
-//! display-feature shadowing reach text); without one the
-//! [`MediaQueryData`] resource feeds the global. Reading auto
-//! per-window components is safe since WP-24-3/ADAPT-04: they are
-//! seeded from the resource and refreshed when its mirror fields
-//! change, so they no longer shadow a host-driven resource scaler
-//! with creation-time defaults. Without the resource (standalone
-//! scheduling) the global factor is the identity `1.0`, the
-//! pre-WP-7 behaviour.
+//! `Linear` replaces it, and `NoScaling` ignores it (Flutter's replace
+//! nesting, `text_scaler.dart:20-45,62-75`).
+//!
+//! A font-size `CustomScale` maps the base size directly
+//! (`scale(fontSize)`); with no component, the global factor applies
+//! directly.
+//!
+//! Per entity the nearest
+//! [`MediaQueryDataComponent`](crate::MediaQueryDataComponent) ancestor
+//! wins (WP-24-3/ADAPT-01: pane, scaffold-body, and display-feature
+//! shadowing reach text); without one the [`MediaQueryData`] resource
+//! feeds the global.
+//!
+//! Reading auto per-window components is safe since WP-24-3/ADAPT-04:
+//! they are seeded from the resource and refreshed when its mirror
+//! fields change, so they no longer shadow a host-driven resource
+//! scaler with creation-time defaults.
+//!
+//! Without the resource (standalone scheduling) the global factor is
+//! the identity `1.0`, the pre-WP-7 behaviour.
 //!
 //! Ownership: an entity carrying [`UiTextBaseFontSize`] is owned by
 //! this sync for its `font_size`. Only `UiText`-spawned roots and
 //! spans carry the marker, so token-bound text owned by a design
 //! system's typography sync (which spawns plain `TextFont`s) is
-//! untouched; do not bind both syncs to the same entity. Manual
-//! `font_size` edits are left alone until the next scaler/base/parent
-//! change re-derives the size; the exception is
+//! untouched; do not bind both syncs to the same entity.
+//!
+//! Manual `font_size` edits are left alone until the next
+//! scaler/base/parent change re-derives the size. The exception is
 //! `AnimatedDefaultTextStyle`, whose step system writes the animated
 //! size into the base marker as well, so the interpolated size is the
 //! pre-scaler base the sync scales (identity without a scaler).
@@ -60,14 +68,17 @@ use bevy::text::{FontSize, TextFont};
 /// Unscaled base font size of a `UiText`-spawned root or span, in
 /// logical pixels before any [`TextScaler`] is applied.
 ///
-/// Inserted by `UiText` at spawn (the authored `font_size` for the
-/// root, the span's own size or the root size for spans;
-/// `Text.fontSize`/`TextSpan` style, `text_style.dart:531-532`).
+/// Inserted by `UiText` at spawn: the authored `font_size` for the
+/// root, and the span's own size or the root size for spans
+/// (`Text.fontSize`/`TextSpan` style, `text_style.dart:531-532`).
+///
 /// Editing this component re-derives `TextFont.font_size` through
-/// [`sync_ui_text_scaler_system`] on the next run; a non-finite or
+/// [`sync_ui_text_scaler_system`] on the next run. A non-finite or
 /// negative base sanitises to `0.0` there instead of poisoning the
-/// font size. Presence of this component is also the ownership
-/// marker described in the module docs.
+/// font size.
+///
+/// Presence of this component is also the ownership marker described
+/// in the module docs.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct UiTextBaseFontSize {
     /// The unscaled font size in logical pixels.
@@ -93,15 +104,16 @@ fn sanitized_base(font_size: f32) -> f32 {
     }
 }
 
-/// The font size the sync writes for `base` under `scaler`
-/// resolved against the global media-query factor. With no
-/// [`TextScaler`] at or above the entity the global factor applies
-/// directly (Flutter's ambient `MediaQuery` scaler); a component
-/// resolves against it with replace semantics (`Linear` and
-/// `NoScaling` ignore it, `Custom` and pass-through `Clamped`
-/// shapes such as `clamped_max` consume it, and the font-size
-/// [`TextScaler::CustomScale`] hook maps `base` itself, Flutter's
-/// open `scale(fontSize)`).
+/// The font size the sync writes for `base` under `scaler`, resolved
+/// against the global media-query factor.
+///
+/// With no [`TextScaler`] at or above the entity the global factor
+/// applies directly (Flutter's ambient `MediaQuery` scaler). A
+/// component resolves against it with replace semantics: `Linear` and
+/// `NoScaling` ignore it, `Custom` and pass-through `Clamped` shapes
+/// such as `clamped_max` consume it, and the font-size
+/// [`TextScaler::CustomScale`] hook maps `base` itself (Flutter's open
+/// `scale(fontSize)`).
 #[cfg(test)]
 fn scaled_font_size(base: f32, scaler: Option<&TextScaler>, global_factor: f32) -> FontSize {
     let base = sanitized_base(base);
@@ -121,8 +133,9 @@ fn scaled_font_size(base: f32, scaler: Option<&TextScaler>, global_factor: f32) 
 /// With a subtree `scaler`, the ambient scaler's resolved size becomes
 /// the inherited factor (`global_scaled / base`) that a pass-through
 /// clamp or factor-custom subtree scaler consumes; replacing shapes
-/// (`Linear`/`NoScaling`/`CustomScale`) ignore it as before. Without a
-/// subtree scaler the ambient scaler maps `base` directly.
+/// (`Linear`/`NoScaling`/`CustomScale`) ignore it as before.
+///
+/// Without a subtree scaler the ambient scaler maps `base` directly.
 fn scaled_font_size_with_global(
     base: f32,
     scaler: Option<&TextScaler>,
@@ -153,18 +166,22 @@ fn scaled_font_size_with_global(
 /// global media-query factor.
 ///
 /// Registered by `UiFoundationPlugin` in `PostUpdate` under
-/// `UiSystems::Prepare` — before Bevy's content/measurement phase
-/// shapes text — so a scaler change lands in the same frame's layout
-/// with no respawn. The write is change-driven (ECS-native polling,
-/// no per-frame churn): an entity is only re-derived when its base
-/// changed, when any `TextScaler` was added/changed/removed, when
-/// the [`MediaQueryData`] resource or any hosted
+/// `UiSystems::Prepare` - before Bevy's content/measurement phase
+/// shapes text - so a scaler change lands in the same frame's layout
+/// with no respawn.
+///
+/// The write is change-driven (ECS-native polling, no per-frame
+/// churn): an entity is only re-derived when its base changed, when
+/// any `TextScaler` was added/changed/removed, when the
+/// [`MediaQueryData`] resource or any hosted
 /// [`MediaQueryDataComponent`] changed, or when it was reparented
-/// under a different subtree; the size is written only when the
-/// derived value differs. Entities without the base marker (plain
-/// `TextFont` text, design-system token text) are never queried,
-/// and span children resolve their scaler through the usual
-/// ancestor walk from the span entity.
+/// under a different subtree. The size is written only when the
+/// derived value differs.
+///
+/// Entities without the base marker (plain `TextFont` text,
+/// design-system token text) are never queried, and span children
+/// resolve their scaler through the usual ancestor walk from the span
+/// entity.
 pub fn sync_ui_text_scaler_system(
     scalers: Query<&TextScaler>,
     changed_scalers: Query<(), Changed<TextScaler>>,

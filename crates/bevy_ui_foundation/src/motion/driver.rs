@@ -18,14 +18,19 @@ use std::f32::consts::PI;
 /// (Flutter `Tolerance`, `physics/tolerance.dart:9-44`).
 ///
 /// [`Self::DEFAULT`] mirrors Flutter's `Tolerance.defaultTolerance`
-/// (`±0.001` on distance, time, and velocity). [`Self::for_dpr`] mirrors
-/// the scroll physics factory `ScrollPhysics.toleranceFor`
+/// (`±0.001` on distance, time, and velocity).
+///
+/// [`Self::for_dpr`] mirrors the scroll physics factory
+/// `ScrollPhysics.toleranceFor`
 /// (`widgets/scroll_physics.dart:462-468`): distance `1 / dpr` logical
-/// pixels and velocity `1 / (0.050 · dpr)` logical pixels per second, so
-/// at DPR `1.0` the fields are `1.0` and `20.0` — the values the scroll
-/// simulations historically hardcoded. The `time` field (Flutter
-/// `Tolerance.time`, `physics/tolerance.dart:32-37`) stays at the
-/// `0.001 s` default for scroll tolerances, as in Flutter.
+/// pixels and velocity `1 / (0.050 · dpr)` logical pixels per second.
+///
+/// At DPR `1.0` the fields are `1.0` and `20.0` — the values the scroll
+/// simulations historically hardcoded.
+///
+/// The `time` field (Flutter `Tolerance.time`,
+/// `physics/tolerance.dart:32-37`) stays at the `0.001 s` default for
+/// scroll tolerances, as in Flutter.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tolerance {
     /// Maximum distance from the rest position that counts as done, in
@@ -113,7 +118,9 @@ impl Default for Tolerance {
 /// (Flutter `Simulation`, `physics/simulation.dart:36-60`).
 ///
 /// This is deliberately a flat trait, not a port of Flutter's class
-/// hierarchy: the concrete simulations in the scroll layer
+/// hierarchy.
+///
+/// The concrete simulations in the scroll layer
 /// ([`crate::scroll::FrictionSimulation`],
 /// [`crate::scroll::GravitySimulation`],
 /// [`crate::scroll::ScrollSpringSimulation`],
@@ -121,9 +128,10 @@ impl Default for Tolerance {
 /// [`crate::scroll::BouncingScrollSimulation`]) each keep their own
 /// inherent `position_at`/`velocity_at`/`is_done_at` API, and the trait
 /// exists so generic wrappers such as
-/// [`crate::scroll::ClampedSimulation`] can compose them. Times are in
-/// seconds; every implementation clamps negative times to `0.0` and
-/// treats non-finite times as `0.0`.
+/// [`crate::scroll::ClampedSimulation`] can compose them.
+///
+/// Times are in seconds; every implementation clamps negative times to
+/// `0.0` and treats non-finite times as `0.0`.
 ///
 /// Since WP-2 the concrete simulations also drive an
 /// [`crate::motion::AnimationControllerState`] through the owned
@@ -231,13 +239,14 @@ impl SpringDescription {
     /// (`SpringDescription.withDampingRatio`,
     /// `physics/spring_simulation.dart:40-44`): `c = ratio * 2 * sqrt(m * k)`.
     ///
-    /// Flutter's ratio defaults to `1.0` (critically damped). Hardening
-    /// carried over from the scroll layer: non-finite or non-positive
-    /// mass/stiffness fall back to the corresponding [`Self::DEFAULT`]
-    /// component; a non-finite ratio falls back to Flutter's `1.0`
-    /// default (the scroll layer's former `1.1` fallback was a deviation
-    /// — `1.1` is the scroll spring's explicitly chosen ratio, not a
-    /// generic default).
+    /// Flutter's ratio defaults to `1.0` (critically damped).
+    ///
+    /// Hardening carried over from the scroll layer: non-finite or
+    /// non-positive mass/stiffness fall back to the corresponding
+    /// [`Self::DEFAULT`] component; a non-finite ratio falls back to
+    /// Flutter's `1.0` default (the scroll layer's former `1.1` fallback
+    /// was a deviation — `1.1` is the scroll spring's explicitly chosen
+    /// ratio, not a generic default).
     #[must_use]
     pub fn with_damping_ratio(mass: f32, stiffness: f32, ratio: f32) -> Self {
         let mass = positive_or(mass, Self::DEFAULT.mass);
@@ -271,9 +280,11 @@ impl SpringDescription {
     /// A non-finite or non-positive duration falls back to Flutter's
     /// `500 ms` default, while a positive sub-half-millisecond
     /// duration (which would round to `0 ms`) takes the smallest
-    /// positive millisecond step; a non-finite bounce falls back to `0.0`, and a
-    /// bounce of exactly `-1` (which would divide by zero) falls back to
-    /// the critical ratio `1.0`.
+    /// positive millisecond step.
+    ///
+    /// A non-finite bounce falls back to `0.0`, and a bounce of exactly
+    /// `-1` (which would divide by zero) falls back to the critical ratio
+    /// `1.0`.
     #[must_use]
     pub fn with_duration_and_bounce(duration_secs: f32, bounce: f32) -> Self {
         let duration_secs = if duration_secs.is_finite() && duration_secs > 0.0 {

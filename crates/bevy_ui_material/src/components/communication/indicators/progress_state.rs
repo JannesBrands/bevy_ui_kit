@@ -60,11 +60,16 @@ impl Md3ProgressKind {
 /// Alignment of the circular stroke within its ring box.
 ///
 /// Mirrors Flutter's `strokeAlign` constants
-/// (`strokeAlignInside = -1.0`, `strokeAlignCenter = 0.0`,
-/// `strokeAlignOutside = 1.0`, `progress_indicator.dart:1024-1038`): the
-/// stroke is drawn fully inside, centred on, or fully outside the ring
-/// path. The 2023 style defaults to [`Self::Center`]; the post-2023 style
-/// defaults to [`Self::Inside`] (`progress_indicator.dart:1549,1596`).
+/// (`progress_indicator.dart:1024-1038`):
+///
+/// * `strokeAlignInside = -1.0`: the stroke is drawn fully inside the ring
+///   path.
+/// * `strokeAlignCenter = 0.0`: the stroke is centred on the ring path.
+/// * `strokeAlignOutside = 1.0`: the stroke is drawn fully outside the ring
+///   path.
+///
+/// The 2023 style defaults to [`Self::Center`]; the post-2023 style defaults
+/// to [`Self::Inside`] (`progress_indicator.dart:1549,1596`).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Md3ProgressStrokeAlign {
@@ -88,10 +93,11 @@ impl Md3ProgressStrokeAlign {
         }
     }
 
-    /// Snapshots a Flutter `strokeAlign` factor onto the nearest enum
-    /// variant: values below `-0.5` are [`Self::Inside`], above `0.5` are
-    /// [`Self::Outside`], everything between is [`Self::Center`].
-    /// Non-finite factors snap to [`Self::Center`].
+    /// Snaps a Flutter `strokeAlign` factor onto the nearest enum variant.
+    ///
+    /// Values below `-0.5` are [`Self::Inside`], above `0.5` are
+    /// [`Self::Outside`], everything between is [`Self::Center`]. Non-finite
+    /// factors snap to [`Self::Center`].
     #[must_use]
     pub const fn from_factor(factor: f32) -> Self {
         if !factor.is_finite() {
@@ -192,9 +198,10 @@ pub struct Md3ProgressState {
     pub track_color_override: Option<Color>,
     /// Explicit stop-dot colour, overriding the semantic role.
     pub stop_color_override: Option<Color>,
-    /// Theme active-indicator role stamped at spawn from the
-    /// effective progress theme (WP-24-5); wins over the four-colour
-    /// cycle and the primary default, loses to
+    /// Theme active-indicator role stamped at spawn from the effective
+    /// progress theme (WP-24-5).
+    ///
+    /// Wins over the four-colour cycle and the primary default, loses to
     /// [`Self::color_override`].
     pub theme_color_token: Option<SemanticToken>,
     /// Theme track role stamped at spawn (WP-24-5); loses to
@@ -464,9 +471,11 @@ impl Md3ProgressState {
     /// Determinate indicators always paint the static reference wave at phase
     /// zero, whatever `wave_phase` holds: Flutter only runs its controller
     /// for indeterminate tracks and resets it to zero otherwise
-    /// (`communication.dart:582,598-600,622`). Indeterminate indicators paint
-    /// their wrapped [`Self::wave_phase`], which [`Self::advance`] cycles over
-    /// [`WAVE_DURATION_SECS`] and Reduced Motion pins at zero.
+    /// (`communication.dart:582,598-600,622`).
+    ///
+    /// Indeterminate indicators paint their wrapped [`Self::wave_phase`],
+    /// which [`Self::advance`] cycles over [`WAVE_DURATION_SECS`] and Reduced
+    /// Motion pins at zero.
     #[must_use]
     pub const fn effective_wave_phase(&self) -> f32 {
         match self.kind {
@@ -655,9 +664,10 @@ impl Md3ProgressState {
         ));
     }
 
-    /// Returns the circular stroke alignment actually painted: an explicit
-    /// [`Self::stroke_align`] wins, otherwise the year-aware default
-    /// applies (2023: [`Md3ProgressStrokeAlign::Center`], post-2023:
+    /// Returns the circular stroke alignment actually painted.
+    ///
+    /// An explicit [`Self::stroke_align`] wins, otherwise the year-aware
+    /// default applies (2023: [`Md3ProgressStrokeAlign::Center`], post-2023:
     /// [`Md3ProgressStrokeAlign::Inside`]; `progress_indicator.dart:1549,1596`).
     #[must_use]
     pub const fn effective_stroke_align(&self) -> Md3ProgressStrokeAlign {
@@ -678,10 +688,14 @@ impl Md3ProgressState {
     /// Flutter insets the arc rect by
     /// `strokeOffset = strokeWidth / 2 * -strokeAlign`
     /// (`progress_indicator.dart:719-721`), so the centreline radius is
-    /// `size / 2 + strokeWidth / 2 * alignFactor`: inside alignment paints
-    /// at `(size - stroke) / 2`, centre at `size / 2`, outside at
-    /// `(size + stroke) / 2`. The padding box does not enter: Flutter pads
-    /// *around* the 40 dp constraints box (`progress_indicator.dart:1183-1185`).
+    /// `size / 2 + strokeWidth / 2 * alignFactor`:
+    ///
+    /// * inside alignment paints at `(size - stroke) / 2`,
+    /// * centre alignment paints at `size / 2`,
+    /// * outside alignment paints at `(size + stroke) / 2`.
+    ///
+    /// The padding box does not enter: Flutter pads *around* the 40 dp
+    /// constraints box (`progress_indicator.dart:1183-1185`).
     #[must_use]
     pub const fn effective_centreline_radius_dp(&self) -> f32 {
         let radius = (self.effective_stroke_width_dp() * 0.5).mul_add(
@@ -723,8 +737,9 @@ impl Md3ProgressState {
 
     /// Returns the effective linear track gap at `value` as a fraction of
     /// a track `track_width_dp` wide (`trackGapFraction` in
-    /// `progress_indicator.dart:262`). A non-positive or non-finite width
-    /// yields `0.0` (the un-gapped layout).
+    /// `progress_indicator.dart:262`).
+    ///
+    /// A non-positive or non-finite width yields `0.0` (the un-gapped layout).
     #[must_use]
     pub const fn effective_track_gap_fraction(&self, value: f32, track_width_dp: f32) -> f32 {
         if !track_width_dp.is_finite() || track_width_dp <= 0.0 {
@@ -734,7 +749,9 @@ impl Md3ProgressState {
     }
 
     /// Returns the fraction at which the determinate linear track starts
-    /// painting: the value plus the ramped effective gap, mirroring
+    /// painting.
+    ///
+    /// This is the value plus the ramped effective gap, mirroring
     /// `trackStartFraction` (`progress_indicator.dart:267-269`). The fill
     /// itself always spans `0..value`.
     #[must_use]
@@ -747,10 +764,11 @@ impl Md3ProgressState {
     ///
     /// The post-2023 track gap shortens the arc at its end: the visible
     /// fraction drops by the gap angle (`gap / centreline radius`, mirroring
-    /// Flutter's `trackGap / arcRadius` in
-    /// `progress_indicator.dart:732-741`) so the stop dot — which stays at
-    /// the value angle — floats one gap past the arc end. Indeterminate
-    /// states return `None`.
+    /// Flutter's `trackGap / arcRadius` in `progress_indicator.dart:732-741`)
+    /// so the stop dot — which stays at the value angle — floats one gap past
+    /// the arc end.
+    ///
+    /// Indeterminate states return `None`.
     #[must_use]
     pub const fn circular_visible_fraction(&self) -> Option<f32> {
         match self.kind {
@@ -778,9 +796,11 @@ impl Md3ProgressState {
     /// Flutter's post-2023 defaults paint the determinate track in
     /// `secondaryContainer` and no track at all while indeterminate
     /// (`circularTrackColor`, `progress_indicator.dart:1590`); the 2023
-    /// defaults paint no track. An explicit track-colour override
-    /// (Flutter's `backgroundColor`) or a theme track role
-    /// (`circularTrackColor`) paints the determinate track in either style.
+    /// defaults paint no track.
+    ///
+    /// An explicit track-colour override (Flutter's `backgroundColor`) or a
+    /// theme track role (`circularTrackColor`) paints the determinate track
+    /// in either style.
     #[must_use]
     pub const fn circular_track_active(&self) -> bool {
         self.value().is_some()
@@ -803,10 +823,12 @@ impl Md3ProgressState {
     ///
     /// Reduced Motion freezes the indeterminate phase at a representative
     /// quarter cycle, stops the wavy-track animation, and pins the circular
-    /// animation to its static reference arc. Determinate indicators always
-    /// mirror their value in [`Self::phase`] and hold `wave_phase` at zero:
-    /// only indeterminate tracks travel, so a determinate wavy track stands
-    /// still at its value no matter how much time passes.
+    /// animation to its static reference arc.
+    ///
+    /// Determinate indicators always mirror their value in [`Self::phase`]
+    /// and hold `wave_phase` at zero: only indeterminate tracks travel, so a
+    /// determinate wavy track stands still at its value no matter how much
+    /// time passes.
     pub const fn advance(&mut self, delta_secs: f32, reduced_motion: bool) {
         if reduced_motion {
             self.phase = match self.kind {

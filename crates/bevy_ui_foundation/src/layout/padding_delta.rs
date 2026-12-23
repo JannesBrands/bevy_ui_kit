@@ -4,12 +4,16 @@
 //! dp inset (safe-area term or display-feature sub-screen offset) cannot be
 //! fused with an authored `Percent`/`Auto` basis without dropping one of the
 //! two terms. Flutter composes a `Padding` wrapper around the child so both
-//! apply. This module keeps the authored basis on the owner node verbatim and
+//! apply.
+//!
+//! This module keeps the authored basis on the owner node verbatim and
 //! expresses only the positive dp addition on a synthetic flex child layer
-//! (the "wrapper delta node"): the owner's non-pixel padding places the layer
-//! in the content box, and the layer's pixel padding insets the children by
-//! the addition. Pixel author bases keep the existing direct sum on the owner
-//! and need no layer (ADAPT-30, ADAPT-12).
+//! (the "wrapper delta node").
+//!
+//! The owner's non-pixel padding places the layer in the content box, and
+//! the layer's pixel padding insets the children by the addition. Pixel
+//! author bases keep the existing direct sum on the owner and need no layer
+//! (ADAPT-30, ADAPT-12).
 //!
 //! The layer is created, updated, and unwrapped by
 //! [`sync_padding_delta_layer`]; [`cleanup_padding_delta_layers`] unwraps it
@@ -87,10 +91,11 @@ const fn has_positive_padding(rect: UiRect) -> bool {
         || is_positive_padding(rect.bottom)
 }
 
-/// Builds the synthetic layer node from the owner's container style: the
-/// layer mirrors the owner's layout algorithm (direction, alignment, gaps,
-/// grid tracks) and fills the owner's content box, while carrying only the
-/// dp addition as its own padding.
+/// Builds the synthetic layer node from the owner's container style.
+///
+/// The layer mirrors the owner's layout algorithm (direction, alignment,
+/// gaps, grid tracks) and fills the owner's content box, while carrying only
+/// the dp addition as its own padding.
 fn delta_layer_node(owner: &Node, padding: UiRect) -> Node {
     let mut layer = owner.clone();
     layer.padding = padding;

@@ -190,10 +190,12 @@ impl Md3Menu {
     /// Sets the opened-menu theme overrides (`MenuThemeData`,
     /// WP-26-11/MAT-01) resolved under the explicit builder
     /// parameters and the popup [`Self::theme_data`], over
-    /// `Md3Theme::menu_anchor_theme`: its style's fill/elevation/
-    /// shape/padding project onto the popup slots, its shadow
-    /// colour binds through `ThemeShadowColor`, its tint composites
-    /// over the fill, and its side colour paints the panel border.
+    /// `Md3Theme::menu_anchor_theme`.
+    ///
+    /// Its style's fill/elevation/shape/padding project onto the popup
+    /// slots, its shadow colour binds through `ThemeShadowColor`, its
+    /// tint composites over the fill, and its side colour paints the
+    /// panel border.
     #[must_use]
     pub fn menu_anchor_theme_data(mut self, theme_data: Md3MenuAnchorThemeData) -> Self {
         self.menu_anchor_theme = Some(theme_data);
@@ -255,8 +257,9 @@ impl Md3Menu {
     ///
     /// WP-27-2/F35: with the default `0.0` the panel opens on hover
     /// entry exactly as before; a positive value arms a per-row
-    /// timer (cancelled when the pointer leaves the row first). A
-    /// per-item [`Md3MenuItem::hover_open_delay_secs`] wins over
+    /// timer (cancelled when the pointer leaves the row first).
+    ///
+    /// A per-item [`Md3MenuItem::hover_open_delay_secs`] wins over
     /// this surface default. Non-finite or negative input collapses
     /// to an immediate opening.
     #[must_use]

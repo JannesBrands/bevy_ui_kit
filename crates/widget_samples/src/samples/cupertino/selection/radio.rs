@@ -14,9 +14,11 @@ use super::common::{
     update_status,
 };
 
+/// Stores a radio option's display label for its change status updates.
 #[derive(Component)]
 struct RadioLabel(&'static str);
 
+/// Creates a column that owns shared radio group state for its options.
 fn spawn_group_owner(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -38,6 +40,7 @@ fn spawn_group_owner(
     owner
 }
 
+/// Builds one labelled radio option in a group and wires its change status updates.
 #[allow(
     clippy::too_many_arguments,
     reason = "the sample item helper mirrors the radio builder options"
@@ -84,6 +87,7 @@ fn spawn_option(
     entity
 }
 
+/// Builds the sample page with grouped radio, checkmark, and custom-color variants.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,

@@ -82,10 +82,12 @@ pub(crate) struct Md3TabVariant(pub(super) Md3TabsVariant);
 
 pub(super) use super::options::Md3DestinationOptions;
 
-/// Spawns the formatted badge pill (WP-2, N-35): a 16 dp-high `error` pill
-/// with centred `onError` text, full radius, and a 16 dp minimum width.
-/// `placement` positions the pill (absolute overlay on the icon container,
-/// or trailing inline pill of a drawer row).
+/// Spawns the formatted badge pill for a destination (WP-2, N-35).
+///
+/// The pill is 16 dp high with a 16 dp minimum width, full radius, an `error`
+/// background, and centred `onError` text. `placement` positions it: an
+/// absolute overlay on the icon container, or a trailing inline pill in a
+/// drawer row.
 ///
 /// The label is a child because a text node has no layout of its own: it
 /// neither centres its text nor grows with it.
@@ -150,17 +152,19 @@ fn spawn_badge_overlay(
     );
 }
 
-/// Reparents the destination's custom content entity (md-nav WP-13,
-/// NAV-F4) under `parent`'s target — the pill, wrapper, or drawer row
-/// that hosts the icon slot. No-op when [`Md3NavigationDestination`]
+/// Reparents a destination's custom content entity under `parent`'s target.
+///
+/// The target is the pill, wrapper, or drawer row that hosts the icon slot
+/// (md-nav WP-13, NAV-F4). This is a no-op when [`Md3NavigationDestination`]
 /// carries no custom widget, so callers branch on
-/// [`Md3NavigationDestination::has_custom`] first and only fall back to
-/// the glyph spawn when this returns without placing anything. The host
-/// entity keeps its own `Node`; the pill/wrapper/item that receives it
-/// already centres its content (`AlignItems::Center` /
-/// `JustifyContent::Center`, `Overflow::visible` by default), so an
-/// oversized custom widget paints past the pill instead of being
-/// clipped by a wrapper we do not spawn.
+/// [`Md3NavigationDestination::has_custom`] first and only fall back to the
+/// glyph spawn when this returns without placing anything.
+///
+/// The host entity keeps its own `Node`. The pill/wrapper/item that receives
+/// it already centres its content (`AlignItems::Center` /
+/// `JustifyContent::Center`, `Overflow::visible` by default), so an oversized
+/// custom widget paints past the pill instead of being clipped by a wrapper
+/// we do not spawn.
 fn spawn_destination_custom(
     parent: &mut ChildSpawnerCommands<'_>,
     destination: &Md3NavigationDestination,
@@ -861,11 +865,11 @@ pub(super) fn install_modal_trap_commands(commands: &mut Commands, owner: Entity
 
 /// Spawns a modal scrim that dismisses `owner` when activated.
 ///
-/// `dialog_role_on_scrim` keeps the `Dialog` accessibility role on the
-/// scrim (modal rails); modal drawers move the role onto the panel itself
-/// and instead install the stock [`ModalDialogBarrier`] here
-/// (`modal_barrier`), whose `RequestClose` requests the scrim observer
-/// translates into the drawer dismissal — the dialog pattern.
+/// `dialog_role_on_scrim` keeps the `Dialog` accessibility role on the scrim
+/// (modal rails). Modal drawers move the role onto the panel itself and
+/// instead install the stock [`ModalDialogBarrier`] here (`modal_barrier`),
+/// whose `RequestClose` requests the scrim observer translates into the
+/// drawer dismissal — the dialog pattern.
 pub(super) fn spawn_scrim(
     parent: &mut ChildSpawnerCommands<'_>,
     owner: Entity,
@@ -957,10 +961,12 @@ pub(super) fn spawn_scrim_commands(
 ///
 /// Mirrors Flutter's dismissed `DrawerController`, which collapses to a
 /// translucent detector at the start edge (`drawer.dart:663-679`): a
-/// transparent full-height strip of the configured width
-/// anchored to the leading edge (the trailing edge in RTL). The surface sync
-/// keeps it displayed and pickable only while the drawer is closed, so the
-/// opening drag starts here while the panel itself is `Display::None`.
+/// transparent full-height strip of the configured width anchored to the
+/// leading edge (the trailing edge in RTL).
+///
+/// The surface sync keeps it displayed and pickable only while the drawer is
+/// closed, so the opening drag starts here while the panel itself is
+/// `Display::None`.
 pub(super) fn spawn_drawer_edge_strip(
     parent: &mut ChildSpawnerCommands<'_>,
     owner: Entity,
@@ -1047,9 +1053,12 @@ pub(super) fn mirror_host_inner_radius(commands: &mut Commands, host: Entity, ch
 /// ancestor's `Clip.antiAlias` rounded rect. A rail that fills a rounded host
 /// therefore has to round its own background by the host's *inner* radius
 /// (`outer_radius - border_width`) to keep the host border visible around the
-/// corners. Non-pixel radii (percent/auto) cannot be resolved here and fall
-/// back to square corners.
+/// corners.
+///
+/// Non-pixel radii (percent/auto) cannot be resolved here and fall back to
+/// square corners.
 pub(super) fn inner_corner_radius(radius: &BorderRadius, border: &UiRect) -> BorderRadius {
+    /// Converts a length to pixels, treating every non-pixel unit as zero.
     const fn px(value: Val) -> f32 {
         match value {
             Val::Px(value) => value,
@@ -1081,9 +1090,10 @@ fn valid_positive_dp(value: Option<f32>) -> Option<f32> {
     value.filter(|value| value.is_finite() && *value > 0.0)
 }
 
-/// Resolves an indicator corner radius (WP-31/NAV-01): the themed
-/// shape's uniform (top-left) radius wins when finite and
-/// non-negative, otherwise the layout's pill fallback.
+/// Resolves an indicator corner radius (WP-31/NAV-01).
+///
+/// The themed shape's uniform (top-left) radius wins when it is finite and
+/// non-negative, otherwise the layout's pill fallback is used.
 fn indicator_radius_dp(shape: Option<crate::foundations::shape::ShapeSpec>, fallback: f32) -> f32 {
     shape
         .map(|spec| spec.radii()[0])

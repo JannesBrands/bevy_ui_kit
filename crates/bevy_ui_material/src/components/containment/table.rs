@@ -219,9 +219,12 @@ pub struct Md3DataTableSortArrow {
 /// (`easeIn(0.5) ≈ 0.315`, so the arrow has turned ≈ 0.99 rad at the 75 ms
 /// midpoint); the sortedness fade runs over 150 ms on `fastOutSlowIn`
 /// towards visible while the column is sorted and hidden otherwise, with
-/// no influence from the rotation. Reduced Motion resolves both
-/// instantly. [`animate_md3_data_table_sort_arrows_system`] advances the
-/// component from [`Time`].
+/// no influence from the rotation.
+///
+/// Reduced Motion resolves both instantly.
+///
+/// [`animate_md3_data_table_sort_arrows_system`] advances the component
+/// from [`Time`].
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Md3DataTableSortArrowTransition {
     /// Rotation clock in angle space: from the flip's start angle to its
@@ -830,9 +833,11 @@ fn sort_row_pairs(
 /// [`animate_md3_data_table_sort_arrows_system`] reads to rotate/fade the
 /// arrow, repaints the heading labels (sorted `onSurface`, others
 /// `onSurfaceVariant`), and reorders the data-row entities among their
-/// existing slots in the table's child list — the heading node keeps its
-/// position, and each row's selected styling travels with its entity.
-/// [`Md3DataTableRow`] indices are rewritten to the new display order.
+/// existing slots in the table's child list.
+///
+/// The heading node keeps its position, and each row's selected styling
+/// travels with its entity. [`Md3DataTableRow`] indices are rewritten to
+/// the new display order.
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive widget visual synchronisation step"
@@ -1132,24 +1137,29 @@ fn spawn_cell(
 ///
 /// Flutter's `_SortArrow` rotates by π over 150 ms and fades over 150 ms on
 /// `fastOutSlowIn` when the sort direction or column changes
-/// (`data_table.dart:834, 1355`). The system reads the current
-/// [`Md3DataTableState`] of each arrow's table: a direction flip on the
-/// sorted column starts a 150 ms rotation of the same `▲` glyph (0 for
-/// ascending, π for descending, `π * easeIn(0.5) ≈ 0.99 rad` at the
-/// midpoint), and the sortedness
-/// fade tracks whether the arrow's column is sorted. Reduced Motion snaps
-/// both instantly.
+/// (`data_table.dart:834, 1355`).
+///
+/// The system reads the current [`Md3DataTableState`] of each arrow's table:
+/// a direction flip on the sorted column starts a 150 ms rotation of the same
+/// `▲` glyph (0 for ascending, π for descending, `π * easeIn(0.5) ≈ 0.99 rad`
+/// at the midpoint), and the sortedness fade tracks whether the arrow's
+/// column is sorted.
+///
+/// Reduced Motion snaps both instantly.
 ///
 /// Heading activations toggle the sort through
 /// `on_md3_data_table_heading_activated`, which writes the same
-/// [`Md3DataTableState`] this system reads. Every heading pre-spawns an
-/// arrow (hidden while unsorted, like Flutter's always-built `_SortArrow`),
-/// so moving the sort to a column that was unsorted at spawn fades its
-/// arrow in and rotates it on the next direction flip. Each settled flip
-/// turns the glyph a further π in the same direction — Flutter accumulates
-/// the same total in `_orientationOffset` and resets the controller
-/// (`data_table.dart:1376-1382`) — while a flip that lands mid-rotation
-/// reverses back towards the offset the rotation started from.
+/// [`Md3DataTableState`] this system reads.
+///
+/// Every heading pre-spawns an arrow (hidden while unsorted, like Flutter's
+/// always-built `_SortArrow`), so moving the sort to a column that was
+/// unsorted at spawn fades its arrow in and rotates it on the next direction
+/// flip.
+///
+/// Each settled flip turns the glyph a further π in the same direction —
+/// Flutter accumulates the same total in `_orientationOffset` and resets the
+/// controller (`data_table.dart:1376-1382`) — while a flip that lands
+/// mid-rotation reverses back towards the offset the rotation started from.
 pub fn animate_md3_data_table_sort_arrows_system(
     theme: Option<Res<Md3Theme>>,
     time: Option<Res<Time>>,

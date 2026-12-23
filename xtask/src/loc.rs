@@ -14,6 +14,8 @@
 // block comment count as comments even when code follows the closing `*/`
 // on the same line, exactly as tokei classifies them.
 
+/// Returns whether `byte` is whitespace: a space or a control byte in
+/// `\t`..=`\r`.
 #[allow(
     clippy::redundant_pub_crate,
     reason = "the loc module is private to the binary root; pub(crate) is the intended ceiling"
@@ -22,6 +24,7 @@ pub(crate) const fn is_ascii_whitespace(byte: u8) -> bool {
     matches!(byte, b' ' | b'\t'..=b'\r')
 }
 
+/// Trims whitespace bytes (see `is_ascii_whitespace`) from both ends of `bytes`.
 fn trim_ascii(bytes: &[u8]) -> &[u8] {
     let start = bytes
         .iter()
@@ -34,6 +37,7 @@ fn trim_ascii(bytes: &[u8]) -> &[u8] {
     &bytes[start..end]
 }
 
+/// Trims whitespace bytes (see `is_ascii_whitespace`) from the start of `bytes`.
 fn trim_ascii_start(bytes: &[u8]) -> &[u8] {
     let start = bytes
         .iter()
@@ -42,6 +46,7 @@ fn trim_ascii_start(bytes: &[u8]) -> &[u8] {
     &bytes[start..]
 }
 
+/// Returns whether `haystack` contains `needle`; an empty needle never matches.
 fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
     !needle.is_empty()
         && haystack
@@ -130,12 +135,16 @@ fn doc_block_end(bytes: &[u8], offset: usize) -> Option<usize> {
     Some(end_of_block)
 }
 
-/// If `window` starts a char literal (`'"'`, `'\''`, `'\n'`, `'\xNN'`,
-/// `'\u{…}'`, including the `b'…'` byte-char form, which reaches this check
-/// at its `'`), returns its byte length so the scanner can skip over it
-/// instead of mistaking a `"` inside it for a string start. Lifetimes
-/// (`'a`, `'static`, `'_`, labels) are not char literals and return `None`:
-/// they have no closing `'` right after the single (escaped) character.
+/// Returns the byte length of a char literal starting at `window`, if any.
+///
+/// Handles `'"'`, `'\''`, `'\n'`, `'\xNN'`, and `'\u{…}'`, including the
+/// `b'…'` byte-char form, which reaches this check at its `'`. The scanner
+/// uses the length to skip over the literal instead of mistaking a `"` inside
+/// it for a string start.
+///
+/// Lifetimes (`'a`, `'static`, `'_`, labels) are not char literals and return
+/// `None`: they have no closing `'` right after the single (escaped)
+/// character.
 fn char_literal_len(window: &[u8]) -> Option<usize> {
     let rest = window.strip_prefix(b"'")?;
     if rest.first() == Some(&b'\\') {
@@ -222,6 +231,8 @@ fn parse_quote_or_comment_start(
     parse_block_comment_start(window, *quote, stack)
 }
 
+/// If `window` starts a `/*` block comment outside a quote, pushes its end
+/// marker and returns the start length.
 fn parse_block_comment_start(
     window: &[u8],
     quote: Option<&'static [u8]>,

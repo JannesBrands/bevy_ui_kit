@@ -5,16 +5,18 @@
 //!
 //! This module is the pure-data half of the sliver contract: a
 //! [`Sliver`] receives [`SliverConstraints`] and answers with
-//! [`SliverGeometry`], exactly like Flutter's `RenderSliver`. The
-//! viewport half is [`layout_sliver_sequence`], a direct port of
-//! `RenderViewportBase.layoutChildSequence`; the centered variant
-//! ([`super::sliver_centered::layout_sliver_sequence_centered`],
+//! [`SliverGeometry`], exactly like Flutter's `RenderSliver`.
+//!
+//! The viewport half is [`layout_sliver_sequence`], a direct port
+//! of `RenderViewportBase.layoutChildSequence`. The centered
+//! variant ([`super::sliver_centered::layout_sliver_sequence_centered`],
 //! WP-25-10/SCROLL-01b) composes a reverse-growth sequence before a
 //! center sliver plus the forward sequence from it, exactly like
-//! `RenderViewport._attemptLayout`. Item extents that are only known
-//! by measurement compose through
+//! `RenderViewport._attemptLayout`.
+//!
+//! Item extents that are only known by measurement compose through
 //! [`super::sliver_measured::SliverMeasuredList`] (dead reckoning
-//! with an estimated fallback, see that module); the foundation
+//! with an estimated fallback, see that module). The foundation
 //! `CustomScrollView` drives all three from its sync pass (see
 //! `super::sliver_view` for the remaining conscious boundaries).
 //!
@@ -381,9 +383,11 @@ impl SliverGeometry {
         self
     }
 
-    /// Internal consistency check mirroring Flutter's
-    /// `debugAssertIsValid` (`rendering/sliver.dart:857-895`):
-    /// extents are finite and non-negative, layout does not exceed
+    /// Checks this geometry's internal consistency, mirroring
+    /// Flutter's `debugAssertIsValid`
+    /// (`rendering/sliver.dart:857-895`).
+    ///
+    /// Extents are finite and non-negative, layout does not exceed
     /// paint, paint does not exceed the maximum paint extent, and a
     /// scroll-offset correction is never exactly zero.
     #[must_use]
@@ -890,6 +894,7 @@ impl Sliver for SliverGrid {
 /// Padding is expressed in *growth-forward* terms (`leading` is the
 /// side the sequence grows away from zero, `trailing` the far side),
 /// which is the only direction the foundation viewport composes.
+///
 /// The inner sliver always exists (Flutter's no-child branch is not
 /// modelled — pad an empty `SliverToBoxAdapter` for a pure gap).
 #[derive(Clone)]
@@ -1007,9 +1012,10 @@ pub struct SliverSectionLayout {
     pub layout_offset_px: f32,
     /// Offset of this section's leading edge inside the total
     /// spacer, in sequence (original) order: the cumulative scroll
-    /// extents of the sections before it. Unlike
-    /// `constraints.preceding_scroll_extent` — which counts outward
-    /// from the center in a reverse pass — this is also the
+    /// extents of the sections before it.
+    ///
+    /// Unlike `constraints.preceding_scroll_extent` — which counts
+    /// outward from the center in a reverse pass — this is also the
     /// section's position in the foundation viewport's absolutely
     /// positioned content (WP-25-10/SCROLL-01b).
     pub spacer_offset_px: f32,

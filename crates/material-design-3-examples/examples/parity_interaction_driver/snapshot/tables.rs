@@ -322,14 +322,17 @@ pub(crate) fn kind_for(
     )
 }
 
-/// The Flutter chip widget type for a Bevy chip kind: assist and
-/// suggestion chips are `ActionChip` (Flutter has no
-/// `AssistChip`/`SuggestionChip` class; the Flutter gallery builds
-/// exactly those variants as action chips,
-/// `tools/md3_gallery_flutter/lib/sections/selection.dart:764-766,813-837`),
-/// filter/choice/input map to their eponymous leaf widgets, and a
-/// plain chip is `Chip`. The enum is `#[non_exhaustive]`, so unknown
-/// future kinds fall back to the generic chip name.
+/// The Flutter chip widget type for a Bevy chip kind.
+///
+/// Assist and suggestion chips are `ActionChip`: Flutter has no
+/// `AssistChip`/`SuggestionChip` class, and the Flutter gallery builds exactly
+/// those variants as action chips
+/// (`tools/md3_gallery_flutter/lib/sections/selection.dart:764-766,813-837`).
+/// Filter, choice and input map to their eponymous leaf widgets, and a plain
+/// chip is `Chip`.
+///
+/// The enum is `#[non_exhaustive]`, so unknown future kinds fall back to the
+/// generic chip name.
 pub(crate) const fn chip_kind_for(kind: Md3ChipKind) -> &'static str {
     match kind {
         Md3ChipKind::Assist | Md3ChipKind::Suggestion => "actionchip",
@@ -348,6 +351,8 @@ fn has_state_descendant(
     queries: &SnapshotQueries,
     probe: &dyn Fn(Entity, &SnapshotQueries) -> bool,
 ) -> bool {
+    /// Depth-bounded DFS over descendants; recursion stops once `depth`
+    /// exceeds 4.
     fn walk(
         entity: Entity,
         queries: &SnapshotQueries,
@@ -368,12 +373,13 @@ fn has_state_descendant(
     walk(entity, queries, 0, probe)
 }
 
-/// The list-tile kind for a toggle-tile row entity, per its a11y role:
-/// `Some` only for the role-only row shape (no state component matched
-/// the table above, which is why this runs in the role fallback) with
-/// the matching control state below it — the `Md3SwitchListTile` /
-/// `Md3CheckboxListTile` / `Md3RadioListTile` spawn shapes, whose
-/// Flutter counterparts are the eponymous tile widgets.
+/// The list-tile kind for a toggle-tile row entity, per its a11y role.
+///
+/// `Some` only for the role-only row shape (no state component matched the
+/// table above, which is why this runs in the role fallback) with the matching
+/// control state below it: the `Md3SwitchListTile` /
+/// `Md3CheckboxListTile` / `Md3RadioListTile` spawn shapes, whose Flutter
+/// counterparts are the eponymous tile widgets.
 fn list_tile_kind_for(
     entity: Entity,
     queries: &SnapshotQueries,
@@ -402,17 +408,19 @@ fn list_tile_kind_for(
     }
 }
 
-/// The probed value of the sole bounded-depth descendant matching
-/// `probe`, or `None` when zero or several descendants match. The
-/// keyed-wrapper folds above (carousel stage, stepper wrapper)
-/// key on exactly one descendant carrying the widget state, so a
-/// container holding two carousels/steppers never folds.
+/// The probed value of the sole bounded-depth descendant matching `probe`,
+/// or `None` when zero or several descendants match.
+///
+/// The keyed-wrapper folds in [`kind_for`] (carousel stage, stepper wrapper)
+/// key on exactly one descendant carrying the widget state, so a container
+/// holding two carousels/steppers never folds.
 pub(crate) fn sole_descendant_value(
     entity: Entity,
     queries: &SnapshotQueries,
     depth: usize,
     mut probe: impl FnMut(Entity, &SnapshotQueries) -> Option<usize>,
 ) -> Option<usize> {
+    /// Depth-bounded DFS collecting probe matches and their count.
     fn walk(
         entity: Entity,
         queries: &SnapshotQueries,
@@ -442,21 +450,23 @@ pub(crate) fn sole_descendant_value(
     if matches == 1 { found } else { None }
 }
 
-/// Composite kinds that claim their subtree on the Flutter side:
-/// `_isClaimingRoot` (`tools/md3_gallery_flutter/test/
-/// parity_snapshot.dart:844-863`) claims every allowlist composite
-/// except the scroll containers, `Scrollbar`/`CupertinoScrollbar`
-/// and `MenuAnchor`, whose Bevy counterparts (`scroll`, `scrollbar`,
-/// `menu`) therefore stay non-claiming here, as does `dialog` (the
-/// Flutter `Dialog` widgets are not allowlisted composites; only
-/// the picker-dialog type names claim, mapped by the
-/// `date-picker`/`time-picker` rows) and `gesture-detector` (the
-/// Flutter `GestureDetector` is excluded plumbing, header lines
-/// 72-73). The list is the composite allowlist at
-/// `parity_snapshot.dart:1736-1768` mapped onto Bevy `kind_for`
-/// kinds; `badge` sits here (composite line 1767) as well as in the
-/// semantics-only list, so a keyed badge claims like a keyed
-/// Flutter `Badge` instead of only an unkeyed one.
+/// Composite kinds that claim their subtree on the Flutter side.
+///
+/// `_isClaimingRoot`
+/// (`tools/md3_gallery_flutter/test/parity_snapshot.dart:844-863`) claims every
+/// allowlist composite except the scroll containers, `Scrollbar`/
+/// `CupertinoScrollbar` and `MenuAnchor`, whose Bevy counterparts (`scroll`,
+/// `scrollbar`, `menu`) therefore stay non-claiming here.
+///
+/// `dialog` also stays non-claiming: the Flutter `Dialog` widgets are not
+/// allowlisted composites, and only the picker-dialog type names claim, mapped
+/// by the `date-picker`/`time-picker` rows. `gesture-detector` is excluded
+/// too: the Flutter `GestureDetector` is plumbing (header lines 72-73).
+///
+/// The list is the composite allowlist at `parity_snapshot.dart:1736-1768`
+/// mapped onto Bevy [`kind_for`] kinds. `badge` sits here (composite line
+/// 1767) as well as in the semantics-only list, so a keyed badge claims like a
+/// keyed Flutter `Badge` instead of only an unkeyed one.
 pub(crate) fn is_claiming_composite_kind(kind: &str) -> bool {
     matches!(
         kind,
@@ -488,15 +498,19 @@ pub(crate) fn is_claiming_composite_kind(kind: &str) -> bool {
     )
 }
 
-/// Whether `text` is nothing but icon-font glyphs (Unicode private
-/// use, U+E000..=U+F8FF) and whitespace. The Flutter emitter
-/// suppresses the equivalent `Icon`/`RichText` glyph surfaces: a
-/// bare `RichText` is not a text leaf (`parity_snapshot.dart:
-/// 1687-1690`), an icon-glyph label alone does not make a semantics
-/// node important (lines 801-803), and text normalization strips
-/// the private-use range (lines 1821-1829) — so a Bevy standalone
-/// glyph `Text` leaf (the gallery's icon placeholders) has no
-/// Flutter counterpart node.
+/// Whether `text` is nothing but icon-font glyphs (Unicode private use,
+/// U+E000..=U+F8FF) and whitespace.
+///
+/// The Flutter emitter suppresses the equivalent `Icon`/`RichText` glyph
+/// surfaces:
+///
+/// - a bare `RichText` is not a text leaf (`parity_snapshot.dart:1687-1690`);
+/// - an icon-glyph label alone does not make a semantics node important
+///   (lines 801-803);
+/// - text normalization strips the private-use range (lines 1821-1829).
+///
+/// So a Bevy standalone glyph `Text` leaf (the gallery's icon placeholders)
+/// has no Flutter counterpart node.
 pub(crate) fn is_icon_glyph_only_text(text: &str) -> bool {
     text.chars()
         .any(|ch| ('\u{e000}'..='\u{f8ff}').contains(&ch))
@@ -505,24 +519,29 @@ pub(crate) fn is_icon_glyph_only_text(text: &str) -> bool {
             .all(|ch| ('\u{e000}'..='\u{f8ff}').contains(&ch) || ch.is_whitespace())
 }
 
-/// A standalone text leaf keeps its table result verbatim — with one
-/// exception: a *keyed* `node`-fallback leaf reports `text` (the
-/// Flutter `Text` kind). An unkeyed `node`-fallback leaf stays in the
-/// differ's wildcard group, where the rescue pass pairs it with the
-/// Flutter `Text` leaf by unique text instead of by sibling ordinal.
-/// Reporting `text` for unkeyed leaves was tried (WP-B3a) and
-/// reverted (WP-B3c fallback): Flutter's partially-visible
-/// virtual-list rows become root-group orphans in the differ (their
-/// invisible container drops out and the visible rows reparent to
-/// the gallery root), and Bevy's virtual windows do not mount those
-/// rows, so ordinal pairing in the shared root text group cascades
-/// field mismatches across every later catalog text. Keyed leaves
-/// are immune to that cascade: the differ aligns them by key (keyed
-/// nodes never join an anonymous ordinal group, and a keyed parent's
-/// alignment id is `key:<key>` regardless of kind), so the rename
-/// only fixes their strict-kind comparison. A `Text`-role meta
-/// already resolves to `text` in [`kind_for`]; every other kind is
-/// preserved verbatim.
+/// The final kind of a standalone text leaf: the table result, except that a
+/// keyed `node`-fallback leaf reports `text` (the Flutter `Text` kind).
+///
+/// An unkeyed `node`-fallback leaf stays in the differ's wildcard group, where
+/// the rescue pass pairs it with the Flutter `Text` leaf by unique text instead
+/// of by sibling ordinal.
+///
+/// Reporting `text` for unkeyed leaves was tried (WP-B3a) and reverted (WP-B3c
+/// fallback): Flutter's partially-visible virtual-list rows become root-group
+/// orphans in the differ (their invisible container drops out and the visible
+/// rows reparent to the gallery root), and Bevy's virtual windows do not mount
+/// those rows.
+///
+/// Ordinal pairing in the shared root text group then cascades field
+/// mismatches across every later catalog text.
+///
+/// Keyed leaves are immune to that cascade: the differ aligns them by key
+/// (keyed nodes never join an anonymous ordinal group, and a keyed parent's
+/// alignment id is `key:<key>` regardless of kind), so the rename only fixes
+/// their strict-kind comparison.
+///
+/// A `Text`-role meta already resolves to `text` in [`kind_for`]; every other
+/// kind is preserved verbatim.
 pub(crate) fn resolve_text_leaf_kind(base_kind: &str, is_text_leaf: bool, keyed: bool) -> String {
     if keyed && is_text_leaf && base_kind == "node" {
         return "text".to_owned();
@@ -530,16 +549,20 @@ pub(crate) fn resolve_text_leaf_kind(base_kind: &str, is_text_leaf: bool, keyed:
     base_kind.to_owned()
 }
 
-/// The picker kind a sole state-carrying child of a keyed wrapper
-/// contributes: `Some(("date-picker"/"timer-picker", child))` when
-/// exactly one direct child carries a Cupertino date/timer picker
-/// state and that child is not itself keyed. The gallery keys a
-/// full-width sized box around each Cupertino picker while the
-/// state lives on the picker child (`cupertino_extra.rs`
-/// `spawn_keyed_sized_box`); on the Flutter side the key sits on
-/// the `CupertinoDatePicker`/`CupertinoTimerPicker` widget itself,
-/// whose rect is the box rect. The collector therefore promotes
-/// the wrapper's kind to the child's (see `collect_nodes`).
+/// The picker kind a sole state-carrying child of a keyed wrapper contributes.
+///
+/// Returns `Some(("date-picker"/"timer-picker", child))` when exactly one
+/// direct child carries a Cupertino date/timer picker state and that child is
+/// not itself keyed.
+///
+/// The gallery keys a full-width sized box around each Cupertino picker while
+/// the state lives on the picker child (`cupertino_extra.rs`
+/// `spawn_keyed_sized_box`); on the Flutter side the key sits on the
+/// `CupertinoDatePicker`/`CupertinoTimerPicker` widget itself, whose rect is
+/// the box rect.
+///
+/// The collector therefore promotes the wrapper's kind to the child's (see
+/// `collect_nodes`).
 pub(crate) fn sole_picker_child_kind(
     entity: Entity,
     queries: &SnapshotQueries,
@@ -565,14 +588,16 @@ pub(crate) fn sole_picker_child_kind(
     found
 }
 
-/// The Flutter gallery card kind for a keyed picker-card wrapper
-/// (see the call site in [`kind_for`]): `Some` when exactly one
-/// direct child carries an Md3 date/time picker state. A range
-/// date selection reports the range card Flutter keys around its
-/// range preview (`selection.dart:1426,1789`); single dates and
-/// times report their eponymous cards (`selection.dart:1414-1420,
-/// 1644,1984`). The differ folds the leading underscore away, so
-/// the Bevy spellings drop it like every other folded kind.
+/// The Flutter gallery card kind for a keyed picker-card wrapper (see the
+/// call site in [`kind_for`]): `Some` when exactly one direct child carries an
+/// Md3 date/time picker state.
+///
+/// A range date selection reports the range card Flutter keys around its
+/// range preview (`selection.dart:1426,1789`); single dates and times report
+/// their eponymous cards (`selection.dart:1414-1420, 1644,1984`).
+///
+/// The differ folds the leading underscore away, so the Bevy spellings drop it
+/// like every other folded kind.
 pub(crate) fn keyed_picker_card_kind(
     entity: Entity,
     queries: &SnapshotQueries,
@@ -797,15 +822,21 @@ fn ancestor_radio_group_value(entity: Entity, queries: &SnapshotQueries) -> Opti
     None
 }
 
-/// Whether `kind`'s interaction `selected` mirrors its checked state
-/// rather than an a11y-selected flag: the checkbox/switch/radio
-/// builders stamp `Md3InteractionState.selected = checked` while
-/// deliberately keeping `Md3A11yMeta.selected = false` (the checked
-/// state rides in `toggled`/`value`), matching Flutter, whose
-/// checkbox/switch/radio semantics never report `selected`. Snapshot
-/// selected derivation must therefore not consult the interaction
-/// (or the AccessKit node the Md3 sync overwrites from it) for these
-/// kinds — only explicit meta/`SemanticsProperties` selected counts.
+/// Whether `kind`'s interaction `selected` mirrors its checked state rather
+/// than an a11y-selected flag.
+///
+/// The checkbox/switch/radio builders stamp `Md3InteractionState.selected =
+/// checked` while deliberately keeping `Md3A11yMeta.selected = false` (the
+/// checked state rides in `toggled`/`value`). This matches Flutter, whose
+/// checkbox/switch/radio semantics never report `selected`.
+///
+/// Snapshot selected derivation must therefore not consult the interaction (or
+/// the AccessKit node the Md3 sync overwrites from it) for these kinds; only
+/// explicit meta/`SemanticsProperties` selected counts.
+///
+/// The list-tile row kinds keep the same guard as their embedded controls:
+/// Flutter's switch/checkbox tiles report `selected = false` with the checked
+/// state in `toggled`/`value`, exactly like the bare controls.
 pub(crate) fn is_toggle_mirror_kind(kind: &str) -> bool {
     // The list-tile row kinds keep the same guard as their embedded
     // controls: Flutter's switch/checkbox tiles report
@@ -823,13 +854,14 @@ pub(crate) fn is_toggle_mirror_kind(kind: &str) -> bool {
     )
 }
 
-/// Maps an AccessKit `Toggled` debug name onto the schema's
-/// `bool|null`. The examples crate has no direct `accesskit`
-/// dependency (its `Cargo.toml` is out of this change's ownership),
-/// so the foundation/Cupertino `checked` values arriving via
-/// `SemanticsProperties`/`AccessibilityNode` are read through their
-/// stable `Debug` variant names (`True`/`False`/`Mixed`); `Mixed`
-/// and anything unknown have no bool form.
+/// Maps an AccessKit `Toggled` debug name onto the schema's `bool|null`.
+///
+/// The examples crate has no direct `accesskit` dependency (its `Cargo.toml`
+/// is out of this change's ownership), so the foundation/Cupertino `checked`
+/// values arriving via `SemanticsProperties`/`AccessibilityNode` are read
+/// through their stable `Debug` variant names (`True`/`False`/`Mixed`).
+///
+/// `Mixed` and anything unknown have no bool form.
 pub(crate) fn toggled_from_debug_name(name: &str) -> Option<bool> {
     match name {
         "True" => Some(true),
@@ -838,15 +870,17 @@ pub(crate) fn toggled_from_debug_name(name: &str) -> Option<bool> {
     }
 }
 
-/// MergeSemantics-style label: `own` label first, then the descendant
-/// label fragments in DFS order, single-space joined. Fragments that
-/// are icon-glyph-only never merge (Flutter `Icon` glyphs are not
-/// semantics content). When `own` matches no fragment it is an
-/// accessible-name override (e.g. a tab's "Overview Tab 1 of 3"
-/// against its painted "Overview" text) and wins alone; when it
-/// matches a fragment (the common headline/title case) that first
-/// occurrence is skipped so it is not announced twice — mirroring
-/// the foundation merge sync's covered-ancestor rule.
+/// MergeSemantics-style label: `own` first, then the descendant label
+/// fragments in DFS order, single-space joined.
+///
+/// Fragments that are icon-glyph-only never merge (Flutter `Icon` glyphs are
+/// not semantics content).
+///
+/// When `own` matches no fragment it is an accessible-name override (e.g. a
+/// tab's "Overview Tab 1 of 3" against its painted "Overview" text) and wins
+/// alone. When it matches a fragment (the common headline/title case) that
+/// first occurrence is skipped so it is not announced twice, mirroring the
+/// foundation merge sync's covered-ancestor rule.
 pub(crate) fn merge_label_fragments(own: Option<String>, fragments: Vec<String>) -> Option<String> {
     let mut parts: Vec<String> = fragments
         .into_iter()
@@ -871,10 +905,12 @@ pub(crate) fn merge_label_fragments(own: Option<String>, fragments: Vec<String>)
 }
 
 /// Disabled flag carried by the kind's own state component (the same
-/// components `value_for` already queries). Cupertino controls have
-/// no `Md3A11yMeta`, so this — plus the `AccessibilityNode` fallback
-/// in the collector — is where their disabled state surfaces; Md3
-/// states mirror the meta flag the builders stamp alongside.
+/// components [`value_for`] already queries).
+///
+/// Cupertino controls have no `Md3A11yMeta`, so this (plus the
+/// `AccessibilityNode` fallback in the collector) is where their disabled
+/// state surfaces; Md3 states mirror the meta flag the builders stamp
+/// alongside.
 pub(crate) fn state_disabled(entity: Entity, queries: &SnapshotQueries) -> bool {
     queries
         .switches
@@ -915,11 +951,12 @@ pub(crate) fn sorted_selection(selected: &[usize]) -> Vec<usize> {
     sorted
 }
 
-/// The entity's own semantic label, first hit wins:
-/// `SemanticsProperties` label, then the synced `AccessibilityNode`
-/// label, then `Md3A11yMeta` label (the foundation merge sync's
-/// order, with the Md3 meta as the final source the Md3 sync would
-/// have written onto the node). Normalized; empty is `None`.
+/// The entity's own semantic label, first hit wins: `SemanticsProperties`
+/// label, then the synced `AccessibilityNode` label, then `Md3A11yMeta` label.
+///
+/// This is the foundation merge sync's order, with the Md3 meta as the final
+/// source the Md3 sync would have written onto the node. The result is
+/// normalized, and empty is `None`.
 pub(crate) fn semantic_label_of(entity: Entity, queries: &SnapshotQueries) -> Option<String> {
     let from_properties = queries
         .semantics_props
@@ -939,12 +976,13 @@ pub(crate) fn semantic_label_of(entity: Entity, queries: &SnapshotQueries) -> Op
     from_properties.or(from_node).or(from_meta)
 }
 
-/// Whether a descendant subtree never contributes text/label
-/// fragments: editable value texts and clear-button glyphs, tooltip
-/// surfaces (separate overlay roots when shown), and
-/// hidden/`Display::None` subtrees (never painted — Flutter's
-/// element tree likewise omits them, e.g. a collapsed expansion
-/// body's rows or a closed dialog surface).
+/// Whether a descendant subtree never contributes text/label fragments.
+///
+/// That covers editable value texts and clear-button glyphs, tooltip surfaces
+/// (separate overlay roots when shown), and hidden/`Display::None` subtrees.
+/// The latter are never painted, and Flutter's element tree likewise omits
+/// them (for example a collapsed expansion body's rows or a closed dialog
+/// surface).
 pub(crate) fn is_pruned_descendant(entity: Entity, queries: &SnapshotQueries) -> bool {
     is_pruned_text_fragment(entity, queries)
         || queries.tooltip_surfaces.contains(entity)
@@ -958,11 +996,11 @@ pub(crate) fn is_pruned_descendant(entity: Entity, queries: &SnapshotQueries) ->
             .is_ok_and(|(node, _, _)| node.display == Display::None)
 }
 
-/// Whether the entity or a bounded-depth descendant carries painted
-/// text that is not icon-glyph-only (and not pruned). Used to tell
-/// text buttons (visible label text) from icon-only buttons (a
-/// glyph `Text` at most) without treating a meta label alone as
-/// content.
+/// Whether the entity or a bounded-depth descendant carries painted text that
+/// is not icon-glyph-only (and not pruned).
+///
+/// Used to tell text buttons (visible label text) from icon-only buttons (a
+/// glyph `Text` at most) without treating a meta label alone as content.
 pub(crate) fn subtree_has_visible_text(
     entity: Entity,
     queries: &SnapshotQueries,
@@ -986,13 +1024,13 @@ pub(crate) fn subtree_has_visible_text(
     })
 }
 
-/// Whether `entity` is an icon-only button: it resolves to the
-/// `button` kind but its subtree carries no visible (non-glyph)
-/// text. Icon-only buttons own their semantics in Flutter (the
-/// snackbar close button's `Close` label announces itself, never
-/// the carrier), so they are excluded from carrier label merges;
-/// text buttons contribute their label like any labelled
-/// descendant.
+/// Whether `entity` is an icon-only button: it resolves to the `button` kind
+/// but its subtree carries no visible (non-glyph) text.
+///
+/// Icon-only buttons own their semantics in Flutter (the snackbar close
+/// button's `Close` label announces itself, never the carrier), so they are
+/// excluded from carrier label merges. Text buttons contribute their label
+/// like any labelled descendant.
 fn is_icon_only_button(entity: Entity, queries: &SnapshotQueries) -> bool {
     kind_for(entity, queries, queries.a11y.get(entity).ok()) == "button"
         && !subtree_has_visible_text(entity, queries, MAX_TEXT_DEPTH)
@@ -1006,12 +1044,12 @@ pub(crate) enum LabelCover {
     /// No labelled descendant in scope: every painted text
     /// contributes a fragment.
     Open,
-    /// Inside a labelled descendant whose label has not been
-    /// emitted yet: the first painted text equal to the label
-    /// emits it in place (its DFS position), distinct sibling
-    /// texts (leading bullet, subtitle) keep their order around
-    /// it, and if no painted text matches, the label is inserted
-    /// at the subtree start as an accessible-name override.
+    /// Inside a labelled descendant whose label has not been emitted yet.
+    ///
+    /// The first painted text equal to the label emits it in place (its DFS
+    /// position); distinct sibling texts (leading bullet, subtitle) keep their
+    /// order around it. If no painted text matches, the label is inserted at
+    /// the subtree start as an accessible-name override.
     Pending(String),
     /// The covering label was already emitted (in place or as an
     /// override at the subtree start): a painted text equal to it
@@ -1023,21 +1061,24 @@ pub(crate) enum LabelCover {
     Text,
 }
 
-/// Descendant label fragments for the MergeSemantics-style join,
-/// DFS in hierarchy order (the foundation `sync_merged_semantics`
-/// walk): a descendant's own semantic label takes the position of
-/// its matching painted text (see [`LabelCover::Pending`]), and an
-/// accessible-name override matching no painted text is inserted
-/// at that descendant's subtree start. Plain texts below a
-/// labelled descendant that differ from its label (an expansion
-/// header's subtitle under its title-only meta label) are distinct
-/// content and merge in DFS order. Icon-only buttons are pruned
-/// whole (their labels never merge into a carrier), a nested merge
-/// root is pruned at its already-merged label, and
-/// editable/clear fragments, tooltip surfaces, hidden subtrees,
-/// and icon-glyph-only texts never contribute. Returns the cover
-/// state for the caller's scope after this subtree (a pending
-/// label fulfilled below becomes [`LabelCover::Emitted`]).
+/// Descendant label fragments for the MergeSemantics-style join, DFS in
+/// hierarchy order (the foundation `sync_merged_semantics` walk).
+///
+/// A descendant's own semantic label takes the position of its matching
+/// painted text (see [`LabelCover::Pending`]), and an accessible-name override
+/// matching no painted text is inserted at that descendant's subtree start.
+///
+/// Plain texts below a labelled descendant that differ from its label (an
+/// expansion header's subtitle under its title-only meta label) are distinct
+/// content and merge in DFS order.
+///
+/// Icon-only buttons are pruned whole (their labels never merge into a
+/// carrier), and a nested merge root is pruned at its already-merged label.
+/// Editable/clear fragments, tooltip surfaces, hidden subtrees and
+/// icon-glyph-only texts never contribute.
+///
+/// Returns the cover state for the caller's scope after this subtree (a
+/// pending label fulfilled below becomes [`LabelCover::Emitted`]).
 pub(crate) fn collect_label_fragments(
     entity: Entity,
     queries: &SnapshotQueries,
@@ -1175,11 +1216,12 @@ fn cover_pending_label(cover: &LabelCover) -> String {
     }
 }
 
-/// Supporting-line texts of a dropdown root: painted texts outside
-/// the trigger (field value, leading/suffix icons) and outside the
-/// attached menu — the helper/error line the builder spawns as a
-/// direct root child. The selected value never contributes (it
-/// rides in `value`), mirroring Flutter's pruned `EditableText`.
+/// Supporting-line texts of a dropdown root: painted texts outside the trigger
+/// (field value, leading/suffix icons) and outside the attached menu.
+///
+/// The helper/error line is what the builder spawns as a direct root child.
+/// The selected value never contributes (it rides in `value`), mirroring
+/// Flutter's pruned `EditableText`.
 fn collect_dropdown_support_texts(
     entity: Entity,
     menu: Entity,
@@ -1265,16 +1307,19 @@ pub(crate) fn has_chevron_descendant(
     })
 }
 
-/// Merged label for a standalone text leaf inside a merge carrier
-/// (mirrors Flutter's leaf resolution walking up to the merged
-/// semantics ancestor): the nearest `MergeSemanticsNode` ancestor —
-/// or a Cupertino list-tile root whose tile is tappable in Flutter
-/// terms (its `GestureDetector` semantics container merges
-/// title+subtitle, so both text leaves carry the joined label) —
-/// contributes its own label plus its subtree's label fragments.
-/// The gallery's tappable subtitle tile is the chevron-trailing
-/// one; the icon-trailing sibling tile reports own-text labels in
-/// Flutter, so the chevron gates the merge.
+/// Merged label for a standalone text leaf inside a merge carrier.
+///
+/// Mirrors Flutter's leaf resolution walking up to the merged semantics
+/// ancestor: the nearest `MergeSemanticsNode` ancestor (or a Cupertino
+/// list-tile root that is tappable in Flutter terms) contributes its own label
+/// plus its subtree's label fragments.
+///
+/// For a list tile, the `GestureDetector` semantics container merges
+/// title+subtitle, so both text leaves carry the joined label.
+///
+/// The gallery's tappable subtitle tile is the chevron-trailing one; the
+/// icon-trailing sibling tile reports own-text labels in Flutter, so the
+/// chevron gates the merge.
 pub(crate) fn merge_carrier_label(entity: Entity, queries: &SnapshotQueries) -> Option<String> {
     let mut current = parent_of(entity, queries);
     for _ in 0..16 {

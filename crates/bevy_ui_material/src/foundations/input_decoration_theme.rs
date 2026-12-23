@@ -257,6 +257,7 @@ pub(super) const fn sanitised_bounds(
     min: Option<f32>,
     max: Option<f32>,
 ) -> (Option<f32>, Option<f32>) {
+    /// Keeps a bound only when it is finite and not negative.
     const fn bound(value: Option<f32>) -> Option<f32> {
         match value {
             Some(value) if value.is_finite() && value >= 0.0 => Some(value),
@@ -337,7 +338,8 @@ impl Md3InputDecorationConstraints {
 /// Complete input-decoration theme (`InputDecorationThemeData`,
 /// `input_decorator.dart:4899-5376`, WP-27-1/MAT-01-Rest).
 ///
-/// Carried by [`Md3Theme::input_decoration_theme`](super::theme::Md3Theme::input_decoration_theme);
+/// Carried by
+/// [`Md3Theme::input_decoration_theme`](super::theme::Md3Theme::input_decoration_theme);
 /// the standalone resource of the same type is read by the text-field
 /// visual sync and wins per field over the theme field there. A
 /// text-style patch's explicit `color` overrides the slot's role token

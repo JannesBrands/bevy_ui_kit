@@ -1,3 +1,7 @@
+//! Physical-model animation: `AnimatedPhysicalModel` tweens elevation, fill
+//! colour, shadow colour and corner radius, mirroring Flutter's widget of the
+//! same name.
+
 use super::curve::EasingCurve;
 use super::helpers::animated_builder_traits;
 use super::helpers::{attach_local_opacity, non_negative_or, sanitize_duration, spawn_children};
@@ -174,6 +178,9 @@ impl AnimatedPhysicalModelState {
         self.set_target(style);
     }
 
+    /// Retargets the timed properties to `style`, re-seeding the shared group
+    /// when any animated target changed and snapping colours whose animation
+    /// is disabled.
     fn apply(&mut self, style: PhysicalModelStyle, duration_secs: f32, curve: EasingCurve) {
         let elevation = non_negative_or(style.elevation, 0.0);
         let border_radius = non_negative_or(style.border_radius, 0.0);

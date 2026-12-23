@@ -1,3 +1,6 @@
+//! Plain `CupertinoPicker` wheel builder, its change events, and the wheel
+//! target/drag components shared by every picker family.
+
 use super::{
     BackgroundColor, Color, Commands, Component, CupertinoBgColor,
     CupertinoChangeReportingBehavior, CupertinoDateColumn, CupertinoDynamicColor,
@@ -27,8 +30,8 @@ pub struct CupertinoPickerChanged {
     pub index: usize,
 }
 
-/// Emitted when a [`crate::components::pickers::CupertinoDatePicker`] column changes the selected date or
-/// time.
+/// Emitted when a [`crate::components::pickers::CupertinoDatePicker`] column
+/// changes the selected date or time.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CupertinoDateTimeChanged {
     /// The date picker whose value changed.
@@ -37,8 +40,8 @@ pub struct CupertinoDateTimeChanged {
     pub timestamp_secs: i64,
 }
 
-/// Emitted when a [`crate::components::pickers::CupertinoTimerPicker`] column changes the countdown
-/// duration.
+/// Emitted when a [`crate::components::pickers::CupertinoTimerPicker`] column
+/// changes the countdown duration.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CupertinoTimerChanged {
     /// The timer picker whose value changed.
@@ -180,15 +183,16 @@ impl CupertinoPicker {
         self
     }
 
-    /// Builds rows from a foundation `VirtualItemBuildFn` delegate
-    /// instead of labels (C28): the closure receives the
-    /// representative item index, commands, and the pool-slot entity
-    /// to parent under, and returns the built subtree root — exactly
-    /// Flutter's `IndexedWidgetBuilder` flattened onto the slot
-    /// pool. `total_count` bounds the wheel (the foundation build
-    /// type is `usize`-indexed, so infinite Flutter delegates map to
-    /// a finite count here). The pool recycles slots by despawning
-    /// the previous subtree and rebuilding for the new index.
+    /// Builds rows from a foundation `VirtualItemBuildFn` delegate instead of
+    /// labels (C28).
+    ///
+    /// The closure receives the representative item index, commands, and the
+    /// pool-slot entity to parent under, and returns the built subtree root —
+    /// exactly Flutter's `IndexedWidgetBuilder` flattened onto the slot pool.
+    /// `total_count` bounds the wheel (the foundation build type is
+    /// `usize`-indexed, so infinite Flutter delegates map to a finite count
+    /// here). The pool recycles slots by despawning the previous subtree and
+    /// rebuilding for the new index.
     #[must_use]
     pub fn item_builder(
         mut self,
@@ -226,13 +230,13 @@ impl CupertinoPicker {
         self
     }
 
-    /// Installs a custom selection-overlay builder hook (F10,
-    /// Flutter `selectionOverlayBuilder`): called once at spawn with
-    /// the wheel root and column context; the returned subtree
-    /// replaces the default bar. Live reconfiguration happens
-    /// through the adapter state (`CupertinoWheelState` paint
-    /// parameters are re-read every frame), not by rebuilding the
-    /// overlay.
+    /// Installs a custom selection-overlay builder hook (F10, Flutter
+    /// `selectionOverlayBuilder`): called once at spawn with the wheel root
+    /// and column context; the returned subtree replaces the default bar.
+    ///
+    /// Live reconfiguration happens through the adapter state
+    /// (`CupertinoWheelState` paint parameters are re-read every frame), not
+    /// by rebuilding the overlay.
     #[must_use]
     pub fn selection_overlay_builder(
         mut self,
@@ -367,16 +371,17 @@ impl CupertinoPicker {
         self
     }
 
-    /// Sizes the picker to its parent (`100%` width and height)
-    /// even when explicit sizes are set. Retained for source
-    /// compatibility: CUP-03 made parent-filling the default
-    /// (Flutter fills the parent constraints,
-    /// `picker.dart:48-49,353`), so this now only overrides an
-    /// explicit [`Self::width`]/[`Self::height`]; `fill_parent(false)`
-    /// keeps the explicit sizes, and unset sizes fill either way.
-    /// The drum height then follows the measured `ComputedNode`
-    /// extent of the laid-out root (C25): a 150 dp parent centres
-    /// the selection at 75 dp.
+    /// Sizes the picker to its parent (`100%` width and height) even when
+    /// explicit sizes are set.
+    ///
+    /// Retained for source compatibility: CUP-03 made parent-filling the
+    /// default (Flutter fills the parent constraints,
+    /// `picker.dart:48-49,353`), so this now only overrides an explicit
+    /// [`Self::width`]/[`Self::height`]; `fill_parent(false)` keeps the
+    /// explicit sizes, and unset sizes fill either way.
+    ///
+    /// The drum height then follows the measured `ComputedNode` extent of the
+    /// laid-out root (C25): a 150 dp parent centres the selection at 75 dp.
     #[must_use]
     pub const fn fill_parent(mut self, fill_parent: bool) -> Self {
         self.fill_parent = fill_parent;
@@ -415,16 +420,16 @@ impl CupertinoPicker {
 
     /// Spawns the wheel under `parent` and returns its root entity.
     ///
-    /// The root is a foundation `ScrollView` (vertical, clipped cross
-    /// axis) carrying `ScrollViewState`/`ScrollPosition`,
-    /// `FixedExtentSnap`, the [`CupertinoWheelState`] paint/selection
-    /// adapter, and [`CupertinoPickerSelectedIndex`]; the visible
-    /// drum is a fixed pool of row entities with a
-    /// [`CupertinoWheelItemText`](super::CupertinoWheelItemText)
-    /// marker, recycled over the labels (or built by the
-    /// `VirtualItemBuildFn` delegate), and the selection overlay is
-    /// an absolutely positioned [`CupertinoBgColor`] node (or the
-    /// custom hook's subtree).
+    /// The root is a foundation `ScrollView` (vertical, clipped cross axis)
+    /// carrying `ScrollViewState`/`ScrollPosition`, `FixedExtentSnap`, the
+    /// [`CupertinoWheelState`] paint/selection adapter, and
+    /// [`CupertinoPickerSelectedIndex`].
+    ///
+    /// The visible drum is a fixed pool of row entities with a
+    /// [`CupertinoWheelItemText`](super::CupertinoWheelItemText) marker,
+    /// recycled over the labels (or built by the `VirtualItemBuildFn`
+    /// delegate). The selection overlay is an absolutely positioned
+    /// [`CupertinoBgColor`] node, or the custom hook's subtree.
     #[must_use]
     pub fn spawn(
         &self,
@@ -584,14 +589,15 @@ impl CupertinoPicker {
     }
 }
 
-/// Builds the accessibility node of a wheel root: an adjustable
-/// spin-button whose numeric value is the selected index (bounded by the
-/// item range; a looping wheel has no maximum — Flutter's loop does not
-/// count as max, C33) and whose textual `value` is the selected row's
-/// screen-reader label (plain label for a bare picker, the column
-/// semantics label for date/timer columns). Enabled wheels advertise
-/// Increment/Decrement (±1, wrapping on looping wheels) where a
-/// neighbour exists.
+/// Builds the accessibility node of a wheel root.
+///
+/// The node is an adjustable spin-button whose numeric value is the selected
+/// index (bounded by the item range; a looping wheel has no maximum —
+/// Flutter's loop does not count as max, C33). Its textual `value` is the
+/// selected row's screen-reader label (plain label for a bare picker, the
+/// column semantics label for date/timer columns). Enabled wheels advertise
+/// Increment/Decrement (±1, wrapping on looping wheels) where a neighbour
+/// exists.
 ///
 /// AccessKit has no increased/decreased-value properties, so Flutter's
 /// neighbour-value announcement channel is approximated by the live

@@ -16,24 +16,29 @@ use super::common::{
     spawn_split_row, spawn_text, spawn_text_weighted, status_pill, update_status, wrap_text,
 };
 
+/// Marks the status pill that mirrors field events.
 #[derive(Component)]
 struct T05Status;
 
+/// Marks the primary magnifier field used by the selection buttons.
 #[derive(Component)]
 struct T05PrimaryField;
 
+/// Which selection shortcut a button performs.
 #[derive(Clone, Copy)]
 enum T05SelectMode {
     Range,
     Collapse,
 }
 
+/// A button that selects or collapses text in `field`.
 #[derive(Component, Clone, Copy)]
 struct T05SelectButton {
     field: Entity,
     mode: T05SelectMode,
 }
 
+/// Observes one field's text events and mirrors them into the status and live labels.
 fn observe_field(
     cx: &mut SampleContext<'_, '_, '_>,
     field: Entity,
@@ -101,6 +106,7 @@ fn observe_field(
     );
 }
 
+/// Applies a selection shortcut to the button's field and focuses it.
 fn on_select_button(
     event: On<CupertinoActivated>,
     buttons: Query<&T05SelectButton>,
@@ -137,6 +143,7 @@ fn on_select_button(
     }
 }
 
+/// Spawns the `CupertinoTextMagnifier` sample page.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,

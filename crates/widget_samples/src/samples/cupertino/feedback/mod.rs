@@ -10,6 +10,7 @@ mod refresh_indicator;
 mod scrollbar;
 mod sliver_refresh_control;
 
+/// Dispatches `route` to the matching feedback sample and returns whether one matched.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "cupertino-cupertinoactivityindicator" => {

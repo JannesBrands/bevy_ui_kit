@@ -1,3 +1,4 @@
+//! List sections modelled on Flutter's `CupertinoListSection`.
 use super::list_tile::CupertinoListTile;
 use super::shared::{
     scaled, section_label_padding, spawn_grouped_section_rows, spawn_section_label_shell,

@@ -1,19 +1,21 @@
 //! Material Design 3 expansion panel lists.
 //!
-//! Extracted from `expansion.rs`: [`Md3ExpansionPanelList`] stacks
+//! Extracted from `expansion.rs`. [`Md3ExpansionPanelList`] stacks
 //! [`Md3ExpansionPanel`]s built from [`Md3ExpansionTile`]s, so the
 //! expand/collapse motion, colours, and accessibility state stay identical
-//! to a standalone tile. Each tile sits inside a
-//! [`Md3ExpansionPanelWrapper`] node that carries Flutter's panel header
-//! metrics on top of the tile: a `48 dp` minimum header height and the
-//! expanded-header padding (`expansion_panel.dart:19-22, 425-433`).
+//! to a standalone tile.
+//!
+//! Each tile sits inside a [`Md3ExpansionPanelWrapper`] node that carries
+//! Flutter's panel header metrics on top of the tile: a `48 dp` minimum
+//! header height and the expanded-header padding
+//! (`expansion_panel.dart:19-22, 425-433`).
 //!
 //! WP-21-4/E2: panels carry arbitrary header/body widgets through
 //! re-runnable builder closures (Flutter's `headerBuilder`/`body`,
-//! `expansion_panel.dart:79-95`), a radio `value` identity
-//! (`ExpansionPanelRadio.value`, `expansion_panel.dart:144-161`), and
-//! per-panel colours (`backgroundColor`/`expandIconColor`/
-//! `dividerColor`, `expansion_panel.dart:84-86,194-196`).
+//! `expansion_panel.dart:79-95`). They also carry a radio `value` identity
+//! (`ExpansionPanelRadio.value`, `expansion_panel.dart:144-161`) and
+//! per-panel colours (`backgroundColor`/`expandIconColor`/`dividerColor`,
+//! `expansion_panel.dart:84-86,194-196`).
 
 use bevy::color::Color;
 use bevy::ecs::component::Component;
@@ -359,8 +361,8 @@ pub struct Md3ExpansionPanelGroup {
 /// the header itself: a `48 dp` minimum height
 /// (`_kPanelHeaderCollapsedHeight`, `expansion_panel.dart:19`) and the
 /// animated expanded-header padding (top/bottom `8 dp` while expanded,
-/// `0` while collapsed, `expansion_panel.dart:20-22, 425-428`), driven
-/// through an [`AnimatedPaddingState`] on the same node.
+/// `0` while collapsed, `expansion_panel.dart:20-22, 425-428`). The
+/// padding is driven through an [`AnimatedPaddingState`] on the same node.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Md3ExpansionPanelWrapper;
 
@@ -390,14 +392,16 @@ pub struct Md3ExpansionPanelIdentity {
 
 /// Builder for a Material Design 3 expansion panel list.
 ///
-/// Flutter's `ExpansionPanelList` stacks panels inside one elevated `Material`
-/// and inserts `16 dp` `MaterialGap`s around expanded panels
-/// (`expansion_panel.dart:185-300, 370-490`). The crate composes the panels
-/// from [`Md3ExpansionTile`]s inside [`Md3ExpansionPanelWrapper`] nodes, so
-/// the expand/collapse motion, colours, and accessibility state stay
-/// identical to a standalone tile while the wrapper adds the panel-only
-/// header metrics: a `48 dp` minimum height and the animated
-/// expanded-header padding (`expansion_panel.dart:19-22, 425-433`).
+/// Flutter's `ExpansionPanelList` stacks panels inside one elevated
+/// `Material` and inserts `16 dp` `MaterialGap`s around expanded panels
+/// (`expansion_panel.dart:185-300, 370-490`).
+///
+/// The crate composes the panels from [`Md3ExpansionTile`]s inside
+/// [`Md3ExpansionPanelWrapper`] nodes, so the expand/collapse motion,
+/// colours, and accessibility state stay identical to a standalone tile.
+/// The wrapper adds the panel-only header metrics: a `48 dp` minimum
+/// height and the animated expanded-header padding
+/// (`expansion_panel.dart:19-22, 425-433`).
 ///
 /// ```ignore
 /// Md3ExpansionPanelList::new()
@@ -489,9 +493,10 @@ impl Md3ExpansionPanelList {
     /// Identity resolution replaces index tracking: panel order can
     /// change without retargeting the open panel. Duplicate values keep
     /// the first match (Flutter asserts uniqueness instead); no match
-    /// collapses every panel. The wish is stored and resolved at spawn
-    /// against the complete panel list, so it may be chained before
-    /// `.panel(...)`. The last of
+    /// collapses every panel.
+    ///
+    /// The wish is stored and resolved at spawn against the complete
+    /// panel list, so it may be chained before `.panel(...)`. The last of
     /// [`Self::initial_open`]/[`Self::initial_open_value`] wins.
     #[must_use]
     pub fn initial_open_value(mut self, value: impl Into<String>) -> Self {
@@ -792,13 +797,14 @@ fn panel_group_ancestor(
 /// Syncs a panel wrapper's animated padding and collapses the sibling
 /// panels of a radio panel list.
 ///
-/// The wrapper padding follows every toggle of its tile — including
-/// collapse, which the radio path below also applies to siblings it
-/// closes programmatically (those never emit their own
-/// [`Md3ExpansionChanged`]) — over the tile's transition duration with
-/// `Curves.fastOutSlowIn`, mirroring Flutter's `AnimatedContainer`
-/// header margin (`expansion_panel.dart:425-428`). The Foundation
-/// padding step applies Reduced Motion snapping.
+/// The wrapper padding follows every toggle of its tile, including
+/// collapse. The radio path below also applies it to siblings it closes
+/// programmatically, which never emit their own [`Md3ExpansionChanged`].
+///
+/// It animates over the tile's transition duration with
+/// `Curves.fastOutSlowIn`, mirroring Flutter's `AnimatedContainer` header
+/// margin (`expansion_panel.dart:425-428`). The Foundation padding step
+/// applies Reduced Motion snapping.
 fn on_md3_expansion_panel_toggled(
     event: On<Md3ExpansionChanged>,
     groups: Query<&Md3ExpansionPanelGroup>,

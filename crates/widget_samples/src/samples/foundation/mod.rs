@@ -18,6 +18,10 @@ pub mod reactive;
 pub mod scroll;
 mod shared;
 
+/// Dispatches a route to the matching foundation sample family.
+///
+/// Families are tried in a fixed order, and each is only present when its
+/// cargo feature is enabled. Returns whether a family handled the route.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     #[cfg(feature = "cat-foundation-layout")]
     if layout::spawn(route, cx) {

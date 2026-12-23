@@ -1,3 +1,6 @@
+//! Pull-to-refresh: `CupertinoSliverRefreshControl` and
+//! `CupertinoRefreshIndicator`.
+
 use super::{
     AlignItems, ChildOf, Commands, Component, CupertinoActivityIndicator,
     CupertinoActivityIndicatorState, CupertinoThemeData, Entity, EntityEvent, FlexDirection,

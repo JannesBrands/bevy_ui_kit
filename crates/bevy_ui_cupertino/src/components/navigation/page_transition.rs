@@ -1,3 +1,5 @@
+//! Page transitions and the swipe-back gesture of Cupertino navigation.
+
 use super::{
     ChildOf, Commands, Component, CupertinoTextDirection, CupertinoThemeData, Entity, On, Query,
     Res, Val,

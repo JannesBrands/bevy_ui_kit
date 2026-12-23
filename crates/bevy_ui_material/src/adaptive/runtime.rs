@@ -10,8 +10,9 @@
 //! (lateral two-pane vs. nested single-pane navigator), a
 //! master/detail focus flag, and the arguments of the currently open
 //! (or initial) detail page, cached so a relayout can rebuild the
-//! detail route with the same arguments. This module mirrors that
-//! state on the scaffold entity:
+//! detail route with the same arguments.
+//!
+//! This module mirrors that state on the scaffold entity:
 //!
 //! * [`Md3CanonicalScaffoldState`] is sync-owned bookkeeping: layout
 //!   mode, tracked focused pane, pane host entities, last visibility,
@@ -27,6 +28,7 @@
 //!   caches a clone in the state, so the arguments survive relayouts
 //!   (compact → lateral → compact) exactly like
 //!   `_cachedDetailArguments` (`about.dart:1358,1366,1372,1416-1422`).
+//!
 //!   Inserting arguments without selecting a detail only refreshes
 //!   the cache — Flutter's `setInitialDetailPage` (`:1371-1374`).
 //!
@@ -35,8 +37,10 @@
 //! (`layout_builder.dart:247`), a relayout keeps each pane (and the
 //! host content mounted under it) alive and only flips
 //! `Display::Flex`/`Display::None` (nested) or lays both panes side
-//! by side (lateral). Panes may be pre-spawned by the host and
-//! adopted through [`Md3CanonicalScaffoldState::with_panes`]; adopted
+//! by side (lateral).
+//!
+//! Panes may be pre-spawned by the host and adopted through
+//! [`Md3CanonicalScaffoldState::with_panes`]; adopted
 //! hosts keep their authored `Node` geometry — the sync only writes
 //! `display` (and, for the feed grid, the column template).
 //!
@@ -45,26 +49,32 @@
 //! detail pane host carries a foundation [`PopScope`] and a blocking
 //! [`BlockSemanticsNode`] (Flutter wraps the detail route in
 //! `PopScope` + `BlockSemantics`, and the master route in
-//! `BlockSemantics` too). A back request
-//! ([`bevy_ui_foundation::request_pop`] on the detail pane, e.g. from
-//! a back affordance whose visibility mirrors
-//! `Md3ListDetailLayout::show_back`) resolves through that guard;
-//! [`on_md3_detail_pop_invoked`] then clears the detail selection
+//! `BlockSemantics` too).
+//!
+//! A back request ([`bevy_ui_foundation::request_pop`] on the
+//! detail pane, e.g. from a back affordance whose visibility
+//! mirrors `Md3ListDetailLayout::show_back`) resolves through that
+//! guard; [`on_md3_detail_pop_invoked`] then clears the detail selection
 //! (Flutter's `focus = _Focus.master` on pop) and the next sync pass
-//! restores the list pane. A host-inserted `PopScope { can_pop:
-//! false }` vetoes the pop and is never overwritten by the sync. In
-//! lateral mode the routes do not exist, so the sync removes the
+//! restores the list pane.
+//!
+//! A host-inserted `PopScope { can_pop: false }` vetoes the pop and
+//! is never overwritten by the sync. In lateral mode the routes do
+//! not exist, so the sync removes the
 //! guard and lifts the semantics block.
 //!
 //! Focus tracking: the tracked pane follows the detail selection
 //! (open → secondary, pop/initial → primary), mirroring `_Focus`
-//! (`about.dart:1352-1356,1369,1410,1421,1460`). When a relayout
-//! hides the pane that currently holds `InputFocus`, focus lands on
+//! (`about.dart:1352-1356,1369,1410,1421,1460`).
+//!
+//! When a relayout hides the pane that currently holds `InputFocus`,
+//! focus lands on
 //! the first tab-order descendant of the tracked visible pane via
 //! the foundation focus navigation (`InputFocus::set` with
 //! [`FocusCause::Navigated`], the same restore ADAPT-10 uses for
-//! bar↔rail swaps); focus outside the scaffold is never stolen. If
-//! the target pane contains no `TabIndex` descendant, focus is left
+//! bar↔rail swaps); focus outside the scaffold is never stolen.
+//!
+//! If the target pane contains no `TabIndex` descendant, focus is left
 //! where it is (the foundation focus-excluded sync drops dangling
 //! focus into hidden subtrees on its own pass).
 //!
@@ -78,6 +88,7 @@
 //! The sync classifies from each scaffold pane's own measured size
 //! or nearest viewport context like the navigation sync does
 //! (WP-19-1/ADAPT-01); it needs no theme resource and runs headless.
+//!
 //! Registered by `Md3CorePlugin` in `UiSystems::PostLayout` directly
 //! after the pane-context/navigation syncs, plus the pop observer;
 //! standalone registration of
@@ -508,15 +519,18 @@ fn pane_node(visible: bool) -> Node {
 }
 
 /// The grid node of a spawned feed host: `columns` flexible tracks
-/// (the `bevy_ui` grid the resolved [`Md3FeedLayout`]
-/// [`super::Md3FeedLayout`] describes) with the resolved spacing as
-/// the column gap.
+/// (the `bevy_ui` grid the resolved [`super::Md3FeedLayout`] describes)
+/// with the resolved spacing as the column gap.
 fn feed_track(columns: usize) -> RepeatedGridTrack {
     // Feed resolves clamp columns to `1..=3`, so the conversion fits.
     let repetition = u16::try_from(columns.max(1)).unwrap_or(1);
     RepeatedGridTrack::flex(repetition, 1.0)
 }
 
+/// Builds the grid `Node` for a spawned feed host.
+///
+/// Uses `Display::Grid` at full width, with `columns` flexible tracks
+/// from `feed_track` and `spacing_dp` as the column gap.
 fn feed_node(columns: usize, spacing_dp: f32) -> Node {
     Node {
         display: Display::Grid,
@@ -560,9 +574,11 @@ fn spawn_pane_host(
 /// Applies the nested-detail `PopScope`/`BlockSemantics` wiring of
 /// `_detailPageRoute` (`about.dart:1456-1469`) to an existing detail
 /// host: present (and blocking) exactly while the detail is the top
-/// nested route. A host-set `PopScope { can_pop: false }` veto is
-/// preserved while nested — the sync only inserts a missing guard and
-/// removes it when the route no longer exists (lateral mode).
+/// nested route.
+///
+/// A host-set `PopScope { can_pop: false }` veto is preserved while
+/// nested — the sync only inserts a missing guard and removes it when
+/// the route no longer exists (lateral mode).
 #[allow(
     clippy::too_many_arguments,
     reason = "one sync pass over one planned pane needs its role facts and the three wiring queries"
@@ -665,16 +681,20 @@ fn land_focus_on_visible_pane(
 ///
 /// Registered by `Md3CorePlugin` in `UiSystems::PostLayout` after
 /// [`sync_adaptive_pane_contexts_system`](super::sync_adaptive_pane_contexts_system)
-/// and the navigation sync (ADAPT-10 scheduling). Every entity
-/// carrying exactly one of [`ListDetailScaffold`],
+/// and the navigation sync (ADAPT-10 scheduling).
+///
+/// Every entity carrying exactly one of [`ListDetailScaffold`],
 /// [`SupportingPaneScaffold`], or [`FeedScaffold`] is a canonical
 /// scaffold (an entity carrying several resolves as list/detail
-/// first — hosts attach one). The pattern resolves from the
-/// scaffold entity's own measured size when it has one, else the
-/// nearest component context, else the viewport resource; scaffolds
-/// with none of those are skipped silently (headless hosts may apply
-/// the pure resolves manually). Writes are equality-guarded:
-/// unchanged layouts touch no `Node`, state, or guard components.
+/// first — hosts attach one).
+///
+/// The pattern resolves from the scaffold entity's own measured size
+/// when it has one, else the nearest component context, else the
+/// viewport resource; scaffolds with none of those are skipped
+/// silently (headless hosts may apply the pure resolves manually).
+///
+/// Writes are equality-guarded: unchanged layouts touch no `Node`,
+/// state, or guard components.
 #[allow(
     clippy::too_many_arguments,
     reason = "system functions take their ECS params as separate arguments; the count mirrors the navigation sync"
@@ -721,6 +741,16 @@ pub fn sync_canonical_scaffolds_system(
     );
 }
 
+/// Builds the sync plan for every canonical scaffold.
+///
+/// This read-only pass discovers pane hosts from `Md3CanonicalPane`
+/// markers, resolves each scaffold's layout and context, and prefers
+/// recorded or adopted hosts over discovered ones when they still
+/// exist as `Node`s.
+///
+/// Each plan also carries the resolved visibility, the detail
+/// arguments to cache, and whether the secondary pane already has a
+/// `PopScope`.
 #[allow(
     clippy::too_many_arguments,
     reason = "the read-only planning pass borrows the same ECS params the system owns"
@@ -808,6 +838,16 @@ fn plan_canonical_scaffolds(
     plans
 }
 
+/// Applies the planned canonical scaffold layouts.
+///
+/// For each managed pane role, this marks or spawns the host, toggles
+/// its `Display` (or rewrites the feed grid tracks and gap), wires
+/// the nested detail `PopScope` and semantics block, and lands focus
+/// on the visible pane.
+///
+/// It then inserts the new `Md3CanonicalScaffoldState` when it
+/// differs from the previous state. `Node` and state writes are
+/// equality-guarded, so unchanged layouts stay untouched.
 #[allow(
     clippy::too_many_arguments,
     reason = "the applying pass mutates the node/blocker queries the system owns"
@@ -903,8 +943,8 @@ fn apply_canonical_plans(
 
 /// Completes a detail pop (`PopScope` back).
 ///
-/// A [`PopInvoked`]{`did_pop`} on a canonical detail pane clears the
-/// owner's detail selection and tracked focus (Flutter:
+/// A `PopInvoked` with `did_pop` set on a canonical detail pane
+/// clears the owner's detail selection and tracked focus (Flutter:
 /// `focus = _Focus.master`, `about.dart:1458-1462`). The cached
 /// detail arguments intentionally survive — Flutter keeps
 /// `_cachedDetailArguments` for the next lateral rebuild

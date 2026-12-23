@@ -2,11 +2,12 @@
 //! WP-8/T26), split out of `text_field.rs` for the file-size limit.
 //!
 //! These methods store the Flutter `EditableText` insert hints on
-//! the builder state (see [`super::text_state::Md3TextFieldState`]): smart dashes and
-//! quotes default on (forced off while obscured at insert time),
-//! autocorrect and suggestions are stored host-IME hints (Bevy
-//! exposes no such toggles), and capitalization transforms inserted
-//! fragments on the headless insert path.
+//! the builder state (see [`super::text_state::Md3TextFieldState`]).
+//!
+//! Smart dashes and quotes default on (forced off while obscured at
+//! insert time), autocorrect and suggestions are stored host-IME
+//! hints (Bevy exposes no such toggles), and capitalization
+//! transforms inserted fragments on the headless insert path.
 
 use super::text_field::Md3TextField;
 
@@ -39,8 +40,10 @@ impl Md3TextField {
     }
 
     /// Stores the host-IME autocorrect hint (WP-8/T26, Flutter
-    /// `autocorrect`; default `true`). Bevy exposes no autocorrect
-    /// toggle, so this is a stored hint read through
+    /// `autocorrect`; default `true`).
+    ///
+    /// Bevy exposes no autocorrect toggle, so this is a stored hint,
+    /// read through
     /// [`super::text_state::Md3TextFieldState::autocorrect_enabled`].
     #[must_use]
     pub const fn autocorrect(mut self, autocorrect: bool) -> Self {

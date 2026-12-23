@@ -16,9 +16,11 @@ pub const HOVER_ELEVATION_TRANSITION_SECS: f32 = 0.2;
 /// `Material` wraps every elevation change in `AnimatedPhysicalModel` /
 /// `_MaterialInterior` with `curve: Curves.fastOutSlowIn` and
 /// `duration: kThemeChangeDuration`, i.e. the cubic
-/// `cubic-bezier(0.4, 0.0, 0.2, 1.0)`. The M3 easing tokens do not include this
-/// Flutter curve, so [`Md3ElevationTransition`] samples it directly (single
-/// source: [`FAST_OUT_SLOW_IN`](crate::foundations::motion::FAST_OUT_SLOW_IN)).
+/// `cubic-bezier(0.4, 0.0, 0.2, 1.0)`.
+///
+/// The M3 easing tokens do not include this Flutter curve, so
+/// [`Md3ElevationTransition`] samples it directly (single source:
+/// [`FAST_OUT_SLOW_IN`](crate::foundations::motion::FAST_OUT_SLOW_IN)).
 pub const HOVER_ELEVATION_EASING: [f32; 4] = crate::foundations::motion::FAST_OUT_SLOW_IN;
 
 /// Smooths a hover-driven `ThemeElevation` change over

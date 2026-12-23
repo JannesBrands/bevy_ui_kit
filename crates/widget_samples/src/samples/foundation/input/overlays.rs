@@ -14,6 +14,7 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Demonstrates `OverlayPortal`: an anchored menu that closes on selection, scrim click or Escape.
 pub(super) fn sample_overlayportal(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -96,6 +97,7 @@ pub(super) fn sample_overlayportal(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Summarizes how many entries are mounted and which of `a` or `b` is on top.
 fn host_summary(host: &OverlayHost, a: Entity, b: Entity) -> String {
     let top = match host.top_entry() {
         Some(entity) if entity == a => "A",
@@ -106,6 +108,8 @@ fn host_summary(host: &OverlayHost, a: Entity, b: Entity) -> String {
     format!("Entries mounted: {} · top: {top}", host.entries().len())
 }
 
+/// Demonstrates `OverlayHost` and `OverlayEntry`, including opaque occlusion and bringing one
+/// entry to the front.
 pub(super) fn sample_overlayhost(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -299,6 +303,7 @@ pub(super) fn sample_overlayhost(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Writes the same message into the page and dialog status labels.
 fn update_pop_status(
     texts: &mut Query<&mut Text>,
     page_status: Entity,
@@ -309,6 +314,7 @@ fn update_pop_status(
     set_text(texts, dialog_status, message);
 }
 
+/// Demonstrates `PopScope`: a guarded modal that vetoes Escape and scrim dismissal until unlocked.
 pub(super) fn sample_popscope(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -416,6 +422,8 @@ pub(super) fn sample_popscope(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `LeaderLink` and `FollowerLink`: a draggable leader whose follower tracks its
+/// anchor.
 pub(super) fn sample_leaderlink(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

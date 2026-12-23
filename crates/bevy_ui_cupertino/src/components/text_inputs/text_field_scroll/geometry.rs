@@ -155,15 +155,17 @@ pub(super) fn caret_glyph_position(
 ///
 /// Single-layout approximation over the value's `TextLayoutInfo`
 /// glyphs in layout order (the same glyph model the pointer mapping
-/// in `super::super::text_field_pointer` uses): the grapheme maps
-/// proportionally to a glyph ordinal (by `total_display`, the
-/// committed value plus IME preedit), and the boundary is the
-/// midpoint between neighbouring glyph positions — positions carry
-/// no advance widths to do better. Endpoints sit half a step before
-/// the first / after the last glyph on their line; a boundary at a
-/// line wrap sits half a step before the next line's first glyph.
-/// Affinity is not modelled (a selection end at a wrap boundary
-/// resolves downstream like the caret does).
+/// in `super::super::text_field_pointer` uses).
+///
+/// The grapheme maps proportionally to a glyph ordinal (by
+/// `total_display`, the committed value plus IME preedit), and the
+/// boundary is the midpoint between neighbouring glyph positions —
+/// positions carry no advance widths to do better.
+///
+/// Endpoints sit half a step before the first / after the last glyph
+/// on their line; a boundary at a line wrap sits half a step before
+/// the next line's first glyph. Affinity is not modelled (a selection
+/// end at a wrap boundary resolves downstream like the caret does).
 #[must_use]
 pub(super) fn glyph_boundary_position(
     grapheme: usize,

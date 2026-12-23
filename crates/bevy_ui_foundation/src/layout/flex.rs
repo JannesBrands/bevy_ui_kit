@@ -17,10 +17,12 @@ use bevy::ui::{AlignContent, AlignItems, FlexDirection, JustifyContent, Overflow
 ///
 /// Direction-sensitive widgets resolve this value at spawn: an explicit
 /// `text_direction(...)` wins, then the ambient
-/// [`Directionality`](super::Directionality) of the enclosing spawn subtree
-/// (`widgets/basic.dart:177`), then [`Self::Ltr`] as the documented
-/// fallback — no assert, so standalone spawns stay legal. At runtime the
-/// nearest [`UiDirectionality`](crate::display::UiDirectionality) ancestor
+/// [`Directionality`](super::Directionality) of the enclosing spawn
+/// subtree (`widgets/basic.dart:177`), then [`Self::Ltr`] as the
+/// documented fallback — no assert, so standalone spawns stay legal.
+///
+/// At runtime the nearest
+/// [`UiDirectionality`](crate::display::UiDirectionality) ancestor
 /// overrides the spawn-time direction on the next post-layout sync
 /// ([`sync_layout_direction_system`](super::sync_layout_direction_system));
 /// an explicit `text_direction(...)` still wins over both.
@@ -137,26 +139,34 @@ impl CrossAxisAlignment {
 
 /// Main-axis sizing policy, mirroring Flutter's `MainAxisSize`.
 ///
-/// [`Self::Max`] is Flutter's default and is expressed as a `100%` extent on
-/// the main axis; [`Self::Min`] shrink-wraps the children. Flutter's `Max` only
-/// fills a *bounded* main axis and shrink-wraps an unbounded one, which Bevy
-/// cannot detect while building the widget: [`Column`] therefore starts with
-/// `MainAxisSize::Min`-like `auto` height and [`Row`] with a `100%` width, and
-/// both record the policy in a [`FlexContainerNode`] marker so
-/// `sync_flex_runtime_system` can raise the `auto` main axis to a definite
-/// parent's content extent in pixels (measured in `PostLayout`, WP-13;
-/// the write settles in the next layout pass) while keeping the
-/// shrink-wrap under `auto` parents. WP-4/C04: a spawn-time `100%` main
-/// extent on a `Max` container is *runtime-owned* (recorded in the
-/// marker's `runtime_owns_main_extent`): the runtime releases it back to
-/// `auto` when the axis is known to be unbounded (a scrolling ancestor,
-/// or a flex parent handing this container an unbounded main axis as a
-/// non-flex child), so `main_axis_size(Max)` inside a scroll view
-/// shrink-wraps like Flutter instead of resolving `100%` against the
-/// scroll ancestor's final size. A user `w_full()`/`h_full()` on a `Max`
-/// container is indistinguishable from that spawn value and is treated
-/// as runtime-owned the same way (documented ambiguity); an explicit
-/// pixel main size is never released.
+/// [`Self::Max`] is Flutter's default and is expressed as a `100%`
+/// extent on the main axis; [`Self::Min`] shrink-wraps the children.
+///
+/// Flutter's `Max` only fills a *bounded* main axis and shrink-wraps an
+/// unbounded one, which Bevy cannot detect while building the widget.
+/// [`Column`] therefore starts with `MainAxisSize::Min`-like `auto`
+/// height and [`Row`] with a `100%` width.
+///
+/// Both record the policy in a [`FlexContainerNode`] marker so
+/// `sync_flex_runtime_system` can raise the `auto` main axis to a
+/// definite parent's content extent in pixels (measured in
+/// `PostLayout`, WP-13; the write settles in the next layout pass)
+/// while keeping the shrink-wrap under `auto` parents.
+///
+/// WP-4/C04: a spawn-time `100%` main extent on a `Max` container is
+/// *runtime-owned* (recorded in the marker's
+/// `runtime_owns_main_extent`).
+///
+/// The runtime releases it back to `auto` when the axis is known to be
+/// unbounded (a scrolling ancestor, or a flex parent handing this
+/// container an unbounded main axis as a non-flex child), so
+/// `main_axis_size(Max)` inside a scroll view shrink-wraps like Flutter
+/// instead of resolving `100%` against the scroll ancestor's final size.
+///
+/// A user `w_full()`/`h_full()` on a `Max` container is
+/// indistinguishable from that spawn value and is treated as
+/// runtime-owned the same way (documented ambiguity); an explicit pixel
+/// main size is never released.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum MainAxisSize {
@@ -204,20 +214,24 @@ pub enum VerticalDirection {
     Up,
 }
 
-/// Which baseline a horizontal flex container aligns baseline children to,
-/// mirroring Flutter's `TextBaseline` (`painting/text_painter.dart`).
+/// Which baseline a horizontal flex container aligns baseline children
+/// to, mirroring Flutter's `TextBaseline`
+/// (`painting/text_painter.dart`).
 ///
-/// Flutter's `Flex` asserts that `crossAxisAlignment: CrossAxisAlignment.baseline`
-/// is always paired with an explicit `textBaseline`
-/// (`widgets/basic.dart` › `Flex`, `rendering/flex.dart` › `textBaseline`
-/// setter). Bevy 0.20's `AlignItems::Baseline` aligns on the alphabetic
-/// baseline only and exposes no ideographic selection, so the value is
-/// carried as spawn-time discipline (see [`Row::text_baseline`]) while the
-/// engine mapping stays [`AlignItems::Baseline`] for both variants. Using
-/// [`Self::Ideographic`] with baseline alignment asserts in debug builds
-/// (WP-4/C21): the ideographic offset is a documented platform boundary
-/// until a text-metrics pass exists (WP-13 spike), never a silent
-/// alphabetic mapping in debug; release builds fall back to the
+/// Flutter's `Flex` asserts that
+/// `crossAxisAlignment: CrossAxisAlignment.baseline` is always paired
+/// with an explicit `textBaseline` (`widgets/basic.dart` › `Flex`,
+/// `rendering/flex.dart` › `textBaseline` setter).
+///
+/// Bevy 0.20's `AlignItems::Baseline` aligns on the alphabetic baseline
+/// only and exposes no ideographic selection, so the value is carried
+/// as spawn-time discipline (see [`Row::text_baseline`]) while the
+/// engine mapping stays [`AlignItems::Baseline`] for both variants.
+///
+/// Using [`Self::Ideographic`] with baseline alignment asserts in debug
+/// builds (WP-4/C21): the ideographic offset is a documented platform
+/// boundary until a text-metrics pass exists (WP-13 spike), never a
+/// silent alphabetic mapping in debug; release builds fall back to the
 /// alphabetic alignment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
@@ -268,15 +282,19 @@ impl OverflowBarAlignment {
 }
 
 /// Applies Flutter's baseline discipline to a flex style at spawn
-/// (`rendering/flex.dart` › `_isBaselineAligned`, `:816`): baseline alignment
-/// is only meaningful on a horizontal main axis, where it additionally
-/// requires an explicit [`TextBaseline`]. A vertical container's baseline
-/// alignment therefore maps to flex-start (Flutter aligns a vertical flex's
-/// baseline children like `start`), and a horizontal container spawned with
-/// [`AlignItems::Baseline`] but no `text_baseline` asserts in debug builds,
-/// mirroring Flutter's `textBaseline` assertion. The selected baseline kind
-/// itself has no engine mapping in Bevy 0.20 (alphabetic only), so it is
-/// validated here and otherwise left to `AlignItems::Baseline`.
+/// (`rendering/flex.dart` › `_isBaselineAligned`, `:816`).
+///
+/// Baseline alignment is only meaningful on a horizontal main axis,
+/// where it additionally requires an explicit [`TextBaseline`]. A
+/// vertical container's baseline alignment therefore maps to flex-start
+/// (Flutter aligns a vertical flex's baseline children like `start`),
+/// and a horizontal container spawned with [`AlignItems::Baseline`] but
+/// no `text_baseline` asserts in debug builds, mirroring Flutter's
+/// `textBaseline` assertion.
+///
+/// The selected baseline kind itself has no engine mapping in Bevy 0.20
+/// (alphabetic only), so it is validated here and otherwise left to
+/// `AlignItems::Baseline`.
 fn resolve_flex_baseline(style: &mut UiStyle, text_baseline: Option<TextBaseline>) {
     if style.align_items != AlignItems::Baseline {
         return;
@@ -306,15 +324,19 @@ fn resolve_flex_baseline(style: &mut UiStyle, text_baseline: Option<TextBaseline
     }
 }
 
-/// Whether the runtime system owns this container's spawn-time main-axis
-/// extent (WP-4/C04): a [`MainAxisSize::Max`] container whose main extent
-/// at spawn is `auto` (the [`Column`] default) or `100%` (the [`Row`]
-/// default and explicit `main_axis_size(Max)`). Only an owned extent may
-/// be filled in pixels under a definite parent and released from `100%`
+/// Whether the runtime system owns this container's spawn-time
+/// main-axis extent (WP-4/C04).
+///
+/// A [`MainAxisSize::Max`] container whose main extent at spawn is
+/// `auto` (the [`Column`] default) or `100%` (the [`Row`] default and
+/// explicit `main_axis_size(Max)`) is owned. Only an owned extent may be
+/// filled in pixels under a definite parent and released from `100%`
 /// back to `auto` under a known-unbounded axis; an explicit pixel extent
-/// (or a `Min` container) is never owned. A `w_full()`/`h_full()` applied
-/// to a `Max` container lands on the same `100%` spawn value and is
-/// therefore treated as owned too (see [`MainAxisSize`]).
+/// (or a `Min` container) is never owned.
+///
+/// A `w_full()`/`h_full()` applied to a `Max` container lands on the
+/// same `100%` spawn value and is therefore treated as owned too (see
+/// [`MainAxisSize`]).
 fn runtime_owns_main_extent(style: &UiStyle, main_axis_size: MainAxisSize) -> bool {
     if main_axis_size != MainAxisSize::Max {
         return false;
@@ -390,9 +412,11 @@ impl Row {
     /// Resolves start/end alignment against `text_direction`, mirroring
     /// Flutter's `Flex.textDirection`: right-to-left spawns the node with
     /// `InlineDirection::Rtl` (Taffy flips flex-start/-end itself) instead
-    /// of reversing the flex direction. An explicit direction always wins
-    /// over an ambient [`Directionality`](super::Directionality); without
-    /// either call the spawn resolves the ambient direction, then LTR.
+    /// of reversing the flex direction.
+    ///
+    /// An explicit direction always wins over an ambient
+    /// [`Directionality`](super::Directionality); without either call the
+    /// spawn resolves the ambient direction, then LTR.
     #[must_use]
     pub const fn text_direction(mut self, direction: TextDirection) -> Self {
         self.text_direction = Some(direction);
@@ -414,9 +438,11 @@ impl Row {
     /// Required (asserted in debug builds at spawn) when
     /// [`Self::cross_axis_alignment`] is [`CrossAxisAlignment::Baseline`],
     /// exactly like Flutter's assertion that a baseline cross alignment
-    /// carries a `textBaseline`. Bevy 0.20 aligns on the alphabetic baseline
-    /// only: [`TextBaseline::Alphabetic`] maps to `AlignItems::Baseline`,
-    /// and [`TextBaseline::Ideographic`] asserts in debug builds at spawn
+    /// carries a `textBaseline`.
+    ///
+    /// Bevy 0.20 aligns on the alphabetic baseline only:
+    /// [`TextBaseline::Alphabetic`] maps to `AlignItems::Baseline`, and
+    /// [`TextBaseline::Ideographic`] asserts in debug builds at spawn
     /// (WP-4/C21 documented boundary, alphabetic fallback in release).
     #[must_use]
     pub const fn text_baseline(mut self, baseline: TextBaseline) -> Self {
@@ -518,14 +544,17 @@ impl IntoUiElement for Row {
 ///
 /// The spawn height stays `auto` (Flutter's `MainAxisSize.max` under an
 /// unbounded height, e.g. inside a scroll view or a `Wrap` run), but the
-/// default marker policy is [`MainAxisSize::Max`]: with
-/// [`UiFoundationPlugin`](crate::UiFoundationPlugin) registered,
+/// default marker policy is [`MainAxisSize::Max`].
+///
+/// With [`UiFoundationPlugin`](crate::UiFoundationPlugin) registered,
 /// `sync_flex_runtime_system` raises the height to a definite parent's
 /// content height -- so a default column spreads its children over a
 /// bounded parent, while an `auto` parent (a scrolling page, a card, a
 /// `Wrap` run) keeps the shrink-wrap that a static `100%` height would
-/// break. [`Self::main_axis_size`] with [`MainAxisSize::Min`] is the
-/// explicit opt-out that keeps the column at content height everywhere.
+/// break.
+///
+/// [`Self::main_axis_size`] with [`MainAxisSize::Min`] is the explicit
+/// opt-out that keeps the column at content height everywhere.
 pub struct Column {
     style: UiStyle,
     text_direction: Option<TextDirection>,
@@ -550,9 +579,11 @@ impl Column {
     /// Resolves start/end alignment against `text_direction`, mirroring
     /// Flutter's `Flex.textDirection`: right-to-left spawns the node with
     /// `InlineDirection::Rtl` (Taffy flips flex-start/-end itself) instead
-    /// of reversing the flex direction. An explicit direction always wins
-    /// over an ambient [`Directionality`](super::Directionality); without
-    /// either call the spawn resolves the ambient direction, then LTR.
+    /// of reversing the flex direction.
+    ///
+    /// An explicit direction always wins over an ambient
+    /// [`Directionality`](super::Directionality); without either call the
+    /// spawn resolves the ambient direction, then LTR.
     #[must_use]
     pub const fn text_direction(mut self, direction: TextDirection) -> Self {
         self.text_direction = Some(direction);
@@ -743,9 +774,11 @@ impl Flex {
     /// Resolves start/end alignment against `text_direction`, mirroring
     /// Flutter's `Flex.textDirection`: right-to-left spawns the node with
     /// `InlineDirection::Rtl` (Taffy flips flex-start/-end itself) instead
-    /// of reversing the flex direction. An explicit direction always wins
-    /// over an ambient [`Directionality`](super::Directionality); without
-    /// either call the spawn resolves the ambient direction, then LTR.
+    /// of reversing the flex direction.
+    ///
+    /// An explicit direction always wins over an ambient
+    /// [`Directionality`](super::Directionality); without either call the
+    /// spawn resolves the ambient direction, then LTR.
     #[must_use]
     pub const fn text_direction(mut self, direction: TextDirection) -> Self {
         self.text_direction = Some(direction);
@@ -774,13 +807,17 @@ impl Flex {
     }
 
     /// Sets the gap between adjacent children in logical pixels, mirroring
-    /// Flutter's `Flex.spacing` (`widgets/basic.dart:5383`): the gap applies
-    /// only between children *in the main axis* (`rendering/flex.dart:633`),
-    /// so a horizontal flex writes `column_gap` and a vertical one
-    /// `row_gap` (WP-4/C28) — the cross-axis gap is left untouched and a
-    /// later `Styled` wrap cannot turn this into run spacing. The
-    /// direction is read at builder call time; changing direction through
-    /// `Styled` afterwards keeps this spawn-time choice, like `Wrap`.
+    /// Flutter's `Flex.spacing` (`widgets/basic.dart:5383`).
+    ///
+    /// The gap applies only between children *in the main axis*
+    /// (`rendering/flex.dart:633`), so a horizontal flex writes
+    /// `column_gap` and a vertical one `row_gap` (WP-4/C28) — the
+    /// cross-axis gap is left untouched and a later `Styled` wrap cannot
+    /// turn this into run spacing.
+    ///
+    /// The direction is read at builder call time; changing direction
+    /// through `Styled` afterwards keeps this spawn-time choice, like
+    /// `Wrap`.
     #[must_use]
     pub const fn spacing(mut self, px: f32) -> Self {
         let px = Val::Px(non_negative_or(px, 0.0));
@@ -860,24 +897,29 @@ impl IntoUiElement for Flex {
 /// Child container that grows to fill the main axis, equivalent to Flutter's `Expanded`.
 ///
 /// Flutter's tight allocation forces the child to fill its share of the
-/// flex main axis (`rendering/flex.dart` › `_constraintsForFlexChild` hands
-/// tight constraints to a `FlexFit.tight` child, and `enforce` clamps an
-/// explicit child size into that tight allocation). The wrapper carries a
-/// [`FlexChildKind::Expanded`] marker and `sync_flex_runtime_system` fills
-/// the child root to `100%` on the *main* axis only (the cross axis is
-/// left alone), replacing the earlier static both-axes fill; when the
-/// flex parent's axis is known this also overrides an explicit main-axis
-/// child size (WP-4, re-audit C04 tight fit). Without a flex parent the
-/// runtime system falls back to filling both `auto` axes and explicit
-/// sizes still win there.
+/// flex main axis (`rendering/flex.dart` › `_constraintsForFlexChild`
+/// hands tight constraints to a `FlexFit.tight` child, and `enforce`
+/// clamps an explicit child size into that tight allocation).
 ///
-/// A factor of `0.0` (or a non-finite factor, clamped to `0.0`) makes the
-/// child *inflexible* instead of collapsing it (WP-4/C27, Flutter
-/// `Flexible.flex`: "If zero, the child is inflexible and determines its
-/// own size", `widgets/basic.dart:6000`): the wrapper spawns as an
-/// ordinary container with no [`FlexChildKind`] marker and
-/// `flex_basis: auto`, decided from the final `flex_grow` at spawn so a
-/// later [`Self::flex`] or `Styled::flex_grow` override is honoured.
+/// The wrapper carries a [`FlexChildKind::Expanded`] marker and
+/// `sync_flex_runtime_system` fills the child root to `100%` on the
+/// *main* axis only (the cross axis is left alone), replacing the
+/// earlier static both-axes fill. When the flex parent's axis is known
+/// this also overrides an explicit main-axis child size (WP-4, re-audit
+/// C04 tight fit).
+///
+/// Without a flex parent the runtime system falls back to filling both
+/// `auto` axes and explicit sizes still win there.
+///
+/// A factor of `0.0` (or a non-finite factor, clamped to `0.0`) makes
+/// the child *inflexible* instead of collapsing it (WP-4/C27, Flutter
+/// `Flexible.flex`: "If zero, the child is inflexible and determines
+/// its own size", `widgets/basic.dart:6000`).
+///
+/// The wrapper then spawns as an ordinary container with no
+/// [`FlexChildKind`] marker and `flex_basis: auto`, decided from the
+/// final `flex_grow` at spawn so a later [`Self::flex`] or
+/// `Styled::flex_grow` override is honoured.
 pub struct Expanded {
     style: UiStyle,
     children: Vec<AnyUiElement>,
@@ -981,15 +1023,17 @@ impl IntoUiElement for Expanded {
 /// loose fit and the tight fit used by [`Expanded`].
 ///
 /// The wrapper carries a [`FlexChildKind`] marker for its fit and
-/// `sync_flex_runtime_system` applies it directionally: a loose fit caps
+/// `sync_flex_runtime_system` applies it directionally. A loose fit caps
 /// the child's still-`auto` main-axis maximum at `100%` of this wrapper
 /// ("can be at most as large as the available space",
 /// `widgets/basic.dart` › `Flexible`) and shrink-wraps a wrapper that
 /// grew past its child back onto the child's extent, while a tight fit
-/// fills the main axis like [`Expanded`]. Without a flex parent the
-/// runtime fallback caps/fills both axes. Explicit child sizes and maxima
-/// always win there; on a known flex main axis a tight fit overrides an
-/// explicit main-axis child size (Flutter tight `enforce`).
+/// fills the main axis like [`Expanded`].
+///
+/// Without a flex parent the runtime fallback caps/fills both axes.
+/// Explicit child sizes and maxima always win there; on a known flex main
+/// axis a tight fit overrides an explicit main-axis child size (Flutter
+/// tight `enforce`).
 ///
 /// A factor of `0.0` (or a clamped non-finite factor) makes the child
 /// inflexible regardless of fit (WP-4/C27, `widgets/basic.dart:6000`):

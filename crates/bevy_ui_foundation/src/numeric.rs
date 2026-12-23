@@ -232,9 +232,11 @@ pub fn percent_translation(x: f32, y: f32) -> UiTransform {
 /// two helpers at this spot split by *different* units despite
 /// similar names — this function counts Unicode scalar values
 /// (`char`s), while [`truncate_chars`] counts extended grapheme
-/// clusters. Pair them deliberately: `char_to_byte_index(text, n)`
-/// for the byte offset of scalar `n`, `truncate_chars(text, n)` for
-/// the prefix of `n` clusters.
+/// clusters.
+///
+/// Pair them deliberately: `char_to_byte_index(text, n)` for the byte
+/// offset of scalar `n`, `truncate_chars(text, n)` for the prefix of
+/// `n` clusters.
 #[must_use]
 pub fn char_to_byte_index(text: &str, char_index: usize) -> usize {
     text.char_indices()
@@ -421,16 +423,19 @@ pub const fn isize_to_usize(value: isize) -> usize {
 /// This is the shared core behind both the scroll ballistic spring
 /// (`ScrollSpringSimulation`) and the frame-stepped `SpringScalar`: a
 /// frame-rate-independent port of Flutter's `_SpringSolution` dispatch
-/// (`physics/spring_simulation.dart:284-396`), covering the overdamped,
-/// underdamped, and critically damped cases as selected by the sign of
-/// `damping * damping - 4 * mass * stiffness`.
+/// (`physics/spring_simulation.dart:284-396`).
+///
+/// It covers the overdamped, underdamped, and critically damped cases as
+/// selected by the sign of `damping * damping - 4 * mass * stiffness`.
 ///
 /// `distance` is the initial displacement from the rest position
 /// (`start - end`) and `velocity` the initial velocity; the returned pair
 /// is `(displacement_from_rest, velocity)` at `time_secs`, in the same
 /// units. The caller adds the displacement to the rest position to get the
-/// position. Non-finite `time_secs` evaluates at `0.0` and negative times
-/// clamp to `0.0`, so the pair at `t = 0` is always `(distance, velocity)`.
+/// position.
+///
+/// Non-finite `time_secs` evaluates at `0.0` and negative times clamp to
+/// `0.0`, so the pair at `t = 0` is always `(distance, velocity)`.
 ///
 /// Hardening: a non-finite damping, a non-finite or negative stiffness, or
 /// a non-finite/non-positive mass returns the initial pair unchanged
@@ -514,12 +519,13 @@ pub fn spring_solution(
 /// `0.6`/`0.4` blend the Cupertino drag sites used inline
 /// (`v = sample * 0.6 + v * 0.4`, written with [`f32::mul_add`]), so a
 /// single twitchy frame cannot dominate the estimate while a sustained
-/// drag converges in a few samples. The smoother is deliberately
-/// pure: it neither clamps nor time-normalizes its input. Callers
-/// compute the sample (typically `delta / dt` after their own
-/// finite/positive-`dt` guards) and clamp it to their velocity cap
-/// before recording, exactly as the picker site clamped its sample
-/// to `WHEEL_MAX_VELOCITY_PX_PER_SEC` inline.
+/// drag converges in a few samples.
+///
+/// The smoother is deliberately pure: it neither clamps nor
+/// time-normalizes its input. Callers compute the sample (typically
+/// `delta / dt` after their own finite/positive-`dt` guards) and clamp it
+/// to their velocity cap before recording, exactly as the picker site
+/// clamped its sample to `WHEEL_MAX_VELOCITY_PX_PER_SEC` inline.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct VelocitySmoother {
     /// Current smoothed velocity, in whatever units the caller feeds

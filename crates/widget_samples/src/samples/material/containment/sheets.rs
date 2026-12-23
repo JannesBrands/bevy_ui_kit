@@ -16,6 +16,7 @@ use bevy_ui_material::core::events::{Activate, DismissReason, Md3Dismissed};
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// Observes a `sheet` to report open, dismiss, and drag-end events in `status` under `label`.
 fn observe_sheet_events(
     cx: &mut SampleContext<'_, '_, '_>,
     sheet: Entity,
@@ -57,6 +58,7 @@ fn observe_sheet_events(
     );
 }
 
+/// Adds Dismiss and Reopen buttons that drive `sheet` and report into `status`.
 fn bind_sheet_controls(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -81,6 +83,7 @@ fn bind_sheet_controls(
     );
 }
 
+/// Spawns a themed body text entity showing `text` and returns it.
 fn sheet_content(cx: &mut SampleContext<'_, '_, '_>, text: &str) -> Entity {
     let theme = cx.md3_theme;
     let scheme = theme.color_scheme();

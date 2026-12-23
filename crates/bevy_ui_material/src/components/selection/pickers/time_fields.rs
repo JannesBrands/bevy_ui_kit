@@ -40,13 +40,17 @@ use bevy::ui_widgets::Button as UiWidgetButton;
 /// The box carries a real [`Md3TextFieldState`] (two-grapheme limit,
 /// digits-only formatter) whose value mirrors into a native `TextInput`
 /// buffer, so digits can be typed headlessly and through the native
-/// pipeline alike. `Enter` (submit) commits the digits through
-/// `on_time_input_submitted`: a valid value updates the picker state, an
-/// invalid one latches the field's error state (see [`Md3TimeInputField`])
-/// without touching the picker. Clicking the box focuses the text and
-/// selects its digits so typing replaces them. Tiles are 96 dp wide in
-/// 12-hour mode and 114 dp in 24-hour mode, 80 dp tall (WP-11/TP4); the
-/// returned entity is the box (the wrapper column carries the label).
+/// pipeline alike.
+///
+/// `Enter` (submit) commits the digits through `on_time_input_submitted`:
+/// a valid value updates the picker state, an invalid one latches the
+/// field's error state (see [`Md3TimeInputField`]) without touching the
+/// picker. Clicking the box focuses the text and selects its digits so
+/// typing replaces them.
+///
+/// Tiles are 96 dp wide in 12-hour mode and 114 dp in 24-hour mode, 80 dp
+/// tall (WP-11/TP4); the returned entity is the box (the wrapper column
+/// carries the label).
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive spawn of one structured time input box (tile, editable state, digit text, field label)"
@@ -197,11 +201,12 @@ struct PeriodSegmentGeometry {
 ///
 /// Shared by the landscape row (108x38 halves, left/right rounding), the
 /// portrait dial column and the input-mode column (52 dp wide halves stacked
-/// vertically, top/bottom rounding). Each half is a real button: the selected
-/// half paints the selected day-period background and text roles, the other
-/// paints the unselected day-period roles (transparent fill when unset)
-/// inside the outline border (Flutter `_AmPmButton`,
-/// `time_picker.dart:702-746`).
+/// vertically, top/bottom rounding).
+///
+/// Each half is a real button: the selected half paints the selected
+/// day-period background and text roles, the other paints the unselected
+/// day-period roles (transparent fill when unset) inside the outline border
+/// (Flutter `_AmPmButton`, `time_picker.dart:702-746`).
 fn spawn_period_segment(
     commands: &mut Commands,
     parent: Entity,
@@ -297,9 +302,10 @@ fn spawn_period_segment(
 /// Flutter's `_DayPeriodControl` stacks both halves in a column in portrait
 /// dial and input mode (`time_picker.dart:651-700`): `AM` on top with its top
 /// corners rounded, `PM` below with its bottom corners rounded, the whole
-/// control 52 dp wide and `height_dp` tall (80 dial / 72 input). Showing both
-/// halves (instead of one toggling badge) makes the inactive period visible
-/// and tap-selectable.
+/// control 52 dp wide and `height_dp` tall (80 dial / 72 input).
+///
+/// Showing both halves (instead of one toggling badge) makes the inactive
+/// period visible and tap-selectable.
 pub(super) fn spawn_period_badge(
     commands: &mut Commands,
     parent: Entity,
@@ -360,11 +366,13 @@ pub(super) fn spawn_period_badge(
 
 /// Spawns one half of the landscape `AM`/`PM` segmented control.
 ///
-/// Each half is 108 dp wide and 38 dp tall (`dayPeriodLandscapeSize`
-/// 216x38 split in two, `time_picker.dart:3682,702-746`); the selected half
-/// paints the selected day-period role, the other the unselected role
-/// when themed (transparent otherwise) on the dialog surface inside an
-/// `outline` border with 8 dp outer corners (`time_picker.dart:3692-3700`).
+/// Each half is 108 dp wide and 38 dp tall (`dayPeriodLandscapeSize` 216x38
+/// split in two, `time_picker.dart:3682,702-746`).
+///
+/// The selected half paints the selected day-period role, the other the
+/// unselected role when themed (transparent otherwise) on the dialog surface
+/// inside an `outline` border with 8 dp outer corners
+/// (`time_picker.dart:3692-3700`).
 pub(super) fn spawn_dial_period_segment(
     commands: &mut Commands,
     parent: Entity,

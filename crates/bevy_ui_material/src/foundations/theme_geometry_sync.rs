@@ -3,48 +3,66 @@
 //! Flutter rebuilds a widget when the ambient `Theme` changes
 //! (`Theme.of`, `material/theme.dart:136-153`): a button whose
 //! `VisualDensity` or `materialTapTargetSize` moves re-lays-out at
-//! its new size in the same frame. Builders in this crate spawn their
-//! `Node` geometry from the theme passed at spawn, so without a
-//! runtime pass a later `Md3Theme` edit (or a `ThemeScope` mutation,
-//! or a running `AnimatedTheme` blend) left the painted minima, the
-//! density-adjusted padding, and the tap-target footprint frozen at
-//! the spawn snapshot — the MAT-12 defect (button extent/padding
-//! were spawn-density snapshots, and the touch-target enforcement
-//! only reached `Md3LayoutSpec` entities, never direct `Node`s).
+//! its new size in the same frame.
+//!
+//! Builders in this crate spawn their `Node` geometry from the theme
+//! passed at spawn, so without a runtime pass a later `Md3Theme` edit
+//! (or a `ThemeScope` mutation, or a running `AnimatedTheme` blend)
+//! left the painted minima, the density-adjusted padding, and the
+//! tap-target footprint frozen at the spawn snapshot.
+//!
+//! That was the MAT-12 defect: button extent/padding were
+//! spawn-density snapshots, and the touch-target enforcement only
+//! reached `Md3LayoutSpec` entities, never direct `Node`s.
 //!
 //! [`Md3ThemeGeometryBinding`] is the stamp a builder (or a host)
 //! places on the entity whose geometry must follow the effective
-//! theme: the *undensitised* base minima and base padding, optional
-//! maxima, an optional density override (a style-pinned density wins
-//! over the theme density, exactly like Flutter's
-//! `ButtonStyle.visualDensity`), an optional tap-target policy
-//! override, and — for split painted/footprint surfaces such as the
-//! action buttons — the painted entity whose minima/padding the
-//! binding governs while the stamped entity owns the footprint box.
+//! theme. It carries:
+//!
+//! * the *undensitised* base minima and base padding, plus optional
+//!   maxima;
+//! * an optional density override (a style-pinned density wins over
+//!   the theme density, exactly like Flutter's
+//!   `ButtonStyle.visualDensity`);
+//! * an optional tap-target policy override;
+//! * for split painted/footprint surfaces such as the action buttons,
+//!   the painted entity whose minima/padding the binding governs while
+//!   the stamped entity owns the footprint box.
+//!
 //! [`sync_theme_geometry_system`] resolves the effective theme per
 //! entity (nearest `ThemeScope`, then the transitional blend, then
 //! the global `Md3Theme` resource — the same precedence as the colour
-//! syncs) and writes `Node.min_width`/`min_height`/`padding` (painted
-//! entity) and the footprint minima (stamped entity) from the current
+//! syncs).
+//!
+//! It writes `Node.min_width`/`min_height`/`padding` (painted entity)
+//! and the footprint minima (stamped entity) from the current
 //! `visual_density` plus `material_tap_target_size`, writing only
-//! when a value actually differs. Registered by `Md3BevyUiPlugin`
-//! after `UiSystems::Layout`, so the writes land for the next layout
-//! pass without fighting the spec apply; no respawn is needed.
+//! when a value actually differs.
+//!
+//! It is registered by `Md3BevyUiPlugin` after `UiSystems::Layout`, so
+//! the writes land for the next layout pass without fighting the spec
+//! apply; no respawn is needed.
+//!
 //! Builder stamps adopt the effective theme as their baseline on the
-//! first sync without rewriting (their spawn geometry may come from
-//! an explicit builder theme parameter that deliberately diverges
-//! from the resource); from then on, effective density/tap-target
-//! changes rewrite the geometry in the same pass. Widgets with one
-//! layout exception (cross-axis-only tap-target floors on toggle cells,
-//! fixed chip visual height with an explicit root height) attach a
-//! [`Md3ThemeGeometryHints`] companion next to the binding.
+//! first sync without rewriting (their spawn geometry may come from an
+//! explicit builder theme parameter that deliberately diverges from
+//! the resource); from then on, effective density/tap-target changes
+//! rewrite the geometry in the same pass.
+//!
+//! Widgets with one layout exception (cross-axis-only tap-target
+//! floors on toggle cells, fixed chip visual height with an explicit
+//! root height) attach a [`Md3ThemeGeometryHints`] companion next to
+//! the binding.
 //!
 //! Density arithmetic mirrors Flutter: `effectiveConstraints` adds
 //! `baseSizeAdjustment` (`density * 4` per axis) to the minimums
-//! (`theme_data.dart:3307-3314,3326-3345`), the vertical padding
-//! edges take the full vertical delta clamped at zero while the
-//! horizontal padding is exempt (`button_style_button.dart:500-506`),
-//! and a padded tap target floors the layout footprint at the
+//! (`theme_data.dart:3307-3314,3326-3345`).
+//!
+//! The vertical padding edges take the full vertical delta clamped at
+//! zero while the horizontal padding is exempt
+//! (`button_style_button.dart:500-506`).
+//!
+//! A padded tap target floors the layout footprint at the
 //! density-adjusted `kMinInteractiveDimension` (48 dp standard,
 //! 44 comfortable, 40 compact) while `shrinkWrap` imposes none
 //! (`constants.dart:27`, `theme_data.dart:403-412`).

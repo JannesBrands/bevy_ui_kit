@@ -3,11 +3,12 @@
 //! Flutter keeps one editing owner per field
 //! (`widgets/editable_text.dart:231`, `services/text_input.dart:1000`);
 //! Bevy's mirror is `bevy::ui_widgets::TextInput` + `bevy::text::EditableText`.
+//!
 //! Until this module, a foundation form field never spawned that pair: its
-//! [`TextEditCore`](crate::text_edit::TextEditCore) ran as a parallel editor even in apps where Bevy's
-//! native pipeline was installed, and its `IME` preedit was materialised
-//! *into* the value where the design-crate wrappers (and Bevy) keep it
-//! *outside*.
+//! [`TextEditCore`](crate::text_edit::TextEditCore) ran as a parallel editor
+//! even in apps where Bevy's native pipeline was installed, and its `IME`
+//! preedit was materialised *into* the value where the design-crate wrappers
+//! (and Bevy) keep it *outside*.
 //!
 //! The adoption has three systems, all gated on the one shared probe
 //! ([`NativeTextInputActive`], latched by `UiFoundationPlugin` in
@@ -21,13 +22,15 @@
 //!   observers to it, and the `TabIndex(-1)` makes it pointer-focusable
 //!   through `PointerFocusPlugin`'s acquire bridge without entering
 //!   sequential tab order (the foundation scope owns that order for
-//!   bound surfaces; WP-27-1/F-23) (the Md3 widgets use a child mirror
-//!   entity with an `owner` link because their shell owns separate
-//!   focus/paint entities; a bare form field has no such split).
-//!   Entities marked [`FormFieldNativeTextInputDelegated`] (editing
-//!   owned by a child widget) are skipped. The
-//!   mirror records the agreed stand for the push/pull comparison
-//!   below.
+//!   bound surfaces; WP-27-1/F-23).
+//!
+//!   The Md3 widgets use a child mirror entity with an `owner` link
+//!   because their shell owns separate focus/paint entities; a bare form
+//!   field has no such split.
+//!
+//!   Entities marked [`FormFieldNativeTextInputDelegated`] (editing owned
+//!   by a child widget) are skipped. The mirror records the agreed stand
+//!   for the push/pull comparison below.
 //! * **Push** ([`push_native_text_inputs_system`], `Update`): a
 //!   programmatic write to the field (value/caret/selection) is
 //!   forwarded into the buffer. The push defers while native edits are
@@ -47,23 +50,26 @@
 //!
 //! Value model, one for the whole workspace (WP-20-1/A-01): the preedit
 //! lives *outside* the committed value on the field as well as in the
-//! native buffer. The pure [`TextEditCore`](crate::text_edit::TextEditCore) helpers in `super::text_ime`
-//! keep Flutter's composing-inside-the-text shape for hosts driving a
-//! core directly; [`FormFieldState`] and this mirror use Bevy's.
+//! native buffer.
+//!
+//! The pure [`TextEditCore`](crate::text_edit::TextEditCore) helpers in
+//! `super::text_ime` keep Flutter's composing-inside-the-text shape for hosts
+//! driving a core directly; [`FormFieldState`] and this mirror use Bevy's.
 //!
 //! Masked fields follow the Md3 obscured contract (md-inputs WP-1/T01):
 //! the buffer only ever holds the bullet representation
 //! ([`FormFieldState::display_text`]), the mirror's `synced_value` is
 //! that masked stand, and a pull diffs the stand against the buffer to
 //! recover the real inserted/deleted graphemes — cleartext never
-//! reaches the buffer or the native `Text` paint. The transient
-//! `IME` compose region is masked in the buffer too
+//! reaches the buffer or the native `Text` paint.
+//!
+//! The transient `IME` compose region is masked in the buffer too
 //! ([`mask_obscured_compose`], MAT-05): the editor paints glyphs from
 //! its raw buffer, so a raw preedit would leak cleartext until commit.
-//! Read-only/disabled
-//! fields mirror [`TextReadWriteMode::ReadOnly`] onto the entity and a
-//! diverged buffer is repaired back to the controller value on pull
-//! (the controller wins, as in Flutter's `readOnly`).
+//!
+//! Read-only/disabled fields mirror [`TextReadWriteMode::ReadOnly`] onto the
+//! entity and a diverged buffer is repaired back to the controller value on
+//! pull (the controller wins, as in Flutter's `readOnly`).
 //!
 //! Headless hosts (no `TextPlugin`/`TextInputPlugin`, the probe off)
 //! are unchanged: no mirror is attached and the foundation
@@ -119,12 +125,13 @@ pub struct FormFieldNativeTextInput {
 ///
 /// [`adopt_native_text_inputs_system`] skips marked entities in both
 /// branches: no `EditableText` mirror and no seeded bookkeeping or
-/// `TabIndex(-1)` is attached, so the value is painted and edited
-/// only by the owning widget. Insert the marker at spawn, alongside
-/// the `FormFieldState` it describes; other handling of the field
-/// (validation, accessibility) is unaffected. A field whose editor
-/// already sits on the same entity does not need the marker: the
-/// seeded branch adopts that buffer in place.
+/// `TabIndex(-1)` is attached, so the value is painted and edited only by
+/// the owning widget.
+///
+/// Insert the marker at spawn, alongside the `FormFieldState` it describes;
+/// other handling of the field (validation, accessibility) is unaffected. A
+/// field whose editor already sits on the same entity does not need the
+/// marker: the seeded branch adopts that buffer in place.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FormFieldNativeTextInputDelegated;
 
@@ -295,18 +302,21 @@ pub fn grapheme_boundaries(text: &str) -> Vec<usize> {
 /// the common grapheme prefix/suffix of the two brackets exactly the
 /// inserted/deleted middle piece: the deleted graphemes leave the
 /// raw value at the prefix position and the inserted (real)
-/// graphemes take their place. Positions are grapheme indices,
-/// clamped into the current raw value (the both-sides-changed case
-/// may have rebased the raw value onto a programmatic edit first).
+/// graphemes take their place.
+///
+/// Positions are grapheme indices, clamped into the current raw value
+/// (the both-sides-changed case may have rebased the raw value onto a
+/// programmatic edit first).
 ///
 /// A pure deletion has no inserted grapheme to anchor the diff: with
 /// identical mask characters every position looks alike, so the
 /// deletion site is taken from the native caret grapheme index
 /// (`caret_grapheme`, where a backspace/forward-delete rests after
-/// the edit) instead of the maximal common prefix. The deletion end
-/// is clamped into the raw bounds (and the addition saturates), so a
-/// buffer that dropped more graphemes than the raw value holds can
-/// never index past the raw bounds.
+/// the edit) instead of the maximal common prefix.
+///
+/// The deletion end is clamped into the raw bounds (and the addition
+/// saturates), so a buffer that dropped more graphemes than the raw
+/// value holds can never index past the raw bounds.
 #[must_use]
 pub fn obscured_value_after_pull(
     current_raw: &str,
@@ -451,11 +461,13 @@ pub fn native_preedit(editable: &EditableText) -> Option<String> {
 /// Bevy's editor splices the raw preedit into its buffer and paints it
 /// from there, so an obscured field would show cleartext for the whole
 /// composition unless the compose region itself is rewritten with one
-/// mask character per grapheme. Committing is unaffected: parley's
-/// `ImeCommit` clears the compose region first and inserts the real
-/// committed string, which the masked pull diff then recovers. The
-/// `IME` selection inside the preedit is re-based onto the masked
-/// string through grapheme indices (a hidden caret stays hidden).
+/// mask character per grapheme.
+///
+/// Committing is unaffected: parley's `ImeCommit` clears the compose
+/// region first and inserts the real committed string, which the masked
+/// pull diff then recovers. The `IME` selection inside the preedit is
+/// re-based onto the masked string through grapheme indices (a hidden
+/// caret stays hidden).
 ///
 /// When the region already holds only masks (an earlier pass masked
 /// it), `previous` — the caller's real-text mirror — is returned
@@ -628,11 +640,12 @@ pub fn sync_text_read_write_mode(
 /// lacks one while Bevy's native pipeline is live.
 ///
 /// See the module docs. An entity that already carries a host-built
-/// `EditableText` gains only the stand bookkeeping, seeded from the
-/// live buffer. Entities marked [`FormFieldNativeTextInputDelegated`]
-/// are skipped in both branches: their editing (and painting) belongs
-/// to the widget that owns it, so adopting here would create a second
-/// editor for the same value.
+/// `EditableText` gains only the stand bookkeeping, seeded from the live
+/// buffer.
+///
+/// Entities marked [`FormFieldNativeTextInputDelegated`] are skipped in both
+/// branches: their editing (and painting) belongs to the widget that owns
+/// it, so adopting here would create a second editor for the same value.
 pub fn adopt_native_text_inputs_system(
     mut commands: Commands,
     native: Option<Res<NativeTextInputActive>>,

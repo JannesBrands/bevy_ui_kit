@@ -70,9 +70,11 @@ impl TabVisuals<'_, '_> {
     /// `from_value` is the fractional position the visuals last settled at;
     /// when a slide is still in flight its current interpolated fractional
     /// position wins, so A→B→C retargets continue from where the bar is
-    /// instead of teleporting to a tab centre. The from-rect is written to
-    /// the indicator `Node` synchronously here (same frame as the
-    /// selection), removing the first-frame flash at the resting centre.
+    /// instead of teleporting to a tab centre.
+    ///
+    /// The from-rect is written to the indicator `Node` synchronously here
+    /// (same frame as the selection), removing the first-frame flash at the
+    /// resting centre.
     #[allow(
         clippy::too_many_lines,
         reason = "cohesive widget visual synchronisation step"
@@ -413,7 +415,7 @@ pub(super) fn on_tab_activated(
     });
 }
 
-/// Observer that mirrors native [`TabList`] selection requests into
+/// Observer that mirrors native `TabList` selection requests into
 /// [`Md3TabsState`].
 ///
 /// Bevy's tab widget emits [`ValueChange<Option<Entity>>`] for clicks, arrow
@@ -454,19 +456,24 @@ pub(super) fn on_md3_tablist_value_changed(
 /// Flutter's `TabController` animates a fractional index over
 /// `kTabScrollDuration` (300 ms, [`TAB_INDICATOR_DURATION`],
 /// `material/constants.dart:51`) with `Curves.ease`
-/// (`material/tab_controller.dart:262`). The `TabBar` lerps the indicator
-/// rect between the tabs adjacent to that fractional value
-/// (`material/tabs.dart` › `_IndicatorPainter._applyLinearEffect`), a
-/// scrollable `TabBar` pans the selected tab to the viewport centre over the
-/// same duration and curve (`material/tabs.dart:1833`), and the label colour
-/// blends with the same controller value. All three are sampled here from
-/// that one eased progress.
+/// (`material/tab_controller.dart:262`).
+///
+/// The `TabBar` lerps the indicator rect between the tabs adjacent to that
+/// fractional value (`material/tabs.dart` ›
+/// `_IndicatorPainter._applyLinearEffect`), and a scrollable `TabBar` pans
+/// the selected tab to the viewport centre over the same duration and curve
+/// (`material/tabs.dart:1833`).
+///
+/// The label colour blends with the same controller value. All three are
+/// sampled here from that one eased progress.
 ///
 /// Selection changes are detected against [`Md3TabsVisualSync`] so clicks,
 /// native `ValueChange` requests, and programmatic `Md3TabsState`
-/// replacement all repaint through the single `sync_strip` path. A zero or
-/// non-finite frame delta freezes every animator (the current geometry is
-/// still applied); Reduced Motion snaps all three to their end state.
+/// replacement all repaint through the single `sync_strip` path.
+///
+/// A zero or non-finite frame delta freezes every animator (the current
+/// geometry is still applied); Reduced Motion snaps all three to their end
+/// state.
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive widget visual synchronisation step"

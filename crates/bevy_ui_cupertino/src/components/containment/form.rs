@@ -1,3 +1,5 @@
+//! Form rows and sections modelled on Flutter's `CupertinoFormRow` and
+//! `CupertinoFormSection`.
 use super::list_section::{
     CupertinoListSectionTextRole, CupertinoListSectionVariant, LIST_SECTION_BASE_DIVIDER_MARGIN_DP,
     LIST_SECTION_INSET_ADDITIONAL_DIVIDER_MARGIN_WITHOUT_LEADING_DP,
@@ -67,12 +69,13 @@ pub struct CupertinoFormRowRoot;
 
 /// Form validator (WP-11, C59).
 ///
-/// Flutter's `String? Function(String?)` validator closure
-/// (`cupertino/text_form_field_row.dart:143`) as a cloneable
-/// `Arc<dyn Fn>` — the foundation `VirtualItemBuildFn` precedent for
-/// builder-held closures. Returns `Some(message)` to show that error,
-/// or `None` when valid. The static [`CupertinoValidatorId`] presets
-/// remain available through [`Self::from_id`].
+/// Wraps Flutter's `String? Function(String?)` validator closure
+/// (`cupertino/text_form_field_row.dart:143`) as a cloneable `Arc<dyn Fn>`, the
+/// same shape as the foundation `VirtualItemBuildFn` for builder-held closures.
+/// It returns `Some(message)` to show that error, or `None` when valid.
+///
+/// The static [`CupertinoValidatorId`] presets remain available through
+/// [`Self::from_id`].
 #[derive(Clone)]
 pub struct CupertinoFormValidator {
     inner: Arc<dyn Fn(&str) -> Option<String> + Send + Sync>,
@@ -233,12 +236,14 @@ impl CupertinoFormRow {
         self.error.is_some()
     }
 
-    /// Attaches a validator run against the child text at spawn
-    /// (Flutter's `TextFormField.validator` shape, `Some(message)`
-    /// shows that error; WP-11/C59 upgraded the former `fn` pointer
-    /// to a cloneable `Arc<dyn Fn>` so capturing closures work). An
-    /// explicit [`Self::error`] wins over the validator result; with
-    /// neither, the row shows no error.
+    /// Attaches a validator that runs against the child text at spawn.
+    ///
+    /// This matches Flutter's `TextFormField.validator` shape, where
+    /// `Some(message)` shows that error. WP-11/C59 upgraded the former `fn`
+    /// pointer to a cloneable `Arc<dyn Fn>` so capturing closures work.
+    ///
+    /// An explicit [`Self::error`] wins over the validator result; with neither,
+    /// the row shows no error.
     #[must_use]
     pub fn validator(
         mut self,
@@ -317,14 +322,16 @@ impl CupertinoFormRow {
         )
     }
 
-    /// Spawns the row, building the child slot's content with
-    /// `spawn_child` (called once with the freshly spawned,
-    /// end-aligned child-slot entity; its return value is ignored) —
-    /// the composition hook Flutter's `CupertinoTextFormFieldRow`
-    /// uses to place a borderless text field as the `CupertinoFormRow`
-    /// child (`cupertino/text_form_field_row.dart:190-247`, WP-11/C46).
-    /// A `spawn_child` supplied here wins over
-    /// [`Self::child_content`] and the child string.
+    /// Spawns the row and builds the child slot's content with `spawn_child`.
+    ///
+    /// `spawn_child` is called once with the freshly spawned, end-aligned
+    /// child-slot entity; its return value is ignored. This is the composition
+    /// hook Flutter's `CupertinoTextFormFieldRow` uses to place a borderless
+    /// text field as the `CupertinoFormRow` child
+    /// (`cupertino/text_form_field_row.dart:190-247`, WP-11/C46).
+    ///
+    /// A `spawn_child` supplied here wins over [`Self::child_content`] and the
+    /// child string.
     #[must_use]
     pub fn spawn_with_child_slot<F>(
         &self,
@@ -339,6 +346,10 @@ impl CupertinoFormRow {
         self.spawn_inner(commands, parent, theme, Some(spawn_child))
     }
 
+    /// Shared spawn body of [`Self::spawn`] and [`Self::spawn_with_child_slot`].
+    ///
+    /// When `spawn_child` is given, it builds the child slot's content instead
+    /// of [`Self::child_content`] or the child string.
     #[allow(
         clippy::too_many_lines,
         reason = "cohesive spawn of the row texts (prefix, child, helper, error)"

@@ -1,19 +1,24 @@
 //! Remaining component-theme resources (WP-26-11 / MAT-01-Rest).
 //!
 //! Completes the [`Md3Theme`](super::theme::Md3Theme) field list to
-//! Flutter's full `*ThemeData` set (`theme_data.dart:1005-1457`): the
-//! nine fields the re-audit still counted absent (`bottomAppBarTheme`,
-//! `bottomNavigationBarTheme`, `buttonTheme`, `drawerTheme`,
-//! `dropdownMenuTheme`, `menuBarTheme`, `menuButtonTheme`,
+//! Flutter's full `*ThemeData` set (`theme_data.dart:1005-1457`).
+//!
+//! Modelled here are the nine fields the re-audit still counted absent
+//! (`bottomAppBarTheme`, `bottomNavigationBarTheme`, `buttonTheme`,
+//! `drawerTheme`, `dropdownMenuTheme`, `menuBarTheme`, `menuButtonTheme`,
 //! `menuTheme`, `textSelectionTheme`) plus `scrollbarTheme`
-//! (`theme_data.dart:1049`). The WP-24-5 set lives in
-//! [`super::component_themes`] / [`super::component_themes_more`] /
-//! [`super::component_themes_buttons`]; the popup-menu theme keeps
-//! its established home there (`Md3MenuThemeData`, carried by
-//! `Md3Theme.menu_theme` as Flutter's `popupMenuTheme`), so this
-//! module's opened-menu theme for `MenuAnchor`/`SubmenuButton`
-//! panels is [`Md3MenuAnchorThemeData`] (Flutter `MenuThemeData`,
-//! `menu_theme.dart:38`, carried by `Md3Theme.menu_anchor_theme`).
+//! (`theme_data.dart:1049`).
+//!
+//! The WP-24-5 set lives in [`super::component_themes`] /
+//! [`super::component_themes_more`] /
+//! [`super::component_themes_buttons`].
+//!
+//! The popup-menu theme keeps its established home there
+//! (`Md3MenuThemeData`, carried by `Md3Theme.menu_theme` as Flutter's
+//! `popupMenuTheme`). This module's opened-menu theme for
+//! `MenuAnchor`/`SubmenuButton` panels is [`Md3MenuAnchorThemeData`]
+//! (Flutter `MenuThemeData`, `menu_theme.dart:38`, carried by
+//! `Md3Theme.menu_anchor_theme`).
 //!
 //! Modelling rules (same as WP-24-5): only Bevy-portable fields with
 //! a builder/runtime resolution slot are modelled. Deliberately
@@ -89,15 +94,17 @@ pub struct Md3MenuStyleData {
 }
 
 impl Md3MenuStyleData {
-    /// Projects this style onto the popup-menu theme slots the menu
-    /// panel builder resolves (`backgroundColor` as a constant state
-    /// property, the continuous `elevation_dp` alongside its nearest
-    /// level, shape, padding). Shadow/tint/side stay on the style
-    /// itself (the panel spawn routes them through the
-    /// elevation/transition channels). WP-27-2/F30: the continuous
-    /// height rides through untouched — the panel resolution binds
-    /// `elevation_dp` through `ThemeElevation::at_dp` instead of
-    /// quantising it onto the nearest rung here.
+    /// Projects this style onto the popup-menu theme slots the menu panel
+    /// builder resolves.
+    ///
+    /// The resolved slots are `backgroundColor` as a constant state property,
+    /// the continuous `elevation_dp` alongside its nearest level, shape, and
+    /// padding. Shadow/tint/side stay on the style itself (the panel spawn
+    /// routes them through the elevation/transition channels).
+    ///
+    /// WP-27-2/F30: the continuous height rides through untouched — the panel
+    /// resolution binds `elevation_dp` through `ThemeElevation::at_dp` instead
+    /// of quantising it onto the nearest rung here.
     #[must_use]
     pub fn popup_theme_data(&self) -> super::component_themes::Md3MenuThemeData {
         super::component_themes::Md3MenuThemeData {
@@ -211,15 +218,15 @@ impl Md3BottomAppBarThemeData {
 /// Optional bottom-navigation-bar theme overrides
 /// (`BottomNavigationBarThemeData`, `bottom_navigation_bar_theme.dart:35`).
 ///
-/// The M2 bar itself has no builder in this crate; the portable
-/// slots feed the M3 `NavigationBar` builder below
-/// `navigationBarTheme` (background, elevation, item colours/labels,
-/// label visibility). `type`/`landscapeLayout`/`mouseCursor` are
-/// deliberately absent (see the module docs), as are
-/// `unselectedLabelStyle` (the M3 bar paints one label style for
-/// both states — the selected style is the fallback slot) and
-/// `enableFeedback` (haptic/sound feedback has no destination paint
-/// slot in this crate).
+/// The M2 bar itself has no builder in this crate; the portable slots feed
+/// the M3 `NavigationBar` builder below `navigationBarTheme` (background,
+/// elevation, item colours/labels, label visibility).
+///
+/// `type`/`landscapeLayout`/`mouseCursor` are deliberately absent (see the
+/// module docs), as are `unselectedLabelStyle` (the M3 bar paints one label
+/// style for both states — the selected style is the fallback slot) and
+/// `enableFeedback` (haptic/sound feedback has no destination paint slot in
+/// this crate).
 #[derive(Resource, Debug, Clone, Default, PartialEq)]
 pub struct Md3BottomNavigationBarThemeData {
     /// Bar fill role (`BottomNavigationBarThemeData.backgroundColor`).
@@ -327,18 +334,20 @@ impl Md3ButtonTextTheme {
 /// `button_theme.dart:174-...`).
 ///
 /// Flutter's constructor carries concrete defaults (`minWidth 88`,
-/// `height 36`, `ButtonTextTheme.normal`); this crate models every
-/// slot as `Option` so `None` keeps today's behaviour, with
+/// `height 36`, `ButtonTextTheme.normal`); this crate models every slot as
+/// `Option` so `None` keeps today's behaviour, with
 /// [`Md3ButtonTextTheme::horizontal_padding_dp`] /
-/// [`Md3ButtonTextTheme::corner_radius_dp`] and the constants below
-/// carrying the Flutter defaults for hosts that construct the theme
-/// wholesale. Consumed by the common-button builder below the
-/// variant themes: sizes fill unset spec minima, colours map onto
-/// the button style's per-state fill/overlay slots (Flutter's
-/// `getFillColor` precedence highlight > hover > focus > button).
-/// `alignedDropdown` is deliberately absent: it sizes an M2
-/// `DropdownButton` panel, while this crate's M3 dropdown panel is
-/// anchor-tight by construction (no width slot to flip).
+/// [`Md3ButtonTextTheme::corner_radius_dp`] and the constants below carrying
+/// the Flutter defaults for hosts that construct the theme wholesale.
+///
+/// Consumed by the common-button builder below the variant themes: sizes fill
+/// unset spec minima, colours map onto the button style's per-state
+/// fill/overlay slots (Flutter's `getFillColor` precedence highlight > hover >
+/// focus > button).
+///
+/// `alignedDropdown` is deliberately absent: it sizes an M2 `DropdownButton`
+/// panel, while this crate's M3 dropdown panel is anchor-tight by
+/// construction (no width slot to flip).
 #[derive(Resource, Debug, Clone, Default, PartialEq)]
 pub struct Md3ButtonThemeData {
     /// Minimum width in dp (`ButtonThemeData.minWidth`, default 88).
@@ -422,13 +431,13 @@ impl Md3ButtonThemeData {
         self
     }
 
-    /// Maps the theme onto a button style filling only unset style
-    /// slots (the lowest precedence layer under widget style and the
-    /// variant themes): per-state fills follow Flutter's
-    /// `getFillColor` (highlight > hover > focus > button, each
-    /// falling back to `buttonColor`), the disabled fill lands on
-    /// the disabled-background slot, the splash colour on the
-    /// overlay slot, and padding/shape on their style slots.
+    /// Maps the theme onto a button style filling only unset style slots (the
+    /// lowest precedence layer under widget style and the variant themes).
+    ///
+    /// Per-state fills follow Flutter's `getFillColor` (highlight > hover >
+    /// focus > button, each falling back to `buttonColor`), the disabled fill
+    /// lands on the disabled-background slot, the splash colour on the overlay
+    /// slot, and padding/shape on their style slots.
     #[must_use]
     pub fn filled_style(&self, style: Md3ButtonStyle) -> Md3ButtonStyle {
         let mut fill = Md3StateProperty::<Color>::empty();
@@ -534,12 +543,13 @@ impl Md3DrawerThemeData {
 /// `dropdown_menu_theme.dart:32-...`); consumed by the dropdown
 /// builder's attached menu panel and disabled trigger paint.
 ///
-/// Flutter's `textStyle` and `inputDecorationTheme` slots are
-/// deliberately absent: the trigger is an `Md3TextField` whose value
-/// metrics are fixed by the typography token (no per-field text-style
-/// slot) and whose border paint reads the global input-border theme
-/// resource / `Md3Theme.input_border_theme` — a per-dropdown override
-/// would have no paint slot to land on.
+/// Flutter's `textStyle` and `inputDecorationTheme` slots are deliberately
+/// absent: the trigger is an `Md3TextField` whose value metrics are fixed by
+/// the typography token (no per-field text-style slot) and whose border paint
+/// reads the global input-border theme resource /
+/// `Md3Theme.input_border_theme`.
+///
+/// A per-dropdown override would have no paint slot to land on.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
 pub struct Md3DropdownMenuThemeData {
     /// Attached menu panel style (`DropdownMenuThemeData.menuStyle`).

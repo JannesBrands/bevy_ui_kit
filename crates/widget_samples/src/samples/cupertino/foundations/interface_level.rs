@@ -15,9 +15,11 @@ use super::common::{
     small_button, spawn_caption, spawn_card, spawn_row, spawn_text, spawn_text_weighted,
 };
 
+/// Marks the status text so observers can find and refresh it.
 #[derive(Component)]
 struct LevelStatus;
 
+/// Builds the sample page with global controls and scoped panels.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -177,6 +179,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     ));
 }
 
+/// Builds the probe colour whose `Base` and `Elevated` variants differ clearly.
 fn probe_color() -> CupertinoDynamicColor {
     let mut color = CupertinoDynamicColor::new(Color::srgb_u8(0x00, 0x7A, 0x86));
     color.dark_color = Color::srgb_u8(0x5C, 0xD4, 0xDE);
@@ -191,6 +194,7 @@ fn probe_color() -> CupertinoDynamicColor {
     color
 }
 
+/// Returns the display name for a `CupertinoUserInterfaceLevel` value.
 fn level_name(level: CupertinoUserInterfaceLevel) -> &'static str {
     if matches!(level, CupertinoUserInterfaceLevel::Elevated) {
         "Elevated"
@@ -199,6 +203,7 @@ fn level_name(level: CupertinoUserInterfaceLevel) -> &'static str {
     }
 }
 
+/// Formats the status line for the global level and resolved brightness.
 fn level_status(theme: &CupertinoThemeData) -> String {
     let brightness = if matches!(theme.resolved_brightness(), CupertinoBrightness::Dark) {
         "Dark"
@@ -211,12 +216,14 @@ fn level_status(theme: &CupertinoThemeData) -> String {
     )
 }
 
+/// Rewrites each `LevelStatus` text entity with the status for `theme`.
 fn refresh_status(theme: &CupertinoThemeData, status: &mut Query<&mut Text, With<LevelStatus>>) {
     for mut text in status.iter_mut() {
         text.0 = level_status(theme);
     }
 }
 
+/// Writes the segmented selection into `CupertinoThemeData` and refreshes the status.
 fn on_level_mode_changed(
     changed: On<CupertinoSegmentedChanged>,
     mut theme: ResMut<CupertinoThemeData>,
@@ -230,6 +237,7 @@ fn on_level_mode_changed(
     refresh_status(&theme, &mut status);
 }
 
+/// Flips the resolved brightness in `CupertinoThemeData` and refreshes the status.
 fn on_toggle_brightness(
     _: On<CupertinoActivated>,
     mut theme: ResMut<CupertinoThemeData>,

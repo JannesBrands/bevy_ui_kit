@@ -1,60 +1,79 @@
 //! Cupertino dynamic colors (`colors.dart`, `interface_level.dart`).
 //!
-//! [`CupertinoDynamicColor`] stores the eight variants Flutter resolves from
-//! the ambient appearance: brightness (light/dark), accessibility contrast
-//! (normal/high), and interface elevation (base/elevated). [`CupertinoColors`]
-//! mirrors Flutter's public palette with the exact 8-bit `ARGB` values from
+//! [`CupertinoDynamicColor`] stores the eight variants Flutter resolves
+//! from the ambient appearance: brightness (light/dark), accessibility
+//! contrast (normal/high), and interface elevation (base/elevated).
+//!
+//! [`CupertinoColors`] mirrors Flutter's public palette with the exact
+//! 8-bit `ARGB` values from
 //! `packages/flutter/lib/src/cupertino/colors.dart`.
 //!
 //! Resolution is pure: pass the appearance inputs to
 //! [`CupertinoDynamicColor::resolve`] (or the [`CupertinoColors::resolve`]
-//! forwarder). Runtime resolution reads the theme's own flags (brightness,
-//! high contrast, interface level), keeping the
-//! [`CupertinoInterfaceLevel`] resource and the theme's
-//! `interface_level` field bidirectionally in sync (whichever changed
-//! since the previous frame wins; only unequal values are written, so
-//! the pair converges without a write loop — hosts may drive either
-//! entry point). For one subtree, attach
-//! [`CupertinoInterfaceLevelScope`] to an ancestor: runtime colour
-//! bindings then resolve against the nearest ancestor-or-self scope,
-//! walking the `ChildOf` chain within
-//! `bevy_ui_foundation::MAX_ANCESTOR_WALK` steps and falling back to
-//! the theme field when no scope is in reach — mirroring Flutter's
-//! nearest-`CupertinoUserInterfaceLevel` lookup with a base fallback
-//! (`interface_level.dart:41-49`, `colors.dart:1017-1019`). Dialog,
-//! sheet, action-sheet, and popup roots carry an elevated scope by
-//! default. For a whole-subtree appearance override, attach
-//! [`CupertinoThemeScope`] to an ancestor instead: runtime colour
-//! bindings then resolve against the nearest ancestor-or-self scope's
-//! theme snapshot (same bounded walk, global theme resource as
-//! fallback), and the two axes compose independently like Flutter's
-//! separate inherited lookups — a nearer interface-level scope still
-//! wins the elevation quadrant while the theme scope supplies
-//! brightness/contrast. A scope changes only runtime *bindings* (the
-//! semantic colour components the sync system re-resolves): values a
-//! builder already authored at spawn from the theme it was handed —
-//! plain `BackgroundColor`/`TextColor` components and cloned themes
-//! passed to builders — stay as authored.
+//! forwarder).
+//!
+//! # Runtime resolution
+//!
+//! Runtime resolution reads the theme's own flags (brightness, high
+//! contrast, interface level).
+//!
+//! It keeps the [`CupertinoInterfaceLevel`] resource and the theme's
+//! `interface_level` field bidirectionally in sync: whichever changed
+//! since the previous frame wins, and only unequal values are written,
+//! so the pair converges without a write loop. Hosts may drive either
+//! entry point.
+//!
+//! For one subtree, attach [`CupertinoInterfaceLevelScope`] to an
+//! ancestor. Runtime colour bindings then resolve against the nearest
+//! ancestor-or-self scope, walking the `ChildOf` chain within
+//! `bevy_ui_foundation::MAX_ANCESTOR_WALK` steps and falling back to the
+//! theme field when no scope is in reach.
+//!
+//! This mirrors Flutter's nearest-`CupertinoUserInterfaceLevel` lookup
+//! with a base fallback (`interface_level.dart:41-49`,
+//! `colors.dart:1017-1019`). Dialog, sheet, action-sheet, and popup roots
+//! carry an elevated scope by default.
+//!
+//! For a whole-subtree appearance override, attach [`CupertinoThemeScope`]
+//! to an ancestor instead. Runtime colour bindings then resolve against
+//! the nearest ancestor-or-self scope's theme snapshot (same bounded walk,
+//! global theme resource as fallback).
+//!
+//! The two axes compose independently like Flutter's separate inherited
+//! lookups: a nearer interface-level scope still wins the elevation
+//! quadrant while the theme scope supplies brightness/contrast.
+//!
+//! A scope changes only runtime *bindings* (the semantic colour
+//! components the sync system re-resolves). Values a builder already
+//! authored at spawn from the theme it was handed — plain
+//! `BackgroundColor`/`TextColor` components and cloned themes passed to
+//! builders — stay as authored.
 //!
 //! # Intentional divergences from Flutter
 //!
 //! Flutter's `withOpacity`/`withAlpha`/`withRed`/`withValues`/`Color.lerp`
 //! collapse a dynamic colour to the colours of the *current* appearance.
+//!
 //! The Bevy ports deliberately keep all eight variants (`with_alpha`,
 //! `with_red`/`with_green`/`with_blue`/`with_values`, `scaled_alpha`,
 //! `lerped`, `with_brightness_alpha` transform every quadrant): a colour
 //! binding must stay dynamic until resolution, or a runtime light/dark
-//! switch would leave a baked-in stale colour behind. Static
-//! (non-binding) contexts that need Flutter's collapse-on-transform
-//! semantics use the explicit `resolved_with_*` helpers
-//! ([`CupertinoDynamicColor::resolved_with_alpha`],
-//! [`CupertinoDynamicColor::resolved_with_red`],
-//! [`CupertinoDynamicColor::resolved_with_green`],
-//! [`CupertinoDynamicColor::resolved_with_blue`],
-//! [`CupertinoDynamicColor::resolved_with_values`]) or
-//! [`CupertinoDynamicColor::resolved_lerped`] instead: they resolve
-//! against a theme first and only then apply the channel transform /
-//! lerp, returning a plain [`Color`]. The axis predicates
+//! switch would leave a baked-in stale colour behind.
+//!
+//! Static (non-binding) contexts that need Flutter's collapse-on-transform
+//! semantics use the explicit `resolved_with_*` helpers instead:
+//!
+//! * [`CupertinoDynamicColor::resolved_with_alpha`],
+//! * [`CupertinoDynamicColor::resolved_with_red`],
+//! * [`CupertinoDynamicColor::resolved_with_green`],
+//! * [`CupertinoDynamicColor::resolved_with_blue`],
+//! * [`CupertinoDynamicColor::resolved_with_values`],
+//! * [`CupertinoDynamicColor::resolved_lerped`].
+//!
+//! They resolve against a theme first and only then apply the channel
+//! transform / lerp, returning a plain [`Color`].
+//!
+//! The axis predicates
 //! ([`CupertinoDynamicColor::is_brightness_dependent`],
 //! [`CupertinoDynamicColor::is_high_contrast_dependent`],
 //! [`CupertinoDynamicColor::is_interface_elevation_dependent`]) exist so
@@ -90,9 +109,11 @@ const fn argb(alpha: u8, red: u8, green: u8, blue: u8) -> Color {
 
 /// Applies optional sRGB channel replacements to one concrete color
 /// (the shared core of [`CupertinoDynamicColor::with_values`] and its
-/// `resolved_*` static siblings). With no RGB replacement the original
-/// color-space variant is preserved via [`Alpha::with_alpha`]; any RGB
-/// replacement works in sRGB like Flutter's component setters.
+/// `resolved_*` static siblings).
+///
+/// With no RGB replacement the original color-space variant is preserved
+/// via [`Alpha::with_alpha`]; any RGB replacement works in sRGB like
+/// Flutter's component setters.
 fn color_with_channels(
     color: Color,
     alpha: Option<f32>,
@@ -373,12 +394,14 @@ impl CupertinoDynamicColor {
         self.map_colors(|color| color_with_channels(color, None, None, None, Some(blue)))
     }
 
-    /// Returns a copy with the optional channels replaced in every
-    /// variant, mirroring Flutter's `Color.withValues({alpha, red,
-    /// green, blue})` (`cupertino/colors.dart:1243-1249`) while staying
-    /// a quadrant-transforming binding transform. `None` leaves a
-    /// channel untouched; RGB replacements operate in sRGB and an
-    /// alpha-only update preserves the original colour-space variant.
+    /// Returns a copy with the optional channels replaced in every variant.
+    ///
+    /// Mirrors Flutter's `Color.withValues({alpha, red, green, blue})`
+    /// (`cupertino/colors.dart:1243-1249`) while staying a
+    /// quadrant-transforming binding transform. `None` leaves a channel
+    /// untouched; RGB replacements operate in sRGB and an alpha-only update
+    /// preserves the original colour-space variant.
+    ///
     /// Static contexts use [`Self::resolved_with_values`].
     #[must_use]
     pub fn with_values(
@@ -545,17 +568,18 @@ impl CupertinoDynamicColor {
         }
     }
 
-    /// Resolves this colour against `theme`, then sets the resolved
-    /// colour's alpha to `alpha` (WP-9/C-14).
+    /// Resolves this colour against `theme`, then sets the resolved colour's
+    /// alpha to `alpha` (WP-9/C-14).
     ///
     /// This is the static-context counterpart of [`Self::with_alpha`]:
-    /// Flutter's `CupertinoDynamicColor.withAlpha` delegates to the
-    /// colour's effective (already resolved) value
-    /// (`_effectiveColor.withAlpha`, `cupertino/colors.dart:1209`), so
-    /// the result is a plain [`Color`] frozen on the theme's current
-    /// quadrant. Runtime colour *bindings* must keep using
-    /// [`Self::with_alpha`] instead, which transforms every quadrant
-    /// and therefore follows later appearance switches.
+    /// Flutter's `CupertinoDynamicColor.withAlpha` delegates to the colour's
+    /// effective (already resolved) value (`_effectiveColor.withAlpha`,
+    /// `cupertino/colors.dart:1209`), so the result is a plain [`Color`]
+    /// frozen on the theme's current quadrant.
+    ///
+    /// Runtime colour *bindings* must keep using [`Self::with_alpha`]
+    /// instead, which transforms every quadrant and therefore follows later
+    /// appearance switches.
     #[must_use]
     pub fn resolved_with_alpha(&self, theme: &CupertinoThemeData, alpha: f32) -> Color {
         theme.resolved_color(self).with_alpha(alpha)
@@ -607,15 +631,17 @@ impl CupertinoDynamicColor {
     /// Resolves both colours against `theme`, then linearly
     /// interpolates between the resolved results (WP-9/C-14).
     ///
-    /// This is the static-context counterpart of [`Self::lerped`]:
-    /// Flutter's `Color.lerp` reads the component getters, which for a
-    /// dynamic colour delegate to its effective (already resolved)
-    /// value (`cupertino/colors.dart:1228-1237`), so the result is a
-    /// plain [`Color`] frozen on the theme's current quadrant. The
-    /// interpolation itself is the foundation's `lerp_srgba` (`t`
-    /// clamped to `0.0..=1.0`, as in [`Self::lerped`]). Runtime colour
-    /// *bindings* must keep using [`Self::lerped`] instead, which
-    /// interpolates every quadrant pair and therefore follows later
+    /// This is the static-context counterpart of [`Self::lerped`]: Flutter's
+    /// `Color.lerp` reads the component getters, which for a dynamic colour
+    /// delegate to its effective (already resolved) value
+    /// (`cupertino/colors.dart:1228-1237`), so the result is a plain [`Color`]
+    /// frozen on the theme's current quadrant.
+    ///
+    /// The interpolation itself is the foundation's `lerp_srgba` (`t`
+    /// clamped to `0.0..=1.0`, as in [`Self::lerped`]).
+    ///
+    /// Runtime colour *bindings* must keep using [`Self::lerped`] instead,
+    /// which interpolates every quadrant pair and therefore follows later
     /// appearance switches.
     #[must_use]
     pub fn resolved_lerped(&self, theme: &CupertinoThemeData, other: Self, t: f32) -> Color {
@@ -1052,13 +1078,16 @@ impl CupertinoColors {
 /// Global interface elevation for the whole app.
 ///
 /// Bidirectionally synced with [`CupertinoThemeData::interface_level`]
-/// by the theme plugin's per-frame interface-level sync (see the
-/// module docs): setting this resource sets the theme field on the
-/// next frame, and setting the theme field updates this resource —
-/// only unequal values are written, so the pair converges with no
-/// write loop. Defaults to [`CupertinoUserInterfaceLevel::Base`],
-/// like the global `CupertinoUserInterfaceLevel` Flutter's
-/// `CupertinoApp` establishes (`cupertino/app.dart:667-668`).
+/// by the theme plugin's per-frame interface-level sync (see the module
+/// docs): setting this resource sets the theme field on the next frame,
+/// and setting the theme field updates this resource.
+///
+/// Only unequal values are written, so the pair converges with no write
+/// loop.
+///
+/// Defaults to [`CupertinoUserInterfaceLevel::Base`], like the global
+/// `CupertinoUserInterfaceLevel` Flutter's `CupertinoApp` establishes
+/// (`cupertino/app.dart:667-668`).
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct CupertinoInterfaceLevel(pub CupertinoUserInterfaceLevel);
 
@@ -1066,16 +1095,18 @@ pub struct CupertinoInterfaceLevel(pub CupertinoUserInterfaceLevel);
 /// `CupertinoUserInterfaceLevel` inherited widget
 /// (`cupertino/interface_level.dart:41-49`).
 ///
-/// Attach it to any ancestor (or to the bound entity itself): the
-/// runtime colour sync resolves elevation-dependent bindings at or
-/// below that entity against the nearest scope found walking the
-/// `ChildOf` chain up to `bevy_ui_foundation::MAX_ANCESTOR_WALK`
-/// steps, falling back to the theme's interface level beyond that
-/// depth or when no scope encloses the entity — Flutter's
-/// `maybeOf` fallback (`cupertino/colors.dart:1017-1019`). Sheets,
-/// dialogs, action sheets, and popup surfaces stamp
-/// [`Self::elevated`] on their roots by default (Flutter wraps the
-/// same widgets in an elevated level: `cupertino/sheet.dart:744-745`,
+/// Attach it to any ancestor (or to the bound entity itself): the runtime
+/// colour sync resolves elevation-dependent bindings at or below that
+/// entity against the nearest scope found walking the `ChildOf` chain up
+/// to `bevy_ui_foundation::MAX_ANCESTOR_WALK` steps.
+///
+/// Beyond that depth, or when no scope encloses the entity, it falls back
+/// to the theme's interface level — Flutter's `maybeOf` fallback
+/// (`cupertino/colors.dart:1017-1019`).
+///
+/// Sheets, dialogs, action sheets, and popup surfaces stamp
+/// [`Self::elevated`] on their roots by default (Flutter wraps the same
+/// widgets in an elevated level: `cupertino/sheet.dart:744-745`,
 /// `cupertino/dialog.dart:434-435,1347-1348`,
 /// `cupertino/route.dart:1218-1219`).
 ///
@@ -1106,56 +1137,72 @@ impl CupertinoInterfaceLevelScope {
 /// "nur eine opt-in Ancestor-Theme-Komponente für
 /// Laufzeit-Farbbindungen … und keine Spawn-Zeit-Semantik".
 ///
-/// Attach it to any ancestor (or to the bound entity itself): the
-/// runtime colour sync resolves the bindings at or below that entity
-/// against the nearest scope found walking the `ChildOf` chain up to
-/// `bevy_ui_foundation::MAX_ANCESTOR_WALK` steps, falling back to the
-/// global `CupertinoThemeData` resource beyond that depth or when no
-/// scope encloses the entity. The payload is a full theme *snapshot*
-/// (typically the global theme cloned and tweaked through its `with_*`
-/// builders, e.g. `.with_brightness(CupertinoBrightness::Dark)`):
-/// later edits to the global resource do not propagate into the
-/// scope, so mutate this component to update the subtree, and removing
-/// it reverts its former descendants to the global theme on the next
-/// frame. The colour sync reads the colour axes (`brightness`,
-/// `high_contrast`, and — when no [`CupertinoInterfaceLevelScope`] is
-/// in reach — the snapshot's `interface_level`); since WP-24-7
-/// (CUP-F02) the runtime font/icon/direction/locale syncs resolve
-/// their `text_theme`, `icon_theme`, `direction`, and `locale` through
-/// the same nearest-scope walk (`foundations::scope`), so those
-/// snapshot fields govern live descendants too. The scope is still not
-/// a substitute for handing a theme to a *spawn-time builder*:
-/// values a builder already baked from the theme it was handed are
-/// only rewritten by the runtime syncs that own those components.
-/// One live exception (CUP-T01): a snapshot whose `brightness` is
-/// `None` carries no pinned appearance, so its bindings fall back to
-/// the global theme's live platform-brightness cache at resolution
-/// time — Flutter's `brightnessOf` (`cupertino/theme.dart:90-94`,
+/// Attach it to any ancestor (or to the bound entity itself): the runtime
+/// colour sync resolves the bindings at or below that entity against the
+/// nearest scope found walking the `ChildOf` chain up to
+/// `bevy_ui_foundation::MAX_ANCESTOR_WALK` steps.
+///
+/// Beyond that depth, or when no scope encloses the entity, it falls back
+/// to the global `CupertinoThemeData` resource.
+///
+/// The payload is a full theme *snapshot* (typically the global theme
+/// cloned and tweaked through its `with_*` builders, e.g.
+/// `.with_brightness(CupertinoBrightness::Dark)`): later edits to the
+/// global resource do not propagate into the scope.
+///
+/// Mutate this component to update the subtree; removing it reverts its
+/// former descendants to the global theme on the next frame.
+///
+/// The colour sync reads the colour axes (`brightness`, `high_contrast`,
+/// and — when no [`CupertinoInterfaceLevelScope`] is in reach — the
+/// snapshot's `interface_level`).
+///
+/// Since WP-24-7 (CUP-F02) the runtime font/icon/direction/locale syncs
+/// resolve their `text_theme`, `icon_theme`, `direction`, and `locale`
+/// through the same nearest-scope walk (`foundations::scope`), so those
+/// snapshot fields govern live descendants too.
+///
+/// The scope is still not a substitute for handing a theme to a
+/// *spawn-time builder*: values a builder already baked from the theme it
+/// was handed are only rewritten by the runtime syncs that own those
+/// components.
+///
+/// One live exception (CUP-T01): a snapshot whose `brightness` is `None`
+/// carries no pinned appearance, so its bindings fall back to the global
+/// theme's live platform-brightness cache at resolution time instead of
+/// freezing the snapshot's own cache copy.
+///
+/// This matches Flutter's `brightnessOf` (`cupertino/theme.dart:90-94`,
 /// `inheritedTheme?.theme.data.brightness ??
-/// MediaQuery.platformBrightnessOf(context)`) — instead of freezing
-/// the snapshot's own cache copy; a pinned `Some(..)` still wins.
+/// MediaQuery.platformBrightnessOf(context)`); a pinned `Some(..)` still
+/// wins.
+///
 /// The other exception is text scaling (WP-2, CUP-T01): the shared
 /// subtree-resolution helper reads the snapshot's
-/// `effective_text_scale()` as the inherited factor a driven
-/// foundation media-query `TextScaler` (Flutter's
-/// `MediaQueryData.textScaler`, which a nested `CupertinoTheme`
-/// never replaces — it carries no text-scale field,
-/// `cupertino/theme.dart:179-197`) resolves against, and the nearest
-/// subtree `TextScaler` then resolves against that, so a scoped
-/// `text_scale` steers runtime font syncs (WP-3) without touching
-/// spawn-time sizes. The two scope axes
-/// compose independently, like Flutter's separate inherited lookups:
-/// a nearer [`CupertinoInterfaceLevelScope`] still wins the elevation
-/// quadrant over the snapshot's level while brightness/contrast come
-/// from the scope.
+/// `effective_text_scale()` as the inherited factor a driven foundation
+/// media-query `TextScaler` resolves against.
+///
+/// That `TextScaler` is Flutter's `MediaQueryData.textScaler`, which a
+/// nested `CupertinoTheme` never replaces — it carries no text-scale
+/// field (`cupertino/theme.dart:179-197`).
+///
+/// The nearest subtree `TextScaler` then resolves against that factor, so
+/// a scoped `text_scale` steers runtime font syncs (WP-3) without touching
+/// spawn-time sizes.
+///
+/// The two scope axes compose independently, like Flutter's separate
+/// inherited lookups: a nearer [`CupertinoInterfaceLevelScope`] still wins
+/// the elevation quadrant over the snapshot's level while
+/// brightness/contrast come from the scope.
 ///
 /// The scope steers runtime colour *bindings* plus the runtime
-/// font/icon/direction/locale syncs (WP-24-7, CUP-F02); spawn-time
-/// values a builder authored from the theme it was handed (plain
-/// `BackgroundColor`/`TextColor`/`BorderColor` components, cloned
-/// themes, geometries) are documented as untouched unless a runtime
-/// sync owns them — ECS has no `BuildContext`, so there is no
-/// spawn-time inheritance (decision F-02).
+/// font/icon/direction/locale syncs (WP-24-7, CUP-F02).
+///
+/// Spawn-time values a builder authored from the theme it was handed
+/// (plain `BackgroundColor`/`TextColor`/`BorderColor` components, cloned
+/// themes, geometries) are documented as untouched unless a runtime sync
+/// owns them — ECS has no `BuildContext`, so there is no spawn-time
+/// inheritance (decision F-02).
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct CupertinoThemeScope(pub CupertinoThemeData);
 

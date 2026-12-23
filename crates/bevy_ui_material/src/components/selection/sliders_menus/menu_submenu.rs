@@ -45,11 +45,13 @@ pub struct Md3SubmenuPanel {
 /// (WP-28-1/F-18).
 ///
 /// Flutter's `SubmenuButton` resolves `_MenuDefaultsM3.alignment`
-/// (`AlignmentDirectional.topEnd`, `menu_anchor.dart:4231`) against
-/// the row: LTR hangs the panel at the row's right edge, RTL at its
-/// left edge, top-aligned with the row. The default menu padding
-/// offset shifts the panel up by its top padding so the first child
-/// entry aligns with the submenu button (`menu_anchor.dart:2118-2125`).
+/// (`AlignmentDirectional.topEnd`, `menu_anchor.dart:4231`) against the
+/// row: LTR hangs the panel at the row's right edge, RTL at its left edge,
+/// top-aligned with the row.
+///
+/// The default menu padding offset shifts the panel up by its top padding
+/// so the first child entry aligns with the submenu button
+/// (`menu_anchor.dart:2118-2125`).
 #[must_use]
 pub(super) fn submenu_portal_placement(
     direction: LayoutDirection,
@@ -88,16 +90,17 @@ fn submenu_host(menu: Entity, parents: &Query<&ChildOf>) -> Entity {
 
 /// Pending hover-open countdown on a submenu row (WP-27-2/F35).
 ///
-/// Flutter's `SubmenuButton` starts a `Timer(hoverOpenDelay)` when
-/// the button is hovered and cancels it on exit
-/// (`menu_anchor.dart:2336-2350`): the submenu opens only when the
-/// timer fires while the pointer is still on the row. The ECS form
-/// is this component on the row entity, armed by
+/// Flutter's `SubmenuButton` starts a `Timer(hoverOpenDelay)` when the
+/// button is hovered and cancels it on exit (`menu_anchor.dart:2336-2350`):
+/// the submenu opens only when the timer fires while the pointer is still
+/// on the row.
+///
+/// The ECS form is this component on the row entity, armed by
 /// [`on_submenu_row_pointer_over`], cancelled by
 /// [`on_submenu_row_pointer_out`], and expired by
-/// [`advance_submenu_hover_timers_system`]. A zero delay never arms
-/// a timer — the hover opens immediately, like Flutter's
-/// `Duration.zero` fast path (`menu_anchor.dart:2336-2339`).
+/// [`advance_submenu_hover_timers_system`]. A zero delay never arms a
+/// timer — the hover opens immediately, like Flutter's `Duration.zero`
+/// fast path (`menu_anchor.dart:2336-2339`).
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Md3SubmenuHoverTimer {
     /// Parent menu surface that owns the pending panel.
@@ -137,11 +140,12 @@ impl Md3SubmenuHoverTimer {
 /// Hover-entry observer for submenu rows (WP-27-2/F35).
 ///
 /// With a zero effective delay the panel opens immediately (the
-/// pre-existing behaviour). With a positive delay the row instead
-/// arms an [`Md3SubmenuHoverTimer`]; a repeated entry while armed
-/// re-arms the countdown, and
-/// [`advance_submenu_hover_timers_system`] opens the panel on
-/// expiry unless [`on_submenu_row_pointer_out`] cancels first.
+/// pre-existing behaviour). With a positive delay the row instead arms an
+/// [`Md3SubmenuHoverTimer`].
+///
+/// A repeated entry while armed re-arms the countdown, and
+/// [`advance_submenu_hover_timers_system`] opens the panel on expiry
+/// unless [`on_submenu_row_pointer_out`] cancels first.
 pub(super) fn on_submenu_row_pointer_over(
     over: On<PointerOver>,
     mut menus: Query<&mut Md3MenuState>,
@@ -191,14 +195,14 @@ pub(super) fn on_submenu_row_pointer_over(
     );
 }
 
-/// Hover-exit observer for submenu rows (WP-27-2/F35): cancels a
-/// pending [`Md3SubmenuHoverTimer`] so a pointer that leaves before
-/// the delay elapses never opens the panel (Flutter cancels its
+/// Hover-exit observer for submenu rows (WP-27-2/F35).
+///
+/// Cancels a pending [`Md3SubmenuHoverTimer`] so a pointer that leaves
+/// before the delay elapses never opens the panel (Flutter cancels its
 /// hover timer on exit, `menu_anchor.dart:2175-2178`).
 ///
 /// `PointerOut` bubbles to ancestors, so only an event originally
-/// targeting the row itself cancels (the foundation mouse-region
-/// guard).
+/// targeting the row itself cancels (the foundation mouse-region guard).
 pub(super) fn on_submenu_row_pointer_out(out: On<PointerOut>, mut commands: Commands) {
     if out.original_event_target() != out.entity {
         return;
@@ -209,11 +213,12 @@ pub(super) fn on_submenu_row_pointer_out(out: On<PointerOut>, mut commands: Comm
 /// Advances every pending [`Md3SubmenuHoverTimer`] and opens the
 /// submenu panel when a delay elapses (WP-27-2/F35).
 ///
-/// Registered by the selection plugin after the menu display sync.
-/// Expiry removes the timer first, then opens through the same
-/// [`open_submenu_panel`] path hover entry uses — so a zero-delay
-/// hover and a delayed hover land on identical panels. Without a
-/// [`Md3Theme`] resource the expired timer is dropped unopened,
+/// Registered by the selection plugin after the menu display sync. Expiry
+/// removes the timer first, then opens through the same
+/// [`open_submenu_panel`] path hover entry uses — so a zero-delay hover and
+/// a delayed hover land on identical panels.
+///
+/// Without a [`Md3Theme`] resource the expired timer is dropped unopened,
 /// mirroring the hover observer's theme requirement.
 #[allow(
     clippy::redundant_pub_crate,
@@ -262,14 +267,15 @@ pub(crate) fn advance_submenu_hover_timers_system(
 ///
 /// The observer is attached unconditionally and reads the flag at
 /// activation time, so runtime flips of
-/// [`Md3MenuState::anchor_tap_closes_menu`] take effect without
-/// respawning. It only ever closes: an open, enabled menu whose flag
-/// is set closes with [`DismissReason::OutsideClick`] (the tap lands
-/// outside the panel); a closed menu is never opened by an anchor
-/// tap. Toggle behaviour for button triggers stays with the
-/// trigger's own observer (see [`Md3PopupMenuButton::spawn`]), which
-/// — as Flutter documents for `anchorTapClosesMenu: true` on a
-/// toggling button — runs after this close and may reopen the menu.
+/// [`Md3MenuState::anchor_tap_closes_menu`] take effect without respawning.
+/// It only ever closes: an open, enabled menu whose flag is set closes with
+/// [`DismissReason::OutsideClick`] (the tap lands outside the panel); a
+/// closed menu is never opened by an anchor tap.
+///
+/// Toggle behaviour for button triggers stays with the trigger's own
+/// observer (see [`Md3PopupMenuButton::spawn`]), which — as Flutter
+/// documents for `anchorTapClosesMenu: true` on a toggling button — runs
+/// after this close and may reopen the menu.
 pub(super) fn observe_menu_anchor_tap(commands: &mut Commands, anchor: Entity, menu: Entity) {
     if anchor == Entity::PLACEHOLDER {
         return;
@@ -297,13 +303,15 @@ pub(super) fn observe_menu_anchor_tap(commands: &mut Commands, anchor: Entity, m
 /// parent's submenu stack, and spawns the children as an `Md3Menu` panel
 /// under `host` (the parent menu's parent, never the parent menu itself)
 /// carrying an `OverlayPortal` anchored to the parent-menu row `row`.
+///
 /// Placement beside the row (LTR right / RTL left, top-aligned minus the
 /// menu top padding) is owned by the portal through
 /// [`submenu_portal_placement`], and the panel's lifecycle follows the
-/// portal's open/close state. Returns the new panel entity, or `None`
-/// when the entry has no children, is disabled, or the menu is
-/// closed/disabled. Keyboard entry (WP-21-3/M1) uses the returned entity
-/// to hand the panel to native focus acquisition.
+/// portal's open/close state.
+///
+/// Returns the new panel entity, or `None` when the entry has no children,
+/// is disabled, or the menu is closed/disabled. Keyboard entry (WP-21-3/M1)
+/// uses the returned entity to hand the panel to native focus acquisition.
 #[allow(
     clippy::too_many_arguments,
     reason = "observer payload: parent menu, anchor row, portal host, entry index plus state/queries"
@@ -370,10 +378,11 @@ pub(super) fn close_submenu_panels(
 ///
 /// Placement beside the parent-menu row is owned by the panel's own
 /// foundation `bevy_ui_foundation::OverlayPortal`
-/// (`submenu_portal_placement`), so this
-/// cleanup pass only enforces the portal lifecycle: a panel exists
-/// while its parent menu is open and is despawned with the chain. The
-/// panel lives under the host, never inside the parent menu, so it
+/// (`submenu_portal_placement`), so this cleanup pass only enforces the
+/// portal lifecycle: a panel exists while its parent menu is open and is
+/// despawned with the chain.
+///
+/// The panel lives under the host, never inside the parent menu, so it
 /// cannot inherit the parent's scroll or clip (WP-28-1/F-18).
 pub(crate) fn sync_submenu_panels_system(
     panels: Query<(Entity, &Md3SubmenuPanel)>,
@@ -400,9 +409,10 @@ pub(crate) fn sync_submenu_panels_system(
 /// Spawning returns `(button, menu)`: the icon-button entity and the menu
 /// surface entity (kind [`Md3MenuKind::PopupMenu`], 300 ms opening,
 /// 112–280 dp width clamp). Activating the button toggles the menu;
-/// selection dismisses it through the normal menu paths. Opens announce
-/// [`Md3MenuOpened`](crate::core::events::Md3MenuOpened); closes without
-/// a selection announce
+/// selection dismisses it through the normal menu paths.
+///
+/// Opens announce [`Md3MenuOpened`](crate::core::events::Md3MenuOpened);
+/// closes without a selection announce
 /// [`Md3MenuCancelled`](crate::core::events::Md3MenuCancelled) (Flutter
 /// `onOpened`/`onCanceled`, `popup_menu.dart:1360-1381`). Activating a
 /// button with no entries is a no-op, like Flutter's `showButtonMenu`
@@ -538,10 +548,11 @@ impl Md3PopupMenuButton {
     }
 
     /// Sets the panel elevation from a free dp value (Flutter
-    /// `PopupMenuButton.elevation` double), bound continuously
-    /// through [`ThemeElevation::at_dp`] — no quantisation to the
-    /// nearest M3 rung (WP-26-1/F30). Non-finite input keeps the M3
-    /// menu default (Level2, 3 dp).
+    /// `PopupMenuButton.elevation` double), bound continuously through
+    /// [`ThemeElevation::at_dp`] — no quantisation to the nearest M3 rung
+    /// (WP-26-1/F30).
+    ///
+    /// Non-finite input keeps the M3 menu default (Level2, 3 dp).
     #[must_use]
     pub const fn elevation_dp(mut self, dp: f32) -> Self {
         self.elevation = Some(if dp.is_finite() {
@@ -589,8 +600,9 @@ impl Md3PopupMenuButton {
         self
     }
 
-    /// Sets the entry highlighted on open by item id, mirroring
-    /// Flutter's value match (`represents(initialValue)` picks the
+    /// Sets the entry highlighted on open by item id.
+    ///
+    /// Mirrors Flutter's value match (`represents(initialValue)` picks the
     /// first matching entry, `popup_menu.dart:1018-1023`).
     #[must_use]
     pub fn initial_value(mut self, id: impl Into<String>) -> Self {
@@ -600,9 +612,10 @@ impl Md3PopupMenuButton {
     }
 
     /// Sets the uniform trigger padding in logical pixels (Flutter
-    /// `PopupMenuButton.padding`, default `EdgeInsets.all(8.0)`):
-    /// applied per side to the icon trigger. The custom-child trigger
-    /// keeps its button-tier padding.
+    /// `PopupMenuButton.padding`, default `EdgeInsets.all(8.0)`).
+    ///
+    /// Applied per side to the icon trigger. The custom-child trigger keeps
+    /// its button-tier padding.
     #[must_use]
     pub const fn padding_dp(mut self, padding_dp: f32) -> Self {
         self.padding_dp = padding_dp;
@@ -682,8 +695,10 @@ impl Md3PopupMenuButton {
     /// The ECS equivalent of Flutter's `PopupMenuButton.child`
     /// (`popup_menu.dart:1330`): the closure builds the trigger content
     /// (typically a label/icon row with its own `Node` sizing) inside a
-    /// text-variant button, replacing the icon. Toggle behaviour,
-    /// panel options, and events are identical to [`Self::spawn`].
+    /// text-variant button, replacing the icon.
+    ///
+    /// Toggle behaviour, panel options, and events are identical to
+    /// [`Self::spawn`].
     ///
     /// Returns `(button_entity, menu_entity)`.
     #[must_use]
@@ -738,9 +753,10 @@ pub fn md_popup_menu_button(
 ///
 /// Selection or outside dismissal inside a submenu closes the whole menu
 /// chain in Flutter (`MenuAnchor` routes pop together); the panel's own
-/// `Md3Dismissed` covers the panel entity, this helper mirrors it on
-/// the parent so hosts see one dismissal per surface. No-op for top-level
-/// menus (no [`Md3SubmenuPanel`] marker).
+/// `Md3Dismissed` covers the panel entity, this helper mirrors it on the
+/// parent so hosts see one dismissal per surface.
+///
+/// No-op for top-level menus (no [`Md3SubmenuPanel`] marker).
 pub(super) fn dismiss_parent_menu(
     menu_entity: Entity,
     reason: DismissReason,

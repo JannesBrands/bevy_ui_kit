@@ -1,3 +1,6 @@
+//! `FadeInImage`: a placeholder image that fades out while the target
+//! image fades in, mirroring Flutter's widget of the same name.
+
 use super::curve::EasingCurve;
 use super::helpers::{attach_local_opacity, sanitize_duration};
 use super::timed::TimedCurve;
@@ -129,11 +132,14 @@ impl FadeInImageState {
 /// Placeholder-then-image primitive mirroring Flutter's `FadeInImage`.
 ///
 /// The placeholder image sizes the box; the target image is overlaid and faded
-/// in when the host calls [`FadeInImageState::reveal`]. In the default
-/// [`FadeInImageTransition::Sequential`] mode the placeholder fades out first
-/// (`fadeOutDuration`/`fadeOutCurve`) and the target fades in afterwards
-/// (`fadeInDuration`/`fadeInCurve`). `placeholderScale`, the error builders, and
-/// semantic options are not modelled.
+/// in when the host calls [`FadeInImageState::reveal`].
+///
+/// In the default [`FadeInImageTransition::Sequential`] mode the placeholder
+/// fades out first (`fadeOutDuration`/`fadeOutCurve`) and the target fades in
+/// afterwards (`fadeInDuration`/`fadeInCurve`).
+///
+/// `placeholderScale`, the error builders, and semantic options are not
+/// modelled.
 pub struct FadeInImage {
     placeholder: Handle<Image>,
     image: Handle<Image>,

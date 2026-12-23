@@ -1,3 +1,10 @@
+//! Tab scaffold and per-tab views.
+//!
+//! A [`CupertinoTabScaffold`] stacks the active [`CupertinoTabView`] above a
+//! [`CupertinoTabBar`]. Tabs can spawn lazily on first activation, each view
+//! may host its own navigator, and the scaffold swaps the visible view
+//! whenever the bar emits [`CupertinoTabChanged`].
+
 use super::helpers::{CupertinoScaffoldBottomInset, no_scaling_scaler, no_scaling_theme};
 use super::{
     BackgroundColor, ChildOf, Children, Commands, Component, CupertinoBgColor, CupertinoContent,

@@ -41,6 +41,7 @@ use bevy::ui::{BorderRadius, Overflow};
 use bevy_ui_foundation::ScrollAxis;
 use bevy_ui_foundation::scroll::ScrollPhysics;
 
+/// Spawns the list section, inset-grouped rows, form fields and expansion tile.
 pub(super) fn spawn_lists_section(
     commands: &mut Commands,
     grid: Entity,
@@ -102,6 +103,7 @@ pub(super) fn spawn_lists_section(
     // only accepts a plain end-aligned text child, so the gallery composes
     // the inset-grouped card (same pattern as the text-inputs section) with
     // a borderless field per row instead.
+    /// Spawns a prefix label, a borderless text field and an optional helper line.
     fn spawn_form_field_row(
         commands: &mut Commands,
         parent: Entity,
@@ -252,6 +254,7 @@ pub(super) fn spawn_lists_section(
 // Dialogs
 // ---------------------------------------------------------------------------
 
+/// Spawns the inline alert dialog, action sheet, popup surface and sheet previews.
 pub(super) fn spawn_dialogs_section(
     commands: &mut Commands,
     grid: Entity,
@@ -471,6 +474,7 @@ pub(super) fn spawn_dialogs_section(
 // Pickers
 // ---------------------------------------------------------------------------
 
+/// Spawns the picker, date picker and timer picker previews.
 pub(super) fn spawn_pickers_section(
     commands: &mut Commands,
     grid: Entity,
@@ -633,6 +637,7 @@ fn on_cupertino_picker_changed(
 // Text inputs
 // ---------------------------------------------------------------------------
 
+/// Spawns the text field, form row, search field and selection toolbar previews.
 pub(super) fn spawn_text_inputs_section(
     commands: &mut Commands,
     grid: Entity,
@@ -766,6 +771,7 @@ pub(super) fn spawn_text_inputs_section(
 // Feedback
 // ---------------------------------------------------------------------------
 
+/// Spawns the activity indicators, scrollbar and sliver refresh control previews.
 pub(super) fn spawn_feedback_section(
     commands: &mut Commands,
     grid: Entity,

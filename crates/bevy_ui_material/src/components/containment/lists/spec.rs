@@ -75,11 +75,13 @@ pub const LIST_ITEM_MIN_VERTICAL_PADDING_DP: f32 = 8.0;
 ///
 /// Flutter positions the two text rows by their baselines
 /// (`targetTitleY`/`targetSubtitleY`, `list_tile.dart:1629-1634`) using the
-/// laid-out text's ascent. `bevy_ui` has no baseline at spawn time, so the
-/// initial spawn uses three quarters of the token line height; once text is
-/// shaped, `sync_md3_list_item_text_baselines_system` (SURF-04) refines the
-/// offsets from the measured `TextLayoutInfo` glyph baselines and logical
-/// text extents.
+/// laid-out text's ascent.
+///
+/// `bevy_ui` has no baseline at spawn time, so the initial spawn uses three
+/// quarters of the token line height; once text is shaped,
+/// `sync_md3_list_item_text_baselines_system` (SURF-04) refines the offsets
+/// from the measured `TextLayoutInfo` glyph baselines and logical text
+/// extents.
 pub const LIST_ITEM_BASELINE_FRACTION: f32 = 0.75;
 
 /// Resolves the spawn-time approximated baseline offset of a text row.
@@ -159,11 +161,12 @@ pub enum Md3ListItemStyle {
     /// Material Expressive list item with stronger type and spacing:
     /// emphasized type tokens and a wider slot gap (see
     /// [`Md3ListItemSpec::headline_type_token`] /
-    /// [`Md3ListItemSpec::effective_gap_dp`]). Combined with
-    /// [`Md3ListItemKind::Segmented`] it also paints the separated
-    /// container surface (see
-    /// [`Md3ListItemSpec::paints_separated_surface`]); baseline
-    /// segmented tiles keep Flutter's plain `Surface` paint.
+    /// [`Md3ListItemSpec::effective_gap_dp`]).
+    ///
+    /// Combined with [`Md3ListItemKind::Segmented`] it also paints the
+    /// separated container surface (see
+    /// [`Md3ListItemSpec::paints_separated_surface`]); baseline segmented
+    /// tiles keep Flutter's plain `Surface` paint.
     Expressive,
 }
 
@@ -355,11 +358,12 @@ impl Md3ListItemSpec {
     ///
     /// An explicit positive finite `min_tile_height` replaces the tier
     /// entirely (`_targetTileHeight = _minTileHeight ?? _defaultTileHeight`,
-    /// `list_tile.dart:1503`); otherwise the tier (dense or standard) is
-    /// adjusted by the visual density's vertical component
-    /// (`list_tile.dart:1493-1500`). Invalid stored values (non-finite or
-    /// non-positive) are repaired to the density-adjusted tier instead of
-    /// propagating into layout.
+    /// `list_tile.dart:1503`).
+    ///
+    /// Otherwise the tier (dense or standard) is adjusted by the visual
+    /// density's vertical component (`list_tile.dart:1493-1500`). Invalid
+    /// stored values (non-finite or non-positive) are repaired to the
+    /// density-adjusted tier instead of propagating into layout.
     #[must_use]
     pub const fn target_height_dp(self, dense: bool) -> f32 {
         if let Some(min_height) = self.min_tile_height
@@ -398,10 +402,11 @@ impl Md3ListItemSpec {
     ///
     /// Baseline segmented tiles deliberately keep the Flutter
     /// `ListTile` paint (`scheme.surface` backing material, selected
-    /// and unselected alike); the separated container fill is the
-    /// documented expressive-segmented look (`rounded, separated`
-    /// items on a contrasting container), which is invisible over a
-    /// same-coloured `Surface` backing.
+    /// and unselected alike).
+    ///
+    /// The separated container fill is the documented expressive-segmented
+    /// look (`rounded, separated` items on a contrasting container), which
+    /// is invisible over a same-coloured `Surface` backing.
     #[must_use]
     pub const fn paints_separated_surface(self) -> bool {
         self.style.is_expressive() && self.kind.is_segmented()
@@ -449,22 +454,27 @@ impl Md3ListItemSpec {
     /// The target baselines are 32/52 dp (standard two-line), 28/48 dp
     /// (dense two-line or standard three-line), or 22/42 dp (dense
     /// three-line), with the subtitle target additionally shifted by
-    /// `visualDensity.vertical * 2`. Overlap between the rows is split
-    /// evenly (`halfOverlap`); if the ideal title top would go above
-    /// [`LIST_ITEM_MIN_VERTICAL_PADDING_DP`] or the subtitle would end
-    /// within that padding of the target tile bottom, Flutter's compact
-    /// fallback stacks the rows at the minimum padding instead.
+    /// `visualDensity.vertical * 2`.
+    ///
+    /// Overlap between the rows is split evenly (`halfOverlap`); if the
+    /// ideal title top would go above [`LIST_ITEM_MIN_VERTICAL_PADDING_DP`]
+    /// or the subtitle would end within that padding of the target tile
+    /// bottom, Flutter's compact fallback stacks the rows at the minimum
+    /// padding instead.
     ///
     /// `bevy_ui` columns cannot place rows absolutely, so callers apply
     /// [`Md3ListItemTextOffsets::title_top_dp`] as the content node's top
     /// margin and [`Md3ListItemTextOffsets::subtitle_gap_dp`] as its
-    /// `row_gap`. The spawn formulas use the token line heights and the
+    /// `row_gap`.
+    ///
+    /// The spawn formulas use the token line heights and the
     /// [`list_item_baseline_dp`] approximation; `Md3ListItem` refines the
     /// content offsets from measured shaped text baselines and logical
     /// heights in `PostLayout` (SURF-04), while headless/unshaped tiles
-    /// keep these spawn values. Tiles without supporting text keep
-    /// Flutter's centred title (`list_tile.dart:1619-1621`) and must not
-    /// use these offsets.
+    /// keep these spawn values.
+    ///
+    /// Tiles without supporting text keep Flutter's centred title
+    /// (`list_tile.dart:1619-1621`) and must not use these offsets.
     #[must_use]
     pub const fn text_offsets_dp(
         self,

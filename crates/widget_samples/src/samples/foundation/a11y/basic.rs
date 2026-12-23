@@ -14,6 +14,7 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Spawns the `Semantics` sample page.
 pub(super) fn sample_semantics(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -198,6 +199,7 @@ pub(super) fn sample_semantics(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Observes the slider's actions and wires the increment/decrement buttons.
 fn wire_slider_actions(
     commands: &mut Commands,
     slider: Entity,

@@ -111,8 +111,10 @@ pub const INDETERMINATE_DURATION_SECS: f32 = 1.8;
 /// `_kIndeterminateCircularDuration = 1333 * 2222 ms`
 /// (`progress_indicator.dart:26`): the head and tail sweeps repeat every
 /// `1333 ms`, the arc offset every `1333 ms`, and the rotation every
-/// `2222 ms`. The head grows over the first half of this cycle and the tail
-/// catches up over the second half, while the arc keeps rotating.
+/// `2222 ms`.
+///
+/// The head grows over the first half of this cycle and the tail catches up
+/// over the second half, while the arc keeps rotating.
 pub const CIRCULAR_INDETERMINATE_DURATION_SECS: f32 = 1.333;
 
 /// Duration of one full clockwise rotation of the indeterminate arc in seconds.
@@ -167,8 +169,9 @@ pub const FOUR_COLOR_TOKENS: [SemanticToken; 4] = [
 /// is an internal Material component), so the orb rotation aligns with
 /// the circular indeterminate revolution the crate already reproduces
 /// exactly: one full turn per [`CIRCULAR_INDETERMINATE_ROTATION_SECS`]
-/// (`2222 ms`, `_kIndeterminateCircularDuration / _rotationCount`). The
-/// `450 ms` shape-morph step (`SHAPE_MORPH_DURATION_SECS` in
+/// (`2222 ms`, `_kIndeterminateCircularDuration / _rotationCount`).
+///
+/// The `450 ms` shape-morph step (`SHAPE_MORPH_DURATION_SECS` in
 /// `crate::effects::shape_morph`) is unchanged; only the continuous orb
 /// rotation adopts the circular period, replacing the previously invented
 /// `2.5 rad/s`. The gallery preview in `examples/gallery.rs` still hardcodes

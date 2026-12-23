@@ -119,14 +119,15 @@ pub(super) const fn resolve_bar_label_behavior(
     }
 }
 
-/// Builds the bar's bottom safe-area policy (Flutter `SafeArea`
-/// around the fixed-height bar, `material/navigation_bar.dart:291-292`):
-/// the spawn `Node` height already is `style.height_dp`, so folding
-/// the inset over it yields `style.height_dp + bottom_inset` without
-/// hard-coding 80. `maintainBottomViewPadding` forwards to the same
-/// `SafeArea` (`navigation_bar.dart:121,292`, WP-25-1/ADAPT-11);
-/// `None` when neither the bottom edge nor a pinned inset nor that
-/// flag asks for a policy.
+/// Builds the bar's bottom safe-area policy (Flutter `SafeArea` around the
+/// fixed-height bar, `material/navigation_bar.dart:291-292`).
+///
+/// The spawn `Node` height already is `style.height_dp`, so folding the inset
+/// over it yields `style.height_dp + bottom_inset` without hard-coding 80.
+///
+/// `maintainBottomViewPadding` forwards to the same `SafeArea`
+/// (`navigation_bar.dart:121,292`, WP-25-1/ADAPT-11); `None` when neither the
+/// bottom edge nor a pinned inset nor that flag asks for a policy.
 pub(super) const fn navigation_bar_safe_area_policy(
     maintain_bottom: bool,
     maintain_bottom_view_padding: bool,

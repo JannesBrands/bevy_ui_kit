@@ -249,13 +249,15 @@ impl Default for Md3FabMenu {
 ///
 /// The label pill hangs off the action root in an absolutely positioned,
 /// full-height holder anchored to the root's right edge (the same holder
-/// pattern as the action tooltip bubble): because it lives *inside* the
-/// action root, the open/close display toggling on the root shows and
-/// hides it together with the FAB, and the menu column layout, observers
-/// (which resolve the menu through the action's parent), and tab stops
-/// keep their historical shape. Without this node the entry label reached
-/// only the FAB's accessibility name and an open menu showed bare icons
-/// (audit A05-2).
+/// pattern as the action tooltip bubble).
+///
+/// Because it lives *inside* the action root, the open/close display toggling
+/// on the root shows and hides it together with the FAB. The menu column
+/// layout, observers (which resolve the menu through the action's parent), and
+/// tab stops keep their historical shape.
+///
+/// Without this node the entry label reached only the FAB's accessibility name
+/// and an open menu showed bare icons (audit A05-2).
 fn spawn_visible_action_label(
     commands: &mut Commands<'_, '_>,
     action: Entity,
@@ -326,16 +328,16 @@ pub(crate) struct Md3FabMenuTabStopSyncRegistered;
 
 /// Queues the one-time registration of [`reconcile_fab_menu_tab_stops_system`].
 ///
-/// The closed menu's close button is an icon button: its surface spawn
-/// inserts a `TabIndex(0)`, the spawn-time sync below removes it, but the
-/// icon-button `Changed` sync (registered by the same spawn, in
-/// `PostUpdate`) re-adds it on the first frame — and whether the
-/// `Changed<Md3FabMenuState>` menu sync runs before or after it is not
-/// ordered, so the stale stop survives. The reconciliation system runs
-/// in `Last`, after every `PostUpdate` sync, and removes tab stops the
-/// menu state does not want, so the spawn state is correct from the
-/// first frame on. Queued from [`Md3FabMenu::spawn`], the same pattern
-/// as `ensure_action_sync_runtime`.
+/// The closed menu's close button is an icon button: its surface spawn inserts
+/// a `TabIndex(0)`, the spawn-time sync below removes it, but the icon-button
+/// `Changed` sync (registered by the same spawn, in `PostUpdate`) re-adds it on
+/// the first frame. Whether the `Changed<Md3FabMenuState>` menu sync runs before
+/// or after it is not ordered, so the stale stop survives.
+///
+/// The reconciliation system runs in `Last`, after every `PostUpdate` sync, and
+/// removes tab stops the menu state does not want, so the spawn state is
+/// correct from the first frame on. Queued from [`Md3FabMenu::spawn`], the same
+/// pattern as `ensure_action_sync_runtime`.
 fn ensure_fab_menu_tab_stop_sync(commands: &mut Commands<'_, '_>) {
     commands.queue(|world: &mut World| {
         if world.contains_resource::<Md3FabMenuTabStopSyncRegistered>() {
@@ -357,12 +359,13 @@ fn ensure_fab_menu_tab_stop_sync(commands: &mut Commands<'_, '_>) {
 
 /// Removes tab stops the current menu state does not want.
 ///
-/// Removal-only backstop for the spawn-time and toggle-time syncs: the
-/// trigger is a tab stop only while the menu is closed, the close button
-/// and actions only while it is open, and nothing while the menu is
-/// disabled. Desired stops are never inserted here (the spawn/toggle
-/// syncs own insertion), so this system only ever prunes stops a sync
-/// re-added out of turn — notably the closed close button's.
+/// Removal-only backstop for the spawn-time and toggle-time syncs: the trigger
+/// is a tab stop only while the menu is closed, the close button and actions
+/// only while it is open, and nothing while the menu is disabled.
+///
+/// Desired stops are never inserted here (the spawn/toggle syncs own
+/// insertion), so this system only ever prunes stops a sync re-added out of
+/// turn, notably the closed close button's.
 pub(crate) fn reconcile_fab_menu_tab_stops_system(
     menus: Query<(&FabMenu, &Md3FabMenuState)>,
     tabs: Query<(), bevy::ecs::query::With<TabIndex>>,

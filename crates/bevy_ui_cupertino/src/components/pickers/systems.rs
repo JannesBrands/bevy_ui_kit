@@ -56,19 +56,20 @@ use super::wheel_paint::{
 
 // ── Selection sync ────────────────────────────────────────────────────────
 
-/// Mirrors foundation scroll state into each wheel adapter and
-/// reports selection changes.
+/// Mirrors foundation scroll state into each wheel adapter and reports
+/// selection changes.
 ///
-/// Per wheel: the drum height is re-measured from `ComputedNode`
-/// (C25 — a 150 dp parent re-centres the drum at 75 dp and re-pins
-/// the scroll extents so the snap range follows), physics/enabled
-/// are kept in step with the adapter, the adapter caches are
-/// refreshed from `ScrollViewState`/`FixedExtentSnap`, index
-/// crossings report per `changeReportingBehavior` (haptics unless
+/// Per wheel: the drum height is re-measured from `ComputedNode` (C25 — a
+/// 150 dp parent re-centres the drum at 75 dp and re-pins the scroll extents
+/// so the snap range follows), physics/enabled are kept in step with the
+/// adapter, and the adapter caches are refreshed from
+/// `ScrollViewState`/`FixedExtentSnap`.
+///
+/// Index crossings report per `changeReportingBehavior` (haptics unless
 /// tap-suppressed), settle edges normalize date columns, and
-/// [`CupertinoPickerSelectedIndex`] follows the representative
-/// index. Runs after the foundation sync pass in the plugin chain,
-/// so same-frame settlements report in the same frame.
+/// [`CupertinoPickerSelectedIndex`] follows the representative index. Runs
+/// after the foundation sync pass in the plugin chain, so same-frame
+/// settlements report in the same frame.
 #[allow(
     clippy::too_many_lines,
     reason = "one cohesive per-wheel sync: measure, mirror, report, settle"
@@ -259,18 +260,21 @@ fn animate_column_toward(
     let _ = animate_picker_to_item(state, snap, desired_i, duration_secs, curve);
 }
 
-/// WP-24-7/CUP-F02: a [`CupertinoThemeScope`] governing a date picker
-/// supplies its locale (Flutter's nearest `CupertinoTheme` governing
-/// descendants, `cupertino/theme.dart:69-73`): the owner state's locale
-/// follows the scope snapshot, and every date-column wheel regenerates
-/// its labels/semantics (materialized columns) or swaps its lazy label
-/// provider (medium/year columns) from the updated state, so month
-/// names, weekday prefixes, and medium-date rows repaint in the scoped
-/// locale on the next visuals pass. Removing the scope falls back to
-/// the global theme's current locale. Without a scope edit the
-/// spawn-time snapshot (`date_spawn`) stands untouched — a global
-/// locale edit alone never rewrites a live picker (the documented
-/// snapshot policy), and idle frames return after draining the
+/// Re-localizes date pickers governed by a theme scope (WP-24-7/CUP-F02).
+///
+/// A [`CupertinoThemeScope`] governing a date picker supplies its locale
+/// (Flutter's nearest `CupertinoTheme` governing descendants,
+/// `cupertino/theme.dart:69-73`): the owner state's locale follows the scope
+/// snapshot, and every date-column wheel regenerates its labels/semantics
+/// (materialized columns) or swaps its lazy label provider (medium/year
+/// columns) from the updated state. Month names, weekday prefixes, and
+/// medium-date rows then repaint in the scoped locale on the next visuals
+/// pass.
+///
+/// Removing the scope falls back to the global theme's current locale.
+/// Without a scope edit the spawn-time snapshot (`date_spawn`) stands
+/// untouched — a global locale edit alone never rewrites a live picker (the
+/// documented snapshot policy) — and idle frames return after draining the
 /// removal store.
 #[allow(
     clippy::too_many_arguments,
@@ -476,19 +480,20 @@ pub(super) fn sync_timer_column_programmatic_system(
 
 // ── Fonts & tab stops ─────────────────────────────────────────────────────
 
-/// Re-derives wheel row font sizes/weights/tracking from the bound
-/// theme styles when any text-scale input changes (WP-16 live text
-/// scaling; WP-3 subtree gate). Idle frames return unless the
-/// theme, media query, a subtree scaler, or a scope changed (or
-/// was removed); writes land only on divergence, and the base size
-/// always comes from the theme style, never back-computed from a
-/// previously scaled size. Timer rows re-derive from
-/// `pickerTextStyle` magnified by 34/32, date rows from
-/// `dateTimePickerTextStyle` — but both stay at scale 1.0 under
-/// Flutter's `withNoTextScaling` wrappers (re-audit C-05), while
-/// plain-picker rows follow the resolved ambient scale. Timer
-/// unit labels keep their fixed 17 pt/w600 base, with tracking
-/// inherited from the picker style.
+/// Re-derives wheel row font sizes/weights/tracking from the bound theme
+/// styles when any text-scale input changes (WP-16 live text scaling; WP-3
+/// subtree gate).
+///
+/// Idle frames return unless the theme, media query, a subtree scaler, or a
+/// scope changed (or was removed). Writes land only on divergence, and the
+/// base size always comes from the theme style, never back-computed from a
+/// previously scaled size.
+///
+/// Timer rows re-derive from `pickerTextStyle` magnified by 34/32, date rows
+/// from `dateTimePickerTextStyle` — but both stay at scale 1.0 under
+/// Flutter's `withNoTextScaling` wrappers (re-audit C-05), while plain-picker
+/// rows follow the resolved ambient scale. Timer unit labels keep their fixed
+/// 17 pt/w600 base, with tracking inherited from the picker style.
 pub(super) fn sync_wheel_fonts_system(
     theme: Res<CupertinoThemeData>,
     registry: Option<Res<CupertinoFontRegistry>>,
@@ -646,21 +651,23 @@ fn localized_timer_unit_word(
     label.unwrap_or_else(|| timer_unit_word(column, value).to_owned())
 }
 
-/// Cylindrical paint sync (WP-3/C26/C27): positions pool rows from
-/// the foundation scroll offset.
+/// Cylindrical paint sync (WP-3/C26/C27): positions pool rows from the
+/// foundation scroll offset.
 ///
-/// For each pool slot: the representative index recycles in place
-/// (labels compared as `&str` before any clone; builder rows are
-/// despawned/rebuilt through the `VirtualItemBuildFn` delegate),
-/// the row's content-space `top` is
-/// `legal_offset + centre + sin(angle) * radius - extent / 2` (the
-/// root's `ScrollPosition` shifts content back to screen space),
-/// and its `UiTransform` carries the non-uniform cylindrical scale
-/// plus the off-axis origin translation from the measured column
-/// width. Rows crossing the drum edge cull to opacity 0 (audit
-/// P01-1/P02-1/P03-1). The spacer height, timer-unit top/left, and
-/// default overlay top follow the same legal-offset arithmetic.
-/// Writes land only on divergence, so a parked wheel stays quiet.
+/// For each pool slot, the representative index recycles in place (labels
+/// compared as `&str` before any clone; builder rows are despawned/rebuilt
+/// through the `VirtualItemBuildFn` delegate).
+///
+/// The row's content-space `top` is
+/// `legal_offset + centre + sin(angle) * radius - extent / 2` (the root's
+/// `ScrollPosition` shifts content back to screen space), and its
+/// `UiTransform` carries the non-uniform cylindrical scale plus the off-axis
+/// origin translation from the measured column width.
+///
+/// Rows crossing the drum edge cull to opacity 0 (audit P01-1/P02-1/P03-1).
+/// The spacer height, timer-unit top/left, and default overlay top follow the
+/// same legal-offset arithmetic. Writes land only on divergence, so a parked
+/// wheel stays quiet.
 #[allow(
     clippy::too_many_lines,
     reason = "one cohesive paint pass over pool rows, unit label, overlay, and a11y per wheel"

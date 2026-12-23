@@ -77,47 +77,54 @@ pub(super) struct ClearButtonIconQueries<'w, 's> {
 /// value entity in native mode (WP-11/A-03: [`CupertinoNativeTextInput`]
 /// maps the focused editor back to its owner, so the focus flag, tint,
 /// and caret stay on the field the user sees) — so keyboard traversal
-/// focuses a field without any pointer involvement. The border colour never changes with focus
-/// (Flutter's default border side is width `0.0` and is not tinted on
-/// focus, C57); a disabled field keeps the disabled background and never
-/// reports focus. A field spawned with `autofocus` carries a one-shot
-/// request marker this pass consumes by claiming `InputFocus`.
+/// focuses a field without any pointer involvement.
+///
+/// The border colour never changes with focus (Flutter's default border
+/// side is width `0.0` and is not tinted on focus, C57); a disabled field
+/// keeps the disabled background and never reports focus. A field spawned
+/// with `autofocus` carries a one-shot request marker this pass consumes
+/// by claiming `InputFocus`.
 ///
 /// Change-gated (the MD3 `visual_sync` pattern): a field's surfaces, value
 /// span painting, placeholder, and clear button are only visited when its
 /// [`CupertinoTextFieldState`] changed since the last run, its effective
 /// focus flipped, the theme changed, or any text-scale input changed
 /// (WP-3: media query, subtree scaler, or scope — font sizes resolve
-/// per entity through them). Idle fields cost one
-/// `is_changed` snapshot per frame — no `display_text()` clone, no span
-/// reconciliation, and no `set_focused` write (which previously marked
-/// the state changed every frame). The first pass after a spawn always
-/// runs: a freshly inserted state component reads as changed.
+/// per entity through them).
+///
+/// Idle fields cost one `is_changed` snapshot per frame — no
+/// `display_text()` clone, no span reconciliation, and no `set_focused`
+/// write (which previously marked the state changed every frame). The
+/// first pass after a spawn always runs: a freshly inserted state
+/// component reads as changed.
 ///
 /// Selection painting span-splits the value (see the `value_text_segments`
 /// helper): `TextSpan` children carry the selected range, the remainder
 /// (normal label colour), and any IME preedit (secondary, underlined).
+///
 /// The selected span's *foreground* is always the normal label colour;
 /// while focused it additionally carries the theme primary at
 /// [`TEXT_SELECTION_HIGHLIGHT_ALPHA`] as its `TextBackgroundColor`
 /// highlight behind the glyphs (CUP-19 — Flutter paints
-/// `selectionColor` as the background rect, `text_field.dart:1550-1555,1597`,
-/// never as a foreground tint), and unfocused spans carry no
-/// background at all. Spans are reused
-/// positionally; the caret node is offset inside the text block by the
-/// caret step system when layout glyphs are available. Prefix/suffix
-/// overlays follow their visibility modes (plus the suffix-or-clear
-/// fallback), the value/placeholder font size follows the theme's text
-/// style, and their justification follows the state's alignment and
-/// resolved direction.
+/// `selectionColor` as the background rect,
+/// `text_field.dart:1550-1555,1597`, never as a foreground tint), and
+/// unfocused spans carry no background at all.
+///
+/// Spans are reused positionally; the caret node is offset inside the text
+/// block by the caret step system when layout glyphs are available.
+/// Prefix/suffix overlays follow their visibility modes (plus the
+/// suffix-or-clear fallback), the value/placeholder font size follows the
+/// theme's text style, and their justification follows the state's
+/// alignment and resolved direction.
 ///
 /// The search field's surface is its root: it has no border, and
 /// WP-14/C50 removed its invented focus tint — the decoration
 /// colour (the root's `CupertinoBgColor` binding) paints in every
 /// state, focused and disabled included
-/// (`cupertino/search_field.dart:525-530`). The snapshot pass also
-/// keeps `TabIndex` in step with `disabled` (C54), clears focus
-/// when a field is disabled while focused, and applies
+/// (`cupertino/search_field.dart:525-530`).
+///
+/// The snapshot pass also keeps `TabIndex` in step with `disabled` (C54),
+/// clears focus when a field is disabled while focused, and applies
 /// `select_all_on_focus` on the focus edge (F7).
 #[allow(
     private_interfaces,
@@ -943,13 +950,16 @@ fn effective_placeholder<'a>(
 /// the last run (or that have no properties yet — a host-removed
 /// properties component is rebuilt with the role its root marker
 /// implies: [`Role::SearchInput`] for a search field, [`Role::TextInput`]
-/// otherwise). Within a run the properties are only rewritten when a
-/// field actually diverges, so idle frames stay write-free.
+/// otherwise).
+///
+/// Within a run the properties are only rewritten when a field actually
+/// diverges, so idle frames stay write-free.
 ///
 /// The label is the explicit `CupertinoTextFieldAccessibilityLabel`
 /// when present, else the placeholder; with an explicit label the
-/// placeholder is exposed via the `placeholder_text` property. The
-/// value is the masked display text — secure fields expose one bullet
+/// placeholder is exposed via the `placeholder_text` property.
+///
+/// The value is the masked display text — secure fields expose one bullet
 /// per grapheme cluster and never their secret. Disabled fields gain
 /// the disabled flag (the foundation sync drops their actions).
 #[allow(

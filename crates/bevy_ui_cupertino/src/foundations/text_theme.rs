@@ -10,64 +10,77 @@
 //! an optional host-loaded font ([`CupertinoTextStyle::font_family`]), an
 //! optional line-height ratio ([`CupertinoTextStyle::line_height`], Flutter's
 //! `TextStyle.height`), and a text decoration
-//! ([`CupertinoTextStyle::decoration`], Flutter's `TextDecoration`): the
+//! ([`CupertinoTextStyle::decoration`], Flutter's `TextDecoration`). The
 //! shared spawn helpers project them onto Bevy's `TextFont.font`,
 //! `LineHeight::RelativeToFont`, and the `Underline`/`Strikethrough`
-//! components. Flutter's default styles name their fonts
+//! components.
+//!
+//! Flutter's default styles name their fonts
 //! `CupertinoSystemText`/`CupertinoSystemDisplay`
-//! (`cupertino/text_theme.dart:19-26,81-88`) — font-family *names*, not
-//! loadable handles — so every default style here carries the name
+//! (`cupertino/text_theme.dart:19-26,81-88`), which are font-family *names*,
+//! not loadable handles. So every default style here carries the name
 //! ([`CUPERTINO_SYSTEM_TEXT_FONT_FAMILY`] /
 //! [`CUPERTINO_SYSTEM_DISPLAY_FONT_FAMILY`], CUP-F01) while its handle
 //! stays `None` (the ambient host font), and a host that wants the system
 //! font loads a handle itself and attaches it with
-//! [`CupertinoTextStyle::with_font_family`]. Flutter's
-//! `TextDecoration.overline` has no Bevy equivalent (Bevy text has no
-//! overline component), so [`CupertinoTextDecoration`] deliberately has no
-//! overline variant and that part of a Flutter style is dropped, documented
-//! here rather than faked.
+//! [`CupertinoTextStyle::with_font_family`].
+//!
+//! Flutter's `TextDecoration.overline` has no Bevy equivalent (Bevy text
+//! has no overline component), so [`CupertinoTextDecoration`] deliberately
+//! has no overline variant and that part of a Flutter style is dropped,
+//! documented here rather than faked.
 //!
 //! The remaining Flutter `TextStyle` core fields (WP-24-7, CUP-F01) ride
-//! along the same way: `inherit` merge participation, the font-family
-//! name, `fontStyle` (projected onto `TextFont.style`), `wordSpacing`,
-//! `backgroundColor` (projected onto `TextBackgroundColor`), `foreground`
-//! (the paint colour, winning over `color` on resolution exactly like
-//! Flutter's merge favour), `decorationColor` (projected onto
-//! `UnderlineColor`/`StrikethroughColor`), `decorationStyle` and
-//! `decorationThickness`, `shadows`, `fontFeatures` (projected onto
-//! `TextFont.font_features`), and `fontVariations` (projected onto
-//! `TextFont.font_variations`). Bevy text has no word-spacing, shadow, or
-//! decoration-style/thickness component, so those four fields are carried
-//! (and resolved through their `resolved_*` readers) but deliberately not
-//! projected — documented here rather than silently dropped, so a host
-//! porting a Flutter style loses nothing it cannot inspect.
+//! along the same way:
 //!
-//! WP-31/CUPF-03, stated explicitly: `word_spacing`,
-//! `decoration_style`, `decoration_thickness`, and `shadows` are
-//! **data-only** — Bevy Ui 0.20 / Parley text layout exposes no
-//! word-spacing, decoration-style/thickness, or text-shadow
-//! properties to project them onto, so no spawn reads them and
-//! they never change painted text. They stay on the style (and
-//! resolve through their `resolved_*` readers) purely so a ported
-//! Flutter style round-trips losslessly for hosts/custom painters
-//! until Bevy/Parley grows those properties.
+//! - `inherit` merge participation, and the font-family name;
+//! - `fontStyle`, projected onto `TextFont.style`;
+//! - `wordSpacing`;
+//! - `backgroundColor`, projected onto `TextBackgroundColor`;
+//! - `foreground`, the paint colour, winning over `color` on resolution
+//!   exactly like Flutter's merge favour;
+//! - `decorationColor`, projected onto `UnderlineColor`/`StrikethroughColor`;
+//! - `decorationStyle` and `decorationThickness`;
+//! - `shadows`;
+//! - `fontFeatures`, projected onto `TextFont.font_features`;
+//! - `fontVariations`, projected onto `TextFont.font_variations`.
+//!
+//! Bevy text has no word-spacing, shadow, or decoration-style/thickness
+//! component, so those four fields are carried (and resolved through their
+//! `resolved_*` readers) but deliberately not projected. They are documented
+//! here rather than silently dropped, so a host porting a Flutter style
+//! loses nothing it cannot inspect.
+//!
+//! WP-31/CUPF-03, stated explicitly: `word_spacing`, `decoration_style`,
+//! `decoration_thickness`, and `shadows` are **data-only**. Bevy Ui 0.20 /
+//! Parley text layout exposes no word-spacing, decoration-style/thickness,
+//! or text-shadow properties to project them onto, so no spawn reads them
+//! and they never change painted text. They stay on the style (and resolve
+//! through their `resolved_*` readers) purely so a ported Flutter style
+//! round-trips losslessly for hosts/custom painters until Bevy/Parley grows
+//! those properties.
 //!
 //! Primary-colour provenance (WP-28-1, CUP-F04): Flutter derives the
 //! action styles from `primaryColor` only when the style itself was
 //! not specified (`cupertino/theme.dart:255-259`,
 //! `cupertino/text_theme.dart:196-228`); an explicitly supplied style
 //! is kept verbatim even when its colour happens to equal the old
-//! primary. This port materialises the nine styles, so it tracks the
+//! primary.
+//!
+//! This port materialises the nine styles, so it tracks the
 //! derivation per action style instead: [`CupertinoTextThemeData`]
 //! stores the primary its derived colours came from plus one
-//! derived/explicit flag per action style. A derived style follows
-//! every primary change — including a colourless (`None`) one, whose
-//! colour is filled from the stored primary — while an explicit
-//! style (installed through the `with_action*` builders or the
-//! `with_*_color` builders, whose colour or foreground is set) is
-//! never re-derived. Direct field edits of `action.color` bypass the
-//! builders; the runtime cascade in `super::theme_sync` recognises
-//! them between frames and marks them explicit.
+//! derived/explicit flag per action style.
+//!
+//! A derived style follows every primary change, including a
+//! colourless (`None`) one, whose colour is filled from the stored
+//! primary. An explicit style (installed through the `with_action*`
+//! builders or the `with_*_color` builders, whose colour or foreground
+//! is set) is never re-derived.
+//!
+//! Direct field edits of `action.color` bypass the builders; the
+//! runtime cascade in `super::theme_sync` recognises them between
+//! frames and marks them explicit.
 
 use bevy::asset::Handle;
 use bevy::color::Color;
@@ -79,12 +92,16 @@ use super::theme::CupertinoThemeData;
 
 /// Flutter's small-text system font-family name (`CupertinoSystemText`).
 ///
-/// A font-family *name*, not a loadable handle (`cupertino/text_theme.dart:19-26` — see the module docs). Every default style below 20 pt carries it.
+/// A font-family *name*, not a loadable handle
+/// (`cupertino/text_theme.dart:19-26` - see the module docs). Every default
+/// style below 20 pt carries it.
 pub const CUPERTINO_SYSTEM_TEXT_FONT_FAMILY: &str = "CupertinoSystemText";
 
 /// Flutter's large-text system font-family name (`CupertinoSystemDisplay`).
 ///
-/// A font-family *name*, not a loadable handle (`cupertino/text_theme.dart:81-88` — see the module docs). The large-title and picker defaults (20 pt and above) carry it.
+/// A font-family *name*, not a loadable handle
+/// (`cupertino/text_theme.dart:81-88` - see the module docs). The
+/// large-title and picker defaults (20 pt and above) carry it.
 pub const CUPERTINO_SYSTEM_DISPLAY_FONT_FAMILY: &str = "CupertinoSystemDisplay";
 
 /// Text decoration of a [`CupertinoTextStyle`], mirroring the presence
@@ -92,14 +109,16 @@ pub const CUPERTINO_SYSTEM_DISPLAY_FONT_FAMILY: &str = "CupertinoSystemDisplay";
 /// `dart:ui`): no decoration, an underline, a strikethrough, or both.
 ///
 /// Presence only, deliberately: Bevy has `Underline`/`Strikethrough`
-/// components but no overline component, so Flutter's `overline` has
-/// no variant here; the decoration colour rides
-/// [`CupertinoTextStyle::decoration_color`] (projected onto
-/// `UnderlineColor`/`StrikethroughColor`), while the stroke
-/// style/thickness family is carried but not projected (see the
-/// module docs). The default is [`Self::None`], matching Flutter's
-/// default styles (`decoration: TextDecoration.none`,
-/// `cupertino/text_theme.dart:19-26`).
+/// components but no overline component, so Flutter's `overline` has no
+/// variant here.
+///
+/// The decoration colour rides [`CupertinoTextStyle::decoration_color`]
+/// (projected onto `UnderlineColor`/`StrikethroughColor`), while the stroke
+/// style/thickness family is carried but not projected (see the module
+/// docs).
+///
+/// The default is [`Self::None`], matching Flutter's default styles
+/// (`decoration: TextDecoration.none`, `cupertino/text_theme.dart:19-26`).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum CupertinoTextDecoration {
@@ -134,7 +153,11 @@ impl CupertinoTextDecoration {
 
 /// Stroke pattern of a text decoration (Flutter's `TextDecorationStyle`).
 ///
-/// Solid, double, dotted, dashed, or wavy (`painting/text_style.dart:738`). Carried on [`CupertinoTextStyle`] but not projected — Bevy's `Underline`/`Strikethrough` components are plain strokes with no style axis (see the module docs).
+/// Solid, double, dotted, dashed, or wavy (`painting/text_style.dart:738`).
+///
+/// Carried on [`CupertinoTextStyle`] but not projected: Bevy's
+/// `Underline`/`Strikethrough` components are plain strokes with no style
+/// axis (see the module docs).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum CupertinoTextDecorationStyle {
@@ -164,7 +187,11 @@ impl CupertinoTextDecorationStyle {
 
 /// One text shadow (Flutter's `Shadow`).
 ///
-/// A dynamic colour, an offset in logical pixels, and a blur radius (`painting/text_style.dart:798-805`). Carried on [`CupertinoTextStyle::shadows`] but not projected — Bevy text has no shadow component (see the module docs).
+/// A dynamic colour, an offset in logical pixels, and a blur radius
+/// (`painting/text_style.dart:798-805`).
+///
+/// Carried on [`CupertinoTextStyle::shadows`] but not projected: Bevy text
+/// has no shadow component (see the module docs).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CupertinoTextShadow {
     /// Shadow colour (dynamic until a theme resolves it).
@@ -218,16 +245,19 @@ impl CupertinoTextShadow {
 /// Sizes and tracking mirror Flutter's `cupertino/text_theme.dart`. The colour
 /// stays dynamic until a widget resolves it against the active
 /// [`CupertinoThemeData`], so text keeps following light/dark and contrast
-/// switches. The font, line-height ratio, and decoration (WP-8, C-10) ride
-/// along as spawn-time projections onto Bevy text components; all three
-/// default to "absent" (`None`/`None`/`None`), so the nine default styles
-/// keep rendering in the ambient host font exactly as before. The
-/// remaining Flutter `TextStyle` core fields (WP-24-7, CUP-F01) —
+/// switches.
+///
+/// The font, line-height ratio, and decoration (WP-8, C-10) ride along as
+/// spawn-time projections onto Bevy text components. All three default to
+/// "absent" (`None`/`None`/`None`), so the nine default styles keep
+/// rendering in the ambient host font exactly as before.
+///
+/// The remaining Flutter `TextStyle` core fields (WP-24-7, CUP-F01) -
 /// `inherit`, the font-family name, `fontStyle`, `wordSpacing`,
 /// `backgroundColor`, `foreground`, the decoration colour/style/thickness
-/// family, `shadows`, `fontFeatures`, and `fontVariations` — are carried
-/// the same way; see the module docs for which ones Bevy can project and
-/// which are carried-but-unprojected.
+/// family, `shadows`, `fontFeatures`, and `fontVariations` - are carried the
+/// same way; see the module docs for which ones Bevy can project and which
+/// are carried-but-unprojected.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CupertinoTextStyle {
     /// Font size in logical pixels.
@@ -848,6 +878,8 @@ const fn inactive_gray_color() -> CupertinoDynamicColor {
 }
 
 impl Default for CupertinoTextThemeData {
+    /// Returns the default theme with the action styles derived from
+    /// `CupertinoColors::ACTIVE_BLUE`.
     fn default() -> Self {
         Self::default_with_primary(CupertinoColors::ACTIVE_BLUE)
     }

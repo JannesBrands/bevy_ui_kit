@@ -3,23 +3,26 @@
 //!
 //! Flutter's `Autocomplete`/`RawAutocomplete` model on the crate's
 //! `Md3TextField`: typing recomputes the visible options through a
-//! synchronous `options_builder` (default case-insensitive
-//! contains), arrow/Page/Ctrl navigation moves the highlight
-//! without wrapping, Escape closes only the pane, and Enter (or a
-//! row tap) writes the chosen option back into the field, fires
-//! [`Md3AutocompleteSelected`], and suppresses the requery that the
-//! write-back would otherwise trigger. Generic option types and
-//! async builders stay a documented follow-up (WP-12); options are
-//! display strings and `display_string_for_option` is the identity.
+//! synchronous `options_builder` (default case-insensitive contains).
+//!
+//! Arrow/Page/Ctrl navigation moves the highlight without wrapping, Escape
+//! closes only the pane, and Enter (or a row tap) writes the chosen option
+//! back into the field, fires [`Md3AutocompleteSelected`], and suppresses the
+//! requery that the write-back would otherwise trigger.
+//!
+//! Generic option types and async builders stay a documented follow-up
+//! (WP-12); options are display strings and `display_string_for_option` is
+//! the identity.
 //!
 //! WP-18/F-04: the pane is an upstream `ListBox` and its rows are
-//! `ListItem`s (see `listbox_bridge` for the adoption
-//! boundary, the a11y writer decision, and why keyboard ownership
-//! stays with the Md3 state machine). Rows are no longer tab stops
-//! or buttons — Flutter excludes the options overlay from Tab
-//! traversal — and a row click commits through upstream's
-//! `ValueChange`/`ReselectListRow` events instead of a per-row
-//! `Activate` observer.
+//! `ListItem`s (see `listbox_bridge` for the adoption boundary, the a11y
+//! writer decision, and why keyboard ownership stays with the Md3 state
+//! machine).
+//!
+//! Rows are no longer tab stops or buttons — Flutter excludes the options
+//! overlay from Tab traversal — and a row click commits through upstream's
+//! `ValueChange`/`ReselectListRow` events instead of a per-row `Activate`
+//! observer.
 
 use super::Md3TextField;
 use super::autocomplete_state::{
@@ -283,9 +286,10 @@ pub(super) fn apply_autocomplete_selection(
     );
 }
 
-/// Resolved-references core of [`apply_autocomplete_selection`], shared by
-/// the row/observer paths and the native keyboard delegation (WP-10/A-04),
-/// where the caller already holds both states.
+/// Resolved-references core of [`apply_autocomplete_selection`].
+///
+/// Shared by the row/observer paths and the native keyboard delegation
+/// (WP-10/A-04), where the caller already holds both states.
 fn apply_autocomplete_selection_to(
     root: Entity,
     field: Entity,
@@ -314,10 +318,11 @@ fn apply_autocomplete_selection_to(
 }
 
 /// Applies one navigation key to resolved states and reports whether the
-/// autocomplete owned it (anything but `Ignored`). Shared by the
-/// `FocusedInput` observer (headless + bubbling keys) and the native-mode
-/// keyboard delegation for the arrow keys the upstream editor consumes
-/// before they can bubble (WP-10/A-04 step 5).
+/// autocomplete owned it (anything but `Ignored`).
+///
+/// Shared by the `FocusedInput` observer (headless + bubbling keys) and the
+/// native-mode keyboard delegation for the arrow keys the upstream editor
+/// consumes before they can bubble (WP-10/A-04 step 5).
 pub(super) fn handle_autocomplete_nav_key(
     root: Entity,
     field: Entity,
@@ -372,8 +377,10 @@ pub(super) fn on_autocomplete_text_changed(
 }
 
 /// Drives pane navigation from the field's focused keyboard input
-/// (WP-12/AC2): arrows/Page/Ctrl move the highlight, Escape closes
-/// only the pane, Enter selects or submits the query.
+/// (WP-12/AC2).
+///
+/// Arrows/Page/Ctrl move the highlight, Escape closes only the pane, and
+/// Enter selects or submits the query.
 pub(super) fn on_autocomplete_key(
     mut input: On<FocusedInput<KeyboardInput>>,
     owners: Query<&Md3AutocompleteOwner>,
@@ -428,7 +435,11 @@ pub(super) fn on_autocomplete_key(
     }
 }
 
-/// Spawns one options-pane row.
+/// Spawns one option row of the pane as a `ListItem` child of `container`.
+///
+/// The row shows `text`, paints the highlight background and selected a11y
+/// state when `highlighted` is set, and carries the position/option index
+/// used by the frame sync.
 fn spawn_autocomplete_row(
     commands: &mut Commands,
     container: Entity,
@@ -505,12 +516,15 @@ fn spawn_autocomplete_row(
     });
 }
 
-/// Rebuilds the rows of every dirty pane: despawns the old rows,
-/// clears the pane's `ActiveDescendant` while they are gone, and
-/// spawns the filtered rows. Returns, per rebuilt root, the rows
-/// whose despawn is queued — the caller's paint pass (same system,
-/// commands not yet applied) must not write `Selected` or an
-/// `ActiveDescendant` onto them; the rebuilt rows settle next frame.
+/// Rebuilds the rows of every dirty pane.
+///
+/// The old rows are despawned, the pane's `ActiveDescendant` is cleared while
+/// they are gone, and the filtered rows are spawned.
+///
+/// Returns, per rebuilt root, the rows whose despawn is queued. The caller's
+/// paint pass (same system, commands not yet applied) must not write
+/// `Selected` or an `ActiveDescendant` onto them; the rebuilt rows settle next
+/// frame.
 fn rebuild_dirty_pane_rows(
     theme: Option<&Md3Theme>,
     pending: Vec<(Entity, Md3AutocompleteState, Vec<Entity>)>,
@@ -559,12 +573,13 @@ fn rebuild_dirty_pane_rows(
     rebuilt
 }
 
-/// Frame sync: rebuilds dirty pane rows, paints the highlight with
-/// the negative-margin scroll trick, and gates pane visibility on
-/// field focus (WP-12/AC2). WP-18/F-04: the same pass is the single
-/// writer mirroring the highlight onto the upstream `ListBox` model —
-/// `Selected` on the highlighted row and `ActiveDescendant` on the
-/// pane (see `listbox_bridge`).
+/// Frame sync: rebuilds dirty pane rows, paints the highlight with the
+/// negative-margin scroll trick, and gates pane visibility on field focus
+/// (WP-12/AC2).
+///
+/// WP-18/F-04: the same pass is the single writer mirroring the highlight
+/// onto the upstream `ListBox` model — `Selected` on the highlighted row and
+/// `ActiveDescendant` on the pane (see `listbox_bridge`).
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive autocomplete frame sync: pane visibility gating, dirty-row rebuild, highlight painting and the ListBox ActiveDescendant mirroring share one pass over the pane/row/field queries"

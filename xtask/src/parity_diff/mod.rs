@@ -155,6 +155,7 @@ const OPACITY_TOL: f64 = 0.02;
 
 // ── CLI ─────────────────────────────────────────────────────────────────────
 
+/// Parsed command-line options for one `parity-diff` run.
 #[derive(Debug, Clone)]
 struct Cli {
     left: String,
@@ -200,6 +201,7 @@ pub(super) fn run(args: &[String]) -> ExitCode {
     }
 }
 
+/// Prints a fatal error in the `parity-diff: FAILED: ...` form.
 #[allow(clippy::print_stderr, reason = "CLI tool: fatal errors go to stderr")]
 fn print_failed(message: &str) {
     eprintln!("parity-diff: FAILED: {message}");
@@ -296,6 +298,7 @@ fn flag_value(args: &[String], index: &mut usize, flag: &str) -> Result<String, 
     }
 }
 
+/// Parses a `--rect-eps` value: a finite, non-negative tolerance.
 fn parse_rect_eps(value: &str) -> Result<f64, String> {
     let parsed: f64 = value
         .parse()
@@ -316,6 +319,8 @@ fn parse_rect_eps(value: &str) -> Result<f64, String> {
 // section/viewport/scroll_y) is ignored, so serde simply skips those
 // JSON fields. An absent `suite` deserializes to the empty string and
 // the budget falls back to the file identity's first path component.
+/// One parsed `parity.snapshot/v1` document: its schema tag, suite name,
+/// and the phases to diff.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct Snapshot {
     #[serde(default)]
@@ -325,6 +330,8 @@ struct Snapshot {
     phases: Vec<Phase>,
 }
 
+/// One phase of a snapshot: its id, the action that produced it, the
+/// node tree, and the callbacks recorded during it.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 #[allow(clippy::struct_field_names, reason = "schema names this field `phase`")]
@@ -335,6 +342,9 @@ struct Phase {
     callbacks: Vec<Callback>,
 }
 
+/// One widget node: identity (`key`, `kind`, `parent`), geometry, text,
+/// accessibility and interaction state, plus the optional value and
+/// tier-2 style fields that are compared with tolerances.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Node {
@@ -353,6 +363,7 @@ struct Node {
     opacity: Option<f64>,
 }
 
+/// A node's rectangle: position (`x`, `y`) and size (`w`, `h`).
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Rect {
@@ -362,6 +373,8 @@ struct Rect {
     h: f64,
 }
 
+/// Accessibility state of a node: its label, disabled/selected flags, and
+/// the optional toggled/expanded values.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct A11y {
@@ -372,6 +385,8 @@ struct A11y {
     expanded: Option<bool>,
 }
 
+/// Interaction state of a node; each flag is optional because an emitter
+/// may not extract it.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Interaction {
@@ -381,6 +396,8 @@ struct Interaction {
     dragged: Option<bool>,
 }
 
+/// One callback recorded in a phase: the event, the widget and key that
+/// fired it, and its JSON value.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Callback {
@@ -392,6 +409,8 @@ struct Callback {
 
 // ── Mismatches & summary ────────────────────────────────────────────────────
 
+/// One reported difference: its file/phase/node context, category,
+/// optional field name, and the left/right JSON payloads.
 #[derive(Debug, Clone, PartialEq)]
 struct Mismatch {
     file: String,
@@ -403,6 +422,9 @@ struct Mismatch {
     right: Value,
 }
 
+/// Result of comparing two snapshot trees: every mismatch, the compared
+/// file and node counters, collected load errors, and the suite name per
+/// file identity.
 #[derive(Debug, Default)]
 struct TreeDiff {
     mismatches: Vec<Mismatch>,
@@ -425,6 +447,7 @@ struct Reporter<'a> {
 }
 
 impl<'a> Reporter<'a> {
+    /// Starts a reporter for `file` that appends mismatches to `out`.
     const fn new(file: &'a str, out: &'a mut Vec<Mismatch>) -> Self {
         Reporter {
             file,
@@ -434,6 +457,7 @@ impl<'a> Reporter<'a> {
         }
     }
 
+    /// Appends one mismatch carrying the current phase/node context.
     fn push(&mut self, category: &str, field: Option<String>, left: Value, right: Value) {
         self.out.push(Mismatch {
             file: self.file.to_owned(),
@@ -446,6 +470,7 @@ impl<'a> Reporter<'a> {
         });
     }
 
+    /// Appends a `field` mismatch for a named field's left/right values.
     fn field(&mut self, field: &str, left: Value, right: Value) {
         self.push("field", Some(field.to_owned()), left, right);
     }
@@ -453,6 +478,9 @@ impl<'a> Reporter<'a> {
 
 // ── Driving a comparison ────────────────────────────────────────────────────
 
+/// Runs one comparison from parsed options: maps both sides, diffs the
+/// trees, writes the optional JSON report, prints the summary and
+/// mismatches, and applies the budget ratchet to pick the exit code.
 #[allow(clippy::print_stdout, reason = "CLI tool: report is the stdout output")]
 fn run_with_cli(cli: &Cli) -> Result<ExitCode, String> {
     let (left_map, left_kind) = side_map(&cli.left)?;
@@ -534,6 +562,7 @@ fn run_with_cli(cli: &Cli) -> Result<ExitCode, String> {
     Ok(ExitCode::SUCCESS)
 }
 
+/// Whether one CLI side is a single snapshot file or a directory of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SideKind {
     File,
@@ -579,6 +608,8 @@ fn pair_file_maps(
     }
 }
 
+/// Recursively collects every `*snapshot.json` below `dir` into `out`,
+/// keyed by its identity relative to `root`.
 fn collect_snapshot_files(
     root: &Path,
     dir: &Path,
@@ -617,6 +648,8 @@ fn compare_trees(
     right: &BTreeMap<String, PathBuf>,
     rect_eps: f64,
 ) -> TreeDiff {
+    /// Records the budget suite for one file identity: the snapshot
+    /// documents' `suite` field when available, else the path fallback.
     fn record_suite(
         diff: &mut TreeDiff,
         identity: &str,
@@ -693,12 +726,15 @@ fn compare_trees(
     diff
 }
 
+/// Reads and parses one snapshot file, prefixing errors with its path.
 fn load_snapshot(path: &Path) -> Result<Snapshot, String> {
     let text = fs::read_to_string(path)
         .map_err(|error| format!("failed to read {}: {error}", path.display()))?;
     parse_snapshot_text(&text).map_err(|error| format!("{}: {error}", path.display()))
 }
 
+/// Parses snapshot JSON, checks the schema tag, validates each phase's
+/// parent graph, and drops invisible nodes.
 fn parse_snapshot_text(text: &str) -> Result<Snapshot, String> {
     let mut snapshot: Snapshot = serde_json::from_str(text)
         .map_err(|error| format!("failed to parse snapshot JSON: {error}"))?;

@@ -77,7 +77,7 @@ pub(super) struct Md3DateGrid {
     /// Day button entities of the rendered page, in grid order.
     ///
     /// The repaint path iterates exactly these entities (`iter_many_mut`)
-    /// instead of scanning every picker"s days and filtering by owner.
+    /// instead of scanning every picker's days and filtering by owner.
     pub(super) cells: Vec<Entity>,
     /// Column-wrapper (band) entities of the rendered page, in grid order.
     pub(super) bands: Vec<Entity>,
@@ -89,10 +89,12 @@ pub(super) struct Md3DateGrid {
 /// Editable date text field of an input-presentation picker.
 ///
 /// The marker sits on the `Md3TextField` root next to its
-/// [`Md3TextFieldState`]; `invalid` latches when the committed text does
+/// [`Md3TextFieldState`]. `invalid` latches when the committed text does
 /// not parse (or names a disabled date) until a valid commit or a
-/// calendar-driven repaint clears it. Range input presentations carry
-/// two fields: the start field (`is_end == false`) and the end field.
+/// calendar-driven repaint clears it.
+///
+/// Range input presentations carry two fields: the start field
+/// (`is_end == false`) and the end field.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Md3DateInputField {
     /// Owning date picker entity.
@@ -169,12 +171,15 @@ pub(super) struct Md3DateVisualSnapshot {
 }
 
 /// Effective date-picker theme stamped by the builder at spawn
-/// (WP-31/THEME-03): the builder `theme_data(…)` clone filled from
+/// (WP-31/THEME-03).
+///
+/// The builder's `theme_data(…)` clone is filled from
 /// `Md3Theme::date_picker_theme`, exactly like the surface slots.
-/// The frame sync repaints day/today/range colours from it (falling
-/// back to the resource theme's field for pickers spawned without
-/// one), so builder-supplied day colours survive state-change
-/// repaints instead of reverting to the resource theme.
+///
+/// The frame sync repaints day/today/range colours from it, falling back
+/// to the resource theme's field for pickers spawned without one, so
+/// builder-supplied day colours survive state-change repaints instead of
+/// reverting to the resource theme.
 #[derive(Component, Debug, Clone, PartialEq)]
 pub(super) struct Md3DateEffectiveTheme {
     /// The merged picker theme resolved at spawn.
@@ -430,13 +435,14 @@ impl DatePickerVisuals<'_, '_> {
 
     /// Rebuilds the day cells when the visible month changed.
     ///
-    /// Flutter keeps the six-week grid mounted and pages it horizontally; the
-    /// headless crate respawns the 42 cells for the new page so day labels,
-    /// enabled states, and accessibility labels stay in sync. Focus is
-    /// preserved across the respawn: the cell for the previously focused
-    /// date (or, when the page moved, the selection start, else the same
-    /// day-of-month) is refocused after the rebuild instead of stranding
-    /// `InputFocus` on a despawned entity.
+    /// Flutter keeps the six-week grid mounted and pages it horizontally;
+    /// the headless crate respawns the 42 cells for the new page so day
+    /// labels, enabled states, and accessibility labels stay in sync.
+    ///
+    /// Focus is preserved across the respawn: the cell for the previously
+    /// focused date (or, when the page moved, the selection start, else the
+    /// same day-of-month) is refocused after the rebuild instead of
+    /// stranding `InputFocus` on a despawned entity.
     #[allow(clippy::too_many_lines, reason = "cohesive grid rebuild step")]
     pub(super) fn rebuild_grid(
         &self,
@@ -619,10 +625,12 @@ impl DatePickerVisuals<'_, '_> {
     /// applies: a selected day is filled with `primary`/`onPrimary`, an
     /// enabled day uses `onSurface`, and a day outside the constraints is
     /// drawn `onSurfaceVariant` and disabled (`calendar_date_picker.dart`
-    /// selected/inactive day roles). Only this picker's recorded day/band
-    /// entities are visited (no scan over every picker's cells), and a
-    /// state that was already synced this frame is skipped entirely so
-    /// the observer path and the `Changed` frame path never repaint twice.
+    /// selected/inactive day roles).
+    ///
+    /// Only this picker's recorded day/band entities are visited (no scan
+    /// over every picker's cells), and a state that was already synced this
+    /// frame is skipped entirely so the observer path and the `Changed`
+    /// frame path never repaint twice.
     #[allow(
         clippy::too_many_lines,
         reason = "cohesive widget visual synchronisation step"
@@ -1084,19 +1092,22 @@ impl DatePickerVisuals<'_, '_> {
 /// Repaints calendars whose [`Md3DatePickerState`] changed after spawning,
 /// and keeps each picker's locale live against `Md3Theme::locale`.
 ///
-/// Programmatic state changes (`show_month`, `select`, constraint updates) have
-/// no observer to hook into, so the frame system reapplies the same visuals
-/// the spawn snapshot used; the snapshot gate in `sync` keeps that to one
-/// repaint per actual change. A theme-locale change alone fires no
-/// `Changed<Md3DatePickerState>`, so this system iterates every picker
-/// (pickers are few and the gate early-outs). When the theme resource's
-/// locale *changes* since the previous frame (an edge, tracked in a
-/// `Local`), every picker's `state.locale` is rewritten from it —
-/// week-start grid, weekday/month labels, typed-date parsing, and the
-/// invalid-date message then all follow the live theme instead of the
-/// spawn snapshot. A picker spawned against a builder theme that
-/// differs from the resource keeps its spawn snapshot until the
-/// resource locale actually moves.
+/// Programmatic state changes (`show_month`, `select`, constraint
+/// updates) have no observer to hook into, so the frame system reapplies
+/// the same visuals the spawn snapshot used; the snapshot gate in `sync`
+/// keeps that to one repaint per actual change.
+///
+/// A theme-locale change alone fires no `Changed<Md3DatePickerState>`, so
+/// this system iterates every picker (pickers are few and the gate
+/// early-outs). When the theme resource's locale *changes* since the
+/// previous frame (an edge, tracked in a `Local`), every picker's
+/// `state.locale` is rewritten from it. The week-start grid, weekday/month
+/// labels, typed-date parsing, and the invalid-date message then all
+/// follow the live theme instead of the spawn snapshot.
+///
+/// A picker spawned against a builder theme that differs from the
+/// resource keeps its spawn snapshot until the resource locale actually
+/// moves.
 pub(in crate::components::selection) fn sync_date_picker_visuals_system(
     time: Option<Res<Time>>,
     keys: Option<Res<ButtonInput<KeyCode>>>,

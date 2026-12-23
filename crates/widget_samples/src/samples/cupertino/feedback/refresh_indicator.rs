@@ -1,4 +1,4 @@
-//! `CUP-B04`: CupertinoRefreshIndicator
+//! `CUP-B04`: `CupertinoRefreshIndicator`
 //! (`cupertino-cupertinorefreshindicator`).
 
 use bevy::prelude::*;
@@ -15,6 +15,7 @@ use super::refresh_common::{
     spawn_complete_button, spawn_refresh_list,
 };
 
+/// Builds the `CUP-B04` page demonstrating the refresh indicator state machine.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,

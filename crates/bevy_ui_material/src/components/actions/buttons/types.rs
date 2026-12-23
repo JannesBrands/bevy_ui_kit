@@ -116,12 +116,13 @@ impl Md3ButtonVariant {
     ///
     /// `TextButton` pads `12` horizontally and `8` vertically
     /// (`text_button.dart:441-448`); its icon form pads `12/8/16/8`
-    /// (`text_button.dart:413-420`). `Elevated`, `Filled`, `Tonal`, and
-    /// `Outlined` pad `24` horizontally with no vertical padding
-    /// (`elevated_button.dart:428-434`, `filled_button.dart:447-452`,
-    /// `outlined_button.dart:384-389`), and their icon forms pad `16` on the
-    /// icon side and `24` on the far side. An end-aligned icon mirrors the
-    /// horizontal pair.
+    /// (`text_button.dart:413-420`).
+    ///
+    /// `Elevated`, `Filled`, `Tonal`, and `Outlined` pad `24` horizontally
+    /// with no vertical padding (`elevated_button.dart:428-434`,
+    /// `filled_button.dart:447-452`, `outlined_button.dart:384-389`), and
+    /// their icon forms pad `16` on the icon side and `24` on the far side.
+    /// An end-aligned icon mirrors the horizontal pair.
     #[must_use]
     pub const fn baseline_padding_dp(self, has_icon: bool, icon_at_end: bool) -> [f32; 4] {
         match self {
@@ -136,11 +137,13 @@ impl Md3ButtonVariant {
 
     /// Returns the baseline padding at text `scale`, following Flutter's
     /// `ButtonStyleButton.scaledPadding` stages
-    /// (`button_style_button.dart:294-306`): the 1x table up to scale `1`,
-    /// a lerp to the 2x table between `1` and `2`, a lerp to the 3x table
-    /// between `2` and `3`, and the 3x table beyond. The tables are the
-    /// per-variant `_scaledPadding` geometries (`text_button.dart:441-448,
-    /// 413-420`; `elevated_button.dart:459-469,428-442`).
+    /// (`button_style_button.dart:294-306`).
+    ///
+    /// That is the 1x table up to scale `1`, a lerp to the 2x table between
+    /// `1` and `2`, a lerp to the 3x table between `2` and `3`, and the 3x
+    /// table beyond. The tables are the per-variant `_scaledPadding`
+    /// geometries (`text_button.dart:441-448, 413-420`;
+    /// `elevated_button.dart:459-469,428-442`).
     #[must_use]
     pub const fn scaled_baseline_padding_dp(
         self,
@@ -195,22 +198,25 @@ impl Md3ButtonVariant {
 /// Size tier of a Material Design 3 button.
 ///
 /// The expressive tiers (`Xs`, `Small`, `Medium`, `Large`, `Xl`) are
-/// crate-local opt-in presets following the 32/40/56/96/136 dp scale; they
-/// have no counterpart in Flutter's `lib/src/material` defaults and must not
-/// be mistaken for framework defaults. The framework default is
-/// [`Self::Baseline`] (`#[default]`, matching Flutter's `64x40` minimumSize).
-/// The expressive tiers follow the 32/40/56/96/136 dp scale, while
-/// [`Self::Baseline`] models the Flutter Material 3 baseline (`40 dp` visual
-/// height, `64 dp` minimum width). The *painted* height is always
-/// [`Self::height_dp`]: Flutter resolves `ButtonStyle.minimumSize` into the
-/// constraints of the painted `Material`
+/// crate-local opt-in presets following the 32/40/56/96/136 dp scale. They
+/// have no counterpart in Flutter's `lib/src/material` defaults and must
+/// not be mistaken for framework defaults.
+///
+/// The framework default is [`Self::Baseline`] (`#[default]`, matching
+/// Flutter's `64x40` minimumSize). It models the Flutter Material 3 baseline
+/// (`40 dp` visual height, `64 dp` minimum width).
+///
+/// The *painted* height is always [`Self::height_dp`]: Flutter resolves
+/// `ButtonStyle.minimumSize` into the constraints of the painted `Material`
 /// (`elevated_button_defaults_m3.g.dart` › `_ElevatedButtonDefaultsM3`:
 /// `Size(64, 40)`; `elevated_button_defaults_m3e.g.dart` › `minimumSize`:
 /// `64x32 / 64x40 / 64x56 / 64x96 / 64x136`), and only then pads the tap
-/// area to the 48 dp minimum outside that surface (`button_style_button.dart`
-/// › `_InputPadding`, `kMinInteractiveDimension`). [`Self::hit_target_dp`]
-/// therefore describes the layout footprint — at least
-/// [`MIN_ACTION_TARGET_DP`] — never a taller painted box.
+/// area to the 48 dp minimum outside that surface
+/// (`button_style_button.dart` › `_InputPadding`,
+/// `kMinInteractiveDimension`).
+///
+/// [`Self::hit_target_dp`] therefore describes the layout footprint — at
+/// least [`MIN_ACTION_TARGET_DP`] — never a taller painted box.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Md3ButtonSize {
@@ -260,15 +266,15 @@ impl Md3ButtonSize {
     ///
     /// This is Flutter's padded tap target (`button_style_button.dart` ›
     /// `_InputPadding`): the layout box around the painted surface, not the
-    /// painted height itself. Common buttons paint at
-    /// [`Self::height_dp`] inside an outer footprint node floored at
-    /// this footprint with the painted surface centred in it (see
-    /// `action_node` in the footprint module). Filled, tonal, and
-    /// outlined icon buttons do the
-    /// same (their painted surface is the tier's `minimumSize`, see
-    /// `IconButton::effective_painted_height_dp`); only the transparent
-    /// standard icon button, which paints no surface, sizes its whole box
-    /// to this value.
+    /// painted height itself.
+    ///
+    /// Common buttons paint at [`Self::height_dp`] inside an outer footprint
+    /// node floored at this footprint with the painted surface centred in it
+    /// (see `action_node` in the footprint module). Filled, tonal, and
+    /// outlined icon buttons do the same (their painted surface is the
+    /// tier's `minimumSize`, see `IconButton::effective_painted_height_dp`);
+    /// only the transparent standard icon button, which paints no surface,
+    /// sizes its whole box to this value.
     #[must_use]
     pub const fn hit_target_dp(self) -> f32 {
         if self.height_dp() < MIN_ACTION_TARGET_DP {
@@ -461,8 +467,9 @@ impl Md3ButtonShape {
     /// the radius a round icon button takes when it paints its whole hit
     /// box — the transparent standard variant, and Flutter's gallery
     /// `_iconButtonStyle` fixed-size box (`actions.dart` › `_iconButtonStyle`:
-    /// `fixedSize: Size(48, iconHeight)`, radius `iconHeight / 2`). The
-    /// framework-default filled, tonal, and outlined icon buttons instead
+    /// `fixedSize: Size(48, iconHeight)`, radius `iconHeight / 2`).
+    ///
+    /// The framework-default filled, tonal, and outlined icon buttons instead
     /// round against their painted `minimumSize` height
     /// (`IconButton::effective_corner_radii_dp`); this helper keeps the
     /// hit-box semantics its existing callers pin.
@@ -593,14 +600,16 @@ impl ToggleState {
 ///
 /// Mirrors Flutter's `MaterialTapTargetSize` (`button_style_button.dart` ›
 /// `_InputPadding`): [`Self::Padded`] centres the painted surface in a
-/// footprint of at least [`MIN_ACTION_TARGET_DP`] (density-adjusted for
-/// the widgets whose defaults read the theme density, fixed at 48 dp for
-/// the `VisualDensity.standard` defaults — see
-/// `buttons::footprint`) via the outer footprint node's minimum extents,
-/// while [`Self::ShrinkWrap`] makes the footprint exactly the painted
-/// size (inset `0`) for dense surfaces such as dialog actions and list
-/// tiles. Spec fields carry this as an `Option`: `None` resolves against
-/// the theme's `materialTapTargetSize` at spawn, exactly like Flutter's
+/// footprint of at least [`MIN_ACTION_TARGET_DP`] (density-adjusted for the
+/// widgets whose defaults read the theme density, fixed at 48 dp for the
+/// `VisualDensity.standard` defaults — see `buttons::footprint`) via the
+/// outer footprint node's minimum extents.
+///
+/// [`Self::ShrinkWrap`] makes the footprint exactly the painted size (inset
+/// `0`) for dense surfaces such as dialog actions and list tiles.
+///
+/// Spec fields carry this as an `Option`: `None` resolves against the
+/// theme's `materialTapTargetSize` at spawn, exactly like Flutter's
 /// `tapTargetSize ?? theme.materialTapTargetSize`.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -675,16 +684,18 @@ pub const fn scaled_icon_gap_dp(scale: f32) -> f32 {
     (4.0f32 - 8.0).mul_add(t, 8.0)
 }
 
-/// Per-corner radii of an action surface in its resting, pressed, and selected
-/// states.
+/// Per-corner radii of an action surface in its resting, pressed, and
+/// selected states.
 ///
 /// Material buttons keep their outline while pressed: Flutter resolves
-/// `ButtonStyle.shape` without consulting `WidgetState.pressed`, so a stadium
-/// stays a stadium and a rounded rectangle keeps its corners. The default
-/// builders therefore store the resting radii in [`Self::pressed`] as well;
-/// the field remains for hosts that explicitly want a custom press outline.
-/// Selection still morphs expressive round buttons onto their selected radius,
-/// and selection takes precedence over the press state.
+/// `ButtonStyle.shape` without consulting `WidgetState.pressed`, so a
+/// stadium stays a stadium and a rounded rectangle keeps its corners. The
+/// default builders therefore store the resting radii in [`Self::pressed`]
+/// as well; the field remains for hosts that explicitly want a custom press
+/// outline.
+///
+/// Selection still morphs expressive round buttons onto their selected
+/// radius, and selection takes precedence over the press state.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Md3ActionShape {
     /// Corner radii at rest, `[top-left, top-right, bottom-right, bottom-left]`.

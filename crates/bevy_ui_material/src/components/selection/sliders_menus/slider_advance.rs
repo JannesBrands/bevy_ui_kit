@@ -1,7 +1,8 @@
-//! Slider per-frame visual advancement (split from `slider_systems.rs`
-//! for the line limit): value-indicator bubbles, discrete
-//! tap-to-position runs, enable/disable cross-fades, and the overlay
-//! halo reaction.
+//! Slider per-frame visual advancement.
+//!
+//! Split from `slider_systems.rs` for the line limit. Covers value-indicator
+//! bubbles, discrete tap-to-position runs, enable/disable cross-fades, and the
+//! overlay halo reaction.
 
 #![allow(
     clippy::redundant_pub_crate,
@@ -51,9 +52,10 @@ fn slider_disabled_role_color(
         .with_alpha(alpha)
 }
 
-/// Syncs one painted child's theme binding to a settled live paint
-/// (`Some(token)` binds, `None` unbinds for the direct disabled
-/// colours), issuing commands only when the binding actually changes.
+/// Syncs one painted child's theme binding to a settled live paint.
+///
+/// `Some(token)` binds, `None` unbinds for the direct disabled colours, and
+/// commands are issued only when the binding actually changes.
 fn sync_slider_binding(
     commands: &mut Commands,
     child: Entity,

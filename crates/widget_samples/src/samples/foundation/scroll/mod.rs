@@ -8,8 +8,10 @@ mod slivers;
 mod snap_nested;
 mod view;
 
+/// Route handler signature shared by the scroll sample dispatch table.
 type Handler = for<'a, 'b, 'c> fn(&mut SampleContext<'a, 'b, 'c>);
 
+/// Maps a sample route to its handler, or `None` when the route is not ours.
 fn handler_for(route: &str) -> Option<Handler> {
     Some(match route {
         "foundation-scrollview" => view::scrollview,
@@ -43,6 +45,7 @@ fn handler_for(route: &str) -> Option<Handler> {
     })
 }
 
+/// Runs the sample registered for `route`, returning false for unknown routes.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     let Some(handler) = handler_for(route) else {
         return false;

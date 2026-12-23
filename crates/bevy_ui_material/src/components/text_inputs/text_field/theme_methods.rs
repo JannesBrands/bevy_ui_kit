@@ -87,7 +87,8 @@ impl Md3TextField {
 
     /// Overrides the caret colour.
     ///
-    /// Without an override the caret paints [`crate::foundations::color::SemanticToken::Primary`]. An
+    /// Without an override the caret paints
+    /// [`crate::foundations::color::SemanticToken::Primary`]. An
     /// explicit colour detaches the caret from the theme binding so the
     /// override survives the colour sync.
     #[must_use]

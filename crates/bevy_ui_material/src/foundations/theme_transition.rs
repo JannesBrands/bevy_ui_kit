@@ -1,59 +1,63 @@
 //! Animated theme switching: the `AnimatedTheme` equivalent.
 //!
 //! Flutter's `AnimatedTheme` interpolates the whole `ThemeData` over
-//! `kThemeChangeDuration` (`200 ms`, `material/constants.dart:39`) with
-//! the `fastOutSlowIn` curve (`Curves.fastOutSlowIn`,
-//! `cubic-bezier(0.4, 0.0, 0.2, 1.0)`) instead of snapping every colour
-//! in one frame. [`Md3ThemeTransition`] is the opt-in Bevy resource for
-//! that behaviour: the host installs the *target* [`Md3Theme`] as
-//! usual, then inserts a transition between the two themes.
-//! [`advance_theme_transition_system`] (registered by `Md3CorePlugin`
-//! directly before the colour sync) steps the transition once per
-//! frame and publishes the currently blended theme (a full
-//! [`Md3Theme::lerp`] evaluation, `theme_data.dart:1938-1986`) into
-//! [`Md3TransitionalTheme`] together with its scheme, published as
-//! before into [`Md3TransitionalScheme`]. The colour, typography,
-//! elevation-shadow, and touch-target syncs read that published theme
-//! first (below a nearer `ThemeScope`, see `theme_scope`), so
-//! typography, density-dependent sizes, and ink colours blend in the
-//! same frame as the colours instead of snapping to the target —
-//! through the existing native write paths on `bevy_ui` nodes, with
-//! no paint path rewritten. The ripple, shape-morph, and button
-//! runtimes resolve the same effective theme per entity
-//! (WP-26-11/MAT-02+MAT-03), so their ink strengths and palette
-//! paints blend mid-transition too instead of snapping to the
-//! target. Transitions built from bare schemes
-//! ([`Md3ThemeTransition::new`], deprecated) keep the historical
-//! scheme-only blend and publish no theme.
+//! `kThemeChangeDuration` (`200 ms`, `material/constants.dart:39`) with the
+//! `fastOutSlowIn` curve (`Curves.fastOutSlowIn`,
+//! `cubic-bezier(0.4, 0.0, 0.2, 1.0)`) instead of snapping every colour in one
+//! frame.
 //!
-//! Lifecycle: when the transition finishes, the advance system
-//! publishes the exact target scheme for one frame and clears the
-//! override on the next, which forces one final sync pass against the
-//! installed target theme. Hosts that never insert a transition keep
-//! today's snap behaviour unchanged (the registered default transition
-//! is already finished and publishes nothing).
+//! [`Md3ThemeTransition`] is the opt-in Bevy resource for that behaviour: the
+//! host installs the *target* [`Md3Theme`] as usual, then inserts a transition
+//! between the two themes.
+//!
+//! [`advance_theme_transition_system`] (registered by `Md3CorePlugin` directly
+//! before the colour sync) steps the transition once per frame. It publishes
+//! the currently blended theme (a full [`Md3Theme::lerp`] evaluation,
+//! `theme_data.dart:1938-1986`) into [`Md3TransitionalTheme`], together with
+//! its scheme, published as before into [`Md3TransitionalScheme`].
+//!
+//! The colour, typography, elevation-shadow, and touch-target syncs read that
+//! published theme first (below a nearer `ThemeScope`, see `theme_scope`), so
+//! typography, density-dependent sizes, and ink colours blend in the same
+//! frame as the colours instead of snapping to the target. They do so through
+//! the existing native write paths on `bevy_ui` nodes, with no paint path
+//! rewritten.
+//!
+//! The ripple, shape-morph, and button runtimes resolve the same effective
+//! theme per entity (WP-26-11/MAT-02+MAT-03), so their ink strengths and
+//! palette paints blend mid-transition too instead of snapping to the target.
+//!
+//! Transitions built from bare schemes ([`Md3ThemeTransition::new`],
+//! deprecated) keep the historical scheme-only blend and publish no theme.
+//!
+//! Lifecycle: when the transition finishes, the advance system publishes the
+//! exact target scheme for one frame and clears the override on the next,
+//! which forces one final sync pass against the installed target theme. Hosts
+//! that never insert a transition keep today's snap behaviour unchanged (the
+//! registered default transition is already finished and publishes nothing).
 //!
 //! Reduced Motion: a transition built from themes
 //! ([`Md3ThemeTransition::between_themes`]) whose *target* theme has
-//! `reduced_motion` set gets duration `0` and therefore snaps — the
-//! same rule the rest of the crate applies to effect durations.
+//! `reduced_motion` set gets duration `0` and therefore snaps — the same rule
+//! the rest of the crate applies to effect durations.
+//!
 //! Theme-built transitions publish the full theme blend from
-//! [`Md3Theme::lerp`], whose endpoints are exact, whose continuous
-//! fields (seed, contrast, text scale, visual density, ink
-//! colours, text-theme slots) blend linearly, and whose discrete
-//! fields flip at the midpoint (`theme_data.dart:1938-1986`); the
-//! published scheme always follows Flutter's `colorScheme` field
-//! rule — a direct
+//! [`Md3Theme::lerp`]: its endpoints are exact, its continuous fields (seed,
+//! contrast, text scale, visual density, ink colours, text-theme slots) blend
+//! linearly, and its discrete fields flip at the midpoint
+//! (`theme_data.dart:1938-1986`).
+//!
+//! The published scheme always follows Flutter's `colorScheme` field rule: a
+//! direct
 //! [`Md3ColorScheme::lerp`](crate::foundations::color::Md3ColorScheme::lerp)
 //! of the endpoint schemes (`theme_data.dart:1966`,
 //! `color_scheme.dart:1281-1336`).
 //!
-//! Effect runtimes (ripple observers, shape-morph, button
-//! repaints) resolve the effective theme per entity (nearest
-//! `ThemeScope`, then this published blend, then the installed
-//! target): a press landing mid-blend snapshots the *blended* ink
-//! strength rather than the target's (WP-26-11/MAT-03; previously
-//! these paths snapped to the target while the foundational syncs
+//! Effect runtimes (ripple observers, shape-morph, button repaints) resolve
+//! the effective theme per entity (nearest `ThemeScope`, then this published
+//! blend, then the installed target): a press landing mid-blend snapshots the
+//! *blended* ink strength rather than the target's (WP-26-11/MAT-03;
+//! previously these paths snapped to the target while the foundational syncs
 //! blended around them).
 
 use bevy::ecs::resource::Resource;
@@ -388,12 +392,13 @@ impl Md3ThemeTransition {
     /// the open interval, the `fastOutSlowIn`-eased
     /// [`Md3ColorScheme::lerp`] blend inside it.
     ///
-    /// Flutter's `ThemeData.lerp` lerps the `colorScheme` field
-    /// directly (`ColorScheme.lerp`, `theme_data.dart:1966`) while
-    /// the remaining fields lerp through [`Md3Theme::lerp`]; the
-    /// transition therefore publishes the scheme blend here and the
-    /// full-theme blend via [`Self::current_theme`], each field
-    /// following its own Flutter rule in the same frame.
+    /// Flutter's `ThemeData.lerp` lerps the `colorScheme` field directly
+    /// (`ColorScheme.lerp`, `theme_data.dart:1966`) while the remaining fields
+    /// lerp through [`Md3Theme::lerp`].
+    ///
+    /// The transition therefore publishes the scheme blend here and the
+    /// full-theme blend via [`Self::current_theme`], each field following its
+    /// own Flutter rule in the same frame.
     #[must_use]
     pub fn current_scheme(&self) -> Md3ColorScheme {
         let progress = self.progress();
@@ -445,17 +450,21 @@ pub(crate) fn resolve_scheme_with_transitional(
 /// Registered by `Md3CorePlugin` directly before
 /// `sync_theme_colors_system` (the typography, elevation, and
 /// touch-target syncs run after it in the same chain, so they see
-/// the same frame's blend). All resources are optional so the
-/// system is safe to register standalone: without a transition
-/// resource it does nothing, and without an override resource the
-/// blend still advances but is never published. Scheme-only
-/// transitions publish no theme (and clear any stale theme
-/// override). When the transition finishes, the exact target stays
-/// published for one frame; the next run clears both overrides,
-/// which marks the resources changed and forces one final sync
-/// pass against the installed target theme before going idle
-/// again. A finished transition never re-marks an override changed
-/// on idle frames.
+/// the same frame's blend).
+///
+/// All resources are optional so the system is safe to register
+/// standalone: without a transition resource it does nothing, and
+/// without an override resource the blend still advances but is never
+/// published.
+///
+/// Scheme-only transitions publish no theme (and clear any stale theme
+/// override).
+///
+/// When the transition finishes, the exact target stays published for one
+/// frame; the next run clears both overrides, which marks the resources
+/// changed and forces one final sync pass against the installed target theme
+/// before going idle again. A finished transition never re-marks an override
+/// changed on idle frames.
 pub fn advance_theme_transition_system(
     time: Option<Res<Time>>,
     transition: Option<ResMut<Md3ThemeTransition>>,

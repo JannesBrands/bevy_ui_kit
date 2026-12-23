@@ -5,11 +5,13 @@
 //! `rendering/flow.dart:181-500`) sizes itself independently of its
 //! children through `FlowDelegate.getSize`, lays every child out at
 //! offset zero under `getConstraintsForChild(i, constraints)`, and
-//! positions children only while painting: `paintChildren` calls
-//! `paintChild(i, transform:, opacity:)` per child, which applies a
-//! matrix (usually a translation) and an opacity layer, clipped to
-//! the flow bounds (`Clip.hardEdge` by default). Repositioning is
-//! therefore a repaint, never a relayout of the children.
+//! positions children only while painting.
+//!
+//! `paintChildren` calls `paintChild(i, transform:, opacity:)` per
+//! child, which applies a matrix (usually a translation) and an
+//! opacity layer, clipped to the flow bounds (`Clip.hardEdge` by
+//! default). Repositioning is therefore a repaint, never a relayout
+//! of the children.
 //!
 //! Bevy has no paint phase a delegate can hook and no matrix paint
 //! transform between a box and its child, so this specialization
@@ -18,49 +20,54 @@
 //! - children spawn absolutely positioned at the origin (Flutter's
 //!   layout offset is always `Offset.zero`, `flow.dart:333`), so
 //!   Taffy never flow-positions them and an `auto` flow root does
-//!   not measure them; a child appended after spawn is absolutized
-//!   by the runtime pass on its next stamp (see
-//!   `stamp_child_position`), so appended children behave exactly
-//!   like builder children;
+//!   not measure them;
+//! - a child appended after spawn is absolutized by the runtime
+//!   pass on its next stamp (see `stamp_child_position`), so
+//!   appended children behave exactly like builder children;
 //! - [`sync_flow_system`] prices the incoming interval (WP-2, see
 //!   the `multi_child` module), calls the delegate's `getSize`
-//!   closure and constrains the result into it, stamps each
-//!   child's `getConstraintsForChild` interval as pixel
-//!   `min_*`/`max_*` bounds, then runs the `paintChildren` closure
-//!   against a [`FlowPaintingContext`] built from this frame's
-//!   container size and child measurements;
+//!   closure and constrains the result into it;
+//! - it stamps each child's `getConstraintsForChild` interval as
+//!   pixel `min_*`/`max_*` bounds, then runs the `paintChildren`
+//!   closure against a [`FlowPaintingContext`] built from this
+//!   frame's container size and child measurements;
 //! - a recorded paint lands on the child root as a [`UiTransform`]
 //!   (translation/rotation/scale, compensated for Bevy's
 //!   centre pivot so it reads as Flutter's origin-pivot matrix)
 //!   plus a local [`UiOpacity`] — the same paint-transform split
-//!   as `FittedBox` (WP-14). A child the delegate never paints is
-//!   kept laid out at the origin but hidden, exactly like Flutter
-//!   skipping its `paintChild` (no transform is recorded for it).
+//!   as `FittedBox` (WP-14);
+//! - a child the delegate never paints is kept laid out at the
+//!   origin but hidden, exactly like Flutter skipping its
+//!   `paintChild` (no transform is recorded for it).
 //!
-//! Deliberate boundaries, shared with the other runtime passes:
-//! the delegate runs in `PostLayout`, so `getChildSize` answers
-//! with this frame's layout (one pass behind a constraint change),
-//! and every write lands in the next layout pass. The delegate
-//! owns each child root's bounds, layout insets, `UiTransform`,
-//! and local opacity while it stands in a `Flow`; compose a child's
-//! own transform/opacity on a wrapper inside the child.
+//! Deliberate boundaries, shared with the other runtime passes: the
+//! delegate runs in `PostLayout`, so `getChildSize` answers with
+//! this frame's layout (one pass behind a constraint change), and
+//! every write lands in the next layout pass.
+//!
+//! The delegate owns each child root's bounds, layout insets,
+//! `UiTransform`, and local opacity while it stands in a `Flow`;
+//! compose a child's own transform/opacity on a wrapper inside the
+//! child.
 //!
 //! Delegate invalidation mirrors Flutter's `RenderFlow`:
 //! [`FlowDelegate::should_relayout`] (default: `false` in Flutter;
 //! here the default compares the opaque closure identities, so a
 //! fresh `getSize`/`getConstraintsForChild` closure relayouts) and
 //! [`FlowDelegate::should_repaint`] decide what a delegate swap
-//! needs, and the node carries explicit dirty requests — the ECS
-//! counterpart of Flutter's repaint listenable:
-//! [`FlowNode::request_relayout`] re-runs `getSize`,
-//! `getConstraintsForChild` and `paintChildren` on the next pass,
-//! [`FlowNode::request_repaint`] re-runs only `paintChildren`
-//! (animation-driven transforms without a relayout). A settled flow
-//! with unchanged constraints, children and child measurements skips
-//! all three closures; cached constraints, placements and transforms
-//! are still re-applied delta-gated so the delegate keeps ownership
-//! of its child roots. Antialiased clip modes map to the hard clip
-//! like everywhere else in the foundation.
+//! needs.
+//!
+//! The node carries explicit dirty requests, the ECS counterpart of
+//! Flutter's repaint listenable: [`FlowNode::request_relayout`]
+//! re-runs `getSize`, `getConstraintsForChild` and `paintChildren` on
+//! the next pass, and [`FlowNode::request_repaint`] re-runs only
+//! `paintChildren` (animation-driven transforms without a relayout).
+//!
+//! A settled flow with unchanged constraints, children and child
+//! measurements skips all three closures; cached constraints,
+//! placements and transforms are still re-applied delta-gated so the
+//! delegate keeps ownership of its child roots. Antialiased clip
+//! modes map to the hard clip like everywhere else in the foundation.
 //!
 //! `ListBody` (the other missing multi-child type in C-L21) is
 //! deliberately not built here: see the module docs in
@@ -193,10 +200,12 @@ impl FlowChildPaint {
 ///
 /// Mirrors `FlowPaintingContext` (`rendering/flow.dart:29-56`):
 /// the container size, per-child measurements, and the
-/// `paintChild` recording call. The context is valid for one
-/// delegate invocation inside [`sync_flow_system`]; painting a
-/// child twice (or an out-of-range index) debug-asserts, like
-/// Flutter's `paintChild` error (`rendering/flow.dart:365-373`).
+/// `paintChild` recording call.
+///
+/// The context is valid for one delegate invocation inside
+/// [`sync_flow_system`]; painting a child twice (or an out-of-range
+/// index) debug-asserts, like Flutter's `paintChild` error
+/// (`rendering/flow.dart:365-373`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct FlowPaintingContext {
     size: Vec2,
@@ -267,11 +276,13 @@ impl FlowPaintingContext {
 /// [`Self::should_repaint`] like `RenderFlow.delegate`
 /// (`rendering/flow.dart:208-228`); the repaint listenable is the
 /// explicit [`FlowNode::request_repaint`] /
-/// [`FlowNode::request_relayout`] pair. Because Rust closures are
-/// opaque, the default predicates compare closure identities: a new
-/// `getSize`/`getConstraintsForChild` closure requests relayout and a
-/// new `paintChildren` closure requests repaint. Supply predicates
-/// when a delegate carries comparable state.
+/// [`FlowNode::request_relayout`] pair.
+///
+/// Because Rust closures are opaque, the default predicates compare
+/// closure identities: a new `getSize`/`getConstraintsForChild`
+/// closure requests relayout and a new `paintChildren` closure
+/// requests repaint. Supply predicates when a delegate carries
+/// comparable state.
 #[derive(Clone)]
 pub struct FlowDelegate {
     sizer: FlowGetSizeFn,
@@ -505,10 +516,11 @@ struct FlowCache {
 /// flow (the next pass filters the swap through its
 /// `shouldRelayout`/`shouldRepaint` predicates); `applied_*` record
 /// the border-box pixel extents the pass last wrote, which is how
-/// it tells its own fill from a host-chosen size. Use
-/// [`Self::request_relayout`] and [`Self::request_repaint`] to model
-/// Flutter's repaint listenable / dirty notification. Adding fields
-/// here is a breaking change for external struct literals.
+/// it tells its own fill from a host-chosen size.
+///
+/// Use [`Self::request_relayout`] and [`Self::request_repaint`] to
+/// model Flutter's repaint listenable / dirty notification. Adding
+/// fields here is a breaking change for external struct literals.
 #[derive(Clone, Component)]
 pub struct FlowNode {
     /// The delegate pricing size, child constraints, and paint.
@@ -563,17 +575,20 @@ impl std::fmt::Debug for FlowNode {
 /// Defaults follow Flutter: the delegate's `getSize` sizes the
 /// container (the default delegate takes the biggest size), each
 /// child is laid out at the origin under the delegate's child
-/// constraints, and `paintChildren` places it with a transform
-/// and opacity. Clipping defaults to a hard clip
-/// (`Clip.hardEdge`); call [`clip`](Self::clip) with `false`
-/// for Flutter's `Clip.none`.
+/// constraints, and `paintChildren` places it with a transform and
+/// opacity.
+///
+/// Clipping defaults to a hard clip (`Clip.hardEdge`); call
+/// [`clip`](Self::clip) with `false` for Flutter's `Clip.none`.
 ///
 /// Field ownership: [`sync_flow_system`] owns the root's
 /// runtime-sized `width`/`height`, each child root's bounds,
 /// layout insets (pinned to the origin), `UiTransform`, local
-/// opacity, and paint visibility. A child root carrying its own
-/// `UiTransform`/`UiOpacity` therefore loses them to the paint;
-/// compose them on a wrapper inside the child instead.
+/// opacity, and paint visibility.
+///
+/// A child root carrying its own `UiTransform`/`UiOpacity`
+/// therefore loses them to the paint; compose them on a wrapper
+/// inside the child instead.
 pub struct Flow {
     style: UiStyle,
     delegate: FlowDelegate,
@@ -958,11 +973,13 @@ fn sync_one_flow(
 /// [`UiFoundationPlugin`](crate::UiFoundationPlugin) after
 /// [`sync_baseline_system`](super::sync_baseline_system) (the
 /// chained runtime tuple is full; this pass registers beside it)
-/// so a tight parent's pixel stamps from the sizing pass price
-/// the incoming interval in the same frame. Its own writes land
-/// in the next layout pass (the accepted one-pass lag). Hosts
-/// that skip the plugin should register it by hand in
-/// `PostUpdate`/`UiSystems::PostLayout` after the sizing pass.
+/// so a tight parent's pixel stamps from the sizing pass price the
+/// incoming interval in the same frame.
+///
+/// Its own writes land in the next layout pass (the accepted
+/// one-pass lag). Hosts that skip the plugin should register it by
+/// hand in `PostUpdate`/`UiSystems::PostLayout` after the sizing
+/// pass.
 #[allow(
     clippy::too_many_arguments,
     reason = "the pass shares the runtime query set with the other PostLayout systems"

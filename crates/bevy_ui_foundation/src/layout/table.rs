@@ -25,13 +25,17 @@ use bevy::ui::{
 /// prices the intrinsic policies (`Intrinsic`, `MinContent`,
 /// `MaxContent`, `Auto` and the `Min`/`Max` combinators) through
 /// Flutter's `_computeColumnWidths` (`rendering/table.dart:1064-1229`)
-/// — ideal (`maxIntrinsicWidth`) widths first, flex columns grown
-/// proportionally toward the table width, then a deficit shrunk
+/// and writes those columns back as pixel grid tracks.
+///
+/// It first uses ideal (`maxIntrinsicWidth`) widths, then grows flex
+/// columns proportionally toward the table width, then shrinks a deficit
 /// flex-first and finally equally down to each column's
-/// `minIntrinsicWidth` — and writes those columns back as pixel grid
-/// tracks. Plain analytic policies (`Flex`, `Fixed`, `Fraction`,
-/// `Percent`) keep their native spawn track (flex, pixel or percentage),
-/// which Taffy redistributes itself on every resize (WP-22-6/F-06).
+/// `minIntrinsicWidth`.
+///
+/// Plain analytic policies (`Flex`, `Fixed`, `Fraction`, `Percent`) keep
+/// their native spawn track (flex, pixel or percentage), which Taffy
+/// redistributes itself on every resize (WP-22-6/F-06).
+///
 /// Intrinsic measurements have no Bevy/Taffy equivalent, so the runtime
 /// measures each priced cell through two separate unbounded proxy
 /// clones — a `NoWrap` max-content probe and a wrapped min-content probe
@@ -61,8 +65,10 @@ pub enum TableColumnWidth {
     /// with `flex: Some(factor)` the column participates in the
     /// proportional growth of `_computeColumnWidths` step 2, with
     /// `flex: None` it is an ordinary non-flex column sized by its
-    /// measured content; its shrink floor is the wrapped min-content
-    /// probe and its ideal is the single-line max-content probe.
+    /// measured content.
+    ///
+    /// Its shrink floor is the wrapped min-content probe and its ideal
+    /// is the single-line max-content probe.
     Intrinsic {
         /// Flex factor for leftover space, if specified (Flutter's
         /// `IntrinsicColumnWidth.flex`); must be finite and positive to
@@ -233,28 +239,35 @@ const fn cell_justify_self(alignment: Alignment) -> JustifySelf {
 ///
 /// Flutter's `TableCell` is a parent-data widget carrying only a
 /// vertical alignment; the table's `defaultVerticalAlignment` applies
-/// when the cell sets none. Here the wrapper is likewise transparent
-/// (no node of its own is inserted between the table and the child):
-/// after spawning the child it writes `align_self` (from
-/// [`Self::vertical_alignment`]) and `justify_self` (from the
-/// horizontal component of [`Self::horizontal_alignment`]) onto the
-/// child root, so the grid item itself carries the alignment. Use it
-/// as a [`TableRow`] child like any other element; a cell with no
+/// when the cell sets none.
+///
+/// Here the wrapper is likewise transparent: no node of its own is
+/// inserted between the table and the child. After spawning the child it
+/// writes `align_self` (from [`Self::vertical_alignment`]) and
+/// `justify_self` (from the horizontal component of
+/// [`Self::horizontal_alignment`]) onto the child root, so the grid item
+/// itself carries the alignment.
+///
+/// Use it as a [`TableRow`] child like any other element; a cell with no
 /// child spawns a plain node carrying the alignment.
 ///
 /// Both alignments are optional (WP-21-3/C-08): unset means *no stamp*.
+///
 /// Vertically the container's `align_items` (the table's
 /// `defaultVerticalAlignment`) then governs, exactly like Flutter's
 /// `verticalAlignment ?? defaultVerticalAlignment`. Horizontally an
 /// unset cell stamps [`JustifySelf::Stretch`] so the cell fills its
-/// column track. The table runtime pass (WP-22-6/F-06) never rewrites
-/// the child's `width`: a stretch cell receives the priced column
-/// width as a tight `min_width`/`max_width` stamp pair (Flutter lays
-/// cells out with `BoxConstraints.tightFor(width: widths[x])`,
-/// `rendering/table.dart:1398`), while a cell with an explicit
-/// [`Self::horizontal_alignment`] receives only the `max_width` cap,
-/// so its authored width survives and the justification keeps
-/// positioning it within the track on every frame.
+/// column track.
+///
+/// The table runtime pass (WP-22-6/F-06) never rewrites the child's
+/// `width`: a stretch cell receives the priced column width as a tight
+/// `min_width`/`max_width` stamp pair (Flutter lays cells out with
+/// `BoxConstraints.tightFor(width: widths[x])`,
+/// `rendering/table.dart:1398`).
+///
+/// A cell with an explicit [`Self::horizontal_alignment`] receives only
+/// the `max_width` cap, so its authored width survives and the
+/// justification keeps positioning it within the track on every frame.
 #[derive(Default)]
 pub struct TableCell {
     vertical_alignment: Option<TableCellVerticalAlignment>,
@@ -361,10 +374,13 @@ impl IntoUiElement for TableCell {
 /// Rows are flattened into a CSS grid, mirroring Flutter's cell layout: every
 /// row must have the same number of cells (asserted in debug builds at
 /// spawn, like Flutter's `Table` asserts; release builds keep flattening
-/// with the widest row). Columns without an explicit
-/// [`Self::column_width`] use [`Self::default_column_width`] (equal
-/// flexible tracks by default). Cells are top-aligned, as with Flutter's
-/// default `TableCellVerticalAlignment.top`; override that with
+/// with the widest row).
+///
+/// Columns without an explicit [`Self::column_width`] use
+/// [`Self::default_column_width`] (equal flexible tracks by default).
+///
+/// Cells are top-aligned, as with Flutter's default
+/// `TableCellVerticalAlignment.top`; override that with
 /// [`Self::vertical_alignment`], or per cell with [`TableCell`].
 /// [`Self::text_direction`] mirrors the column order for right-to-left
 /// layouts.
@@ -373,24 +389,31 @@ impl IntoUiElement for TableCell {
 /// absolutely positioned overlay children of the table root (see the
 /// `table_decoration` module): row decorations spawn before the cells
 /// and paint behind them, border segments after them and paint on
-/// top. Their sizes are synchronized in `UiSystems::PostLayout` by
+/// top.
+///
+/// Their sizes are synchronized in `UiSystems::PostLayout` by
 /// `sync_table_decorations_system` after the table runtime pass, so
 /// they follow the priced tracks with the usual one-pass write lag.
+///
 /// A uniform outer border with a non-zero radius paints as one
 /// rounded full-size overlay (`Node::border` + `BorderRadius`, like
 /// Flutter's uniform-rounded path); a non-uniform rounded outer
-/// border keeps the four side lines. [`Self::text_baseline`] mirrors
-/// Flutter's `Table.textBaseline`: required (debug-asserted) when
-/// baseline alignment is used, table- or cell-wide.
+/// border keeps the four side lines.
+///
+/// [`Self::text_baseline`] mirrors Flutter's `Table.textBaseline`:
+/// required (debug-asserted) when baseline alignment is used, table- or
+/// cell-wide.
 ///
 /// Intrinsic columns are priced at runtime by
 /// [`sync_table_runtime_system`](super::sync_table_runtime_system)
 /// (WP-21-3/C-07, Flutter's `_computeColumnWidths`; WP-22-6/F-06):
 /// their spawn tracks are a first-frame approximation, while plain
 /// `Flex`/`Fixed`/`Fraction`/`Percent` columns keep their native
-/// spawn track for good. Column gaps are not part of the
-/// algorithm (Flutter tables have none outside borders), so a host-set
-/// `column_gap` is not deducted from the priced widths.
+/// spawn track for good.
+///
+/// Column gaps are not part of the algorithm (Flutter tables have none
+/// outside borders), so a host-set `column_gap` is not deducted from the
+/// priced widths.
 pub struct Table {
     style: UiStyle,
     column_widths: Vec<TableColumnWidth>,
@@ -464,9 +487,10 @@ impl Table {
     }
 
     /// Sets the border painted around and between the cells,
-    /// mirroring `Table.border` (Flutter's `TableBorder`). The border
-    /// paints on overlay children synchronized after layout (see the
-    /// struct docs); mutating the stored
+    /// mirroring `Table.border` (Flutter's `TableBorder`).
+    ///
+    /// The border paints on overlay children synchronized after layout
+    /// (see the struct docs); mutating the stored
     /// [`TableNode::border`](super::runtime_table::TableNode::border)
     /// later re-derives their colours/thicknesses, but adding a
     /// border to a table spawned without one (or removing it) does
@@ -486,10 +510,12 @@ impl Table {
     /// There is no default: baseline alignment (the table's
     /// [`Self::vertical_alignment`] or a cell's explicit
     /// [`TableCell::vertical_alignment`]) without this value asserts
-    /// in debug builds, like Flutter. Bevy aligns on the alphabetic
-    /// baseline only, so [`TextBaseline::Ideographic`] with baseline
-    /// alignment asserts in debug as well (the flex resolver's
-    /// convention) and falls back to alphabetic in release.
+    /// in debug builds, like Flutter.
+    ///
+    /// Bevy aligns on the alphabetic baseline only, so
+    /// [`TextBaseline::Ideographic`] with baseline alignment asserts in
+    /// debug as well (the flex resolver's convention) and falls back to
+    /// alphabetic in release.
     #[must_use]
     pub const fn text_baseline(mut self, baseline: TextBaseline) -> Self {
         self.text_baseline = Some(baseline);

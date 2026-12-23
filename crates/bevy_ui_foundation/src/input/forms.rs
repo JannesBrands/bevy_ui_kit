@@ -18,14 +18,18 @@ use bevy::ecs::resource::Resource;
 /// (a combining sequence or a ZWJ emoji sequence moves and deletes as
 /// one unit). All mutating methods clamp the caret into
 /// `0..=char_len()`, where [`Self::char_len`] counts grapheme clusters
-/// despite its historical name. Editing mutators delegate to one
-/// persistent [`TextEditCore`] kept in this type, so undo/redo span
-/// operations; before each operation the core is re-synced from the
-/// pub fields when they were written directly
-/// (`sync_core_from_fields`, history preserved), and afterwards the
-/// pub fields are written back from the core
-/// (`sync_fields_from_core`). Validation, autovalidation, and display
-/// stay local. User-edit mutators (insert/delete) refuse to run while
+/// despite its historical name.
+///
+/// Editing mutators delegate to one persistent [`TextEditCore`] kept
+/// in this type, so undo/redo span operations; before each operation
+/// the core is re-synced from the pub fields when they were written
+/// directly (`sync_core_from_fields`, history preserved), and
+/// afterwards the pub fields are written back from the core
+/// (`sync_fields_from_core`).
+///
+/// Validation, autovalidation, and display stay local.
+///
+/// User-edit mutators (insert/delete) refuse to run while
 /// [`Self::read_only`] or [`Self::disabled`] is set — without marking
 /// the field dirty — while programmatic paths ([`Self::set_value`],
 /// [`Self::did_change`], [`Self::reset_to_initial`]) and caret
@@ -74,6 +78,7 @@ pub struct FormFieldState {
     /// likewise excluded from its value) and the design-crate states
     /// (WP-20-1/A-01). Paint splices it at the caret for display; the
     /// commit ([`Self::commit_ime`]) is what lands it in the value.
+    ///
     /// Flutter's `TextEditingValue.composing` instead sits inside
     /// the text (`services/text_input.dart:1000`); that shape lives
     /// only in the pure core helpers
@@ -94,8 +99,9 @@ pub struct FormFieldState {
     /// Per-field automatic-validation override (Flutter's
     /// `FormField.autovalidateMode`, `form.dart:606-614`): when set, it
     /// replaces the group's [`AutovalidateMode`] for this field in
-    /// automatic passes only; `None` inherits the group mode. Explicit
-    /// validation ([`FormGroupState::validate_with`] /
+    /// automatic passes only; `None` inherits the group mode.
+    ///
+    /// Explicit validation ([`FormGroupState::validate_with`] /
     /// [`FormGroupState::validate_granularly`]) ignores it, exactly
     /// like Flutter's mode which only gates build-time auto passes.
     pub autovalidate_mode: Option<AutovalidateMode>,
@@ -104,25 +110,30 @@ pub struct FormFieldState {
     /// system (`super::validate_form_fields_on_blur_system`) runs it
     /// when the field loses focus under effective
     /// [`AutovalidateMode::OnUnfocus`], mirroring Flutter's
-    /// `wrapWithFocus` wiring (`form.dart:887-905`). A plain `fn`
-    /// pointer (never a capturing closure) keeps the state `Clone`;
-    /// explicit passes keep taking their validator as a parameter
-    /// and ignore this field. Private like the editing core:
+    /// `wrapWithFocus` wiring (`form.dart:887-905`).
+    ///
+    /// A plain `fn` pointer (never a capturing closure) keeps the state
+    /// `Clone`; explicit passes keep taking their validator as a
+    /// parameter and ignore this field. Private like the editing core:
     /// install it through [`Self::validator`].
     validator: Option<fn(&Self) -> Option<String>>,
     /// Monotone change counter (Flutter's `Form.onChanged` stand-in):
     /// bumped by [`Self::did_change`], [`Self::reset_to_initial`], and
     /// [`Self::clear_error`]. Private like the editing core, and
     /// excluded from equality for the same reason; read it through
-    /// [`Self::revision`]. Hosts poll instead of registering a
-    /// callback, which a `PartialEq` resource component cannot hold.
+    /// [`Self::revision`].
+    ///
+    /// Hosts poll instead of registering a callback, which a
+    /// `PartialEq` resource component cannot hold.
     revision: u64,
     /// Error produced by the last explicit [`Self::validate_with`]
     /// call, waiting for the foundation validation-announcement sync
-    /// (found-text-input WP-28-1/TXT-09). Private and excluded from
-    /// equality like the other bookkeeping fields: the sync consumes
-    /// it under the `supports_announce` / first-error / platform-delay
-    /// policy so the pure method stays free of ECS handles.
+    /// (found-text-input WP-28-1/TXT-09).
+    ///
+    /// Private and excluded from equality like the other bookkeeping
+    /// fields: the sync consumes it under the `supports_announce` /
+    /// first-error / platform-delay policy so the pure method stays
+    /// free of ECS handles.
     pending_announcement: Option<String>,
     /// Persistent editing core backing every edit operation.
     ///
@@ -647,7 +658,9 @@ impl FormFieldState {
     /// The caret is placed immediately after the inserted text, counted
     /// in grapheme clusters of the new value, so text that merges with
     /// its neighbours into a single cluster does not leave the caret
-    /// past the end of the value. The insert is truncated to the
+    /// past the end of the value.
+    ///
+    /// The insert is truncated to the
     /// [`Self::max_length`] budget (credited by any replaced
     /// selection) by the core, and refused entirely — without marking
     /// the field dirty — while [`Self::read_only`] or
@@ -832,8 +845,9 @@ impl FormFieldState {
     /// Flutter's `copySelection`, which guards only on `obscureText`
     /// and a collapsed selection (`widgets/editable_text.dart:2819-2823`;
     /// found-text-input WP-3/T24, replacing the former edit-blocked
-    /// refusal). An obscured field never hands its cleartext to the
-    /// clipboard.
+    /// refusal).
+    ///
+    /// An obscured field never hands its cleartext to the clipboard.
     #[must_use]
     pub fn copy_selection(&self) -> String {
         if !self.selection_policy().can_copy {
@@ -862,11 +876,15 @@ impl FormFieldState {
     }
 
     /// Pastes `text` at the caret, replacing any active selection, and
-    /// returns whether the value changed. The insert honours
+    /// returns whether the value changed.
+    ///
+    /// The insert honours
     /// [`Self::max_length`] (credited by the replaced selection) and is
     /// refused — without marking the field dirty — while the policy
     /// refuses paste ([`Self::read_only`] or [`Self::disabled`];
-    /// masked fields may paste). Sanitizing the pasted text for the
+    /// masked fields may paste).
+    ///
+    /// Sanitizing the pasted text for the
     /// field (single-line fields strip line breaks) is the host's
     /// responsibility; this core only guarantees grapheme-safe
     /// insertion.
@@ -893,19 +911,23 @@ impl FormFieldState {
     /// outside-the-value model (WP-20-1/A-01): `text` becomes
     /// [`Self::ime_preedit`] and a collapsed composing range is
     /// recorded at the caret on the core (the same mirror mapping the
-    /// design-crate states use), while [`Self::value`] is untouched
-    /// until [`Self::commit_ime`] — exactly Bevy's native
-    /// `EditableText`, whose preedit is likewise excluded from its
-    /// value. `_cursor` is Bevy's preedit cursor `(anchor, focus)`
-    /// byte offsets inside `text`; the pub caret stays at the
-    /// insertion point while composing (a caret inside the preedit
-    /// has no value coordinate — visual placement inside the
-    /// composition belongs to the glyph caret paint, as in Md3).
+    /// design-crate states use).
+    ///
+    /// [`Self::value`] is untouched until [`Self::commit_ime`] —
+    /// exactly Bevy's native `EditableText`, whose preedit is likewise
+    /// excluded from its value.
+    ///
+    /// `_cursor` is Bevy's preedit cursor `(anchor, focus)` byte
+    /// offsets inside `text`; the pub caret stays at the insertion
+    /// point while composing (a caret inside the preedit has no value
+    /// coordinate — visual placement inside the composition belongs to
+    /// the glyph caret paint, as in Md3).
+    ///
     /// An empty `text` clears the composition. Refused — without
     /// marking the field dirty — while edits are blocked; a preedit
-    /// alone never marks the field edited (the commit does) and
-    /// never changes the value, so this always returns `None` (the
-    /// return keeps the drain's delta shape).
+    /// alone never marks the field edited (the commit does) and never
+    /// changes the value, so this always returns `None` (the return
+    /// keeps the drain's delta shape).
     pub fn apply_ime_preedit(
         &mut self,
         text: &str,
@@ -948,11 +970,14 @@ impl FormFieldState {
     /// `text` is inserted at the caret — replacing any active
     /// selection — as one undo step, the preedit mirror clears, and
     /// the field is marked edited when the value actually changed.
+    ///
     /// The insert honours [`Self::max_length`] credited by the
     /// replaced selection (the preedit was never in the value, so it
     /// credits nothing), so a commit can never push the value past
-    /// the limit. Refused while edits are blocked. Returns the
-    /// synthesised value delta.
+    /// the limit.
+    ///
+    /// Refused while edits are blocked. Returns the synthesised value
+    /// delta.
     pub fn commit_ime(&mut self, text: &str) -> Option<TextEditingDelta> {
         if self.user_edits_blocked() {
             return None;
@@ -1025,8 +1050,9 @@ impl FormFieldState {
     /// `super::native_text`: the pull phase has already sanitised and
     /// limited `value` for this field's policy, so this only re-bases
     /// the core in place (`sync_from_parts_preserving_history`, which
-    /// also clamps caret/anchor) and writes the pub fields back. A
-    /// value change is a user edit: the field is marked edited and
+    /// also clamps caret/anchor) and writes the pub fields back.
+    ///
+    /// A value change is a user edit: the field is marked edited and
     /// its [`Self::revision`] bumped (the polling stand-in for
     /// Flutter's `onChanged`); a selection/preedit-only pull bumps
     /// nothing. Returns whether the value changed.
@@ -1061,8 +1087,10 @@ impl FormFieldState {
     /// Delegates to the persistent core's `set_value`, so the
     /// replacement is one undoable step (recorded by the core only
     /// when the editing state actually changes) and earlier history
-    /// survives. The field is marked edited only when the text
-    /// itself changed, as before.
+    /// survives.
+    ///
+    /// The field is marked edited only when the text itself changed,
+    /// as before.
     pub fn set_value(&mut self, next: impl Into<String>) {
         let next = next.into();
         let changed = self.value != next;
@@ -1133,10 +1161,12 @@ impl FormFieldState {
     /// `hasInteractedByUser` to false, so `OnUserInteraction` auto
     /// validation stops until the next [`Self::did_change`] — the
     /// former behaviour kept `touched`, re-arming validation
-    /// immediately (found-text-input WP-3/T25). [`Self::force_error_text`]
-    /// is a widget property and is retained; the next validation pass
-    /// re-applies it. Bumps [`Self::revision`], like Flutter's
-    /// `FormState.clearError` firing `onChanged` (`form.dart:345-350`).
+    /// immediately (found-text-input WP-3/T25).
+    ///
+    /// [`Self::force_error_text`] is a widget property and is
+    /// retained; the next validation pass re-applies it. Bumps
+    /// [`Self::revision`], like Flutter's `FormState.clearError`
+    /// firing `onChanged` (`form.dart:345-350`).
     pub fn clear_error(&mut self) {
         self.error = None;
         self.touched = false;
@@ -1204,16 +1234,18 @@ impl FormFieldState {
 
     /// Applies the blur-validation contract to this single field
     /// (found-text-input WP-26-3/TXT-10; the entity-component half
-    /// of [`FormGroupState::validate_field_on_blur`]): under the
-    /// effective mode for `group_mode`, an
+    /// of [`FormGroupState::validate_field_on_blur`]).
+    ///
+    /// Under the effective mode for `group_mode`, an
     /// [`AutovalidateMode::OnUnfocus`] blur marks the field touched
     /// and validates it with the stored [`Self::validator`] (or,
-    /// without one, only a present
-    /// [`Self::force_error_text`]), while any other mode only arms
-    /// `touched` when the field was already edited
-    /// ([`Self::dirty`]) — Flutter's `wrapWithFocus` installs its
-    /// unfocus validation only for `onUnfocus`
-    /// (`form.dart:887-905`). Returns the resulting validity.
+    /// without one, only a present [`Self::force_error_text`]), while
+    /// any other mode only arms `touched` when the field was already
+    /// edited ([`Self::dirty`]).
+    ///
+    /// Flutter's `wrapWithFocus` installs its unfocus validation only
+    /// for `onUnfocus` (`form.dart:887-905`). Returns the resulting
+    /// validity.
     pub(crate) fn validate_on_blur(&mut self, group_mode: AutovalidateMode) -> bool {
         let mode = self.effective_autovalidate_mode(group_mode);
         if mode == AutovalidateMode::OnUnfocus || self.dirty {
@@ -1259,14 +1291,15 @@ impl FormFieldState {
     /// (`widgets/form.dart:687-694`), which restores `initialValue`
     /// and runs `_clearErrorInternal`: the visible `errorText` clears
     /// and interaction resets, but the `forceErrorText` *widget
-    /// property* survives, so the next validation pass shows the
-    /// forced message again (found-text-input WP-3/T25; the former
-    /// behaviour deleted the forced text permanently). The reset
-    /// installs a fresh editing core, so undo/redo history is cleared
-    /// rather than recording the reset as an undoable edit (matching
-    /// the pre-persistence behaviour, where resets discarded the
-    /// transient core and its — always empty — stacks). Bumps
-    /// [`Self::revision`].
+    /// property* survives.
+    ///
+    /// As a result, the next validation pass shows the forced message
+    /// again (found-text-input WP-3/T25; the former behaviour deleted
+    /// the forced text permanently). The reset installs a fresh
+    /// editing core, so undo/redo history is cleared rather than
+    /// recording the reset as an undoable edit (matching the
+    /// pre-persistence behaviour, where resets discarded the transient
+    /// core and its — always empty — stacks). Bumps [`Self::revision`].
     pub fn reset_to_initial(&mut self) {
         self.core = TextEditCore::with_value(self.initial_value.clone());
         self.ime_preedit = None;
@@ -1350,9 +1383,10 @@ impl FormFieldState {
     /// operation (plus a clone only on the diverged path itself).
     /// That is accepted deliberately — it replaces the previous
     /// clone-plus-scan on *every* operation, it is not on any
-    /// per-frame path, and keystrokes are user-paced. The sync
-    /// clamps caret/anchor into the value's grapheme length while
-    /// re-basing.
+    /// per-frame path, and keystrokes are user-paced.
+    ///
+    /// The sync clamps caret/anchor into the value's grapheme length
+    /// while re-basing.
     pub(super) fn sync_core_from_fields(&mut self) {
         if self.core_is_synced() {
             return;
@@ -1467,7 +1501,9 @@ impl FormGroupState {
     /// with that text as its visible error, mirroring Flutter's
     /// `initState` seeding `_errorText` from `widget.forceErrorText`
     /// (`widgets/form.dart:793`; found-text-input WP-3/T25, re-audit
-    /// TXT-08) — so a forced field makes the group initially invalid
+    /// TXT-08).
+    ///
+    /// A forced field therefore makes the group initially invalid
     /// even when a host wrote the pub field directly instead of going
     /// through [`FormFieldState::force_error`].
     #[must_use]
@@ -1496,11 +1532,13 @@ impl FormGroupState {
     /// (`widgets/form.dart:251-252`): it rises whenever any field
     /// reports a change through [`FormFieldState::did_change`]
     /// (including via [`Self::did_change`]), [`FormGroupState::reset`],
-    /// [`Self::clear_errors`], or [`Self::clear_all`]. It is a sum over
-    /// the current field set, so adding or removing fields shifts it;
-    /// poll it with a stable field set, as hosts do with a mounted
-    /// `Form`. Validation passes never bump it, matching Flutter,
-    /// where `validate()` rebuilds without calling `onChanged`.
+    /// [`Self::clear_errors`], or [`Self::clear_all`].
+    ///
+    /// It is a sum over the current field set, so adding or removing
+    /// fields shifts it; poll it with a stable field set, as hosts do
+    /// with a mounted `Form`. Validation passes never bump it,
+    /// matching Flutter, where `validate()` rebuilds without calling
+    /// `onChanged`.
     #[must_use]
     pub fn revision(&self) -> u64 {
         self.fields
@@ -1581,13 +1619,15 @@ impl FormGroupState {
     /// explicit gesture (`FormState.validate` sets its
     /// interacted-by-user flag, `form.dart:360-363`), never an
     /// automatic build-time pass, which in Flutter only re-runs the
-    /// field validators (`form.dart:280-294`). `auto` applies the
-    /// automatic gates per field: a disabled field
+    /// field validators (`form.dart:280-294`).
+    ///
+    /// `auto` applies the automatic gates per field: a disabled field
     /// ([`FormFieldState::is_enabled`] `false`) is skipped entirely —
     /// Flutter's field build validates only `enabled` fields
     /// (`form.dart:598-601,910`) — and each field's effective mode
     /// ([`FormFieldState::effective_autovalidate_mode`]) must allow
     /// the pass under the pre-pass any-touched / has-error snapshot.
+    ///
     /// Explicit passes validate every field, disabled ones included,
     /// exactly like `FormState.validate` calling `field.validate()`
     /// unconditionally (`form.dart:389-394`).
@@ -1659,8 +1699,10 @@ impl FormGroupState {
     ///
     /// Marks the form [`submitted`](Self::submitted) — an explicit validation
     /// pass is the submit gesture (Flutter's `FormState.validate` sets its
-    /// interacted-by-user flag the same way). Fields with a forced error keep
-    /// it and skip `validator`. Returns `true` when no field produced an error.
+    /// interacted-by-user flag the same way).
+    ///
+    /// Fields with a forced error keep it and skip `validator`. Returns `true`
+    /// when no field produced an error.
     pub fn validate_with(&mut self, validator: impl Fn(&FormFieldState) -> Option<String>) -> bool {
         self.validate_inner(&validator, true, false).is_empty()
     }
@@ -1690,10 +1732,11 @@ impl FormGroupState {
     /// under the current any-touched / has-error state; it never
     /// marks the form [`submitted`](Self::submitted) (found-text-input
     /// WP-3/T25) and it skips disabled fields, whose visible error is
-    /// left untouched. Returns `Some(valid)` when a pass ran, `None`
-    /// when the policy skipped it entirely — mirroring Flutter's
-    /// build-time `FormState` validation switch
-    /// (`form.dart:280-294`).
+    /// left untouched.
+    ///
+    /// Returns `Some(valid)` when a pass ran, `None` when the policy
+    /// skipped it entirely — mirroring Flutter's build-time
+    /// `FormState` validation switch (`form.dart:280-294`).
     pub fn validate_auto_with(
         &mut self,
         validator: impl Fn(&FormFieldState) -> Option<String>,
@@ -1729,6 +1772,7 @@ impl FormGroupState {
     /// validation only for `onUnfocus` and otherwise arms interaction
     /// through edits (`didChange`), so a blur without an edit must not
     /// arm a later [`Self::validate_auto_with`] pass in other modes.
+    ///
     /// Reports the current validity either way.
     pub fn validate_field_on_blur(
         &mut self,
@@ -1768,8 +1812,9 @@ impl FormGroupState {
     /// (`widgets/form.dart:345-350`), which runs `_clearErrorInternal`
     /// per field: `errorText` clears and `hasInteractedByUser` resets
     /// (so `OnUserInteraction` auto validation stops), while values
-    /// and the `forceErrorText` widget property survive — the next
-    /// validation pass re-applies a forced message
+    /// and the `forceErrorText` widget property survive.
+    ///
+    /// The next validation pass re-applies a forced message
     /// (found-text-input WP-3/T25). Bumps each field's revision, which
     /// is what fires `onChanged` in Flutter after a form-wide clear.
     pub fn clear_errors(&mut self) {
@@ -1788,6 +1833,7 @@ impl FormGroupState {
     /// history instead of making it undoable. This was [`Self::reset`]'s
     /// behaviour before WP-12; Flutter's `FormState.reset` restores initial
     /// values instead, so emptying now lives under this explicit name.
+    ///
     /// Unlike [`Self::clear_errors`], this wipe also drops each field's
     /// forced error text. Bumps each field's revision.
     pub fn clear_all(&mut self) {
@@ -1826,7 +1872,9 @@ impl FormGroupState {
     ///
     /// The short name for [`Self::reset_to_initial`], mirroring Flutter's
     /// `FormState.reset` (`widgets/form.dart`: every field goes back to its
-    /// `initialValue`). **Behaviour change (WP-12):** `reset()` used to empty
+    /// `initialValue`).
+    ///
+    /// **Behaviour change (WP-12):** `reset()` used to empty
     /// every field; use [`Self::clear_all`] for that.
     pub fn reset(&mut self) {
         self.reset_to_initial();

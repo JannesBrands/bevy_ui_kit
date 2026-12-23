@@ -8,8 +8,9 @@
 //!
 //! Every system that touches the material takes
 //! `Option<ResMut<Assets<Md3RippleMaterial>>>`, so `MinimalPlugins` CI runs
-//! never panic or require a GPU. The [`UiMaterialPlugin`](bevy::ui_render::prelude::UiMaterialPlugin) itself is registered
-//! by [`Md3CorePlugin`](crate::Md3CorePlugin) only when
+//! never panic or require a GPU. The
+//! [`UiMaterialPlugin`](bevy::ui_render::prelude::UiMaterialPlugin) itself is
+//! registered by [`Md3CorePlugin`](crate::Md3CorePlugin) only when
 //! [`RenderPlugin`](bevy::render::RenderPlugin) is present.
 //!
 //! `Pressed` is the component inserted by `bevy_ui_widgets` while a button is
@@ -18,8 +19,9 @@
 //!
 //! Interop note: `corner_radii_px` is a `Vec4`, matching the `vec4<f32>`
 //! field in the WGSL uniform. Using `[f32; 4]` would place the field at a
-//! 4-byte alignment and silently mismatch the shader layout. The radii
-//! the material carries are physical pixels: the systems scale the
+//! 4-byte alignment and silently mismatch the shader layout.
+//!
+//! The radii the material carries are physical pixels: the systems scale the
 //! logical radii stored on [`Md3RippleState`] by the paint node's
 //! `1 / inverse_scale_factor` (see [`physical_corner_radii`]), while the
 //! shader scales Flutter's logical `+5` overshoot by the matching

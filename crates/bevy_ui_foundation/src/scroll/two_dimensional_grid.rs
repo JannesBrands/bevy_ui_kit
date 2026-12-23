@@ -6,11 +6,12 @@
 //! the viewport + per-axis cache rectangle, using O(1) range
 //! arithmetic per axis (no scanning over `column_count × row_count`):
 //! a one-million-cell grid materializes only the few dozen cells in
-//! the diagonal cache window. [`TwoDimensionalGridView`] wraps
-//! [`TwoDimensionalViewportView`] with that delegate for the common
-//! uniform-grid case while retaining the full true-2D viewport engine
-//! (independent offsets, diagonal cache, lazy vicinities, true 2D
-//! metrics).
+//! the diagonal cache window.
+//!
+//! [`TwoDimensionalGridView`] wraps [`TwoDimensionalViewportView`]
+//! with that delegate for the common uniform-grid case while
+//! retaining the full true-2D viewport engine (independent offsets,
+//! diagonal cache, lazy vicinities, true 2D metrics).
 
 use super::config::AxisDirection;
 use super::config::ScrollConfig;

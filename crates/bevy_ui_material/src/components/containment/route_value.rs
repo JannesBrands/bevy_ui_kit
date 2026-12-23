@@ -5,8 +5,10 @@
 //! `Future<T?>` that completes exactly once with the value passed to
 //! `Navigator.pop(value)` (`dialog.dart:1621-1665`,
 //! `bottom_sheet.dart:1286-1333`) or with `null` when the route is
-//! dismissed without a value. Bevy has no navigator or future, so the
-//! route composes this channel instead:
+//! dismissed without a value.
+//!
+//! Bevy has no navigator or future, so the route composes this channel
+//! instead:
 //!
 //! * [`show_dialog_with_value`](crate::components::containment::show_dialog_with_value)
 //!   and its sheet counterpart attach a typed
@@ -57,8 +59,10 @@ pub struct Md3RouteValuePopped<T: Send + Sync + 'static> {
 /// Poll with [`Self::try_take`]: the outer `None` means the route has not
 /// completed yet, `Some(Some(value))` carries the popped `T`, and
 /// `Some(None)` is Flutter's `null` completion (barrier, Escape, swipe, or
-/// a bare dismissal). The route sends exactly once, so after the first
-/// `Some` every later poll reads `None`.
+/// a bare dismissal).
+///
+/// The route sends exactly once, so after the first `Some` every later
+/// poll reads `None`.
 #[derive(Debug)]
 pub struct Md3RouteValueReceiver<T> {
     inner: Receiver<Option<T>>,

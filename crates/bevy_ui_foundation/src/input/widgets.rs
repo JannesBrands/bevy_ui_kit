@@ -22,6 +22,7 @@ use std::sync::Arc;
 /// views, so hover/pressed can never diverge between them), so
 /// design-system layers can paint Material state layers (hover: 8%
 /// `onSurface`, pressed: 12%) without re-wiring pointer input.
+///
 /// `AnimatedContainer`-style feedback can simply watch this component.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct InkWellInteraction {
@@ -72,17 +73,22 @@ impl InkWellInteraction {
 /// configuration derived from [`HitTestBehavior`] — but no native
 /// `bevy_ui_widgets::Button` (WP-22-2/F-02): an upstream `Button`'s
 /// observers stop press/release/click propagation, starving outer
-/// gesture surfaces of the press. The surface's own observers instead
-/// maintain the `bevy::ui::Pressed` marker (design-system ripple and
-/// highlight layers key off it) and emit `Activate` for a primary
-/// click as well as Enter/Space on the focused surface, which
-/// `on_gesture_activate` re-emits as [`crate::input::GestureActivated`]
-/// on the same entity after the gesture arena sweeps. A bare surface
-/// therefore carries no button semantics of its own — hosts that want
-/// a button announcement attach `Semantics`/`SemanticProperties`
-/// (Role button) themselves, like Flutter's `GestureDetector`, whose
-/// semantics come from its child. Attach a callback with
-/// [`Self::on_tap`], or observe [`crate::input::GestureActivated`] directly:
+/// gesture surfaces of the press.
+///
+/// The surface's own observers instead maintain the `bevy::ui::Pressed`
+/// marker (design-system ripple and highlight layers key off it) and
+/// emit `Activate` for a primary click as well as Enter/Space on the
+/// focused surface, which `on_gesture_activate` re-emits as
+/// [`crate::input::GestureActivated`] on the same entity after the
+/// gesture arena sweeps.
+///
+/// A bare surface therefore carries no button semantics of its own —
+/// hosts that want a button announcement attach
+/// `Semantics`/`SemanticProperties` (Role button) themselves, like
+/// Flutter's `GestureDetector`, whose semantics come from its child.
+///
+/// Attach a callback with [`Self::on_tap`], or observe
+/// [`crate::input::GestureActivated`] directly:
 ///
 /// ```ignore
 /// commands
@@ -95,12 +101,15 @@ impl InkWellInteraction {
 /// Following Flutter, the default hit-test behavior is
 /// [`HitTestBehavior::DeferToChild`] when the detector has children: the root
 /// itself is [`bevy::picking::Pickable::IGNORE`] and pointer events from
-/// children bubble up to it. A childless detector instead defaults to
+/// children bubble up to it.
+///
+/// A childless detector instead defaults to
 /// [`HitTestBehavior::Translucent`] (Flutter's `GestureDetector` default
 /// without a child), so the empty surface still receives taps; an explicit
 /// [`Self::hit_test_behavior`] always wins over the spawn-time default. Use
-/// [`Self::opaque`] / [`Self::translucent`] to override either way. One
-/// exception mirrors Flutter's coloured `Container` child: when the
+/// [`Self::opaque`] / [`Self::translucent`] to override either way.
+///
+/// One exception mirrors Flutter's coloured `Container` child: when the
 /// detector's own style paints a background (`bg`), the root hit-tests over
 /// its whole bounds — padding and edges included — because that painted box
 /// is the hit-testable child surface; an unpainted root stays ignored.
@@ -108,7 +117,9 @@ impl InkWellInteraction {
 /// Pointer and keyboard activation therefore goes through the
 /// surface's own observers (registered at spawn, with no plugin
 /// requirement beyond the interaction primitives for the timer/arm
-/// systems); [`AppInteractionUiExt::register_interaction_primitives`](super::AppInteractionUiExt::register_interaction_primitives)
+/// systems).
+///
+/// [`register_interaction_primitives`](super::AppInteractionUiExt::register_interaction_primitives)
 /// (and [`UiFoundationPlugin`](crate::UiFoundationPlugin) through it)
 /// still registers Bevy's `ButtonPlugin` guarded itself because hosts'
 /// *own* native `Button` spawns need its observers.

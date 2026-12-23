@@ -5,60 +5,72 @@
 //! inner track entity ([`CupertinoSliderInner`]) is sized to the root's
 //! content box — exactly the travel rectangle Cupertino measured before
 //! (`width - 2 * padding`) — and carries Bevy's `Slider` / `SliderValue` /
-//! `SliderRange` / `SliderStep` components plus the thumb. Bevy measures
-//! drag travel as `node width - thumb width`, so with the inner node the
-//! geometry matches Cupertino's `thumb_travel()` exactly and the Bevy
-//! press/drag observers own the pointer in every laid-out (or layout-faked)
-//! app. The Cupertino pointer observers on the same entities (in
-//! `inner.rs`) are a fallback for pure-state usage only (the host removed
-//! Bevy components); with `Slider` present they record the thumb hit and
-//! write back Bevy's proposals.
+//! `SliderRange` / `SliderStep` components plus the thumb.
+//!
+//! Bevy measures drag travel as `node width - thumb width`, so with the
+//! inner node the geometry matches Cupertino's `thumb_travel()` exactly and
+//! the Bevy press/drag observers own the pointer in every laid-out (or
+//! layout-faked) app.
+//!
+//! The Cupertino pointer observers on the same entities (in `inner.rs`) are
+//! a fallback for pure-state usage only (the host removed Bevy components);
+//! with `Slider` present they record the thumb hit and write back Bevy's
+//! proposals.
 //!
 //! RTL: `Slider` stays mounted in both directions — its presence never
 //! depends on the theme, so queries see a stable schema across a
-//! direction flip. Bevy's widget is left-to-right, so the logical
-//! Cupertino value (`CupertinoSliderState`, change events) and the
-//! native `SliderValue` are kept as mirror images in RTL via the
-//! involution in [`rtl::mirror_value`] (`x → min + max − x`), applied
-//! only at the two boundaries: native→logical in the
-//! `ValueChange<f32>` observer and logical→native when a value is
-//! written into `SliderValue` (spawn, the programmatic sync, and the
-//! Cupertino apply path). Drags and `ArrowLeft`/`ArrowRight` therefore
-//! map correctly in both directions with no direction-specific input
-//! code, and a direction flip re-mirrors `SliderValue` on the next
-//! sync pass (one frame lag, like a direction change generally; the
-//! logical value never moves).
+//! direction flip.
+//!
+//! Bevy's widget is left-to-right, so the logical Cupertino value
+//! (`CupertinoSliderState`, change events) and the native `SliderValue` are
+//! kept as mirror images in RTL via the involution in [`rtl::mirror_value`]
+//! (`x → min + max − x`). The involution is applied only at the two
+//! boundaries: native→logical in the `ValueChange<f32>` observer and
+//! logical→native when a value is written into `SliderValue` (spawn, the
+//! programmatic sync, and the Cupertino apply path).
+//!
+//! Drags and `ArrowLeft`/`ArrowRight` therefore map correctly in both
+//! directions with no direction-specific input code, and a direction flip
+//! re-mirrors `SliderValue` on the next sync pass (one frame lag, like a
+//! direction change generally; the logical value never moves).
 //!
 //! Keyboard: `InputDispatchPlugin`'s focused-input dispatch (registered
 //! by the full `CupertinoPlugin` bundle when `InputPlugin` is present,
 //! or by the host) delivers `FocusedInput<KeyboardInput>` to the inner
-//! track entity. Bevy's slider observer owns
-//! `ArrowLeft`/`ArrowRight`/`Home`/`End` in native value space — in RTL
-//! the mirror makes the arrows correct and `Home`/`End` land on the
-//! visual track ends (logical max/min). Cupertino's own entity observer
-//! owns only the keys Bevy's key map does not know: `ArrowUp`/
-//! `ArrowDown` and `PageUp`/`PageDown` (ten steps), always in logical
-//! units regardless of direction (Flutter's material slider maps
-//! up/down to increase/decrease unconditionally,
-//! `material/slider.dart:745-750`). Without dispatch no
-//! `FocusedInput` fires and the keyboard does nothing; tests that
-//! trigger `FocusedInput` directly exercise the same observers.
+//! track entity.
 //!
-//! Remaining deltas: (1) the 8 dp root padding strips are inert to
-//! presses while Bevy owns the pointer — a press must land on the inner
-//! track entity for Bevy's drag (Flutter's thumb hit zone extends into
-//! the padding only at the extremes, and the pure-state fallback covers
-//! that strip when Bevy components were removed); (2) Bevy anchors
-//! drags at the quantized `SliderValue` seen on drag start, so a thin
-//! tracker in [`CupertinoSliderSyncTracker`] re-anchors its proposals
-//! at the unquantized press position (in mirrored space in RTL) to
-//! preserve Cupertino's accumulating discrete-drag semantics; (3) the
-//! selection `width_sync` system still passes the root's children to
-//! [`paint_slider`]; that call paints nothing because the root's only
+//! Bevy's slider observer owns `ArrowLeft`/`ArrowRight`/`Home`/`End` in
+//! native value space — in RTL the mirror makes the arrows correct and
+//! `Home`/`End` land on the visual track ends (logical max/min).
+//!
+//! Cupertino's own entity observer owns only the keys Bevy's key map does
+//! not know: `ArrowUp`/`ArrowDown` and `PageUp`/`PageDown` (ten steps),
+//! always in logical units regardless of direction (Flutter's material
+//! slider maps up/down to increase/decrease unconditionally,
+//! `material/slider.dart:745-750`).
+//!
+//! Without dispatch no `FocusedInput` fires and the keyboard does nothing;
+//! tests that trigger `FocusedInput` directly exercise the same observers.
+//!
+//! Remaining deltas:
+//!
+//! (1) the 8 dp root padding strips are inert to presses while Bevy owns
+//! the pointer — a press must land on the inner track entity for Bevy's
+//! drag (Flutter's thumb hit zone extends into the padding only at the
+//! extremes, and the pure-state fallback covers that strip when Bevy
+//! components were removed);
+//!
+//! (2) Bevy anchors drags at the quantized `SliderValue` seen on drag
+//! start, so a thin tracker in [`CupertinoSliderSyncTracker`] re-anchors
+//! its proposals at the unquantized press position (in mirrored space in
+//! RTL) to preserve Cupertino's accumulating discrete-drag semantics;
+//!
+//! (3) the selection `width_sync` system still passes the root's children
+//! to [`paint_slider`]; that call paints nothing because the root's only
 //! child is the inner track entity itself, not a visual part —
 //! `paint_slider` paints the track, active track, and thumb from the
-//! *inner* entity's children — so the slider sync system compensates
-//! by repainting the inner children on width change.
+//! *inner* entity's children — so the slider sync system compensates by
+//! repainting the inner children on width change.
 
 mod inner;
 mod rtl;
@@ -174,10 +186,11 @@ pub struct CupertinoSliderChangeEnded {
 /// `drag_anchor_raw`/`drag_anchor_value` capture both anchors at drag
 /// start so the `ValueChange` observer can rebase each Bevy proposal
 /// onto the unquantized anchor before applying it, preserving
-/// discrete-drag accumulation across the snap boundary. The tracker
-/// also records the latest drag velocity from `PointerDrag` updates
-/// (CUP-09) so the write-back can tick Medium on a fast edge arrival
-/// instead of always Selection.
+/// discrete-drag accumulation across the snap boundary.
+///
+/// The tracker also records the latest drag velocity from `PointerDrag`
+/// updates (CUP-09) so the write-back can tick Medium on a fast edge
+/// arrival instead of always Selection.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 #[allow(
     clippy::struct_excessive_bools,
@@ -717,14 +730,16 @@ impl Default for CupertinoSlider {
     }
 }
 
-/// Syncs the inner entity's semantics properties with the slider
-/// state: numeric value and range, the percent value string and the
-/// numeric step (Flutter's `describeSemanticsConfiguration`,
-/// `slider.dart:608-622`), the text direction, and the disabled flag
-/// in both directions (WP-5/A-07). The foundation sync publishes the
-/// node and derives the Increment/Decrement/SetValue actions from
-/// the ranged role + disabled state. Writes only on divergence so an
-/// idle slider stays change-detection free.
+/// Syncs the inner entity's semantics properties with the slider state.
+///
+/// Covers the numeric value and range, the percent value string, the numeric
+/// step (Flutter's `describeSemanticsConfiguration`, `slider.dart:608-622`),
+/// the text direction, and the disabled flag in both directions (WP-5/A-07).
+/// The foundation sync publishes the node and derives the
+/// Increment/Decrement/SetValue actions from the ranged role plus the
+/// disabled state.
+///
+/// Writes only on divergence so an idle slider stays change-detection free.
 pub(super) fn sync_slider_accessibility(
     properties: &mut bevy_ui_foundation::SemanticsProperties,
     state: &CupertinoSliderState,
@@ -816,15 +831,18 @@ fn sync_slider_disabled_surface(
 ///
 /// `ControlledSync<f32>` is the last agreed value: whichever side moved
 /// away from it is copied to the other side and the marker advances, so
-/// a change is applied exactly once and never feeds back. This covers
-/// the paths the observers cannot see — a host mutating
+/// a change is applied exactly once and never feeds back.
+///
+/// This covers the paths the observers cannot see — a host mutating
 /// `CupertinoSliderState` directly (`set_value` on a `Mut` query item)
 /// flows into `SliderValue`, and a host inserting `SliderValue` directly
-/// flows into the Cupertino state (quantized, painted, emitted). If both
-/// sides moved in the same frame to different values, Bevy's `SliderValue`
-/// wins (it is the widget truth when the plugin is active). Range and
-/// step fields edited on the Cupertino state are likewise rewritten into
-/// `SliderRange`/`SliderStep` on the inner entity.
+/// flows into the Cupertino state (quantized, painted, emitted).
+///
+/// If both sides moved in the same frame to different values, Bevy's
+/// `SliderValue` wins (it is the widget truth when the plugin is active).
+///
+/// Range and step fields edited on the Cupertino state are likewise
+/// rewritten into `SliderRange`/`SliderStep` on the inner entity.
 ///
 /// Width changes adopted by the selection width-sync system (which passes root
 /// children to [`paint_slider`], painting nothing there because the root's
@@ -834,11 +852,13 @@ fn sync_slider_disabled_surface(
 /// The consensus is kept in *logical* space: a native `SliderValue`
 /// is mirrored into logical space before reconciling (see
 /// [`rtl::mirror_value`]), and an own-side win is mirrored back into
-/// `SliderValue`. A theme-direction flip is not a value change: the
-/// tracker records the direction the native copy was last mirrored
-/// for, and a flip rewrites `SliderValue` to the new mirror image on
-/// this pass (skipping the reconcile for one frame) without touching
-/// the logical state or the consensus.
+/// `SliderValue`.
+///
+/// A theme-direction flip is not a value change: the tracker records the
+/// direction the native copy was last mirrored for, and a flip rewrites
+/// `SliderValue` to the new mirror image on this pass (skipping the
+/// reconcile for one frame) without touching the logical state or the
+/// consensus.
 ///
 /// This system also owns the inner entity's disabled surface:
 /// `InteractionDisabled`, the `TabIndex(0)` stop, and the focus halo
@@ -847,12 +867,15 @@ fn sync_slider_disabled_surface(
 ///
 /// Disabled sliders are frozen in both directions (matching the input
 /// handlers): pending divergence applies once re-enabled, Bevy side
-/// first. Entities without a `SliderValue` (host removed it) keep the
-/// Cupertino state authoritative and are left alone (the reconcile is
-/// skipped entirely, so no marker advance and no `SliderValue` is
-/// resurrected). While Bevy's `Slider` component is absent (a
-/// host-removed `Slider`, pure-state usage), the native side is passed
-/// as `None`: the Cupertino state leads.
+/// first.
+///
+/// Entities without a `SliderValue` (host removed it) keep the Cupertino
+/// state authoritative and are left alone (the reconcile is skipped
+/// entirely, so no marker advance and no `SliderValue` is resurrected).
+///
+/// While Bevy's `Slider` component is absent (a host-removed `Slider`,
+/// pure-state usage), the native side is passed as `None`: the Cupertino
+/// state leads.
 #[allow(
     clippy::too_many_arguments,
     reason = "sync needs root state plus inner component queries"

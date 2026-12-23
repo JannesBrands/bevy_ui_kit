@@ -5,23 +5,29 @@
 //! it together with its ICU4X dependencies.
 //!
 //! Dates are [`jiff::civil::Date`] values, which support years in
-//! `-9999..=9999`. Construction and arithmetic are delegated to `jiff`;
-//! failures (invalid month or day, out-of-range years, arithmetic
-//! overflow past either end of the supported range) are reported as
-//! `None` instead of panicking. The standalone leap-year and
-//! days-in-month helpers follow the same proleptic Gregorian rules as
-//! `jiff` and accept any `i32` year.
+//! `-9999..=9999`.
+//!
+//! Construction and arithmetic are delegated to `jiff`. Failures
+//! (invalid month or day, out-of-range years, arithmetic overflow past
+//! either end of the supported range) are reported as `None` instead
+//! of panicking.
+//!
+//! The standalone leap-year and days-in-month helpers follow the same
+//! proleptic Gregorian rules as `jiff` and accept any `i32` year.
 //!
 //! On top of the civil helpers, this module provides ICU4X-backed
 //! localized formatting ([`format_date_medium`], [`format_weekday`],
-//! [`format_month_name`], [`first_weekday_of_locale`]) for a canonicalized
-//! BCP 47 [`Locale`]. ICU is always the primary path; the documented
-//! fallbacks (ISO text for full dates, English name tables for
-//! names-only output, Monday for unknown week data) only apply when ICU
-//! formatting fails. Such failures are logged once per
-//! locale/formatter/error combination instead of being discarded
-//! silently. Constructed formatters are held in a small bounded
-//! thread-local cache keyed by locale tag and formatter kind.
+//! [`format_month_name`], [`first_weekday_of_locale`]) for a
+//! canonicalized BCP 47 [`Locale`].
+//!
+//! ICU is always the primary path. The documented fallbacks (ISO text
+//! for full dates, English name tables for names-only output, Monday
+//! for unknown week data) only apply when ICU formatting fails.
+//!
+//! Such failures are logged once per locale/formatter/error
+//! combination instead of being discarded silently. Constructed
+//! formatters are held in a small bounded thread-local cache keyed by
+//! locale tag and formatter kind.
 
 pub use jiff::civil::{Date, Weekday};
 
@@ -224,12 +230,15 @@ impl Locale {
     ///    `yi`, `dv`, `ks`, `sd`, `ckb` — languages whose *default*
     ///    script is right-to-left) yields RTL, everything else LTR.
     ///
-    /// Limits: this cannot see CLDR likely-subtag maximization, so
-    /// exotic combinations (e.g. a language whose default script
+    /// Limits: this cannot see CLDR likely-subtag maximization.
+    ///
+    /// Exotic combinations (e.g. a language whose default script
     /// differs from the listed one, like `sd-Deva` without a script
     /// subtag) follow the language list, and unlisted RTL languages
-    /// default to LTR. Hosts that need exact CLDR behaviour should
-    /// resolve the script with their own locale data.
+    /// default to LTR.
+    ///
+    /// Hosts that need exact CLDR behaviour should resolve the script
+    /// with their own locale data.
     ///
     /// This is a pure derivation helper: it is deliberately *not*
     /// wired into any theme/directionality logic. Whether a locale's
@@ -283,14 +292,18 @@ impl Locale {
 
 /// Width of a formatted weekday name.
 ///
-/// Maps onto the ICU4X `E` field set lengths (`E::medium` / `E::long`);
-/// see [`format_weekday`] for what each width produces. `Narrow` is the
-/// single initial letter (`S` for Sunday in English, `M` for Monday in
-/// German): ICU4X field sets expose no true narrow (`EEEEE`) length —
-/// `E::short` collapses to the abbreviated form (verified for `en` →
-/// `Mon` and `de` → `Mo`, identical to `E::medium`) — so the narrow
-/// form is derived as the first character of the abbreviated name,
-/// which matches the CLDR narrow initial for the common locales.
+/// `Wide` and `Abbreviated` map onto the ICU4X `E` field set lengths
+/// (`E::long` and `E::medium`); see [`format_weekday`] for what each
+/// width produces.
+///
+/// `Narrow` is the single initial letter (`S` for Sunday in English,
+/// `M` for Monday in German).
+///
+/// ICU4X field sets expose no true narrow (`EEEEE`) length. `E::short`
+/// collapses to the abbreviated form (verified for `en` → `Mon` and
+/// `de` → `Mo`, identical to `E::medium`), so the narrow form is
+/// derived as the first character of the abbreviated name. That
+/// matches the CLDR narrow initial for the common locales.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum WeekdayWidth {
     /// Abbreviated name, e.g. `Mon` / `Mo` depending on locale data.
@@ -703,14 +716,18 @@ pub fn format_date_compact(date: Date, locale: &Locale) -> String {
 /// `locale`, returning the civil date or `None`.
 ///
 /// ICU4X 2.x ships formatters without a matching parser, so the field
-/// order and separators are derived from formatted probe dates: three
-/// probes with distinct year/month/day components identify which
-/// numeric run carries which field (and whether the year run is two
-/// or four digits), then the input's runs are mapped through that
-/// layout. Two-digit years use the pivot 00–49 → 2000s, 50–99 →
-/// 1900s. The literal separators must match the locale pattern
-/// exactly (surrounding whitespace is trimmed). Validation goes
-/// through [`civil_date`], so impossible dates (`2/30/26`) fail.
+/// order and separators are derived from formatted probe dates.
+///
+/// Three probes with distinct year/month/day components identify
+/// which numeric run carries which field (and whether the year run
+/// is two or four digits), then the input's runs are mapped through
+/// that layout.
+///
+/// Two-digit years use the pivot 00–49 → 2000s, 50–99 → 1900s.
+///
+/// The literal separators must match the locale pattern exactly
+/// (surrounding whitespace is trimmed). Validation goes through
+/// [`civil_date`], so impossible dates (`2/30/26`) fail.
 ///
 /// Callers layer this first, then their locale-numeric, month-name,
 /// and ISO fallbacks (the md3 date picker does exactly that).
@@ -944,17 +961,21 @@ fn compact_layout(locale: &Locale) -> Option<CompactLayout> {
 /// Formats the weekday of `date` in `locale` at `width`.
 ///
 /// Uses the ICU4X `E` field set (`Wide` = `E::long`, `Abbreviated` =
-/// `E::medium`). `E::short` collapses to the abbreviated form in the
-/// compiled data and ICU4X exposes no true narrow length, so `Narrow`
-/// formats abbreviated and keeps the first character (the single
-/// initial letter, e.g. `S` for Sunday in English).
+/// `E::medium`).
+///
+/// `E::short` collapses to the abbreviated form in the compiled data
+/// and ICU4X exposes no true narrow length, so `Narrow` formats
+/// abbreviated and keeps the first character (the single initial
+/// letter, e.g. `S` for Sunday in English).
 ///
 /// Fallback: when ICU formatting fails, an English name at the same
-/// width is returned. That is a deliberate, documented last resort for
-/// this names-only API (unlike [`format_date_medium`], which falls back
-/// to neutral ISO text): a month/weekday *name* slot with no text at all
-/// breaks calendar headers, while an English name at least preserves
-/// the weekday identity.
+/// width is returned.
+///
+/// That is a deliberate, documented last resort for this names-only
+/// API (unlike [`format_date_medium`], which falls back to neutral
+/// ISO text). A month/weekday *name* slot with no text at all breaks
+/// calendar headers, while an English name at least preserves the
+/// weekday identity.
 #[must_use]
 pub fn format_weekday(date: Date, locale: &Locale, width: WeekdayWidth) -> String {
     let weekday = date.weekday();
@@ -975,9 +996,10 @@ pub fn format_weekday(date: Date, locale: &Locale, width: WeekdayWidth) -> Strin
     }
 }
 
-/// Formats the name of `month` (1–12) of Gregorian `year` in `locale` at
-/// the requested `width` (the ICU4X `M` standalone-month field set:
-/// `Wide` = `M::long`, `Abbreviated` = `M::medium`).
+/// Formats the name of `month` (1–12) of Gregorian `year` in `locale`.
+///
+/// Uses the ICU4X `M` standalone-month field set at the requested
+/// `width` (`Wide` = `M::long`, `Abbreviated` = `M::medium`).
 ///
 /// Gregorian month names do not depend on the year; the supplied `year`
 /// is used to build the ICU date when it is in range, and a fixed
@@ -1011,12 +1033,15 @@ pub fn format_month_name(year: i32, month: u8, locale: &Locale, width: MonthWidt
 /// [`Weekday`].
 ///
 /// This reads real CLDR week data via ICU4X
-/// (`icu_calendar::week::WeekInformation`, backed by `icu_calendar_data`)
-/// rather than a hand-maintained subset table: `en-US` and `ja-JP`
-/// start on Sunday, `en-GB`/`de-DE`/`fr-FR` on Monday, `ar-EG` on
-/// Saturday, and so on, including any `-u-fw-…` first-day override
-/// present in the tag. When the ICU lookup fails, the ISO 8601 default
-/// (Monday) is returned.
+/// (`icu_calendar::week::WeekInformation`, backed by
+/// `icu_calendar_data`) rather than a hand-maintained subset table.
+///
+/// For example, `en-US` and `ja-JP` start on Sunday, `en-GB`/`de-DE`/
+/// `fr-FR` on Monday, and `ar-EG` on Saturday. Any `-u-fw-…`
+/// first-day override present in the tag is included.
+///
+/// When the ICU lookup fails, the ISO 8601 default (Monday) is
+/// returned.
 #[must_use]
 pub fn first_weekday_of_locale(locale: &Locale) -> Weekday {
     let Some(icu_locale) = locale.icu_locale() else {

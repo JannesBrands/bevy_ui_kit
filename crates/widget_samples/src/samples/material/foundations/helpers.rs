@@ -49,8 +49,9 @@ pub(super) fn update_status<F: QueryFilter>(
     }
 }
 
-/// A full-width wrapping row whose items align to the start (top) instead
-/// of being vertically centred.
+/// A full-width wrapping row whose items align to the start (top).
+///
+/// Unlike a plain row, items are not vertically centred.
 pub(super) fn top_aligned_row(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) -> Entity {
     let row = row(cx, parent);
     cx.commands.queue(move |world: &mut World| {
@@ -61,8 +62,10 @@ pub(super) fn top_aligned_row(cx: &mut SampleContext<'_, '_, '_>, parent: Entity
     row
 }
 
-/// Marks an entity's `Node` as non-shrinking so a wrap row moves the whole
-/// widget to the next line instead of crushing it below intrinsic width.
+/// Marks an entity's `Node` as non-shrinking.
+///
+/// A wrap row then moves the whole widget to the next line instead of crushing
+/// it below its intrinsic width.
 pub(super) fn set_no_shrink(cx: &mut SampleContext<'_, '_, '_>, entity: Entity) {
     cx.commands.queue(move |world: &mut World| {
         if let Some(mut node) = world.get_mut::<Node>(entity) {

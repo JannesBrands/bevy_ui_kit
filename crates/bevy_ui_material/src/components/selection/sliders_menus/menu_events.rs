@@ -27,11 +27,12 @@ fn chain_root(mut entity: Entity, panels: &Query<(Entity, &Md3SubmenuPanel)>) ->
     entity
 }
 
-/// Restores keyboard focus to a closed chain's anchor (WP-21-3/M2,
-/// Flutter `_focusButton` on the anchor's `childFocusNode`,
-/// `menu_anchor.dart:737-743`): entity anchors regain focus, menus
-/// without one (inline `Parent` previews, cursor menus) clear it so
-/// focus never dangles inside a closed panel.
+/// Restores keyboard focus to a closed chain's anchor.
+///
+/// Entity anchors regain focus, menus without one (inline `Parent`
+/// previews, cursor menus) clear it so focus never dangles inside a closed
+/// panel (WP-21-3/M2, Flutter `_focusButton` on the anchor's
+/// `childFocusNode`, `menu_anchor.dart:737-743`).
 fn restore_anchor_focus(anchor: Option<Md3MenuAnchor>, focus: &mut Option<ResMut<InputFocus>>) {
     let Some(focus) = focus.as_deref_mut() else {
         return;
@@ -50,9 +51,11 @@ fn restore_anchor_focus(anchor: Option<Md3MenuAnchor>, focus: &mut Option<ResMut
 ///
 /// `MenuPlugin` emits [`MenuEvent`] from focused rows and the popup itself
 /// (`bevy_ui_widgets-0.20.1/src/menu.rs:223-360`). Before this observer the
-/// `MenuPlugin` and the crate were fully decoupled: the menu never closed, its
-/// `Node::display` stayed at the spawn snapshot, and `Md3Dismissed` was never
-/// emitted. Selecting a row records its index and dismisses the surface with
+/// `MenuPlugin` and the crate were fully decoupled: the menu never closed,
+/// its `Node::display` stayed at the spawn snapshot, and `Md3Dismissed` was
+/// never emitted.
+///
+/// Selecting a row records its index and dismisses the surface with
 /// [`DismissReason::Action`]; a focus-loss close uses
 /// [`DismissReason::OutsideClick`].
 #[allow(
@@ -214,15 +217,17 @@ pub(super) fn on_menu_event(
 /// of its rows, and restores focus to the root anchor (WP-21-3/M2).
 ///
 /// Bevy's `MenuPlugin` has no dismiss intent for items; Flutter's
-/// `MenuAnchor` maps `Escape` to `DismissIntent`, whose action asks
-/// the *root* anchor to close (`raw_menu_anchor.dart:1127`), closing
-/// every nested panel and returning focus to the anchor button
-/// (`menu_anchor.dart:737-743`). The handler therefore walks up from
-/// the focused row to the deepest open panel, closes that panel and
-/// every ancestor panel in the [`Md3SubmenuPanel`] chain (deepest
-/// first, one [`DismissReason::Escape`] dismissal plus cancellation
-/// per surface), then restores `InputFocus` to the root menu's
-/// entity anchor so focus never dangles inside a closed panel.
+/// `MenuAnchor` maps `Escape` to `DismissIntent`, whose action asks the
+/// *root* anchor to close (`raw_menu_anchor.dart:1127`), closing every
+/// nested panel and returning focus to the anchor button
+/// (`menu_anchor.dart:737-743`).
+///
+/// The handler therefore walks up from the focused row to the deepest open
+/// panel, closes that panel and every ancestor panel in the
+/// [`Md3SubmenuPanel`] chain (deepest first, one [`DismissReason::Escape`]
+/// dismissal plus cancellation per surface), then restores `InputFocus` to
+/// the root menu's entity anchor so focus never dangles inside a closed
+/// panel.
 pub(super) fn on_menu_dismissed(
     dismissed: On<Md3KeyboardDismissed>,
     parents: Query<&ChildOf>,
@@ -274,18 +279,20 @@ pub(super) fn on_menu_dismissed(
 /// (WP-21-3/M1, Flutter `menu_anchor.dart:2421-2465`).
 ///
 /// Attached to every menu row at spawn and fed by Bevy's focused-input
-/// dispatch (`FocusedInput<KeyboardInput>`), the same channel the
-/// native `MenuPlugin` key handler reads. In a vertical menu the
-/// reading-direction arrow toward the submenu side (`ArrowRight` in
-/// LTR, `ArrowLeft` in RTL — the panel hangs on that side) opens the
-/// focused entry's panel and hands it to native focus acquisition
+/// dispatch (`FocusedInput<KeyboardInput>`), the same channel the native
+/// `MenuPlugin` key handler reads.
+///
+/// In a vertical menu the reading-direction arrow toward the submenu side
+/// (`ArrowRight` in LTR, `ArrowLeft` in RTL — the panel hangs on that side)
+/// opens the focused entry's panel and hands it to native focus acquisition
 /// (`MenuFocusState::Opening(First)`, so the first enabled item gains
-/// focus); the opposite arrow inside a submenu panel closes the
-/// panel and returns focus to the parent row. Hover/activate opens
-/// keep their focus behaviour (focus stays on the parent row, per
-/// Flutter's `SubmenuButton` tests) because only this keyboard path
-/// requests `Opening`. Root-menu rows and plain entries ignore both
-/// arrows, exactly like Flutter's root-level guards.
+/// focus); the opposite arrow inside a submenu panel closes the panel and
+/// returns focus to the parent row.
+///
+/// Hover/activate opens keep their focus behaviour (focus stays on the
+/// parent row, per Flutter's `SubmenuButton` tests) because only this
+/// keyboard path requests `Opening`. Root-menu rows and plain entries
+/// ignore both arrows, exactly like Flutter's root-level guards.
 #[allow(
     clippy::too_many_arguments,
     reason = "observer wiring; each query mirrors one menu facet"

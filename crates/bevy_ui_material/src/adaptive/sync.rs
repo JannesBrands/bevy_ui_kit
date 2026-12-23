@@ -5,6 +5,7 @@
 //! Pane contexts (WP-19-1/ADAPT-01): Flutter classifies adaptive
 //! layouts from the pane's own `LayoutBuilder` constraints
 //! (`material/about.dart:1383-1391`), not from the window.
+//!
 //! [`sync_adaptive_pane_contexts_system`] is the ECS-native
 //! equivalent: registered in `UiSystems::PostLayout` by
 //! `Md3CorePlugin`, it derives a [`Md3ViewportContextComponent`]
@@ -12,16 +13,22 @@
 //! (every entity carrying a canonical scaffold or an
 //! [`AdaptiveNavigationScaffold`]) and publishes it on the pane
 //! entity, where `nearest_viewport_context` finds it ahead of the
-//! window resource. A `500 dp` pane in a `1600 dp` window therefore
-//! resolves compact, and a window resize that leaves the pane size
-//! unchanged cannot reclassify it. The measured *size* wins over a
-//! manually inserted component context on the same entity, but a
-//! manual context's insets/display features are preserved
+//! window resource.
+//!
+//! A `500 dp` pane in a `1600 dp` window therefore resolves compact,
+//! and a window resize that leaves the pane size unchanged cannot
+//! reclassify it.
+//!
+//! The measured *size* wins over a manually inserted component
+//! context on the same entity, but a manual context's
+//! insets/display features are preserved
 //! (WP-25-1/ADAPT-23); contexts the sync derives itself are marked
 //! [`Md3AutoPaneViewportContext`] so inset consumers skip them and
-//! keep the window insets (see that type). Panes without a positive,
-//! finite measurement (pre-layout zero placeholder, no `Node`)
-//! keep whatever context they already resolve to.
+//! keep the window insets (see that type).
+//!
+//! Panes without a positive, finite measurement (pre-layout zero
+//! placeholder, no `Node`) keep whatever context they already
+//! resolve to.
 //!
 //! The host hangs two components on a navigation scaffold entity —
 //! the scaffold itself ([`AdaptiveNavigationScaffold`], destination
@@ -29,6 +36,7 @@
 //! (the destination data the concrete bar/rail builders consume) —
 //! plus optionally an ancestral [`Md3ViewportContextComponent`] for
 //! pane-scoped sizing.
+//!
 //! [`sync_adaptive_navigation_system`] then resolves the pattern from
 //! the scaffold entity's own measured size when it has one (which
 //! also covers hosts that register this system without the pane
@@ -167,9 +175,10 @@ struct PlannedSwap {
 /// non-finite component is the pre-layout placeholder Bevy inserts
 /// with every `Node` spawn (or a hidden subtree), not a measurement,
 /// so either axis failing the check makes the whole measurement
-/// unusable and the pane keeps its previous context. Physical
-/// pixels convert through the node's inverse scale factor, exactly
-/// like the backend measured-size sync.
+/// unusable and the pane keeps its previous context.
+///
+/// Physical pixels convert through the node's inverse scale factor,
+/// exactly like the backend measured-size sync.
 fn logical_pane_size(computed: &ComputedNode) -> Option<Vec2> {
     let content = computed.content_box();
     let inverse = computed.inverse_scale_factor();
@@ -180,17 +189,21 @@ fn logical_pane_size(computed: &ComputedNode) -> Option<Vec2> {
 }
 
 /// Derives the per-pane context for a measured `size`
-/// (WP-19-1/ADAPT-01): the pane dimensions at the base context's
-/// device pixel ratio, with zero insets — the pane's measured box
-/// is already deflated by ancestor padding, so the window's
-/// safe-area/view insets must not be subtracted a second time from
-/// the pane width (re-audit ADAPT-03). Display features are likewise
-/// not inherited (WP-24-10/ADAPT-03): their bounds are
-/// window-absolute, while the measured pane box already *is* the
-/// usable sub-rect (a `DisplayFeatureSubScreen` wrapper narrows the
-/// pane to one sub-screen before layout), so carrying them would
-/// re-apply the hinge inside pane coordinates. Without a base the
-/// ratio defaults to `1.0`.
+/// (WP-19-1/ADAPT-01).
+///
+/// The pane dimensions use the base context's device pixel ratio,
+/// with zero insets. The measured box is already deflated by
+/// ancestor padding, so the window's safe-area/view insets must not
+/// be subtracted a second time from the pane width (re-audit
+/// ADAPT-03).
+///
+/// Display features are likewise not inherited (WP-24-10/ADAPT-03):
+/// their bounds are window-absolute, while the measured pane box
+/// already *is* the usable sub-rect (a `DisplayFeatureSubScreen`
+/// wrapper narrows the pane to one sub-screen before layout), so
+/// carrying them would re-apply the hinge inside pane coordinates.
+///
+/// Without a base the ratio defaults to `1.0`.
 fn derived_pane_context(size: Vec2, base: Option<&Md3ViewportContext>) -> Md3ViewportContext {
     let ratio = base.map_or(1.0, Md3ViewportContext::effective_device_pixel_ratio);
     Md3ViewportContext::new(size.x, size.y).with_device_pixel_ratio(ratio)
@@ -331,9 +344,11 @@ fn clear_pending_focus(plan: &PlannedSwap, commands: &mut Commands) {
 /// index on the new surface, but only when focus was actually lost
 /// across the swap (nowhere, or still pointing at the despawned
 /// entity) — a focus the host deliberately moved meanwhile is never
-/// stolen. Gives up (and clears) when there is no [`InputFocus`]
-/// resource, when the destination list is empty/shrunk past the
-/// index, or when focus moved elsewhere on purpose.
+/// stolen.
+///
+/// Gives up (and clears) when there is no [`InputFocus`] resource,
+/// when the destination list is empty/shrunk past the index, or when
+/// focus moved elsewhere on purpose.
 fn complete_pending_focus(
     plan: &PlannedSwap,
     input_focus: &mut Option<ResMut<InputFocus>>,
@@ -414,17 +429,21 @@ fn spawn_navigation_surface(
 /// Registered by `Md3CorePlugin` in `UiSystems::PostLayout`, after
 /// Bevy's layout pass produced the `ComputedNode` measurements this
 /// system reads — the same post-layout slot the foundation
-/// `LayoutBuilder` uses. Every entity carrying a canonical scaffold
+/// `LayoutBuilder` uses.
+///
+/// Every entity carrying a canonical scaffold
 /// ([`ListDetailScaffold`], [`SupportingPaneScaffold`],
 /// [`FeedScaffold`]) or an [`AdaptiveNavigationScaffold`] is a
 /// pane: its content-box size becomes its context component (see
 /// `derived_pane_context`), shadowing the window resource for
-/// `nearest_viewport_context` walks from the pane subtree. Writes
-/// are equality-guarded, so an unchanged pane size produces no
-/// change churn, and a window-only resize never rewrites the pane
-/// context. Panes with no usable measurement (see
-/// `logical_pane_size`) are skipped and keep their manual or
-/// inherited context.
+/// `nearest_viewport_context` walks from the pane subtree.
+///
+/// Writes are equality-guarded, so an unchanged pane size produces
+/// no change churn, and a window-only resize never rewrites the
+/// pane context.
+///
+/// Panes with no usable measurement (see `logical_pane_size`) are
+/// skipped and keep their manual or inherited context.
 ///
 /// Inset transparency (WP-25-1/ADAPT-23): a context derived here
 /// carries zero insets for classification only, so it is published
@@ -432,10 +451,12 @@ fn spawn_navigation_surface(
 /// consumers (the safe-area fold) skip marked contexts and resolve
 /// the window insets instead, exactly like Flutter's
 /// `LayoutBuilder` leaves `MediaQuery.padding` untouched for the
-/// pane subtree. A manually inserted component context on the pane
-/// (spawn-time or replacing the marked value later) is never
-/// overwritten wholesale: only its size follows the measurement,
-/// its insets/features survive, and a stale marker is removed.
+/// pane subtree.
+///
+/// A manually inserted component context on the pane (spawn-time or
+/// replacing the marked value later) is never overwritten wholesale:
+/// only its size follows the measurement, its insets/features
+/// survive, and a stale marker is removed.
 pub fn sync_adaptive_pane_contexts_system(
     viewport: Option<Res<Md3ViewportContext>>,
     contexts: Query<&Md3ViewportContextComponent>,
@@ -501,17 +522,24 @@ pub fn sync_adaptive_pane_contexts_system(
 /// pane context instead of one frame later. Standalone registration
 /// in any schedule keeps working (the pane context then just comes
 /// from the measured size read directly, as before).
-/// The pattern resolves from the scaffold entity's own measured
-/// pane size when it carries a usable `ComputedNode` measurement
-/// (WP-19-1/ADAPT-01 — the same derivation
+///
+/// The pattern resolves from, in order:
+///
+/// * the scaffold entity's own measured pane size, when it carries
+///   a usable `ComputedNode` measurement,
+/// * else the nearest component context ancestor,
+/// * else the viewport resource.
+///
+/// This is the same derivation (WP-19-1/ADAPT-01) that
 /// [`sync_adaptive_pane_contexts_system`] publishes as a component,
 /// read directly here so hosts registering this system standalone
-/// get pane-local classification too), else the nearest component
-/// context ancestor, else the viewport resource. Scaffolds without
-/// a [`Md3Theme`] resource, or with neither a measurement nor a
-/// component context ancestor nor the viewport resource, are
-/// skipped silently (headless hosts may drive the pattern manually
-/// instead).
+/// get pane-local classification too.
+///
+/// Scaffolds without a [`Md3Theme`] resource, or with neither a
+/// measurement nor a component context ancestor nor the viewport
+/// resource, are skipped silently (headless hosts may drive the
+/// pattern manually instead).
+///
 /// Destination counts outside the M3 ranges (bar `3..=5`, rail
 /// `3..=7`) still spawn — clamped by the builders — with a warning.
 pub fn sync_adaptive_navigation_system(

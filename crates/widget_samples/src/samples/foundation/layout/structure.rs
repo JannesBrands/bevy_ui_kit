@@ -16,6 +16,7 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Spawns an `Offstage` tile preview, either hidden or visible.
 fn spawn_offstage_preview(commands: &mut Commands, parent: Entity, hidden: bool) {
     let color = if hidden { ACCENT2 } else { ACCENT };
     let label = if hidden {
@@ -29,6 +30,7 @@ fn spawn_offstage_preview(commands: &mut Commands, parent: Entity, hidden: bool)
         .spawn_into(commands, Some(parent));
 }
 
+/// Demonstrates `Offstage` removing its child from layout while toggling it.
 pub(super) fn sample_offstage(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -58,6 +60,8 @@ pub(super) fn sample_offstage(cx: &mut SampleContext<'_, '_, '_>) {
         });
 }
 
+/// Spawns a `Visibility` preview for one of three modes: visible, hidden with maintained size, or
+/// replaced by a substitute widget.
 fn spawn_visibility_preview(commands: &mut Commands, parent: Entity, mode: usize) {
     let tile = tile_element(72.0, 40.0, "Tile", ACCENT);
     let (widget, label) = match mode {
@@ -86,6 +90,7 @@ fn spawn_visibility_preview(commands: &mut Commands, parent: Entity, mode: usize
         .spawn_into(commands, Some(parent));
 }
 
+/// Demonstrates `Visibility` toggling paint, layout slot and replacement, cycling modes.
 pub(super) fn sample_visibility(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -113,6 +118,7 @@ pub(super) fn sample_visibility(cx: &mut SampleContext<'_, '_, '_>) {
         });
 }
 
+/// Demonstrates `SafeArea` adding safe-area padding on top of authored padding.
 pub(super) fn sample_safearea(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -157,6 +163,7 @@ pub(super) fn sample_safearea(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `DisplayFeatureSubScreen` avoiding a fold by switching the anchor sub-screen.
 pub(super) fn sample_displayfeaturesubscreen(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -225,6 +232,7 @@ pub(super) fn sample_displayfeaturesubscreen(cx: &mut SampleContext<'_, '_, '_>)
     );
 }
 
+/// Spawns a `Directionality` scope with a padded row, either LTR or RTL.
 fn spawn_directionality_preview(commands: &mut Commands, parent: Entity, rtl: bool) {
     let scope = if rtl {
         Directionality::rtl()
@@ -247,6 +255,7 @@ fn spawn_directionality_preview(commands: &mut Commands, parent: Entity, rtl: bo
     scope.child(content).spawn_into(commands, Some(parent));
 }
 
+/// Demonstrates `Directionality` flipping start/end layout for its subtree.
 pub(super) fn sample_directionality(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -274,6 +283,7 @@ pub(super) fn sample_directionality(cx: &mut SampleContext<'_, '_, '_>) {
         });
 }
 
+/// Demonstrates `View` binding a subtree to a window's media query and focus scope.
 pub(super) fn sample_view(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -331,6 +341,8 @@ pub(super) fn sample_view(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Spawns a `ViewAnchor` with a side view and a `ViewCollection` of sibling views, optionally
+/// flipped.
 fn spawn_view_anchor_preview(commands: &mut Commands, parent: Entity, flipped: bool) {
     let view_b_color = if flipped { ACCENT3 } else { ACCENT2 };
     let side_color = if flipped { ACCENT2 } else { ACCENT4 };
@@ -379,6 +391,7 @@ fn spawn_view_anchor_preview(commands: &mut Commands, parent: Entity, flipped: b
         .spawn_into(commands, Some(parent));
 }
 
+/// Demonstrates `ViewAnchor` hosting side views and `ViewCollection` grouping siblings.
 pub(super) fn sample_viewanchor_viewcollection(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -413,6 +426,7 @@ pub(super) fn sample_viewanchor_viewcollection(cx: &mut SampleContext<'_, '_, '_
         });
 }
 
+/// Demonstrates `TickerMode` gating animations in its subtree while starting a fade.
 pub(super) fn sample_tickermode(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -480,6 +494,7 @@ pub(super) fn sample_tickermode(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `MediaQueryData` driving `SafeArea` and orientation as the query flips.
 pub(super) fn sample_mediaquery(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

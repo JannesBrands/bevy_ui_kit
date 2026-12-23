@@ -46,8 +46,10 @@ pub const BOTTOM_SHEET_MODAL_MAX_HEIGHT_RATIO: f32 = 9.0 / 16.0;
 /// `barrierColor => modalBarrierColor ?? Colors.black54`), not the
 /// M3 scrim token's 32 %
 /// ([`crate::components::containment::surfaces::MODAL_SCRIM_ALPHA`],
-/// still the side-sheet default). Hosts override it per sheet via
-/// [`Md3BottomSheet::barrier_alpha`] (md-nav WP-21-1, NAV-02).
+/// still the side-sheet default).
+///
+/// Hosts override it per sheet via [`Md3BottomSheet::barrier_alpha`]
+/// (md-nav WP-21-1, NAV-02).
 pub const BOTTOM_SHEET_BARRIER_ALPHA: f32 = 0.54;
 
 /// Width of the bottom-sheet drag handle.
@@ -61,10 +63,11 @@ pub const BOTTOM_SHEET_DRAG_HANDLE_HEIGHT_DP: f32 = 4.0;
 /// Mirrors Flutter's `BottomSheet.clipBehavior`
 /// (`bottom_sheet.dart:96,217-220,363`): widget `??` theme `??`
 /// `Clip.none`, so [`Self::Visible`] is the default here too (WP-27-3/
-/// F33 — the pre-WP-27-3 builder clipped by default). The clipping
-/// variants keep `bevy_ui`'s rectangular `Overflow::clip()` bound on
-/// the surface node and additionally cut the corners along the shape
-/// arc with foundation occluders, like
+/// F33 — the pre-WP-27-3 builder clipped by default).
+///
+/// The clipping variants keep `bevy_ui`'s rectangular `Overflow::clip()`
+/// bound on the surface node and additionally cut the corners along the
+/// shape arc with foundation occluders, like
 /// [`Md3DialogClipBehavior`](crate::components::containment::Md3DialogClipBehavior).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -115,9 +118,11 @@ impl Md3BottomSheetClipBehavior {
 /// Flutter's `BottomSheet.constraints` takes a `BoxConstraints` whose
 /// `maxWidth` may be `double.infinity`: an explicit infinite cap replaces
 /// the M3 640 dp default rather than falling back to it
-/// (`bottom_sheet.dart:353-354,414-418`). `None` on the options slot means
-/// "unset" (resolve theme > 640 dp), [`Self::Unbounded`] means explicitly
-/// unbounded, and [`Self::Dp`] carries an explicit finite cap.
+/// (`bottom_sheet.dart:353-354,414-418`).
+///
+/// `None` on the options slot means "unset" (resolve theme > 640 dp),
+/// [`Self::Unbounded`] means explicitly unbounded, and [`Self::Dp`]
+/// carries an explicit finite cap.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum SheetWidthCap {
     /// No width cap (Flutter `BoxConstraints(maxWidth: infinity)`).
@@ -142,8 +147,11 @@ const fn sheet_width_cap_from_dp(width_dp: f32) -> Option<SheetWidthCap> {
 /// Spawn-time surface options shared by the bottom-sheet spawn paths.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct SheetSurfaceOptions {
+    /// Pre-spawned content entity mounted below the handle/title area.
     pub(super) content: Option<Entity>,
+    /// Height sizing mode (content-sized by default).
     pub(super) sizing: Md3SheetSizing,
+    /// Snap fractions for fraction sizing; empty keeps detent stepping.
     pub(super) detent_fractions: Vec<f32>,
     /// Width cap tri-state: `None` resolves theme > M3 default (640),
     /// `Some(Unbounded)` removes the cap, `Some(Dp(dp))` caps at dp.
@@ -167,8 +175,11 @@ pub(super) struct SheetSurfaceOptions {
     /// `parentScope` route default at spawn; standard sheets publish none;
     /// WP-27-3/F36, WP-29-1/F36).
     pub(super) traversal_edge_behavior: Option<bevy_ui_foundation::TraversalEdgeBehavior>,
+    /// Resolved elevation; `None` resolves from theme data.
     pub(super) elevation: Option<ThemeElevation>,
+    /// Modal scrim opacity (Flutter `Colors.black54` by default).
     pub(super) barrier_alpha: f32,
+    /// Whether the 9/16 modal height cap is lifted (`isScrollControlled`).
     pub(super) scroll_controlled: bool,
     /// Concrete fill override (`BottomSheet.backgroundColor`); wins
     /// over the theme token slots (WP-26-1/F32).
@@ -438,9 +449,10 @@ impl Md3BottomSheet {
     }
 
     /// Sets the sheet constraints from a Flutter `BoxConstraints`
-    /// (`BottomSheet.constraints`, WP-27-3/F34 + WP-28-2/F34): finite
-    /// min/max width and height edges decompose into the per-edge setters
-    /// above (the width cap replaces the 640 dp M3 default), and an
+    /// (`BottomSheet.constraints`, WP-27-3/F34 + WP-28-2/F34).
+    ///
+    /// Finite min/max width and height edges decompose into the per-edge
+    /// setters above (the width cap replaces the 640 dp M3 default), and an
     /// infinite `max_width` (`BoxConstraints(maxWidth: infinity)`) maps to
     /// an explicit unbounded width rather than a slot fallback.
     #[must_use]
@@ -511,9 +523,10 @@ impl Md3BottomSheet {
     /// parameter (`bottom_sheet.dart:1286-1333`): its
     /// `ModalBottomSheetRoute` inherits
     /// `Navigator.routeTraversalEdgeBehavior` (`routes.dart:1120-1134`),
-    /// whose default is `parentScope` (`navigator.dart:1278,1606`). This
-    /// builder mirrors that route default for an unset policy and lets a
-    /// Bevy host override it. Only the modal presentation is a route (a
+    /// whose default is `parentScope` (`navigator.dart:1278,1606`).
+    ///
+    /// This builder mirrors that route default for an unset policy and lets
+    /// a Bevy host override it. Only the modal presentation is a route (a
     /// standard sheet publishes no traversal policy).
     ///
     /// Carried on the modal sheet surface next to its `TabGroup`
@@ -632,11 +645,14 @@ impl Md3BottomSheet {
     /// Carried on the sheet surface as
     /// [`Md3SheetAnchorPoint`](super::Md3SheetAnchorPoint) and applied
     /// by the route's Foundation `DisplayFeatureSubScreen` wrapper
-    /// (ADAPT-29): Flutter wraps the modal route in a
-    /// `DisplayFeatureSubScreen` (`bottom_sheet.dart:1131`), so the
-    /// wrapper pads to the sub-screen closest to the anchor and
-    /// publishes the reduced child media query; without obstructing
-    /// display features the wrapper is a zero-padding passthrough.
+    /// (ADAPT-29).
+    ///
+    /// Flutter wraps the modal route in a `DisplayFeatureSubScreen`
+    /// (`bottom_sheet.dart:1131`), so the wrapper pads to the sub-screen
+    /// closest to the anchor and publishes the reduced child media query;
+    /// without obstructing display features it is a zero-padding
+    /// passthrough.
+    ///
     /// Without an anchor the wrapper follows the theme direction (LTR
     /// top-left, RTL top-right).
     #[must_use]
@@ -742,12 +758,14 @@ impl Md3BottomSheet {
     /// With safe area on, the maintained bottom inset becomes
     /// bottom padding inside the sheet: the detent height (a
     /// viewport fraction) is unchanged, the content area shrinks
-    /// by the inset. In this crate's percent-detent model the
-    /// bottom edge is the maintained one — Flutter's
-    /// `SafeArea(bottom: false)` instead pads the top/sides of a
-    /// content-sized sheet, which has no equivalent for a
-    /// bottom-anchored fraction height. Calling
-    /// [`Self::bottom_inset_dp`] afterwards re-enables it with the
+    /// by the inset.
+    ///
+    /// In this crate's percent-detent model the bottom edge is the
+    /// maintained one. Flutter's `SafeArea(bottom: false)` instead pads
+    /// the top/sides of a content-sized sheet, which has no equivalent
+    /// for a bottom-anchored fraction height.
+    ///
+    /// Calling [`Self::bottom_inset_dp`] afterwards re-enables it with the
     /// pinned value.
     #[must_use]
     pub const fn use_safe_area(mut self, use_safe_area: bool) -> Self {
@@ -789,12 +807,15 @@ impl Md3BottomSheet {
     /// closure receives the surface's child spawner plus the surface
     /// entity itself, so hosts spawn custom content (and wire
     /// observers that need the sheet entity) exactly like
-    /// [`Md3Dialog::spawn_with_content`](crate::components::containment::Md3Dialog::spawn_with_content).
+    /// [`Md3Dialog::spawn_with_content`][dialog-content].
+    ///
     /// Like a Flutter `builder` child it lands inside the sheet
     /// `Material` surface; the pre-spawned [`Self::content`] entity
     /// convenience stays mounted after it when both are set. With
     /// [`Self::drag_handle`] the handle overlays above the content
     /// strip, mirroring Flutter's handle `Stack` + top padding.
+    ///
+    /// [dialog-content]: crate::components::containment::Md3Dialog::spawn_with_content
     #[must_use]
     pub fn spawn_with_content<F>(
         self,

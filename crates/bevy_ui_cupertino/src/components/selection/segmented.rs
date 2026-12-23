@@ -1,3 +1,10 @@
+//! Classic bordered `CupertinoSegmentedControl`, modelled on Flutter's
+//! `CupertinoSegmentedControl`.
+//!
+//! This module owns the widget builder, its runtime state, and the per-frame
+//! step system. Shared helpers live in `segmented_shared`, painting in
+//! `segmented_paint`, and interaction observers in `segmented_observers`.
+
 use super::segmented_observers::{
     on_classic_segment_activate, on_classic_segment_cancel, on_classic_segment_focused_input,
     on_classic_segment_press, on_classic_segment_release, on_cupertino_segment_group_value_change,
@@ -74,16 +81,17 @@ pub const SEGMENTED_CONTROL_PADDING_DP: f32 = 16.0;
 /// Minimum horizontal inset reserved on each side of a classic segment
 /// label, inside the segment's own (border-box) flex basis.
 ///
-/// Deviation from the Flutter calculator (`_calculateChildSize`,
+/// This deviates from the Flutter calculator (`_calculateChildSize`,
 /// `segmented_control.dart:751-767`), which sizes every segment to
 /// exactly the widest child's intrinsic width with no per-segment
-/// allowance: with Bevy's border-box `flex_basis` the text content box
-/// is the basis minus borders, so an exactly-intrinsic basis leaves
-/// the label flush against the separator and any wider-than-average
-/// glyph (or a first layout measured while wrapped) wraps the label.
+/// allowance. With Bevy's border-box `flex_basis` the text content box is
+/// the basis minus borders, so an exactly-intrinsic basis leaves the label
+/// flush against the separator, and any wider-than-average glyph (or a
+/// first layout measured while wrapped) wraps the label.
+///
 /// The audit therefore reserves 8 dp per side inside the basis
-/// (`audit_shared_cupertino_segmented`); the segment node still
-/// carries no `padding`, it is the basis itself that grows.
+/// (`audit_shared_cupertino_segmented`). The segment node still carries no
+/// `padding`: it is the basis itself that grows.
 const SEGMENTED_CONTROL_SEGMENT_MIN_INSET_DP: f32 = 8.0;
 
 /// Shared segment flex basis (border-box) for a widest unwrapped label
@@ -192,14 +200,18 @@ impl CupertinoSegmentFade {
 pub const SEGMENTED_CONTROL_DISABLED_TEXT_COLOR: CupertinoDynamicColor =
     CupertinoDynamicColor::new(bevy::color::Color::srgba_u8(122, 122, 122, 115));
 
-/// Readable text colour against every appearance variant of
-/// `background`: near-black on light variants, near-white on dark
-/// ones (per-variant relative luminance of the background composited
-/// over white). Both extremes clear the 3:1 audit floor against any
-/// background on their side of the luminance crossover, unlike the
-/// translucent disabled grey over the 50 %-alpha selected fill, which
-/// measured 1.4:1 (audit B8 / `audit_shared_cupertino_segmented`).
+/// Readable text colour against every appearance variant of `background`.
+///
+/// Picks near-black for light variants and near-white for dark ones, using
+/// each variant's relative luminance after compositing the background over
+/// white. Both extremes clear the 3:1 audit floor against any background on
+/// their side of the luminance crossover.
+///
+/// The Flutter-style translucent disabled grey over the 50 %-alpha selected
+/// fill measured only 1.4:1 instead (audit B8 /
+/// `audit_shared_cupertino_segmented`).
 fn readable_disabled_text(background: CupertinoDynamicColor) -> CupertinoDynamicColor {
+    /// Picks the disabled text colour that is readable on `bg`.
     fn pick(bg: bevy::color::Color) -> bevy::color::Color {
         let s = bg.to_srgba();
         let lin = |channel: f32| {
@@ -288,10 +300,11 @@ pub struct CupertinoSegmentedControlState {
     pub width: f32,
     /// Laid-out per-segment widths in logical pixels, adopted from
     /// each segment's `ComputedNode` by the step system (parallel to
-    /// `values`; `0.0` until layout resolves). Their maximum is the
-    /// fallback shared basis for hand-built states without labels;
-    /// labelled controls derive the equal widest-label basis from the
-    /// internal intrinsic basis instead
+    /// `values`; `0.0` until layout resolves).
+    ///
+    /// Their maximum is the fallback shared basis for hand-built states
+    /// without labels; labelled controls derive the equal widest-label
+    /// basis from the internal intrinsic basis instead
     /// (`segmented_control.dart:751-766`).
     pub segment_widths: Vec<f32>,
     /// Whether the control's width is tight (laid out under a
@@ -302,9 +315,11 @@ pub struct CupertinoSegmentedControlState {
     /// Shared segment flex basis (border-box) at the current effective
     /// text scale: the widest label's unwrapped intrinsic width plus
     /// the per-side minimum inset (`SEGMENTED_CONTROL_SEGMENT_MIN_INSET_DP`;
-    /// CUP-16/17 basis plus the audit inset). Post-layout adoption may
-    /// only raise it from measured layouts (a wrapped measurement must
-    /// never shrink it); a text-scale/theme change recomputes it.
+    /// CUP-16/17 basis plus the audit inset).
+    ///
+    /// Post-layout adoption may only raise it from measured layouts (a
+    /// wrapped measurement must never shrink it); a text-scale/theme
+    /// change recomputes it.
     pub(super) intrinsic_basis: f32,
     /// Whether [`Self::disabled_text_color`] is the spawn default (no
     /// explicit `disabledTextColor`): only the default pairing gets
@@ -911,12 +926,13 @@ impl Default for CupertinoSegmentedControl {
 // `segmented_observers` (WP-10 split); the paint lives in
 // `segmented_paint`.
 
-/// Advances classic segmented-control colour fades and syncs each
-/// segment's focus surface (tab stop iff the segment is enabled), its
-/// accessibility and Bevy `Checked` state, the post-layout width
-/// adoption, and the runtime RTL row/separator mirroring — the latter
-/// also covers programmatic `select_index`/`select_value` writes,
-/// which no observer sees.
+/// Advances classic segmented-control colour fades and syncs per-segment state.
+///
+/// Syncs each segment's focus surface (tab stop iff the segment is enabled),
+/// its accessibility and Bevy `Checked` state, the post-layout width
+/// adoption, and the runtime RTL row/separator mirroring. The RTL work also
+/// covers programmatic `select_index`/`select_value` writes, which no
+/// observer sees.
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive per-frame sync of fade, focus, a11y, checked, width, and RTL state"

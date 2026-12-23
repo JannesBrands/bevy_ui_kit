@@ -1,3 +1,14 @@
+//! `CupertinoAlertDialog` and its actions, state, and layout steps.
+//!
+//! This module defines the alert dialog builder and the components
+//! it spawns for the card, text, actions, and dividers. It also
+//! holds the dialog geometry constants and the post-layout
+//! measurement that stacks two actions when they do not fit.
+//!
+//! The spring paint system lives in `super::dialog_paint`.
+//! Fixed-duration timing helpers live in the `dialog_timing`
+//! submodule.
+
 use super::dialog_slide_tap::{set_dialog_divider_orientation, spawn_dialog_action_divider};
 use super::modal_slide::{
     ModalActionMarker, ModalSlideContainer, modal_action_at_position, observe_modal_slide_container,
@@ -75,23 +86,29 @@ pub const DIALOG_ACCESSIBILITY_TEXT_SCALE_FACTOR: f32 = 1.4;
 /// (`cupertino/dialog.dart:326-337`), for 2 dp total.
 pub const DIALOG_TITLE_TO_CONTENT_SPACING_DP: f32 = 2.0;
 
-/// Flutter's actions-section floor constant
-/// (`_kDialogActionsSectionMinHeight`, 67.8 dp, excluding dividers;
-/// `cupertino/dialog.dart:99`).
+/// Flutter's actions-section floor constant, in dp.
 ///
-/// This value is NOT a node `min_height`: Flutter passes it (plus the
-/// 0.3 dp divider, `cupertino/dialog.dart:405-407`) as the
-/// `_PriorityColumn` `bottomMinHeight`, whose effective floor is
+/// The constant is `_kDialogActionsSectionMinHeight` (67.8 dp,
+/// excluding dividers; `cupertino/dialog.dart:99`).
+///
+/// It is NOT a node `min_height` in Flutter. Flutter passes it,
+/// plus the 0.3 dp divider (`cupertino/dialog.dart:405-407`), as
+/// the `_PriorityColumn` `bottomMinHeight`.
+///
+/// That column's effective floor is
 /// `min(bottomMinHeight, bottomIntrinsic)` when height-constrained
-/// (`cupertino/dialog.dart:2705-2706`) and simply `bottomIntrinsic`
-/// when the content fits (`cupertino/dialog.dart:2702-2704`). For the
-/// common two-horizontal-actions case the intrinsic bottom height is
-/// the 45 dp action minimum (`_kDialogMinButtonHeight`,
-/// `cupertino/dialog.dart:95`) plus the divider — 45.3 dp, not
-/// 68.1 dp — so the Bevy actions node carries no floor at all and
-/// sizes to its buttons, while the content `ScrollView` (the flex
-/// shrinker) absorbs any height constraint, mirroring the priority
-/// column.
+/// (`cupertino/dialog.dart:2705-2706`). When the content fits, the
+/// floor is simply `bottomIntrinsic`
+/// (`cupertino/dialog.dart:2702-2704`).
+///
+/// For two horizontal actions, the intrinsic bottom height is the
+/// 45 dp action minimum (`_kDialogMinButtonHeight`,
+/// `cupertino/dialog.dart:95`) plus the divider: 45.3 dp, not
+/// 68.1 dp.
+///
+/// So the Bevy actions node carries no floor and sizes to its
+/// buttons. The content `ScrollView` (the flex shrinker) absorbs
+/// any height constraint, mirroring the priority column.
 pub const DIALOG_ACTIONS_SECTION_MIN_HEIGHT_DP: f32 = 67.8;
 
 /// Returns `true` when the theme's scaled 14 pt reference font crosses
@@ -134,13 +151,18 @@ pub const DIALOG_EDGE_PADDING_DP: f32 = 20.0;
 
 /// Vertical padding of the dialog overlay around the card: 44 dp.
 ///
-/// Flutter stacks two vertical paddings around the centred card: the
-/// `AnimatedPadding` of `viewInsets + symmetric(horizontal: 40,
-/// vertical: 24)` (`cupertino/dialog.dart:445-447`) and a further
-/// symmetric vertical [`DIALOG_EDGE_PADDING_DP`] (20 dp) around the
-/// card itself (`cupertino/dialog.dart:458`). The Bevy overlay folds
-/// both into its own padding (24 + 20 = 44 dp per edge) and folds the
-/// keyboard inset into its bottom edge on top.
+/// Flutter stacks two vertical paddings around the centred card:
+///
+/// - The `AnimatedPadding` term is
+///   `viewInsets + symmetric(horizontal: 40, vertical: 24)`
+///   (`cupertino/dialog.dart:445-447`).
+/// - A further symmetric vertical [`DIALOG_EDGE_PADDING_DP`]
+///   (20 dp) wraps the card itself
+///   (`cupertino/dialog.dart:458`).
+///
+/// The Bevy overlay folds both into its own padding (24 + 20 =
+/// 44 dp per edge). It also folds the keyboard inset into its
+/// bottom edge on top.
 pub const DIALOG_OVERLAY_VERTICAL_PADDING_DP: f32 = 44.0;
 
 /// Minimum height of one dialog action.
@@ -220,14 +242,17 @@ impl CupertinoDialogActionOrientation {
 /// Resolves the spawn-time provisional action orientation for
 /// `action_count` actions.
 ///
-/// Flutter renders two actions side by side only when both fit their
-/// half-row slots, and stacks every other count
-/// (`_useHorizontalLayout` requires exactly two buttons plus divider,
-/// `cupertino/dialog.dart:2562-2585`). Bevy has no intrinsic widths at
-/// spawn, so counts above two start vertical here and the two-action
-/// case is provisionally horizontal until the post-layout measurement
-/// in [`step_cupertino_alert_dialogs_system`] confirms the actions fit
-/// the resolved dialog width.
+/// Flutter renders two actions side by side only when both fit
+/// their half-row slots. It stacks every other count.
+///
+/// `_useHorizontalLayout` requires exactly two buttons plus a
+/// divider (`cupertino/dialog.dart:2562-2585`).
+///
+/// Bevy has no intrinsic widths at spawn. Counts above two start
+/// vertical here. The two-action case starts horizontal until the
+/// post-layout measurement in
+/// [`step_cupertino_alert_dialogs_system`] confirms that the
+/// actions fit the resolved dialog width.
 #[must_use]
 pub const fn dialog_action_orientation(action_count: usize) -> CupertinoDialogActionOrientation {
     if action_count <= 2 {
@@ -442,14 +467,18 @@ impl ModalDismiss for CupertinoAlertDialogState {
 /// Emitted once when a presented alert dialog's reverse exit settles
 /// at zero progress.
 ///
-/// Contract: `RequestClose` (barrier tap / Escape) only *starts* the
-/// fade-out — during the exit the barrier wrapper is non-pickable
-/// and the modal tab group is dropped, and this event fires from the
-/// step system exactly when the spring settles. The event is never
-/// swallowed on the way in (`RequestClose` still propagates), and
-/// the dialog is not auto-despawned: a host that despawns on
-/// `RequestClose` skips the exit and this event; a host that despawns
-/// here keeps the exit animation.
+/// `RequestClose` (from a barrier tap or Escape) only *starts*
+/// the fade-out.
+///
+/// During the exit, the barrier wrapper is non-pickable and the
+/// modal tab group is dropped. This event fires from the step
+/// system exactly when the spring settles.
+///
+/// The event is never swallowed on the way in: `RequestClose`
+/// still propagates. The dialog is not auto-despawned.
+///
+/// A host that despawns on `RequestClose` skips the exit and this
+/// event. A host that despawns here keeps the exit animation.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CupertinoAlertDialogDismissed {
     /// The dialog root entity.
@@ -695,22 +724,30 @@ impl ModalSlideContainer for CupertinoDialogActions {
 
 /// An `iOS`-style alert dialog with a title, content, and actions.
 ///
-/// Animation timing (CUP-07): by default the entry/exit follows the
-/// standard spring carried by [`CupertinoAlertDialogState`]. Setting
-/// [`Self::animation_duration`] (both legs) or [`Self::enter_duration`]
-/// / [`Self::exit_duration`] switches that leg to a fixed-duration
-/// eased interpolation along [`Self::animation_curve`] (Flutter's
-/// `insetAnimationDuration` / `insetAnimationCurve`,
-/// `cupertino/dialog.dart:237-238,290-295`).
+/// Animation timing (CUP-07):
 ///
-/// Scroll hooks (CUP-07): Flutter's `scrollController` /
-/// `actionScrollController` have no controller object in Bevy — the
-/// spawned content/actions `ScrollView` roots are recorded on the
-/// state ([`CupertinoAlertDialogState::content_scrollview`] /
-/// [`CupertinoAlertDialogState::actions_scrollview`], the entities
-/// carrying [`CupertinoDialogContentScrollView`] /
-/// [`CupertinoDialogActionsScrollView`]) and hosts drive them by
-/// wrapping the entity in a `bevy_ui_foundation::ScrollHandle`.
+/// - By default, entry and exit follow the standard spring carried
+///   by [`CupertinoAlertDialogState`].
+/// - Setting [`Self::animation_duration`] (both legs), or
+///   [`Self::enter_duration`] / [`Self::exit_duration`] for one
+///   leg, switches that leg to a fixed-duration eased
+///   interpolation along [`Self::animation_curve`].
+///
+/// Those Flutter settings are `insetAnimationDuration` and
+/// `insetAnimationCurve` (`cupertino/dialog.dart:237-238,290-295`).
+///
+/// Scroll hooks (CUP-07):
+///
+/// - Flutter's `scrollController` and `actionScrollController`
+///   have no controller object in Bevy.
+/// - The spawned content and actions `ScrollView` roots are
+///   recorded on the state as
+///   [`CupertinoAlertDialogState::content_scrollview`] and
+///   [`CupertinoAlertDialogState::actions_scrollview`].
+/// - Those entities carry [`CupertinoDialogContentScrollView`]
+///   and [`CupertinoDialogActionsScrollView`].
+/// - Hosts drive them by wrapping the entity in a
+///   `bevy_ui_foundation::ScrollHandle`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CupertinoAlertDialog {
     title: Option<String>,
@@ -821,18 +858,25 @@ impl CupertinoAlertDialog {
         self.inline_preview
     }
 
-    /// Keeps the dialog overlay clear of the bottom safe-area inset
-    /// (the home indicator) by driving the overlay's bottom padding
-    /// from the foundation safe-area insets, with the bottom minimum
-    /// at [`DIALOG_OVERLAY_VERTICAL_PADDING_DP`] plus any
-    /// [`Self::keyboard_inset`] — never below Flutter's
+    /// Keeps the dialog overlay clear of the bottom safe-area inset.
+    ///
+    /// The inset is the home indicator. The overlay's bottom padding
+    /// is driven by the foundation safe-area insets.
+    ///
+    /// The bottom minimum is
+    /// [`DIALOG_OVERLAY_VERTICAL_PADDING_DP`] plus any
+    /// [`Self::keyboard_inset`]. It is never below Flutter's
     /// `_kDialogEdgePadding` floor of 20 dp
-    /// (`cupertino/dialog.dart:94`). Default `true`; set `false` when
-    /// the host already pads for the inset itself, so it is not
-    /// applied twice. At a zero inset the overlay padding is
-    /// unchanged. Requires the foundation `sync_safe_area_system`
-    /// (registered by `UiFoundationPlugin`, which `CupertinoPlugin`
-    /// bundles).
+    /// (`cupertino/dialog.dart:94`).
+    ///
+    /// The default is `true`. Set `false` when the host already pads
+    /// for the inset itself, so it is not applied twice.
+    ///
+    /// At a zero inset, the overlay padding is unchanged.
+    ///
+    /// This requires the foundation `sync_safe_area_system`. It is
+    /// registered by `UiFoundationPlugin`, which `CupertinoPlugin`
+    /// bundles.
     #[must_use]
     pub const fn apply_safe_area(mut self, apply: bool) -> Self {
         self.apply_safe_area = apply;
@@ -845,16 +889,22 @@ impl CupertinoAlertDialog {
         self.apply_safe_area
     }
 
-    /// Adds a keyboard inset (in dp) to the overlay's bottom padding,
-    /// mirroring Flutter's `MediaQuery.viewInsets.bottom` term in the
-    /// dialog's `AnimatedPadding`
-    /// (`cupertino/dialog.dart:445-447`). Bevy exposes no window
-    /// view-insets, so the host supplies the current keyboard height
-    /// (0 when no keyboard is shown, the default); negative and
-    /// non-finite values clamp to 0 at spawn. The inset also raises
-    /// the safe-area bottom minimum by the same amount, so the
-    /// runtime safe-area sync (`max(inset, minimum)`) can never drop
-    /// the padding below the keyboard.
+    /// Adds a keyboard inset to the overlay's bottom padding.
+    ///
+    /// The value is in dp. It mirrors Flutter's
+    /// `MediaQuery.viewInsets.bottom` term in the dialog's
+    /// `AnimatedPadding` (`cupertino/dialog.dart:445-447`).
+    ///
+    /// Bevy exposes no window view-insets. The host supplies the
+    /// current keyboard height instead: 0 when no keyboard is shown
+    /// (the default).
+    ///
+    /// Negative and non-finite values clamp to 0 at spawn.
+    ///
+    /// The inset also raises the safe-area bottom minimum by the
+    /// same amount. So the runtime safe-area sync
+    /// (`max(inset, minimum)`) can never drop the padding below the
+    /// keyboard.
     #[must_use]
     pub const fn keyboard_inset(mut self, keyboard_inset_dp: f32) -> Self {
         self.keyboard_inset_dp = keyboard_inset_dp;
@@ -1238,15 +1288,20 @@ impl Default for CupertinoAlertDialog {
 }
 /// Constraint-dependent floor for the dialog actions section, in dp.
 ///
-/// Mirrors Flutter's `_PriorityColumn` bottom minimum
-/// (`cupertino/dialog.dart:405-423,2702-2710`): the effective floor is
-/// `min(bottomMinHeight, bottomIntrinsic)`. The bottom minimum is
-/// [`DIALOG_ACTIONS_SECTION_MIN_HEIGHT_DP`] plus the divider, or
-/// `maxHeight / 2` plus the divider in accessibility mode
-/// (`cupertino/dialog.dart:403-407`), where `available_height_dp` is
-/// the laid-out dialog surface height standing in for the constraint
-/// maximum. Without an available height the plain intrinsic height
-/// wins (the unconstrained case).
+/// This mirrors Flutter's `_PriorityColumn` bottom minimum
+/// (`cupertino/dialog.dart:405-423,2702-2710`).
+///
+/// The effective floor is `min(bottomMinHeight, bottomIntrinsic)`.
+///
+/// The bottom minimum is
+/// [`DIALOG_ACTIONS_SECTION_MIN_HEIGHT_DP`] plus the divider. In
+/// accessibility mode it is `maxHeight / 2` plus the divider
+/// (`cupertino/dialog.dart:403-407`).
+///
+/// Here `available_height_dp` is the laid-out dialog surface
+/// height, standing in for the constraint maximum. Without an
+/// available height, the plain intrinsic height wins (the
+/// unconstrained case).
 #[must_use]
 pub fn dialog_actions_min_height_dp(
     accessibility_mode: bool,
@@ -1268,10 +1323,13 @@ pub fn dialog_actions_min_height_dp(
 
 /// Intrinsic text width of one dialog action label, in logical pixels.
 ///
-/// Prefers the `TextLayoutInfo` run-geometry bounds (unscaled
-/// coordinates relative to the text layout's top-left, so a run's
-/// `max.x - min.x` is its laid-out width), falling back to the
-/// label's laid-out `ComputedNode` width. Flutter measures the same
+/// This prefers the `TextLayoutInfo` run-geometry bounds. Those
+/// bounds are in unscaled coordinates relative to the text
+/// layout's top-left, so a run's `max.x - min.x` is its laid-out
+/// width.
+///
+/// If no run width is available, it falls back to the label's
+/// laid-out `ComputedNode` width. Flutter measures the same
 /// quantity as the label's `getMaxIntrinsicWidth`
 /// (`cupertino/dialog.dart:2578-2583`).
 fn dialog_label_intrinsic_width(
@@ -1299,14 +1357,17 @@ fn dialog_label_intrinsic_width(
 
 /// Intrinsic width of one dialog action, in logical pixels.
 ///
-/// The label's measured text width plus the button's horizontal
-/// padding (Flutter's `getMaxIntrinsicWidth` for the action,
-/// `cupertino/dialog.dart:2578-2583`). The laid-out slot width (the
-/// flex-grown row share) is only a fallback before text layout
-/// exists — summing slot widths would always total the dialog width.
-/// The button node is read through the divider-nodes query (the same
-/// `Without` filters admit every action button), so no extra query
-/// conflicts with the containers query.
+/// It is the label's measured text width plus the button's
+/// horizontal padding. This is Flutter's `getMaxIntrinsicWidth`
+/// for the action (`cupertino/dialog.dart:2578-2583`).
+///
+/// The laid-out slot width (the flex-grown row share) is only a
+/// fallback before text layout exists. Summing slot widths would
+/// always total the dialog width.
+///
+/// The button node is read through the divider-nodes query. The
+/// same `Without` filters admit every action button, so no extra
+/// query conflicts with the containers query.
 #[allow(
     clippy::too_many_arguments,
     reason = "the measurement reads the same action/label/layout queries the spring step already touches"
@@ -1348,13 +1409,15 @@ fn dialog_action_intrinsic_width(
     })
 }
 
-/// Derives every dialog actions scroller's constraint-dependent
-/// minimum height onto its root node: `min(bottomMinHeight,
-/// bottomIntrinsic)` (or the accessibility `maxHeight / 2` variant)
-/// once layout supplies both heights
-/// (`cupertino/dialog.dart:405-423,2702-2710`). The scroller's parent
-/// is the dialog surface card; its laid-out height stands in for
-/// Flutter's constraint maximum.
+/// Derives each dialog actions scroller's minimum height.
+///
+/// The value is `min(bottomMinHeight, bottomIntrinsic)`. In
+/// accessibility mode, the variant uses `maxHeight / 2` instead.
+/// It is set once layout supplies both heights
+/// (`cupertino/dialog.dart:405-423,2702-2710`).
+///
+/// The scroller's parent is the dialog surface card. Its
+/// laid-out height stands in for Flutter's constraint maximum.
 #[allow(
     clippy::too_many_arguments,
     reason = "the derivation reads the same container/scroller queries the spring step already touches"
@@ -1419,16 +1482,22 @@ fn derive_dialog_actions_min_height(
 
 /// Runs the one-time post-layout action-orientation measurement.
 ///
-/// For a two-action dialog, each action's intrinsic width — its
-/// label's `TextLayoutInfo` run width plus the button's horizontal
-/// padding, falling back to the laid-out slot width before any text
-/// layout exists — is compared against its half-row slot, and when
-/// either action overflows that slot the provisional horizontal row
-/// flips to a vertical stack (dividers re-shaped to match) —
-/// Flutter's `_useHorizontalLayout` intrinsic-width rule
-/// (`cupertino/dialog.dart:2562-2585`). The decision is taken once
-/// per dialog (`CupertinoDialogActions::measured`); until a layout
-/// pass supplies both widths the provisional spawn orientation stands.
+/// For a two-action dialog, each action's intrinsic width is
+/// compared against its half-row slot.
+///
+/// That width is the label's `TextLayoutInfo` run width plus the
+/// button's horizontal padding. Before any text layout exists,
+/// the laid-out slot width is the fallback.
+///
+/// When either action overflows its slot, the provisional
+/// horizontal row flips to a vertical stack, with the dividers
+/// re-shaped to match. This is Flutter's `_useHorizontalLayout`
+/// intrinsic-width rule (`cupertino/dialog.dart:2562-2585`).
+///
+/// The decision is taken once per dialog
+/// (`CupertinoDialogActions::measured`). Until a layout pass
+/// supplies both widths, the provisional spawn orientation
+/// stands.
 ///
 /// Finally it derives the actions scroller's constraint-dependent
 /// minimum height ([`dialog_actions_min_height_dp`]) from the

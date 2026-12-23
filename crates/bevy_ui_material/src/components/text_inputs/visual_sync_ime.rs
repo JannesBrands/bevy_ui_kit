@@ -27,29 +27,35 @@ use super::text_state::Md3TextFieldState;
 
 /// Bridges a platform [`Md3ImeState`] into the Material text state.
 ///
-/// Deprecated host shim (found-text-input WP-5/T17): hosts that
-/// maintain their own platform IME model forward it here;
-/// [`drain_bevy_ime_system`] below is the supported path for Bevy
-/// `Ime` messages. The bridge translates the shim into the same
-/// apply paths (`apply_ime_preedit` / `commit_ime` /
-/// `cancel_ime_composing`), so both entry points write identical
-/// state (value, core composing range, mirror).
+/// Deprecated host shim (found-text-input WP-5/T17): hosts that maintain
+/// their own platform IME model forward it here;
+/// [`drain_bevy_ime_system`] below is the supported path for Bevy `Ime`
+/// messages.
+///
+/// The bridge translates the shim into the same apply paths
+/// (`apply_ime_preedit` / `commit_ime` / `cancel_ime_composing`), so both
+/// entry points write identical state (value, core composing range, mirror).
 ///
 /// Hosts that maintain a platform IME insert [`Md3ImeState`] on an
-/// `Md3TextField` or `Md3Search` entity. The system mirrors an open preedit
-/// into [`Md3TextFieldState::ime_preedit`], so it appears through
-/// [`Md3TextFieldState::display_text`], and commits [`Md3ImeState::last_commit`]
-/// through [`Md3TextFieldState::commit_ime`] / [`Md3SearchState::insert_str`],
-/// emitting `Md3TextChanged`. Read-only and disabled widgets ignore platform
-/// mutations, matching Flutter's `EditableText.readOnly` contract.
+/// `Md3TextField` or `Md3Search` entity. Read-only and disabled widgets
+/// ignore platform mutations, matching Flutter's `EditableText.readOnly`
+/// contract.
 ///
-/// The bridge is the *headless* IME path only (WP-10/A-04): when the native
+/// The system mirrors an open preedit into
+/// [`Md3TextFieldState::ime_preedit`], so it appears through
+/// [`Md3TextFieldState::display_text`], and commits
+/// [`Md3ImeState::last_commit`] through [`Md3TextFieldState::commit_ime`] /
+/// [`Md3SearchState::insert_str`], emitting `Md3TextChanged`.
+///
+/// The bridge is the *headless* IME path only (WP-10/A-04). When the native
 /// `EditableText` pipeline is installed and the widget owns a native mirror,
-/// upstream owns composition — its `Ime` messages compose into the buffer
+/// upstream owns composition: its `Ime` messages compose into the buffer
 /// directly and `project_native_text_edits_system` projects the preedit and
-/// commits into the state — so the bridge deliberately discards the platform
-/// commit (and clears the preedit) instead of editing the state a second
-/// time. Widgets without a native mirror keep the bridge in every mode.
+/// commits into the state.
+///
+/// The bridge therefore deliberately discards the platform commit (and
+/// clears the preedit) instead of editing the state a second time. Widgets
+/// without a native mirror keep the bridge in every mode.
 #[allow(
     deprecated,
     reason = "the deprecated Md3ImeState host shim stays bridged until its planned 0.2.0 removal (found-text-input WP-5/T17)"
@@ -161,22 +167,23 @@ pub(super) fn bridge_ime_state_system(
 /// Drains Bevy `Ime` messages into the focused Md3 text field/search
 /// (found-text-input WP-5/T17).
 ///
-/// This is the Md3 headless `IME` path: before it, Md3 fields ignored
-/// Bevy `Ime` entirely unless a host forwarded a deprecated
-/// [`Md3ImeState`] through [`bridge_ime_state_system`]. Registered
-/// after the keyboard dispatch in the plugin chain, so commits land
-/// after same-frame keystrokes (the Cupertino ordering). Every
-/// message is consumed each frame — including with no focused field —
-/// so stale IME text can never replay into a later focus.
+/// This is the Md3 headless `IME` path: before it, Md3 fields ignored Bevy
+/// `Ime` entirely unless a host forwarded a deprecated [`Md3ImeState`]
+/// through [`bridge_ime_state_system`].
+///
+/// It is registered after the keyboard dispatch in the plugin chain, so
+/// commits land after same-frame keystrokes (the Cupertino ordering). Every
+/// message is consumed each frame, including with no focused field, so stale
+/// IME text can never replay into a later focus.
 ///
 /// The native gate mirrors the bridge's: when the native pipeline is
 /// installed and the focused widget owns a native mirror, Bevy's
-/// `TextInputPlugin` is the sole `IME` owner (its edits project into
-/// the state in `PostUpdate`) and this drain applies nothing —
-/// mirror-less widgets keep the drain in every mode. Read-only and
-/// disabled widgets refuse preedits/commits (cancels still clear);
-/// each commit emits `Md3TextChanged` plus a synthesised
-/// [`TextEditingDeltaApplied`] message.
+/// `TextInputPlugin` is the sole `IME` owner (its edits project into the
+/// state in `PostUpdate`) and this drain applies nothing.
+///
+/// Mirror-less widgets keep the drain in every mode. Read-only and disabled
+/// widgets refuse preedits/commits (cancels still clear); each commit emits
+/// `Md3TextChanged` plus a synthesised [`TextEditingDeltaApplied`] message.
 #[allow(
     clippy::too_many_arguments,
     reason = "one cohesive drain over focus, native gate, owner resolution, and both state queries (the keyboard dispatch has the same shape)"

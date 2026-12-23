@@ -2,17 +2,19 @@
 //!
 //! Flutter models density as a free `(horizontal, vertical)` pair in
 //! `-4.0..=4.0` with the presets `standard` (`0/0`), `comfortable`
-//! (`-1/-1`), and `compact` (`-2/-2`) (`theme_data.dart:3183-3236`), plus a
-//! platform-adaptive default: desktop platforms (`linux`/`macOS`/`windows`)
-//! start `compact`, mobile platforms start `standard`
-//! (`VisualDensity.defaultDensityForPlatform`, `theme_data.dart:3238-3258`).
-//! [`Md3VisualDensity`] is that free value; [`Md3Theme::visual_density`]
-//! carries it (see `foundations::theme`).
+//! (`-1/-1`), and `compact` (`-2/-2`) (`theme_data.dart:3183-3236`).
+//!
+//! It also has a platform-adaptive default: desktop platforms
+//! (`linux`/`macOS`/`windows`) start `compact`, mobile platforms start
+//! `standard` (`VisualDensity.defaultDensityForPlatform`,
+//! `theme_data.dart:3238-3258`). [`Md3VisualDensity`] is that free value;
+//! [`Md3Theme::visual_density`] carries it (see `foundations::theme`).
 //!
 //! [`Md3MaterialTapTargetSize`] mirrors Flutter's `MaterialTapTargetSize`
 //! (`theme_data.dart:150-180`): `padded` keeps the density-adjusted
 //! `48 dp` minimum interactive dimension (`constants.dart:27`,
 //! `kMinInteractiveDimension = 48.0`), `shrinkWrap` imposes no minimum.
+//!
 //! Its platform default is `shrinkWrap` on desktop and `padded` elsewhere
 //! (`theme_data.dart:403-410`).
 //!
@@ -284,20 +286,21 @@ impl Md3VisualDensity {
     }
 }
 
-/// Former two-preset density enum.
+/// Deprecated two-preset density enum, superseded by [`Md3VisualDensity`].
 ///
-/// Moved from `foundations::theme` in WP-24-5 (re-exported at the
-/// historical path) when the component-theme fields landed there.
-///
-/// Former two-preset density enum, superseded by the free
+/// It was moved from `foundations::theme` in WP-24-5 (re-exported at the
+/// historical path) when the component-theme fields landed there. The free
 /// [`Md3VisualDensity`] value (`foundations::visual_density`, Flutter
-/// `VisualDensity` `theme_data.dart:3183-3236`).
+/// `VisualDensity` `theme_data.dart:3183-3236`) replaces it.
 ///
-/// Migration: `Md3ThemeDensity::Standard` → [`Md3VisualDensity::STANDARD`],
-/// `Md3ThemeDensity::Compact` → [`Md3VisualDensity::COMPACT`], or
-/// `Md3VisualDensity::from(density)` for dynamic values. [`crate::foundations::theme::Md3Theme::visual_density`]
-/// now carries the free value, so hosts can also set comfortable (`-1/-1`)
-/// and arbitrary asymmetric pairs in `-4.0..=4.0`.
+/// Migration:
+/// * `Md3ThemeDensity::Standard` → [`Md3VisualDensity::STANDARD`]
+/// * `Md3ThemeDensity::Compact` → [`Md3VisualDensity::COMPACT`]
+/// * or `Md3VisualDensity::from(density)` for dynamic values.
+///
+/// [`crate::foundations::theme::Md3Theme::visual_density`] now carries the
+/// free value, so hosts can also set comfortable (`-1/-1`) and arbitrary
+/// asymmetric pairs in `-4.0..=4.0`.
 #[deprecated(
     note = "use Md3VisualDensity (STANDARD/COMFORTABLE/COMPACT/custom) instead; Md3Theme.visual_density now carries the free value (WP-3)"
 )]

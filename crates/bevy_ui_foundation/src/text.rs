@@ -3,10 +3,12 @@
 //! Grapheme helpers operate on extended grapheme clusters (the default
 //! recommended by UAX #29 for general processing), so a combining sequence
 //! such as `e` plus U+0301, a flag emoji, and a ZWJ emoji sequence each
-//! count as a single cluster. All indices accepted and returned by this
-//! module are byte indices into the string; indices past the end are
-//! clamped to `len`, and indices that fall inside a cluster are handled by
-//! position comparison against cluster and word segment boundaries.
+//! count as a single cluster.
+//!
+//! All indices accepted and returned by this module are byte indices into
+//! the string; indices past the end are clamped to `len`, and indices that
+//! fall inside a cluster are handled by position comparison against
+//! cluster and word segment boundaries.
 //!
 //! Word helpers use UAX #29 word segments that contain at least one
 //! alphanumeric character (the same definition as
@@ -18,9 +20,10 @@
 //! terminator (LF, VT, FF, CR, NEL U+0085, U+2028, or U+2029, with
 //! `\r\n` counted as one terminator — the full set of Flutter's
 //! `TextLayoutMetrics.isLineTerminator`,
-//! `services/text_layout_metrics.dart:61-69`), so they never depend on
-//! soft wrapping (Flutter's layout-based `LineBoundary` stays a
-//! render-layer concern).
+//! `services/text_layout_metrics.dart:61-69`).
+//!
+//! They never depend on soft wrapping (Flutter's layout-based
+//! `LineBoundary` stays a render-layer concern).
 
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -77,8 +80,9 @@ pub fn is_grapheme_boundary(s: &str, byte_idx: usize) -> bool {
 /// `byte_idx` is clamped to `s.len()` first. When `byte_idx` falls inside
 /// a cluster, the result is the start of the cluster containing it (the
 /// largest boundary below `byte_idx`); when `byte_idx` is itself a
-/// boundary, the result is the start of the preceding cluster. Returns
-/// `0` for `byte_idx == 0` and for the empty string.
+/// boundary, the result is the start of the preceding cluster.
+///
+/// Returns `0` for `byte_idx == 0` and for the empty string.
 #[must_use]
 pub fn prev_grapheme_boundary(s: &str, byte_idx: usize) -> usize {
     let index = byte_idx.min(s.len());
@@ -108,7 +112,9 @@ pub fn prev_grapheme_boundary(s: &str, byte_idx: usize) -> usize {
 /// `byte_idx` at or past `s.len()` returns `s.len()`. When `byte_idx`
 /// falls inside a cluster, the result is the end of the cluster
 /// containing it; when `byte_idx` is itself a boundary, the result is
-/// the end of the following cluster. The empty string returns `0`.
+/// the end of the following cluster.
+///
+/// The empty string returns `0`.
 #[must_use]
 pub fn next_grapheme_boundary(s: &str, byte_idx: usize) -> usize {
     let index = byte_idx.min(s.len());
@@ -143,13 +149,15 @@ pub fn truncate_graphemes(s: &str, max_graphemes: usize) -> &str {
 ///
 /// Word segments are those containing at least one alphanumeric character
 /// (see the module docs); whitespace, punctuation, symbol, and emoji
-/// segments are skipped. `byte_idx` is clamped to `s.len()`. When
-/// `byte_idx` is inside a word, the result is that word's start; when it
-/// is at a word's start, the result is the preceding word's start; when
-/// it is at a word's end (including trailing whitespace or punctuation),
-/// the result is that word's start. Returns `0` when no word segment
-/// starts strictly before `byte_idx`, for the empty string, and for
-/// strings without any word segment.
+/// segments are skipped. `byte_idx` is clamped to `s.len()`.
+///
+/// - Inside a word: that word's start.
+/// - At a word's start: the preceding word's start.
+/// - At a word's end (including trailing whitespace or punctuation): that
+///   word's start.
+///
+/// Returns `0` when no word segment starts strictly before `byte_idx`, for
+/// the empty string, and for strings without any word segment.
 #[must_use]
 pub fn prev_word_boundary(s: &str, byte_idx: usize) -> usize {
     let index = byte_idx.min(s.len());
@@ -177,12 +185,13 @@ pub fn prev_word_boundary(s: &str, byte_idx: usize) -> usize {
 ///
 /// Word segments are those containing at least one alphanumeric character
 /// (see the module docs); whitespace, punctuation, symbol, and emoji
-/// segments are skipped. `byte_idx` is clamped to `s.len()`. When
-/// `byte_idx` is inside or at the start of a word, the result is that
-/// word's end; when it is at a word's end, the result is the following
-/// word's end. Returns `s.len()` when no word segment ends strictly
-/// after `byte_idx`, for the empty string, and for strings without any
-/// word segment.
+/// segments are skipped. `byte_idx` is clamped to `s.len()`.
+///
+/// - Inside or at the start of a word: that word's end.
+/// - At a word's end: the following word's end.
+///
+/// Returns `s.len()` when no word segment ends strictly after `byte_idx`,
+/// for the empty string, and for strings without any word segment.
 #[must_use]
 pub fn next_word_boundary(s: &str, byte_idx: usize) -> usize {
     let index = byte_idx.min(s.len());
@@ -208,10 +217,11 @@ pub fn next_word_boundary(s: &str, byte_idx: usize) -> usize {
 /// (`services/text_layout_metrics.dart:61-69`): LF (`0x0A`), VT
 /// (`0x0B`), FF (`0x0C`), CR (`0x0D`, with `\r\n` as one terminator),
 /// NEL U+0085 (`0xC2 0x85` in UTF-8), and U+2028/U+2029
-/// (`0xE2 0x80 0xA8` / `0xA9`). Matching on byte sequences is
-/// UTF-8-safe here: in a valid `&str` those multi-byte sequences only
-/// ever encode the terminator itself, and their lead bytes cannot
-/// appear inside another scalar's encoding.
+/// (`0xE2 0x80 0xA8` / `0xA9`).
+///
+/// Matching on byte sequences is UTF-8-safe here: in a valid `&str`
+/// those multi-byte sequences only ever encode the terminator itself,
+/// and their lead bytes cannot appear inside another scalar's encoding.
 fn paragraph_terminator_end(bytes: &[u8], index: usize) -> Option<usize> {
     match bytes.get(index) {
         Some(b'\r') => {
@@ -238,13 +248,15 @@ fn paragraph_terminator_end(bytes: &[u8], index: usize) -> Option<usize> {
 /// Paragraphs are separated by line terminators (LF, VT, FF, a lone
 /// `\r`, `\r\n` as a single terminator, NEL, U+2028, or U+2029; see
 /// the module docs). Paragraph starts are therefore `0` and the byte
-/// just past each terminator. `byte_idx` is clamped to `s.len()`; the
-/// result is the largest paragraph start at or before the clamped
-/// index, so an index at a paragraph start returns itself (the fixed
-/// point Home-style moves rely on) and an index inside a terminator
-/// (between `\r` and `\n`, or inside a multi-byte terminator) returns
-/// the start of the paragraph that terminator ends. The empty string
-/// and strings without a terminator return `0`.
+/// just past each terminator.
+///
+/// `byte_idx` is clamped to `s.len()`, and the result is the largest
+/// paragraph start at or before the clamped index. An index at a
+/// paragraph start therefore returns itself (the fixed point Home-style
+/// moves rely on), and an index inside a terminator (between `\r` and
+/// `\n`, or inside a multi-byte terminator) returns the start of the
+/// paragraph that terminator ends. The empty string and strings without
+/// a terminator return `0`.
 #[must_use]
 pub fn prev_paragraph_boundary(s: &str, byte_idx: usize) -> usize {
     let index = byte_idx.min(s.len());
@@ -270,10 +282,11 @@ pub fn prev_paragraph_boundary(s: &str, byte_idx: usize) -> usize {
 /// The result is the byte just past the terminator that ends the
 /// current paragraph, so the terminator itself (`\n`, a lone `\r`,
 /// `\r\n` as one grapheme cluster, or a VT/FF/NEL/U+2028/U+2029) is
-/// included before the result. `byte_idx` is clamped to `s.len()`; an
-/// index inside a terminator (between `\r` and `\n`, or inside a
-/// multi-byte terminator) returns the following paragraph's start, as
-/// does an index on the terminator. Returns `s.len()` when no
+/// included before the result.
+///
+/// `byte_idx` is clamped to `s.len()`. An index on or inside a
+/// terminator (between `\r` and `\n`, or inside a multi-byte terminator)
+/// returns the following paragraph's start. Returns `s.len()` when no
 /// terminator follows (including the empty string).
 #[must_use]
 pub fn next_paragraph_boundary(s: &str, byte_idx: usize) -> usize {

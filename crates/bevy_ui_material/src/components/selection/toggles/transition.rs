@@ -160,16 +160,18 @@ pub(in crate::components::selection) enum Md3SelectionTransitionKind {
 ///
 /// The component is attached to the control root. Toggling the control
 /// retargets the transition; [`advance_selection_transitions_system`] eases it
-/// and writes the interpolated geometry back. The elapsed/duration/ease
-/// mechanics are a foundation [`TimedCurve`] (with its Reduced-Motion snap);
-/// each control family eases with its own Flutter `CurvedAnimation` pair
-/// (see `selection_easing_curve`): the switch overshoots on `easeOutBack`,
-/// the checkbox and radio follow `easeIn`/`easeOut`, and the chip reveals
-/// its checkmark over the `fastOutSlowIn` interval tail. Retargeting selects
-/// the forward/reverse leg from the *current* eased value, so interrupting
-/// a run (press -> release mid-transition) continues without a jump and
-/// lands exactly on the new target. Under [`Md3Theme::reduced_motion`] the
-/// progress snaps to the target immediately, matching the Reduced Motion
+/// and writes the interpolated geometry back.
+///
+/// The elapsed/duration/ease mechanics are a foundation [`TimedCurve`] (with
+/// its Reduced-Motion snap); each control family eases with its own Flutter
+/// `CurvedAnimation` pair (see `selection_easing_curve`). The switch overshoots
+/// on `easeOutBack`, the checkbox and radio follow `easeIn`/`easeOut`, and the
+/// chip reveals its checkmark over the `fastOutSlowIn` interval tail.
+///
+/// Retargeting selects the forward/reverse leg from the *current* eased value,
+/// so interrupting a run (press -> release mid-transition) continues without a
+/// jump and lands exactly on the new target. Under [`Md3Theme::reduced_motion`]
+/// the progress snaps to the target immediately, matching the Reduced Motion
 /// rule for spatial motion (`foundations/motion.rs`).
 ///
 /// `progress`/`press_progress` are the rendered values as of the last
@@ -200,6 +202,7 @@ pub(in crate::components::selection) struct Md3SelectionTransition {
 impl Md3SelectionTransition {
     /// Creates a settled transition at `progress`.
     pub(super) const fn settled(kind: Md3SelectionTransitionKind, progress: f32) -> Self {
+        /// Builds a completed curve fixed at `value`.
         const fn settled_curve(value: f32) -> TimedCurve {
             TimedCurve {
                 from: value,
@@ -321,16 +324,10 @@ impl Md3SelectionTransition {
     }
 }
 
-/// Advances the checkbox, switch, radio, and chip transitions.
+/// Queries used by [`advance_selection_transitions_system`].
 ///
-/// The system only writes visuals while a transition is in flight (or the
-/// switch's press morph changed), so a resting control keeps the exact geometry
-/// [`spawn`](super::checkbox::Md3Checkbox::spawn) produced and the static
-/// gallery captures stay
-/// byte-identical.
-/// Queries of [`advance_selection_transitions_system`], bundled so the
-/// system stays under Bevy's per-system parameter limit (WP-3 added
-/// the colour-channel queries).
+/// They are bundled in one `SystemParam` so the system stays under Bevy's
+/// per-system parameter limit (WP-3 added the colour-channel queries).
 #[derive(bevy::ecs::system::SystemParam)]
 pub(in crate::components::selection) struct SelectionTransitionQueries<'w, 's> {
     transitions: Query<
@@ -476,6 +473,12 @@ pub(in crate::components::selection) struct SelectionTransitionQueries<'w, 's> {
     chips: Query<'w, 's, &'static Md3ChipState>,
 }
 
+/// Advances the checkbox, switch, radio, and chip transitions.
+///
+/// The system only writes visuals while a transition is in flight (or the
+/// switch's press morph changed), so a resting control keeps the exact
+/// geometry [`spawn`](super::checkbox::Md3Checkbox::spawn) produced and the
+/// static gallery captures stay byte-identical.
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive per-family transition application step"

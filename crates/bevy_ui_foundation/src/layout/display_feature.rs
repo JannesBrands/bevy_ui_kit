@@ -11,14 +11,17 @@
 //! Bevy/winit reports no display features of its own, so the values
 //! are host-fed through [`MediaQueryData::display_features`] exactly
 //! like the other platform fields; this module owns the pure
-//! sub-screen arithmetic and the [`DisplayFeatureSubScreen`] builder
-//! that turns the closest sub-screen into a `bevy_ui` wrapper
+//! sub-screen arithmetic and the [`DisplayFeatureSubScreen`] builder.
+//!
+//! The builder turns the closest sub-screen into a `bevy_ui` wrapper
 //! [`Node`](bevy::ui::Node) (Flutter composes a `Padding` widget the
 //! same way, `display_feature_sub_screen.dart:110-118`): the wrapper's
 //! padding is the sub-screen offset and the wrapper carries the
 //! [`MediaQueryDataComponent`] for its subtree with the avoided
-//! insets removed, keeping the source view size and absolute feature
-//! bounds exactly like Flutter's `removeDisplayFeatures`
+//! insets removed.
+//!
+//! The source view size and absolute feature bounds are kept exactly
+//! like Flutter's `removeDisplayFeatures`
 //! (`media_query.dart:1202-1238`, ADAPT-05). The selected sub-screen
 //! itself is exposed as bookkeeping on
 //! [`DisplayFeatureSubScreenNode::last_sub_screen`].
@@ -544,9 +547,10 @@ const fn cap_coordinate(value: f32, maximum: f32) -> f32 {
 
 /// Resolves the builder anchor per Flutter's fallback
 /// (`display_feature_sub_screen.dart:92-99,121-126`, capped at
-/// `:103-106`): an explicit anchor wins (capped into the size), an
-/// explicit RTL override wins over the ambient direction, and the
-/// resolved `direction` picks the right edge for
+/// `:103-106`): an explicit anchor wins (capped into the size), and
+/// an explicit RTL override wins over the ambient direction.
+///
+/// The resolved `direction` picks the right edge for
 /// [`TextDirection::Rtl`] (Flutter reads
 /// `Directionality.of(context)` and uses `Offset.infinite`-x there)
 /// and the origin for LTR/missing direction. ADAPT-06.
@@ -676,13 +680,16 @@ impl Default for DisplayFeatureSubScreenNode {
 /// offset on a synthetic [`PaddingDeltaLayer`] child, ADAPT-30), and a
 /// [`MediaQueryDataComponent`] holding
 /// [`MediaQueryData::remove_display_features`] applied for the
-/// sub-screen. Like Flutter's `removeDisplayFeatures`
+/// sub-screen.
+///
+/// Like Flutter's `removeDisplayFeatures`
 /// (`media_query.dart:1202-1238`), the published child media query
 /// keeps the full source view size and absolute feature bounds; only
 /// the avoided padding/view-padding/view-inset edges shrink, and the
 /// selected sub-screen extent stays visible on
-/// [`DisplayFeatureSubScreenNode::last_sub_screen`]. The
-/// resolve/apply system pair recomputes both whenever the source
+/// [`DisplayFeatureSubScreenNode::last_sub_screen`].
+///
+/// The resolve/apply system pair recomputes both whenever the source
 /// media query, display features, posture, or resolved direction
 /// changes (resource resize, ancestor pane value, runtime
 /// [`UiDirectionality`](crate::display::UiDirectionality) toggle), so
@@ -696,6 +703,7 @@ impl Default for DisplayFeatureSubScreenNode {
 /// [`Directionality`](super::Directionality) scope and re-resolved
 /// each pass from the nearest runtime
 /// [`UiDirectionality`](crate::display::UiDirectionality) ancestor.
+///
 /// [`Self::rtl_fallback`] remains an explicit override.
 ///
 /// With no splitting features the wrapper is a passthrough: zero
@@ -799,12 +807,16 @@ impl IntoUiElement for DisplayFeatureSubScreen {
 /// (a pane ancestor component shadows the resource, WP-6), falling
 /// back to the [`MediaQueryData`] resource and finally to defaults.
 /// The wrapper's own component is the published output, never the
-/// source. The ambient direction resolves per pass
+/// source.
+///
+/// The ambient direction resolves per pass
 /// (ADAPT-06) through the nearest runtime
 /// [`UiDirectionality`](crate::display::UiDirectionality) ancestor,
 /// falling back to the direction captured at spawn, so a direction
 /// toggle repads in place like Flutter's build-time
-/// `Directionality.of`. Runs every pass with equality-guarded writes
+/// `Directionality.of`.
+///
+/// Runs every pass with equality-guarded writes
 /// (the safe-area sync's shape: host feature/posture updates arrive
 /// through the resource or an ancestor component, whose `Changed`
 /// signals have no single broadcast to gate on).
@@ -867,12 +879,15 @@ pub fn resolve_display_feature_sub_screens_system(
 ///
 /// The `Node.padding` becomes author padding plus sub-screen offsets
 /// (a non-pixel author edge keeps its basis on the wrapper and carries
-/// the offset in a synthetic [`PaddingDeltaLayer`] child, ADAPT-30),
-/// and the [`MediaQueryDataComponent`] becomes the source media query
+/// the offset in a synthetic [`PaddingDeltaLayer`] child, ADAPT-30).
+///
+/// The [`MediaQueryDataComponent`] becomes the source media query
 /// with [`MediaQueryData::remove_display_features`] applied (source
 /// size and absolute feature bounds preserved, ADAPT-05; inserted when
-/// a hand-spawned node lacks one). Children are never respawned — a
-/// posture or direction change only repads.
+/// a hand-spawned node lacks one).
+///
+/// Children are never respawned — a posture or direction change only
+/// repads.
 ///
 /// Companion of [`resolve_display_feature_sub_screens_system`];
 /// see its docs for the registration contract.

@@ -14,6 +14,7 @@ use super::common::{
     update_status,
 };
 
+/// Builds the sample page with continuous, discrete, ranged, and disabled sliders.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,

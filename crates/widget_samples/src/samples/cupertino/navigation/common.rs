@@ -106,9 +106,10 @@ pub(super) fn spawn_caption(
     entity
 }
 
-/// Center-justifies a text entity (for captions sitting under a
-/// centered title, where the full-width wrap would otherwise pin the
-/// text to the left edge).
+/// Center-justifies a text entity.
+///
+/// Use this for captions under a centered title, where the full-width
+/// wrap would otherwise pin the text to the left edge.
 pub(super) fn center_text(cx: &mut SampleContext<'_, '_, '_>, entity: Entity) {
     cx.commands
         .entity(entity)
@@ -255,6 +256,7 @@ pub(super) fn spawn_scroll_raw(
 pub(super) struct SampleStatus {
     /// First line describing the current state.
     pub headline: String,
+    /// Recent events, oldest first, kept to the last six entries.
     entries: Vec<String>,
 }
 

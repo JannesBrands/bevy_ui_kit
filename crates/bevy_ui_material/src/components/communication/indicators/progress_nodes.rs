@@ -32,7 +32,7 @@ pub(crate) struct Md3ProgressFillNode {
     pub bar: u8,
 }
 
-/// Marker for a circular progress ring spawned by [`Md3ProgressIndicator`].
+/// Marker for a circular progress ring spawned by `Md3ProgressIndicator`.
 ///
 /// Every ring paints its arc with [`Md3ProgressArcTick`] children. Determinate
 /// rings switch on the ticks below their value; indeterminate rings animate a
@@ -59,10 +59,11 @@ pub(crate) struct Md3ProgressArcTick {
 /// A regular dot keeps its horizontal position and only follows the vertical
 /// wave `y = amplitude * sin(x / wavelength * τ + phase * τ)`. The head dot
 /// ([`Self::is_head_dot`]) instead sits at the current fill value and follows
-/// it horizontally. A lazily registered frame system rewrites `Node::top`
-/// (and the head dot's `Node::left`) from the owning
-/// `Md3ProgressState`, so the crest travels along the track without
-/// respawning the dots.
+/// it horizontally.
+///
+/// A lazily registered frame system rewrites `Node::top` (and the head dot's
+/// `Node::left`) from the owning `Md3ProgressState`, so the crest travels
+/// along the track without respawning the dots.
 #[derive(Component, Debug, Default, Clone, Copy)]
 pub struct Md3ProgressWaveDot {
     /// Horizontal position of the dot centre in device-independent pixels.
@@ -83,12 +84,15 @@ pub struct Md3ProgressWaveDot {
 ///
 /// Regular dots sit at `index / CIRCULAR_WAVE_DOT_COUNT` of the ring; the stop
 /// dot ([`Self::is_stop_dot`]) instead sits at the owning state's current
-/// value. The `PostUpdate` painter (`sync_circular_wave_dots_system`) rewrites
-/// each dot's position from the shared wave radius
+/// value.
+///
+/// The `PostUpdate` painter (`sync_circular_wave_dots_system`) rewrites each
+/// dot's position from the shared wave radius
 /// `base_radius + amplitude * sin(5θ + phase * τ)` and its active/inactive
-/// paint from the owning `Md3ProgressState`, so the scallop travels around
-/// the ring while indeterminate and stands still (phase zero) when
-/// determinate or under Reduced Motion.
+/// paint from the owning `Md3ProgressState`.
+///
+/// The scallop therefore travels around the ring while indeterminate and
+/// stands still (phase zero) when determinate or under Reduced Motion.
 #[derive(Component, Debug, Default, Clone, Copy)]
 pub struct Md3ProgressCircularWaveDot {
     /// Zero-based dot position around the ring (`0..CIRCULAR_WAVE_DOT_COUNT`).
@@ -124,18 +128,20 @@ pub(crate) struct Md3ProgressTrackTick {
 /// the fill plus the ramped track gap (`progress_indicator.dart:266-348`)
 /// instead of one full-width background: determinates own segment `0`
 /// (`value..1`), indeterminates own the three segments flanking the two
-/// staggered bars (`0`, `1`, `2` in paint order). The runtime fill painter
-/// rewrites the segment insets from the owning state every frame.
+/// staggered bars (`0`, `1`, `2` in paint order).
+///
+/// The runtime fill painter rewrites the segment insets from the owning state
+/// every frame.
 #[derive(Component, Debug, Default, Clone, Copy)]
 pub(crate) struct Md3ProgressTrackSegmentNode {
     /// Zero-based segment index; determinates use `0` only.
     pub segment: u8,
 }
 
-/// Marker for the accessible stop dot spawned by [`Md3ProgressIndicator`].
+/// Marker for the accessible stop dot spawned by `Md3ProgressIndicator`.
 ///
 /// The dot is a child of the track (linear) or ring (circular) and carries the
-/// public [`Md3ProgressEndStop`] component so callers can identify it.
+/// public `Md3ProgressEndStop` component so callers can identify it.
 #[derive(Component, Debug, Default, Clone, Copy)]
 pub(crate) struct Md3ProgressEndStopNode;
 
@@ -161,7 +167,7 @@ pub(crate) fn circular_arc_tick_visible(index: usize, value: Option<f32>) -> boo
 /// The indeterminate circular animation has a moving start and sweep instead of
 /// the fixed `0..value` determinate span. `start` and `sweep` are measured in
 /// radians clockwise from the top of the ring, which matches the tick layout in
-/// [`spawn_circular_arc_ticks`].
+/// `spawn_circular_arc_ticks`.
 ///
 /// When the sweep collapses below one tick step, the tick nearest the arc
 /// start stays visible: Flutter's default square stroke cap paints a short
@@ -183,9 +189,10 @@ pub(crate) fn circular_arc_tick_visible_arc(index: usize, start: f32, sweep: f32
 /// for the same state: a determinate `298 / 360` sweep
 /// (`_kBorderRingSweep`, `communication.dart:13`) rotated by
 /// `-2π * 59 / 360` (`_kFlatRingGapRotation`, `communication.dart:20`, applied
-/// at `communication.dart:415-425`). Clockwise from the top that is a start
-/// of `301°` and a sweep of `298°`, leaving the `62°` gap centred on the
-/// left edge of the ring.
+/// at `communication.dart:415-425`).
+///
+/// Clockwise from the top that is a start of `301°` and a sweep of `298°`,
+/// leaving the `62°` gap centred on the left edge of the ring.
 pub(crate) fn circular_reduced_motion_arc() -> (f32, f32) {
     (TAU * (301.0 / 360.0), TAU * (298.0 / 360.0))
 }

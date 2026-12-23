@@ -7,17 +7,23 @@
 //! a `HeroController` `NavigatorObserver` (`heroes.dart:829-1136`). This
 //! crate has no navigator or route stack, so the host pairs source and
 //! destination heroes explicitly through a [`HeroRegistry`] and starts
-//! flights explicitly; there is no `HeroController` route hook and no
-//! `transitionOnUserGestures` concept (the registry's [`HeroMode::Disabled`]
-//! is the only retained mode switch). Flights otherwise follow Flutter:
-//! the departure hero's content is hidden (with an optional placeholder
-//! in its place) while a shuttle flies between the heroes' laid-out
-//! rects on the overlay showing the arrival hero's content — by default
-//! the arrival hero's own children, reparented under the shuttle for
-//! the flight's duration and hung back on arrival (Flutter's default
-//! shuttle reuses the destination child, `heroes.dart:144-147`) — and
-//! on arrival the shuttle is discarded and the destination (push) or
-//! source (pop) becomes visible again (`heroes.dart:590-610,749-760`).
+//! flights explicitly.
+//!
+//! There is no `HeroController` route hook and no
+//! `transitionOnUserGestures` concept: the registry's
+//! [`HeroMode::Disabled`] is the only retained mode switch.
+//!
+//! Flights otherwise follow Flutter. The departure hero's content is
+//! hidden (with an optional placeholder in its place) while a shuttle
+//! flies between the heroes' laid-out rects on the overlay, showing the
+//! arrival hero's content.
+//!
+//! By default that is the arrival hero's own children, reparented under
+//! the shuttle for the flight's duration and hung back on arrival
+//! (Flutter's default shuttle reuses the destination child,
+//! `heroes.dart:144-147`). On arrival the shuttle is discarded and the
+//! destination (push) or source (pop) becomes visible again
+//! (`heroes.dart:590-610,749-760`).
 
 use super::curve::EasingCurve;
 use super::helpers::{attach_local_opacity, sanitize_duration, sanitize_offset, spawn_children};
@@ -142,11 +148,13 @@ pub enum HeroFlightDirection {
 /// The returned control point turns the flight origin's straight lerp
 /// into a quadratic-Bézier arc (exactly the model
 /// [`HeroState::arc_control`] already uses); `None` keeps the origin on
-/// a straight line. Flutter's controller-level default is a
-/// `MaterialRectArcTween` (`material/app.dart:811`), which derives its
-/// arc from the begin/end rect centers; the foundation default stays
-/// linear and hosts supply an arc through this trait or through
-/// [`Hero::arc_control_point`] when they want one.
+/// a straight line.
+///
+/// Flutter's controller-level default is a `MaterialRectArcTween`
+/// (`material/app.dart:811`), which derives its arc from the begin/end
+/// rect centers. The foundation default stays linear; hosts supply an
+/// arc through this trait or through [`Hero::arc_control_point`] when
+/// they want one.
 pub trait CreateHeroRectTween: Send + Sync {
     /// Returns the quadratic-Bézier control point, in logical pixels,
     /// for the flight from `begin` `(origin, size)` to `end`
@@ -231,16 +239,20 @@ impl fmt::Debug for HeroCreateRectTween {
 ///
 /// The closure runs once per flight and returns a fresh element, which
 /// the flight system parents under the shuttle entity on the overlay
-/// host. Precedence mirrors Flutter (`heroes.dart:1022-1023`): the
-/// destination hero's builder wins over the source hero's; a builder
-/// passed on the [`HeroFlightRequest`] wins over both. With no builder
-/// the flight system falls back to Flutter's default shuttle
-/// (`heroes.dart:144-147`): the arrival hero's own children are
+/// host.
+///
+/// Precedence mirrors Flutter (`heroes.dart:1022-1023`): the destination
+/// hero's builder wins over the source hero's; a builder passed on the
+/// [`HeroFlightRequest`] wins over both.
+///
+/// With no builder the flight system falls back to Flutter's default
+/// shuttle (`heroes.dart:144-147`): the arrival hero's own children are
 /// reparented under the shuttle entity for the flight's duration and
-/// hung back under the arrival hero on landing, so the shuttle shows
-/// the destination content instead of flying empty. An arrival hero
-/// without children has no content to reparent and the shuttle stays
-/// an empty positioned frame for that flight.
+/// hung back under the arrival hero on landing, so the shuttle shows the
+/// destination content instead of flying empty.
+///
+/// An arrival hero without children has no content to reparent and the
+/// shuttle stays an empty positioned frame for that flight.
 #[derive(Component, Clone)]
 pub struct HeroFlightShuttleBuilder(pub Arc<dyn Fn() -> AnyUiElement + Send + Sync>);
 
@@ -266,9 +278,10 @@ impl fmt::Debug for HeroFlightShuttleBuilder {
 ///
 /// The closure receives the hero's laid-out size in logical pixels
 /// (Flutter's `heroSize`, `heroes.dart:41`) and returns a fresh element,
-/// spawned under the origin hero for the flight's duration. Unlike
-/// Flutter the origin hero's original child cannot be passed in or
-/// reparented — it stays hidden in place instead — so the closure
+/// spawned under the origin hero for the flight's duration.
+///
+/// Unlike Flutter the origin hero's original child cannot be passed in
+/// or reparented — it stays hidden in place instead — so the closure
 /// builds any placeholder content from scratch.
 #[derive(Component, Clone)]
 pub struct HeroPlaceholderBuilder(pub Arc<dyn Fn(Vec2) -> AnyUiElement + Send + Sync>);
@@ -296,7 +309,9 @@ impl fmt::Debug for HeroPlaceholderBuilder {
 /// through this state ([`Self::start`] is deprecated for that use) or,
 /// preferably, through a [`HeroRegistry`], which adds the overlay
 /// shuttle, placeholder, and visibility handling on top of the same
-/// rect math. The step system advances the flight and emits
+/// rect math.
+///
+/// The step system advances the flight and emits
 /// [`crate::motion::AnimatedPrimitiveCompleted`] on arrival.
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct HeroState {
@@ -419,15 +434,18 @@ impl HeroState {
     /// hero `reverseFlight`): the rects swap around the current position,
     /// the curve flips via [`EasingCurve::flipped`], and the return leg
     /// takes the already-travelled fraction of the flight duration, so
-    /// interrupting a flight halfway returns in half the time. A settled
-    /// flight flies back over its full duration.
+    /// interrupting a flight halfway returns in half the time.
+    ///
+    /// A settled flight flies back over its full duration.
     ///
     /// With [`Self::arc_control`] set, the return leg retraces the
-    /// outbound arc exactly: the new control point is the de Casteljau
-    /// subdivision point of the outbound curve at the current eased
-    /// progress (the point on the `from → control` leg), so the reversed
-    /// quadratic Bézier is the outbound curve's `[0, t]` segment in
-    /// reverse rather than a fresh arc through the stale absolute point.
+    /// outbound arc exactly.
+    ///
+    /// The new control point is the de Casteljau subdivision point of the
+    /// outbound curve at the current eased progress (the point on the
+    /// `from → control` leg), so the reversed quadratic Bézier is the
+    /// outbound curve's `[0, t]` segment in reverse rather than a fresh arc
+    /// through the stale absolute point.
     #[allow(
         deprecated,
         reason = "fallback preserves flipped() for Split/Threshold, which try_flipped rejects"
@@ -464,15 +482,17 @@ impl HeroState {
     /// after the remaining fraction of the current leg's duration.
     ///
     /// With [`Self::arc_control`] set, the control point is recomputed
-    /// for the new leg instead of keeping the stale absolute point: the
-    /// new leg starts at the current rect, ends exactly at the new
+    /// for the new leg instead of keeping the stale absolute point.
+    ///
+    /// The new leg starts at the current rect, ends exactly at the new
     /// destination, and its control point is the de Casteljau subdivision
     /// point of the old arc at the current eased progress (the point on
-    /// the `control → to` leg). The new leg therefore leaves in the
-    /// direction the old arc was travelling and lands exactly on the new
-    /// destination at progress `1.0`; before WP-13 the flight merely
-    /// re-anchored the origin and kept bowing towards the old absolute
-    /// control point.
+    /// the `control → to` leg).
+    ///
+    /// The new leg therefore leaves in the direction the old arc was
+    /// travelling and lands exactly on the new destination at progress
+    /// `1.0`; before WP-13 the flight merely re-anchored the origin and
+    /// kept bowing towards the old absolute control point.
     pub fn update_destination(&mut self, to_origin: Vec2, to_size: Vec2) {
         let current_origin = self.origin();
         let current_size = self.size();
@@ -810,13 +830,16 @@ impl fmt::Debug for HeroFlightRequest {
 /// [`OverlayHost`](crate::input::OverlayHost).
 ///
 /// The flight system advances [`Self::state`], positions the shuttle
-/// `Node` from [`HeroState::rect`] each frame, retargets onto the
-/// target hero's live rect (`heroes.dart:661-690`), and on arrival hangs any
-/// default-shuttle children back under the arrival hero, despawns the
-/// shuttle, restores the arrival hero's content visibility, keeps
-/// the departure hero hidden (Flutter's `endFlight(keepPlaceholder:)`
-/// split, `heroes.dart:590-610`), and emits
-/// [`crate::motion::AnimatedPrimitiveCompleted`] for the arriving hero.
+/// `Node` from [`HeroState::rect`] each frame, and retargets onto the
+/// target hero's live rect (`heroes.dart:661-690`).
+///
+/// On arrival it hangs any default-shuttle children back under the
+/// arrival hero, despawns the shuttle, restores the arrival hero's
+/// content visibility, keeps the departure hero hidden (Flutter's
+/// `endFlight(keepPlaceholder:)` split, `heroes.dart:590-610`), and
+/// emits [`crate::motion::AnimatedPrimitiveCompleted`] for the arriving
+/// hero.
+///
 /// A flight whose target hero vanishes lands cancelled instead (see
 /// [`Self::aborted`]).
 #[derive(Component, Debug, Clone)]
@@ -866,14 +889,15 @@ pub struct HeroFlight {
     /// shuttle is despawned on landing.
     pub default_shuttle_children: Vec<Entity>,
     /// Whether the flight's target hero vanished mid-flight (Flutter's
-    /// `_HeroFlight._aborted`, `heroes.dart:565,661-690`): the shuttle
-    /// stops retargeting, keeps flying to its last destination rect
-    /// while fading out over the remaining leg, and lands *cancelled*
-    /// — the flight-origin hero is restored and the target stays
-    /// hidden (Flutter's dismissed branch, `heroes.dart:603-609`)
-    /// instead of the normal arrival landing. Set by the flight-step
-    /// system when the target hero no longer resolves to a finite
-    /// laid-out rect; hosts should not set it by hand.
+    /// `_HeroFlight._aborted`, `heroes.dart:565,661-690`).
+    ///
+    /// The shuttle stops retargeting, keeps flying to its last
+    /// destination rect while fading out over the remaining leg, and
+    /// lands *cancelled*: the flight-origin hero is restored and the
+    /// target stays hidden (Flutter's dismissed branch,
+    /// `heroes.dart:603-609`) instead of the normal arrival landing. Set
+    /// by the flight-step system when the target hero no longer resolves
+    /// to a finite laid-out rect; hosts should not set it by hand.
     pub aborted: bool,
     /// Eased flight progress at which [`Self::aborted`] began (the
     /// `Interval(begin, 1.0)` start of Flutter's fade-out tween,
@@ -909,15 +933,16 @@ impl HeroFlight {
 ///   a third registration (or registering one entity twice) trips a
 ///   `debug_assert`, mirroring Flutter's duplicate-tag error
 ///   (`heroes.dart:296-312`), and is ignored in release builds.
-/// * [`Self::start_flight`] / [`Self::request_flight`] queues a flight;
-///   the foundation's flight-request system resolves the pair's
+/// * [`Self::start_flight`] / [`Self::request_flight`] queues a flight.
+///   The foundation's flight-request system resolves the pair's
 ///   laid-out rects, hides both heroes' content, mounts the shuttle on
 ///   an [`OverlayHost`](crate::input::OverlayHost) (the registry entity
 ///   itself by default, so mount the registry and the host on one
 ///   entity or pass `overlay_host` per request), and the flight-step
-///   system flies and lands it. A request for a tag that is already
-///   flying diverts the shuttle to the currently paired destination
-///   (see [`HeroState::update_destination`]).
+///   system flies and lands it.
+/// * A request for a tag that is already flying diverts the shuttle to
+///   the currently paired destination (see
+///   [`HeroState::update_destination`]).
 ///
 /// Registered heroes must carry [`HeroState`] (the [`Hero`] builder
 /// spawns it); flight rects come from the laid-out

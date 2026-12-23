@@ -2,15 +2,19 @@
 //!
 //! Scenario files are JSON documents: either a single scenario object, a
 //! `{ "suite": "...", "scenarios": [ ... ] }` object, or an array of
-//! scenario objects. Each scenario carries an `id`/`widget`/`name`, a
-//! `category`/`section`, optional `family`, `section_title`,
-//! `breakpoint_px`, `scroll_y`, `reduced_motion`, a scenario-level `target`,
-//! and a `phases` (or `steps`/`interactions`/`sequence`) array. Each phase
-//! carries an `action` (click, hover, drag, wheel, key_press, wait, ...),
-//! an optional `target` (`{"key": "cupertino.button"}`, `{"text": "..."}`,
-//! coordinates, ...), timing fields (`step_ms`, `duration_ms`, `hold_ms`,
-//! `delay_ms`, `settle_ms`), and capture flags. See
-//! `examples/parity_driver/scenarios/sample.json` for a minimal example.
+//! scenario objects.
+//!
+//! Each scenario carries an `id`/`widget`/`name`, a `category`/`section`,
+//! optional `family`, `section_title`, `breakpoint_px`, `scroll_y`,
+//! `reduced_motion`, a scenario-level `target`, and a `phases` (or
+//! `steps`/`interactions`/`sequence`) array.
+//!
+//! Each phase carries an `action` (click, hover, drag, wheel, key_press,
+//! wait, ...), an optional `target` (`{"key": "cupertino.button"}`,
+//! `{"text": "..."}`, coordinates, ...), timing fields (`step_ms`,
+//! `duration_ms`, `hold_ms`, `delay_ms`, `settle_ms`), and capture flags.
+//!
+//! See `examples/parity_driver/scenarios/sample.json` for a minimal example.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -21,6 +25,7 @@ use material_design_3_examples::gallery::{GalleryFamily, workspace_root};
 
 /// Fixed viewport used by every shipped interaction scenario.
 pub(crate) const DRIVER_WIDTH: f32 = 1280.0;
+/// Fixed viewport height used by every shipped interaction scenario.
 pub(crate) const DRIVER_HEIGHT: f32 = 900.0;
 
 /// Number of settle frames granted before the first phase of a scenario.
@@ -29,6 +34,7 @@ pub(crate) const RESET_SETTLE_SECS: f32 = 0.55;
 // CLI and scenario model
 // -----------------------------------------------------------------------
 
+/// Command-line options for the interaction driver.
 #[derive(Debug, Clone)]
 pub(crate) struct DriverOptions {
     pub(crate) scenarios_dir: PathBuf,
@@ -49,6 +55,10 @@ pub(crate) struct DriverOptions {
 }
 
 impl DriverOptions {
+    /// Parses the driver options from the process arguments.
+    ///
+    /// Returns an empty error string for `--help`, and an error message
+    /// for an unknown flag or a flag without a value.
     pub(crate) fn parse() -> Result<Self, String> {
         let repo_root = workspace_root();
         let mut options = Self {
@@ -112,6 +122,7 @@ impl DriverOptions {
     }
 }
 
+/// Splits a comma-separated filter list into trimmed lower-case entries.
 fn split_filters(value: &str) -> Vec<String> {
     value
         .split(',')
@@ -121,6 +132,7 @@ fn split_filters(value: &str) -> Vec<String> {
         .collect()
 }
 
+/// One parsed scenario, ready to replay.
 #[derive(Debug, Clone)]
 pub(crate) struct ScenarioPlan {
     pub(crate) id: String,
@@ -156,6 +168,7 @@ pub(crate) struct ScenarioPlan {
     pub(crate) phases: Vec<PhasePlan>,
 }
 
+/// One parsed phase of a scenario.
 #[derive(Debug, Clone)]
 pub(crate) struct PhasePlan {
     pub(crate) id: String,
@@ -200,6 +213,7 @@ pub(crate) struct PhasePlan {
     pub(crate) has_expects: bool,
 }
 
+/// Interaction action performed by a phase.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Action {
     Idle,
@@ -219,6 +233,11 @@ pub(crate) enum Action {
     None,
 }
 
+/// Maps a phase action name to an [`Action`].
+///
+/// Names are normalised first, so aliases like `tap`, `long_press` or
+/// `press_and_move` all resolve; an unrecognised name falls back to
+/// substring matching and finally [`Action::None`].
 fn action_from_name(name: &str) -> Action {
     let key = normalise_name(name);
     match key.as_str() {
@@ -273,6 +292,8 @@ fn action_from_name_opt(name: &str) -> Option<Action> {
     }
 }
 
+/// Lower-cases a name and collapses runs of non-alphanumeric characters
+/// into single underscores.
 fn normalise_name(value: &str) -> String {
     let mut result = String::with_capacity(value.len());
     let mut last_separator = true;
@@ -298,6 +319,10 @@ pub(crate) fn slug(value: &str) -> String {
     }
 }
 
+/// Converts a JSON timing value to seconds.
+///
+/// Numbers are milliseconds; strings may carry an `ms` or `s` suffix.
+/// Missing or unparsable values use `default_ms`.
 fn seconds_from_ms(value: Option<&Value>, default_ms: f32) -> f32 {
     let Some(value) = value else {
         return default_ms / 1000.0;
@@ -318,6 +343,7 @@ fn seconds_from_ms(value: Option<&Value>, default_ms: f32) -> f32 {
     default_ms / 1000.0
 }
 
+/// Parses the first number found in `text`.
 fn first_number(text: &str) -> Option<f32> {
     let mut start = None;
     for (index, ch) in text.char_indices() {
@@ -334,6 +360,7 @@ fn first_number(text: &str) -> Option<f32> {
     start.and_then(|start_index| text[start_index..].parse::<f32>().ok())
 }
 
+/// Reads a JSON value as `f32`, falling back to `default`.
 pub(crate) fn value_f32(value: Option<&Value>, default: f32) -> f32 {
     value
         .and_then(|value| {
@@ -345,6 +372,7 @@ pub(crate) fn value_f32(value: Option<&Value>, default: f32) -> f32 {
         .unwrap_or(default)
 }
 
+/// Reads a JSON value as `usize`, falling back to `default`.
 pub(crate) fn value_usize(value: Option<&Value>, default: usize) -> usize {
     value
         .and_then(|value| {
@@ -356,6 +384,7 @@ pub(crate) fn value_usize(value: Option<&Value>, default: usize) -> usize {
         .unwrap_or(default)
 }
 
+/// Reads a JSON boolean, falling back to `default`.
 pub(crate) fn value_bool(value: Option<&Value>, default: bool) -> bool {
     value.and_then(Value::as_bool).unwrap_or(default)
 }
@@ -420,6 +449,10 @@ pub(crate) struct LoadedScenarios {
     pub(crate) errors: Vec<String>,
 }
 
+/// Loads and parses every scenario file in the configured directory.
+///
+/// Returns the scenarios that survived the category/widget filters plus
+/// one error message per skipped entry (see [`LoadedScenarios`]).
 pub(crate) fn load_scenarios(options: &DriverOptions) -> LoadedScenarios {
     let mut errors: Vec<String> = Vec::new();
     let mut files: Vec<PathBuf> = match fs::read_dir(&options.scenarios_dir) {
@@ -774,6 +807,9 @@ pub(crate) fn load_scenarios(options: &DriverOptions) -> LoadedScenarios {
     LoadedScenarios { scenarios, errors }
 }
 
+/// Whether `value` matches any filter, case-insensitively.
+///
+/// An empty filter list matches everything.
 fn matches_filters(value: &str, filters: &[String]) -> bool {
     if filters.is_empty() {
         return true;
@@ -784,10 +820,19 @@ fn matches_filters(value: &str, filters: &[String]) -> bool {
         .any(|filter| value == *filter || value.contains(filter))
 }
 
+/// Whether a scenario category passes the category filters.
+///
+/// The suite name also counts as a match, and an empty filter list
+/// accepts everything.
 fn category_matches(category: &str, suite: &str, filters: &[String]) -> bool {
     filters.is_empty() || matches_filters(category, filters) || matches_filters(suite, filters)
 }
 
+/// Reads a wheel phase's scroll delta in logical pixels.
+///
+/// Accepts a number, a `[x, y]` pair, an object with `y`/`dy`/`delta`/
+/// `amount`/`ticks`, or a numeric string; a line/notch unit is scaled to
+/// the 53 px notch the Flutter driver sends.
 fn wheel_delta(phase: &serde_json::Map<String, Value>) -> f32 {
     let Some(value) = phase
         .get("delta")

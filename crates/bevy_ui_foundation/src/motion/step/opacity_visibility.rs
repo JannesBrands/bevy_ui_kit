@@ -1,3 +1,5 @@
+//! Step systems for animated opacity and visibility.
+
 use crate::core::UiStyle;
 use crate::display::UiOpacity;
 use crate::layout::TickerGate;

@@ -27,15 +27,19 @@ use crate::core::self_and_ancestors;
 /// [`sync_semantics_passthrough_system`] inserts this marker together
 /// with a plain `AccessibilityNode(Role::Unknown)` on every ancestor
 /// of a semantic node that does not own a node of its own
-/// (WP-23-5/SEM-01): Bevy's winit integration parents a node only
-/// under its *immediate* ECS parent when that parent carries a node,
-/// and directly under the window otherwise (`bevy_a11y` docs) — so
-/// without a node on every intermediate entity, a semantic node
-/// under a nodeless wrapper (an `ExcludeSemantics`, a plain layout
-/// row) escapes its ancestors and reappears unhidden under the
-/// window. The marker records foundation ownership so the sync can
-/// maintain and later remove exactly the nodes it inserted; hosts
-/// should not insert or remove it manually.
+/// (WP-23-5/SEM-01).
+///
+/// Bevy's winit integration parents a node only under its *immediate*
+/// ECS parent when that parent carries a node, and directly under
+/// the window otherwise (`bevy_a11y` docs).
+///
+/// Without a node on every intermediate entity, a semantic node under
+/// a nodeless wrapper (an `ExcludeSemantics`, a plain layout row)
+/// escapes its ancestors and reappears unhidden under the window.
+///
+/// The marker records foundation ownership, so the sync can maintain
+/// and later remove exactly the nodes it inserted. Hosts should not
+/// insert or remove it manually.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct SemanticsPassthroughNode;
 
@@ -94,35 +98,45 @@ fn is_passthrough_shaped(node: &Node) -> bool {
 ///
 /// WP-23-5/SEM-01, following Flutter's implicit semantics-node
 /// chain (`semantics.dart:2893` `SemanticsNode` tree assembly,
-/// `basic.dart:8067-8126` exclude/block wrappers): every entity that
-/// owns semantics this frame — an
-/// [`AccessibilityNode`] not owned by this sync, [`SemanticsProperties`],
-/// an excluding [`ExcludeSemanticsNode`], a
-/// [`MergeSemanticsNode`], or an
-/// [`AnnounceOverride`] — is a seed. For each seed, every strict
-/// `ChildOf` ancestor that does not own a node of its own (and is not
-/// a window entity, whose AccessKit root the winit adapter owns)
-/// receives a [`SemanticsPassthroughNode`] marker and a plain
-/// `AccessibilityNode(Role::Unknown)`, so the presented tree nests
+/// `basic.dart:8067-8126` exclude/block wrappers).
+///
+/// Every entity that owns semantics this frame is a seed: an
+/// [`AccessibilityNode`] not owned by this sync,
+/// [`SemanticsProperties`], an excluding [`ExcludeSemanticsNode`], a
+/// [`MergeSemanticsNode`], or an [`AnnounceOverride`].
+///
+/// For each seed, every strict `ChildOf` ancestor that does not own
+/// a node of its own — and is not a window entity, whose `AccessKit`
+/// root the winit adapter owns — receives a
+/// [`SemanticsPassthroughNode`] marker and a plain
+/// `AccessibilityNode(Role::Unknown)`. The presented tree then nests
 /// seeds under their real ancestors instead of directly under the
-/// window. Ancestors under an excluded subtree (an excluding
-/// `ExcludeSemanticsNode` or an `exclude_semantics` property at or
-/// above the passthrough entity) publish their passthrough hidden,
-/// so e.g. `ExcludeSemantics → nodeless wrapper → Button` prunes the
+/// window.
+///
+/// Ancestors under an excluded subtree publish their passthrough
+/// hidden. Exclusion means an excluding `ExcludeSemanticsNode` or an
+/// `exclude_semantics` property at or above the passthrough entity.
+/// So e.g. `ExcludeSemantics → nodeless wrapper → Button` prunes the
 /// button in the presented tree instead of resurfacing it under the
-/// window. Bounds/transform follow the properties sync's scheme
+/// window.
+///
+/// Bounds/transform follow the properties sync's scheme
 /// (`apply_geometry` in the parent module), so tree-accumulated
 /// rects stay correct once the chain is connected.
 ///
-/// Maintenance is diff-based: idle frames write nothing (a desired
-/// node equal to the snapshot is left untouched), and a passthrough
-/// whose last semantic descendant goes away (properties removed,
-/// entity reparented) loses its marker and — when nobody else owns
-/// semantics on the entity and its node is still in the plain
-/// passthrough shape — its node. A marked entity whose node was
-/// rewritten by another writer (it no longer has that shape) is treated
-/// as its owner instead: the marker is removed and the node kept.
-/// Registered last in the foundation A11y chain (after the
+/// Maintenance is diff-based: idle frames write nothing. A desired
+/// node equal to the snapshot is left untouched.
+///
+/// A passthrough whose last semantic descendant goes away
+/// (properties removed, entity reparented) loses its marker. It also
+/// loses its node when nobody else owns semantics on the entity and
+/// its node is still in the plain passthrough shape.
+///
+/// A marked entity whose node was rewritten by another writer no
+/// longer has that shape. It is treated as its owner instead: the
+/// marker is removed and the node kept.
+///
+/// Registered last in the foundation `A11y` chain (after the
 /// properties/exclude/block/merge/announce syncs) and gated like the
 /// other syncs.
 pub fn sync_semantics_passthrough_system(

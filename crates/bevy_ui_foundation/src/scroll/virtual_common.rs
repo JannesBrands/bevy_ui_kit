@@ -1,15 +1,16 @@
 //! Shared helpers for the fixed-extent virtual list/grid states.
 //!
-//! The list ([`super::virtual_list`]) and the grid
-//! ([`super::virtual_grid`]) differ in geometry (one main axis vs.
-//! rows × columns), keep-alive (list only), and their out-of-range
-//! sweep (the list collects keys into a `Vec`, the grid extracts
-//! without allocating) — those divergences stay explicit at the call
-//! sites. Everything both states compute identically lives here:
-//! cache-extent resolution, cache-derived overscan, the visible item
-//! range, scroll clamping, main-axis accessors, the sync passes'
-//! measured/requested offset resolution, extent sanitising, and the
-//! system-written row-size ownership the position systems rely on.
+//! The list ([`super::virtual_list`]) and the grid ([`super::virtual_grid`])
+//! differ in geometry (one main axis vs. rows × columns), keep-alive (list
+//! only), and their out-of-range sweep (the list collects keys into a `Vec`,
+//! the grid extracts without allocating) -- those divergences stay explicit at
+//! the call sites.
+//!
+//! Everything both states compute identically lives here: cache-extent
+//! resolution, cache-derived overscan, the visible item range, scroll
+//! clamping, main-axis accessors, the sync passes' measured/requested offset
+//! resolution, extent sanitising, and the system-written row-size ownership
+//! the position systems rely on.
 
 use super::constants::CACHE_EXTENT_FALLBACK_PX;
 use super::constants::CACHE_EXTENT_VIEWPORT_FRACTION;
@@ -147,12 +148,12 @@ pub(super) fn measured_viewport_extent_px(computed: &ComputedNode, axis: ScrollA
     }
 }
 
-/// Resolves the offset a virtual sync pass should adopt this frame
-/// from its candidate sources, in priority order: an explicit state
-/// write wins; a bouncing view reads its (possibly past-edge) state
-/// offset; a changed scroll position/state mirrors native input;
-/// otherwise the state's current offset stands. The caller sanitises
-/// non-finite results and clamps per its physics.
+/// Resolves the offset a virtual sync pass should adopt this frame.
+///
+/// Candidate sources in priority order: an explicit state write wins; a
+/// bouncing view reads its (possibly past-edge) state offset; a changed scroll
+/// position/state mirrors native input; otherwise the state's current offset
+/// stands. The caller sanitises non-finite results and clamps per its physics.
 pub(super) fn resolve_requested_offset(
     state_changed: bool,
     bouncing: bool,
@@ -174,15 +175,16 @@ pub(super) fn resolve_requested_offset(
     }
 }
 
-/// Decides whether a system-owned main/cell size slot must be
-/// rewritten to `target_px`, so a later extent change can tell the
-/// system's own pixel size from an explicit host size. The caller
-/// writes a returned target to the slot and to `written`; `None`
-/// means that nothing has to be written:
+/// Decides whether a system-owned main/cell size slot must be rewritten to
+/// `target_px`.
+///
+/// This lets a later extent change tell the system's own pixel size from an
+/// explicit host size. The caller writes a returned target to the slot and to
+/// `written`; `None` means that nothing has to be written:
 ///
 /// - an `Auto` slot always takes the target (and becomes owned);
-/// - a pixel slot equal to the recorded `written` value is the
-///   system's previous write and is rewritten to the new target;
+/// - a pixel slot equal to the recorded `written` value is the system's
+///   previous write and is rewritten to the new target;
 /// - any other pixel slot is a host choice and stays untouched.
 #[allow(
     clippy::float_cmp,

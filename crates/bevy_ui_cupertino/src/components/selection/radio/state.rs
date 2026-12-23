@@ -207,9 +207,10 @@ pub(in crate::components::selection) struct RadioMember {
     pub(super) checked: bool,
     pub(super) ui_radio_button: bool,
     pub(super) tab_index: Option<TabIndex>,
+    /// Ring colour when selected, kept for the runtime halo basis refresh.
+    pub(super) active_color: CupertinoDynamicColor,
     /// The `RadioRing` part carrying the focus halo (CUP-21), when
     /// the member was spawned with its visual parts.
-    pub(super) active_color: CupertinoDynamicColor,
     pub(super) ring: Option<Entity>,
     /// Whether the ring currently carries the halo marker.
     pub(super) has_halo: bool,

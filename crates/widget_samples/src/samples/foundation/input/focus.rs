@@ -15,6 +15,8 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Renders the `FocusSurface` sample: three cards with autofocus, traversal
+/// skipping, and focus styling.
 pub(super) fn sample_focussurface(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -96,6 +98,8 @@ pub(super) fn sample_focussurface(cx: &mut SampleContext<'_, '_, '_>) {
     }
 }
 
+/// Renders the focus traversal sample: ordered cards with a `FocusKeyHandler`
+/// that consumes H.
 pub(super) fn sample_focus_traversal(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -172,11 +176,14 @@ pub(super) fn sample_focus_traversal(cx: &mut SampleContext<'_, '_, '_>) {
     }
 }
 
+/// Resource holding the counter value driven by the shortcut bindings.
 #[derive(Resource)]
 struct ShortcutDemo {
     value: i32,
 }
 
+/// Renders the `Shortcuts` sample, binding K, J, and Shift+R to actions on a
+/// focused card.
 pub(super) fn sample_shortcuts(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -263,12 +270,16 @@ pub(super) fn sample_shortcuts(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Resource holding the action counter and whether the `Actions` map is
+/// enabled.
 #[derive(Resource)]
 struct ActionDemo {
     count: i32,
     enabled: bool,
 }
 
+/// Renders the `Actions` sample with buttons that invoke intents and a toggle
+/// for enabling the map.
 pub(super) fn sample_actions(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

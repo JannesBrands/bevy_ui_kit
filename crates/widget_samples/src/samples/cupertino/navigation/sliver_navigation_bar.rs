@@ -16,9 +16,11 @@ use super::common::{
     spawn_text_weighted,
 };
 
+/// Holds the static label recorded when a sliver-bar action button is activated.
 #[derive(Component)]
 struct SliverActionLabel(&'static str);
 
+/// Builds expanded, collapsed, and searchable sliver navigation bar previews.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -151,6 +153,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Spawns an icon action button and tags it with `label` for the status log.
 fn spawn_action_button(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -165,6 +168,7 @@ fn spawn_action_button(
     button
 }
 
+/// Spawns one fixed-height placeholder row labelled `Message {index}` under `parent`.
 fn spawn_message_row(cx: &mut SampleContext<'_, '_, '_>, parent: Entity, index: usize) {
     let row = cx
         .commands
@@ -195,6 +199,7 @@ fn spawn_message_row(cx: &mut SampleContext<'_, '_, '_>, parent: Entity, index: 
     );
 }
 
+/// Records a sliver-bar action button activation in the status panel.
 fn on_action(
     activated: On<CupertinoActivated>,
     labels: Query<&SliverActionLabel>,
@@ -209,6 +214,7 @@ fn on_action(
     }
 }
 
+/// Records a `CupertinoNavBarSearchToggled` event and its active flag in the status panel.
 fn on_search_toggled(
     event: On<CupertinoNavBarSearchToggled>,
     mut statuses: Query<(&mut SampleStatus, &mut Text)>,
