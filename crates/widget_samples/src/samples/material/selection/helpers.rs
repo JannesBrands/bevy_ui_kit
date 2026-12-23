@@ -3,14 +3,13 @@
 use bevy::ecs::observer::On;
 use bevy::ecs::system::Query;
 use bevy::prelude::*;
-use bevy::ui::Overflow;
 use bevy_ui_foundation::{Column, IntoUiElement, ParentElement, Styled};
 use bevy_ui_material::components::actions::{Md3ButtonSize, Md3ButtonVariant, Md3CommonButton};
 use bevy_ui_material::components::selection::Md3MenuState;
 use bevy_ui_material::core::events::Md3SelectionChanged;
 
 pub(super) use super::super::shared::{
-    caption, column, observe_activate, section, status, update_status,
+    caption, column, observe_activate, section, stage, status, update_status,
 };
 use crate::runtime::SampleContext;
 
@@ -40,41 +39,7 @@ pub(super) fn cell(
     parent: Entity,
     width_percent: f32,
 ) -> Entity {
-    cx.commands
-        .spawn((
-            Node {
-                width: Val::Percent(width_percent),
-                max_width: Val::Percent(100.0),
-                min_width: Val::Px(160.0),
-                flex_grow: 1.0,
-                flex_direction: FlexDirection::Column,
-                align_items: AlignItems::Stretch,
-                row_gap: Val::Px(6.0),
-                ..default()
-            },
-            ChildOf(parent),
-        ))
-        .id()
-}
-
-/// A full-width fixed-height preview stage that clips modal surfaces.
-pub(super) fn stage(cx: &mut SampleContext<'_, '_, '_>, parent: Entity, height: f32) -> Entity {
-    let scheme = cx.md3_theme.color_scheme();
-    cx.commands
-        .spawn((
-            Node {
-                width: Val::Percent(100.0),
-                height: Val::Px(height),
-                flex_direction: FlexDirection::Column,
-                align_items: AlignItems::Stretch,
-                border_radius: BorderRadius::all(Val::Px(12.0)),
-                overflow: Overflow::clip(),
-                ..default()
-            },
-            BackgroundColor(scheme.surface_container_highest),
-            ChildOf(parent),
-        ))
-        .id()
+    super::super::shared::cell(cx, parent, width_percent, 160.0, AlignItems::Stretch, 6.0)
 }
 
 /// Spawns a compact tonal common button for driving a sample interaction.

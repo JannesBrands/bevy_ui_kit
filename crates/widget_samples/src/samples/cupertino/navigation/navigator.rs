@@ -2,21 +2,21 @@
 
 use bevy::prelude::*;
 use bevy_ui_cupertino::{
-    CupertinoActivated, CupertinoButton, CupertinoButtonSize, CupertinoColors,
-    CupertinoNavigationBar, CupertinoNavigator, CupertinoNavigatorMarker, CupertinoNavigatorRoutes,
-    CupertinoNavigatorState, CupertinoPageRoute, CupertinoPageScaffold, CupertinoRoutePopped,
-    CupertinoRoutePushed, CupertinoRouteReplaced, CupertinoThemeData, maybe_pop_cupertino_route,
-    pop_cupertino_route, pop_until_named_cupertino_route, push_cupertino_page_route,
-    push_named_cupertino_route, push_replacement_cupertino_page_route,
+    CupertinoActivated, CupertinoColors, CupertinoNavigationBar, CupertinoNavigator,
+    CupertinoNavigatorMarker, CupertinoNavigatorRoutes, CupertinoNavigatorState,
+    CupertinoPageRoute, CupertinoPageScaffold, CupertinoRoutePopped, CupertinoRoutePushed,
+    CupertinoRouteReplaced, CupertinoThemeData, maybe_pop_cupertino_route, pop_cupertino_route,
+    pop_until_named_cupertino_route, push_cupertino_page_route, push_named_cupertino_route,
+    push_replacement_cupertino_page_route,
 };
 
 use crate::runtime::SampleContext;
 use crate::ui::cupertino_page;
 
 use super::common::{
-    SampleStatus, ensure_icon_font, nearest_navigator, route_kind_label, small_button,
-    spawn_caption, spawn_caption_raw, spawn_card, spawn_row, spawn_scroll_body, spawn_stage,
-    spawn_status_panel, spawn_text_raw, spawn_text_weighted,
+    SampleStatus, ensure_icon_font, nearest_navigator, raw_small_button, route_kind_label,
+    small_button, spawn_caption, spawn_caption_raw, spawn_card, spawn_row, spawn_scroll_body,
+    spawn_stage, spawn_status_panel, spawn_text_raw, spawn_text_weighted,
 };
 
 /// Which home-page button opened a route, so `on_open_page` can dispatch it.
@@ -189,18 +189,6 @@ fn format_headline(state: Option<&CupertinoNavigatorState>) -> String {
         routes.join(" → ")
     };
     format!("Stack depth: {depth} · routes: {rendered}")
-}
-
-/// Spawns a small tinted `CupertinoButton` directly under `parent`, bypassing `SampleContext`.
-fn raw_small_button(
-    commands: &mut Commands,
-    parent: Entity,
-    theme: &CupertinoThemeData,
-    label: &str,
-) -> Entity {
-    CupertinoButton::tinted(label)
-        .size(CupertinoButtonSize::Small)
-        .spawn(commands, parent, theme)
 }
 
 /// Spawns a page scaffold with a titled bar and returns the scaffold and its content node.

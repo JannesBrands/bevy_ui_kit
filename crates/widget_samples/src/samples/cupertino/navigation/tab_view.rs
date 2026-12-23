@@ -16,9 +16,9 @@ use crate::ui::cupertino_page;
 use bevy::ecs::world::World;
 
 use super::common::{
-    SampleStatus, ensure_icon_font, nearest_navigator, route_kind_label, spawn_caption,
-    spawn_caption_raw, spawn_card, spawn_scroll_body, spawn_stage, spawn_status_panel, spawn_text,
-    spawn_text_raw, spawn_text_weighted, wrap_text,
+    SampleStatus, ensure_icon_font, nearest_navigator, raw_small_button, route_kind_label,
+    spawn_caption, spawn_caption_raw, spawn_card, spawn_scroll_body, spawn_stage,
+    spawn_status_panel, spawn_text, spawn_text_raw, spawn_text_weighted, wrap_text,
 };
 
 const TAB_NAMES: [&str; 2] = ["Home", "Map"];
@@ -197,18 +197,6 @@ fn spawn_tab_root_page(
         .navigation_bar(CupertinoNavigationBar::new(tab_name).back_button(false))
         .child(content)
         .spawn(cx.commands, parent, cx.cupertino_theme)
-}
-
-/// Spawns a small tinted button directly from commands without a `SampleContext`.
-fn raw_small_button(
-    commands: &mut Commands,
-    parent: Entity,
-    theme: &CupertinoThemeData,
-    label: &str,
-) -> Entity {
-    CupertinoButton::tinted(label)
-        .size(CupertinoButtonSize::Small)
-        .spawn(commands, parent, theme)
 }
 
 /// Pushes a details page onto the navigator nearest the activated push button.

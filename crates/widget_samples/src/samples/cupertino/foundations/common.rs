@@ -7,8 +7,8 @@ use bevy_ui_cupertino::{
 };
 
 pub(super) use super::super::shared::{
-    ensure_icon_font, spawn_caption, spawn_card, spawn_column, spawn_node, spawn_row, spawn_text,
-    spawn_text_weighted, wrap_text,
+    ensure_icon_font, small_button, spawn_caption, spawn_card, spawn_column, spawn_node, spawn_row,
+    spawn_text, spawn_text_weighted, wrap_text,
 };
 use crate::runtime::SampleContext;
 
@@ -38,15 +38,4 @@ pub(super) fn spawn_icon(
             ChildOf(parent),
         ))
         .id()
-}
-
-/// Attaches a small Cupertino button under `parent`.
-pub(super) fn small_button(
-    cx: &mut SampleContext<'_, '_, '_>,
-    parent: Entity,
-    label: impl Into<String>,
-) -> Entity {
-    bevy_ui_cupertino::CupertinoButton::tinted(label)
-        .size(bevy_ui_cupertino::CupertinoButtonSize::Small)
-        .spawn(cx.commands, parent, cx.cupertino_theme)
 }

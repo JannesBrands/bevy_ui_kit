@@ -1,8 +1,6 @@
 //! Shared helpers for the Reactive & Controlled samples.
 
-use bevy::a11y::AccessibilityNode;
 use bevy::ecs::schedule::Schedules;
-use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::prelude::*;
 use bevy_ui_foundation::prelude::*;
 use bevy_ui_foundation::{
@@ -12,7 +10,9 @@ use bevy_ui_foundation::{
 };
 use std::hash::Hash;
 
-pub(super) use super::super::shared::{MUTED, PANEL, PANEL_LIGHT, TEXT, caption, set_text};
+pub(super) use super::super::shared::{
+    MUTED, PANEL, PANEL_LIGHT, TEXT, accessible_button as button, caption, set_text,
+};
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
@@ -40,36 +40,6 @@ pub(super) fn panel(
         .bg(PANEL)
         .cross_axis_alignment(CrossAxisAlignment::Start)
         .spawn_into(cx.commands, Some(parent))
-}
-
-/// Compact foundation InkWell button.
-///
-/// The InkWell surface itself carries no button semantics or focus stop,
-/// so the sample publishes them here: `SemanticsProperties` with the
-/// Button role and the visible label, plus `TabIndex(0)` so keyboard
-/// users can reach the button and the surface's Enter/Space activation
-/// path can fire (audit Q-01).
-pub(super) fn button(
-    cx: &mut SampleContext<'_, '_, '_>,
-    parent: Entity,
-    text: impl Into<String>,
-) -> Entity {
-    let text: String = text.into();
-    let properties = SemanticsProperties::default()
-        .label(text.clone())
-        .button(true);
-    let node = properties.to_accesskit_node();
-    let entity = InkWell::new()
-        .shrink_wrap()
-        .padding_xy(12.0, 7.0)
-        .rounded(8.0)
-        .bg(Color::srgb(0.22, 0.29, 0.45))
-        .child(UiText::new(text).size(12.0).color(Color::WHITE))
-        .spawn_into(cx.commands, Some(parent));
-    cx.commands
-        .entity(entity)
-        .insert((TabIndex(0), properties, AccessibilityNode(node)));
-    entity
 }
 
 /// Resource representing a bound reactive value.

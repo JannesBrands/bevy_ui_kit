@@ -21,21 +21,7 @@ pub(super) fn cell(
     parent: Entity,
     width_percent: f32,
 ) -> Entity {
-    cx.commands
-        .spawn((
-            Node {
-                width: Val::Percent(width_percent),
-                max_width: Val::Percent(100.0),
-                min_width: Val::Px(180.0),
-                flex_grow: 1.0,
-                flex_direction: FlexDirection::Column,
-                align_items: AlignItems::Stretch,
-                row_gap: Val::Px(6.0),
-                ..default()
-            },
-            ChildOf(parent),
-        ))
-        .id()
+    super::super::shared::cell(cx, parent, width_percent, 180.0, AlignItems::Stretch, 6.0)
 }
 
 /// Updates the `Text` component backing a status label.

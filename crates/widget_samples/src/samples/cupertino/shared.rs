@@ -204,9 +204,28 @@ pub(super) fn spawn_caption(
     parent: Entity,
     content: impl Into<String>,
 ) -> Entity {
-    let content = content.into();
+    caption_in(cx, parent, content.into(), CupertinoColors::SECONDARY_LABEL)
+}
+
+/// Spawns a caption in the primary label colour, wrapping long copy to the
+/// parent width.
+pub(super) fn spawn_label_caption(
+    cx: &mut SampleContext<'_, '_, '_>,
+    parent: Entity,
+    content: impl Into<String>,
+) -> Entity {
+    caption_in(cx, parent, content.into(), CupertinoColors::LABEL)
+}
+
+/// Spawns a caption in `color`, wrapping long copy to the parent width.
+fn caption_in(
+    cx: &mut SampleContext<'_, '_, '_>,
+    parent: Entity,
+    content: String,
+    color: CupertinoDynamicColor,
+) -> Entity {
     let wrap = content.chars().count() > 44;
-    let entity = spawn_text(cx, parent, content, 13.0, CupertinoColors::SECONDARY_LABEL);
+    let entity = spawn_text(cx, parent, content, 13.0, color);
     if wrap {
         wrap_text(cx, entity);
     }

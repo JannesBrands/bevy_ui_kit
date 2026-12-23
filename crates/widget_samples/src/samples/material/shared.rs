@@ -7,6 +7,7 @@ use bevy::ecs::observer::On;
 use bevy::ecs::system::Query;
 use bevy::prelude::*;
 use bevy::text::FontWeight;
+use bevy::ui::Overflow;
 use bevy_ui_foundation::{
     Column, CrossAxisAlignment, IntoUiElement, ParentElement, Styled, UiText,
 };
@@ -59,6 +60,52 @@ pub(super) fn column(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) -> Enti
                 row_gap: Val::Px(8.0),
                 ..default()
             },
+            ChildOf(parent),
+        ))
+        .id()
+}
+
+/// A wrapping grid cell for side-by-side specimens.
+pub(super) fn cell(
+    cx: &mut SampleContext<'_, '_, '_>,
+    parent: Entity,
+    width_percent: f32,
+    min_width: f32,
+    align_items: AlignItems,
+    row_gap: f32,
+) -> Entity {
+    cx.commands
+        .spawn((
+            Node {
+                width: Val::Percent(width_percent),
+                max_width: Val::Percent(100.0),
+                min_width: Val::Px(min_width),
+                flex_grow: 1.0,
+                flex_direction: FlexDirection::Column,
+                align_items,
+                row_gap: Val::Px(row_gap),
+                ..default()
+            },
+            ChildOf(parent),
+        ))
+        .id()
+}
+
+/// A full-width fixed-height preview stage that clips modal surfaces.
+pub(super) fn stage(cx: &mut SampleContext<'_, '_, '_>, parent: Entity, height: f32) -> Entity {
+    let scheme = cx.md3_theme.color_scheme();
+    cx.commands
+        .spawn((
+            Node {
+                width: Val::Percent(100.0),
+                height: Val::Px(height),
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::Stretch,
+                border_radius: BorderRadius::all(Val::Px(12.0)),
+                overflow: Overflow::clip(),
+                ..default()
+            },
+            BackgroundColor(scheme.surface_container_highest),
             ChildOf(parent),
         ))
         .id()

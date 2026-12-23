@@ -7,15 +7,15 @@ use bevy::ui::{BorderRadius, Overflow};
 use bevy_ui_cupertino::{
     CupertinoBgColor, CupertinoButton, CupertinoButtonSize, CupertinoButtonVariant,
     CupertinoColors, CupertinoDynamicColor, CupertinoIcon, CupertinoNavigatorState,
-    CupertinoRouteKind, CupertinoSwitch, CupertinoTextColor, CupertinoThemeData,
-    CupertinoWidgetContent,
+    CupertinoRouteKind, CupertinoRoutePopped, CupertinoRoutePushed, CupertinoSwitch,
+    CupertinoTextColor, CupertinoThemeData, CupertinoWidgetContent,
 };
 use bevy_ui_foundation::{AnyUiElement, IntoUiElement, ParentElement, ScrollAxis, ScrollView};
 use std::cell::Cell;
 use std::rc::Rc;
 
 pub(super) use super::super::shared::{
-    ensure_icon_font, small_button, spawn_card, spawn_column, spawn_node, spawn_row,
+    ensure_icon_font, small_button, spawn_caption, spawn_card, spawn_column, spawn_node, spawn_row,
     spawn_scroll_body, wrap_text,
 };
 use crate::runtime::SampleContext;
@@ -89,21 +89,6 @@ pub(super) fn wrap_text_commands(commands: &mut Commands, entity: Entity) {
         .and_modify(|mut node| {
             node.width = Val::Percent(100.0);
         });
-}
-
-/// Spawns a secondary-colour caption, wrapping long copy to the parent width.
-pub(super) fn spawn_caption(
-    cx: &mut SampleContext<'_, '_, '_>,
-    parent: Entity,
-    content: impl Into<String>,
-) -> Entity {
-    let content = content.into();
-    let wrap = content.chars().count() > 44;
-    let entity = spawn_text(cx, parent, content, 13.0, CupertinoColors::SECONDARY_LABEL);
-    if wrap {
-        wrap_text(cx, entity);
-    }
-    entity
 }
 
 /// Center-justifies a text entity.
@@ -190,6 +175,18 @@ pub(super) fn spawn_icon_button(
         .size(CupertinoButtonSize::Small)
         .minimum_size(Some((32.0, 32.0)))
         .padding(UiRect::all(Val::ZERO))
+        .spawn(commands, parent, theme)
+}
+
+/// Spawns a small tinted Cupertino button from raw commands and a theme.
+pub(super) fn raw_small_button(
+    commands: &mut Commands,
+    parent: Entity,
+    theme: &CupertinoThemeData,
+    label: &str,
+) -> Entity {
+    CupertinoButton::tinted(label)
+        .size(CupertinoButtonSize::Small)
         .spawn(commands, parent, theme)
 }
 
@@ -347,4 +344,42 @@ pub(super) fn route_kind_label(kind: CupertinoRouteKind) -> &'static str {
 /// Human-readable on/off word.
 pub(super) const fn on_off(value: bool) -> &'static str {
     if value { "on" } else { "off" }
+}
+
+/// Records a pushed route in the sample status log.
+pub(super) fn on_route_pushed(
+    event: On<CupertinoRoutePushed>,
+    states: Query<&CupertinoNavigatorState>,
+    mut statuses: Query<(&mut SampleStatus, &mut Text)>,
+) {
+    let depth = states
+        .get(event.entity)
+        .map_or(0, CupertinoNavigatorState::depth);
+    let name = event.name.as_deref().unwrap_or("(unnamed)");
+    for (mut status, mut text) in &mut statuses {
+        status.record(format!(
+            "Pushed {name} ({}) · depth {depth}",
+            route_kind_label(event.kind)
+        ));
+        text.0 = status.render();
+    }
+}
+
+/// Records a popped route in the sample status log.
+pub(super) fn on_route_popped(
+    event: On<CupertinoRoutePopped>,
+    states: Query<&CupertinoNavigatorState>,
+    mut statuses: Query<(&mut SampleStatus, &mut Text)>,
+) {
+    let depth = states
+        .get(event.entity)
+        .map_or(0, CupertinoNavigatorState::depth);
+    let name = event.name.as_deref().unwrap_or("(unnamed)");
+    for (mut status, mut text) in &mut statuses {
+        status.record(format!(
+            "CupertinoRoutePopped · {name} ({}) · depth {depth}",
+            route_kind_label(event.kind)
+        ));
+        text.0 = status.render();
+    }
 }
