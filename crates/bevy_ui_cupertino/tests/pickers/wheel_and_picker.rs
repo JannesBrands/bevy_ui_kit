@@ -970,10 +970,10 @@ fn picker_parent_sizing_defaults_fill_explicit_sizes_win() {
 fn off_axis_factor_shifts_the_paint_origin() {
     // C26: the projection origin sits at
     // `width * (0.5 - offAxisFraction)`
-    // (`list_wheel_viewport.dart:1029-1047`); a neighbour row scaled
-    // by ~0.99 about that origin needs a `UiTransform` X translation
-    // of `origin * (1 - scale_x)` — visibly larger for -0.45 (origin
-    // 190 px of a 200 px column) than for +0.45 (origin 10 px).
+    // (`list_wheel_viewport.dart:1029-1047`) and `UiTransform` scales
+    // about the row centre. A neighbour row scaled by ~0.99 moves
+    // towards the origin: right for -0.45 (90 px right of the centre
+    // of a 200 px column), left for +0.45, and not at all for 0.
     let neighbour_translation = |off_axis: f32| {
         let mut app = pickers_test_app();
         let picker = spawn_picker(
@@ -1009,12 +1009,9 @@ fn off_axis_factor_shifts_the_paint_origin() {
 
     let negative = neighbour_translation(-0.45);
     let positive = neighbour_translation(0.45);
-    assert!(negative > 1.0, "origin 190px translation {negative}");
-    assert!(
-        (0.0..0.5).contains(&positive),
-        "origin 10px translation {positive}"
-    );
-    assert!(negative > positive);
+    assert!(negative > 0.5, "origin right of the centre: {negative}");
+    assert!((negative + positive).abs() < 1.0e-3, "mirrored: {positive}");
+    assert!(neighbour_translation(0.0).abs() < 1.0e-6);
 }
 
 #[test]

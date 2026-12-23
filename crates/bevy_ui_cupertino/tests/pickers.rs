@@ -47,6 +47,8 @@ mod date_picker_sizing;
 mod date_picker_wp29;
 #[path = "pickers/date_picker_wp4.rs"]
 mod date_picker_wp4;
+#[path = "pickers/timer_label_geometry.rs"]
+mod timer_label_geometry;
 #[path = "pickers/timer_picker.rs"]
 mod timer_picker;
 #[path = "pickers/wheel_and_picker.rs"]

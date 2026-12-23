@@ -188,7 +188,7 @@ fn date_picker_spawn_distributes_measured_widths_to_end_columns() {
 }
 
 #[test]
-fn timer_picker_spawn_shares_follow_measured_unit_widths() {
+fn timer_picker_spawns_equal_column_shares() {
     let mut app = pickers_test_app();
     let picker = spawn_widget(&mut app, |commands, parent, theme| {
         CupertinoTimerPicker::new(CupertinoTimerPickerMode::Hms, 3_661)
@@ -201,14 +201,14 @@ fn timer_picker_spawn_shares_follow_measured_unit_widths() {
     assert_eq!(shares.len(), 3, "hour/minute/second wheels: {shares:?}");
     let total: f32 = shares.iter().sum();
     assert!((total - 100.0).abs() < 0.01, "shares sum to 100: {total}");
-    // "hours" is the widest unit word, so the hour column (also an
-    // end column absorbing spare width) is the widest.
-    assert!(
-        shares[0] > shares[1],
-        "hour {} > minute {}",
-        shares[0],
-        shares[1]
-    );
+    // Unlike the date picker, all timer columns are equally wide
+    // (`date_picker.dart:2751-2755`).
+    for share in &shares {
+        assert!(
+            (share - 100.0 / 3.0).abs() < 0.01,
+            "equal shares: {shares:?}"
+        );
+    }
 }
 
 // ── CUP-04: list-tile sizing overrides ────────────────────────────────────

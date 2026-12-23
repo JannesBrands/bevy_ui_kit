@@ -17,14 +17,16 @@
 //! The off-axis origin (C26) follows Flutter's
 //! `_centerOriginTransform`/`_magnifyTransform`: the projection and
 //! magnifier centre sits at `width * (0.5 - offAxisFraction)`
-//! (`list_wheel_viewport.dart:1021-1047`), so a row scaled by `s`
-//! about that origin needs the translation `origin * (1 - s)` in
-//! Bevy's left-edge-pivoted `UiTransform` space.
+//! (`list_wheel_viewport.dart:1021-1047`). `UiTransform` scales a
+//! node about its own centre, so a full-width row scaled by `s` about
+//! that origin needs the translation `(origin - width / 2) * (1 - s)`.
 
 use super::{
-    CupertinoWheelState, OVER_AND_UNDER_CENTER_OPACITY, TIMER_COLUMN_WIDTH_DP,
-    TIMER_PICKER_LABEL_PAD_DP, f32_to_i64, usize_to_f32, widest_picker_text_width,
+    CupertinoTimerColumn, CupertinoWheelState, OVER_AND_UNDER_CENTER_OPACITY,
+    TIMER_COLUMN_WIDTH_DP, TIMER_PICKER_COLUMN_PAD_DP, TIMER_PICKER_LABEL_PAD_DP,
+    estimate_picker_text_width, f32_to_i64, usize_to_f32, widest_picker_text_width,
 };
+use crate::foundations::localization::CupertinoLocalizations;
 use bevy::math::Vec2;
 
 /// Largest visible cylinder angle (`_maxVisibleRadian`,
@@ -185,48 +187,121 @@ pub(super) fn timer_number_width_px(state: &CupertinoWheelState, font_size_px: f
     }
 }
 
-/// Horizontal `left` (percent of the column width) of a timer unit
-/// label (audit P03-2): the column centre plus half the widest
-/// number plus [`TIMER_PICKER_LABEL_PAD_DP`], so the centred number
-/// never runs under its unit word. The dp inset is expressed
-/// against the column width capped at the intrinsic
-/// [`TIMER_COLUMN_WIDTH_DP`]: a stretched edge column keeps at
-/// least the intrinsic-centre offset in percent terms, while a
-/// narrower column uses its actual width so the dp inset itself is
-/// preserved. Clamped into the column (`50..=95` %) for degenerate
-/// narrow columns.
-#[must_use]
-pub(super) fn timer_unit_left_percent(number_width_px: f32, column_width_px: f32) -> f32 {
-    let number = if number_width_px.is_finite() && number_width_px > 0.0 {
-        number_width_px
-    } else {
-        0.0
-    };
-    // The 0.01 dp guard keeps the percent round-trip (dp -> % ->
-    // dp at a different column width) from landing an ulp short of
-    // the required clearance.
-    let inset = number / 2.0 + TIMER_PICKER_LABEL_PAD_DP + 0.01;
-    let reference = if column_width_px.is_finite() && column_width_px > 0.0 {
-        column_width_px.min(TIMER_COLUMN_WIDTH_DP)
+/// Minimum horizontal padding of a timer column's outer edge
+/// (`_kTimerPickerMinHorizontalPadding`, `date_picker.dart:45`).
+const TIMER_PICKER_MIN_HORIZONTAL_PAD_DP: f32 = 30.0;
+
+/// Effective column width for the timer group layout: the measured
+/// width, or the intrinsic column width before layout.
+fn timer_column_reference_width(column_width_px: f32) -> f32 {
+    if column_width_px.is_finite() && column_width_px > 0.0 {
+        column_width_px
     } else {
         TIMER_COLUMN_WIDTH_DP
-    };
-    (50.0 + 100.0 * inset / reference).clamp(50.0, 95.0)
+    }
 }
 
-/// Horizontal projection origin in pixels from the measured column
-/// width (`width * (0.5 - offAxisFraction)`,
-/// `list_wheel_viewport.dart:1034`).
-#[must_use]
-pub(super) const fn projection_origin_x(width_px: f32, off_axis_factor: f32) -> f32 {
-    width_px * (0.5 - off_axis_factor)
+/// Sanitized measured width: invalid values read as `0.0`.
+fn timer_measured_width(width_px: f32) -> f32 {
+    if width_px.is_finite() && width_px > 0.0 {
+        width_px
+    } else {
+        0.0
+    }
 }
 
-/// `UiTransform` X translation for scaling a full-width row about
-/// the projection origin: `origin * (1 - scale_x)` (see module docs).
+/// Horizontal layout of a timer column in column-local dp: the
+/// number and its unit label form one group, placed as in Flutter
+/// (`date_picker.dart:2771-2920`).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(super) struct TimerColumnLayout {
+    /// Shift of the number from the centre of the column.
+    pub number_shift_px: f32,
+    /// Left edge of the unit label in percent of the column width.
+    pub label_left_percent: f32,
+    /// Off-axis fraction of the wheel (`_calculateOffAxisFraction`,
+    /// `date_picker.dart:2732-2740`).
+    pub off_axis_factor: f32,
+}
+
+impl TimerColumnLayout {
+    /// Layout of column `position` of `column_count` equally wide
+    /// columns. In `hms` the hour group starts `30` dp from the start
+    /// edge, the minute group is centred and the second group ends
+    /// `30` dp before the end edge. With two columns the groups sit at
+    /// the outer half padding, but at least `30` dp from the edge.
+    #[must_use]
+    pub(super) fn new(
+        column_width_px: f32,
+        number_width_px: f32,
+        label_width_px: f32,
+        position: usize,
+        column_count: usize,
+    ) -> Self {
+        let width = timer_column_reference_width(column_width_px);
+        let number = timer_measured_width(number_width_px);
+        let label_offset = number + TIMER_PICKER_LABEL_PAD_DP;
+        let content = label_offset + timer_measured_width(label_width_px);
+        let outer_pad =
+            (width - content - TIMER_PICKER_COLUMN_PAD_DP).max(TIMER_PICKER_MIN_HORIZONTAL_PAD_DP);
+        let start = match (column_count, position) {
+            (3, 0) => TIMER_PICKER_MIN_HORIZONTAL_PAD_DP,
+            (3, 2) => (width - content - TIMER_PICKER_MIN_HORIZONTAL_PAD_DP).max(0.0),
+            (2, 0) => outer_pad,
+            (2, 1) => width - outer_pad - content,
+            _ => (width - content) / 2.0,
+        };
+        let centre = start + number / 2.0;
+        let total_width = width * usize_to_f32(column_count.max(1));
+        Self {
+            number_shift_px: centre - width / 2.0,
+            label_left_percent: 100.0 * (start + label_offset) / width,
+            off_axis_factor: width.mul_add(usize_to_f32(position), centre) / total_width
+                - centre / width,
+        }
+    }
+}
+
+/// Widest timer unit word of `column` in `localizations`, measured
+/// at the magnified picker size — Flutter measures the label
+/// widths with the magnified text style even though the word
+/// paints at 17 pt (`date_picker.dart:2402,2431-2439`), so the
+/// group padding keeps that slack. The hour column considers
+/// both its singular and plural words.
 #[must_use]
-pub(super) const fn origin_translation_x(width_px: f32, off_axis_factor: f32, scale_x: f32) -> f32 {
-    projection_origin_x(width_px, off_axis_factor) * (1.0 - scale_x)
+pub(super) fn timer_label_width_px(
+    localizations: &CupertinoLocalizations,
+    column: CupertinoTimerColumn,
+    font_size_px: f32,
+) -> f32 {
+    match column {
+        CupertinoTimerColumn::Hour => {
+            estimate_picker_text_width(&localizations.timer_hour_label_singular, font_size_px).max(
+                estimate_picker_text_width(&localizations.timer_hour_label_plural, font_size_px),
+            )
+        }
+        CupertinoTimerColumn::Minute => {
+            estimate_picker_text_width(&localizations.timer_minute_label, font_size_px)
+        }
+        CupertinoTimerColumn::Second => {
+            estimate_picker_text_width(&localizations.timer_second_label, font_size_px)
+        }
+    }
+}
+
+/// `UiTransform` X translation of a full-width row whose content sits
+/// `content_shift_px` from the row centre and is scaled about the
+/// projection origin (see module docs). Both positions are relative to
+/// the row centre, the pivot of `UiTransform`.
+#[must_use]
+pub(super) const fn row_translation_x(
+    width_px: f32,
+    off_axis_factor: f32,
+    scale_x: f32,
+    content_shift_px: f32,
+) -> f32 {
+    let origin = -off_axis_factor * width_px;
+    (origin - content_shift_px).mul_add(1.0 - scale_x, content_shift_px)
 }
 
 impl CupertinoWheelState {
