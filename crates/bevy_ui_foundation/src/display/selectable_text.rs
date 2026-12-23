@@ -1103,8 +1103,12 @@ fn selectable_geometry(
         Some((_, layout, block)) => (layout, block),
         None => (None, None),
     };
-    let metrics =
-        block.and_then(|block| TextLayoutMetrics::from_computed_text_block(block, state.text()));
+    let metrics = block
+        .and_then(|block| TextLayoutMetrics::from_computed_text_block(block, state.text()))
+        .map(|metrics| match layout {
+            Some(layout) => metrics.aligned_to(layout),
+            None => metrics,
+        });
     let total = state.grapheme_len();
     let selection = state.selection_range();
     let endpoint = |grapheme: usize, affinity: TextAffinity| {

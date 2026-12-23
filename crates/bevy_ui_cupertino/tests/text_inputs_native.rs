@@ -26,23 +26,26 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use bevy::app::App;
+use bevy::app::{App, PostUpdate};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
+use bevy::ecs::schedule::IntoScheduleConfigs as _;
 use bevy::ecs::system::Commands;
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{Key, KeyCode, KeyboardInput};
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::prelude::MinimalPlugins;
-use bevy::text::{EditableText, TextReadWriteMode};
+use bevy::text::{EditableText, Font, FontSource, TextFont, TextLayoutInfo, TextReadWriteMode};
 use bevy::time::TimeUpdateStrategy;
-use bevy::ui::Node;
+use bevy::ui::widget::{text_system, update_editable_text_layout};
+use bevy::ui::{ComputedNode, Node, UiGlobalTransform, Val};
 use bevy::window::Ime;
 use bevy_a11y::AccessibilityNode;
 use bevy_ui_cupertino::CupertinoFoundationsPlugin;
 use bevy_ui_cupertino::components::text_inputs::{
     CupertinoNativeTextEditingEnabled, CupertinoNativeTextInput, CupertinoSearchTextField,
-    CupertinoTextChanged, CupertinoTextField, CupertinoTextFieldState, CupertinoTextInputsPlugin,
+    CupertinoTextAlign, CupertinoTextChanged, CupertinoTextField, CupertinoTextFieldCaret,
+    CupertinoTextFieldState, CupertinoTextInputsPlugin,
 };
 use bevy_ui_cupertino::foundation::SemanticsProperties;
 use bevy_ui_cupertino::foundations::theme::CupertinoThemeData;
@@ -955,4 +958,136 @@ fn headless_fallback_edits_the_state_without_the_native_pipeline() {
         Some(field),
         "headless focus stays on the root (no redirect without the pipeline)"
     );
+}
+
+/// A focused, empty, single-line field with a real font.
+struct AlignedField {
+    app: App,
+    owner: Entity,
+    native: Entity,
+    caret: Entity,
+    /// Left edge and width of the area for the text.
+    area: (f32, f32),
+}
+
+impl AlignedField {
+    /// Bevy lays a native field out in two systems without a fixed order,
+    /// and only `update_editable_text_layout` knows the width of the field.
+    fn new(align: CupertinoTextAlign, editor_first: bool) -> Self {
+        let mut app = native_app();
+        let between = || {};
+        if editor_first {
+            app.add_systems(
+                PostUpdate,
+                between
+                    .after(update_editable_text_layout)
+                    .before(text_system),
+            );
+        } else {
+            app.add_systems(
+                PostUpdate,
+                between
+                    .after(text_system)
+                    .before(update_editable_text_layout),
+            );
+        }
+        let font = app
+            .world_mut()
+            .resource_mut::<bevy::asset::Assets<Font>>()
+            .add(Font::from_bytes(
+                include_bytes!("../../../assets/fonts/Inter-Variable.ttf").to_vec(),
+            ));
+        let owner = spawn_field(&mut app, |commands, parent, theme| {
+            CupertinoTextField::new()
+                .text_align(align)
+                .spawn(commands, parent, theme)
+        });
+        app.world_mut().get_mut::<Node>(owner).unwrap().width = Val::Px(300.0);
+        let native = focus_native(&mut app, owner);
+        app.world_mut().get_mut::<TextFont>(native).unwrap().font = FontSource::Handle(font);
+        settle(&mut app, 3);
+        let caret = app
+            .world_mut()
+            .query::<(Entity, &CupertinoTextFieldCaret)>()
+            .iter(app.world())
+            .find(|(_, caret)| caret.owner == owner)
+            .map(|(entity, _)| entity)
+            .unwrap();
+        let mut field = Self {
+            app,
+            owner,
+            native,
+            caret,
+            area: (0.0, 0.0),
+        };
+        let node = field.app.world().get::<ComputedNode>(native).unwrap();
+        let inner = node.content_box();
+        assert!(inner.width() > 200.0, "the value fills the field");
+        field.area = (
+            node.size().x.mul_add(0.5, field.left(native)) + inner.min.x,
+            inner.width(),
+        );
+        field
+    }
+
+    fn left(&self, entity: Entity) -> f32 {
+        let node = self.app.world().get::<ComputedNode>(entity).unwrap();
+        let transform = self.app.world().get::<UiGlobalTransform>(entity).unwrap();
+        node.size().x.mul_add(-0.5, transform.translation.x)
+    }
+}
+
+const ALIGNMENTS: [(CupertinoTextAlign, f32); 3] = [
+    (CupertinoTextAlign::Left, 0.0),
+    (CupertinoTextAlign::Center, 0.5),
+    (CupertinoTextAlign::Right, 1.0),
+];
+
+/// The text and the caret stay aligned with every key, whichever of the two
+/// layout systems comes last.
+#[test]
+fn aligned_single_line_fields_stay_aligned_while_typing() {
+    for (align, share) in ALIGNMENTS {
+        for editor_first in [false, true] {
+            let mut field = AlignedField::new(align, editor_first);
+            let (area_left, width) = field.area;
+            for typed in ["a", "ab", "abc"] {
+                let case = format!("{align:?}, editor first: {editor_first}, {typed}");
+                type_native_char(&mut field.app, typed.chars().last().unwrap());
+                assert_eq!(state_of(&field.app, field.owner).value, typed, "{case}");
+                let info = field
+                    .app
+                    .world()
+                    .get::<TextLayoutInfo>(field.native)
+                    .unwrap();
+                assert!(info.size.x > 1.0, "{case}: shaped");
+                let start = (width - info.size.x) * share;
+                let first = info.run_geometry[0].bounds.min.x;
+                assert!(
+                    (first - start).abs() < 1.0,
+                    "{case}: starts at {first}, not {start}"
+                );
+                let end = area_left + start + info.size.x;
+                let caret = field.left(field.caret);
+                assert!(
+                    (caret - end).abs() < 2.5,
+                    "{case}: caret at {caret}, not {end}"
+                );
+            }
+        }
+    }
+}
+
+/// The caret of an empty field is where the text will start.
+#[test]
+fn the_caret_of_an_empty_field_is_aligned() {
+    for (align, share) in ALIGNMENTS {
+        let field = AlignedField::new(align, false);
+        let start = field.area.1.mul_add(share, field.area.0);
+        let caret = field.left(field.caret);
+        assert!(
+            (caret - start).abs() < 4.0,
+            "{align:?}: caret at {caret}, not {start}"
+        );
+    }
 }

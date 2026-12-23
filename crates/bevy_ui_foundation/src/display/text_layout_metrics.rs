@@ -34,10 +34,11 @@
 //! core's paragraph moves when [`TextLayoutMetrics::from_computed_text_block`]
 //! returns `None` (unshaped or stale blocks).
 
+use super::text_align::left_edge;
 use crate::numeric::{f32_to_usize, usize_to_f32};
 use crate::text::grapheme_count;
 use crate::text_edit_selection::TextAffinity;
-use bevy::text::ComputedTextBlock;
+use bevy::text::{ComputedTextBlock, TextLayoutInfo};
 use unicode_segmentation::UnicodeSegmentation;
 
 /// One shaped cluster inside a [`TextLayoutLine`], in visual order.
@@ -265,6 +266,34 @@ impl TextLayoutMetrics {
         let mut snapshot = Self::new(lines);
         snapshot.grapheme_len = grapheme_count(text);
         Some(snapshot)
+    }
+
+    /// Moves the lines to where `layout` paints them.
+    ///
+    /// The shaped lines of text with `LineBreak::NoWrap` always start at the
+    /// left edge, while [`crate::display::align_unwrapped_text_system`] aligns the
+    /// painted glyphs within the node. `layout` has to belong to the same
+    /// text entity as the block of this snapshot.
+    #[must_use]
+    pub fn aligned_to(mut self, layout: &TextLayoutInfo) -> Self {
+        let shaped = self
+            .lines
+            .iter()
+            .filter_map(|line| line.clusters.first().map(|cluster| cluster.x))
+            .reduce(f32::min);
+        let delta = left_edge(layout)
+            .zip(shaped)
+            .map_or(0.0, |(painted, shaped)| painted - shaped);
+        // Rounding differences are not an alignment.
+        if delta.abs() >= 0.01 {
+            for line in &mut self.lines {
+                line.left += delta;
+                for cluster in &mut line.clusters {
+                    cluster.x += delta;
+                }
+            }
+        }
+        self
     }
 
     /// The snapshot's visual lines in order.
@@ -805,9 +834,12 @@ fn minimal_caret_scroll_offset(
 #[cfg(test)]
 mod tests {
     use super::{
-        TextLayoutCluster, TextLayoutLine, TextLayoutMetrics, minimal_caret_scroll_offset_x,
+        TextLayoutCluster, TextLayoutInfo, TextLayoutLine, TextLayoutMetrics,
+        minimal_caret_scroll_offset_x,
     };
     use crate::text_edit_selection::TextAffinity;
+    use bevy::math::Rect;
+    use bevy::text::RunGeometry;
 
     /// One cluster per grapheme, `advance` wide, starting at `x`.
     fn cluster(grapheme: usize, x: f32, advance: f32, is_space: bool) -> TextLayoutCluster {
@@ -867,6 +899,34 @@ mod tests {
             ltr_line(4, "bbb ", 0.0, 20.0, 10.0, false),
             ltr_line(8, "ccc", 0.0, 40.0, 10.0, false),
         ])
+    }
+
+    #[test]
+    fn aligned_metrics_follow_the_painted_runs() {
+        let painted_at = |x: f32| TextLayoutInfo {
+            run_geometry: vec![RunGeometry {
+                section_index: 0,
+                bounds: Rect::new(x, 0.0, x + 30.0, 20.0),
+                strikethrough_y: 0.0,
+                strikethrough_thickness: 0.0,
+                underline_y: 0.0,
+                underline_thickness: 0.0,
+            }],
+            ..TextLayoutInfo::default()
+        };
+        let line = || TextLayoutMetrics::new(vec![ltr_line(0, "aaa", 0.0, 0.0, 10.0, false)]);
+        let caret = |metrics: &TextLayoutMetrics| {
+            metrics
+                .caret_position(3, TextAffinity::Downstream)
+                .map(|position| position.x)
+        };
+
+        let moved = line().aligned_to(&painted_at(135.0));
+        assert_eq!(caret(&moved), Some(165.0));
+        assert_eq!(moved.selection_rects(0, 3)[0].x, 135.0);
+        assert_eq!(moved.width(), 30.0, "the text is as wide as before");
+        assert_eq!(line().aligned_to(&painted_at(0.0)), line());
+        assert_eq!(line().aligned_to(&TextLayoutInfo::default()), line());
     }
 
     #[test]
