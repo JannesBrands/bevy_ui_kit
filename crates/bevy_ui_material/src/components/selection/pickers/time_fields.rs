@@ -27,6 +27,7 @@ use bevy::ecs::system::Commands;
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::{Color, TextColor};
+use bevy::text::{Justify, TextLayout};
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderColor, BorderRadius, FlexDirection, InteractionDisabled,
     JustifyContent, Node, UiRect, Val,
@@ -119,6 +120,20 @@ pub(super) fn spawn_time_field(
             .unwrap_or(SemanticToken::OnSurface),
         TypeScaleToken::DisplaySmall,
     );
+    // An `EditableText` with no `visible_width` has no intrinsic width:
+    // an `Auto`-width node measures 0 and Bevy syncs the editor viewport
+    // to that empty content box, scrolling the shaped glyphs out of the
+    // clip. Size the value to the fixed tile instead, like the
+    // text-field value node. No `NoWrap` here: Bevy's layout of the
+    // plain `Text` on this entity would then ignore the centring.
+    commands.entity(text).insert((
+        Node {
+            width: Val::Percent(100.0),
+            flex_shrink: 0.0,
+            ..Node::default()
+        },
+        TextLayout::justify(Justify::Center),
+    ));
     if disabled {
         // `time_picker.dart` dims the input digits to 38 % `onSurface`.
         commands
