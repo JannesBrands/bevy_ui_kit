@@ -136,8 +136,9 @@ pub const BANNER_TRANSITION_DURATION_SECS: f32 = 0.25;
 /// end state; this component instead interpolates the mounted exit as
 /// `translateY = -exit × height` (`exit` is the fraction of the exit already
 /// run, i.e. `height × (1.0 - progress)`), so the exit remains visible while
-/// the banner is mounted. The banner stays mounted until the exit completes
-/// ([`Self::is_mounted`]).
+/// the banner is mounted.
+///
+/// The banner stays mounted until the exit completes ([`Self::is_mounted`]).
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Md3BannerTransition {
     /// Entrance progress in `0.0..=1.0` (raw controller value).
@@ -331,10 +332,11 @@ pub fn advance_banner_transitions_system(
 /// `Overflow::clip()` and an animated explicit height
 /// (`measured_height_dp × height_factor`, auto once fully shown), while
 /// the [`Md3BannerClipContent`] wrapper inside keeps its natural height
-/// (`flex_shrink: 0`) and is clipped by the surface. The natural height is
-/// learned from the wrapper's layout ([`ComputedNode`]) and kept on the
-/// transition for the slide-out. The exit additionally translates the
-/// surface upward; the Y scale stays at `1.0` (no squash).
+/// (`flex_shrink: 0`) and is clipped by the surface.
+///
+/// The natural height is learned from the wrapper's layout ([`ComputedNode`])
+/// and kept on the transition for the slide-out. The exit additionally
+/// translates the surface upward; the Y scale stays at `1.0` (no squash).
 pub fn sync_banner_transition_nodes_system(
     mut banners: Query<(
         &mut Md3BannerTransition,
@@ -532,9 +534,11 @@ impl Md3Banner {
     /// Flutter resolves the elevation as `widget.elevation ??
     /// bannerTheme.elevation ?? 0.0` (`material/banner.dart:375`), so a
     /// default banner paints the closing divider instead of a shadow and
-    /// carries no bottom margin. The generated M3 defaults class declares
-    /// `elevation: 1.0` (`banner.dart:500-502`), but `build` never reads
-    /// `defaults.elevation` — only its background, divider, and text style.
+    /// carries no bottom margin.
+    ///
+    /// The generated M3 defaults class declares `elevation: 1.0`
+    /// (`banner.dart:500-502`), but `build` never reads `defaults.elevation`
+    /// — only its background, divider, and text style.
     #[must_use]
     pub fn new(message: impl Into<String>) -> Self {
         Self {
@@ -890,8 +894,9 @@ impl Default for Md3Banner {
 /// Flutter lays the actions out in an `OverflowBar(spacing: 8,
 /// overflowAlignment: end)` (`material/banner.dart:366-370`, the widget's
 /// `overflowAlignment` itself defaults to `end` at `:120`) inside the
-/// `52 dp` minimum-height, `8 dp` horizontal-padding wrapper. The
-/// foundation [`OverflowBarNode`] flips the bar to an end-aligned column
+/// `52 dp` minimum-height, `8 dp` horizontal-padding wrapper.
+///
+/// The foundation [`OverflowBarNode`] flips the bar to an end-aligned column
 /// when the actions no longer fit, like `dialog_actions.rs`.
 const fn banner_overflow_bar(theme: &Md3Theme) -> OverflowBarNode {
     let text_direction = match theme.direction {

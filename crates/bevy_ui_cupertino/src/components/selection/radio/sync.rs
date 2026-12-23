@@ -22,32 +22,37 @@ use bevy::ui::{Checked, InteractionDisabled};
 use bevy::ui_widgets::RadioButton as UiRadioButton;
 use bevy_ui_foundation::{ControlledSync, SemanticsProperties, reconcile};
 
-/// Reconciles group state, member `selected` flags, and Bevy's `Checked`
-/// presence for every radio group.
+/// Reconciles group state, member `selected` flags, and Bevy's `Checked` presence for every
+/// radio group.
 ///
-/// The `ControlledSync<Option<u32>>` marker holds the last agreed
-/// selection: whichever side moved away from it is the change source and
-/// is copied to the others, applied exactly once. The member side is
-/// first projected onto the group value (group write wins over a member
-/// write, mirroring the previous three-way precedence), then
-/// [`reconcile`] decides the Bevy↔group consensus with native priority.
-/// This covers the paths the observers
-/// cannot see — a host writing a member via `set_selected` (or a direct
-/// `selected` field write) moves the group and deselects the siblings, a
-/// `CupertinoRadioGroupState::select_value` write moves the members, and a
-/// host inserting/removing `Checked` directly moves both (repainted and
-/// emitted, like any other Bevy-originated change). If both sides moved in
-/// the same frame to disagreeing values, `Checked` wins (it is the widget
-/// truth when the plugin is active). Members first seen on this pass join
-/// at the group selection silently; a builder-`selected` member adopts an
-/// empty group. Disabled groups are frozen in both directions (the marker
-/// stays stale, so pending divergence applies once re-enabled, Bevy side
-/// first). Also syncs the runtime focus surface: the single
-/// `TabIndex(0)` tab stop rides the winner member — the selected
-/// enabled member, else the first enabled one (Flutter's
-/// `_SkipUnselectedRadioPolicy`, `radio_group.dart:349-391`) — while
-/// the owner carries none and every other enabled member keeps the
-/// roving `TabIndex(-1)` + halo (present iff the member is enabled).
+/// The `ControlledSync<Option<u32>>` marker holds the last agreed selection: whichever side
+/// moved away from it is the change source and is copied to the others, applied exactly once.
+///
+/// The member side is first projected onto the group value (group write wins over a member
+/// write, mirroring the previous three-way precedence), then [`reconcile`] decides the
+/// Bevy↔group consensus with native priority.
+///
+/// This covers the paths the observers cannot see. A host writing a member via `set_selected`
+/// (or a direct `selected` field write) moves the group and deselects the siblings; a
+/// `CupertinoRadioGroupState::select_value` write moves the members; and a host
+/// inserting/removing `Checked` directly moves both (repainted and emitted, like any other
+/// Bevy-originated change).
+///
+/// If both sides moved in the same frame to disagreeing values, `Checked` wins (it is the
+/// widget truth when the plugin is active).
+///
+/// Members first seen on this pass join at the group selection silently; a builder-`selected`
+/// member adopts an empty group.
+///
+/// Disabled groups are frozen in both directions (the marker stays stale, so pending
+/// divergence applies once re-enabled, Bevy side first).
+///
+/// Also syncs the runtime focus surface: the single `TabIndex(0)` tab stop rides the winner
+/// member (the selected enabled member, else the first enabled one; Flutter's
+/// `_SkipUnselectedRadioPolicy`, `radio_group.dart:349-391`).
+///
+/// The owner carries none, and every other enabled member keeps the roving `TabIndex(-1)` +
+/// halo (present iff the member is enabled).
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive three-way group reconciliation (checked/group/member precedence)"

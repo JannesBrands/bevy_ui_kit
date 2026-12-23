@@ -4,7 +4,8 @@ use bevy::color::Color;
 
 use crate::core::MAX_ANCESTOR_WALK;
 
-/// Default height in logical pixels used by [`super::virtual_list::VirtualListState::new`] for invalid item extents.
+/// Default height in logical pixels used by
+/// [`super::virtual_list::VirtualListState::new`] for invalid item extents.
 pub(super) const DEFAULT_VIRTUAL_ITEM_EXTENT_PX: f32 = 48.0;
 
 /// Default number of items materialized beyond each viewport edge.
@@ -33,14 +34,17 @@ pub(super) const SCROLLABLE_RANGE_EPSILON_PX: f32 = 0.5;
 /// counts the view as having scrolled since the last frame.
 pub(super) const SCROLL_ACTIVITY_EPSILON_PX: f32 = 0.05;
 
-/// Scroll distance in logical pixels applied per [`bevy::input::mouse::MouseScrollUnit::Line`] wheel step.
+/// Scroll distance in logical pixels applied per
+/// [`bevy::input::mouse::MouseScrollUnit::Line`] wheel step.
 ///
 /// Flutter's Linux embedder converts every discrete wheel step by
 /// `kScrollOffsetMultiplier = 53` physical pixels per click before the
 /// framework ever sees it (`shell/platform/linux/fl_scrolling_manager.cc` in
 /// the Flutter engine, taken from Chromium's `kWheelScrollAmount`); the
 /// framework then applies that pixel delta 1:1 (`ScrollPosition.pointerScroll`,
-/// `widgets/scroll_position_with_single_context.dart:210-231`). Staged parity
+/// `widgets/scroll_position_with_single_context.dart:210-231`).
+///
+/// Staged parity
 /// captures on this stack measure the same `53 px` per notch on both backends
 /// (`159 px` for three notches). The previous `90 px` over-scrolled every
 /// line-reported notch by `90 / 53 ≈ 1.70x`.
@@ -52,7 +56,9 @@ pub(super) const WHEEL_LINE_HEIGHT_PX: f32 = 53.0;
 ///
 /// Winit instead reports a Wayland axis value directly as a pixel delta of
 /// `wl * scale_factor`, so converting winit's event back to Flutter's logical delta is
-/// `raw * (53.0 / 10.0) / scale_factor`. Skipping the `53.0 / 10.0` factor (the previous
+/// `raw * (53.0 / 10.0) / scale_factor`.
+///
+/// Skipping the `53.0 / 10.0` factor (the previous
 /// plain `1.0` pixel handling) made every phased trackpad pan run `5.3x` slow at unit
 /// scale: slow and medium swipes fell under the drag fling gates and stopped dead, and
 /// even fast swipes barely coasted.
@@ -65,6 +71,7 @@ pub(super) const WAYLAND_AXIS_DIVISOR: f32 = 10.0;
 ///
 /// Flutter's `kTouchSlop` (`gestures/constants.dart`); it is also
 /// `ScrollPhysics.minFlingDistance`'s default (`widgets/scroll_physics.dart:480`).
+///
 /// Mouse drags resolve against the 1 px precise slop instead — the drag
 /// observers capture the resolved kind-aware value (via
 /// [`crate::input::compute_slops`]) on the tracker at drag start and pass it
@@ -101,7 +108,9 @@ pub(super) const MOMENTUM_RETAIN_VELOCITY_FACTOR: f32 = 0.5;
 
 /// Bouncing drag-start distance-motion threshold in logical pixels
 /// (`BouncingScrollPhysics.dragStartDistanceMotionThreshold`,
-/// `widgets/scroll_physics.dart:929`). After a stillness of more than
+/// `widgets/scroll_physics.dart:929`).
+///
+/// After a stillness of more than
 /// [`DRAG_MOTION_STOPPED_SECS`] the pointer must travel past this
 /// distance before motion restarts, and the breaking delta eases in at
 /// `threshold / 3` (see `ScrollDragController._adjustForScrollStartThreshold`,
@@ -148,7 +157,9 @@ pub(super) const SCROLL_MAX_VELOCITY_PX_PER_SEC: f32 = 8_000.0;
 /// This is the *drag-recognizer* gate (`VerticalDragGestureRecognizer
 /// .isFlingGesture`, `gestures/monodrag.dart:943-947`): a drag release slower
 /// than the physics' minimum fling velocity (50 px/s clamped, 100 px/s
-/// bouncing) ends with zero velocity instead of a coast. It is *not* the
+/// bouncing) ends with zero velocity instead of a coast.
+///
+/// It is *not* the
 /// ballistic-simulation gate — once a velocity exists (programmatic seeds,
 /// `goBallistic`), Flutter's simulations run down to their tolerance
 /// velocity of `20 px/s` at DPR 1.0 (`Tolerance::for_dpr(1.0).velocity`,
@@ -178,7 +189,9 @@ pub(super) const SCROLL_MOMENTUM_MAX_DT_SECS: f32 = 0.1;
 ///
 /// A frame longer than [`SCROLL_MOMENTUM_MAX_DT_SECS`] used to discard the
 /// excess time outright, so the position fell behind the wall clock on
-/// slow frames. The advance loops now substep in
+/// slow frames.
+///
+/// The advance loops now substep in
 /// `<= SCROLL_MOMENTUM_MAX_DT_SECS` increments up to this total cap
 /// (`0.5 s`): a debugger pause still cannot teleport the view, but a
 /// `0.35 s` frame integrates almost all of its time (four substeps)
@@ -229,8 +242,9 @@ pub(super) const SCROLLBAR_TIME_TO_FADE_SECS: f32 = 0.600;
 
 /// Track color of the built-in scrollbar overlay: fully transparent, the
 /// `ScrollbarPainter` default (`widgets/scrollbar.dart:98`), so a visible
-/// track paints nothing until a theme configures a real track color. (The
-/// `RawScrollbar` widget resolves a null track color to `0x08000000` only
+/// track paints nothing until a theme configures a real track color.
+///
+/// (The `RawScrollbar` widget resolves a null track color to `0x08000000` only
 /// while the track is shown, `widgets/scrollbar.dart:1641-1643`; Bevy's
 /// painting already gates the track alpha on `trackVisibility`, and the
 /// Material layer passes its scheme track color explicitly.)
@@ -255,6 +269,7 @@ pub const RAW_SCROLLBAR_THICKNESS_DP: f32 = 6.0;
 ///
 /// `_kMinThumbExtent = 18.0` (`widgets/scrollbar.dart:41`, the
 /// `RawScrollbar.minThumbLength` / `ScrollbarPainter.minLength` default).
+///
 /// Since found-scroll-sliver WP-9/S-19 this is the built-in overlay's
 /// default (`ScrollbarSpec::new` / `ScrollbarVisibility::new_raw`); the
 /// Material `48 dp` is opt-in via
@@ -269,7 +284,8 @@ pub const RAW_SCROLLBAR_MIN_THUMB_DP: f32 = 18.0;
 /// [`super::scrollbar::ScrollbarVisibility::new`].
 pub const MATERIAL_SCROLLBAR_MIN_THUMB_DP: f32 = 48.0;
 
-/// Minimum thumb length in logical pixels handed to the native [`bevy::ui_widgets::Scrollbar`] widget.
+/// Minimum thumb length in logical pixels handed to the native
+/// [`bevy::ui_widgets::Scrollbar`] widget.
 ///
 /// Material [`bevy::ui_widgets::Scrollbar`] uses `_kScrollbarMinLength = 48.0`
 /// (`material/scrollbar.dart:15`).
@@ -280,14 +296,19 @@ pub(super) const SCROLLBAR_MIN_THUMB_LENGTH_PX: f32 = MATERIAL_SCROLLBAR_MIN_THU
 /// Bevy's `ui_stack_system` walks each UI tree pre-order, sorting every
 /// level's children by their local `ZIndex` (stable for ties), so each
 /// subtree occupies one contiguous range of the resulting
-/// `ComputedStackIndex` values. This value therefore only reorders the
+/// `ComputedStackIndex` values.
+///
+/// This value therefore only reorders the
 /// track among the scroll view's own children: the track (and its thumb)
 /// paints after *all* of this view's content, regardless of descendants'
 /// local indices, while the scroll view subtree's position among its own
-/// siblings is untouched. Unlike [`GlobalZIndex`](bevy::ui::GlobalZIndex)
+/// siblings is untouched.
+///
+/// Unlike [`GlobalZIndex`](bevy::ui::GlobalZIndex)
 /// it cannot lift the bar above unrelated app bars, headers, or dialogs,
-/// and it cannot escape an ancestor scroll view's clipping rect. Hosts
-/// that need sticky chrome above a scroll view give that chrome a higher
+/// and it cannot escape an ancestor scroll view's clipping rect.
+///
+/// Hosts that need sticky chrome above a scroll view give that chrome a higher
 /// local `ZIndex` than the scroll view root at their common ancestor.
 pub(super) const SCROLLBAR_TRACK_Z_INDEX: i32 = 1_000;
 

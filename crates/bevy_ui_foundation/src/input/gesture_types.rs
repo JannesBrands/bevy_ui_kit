@@ -62,11 +62,12 @@ pub const K_PRECISE_POINTER_SCALE_SLOP: f32 = K_PRECISE_POINTER_HIT_SLOP;
 /// Flutter resolves recognizer slops per device kind
 /// (`gestures/events.dart:2550-2589`, `computeHitSlop`/`computePanSlop`/
 /// `computeScaleSlop`): mice are *precise* pointers with 1 px hit / 2 px pan /
-/// 1 px scale slops, while touch, stylus, trackpad and unknown kinds share
-/// the touch-slop family. Bevy only distinguishes the mouse (`Mouse`), touch
-/// (`Touch`) and custom pointers, so [`PointerId::Custom`] maps to
-/// [`Self::Unknown`], which resolves like touch — exactly Flutter's treatment
-/// of its own `unknown` kind.
+/// 1 px scale slops, while touch, stylus, trackpad and unknown kinds share the
+/// touch-slop family.
+///
+/// Bevy only distinguishes the mouse (`Mouse`), touch (`Touch`) and custom
+/// pointers, so [`PointerId::Custom`] maps to [`Self::Unknown`], which resolves
+/// like touch — exactly Flutter's treatment of its own `unknown` kind.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum GesturePointerKind {
@@ -118,11 +119,12 @@ pub struct GestureSlops {
 ///
 /// Mouse pointers always resolve to the precise constants
 /// ([`K_PRECISE_POINTER_HIT_SLOP`], [`K_PRECISE_POINTER_PAN_SLOP`],
-/// [`K_PRECISE_POINTER_SCALE_SLOP`]). Touch and unknown pointers resolve hit
-/// from [`GestureConfig::touch_slop_dp`], pan from
-/// [`GestureConfig::pan_slop_dp`] and scale from the touch slop (Flutter's
-/// fixed [`K_SCALE_SLOP`] equals the default touch slop). Non-finite or
-/// negative config values fall back to the Flutter defaults, so a hand-edited
+/// [`K_PRECISE_POINTER_SCALE_SLOP`]).
+///
+/// Touch and unknown pointers resolve hit from [`GestureConfig::touch_slop_dp`],
+/// pan from [`GestureConfig::pan_slop_dp`] and scale from the touch slop
+/// (Flutter's fixed [`K_SCALE_SLOP`] equals the default touch slop). Non-finite
+/// or negative config values fall back to the Flutter defaults, so a hand-edited
 /// [`GestureConfig`] can never wedge acceptance at `NaN`.
 #[must_use]
 pub fn compute_slops(kind: GesturePointerKind, config: &GestureConfig) -> GestureSlops {
@@ -228,8 +230,8 @@ pub type TapHandler = dyn Fn(Entity) + Send + Sync;
 /// Type-erased hover callback invoked with the entity and pointer position.
 pub type HoverHandler = dyn Fn(Entity, Vec2) + Send + Sync;
 
-/// Emitted on a [`crate::input::GestureDetector`] or [`crate::input::InkWell`] entity when it is activated
-/// by a pointer click or by the Enter / Space keys.
+/// Emitted on a [`crate::input::GestureDetector`] or [`crate::input::InkWell`] entity when it is
+/// activated by a pointer click or by the Enter / Space keys.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct GestureActivated {
     /// The interactive surface that was activated.
@@ -238,14 +240,15 @@ pub struct GestureActivated {
 
 /// Emitted on a gesture surface when a primary pointer button goes down.
 ///
-/// The emission is deferred like Flutter's tap recognizer
-/// (`gestures/tap.dart`, deadline `kPressTimeout` = 100 ms): it flushes when
-/// the press wins the arena-lite (a click/activation/release within slop, or
-/// the long-press start) or when [`K_PRESS_TIMEOUT_MS`] elapses in
-/// [`crate::input::update_gesture_state_system`], whichever comes first. A press cancelled
-/// before the flush never emits this event (and no tap-cancel follows it).
-/// The `pressed` visuals in [`crate::input::GestureState`] / `InkWellInteraction` still
-/// react immediately at press time.
+/// The emission is deferred like Flutter's tap recognizer (`gestures/tap.dart`,
+/// deadline `kPressTimeout` = 100 ms). It flushes when the press wins the
+/// arena-lite (a click/activation/release within slop, or the long-press start),
+/// or when [`K_PRESS_TIMEOUT_MS`] elapses in
+/// [`crate::input::update_gesture_state_system`], whichever comes first.
+///
+/// A press cancelled before the flush never emits this event (and no tap-cancel
+/// follows it). The `pressed` visuals in [`crate::input::GestureState`] /
+/// `InkWellInteraction` still react immediately at press time.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq)]
 pub struct GestureTapDown {
     /// The interactive surface that received the press.
@@ -265,22 +268,26 @@ pub struct GestureTapUp {
 
 /// Emitted on a gesture surface when the pending tap is cancelled.
 ///
-/// This fires when Bevy reports a [`bevy::picking::events::PointerCancel`], and when a held press
-/// travels farther than the touch slop ([`GestureConfig::touch_slop_dp`],
-/// Flutter's `kTouchSlop` = 18 dp, `gestures/constants.dart:65`): Flutter's
-/// `PrimaryPointerGestureRecognizer` rejects the tap recognizer once the
-/// contact drifts past `preAcceptSlopTolerance`
+/// This fires when Bevy reports a [`bevy::picking::events::PointerCancel`], and
+/// when a held press travels farther than the touch slop
+/// ([`GestureConfig::touch_slop_dp`], Flutter's `kTouchSlop` = 18 dp,
+/// `gestures/constants.dart:65`).
+///
+/// Flutter's `PrimaryPointerGestureRecognizer` rejects the tap recognizer once
+/// the contact drifts past `preAcceptSlopTolerance`
 /// (`gestures/recognizer.dart:644-652,724-727`), which surfaces as
 /// `GestureDetector.onTapCancel`. The same excess travel also rejects the
-/// long-press recognizer, so a press that moves past the slop before the
-/// long-press deadline emits this event (once per press) and never emits
-/// [`GestureLongPressed`] for that press. Excess travel *after* a long
-/// press fired still marks the press cancelled (suppressing tap-up and
-/// activation on release) without emitting this event a second time.
+/// long-press recognizer:
+///
+/// * A press that moves past the slop before the long-press deadline emits this
+///   event (once per press) and never emits [`GestureLongPressed`] for it.
+/// * Excess travel *after* a long press fired still marks the press cancelled
+///   (suppressing tap-up and activation on release) without emitting this event
+///   a second time.
 ///
 /// Like Flutter's `handleTapCancel` (gated on a sent tap-down,
-/// `gestures/tap.dart`), this event only fires when the deferred tap-down
-/// was already flushed; cancelling a still-pending down is silent.
+/// `gestures/tap.dart`), this event only fires when the deferred tap-down was
+/// already flushed; cancelling a still-pending down is silent.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct GestureTapCancelled {
     /// The interactive surface whose gesture was cancelled.
@@ -289,12 +296,13 @@ pub struct GestureTapCancelled {
 
 /// Emitted on a gesture surface when a second consecutive primary click lands.
 ///
-/// When an `on_double_tap` callback is registered, the first tap is held
-/// pending ([`K_DOUBLE_TAP_TIMEOUT_MS`]) instead of activating: a qualifying
-/// second tap (within [`K_DOUBLE_TAP_SLOP`] of the first press, at least
+/// When an `on_double_tap` callback is registered, the first tap is held pending
+/// ([`K_DOUBLE_TAP_TIMEOUT_MS`]) instead of activating. A qualifying second tap
+/// (within [`K_DOUBLE_TAP_SLOP`] of the first press, at least
 /// [`K_DOUBLE_TAP_MIN_TIME_MS`] after it, each press within the touch slop)
-/// confirms the double tap and suppresses both single activations, while a
-/// timeout — or a second press that does not qualify — flushes the first tap
+/// confirms the double tap and suppresses both single activations.
+///
+/// A timeout — or a second press that does not qualify — flushes the first tap
 /// as a single [`GestureActivated`]. Without a registered `on_double_tap`
 /// callback taps activate immediately and Bevy's click counter
 /// (`PointerClick::count`) alone drives this event.
@@ -530,8 +538,10 @@ pub struct GestureDragEnded {
 ///
 /// Pointer cancel, release before the slop, or arena loss all cancel a
 /// `possible` recognizer (`gestures/monodrag.dart:759-764`:
-/// `didStopTrackingLastPointer` fires `_checkCancel`). An *accepted*
-/// drag never emits this; its terminal event is [`GestureDragEnded`].
+/// `didStopTrackingLastPointer` fires `_checkCancel`).
+///
+/// An *accepted* drag never emits this; its terminal event is
+/// [`GestureDragEnded`].
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct GestureDragCancelled {
     /// The interactive surface whose drag was cancelled.
@@ -945,7 +955,9 @@ pub struct GestureTertiaryTapCancelled {
 /// The variant maps onto Bevy's [`Pickable`] on the surface root:
 ///
 /// * `DeferToChild` (Flutter's `GestureDetector` default) makes the root itself
-///   [`Pickable::IGNORE`]; pointer events from pickable children bubble up to it.
+///   [`Pickable::IGNORE`]; pointer events from pickable children bubble up to
+///   it.
+///
 ///   Exception: a root whose own style paints a background hit-tests over its
 ///   whole bounds instead (see `pickable_for_surface_root`), matching Flutter's
 ///   coloured `Container` / `DecoratedBox` child, whose decoration makes the
@@ -1012,37 +1024,44 @@ impl HitTestBehavior {
 /// resolution continues with the next region behind this one, exactly like
 /// Flutter's `MouseCursorManager` (`services/mouse_cursor.dart:61-84`), which
 /// activates the first non-deferred candidate in hit-test order and otherwise
-/// falls back to the basic arrow. [`crate::input::sync_mouse_region_cursor_system`] performs
-/// that resolution for hovered regions and writes the winning
-/// [`SystemCursorIcon`] onto every [`bevy::window::Window`] entity as a
-/// [`bevy::window::CursorIcon::System`], restoring the platform default when the hover that
-/// produced a cursor ends. Hosts with their own cursor logic (for example the
-/// Material backend's button / text-field / scrollbar cursors) still own every
-/// hover that no [`crate::input::MouseRegion`] cursor claims.
+/// falls back to the basic arrow.
+///
+/// [`crate::input::sync_mouse_region_cursor_system`] performs that resolution
+/// for hovered regions and writes the winning [`SystemCursorIcon`] onto every
+/// [`bevy::window::Window`] entity as a [`bevy::window::CursorIcon::System`],
+/// restoring the platform default when the hover that produced a cursor ends.
+///
+/// Hosts with their own cursor logic (for example the Material backend's
+/// button / text-field / scrollbar cursors) still own every hover that no
+/// [`crate::input::MouseRegion`] cursor claims.
 ///
 /// Flutter's `SystemMouseCursors` kinds map onto `SystemCursorIcon` (which is
 /// itself a copy of the winit/CSS cursor enum) by identity of meaning:
-/// `basic` → [`SystemCursorIcon::Default`], `click` →
-/// [`SystemCursorIcon::Pointer`] (the pointing hand, `services/mouse_cursor.dart:437-449`),
-/// `text` → [`SystemCursorIcon::Text`] (I-beam, `:538-550`), `precise` →
-/// [`SystemCursorIcon::Crosshair`], `move`/`allScroll` →
-/// [`SystemCursorIcon::Move`]/[`SystemCursorIcon::AllScroll`], `grab` /
-/// `grabbing` → [`SystemCursorIcon::Grab`]/[`SystemCursorIcon::Grabbing`],
-/// `wait` / `progress` → [`SystemCursorIcon::Wait`] /
-/// [`SystemCursorIcon::Progress`], `forbidden` / `noDrop` →
-/// [`SystemCursorIcon::NotAllowed`]/[`SystemCursorIcon::NoDrop`], `help` /
-/// `contextMenu` → [`SystemCursorIcon::Help`] /
-/// [`SystemCursorIcon::ContextMenu`], `cell` / `verticalText` / `alias` /
-/// `copy` / `zoomIn` / `zoomOut` → the same-named variants, and the
-/// `resize*` kinds → the directional variants (`resizeLeftRight` →
-/// [`SystemCursorIcon::EwResize`], `resizeUpDown` →
-/// [`SystemCursorIcon::NsResize`], `resizeUpLeftDownRight` →
-/// [`SystemCursorIcon::NwseResize`], `resizeUpRightDownLeft` →
-/// [`SystemCursorIcon::NeswResize`], single-edge/corner kinds → the matching
-/// `N/E/S/W/Ne/Nw/Se/SwResize`, `resizeColumn`/`resizeRow` →
-/// [`SystemCursorIcon::ColResize`]/[`SystemCursorIcon::RowResize`]). Flutter's
-/// `none`, `disappearing`, and `MouseCursor.uncontrolled` have no winit
-/// equivalent in bevy 0.20.1 and cannot be expressed through this type.
+///
+/// * `basic` → [`SystemCursorIcon::Default`].
+/// * `click` → [`SystemCursorIcon::Pointer`] (the pointing hand,
+///   `services/mouse_cursor.dart:437-449`); `text` → [`SystemCursorIcon::Text`]
+///   (I-beam, `:538-550`); `precise` → [`SystemCursorIcon::Crosshair`].
+/// * `move` / `allScroll` → [`SystemCursorIcon::Move`] /
+///   [`SystemCursorIcon::AllScroll`]; `grab` / `grabbing` →
+///   [`SystemCursorIcon::Grab`] / [`SystemCursorIcon::Grabbing`].
+/// * `wait` / `progress` → [`SystemCursorIcon::Wait`] /
+///   [`SystemCursorIcon::Progress`]; `forbidden` / `noDrop` →
+///   [`SystemCursorIcon::NotAllowed`] / [`SystemCursorIcon::NoDrop`].
+/// * `help` / `contextMenu` → [`SystemCursorIcon::Help`] /
+///   [`SystemCursorIcon::ContextMenu`]; `cell` / `verticalText` / `alias` /
+///   `copy` / `zoomIn` / `zoomOut` → the same-named variants.
+/// * `resize*` kinds → the directional variants: `resizeLeftRight` →
+///   [`SystemCursorIcon::EwResize`], `resizeUpDown` →
+///   [`SystemCursorIcon::NsResize`], `resizeUpLeftDownRight` →
+///   [`SystemCursorIcon::NwseResize`], `resizeUpRightDownLeft` →
+///   [`SystemCursorIcon::NeswResize`].
+/// * Single-edge/corner kinds → the matching `N/E/S/W/Ne/Nw/Se/SwResize`;
+///   `resizeColumn` / `resizeRow` → [`SystemCursorIcon::ColResize`] /
+///   [`SystemCursorIcon::RowResize`].
+///
+/// Flutter's `none`, `disappearing`, and `MouseCursor.uncontrolled` have no
+/// winit equivalent in bevy 0.20.1 and cannot be expressed through this type.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum MouseCursor {
@@ -1083,14 +1102,14 @@ impl MouseCursor {
 /// pointer backend using `PickingSettings::multi_click_interval`; use
 /// [`Self::multi_click_interval`] to configure Flutter's 300 ms.
 ///
-/// Sealed for construction: the private `_sealed` field means an
-/// exhaustive struct literal cannot be written outside this module,
-/// so callers start from [`Self::default`] and adjust fields through
-/// the `set_*` setters (or direct pub-field writes on an existing
-/// instance). The fields themselves stay pub — downstream readers
-/// (scroll slop resolution, the long-press timer) access them
-/// directly, and a future threshold can be added to the defaults
-/// without breaking those readers.
+/// Sealed for construction: the private `_sealed` field means an exhaustive
+/// struct literal cannot be written outside this module, so callers start from
+/// [`Self::default`] and adjust fields through the `set_*` setters (or direct
+/// pub-field writes on an existing instance).
+///
+/// The fields themselves stay pub: downstream readers (scroll slop resolution,
+/// the long-press timer) access them directly, and a future threshold can be
+/// added to the defaults without breaking those readers.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
 #[allow(
     clippy::manual_non_exhaustive,

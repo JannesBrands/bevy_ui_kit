@@ -6,49 +6,57 @@
 //! Bevy/Taffy exposes no incoming-constraint probe at spawn time, so the
 //! runtime systems published here reconstruct that interval by walking the
 //! [`ChildOf`](bevy::ecs::hierarchy::ChildOf) chain over the ancestors'
-//! [`Node`] styles (`runtime_interval::incoming_interval`, WP-2/C03):
-//! extents, `min_*`/`max_*` bounds, padding/border, own margins, and
-//! `box_sizing` (WP-25-8/F-10) are folded root-to-leaf into a
-//! per-axis interval, so a fill inside a
-//! shrink-wrapping ancestor sees the definite *maximum* above that
-//! ancestor instead of the ancestor's content size. Where the pure
-//! reconstruction breaks on a flex/grid allocation axis (WP-21-1/C-02),
-//! [`parent_probe`] overlays the allocation Taffy actually granted —
-//! read back from this frame's `ComputedNode` sizes, never guessed
+//! [`Node`] styles (`runtime_interval::incoming_interval`, WP-2/C03).
+//!
+//! The fold covers extents, `min_*`/`max_*` bounds, padding/border, own
+//! margins, and `box_sizing` (WP-25-8/F-10), root-to-leaf into a per-axis
+//! interval. A fill inside a shrink-wrapping ancestor therefore sees the
+//! definite *maximum* above that ancestor instead of the ancestor's content
+//! size.
+//!
+//! Where the pure reconstruction breaks on a flex/grid allocation axis
+//! (WP-21-1/C-02), [`parent_probe`] overlays the allocation Taffy actually
+//! granted, read back from this frame's `ComputedNode` sizes, never guessed
 //! from styles: a tight flex share (`Expanded`/`FlexibleFit::Tight`,
 //! `rendering/flex.dart:893-924`) and a grid track
-//! (`rendering/sliver_grid.dart:513-514`) as tight intervals, a loose
-//! flex share as a maximum. The flex container is qualified through
-//! known pass-through proxy nodes above the wrapper
-//! ([`PassThroughNode`], WP-24-2/C-L01), like Flutter's parent-data
-//! transparency through proxy boxes. Viewport and font units
-//! (`Vw`/`Vh`/`VMin`/`VMax`/`Em`/`Rem`) are priced through
-//! [`ProbeContext`] — the logical target viewport (falling back to
+//! (`rendering/sliver_grid.dart:513-514`) as tight intervals, a loose flex
+//! share as a maximum.
+//!
+//! The flex container is qualified through known pass-through proxy nodes
+//! above the wrapper ([`PassThroughNode`], WP-24-2/C-L01), like Flutter's
+//! parent-data transparency through proxy boxes.
+//!
+//! Viewport and font units (`Vw`/`Vh`/`VMin`/`VMax`/`Em`/`Rem`) are priced
+//! through [`ProbeContext`]: the logical target viewport (falling back to
 //! [`MediaQueryData`]'s window size) plus each ancestor's layout
-//! `EmSize`/`RemSize` (WP-28-1/C-L13). Where reconstruction and
-//! allocation both cannot know better (a percentage chain to the root,
-//! percentage padding against an unbounded axis, a viewport/font base
-//! with no known size), the effective maximum falls back to the parent
-//! [`ComputedNode`] content on a definite chain — the pre-WP-2
-//! behaviour. Registered in `UiSystems::PostLayout` (WP-13) that
-//! measurement is this frame's fresh layout (a hand-registered `Update`
-//! system reads the previous frame's). The definite-chain predicate
-//! itself ([`chain_has_definite_extent`]) is unchanged and remains the
-//! fallback's gate.
+//! `EmSize`/`RemSize` (WP-28-1/C-L13).
+//!
+//! Where reconstruction and allocation both cannot know better (a
+//! percentage chain to the root, percentage padding against an unbounded
+//! axis, a viewport/font base with no known size), the effective maximum
+//! falls back to the parent [`ComputedNode`] content on a definite chain:
+//! the pre-WP-2 behaviour.
+//!
+//! Registered in `UiSystems::PostLayout` (WP-13), that measurement is this
+//! frame's fresh layout (a hand-registered `Update` system reads the
+//! previous frame's). The definite-chain predicate itself
+//! ([`chain_has_definite_extent`]) is unchanged and remains the fallback's
+//! gate.
 //!
 //! # One-pass timing boundary (LAYOUT-05)
 //!
 //! The measured fallback (flex/grid allocation read-back, viewport/font
 //! extents without a base, percentage chains to the root, percentage
 //! padding/margins against an unknown maximum) prices from this frame's
-//! `ComputedNode` and every runtime write lands in the *next* Taffy
-//! layout pass. Prices can therefore trail a resize or content change by
-//! one frame for the affected widgets (see the `layout` module's
-//! "One-pass runtime timing (LAYOUT-05)" section for the complete list).
-//! Hosts with first-frame-critical geometry should spawn explicit pixel
-//! or definite percentage extents on the runtime-owned axes, or pre-size
-//! the containing parent, instead of relying on `auto`/fill measurement
-//! in the first pass.
+//! `ComputedNode`, and every runtime write lands in the *next* Taffy layout
+//! pass.
+//!
+//! Prices can therefore trail a resize or content change by one frame for
+//! the affected widgets (see the `layout` module's "One-pass runtime timing
+//! (LAYOUT-05)" section for the complete list). Hosts with
+//! first-frame-critical geometry should spawn explicit pixel or definite
+//! percentage extents on the runtime-owned axes, or pre-size the containing
+//! parent, instead of relying on `auto`/fill measurement in the first pass.
 
 use super::runtime_flex::{FlexChildKind, FlexContainerNode};
 use crate::media_query::MediaQueryData;
@@ -70,16 +78,18 @@ use super::runtime_interval::{AxisInterval, incoming_interval, measured_deflatio
 /// Window/font pricing context for the runtime interval fold (WP-28-1/C-L13).
 ///
 /// The fold prices `Vw`/`Vh`/`VMin`/`VMax` against the logical viewport
-/// size and `Em`/`Rem` against each ancestor's layout font sizes. The
-/// viewport prefers the target's propagated
-/// [`ComputedUiRenderTargetInfo`] (the same logical target size Bevy's
-/// own layout resolves viewport units against: camera viewport divided
-/// by scale factor); headless/no-camera hosts whose target reports a
-/// zero size fall back to the foundation [`MediaQueryData`] resource,
-/// which mirrors the primary window's logical size. `Em`/`Rem` bases
-/// come from each ancestor's [`ComputedNode`] (`em_size`/`rem_size`,
-/// copied from the node's `EmSize` and the global `RemSize` during
-/// layout), so no separate font query is needed.
+/// size and `Em`/`Rem` against each ancestor's layout font sizes.
+///
+/// The viewport prefers the target's propagated
+/// [`ComputedUiRenderTargetInfo`] (the same logical target size Bevy's own
+/// layout resolves viewport units against: camera viewport divided by scale
+/// factor). Headless/no-camera hosts whose target reports a zero size fall
+/// back to the foundation [`MediaQueryData`] resource, which mirrors the
+/// primary window's logical size.
+///
+/// `Em`/`Rem` bases come from each ancestor's [`ComputedNode`]
+/// (`em_size`/`rem_size`, copied from the node's `EmSize` and the global
+/// `RemSize` during layout), so no separate font query is needed.
 ///
 /// A zero viewport/font base means "unknown": the fold keeps the
 /// measured-parent fallback instead of pricing against absent context.
@@ -153,25 +163,26 @@ impl RuntimeAxis {
 
 /// Marks a pass-through proxy pair transparent to flex parents.
 ///
-/// Spawned on the outer root and the synthetic inner node a
-/// `ConstrainedBox` or escape box
-/// (`OverflowBox`/`UnconstrainedBox`/`SizedOverflowBox`/
-/// `ConstraintsTransformBox`) places between the flex container and
-/// its child (WP-24-2/C-L01).
+/// Spawned on the outer root and the synthetic inner node a `ConstrainedBox`
+/// or escape box (`OverflowBox`/`UnconstrainedBox`/`SizedOverflowBox`/
+/// `ConstraintsTransformBox`) places between the flex container and its
+/// child (WP-24-2/C-L01).
 ///
 /// Flutter's proxy render objects are transparent to flex parent data
-/// (`rendering/flex.dart:893-924` › `_constraintsForFlexChild` prices
-/// the allocation on the real container's main axis); the Bevy spawn
-/// instead inserts real entities whose default `Display::Flex`/`Row`
-/// style would otherwise be misread as a flex parent with a width
-/// main axis. Flex-parent qualification — `sync_flex_children` in
-/// `runtime_flex` and the measured-allocation overlay
-/// (`flex_allocation`) — therefore walks *through* marked nodes to
-/// the first unmarked ancestor and qualifies against that one, and the
-/// measured grid allocation ignores a marked grid wrapper too (table
-/// intrinsic probes host their `min_content` track on a pass-through
-/// node). The marker changes nothing else: the nodes' authored bounds
-/// still enforce exactly as before (the sizing/escape passes own them).
+/// (`rendering/flex.dart:893-924` › `_constraintsForFlexChild` prices the
+/// allocation on the real container's main axis). The Bevy spawn instead
+/// inserts real entities whose default `Display::Flex`/`Row` style would
+/// otherwise be misread as a flex parent with a width main axis.
+///
+/// Flex-parent qualification (`sync_flex_children` in `runtime_flex` and
+/// the measured-allocation overlay in `flex_allocation`) therefore walks
+/// *through* marked nodes to the first unmarked ancestor and qualifies
+/// against that one. The measured grid allocation ignores a marked grid
+/// wrapper too (table intrinsic probes host their `min_content` track on a
+/// pass-through node).
+///
+/// The marker changes nothing else: the nodes' authored bounds still
+/// enforce exactly as before (the sizing/escape passes own them).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
 pub struct PassThroughNode;
 
@@ -531,9 +542,10 @@ pub(super) fn axis_is_known_unbounded(
 /// Reconstructs the incoming interval on `axis` for a child of `start`
 /// (inclusive) by walking ancestors to the root and folding their
 /// snapshots root-to-leaf; see `runtime_interval::incoming_interval`
-/// for the transformation rules and deliberate breaks. A broken or
-/// unresolvable axis yields an unbounded/unknown interval — callers
-/// fall back to the measured parent (see [`ParentProbe`]).
+/// for the transformation rules and deliberate breaks.
+///
+/// A broken or unresolvable axis yields an unbounded/unknown interval:
+/// callers fall back to the measured parent (see [`ParentProbe`]).
 pub(super) fn ancestor_interval(
     start: Entity,
     axis: RuntimeAxis,
@@ -607,22 +619,24 @@ fn container_gap_px(node: &Node, axis: RuntimeAxis, container_content: f32) -> f
     }
 }
 
-/// Margin-box main-axis share of `wrapper` inside its flex
-/// `container`: the container content extent minus the other direct
-/// children's measured margin boxes and the inter-child gaps
-/// (WP-21-1/C-02). Both fits need this share formula — the wrapper's
-/// own measured size cannot supply it: `sync_flex_runtime_system`
-/// shrink-wraps a loose wrapper onto its child (pricing a fractional
-/// box from the wrapper size would decay its factor every frame),
-/// and a tight wrapper's automatic minimum size keeps an overflowing
-/// child from shrinking it below its min-content extent, so its
-/// measured size can exceed the share Taffy granted it. Tight and
-/// non-flex siblings measure exactly their consumption; several loose
-/// siblings are priced at their post-shrinkwrap child sizes, so their
-/// shares are jointly overestimated — the documented boundary of
-/// reading the allocation back instead of re-running the flex solver.
-/// `None` when any measured size is missing (the caller falls back to
-/// the wrapper's own content extent).
+/// Margin-box main-axis share of `wrapper` inside its flex `container`:
+/// the container content extent minus the other direct children's measured
+/// margin boxes and the inter-child gaps (WP-21-1/C-02).
+///
+/// Both fits need this share formula; the wrapper's own measured size
+/// cannot supply it. `sync_flex_runtime_system` shrink-wraps a loose
+/// wrapper onto its child (pricing a fractional box from the wrapper size
+/// would decay its factor every frame), and a tight wrapper's automatic
+/// minimum size keeps an overflowing child from shrinking it below its
+/// min-content extent, so its measured size can exceed the share Taffy
+/// granted it.
+///
+/// Tight and non-flex siblings measure exactly their consumption; several
+/// loose siblings are priced at their post-shrinkwrap child sizes, so their
+/// shares are jointly overestimated: the documented boundary of reading the
+/// allocation back instead of re-running the flex solver. `None` when any
+/// measured size is missing (the caller falls back to the wrapper's own
+/// content extent).
 fn flex_share(
     container: Entity,
     wrapper: Entity,
@@ -654,38 +668,43 @@ fn flex_share(
     Some(total.max(0.0))
 }
 
-/// Index of the flex-container candidate in the nearest-first chain
-/// at or above `start` (WP-24-2/C-L01): known pass-through proxy
-/// nodes ([`PassThroughNode`]) are transparent to flex parent data —
-/// Flutter's `_constraintsForFlexChild` (`rendering/flex.dart:893`)
-/// prices the allocation on the real container's main axis — so the
-/// walk skips them and stops at the first unmarked ancestor, whose
-/// `display`/`flex_direction` snapshot then qualifies (or rejects)
-/// the container exactly as the direct-parent check did before. The
-/// container's direct child on the path (`index - 1`) is the flex
-/// item Taffy allocated the share to.
+/// Index of the flex-container candidate in the nearest-first chain at or
+/// above `start` (WP-24-2/C-L01).
+///
+/// Known pass-through proxy nodes ([`PassThroughNode`]) are transparent to
+/// flex parent data: Flutter's `_constraintsForFlexChild`
+/// (`rendering/flex.dart:893`) prices the allocation on the real
+/// container's main axis. The walk therefore skips them and stops at the
+/// first unmarked ancestor, whose `display`/`flex_direction` snapshot then
+/// qualifies (or rejects) the container exactly as the direct-parent check
+/// did before.
+///
+/// The container's direct child on the path (`index - 1`) is the flex item
+/// Taffy allocated the share to.
 fn flex_container_index(chain: &AncestorChain, start: usize) -> Option<usize> {
     (start..chain.count).find(|&index| !chain.nearest_flex[index].is_pass_through)
 }
 
-/// Measured flex allocation for `entity` (WP-21-1/C-02): the interval
-/// on the flex container's main axis only, following Flutter's
-/// `_constraintsForFlexChild` (`rendering/flex.dart:893-924`) — a tight
-/// fit (`Expanded`/`FlexibleFit::Tight`) at `min == max ==` the share,
-/// a loose fit at `0..=` the share. The share is read from the
-/// container minus its other children ([`flex_share`]) — the
-/// wrapper's own measured size is not the share (see there).
-/// Intermediate ancestors
-/// between the wrapper and `entity` deflate the share. The container
-/// is qualified through known pass-through proxy nodes above the
-/// wrapper (WP-24-2/C-L01, see [`flex_container_index`]): the flex
-/// item whose share is priced is then the container's direct child on
-/// the path, and the pass-through segment deflates the share down to
-/// the wrapper. Returns `None`
-/// when `entity` sits under no flex-child marker (a non-flex child of
-/// a flex container keeps Flutter's unbounded main axis,
-/// `rendering/flex.dart:873`), when no flex container bounds the
-/// wrapper, or when the measurements are absent (a layoutless app).
+/// Measured flex allocation for `entity` (WP-21-1/C-02): the interval on
+/// the flex container's main axis only, following Flutter's
+/// `_constraintsForFlexChild` (`rendering/flex.dart:893-924`). A tight fit
+/// (`Expanded`/`FlexibleFit::Tight`) is `min == max ==` the share, a loose
+/// fit is `0..=` the share.
+///
+/// The share is read from the container minus its other children
+/// ([`flex_share`]); the wrapper's own measured size is not the share (see
+/// there). Intermediate ancestors between the wrapper and `entity` deflate
+/// the share.
+///
+/// The container is qualified through known pass-through proxy nodes above
+/// the wrapper (WP-24-2/C-L01, see [`flex_container_index`]): the flex item
+/// whose share is priced is then the container's direct child on the path,
+/// and the pass-through segment deflates the share down to the wrapper.
+///
+/// Returns `None` when `entity` sits under no flex-child marker (a non-flex
+/// child of a flex container keeps Flutter's unbounded main axis,
+/// `rendering/flex.dart:873`), when no flex container bounds the wrapper, or
+/// when the measurements are absent (a layoutless app).
 #[allow(
     clippy::too_many_arguments,
     reason = "the probe's query set is threaded explicitly, like `parent_probe` itself"
@@ -833,17 +852,19 @@ fn flex_allocation(
     Some((axis, interval))
 }
 
-/// Measured grid-track allocation for `entity` on `axis`
-/// (WP-21-1/C-02): Flutter hands every grid tile tight constraints at
-/// the tile size (`rendering/sliver_grid.dart:509-514`), so the track
-/// is a tight interval. The track extent is read from the measured
-/// grid item on the path — the item's margin box when `entity` is the
-/// item itself, its content box deflated by the intermediates when
-/// `entity` sits below it. An explicitly sized item measures its
-/// explicit size rather than the track (Taffy's model lets it win
-/// over the stretch), which is the documented boundary of the
-/// measured read-back. `None` without a grid ancestor, for an
-/// absolutely positioned item, or without measurements.
+/// Measured grid-track allocation for `entity` on `axis` (WP-21-1/C-02):
+/// Flutter hands every grid tile tight constraints at the tile size
+/// (`rendering/sliver_grid.dart:509-514`), so the track is a tight interval.
+///
+/// The track extent is read from the measured grid item on the path: the
+/// item's margin box when `entity` is the item itself, its content box
+/// deflated by the intermediates when `entity` sits below it. An explicitly
+/// sized item measures its explicit size rather than the track (Taffy's
+/// model lets it win over the stretch), which is the documented boundary of
+/// the measured read-back.
+///
+/// `None` without a grid ancestor, for an absolutely positioned item, or
+/// without measurements.
 fn grid_allocation(
     entity: Entity,
     axis: RuntimeAxis,
@@ -889,15 +910,17 @@ fn grid_allocation(
 /// axis plus the pre-WP-2 measured fallback (parent `ComputedNode`
 /// content extent and definite-chain flag per axis).
 ///
-/// [`Self::effective_max`] is the single "incoming maximum" every
-/// sizing consumer reads: the reconstructed interval maximum when one
-/// was derived (including the measured flex/grid allocation overlay
-/// of WP-21-1/C-02, which completes the axes the pure reconstruction
-/// breaks on), otherwise the measured parent content on a definite
-/// chain, otherwise `None` (the consumer must not fill). The measured
-/// content is never raised over a reconstructed maximum: through a
-/// shrink-wrapping parent the measured content is the *target-inflated*
-/// size, which is exactly what the interval exists to correct.
+/// [`Self::effective_max`] is the single "incoming maximum" every sizing
+/// consumer reads: the reconstructed interval maximum when one was derived
+/// (including the measured flex/grid allocation overlay of WP-21-1/C-02,
+/// which completes the axes the pure reconstruction breaks on), otherwise
+/// the measured parent content on a definite chain, otherwise `None` (the
+/// consumer must not fill).
+///
+/// The measured content is never raised over a reconstructed maximum:
+/// through a shrink-wrapping parent the measured content is the
+/// *target-inflated* size, which is exactly what the interval exists to
+/// correct.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct ParentProbe {
     /// Reconstructed incoming interval per axis (`[width, height]`).

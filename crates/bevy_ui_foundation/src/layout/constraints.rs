@@ -22,16 +22,20 @@ use bevy::ui::{AlignItems, JustifyContent, Overflow, PositionType, Val};
 /// Flutter builds `SizedBox` from `BoxConstraints.tightFor(width, height)`
 /// (`widgets/basic.dart` › `SizedBox._additionalConstraints`) enforced into
 /// the incoming constraints (`RenderConstrainedBox` in
-/// `rendering/proxy_box.dart`), so the child receives tight constraints on
-/// every axis that has a concrete size and an explicit child size *loses*
-/// against the box size. At spawn, an axis set to a concrete [`Val`] fills
-/// an `auto` child root to `100%` of this box and stamps tight
-/// `min`/`max` of `100%` on the child root; an unset (`auto`) axis passes
-/// through unchanged. `sync_sizing_boxes_system` then records the concrete
-/// axes in a [`SizedBoxNode`] marker and rewrites the enforced pixel
-/// extent onto the box and its children one frame later, so an oversized
-/// box clamps into a definite parent and a child sized `200` inside
-/// `SizedBox(100)` computes at `100`.
+/// `rendering/proxy_box.dart`).
+///
+/// The child therefore receives tight constraints on every axis that has a
+/// concrete size, and an explicit child size *loses* against the box size.
+///
+/// At spawn, an axis set to a concrete [`Val`] fills an `auto` child root to
+/// `100%` of this box and stamps tight `min`/`max` of `100%` on the child
+/// root; an unset (`auto`) axis passes through unchanged.
+///
+/// `sync_sizing_boxes_system` then records the concrete axes in a
+/// [`SizedBoxNode`] marker and rewrites the enforced pixel extent onto the
+/// box and its children one frame later, so an oversized box clamps into a
+/// definite parent and a child sized `200` inside `SizedBox(100)` computes
+/// at `100`.
 #[derive(Default)]
 pub struct SizedBox {
     style: UiStyle,
@@ -247,20 +251,24 @@ fn stamp_bounds_after_spawn(
 /// Flutter lays the child out with the enforced constraints
 /// (`rendering/proxy_box.dart` › `RenderConstrainedBox.performLayout`):
 /// the additional constraints are clamped into the incoming interval
-/// (`rendering/box.dart` › `enforce`, every bound). Bevy has no
-/// incoming-constraint value at spawn time, so this version inserts an
-/// inner pass-through node whenever any authored bound deviates from
-/// the default interval — carrying the authored bounds verbatim — and
-/// records the full authored interval in a [`ConstrainedBoxNode`]
-/// marker on the inner node. At spawn, each deviating bound is also
-/// stamped onto the child root. `sync_sizing_boxes_system` then writes
-/// the enforced interval in pixels onto the outer root, the inner
-/// node, and the child roots one frame later (see the marker docs);
-/// an indefinite parent keeps the authored finite bounds. Outer and
-/// inner nodes are marked pass-through for flex-parent qualification
-/// (WP-24-2/C-L01): an `Expanded` below this box qualifies against the
-/// flex container *above* the box, not against these nodes' default
-/// `Row` direction.
+/// (`rendering/box.dart` › `enforce`, every bound).
+///
+/// Bevy has no incoming-constraint value at spawn time, so this version
+/// inserts an inner pass-through node whenever any authored bound deviates
+/// from the default interval — carrying the authored bounds verbatim — and
+/// records the full authored interval in a [`ConstrainedBoxNode`] marker on
+/// the inner node.
+///
+/// At spawn, each deviating bound is also stamped onto the child root.
+/// `sync_sizing_boxes_system` then writes the enforced interval in pixels
+/// onto the outer root, the inner node, and the child roots one frame later
+/// (see the marker docs); an indefinite parent keeps the authored finite
+/// bounds.
+///
+/// Outer and inner nodes are marked pass-through for flex-parent
+/// qualification (WP-24-2/C-L01): an `Expanded` below this box qualifies
+/// against the flex container *above* the box, not against these nodes'
+/// default `Row` direction.
 pub struct ConstrainedBox {
     style: UiStyle,
     children: Vec<AnyUiElement>,
@@ -376,14 +384,17 @@ impl IntoUiElement for ConstrainedBox {
 /// `LimitedBox`.
 ///
 /// Flutter caps an axis only when the incoming constraint on it is
-/// unbounded (`rendering/proxy_box.dart` › `_limitConstraints`). Bevy
-/// cannot probe the incoming bounds at spawn, so the caps are applied as
-/// maximum extents at spawn and recorded in a [`LimitedBoxNode`] marker;
+/// unbounded (`rendering/proxy_box.dart` › `_limitConstraints`).
+///
+/// Bevy cannot probe the incoming bounds at spawn, so the caps are applied
+/// as maximum extents at spawn and recorded in a [`LimitedBoxNode`] marker.
+///
 /// `sync_sizing_boxes_system` then neutralises a cap to `auto` while the
-/// parent chain is definite on that axis (a bounded parent's size wins)
-/// and restores it while the axis is indefinite — including under a
-/// scroll ancestor, whose axis is unbounded. One frame of lag applies,
-/// like the other runtime sizing systems.
+/// parent chain is definite on that axis (a bounded parent's size wins) and
+/// restores it while the axis is indefinite — including under a scroll
+/// ancestor, whose axis is unbounded.
+///
+/// One frame of lag applies, like the other runtime sizing systems.
 pub struct LimitedBox {
     style: UiStyle,
     children: Vec<AnyUiElement>,
@@ -462,21 +473,27 @@ impl IntoUiElement for LimitedBox {
 /// `factor * constraints.max` on each fractional axis and then sizes
 /// itself to the child (`size = constraints.constrain(child.size)`,
 /// `rendering/shifted_box.dart` ›
-/// `RenderFractionallySizedOverflowBox.performLayout`): under loose
-/// incoming constraints a `0.5` box in an 800-wide parent is 400 wide,
-/// not 800. The model here keeps an inner fractional node at the factor
-/// percentage of an `auto` outer box (which shrink-wraps it), and
-/// `sync_sizing_boxes_system` sizes the inner node in pixels to
-/// `factor * parent content` on definite axes one frame later (see
-/// `runtime_sizing` for why the inner node, not the outer extent, is
-/// written) and tightens the child onto it. An axis with a `None`
-/// factor passes the incoming constraint through unchanged (inner at
-/// `100%`). Factors are clamped to `>= 0.0`; a factor above `1` keeps
-/// its full inner extent and overflows the outer box like Flutter
-/// (the outer box is capped at the parent extent at runtime and
-/// spawns with visible overflow, so the child paints past it). On an
-/// indefinite axis the inner percentage of the `auto` outer resolves to
-/// the child's own size, so the box shrink-wraps the child.
+/// `RenderFractionallySizedOverflowBox.performLayout`).
+///
+/// Under loose incoming constraints a `0.5` box in an 800-wide parent is
+/// 400 wide, not 800.
+///
+/// The model here keeps an inner fractional node at the factor percentage
+/// of an `auto` outer box (which shrink-wraps it). `sync_sizing_boxes_system`
+/// sizes the inner node in pixels to `factor * parent content` on definite
+/// axes one frame later (see `runtime_sizing` for why the inner node, not
+/// the outer extent, is written) and tightens the child onto it.
+///
+/// An axis with a `None` factor passes the incoming constraint through
+/// unchanged (inner at `100%`).
+///
+/// Factors are clamped to `>= 0.0`; a factor above `1` keeps its full inner
+/// extent and overflows the outer box like Flutter (the outer box is capped
+/// at the parent extent at runtime and spawns with visible overflow, so the
+/// child paints past it).
+///
+/// On an indefinite axis the inner percentage of the `auto` outer resolves
+/// to the child's own size, so the box shrink-wraps the child.
 pub struct FractionallySizedBox {
     style: UiStyle,
     alignment: Alignment,
@@ -647,27 +664,32 @@ impl IntoUiElement for FractionallySizedBox {
     }
 }
 
-/// Constrains its children to a width-over-height ratio, equivalent to Flutter's `AspectRatio`.
+/// Constrains its children to a width-over-height ratio, equivalent to
+/// Flutter's `AspectRatio`.
 ///
 /// The ratio is asserted finite and positive in debug (like Flutter's
 /// `aspectRatio > 0` assert in `widgets/basic.dart` › `AspectRatio`) and
-/// stays on Taffy's `aspect_ratio` as the spawn/fallback sizing. Flutter
-/// sizes the box itself with the `_applyAspectRatio` iteration
+/// stays on Taffy's `aspect_ratio` as the spawn/fallback sizing.
+///
+/// Flutter sizes the box itself with the `_applyAspectRatio` iteration
 /// (`rendering/proxy_box.dart`): the largest allowed width first (or the
-/// height when the width is unbounded), then the maxima/minima in
-/// order — so `AspectRatio(2.0)` with a small child in a loose 800×600
-/// parent is 800×400, tight constraints return the smallest size, and
-/// doubly-unbounded constraints are an error. When both box axes are
-/// `auto` at spawn, an [`AspectRatioNode`] marker lets
+/// height when the width is unbounded), then the maxima/minima in order — so
+/// `AspectRatio(2.0)` with a small child in a loose 800×600 parent is
+/// 800×400, tight constraints return the smallest size, and doubly-unbounded
+/// constraints are an error.
+///
+/// When both box axes are `auto` at spawn, an [`AspectRatioNode`] marker lets
 /// `sync_sizing_boxes_system` run that iteration on the reconstructed
-/// incoming interval and write pixel extents (dropping Taffy's ratio
-/// while the interval prices the box, and restoring it — with the
-/// pixel extents released back to `auto` — when the interval becomes
-/// doubly unbounded); with an explicit axis the box keeps Taffy's
-/// ratio. Either way the
-/// child is laid out tight (`BoxConstraints.tight(size)` in Flutter):
-/// an `auto` child root fills to `100%`, tight `min`/`max` stamps make
-/// an explicit child size lose, and the runtime pass rewrites the
+/// incoming interval and write pixel extents.
+///
+/// While the interval prices the box, Taffy's ratio is dropped; when the
+/// interval becomes doubly unbounded, the ratio is restored and the pixel
+/// extents are released back to `auto`. With an explicit axis the box keeps
+/// Taffy's ratio.
+///
+/// Either way the child is laid out tight (`BoxConstraints.tight(size)` in
+/// Flutter): an `auto` child root fills to `100%`, tight `min`/`max` stamps
+/// make an explicit child size lose, and the runtime pass rewrites the
 /// stamps in pixels.
 pub struct AspectRatio {
     style: UiStyle,

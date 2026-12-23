@@ -5,45 +5,58 @@
 //! [`OrientationBuilder`] derives the orientation from the incoming
 //! *constraints* exactly like Flutter (`constraints.maxWidth >
 //! constraints.maxHeight`, fully unbounded ⇒ portrait,
-//! `orientation_builder.dart:44-51`): it consumes the same resolved
+//! `orientation_builder.dart:44-51`). It consumes the same resolved
 //! [`BoxConstraints`](super::BoxConstraints) as
-//! [`LayoutBuilder`](super::LayoutBuilder) (reconstructed ancestor
+//! [`LayoutBuilder`](super::LayoutBuilder) (the reconstructed ancestor
 //! interval tightened by the root's own `Node`) and rebuilds only when
-//! the orientation flips — extent changes that keep the orientation
-//! never re-run the closure. [`DeviceOrientationBuilder`] instead
-//! reads the nearest [`MediaQueryData`](crate::MediaQueryData)
-//! (`MediaQuery.orientationOf`, `orientation_builder.dart:107-111`):
-//! a per-pane [`MediaQueryDataComponent`](crate::MediaQueryDataComponent)
-//! shadows the resource, and the orientation is derived from its
-//! logical size (landscape iff `width > height`,
-//! `media_query.dart:913-915`). Bevy/winit reports no device
-//! orientation of its own, so the value is host-fed through the media
-//! query like every other field (WP-6) — there is no sensor polling.
+//! the orientation flips: extent changes that keep the orientation
+//! never re-run the closure.
+//!
+//! [`DeviceOrientationBuilder`] instead reads the nearest
+//! [`MediaQueryData`](crate::MediaQueryData) (`MediaQuery.orientationOf`,
+//! `orientation_builder.dart:107-111`). A per-pane
+//! [`MediaQueryDataComponent`](crate::MediaQueryDataComponent) shadows
+//! the resource.
+//!
+//! The orientation is derived from the media query's logical size
+//! (landscape iff `width > height`, `media_query.dart:913-915`).
+//! Bevy/winit reports no device orientation of its own, so the value is
+//! host-fed through the media query like every other field (WP-6) —
+//! there is no sensor polling.
 //!
 //! Both builders rebuild in `UiSystems::PostLayout` (registered by
 //! `UiFoundationPlugin`) with the one-pass lag documented on
-//! [`super::layout_builder`]. The canonical spelling is the reusing
-//! builder ([`OrientationBuilder::reusing`] /
-//! [`DeviceOrientationBuilder::reusing`], ADAPT-09): like Flutter's
-//! `LayoutBuilder` retaining the child element via `updateChild` on
-//! every rebuild (`layout_builder.dart:247`), the closure receives
-//! the previous generation's entities and decides itself what
-//! survives a flip, so a kept child retains its entity — and with
-//! it focus, scroll, and text state — across the orientation
-//! change. The legacy builders ([`OrientationBuilder::new`] /
+//! [`super::layout_builder`].
+//!
+//! The canonical spelling is the reusing builder
+//! ([`OrientationBuilder::reusing`] /
+//! [`DeviceOrientationBuilder::reusing`], ADAPT-09).
+//!
+//! Like Flutter's `LayoutBuilder`, which retains the child element via
+//! `updateChild` on every rebuild (`layout_builder.dart:247`), the
+//! closure receives the previous generation's entities and decides
+//! itself what survives a flip. A kept child therefore retains its
+//! entity — and with it focus, scroll, and text state — across the
+//! orientation change.
+//!
+//! The legacy builders ([`OrientationBuilder::new`] /
 //! [`DeviceOrientationBuilder::new`]) keep the historical
-//! despawn-then-rebuild behaviour as an explicit opt-out for
-//! stateless subtrees that are cheap to respawn wholesale. The direction each pass builds under is
-//! resolved per pass like the layout builder's (ADAPT-11): the
-//! nearest runtime [`UiDirectionality`](crate::display::UiDirectionality)
-//! ancestor wins over the direction captured at spawn (WP-3/C01,
-//! kept as the fallback), the resolved value is re-pushed around
-//! every closure call, and a resolved-direction change re-runs the
-//! closure even at an unchanged orientation (Flutter reads the
-//! current inherited `Directionality` at build time,
-//! `widgets/basic.dart:202-204`). [`OrientationBuilderNode::force_rebuild`]
-//! / [`DeviceOrientationBuilderNode::force_rebuild`] likewise re-run
-//! the closure at an unchanged orientation (Flutter's `_needsBuild`,
+//! despawn-then-rebuild behaviour as an explicit opt-out for stateless
+//! subtrees that are cheap to respawn wholesale.
+//!
+//! The direction each pass builds under is resolved per pass like the
+//! layout builder's (ADAPT-11). The nearest runtime
+//! [`UiDirectionality`](crate::display::UiDirectionality) ancestor wins
+//! over the direction captured at spawn (WP-3/C01, kept as the
+//! fallback), and the resolved value is re-pushed around every closure
+//! call.
+//!
+//! A resolved-direction change re-runs the closure even at an unchanged
+//! orientation (Flutter reads the current inherited `Directionality` at
+//! build time, `widgets/basic.dart:202-204`).
+//! [`OrientationBuilderNode::force_rebuild`] /
+//! [`DeviceOrientationBuilderNode::force_rebuild`] likewise re-run the
+//! closure at an unchanged orientation (Flutter's `_needsBuild`,
 //! `layout_builder.dart:190-211`).
 
 use std::sync::Arc;
@@ -134,9 +147,11 @@ pub struct DeviceOrientationBuilderContext<'a> {
     pub direction: Option<TextDirection>,
 }
 
-/// The closure an [`OrientationBuilder`] runs on rebuilds: the legacy
-/// despawn-then-build callback, or the reusing callback that receives
-/// the previous generation (see [`OrientationBuilderContext`]).
+/// The closure an [`OrientationBuilder`] runs on rebuilds.
+///
+/// Either the legacy despawn-then-build callback, or the reusing
+/// callback that receives the previous generation (see
+/// [`OrientationBuilderContext`]).
 #[derive(Clone)]
 pub enum OrientationBuilderCallback {
     /// Legacy: despawn the previous children, then run the closure.
@@ -173,9 +188,10 @@ impl std::fmt::Debug for OrientationBuilderCallback {
     }
 }
 
-/// The closure a [`DeviceOrientationBuilder`] runs on rebuilds: the
-/// legacy despawn-then-build callback, or the reusing callback that
-/// receives the previous generation (see
+/// The closure a [`DeviceOrientationBuilder`] runs on rebuilds.
+///
+/// Either the legacy despawn-then-build callback, or the reusing
+/// callback that receives the previous generation (see
 /// [`DeviceOrientationBuilderContext`]).
 #[derive(Clone)]
 pub enum DeviceOrientationBuilderCallback {
@@ -227,8 +243,9 @@ pub struct OrientationBuilderNode {
     /// Children the previous rebuild replaced.
     pub built_children: Vec<Entity>,
     /// Ambient text direction captured at spawn (WP-3/C01); `None`
-    /// outside any [`Directionality`](super::Directionality). This is
-    /// the per-pass fallback (ADAPT-11): the system resolves the
+    /// outside any [`Directionality`](super::Directionality).
+    ///
+    /// The per-pass fallback (ADAPT-11): the system resolves the
     /// effective direction as the nearest runtime
     /// [`UiDirectionality`](crate::display::UiDirectionality) ancestor
     /// at or above this root, then this field.
@@ -355,12 +372,13 @@ impl OrientationBuilder {
     }
 
     /// Creates an orientation builder whose closure keeps previous
-    /// children: on a flip the closure receives an
-    /// [`OrientationBuilderContext`] with the previous generation's
-    /// entities and decides itself what survives (ADAPT-09). A child
-    /// left untouched keeps its entity — focus, scroll, and text
-    /// state included — across the flip, like Flutter's retained
-    /// child element (`layout_builder.dart:247`).
+    /// children.
+    ///
+    /// On a flip the closure receives an [`OrientationBuilderContext`]
+    /// with the previous generation's entities and decides itself what
+    /// survives (ADAPT-09). A child left untouched keeps its entity —
+    /// focus, scroll, and text state included — across the flip, like
+    /// Flutter's retained child element (`layout_builder.dart:247`).
     #[must_use]
     pub fn reusing(
         builder: impl Fn(&OrientationBuilderContext, &mut Commands) + Send + Sync + 'static,
@@ -423,8 +441,9 @@ pub struct DeviceOrientationBuilderNode {
     /// Children the previous rebuild replaced.
     pub built_children: Vec<Entity>,
     /// Ambient text direction captured at spawn (WP-3/C01); `None`
-    /// outside any [`Directionality`](super::Directionality). This is
-    /// the per-pass fallback (ADAPT-11): the system resolves the
+    /// outside any [`Directionality`](super::Directionality).
+    ///
+    /// The per-pass fallback (ADAPT-11): the system resolves the
     /// effective direction as the nearest runtime
     /// [`UiDirectionality`](crate::display::UiDirectionality) ancestor
     /// at or above this root, then this field.
@@ -552,7 +571,9 @@ impl DeviceOrientationBuilder {
     }
 
     /// Creates a device-orientation builder whose closure keeps
-    /// previous children: on a flip the closure receives a
+    /// previous children.
+    ///
+    /// On a flip the closure receives a
     /// [`DeviceOrientationBuilderContext`] with the previous
     /// generation's entities and decides itself what survives
     /// (ADAPT-09). A child left untouched keeps its entity — focus,
@@ -713,11 +734,13 @@ pub fn update_orientation_builders_system(
 /// The orientation is read every pass through
 /// [`nearest_media_query`] — the walk is depth-capped, and the
 /// orientation comparison gates all spawning, so steady-state frames
-/// only pay the walk. Registered by `UiFoundationPlugin` in
-/// `UiSystems::PostLayout`, after the media-query sync has published
-/// this frame's window/resource values. A resolved-direction change
-/// (ADAPT-11, nearest runtime ancestor over the spawn capture) also
-/// rebuilds, at an unchanged orientation.
+/// only pay the walk.
+///
+/// Registered by `UiFoundationPlugin` in `UiSystems::PostLayout`,
+/// after the media-query sync has published this frame's
+/// window/resource values. A resolved-direction change (ADAPT-11,
+/// nearest runtime ancestor over the spawn capture) also rebuilds, at
+/// an unchanged orientation.
 #[allow(
     clippy::too_many_arguments,
     reason = "ECS system parameters are injected by position; grouping them would invent a throwaway config type"

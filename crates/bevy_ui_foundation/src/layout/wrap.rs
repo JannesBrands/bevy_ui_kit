@@ -62,17 +62,21 @@ impl WrapCrossAlignment {
 /// the main axis and run spacing the gap between runs on the cross axis, so the
 /// Bevy row/column gaps swap when [`Self::direction`] changes.
 ///
-/// [`Self::text_direction`] and [`Self::vertical_direction`] resolve at spawn
-/// exactly like Flutter's `_areAxesFlipped` (`rendering/wrap.dart:594`): on
-/// either axis, a flipped main axis (RTL for a horizontal wrap, `up` for a
-/// vertical one) reverses the flex direction (`RowReverse`/`ColumnReverse`),
-/// and a flipped cross axis (`up` horizontal, RTL vertical) selects
-/// [`FlexWrap::WrapReverse`]. Taffy's wrap-reverse flips the cross-start
-/// itself — run order, run-alignment distribution, and within-run cross
-/// alignment all follow — so no additional alignment mirroring is applied
-/// (mirroring would double-flip the cross axis). A later change of an
-/// ancestor [`UiDirectionality`](crate::display::UiDirectionality) re-runs
-/// the same flip mapping through
+/// [`Self::text_direction`] and [`Self::vertical_direction`] resolve at
+/// spawn exactly like Flutter's `_areAxesFlipped`
+/// (`rendering/wrap.dart:594`).
+///
+/// On either axis, a flipped main axis (RTL for a horizontal wrap, `up`
+/// for a vertical one) reverses the flex direction
+/// (`RowReverse`/`ColumnReverse`), and a flipped cross axis (`up`
+/// horizontal, RTL vertical) selects [`FlexWrap::WrapReverse`].
+///
+/// Taffy's wrap-reverse flips the cross-start itself — run order,
+/// run-alignment distribution, and within-run cross alignment all follow
+/// — so no additional alignment mirroring is applied (mirroring would
+/// double-flip the cross axis). A later change of an ancestor
+/// [`UiDirectionality`](crate::display::UiDirectionality) re-runs the
+/// same flip mapping through
 /// [`sync_layout_direction_system`](super::sync_layout_direction_system).
 pub struct Wrap {
     style: UiStyle,
@@ -330,9 +334,10 @@ impl IntoUiElement for Wrap {
 
 /// CSS grid container with a fixed number of equal-width columns.
 ///
-/// Equivalent to a Flutter `GridView` with a fixed `crossAxisCount`. Configure
-/// spacing with [`Styled::gap`] or the axis-specific
+/// Equivalent to a Flutter `GridView` with a fixed `crossAxisCount`.
+/// Configure spacing with [`Styled::gap`] or the axis-specific
 /// [`Self::main_axis_spacing`]/[`Self::cross_axis_spacing`] builders.
+///
 /// The delegate parameters from Flutter's grid delegates are available:
 /// [`Self::child_aspect_ratio`] stamps the ratio onto auto children at
 /// spawn, [`Self::main_axis_extent`] fixes the row height, and
@@ -345,11 +350,13 @@ impl IntoUiElement for Wrap {
 /// defaults to `1.0`: children without a height of their own spawn as
 /// square tiles (unless [`Self::main_axis_extent`] is set, which takes
 /// precedence over the ratio in Flutter's tile math,
-/// `mainAxisExtent ?? cross / ratio`). There is deliberately no lazy
-/// building, scrolling, or cache — this stays an eager CSS grid;
-/// large lazy grids belong in [`crate::scroll::LazyGrid`] (LAYOUT-02,
-/// the `CustomScrollView` + sliver-grid adapter) or
-/// [`crate::VirtualGridView`] for fixed-extent grids.
+/// `mainAxisExtent ?? cross / ratio`).
+///
+/// There is deliberately no lazy building, scrolling, or cache — this
+/// stays an eager CSS grid; large lazy grids belong in
+/// [`crate::scroll::LazyGrid`] (LAYOUT-02, the `CustomScrollView` +
+/// sliver-grid adapter) or [`crate::VirtualGridView`] for fixed-extent
+/// grids.
 pub struct Grid {
     style: UiStyle,
     columns: u16,
@@ -379,17 +386,21 @@ impl Grid {
 
     /// Sets the width/height ratio stamped onto each child root at
     /// spawn when the child carries no ratio of its own, mirroring
-    /// `SliverGridDelegate`'s `childAspectRatio`. Flutter's default is
-    /// `1.0` (`rendering/sliver_grid.dart:353`): without this setter —
-    /// and without [`Self::main_axis_extent`], which takes precedence
-    /// over the ratio — children spawn with the `1.0` stamp, so an
-    /// auto-height child becomes a square tile. An *explicit* ratio
-    /// additionally makes the runtime system write tight pixel row
-    /// tracks (tile height = tile width / ratio) and tighten each
-    /// child's height to its tile. Non-finite/non-positive ratios are
-    /// dropped (asserted in debug builds), leaving the `1.0` default;
-    /// there is no opt-out setter — hosts that need content-height
-    /// rows set explicit child heights or a [`Self::main_axis_extent`].
+    /// `SliverGridDelegate`'s `childAspectRatio`.
+    ///
+    /// Flutter's default is `1.0` (`rendering/sliver_grid.dart:353`):
+    /// without this setter — and without [`Self::main_axis_extent`],
+    /// which takes precedence over the ratio — children spawn with the
+    /// `1.0` stamp, so an auto-height child becomes a square tile.
+    ///
+    /// An *explicit* ratio additionally makes the runtime system write
+    /// tight pixel row tracks (tile height = tile width / ratio) and
+    /// tighten each child's height to its tile.
+    ///
+    /// Non-finite/non-positive ratios are dropped (asserted in debug
+    /// builds), leaving the `1.0` default; there is no opt-out setter —
+    /// hosts that need content-height rows set explicit child heights or
+    /// a [`Self::main_axis_extent`].
     #[must_use]
     pub fn child_aspect_ratio(mut self, ratio: f32) -> Self {
         debug_assert!(
@@ -420,10 +431,11 @@ impl Grid {
     /// column count from the measured content width as
     /// `max(1, ceil(width / (extent + spacing)))`
     /// (`rendering/sliver_grid.dart:504-508`, so every tile stays at
-    /// most `extent` wide), so the
-    /// fixed count from [`Self::new`] is only the pre-measurement
-    /// fallback. Non-finite/non-positive extents are dropped
-    /// (asserted in debug builds).
+    /// most `extent` wide), so the fixed count from [`Self::new`] is only
+    /// the pre-measurement fallback.
+    ///
+    /// Non-finite/non-positive extents are dropped (asserted in debug
+    /// builds).
     #[must_use]
     pub fn max_cross_axis_extent(mut self, extent: f32) -> Self {
         debug_assert!(
@@ -437,9 +449,11 @@ impl Grid {
     /// Sets the gap between rows in logical pixels, mirroring the
     /// delegate's `mainAxisSpacing` (`rendering/sliver_grid.dart:351`):
     /// the main axis of a vertical grid is vertical, so this writes
-    /// `row_gap`. Non-finite/negative values become `0` (asserted in
-    /// debug builds). When both this setter and [`Styled::gap`] are
-    /// used, the later call wins on the axis it writes.
+    /// `row_gap`.
+    ///
+    /// Non-finite/negative values become `0` (asserted in debug builds).
+    /// When both this setter and [`Styled::gap`] are used, the later call
+    /// wins on the axis it writes.
     #[must_use]
     pub fn main_axis_spacing(mut self, px: f32) -> Self {
         debug_assert!(
@@ -453,9 +467,11 @@ impl Grid {
     /// Sets the gap between columns in logical pixels, mirroring the
     /// delegate's `crossAxisSpacing` (`rendering/sliver_grid.dart:349`):
     /// the cross axis of a vertical grid is horizontal, so this writes
-    /// `column_gap`. Non-finite/negative values become `0` (asserted in
-    /// debug builds). When both this setter and [`Styled::gap`] are
-    /// used, the later call wins on the axis it writes.
+    /// `column_gap`.
+    ///
+    /// Non-finite/negative values become `0` (asserted in debug builds).
+    /// When both this setter and [`Styled::gap`] are used, the later call
+    /// wins on the axis it writes.
     #[must_use]
     pub fn cross_axis_spacing(mut self, px: f32) -> Self {
         debug_assert!(

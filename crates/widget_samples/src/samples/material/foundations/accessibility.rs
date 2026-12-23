@@ -18,6 +18,7 @@ use bevy_ui_material::{Md3Theme, SemanticToken, ThemeBackgroundColor, ThemeTextC
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// Shared state for the accessibility sample: a counter and the entities it updates.
 #[derive(Component)]
 struct A11yDemo {
     counter: u32,
@@ -26,12 +27,14 @@ struct A11yDemo {
     status: Entity,
 }
 
+/// Links a metadata readout text entity to the control it describes and that control's size.
 #[derive(Component)]
 struct A11yInfoText {
     control: Entity,
     size: Vec2,
 }
 
+/// Builds a one-line summary of a control's accessibility metadata and interaction state.
 fn a11y_summary(
     meta: &Md3A11yMeta,
     interaction: &Md3InteractionState,
@@ -59,6 +62,7 @@ fn a11y_summary(
     )
 }
 
+/// Rewrites each info text from the current metadata, interaction, and focus ring of its control.
 fn refresh_a11y_info(
     infos: &mut Query<(&A11yInfoText, &mut Text)>,
     metas: &Query<&Md3A11yMeta>,
@@ -78,6 +82,7 @@ fn refresh_a11y_info(
     }
 }
 
+/// Updates the live region and status text with `message`, and stores it as the live label.
 fn announce(
     demo: &mut A11yDemo,
     texts: &mut Query<&mut Text, Without<A11yInfoText>>,
@@ -96,6 +101,7 @@ fn announce(
     );
 }
 
+/// Spawns a focusable demo control with `label`, size, accessibility `meta`, and a colour token.
 fn spawn_control(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -148,6 +154,7 @@ fn spawn_control(
     control
 }
 
+/// System that refreshes the accessibility info readouts each frame.
 fn sync_a11y_info_system(
     mut infos: Query<(&A11yInfoText, &mut Text)>,
     metas: Query<&Md3A11yMeta>,

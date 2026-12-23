@@ -19,12 +19,15 @@
 //! The backdrop filter (blur sigma composed with the brightness
 //! saturation matrix, `cupertino/dialog.dart:600-710`) is stamped
 //! onto the surface root as a `bevy_ui_foundation::UiBackdropFilter`
-//! spec at spawn. `bevy_ui` 0.20 has no backdrop pass that could
-//! paint it — no scene texture is exposed to `UiMaterial` — so the
-//! translucent fill below remains what stock Bevy paints, and a
-//! host backdrop pass (or a future `bevy_ui` feature) consumes the
-//! spec. See `bevy_ui_foundation::display::backdrop` for the
-//! verified boundary; no fake blur is painted here.
+//! spec at spawn.
+//!
+//! `bevy_ui` 0.20 has no backdrop pass that could paint it — no
+//! scene texture is exposed to `UiMaterial` — so the translucent fill
+//! below remains what stock Bevy paints. A host backdrop pass (or a
+//! future `bevy_ui` feature) consumes the spec.
+//!
+//! See `bevy_ui_foundation::display::backdrop` for the verified
+//! boundary; no fake blur is painted here.
 
 use super::dialog::DIALOG_SURFACE_COLOR;
 use super::shared::TRANSPARENT_FILL;

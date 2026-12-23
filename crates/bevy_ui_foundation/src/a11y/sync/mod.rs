@@ -1,12 +1,19 @@
 //! AccessKit sync systems for foundation semantics (WP-16).
 //!
-//! Properties-to-node publication with bounds, layout text direction
-//! and text selection; properties-level `MergeSemantics` (including
-//! `container: false` upward annotation merge); `ExcludeSemantics` and
-//! `BlockSemantics` runtime toggles; the [`announce`] TTL override
-//! expiry/restore (`SEM-04`..`SEM-07`, `FEH-10`); and passthrough
-//! nodes on nodeless ancestors of semantic nodes (the
-//! `passthrough` submodule, WP-23-5/SEM-01).
+//! Properties are published to AccessKit nodes, with merge,
+//! exclusion, blocking and announcement handling around them.
+//!
+//! This module covers:
+//!
+//! * Properties-to-node publication, with bounds, layout text
+//!   direction and text selection.
+//! * Properties-level `MergeSemantics`, including the
+//!   `container: false` upward annotation merge.
+//! * `ExcludeSemantics` and `BlockSemantics` runtime toggles.
+//! * The [`announce`] TTL override expiry/restore
+//!   (`SEM-04`..`SEM-07`, `FEH-10`).
+//! * Passthrough nodes on nodeless ancestors of semantic nodes (the
+//!   `passthrough` submodule, WP-23-5/SEM-01).
 //!
 //! [`announce`]: super::semantics::announce
 
@@ -45,13 +52,15 @@ pub use passthrough::{SemanticsPassthroughNode, sync_semantics_passthrough_syste
 
 /// Runtime exclusion toggle for a semantics subtree.
 ///
-/// Flutter's `ExcludeSemantics{excluding}` (`basic.dart:8105-8126`):
-/// while `excluding` is true the entity's node stays hidden — AccessKit
-/// drops the whole subtree under a hidden node — and setting it back to
-/// `false` exposes the subtree again without a respawn
-/// (WP-16/SEM-04). The [`ExcludeSemantics`](crate::layout::ExcludeSemantics)
-/// builder inserts this component on its root; hosts may equally insert
-/// or mutate it on any entity at runtime.
+/// Flutter's `ExcludeSemantics{excluding}` (`basic.dart:8105-8126`)
+/// hides this entity's node while `excluding` is true. `AccessKit`
+/// drops the whole subtree under a hidden node.
+///
+/// Setting it back to `false` exposes the subtree again without a
+/// respawn (WP-16/SEM-04). The
+/// [`ExcludeSemantics`](crate::layout::ExcludeSemantics) builder
+/// inserts this component on its root; hosts may equally insert or
+/// mutate it on any entity at runtime.
 ///
 /// The component owns the hidden flag of its own entity's node: do not
 /// combine it with `Offstage`/`Visibility` hidden roots on the same
@@ -128,11 +137,12 @@ pub(crate) fn unhide_merged_descendants_removed(mut world: DeferredWorld, contex
 }
 
 /// Concatenates `source` onto `target` following Flutter's
-/// `_concatAttributedString` (`semantics.dart:7235-7262`): non-empty
-/// sides are joined with a newline, and an appended part whose text
-/// direction differs from the accumulated direction is wrapped in
-/// RLE/LRE + PDF (`\u{202B}`/`\u{202A}` … `\u{202C}`). Empty sides count
-/// as absent.
+/// `_concatAttributedString` (`semantics.dart:7235-7262`).
+///
+/// Non-empty sides are joined with a newline. An appended part whose
+/// text direction differs from the accumulated direction is wrapped
+/// in RLE/LRE + PDF (`\u{202B}`/`\u{202A}` … `\u{202C}`). Empty sides
+/// count as absent.
 pub(crate) fn concat_text(
     target: &mut Option<String>,
     source: Option<&str>,
@@ -184,26 +194,38 @@ fn first_wins_text(target: &mut Option<String>, source: &Option<String>) {
     }
 }
 
-/// Merges `source` into `target` following Flutter's
-/// `SemanticsNode.getSemanticsData` merge rules
+/// Merges `source` into `target` following Flutter's merge rules.
+///
+/// The rules come from `SemanticsNode.getSemanticsData`
 /// (`semantics.dart:4002-4102`, annotation absorb at `:7064-7165`):
-/// labels/hints concatenate, textual and numeric scalars are
-/// first-wins, heading level keeps the target's unless unset
-/// (`_mergeHeadingLevels:7391`), invalid validation wins over absent,
-/// `controls`/custom actions union (target first), a placeholder
-/// target role (`Group`/`Unknown`/`GenericContainer`) adopts the
-/// source role, disabled/read-only/required are OR-ed, checked prefers
-/// `Mixed` then `True`, selected prefers `true`, expanded is
-/// first-wins, and ranged increment/decrement permission is AND-ed
-/// (a boundary on either side withdraws that direction).
-/// `block_user_actions` ORs in (WP-23-5/SEM-02): a blocked source's
-/// user actions must not surface on the merged node — a documented
-/// approximation of Flutter's per-action absorb masking
-/// (`semantics.dart:7067-7076`), whose outer-actions-survive example
-/// has no per-source provenance in this role-derived advertisement
-/// model. `explicit_child_nodes` ORs in as data; `exclude_semantics`
-/// deliberately does not propagate (an excluded source is pruned by
-/// the walks, and an excluding annotation must not hide its boundary).
+///
+/// * Labels and hints concatenate. Textual and numeric scalars are
+///   first-wins. `character_lengths` are taken from `source` only
+///   when `target` has none.
+/// * Heading level keeps the target's unless unset
+///   (`_mergeHeadingLevels:7391` in `semantics.dart`). Invalid
+///   validation wins over absent.
+/// * `checked` prefers `Mixed`, then `True`. `selected` prefers
+///   `true`. `expanded` is first-wins.
+/// * `disabled`, read-only and `required` are OR-ed: `true` on
+///   either side wins, otherwise an unset target takes the source.
+/// * Ranged increment/decrement permission is AND-ed. A boundary on
+///   either side withdraws that direction.
+/// * `controls` and custom actions union, target first, without
+///   duplicates.
+/// * A placeholder target role (`Group`/`Unknown`/`GenericContainer`)
+///   adopts the source role when the source role is not a placeholder.
+/// * `block_user_actions` ORs in (WP-23-5/SEM-02). A blocked source's
+///   user actions must not surface on the merged node. This is a
+///   documented approximation of Flutter's per-action absorb masking
+///   (`semantics.dart:7067-7076`). Its outer-actions-survive example
+///   has no per-source provenance in this role-derived advertisement
+///   model.
+/// * `explicit_child_nodes` ORs in as data. `exclude_semantics` does
+///   not propagate: an excluded source is pruned by the walks, and an
+///   excluding annotation must not hide its boundary.
+/// * `mutually_exclusive`, `slider`, `text_field` and
+///   `sequential_focus_anchor` OR in.
 pub(crate) fn merge_properties_into(
     target: &mut SemanticsProperties,
     source: &SemanticsProperties,
@@ -319,12 +341,16 @@ const fn merge_can(target: Option<bool>, source: Option<bool>) -> Option<bool> {
 ///
 /// Every entity with [`SemanticsProperties`] receives an
 /// [`AccessibilityNode`] on the first run and is refreshed in place
-/// afterwards: building a node allocates its strings, so entities are
-/// only visited when their properties changed, when a `Button` on the
+/// afterwards.
+///
+/// Building a node allocates its strings, so entities are only
+/// visited when their properties changed, when a `Button` on the
 /// entity changed, when their layout (`ComputedNode`/
-/// `UiGlobalTransform`) changed, or when they have no node yet, and an
+/// `UiGlobalTransform`) changed, or when they have no node yet. An
 /// existing node is only rewritten when the computed node actually
-/// differs. The system is registered by
+/// differs.
+///
+/// The system is registered by
 /// [`UiFoundationPlugin`](crate::UiFoundationPlugin) in `PostUpdate`
 /// after `UiSystems::PostLayout`, so it is the last writer of the frame
 /// for properties-carrying entities (WP-15/WP-5 ordering contract): it
@@ -333,35 +359,45 @@ const fn merge_can(target: Option<bool>, source: Option<bool>) -> Option<bool> {
 /// WP-16 additions, all in this sync layer (the pure
 /// [`SemanticsProperties::to_accesskit_node`] stays free of geometry
 /// and identity):
+///
 /// * **Bounds/transform** from `ComputedNode` + `UiGlobalTransform`,
-///   in Bevy's own scheme (`bevy_ui::accessibility::sync_bounds_and_
-///   transforms`): a local centred physical-pixel rect plus the
-///   transform relative to the nearest accessible parent, so the
-///   tree-accumulated rect is the window-space rect assistive
-///   technology hit-tests against — including in apps whose
+///   in Bevy's own scheme
+///   (`bevy_ui::accessibility::sync_bounds_and_transforms`): a local
+///   centred physical-pixel rect plus the transform relative to the
+///   nearest accessible parent.
+///
+///   The tree-accumulated rect is then the window-space rect that
+///   assistive technology hit-tests against, including in apps whose
 ///   `UiPlugin` accessibility pass never runs (headless/manual
 ///   layout). Entities without layout keep their previous bounds.
+///
 /// * **Text direction** from layout context: an unset
 ///   `text_direction` property publishes `RightToLeft` when the
-///   nearest `Node.direction` up the ancestor chain is RTL (LTR stays
+///   nearest `Node.direction` up the ancestor chain is RTL. LTR stays
 ///   unset, matching the pre-WP-16 publication; an explicit property
-///   always wins).
+///   always wins.
+///
 /// * **Text selection**: `(anchor, focus)` grapheme indices from the
-///   properties are published as an AccessKit `TextSelection` naming
-///   this entity's node, clamped to the published
-///   `character_lengths` (only published together with valid lengths).
+///   properties are published as an `AccessKit` `TextSelection`
+///   naming this entity's node, clamped to the published
+///   `character_lengths`. The selection is only published together
+///   with valid lengths.
 ///
 /// Across a rewrite the existing node's hidden marker (from
-/// `ExcludeSemantics`/`MergeSemantics`/`Offstage`) is preserved, and
-/// for `Button` entities whose properties carry no label the label
-/// `button_changed` derived from the button's text children survives
-/// (an explicit properties label always wins). Scroll state owned by
-/// the scroll sync (`scroll_x/y/min/max` plus the scroll actions on
-/// `ScrollView`/sliver roots, WP-25-9/SEM-04) likewise survives:
-/// properties carry no scroll fields, so a rewrite must never drop
-/// them from a properties-carrying scroll root — and the scroll sync
-/// additionally runs after this chain in `PostUpdate` to re-assert
-/// the live values before publication.
+/// `ExcludeSemantics`/`MergeSemantics`/`Offstage`) is preserved.
+///
+/// For `Button` entities whose properties carry no label, the label
+/// `button_changed` derived from the button's text children survives.
+/// An explicit properties label always wins.
+///
+/// Scroll state owned by the scroll sync (`scroll_x/y/min/max` plus
+/// the scroll actions on `ScrollView`/sliver roots, WP-25-9/SEM-04)
+/// likewise survives. Properties carry no scroll fields, so a
+/// rewrite must never drop them from a properties-carrying scroll
+/// root.
+///
+/// The scroll sync additionally runs after this chain in `PostUpdate`
+/// to re-assert the live values before publication.
 pub fn sync_semantics_properties_system(
     mut commands: Commands,
     requested: Option<Res<AccessibilityRequested>>,
@@ -499,15 +535,17 @@ const SCROLL_ACTIONS: [Action; 6] = [
     Action::ScrollRight,
 ];
 
-/// Carries the scroll properties and actions the scroll sync owns
-/// (`scroll_x/y/min/max`, `SetScrollOffset`/`ScrollToPoint` and the
-/// directional pair) across a properties/merge rewrite
-/// (WP-25-9/SEM-04): a scroll root carrying
-/// [`SemanticsProperties`] (a labelled `ScrollView` or sliver root)
-/// must not lose its scroll semantics whenever its properties
-/// change, because properties have no scroll fields to rebuild them
-/// from. Only values the existing node actually carries are copied,
-/// so non-scroll nodes rewrite unchanged.
+/// Carries scroll properties and actions across a rewrite.
+///
+/// This covers the values the scroll sync owns (`scroll_x/y/min/max`,
+/// `SetScrollOffset`/`ScrollToPoint` and the directional pair,
+/// WP-25-9/SEM-04). A scroll root carrying [`SemanticsProperties`]
+/// (a labelled `ScrollView` or sliver root) must not lose its scroll
+/// semantics whenever its properties change, because properties have
+/// no scroll fields to rebuild them from.
+///
+/// Only values the existing node actually carries are copied, so
+/// non-scroll nodes rewrite unchanged.
 fn preserve_scroll_state(existing: &Node, desired: &mut Node) {
     for action in SCROLL_ACTIONS {
         if existing.supports_action(action) && !desired.supports_action(action) {
@@ -586,8 +624,11 @@ fn apply_geometry(
 /// between the read and write phases of
 /// [`sync_merged_semantics_system`].
 struct PendingMerge {
+    /// Merge root, or upward-merge boundary, this state belongs to.
     root: Entity,
+    /// Properties after descendants or annotations are merged in.
     effective: SemanticsProperties,
+    /// Descendant entities whose nodes must be hidden after the merge.
     hide: Vec<Entity>,
 }
 
@@ -596,12 +637,15 @@ struct PendingMerge {
 ///
 /// Merge roots are processed deepest-first from cached effective
 /// properties (see [`super::semantics::MergeSemantics`]), so nested
-/// merges are frame-synchronous. Independently, every
-/// `container: false` properties holder that is not already consumed
-/// by a merge root merges upward into its nearest boundary ancestor
-/// (the closest ancestor with `container: true` properties) and hides
-/// its own node; without a boundary ancestor it keeps its standalone
-/// node (documented fallback — Flutter always has the root boundary).
+/// merges are frame-synchronous.
+///
+/// Independently, every `container: false` properties holder that is
+/// not already consumed by a merge root merges upward into its
+/// nearest boundary ancestor (the closest ancestor with
+/// `container: true` properties) and hides its own node. Without a
+/// boundary ancestor it keeps its standalone node (documented
+/// fallback — Flutter always has the root boundary).
+///
 /// Subtrees under an excluding [`ExcludeSemanticsNode`] are pruned
 /// from both walks.
 ///
@@ -810,9 +854,11 @@ fn compute_merge_root(
 }
 
 /// Carries hidden/bounds/transform/text-selection across a merge
-/// rewrite (the properties sync already published this frame's
-/// geometry and selection for the root; the merge must not drop them),
-/// plus the scroll state the scroll sync owns (WP-25-9/SEM-04: a
+/// rewrite.
+///
+/// The properties sync already published this frame's geometry and
+/// selection for the root; the merge must not drop them. This also
+/// carries the scroll state the scroll sync owns (WP-25-9/SEM-04: a
 /// `MergeSemantics` scroll root must keep its scroll properties and
 /// actions across the merge rewrite, exactly as across the
 /// properties rewrite).
@@ -832,8 +878,10 @@ fn preserve_merge_state(existing: &Node, desired: &mut Node) {
     preserve_scroll_state(existing, desired);
 }
 
-/// Collects `container: false` upward merges (second read phase of
-/// [`sync_merged_semantics_system`]): candidates are visited in
+/// Collects `container: false` upward merges.
+///
+/// This is the second read phase of
+/// [`sync_merged_semantics_system`]. Candidates are visited in
 /// entity-iteration order; each merges into its nearest boundary
 /// ancestor with `container: true` properties, unless a merge root
 /// already consumes it (the root walk merges every descendant) or no
@@ -908,10 +956,13 @@ fn collect_container_annotations(
     groups
 }
 
-/// The nearest strict ancestor of `candidate` that is a semantics
-/// boundary (`container: true` properties), or `None` when a merge
-/// root consumes the candidate first (merge roots merge every
-/// descendant, annotations included) or no boundary exists above.
+/// Finds the nearest strict boundary ancestor of `candidate`.
+///
+/// A boundary is an ancestor with `container: true` properties.
+/// Returns `None` when a merge root consumes the candidate first
+/// (merge roots merge every descendant, annotations included) or no
+/// boundary exists above.
+///
 /// `ParamSet` guards cannot be held across the two read queries this
 /// walk alternates between, so each step takes a short-lived guard
 /// (`p3` for the parent hop, then `p1` for the ancestor's properties).
@@ -982,11 +1033,13 @@ fn find_container_boundary(
 
 /// Synchronises [`ExcludeSemanticsNode`] toggles.
 ///
-/// WP-16/SEM-04: excluding entities (and, through AccessKit's
-/// hidden-subtree rule, their descendants) stay hidden across properties
-/// rewrites, and clearing the toggle exposes them again in the same
-/// frame — the merge sync runs after this system and re-hides anything
-/// it owns. Runs before the merge sync in the plugin chain.
+/// WP-16/SEM-04: excluding entities (and, through the hidden-subtree
+/// rule in `AccessKit`, their descendants) stay hidden across
+/// properties rewrites. Clearing the toggle exposes them again in
+/// the same frame.
+///
+/// The merge sync runs after this system and re-hides anything it
+/// owns. This system runs before the merge sync in the plugin chain.
 pub fn sync_excluded_semantics_system(
     mut commands: Commands,
     requested: Option<Res<AccessibilityRequested>>,

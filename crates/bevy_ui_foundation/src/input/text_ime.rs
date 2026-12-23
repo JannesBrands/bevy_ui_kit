@@ -2,40 +2,52 @@
 //! (found-text-input WP-5/T17).
 //!
 //! Flutter keeps one editing value whose composing range is part of
-//! the text (`services/text_input.dart:1047-1072`); Bevy 0.20 delivers
+//! the text (`services/text_input.dart:1047-1072`). Bevy 0.20 delivers
 //! the same stream as `bevy::window::Ime` messages (`Preedit` /
-//! `Commit` / `Enabled` / `Disabled`) and — with `TextInputPlugin`
-//! installed — already drains them into the focused `EditableText`.
+//! `Commit` / `Enabled` / `Disabled`) and, with `TextInputPlugin`
+//! installed, already drains them into the focused `EditableText`.
+//!
 //! This module is the one headless drain: it reads `Ime` with its own
 //! [`MessageReader`] cursor (coexisting with Bevy's), applies each
 //! message to the focused foundation-owned [`FormFieldState`]'s
 //! persistent [`TextEditCore`], and synthesises a
-//! [`TextEditingDelta`] per value change. Design crates apply the same
-//! helpers to their own states (Md3's headless drain, Cupertino's
-//! keyboard system), so there is exactly one place that knows how a
-//! preedit cursor maps into grapheme coordinates.
+//! [`TextEditingDelta`] per value change.
+//!
+//! Design crates apply the same helpers to their own states (Md3's
+//! headless drain, Cupertino's keyboard system), so there is exactly
+//! one place that knows how a preedit cursor maps into grapheme
+//! coordinates.
 //!
 //! The native gate: when both `bevy::text::TextPlugin` and
 //! `bevy::ui_widgets::TextInputPlugin` are registered, Bevy's
 //! `on_ime_input` is the sole `IME` owner and this drain only consumes
 //! (drops) its messages — applying them again would double-insert
-//! every commit. [`NativeTextInputActive`] latches that probe in
+//! every commit.
+//!
+//! [`NativeTextInputActive`] latches that probe in
 //! [`crate::UiFoundationPlugin`]'s `build`/`finish`, the same pattern
 //! as [`super::NativeTabNavigationActive`].
 //!
 //! Value models, two layers (WP-20-1/A-01): at the pure core level the
-//! composing text is materialised into the value (Flutter's model), so
+//! composing text is materialised into the value (Flutter's model).
+//!
 //! [`apply_ime_preedit_to_core`] replaces the active composing range
 //! — or the selection, or the caret position — with the preedit text
 //! and records no undo step for the transient composition; the commit
-//! is the one recorded edit. [`cancel_ime_composing_in_core`] removes
-//! the composing text again (`Ime::Disabled` / cancel semantics).
+//! is the one recorded edit.
+//!
+//! [`cancel_ime_composing_in_core`] removes the composing text again
+//! (`Ime::Disabled` / cancel semantics).
+//!
 //! Every *field* layer — the foundation `FormFieldState`, the
 //! design-crate wrappers, and the native `EditableText` mirror — uses
-//! Bevy's model instead: the preedit stays outside the published
-//! value in an `ime_preedit` mirror (with a collapsed composing range
-//! recorded on the backing core), and only the commit lands in the
-//! value. The apply/commit/cancel vocabulary is shared; only the
+//! Bevy's model instead.
+//!
+//! The preedit stays outside the published value in an `ime_preedit`
+//! mirror (with a collapsed composing range recorded on the backing
+//! core), and only the commit lands in the value.
+//!
+//! The apply/commit/cancel vocabulary is shared; only the
 //! materialisation point differs.
 
 use super::forms::FormFieldState;
@@ -59,12 +71,15 @@ use unicode_segmentation::UnicodeSegmentation;
 /// (`services/text_editing_delta.dart:58,299-359` —
 /// `TextEditingDeltaInsertion` / `Deletion` / `Replacement`) are
 /// derived here by diffing the value before and after an applied
-/// `IME` step ([`diff_text_editing_delta`]). This is the documented
-/// simplification of M04: a delta is a *description* of an applied
-/// change (see [`TextEditingDeltaApplied`]), not a transport the
-/// engine feeds us, and selection/composing-only updates (which
-/// Flutter reports as `TextEditingDeltaNonTextUpdate`) carry no
-/// value change and therefore produce no delta here.
+/// `IME` step ([`diff_text_editing_delta`]).
+///
+/// This is the documented simplification of M04: a delta is a
+/// *description* of an applied change (see
+/// [`TextEditingDeltaApplied`]), not a transport the engine feeds us.
+///
+/// Selection/composing-only updates (which Flutter reports as
+/// `TextEditingDeltaNonTextUpdate`) carry no value change and
+/// therefore produce no delta here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TextEditingDelta {
     /// Text was inserted at grapheme index `start`.
@@ -96,10 +111,11 @@ pub enum TextEditingDelta {
 ///
 /// Emitted by the headless `IME` drains (foundation and Md3) for
 /// every value change an `Ime::Commit` (or a materialising preedit at
-/// the core level) produced. Hosts that need Flutter-style
-/// incremental updates (`DeltaTextInputClient`,
-/// `text_editing_delta.dart:58`) read these instead of diffing
-/// values themselves.
+/// the core level) produced.
+///
+/// Hosts that need Flutter-style incremental updates
+/// (`DeltaTextInputClient`, `text_editing_delta.dart:58`) read these
+/// instead of diffing values themselves.
 #[derive(Message, Debug, Clone, PartialEq, Eq)]
 pub struct TextEditingDeltaApplied {
     /// The field entity whose value changed.
@@ -174,8 +190,9 @@ pub fn diff_text_editing_delta(old: &str, new: &str) -> Option<TextEditingDelta>
 /// This is the workspace's single native-editing probe (WP-A03/A03):
 /// the design crates alias their historical probe resources to this
 /// type and refresh it through [`refresh_native_text_input_active`]
-/// instead of re-probing `TextPlugin && TextInputPlugin` themselves,
-/// so every headless drain in the workspace gates on one latch
+/// instead of re-probing `TextPlugin && TextInputPlugin` themselves.
+///
+/// So every headless drain in the workspace gates on one latch
 /// (Flutter keeps one `TextEditingController` as the sole editing
 /// owner, `editable_text.dart:231`).
 #[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -187,9 +204,10 @@ pub struct NativeTextInputActive(pub bool);
 /// `bevy::ui_widgets::TextInputPlugin` are present: Bevy's native
 /// editor then owns keyboard/`IME`/clipboard/pointer input while its
 /// entity is focused, and every headless drain in this workspace
-/// stands down for fields it owns. Headless hosts (`MinimalPlugins`,
-/// tests) have neither plugin and keep the foundation/design-crate
-/// state machines as the editors.
+/// stands down for fields it owns.
+///
+/// Headless hosts (`MinimalPlugins`, tests) have neither plugin and
+/// keep the foundation/design-crate state machines as the editors.
 #[must_use]
 pub fn native_text_input_enabled(app: &App) -> bool {
     app.is_plugin_added::<bevy::text::TextPlugin>()
@@ -202,8 +220,10 @@ pub fn native_text_input_enabled(app: &App) -> bool {
 /// Called from [`crate::UiFoundationPlugin`]'s `build` and again from
 /// `finish`, and by the design-crate text-input plugins from their
 /// own `build`/`finish`, so registration order against the host's
-/// `DefaultPlugins` does not matter: whichever plugin finishes last
-/// leaves the one shared latch reflecting the final plugin set.
+/// `DefaultPlugins` does not matter.
+///
+/// Whichever plugin finishes last leaves the one shared latch
+/// reflecting the final plugin set.
 pub fn refresh_native_text_input_active(app: &mut App) {
     app.insert_resource(NativeTextInputActive(native_text_input_enabled(app)));
 }
@@ -213,15 +233,19 @@ pub fn refresh_native_text_input_active(app: &mut App) {
 /// `text` replaces the active composing range (or the selection, or
 /// the caret position when neither exists), the composing range is
 /// re-set over the inserted text, and the caret/anchor rest at
-/// `cursor` — Bevy's preedit cursor `(anchor, focus)` as byte offsets
+/// `cursor`.
+///
+/// `cursor` is Bevy's preedit cursor `(anchor, focus)` as byte offsets
 /// inside `text`, converted to grapheme indices of the new value
-/// (`None` rests the caret at the end of the inserted text). An empty
-/// `text` cancels the composition (the composing text leaves the
-/// value), mirroring Bevy's `clear_ime_compose`.
+/// (`None` rests the caret at the end of the inserted text).
+///
+/// An empty `text` cancels the composition (the composing text leaves
+/// the value), mirroring Bevy's `clear_ime_compose`.
 ///
 /// No undo step is recorded for the transient composition (the commit
 /// records the one step, through
 /// [`TextEditCore::commit_composing`]); history stacks are preserved.
+///
 /// Returns the value delta, or `None` when the value did not change
 /// (including on an invalid core).
 #[must_use]
@@ -277,6 +301,7 @@ pub fn apply_ime_preedit_to_core(
 /// composing start, and no undo step is recorded. This is the
 /// `Ime::Disabled` (and cancel) step — Bevy's native drain likewise
 /// clears the in-progress composition instead of committing it.
+///
 /// Returns the value delta, or `None` when no composition was active.
 #[must_use]
 pub fn cancel_ime_composing_in_core(core: &mut TextEditCore) -> Option<TextEditingDelta> {
@@ -296,10 +321,12 @@ pub fn cancel_ime_composing_in_core(core: &mut TextEditCore) -> Option<TextEditi
 ///
 /// The composing range's text is replaced by `text` as one undo step
 /// (or, with no active composition, `text` is inserted at the caret
-/// replacing any selection). Returns the value delta, or `None` when
-/// the value did not change — in particular when `text` equals the
-/// text already in the composing range, the common shape where the
-/// committed string is the preedit text.
+/// replacing any selection).
+///
+/// Returns the value delta, or `None` when the value did not change —
+/// in particular when `text` equals the text already in the composing
+/// range, the common shape where the committed string is the preedit
+/// text.
 #[must_use]
 pub fn commit_ime_to_core(core: &mut TextEditCore, text: &str) -> Option<TextEditingDelta> {
     let before = core.value().to_owned();
@@ -345,9 +372,11 @@ pub fn edit_now_ms(time: Option<&Time>) -> u64 {
 /// committed value (mirroring Bevy's native `EditableText`, whose
 /// preedit is likewise excluded from its value) in a pub mirror
 /// field, while the backing [`TextEditCore`] only carries the
-/// collapsed composing range at the caret. This helper is the one
-/// place that knows that mapping, so the design states cannot drift
-/// from each other or from the core-level helpers above.
+/// collapsed composing range at the caret.
+///
+/// This helper is the one place that knows that mapping, so the
+/// design states cannot drift from each other or from the core-level
+/// helpers above.
 pub fn set_ime_preedit_mirror(core: &mut TextEditCore, caret: usize) {
     core.set_composing_range(caret, caret);
 }
@@ -381,8 +410,9 @@ pub fn ime_mirror_composing_range(
 /// One `Ime` message classified for headless application.
 ///
 /// This is the shared vocabulary of every headless `IME` drain in
-/// the workspace (foundation, Md3, Cupertino; WP-A03/A03): the
-/// drains differ only in *when* they apply each step relative to
+/// the workspace (foundation, Md3, Cupertino; WP-A03/A03).
+///
+/// The drains differ only in *when* they apply each step relative to
 /// same-frame `KeyboardInput` handling and in how the target state
 /// publishes the edit (materialised core value vs. preedit mirror,
 /// design-crate change events, formatter vetoes), never in how a
@@ -413,9 +443,11 @@ pub enum HeadlessImeStep {
 /// Build with [`HeadlessImeBatch::drain`], which consumes every
 /// queued message even when the caller then decides not to apply
 /// any of them (native-owned `IME`, no focused field, read-only
-/// target): a stale preedit/commit must never replay into a later
-/// focus (the drain-first contract of Bevy's own `on_ime_input` and
-/// of every drain here).
+/// target).
+///
+/// A stale preedit/commit must never replay into a later focus (the
+/// drain-first contract of Bevy's own `on_ime_input` and of every
+/// drain here).
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct HeadlessImeBatch {
     steps: Vec<HeadlessImeStep>,
@@ -499,11 +531,13 @@ impl HeadlessImeBatch {
 /// a [`TextEditCore`] directly: preedits materialise into the value,
 /// commits replace the composition as one undo step, and both
 /// `Disabled`/`Enabled` discard the composition.
+///
 /// [`FormFieldState`](super::FormFieldState) and the design-crate
 /// states instead route the same steps through their outside-the-value
-/// preedit mirrors (see [`set_ime_preedit_mirror`]); the foundation
-/// headless drain applies the field methods, the native mirror
-/// (`super::native_text`) projects Bevy's own compose state.
+/// preedit mirrors (see [`set_ime_preedit_mirror`]).
+///
+/// The foundation headless drain applies the field methods, the native
+/// mirror (`super::native_text`) projects Bevy's own compose state.
 #[must_use]
 pub fn apply_headless_ime_step_to_core(
     core: &mut TextEditCore,
@@ -557,9 +591,11 @@ pub fn write_text_editing_delta(
 /// The logical ASCII character wins (AZERTY `Ctrl+A` arrives as the
 /// character `a` on physical `KeyQ`; found-text-input WP-2/T21),
 /// lower-cased; for non-Latin logical keys the physical A–Z key code
-/// is the fallback. This is the one shortcut-letter derivation of
-/// the workspace's headless keyboard dispatch (WP-A03/A03) —
-/// modifiers resolve through
+/// is the fallback.
+///
+/// This is the one shortcut-letter derivation of the workspace's
+/// headless keyboard dispatch (WP-A03/A03) — modifiers resolve
+/// through
 /// [`super::Modifiers::from_keyboard`]/[`super::Modifiers::from_logical_keys`]
 /// and [`super::Modifiers::observe_keyboard_input`].
 #[must_use]
@@ -622,14 +658,18 @@ pub fn matches_edit_shortcut(message: &KeyboardInput, character: &str, key_code:
 /// Bevy/winit do not expose `NumLock` state: with `NumLock` off the
 /// numpad navigation keys arrive with arrow/Home/End/Page logical
 /// keys, so a logical navigation key always wins over the physical
-/// code. With `NumLock` on they arrive as digit characters — except
-/// under Shift, where Flutter's locked table binds them to the
+/// code.
+///
+/// With `NumLock` on they arrive as digit characters — except under
+/// Shift, where Flutter's locked table binds them to the
 /// extend-selection navigation intents, so a Shift-held numpad
-/// navigation code resolves to its navigation code here (digit
-/// insertion with Shift held is therefore not available on the
-/// numpad, exactly as in Flutter's Linux map). `NumpadDecimal`
-/// resolves to Delete in both cases when its logical key is Delete
-/// or Shift is held.
+/// navigation code resolves to its navigation code here.
+///
+/// (Digit insertion with Shift held is therefore not available on the
+/// numpad, exactly as in Flutter's Linux map.)
+///
+/// `NumpadDecimal` resolves to Delete in both cases when its logical
+/// key is Delete or Shift is held.
 #[must_use]
 pub fn effective_navigation_key_code(message: &KeyboardInput, shift: bool) -> KeyCode {
     match &message.logical_key {
@@ -675,13 +715,16 @@ fn floor_char_boundary(text: &str, byte: usize) -> usize {
 ///
 /// Every message is consumed each frame — including while the native
 /// pipeline owns `IME` ([`NativeTextInputActive`]) or nothing is
-/// focused — so a preedit/commit produced without a focused field can
-/// never replay stale text into a later focus (the same drain-first
-/// contract Cupertino's keyboard system and Bevy's own `on_ime_input`
-/// follow). Application order is arrival order within the frame;
-/// design-crate keyboard systems that also edit on keystrokes order
-/// their drains after their key handling so commits land after
-/// same-frame keystrokes (WP-5 step 2).
+/// focused.
+///
+/// So a preedit/commit produced without a focused field can never
+/// replay stale text into a later focus (the same drain-first contract
+/// Cupertino's keyboard system and Bevy's own `on_ime_input` follow).
+///
+/// Application order is arrival order within the frame; design-crate
+/// keyboard systems that also edit on keystrokes order their drains
+/// after their key handling so commits land after same-frame
+/// keystrokes (WP-5 step 2).
 ///
 /// Read-only/disabled fields refuse preedits and commits exactly like
 /// the other user-edit paths. Each value change emits one

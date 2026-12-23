@@ -44,29 +44,37 @@ use super::visual_sync::visit_descendants;
 
 /// Reconciles the rendered search view with [`Md3SearchState`].
 ///
-/// The panel is spawned when [`Md3SearchState::expanded`] becomes `true`,
-/// plays its close transition when the view closes, and is reconciled
-/// whenever the query, the suggestion/result lists, the result cap, or the
-/// highlighted entry change. This replaces the former static spawn-time copy
-/// and makes [`Md3SearchState::results`] reachable by the visual shell.
-/// Flutter rebuilds its `SearchView` from `SearchAnchor` state in the same
-/// way (`search_anchor.dart:203, 690`) and animates the route push/pop over
-/// `_kOpenViewDuration` (600 ms), so a fresh open starts at
-/// [`Md3SearchViewMotion::opening`] while a state-driven reconcile keeps
-/// the running progress instead of replaying the push. The query is
-/// `Changed`-gated and the content compare is a hash
-/// ([`Md3SearchViewContent::of`]) — one allocation-free pass over the
-/// strings instead of a deep-cloned snapshot per changed frame.
+/// The panel is spawned when [`Md3SearchState::expanded`] becomes `true` and
+/// plays its close transition when the view closes. While it is open, it is
+/// reconciled whenever the query, the suggestion/result lists, the result
+/// cap, or the highlighted entry change.
+///
+/// This replaces the former static spawn-time copy and makes
+/// [`Md3SearchState::results`] reachable by the visual shell.
+///
+/// Flutter rebuilds its `SearchView` from `SearchAnchor` state the same way
+/// (`search_anchor.dart:203, 690`) and animates the route push/pop over
+/// `_kOpenViewDuration` (600 ms). A fresh open therefore starts at
+/// [`Md3SearchViewMotion::opening`], while a state-driven reconcile keeps the
+/// running progress instead of replaying the push.
+///
+/// The query is `Changed`-gated, and the content compare is a hash
+/// ([`Md3SearchViewContent::of`]) — one allocation-free pass over the strings
+/// instead of a deep-cloned snapshot per changed frame.
 ///
 /// A changed panel is recycled by slot index (see `search_view_slots`):
-/// a slot whose kind still matches keeps its entity with its
-/// value/label/a11y/selection paint rewritten in place, excess slots
-/// despawn, missing or kind-mismatched slots spawn through the same
-/// recipes as a fresh panel, and children are replaced into logical
-/// order when the appended spawns land out of place. A reused focused
-/// row therefore keeps focus with no rescue; only a despawned focused
-/// row goes through the pending-focus restore queued behind the
-/// despawns (see `restore_search_view_row_focus`).
+///
+/// - A slot whose kind still matches keeps its entity, with its
+///   value/label/a11y/selection paint rewritten in place.
+/// - Excess slots despawn.
+/// - Missing or kind-mismatched slots spawn through the same recipes as a
+///   fresh panel.
+/// - Children are replaced into logical order when the appended spawns land
+///   out of place.
+///
+/// A reused focused row therefore keeps focus with no rescue; only a
+/// despawned focused row goes through the pending-focus restore queued behind
+/// the despawns (see `restore_search_view_row_focus`).
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive search-view reconcile: hash compare, slot recycling, spawn fallback"
@@ -437,10 +445,12 @@ pub(super) fn sync_search_view_system(
 /// Flutter's `SearchView` route uses `_kOpenViewDuration` = 600 ms with
 /// `Curves.easeInOutCubicEmphasized` for the growing rect and staggered linear
 /// fade intervals for the surface, divider, icons, and list
-/// (`search_anchor.dart:38-48`). The panel scales/translates out of the bar and
-/// its themed colours fade through [`ThemeColorAlpha`], so a theme switch keeps
-/// the running transition coherent. A closing panel is despawned once its
-/// progress reaches zero. Reduced Motion snaps to the target in one step.
+/// (`search_anchor.dart:38-48`).
+///
+/// The panel scales/translates out of the bar, and its themed colours fade
+/// through [`ThemeColorAlpha`], so a theme switch keeps the running transition
+/// coherent. A closing panel is despawned once its progress reaches zero.
+/// Reduced Motion snaps to the target in one step.
 pub(super) fn animate_search_view_system(
     mut commands: Commands,
     theme: Option<Res<Md3Theme>>,
@@ -563,9 +573,10 @@ pub(super) fn animate_search_view_system(
 }
 
 /// Despawns search-view barriers whose owning search entity disappeared
-/// without running the close transition (WP-29-1/F-47: the barrier is
-/// mounted at the viewport/route root, outside the search subtree, so it
-/// no longer despawns implicitly with the owner).
+/// without running the close transition.
+///
+/// WP-29-1/F-47: the barrier is mounted at the viewport/route root, outside
+/// the search subtree, so it no longer despawns implicitly with the owner.
 pub(super) fn cleanup_search_view_barriers_system(
     mut commands: Commands,
     barriers: Query<(Entity, &Md3SearchViewBarrier)>,
@@ -582,10 +593,11 @@ pub(super) fn cleanup_search_view_barriers_system(
 ///
 /// The bar container ([`Md3SearchBarContainer`]) receives the
 /// [`Md3SearchAnchorMotion::opacity`] through its [`ThemeColorAlpha`] over
-/// 150 ms on `fastOutSlowIn` (flipped in reverse). Reduced Motion snaps the
-/// fade to its target in one step. A statically spawned expanded search
-/// keeps its bar visible (settled builder state) until the expansion state
-/// first toggles at runtime.
+/// 150 ms on `fastOutSlowIn` (flipped in reverse).
+///
+/// Reduced Motion snaps the fade to its target in one step. A statically
+/// spawned expanded search keeps its bar visible (settled builder state)
+/// until the expansion state first toggles at runtime.
 pub(super) fn animate_search_anchor_system(
     theme: Option<Res<Md3Theme>>,
     time: Option<Res<Time>>,
@@ -618,15 +630,17 @@ pub(super) fn animate_search_anchor_system(
 ///
 /// The label scales, travels, and cross-fades from `onSurfaceVariant` to
 /// `primary` over `_kTransitionDuration = 167 ms` (`input_decorator.dart:40`)
-/// through `fastOutSlowIn` forward and its flipped curve in reverse, and the
+/// through `fastOutSlowIn` forward and its flipped curve in reverse. The
 /// border side (width `1.0 -> 2.0`, colour outline -> `primary`) lerps on
 /// the same eased focus progress (`_BorderContainer`,
-/// `input_decorator.dart:222-251`). The
-/// filled-container hover tint follows `_kHoverDuration` (15 ms), the inline
-/// hint fades independently over 20 ms (`_kHintFadeTransitionDuration`), and
+/// `input_decorator.dart:222-251`).
+///
+/// The filled-container hover tint follows `_kHoverDuration` (15 ms), the
+/// inline hint fades independently over 20 ms (`_kHintFadeTransitionDuration`), and
 /// a newly appearing error message shakes the floating label horizontally
-/// over 167 ms (`_shakingLabelController`). The character counter is not
-/// touched here: Flutter gives it no pulse.
+/// over 167 ms (`_shakingLabelController`).
+///
+/// The character counter is not touched here: Flutter gives it no pulse.
 ///
 /// Reduced Motion resolves every transition in its end state immediately.
 /// The system runs after
@@ -988,10 +1002,12 @@ const fn text_field_transition_seconds(reduced_motion: bool) -> f32 {
 /// Resolves the unfocused and focused border colours of a text field.
 ///
 /// Mirrors `_InputDecoratorDefaultsM3.activeIndicatorBorder` /
-/// `outlineBorder` (`input_decorator.dart:5966-6009`): disabled fields sit
-/// on the dimmed `onSurface` tint at both ends, error fields stay on the
-/// `error` role (hovered unfocused on `onErrorContainer`), and plain fields
-/// travel from the unfocused outline colour to `primary` on focus.
+/// `outlineBorder` (`input_decorator.dart:5966-6009`).
+///
+/// Disabled fields sit on the dimmed `onSurface` tint at both ends, error
+/// fields stay on the `error` role (hovered unfocused on `onErrorContainer`),
+/// and plain fields travel from the unfocused outline colour to `primary` on
+/// focus.
 fn text_field_border_endpoints(
     scheme: &Md3ColorScheme,
     state: &Md3TextFieldState,

@@ -2,107 +2,136 @@
 //! of the parity diff.
 //!
 //! At every phase end the collector walks the gallery ECS in DFS
-//! document order (Bevy `Children` insertion order, roots sorted by
-//! entity bits for determinism) and emits one node per *snapshot
-//! entity*: entities carrying a [`ParityKey`], entities whose primary
-//! component maps to a known widget family in the [`kind_for`] table
-//! (the counterpart of the Flutter side's widget-type allowlist —
-//! many gallery builders attach meta/interaction only to some roots,
-//! and hover-tracking surfaces that carry interaction state without a
-//! widget family are deliberately not nodes), the preview scroller,
-//! and standalone `Text` entities outside a claiming widget root. That
-//! predicate mirrors the Flutter side's keyed/semantics/allowlist
-//! nodes, so both backends describe the same logical widget tree even
-//! though Bevy's concrete entity tree is deeper. Claiming mirrors the
-//! Flutter rule (`_isClaimingRoot` in the Flutter collector header):
-//! leaf kinds and claiming-composite kinds claim their subtree
-//! type-based, keyed or not (see `is_leaf_kind` and
-//! `tables::is_claiming_composite_kind`); unkeyed semantics-only
-//! kinds claim only when emitted. Unkeyed `button`/`generic`/`node`
-//! descendants under a claiming ancestor are internal duplicates
-//! and are suppressed, while keyed nodes always emit. Standalone
-//! icon-glyph text leaves (private-use only) are suppressed like the
-//! Flutter `Icon` surfaces, and inner unkeyed scroll previews mirror
-//! Flutter's `Scrollbar`-wrapped viewport alignment (see
-//! `collect_nodes`). The `tooltip` kind is reserved for actual
-//! tooltip surface entities (`Md3TooltipSurface`) and only emitted
-//! while the tooltip is painted — an owner button carrying tooltip
-//! state keeps its own (button) kind, as on the Flutter side where
-//! `Tooltip` is a trigger wrapper around the child. `visible` mirrors
-//! the Flutter emitter exactly: a node is visible only when it has a
-//! rect intersecting the driver viewport and no hidden ancestor
-//! (off-viewport catalog sections are emitted but invisible, and the
-//! differ drops invisible subtrees on both sides).
-//! `parent` is always the index of the nearest snapshot-node ancestor
-//! (skipping non-snapshot entities), or `null` at the top. On the
-//! gallery-root chain only the path to the `PreviewFrame` (plus overlay
-//! roots outside it) is traversed: the header/control-bar chrome is
-//! gallery furniture, not parity surface, and the Flutter collector
-//! scopes identically.
+//! document order and emits one node per *snapshot entity*.
 //!
-//! Kinds come from an explicit ordered component table
-//! ([`kind_for`]): the first matching marker/state component wins and
-//! the name is the component name with its `Md3`/`Cupertino` prefix and
-//! `State`/`Marker` suffix stripped, kebab-cased (`Md3TextFieldState`
-//! -> `text-field`, `CupertinoTabBarState` -> `tab-bar`). Range sliders
-//! report `range-slider`. Without a table hit the `Md3A11yMeta` role's
-//! debug format (lower-cased) is the kind, else `node` (an unkeyed
-//! standalone text leaf keeps the `node` fallback on purpose — see
-//! `tables::resolve_text_leaf_kind`; a keyed standalone text leaf
-//! reports `text`, the Flutter kind). Badge state reports `badge` (its builder
-//! stamps a `status` a11y role, but Flutter reports `Badge`); keyed
-//! gesture surfaces report `gesture-detector`; a standalone Cupertino
-//! wheel (`CupertinoWheelKind::Picker`) reports `cupertino-picker`
-//! while date/timer wheel columns stay internal; the Md3 tab strip
-//! reports `tabbar`; snackbar preview bars and banner surfaces
-//! report `snackbar`/`material-banner` from their state components.
+//! The walk follows Bevy `Children` insertion order, with roots sorted
+//! by entity bits for determinism.
+//!
+//! Snapshot entities are entities carrying a [`ParityKey`], entities
+//! whose primary component maps to a known widget family in the
+//! [`kind_for`] table, the preview scroller, and standalone `Text`
+//! entities outside a claiming widget root.
+//!
+//! The [`kind_for`] table is the counterpart of the Flutter side's
+//! widget-type allowlist: many gallery builders attach
+//! meta/interaction only to some roots, and hover-tracking surfaces
+//! that carry interaction state without a widget family are
+//! deliberately not nodes.
+//!
+//! That predicate mirrors the Flutter side's keyed/semantics/allowlist
+//! nodes, so both backends describe the same logical widget tree even
+//! though Bevy's concrete entity tree is deeper.
+//!
+//! Claiming mirrors the Flutter rule (`_isClaimingRoot` in the Flutter
+//! collector header). Leaf kinds and claiming-composite kinds claim
+//! their subtree type-based, keyed or not (see `is_leaf_kind` and
+//! `tables::is_claiming_composite_kind`); unkeyed semantics-only
+//! kinds claim only when emitted.
+//!
+//! Unkeyed `button`/`generic`/`node` descendants under a claiming
+//! ancestor are internal duplicates and are suppressed, while keyed
+//! nodes always emit.
+//!
+//! Standalone icon-glyph text leaves (private-use only) are suppressed
+//! like the Flutter `Icon` surfaces, and inner unkeyed scroll previews
+//! mirror Flutter's `Scrollbar`-wrapped viewport alignment (see
+//! `collect_nodes`).
+//!
+//! The `tooltip` kind is reserved for actual tooltip surface entities
+//! (`Md3TooltipSurface`) and only emitted while the tooltip is
+//! painted. An owner button carrying tooltip state keeps its own
+//! (button) kind, as on the Flutter side where `Tooltip` is a trigger
+//! wrapper around the child.
+//!
+//! `visible` mirrors the Flutter emitter exactly: a node is visible
+//! only when it has a rect intersecting the driver viewport and no
+//! hidden ancestor (off-viewport catalog sections are emitted but
+//! invisible, and the differ drops invisible subtrees on both sides).
+//!
+//! `parent` is always the index of the nearest snapshot-node ancestor
+//! (skipping non-snapshot entities), or `null` at the top.
+//!
+//! On the gallery-root chain only the path to the `PreviewFrame` (plus
+//! overlay roots outside it) is traversed: the header/control-bar
+//! chrome is gallery furniture, not parity surface, and the Flutter
+//! collector scopes identically.
+//!
+//! Kinds come from an explicit ordered component table ([`kind_for`]):
+//! the first matching marker/state component wins and the name is the
+//! component name with its `Md3`/`Cupertino` prefix and `State`/`Marker`
+//! suffix stripped, kebab-cased (`Md3TextFieldState` -> `text-field`,
+//! `CupertinoTabBarState` -> `tab-bar`). Range sliders report
+//! `range-slider`.
+//!
+//! Without a table hit the `Md3A11yMeta` role's debug format
+//! (lower-cased) is the kind, else `node`. An unkeyed standalone text
+//! leaf keeps the `node` fallback on purpose (see
+//! `tables::resolve_text_leaf_kind`); a keyed standalone text leaf
+//! reports `text`, the Flutter kind.
+//!
+//! Badge state reports `badge` (its builder stamps a `status` a11y
+//! role, but Flutter reports `Badge`); keyed gesture surfaces report
+//! `gesture-detector`; a standalone Cupertino wheel
+//! (`CupertinoWheelKind::Picker`) reports `cupertino-picker` while
+//! date/timer wheel columns stay internal; the Md3 tab strip reports
+//! `tabbar`; snackbar preview bars and banner surfaces report
+//! `snackbar`/`material-banner` from their state components.
+//!
 //! Chips report their Flutter widget type from `Md3ChipState.kind`
 //! (`actionchip`/`filterchip`/`choicechip`/`inputchip`/`chip`, see
-//! `tables::chip_kind_for`) instead of the shared button marker;
-//! toggle-tile rows report `switchlisttile`/`checkboxlisttile`/
+//! `tables::chip_kind_for`) instead of the shared button marker.
+//! Toggle-tile rows report `switchlisttile`/`checkboxlisttile`/
 //! `radiolisttile` (role-only row with the control state below it,
 //! `tables::list_tile_kind_for`) and their embedded control emits no
-//! node, mirroring Flutter's round-2 tile plumbing suppression;
-//! bottom sheets report `bottomsheet` from `Md3SheetState.kind`;
-//! side-sheet surfaces emit no node (the Flutter emitter omits
-//! the `Drawer` surface from its allowlist), so their children
-//! surface directly — see the suppression flag in
-//! `collect_nodes`. Menu items report `menuitembutton` and
-//! enabled list items `listtile` (disabled rows keep `listitem`).
+//! node, mirroring Flutter's round-2 tile plumbing suppression.
+//!
+//! Bottom sheets report `bottomsheet` from `Md3SheetState.kind`;
+//! side-sheet surfaces emit no node (the Flutter emitter omits the
+//! `Drawer` surface from its allowlist), so their children surface
+//! directly (see the suppression flag in `collect_nodes`). Menu items
+//! report `menuitembutton` and enabled list items `listtile` (disabled
+//! rows keep `listitem`).
+//!
 //! A keyed sized-box wrapper whose sole picker-shaped child carries
 //! the Cupertino date/timer state reports that child's
 //! `date-picker`/`timer-picker` kind (the differ folds both onto
 //! `picker`, like Flutter's `CupertinoDatePicker`/`CupertinoTimerPicker`)
-//! and the state child still emits beneath it. An unkeyed inner scroll
-//! viewport with a scrollbar track emits the track node ahead of
-//! the viewport (mirroring Flutter's `Scrollbar`/`CupertinoScrollbar`
-//! wrapper around the scrollable) and its row texts parent-align
-//! under the track, regardless of where the track sits among the
-//! viewport's children.
+//! and the state child still emits beneath it.
+//!
+//! An unkeyed inner scroll viewport with a scrollbar track emits the
+//! track node ahead of the viewport (mirroring Flutter's
+//! `Scrollbar`/`CupertinoScrollbar` wrapper around the scrollable) and
+//! its row texts parent-align under the track, regardless of where the
+//! track sits among the viewport's children.
 //!
 //! Phase callbacks reuse the recorded callback log, grouped by the
 //! phase's `expect` contract: only events whose canonical name (see
 //! [`canonical_callback_name`], a port of the Flutter driver's
 //! `_normalise_expectation_callback`) matches a declared expect
-//! callback name are kept — phases without expects (or without
-//! callback entries) snapshot to an empty list, exactly like the
-//! Flutter side, whose callbacks derive solely from passed expect
-//! entries. The screenshot-drained
-//! end of a phase is the collection instant (the ops-empty points in
-//! `replay.rs`), matching the frame capture. Callback keys that
-//! resolve only to the gallery-root key (`md3-gallery-root`, gallery
-//! furniture every unkeyed entity resolves to) emit `null` instead:
-//! the root is not a widget identity, and the differ treats a null
-//! callback key as a wildcard against the Flutter side's
-//! expectation-derived keys.
+//! callback name are kept.
+//!
+//! Phases without expects (or without callback entries) snapshot to an
+//! empty list, exactly like the Flutter side, whose callbacks derive
+//! solely from passed expect entries. The screenshot-drained end of a
+//! phase is the collection instant (the ops-empty points in
+//! `replay.rs`), matching the frame capture.
+//!
+//! Callback keys that resolve only to the gallery-root key
+//! (`md3-gallery-root`, gallery furniture every unkeyed entity
+//! resolves to) emit `null` instead: the root is not a widget
+//! identity, and the differ treats a null callback key as a wildcard
+//! against the Flutter side's expectation-derived keys.
 //!
 //! Radio `value` is the selected bool from the toggled a11y meta
 //! (Flutter `Radio` reports `groupValue == value`); keyed containers
 //! inside a radio-group subtree carry the group's selected index,
-//! mirroring the Flutter emitter's keyed-stage branch. Radio-kind
-//! `text`/a11y label are the entity's own `Text` only: Flutter reports
-//! `Radio` text as `null` (its label is a sibling `Text` widget),
-//! while Bevy paints the label as a child of the radio entity.
+//! mirroring the Flutter emitter's keyed-stage branch.
+//!
+//! Radio-kind `text`/a11y label are the entity's own `Text` only:
+//! Flutter reports `Radio` text as `null` (its label is a sibling
+//! `Text` widget), while Bevy paints the label as a child of the radio
+//! entity.
+//!
 //! Text-field/search descendant joins prune the editable value text
 //! (the `*ValueText`/`Md3SearchQueryText` markers, Flutter's
 //! `EditableText` pruning) so entered text never joins label, hint,
@@ -111,12 +140,14 @@
 //!
 //! Segmented-button `value` is the sorted selected-index list from
 //! the `SegmentedButton` component (the Flutter `SegmentedButton`
-//! selected set). Switch/checkbox *list-tile rows* carry no state
-//! component of their own (the checked state lives on the inner
-//! switch/checkbox, whose node emits `value` from its state); the row
-//! node therefore falls back to the toggled a11y meta its builder
-//! stamps on the row, which is the same bool the Flutter
-//! `SwitchListTile`/`CheckboxListTile` widget reports.
+//! selected set).
+//!
+//! Switch/checkbox *list-tile rows* carry no state component of their
+//! own (the checked state lives on the inner switch/checkbox, whose
+//! node emits `value` from its state); the row node therefore falls
+//! back to the toggled a11y meta its builder stamps on the row, which
+//! is the same bool the Flutter `SwitchListTile`/`CheckboxListTile`
+//! widget reports.
 //!
 //! `opacity` is always `null`: Bevy state layers, disabled alphas and
 //! animated fades live in several unrelated components, so there is no
@@ -124,18 +155,26 @@
 //!
 //! A11y fields mirror the widget-side sync precedence (Md3 meta OR
 //! interaction state, foundation `SemanticsProperties`, the synced
-//! `AccessibilityNode`, and the kind's own state component — see
-//! `build_node`): `disabled` is monotonic across those sources,
+//! `AccessibilityNode`, and the kind's own state component; see
+//! `build_node`).
+//!
+//! `disabled` is monotonic across those sources.
+//!
 //! `selected` consults interaction/`AccessibilityNode` only off the
 //! toggle-mirror kinds (checkbox/switch/radio keep `selected=false`
 //! while their interaction mirrors `checked`, which rides in
-//! `toggled`), and labels resolve MergeSemantics-style for leaf and
-//! claiming-composite kinds (own label first, descendant fragments
-//! after; an own label matching no fragment is an accessible-name
-//! override and wins alone). Standalone text leaves under a merge
-//! carrier (`MergeSemanticsNode`, Cupertino list-tile root) carry
-//! the carrier's merged label, like Flutter's merged-semantics
-//! resolution. Empty `generic` passthrough wrappers around buttons
+//! `toggled`).
+//!
+//! Labels resolve MergeSemantics-style for leaf and claiming-composite
+//! kinds (own label first, descendant fragments after; an own label
+//! matching no fragment is an accessible-name override and wins
+//! alone).
+//!
+//! Standalone text leaves under a merge carrier (`MergeSemanticsNode`,
+//! Cupertino list-tile root) carry the carrier's merged label, like
+//! Flutter's merged-semantics resolution.
+//!
+//! Empty `generic` passthrough wrappers around buttons
 //! (split-button/button-group/FAB-menu roots) are suppressed like
 //! Flutter's pure merge wrappers around a leaf.
 //!
@@ -145,24 +184,29 @@
 //! (normalized; icon-glyph-only fragments dropped; hidden,
 //! `Display::None`, tooltip-surface, editable-value and clear-button
 //! subtrees pruned — placeholder hints exempt, they stay in
-//! Flutter's element tree). Repeated texts from distinct siblings are real
-//! content and never deduplicated. Labels (see
-//! [`collect_label_fragments`]) join descendant fragments in DFS
-//! order: a labelled descendant's label takes the position of its
-//! matching painted text, distinct sibling texts (subtitle,
-//! leading) follow in order, and an override matching no painted
-//! text wins at the descendant's position. Icon-only buttons (a
-//! `button` kind whose subtree has no visible text — the snackbar
-//! close button) own their semantics and never merge into a
-//! carrier; text buttons merge their label like any labelled
-//! descendant. Kind-specific derivations: `dropdown` text/label is
-//! the supporting line plus every entry label once (state-derived,
-//! open or closed; the selection rides only in `value`);
-//! `expansion-tile` text/label is the header leading/title/subtitle
-//! plus body rows only while expanded (the `Display::None`
-//! collapsed body is pruned like Flutter's unbuilt body); radio and
-//! text-field/search labels follow the node's own text (see
-//! `build_node`).
+//! Flutter's element tree).
+//!
+//! Repeated texts from distinct siblings are real content and never
+//! deduplicated.
+//!
+//! Labels (see [`collect_label_fragments`]) join descendant fragments
+//! in DFS order: a labelled descendant's label takes the position of
+//! its matching painted text, distinct sibling texts (subtitle,
+//! leading) follow in order, and an override matching no painted text
+//! wins at the descendant's position.
+//!
+//! Icon-only buttons (a `button` kind whose subtree has no visible
+//! text — the snackbar close button) own their semantics and never
+//! merge into a carrier; text buttons merge their label like any
+//! labelled descendant.
+//!
+//! Kind-specific derivations: `dropdown` text/label is the supporting
+//! line plus every entry label once (state-derived, open or closed;
+//! the selection rides only in `value`); `expansion-tile` text/label
+//! is the header leading/title/subtitle plus body rows only while
+//! expanded (the `Display::None` collapsed body is pruned like
+//! Flutter's unbuilt body); radio and text-field/search labels follow
+//! the node's own text (see `build_node`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -263,6 +307,7 @@ pub(crate) struct SnapshotCollector {
 }
 
 impl SnapshotCollector {
+    /// Drops the collected phases so the next scenario starts empty.
     pub(crate) fn clear(&mut self) {
         self.phases.clear();
     }
@@ -289,10 +334,12 @@ pub(crate) fn round_dp(value: f32, places: u32) -> f64 {
     }
 }
 
+/// Rounds a float to two decimal places for JSON output.
 pub(crate) fn round2(value: f32) -> f64 {
     round_dp(value, 2)
 }
 
+/// Rounds a float to four decimal places for JSON output.
 pub(crate) fn round4(value: f32) -> f64 {
     round_dp(value, 4)
 }
@@ -308,10 +355,13 @@ pub(crate) fn normalize_text(text: &str) -> Option<String> {
     }
 }
 
+/// Normalizes an optional text fragment, treating an empty result as
+/// absent.
 fn normalize_opt(text: Option<&str>) -> Option<String> {
     text.and_then(normalize_text)
 }
 
+/// Keeps the first `max` characters of `text`.
 fn truncate_chars(text: &str, max: usize) -> String {
     text.chars().take(max).collect()
 }
@@ -532,6 +582,7 @@ pub(crate) struct SnapshotQueries<'w, 's> {
     cupertino_placeholders: Query<'w, 's, (), With<CupertinoTextFieldPlaceholderText>>,
 }
 
+/// The entity's parent, when it has one.
 fn parent_of(entity: Entity, queries: &SnapshotQueries) -> Option<Entity> {
     queries.parents.get(entity).ok().map(ChildOf::parent)
 }
@@ -599,6 +650,9 @@ fn node_text(entity: Entity, queries: &SnapshotQueries) -> Option<String> {
     }
 }
 
+/// Collects normalized descendant `Text` fragments in DFS order, bounded
+/// by [`MAX_TEXT_DEPTH`] and [`MAX_TEXT_FRAGMENTS`] and skipping pruned
+/// subtrees.
 fn collect_descendant_texts(
     entity: Entity,
     queries: &SnapshotQueries,
@@ -681,6 +735,7 @@ fn node_bounds(entity: Entity, queries: &SnapshotQueries) -> Option<[f32; 4]> {
     ])
 }
 
+/// The `[x, y, w, h]` bounds as a rounded JSON rect object.
 fn rect_json(bounds: [f32; 4]) -> Value {
     json!({
         "x": round2(bounds[0]),
@@ -700,6 +755,7 @@ fn rect_intersects_viewport(bounds: [f32; 4]) -> bool {
     w > 0.0 && h > 0.0 && x < DRIVER_WIDTH && y < DRIVER_HEIGHT && x + w > 0.0 && y + h > 0.0
 }
 
+/// The corner radius in pixels when either axis is authored as `Val::Px`.
 const fn corner_px(corner: CornerRadius) -> Option<f32> {
     match (corner.x, corner.y) {
         (Val::Px(value), _) | (_, Val::Px(value)) => Some(value),
@@ -707,6 +763,8 @@ const fn corner_px(corner: CornerRadius) -> Option<f32> {
     }
 }
 
+/// The node's corner radii as a JSON value: the layout-resolved radii
+/// when rounded, else the authored `Val::Px` corners, else `null`.
 fn node_radius(entity: Entity, queries: &SnapshotQueries) -> Value {
     let Ok((node, _transform, computed)) = queries.nodes.get(entity) else {
         return Value::Null;

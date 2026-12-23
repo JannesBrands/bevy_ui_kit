@@ -3,18 +3,21 @@
 //! `CustomMultiChildLayout`, WP-27-2/C-L21).
 //!
 //! Both widgets follow Flutter's `RenderFlow` /
-//! `RenderCustomMultiChildLayoutBox` shape: the delegate fixes the
+//! `RenderCustomMultiChildLayoutBox` shape. The delegate fixes the
 //! container size from the incoming constraints (`getSize`, then
 //! `constraints.constrain`, `rendering/flow.dart:267-270` and
-//! `rendering/custom_layout.dart:360-363`) and then decides every
-//! child's constraints and placement. Bevy/Taffy exposes neither the
-//! incoming constraints nor a mid-layout delegate call, so the
-//! post-layout passes reconstruct the incoming interval from the
-//! ancestor styles (`runtime_common::parent_probe`, WP-2) exactly
-//! like the `FittedBox` and intrinsic passes, deflate it into the
-//! content box, and write the delegate's decisions onto the child
-//! `Node`s in pixels. The writes land in the next layout pass —
-//! the accepted one-pass lag of every runtime system here.
+//! `rendering/custom_layout.dart:360-363`), then decides every child's
+//! constraints and placement.
+//!
+//! Bevy/Taffy exposes neither the incoming constraints nor a mid-layout
+//! delegate call. The post-layout passes reconstruct the incoming
+//! interval from the ancestor styles (`runtime_common::parent_probe`,
+//! WP-2), exactly like the `FittedBox` and intrinsic passes. They
+//! deflate it into the content box and write the delegate's decisions
+//! onto the child `Node`s in pixels.
+//!
+//! The writes land in the next layout pass — the accepted one-pass lag
+//! of every runtime system here.
 
 use super::box_constraints::BoxConstraints;
 use super::runtime_common::{
@@ -43,10 +46,11 @@ pub(super) struct PricedInterval {
     pub(super) extents: [Val; 2],
 }
 
-/// Prices the content-box incoming interval for `entity`: pixel
-/// minima from its own bounds floored by the parent pixel minimum,
-/// pixel maxima cut by the reconstructed definite maximum (WP-2)
-/// minus own margins; padding/border deflate the interval for a
+/// Prices the content-box incoming interval for `entity`.
+///
+/// Pixel minima come from its own bounds, floored by the parent pixel
+/// minimum. Pixel maxima are cut by the reconstructed definite maximum
+/// (WP-2) minus own margins. Padding/border deflate the interval for a
 /// border-box root (the `FittedBox` pricing shape).
 #[allow(
     clippy::too_many_arguments,
@@ -147,16 +151,19 @@ pub(super) fn price_multi_child_interval(
     })
 }
 
-/// Resolves the delegate-driven root size: `constraints.constrain(
-/// delegateSize)` per axis (Flutter's `_getSize`,
-/// `rendering/flow.dart:269`), written in border-box pixels on axes
-/// the runtime owns (`auto`, a `100%` spawn fill, or the recorded
-/// pixel fill). A host-chosen extent on an axis always wins and the
-/// measured content size is authoritative there. A non-finite
-/// constrained size (the default `biggest` under an unbounded axis)
-/// writes nothing and releases a stale recorded fill back to
-/// `auto`. Returns the own content-box size the delegate context
-/// works in.
+/// Resolves the delegate-driven root size.
+///
+/// Each axis gets `constraints.constrain(delegateSize)` (Flutter's
+/// `_getSize`, `rendering/flow.dart:269`), written in border-box pixels
+/// on axes the runtime owns (`auto`, a `100%` spawn fill, or the
+/// recorded pixel fill).
+///
+/// A host-chosen extent on an axis always wins, and the measured content
+/// size is authoritative there. A non-finite constrained size (the
+/// default `biggest` under an unbounded axis) writes nothing and
+/// releases a stale recorded fill back to `auto`.
+///
+/// Returns the own content-box size the delegate context works in.
 pub(super) fn resolve_own_size(
     entity: Entity,
     nodes: &mut Query<&mut Node>,
@@ -221,12 +228,13 @@ fn write_bound(
     }
 }
 
-/// Stamps the delegate's child [`BoxConstraints`] onto a child root
-/// in pixels: finite minima write `Px`, finite maxima write `Px`,
-/// an infinite maximum clears the bound to `auto`. The delegate
-/// owns these bounds (the `layoutChild` / `getConstraintsForChild`
-/// decision), so a host pixel/percent stamp on the child root is
-/// superseded on the next pass.
+/// Stamps the delegate's child [`BoxConstraints`] onto a child root in
+/// pixels.
+///
+/// Finite minima write `Px`, finite maxima write `Px`, and an infinite
+/// maximum clears the bound to `auto`. The delegate owns these bounds
+/// (the `layoutChild` / `getConstraintsForChild` decision), so a host
+/// pixel/percent stamp on the child root is superseded on the next pass.
 pub(super) fn stamp_child_constraints(
     nodes: &mut Query<&mut Node>,
     child: Entity,
@@ -280,13 +288,16 @@ pub(super) fn stamp_child_constraints(
     );
 }
 
-/// Stamps a delegate `positionChild` offset onto a child root:
-/// `left`/`top` in pixels (non-finite components read as `0.0`),
-/// trailing insets cleared so the offset alone places the child.
+/// Stamps a delegate `positionChild` offset onto a child root.
+///
+/// `left`/`top` are written in pixels (non-finite components read as
+/// `0.0`) and the trailing insets are cleared, so the offset alone
+/// places the child.
+///
 /// The child is absolutized here (the one choke point both delegate
 /// passes stamp through): a child appended after spawn arrives
-/// relative, and Taffy would flow-place it so its flex slot adds on
-/// top of the delegate offset — mirroring the spawn path, which
+/// relative, and Taffy would flow-place it so its flex slot adds on top
+/// of the delegate offset. This mirrors the spawn path, which
 /// absolutizes builder children at the origin.
 pub(super) fn stamp_child_position(nodes: &mut Query<&mut Node>, child: Entity, offset: Vec2) {
     let Ok(mut node) = nodes.get_mut(child) else {

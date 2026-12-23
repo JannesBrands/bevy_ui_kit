@@ -1,3 +1,6 @@
+//! Step system for animated box geometry: dimensions, corner radius,
+//! padding/margin edges and background colour.
+
 use crate::layout::TickerGate;
 use crate::motion::animated_box::{AnimatedBoxState, AnimatedPrimitiveCompleted};
 use crate::motion::fractional::FractionallySizedLayer;
@@ -9,15 +12,16 @@ use bevy::ecs::system::{Commands, Query, Res};
 use bevy::time::Time;
 use bevy::ui::{BackgroundColor, BorderRadius, Node, Val};
 
-/// Advances [`AnimatedBoxState`] springs/timed curves and writes them back
-/// into [`Node`] / [`BackgroundColor`].
+/// Advances [`AnimatedBoxState`] springs and timed curves and writes the
+/// results back into [`Node`] and [`BackgroundColor`].
 ///
-/// Local exclusions (the only ones this domain needs): `Without<
-/// AnimatedVisibilityState>` preserves the documented exclusive pair — an
-/// [`AnimatedBoxState`] and an [`AnimatedVisibilityState`] both own the
-/// container `Node` and must not both drive it — and `Without<
-/// FractionallySizedLayer>` keeps layer entities (whose `Node` belongs to
-/// the fractionally-sized system) out of this query.
+/// The query has two local exclusions:
+///
+/// * `Without<AnimatedVisibilityState>` preserves the documented exclusive
+///   pair: an [`AnimatedBoxState`] and an [`AnimatedVisibilityState`] both
+///   own the container `Node` and must not both drive it.
+/// * `Without<FractionallySizedLayer>` keeps layer entities out, since their
+///   `Node` belongs to the fractionally-sized system.
 pub(crate) fn step_boxes_system(
     time: Option<Res<Time>>,
     config: Option<Res<UiMotionConfig>>,

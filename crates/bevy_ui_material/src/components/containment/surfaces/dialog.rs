@@ -47,6 +47,7 @@ pub const DIALOG_CORNER_RADIUS_DP: f32 = 28.0;
 /// Flutter only *recommends* 560 dp as the M3 maximum (`dialog.dart:49-57`);
 /// the default constraint is loose (`minWidth: 280`, no tight width and no
 /// maximum, `dialog.dart:275`), so a basic dialog may grow past 560 dp.
+///
 /// Hosts that want the recommended cap pass this constant to
 /// [`Md3Dialog::max_width`]. The scrim inset padding keeps the surface
 /// inside the viewport on small windows regardless of the cap.
@@ -118,9 +119,10 @@ impl Md3DialogKind {
 /// the M3 defaults are `Clip.none` for both kinds
 /// (`_DialogDefaultsM3.clipBehavior`, `dialog.dart:1967`;
 /// `_DialogFullscreenDefaultsM3`, `dialog.dart:1942`), so
-/// [`Self::Visible`] is the default here too. The clipping variants
-/// bound the surface with `Overflow::clip()` and paint foundation
-/// corner-cutout occluders along the shape arc against the scrim
+/// [`Self::Visible`] is the default here too.
+///
+/// The clipping variants bound the surface with `Overflow::clip()` and paint
+/// foundation corner-cutout occluders along the shape arc against the scrim
 /// colour, mirroring `Material.clipBehavior`'s shape clip.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -213,8 +215,10 @@ impl Md3DialogState {
     ///
     /// This replaces the former stored `dismissible` field, which could go
     /// stale when a host mutated only that field at runtime (the dismissal
-    /// paths never consulted it). The two gates below remain the single
-    /// source of truth; this aggregate is derived from them on every read.
+    /// paths never consulted it).
+    ///
+    /// The two gates remain the single source of truth; this aggregate is
+    /// derived from them on every read.
     #[must_use]
     pub const fn dismissible(&self) -> bool {
         self.barrier_dismissible && self.escape_dismissible
@@ -550,11 +554,12 @@ impl Md3Dialog {
     /// section (Flutter `AlertDialog.contentPadding`,
     /// `dialog.dart:434,588-596`): replaces the computed default
     /// before the `_scalePadding` rule runs (L/R scale, top only at
-    /// the very top of the stack, bottom never). An explicit override
-    /// also pads a custom `spawn_with_content` subtree in the same
-    /// content wrapper, mirroring Flutter padding every `content`
-    /// widget (`dialog.dart:863-878`); without the override custom
-    /// content stays unpadded like a Flutter `Dialog` child.
+    /// the very top of the stack, bottom never).
+    ///
+    /// An explicit override also pads a custom `spawn_with_content` subtree
+    /// in the same content wrapper, mirroring Flutter padding every `content`
+    /// widget (`dialog.dart:863-878`); without the override custom content
+    /// stays unpadded like a Flutter `Dialog` child.
     #[must_use]
     pub const fn content_padding(mut self, padding: Md3EdgeInsets) -> Self {
         self.padding_overrides.content = Some(padding);
@@ -663,8 +668,9 @@ impl Md3Dialog {
     ///
     /// Flutter's `Dialog.insetPadding` defaults to
     /// [`DIALOG_INSET_PADDING`] for basic dialogs and [`Md3EdgeInsets::ZERO`]
-    /// for full-screen dialogs; an explicit value applies to both. The
-    /// value is the *base* inset: at runtime the viewport sync adds the
+    /// for full-screen dialogs; an explicit value applies to both.
+    ///
+    /// The value is the *base* inset: at runtime the viewport sync adds the
     /// system view insets (and the safe area behind
     /// [`Self::use_safe_area`]) on top, mirroring
     /// `MediaQuery.viewInsetsOf(context) + insetPadding`
@@ -680,9 +686,11 @@ impl Md3Dialog {
     /// Mirrors Flutter's `Dialog.alignment` (`dialog.dart:82,234-240`;
     /// default `Alignment.center`, `dialog.dart:1964`), reduced to the
     /// nine placements a flex scrim can express (see
-    /// [`Md3DialogAlignment`]). Full-screen dialogs fill the scrim, so
-    /// the placement has no visible effect for them — like Flutter,
-    /// where the full-screen constructor pins `alignment = null`.
+    /// [`Md3DialogAlignment`]).
+    ///
+    /// Full-screen dialogs fill the scrim, so the placement has no visible
+    /// effect for them — like Flutter, where the full-screen constructor
+    /// pins `alignment = null`.
     #[must_use]
     pub const fn alignment(mut self, alignment: Md3DialogAlignment) -> Self {
         self.alignment = alignment;
@@ -694,9 +702,11 @@ impl Md3Dialog {
     /// Mirrors `DialogRoute.useSafeArea` (default `true`,
     /// `dialog.dart:1827`): when on, the viewport's safe-area insets are
     /// added to the effective inset padding on top of the always-applied
-    /// view insets (`dialog.dart:268,1844-1846`). The runtime sync runs
-    /// from [`Md3ViewportContext`](crate::Md3ViewportContext); without a
-    /// viewport resource the authored inset stands unchanged.
+    /// view insets (`dialog.dart:268,1844-1846`).
+    ///
+    /// The runtime sync runs from
+    /// [`Md3ViewportContext`](crate::Md3ViewportContext); without a viewport
+    /// resource the authored inset stands unchanged.
     #[must_use]
     pub const fn use_safe_area(mut self, use_safe_area: bool) -> Self {
         self.use_safe_area = use_safe_area;
@@ -731,6 +741,7 @@ impl Md3Dialog {
     /// default is `Colors.transparent` (`dialog.dart:1981`), so a basic
     /// dialog keeps its 6 dp elevation (`ElevationLevel::Level3`) but
     /// paints no shadow; pass an opaque colour to restore one.
+    ///
     /// Full-screen dialogs stay at elevation 0 either way
     /// (`dialog.dart:99`).
     #[must_use]
@@ -822,9 +833,11 @@ impl Md3Dialog {
     /// `dialog.dart:1830`, ADAPT-29): the route's Foundation
     /// `DisplayFeatureSubScreen` wrapper pads to the sub-screen closest
     /// to the anchor and publishes the reduced child media query that
-    /// feeds the dialog's insets. Without an anchor the wrapper follows
-    /// the theme direction (LTR top-left, RTL top-right); without
-    /// obstructing display features it is a zero-padding passthrough.
+    /// feeds the dialog's insets.
+    ///
+    /// Without an anchor the wrapper follows the theme direction (LTR
+    /// top-left, RTL top-right); without obstructing display features it is
+    /// a zero-padding passthrough.
     #[must_use]
     pub const fn anchor_point(mut self, anchor_point: Vec2) -> Self {
         self.anchor_point = Some(anchor_point);
@@ -849,8 +862,9 @@ impl Md3Dialog {
     /// ([`Md3TraversalEdgeBehavior`](crate::components::containment::Md3TraversalEdgeBehavior))
     /// and published into the foundation focus scope while the dialog
     /// route is open; unset keeps Flutter's `closedLoop` default
-    /// (`dialog.dart:1665`). Dismissing removes the carrier and reopening
-    /// restores it.
+    /// (`dialog.dart:1665`).
+    ///
+    /// Dismissing removes the carrier and reopening restores it.
     #[must_use]
     pub const fn traversal_edge_behavior(
         mut self,
@@ -901,16 +915,19 @@ impl Md3Dialog {
     /// spawner plus the surface entity itself, so hosts can spawn custom
     /// content and wire observers that need the dialog entity (the
     /// [`Md3SimpleDialog`](super::simple_dialog::Md3SimpleDialog) options
-    /// list is built exactly this way). The custom content counts as the
-    /// dialog's content section for the section-padding table (a title
-    /// above it ends flush, `dialog.dart:825-832`), but — like a Flutter
-    /// `Dialog` child — it receives no padding of its own unless the
-    /// builder set an explicit [`Self::content_padding`] override, in
-    /// which case the subtree rides in the same padded content wrapper
-    /// as the supporting-text section (`dialog.dart:863-878`; a
-    /// full-screen page without that override therefore stays
-    /// edge-to-edge). With `scrollable(true)` the sections and the custom
-    /// content scroll together while actions stay pinned.
+    /// list is built exactly this way).
+    ///
+    /// The custom content counts as the dialog's content section for the
+    /// section-padding table (a title above it ends flush,
+    /// `dialog.dart:825-832`), but — like a Flutter `Dialog` child — it
+    /// receives no padding of its own unless the builder set an explicit
+    /// [`Self::content_padding`] override. With that override the subtree
+    /// rides in the same padded content wrapper as the supporting-text
+    /// section (`dialog.dart:863-878`; a full-screen page without it
+    /// therefore stays edge-to-edge).
+    ///
+    /// With `scrollable(true)` the sections and the custom content scroll
+    /// together while actions stay pinned.
     #[must_use]
     pub fn spawn_with_content<F>(
         self,
@@ -1137,9 +1154,10 @@ impl Default for Md3Dialog {
 /// Flutter's `DialogRoute` animates surface and barrier out together over
 /// 150 ms with `Curves.easeOut` (`dialog.dart:1852-1865`) before the route
 /// leaves the tree. The observer therefore retargets both timed fades onto
-/// the same clock instead of hiding the surface immediately: the primitives
-/// step collapses the surface node when its fade reaches zero, the scrim
-/// completion observer does the same for the barrier, and
+/// the same clock instead of hiding the surface immediately.
+///
+/// The primitives step collapses the surface node when its fade reaches
+/// zero, the scrim completion observer does the same for the barrier, and
 /// [`on_md3_dialog_transition_completed`] then applies the
 /// `Visibility::Hidden` guard. Under Reduced Motion the durations collapse
 /// to zero and both nodes hide in the dismissal frame.
@@ -1332,11 +1350,12 @@ pub fn md_dialog(parent: &mut ChildSpawnerCommands<'_>, theme: &Md3Theme) -> Ent
 ///
 /// Observing the event is enough to fully close a spawned [`Md3Dialog`] or
 /// [`Md3BottomSheet`](crate::components::containment::sheets_carousel::Md3BottomSheet) /
-/// [`Md3SideSheet`](crate::components::containment::sheets_carousel::Md3SideSheet): their dismissal
-/// observers animate the surface out, move the state machine to its closed
-/// detent, and fade the modal scrim on the same clock. This makes the helper
-/// equivalent to the component-level `dismiss` methods instead of a bare
-/// notification.
+/// [`Md3SideSheet`](crate::components::containment::sheets_carousel::Md3SideSheet):
+/// their dismissal observers animate the surface out, move the state machine
+/// to its closed detent, and fade the modal scrim on the same clock.
+///
+/// This makes the helper equivalent to the component-level `dismiss` methods
+/// instead of a bare notification.
 pub fn dismiss(commands: &mut Commands, entity: Entity, reason: DismissReason) {
     commands.trigger(Md3Dismissed { entity, reason });
 }

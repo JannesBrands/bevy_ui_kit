@@ -7,8 +7,10 @@
 //! `MenuPlugin` (WP-25-7/F-11, the Md3 composition pattern): rows
 //! carry only `UiMenuItem`, the panel carries `MenuPopup`, and the
 //! plugin's popup-hop key handler moves focus inside the modal
-//! popup `TabGroup`. This module keeps only the Cupertino-local
-//! parts — paint-adjacent press/swipe tracking, type-ahead, the
+//! popup `TabGroup`.
+//!
+//! This module keeps only the Cupertino-local parts —
+//! paint-adjacent press/swipe tracking, type-ahead, the
 //! trigger/scrim toggles, and the `On<MenuEvent>` bridge that
 //! applies native selection/close actions to the anchor state and
 //! emits [`CupertinoMenuSelected`] exactly once per selection.
@@ -143,8 +145,9 @@ pub(super) fn on_menu_item_swipe_enter(
     ));
 }
 
-/// Type-ahead on a focused menu item (kept local, WP-25-7/F-11):
-/// character keys accumulate the lower-cased prefix in
+/// Type-ahead on a focused menu item (kept local, WP-25-7/F-11).
+///
+/// Character keys accumulate the lower-cased prefix in
 /// [`CupertinoMenuAnchorState::type_ahead_buffer`] (reset after
 /// [`MENU_TYPE_AHEAD_TIMEOUT_SECS`] idle) and focus/active jump to
 /// the next enabled item whose label starts with it, wrapping.
@@ -337,11 +340,12 @@ pub(super) fn on_menu_scrim_click(
 
 /// Applies one item selection to the anchor state: records the index,
 /// runs the animated close, repaints the checkmarks, and emits
-/// [`CupertinoMenuSelected`] exactly once. Shared by the per-item
-/// `Activate` observer (host/semantic activation and the native
-/// Enter/Space/click sequence, which triggers `Activate` first) and
-/// the `On<MenuEvent>` bridge's `CloseAll` row path (which only runs
-/// when the menu is still open, so the second of the pair is a
+/// [`CupertinoMenuSelected`] exactly once.
+///
+/// Shared by the per-item `Activate` observer (host/semantic activation
+/// and the native Enter/Space/click sequence, which triggers `Activate`
+/// first) and the `On<MenuEvent>` bridge's `CloseAll` row path (which only
+/// runs when the menu is still open, so the second of the pair is a
 /// no-op — see [`on_menu_event`]).
 #[allow(
     clippy::too_many_arguments,
@@ -412,10 +416,11 @@ pub(super) fn on_menu_item_activate(
 
 /// Applies Bevy's bubbling [`MenuEvent`] actions to the Cupertino
 /// anchor state (WP-25-7/F-11, the Md3 `on_menu_event` pattern,
-/// `menu_events.rs` in `bevy_ui_material`). Attached to the panel
-/// at spawn with the root/trigger captured, because `MenuEvent`
-/// rewrites its `#[event_target]` field while it bubbles — the row
-/// that originated an action is only available through
+/// `menu_events.rs` in `bevy_ui_material`).
+///
+/// Attached to the panel at spawn with the root/trigger captured, because
+/// `MenuEvent` rewrites its `#[event_target]` field while it bubbles — the
+/// row that originated an action is only available through
 /// `original_event_target()`.
 ///
 /// The native sequences this consumes:

@@ -188,20 +188,21 @@ impl ScrollbarAdvance {
 /// * scrolling or hovering the painted scrollbar strip fades it in over
 ///   [`Self::fade_duration_secs`] (default `300 ms`) through
 ///   `Curves.fastOutSlowIn` (a linear controller value painted through the
-///   cubic, flipped on the way out) — hovering the scroll *content* away
-///   from the strip does not reveal it
-///   (`_MaterialScrollbarState.handleHover` only forwards the fade when
-///   `isPointerOverScrollbar(..., forHover: true)` holds,
-///   `material_ui/scrollbar.dart:407-424`),
+///   cubic, flipped on the way out),
+/// * hovering the scroll *content* away from the strip does not reveal it:
+///   `_MaterialScrollbarState.handleHover` only forwards the fade when
+///   `isPointerOverScrollbar(..., forHover: true)` holds
+///   (`material_ui/scrollbar.dart:407-424`),
 /// * after [`Self::time_to_fade_secs`] (default `600 ms`) without movement
 ///   it fades out again over the fade duration,
 /// * hovering the strip **with a visible track** switches the thickness
 ///   instantly from `8 dp` to `12 dp` (Flutter's `_thickness` resolver,
-///   `material_ui/scrollbar.dart:326-338`) while the thumb *color* lerps to
-///   its hover color over `200 ms` (with a visible track the hover color is
-///   painted immediately instead, `material_ui/scrollbar.dart:282-286`),
-/// * [`crate::motion::UiMotionConfig::reduced_motion`] snaps every transition instead of
-///   animating it,
+///   `material_ui/scrollbar.dart:326-338`),
+/// * with a visible track the thumb *color* paints its hover color
+///   immediately; otherwise it lerps to the hover color over `200 ms`
+///   (`material_ui/scrollbar.dart:282-286`),
+/// * [`crate::motion::UiMotionConfig::reduced_motion`] snaps every transition
+///   instead of animating it,
 /// * [`ScrollbarVisibilityMode::ThumbOnly`] pins the thumb visible (Flutter
 ///   `thumbVisibility: true`), and
 ///   [`ScrollbarVisibilityMode::ThumbAndTrack`] additionally paints the track.
@@ -222,8 +223,9 @@ pub struct ScrollbarVisibility {
     /// `None` resolves to [`Self::thumb_color`] unchanged (see
     /// [`Self::resolved_hover_thumb_color`]): `RawScrollbar` has no hover
     /// darkening of its own, so the primitive default paints the same color
-    /// in both states. The Material layer passes its scheme hover color
-    /// explicitly.
+    /// in both states.
+    ///
+    /// The Material layer passes its scheme hover color explicitly.
     pub hover_thumb_color: Option<Color>,
     /// Thumb color while the native thumb is being dragged (Material
     /// `WidgetState.dragged` endpoint, painted immediately with no lerp).
@@ -281,20 +283,21 @@ pub struct ScrollbarVisibility {
     /// `widgets/scrollbar.dart:433-459`; found-scroll-sliver
     /// WP-8/SCROLL-15).
     ///
-    /// `None` (the default) resolves to
-    /// [`Self::min_thumb_length_px`] — Flutter's default — so the
-    /// painted thumb never shrinks below the regular minimum. Set a
-    /// smaller value (e.g. Cupertino's `8 dp`) to let the thumb
-    /// shrink while the content is rubber-banded past an edge.
+    /// `None` (the default) resolves to [`Self::min_thumb_length_px`] —
+    /// Flutter's default — so the painted thumb never shrinks below the
+    /// regular minimum.
+    ///
+    /// Set a smaller value (e.g. Cupertino's `8 dp`) to let the thumb shrink
+    /// while the content is rubber-banded past an edge.
     pub min_overscroll_length_px: Option<f32>,
     /// Margin at both ends of the track axis in logical pixels
     /// (Flutter `Scrollbar.mainAxisMargin`,
-    /// `widgets/scrollbar.dart:1356`; WP-8/FEHL-06).
+    /// `widgets/scrollbar.dart:1356`; WP-8/FEHL-06). Defaults to `0`.
     ///
     /// The thumb travels only within the *traversable* track
-    /// (`trackLength - 2 * margin`, `widgets/scrollbar.dart:402`),
-    /// inset by this much at both ends; the painted track itself
-    /// keeps its padded length. Defaults to `0`.
+    /// (`trackLength - 2 * margin`, `widgets/scrollbar.dart:402`), inset by
+    /// this much at both ends; the painted track itself keeps its padded
+    /// length.
     pub main_axis_margin_px: f32,
     /// Margin between the bar and the viewport's cross-axis edge in
     /// logical pixels (Flutter `Scrollbar.crossAxisMargin`,
@@ -469,15 +472,17 @@ impl ScrollbarVisibility {
     }
 
     /// Creates hidden scrollbar state with Flutter's `RawScrollbar`
-    /// primitive defaults (WP-9/S-19): `6 dp` thickness
-    /// ([`RAW_SCROLLBAR_THICKNESS_DP`], resting and hovered),
-    /// `18 dp` minimum thumb length ([`RAW_SCROLLBAR_MIN_THUMB_DP`]) and
-    /// square corners (radius `0`, Flutter's `null`-radius rectangle,
-    /// `widgets/scrollbar.dart:623-630`) — instead of the Material
-    /// `8 dp`/`48 dp`/stadium defaults [`Self::new`] keeps for
-    /// compatibility. This is the foundation overlay's own default
-    /// since WP-9; design-system layers pass their Material/Cupertino
-    /// values explicitly.
+    /// primitive defaults (WP-9/S-19).
+    ///
+    /// That is `6 dp` thickness ([`RAW_SCROLLBAR_THICKNESS_DP`], resting and
+    /// hovered), `18 dp` minimum thumb length ([`RAW_SCROLLBAR_MIN_THUMB_DP`])
+    /// and square corners (radius `0`, Flutter's `null`-radius rectangle,
+    /// `widgets/scrollbar.dart:623-630`).
+    ///
+    /// This replaces the Material `8 dp`/`48 dp`/stadium defaults
+    /// [`Self::new`] keeps for compatibility; it is the foundation overlay's
+    /// own default since WP-9, and design-system layers pass their
+    /// Material/Cupertino values explicitly.
     #[must_use]
     pub const fn new_raw(axis: ScrollAxis, mode: ScrollbarVisibilityMode) -> Self {
         let mut state = Self::new(axis, mode);
@@ -575,10 +580,12 @@ impl ScrollbarVisibility {
     ///
     /// While [`Self::dragged`] the drag color wins immediately (Flutter's
     /// `WidgetState.dragged` branch resolves before the track branch,
-    /// `material_ui/scrollbar.dart:278-280`). With a visible track Flutter
-    /// ignores the hover animation and paints the hover color immediately —
-    /// hovered or not (`material_ui/scrollbar.dart:282-286`); that case
-    /// resolves to the hover endpoint directly.
+    /// `material_ui/scrollbar.dart:278-280`).
+    ///
+    /// With a visible track Flutter ignores the hover animation and paints
+    /// the hover color immediately — hovered or not
+    /// (`material_ui/scrollbar.dart:282-286`); that case resolves to the
+    /// hover endpoint directly.
     #[must_use]
     pub fn painted_thumb_color(&self) -> Color {
         if self.dragged {
@@ -612,10 +619,9 @@ impl ScrollbarVisibility {
     /// WP-8/SCROLL-15).
     ///
     /// `None` restores the Flutter default (resolve to
-    /// [`Self::min_thumb_length_px`]). A non-finite or negative
-    /// `Some` value is sanitized to `None`; a value above the
-    /// regular minimum resolves down to it (see
-    /// [`Self::resolved_min_overscroll_length_px`]).
+    /// [`Self::min_thumb_length_px`]). A non-finite or negative `Some` value
+    /// is sanitized to `None`; a value above the regular minimum resolves
+    /// down to it (see [`Self::resolved_min_overscroll_length_px`]).
     #[must_use]
     pub const fn with_min_overscroll_length(mut self, length_px: Option<f32>) -> Self {
         self.min_overscroll_length_px = match length_px {
@@ -701,12 +707,12 @@ impl ScrollbarVisibility {
     /// sync paint, the track-tap centre, and the thumb-drag ratio
     /// all read (WP-8/SCROLL-15, S-04).
     ///
-    /// Returns `(thumbExtent / traversableTrack, normalizedOffset)`
-    /// from
+    /// Returns `(thumbExtent / traversableTrack, normalizedOffset)` from
     /// [`super::state::ScrollViewState::thumb_fraction_and_offset_for_with_min`]
-    /// with this bar's resolved minima and traversable length; the
-    /// normalized offset is unmirrored pixels space (callers mirror
-    /// for reversed paint exactly as the sync pass always has).
+    /// with this bar's resolved minima and traversable length.
+    ///
+    /// The normalized offset is unmirrored pixels space (callers mirror for
+    /// reversed paint exactly as the sync pass always has).
     #[must_use]
     pub fn painted_thumb_fraction_and_offset(
         &self,
@@ -752,10 +758,12 @@ impl ScrollbarVisibility {
     /// [`Self::opacity`] is the linear `AnimationController` value of
     /// Flutter's fade controller (`300 ms`); the painted value runs it
     /// through `Curves.fastOutSlowIn` in both directions
-    /// (`fastOutSlowIn(0.5) ≈ 0.7756`): Flutter's fade controller uses a
-    /// `CurvedAnimation` without a `reverseCurve` (`scrollbar.dart`), so the
-    /// same curve is retraced while fading out (`animations.dart`:
-    /// "If this field is null, uses `curve` in both directions").
+    /// (`fastOutSlowIn(0.5) ≈ 0.7756`).
+    ///
+    /// Flutter's fade controller uses a `CurvedAnimation` without a
+    /// `reverseCurve` (`scrollbar.dart`), so the same curve is retraced while
+    /// fading out (`animations.dart`: "If this field is null, uses `curve` in
+    /// both directions").
     #[must_use]
     pub fn eased_opacity(&self) -> f32 {
         let t = fraction_or(self.opacity, 0.0);
@@ -765,15 +773,17 @@ impl ScrollbarVisibility {
     /// Updates the fade and hover animations by `dt_secs`.
     ///
     /// `scrolled` resets the idle timer (any movement makes the bar appear),
-    /// `hovered` — the pointer over the painted scrollbar strip, see
-    /// [`Self::hovered`] — reveals the thumb, switches its thickness
-    /// instantly to the resolved hover thickness *when the track is
-    /// visible*, and starts the `200 ms` thumb-color lerp, and `scrollable`
-    /// drives the hidden-at-rest rule. With `reduced_motion` the fade and
-    /// color snap to their targets immediately (the thickness is instant
-    /// either way), matching the crate-wide accessibility contract. The
-    /// fade/hold durations are this state's configured timings
-    /// ([`Self::with_timings`], Material defaults).
+    /// and `scrollable` drives the hidden-at-rest rule.
+    ///
+    /// `hovered` is the pointer over the painted scrollbar strip (see
+    /// [`Self::hovered`]). It reveals the thumb, switches its thickness
+    /// instantly to the resolved hover thickness *when the track is visible*,
+    /// and starts the `200 ms` thumb-color lerp.
+    ///
+    /// With `reduced_motion` the fade and color snap to their targets
+    /// immediately (the thickness is instant either way), matching the
+    /// crate-wide accessibility contract. The fade/hold durations are this
+    /// state's configured timings ([`Self::with_timings`], Material defaults).
     ///
     /// This legacy entry point takes no `dragging` input and leaves
     /// [`Self::dragged`] untouched for the caller to drive; use
@@ -800,10 +810,11 @@ impl ScrollbarVisibility {
     /// Dragging resets the idle timer (a thumb drag cancels the pending
     /// fade-out, like Flutter's `handleThumbPressStart`), pins the target
     /// opacity while active via [`Self::dragged`], and sets
-    /// [`Self::dragged`] from the input so
-    /// [`Self::painted_thumb_color`] resolves the drag endpoint for the
-    /// duration. Thickness is unchanged: it still switches instantly by
-    /// the hover/track rule, so hosts that animate a dragged thickness
+    /// [`Self::dragged`] from the input so [`Self::painted_thumb_color`]
+    /// resolves the drag endpoint for the duration.
+    ///
+    /// Thickness is unchanged: it still switches instantly by the
+    /// hover/track rule, so hosts that animate a dragged thickness
     /// (Cupertino's `3 dp → 8 dp` resize) animate it locally around the
     /// opacity this method drives.
     pub fn advance_with_state(&mut self, dt_secs: f32, input: ScrollbarAdvance) {

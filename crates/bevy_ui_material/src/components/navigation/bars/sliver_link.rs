@@ -5,13 +5,15 @@
 //! the bar root (expanded/collapsed heights from the variant, the
 //! same interpolation the host-driven
 //! [`Md3AppBarCollapse`](super::app_bar::Md3AppBarCollapse) sync
-//! already paints). This module's sync maps the generic fraction
-//! onto that component and derives the scrolled-under fill from the
-//! same scroll entity: Flutter's `_scrolledUnder` is
-//! `metrics.extentBefore > 0` (`material/app_bar.dart:855-857`), so
-//! the adapter sets `Md3AppBarState.scrolled` from `offset > 0` and
-//! re-points the container token (`surface` ↔ `surfaceContainer`,
-//! the tonal scrolled-under fill at `app_bar.dart:934-951`).
+//! already paints).
+//!
+//! This module's sync maps the generic fraction onto that component
+//! and derives the scrolled-under fill from the same scroll entity:
+//! Flutter's `_scrolledUnder` is `metrics.extentBefore > 0`
+//! (`material/app_bar.dart:855-857`), so the adapter sets
+//! `Md3AppBarState.scrolled` from `offset > 0` and re-points the
+//! container token (`surface` ↔ `surfaceContainer`, the tonal
+//! scrolled-under fill at `app_bar.dart:934-951`).
 //!
 //! Single-writer contract: while a bar carries an [`Md3SliverLink`],
 //! the adapter owns its `Md3AppBarCollapse.fraction`,
@@ -19,16 +21,18 @@
 //! (WP-26-6/NAV-02), the toolbar row's and bottom slot's
 //! [`ThemeColorAlpha`] (the Flutter delegate toolbar/bottom
 //! opacities, WP-21-2/NAV-03), and (when supplied) the
-//! flexible-space entity's alpha; hosts must not drive those
-//! components on the same bar.
+//! flexible-space entity's alpha.
+//!
+//! Hosts must not drive those components on the same bar.
 //!
 //! Restlücke (documented): `Md3AppBar` carries a `flexibleSpace`
 //! slot since WP-26-6/NAV-04 (builder or link options, first child
 //! behind the toolbar row), but the title crossfade is still
 //! reduced to an endpoint swap — the flexible-space entity fades
 //! out once the fraction crosses the existing collapse-token
-//! threshold `0.5`, while the toolbar title stays opaque. Flutter's
-//! full `FlexibleSpaceBar` crossfade and collapse/stretch modes
+//! threshold `0.5`, while the toolbar title stays opaque.
+//!
+//! Flutter's full `FlexibleSpaceBar` crossfade and collapse/stretch modes
 //! (`material/app_bar.dart:1373-1379`, `flexible_space_bar.dart:89-90`)
 //! are deliberately not faked.
 
@@ -249,6 +253,7 @@ pub(crate) fn app_bar_opacity_transform(raw_opacity: f32) -> f32 {
     }
 }
 
+/// Clamps `opacity` into `0.0..=1.0`; non-finite values count as fully opaque.
 const fn sanitize_opacity(opacity: f32) -> f32 {
     if !opacity.is_finite() || opacity >= 1.0 {
         1.0

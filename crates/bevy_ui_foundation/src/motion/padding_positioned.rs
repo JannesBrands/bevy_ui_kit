@@ -1,3 +1,10 @@
+//! Padding and absolute-inset animations: `AnimatedPadding` and
+//! `AnimatedPositioned`, mirroring Flutter's widgets of the same names.
+//!
+//! Each container keeps one spring per edge plus optional timed curves, and
+//! all edges of a container share a single completion report once the last
+//! edge settles.
+
 use super::curve::EasingCurve;
 use super::driver::{MotionDriver, SpringDescription};
 use super::helpers::animated_driver_builder;
@@ -649,6 +656,7 @@ type EdgesMut<'a> = (
     &'a mut bool,
 );
 
+/// Advances the four edge channels and reports whether any is still moving.
 #[must_use]
 fn step_edges(
     springs: [&mut Option<SpringScalar>; 4],
@@ -678,6 +686,7 @@ fn step_edges(
     false
 }
 
+/// Lets time pass on the four edge channels while their motion is muted.
 fn accrue_muted_edges(
     springs: [&mut Option<SpringScalar>; 4],
     curves: [&mut Option<TimedCurve>; 4],
@@ -693,6 +702,8 @@ fn accrue_muted_edges(
     }
 }
 
+/// Restarts the timed curve of every existing edge with a new duration and
+/// curve.
 fn reseed_all_existing_timed_edges(
     springs: [&mut Option<SpringScalar>; 4],
     curves: [&mut Option<TimedCurve>; 4],

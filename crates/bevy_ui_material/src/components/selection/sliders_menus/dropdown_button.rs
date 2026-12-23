@@ -236,6 +236,7 @@ impl Md3DropdownButtonState {
 /// Caret glyph of a dropdown button trigger (rotates with open state).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Md3DropdownButtonArrow {
+    /// Owning dropdown button root.
     pub(super) dropdown: Entity,
 }
 
@@ -488,10 +489,11 @@ impl Md3DropdownButton {
 
     /// Sets a custom underline entity replacing the trigger's
     /// bottom-border underline (WP-27-1/MAT-17; Flutter `underline`
-    /// widget slot, `dropdown.dart:1188`): the entity is
-    /// pre-spawned by the host, reparented under the root at spawn,
-    /// and anchored along the bottom edge (8 dp above it, or flush
-    /// when dense / auto-height, like Flutter's `Positioned`); the
+    /// widget slot, `dropdown.dart:1188`).
+    ///
+    /// The entity is pre-spawned by the host, reparented under the root
+    /// at spawn, and anchored along the bottom edge (8 dp above it, or
+    /// flush when dense / auto-height, like Flutter's `Positioned`). The
     /// border underline is suppressed while the slot is set.
     #[must_use]
     pub const fn underline(mut self, underline: Entity) -> Self {
@@ -544,12 +546,14 @@ impl Md3DropdownButton {
     }
 
     /// Sets the item/trigger height in logical pixels (default 48,
-    /// `dropdown.dart:1006`). A positive finite value below the 48 dp
-    /// minimum clamps to 48 (Flutter asserts `itemHeight >= 48`,
-    /// `dropdown.dart:1035`); a non-positive or non-finite value
-    /// selects content-sized auto height instead of being ignored
-    /// (md-inputs WP-8/T23) — use `item_height_option(None)` (see
-    /// [`Self::item_height_option`]) for the same effect explicitly.
+    /// `dropdown.dart:1006`).
+    ///
+    /// A positive finite value below the 48 dp minimum clamps to 48
+    /// (Flutter asserts `itemHeight >= 48`, `dropdown.dart:1035`). A
+    /// non-positive or non-finite value selects content-sized auto
+    /// height instead of being ignored (md-inputs WP-8/T23); use
+    /// `item_height_option(None)` (see [`Self::item_height_option`])
+    /// for the same effect explicitly.
     #[must_use]
     pub const fn item_height(mut self, height_dp: f32) -> Self {
         self.item_height = sanitized_item_height(Some(height_dp));

@@ -6,7 +6,9 @@
 //! way any hand-nested pair nests, so wheel leftover forwarding
 //! (innermost first, WP-5) already routes a vertical wheel over the
 //! inner view to the outer one and a horizontal wheel to the inner
-//! one, exactly the independent-two-axes behaviour the acceptance
+//! one.
+//!
+//! That is exactly the independent-two-axes behaviour the acceptance
 //! tests pin. Continuous pointer drags/pans stay owned by the view
 //! they started on; the true diagonal engine is the dedicated
 //! viewport below.
@@ -15,12 +17,15 @@
 //! controller compatibility; the **true** single viewport engine is
 //! [`super::two_dimensional_viewport::TwoDimensionalViewportView`]
 //! (with [`super::two_dimensional_grid::TwoDimensionalGridView`] for
-//! lazy fixed-cell grids). It owns independent diagonal cache
-//! geometry, per-vicinity lazy child materialization, real 2D
+//! lazy fixed-cell grids).
+//!
+//! It owns independent diagonal cache geometry, per-vicinity lazy
+//! child materialization, real 2D
 //! [`ScrollMetricsSnapshot`](super::notifications::ScrollMetricsSnapshot)
-//! and diagonal scrolling in one root. The nested pair still eagerly
-//! sizes one content block in both axes (use the new engine for large
-//! 2D grids).
+//! and diagonal scrolling in one root.
+//!
+//! The nested pair still eagerly sizes one content block in both
+//! axes (use the new engine for large 2D grids).
 //!
 //! [`ScrollView`]: super::view::ScrollView
 

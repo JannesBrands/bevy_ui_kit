@@ -106,6 +106,8 @@ fn spawn_paging_row(
         .spawn_into(commands, Some(row));
 }
 
+/// Spawns the layout-box card: constraints, fractional sizing, visibility, table and
+/// `OverflowBar`.
 pub(super) fn spawn_layout_boxes_card(commands: &mut Commands, parent: Entity, theme: &Md3Theme) {
     let scheme = theme.color_scheme();
     let card = spawn_primitive_card(commands, parent, theme, "Layout-Boxen & Table");
@@ -351,6 +353,8 @@ pub(super) fn spawn_layout_boxes_card(commands: &mut Commands, parent: Entity, t
     }
 }
 
+/// Spawns the display and motion card: clipping, translation, text overflow, cross-fade,
+/// animated transforms and a fading image.
 pub(super) fn spawn_display_motion_card(
     commands: &mut Commands,
     parent: Entity,
@@ -517,6 +521,8 @@ pub(super) fn spawn_display_motion_card(
         .spawn_into(commands, Some(fade_row));
 }
 
+/// Spawns the scroll and paging card: standard and pinned scrollbars, a virtualized list
+/// and a `PageView`.
 pub(super) fn spawn_scroll_paging_card(commands: &mut Commands, parent: Entity, theme: &Md3Theme) {
     let scheme = theme.color_scheme();
     let card = spawn_primitive_card(commands, parent, theme, "Scroll & Paging");
@@ -704,6 +710,8 @@ pub(super) fn spawn_scroll_paging_card(commands: &mut Commands, parent: Entity, 
     }
 }
 
+/// Spawns the input and overlay card: pointer regions, gestures, dismissible rows,
+/// anchored menus, `PopScope` and reactive effects.
 pub(super) fn spawn_input_overlays_card(commands: &mut Commands, parent: Entity, theme: &Md3Theme) {
     let scheme = theme.color_scheme();
     let card = spawn_primitive_card(commands, parent, theme, "Input & Overlays");

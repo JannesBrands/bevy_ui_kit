@@ -17,10 +17,11 @@
 //! The shared scroll state keeps Flutter pixels for centered views
 //! (the legal range from `min_scroll_extent_px`/`max_scroll_extent_px`
 //! plus the anchor band); the absolute-positioned spacer is still
-//! addressed by its window start, so this module provides the exact,
-//! invertible translation between the two (see
-//! [`centered_pixels_offset`] and [`SliverOffsetMapping`]) and
-//! houses the sync pass's per-frame offset resolution against the
+//! addressed by its window start.
+//!
+//! This module provides the exact, invertible translation between
+//! the two (see [`centered_pixels_offset`] and [`SliverOffsetMapping`])
+//! and houses the sync pass's per-frame offset resolution against the
 //! legal pixels range (WP-28-1/SCROLL-31; split out of
 //! `super::sliver_sync` for the code-size limit).
 
@@ -54,10 +55,11 @@ use bevy::math::Vec2;
 use bevy::ui::ComputedNode;
 use bevy::ui::ScrollPosition;
 
-/// Sanitises a viewport anchor fraction (Flutter asserts
-/// `0.0 <= anchor <= 1.0`, `rendering/viewport.dart:1601`):
-/// finite values clamp into the unit interval, non-finite reads
-/// as `0.0` (the leading edge).
+/// Sanitises a viewport anchor fraction into the unit interval.
+///
+/// Flutter asserts `0.0 <= anchor <= 1.0`
+/// (`rendering/viewport.dart:1601`): finite values clamp into the
+/// unit interval, non-finite reads as `0.0` (the leading edge).
 #[must_use]
 pub const fn sane_sliver_anchor(anchor: f32) -> f32 {
     fraction_or(anchor, 0.0)
@@ -118,16 +120,18 @@ pub fn centered_totals(
 /// negative exactly when the reverse content is shorter than the
 /// anchor band, which is the blank band Flutter paints before
 /// the first reverse section at pixels zero (`centerOffset`
-/// past the reverse total). The maximum is the total extent
-/// minus the viewport whenever the forward content can fill
-/// the viewport, and `reverse_total - anchor * viewport`
-/// otherwise (the single legal window at pixels zero for short
-/// sequences). Callers painting through `ScrollPosition` clamp
-/// the maximum to the paintable `total - viewport` range; the
-/// negative minimum paints through the content wrapper instead
-/// (the WP-9 past-edge share), which is what makes the blank
-/// band paintable without changing the window-start state
-/// representation.
+/// past the reverse total).
+///
+/// The maximum is the total extent minus the viewport whenever the
+/// forward content can fill the viewport, and
+/// `reverse_total - anchor * viewport` otherwise (the single legal
+/// window at pixels zero for short sequences).
+///
+/// Callers painting through `ScrollPosition` clamp the maximum to
+/// the paintable `total - viewport` range; the negative minimum
+/// paints through the content wrapper instead (the WP-9 past-edge
+/// share), which is what makes the blank band paintable without
+/// changing the window-start state representation.
 #[must_use]
 pub fn centered_window_range(
     reverse_total_px: f32,
@@ -152,13 +156,15 @@ pub fn centered_window_range(
 /// In Flutter, `centerOffset = viewport * anchor - pixels` is the
 /// distance from the viewport's leading edge to the zero line
 /// between the reverse and forward sequences
-/// (`rendering/viewport.dart:1803-1808`). The foundation viewport
-/// instead addresses content by the window start inside its total
-/// spacer, `window_start = reverse_total + pixels -
-/// viewport * anchor`, so the translation is exact and invertible
-/// (see [`window_start_for_centered_pixels`]): with no reverse
-/// content (`reverse_total = 0`) and `anchor = 0` the two offsets
-/// are identical, which is the pre-existing forward-only layout.
+/// (`rendering/viewport.dart:1803-1808`).
+///
+/// The foundation viewport instead addresses content by the window
+/// start inside its total spacer,
+/// `window_start = reverse_total + pixels - viewport * anchor`, so
+/// the translation is exact and invertible (see
+/// [`window_start_for_centered_pixels`]). With no reverse content
+/// (`reverse_total = 0`) and `anchor = 0` the two offsets are
+/// identical, which is the pre-existing forward-only layout.
 #[must_use]
 pub const fn centered_pixels_offset(
     window_start_px: f32,
@@ -262,7 +268,9 @@ pub fn layout_sliver_sequence_centered(
 
 /// One `_attemptLayout` pass, or the pixels correction it hit.
 enum CenteredAttempt {
+    /// The pass completed with this layout.
     Done(SliverViewportLayout),
+    /// The pass hit this pixels correction and must restart.
     Correction(f32),
 }
 
@@ -514,9 +522,10 @@ const CENTERED_TOLERANCE: f32 = 1e-6;
 /// absolute-positioned spacer is addressed by its window start:
 /// `window = pixels + shift` with
 /// `shift = reverse_total - anchor * viewport` for centered views
-/// (`shift = 0` for forward-only sequences). The painted
-/// `ScrollPosition` is the clamped window start, mirrored inside
-/// `paint_max` on a reversed axis.
+/// (`shift = 0` for forward-only sequences).
+///
+/// The painted `ScrollPosition` is the clamped window start,
+/// mirrored inside `paint_max` on a reversed axis.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct SliverOffsetMapping {
     /// Window-start shift (`reverse_total - anchor * viewport`; zero
@@ -639,10 +648,11 @@ pub(super) fn layout_sequence_for_view(
 /// A `ScrollPosition`-only host write wins first; otherwise the
 /// shared state's offset wins whenever it moved — by change
 /// detection *or* by diverging from the offset the sync system
-/// last wrote back. The divergence check catches writers that
-/// bypass change detection (the main sync's restoration read,
-/// host `jump_to` on a reset state), which the virtual views'
-/// resolver cannot see.
+/// last wrote back.
+///
+/// The divergence check catches writers that bypass change
+/// detection (the main sync's restoration read, host `jump_to` on a
+/// reset state), which the virtual views' resolver cannot see.
 #[allow(
     clippy::too_many_arguments,
     clippy::fn_params_excessive_bools,
@@ -687,11 +697,12 @@ pub(super) struct ResolvedFrameOffset {
     pub scroll_active: bool,
 }
 
-/// Resolves one frame's clamped pixels offset: the requested offset
-/// from the shared state/position, corrected by measured dead
-/// reckoning (WP-25-10), probed against the effective sequence for
-/// the legal pixels range, and clamped (bouncing physics keeps its
-/// overscroll).
+/// Resolves one frame's clamped pixels offset.
+///
+/// The requested offset from the shared state/position is corrected
+/// by measured dead reckoning (WP-25-10), probed against the
+/// effective sequence for the legal pixels range, and clamped
+/// (bouncing physics keeps its overscroll).
 #[allow(
     clippy::too_many_arguments,
     reason = "sync pass fields threaded into one resolution helper"

@@ -10,11 +10,13 @@ use bevy_ui_material::core::events::Activate;
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// Returns an error message unless `value` contains both `@` and `.`.
 fn require_email(value: &str) -> Option<String> {
     let valid = value.contains('@') && value.contains('.');
     (!valid).then(|| "Enter a valid email address".to_owned())
 }
 
+/// Returns an error message when `value` is empty after trimming.
 fn require_name(value: &str) -> Option<String> {
     value
         .trim()
@@ -22,6 +24,8 @@ fn require_name(value: &str) -> Option<String> {
         .then(|| "Name is required".to_owned())
 }
 
+/// Returns an error message unless `value` is non-empty and made of ASCII
+/// letters, digits, and underscores only.
 fn require_username(value: &str) -> Option<String> {
     let valid = !value.is_empty()
         && value
@@ -30,6 +34,7 @@ fn require_username(value: &str) -> Option<String> {
     (!valid).then(|| "Use letters, numbers, or underscores".to_owned())
 }
 
+/// Returns an error message when `value` has fewer than eight characters.
 fn require_password(value: &str) -> Option<String> {
     (value.chars().count() < 8).then(|| "Use at least 8 characters".to_owned())
 }

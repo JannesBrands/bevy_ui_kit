@@ -4,21 +4,24 @@
 //! `DialogRoute` whose `Future<T?>` completes exactly once: with the
 //! value passed to `Navigator.pop` from inside the dialog, or `null`
 //! when the route is dismissed by the barrier, Escape, or back
-//! without a value. Bevy has no navigator or future, so the route
-//! composes instead — the same contract the picker routes
-//! (`show_date_picker` et al.) already use: the wrapper spawns the
-//! modal [`Md3Dialog`] (scrim, native `Dialog`/`ModalDialog`, focus
-//! trap, barrier/Escape gates, fades — no route engine of its own)
-//! and a completion callback receives exactly one outcome.
+//! without a value.
+//!
+//! Bevy has no navigator or future, so the route composes instead —
+//! the same contract the picker routes (`show_date_picker` et al.)
+//! already use: the wrapper spawns the modal [`Md3Dialog`] (scrim,
+//! native `Dialog`/`ModalDialog`, focus trap, barrier/Escape gates,
+//! fades — no route engine of its own) and a completion callback
+//! receives exactly one outcome.
 //!
 //! The outcome carries the last activated dialog action
 //! (`Md3DialogActionActivated` id + label) when an action closed the
 //! dialog — the Bevy-native equivalent of the value a Flutter action
 //! button pops with — and is `None` (Flutter's `null`) for barrier,
-//! Escape, swipe, back, and bare programmatic dismissals. The
-//! callback storage is `take()`n on the first dismissal, so a second
-//! dismissal (or a repeated action activation) can never complete
-//! the route twice.
+//! Escape, swipe, back, and bare programmatic dismissals.
+//!
+//! The callback storage is `take()`n on the first dismissal, so a second
+//! dismissal (or a repeated action activation) can never complete the
+//! route twice.
 
 use super::dialog::Md3Dialog;
 use super::dialog_actions::Md3DialogActionActivated;
@@ -59,9 +62,10 @@ pub type Md3DialogCompletion = fn(Option<Md3DialogRouteOutcome>);
 /// Poll with [`Self::try_take`] after driving the app; the outer
 /// `None` means the route has not completed yet, `Some(None)` is
 /// Flutter's `null` completion (barrier/Escape/bare dismissal), and
-/// `Some(Some(outcome))` carries the popped value. The route sends
-/// exactly once, so after the first `Some` every later poll reads
-/// `None`.
+/// `Some(Some(outcome))` carries the popped value.
+///
+/// The route sends exactly once, so after the first `Some` every later poll
+/// reads `None`.
 #[derive(Debug)]
 pub struct Md3DialogOutcomeReceiver {
     inner: Receiver<Option<Md3DialogRouteOutcome>>,
@@ -156,12 +160,14 @@ fn attach_route_with_sender(
 /// given [`Md3Dialog`] builder spawns through the stock modal path
 /// and `on_complete` fires exactly once — with `Some(outcome)` when
 /// a dialog action closes the route, or `None` on barrier tap,
-/// Escape, or bare programmatic dismissal. Route parameters ride the
-/// builder: [`Md3Dialog::barrier_dismissible`],
+/// Escape, or bare programmatic dismissal.
+///
+/// Route parameters ride the builder: [`Md3Dialog::barrier_dismissible`],
 /// [`Md3Dialog::barrier_label`], [`Md3Dialog::anchor_point`],
-/// [`Md3Dialog::use_safe_area`]. Returns the dialog surface entity
-/// (its route content sits under the `DisplayFeatureSubScreen` wrapper
-/// inside the `Md3ModalScrim` ancestor).
+/// [`Md3Dialog::use_safe_area`].
+///
+/// Returns the dialog surface entity (its route content sits under the
+/// `DisplayFeatureSubScreen` wrapper inside the `Md3ModalScrim` ancestor).
 #[must_use]
 pub fn show_dialog(
     commands: &mut Commands,
@@ -215,8 +221,9 @@ where
 /// [`Md3DialogOutcomeReceiver`] is the Bevy-native `Future<T?>`
 /// handle — poll it with
 /// [`Md3DialogOutcomeReceiver::try_take`] once the route completes.
-/// Unlike the fn-pointer form the receiver may capture host state
-/// freely, and the completion still fires exactly once.
+///
+/// Unlike the fn-pointer form the receiver may capture host state freely,
+/// and the completion still fires exactly once.
 #[must_use]
 pub fn show_dialog_with_outcome_channel(
     commands: &mut Commands,
@@ -265,12 +272,18 @@ where
 ///
 /// The route spawns like [`show_dialog`] and returns a typed
 /// [`Md3RouteValueReceiver<T>`] polled with
-/// [`Md3RouteValueReceiver::try_take`]: `Some(Some(value))` after
-/// [`pop_route_with_value`](crate::components::containment::pop_route_with_value)
-/// (or a [`Md3RouteValuePopped`](crate::components::containment::Md3RouteValuePopped)
-/// event followed by [`Md3Dismissed`] carrying `T`), `Some(None)` when the
-/// dialog is dismissed without a value (barrier, Escape, or bare
-/// dismissal), and `None` while pending. The channel fires exactly once.
+/// [`Md3RouteValueReceiver::try_take`]:
+///
+/// - `Some(Some(value))` after
+///   [`pop_route_with_value`](crate::components::containment::pop_route_with_value)
+///   (or a
+///   [`Md3RouteValuePopped`](crate::components::containment::Md3RouteValuePopped)
+///   event followed by [`Md3Dismissed`] carrying `T`).
+/// - `Some(None)` when the dialog is dismissed without a value (barrier,
+///   Escape, or bare dismissal).
+/// - `None` while pending.
+///
+/// The channel fires exactly once.
 #[must_use]
 pub fn show_dialog_with_value<T: Send + Sync + 'static>(
     commands: &mut Commands,

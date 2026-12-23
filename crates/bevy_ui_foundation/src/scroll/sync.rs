@@ -88,9 +88,10 @@ use std::collections::HashMap;
 /// * while the fade opacity is exactly `0`, the **discovery region**: a
 ///   circle of radius [`SCROLLBAR_MIN_INTERACTIVE_SIZE_PX`] `/ 2` (`24 px`,
 ///   `_kMinInteractiveSize`) around the thumb centre, so a hidden scrollbar
-///   can be found by hovering near where its thumb sits. Flutter builds
-///   this region with `Rect.fromCircle` expanded into the track rect; the
-///   circle-union-strip reading is what the tests pin here.
+///   can be found by hovering near where its thumb sits.
+///
+///   Flutter builds this region with `Rect.fromCircle` expanded into the
+///   track rect; the circle-union-strip reading is what the tests pin here.
 ///
 /// No cursor, a cursor outside the viewport, an unmeasured viewport, or a
 /// non-scrollable view never counts as hovering the scrollbar.
@@ -197,34 +198,44 @@ fn pointer_over_scrollbar(
 ///
 /// When [`ScrollViewState::auto_measure`] is `true` and the node carries a
 /// [`ComputedNode`], the viewport and content extents are refreshed from the last
-/// layout pass first. That makes `ScrollView` scroll and its scrollbar thumb work
+/// layout pass first.
+///
+/// That makes `ScrollView` scroll and its scrollbar thumb work
 /// without any host-side `sync_*_extents` boilerplate, matching Flutter's
 /// `Scrollable`, which measures `maxScrollExtent` and `viewportDimension` on every
 /// layout pass.
 ///
 /// [`ScrollViewState`] is the source of truth whenever it changed since the previous run (wheel
-/// input, programmatic writes), and its clamped offset is written to [`ScrollPosition`]
-/// (mirrored as `max - offset` on paint-mirrored reversed single-axis
-/// views, SCROLL-04/WP-3 — offsets stay in Flutter pixels space, only
-/// the painted position mirrors, and native writes un-mirror on
-/// adoption). A
-/// [`ScrollPosition`] that changed on its own comes from native input, either a dragged
+/// input, programmatic writes), and its clamped offset is written to [`ScrollPosition`].
+///
+/// Paint-mirrored reversed single-axis views mirror that as `max - offset`
+/// (SCROLL-04/WP-3): offsets stay in Flutter pixels space, only the painted
+/// position mirrors, and native writes un-mirror on adoption.
+///
+/// A [`ScrollPosition`] that changed on its own comes from native input,
+/// either a dragged
 /// [`bevy::ui_widgets::Scrollbar`] or a host write (primitives roots deliberately carry no stock
 /// `bevy_ui_widgets::ScrollArea`, whose phase-blind wheel writes would be adopted here
-/// and stop a seeded trackpad-pan coast); it is mirrored back into the state, clamped against
-/// [`ScrollViewState::max_offset`], without writing on idle frames. The one exception is a
-/// root that *does* carry the stock `ScrollArea` marker (ARCH-01 guard): its phase-blind
-/// stock wheel writes are never adopted as native input — the foundation state stays the
-/// single writer and the stock write is overwritten back, so a host that accidentally
-/// stacks both consumers scrolls exactly once instead of killing seeded coasts.
+/// and stop a seeded trackpad-pan coast). It is mirrored back into the state, clamped against
+/// [`ScrollViewState::max_offset`], without writing on idle frames.
+///
+/// The one exception is a root that *does* carry the stock `ScrollArea` marker
+/// (ARCH-01 guard): its phase-blind stock wheel writes are never adopted as native input.
+/// The foundation state stays the single writer and the stock write is overwritten back,
+/// so a host that accidentally stacks both consumers scrolls exactly once instead of
+/// killing seeded coasts.
 ///
 /// The same pass advances [`ScrollViewState::scroll_velocity`] through the
 /// physics policy's ballistic simulation (drag-fling and trackpad-pan
 /// momentum; plain wheel input applies its delta directly and never seeds
-/// velocity) and finalizes mouse drags whose `PointerDragEnd` was swallowed
-/// by an intermediate widget observer (see the watchdog below), drives the Flutter
-/// `RawScrollbar` fade/hover state machine on every [`ScrollViewScrollbarTrack`]
-/// ([`ScrollbarVisibility`]), runs the ballistic snap of [`PageSnap`]
+/// velocity).
+///
+/// It also finalizes mouse drags whose `PointerDragEnd` was swallowed by an
+/// intermediate widget observer (see the watchdog below), and drives the
+/// Flutter `RawScrollbar` fade/hover state machine on every
+/// [`ScrollViewScrollbarTrack`] ([`ScrollbarVisibility`]).
+///
+/// It runs the ballistic snap of [`PageSnap`]
 /// views and the fixed-extent settle of [`FixedExtentSnap`] views (fed
 /// with the velocity captured before momentum is stopped; the
 /// fixed-extent policy wins when both are present), triggers
@@ -232,8 +243,9 @@ fn pointer_over_scrollbar(
 /// `animate_to`, consumes queued [`ScrollTo`] requests, emits
 /// [`super::notifications::ScrollNotification`] lifecycle messages, and
 /// applies/writes scroll restoration
-/// ([`super::control::ScrollRestorationStore`], WP-6). A
-/// [`ScrollConfig`] change re-materializes its flattened physics policy
+/// ([`super::control::ScrollRestorationStore`], WP-6).
+///
+/// A [`ScrollConfig`] change re-materializes its flattened physics policy
 /// ([`ScrollConfig::effective_physics`]) onto the state before anything
 /// else reads the physics (SCROLL-01/WP-1), and a root's
 /// [`ScrollBallisticOverride`] component feeds the ballistic spring hook.
@@ -653,11 +665,13 @@ pub fn sync_scroll_views_system(
 }
 
 /// Restoration lookup plus physics-policy materialization for one
-/// view (extracted from [`sync_scroll_views_system`]). Runs after the
-/// caller's external-change snapshot, so its writes go through normal
-/// `Mut` change detection: a restoration jump and a config-driven
-/// physics materialization are real changes downstream observers must
-/// see this frame (ARCH-FND-01).
+/// view.
+///
+/// Extracted from [`sync_scroll_views_system`]. Runs after the caller's
+/// external-change snapshot, so its writes go through normal `Mut` change
+/// detection: a restoration jump and a config-driven physics
+/// materialization are real changes downstream observers must see this
+/// frame (ARCH-FND-01).
 fn apply_restoration_and_config(
     state: &mut Mut<ScrollViewState>,
     view_config: Option<&Ref<'_, ScrollConfig>>,
@@ -717,8 +731,9 @@ fn apply_restoration_and_config(
     }
 }
 
-/// Whether a snap policy defers to the parent ballistics this frame
-/// (extracted from [`sync_scroll_views_system`]): `PageScrollPhysics`
+/// Whether a snap policy defers to the parent ballistics this frame.
+///
+/// Extracted from [`sync_scroll_views_system`]: `PageScrollPhysics`
 /// defers when the activity sits at/past an edge moving away from the
 /// range (S-16), `FixedExtentSnap` defers identically for its
 /// scenarios 1–2, and the fixed-extent policy wins when both are
@@ -747,14 +762,17 @@ fn snap_defers_to_parent_ballistics(
     )
 }
 
-/// Resolves the offset target for one view (extracted from
-/// [`sync_scroll_views_system`]): native `ScrollPosition` input owns
-/// the position (stopping momentum) unless adoption is blocked —
-/// the state itself changed externally, a bouncing overscroll is
-/// being painted, or the root carries the stock `ScrollArea` marker
-/// (ARCH-01 guard — the stock phase-blind wheel consumer must never
-/// win over the foundation state on a foundation root); clamping
-/// views clamp the result, bouncing views keep it raw.
+/// Resolves the offset target for one view.
+///
+/// Extracted from [`sync_scroll_views_system`]: native `ScrollPosition`
+/// input owns the position (stopping momentum) unless adoption is
+/// blocked.
+///
+/// Adoption is blocked when the state itself changed externally, a
+/// bouncing overscroll is being painted, or the root carries the stock
+/// `ScrollArea` marker (ARCH-01 guard: the stock phase-blind wheel
+/// consumer must never win over the foundation state on a foundation
+/// root). Clamping views clamp the result, bouncing views keep it raw.
 fn adopted_target(
     state: &mut Mut<ScrollViewState>,
     scroll: &Mut<ScrollPosition>,

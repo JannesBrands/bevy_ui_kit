@@ -19,9 +19,11 @@
 //! resolves the semantic color bindings on runtime theme changes, and keeps
 //! [`bevy_ui_foundation::UiMotionConfig`] synchronized with
 //! [`CupertinoThemeData::reduced_motion`](foundations::theme::CupertinoThemeData).
-//! A default theme follows the platform (OS) brightness — Flutter's
-//! `brightnessOf` fallback to `platformBrightness` — and pinning
+//!
+//! A default theme follows the platform (OS) brightness, Flutter's
+//! `brightnessOf` fallback to `platformBrightness`, and pinning
 //! `CupertinoThemeData::with_brightness` overrides it.
+//!
 //! `high_contrast` stays a host flag (Bevy/winit expose no contrast
 //! API): feed it on the theme or on
 //! [`bevy_ui_foundation::MediaQueryData::high_contrast`] and the
@@ -269,14 +271,16 @@ pub mod prelude {
 /// Mirrors the Md3 core bundle: `InputFocusPlugin` first (it owns the
 /// `InputFocus`/`InputFocusVisible` resources the navigation observers
 /// read), then `TabNavigationPlugin`/`DirectionalNavigationPlugin`
-/// unconditionally (both are headless-safe — tab navigation attaches its
+/// unconditionally (both are headless-safe; tab navigation attaches its
 /// observer to the primary window at `Startup` when one exists), and
 /// `ButtonPlugin` (observer-only uptake for the `Button` surfaces spawn).
+///
 /// `InputDispatchPlugin` is the one exception: its dispatch systems read
 /// the keyboard/mouse/gamepad message stores `InputPlugin` registers, so
-/// it is added only when `InputPlugin` is present. Called from both
-/// `build` and `finish`, the latter covering hosts that add
-/// `InputPlugin` after [`CupertinoPlugin`].
+/// it is added only when `InputPlugin` is present.
+///
+/// Called from both `build` and `finish`; the latter covers hosts that
+/// add `InputPlugin` after [`CupertinoPlugin`].
 fn register_cupertino_focus_navigation(app: &mut App) {
     if !app.is_plugin_added::<InputFocusPlugin>() {
         app.add_plugins(InputFocusPlugin);
@@ -308,47 +312,62 @@ const fn cupertino_arrow_octant(key: KeyCode, rtl: bool) -> Option<CompassOctant
     }
 }
 
-/// `Tab`/`Shift+Tab` fallback plus the arrow tier (WP-22-9/F-08).
+/// Provides the `Tab`/`Shift+Tab` fallback plus the arrow tier
+/// (WP-22-9/F-08).
 ///
-/// Arrow presses consult Bevy's [`DirectionalNavigationMap`] —
-/// manual edges plus the foundation feed's generated geometric
-/// edges for marked roots — with horizontal arrows mirrored in
-/// RTL, exactly like the Md3 traversal. A `Set` moves focus, a
-/// `Blocked` is terminal, and either outcome is recorded in the
-/// shared [`FocusKeyFrameState`] so the foundation directional
-/// pass registered after this system never steps the same press
-/// twice; an `Auto` result falls through to that pass's scope tier.
+/// Arrow presses consult Bevy's [`DirectionalNavigationMap`] (manual
+/// edges plus the foundation feed's generated geometric edges for
+/// marked roots), with horizontal arrows mirrored in RTL, exactly like
+/// the Md3 traversal.
 ///
-/// Flutter traversal always has an authority — the root focus scope
+/// A `Set` moves focus, a `Blocked` is terminal, and either outcome is
+/// recorded in the shared [`FocusKeyFrameState`] so the foundation
+/// directional pass registered after this system never steps the same
+/// press twice; an `Auto` result falls through to that pass's scope
+/// tier.
+///
+/// Flutter traversal always has an authority: the root focus scope
 /// exists unconditionally (`focus_manager.dart:1668`, policies in
-/// `focus_traversal.dart:780`) — while upstream's
-/// `TabNavigation::navigate` errors `NoTabGroups` until a group is
-/// queryable and `NoFocusableEntities` until one gathers a visible
-/// sequential stop, and its window observer only recovers from
-/// `NoTabGroupForCurrentFocus`. Cupertino previously registered that
-/// engine (`register_cupertino_focus_navigation`) but had no
-/// `Tab` fallback at all, so a default windowed app — root group on
-/// the primary window gathers nothing because Bevy UI roots are
-/// parentless (since WP-25-3/F-38 the foundation materializes the
-/// root group on parentless root containers, so that shape gathers
-/// natively and only stops outside every `Node` root reach this
-/// tier) — had a dead `Tab` key. This system mirrors the Md3
-/// traversal tiers for `Tab` (plus the arrow tier above): delegate to
-/// `TabNavigation` when the hierarchy gathers, otherwise step the
-/// native sequential `TabIndex` stops in `(TabIndex, spawn ordinal)`
-/// order through the foundation's shared
-/// [`bevy_ui_foundation::step_tab_focus`] (the same tier the text
-/// inputs' `next`/`previous` actions use; foundation-bound
-/// `FocusSurfaceState` stops are excluded — foundation polling owns
-/// those while no group gathers for the current focus). It stands
-/// down exactly when the upstream observer will fire this frame —
-/// foundation probe ([`NativeTabNavigationActive`]) on, primary
+/// `focus_traversal.dart:780`).
+///
+/// Upstream's `TabNavigation::navigate` errors `NoTabGroups` until a
+/// group is queryable and `NoFocusableEntities` until one gathers a
+/// visible sequential stop, and its window observer only recovers from
+/// `NoTabGroupForCurrentFocus`.
+///
+/// Cupertino previously registered that engine
+/// (`register_cupertino_focus_navigation`) but had no `Tab` fallback at
+/// all, so a default windowed app had a dead `Tab` key: the root group
+/// on the primary window gathers nothing because Bevy UI roots are
+/// parentless.
+///
+/// Since WP-25-3/F-38 the foundation materializes the root group on
+/// parentless root containers, so that shape gathers natively and only
+/// stops outside every `Node` root reach this tier.
+///
+/// This system mirrors the Md3 traversal tiers for `Tab` (plus the
+/// arrow tier above). It delegates to `TabNavigation` when the
+/// hierarchy gathers; otherwise it steps the native sequential
+/// `TabIndex` stops in `(TabIndex, spawn ordinal)` order through the
+/// foundation's shared [`bevy_ui_foundation::step_tab_focus`].
+///
+/// That is the same tier the text inputs' `next`/`previous` actions
+/// use.
+///
+/// Foundation-bound `FocusSurfaceState` stops are excluded, since
+/// foundation polling owns those while no group gathers for the
+/// current focus.
+///
+/// It stands down exactly when the upstream observer will fire this
+/// frame: foundation probe ([`NativeTabNavigationActive`]) on, primary
 /// window present, and the engine gathering from the current focus
-/// ([`TabGroupGatherable::is_gatherable_for`], WP-25-3/FOK-18) —
-/// so a grouped app still steps exactly once, through upstream.
-/// A successful fallback step also restores
-/// [`InputFocusVisible`], like upstream's observer, so the keyboard
-/// focus halo returns on the first `Tab` after a pointer press.
+/// ([`TabGroupGatherable::is_gatherable_for`], WP-25-3/FOK-18). A
+/// grouped app thus still steps exactly once, through upstream.
+///
+/// A successful fallback step also restores [`InputFocusVisible`],
+/// like upstream's observer, so the keyboard focus halo returns on the
+/// first `Tab` after a pointer press.
+///
 /// Registered by [`CupertinoPlugin`]; tolerates missing
 /// `ButtonInput`/`InputFocus` resources (headless hosts included).
 #[allow(
@@ -493,19 +512,23 @@ pub fn handle_cupertino_tab_fallback_system(
 
 /// Registers the full `bevy_ui_widgets` subset Cupertino widgets compose
 /// on, but only in a full app (`UiPlugin` + `PickingPlugin` +
-/// `WindowPlugin` all present — the same condition `Md3CorePlugin` uses).
+/// `WindowPlugin` all present, the same condition `Md3CorePlugin` uses).
 ///
 /// Minimal headless hosts keep the headless-safe subset their group
 /// plugins register (Button, Tab, Slider, Checkbox, `RadioGroup`,
 /// `MenuPlugin` since WP-25-7/F-11 via the selection plugin,
-/// Scrollbar, `ModalDialog`); the remaining plugins (`TextInputPlugin`,
-/// `ListBoxPlugin`, `DialogPlugin`,
+/// Scrollbar, `ModalDialog`).
+///
+/// The remaining plugins (`TextInputPlugin`, `ListBoxPlugin`,
+/// `DialogPlugin`,
 /// `bevy::input_focus::pointer_focus::PointerFocusPlugin`,
-/// `bevy::picking::cursor::CursorIconPlugin` (WP-27-1/F-27 — the
-/// canonical `EntityCursor` consumer), …) need the
-/// UI/picking/window stack live. Every addition is individually guarded,
-/// so hosts that already added `UiWidgetsPlugins`/`DefaultPlugins` keep
-/// exactly one registration. Called from both `build` and `finish`.
+/// `bevy::picking::cursor::CursorIconPlugin` (WP-27-1/F-27, the
+/// canonical `EntityCursor` consumer), …) need the UI/picking/window
+/// stack live.
+///
+/// Every addition is individually guarded, so hosts that already added
+/// `UiWidgetsPlugins`/`DefaultPlugins` keep exactly one registration.
+/// Called from both `build` and `finish`.
 fn register_cupertino_full_widgets(app: &mut App) {
     if !app.is_plugin_added::<UiPlugin>()
         || !app.is_plugin_added::<PickingPlugin>()
@@ -573,28 +596,36 @@ struct CupertinoRegistered;
 
 /// Registers the headless-safe Cupertino UI core.
 ///
-/// The plugin is idempotent: adding it twice (for example through a gallery
-/// and a test harness) does not duplicate resources or systems (guarded by
-/// `CupertinoRegistered`, `is_unique` disabled so the marker — not Bevy's
-/// unique-plugin panic — decides). Sub-plugins the host already added are
-/// kept via the `is_plugin_added` guards below. The bundle also registers
-/// [`bevy_ui_foundation::UiFoundationPlugin`] (guarded) so a Cupertino-only
-/// host still gets the foundation resources and systems, and Bevy's
-/// `bevy_a11y::AccessibilityPlugin` (guarded) so the accessibility nodes
-/// the widgets spawn have their requested/managed resources. Bevy's
-/// focus-navigation and activation plugins (`TabNavigationPlugin`,
-/// `DirectionalNavigationPlugin`, `InputDispatchPlugin` when `InputPlugin`
-/// is present, `ButtonPlugin`) are registered guarded as well, and the
-/// full widget subset follows in a full app (`UiPlugin` + picking +
-/// window), mirroring `Md3CorePlugin`: hosts only supply the
-/// window/renderer/input stack (`DefaultPlugins` or its equivalents),
-/// never these widget plugins by hand. Decisions that depend on plugins
-/// added after this bundle are re-evaluated in `finish`. The foundation
-/// registration also spawns the non-modal root `TabGroup::new(0)` on
-/// the primary window and on parentless UI roots (WP-22-1/F-01 +
-/// WP-25-3/F-38), and the bundle adds
-/// [`handle_cupertino_tab_fallback_system`] so `Tab` still steps
-/// native stops while no group gathers the current focus.
+/// The plugin is idempotent: adding it twice (for example through a
+/// gallery and a test harness) does not duplicate resources or systems.
+///
+/// `CupertinoRegistered` guards it, and `is_unique` is disabled so the
+/// marker, not Bevy's unique-plugin panic, decides. Sub-plugins the
+/// host already added are kept via the `is_plugin_added` guards below.
+///
+/// The bundle also registers [`bevy_ui_foundation::UiFoundationPlugin`]
+/// (guarded) so a Cupertino-only host still gets the foundation
+/// resources and systems, and Bevy's `bevy_a11y::AccessibilityPlugin`
+/// (guarded) so the accessibility nodes the widgets spawn have their
+/// requested/managed resources.
+///
+/// Bevy's focus-navigation and activation plugins
+/// (`TabNavigationPlugin`, `DirectionalNavigationPlugin`,
+/// `InputDispatchPlugin` when `InputPlugin` is present, `ButtonPlugin`)
+/// are registered guarded as well, and the full widget subset follows
+/// in a full app (`UiPlugin` + picking + window), mirroring
+/// `Md3CorePlugin`.
+///
+/// Hosts only supply the window/renderer/input stack (`DefaultPlugins`
+/// or its equivalents), never these widget plugins by hand. Decisions
+/// that depend on plugins added after this bundle are re-evaluated in
+/// `finish`.
+///
+/// The foundation registration also spawns the non-modal root
+/// `TabGroup::new(0)` on the primary window and on parentless UI roots
+/// (WP-22-1/F-01 + WP-25-3/F-38), and the bundle adds
+/// [`handle_cupertino_tab_fallback_system`] so `Tab` still steps native
+/// stops while no group gathers the current focus.
 #[derive(Default)]
 pub struct CupertinoPlugin;
 
@@ -692,13 +723,15 @@ impl Plugin for CupertinoPlugin {
 /// Synchronizes [`CupertinoThemeData::reduced_motion`] and
 /// [`bevy_ui_foundation::UiMotionConfig::reduced_motion`] bidirectionally.
 ///
-/// Whichever side changed since the previous frame wins and is propagated to
-/// the other, so hosts may drive the preference from either the Cupertino
-/// theme or the primitives config directly, and toggling it back off works
-/// from both sides. If both sides change in the same frame to conflicting
-/// values, the theme wins. The previous pair is tracked in a
-/// [`bevy::ecs::system::Local`] so the system's own writes are not mistaken
-/// for host changes on the next frame.
+/// Whichever side changed since the previous frame wins and is
+/// propagated to the other, so hosts may drive the preference from
+/// either the Cupertino theme or the primitives config directly, and
+/// toggling it back off works from both sides.
+///
+/// If both sides change in the same frame to conflicting values, the
+/// theme wins. The previous pair is tracked in a
+/// [`bevy::ecs::system::Local`] so the system's own writes are not
+/// mistaken for host changes on the next frame.
 pub fn sync_cupertino_motion_system(
     mut theme: ResMut<CupertinoThemeData>,
     mut motion: ResMut<bevy_ui_foundation::UiMotionConfig>,

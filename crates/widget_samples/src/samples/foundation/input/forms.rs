@@ -16,6 +16,7 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Returns an error when the email value is empty or lacks `@` and a domain.
 fn validate_email(field: &FormFieldState) -> Option<String> {
     let value = field.value.trim();
     if value.is_empty() {
@@ -27,6 +28,8 @@ fn validate_email(field: &FormFieldState) -> Option<String> {
     }
 }
 
+/// Dispatches validation by field id: `name` requires at least two characters
+/// and `email` uses `validate_email`.
 fn validate_form_field(field: &FormFieldState) -> Option<String> {
     match field.id.as_str() {
         "name" => {
@@ -44,6 +47,8 @@ fn validate_form_field(field: &FormFieldState) -> Option<String> {
     }
 }
 
+/// Renders the `FormField` sample with blur validation, a manual validate
+/// button, reset, and a forced error.
 pub(super) fn sample_formfield(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -148,6 +153,8 @@ pub(super) fn sample_formfield(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Renders the `FormGroup` sample where submit validates both fields and reset
+/// restores initial values.
 pub(super) fn sample_formgroup(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -261,12 +268,16 @@ pub(super) fn sample_formgroup(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Resource holding the persistent `TextEditCore` and the formatter chain
+/// applied to inserts.
 #[derive(Resource)]
 struct CoreDemo {
     core: TextEditCore,
     formatters: Vec<TextInputFormatter>,
 }
 
+/// Writes the current core value and caret/undo status to the display and
+/// status labels.
 fn refresh_core_view(
     demo: &CoreDemo,
     texts: &mut Query<&mut Text>,
@@ -296,6 +307,8 @@ fn refresh_core_view(
     );
 }
 
+/// Renders the `TextEditCore` sample: a focused surface that filters typed
+/// input through digit and length formatters.
 pub(super) fn sample_texteditcore_formatters(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

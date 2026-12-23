@@ -1,3 +1,6 @@
+//! Shared helpers for the animated primitives: duration sanitizing,
+//! timed/spring slot bookkeeping, and the builder impl macros.
+
 use super::curve::EasingCurve;
 use super::driver::MotionDriver;
 use super::spring::SpringScalar;
@@ -139,8 +142,10 @@ pub(super) fn timed_then_spring(
 /// exhaustively destructuring the state fields, so a new field fails to
 /// compile until it is registered as a slot) and run every pass — the
 /// was-incomplete probe, the stepping pass, and the present/complete
-/// accounting — over that same list. A property can therefore no longer
-/// be forgotten in one of several parallel field arrays.
+/// accounting — over that same list.
+///
+/// A property can therefore no longer be forgotten in one of several
+/// parallel field arrays.
 pub(super) enum SpringTimedSlot<'a> {
     /// Property with its own spring and timed override.
     Scalar {
@@ -254,11 +259,12 @@ pub(super) use animated_builder_traits;
 /// builder's `MotionDriver` field, the pure-emission `on_end` flag,
 /// and the `Styled` + `ParentElement` impls (via the same shapes as
 /// the traits fragment, inlined because macros cannot invoke macros
-/// by path across modules). Only for builders whose fields are
-/// exactly `driver: MotionDriver` + `emit_on_end: bool` + `style` +
-/// `children`; field-shaped builders (`AnimatedPhysicalModel`,
-/// `AnimatedSize`, …) keep hand-written setters and use the traits
-/// fragment only.
+/// by path across modules).
+///
+/// Only for builders whose fields are exactly `driver: MotionDriver` +
+/// `emit_on_end: bool` + `style` + `children`; field-shaped builders
+/// (`AnimatedPhysicalModel`, `AnimatedSize`, …) keep hand-written setters
+/// and use the traits fragment only.
 macro_rules! animated_driver_builder {
     ($ty:ty) => {
         impl $ty {

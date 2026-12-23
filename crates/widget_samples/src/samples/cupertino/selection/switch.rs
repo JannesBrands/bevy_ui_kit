@@ -14,12 +14,15 @@ use super::common::{
     update_status,
 };
 
+/// Marks an interactive switch with the label shown in status messages.
 #[derive(Component)]
 struct SwitchLabel(&'static str);
 
+/// Counts light haptic requests so the sample can show a running total.
 #[derive(Component)]
 struct HapticTicks(u32);
 
+/// Updates the haptic counter text whenever a light haptic is requested.
 fn on_switch_haptic(
     haptic: On<CupertinoHapticRequested>,
     mut counters: Query<(&mut HapticTicks, &mut Text)>,
@@ -33,6 +36,7 @@ fn on_switch_haptic(
     }
 }
 
+/// Spawns one labelled switch cell, wiring change events when `interactive`.
 fn spawn_switch_cell(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -76,6 +80,7 @@ fn spawn_switch_cell(
     entity
 }
 
+/// Spawns the `CupertinoSwitch` sample page.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,

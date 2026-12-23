@@ -12,18 +12,22 @@ const CAPTURE_WIDTH: u32 = 1280;
 /// Fixed window height of a capture run, in logical pixels.
 const CAPTURE_HEIGHT: u32 = 900;
 
-/// Logical width of the interactive window, matching the Flutter gallery's
-/// GTK default (`gtk_window_set_default_size(window, 1280, 720)` in
-/// the Flutter gallery's GTK runner), which GTK
-/// interprets in logical pixels. The interactive branch pins
-/// `scale_factor_override` to 1.0 (like the capture branch), so Bevy's
-/// effective window scale factor is 1.0 at every display scale — the same
-/// integer scale GTK3 reports — and these numbers stay the logical window
-/// size (`physical / scale_factor`) instead of depending on the backend
+/// Logical width of the interactive window.
+///
+/// Matches the Flutter gallery's GTK default
+/// (`gtk_window_set_default_size(window, 1280, 720)` in the Flutter
+/// gallery's GTK runner), which GTK interprets in logical pixels.
+///
+/// The interactive branch pins `scale_factor_override` to 1.0 (like the
+/// capture branch), so Bevy's effective window scale factor is 1.0 at
+/// every display scale — the same integer scale GTK3 reports. These
+/// numbers therefore stay the logical window size
+/// (`physical / scale_factor`) instead of depending on the backend
 /// tracking a fractional Wayland scale into a smaller logical window
-/// (pinned by the `tests` module at the end of this file). The previous
-/// unpinned physical 1680x1180 opened a far larger logical window than
-/// Flutter's — taller than a 1080p screen at scale 1.0.
+/// (pinned by the `tests` module at the end of this file).
+///
+/// The previous unpinned physical 1680x1180 opened a far larger logical
+/// window than Flutter's — taller than a 1080p screen at scale 1.0.
 pub(super) const INTERACTIVE_WINDOW_WIDTH: u32 = 1280;
 
 /// Logical height of the interactive window (see [`INTERACTIVE_WINDOW_WIDTH`]).

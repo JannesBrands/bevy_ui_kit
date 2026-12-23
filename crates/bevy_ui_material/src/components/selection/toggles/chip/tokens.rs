@@ -48,13 +48,18 @@ pub(super) struct ChipVisualTokens {
 /// Returns the framework token row for a chip state.
 ///
 /// Background (`filter_chip.dart:341-361`, `input_chip.dart:299-311`,
-/// `action_chip.dart:296-306`): flat unselected is transparent, elevated
-/// unselected is `surfaceContainerLow`, selected is `secondaryContainer`;
-/// disabled selected is the 12 % tint, disabled flat unselected is
-/// transparent and disabled elevated is the 12 % tint. The border side
-/// (`filter_chip.dart:386-390`, `input_chip.dart:334-338`) is
-/// `outlineVariant` only for a flat unselected chip (12 % tint when
-/// disabled) and transparent otherwise.
+/// `action_chip.dart:296-306`):
+///
+/// - Flat unselected: transparent.
+/// - Elevated unselected: `surfaceContainerLow`.
+/// - Selected: `secondaryContainer`.
+/// - Disabled selected: the 12 % tint.
+/// - Disabled flat unselected: transparent.
+/// - Disabled elevated: the 12 % tint.
+///
+/// The border side (`filter_chip.dart:386-390`,
+/// `input_chip.dart:334-338`) is `outlineVariant` only for a flat unselected
+/// chip (12 % tint when disabled) and transparent otherwise.
 pub(super) const fn chip_visual_tokens(
     kind: Md3ChipKind,
     elevated: bool,
@@ -137,14 +142,16 @@ pub(super) const fn chip_paint_token(paint: ChipPaint) -> Option<SemanticToken> 
     }
 }
 
-/// Resolves the painted chip background with the widget/theme
-/// overrides on top of the framework row: the widget background
-/// property wins, then the concrete theme `selectedColor`/
-/// `disabledColor` slots (`_IndividualOverrides`,
-/// `chip.dart:1520-1542`), then the theme background property, then
-/// the framework row. Disabled chips still ignore both background
-/// properties (the M3 disabled tint stays unless a concrete disabled/
-/// selected theme colour says otherwise).
+/// Resolves the painted chip background with widget and theme overrides.
+///
+/// The widget background property wins, then the concrete theme
+/// `selectedColor`/`disabledColor` slots (`_IndividualOverrides`,
+/// `chip.dart:1520-1542`), then the theme background property, then the
+/// framework row.
+///
+/// Disabled chips still ignore both background properties: the M3 disabled
+/// tint stays unless a concrete disabled/selected theme colour says
+/// otherwise.
 pub(super) fn resolve_chip_background(
     framework: ChipPaint,
     widget_background: Option<&Md3StateProperty<SemanticToken>>,
@@ -194,16 +201,19 @@ pub(super) const fn chip_label_padding_dp(scale: f32) -> f32 {
 
 /// Returns `true` when the chip shows its leading checkmark.
 ///
-/// Single formula shared by spawn and repaint (B32): a selected filter,
-/// choice, or input chip shows the checkmark, as does any chip whose
-/// leading slot is a checkmark (`chip.dart:1876-1888` — the checkmark
-/// replaces the avatar/leading slot). The host `show_checkmark` override
-/// (Flutter `showCheckmark`, resolved widget ?? theme ?? defaults in
-/// `chip.dart:1363-1364`) only gates the formula: `Some(false)` suppresses
-/// the checkmark so the avatar/leading icon stays mounted
-/// (`chip.dart:1808`, `isDrawingCheckmark`), while an explicit `Some(true)`
-/// still requires the selection animation to have run, exactly as in
-/// Flutter where the checkmark stays dismissed on an unselected chip.
+/// This is the single formula shared by spawn and repaint (B32). A selected
+/// filter, choice, or input chip shows the checkmark, as does any chip whose
+/// leading slot is a checkmark (`chip.dart:1876-1888`; the checkmark replaces
+/// the avatar/leading slot).
+///
+/// The host `show_checkmark` override (Flutter `showCheckmark`, resolved
+/// widget ?? theme ?? defaults in `chip.dart:1363-1364`) only gates the
+/// formula:
+///
+/// - `Some(false)` suppresses the checkmark, so the avatar/leading icon stays
+///   mounted (`chip.dart:1808`, `isDrawingCheckmark`).
+/// - `Some(true)` still requires the selection animation to have run, exactly
+///   as in Flutter, where the checkmark stays dismissed on an unselected chip.
 pub(super) const fn chip_show_checkmark(
     kind: Md3ChipKind,
     leading_is_checkmark: bool,

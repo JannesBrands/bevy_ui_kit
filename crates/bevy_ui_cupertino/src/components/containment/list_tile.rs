@@ -1,3 +1,4 @@
+//! List tiles modelled on Flutter's `CupertinoListTile`.
 use super::shared::{
     TRANSPARENT_FILL, scaled, spawn_horizontal_spacer, spawn_vertical_spacer, theme_color,
 };
@@ -336,13 +337,12 @@ impl CupertinoListTile {
     /// Marks the tile tappable (Flutter's non-null `onTap`,
     /// `cupertino/list_tile.dart:246,370-391`, WP-11/C47).
     ///
-    /// ECS hosts observe [`CupertinoListTileActivated`] instead of
-    /// storing a callback, so this flag is the spawn-time presence
-    /// bit: with it, the tile spawns as a focusable `Button` that
-    /// activates on tap-down and stays pressed until the host
-    /// triggers [`CupertinoListTileTapCompleted`]; without it the
-    /// tile is a plain, unfocusable child (Flutter returns the bare
-    /// child when `onTap == null`). Default `false`.
+    /// ECS hosts observe [`CupertinoListTileActivated`] instead of storing a
+    /// callback, so this flag is the spawn-time presence bit. With it, the tile
+    /// spawns as a focusable `Button` that activates on tap-down and stays
+    /// pressed until the host triggers [`CupertinoListTileTapCompleted`].
+    /// Without it, the tile is a plain, unfocusable child (Flutter returns the
+    /// bare child when `onTap == null`). Default `false`.
     #[must_use]
     pub const fn on_tap(mut self, on_tap: bool) -> Self {
         self.on_tap = on_tap;
@@ -452,14 +452,15 @@ impl CupertinoListTile {
         self
     }
 
-    /// Shows the catalog icon `spec` in the trailing slot (CUPF-01):
-    /// a [`CupertinoIconSpec::Typed`] paints like
-    /// [`Self::trailing_icon`]; a [`CupertinoIconSpec::Named`] paints
-    /// through the named-icon spawn path, so any of the 1,322
-    /// Flutter `CupertinoIcons` names (e.g. `"umbrella_fill"`) can be
-    /// a trailing widget. The spec takes precedence over
-    /// [`Self::trailing_chevron`] and is cleared by
-    /// [`Self::trailing_icon`] (last setter wins).
+    /// Shows the catalog icon `spec` in the trailing slot (CUPF-01).
+    ///
+    /// A [`CupertinoIconSpec::Typed`] paints like [`Self::trailing_icon`]; a
+    /// [`CupertinoIconSpec::Named`] paints through the named-icon spawn path, so
+    /// any of the 1,322 Flutter `CupertinoIcons` names (e.g. `"umbrella_fill"`)
+    /// can be a trailing widget.
+    ///
+    /// The spec takes precedence over [`Self::trailing_chevron`] and is cleared
+    /// by [`Self::trailing_icon`] (last setter wins).
     #[must_use]
     pub const fn trailing_icon_spec(mut self, spec: CupertinoIconSpec) -> Self {
         self.trailing_icon_spec = Some(spec);
@@ -907,12 +908,12 @@ impl CupertinoListTile {
     }
 }
 
-/// Applies the foundation truncation contract to one tile text
-/// (WP-11, C48): `flex_shrink: 1` so the text can yield inside its
-/// flex slot, plus `UiTextLimits { max_lines, Ellipsis }` when the
-/// slot is limited (Flutter `maxLines: 1, overflow: ellipsis`,
-/// `cupertino/list_tile.dart:292-293,351-353`). The foundation
-/// limits system rewrites the text once layout shapes it.
+/// Applies the foundation truncation contract to one tile text (WP-11, C48).
+///
+/// Sets `flex_shrink: 1` so the text can yield inside its flex slot, plus
+/// `UiTextLimits { max_lines, Ellipsis }` when the slot is limited (Flutter
+/// `maxLines: 1, overflow: ellipsis`, `cupertino/list_tile.dart:292-293,351-353`).
+/// The foundation limits system rewrites the text once layout shapes it.
 fn apply_list_tile_truncation(commands: &mut Commands, entity: Entity, max_lines: Option<usize>) {
     let mut entity_cmd = commands.entity(entity);
     entity_cmd.insert(Node {
@@ -984,13 +985,14 @@ fn on_list_tile_pointer_press(
     }
 }
 
-/// Observer: releasing a list tile deliberately does *not* restore
-/// the idle background (WP-11, C47): Flutter's `_tapped` stays true
-/// while `await widget.onTap!()` runs, i.e. across the release,
-/// until the host triggers [`CupertinoListTileTapCompleted`] or
-/// the gesture is cancelled (`onTapCancel` resets immediately,
-/// `cupertino/list_tile.dart:378-380`). The release is still
-/// swallowed so the tap does not leak to ancestors.
+/// Observer: releasing a list tile deliberately does *not* restore the idle
+/// background (WP-11, C47).
+///
+/// Flutter's `_tapped` stays true while `await widget.onTap!()` runs, i.e.
+/// across the release, until the host triggers [`CupertinoListTileTapCompleted`]
+/// or the gesture is cancelled (`onTapCancel` resets immediately,
+/// `cupertino/list_tile.dart:378-380`). The release is still swallowed so the
+/// tap does not leak to ancestors.
 fn on_list_tile_pointer_release(
     mut release: On<PointerRelease>,
     tiles: Query<&CupertinoListTileRoot>,

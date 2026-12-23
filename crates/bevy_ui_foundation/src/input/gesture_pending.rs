@@ -2,13 +2,16 @@
 //!
 //! Flutter's gesture arena (`gestures/arena.dart`) delays a tap's `onTapDown`
 //! until the recognizer wins the arena or the 100 ms press deadline
-//! (`kPressTimeout`, `gestures/constants.dart:14`) elapses, holds a first tap
-//! for the 300 ms double-tap window (`kDoubleTapTimeout`,
-//! `gestures/constants.dart:35`) when an `onDoubleTap` callback is registered,
-//! and rejects a second tap that lands more than 100 dp from the first
+//! (`kPressTimeout`, `gestures/constants.dart:14`) elapses.
+//!
+//! It holds a first tap for the 300 ms double-tap window (`kDoubleTapTimeout`,
+//! `gestures/constants.dart:35`) when an `onDoubleTap` callback is registered.
+//!
+//! A second tap is rejected when it lands more than 100 dp from the first
 //! (`kDoubleTapSlop`, `gestures/constants.dart:49`) or sooner than 40 ms after
-//! it (`kDoubleTapMinTime`, `gestures/constants.dart:39`). A full Flutter
-//! arena (teams, eager winners, sweep) does not map onto Bevy's
+//! it (`kDoubleTapMinTime`, `gestures/constants.dart:39`).
+//!
+//! A full Flutter arena (teams, eager winners, sweep) does not map onto Bevy's
 //! observer/picking model, so this module implements the per-surface
 //! "arena-lite" subset: one primary pointer, a pending tap-down, a held
 //! single tap while a double tap is still possible, and per-button
@@ -39,10 +42,12 @@ use std::sync::Arc;
 /// gesture surface.
 ///
 /// Mirrors the primary tap sub-state of Flutter's `TapGestureRecognizer` for
-/// the secondary/tertiary buttons (`gestures/tap.dart`): the down event is
-/// pending until the arena-lite win (click/release within slop) or the 100 ms
-/// press deadline, travel past the touch slop cancels the button, and the
-/// cancel notification fires only once a down was actually sent.
+/// the secondary/tertiary buttons (`gestures/tap.dart`):
+///
+/// - The down event is pending until the arena-lite win (click/release within
+///   slop) or the 100 ms press deadline.
+/// - Travel past the touch slop cancels the button.
+/// - The cancel notification fires only once a down was actually sent.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct ButtonPressState {
     /// Pointer that started this button press, if a press is active.
@@ -192,12 +197,12 @@ pub(super) fn flush_primary_down(
     true
 }
 
-/// Shared pending-down flush for the secondary/tertiary sub-states:
-/// a sent or cancelled down discards the deadline silently, otherwise
-/// the down callback and `make_event` event fire exactly once. An
-/// arena-rejected button-keyed member (another member won this
-/// pointer) discards the pending down silently too, mirroring
-/// [`flush_primary_down`] (WP-27-1/GEST-12).
+/// Shared pending-down flush for the secondary/tertiary sub-states.
+///
+/// A sent or cancelled down discards the deadline silently, otherwise the
+/// down callback and `make_event` event fire exactly once. An arena-rejected
+/// button-keyed member (another member won this pointer) discards the pending
+/// down silently too, mirroring [`flush_primary_down`] (WP-27-1/GEST-12).
 fn flush_button_down<E>(
     sub_state: &mut ButtonPressState,
     callback: Option<&Arc<TapHandler>>,
@@ -483,9 +488,11 @@ pub(super) fn emit_double_tap(
 /// Flushes the pending tap-down first (in Flutter the tap down was already
 /// sent at the 100 ms press deadline long before the 500 ms long-press
 /// deadline), then marks the press long-pressed/active and emits the
-/// `on_long_press` callback and [`GestureLongPressed`]. The event fires even
-/// without a registered callback (ECS observers are the audience); tap
-/// suppression is a separate gate, see [`long_press_suppresses_tap`].
+/// `on_long_press` callback and [`GestureLongPressed`].
+///
+/// The event fires even without a registered callback (ECS observers are the
+/// audience); tap suppression is a separate gate, see
+/// [`long_press_suppresses_tap`].
 pub(super) fn fire_long_press(
     state: &mut GestureState,
     callbacks: &GestureCallbacks,
@@ -575,11 +582,12 @@ pub(super) fn emit_long_press_up(
 
 /// Emits the tap-cancel notification when an arena win by a drag-family
 /// recognizer rejects this surface's tap after its down was sent
-/// (Flutter's `rejectGesture` → `handleTapCancel`, `gestures/tap.dart`):
-/// a fired long press with a registered callback already delivered the
+/// (Flutter's `rejectGesture` → `handleTapCancel`, `gestures/tap.dart`).
+///
+/// A fired long press with a registered callback already delivered the
 /// press's terminal feedback and stays silent, mirroring
-/// [`apply_gesture_travel`]. Marks the press cancelled either way when
-/// a down was sent.
+/// [`apply_gesture_travel`]. Marks the press cancelled either way when a
+/// down was sent.
 pub(super) fn emit_tap_cancel_on_reject(
     state: &mut GestureState,
     callbacks: &GestureCallbacks,
@@ -605,8 +613,9 @@ pub(super) fn emit_tap_cancel_on_reject(
 /// Applies an arena rejection of this surface's tap member: discards a
 /// held single tap and a pending down, and reports the tap-cancel when
 /// a drag/pan/scale recognizer won the pointer (see
-/// [`emit_tap_cancel_on_reject`]). Runs from
-/// `update_gesture_state_system` so ancestors whose events were
+/// [`emit_tap_cancel_on_reject`]).
+///
+/// Runs from `update_gesture_state_system` so ancestors whose events were
 /// starved by the winner's `propagate(false)` are settled too.
 pub(super) fn apply_arena_tap_rejection(
     state: &mut GestureState,
@@ -641,10 +650,12 @@ pub(super) fn apply_arena_tap_rejection(
 /// (`preAcceptSlopTolerance`, defaulting to `kTouchSlop` = 18 dp;
 /// `gestures/recognizer.dart:644-652,724-727`, `gestures/constants.dart:65`),
 /// and the long-press deadline timer is stopped on rejection
-/// (`recognizer.dart:774-779`), so excess travel before the 500 ms deadline
-/// (`kLongPressTimeout`, `gestures/constants.dart:29`) cancels the tap
-/// exactly once and disarms the long press. Travel within the slop leaves
-/// both recognizers armed, matching Flutter.
+/// (`recognizer.dart:774-779`).
+///
+/// So excess travel before the 500 ms deadline (`kLongPressTimeout`,
+/// `gestures/constants.dart:29`) cancels the tap exactly once and disarms the
+/// long press. Travel within the slop leaves both recognizers armed, matching
+/// Flutter.
 #[allow(
     clippy::too_many_arguments,
     reason = "one cohesive travel sample over the observer inputs"
@@ -723,13 +734,16 @@ pub(super) fn confirm_button_tap_sweep(
     allowed
 }
 
-/// Releases a secondary/tertiary button press: when the press stayed
-/// within slop it sweep-resolves its button-keyed arena member
-/// (WP-27-1/GEST-12; non-members are ungated), flushes its deferred
-/// down, and emits the tap-up; the member then finishes won (closing
-/// the arena) or rejected, and any non-won release marks the sub-state
-/// cancelled so a late click stays suppressed. The sub-state clears
-/// afterwards, keeping the cancelled flag until the next press.
+/// Releases a secondary/tertiary button press.
+///
+/// When the press stayed within slop it sweep-resolves its button-keyed
+/// arena member (WP-27-1/GEST-12; non-members are ungated), flushes its
+/// deferred down, and emits the tap-up.
+///
+/// The member then finishes won (closing the arena) or rejected, and any
+/// non-won release marks the sub-state cancelled so a late click stays
+/// suppressed. The sub-state clears afterwards, keeping the cancelled flag
+/// until the next press.
 #[allow(
     clippy::too_many_arguments,
     reason = "one cohesive sub-state release over the observer inputs"

@@ -5,14 +5,17 @@
 //! parameters in `color_scheme.dart:268-334`), copies it with one nullable
 //! argument per role (`copyWith`, `color_scheme.dart:1159`), and interpolates
 //! between two schemes role by role (`ColorScheme.lerp`,
-//! `color_scheme.dart:1281-1336`). This module is the crate's Bevy-flavoured
-//! equivalent: [`Md3Theme`](crate::foundations::theme::Md3Theme) carries an
-//! ordered `Vec<(SemanticToken, Color)>` that
-//! [`apply_color_overrides`] folds over the seed-generated scheme through
-//! [`Md3ColorScheme::with_color`], and [`Md3ColorScheme::lerp`] mixes two
-//! schemes for future theme transitions. Keeping the exhaustive per-role
-//! matches here leaves `scheme.rs` (scheme generation) and `theme.rs`
-//! (runtime resource) at their core jobs.
+//! `color_scheme.dart:1281-1336`).
+//!
+//! This module is the crate's Bevy-flavoured equivalent:
+//! [`Md3Theme`](crate::foundations::theme::Md3Theme) carries an ordered
+//! `Vec<(SemanticToken, Color)>` that [`apply_color_overrides`] folds over the
+//! seed-generated scheme through [`Md3ColorScheme::with_color`].
+//!
+//! [`Md3ColorScheme::lerp`] mixes two schemes for future theme transitions.
+//!
+//! Keeping the exhaustive per-role matches here leaves `scheme.rs` (scheme
+//! generation) and `theme.rs` (runtime resource) at their core jobs.
 
 use super::quantise_channel_u8;
 use super::roles::SemanticToken;
@@ -72,9 +75,11 @@ pub(crate) fn apply_color_overrides(
 /// The hash walks each `(token, colour)` pair in list order mixing the
 /// token's stable index and the colour's four channels quantised to 8-bit
 /// steps — the same ARGB grid Flutter colours live on, and the grid the
-/// cache key already uses for the seed. It is a plain FNV-1a fold, so equal
-/// lists always fingerprint equally and any role/colour change changes the
-/// fingerprint (up to the quantisation granularity).
+/// cache key already uses for the seed.
+///
+/// It is a plain FNV-1a fold, so equal lists always fingerprint equally and
+/// any role/colour change changes the fingerprint (up to the quantisation
+/// granularity).
 #[must_use]
 #[allow(
     clippy::redundant_pub_crate,
@@ -159,11 +164,14 @@ const fn token_index(token: SemanticToken) -> u8 {
 /// Always materialises the mixed colour: like Flutter's
 /// `ColorScheme.lerp`, which stores the resolved `shadow`/`scrim`/
 /// `surfaceTint` values (`color_scheme.dart:1327-1336`), an interior
-/// blend must not keep `None` just because both sides were unset —
-/// otherwise a later `with_color(Primary, …)` on the result would
-/// silently move the surface tint again. The endpoints never reach
-/// this helper (`lerp` returns `self`/`other` verbatim at `t = 0/1`),
-/// so they stay exact. Callers wrap the result in `Some`.
+/// blend must not keep `None` just because both sides were unset.
+///
+/// Otherwise a later `with_color(Primary, …)` on the result would silently
+/// move the surface tint again.
+///
+/// The endpoints never reach this helper (`lerp` returns `self`/`other`
+/// verbatim at `t = 0/1`), so they stay exact. Callers wrap the result in
+/// `Some`.
 fn lerp_optional_override(
     from: Option<Color>,
     to: Option<Color>,
@@ -179,12 +187,15 @@ impl Md3ColorScheme {
     /// equivalent of Flutter's `ColorScheme.copyWith`
     /// (`color_scheme.dart:1159`), named `with_*` per repo idiom.
     ///
-    /// `Some(color)` stores `color` for `token`. `None` clears the optional
-    /// rendering roles [`SemanticToken::Scrim`] /
+    /// `Some(color)` stores `color` for `token`.
+    ///
+    /// `None` clears the optional rendering roles [`SemanticToken::Scrim`] /
     /// [`SemanticToken::Shadow`] back to their opaque-black fallback, and
     /// leaves every seed-derived role unchanged: stored roles have no
     /// fallback to return to, since their generated value is the one being
-    /// replaced. Chain calls to override several roles.
+    /// replaced.
+    ///
+    /// Chain calls to override several roles.
     #[must_use]
     pub const fn with_color(mut self, token: SemanticToken, color: Option<Color>) -> Self {
         match token {
@@ -270,18 +281,23 @@ impl Md3ColorScheme {
     /// role by role.
     ///
     /// Mirrors Flutter's `ColorScheme.lerp` (`color_scheme.dart:1281-1336`):
-    /// every colour role is lerped in sRGB space (`t` clamped to
-    /// `0.0..=1.0`, non-finite `t` counting as `0.0`; sRGB rather than
-    /// Bevy's per-space `Color::mix`, because Flutter's `Color.lerp`
-    /// interpolates the ARGB channels and a scheme must not change
-    /// interpolation space depending on how a colour was constructed),
-    /// the optional scrim/shadow/surface-tint roles interpolate through
+    /// every colour role is lerped in sRGB space. `t` is clamped to
+    /// `0.0..=1.0`, and a non-finite `t` counts as `0.0`.
+    ///
+    /// sRGB is used rather than Bevy's per-space `Color::mix`, because
+    /// Flutter's `Color.lerp` interpolates the ARGB channels and a scheme
+    /// must not change interpolation space depending on how a colour was
+    /// constructed.
+    ///
+    /// The optional scrim/shadow/surface-tint roles interpolate through
     /// their resolved fallbacks and are materialised as `Some` in the
-    /// interior (`0.0 < t < 1.0`), even when both sides were unset, and
-    /// the appearance flips at the midpoint
-    /// (`t < 0.5` keeps this scheme's `is_dark`).
+    /// interior (`0.0 < t < 1.0`), even when both sides were unset. The
+    /// appearance flips at the midpoint (`t < 0.5` keeps this scheme's
+    /// `is_dark`).
+    ///
     /// The endpoints are exact: `lerp(other, 0.0)` returns `self` and
     /// `lerp(other, 1.0)` returns `other`, stored optionals included.
+    ///
     /// This is a pure value operation — no theme-transition machinery is
     /// built on it yet.
     #[must_use]

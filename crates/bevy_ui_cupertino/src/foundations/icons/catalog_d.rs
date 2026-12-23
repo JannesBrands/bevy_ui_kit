@@ -4,6 +4,8 @@
 //! (1,322 `static const IconData` entries). Regenerate mechanically from
 //! that file (name + codepoint per entry, in file order); do not edit by hand.
 
+/// Catalog part D: Flutter `CupertinoIcons` names and their glyphs, in file
+/// order.
 pub(super) const PART_D: &[(&str, &str)] = &[
     ("rectangle_3_offgrid", "\u{f79c}"),
     ("rectangle_3_offgrid_fill", "\u{f79d}"),

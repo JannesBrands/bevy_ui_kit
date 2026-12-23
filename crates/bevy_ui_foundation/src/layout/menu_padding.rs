@@ -4,11 +4,14 @@
 //! `_MenuItemButtonState._scaledPadding` (`menu_anchor.dart:4196-4225`):
 //! the theme's visual density contributes its `baseSizeAdjustment.dx`
 //! (density × 4 dp, `theme_data.dart:3307-3314`) only when it is not
-//! positive — a positive density is zeroed because `ButtonStyleButton`
-//! already widens padding for it, and this helper must still be able to
-//! *shrink* padding on compact desktop densities. The resulting
-//! one-, two-, and three-times geometries then interpolate through
-//! [`scaled_padding_dp`] (the scalar form of
+//! positive.
+//!
+//! A positive density is zeroed because `ButtonStyleButton` already widens
+//! padding for it, and this helper must still be able to *shrink* padding
+//! on compact desktop densities.
+//!
+//! The resulting one-, two-, and three-times geometries then interpolate
+//! through [`scaled_padding_dp`] (the scalar form of
 //! `ButtonStyleButton.scaledPadding`, `button_style_button.dart:294-306`)
 //! keyed by the font-size ratio (the scaled 14 dp label size divided by
 //! 14 dp, so for a 14 sp menu label the ratio is the text scale itself).
@@ -50,11 +53,13 @@ pub const fn scaled_padding_dp(
 /// `density_horizontal` is Flutter's `VisualDensity.horizontal`; only a
 /// negative value takes effect (`dx = density × 4` dp, zeroed when
 /// positive), and both the 1x geometry (`base + dx`) and the 2x geometry
-/// (`8 + dx`) are floored at [`MENU_VIEW_PADDING_DP`]. `text_scale` is
-/// the font-size ratio `scaledFontSize / 14` — for the 14 sp menu label
-/// that is the effective text scale. Non-finite densities and scales
-/// sanitise to the neutral case (density `0`, ratio `1` in the `NaN`
-/// branch of [`scaled_padding_dp`], the 3x floor for `+∞`).
+/// (`8 + dx`) are floored at [`MENU_VIEW_PADDING_DP`].
+///
+/// `text_scale` is the font-size ratio `scaledFontSize / 14` — for the
+/// 14 sp menu label that is the effective text scale. Non-finite
+/// densities and scales sanitise to the neutral case (density `0`, ratio
+/// `1` in the `NaN` branch of [`scaled_padding_dp`], the 3x floor for
+/// `+∞`).
 #[must_use]
 pub const fn scaled_menu_padding_dp(base_dp: f32, density_horizontal: f32, text_scale: f32) -> f32 {
     let density_dx = if density_horizontal.is_finite() && density_horizontal < 0.0 {

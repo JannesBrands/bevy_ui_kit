@@ -34,6 +34,7 @@ pub(super) fn action_button(
     // measurement even in ample space. The sample controls sit in wide rows,
     // so pin the label to its intrinsic width instead of shrinking it.
     cx.commands.queue(move |world: &mut World| {
+        /// Stops the text nodes below `entity` from shrinking, up to a small depth.
         fn pin_label(world: &mut World, entity: Entity, depth: u32) {
             if depth > 8 {
                 return;

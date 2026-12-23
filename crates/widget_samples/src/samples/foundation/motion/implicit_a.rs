@@ -16,6 +16,9 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Retargets size, corner radius and fill on an `AnimatedBox`.
+///
+/// A second button switches between a timed curve and a spring driver.
 pub(super) fn animated_box(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -129,6 +132,9 @@ pub(super) fn animated_box(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Toggles target opacity so the content fades in or out.
+///
+/// The faded content keeps its layout slot while `UiOpacity` animates.
 pub(super) fn animated_opacity(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -180,6 +186,9 @@ pub(super) fn animated_opacity(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Animates all four padding edges between compact and roomy insets.
+///
+/// The child reflows as each edge moves.
 pub(super) fn animated_padding(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -246,6 +255,7 @@ pub(super) fn animated_padding(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Animates absolute left/top insets inside a positioned containing block.
 pub(super) fn animated_positioned(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -304,6 +314,7 @@ pub(super) fn animated_positioned(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Tweens elevation, fill colour, shadow colour and corner radius together.
 pub(super) fn animated_physical_model(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -359,6 +370,7 @@ pub(super) fn animated_physical_model(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Animates width and height factors as percentages of a definite parent.
 pub(super) fn animated_fractionally_sized_box(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -421,6 +433,7 @@ pub(super) fn animated_fractionally_sized_box(cx: &mut SampleContext<'_, '_, '_>
     );
 }
 
+/// Tweens descendant text style through size, colour, weight, spacing and line height.
 pub(super) fn animated_default_text_style(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

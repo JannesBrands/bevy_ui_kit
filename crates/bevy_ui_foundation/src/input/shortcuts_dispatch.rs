@@ -13,27 +13,34 @@
 //!    `SkipRemainingHandlers` stops the whole walk (recorded in
 //!    [`super::FocusKeyFrameState`], so shortcuts, traversal, and
 //!    escape dismissal never see the key). Only then does the
-//!    entity's shortcut step run. Because the steps interleave per
-//!    node — Flutter's `Shortcuts` focus node sits *in* the
-//!    leaf-to-root `onKeyEvent` chain (`shortcuts.dart:1128-1141`) —
-//!    a leaf `ShortcutMap` consumption beats an ancestor
-//!    `FocusKeyHandler`, and an ancestor `Handled` beats a root
-//!    shortcut. (Pre-WP-23-3 every handler in the chain ran before
-//!    any shortcut resolution, so an ancestor handler always won.)
+//!    entity's shortcut step run.
+//!
+//!    Because the steps interleave per node — Flutter's `Shortcuts`
+//!    focus node sits *in* the leaf-to-root `onKeyEvent` chain
+//!    (`shortcuts.dart:1128-1141`) — a leaf `ShortcutMap` consumption
+//!    beats an ancestor `FocusKeyHandler`, and an ancestor `Handled`
+//!    beats a root shortcut.
+//!
+//!    (Pre-WP-23-3 every handler in the chain ran before any shortcut
+//!    resolution, so an ancestor handler always won.)
 //! 2. The first surface with a matching activator establishes the
-//!    intent. At *every* subsequent entity — and at the binding
-//!    entity itself — the established intent resolves
-//!    override-first: the entity's [`super::ActionDispatcher`]
-//!    override wins over its [`super::Actions`] (the binding
-//!    entity receives itself as the handler target; an ancestor's
-//!    override answering a descendant-established intent receives
-//!    the binding entity as target and triggers `ActionInvoked`
-//!    on the ancestor owner — WP-23-3/FOK-06, closing the
-//!    unreachable-ancestor-override gap). `NotFound` continues the
-//!    walk (a later entity's own binding then replaces the
-//!    intent, as before), `FoundDisabled` and consuming `Invoked`
-//!    stop it, `InvokedNotConsumed` lets the chain continue
-//!    upward.
+//!    intent.
+//!
+//!    At *every* subsequent entity — and at the binding entity
+//!    itself — the established intent resolves override-first: the
+//!    entity's [`super::ActionDispatcher`] override wins over its
+//!    [`super::Actions`].
+//!
+//!    The binding entity receives itself as the handler target; an
+//!    ancestor's override answering a descendant-established intent
+//!    receives the binding entity as target and triggers
+//!    `ActionInvoked` on the ancestor owner — WP-23-3/FOK-06, closing
+//!    the unreachable-ancestor-override gap.
+//!
+//!    `NotFound` continues the walk (a later entity's own binding
+//!    then replaces the intent, as before), `FoundDisabled` and
+//!    consuming `Invoked` stop it, `InvokedNotConsumed` lets the chain
+//!    continue upward.
 //! 3. There is **no global fallback** (WP-10 removed it): without a
 //!    focused entity nothing dispatches, mirroring Flutter's
 //!    no-primary-focus ignore (`focus_manager.dart:2331-2334`) — a
@@ -41,37 +48,46 @@
 //!    inside its subtree.
 //!
 //! Surfaces with a [`super::FocusId`] only participate while that ID
-//! is the focused entry of [`super::FocusScopeState`]. Matching
-//! [`super::ActionListener`] callbacks run on the owning entity of
-//! the invoked handler and on the shortcut surface when those differ,
-//! after the handler ran; [`super::ActionInvoked`] is triggered on the
-//! owner by the invoke itself. Activator matching (WP-23-3/FOK-05)
-//! runs over the full pressed [`KeyboardInput`] — physical key code,
-//! logical key, produced text, held modifiers, and the folded
-//! pressed logical-key set decide together (see
-//! `super::shortcut_activators`). Modifiers are the held state at
-//! each event in the message stream (Flutter's `HardwareKeyboard`,
-//! `shortcuts.dart:576-580`), folded across frames and combined with
-//! the [`ButtonInput<KeyCode>`] snapshot when present — a
-//! message-only or headless host without a maintained snapshot
+//! is the focused entry of [`super::FocusScopeState`].
+//!
+//! Matching [`super::ActionListener`] callbacks run on the owning
+//! entity of the invoked handler and on the shortcut surface when
+//! those differ, after the handler ran; [`super::ActionInvoked`] is
+//! triggered on the owner by the invoke itself.
+//!
+//! Activator matching (WP-23-3/FOK-05) runs over the full pressed
+//! [`KeyboardInput`] — physical key code, logical key, produced text,
+//! held modifiers, and the folded pressed logical-key set decide
+//! together (see `super::shortcut_activators`).
+//!
+//! Modifiers are the held state at each event in the message stream
+//! (Flutter's `HardwareKeyboard`, `shortcuts.dart:576-580`), folded
+//! across frames and combined with the [`ButtonInput<KeyCode>`]
+//! snapshot when present.
+//!
+//! A message-only or headless host without a maintained snapshot
 //! still matches Ctrl/Super chords (see `super::focus_keys`).
 //!
 //! WP-22-5/F-03: while native `FocusedInput` dispatch is live
 //! ([`super::NativeInputDispatchActive`] + a primary window), the
 //! bubble observer in `super::focus_dispatch` runs this same
-//! interleaved walk during `PreUpdate` dispatch — one step per
-//! bubble step, the walk state carried in
-//! [`ShortcutWalkInProgress`] — after native widgets on the path
-//! had their chance to consume the key, and calls
-//! `propagate(false)` when a consuming invoke owns the key. The
-//! polling systems below then only drain/fold and stand down. The
-//! merged polling walk ([`handle_key_dispatch_system`]) is the
+//! interleaved walk during `PreUpdate` dispatch.
+//!
+//! The walk takes one step per bubble step (state carried in
+//! [`ShortcutWalkInProgress`]) after native widgets on the path had
+//! their chance to consume the key, and calls `propagate(false)` when
+//! a consuming invoke owns the key.
+//!
+//! The polling systems below then only drain/fold and stand down.
+//!
+//! The merged polling walk ([`handle_key_dispatch_system`]) is the
 //! no-dispatch twin: one system running handlers and shortcuts
-//! interleaved per event. The legacy separate systems
-//! (`handle_focus_keys_system` / [`handle_shortcuts_system`]) stay
-//! registered as drain-only stand-downs behind it (and remain the
-//! engine when used standalone without the interaction
-//! primitives).
+//! interleaved per event.
+//!
+//! The legacy separate systems (`handle_focus_keys_system` /
+//! [`handle_shortcuts_system`]) stay registered as drain-only
+//! stand-downs behind it (and remain the engine when used standalone
+//! without the interaction primitives).
 
 use super::focus::FocusScopeState;
 use super::focus_keys::{
@@ -103,10 +119,11 @@ use std::collections::HashSet;
 ///
 /// The polling dispatcher folds the modifier and logical-key
 /// streams into system-`Local`s; observers have no `Local`, so the
-/// dispatch path keeps the same folds in this resource (initialized
-/// by `register_interaction_primitives`, updated at the original
-/// target of every dispatched press/release, exactly like the
-/// polling collector).
+/// dispatch path keeps the same folds in this resource.
+///
+/// It is initialized by `register_interaction_primitives` and updated
+/// at the original target of every dispatched press/release, exactly
+/// like the polling collector.
 #[derive(Resource, Debug, Default, Clone, PartialEq, Eq)]
 pub(super) struct FocusedInputModifiers {
     /// Held modifier fold (Alt/Control/Shift/Super bits).
@@ -129,9 +146,11 @@ impl FocusedInputModifiers {
 ///
 /// The polling walk drives it in a loop over the ancestor chain;
 /// the `FocusedInput` bubble drives it one bubble step at a time
-/// via [`ShortcutWalkInProgress`]. The first matching activator
-/// establishes `current_intent`; every later entity resolves that
-/// intent override-first (see the module docs).
+/// via [`ShortcutWalkInProgress`].
+///
+/// The first matching activator establishes `current_intent`; every
+/// later entity resolves that intent override-first (see the module
+/// docs).
 #[derive(Debug, Default)]
 pub(super) struct ShortcutWalkState {
     current_intent: Option<String>,
@@ -318,12 +337,15 @@ impl ShortcutWalkState {
 ///
 /// `FocusedInput` dispatch is synchronous per event — the bubble
 /// observers run leaf-to-root inside one trigger — so the walk
-/// state can live in a resource between bubble steps: reset at
-/// the original target step, stepped once per bubble step, and
-/// cleared when consumed (the bubble then stops) or exhausted at
-/// the window step. Reentrant dispatch from inside a handler is
-/// not supported (handlers receive no `Commands` on that path;
-/// action handlers queue deferred commands only).
+/// state can live in a resource between bubble steps.
+///
+/// It is reset at the original target step, stepped once per bubble
+/// step, and cleared when consumed (the bubble then stops) or
+/// exhausted at the window step.
+///
+/// Reentrant dispatch from inside a handler is not supported
+/// (handlers receive no `Commands` on that path; action handlers
+/// queue deferred commands only).
 #[derive(Resource, Debug, Default)]
 pub(super) struct ShortcutWalkInProgress {
     /// The walk being stepped, if a dispatch is in flight.
@@ -369,10 +391,12 @@ pub struct ShortcutChainAccess<'w, 's> {
 /// Returns `(stopped, invoked_owners, consumed)`: `stopped` when
 /// the walk ended on a consuming invoke or a disabled handler,
 /// `consumed` only for a consuming invoke (the outcome the
-/// overlay escape system defers to). Shared by the legacy polling
-/// dispatcher and the WP-22-5 `FocusedInput` window fallback so
-/// both paths resolve chords identically when no bubble steps
-/// exist (dispatch targeted straight at the window).
+/// overlay escape system defers to).
+///
+/// Shared by the legacy polling dispatcher and the WP-22-5
+/// `FocusedInput` window fallback so both paths resolve chords
+/// identically when no bubble steps exist (dispatch targeted
+/// straight at the window).
 #[allow(
     clippy::too_many_arguments,
     reason = "one cohesive chain walk over the shortcut surfaces; each query mirrors one dispatch facet"
@@ -426,6 +450,7 @@ pub(super) fn dispatch_shortcut_chain(
 /// legacy separate systems, which then stand down behind the
 /// [`InterleavedKeyDispatchRegistered`] flag; standalone hosts
 /// that register only the legacy systems keep the old behavior.
+///
 /// While native `FocusedInput` dispatch owns the keys (probe on
 /// plus a primary window) this system only folds/drains, exactly
 /// like the systems it replaces.
@@ -579,12 +604,15 @@ pub fn handle_key_dispatch_system(
 /// exists, the `FocusedInput` window observer already ran the
 /// interleaved walk during `PreUpdate` dispatch and recorded
 /// consuming outcomes in [`FocusKeyFrameState`]; this polling pass
-/// only drains/folds (above) and returns. WP-23-3/FOK-03: while the
-/// merged polling walk is registered (the interaction primitives),
-/// this legacy system likewise only drains/folds — standalone use
-/// without the primitives remains the shortcut-only engine (its
-/// handler pre-pass is then `handle_focus_keys_system` running
-/// ahead of it, the pre-interleave order).
+/// only drains/folds (above) and returns.
+///
+/// WP-23-3/FOK-03: while the merged polling walk is registered (the
+/// interaction primitives), this legacy system likewise only
+/// drains/folds.
+///
+/// Standalone use without the primitives remains the shortcut-only
+/// engine (its handler pre-pass is then `handle_focus_keys_system`
+/// running ahead of it, the pre-interleave order).
 #[allow(
     clippy::too_many_arguments,
     reason = "ECS system signature: each Option preserves the optional-input contract of the sibling dispatch systems"

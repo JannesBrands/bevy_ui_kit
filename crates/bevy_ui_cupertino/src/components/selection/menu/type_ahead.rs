@@ -4,12 +4,15 @@
 
 use bevy::input::keyboard::{Key, KeyCode, KeyboardInput};
 
-/// Typed text of a character key event, mirroring the text-field
-/// keyboard path (`components::text_inputs::keyboard`): the layout-aware
+/// Returns the typed text of a character key event, if any.
+///
+/// Mirrors the text-field keyboard path
+/// (`components::text_inputs::keyboard`): the layout-aware
 /// `Key::Character` logical key wins, then the event's own `text`
 /// (identical on most platforms), then the physical `KeyA..=KeyZ` /
 /// `Digit0..=Digit9` codes for hosts that inject only `key_code`.
-/// Control characters are stripped and an all-whitespace result is not
+///
+/// Control characters are stripped, and an all-whitespace result is not
 /// a type-ahead character.
 pub(super) fn menu_typed_text(event: &KeyboardInput) -> Option<String> {
     let raw = match &event.logical_key {
@@ -84,11 +87,13 @@ const fn menu_key_code_char(key_code: KeyCode) -> Option<char> {
 ///   (ASCII lowercasing is a per-byte map).
 /// * ASCII needle + non-ASCII label: compare the label's per-char
 ///   lowercase expansion against the needle char-wise, still
-///   allocation-free. This keeps full-lowercase prefix semantics
-///   for an ASCII needle (a Kelvin sign lowercases to `k`, `İ`
-///   expands to `i` + combining dot): the only context-sensitive
-///   lowercase mapping (final sigma) yields a non-ASCII char
-///   either way, so it can never change an ASCII prefix verdict.
+///   allocation-free.
+///
+///   This keeps full-lowercase prefix semantics for an ASCII needle
+///   (a Kelvin sign lowercases to `k`, `İ` expands to `i` + combining
+///   dot): the only context-sensitive lowercase mapping (final sigma)
+///   yields a non-ASCII char either way, so it can never change an
+///   ASCII prefix verdict.
 /// * Non-ASCII needle: `str::to_lowercase` on this one label only
 ///   (the exact former semantics, final sigma included), searched
 ///   lazily until the first match instead of for every label up
@@ -115,15 +120,18 @@ fn label_starts_with(label: &str, needle: &str) -> bool {
 }
 
 /// Position (into `labels`) of the item whose label starts with
-/// `buffer` (case-insensitive), wrapping through the whole list. A
-/// single-character buffer (and the repeated-character fallback below)
+/// `buffer` (case-insensitive), wrapping through the whole list.
+///
+/// A single-character buffer (and the repeated-character fallback below)
 /// searches starting after `current`, so repeated presses cycle to the
 /// next match. A multi-character buffer is a prefix refinement: the
 /// search starts at `current` (inclusive), so an already-matching
-/// current item stays selected while the user keeps typing. When no
-/// label starts with the full buffer and the buffer is one repeated
-/// character (`"dd"`), the search retries with the single character so
-/// repeated presses cycle through matches, as native menus do.
+/// current item stays selected while the user keeps typing.
+///
+/// When no label starts with the full buffer and the buffer is one
+/// repeated character (`"dd"`), the search retries with the single
+/// character so repeated presses cycle through matches, as native menus
+/// do.
 ///
 /// PERF-CUP-01: no per-keypress `Vec<String>` of all lowered labels.
 /// An ASCII buffer is searched allocation-free (see

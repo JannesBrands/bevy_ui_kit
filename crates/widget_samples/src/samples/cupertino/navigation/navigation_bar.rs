@@ -16,15 +16,21 @@ use super::common::{
     spawn_toggle,
 };
 
+/// Selects which affordance the bar shows in its leading slot.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum LeadingMode {
+    /// The implied back affordance.
     Back,
+    /// The implied cancel affordance.
     Cancel,
+    /// No leading affordance.
     None,
+    /// A custom icon button supplied by the sample.
     Custom,
 }
 
 impl LeadingMode {
+    /// Returns the button label naming this mode.
     const fn label(self) -> &'static str {
         match self {
             Self::Back => "Back",
@@ -35,27 +41,38 @@ impl LeadingMode {
     }
 }
 
+/// Holds the current bar settings and the spawned bar entity they built.
 #[derive(Component)]
 struct NavBarConfig {
+    /// Leading affordance currently shown.
     leading: LeadingMode,
+    /// Whether the trailing actions are shown.
     trailing: bool,
+    /// Whether the search section is shown.
     search: bool,
+    /// Spawned bar entity, taken when rebuilding after a change.
     bar: Option<Entity>,
+    /// Height of the current bar in density-independent pixels.
     bar_height: f32,
 }
 
+/// Marks a leading-mode button with the mode it selects.
 #[derive(Component)]
 struct NavBarLeadingChoice(LeadingMode);
 
+/// Marks the trailing-slot switch so its observer can recognize it.
 #[derive(Component)]
 struct NavBarTrailingSwitch;
 
+/// Marks the search-section switch so its observer can recognize it.
 #[derive(Component)]
 struct NavBarSearchSwitch;
 
+/// Labels a bar action button so activations can be logged by name.
 #[derive(Component)]
 struct NavBarActionLabel(&'static str);
 
+/// Builds the sample page with bar controls and a live preview stage.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -145,6 +162,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Formats the status line summarizing `config`, including bar height.
 fn format_status(config: &NavBarConfig) -> String {
     format!(
         "Leading: {} · Trailing: {} · Search: {} · Bar height: {:.0} dp",
@@ -155,6 +173,7 @@ fn format_status(config: &NavBarConfig) -> String {
     )
 }
 
+/// Spawns a bar for the given settings and returns it with its height.
 fn spawn_bar(
     commands: &mut Commands,
     theme: &CupertinoThemeData,
@@ -212,6 +231,7 @@ fn spawn_bar(
     (entity, height)
 }
 
+/// Despawns the old bar, spawns a new one from `config`, and updates status.
 fn rebuild_bar(
     commands: &mut Commands,
     theme: &CupertinoThemeData,
@@ -238,6 +258,7 @@ fn rebuild_bar(
     }
 }
 
+/// Applies the selected leading mode to `NavBarConfig` and rebuilds the bar.
 fn on_leading_choice(
     activated: On<CupertinoActivated>,
     choices: Query<&NavBarLeadingChoice>,
@@ -255,6 +276,7 @@ fn on_leading_choice(
     }
 }
 
+/// Applies a trailing or search switch value to `NavBarConfig`, then rebuilds.
 fn on_config_switch(
     changed: On<CupertinoSwitchChanged>,
     trailing: Query<&NavBarTrailingSwitch>,
@@ -280,6 +302,7 @@ fn on_config_switch(
     }
 }
 
+/// Records a bar action activation by its `NavBarActionLabel` name.
 fn on_trailing_action(
     activated: On<CupertinoActivated>,
     labels: Query<&NavBarActionLabel>,
@@ -294,6 +317,7 @@ fn on_trailing_action(
     }
 }
 
+/// Records a `CupertinoBackRequested` event and its leading kind in the status.
 fn on_back_requested(
     event: On<CupertinoBackRequested>,
     mut statuses: Query<(&mut SampleStatus, &mut Text)>,
@@ -310,6 +334,7 @@ fn on_back_requested(
     }
 }
 
+/// Records whether search was activated or cancelled, in the status log.
 fn on_search_toggled(
     event: On<CupertinoNavBarSearchToggled>,
     mut statuses: Query<(&mut SampleStatus, &mut Text)>,

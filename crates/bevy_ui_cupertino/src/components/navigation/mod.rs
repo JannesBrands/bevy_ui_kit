@@ -32,25 +32,29 @@
 //! The tab bar's selection behaviour runs on Bevy's `TabList`/`Tab` widgets
 //! under Cupertino visuals: the root carries `TabList` (horizontal, manual
 //! activation) plus `SelectedTab`, each item carries `Tab`, and the Bevy
-//! `TabPlugin` owns primary-click and focused-keyboard selection requests
-//! (arrows move focus with wrap-around, `Home`/`End` jump to the ends,
-//! `Enter`/`Space` select the focused tab) while Cupertino owns the state
+//! `TabPlugin` owns primary-click and focused-keyboard selection requests.
+//!
+//! Arrows move focus with wrap-around, `Home`/`End` jump to the ends, and
+//! `Enter`/`Space` select the focused tab, while Cupertino owns the state
 //! write-back, the single [`CupertinoTabChanged`] emission, and the repaint.
+//!
 //! Selection is reconciled bidirectionally with [`CupertinoTabBarState`]
-//! (see `tab_bar.rs`). Cupertino never mirrored tab arrows for RTL (there
-//! was no arrow handling to mirror and the item order is not direction
-//! laid out), so no RTL gate exists here: Bevy's left-to-right arrows match
-//! the visual order in both writing directions.
+//! (see `tab_bar.rs`). Cupertino never mirrored tab arrows for RTL (there was
+//! no arrow handling to mirror and the item order is not direction laid out),
+//! so no RTL gate exists here: Bevy's left-to-right arrows match the visual
+//! order in both writing directions.
 //!
 //! All widgets are headless-safe: they spawn plain `bevy_ui` entities and
 //! observers, never requiring a renderer, window, or asset server.
 //!
-//! Translucency is preserved as an alpha fill on the bar background. The
-//! Flutter backdrop blur (sigma 10, `nav_bar.dart:252-255`,
+//! Translucency is preserved as an alpha fill on the bar background.
+//!
+//! The Flutter backdrop blur (sigma 10, `nav_bar.dart:252-255`,
 //! `bottom_tab_bar.dart:198-203`) is stamped onto each bar root as a
-//! foundation `UiBackdropFilter` spec (CUP-20): `bevy_ui` has no backdrop
-//! pass to paint it, so a host backdrop pass consumes the spec and the
-//! alpha fill remains the fallback until then.
+//! foundation `UiBackdropFilter` spec (CUP-20).
+//!
+//! `bevy_ui` has no backdrop pass to paint it, so a host backdrop pass
+//! consumes the spec and the alpha fill remains the fallback until then.
 
 use bevy::app::{App, Plugin, Update};
 use bevy::color::Color;
@@ -179,15 +183,20 @@ struct CupertinoNavigationRegistered;
 
 /// Registers the Cupertino navigation group.
 ///
-/// The plugin is idempotent and headless-safe. It initialises
-/// [`CupertinoThemeData`] when no foundations plugin is present, adds
-/// [`ButtonPlugin`] for pointer/keyboard activation only when the host has not
-/// registered it yet, adds Bevy's [`TabPlugin`] under the same guard for the
-/// tab bar's `TabList`/`Tab` behaviour (click and focused-keyboard selection
-/// requests, derived `Selected` markers, and roving `TabIndex`), and installs
-/// the tab-bar selection sync and visual sync systems. Do not add Bevy's
-/// `tablist_self_update` observer for Cupertino tab bars: the bar's own
-/// `ValueChange` observer performs the write-back (the slider precedent).
+/// The plugin is idempotent and headless-safe.
+///
+/// It initialises [`CupertinoThemeData`] when no foundations plugin is
+/// present, adds [`ButtonPlugin`] for pointer/keyboard activation only when
+/// the host has not registered it yet, and adds Bevy's [`TabPlugin`] under the
+/// same guard for the tab bar's `TabList`/`Tab` behaviour (click and
+/// focused-keyboard selection requests, derived `Selected` markers, and roving
+/// `TabIndex`).
+///
+/// It also installs the tab-bar selection sync and visual sync systems.
+///
+/// Do not add Bevy's `tablist_self_update` observer for Cupertino tab bars:
+/// the bar's own `ValueChange` observer performs the write-back (the slider
+/// precedent).
 #[derive(Default)]
 pub struct CupertinoNavigationPlugin;
 

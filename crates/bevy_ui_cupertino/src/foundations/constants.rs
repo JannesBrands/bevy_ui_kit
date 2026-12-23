@@ -2,12 +2,18 @@
 //! `packages/flutter/lib/src/cupertino/constants.dart`.
 //!
 //! These are the foundation-wide values components reference instead of
-//! duplicating literals: the 44 pt minimum interactive dimension, the
-//! focus-halo HSL transformation inputs and ring width, the tinted-button
-//! background opacities, the default button icon size, the per-size
-//! button padding / corner-radius / minimum-size maps, and the button
-//! tap-move slop. Values that merely coincide numerically (for example a
-//! 44 dp navigation-bar height) keep their own component constants.
+//! duplicating literals:
+//!
+//! * the 44 pt minimum interactive dimension,
+//! * the focus-halo HSL transformation inputs and ring width,
+//! * the tinted-button background opacities,
+//! * the default button icon size,
+//! * the per-size button padding / corner-radius / minimum-size maps,
+//! * the button tap-move slop.
+//!
+//! Values that merely coincide numerically (for example a 44 dp
+//! navigation-bar height) keep their own component constants.
+//!
 //! The button maps below are the single canonical source for those
 //! values: the button component re-exports them (so the historical
 //! `components::actions` paths keep working) instead of defining its

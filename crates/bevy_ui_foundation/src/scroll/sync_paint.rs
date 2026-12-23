@@ -1,9 +1,11 @@
 //! Content-wrapper and scrollbar paint helpers for the scroll
-//! sync pass (extracted from `sync.rs`, WP-3/SCROLL-04; scrollbar
-//! track/thumb geometry since WP-8): past-edge wrapper
-//! translation (bouncing overscroll and the legal negative share
-//! of a nonzero-minimum view, WP-9), reversed-wrapper flex
-//! correction, and the track pin / painted-thumb geometry.
+//! sync pass.
+//!
+//! Extracted from `sync.rs` (WP-3/SCROLL-04; scrollbar track/thumb
+//! geometry since WP-8): past-edge wrapper translation (bouncing
+//! overscroll and the legal negative share of a nonzero-minimum view,
+//! WP-9), reversed-wrapper flex correction, and the track pin /
+//! painted-thumb geometry.
 
 use super::config::ScrollConfig;
 use super::constants::MAX_HIERARCHY_DEPTH;
@@ -42,23 +44,28 @@ use bevy::ui::Val2;
 use std::collections::HashMap;
 
 /// Paints the past-edge portion of an offset through the
-/// content wrapper's `UiTransform` translation (S-01, extracted from
-/// [`sync_scroll_views_system`](super::sync::sync_scroll_views_system);
-/// generalized by WP-9 from bouncing-only to any past-paint-edge
-/// share; WP-24-9 also writes the stretch-indicator scale plus its
-/// anchor compensation here, since both share the one transform).
+/// content wrapper's `UiTransform` translation.
+///
+/// Extracted from
+/// [`sync_scroll_views_system`](super::sync::sync_scroll_views_system)
+/// and generalized by WP-9 from bouncing-only to any past-paint-edge
+/// share. WP-24-9 also writes the stretch-indicator scale plus its
+/// anchor compensation here, since both share the one transform.
+///
 /// `ScrollPosition` stays at the paint-clamped target; only the
 /// remainder lands here, written only when the desired translation
 /// changes.
 ///
 /// Spike outcome (WP-3): the plan's relative-inset mechanism
 /// (`top/left` on the wrapper) does not survive Bevy's scroll
-/// layout — the shifted wrapper shrinks the scrollable content
+/// layout. The shifted wrapper shrinks the scrollable content
 /// extent, so the layout clamps `ScrollPosition` further and
 /// the inset is (at best) half-applied (measured: 100 px of
-/// 150 px painted). A transform is applied after layout, does
-/// not feed the scroll clamp, and is inherited by the wrapper's
-/// children including their picking geometry.
+/// 150 px painted).
+///
+/// A transform is applied after layout, does not feed the scroll clamp,
+/// and is inherited by the wrapper's children including their picking
+/// geometry.
 pub(super) fn paint_past_edge_wrapper(
     entity: Entity,
     target: Vec2,
@@ -199,12 +206,13 @@ pub(super) fn fix_wrapper_flex(
         node.flex_direction = desired;
     }
 }
-/// Pins one bar's track node: cross thickness and cross-axis
-/// margin inset from the pinned edge (WP-8/FEHL-06), main-axis
-/// start inset (the track padding), and the painted length
-/// (viewport main extent minus both paddings, WP-9/S-20). The
-/// main-axis margin does not move the track node — it shrinks the
-/// thumb's traversable travel inside it (`thumb_state`).
+/// Pins one bar's track node.
+///
+/// Cross thickness and cross-axis margin inset from the pinned edge
+/// (WP-8/FEHL-06), main-axis start inset (the track padding), and the
+/// painted length (viewport main extent minus both paddings,
+/// WP-9/S-20). The main-axis margin does not move the track node; it
+/// shrinks the thumb's traversable travel inside it (`thumb_state`).
 pub(super) fn pin_track_geometry(
     mut node: Mut<'_, Node>,
     visibility: &ScrollbarVisibility,
@@ -283,13 +291,14 @@ pub(super) fn pin_track_geometry(
 }
 
 /// Looks up the nearest [`ScrollViewState`] ancestor and returns its
-/// thumb geometry for the bar axis declared by the track at `start`
-/// (WP-9: a `Both` view's two bars each read their own axis; tracks
-/// without a [`ScrollbarVisibility`] fall back to the view axis with
-/// the larger range, as before). Returns track-relative
-/// `(size, start)` fractions: the overscroll-dependent minimum
-/// thumb length and the main-axis margin inset are already folded
-/// in (WP-8/SCROLL-15/FEHL-06).
+/// thumb geometry for a bar axis.
+///
+/// The axis is declared by the track at `start` (WP-9: a `Both` view's
+/// two bars each read their own axis; tracks without a
+/// [`ScrollbarVisibility`] fall back to the view axis with the larger
+/// range, as before). Returns track-relative `(size, start)` fractions:
+/// the overscroll-dependent minimum thumb length and the main-axis
+/// margin inset are already folded in (WP-8/SCROLL-15/FEHL-06).
 pub(super) fn thumb_state(
     start: Entity,
     parents: &Query<&ChildOf>,

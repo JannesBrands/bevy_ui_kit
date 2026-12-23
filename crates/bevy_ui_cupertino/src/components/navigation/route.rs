@@ -492,6 +492,8 @@ impl CupertinoPageRoute {
         self.spawn_inner(commands, parent, theme, true)
     }
 
+    /// Spawns the page root and its transition, either settled (initial
+    /// route) or animating the push in.
     fn spawn_inner(
         &self,
         commands: &mut Commands,

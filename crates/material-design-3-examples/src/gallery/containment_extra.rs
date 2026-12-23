@@ -23,6 +23,8 @@ use super::*;
 // Lists
 // ---------------------------------------------------------------------------
 
+/// Spawns the list preview with one-, two- and three-line items, slots and
+/// states.
 pub(super) fn spawn_lists(commands: &mut Commands, body: Entity, theme: &Md3Theme) {
     spawn_heading(
         commands,
@@ -130,6 +132,8 @@ pub(super) fn spawn_lists(commands: &mut Commands, body: Entity, theme: &Md3Them
 // Carousels
 // ---------------------------------------------------------------------------
 
+/// Spawns one carousel per layout: multi-browse, uncontained, hero and
+/// full-screen.
 pub(super) fn spawn_carousels(commands: &mut Commands, body: Entity, theme: &Md3Theme) {
     spawn_heading(
         commands,
@@ -187,6 +191,7 @@ pub(super) fn spawn_carousels(commands: &mut Commands, body: Entity, theme: &Md3
 // Dividers
 // ---------------------------------------------------------------------------
 
+/// Spawns the full-width and inset divider previews.
 pub(super) fn spawn_dividers(commands: &mut Commands, body: Entity, theme: &Md3Theme) {
     spawn_heading(
         commands,
@@ -593,13 +598,14 @@ fn spawn_list_item(
     entity
 }
 
-/// Gallery twin of the crate's list-item activation observer
-/// (`on_md3_list_item_activated` in `lists.rs`): moves the owning column's
-/// [`Md3ListState`] selection to the activated item, mirrors [`Md3Selected`]
-/// and [`Md3InteractionState::selected`] onto every indexed sibling, repaints
-/// their texts, and emits [`Md3SelectionChanged`]. Disabled items ignore
-/// activation, and re-selecting the current index is a no-op (Flutter's
-/// `containment.dart:1297` guard).
+/// Gallery twin of the crate's list-item activation observer.
+///
+/// Mirrors `on_md3_list_item_activated` in `lists.rs`: moves the owning
+/// column's [`Md3ListState`] selection to the activated item, mirrors
+/// [`Md3Selected`] and [`Md3InteractionState::selected`] onto every indexed
+/// sibling, repaints their texts, and emits [`Md3SelectionChanged`]. Disabled
+/// items ignore activation, and re-selecting the current index is a no-op
+/// (Flutter's `containment.dart:1297` guard).
 fn on_gallery_list_item_activated(
     activate: On<Activate>,
     parents: Query<&ChildOf>,
@@ -667,9 +673,10 @@ fn on_gallery_list_item_activated(
 /// The crate's role markers are private, so the roles are recovered from the
 /// item's child structure instead: direct text children are the
 /// leading/trailing slots, and the single content column's texts are the
-/// headline (first) and supporting text (second). Disabled items carry no
-/// [`ThemeTextColor`] mirror, so their tinted texts are skipped, exactly like
-/// the crate repaint.
+/// headline (first) and supporting text (second).
+///
+/// Disabled items carry no [`ThemeTextColor`] mirror, so their tinted texts
+/// are skipped, exactly like the crate repaint.
 fn repaint_gallery_list_item(
     item: Entity,
     selected: bool,

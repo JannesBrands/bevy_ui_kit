@@ -4,8 +4,10 @@
 //! ballistic simulations in [`super::simulations`] (Flutter `src/physics/`):
 //! [`Tolerance`], [`FrictionSimulation`], [`BoundedFrictionSimulation`],
 //! [`GravitySimulation`], and the generic [`ClampedSimulation`] wrapper over
-//! the flat [`Simulation`] trait. They are design-system agnostic and carry
-//! no Bevy ECS state; callers evaluate them at any time.
+//! the flat [`Simulation`] trait.
+//!
+//! They are design-system agnostic and carry no Bevy ECS state; callers
+//! evaluate them at any time.
 
 use super::simulations::{
     BouncingScrollSimulation, ClampingScrollSimulation, ScrollSpringSimulation,
@@ -40,9 +42,10 @@ const fn simulation_time(time_secs: f32) -> f32 {
 ///
 /// Models a particle slowed by drag coefficient `drag` (a unitless
 /// factor `< 1`, applied as `drag^t`), optionally with a constant
-/// deceleration opposing the initial velocity. The simulation is done
-/// when the speed drops below [`Tolerance::velocity`]; past
-/// [`Self::final_time`] the position pins to [`Self::final_x`] and the
+/// deceleration opposing the initial velocity.
+///
+/// The simulation is done when the speed drops below [`Tolerance::velocity`];
+/// past [`Self::final_time`] the position pins to [`Self::final_x`] and the
 /// velocity is `0`, exactly as Flutter's `x`/`dx` behave.
 ///
 /// Hardening: a drag that is non-finite, `<= 0`, or exactly `1` (whose
@@ -110,17 +113,20 @@ impl FrictionSimulation {
 
     /// Creates the friction simulation passing through the given
     /// start/end positions and velocities (`FrictionSimulation.through`,
-    /// `physics/friction_simulation.dart:71-86`): the drag coefficient is
-    /// solved as `exp((v0 - v1) / (x0 - x1))` (`_dragFor`, `:107-115`)
-    /// and the tolerance velocity is `|end_velocity|`, so the simulation
-    /// is done exactly when it decays to the end velocity.
+    /// `physics/friction_simulation.dart:71-86`).
     ///
-    /// Flutter asserts the velocities share a sign, `|v0| >= |v1|`, and
-    /// the travel direction matches `v0`'s sign. Those preconditions are
-    /// not enforced here (no panics in release paths); violating them —
-    /// including equal start/end positions — yields a drag of `NaN` for
-    /// a zero span or a trajectory that may not pass through the end
-    /// point.
+    /// The drag coefficient is solved as `exp((v0 - v1) / (x0 - x1))`
+    /// (`_dragFor`, `:107-115`) and the tolerance velocity is
+    /// `|end_velocity|`, so the simulation is done exactly when it decays to
+    /// the end velocity.
+    ///
+    /// Flutter asserts the velocities share a sign, `|v0| >= |v1|`, and the
+    /// travel direction matches `v0`'s sign. Those preconditions are not
+    /// enforced here (no panics in release paths).
+    ///
+    /// Violating them — including equal start/end positions — yields a drag
+    /// of `NaN` for a zero span or a trajectory that may not pass through the
+    /// end point.
     #[must_use]
     pub fn through(
         start_position: f32,
@@ -227,10 +233,11 @@ impl FrictionSimulation {
     /// Documented difference (A-26, false positive): without a constant
     /// deceleration Flutter's Newton iteration still terminates after its
     /// fixed 10 steps at a finite approximation (~5 s for typical drags)
-    /// and then pins `x` to `finalX`. Here the final time is `∞`, so the
-    /// position decays asymptotically towards `finalX` without ever
-    /// pinning — a deviation of roughly `2e-5 · |v|` pixels, which is
-    /// not visible in any pixel-rendered UI.
+    /// and then pins `x` to `finalX`.
+    ///
+    /// Here the final time is `∞`, so the position decays asymptotically
+    /// towards `finalX` without ever pinning — a deviation of roughly
+    /// `2e-5 · |v|` pixels, which is not visible in any pixel-rendered UI.
     #[must_use]
     pub fn final_time(&self) -> f32 {
         if !self.is_usable() || self.signed_constant_deceleration() == 0.0 {
@@ -437,9 +444,11 @@ impl BoundedFrictionSimulation {
 /// `physics/gravity_simulation.dart:56-94`).
 ///
 /// `x(t) = position + velocity·t + ½·acceleration·t²` and
-/// `dx(t) = velocity + acceleration·t`; the simulation is done once
-/// `|x(t)|` reaches `end_distance` (the initial position is measured
-/// from the same origin, so it may be approached from either side).
+/// `dx(t) = velocity + acceleration·t`.
+///
+/// The simulation is done once `|x(t)|` reaches `end_distance` (the initial
+/// position is measured from the same origin, so it may be approached from
+/// either side).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GravitySimulation {
     /// Constant acceleration in length units per second squared.

@@ -1,3 +1,5 @@
+//! Step systems for tween and tween-colour animations.
+
 use crate::layout::TickerGate;
 use crate::motion::spring::UiMotionConfig;
 use crate::motion::tween_animation::{TweenAnimationState, TweenColorAnimationState};

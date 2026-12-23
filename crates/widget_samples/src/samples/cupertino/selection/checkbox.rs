@@ -14,9 +14,11 @@ use super::common::{
     update_status,
 };
 
+/// Stores a checkbox's display name so its change handler can label status updates.
 #[derive(Component)]
 struct CheckboxName(&'static str);
 
+/// Returns a short text label for a tri-state checkbox value.
 fn value_label(value: Option<bool>) -> &'static str {
     match value {
         Some(true) => "checked (Some(true))",
@@ -25,6 +27,7 @@ fn value_label(value: Option<bool>) -> &'static str {
     }
 }
 
+/// Builds one labelled checkbox row and wires change updates when it is interactive.
 #[allow(
     clippy::too_many_arguments,
     reason = "the sample item helper mirrors the checkbox builder options"
@@ -75,6 +78,7 @@ fn spawn_item(
     entity
 }
 
+/// Builds the sample page with tri-state, disabled, and custom-styled checkbox variants.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,

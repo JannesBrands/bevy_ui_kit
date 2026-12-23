@@ -1,3 +1,6 @@
+//! Step system for animated cross-fades: advances the fade, writes layer
+//! opacities, and optionally tweens the container size.
+
 use crate::display::UiOpacity;
 use crate::layout::TickerGate;
 use crate::motion::animated_box::AnimatedPrimitiveCompleted;

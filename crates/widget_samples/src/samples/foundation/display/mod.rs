@@ -8,6 +8,7 @@ mod text_style;
 
 use crate::runtime::SampleContext;
 
+/// Dispatches a foundation display route to its sample, returning whether the route matched.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "foundation-uitext" => text::uitext(cx),

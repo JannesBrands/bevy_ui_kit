@@ -42,11 +42,15 @@ use bevy::ui::RelativeCursorPosition;
 use bevy::ui::ScrollPosition;
 use bevy::ui::Val;
 
-/// Makes a scroll root a press target in its own right (unless the author opted out via
-/// `pickable_ignore`): presses that land on viewport gaps or padding hit no content child,
-/// and apps running with `UiPickingSettings.require_markers` only hover marked nodes.
-/// [`Pickable`] with both flags matches the no-component default (hoverable, blocks lower
-/// entities) in marker-free apps while keeping gap presses on the root in marker-gated ones.
+/// Makes a scroll root a press target in its own right.
+///
+/// Applies unless the author opted out via `pickable_ignore`: presses that
+/// land on viewport gaps or padding hit no content child, and apps running
+/// with `UiPickingSettings.require_markers` only hover marked nodes.
+///
+/// [`Pickable`] with both flags matches the no-component default (hoverable,
+/// blocks lower entities) in marker-free apps while keeping gap presses on
+/// the root in marker-gated ones.
 pub(super) fn insert_root_pickable(commands: &mut Commands, root: Entity, pickable_ignore: bool) {
     if !pickable_ignore {
         commands.entity(root).insert(Pickable {
@@ -56,13 +60,16 @@ pub(super) fn insert_root_pickable(commands: &mut Commands, root: Entity, pickab
     }
 }
 
-/// Resolves the spawned [`ScrollConfig`]: the builder's explicit
-/// `physics`/`deceleration_rate`/`always_scrollable` calls win over the
-/// config's corresponding fields (WP-4). A physics policy's `base` folds
-/// into `config.physics` next (SCROLL-01/WP-1): it outranks the config's
-/// plain physics field but loses to the builder's explicit call, so
-/// `config.physics` is the final base every spawn site materializes; the
-/// policy's other overrides flatten in `ScrollConfig::effective_physics`.
+/// Resolves the [`ScrollConfig`] a spawn site materializes.
+///
+/// The builder's explicit `physics`/`deceleration_rate`/`always_scrollable`
+/// calls win over the config's corresponding fields (WP-4).
+///
+/// A physics policy's `base` folds into `config.physics` next
+/// (SCROLL-01/WP-1): it outranks the config's plain physics field but loses
+/// to the builder's explicit call, so `config.physics` is the final base
+/// every spawn site materializes. The policy's other overrides flatten in
+/// `ScrollConfig::effective_physics`.
 #[allow(
     clippy::too_many_arguments,
     clippy::fn_params_excessive_bools,
@@ -93,17 +100,20 @@ pub(super) fn resolve_spawn_config(
     config
 }
 
-/// Injects the builder's own [`ScrollPhysicsPolicy`] into the resolved
-/// config (winning over a config-carried policy) and folds its `base`
-/// into `config.physics` unless the builder set physics explicitly —
-/// exactly the fold `resolve_spawn_config` applies to config policies.
-/// Stamps the builder's direction calls onto the resolved config
-/// (SCROLL-04/WP-3): `reverse()` wins over the config's flag,
-/// `axis_direction()` stamps the explicit direction (which then
-/// outranks the axis-plus-reverse derivation). Shared with
-/// `CustomScrollView` since WP-26-8/SCROLL-31 so the main sync's
-/// config materialization cannot clobber a reversed sliver
-/// viewport's direction back to the config default.
+/// Injects the builder's physics policy and stamps its direction calls.
+///
+/// The builder's own [`ScrollPhysicsPolicy`] goes into the resolved config
+/// (winning over a config-carried policy), and its `base` folds into
+/// `config.physics` unless the builder set physics explicitly -- exactly the
+/// fold `resolve_spawn_config` applies to config policies.
+///
+/// Direction (SCROLL-04/WP-3): `reverse()` wins over the config's flag, and
+/// `axis_direction()` stamps the explicit direction (which then outranks the
+/// axis-plus-reverse derivation).
+///
+/// Shared with `CustomScrollView` since WP-26-8/SCROLL-31 so the main sync's
+/// config materialization cannot clobber a reversed sliver viewport's
+/// direction back to the config default.
 pub(super) const fn inject_builder_direction(
     config: &mut ScrollConfig,
     reverse: Option<bool>,
@@ -129,13 +139,14 @@ fn apply_page_snap_implicit_default(
     }
 }
 
-/// Finalizes a freshly built spawn state (extracted from
-/// `spawn_into`): the page-snap implicit default plus the
-/// flex-content bookkeeping (SCROLL-04/WP-3 — the sync pass may flip
-/// the wrapper and mirror the painted `ScrollPosition` for this
-/// root; the host-styled base direction is remembered so a live
-/// direction toggle can restore it). Returns the initial offset and
-/// the content wrapper's flex direction.
+/// Finalizes a freshly built spawn state (extracted from `spawn_into`).
+///
+/// Applies the page-snap implicit default plus the flex-content bookkeeping
+/// (SCROLL-04/WP-3): the sync pass may flip the wrapper and mirror the
+/// painted `ScrollPosition` for this root, and the host-styled base direction
+/// is remembered so a live direction toggle can restore it.
+///
+/// Returns the initial offset and the content wrapper's flex direction.
 fn finalize_spawn_state(
     state: &mut ScrollViewState,
     page_snap_present: bool,
@@ -183,12 +194,14 @@ fn apply_spawn_markers(
 }
 
 /// Whether `policy` (or any parent in its chain) explicitly sets
-/// `allow_implicit_scrolling` (S-07/WP-4): an explicit value wins over
-/// the page-snap spawn default, mirroring Flutter's
-/// `_ForceImplicitScrollPhysics` parent wrapping `PageScrollPhysics`
-/// (`widgets/page_view.dart:547-578,1014`). Shared with the sync
-/// pass, whose config-change materialization would otherwise
-/// re-derive the flag from the base physics and undo the spawn
+/// `allow_implicit_scrolling` (S-07/WP-4).
+///
+/// An explicit value wins over the page-snap spawn default, mirroring
+/// Flutter's `_ForceImplicitScrollPhysics` parent wrapping `PageScrollPhysics`
+/// (`widgets/page_view.dart:547-578,1014`).
+///
+/// Shared with the sync pass, whose config-change materialization would
+/// otherwise re-derive the flag from the base physics and undo the spawn
 /// default on the very first frame.
 pub(super) fn policy_sets_allow_implicit_scrolling(policy: Option<&ScrollPhysicsPolicy>) -> bool {
     let mut current = policy;
@@ -201,6 +214,11 @@ pub(super) fn policy_sets_allow_implicit_scrolling(policy: Option<&ScrollPhysics
     false
 }
 
+/// Folds the builder's [`ScrollPhysicsPolicy`] into the resolved config.
+///
+/// Its `base` becomes `config.physics` unless the host set physics
+/// explicitly, and the policy replaces any policy the config already
+/// carried.
 fn inject_builder_policy(
     config: &mut ScrollConfig,
     policy: Option<ScrollPhysicsPolicy>,
@@ -291,11 +309,13 @@ pub(super) const fn apply_shrink_wrap(style: &mut UiStyle, axis: ScrollAxis, shr
     }
 }
 
-/// Applies a pending initial page to the spawn offset via
-/// `getPixelsFromPage`, including the initial page offset for
-/// fractions > 1 (S-16); the state clamp at spawn still bounds it
-/// once extents are known. Returns the offset and whether a page was
-/// applied (so the pending [`PageSnap::initial_page`] can be cleared).
+/// Applies a pending initial page to the spawn offset.
+///
+/// Uses `getPixelsFromPage`, including the initial page offset for
+/// fractions above 1 (S-16); the state clamp at spawn still bounds it once
+/// extents are
+/// known. Returns the offset and whether a page was applied (so the pending
+/// [`PageSnap::initial_page`] can be cleared).
 fn initial_offset_for_page(
     axis: ScrollAxis,
     mut offset: Vec2,
@@ -322,20 +342,20 @@ fn initial_offset_for_page(
     (offset, true)
 }
 
-/// Marker on the content wrapper a [`ScrollView`] parents its children
-/// under (found-scroll-sliver WP-3/S-01).
+/// Marker on the content wrapper a [`ScrollView`] parents its children under
+/// (found-scroll-sliver WP-3/S-01).
 ///
 /// The wrapper carries the past-edge portion of a bouncing offset as a
 /// `UiTransform` translation (written by
 /// [`super::sync::sync_scroll_views_system`]), because Bevy clamps
 /// [`ScrollPosition`](bevy::ui::ScrollPosition) to the legal range: the
-/// in-range travel scrolls through `ScrollPosition` on the root, the
-/// rubber-band travel paints through this node's transform (relative
-/// insets were spiked first and are defeated by the scroll-content
-/// clamp — see the sync pass). Query it to find a view's content
-/// parent, and note that general `ChildOf == root` content queries must
-/// now walk through it (the scrollbar overlay stays a direct child of
-/// the root).
+/// in-range travel scrolls through `ScrollPosition` on the root, while the
+/// rubber-band travel paints through this node's transform.
+///
+/// Relative insets were spiked first and are defeated by the scroll-content
+/// clamp -- see the sync pass. Query this marker to find a view's content
+/// parent; general `ChildOf == root` content queries must now walk through it
+/// (the scrollbar overlay stays a direct child of the root).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ScrollContentWrapper;
 
@@ -387,13 +407,16 @@ const fn apply_clip_behavior(style: &mut UiStyle, axis: ScrollAxis, clip: Scroll
     }
 }
 
-/// The flex direction a `ScrollView` content wrapper carries for
-/// `axis` + `direction` over the host-styled `base` direction
+/// The flex direction a `ScrollView` content wrapper carries.
+///
+/// Resolved from `axis` + `direction` over the host-styled `base` direction
 /// (SCROLL-04/WP-3): a reversed single-axis view flips the wrapper
-/// (`Column` -> `ColumnReverse`, `Row` -> `RowReverse`) so content
-/// grows against the physical reading direction and the first item
-/// anchors at the bottom/right edge; everything else (including
-/// [`ScrollAxis::Both`], which flips signs only) keeps `base`.
+/// (`Column` -> `ColumnReverse`, `Row` -> `RowReverse`) so content grows
+/// against the physical reading direction and the first item anchors at the
+/// bottom/right edge.
+///
+/// Everything else (including [`ScrollAxis::Both`], which flips signs only)
+/// keeps `base`.
 pub(super) const fn content_wrapper_flex(
     axis: ScrollAxis,
     direction: AxisDirection,
@@ -634,11 +657,11 @@ impl ScrollView {
         self
     }
 
-    /// Enables fixed-extent snapping with a fully-built
-    /// [`FixedExtentSnap`] configuration (Flutter
-    /// `FixedExtentScrollPhysics`): releases project through the iOS
-    /// friction simulation and settle on the nearest item. Wins over
-    /// [`Self::page_snap`] when both are set.
+    /// Enables fixed-extent snapping with a fully-built [`FixedExtentSnap`]
+    /// configuration (Flutter `FixedExtentScrollPhysics`).
+    ///
+    /// Releases project through the iOS friction simulation and settle on the
+    /// nearest item. Wins over [`Self::page_snap`] when both are set.
     #[must_use]
     pub const fn fixed_extent_snap(mut self, snap: FixedExtentSnap) -> Self {
         self.scrollbar = self.scrollbar.with_fixed_extent_snap(snap);
@@ -660,11 +683,13 @@ impl ScrollView {
     }
 
     /// Keys this view's offset into the
-    /// [`super::control::ScrollRestorationStore`] (Flutter restoration,
-    /// F-15 simplified): the offset is saved whenever scrolling ends
-    /// and restored on the first sync pass of a later view spawned with
-    /// the same id (after despawn/respawn, scene reload, …). A saved
-    /// offset wins over [`Self::offset`] when present.
+    /// [`super::control::ScrollRestorationStore`] (Flutter restoration, F-15
+    /// simplified).
+    ///
+    /// The offset is saved whenever scrolling ends and restored on the first
+    /// sync pass of a later view spawned with the same id (after
+    /// despawn/respawn, scene reload, ...). A saved offset wins over
+    /// [`Self::offset`] when present.
     #[must_use]
     pub fn restoration_id(mut self, id: &str) -> Self {
         self.restoration_id = Some(id.to_owned());
@@ -672,58 +697,60 @@ impl ScrollView {
     }
 
     /// Scopes [`Self::restoration_id`] into a named restoration bucket
-    /// (Flutter's restoration bucket path; WP-16/C58/F8, SCROLL-08):
-    /// views sharing an id in different buckets keep independent
-    /// offsets, so e.g. each tab restores its own list position.
-    /// Without a bucket the view uses the store's default bucket
-    /// (`""`), keeping pre-bucket ids valid.
+    /// (Flutter's restoration bucket path; WP-16/C58/F8, SCROLL-08).
+    ///
+    /// Views sharing an id in different buckets keep independent offsets, so
+    /// e.g. each tab restores its own list position. Without a bucket the view
+    /// uses the store's default bucket (`""`), keeping pre-bucket ids valid.
     #[must_use]
     pub fn restoration_bucket(mut self, bucket: &str) -> Self {
         self.restoration_bucket = Some(bucket.to_owned());
         self
     }
 
-    /// Sets whether this view's offset participates in restoration
-    /// (Flutter `ScrollController.keepScrollOffset`,
+    /// Sets whether this view's offset participates in restoration (Flutter
+    /// `ScrollController.keepScrollOffset`,
     /// `widgets/scroll_controller.dart:96-111`; SCROLL-08/WP-4).
     ///
-    /// Defaults to `true`. With `false` the offset is neither saved
-    /// to the [`super::control::ScrollRestorationStore`] when
-    /// scrolling ends nor restored from it on spawn — the view always
-    /// starts at its [`Self::offset`] (Flutter's
-    /// `initialScrollOffset`-only behaviour). Explicit page jumps
-    /// ([`super::control::ScrollToPage`]) are unaffected.
+    /// Defaults to `true`.
+    ///
+    /// With `false` the offset is neither saved to the
+    /// [`super::control::ScrollRestorationStore`] when scrolling ends nor
+    /// restored from it on spawn -- the view always starts at its
+    /// [`Self::offset`] (Flutter's `initialScrollOffset`-only behaviour).
+    /// Explicit page jumps ([`super::control::ScrollToPage`]) are unaffected.
     #[must_use]
     pub const fn keep_scroll_offset(mut self, keep: bool) -> Self {
         self.keep_scroll_offset = keep;
         self
     }
 
-    /// Attaches the spawned view to the multi-view scroll controller
-    /// `id` (Flutter `ScrollController.attach`,
+    /// Attaches the spawned view to the multi-view scroll controller `id`
+    /// (Flutter `ScrollController.attach`,
     /// `widgets/scroll_controller.dart:250-255`; SCROLL-08/WP-4).
     ///
     /// The root is marked with
-    /// [`super::control::ScrollControllerMembership`], reconciled into
-    /// the [`super::control::ScrollControllerRegistry`] by the sync
-    /// pass, so [`super::control::ScrollToController`] and
-    /// controller-targeted [`super::control::ScrollToPage`] requests
-    /// drive this view together with every other view carrying the
-    /// same id (one controller, many views — the Flutter
-    /// `_positions` fan-out).
+    /// [`super::control::ScrollControllerMembership`], reconciled into the
+    /// [`super::control::ScrollControllerRegistry`] by the sync pass.
+    ///
+    /// [`super::control::ScrollToController`] and controller-targeted
+    /// [`super::control::ScrollToPage`] requests then drive this view together
+    /// with every other view carrying the same id (one controller, many views
+    /// -- the Flutter `_positions` fan-out).
     #[must_use]
     pub fn controller(mut self, id: impl Into<ControllerId>) -> Self {
         self.controller = Some(id.into());
         self
     }
-    /// Marks the spawned view as the primary scroll view (Flutter's
-    /// `primary: true` scroll view under a
-    /// `PrimaryScrollController`, `widgets/primary_scroll_controller.dart`):
-    /// a [`super::control::ScrollToTop`] request animates it to offset
-    /// zero (the iOS status-bar tap,
-    /// `cupertino/page_scaffold.dart:114-134`). Hosts may equally
-    /// insert [`super::control::PrimaryScrollView`] on the spawned
-    /// root directly.
+    /// Marks the spawned view as the primary scroll view.
+    ///
+    /// Mirrors Flutter's `primary: true` scroll view under a
+    /// `PrimaryScrollController` (`widgets/primary_scroll_controller.dart`):
+    /// a [`super::control::ScrollToTop`] request animates it to offset zero
+    /// (the iOS status-bar tap, `cupertino/page_scaffold.dart:114-134`).
+    ///
+    /// Hosts may equally insert [`super::control::PrimaryScrollView`] on the
+    /// spawned root directly.
     #[must_use]
     pub const fn primary(mut self, primary: bool) -> Self {
         self.primary = primary;
@@ -751,54 +778,55 @@ impl ScrollView {
     }
 
     /// Sets the smallest legal offset per axis (Flutter
-    /// `ScrollMetrics.minScrollExtent`; found-scroll-sliver
-    /// WP-9/SCROLL-05).
+    /// `ScrollMetrics.minScrollExtent`; found-scroll-sliver WP-9/SCROLL-05).
     ///
-    /// The default [`Vec2::ZERO`] keeps today's `0..=max` range. A
-    /// negative component extends the legal range below zero (the
-    /// centered-viewport case): the state holds negative offsets,
+    /// The default [`Vec2::ZERO`] keeps today's `0..=max` range. A negative
+    /// component extends the legal range below zero (the centered-viewport
+    /// case): the state holds negative offsets, and
     /// clamps/`extent_*`/`at_edge`/`shouldAcceptUserOffset` all read
-    /// `min..=max`, and the sync pass paints the negative share
-    /// through the content wrapper because Bevy clamps
-    /// [`ScrollPosition`](bevy::ui::ScrollPosition) at `0`.
-    /// Non-finite components read as `0`; the effective minimum
-    /// never exceeds the maximum (see
-    /// [`ScrollViewState::finite_min_offset`]).
+    /// `min..=max`.
+    ///
+    /// The sync pass paints the negative share through the content wrapper
+    /// because Bevy clamps [`ScrollPosition`](bevy::ui::ScrollPosition) at `0`.
+    /// Non-finite components read as `0`; the effective minimum never exceeds
+    /// the maximum (see [`ScrollViewState::finite_min_offset`]).
     #[must_use]
     pub const fn min_extent(mut self, min_extent: Vec2) -> Self {
         self.min_extent = min_extent;
         self
     }
 
-    /// Sets the one-shot initial-placement fraction (Flutter's
-    /// viewport `anchor`, simplified; WP-9/SCROLL-05).
+    /// Sets the one-shot initial-placement fraction (Flutter's viewport
+    /// `anchor`, simplified; WP-9/SCROLL-05).
     ///
-    /// `0.0` (the default) starts at the minimum edge — today's
-    /// behaviour. A positive value places the initial offset at
-    /// `min + anchor * (max - min)` on each scroll axis once the
-    /// extents are first measured (immediately at spawn when
-    /// [`Self::extents`] pins them), so `0.5` starts centered and
-    /// `1.0` starts at the end. Values clamp into `0.0..=1.0`;
-    /// non-finite values read as `0.0`. An initial page
-    /// ([`Self::page_view`]) outranks the anchor, as does a
-    /// restored offset. This is not Flutter's center-sliver paint
-    /// placement (there is no center sliver in a flex view) — see
-    /// [`ScrollViewState::anchor`].
+    /// `0.0` (the default) starts at the minimum edge -- today's behaviour.
+    /// A positive value places the initial offset at
+    /// `min + anchor * (max - min)` on each scroll axis once the extents are
+    /// first measured (immediately at spawn when [`Self::extents`] pins
+    /// them), so `0.5` starts centered and `1.0` starts at the end.
+    ///
+    /// Values clamp into `0.0..=1.0`; non-finite values read as `0.0`. An
+    /// initial page ([`Self::page_view`]) outranks the anchor, as does a
+    /// restored offset.
+    ///
+    /// This is not Flutter's center-sliver paint placement (there is no
+    /// center sliver in a flex view) -- see [`ScrollViewState::anchor`].
     #[must_use]
     pub const fn anchor(mut self, anchor: f32) -> Self {
         self.anchor = anchor;
         self
     }
 
-    /// Sets the viewport clipping behaviour (Flutter
-    /// `ScrollView.clipBehavior`, default `HardEdge`; S-28).
+    /// Sets the viewport clipping behaviour (Flutter `ScrollView.clipBehavior`,
+    /// default `HardEdge`; S-28).
     ///
-    /// `HardEdge` (default) overwrites the root's `overflow` from the
-    /// axis mapping at spawn, as before. `None` leaves the host's
-    /// styled overflow alone except for forcing the cross axis to
-    /// `Visible`, so cross-axis overhang paints outside the viewport
-    /// (Flutter's `Clip.antiAlias` collapses to the same `Visible` —
-    /// Bevy has no anti-aliased clip mode).
+    /// `HardEdge` (default) overwrites the root's `overflow` from the axis
+    /// mapping at spawn, as before. `None` leaves the host's styled overflow
+    /// alone except for forcing the cross axis to `Visible`, so cross-axis
+    /// overhang paints outside the viewport.
+    ///
+    /// Flutter's `Clip.antiAlias` collapses to the same `Visible` -- Bevy has
+    /// no anti-aliased clip mode.
     #[must_use]
     pub const fn clip_behavior(mut self, clip_behavior: ScrollClipBehavior) -> Self {
         self.clip_behavior = clip_behavior;
@@ -817,27 +845,32 @@ impl ScrollView {
         self
     }
 
-    /// Sets the composable physics policy (SCROLL-01): fling-distance,
-    /// drag-start-threshold, implicit/selection-edge scrolling,
-    /// always-scrollable, spring, and deferred-loading overrides flattened
-    /// onto the spawned state (see [`ScrollPhysicsPolicy`]). Wins over a
-    /// policy carried by [`Self::scroll_config`]; the builder's explicit
-    /// [`Self::physics`] call still outranks the policy's base physics.
+    /// Sets the composable physics policy (SCROLL-01).
+    ///
+    /// Fling-distance, drag-start-threshold, implicit/selection-edge
+    /// scrolling, always-scrollable, spring, and deferred-loading overrides
+    /// are flattened onto the spawned state (see [`ScrollPhysicsPolicy`]).
+    ///
+    /// Wins over a policy carried by [`Self::scroll_config`]; the builder's
+    /// explicit [`Self::physics`] call still outranks the policy's base
+    /// physics.
     #[must_use]
     pub fn physics_policy(mut self, policy: ScrollPhysicsPolicy) -> Self {
         self.physics_policy = Some(policy);
         self
     }
 
-    /// Sets the per-view [`ScrollConfig`] (drag devices, slop overrides,
-    /// axis modifiers, reverse, safe area, shrink-wrap, and the preset
-    /// platform physics). The builder's own `physics(...)` /
-    /// `deceleration_rate(...)` / `always_scrollable(...)` calls, when
-    /// used, override the config's corresponding fields at spawn.
+    /// Sets the per-view [`ScrollConfig`].
     ///
-    /// A config is spawned on every root regardless (the default when
-    /// this is never called), so hosts can also insert or mutate
-    /// [`ScrollConfig`] on the live entity.
+    /// The config covers drag devices, slop overrides, axis modifiers,
+    /// reverse, safe area, shrink-wrap, and the preset platform physics. The
+    /// builder's own `physics(...)` / `deceleration_rate(...)` /
+    /// `always_scrollable(...)` calls, when used, override the config's
+    /// corresponding fields at spawn.
+    ///
+    /// A config is spawned on every root regardless (the default when this is
+    /// never called), so hosts can also insert or mutate [`ScrollConfig`] on
+    /// the live entity.
     #[must_use]
     pub fn scroll_config(mut self, config: ScrollConfig) -> Self {
         self.config = Some(config);
@@ -847,29 +880,29 @@ impl ScrollView {
     /// Sets the reversed-axis flag (Flutter `ScrollView.reverse`,
     /// `widgets/scroll_view.dart:129,439-440`; SCROLL-04/WP-3).
     ///
-    /// On a single-axis view this flips the content wrapper to the
-    /// reverse flex direction: the first child anchors at the
-    /// bottom (`Vertical`) or right (`Horizontal`) edge and growth
-    /// runs against the reading direction, while wheel/drag/keyboard
-    /// signs follow the derived [`AxisDirection`]. The builder call
-    /// wins over the config's `reverse` at spawn and blocks the
-    /// app-wide resource from inheriting the direction fields.
+    /// On a single-axis view this flips the content wrapper to the reverse
+    /// flex direction: the first child anchors at the bottom (`Vertical`) or
+    /// right (`Horizontal`) edge and growth runs against the reading
+    /// direction, while wheel/drag/keyboard signs follow the derived
+    /// [`AxisDirection`].
+    ///
+    /// The builder call wins over the config's `reverse` at spawn and blocks
+    /// the app-wide resource from inheriting the direction fields.
     #[must_use]
     pub const fn reverse(mut self, reverse: bool) -> Self {
         self.reverse = Some(reverse);
         self
     }
 
-    /// Pins the concrete [`AxisDirection`] (Flutter
-    /// `ScrollView.axisDirection` as resolved by `getDirection`;
-    /// SCROLL-04/WP-3).
+    /// Pins the concrete [`AxisDirection`] (Flutter `ScrollView.axisDirection`
+    /// as resolved by `getDirection`; SCROLL-04/WP-3).
     ///
-    /// Wins over [`Self::reverse`] and the config's derivation when
-    /// the direction lies on this view's axis; a mismatched-axis
-    /// direction is ignored at resolution time (see
-    /// [`ScrollConfig::axis_direction_for`]). Use it to express an
-    /// RTL horizontal start ([`AxisDirection::Left`]) without a
-    /// `Directionality` concept in the crate.
+    /// Wins over [`Self::reverse`] and the config's derivation when the
+    /// direction lies on this view's axis; a mismatched-axis direction is
+    /// ignored at resolution time (see [`ScrollConfig::axis_direction_for`]).
+    ///
+    /// Use it to express an RTL horizontal start ([`AxisDirection::Left`])
+    /// without a `Directionality` concept in the crate.
     #[must_use]
     pub const fn axis_direction(mut self, direction: AxisDirection) -> Self {
         self.axis_direction = Some(direction);
@@ -879,11 +912,12 @@ impl ScrollView {
     /// Sets when a drag dismisses the keyboard (Flutter
     /// `ScrollView.keyboardDismissBehavior`; WP-5/FEHL-09).
     ///
-    /// With [`ScrollViewKeyboardDismissBehavior::OnDrag`], the first
-    /// drag update that starts scrolling this view clears Bevy's
-    /// `InputFocus` (never the focus-scope authority; exempt
-    /// subtrees keep their focus). The builder call wins over the
-    /// config's field at spawn and blocks resource inheritance.
+    /// With [`ScrollViewKeyboardDismissBehavior::OnDrag`], the first drag
+    /// update that starts scrolling this view clears Bevy's `InputFocus`
+    /// (never the focus-scope authority; exempt subtrees keep their focus).
+    ///
+    /// The builder call wins over the config's field at spawn and blocks
+    /// resource inheritance.
     #[must_use]
     pub const fn keyboard_dismiss_behavior(
         mut self,
@@ -897,10 +931,10 @@ impl ScrollView {
     /// `Scrollable.incrementCalculator`; WP-5/SCROLL-09).
     ///
     /// The closure sizes arrow/page keyboard steps from
-    /// [`ScrollIncrementDetails`], replacing the 50 px / 80 %
-    /// defaults; it is inserted as a
-    /// [`KeyboardIncrementCalculator`] component on the spawned
-    /// root, so hosts can equally insert or replace it on the live
+    /// [`ScrollIncrementDetails`], replacing the 50 px / 80 % defaults.
+    ///
+    /// It is inserted as a [`KeyboardIncrementCalculator`] component on the
+    /// spawned root, so hosts can equally insert or replace it on the live
     /// entity.
     #[must_use]
     pub fn keyboard_increment_calculator<F>(mut self, calculator: F) -> Self
@@ -914,9 +948,8 @@ impl ScrollView {
     /// Accepts user scrolling even when the content fits the viewport
     /// (Flutter's `AlwaysScrollableScrollPhysics`).
     ///
-    /// Defaults to `false`: a measured fits-content view rejects user
-    /// drags at offset `0.0` (see
-    /// [`ScrollViewState::should_accept_user_offset`]).
+    /// Defaults to `false`: a measured fits-content view rejects user drags at
+    /// offset `0.0` (see [`ScrollViewState::should_accept_user_offset`]).
     #[must_use]
     pub const fn always_scrollable(mut self, always_scrollable: bool) -> Self {
         self.scrollbar = self.scrollbar.always_scrollable(always_scrollable);
@@ -1160,11 +1193,13 @@ fn build_initial_scroll_state(
     state
 }
 
-/// Builds the spawned [`ScrollView`] state: applies a pending
-/// initial page, builds and finalizes the initial state
-/// (extracted from `spawn_into`). Returns the state, the initial
-/// offset, the wrapper flex direction, and whether the initial
-/// page applied to the offset.
+/// Builds the spawned [`ScrollView`] state.
+///
+/// Applies a pending initial page, then builds and finalizes the initial
+/// state (extracted from `spawn_into`).
+///
+/// Returns the state, the initial offset, the wrapper flex direction, and
+/// whether the initial page applied to the offset.
 #[allow(
     clippy::too_many_arguments,
     reason = "spawn-time builder fields threaded into one state builder"
@@ -1333,14 +1368,16 @@ fn spawn_wrapper_and_children(
     }
 }
 
-/// Inserts the root components of a spawned [`ScrollView`]: state,
-/// position, config, and the WP-7 a11y node, plus pickable/safe-area
-/// and drag-observer registration. Deliberately **no** stock
-/// `bevy_ui_widgets::ScrollArea` (see the module docs):
-/// `handle_mouse_wheel_scroll_system` is the sole wheel consumer here,
-/// and the stock observer would write `ScrollPosition` on a pan's
-/// `Ended` phase, which `sync_scroll_views_system` would adopt as
-/// native input and immediately stop the seeded ballistic coast.
+/// Inserts the root components of a spawned [`ScrollView`].
+///
+/// Inserts state, position, config, and the WP-7 a11y node, plus
+/// pickable/safe-area and drag-observer registration.
+///
+/// Deliberately **no** stock `bevy_ui_widgets::ScrollArea` (see the module
+/// docs): `handle_mouse_wheel_scroll_system` is the sole wheel consumer here,
+/// and the stock observer would write `ScrollPosition` on a pan's `Ended`
+/// phase, which `sync_scroll_views_system` would adopt as native input and
+/// immediately stop the seeded ballistic coast.
 fn insert_scroll_view_root(
     commands: &mut Commands,
     root: Entity,

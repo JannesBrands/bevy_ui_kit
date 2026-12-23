@@ -1,9 +1,11 @@
-//! Legal-range helpers for [`ScrollViewState`]: the effective
-//! `min..=max` offset range (Flutter `minScrollExtent..=maxScrollExtent`,
-//! `widgets/scroll_metrics.dart:88-98`; found-scroll-sliver WP-9/SCROLL-05),
-//! the `bevy_ui::ScrollPosition` paint clamp, and the one-shot anchor
-//! placement. Split out of `state.rs`/`state_motion.rs` so the extent
-//! vocabulary lives in one place (WP-9).
+//! Legal-range helpers for [`ScrollViewState`].
+//!
+//! Covers the effective `min..=max` offset range (Flutter
+//! `minScrollExtent..=maxScrollExtent`, `widgets/scroll_metrics.dart:88-98`;
+//! found-scroll-sliver WP-9/SCROLL-05), the `bevy_ui::ScrollPosition` paint
+//! clamp, and the one-shot anchor placement. Split out of
+//! `state.rs`/`state_motion.rs` so the extent vocabulary lives in one place
+//! (WP-9).
 
 use super::physics::{ScrollAxis, ScrollPhysics};
 use super::state::ScrollViewState;
@@ -12,14 +14,15 @@ use crate::numeric::{finite_or, fraction_or, positive_or};
 use bevy::math::Vec2;
 
 impl ScrollViewState {
-    /// Smallest legal offset per axis (`ScrollMetrics.minScrollExtent`):
-    /// the sanitized [`Self::min_extent`] clamped so it never exceeds
-    /// [`Self::finite_max_offset`] (the `min ≤ max` invariant Flutter
-    /// asserts in `ScrollMetrics.extentInside`,
-    /// `widgets/scroll_metrics.dart:139-150`), applied when a host sets
-    /// a positive minimum on a fits-content view. The default is
-    /// [`Vec2::ZERO`] on both axes — the historical range — so every
-    /// clamp stays identical until a host opts into a nonzero minimum.
+    /// Smallest legal offset per axis (`ScrollMetrics.minScrollExtent`).
+    ///
+    /// The sanitized [`Self::min_extent`], clamped so it never exceeds
+    /// [`Self::finite_max_offset`] (the `min ≤ max` invariant Flutter asserts
+    /// in `ScrollMetrics.extentInside`, `widgets/scroll_metrics.dart:139-150`).
+    /// The clamp matters when a host sets a positive minimum on a
+    /// fits-content view. The default is [`Vec2::ZERO`] on both axes — the
+    /// historical range — so every clamp stays identical until a host opts
+    /// into a nonzero minimum.
     #[must_use]
     pub fn finite_min_offset(&self) -> Vec2 {
         let raw = sanitize_min_extent(self.min_extent);
@@ -139,20 +142,21 @@ impl ScrollViewState {
     }
 
     /// Clamps `offset` into the range Bevy can paint through
-    /// [`bevy::ui::ScrollPosition`](bevy::ui::ScrollPosition)
-    /// (`0.0..=max` per measured axis; unmeasured axes keep the
-    /// sanitized value, exactly like [`Self::clamped_offset`]). The
-    /// legal-but-negative share of an offset (a nonzero
-    /// [`Self::finite_min_offset`], or bouncing overscroll) is *not*
-    /// representable in `ScrollPosition` — Bevy clamps it — so the
-    /// sync pass paints `offset - paint_clamped_offset(offset)`
-    /// through the content wrapper's transform instead (WP-9).
+    /// [`bevy::ui::ScrollPosition`](bevy::ui::ScrollPosition) (`0.0..=max`
+    /// per measured axis; unmeasured axes keep the sanitized value, exactly
+    /// like [`Self::clamped_offset`]).
     ///
-    /// Centered sliver views keep Flutter pixels on the state while
-    /// Bevy's scroll position addresses the spacer window start:
-    /// `Self::painted_window_offset` applies the centered shift and
-    /// this clamps the resulting window start into the paintable
-    /// range (SCROLL-31/WP-28-1).
+    /// The legal-but-negative share of an offset (a nonzero
+    /// [`Self::finite_min_offset`], or bouncing overscroll) is *not*
+    /// representable in `ScrollPosition` — Bevy clamps it — so the sync pass
+    /// paints `offset - paint_clamped_offset(offset)` through the content
+    /// wrapper's transform instead (WP-9).
+    ///
+    /// Centered sliver views keep Flutter pixels on the state while Bevy's
+    /// scroll position addresses the spacer window start:
+    /// `Self::painted_window_offset` applies the centered shift and this
+    /// clamps the resulting window start into the paintable range
+    /// (SCROLL-31/WP-28-1).
     #[must_use]
     pub fn paint_clamped_offset(&self, offset: Vec2) -> Vec2 {
         self.clamped_painted_window(self.painted_window_offset(offset))

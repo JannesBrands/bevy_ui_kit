@@ -1,3 +1,8 @@
+//! Spawn and layout helpers shared by the Cupertino navigation widgets.
+//!
+//! Covers navigation-clamped font scaling, safe-area nodes, scaffold bottom
+//! inset padding, and content spawning.
+
 use super::{
     ChildOf, Commands, Component, CupertinoContent, CupertinoContentText, CupertinoTextStyle,
     CupertinoThemeData, Entity, Justify, NAV_BAR_LARGE_TITLE_DAMPING_RATIO,
@@ -9,9 +14,10 @@ use bevy_ui_foundation::{SafeAreaNode, TextScaler, ViewInsets};
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
-/// Applies the nav-clamped text scale to a text style size (WP-16,
-/// C44): navigation/tab content scales within `1.0..=1.235` only, at
-/// spawn and in the live font syncs.
+/// Applies the nav-clamped text scale to a text style size (WP-16, C44).
+///
+/// Navigation and tab content scale within `1.0..=1.235` only, at spawn and
+/// in the live font syncs.
 pub(super) const fn scaled_font_size(
     style: &CupertinoTextStyle,
     theme: &CupertinoThemeData,
@@ -28,10 +34,10 @@ pub(super) const fn nav_scaled_font_size(
     scaled_font_size(style, theme)
 }
 
-/// Flutter's `_dampScaleFactor` (`cupertino/nav_bar.dart:261-266`): a
-/// scale factor below `1.0` is floored at
-/// [`NAV_BAR_MIN_SCALE_FACTOR`] (0.9), a factor above `1.0` grows at a
-/// third of the ambient rate.
+/// Flutter's `_dampScaleFactor` (`cupertino/nav_bar.dart:261-266`).
+///
+/// A scale factor below `1.0` is floored at [`NAV_BAR_MIN_SCALE_FACTOR`]
+/// (0.9); a factor above `1.0` grows at a third of the ambient rate.
 pub(super) const fn damped_scale_factor(scale: f32) -> f32 {
     if scale < 1.0 {
         if scale.is_finite() {
@@ -44,10 +50,11 @@ pub(super) const fn damped_scale_factor(scale: f32) -> f32 {
     }
 }
 
-/// Large-title font size: the authored size at the damped scale factor
-/// (Flutter's large-title `TextScaler.linear(_dampScaleFactor(...))`,
-/// `cupertino/nav_bar.dart:2173-2182`), from the spawn theme's
-/// effective scale.
+/// Large-title font size from the spawn theme's effective scale.
+///
+/// Applies the damped scale factor to the authored size (Flutter's
+/// large-title `TextScaler.linear(_dampScaleFactor(...))`,
+/// `cupertino/nav_bar.dart:2173-2182`).
 pub(super) const fn large_title_font_size(
     style: &CupertinoTextStyle,
     theme: &CupertinoThemeData,
@@ -60,44 +67,50 @@ pub(super) const fn large_title_font_size(
     }
 }
 
-/// Theme clone for scaffold-internal spawns (C56): Flutter wraps the
-/// navigation bar in `MediaQuery.withNoTextScaling`
+/// Theme clone for scaffold-internal spawns (C56).
+///
+/// Flutter wraps the navigation bar in `MediaQuery.withNoTextScaling`
 /// (`cupertino/page_scaffold.dart:220`) and the tab bar likewise
-/// (`cupertino/tab_scaffold.dart:358-373`), so scaffold-owned bars
-/// paint their authored sizes regardless of the ambient Dynamic Type
-/// factor. The clone carries `text_scale = 1.0`; the matching
-/// foundation [`TextScaler::no_scaling`] component on the bar root
-/// keeps the live font syncs at the authored size too.
+/// (`cupertino/tab_scaffold.dart:358-373`), so scaffold-owned bars paint
+/// their authored sizes regardless of the ambient Dynamic Type factor.
+///
+/// The clone carries `text_scale = 1.0`; the matching foundation
+/// [`TextScaler::no_scaling`] component on the bar root keeps the live font
+/// syncs at the authored size too.
 pub(super) fn no_scaling_theme(theme: &CupertinoThemeData) -> CupertinoThemeData {
     theme
         .clone()
         .with_text_scaler(crate::foundations::theme::CupertinoTextScaler::NoScaling)
 }
 
-/// Bottom-inset wiring of a scaffold root (C36/C58):
-/// `sync_cupertino_scaffold_bottom_inset_system` pads `content` at the
-/// bottom by the host-supplied [`ViewInsets`] when the scaffold opted
-/// into `resizeToAvoidBottomInset` (Flutter
-/// `cupertino/page_scaffold.dart:153-201`,
-/// `cupertino/tab_scaffold.dart:314-341`), with `opaque_base_dp`
-/// standing in for the obstructing bar height in the opaque branches.
+/// Bottom-inset wiring of a scaffold root (C36/C58).
+///
+/// `sync_cupertino_scaffold_bottom_inset_system` pads `content` at the bottom
+/// by the host-supplied [`ViewInsets`] when the scaffold opted into
+/// `resizeToAvoidBottomInset` (Flutter `cupertino/page_scaffold.dart:153-201`,
+/// `cupertino/tab_scaffold.dart:314-341`), with `opaque_base_dp` standing in
+/// for the obstructing bar height in the opaque branches.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub(super) struct CupertinoScaffoldBottomInset {
     /// Content entity receiving the bottom padding.
     pub(super) content: Entity,
     /// The scaffold's `resizeToAvoidBottomInset` flag.
     pub(super) resize_to_avoid_bottom_inset: bool,
-    /// Bar height padded when the bar fully obstructs and the view
-    /// inset is smaller (`0.0` for page scaffolds, whose obstruction
-    /// padding is the top edge's job, and for translucent tab bars).
+    /// Bar height padded when the bar fully obstructs and the view inset is
+    /// smaller.
+    ///
+    /// `0.0` for page scaffolds, whose obstruction padding is the top edge's
+    /// job, and for translucent tab bars.
     pub(super) opaque_base_dp: f32,
 }
 
-/// Mirrors the foundation [`ViewInsets`] bottom into scaffold content
-/// paddings (C36/C58). Sanitises like the foundation safe-area sync:
-/// non-finite or negative insets read as `0.0`. Registered by
-/// `CupertinoNavigationPlugin`; idle when no `ViewInsets` resource is
-/// present (headless hosts without the foundation plugin).
+/// Mirrors the foundation [`ViewInsets`] bottom into scaffold content paddings
+/// (C36/C58).
+///
+/// Sanitises like the foundation safe-area sync: non-finite or negative
+/// insets read as `0.0`. Registered by `CupertinoNavigationPlugin`; idle when
+/// no `ViewInsets` resource is present (headless hosts without the foundation
+/// plugin).
 pub(super) fn sync_cupertino_scaffold_bottom_inset_system(
     view_insets: Option<Res<ViewInsets>>,
     targets: Query<&CupertinoScaffoldBottomInset>,

@@ -3,7 +3,9 @@
 //! All four widgets share [`Md3NavigationState`] (for bar, rail, and drawer) or
 //! [`Md3TabsState`] (for tabs). Destinations are plain data values, so the same
 //! list can be rendered in a navigation bar, a rail, and a drawer without
-//! duplication. Activating an item updates the owning state and emits
+//! duplication.
+//!
+//! Activating an item updates the owning state and emits
 //! `Md3SelectionChanged` from the owner entity; modal surfaces additionally
 //! emit `Md3Dismissed` when their scrim is activated.
 //!

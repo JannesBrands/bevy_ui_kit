@@ -27,9 +27,11 @@ use bevy_ui_foundation::{
 /// [`Md3DialogActionActivated`] on the host dialog (carrying
 /// [`Self::id`] and the label) and — unless [`Self::closes_dialog`] is
 /// `false` — then dismisses the dialog, mirroring `Navigator.pop` from a
-/// Flutter action button. The opt-out mirrors Flutter, where the action's
-/// `onPressed` decides whether the route pops, stays, or returns a value
-/// (`dialog.dart:616`; re-audit F04).
+/// Flutter action button.
+///
+/// The opt-out mirrors Flutter, where the action's `onPressed` decides
+/// whether the route pops, stays, or returns a value (`dialog.dart:616`;
+/// re-audit F04).
 #[derive(Debug, Clone, PartialEq)]
 #[allow(
     clippy::derive_partial_eq_without_eq,
@@ -114,11 +116,15 @@ impl Md3DialogAction {
 
 /// `AlertDialog` actions-row configuration (`dialog.dart:438-442,498-502,891-895`).
 ///
-/// Every field is `None` at the Flutter default: `actionsAlignment`
-/// defaults to `MainAxisAlignment.end`, `actionsOverflowAlignment` to
-/// `OverflowBarAlignment.end`, `actionsOverflowDirection` to
-/// `VerticalDirection.down`, `actionsOverflowButtonSpacing` to `0`, and
-/// the row spacing to `(buttonPadding.horizontal ?? 16) / 2 = 8` dp —
+/// Every field is `None` at the Flutter default:
+///
+/// - `actionsAlignment` defaults to `MainAxisAlignment.end`.
+/// - `actionsOverflowAlignment` defaults to `OverflowBarAlignment.end`.
+/// - `actionsOverflowDirection` defaults to `VerticalDirection.down`.
+/// - `actionsOverflowButtonSpacing` defaults to `0`.
+/// - The row spacing defaults to `(buttonPadding.horizontal ?? 16) / 2 = 8`
+///   dp.
+///
 /// Flutter derives the `OverflowBar` spacing from the button padding
 /// (`dialog.dart:882,892`), not directly from the button padding itself.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -183,13 +189,15 @@ pub struct Md3DialogActionActivated {
 /// The row is a foundation [`OverflowBarNode`]: actions lay out right-aligned
 /// in a row and flip to a vertical stack (end-aligned, as in Flutter's
 /// `OverflowBar` default `overflowAlignment: end`) when they overflow.
+///
 /// `padding` is the M3 actions padding from the section table
 /// (`EdgeInsets.only(left: 24, right: 24, bottom: 24)`, `dialog.dart:1993`),
-/// applied to the row node itself. Activating an enabled action emits
-/// [`Md3DialogActionActivated`] on `dialog` and, unless the action opted
-/// out via `closes_dialog(false)`, dismisses it with
-/// [`DismissReason::Programmatic`]; hosts observe both on the dialog
-/// entity.
+/// applied to the row node itself.
+///
+/// Activating an enabled action emits [`Md3DialogActionActivated`] on
+/// `dialog` and, unless the action opted out via `closes_dialog(false)`,
+/// dismisses it with [`DismissReason::Programmatic`]; hosts observe both on
+/// the dialog entity.
 ///
 /// Returns the row entity.
 pub(crate) fn spawn_dialog_actions(

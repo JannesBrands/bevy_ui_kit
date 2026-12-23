@@ -55,9 +55,12 @@ pub enum Md3RefreshPhase {
 ///
 /// This is the Bevy equivalent of Flutter's `RefreshIndicator.onRefresh`
 /// callback: the host observes the event on the indicator entity, runs its
-/// reload, and calls [`Md3RefreshIndicatorState::finish_refresh`] when the work
-/// completes. [`emit_refresh_requests_system`](super::systems::emit_refresh_requests_system) triggers it on the transition
-/// into [`Md3RefreshIndicatorState::refreshing`], so a repeated
+/// reload, and calls [`Md3RefreshIndicatorState::finish_refresh`] when the
+/// work completes.
+///
+/// [`emit_refresh_requests_system`](super::systems::emit_refresh_requests_system)
+/// triggers it on the transition into
+/// [`Md3RefreshIndicatorState::refreshing`], so a repeated
 /// [`Md3RefreshIndicatorState::begin_refresh`] cannot fire it twice.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Md3RefreshRequested {
@@ -249,11 +252,12 @@ impl Md3RefreshIndicatorState {
     /// Flutter drives the indicator position with `_positionController.value
     /// × 1.5` (`_kDragSizeFactorLimit`), so the surface overshoots its resting
     /// displacement (factor `1.5`) at the arm point and snaps back to factor
-    /// `1.0` at the displacement. During a drag the controller value is the
-    /// pull progress; during snap/refreshing/done/cancelled it is
-    /// [`Self::position_value`]. A manually constructed refreshing state
-    /// (`refreshing = true`, phase `Idle`, as some hosts set up) rests at the
-    /// displacement.
+    /// `1.0` at the displacement.
+    ///
+    /// During a drag the controller value is the pull progress; during
+    /// snap/refreshing/done/cancelled it is [`Self::position_value`]. A
+    /// manually constructed refreshing state (`refreshing = true`, phase
+    /// `Idle`, as some hosts set up) rests at the displacement.
     #[must_use]
     pub fn position_factor(&self) -> f32 {
         let value = match self.phase {
@@ -335,13 +339,16 @@ impl Md3RefreshIndicatorState {
     /// Starts a refresh when the pull is armed.
     ///
     /// Returns `true` exactly once per pull; the distance resets so a repeated
-    /// release cannot start a second refresh. The indicator enters the
-    /// [`Md3RefreshPhase::Snap`] phase: over [`REFRESH_SNAP_DURATION_SECS`] the
-    /// position controller animates from the armed drag value to
-    /// [`REFRESH_REST_POSITION_VALUE`] (Flutter's `_show` calling
-    /// `animateTo(1.0 / _kDragSizeFactorLimit, 150 ms)`), and only then does
-    /// the indeterminate spin start. `refreshing` is already `true` during the
-    /// snap so the [`Md3RefreshRequested`] emission stays once-per-pull.
+    /// release cannot start a second refresh.
+    ///
+    /// The indicator enters the [`Md3RefreshPhase::Snap`] phase: over
+    /// [`REFRESH_SNAP_DURATION_SECS`] the position controller animates from the
+    /// armed drag value to [`REFRESH_REST_POSITION_VALUE`] (Flutter's `_show`
+    /// calling `animateTo(1.0 / _kDragSizeFactorLimit, 150 ms)`). Only after
+    /// the snap does the indeterminate spin start.
+    ///
+    /// `refreshing` is already `true` during the snap so the
+    /// [`Md3RefreshRequested`] emission stays once-per-pull.
     pub fn begin_refresh(&mut self) -> bool {
         if self.refreshing
             || matches!(
@@ -431,9 +438,11 @@ impl Md3RefreshIndicatorState {
     /// Reduced Motion freezes the spin at its current angle *and* snaps every
     /// running transition (snap, done, cancel, and the legacy idle drain) to
     /// its end state in this call, even for a zero delta; a held drag pull is
-    /// not a transition and is left alone. The spin angle is preserved across
-    /// [`Self::finish_refresh`] and keeps advancing through the `done` phase:
-    /// this method never resets it to zero.
+    /// not a transition and is left alone.
+    ///
+    /// The spin angle is preserved across [`Self::finish_refresh`] and keeps
+    /// advancing through the `done` phase: this method never resets it to
+    /// zero.
     pub fn advance(&mut self, delta_secs: f32, reduced_motion: bool) {
         if reduced_motion {
             self.finish_transitions_for_reduced_motion();

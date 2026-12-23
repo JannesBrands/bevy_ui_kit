@@ -26,6 +26,11 @@ use crate::scenario::PhasePlan;
 use crate::target::MarkerQueries;
 use crate::target_entity::{is_coords_target, point_pair, resolve_target};
 
+/// Translates one scenario phase into its replay micro-op queue.
+///
+/// Resolves the phase target (falling back to coordinates or the window
+/// centre only when allowed) and returns the built ops together with the
+/// resolved target hit, if any.
 pub(crate) fn build_phase_ops(
     phase: &PhasePlan,
     default_target: Option<&Value>,
@@ -518,6 +523,10 @@ fn anchor_point(anchor: &Value, center: Vec2, size: Vec2) -> Option<Vec2> {
     ))
 }
 
+/// Resolves a `move_by` value into an absolute point.
+///
+/// Accepts `dx`/`dy` (or `x`/`y`) offsets from the target centre; a
+/// `space` of `target_fraction` scales the offsets by the target size.
 fn offset_from_move_by(value: &Value, center: Vec2, size: Vec2) -> Option<Vec2> {
     let object = value.as_object()?;
     let dx = object
@@ -576,6 +585,11 @@ pub(crate) fn synthetic_keyboard_input(
 // Callback / event / state logging
 // -----------------------------------------------------------------------
 
+/// Best human-readable label for an entity in a recorded event.
+///
+/// Walks up to eight ancestors looking for an accessibility label or
+/// non-empty text, then falls back to the first descendant text and
+/// finally to the entity debug name.
 pub(crate) fn event_label(
     entity: Entity,
     a11y: &Query<&Md3A11yMeta>,
@@ -606,6 +620,10 @@ pub(crate) fn event_label(
     format!("{entity:?}")
 }
 
+/// First non-empty text found in the descendants of `entity`.
+///
+/// Recurses at most five levels deep and returns `None` when nothing is
+/// found.
 pub(crate) fn first_descendant_text(
     entity: Entity,
     texts: &Query<&Text>,
@@ -635,6 +653,11 @@ pub(crate) fn first_descendant_text(
     None
 }
 
+/// Appends one callback event to the log when logging is active.
+///
+/// Writes the shared Material schema (`event`, `callback`, `value`,
+/// `phase`, `bevy_event`, `widget`) plus the entity bits the snapshot
+/// collector uses to resolve keys.
 pub(crate) fn push_event(
     log: &mut CallbackLog,
     phase: &str,
@@ -665,6 +688,10 @@ pub(crate) fn push_event(
     }));
 }
 
+/// Records a semantic event for an entity while a replay is active.
+///
+/// Resolves a display label for the entity and forwards the event to
+/// [`push_event`] using the replay's current phase.
 pub(crate) fn record_semantic(
     replay: &ReplayState,
     log: &mut CallbackLog,

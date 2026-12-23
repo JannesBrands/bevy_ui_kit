@@ -9,29 +9,32 @@
 //! cargo run --quiet -p xtask -- samples-build (--family <foundation|material|cupertino> [--public-url <url>] [--release] [--dist <dir>] | --all)
 //! ```
 //!
-//! `parity-diff` (see `parity_diff`) diffs two trees of
-//! `parity.snapshot/v1` JSON snapshots object-by-object — files by
-//! relative path, phases by id, and nodes by key or anonymous
-//! alignment — and works from any working directory.
-//! `samples-check` (see `samples_check`) reads `samples/manifest.toml` at the
-//! workspace root and verifies unique IDs, routes, docs paths and
-//! `(family, slug)` pairs, docs-page headings and prose before the iframe,
-//! the exact `../../demo/<family>/?sample=<route>` iframe target, and quoted
-//! route literals in the family's Rust sample sources. `--list-missing` prints
-//! the missing docs/routes report and exits success for incremental work.
-//! `samples-build` (see `samples_build`) runs `trunk build` for
-//! `crates/widget_samples` with `--no-default-features --features
-//! family-<family>`, defaulting to `dist/demo/<family>` and public URL
-//! `/demo/<family>/`; `--all` builds all three families sequentially.
-//! `loc-check` reads `loc-limit.toml` at the workspace root, strips inline
-//! `#[cfg(test)]` items from every included `.rs` file by parsing it with
-//! `syn` and blanking the annotated items in the original text, counts the
-//! remaining code lines with a small built-in Rust line counter (matching
-//! the `tokei` library's Rust semantics), and enforces a
-//! per-file non-test code-line limit (with ratcheted, reasoned exceptions).
-//! The limit applies to every `.rs` file under the configured include
-//! roots (currently `crates/`), including `tests/` and `examples/`
-//! directories; `loc-limit.toml` excludes only `benches/` and `target/`.
+//! - `parity-diff` (see `parity_diff`) diffs two trees of
+//!   `parity.snapshot/v1` JSON snapshots object-by-object: files by
+//!   relative path, phases by id, and nodes by key or anonymous
+//!   alignment. It works from any working directory.
+//! - `samples-check` (see `samples_check`) reads `samples/manifest.toml`
+//!   at the workspace root and verifies unique IDs, routes, docs paths
+//!   and `(family, slug)` pairs, docs-page headings and prose before the
+//!   iframe, the exact `../../demo/<family>/?sample=<route>` iframe
+//!   target, and quoted route literals in the family's Rust sample
+//!   sources. `--list-missing` prints the missing docs/routes report and
+//!   exits success for incremental work.
+//! - `samples-build` (see `samples_build`) runs `trunk build` for
+//!   `crates/widget_samples` with `--no-default-features --features
+//!   family-<family>`, defaulting to `dist/demo/<family>` and public URL
+//!   `/demo/<family>/`; `--all` builds all three families sequentially.
+//! - `loc-check` reads `loc-limit.toml` at the workspace root, strips
+//!   inline `#[cfg(test)]` items from every included `.rs` file by parsing
+//!   it with `syn` and blanking the annotated items in the original text,
+//!   counts the remaining code lines with a small built-in Rust line
+//!   counter (matching the `tokei` library's Rust semantics), and enforces
+//!   a per-file non-test code-line limit (with ratcheted, reasoned
+//!   exceptions). The limit applies to every `.rs` file under the
+//!   configured include roots (currently `crates/`), including `tests/`
+//!   and `examples/` directories; `loc-limit.toml` excludes only
+//!   `benches/` and `target/`.
+//!
 //! All tooling in this repository is native Rust or Bash; there is no
 //! Python anywhere in the workspace.
 
@@ -97,6 +100,7 @@ struct CheckOutcome {
     errors: Vec<String>,
 }
 
+/// Runs the `xtask` CLI, turning a top-level error into a failure exit code.
 fn main() -> ExitCode {
     match run() {
         Ok(code) => code,
@@ -111,6 +115,7 @@ fn main() -> ExitCode {
     clippy::print_stderr,
     reason = "CLI tool: errors are the primary output of the xtask binary"
 )]
+/// Prints an error message to stderr with the `xtask:` prefix.
 fn report_error(message: &str) {
     eprintln!("xtask: {message}");
 }
@@ -119,10 +124,12 @@ fn report_error(message: &str) {
     clippy::print_stdout,
     reason = "CLI tool: --help text is printed to stdout by the xtask binary"
 )]
+/// Prints the command usage text to stdout.
 fn print_usage() {
     println!("{USAGE}");
 }
 
+/// Dispatches the command-line arguments to the matching subcommand.
 fn run() -> Result<ExitCode, String> {
     let args: Vec<String> = env::args().skip(1).collect();
     // `parity-diff` takes explicit relative/absolute paths and must work
@@ -178,6 +185,7 @@ fn run() -> Result<ExitCode, String> {
     clippy::print_stderr,
     reason = "CLI tool: loc-check reports its summary on stdout and violations on stderr"
 )]
+/// Prints the `loc-check` summary and every accumulated error.
 fn report_outcome(outcome: &CheckOutcome, summary: bool) {
     if summary {
         println!(
@@ -227,6 +235,7 @@ fn report_outcome(outcome: &CheckOutcome, summary: bool) {
     }
 }
 
+/// Walks up from `start` to the first directory containing `loc-limit.toml`.
 fn find_workspace_root(start: &Path) -> Option<PathBuf> {
     let mut current = Some(start);
     while let Some(dir) = current {
@@ -253,6 +262,7 @@ fn find_samples_root(start: &Path) -> Option<PathBuf> {
 
 // ── loc-check core ──────────────────────────────────────────────────────────
 
+/// Reads the config, counts every included Rust file, and checks the counts.
 fn run_loc_check(root: &Path) -> Result<CheckOutcome, String> {
     let config_path = root.join("loc-limit.toml");
     let config_text = fs::read_to_string(&config_path)
@@ -276,6 +286,7 @@ fn run_loc_check(root: &Path) -> Result<CheckOutcome, String> {
     })
 }
 
+/// Validates exception entries and returns one error per limit violation.
 fn check_counts(config: &LocConfig, counts: &BTreeMap<String, usize>) -> Vec<String> {
     let mut errors = Vec::new();
     for (path, exception) in &config.exceptions {
@@ -346,6 +357,8 @@ fn check_counts(config: &LocConfig, counts: &BTreeMap<String, usize>) -> Vec<Str
     errors
 }
 
+/// Collects all `.rs` files under the configured include roots, skipping
+/// excluded directories.
 fn collect_rs_files(root: &Path, config: &LocConfig) -> Result<Vec<PathBuf>, String> {
     let exclude_dirs: BTreeSet<&str> = config.exclude_dirs.iter().map(String::as_str).collect();
     let mut files = Vec::new();
@@ -363,6 +376,8 @@ fn collect_rs_files(root: &Path, config: &LocConfig) -> Result<Vec<PathBuf>, Str
     Ok(files)
 }
 
+/// Recursively appends `.rs` files below `dir` to `files`, skipping excluded
+/// directory names.
 fn collect_recursive(
     dir: &Path,
     exclude_dirs: &BTreeSet<&str>,
@@ -394,6 +409,7 @@ fn collect_recursive(
     Ok(())
 }
 
+/// Builds the `/`-separated path key used to report and configure a file.
 fn relative_key(root: &Path, path: &Path) -> String {
     let relative = path.strip_prefix(root).unwrap_or(path);
     relative
@@ -450,15 +466,17 @@ impl Drop for TempDirGuard {
 
 // ── loc-limit.toml parsing (via the `toml` crate) ───────────────────────────
 
+/// Parses `loc-limit.toml` text into a [`LocConfig`].
 fn parse_loc_config(text: &str) -> Result<LocConfig, String> {
     toml::from_str(text).map_err(|error| format!("loc-limit.toml: {error}"))
 }
 
 // ── Rust AST stripping of `#[cfg(test)]` items (via `syn`) ──────────────────
 
-/// Collects the byte ranges of items annotated with a `cfg(test)`-requiring
-/// attribute, using `proc-macro2` span locations (line + UTF-8 character
-/// column) translated back into byte offsets of the original source.
+/// Collects the byte ranges of items whose attributes require `cfg(test)`.
+///
+/// Locations come from `proc-macro2` spans (line + UTF-8 character column),
+/// translated back into byte offsets of the original source.
 struct CfgTestCollector<'a> {
     source: &'a str,
     line_starts: Vec<usize>,
@@ -466,6 +484,7 @@ struct CfgTestCollector<'a> {
 }
 
 impl<'a> CfgTestCollector<'a> {
+    /// Builds a collector for `source`, precomputing its line start offsets.
     fn new(source: &'a str) -> Self {
         let mut line_starts = vec![0];
         for (index, byte) in source.bytes().enumerate() {
@@ -480,6 +499,7 @@ impl<'a> CfgTestCollector<'a> {
         }
     }
 
+    /// Converts a `proc-macro2` line/column position into a byte offset.
     fn byte_offset(&self, position: LineColumn) -> usize {
         let Some(&line_start) = position
             .line
@@ -510,9 +530,11 @@ impl<'a> CfgTestCollector<'a> {
     }
 
     /// Like [`Self::record_if_test`], but also extends the range over a
-    /// trailing comma. The `syn` span of a struct field / enum variant ends
-    /// before its separating comma; leaving that comma behind would leak
-    /// one counted line (a lone `,` on the blanked line) per removed item.
+    /// trailing comma.
+    ///
+    /// The `syn` span of a struct field / enum variant ends before its
+    /// separating comma; leaving that comma behind would leak one counted line
+    /// (a lone `,` on the blanked line) per removed item.
     fn record_if_test_including_trailing_comma(
         &mut self,
         attrs: &[Attribute],
@@ -521,6 +543,8 @@ impl<'a> CfgTestCollector<'a> {
         self.record_if_test_inner(attrs, span, true)
     }
 
+    /// Shared implementation of the `record_if_test` helpers; optionally
+    /// extends the recorded range over a trailing comma.
     fn record_if_test_inner(
         &mut self,
         attrs: &[Attribute],
@@ -631,6 +655,7 @@ impl Visit<'_> for CfgTestCollector<'_> {
     }
 }
 
+/// Returns the attributes attached to an [`Item`].
 fn item_attrs(item: &Item) -> &[Attribute] {
     match item {
         Item::Const(node) => &node.attrs,
@@ -652,6 +677,7 @@ fn item_attrs(item: &Item) -> &[Attribute] {
     }
 }
 
+/// Returns the attributes attached to an [`ImplItem`].
 fn impl_item_attrs(item: &ImplItem) -> &[Attribute] {
     match item {
         ImplItem::Const(node) => &node.attrs,
@@ -662,6 +688,7 @@ fn impl_item_attrs(item: &ImplItem) -> &[Attribute] {
     }
 }
 
+/// Returns the attributes attached to a [`TraitItem`].
 fn trait_item_attrs(item: &TraitItem) -> &[Attribute] {
     match item {
         TraitItem::Const(node) => &node.attrs,
@@ -672,6 +699,7 @@ fn trait_item_attrs(item: &TraitItem) -> &[Attribute] {
     }
 }
 
+/// Returns the attributes attached to a [`ForeignItem`].
 fn foreign_item_attrs(item: &ForeignItem) -> &[Attribute] {
     match item {
         ForeignItem::Fn(node) => &node.attrs,
@@ -682,6 +710,7 @@ fn foreign_item_attrs(item: &ForeignItem) -> &[Attribute] {
     }
 }
 
+/// Whether `attr` is a `#[cfg(...)]` attribute whose condition requires tests.
 fn is_cfg_test_attribute(attr: &Attribute) -> bool {
     if !attr.path().is_ident("cfg") {
         return false;
@@ -693,6 +722,8 @@ fn is_cfg_test_attribute(attr: &Attribute) -> bool {
     tokens_require_test(&tokens)
 }
 
+/// Whether a `cfg` condition requires tests.
+///
 /// Mirrors the previously hand-rolled condition check: a condition requires
 /// tests when it is exactly `test`, or an `all(…)` group with at least one
 /// argument that (recursively) requires tests. `any(…)`, `not(…)` and
@@ -712,6 +743,7 @@ fn tokens_require_test(tokens: &[TokenTree]) -> bool {
     }
 }
 
+/// Splits a token slice on commas that are not nested inside a group.
 fn split_top_level_commas(tokens: &[TokenTree]) -> Vec<&[TokenTree]> {
     let mut parts = Vec::new();
     let mut start = 0usize;
@@ -725,6 +757,7 @@ fn split_top_level_commas(tokens: &[TokenTree]) -> Vec<&[TokenTree]> {
     parts
 }
 
+/// Blanks out every `#[cfg(test)]` item in `source`, preserving line breaks.
 fn strip_cfg_test_items(source: &str) -> Result<String, String> {
     let file = syn::parse_file(source)
         .map_err(|error| format!("failed to parse Rust source with syn: {error}"))?;

@@ -4,11 +4,13 @@
 //! `XYZ` / `Lab` conversions are delegated to the `material-colors` crate
 //! (its `Hct`, `TonalPalette`, contrast, and color modules), which is an
 //! `f64` port of upstream `material_color_utilities`. Its `quantize`
-//! feature stays off; only the solver is used. This module is an adapter:
-//! the repository types keep their `f32` fields and store the *requested*
-//! (raw) chroma, whereas `material_colors::Hct::from` gamut-maps on
-//! construction, so resolution to `sRGB` happens on demand in
-//! [`HctColor::to_color`] / [`TonalPalette::tone_f32`].
+//! feature stays off; only the solver is used.
+//!
+//! This module is an adapter: the repository types keep their `f32` fields
+//! and store the *requested* (raw) chroma, whereas
+//! `material_colors::Hct::from` gamut-maps on construction, so resolution to
+//! `sRGB` happens on demand in [`HctColor::to_color`] /
+//! [`TonalPalette::tone_f32`].
 //!
 //! The one conversion that stays hand-rolled is `WCAG` relative luminance:
 //! the candidate crate has no `RGB -> WCAG` contrast function (only tone
@@ -50,9 +52,11 @@ use serde::{Deserialize, Serialize};
 /// The fields are public so colors can be built ergonomically, but the
 /// canonical constructor is [`HctColor::new`], which performs the clamping.
 /// Every method re-normalises its inputs, so manually written out-of-range
-/// fields cannot produce `NaN` colors. Note that `chroma` is the *requested*
-/// chroma: it is stored raw and only gamut-mapped when the color is resolved
-/// to `sRGB` via [`HctColor::to_color`].
+/// fields cannot produce `NaN` colors.
+///
+/// Note that `chroma` is the *requested* chroma: it is stored raw and only
+/// gamut-mapped when the color is resolved to `sRGB` via
+/// [`HctColor::to_color`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[non_exhaustive]
@@ -98,9 +102,11 @@ impl HctColor {
     ///
     /// The requested tone is preserved exactly; if the requested chroma cannot
     /// be represented at that tone, chroma is reduced until the color fits into
-    /// the `sRGB` gamut. Resolution goes through the candidate solver
-    /// (`Hct::from`, the same entry point the candidate's
-    /// `TonalPalette::tone` uses), so the result is an 8-bit `sRGB` color.
+    /// the `sRGB` gamut.
+    ///
+    /// Resolution goes through the candidate solver (`Hct::from`, the same
+    /// entry point the candidate's `TonalPalette::tone` uses), so the result is
+    /// an 8-bit `sRGB` color.
     #[must_use]
     pub fn to_color(&self) -> Color {
         let rgb = self.resolved_rgb();
@@ -259,14 +265,16 @@ pub fn tone_contrast_ratio(first_tone: f32, second_tone: f32) -> f32 {
 /// The background's tone is measured once with [`HctColor::from_color`] and
 /// the foreground tone is then solved in tone space through the same
 /// `lighter`/`darker` machinery dynamic colour resolution uses
-/// (`directional_foreground_tone`): two colours
-/// with the same tone always share their relative luminance, so the tone
-/// ratio is palette- and hue-independent and no per-tone solver runs are
-/// needed. `prefer_darker` biases the search towards black (`darker_tone`
-/// first) and otherwise towards white; when the preferred side cannot reach
-/// the ratio the other side is used, and when neither side can (for example
-/// `7:1` against a mid gray) the higher-contrast extreme wins. The
-/// `±0.4` tone safety margin inside the candidate `lighter`/`darker`
+/// (`directional_foreground_tone`): two colours with the same tone always
+/// share their relative luminance, so the tone ratio is palette- and
+/// hue-independent and no per-tone solver runs are needed.
+///
+/// `prefer_darker` biases the search towards black (`darker_tone` first) and
+/// otherwise towards white; when the preferred side cannot reach the ratio
+/// the other side is used, and when neither side can (for example `7:1`
+/// against a mid gray) the higher-contrast extreme wins.
+///
+/// The `±0.4` tone safety margin inside the candidate `lighter`/`darker`
 /// solves absorbs the one-8-bit-step luminance drift of the materialised
 /// foreground colour, so the returned colour reaches `min_ratio` in
 /// realised `sRGB` contrast as well.
@@ -311,9 +319,11 @@ fn channel_u8(channel: f32) -> u8 {
 /// `bevy_color`'s `Srgba -> LinearRgba` conversion uses the same piecewise
 /// formulas (`0.04045` knee, `/12.92` segment, `((c + 0.055) / 1.055)^2.4`
 /// segment) as the hand-rolled helper it replaces and is bit-identical for
-/// in-gamut channels. The hand-rolled helper clamped its input to `[0, 1]`
-/// first while `bevy_color` passes out-of-range values through, so the clamp
-/// is kept here to preserve the previous semantics for `HDR` inputs. Only
+/// in-gamut channels.
+///
+/// The hand-rolled helper clamped its input to `[0, 1]` first while
+/// `bevy_color` passes out-of-range values through, so the clamp is kept here
+/// to preserve the previous semantics for `HDR` inputs. Only
 /// [`relative_luminance`] still needs this; every `XYZ`/`Lab` conversion now
 /// goes through the candidate crate.
 fn linear_from_srgb(srgb: Srgba) -> LinearRgba {

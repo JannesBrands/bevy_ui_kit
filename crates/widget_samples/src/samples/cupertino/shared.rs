@@ -110,10 +110,11 @@ pub(super) fn wrap_text(cx: &mut SampleContext<'_, '_, '_>, entity: Entity) {
         });
 }
 
-/// Ensures the `CupertinoIcons.ttf` font override points at a loaded font
-/// once per app. A path-based handle inserted by the runtime may never
-/// resolve (e.g. native capture without an `assets/` directory), so when the
-/// existing handle has no loaded asset, fall back to the embedded font.
+/// Ensures the `CupertinoIcons.ttf` font override points at a loaded font once per app.
+///
+/// A path-based handle inserted by the runtime may never resolve (for example on
+/// native capture without an `assets/` directory). When the existing handle has no
+/// loaded asset, this falls back to the embedded font.
 pub(super) fn ensure_icon_font(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.queue(|world: &mut World| {
         if let Some(existing) = world.get_resource::<CupertinoIconFontOverride>() {

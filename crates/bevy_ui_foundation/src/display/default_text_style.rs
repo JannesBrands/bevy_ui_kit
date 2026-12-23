@@ -1,75 +1,96 @@
-//! Ancestor default text style for `UiText` (Flutter's
-//! `DefaultTextStyle`, `widgets/text.dart:55-192`) plus the live sync
-//! that resolves it — together with the media-query text overrides
-//! (`boldText` and the spacing overrides, `widgets/text.dart:731-750`)
-//! — onto `UiText`-owned entities.
+//! Ancestor default text style for `UiText`, plus the live sync that
+//! resolves it.
+//!
+//! This mirrors Flutter's `DefaultTextStyle`
+//! (`widgets/text.dart:55-192`) together with the media-query text
+//! overrides (`boldText` and the spacing overrides,
+//! `widgets/text.dart:731-750`) onto `UiText`-owned entities.
 //!
 //! Flutter builds a `Text`'s effective style as
 //! `defaultStyle.merge(style)`, then merges a bold weight when the
 //! platform requests bold text, then applies the media-query spacing
 //! overrides on top (`widgets/text.dart:726-750`). The Bevy equivalent
-//! is split into three layers here:
+//! is split into three layers here.
 //!
-//! * [`UiDefaultTextStyle`] — the ancestor-hosted component. Every
-//!   field is optional; a host inserts it on any ancestor entity (or
-//!   spawns the [`DefaultTextStyle`] builder, which inserts it on its
-//!   own node). Resolution is per field: the nearest ancestor that
-//!   sets a field wins for that field (Flutter's
-//!   `DefaultTextStyle.merge` chain, `widgets/text.dart:111-138`), so
-//!   nested styles compose instead of shadowing wholesale.
-//! * [`UiTextBaseStyle`] — the per-text authored base recorded by
-//!   `UiText` at spawn. A field set through a `UiText` builder is
-//!   *explicit* and outranks every ancestor default; a field the
-//!   builder never touched is unset and inherits. Direct field writes
-//!   on `UiText` after `new()` count as explicit whenever they differ
-//!   from the `UiText` default (the documented residual limit: writing
-//!   the default value itself directly is indistinguishable from
-//!   leaving the field untouched — the builder pins it).
-//! * [`sync_ui_text_style_system`] — the change-driven sync (registered
-//!   by `UiFoundationPlugin` in `UiSystems::Prepare`, immediately
-//!   before the text-scaler sync). It re-derives each owned entity's
-//!   Bevy text components from base + nearest ancestor default +
-//!   media-query overrides, so ancestor/media changes land with no
-//!   respawn.
+//! [`UiDefaultTextStyle`] — the ancestor-hosted component. Every
+//! field is optional; a host inserts it on any ancestor entity (or
+//! spawns the [`DefaultTextStyle`] builder, which inserts it on its
+//! own node).
 //!
-//! Ownership: only entities carrying [`UiTextBaseStyle`] are driven —
-//! exactly the `UiText`-spawned roots and spans. Design-system token
-//! text (Md3 typography, Cupertino themes) spawns plain `TextFont`s
-//! without the marker and keeps its own sync as the single writer
-//! there; do not bind both syncs to the same entity. Inside an
-//! `AnimatedDefaultTextStyle` subtree this sync stands down entirely:
-//! the animated host is the single writer there (its documented
-//! override semantics), mirroring Flutter's nested-`DefaultTextStyle`
-//! shadowing (`widgets/text.dart:55,189-192`).
+//! Resolution is per field: the nearest ancestor that sets a field
+//! wins for that field (Flutter's `DefaultTextStyle.merge` chain,
+//! `widgets/text.dart:111-138`), so nested styles compose instead of
+//! shadowing wholesale.
 //!
-//! Precedence per field, highest first: media-query spacing overrides
-//! and `boldText` (Flutter applies them last, `widgets/text.dart:731-
-//! 750`) > explicit `UiText` builder value > nearest
-//! [`UiDefaultTextStyle`] ancestor > `UiText`/Bevy defaults (14 px,
-//! white, normal weight). The font size resolves into
-//! [`UiTextBaseFontSize`] (the pre-scaler base), so the scaler sync
-//! and `AnimatedDefaultTextStyle` keep their existing ownership of
-//! the rendered size.
+//! [`UiTextBaseStyle`] — the per-text authored base recorded by
+//! `UiText` at spawn. A field set through a `UiText` builder is
+//! *explicit* and outranks every ancestor default; a field the
+//! builder never touched is unset and inherits.
+//!
+//! Direct field writes on `UiText` after `new()` count as explicit
+//! whenever they differ from the `UiText` default (the documented
+//! residual limit: writing the default value itself directly is
+//! indistinguishable from leaving the field untouched — the builder
+//! pins it).
+//!
+//! [`sync_ui_text_style_system`] — the change-driven sync
+//! (registered by `UiFoundationPlugin` in `UiSystems::Prepare`,
+//! immediately before the text-scaler sync).
+//!
+//! It re-derives each owned entity's Bevy text components from base +
+//! nearest ancestor default + media-query overrides, so
+//! ancestor/media changes land with no respawn.
+//!
+//! Ownership: only entities carrying [`UiTextBaseStyle`] are driven
+//! — exactly the `UiText`-spawned roots and spans.
+//!
+//! Design-system token text (Md3 typography, Cupertino themes)
+//! spawns plain `TextFont`s without the marker and keeps its own
+//! sync as the single writer there; do not bind both syncs to the
+//! same entity.
+//!
+//! Inside an `AnimatedDefaultTextStyle` subtree this sync stands
+//! down entirely: the animated host is the single writer there (its
+//! documented override semantics), mirroring Flutter's
+//! nested-`DefaultTextStyle` shadowing
+//! (`widgets/text.dart:55,189-192`).
+//!
+//! Precedence per field, highest first: media-query spacing
+//! overrides and `boldText` (Flutter applies them last,
+//! `widgets/text.dart:731-750`) > explicit `UiText` builder value >
+//! nearest [`UiDefaultTextStyle`] ancestor > `UiText`/Bevy defaults
+//! (14 px, white, normal weight).
+//!
+//! The font size resolves into [`UiTextBaseFontSize`] (the
+//! pre-scaler base), so the scaler sync and
+//! `AnimatedDefaultTextStyle` keep their existing ownership of the
+//! rendered size.
 //!
 //! The widget-level layout fields (`align`/`soft_wrap`/`overflow`/
-//! `max_lines`/`text_width_basis`, Flutter's `Text` properties falling
-//! back to `DefaultTextStyle`, `widgets/text.dart:63-73,140-177,
-//! 766-804`) resolve through the same per-field chain — the explicit
-//! base wins over the ancestor default, which wins over the Flutter
-//! defaults (`start`, wrap on, `clip`, unlimited, `parent`) — and
-//! the sync writes them onto the root's [`TextLayout`]
-//! (`justify`/`linebreak`) plus a [`UiTextLimits`]
-//! registration when the resolved limits require one (a registration
-//! whose limits a live ancestor change makes unnecessary is
-//! downgraded to the unlimited/`clip` no-op instead of removed, so
-//! the limits system still runs once to restore any truncated
-//! original). `TextStyle.inherit`
-//! ([`UiTextBaseStyle::inherit`], default `true`) gates only
-//! the *style* merge above (`painting/text_style.dart:516-537`,
-//! `widgets/text.dart:727-730`): with `inherit = false` unset style
-//! fields fall back to the `UiText` defaults while the layout
-//! fallbacks and the media overrides still apply, exactly as in
-//! Flutter.
+//! `max_lines`/`text_width_basis`, Flutter's `Text` properties
+//! falling back to `DefaultTextStyle`,
+//! `widgets/text.dart:63-73,140-177,766-804`) resolve through the
+//! same per-field chain.
+//!
+//! The explicit base wins over the ancestor default, which wins over
+//! the Flutter defaults (`start`, wrap on, `clip`, unlimited,
+//! `parent`).
+//!
+//! The sync writes them onto the root's [`TextLayout`]
+//! (`justify`/`linebreak`) plus a [`UiTextLimits`] registration
+//! when the resolved limits require one.
+//!
+//! A registration whose limits a live ancestor change makes
+//! unnecessary is downgraded to the unlimited/`clip` no-op instead
+//! of removed, so the limits system still runs once to restore any
+//! truncated original.
+//!
+//! `TextStyle.inherit` ([`UiTextBaseStyle::inherit`], default
+//! `true`) gates only the *style* merge above
+//! (`painting/text_style.dart:516-537`, `widgets/text.dart:727-730`):
+//! with `inherit = false` unset style fields fall back to the
+//! `UiText` defaults while the layout fallbacks and the media
+//! overrides still apply, exactly as in Flutter.
 
 use super::dim_color;
 use super::non_negative;

@@ -3,9 +3,9 @@
 //!
 //! FABs are high-emphasis floating surfaces. The standard FAB is available in
 //! four sizes (40/56/80/96 dp) and four colour roles, while the extended FAB
-//! adds a visible label and optional collapse/expand behaviour. [`FabMenu`](super::fab_menu::FabMenu)
-//! groups related actions behind an expandable, anchored trigger with a
-//! dedicated close button.
+//! adds a visible label and optional collapse/expand behaviour.
+//! [`FabMenu`](super::fab_menu::FabMenu) groups related actions behind an
+//! expandable, anchored trigger with a dedicated close button.
 
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -162,12 +162,12 @@ pub struct Fab {
     pub foreground_color: Option<Color>,
     /// Explicit container colour that replaces the colour role.
     pub background_color: Option<Color>,
-    /// Explicit focus-state overlay colour (`FloatingActionButton.focusColor`);
-    /// unset, the FAB washes focus in its `on*` container role at `0.10`
+    /// Explicit focus-state overlay colour (`FloatingActionButton.focusColor`).
+    ///
+    /// Unset, the FAB washes focus in its `on*` container role at `0.10`
     /// (`floating_action_button.dart` › `_FABDefaultsM3.focusColor`). The
-    /// colour's RGB replaces the role for the focus layer; the settled
-    /// alpha stays the `0.10` token, like every explicit overlay tint in
-    /// this crate.
+    /// colour's RGB replaces the role for the focus layer; the settled alpha
+    /// stays the `0.10` token, like every explicit overlay tint in this crate.
     pub focus_color: Option<Color>,
     /// Explicit hover-state overlay colour (`hoverColor`, default wash
     /// `on*` role at `0.08`). See [`Self::focus_color`] for the RGB/alpha
@@ -333,12 +333,13 @@ impl Fab {
         }
     }
 
-    /// Returns the elevation binding for this spec: every per-state
-    /// override resolves through the one `Md3BaseElevation` precedence
-    /// (disabled > pressed > hovered > focused > resting, Flutter's
-    /// `_FABDefaultsM3` elevation resolvers), with unset pressed/focused
-    /// levels at their `6 dp` defaults and an unset hover level keeping
-    /// the implicit one-level raise (`6 dp` → `8 dp`).
+    /// Returns the elevation binding for this spec.
+    ///
+    /// Every per-state override resolves through the one `Md3BaseElevation`
+    /// precedence (disabled > pressed > hovered > focused > resting, Flutter's
+    /// `_FABDefaultsM3` elevation resolvers). Unset pressed/focused levels take
+    /// their `6 dp` defaults, and an unset hover level keeps the implicit
+    /// one-level raise (`6 dp` → `8 dp`).
     #[must_use]
     pub(crate) fn base_elevation(&self) -> Md3BaseElevation {
         fab_base_elevation(
@@ -368,13 +369,13 @@ impl Fab {
     }
 }
 
-/// Builds the FAB elevation binding from a resting level and the
-/// per-state overrides, shared by the standard and extended FAB spawns
-/// and their `Changed` syncs so every repaint resolves the same
-/// precedence. Unset pressed/focused levels take Flutter's `6 dp`
-/// defaults (`floating_action_button.dart` › `_FABDefaultsM3`); unset
-/// hover/disabled levels stay unset (implicit hover raise, disabled
-/// falls back to resting).
+/// Builds the FAB elevation binding from a resting level and the per-state overrides.
+///
+/// Shared by the standard and extended FAB spawns and their `Changed` syncs so
+/// every repaint resolves the same precedence. Unset pressed/focused levels take
+/// Flutter's `6 dp` defaults (`floating_action_button.dart` › `_FABDefaultsM3`);
+/// unset hover/disabled levels stay unset (implicit hover raise, disabled falls
+/// back to resting).
 pub(crate) fn fab_base_elevation(
     resting: ElevationLevel,
     hover: Option<ElevationLevel>,

@@ -27,15 +27,17 @@ pub type Md3TextInputFormatter = fn(&Md3EditingValue, &Md3EditingValue) -> Md3Ed
 /// Maps one byte endpoint of `new_text` through `formatter` by
 /// formatting the prefix up to that endpoint (WP-8/T27).
 ///
-/// Flutter's `FilteringTextInputFormatter` shifts selection
-/// endpoints so they keep covering the same text after filtered or
-/// replaced characters (`text_formatter.dart:410-423`); prefix
-/// formatting is the Md3 adapter's equivalent for the text-only
-/// helpers: a filtered character before the endpoint pulls it back,
-/// and a length-changing case mapping (İ → i̇, ß → SS) pushes it
-/// forward by exactly the formatted prefix length. Endpoints past
-/// the text clamp to its end, and a mid-character byte floors to
-/// the preceding char boundary first.
+/// Flutter's `FilteringTextInputFormatter` shifts selection endpoints
+/// so they keep covering the same text after filtered or replaced
+/// characters (`text_formatter.dart:410-423`). Prefix formatting is the
+/// Md3 adapter's equivalent for the text-only helpers:
+///
+/// - a filtered character before the endpoint pulls it back;
+/// - a length-changing case mapping (İ → i̇, ß → SS) pushes it forward
+///   by exactly the formatted prefix length.
+///
+/// Endpoints past the text clamp to its end, and a mid-character byte
+/// floors to the preceding char boundary first.
 fn map_endpoint(formatter: fn(&str) -> String, new_text: &str, byte: usize) -> usize {
     let floored = new_text.floor_char_boundary(byte.min(new_text.len()));
     formatter(&new_text[..floored]).len()
@@ -135,9 +137,10 @@ pub enum Md3TextInputAction {
 /// `maxLines == 1` → text, otherwise multiline) when no keyboard type is
 /// supplied. This crate stores an explicit hint instead of an unset
 /// state, so the simplified inference is `max_lines > 1` *or* an explicit
-/// [`Md3KeyboardType::Multiline`] hint; the result drives the native
-/// `allow_newlines` flag, the pull sanitisation, headless inserts, and
-/// the Enter dispatch consistently.
+/// [`Md3KeyboardType::Multiline`] hint.
+///
+/// The result drives the native `allow_newlines` flag, the pull
+/// sanitisation, headless inserts, and the Enter dispatch consistently.
 #[must_use]
 pub(super) const fn effective_multiline(max_lines: usize, keyboard_type: Md3KeyboardType) -> bool {
     max_lines > 1 || matches!(keyboard_type, Md3KeyboardType::Multiline)
@@ -149,6 +152,7 @@ pub(super) const fn effective_multiline(max_lines: usize, keyboard_type: Md3Keyb
 /// An effective multiline field (see [`effective_multiline`]) inserts a
 /// break, except for an explicit `Next`/`Previous` action, which keeps
 /// its focus-traversal meaning in both the native and headless paths.
+///
 /// An expanding field (`expands`, md-inputs WP-23-13/MAT-04) is
 /// multiline by construction (`editable_text.dart:956-957` requires
 /// null line bounds there, i.e. unbounded).
@@ -168,10 +172,12 @@ pub(super) const fn enter_inserts_newline(
 
 /// Whether a submitting `Enter` unfocuses the field (md-inputs
 /// WP-28-1/MAT-25; Flutter `_finalizeEditing`,
-/// `editable_text.dart:3994-4010`): the host flag, unless the
-/// `Enter` inserts a break instead of submitting — a read-only
-/// field never inserts, so it submits (and unfocuses) in every
-/// mode. `Next`/`Previous` stepping is decided by the caller.
+/// `editable_text.dart:3994-4010`).
+///
+/// Returns the host flag, unless the `Enter` inserts a break instead of
+/// submitting. A read-only field never inserts, so it submits (and
+/// unfocuses) in every mode. `Next`/`Previous` stepping is decided by
+/// the caller.
 #[must_use]
 pub(super) const fn submit_unfocuses_field(
     unfocus_on_submit: bool,
@@ -187,11 +193,13 @@ pub(super) const fn submit_unfocuses_field(
 ///
 /// This crate stores line counts as plain `usize` (default `1`), so
 /// Flutter's nullable bounds resolve as: `expands` ⇒ `(1, ∞)` (the
-/// field fills its parent and scrolls internally past it);
-/// otherwise each bound is at least `1` and the maximum is raised to
-/// the minimum when `min_lines > max_lines` (Flutter asserts there;
-/// the builder debug-asserts the same, and direct state writes are
-/// normalised here instead of panicking).
+/// field fills its parent and scrolls internally past it); otherwise
+/// each bound is at least `1` and the maximum is raised to the minimum
+/// when `min_lines > max_lines`.
+///
+/// Flutter asserts on `min_lines > max_lines`; the builder debug-asserts
+/// the same, and direct state writes are normalised here instead of
+/// panicking.
 #[must_use]
 pub(super) const fn effective_line_bounds(
     min_lines: usize,
@@ -292,14 +300,17 @@ pub(super) fn mask_graphemes(value: &str, mask: char) -> String {
     masked
 }
 
-/// Masks `value` per grapheme, except the grapheme at `reveal`
-/// (index in grapheme clusters) which renders verbatim
-/// (md-inputs WP-23-13/MAT-05; Flutter's briefly-revealed latest
-/// character, `editable_text.dart:6109-6116`: the index is the
-/// pre-edit caret, so a mid-field insert reveals that grapheme, not
-/// necessarily the last). Out-of-range indices mask everything.
-/// Display projection only — the native buffer and a11y sinks always
-/// use the fully masked [`masked_if_obscured`] form.
+/// Masks `value` per grapheme, except the grapheme at `reveal`, which
+/// renders verbatim (md-inputs WP-23-13/MAT-05).
+///
+/// `reveal` is an index in grapheme clusters, matching Flutter's
+/// briefly-revealed latest character (`editable_text.dart:6109-6116`):
+/// the index is the pre-edit caret, so a mid-field insert reveals that
+/// grapheme, not necessarily the last. Out-of-range indices mask
+/// everything.
+///
+/// Display projection only: the native buffer and a11y sinks always use
+/// the fully masked [`masked_if_obscured`] form.
 #[must_use]
 pub(super) fn masked_with_reveal(value: &str, mask: char, reveal: Option<usize>) -> String {
     let masked = mask_graphemes(value, mask);

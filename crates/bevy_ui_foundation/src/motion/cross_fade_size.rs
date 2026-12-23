@@ -1,3 +1,7 @@
+//! Cross-fade and size animations: `AnimatedCrossFade`, mirroring Flutter's
+//! widget of the same name, and `AnimatedSize`, which tweens a container to the
+//! measured size of its children.
+
 use super::curve::EasingCurve;
 use super::helpers::animated_builder_traits;
 use super::helpers::{attach_local_opacity, sanitize_duration, spawn_children};
@@ -98,10 +102,12 @@ impl AnimatedCrossFadeState {
     ///
     /// The single [`Self::progress`] controller retargets from its current
     /// value over the direction's full duration scaled by the remaining
-    /// fraction (`|target - p|`), so interrupting a fade at `p = 0.3`
-    /// still reaches the far end in `0.7 ×` the full duration and the
-    /// transition never jumps. The [`Self::first_opacity`] /
-    /// [`Self::second_opacity`] mirrors are rewritten immediately.
+    /// fraction (`|target - p|`), so interrupting a fade at `p = 0.3` still
+    /// reaches the far end in `0.7 ×` the full duration and the transition
+    /// never jumps.
+    ///
+    /// The [`Self::first_opacity`] / [`Self::second_opacity`] mirrors are
+    /// rewritten immediately.
     pub fn set_show_first(&mut self, show_first: bool) {
         self.show_first = show_first;
         let target_progress = if show_first { 0.0 } else { 1.0 };
@@ -397,13 +403,14 @@ const fn cross_fade_justify_items(alignment: Alignment) -> JustifyItems {
 
 /// Child-measured size animation mirroring Flutter's `AnimatedSize`.
 ///
-/// The container measures all of its children through [`bevy::ui::ComputedNode`] (the
-/// per-axis maximum extent, like a stack) and interpolates its own
-/// width/height towards that size with a [`TimedCurve`], using
-/// [`Self::reverse_duration`] per axis when that axis shrinks. Size the
-/// children independently (for example with an explicit width/height) so the
-/// measured extent does not simply echo the animated container. The width or
-/// height axis can be excluded with [`Self::animate_width`] /
+/// The container measures all of its children through
+/// [`bevy::ui::ComputedNode`] (the per-axis maximum extent, like a stack) and
+/// interpolates its own width/height towards that size with a [`TimedCurve`],
+/// using [`Self::reverse_duration`] per axis when that axis shrinks.
+///
+/// Size the children independently (for example with an explicit width/height)
+/// so the measured extent does not simply echo the animated container. The
+/// width or height axis can be excluded with [`Self::animate_width`] /
 /// [`Self::animate_height`].
 pub struct AnimatedSize {
     duration_secs: f32,

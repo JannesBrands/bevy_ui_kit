@@ -77,11 +77,12 @@ impl TabLayout {
 /// The effective size follows the variant default when `size` is unset
 /// (primary → label, secondary → tab; Flutter's
 /// `_TabsPrimaryDefaultsM3`/`_TabsSecondaryDefaultsM3` defaults,
-/// `material/tabs.dart:2798` and `:2877`). Label size trims to the
-/// measured label width; only an unmeasured label (`label_width == 0`)
-/// falls back to the tab geometry — the centred 24 dp primary bar or
-/// the tab-minus-32 secondary line. Tab size always uses that fallback
-/// geometry.
+/// `material/tabs.dart:2798` and `:2877`).
+///
+/// Label size trims to the measured label width; only an unmeasured label
+/// (`label_width == 0`) falls back to the tab geometry — the centred 24 dp
+/// primary bar or the tab-minus-32 secondary line. Tab size always uses that
+/// fallback geometry.
 pub(super) const fn indicator_width_dp(
     rect: &TabLayoutRect,
     variant: Md3TabsVariant,
@@ -116,11 +117,13 @@ pub(super) const fn indicator_width_dp(
 ///
 /// Left edges come from measured `UiGlobalTransform` offsets relative to the
 /// strip when every tab reports one and the offsets are monotonic in index
-/// order; otherwise they are summed widths in index order. Unmeasured tabs
-/// share one unified fallback between the slide and the scroll: the declared
-/// content width is distributed over them when the host declares one, and
-/// the 90 dp Material minimum otherwise (headless hosts). RTL mirrors the
-/// rectangles inside the content width.
+/// order; otherwise they are summed widths in index order.
+///
+/// Unmeasured tabs share one unified fallback between the slide and the
+/// scroll: the declared content width is distributed over them when the host
+/// declares one, and the 90 dp Material minimum otherwise (headless hosts).
+///
+/// RTL mirrors the rectangles inside the content width.
 pub(super) fn build_tab_layout(
     strip: Entity,
     children: &Query<&Children>,
@@ -397,9 +400,11 @@ pub(super) const fn tab_label_token(
 /// The tab advance system caches the built layout per strip and rebuilds
 /// only when this fingerprint moves: tab identities/indices, measured tab
 /// sizes, global translations, the strip's own global offset, the declared
-/// content hint, and the direction flag. Hashing the inputs directly (no
-/// allocation) keeps steady-state frames cache-only while any real layout
-/// change — resize, reorder, direction flip — still rebuilds.
+/// content hint, and the direction flag.
+///
+/// Hashing the inputs directly (no allocation) keeps steady-state frames
+/// cache-only while any real layout change — resize, reorder, direction
+/// flip — still rebuilds.
 pub(super) fn tab_layout_fingerprint(
     strip: Entity,
     children: &Query<&Children>,
@@ -409,6 +414,7 @@ pub(super) fn tab_layout_fingerprint(
     rtl: bool,
     content_hint: f32,
 ) -> Option<u64> {
+    /// Mixes one input value into the running hash.
     const fn mix(hash: &mut u64, value: u64) {
         *hash ^= value;
         *hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
@@ -461,13 +467,14 @@ pub(super) fn tab_layout_fingerprint(
 ///
 /// Flutter only has scroll metrics once the strip is laid out
 /// (`TabBarScrollController.applyContentDimensions`), so the caller passes
-/// the explicit [`Md3ScrollViewport`] extents and the strip's measured
-/// width, and the tab geometry comes from the same unified
-/// [`build_tab_layout`] the indicator slide uses (measured
-/// offsets/widths with the shared unmeasured fallback, mirrored for
-/// RTL) — keeping the value deterministic for hosts (and tests) that
-/// drive the viewport explicitly. Takes a prebuilt layout so
-/// cached-layout callers skip the rebuild.
+/// the explicit `Md3ScrollViewport` extents and the strip's measured width,
+/// and the tab geometry comes from the same unified [`build_tab_layout`] the
+/// indicator slide uses (measured offsets/widths with the shared unmeasured
+/// fallback, mirrored for RTL).
+///
+/// This keeps the value deterministic for hosts (and tests) that drive the
+/// viewport explicitly. It takes a prebuilt layout so cached-layout callers
+/// skip the rebuild.
 pub(super) fn centered_tab_offset_for_layout(
     layout: &TabLayout,
     selected: usize,

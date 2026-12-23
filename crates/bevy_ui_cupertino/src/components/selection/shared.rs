@@ -1,3 +1,5 @@
+//! Components and helpers shared by the Cupertino selection controls.
+
 use crate::foundation::UiMotionConfig;
 use crate::foundation::UiOpacity;
 use crate::foundation::motion::{EasingCurve, TimedCurve};

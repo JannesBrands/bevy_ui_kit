@@ -57,7 +57,9 @@ impl Breakpoint {
     ///
     /// Corrupt widths (`NaN`, `-∞`) classify as [`Self::Compact`]: an
     /// unmeasured or corrupt viewport must degrade to the single-pane
-    /// phone layout. `+∞` is a real constraint state (unbounded
+    /// phone layout.
+    ///
+    /// `+∞` is a real constraint state (unbounded
     /// `maxWidth` in scrolling panes), not corruption: it passes every
     /// threshold and classifies as [`Self::ExtraLarge`], mirroring
     /// Flutter's comparisons (`∞ >= 840` selects the lateral pane in
@@ -97,7 +99,9 @@ impl Breakpoint {
     /// windows show one pane, medium and expanded windows show two (the
     /// list-detail and supporting-pane canonical layouts dock their second
     /// pane from medium upwards), and large and extra-large windows show
-    /// three. The canonical scaffolds in `adaptive::canonical` derive their
+    /// three.
+    ///
+    /// The canonical scaffolds in `adaptive::canonical` derive their
     /// pane/column counts from here instead of restating per-class tables.
     #[must_use]
     pub const fn recommended_panes(self) -> usize {
@@ -205,11 +209,13 @@ impl ViewportOrientation {
 /// resource is the single source of truth for platform-obstructed
 /// regions, and [`Md3ViewportContext`] mirrors that one type instead
 /// of maintaining a duplicate struct with its own sanitisation and
-/// `From` conversions. Constructors (`new`, `uniform`/`all`,
-/// `sanitized`) and edge sums (`horizontal`/`vertical`, `is_zero`)
-/// are the foundation type's. Directional resolution deliberately
-/// does *not* live here — these are physical insets; use
-/// [`Md3EdgeInsets::resolve`] on consumer padding instead.
+/// `From` conversions.
+///
+/// Constructors (`new`, `uniform`/`all`, `sanitized`) and edge sums
+/// (`horizontal`/`vertical`, `is_zero`) are the foundation type's.
+/// Directional resolution deliberately does *not* live here — these are
+/// physical insets; use [`Md3EdgeInsets::resolve`] on consumer padding
+/// instead.
 pub type SafeAreaInsets = bevy_ui_foundation::SafeAreaInsets;
 
 impl From<Md3EdgeInsets> for SafeAreaInsets {
@@ -228,26 +234,29 @@ impl From<SafeAreaInsets> for Md3EdgeInsets {
 ///
 /// The resource is updated by the core plugin's viewport sync system
 /// whenever the primary window's logical size changes; widgets and adaptive
-/// scaffolds read it instead of tracking window entities. A
-/// pane/split-screen ancestor can host its own context for its subtree
+/// scaffolds read it instead of tracking window entities.
+///
+/// A pane/split-screen ancestor can host its own context for its subtree
 /// via [`Md3ViewportContextComponent`] (see
 /// [`nearest_viewport_context`]); the resource stays the fallback.
-/// Hosts may still
-/// override the resource directly (for example to drive adaptive layouts
-/// from a split-screen pane): the sync system only writes when the window
-/// size actually changed, and host systems ordered after it in `Update`
-/// see the final value. The foundation `MediaQueryData` resource is the
-/// cross-crate viewport truth (WP-6): `sync_md3_media_query_projection_system`
-/// projects size, pixel ratio, display features, and the inset groups
-/// bidirectionally onto this context (its `safe_area` mirror stays
-/// owned by the viewport sync above) and feeds the media query's
-/// platform brightness from `Md3Theme::system_is_dark`. Navigation and
-/// sheet surfaces consume
-/// [`Self::safe_area`] through
-/// [`Md3SafeAreaPolicy`](super::safe_area_sync::Md3SafeAreaPolicy),
-/// whose sync runs directly after the viewport sync, so a host
-/// override written in a system ordered after the core chain takes
-/// effect on the following frame.
+///
+/// Hosts may still override the resource directly (for example to drive
+/// adaptive layouts from a split-screen pane): the sync system only writes
+/// when the window size actually changed, and host systems ordered after it
+/// in `Update` see the final value.
+///
+/// The foundation `MediaQueryData` resource is the cross-crate viewport
+/// truth (WP-6): `sync_md3_media_query_projection_system` projects size,
+/// pixel ratio, display features, and the inset groups bidirectionally onto
+/// this context (its `safe_area` mirror stays owned by the viewport sync
+/// above) and feeds the media query's platform brightness from
+/// `Md3Theme::system_is_dark`.
+///
+/// Navigation and sheet surfaces consume [`Self::safe_area`] through
+/// [`Md3SafeAreaPolicy`](super::safe_area_sync::Md3SafeAreaPolicy), whose
+/// sync runs directly after the viewport sync, so a host override written in
+/// a system ordered after the core chain takes effect on the following
+/// frame.
 #[derive(Resource, Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[non_exhaustive]
@@ -265,23 +274,26 @@ pub struct Md3ViewportContext {
     /// [`Self::scale_factor()`] is a computed getter over this field,
     /// so a direct field write can never desynchronise a second copy
     /// (the old duplicate public `scale_factor` field was a silent
-    /// no-op trap: syncs read only this field). Deserialises to `1.0`
-    /// for payloads written before the field existed; legacy payloads
-    /// that still carry the derived `width_breakpoint` /
-    /// `height_breakpoint` / `orientation` / `scale_factor` entries
-    /// have them ignored on load — the classes and orientation are
-    /// recomputed from `width_dp`/`height_dp` and the pixel ratio
-    /// from this field.
+    /// no-op trap: syncs read only this field).
+    ///
+    /// Deserialises to `1.0` for payloads written before the field
+    /// existed; legacy payloads that still carry the derived
+    /// `width_breakpoint` / `height_breakpoint` / `orientation` /
+    /// `scale_factor` entries have them ignored on load — the classes
+    /// and orientation are recomputed from `width_dp`/`height_dp` and
+    /// the pixel ratio from this field.
     #[cfg_attr(feature = "serde", serde(default = "default_scale_factor"))]
     pub device_pixel_ratio: f32,
     /// Derived usable padding (Flutter's `MediaQuery.padding`):
     /// `max(0, view_padding - view_insets)` per edge once a basis is
-    /// driven, mirroring the foundation [`bevy_ui_foundation::SafeAreaInsets`]
-    /// resource. This field is an *output* of the viewport sync, not a
-    /// basis: the full platform padding lives in [`Self::view_padding`]
-    /// (mirrored to the foundation `ViewPaddingInsets` resource), so a
-    /// direct write here is only honoured as a legacy basis while no
-    /// basis was established yet or no view insets are driven (see
+    /// driven, mirroring the foundation
+    /// [`bevy_ui_foundation::SafeAreaInsets`] resource.
+    ///
+    /// This field is an *output* of the viewport sync, not a basis: the
+    /// full platform padding lives in [`Self::view_padding`] (mirrored
+    /// to the foundation `ViewPaddingInsets` resource), so a direct
+    /// write here is only honoured as a legacy basis while no basis was
+    /// established yet or no view insets are driven (see
     /// `sync_md3_viewport_context_system`).
     pub safe_area: SafeAreaInsets,
     /// Insets occupied by transient system UI such as the software
@@ -303,12 +315,15 @@ pub struct Md3ViewportContext {
     /// desktop). This field is the derivation basis: [`Self::padding`]
     /// subtracts [`Self::view_insets`] from it per edge, falling back
     /// per edge to [`Self::safe_area`] on every edge this field leaves
-    /// at zero, which keeps the legacy foundation-as-source hosts
-    /// working (a host that drives only `view_insets` — the keyboard —
-    /// shrinks the legacy basis instead of padding against an all-zero
-    /// basis, and a partially driven basis keeps the undriven edges'
-    /// safe-area insets instead of losing the notch). Deserialises to
-    /// zero for older payloads.
+    /// at zero.
+    ///
+    /// That keeps the legacy foundation-as-source hosts working: a host
+    /// that drives only `view_insets` — the keyboard — shrinks the legacy
+    /// basis instead of padding against an all-zero basis, and a partially
+    /// driven basis keeps the undriven edges' safe-area insets instead of
+    /// losing the notch.
+    ///
+    /// Deserialises to zero for older payloads.
     #[cfg_attr(feature = "serde", serde(default))]
     pub view_padding: SafeAreaInsets,
     /// Insets reserved for system gestures (Flutter's
@@ -322,24 +337,27 @@ pub struct Md3ViewportContext {
     pub system_gesture_insets: SafeAreaInsets,
     /// Display features in view coordinates (Flutter's
     /// `MediaQuery.displayFeatures`, `media_query.dart:239,361`; the
-    /// `dart:ui.DisplayFeature` model —
-    /// hinge/fold/cutout bounds plus posture state).
+    /// `dart:ui.DisplayFeature` model — hinge/fold/cutout bounds plus
+    /// posture state).
     ///
     /// Host-fed like [`Self::view_insets`]: Bevy/winit reports no
     /// foldable features on desktop, so the host sets this field
     /// (directly or through [`Self::with_display_features`]) or drives
     /// the foundation `MediaQueryData::display_features` mirror, and
     /// the WP-6 projection keeps both sides coherent (ADAPT-03).
+    ///
     /// Carrying the list drops the former `Copy` impl: contexts are
-    /// now cloned where a copy was previously taken. Window-level
-    /// adaptive resolution classifies the *raw* window size
+    /// now cloned where a copy was previously taken.
+    ///
+    /// Window-level adaptive resolution classifies the *raw* window size
     /// ([`Self::width_breakpoint`], Flutter's `MediaQuery.size`;
-    /// ADAPT-07); the usable sub-screen/safe helpers
+    /// ADAPT-07). The usable sub-screen/safe helpers
     /// ([`Self::usable_width_dp`] /
     /// [`Self::effective_width_breakpoint`]) remain explicit
     /// opt-ins for hosts that resolve against a folded sub-screen,
     /// while pane-local constraints/measured boxes already carry the
     /// sub-screen extent.
+    ///
     /// Deserialises to empty for payloads written before the field
     /// existed.
     #[cfg_attr(feature = "serde", serde(default))]
@@ -362,6 +380,7 @@ impl Default for Md3ViewportContext {
 /// next to the resource singleton is removed by the resource hook, so
 /// per-entity contexts must be a distinct type (the foundation's
 /// `MediaQueryDataComponent` is the same pattern).
+///
 /// [`nearest_viewport_context`] unwraps this component, so consumers
 /// read plain [`Md3ViewportContext`] values either way.
 #[derive(Component, Debug, Clone, PartialEq)]
@@ -389,13 +408,15 @@ impl Md3ViewportContextComponent {
 /// measured `ComputedNode` box for *classification* (width/height
 /// classes), deliberately with zero insets: the measured box is
 /// already deflated by ancestor padding, so window insets must not
-/// be subtracted a second time. That makes the component a pane-size
-/// host, but not an inset host — in Flutter a `LayoutBuilder` pane
-/// leaves `MediaQuery.padding` untouched for its subtree
-/// (`media_query.dart:1902-1903`), so inset consumers such as the
-/// safe-area fold must skip a marked context and keep walking to the
-/// next host (window media query / viewport resource). Manually
-/// inserted pane contexts carry no marker and keep hosting their
+/// be subtracted a second time.
+///
+/// That makes the component a pane-size host, but not an inset host — in
+/// Flutter a `LayoutBuilder` pane leaves `MediaQuery.padding` untouched
+/// for its subtree (`media_query.dart:1902-1903`), so inset consumers such
+/// as the safe-area fold must skip a marked context and keep walking to
+/// the next host (window media query / viewport resource).
+///
+/// Manually inserted pane contexts carry no marker and keep hosting their
 /// insets for the subtree.
 ///
 /// The marker snapshots the derived context it last wrote, so the
@@ -561,12 +582,13 @@ impl Md3ViewportContext {
     /// Flutter's full `MediaQuery.size`; ADAPT-07) and pane-local
     /// resolution reads the pane's incoming constraints — which are
     /// already deflated by ancestor padding/sub-screen layout, with
-    /// no second inset subtraction. This helper stays available for
-    /// hosts that explicitly resolve against the origin sub-screen:
-    /// a `1600 dp` unfolded window with a `790..810` hinge reports
-    /// `790 dp` (minus insets), i.e. medium instead of extra-large,
-    /// and with no display features the usable width is exactly
-    /// [`Self::safe_width_dp`].
+    /// no second inset subtraction.
+    ///
+    /// This helper stays available for hosts that explicitly resolve
+    /// against the origin sub-screen: a `1600 dp` unfolded window with
+    /// a `790..810` hinge reports `790 dp` (minus insets), i.e. medium
+    /// instead of extra-large, and with no display features the usable
+    /// width is exactly [`Self::safe_width_dp`].
     #[must_use]
     pub const fn effective_width_breakpoint(&self) -> Breakpoint {
         Breakpoint::from_width(self.usable_width_dp())
@@ -678,8 +700,10 @@ impl Md3ViewportContext {
     /// the legacy safe-area basis instead of deriving against an
     /// all-zero `view_padding`, and closing the keyboard restores the
     /// full padding because the basis is never rewritten with the shrunk
-    /// value. While neither field is driven the derivation degenerates
-    /// to the mirrored [`Self::safe_area`] unchanged, so legacy
+    /// value.
+    ///
+    /// While neither field is driven the derivation degenerates to the
+    /// mirrored [`Self::safe_area`] unchanged, so legacy
     /// foundation-as-source hosts keep working.
     #[must_use]
     pub const fn padding(&self) -> SafeAreaInsets {
@@ -690,7 +714,9 @@ impl Md3ViewportContext {
     /// `MediaQuery.viewPadding`, `media_query.dart:331-333,575-585`):
     /// [`Self::view_padding`] per edge once that edge is driven
     /// (nonzero), otherwise [`Self::safe_area`] for that edge as the
-    /// legacy basis. This is the value [`Self::padding`] subtracts
+    /// legacy basis.
+    ///
+    /// This is the value [`Self::padding`] subtracts
     /// [`Self::view_insets`] from; scaffold geometry reads it directly
     /// for the `minViewPadding` half of Flutter's inset split
     /// (`material/scaffold.dart:3223-3225`).
@@ -698,10 +724,12 @@ impl Md3ViewportContext {
     /// The fallback is per edge, not all-or-nothing: a host that drives
     /// only some edges of `view_padding` (say the top notch) keeps the
     /// remaining edges' safe-area insets instead of deriving them
-    /// against zero and losing them. Fully synced contexts are
-    /// unaffected: there `safe_area` is the derived
-    /// `max(0, view_padding - view_insets)`, so an undriven edge's
-    /// fallback contributes `0` exactly like the driven basis would.
+    /// against zero and losing them.
+    ///
+    /// Fully synced contexts are unaffected: there `safe_area` is the
+    /// derived `max(0, view_padding - view_insets)`, so an undriven
+    /// edge's fallback contributes `0` exactly like the driven basis
+    /// would.
     #[must_use]
     pub const fn view_padding_basis(&self) -> SafeAreaInsets {
         SafeAreaInsets::new(
@@ -767,12 +795,13 @@ impl Md3ViewportContext {
     /// `790..810` therefore reports `790 dp` (minus insets), not the
     /// `1600 dp` window width (ADAPT-03); a horizontal hinge leaves
     /// the width untouched. With no obstructing features the result
-    /// is exactly [`Self::safe_width_dp`]. The origin sub-screen is
-    /// computed allocation-free in `top_left_sub_screen`, which is
-    /// the foundation `closest_sub_screen` at the origin anchor for
-    /// every in-view feature set (asserted against the foundation
-    /// arithmetic in the tests); hosts anchored elsewhere use
-    /// [`Self::closest_sub_screen`].
+    /// is exactly [`Self::safe_width_dp`].
+    ///
+    /// The origin sub-screen is computed allocation-free in
+    /// `top_left_sub_screen`, which is the foundation `closest_sub_screen`
+    /// at the origin anchor for every in-view feature set (asserted against
+    /// the foundation arithmetic in the tests); hosts anchored elsewhere
+    /// use [`Self::closest_sub_screen`].
     #[must_use]
     pub const fn usable_width_dp(&self) -> f32 {
         let sub_screen = top_left_sub_screen(
@@ -832,9 +861,11 @@ impl Md3ViewportContext {
 /// covering the current piece's full height splits it left/right
 /// and the left piece wins when one exists (otherwise the right
 /// piece, e.g. a hinge touching the left edge); a feature covering
-/// the full width splits it top/bottom likewise. Non-splitting
-/// features leave the piece untouched, exactly like Flutter's
+/// the full width splits it top/bottom likewise.
+///
+/// Non-splitting features leave the piece untouched, exactly like Flutter's
 /// `subScreensInBounds` (`display_feature_sub_screen.dart:198-243`).
+///
 /// A feature covering the whole piece (degenerate) leaves it
 /// unchanged instead of vanishing, mirroring the foundation
 /// closest-screen fallback to the full bounds. Split edges are
@@ -893,9 +924,10 @@ pub const MAX_VIEWPORT_CONTEXT_DEPTH: usize = 64;
 /// for at most [`MAX_VIEWPORT_CONTEXT_DEPTH`] links, mirroring
 /// `nearest_theme_context`; `None` means no ancestor (including the
 /// entity) carries a [`Md3ViewportContextComponent`], so callers fall
-/// back to the [`Md3ViewportContext`] resource. This is the
-/// pane/split-screen path: a pane ancestor hosting its own context
-/// shadows the window-wide one.
+/// back to the [`Md3ViewportContext`] resource.
+///
+/// This is the pane/split-screen path: a pane ancestor hosting its own
+/// context shadows the window-wide one.
 #[must_use]
 pub fn nearest_viewport_context(
     entity: Entity,

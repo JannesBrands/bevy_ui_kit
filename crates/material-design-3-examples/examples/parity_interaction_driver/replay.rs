@@ -45,6 +45,8 @@ use crate::target_entity::resolve_target;
 // Replay state
 // -----------------------------------------------------------------------
 
+/// A resolved interaction target: the matched entity, the pointer-space
+/// centre of its hit rect and the size of that rect.
 #[derive(Debug, Clone)]
 pub(crate) struct TargetHit {
     pub(crate) entity: Entity,
@@ -52,6 +54,11 @@ pub(crate) struct TargetHit {
     pub(crate) size: Vec2,
 }
 
+/// Step of the replay state machine.
+///
+/// `Idle` starts the next queued scenario; then the driver settles the reset layout (`Layout`),
+/// optionally applies the scenario's `scroll_y` (`Scroll`) and reveals its target (`Reveal`),
+/// replays the phase micro-ops (`Ops`) and finishes the scenario (`Finish`). `Done` ends the run.
 #[derive(Debug)]
 pub(crate) enum Stage {
     Idle,
@@ -77,6 +84,7 @@ pub(crate) enum Stage {
     Done,
 }
 
+/// A single low-level input action produced from a scenario phase.
 #[derive(Debug)]
 pub(crate) enum MicroOp {
     Move(Vec2),
@@ -98,14 +106,15 @@ pub(crate) enum MicroOp {
         label: String,
     },
 }
-/// Synthetic frame rate for frame-counted waits: micro-op waits (including
-/// timed phases' `duration_ms`-derived waits) are converted to a whole
-/// number of frames at this rate instead of decrementing a wall-clock
-/// `Time` delta, so a phase's frame count does not drift with the host's
-/// actual fps. Residual nondeterminism: the stage settle waits
-/// (`Layout`/`Scroll`/`Reveal`) and the widgets' own animation clocks still
-/// run on real time, so a mid-animation capture can still land a frame or
-/// two off when the render rate differs from 60 Hz.
+/// Synthetic frame rate for frame-counted waits.
+///
+/// Micro-op waits (including timed phases' `duration_ms`-derived waits) are converted to a whole
+/// number of frames at this rate instead of decrementing a wall-clock `Time` delta, so a phase's
+/// frame count does not drift with the host's actual fps.
+///
+/// Residual nondeterminism: the stage settle waits (`Layout`/`Scroll`/`Reveal`) and the widgets'
+/// own animation clocks still run on real time, so a mid-animation capture can still land a frame
+/// or two off when the render rate differs from 60 Hz.
 pub(crate) const WAIT_HZ: f32 = 60.0;
 
 /// Converts a wait in seconds to whole synthetic frames at [`WAIT_HZ`].
@@ -190,14 +199,15 @@ fn reveal_offset_y(
     hit_top + current_offset_y - viewport_top
 }
 
-/// Clamps a desired page-scroll offset to the measured legal range,
-/// mirroring the Flutter driver's jumps: `_applyScrollY` and
-/// `_revealInPage` clamp to `[minScrollExtent, maxScrollExtent]`
-/// before `jumpTo`, and `Scrollable.ensureVisible` clamps its target
-/// the same way. Foundation `ScrollViewState::jump_to` is unclamped
-/// (WP-6: out-of-range jumps settle through the spring path), so the
-/// driver applies the clamp itself instead of relying on the settle;
-/// an unmeasured extent keeps the raw request for the next poll.
+/// Clamps a desired page-scroll offset to the measured legal range, mirroring the Flutter driver's
+/// jumps.
+///
+/// `_applyScrollY` and `_revealInPage` clamp to `[minScrollExtent, maxScrollExtent]` before
+/// `jumpTo`, and `Scrollable.ensureVisible` clamps its target the same way.
+///
+/// Foundation `ScrollViewState::jump_to` is unclamped (WP-6: out-of-range jumps settle through the
+/// spring path), so the driver applies the clamp itself instead of relying on the settle; an
+/// unmeasured extent keeps the raw request for the next poll.
 const fn clamped_page_offset(desired: f32, max_offset: f32, measured: bool) -> f32 {
     if measured {
         desired.clamp(0.0, max_offset.max(0.0))
@@ -206,6 +216,8 @@ const fn clamped_page_offset(desired: f32, max_offset: f32, measured: bool) -> f
     }
 }
 
+/// Driver state for the running scenario: the scenario queue, the current
+/// stage, the queued micro-ops and the records collected for the output log.
 #[derive(Resource, Debug)]
 pub(crate) struct ReplayState {
     pub(crate) options: DriverOptions,
@@ -251,6 +263,8 @@ pub(crate) struct ReplayState {
     pub(crate) pending_snapshot: Option<PhaseSnapshotRequest>,
 }
 
+/// Callback events recorded for the current scenario, mirrored into
+/// `bevy_callbacks.json` and `bevy_callbacks.log`.
 #[derive(Resource, Debug, Default)]
 pub(crate) struct CallbackLog {
     pub(crate) events: Vec<Value>,
@@ -259,6 +273,7 @@ pub(crate) struct CallbackLog {
 }
 
 impl ReplayState {
+    /// Creates the driver state for the given options and loaded scenarios.
     pub(crate) fn new(options: DriverOptions, scenarios: Vec<ScenarioPlan>) -> Self {
         Self {
             options,
@@ -288,18 +303,17 @@ impl ReplayState {
         }
     }
 
+    /// The scenario currently being replayed, if any.
     pub(crate) fn current(&self) -> Option<&ScenarioPlan> {
         self.scenarios.get(self.index)
     }
 
-    /// Moves from setup into the reveal (if the scenario asks for one) or
-    /// straight to the interaction phases.
     /// Applies the reduced-motion preference staged by `start_next`.
-    /// Both resources are written together: components read
-    /// `Md3Theme::reduced_motion` while `bevy_ui_foundation` springs and
-    /// scrollbar fades read `UiMotionConfig` (the core sync system would
-    /// mirror either side, but writing both keeps the driver explicit
-    /// and immune to same-frame sync ordering).
+    ///
+    /// Both resources are written together: components read `Md3Theme::reduced_motion` while
+    /// `bevy_ui_foundation` springs and scrollbar fades read `UiMotionConfig`. The core sync system
+    /// would mirror either side, but writing both keeps the driver explicit and immune to
+    /// same-frame sync ordering.
     pub(crate) fn apply_pending_reduced_motion(
         &mut self,
         theme: &mut Md3Theme,
@@ -315,6 +329,8 @@ impl ReplayState {
         println!("[parity-driver] reduced_motion={reduced_motion}");
     }
 
+    /// Moves from setup into the reveal (if the scenario asks for one) or
+    /// straight to the interaction phases.
     pub(crate) fn enter_interaction_stage(&mut self) {
         let reveal = self.current().and_then(|scenario| scenario.reveal.clone());
         if let Some(target) = reveal {
@@ -328,6 +344,9 @@ impl ReplayState {
         }
     }
 
+    /// Starts the next queued scenario: clears its output directory, resets the
+    /// collected state and stages the scenario's motion, family and
+    /// preview-width overrides for the gallery reset.
     pub(crate) fn start_next(&mut self, log: &mut CallbackLog) {
         if self.index >= self.scenarios.len() {
             self.finish_all();
@@ -393,6 +412,7 @@ impl ReplayState {
         );
     }
 
+    /// Ends the run: writes the driver summary and moves the stage to `Done`.
     pub(crate) fn finish_all(&mut self) {
         self.active = false;
         self.stage = Stage::Done;
@@ -417,6 +437,8 @@ impl ReplayState {
         }
     }
 
+    /// Writes the callback log, the phase records and the snapshot for the
+    /// finished scenario, then starts the next one.
     pub(crate) fn finish_scenario(
         &mut self,
         log: &mut CallbackLog,
@@ -535,6 +557,8 @@ pub(crate) struct ReplayWorld<'w, 's> {
     >,
 }
 
+/// Replay system: advances the current stage, emits synthetic window and input
+/// events for the queued micro-ops and collects the phase output.
 pub(crate) fn drive_replay(
     mut state: ResMut<ReplayState>,
     mut log: ResMut<CallbackLog>,

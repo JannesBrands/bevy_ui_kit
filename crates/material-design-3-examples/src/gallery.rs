@@ -553,11 +553,13 @@ pub struct DemoImages {
 /// reduced motion does not discard scroll positions or animations.
 ///
 /// Staleness checklist: `Md3Theme::color_scheme()` is generated from exactly
-/// `seed_color`, `contrast`, `variant`, and the resolved dark flag — the four
-/// theme fields mirrored here (plus `family`). If a future theme field starts
-/// affecting the generated scheme, it must be added here or the preview will
-/// keep stale colours; the `scheme_key_tracks_color_relevant_theme_fields`
-/// test pins the current field set in both directions.
+/// `seed_color`, `contrast`, `variant`, and the resolved dark flag (the four
+/// theme fields mirrored here, plus `family`).
+///
+/// If a future theme field starts affecting the generated scheme, it must be
+/// added here or the preview will keep stale colours; the
+/// `scheme_key_tracks_color_relevant_theme_fields` test pins the current field
+/// set in both directions.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SchemeKey {
     /// Seed colour of the dynamic scheme.
@@ -606,40 +608,51 @@ pub fn assets_dir() -> PathBuf {
     workspace_root().join("assets")
 }
 
-/// Material scrollbar geometry adopted explicitly at the gallery's
-/// themed `ScrollView` sites (found-scroll-sliver WP-9/S-19 follow-up;
-/// `material/scrollbar.dart:12-15`): `8 dp` resting thickness,
-/// `12 dp` hover-with-track thickness, `48 dp` minimum thumb length,
-/// stadium corners (radius = thickness / 2). The foundation
-/// `ScrollView` default is the Flutter `RawScrollbar` primitive
-/// (`6 dp` / `18 dp` / square), so Material-looking bars pass these
-/// values explicitly.
+/// Material scrollbar geometry adopted explicitly at the gallery's themed
+/// `ScrollView` sites (found-scroll-sliver WP-9/S-19 follow-up;
+/// `material/scrollbar.dart:12-15`).
+///
+/// - `8 dp` resting thickness.
+/// - `12 dp` hover-with-track thickness.
+/// - `48 dp` minimum thumb length.
+/// - Stadium corners (radius = thickness / 2).
+///
+/// The foundation `ScrollView` default is the Flutter `RawScrollbar` primitive
+/// (`6 dp` / `18 dp` / square), so Material-looking bars pass these values
+/// explicitly.
 const MD3_SCROLLBAR_THICKNESS_DP: f32 = 8.0;
 const MD3_SCROLLBAR_HOVER_THICKNESS_DP: f32 = 12.0;
 const MD3_SCROLLBAR_MIN_THUMB_DP: f32 = 48.0;
 const MD3_SCROLLBAR_CORNER_RADIUS_DP: f32 = MD3_SCROLLBAR_THICKNESS_DP / 2.0;
 
-/// Material scrollbar colours derived from `on_surface` (`material_ui/
-/// scrollbar.dart` thumb/track/hover/drag alphas: light 0.1/0.03/0.5/0.6,
-/// dark 0.3/0.05/0.65/0.75).
+/// Resting thumb colour, derived from `on_surface`.
+///
+/// Material scrollbar colours use `on_surface` with per-state alphas
+/// (`material_ui/scrollbar.dart` thumb/track/hover/drag): light
+/// 0.1/0.03/0.5/0.6, dark 0.3/0.05/0.65/0.75.
 fn md3_scrollbar_thumb_color(scheme: &Md3ColorScheme) -> Color {
     scheme
         .on_surface
         .with_alpha(if scheme.is_dark { 0.3 } else { 0.1 })
 }
 
+/// Track colour behind the thumb: `on_surface` at alpha 0.03 (light) or 0.05
+/// (dark).
 fn md3_scrollbar_track_color(scheme: &Md3ColorScheme) -> Color {
     scheme
         .on_surface
         .with_alpha(if scheme.is_dark { 0.05 } else { 0.03 })
 }
 
+/// Thumb colour while the pointer hovers the bar: alpha 0.5 (light) or 0.65
+/// (dark).
 fn md3_scrollbar_hover_color(scheme: &Md3ColorScheme) -> Color {
     scheme
         .on_surface
         .with_alpha(if scheme.is_dark { 0.65 } else { 0.5 })
 }
 
+/// Thumb colour while dragging: alpha 0.6 (light) or 0.75 (dark).
 fn md3_scrollbar_drag_color(scheme: &Md3ColorScheme) -> Color {
     scheme
         .on_surface
@@ -761,6 +774,13 @@ pub fn run() -> AppExit {
 #[derive(Component, Debug, Clone, Copy)]
 pub(crate) struct GalleryTextWeight(u16);
 
+/// Applies the gallery-only text metrics to ad-hoc gallery text.
+///
+/// Sets explicit `GalleryTextWeight`s, fills unset letter spacing with
+/// Flutter's ambient `bodyMedium` tracking, and gives top-band text the
+/// matching 20/14 line-height ratio. Token-bound text, widgets that pin their
+/// own spacing, and Cupertino modal subtrees are skipped when filling these
+/// ambient values.
 pub(crate) fn apply_gallery_text_metrics(
     theme: Res<Md3Theme>,
     mut commands: Commands,

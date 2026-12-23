@@ -82,8 +82,9 @@ pub fn sync_form_field_validation_announcements_system(
 /// root) announces on that entity; a resource-only group (no `Node`)
 /// announces on the entity carrying the matching first invalid
 /// [`FormFieldState::id`], falling back to the group entity itself
-/// when no matching field entity exists. Registered in `Update` by
-/// `register_interaction_primitives`.
+/// when no matching field entity exists.
+///
+/// Registered in `Update` by `register_interaction_primitives`.
 #[allow(
     clippy::too_many_arguments,
     reason = "ECS system signature: the optional media/platform/pending resources preserve the standalone host contract"

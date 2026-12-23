@@ -22,7 +22,7 @@ pub(super) enum CupertinoTextFieldSpanKind {
     Preedit,
 }
 
-/// Marks a [`TextSpan`] child of the value [`Text`] owned by the visual
+/// Marks a [`TextSpan`] child of the value `Text` owned by the visual
 /// sync's span splitting (reused positionally, spawned/despawned at the
 /// tail as segments come and go; foreign spans are left alone).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,21 +46,13 @@ fn preedit_display(state: &CupertinoTextFieldState) -> String {
     }
 }
 
-/// Splits the value display into the main [`Text`] string plus span
-/// children: the segment before the selection (or the whole display when
-/// nothing is selected and nothing is composing, byte-identical to the
-/// former single-span form), then selection/remainder spans over
-/// `display_text` (secure fields split bullets).
-///
-/// Found-text WP-3/T05: the preedit span sits at the caret segment
-/// boundary — before the remainder (and after an active selection
-/// span) — instead of always trailing the whole value.
-/// Full shaped display string of `state`: the main [`Text`] plus its
+/// Full shaped display string of `state`: the main `Text` plus its
 /// managed span children concatenated in hierarchy order, matching the
 /// buffer Bevy/Parley lays out for the value entity (including the IME
-/// preedit splice and secure bullets). Used to map shaped
-/// [`bevy::text::ComputedTextBlock`] lines back to grapheme indices
-/// (found-text-input WP-29-1/TXT-28).
+/// preedit splice and secure bullets).
+///
+/// Used to map shaped [`bevy::text::ComputedTextBlock`] lines back to
+/// grapheme indices (found-text-input WP-29-1/TXT-28).
 pub(super) fn shaped_display_text(state: &CupertinoTextFieldState) -> String {
     let (main, spans) = value_text_segments(state);
     let mut full = main;
@@ -70,6 +62,15 @@ pub(super) fn shaped_display_text(state: &CupertinoTextFieldState) -> String {
     full
 }
 
+/// Splits the value display into the main `Text` string plus span
+/// children: the segment before the selection (or the whole display when
+/// nothing is selected and nothing is composing, byte-identical to the
+/// former single-span form), then selection/remainder spans over
+/// `display_text` (secure fields split bullets).
+///
+/// Found-text WP-3/T05: the preedit span sits at the caret segment
+/// boundary — before the remainder (and after an active selection
+/// span) — instead of always trailing the whole value.
 pub(super) fn value_text_segments(
     state: &CupertinoTextFieldState,
 ) -> (String, Vec<(String, CupertinoTextFieldSpanKind)>) {

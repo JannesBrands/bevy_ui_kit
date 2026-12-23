@@ -2,11 +2,13 @@
 //!
 //! The strings here are the small set of built-in Material captions the
 //! crate paints itself (clear actions, picker dialog actions, selection
-//! toolbar actions, and validation messages). They are resolved from the
-//! language subtag of the theme [`Locale`](bevy_ui_foundation::date::Locale):
-//! English, German, and Arabic tables are kept in sync here; every other
-//! language falls back to English. Hosts that need more languages or custom
-//! wording pass explicit labels through their builders.
+//! toolbar actions, and validation messages).
+//!
+//! They are resolved from the language subtag of the theme
+//! [`Locale`](bevy_ui_foundation::date::Locale): English, German, and
+//! Arabic tables are kept in sync here; every other language falls back
+//! to English. Hosts that need more languages or custom wording pass
+//! explicit labels through their builders.
 
 #![allow(
     clippy::redundant_pub_crate,
@@ -138,6 +140,8 @@ pub(crate) fn md3_builtin_label(locale: &Locale, label: Md3BuiltInLabel) -> &'st
     }
 }
 
+/// English caption table, used as the fallback for every language without
+/// its own table.
 const fn english(label: Md3BuiltInLabel) -> &'static str {
     match label {
         Md3BuiltInLabel::Clear => "Clear",
@@ -194,6 +198,7 @@ const fn english(label: Md3BuiltInLabel) -> &'static str {
     }
 }
 
+/// German caption table, selected for the `de` language subtag.
 const fn german(label: Md3BuiltInLabel) -> &'static str {
     match label {
         Md3BuiltInLabel::Clear => "Löschen",
@@ -250,6 +255,7 @@ const fn german(label: Md3BuiltInLabel) -> &'static str {
     }
 }
 
+/// Arabic caption table, selected for the `ar` language subtag.
 const fn arabic(label: Md3BuiltInLabel) -> &'static str {
     match label {
         Md3BuiltInLabel::Clear => "مسح",
@@ -307,14 +313,17 @@ const fn arabic(label: Md3BuiltInLabel) -> &'static str {
 }
 
 /// Formats Flutter's `semanticCounterText` for a remaining budget
-/// (md-inputs WP-5/T32): `MaterialLocalizations`'
+/// (md-inputs WP-5/T32).
+///
+/// This is `MaterialLocalizations`'
 /// `remainingTextFieldCharacterCount` (`material_localizations.dart:555`,
 /// English default `:1325-1331`: “No characters remaining” /
-/// “1 character remaining” / “{n} characters remaining”), with the
-/// German forms from `material_de.arb` (“Noch 1 Zeichen” /
-/// “Noch {n} Zeichen”, NBSP before “Zeichen”) and the Arabic ICU
-/// plural forms from `material_ar.arb` (zero/one/two/few/many/other).
-/// Unknown languages fall back to English, like [`md3_builtin_label`].
+/// “1 character remaining” / “{n} characters remaining”).
+///
+/// The German forms come from `material_de.arb` (“Noch 1 Zeichen” /
+/// “Noch {n} Zeichen”, NBSP before “Zeichen”) and the Arabic ICU plural
+/// forms from `material_ar.arb` (zero/one/two/few/many/other). Unknown
+/// languages fall back to English, like [`md3_builtin_label`].
 ///
 /// The text is the *semantics* label of the counter only; the painted
 /// counter stays Flutter's visual `count/max`

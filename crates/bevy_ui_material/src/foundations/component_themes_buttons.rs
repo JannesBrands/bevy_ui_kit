@@ -1,35 +1,33 @@
 //! Button-family component-theme resources (WP-24-6 / B01+B02).
 //!
 //! Flutter carries one `*ThemeData` per button family in `ThemeData`
-//! (`theme_data.dart:1363-1454`): `ElevatedButtonThemeData`,
-//! `FilledButtonThemeData`, `OutlinedButtonThemeData`,
-//! `TextButtonThemeData`, and `IconButtonThemeData` each wrap a
-//! single [`Md3ButtonStyle`] (Flutter's `ButtonStyle? style` field,
-//! `elevated_button_theme.dart:51` et al.);
+//! (`theme_data.dart:1363-1454`). `ElevatedButtonThemeData`,
+//! `FilledButtonThemeData`, `OutlinedButtonThemeData`, `TextButtonThemeData`
+//! and `IconButtonThemeData` each wrap a single [`Md3ButtonStyle`] (Flutter's
+//! `ButtonStyle? style` field, `elevated_button_theme.dart:51` et al.).
 //! `SegmentedButtonThemeData` adds a `selectedIcon` widget
-//! (`segmented_button_theme.dart:51-61`);
-//! `ToggleButtonsThemeData` carries its own colour/geometry fields
-//! (`toggle_buttons_theme.dart:34-120`).
+//! (`segmented_button_theme.dart:51-61`), and `ToggleButtonsThemeData` carries
+//! its own colour/geometry fields (`toggle_buttons_theme.dart:34-120`).
 //!
-//! Modelling rules (same as WP-24-5): only Bevy-portable fields with
-//! a working builder resolution slot are modelled. Every type is
-//! carried as an [`Md3Theme`](super::theme::Md3Theme) field and by
-//! the matching builder's `theme_data(…)` clone, resolved
+//! Modelling rules (same as WP-24-5): only Bevy-portable fields with a working
+//! builder resolution slot are modelled. Every type is carried as an
+//! [`Md3Theme`](super::theme::Md3Theme) field and by the matching builder's
+//! `theme_data(…)` clone. At spawn it is resolved
 //! `widget > builder theme > Md3Theme field > M3 default` through
-//! [`Md3ButtonStyle::filled_from_opt`] (per-field, and per-slot
-//! inside state properties) at spawn. Inserting the standalone
-//! resource alone stays inert (spawns have no `World` access); it
-//! remains the value type both carriers use. The FAB family stays in
-//! [`super::component_themes`] (`Md3FloatingActionButtonThemeData`,
-//! completed in WP-24-6).
+//! [`Md3ButtonStyle::filled_from_opt`] (per-field, and per-slot inside state
+//! properties).
 //!
-//! Deliberately not modelled here: `ButtonThemeData` (the M2
-//! `MaterialButton` theme — no M3 builder consumes it), and
-//! `MenuButtonThemeData` (its builder is the menu-anchor family in
-//! `md-inputs`/menus, whose panels already carry the popup-menu
-//! theme). `ToggleButtons.renderBorder` (a widget parameter in
-//! Flutter, `toggle_buttons.dart:233`) rides the toggle theme data and
-//! the builder so the frame and cell dividers can be hidden
+//! Inserting the standalone resource alone stays inert (spawns have no
+//! `World` access); it remains the value type both carriers use. The FAB
+//! family stays in [`super::component_themes`]
+//! (`Md3FloatingActionButtonThemeData`, completed in WP-24-6).
+//!
+//! Deliberately not modelled here: `ButtonThemeData` (the M2 `MaterialButton`
+//! theme — no M3 builder consumes it), and `MenuButtonThemeData` (its builder
+//! is the menu-anchor family in `md-inputs`/menus, whose panels already carry
+//! the popup-menu theme). `ToggleButtons.renderBorder` (a widget parameter in
+//! Flutter, `toggle_buttons.dart:233`) rides the toggle theme data and the
+//! builder so the frame and cell dividers can be hidden
 //! (`toggle_buttons.dart:590-662`).
 
 use bevy::color::Color;
@@ -155,9 +153,10 @@ impl Md3IconButtonThemeData {
 ///
 /// The style maps onto the flat `Md3SegmentedStyle` slots at spawn
 /// (background/foreground per selection state, side colour, padding,
-/// icon size, text style — see the segmented spawn), and
-/// `selected_icon` fills the builder's selected-icon slot. Flutter's
-/// `selectedIcon` is an arbitrary widget; the crate's glyph slot is
+/// icon size, text style — see the segmented spawn), and `selected_icon`
+/// fills the builder's selected-icon slot.
+///
+/// Flutter's `selectedIcon` is an arbitrary widget; the crate's glyph slot is
 /// an [`Md3IconId`], so only the glyph form is modelled.
 #[derive(Resource, Debug, Clone, Default, PartialEq)]
 pub struct Md3SegmentedButtonThemeData {
@@ -188,20 +187,24 @@ impl Md3SegmentedButtonThemeData {
 /// `toggle_buttons_theme.dart:34-120`).
 ///
 /// Every field is a plain `Copy` value (Flutter's fields are plain
-/// `Color`/`double`/`TextStyle`/`BoxConstraints`, no state
-/// properties except the fill colour's internal resolver), so the
-/// type stays `Copy` and rides the toggle builder's resolved spec
-/// snapshot. Resolution mirrors Flutter (`toggle_buttons.dart`):
-/// content `disabledColor` > `selectedColor` > `color` >
-/// `onSurface` 38 %/primary/`onSurface` 87 %; fill `fillColor` while
-/// selected (else transparent, `primary` 12 % default); borders
-/// `selectedBorderColor` > `borderColor` > `disabledBorderColor` >
-/// `onSurface` 12 %; overlays `hoverColor`/`focusColor`/`splashColor`
-/// (pressed falls back to `highlightColor` while unselected, exactly
-/// like `_ToggleButtonDefaultOverlay`, `toggle_buttons.dart:958-980`);
-/// `borderWidth`/`borderRadius` geometry; `constraints` smallest
-/// size (only the minimum is portable — the crate's cells have no
-/// maximum slot).
+/// `Color`/`double`/`TextStyle`/`BoxConstraints`, with no state properties
+/// except the fill colour's internal resolver), so the type stays `Copy` and
+/// rides the toggle builder's resolved spec snapshot.
+///
+/// Resolution mirrors Flutter (`toggle_buttons.dart`):
+///
+/// - content: `disabledColor` > `selectedColor` > `color` >
+///   `onSurface` 38 %/primary/`onSurface` 87 %;
+/// - fill: `fillColor` while selected (else transparent, `primary` 12 %
+///   default);
+/// - borders: `selectedBorderColor` > `borderColor` > `disabledBorderColor` >
+///   `onSurface` 12 %;
+/// - overlays: `hoverColor`/`focusColor`/`splashColor` (pressed falls back to
+///   `highlightColor` while unselected, exactly like
+///   `_ToggleButtonDefaultOverlay`, `toggle_buttons.dart:958-980`);
+/// - `borderWidth`/`borderRadius` geometry;
+/// - `constraints` smallest size (only the minimum is portable — the crate's
+///   cells have no maximum slot).
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
 pub struct Md3ToggleButtonsThemeData {
     /// Label type scale (`ToggleButtonsThemeData.textStyle`); only

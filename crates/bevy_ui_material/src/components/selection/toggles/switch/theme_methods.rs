@@ -23,12 +23,12 @@ impl Md3Switch {
         self
     }
 
-    /// Sets the thumb shadow elevation in dp (WP-27-1/MAT-16;
-    /// Flutter's internal `_SwitchConfig.thumbShadow`,
-    /// `switch.dart:2373`): resolved at spawn over the theme slot
-    /// below the widget parameter. `0.0` paints no shadow and is the
-    /// M3 default; non-finite or negative input keeps the current
-    /// value.
+    /// Sets the thumb shadow elevation in dp (WP-27-1/MAT-16).
+    ///
+    /// Mirrors Flutter's internal `_SwitchConfig.thumbShadow`
+    /// (`switch.dart:2373`), resolved at spawn over the theme slot below the
+    /// widget parameter. `0.0` paints no shadow and is the M3 default;
+    /// non-finite or negative input keeps the current value.
     #[must_use]
     pub fn thumb_shadow_elevation_dp(mut self, elevation_dp: f32) -> Self {
         if elevation_dp.is_finite() && elevation_dp >= 0.0 {

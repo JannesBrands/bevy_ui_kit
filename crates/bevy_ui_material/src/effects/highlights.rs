@@ -1,56 +1,79 @@
 //! Stacked `InkWell` highlights: independent hover/focus/pressed fades.
 //!
+//! # Why the highlights stack
+//!
 //! Flutter's `InkResponse` does not paint one state layer at a time. It keeps
 //! a separate [`InkHighlight`](https://api.flutter.dev/flutter/material/InkHighlight-class)
 //! per highlight type (pressed, hover, focus) in the `_highlights` map
-//! (`ink_well.dart:842-850`), each with its own `AnimationController` fading
-//! the *resolved colour's alpha* (pressed `200 ms`, hover/focus the widget's
-//! `hoverDuration`, default `50 ms` — `ink_well.dart:994-1000` ›
-//! `getFadeDurationForType`, `ink_highlight.dart` › `_alphaController`), and
-//! paints every active highlight over the surface, so a hovered+pressed
-//! plain surface stacks to `1 - (1 - hover) * (1 - pressed)` instead of
-//! snapping to a single token. Crossfades are therefore two controllers
-//! running at once — the pressed highlight reversing over its `200 ms`
-//! while the hover highlight is already settled (or fading in over
-//! `50 ms`) — never one blended scalar.
+//! (`ink_well.dart:842-850`).
 //!
-//! [`Md3StackedHighlights`] models exactly that for plain `InkWell`
-//! surfaces (list tiles, expansion-tile headers, interactive cards): three
+//! Each highlight has its own `AnimationController` fading the *resolved
+//! colour's alpha*: pressed over `200 ms`, hover/focus over the widget's
+//! `hoverDuration` (default `50 ms`) -- `ink_well.dart:994-1000` ›
+//! `getFadeDurationForType`, `ink_highlight.dart` › `_alphaController`.
+//!
+//! Every active highlight is painted over the surface, so a hovered+pressed
+//! plain surface stacks to `1 - (1 - hover) * (1 - pressed)` instead of
+//! snapping to a single token.
+//!
+//! A crossfade is therefore two controllers running at once: the pressed
+//! highlight reverses over its `200 ms` while the hover highlight is already
+//! settled (or fades in over `50 ms`). It is never one blended scalar.
+//!
+//! # What this module models
+//!
+//! [`Md3StackedHighlights`] models exactly that for plain `InkWell` surfaces
+//! (list tiles, expansion-tile headers, interactive cards): three
 //! [`Md3HighlightChannel`]s with independent fade state, composed CPU-side
 //! source-over into the one `(color, alpha)` pair the existing ripple
-//! `UiMaterial` uniforms consume — no shader change in this stage, because
-//! every highlight covers the same rectangle as the state layer. M3 action
-//! surfaces (common/icon buttons, FAB, segmented segments, toggle-button
-//! cells, chips) attach the M3 mode since re-audit A02: Flutter resolves
-//! each highlight's colour from its single state
-//! (`ink_well.dart:1352-1372` › `getHighlightColorForType`, so the hover
+//! `UiMaterial` uniforms consume.
+//!
+//! No shader change is needed in this stage, because every highlight covers
+//! the same rectangle as the state layer.
+//!
+//! M3 action surfaces (common/icon buttons, FAB, segmented segments,
+//! toggle-button cells, chips) attach the M3 mode since re-audit A02.
+//!
+//! Flutter resolves each highlight's colour from its single state
+//! (`ink_well.dart:1352-1372` › `getHighlightColorForType`), so the hover
 //! highlight stays `primary` at `0.08` under the pressed highlight at
-//! `0.10`), and the three `InkHighlight`s stack source-over to
-//! `1 - (1 - hover) * (1 - pressed) = 0.172` on a hovered press. The
-//! single-scalar precedence resolver
+//! `0.10`, and the three `InkHighlight`s stack source-over to
+//! `1 - (1 - hover) * (1 - pressed) = 0.172` on a hovered press.
+//!
+//! The single-scalar precedence resolver
 //! ([`StateLayerTokens::resolve`](crate::foundations::state_layer::StateLayerTokens::resolve))
 //! still governs the splash snapshot and surfaces without this component.
 //!
+//! # Colours
+//!
 //! Colours follow Flutter's per-type resolution
-//! (`ink_well.dart:1037-1039,1363-1367`): plain surfaces resolve hover from
-//! `ThemeData.hoverColor`, focus from `ThemeData.focusColor`, and pressed
-//! from `ThemeData.highlightColor` (the greys `0x66BCBCBC`/`0x40CCCCCC`,
-//! `theme_data.dart:500-502`) through [`Md3Theme::ink_colors`]; the splash
-//! snapshot taken at the press edge likewise reads `ThemeData.splashColor`
-//! for stacked plain surfaces (see the ripple observers). The M3 mode
-//! paints every channel in the surface's `on*` state-layer colour at the
-//! `0.08`/`0.10`/`0.10` tokens. A disabled surface suppresses every
-//! channel, mirroring Flutter creating disabled highlights at alpha `0`
-//! (`ink_well.dart:1048`).
+//! (`ink_well.dart:1037-1039,1363-1367`):
+//!
+//! - Plain surfaces resolve hover from `ThemeData.hoverColor`, focus from
+//!   `ThemeData.focusColor`, and pressed from `ThemeData.highlightColor` (the
+//!   greys `0x66BCBCBC`/`0x40CCCCCC`, `theme_data.dart:500-502`) through
+//!   [`Md3Theme::ink_colors`].
+//! - The splash snapshot taken at the press edge likewise reads
+//!   `ThemeData.splashColor` for stacked plain surfaces (see the ripple
+//!   observers).
+//! - The M3 mode paints every channel in the surface's `on*` state-layer
+//!   colour at the `0.08`/`0.10`/`0.10` tokens.
+//! - A disabled surface suppresses every channel, mirroring Flutter creating
+//!   disabled highlights at alpha `0` (`ink_well.dart:1048`).
+//!
+//! # Multiple splashes
 //!
 //! Multiple simultaneous splashes (Flutter's `_splashes` set,
 //! `ink_well.dart:847,1207-1208`) are modelled by splash child entities
-//! ([`Md3SplashChild`]): when a surface carries [`Md3MaxSplashes`] and is
-//! pressed again while an earlier splash is still on screen, the ripple
-//! press observer spawns a splash-only child entity with its own
-//! `Md3RippleState` + material instead of restarting the surface's own
-//! splash, capped at the configured count. Finished children are despawned
-//! by [`cleanup_md3_splash_children_system`].
+//! ([`Md3SplashChild`]).
+//!
+//! When a surface carries [`Md3MaxSplashes`] and is pressed again while an
+//! earlier splash is still on screen, the ripple press observer spawns a
+//! splash-only child entity with its own `Md3RippleState` + material instead
+//! of restarting the surface's own splash, capped at the configured count.
+//!
+//! Finished children are despawned by
+//! [`cleanup_md3_splash_children_system`].
 //!
 //! [`Md3Theme::ink_colors`]: crate::foundations::theme::Md3Theme::ink_colors
 
@@ -77,10 +100,11 @@ use crate::foundations::theme::{Md3InkColors, Md3Theme};
 /// (`ink_highlight.dart` › `_alphaController` driving
 /// `IntTween(begin: 0, end: color.alpha)`): the channel stores the
 /// *progress* toward its target, and the painted alpha is the layer
-/// colour's alpha multiplied by [`Self::progress`]. Reversing a fade in
-/// flight scales the duration by the remaining fraction via
-/// `super::state_layer::retargeted_duration`, the
-/// same `AnimationController` behaviour `Md3StateLayerFade` uses
+/// colour's alpha multiplied by [`Self::progress`].
+///
+/// Reversing a fade in flight scales the duration by the remaining fraction
+/// via `super::state_layer::retargeted_duration`, the same
+/// `AnimationController` behaviour `Md3StateLayerFade` uses
 /// (`animation_controller.dart:660-666`).
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Md3HighlightChannel {
@@ -168,17 +192,20 @@ impl Default for Md3HighlightChannel {
 
 /// Stacked hover/focus/pressed highlights for one plain `InkWell` surface.
 ///
-/// Attach alongside `Md3RippleState` (the plain-surface builders do) and the
-/// ripple update system advances the three channels from the surface's
-/// interaction state and feeds the source-over composition into the ripple
-/// material's `state_layer_color`/`state_alpha` uniforms, replacing the
-/// single-scalar `Md3StateLayerFade` result for that entity. Without the
-/// component the historical single-layer behaviour is untouched.
+/// Attach alongside `Md3RippleState` (the plain-surface builders do); the
+/// ripple update system then advances the three channels from the surface's
+/// interaction state.
+///
+/// It feeds the source-over composition into the ripple material's
+/// `state_layer_color`/`state_alpha` uniforms, replacing the single-scalar
+/// `Md3StateLayerFade` result for that entity. Without the component the
+/// historical single-layer behaviour is untouched.
 ///
 /// Paint order (bottom to top) is hover, focus, pressed: Flutter paints
 /// highlights in creation order (`MaterialInkController` feature list), so
-/// the pressed highlight — created last on a pointer press — sits on top;
-/// the fixed order here only matters when the layer colours differ, and
+/// the pressed highlight -- created last on a pointer press -- sits on top.
+///
+/// The fixed order here only matters when the layer colours differ, and
 /// pressed-on-top is the press-gesture case Flutter produces.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Md3StackedHighlights {
@@ -319,7 +346,7 @@ impl Md3StackedHighlights {
     ///
     /// Non-finite values fall back to the `0.08` M3 hover token; finite
     /// values clamp to `0.0..=1.0`, mirroring
-    /// [`Md3StateLayerFade::with_hover_alpha`](super::state_layer::Md3StateLayerFade::with_hover_alpha).
+    /// [`with_hover_alpha`](super::state_layer::Md3StateLayerFade::with_hover_alpha).
     /// Toggle-button cells pass `0.04` (`toggle_buttons.dart:958-980`).
     #[must_use]
     pub const fn with_hover_alpha(mut self, hover_alpha: f32) -> Self {
@@ -411,11 +438,14 @@ impl Md3StackedHighlights {
     /// Each channel retargets independently (only when its target changed),
     /// so a release starts the pressed `200 ms` fade-out while a hover
     /// fade-in started in the same frame runs its own `50 ms` controller —
-    /// Flutter's two-controller crossfade. `dragged` callers fold into
-    /// `pressed`: the stacked layers have no separate dragged channel, and
-    /// the single-layer M3 path keeps the `0.16` dragged token. A disabled
-    /// surface targets every channel at `0.0` (Flutter creates disabled
-    /// highlights at alpha `0`, `ink_well.dart:1048`). Reduced Motion
+    /// Flutter's two-controller crossfade.
+    ///
+    /// `dragged` callers fold into `pressed`: the stacked layers have no
+    /// separate dragged channel, and the single-layer M3 path keeps the
+    /// `0.16` dragged token.
+    ///
+    /// A disabled surface targets every channel at `0.0` (Flutter creates
+    /// disabled highlights at alpha `0`, `ink_well.dart:1048`). Reduced Motion
     /// scales newly started fades to `5 %` duration, like the single-layer
     /// fade runtime.
     #[allow(
@@ -470,19 +500,25 @@ impl Md3StackedHighlights {
     /// Resolves the settled `(color, alpha)` per layer, bottom to top:
     /// hover, focus, pressed.
     ///
-    /// Plain mode reads the colours from `theme`'s ink colours (or the
-    /// light defaults without a theme), with the hover/focus *alphas*
-    /// following the snapshotted `0.04`/`0.12` tokens unless the host set
-    /// the theme field — the same convention as
-    /// `Md3StateLayerFade::effective_hover_focus_alphas` — and the pressed
-    /// grey verbatim from `highlightColor`. M3 mode resolves each layer's
-    /// colour per channel — its explicit tint ([`Self::hover_tint`] /
-    /// [`Self::pressed_tint`] / [`Self::focus_tint`]) > the single
-    /// [`Self::tint`] > its token ([`Self::hover_token`] /
-    /// [`Self::pressed_token`] / [`Self::focus_token`], resolved through
-    /// `theme`'s colour scheme here; the ripple runtime passes its cached
-    /// scheme through [`Self::layers_with_resolver`] instead) >
-    /// `state_layer_color` — at this surface's alphas ([`Self::hover_alpha`] /
+    /// Plain mode reads the colours from `theme`'s ink colours (or the light
+    /// defaults without a theme). The hover/focus *alphas* follow the
+    /// snapshotted `0.04`/`0.12` tokens unless the host set the theme field
+    /// -- the same convention as
+    /// `Md3StateLayerFade::effective_hover_focus_alphas` -- and the pressed
+    /// grey is taken verbatim from `highlightColor`.
+    ///
+    /// M3 mode resolves each layer's colour per channel, in precedence order:
+    ///
+    /// - its explicit tint ([`Self::hover_tint`] / [`Self::pressed_tint`] /
+    ///   [`Self::focus_tint`]);
+    /// - the single [`Self::tint`];
+    /// - its token ([`Self::hover_token`] / [`Self::pressed_token`] /
+    ///   [`Self::focus_token`]), resolved through `theme`'s colour scheme here
+    ///   (the ripple runtime passes its cached scheme through
+    ///   [`Self::layers_with_resolver`] instead);
+    /// - `state_layer_color`.
+    ///
+    /// Each layer uses this surface's alpha ([`Self::hover_alpha`] /
     /// [`Self::focus_alpha`] / [`Self::pressed_alpha`], the `0.08`/`0.10`/`0.10`
     /// tokens by default). Each returned alpha is the layer's settled alpha;
     /// multiply by the channel progress for the live value (see
@@ -699,8 +735,9 @@ const fn progress_component(progress: f32) -> f32 {
 /// Flutter keeps every splash in the `_splashes` set until it finishes
 /// (`ink_well.dart:847,1207-1208`), so rapid re-presses paint overlapping
 /// ripples. The Bevy port spawns one splash child entity per extra press
-/// (see [`Md3SplashChild`]); this component bounds that fan-out. The
-/// surface's own splash counts as the first; presses at the cap restart
+/// (see [`Md3SplashChild`]); this component bounds that fan-out.
+///
+/// The surface's own splash counts as the first; presses at the cap restart
 /// the surface splash as before. `0` disables child splashes entirely.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Md3MaxSplashes(pub u32);
@@ -738,10 +775,11 @@ impl Default for Md3MaxSplashes {
 /// base, zero state layer) and material, lives as an absolutely positioned
 /// fill child of the pressed surface, and is despawned by
 /// [`cleanup_md3_splash_children_system`] once its ripple settles idle.
+///
 /// Hosts observe splashes through the parent surface, not the child
 /// entities, and should not insert this marker manually (the cleanup
-/// system owns marked entities' lifetimes); it is public only because
-/// the ripple observers' query signatures name it.
+/// system owns marked entities' lifetimes). It is public only because the
+/// ripple observers' query signatures name it.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Md3SplashChild;
 
@@ -766,9 +804,9 @@ pub fn cleanup_md3_splash_children_system(
 /// spawned by the press observer, pressed at `origin`.
 ///
 /// The base is transparent and the state layer zeroed after
-/// [`Md3RippleState::press`]: the child quad must paint *only* its splash
-/// disc over the parent surface (whose own state layer/highlights are
-/// already painted), never a second base or wash.
+/// [`Md3RippleState::press`](super::ripple::Md3RippleState::press): the child
+/// quad must paint *only* its splash disc over the parent surface (whose own
+/// state layer/highlights are already painted), never a second base or wash.
 pub(crate) fn splash_child_state(
     parent: &super::ripple::Md3RippleState,
     origin: bevy::math::Vec2,

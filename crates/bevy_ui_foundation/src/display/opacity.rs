@@ -100,21 +100,24 @@ pub struct BaseBoxShadow(
 ///
 /// The factor multiplies the [`UiOpacity`] of the entity itself and every
 /// ancestor, walking [`ChildOf`] links upwards for at most
-/// [`MAX_ANCESTOR_WALK`] steps (so a corrupted hierarchy cycle degrades to
-/// a bounded partial product instead of looping).
+/// [`MAX_ANCESTOR_WALK`] steps. A corrupted hierarchy cycle therefore
+/// degrades to a bounded partial product instead of looping.
 ///
-/// This is the read side of the `MaterialNode` alpha contract:
-/// [`propagate_opacity_system`] dims the native colour channels
-/// (background, border, text, image tint, outline, and box shadows) from
-/// their captured bases, but it cannot rewrite arbitrary `UiMaterial`
-/// uniforms. Material update systems therefore read this factor once per
-/// frame and multiply their material alpha(s) from *undimmed* source
-/// values (theme tokens, authored state) — never by accumulating onto the
-/// previous frame's already-dimmed material, which would compound the
-/// factor every frame. Because the walk reads the live [`UiOpacity`]
-/// chain instead of the cached [`EffectiveOpacity`], the result is correct
-/// even when the material system runs before propagation in the same
-/// frame. Entities without any [`UiOpacity`] ancestor resolve to `1.0`.
+/// This is the read side of the `MaterialNode` alpha contract.
+/// [`propagate_opacity_system`] dims the native colour channels (background,
+/// border, text, image tint, outline, and box shadows) from their captured
+/// bases, but it cannot rewrite arbitrary `UiMaterial` uniforms.
+///
+/// Material update systems therefore read this factor once per frame and
+/// multiply their material alpha(s) from *undimmed* source values (theme
+/// tokens, authored state) -- never by accumulating onto the previous
+/// frame's already-dimmed material, which would compound the factor every
+/// frame.
+///
+/// The walk reads the live [`UiOpacity`] chain instead of the cached
+/// [`EffectiveOpacity`], so the result is correct even when the material
+/// system runs before propagation in the same frame. Entities without any
+/// [`UiOpacity`] ancestor resolve to `1.0`.
 #[must_use]
 pub fn effective_opacity_of(
     entity: Entity,
@@ -185,28 +188,31 @@ impl IntoUiElement for Opacity {
 ///
 /// Precedence, in order:
 ///
-/// * an explicit base write wins: when the captured `Base*` component itself
-///   changed since the last pass and the stored value is not the one this
-///   system inserted itself on the previous pass (a host or widget sync
-///   deliberately seeded a new base, as the Md3 tooltip surface does),
-///   the base is trusted verbatim. Tracking the self-inserted values is
-///   what keeps a press-release repaint landing in the very next frame
-///   recapturable instead of frozen under the stale captured base —
-///   the self-insert otherwise reads as an explicit seed;
+/// * an explicit base write wins: the captured `Base*` component changed
+///   since the last pass, and its stored value is not the one this system
+///   inserted on the previous pass. A host or widget sync deliberately
+///   seeded a new base (as the `Md3` tooltip surface does), so the base is
+///   trusted verbatim;
 /// * otherwise, a current value that differs from the base dimmed by the
-///   *previous* factor cannot be this system's own last write, so an
-///   external writer (a theme sync, a focus-ring paint, an animated colour)
-///   authored a new value — it is recaptured as the new base instead of
-///   being overwritten by the stale captured colour (which would freeze
-///   the colour a theme change had just resolved);
+///   *previous* factor cannot be this system's own last write. An external
+///   writer (theme sync, focus-ring paint, animated colour) authored it, so
+///   recapture it as the new base. Otherwise the stale captured colour
+///   freezes what a theme change just resolved;
 /// * otherwise (the current value is exactly our own dimmed write, or no
 ///   previous factor exists yet) the captured base stays authoritative.
+///
+/// Tracking the self-inserted values is what keeps a press-release repaint
+/// landing in the very next frame recapturable instead of frozen under the
+/// stale captured base; without it, the self-insert would read as an
+/// explicit seed.
 ///
 /// Composite channels (border sides, shadow layers, the outline colour)
 /// resolve element by element through this helper, so a writer that only
 /// touched one element does not recapture the still-dimmed siblings as if
-/// they were authored. Callers insert the refreshed `Base*` only when the
-/// resolved authored value differs from the stored base (or none exists).
+/// they were authored.
+///
+/// Callers insert the refreshed `Base*` only when the resolved authored
+/// value differs from the stored base (or none exists).
 fn resolve_authored_color(
     current: Color,
     base: Option<Color>,
@@ -220,11 +226,13 @@ fn resolve_authored_color(
     })
 }
 
-/// Base values this system itself inserted on the previous pass, per
-/// channel (see the precedence rules on [`resolve_authored_color`]:
-/// a self-inserted base must not read as an explicit host seed on the
-/// next pass). Carried in `Local` scratch state, consumed (taken) at
-/// the start of each pass and refilled by that pass's own inserts.
+/// Base values this system itself inserted on the previous pass.
+///
+/// Tracked per channel: a self-inserted base must not read as an explicit
+/// host seed on the next pass (see the precedence rules on
+/// [`resolve_authored_color`]). Carried in `Local` scratch state, consumed
+/// (taken) at the start of each pass, and refilled by that pass's own
+/// inserts.
 #[derive(Clone, Default, PartialEq)]
 pub struct InsertedBases {
     background: Option<Color>,
@@ -257,34 +265,42 @@ fn dim_box_shadow(shadow: &BoxShadow, factor: f32) -> BoxShadow {
 /// Authored colors are captured into [`BaseBackgroundColor`],
 /// [`BaseBorderColor`], [`BaseTextColor`], [`BaseImageColor`],
 /// [`BaseOutlineColor`], and [`BaseBoxShadow`], so the resolved alpha is
-/// always `base_alpha * effective_opacity`. This mirrors Flutter's
-/// `Opacity` compositing layer (`rendering/proxy_box.dart:886`),
-/// which fades every descendant paint — including `Image` widgets, outlines,
-/// and shadows. When an external writer (typically a design-system theme
-/// sync) rewrites a channel with a new authored value, the capture is
-/// refreshed from that value instead of dimming the stale base over it; see
-/// the precedence rules on the internal authored-value resolution. Direct
-/// writes to a `Base*` component are trusted as explicit new bases.
+/// always `base_alpha * effective_opacity`.
+///
+/// This mirrors Flutter's `Opacity` compositing layer
+/// (`rendering/proxy_box.dart:886`), which fades every descendant paint --
+/// including `Image` widgets, outlines, and shadows.
+///
+/// When an external writer (typically a design-system theme sync) rewrites a
+/// channel with a new authored value, the capture is refreshed from that
+/// value instead of dimming the stale base over it. See the precedence rules
+/// on the internal authored-value resolution. Direct writes to a `Base*`
+/// component are trusted as explicit new bases.
 ///
 /// `MaterialNode` paints are out of this system's reach: their materials
 /// must apply [`effective_opacity_of`] themselves once per frame (see that
-/// helper for the contract), exactly as the Md3 ripple/shape-morph material
-/// updates do. Design-system plugins additionally order this system after
-/// their theme-colour sync (via [`OpacityPropagationSet`]) so a first-frame
+/// helper for the contract), exactly as the `Md3` ripple/shape-morph material
+/// updates do.
+///
+/// Design-system plugins additionally order this system after their
+/// theme-colour sync (via [`OpacityPropagationSet`]), so a first-frame
 /// capture already observes the theme-resolved colour rather than a
 /// spawn-time seed.
 ///
 /// The pass is change-gated: it runs only when a [`UiOpacity`] value was
 /// added/changed/removed, a visual or base-color component changed, an
-/// [`EffectiveOpacity`] changed, or the hierarchy changed (spawn/reparent), and
-/// on the first run and on the transition to having no [`UiOpacity`] entities
-/// (so descendants reset to `1.0` with their authored colors restored, exactly
-/// as an unconditional pass would). Ancestor walks and subtree walks are
-/// capped at [`MAX_ANCESTOR_WALK`] steps/depth, so a corrupted hierarchy cycle
-/// degrades to a bounded partial resolution instead of looping forever.
+/// [`EffectiveOpacity`] changed, or the hierarchy changed (spawn/reparent).
 ///
-/// Scratch state lives in a `Local` tuple — `(local, effective, resolved,
-/// subtree stack, visited, (initialized, had_opacity))` — cleared and reused
+/// It also runs on the first run and on the transition to having no
+/// [`UiOpacity`] entities. Descendants then reset to `1.0` with their
+/// authored colors restored, exactly as an unconditional pass would do.
+///
+/// Ancestor walks and subtree walks are capped at [`MAX_ANCESTOR_WALK`]
+/// steps/depth, so a corrupted hierarchy cycle degrades to a bounded partial
+/// resolution instead of looping forever.
+///
+/// Scratch state lives in a `Local` tuple -- `(local, effective, resolved,
+/// subtree stack, visited, (initialized, had_opacity))` -- cleared and reused
 /// every pass instead of allocating fresh maps.
 #[allow(
     clippy::cognitive_complexity,
@@ -662,12 +678,12 @@ pub fn propagate_opacity_system(
     *inserted_buf = new_inserted;
 }
 
-/// Resolve phase of [`propagate_opacity_system`]: each local opacity
-/// multiplied by every ancestor's local opacity (walk capped at
-/// [`MAX_ANCESTOR_WALK`]) into `effective_buf`. `local` is passed
-/// separately (taken out of its `Local` buffer by the caller) so
-/// ancestor lookups can borrow it immutably while the effective map
-/// is filled.
+/// Resolve phase of [`propagate_opacity_system`].
+///
+/// Each local opacity is multiplied by every ancestor's local opacity (walk
+/// capped at [`MAX_ANCESTOR_WALK`]) into `effective_buf`. `local` is passed
+/// separately, taken out of its `Local` buffer by the caller, so ancestor
+/// lookups can borrow it immutably while the effective map is filled.
 fn resolve_effective_factors(
     local: &HashMap<Entity, f32>,
     parents: &Query<&ChildOf>,
@@ -684,13 +700,16 @@ fn resolve_effective_factors(
     }
 }
 
-/// Subtree phase of [`propagate_opacity_system`]: walk each opacity
-/// subtree down so descendants without their own `UiOpacity`
-/// inherit the resolved factor into `resolved_buf`. Entities that
-/// carry their own precomputed value keep it, which already
-/// includes every ancestor. The visited set and the depth cap keep
-/// a cyclic hierarchy finite, and a root already resolved by an
-/// ancestor's walk (with its own effective value) is not re-walked.
+/// Subtree phase of [`propagate_opacity_system`].
+///
+/// Walks each opacity subtree down so descendants without their own
+/// `UiOpacity` inherit the resolved factor into `resolved_buf`. Entities
+/// that carry their own precomputed value keep it, which already includes
+/// every ancestor.
+///
+/// The visited set and the depth cap keep a cyclic hierarchy finite, and a
+/// root already resolved by an ancestor's walk (with its own effective
+/// value) is not re-walked.
 fn propagate_subtree_factors(
     effective: &HashMap<Entity, f32>,
     resolved_buf: &mut HashMap<Entity, f32>,
@@ -738,7 +757,7 @@ fn propagate_subtree_factors(
 /// );
 /// ```
 ///
-/// The Md3 and Cupertino core/theme plugins register exactly that edge for
+/// The `Md3` and Cupertino core/theme plugins register exactly that edge for
 /// their own sync systems. Hosts that register their own theme-colour sync
 /// alongside `UiFoundationPlugin` should add the same edge.
 #[derive(Debug, Hash, PartialEq, Eq, Clone, SystemSet)]

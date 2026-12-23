@@ -16,12 +16,15 @@ use bevy_ui_material::{
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// Marks the shape-morph preview whose `Md3ShapeMorphState` drives the readout.
 #[derive(Component)]
 struct MorphPreview;
 
+/// Marks the text entity that displays the current shape-morph state.
 #[derive(Component)]
 struct MorphReadout;
 
+/// Rewrites the morph readout text from the preview's `Md3ShapeMorphState` each frame.
 fn update_morph_readout_system(
     morphs: Query<&Md3ShapeMorphState, With<MorphPreview>>,
     mut labels: Query<&mut Text, With<MorphReadout>>,
@@ -267,9 +270,12 @@ pub(super) fn spawn_shape_scale(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Marks elevation cards so the shadow-colour toggle can update all of them at once.
 #[derive(Component)]
 struct ElevationCard;
 
+/// Shared state for the continuous elevation demo: current height, shadow mode,
+/// and the entities it updates.
 #[derive(Component)]
 struct ElevationDemo {
     dp: f32,
@@ -279,6 +285,7 @@ struct ElevationDemo {
     readout: Entity,
 }
 
+/// Builds the one-line readout for a height: nearest level, tint opacity, and tinted surface.
 fn elevation_summary(theme: &Md3Theme, dp: f32) -> String {
     let scheme = theme.color_scheme();
     let tinted = apply_surface_tint(scheme.surface, Some(scheme.primary), dp);
@@ -514,6 +521,7 @@ pub(super) fn spawn_elevation_shadows(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Easing, progress, and spring selection backing the motion-token samples.
 #[derive(Component)]
 struct MotionDemo {
     easing: EasingToken,
@@ -521,12 +529,15 @@ struct MotionDemo {
     spring_index: usize,
 }
 
+/// Tags a duration readout with its token so it can be refreshed on theme changes.
 #[derive(Component)]
 struct DurationTokenLabel(DurationToken);
 
+/// Tags a spring preset card with its index so the highlighted card can be recoloured.
 #[derive(Component)]
 struct SpringCard(usize);
 
+/// Returns a short display name for an easing token.
 fn easing_name(token: EasingToken) -> &'static str {
     match token {
         EasingToken::EmphasizedCubic => "Emphasized cubic",
@@ -543,6 +554,7 @@ fn easing_name(token: EasingToken) -> &'static str {
     }
 }
 
+/// Returns a short display name for a spring preset.
 fn spring_name(spring: SpringPreset) -> &'static str {
     match spring {
         SpringPreset::FastSpatial => "Fast spatial",
@@ -558,6 +570,7 @@ fn spring_name(spring: SpringPreset) -> &'static str {
     }
 }
 
+/// Summarises the easing curve, progress, eased value, and spring preset.
 fn motion_readout(demo: &MotionDemo) -> String {
     let geometry = demo.easing.geometry();
     let eased = demo.easing.sample(demo.progress);
@@ -577,15 +590,18 @@ fn motion_readout(demo: &MotionDemo) -> String {
     )
 }
 
+/// Moves the marker along the easing plot to the eased position for the current progress.
 fn update_motion_marker(demo: &MotionDemo, nodes: &mut Query<&mut Node, With<MotionMarker>>) {
     if let Ok(mut node) = nodes.single_mut() {
         node.left = Val::Percent((demo.easing.sample(demo.progress) * 100.0).clamp(0.0, 100.0));
     }
 }
 
+/// Marks the dot that slides along the easing plot.
 #[derive(Component)]
 struct MotionMarker;
 
+/// Formats a duration token's raw and effective milliseconds, noting reduced motion.
 fn duration_label(theme: &Md3Theme, token: DurationToken) -> String {
     let raw_ms = token.millis();
     let effective_ms = MotionTokens::effective_secs(token, theme.reduced_motion) * 1000.0;
@@ -602,6 +618,7 @@ fn duration_label(theme: &Md3Theme, token: DurationToken) -> String {
     )
 }
 
+/// Rewrites every duration label after the reduced-motion setting changes.
 fn refresh_duration_labels(theme: &Md3Theme, labels: &mut Query<(&DurationTokenLabel, &mut Text)>) {
     for (label, mut text) in labels.iter_mut() {
         text.0 = duration_label(theme, label.0);

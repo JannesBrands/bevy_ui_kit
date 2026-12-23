@@ -57,9 +57,11 @@ fn apply_icon_size(visuals: &mut ToggleButtonVisuals<'_, '_>, icon_child: Entity
 ///
 /// Existing label text, label typography, and icon glyphs/sizes follow
 /// `spec`; a newly set label/icon is inserted at the index its (physical,
-/// RTL-aware) alignment dictates and a cleared one is despawned. Existing
-/// label/icon pairs swap order when the effective direction or alignment
-/// changes. Custom `child` subtrees are host-owned and skipped entirely.
+/// RTL-aware) alignment dictates and a cleared one is despawned.
+///
+/// Existing label/icon pairs swap order when the effective direction or
+/// alignment changes. Custom `child` subtrees are host-owned and skipped
+/// entirely.
 #[allow(
     clippy::too_many_arguments,
     clippy::too_many_lines,
@@ -224,9 +226,11 @@ pub(super) fn sync_common_button_content(
 /// `selected_icon` design ([`IconButton::shows_filled_selected_icon`]),
 /// refreshed through the same helper the activation observer uses, so a
 /// programmatic `icon`/`selected_icon`/size/style mutation repaints
-/// exactly like a tap. A missing glyph (custom child removed at runtime)
-/// is inserted as the only built-in child; custom `child` subtrees are
-/// host-owned and skipped.
+/// exactly like a tap.
+///
+/// A missing glyph (custom child removed at runtime) is inserted as the
+/// only built-in child; custom `child` subtrees are host-owned and
+/// skipped.
 pub(super) fn sync_icon_button_content(
     visuals: &mut ToggleButtonVisuals<'_, '_>,
     commands: &mut Commands,

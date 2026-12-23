@@ -20,6 +20,7 @@ mod shared;
 #[cfg(feature = "cat-cupertino-text_inputs")]
 pub mod text_inputs;
 
+/// Dispatches `route` to the enabled categories in turn, if any handles it.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     #[cfg(feature = "cat-cupertino-foundations")]
     if foundations::spawn(route, cx) {

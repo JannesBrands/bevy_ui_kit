@@ -5,13 +5,14 @@
 //! quotes and to turn `--`/`---` into en/em dashes
 //! (`SmartDashesType`/`SmartQuotesType`, `editable_text.dart:861-862`,
 //! defaulting to enabled unless the field is obscured at
-//! `editable_text.dart:946-949`). Bevy's `Ime` carries no such
-//! configuration, so the headless insert paths of the design crates
-//! apply the transform themselves before the text reaches the
-//! editing core. This module is the single implementation both
-//! crates use: state wrappers gate it (secure/obscured fields force
-//! it off) and pass the character before the insertion point as
-//! opening-quote context.
+//! `editable_text.dart:946-949`).
+//!
+//! Bevy's `Ime` carries no such configuration, so the headless insert
+//! paths of the design crates apply the transform themselves before the
+//! text reaches the editing core. This module is the single
+//! implementation both crates use: state wrappers gate it
+//! (secure/obscured fields force it off) and pass the character before
+//! the insertion point as opening-quote context.
 
 /// Turns `---` into an em dash and `--` into an en dash
 /// (Flutter `SmartDashesType.enabled`).
@@ -23,12 +24,14 @@ pub fn smarten_dashes(text: &str) -> String {
 /// Curls straight quotes in `text` (Flutter `SmartQuotesType.enabled`).
 ///
 /// A double quote after whitespace/opening punctuation (or at the
-/// start, counting `before`) opens (“), otherwise it closes (”); a
+/// start, counting `before`) opens (“), otherwise it closes (”). A
 /// single quote between alphanumerics is an apostrophe (’), after
 /// whitespace/opening punctuation it opens (‘), otherwise it closes
-/// (’). `before` is the character logically before the inserted text
-/// (the caret context), so a quote typed at the start of a word
-/// following existing text still curls in the opening direction.
+/// (’).
+///
+/// `before` is the character logically before the inserted text (the
+/// caret context), so a quote typed at the start of a word following
+/// existing text still curls in the opening direction.
 #[must_use]
 pub fn smarten_quotes(text: &str, before: Option<char>) -> String {
     let chars: Vec<char> = text.chars().collect();

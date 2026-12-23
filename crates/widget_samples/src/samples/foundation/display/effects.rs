@@ -21,12 +21,14 @@ use super::common::*;
 const OPACITY_OUTER: [f32; 4] = [1.0, 0.75, 0.5, 0.25];
 const OPACITY_INNER: [f32; 3] = [1.0, 0.6, 0.35];
 
+/// Indices into the outer and inner opacity tables for the `Opacity` sample.
 #[derive(Component, Clone, Copy)]
 struct OpacityState {
     outer: usize,
     inner: usize,
 }
 
+/// Formats the effective opacity of the nested layers as outer times inner.
 fn opacity_summary(state: OpacityState) -> String {
     let outer = OPACITY_OUTER[state.outer];
     let inner = OPACITY_INNER[state.inner];
@@ -36,6 +38,7 @@ fn opacity_summary(state: OpacityState) -> String {
     )
 }
 
+/// Builds the `Opacity` sample: nested fading layers with controls for each layer and reset.
 pub(super) fn opacity(cx: &mut SampleContext<'_, '_, '_>) {
     let page = foundation_page(
         cx,
@@ -163,12 +166,14 @@ pub(super) fn opacity(cx: &mut SampleContext<'_, '_, '_>) {
 
 const CLIP_RECT_WIDTHS: [f32; 3] = [180.0, 240.0, 320.0];
 
+/// Clip behaviour and clip width indices for the `ClipRect` sample.
 #[derive(Component, Clone, Copy)]
 struct ClipRectState {
     clip: bool,
     width: usize,
 }
 
+/// Formats the clip behaviour, clip width and how much of the 360 px strip is hidden.
 fn clip_rect_summary(state: ClipRectState) -> String {
     let width = CLIP_RECT_WIDTHS[state.width];
     let hidden = (360.0 - width).max(0.0);
@@ -180,6 +185,7 @@ fn clip_rect_summary(state: ClipRectState) -> String {
     )
 }
 
+/// Builds the `ClipRect` sample: a fixed strip inside a resizable rectangular clip box.
 pub(super) fn cliprect(cx: &mut SampleContext<'_, '_, '_>) {
     let page = foundation_page(
         cx,
@@ -276,6 +282,7 @@ pub(super) fn cliprect(cx: &mut SampleContext<'_, '_, '_>) {
 
 const CLIP_RRECT_RADII: [f32; 3] = [8.0, 16.0, 28.0];
 
+/// Clip behaviour, corner radius and backdrop indices plus the current preview entity.
 #[derive(Component, Clone, Copy)]
 struct ClipRRectState {
     clip: bool,
@@ -284,6 +291,7 @@ struct ClipRRectState {
     preview: Entity,
 }
 
+/// Formats the rounded-clip behaviour, radius and backdrop state.
 fn clip_rrect_summary(state: ClipRRectState) -> String {
     format!(
         "{} · radius {:.0} px · backdrop {}",
@@ -293,6 +301,7 @@ fn clip_rrect_summary(state: ClipRRectState) -> String {
     )
 }
 
+/// Builds a rounded clip container with an oversized child for the current state.
 fn clip_rrect_element(state: ClipRRectState) -> ClipRRect {
     let behavior = if state.clip {
         UiClipBehavior::HardEdge
@@ -321,6 +330,7 @@ fn clip_rrect_element(state: ClipRRectState) -> ClipRRect {
     )
 }
 
+/// The setting changed by one `ClipRRect` control button.
 #[derive(Clone, Copy)]
 enum ClipRRectOp {
     Clip,
@@ -328,6 +338,7 @@ enum ClipRRectOp {
     Backdrop,
 }
 
+/// Attaches an observer to `button_entity` that applies `op` and rebuilds the preview.
 fn observe_clip_rrect_op(
     cx: &mut SampleContext<'_, '_, '_>,
     button_entity: Entity,
@@ -362,6 +373,8 @@ fn observe_clip_rrect_op(
     );
 }
 
+/// Builds the `ClipRRect` sample: a rounded clip preview with behaviour, radius and backdrop
+/// controls.
 pub(super) fn cliprrect(cx: &mut SampleContext<'_, '_, '_>) {
     let page = foundation_page(
         cx,
@@ -408,6 +421,7 @@ const CLIP_OVAL_SHAPES: [(f32, f32); 2] = [(140.0, 140.0), (200.0, 130.0)];
 const CLIP_OVAL_COLORS: [Color; 3] = [ACCENT, ACCENT2, ACCENT3];
 const CLIP_OVAL_COLOR_NAMES: [&str; 3] = ["blue", "orange", "green"];
 
+/// Clip behaviour, shape and child palette indices for the `ClipOval` sample.
 #[derive(Component, Clone, Copy)]
 struct ClipOvalState {
     clip: bool,
@@ -415,6 +429,7 @@ struct ClipOvalState {
     palette: usize,
 }
 
+/// Formats the oval clip behaviour, shape dimensions and child color name.
 fn clip_oval_summary(state: ClipOvalState) -> String {
     let (width, height) = CLIP_OVAL_SHAPES[usize::from(state.ellipse)];
     format!(
@@ -425,6 +440,7 @@ fn clip_oval_summary(state: ClipOvalState) -> String {
     )
 }
 
+/// Builds the `ClipOval` sample: an oval clip with controls for behaviour, shape and child color.
 pub(super) fn clipoval(cx: &mut SampleContext<'_, '_, '_>) {
     let page = foundation_page(
         cx,
@@ -549,6 +565,7 @@ const BACKDROP_GRAYSCALE: [f32; 20] = [
     0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0,
 ];
 
+/// Blur sigma, enabled flag and color-matrix indices for the `UiBackdropFilter` sample.
 #[derive(Component, Clone, Copy)]
 struct BackdropState {
     blur: usize,
@@ -556,6 +573,7 @@ struct BackdropState {
     matrix: usize,
 }
 
+/// Builds a `UiBackdropFilter` from the current blur, matrix and enabled state.
 fn build_backdrop_filter(state: BackdropState) -> UiBackdropFilter {
     let matrix = if state.matrix == 0 {
         IDENTITY_COLOR_MATRIX
@@ -565,6 +583,7 @@ fn build_backdrop_filter(state: BackdropState) -> UiBackdropFilter {
     UiBackdropFilter::new(BACKDROP_SIGMAS[state.blur], matrix, state.enabled)
 }
 
+/// Formats the filter specification and whether a host backdrop pass would paint.
 fn backdrop_summary(state: BackdropState, filter: &UiBackdropFilter) -> String {
     format!(
         "sigma {:.1} dp · enabled {} · matrix {} · paints() {}",
@@ -579,6 +598,7 @@ fn backdrop_summary(state: BackdropState, filter: &UiBackdropFilter) -> String {
     )
 }
 
+/// Builds the `UiBackdropFilter` sample: a translucent surface over stripes with filter controls.
 pub(super) fn backdrop_filter(cx: &mut SampleContext<'_, '_, '_>) {
     let page = foundation_page(
         cx,
@@ -727,6 +747,7 @@ const TRANSFORM_TRANSLATIONS: [(f32, f32); 4] =
 const TRANSFORM_SCALES: [(f32, f32); 4] = [(1.0, 1.0), (1.25, 0.8), (0.75, 1.25), (1.4, 1.4)];
 const TRANSFORM_ROTATIONS: [f32; 4] = [0.0, 0.25, -0.35, 0.7];
 
+/// Translation, scale and rotation indices for the `TransformBox` sample.
 #[derive(Component, Clone, Copy)]
 struct TransformState {
     translate: usize,
@@ -734,6 +755,7 @@ struct TransformState {
     rotate: usize,
 }
 
+/// Formats the current translation, scale and rotation in both radians and degrees.
 fn transform_summary(state: TransformState) -> String {
     let translation = TRANSFORM_TRANSLATIONS[state.translate];
     let scale = TRANSFORM_SCALES[state.scale];
@@ -749,6 +771,7 @@ fn transform_summary(state: TransformState) -> String {
     )
 }
 
+/// Writes the state's translation, scale and rotation onto the entity's `UiTransform`.
 fn apply_transform(
     state: TransformState,
     entity: Entity,
@@ -764,6 +787,7 @@ fn apply_transform(
     }
 }
 
+/// Builds the `TransformBox` sample: a transformed card next to a sibling that stays in place.
 pub(super) fn transformbox(cx: &mut SampleContext<'_, '_, '_>) {
     let page = foundation_page(
         cx,
@@ -896,12 +920,14 @@ pub(super) fn transformbox(cx: &mut SampleContext<'_, '_, '_>) {
 const FRACTIONAL_X: [f32; 4] = [-0.25, 0.0, 0.25, 0.5];
 const FRACTIONAL_Y: [f32; 4] = [-0.25, 0.0, 0.1, 0.35];
 
+/// Horizontal and vertical offset indices for the `FractionalTranslation` sample.
 #[derive(Component, Clone, Copy)]
 struct FractionalState {
     x: usize,
     y: usize,
 }
 
+/// Formats the offset as a percentage and as pixels of the 120×80 tile.
 fn fractional_summary(state: FractionalState) -> String {
     let x = FRACTIONAL_X[state.x];
     let y = FRACTIONAL_Y[state.y];
@@ -914,6 +940,7 @@ fn fractional_summary(state: FractionalState) -> String {
     )
 }
 
+/// Writes the state's fractional offset onto the entity's `UiTransform`.
 fn apply_fractional(
     state: FractionalState,
     entity: Entity,
@@ -929,6 +956,7 @@ fn apply_fractional(
     }
 }
 
+/// Builds the `FractionalTranslation` sample: a tile shifted inside an outlined layout slot.
 pub(super) fn fractional_translation(cx: &mut SampleContext<'_, '_, '_>) {
     let page = foundation_page(
         cx,

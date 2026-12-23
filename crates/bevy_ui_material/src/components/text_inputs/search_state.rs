@@ -166,14 +166,17 @@ pub type Md3SearchGroup<'a> = (&'a str, Vec<&'a Md3SearchItem>);
 /// Per-state nucleo filter cache: the compiled pattern for the last query
 /// plus the stateful matcher.
 ///
-/// The cache lives on the [`Md3SearchState`] it serves (behind a [`Mutex`],
-/// because the filter methods take `&self`) instead of one thread-local slot
-/// shared by every search surface: two alternating search bars keep their own
-/// last query instead of evicting each other on every pass, and the matcher
-/// (which allocates its scoring slab eagerly) is only built on the first
-/// non-empty filter pass. The cache is excluded from `Clone` (a clone starts
-/// cold) and from the manual `PartialEq`/`Eq`, so state equality still
-/// compares the pub fields only, exactly like the private editing core.
+/// The cache lives on the [`Md3SearchState`] it serves, behind a [`Mutex`]
+/// because the filter methods take `&self`. One shared thread-local slot would
+/// make two alternating search bars evict each other on every pass; per-state
+/// caches keep their own last query instead.
+///
+/// The matcher (which allocates its scoring slab eagerly) is only built on the
+/// first non-empty filter pass.
+///
+/// The cache is excluded from `Clone` (a clone starts cold) and from the
+/// manual `PartialEq`/`Eq`, so state equality still compares the pub fields
+/// only, exactly like the private editing core.
 #[derive(Debug, Default)]
 struct SearchFilterCache {
     query: String,
@@ -183,15 +186,16 @@ struct SearchFilterCache {
 
 /// Edit and presentation state of a Material Design 3 search surface.
 ///
-/// Editing delegates to one persistent grapheme-indexed
-/// [`TextEditCore`]: before each operation the core is re-synced from
-/// the pub byte-offset fields when they were written directly (undo
-/// history preserved), and afterwards the fields are written back
-/// from the core. The pub fields remain the writable surface; like
-/// `Md3TextFieldState`, they are a byte-offset adapter over the
-/// core's grapheme coordinates, exposed through
-/// [`Self::cursor_grapheme`] and [`Self::selection_grapheme_range`]
-/// with the same lossy anchor-direction reconstruction on re-sync.
+/// Editing delegates to one persistent grapheme-indexed [`TextEditCore`].
+/// Before each operation the core is re-synced from the pub byte-offset
+/// fields when they were written directly, with undo history preserved;
+/// afterwards the fields are written back from the core.
+///
+/// The pub fields remain the writable surface. Like `Md3TextFieldState`,
+/// they are a byte-offset adapter over the core's grapheme coordinates,
+/// exposed through [`Self::cursor_grapheme`] and
+/// [`Self::selection_grapheme_range`], with the same lossy
+/// anchor-direction reconstruction on re-sync.
 #[derive(Component, Debug, Default)]
 #[allow(
     clippy::struct_excessive_bools,
@@ -233,14 +237,14 @@ pub struct Md3SearchState {
     /// Host suggestion builder (WP-26-9/MAT-20; Flutter's
     /// `SearchAnchor.suggestionsBuilder`, `search_anchor.dart:404`).
     ///
-    /// When set, [`Self::filter_suggestions`] consults it instead of
-    /// the internal nucleo ranking: it receives the raw query text
-    /// and the full [`Self::suggestions`] list and returns the
-    /// indices to show, in host order (out-of-range and duplicate
-    /// indices are dropped). Flutter's builder is async and returns
-    /// widgets; the Bevy equivalent is a synchronous index mapping
-    /// over the crate's item type, with the host owning any async
-    /// prefetch.
+    /// When set, [`Self::filter_suggestions`] consults it instead of the
+    /// internal nucleo ranking. It receives the raw query text and the full
+    /// [`Self::suggestions`] list and returns the indices to show, in host
+    /// order; out-of-range and duplicate indices are dropped.
+    ///
+    /// Flutter's builder is async and returns widgets. The Bevy equivalent is
+    /// a synchronous index mapping over the crate's item type, with the host
+    /// owning any async prefetch.
     pub suggestions_callback: Option<fn(&str, &[Md3SearchItem]) -> Vec<usize>>,
     /// Selected byte range `(start, end)` with `start <= end`, snapped to
     /// grapheme-cluster boundaries.
@@ -602,6 +606,8 @@ impl Md3SearchState {
         self.commit_ime_timed(entity, text, Some(now_ms))
     }
 
+    /// Shared implementation of [`Self::commit_ime`] and
+    /// [`Self::commit_ime_at`].
     fn commit_ime_timed(
         &mut self,
         entity: Entity,
@@ -687,6 +693,8 @@ impl Md3SearchState {
         self.insert_char_timed(entity, ch, Some(now_ms))
     }
 
+    /// Shared implementation of [`Self::insert_char`] and
+    /// [`Self::insert_char_at`]; line breaks are ignored.
     fn insert_char_timed(
         &mut self,
         entity: Entity,
@@ -734,6 +742,8 @@ impl Md3SearchState {
         self.insert_str_timed(entity, text, Some(now_ms))
     }
 
+    /// Shared implementation of [`Self::insert_str`] and
+    /// [`Self::insert_str_at`].
     fn insert_str_timed(
         &mut self,
         entity: Entity,
@@ -772,6 +782,8 @@ impl Md3SearchState {
         self.backspace_timed(entity, Some(now_ms))
     }
 
+    /// Shared implementation of [`Self::backspace`] and
+    /// [`Self::backspace_at`].
     fn backspace_timed(&mut self, entity: Entity, now_ms: Option<u64>) -> Option<Md3TextChanged> {
         self.clear_ime_composition();
         let deleted = delete_in(
@@ -854,6 +866,8 @@ impl Md3SearchState {
         self.delete_forward_timed(entity, Some(now_ms))
     }
 
+    /// Shared implementation of [`Self::delete_forward`] and
+    /// [`Self::delete_forward_at`].
     fn delete_forward_timed(
         &mut self,
         entity: Entity,
@@ -1299,16 +1313,18 @@ impl Md3SearchState {
 
     /// Returns all suggestions matching the current query, best match first.
     ///
-    /// Matching is fuzzy and case-insensitive, label first, then value,
-    /// then group heading (see the `filter_items` helper). An empty or
+    /// Matching is fuzzy and case-insensitive, label first, then value, then
+    /// group heading (see the `filter_items` helper). An empty or
     /// whitespace-only query returns every suggestion in its original order.
     ///
-    /// When [`Self::suggestions_callback`] is set (WP-26-9/MAT-20),
-    /// the host builder replaces the nucleo ranking entirely: it
-    /// receives the raw query and the full suggestion list and its
-    /// returned indices — in host order, out-of-range and duplicate
-    /// indices dropped — select the entries shown. Grouping and the
-    /// render-path cap in `search_view_slots` still apply after it.
+    /// When [`Self::suggestions_callback`] is set (WP-26-9/MAT-20), the host
+    /// builder replaces the nucleo ranking entirely: it receives the raw query
+    /// and the full suggestion list, and its returned indices select the
+    /// entries shown, in host order, with out-of-range and duplicate indices
+    /// dropped.
+    ///
+    /// Grouping and the render-path cap in `search_view_slots` still apply
+    /// after it.
     #[must_use]
     pub fn filter_suggestions(&self) -> Vec<&Md3SearchItem> {
         if let Some(callback) = self.suggestions_callback {
@@ -1338,12 +1354,13 @@ impl Md3SearchState {
 
     /// Returns the matching suggestions grouped by their heading.
     ///
-    /// Items are ranked globally first (see the `filter_items` helper); groups
-    /// then keep the order in which they first appear in that ranked list, and
-    /// entries within a group keep ranked order. With an empty query the
-    /// ranking is the original [`Self::suggestions`] order, so groups appear
-    /// in first-seen order as before. Entries without a heading are collected
-    /// under the empty group name.
+    /// Items are ranked globally first (see the `filter_items` helper).
+    /// Groups then keep the order in which they first appear in that ranked
+    /// list, and entries within a group keep ranked order.
+    ///
+    /// With an empty query the ranking is the original [`Self::suggestions`]
+    /// order, so groups appear in first-seen order as before. Entries without
+    /// a heading are collected under the empty group name.
     #[must_use]
     pub fn grouped_suggestions(&self) -> Vec<Md3SearchGroup<'_>> {
         Self::group_items(self.filter_suggestions())
@@ -1389,34 +1406,37 @@ impl Md3SearchState {
 
     /// Filters `items` against `query` with fuzzy subsequence matching.
     ///
-    /// Matching delegates to `nucleo-matcher`, label first, then the
-    /// committed [`Md3SearchItem::value`], then the [`Md3SearchItem::group`]
-    /// heading: an item keeps the best tier it matches, tiers rank above
-    /// nucleo scores, and within a tier matches are ranked by nucleo's score
-    /// (prefix, contiguous, and word/camel-case boundary matches score
-    /// highest). The trimmed query must appear in the matched text as a
-    /// case-insensitive subsequence (characters in order, gaps allowed), so
-    /// `"fb"` matches `"FooBar"` where a substring check did not. The sort is
-    /// stable, so equal keys keep the original item order. Callers apply
-    /// [`Self::max_results`] only after this ranking, so a cap keeps the
-    /// best-ranked entries.
+    /// Matching delegates to `nucleo-matcher`, label first, then the committed
+    /// [`Md3SearchItem::value`], then the [`Md3SearchItem::group`] heading. An
+    /// item keeps the best tier it matches, tiers rank above nucleo scores, and
+    /// within a tier matches rank by nucleo score: prefix, contiguous, and
+    /// word/camel-case boundary matches score highest.
+    ///
+    /// The trimmed query must appear in the matched text as a case-insensitive
+    /// subsequence (characters in order, gaps allowed), so `"fb"` matches
+    /// `"FooBar"` where a substring check did not. The sort is stable, so equal
+    /// keys keep the original item order.
+    ///
+    /// Callers apply [`Self::max_results`] only after this ranking, so a cap
+    /// keeps the best-ranked entries.
     ///
     /// The pattern is built with [`Pattern::new`] rather than
     /// [`Pattern::parse`]: a typed query is plain text, so `^`, `$`, `!`, and
-    /// `'` carry no nucleo special syntax and match literally (whitespace
-    /// still splits the query into independently matched words).
+    /// `'` carry no nucleo special syntax and match literally (whitespace still
+    /// splits the query into independently matched words).
+    ///
     /// [`Config::DEFAULT`] is used as-is; [`Config::match_paths`] bonuses
     /// target file paths, not the plain-text labels matched here. An empty or
     /// whitespace-only query returns every item unranked, in original order.
     ///
     /// The stateful `Matcher` (which caches its scoring matrix and allocates
-    /// eagerly) and the compiled `Pattern` are reused across calls through
-    /// this state's own cache (see [`SearchFilterCache`]), keyed by the
-    /// query text, instead of being rebuilt for every filter pass. Only the
-    /// compiled pattern and matcher are cached — never a filtered result
-    /// list — so the `max_results` cap in [`Self::filtered_results`] still
-    /// applies after ranking on every call, and suggestions/results passes
-    /// over the same query share the one compiled pattern.
+    /// eagerly) and the compiled `Pattern` are reused across calls through this
+    /// state's own cache (see [`SearchFilterCache`]), keyed by the query text.
+    ///
+    /// Only the pattern and matcher are cached, never a filtered result list,
+    /// so the `max_results` cap in [`Self::filtered_results`] still applies
+    /// after ranking on every call, and suggestion/result passes over the same
+    /// query share the one compiled pattern.
     #[allow(
         clippy::significant_drop_tightening,
         reason = "pattern and matcher borrow disjoint fields of the guarded cache, so the lock must live across scoring; the scoped block still drops it before sorting"

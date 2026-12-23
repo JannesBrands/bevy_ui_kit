@@ -19,22 +19,24 @@ pub enum Md3DatePickerMode {
     /// Inline docked picker (calendar only, no dialog actions).
     #[default]
     Docked,
-    /// Modal picker with confirm/cancel actions. This is Flutter's
-    /// `showDatePicker`/`DatePickerDialog` presentation (WP-23-14,
-    /// MAT-07): it starts in the calendar presentation
-    /// (`initialEntryMode: DatePickerEntryMode.calendar`,
+    /// Modal picker with confirm/cancel actions.
+    ///
+    /// This is Flutter's `showDatePicker`/`DatePickerDialog`
+    /// presentation (WP-23-14, MAT-07): it starts in the calendar
+    /// presentation (`initialEntryMode: DatePickerEntryMode.calendar`,
     /// `date_picker.dart:202,318`) and its header toggle switches to
-    /// the text-input presentation and back. Use
-    /// [`Md3DatePickerEntryMode::Input`] via
-    /// `initial_entry_mode` to start in the input presentation
-    /// instead.
+    /// the text-input presentation and back.
+    ///
+    /// Use [`Md3DatePickerEntryMode::Input`] via `initial_entry_mode`
+    /// to start in the input presentation instead.
     Modal,
-    /// Modal picker that starts in text-input presentation and
-    /// toggles between input and calendar through its header toggle
+    /// Modal picker that starts in text-input presentation.
+    ///
+    /// Its header toggle switches between input and calendar
     /// (md-inputs WP-10/DP3; the older field-plus-calendar layout is
     /// the [`Self::CalendarOnly`] presentation plus an input field).
-    /// Retained as the legacy shorthand for
-    /// [`Self::Modal`] with [`Md3DatePickerEntryMode::Input`].
+    /// Retained as the legacy shorthand for [`Self::Modal`] with
+    /// [`Md3DatePickerEntryMode::Input`].
     ModalInput,
     /// Modal calendar picker without an input toggle (WP-10/DP3):
     /// the fixed calendar presentation.
@@ -86,11 +88,13 @@ impl Md3DatePickerMode {
 ///
 /// Flutter's default is [`Self::Calendar`]: the dialog opens on the
 /// calendar grid and the header toggle switches to the text-input
-/// presentation (and back), except for the `Only` variants which
-/// fix the presentation. The entry mode is deliberately separate
-/// from the presentation [`Md3DatePickerMode`]: `Modal` +
-/// `EntryMode::Input` and `ModalInput` + `EntryMode::Calendar` are
-/// both reachable (WP-23-14, MAT-07).
+/// presentation (and back), except for the `Only` variants which fix
+/// the presentation.
+///
+/// The entry mode is deliberately separate from the presentation
+/// [`Md3DatePickerMode`]: `Modal` + `EntryMode::Input` and
+/// `ModalInput` + `EntryMode::Calendar` are both reachable
+/// (WP-23-14, MAT-07).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Md3DatePickerEntryMode {
@@ -160,9 +164,10 @@ impl Md3DatePickerSelection {
 /// The predicate receives the candidate `day` plus the picker's
 /// current pending selection: `selected_start` is the current start
 /// (or single) date and `selected_end` the current range end (`None`
-/// while a range is incomplete and for single-date pickers). That
-/// context expresses rules a plain day predicate cannot — e.g. the
-/// hostel rule from Flutter's docs (`date_picker.dart:1055-1057`):
+/// while a range is incomplete and for single-date pickers).
+///
+/// That context expresses rules a plain day predicate cannot — e.g.
+/// the hostel rule from Flutter's docs (`date_picker.dart:1055-1057`):
 /// once a start is chosen, no end date may be picked after the next
 /// non-selectable day.
 pub type Md3SelectableRangePredicate = fn(Md3Date, Option<Md3Date>, Option<Md3Date>) -> bool;
@@ -202,13 +207,14 @@ fn range_predicate_eq(
 pub struct Md3DatePickerState {
     /// Presentation mode.
     pub mode: Md3DatePickerMode,
-    /// Initial calendar/input entry mode (WP-23-14/MAT-07),
-    /// mirroring Flutter's `initialEntryMode`
-    /// (`date_picker.dart:202,318`, default
-    /// [`Md3DatePickerEntryMode::Calendar`]). Honored for the
-    /// toggleable modal families ([`Md3DatePickerMode::Modal`] /
-    /// [`Md3DatePickerMode::ModalInput`]); the fixed modes
-    /// (`Docked`, `CalendarOnly`, `InputOnly`) override it — see
+    /// Initial calendar/input entry mode (WP-23-14/MAT-07), mirroring
+    /// Flutter's `initialEntryMode` (`date_picker.dart:202,318`,
+    /// default [`Md3DatePickerEntryMode::Calendar`]).
+    ///
+    /// Honored for the toggleable modal families
+    /// ([`Md3DatePickerMode::Modal`] /
+    /// [`Md3DatePickerMode::ModalInput`]); the fixed modes (`Docked`,
+    /// `CalendarOnly`, `InputOnly`) override it — see
     /// [`Self::effective_entry_mode`]. Set it through
     /// [`Self::with_initial_entry_mode`] so `show_input` follows.
     pub initial_entry_mode: Md3DatePickerEntryMode,
@@ -230,10 +236,12 @@ pub struct Md3DatePickerState {
     /// Dates that are rendered but cannot be selected.
     pub disabled_dates: Vec<Md3Date>,
     /// Optional extra predicate a date must satisfy to be selectable
-    /// (md-inputs WP-9/DP2), combined with the bounds and the
-    /// `disabled_dates` denylist: a date is enabled only when it is
-    /// inside [`Self::min_date`]..=[`Self::max_date`], not denylisted,
-    /// and this predicate (when set) accepts it. Flutter's
+    /// (md-inputs WP-9/DP2).
+    ///
+    /// It is combined with the bounds and the `disabled_dates`
+    /// denylist: a date is enabled only when it is inside
+    /// [`Self::min_date`]..=[`Self::max_date`], not denylisted, and
+    /// this predicate (when set) accepts it. Flutter's
     /// `selectableDayPredicate` is the model; hosts commonly pass a
     /// weekdays-only check.
     pub selectable_day: Option<fn(Md3Date) -> bool>,
@@ -250,12 +258,13 @@ pub struct Md3DatePickerState {
     /// legacy measures.
     pub dialog_orientation: Md3PickerDialogOrientation,
     /// Whether the text-input presentation is active (WP-10/DP3).
-    /// The live toggle state of the toggleable modal families
-    /// ([`Md3DatePickerMode::Modal`] / [`Md3DatePickerMode::ModalInput`],
-    /// WP-23-14/MAT-07): seeded from [`Self::initial_entry_mode`]
-    /// and flipped by the header toggle; the content rebuilds on
-    /// change. Fixed presentations ignore it (see
-    /// [`Self::input_active`]).
+    ///
+    /// This is the live toggle state of the toggleable modal families
+    /// ([`Md3DatePickerMode::Modal`] /
+    /// [`Md3DatePickerMode::ModalInput`], WP-23-14/MAT-07): seeded
+    /// from [`Self::initial_entry_mode`] and flipped by the header
+    /// toggle; the content rebuilds on change. Fixed presentations
+    /// ignore it (see [`Self::input_active`]).
     pub show_input: bool,
     /// Optional help text above the headline (WP-10/DP3); dialog
     /// check defaults to the localized "Select date" label.
@@ -280,9 +289,12 @@ pub struct Md3DatePickerState {
     /// the crate takes it from the caller so the picker stays clock-free.
     pub today: Option<Md3Date>,
     /// Locale governing the calendar week start and weekday/month
-    /// labels. Defaults to English; [`Md3DatePicker::spawn`](super::date_builder::Md3DatePicker::spawn)
-    /// snapshots it from the active [`Md3Theme`](crate::foundations::theme::Md3Theme)
-    /// and the frame sync rewrites it live on theme-locale changes.
+    /// labels. Defaults to English.
+    ///
+    /// [`Md3DatePicker::spawn`](super::date_builder::Md3DatePicker::spawn)
+    /// snapshots it from the active
+    /// [`Md3Theme`](crate::foundations::theme::Md3Theme) and the frame
+    /// sync rewrites it live on theme-locale changes.
     pub locale: Locale,
 }
 
@@ -505,12 +517,13 @@ impl Md3DatePickerState {
         self.mode.is_modal() && self.effective_entry_mode().allows_toggle()
     }
 
-    /// Returns `true` when the text-input presentation is active:
-    /// always for the fixed input presentation, never for the
-    /// fixed calendar presentations, and toggle-driven
-    /// ([`Self::show_input`]) for the toggleable modal families —
-    /// both [`Md3DatePickerMode::Modal`] (Flutter's default,
-    /// starting from [`Md3DatePickerEntryMode::Calendar`]) and
+    /// Returns `true` when the text-input presentation is active.
+    ///
+    /// Always for the fixed input presentation, never for the fixed
+    /// calendar presentations, and toggle-driven ([`Self::show_input`])
+    /// for the toggleable modal families — both
+    /// [`Md3DatePickerMode::Modal`] (Flutter's default, starting from
+    /// [`Md3DatePickerEntryMode::Calendar`]) and
     /// [`Md3DatePickerMode::ModalInput`] (WP-23-14/MAT-07).
     #[must_use]
     pub const fn input_active(&self) -> bool {
@@ -522,16 +535,21 @@ impl Md3DatePickerState {
     }
 
     /// Returns `true` when the configured bounds and the seeded
-    /// selection satisfy Flutter's date-picker constructor asserts
-    /// (WP-23-14/MAT-08, `date_picker.dart:341-349` and the range
-    /// counterpart in `showDateRangePicker`): `lastDate` is on or
-    /// after `firstDate`, the initial (start) date lies inside the
-    /// bounds, a range end lies inside the bounds and not before
-    /// the start, and every seeded endpoint passes
-    /// [`Self::is_date_enabled`] (bounds, denylist, and the
-    /// selectable-day / selectable-range predicates — Flutter's
-    /// `selectableDayPredicate(initialDate)` assert). Unset bounds
-    /// stay open, so unbounded inline pickers validate trivially.
+    /// selection satisfy Flutter's date-picker constructor asserts.
+    ///
+    /// Mirrors WP-23-14/MAT-08, `date_picker.dart:341-349` and the
+    /// range counterpart in `showDateRangePicker`:
+    ///
+    /// - `lastDate` is on or after `firstDate`;
+    /// - the initial (start) date lies inside the bounds;
+    /// - a range end lies inside the bounds and not before the start;
+    /// - every seeded endpoint passes [`Self::is_date_enabled`]
+    ///   (bounds, denylist, and the selectable-day / selectable-range
+    ///   predicates — Flutter's `selectableDayPredicate(initialDate)`
+    ///   assert).
+    ///
+    /// Unset bounds stay open, so unbounded inline pickers validate
+    /// trivially.
     #[must_use]
     pub fn seed_is_valid(&self) -> bool {
         if let (Some(first), Some(last)) = (self.min_date, self.max_date)
@@ -693,13 +711,14 @@ impl Md3DatePickerState {
             .is_none_or(|max| (self.visible_year, self.visible_month) < (max.year, max.month))
     }
 
-    /// Returns `true` when `date` satisfies the minimum, maximum, and disabled
-    /// date constraints, plus the optional `selectable_day` /
-    /// `selectable_range` predicates (md-inputs WP-9/DP2): every
-    /// configured constraint must accept the date. The range predicate
-    /// (WP-11/T22) additionally receives the current pending selection
-    /// (`Some(start)`, `end`) exactly like Flutter's
-    /// `_isDaySelectable` (`date_picker.dart:1590-1598`).
+    /// Returns `true` when `date` satisfies every configured constraint.
+    ///
+    /// That covers the minimum, maximum, and disabled date constraints,
+    /// plus the optional `selectable_day` / `selectable_range`
+    /// predicates (md-inputs WP-9/DP2). The range predicate (WP-11/T22)
+    /// additionally receives the current pending selection
+    /// (`Some(start)`, `end`) exactly like Flutter's `_isDaySelectable`
+    /// (`date_picker.dart:1590-1598`).
     #[must_use]
     pub fn is_date_enabled(&self, date: Md3Date) -> bool {
         if let Some(min) = self.min_date
@@ -907,6 +926,8 @@ const EN_MONTH_NAMES_WIDE_LOWER: [&str; 12] = [
     "november",
     "december",
 ];
+/// Abbreviated English month names, pre-lowercased for the same
+/// allocation-free fallback as `EN_MONTH_NAMES_WIDE_LOWER`.
 const EN_MONTH_NAMES_ABBREVIATED_LOWER: [&str; 12] = [
     "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
 ];
@@ -954,15 +975,17 @@ fn validated_date(year: i32, month: u8, day: u8) -> Option<Md3Date> {
 /// Returns `true` when numeric dates in `locale` read day-first.
 ///
 /// Common day-first locales by CLDR frequency — a deliberately
-/// non-exhaustive list, not a full CLDR table: the European
-/// day-first languages (`de`, `fr`, `es`, `it`, `nl`, `pt`, `da`,
-/// `sv`, `pl`, `cs`, `sk`, `fi`, `nb`, `nn`, `hr`, `sl`, `et`, `lv`,
-/// `lt`, `ro`, `el`) plus `tr`, `id`, and `vi`, and the day-first
-/// English regions `en-GB`/`en-AU`/`en-NZ`/`en-IE`. Everything else
-/// (default `en-US`, `fil`/`tl` for the Philippines, `zh`, `ja`, …)
-/// stays month-first. The swapped reading is still tried when the
-/// locale reading is not a real date, so this choice only decides
-/// genuinely ambiguous inputs such as `05/06/2026`.
+/// non-exhaustive list, not a full CLDR table:
+///
+/// - the European day-first languages (`de`, `fr`, `es`, `it`, `nl`,
+///   `pt`, `da`, `sv`, `pl`, `cs`, `sk`, `fi`, `nb`, `nn`, `hr`, `sl`,
+///   `et`, `lv`, `lt`, `ro`, `el`) plus `tr`, `id`, and `vi`;
+/// - the day-first English regions `en-GB`/`en-AU`/`en-NZ`/`en-IE`.
+///
+/// Everything else (default `en-US`, `fil`/`tl` for the Philippines,
+/// `zh`, `ja`, …) stays month-first. The swapped reading is still
+/// tried when the locale reading is not a real date, so this choice
+/// only decides genuinely ambiguous inputs such as `05/06/2026`.
 fn numeric_date_is_day_first(locale: &Locale) -> bool {
     if locale.language() == "en" {
         // Region subtag is the second `-`-separated component.

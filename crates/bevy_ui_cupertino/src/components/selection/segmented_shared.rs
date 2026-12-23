@@ -3,10 +3,11 @@
 //! Only the parts that are byte-identical between `segmented.rs` and
 //! `sliding_segmented.rs` live here: the change event, the label
 //! component, item/value bookkeeping, the radio-button accessibility
-//! node and its sync, and the per-segment focus/disabled surface. The
-//! animation models stay separate by design — colour fades with
+//! node and its sync, and the per-segment focus/disabled surface.
+//!
+//! The animation models stay separate by design — colour fades with
 //! per-segment disabled values (classic) versus the spring-driven
-//! thumb with a whole-control disabled flag (sliding) — so there is
+//! thumb with a whole-control disabled flag (sliding). There is
 //! deliberately no shared state trait: each widget keeps its own
 //! `select_index`/`advance` and delegates only the identical pieces.
 
@@ -68,9 +69,10 @@ where
 ///
 /// Bevy cannot measure text at spawn; the segmented controls use a
 /// per-character advance approximation (`0.55 × font size`) as the
-/// intrinsic basis until a real layout measurement is available. Sliding
-/// segments add `2 × SLIDING_SEGMENTED_MIN_PADDING_DP` on top of this
-/// (`_kSegmentMinPadding`, `sliding_segmented_control.dart:1258-1278`);
+/// intrinsic basis until a real layout measurement is available.
+///
+/// Sliding segments add `2 × SLIDING_SEGMENTED_MIN_PADDING_DP` on top of
+/// this (`_kSegmentMinPadding`, `sliding_segmented_control.dart:1258-1278`);
 /// classic segments have no per-segment padding (`segmented_control.dart:
 /// 751-767`).
 pub(super) fn approximate_label_intrinsic_width(label: &str, font_size_dp: f32) -> f32 {
@@ -95,8 +97,9 @@ pub(super) fn text_layout_width(layout: &TextLayoutInfo) -> Option<f32> {
 ///
 /// The measured width of an already-wrapped layout reports only the
 /// widest wrapped line, so adopting it verbatim would lock a segment
-/// at its wrapped width (`audit_shared_cupertino_segmented`). The
-/// approximation over the full label is the unwrapped floor; a real
+/// at its wrapped width (`audit_shared_cupertino_segmented`).
+///
+/// The approximation over the full label is the unwrapped floor; a real
 /// measurement above it (wider glyphs than the average advance) still
 /// wins, so adoption can only grow from the floor.
 pub(super) fn label_intrinsic_width(

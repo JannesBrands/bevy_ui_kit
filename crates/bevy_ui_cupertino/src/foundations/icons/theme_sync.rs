@@ -5,20 +5,25 @@
 //! variable-font axes, and colour binding of every
 //! [`CupertinoIconThemeBinding`] entity from its effective
 //! (nearest-scope) theme whenever the theme or a governing scope
-//! changes — Flutter rebuilds `Icon` widgets when the ambient
-//! `IconTheme` changes (`widgets/icon.dart:267-282`); this is the
-//! ECS equivalent on `bevy_ui` text components. Size precedence is
-//! Flutter's: the binding's explicit size wins, else the theme
-//! size, else the spawn fallback, scaled only when the resolved
-//! `applyTextScaling` gate holds. Colour precedence is explicit
-//! binding colour, else icon-theme colour, else the theme primary
-//! (Flutter's implied `IconTheme(primaryColor)`,
-//! `cupertino/theme.dart:124-130`), with the theme opacity dimmed
-//! in quadrant-wise. The text-scale factor is the effective
-//! theme's (scope snapshot or global, already converged with the
-//! media query by `theme_sync`); per-entity subtree `TextScaler`
-//! components are a component-sync concern (the button font sync
-//! owns its icons), not re-resolved here.
+//! changes.
+//!
+//! Flutter rebuilds `Icon` widgets when the ambient `IconTheme` changes
+//! (`widgets/icon.dart:267-282`); this is the ECS equivalent on
+//! `bevy_ui` text components.
+//!
+//! Size precedence is Flutter's: the binding's explicit size wins, else
+//! the theme size, else the spawn fallback, scaled only when the resolved
+//! `applyTextScaling` gate holds.
+//!
+//! Colour precedence is explicit binding colour, else icon-theme colour,
+//! else the theme primary (Flutter's implied `IconTheme(primaryColor)`,
+//! `cupertino/theme.dart:124-130`), with the theme opacity dimmed in
+//! quadrant-wise.
+//!
+//! The text-scale factor is the effective theme's (scope snapshot or
+//! global, already converged with the media query by `theme_sync`).
+//! Per-entity subtree `TextScaler` components are a component-sync
+//! concern (the button font sync owns its icons), not re-resolved here.
 
 use bevy::ecs::change_detection::{DetectChanges, Mut, Ref};
 use bevy::ecs::component::Component;
@@ -37,16 +42,20 @@ use super::super::theme::{CupertinoIconColor, CupertinoThemeData};
 /// the effective theme (WP-28-1, CUP-F06).
 ///
 /// Stamped by the shared icon spawns (`components::shared`) next to
-/// the `CupertinoIconColor` binding they seed: `explicit_size` is
-/// the authored widget size (`Some` for explicit spawns, `None`
-/// for themed spawns — Flutter's `Icon.size`, `widgets/icon.dart:271`),
-/// `fallback_size` is the spawn's widget-default size used when
-/// neither an explicit size nor a theme size exists, and
-/// `explicit_color` is the authored spawn colour (`None` for
-/// themed spawns, whose colour follows the live icon theme).
-/// Icons spawned without this binding (raw `CupertinoIconGlyph`
-/// spawns owned by widget syncs such as the tab bar's) are not
-/// touched by the live sync.
+/// the `CupertinoIconColor` binding they seed.
+///
+/// `explicit_size` is the authored widget size (`Some` for explicit
+/// spawns, `None` for themed spawns — Flutter's `Icon.size`,
+/// `widgets/icon.dart:271`). `fallback_size` is the spawn's
+/// widget-default size used when neither an explicit size nor a theme
+/// size exists.
+///
+/// `explicit_color` is the authored spawn colour (`None` for themed
+/// spawns, whose colour follows the live icon theme).
+///
+/// Icons spawned without this binding (raw `CupertinoIconGlyph` spawns
+/// owned by widget syncs such as the tab bar's) are not touched by the
+/// live sync.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct CupertinoIconThemeBinding {
     /// Authored widget size, if the spawn carried one explicitly.
@@ -78,11 +87,12 @@ impl CupertinoIconThemeBinding {
 /// effective icon theme (see the module docs).
 ///
 /// Gated like [`sync_cupertino_icons_system`](super::sync_cupertino_icons_system):
-/// idle frames only touch added/changed bindings; a global theme
-/// edit, a governing-scope edit/removal, or a reparenting dues the
-/// full pass. Writes land only on divergence, so a settled tree
-/// stays untouched and the colour sync's own `TextColor` writes
-/// are never fought (both derive from the same binding colour).
+/// idle frames only touch added/changed bindings; a global theme edit, a
+/// governing-scope edit/removal, or a reparenting dues the full pass.
+///
+/// Writes land only on divergence, so a settled tree stays untouched and
+/// the colour sync's own `TextColor` writes are never fought (both derive
+/// from the same binding colour).
 #[allow(
     clippy::too_many_arguments,
     reason = "the cohesive icon-theme sync: theme input plus scope dirty signals and binding queries share one gated pass"

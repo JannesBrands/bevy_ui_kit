@@ -4,19 +4,23 @@
 //! Like Flutter's `ScaleGestureRecognizer` (`gestures/scale.dart`), the
 //! recognizer tracks every pressed pointer on the surface, derives the
 //! focal point (average of positions), span (average deviation from the
-//! focal point) and rotation (line between the first two pointers), and
-//! accepts when the span delta passes the kind-aware scale slop, the
+//! focal point) and rotation (line between the first two pointers).
+//!
+//! It accepts when the span delta passes the kind-aware scale slop, the
 //! focal point travels past the pan slop, or the span ratio leaves the
-//! `1.05` band (`scale.dart:740-755`). A single moving pointer therefore
-//! also accepts — as a pure pan with scale `1.0`, exactly like Flutter.
+//! `1.05` band (`scale.dart:740-755`).
+//!
+//! A single moving pointer therefore also accepts — as a pure pan with
+//! scale `1.0`, exactly like Flutter.
 //!
 //! Configuration changes (a pointer joining or leaving) *rebase* the
 //! initial focal/span/line to the current values; if the gesture had
 //! started, `onScaleEnd` fires from that reconfigure step and the next
 //! move reports a fresh `onScaleStart` (Flutter's `_reconfigure`,
-//! `scale.dart:692-735`). A recognizer exists only when at least one
-//! scale callback is registered, mirroring Flutter's recognizer
-//! construction rule.
+//! `scale.dart:692-735`).
+//!
+//! A recognizer exists only when at least one scale callback is
+//! registered, mirroring Flutter's recognizer construction rule.
 //!
 //! Position updates arrive through Bevy's `PointerDrag` channel, which
 //! the picking backend routes to the press origin even outside the
@@ -72,15 +76,22 @@ pub struct ScaleGestureState {
     pub scale: f32,
     /// Device kind of the first tracked pointer.
     pub first_kind: GesturePointerKind,
+    /// Focal point at the last rebase, the acceptance baseline.
     initial_focal: Vec2,
+    /// Average span at the last rebase, the scale-ratio denominator.
     initial_span: f32,
+    /// Horizontal span at the last rebase.
     initial_horizontal_span: f32,
+    /// Vertical span at the last rebase.
     initial_vertical_span: f32,
+    /// First-two-pointer line at the last rebase, when two pointers were tracked.
     initial_line: Option<(Vec2, Vec2)>,
+    /// Focal point of the previous drag sample, used for the focal delta.
     previous_focal: Vec2,
     /// Retained scale-factor samples `(time, (scale, 0))` for the
     /// Flutter `_scaleVelocityTracker` LSQ estimate (INT-02).
     scale_velocity_samples: GestureVelocityHistory,
+    /// Latest least-squares scale velocity, or `-1.0` before any sample.
     last_scale_velocity: f32,
 }
 

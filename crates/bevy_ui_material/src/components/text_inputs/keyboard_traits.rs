@@ -1,13 +1,15 @@
 //! Shared edit-operation traits of the Md3 text field and search
-//! states (extracted from `keyboard.rs` for the line limit,
-//! found-text WP-7).
+//! states.
+//!
+//! Extracted from `keyboard.rs` for the line limit (found-text WP-7).
 //!
 //! Both states expose the same Flutter editing vocabulary over one
-//! persistent [`TextEditCore`](bevy_ui_foundation::TextEditCore);
-//! the blanket [`TextEditState`] implementation drives the generic
-//! operations (including the WP-7 visual-line moves) directly on
-//! the core, bracketed by each state's pub-field syncs, while the
-//! state-specific operations (formatter pipeline, limit rejection,
+//! persistent [`TextEditCore`](bevy_ui_foundation::TextEditCore). The
+//! blanket [`TextEditState`] implementation drives the generic
+//! operations (including the WP-7 visual-line moves) directly on the
+//! core, bracketed by each state's pub-field syncs.
+//!
+//! State-specific operations (formatter pipeline, limit rejection,
 //! newline rules) forward to [`TextEditCoreAccess`].
 
 use bevy::ecs::entity::Entity;
@@ -171,12 +173,15 @@ pub(super) trait TextEditState {
     /// Extends to the paragraph boundary, collapsing at the anchor
     /// on reversal (macOS Shift+Alt+Up/Down, WP-27-1/TXT-04).
     fn edit_extend_paragraph_collapse_at_reversal(&mut self, forward: bool);
-    /// Moves to the previous/next visual-line boundary
-    /// (`LineBoundary`, WP-24-1/TXT-03 Alt+arrows), optionally
-    /// extending; without a layout snapshot the paragraph-break
-    /// move above applies. Obscured fields move to the document
-    /// boundary instead (WP-25-6/TXT-03 rest: Flutter's `_linebreak()`
-    /// is `DocumentBoundary` under `obscureText`,
+    /// Moves to the previous/next visual-line boundary.
+    ///
+    /// This is `LineBoundary` (WP-24-1/TXT-03 Alt+arrows), optionally
+    /// extending; without a layout snapshot the paragraph-break move above
+    /// applies.
+    ///
+    /// Obscured fields move to the document boundary instead
+    /// (WP-25-6/TXT-03 rest: Flutter's `_linebreak()` is
+    /// `DocumentBoundary` under `obscureText`,
     /// `editable_text.dart:5574-5575`).
     fn edit_move_to_visual_line_break(
         &mut self,
@@ -212,16 +217,19 @@ pub(super) trait TextEditState {
 
 /// Primitive editing-core access shared by both text states.
 ///
-/// Each state owns one persistent [`TextEditCore`] and re-syncs it
-/// from its pub byte-offset fields around every operation
-/// (`sync_before` / `sync_after`). The `op_*` methods forward the
-/// operations whose semantics are state-specific (formatter pipeline
-/// and limit rejection on the text field, newline stripping and
-/// suggestion-highlight resets on the search state); the remaining
-/// cursor/selection movements are pure core operations and are
-/// implemented once, generically, by the blanket [`TextEditState`]
-/// impl below. [`Self::on_cursor_moved`] is the search state's
-/// suggestion-highlight reset hook (a no-op for the text field).
+/// Each state owns one persistent [`TextEditCore`] and re-syncs it from
+/// its pub byte-offset fields around every operation (`sync_before` /
+/// `sync_after`).
+///
+/// The `op_*` methods forward the operations whose semantics are
+/// state-specific (formatter pipeline and limit rejection on the text
+/// field, newline stripping and suggestion-highlight resets on the search
+/// state); the remaining cursor/selection movements are pure core
+/// operations and are implemented once, generically, by the blanket
+/// [`TextEditState`] impl below.
+///
+/// [`Self::on_cursor_moved`] is the search state's suggestion-highlight
+/// reset hook (a no-op for the text field).
 pub(super) trait TextEditCoreAccess {
     /// The state's persistent editing core.
     fn core_mut(&mut self) -> &mut TextEditCore;
@@ -474,13 +482,15 @@ impl TextEditCoreAccess for Md3SearchState {
     }
 }
 
-/// The one generic [`TextEditState`] implementation: state-specific
-/// operations forward to [`TextEditCoreAccess::op_*`], while
-/// select-all and every cursor/selection movement run directly on
-/// the persistent core, bracketed by the state's field syncs. Search
-/// movements reset the highlighted suggestion through
-/// [`TextEditCoreAccess::on_cursor_moved`]; select-all deliberately
-/// does not, matching the search state's inherent methods.
+/// The one generic [`TextEditState`] implementation.
+///
+/// State-specific operations forward to [`TextEditCoreAccess::op_*`],
+/// while select-all and every cursor/selection movement run directly on
+/// the persistent core, bracketed by the state's field syncs.
+///
+/// Search movements reset the highlighted suggestion through
+/// [`TextEditCoreAccess::on_cursor_moved`]; select-all deliberately does
+/// not, matching the search state's inherent methods.
 impl<T: TextEditCoreAccess> TextEditState for T {
     fn edit_read_only(&self) -> bool {
         self.op_read_only()

@@ -108,12 +108,12 @@ impl Default for Md3FocusRing {
 
 /// Tracks whether focus was last acquired through a pointer.
 ///
-/// Flutter's `FocusHighlightMode.traditional` paints the focus indicator only
-/// for keyboard navigation. Clicking or touching a control still focuses it,
-/// but must never draw the ring. The plugin sets [`Self::pointer_focus`] from a
-/// [`PointerPress`] observer and clears it again whenever keyboard traversal
-/// runs (see [`handle_md3_keyboard_traversal_system`]), which is exactly the
-/// transition Flutter performs when it switches the highlight mode back to
+/// Flutter's `FocusHighlightMode.traditional` paints the focus indicator only for keyboard
+/// navigation. Clicking or touching a control still focuses it, but must never draw the ring.
+///
+/// The plugin sets [`Self::pointer_focus`] from a [`PointerPress`] observer and clears it again
+/// whenever keyboard traversal runs (see [`handle_md3_keyboard_traversal_system`]). That is
+/// exactly the transition Flutter performs when it switches the highlight mode back to
 /// traditional keyboard input.
 #[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Md3FocusRingPolicy {
@@ -124,10 +124,10 @@ pub struct Md3FocusRingPolicy {
 /// Suppresses the keyboard focus ring of an [`Md3FocusRing`] entity.
 ///
 /// The ring component stays attached, so focus mirroring
-/// ([`sync_focus_interaction_state_system`]) and tab-stop parking keep
-/// working unchanged; only the paint is suppressed, for controls whose
-/// own border already signals keyboard focus — an outlined text field
-/// whose focused outline differs from its resting outline. Text fields
+/// ([`sync_focus_interaction_state_system`]) and tab-stop parking keep working unchanged.
+///
+/// Only the paint is suppressed, for controls whose own border already signals keyboard focus:
+/// an outlined text field whose focused outline differs from its resting outline. Text fields
 /// sync this marker from their resolved border.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[allow(
@@ -202,12 +202,13 @@ pub fn sync_focus_interaction_state_system(
 /// [`Md3InteractionState::focused`], in that order of precedence. Disabled
 /// controls never show a ring, matching Material Design 3.
 ///
-/// [`Md3FocusRingPolicy::pointer_focus`] suppresses the ring for focus that
-/// was acquired by a mouse or touch press. Flutter only paints the indicator
-/// for keyboard navigation (`FocusHighlightMode.traditional`), so a click that
-/// focuses a button must not draw the Material outline. The next `Tab` or
-/// arrow traversal clears the suppression again. An outlined text field
-/// never paints the ring if its own border already shows the focus.
+/// [`Md3FocusRingPolicy::pointer_focus`] suppresses the ring for focus acquired by a mouse or
+/// touch press. Flutter only paints the indicator for keyboard navigation
+/// (`FocusHighlightMode.traditional`), so a click that focuses a button must not draw the
+/// Material outline.
+///
+/// The next `Tab` or arrow traversal clears the suppression again. An outlined text field never
+/// paints the ring if its own border already shows the focus.
 #[allow(
     private_interfaces,
     reason = "the suppression marker is internal to the a11y module while the system stays public for standalone hosts (same split as the text-field visual sync)"
@@ -237,27 +238,26 @@ pub fn sync_focus_ring_system(
     }
 }
 
-/// Whether Bevy's focused-input dispatch already emits widget activation
-/// (`Activate` for `Button`, `ValueChange<bool>` for `Checkbox`) for
-/// keyboard presses.
+/// Whether Bevy's focused-input dispatch already emits widget activation for keyboard presses.
 ///
-/// `Md3CorePlugin` (and its `finish` pass) sets this from whether
-/// `InputDispatchPlugin` ended up registered: in full apps the native
-/// widgets own activation and [`handle_md3_keyboard_traversal_system`]
-/// must emit only [`Md3KeyboardActivated`] for them (emitting `Activate`
-/// too double-toggles every Md3 button/checkbox observer); in headless
-/// apps without dispatch the traversal system remains the sole activation
-/// source. Absent resource (system used standalone) also means "not
-/// owned", preserving the standalone behaviour.
+/// That means `Activate` for `Button` and `ValueChange<bool>` for `Checkbox`. `Md3CorePlugin`
+/// (and its `finish` pass) sets this from whether `InputDispatchPlugin` ended up registered.
+///
+/// In full apps the native widgets own activation and
+/// [`handle_md3_keyboard_traversal_system`] must emit only [`Md3KeyboardActivated`] for them:
+/// emitting `Activate` too double-toggles every MD3 button/checkbox observer.
+///
+/// In headless apps without dispatch the traversal system remains the sole activation source.
+/// An absent resource (system used standalone) also means "not owned", preserving the
+/// standalone behaviour.
 #[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Md3NativeKeyboardActivation(pub bool);
 
-/// The native-ownership probes plus the shared frame state as one
-/// system parameter (WP-22-5/F-03), keeping
-/// [`handle_md3_keyboard_traversal_system`] within Bevy's
-/// 16-parameter limit: the dispatch-activation mirror, the
-/// foundation tab probe, and the foundation `FocusKeyFrameState`
-/// consulted before re-handling any key.
+/// Bundles the native-ownership probes and the shared frame state into one system parameter.
+///
+/// This keeps [`handle_md3_keyboard_traversal_system`] within Bevy's 16-parameter limit
+/// (WP-22-5/F-03). It holds the dispatch-activation mirror, the foundation tab probe, and the
+/// foundation `FocusKeyFrameState` consulted before re-handling any key.
 #[derive(bevy::ecs::system::SystemParam)]
 pub struct Md3NativeKeyboardProbes<'w> {
     /// Whether native dispatch owns widget activation.
@@ -277,20 +277,20 @@ pub struct Md3NativeKeyboardProbes<'w> {
 /// the outline there, so it follows the visible shape and not the larger
 /// touch target.
 ///
-/// A visible ring writes the ring's own [`Md3FocusRing::width_dp`]/
-/// [`Md3FocusRing::offset_dp`] geometry (sanitised: non-finite falls back
-/// to the Material tokens, negatives clamp to zero) with the theme's
-/// secondary colour; an invisible ring collapses the outline to zero
-/// width/offset and [`Color::NONE`] instead of removing the component,
-/// because repeated insertion and removal would move the entity between
-/// archetypes every frame. Both branches compare the full [`Outline`]
-/// before writing — including colour — so a stale non-zero outline from
-/// any earlier state is cleared, and idle frames stay change-detection
+/// A visible ring writes its own [`Md3FocusRing::width_dp`]/[`Md3FocusRing::offset_dp`]
+/// geometry with the theme's secondary colour. Geometry is sanitised: non-finite values fall
+/// back to the Material tokens, and negatives clamp to zero.
+///
+/// An invisible ring collapses the outline to zero width/offset and [`Color::NONE`] instead of
+/// removing the component, because repeated insertion and removal would move the entity between
+/// archetypes every frame.
+///
+/// Both branches compare the full [`Outline`] before writing, including colour, so a stale
+/// non-zero outline from any earlier state is cleared and idle frames stay change-detection
 /// free.
 ///
-/// The system tolerates entities without a [`Md3FocusRing`] and entities that
-/// never received an [`Outline`]: the latter get one inserted on the first
-/// visible frame.
+/// The system tolerates entities without a [`Md3FocusRing`] and entities that never received an
+/// [`Outline`]: the latter get one inserted on the first visible frame.
 pub fn sync_focus_ring_visual_system(
     theme: Res<Md3Theme>,
     mut scheme_cache: Option<ResMut<Md3SchemeCache>>,
@@ -390,37 +390,35 @@ pub struct Md3KeyboardDismissed {
     pub entity: Entity,
 }
 
-/// Explicit sequential focus order: host override over Bevy's tab
-/// hierarchy.
+/// Explicit sequential focus order: a host override over Bevy's tab hierarchy.
 ///
-/// When [`Self::order`] is non-empty it is authoritative for `Tab` /
-/// `Shift+Tab`: [`handle_md3_keyboard_traversal_system`] steps it first
-/// (WP-28-2 — Flutter's `FocusTraversalOrder` precedence over reading
-/// order, and the host/test contract). Only with an empty order does
-/// the Bevy `TabGroup`/`TabIndex` hierarchy decide, resolved through
-/// Bevy's `TabNavigation` system parameter (and, in windowed apps,
-/// through `TabNavigationPlugin`'s window observer); the system's own
-/// native `TabIndex`-stop tier remains the last fallback when no group
-/// gathers a stop for the current focus. The explicit tier leads
-/// because it is the only deterministic one for a current focus that
-/// is not itself a stop (a text field's native value child): upstream
-/// navigation then returns the first gathered stop, whose group wins
-/// by query iteration order across equal-order groups, while `step()`
-/// here is a pure query over the registered list — it receives no
-/// `World` or queries, so it cannot read `TabIndex` components, and
-/// needs none. Hosts that want hierarchy order simply leave the list
-/// empty.
+/// When [`Self::order`] is non-empty it is authoritative for `Tab` / `Shift+Tab`, and
+/// [`handle_md3_keyboard_traversal_system`] steps it first (WP-28-2: Flutter's
+/// `FocusTraversalOrder` precedence over reading order, and the host/test contract).
 ///
-/// Widgets that manage focus themselves can disable
-/// [`Self::group_navigation`] to keep arrow keys out of the traversal; the
-/// flag is still honoured by the keyboard system before it consults Bevy's
-/// directional navigation map or this list. Since WP-22-9/F-08 the map
-/// also carries the foundation feed's generated geometric edges for
-/// `AutoDirectionalNavigation`-marked roots (manual edges such as the
-/// segmented/toggle neighbour edges still win), so the sequential
-/// `step` below is only the explicit-host-order tier for roots with
-/// neither a map edge nor fed geometry — and a handled or opted-out
-/// arrow is recorded in the shared foundation frame state so the
+/// Only with an empty order does the Bevy `TabGroup`/`TabIndex` hierarchy decide, resolved
+/// through Bevy's `TabNavigation` system parameter (and, in windowed apps, through
+/// `TabNavigationPlugin`'s window observer).
+///
+/// The system's own native `TabIndex`-stop tier remains the last fallback when no group gathers
+/// a stop for the current focus. The explicit tier leads because it is the only deterministic
+/// one for a current focus that is not itself a stop (a text field's native value child).
+///
+/// Upstream navigation then returns the first gathered stop, whose group wins by query
+/// iteration order across equal-order groups. By contrast, `step()` here is a pure query over
+/// the registered list: it receives no `World` or queries, so it cannot read `TabIndex`
+/// components, and needs none. Hosts that want hierarchy order simply leave the list empty.
+///
+/// Widgets that manage focus themselves can disable [`Self::group_navigation`] to keep arrow
+/// keys out of the traversal. The flag is still honoured by the keyboard system before it
+/// consults Bevy's directional navigation map or this list.
+///
+/// Since WP-22-9/F-08 the map also carries the foundation feed's generated geometric edges for
+/// `AutoDirectionalNavigation`-marked roots (manual edges such as the segmented/toggle neighbour
+/// edges still win), so the sequential `step` above is only the explicit-host-order tier for
+/// roots with neither a map edge nor fed geometry.
+///
+/// A handled or opted-out arrow is recorded in the shared foundation frame state so the
 /// foundation directional pass after this system never re-steps it.
 #[derive(Resource, Debug, Clone, PartialEq, Eq)]
 pub struct Md3FocusTraversal {
@@ -524,14 +522,14 @@ const fn arrow_octant(key: KeyCode, rtl: bool) -> Option<CompassOctant> {
     }
 }
 
-/// Ordered `(TabIndex, Entity ordinal, entity)` stops for the
-/// no-group `Tab` fallback tier (WP-22-1/F-01): visible sequential
-/// stops only (`TabIndex >= 0`, `InheritedVisibility` unset or visible
-/// — upstream's gather rules), sorted exactly like the text-input
-/// `next`/`previous` stepper so both tiers agree on the order. The
-/// query's `Without<FocusSurfaceState>` filter (at the call site) keeps
-/// foundation-bound surfaces out: the foundation polling traversal owns
-/// those while no group gathers.
+/// Ordered `(TabIndex, Entity ordinal, entity)` stops for the no-group `Tab` fallback tier.
+///
+/// Only visible sequential stops are returned (`TabIndex >= 0`, `InheritedVisibility` unset or
+/// visible, matching upstream's gather rules), sorted exactly like the text-input
+/// `next`/`previous` stepper so both tiers agree on the order (WP-22-1/F-01).
+///
+/// The query's `Without<FocusSurfaceState>` filter (at the call site) keeps foundation-bound
+/// surfaces out: the foundation polling traversal owns those while no group gathers.
 fn sequential_tab_stops(
     tabs: &Query<(Entity, &TabIndex, Option<&InheritedVisibility>), Without<FocusSurfaceState>>,
 ) -> Vec<(i32, u32, Entity)> {
@@ -548,67 +546,67 @@ fn sequential_tab_stops(
 
 /// Thin keyboard layer on top of Bevy focus navigation.
 ///
-/// A non-empty explicit [`Md3FocusTraversal`] order steps `Tab` /
-/// `Shift+Tab` first (WP-28-2: authoritative host order, and the only
-/// deterministic tier for a current focus that is not itself a stop —
-/// see the resource docs); with an empty order they delegate to Bevy's
-/// `TabNavigation` (`TabGroup`/`TabIndex` hierarchy order), and arrow
-/// keys delegate to Bevy's `DirectionalNavigationMap`, with horizontal
-/// arrows mirrored in RTL; the map carries manual edges plus the
-/// foundation feed's generated geometric edges for marked roots
-/// (WP-22-9/F-08). When the Bevy hierarchy cannot navigate (no
-/// `TabGroup` gathers a stop, or no directional edge and none blocked)
-/// and the explicit list is empty —
-/// the default-app shape, where the root group on the primary window
-/// gathers nothing because Bevy UI roots are parentless (WP-22-1/F-01;
-/// since WP-25-3/F-38 the foundation materializes the root group on
-/// parentless root containers, so that shape gathers natively and
-/// only stops outside every `Node` root reach this tier)
-/// — `Tab` falls back to stepping the native sequential `TabIndex`
-/// stops in `(TabIndex, spawn ordinal)` order through the foundation's
-/// shared [`bevy_ui_foundation::step_tab_focus`] (the same tier the
-/// text-input `next`/`previous` actions use), which also covers
-/// headless hosts without a window. Only when
-/// the native tab engine's window observer will actually fire — probe
-/// ([`NativeTabNavigationActive`]: tab navigation *and* focused-input
-/// dispatch registered, mirrored again by
-/// [`Md3NativeKeyboardActivation`]) on, a primary window present
-/// for the observer to attach to, *and* the engine gathering from
-/// the current focus ([`TabGroupGatherable::is_gatherable_for`],
-/// WP-22-1 + WP-25-3/FOK-18 —
-/// probe+window alone left default-app `Tab` dead: upstream errors
-/// `NoTabGroups` and this system stood down; a grouped stop
-/// elsewhere likewise no longer silences the fallback for an
-/// ungrouped focus) — has it already handled
-/// `Tab` via dispatch this frame, so this system must not step again
-/// (WP-6: the gate is that conjunction, not the window alone — a
-/// window without dispatch would otherwise leave `Tab` dead); it still
-/// handles
-/// activation, dismissal, and
-/// highlight-mode restoration. `Enter`/`Space` always emit [`Md3KeyboardActivated`], plus
-/// Bevy's `Activate` only when the focused entity is not a native
-/// `Button`/`Checkbox` widget (or native dispatch is absent, see
-/// [`Md3NativeKeyboardActivation`]): in full apps Bevy's own widget
-/// observers already turn the dispatched `Enter`/`Space` into `Activate`
-/// (buttons) or `ValueChange<bool>` (checkboxes), and emitting `Activate`
-/// here too would toggle every Md3 button and checkbox twice. `Escape`
-/// emits [`Md3KeyboardDismissed`] — behaviours Bevy navigation does not
-/// provide.
+/// A non-empty explicit [`Md3FocusTraversal`] order steps `Tab` / `Shift+Tab` first (WP-28-2:
+/// authoritative host order, and the only deterministic tier for a current focus that is not
+/// itself a stop; see the resource docs). With an empty order, `Tab` delegates to Bevy's
+/// `TabNavigation` (`TabGroup`/`TabIndex` hierarchy order).
 ///
-/// WP-22-5/F-03: keys the foundation frame state records as
-/// handled/skipped or shortcut-consumed this frame are skipped
-/// entirely (no activation/dismissal/step re-handling) — the same
-/// shared state the foundation dispatch chain writes, instead of a
-/// per-widget guard. The system tolerates missing [`ButtonInput`],
-/// [`InputFocus`], directional map, or traversal resources so
-/// headless apps and tests never panic. Events are triggered on
-/// the focused entity, which lets observers sit directly on widgets.
+/// Arrow keys delegate to Bevy's `DirectionalNavigationMap`, with horizontal arrows mirrored in
+/// RTL. The map carries manual edges plus the foundation feed's generated geometric edges for
+/// marked roots (WP-22-9/F-08).
 ///
-/// Any key press also clears [`Md3FocusRingPolicy::pointer_focus`] and
-/// restores [`InputFocusVisible`], so the focus ring appears again as soon as
-/// the user navigates by keyboard, matching Flutter's switch back to
-/// `FocusHighlightMode.traditional` (`FocusManager` switches mode on key
-/// events rather than only on successful focus moves).
+/// When the Bevy hierarchy cannot navigate (no `TabGroup` gathers a stop, or no directional edge
+/// and none blocked) and the explicit list is empty, `Tab` falls back to the native sequential
+/// `TabIndex` stops in `(TabIndex, spawn ordinal)` order.
+///
+/// The step goes through the foundation's shared [`bevy_ui_foundation::step_tab_focus`], the
+/// same tier the text-input `next`/`previous` actions use, which also covers headless hosts
+/// without a window. That fallback covers the default-app shape, where the root group on the
+/// primary window gathers nothing because Bevy UI roots are parentless (WP-22-1/F-01).
+///
+/// Since WP-25-3/F-38 the foundation materializes the root group on parentless root containers,
+/// so that shape gathers natively and only stops outside every `Node` root reach this tier.
+///
+/// Only when the native tab engine's window observer will actually fire does this system stand
+/// down for `Tab`:
+///
+/// * the probe ([`NativeTabNavigationActive`]: tab navigation *and* focused-input dispatch
+///   registered, mirrored again by [`Md3NativeKeyboardActivation`]) is on,
+/// * a primary window is present for the observer to attach to, and
+/// * the engine gathers from the current focus ([`TabGroupGatherable::is_gatherable_for`],
+///   WP-22-1 + WP-25-3/FOK-18).
+///
+/// In that case dispatch has already handled `Tab` this frame, so stepping again would move
+/// focus twice per press (WP-6: the gate is that conjunction, not the window alone; a window
+/// without dispatch would otherwise leave `Tab` dead).
+///
+/// Probe plus window alone left default-app `Tab` dead: upstream errors `NoTabGroups` and this
+/// system stood down. A grouped stop elsewhere likewise no longer silences the fallback for an
+/// ungrouped focus. The system still handles activation, dismissal, and highlight-mode
+/// restoration.
+///
+/// `Enter`/`Space` always emit [`Md3KeyboardActivated`], plus Bevy's `Activate` only when the
+/// focused entity is not a native `Button`/`Checkbox` widget (or native dispatch is absent; see
+/// [`Md3NativeKeyboardActivation`]).
+///
+/// In full apps Bevy's own widget observers already turn the dispatched `Enter`/`Space` into
+/// `Activate` (buttons) or `ValueChange<bool>` (checkboxes), and emitting `Activate` here too
+/// would toggle every MD3 button and checkbox twice. `Escape` emits [`Md3KeyboardDismissed`]:
+/// behaviours Bevy navigation does not provide.
+///
+/// WP-22-5/F-03: keys the foundation frame state records as handled/skipped or
+/// shortcut-consumed this frame are skipped entirely (no activation/dismissal/step
+/// re-handling). That is the same shared state the foundation dispatch chain writes, instead of
+/// a per-widget guard.
+///
+/// The system tolerates missing [`ButtonInput`], [`InputFocus`], directional map, or traversal
+/// resources so headless apps and tests never panic. Events are triggered on the focused entity,
+/// which lets observers sit directly on widgets.
+///
+/// Any key press also clears [`Md3FocusRingPolicy::pointer_focus`] and restores
+/// [`InputFocusVisible`], so the focus ring appears again as soon as the user navigates by
+/// keyboard. This matches Flutter's switch back to `FocusHighlightMode.traditional`
+/// (`FocusManager` switches mode on key events rather than only on successful focus moves).
 #[allow(
     clippy::too_many_arguments,
     reason = "Bevy system parameters are injected, not called; each is an independent optional resource/query the headless-tolerant traversal needs"

@@ -10,6 +10,7 @@ use super::*;
 // Base primitives catalog (bevy_ui_foundation)
 // ---------------------------------------------------------------------------
 
+/// Spawns the base-primitives catalog section with all of its demo cards.
 pub(super) fn spawn_primitives_catalog(
     commands: &mut Commands,
     root: Entity,
@@ -56,6 +57,7 @@ pub(super) fn spawn_primitives_catalog(
     section
 }
 
+/// Spawns a titled primitive card with the shared fixed-column styling.
 pub(super) fn spawn_primitive_card(
     commands: &mut Commands,
     parent: Entity,
@@ -117,6 +119,7 @@ pub(super) fn spawn_vertical_gap(commands: &mut Commands, parent: Entity, height
         .id()
 }
 
+/// Spawns a caption label with Flutter's 8/4 top and bottom padding.
 pub(super) fn spawn_primitive_caption(
     commands: &mut Commands,
     parent: Entity,
@@ -146,6 +149,7 @@ pub(super) fn spawn_primitive_caption(
         .spawn_into(commands, Some(holder));
 }
 
+/// Spawns the layout and display card: row, column, stack, grid, clipping and opacity.
 fn spawn_layout_card(commands: &mut Commands, parent: Entity, theme: &Md3Theme) {
     let scheme = theme.color_scheme();
     let card = spawn_primitive_card(commands, parent, theme, "Layout & Display");
@@ -299,6 +303,7 @@ fn spawn_layout_card(commands: &mut Commands, parent: Entity, theme: &Md3Theme) 
         .spawn_into(commands, Some(opacity_row));
 }
 
+/// Spawns the scrolling card with a plain `ScrollView` and a virtualized list.
 fn spawn_scroll_card(commands: &mut Commands, parent: Entity, theme: &Md3Theme) {
     let scheme = theme.color_scheme();
     let card = spawn_primitive_card(commands, parent, theme, "Scroll & Virtualisierung");
@@ -408,6 +413,7 @@ fn spawn_scroll_card(commands: &mut Commands, parent: Entity, theme: &Md3Theme) 
     ));
 }
 
+/// Spawns the motion card demonstrating animated boxes, opacity and reactive text.
 fn spawn_motion_card(commands: &mut Commands, parent: Entity, theme: &Md3Theme) {
     let scheme = theme.color_scheme();
     let card = spawn_primitive_card(commands, parent, theme, "Motion & Reactive");

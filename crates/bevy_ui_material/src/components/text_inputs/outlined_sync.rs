@@ -56,10 +56,12 @@ pub(super) struct OutlinedPart<'a> {
 
 /// Label and notch geometry in container padding-box coordinates (the
 /// origin absolutely positioned children of the container resolve
-/// against). `start` is measured from the inline-start padding edge;
-/// the caller maps it to `left` (LTR) or `right` (RTL). The corner
-/// pieces reach past the padding box by the border width to cover the
-/// container's outer corners.
+/// against).
+///
+/// `start` is measured from the inline-start padding edge; the caller
+/// maps it to `left` (LTR) or `right` (RTL). The corner pieces reach
+/// past the padding box by the border width to cover the container's
+/// outer corners.
 pub(super) struct OutlinedLabelGeometry {
     /// Start-edge offset of the label's inline-start side.
     pub(super) start: f32,
@@ -74,16 +76,19 @@ pub(super) struct OutlinedLabelGeometry {
 /// Pure shared geometry for spawn and the runtime sync.
 ///
 /// Inline the label sits at the value start (`pad_start`), vertically
-/// centred in the shell; floated it is centred on the top border
+/// centred in the shell. Floated it is centred on the top border
 /// (`border_width / 2` from the outer edge, i.e. `-border_width / 2`
 /// from the padding-box top) and inset 4 dp into the gap
 /// (`pad_start + 4`, mirroring Flutter's 4 dp gap padding).
+///
 /// `label_height` is the text line height (the outlined label box
 /// equals its line box), `shell_height` the container's border-box
-/// height. `progress` is the eased
-/// [`Md3TextFieldMotion::label_progress`] travel (and Flutter's
-/// `gapPercentage`): the gap opens from `pad_start + 4` in
-/// proportion, exactly like `OutlineInputBorder.paint`.
+/// height.
+///
+/// `progress` is the eased [`Md3TextFieldMotion::label_progress`]
+/// travel (and Flutter's `gapPercentage`): the gap opens from
+/// `pad_start + 4` in proportion, exactly like
+/// `OutlineInputBorder.paint`.
 #[must_use]
 pub(super) const fn outlined_label_geometry(
     progress: f32,
@@ -303,12 +308,13 @@ fn write_box(node: &mut Mut<'_, Node>, left: Val, right: Val, top: Val, width: V
 }
 
 /// Desired paint of one outer notch segment, shared by spawn and
-/// the runtime sync. The wrapper owns the visible extent up to the
-/// gap and clips its inner corner node; the inner node is sized at
-/// least twice the resolved radius in both directions so Bevy's
-/// half-shorter-side radius clamp cannot shrink it, and paints only
-/// its top colour (the container paints the below-diagonal arc half
-/// and the side border).
+/// the runtime sync.
+///
+/// The wrapper owns the visible extent up to the gap and clips its
+/// inner corner node. The inner node is sized at least twice the
+/// resolved radius in both directions so Bevy's half-shorter-side
+/// radius clamp cannot shrink it, and paints only its top colour (the
+/// container paints the below-diagonal arc half and the side border).
 pub(super) struct CornerPiecePaint {
     /// Wrapper inline-start offset.
     pub(super) wrapper_left: Val,
@@ -451,11 +457,13 @@ fn apply_field(
 }
 
 /// Desired paint of one outer segment at a physical top corner,
-/// shared by spawn and the runtime sync. `radius` is the container's
-/// resolved corner radius (the style radius before the first
-/// layout): the wrapper height covers the arc plus the border, and
-/// the inner corner is at least twice the radius in both directions
-/// so its resolved radius is never clamped below the container's.
+/// shared by spawn and the runtime sync.
+///
+/// `radius` is the container's resolved corner radius (the style radius
+/// before the first layout): the wrapper height covers the arc plus the
+/// border, and the inner corner is at least twice the radius in both
+/// directions so its resolved radius is never clamped below the
+/// container's.
 pub(super) fn corner_piece_paint(
     wrapper_left: Val,
     wrapper_right: Val,

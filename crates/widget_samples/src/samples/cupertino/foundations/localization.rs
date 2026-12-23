@@ -14,9 +14,12 @@ use super::common::{
     spawn_caption, spawn_card, spawn_node, spawn_row, spawn_text, spawn_text_weighted,
 };
 
+/// Marks the status text so the locale observer can find and refresh it.
 #[derive(Component)]
 struct LocaleStatus;
 
+/// Identifies which localized string a text entity displays, so switching
+/// the preset can rewrite it without tracking entities separately.
 #[derive(Component, Clone, Copy)]
 enum LocalizationKey {
     Clear,
@@ -40,12 +43,17 @@ enum LocalizationKey {
     MenuDismiss,
 }
 
+/// Bundles one preset's display name, locale tag, and string set.
 struct LocalizationPreset {
+    /// Display name shown in the status line.
     name: &'static str,
+    /// Locale tag written to `CupertinoThemeData::locale`, such as `en-US`.
     tag: &'static str,
+    /// String set copied into the `CupertinoLocalizations` resource.
     loc: CupertinoLocalizations,
 }
 
+/// Builds the sample page with a preset switcher and localized labels.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -201,6 +209,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Returns the preset for `index`, defaulting to English for other values.
 fn localization_preset(index: u32) -> LocalizationPreset {
     match index {
         1 => LocalizationPreset {
@@ -283,6 +292,7 @@ fn localization_preset(index: u32) -> LocalizationPreset {
     }
 }
 
+/// Formats the string for `key` from `loc`, for display in the sample table.
 fn localized_value(loc: &CupertinoLocalizations, key: LocalizationKey) -> String {
     match key {
         LocalizationKey::Clear => format!("clearButtonLabel: {}", loc.clear_button_label),
@@ -328,6 +338,7 @@ fn localized_value(loc: &CupertinoLocalizations, key: LocalizationKey) -> String
     }
 }
 
+/// Applies the selected preset to the resources and rewrites every label.
 fn on_locale_changed(
     changed: On<CupertinoSegmentedChanged>,
     mut localizations: ResMut<CupertinoLocalizations>,

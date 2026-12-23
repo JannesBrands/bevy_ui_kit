@@ -7,13 +7,16 @@
 //! helpers in `text_state`: smart dashes/quotes curl through the
 //! foundation transform ([`bevy_ui_foundation::apply_smart_punctuation`],
 //! forced off while obscured) and the state's capitalization mode
-//! applies with the caret context. Programmatic writes
-//! ([`Md3TextFieldState::set_value`]) bypass the preparation, as in
-//! Flutter. The native pull path is likewise prepared: the native pull
-//! diffs the buffer against the controller value and runs smart
-//! punctuation + capitalization over the inserted fragment with the
-//! insertion-point context (WP-30-1), so a raw IME/native edit matches
-//! the headless insert preparation.
+//! applies with the caret context.
+//!
+//! Programmatic writes ([`Md3TextFieldState::set_value`]) bypass the
+//! preparation, as in Flutter.
+//!
+//! The native pull path is likewise prepared: the native pull diffs
+//! the buffer against the controller value and runs smart punctuation and
+//! capitalization over the inserted fragment with the
+//! insertion-point context (WP-30-1), so a raw IME/native edit
+//! matches the headless insert preparation.
 
 use bevy::ecs::entity::Entity;
 use bevy_ui_foundation::apply_smart_punctuation;
@@ -127,6 +130,7 @@ impl Md3TextFieldState {
     /// Prepares a pulled native insertion (md-inputs WP-30-1):
     /// `old_raw` is the controller value before the pull and
     /// `new_raw` the candidate reconstructed from the native buffer.
+    ///
     /// The inserted grapheme run between the common prefix/suffix is
     /// run through the same smart-punctuation and capitalization
     /// preparation as headless user inserts, using the character
@@ -140,14 +144,16 @@ impl Md3TextFieldState {
     /// repeat-character insertions (e.g. `"aa" -> "aaa"`) the
     /// longest common prefix consumes the repeated characters, so
     /// the insertion is attributed to the end of the run even when
-    /// the native editor inserted at the start — the smart
-    /// punctuation/capitalization context (the character before
-    /// the insertion) can then differ from the headless path, and
-    /// edits whose changed run shares characters with its
-    /// neighbours can be misattributed the same way. When a
-    /// native backend can report its selection/range, hosts should
-    /// use that explicit range instead of this string diff; until
-    /// then this heuristic is the documented pull-path behaviour.
+    /// the native editor inserted at the start.
+    ///
+    /// The smart punctuation/capitalization context (the character
+    /// before the insertion) can then differ from the headless path,
+    /// and edits whose changed run shares characters with its
+    /// neighbours can be misattributed the same way.
+    ///
+    /// When a native backend can report its selection/range, hosts
+    /// should use that explicit range instead of this string diff;
+    /// until then this heuristic is the documented pull-path behaviour.
     pub(super) fn prepare_pulled_text(&self, old_raw: &str, new_raw: &str) -> String {
         let prefix = common_prefix_bytes(old_raw, new_raw);
         let suffix = common_suffix_bytes(old_raw, new_raw, prefix);
@@ -182,13 +188,15 @@ impl Md3TextFieldState {
         apply_text_capitalization(&smart, self.text_capitalization, before)
     }
 
-    /// Prepares user-entered `text` for insertion (WP-8/T26): smart
-    /// punctuation curls when enabled (see
+    /// Prepares user-entered `text` for insertion (WP-8/T26).
+    ///
+    /// Smart punctuation curls when enabled (see
     /// [`Self::smart_dashes_enabled`]/[`Self::smart_quotes_enabled`]),
-    /// then the state's capitalization mode applies with the
-    /// pre-insert caret context. Line-break policy and the
-    /// formatter pipeline stay with the shared `*_in` helpers the
-    /// callers feed the prepared text into.
+    /// then the state's capitalization mode applies with the pre-insert
+    /// caret context.
+    ///
+    /// Line-break policy and the formatter pipeline stay with the
+    /// shared `*_in` helpers the callers feed the prepared text into.
     ///
     /// The transform mirrors the Cupertino insert preparation: a
     /// `--` typed as two separate keystrokes does not merge into an
@@ -205,11 +213,12 @@ impl Md3TextFieldState {
     /// ([`Self::effective_max_chars`] with no composition active —
     /// `EnforcementNone` fields accept overlong input,
     /// md-inputs WP-5/T10); replacing a selection still succeeds
-    /// because it frees capacity first. Line breaks are ignored
-    /// because the field is single-line. The character passes the
-    /// insert preparation first (WP-8/T26): a typed quote curls by
-    /// its context and capitalization may expand it, in which case
-    /// the prepared fragment takes the string path.
+    /// because it frees capacity first.
+    ///
+    /// Line breaks are ignored because the field is single-line. The
+    /// character passes the insert preparation first (WP-8/T26): a
+    /// typed quote curls by its context and capitalization may expand
+    /// it, in which case the prepared fragment takes the string path.
     ///
     /// Returns `None` when nothing changed, otherwise the [`Md3TextChanged`]
     /// payload to trigger on `entity`.
@@ -231,6 +240,13 @@ impl Md3TextFieldState {
         self.insert_char_timed(entity, ch, Some(now_ms))
     }
 
+    /// Shared timed/untimed insert behind [`Self::insert_char`] and
+    /// [`Self::insert_char_at`].
+    ///
+    /// Prepares the character, then feeds it to [`insert_char_in`] (or
+    /// [`insert_str_in`] when capitalization expanded it) with the
+    /// effective limit, and finishes the edit through the formatter
+    /// pipeline. `now_ms` feeds the undo-coalescing window.
     fn insert_char_timed(
         &mut self,
         entity: Entity,
@@ -291,9 +307,10 @@ impl Md3TextFieldState {
     /// A non-empty selection is replaced first. Text is truncated so that
     /// the effective limit ([`Self::effective_max_chars`]) is never
     /// exceeded — except under `EnforcementNone`, where paste may
-    /// exceed it (md-inputs WP-5/T10). The text passes the insert
-    /// preparation first (WP-8/T26 smart punctuation and
-    /// capitalization, with the caret context).
+    /// exceed it (md-inputs WP-5/T10).
+    ///
+    /// The text passes the insert preparation first (WP-8/T26 smart
+    /// punctuation and capitalization, with the caret context).
     ///
     /// Returns `None` when nothing changed.
     #[must_use]
@@ -312,6 +329,13 @@ impl Md3TextFieldState {
         self.insert_str_timed(entity, text, Some(now_ms))
     }
 
+    /// Shared timed/untimed string insert behind [`Self::insert_str`] and
+    /// [`Self::insert_str_at`].
+    ///
+    /// Prepares the text, then delegates to [`insert_str_in`] with the
+    /// effective limit and the field's multiline mode, and finishes the
+    /// edit through the formatter pipeline. `now_ms` feeds the
+    /// undo-coalescing window.
     fn insert_str_timed(
         &mut self,
         entity: Entity,
@@ -342,13 +366,15 @@ impl Md3TextFieldState {
     ///
     /// The preedit is cleared and `text` is inserted at the cursor, replacing a
     /// selection and respecting the effective limit
-    /// ([`Self::effective_max_chars`]); committing ends the
-    /// composition, so a `TruncateAfterCompositionEnds` field
-    /// truncates the committed text to the limit here
-    /// (md-inputs WP-5/T10) while `EnforcementNone` keeps it whole.
-    /// The committed text passes the same insert preparation as typed
-    /// input (WP-8/T26). Returns `None` when the composition does not
-    /// change the value.
+    /// ([`Self::effective_max_chars`]).
+    ///
+    /// Committing ends the composition, so a
+    /// `TruncateAfterCompositionEnds` field truncates the committed
+    /// text to the limit here (md-inputs WP-5/T10) while
+    /// `EnforcementNone` keeps it whole. The committed text passes the
+    /// same insert preparation as typed input (WP-8/T26).
+    ///
+    /// Returns `None` when the composition does not change the value.
     #[must_use]
     pub fn commit_ime(&mut self, entity: Entity, text: &str) -> Option<Md3TextChanged> {
         self.insert_str_timed(entity, text, None)
@@ -368,18 +394,21 @@ impl Md3TextFieldState {
 
     /// Transposes the two grapheme clusters around the caret
     /// (macOS Ctrl+T, WP-25-6/TXT-04) *through the whole formatter
-    /// pipeline* (WP-27-1 + WP-28-1/TXT-04 rest): the swap runs on a
-    /// probe core, the legacy `fn(&str)` formatters then judge the
-    /// transposed value (with the insert path's prefix-based cursor
-    /// mapping and effective limit), and the selection-aware
-    /// `editing_formatters` run after them — mirroring Flutter's
-    /// transpose going through `userUpdateTextEditingValue` and its
-    /// formatter fold (`editable_text.dart:5610-5622,4785-4792`).
-    /// A chain that maps the swap back to the old value leaves the
-    /// field untouched (no history, no event); otherwise the result
-    /// is committed as one undo step and the obscured reveal is
-    /// judged on the final value. Returns `None` on the core's no-op
-    /// contract (see
+    /// pipeline* (WP-27-1 + WP-28-1/TXT-04 rest).
+    ///
+    /// The swap runs on a probe core, the legacy `fn(&str)` formatters
+    /// then judge the transposed value (with the insert path's
+    /// prefix-based cursor mapping and effective limit), and the
+    /// selection-aware `editing_formatters` run after them — mirroring
+    /// Flutter's transpose going through `userUpdateTextEditingValue`
+    /// and its formatter fold (`editable_text.dart:5610-5622,4785-4792`).
+    ///
+    /// A chain that maps the swap back to the old value leaves the field
+    /// untouched (no history, no event); otherwise the result is
+    /// committed as one undo step and the obscured reveal is judged on
+    /// the final value.
+    ///
+    /// Returns `None` on the core's no-op contract (see
     /// [`bevy_ui_foundation::TextEditCore::transpose_characters`]).
     #[must_use]
     pub fn transpose_characters(&mut self, entity: Entity) -> Option<Md3TextChanged> {
@@ -448,10 +477,11 @@ impl Md3TextFieldState {
 
     /// Deletes only the active selection, leaving the caret at its
     /// start (found-text-input WP-9/T28: the empty `ReplaceSelectedText`
-    /// assistive-technology action). Unlike [`Self::backspace`] a
-    /// collapsed caret is a no-op — nothing is deleted and no
-    /// [`Md3TextChanged`] payload is produced. Returns `None` when
-    /// there is no non-empty selection.
+    /// assistive-technology action).
+    ///
+    /// Unlike [`Self::backspace`] a collapsed caret is a no-op — nothing
+    /// is deleted and no [`Md3TextChanged`] payload is produced. Returns
+    /// `None` when there is no non-empty selection.
     #[must_use]
     pub fn delete_selection(&mut self, entity: Entity) -> Option<Md3TextChanged> {
         if self.selected_text().is_none_or(str::is_empty) {

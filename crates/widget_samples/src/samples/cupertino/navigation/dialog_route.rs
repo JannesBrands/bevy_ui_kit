@@ -19,14 +19,18 @@ use super::common::{
     spawn_status_panel, spawn_text, spawn_text_weighted, spawn_toggle,
 };
 
+/// Holds whether tapping the barrier may dismiss the dialog route.
 #[derive(Component)]
 struct DialogRouteConfig {
+    /// Whether the barrier dismisses the route when tapped.
     barrier_dismissible: bool,
 }
 
+/// Marks the barrier switch so its observer can recognize its own events.
 #[derive(Component)]
 struct DialogBarrierSwitch;
 
+/// Builds the sample page with a navigator stage and dialog controls.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -117,6 +121,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Stores the switch value as the barrier setting and updates the status.
 fn on_barrier_switch(
     changed: On<CupertinoSwitchChanged>,
     switches: Query<&DialogBarrierSwitch>,
@@ -142,6 +147,7 @@ fn on_barrier_switch(
     }
 }
 
+/// Pushes an alert dialog as a dialog route on the first navigator found.
 fn on_open_dialog_route(
     _activated: On<CupertinoActivated>,
     configs: Query<&DialogRouteConfig>,
@@ -179,6 +185,7 @@ fn on_open_dialog_route(
     }
 }
 
+/// Records the chosen dialog action and pops its route from the navigator.
 fn on_dialog_action_activated(
     event: On<CupertinoDialogActionActivated>,
     buttons: Query<&CupertinoDialogActionButton>,
@@ -218,6 +225,7 @@ fn on_dialog_action_activated(
     }
 }
 
+/// Records that the dialog exit settled, for display in the status panel.
 fn on_dialog_dismissed(
     _event: On<CupertinoAlertDialogDismissed>,
     mut statuses: Query<(&mut SampleStatus, &mut Text)>,
@@ -228,6 +236,7 @@ fn on_dialog_dismissed(
     }
 }
 
+/// Records a pushed route and the resulting navigator depth in the status.
 fn on_route_pushed(
     event: On<CupertinoRoutePushed>,
     states: Query<&CupertinoNavigatorState>,
@@ -246,6 +255,7 @@ fn on_route_pushed(
     }
 }
 
+/// Records a popped route and the resulting navigator depth in the status.
 fn on_route_popped(
     event: On<CupertinoRoutePopped>,
     states: Query<&CupertinoNavigatorState>,

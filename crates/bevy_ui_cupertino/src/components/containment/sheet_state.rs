@@ -1,3 +1,9 @@
+//! `CupertinoSheet` runtime state, stack bookkeeping, and geometry.
+//!
+//! Holds the presentation/drag state machine, the bottom-to-top sheet
+//! stack, the dismiss events and markers, and the constants ported from
+//! Flutter's `cupertino/sheet.dart`.
+
 use crate::u32_to_f32;
 use bevy::color::Color;
 use bevy::ecs::component::Component;
@@ -177,13 +183,15 @@ pub enum CupertinoSheetDismissReason {
 
 /// Emitted when a sheet's dismiss animation settles at zero progress.
 ///
-/// Contract: dismissing (scrim tap, Escape, drag past the threshold,
-/// or [`CupertinoSheetState::dismiss`]) only *starts* the exit — during
-/// it the sheet body and scrim are non-pickable and the modal tab
-/// group is dropped, and this event fires from the sheet step system
-/// exactly once when the detent settles at `0` carrying the reason the
-/// exit started with. Re-presenting mid-exit cancels the pending
-/// event. The sheet is never auto-despawned.
+/// Contract: dismissing (scrim tap, Escape, drag past the threshold, or
+/// [`CupertinoSheetState::dismiss`]) only *starts* the exit. During it
+/// the sheet body and scrim are non-pickable and the modal tab group is
+/// dropped.
+///
+/// This event fires from the sheet step system exactly once when the
+/// detent settles at `0`, carrying the reason the exit started with.
+/// Re-presenting mid-exit cancels the pending event. The sheet is never
+/// auto-despawned.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CupertinoSheetDismissed {
     /// The sheet body entity.
@@ -206,13 +214,15 @@ pub struct CupertinoSheetDismissed {
 ///
 /// Newcomers are ordered by insertion sequence, not entity index: each
 /// sheet first seen by a reconcile is assigned the next value of a
-/// monotonic counter (the private `next_sequence` counter), in the order the active
-/// sheets are presented to that reconcile, and newcomers are appended
-/// in sequence order. A pre-spawned sheet presented later therefore
-/// covers sheets presented earlier even when its entity index is lower
-/// (entity indices are reused and say nothing about presentation
-/// order). Retained sheets keep their stack position (and sequence)
-/// until they drop out, at which point their sequence is forgotten.
+/// monotonic counter (the private `next_sequence` counter), in the order
+/// the active sheets are presented to that reconcile. Newcomers are
+/// appended in sequence order.
+///
+/// A pre-spawned sheet presented later therefore covers sheets presented
+/// earlier even when its entity index is lower (entity indices are reused
+/// and say nothing about presentation order). Retained sheets keep their
+/// stack position (and sequence) until they drop out, at which point their
+/// sequence is forgotten.
 #[derive(Resource, Debug, Default, Clone, PartialEq, Eq)]
 pub struct CupertinoSheetStack {
     /// Sheet body entities ordered bottom to top; the last entry is the
@@ -293,9 +303,10 @@ pub struct CupertinoSheetState {
     /// sheet sits below another in [`CupertinoSheetStack`], the step
     /// system mirrors the covering sheet's presentation progress here
     /// (and `0.0` for the topmost sheet), so the scale/dim/offset from
-    /// [`Self::covered_scale`] follow the covering transition. A sheet
-    /// driven through [`Self::set_covered_progress`] instead is exempt
-    /// from the auto-link until
+    /// [`Self::covered_scale`] follow the covering transition.
+    ///
+    /// A sheet driven through [`Self::set_covered_progress`] instead is
+    /// exempt from the auto-link until
     /// [`Self::clear_covered_progress_override`] is called.
     pub covered_progress: f32,
     /// Whether [`Self::covered_progress`] is manually driven via
@@ -426,14 +437,15 @@ impl CupertinoSheetState {
     /// Dim opacity painted over this sheet while covered (0 -> 0.10),
     /// following the shaped covered progress.
     ///
-    /// The sheet step system paints exactly this alpha onto the
-    /// sheet's [`CupertinoSheetCoveredDim`] overlay each frame, over
-    /// the colour from [`Self::covered_dim_color`]. A sheet covered
-    /// by another sheet (`SheetOnSheet`) paints no dim at all:
-    /// Flutter's sheet-on-sheet secondary transition
+    /// The sheet step system paints exactly this alpha onto the sheet's
+    /// [`CupertinoSheetCoveredDim`] overlay each frame, over the colour
+    /// from [`Self::covered_dim_color`].
+    ///
+    /// A sheet covered by another sheet (`SheetOnSheet`) paints no dim at
+    /// all: Flutter's sheet-on-sheet secondary transition
     /// (`_delegatedCoverSheetSecondaryTransition`,
-    /// `cupertino/sheet.dart:395-423`) has no opacity tween, unlike
-    /// the delegated covered-page transition (`sheet.dart:327-336`).
+    /// `cupertino/sheet.dart:395-423`) has no opacity tween, unlike the
+    /// delegated covered-page transition (`sheet.dart:327-336`).
     #[must_use]
     pub fn covered_dim_opacity(&self) -> f32 {
         match self.covered_kind {
@@ -449,12 +461,13 @@ impl CupertinoSheetState {
     ///
     /// Flutter scales a covered sheet about its top-centre
     /// (`Alignment.topCenter` in both delegated transitions,
-    /// `cupertino/sheet.dart:356-358,412-414`). Bevy's `UiTransform`
-    /// has no origin field and scales about the node's centre, so the
-    /// step system shifts the translation by
-    /// `-(1 - scale) * 50` percent of the height to move the pivot
-    /// from the centre to the top edge (the horizontal centre pivot
-    /// already matches `topCenter`).
+    /// `cupertino/sheet.dart:356-358,412-414`).
+    ///
+    /// Bevy's `UiTransform` has no origin field and scales about the
+    /// node's centre, so the step system shifts the translation by
+    /// `-(1 - scale) * 50` percent of the height to move the pivot from
+    /// the centre to the top edge (the horizontal centre pivot already
+    /// matches `topCenter`).
     #[must_use]
     pub fn covered_top_pivot_offset_percent(&self) -> f32 {
         (self.covered_scale() - 1.0) * 50.0
@@ -490,14 +503,15 @@ impl CupertinoSheetState {
     /// Corner radius of the covered sheet's top corners while covered,
     /// following the shaped covered progress.
     ///
-    /// The sheet step system applies this radius to the sheet *body*
-    /// node (its top corners), where it is visible: a covered page
-    /// animates 0 -> [`SHEET_CORNER_RADIUS_DP`] (the delegated
-    /// transition's radius tween, `cupertino/sheet.dart:327-336`),
-    /// while a sheet covered by another sheet keeps the constant
-    /// 12 dp clip radius of `_delegatedCoverSheetSecondaryTransition`
-    /// (`cupertino/sheet.dart:395-423`). The body's `overflow: clip`
-    /// then clips the dim overlay to the same corners.
+    /// The sheet step system applies this radius to the sheet *body* node
+    /// (its top corners), where it is visible: a covered page animates
+    /// 0 -> [`SHEET_CORNER_RADIUS_DP`] (the delegated transition's radius
+    /// tween, `cupertino/sheet.dart:327-336`).
+    ///
+    /// A sheet covered by another sheet keeps the constant 12 dp clip
+    /// radius of `_delegatedCoverSheetSecondaryTransition`
+    /// (`cupertino/sheet.dart:395-423`). The body's `overflow: clip` then
+    /// clips the dim overlay to the same corners.
     #[must_use]
     pub fn covered_corner_radius_dp(&self) -> f32 {
         match self.covered_kind {

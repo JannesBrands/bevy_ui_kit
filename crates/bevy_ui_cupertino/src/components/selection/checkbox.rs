@@ -483,8 +483,10 @@ pub struct CupertinoCheckboxState {
     /// [`Self::fill_color_property`] is unset.
     pub fill_color: CupertinoDynamicColor,
     /// State-resolved fill colour property (Flutter's `fillColor`,
-    /// `checkbox.dart:196-229`); when set and resolving to a colour it
-    /// overrides `active_color`/`fill_color` for every state.
+    /// `checkbox.dart:196-229`).
+    ///
+    /// When set and resolving to a colour it overrides
+    /// `active_color`/`fill_color` for every state.
     pub fill_color_property: Option<CupertinoCheckboxFillColor>,
     /// Whether the pointer is currently over the checkbox (resolved from
     /// `PickingInteraction` by the step system).
@@ -499,13 +501,16 @@ pub struct CupertinoCheckboxState {
     /// radius; default 4 dp).
     pub shape_radius: f32,
     /// Explicit border side colour (Flutter's `side`), or `None` for
-    /// the state colour table. An explicit side paints only while
-    /// unchecked, like Flutter's side resolution.
+    /// the state colour table.
+    ///
+    /// An explicit side paints only while unchecked, like Flutter's side
+    /// resolution.
     pub side_color: Option<CupertinoDynamicColor>,
     /// Border side width in logical pixels (default 1 dp).
     pub side_width: f32,
     /// Animated fill progress (`0.0` unchecked, `1.0` checked/indeterminate),
     /// 200 ms `easeIn` forward / `easeOut` reverse like `ToggleableStateMixin`.
+    ///
     /// Retained for hosts reading the toggleable animation; the paint
     /// itself is binary (Flutter's painter ignores the position).
     pub progress: TimedCurve,
@@ -661,9 +666,11 @@ impl Default for CupertinoCheckboxState {
 }
 
 /// Binary paint table of a checkbox (`_CheckboxPainter.paint`,
-/// `checkbox.dart:604-643`): the box paints from the *value* alone —
-/// no fill tween (the retained `progress` curve is timer-only) — with
-/// the state/appearance colour tables:
+/// `checkbox.dart:604-643`).
+///
+/// The box paints from the *value* alone — no fill tween (the retained
+/// `progress` curve is timer-only) — with the state/appearance colour
+/// tables:
 ///
 /// * fill: disabled → white at 50 %, selected → `active_color`,
 ///   unchecked → `fill_color`;
@@ -749,7 +756,10 @@ fn paint_checkbox(
     }
 }
 
-/// Builder for a [`CupertinoCheckbox`].
+/// Builder that configures and spawns a Cupertino checkbox widget.
+///
+/// Carries the tri-state value, colours, shape and optional accessibility
+/// label; [`Self::spawn`] turns them into the checkbox subtree.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CupertinoCheckbox {
     value: Option<bool>,
@@ -1117,14 +1127,15 @@ fn on_checkbox_pointer_cancel(
 /// [`on_cupertino_checkbox_value_change`]) — `Activate` reaches this
 /// observer only from the foundation accessibility bridge (AccessKit
 /// `Click` action requests become `Activate`) or from a host triggering
-/// it directly: the spawn root carries no `Button`, so `ButtonPlugin`
-/// never emits an automatic `Activate` for a click/key press on this
-/// entity. The observer therefore toggles unconditionally (except while
-/// disabled, matching Flutter's interactive guard in `_handleTap`,
-/// `toggleable.dart:249-251`), including on entities that carry
-/// `Checkbox` — the exact pattern `Md3Checkbox` and `CupertinoRadio`
-/// already follow. A hand-built state-only entity without `Checkbox`
-/// takes the same path.
+/// it directly.
+///
+/// The spawn root carries no `Button`, so `ButtonPlugin` never emits an
+/// automatic `Activate` for a click/key press on this entity. The observer
+/// therefore toggles unconditionally (except while disabled, matching
+/// Flutter's interactive guard in `_handleTap`, `toggleable.dart:249-251`),
+/// including on entities that carry `Checkbox` — the exact pattern
+/// `Md3Checkbox` and `CupertinoRadio` already follow. A hand-built
+/// state-only entity without `Checkbox` takes the same path.
 ///
 /// The write-back mirrors [`on_cupertino_checkbox_value_change`]: repaint,
 /// project the new value onto `Checked`, and adopt it as the
@@ -1229,15 +1240,18 @@ fn on_cupertino_checkbox_value_change(
 /// `ControlledSync<Option<bool>>` holds the last agreed tri-state
 /// value: whichever side moved away from it is the change source and is
 /// copied to the other side, so a change is applied exactly once and
-/// never feeds back. This covers the paths the observers cannot
-/// see — a host writing the Cupertino state (`set_checked`, `toggle`, or a
-/// direct `value` field write) flows into `Checked`, and a host inserting
-/// or removing `Checked` directly flows back into the Cupertino state
-/// (quantized to the projection: on -> `Some(true)`, off -> `Some(false)`),
-/// repainted and emitted like any other Bevy-originated change. If both
-/// sides moved in the same frame to disagreeing values, Bevy's `Checked`
-/// wins (it is the widget truth when the plugin is active); if they moved
-/// to agreeing values, the marker advances with no emission.
+/// never feeds back.
+///
+/// This covers the paths the observers cannot see: a host writing the
+/// Cupertino state (`set_checked`, `toggle`, or a direct `value` field
+/// write) flows into `Checked`. A host inserting or removing `Checked`
+/// directly flows back into the Cupertino state (quantized to the
+/// projection: on -> `Some(true)`, off -> `Some(false)`), repainted and
+/// emitted like any other Bevy-originated change.
+///
+/// If both sides moved in the same frame to disagreeing values, Bevy's
+/// `Checked` wins (it is the widget truth when the plugin is active); if
+/// they moved to agreeing values, the marker advances with no emission.
 ///
 /// Cupertino-originated changes emit nothing (the programmatic write that
 /// caused them already happened outside the event path, matching the
@@ -1251,6 +1265,7 @@ fn on_cupertino_checkbox_value_change(
 /// already mapped the binary projection), an indeterminate value with
 /// `Checked` absent is rewritten to `Toggled::Mixed` on the
 /// `AccessibilityNode` every frame — Bevy alone would report `False`.
+///
 /// Determinate values keep Bevy's mapping, except that a stale `Mixed`
 /// left by this pass is healed back to the `Checked` projection when the
 /// value became determinate without a `Checked` change. The rewrite is

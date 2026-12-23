@@ -18,11 +18,14 @@ use super::common::*;
 
 const SCALER_FACTORS: [f32; 4] = [0.75, 1.0, 1.4, 2.0];
 
+/// Index of the currently selected scale factor.
 #[derive(Component, Clone, Copy)]
 struct ScalerState {
     index: usize,
 }
 
+/// Builds the status line that compares the raw scale factor with the
+/// clamped and fixed scalers.
 fn scaler_summary(raw: f32) -> String {
     format!(
         "raw {raw:.2}× · linear {raw:.2}× · clamped {:.2}× · no-scaling 1.00× · override 1.00×",
@@ -30,6 +33,8 @@ fn scaler_summary(raw: f32) -> String {
     )
 }
 
+/// Spawns a titled specimen card and returns the inner column that holds the
+/// scaled text.
 fn scaled_card(cx: &mut SampleContext<'_, '_, '_>, parent: Entity, title: &str) -> Entity {
     let card = Column::new()
         .w_px(226.0)
@@ -50,6 +55,8 @@ fn scaled_card(cx: &mut SampleContext<'_, '_, '_>, parent: Entity, title: &str) 
         .spawn_into(cx.commands, Some(card))
 }
 
+/// Renders the `TextScaler` sample with linear, clamped, and no-scaling
+/// subtrees.
 pub(super) fn textscaler(cx: &mut SampleContext<'_, '_, '_>) {
     let page = foundation_page(
         cx,
@@ -148,6 +155,8 @@ const STYLE_ALIGNS: [UiTextAlign; 4] = [
 const STYLE_COLOR_NAMES: [&str; 4] = ["blue", "orange", "green", "purple"];
 const STYLE_ALIGN_NAMES: [&str; 4] = ["left", "center", "right", "justify"];
 
+/// Indices of the currently selected `DefaultTextStyle` options for the outer
+/// and nested defaults.
 #[derive(Component, Clone, Copy)]
 struct DefaultStyleState {
     outer_color: usize,
@@ -156,6 +165,8 @@ struct DefaultStyleState {
     nested_color: usize,
 }
 
+/// Builds the status line that describes the current default text style
+/// options.
 fn default_style_summary(state: DefaultStyleState) -> String {
     format!(
         "outer {} · {} px · align {} · nested {}",
@@ -166,6 +177,8 @@ fn default_style_summary(state: DefaultStyleState) -> String {
     )
 }
 
+/// Renders the `DefaultTextStyle` sample showing cascading, nested, explicit,
+/// and non-inheriting text.
 pub(super) fn defaulttextstyle(cx: &mut SampleContext<'_, '_, '_>) {
     let page = foundation_page(
         cx,
@@ -317,6 +330,8 @@ pub(super) fn defaulttextstyle(cx: &mut SampleContext<'_, '_, '_>) {
 
 const METRICS_TEXT: &str = "Layout metrics snapshot the shaped lines of this wrapped paragraph. Move the caret with the buttons to see line indices, affinity, caret geometry, selection rectangles, and the longest word advance update from the real text layout.";
 
+/// Caret position, affinity, and optional selection anchor for the
+/// layout-metrics sample.
 #[derive(Component, Clone, Copy)]
 struct MetricsState {
     caret: usize,
@@ -324,6 +339,7 @@ struct MetricsState {
     anchor: Option<usize>,
 }
 
+/// Caret movement requested by one of the layout-metrics buttons.
 #[derive(Clone, Copy)]
 enum CaretOp {
     Next,
@@ -335,6 +351,8 @@ enum CaretOp {
     SelectLine,
 }
 
+/// Attaches an observer to `button_entity` that applies `op` to the caret state
+/// and refreshes the metrics readout.
 fn observe_caret_op(
     cx: &mut SampleContext<'_, '_, '_>,
     button_entity: Entity,
@@ -446,6 +464,8 @@ fn observe_caret_op(
     );
 }
 
+/// Renders the text layout metrics sample: a wrapped paragraph with a movable
+/// caret and controls that exercise the layout queries.
 pub(super) fn text_layout_metrics(cx: &mut SampleContext<'_, '_, '_>) {
     let page = foundation_page(
         cx,

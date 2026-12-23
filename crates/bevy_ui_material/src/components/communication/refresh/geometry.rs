@@ -41,12 +41,13 @@ pub(super) const REFRESH_ARC_TICK_WIDTH_DP: f32 = 4.0;
 /// Returns the `(start, sweep)` of the painted refresh arc, clockwise from
 /// the top like the circular progress ticks.
 ///
-/// The arc sweeps `270°` with its `90°` gap centred just past the bottom:
-/// the leading (arrowhead) end sits at screen `59°` (`90° - 31°`, the former
+/// The arc sweeps `270°` with its `90°` gap centred just past the bottom: the
+/// leading (arrowhead) end sits at screen `59°` (`90° - 31°`, the former
 /// border-ring leading end), i.e. `149°` clockwise from the top, so the tail
-/// starts at `239°`. Tick visibility reproduces that window exactly; the
-/// former border ring's rounded corners bled into the open quarter and
-/// nearly closed the gap.
+/// starts at `239°`.
+///
+/// Tick visibility reproduces that window exactly; the former border ring's
+/// rounded corners bled into the open quarter and nearly closed the gap.
 pub(super) fn refresh_ring_arc_window() -> (f32, f32) {
     (TAU * (239.0 / 360.0), TAU * (270.0 / 360.0))
 }
@@ -57,10 +58,11 @@ pub(super) fn refresh_ring_arc_window() -> (f32, f32) {
 /// The crate no longer paints this shape: a square node rotated 45° reads as
 /// a square blob, not the filled triangle Flutter's
 /// `_RefreshProgressIndicatorPainter.paintArrowhead` draws (see
-/// [`REFRESH_ARROWHEAD_BASE_DP`]). Kept at `7.0` for source compatibility;
-/// the gallery's hand-spawned static preview
-/// (`examples/gallery/communication.rs`) still references it and must migrate
-/// to the triangle bars of [`refresh_arrowhead_bars`].
+/// [`REFRESH_ARROWHEAD_BASE_DP`]).
+///
+/// Kept at `7.0` for source compatibility; the gallery's hand-spawned static
+/// preview (`examples/gallery/communication.rs`) still references it and must
+/// migrate to the triangle bars of [`refresh_arrowhead_bars`].
 pub const REFRESH_ARROWHEAD_SIZE_DP: f32 = 7.0;
 
 /// Radial base width of the refresh arrowhead triangle in device-independent
@@ -124,8 +126,10 @@ pub fn refresh_arrowhead_bars() -> [(f32, f32); REFRESH_ARROWHEAD_BARS] {
 ///
 /// `end_angle` is the arc end in screen coordinates (from `+x`, `y` down);
 /// `u = (cos, sin)` is its radial unit and `(-sin, cos)` the clockwise
-/// tangent. The base corners sit one `arrowheadRadius * scale` either side
-/// of the centreline point at `ring_dp / 2 - stroke / 2`; the apex is one
+/// tangent.
+///
+/// The base corners sit one `arrowheadRadius * scale` either side of the
+/// centreline point at `ring_dp / 2 - stroke / 2`; the apex is one
 /// `arrowheadRadius * scale` tangentially past it. There is no rear vertex:
 /// the painted shape is a triangle, unlike the former rotated square node.
 #[must_use]
@@ -167,8 +171,10 @@ pub const REFRESH_CIRCULAR_ROTATION_SECS: f32 = CIRCULAR_INDETERMINATE_ROTATION_
 /// Flutter's `RefreshProgressIndicator` in the `refresh`/`done` statuses is an
 /// indeterminate `CircularProgressIndicator`, so the ring completes one
 /// revolution per [`REFRESH_CIRCULAR_ROTATION_SECS`] while its arc sweep
-/// repeats every [`REFRESH_CIRCULAR_SWEEP_DURATION_SECS`]; the state tracks
-/// both phases alongside [`Md3RefreshIndicatorState::spin_radians`](super::state::Md3RefreshIndicatorState::spin_radians).
+/// repeats every [`REFRESH_CIRCULAR_SWEEP_DURATION_SECS`].
+///
+/// The state tracks both phases alongside
+/// `Md3RefreshIndicatorState::spin_radians`.
 pub const REFRESH_SPIN_SPEED_RAD_PER_SEC: f32 = TAU / REFRESH_CIRCULAR_ROTATION_SECS;
 
 /// Duration of the snap animation from the armed drag position to the resting

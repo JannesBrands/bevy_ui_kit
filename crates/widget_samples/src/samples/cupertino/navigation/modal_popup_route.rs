@@ -19,21 +19,29 @@ use super::common::{
     spawn_status_panel, spawn_text_weighted, spawn_toggle,
 };
 
+/// Holds the barrier and semantics dismissal settings for the popup route.
 #[derive(Component, Clone, Copy)]
 struct ModalRouteConfig {
+    /// Whether tapping the barrier may dismiss the popup route.
     barrier_dismissible: bool,
+    /// Whether semantics metadata marks the route as dismissible.
     semantics_dismissible: bool,
 }
 
+/// Identifies which control a `ModalRouteToggle` switch belongs to.
 #[derive(Clone, Copy)]
 enum ModalRouteToggleKind {
+    /// The barrier dismissal switch.
     Barrier,
+    /// The semantics dismissal switch.
     Semantics,
 }
 
+/// Marks a switch with the setting it controls, for the shared observer.
 #[derive(Component)]
 struct ModalRouteToggle(ModalRouteToggleKind);
 
+/// Builds the sample page with a navigator stage and popup controls.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -132,6 +140,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Formats the status headline summarizing `config` and the transition.
 fn format_headline(config: &ModalRouteConfig) -> String {
     format!(
         "Barrier dismissible: {} · semantics_dismissible: {} · Modal popup transition: 335 ms slide-up",
@@ -140,6 +149,7 @@ fn format_headline(config: &ModalRouteConfig) -> String {
     )
 }
 
+/// Stores the switch value in the setting it marks and updates the status.
 fn on_toggle_changed(
     changed: On<CupertinoSwitchChanged>,
     toggles: Query<&ModalRouteToggle>,
@@ -169,6 +179,7 @@ fn on_toggle_changed(
     }
 }
 
+/// Pushes an action sheet as a modal popup route on the first navigator.
 fn on_open_popup_route(
     _activated: On<CupertinoActivated>,
     configs: Query<&ModalRouteConfig>,
@@ -210,6 +221,7 @@ fn on_open_popup_route(
     }
 }
 
+/// Records the chosen sheet action and pops its route from the navigator.
 fn on_action_activated(
     event: On<CupertinoDialogActionActivated>,
     buttons: Query<&CupertinoActionSheetActionButton>,
@@ -251,6 +263,7 @@ fn on_action_activated(
     }
 }
 
+/// Records that the sheet slide-down settled, for display in the status.
 fn on_sheet_dismissed(
     _event: On<CupertinoActionSheetDismissed>,
     mut statuses: Query<(&mut SampleStatus, &mut Text)>,
@@ -261,6 +274,7 @@ fn on_sheet_dismissed(
     }
 }
 
+/// Records a pushed route and the resulting navigator depth in the status.
 fn on_route_pushed(
     event: On<CupertinoRoutePushed>,
     states: Query<&CupertinoNavigatorState>,
@@ -279,6 +293,7 @@ fn on_route_pushed(
     }
 }
 
+/// Records a popped route and the resulting navigator depth in the status.
 fn on_route_popped(
     event: On<CupertinoRoutePopped>,
     states: Query<&CupertinoNavigatorState>,

@@ -6,9 +6,11 @@
 //! value warps the pager to the selected tab (`_warpToCurrentIndex`,
 //! `tabs.dart:2393`), and scrolling the pager feeds the fractional page
 //! back into the controller (`_syncControllerOffset`, `tabs.dart:2457`,
-//! `_handleScrollNotification`, `tabs.dart:2462`). The two directions are
-//! guarded by Flutter's `_warpUnderwayCount` / `_scrollUnderwayCount`
-//! counters so a warp never reads its own animation as a user swipe.
+//! `_handleScrollNotification`, `tabs.dart:2462`).
+//!
+//! The two directions are guarded by Flutter's `_warpUnderwayCount` /
+//! `_scrollUnderwayCount` counters so a warp never reads its own animation
+//! as a user swipe.
 //!
 //! This module mirrors that contract on the crate's existing pieces —
 //! no parallel pager, no new gesture code:
@@ -46,7 +48,9 @@
 //! (md-nav WP-7): the builder cannot read the linked tabs state at spawn
 //! time, so the first sync pass with a measured page extent jumps to the
 //! linked selection — Flutter's `PageController(initialPage: index)`
-//! (`tabs.dart:2333`). Hosts without a layout pass (headless tests) pin
+//! (`tabs.dart:2333`).
+//!
+//! Hosts without a layout pass (headless tests) pin
 //! extents on the root's [`ScrollViewState`] (`set_extents` plus
 //! `auto_measure = false`) and the sync derives the page extent from
 //! them.
@@ -84,11 +88,11 @@ const PAGE_EPSILON: f32 = 0.001;
 /// the trackers the bidirectional sync compares against.
 ///
 /// The tracker fields are the guard against feedback loops (Flutter's
-/// `_warpUnderwayCount` / `_scrollUnderwayCount`, `tabs.dart:2266`):
-/// `last_tabs_*` records the tabs values the sync last wrote or acted
-/// on, so its own fractional writes never retrigger a warp, and
-/// `warp_target_offset` marks a programmatic move whose offset travel
-/// must not be read back as a user swipe.
+/// `_warpUnderwayCount` / `_scrollUnderwayCount`, `tabs.dart:2266`).
+/// `last_tabs_*` records the tabs values the sync last wrote or acted on, so
+/// its own fractional writes never retrigger a warp, and
+/// `warp_target_offset` marks a programmatic move whose offset travel must
+/// not be read back as a user swipe.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Md3TabBarViewState {
     /// Linked tab strip whose [`Md3TabsState`] drives (and is driven by)
@@ -132,7 +136,9 @@ pub struct Md3TabBarViewPage {
 /// per tab, a `TabController`-equivalent shared with the matching
 /// [`Md3Tabs`](super::tabs::Md3Tabs) strip via [`Self::link_tabs`], `PageScrollPhysics`
 /// equipped page snapping, and a `viewportFraction` of `1.0` by
-/// default. The pages are pre-spawned entities; spawning reparents
+/// default.
+///
+/// The pages are pre-spawned entities; spawning reparents
 /// each under a full-width slot so the pager owns their layout slot
 /// without touching the page subtrees themselves.
 pub struct Md3TabBarView {

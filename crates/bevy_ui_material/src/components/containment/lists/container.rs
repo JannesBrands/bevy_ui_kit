@@ -118,8 +118,8 @@ impl Md3List {
     /// This is intended for short lists. Long lists should use
     /// [`Self::virtualized`] instead. Generated items carry the headline
     /// `Item {index}`; hosts that need custom item content spawn their own
-    /// [`Md3ListItem`](super::item::Md3ListItem) children under a plain parent instead of generating
-    /// items through this builder.
+    /// [`Md3ListItem`](super::item::Md3ListItem) children under a plain
+    /// parent instead of generating items through this builder.
     #[must_use]
     pub const fn items(mut self, count: usize) -> Self {
         self.item_count = count;
@@ -130,7 +130,8 @@ impl Md3List {
     /// Enables windowed virtualization for `total` logical items.
     ///
     /// `item_height_dp` should match the configured item height tier, for
-    /// example [`ONE_LINE_HEIGHT_DP`](super::spec::ONE_LINE_HEIGHT_DP) for [`Md3ListItemLines::OneLine`].
+    /// example [`ONE_LINE_HEIGHT_DP`](super::spec::ONE_LINE_HEIGHT_DP) for
+    /// [`Md3ListItemLines::OneLine`].
     #[must_use]
     pub const fn virtualized(mut self, total: usize, item_height_dp: f32, overscan: usize) -> Self {
         self.item_count = total;
@@ -140,11 +141,12 @@ impl Md3List {
 
     /// Enables windowed virtualization deriving the overscan from a
     /// pixel cache extent (WP-13/SCROLL-17, mirroring the foundation
-    /// `VirtualListState`): `cache_extent_px` is Flutter's
-    /// `cacheExtent` in logical pixels (`rendering/viewport.dart:294-303`),
-    /// or `None` for the `0.8 × viewport` / `250 px` resolution. The
-    /// item overscan is then `ceil(cache / pitch)` instead of a
-    /// hard-passed item count.
+    /// `VirtualListState`).
+    ///
+    /// `cache_extent_px` is Flutter's `cacheExtent` in logical pixels
+    /// (`rendering/viewport.dart:294-303`), or `None` for the
+    /// `0.8 × viewport` / `250 px` resolution. The item overscan is then
+    /// `ceil(cache / pitch)` instead of a hard-passed item count.
     #[must_use]
     pub const fn virtualized_cached(
         mut self,
@@ -216,11 +218,12 @@ impl Md3List {
     ///
     /// The divider spawns only between items — never before the first or
     /// after the last — and a list of zero or one item gets none, exactly
-    /// like the helper returning its input unchanged. Flutter paints the
-    /// line as a bottom border inside each tile; this crate instead
-    /// spawns the configured [`Md3Divider`] as its own row between items
-    /// (plan WP-5), so the divider's extent and the extra flex gap around
-    /// it count toward the list's scroll extent.
+    /// like the helper returning its input unchanged.
+    ///
+    /// Flutter paints the line as a bottom border inside each tile; this
+    /// crate instead spawns the configured [`Md3Divider`] as its own row
+    /// between items (plan WP-5), so the divider's extent and the extra
+    /// flex gap around it count toward the list's scroll extent.
     ///
     /// Only the materialized (non-virtualized) spawn path honours the
     /// flag: virtualized windows have a fixed pitch and ignore it.

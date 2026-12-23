@@ -5,8 +5,9 @@
 //! every child; large/long grids should use this adapter to reuse
 //! the sliver grid delegate's uniform-track arithmetic
 //! (`SliverGridDelegate` — fixed column count or max cross-axis
-//! extent with spacing, aspect ratio, and explicit main-axis extent)
-//! while the viewport materializes only the visible rows plus cache
+//! extent with spacing, aspect ratio, and explicit main-axis extent).
+//!
+//! The viewport materializes only the visible rows plus cache
 //! window. Scrolling, physics, scrollbars, controllers, restoration
 //! and overscroll indicators behave exactly like
 //! [`CustomScrollView`], because that is what this builder spawns.
@@ -32,10 +33,10 @@ use bevy::math::Vec2;
 ///
 /// The item factory receives the logical item index, [`Commands`] and
 /// the item's parent section container, and returns the spawned item
-/// entity (the same contract as
-/// [`SliverSection::grid`]). Only items in the visible rows plus the
-/// pixel cache extent are materialized, so a 10,000-item grid keeps a
-/// bounded child count.
+/// entity (the same contract as [`SliverSection::grid`]).
+///
+/// Only items in the visible rows plus the pixel cache extent are
+/// materialized, so a 10,000-item grid keeps a bounded child count.
 pub struct LazyGrid {
     /// Underlying sliver viewport configuration (already carrying the
     /// single grid section).

@@ -9,6 +9,8 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Spawns the `ValueNotifier` sample: buttons write through the equality-gated notifier and log
+/// whether a change was notified.
 pub(super) fn sample_valuenotifier(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -79,12 +81,15 @@ pub(super) fn sample_valuenotifier(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Sample-local text source: a title and a count projected by three `ReactiveText` bindings.
 #[derive(Resource, Debug, Clone, PartialEq, Eq)]
 struct ReactiveTextState {
     title: String,
     count: i32,
 }
 
+/// Spawns the `ReactiveText` sample: three bindings project one resource as count, doubled count,
+/// and parity text.
 pub(super) fn sample_reactivetext(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

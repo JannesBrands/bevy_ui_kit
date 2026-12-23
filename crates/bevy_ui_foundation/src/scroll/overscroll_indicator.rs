@@ -3,47 +3,51 @@
 //! `widgets/overscroll_indicator.dart:85-1107`; found-scroll-sliver
 //! WP-24-9/SCROLL-02, original WP-14/FEHL-05).
 //!
-//! Flutter paints an overscroll indication when a scroll activity
-//! reports overscroll past an edge (`OverscrollNotification`,
-//! `widgets/scroll_notification.dart:301-317`): Android's glow is an
-//! edge light whose opacity/size follow the pull distance or the
-//! impact velocity (`_GlowController.pull`/`absorbImpact`,
-//! `overscroll_indicator.dart:413-479`), and the Material 3 stretch
-//! scales the content by a normalized amount
-//! (`_StretchController.pull`, `:1022-1039`, applied through
-//! `StretchEffect`, `widgets/stretch_effect.dart:91-114`).
+//! Flutter paints an overscroll indication when a scroll activity reports
+//! overscroll past an edge (`OverscrollNotification`,
+//! `widgets/scroll_notification.dart:301-317`).
 //!
-//! The Bevy painting here stays on existing node paints, no shader
-//! and no parallel engine:
+//! * Android's glow is an edge light whose opacity/size follow the pull
+//!   distance or the impact velocity (`_GlowController.pull`/`absorbImpact`,
+//!   `overscroll_indicator.dart:413-479`).
+//! * The Material 3 stretch scales the content by a normalized amount
+//!   (`_StretchController.pull`, `:1022-1039`, applied through
+//!   `StretchEffect`, `widgets/stretch_effect.dart:91-114`).
+//!
+//! The Bevy painting here stays on existing node paints, no shader and no
+//! parallel engine:
 //!
 //! * **Glow** is an absolutely positioned edge node per edge/axis
 //!   ([`ScrollOverscrollGlowEdge`], [`IgnoreScroll`](bevy::ui::IgnoreScroll)
 //!   so it pins to the viewport), painted by
 //!   [`sync_overscroll_indicators_system`] with a
 //!   [`BackgroundColor`](bevy::ui::BackgroundColor) whose alpha is the
-//!   Flutter glow opacity and whose main-axis size is the Flutter
-//!   glow size fraction of the glow height. A flat edge band stands
-//!   in for Flutter's clipped circle gradient (the Android shader
-//!   result cannot be reproduced with a solid node paint) — the
-//!   amount curve is Flutter's exact one.
+//!   Flutter glow opacity.
+//!
+//!   Its main-axis size is the Flutter glow size fraction of the glow
+//!   height. A flat edge band stands in for Flutter's clipped circle
+//!   gradient (the Android shader result cannot be reproduced with a solid
+//!   node paint) — the amount curve is Flutter's exact one.
 //! * **Stretch** scales the content wrapper's
 //!   [`UiTransform`](bevy::ui::UiTransform) in the sync pass
 //!   (`paint_past_edge_wrapper`), anchored at the pulled edge by a
 //!   compensating translation, mirroring `StretchEffect`'s fallback
 //!   diagonal transform (`stretch_effect.dart:108-113`).
 //!
-//! Which paint runs is the per-root [`OverscrollIndicator`] spec
-//! (builder [`super::view::ScrollView::overscroll_indicator`], a
-//! directly inserted component, or the inherited
+//! Which paint runs is the per-root [`OverscrollIndicator`] spec (builder
+//! [`super::view::ScrollView::overscroll_indicator`], a directly inserted
+//! component, or the inherited
 //! [`super::behavior::ScrollBehaviorResource::overscroll`] switch).
-//! The curves feed from the same `Overscroll` emissions the sync
-//! pass already produces — clamping views report their rejected
-//! excess, bouncing views their past-edge travel — recorded onto
-//! the state in `emit_notifications`, plus the live bouncing excess
-//! while a rubber-band is held. The design-system crates pick the
-//! mode and color (Material: glow in the scheme secondary, see
-//! `bevy_ui_material::material_overscroll_indicator`); `None`
-//! (the default) paints nothing, exactly as before.
+//!
+//! The curves feed from the same `Overscroll` emissions the sync pass
+//! already produces — clamping views report their rejected excess, bouncing
+//! views their past-edge travel — recorded onto the state in
+//! `emit_notifications`, plus the live bouncing excess while a rubber-band
+//! is held.
+//!
+//! The design-system crates pick the mode and color (Material: glow in the
+//! scheme secondary, see `bevy_ui_material::material_overscroll_indicator`);
+//! `None` (the default) paints nothing, exactly as before.
 
 use super::physics::ScrollAxis;
 use super::physics::ScrollPhysics;
@@ -260,10 +264,12 @@ pub fn stretch_absorb_velocity(velocity_px_per_sec: f32) -> f32 {
     }
 }
 
+/// Returns the `x` component of `value` when `horizontal`, else `y`.
 const fn component(value: Vec2, horizontal: bool) -> f32 {
     if horizontal { value.x } else { value.y }
 }
 
+/// Writes `next` into the `x` component of `value` when `horizontal`, else `y`.
 const fn set_component(value: &mut Vec2, horizontal: bool, next: f32) {
     if horizontal {
         value.x = next;
@@ -382,13 +388,15 @@ pub struct ScrollOverscrollGlowEdge {
 ///
 /// `glow_opacity`/`glow_size`/`pull_distance` are indexed
 /// `[leading, trailing]` with a component per axis; `stretch` and
-/// `total_overscroll` are per axis. The Flutter controllers animate
-/// tweens/springs over wall time; here the values are already the
-/// tween *endpoints* (painted directly, since the endpoints are
-/// what the curves above pin) and recede exponentially after the
-/// pull hold (`Flutter` recede phases, `overscroll_indicator.dart:
-/// 481-516`; the stretch spring return is approximated by the same
-/// decay instead of `SpringSimulation`).
+/// `total_overscroll` are per axis.
+///
+/// The Flutter controllers animate tweens/springs over wall time; here the
+/// values are already the tween *endpoints* (painted directly, since the
+/// endpoints are what the curves above pin).
+///
+/// After the pull hold they recede exponentially (`Flutter` recede phases,
+/// `overscroll_indicator.dart:481-516`; the stretch spring return is
+/// approximated by the same decay instead of `SpringSimulation`).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct OverscrollIndicatorState {
     /// Current glow opacity per edge/axis.
@@ -421,6 +429,7 @@ impl OverscrollIndicatorState {
             || self.stretch != Vec2::ZERO
     }
 
+    /// Clears every animated value, keeping the `inherited` flag.
     fn reset_animation(&mut self) {
         let inherited = self.inherited;
         *self = Self {
@@ -550,6 +559,7 @@ impl OverscrollIndicatorState {
         }
     }
 
+    /// Largest glow opacity over all edges and axes.
     fn max_glow(&self) -> f32 {
         self.glow_opacity
             .iter()
@@ -690,6 +700,7 @@ const fn spec_edge_axes(axis: ScrollAxis) -> [Option<ScrollAxis>; 2] {
     }
 }
 
+/// Spawns the leading and trailing glow edges of `axis` the spec shows.
 fn spawn_edges_for_axis(
     commands: &mut Commands,
     root: Entity,
@@ -732,6 +743,7 @@ pub struct GlowPaint {
 }
 
 impl GlowPaint {
+    /// Whether the spec paints `edge`.
     const fn edge_visible(&self, edge: ScrollOverscrollGlowEdge) -> bool {
         if edge.leading {
             self.show_leading
@@ -740,6 +752,7 @@ impl GlowPaint {
         }
     }
 
+    /// Writes `edge`'s glow alpha and main-axis size into its node and background.
     fn paint_edge(
         &self,
         edge: ScrollOverscrollGlowEdge,
@@ -777,6 +790,7 @@ impl GlowPaint {
     }
 }
 
+/// Resets an edge node to zero main-axis size and a transparent background.
 fn paint_zero(
     mut node: Mut<'_, Node>,
     mut background: Mut<'_, BackgroundColor>,

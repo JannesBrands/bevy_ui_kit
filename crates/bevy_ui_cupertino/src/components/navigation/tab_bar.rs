@@ -1,3 +1,11 @@
+//! `iOS`-style bottom tab bar ([`CupertinoTabBar`]).
+//!
+//! The bar paints one icon or label per tab over a translucent background and
+//! a top hairline, and keeps the active selection in [`CupertinoTabBarState`].
+//! Selection runs on Bevy's tab widgets when `TabPlugin` is present, with a
+//! legacy `Activate` fallback otherwise; the systems here also re-tint,
+//! re-scale and localize the spawned items.
+
 use super::{
     Activate, AlignItems, BackgroundColor, Changed, ChildOf, Children, Color, Commands, Component,
     CupertinoBgColor, CupertinoColors, CupertinoDynamicColor, CupertinoIcon, CupertinoIconColor,

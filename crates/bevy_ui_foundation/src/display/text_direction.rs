@@ -31,15 +31,14 @@ use bevy::ecs::hierarchy::ChildOf;
 /// Ambient text direction for a subtree, in ECS-component form
 /// (Flutter's `Directionality`, `widgets/basic.dart:177-180`).
 ///
-/// Insert it on any ancestor entity — a window/pane root or a builder
-/// node — and `UiText`-owned descendants resolve their logical
-/// (`Start`/`End`) alignment against the nearest such component at or
-/// above them through
+/// Insert it on any ancestor entity (a window/pane root or a builder node) and `UiText`-owned
+/// descendants resolve their logical (`Start`/`End`) alignment against the nearest such component
+/// at or above them through
 /// [`sync_ui_text_style_system`](super::sync_ui_text_style_system).
-/// The spawn-time scope [`crate::layout::Directionality`] remains the
-/// mechanism for builder trees (see the module docs for precedence);
-/// this component exists for imperative trees and live changes, where
-/// no synchronous spawn recursion is in flight.
+///
+/// The spawn-time scope [`crate::layout::Directionality`] remains the mechanism for builder trees
+/// (see the module docs for precedence); this component exists for imperative trees and live
+/// changes, where no synchronous spawn recursion is in flight.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct UiDirectionality {
     /// The text direction this ancestor establishes for its subtree.

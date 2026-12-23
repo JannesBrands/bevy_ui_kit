@@ -26,6 +26,7 @@ use bevy_ui_material::{
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// Entities and locale cursor for the direction preview on the page.
 #[derive(Component)]
 struct DirectionDemo {
     readout: Entity,
@@ -36,6 +37,7 @@ struct DirectionDemo {
 
 const LOCALES: [&str; 5] = ["en-US", "ar-EG", "he-IL", "de-DE", "ja-JP"];
 
+/// Builds the readout text for direction, locale heuristic, logical edges, and date.
 fn direction_summary(theme: &Md3Theme) -> String {
     let direction = theme.direction;
     let locale = &theme.locale;
@@ -72,6 +74,7 @@ fn direction_summary(theme: &Md3Theme) -> String {
     )
 }
 
+/// Repaints the readout, row order, and corner radii for the current direction.
 fn refresh_direction_preview(
     theme: &Md3Theme,
     demo: &DirectionDemo,
@@ -295,12 +298,15 @@ pub(super) fn spawn_direction_locale(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.entity(page).insert(demo);
 }
 
+/// Marks a Material Symbols glyph text entity.
 #[derive(Component)]
 struct IconGlyph;
 
+/// Keeps the icon id that a resolution label describes.
 #[derive(Component)]
 struct IconResolutionLabel(Md3IconId);
 
+/// Icon variable-font axes and the readout entity for the icon sample.
 #[derive(Component)]
 struct IconDemo {
     size: f32,
@@ -333,6 +339,7 @@ const ICONS: [Md3IconId; 18] = [
     Md3IconId::ChevronRight,
 ];
 
+/// Formats the current icon axes, opacity, and glyph-map entry count.
 fn icon_theme_summary(demo: &IconDemo, registry: &Md3IconRegistry) -> String {
     format!(
         "size {:.0} dp · fill {:.1} · weight {:.0} · grade {:.0} · optical {:.0} dp · opacity {:.2} · registry {} entries",
@@ -346,6 +353,7 @@ fn icon_theme_summary(demo: &IconDemo, registry: &Md3IconRegistry) -> String {
     )
 }
 
+/// Pushes the demo's axes and opacity into `Md3Theme::icon_theme`.
 fn apply_icon_theme(theme: &mut Md3Theme, demo: &IconDemo) {
     theme.icon_theme = Some(Md3IconThemeData {
         color: Some(SemanticToken::OnSurface),
@@ -359,6 +367,7 @@ fn apply_icon_theme(theme: &mut Md3Theme, demo: &IconDemo) {
     });
 }
 
+/// Describes how the registry resolves an icon: glyph, fallback, or missing.
 fn resolution_text(registry: &Md3IconRegistry, icon: &Md3IconId) -> String {
     match registry.resolve(icon) {
         Md3IconResolution::Glyph(glyph) => match glyph {
@@ -372,6 +381,7 @@ fn resolution_text(registry: &Md3IconRegistry, icon: &Md3IconId) -> String {
     }
 }
 
+/// Rewrites every resolution label after the glyph map changes.
 fn refresh_resolution_labels(
     registry: &Md3IconRegistry,
     labels: &mut Query<(&IconResolutionLabel, &mut Text)>,
@@ -381,6 +391,7 @@ fn refresh_resolution_labels(
     }
 }
 
+/// Applies size, weight, variations, and opacity to every glyph.
 fn refresh_icon_visuals(
     theme: &Md3Theme,
     demo: &IconDemo,
@@ -405,6 +416,7 @@ fn refresh_icon_visuals(
     }
 }
 
+/// Loads the Material Symbols font and installs a default glyph map if empty.
 fn install_icon_assets(commands: &mut Commands) {
     commands.queue(|world: &mut World| {
         let font = world

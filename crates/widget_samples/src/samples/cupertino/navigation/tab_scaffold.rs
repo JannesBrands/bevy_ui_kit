@@ -20,6 +20,7 @@ use super::common::{
 
 const TAB_NAMES: [&str; 3] = ["Home", "Map", "Settings"];
 
+/// Counts taps on a tab pane's button and points at the label that shows the count.
 #[derive(Component)]
 struct TabTapCounter {
     label: Entity,
@@ -27,6 +28,7 @@ struct TabTapCounter {
     name: &'static str,
 }
 
+/// Links a pane's switch to its label and the on/off texts that label should show.
 #[derive(Component)]
 struct TabSwitchStatus {
     label: Entity,
@@ -34,15 +36,18 @@ struct TabSwitchStatus {
     off_text: &'static str,
 }
 
+/// Points at the scaffold whose built-tab count the status system reports.
 #[derive(Component)]
 struct BuiltTabsStatus {
     scaffold: Entity,
     total: usize,
 }
 
+/// Marker resource ensuring this sample's update system is registered only once.
 #[derive(Resource, Default)]
 struct TabScaffoldSampleSystems;
 
+/// Builds the lazy tab scaffold demo with three independent content panes.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -117,6 +122,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Registers the built-tabs status system once, guarded by a marker resource.
 fn ensure_systems(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.queue(|world: &mut World| {
         if world.get_resource::<TabScaffoldSampleSystems>().is_some() {
@@ -129,6 +135,7 @@ fn ensure_systems(cx: &mut SampleContext<'_, '_, '_>) {
     });
 }
 
+/// Spawns the shared full-size column layout at the root of each tab pane.
 fn spawn_tab_root(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) -> Entity {
     cx.commands
         .spawn((
@@ -146,6 +153,7 @@ fn spawn_tab_root(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) -> Entity 
         .id()
 }
 
+/// Builds the Home pane, whose tap counter persists while the pane is hidden.
 fn spawn_home_content(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) -> Entity {
     let root = spawn_tab_root(cx, parent);
     spawn_text_weighted(cx, root, "Home", 20.0, 600, CupertinoColors::LABEL);
@@ -167,6 +175,7 @@ fn spawn_home_content(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) -> Ent
     root
 }
 
+/// Builds the Map pane, with its own location-sharing switch and label.
 fn spawn_map_content(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) -> Entity {
     let root = spawn_tab_root(cx, parent);
     spawn_text_weighted(cx, root, "Map", 20.0, 600, CupertinoColors::LABEL);
@@ -194,6 +203,7 @@ fn spawn_map_content(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) -> Enti
     root
 }
 
+/// Builds the Settings pane, with its own notifications switch and label.
 fn spawn_settings_content(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) -> Entity {
     let root = spawn_tab_root(cx, parent);
     spawn_text_weighted(cx, root, "Settings", 20.0, 600, CupertinoColors::LABEL);
@@ -215,6 +225,7 @@ fn spawn_settings_content(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) ->
     root
 }
 
+/// Increments a pane's tap counter and rewrites its label with the new count.
 fn on_tap(
     activated: On<CupertinoActivated>,
     mut counters: Query<&mut TabTapCounter>,
@@ -229,6 +240,7 @@ fn on_tap(
     }
 }
 
+/// Updates a pane's status label to the on or off text for its switch value.
 fn on_switch_changed(
     changed: On<CupertinoSwitchChanged>,
     statuses: Query<&TabSwitchStatus>,
@@ -247,6 +259,7 @@ fn on_switch_changed(
     }
 }
 
+/// Records a `CupertinoTabChanged` event in the status panel headline and log.
 fn on_tab_changed(
     event: On<CupertinoTabChanged>,
     mut statuses: Query<(&mut SampleStatus, &mut Text)>,
@@ -262,6 +275,7 @@ fn on_tab_changed(
     }
 }
 
+/// Rewrites the built-tabs label with the active index and how many panes exist.
 fn update_built_tabs_status_system(
     statuses: Query<(&BuiltTabsStatus, &mut Text)>,
     markers: Query<&CupertinoTabContentMarker>,

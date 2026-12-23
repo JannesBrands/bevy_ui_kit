@@ -1,11 +1,12 @@
 //! Material Design 3 status indicators: badges, progress, and loading.
 //!
 //! Every type in this module is backend-neutral. Builders produce plain state
-//! components that an active `bevy_ui` backend can translate
-//! into layout nodes. Animation state is advanced by the systems in the parent
-//! module; the wavy-dot and indeterminate-circular painters register their own
-//! frame systems lazily the first time such an indicator is spawned, so the
-//! state machines also run without a renderer.
+//! components that an active `bevy_ui` backend can translate into layout nodes.
+//!
+//! Animation state is advanced by the systems in the parent module. The
+//! wavy-dot and indeterminate-circular painters register their own frame
+//! systems lazily the first time such an indicator is spawned, so the state
+//! machines also run without a renderer.
 
 mod badge;
 mod constants;

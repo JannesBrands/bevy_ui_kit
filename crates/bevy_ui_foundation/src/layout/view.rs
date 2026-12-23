@@ -8,34 +8,43 @@
 //! (`FocusTraversalGroup` + external `FocusScopeNode` attached to
 //! the root scope, `view.dart:308-325`), and the `_ViewScope`
 //! inherited widget behind `View.of`/`View.maybeOf`
-//! (`view.dart:167-223`). Bevy needs no second renderer for this:
-//! `bevy_ui` already renders per window, and the per-window
-//! [`MediaQueryDataComponent`] sync (WP-24-3) already derives each
-//! window's media values. [`View`] is the missing *subtree* piece:
-//! a wrapper node bound to one window [`Entity`] whose
-//! [`MediaQueryDataComponent`] the sync derives from that window
-//! (logical size/ratio from its [`Window`], mirror fields from the
-//! [`MediaQueryData`] resource, insets through the WP-1 mirror rule
-//! via `basis_and_transient`), so
-//! [`crate::media_query::nearest_media_query`] resolves the bound
-//! window's values for the whole subtree. The wrapper also carries
-//! a Bevy [`TabGroup`] — the per-entity focus-scope container — and
-//! the sync forwards focus in both directions like Flutter's
-//! `_ViewState` (`view.dart:260-300`): the platform gaining focus
-//! focuses the first stop in the subtree, the platform losing it
-//! parks focus (clears [`InputFocus`] when it points inside), and
-//! scope focus gained while the platform window is unfocused is
+//! (`view.dart:167-223`).
+//!
+//! Bevy needs no second renderer for this: `bevy_ui` already renders
+//! per window, and the per-window [`MediaQueryDataComponent`] sync
+//! (WP-24-3) already derives each window's media values.
+//!
+//! [`View`] is the missing *subtree* piece: a wrapper node bound to
+//! one window [`Entity`] whose [`MediaQueryDataComponent`] the sync
+//! derives from that window (logical size/ratio from its [`Window`],
+//! mirror fields from the [`MediaQueryData`] resource, insets through
+//! the WP-1 mirror rule via `basis_and_transient`).
+//!
+//! So [`crate::media_query::nearest_media_query`] resolves the bound
+//! window's values for the whole subtree.
+//!
+//! The wrapper also carries a Bevy [`TabGroup`] — the per-entity
+//! focus-scope container — and the sync forwards focus in both
+//! directions like Flutter's `_ViewState` (`view.dart:260-300`).
+//!
+//! The platform gaining focus focuses the first stop in the subtree,
+//! the platform losing it parks focus (clears [`InputFocus`] when it
+//! points inside).
+//!
+//! Scope focus gained while the platform window is unfocused is
 //! recorded as a focus request on [`ViewNode::focus_requested`]
-//! (Bevy's `Window` has no request-focus API the foundation could
-//! call headlessly, so the host/winit layer owns that last step).
+//! (Bevy's `Window` has no request-focus API the foundation could call
+//! headlessly, so the host/winit layer owns that last step).
 //!
 //! Binding is by reference, not by parenting: Bevy UI roots are
 //! parentless `Node` entities, so a view wrapper is *not* moved
-//! under its window entity (that would hide it from layout). The
-//! binding resolves through [`ViewNode::window`], then the nearest
+//! under its window entity (that would hide it from layout).
+//!
+//! The binding resolves through [`ViewNode::window`], then the nearest
 //! [`Window`] ancestor, then the primary window — the same
-//! resolution order the media-query syncs use. Descendants find
-//! their context through the nearest-walk lookups
+//! resolution order the media-query syncs use.
+//!
+//! Descendants find their context through the nearest-walk lookups
 //! ([`maybe_view_of`], [`view_context_of`], and the spawn-parent
 //! pair [`view_for_spawn_parent`]/[`window_for_spawn_parent`],
 //! the `theme_for_spawn_parent` pattern of WP-26-11) instead of a
@@ -44,8 +53,9 @@
 //! Flutter's direction-aware platform focus events
 //! (`ViewFocusDirection.forward/backward/undefined`,
 //! `view.dart:283-293`) have no Bevy source: winit reports only
-//! focused/unfocused, carried by [`Window::focused`]. The sync
-//! therefore forwards the *forward* case (first stop) on a gain,
+//! focused/unfocused, carried by [`Window::focused`].
+//!
+//! The sync therefore forwards the *forward* case (first stop) on a gain,
 //! treats its first observation of a window as a baseline (no
 //! synthetic gain event, so spawning a view in an already-focused
 //! window never steals focus), and runs headlessly with no window
@@ -228,7 +238,7 @@ impl View {
         }
     }
 
-    /// Returns the nearest view `context` would render into — see
+    /// Returns the nearest view `entity` would render into — see
     /// [`maybe_view_of`].
     #[must_use]
     pub fn maybe_of(
@@ -239,7 +249,7 @@ impl View {
         maybe_view_of(entity, views, parents)
     }
 
-    /// Returns the nearest view `context` renders into — see
+    /// Returns the nearest view `entity` renders into — see
     /// [`view_of`].
     #[must_use]
     pub fn of(
@@ -379,6 +389,7 @@ impl IntoUiElement for ViewCollection {
 /// keeps them independent — `maybe_view_of` on a side-view leaf
 /// returns the side view, and `nearest_media_query` resolves the
 /// side window's component, never the surrounding view's.
+///
 /// Flutter additionally wraps the slot in a `LookupBoundary`
 /// (`view.dart:764`); the foundation has no lookup-boundary type,
 /// so inherited contexts other than view/media query (theme,
@@ -657,8 +668,7 @@ fn resolve_sync_window(
 /// and ratio from the window itself, the host-fed mirror fields
 /// from the [`MediaQueryData`] resource when present, and the
 /// inset groups through the shared WP-1 mirror rule — the same
-/// derivation
-/// [`sync_media_query_window_components_system`](crate::media_query::sync_media_query_window_components_system)
+/// derivation [`crate::media_query::sync_media_query_window_components_system`]
 /// publishes onto the window entity, recomputed here so the view
 /// sync needs no second component query.
 fn media_for_window(
@@ -688,7 +698,7 @@ fn media_for_window(
 /// docs for the exact rules).
 ///
 /// Registered by `UiFoundationPlugin` in `Update` directly after
-/// [`sync_media_query_window_components_system`](crate::media_query::sync_media_query_window_components_system)
+/// [`crate::media_query::sync_media_query_window_components_system`]
 /// and before the safe-area walk, so descendants read this frame's per-view
 /// values. Hosts scheduling by hand should use the same order.
 /// Runs every pass with equality-guarded writes (the

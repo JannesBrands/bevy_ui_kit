@@ -18,6 +18,8 @@ use crate::ui::Fluid;
 // FND-S07: PageSnap (PageView pattern)
 // ---------------------------------------------------------------------------
 
+/// Spawns the `PageSnap` sample: a horizontal pager with previous, next, and jump-to-page
+/// buttons.
 pub(super) fn pagesnap_pageview_pattern(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -69,6 +71,8 @@ pub(super) fn pagesnap_pageview_pattern(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-S08: FixedExtentSnap
 // ---------------------------------------------------------------------------
 
+/// Spawns the `FixedExtentSnap` sample: a 36 px row lattice that settles on the nearest item,
+/// with previous and next buttons.
 pub(super) fn fixedextentsnap(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -125,6 +129,8 @@ pub(super) fn fixedextentsnap(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-S09: NestedScrollCoordinator
 // ---------------------------------------------------------------------------
 
+/// Spawns the `NestedScrollCoordinator` sample: the outer header collapses before the inner
+/// list scrolls.
 pub(super) fn nestedscrollcoordinator(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -198,6 +204,7 @@ pub(super) fn nestedscrollcoordinator(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-S10: TwoDimensionalScrollView
 // ---------------------------------------------------------------------------
 
+/// Builds the 8 × 8 chequered block that the 2D scroll view pans over.
 fn two_dimensional_block() -> Column {
     let mut block = Column::new()
         .size_px(880.0, 640.0)
@@ -229,6 +236,8 @@ fn two_dimensional_block() -> Column {
     block
 }
 
+/// Spawns the `TwoDimensionalScrollView` sample: vertical and horizontal axes scroll
+/// independently over one large block.
 pub(super) fn twodimensionalscrollview(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -289,6 +298,8 @@ pub(super) fn twodimensionalscrollview(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-S11: VirtualListView
 // ---------------------------------------------------------------------------
 
+/// Spawns the `VirtualListView` sample: 1,000 logical rows of which only the visible window is
+/// materialized.
 pub(super) fn virtuallistview(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -351,6 +362,8 @@ pub(super) fn virtuallistview(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-S12: VirtualGridView
 // ---------------------------------------------------------------------------
 
+/// Spawns the `VirtualGridView` sample: a four-column grid that materializes only the rows
+/// intersecting the viewport.
 pub(super) fn virtualgridview(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

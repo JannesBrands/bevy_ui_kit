@@ -46,8 +46,9 @@ use super::tooltip_state::{
 ///
 /// The surface is a child of its trigger and an [`OverlayPortal`] anchored
 /// to it: centred on the anchor, below its bottom edge when `prefer_below`
-/// (gap = the vertical offset), above its top edge otherwise. The portal
-/// positioning system writes the absolute `left`/`top`; with
+/// (gap = the vertical offset), above its top edge otherwise.
+///
+/// The portal positioning system writes the absolute `left`/`top`; with
 /// [`OverlayFlipToFit`] the side flips when the preferred side does not fit
 /// inside the viewport (Flutter's `positionDependentBox`,
 /// `painting/geometry.dart:42-72`).
@@ -86,10 +87,12 @@ pub enum Md3TooltipTriggerMode {
     /// A press shows the tooltip immediately, like Flutter's tap mode.
     Tap,
     /// Presses never show the tooltip; only an explicit
-    /// [`Md3TooltipState::show`] call does. Hover still shows it: Flutter's
-    /// `triggerMode` "does not affect mouse devices" and manual mode "will
-    /// not prevent the tooltip from showing when the mouse cursor hovers
-    /// over it" (`widgets/raw_tooltip.dart:352-358,700-702`).
+    /// [`Md3TooltipState::show`] call does.
+    ///
+    /// Hover still shows it: Flutter's `triggerMode` "does not affect mouse
+    /// devices" and manual mode "will not prevent the tooltip from showing
+    /// when the mouse cursor hovers over it"
+    /// (`widgets/raw_tooltip.dart:352-358,700-702`).
     Manual,
 }
 
@@ -108,9 +111,11 @@ pub struct Md3TooltipTriggered {
 /// This is the Bevy equivalent of Flutter's `Feedback.forTap` /
 /// `Feedback.forLongPress` calls, which run when a tap/long-press gesture
 /// creates the tooltip and `enableFeedback` is true
-/// (`widgets/raw_tooltip.dart:736-760`). Bevy has no haptic/sound engine, so
-/// the event is a no-op hook by default: hosts observe it and map it to
-/// their platform feedback. Hover shows never emit it, matching Flutter.
+/// (`widgets/raw_tooltip.dart:736-760`).
+///
+/// Bevy has no haptic/sound engine, so the event is a no-op hook by default:
+/// hosts observe it and map it to their platform feedback. Hover shows never
+/// emit it, matching Flutter.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Md3TooltipFeedbackRequested {
     /// The tooltip that was shown by the press gesture.
@@ -122,10 +127,12 @@ pub struct Md3TooltipFeedbackRequested {
 /// `false` visually disables every tooltip: they do not show on hover,
 /// tap, or long press, and a tooltip that is already visible is dismissed
 /// (the communication drive system soft-hides it so the exit fade plays).
+///
 /// Semantics are unaffected, exactly like Flutter's inherited widget
 /// (`material/tooltip_visibility.dart:21-48`: "This only visually disables
-/// tooltips but continues to provide any semantic information"). The
-/// resource defaults to `true` and is registered by
+/// tooltips but continues to provide any semantic information").
+///
+/// The resource defaults to `true` and is registered by
 /// `Md3CommunicationPlugin`; hosts steer it through
 /// `world.resource_mut::<Md3TooltipVisibility>()`.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
@@ -393,8 +400,10 @@ impl Md3Tooltip {
     /// primary paragraph; an expressive rich tooltip is downgraded to the
     /// plain decoration keeping its supporting text as the primary
     /// paragraph (title and actions are dropped — use [`Self::rich`] when
-    /// they matter). The secondary text renders on the following line(s) in
-    /// the same plain text style with wrapping.
+    /// they matter).
+    ///
+    /// The secondary text renders on the following line(s) in the same plain
+    /// text style with wrapping.
     #[must_use]
     pub fn plain_rich_secondary(mut self, secondary_text: impl Into<String>) -> Self {
         let secondary_text = Some(secondary_text.into());
@@ -421,8 +430,9 @@ impl Md3Tooltip {
     /// `32 dp`, horizontal padding `16 dp`, font `14 sp`
     /// (`material/tooltip.dart` › `_getDefaultTooltipHeight` /
     /// `_getDefaultPadding` / `_getDefaultFontSize`, Android/iOS branch);
-    /// desktop (`false`) paints `24 dp` / `8 dp` / `12 sp`. An explicit
-    /// choice always wins over the theme hint
+    /// desktop (`false`) paints `24 dp` / `8 dp` / `12 sp`.
+    ///
+    /// An explicit choice always wins over the theme hint
     /// ([`Md3Theme::preferred_touch_profile`](crate::foundations::theme::Md3Theme::preferred_touch_profile));
     /// without one, the hint decides and the fallback stays desktop. The
     /// crate never detects the host platform. The expressive rich surface
@@ -614,23 +624,29 @@ impl Md3Tooltip {
     /// decoration colour ([`Md3TooltipState::plain_background_color`]: grey
     /// 700 at `0.9` alpha in light mode, white at `0.9` alpha in dark mode),
     /// deliberately without a `ThemeBackgroundColor` binding so theme sync
-    /// cannot repaint it opaque; `sync_tooltip_nodes_system` repaints the
-    /// exact colour when the brightness changes. A rich tooltip uses
-    /// [`SemanticToken::SurfaceContainer`] at elevation level 2 and stacks
-    /// an optional title, the supporting text, and at most two actions in
-    /// [`SemanticToken::Primary`].
+    /// cannot repaint it opaque.
+    ///
+    /// `sync_tooltip_nodes_system` repaints the exact colour when the
+    /// brightness changes.
+    ///
+    /// A rich tooltip uses [`SemanticToken::SurfaceContainer`] at elevation
+    /// level 2 and stacks an optional title, the supporting text, and at
+    /// most two actions in [`SemanticToken::Primary`].
     ///
     /// The surface is an [`OverlayPortal`] child of `parent`, anchored to
     /// it (centred, below it by default or above it when
     /// [`Self::prefer_below`] is false) with the
-    /// [`Md3TooltipState::vertical_offset_dp`] gap; the foundation portal
-    /// system writes its absolute `left`/`top`, flipping to the opposite
-    /// side and clamping with the effective viewport margin (`10 dp`, or
-    /// [`Self::margin_dp`] when set) when the preferred side does not fit
-    /// ([`OverlayFlipToFit`], unless
-    /// [`Self::flip_to_fit`] is false). It never participates in the
-    /// parent's flow layout, and the first positioning frame is masked by
-    /// the surface starting hidden until its enter fade runs.
+    /// [`Md3TooltipState::vertical_offset_dp`] gap.
+    ///
+    /// The foundation portal system writes its absolute `left`/`top`,
+    /// flipping to the opposite side and clamping with the effective viewport
+    /// margin (`10 dp`, or [`Self::margin_dp`] when set) when the preferred
+    /// side does not fit ([`OverlayFlipToFit`], unless
+    /// [`Self::flip_to_fit`] is false).
+    ///
+    /// It never participates in the parent's flow layout, and the first
+    /// positioning frame is masked by the surface starting hidden until its
+    /// enter fade runs.
     ///
     /// Like Flutter's `Tooltip`, an empty message spawns no overlay: `parent`
     /// is returned unchanged and nothing is added to the world.
@@ -1005,12 +1021,15 @@ pub fn emit_tooltip_triggered_system(
 /// Dismisses every currently visible tooltip, mirroring Flutter's
 /// `RawTooltip.dismissAllToolTips()` (`widgets/raw_tooltip.dart:484-491`).
 ///
-/// Each dismissed tooltip runs the soft-hide path ([`Md3TooltipState::end_hover`],
-/// so the exit fade still plays) and is latched with `hover_dismissed`, so a
-/// tooltip whose pointer is still hovering does not re-show until the
-/// pointer leaves and enters again — the same latch the drive system applies
-/// when one tooltip displaces another; already-hidden tooltips are left
-/// untouched apart from the latch. Like [`dismiss`](super::super::super::containment::surfaces::dismiss)
+/// Each dismissed tooltip runs the soft-hide path
+/// ([`Md3TooltipState::end_hover`], so the exit fade still plays) and is
+/// latched with `hover_dismissed`, so a tooltip whose pointer is still
+/// hovering does not re-show until the pointer leaves and enters again.
+///
+/// That is the same latch the drive system applies when one tooltip displaces
+/// another; already-hidden tooltips are left untouched apart from the latch.
+///
+/// Like [`dismiss`](super::super::super::containment::surfaces::dismiss)
 /// / `open_dialog`, this is a commands-side helper (no query parameter, no
 /// return count): queue it from any system or observer and the dismissal
 /// lands when the commands apply.

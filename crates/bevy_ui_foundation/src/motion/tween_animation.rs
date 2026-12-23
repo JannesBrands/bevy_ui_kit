@@ -1,3 +1,6 @@
+//! Scalar and colour tween animation builders mirroring Flutter's
+//! `TweenAnimationBuilder`, plus the running state components they spawn.
+
 use super::curve::EasingCurve;
 use super::helpers::animated_builder_traits;
 use super::helpers::{
@@ -87,6 +90,7 @@ impl TweenAnimationState {
     /// immutable full duration: rebasing first (the former
     /// behaviour) made range and remaining distance identical, so
     /// the proportionality always cancelled to the full duration.
+    ///
     /// A settled old tween (`begin == end`) has no range to scale
     /// by and takes the full duration, like Flutter's infinite-range
     /// fraction.

@@ -13,6 +13,7 @@ use super::common::{
     small_button, spawn_caption, spawn_card, spawn_row, spawn_text, spawn_text_weighted,
 };
 
+/// Counts requested haptics by kind for the host event log.
 #[derive(Component, Clone, Copy)]
 struct HapticLog {
     light: u32,
@@ -21,9 +22,11 @@ struct HapticLog {
     heavy: u32,
 }
 
+/// Stores the haptic kind a demo button emits when activated.
 #[derive(Component, Clone, Copy)]
 struct HapticKindButton(CupertinoHapticKind);
 
+/// Builds the `CUP-F09` page logging haptic requests from widgets and buttons.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -130,6 +133,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Formats per-kind counts, the total, and the last requested kind.
 fn format_haptic_log(log: HapticLog, last: Option<CupertinoHapticKind>) -> String {
     let total = log.light + log.selection + log.medium + log.heavy;
     let last = last.map_or("none yet", |kind| match kind {
@@ -144,6 +148,7 @@ fn format_haptic_log(log: HapticLog, last: Option<CupertinoHapticKind>) -> Strin
     )
 }
 
+/// Emits a haptic request for the activated demo button's kind.
 fn on_haptic_kind_button(
     event: On<CupertinoActivated>,
     buttons: Query<&HapticKindButton>,
@@ -154,6 +159,7 @@ fn on_haptic_kind_button(
     }
 }
 
+/// Increments the log counter matching each incoming haptic request.
 fn on_haptic_requested(
     event: On<CupertinoHapticRequested>,
     mut logs: Query<(&mut HapticLog, &mut Text)>,

@@ -68,16 +68,18 @@ const GALLERY_ROOT_KEY: &str = "md3-gallery-root";
 
 /// Resolves the entity a step-tap callback is attributed to.
 ///
-/// The crate emits [`Md3StepTapped`] on the stepper root, whose own
-/// `ParityKey` names the stepper *body* (`containment-stepper-body-*`).
-/// The gallery wraps that root in a keyed stage carrying the outer
-/// stepper key (`containment-stepper-*`, Flutter's `KeyedSubtree`
-/// around the `Stepper`), and the scenario contract keys the callback
-/// to the outer wrapper. So when the stepper root's immediate parent
-/// carries a non-root `ParityKey`, attribute the callback to that
-/// wrapper; otherwise keep the event entity (its key resolution then
-/// lands on the body key exactly as before). The walk to the stepper
-/// root is bounded like the other ancestor walks in this module, so a
+/// The crate emits [`Md3StepTapped`] on the stepper root, whose own `ParityKey` names the stepper
+/// *body* (`containment-stepper-body-*`).
+///
+/// The gallery wraps that root in a keyed stage carrying the outer stepper key
+/// (`containment-stepper-*`, Flutter's `KeyedSubtree` around the `Stepper`), and the scenario
+/// contract keys the callback to the outer wrapper.
+///
+/// So when the stepper root's immediate parent carries a non-root `ParityKey`, the callback is
+/// attributed to that wrapper; otherwise the event entity is kept (its key resolution then lands
+/// on the body key exactly as before).
+///
+/// The walk to the stepper root is bounded like the other ancestor walks in this module, so a
 /// header descendant event resolves the same way.
 fn stepper_callback_entity(
     entity: Entity,
@@ -129,13 +131,14 @@ fn dismiss_direction_value(direction: DismissDirection) -> String {
     }
 }
 
-/// Callback `(name, value)` for an [`Md3SelectionChanged`], or `None`
-/// when a dedicated tracker owns the callback. Radio groups report
-/// the Flutter `RadioGroup.onChanged` group value; dropdowns are
-/// owned by the semantic tracker's selected-entry change (`onSelected` with
-/// `"Beta"`, not the selection index `1`), so the generic index
-/// emission would duplicate it with the wrong encoding. Every other
-/// family (segmented, tabs, navigation, carousel, menus) keeps the
+/// Callback `(name, value)` for an [`Md3SelectionChanged`], or `None` when a dedicated tracker owns
+/// the callback.
+///
+/// Radio groups report the Flutter `RadioGroup.onChanged` group value.
+///
+/// Dropdowns are owned by the semantic tracker's selected-entry change (`onSelected` with
+/// `"Beta"`, not the selection index `1`), so the generic index emission would duplicate it with
+/// the wrong encoding. Every other family (segmented, tabs, navigation, carousel, menus) keeps the
 /// index-valued `onSelected`.
 fn selection_callback(
     is_radio_group: bool,
@@ -151,6 +154,8 @@ fn selection_callback(
     }
 }
 
+/// Registers the Material Design 3 observers that translate widget events into Flutter-named
+/// callbacks in the callback log.
 pub(crate) fn register_observers(app: &mut App) {
     app.add_observer(
         |event: On<Activate>,

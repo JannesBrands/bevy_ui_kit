@@ -23,6 +23,10 @@ use crate::ui::Fluid;
 // FND-S01: ScrollView
 // ---------------------------------------------------------------------------
 
+/// FND-S01: a scrollable viewport driven by input and by `ScrollTo` buttons.
+///
+/// The list has 24 rows in a pinned 816 × 220 viewport, and the buttons jump
+/// to the top, animate to the middle, or jump to the bottom.
 pub(super) fn scrollview(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -75,6 +79,8 @@ pub(super) fn scrollview(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-S02: ScrollConfig, Physics & ScrollBehavior
 // ---------------------------------------------------------------------------
 
+/// FND-S02: compares an explicit platform `ScrollConfig` and physics with a
+/// `ScrollBehaviorComponent` inherited from an ancestor.
 pub(super) fn scrollconfig_physics_scrollbehavior(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -150,6 +156,7 @@ pub(super) fn scrollconfig_physics_scrollbehavior(cx: &mut SampleContext<'_, '_,
 // FND-S03: ScrollbarVisibility
 // ---------------------------------------------------------------------------
 
+/// FND-S03: compares the `Auto`, `ThumbOnly`, and `ThumbAndTrack` scrollbar styles.
 pub(super) fn scrollbarvisibility(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -201,6 +208,7 @@ pub(super) fn scrollbarvisibility(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-S04: ScrollController & PrimaryScrollController
 // ---------------------------------------------------------------------------
 
+/// FND-S04: drives two views from one controller and marks one as primary for `ScrollToTop`.
 pub(super) fn scrollcontroller_primaryscrollcontroller(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -289,15 +297,19 @@ pub(super) fn scrollcontroller_primaryscrollcontroller(cx: &mut SampleContext<'_
 // FND-S05: ScrollNotification & Metrics
 // ---------------------------------------------------------------------------
 
+/// Marks the scroll view whose [`ScrollViewState`] feeds the metrics readout.
 #[derive(Component)]
 struct NotificationSource;
 
+/// Marks the text entity that shows the last scroll notification and its counts.
 #[derive(Component)]
 struct NotificationEventLabel;
 
+/// Marks the text entity that shows the live scroll metrics snapshot.
 #[derive(Component)]
 struct NotificationMetricsLabel;
 
+/// Running counts of each [`ScrollNotification`] kind plus the last event summary.
 #[derive(Default)]
 struct NotificationTally {
     started: u32,
@@ -309,6 +321,7 @@ struct NotificationTally {
     last: String,
 }
 
+/// Consumes [`ScrollNotification`] messages and refreshes the event and metrics labels.
 fn notification_readout_system(
     mut reader: MessageReader<ScrollNotification>,
     mut tally: Local<NotificationTally>,
@@ -387,6 +400,7 @@ fn notification_readout_system(
     }
 }
 
+/// FND-S05: displays the live [`ScrollNotification`] lifecycle and metrics snapshot.
 pub(super) fn scrollnotification_metrics(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -451,6 +465,7 @@ pub(super) fn scrollnotification_metrics(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-S06: EnsureVisible
 // ---------------------------------------------------------------------------
 
+/// FND-S06: requests `EnsureVisible` on an off-screen row with different policies.
 pub(super) fn ensurevisible(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

@@ -1,13 +1,12 @@
 //! Layout-aware text metrics for visual caret navigation and painting.
 //!
-//! [`TextEditCore`](crate::text_edit::TextEditCore) is layout-free by
-//! design: it knows grapheme indices and paragraph boundaries, but not
-//! where soft wraps fall. This module is the layout-aware companion:
-//! it snapshots the lines Bevy/Parley already shaped into a
-//! [`ComputedTextBlock`] (per-line byte ranges, per-cluster advances
-//! and visual offsets) and answers Flutter's
-//! `TextLayoutMetrics` questions (`services/text_layout_metrics.dart`)
-//! in grapheme coordinates:
+//! [`TextEditCore`](crate::text_edit::TextEditCore) is layout-free by design: it knows grapheme
+//! indices and paragraph boundaries, but not where soft wraps fall.
+//!
+//! This module is the layout-aware companion. It snapshots the lines Bevy/Parley already shaped
+//! into a [`ComputedTextBlock`] (per-line byte ranges, per-cluster advances and visual offsets)
+//! and answers Flutter's `TextLayoutMetrics` questions (`services/text_layout_metrics.dart`) in
+//! grapheme coordinates:
 //!
 //! * which visual line a caret grapheme sits on ([`TextLayoutMetrics::line_at_grapheme`]),
 //! * the position above/below preserving the x column
@@ -22,17 +21,18 @@
 //! * the longest-word advance (`TextWidthBasis.longestWord`,
 //!   `widgets/text.dart:70-71`) measured from the shaped clusters.
 //!
-//! All positions are grapheme-cluster indices into the shaped text,
-//! matching the core. Affinity matters only at soft-wrap boundaries,
-//! where one grapheme index is both the end of one line (upstream)
-//! and the start of the next (downstream) — Flutter's
-//! `TextAffinity` (`services/text_editing.dart:18,30`).
+//! All positions are grapheme-cluster indices into the shaped text, matching the core.
 //!
-//! The snapshot is a point-in-time copy: callers rebuild it from the
-//! current [`ComputedTextBlock`] (one layout pass stale at worst, the
-//! same staleness Flutter's own layout pass has) and fall back to the
-//! core's paragraph moves when [`TextLayoutMetrics::from_computed_text_block`]
-//! returns `None` (unshaped or stale blocks).
+//! Affinity matters only at soft-wrap boundaries, where one grapheme index is both the end of one
+//! line (upstream) and the start of the next (downstream) — Flutter's `TextAffinity`
+//! (`services/text_editing.dart:18,30`).
+//!
+//! The snapshot is a point-in-time copy: callers rebuild it from the current
+//! [`ComputedTextBlock`] (one layout pass stale at worst, the same staleness Flutter's own layout
+//! pass has).
+//!
+//! Callers fall back to the core's paragraph moves when
+//! [`TextLayoutMetrics::from_computed_text_block`] returns `None` (unshaped or stale blocks).
 
 use super::text_align::left_edge;
 use crate::numeric::{f32_to_usize, finite_or, usize_to_f32};
@@ -142,12 +142,11 @@ pub struct TextLayoutMetrics {
 }
 
 impl TextLayoutMetrics {
-    /// Builds a snapshot from explicit visual lines (fixtures and
-    /// host-built layouts). Lines are taken in order; the grapheme
-    /// length derives from the last line (plus its terminator when it
-    /// ends at a hard break), the width from the furthest cluster
-    /// right edge, and the longest-word advance from contiguous
-    /// non-space clusters in logical order.
+    /// Builds a snapshot from explicit visual lines (fixtures and host-built layouts).
+    ///
+    /// Lines are taken in order; the grapheme length derives from the last line (plus its
+    /// terminator when it ends at a hard break), the width from the furthest cluster right edge,
+    /// and the longest-word advance from contiguous non-space clusters in logical order.
     #[must_use]
     pub fn new(lines: Vec<TextLayoutLine>) -> Self {
         let grapheme_len = lines
@@ -369,12 +368,12 @@ impl TextLayoutMetrics {
 
     /// Index of the visual line containing caret `grapheme_idx`.
     ///
-    /// At a soft-wrap boundary the same index is both the previous
-    /// line's end and the next line's start: `affinity` picks the
-    /// side (upstream = previous line, downstream = next, Flutter
+    /// At a soft-wrap boundary the same index is both the previous line's end and the next line's
+    /// start: `affinity` picks the side (upstream = previous line, downstream = next, Flutter
     /// `TextAffinity` at `services/text_editing.dart:18,30`).
-    /// Indices in a hard-break terminator gap belong to the preceding
-    /// line. Indices past the end clamp to the last line.
+    ///
+    /// Indices in a hard-break terminator gap belong to the preceding line. Indices past the end
+    /// clamp to the last line.
     #[must_use]
     pub fn line_at_grapheme(&self, grapheme_idx: usize, affinity: TextAffinity) -> usize {
         let Some(last) = self.lines.len().checked_sub(1) else {
@@ -456,12 +455,12 @@ impl TextLayoutMetrics {
     }
 
     /// Visual line start for Home (Flutter's
-    /// `ExtendSelectionToLineBreakIntent(forward: false,
-    /// continuesAtWrap: true)`, `default_text_editing_shortcuts.dart:348-357`):
-    /// at a downstream soft-wrap boundary, Home continues to the
-    /// previous line's start (`editable_text.dart` ›
-    /// `_isAtWordwrapDownstream`); at a hard break it stops at the
-    /// line start.
+    /// `ExtendSelectionToLineBreakIntent(forward: false, continuesAtWrap: true)`,
+    /// `default_text_editing_shortcuts.dart:348-357`).
+    ///
+    /// At a downstream soft-wrap boundary, Home continues to the previous line's start
+    /// (`editable_text.dart` › `_isAtWordwrapDownstream`); at a hard break it stops at the line
+    /// start.
     #[must_use]
     pub fn visual_line_start(
         &self,
@@ -520,17 +519,16 @@ impl TextLayoutMetrics {
         )
     }
 
-    /// Leading text boundary of the visual line containing
-    /// `grapheme_idx` — Flutter's `LineBoundary`
-    /// (`services/text_boundary.dart:131-139`) as consumed by
-    /// `_moveToTextBoundary` (`widgets/editable_text.dart:5539-5565`):
-    /// the closest line start *including* the caret itself, so a
-    /// downstream caret at a soft-wrap start stays on that line
-    /// (unlike Home's `continuesAtWrap` in
-    /// [`Self::visual_line_start`]), while an upstream caret there
-    /// belongs to the previous line. The returned affinity is
-    /// downstream, matching the backward branch of
-    /// `_moveToTextBoundary`.
+    /// Leading text boundary of the visual line containing `grapheme_idx`.
+    ///
+    /// This is Flutter's `LineBoundary` (`services/text_boundary.dart:131-139`) as consumed by
+    /// `_moveToTextBoundary` (`widgets/editable_text.dart:5539-5565`).
+    ///
+    /// It is the closest line start *including* the caret itself, so a downstream caret at a
+    /// soft-wrap start stays on that line (unlike Home's `continuesAtWrap` in
+    /// [`Self::visual_line_start`]), while an upstream caret there belongs to the previous line.
+    ///
+    /// The returned affinity is downstream, matching the backward branch of `_moveToTextBoundary`.
     #[must_use]
     pub fn line_break_start(
         &self,

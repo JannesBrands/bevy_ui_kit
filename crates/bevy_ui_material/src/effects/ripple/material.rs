@@ -28,15 +28,17 @@ pub struct Md3RippleShaderHandle(pub Option<Handle<Shader>>);
 
 /// Process-wide shader handle consumed by `UiMaterial::fragment_shader`.
 ///
-/// Bevy's `UiMaterial` trait offers no per-world shader hook (the
-/// associated function receives no `World`), so the handle necessarily
-/// lives in static storage. Unlike the previous `OnceLock`, registration
-/// *replaces* it: a second `App` in the same process (the test-suite
-/// pattern) registers its own shader instance and becomes the active
-/// handle instead of silently referencing the first app's stale assets.
-/// Concurrent live apps still share the most recently registered handle —
-/// an inherent limitation of the trait API, documented here rather than
-/// hidden.
+/// Bevy's `UiMaterial` trait offers no per-world shader hook (the associated
+/// function receives no `World`), so the handle necessarily lives in static
+/// storage.
+///
+/// Unlike the previous `OnceLock`, registration *replaces* it: a second `App`
+/// in the same process (the test-suite pattern) registers its own shader
+/// instance and becomes the active handle instead of silently referencing the
+/// first app's stale assets.
+///
+/// Concurrent live apps still share the most recently registered handle -- an
+/// inherent limitation of the trait API, documented here rather than hidden.
 static MD3_RIPPLE_SHADER: Mutex<Option<Handle<Shader>>> = Mutex::new(None);
 
 /// Uniform block consumed by `assets/shaders/md_ripple.wgsl`.
@@ -57,22 +59,26 @@ pub struct Md3RippleMaterial {
     /// State-layer opacity: `0.0`, `0.08` hover, or `0.10` pressed.
     #[uniform(0)]
     pub state_alpha: f32,
-    /// Splash centre in normalised node UV space (`0..=1`): for
-    /// `InkRipple` the *justified* centre (the press point lerped toward
-    /// the box centre by the eased radius progress, fed per frame from
-    /// `Md3RippleState::justified_ripple_origin`; `ink_ripple.dart:240-244`),
-    /// for `InkSparkle` the raw press point (the shader performs its own
-    /// centre mix, `ink_sparkle.dart:141-149`).
+    /// Splash centre in normalised node UV space (`0..=1`).
+    ///
+    /// For `InkRipple` it is the *justified* centre: the press point lerped
+    /// toward the box centre by the eased radius progress, fed per frame from
+    /// `Md3RippleState::justified_ripple_origin` (`ink_ripple.dart:240-244`).
+    /// For `InkSparkle` it is the raw press point; the shader performs its own
+    /// centre mix (`ink_sparkle.dart:141-149`).
     #[uniform(0)]
     pub ripple_origin: Vec2,
-    /// Radius progress in `0..=1`, independent of alpha: the eased growth
-    /// (the `1 s` unconfirmed crawl from `RIPPLE_INITIAL_RADIUS_FRACTION`
-    /// parked at `RIPPLE_HELD_PROGRESS` while held and through both
-    /// fade-outs, completing over the remaining `225 ms` fraction after a
-    /// confirm; the shader inverts the park mapping to Flutter's exact
-    /// `0.30 * target -> target + 5` pixel radius) for `InkRipple`, or
-    /// the sparkle `_radiusScale` (`0..=1` over the first 75 % of `617 ms`)
-    /// for `InkSparkle`.
+    /// Radius progress in `0..=1`, independent of alpha.
+    ///
+    /// For `InkRipple` it is the eased growth: the `1 s` unconfirmed crawl
+    /// from `RIPPLE_INITIAL_RADIUS_FRACTION`, parked at `RIPPLE_HELD_PROGRESS`
+    /// while held and through both fade-outs, then completing over the
+    /// remaining `225 ms` fraction after a confirm. The shader inverts the
+    /// park mapping to Flutter's exact `0.30 * target -> target + 5` pixel
+    /// radius.
+    ///
+    /// For `InkSparkle` it is the sparkle `_radiusScale` (`0..=1` over the
+    /// first 75 % of `617 ms`).
     #[uniform(0)]
     pub ripple_progress: f32,
     /// Alpha progress in `0..=1`, independent of radius: the Flutter-model
@@ -90,13 +96,15 @@ pub struct Md3RippleMaterial {
     #[uniform(0)]
     pub splash_mode: f32,
     /// Splash opacity snapshot from the press edge
-    /// ([`Md3RippleSplashAlpha`](super::state::Md3RippleSplashAlpha)):
-    /// the resolved pressed overlay alpha (`0.10` for M3 surfaces) that
-    /// both the wavefront disc and the sparkle disc multiply by, exactly
-    /// like Flutter, where the ink fade tweens run on the resolved
-    /// overlay colour's alpha (`ink_ripple.dart`, `ink_sparkle.dart`).
-    /// It stays fixed through the fade-out instead of following the
-    /// state layer back down.
+    /// ([`Md3RippleSplashAlpha`](super::state::Md3RippleSplashAlpha)).
+    ///
+    /// It is the resolved pressed overlay alpha (`0.10` for M3 surfaces) that
+    /// both the wavefront disc and the sparkle disc multiply by, exactly like
+    /// Flutter, where the ink fade tweens run on the resolved overlay colour's
+    /// alpha (`ink_ripple.dart`, `ink_sparkle.dart`).
+    ///
+    /// It stays fixed through the fade-out instead of following the state
+    /// layer back down.
     #[uniform(0)]
     pub splash_alpha: f32,
     /// `InkSparkle` turbulence seed
@@ -110,13 +118,14 @@ pub struct Md3RippleMaterial {
     /// sanitised by
     /// [`ripple_scale_factor`](super::state::ripple_scale_factor)).
     ///
-    /// The shader's `size` is in physical pixels (the same space
-    /// Flutter's canvas scales its logical geometry into), so this factor
-    /// converts the one logical length the shader still evaluates itself:
-    /// the final-radius overshoot `5.0 * scale_factor`
-    /// (`ink_ripple.dart:158`), whose target radius is already physical
-    /// via `length(size)`. Corner radii need no shader-side factor
-    /// because the systems feed them pre-scaled (see
+    /// The shader's `size` is in physical pixels (the same space Flutter's
+    /// canvas scales its logical geometry into), so this factor converts the
+    /// one logical length the shader still evaluates itself: the final-radius
+    /// overshoot `5.0 * scale_factor` (`ink_ripple.dart:158`), whose target
+    /// radius is already physical via `length(size)`.
+    ///
+    /// Corner radii need no shader-side factor because the systems feed them
+    /// pre-scaled (see
     /// [`physical_corner_radii`](super::state::physical_corner_radii)).
     #[uniform(0)]
     pub scale_factor: f32,
@@ -161,12 +170,13 @@ impl UiMaterial for Md3RippleMaterial {
 
 /// Registers the embedded ripple shader in `Assets<Shader>` and remembers its handle.
 ///
-/// Every call adds a fresh shader instance to the current app (so a
-/// second `App` in the same process never inherits a stale handle from
-/// the first) and records it in [`Md3RippleShaderHandle`]. Returns
-/// `true` once a shader handle is available. Returns `false` when the
-/// app has no shader asset storage, which is the case for headless
-/// `MinimalPlugins` runs.
+/// Every call adds a fresh shader instance to the current app (so a second
+/// `App` in the same process never inherits a stale handle from the first) and
+/// records it in [`Md3RippleShaderHandle`]. Returns `true` once a shader
+/// handle is available.
+///
+/// Returns `false` when the app has no shader asset storage, which is the case
+/// for headless `MinimalPlugins` runs.
 #[must_use]
 pub fn register_md3_ripple_shader(app: &mut App) -> bool {
     let Some(mut shaders) = app.world_mut().get_resource_mut::<Assets<Shader>>() else {

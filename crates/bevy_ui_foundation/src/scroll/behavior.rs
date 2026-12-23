@@ -7,10 +7,12 @@
 //! `ScrollConfiguration` ancestor — falling back to a default
 //! `ScrollBehavior` — and rebuilds dependents when that ancestor
 //! notifies an update (`updateShouldNotify`,
-//! `widgets/scroll_configuration.dart:414-417`). The Bevy equivalent
-//! keeps both halves: a per-entity [`ScrollBehaviorComponent`] a pane
-//! ancestor hosts (the `nearest_media_query` pattern, WP-24-3) and the
-//! app-wide [`ScrollBehaviorResource`] fallback registered by
+//! `widgets/scroll_configuration.dart:414-417`).
+//!
+//! The Bevy equivalent keeps both halves: a per-entity
+//! [`ScrollBehaviorComponent`] a pane ancestor hosts (the
+//! `nearest_media_query` pattern, WP-24-3) and the app-wide
+//! [`ScrollBehaviorResource`] fallback registered by
 //! `UiFoundationPlugin`. Resolution order for a builder-spawned scroll
 //! root:
 //!
@@ -43,7 +45,9 @@
 //! the wheel and sync passes) and merges the resolved source into the
 //! root's [`ScrollConfig`] component, which the sync pass then
 //! materializes onto [`ScrollViewState`] through the usual
-//! `Changed<ScrollConfig>` path. Later edits to an ancestor component
+//! `Changed<ScrollConfig>` path.
+//!
+//! Later edits to an ancestor component
 //! (its insertion, mutation, reparenting of the root, or removal —
 //! which falls back to the resource) and later resource edits therefore
 //! propagate live to every inheriting descendant, like Flutter rebuilds
@@ -61,7 +65,9 @@
 //! diverges from what the last applied inheritance produced counts as
 //! host-owned for as long as it stays diverged, so an ancestor/resource
 //! edit never silently overwrites it (while groups the host left alone
-//! keep inheriting live). Mutating a group back to its inherited value
+//! keep inheriting live).
+//!
+//! Mutating a group back to its inherited value
 //! releases it to inheritance again. For the groups without a builder
 //! call (`drag_devices`, pointer-axis modifiers, `platform`, slop
 //! overrides, `safe_area`) such a divergence is the only way to own
@@ -233,7 +239,9 @@ impl ScrollBehaviorSpawnFlags {
 /// [`super::virtual_grid::VirtualGridView`] root that did not set the
 /// corresponding builder field inherits from it — unless a nearer
 /// [`ScrollBehaviorComponent`] ancestor shadows it (see the module docs
-/// for the resolution order). The default resource is exactly
+/// for the resolution order).
+///
+/// The default resource is exactly
 /// [`ScrollConfig::default`] with the two switches unset, so an app that
 /// never touches the resource sees no behaviour change (the plugin
 /// initializes it, and applying the default to a default spawn is a
@@ -244,7 +252,9 @@ pub struct ScrollBehaviorResource {
     /// `physics` / `dragDevices` / `pointerAxisModifiers`, …): physics
     /// (with its policy chain), deceleration rate, platform, drag
     /// devices, axis modifiers, reverse, always-scrollable, slop
-    /// overrides, and safe-area. Applied per field unless the builder
+    /// overrides, and safe-area.
+    ///
+    /// Applied per field unless the builder
     /// set that field explicitly (see the module docs); `shrink_wrap`
     /// is the one exception — it is a spawn-time layout decision (the
     /// root size is already built) and is never inherited.
@@ -252,12 +262,15 @@ pub struct ScrollBehaviorResource {
     /// Whether builder-silent roots get a built-in scrollbar overlay
     /// (Flutter `ScrollBehavior.scrollbars`, `copyWith(scrollbars:)`,
     /// `widgets/scroll_configuration.dart:85-105`; FEHL-06 theme part).
+    ///
     /// `None` (the default) keeps the per-view builder decision.
     /// `Some(true)` spawns the default-spec overlay on roots whose
     /// builder never touched the scrollbar; `Some(false)` removes a
     /// builder-silent overlay (builder roots spawn one only through an
     /// explicit scrollbar call, which always wins, so in practice this
-    /// is a no-op safeguard). Note the foundation deviation from
+    /// is a no-op safeguard).
+    ///
+    /// Note the foundation deviation from
     /// Flutter: overlays are per-view opt-ins here, never automatic
     /// desktop chrome.
     pub scrollbars: Option<bool>,
@@ -275,6 +288,7 @@ pub struct ScrollBehaviorResource {
     /// emissions (signed excess + hit velocity) the indicator
     /// curves consume, with both edges exposed on the state via
     /// `leading_overscroll()`/`trailing_overscroll()` (WP-8/S-02).
+    ///
     /// A per-view builder spec always wins; `None` (the default)
     /// keeps whatever the per-view builder picked (no indicator
     /// unless opted in). Design crates may stamp their own mode/
@@ -335,7 +349,9 @@ impl ScrollBehaviorResource {
 /// The wrapper exists because Bevy 0.20 enforces singletons for
 /// `derive(Resource)` types (see the `MediaQueryData` docs in
 /// `crate::media_query`): the resource singleton and the per-entity
-/// values must be distinct types. [`nearest_scroll_behavior`] unwraps
+/// values must be distinct types.
+///
+/// [`nearest_scroll_behavior`] unwraps
 /// this component, so consumers read plain [`ScrollBehaviorResource`]
 /// values either way. Insert it on any ancestor entity (a pane, a
 /// scaffold section, the scroll root itself); the live inheritance
@@ -418,8 +434,10 @@ pub fn nearest_scroll_behavior(
 /// behavior wholesale. Otherwise each resource field fills in except
 /// the ones the builder set explicitly; a resource physics policy
 /// folds its `base` into `physics` exactly like the spawn resolution
-/// does (unless the builder set physics). `shrink_wrap` is never
-/// inherited (spawn-time layout, see the type docs).
+/// does (unless the builder set physics).
+///
+/// `shrink_wrap` is never inherited (spawn-time layout, see the type
+/// docs).
 fn merged_inherited_config(
     current: &ScrollConfig,
     inherited: &ScrollConfig,
@@ -485,7 +503,9 @@ fn merged_inherited_config(
 /// spawn snapshot under `previous` (the source last applied); any
 /// group where the live `current` config diverges from it was edited
 /// directly on the root's [`ScrollConfig`] component since, so it
-/// counts as explicit for this merge. Groups the host left alone keep
+/// counts as explicit for this merge.
+///
+/// Groups the host left alone keep
 /// the spawn markers, so ancestor/resource edits keep propagating to
 /// them live. A passed whole config (`config_explicit`) needs no
 /// widening — the merge returns the live config untouched either way.
@@ -602,7 +622,9 @@ fn reconcile_inherited_scrollbars(
 /// on builder-silent roots without one, `Some(false)` removes an
 /// *inherited* spec (and its edges) again; host-owned specs
 /// (builder call or directly inserted component) are never
-/// touched. Returns the root's next inherited flag.
+/// touched.
+///
+/// Returns the root's next inherited flag.
 #[allow(
     clippy::too_many_arguments,
     reason = "reconcile inputs (root, switch, reused edge lookup) threaded into one helper"
@@ -660,7 +682,9 @@ fn reconcile_inherited_overscroll(
 /// [`ScrollBehaviorComponent`] ancestor, else the app-wide
 /// [`ScrollBehaviorResource`] — into every builder-spawned scroll
 /// root, before the wheel/sync passes read its [`ScrollConfig`] this
-/// frame. The pass is live: it re-resolves the source every frame, so
+/// frame.
+///
+/// The pass is live: it re-resolves the source every frame, so
 /// ancestor insertion/mutation/removal, reparenting and resource edits
 /// propagate to inheriting descendants (materialized through the usual
 /// `Changed<ScrollConfig>` path in
@@ -668,7 +692,9 @@ fn reconcile_inherited_overscroll(
 ///
 /// Registered by `UiFoundationPlugin` ahead of
 /// [`super::wheel::handle_mouse_wheel_scroll_system`] and
-/// [`super::sync::sync_scroll_views_system`]. Roots whose builder set a
+/// [`super::sync::sync_scroll_views_system`].
+///
+/// Roots whose builder set a
 /// field explicitly keep it (merge rule: `merged_inherited_config`),
 /// as do field groups the host diverged directly on the live component
 /// (`effective_inheritance_flags`); the `scrollbars` switch
@@ -676,6 +702,7 @@ fn reconcile_inherited_overscroll(
 /// `overscroll` switch spawns/removes the default glow spec the
 /// same way (WP-24-9), and the inheritable root's `SafeAreaNode`
 /// follows the merged `safe_area`.
+///
 /// Hand-built roots (no `inheritable` flag), host-controlled roots and
 /// roots without a [`ScrollConfig`] component are skipped; while no
 /// source exists at all (no ancestor component and no resource) a root

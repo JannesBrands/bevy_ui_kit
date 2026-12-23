@@ -58,14 +58,17 @@ pub struct CommonButton {
     pub variant: Md3ButtonVariant,
     /// Size tier.
     pub size: Md3ButtonSize,
-    /// Explicit painted-height override in logical pixels, mirroring
-    /// Flutter's `ButtonStyle.minimumSize` height. When set, the painted
-    /// surface is exactly this tall (the 48 dp tap-target footprint is
-    /// still reserved around it by the outer footprint node when it is
-    /// shorter); when unset, the tier's [`Md3ButtonSize::height_dp`]
-    /// paints. Hosts that mirror a Flutter style with an explicit minimum
-    /// size (for example the gallery's `_sizeButtonStyle`, which sets the
-    /// height to the 48 dp-clamped hit height) pass the value here.
+    /// Explicit painted-height override in logical pixels.
+    ///
+    /// Mirrors Flutter's `ButtonStyle.minimumSize` height. When set, the
+    /// painted surface is exactly this tall; when unset, the tier's
+    /// [`Md3ButtonSize::height_dp`] paints. The 48 dp tap-target footprint
+    /// is still reserved around it by the outer footprint node when it is
+    /// shorter.
+    ///
+    /// Hosts that mirror a Flutter style with an explicit minimum size
+    /// pass the value here. For example, the gallery's `_sizeButtonStyle`
+    /// sets the height to the 48 dp-clamped hit height.
     pub minimum_height_dp: Option<f32>,
     /// Corner treatment.
     pub shape: Md3ButtonShape,
@@ -194,18 +197,22 @@ impl CommonButton {
     /// container (`Outlined`/`Text`) paints the M3 selected-container
     /// palette (`secondaryContainer`/`onSecondaryContainer`, the same
     /// selected language as segmented buttons and filter chips) so the
-    /// selection is visible at rest (audit A01-2: a selected baseline
-    /// toggle otherwise rendered pixel-identically to its unselected
-    /// sibling — no shape morph at the baseline tier and no container
-    /// to tell them apart). Contained variants keep their resting
-    /// palette while selected: Flutter's `FilledButton`,
-    /// `filled` tonal, and `ElevatedButton` resolve no
-    /// `WidgetState.selected` colours
+    /// selection is visible at rest.
+    ///
+    /// This covers audit A01-2: a selected baseline toggle otherwise
+    /// rendered pixel-identically to its unselected sibling, with no
+    /// shape morph at the baseline tier and no container to tell them
+    /// apart.
+    ///
+    /// Contained variants keep their resting palette while selected.
+    /// Flutter's `FilledButton`, `filled` tonal, and `ElevatedButton`
+    /// resolve no `WidgetState.selected` colours
     /// (`filled_button_defaults_m3.g.dart`,
     /// `filled_tonal_button_defaults_m3.g.dart`,
-    /// `elevated_button_defaults_m3.g.dart`), and expressive tiers
-    /// additionally morph the selected outline. The selection itself
-    /// lives on [`Self::toggle_state`] and drives
+    /// `elevated_button_defaults_m3.g.dart`). Expressive tiers
+    /// additionally morph the selected outline.
+    ///
+    /// The selection itself lives on [`Self::toggle_state`] and drives
     /// `Md3Toggled`/`Md3Selected`.
     #[must_use]
     pub(crate) const fn colors(&self) -> ActionColors {
@@ -302,11 +309,15 @@ impl CommonButton {
 pub struct Md3CommonButton {
     /// The component produced by the builder.
     pub spec: CommonButton,
+    /// Elevated-button component-theme overrides from the builder.
     elevated_theme:
         Option<crate::foundations::component_themes_buttons::Md3ElevatedButtonThemeData>,
+    /// Filled-button component-theme overrides from the builder.
     filled_theme: Option<crate::foundations::component_themes_buttons::Md3FilledButtonThemeData>,
+    /// Outlined-button component-theme overrides from the builder.
     outlined_theme:
         Option<crate::foundations::component_themes_buttons::Md3OutlinedButtonThemeData>,
+    /// Text-button component-theme overrides from the builder.
     text_theme: Option<crate::foundations::component_themes_buttons::Md3TextButtonThemeData>,
 }
 

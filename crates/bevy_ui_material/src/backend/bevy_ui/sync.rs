@@ -42,18 +42,27 @@ type InteractionChanged = Or<(
 
 /// Mirrors [`ComputedNode`] dimensions into [`Md3MeasuredSize`].
 ///
-/// Only entities that opted into the Material Design 3 layout system are considered. Values are
-/// converted from physical pixels to logical pixels with the node's inverse scale factor.
-/// [`Md3ScrollViewport::viewport_size`] is kept in sync as well, because it is normally derived
-/// from the resolved node size. Zero-axis semantics are unified across both
-/// mirrors: a zero axis means the node has not been laid out yet (headless
-/// apps, the first frame, or a hidden subtree), so the previously resolved
-/// axis is preserved instead of being erased (the previous code preserved
-/// viewport extents but wrote raw zeros into `Md3MeasuredSize`). A fresh
-/// `Md3MeasuredSize` (no prior value) still records the raw layout size.
-/// The content size is deliberately left untouched: virtualized lists
-/// report a logical extent that is larger than the currently materialized
-/// children.
+/// Only entities that opted into the Material Design 3 layout
+/// system are considered.
+///
+/// Values are converted from physical pixels to logical pixels
+/// with the node's inverse scale factor.
+///
+/// [`Md3ScrollViewport::viewport_size`] is kept in sync as well,
+/// because it is normally derived from the resolved node size.
+///
+/// Zero-axis semantics are unified across both mirrors:
+/// * a zero axis means the node has not been laid out yet
+///   (headless apps, the first frame, or a hidden subtree), so the
+///   previously resolved axis is preserved instead of being erased,
+/// * the previous code preserved viewport extents but wrote raw
+///   zeros into `Md3MeasuredSize`, and
+/// * a fresh `Md3MeasuredSize` (no prior value) still records the
+///   raw layout size.
+///
+/// The content size is deliberately left untouched: virtualized
+/// lists report a logical extent that is larger than the currently
+/// materialized children.
 #[allow(
     clippy::type_complexity,
     reason = "the query tuple is the four optional mirrors of one entity; a named struct would obscure the per-component optionality"
@@ -98,23 +107,32 @@ pub fn sync_bevy_ui_measured_size_system(
 /// Applies the host-desired [`Md3ScrollViewport::offset`] input to
 /// `bevy_ui`'s [`ScrollPosition`].
 ///
-/// Since WP-2/A-16 the viewport is a pure *input* component: hosts and
-/// Md3's own drivers (tab-strip centring, carousel drags) write the
-/// desired offset, and this system projects it into `ScrollPosition`
-/// (clamped for non-bouncing viewports; bouncing viewports pass the raw
-/// offset through so the backend can rubber-band it). There is
-/// deliberately no mirror back from `ScrollPosition` into the viewport
-/// any more, and no animation/coast skip: the `Changed` filter means
-/// this only ever fires on a genuine host/Md3 write — the foundation
-/// wheel, drag, and ballistic drivers write `ScrollPosition`/
-/// `ScrollViewState` directly and never touch the viewport, so a coast
-/// is never overwritten by a stale mirrored offset. Readers that need
-/// the live rendered offset read `ScrollPosition`/`ScrollViewState`
-/// at the use site instead of the viewport.
+/// Since WP-2/A-16 the viewport is a pure *input* component:
+/// hosts and Md3's own drivers (tab-strip centring, carousel
+/// drags) write the desired offset, and this system projects it
+/// into `ScrollPosition`.
 ///
-/// Runs before layout (and before the foundation scroll sync, which
-/// adopts the projected position into `ScrollViewState`) so a
-/// programmatic scroll is visible in the same frame.
+/// For non-bouncing viewports the projection is clamped; bouncing
+/// viewports pass the raw offset through so the backend can
+/// rubber-band it.
+///
+/// There is deliberately no mirror back from `ScrollPosition`
+/// into the viewport any more, and no animation/coast skip.
+/// The `Changed` filter means this only ever fires on a genuine
+/// host/Md3 write.
+///
+/// The foundation wheel, drag, and ballistic drivers write
+/// `ScrollPosition`/`ScrollViewState` directly and never touch
+/// the viewport, so a coast is never overwritten by a stale
+/// mirrored offset.
+///
+/// Readers that need the live rendered offset read
+/// `ScrollPosition`/`ScrollViewState` at the use site instead of
+/// the viewport.
+///
+/// Runs before layout (and before the foundation scroll sync,
+/// which adopts the projected position into `ScrollViewState`) so
+/// a programmatic scroll is visible in the same frame.
 pub fn apply_bevy_ui_scroll_offset_system(
     mut viewports: Query<(&Md3ScrollViewport, &mut ScrollPosition), Changed<Md3ScrollViewport>>,
 ) {
@@ -135,9 +153,16 @@ pub fn apply_bevy_ui_scroll_offset_system(
 /// check (MAT-25), bundled to stay within the ECS system parameter limit.
 #[derive(bevy::ecs::system::SystemParam)]
 pub struct CursorLookups<'w, 's> {
+    /// Parent links used to walk from an entity to its ancestors.
     parents: Query<'w, 's, &'static ChildOf>,
+    /// Text-field entities checked during the cursor walk.
     text_fields: Query<'w, 's, (), With<Md3TextFieldState>>,
+    /// Scrollbar entities; the cursor walk stops at them with the
+    /// plain arrow.
     scrollbars: Query<'w, 's, &'static Scrollbar>,
+    /// Clickable markers: `UiWidgetButton`, `UiCheckbox`,
+    /// `UiRadioButton`, `Md3CheckboxState`, and
+    /// `Md3RadioButtonState`.
     clickables: Query<
         'w,
         's,
@@ -150,6 +175,9 @@ pub struct CursorLookups<'w, 's> {
             With<Md3RadioButtonState>,
         )>,
     >,
+    /// Remaining clickable markers: `Md3SwitchState`,
+    /// `Md3SliderState`, `SliderThumb`, `Md3ButtonIcon`,
+    /// `Md3CoreButtonIcon`, and `Md3PointerCursor`.
     clickables_more: Query<
         'w,
         's,
@@ -167,9 +195,15 @@ pub struct CursorLookups<'w, 's> {
             With<Md3PointerCursor>,
         )>,
     >,
+    /// Explicit cursor properties set on an entity or ancestor.
     mouse_cursors: Query<'w, 's, &'static Md3MouseCursor>,
+    /// Interaction states read for pointer and disabled
+    /// propagation during the walk.
     states: Query<'w, 's, &'static Md3InteractionState>,
+    /// Entities marked disabled directly, by `Md3Disabled` or
+    /// `InteractionDisabled`.
     disabled_entities: Query<'w, 's, (), Or<(With<Md3Disabled>, With<InteractionDisabled>)>>,
+    /// Live picking and disabled markers, re-read on every pass.
     active_pointers: Query<
         'w,
         's,
@@ -183,23 +217,29 @@ pub struct CursorLookups<'w, 's> {
 
 /// Bridges `bevy_ui` interaction components into [`Md3InteractionState`].
 ///
-/// The pointer-aggregated `PickingInteraction` component is the only input
-/// source: a pressed pointer also counts as hovered. A set
-/// `disabled` flag (from [`Md3InteractionState`] or Bevy's `InteractionDisabled` marker)
-/// suppresses hover and press, matching the MD3 state-layer precedence.
+/// The pointer-aggregated `PickingInteraction` component is the
+/// only input source: a pressed pointer also counts as hovered.
 ///
-/// The same pass resolves the hovered entity's cursor kind from the
-/// components on the entity or its ancestors (`cursor_icon_for`) and
-/// publishes it through the canonical owner (WP-27-1/F-27): while
-/// Bevy's picking `CursorIconPlugin` is registered (the foundation
-/// `NativeCursorIconActive` probe, latched by the Md3 bundle's
-/// guarded registration), it stamps [`EntityCursor`] onto the hovered
-/// entity — removing its own stamp when the hover ends — and the
-/// plugin alone writes the window [`CursorIcon`]. Without the plugin
-/// (headless hosts) it keeps the legacy direct window write, but only
-/// when the icon actually changes; headless apps without a window
-/// keep the tracked icon in a `Local` and apply it as soon as a
-/// window entity appears.
+/// A set `disabled` flag (from [`Md3InteractionState`] or Bevy's
+/// `InteractionDisabled` marker) suppresses hover and press,
+/// matching the MD3 state-layer precedence.
+///
+/// The same pass resolves the hovered entity's cursor kind from
+/// the components on the entity or its ancestors
+/// (`cursor_icon_for`) and publishes it through the canonical
+/// owner (WP-27-1/F-27).
+///
+/// While Bevy's picking `CursorIconPlugin` is registered (the
+/// foundation `NativeCursorIconActive` probe, latched by the Md3
+/// bundle's guarded registration), it stamps [`EntityCursor`]
+/// onto the hovered entity — removing its own stamp when the
+/// hover ends.
+/// The plugin alone writes the window [`CursorIcon`].
+///
+/// Without the plugin (headless hosts) it keeps the legacy direct
+/// window write, but only when the icon actually changes.
+/// Headless apps without a window keep the tracked icon in a
+/// `Local` and apply it as soon as a window entity appears.
 #[allow(
     clippy::type_complexity,
     reason = "the cursor queries are one-shot marker lookups bundled for the ancestor walk; splitting them would only move the same tuple types around"
@@ -330,28 +370,46 @@ pub fn sync_bevy_ui_interaction_system(
 
 /// Resolves the cursor for a hovered entity by walking it and its ancestors.
 ///
-/// An explicit [`Md3MouseCursor`] state property on the widget or an ancestor
-/// wins over the marker-derived cursor (MAT-06/MAT-18): a resolved
-/// `MouseCursor::System` icon is used directly, `MouseCursor::Defer` skips
-/// the current entity's markers and continues with the parent, and an
-/// unresolved state (`None`) falls through to the markers below. The pointer
-/// state (`hovered`/`pressed`/`disabled`) propagates up the ancestor walk
-/// so an ancestor cursor property sees the live widget state, including the
-/// disabled slot of a pointer-over disabled widget (MAT-25). Text fields
-/// ([`Md3TextFieldState`]) get the text cursor; scrollbars get the plain
-/// arrow (Flutter's `RawScrollbar.updateMouseCursor` resolves to
-/// `SystemMouseCursors.basic` while the pointer is over the painted scrollbar
-/// or dragging the thumb, and defers to the ancestor cursor elsewhere —
-/// `widgets/scrollbar.dart:2312-2321`); returning `Default` here stops the
-/// walk so an ancestor text field cannot leak its I-beam onto the thumb.
-/// Buttons, checkboxes, radios, switches, sliders, slider thumbs, icon slots,
-/// and generic [`Md3PointerCursor`] hosts follow Flutter's adaptive
-/// clickable cursor (`WidgetStateMouseCursor.adaptiveClickable`, B15):
-/// click on the web, basic on non-web platforms, and always basic while
-/// the hovered entity or any ancestor is disabled (`Md3Disabled`,
-/// `InteractionDisabled`, or `Md3InteractionState::disabled`). Anything
-/// else keeps the platform default. The leaf-most match wins, so a thumb
-/// reports its own kind instead of its slider's or track's.
+/// An explicit [`Md3MouseCursor`] state property on the widget or
+/// an ancestor wins over the marker-derived cursor
+/// (MAT-06/MAT-18):
+/// * a resolved `MouseCursor::System` icon is used directly,
+/// * `MouseCursor::Defer` skips the current entity's markers and
+///   continues with the parent, and
+/// * an unresolved state (`None`) falls through to the markers
+///   below.
+///
+/// The pointer state (`hovered`/`pressed`/`disabled`) propagates
+/// up the ancestor walk so an ancestor cursor property sees the
+/// live widget state, including the disabled slot of a
+/// pointer-over disabled widget (MAT-25).
+///
+/// Text fields ([`Md3TextFieldState`]) get the text cursor.
+///
+/// Scrollbars get the plain arrow.
+///
+/// Flutter's `RawScrollbar.updateMouseCursor` resolves to
+/// `SystemMouseCursors.basic` while the pointer is over the
+/// painted scrollbar or dragging the thumb, and defers to the
+/// ancestor cursor elsewhere
+/// (`widgets/scrollbar.dart:2312-2321`).
+///
+/// Returning `Default` here stops the walk so an ancestor text
+/// field cannot leak its I-beam onto the thumb.
+///
+/// Buttons, checkboxes, radios, switches, sliders, slider thumbs,
+/// icon slots, and generic [`Md3PointerCursor`] hosts follow
+/// Flutter's adaptive clickable cursor
+/// (`WidgetStateMouseCursor.adaptiveClickable`, B15):
+/// * click on the web,
+/// * basic on non-web platforms, and
+/// * always basic while the hovered entity or any ancestor is
+///   disabled (`Md3Disabled`, `InteractionDisabled`, or
+///   `Md3InteractionState::disabled`).
+///
+/// Anything else keeps the platform default.
+/// The leaf-most match wins, so a thumb reports its own kind
+/// instead of its slider's or track's.
 fn cursor_icon_for(
     entity: Entity,
     hovered_state: Md3InteractionState,

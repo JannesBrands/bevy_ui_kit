@@ -808,6 +808,7 @@ pub(super) enum Md3SearchViewSlot<'a> {
 /// group. The render-path suggestion cap mirrors the results cap
 /// (the public `grouped_suggestions()` API stays uncapped).
 pub(super) fn search_view_slots(state: &Md3SearchState) -> Vec<Md3SearchViewSlot<'_>> {
+    /// Pushes a heading (when the group name is non-empty) and its rows onto `slots`.
     fn push_group<'a>(
         slots: &mut Vec<Md3SearchViewSlot<'a>>,
         position: &mut usize,
@@ -1052,19 +1053,24 @@ fn commit_search_suggestion(
 /// Fingerprint of everything the rendered search view panel was built from.
 ///
 /// Replaces the former deep-cloned snapshot (query + both item lists
-/// cloned on every compare): [`Self::of`] now computes a 64-bit
-/// FNV-1a hash over the length-prefixed string contents (query, then
-/// every suggestion/result label, group, and value in order), the
-/// entry counts, the result cap, the selected index, and the style —
-/// no allocation, one pass over the characters that are already in
+/// cloned on every compare). [`Self::of`] computes a 64-bit `FNV-1a` hash
+/// over:
+///
+/// - the length-prefixed string contents: the query, then every
+///   suggestion/result label, group and value in order;
+/// - the entry counts, the result cap, the selected index and the style.
+///
+/// It allocates nothing and makes one pass over the characters already in
 /// `Md3SearchState`. Equality is hash equality: a change whose hash
-/// collides is treated as unchanged and the panel keeps the previous
-/// rows. With a 64-bit hash an accidental collision needs ~2^64
-/// distinct edits in expectation, and the hashed state is local host
-/// data (not adversarial input), so a missed repaint is the worst
-/// outcome; hosts needing exactness can force it by toggling any
-/// field. Length prefixes keep field boundaries unambiguous
-/// (`"ab"+"c"` hashes differently from `"a"+"bc"`).
+/// collides is treated as unchanged and the panel keeps the previous rows.
+///
+/// With a 64-bit hash an accidental collision needs ~2^64 distinct edits
+/// in expectation, and the hashed state is local host data (not
+/// adversarial input), so a missed repaint is the worst outcome. Hosts
+/// needing exactness can force it by toggling any field.
+///
+/// Length prefixes keep field boundaries unambiguous (`"ab"+"c"` hashes
+/// differently from `"a"+"bc"`).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Md3SearchViewContent {
     /// FNV-1a fingerprint of the state the panel was built from.
@@ -1082,16 +1088,19 @@ impl Md3SearchViewContent {
     /// Hashes the render-relevant fields of `state` (see the type docs
     /// for the collision contract).
     pub(super) fn hash_of(state: &Md3SearchState) -> u64 {
+        /// Feeds `bytes` into the FNV-1a `hash`.
         fn mix(hash: &mut u64, bytes: &[u8]) {
             for byte in bytes {
                 *hash ^= u64::from(*byte);
                 *hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
             }
         }
+        /// Feeds a length-prefixed string into `hash`.
         fn mix_str(hash: &mut u64, value: &str) {
             mix(hash, &value.len().to_le_bytes());
             mix(hash, value.as_bytes());
         }
+        /// Feeds a presence tag and, when set, the value into `hash`.
         fn mix_opt_usize(hash: &mut u64, value: Option<usize>) {
             match value {
                 Some(value) => {
@@ -1101,6 +1110,7 @@ impl Md3SearchViewContent {
                 None => mix(hash, &[0]),
             }
         }
+        /// Feeds the count and the label, group and value of every item into `hash`.
         fn mix_items(hash: &mut u64, items: &[Md3SearchItem]) {
             mix(hash, &items.len().to_le_bytes());
             for item in items {
@@ -1145,15 +1155,15 @@ pub(super) struct Md3SearchViewRendered(pub(super) Md3SearchViewContent);
 
 /// Focus identity of one rendered search-view row.
 ///
-/// `sync_search_view_system` recycles rows by slot index, so a reused
-/// row keeps its entity (and its focus) with the value/position
-/// rewritten in place. Only a despawned row — an excess slot, a
-/// heading/row kind mismatch, or a closing panel — would leave
-/// [`InputFocus`] dangling, so carrying the owning search, the row's
-/// committed value, and its render-order position on the row itself
-/// lets the removal hooks below remember exactly which row held
-/// focus, so the replacement row can receive it (see
-/// `restore_search_view_row_focus`).
+/// `sync_search_view_system` recycles rows by slot index, so a reused row
+/// keeps its entity (and its focus) with the value and position rewritten
+/// in place.
+///
+/// Only a despawned row would leave [`InputFocus`] dangling: an excess
+/// slot, a heading/row kind mismatch, or a closing panel. Carrying the
+/// owning search, the committed value and the render-order position on
+/// the row lets the removal hooks remember which row held focus, so the
+/// replacement row can receive it (see `restore_search_view_row_focus`).
 #[derive(Component, Debug, Clone, PartialEq, Eq)]
 #[component(
     on_remove = capture_search_row_focus,
@@ -1224,12 +1234,13 @@ fn capture_search_row_focus(mut world: DeferredWorld, context: HookContext) {
 /// Moves [`InputFocus`] onto the replacement row for a captured focus.
 ///
 /// Queued by [`spawn_search_view_panel`] and by the recycling sync in
-/// `animation.rs` behind the row spawns/despawns, so every replacement
-/// row exists when this runs. The match prefers the row with
-/// the same value *and* position, then the same value, then the same
-/// position. Focus is only moved when it is unset or still points at the
-/// despawned row (no longer a live entity): if focus moved to a live
-/// entity in the meantime it is left where it is.
+/// `animation.rs` behind the row spawns/despawns, so every replacement row
+/// exists when this runs.
+///
+/// The match prefers the row with the same value *and* position, then the
+/// same value, then the same position. Focus is only moved when it is
+/// unset or still points at the despawned row (no longer a live entity):
+/// if focus moved to a live entity in the meantime it is left where it is.
 pub(super) fn restore_search_view_row_focus(world: &mut World, owner: Entity) {
     let pending = {
         let Some(mut restore) = world.get_resource_mut::<Md3SearchViewPendingFocus>() else {

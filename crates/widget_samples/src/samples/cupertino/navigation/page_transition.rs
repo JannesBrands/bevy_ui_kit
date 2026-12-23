@@ -25,6 +25,7 @@ use super::common::{
     spawn_text_raw, spawn_text_weighted, spawn_toggle,
 };
 
+/// Which presentation the next pushed page uses: a slide or a fullscreen dialog.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum TransitionMode {
     Slide,
@@ -32,6 +33,7 @@ enum TransitionMode {
 }
 
 impl TransitionMode {
+    /// Returns the short status-text label for this mode.
     const fn label(self) -> &'static str {
         match self {
             Self::Slide => "slide",
@@ -40,6 +42,7 @@ impl TransitionMode {
     }
 }
 
+/// Tracks the base page, any presented page, the mode, and the push/pop buttons.
 #[derive(Component)]
 struct TransitionStage {
     base: Entity,
@@ -50,23 +53,29 @@ struct TransitionStage {
     pop: Option<Entity>,
 }
 
+/// Links a presented page back to the `TransitionStage` that owns it.
 #[derive(Component)]
 struct TransitionIncomingPage {
     stage: Entity,
 }
 
+/// Marks a presented page as closing, so the pop system can despawn it once settled.
 #[derive(Component)]
 struct TransitionClosing;
 
+/// Marks the switch that selects fullscreen-dialog mode for the next push.
 #[derive(Component)]
 struct TransitionDialogSwitch;
 
+/// Marks the label that the progress system updates with transition percentage and mode.
 #[derive(Component)]
 struct TransitionProgressText;
 
+/// Marker resource ensuring this sample's update systems are registered only once.
 #[derive(Resource, Default)]
 struct TransitionSampleSystems;
 
+/// Builds the transition demo stage with push/pop controls and progress text.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -136,6 +145,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Registers the pop-finishing and progress update systems once, guarded by a marker resource.
 fn ensure_systems(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.queue(|world: &mut World| {
         if world.get_resource::<TransitionSampleSystems>().is_some() {
@@ -149,6 +159,7 @@ fn ensure_systems(cx: &mut SampleContext<'_, '_, '_>) {
     });
 }
 
+/// Spawns the static root page that sits behind any presented page in the stage.
 fn spawn_base_page(cx: &mut SampleContext<'_, '_, '_>, stage: Entity) -> Entity {
     let theme = cx.cupertino_theme;
     let bg = CupertinoColors::SYSTEM_BACKGROUND;
@@ -186,6 +197,7 @@ fn spawn_base_page(cx: &mut SampleContext<'_, '_, '_>, stage: Entity) -> Entity 
     base
 }
 
+/// Spawns a presented page for `mode`, wired for transition and back-swipe handling.
 fn spawn_incoming_page(
     commands: &mut Commands,
     theme: &CupertinoThemeData,
@@ -274,18 +286,22 @@ fn spawn_incoming_page(
     page
 }
 
-/// Queues a live disabled-state sync for a Push/Pop button.
+/// Queues a live disabled-state sync for a `Push`/`Pop` button.
 ///
-/// Mutating `CupertinoButton.disabled` alone gates the shared
-/// press/activation observers, but no shared runtime system
-/// re-projects a runtime mutation onto semantics, interaction
-/// gating, focus stops, or colour bindings (`button_sync` only
-/// re-derives colours on its gated full pass). Mirror the spawn-time
-/// projection here so the visible and announced state tracks the
-/// presented page immediately; the spec flag stays the source the
-/// gated pass re-derives from. Focus-halo/directional-navigation
-/// re-stamping follows the spawn projection; the shared runtime
-/// sync for mutated `disabled` remains the proper long-term home.
+/// Changing `CupertinoButton.disabled` alone gates the shared
+/// press and activation observers. But no shared runtime system
+/// re-projects such a mutation onto semantics, interaction
+/// gating, focus stops, or colour bindings. The `button_sync`
+/// system only re-derives colours on its gated full pass.
+///
+/// So this mirrors the spawn-time projection here. The visible and
+/// announced state then tracks the presented page immediately.
+/// The spec flag stays the source that the gated pass re-derives
+/// from.
+///
+/// Focus-halo and directional-navigation re-stamping follow the
+/// spawn projection. The proper long-term home remains a shared
+/// runtime sync for a mutated `disabled` flag.
 fn queue_set_button_disabled(commands: &mut Commands, entity: Entity, disabled: bool) {
     commands.queue(move |world: &mut World| {
         let spec = {
@@ -364,6 +380,9 @@ fn queue_set_button_disabled(commands: &mut Commands, entity: Entity, disabled: 
     });
 }
 
+/// Marks any presented page as closing and dismisses its transition.
+///
+/// Returns `true` if a page was popped, and locks both stage buttons meanwhile.
 fn pop_presented(
     commands: &mut Commands,
     stages: &mut Query<&mut TransitionStage>,
@@ -392,6 +411,7 @@ fn pop_presented(
     popped
 }
 
+/// Presents a new page in the stage's current mode, unless one is already shown.
 fn on_push_page(
     _activated: On<CupertinoActivated>,
     mut commands: Commands,
@@ -426,6 +446,7 @@ fn on_push_page(
     }
 }
 
+/// Pops the presented page, if any, and records the outcome in the status panel.
 fn on_pop_page(
     _activated: On<CupertinoActivated>,
     mut commands: Commands,
@@ -444,6 +465,7 @@ fn on_pop_page(
     }
 }
 
+/// Pops the presented page in response to a navigation-bar back or cancel request.
 fn on_transition_back_requested(
     event: On<CupertinoBackRequested>,
     mut commands: Commands,
@@ -468,6 +490,7 @@ fn on_transition_back_requested(
     }
 }
 
+/// Marks the swiped page as closing once a `CupertinoBackSwipe` commits to a pop.
 fn on_transition_back_swipe(
     swipe: On<CupertinoBackSwipe>,
     pages: Query<&TransitionIncomingPage>,
@@ -505,6 +528,7 @@ fn on_transition_back_swipe(
     }
 }
 
+/// Sets the stage mode for the next push from the fullscreen-dialog switch.
 fn on_mode_switch(
     changed: On<CupertinoSwitchChanged>,
     switches: Query<&TransitionDialogSwitch>,
@@ -528,6 +552,7 @@ fn on_mode_switch(
     }
 }
 
+/// Despawns closing pages once their transition has settled at zero progress.
 fn finish_transition_pop_system(
     mut commands: Commands,
     closing: Query<
@@ -568,6 +593,7 @@ fn finish_transition_pop_system(
     }
 }
 
+/// Updates the progress label with the presented page's percentage and mode.
 fn update_transition_progress_system(
     transitions: Query<&CupertinoPageTransition, With<TransitionIncomingPage>>,
     mut labels: Query<&mut Text, With<TransitionProgressText>>,

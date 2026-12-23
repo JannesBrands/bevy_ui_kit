@@ -1,47 +1,60 @@
-//! Public drag/pan recognizers for [`GestureDetector`]/[`InkWell`] surfaces
+//! Public drag/pan recognizers for `GestureDetector`/`InkWell` surfaces
 //! (G-02/G-03-lite in the parity plan).
 //!
 //! Flutter builds a drag/pan recognizer only when the matching callback is
 //! non-null (`widgets/gesture_detector.dart`); this module follows the same
-//! rule: a recognizer family activates only when at least one of its
+//! rule. A recognizer family activates only when at least one of its
 //! callbacks is registered on [`GestureCallbacks`], and its entity events
-//! mirror those callbacks. Registering only an event observer therefore
-//! does *not* activate recognition — register the matching callback (a
-//! no-op closure is enough) alongside the observer.
+//! mirror those callbacks.
+//!
+//! Registering only an event observer therefore does *not* activate
+//! recognition: register the matching callback (a no-op closure is enough)
+//! alongside the observer.
 //!
 //! Four families compete per surface, mirroring Flutter's recognizer set:
-//! vertical drag, horizontal drag, generic drag, and pan. Acceptance is
-//! kind-aware (Flutter `computeHitSlop` for drag and the directional
-//! families, `computePanSlop` for pan — see
-//! [`super::gesture_types::compute_slops`]): the generic and directional
-//! recognizers accept past the hit slop (touch 18 px / mouse 1 px by
-//! default), pan past the pan slop (36 px / 2 px). Directional families
-//! measure axis-filtered travel only (`_getDeltaForDetails` in
-//! `gestures/monodrag.dart` zeroes the cross axis), so a horizontal drag
-//! never accepts on vertical movement; their update deltas and release
-//! velocities are axis-filtered too, with `primary_delta` /
-//! `primary_velocity` set. Like Flutter's monodrag recognizers, the down
-//! callback fires synchronously at press, the start callback fires on the
-//! accepting move, and update callbacks start with the *next* move (the
-//! accepting move's delta is the slop travel, not an update). Release
-//! velocities come from the configured [`VelocityTrackerKind`] estimate
-//! over the tracked absolute-position samples. Single-pointer only: the
-//! first pressed pointer owns the recognizers, mirroring Flutter's
-//! primary-pointer tracking for drags.
+//! vertical drag, horizontal drag, generic drag, and pan.
+//!
+//! Acceptance is kind-aware (Flutter `computeHitSlop` for drag and the
+//! directional families, `computePanSlop` for pan; see
+//! [`super::gesture_types::compute_slops`]):
+//!
+//! - The generic and directional recognizers accept past the hit slop
+//!   (touch 18 px / mouse 1 px by default); pan accepts past the pan slop
+//!   (36 px / 2 px).
+//! - Directional families measure axis-filtered travel only
+//!   (`_getDeltaForDetails` in `gestures/monodrag.dart` zeroes the cross
+//!   axis), so a horizontal drag never accepts on vertical movement. Their
+//!   update deltas and release velocities are axis-filtered too, with
+//!   `primary_delta` / `primary_velocity` set.
+//!
+//! Like Flutter's monodrag recognizers, the down callback fires
+//! synchronously at press, the start callback fires on the accepting move,
+//! and update callbacks start with the *next* move (the accepting move's
+//! delta is the slop travel, not an update).
+//!
+//! Release velocities come from the configured `VelocityTrackerKind`
+//! estimate over the tracked absolute-position samples. Single-pointer
+//! only: the first pressed pointer owns the recognizers, mirroring
+//! Flutter's primary-pointer tracking for drags.
 //!
 //! Terminal semantics follow Flutter's `_DragState` machine
-//! (`didStopTrackingLastPointer`, `gestures/monodrag.dart:759-764`): a
-//! recognizer still in the `possible` state — pointer cancelled, released
-//! before its slop, or rejected by the arena — fires its cancel callback,
+//! (`didStopTrackingLastPointer`, `gestures/monodrag.dart:759-764`). A
+//! recognizer still in the `possible` state (pointer cancelled, released
+//! before its slop, or rejected by the arena) fires its cancel callback,
 //! while an *accepted* recognizer fires end (with the velocity estimate)
-//! on the same terminal events. Acceptance resolves the gesture arena
-//! ([`super::gesture_arena`]): a drag-family recognizer that crosses its
-//! slop first wins the pointer, cancels its still-possible sibling
-//! families on the surface, rejects the tap/long-press members of every
-//! competing surface, and stops `PointerDrag` propagation so ancestors
-//! (including enclosing scroll views) stop receiving samples; an ancestor
-//! recognizer starved this way answers the press's release/cancel with
-//! its cancel callback.
+//! on the same terminal events.
+//!
+//! Acceptance resolves the gesture arena ([`super::gesture_arena`]): a
+//! drag-family recognizer that crosses its slop first
+//!
+//! - wins the pointer and cancels its still-possible sibling families on
+//!   the surface,
+//! - rejects the tap/long-press members of every competing surface,
+//! - stops `PointerDrag` propagation, so ancestors (including enclosing
+//!   scroll views) stop receiving samples.
+//!
+//! An ancestor recognizer starved this way answers the press's
+//! release/cancel with its cancel callback.
 
 use super::gesture_arena::{
     ArenaMode, GestureArenaKind, GestureArenaState, arena_mode_or_default, join_drag_family,
@@ -103,9 +116,13 @@ pub enum DragFamilyLifecycle {
 /// then the two-axis families).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum DragFamily {
+    /// Vertical drag recognizer (`on_vertical_drag_*` callbacks).
     Vertical,
+    /// Horizontal drag recognizer (`on_horizontal_drag_*` callbacks).
     Horizontal,
+    /// Generic two-axis drag recognizer (`on_drag_*` callbacks).
     Drag,
+    /// Pan recognizer (`on_pan_*` callbacks), using the pan slop.
     Pan,
 }
 
@@ -879,13 +896,15 @@ pub(super) fn on_drag_gesture_drag_start(
 }
 
 /// Ends the tracked press at `position`/`now` with Flutter's terminal
-/// semantics (`didStopTrackingLastPointer`, `gestures/monodrag.dart:759-764`):
-/// an accepted family fires end with the configured tracker estimate
-/// (axis-filtered for the directional families), a still-`possible`
-/// family fires cancel, and an `Idle`/`Cancelled` family stays silent.
-/// Used identically by drag-end, release, and pointer-cancel — in
-/// Flutter all three funnel through `_giveUpPointer` into the same
-/// state-machine branch.
+/// semantics (`didStopTrackingLastPointer`,
+/// `gestures/monodrag.dart:759-764`).
+///
+/// An accepted family fires end with the configured tracker estimate
+/// (axis-filtered for the directional families), a still-`possible` family
+/// fires cancel, and an `Idle`/`Cancelled` family stays silent.
+///
+/// Used identically by drag-end, release, and pointer-cancel: in Flutter all
+/// three funnel through `_giveUpPointer` into the same state-machine branch.
 #[allow(
     clippy::too_many_arguments,
     reason = "one cohesive end-of-press emission over the observer inputs"
@@ -929,13 +948,16 @@ fn emit_drag_terminal(
 ///
 /// The start fires on the accepting move; updates fire from the next move
 /// on, carrying the displacement since the previous sample (axis-filtered
-/// for the directional families). All families compete in the gesture
-/// arena: the first to cross its (axis-filtered) slop wins the pointer,
-/// its still-possible siblings on the surface are cancelled, and the
-/// tap/long-press members of every competing surface are rejected (a
-/// surface registering several families sees one lifecycle, like
-/// Flutter). A family whose acceptance the arena refuses was rejected
-/// while `possible` and is cancelled here.
+/// for the directional families).
+///
+/// All families compete in the gesture arena: the first to cross its
+/// (axis-filtered) slop wins the pointer, its still-possible siblings on the
+/// surface are cancelled, and the tap/long-press members of every competing
+/// surface are rejected (a surface registering several families sees one
+/// lifecycle, like Flutter).
+///
+/// A family whose acceptance the arena refuses was rejected while
+/// `possible` and is cancelled here.
 #[allow(
     clippy::too_many_lines,
     reason = "one cohesive drag-sample state machine over the observer inputs"

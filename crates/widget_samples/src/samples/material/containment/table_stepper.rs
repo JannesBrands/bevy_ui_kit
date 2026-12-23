@@ -65,6 +65,7 @@ pub(super) fn spawn_data_table(cx: &mut SampleContext<'_, '_, '_>) {
     });
 }
 
+/// Observes `stepper` to report continue, cancel, and tap events in `status` under `label`.
 fn observe_stepper(
     cx: &mut SampleContext<'_, '_, '_>,
     stepper: Entity,

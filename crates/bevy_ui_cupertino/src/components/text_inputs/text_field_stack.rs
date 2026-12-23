@@ -15,10 +15,10 @@
 //!   fields, where [`LineBreak::NoWrap`] keeps the value on one line and
 //!   the scroll offset (driven by `super::text_field_scroll`) follows
 //!   the caret instead of wrapping, and vertical for multiline fields
-//!   capped to `max_lines` visible lines (WP-28-1/TXT-04 rest); since
-//!   WP-11/A-03 the value entity also
-//!   carries the native `TextInput`/`EditableText` editor pair
-//!   (`super::native_projection` mirrors it with the controller state),
+//!   capped to `max_lines` visible lines (WP-28-1/TXT-04 rest),
+//! * the native `TextInput`/`EditableText` editor pair on that value
+//!   entity since WP-11/A-03 (`super::native_projection` mirrors it with
+//!   the controller state),
 //! * the caret as an absolute node in the slot, positioned from the
 //!   value's glyph layout by `super::text_field_scroll`,
 //! * the teardrop selection handles (WP-19-1/CUP-18) at the
@@ -83,18 +83,20 @@ pub(super) struct CupertinoTextFieldStackPadding {
 /// Internal foundation scroll view holding a field's value text
 /// (WP-5, C05 + WP-28-1/TXT-04 rest).
 ///
-/// Single-line fields carry a horizontal viewport (`NoWrap`);
-/// multiline fields carry a vertical viewport capped to `max_lines`
-/// visible lines (or the host-constrained height). The field's
-/// `ScrollViewState`/`ScrollPosition` pair holds the caret-reveal
-/// offset maintained by `super::text_field_scroll` from the caret's
-/// glyph position plus the state's `scroll_padding_dp` (Flutter
+/// Single-line fields carry a horizontal viewport (`NoWrap`); multiline
+/// fields carry a vertical viewport capped to `max_lines` visible lines
+/// (or the host-constrained height).
+///
+/// The field's `ScrollViewState`/`ScrollPosition` pair holds the
+/// caret-reveal offset maintained by `super::text_field_scroll` from the
+/// caret's glyph position plus the state's `scroll_padding_dp` (Flutter
 /// `scrollPadding`, default `20`, `cupertino/text_field.dart:290`).
+///
 /// User drag/wheel scrolling is disabled
 /// ([`ScrollPhysics::NeverScrollable`]): pointer drags on the surface
-/// place/extend the selection instead of scrolling the text,
-/// mirroring Flutter's `EditableText` viewport, whose position is
-/// caret-driven and also receives macOS Home/End/Page scroll intents
+/// place/extend the selection instead of scrolling the text. This mirrors
+/// Flutter's `EditableText` viewport, whose position is caret-driven and
+/// also receives macOS Home/End/Page scroll intents
 /// (`editable_text.dart:5651-5687`).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CupertinoTextFieldScrollView {
@@ -106,6 +108,7 @@ pub struct CupertinoTextFieldScrollView {
 /// (WP-27-1/TXT-04 rest): the keyboard dispatch jumps the viewport
 /// (Home/End/Page) without moving the caret, and the caret-scroll
 /// pass must not immediately pull the viewport back to the caret.
+///
 /// The hold carries the state's value/caret signature at jump
 /// time: while unchanged the reveal stands down; the first
 /// caret/value change retires the hold and the reveal resumes.
@@ -120,8 +123,9 @@ pub(super) struct CupertinoTextFieldScrollHold {
 ///
 /// The `scrollController` binding: inserted on every field root at
 /// spawn, pointing at the internal [`ScrollView`] entity (horizontal
-/// for single-line fields, vertical for multiline fields). Hosts
-/// read/write that entity's `ScrollViewState`/`ScrollPosition` to
+/// for single-line fields, vertical for multiline fields).
+///
+/// Hosts read/write that entity's `ScrollViewState`/`ScrollPosition` to
 /// drive or observe the caret-reveal offset (a focused field's
 /// caret-scroll pass owns the offset and overrides manual writes, as
 /// in Flutter).
@@ -235,13 +239,16 @@ pub(super) fn max_scroll_height_dp(
 /// internal value scroll view (found-text-input WP-29-1/TXT-27 + TXT-29).
 ///
 /// Single-line fields are a horizontal `NoWrap` viewport that fills the
-/// row width. Multiline fields are vertical: `expands` fields fill the
-/// parent height (`flex_basis: 0`, `flex_grow: 1`), while regular
-/// multiline fields keep an auto flex basis so the stack and viewport
-/// grow with the wrapped content between `min_lines` and `max_lines`
-/// (Taffy treats scroll containers' intrinsic main size as their flex
-/// basis; a zero basis collapsed them to `min_height`). The
-/// `max_height` cap bounds the viewport at `max_lines` rows.
+/// row width.
+///
+/// Multiline fields are vertical: `expands` fields fill the parent
+/// height (`flex_basis: 0`, `flex_grow: 1`), while regular multiline
+/// fields keep an auto flex basis so the stack and viewport grow with
+/// the wrapped content between `min_lines` and `max_lines`.
+///
+/// Taffy treats scroll containers' intrinsic main size as their flex
+/// basis; a zero basis collapsed them to `min_height`. The `max_height`
+/// cap bounds the viewport at `max_lines` rows.
 pub(super) fn configure_value_scroll_node(
     node: &mut Node,
     multiline: bool,
@@ -365,16 +372,17 @@ pub(super) struct TextFieldStackSpawn<'a> {
 /// Spawns the stacked editing slot (placeholder underlay, in-flow
 /// value, absolute caret) under `surface`.
 ///
-/// Single-line fields (`!state.is_multi_line()`, decided at spawn —
-/// Flutter rebuilds the widget tree on `maxLines` changes, this
-/// builder fixes the slot shape when the field spawns) wrap the value
-/// in a horizontal foundation [`ScrollView`] with
-/// [`LineBreak::NoWrap`]; multiline fields wrap it in a vertical
-/// [`ScrollView`] capped to `max_lines` visible lines (or the
-/// host-constrained height) with wrapping enabled (WP-28-1/TXT-04
-/// rest). The visual sync keeps the value's line-break policy in
-/// step with later `max_lines` writes; the scroll-view wrapper itself
-/// is spawn-shaped.
+/// Single-line fields (`!state.is_multi_line()`, decided at spawn) wrap
+/// the value in a horizontal foundation [`ScrollView`] with
+/// [`LineBreak::NoWrap`]. Flutter rebuilds the widget tree on `maxLines`
+/// changes; this builder fixes the slot shape when the field spawns.
+///
+/// Multiline fields wrap it in a vertical [`ScrollView`] capped to
+/// `max_lines` visible lines (or the host-constrained height) with
+/// wrapping enabled (WP-28-1/TXT-04 rest).
+///
+/// The visual sync keeps the value's line-break policy in step with later
+/// `max_lines` writes; the scroll-view wrapper itself is spawn-shaped.
 pub(super) fn spawn_text_field_stack(
     commands: &mut Commands,
     spawn: TextFieldStackSpawn<'_>,

@@ -10,6 +10,7 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Sample-local mirror of both sides: the native value, the own value, and the last outcome text.
 #[derive(Component)]
 struct ControlledDemo {
     native: i32,
@@ -17,6 +18,7 @@ struct ControlledDemo {
     outcome: String,
 }
 
+/// Formats a `ControlledOutcome` as a short line naming which side won.
 fn outcome_text(outcome: &ControlledOutcome<i32>) -> String {
     match outcome {
         ControlledOutcome::Native(value) => format!("Native leads -> own := {value}"),
@@ -25,6 +27,8 @@ fn outcome_text(outcome: &ControlledOutcome<i32>) -> String {
     }
 }
 
+/// Spawns the `ControlledSync` sample: four buttons move one or both sides, and `reconcile`
+/// writes the winning value back to the other side.
 pub(super) fn sample_controlledsync(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -91,6 +95,7 @@ pub(super) fn sample_controlledsync(cx: &mut SampleContext<'_, '_, '_>) {
         ControlledSync::adopted(0_i32),
     ));
 
+    /// Copies the current demo values and the last agreed value into the readouts.
     fn refresh(
         demo: &ControlledDemo,
         sync: &ControlledSync<i32>,

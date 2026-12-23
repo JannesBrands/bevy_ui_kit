@@ -1,8 +1,9 @@
 //! ECS `AnimationController`: state, status events, and run drivers.
 //!
-//! Split for WP-2 (ANIM-03/04/05/06/07): [`state`] owns the public
+//! Split for WP-2 (ANIM-03/04/05/06/07). [`state`] owns the public
 //! component, its builders, and the per-call run starters
-//! (`forward`/`reverse`/`animate_to`/`fling`/`repeat`/`animate_with`);
+//! (`forward`/`reverse`/`animate_to`/`fling`/`repeat`/`animate_with`).
+//!
 //! [`runs`] owns the simulation storage the component steps through
 //! (timed interpolation, repeat, fling spring, and the external
 //! [`AnimationSimulation`] adapter) plus the stepping/finishing logic.

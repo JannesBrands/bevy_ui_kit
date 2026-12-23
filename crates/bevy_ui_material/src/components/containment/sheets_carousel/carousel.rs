@@ -200,12 +200,14 @@ pub struct Md3CarouselState {
     /// Whether collapsed weighted items may expand to the maximum
     /// weight while scrolling (Flutter `consumeMaxWeight`,
     /// `carousel.dart:212,414-425`; default `true` on the weighted
-    /// constructors). Only consulted for flex-weight sizing: it
-    /// deducts the first maximum-weight index from the leading
-    /// index and lets the morphing window start before the leading
-    /// item, so every item can occupy the maximum slot (the hero
-    /// layouts). With `false` the layout keeps the static weight
-    /// cycle anchored at the leading item.
+    /// constructors).
+    ///
+    /// Only consulted for flex-weight sizing: it deducts the first
+    /// maximum-weight index from the leading index and lets the
+    /// morphing window start before the leading item, so every item can
+    /// occupy the maximum slot (the hero layouts). With `false` the
+    /// layout keeps the static weight cycle anchored at the leading
+    /// item.
     pub consume_max_weight: bool,
 }
 
@@ -343,8 +345,10 @@ impl Md3CarouselState {
     }
 
     /// Main-axis component of a viewport extent vector (width when
-    /// horizontal, height when vertical). The `viewport_width`
-    /// parameters of the offset math below are this main-axis extent.
+    /// horizontal, height when vertical).
+    ///
+    /// The `viewport_width` parameters of the offset math below are this
+    /// main-axis extent.
     #[must_use]
     pub const fn main_extent_of(&self, viewport: Vec2) -> f32 {
         if self.is_vertical() {
@@ -376,15 +380,17 @@ impl Md3CarouselState {
         shrunk_extent_for(self, index, viewport_width)
     }
 
-    /// Dynamic weighted extent of item `index` at the current
-    /// scroll offset (Flutter `_buildItemExtent`,
-    /// `carousel.dart:1074-1120`): for flex-weight sizing the
-    /// morphing formula of [`morphing_extent_at`] (including the
-    /// `consumeMaxWeight` window deduction and the effective
-    /// `shrinkExtent` floor); for every other sizing the static
-    /// [`Self::item_extent_at`]. The runtime width sync applies
-    /// this per frame, so flex items grow/shrink while scrolling
-    /// instead of keeping their spawn proportions.
+    /// Dynamic weighted extent of item `index` at the current scroll
+    /// offset (Flutter `_buildItemExtent`, `carousel.dart:1074-1120`).
+    ///
+    /// For flex-weight sizing this is the morphing formula of
+    /// [`morphing_extent_at`], including the `consumeMaxWeight` window
+    /// deduction and the effective `shrinkExtent` floor. For every other
+    /// sizing it is the static [`Self::item_extent_at`].
+    ///
+    /// The runtime width sync applies this per frame, so flex items
+    /// grow/shrink while scrolling instead of keeping their spawn
+    /// proportions.
     #[must_use]
     pub fn morphing_item_extent_at(&self, index: usize, viewport_width: f32) -> f32 {
         morphing_extent_at(
@@ -401,14 +407,17 @@ impl Md3CarouselState {
         .unwrap_or_else(|| self.item_extent_at(index, viewport_width))
     }
 
-    /// Scroll offset `CarouselController.animateToItem(index)`
-    /// targets for `viewport_width` (Flutter `_getTargetOffset`,
-    /// `carousel.dart:1985-2014`): flex sizing steps by the first
-    /// child's extent (the target item itself leads with
-    /// `consumeMaxWeight`, or the max-slot deduction applies
-    /// without it); every other sizing settles on
-    /// [`Self::offset_for_index`]. The result is not clamped here —
-    /// callers normalize it into the legal scroll range.
+    /// Scroll offset `CarouselController.animateToItem(index)` targets
+    /// for `viewport_width` (Flutter `_getTargetOffset`,
+    /// `carousel.dart:1985-2014`).
+    ///
+    /// Flex sizing steps by the first child's extent: the target item
+    /// itself leads with `consumeMaxWeight`, or the max-slot deduction
+    /// applies without it. Every other sizing settles on
+    /// [`Self::offset_for_index`].
+    ///
+    /// The result is not clamped here; callers normalize it into the
+    /// legal scroll range.
     #[must_use]
     pub fn controller_target_offset(&self, index: usize, viewport_width: f32) -> f32 {
         let sizing = self.effective_sizing();
@@ -424,8 +433,10 @@ impl Md3CarouselState {
 
     /// Leading item a controller `initialItem` starts from for
     /// `viewport_width` (Flutter `_getInitialLeadingItem`,
-    /// `carousel.dart:592-599`): flex sizing deducts the first
-    /// maximum-weight index; other sizings lead with the item.
+    /// `carousel.dart:592-599`).
+    ///
+    /// Flex sizing deducts the first maximum-weight index; other
+    /// sizings lead with the item.
     #[must_use]
     pub fn leading_for_initial_item(&self, initial_item: usize) -> usize {
         flex_initial_leading_index(&self.effective_sizing(), initial_item, self.item_count)
@@ -450,9 +461,11 @@ impl Md3CarouselState {
         self
     }
 
-    /// The sizing actually in effect: an explicit `sizing` wins; a
-    /// positive legacy `item_extent_dp` assigned directly acts as
-    /// [`Md3CarouselSizing::ItemExtent`] while `sizing` is preset.
+    /// The sizing actually in effect.
+    ///
+    /// An explicit `sizing` wins; a positive legacy `item_extent_dp`
+    /// assigned directly acts as [`Md3CarouselSizing::ItemExtent`]
+    /// while `sizing` is preset.
     pub(crate) const fn effective_sizing(&self) -> Md3CarouselSizing {
         match self.sizing {
             Md3CarouselSizing::Preset => {
@@ -670,10 +683,12 @@ impl Md3CarouselState {
     /// fractional page `pixels / itemExtent`, so the leading item only
     /// advances once it has completely left the viewport. The crate
     /// measures in pitches (extent + gap), matching the gallery's
-    /// `itemExtent: width + gap`. `_CarouselViewState._handleScroll`
-    /// reports exactly this index through `onIndexChanged` on every
-    /// scroll change, so a live drag updates the active index as soon
-    /// as a whole pitch has been crossed — before any settle.
+    /// `itemExtent: width + gap`.
+    ///
+    /// `_CarouselViewState._handleScroll` reports exactly this index
+    /// through `onIndexChanged` on every scroll change, so a live drag
+    /// updates the active index as soon as a whole pitch has been
+    /// crossed, before any settle.
     #[must_use]
     pub const fn leading_index(&self, viewport_width: f32) -> usize {
         if self.item_count == 0 {
@@ -775,12 +790,12 @@ impl Md3CarouselState {
 
 /// Stable logical index of a carousel item.
 ///
-/// WP-28-1/F38: the component lives on the item's slot wrapper —
-/// the margin-free direct child of the carousel root whose size is
-/// exactly the item extent (Flutter's `Padding` slot,
-/// `carousel.dart:655-664`). The painted surface button (fill,
-/// ripple, focus ring, roving tab stop, host content) is the
-/// slot's only child.
+/// WP-28-1/F38: the component lives on the item's slot wrapper, the
+/// margin-free direct child of the carousel root whose size is exactly
+/// the item extent (Flutter's `Padding` slot, `carousel.dart:655-664`).
+///
+/// The painted surface button (fill, ripple, focus ring, roving tab
+/// stop, host content) is the slot's only child.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Md3CarouselItemIndex(pub usize);
 
@@ -791,8 +806,10 @@ pub struct Md3CarouselItemIndex(pub usize);
 pub const CAROUSEL_ANIMATE_TO_ITEM_SECS: f32 = 0.300;
 
 /// Cubic-bezier control points `(x1, y1, x2, y2)` of Flutter's
-/// `Curves.ease` (`curves.dart:1520`), the default curve of
-/// `CarouselController.animateToItem` (`carousel.dart:1961`).
+/// `Curves.ease` (`curves.dart:1520`).
+///
+/// This is the default curve of `CarouselController.animateToItem`
+/// (`carousel.dart:1961`).
 pub const CAROUSEL_ANIMATE_TO_ITEM_CURVE_POINTS: [f32; 4] = [0.25, 0.1, 0.25, 1.0];
 
 /// Release velocity above which a carousel drag counts as a fling, in dp/s.
@@ -1082,15 +1099,17 @@ impl Md3Carousel {
         self.consume_max_weight(consume_max_weight)
     }
 
-    /// Attaches a [`Md3CarouselController`] (Flutter's
-    /// `controller` parameter, `carousel.dart:144,393`): its
-    /// `initial_item` determines the first fully expanded item at
-    /// spawn — for flex weights the leading item is
-    /// `initialItem - firstMaxWeightIndex`
-    /// (`carousel.dart:588-599`). The controller is inserted as a
-    /// component on the carousel entity so hosts can drive
-    /// `animateToItem` through it afterwards. Takes precedence
-    /// over [`Self::active_index`] for the spawn position.
+    /// Attaches a [`Md3CarouselController`] (Flutter's `controller`
+    /// parameter, `carousel.dart:144,393`).
+    ///
+    /// Its `initial_item` determines the first fully expanded item at
+    /// spawn. For flex weights the leading item is
+    /// `initialItem - firstMaxWeightIndex` (`carousel.dart:588-599`).
+    ///
+    /// The controller is inserted as a component on the carousel entity
+    /// so hosts can drive `animateToItem` through it afterwards. It
+    /// takes precedence over [`Self::active_index`] for the spawn
+    /// position.
     #[must_use]
     pub const fn controller(mut self, controller: Md3CarouselController) -> Self {
         self.controller = Some(controller);
@@ -1125,21 +1144,22 @@ impl Md3Carousel {
     /// Spawns the carousel with host-provided item content.
     ///
     /// Mirrors Flutter's `children`/`itemBuilder` content source
-    /// (`carousel.dart:151,244-266,601-665`): `item_builder` runs
-    /// for every materialized item index and spawns the item's
-    /// widget tree into the item surface button's child space
-    /// (the surface is the only child of the extent-sized slot
-    /// wrapper, WP-28-1/F38), so hosts deliver real item widgets
-    /// (images, labels, cards) instead of the empty placeholder
-    /// buttons [`Self::spawn`] creates.
-    /// Items keep their Material surface (radius 28, background
-    /// token, ripple) and clip their content to the item shape
-    /// (Flutter `itemClipBehavior: Clip.antiAlias`,
-    /// `carousel.dart:354,618`); the content is responsible for
-    /// filling the item surface itself, like a Flutter child under
-    /// the item constraints. In lazy mode the builder is retained
-    /// in the spawn recipe and re-run for entering window items
-    /// (Flutter's lazy `itemBuilder` re-invocation).
+    /// (`carousel.dart:151,244-266,601-665`): `item_builder` runs for
+    /// every materialized item index and spawns the item's widget tree
+    /// into the item surface button's child space (the surface is the
+    /// only child of the extent-sized slot wrapper, WP-28-1/F38), so
+    /// hosts deliver real item widgets (images, labels, cards) instead
+    /// of the empty placeholder buttons [`Self::spawn`] creates.
+    ///
+    /// Items keep their Material surface (radius 28, background token,
+    /// ripple) and clip their content to the item shape (Flutter
+    /// `itemClipBehavior: Clip.antiAlias`, `carousel.dart:354,618`); the
+    /// content is responsible for filling the item surface itself, like
+    /// a Flutter child under the item constraints.
+    ///
+    /// In lazy mode the builder is retained in the spawn recipe and
+    /// re-run for entering window items (Flutter's lazy `itemBuilder`
+    /// re-invocation).
     #[must_use]
     #[allow(
         clippy::too_many_lines,

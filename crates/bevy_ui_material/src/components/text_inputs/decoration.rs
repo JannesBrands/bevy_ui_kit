@@ -3,6 +3,7 @@
 //! Flutter separates `filled` from the border type
 //! (`input_decorator.dart:2127-2134,2252-2278`): a field can be filled
 //! with an underline, outlined and unfilled, or have no border at all.
+//!
 //! The legacy [`Md3TextFieldVariant`](super::markers::Md3TextFieldVariant)
 //! enum conflates the two axes, so the state keeps `variant` as the
 //! compatibility source and gains independent overrides resolved by
@@ -48,10 +49,13 @@ pub use crate::foundations::input_decoration_theme::Md3FloatingLabelBehavior;
 /// (`services/text_formatter.dart:55-68`): [`Self::Limit`] is
 /// `enforced` (the crate default, also the Android/Windows platform
 /// default), [`Self::EnforcementNone`] is `none` (user edits may exceed
-/// the limit; the counter turns error-coloured), and
+/// the limit; the counter turns error-coloured).
+///
 /// [`Self::TruncateAfterCompositionEnds`] is the iOS/web/desktop
 /// default (a composition may exceed the limit and is truncated when
-/// it commits). `None` on the Flutter side (`maxLengthEnforcement`
+/// it commits).
+///
+/// `None` on the Flutter side (`maxLengthEnforcement`
 /// unset) resolves through
 /// `LengthLimitingTextInputFormatter.getDefaultMaxLengthEnforcement`
 /// (`text_field.dart:1156-1158`); this crate has no platform source on
@@ -60,7 +64,7 @@ pub use crate::foundations::input_decoration_theme::Md3FloatingLabelBehavior;
 ///
 /// The enforcement applies to user edits (typing, paste, `IME`
 /// commits, native-buffer pulls) resolved through
-/// [`Md3TextFieldState::effective_max_chars`][super::text_state::Md3TextFieldState::effective_max_chars];
+/// `Md3TextFieldState::effective_max_chars`;
 /// programmatic `set_value` writes stay truncating in every mode
 /// (the documented WP-5/T10 simplification).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
@@ -167,12 +171,16 @@ pub(super) fn sync_token_binding<T: TokenBinding>(
 ///
 /// The single internal resolver for state borders (WP-4/T1): enabled
 /// resting `onSurfaceVariant` (filled/underline) or `outline`
-/// (outlined) at 1 dp; focused `primary` at 2 dp; error `error` at
+/// (outlined) at 1 dp; focused `primary` at 2 dp.
+///
+/// Error is `error` at
 /// 2 dp while focused and at the implicit `BorderSide` width of 1 dp
 /// while unfocused (hovered unfocused error `onErrorContainer`, also
-/// 1 dp; md-inputs WP-4/T16); disabled `onSurface` at 1 dp with the
+/// 1 dp; md-inputs WP-4/T16); disabled is `onSurface` at 1 dp with the
 /// alpha tint applied by callers (`input_decorator.dart:5966-6009`,
-/// `_InputDecoratorDefaultsM3`). The focus input is explicit so
+/// `_InputDecoratorDefaultsM3`).
+///
+/// The focus input is explicit so
 /// callers can compare the resting and focused borders of one state
 /// (ring suppression) without mutating it.
 #[must_use]
@@ -207,10 +215,14 @@ pub(super) const fn state_border_for(
 /// [`state_border_for`] defaults overridden per field by the effective
 /// input-decoration theme's spec for the current state
 /// (`InputDecorationThemeData.borderFor`, Flutter
-/// `input_decorator.dart:2358-2365`): the spec colour role wins over
+/// `input_decorator.dart:2358-2365`).
+///
+/// The spec colour role wins over
 /// the default token, the spec side width over the default width,
 /// the spec kind over the state's border type, and the spec shape
-/// rides along for the outline radius. The legacy subset
+/// rides along for the outline radius.
+///
+/// The legacy subset
 /// `border_color` property resolves *under* the spec colour and over
 /// the M3 default, exactly like the WP-24-5 visual sync did.
 #[must_use]
@@ -304,7 +316,9 @@ const fn painted_outline(
 ///
 /// Only a decorated field whose focused outline actually paints and
 /// differs from its resting outline qualifies: the default outlined
-/// field travels `outline`/1 dp → `primary`/2 dp. Filled, borderless,
+/// field travels `outline`/1 dp → `primary`/2 dp.
+///
+/// Filled, borderless,
 /// and undecorated fields never qualify, and neither does an outlined
 /// field whose themed focused border is identical to its enabled
 /// border or paints nothing (width 0) — a keyboard user must always
@@ -360,7 +374,9 @@ pub(super) fn themed_spawn_border(
 }
 
 /// Applies a decoration density's vertical adjustment to a content
-/// padding (WP-27-1): Flutter adjusts the vertical aspect of
+/// padding (WP-27-1).
+///
+/// Flutter adjusts the vertical aspect of
 /// `contentPadding` by `visualDensity` — compact lowers it by 8 dp,
 /// comfortable by 4 dp (`input_decorator.dart:5354-5366`) — clamped
 /// at zero per edge; horizontal edges are exempt.
@@ -765,9 +781,11 @@ pub(super) fn themed_affix(
 ///
 /// Mirrors the M3 `labelStyle` / `floatingLabelStyle` resolvers
 /// (`input_decorator.dart:6037-6085`): disabled `onSurface` (callers
-/// apply the 38 % alpha), error `error` — except a hovered unfocused
-/// error label, which resolves to `onErrorContainer` (focus wins over
-/// hover, as in the border resolver) — focused `primary`, and
+/// apply the 38 % alpha), error `error`.
+///
+/// A hovered unfocused
+/// error label resolves to `onErrorContainer` (focus wins over
+/// hover, as in the border resolver); focused is `primary`, and
 /// `onSurfaceVariant` at rest (hovered or not).
 #[must_use]
 pub(super) const fn label_token(
@@ -797,7 +815,9 @@ pub(super) const fn label_token(
 ///
 /// Mirrors the M3 `prefixIconColor` / `suffixIconColor` resolvers
 /// (`input_decorator.dart:6015-6035`): disabled `onSurface` (callers
-/// apply the 38 % alpha); the suffix icon follows the error state
+/// apply the 38 % alpha).
+///
+/// The suffix icon follows the error state
 /// (`error`, or `onErrorContainer` while hovered — focus does not
 /// take part in the suffix resolver), while the prefix icon has no
 /// error/hover branch and stays `onSurfaceVariant`.
@@ -826,7 +846,9 @@ pub(super) const fn affix_token(
 /// Flutter M3 defaults (`input_decorator.dart:2597-2630`):
 /// filled `(12, 8, 12, 8)` (dense `(12, 4, 12, 4)`), underline unfilled
 /// `(0, 8, 0, 8)`, outline `(12, 20, 12, 12)` (dense `(12, 16, 12, 8)`),
-/// where the tuple order is `(start, top, end, bottom)`. A custom
+/// where the tuple order is `(start, top, end, bottom)`.
+///
+/// A custom
 /// `content_padding` always wins; `collapsed` zeroes the padding
 /// (`InputDecoration.collapsed`).
 #[must_use]
@@ -872,7 +894,9 @@ pub(super) const fn affix_visible(state: &Md3TextFieldState) -> bool {
 }
 
 /// Resolves the filled container role at spawn (WP-24-5, WP-27-1
-/// effective theme): the effective input-decoration fill colour
+/// effective theme).
+///
+/// The effective input-decoration fill colour
 /// over the M3 filled-container default
 /// (`surfaceContainerHighest`, `_InputDecoratorDefaultsM3.fillColor`);
 /// `None` for disabled/unfilled fields, which paint no semantic fill.
@@ -923,10 +947,11 @@ pub(super) fn input_outline_radius_dp(theme: &Md3Theme) -> f32 {
 
 /// Returns the counter text colour role (WP-4/T4, WP-5/T10): the
 /// error role once an `EnforcementNone` /
-/// `TruncateAfterCompositionEnds` counter is *past* its limit
-/// (Flutter's intrinsic error, `length > maxLength`,
+/// `TruncateAfterCompositionEnds` counter is *past* its limit.
+///
+/// That is Flutter's intrinsic error, `length > maxLength`,
 /// `text_field.dart:1180-1184` — sitting exactly at the limit is not
-/// an error).
+/// an error.
 #[must_use]
 pub(super) fn counter_token(state: &Md3TextFieldState, disabled: bool) -> SemanticToken {
     if disabled {
@@ -945,7 +970,9 @@ pub(super) fn counter_token(state: &Md3TextFieldState, disabled: bool) -> Semant
 /// Returns the *semantics* counter text of a field in `locale`
 /// (md-inputs WP-5/T32): Flutter's `semanticCounterText`, the
 /// localized `remainingTextFieldCharacterCount` for the remaining
-/// budget (`text_field.dart:1245-1252`). The painted counter stays
+/// budget (`text_field.dart:1245-1252`).
+///
+/// The painted counter stays
 /// the visual `count/max` from
 /// [`Md3TextFieldState::counter_text`][super::text_state::Md3TextFieldState::counter_text];
 /// only assistive technology hears the remaining text. `CountOnly`
@@ -969,13 +996,18 @@ pub(super) fn semantic_counter_text(state: &Md3TextFieldState, locale: &Locale) 
 
 /// Resolves the caret colour (and its scheme token, when the colour
 /// is token-derived) for one field (md-inputs WP-28-1/MAT-12,
-/// WP-29-1/MAT-12-Rest; Flutter `text_field.dart:674,1194-1202`):
-/// in the error state the chain is `cursorErrorColor ??
+/// WP-29-1/MAT-12-Rest; Flutter `text_field.dart:674,1194-1202`).
+///
+/// In the error state the chain is `cursorErrorColor ??
 /// errorStyle.color ?? scheme.error`, with the effective
 /// `Md3InputDecorationThemeData.error_style` colour (finite-sanitised)
-/// filling the middle slot since WP-29-1. Outside error the chain is
+/// filling the middle slot since WP-29-1.
+///
+/// Outside error the chain is
 /// the widget `cursorColor`, then the text-selection theme's
-/// `cursorColor`, then the scheme `primary` role. A `Some` token binds
+/// `cursorColor`, then the scheme `primary` role.
+///
+/// A `Some` token binds
 /// the caret to the scheme so theme repaints follow it; an explicit
 /// colour returns `None` and stays unbound (the caret paint pass
 /// rewrites the binding live when the error state flips).
@@ -1014,7 +1046,9 @@ pub(super) fn resolve_caret_color(
 
 /// Returns the counter's live-region urgency (md-inputs WP-5/T32):
 /// `Polite` while the field is focused and carries a limit, else
-/// `None`. Mirrors Flutter's counter `Semantics(liveRegion:
+/// `None`.
+///
+/// Mirrors Flutter's counter `Semantics(liveRegion:
 /// isFocused)` (`input_decorator.dart:2553-2564`). Single-node
 /// boundary: the flag lands on the field's own a11y meta instead of
 /// a dedicated counter node.
@@ -1029,12 +1063,17 @@ pub(super) const fn counter_live_region(state: &Md3TextFieldState) -> Option<Md3
 
 /// Keeps the decoration children in step with the runtime
 /// `decoration_enabled` flag (md-inputs WP-28-1/MAT-24; Flutter's
-/// `decoration: null`, `text_field.dart:421-428`): the label, hint,
+/// `decoration: null`, `text_field.dart:421-428`).
+///
+/// The label, hint,
 /// supporting/error text, counter, footer row, hover layer, and
 /// outline notch segments hide while the decoration is disabled and
-/// return when it is re-enabled. The visual sync hides and re-binds
+/// return when it is re-enabled.
+///
+/// The visual sync hides and re-binds
 /// the root fill/border/shell padding/height/radius; affixes are owned
 /// by the affix sync (they additionally follow the float state).
+///
 /// Spawn-shaped, documented boundary (md-inputs WP-30-1/MAT-24): a field
 /// spawned with the decoration disabled never spawns these children, so
 /// enabling the decoration at runtime only restores children that exist;

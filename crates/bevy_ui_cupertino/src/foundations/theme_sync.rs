@@ -4,19 +4,26 @@
 //! Flutter resolves the effective appearance as "theme override or
 //! platform" (`CupertinoThemeData.brightnessOf` →
 //! `MediaQuery.platformBrightnessOf`, `cupertino/theme.dart:90-94`,
-//! `cupertino/app.dart:659`): the theme's `brightness` is nullable
-//! (default `null`, `cupertino/theme.dart:22-35`) and the platform
-//! value fills in. ECS has no `BuildContext` for that lookup and
+//! `cupertino/app.dart:659`).
+//!
+//! The theme's `brightness` is nullable (default `null`,
+//! `cupertino/theme.dart:22-35`), so the platform value fills in.
+//!
+//! ECS has no `BuildContext` for that lookup, and
 //! [`CupertinoThemeData::resolved_brightness`] is a `const fn` without
-//! world access, so [`sync_cupertino_brightness_from_window_system`]
-//! materialises the platform value into the theme's private
-//! `platform_brightness` cache instead: the primary window's initial
-//! `window_theme`, then every [`WindowThemeChanged`] message. A
-//! host-fed [`MediaQueryData`] brightness seeds the cache until a
-//! window source has spoken (the headless/host-seeded path — the
+//! world access.
+//!
+//! So [`sync_cupertino_brightness_from_window_system`] materialises
+//! the platform value into the theme's private `platform_brightness`
+//! cache instead: the primary window's initial `window_theme`, then
+//! every [`WindowThemeChanged`] message.
+//!
+//! A host-fed [`MediaQueryData`] brightness seeds the cache until a
+//! window source has spoken (the headless/host-seeded path: the
 //! foundation resource preserves host-fed platform flags and never
-//! writes them itself). Only the cache is written, and only on
-//! divergence, so a pinned
+//! writes them itself).
+//!
+//! Only the cache is written, and only on divergence, so a pinned
 //! [`CupertinoThemeData::brightness_override`] is never disturbed and
 //! idle frames stay write-free. Headless without a window or a media
 //! seed, the cache stays light (Flutter's `MediaQueryData` default,
@@ -24,45 +31,53 @@
 //!
 //! High contrast follows the host-flag contract instead: Bevy/winit
 //! expose no accessibility-contrast API, so there is no OS source to
-//! sync from. The same system converges
-//! [`CupertinoThemeData::high_contrast`] with
-//! [`MediaQueryData::high_contrast`] when that resource exists
-//! (whichever side changed since the previous frame wins, theme wins
-//! a same-frame tie — the interface-level/reduced-motion rule), so a
-//! host may feed the flag from OS accessibility settings through
-//! either entry point. There is deliberately no bold-text field:
-//! Flutter's Cupertino text styles all carry explicit weights
+//! sync from.
+//!
+//! The same system converges [`CupertinoThemeData::high_contrast`]
+//! with [`MediaQueryData::high_contrast`] when that resource exists:
+//! whichever side changed since the previous frame wins, and the theme
+//! wins a same-frame tie (the interface-level/reduced-motion rule).
+//!
+//! A host may feed the flag from OS accessibility settings through
+//! either entry point.
+//!
+//! There is deliberately no bold-text field: Flutter's Cupertino text
+//! styles all carry explicit weights
 //! (`cupertino/text_theme.dart:19-123`), so `MediaQuery.boldText`
 //! (`widgets/media_query.dart:235`) has no Cupertino consumer to
-//! overlay — the foundation keeps the flag for its own `UiText` path.
+//! overlay. The foundation keeps the flag for its own `UiText` path.
 //!
 //! The text scale converges the same way (CUP-03): the theme's
-//! effective factor mirrors into
-//! [`MediaQueryData::text_scaler`] as `Linear(factor)` while no host
-//! value is driven there (theme wins a same-frame tie, like
-//! brightness/contrast), and a host-driven media scaler wins
-//! instead, its resolved factor mirrored back into
-//! [`CupertinoThemeData::text_scale`] so theme-side readers stay
-//! coherent. The font syncs then read through the one resolved
-//! factor (`components::shared::resolved_theme_text_scale`) — a
-//! driven (non-identity) media scaler first, the theme factor as
-//! the fallback — never two competing writers on the same
-//! `TextFont`.
+//! effective factor mirrors into [`MediaQueryData::text_scaler`] as
+//! `Linear(factor)` while no host value is driven there (the theme
+//! wins a same-frame tie, like brightness/contrast).
+//!
+//! A host-driven media scaler wins instead, its resolved factor
+//! mirrored back into [`CupertinoThemeData::text_scale`] so theme-side
+//! readers stay coherent.
+//!
+//! The font syncs then read through the one resolved factor
+//! (`components::shared::resolved_theme_text_scale`): a driven
+//! (non-identity) media scaler first, the theme factor as the
+//! fallback, never two competing writers on the same `TextFont`.
 //!
 //! [`sync_cupertino_primary_cascade_system`] closes the remaining
 //! builder bypass: Flutter derives the action text styles from
 //! `primaryColor` on every read (`cupertino/theme.dart:255-259`), but
 //! a host that assigns the public `primary_color` field directly
 //! (e.g. through `ResMut`) bypasses
-//! [`CupertinoThemeData::with_primary_color`]. The convergence system
-//! remembers the previous frame's primary and action colours and
-//! re-derives exactly the styles whose colour is *derived*
-//! (WP-28-1, CUP-F04 provenance on
+//! [`CupertinoThemeData::with_primary_color`].
+//!
+//! The convergence system remembers the previous frame's primary and
+//! action colours and re-derives exactly the styles whose colour is
+//! *derived* (WP-28-1, CUP-F04 provenance on
 //! [`CupertinoTextThemeData`](super::text_theme::CupertinoTextThemeData)):
-//! an explicit style keeps its colour even when it equals the old
-//! primary, a colourless derived style is filled from the primary,
-//! and a colour edited directly between frames is recognised as
-//! explicit and marks its provenance accordingly.
+//!
+//! * an explicit style keeps its colour even when it equals the old
+//!   primary;
+//! * a colourless derived style is filled from the primary;
+//! * a colour edited directly between frames is recognised as explicit
+//!   and marks its provenance accordingly.
 
 use bevy::app::{App, Plugin};
 use bevy::ecs::message::MessageReader;
@@ -95,11 +110,12 @@ const fn brightness_from_platform(
     }
 }
 
-/// Pure core of the high-contrast convergence, mirroring
-/// `converged_interface_level` in [`super::theme`]: `previous` is the
-/// `(theme, media)` pair after the last call (always converged), so
-/// whichever side diverged from it since is the host's change and
-/// wins; when both diverged, the theme side wins.
+/// Pure core of the high-contrast convergence.
+///
+/// Mirrors `converged_interface_level` in [`super::theme`]: `previous`
+/// is the `(theme, media)` pair after the last call (always
+/// converged), so whichever side diverged from it since is the host's
+/// change and wins; when both diverged, the theme side wins.
 const fn converged_flag(theme_flag: bool, media_flag: bool, previous: (bool, bool)) -> bool {
     if theme_flag != previous.0 {
         theme_flag
@@ -110,27 +126,29 @@ const fn converged_flag(theme_flag: bool, media_flag: bool, previous: (bool, boo
     }
 }
 
-/// Maintains the cached platform brightness, the high-contrast
-/// convergence, and the text-scale convergence of
-/// [`CupertinoThemeData`].
+/// Maintains the cached platform brightness and the high-contrast and
+/// text-scale convergence of [`CupertinoThemeData`].
 ///
 /// The platform cache (see the module docs) is written only on
-/// divergence; once a window source (initial `window_theme` or a
-/// [`WindowThemeChanged`] message) has provided a value it drives
-/// the cache alone, and a host-fed [`MediaQueryData`] brightness is
-/// only a pre-window seed. The high-contrast pair converges through
-/// `converged_flag` whenever the media resource exists; without
-/// one the theme field stays a plain manual host flag and the
-/// previous pair is left untouched, so a resource inserted later
-/// still converges against the last mutually-known state. The
-/// text-scale pair converges with the same winner rules (see the
-/// module docs): the previous `(theme factor, media scaler)` pair
-/// is tracked so the sync's own writes are never mistaken for host
+/// divergence. Once a window source (the initial `window_theme` or a
+/// [`WindowThemeChanged`] message) has provided a value it drives the
+/// cache alone, and a host-fed [`MediaQueryData`] brightness is only a
+/// pre-window seed.
+///
+/// The high-contrast pair converges through `converged_flag` whenever
+/// the media resource exists. Without one the theme field stays a
+/// plain manual host flag and the previous pair is left untouched, so
+/// a resource inserted later still converges against the last
+/// mutually-known state.
+///
+/// The text-scale pair converges with the same winner rules (see the
+/// module docs): the previous `(theme factor, media scaler)` pair is
+/// tracked so the sync's own writes are never mistaken for host
 /// changes, and idle frames write nothing on either side.
 ///
 /// Registered (chained ahead of the colour sync) by
-/// [`super::theme::CupertinoThemePlugin`]; the historical name is
-/// kept because existing hosts reference it through
+/// [`super::theme::CupertinoThemePlugin`]. The historical name is kept
+/// because existing hosts reference it through
 /// `foundations::theme::sync_cupertino_brightness_from_window_system`.
 pub fn sync_cupertino_brightness_from_window_system(
     windows: Query<&Window, With<PrimaryWindow>>,
@@ -232,9 +250,11 @@ pub fn sync_cupertino_brightness_from_window_system(
 }
 
 /// One action style's cascade inputs, read without mutating the
-/// resource (WP-28-1, CUP-F04): the current binding inputs plus the
-/// derived flag, so the decision pass runs on plain values and idle
-/// frames never touch `ResMut` mutably.
+/// resource (WP-28-1, CUP-F04).
+///
+/// Holds the current binding inputs plus the derived flag, so the
+/// decision pass runs on plain values and idle frames never touch
+/// `ResMut` mutably.
 #[derive(Clone, Copy)]
 struct ActionColorSlot {
     color: Option<CupertinoDynamicColor>,
@@ -255,13 +275,15 @@ enum ActionColorWrite {
 /// [`sync_cupertino_primary_cascade_system`]).
 ///
 /// Returns `(write, derived_after)`: `write` is the colour to store
-/// when it differs from the current one. A colour edited directly
-/// between frames (changed while the primary stayed put) marks the
-/// style explicit — except a clear to `None`, which re-enters
-/// derivation and is refilled from the primary. On a primary change
-/// a derived style follows (a diverged colour written in the same
-/// frame as the primary change is taken as an explicit edit and
-/// kept); an explicit style never moves.
+/// when it differs from the current one.
+///
+/// A colour edited directly between frames (changed while the primary
+/// stayed put) marks the style explicit, except a clear to `None`,
+/// which re-enters derivation and is refilled from the primary.
+///
+/// On a primary change a derived style follows; a diverged colour
+/// written in the same frame as the primary change is taken as an
+/// explicit edit and kept. An explicit style never moves.
 fn cascaded_action_color(
     slot: ActionColorSlot,
     previous_color: Option<CupertinoDynamicColor>,
@@ -297,19 +319,22 @@ fn cascaded_action_color(
     (ActionColorWrite::Keep, derived)
 }
 
-/// Converges directly-mutated `primary_color` onto the derived
-/// action styles (see the module docs).
+/// Converges directly-mutated `primary_color` onto the derived action
+/// styles (see the module docs).
 ///
 /// The tracker remembers the primary and the three action colours
-/// after the last call — its own writes included, so they are never
-/// mistaken for host edits. Derived styles follow a primary change
-/// and colourless derived styles are filled from the current
-/// primary; explicit styles (including one whose colour equals the
-/// previous primary) are kept, and a direct colour edit between
-/// frames flips its style to explicit in the stored provenance.
-/// Idle frames write nothing. Registered (chained after the
-/// interface-level sync, ahead of the platform cache and the colour
-/// sync) by [`super::theme::CupertinoThemePlugin`].
+/// after the last call, its own writes included, so they are never
+/// mistaken for host edits.
+///
+/// Derived styles follow a primary change and colourless derived
+/// styles are filled from the current primary. Explicit styles
+/// (including one whose colour equals the previous primary) are kept,
+/// and a direct colour edit between frames flips its style to explicit
+/// in the stored provenance. Idle frames write nothing.
+///
+/// Registered (chained after the interface-level sync, ahead of the
+/// platform cache and the colour sync) by
+/// [`super::theme::CupertinoThemePlugin`].
 pub fn sync_cupertino_primary_cascade_system(
     mut theme: ResMut<CupertinoThemeData>,
     mut previous: Local<Option<(CupertinoDynamicColor, [Option<CupertinoDynamicColor>; 3])>>,
@@ -411,13 +436,15 @@ struct CupertinoAppearanceSyncRegistered;
 /// Platform-brightness following is now part of
 /// [`super::theme::CupertinoThemePlugin`] (the default theme follows
 /// the primary window, Flutter's `brightnessOf` semantics), so this
-/// plugin registers no system of its own — adding it alongside the
-/// theme plugin (the historical host shape) cannot double-register
-/// the sync. It only registers the [`WindowThemeChanged`] message
-/// type (a no-op when the window plugin or the theme plugin already
-/// did) and is idempotent. Hosts that drove appearance manually keep
-/// working: pin [`CupertinoThemeData::brightness`] through
-/// `with_brightness` and the platform cache never reaches resolution.
+/// plugin registers no system of its own: adding it alongside the
+/// theme plugin (the historical host shape) cannot double-register the
+/// sync.
+///
+/// It only registers the [`WindowThemeChanged`] message type (a no-op
+/// when the window plugin or the theme plugin already did) and is
+/// idempotent. Hosts that drove appearance manually keep working: pin
+/// [`CupertinoThemeData::brightness`] through `with_brightness` and
+/// the platform cache never reaches resolution.
 #[derive(Default)]
 pub struct CupertinoAppearanceSyncPlugin;
 

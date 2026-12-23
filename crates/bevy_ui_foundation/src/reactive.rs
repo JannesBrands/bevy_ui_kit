@@ -1,14 +1,19 @@
 //! GPUI-inspired native Bevy ECS reactive bindings.
 //!
-//! Bindings keep leaf widgets in sync with a [`Resource`] without macros, observers, or an
-//! external runtime. Every sync system is change-gated (WP-17/REA-02): bindings run when
-//! the bound resource changed, or when the binding itself was just `Added`/`Changed` —
-//! settled bindings are not even iterated on idle frames. The [`KeyedList`] row-alive
-//! check is the one exception: it runs before that gate so externally despawned rows are
-//! noticed even on idle frames. Registration through [`AppReactiveUiExt`] is idempotent
-//! (a second call for the same resource registers no duplicate systems), and
-//! [`ReactiveEffect`]/[`ReactiveBuilder`] accept an optional `on_dispose` callback that
-//! runs exactly once when the binding goes away.
+//! Bindings keep leaf widgets in sync with a [`Resource`] without macros,
+//! observers, or an external runtime.
+//!
+//! Every sync system is change-gated (WP-17/REA-02): bindings run when the
+//! bound resource changed, or when the binding itself was just
+//! `Added`/`Changed`; settled bindings are not even iterated on idle frames.
+//!
+//! The [`KeyedList`] row-alive check is the one exception: it runs before
+//! that gate so externally despawned rows are noticed even on idle frames.
+//!
+//! Registration through [`AppReactiveUiExt`] is idempotent (a second call
+//! for the same resource registers no duplicate systems), and
+//! [`ReactiveEffect`]/[`ReactiveBuilder`] accept an optional `on_dispose`
+//! callback that runs exactly once when the binding goes away.
 //!
 //! - [`ReactiveText`] writes a derived string into [`Text`].
 //! - [`ReactiveVisible`] toggles [`Node::display`] from a predicate.
@@ -297,12 +302,17 @@ fn dispose_reactive_effect<R: Resource>(mut world: DeferredWorld, context: HookC
 
 /// Declarative widget-returning rebuild binding.
 ///
-/// Unlike [`ReactiveEffect`], the callback returns a [`ReactiveOutput`] instead of mutating
-/// the subtree through [`Commands`]. It receives the previous child entity exactly like
-/// Flutter's `ListenableBuilder` receives its cached `child` (`builder(context, child)`),
-/// and decides per pass: [`ReactiveOutput::Keep`] reuses that child (state intact), while
-/// [`ReactiveOutput::Spawn`] despawns the previous spawned root (WP-17/REA-02: only that
-/// root, never host-added siblings) and spawns the returned element.
+/// Unlike [`ReactiveEffect`], the callback returns a [`ReactiveOutput`]
+/// instead of mutating the subtree through [`Commands`].
+///
+/// It receives the previous child entity exactly like Flutter's
+/// `ListenableBuilder` receives its cached `child`
+/// (`builder(context, child)`), and decides per pass.
+///
+/// [`ReactiveOutput::Keep`] reuses that child (state intact), while
+/// [`ReactiveOutput::Spawn`] despawns the previous spawned root
+/// (WP-17/REA-02: only that root, never host-added siblings) and spawns
+/// the returned element.
 #[derive(Component)]
 #[component(
     on_remove = dispose_reactive_builder::<R>,
@@ -384,12 +394,15 @@ fn dispose_reactive_builder<R: Resource>(mut world: DeferredWorld, context: Hook
 /// `ValueNotifier<T>` (re-exported from `package:listen` by
 /// `packages/flutter/lib/foundation.dart`).
 ///
-/// Plain resources re-run every reactive system on *any* mutable touch, because Bevy's
-/// change detection cannot tell a same-value write from a real change. Routing writes
-/// through [`ValueNotifier::set`] fixes that: when the new value equals the current one the
-/// write is dropped *without* a mutable dereference, so the change tick is not bumped and
-/// effects, builders, and keyed lists stay idle — exactly Flutter's notify-on-change-only
-/// setter. A genuinely different value is stored and flagged changed exactly once.
+/// Plain resources re-run every reactive system on *any* mutable touch,
+/// because Bevy's change detection cannot tell a same-value write from a
+/// real change. Routing writes through [`ValueNotifier::set`] fixes that:
+/// when the new value equals the current one the write is dropped
+/// *without* a mutable dereference, so the change tick is not bumped.
+///
+/// Effects, builders, and keyed lists therefore stay idle on a same-value
+/// write, exactly like Flutter's notify-on-change-only setter. A genuinely
+/// different value is stored and flagged changed exactly once.
 ///
 /// ```ignore
 /// fn apply_count(mut count: ResMut<ValueNotifier<Counter>>) {
@@ -425,11 +438,14 @@ impl<T: PartialEq + Resource> ValueNotifier<T> {
     /// only on a real difference.
     ///
     /// Accepts any `DetectChangesMut<Inner = Self>` — a system's `ResMut<Self>` or the
-    /// `Mut<Self>` from `World::resource_mut`. The equality check runs on
-    /// `bypass_change_detection()`, so a same-value `set` never takes the mutable
-    /// dereference that would bump the change tick (a smart pointer's `DerefMut` is what
-    /// marks its inner value changed). Returns `true` when the value was replaced and the
-    /// resource was flagged changed; `false` when nothing happened.
+    /// `Mut<Self>` from `World::resource_mut`.
+    ///
+    /// The equality check runs on `bypass_change_detection()`, so a same-value `set`
+    /// never takes the mutable dereference that would bump the change tick (a smart
+    /// pointer's `DerefMut` is what marks its inner value changed).
+    ///
+    /// Returns `true` when the value was replaced and the resource was flagged changed;
+    /// `false` when nothing happened.
     pub fn set<V: DetectChangesMut<Inner = Self>>(notifier: &mut V, value: T) -> bool {
         if *notifier.bypass_change_detection().get() == value {
             return false;
@@ -522,14 +538,17 @@ where
 
     /// Installs the in-place refresh run for surviving rows on each resource change.
     ///
-    /// Without it (the default, and the pre-WP-12 behaviour) a surviving row is only ever
-    /// reordered, so its content goes stale when the data behind its key changes — the
-    /// Bevy gap versus Flutter, where a reused element receives new widget data and
-    /// rebuilds (`widgets/framework.dart` › `didUpdateWidget` + `build` on reuse). With
-    /// it, [`sync_keyed_list_system`] calls the callback once per surviving key (after
-    /// removed rows are despawned, before children are reordered); newly built rows are
-    /// not refreshed because `build_item` already received the current resource.
-    /// The row entity never changes, so focus, scroll, and animations survive the refresh.
+    /// Without it (the default, and the pre-WP-12 behaviour) a surviving row is
+    /// only ever reordered, so its content goes stale when the data behind its
+    /// key changes — the Bevy gap versus Flutter, where a reused element
+    /// receives new widget data and rebuilds (`widgets/framework.dart` ›
+    /// `didUpdateWidget` + `build` on reuse).
+    ///
+    /// With it, [`sync_keyed_list_system`] calls the callback once per surviving
+    /// key (after removed rows are despawned, before children are reordered);
+    /// newly built rows are not refreshed because `build_item` already received
+    /// the current resource. The row entity never changes, so focus, scroll, and
+    /// animations survive the refresh.
     #[must_use]
     pub fn with_update_item(
         mut self,
@@ -808,13 +827,15 @@ pub fn sync_reactive_builders_system<R: Resource>(
 
 /// Reconciles every [`KeyedList`] on the first pass and whenever its resource changed.
 ///
-/// Keys are deduplicated while preserving first-seen order. Rows of removed keys are despawned,
-/// rows of new keys are built exactly once, and surviving rows are refreshed in place through
-/// the optional `update_item` callback (see [`KeyedList::with_update_item`]) and merely
-/// reordered. Before the changed gate, rows that were despawned externally are detected on
-/// every frame (whenever the list holds any row) and rebuilt instead of being reused, so a
-/// stray `despawn` cannot leave dangling child references in the container even on frames
-/// where the resource itself did not change.
+/// Keys are deduplicated while preserving first-seen order. Rows of removed keys
+/// are despawned, rows of new keys are built exactly once, and surviving rows are
+/// refreshed in place through the optional `update_item` callback (see
+/// [`KeyedList::with_update_item`]) and merely reordered.
+///
+/// Before the changed gate, rows that were despawned externally are detected on
+/// every frame (whenever the list holds any row) and rebuilt instead of being
+/// reused, so a stray `despawn` cannot leave dangling child references in the
+/// container even on frames where the resource itself did not change.
 pub fn sync_keyed_list_system<K, R>(
     res: Option<Res<R>>,
     mut commands: Commands,
@@ -923,8 +944,9 @@ pub fn sync_keyed_list_system<K, R>(
 /// [`AppReactiveUiExt::register_keyed_list`].
 ///
 /// Order the set `.after(...)` any system that despawns and respawns whole
-/// subtrees in the same frame (e.g. a preview rebuild on theme change):
-/// effect closures queue deferred [`Commands`] against their entities, and
+/// subtrees in the same frame (e.g. a preview rebuild on theme change).
+///
+/// Effect closures queue deferred [`Commands`] against their entities, and
 /// with the sync point an `.after(...)` ordering inserts, the sync systems
 /// only ever observe the freshly spawned entities — never entities that a
 /// same-frame rebuild has already despawned.

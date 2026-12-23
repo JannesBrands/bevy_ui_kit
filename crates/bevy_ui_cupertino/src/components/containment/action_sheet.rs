@@ -1,3 +1,13 @@
+//! Action-sheet presentation: constants, builder, spawn, and systems.
+//!
+//! This module models Flutter's `CupertinoActionSheet` with a
+//! separated Cancel card. It owns the sheet's geometry helpers,
+//! entry/exit state, and the systems that step the slide animation
+//! and sync safe-area geometry.
+//!
+//! Fixed-duration inset-animation timing lives in the
+//! `action_sheet_timing` submodule.
+
 use super::modal_slide::{
     ModalActionDividerColors, ModalActionMarker, ModalSlideContainer, observe_modal_slide_container,
 };
@@ -62,11 +72,13 @@ pub const ACTION_SHEET_DIVIDER_THICKNESS_DP: f32 = 0.3;
 ///
 /// Flutter's `_kActionSheetActionsSectionMinHeight` (84 dp) plus the
 /// divider thickness is the priority column's bottom minimum
-/// (`cupertino/dialog.dart:1950`). The priority column only
-/// guarantees `min(bottomMinHeight, bottomIntrinsic)` under height
-/// pressure (`cupertino/dialog.dart:2702-2710`), so the effective
-/// floor is [`action_sheet_actions_min_height_dp`], derived onto the
-/// actions scroller by the step system once layout is known.
+/// (`cupertino/dialog.dart:1950`).
+///
+/// The priority column only guarantees
+/// `min(bottomMinHeight, bottomIntrinsic)` under height pressure
+/// (`cupertino/dialog.dart:2702-2710`), so the effective floor is
+/// [`action_sheet_actions_min_height_dp`], derived onto the actions
+/// scroller by the step system once layout is known.
 pub const ACTION_SHEET_ACTIONS_SECTION_MIN_HEIGHT_DP: f32 = 84.0;
 
 /// Effective actions-section floor for an intrinsic actions height.
@@ -101,6 +113,7 @@ pub const ACTION_SHEET_DIALOG_EDGE_PADDING_DP: f32 = 20.0;
 /// at the top view padding scaled by Flutter's clamped ratio
 /// curve (1.0 at ≤47 dp, `54/59` at ≥59 dp, linearly between),
 /// rounded and floored at [`ACTION_SHEET_DIALOG_EDGE_PADDING_DP`].
+///
 /// Non-finite or negative view paddings read as 0.
 #[must_use]
 pub fn action_sheet_top_padding_dp(landscape: bool, view_padding_top_dp: f32) -> f32 {
@@ -391,9 +404,10 @@ pub struct CupertinoActionSheetState {
     pub animation_curve: EasingCurve,
     /// Foundation `ScrollView` root wrapping the title/message
     /// content section (Flutter's `messageScrollController` target),
-    /// or `None` when the sheet has no title/message. Hosts wrap it
-    /// in a `bevy_ui_foundation::ScrollHandle` to drive the content
-    /// scroll (CUP-07) — see the builder docs.
+    /// or `None` when the sheet has no title/message.
+    ///
+    /// Hosts wrap it in a `bevy_ui_foundation::ScrollHandle` to drive
+    /// the content scroll (CUP-07) — see the builder docs.
     pub content_scrollview: Option<Entity>,
     /// Foundation `ScrollView` root wrapping the actions column
     /// (Flutter's `actionScrollController` target), or `None` when
@@ -473,11 +487,13 @@ impl ModalDismiss for CupertinoActionSheetState {
 /// Contract: `RequestClose` (barrier tap / Escape) only *starts* the
 /// slide-down — during the exit the barrier is non-pickable and the
 /// modal tab group is dropped, and this event fires from the step
-/// system exactly when the spring settles. The event is never
-/// swallowed on the way in (`RequestClose` still propagates), and
-/// the sheet is not auto-despawned: a host that despawns on
-/// `RequestClose` skips the exit and this event; a host that
-/// despawns here keeps the exit animation.
+/// system exactly when the spring settles.
+///
+/// The event is never swallowed on the way in (`RequestClose` still
+/// propagates), and the sheet is not auto-despawned.
+///
+/// A host that despawns on `RequestClose` skips the exit and this
+/// event; a host that despawns here keeps the exit animation.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CupertinoActionSheetDismissed {
     /// The action-sheet root entity.
@@ -532,6 +548,7 @@ impl ModalActionMarker for CupertinoActionSheetActionButton {
 /// with the action-sheet geometry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CupertinoActionSheetAction {
+    /// Shared modal-action spec this wrapper delegates to.
     inner: CupertinoModalAction,
 }
 
@@ -674,33 +691,47 @@ impl CupertinoActionSheetAction {
 /// An `iOS`-style bottom action sheet with a separated Cancel card.
 ///
 /// Animation timing (CUP-07): by default the entry/exit follows the
-/// standard spring carried by [`CupertinoActionSheetState`]. Setting
-/// [`Self::animation_duration`] (both legs) or [`Self::enter_duration`]
-/// / [`Self::exit_duration`] switches that leg to a fixed-duration
-/// eased interpolation along [`Self::animation_curve`] (the Bevy
-/// analogue of Flutter's dialog `insetAnimationDuration` /
-/// `insetAnimationCurve`, `cupertino/dialog.dart:237-238,290-295`).
+/// standard spring carried by [`CupertinoActionSheetState`].
+///
+/// Setting [`Self::animation_duration`] (both legs) or
+/// [`Self::enter_duration`] / [`Self::exit_duration`] switches that
+/// leg to a fixed-duration eased interpolation along
+/// [`Self::animation_curve`] (the Bevy analogue of Flutter's dialog
+/// `insetAnimationDuration` / `insetAnimationCurve`,
+/// `cupertino/dialog.dart:237-238,290-295`).
 ///
 /// Scroll hooks (CUP-07): Flutter's `messageScrollController` /
-/// `actionScrollController` have no controller object in Bevy — the
-/// spawned content/actions `ScrollView` roots are recorded on the
-/// state ([`CupertinoActionSheetState::content_scrollview`] /
+/// `actionScrollController` have no controller object in Bevy.
+///
+/// The spawned content/actions `ScrollView` roots are recorded on
+/// the state ([`CupertinoActionSheetState::content_scrollview`] /
 /// [`CupertinoActionSheetState::actions_scrollview`], the entities
 /// carrying [`CupertinoActionSheetContentScrollView`] /
-/// [`CupertinoActionSheetActionsScrollView`]) and hosts drive them by
-/// wrapping the entity in a `bevy_ui_foundation::ScrollHandle`.
+/// [`CupertinoActionSheetActionsScrollView`]) and hosts drive them
+/// by wrapping the entity in a `bevy_ui_foundation::ScrollHandle`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CupertinoActionSheet {
+    /// Optional title text shown above the message.
     title: Option<String>,
+    /// Optional explanatory message shown below the title.
     message: Option<String>,
+    /// Main-card actions, in spawn order.
     actions: Vec<CupertinoActionSheetAction>,
+    /// Optional separated Cancel action.
     cancel: Option<CupertinoActionSheetAction>,
+    /// Optional barrier colour overriding the theme-resolved default.
     barrier_color: Option<Color>,
+    /// Whether a barrier tap or Escape may dismiss the sheet.
     barrier_dismissible: bool,
+    /// Whether to render inline without a modal barrier or entry slide.
     inline_preview: bool,
+    /// Whether safe-area insets constrain the sheet geometry.
     apply_safe_area: bool,
+    /// Optional fixed-duration entry animation (CUP-07).
     enter_duration: Option<Duration>,
+    /// Optional fixed-duration exit animation (CUP-07).
     exit_duration: Option<Duration>,
+    /// Easing curve for the fixed-duration legs.
     animation_curve: EasingCurve,
 }
 
@@ -792,10 +823,11 @@ impl CupertinoActionSheet {
     ///
     /// Flutter's `CupertinoActionSheet` as a plain widget paints no barrier
     /// (`cupertino/dialog.dart`); the barrier belongs to
-    /// `CupertinoModalPopupRoute` (`cupertino/route.dart`). Use this for
-    /// inline previews and showcase embeddings. An explicit
-    /// [`Self::barrier_color`] still wins over the inline transparent
-    /// barrier.
+    /// `CupertinoModalPopupRoute` (`cupertino/route.dart`).
+    ///
+    /// Use this for inline previews and showcase embeddings. An
+    /// explicit [`Self::barrier_color`] still wins over the inline
+    /// transparent barrier.
     #[must_use]
     pub const fn inline_preview(mut self, inline_preview: bool) -> Self {
         self.inline_preview = inline_preview;
@@ -809,22 +841,28 @@ impl CupertinoActionSheet {
         self.inline_preview
     }
 
-    /// Keeps the sheet clear of the safe-area insets, mirroring
-    /// Flutter's `SafeArea` around the action sheet
-    /// (`cupertino/dialog.dart:1336-1337`): the top stop is
-    /// `_topPadding` ([`action_sheet_top_padding_dp`]: 8 dp in
-    /// landscape, the ratio-curved view padding floored at 20 dp
-    /// in portrait — CUP-02), the sheet width caps at the short
-    /// screen side in landscape ([`action_sheet_short_side_width_dp`]),
-    /// and the bottom inset pads the sheet layout with an 8 dp
-    /// minimum (`_kActionSheetEdgePadding`, `dialog.dart:102`).
+    /// Keeps the sheet clear of the safe-area insets.
+    ///
+    /// This mirrors Flutter's `SafeArea` around the action sheet
+    /// (`cupertino/dialog.dart:1336-1337`):
+    ///
+    /// - The top stop is `_topPadding`
+    ///   ([`action_sheet_top_padding_dp`]: 8 dp in landscape, the
+    ///   ratio-curved view padding floored at 20 dp in portrait —
+    ///   CUP-02).
+    /// - The sheet width caps at the short screen side in landscape
+    ///   ([`action_sheet_short_side_width_dp`]).
+    /// - The bottom inset pads the sheet layout with an 8 dp minimum
+    ///   (`_kActionSheetEdgePadding`, `dialog.dart:102`).
+    ///
     /// Default `true`; set `false` when the host already pads for
-    /// the insets itself, so they are not applied twice. The
-    /// bottom inset is driven by the foundation
-    /// `sync_safe_area_system`; top stop and width are derived
-    /// per frame by `sync_cupertino_action_sheet_geometry_system`
-    /// from the foundation `MediaQueryData` (mirrored insets) and
-    /// the primary window, so rotations land live.
+    /// the insets itself, so they are not applied twice.
+    ///
+    /// The bottom inset is driven by the foundation
+    /// `sync_safe_area_system`; top stop and width are derived per
+    /// frame by `sync_cupertino_action_sheet_geometry_system` from
+    /// the foundation `MediaQueryData` (mirrored insets) and the
+    /// primary window, so rotations land live.
     #[must_use]
     pub const fn apply_safe_area(mut self, apply: bool) -> Self {
         self.apply_safe_area = apply;
@@ -1272,17 +1310,19 @@ impl Default for CupertinoActionSheet {
 
 /// Derives each action sheet's top stop and landscape width live.
 ///
-/// CUP-02, following the `selection/menu/sync.rs` pattern:
-/// the root's top padding is Flutter's `_topPadding`
+/// CUP-02, following the `selection/menu/sync.rs` pattern: the
+/// root's top padding is Flutter's `_topPadding`
 /// ([`action_sheet_top_padding_dp`]) and the layout width caps at
 /// the short screen side ([`action_sheet_short_side_width_dp`],
-/// `max_width: 100%` against a narrower parent). Size resolves
-/// media-query first, then the primary window; the top inset
-/// resolves the media view padding first, then the legacy
-/// `SafeAreaInsets` resource the media sync mirrors. Unknown
-/// sizes (headless hosts) leave the spawn-time `Percent(100)`
-/// width untouched; writes land only on divergence. Sheets with
-/// `apply_safe_area == false` are skipped entirely.
+/// `max_width: 100%` against a narrower parent).
+///
+/// Size resolves media-query first, then the primary window; the
+/// top inset resolves the media view padding first, then the legacy
+/// `SafeAreaInsets` resource the media sync mirrors.
+///
+/// Unknown sizes (headless hosts) leave the spawn-time
+/// `Percent(100)` width untouched; writes land only on divergence.
+/// Sheets with `apply_safe_area == false` are skipped entirely.
 pub fn sync_cupertino_action_sheet_geometry_system(
     media: Option<Res<MediaQueryData>>,
     insets: Option<Res<SafeAreaInsets>>,

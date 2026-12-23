@@ -117,6 +117,7 @@ pub(super) fn spawn_slider(cx: &mut SampleContext<'_, '_, '_>) {
     observe_slider(cx, slider, status, "Slide thumb only");
 }
 
+/// Reports slider value changes, including range end and commit state, in the status pill.
 fn observe_slider(
     cx: &mut SampleContext<'_, '_, '_>,
     slider: Entity,

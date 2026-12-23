@@ -15,7 +15,9 @@
 //! to drop the module (including the `Locale` and civil
 //! `Date`/`Weekday` re-exports), this crate's direct ICU4X
 //! dependencies, and `jiff` when no calendar or date-picker UI is
-//! needed. Measured with `cargo tree`, that removes 11 of the 22
+//! needed.
+//!
+//! Measured with `cargo tree`, that removes 11 of the 22
 //! `icu_*` crates; the other 11 remain transitively via
 //! `bevy_text`/`parley` text shaping, so the ICU dependency tree is
 //! reduced, not eliminated.
@@ -46,24 +48,28 @@
 //! Reduced-motion detection is a host duty: Bevy 0.20 exposes no reliable
 //! OS `prefers-reduced-motion` source, so hosts populate
 //! [`UiMotionConfig::reduced_motion`] from their platform/theme settings
-//! ([`sync_reduced_motion`] bridges theme and config) and choose the
-//! [`ReducedMotionStyle`] (fast-running `Scale` by default, mirroring
-//! Flutter's `0.05` duration scale, or instant `Snap` as an opt-in)
-//! applied to timed transitions and controller flings. Animations with
-//! [`AnimationBehavior::Preserve`] ignore reduced motion entirely.
+//! ([`sync_reduced_motion`] bridges theme and config).
+//!
+//! Hosts also choose the [`ReducedMotionStyle`] applied to timed
+//! transitions and controller flings: fast-running `Scale` by default
+//! (mirroring Flutter's `0.05` duration scale), or instant `Snap` as an
+//! opt-in. Animations with [`AnimationBehavior::Preserve`] ignore
+//! reduced motion entirely.
 //!
 //! Per-view environment values live in the consolidated
-//! [`MediaQueryData`] resource/component (Flutter's `MediaQueryData`):
-//! the foundation sync mirrors window size/ratio, the WP-1 insets,
-//! and the gesture touch slop into it, and `reduce_motion`
-//! synchronises with [`UiMotionConfig::reduced_motion`] (the
-//! separate `disable_animations` engine flag stays host-fed);
-//! host-fed `display_features` drive the
-//! [`DisplayFeatureSubScreen`] foldable placement; design crates
-//! project onto it (Md3 brightness/size/insets) without owning a
-//! second viewport truth. [`View`] wrappers bind a subtree to one
-//! window entity with its own published media query and focus
-//! scope (WP-27-2/ADAPT-19, the `View.of` lookup family).
+//! [`MediaQueryData`] resource/component (Flutter's `MediaQueryData`).
+//! The foundation sync mirrors window size/ratio, the WP-1 insets, and
+//! the gesture touch slop into it, and `reduce_motion` synchronises with
+//! [`UiMotionConfig::reduced_motion`] (the separate `disable_animations`
+//! engine flag stays host-fed).
+//!
+//! Host-fed `display_features` drive the [`DisplayFeatureSubScreen`]
+//! foldable placement; design crates project onto it (Md3
+//! brightness/size/insets) without owning a second viewport truth.
+//!
+//! [`View`] wrappers bind a subtree to one window entity with its own
+//! published media query and focus scope (WP-27-2/ADAPT-19, the
+//! `View.of` lookup family).
 
 pub mod a11y;
 pub mod controlled_sync;
@@ -459,15 +465,18 @@ struct UiFoundationRegistered;
 /// Bevy's `PopoverPlugin`.
 ///
 /// Insert only via [`UiFoundationPlugin`]; presence selects fallback
-/// routing: [`position_overlay_portals_system`](crate::input::position_overlay_portals_system)
+/// routing.
+///
+/// [`position_overlay_portals_system`](crate::input::position_overlay_portals_system)
 /// reads its presence to decide whether Bevy's popover placement owns
 /// child-of-anchor portals or the foundation math fallback positions
 /// them. Hand-inserting this resource (for example alongside a direct
 /// `PopoverPlugin` registration) flips that routing decision without
 /// the rest of the plugin's registration having run, so construction
-/// is sealed behind the crate-private `new` below — the type itself
-/// stays public only because system signatures name it. Apps that
-/// skip [`UiFoundationPlugin`] (for example by calling
+/// is sealed behind the crate-private `new` below.
+///
+/// The type itself stays public only because system signatures name
+/// it. Apps that skip [`UiFoundationPlugin`] (for example by calling
 /// `register_interaction_primitives` directly) keep the foundation
 /// path.
 #[doc(hidden)]
@@ -489,32 +498,36 @@ impl BevyPopoverRegistered {
 /// Bevy plugin registering all core `bevy_ui_foundation` resources and update systems.
 ///
 /// Registration is idempotent: adding this plugin multiple times is safe.
-/// Bevy's `ButtonPlugin` (the activation observers for hosts' own
-/// native `Button` spawns; gesture surfaces carry their own activation
-/// observers since WP-22-2) and `PointerFocusPlugin` (click-to-focus
-/// for `TabIndex` surfaces, WP-27-1/F-23) are registered guarded in
-/// `build` and re-checked in `finish`, so hosts do not need to
-/// remember them for activation or pointer focus to work; the
-/// [`NativeCursorIconActive`] probe (same latch) mirrors Bevy's
+///
+/// Bevy's `ButtonPlugin` (the activation observers for hosts' own native
+/// `Button` spawns; gesture surfaces carry their own activation observers
+/// since WP-22-2) and `PointerFocusPlugin` (click-to-focus for `TabIndex`
+/// surfaces, WP-27-1/F-23) are registered guarded in `build` and
+/// re-checked in `finish`, so hosts do not need to remember them for
+/// activation or pointer focus to work.
+///
+/// The [`NativeCursorIconActive`] probe (same latch) mirrors Bevy's
 /// picking `CursorIconPlugin`, the canonical cursor owner the design
-/// bundles register guarded — while it is on, the foundation cursor
+/// bundles register guarded: while it is on, the foundation cursor
 /// writers stamp `EntityCursor` instead of writing the window. The
 /// standalone `register_interaction_primitives` path gets the same
 /// guarded registrations plus a finish-time probe refresh and a
-/// `Startup` probe upgrade, so no foundation registration path
-/// freezes a probe at seed time (WP-27-1/F-23). The
-/// [`NativeTabNavigationActive`] probe mirrors whether the host's stack
-/// registered Bevy's native tab engine (`TabNavigationPlugin` +
+/// `Startup` probe upgrade, so no foundation registration path freezes a
+/// probe at seed time (WP-27-1/F-23).
+///
+/// The [`NativeTabNavigationActive`] probe mirrors whether the host's
+/// stack registered Bevy's native tab engine (`TabNavigationPlugin` +
 /// `InputDispatchPlugin`, evaluated in both phases), and the interaction
 /// registrations spawn the non-modal root `TabGroup::new(0)` on the
-/// primary window at `Startup` (WP-22-1/F-01), so the foundation
-/// focus polling never double-steps a native tab engine nor stays dead
-/// in an app whose observer cannot fire — no engine, no primary
-/// window for it to attach to, or no `TabGroup` gathering a stop yet
-/// ([`TabGroupGatherable`], WP-6). The sibling
-/// [`NativeInputDispatchActive`] probe (same build/`finish` latch)
-/// mirrors `InputDispatchPlugin` alone: while it is on and a primary
-/// window exists, the foundation keyboard paths run as
+/// primary window at `Startup` (WP-22-1/F-01), so the foundation focus
+/// polling never double-steps a native tab engine nor stays dead in an
+/// app whose observer cannot fire: no engine, no primary window for it to
+/// attach to, or no `TabGroup` gathering a stop yet
+/// ([`TabGroupGatherable`], WP-6).
+///
+/// The sibling [`NativeInputDispatchActive`] probe (same build/`finish`
+/// latch) mirrors `InputDispatchPlugin` alone: while it is on and a
+/// primary window exists, the foundation keyboard paths run as
 /// `FocusedInput` observers during `PreUpdate` dispatch and their
 /// `Update` polling counterparts stand down as fallback (WP-22-5/F-03).
 #[derive(Debug, Default, Clone, Copy)]
@@ -525,9 +538,10 @@ pub struct UiFoundationPlugin;
 ///
 /// Both registrations are guarded: the material plugin only when it is
 /// not already added (`is_plugin_added`), the shader by
-/// `register_clip_corner_shader`'s own per-app idempotence. Called from
-/// both `build` (renderer already present) and `finish` (renderer added
-/// after this plugin), so either registration order ends up complete.
+/// `register_clip_corner_shader`'s own per-app idempotence. It is called
+/// from both `build` (renderer already present) and `finish` (renderer
+/// added after this plugin), so either registration order ends up
+/// complete.
 fn register_clip_corner_material_if_rendering(app: &mut App) {
     if !app.is_plugin_added::<bevy::render::RenderPlugin>() {
         return;
@@ -553,11 +567,12 @@ fn register_clip_corner_material_if_rendering(app: &mut App) {
 /// properties and merges them into roots/boundaries, the announce
 /// override re-asserts, and the passthrough sync finally materialises
 /// `Unknown` nodes on nodeless ancestors of semantic nodes so the
-/// presented tree keeps the ECS hierarchy (SEM-01) — chained in that
-/// order in `PostUpdate` after `UiSystems::PostLayout` (so the chain
-/// re-asserts custom roles against `button_changed` in the same
-/// frame) and before Bevy's tree publication
-/// (`AccessibilitySystems::Update`).
+/// presented tree keeps the ECS hierarchy (SEM-01).
+///
+/// They are chained in that order in `PostUpdate` after
+/// `UiSystems::PostLayout` (so the chain re-asserts custom roles against
+/// `button_changed` in the same frame) and before Bevy's tree
+/// publication (`AccessibilitySystems::Update`).
 fn register_semantics_sync_systems(app: &mut App) {
     app.add_systems(
         PostUpdate,
@@ -601,16 +616,18 @@ fn register_semantics_sync_systems(app: &mut App) {
 }
 
 /// Registers the media-query pieces kept out of the big chained
-/// tuple (chain tuple arity limit, like the WP-8 grids): the
-/// [`MediaQueryData`] resource, the window-component sync ordered
-/// between the resource sync ([`sync_media_query_system`], in the
-/// chain) and the safe-area consumption walk, the view-wrapper
-/// sync (WP-27-2) chained directly after the window components,
-/// and the display-feature resolve/apply pair (WP-9) after the
-/// view sync — so a `DisplayFeatureSubScreen` inside a [`View`]
-/// and a wrapper's reduced-inset child media query (full source
-/// size and absolute feature bounds, ADAPT-05) always derive from
-/// this frame's published values.
+/// tuple (chain tuple arity limit, like the WP-8 grids).
+///
+/// It registers the [`MediaQueryData`] resource, the window-component
+/// sync ordered between the resource sync ([`sync_media_query_system`],
+/// in the chain) and the safe-area consumption walk, the view-wrapper
+/// sync (WP-27-2) chained directly after the window components, and the
+/// display-feature resolve/apply pair (WP-9) after the view sync.
+///
+/// That order means a `DisplayFeatureSubScreen` inside a [`View`] and a
+/// wrapper's reduced-inset child media query (full source size and
+/// absolute feature bounds, ADAPT-05) always derive from this frame's
+/// published values.
 fn register_media_query_systems(app: &mut App) {
     app.init_resource::<MediaQueryData>()
         .add_systems(
@@ -661,32 +678,41 @@ fn register_fill_image_sizing(app: &mut App) {
 /// measurements, so a resize is measured fresh in the frame it happens
 /// and the [`Node`](bevy::ui::Node) writes they emit land in the next
 /// layout pass (Taffy has no solver hook, so that one-pass lag for the
-/// *writes* remains). They used to run in `Update` against the previous
-/// frame's measurements, where a pre-layout spec apply (the Md3
-/// backend runs before `UiSystems::Layout`) could overwrite a
-/// runtime-owned fill field between the measurement and the next
-/// layout; the field-ownership table in [`crate::layout`] now assigns
-/// each `Node` field one owner, and the two phases can no longer
-/// fight within one layout pass. Scroll syncs deliberately stay in
-/// `Update`: `ScrollPosition` must be written *before* layout.
+/// *writes* remains).
 ///
-/// The chained order preserves the former `Update` order (overflow
-/// flip, builder rebuilds, flex, stack, container-fill release, then
-/// sizing, the escape-box pass (WP-21-2, after sizing so a tight
-/// parent's pixel stamps price the incoming interval in the same
-/// frame), fitted boxes — after sizing so a tight `SizedBox` parent's
-/// pixel stamps price the fit in the same frame (WP-14), intrinsic
-/// boxes and baseline margin stamps after them (WP-27-1), the
-/// delegate-driven `Flow`/`CustomMultiChildLayout` passes beside
-/// the chain after the baseline pass (WP-27-2; the chain tuple is
-/// full) — and grid tracks). [`motion::step_fractionally_sized_system`]
-/// is the one motion step that runs here, immediately before
-/// [`sync_sizing_boxes_system`]: it writes the animated factor as a
-/// percentage on the inner fractional node, and the sizing pass
-/// supersedes that percentage with a pixel extent on definite axes.
-/// Kept in `Update` it would rewrite the percentage over the sizing
-/// pass's pixel value before every layout, so a definite-parent
-/// animated fractional box would never lay out at its pixel size.
+/// They used to run in `Update` against the previous frame's
+/// measurements, where a pre-layout spec apply (the Md3 backend runs
+/// before `UiSystems::Layout`) could overwrite a runtime-owned fill field
+/// between the measurement and the next layout; the field-ownership
+/// table in [`crate::layout`] now assigns each `Node` field one owner,
+/// and the two phases can no longer fight within one layout pass.
+///
+/// Scroll syncs deliberately stay in `Update`: `ScrollPosition` must be
+/// written *before* layout.
+///
+/// The chained order preserves the former `Update` order: overflow flip,
+/// builder rebuilds, flex, stack, container-fill release, then sizing,
+/// the escape-box pass, fitted boxes, intrinsic boxes and baseline
+/// margin stamps, the delegate-driven `Flow`/`CustomMultiChildLayout`
+/// passes, and grid tracks. Each pass keeps its reason for sitting where
+/// it does:
+///
+/// - the escape-box pass (WP-21-2) runs after sizing so a tight parent's
+///   pixel stamps price the incoming interval in the same frame;
+/// - fitted boxes run after sizing so a tight `SizedBox` parent's pixel
+///   stamps price the fit in the same frame (WP-14);
+/// - intrinsic boxes and baseline margin stamps follow them (WP-27-1);
+/// - `Flow`/`CustomMultiChildLayout` sit beside the chain after the
+///   baseline pass (WP-27-2; the chain tuple is full).
+///
+/// [`motion::step_fractionally_sized_system`] is the one motion step
+/// that runs here, immediately before [`sync_sizing_boxes_system`]: it
+/// writes the animated factor as a percentage on the inner fractional
+/// node, and the sizing pass supersedes that percentage with a pixel
+/// extent on definite axes. Kept in `Update` it would rewrite the
+/// percentage over the sizing pass's pixel value before every layout, so
+/// a definite-parent animated fractional box would never lay out at its
+/// pixel size.
 fn register_runtime_sizing_systems(app: &mut App) {
     app.add_systems(
         PostUpdate,
@@ -762,15 +788,18 @@ fn register_runtime_sizing_systems(app: &mut App) {
 /// before the UI text measurement pass (see `register_ui_text_systems`).
 const fn order_editable_text_measure_system() {}
 
-/// Registers the `PostUpdate` text systems: the default-style sync
-/// and the live scaler sync in `UiSystems::Prepare` (before Bevy's
-/// content/measurement phase shapes text, so an ancestor-default or
-/// scaler change lands in the same frame's layout without a respawn;
-/// the style sync runs first because it writes the pre-scaler base
-/// size the scaler sync then scales) and the `UiTextLimits`
-/// enforcement in `UiSystems::PostLayout` (after Bevy has shaped text
-/// at its laid-out bounds; without `UiPlugin` the set/labels simply
-/// exist unordered and the limits system no-ops on unshaped blocks).
+/// Registers the `PostUpdate` text systems.
+///
+/// The default-style sync and the live scaler sync run in
+/// `UiSystems::Prepare`, before Bevy's content/measurement phase shapes
+/// text, so an ancestor-default or scaler change lands in the same
+/// frame's layout without a respawn. The style sync runs first because
+/// it writes the pre-scaler base size the scaler sync then scales.
+///
+/// `UiTextLimits` enforcement runs in `UiSystems::PostLayout`, after
+/// Bevy has shaped text at its laid-out bounds; without `UiPlugin` the
+/// set/labels simply exist unordered and the limits system no-ops on
+/// unshaped blocks.
 fn register_ui_text_systems(app: &mut App) {
     app.init_resource::<UiEllipsisAdvanceCache>();
     app.add_systems(
@@ -1134,15 +1163,18 @@ impl Plugin for UiFoundationPlugin {
 }
 
 /// Re-evaluates every native-engine probe against the app's current
-/// plugin set: tab navigation (WP-6/A-10, both halves of the engine),
-/// input dispatch (WP-22-5/F-03), directional navigation
-/// (WP-22-9/F-08), the cursor-icon plugin (WP-27-1/F-27 — the
-/// canonical cursor owner the design bundles register guarded), and
-/// native text input (WP-5/T17 — while Bevy's `TextInputPlugin`
-/// pipeline is live the headless IME drain stands down so no commit
-/// applies twice). Called from `build` (hosts that added the native
-/// plugins first) and again from `finish` (hosts and design bundles
-/// that add them afterwards), so registration order does not matter.
+/// plugin set.
+///
+/// The probes cover tab navigation (WP-6/A-10, both halves of the
+/// engine), input dispatch (WP-22-5/F-03), directional navigation
+/// (WP-22-9/F-08), the cursor-icon plugin (WP-27-1/F-27 — the canonical
+/// cursor owner the design bundles register guarded), and native text
+/// input (WP-5/T17 — while Bevy's `TextInputPlugin` pipeline is live the
+/// headless IME drain stands down so no commit applies twice).
+///
+/// It is called from `build` (hosts that added the native plugins
+/// first) and again from `finish` (hosts and design bundles that add
+/// them afterwards), so registration order does not matter.
 fn refresh_native_probes(app: &mut App) {
     input::refresh_native_tab_navigation_active(app);
     input::refresh_native_input_dispatch_active(app);

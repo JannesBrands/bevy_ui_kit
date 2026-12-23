@@ -35,15 +35,19 @@ pub(super) fn prefix_offset_px(snapshot: &CaretSnapshot, font_size: f32, scale: 
 }
 
 /// Caret/selection/total grapheme indices in *display-text*
-/// coordinates (md-inputs WP-7): `(cursor, total, selection)` over
-/// the text [`Md3TextFieldState::display_text`] splices together —
+/// coordinates (md-inputs WP-7): `(cursor, total, selection)`.
+///
+/// The indices address the text
+/// [`Md3TextFieldState::display_text`] splices together —
 /// the value with any IME preedit inserted at the selection span
 /// (mirroring that splice exactly, including its append-at-end
 /// fallback for a start past the end or off a char boundary).
+///
 /// Masking preserves grapheme counts one-for-one, so obscured
 /// fields address the masked display text with the same indices.
 /// While composing, the caret rests after the preedit segment and
 /// the selection range is the composing segment itself.
+///
 /// `preedit_at_selection` mirrors the two `display_text` splices:
 /// text fields insert at the selection span, search queries append
 /// at the end (`search_state.rs` `display_text`).
@@ -296,7 +300,9 @@ fn fold_selection_rects(remaining: &[TextLayoutSelectionRect]) -> TextLayoutSele
 }
 
 /// Rectangle for one selection-pool block: `(show, left, width,
-/// top, height)` in logical pixels. With layout metrics (LTR) each
+/// top, height)` in logical pixels.
+///
+/// With layout metrics (LTR) each
 /// block paints its line's rect (overflow folds into the last
 /// block); under RTL or without metrics only block 0 paints the
 /// legacy proportional span, with the metrics top/height when

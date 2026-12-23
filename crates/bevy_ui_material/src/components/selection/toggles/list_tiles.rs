@@ -160,11 +160,13 @@ pub(super) fn spawn_selection_list_tile_row(
 /// Spawns the leading/trailing slot that holds an embedded selection control.
 ///
 /// Flutter's `ListTile` reserves `max(minLeadingWidth, leading.size.width)`
-/// (`list_tile.dart:1597-1599`): a checkbox or radio tile uses
-/// `MaterialTapTargetSize.shrinkWrap` and therefore reserves the 40 dp minimum,
-/// while `SwitchListTile` keeps the 60 x 48 dp switch box
-/// (`switch_list_tile.dart:608-612`). Reserving the same slot here keeps the
-/// title at Flutter's x position and centres the control inside the slot.
+/// (`list_tile.dart:1597-1599`). A checkbox or radio tile uses
+/// `MaterialTapTargetSize.shrinkWrap` and therefore reserves the 40 dp
+/// minimum, while `SwitchListTile` keeps the 60 x 48 dp switch box
+/// (`switch_list_tile.dart:608-612`).
+///
+/// Reserving the same slot here keeps the title at Flutter's x position and
+/// centres the control inside the slot.
 pub(super) fn spawn_list_tile_control_slot(
     commands: &mut Commands,
     row: Entity,
@@ -330,11 +332,12 @@ fn resolve_list_tile_secondary(
 
 /// Spawns the `secondary` slot opposite the control.
 ///
-/// `leading_side` names the slot's side in reading order: a leading
-/// secondary reserves the 24 dp `minLeadingWidth` floor
-/// (`list_tile.dart:1820,1597-1599`); a trailing one reserves the 32 dp
-/// trailing floor minus the row gap (`list_tile.dart:1601-1603`). Text
-/// paints in `labelSmall` and icons as 24 dp glyphs, both in
+/// `leading_side` names the slot's side in reading order. A leading secondary
+/// reserves the 24 dp `minLeadingWidth` floor (`list_tile.dart:1820,1597-1599`);
+/// a trailing one reserves the 32 dp trailing floor minus the row gap
+/// (`list_tile.dart:1601-1603`).
+///
+/// Text paints in `labelSmall` and icons as 24 dp glyphs, both in
 /// `onSurfaceVariant` (the M3 slot defaults, `list_tile.dart:1840,1846`),
 /// dimmed to the disabled content colour on disabled tiles.
 fn spawn_list_tile_secondary(

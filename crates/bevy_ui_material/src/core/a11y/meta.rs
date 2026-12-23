@@ -69,10 +69,11 @@ pub enum Md3A11yRole {
     Image,
     /// Determinate progress bar (Flutter `SemanticsRole.progressBar`).
     ProgressBar,
-    /// Indeterminate loading spinner (Flutter
-    /// `SemanticsRole.loadingSpinner`, `progress_indicator.dart:146-161`):
-    /// a progress indicator without a known value, so it carries a label
-    /// but no numeric range. AccessKit has no dedicated spinner role, so
+    /// Indeterminate loading spinner.
+    ///
+    /// Flutter reference: `SemanticsRole.loadingSpinner`
+    /// (`progress_indicator.dart:146-161`). It is a progress indicator without a known value, so
+    /// it carries a label but no numeric range. `AccessKit` has no dedicated spinner role, so
     /// this maps onto [`Role::ProgressIndicator`] without value bounds.
     LoadingSpinner,
     /// Tooltip describing another control.
@@ -202,15 +203,14 @@ pub struct Md3A11yProjected;
 
 /// Accessibility metadata attached to an MD3 widget entity.
 ///
-/// Preset facade (WP-5/A-07): MD3 widgets spawn this component as
-/// their declarative a11y data (the parity driver reads it), and the
-/// projection system converts it onto foundation
-/// [`SemanticsProperties`], whose sync is the single
-/// `AccessibilityNode` writer. New code should spawn
-/// `SemanticsProperties` directly; this facade and its role/toggle/
-/// live enums remain for one deprecation cycle and convert via the
-/// `From` impls and [`Md3A11yMeta::to_semantics_properties`]. All
-/// labels are optional; widgets fall back to their visible text.
+/// Preset facade (WP-5/A-07): MD3 widgets spawn this component as their declarative a11y data
+/// (the parity driver reads it), and the projection system converts it onto foundation
+/// [`SemanticsProperties`], whose sync is the single `AccessibilityNode` writer.
+///
+/// New code should spawn `SemanticsProperties` directly. This facade and its role/toggle/live
+/// enums remain for one deprecation cycle and convert via the `From` impls and
+/// [`Md3A11yMeta::to_semantics_properties`]. All labels are optional; widgets fall back to their
+/// visible text.
 #[derive(Component, Debug, Default, Clone, PartialEq)]
 #[allow(
     clippy::struct_excessive_bools,
@@ -225,16 +225,16 @@ pub struct Md3A11yMeta {
     pub description: Option<String>,
     /// Whether the widget is disabled for accessibility purposes.
     pub disabled: bool,
-    /// Whether a text field is read-only for accessibility purposes
-    /// (found-text-input WP-9/T28): published as read-only, which
-    /// withholds the `SetValue`/`ReplaceSelectedText` actions from
+    /// Whether a text field is read-only for accessibility purposes (found-text-input WP-9/T28).
+    ///
+    /// Published as read-only, which withholds the `SetValue`/`ReplaceSelectedText` actions from
     /// the node (Flutter `isReadOnly`, `rendering/editable.dart:1375,1384-1386`).
     pub read_only: bool,
-    /// Per-grapheme byte lengths of the published text value
-    /// (found-text-input WP-9/T28; AccessKit `character_lengths`):
-    /// the text-input syncs fill this from the *display* text
-    /// (masked for obscured fields), and the projection copies it
-    /// onto the node properties so assistive-technology selection
+    /// Per-grapheme byte lengths of the published text value (found-text-input WP-9/T28;
+    /// `AccessKit` `character_lengths`).
+    ///
+    /// The text-input syncs fill this from the *display* text (masked for obscured fields), and
+    /// the projection copies it onto the node properties so assistive-technology selection
     /// positions index the same grapheme clusters the handlers set.
     pub character_lengths: Vec<usize>,
     /// Text selection as `(anchor, focus)` grapheme indices into
@@ -266,23 +266,20 @@ pub struct Md3A11yMeta {
     pub numeric_max: Option<f64>,
     /// Textual value of a control, such as the formatted value of a picker.
     pub value_text: Option<String>,
-    /// Formatted value after one increment action
-    /// (Flutter `SemanticsConfiguration.increasedValue`, e.g. the
-    /// slider's next percent/step text).
+    /// Formatted value after one increment action (Flutter
+    /// `SemanticsConfiguration.increasedValue`, e.g. the slider's next percent/step text).
     ///
-    /// Data-only (INT-01/INT-04): AccessKit 0.24 has no
-    /// before/after-increment carrier, so this value is **not
-    /// published to AccessKit nodes** — it is copied verbatim onto
-    /// the foundation `SemanticsProperties` as portable data for
-    /// custom a11y adapters/tests until AccessKit upgrades.
+    /// Data-only (INT-01/INT-04): `AccessKit` 0.24 has no before/after-increment carrier, so
+    /// this value is **not published to `AccessKit` nodes**. It is copied verbatim onto the
+    /// foundation `SemanticsProperties` as portable data for custom a11y adapters/tests until
+    /// `AccessKit` upgrades.
     pub increased_value: Option<String>,
     /// Formatted value after one decrement action
     /// (Flutter `SemanticsConfiguration.decreasedValue`).
     ///
-    /// Data-only, exactly like [`Self::increased_value`]: no
-    /// AccessKit 0.24 carrier exists, so this is not published to
-    /// AccessKit nodes and remains portable data for custom a11y
-    /// adapters/tests until AccessKit upgrades.
+    /// Data-only, exactly like [`Self::increased_value`]: no `AccessKit` 0.24 carrier exists, so
+    /// this is not published to `AccessKit` nodes and remains portable data for custom a11y
+    /// adapters/tests until `AccessKit` upgrades.
     pub decreased_value: Option<String>,
     /// Current text length in graphemes (WP-4/T12, `max/currentValueLength`).
     pub current_length: Option<usize>,
@@ -485,37 +482,38 @@ impl Md3A11yMeta {
         self
     }
 
-    /// Preset adapter onto the foundation semantics surface (WP-15,
-    /// SEM-01): builds the [`SemanticsProperties`] this metadata (plus
-    /// the optional interaction state) represents, so node building
-    /// has exactly one implementation — the foundation's.
+    /// Preset adapter onto the foundation semantics surface (WP-15, SEM-01).
     ///
-    /// Parity with the former MD3 hand-built node: disabled is
-    /// `meta.disabled || interaction.disabled`, selected is explicit
-    /// for mutually-exclusive members and only-true otherwise — but
-    /// only on roles that carry a genuine selected flag (md-inputs
-    /// WP-3/T13): checkboxes and switches publish `toggled`/`checked`
-    /// only (`checkbox.dart:615-618`, `switch.dart:1075-1076`), so a
-    /// stray `interaction.selected` (the visual checked mirror) or a
-    /// host-set mutually-exclusive flag never leaks a `selected`
-    /// property onto their nodes. `interaction.error` publishes
-    /// `Invalid::True`, and ranged
-    /// values copy verbatim (the foundation normalises bounds/clamps
-    /// at node-build time). The text-counter fields
-    /// (`current_length`, `max_length`, `error_hint`, `counter_text`)
-    /// have no AccessKit carrier; since WP-5 they ride along as
-    /// data-only foundation fields (no node output, exactly as the
-    /// old builder ignored them), so parity-driver data survives the
-    /// conversion — `increased_value`/`decreased_value` ride along
-    /// the same way (INT-01/INT-04: AccessKit 0.24 has no
-    /// before/after-increment carrier, so they are portable data
-    /// for custom a11y adapters/tests, never node output).
-    /// `placeholder_text` does publish (AccessKit's
-    /// `placeholder` property, WP-5/A-07). Foundation-only differences
-    /// versus the old MD3 node are the intended SEM-03 corrections:
-    /// every node advertises `ScrollIntoView`, sliders/spin buttons
-    /// advertise the ranged actions, text inputs advertise the
-    /// text-edit actions, and expand/collapse are exclusive.
+    /// Builds the [`SemanticsProperties`] this metadata (plus the optional interaction state)
+    /// represents, so node building has exactly one implementation: the foundation's.
+    ///
+    /// Parity with the former MD3 hand-built node:
+    ///
+    /// * `disabled` is `meta.disabled || interaction.disabled`.
+    /// * `selected` is explicit for mutually-exclusive members and only-true otherwise, but only
+    ///   on roles that carry a genuine selected flag (md-inputs WP-3/T13).
+    /// * Checkboxes and switches publish `toggled`/`checked` only (`checkbox.dart:615-618`,
+    ///   `switch.dart:1075-1076`). A stray `interaction.selected` (the visual checked mirror) or
+    ///   a host-set mutually-exclusive flag therefore never leaks a `selected` property onto
+    ///   their nodes.
+    /// * `interaction.error` publishes `Invalid::True`.
+    /// * Ranged values copy verbatim; the foundation normalises bounds/clamps at node-build
+    ///   time.
+    ///
+    /// The text-counter fields (`current_length`, `max_length`, `error_hint`, `counter_text`)
+    /// have no `AccessKit` carrier. Since WP-5 they ride along as data-only foundation fields
+    /// (no node output, exactly as the old builder ignored them), so parity-driver data
+    /// survives the conversion.
+    ///
+    /// `increased_value`/`decreased_value` ride along the same way (INT-01/INT-04: `AccessKit`
+    /// 0.24 has no before/after-increment carrier, so they are portable data for custom a11y
+    /// adapters/tests, never node output). `placeholder_text` does publish (`AccessKit`'s
+    /// `placeholder` property, WP-5/A-07).
+    ///
+    /// Foundation-only differences versus the old MD3 node are the intended SEM-03
+    /// corrections: every node advertises `ScrollIntoView`, sliders/spin buttons advertise the
+    /// ranged actions, text inputs advertise the text-edit actions, and expand/collapse are
+    /// exclusive.
     #[must_use]
     pub fn to_semantics_properties(
         &self,
@@ -669,18 +667,20 @@ pub(super) const fn raise_fixed_length_to(mode: &mut Md3SizeMode, target_dp: f32
 
 /// Enforces the density-adjusted minimum touch target on a layout specification.
 ///
-/// With [`Md3MaterialTapTargetSize::Padded`], both minimum bounds are raised
-/// to the density's per-axis padded tap targets ([`Md3VisualDensity::tap_target_width_dp`]
-/// / [`Md3VisualDensity::tap_target_height_dp`]: 48 dp standard, 44 dp
-/// comfortable, 40 dp compact — Flutter `kMinInteractiveDimension`
-/// (`constants.dart:27`) adjusted by `VisualDensity.baseSizeAdjustment`,
-/// `theme_data.dart:3307-3314`), and explicit [`Md3SizeMode::Fixed`]
-/// requests below the minimum are promoted per axis. With
-/// [`Md3MaterialTapTargetSize::ShrinkWrap`] no minimum is enforced and the
-/// specification is returned unchanged (Flutter `shrinkWrap`,
-/// `theme_data.dart:407-409`). Percentage and intrinsic requests are left
-/// to the layout engine because their resolved size is not known before
-/// layout. The function is idempotent and returns `true` when it changed
+/// With [`Md3MaterialTapTargetSize::Padded`], both minimum bounds are raised to the density's
+/// per-axis padded tap targets ([`Md3VisualDensity::tap_target_width_dp`] /
+/// [`Md3VisualDensity::tap_target_height_dp`]: 48 dp standard, 44 dp comfortable, 40 dp
+/// compact).
+///
+/// That is Flutter's `kMinInteractiveDimension` (`constants.dart:27`) adjusted by
+/// `VisualDensity.baseSizeAdjustment` (`theme_data.dart:3307-3314`), and explicit
+/// [`Md3SizeMode::Fixed`] requests below the minimum are promoted per axis.
+///
+/// With [`Md3MaterialTapTargetSize::ShrinkWrap`] no minimum is enforced and the specification
+/// is returned unchanged (Flutter `shrinkWrap`, `theme_data.dart:407-409`).
+///
+/// Percentage and intrinsic requests are left to the layout engine because their resolved size
+/// is not known before layout. The function is idempotent and returns `true` when it changed
 /// the specification.
 #[must_use]
 pub fn enforce_min_touch_target_with_density(

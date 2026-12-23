@@ -10,12 +10,15 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Sample-local visibility flags, one per `ReactiveVisible` child.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 struct VisibilityState {
     show_alpha: bool,
     show_beta: bool,
 }
 
+/// Spawns the `ReactiveVisible` sample: two children whose visibility follows one field each of
+/// `VisibilityState`, plus buttons that toggle them.
 pub(super) fn sample_reactivevisible(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -108,11 +111,13 @@ pub(super) fn sample_reactivevisible(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Sample-local progress fraction in 0..=1, shared by the bar and the readout.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
 struct ProgressState {
     progress: f32,
 }
 
+/// Formats `value` clamped to 0..=1 as a whole-percent readout label.
 fn progress_readout_label(value: f32) -> String {
     format!("Progress: {:.0}%", value.clamp(0.0, 1.0) * 100.0)
 }
@@ -130,6 +135,8 @@ fn publish_progress_semantics(
     }
 }
 
+/// Spawns the `ReactiveProgress` sample: a clamped fraction drives the fill width while the
+/// `+25%`, `-25%`, and `Reset` buttons mutate the resource.
 pub(super) fn sample_reactiveprogress(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -213,12 +220,14 @@ pub(super) fn sample_reactiveprogress(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Sample-local keyed list state: the entries plus the next id to hand out.
 #[derive(Resource)]
 struct KeyedState {
     items: Vec<KeyedEntry>,
     next_id: u32,
 }
 
+/// One keyed row: a stable id, a display label, and a done flag.
 #[derive(Clone)]
 struct KeyedEntry {
     id: u32,
@@ -226,11 +235,13 @@ struct KeyedEntry {
     done: bool,
 }
 
+/// Renders an entry as `#id · label [done|open]` for the row text.
 fn keyed_label(entry: &KeyedEntry) -> String {
     let mark = if entry.done { "[done]" } else { "[open]" };
     format!("#{} · {} {mark}", entry.id, entry.label)
 }
 
+/// Renders the current key order and row count for the summary caption.
 fn keyed_summary(state: &KeyedState) -> String {
     let order = state
         .items
@@ -241,6 +252,8 @@ fn keyed_summary(state: &KeyedState) -> String {
     format!("Keys in order: [{order}] · {} row(s).", state.items.len())
 }
 
+/// Spawns the `KeyedList` sample: add, remove, reverse, and toggle rows by stable key so
+/// surviving rows update in place.
 pub(super) fn sample_keyedlist(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

@@ -1,3 +1,5 @@
+//! Step system for animated size changes driven by measured child extents.
+
 use crate::layout::TickerGate;
 use crate::motion::animated_box::AnimatedPrimitiveCompleted;
 use crate::motion::cross_fade_size::AnimatedSizeState;

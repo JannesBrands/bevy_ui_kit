@@ -2,36 +2,42 @@
 //! design-system-agnostic half of a `SliverAppBar`-style header.
 //!
 //! [`CollapseLink`] sits on the header entity and names the scroll
-//! entity whose [`bevy::ui::ScrollPosition`] drives it. [`sync_collapse_links_system`]
-//! reads that offset (the canonical `bevy_ui` scroll truth the
-//! [`super::sync::sync_scroll_views_system`] pass keeps in sync with
-//! [`super::state::ScrollViewState`]) plus the state's ballistic
-//! velocity when present, advances [`CollapseLink::step`], and writes
-//! the resulting generic [`CollapseFraction`] back onto the header.
+//! entity whose [`bevy::ui::ScrollPosition`] drives it.
+//!
+//! [`sync_collapse_links_system`] reads that offset (the canonical
+//! `bevy_ui` scroll truth the [`super::sync::sync_scroll_views_system`]
+//! pass keeps in sync with [`super::state::ScrollViewState`]) plus the
+//! state's ballistic velocity when present, advances [`CollapseLink::step`],
+//! and writes the resulting generic [`CollapseFraction`] back onto the
+//! header.
+//!
 //! Design crates map the fraction onto their own layout (the MD3
 //! adapter in `bevy_ui_material` feeds `Md3AppBarCollapse`); this
 //! module never writes `Node` geometry itself.
 //!
 //! The fraction model is deliberately narrower than Flutter's sliver
 //! protocol (there is no sliver viewport in Bevy) but follows its
-//! shrink-offset geometry (md-nav WP-21-2, NAV-03): the link tracks a
-//! shrink offset in dp internally — `0.0` fully expanded, the
-//! collapse `range` (`expanded_dp - collapsed_dp`) fully collapsed
-//! to `collapsed_dp`, negative values stretch past `expanded_dp`
-//! under bouncing overscroll, and values past the range scroll the
-//! header off (fraction `> 1.0`, height reaching `0.0`) unless
-//! `pinned` stops it at the collapsed height. The pinned+
-//! floating+bottom case keeps the bottom strip visible while the
-//! toolbar portion shrinks away, mirroring Flutter's
+//! shrink-offset geometry (md-nav WP-21-2, NAV-03).
+//!
+//! The link tracks a shrink offset in dp internally — `0.0` fully
+//! expanded, the collapse `range` (`expanded_dp - collapsed_dp`) fully
+//! collapsed to `collapsed_dp`, negative values stretch past
+//! `expanded_dp` under bouncing overscroll, and values past the range
+//! scroll the header off (fraction `> 1.0`, height reaching `0.0`)
+//! unless `pinned` stops it at the collapsed height.
+//!
+//! The pinned+floating+bottom case keeps the bottom strip visible while
+//! the toolbar portion shrinks away, mirroring Flutter's
 //! `isPinnedWithOpacityFade` (`material/app_bar.dart:1369-1372`).
+//!
 //! [`Self::toolbar_opacity`] / [`Self::bottom_opacity`] expose the
 //! delegate's raw clamp formulas (`app_bar.dart:1371-1372,1416`);
 //! design crates apply their own painting transform (Flutter's
 //! `Interval(0.25, 1.0, fastOutSlowIn)` in `AppBar`, `:984-989`).
+//!
 //! `expanded_dp`/`collapsed_dp` are total heights including any
-//! `bottom_dp` strip; `toolbar_dp` is the toolbar portion inside
-//! them (`toolbarHeight`). Full multi-sliver semantics are out of
-//! scope.
+//! `bottom_dp` strip; `toolbar_dp` is the toolbar portion inside them
+//! (`toolbarHeight`). Full multi-sliver semantics are out of scope.
 
 use super::constants::SCROLL_OFFSET_EPSILON;
 use super::physics::ScrollAxis;
@@ -496,17 +502,19 @@ impl CollapseLink {
 /// Advances every [`CollapseLink`] and writes its fraction.
 ///
 /// Offset and velocity come from the scroll entity's
-/// [`ScrollViewState`] when present (its pixels-space `offset` on
-/// the view's main axis — including negative stretch/legal-minimum
-/// travel the clamped [`ScrollPosition`] cannot represent, and the
-/// correct axis/direction for horizontal and reversed views;
-/// re-audit-3 S-05), else the bare `ScrollPosition.y` with velocity
-/// `0.0` — bare `ScrollPosition` hosts still drive absolute/
-/// floating fractions, and snapping keys off the offset standing
-/// still. Registration lives in
-/// [`crate::UiFoundationPlugin`], ordered after
-/// [`super::sync::sync_scroll_views_system`] so the fraction reads
-/// the offset that pass just settled.
+/// [`ScrollViewState`] when present, else the bare `ScrollPosition.y`
+/// with velocity `0.0`.
+///
+/// The state's pixels-space `offset` on the view's main axis includes
+/// negative stretch/legal-minimum travel the clamped [`ScrollPosition`]
+/// cannot represent, and the correct axis/direction for horizontal and
+/// reversed views (re-audit-3 S-05). Bare `ScrollPosition` hosts still
+/// drive absolute/floating fractions, and snapping keys off the offset
+/// standing still.
+///
+/// Registration lives in [`crate::UiFoundationPlugin`], ordered after
+/// [`super::sync::sync_scroll_views_system`] so the fraction reads the
+/// offset that pass just settled.
 #[allow(
     clippy::too_many_arguments,
     reason = "ECS system signature: separate queries per role keep the advance and the writes borrow-safe"

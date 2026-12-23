@@ -3,40 +3,44 @@
 //! found-scroll-sliver WP-7/F-06, WP-6/SCROLL-10+11, scroll-side only).
 //!
 //! Hosts (and the a11y bridge below) insert an [`EnsureVisible`]
-//! request component on the descendant that should become visible;
+//! request component on the descendant that should become visible.
 //! [`ensure_visible_system`] resolves its geometry against **every**
-//! scroll-root ancestor, innermost first, and animates each root
-//! there (Flutter `Scrollable.ensureVisible` walks the same chain,
-//! `widgets/scrollable.dart:491-533`). The legacy constructors keep
-//! the historical `100 ms` `EaseInOut` timing; [`EnsureVisible::flutter_default`]
-//! carries Flutter's own defaults (`0` duration, `Curves.ease`,
-//! explicit alignment `0.0`). Requests snap instantly under reduced
-//! motion via the normal animation advance. The request component
-//! is removed once applied (kept only while geometry is not yet
-//! measurable).
+//! scroll-root ancestor, innermost first, and animates each root there
+//! (Flutter `Scrollable.ensureVisible` walks the same chain,
+//! `widgets/scrollable.dart:491-533`).
 //!
-//! Geometry is computed in content (logical-pixel) space: the
-//! physical global-translation delta between target and root is
-//! scaled by the root node's inverse scale factor before it meets
-//! logical offsets and sizes (SCROLL-11; at DPR `2` an unscaled
-//! delta would overshoot by the device pixel ratio). For ancestor
-//! roots beyond the innermost, the rect propagated outward is the
-//! intersection of the revealed rect with each inner viewport
-//! (Flutter's `targetRenderObject` intersection,
+//! The legacy constructors keep the historical `100 ms` `EaseInOut`
+//! timing; [`EnsureVisible::flutter_default`] carries Flutter's own
+//! defaults (`0` duration, `Curves.ease`, explicit alignment `0.0`).
+//!
+//! Requests snap instantly under reduced motion via the normal
+//! animation advance. The request component is removed once applied
+//! (kept only while geometry is not yet measurable).
+//!
+//! Geometry is computed in content (logical-pixel) space: the physical
+//! global-translation delta between target and root is scaled by the
+//! root node's inverse scale factor before it meets logical offsets
+//! and sizes (SCROLL-11; at DPR `2` an unscaled delta would overshoot
+//! by the device pixel ratio).
+//!
+//! For ancestor roots beyond the innermost, the rect propagated
+//! outward is the intersection of the revealed rect with each inner
+//! viewport (Flutter's `targetRenderObject` intersection,
 //! `widgets/scroll_position.dart:832-837`), expressed in the next
-//! root's content space via that root's placement inside it — so
-//! all roots can animate simultaneously to their final offsets
-//! instead of chasing painted positions frame by frame.
+//! root's content space via that root's placement inside it. That lets
+//! all roots animate simultaneously to their final offsets instead of
+//! chasing painted positions frame by frame.
 //!
 //! The a11y dispatch (`ActionRequest::ScrollIntoView` →
 //! [`SemanticsScrollIntoView`] events) lives in `crate::a11y`; the
 //! bridge here is scroll-side: a global observer (registered by
 //! `UiFoundationPlugin`, see [`semantics_scroll_into_view_observer`])
 //! translates the event — hint included — into an [`EnsureVisible`]
-//! request on the target when it lives inside a scroll root. The
-//! plan's `ActionRequest::ScrollTo` mapping step has no carrier: the
-//! pinned AccessKit `0.24` (workspace `Cargo.toml`; `0.24.1` in the
-//! lockfile) has no `ScrollTo` action variant — its `Action` enum
+//! request on the target when it lives inside a scroll root.
+//!
+//! The plan's `ActionRequest::ScrollTo` mapping step has no carrier:
+//! the pinned AccessKit `0.24` (workspace `Cargo.toml`; `0.24.1` in
+//! the lockfile) has no `ScrollTo` action variant. Its `Action` enum
 //! offers `ScrollIntoView` (mapped via the bridge above),
 //! `ScrollToPoint`, `SetScrollOffset`, and
 //! `ScrollDown`/`ScrollUp`/`ScrollLeft`/`ScrollRight`, which are
@@ -178,12 +182,12 @@ const fn sanitize_target_size(value: f32, origin: f32) -> f32 {
 /// centered, `1.0` = end edge, clamped into `0.0..=1.0`; non-finite
 /// resolves to `0.0`), while `None` scrolls minimally — the offset
 /// only moves when the rect is outside the viewport on that axis.
-/// [`Self::alignment_policy`] refines that reading (minimal on
-/// every axis, explicit placement, or Flutter's keep-visible
-/// policies); [`Self::duration_secs`]/[`Self::curve`] time the
-/// move like Flutter's `ensureVisible` parameters, and
-/// [`Self::target_rect`] narrows the revealed rect to a fraction
-/// of the target.
+///
+/// [`Self::alignment_policy`] refines that reading (minimal on every
+/// axis, explicit placement, or Flutter's keep-visible policies);
+/// [`Self::duration_secs`]/[`Self::curve`] time the move like
+/// Flutter's `ensureVisible` parameters, and [`Self::target_rect`]
+/// narrows the revealed rect to a fraction of the target.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct EnsureVisible {
     /// Alignment fraction along X (`None` = minimal scroll).
@@ -208,6 +212,8 @@ impl EnsureVisible {
     /// change speed): `100 ms` `EaseInOut`
     /// ([`SCROLL_PROGRAMMATIC_PAGE_DURATION_SECS`]).
     const LEGACY_DURATION_SECS: f32 = SCROLL_PROGRAMMATIC_PAGE_DURATION_SECS;
+    /// The `EaseInOut` curve every legacy constructor pairs with
+    /// [`Self::LEGACY_DURATION_SECS`].
     const LEGACY_CURVE: EasingCurve = EasingCurve::EaseInOut;
 
     /// Requests alignment placement on both axes.
@@ -393,9 +399,10 @@ pub(super) fn scroll_accessibility_node() -> AccessibilityNode {
 /// These are AccessKit's `scroll_x/y/min/max` — the carriers behind
 /// Flutter's `scrollPosition`/`scrollExtentMin/Max` semantics
 /// (`widgets/scroll_position.dart:757-775`). Only axes the view
-/// scrolls along are published; writes happen only on change. The
-/// node also advertises the scroll actions the a11y dispatch honours
-/// on a root (`SetScrollOffset`/`ScrollToPoint` always, the
+/// scrolls along are published; writes happen only on change.
+///
+/// The node also advertises the scroll actions the a11y dispatch
+/// honours on a root (`SetScrollOffset`/`ScrollToPoint` always, the
 /// directional pair per allowed axis) so assistive technology can
 /// actually send them here; advertised once, guarded by
 /// `supports_action`.
@@ -564,13 +571,14 @@ fn minimal_alignment_offset(
 
 /// Desired scroll offset for one axis from the target rect's
 /// content-space start under an [`EnsureVisibleAlignmentPolicy`]
-/// (Flutter `ensureVisible`, `widgets/scroll_position.dart:839-870`):
-/// explicit placement for `Some(alignment)` (minimal fallback on
-/// a `None` axis, preserving mixed hints), minimal scroll for
-/// [`EnsureVisibleAlignmentPolicy::Minimal`], and the keep-visible
-/// one-directional rules — `keepVisibleAtStart` never scrolls
-/// forward past the current offset, `keepVisibleAtEnd` never
-/// scrolls back — flipped on reversed axes.
+/// (Flutter `ensureVisible`, `widgets/scroll_position.dart:839-870`).
+///
+/// Explicit placement applies for `Some(alignment)` (with a minimal
+/// fallback on a `None` axis, preserving mixed hints), minimal scroll
+/// for [`EnsureVisibleAlignmentPolicy::Minimal`], and the keep-visible
+/// one-directional rules: `keepVisibleAtStart` never scrolls forward
+/// past the current offset, `keepVisibleAtEnd` never scrolls back.
+/// Both flip on reversed axes.
 fn alignment_offset(
     rect_start_content: f32,
     rect_size: f32,
@@ -664,13 +672,14 @@ impl RootSnapshot {
     /// centres, so the start is
     /// `offset + viewport/2 + delta − child_size/2` per axis,
     /// where `delta` is the centre distance converted to logical
-    /// pixels (SCROLL-11) and, on a paint-mirrored reversed axis,
-    /// sign-flipped into pixels space (SCROLL-04/WP-3: global
-    /// translations are physical down/right positive, but offsets
-    /// live in Flutter pixels space, so moving up the content
-    /// increases an `Up` view's pixels). The alignment fraction
-    /// stays measured from the start (leading) edge in pixels
-    /// terms either way.
+    /// pixels (SCROLL-11).
+    ///
+    /// On a paint-mirrored reversed axis `delta` is sign-flipped into
+    /// pixels space (SCROLL-04/WP-3: global translations are physical
+    /// down/right positive, but offsets live in Flutter pixels space,
+    /// so moving up the content increases an `Up` view's pixels). The
+    /// alignment fraction stays measured from the start (leading) edge
+    /// in pixels terms either way.
     fn rect_start_in_root(self, child_centre: Vec2, child_size: Vec2) -> Vec2 {
         let delta_global = logical_delta(child_centre - self.translation, self.inverse_scale);
         let delta_pixels = Vec2::new(
@@ -689,13 +698,15 @@ impl RootSnapshot {
     }
 }
 
-/// Snapshots every root in `chain` (innermost first) before any
-/// of them is driven: a `0`-duration inner jump changes painted
-/// translations immediately, and the outer roots' numbers must
-/// describe post-inner-scroll content positions, not this frame's
-/// paint. Returns `None` while any root is unmeasurable (missing
-/// transform, or a zero size on a scrolled axis before first
-/// layout), deferring the whole request to a later frame.
+/// Snapshots every root in `chain` (innermost first) before any of
+/// them is driven.
+///
+/// A `0`-duration inner jump changes painted translations
+/// immediately, and the outer roots' numbers must describe
+/// post-inner-scroll content positions, not this frame's paint.
+/// Returns `None` while any root is unmeasurable (missing transform,
+/// or a zero size on a scrolled axis before first layout), deferring
+/// the whole request to a later frame.
 fn snapshot_roots(
     chain: &[Entity],
     roots: &Query<(
@@ -736,13 +747,14 @@ fn snapshot_roots(
 }
 
 /// Drives one snapshotted ancestor chain innermost-first and
-/// reports whether every root was applied. `effective_start`/
-/// `effective_size` are the revealed rect in the innermost
-/// root's content space; each root's landed rect — intersected
-/// with its viewport on scrolled axes — is re-expressed in the
-/// next root's content space through the inner root's placement
-/// inside it, so outer roots land on the rect the inner scroll
-/// will actually show (`targetRenderObject` intersection,
+/// reports whether every root was applied.
+///
+/// `effective_start`/`effective_size` are the revealed rect in the
+/// innermost root's content space. Each root's landed rect —
+/// intersected with its viewport on scrolled axes — is re-expressed
+/// in the next root's content space through the inner root's
+/// placement inside it, so outer roots land on the rect the inner
+/// scroll will actually show (`targetRenderObject` intersection,
 /// `widgets/scroll_position.dart:832-837`).
 fn drive_root_chain(
     request: &EnsureVisible,
@@ -823,13 +835,16 @@ fn drive_root_chain(
 ///
 /// Every scroll-root ancestor is driven, innermost first
 /// (SCROLL-10): the target rect is resolved in the innermost
-/// root's content space, each root animates to its alignment
-/// target on its own axes, and the revealed rect — intersected
-/// with that root's viewport — is re-expressed in the next root's
-/// content space through the inner root's placement inside it, so
-/// outer roots land on the rect the inner scroll will actually
-/// show instead of the pre-animation painted position. Requests
-/// whose geometry is not measurable yet (target or any root
+/// root's content space, and each root animates to its alignment
+/// target on its own axes.
+///
+/// The revealed rect — intersected with that root's viewport — is
+/// re-expressed in the next root's content space through the inner
+/// root's placement inside it, so outer roots land on the rect the
+/// inner scroll will actually show instead of the pre-animation
+/// painted position.
+///
+/// Requests whose geometry is not measurable yet (target or any root
 /// without a transform, or a zero size on a scrolled axis before
 /// first layout) stay queued for a later frame; requests with no
 /// scroll-root ancestor are dropped.

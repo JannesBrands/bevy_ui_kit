@@ -1,25 +1,30 @@
 //! Composable scroll-physics policy and its flattened effective form
-//! (Flutter `ScrollPhysics` parent chain, `widgets/scroll_physics.dart:227-249,430-441,480,511,520`;
+//! (Flutter `ScrollPhysics` parent chain,
+//! `widgets/scroll_physics.dart:227-249,430-441,480,511,520`;
 //! found-scroll-sliver SCROLL-01/FEHL-10/WP-1).
 //!
 //! Flutter physics compose: a subclass wraps a parent and delegates every
 //! property it does not override (`Bouncing(parent: RangeMaintaining)`,
 //! `AlwaysScrollable(parent: Bouncing)`, a custom `minFlingDistance`, …).
+//!
 //! This crate keeps [`ScrollPhysics`] as the closed copyable fast-path enum
 //! on the state and adds [`ScrollPhysicsPolicy`] as the composable layer on
 //! top: a concrete `base` plus optional per-property overrides and an
-//! optional `parent` policy. [`ScrollPhysicsPolicy::resolve`] flattens a
-//! chain into an [`EffectiveScrollPhysics`] — parent values fill only the
-//! overrides the child left unset — and the spawn/config machinery
-//! materializes that flat value onto
-//! [`super::state::ScrollViewState`], so no box chain is walked at runtime.
+//! optional `parent` policy.
+//!
+//! [`ScrollPhysicsPolicy::resolve`] flattens a chain into an
+//! [`EffectiveScrollPhysics`] — parent values fill only the overrides the
+//! child left unset — and the spawn/config machinery materializes that flat
+//! value onto [`super::state::ScrollViewState`], so no box chain is walked
+//! at runtime.
 //!
 //! Custom ballistic-simulation factories (Flutter
 //! `createBallisticSimulation` overrides) deliberately do **not** live on
 //! the policy or on [`super::config::ScrollConfig`]: closures are not
-//! `PartialEq`, and the config compares by value. They ride on the separate
-//! [`ScrollBallisticOverride`] component instead (see its docs for the
-//! exact hook surface).
+//! `PartialEq`, and the config compares by value.
+//!
+//! They ride on the separate [`ScrollBallisticOverride`] component instead
+//! (see its docs for the exact hook surface).
 
 use super::constants::BOUNCING_DRAG_START_THRESHOLD_PX;
 use super::physics::ScrollDecelerationRate;
@@ -50,32 +55,38 @@ pub struct BallisticSimulationRequest {
 /// Given the [`BallisticSimulationRequest`], return the spring to simulate
 /// with, or `None` to keep the policy/state spring (the `spring_override`
 /// of [`ScrollPhysicsPolicy`], else the base physics' spring for the
-/// view's deceleration rate). Springs with non-finite or non-positive
-/// mass / stiffness are ignored (treated as `None`).
+/// view's deceleration rate).
+///
+/// Springs with non-finite or non-positive mass / stiffness are ignored
+/// (treated as `None`).
 pub type ScrollBallisticSpringFactory =
     Arc<dyn Fn(BallisticSimulationRequest) -> Option<ScrollSpringDescription> + Send + Sync>;
 
 /// Optional per-view ballistic-spring hook (Flutter
-/// `ScrollPhysics.createBallisticSimulation`, `widgets/scroll_physics.dart:430-431`).
+/// `ScrollPhysics.createBallisticSimulation`,
+/// `widgets/scroll_physics.dart:430-431`).
 ///
 /// Insert it on a scroll root to let a closure replace the spring the
 /// ballistic advance simulates past an extent (the clamping spring-back and
-/// the bouncing past-edge spring). The hook is intentionally narrower than
-/// Flutter's simulation factory: it selects a
-/// [`ScrollSpringDescription`] (`ScrollPhysics.spring`,
+/// the bouncing past-edge spring).
+///
+/// The hook is intentionally narrower than Flutter's simulation factory: it
+/// selects a [`ScrollSpringDescription`] (`ScrollPhysics.spring`,
 /// `widgets/scroll_physics.dart:440-441`) instead of returning a whole
-/// finished simulation, so the in-range friction legs, the stationary
-/// rubber-band spring, and the page/fixed-extent snap policies keep their
-/// existing trajectories. Hosts that need a wholly custom ballistic
-/// trajectory keep stepping [`super::state::ScrollViewState`] by hand
-/// through [`ScrollBallisticSpringFactory`]-equivalent closures of their
-/// own.
+/// finished simulation.
+///
+/// The in-range friction legs, the stationary rubber-band spring, and the
+/// page/fixed-extent snap policies therefore keep their existing
+/// trajectories. Hosts that need a wholly custom ballistic trajectory keep
+/// stepping [`super::state::ScrollViewState`] by hand through
+/// [`ScrollBallisticSpringFactory`]-equivalent closures of their own.
 ///
 /// This lives on its own component — not on [`ScrollPhysicsPolicy`] or
 /// [`super::config::ScrollConfig`] — because a closure is neither
-/// `PartialEq` nor a plain data value: the config must stay comparable by
-/// value, and the flattened [`EffectiveScrollPhysics`] materialized on the
-/// state stays copyable data.
+/// `PartialEq` nor a plain data value.
+///
+/// The config must stay comparable by value, and the flattened
+/// [`EffectiveScrollPhysics`] materialized on the state stays copyable data.
 #[derive(Component, Clone)]
 pub struct ScrollBallisticOverride {
     /// The spring-selecting factory (see
@@ -164,16 +175,20 @@ const fn valid_threshold(value: Option<f32>) -> Option<f32> {
 ///
 /// Resolution ([`Self::resolve`]) walks child → parent and, per override,
 /// takes the first set value: **set child overrides win, parents fill only
-/// the child's `None`s**. The `base` is the concrete physics of the most
-/// specific (child) policy and is taken as-is — a parent's `base` only
-/// matters when the parent is resolved on its own, because the child's
-/// base already bundles the boundary/friction/fling behaviour, while the
-/// parent contributes the knobs the enum cannot express (that is how
-/// `AlwaysScrollable(Bouncing)` is spelled here: `from_physics(Bouncing)`
-/// plus `with_always_scrollable(true)`). Invalid numeric overrides
-/// (non-finite, negative distances, non-positive thresholds, malformed
-/// springs) are skipped during the walk so a hand-edited policy cannot
-/// wedge the gates that read them.
+/// the child's `None`s**.
+///
+/// The `base` is the concrete physics of the most specific (child) policy and
+/// is taken as-is: a parent's `base` only matters when the parent is resolved
+/// on its own.
+///
+/// The child's base already bundles the boundary/friction/fling behaviour,
+/// while the parent contributes the knobs the enum cannot express. That is
+/// how `AlwaysScrollable(Bouncing)` is spelled here:
+/// `from_physics(Bouncing)` plus `with_always_scrollable(true)`.
+///
+/// Invalid numeric overrides (non-finite, negative distances, non-positive
+/// thresholds, malformed springs) are skipped during the walk, so a
+/// hand-edited policy cannot wedge the gates that read them.
 ///
 /// Attach a policy through
 /// [`super::config::ScrollConfig::with_physics_policy`] (or the
@@ -207,8 +222,9 @@ pub struct ScrollPhysicsPolicy {
     pub allow_implicit_scrolling: Option<bool>,
     /// Whether selection-edge gestures may scroll the view to reveal more
     /// content (`ScrollPhysics.allowSelectionEdgeScrolling`,
-    /// `widgets/scroll_physics.dart:533`). Consumed by
-    /// [`ScrollViewState::apply_selection_edge_scroll`](crate::scroll::ScrollViewState::apply_selection_edge_scroll), the
+    /// `widgets/scroll_physics.dart:533`).
+    ///
+    /// Consumed by `ScrollViewState::apply_selection_edge_scroll`, the
     /// selection-edge scroll entry point of text/selection layers
     /// (found-text-input).
     pub allow_selection_edge_scrolling: Option<bool>,
@@ -222,10 +238,11 @@ pub struct ScrollPhysicsPolicy {
     pub spring_override: Option<ScrollSpringDescription>,
     /// Whether expensive work (image decode, …) should be deferred while
     /// scrolling fast (`ScrollPhysics.recommendDeferredLoading`,
-    /// `widgets/scroll_physics.dart:289-295`). Reduced to a plain flag
-    /// here — Flutter's velocity/window heuristic needs a `BuildContext`
-    /// this crate does not have; the state exposes it through
-    /// `ScrollViewState::recommend_deferred_loading`.
+    /// `widgets/scroll_physics.dart:289-295`).
+    ///
+    /// Reduced to a plain flag here — Flutter's velocity/window heuristic
+    /// needs a `BuildContext` this crate does not have; the state exposes it
+    /// through `ScrollViewState::recommend_deferred_loading`.
     pub recommend_deferred_loading: Option<bool>,
 }
 
@@ -404,8 +421,7 @@ pub struct EffectiveScrollPhysics {
     /// Whether implicit (focus-reveal) scrolling is allowed.
     pub allow_implicit_scrolling: bool,
     /// Whether selection-edge scrolling may reveal content (SCROLL-04;
-    /// consumed by
-    /// [`ScrollViewState::apply_selection_edge_scroll`](crate::scroll::ScrollViewState::apply_selection_edge_scroll)).
+    /// consumed by `ScrollViewState::apply_selection_edge_scroll`).
     pub allow_selection_edge_scrolling: bool,
     /// Whether user offsets are accepted when the content fits.
     pub always_scrollable: bool,

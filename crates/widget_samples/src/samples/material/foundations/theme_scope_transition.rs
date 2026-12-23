@@ -479,6 +479,7 @@ pub(super) fn spawn_theme_transitions(cx: &mut SampleContext<'_, '_, '_>) {
     });
 }
 
+/// State for the transition and lerp demos: durations, lerp positions, and the preview.
 #[derive(Component)]
 struct TransitionDemo {
     duration: f32,
@@ -487,6 +488,7 @@ struct TransitionDemo {
     preview_box: Entity,
 }
 
+/// Returns the two card themes that the component lerp blends between.
 fn component_card_themes() -> (Md3CardThemeData, Md3CardThemeData) {
     let from = Md3CardThemeData {
         color: Some(Md3StateProperty::constant(
@@ -505,6 +507,7 @@ fn component_card_themes() -> (Md3CardThemeData, Md3CardThemeData) {
     (from, to)
 }
 
+/// Blends the card themes at `t` and returns the result with its summary text.
 fn component_lerp_state(theme: &Md3Theme, t: f32) -> (Md3CardThemeData, String) {
     let (from, to) = component_card_themes();
     let blended = lerp_component_theme(Some(from), Some(to), t).unwrap_or_default();
@@ -512,6 +515,7 @@ fn component_lerp_state(theme: &Md3Theme, t: f32) -> (Md3CardThemeData, String) 
     (blended, summary)
 }
 
+/// Describes a lerp step: elevation, radius, colour role, and resolved colour.
 fn component_lerp_summary(theme: &Md3Theme, t: f32) -> String {
     let (from, to) = component_card_themes();
     let blended = lerp_component_theme(Some(from), Some(to), t).unwrap_or_default();
@@ -535,6 +539,7 @@ fn component_lerp_summary(theme: &Md3Theme, t: f32) -> String {
     )
 }
 
+/// Returns a short display name for the colour roles used by the lerp demo.
 fn token_name(token: SemanticToken) -> &'static str {
     match token {
         SemanticToken::SecondaryContainer => "SecondaryContainer",

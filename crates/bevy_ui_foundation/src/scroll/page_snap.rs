@@ -24,18 +24,23 @@ fn sanitized_max_scroll(max_scroll: f32) -> f32 {
 /// Page snapping configuration for a scroll view (Flutter `PageView` /
 /// `PageScrollPhysics`).
 ///
-/// Attach it with [`super::view::ScrollView::page_snap`] or [`super::virtual_list::VirtualListView::page_snap`].
+/// Attach it with [`super::view::ScrollView::page_snap`] or
+/// [`super::virtual_list::VirtualListView::page_snap`].
+///
 /// The moment the scroll activity ends (a fling velocity is reported, or the
 /// offset stops changing between frames) a [`ScrollSpringSimulation`] with
 /// Flutter's default spring carries the view to the velocity-biased target
 /// page — `PageScrollPhysics.createBallisticSimulation` logic, with no idle
-/// timer. [`crate::motion::UiMotionConfig::reduced_motion`] snaps immediately.
+/// timer.
+///
+/// [`crate::motion::UiMotionConfig::reduced_motion`] snaps immediately.
 ///
 /// A page extent of `0.0` derives the page size from the measured viewport
 /// multiplied by [`Self::viewport_fraction`], matching `PageController`'s
-/// default `viewportFraction: 1.0`. A viewport resize preserves the
-/// *page* (recomputed from the cached page under the new extent),
-/// matching `_PagePosition.applyViewportDimension`
+/// default `viewportFraction: 1.0`.
+///
+/// A viewport resize preserves the *page* (recomputed from the cached page
+/// under the new extent), matching `_PagePosition.applyViewportDimension`
 /// (`widgets/page_view.dart:471-498`; SCROLL-12/WP-4).
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct PageSnap {
@@ -152,7 +157,9 @@ impl PageSnap {
     /// `max(0, viewport·(fraction − 1)/2)` — written here as
     /// `max(0, (page_extent − viewport)/2)`, which is the same value
     /// for fraction-derived extents and generalizes to explicit page
-    /// extents. Zero whenever a page fits inside the viewport.
+    /// extents.
+    ///
+    /// Zero whenever a page fits inside the viewport.
     #[must_use]
     pub fn initial_page_offset(&self, viewport_main: f32) -> f32 {
         let extent = self.resolved_page_extent(viewport_main);
@@ -239,9 +246,11 @@ impl PageSnap {
     ///
     /// The fractional page is biased by half a page in the fling direction
     /// (beyond Flutter's tolerance velocity of `20 px/s` at DPR `1.0`) and
-    /// then rounded: a forward fling from page `0.33` targets page `1`, a
-    /// backward fling from page `0.67` targets page `0`, while a stationary
-    /// release targets the nearest page.
+    /// then rounded.
+    ///
+    /// A forward fling from page `0.33` targets page `1`, a backward fling
+    /// from page `0.67` targets page `0`, while a stationary release targets
+    /// the nearest page.
     #[must_use]
     pub fn ballistic_target_offset(
         &self,
@@ -312,10 +321,12 @@ impl PageSnap {
     /// The snap spring starts in the very call that reports the activity
     /// end (a fling velocity beyond tolerance, or the first frame with an
     /// unchanged offset) and is already advanced by `dt_secs`, so the
-    /// offset is moving within the first frame — Flutter creates its
-    /// `ScrollSpringSimulation` in `createBallisticSimulation` on activity
-    /// end, with no timer. A still-dragging offset (changed this frame, no
-    /// fling reported) only records the movement.
+    /// offset is moving within the first frame.
+    ///
+    /// Flutter creates its `ScrollSpringSimulation` in
+    /// `createBallisticSimulation` on activity end, with no timer. A
+    /// still-dragging offset (changed this frame, no fling reported) only
+    /// records the movement.
     #[must_use]
     pub fn step_with_velocity(
         &mut self,

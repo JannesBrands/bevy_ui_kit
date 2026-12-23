@@ -12,13 +12,13 @@
 //! Presentation contract (WP-22-7, F-09): a picker `spawn` always
 //! returns the picker entity and, for inline presentations (docked
 //! date picker, default time picker), spawns a naked content surface.
-//! Modal presentations — the date picker's `Modal` family and a time
-//! picker built with `.modal(true)` — compose the same content
-//! surface into an `Md3Dialog` hosted through
-//! `Md3Dialog::spawn_with_content` (scrim, focus trap, barrier
-//! dismissal, Escape), mirroring Flutter's `DatePickerDialog` /
-//! `TimePickerDialog` building a `Dialog` around their content. See
-//! the `dialog_host` module.
+//!
+//! Modal presentations, the date picker's `Modal` family and a time
+//! picker built with `.modal(true)`, compose the same content surface
+//! into an `Md3Dialog` hosted through `Md3Dialog::spawn_with_content`
+//! (scrim, focus trap, barrier dismissal, Escape). This mirrors
+//! Flutter's `DatePickerDialog` / `TimePickerDialog` building a
+//! `Dialog` around their content. See the `dialog_host` module.
 
 mod common;
 mod date_actions;

@@ -4,38 +4,50 @@
 //!
 //! Flutter's `FloatingActionButtonLocation`s compose a horizontal
 //! placement (`FabStartOffsetX`/`FabCenterOffsetX`/`FabEndOffsetX`,
-//! `floating_action_button_location.dart:664-696`) with a vertical one
-//! (`FabTopOffsetY` `:540-552`, `FabFloatOffsetY` `:555-582`,
-//! `FabDockedOffsetY` `:585-630`, `FabContainedOffsetY` `:633-662`).
+//! `floating_action_button_location.dart:664-696`) with a vertical one.
+//!
+//! The vertical formulas are `FabTopOffsetY` `:540-552`,
+//! `FabFloatOffsetY` `:555-582`, `FabDockedOffsetY` `:585-630`, and
+//! `FabContainedOffsetY` `:633-662`.
+//!
 //! The float formula's inset rides
 //! [`super::scaffold::Md3ScaffoldGeometry`]; the top formula
-//! (`fab_top_offset_dp`) and the slot measurement helpers moved here
-//! with the placement enums for the LOC limit. This module carries
-//! the docked/contained counterparts in the scaffold sync's
-//! bottom-inset space (distance from the scaffold bottom to the FAB's
-//! bottom edge), the animator enum, and the runtime state machine the
+//! (`fab_top_offset_dp`) and the slot measurement helpers moved here with
+//! the placement enums for the LOC limit.
+//!
+//! This module carries the docked/contained counterparts in the scaffold
+//! sync's bottom-inset space (distance from the scaffold bottom to the
+//! FAB's bottom edge), the animator enum, and the runtime state machine the
 //! scaffold sync drives when `Md3ScaffoldState::fab_location` changes.
 //!
 //! The animator mirrors Flutter's default *scaling* animator
 //! (`floating_action_button_location.dart:957-1007`,
 //! `scaffold.dart:2790-2794`): the move controller runs for
-//! `kFloatingActionButtonSegue * 2` (400 ms); during the first half the
-//! FAB stays at the begin offset while its scale eases 1 → 0, at the
-//! midpoint the offset jumps to the end location, and during the
-//! second half the scale eases 0 → 1 (`Curves.ease` intervals). The
-//! pieces run on the foundation [`AnimatedTransformState`] timed
-//! curves, so `UiMotionConfig` reduced-motion snapping applies
-//! without a second motion path. Two deliberate simplifications
-//! against Flutter (WP-10 is `UMSETZEN-VEREINFACHT`): the scaling
-//! animator's entrance rotation (a quarter-turn `TrainHopping`
-//! rotation tween) is not modelled, and an interrupted transition
-//! restarts from the current visual offset with a fresh segue pair
-//! instead of Flutter's `getAnimationRestart` progress remap
-//! (`scaffold.dart:2726-2728`). `mini*` locations are likewise not
-//! modelled here: a mini FAB is the [`crate::components::actions::Md3FabSize::Small`]
-//! anatomy (40 dp), and its 4 dp `kMiniButtonOffsetAdjustment` edge
-//! nudge (`floating_action_button_location.dart:38-60`) has no
-//! location variant to attach to in this simplified scope.
+//! `kFloatingActionButtonSegue * 2` (400 ms).
+//!
+//! During the first half the FAB stays at the begin offset while its scale
+//! eases 1 → 0, at the midpoint the offset jumps to the end location, and
+//! during the second half the scale eases 0 → 1 (`Curves.ease`
+//! intervals).
+//!
+//! The pieces run on the foundation [`AnimatedTransformState`] timed
+//! curves, so `UiMotionConfig` reduced-motion snapping applies without a
+//! second motion path.
+//!
+//! Two deliberate simplifications against Flutter (WP-10 is
+//! `UMSETZEN-VEREINFACHT`):
+//!
+//! * the scaling animator's entrance rotation (a quarter-turn
+//!   `TrainHopping` rotation tween) is not modelled,
+//! * an interrupted transition restarts from the current visual offset
+//!   with a fresh segue pair instead of Flutter's `getAnimationRestart`
+//!   progress remap (`scaffold.dart:2726-2728`).
+//!
+//! `mini*` locations are likewise not modelled here: a mini FAB is the
+//! [`crate::components::actions::Md3FabSize::Small`] anatomy (40 dp), and
+//! its 4 dp `kMiniButtonOffsetAdjustment` edge nudge
+//! (`floating_action_button_location.dart:38-60`) has no location variant
+//! to attach to in this simplified scope.
 
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -98,20 +110,27 @@ impl Md3FabAnimator {
 /// Static floating-action-button placement inside a [`super::scaffold::Md3Scaffold`].
 ///
 /// Mirrors Flutter's `FloatingActionButtonLocation`s
-/// (`floating_action_button_location.dart`): the `Float` variants sit
-/// above the bottom widgets (`FabFloatOffsetY`, `:555-582`), the
-/// `Top` variants straddle the app-bar/body boundary (`FabTopOffsetY`,
-/// `:540-552`), the `Docked` variants (WP-10) centre the FAB on the
-/// top of the bottom widgets (`FabDockedOffsetY`, `:585-630`), and
-/// `EndContained` centres it inside the bottom-widgets band
-/// (`FabContainedOffsetY`, `:633-662`). `Start`/`End` resolve
-/// directionally (`_leftOffsetX`/`_rightOffsetX`, `:517-528`). The
-/// `mini*` location variants are intentionally not modelled (WP-10
+/// (`floating_action_button_location.dart`):
+///
+/// * the `Float` variants sit above the bottom widgets (`FabFloatOffsetY`,
+///   `:555-582`),
+/// * the `Top` variants straddle the app-bar/body boundary (`FabTopOffsetY`,
+///   `:540-552`),
+/// * the `Docked` variants (WP-10) centre the FAB on the top of the bottom
+///   widgets (`FabDockedOffsetY`, `:585-630`),
+/// * `EndContained` centres it inside the bottom-widgets band
+///   (`FabContainedOffsetY`, `:633-662`).
+///
+/// `Start`/`End` resolve directionally (`_leftOffsetX`/`_rightOffsetX`,
+/// `:517-528`).
+///
+/// The `mini*` location variants are intentionally not modelled (WP-10
 /// simplified scope): a mini FAB is the
-/// [`crate::components::actions::Md3FabSize::Small`] anatomy, and its
-/// 4 dp edge nudge (`kMiniButtonOffsetAdjustment`, `:38-60`) has no
-/// location variant to attach to. Runtime changes of the location
-/// animate through [`Md3FabAnimator`] (see
+/// [`crate::components::actions::Md3FabSize::Small`] anatomy, and its 4 dp
+/// edge nudge (`kMiniButtonOffsetAdjustment`, `:38-60`) has no location
+/// variant to attach to.
+///
+/// Runtime changes of the location animate through [`Md3FabAnimator`] (see
 /// [`super::scaffold_fab`]).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -254,27 +273,32 @@ pub enum Md3FabPhysicalHorizontal {
 ///
 /// `FabDockedOffsetY` (`floating_action_button_location.dart:590-629`)
 /// centres the FAB on the `contentBottom` line (the top of the bottom
-/// widgets) unless a cramped bottom margin pushes it clear of the
-/// keyboard or the safe area:
+/// widgets) unless a cramped bottom margin pushes it clear of the keyboard
+/// or the safe area.
 ///
-/// * `contentMargin` (here `content_bottom_inset_dp`, the distance
-///   from the scaffold bottom to the content-bottom line) larger than
-///   `bottomMinInset + fabHeight / 2` ⇒ margin `0`;
+/// `contentMargin` is the distance from the scaffold bottom to that line,
+/// here `content_bottom_inset_dp`; `bottomMinInset` is the minimum bottom
+/// inset:
+///
+/// * `contentMargin > bottomMinInset + fabHeight / 2` ⇒ margin `0`;
 /// * no keyboard (`bottomMinInset == 0`) ⇒ the bottom view padding;
-/// * otherwise half the FAB height plus the 16 dp FAB margin, so the
-///   FAB centre sits that far above the keyboard.
+/// * otherwise half the FAB height plus the 16 dp FAB margin, so the FAB
+///   centre sits that far above the keyboard.
 ///
-/// Expressed as a distance from the scaffold bottom to the FAB's
-/// bottom edge the centre-on-the-line case is
-/// `content_bottom_inset_dp - fab_height_dp / 2 + safe_margin_dp`,
-/// lifted over a bottom sheet (`contentBottom - sheet - fabHeight / 2`
-/// in Flutter's top-origin space) and clamped so the FAB never leaves
-/// the scaffold (`maxFabY`, `:627-628`). The snack-bar term of the
-/// Flutter formula is carried as a parameter; the scaffold sync passes
-/// `0.0` because it does not measure the snack-bar height (the same
-/// simplification the float inset already makes). A non-positive
-/// `fab_height_dp` falls back to the standard 56 dp diameter, matching
-/// the resolver's pre-measurement fallback.
+/// Expressed as a distance from the scaffold bottom to the FAB's bottom
+/// edge, the centre-on-the-line case is
+/// `content_bottom_inset_dp - fab_height_dp / 2 + safe_margin_dp`.
+///
+/// That is lifted over a bottom sheet (`contentBottom - sheet - fabHeight /
+/// 2` in Flutter's top-origin space) and clamped so the FAB never leaves
+/// the scaffold (`maxFabY`, `:627-628`).
+///
+/// The snack-bar term of the Flutter formula is carried as a parameter; the
+/// scaffold sync passes `0.0` because it does not measure the snack-bar
+/// height (the same simplification the float inset already makes).
+///
+/// A non-positive `fab_height_dp` falls back to the standard 56 dp
+/// diameter, matching the resolver's pre-measurement fallback.
 #[must_use]
 pub fn fab_docked_bottom_inset_dp(
     content_bottom_inset_dp: f32,
@@ -312,13 +336,16 @@ pub fn fab_docked_bottom_inset_dp(
 /// Bottom inset of a contained FAB wrapper in `dp`.
 ///
 /// `FabContainedOffsetY` (`floating_action_button_location.dart:638-661`)
-/// centres the FAB inside the bottom-widgets band: when the band is
-/// taller than the bottom view padding plus the FAB, no safe margin
-/// is added, otherwise the bottom view padding is. Converted to a
-/// bottom inset the centred candidate is
-/// `(contentMargin + bottomViewPadding - fabHeight) / 2`, clamped by
-/// the `maxFabY` screen-edge rule (`:658-660`). A non-positive
-/// `fab_height_dp` falls back to the standard 56 dp diameter.
+/// centres the FAB inside the bottom-widgets band: when the band is taller
+/// than the bottom view padding plus the FAB, no safe margin is added,
+/// otherwise the bottom view padding is.
+///
+/// Converted to a bottom inset the centred candidate is
+/// `(contentMargin + bottomViewPadding - fabHeight) / 2`, clamped by the
+/// `maxFabY` screen-edge rule (`:658-660`).
+///
+/// A non-positive `fab_height_dp` falls back to the standard 56 dp
+/// diameter.
 #[must_use]
 pub fn fab_contained_bottom_inset_dp(
     content_bottom_inset_dp: f32,
@@ -385,12 +412,13 @@ const fn px_or_zero(value: Val) -> f32 {
 /// Top-left corner of a FAB wrapper in scaffold coordinates, resolved
 /// from its absolute `Node` insets.
 ///
-/// The scaffold sync positions the wrapper with `left`/`right`/
-/// `top`/`bottom` insets (both horizontal insets set for the centered
+/// The scaffold sync positions the wrapper with `left`/`right`/`top`/
+/// `bottom` insets (both horizontal insets set for the centered
 /// locations), so the begin/end offsets Flutter's animator consumes
-/// (`scaffold.dart:1176-1186`) are recovered here: a single set inset
-/// pins that edge, two set insets centre between them, and no set
-/// inset centres against the scaffold extent.
+/// (`scaffold.dart:1176-1186`) are recovered here.
+///
+/// A single set inset pins that edge, two set insets centre between them,
+/// and no set inset centres against the scaffold extent.
 #[must_use]
 pub fn fab_top_left_dp(
     left: Val,
@@ -766,10 +794,11 @@ pub(super) fn computed_scaffold_size(
 ///
 /// With a layout engine the [`ComputedNode`] size wins (converted through
 /// its inverse scale factor, like the snackbar clip measurement).
+///
 /// Headless apps without `UiPlugin` have no computed sizes, so the
-/// requested `height`/`min_height` of the slot — or, for auto-height
-/// slots, the sum of its direct children's requested heights — is the
-/// fallback. This keeps the geometry honest in both worlds.
+/// requested `height`/`min_height` of the slot is the fallback; for
+/// auto-height slots it is the sum of its direct children's requested
+/// heights. This keeps the geometry honest in both worlds.
 pub(super) fn measured_height(
     entity: Entity,
     nodes: &mut Query<&mut Node>,

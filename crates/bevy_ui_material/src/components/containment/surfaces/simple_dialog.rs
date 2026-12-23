@@ -2,30 +2,40 @@
 //!
 //! Flutter's `SimpleDialog` (`dialog.dart:1161-1385`) is a `Dialog` whose
 //! child is a title section over a scrollable column of
-//! `SimpleDialogOption` rows (`dialog.dart:1055-1087`): each option is a
-//! tappable row padded by 8 dp vertically and 24 dp horizontally, and the
-//! column itself carries `contentPadding` (default
+//! `SimpleDialogOption` rows (`dialog.dart:1055-1087`).
+//!
+//! Each option is a tappable row padded by 8 dp vertically and 24 dp
+//! horizontally, and the column itself carries `contentPadding` (default
 //! `EdgeInsets.fromLTRB(0, 12, 0, 16)`, `dialog.dart:1171`) so the first
 //! option sits 20 dp below the title and the last ends 24 dp above the
-//! bottom edge. There is no built-in selected checkmark in Flutter —
-//! hosts compose it into the option child themselves.
+//! bottom edge.
+//!
+//! There is no built-in selected checkmark in Flutter — hosts compose it
+//! into the option child themselves.
 //!
 //! [`Md3SimpleDialog`] is the simplified composition planned for this
 //! crate (WP-3): it reuses [`Md3Dialog::spawn_with_content`] so the
-//! scrim/surface/title machinery exists exactly once, and spawns each
-//! option as a row holding a reserve slot for the selected check glyph
-//! plus an `Md3CommonButton` (a `bevy_ui_widgets::Button`, the same
-//! widget the dialog action row uses). The options column lives in a
-//! foundation scroll viewport (WP-21-1/D2, Flutter's
-//! `Flexible(child: SingleChildScrollView(...))`, `dialog.dart:1336-1351`):
-//! the title section stays pinned outside the viewport while long option
-//! lists scroll instead of overflowing the scrim. Activation stays ECS-native:
-//! every option button carries [`Md3SimpleDialogOptionButton`] (id, index,
-//! selected), the stock `Activate` fires on the button, and the spawn
-//! additionally emits [`Md3SimpleDialogSelected`] on the dialog surface.
+//! scrim/surface/title machinery exists exactly once.
+//!
+//! It spawns each option as a row holding a reserve slot for the selected
+//! check glyph plus an `Md3CommonButton` (a `bevy_ui_widgets::Button`, the
+//! same widget the dialog action row uses).
+//!
+//! The options column lives in a foundation scroll viewport (WP-21-1/D2,
+//! Flutter's `Flexible(child: SingleChildScrollView(...))`,
+//! `dialog.dart:1336-1351`): the title section stays pinned outside the
+//! viewport while long option lists scroll instead of overflowing the
+//! scrim.
+//!
+//! Activation stays ECS-native: every option button carries
+//! [`Md3SimpleDialogOptionButton`] (id, index, selected), the stock
+//! `Activate` fires on the button, and the spawn additionally emits
+//! [`Md3SimpleDialogSelected`] on the dialog surface.
+//!
 //! Like a Flutter `SimpleDialogOption.onPressed`, activation then
 //! dismisses the dialog by default; `Md3SimpleDialogOption::closes_dialog(false)`
 //! keeps it open for hosts that decide themselves (`dialog.dart:616`).
+//!
 //! `AlertDialog.adaptive` is deliberately not reproduced here — the
 //! Cupertino variant belongs to `bevy_ui_cupertino`.
 
@@ -490,15 +500,19 @@ impl Default for Md3SimpleDialog {
 ///
 /// Flutter wraps the options in `Flexible(child: SingleChildScrollView(
 /// padding: effectiveContentPadding, child: ListBody(...)))`
-/// (`dialog.dart:1336-1351`) below a pinned title. The Bevy mirror is the
-/// same bundle the scrollable `Md3Dialog` viewport uses (state + Material
-/// config + drag observers, single writer via foundation): the viewport
-/// carries `Overflow::scroll_y` with `min_height: 0`/`flex_shrink: 1` so
-/// the height-capped dialog surface can shrink it, and the inner column
-/// carries the effective `contentPadding` (Flutter's scroll-view padding
-/// travels with the content). Each option is a row with Flutter's
-/// `SimpleDialogOption` padding holding the leading check slot and its
-/// text button.
+/// (`dialog.dart:1336-1351`) below a pinned title.
+///
+/// The Bevy mirror is the same bundle the scrollable `Md3Dialog` viewport
+/// uses (state + Material config + drag observers, single writer via
+/// foundation).
+///
+/// The viewport carries `Overflow::scroll_y` with `min_height: 0`/
+/// `flex_shrink: 1` so the height-capped dialog surface can shrink it, and
+/// the inner column carries the effective `contentPadding` (Flutter's
+/// scroll-view padding travels with the content).
+///
+/// Each option is a row with Flutter's `SimpleDialogOption` padding holding
+/// the leading check slot and its text button.
 fn spawn_simple_dialog_options(
     content: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,

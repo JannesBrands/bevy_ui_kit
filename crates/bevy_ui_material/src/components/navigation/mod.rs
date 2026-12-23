@@ -1,8 +1,10 @@
 //! Material Design 3 navigation components.
 //!
-//! The navigation category contains the app bar and toolbar in [`bars`] plus the
-//! navigation bar, navigation rail, navigation drawer, and tabs in
-//! [`destinations`]. Every builder spawns a themed entity tree, emits
+//! The navigation category contains the app bar and toolbar in [`bars`] plus
+//! the navigation bar, navigation rail, navigation drawer, and tabs in
+//! [`destinations`].
+//!
+//! Every builder spawns a themed entity tree, emits
 //! [`crate::core::events::Md3SelectionChanged`] from the owning surface, and
 //! shares its destination model with the other navigation widgets.
 //!
@@ -11,14 +13,17 @@
 //! Navigation builders all use the child-spawner contract: configure the
 //! builder, then call `spawn(parent: &mut ChildSpawnerCommands, theme:
 //! &Md3Theme)` — the builder owns its subtree, observers, and theming
-//! snapshot, and returns the root entity. (The crate's second contract,
-//! `spawn(commands: &mut Commands, parent: Entity, theme)` for banners,
-//! tooltips, and indicators, lives in the communication category; see the
-//! containment module docs for both contracts spelled out.) Runtime
-//! changes after spawn go through the state components (`Md3NavigationState`,
-//! `Md3TabsState`, …) the spawn installs; the surface sync systems mirror
-//! them into layout, scrims, and accessibility selection (`Md3Selected`
-//! plus `Md3A11yMeta::selected`).
+//! snapshot, and returns the root entity.
+//!
+//! (The crate's second contract, `spawn(commands: &mut Commands, parent:
+//! Entity, theme)` for banners, tooltips, and indicators, lives in the
+//! communication category; see the containment module docs for both
+//! contracts spelled out.)
+//!
+//! Runtime changes after spawn go through the state components
+//! (`Md3NavigationState`, `Md3TabsState`, …) the spawn installs; the surface
+//! sync systems mirror them into layout, scrims, and accessibility selection
+//! (`Md3Selected` plus `Md3A11yMeta::selected`).
 
 use bevy::app::{App, Plugin, Update};
 use bevy::ecs::resource::Resource;
@@ -114,10 +119,12 @@ struct Md3NavigationRegistered;
 /// `rail_expanded`, tab indicator motion, hover layers), so its frame
 /// systems register here rather than inside [`crate::core::a11y::Md3A11yPlugin`]
 /// (which previously hosted them as the only always-present headless
-/// registration point). The systems are inert without navigation entities,
-/// so hosts that spawn navigation widgets on a core-only bundle add this
-/// plugin alongside [`crate::Md3CorePlugin`]; [`crate::Md3Plugin`] already
-/// registers it next to the core bundle.
+/// registration point).
+///
+/// The systems are inert without navigation entities, so hosts that spawn
+/// navigation widgets on a core-only bundle add this plugin alongside
+/// [`crate::Md3CorePlugin`]; [`crate::Md3Plugin`] already registers it next
+/// to the core bundle.
 ///
 /// Schedule and ordering are unchanged from the former a11y-hosted
 /// registration: edge strips, scrim, and tab indicators run in `Update`

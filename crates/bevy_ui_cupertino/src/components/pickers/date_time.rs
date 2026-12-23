@@ -1,3 +1,6 @@
+//! Date/time value type and proleptic-Gregorian date arithmetic used by the
+//! pickers.
+
 use bevy_ui_foundation::date::{self as foundation_date, Date, Locale, MonthWidth, WeekdayWidth};
 
 // ── Date math ─────────────────────────────────────────────────────────────

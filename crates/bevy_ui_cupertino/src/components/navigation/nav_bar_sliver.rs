@@ -1,3 +1,5 @@
+//! The sliver-style large-title navigation bar, `CupertinoSliverNavigationBar`.
+
 use super::nav_bar::{CupertinoNavigationBar, CupertinoSliverNavigationBarMarker};
 use super::{
     Commands, CupertinoDynamicColor, CupertinoNavBarBottomMode, CupertinoNavBarLeadingKind,
@@ -9,11 +11,13 @@ use crate::components::text_inputs::CupertinoSearchTextField;
 /// Fluent builder for the large-title (sliver-style) navigation bar.
 ///
 /// Flutter's `CupertinoSliverNavigationBar` is a sliver that collapses while
-/// the page scrolls. `bevy_ui` has no sliver protocol, so this crate renders the
-/// expanded visual state as a static header: the standard 44 dp row on top and
-/// the 52 dp large-title section below it (96 dp total). The bar does not react
-/// to scroll offsets. Flutter also collapses the large title in landscape
-/// orientation; without a `MediaQuery` the Bevy header cannot observe that, so
+/// the page scrolls. `bevy_ui` has no sliver protocol, so this crate renders
+/// the expanded visual state as a static header: the standard 44 dp row on top
+/// and the 52 dp large-title section below it (96 dp total). The bar does not
+/// react to scroll offsets.
+///
+/// Flutter also collapses the large title in landscape orientation; without a
+/// `MediaQuery` the Bevy header cannot observe that, so
 /// [`CupertinoSliverNavigationBar::collapsed`] exposes the same presentation
 /// explicitly.
 #[derive(Debug, Clone)]

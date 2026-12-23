@@ -41,8 +41,9 @@ pub enum Md3DropdownCloseBehavior {
     None,
 }
 
-/// Emitted when a [`Md3DropdownMenu`](super::dropdown::Md3DropdownMenu) selection is committed (pointer,
-/// keyboard Enter, or programmatic via the selection pipeline).
+/// Emitted when a [`Md3DropdownMenu`](super::dropdown::Md3DropdownMenu)
+/// selection is committed (pointer, keyboard Enter, or programmatic via
+/// the selection pipeline).
 ///
 /// Mirrors Flutter's `onSelected` (`dropdown_menu.dart:452`): `index`
 /// is `None` (and `value` empty) when Enter submits with no highlight,
@@ -107,13 +108,16 @@ pub(crate) struct Md3DropdownFieldOwner {
 /// Marks the host-supplied focus-node entity of a dropdown menu
 /// (md-inputs WP-27-1/MAT-18; Flutter `focusNode`,
 /// `dropdown_menu.dart:502`): the crate-internal equivalent of
-/// Flutter's long-lived `FocusNode` object. The spawn registers the
-/// tab stop (and focus ring) on this entity instead of the inner
-/// text field, and the frame sync hands `InputFocus` from this
-/// entity to the editable field in the same pass that observes it
-/// there, so programmatic or tab focus on the host node reaches
-/// the field's text editing (Bevy's single `InputFocus` resource
-/// cannot hold both entities at once).
+/// Flutter's long-lived `FocusNode` object.
+///
+/// The spawn registers the tab stop (and focus ring) on this entity
+/// instead of the inner text field, and the frame sync hands
+/// `InputFocus` from this entity to the editable field in the same
+/// pass that observes it there, so programmatic or tab focus on the
+/// host node reaches the field's text editing.
+///
+/// Bevy's single `InputFocus` resource cannot hold both entities at
+/// once.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Md3DropdownFocusNode {
     /// The owning dropdown menu root.
@@ -187,19 +191,21 @@ impl Md3DropdownMenuState {
         Some(dropdown_entry_value(item).to_owned())
     }
 }
-/// Cycles the menu highlight with ArrowDown/ArrowUp (WP-26-9/
+/// Cycles the menu highlight with `ArrowDown`/`ArrowUp` (WP-26-9/
 /// MAT-18; Flutter `handleDownKey`/`handleUpKey`,
 /// `dropdown_menu.dart:1053-1100`).
 ///
 /// Only an open, enabled menu with at least one enabled entry
 /// navigates. The highlight steps through the filtered positions,
-/// skipping disabled entries (wrapping at both ends; from no
+/// skipping disabled entries and wrapping at both ends. From no
 /// highlight, Down starts at the first enabled entry and Up at the
-/// last, matching Flutter's `??= -1` / `??= 0` seeds). The field
-/// text follows the highlighted label — selection itself is
-/// committed by Enter or pointer activation, like Flutter. Shared
-/// by the field's `FocusedInput` observer (headless/bubbled keys)
-/// and the native-mode delegation in the text keyboard dispatch.
+/// last, matching Flutter's `??= -1` / `??= 0` seeds.
+///
+/// The field text follows the highlighted label; selection itself is
+/// committed by Enter or pointer activation, like Flutter. Shared by
+/// the field's `FocusedInput` observer (headless/bubbled keys) and the
+/// native-mode delegation in the text keyboard dispatch.
+///
 /// Returns whether the key was consumed.
 #[allow(
     clippy::too_many_arguments,
@@ -274,8 +280,9 @@ pub(crate) fn handle_dropdown_menu_nav_key(
 /// recorded at spawn: an enabled trigger is a tab stop carrying a focus
 /// ring, a disabled one carries neither (and regains the spawn-time
 /// `InteractionDisabled`/`Md3Disabled` markers), matching the other toggles'
-/// `Changed` syncs. Writes are presence-checked, so steady frames stay
-/// write-free.
+/// `Changed` syncs.
+///
+/// Writes are presence-checked, so steady frames stay write-free.
 pub(crate) fn sync_dropdown_menu_state_system(
     mut commands: Commands,
     mut focus: Option<bevy::ecs::system::ResMut<InputFocus>>,

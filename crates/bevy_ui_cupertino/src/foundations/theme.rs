@@ -5,39 +5,46 @@
 //! appearance: brightness, contrast, interface level, the dynamic colour roles,
 //! the Apple HIG text theme, the icon theme, Reduced Motion, text scale, and
 //! writing direction.
+//!
 //! [`sync_cupertino_theme_colors_system`] re-resolves every entity that opted
 //! into a [`CupertinoBgColor`], [`CupertinoTextColor`], [`CupertinoBorderColor`],
 //! or [`CupertinoIconColor`] binding whenever the theme changes, so a runtime
 //! light/dark or contrast switch never leaves a baked stale colour behind.
-//! Elevation-dependent bindings resolve their level from the nearest
-//! [`super::colors::CupertinoInterfaceLevelScope`] ancestor-or-self when one
-//! is in reach (bounded walk, theme field as fallback); a subtree may
-//! instead carry a [`super::colors::CupertinoThemeScope`], in which case
-//! runtime bindings resolve brightness/contrast against the nearest
-//! such scope's theme snapshot (same bounded walk, global theme as
-//! fallback) while the level axis keeps resolving independently; the
-//! runtime font/icon/direction/locale syncs resolve their snapshot
-//! fields through the same walk (`super::scope`, WP-24-7/CUP-F02); a
-//! snapshot whose `brightness` is `None` resolves against the live
-//! platform-brightness cache instead of its frozen snapshot cache
-//! (Flutter's `brightnessOf` fallback, `cupertino/theme.dart:90-94`,
-//! CUP-T01). The [`super::colors::CupertinoInterfaceLevel`] resource
-//! and the theme's `interface_level` field are kept bidirectionally
-//! in sync per frame.
-//! Brightness follows the platform by default: [`CupertinoThemeData::brightness`]
-//! is an optional override (Flutter's nullable `brightness`,
-//! `cupertino/theme.dart:22-35`), and the sync in [`super::theme_sync`]
-//! materialises the primary window's appearance into a cached platform
-//! value (Flutter's `brightnessOf`, `cupertino/theme.dart:90-94`) that
-//! `resolved_brightness()` falls back to; the same module converges a
-//! direct `primary_color` mutation onto the derived action styles.
+//!
+//! Colour resolution is scoped:
+//!
+//! - Elevation-dependent bindings take their level from the nearest
+//!   [`super::colors::CupertinoInterfaceLevelScope`] ancestor-or-self when one
+//!   is in reach (bounded walk, theme field as fallback).
+//! - A subtree may instead carry a [`super::colors::CupertinoThemeScope`].
+//!   Runtime bindings then resolve brightness/contrast against the nearest
+//!   such scope's theme snapshot (same bounded walk, global theme as
+//!   fallback), while the level axis keeps resolving independently.
+//! - The runtime font/icon/direction/locale syncs resolve their snapshot
+//!   fields through the same walk (`super::scope`, WP-24-7/CUP-F02).
+//! - A snapshot whose `brightness` is `None` resolves against the live
+//!   platform-brightness cache instead of its frozen snapshot cache (Flutter's
+//!   `brightnessOf` fallback, `cupertino/theme.dart:90-94`, CUP-T01).
+//!
+//! The [`super::colors::CupertinoInterfaceLevel`] resource and the theme's
+//! `interface_level` field are kept bidirectionally in sync per frame.
+//!
+//! Brightness follows the platform by default:
+//! [`CupertinoThemeData::brightness`] is an optional override (Flutter's
+//! nullable `brightness`, `cupertino/theme.dart:22-35`).
+//!
+//! The sync in [`super::theme_sync`] materialises the primary window's
+//! appearance into a cached platform value (Flutter's `brightnessOf`,
+//! `cupertino/theme.dart:90-94`) that `resolved_brightness()` falls back to.
+//! The same module converges a direct `primary_color` mutation onto the
+//! derived action styles.
 //!
 //! [`CupertinoFocusHalo`] follows Flutter's
 //! `FocusHighlightMode.traditional`: the halo is painted only for focus that
 //! was acquired through keyboard traversal, never for a pointer press. The
-//! policy and paint live in [`super::focus_halo`] (a `bevy_ui` `Outline`),
-//! so the whole module runs headless under `MinimalPlugins` without a
-//! renderer, window, or asset server.
+//! policy and paint live in [`super::focus_halo`] (a `bevy_ui` `Outline`), so
+//! the whole module runs headless under `MinimalPlugins` without a renderer,
+//! window, or asset server.
 
 use bevy::app::{App, Plugin, Update};
 use bevy::color::Color;
@@ -101,51 +108,51 @@ pub struct CupertinoThemeData {
     ///
     /// `None` (the default) follows the platform appearance, mirroring
     /// Flutter's nullable `CupertinoThemeData.brightness`
-    /// (`cupertino/theme.dart:22-35,441,455`): colour resolution uses
-    /// [`Self::resolved_brightness`], which falls back to the cached
-    /// platform brightness the appearance sync materialises from the
-    /// primary window (Flutter's `brightnessOf` →
-    /// `MediaQuery.platformBrightnessOf`, `cupertino/theme.dart:90-94`,
-    /// `cupertino/app.dart:659`). Headless hosts without a window keep
-    /// the light cache, so a default theme resolves light until a
-    /// window (or a host-fed
-    /// [`bevy_ui_foundation::MediaQueryData`] brightness) says
-    /// otherwise. Pin an appearance with
-    /// [`Self::with_brightness`]/[`Self::with_brightness_override`];
-    /// return to platform-following with
-    /// [`Self::follow_platform_brightness`]. Migration from the former
-    /// non-nullable field: `theme.brightness = X` becomes
-    /// `theme.brightness = Some(X)` or `.with_brightness(X)`, and the
+    /// (`cupertino/theme.dart:22-35,441,455`). Colour resolution uses
+    /// [`Self::resolved_brightness`], which falls back to the cached platform
+    /// brightness the appearance sync materialises from the primary window
+    /// (Flutter's `brightnessOf` → `MediaQuery.platformBrightnessOf`,
+    /// `cupertino/theme.dart:90-94`, `cupertino/app.dart:659`).
+    ///
+    /// Headless hosts without a window keep the light cache, so a default
+    /// theme resolves light until a window (or a host-fed
+    /// [`bevy_ui_foundation::MediaQueryData`] brightness) says otherwise. Pin
+    /// an appearance with
+    /// [`Self::with_brightness`]/[`Self::with_brightness_override`]; return to
+    /// platform-following with [`Self::follow_platform_brightness`].
+    ///
+    /// Migration from the former non-nullable field: `theme.brightness = X`
+    /// becomes `theme.brightness = Some(X)` or `.with_brightness(X)`, and the
     /// former fixed-light default becomes an explicit `Some(Light)`.
     pub brightness: Option<CupertinoBrightness>,
-    /// Cached platform brightness materialised by the appearance sync
-    /// in [`super::theme_sync`] (initial primary-window value, then
-    /// `WindowThemeChanged` messages; a host-fed
-    /// [`bevy_ui_foundation::MediaQueryData`] brightness seeds it
-    /// until a window source has spoken). Crate-private: hosts observe
-    /// it only through [`Self::resolved_brightness`] and steer it by
-    /// leaving [`Self::brightness`] at `None`. Defaults to
-    /// [`CupertinoBrightness::Light`] so headless resolution is light,
-    /// exactly like Flutter's `MediaQueryData` default
-    /// (`widgets/media_query.dart:223`).
+    /// Cached platform brightness materialised by the appearance sync.
+    ///
+    /// Set in [`super::theme_sync`] from the initial primary-window value,
+    /// then `WindowThemeChanged` messages; a host-fed
+    /// [`bevy_ui_foundation::MediaQueryData`] brightness seeds it until a
+    /// window source has spoken. Crate-private: hosts observe it only through
+    /// [`Self::resolved_brightness`] and steer it by leaving
+    /// [`Self::brightness`] at `None`. Defaults to
+    /// [`CupertinoBrightness::Light`] so headless resolution is light, exactly
+    /// like Flutter's `MediaQueryData` default (`widgets/media_query.dart:223`).
     pub(crate) platform_brightness: CupertinoBrightness,
     /// Whether the high-contrast quadrant of dynamic colours is active.
     pub high_contrast: bool,
     /// Interface level; modals, sheets, and popovers resolve the elevated
     /// quadrant.
     ///
-    /// The global fallback for colour resolution, kept bidirectionally
+    /// This is the global fallback for colour resolution, kept bidirectionally
     /// in sync with the [`CupertinoInterfaceLevel`] resource by
-    /// [`sync_cupertino_interface_level_system`]: whichever side a host
-    /// changes wins on the next frame, and only unequal values are
-    /// written, so the pair converges without a write loop. Subtrees
-    /// override this level per entity with a
-    /// [`CupertinoInterfaceLevelScope`] component on an ancestor (the
-    /// nearest scope wins); the scope affects only runtime colour
-    /// bindings, never values a builder already authored at spawn
-    /// from a cloned theme. A subtree under a [`CupertinoThemeScope`]
-    /// likewise takes its level from that snapshot's field when no
-    /// interface-level scope is in reach.
+    /// [`sync_cupertino_interface_level_system`]: whichever side a host changes
+    /// wins on the next frame, and only unequal values are written, so the pair
+    /// converges without a write loop.
+    ///
+    /// Subtrees override this level per entity with a
+    /// [`CupertinoInterfaceLevelScope`] component on an ancestor (the nearest
+    /// scope wins). The scope affects only runtime colour bindings, never
+    /// values a builder already authored at spawn from a cloned theme. A
+    /// subtree under a [`CupertinoThemeScope`] likewise takes its level from
+    /// that snapshot's field when no interface-level scope is in reach.
     pub interface_level: CupertinoUserInterfaceLevel,
     /// Primary accent colour (default `CupertinoColors::ACTIVE_BLUE`).
     pub primary_color: CupertinoDynamicColor,
@@ -326,21 +333,22 @@ impl CupertinoThemeData {
 
     /// Returns the theme with [`Self::primary_color`] replaced.
     ///
-    /// The `action`, `action_small`, and `nav_action` text styles
-    /// follow the new primary colour only where their colour is
-    /// *derived* from it, mirroring Flutter's derivation of those
-    /// styles from `primaryColor` (`cupertino/theme.dart:255-259`,
-    /// `cupertino/text_theme.dart:196-228`; WP-28-1, CUP-F04): a
-    /// style installed as explicit (through the text-theme
-    /// `with_action*`/`with_*_color` builders) keeps its colour
-    /// verbatim even when it coincidentally equals the previous
-    /// primary, and a colourless derived style is filled from the
-    /// new primary. Provenance travels with
-    /// [`Self::with_text_theme`]; a colour assigned directly to a
-    /// style field bypasses the builders and is recognised as
+    /// The `action`, `action_small`, and `nav_action` text styles follow the
+    /// new primary colour only where their colour is *derived* from it,
+    /// mirroring Flutter's derivation of those styles from `primaryColor`
+    /// (`cupertino/theme.dart:255-259`, `cupertino/text_theme.dart:196-228`;
+    /// WP-28-1, CUP-F04):
+    ///
+    /// - A style installed as explicit (through the text-theme
+    ///   `with_action*`/`with_*_color` builders) keeps its colour verbatim,
+    ///   even when it coincidentally equals the previous primary.
+    /// - A colourless derived style is filled from the new primary.
+    ///
+    /// Provenance travels with [`Self::with_text_theme`]; a colour assigned
+    /// directly to a style field bypasses the builders and is recognised as
     /// explicit by the runtime cascade
-    /// ([`super::theme_sync::sync_cupertino_primary_cascade_system`])
-    /// on its next pass.
+    /// ([`super::theme_sync::sync_cupertino_primary_cascade_system`]) on its
+    /// next pass.
     #[must_use]
     pub const fn with_primary_color(mut self, color: CupertinoDynamicColor) -> Self {
         self.primary_color = color;
@@ -434,13 +442,16 @@ impl CupertinoThemeData {
     ///
     /// Fluent counterpart of setting [`Self::text_scale`] through a
     /// [`CupertinoTextScaler`]: [`CupertinoTextScaler::Linear`] and
-    /// [`CupertinoTextScaler::NoScaling`] ignore the current scale,
-    /// [`CupertinoTextScaler::Clamped`] narrows it, and a font-size
-    /// [`CupertinoTextScaler::Custom`] is evaluated at unit size for
-    /// this plain-factor field (attach the converted foundation
-    /// [`TextScaler`](bevy_ui_foundation::TextScaler) component for
-    /// non-linear per-size scaling). The stored value is always
-    /// sanitised, exactly like [`Self::with_text_scale`].
+    /// [`CupertinoTextScaler::NoScaling`] ignore the current scale while
+    /// [`CupertinoTextScaler::Clamped`] narrows it.
+    ///
+    /// A font-size [`CupertinoTextScaler::Custom`] is evaluated at unit size
+    /// for this plain-factor field (attach the converted foundation
+    /// [`TextScaler`](bevy_ui_foundation::TextScaler) component for non-linear
+    /// per-size scaling).
+    ///
+    /// The stored value is always sanitised, exactly like
+    /// [`Self::with_text_scale`].
     #[must_use]
     pub fn with_text_scaler(mut self, scaler: CupertinoTextScaler) -> Self {
         self.text_scale = scaler.resolve(self.text_scale);
@@ -512,16 +523,15 @@ impl CupertinoThemeData {
 
     /// Resolves brightness against an explicit `platform` fallback.
     ///
-    /// The scoped-resolution spelling of [`Self::resolved_brightness`]:
-    /// a pinned [`Self::brightness_override`] wins, otherwise
-    /// `platform` stands in for the live
-    /// `MediaQuery.platformBrightnessOf` lookup (Flutter
+    /// The scoped-resolution spelling of [`Self::resolved_brightness`]: a
+    /// pinned [`Self::brightness_override`] wins, otherwise `platform` stands
+    /// in for the live `MediaQuery.platformBrightnessOf` lookup (Flutter
     /// `cupertino/theme.dart:90-94`: the nearest enclosing theme's
     /// `brightness ?? MediaQuery.platformBrightnessOf(context)`).
-    /// The colour sync passes the global theme's materialised
-    /// platform cache here so a [`CupertinoThemeScope`] snapshot with
-    /// `brightness: None` follows live platform changes instead of
-    /// its own frozen cache (CUP-T01).
+    ///
+    /// The colour sync passes the global theme's materialised platform cache
+    /// here so a [`CupertinoThemeScope`] snapshot with `brightness: None`
+    /// follows live platform changes instead of its own frozen cache (CUP-T01).
     #[must_use]
     pub(crate) const fn resolved_brightness_or_platform(
         &self,
@@ -620,9 +630,9 @@ pub struct CupertinoIconColor(pub CupertinoDynamicColor);
 /// Pure core of [`sync_cupertino_interface_level_system`], mirroring the
 /// foundation's `sync_reduced_motion` pattern: `previous` is the
 /// `(theme, resource)` pair after the last call (always converged), so
-/// whichever side diverged from it since is the host's change and wins;
-/// when both diverged, the theme wins, exactly as the reduced-motion
-/// bridge documents.
+/// whichever side diverged from it since is the host's change and wins; when
+/// both diverged, the theme wins, exactly as the reduced-motion bridge
+/// documents.
 fn converged_interface_level(
     theme_level: CupertinoUserInterfaceLevel,
     resource_level: CupertinoUserInterfaceLevel,
@@ -640,17 +650,19 @@ fn converged_interface_level(
 /// Keeps [`CupertinoInterfaceLevel`] and
 /// [`CupertinoThemeData::interface_level`] bidirectionally in sync.
 ///
-/// Whichever side changed since the previous frame wins and is propagated
-/// to the other, so hosts may drive the global level from either entry
-/// point (including toggling back to `Base`). Only unequal values
-/// are ever written and the previous pair is updated to the converged
-/// value, so the system's own writes are never mistaken for host changes
-/// on the next frame — no ping-pong write loop. If both sides change in
-/// the same frame to conflicting values, the theme field wins, the
-/// reduced-motion bridge's documented tie-break. Registered (chained
-/// before [`sync_cupertino_theme_colors_system`]) by
-/// [`CupertinoThemePlugin`], so a resource change applies to colour
-/// bindings on the next frame's update.
+/// Whichever side changed since the previous frame wins and is propagated to
+/// the other, so hosts may drive the global level from either entry point
+/// (including toggling back to `Base`).
+///
+/// Only unequal values are ever written and the previous pair is updated to
+/// the converged value, so the system's own writes are never mistaken for host
+/// changes on the next frame — no ping-pong write loop.
+///
+/// If both sides change in the same frame to conflicting values, the theme
+/// field wins, the reduced-motion bridge's documented tie-break. Registered
+/// (chained before [`sync_cupertino_theme_colors_system`]) by
+/// [`CupertinoThemePlugin`], so a resource change applies to colour bindings
+/// on the next frame's update.
 pub fn sync_cupertino_interface_level_system(
     mut theme: ResMut<CupertinoThemeData>,
     mut level: ResMut<CupertinoInterfaceLevel>,
@@ -668,18 +680,21 @@ pub fn sync_cupertino_interface_level_system(
 
 /// Nearest scoped axes at or above `entity`, if within reach.
 ///
-/// One bounded walk of the `ChildOf` chain (self first, so a scoped
-/// root's own bindings resolve under its scope, like a `CupertinoSheet`
-/// body) collecting the nearest [`CupertinoInterfaceLevelScope`] level
-/// and the nearest [`CupertinoThemeScope`] entity — whichever axes the
-/// caller asked for (`want_level`/`want_theme`) — for at most
-/// `bevy_ui_foundation::MAX_ANCESTOR_WALK` steps, so a corrupted
-/// hierarchy cycle stops at the bound and falls back to the global
-/// theme instead of looping. The axes resolve independently, mirroring
-/// Flutter's separate nearest-enclosing lookups for the level
+/// One bounded walk of the `ChildOf` chain (self first, so a scoped root's own
+/// bindings resolve under its scope, like a `CupertinoSheet` body) collecting
+/// the nearest [`CupertinoInterfaceLevelScope`] level and the nearest
+/// [`CupertinoThemeScope`] entity — whichever axes the caller asked for
+/// (`want_level`/`want_theme`) — for at most
+/// `bevy_ui_foundation::MAX_ANCESTOR_WALK` steps.
+///
+/// A corrupted hierarchy cycle therefore stops at the bound and falls back to
+/// the global theme instead of looping.
+///
+/// The axes resolve independently, mirroring Flutter's separate
+/// nearest-enclosing lookups for the level
 /// (`cupertino/interface_level.dart:41-49`) and the theme
-/// (`cupertino/theme.dart`); the returned theme entity lets the caller
-/// borrow the snapshot without cloning it.
+/// (`cupertino/theme.dart`); the returned theme entity lets the caller borrow
+/// the snapshot without cloning it.
 #[allow(
     clippy::too_many_arguments,
     reason = "one bounded ancestor walk: the hierarchy query plus both scope queries and the two axis requests share the walk"
@@ -716,12 +731,13 @@ fn nearest_scopes_at(
 /// Only bindings whose quadrant actually varies along an axis a scope can
 /// steer pay for the ancestor walk; a constant colour resolves identically
 /// under every theme and level. The effective theme is the nearest theme
-/// scope's snapshot when one is in reach, else the global theme; the level
-/// is the nearest level scope's, else the effective theme's field. A
-/// snapshot with `brightness: None` takes its brightness from the global
+/// scope's snapshot when one is in reach, else the global theme; the level is
+/// the nearest level scope's, else the effective theme's field.
+///
+/// A snapshot with `brightness: None` takes its brightness from the global
 /// theme's live platform cache rather than the snapshot's frozen cache
-/// (Flutter's `brightnessOf`, `cupertino/theme.dart:90-94`), so scoped
-/// subtrees follow platform changes like unscoped ones (CUP-T01).
+/// (Flutter's `brightnessOf`, `cupertino/theme.dart:90-94`), so scoped subtrees
+/// follow platform changes like unscoped ones (CUP-T01).
 #[allow(
     clippy::too_many_arguments,
     reason = "one scoped resolution: the global theme plus both scope queries and the hierarchy share the bounded walk"
@@ -779,26 +795,32 @@ fn resolve_binding_color(
 /// may be spawned with just its binding and receive the `bevy_ui` colour on the
 /// next frame. Idle frames stay write-free.
 ///
-/// Elevation-dependent bindings resolve their level against the nearest
-/// [`CupertinoInterfaceLevelScope`] ancestor-or-self (bounded walk, theme
-/// field as fallback, like Flutter's `maybeOf` in
-/// `cupertino/colors.dart:1017-1019`); dynamic bindings under a
-/// [`CupertinoThemeScope`] resolve brightness/contrast against the
-/// nearest such scope's theme snapshot instead of the global theme (same
-/// bounded walk; the snapshot's level is the fallback when no
-/// interface-level scope is in reach), except that a snapshot with
-/// `brightness: None` follows the global theme's live platform cache
-/// (CUP-T01). A scope of either kind added,
-/// mutated, removed, or reparented-over since the previous frame makes
-/// the bindings it can affect due again the same way a theme change
-/// does. The ancestor walk runs only for bindings that are actually due
-/// *and* could change under a scope (elevation-dependent for the level
-/// axis, dynamic for the theme axis) *and* while at least one relevant
-/// scope exists — every other binding resolves directly from the theme,
-/// so deep hierarchies with many inactive bindings cost no walks on
-/// idle frames, and with no scope anywhere the walk never runs at all.
-/// Spawn-time values without a binding component are never rewritten:
-/// the scope steers only these runtime bindings (decision F-02).
+/// Resolution is scoped:
+///
+/// - Elevation-dependent bindings resolve their level against the nearest
+///   [`CupertinoInterfaceLevelScope`] ancestor-or-self (bounded walk, theme
+///   field as fallback, like Flutter's `maybeOf` in
+///   `cupertino/colors.dart:1017-1019`).
+/// - Dynamic bindings under a [`CupertinoThemeScope`] resolve
+///   brightness/contrast against the nearest such scope's theme snapshot
+///   instead of the global theme (same bounded walk; the snapshot's level is
+///   the fallback when no interface-level scope is in reach). A snapshot with
+///   `brightness: None` follows the global theme's live platform cache
+///   (CUP-T01).
+///
+/// A scope of either kind added, mutated, removed, or reparented-over since the
+/// previous frame makes the bindings it can affect due again the same way a
+/// theme change does.
+///
+/// The ancestor walk runs only for bindings that are actually due *and* could
+/// change under a scope (elevation-dependent for the level axis, dynamic for
+/// the theme axis) *and* while at least one relevant scope exists.
+///
+/// Every other binding resolves directly from the theme, so deep hierarchies
+/// with many inactive bindings cost no walks on idle frames, and with no scope
+/// anywhere the walk never runs at all. Spawn-time values without a binding
+/// component are never rewritten: the scope steers only these runtime bindings
+/// (decision F-02).
 #[allow(
     clippy::too_many_arguments,
     reason = "one gated pass: the binding queries plus the scope/hierarchy dirty-signal queries share the resolved-colour gating"
@@ -904,14 +926,16 @@ struct CupertinoThemeRegistered;
 /// [`CupertinoInterfaceLevel`] is initialised (unless the host already
 /// inserted one) and kept bidirectionally in sync with
 /// [`CupertinoThemeData::interface_level`] by
-/// [`sync_cupertino_interface_level_system`], chained ahead of the
-/// colour sync so a change on either side applies to bindings on the
-/// next frame. The chain also carries the primary-colour cascade and
-/// the platform-brightness cache sync from [`super::theme_sync`]
-/// ahead of the colour sync (interface level → primary cascade →
-/// platform cache → colour sync), so a default theme follows the OS
-/// appearance (Flutter's `brightnessOf`,
-/// `cupertino/theme.dart:90-94`) with no opt-in plugin. The foundation's
+/// [`sync_cupertino_interface_level_system`], chained ahead of the colour sync
+/// so a change on either side applies to bindings on the next frame.
+///
+/// The chain also carries the primary-colour cascade and the
+/// platform-brightness cache sync from [`super::theme_sync`] ahead of the
+/// colour sync (interface level → primary cascade → platform cache → colour
+/// sync), so a default theme follows the OS appearance (Flutter's
+/// `brightnessOf`, `cupertino/theme.dart:90-94`) with no opt-in plugin.
+///
+/// The foundation's
 /// [`OpacityPropagationSet`](bevy_ui_foundation::OpacityPropagationSet) is
 /// also ordered after the colour sync, so opacity base capture observes
 /// theme-resolved colours rather than spawn-time seeds.

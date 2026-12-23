@@ -20,6 +20,7 @@ pub(super) struct SegmentReadout {
     pub status: Entity,
 }
 
+/// Updates the segment readout and status texts when a segmented control changes.
 pub(super) fn on_segmented_changed(
     changed: On<CupertinoSegmentedChanged>,
     infos: Query<&SegmentReadout>,

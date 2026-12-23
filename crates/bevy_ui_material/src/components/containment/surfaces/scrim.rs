@@ -38,23 +38,26 @@ use bevy_ui_foundation::{
 /// Opacity of the M3 scrim token (`ColorScheme.scrim` at 32 %).
 ///
 /// Side sheets keep using it as their modal barrier default, as does
-/// the modal navigation rail. The Flutter *routes* do not: dialogs,
-/// modal drawers, and modal bottom sheets default their barriers to
-/// `Colors.black54` (0.54) instead — see [`DIALOG_BARRIER_ALPHA`],
-/// `NAVIGATION_DRAWER_SCRIM_OPACITY` (`drawer.dart:694`), and
-/// `BOTTOM_SHEET_BARRIER_ALPHA` (`bottom_sheet.dart:1106`) (md-nav
-/// WP-21-1, NAV-02).
+/// the modal navigation rail.
+///
+/// The Flutter *routes* do not: dialogs, modal drawers, and modal bottom
+/// sheets default their barriers to `Colors.black54` (0.54) instead — see
+/// [`DIALOG_BARRIER_ALPHA`], `NAVIGATION_DRAWER_SCRIM_OPACITY`
+/// (`drawer.dart:694`), and `BOTTOM_SHEET_BARRIER_ALPHA`
+/// (`bottom_sheet.dart:1106`) (md-nav WP-21-1, NAV-02).
 pub const MODAL_SCRIM_ALPHA: f32 = 0.32;
 
 /// Opacity of the barrier behind a modal dialog.
 ///
 /// Source: Flutter `DialogRoute` defaults its `barrierColor` to
 /// `Colors.black54` (`dialog.dart:1824`), and the `showDialog` fallback
-/// chain ends at the same colour (`dialog.dart:1654-1658`) — black at
-/// 54 % opacity, not the M3 scrim token's 32 %
+/// chain ends at the same colour (`dialog.dart:1654-1658`).
+///
+/// That is black at 54 % opacity, not the M3 scrim token's 32 %
 /// ([`MODAL_SCRIM_ALPHA`], still the side-sheet/rail token; drawer and
-/// bottom-sheet routes now default to black54 as well, NAV-02). Hosts
-/// override it per dialog via `Md3Dialog::barrier_color`.
+/// bottom-sheet routes now default to black54 as well, NAV-02).
+///
+/// Hosts override it per dialog via `Md3Dialog::barrier_color`.
 pub const DIALOG_BARRIER_ALPHA: f32 = 0.54;
 
 /// Duration of the dialog surface/barrier fade in seconds.
@@ -82,17 +85,24 @@ pub(crate) const DIALOG_INSET_DEFAULT_CURVE: EasingCurve =
 ///
 /// M3 dialogs and modal sheets fade the barrier on the same clock as their
 /// surface (Flutter `DialogRoute`/`ModalBottomSheetRoute` drive the barrier
-/// from the route animation). Foundation's `UiFoundationPlugin` already
-/// registers the animated-primitive step systems,
-/// which advance [`AnimatedOpacityState`] and write [`UiOpacity`] every
-/// frame; dismissal observers retarget the timed curve and
+/// from the route animation).
+///
+/// Foundation's `UiFoundationPlugin` already registers the animated-primitive
+/// step systems, which advance [`AnimatedOpacityState`] and write
+/// [`UiOpacity`] every frame.
+///
+/// Dismissal observers retarget the timed curve, and
 /// [`on_md3_scrim_transition_completed`] collapses the node to
-/// `Display::None` when the fade reaches zero. Reduced Motion is honored by
-/// the same runtime through [`UiMotionConfig`](bevy_ui_foundation::UiMotionConfig),
-/// which `Md3CorePlugin` mirrors from [`Md3Theme::reduced_motion`]
+/// `Display::None` when the fade reaches zero.
+///
+/// Reduced Motion is honored by the same runtime through
+/// [`UiMotionConfig`](bevy_ui_foundation::UiMotionConfig), which
+/// `Md3CorePlugin` mirrors from [`Md3Theme::reduced_motion`]
 /// (`src/lib.rs:239-247`), and by the zero durations the observers pass under
-/// Reduced Motion. A freshly spawned scrim starts settled, so an
-/// initially-present surface never fades its barrier in on the spawn frame.
+/// Reduced Motion.
+///
+/// A freshly spawned scrim starts settled, so an initially-present surface
+/// never fades its barrier in on the spawn frame.
 pub(crate) fn md3_scrim_visibility(visible: bool) -> (AnimatedOpacityState, UiOpacity) {
     let opacity = if visible { 1.0 } else { 0.0 };
     (
@@ -113,6 +123,7 @@ pub(crate) fn md3_scrim_visibility(visible: bool) -> (AnimatedOpacityState, UiOp
 /// open dialog plays Flutter's `DialogRoute` entry fade: the barrier starts
 /// at opacity 0 and fades in over [`DIALOG_FADE_SECS`] with `easeOut`
 /// (`dialog.dart` `transitionDuration`), synchronised with the surface.
+///
 /// Reduced Motion collapses the duration to zero via [`md3_dialog_fade`].
 pub(crate) fn md3_dialog_scrim_entry_visibility(
     visible: bool,
@@ -208,14 +219,17 @@ pub(crate) fn on_md3_scrim_transition_completed(
 /// `AnimatedPadding(padding: insetPadding, duration: 100 ms, curve:
 /// Curves.decelerate)` (`dialog.dart:306-310`); when the effective inset
 /// changes (for example with the view insets) the padding animates instead
-/// of jumping. This component carries that state on the dialog surface:
-/// inserting a replacement whose [`Self::target`] differs retargets the
-/// scrim's [`AnimatedPaddingState`] over [`Self::duration_secs`] with
+/// of jumping.
+///
+/// This component carries that state on the dialog surface: inserting a
+/// replacement whose [`Self::target`] differs retargets the scrim's
+/// [`AnimatedPaddingState`] over [`Self::duration_secs`] with
 /// [`Self::curve`] (see `sync_dialog_inset_padding_on_insert`), and Reduced
-/// Motion snaps through `UiMotionConfig`. The spawn path seeds
-/// `current == target`, so a freshly presented dialog renders at its
-/// authored inset without an entry jump, exactly like Flutter's first
-/// `AnimatedPadding` frame.
+/// Motion snaps through `UiMotionConfig`.
+///
+/// The spawn path seeds `current == target`, so a freshly presented dialog
+/// renders at its authored inset without an entry jump, exactly like
+/// Flutter's first `AnimatedPadding` frame.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 #[component(on_insert = sync_dialog_inset_padding_on_insert)]
 pub struct Md3DialogInsetPadding {
@@ -343,10 +357,12 @@ fn sync_dialog_inset_padding_on_insert(mut world: DeferredWorld, context: HookCo
 /// The `bevy_ui` layout bridge rewrites `Node::display` to
 /// [`Display::Flex`](Display::Flex) whenever an [`Md3LayoutSpec`] is added
 /// (`src/backend/bevy_ui/apply.rs:54-56`), which would re-show a dialog or
-/// sheet that was spawned closed. `Visibility` is not owned by the bridge and
-/// is respected by both UI extraction and picking
-/// (`bevy_ui-0.20.1/src/picking_backend.rs:92`), so it remains the authoritative
-/// "this surface is not on screen" flag for the spawn frame.
+/// sheet that was spawned closed.
+///
+/// `Visibility` is not owned by the bridge and is respected by both UI
+/// extraction and picking (`bevy_ui-0.20.1/src/picking_backend.rs:92`), so it
+/// remains the authoritative "this surface is not on screen" flag for the
+/// spawn frame.
 pub(crate) const fn md3_surface_visibility(visible: bool) -> Visibility {
     if visible {
         Visibility::Visible
@@ -375,9 +391,11 @@ impl Md3ModalScrim {
 /// `bevy_ui_widgets` turns a barrier press into a [`RequestClose`] that is
 /// queued behind the current pointer dispatch, so by the time the close request
 /// is observed it is indistinguishable from the `Escape` request the barrier
-/// raises from a bubbling `FocusedInput`. The flag is written by
-/// [`record_md3_barrier_press`] while the press is still being dispatched and
-/// lets the close observer attribute the request to the pointer.
+/// raises from a bubbling `FocusedInput`.
+///
+/// The flag is written by [`record_md3_barrier_press`] while the press is
+/// still being dispatched and lets the close observer attribute the request
+/// to the pointer.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct Md3BarrierPressPending {
     /// Whether a barrier press is waiting for its queued close request.
@@ -648,17 +666,22 @@ pub(crate) fn sync_md3_route_directionality_system(
 /// Shared by dialogs and modal sheets: the scrim tuple (barrier marker,
 /// press bookkeeping, animated opacity/padding, blocking pickable node on
 /// the modal layer, accessibility label) and the observer trio are
-/// identical, only the visibility seed, inset padding, flex placement,
-/// barrier colour, label, route anchor/direction, and the spawned
-/// surface differ. The surface spawn closure runs inside the route's
-/// Foundation [`DisplayFeatureSubScreenNode`] wrapper (ADAPT-29), so the
-/// wrapper's padding places the content in the display sub-screen and
-/// its published [`MediaQueryDataComponent`] carries the
-/// `remove_display_features`-reduced child query; the wrapper flex
-/// placement comes from `route_layout` (in-flow sheet docking, F40) and
-/// the wrapper is [`Pickable::IGNORE`] so barrier hits fall through to
-/// the scrim (F41). [`Md3ModalScrim::target`] is still wired to the
-/// surface entity afterwards.
+/// identical.
+///
+/// Only the visibility seed, inset padding, flex placement, barrier colour,
+/// label, route anchor/direction, and the spawned surface differ.
+///
+/// The surface spawn closure runs inside the route's Foundation
+/// [`DisplayFeatureSubScreenNode`] wrapper (ADAPT-29), so the wrapper's
+/// padding places the content in the display sub-screen and its published
+/// [`MediaQueryDataComponent`] carries the `remove_display_features`-reduced
+/// child query.
+///
+/// The wrapper flex placement comes from `route_layout` (in-flow sheet
+/// docking, F40) and the wrapper is [`Pickable::IGNORE`] so barrier hits fall
+/// through to the scrim (F41).
+///
+/// [`Md3ModalScrim::target`] is still wired to the surface entity afterwards.
 #[must_use]
 #[allow(
     clippy::too_many_arguments,

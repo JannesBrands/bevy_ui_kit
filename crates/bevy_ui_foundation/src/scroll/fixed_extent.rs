@@ -4,15 +4,18 @@
 //! The scroll offset stays a plain pixel offset on
 //! [`super::state::ScrollViewState`]/`ScrollPosition`: drags and wheel
 //! input write it through the existing foundation paths
-//! (`apply_user_offset` for drags/pans, `scroll_by` for wheel notches),
-//! and the moment the activity ends this policy picks the settling item
-//! — Flutter's `FixedExtentScrollPhysics.createBallisticSimulation`
-//! (`widgets/list_wheel_scroll_view.dart:500-573`): project the natural
-//! landing with the iOS friction simulation (`FrictionSimulation.final_x`
-//! at drag `0.135`), round that landing to the nearest item
-//! (`_getItemFromOffset`, `:370-382`), then either spring back to the
-//! current item (scenario 4, `:553-561`) or run a friction simulation
-//! that lands exactly on the settling item (scenario 5, `:566-571`).
+//! (`apply_user_offset` for drags/pans, `scroll_by` for wheel notches).
+//!
+//! The moment the activity ends this policy picks the settling item,
+//! following Flutter's `FixedExtentScrollPhysics.createBallisticSimulation`
+//! (`widgets/list_wheel_scroll_view.dart:500-573`). It projects the
+//! natural landing with the iOS friction simulation
+//! (`FrictionSimulation.final_x` at drag `0.135`) and rounds that
+//! landing to the nearest item (`_getItemFromOffset`, `:370-382`).
+//! Then it either springs back to the current item (scenario 4,
+//! `:553-561`) or runs a friction simulation that lands exactly on the
+//! settling item (scenario 5, `:566-571`).
+//!
 //! Scenarios 1–2 (at/past an edge, or projecting past an edge) defer to
 //! the parent ballistics; the sync pass mirrors that by advancing the
 //! view's own momentum instead of stopping it (see
@@ -21,27 +24,31 @@
 //! `total_count: None` is the unbounded case (Flutter's builder
 //! delegate without a child count: `rendering/list_wheel_viewport.dart:518-535`
 //! reports `-∞/+∞` scroll extents and builds children on demand,
-//! including at negative indices). [`FixedExtentSnap::index_offset`]
-//! rebases the pixel origin onto any logical index (the logical
-//! index at pixel offset `0`), so an unbounded wheel whose logical
-//! indices start far from zero — the date picker's medium column,
-//! whose first representable day sits millions of rows before the
-//! initial date — keeps its spawn offset near `0` instead of at
-//! `index * item_extent` (≈140M px, where `f32` spacing reaches
-//! half an item). `looping` with a finite count is the
-//! wheel extension the Cupertino picker needs: logical indices may run
-//! past the ends and are *represented* modulo the count (the current
-//! Cupertino wheel's slot-pool mapping), so hosts that paint through a
-//! finite spacer normalize with
-//! [`FixedExtentSnap::normalized_offset`] and report
+//! including at negative indices).
+//!
+//! [`FixedExtentSnap::index_offset`] rebases the pixel origin onto any
+//! logical index (the logical index at pixel offset `0`), so an
+//! unbounded wheel whose logical indices start far from zero keeps its
+//! spawn offset near `0` instead of at `index * item_extent` (≈140M px,
+//! where `f32` spacing reaches half an item). The date picker's medium
+//! column is the motivating case: its first representable day sits
+//! millions of rows before the initial date.
+//!
+//! `looping` with a finite count is the wheel extension the Cupertino
+//! picker needs: logical indices may run past the ends and are
+//! *represented* modulo the count (the current Cupertino wheel's
+//! slot-pool mapping), so hosts that paint through a finite spacer
+//! normalize with [`FixedExtentSnap::normalized_offset`] and report
 //! [`FixedExtentSnap::selected_index`].
 //!
 //! Alignment note: Flutter's wheel viewport centers the selected item
 //! (`_topScrollMarginExtent`, `rendering/list_wheel_viewport.dart:542-553`);
 //! this foundation policy works on the raw start-aligned pixel offset
-//! like [`super::page_snap::PageSnap`] works on raw page offsets. Center compensation is
-//! the paint layer's job (the Cupertino drum in WP-3), which keeps this
-//! policy usable for plain fixed-extent lists as well.
+//! like [`super::page_snap::PageSnap`] works on raw page offsets.
+//!
+//! Center compensation is the paint layer's job (the Cupertino drum in
+//! WP-3), which keeps this policy usable for plain fixed-extent lists
+//! as well.
 
 use super::constants::SCROLL_MOMENTUM_TOTAL_DT_CAP_SECS;
 use super::constants::SCROLL_OFFSET_EPSILON;
@@ -107,21 +114,23 @@ pub(super) fn representative_logical_index(
 ///
 /// Attach it with [`super::view::ScrollView::fixed_extent_snap`] or
 /// [`super::virtual_list::VirtualListView::fixed_extent_snap`], or insert
-/// it directly on a [`ScrollViewState`] root. The moment the scroll
-/// activity ends (a fling velocity is reported, or the offset stops
-/// changing between frames) the settling item is projected and reached
-/// by spring or exact-landing friction — exactly like [`super::page_snap::PageSnap`]
-/// steps pages, but on the item-index raster:
-/// `offset = index * item_extent_px` is the sole snap lattice, and
-/// [`ScrollViewState`] remains the sole offset owner
-/// ([`Self::jump_to_item`]/[`Self::animate_to_item`], Flutter's
-/// `FixedExtentScrollController.jumpToItem`/`animateToItem`,
-/// `widgets/list_wheel_scroll_view.dart:278-303`).
+/// it directly on a [`ScrollViewState`] root.
+///
+/// The moment the scroll activity ends (a fling velocity is reported,
+/// or the offset stops changing between frames) the settling item is
+/// projected and reached by spring or exact-landing friction. That is
+/// exactly how [`super::page_snap::PageSnap`] steps pages, but on the
+/// item-index raster: `offset = index * item_extent_px` is the sole
+/// snap lattice, and [`ScrollViewState`] remains the sole offset owner.
+/// [`Self::jump_to_item`]/[`Self::animate_to_item`] mirror Flutter's
+/// `FixedExtentScrollController.jumpToItem`/`animateToItem`
+/// (`widgets/list_wheel_scroll_view.dart:278-303`).
+///
 /// [`crate::motion::UiMotionConfig::reduced_motion`] snaps immediately.
 ///
-/// When both a [`super::page_snap::PageSnap`] and a `FixedExtentSnap` sit on one view the
-/// fixed-extent policy wins (it is the more specific raster); do not
-/// stack the two.
+/// When both a [`super::page_snap::PageSnap`] and a `FixedExtentSnap`
+/// sit on one view the fixed-extent policy wins (it is the more
+/// specific raster); do not stack the two.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct FixedExtentSnap {
     /// Uniform item extent in logical pixels; non-finite or
@@ -142,11 +151,12 @@ pub struct FixedExtentSnap {
     pub looping: bool,
     /// Logical index sitting at pixel offset `0` (the rebase pivot):
     /// `offset = (logical_index - index_offset) * item_extent_px`.
-    /// Defaults to `0` (the historical origin). Hosts whose logical
-    /// indices live far from zero (e.g. an epoch-day column) pivot
-    /// the pixel origin onto the spawn selection so live offsets
-    /// stay small and `f32`-precise; representative/clamp reporting
-    /// stays in logical-index space.
+    /// Defaults to `0` (the historical origin).
+    ///
+    /// Hosts whose logical indices live far from zero (e.g. an epoch-day
+    /// column) pivot the pixel origin onto the spawn selection so live
+    /// offsets stay small and `f32`-precise; representative/clamp
+    /// reporting stays in logical-index space.
     pub index_offset: i64,
     /// Whether ballistic snapping is active.
     pub enabled: bool,
@@ -258,15 +268,18 @@ impl FixedExtentSnap {
             .map(|count| i64::try_from(count).unwrap_or(i64::MAX))
     }
 
-    /// Effective pixel range `(min, max)` of the non-looping snap:
-    /// for a finite count the first-to-last item offsets
+    /// Effective pixel range `(min, max)` of the non-looping snap.
+    ///
+    /// For a finite count it spans the first-to-last item offsets
     /// (`offset_for_index(0)`..=`offset_for_index(count - 1)`, so a
     /// rebased pivot shifts both bounds), narrowed above by a finite
-    /// host `max_scroll`; for an unbounded policy `-∞` below and the
-    /// host max above (`+∞` when the host range is itself unbounded).
-    /// A `NaN` host max reads as the count bound (or `+∞` when
-    /// unbounded). The bounds are ordered (`min <= max`) unless the
-    /// policy is inert/empty, where both read `0.0`.
+    /// host `max_scroll`. For an unbounded policy it runs from `-∞` to
+    /// the host max (`+∞` when the host range is itself unbounded). A
+    /// `NaN` host max reads as the count bound (or `+∞` when
+    /// unbounded).
+    ///
+    /// The bounds are ordered (`min <= max`) unless the policy is
+    /// inert/empty, where both read `0.0`.
     fn pixel_range(&self, max_scroll: f32) -> (f32, f32) {
         match self.total_count {
             Some(0) => (0.0, 0.0),
@@ -315,12 +328,13 @@ impl FixedExtentSnap {
 
     /// Signed logical item nearest to `offset`, before any clamping or
     /// wrapping: `index_offset + round(offset / extent)`, ties away
-    /// from zero in pixel space, exactly Flutter's
-    /// `_getItemFromOffset` rounding without its range clip
-    /// (`widgets/list_wheel_scroll_view.dart:370-378`; the clip is
-    /// [`Self::ballistic_target_index`]'s job). May be negative or past
-    /// the last item. The pivot itself for an invalid extent or a
-    /// non-finite offset.
+    /// from zero in pixel space.
+    ///
+    /// This is exactly Flutter's `_getItemFromOffset` rounding without
+    /// its range clip (`widgets/list_wheel_scroll_view.dart:370-378`;
+    /// the clip is [`Self::ballistic_target_index`]'s job). May be
+    /// negative or past the last item. The pivot itself for an invalid
+    /// extent or a non-finite offset.
     #[must_use]
     pub fn logical_index_for_offset(&self, offset: f32) -> i64 {
         self.index_offset
@@ -353,9 +367,10 @@ impl FixedExtentSnap {
     /// Offset of logical `index`
     /// (`(index - index_offset) * itemExtent`, Flutter's
     /// `jumpToItem`/`animateToItem` pixel form,
-    /// `widgets/list_wheel_scroll_view.dart:290,301`). Deliberately
-    /// unclamped and unwrapped — callers resolve bounded/looping
-    /// representatives first ([`Self::representative_index`],
+    /// `widgets/list_wheel_scroll_view.dart:290,301`).
+    ///
+    /// Deliberately unclamped and unwrapped — callers resolve
+    /// bounded/looping representatives first ([`Self::representative_index`],
     /// [`Self::nearest_representative_index`]). `0.0` for an invalid
     /// extent.
     #[must_use]
@@ -413,9 +428,10 @@ impl FixedExtentSnap {
 
     /// Wraps or clamps `offset` into the canonical finite range:
     /// modulo one lap when looping, clamped to the last item's offset
-    /// when bounded, the offset itself when unbounded. Hosts painting
-    /// through a finite spacer normalize settled offsets with this so
-    /// the lap choice never shows.
+    /// when bounded, the offset itself when unbounded.
+    ///
+    /// Hosts painting through a finite spacer normalize settled offsets
+    /// with this so the lap choice never shows.
     #[must_use]
     pub fn normalized_offset(&self, offset: f32) -> f32 {
         let sanitized = finite_or(offset, 0.0);
@@ -448,8 +464,9 @@ impl FixedExtentSnap {
     /// Main-axis viewport extent in logical pixels read from a laid-out
     /// node's [`ComputedNode`] (physical `size * inverse_scale_factor`),
     /// the C25 drum-height basis: `150.0` parents measured at DPR 2
-    /// report `75.0` logical pixels of drum. `0.0` until layout produced
-    /// a usable scale.
+    /// report `75.0` logical pixels of drum.
+    ///
+    /// `0.0` until layout produced a usable scale.
     #[must_use]
     pub fn viewport_extent_from_computed(computed: &ComputedNode, axis: ScrollAxis) -> f32 {
         let inverse_scale = computed.inverse_scale_factor;
@@ -470,8 +487,10 @@ impl FixedExtentSnap {
     }
 
     /// Natural ballistic landing of a release at `offset` moving with
-    /// `velocity` (logical px/s): the iOS friction simulation's
-    /// `finalX` (`offset - velocity / ln(0.135)`), Flutter's
+    /// `velocity` (logical px/s).
+    ///
+    /// This is the iOS friction simulation's `finalX`
+    /// (`offset - velocity / ln(0.135)`), Flutter's
     /// `testFrictionSimulation.x(infinity)` of scenario 2
     /// (`widgets/list_wheel_scroll_view.dart:517-529`) with the bouncing
     /// parent `ListWheelScrollView` uses on iOS. A non-finite velocity
@@ -489,12 +508,14 @@ impl FixedExtentSnap {
 
     /// Settling logical item for a release at `offset` with `velocity`
     /// against the host range `max_scroll` (logical px; `+∞` when the
-    /// host range is unbounded): the friction projection of
-    /// [`Self::projected_offset`], clipped into the range and rounded
-    /// to its nearest item (`_getItemFromOffset`,
-    /// `widgets/list_wheel_scroll_view.dart:533-538`); looping results
-    /// are re-based onto the lap nearest `offset` so flights stay
-    /// local. `None` for an invalid extent or an empty wheel.
+    /// host range is unbounded).
+    ///
+    /// It is the friction projection of [`Self::projected_offset`],
+    /// clipped into the range and rounded to its nearest item
+    /// (`_getItemFromOffset`, `widgets/list_wheel_scroll_view.dart:533-538`);
+    /// looping results are re-based onto the lap nearest `offset` so
+    /// flights stay local. `None` for an invalid extent or an empty
+    /// wheel.
     #[must_use]
     pub fn ballistic_target_index(
         &self,
@@ -532,13 +553,15 @@ impl FixedExtentSnap {
     }
 
     /// Whether an activity ending at `offset` moving with `velocity`
-    /// must be left to the parent ballistics instead of item snapping
-    /// (`FixedExtentScrollPhysics.createBallisticSimulation` scenarios
-    /// 1–2, `widgets/list_wheel_scroll_view.dart:509-529`): at (or past)
-    /// an edge moving away from the range, or projecting (scenario 2's
-    /// test simulation) past an edge. The sync pass mirrors Flutter by
-    /// advancing the view's own momentum and skipping the snap that
-    /// frame. Looping and unbounded ranges never defer.
+    /// must be left to the parent ballistics instead of item snapping.
+    ///
+    /// These are `FixedExtentScrollPhysics.createBallisticSimulation`
+    /// scenarios 1–2 (`widgets/list_wheel_scroll_view.dart:509-529`): at
+    /// (or past) an edge moving away from the range, or projecting
+    /// (scenario 2's test simulation) past an edge. The sync pass
+    /// mirrors Flutter by advancing the view's own momentum and
+    /// skipping the snap that frame. Looping and unbounded ranges never
+    /// defer.
     #[must_use]
     pub fn defers_to_parent_ballistics(&self, offset: f32, max_scroll: f32, velocity: f32) -> bool {
         if !self.enabled || self.looping || !offset.is_finite() || !velocity.is_finite() {
@@ -564,12 +587,13 @@ impl FixedExtentSnap {
 
     /// Jumps `state` to `index` instantly (Flutter
     /// `FixedExtentScrollController.jumpToItem` → `jumpTo`, unclamped
-    /// `forcePixels` semantics on the state). Indices resolve to their
-    /// canonical representative: clamped into `0..count` when bounded,
-    /// modulo the count when looping (so a jump always lands inside
-    /// the finite spacer a host paints), the index itself when
-    /// unbounded. No-op for an invalid extent. Returns the offset the
-    /// state settled at.
+    /// `forcePixels` semantics on the state).
+    ///
+    /// Indices resolve to their canonical representative: clamped into
+    /// `0..count` when bounded, modulo the count when looping (so a jump
+    /// always lands inside the finite spacer a host paints), the index
+    /// itself when unbounded. No-op for an invalid extent. Returns the
+    /// offset the state settled at.
     #[must_use]
     pub fn jump_to_item(&self, state: &mut ScrollViewState, index: i64) -> Vec2 {
         if self.valid_item_extent() <= 0.0 {
@@ -584,6 +608,7 @@ impl FixedExtentSnap {
 
     /// Animates `state` to `index` over `duration_secs` with `curve`
     /// (Flutter `animateToItem`, `widgets/list_wheel_scroll_view.dart:278-292`).
+    ///
     /// Looping targets re-base onto the lap nearest the current offset
     /// so the flight takes the short way around the wheel; bounded and
     /// unbounded targets resolve like [`Self::jump_to_item`]. Returns
@@ -628,11 +653,13 @@ impl FixedExtentSnap {
 
     /// Advances the ballistic snap for an activity that ended at
     /// `offset` with main-axis `velocity`, against host range
-    /// `max_scroll`, and returns the offset to apply. Mirrors
-    /// [`super::page_snap::PageSnap::step_with_velocity`]'s activity-end detection: the
-    /// settle starts in the very call that reports the activity end (a
-    /// fling beyond tolerance, or the first frame with an unchanged
-    /// offset) and is already advanced by `dt_secs`.
+    /// `max_scroll`, and returns the offset to apply.
+    ///
+    /// Mirrors [`super::page_snap::PageSnap::step_with_velocity`]'s
+    /// activity-end detection: the settle starts in the very call that
+    /// reports the activity end (a fling beyond tolerance, or the first
+    /// frame with an unchanged offset) and is already advanced by
+    /// `dt_secs`.
     #[must_use]
     pub fn step_with_velocity(
         &mut self,
@@ -783,9 +810,11 @@ impl FixedExtentSnap {
     }
 
     /// Advances a settle left running by an earlier step, returning the
-    /// offset to apply; `None` when no settle is running. A jump not
-    /// explained by our own animation means the user scrolled again,
-    /// which cancels the settle (Flutter's new activity takes over).
+    /// offset to apply; `None` when no settle is running.
+    ///
+    /// A jump not explained by our own animation means the user
+    /// scrolled again, which cancels the settle (Flutter's new activity
+    /// takes over).
     #[allow(
         clippy::too_many_arguments,
         reason = "mirrors step_with_velocity_and_tolerance's parameter shape"
@@ -821,13 +850,14 @@ impl FixedExtentSnap {
     /// Starts the settle animation towards `target` (already advanced
     /// by `dt` in the calling step): scenario 4's spring, or scenario
     /// 5's exact-landing friction flight when a fling carries past the
-    /// current item towards the target. A stationary release between
-    /// items (no fling to seed Flutter's `through`) takes the spring
-    /// like `PageSnap` — documented deviation where Flutter's friction
-    /// construction degenerates at velocity 0. A looping target
-    /// re-based behind the velocity direction also springs: the
-    /// `through` construction degenerates there, while the spring
-    /// carries the velocity naturally.
+    /// current item towards the target.
+    ///
+    /// A stationary release between items (no fling to seed Flutter's
+    /// `through`) takes the spring like `PageSnap` — a documented
+    /// deviation where Flutter's friction construction degenerates at
+    /// velocity 0. A looping target re-based behind the velocity
+    /// direction also springs: the `through` construction degenerates
+    /// there, while the spring carries the velocity naturally.
     #[allow(
         clippy::too_many_arguments,
         reason = "the settle start mirrors the step's own parameter shape"

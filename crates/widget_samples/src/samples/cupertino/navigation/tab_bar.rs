@@ -16,6 +16,7 @@ use super::common::{
 
 const TAB_NAMES: [&str; 5] = ["Home", "Map", "Alerts", "Calendar", "Settings"];
 
+/// Holds the preview tab bar's selection, switch settings, change count, and entity.
 #[derive(Component)]
 struct TabBarConfig {
     current_index: usize,
@@ -26,6 +27,7 @@ struct TabBarConfig {
     bar: Option<Entity>,
 }
 
+/// Which tab bar setting a configuration switch controls.
 #[derive(Clone, Copy)]
 enum TabBarToggleKind {
     Disabled,
@@ -33,9 +35,11 @@ enum TabBarToggleKind {
     IconOnly,
 }
 
+/// Marks a switch with the `TabBarToggleKind` setting it changes.
 #[derive(Component)]
 struct TabBarToggle(TabBarToggleKind);
 
+/// Builds the standalone tab bar demo with configuration switches and a live preview.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -116,6 +120,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Formats the status headline from the active tab, change count, and switch states.
 fn format_headline(config: &TabBarConfig) -> String {
     let index = config.current_index.min(TAB_NAMES.len() - 1);
     format!(
@@ -129,6 +134,7 @@ fn format_headline(config: &TabBarConfig) -> String {
     )
 }
 
+/// Spawns the five-item tab bar for the given selection and switch settings.
 fn spawn_bar(
     commands: &mut Commands,
     theme: &CupertinoThemeData,
@@ -180,6 +186,7 @@ fn spawn_bar(
     bar.spawn(commands, host, theme)
 }
 
+/// Formats the status message recorded when a configuration switch changes.
 fn toggle_description(kind: TabBarToggleKind, value: bool) -> String {
     match kind {
         TabBarToggleKind::Disabled => format!("Disabled set to {}", on_off(value)),
@@ -188,6 +195,7 @@ fn toggle_description(kind: TabBarToggleKind, value: bool) -> String {
     }
 }
 
+/// Applies a switch change, rebuilds the tab bar, and records it in the status panel.
 fn on_toggle_changed(
     changed: On<CupertinoSwitchChanged>,
     toggles: Query<&TabBarToggle>,
@@ -228,6 +236,7 @@ fn on_toggle_changed(
     }
 }
 
+/// Updates the stored selection and change count from a `CupertinoTabChanged` event.
 fn on_tab_changed(
     event: On<CupertinoTabChanged>,
     mut configs: Query<&mut TabBarConfig>,

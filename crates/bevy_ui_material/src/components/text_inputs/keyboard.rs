@@ -1,5 +1,7 @@
-//! Keyboard editing dispatch for Md3 text fields and search (split from
-//! `interaction.rs` for the 1000-line limit, md-inputs found-text WP-2).
+//! Keyboard editing dispatch for Md3 text fields and search.
+//!
+//! Split from `interaction.rs` for the 1000-line limit (md-inputs
+//! found-text WP-2).
 
 use bevy::clipboard::{Clipboard, ClipboardRead};
 use bevy::ecs::entity::Entity;
@@ -37,12 +39,14 @@ use bevy_ui_foundation::FocusKeyFrameState;
 use bevy_ui_foundation::NativeTextInputActive;
 use bevy_ui_foundation::edit_shortcut_character;
 
-/// Optional clipboard access of the keyboard pass (WP-8/T23),
-/// bundled into one system parameter so the keyboard system stays
-/// within Bevy's 16-parameter limit: the live `Clipboard` resource
-/// (absent on headless hosts) and the parked-paste store. Since
-/// WP-22-5/F-03 it also carries the shared foundation frame state
-/// (handled/consumed keys) the pass consults before editing.
+/// Optional clipboard access of the keyboard pass (WP-8/T23), bundled
+/// into one system parameter so the keyboard system stays within
+/// Bevy's 16-parameter limit.
+///
+/// It carries the live `Clipboard` resource (absent on headless hosts)
+/// and the parked-paste store. Since WP-22-5/F-03 it also carries the
+/// shared foundation frame state (handled/consumed keys) the pass
+/// consults before editing.
 #[derive(bevy::ecs::system::SystemParam)]
 pub(super) struct Md3ClipboardAccess<'w, 's> {
     /// The OS clipboard, when the host installed one.
@@ -93,13 +97,14 @@ struct PendingMd3ClipboardPaste {
 /// Copies the selection through the clipboard when one is present,
 /// else emits the legacy request event (WP-8/T23).
 ///
-/// Obscured fields and empty selections never copy. With a
-/// `Clipboard` resource the selection is written before anything
-/// else happens and the request event is *not* emitted, so a host
-/// observer cannot double-handle the action; without the resource
-/// the [`Md3TextSelectionActionRequested`] event remains the sole
-/// (headless) path, exactly as before. A failed write is logged and
-/// the selection is kept.
+/// Obscured fields and empty selections never copy. With a `Clipboard`
+/// resource the selection is written before anything else happens and
+/// the request event is *not* emitted, so a host observer cannot
+/// double-handle the action.
+///
+/// Without the resource the [`Md3TextSelectionActionRequested`] event
+/// remains the sole (headless) path, exactly as before. A failed write
+/// is logged and the selection is kept.
 fn copy_selection_action<S: TextEditState>(
     state: &S,
     entity: Entity,
@@ -255,33 +260,40 @@ fn poll_pending_paste(
 
 /// Applies live keyboard editing to the focused text field or search surface.
 ///
-/// The system is headless-safe: it returns early when [`InputFocus`] or the
-/// [`KeyboardInput`] messages are unavailable. Only non-control characters are
-/// inserted, and every edit emits `Md3TextChanged`; `Enter` emits
-/// `Md3TextSubmitted` and unfocuses the field by default
+/// The system is headless-safe: it returns early when [`InputFocus`] or
+/// the [`KeyboardInput`] messages are unavailable. Only non-control
+/// characters are inserted, and every edit emits `Md3TextChanged`.
+///
+/// `Enter` emits `Md3TextSubmitted` and unfocuses the field by default
 /// (`unfocus_on_submit`, md-inputs WP-28-1/MAT-25, Flutter's
 /// `_finalizeEditing` default).
 ///
-/// When [`InputFocus`] sits on a [`Md3NativeTextInput`] entity instead of the
-/// owning widget *and* the native editing pipeline is installed, the native
-/// `bevy::ui_widgets::TextInputPlugin` is the sole live editor — keyboard
-/// shortcuts, clipboard, `IME`, and pointer caret included (WP-10/A-04): its
-/// observer queues the edits, `apply_text_edits` applies them in
-/// `PostUpdate`, and `project_native_text_edits_system` projects the result
-/// into the Material controller state. This dispatch then only forwards
-/// what the native editor does not own: `Enter` (submit, or the
-/// `Next`/`Previous` tab stepper, because a single-line native input drops
-/// it and Flutter still reports `onSubmitted`; an effective multiline field
-/// instead lets the native plugin insert the break, md-inputs WP-1/T03),
-/// plus highlight keys the native editor consumes at the focused entity
-/// (search `ArrowDown`/`ArrowUp` while expanded and `Escape` to collapse;
-/// autocomplete arrows and (while open, WP-18/F-04) `Home`/`End`,
-/// delegated to the shared nav handler — autocomplete
-/// `Enter` is not delegated, it bubbles past the single-line editor to the
-/// owner's `FocusedInput` observer, so this dispatch skips it). Without
-/// the native pipeline the owner is edited directly through the states'
-/// `TextEditCore` adapter below, so headless hosts keep the same keyboard
-/// contract.
+/// When [`InputFocus`] sits on a [`Md3NativeTextInput`] entity instead
+/// of the owning widget *and* the native editing pipeline is installed,
+/// the native `bevy::ui_widgets::TextInputPlugin` is the sole live
+/// editor: keyboard shortcuts, clipboard, `IME`, and pointer caret
+/// included (WP-10/A-04). Its observer queues the edits,
+/// `apply_text_edits` applies them in `PostUpdate`, and
+/// `project_native_text_edits_system` projects the result into the
+/// Material controller state.
+///
+/// This dispatch then only forwards what the native editor does not
+/// own: `Enter` (submit, or the `Next`/`Previous` tab stepper, because a
+/// single-line native input drops it and Flutter still reports
+/// `onSubmitted`; an effective multiline field instead lets the native
+/// plugin insert the break, md-inputs WP-1/T03), plus highlight keys the
+/// native editor consumes at the focused entity.
+///
+/// Those highlight keys are search `ArrowDown`/`ArrowUp` while expanded
+/// and `Escape` to collapse; autocomplete arrows and (while open,
+/// WP-18/F-04) `Home`/`End`, delegated to the shared nav handler.
+/// Autocomplete `Enter` is not delegated: it bubbles past the
+/// single-line editor to the owner's `FocusedInput` observer, so this
+/// dispatch skips it.
+///
+/// Without the native pipeline the owner is edited directly through the
+/// states' `TextEditCore` adapter below, so headless hosts keep the same
+/// keyboard contract.
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive keyboard pass: profile/rtl resolution, native+headless paths, tab stepping"
@@ -682,12 +694,13 @@ fn handle_field_key(
 
 /// Applies one keyboard message to a search state.
 ///
-/// `ArrowDown`/`ArrowUp` move the highlight through the filtered options
-/// (`select_next`/`select_previous`), `Escape` closes the search view, and
-/// `Enter` commits the highlighted option before submitting (see
-/// [`submit_search`]); every other key delegates to the shared
-/// [`apply_edit_key`] editing path. A read-only bar only allows the
-/// non-mutating paths.
+/// `ArrowDown`/`ArrowUp` move the highlight through the filtered
+/// options (`select_next`/`select_previous`), `Escape` closes the
+/// search view, and `Enter` commits the highlighted option before
+/// submitting (see [`submit_search`]).
+///
+/// Every other key delegates to the shared [`apply_edit_key`] editing
+/// path. A read-only bar only allows the non-mutating paths.
 fn handle_search_key(
     state: &mut Md3SearchState,
     entity: Entity,
@@ -766,17 +779,23 @@ fn submit_search(state: &mut Md3SearchState, entity: Entity, commands: &mut Comm
 
 /// Applies the editing keys shared by text fields and search queries.
 ///
-/// Flutter binds `Shift` to extend-selection, `Control`/`Meta` (Super) to
-/// word navigation and select-all, and `Alt` to line boundaries
-/// (`default_text_editing_shortcuts.dart`, `_commonShortcuts`). Control
-/// chords never insert text: `Ctrl+A` selects everything, `Ctrl+C`/`Ctrl+X`
-/// copy/cut through the clipboard when a `Clipboard` resource is present
-/// (a cut deletes only after the write succeeds, WP-8/T23) and emit the
-/// [`Md3TextSelectionActionRequested`] events otherwise (the headless
-/// legacy path, where cut also deletes locally), `Ctrl+V` pastes from
-/// the clipboard or emits the paste request, and `Ctrl+Z` / `Ctrl+Y` /
-/// `Ctrl+Shift+Z` undo and redo. Character insertion is guarded by
-/// `!CONTROL` so a control letter can never leak into the value.
+/// Flutter binds `Shift` to extend-selection, `Control`/`Meta` (Super)
+/// to word navigation and select-all, and `Alt` to line boundaries
+/// (`default_text_editing_shortcuts.dart`, `_commonShortcuts`).
+///
+/// Control chords never insert text:
+///
+/// - `Ctrl+A` selects everything;
+/// - `Ctrl+C`/`Ctrl+X` copy/cut through the clipboard when a
+///   `Clipboard` resource is present (a cut deletes only after the
+///   write succeeds, WP-8/T23) and emit the
+///   [`Md3TextSelectionActionRequested`] events otherwise (the headless
+///   legacy path, where cut also deletes locally);
+/// - `Ctrl+V` pastes from the clipboard or emits the paste request;
+/// - `Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z` undo and redo.
+///
+/// Character insertion is guarded by `!CONTROL` so a control letter can
+/// never leak into the value.
 #[allow(
     clippy::too_many_arguments,
     clippy::too_many_lines,

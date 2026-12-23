@@ -4,17 +4,20 @@
 //! (`material/button_style.dart`, fields at `:426-464`) as plain
 //! `Option` fields instead of resolver closures: a closure API would
 //! break this crate's `Clone`/`PartialEq` spec facade, while the
-//! flat fields cover the overrides hosts actually set. Per-state
-//! slots (foreground/background/shadow/surface-tint colour, padding,
-//! text style, icon size) are [`Md3StateProperty`] values, resolved
-//! at spawn against the widget's initial disabled/selected state and
-//! re-resolved live on every interaction-state change for the colour
-//! channels (foreground/background/shadow/surface tint, WP-28-1/B01).
+//! flat fields cover the overrides hosts actually set.
+//!
+//! Per-state slots (foreground/background/shadow/surface-tint colour,
+//! padding, text style, icon size) are [`Md3StateProperty`] values,
+//! resolved at spawn against the widget's initial disabled/selected
+//! state and re-resolved live on every interaction-state change for
+//! the colour channels (foreground/background/shadow/surface tint,
+//! WP-28-1/B01).
+//!
 //! Padding, text style, and icon size resolve from that style-state
-//! snapshot and are refreshed by the spec/theme syncs (WP-30-1/B18), not
-//! re-resolved per interaction state. Elevation carries the flat resting/hover slots plus
-//! pressed/focused/disabled slots; overlay tints carry one flat slot
-//! per interaction state.
+//! snapshot and are refreshed by the spec/theme syncs (WP-30-1/B18),
+//! not re-resolved per interaction state. Elevation carries the flat
+//! resting/hover slots plus pressed/focused/disabled slots; overlay
+//! tints carry one flat slot per interaction state.
 //!
 //! The type lives in the foundations because the button component
 //! themes ([`super::component_themes_buttons`]) wrap it and
@@ -28,22 +31,29 @@
 //! [`Md3ButtonStyle::filled_from_opt`] (per-state fallthrough inside
 //! every state property): the common-button spec's direct
 //! `container_color` / `content_color` fields win over the style,
-//! which wins over the variant defaults. The one documented
-//! exception is the glyph colour, where Flutter's separate
-//! `iconColor` property paints only the icon subtree: a style
-//! `icon_color` therefore beats `content_color` for the glyph
-//! entity while the label keeps the content colour. Toggle repaints
-//! keep the variant palette with the style's disabled colours.
+//! which wins over the variant defaults.
+//!
+//! The one documented exception is the glyph colour, where Flutter's
+//! separate `iconColor` property paints only the icon subtree: a
+//! style `icon_color` therefore beats `content_color` for the glyph
+//! entity while the label keeps the content colour.
+//!
+//! Toggle repaints keep the variant palette with the style's disabled
+//! colours.
 //!
 //! Deliberately not modelled (same modelling rules as WP-24-5):
-//! `splashFactory` (hosts attach the sibling `Md3SplashFactory`
-//! component directly), `alignment`
-//! / `clipBehavior` (the painted node centres and clips by default;
-//! no builder slot exists), and the `backgroundBuilder` /
-//! `foregroundBuilder` closures (they would break the cloneable
-//! spec facade; pre-spawned child entities cover the use case).
-//! `mouseCursor` is modelled as a per-state [`Md3StateProperty<MouseCursor>`]
-//! and published as an [`Md3MouseCursor`](crate::core::interaction::Md3MouseCursor)
+//!
+//! - `splashFactory`: hosts attach the sibling `Md3SplashFactory`
+//!   component directly.
+//! - `alignment` / `clipBehavior`: the painted node centres and clips
+//!   by default; no builder slot exists.
+//! - The `backgroundBuilder` / `foregroundBuilder` closures: they
+//!   would break the cloneable spec facade; pre-spawned child
+//!   entities cover the use case.
+//!
+//! `mouseCursor` is modelled as a per-state
+//! [`Md3StateProperty<MouseCursor>`] and published as an
+//! [`Md3MouseCursor`](crate::core::interaction::Md3MouseCursor)
 //! component on the action root (MAT-06/MAT-18).
 
 use bevy::color::Color;
@@ -240,10 +250,12 @@ fn opt_color(from: Option<Color>, to: Option<Color>, t: f32) -> Option<Color> {
     opt_blend(from, to, t, lerp_srgba)
 }
 
+/// Blends two optional `f32` values linearly (the [`opt_blend`] rule).
 fn opt_f32(from: Option<f32>, to: Option<f32>, t: f32) -> Option<f32> {
     opt_blend(from, to, t, lerp)
 }
 
+/// Blends two optional elevation levels (the [`opt_blend`] rule).
 fn opt_elevation(
     from: Option<ElevationLevel>,
     to: Option<ElevationLevel>,
@@ -252,6 +264,8 @@ fn opt_elevation(
     opt_blend(from, to, t, ElevationLevel::lerp)
 }
 
+/// Blends two optional `[width, height]` size pairs per component
+/// (the [`opt_blend`] rule).
 fn opt_size_pair(from: Option<[f32; 2]>, to: Option<[f32; 2]>, t: f32) -> Option<[f32; 2]> {
     opt_blend(from, to, t, |a, b, t| {
         [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]
@@ -590,13 +604,13 @@ impl Md3ButtonStyle {
         }
     }
 
-    /// Blends this style towards `other` at `t` (Flutter's
-    /// `ButtonStyle.lerp` counterpart for the component-theme
-    /// lerp): concrete colours, dp values, elevations, and the
-    /// density blend continuously when both sides set them;
-    /// state-property slots and one-sided slots flip at the
-    /// midpoint (the `component_theme_lerp` rule). Endpoints are
-    /// exact.
+    /// Blends this style towards `other` at `t`, mirroring Flutter's
+    /// `ButtonStyle.lerp` for the component-theme lerp.
+    ///
+    /// Concrete colours, dp values, elevations, and the density blend
+    /// continuously when both sides set them; state-property slots and
+    /// one-sided slots flip at the midpoint (the `component_theme_lerp`
+    /// rule). Endpoints are exact.
     #[must_use]
     pub fn lerp(self, other: Self, t: f32) -> Self {
         let t = fraction_or(t, 0.0);

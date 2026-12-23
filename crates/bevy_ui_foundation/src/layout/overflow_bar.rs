@@ -38,11 +38,14 @@ pub struct OverflowBarNode {
     /// Whether the bar currently lays its children out in a row.
     pub horizontal: bool,
     /// Whether the runtime system wrote the overflow column's full
-    /// width (`Percent(100)`) on the bar's `Node` (WP-11/C19): set when
-    /// a flip into the vertical layout upgrades an `auto` width, and
-    /// cleared (restoring `auto`) when the bar flips back. A spawn-time
-    /// `100%` width (an aligned bar, see [`OverflowBar::alignment`])
-    /// never sets this flag and survives both flips untouched.
+    /// width (`Percent(100)`) on the bar's `Node` (WP-11/C19).
+    ///
+    /// Set when a flip into the vertical layout upgrades an `auto`
+    /// width, and cleared (restoring `auto`) when the bar flips back. A
+    /// spawn-time `100%` width (an aligned bar, see
+    /// [`OverflowBar::alignment`]) never sets this flag and survives
+    /// both flips untouched.
+    ///
     /// Adding this field is a breaking change for external struct
     /// literals (WP-11/C19); hand-built markers set it to `false`.
     pub width_is_runtime_fill: bool,
@@ -122,12 +125,13 @@ impl OverflowBarNode {
 ///
 /// Flutter never shrinks `OverflowBar` children to make them fit: `_RenderOverflowBar`
 /// lays every child out once under loosened constraints and *sums* the resulting
-/// widths to decide whether the row fits (`overflow_bar.dart:501,507-517`). The
-/// Bevy equivalent is pinning each direct child's `flex_shrink` to `0`: builder
-/// children are pinned at spawn, and [`update_overflow_bars_system`] re-pins
-/// imperatively attached children (change-gated) before measuring them. Without
-/// the pin Taffy would shrink the children into the row width and the measured
-/// sum would always "fit", so the bar could never overflow.
+/// widths to decide whether the row fits (`overflow_bar.dart:501,507-517`).
+///
+/// The Bevy equivalent is pinning each direct child's `flex_shrink` to `0`:
+/// builder children are pinned at spawn, and [`update_overflow_bars_system`]
+/// re-pins imperatively attached children (change-gated) before measuring
+/// them. Without the pin Taffy would shrink the children into the row width
+/// and the measured sum would always "fit", so the bar could never overflow.
 pub struct OverflowBar {
     style: UiStyle,
     node: OverflowBarNode,
@@ -195,11 +199,12 @@ impl OverflowBar {
         self
     }
 
-    /// Sets the text direction used to resolve start/end alignments. An
-    /// explicit direction wins over an ambient
+    /// Sets the text direction used to resolve start/end alignments.
+    ///
+    /// An explicit direction wins over an ambient
     /// [`Directionality`](super::Directionality) and over a live
-    /// [`UiDirectionality`](crate::display::UiDirectionality) ancestor;
-    /// without either the spawn resolves the ambient direction, then LTR
+    /// [`UiDirectionality`](crate::display::UiDirectionality) ancestor.
+    /// Without either, the spawn resolves the ambient direction, then LTR,
     /// into the live [`OverflowBarNode::text_direction`] field. Live
     /// ancestor direction changes re-apply the active horizontal or
     /// overflow layout (WP-29-1/C-L23).
@@ -271,17 +276,20 @@ impl IntoUiElement for OverflowBar {
 /// The available width is the bar's reconstructed incoming maximum
 /// (WP-2: the definite ancestor interval, through shrink-wrapping
 /// parents — Flutter's incoming `constraints.maxWidth`,
-/// `overflow_bar.dart:517`); only where no maximum was reconstructed
-/// does the parent's [`ComputedNode`] *content* box serve as the
-/// fallback, so the parent's padding does not count as space. The
-/// measured content never wins over a reconstructed maximum: through a
-/// shrink-wrapping parent it is the bar-inflated size, which would
-/// always "fit". The children's widths and the configured spacing
-/// decide whether the row fits. When the children do not fit, the bar
-/// switches to a column with
-/// [`OverflowBarNode::overflow_alignment`] and
-/// [`OverflowBarNode::overflow_spacing`], matching Flutter's `OverflowBar`.
-/// Nodes without a laid-out parent or without children are left untouched.
+/// `overflow_bar.dart:517`).
+///
+/// Only where no maximum was reconstructed does the parent's
+/// [`ComputedNode`] *content* box serve as the fallback, so the parent's
+/// padding does not count as space. The measured content never wins over
+/// a reconstructed maximum: through a shrink-wrapping parent it is the
+/// bar-inflated size, which would always "fit".
+///
+/// The children's widths and the configured spacing decide whether the
+/// row fits. When the children do not fit, the bar switches to a column
+/// with [`OverflowBarNode::overflow_alignment`] and
+/// [`OverflowBarNode::overflow_spacing`], matching Flutter's
+/// `OverflowBar`. Nodes without a laid-out parent or without children
+/// are left untouched.
 ///
 /// Like the other runtime sizing systems, this runs in
 /// `UiSystems::PostLayout` (WP-13/A-18), after the layout pass, so the

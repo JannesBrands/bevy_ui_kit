@@ -88,9 +88,12 @@ pub struct CupertinoRadioGroup(pub Entity);
 /// [`CupertinoRadioGroupState`], the members' `selected` flags, and Bevy's
 /// `Checked` presence against the `ControlledSync` marker: whichever side
 /// moved away from it is the change source and is copied to the others, so
-/// a change is applied exactly once. This tracker only remembers which
-/// members the previous sync pass saw (new members join at the group
-/// selection silently) and whether that first adopting pass has run.
+/// a change is applied exactly once.
+///
+/// This tracker only remembers which members the previous sync pass saw
+/// (new members join at the group selection silently) and whether that
+/// first adopting pass has run.
+///
 /// Presence of this component (inserted by the lazy group binding in
 /// `CupertinoRadio::spawn`, together with the `ControlledSync`) opts the
 /// owner into the sync and marks the `ValueChange<Entity>` observer as
@@ -108,11 +111,13 @@ pub(in crate::components::selection) struct CupertinoRadioGroupTracker {
 /// state/sync/observer exist.
 ///
 /// Runs as a queued world command after the spawning radio's own commands,
-/// so member `Checked` state at spawn is already visible. A pre-created
-/// `CupertinoRadioGroupState` (host-spawned owner) is kept as-is; a missing
-/// one is seeded from the spawning radio's builder selection. Once bound,
-/// a later radio spawned `selected` seeds an empty group selection (host
-/// builder flags stay authoritative while the group has no selection yet).
+/// so member `Checked` state at spawn is already visible.
+///
+/// A pre-created `CupertinoRadioGroupState` (host-spawned owner) is kept
+/// as-is; a missing one is seeded from the spawning radio's builder
+/// selection. Once bound, a later radio spawned `selected` seeds an empty
+/// group selection (host builder flags stay authoritative while the group
+/// has no selection yet).
 pub(super) fn ensure_cupertino_radio_group(
     world: &mut World,
     owner: Entity,

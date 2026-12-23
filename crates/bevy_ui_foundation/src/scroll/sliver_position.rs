@@ -1,8 +1,10 @@
-//! Sliver position systems: apply the placements the viewport
-//! sync computed ([`super::sliver_sync::SliverSectionPosition`] /
-//! [`super::sliver_sync::SliverItemPosition`]) to `Node`s (the ECS
-//! write half of [`super::sliver_view`]; split out of
-//! `sliver_sync` for the code-size limit, WP-25-10).
+//! Sliver position systems: apply the placements the viewport sync
+//! computed to `Node`s.
+//!
+//! This is the ECS write half of [`super::sliver_view`], split out
+//! of `sliver_sync` for the code-size limit (WP-25-10). The
+//! placements are [`super::sliver_sync::SliverSectionPosition`] and
+//! [`super::sliver_sync::SliverItemPosition`].
 
 use super::physics::ScrollAxis;
 use super::sliver::sane_extent;
@@ -56,6 +58,7 @@ pub fn position_sliver_items_system(mut items: Query<(&SliverItemPosition, &mut 
 /// Writes one absolute placement into a node (equality-gated per
 /// field; an unmeasured `0.0` cross extent leaves the cross size
 /// untouched so pre-layout frames do not collapse items).
+///
 /// `measure_main_axis` leaves the main size to the factory item
 /// (measured lists; the sync harvests the laid-out size).
 #[allow(

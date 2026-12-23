@@ -23,6 +23,8 @@ use bevy_ui_material::{
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// State of the density sample: the preview host, the current density and tap-target
+/// policy, and the readout entity.
 #[derive(Component)]
 struct DensityDemo {
     host: Entity,
@@ -31,6 +33,8 @@ struct DensityDemo {
     readout: Entity,
 }
 
+/// Formats the density readout: base size adjustment, tap target, and the padded 32×24
+/// specimen.
 fn density_summary(theme: &Md3Theme, demo: &DensityDemo) -> String {
     let density = theme.visual_density;
     let tap = theme.material_tap_target_size;
@@ -66,6 +70,7 @@ fn density_summary(theme: &Md3Theme, demo: &DensityDemo) -> String {
     )
 }
 
+/// Despawns every child of `host` before the preview is repopulated.
 fn clear_host(commands: &mut Commands, children: &Query<&Children>, host: Entity) {
     if let Ok(kids) = children.get(host) {
         for child in kids {
@@ -74,6 +79,8 @@ fn clear_host(commands: &mut Commands, children: &Query<&Children>, host: Entity
     }
 }
 
+/// Spawns the sample widgets plus the footprint and tap-target specimens for the current
+/// density.
 fn populate_density_host(commands: &mut Commands, theme: &Md3Theme, host: Entity) {
     let scheme = theme.color_scheme();
     let density = theme.visual_density;
@@ -190,6 +197,7 @@ fn populate_density_host(commands: &mut Commands, theme: &Md3Theme, host: Entity
     ));
 }
 
+/// Clears and repopulates the density preview host from the current theme.
 fn rebuild_density_host(
     commands: &mut Commands,
     theme: &Md3Theme,
@@ -341,6 +349,8 @@ pub(super) fn spawn_visual_density(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.entity(page).insert(demo);
 }
 
+/// State of the breakpoint sample: the simulated size, side insets, hinge flag, and the
+/// readout, bar, and label entities.
 #[derive(Component)]
 struct BreakpointDemo {
     width: f32,
@@ -354,6 +364,8 @@ struct BreakpointDemo {
     effective_label: Entity,
 }
 
+/// Builds an `Md3ViewportContext` from the demo size, adding side safe-area insets and a
+/// vertical hinge when they are enabled.
 fn breakpoint_context(demo: &BreakpointDemo) -> Md3ViewportContext {
     let mut context = Md3ViewportContext::new(demo.width, demo.height);
     if demo.side_insets > 0.0 {
@@ -375,6 +387,8 @@ fn breakpoint_context(demo: &BreakpointDemo) -> Md3ViewportContext {
     context
 }
 
+/// Formats the raw and effective width classes, height class, orientation, usable width,
+/// and pane count of a viewport context.
 fn breakpoint_summary(context: &Md3ViewportContext) -> String {
     format!(
         "raw {:.0}×{:.0} dp · width {:?} · effective {:?} · height {:?} · orientation {:?} · usable {:.0} dp · panes {}",
@@ -389,6 +403,7 @@ fn breakpoint_summary(context: &Md3ViewportContext) -> String {
     )
 }
 
+/// Updates the readout, labels, and raw/effective width bars to match the demo viewport.
 fn refresh_breakpoint_demo(
     demo: &BreakpointDemo,
     texts: &mut Query<&mut Text>,
@@ -635,15 +650,19 @@ pub(super) fn spawn_breakpoints(cx: &mut SampleContext<'_, '_, '_>) {
     cx.commands.entity(page).insert(demo);
 }
 
+/// Marks the preview app bar so its `Md3SafeAreaPolicy` can be queried and toggled.
 #[derive(Component)]
 struct AppBarPolicy;
 
+/// Marks the preview bottom bar so its `Md3SafeAreaPolicy` can be queried and toggled.
 #[derive(Component)]
 struct BottomBarPolicy;
 
+/// Marks the media-query readout text entity.
 #[derive(Component)]
 struct SafeAreaReadout;
 
+/// Formats view padding, view insets, and resolved padding from `MediaQueryData`.
 fn media_summary(media: &MediaQueryData) -> String {
     let padding = media.padding();
     format!(

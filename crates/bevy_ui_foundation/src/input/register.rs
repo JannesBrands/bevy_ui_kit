@@ -93,25 +93,27 @@ fn sync_picking_settings_system(
 /// Registers Bevy's [`ButtonPlugin`] when the host has not already.
 ///
 /// Gesture surfaces no longer spawn Bevy's `Button` (WP-22-2/F-02) and
-/// carry their own `Pressed`/`Activate` observers, but hosts' own
-/// native `Button` spawns (and the design crates' button surfaces)
-/// still get their pointer/keyboard activation from `ButtonPlugin`'s
-/// observers: a primary click and a focused Enter/Space press become
-/// `Activate`, which is what downstream taps (`onTap`,
-/// `GestureActivated`) consume — Flutter's `CupertinoButton` fires
-/// `onPressed` from its tap handler the same way
-/// (`cupertino/button.dart:419-421`, `_handleTap`). The plugin is
+/// carry their own `Pressed`/`Activate` observers, but hosts' own native
+/// `Button` spawns (and the design crates' button surfaces) still get
+/// their pointer/keyboard activation from `ButtonPlugin`'s observers: a
+/// primary click and a focused Enter/Space press become `Activate`, which
+/// is what downstream taps (`onTap`, `GestureActivated`) consume.
+///
+/// Flutter's `CupertinoButton` fires `onPressed` from its tap handler the
+/// same way (`cupertino/button.dart:419-421`, `_handleTap`). The plugin is
 /// observer-only and headless-safe (upstream
 /// `bevy_ui_widgets::ButtonPlugin::build` only adds observers), so the
-/// foundation registers it itself instead of leaving hosts with
-/// silently dead activation when they forget it — on the standalone
+/// foundation registers it itself instead of leaving hosts with silently
+/// dead activation when they forget it.
+///
+/// This holds on the standalone
 /// [`AppInteractionUiExt::register_interaction_primitives`] path
 /// (WP-22-8/F-04) exactly as on the [`crate::UiFoundationPlugin`] path,
 /// mirroring the guarded `ListBoxPlugin` registration in the Md3 text
 /// inputs. Called from both registrations; the guard keeps the step
-/// idempotent. No other widget plugins are registered here: hosts
-/// still opt into the rest of `UiWidgetsPlugins` (or
-/// `DefaultPlugins`) themselves.
+/// idempotent. No other widget plugins are registered here: hosts still
+/// opt into the rest of `UiWidgetsPlugins` (or `DefaultPlugins`)
+/// themselves.
 #[allow(
     clippy::redundant_pub_crate,
     reason = "shared with the crate root via the crate-visible re-export in input/mod.rs; the private module alone does not surface it there"
@@ -127,22 +129,24 @@ pub(crate) fn register_button_plugin_if_missing(app: &mut App) {
 ///
 /// Foundation is the layer every design crate builds on, and pointer
 /// focus is framework machinery (Flutter registers its focus handlers
-/// in the binding, `widgets/focus_manager.dart:1668`): a bare
-/// foundation host that never adds the design bundles must still get
-/// click-to-focus for its `TabIndex` surfaces — above all a
-/// `FormFieldState` entity adopted onto Bevy's native text pipeline,
-/// whose mirror now carries `TabIndex(-1)` exactly so
-/// `PointerFocusPlugin`'s `acquire_focus_tab_index` bridge can focus
-/// it on press without making it a sequential tab stop. Before this
+/// in the binding, `widgets/focus_manager.dart:1668`): a bare foundation
+/// host that never adds the design bundles must still get click-to-focus
+/// for its `TabIndex` surfaces.
+///
+/// This matters above all for a `FormFieldState` entity adopted onto
+/// Bevy's native text pipeline, whose mirror now carries `TabIndex(-1)`
+/// exactly so `PointerFocusPlugin`'s `acquire_focus_tab_index` bridge can
+/// focus it on press without making it a sequential tab stop. Before this
 /// registration only the Md3/Cupertino bundles brought the plugin
 /// (full-stack only), so bare foundation fields stayed unfocusable by
-/// pointer. The plugin is observer-only and headless-safe (its
-/// observers no-op without a primary window); the registrations also
-/// initialise `InputFocus`/`InputFocusVisible` (the resources its
-/// observers resolve) so a press can never panic on a missing
-/// resource in a minimal host. Guarded by `is_plugin_added` and
-/// called from both registration paths, mirroring
-/// [`register_button_plugin_if_missing`].
+/// pointer.
+///
+/// The plugin is observer-only and headless-safe (its observers no-op
+/// without a primary window); the registrations also initialise
+/// `InputFocus`/`InputFocusVisible` (the resources its observers resolve)
+/// so a press can never panic on a missing resource in a minimal host.
+/// Guarded by `is_plugin_added` and called from both registration paths,
+/// mirroring [`register_button_plugin_if_missing`].
 #[allow(
     clippy::redundant_pub_crate,
     reason = "shared with the crate root via the crate-visible re-export in input/mod.rs; the private module alone does not surface it there"
@@ -158,18 +162,19 @@ pub(crate) fn register_pointer_focus_plugin_if_missing(app: &mut App) {
 ///
 /// [`crate::UiFoundationPlugin::finish`] already does this for plugin
 /// hosts, but hosts that build their own stack call
-/// [`AppInteractionUiExt::register_interaction_primitives`] directly
-/// and have no foundation `finish` at all: their probes froze at
-/// whatever the seed-time plugin set showed, even when the host added
-/// the native plugins (tab navigation, dispatch, directional
-/// navigation, text input, cursor icons) afterwards. Registering
-/// this plugin from `register_interaction_primitives` gives those
-/// hosts the same finish-time refresh — `finish` runs after every
+/// [`AppInteractionUiExt::register_interaction_primitives`] directly and
+/// have no foundation `finish` at all: their probes froze at whatever the
+/// seed-time plugin set showed, even when the host added the native
+/// plugins (tab navigation, dispatch, directional navigation, text input,
+/// cursor icons) afterwards.
+///
+/// Registering this plugin from `register_interaction_primitives` gives
+/// those hosts the same finish-time refresh — `finish` runs after every
 /// plugin's `build`, before the first frame, on the standalone path
 /// exactly as on the plugin path. A `Startup` system
-/// ([`refresh_native_probes_startup_system`]) additionally upgrades
-/// the resource-backed probes for hosts that drive `App::update`
-/// without ever calling `finish`.
+/// ([`refresh_native_probes_startup_system`]) additionally upgrades the
+/// resource-backed probes for hosts that drive `App::update` without ever
+/// calling `finish`.
 #[derive(Debug, Default)]
 struct NativeProbeRefreshPlugin;
 
@@ -190,25 +195,27 @@ impl bevy::app::Plugin for NativeProbeRefreshPlugin {
 }
 
 /// `Startup` upgrade pass for the resource-backed native probes
-/// (WP-27-1/F-23): re-evaluates the directional-navigation and
-/// cursor-icon probes from the resources their plugins initialise
-/// (`DirectionalNavigationMap` + `AutoNavigationConfig` for
-/// `DirectionalNavigationPlugin`, `DefaultCursor` for
-/// `CursorIconPlugin`).
+/// (WP-27-1/F-23).
 ///
-/// This is the second chance for hosts that never reach a `finish`
-/// (a hand-rolled `App::update` loop on the standalone
-/// `register_interaction_primitives` path): by `Startup` every
-/// plugin's `build` has run, so a late-registered directional or
-/// cursor stack is visible here. The pass only ever upgrades a probe
-/// to `true` — downgrades stay the finish-time refresh's job
-/// ([`NativeProbeRefreshPlugin`], `UiFoundationPlugin::finish`),
-/// which reads the plugin registry directly. The tab, dispatch, and
-/// text probes have no world-visible marker resource to re-read (the
-/// tab/dispatch plugins register only observers/systems,
-/// `TextInputPlugin`'s one resource is crate-private), so they are
-/// not re-evaluated here; their hosts are covered by the finish
-/// refresh, which every real `App::run` performs.
+/// It re-evaluates the directional-navigation and cursor-icon probes from
+/// the resources their plugins initialise (`DirectionalNavigationMap` +
+/// `AutoNavigationConfig` for `DirectionalNavigationPlugin`, `DefaultCursor`
+/// for `CursorIconPlugin`).
+///
+/// This is the second chance for hosts that never reach a `finish` (a
+/// hand-rolled `App::update` loop on the standalone
+/// `register_interaction_primitives` path): by `Startup` every plugin's
+/// `build` has run, so a late-registered directional or cursor stack is
+/// visible here.
+///
+/// The pass only ever upgrades a probe to `true`; downgrades stay the
+/// finish-time refresh's job ([`NativeProbeRefreshPlugin`],
+/// `UiFoundationPlugin::finish`), which reads the plugin registry
+/// directly. The tab, dispatch, and text probes have no world-visible
+/// marker resource to re-read (the tab/dispatch plugins register only
+/// observers/systems, `TextInputPlugin`'s one resource is crate-private),
+/// so they are not re-evaluated here; their hosts are covered by the
+/// finish refresh, which every real `App::run` performs.
 fn refresh_native_probes_startup_system(
     mut directional: Option<ResMut<super::NativeDirectionalNavigationActive>>,
     mut cursor: Option<ResMut<NativeCursorIconActive>>,
@@ -235,89 +242,110 @@ fn refresh_native_probes_startup_system(
 /// [`crate::UiFoundationPlugin`] calls this; call it directly for headless apps
 /// that build their own plugin stack. Registration is idempotent.
 pub trait AppInteractionUiExt {
-    /// Adds [`GestureConfig`], [`GestureArenaState`], [`FocusScopeState`],
-    /// and [`FocusEntityMap`],
-    /// the picking-settings multi-click sync (mirrors the double-tap window
-    /// into `PickingSettings::multi_click_interval` when that resource
-    /// exists), [`update_gesture_arenas_system`],
-    /// [`update_gesture_state_system`],
-    /// [`sync_mouse_region_cursor_system`], [`step_dismissibles_system`],
+    /// Registers the interaction runtime systems and the pop-request
+    /// observer.
+    ///
+    /// It adds [`GestureConfig`], [`GestureArenaState`], [`FocusScopeState`],
+    /// and [`FocusEntityMap`], plus the picking-settings multi-click sync
+    /// (mirrors the double-tap window into
+    /// `PickingSettings::multi_click_interval` when that resource exists).
+    ///
+    /// The runtime systems are [`update_gesture_arenas_system`],
+    /// [`update_gesture_state_system`], [`sync_mouse_region_cursor_system`],
+    /// [`step_dismissibles_system`],
     /// [`sync_overlay_host_entries_system`] (WP-12 entry-list Z-order),
     /// [`sync_layer_links_system`] (WP-12 leader/follower anchors),
     /// [`position_overlay_portals_system`], [`handle_overlay_escape_system`],
-    /// [`sync_overlay_portals_system`],
-    /// [`sync_focus_surfaces_system`] (chained before
-    /// [`mirror_input_focus_system`], which mirrors focus
-    /// bidirectionally between `InputFocus` and the scope — while the
-    /// [`super::NativeTabNavigationActive`] probe (set by
-    /// [`crate::UiFoundationPlugin`], and refreshed here for direct
-    /// callers) reports Bevy's native tab engine registered, a
-    /// primary window exists, *and* the engine gathers from the
-    /// current focus ([`super::TabGroupGatherable::is_gatherable_for`],
-    /// WP-22-1/F-01 + WP-25-3/FOK-18 — root groups this registration
-    /// spawns on the primary window and on parentless UI roots at
-    /// `Startup`/`Update` only count once stops live under them, and
-    /// a focus outside every group keeps the fallback engines), Bevy
-    /// Tab stays authoritative and the
-    /// scope follows as a mirror — except a non-`closedLoop`
-    /// sequential edge policy (or an ungrouped `closedLoop` focus),
-    /// which the dispatch terminal step owns before the window step
-    /// (WP-23-3/FOK-02, WP-25-3/FOK-18); in every
-    /// other shape the
-    /// message-routed traversal steps and its steps publish to
-    /// `InputFocus` when bound in the same frame),
-    /// [`sync_focus_rects_system`], [`sync_focus_tab_indices_system`]
-    /// (WP-21-1/FOK-01: publishes the scope's effective traversal order
-    /// as distinct `TabIndex` ranks on bound surfaces while the native
-    /// tab engine is registered, chained after the rect sync so
-    /// reading-order ranks use fresh rects; explicit builder indices
-    /// are exempt, non-traversable surfaces get `-1`),
-    /// [`sync_focus_tree_links_system`]
-    /// (WP-10/FOK-04 `ChildOf`-derived scope-parent repair, chained
-    /// between the surface sync and the mirror),
+    /// and [`sync_overlay_portals_system`].
+    ///
+    /// Focus systems: [`sync_focus_surfaces_system`] is chained before
+    /// [`mirror_input_focus_system`], which mirrors focus bidirectionally
+    /// between `InputFocus` and the scope.
+    ///
+    /// While the [`super::NativeTabNavigationActive`] probe (set by
+    /// [`crate::UiFoundationPlugin`], and refreshed here for direct callers)
+    /// reports Bevy's native tab engine registered, a primary window exists,
+    /// *and* the engine gathers from the current focus
+    /// ([`super::TabGroupGatherable::is_gatherable_for`],
+    /// WP-22-1/F-01 + WP-25-3/FOK-18), Bevy Tab stays authoritative and the
+    /// scope follows as a mirror.
+    ///
+    /// Root groups this registration spawns on the primary window and on
+    /// parentless UI roots at `Startup`/`Update` only count once stops live
+    /// under them, and a focus outside every group keeps the fallback
+    /// engines.
+    ///
+    /// The exception is a non-`closedLoop` sequential edge policy (or an
+    /// ungrouped `closedLoop` focus), which the dispatch terminal step owns
+    /// before the window step (WP-23-3/FOK-02, WP-25-3/FOK-18); in every
+    /// other shape the message-routed traversal steps and its steps publish
+    /// to `InputFocus` when bound in the same frame.
+    ///
+    /// It also adds [`sync_focus_rects_system`] and
+    /// [`sync_focus_tab_indices_system`] (WP-21-1/FOK-01: publishes the
+    /// scope's effective traversal order as distinct `TabIndex` ranks on
+    /// bound surfaces while the native tab engine is registered).
+    ///
+    /// The rank publication is chained after the rect sync so reading-order
+    /// ranks use fresh rects; explicit builder indices are exempt, and
+    /// non-traversable surfaces get `-1`.
+    ///
+    /// [`sync_focus_tree_links_system`] (WP-10/FOK-04 `ChildOf`-derived
+    /// scope-parent repair) is chained between the surface sync and the
+    /// mirror.
+    ///
     /// [`handle_key_dispatch_system`] (WP-23-3/FOK-03: handlers and
-    /// focused-chain shortcuts interleaved per event, one walk)
-    /// followed by the legacy [`handle_focus_keys_system`] +
-    /// [`handle_shortcuts_system`] as drain-only stand-downs +
-    /// [`handle_focus_traversal_system`] (terminal `Tab` step,
-    /// suppressed for handler-stopped/shortcut-consumed keys) +
-    /// [`handle_overlay_escape_system`] (escape last),
-    /// [`sync_directional_navigation_map_system`] (WP-22-9/F-08:
-    /// feeds generated edges for `AutoDirectionalNavigation`
-    /// entities into the `DirectionalNavigationMap` while the
-    /// [`super::NativeDirectionalNavigationActive`] probe is on,
-    /// manual edges preserved; first in the focus chain) and
-    /// [`handle_focus_directional_system`] (arrow presses: upstream
+    /// focused-chain shortcuts interleaved per event, one walk) is followed
+    /// by the legacy [`handle_focus_keys_system`] + [`handle_shortcuts_system`]
+    /// as drain-only stand-downs.
+    ///
+    /// [`handle_focus_traversal_system`] is the terminal `Tab` step,
+    /// suppressed for handler-stopped/shortcut-consumed keys, and
+    /// [`handle_overlay_escape_system`] runs escape last.
+    ///
+    /// [`sync_directional_navigation_map_system`] (WP-22-9/F-08: feeds
+    /// generated edges for `AutoDirectionalNavigation` entities into the
+    /// `DirectionalNavigationMap` while the
+    /// [`super::NativeDirectionalNavigationActive`] probe is on, manual
+    /// edges preserved; first in the focus chain) is registered too.
+    ///
+    /// [`handle_focus_directional_system`] handles arrow presses: upstream
     /// `AutoDirectionalNavigator` first, then the scope's geometric
     /// `focus_in_direction` for bound surfaces, chained after the
-    /// key/shortcut passes),
-    /// the two WP-22-5/F-03 `FocusedInput` observers (inert while
-    /// the [`super::NativeInputDispatchActive`] probe is off — the
-    /// polling chain above is then the fallback engine; while the
-    /// probe is on and a primary window exists the observers own
-    /// the keys in `PreUpdate` dispatch and the polling systems
-    /// only drain), and the [`crate::input::PopRequested`] observer
-    /// to [`Update`]. It also registers Bevy's [`ButtonPlugin`]
-    /// guarded (WP-22-8/F-04, see
-    /// `register_button_plugin_if_missing`), so hosts' own native
-    /// `Button` spawns activate (pointer click, Enter/Space) on the
-    /// standalone path too, and Bevy's `PointerFocusPlugin` guarded
-    /// (WP-27-1/F-23, see `register_pointer_focus_plugin_if_missing`),
-    /// so `TabIndex` surfaces — natively adopted form fields carry
-    /// `TabIndex(-1)` — focus on pointer press without the design
-    /// bundles. It also installs the probe-refresh plugin whose
-    /// `finish` (plus a `Startup` upgrade pass for the resource-backed
-    /// probes) re-evaluates every native-engine probe, so plugins
-    /// added after this call are still seen on the standalone path.
+    /// key/shortcut passes.
+    ///
+    /// It adds the two WP-22-5/F-03 `FocusedInput` observers (inert while
+    /// the [`super::NativeInputDispatchActive`] probe is off — the polling
+    /// chain above is then the fallback engine).
+    ///
+    /// While the probe is on and a primary window exists the observers own
+    /// the keys in `PreUpdate` dispatch and the polling systems only drain.
+    /// It also adds the [`crate::input::PopRequested`] observer to
+    /// [`Update`].
+    ///
+    /// It also registers Bevy's [`ButtonPlugin`] guarded (WP-22-8/F-04, see
+    /// `register_button_plugin_if_missing`), so hosts' own native `Button`
+    /// spawns activate (pointer click, Enter/Space) on the standalone path
+    /// too.
+    ///
+    /// Bevy's `PointerFocusPlugin` is registered guarded as well
+    /// (WP-27-1/F-23, see `register_pointer_focus_plugin_if_missing`), so
+    /// `TabIndex` surfaces — natively adopted form fields carry
+    /// `TabIndex(-1)` — focus on pointer press without the design bundles.
+    ///
+    /// It also installs the probe-refresh plugin whose `finish` (plus a
+    /// `Startup` upgrade pass for the resource-backed probes) re-evaluates
+    /// every native-engine probe, so plugins added after this call are
+    /// still seen on the standalone path.
     ///
     /// Ordering contract (enforced with `before` schedule edges, so it
     /// holds wherever these systems are scheduled relative to others):
     /// [`position_overlay_portals_system`] and
     /// [`handle_overlay_escape_system`] both run *before*
-    /// [`sync_overlay_portals_system`] in the same frame — positioning
-    /// uses the previous frame's layout the sync pass then materializes
-    /// nodes for, and an `Escape`-closed portal collapses in the frame
-    /// it closes instead of lingering one extra frame.
+    /// [`sync_overlay_portals_system`] in the same frame. Positioning uses
+    /// the previous frame's layout the sync pass then materializes nodes
+    /// for, and an `Escape`-closed portal collapses in the frame it closes
+    /// instead of lingering one extra frame.
     #[must_use]
     fn register_interaction_primitives(&mut self) -> &mut Self;
 }
@@ -339,14 +367,17 @@ fn register_form_validation_announcements(app: &mut App) {
         );
 }
 
-/// Seeds every native-engine probe from the plugins registered so
-/// far, so direct `register_interaction_primitives` callers (headless
-/// hosts building their own stack) get the same gates the plugin path
-/// latches in `build`; `UiFoundationPlugin::finish`, the
-/// probe-refresh plugin's `finish`, and the design-crate text plugins
-/// re-evaluate them for plugins added afterwards. Also seeds the
-/// picking multi-click interval immediately when a `PickingSettings`
-/// resource already exists (the per-frame sync keeps it current).
+/// Seeds every native-engine probe from the plugins registered so far.
+///
+/// Direct `register_interaction_primitives` callers (headless hosts
+/// building their own stack) thus get the same gates the plugin path
+/// latches in `build`; `UiFoundationPlugin::finish`, the probe-refresh
+/// plugin's `finish`, and the design-crate text plugins re-evaluate them
+/// for plugins added afterwards.
+///
+/// Also seeds the picking multi-click interval immediately when a
+/// `PickingSettings` resource already exists (the per-frame sync keeps it
+/// current).
 fn seed_native_probes(app: &mut App) {
     // Tab-engine probe (WP-6/A-10).
     super::focus_navigation::refresh_native_tab_navigation_active(app);

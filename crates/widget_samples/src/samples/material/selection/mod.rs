@@ -9,6 +9,9 @@ mod toggles;
 
 use crate::runtime::SampleContext;
 
+/// Spawns the selection sample matching `route`.
+///
+/// Returns `false` when no sample handles the route, so the caller can try another section.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "material-md3checkbox" => toggles::spawn_checkbox(cx),

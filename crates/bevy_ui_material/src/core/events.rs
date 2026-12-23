@@ -114,15 +114,18 @@ pub struct Md3MultiSelectionChanged {
 /// selected indices and their stable host values.
 ///
 /// Mirrors Flutter's `onSelectionChanged(Set<T>)`
-/// (`segmented_button.dart:184-191`): the `values` are the `ButtonSegment.value`s
-/// of the selected segments (host-assigned via [`Md3SegmentedButton::segment_value`](crate::components::actions::Md3SegmentedButton::segment_value),
-/// or the segment index when unset), and `indices` is the same set in
-/// declaration order for hosts that think in positions. Fires in both
-/// single- and multi-select modes, after the legacy
+/// (`segmented_button.dart:184-191`): the `values` are the
+/// `ButtonSegment.value`s of the selected segments (host-assigned via
+/// [`Md3SegmentedButton::segment_value`](crate::components::actions::Md3SegmentedButton::segment_value),
+/// or the segment index when unset).
+///
+/// `indices` is the same set in declaration order for hosts that think in
+/// positions. Fires in both single- and multi-select modes, after the legacy
 /// [`Md3SelectionChanged`]/[`Md3MultiSelectionChanged`] event for the same
-/// activation; those two keep firing unchanged for compatibility. Like
-/// them, it never fires for programmatic `Changed<SegmentedButton>`
-/// mutations — the activation observer owns every selection event.
+/// activation; those two keep firing unchanged for compatibility.
+///
+/// Like them, it never fires for programmatic `Changed<SegmentedButton>`
+/// mutations: the activation observer owns every selection event.
 #[derive(EntityEvent, Debug, Clone, PartialEq, Eq)]
 pub struct Md3SegmentSelectionChanged {
     /// The segmented-button root that owns the selection.
@@ -321,12 +324,13 @@ pub struct Md3Dismissed {
 /// Emitted when a menu surface transitions from closed to open.
 ///
 /// Mirrors Flutter's `PopupMenuButton.onOpened` (`popup_menu.dart:1691`)
-/// and `SubmenuButton.onOpen` (`menu_anchor.dart:1781`): fires exactly
-/// once per closed→open transition, including programmatic opens
-/// through [`Md3MenuState::open`](crate::components::selection::Md3MenuState::open).
+/// and `SubmenuButton.onOpen` (`menu_anchor.dart:1781`): fires exactly once
+/// per closed→open transition, including programmatic opens through
+/// [`Md3MenuState::open`](crate::components::selection::Md3MenuState::open).
+///
 /// A menu spawned already open does not announce itself (its
-/// `announced_open` latch starts set), matching a route that is on
-/// screen before any observer could attach.
+/// `announced_open` latch starts set), matching a route that is on screen
+/// before any observer could attach.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Md3MenuOpened {
     /// The menu surface entity.
@@ -337,12 +341,13 @@ pub struct Md3MenuOpened {
 /// Flutter `SearchAnchor` view `onOpen` / route push,
 /// `search_anchor.dart:180-181`).
 ///
-/// Fires once per closed→open transition on the search root,
-/// including programmatic opens through
+/// Fires once per closed→open transition on the search root, including
+/// programmatic opens through
 /// [`Md3SearchState::set_expanded`](crate::components::text_inputs::Md3SearchState::set_expanded)
-/// or `open_view`. A search spawned already expanded does not
-/// announce itself (its panel is on screen before any observer
-/// could attach).
+/// or `open_view`.
+///
+/// A search spawned already expanded does not announce itself (its panel is
+/// on screen before any observer could attach).
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Md3SearchViewOpened {
     /// The search surface entity.
@@ -377,18 +382,18 @@ pub struct Md3MenuCancelled {
 /// Emitted when a carousel's active (leading) item changes.
 ///
 /// Mirrors Flutter's `CarouselView.onIndexChanged`
-/// (`carousel.dart:462-488`): `_CarouselViewState._handleScroll`
-/// reports the truncated leading item whenever it changes
-/// (`carousel.dart:574-586`), whether the change came from a drag,
-/// a settle, a tap, keyboard paging, or a programmatic
-/// `CarouselController.animateToItem` flight. The crate mutates its
-/// logical `active_index` at those same moments (mid-drag as soon
-/// as a full pitch is crossed, on settle, on tap/key, and when a
-/// controller request lands), so the event fires exactly on those
+/// (`carousel.dart:462-488`): `_CarouselViewState._handleScroll` reports the
+/// truncated leading item whenever it changes (`carousel.dart:574-586`),
+/// whether the change came from a drag, a settle, a tap, keyboard paging, or a
+/// programmatic `CarouselController.animateToItem` flight.
+///
+/// The crate mutates its logical `active_index` at those same moments
+/// (mid-drag as soon as a full pitch is crossed, on settle, on tap/key, and
+/// when a controller request lands), so the event fires exactly on those
 /// edges and never for the initial spawn position.
 ///
-/// `index` is the new leading/active index in `0..item_count`
-/// (wrapped modulo the item count for infinite carousels).
+/// `index` is the new leading/active index in `0..item_count` (wrapped
+/// modulo the item count for infinite carousels).
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Md3CarouselIndexChanged {
     /// The carousel entity.
@@ -400,15 +405,17 @@ pub struct Md3CarouselIndexChanged {
 /// Emitted when a carousel item is tapped (WP-27-2/F28).
 ///
 /// The ECS delivery of Flutter's `CarouselView.onTap`
-/// (`carousel.dart:428-438`): the item's `Activate` observer fires
-/// this event with the tapped item's logical `index` (wrapped
-/// modulo the item count for infinite carousels, the same index
-/// the item button was spawned with) and then pages the item into
-/// the active slot as before. It fires for every tap — including a
-/// tap on the already-active item and, with `enableSplash: false`
-/// (`carousel.dart:637-651`), through the gesture-only path — so
-/// hosts observe the event instead of passing a callback closure
-/// the builder could not store.
+/// (`carousel.dart:428-438`): the item's `Activate` observer fires this event
+/// with the tapped item's logical `index`.
+///
+/// The index is wrapped modulo the item count for infinite carousels (the
+/// same index the item button was spawned with), and the item is then paged
+/// into the active slot as before.
+///
+/// It fires for every tap — including a tap on the already-active item and,
+/// with `enableSplash: false` (`carousel.dart:637-651`), through the
+/// gesture-only path — so hosts observe the event instead of passing a
+/// callback closure the builder could not store.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Md3CarouselItemTapped {
     /// The carousel entity.
@@ -420,18 +427,21 @@ pub struct Md3CarouselItemTapped {
 /// Programmatic `animateToItem` request for a carousel.
 ///
 /// Mirrors Flutter's `CarouselController.animateToItem`
-/// (`carousel.dart:1958-1983`): scrolls so `index` becomes the
-/// leading item — for weighted carousels, so it occupies the
-/// primary (maximum-weight) slot. Defaults to 300 ms with
-/// `Curves.ease` (`carousel.dart:1960-1961`); a `duration_secs` of
-/// `0.0` jumps instantly (`jumpToItem` equivalent). The carousel
-/// root observes this event (installed at spawn, like its drag
+/// (`carousel.dart:1958-1983`): scrolls so `index` becomes the leading item
+/// — for weighted carousels, so it occupies the primary (maximum-weight)
+/// slot.
+///
+/// Defaults to 300 ms with `Curves.ease` (`carousel.dart:1960-1961`); a
+/// `duration_secs` of `0.0` jumps instantly (`jumpToItem` equivalent).
+///
+/// The carousel root observes this event (installed at spawn, like its drag
 /// observers), so hosts trigger it with
-/// `commands.trigger(Md3CarouselAnimateToItem::new(carousel, index))`
-/// or through the `Md3CarouselController` helpers — no plugin-side
-/// registration is required. Requests for an index outside the item
-/// range clamp to the nearest item, as in Flutter
-/// (`carousel.dart:1967-1973`).
+/// `commands.trigger(Md3CarouselAnimateToItem::new(carousel, index))` or
+/// through the `Md3CarouselController` helpers — no plugin-side registration
+/// is required.
+///
+/// Requests for an index outside the item range clamp to the nearest item,
+/// as in Flutter (`carousel.dart:1967-1973`).
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq)]
 pub struct Md3CarouselAnimateToItem {
     /// The carousel entity to move.

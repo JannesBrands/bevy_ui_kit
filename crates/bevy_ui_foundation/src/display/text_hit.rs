@@ -1,35 +1,34 @@
 //! Glyph hit-testing for headless text fields (found-text-input WP-6/T14).
 //!
-//! The native `bevy_ui_widgets::TextInputPlugin` owns pointer caret
-//! placement on its `EditableText` entity whenever it is installed.
-//! Hosts without that plugin (headless `MinimalPlugins`, tests, tooling)
-//! route presses and drags through the design crates' observers instead,
-//! and every such observer needs the same question answered: which
-//! grapheme boundary sits under the pointer? This module is that single
-//! answer, ported from the Cupertino pointer mapping so the Material and
-//! Cupertino headless paths can never diverge again.
+//! The native `bevy_ui_widgets::TextInputPlugin` owns pointer caret placement on its
+//! `EditableText` entity whenever it is installed. Hosts without that plugin (headless
+//! `MinimalPlugins`, tests, tooling) route presses and drags through the design crates' observers
+//! instead.
 //!
-//! The mapping consumes the glyphs Bevy/Parley already shaped into a
-//! [`TextLayoutInfo`]: the line nearest the pointer wins, and within it
-//! the caret boundary is the count of glyph centres on the reading side
-//! of the pointer (visual order detected from the glyph x direction, so
-//! RTL lines map back to logical order). The boundary is then converted
-//! per section — glyphs before the boundary in each section scale
-//! proportionally to that section's grapheme count, which is exact when
-//! glyphs and clusters line up and a proportional approximation for
-//! ligatures/combined clusters ([`PositionedGlyph`] carries no byte
-//! range or advance width to do better).
+//! Every such observer needs the same question answered: which grapheme boundary sits under the
+//! pointer? This module is that single answer, ported from the Cupertino pointer mapping so the
+//! Material and Cupertino headless paths can never diverge again.
 //!
-//! Flutter reference for the interaction itself: tap places the caret
-//! under the pointer, drag extends the selection, double-tap selects
-//! the word and triple-tap the paragraph
-//! (`widgets/editable_text.dart:1668-1678`,
-//! `widgets/text_selection.dart:2958-2970,3083`). At a soft-wrap boundary
-//! the hit lands upstream (the end of the preceding line, Flutter's
-//! `TextAffinity.upstream`, `services/text_editing.dart:18,30`): a
-//! boundary past the last glyph of a line that has a following line
-//! reports [`TextAffinity::Upstream`] so the caret paints at that
-//! line's end instead of the next line's start.
+//! The mapping consumes the glyphs Bevy/Parley already shaped into a [`TextLayoutInfo`]: the line
+//! nearest the pointer wins, and within it the caret boundary is the count of glyph centres on the
+//! reading side of the pointer. Visual order is detected from the glyph x direction, so RTL lines
+//! map back to logical order.
+//!
+//! The boundary is then converted per section: glyphs before the boundary in each section scale
+//! proportionally to that section's grapheme count. That is exact when glyphs and clusters line
+//! up, and a proportional approximation for ligatures/combined clusters ([`PositionedGlyph`]
+//! carries no byte range or advance width to do better).
+//!
+//! Flutter reference for the interaction itself: tap places the caret under the pointer, drag
+//! extends the selection, double-tap selects the word and triple-tap the paragraph
+//! (`widgets/editable_text.dart:1668-1678`, `widgets/text_selection.dart:2958-2970,3083`).
+//!
+//! At a soft-wrap boundary the hit lands upstream (the end of the preceding line, Flutter's
+//! `TextAffinity.upstream`, `services/text_editing.dart:18,30`).
+//!
+//! A boundary past the last glyph of a line that has a following line reports
+//! [`TextAffinity::Upstream`], so the caret paints at that line's end instead of the next line's
+//! start.
 //!
 //! [`TextLayoutInfo`]: bevy::text::TextLayoutInfo
 //! [`PositionedGlyph`]: bevy::text::PositionedGlyph
@@ -54,14 +53,13 @@ pub struct TextGlyphHit {
 
 /// Maps a pointer position over laid-out glyphs to a grapheme boundary.
 ///
-/// `pointer` is normalised to the value layout's top-left in units of
-/// the layout size (so no scale guessing is involved). `glyphs` are
-/// `(section, line, normalised_position)` triples in layout order;
-/// `segment_graphemes` gives the grapheme count of each painted segment
-/// (main text, then selection/remainder/preedit spans) in section
-/// order. See the module docs for the mapping rules. An empty glyph
-/// list (or zero total) reports the end of the text, mirroring the
-/// former Cupertino behaviour for presses before the first layout.
+/// `pointer` is normalised to the value layout's top-left in units of the layout size (so no scale
+/// guessing is involved). `glyphs` are `(section, line, normalised_position)` triples in layout
+/// order; `segment_graphemes` gives the grapheme count of each painted segment (main text, then
+/// selection/remainder/preedit spans) in section order.
+///
+/// See the module docs for the mapping rules. An empty glyph list (or zero total) reports the end
+/// of the text, mirroring the former Cupertino behaviour for presses before the first layout.
 #[must_use]
 pub fn grapheme_hit_from_glyphs(
     pointer: Vec2,
@@ -173,14 +171,13 @@ pub fn grapheme_hit_from_glyphs(
 
 /// The pointer position in text-layout coordinates.
 ///
-/// `pointer_position` is in physical pixels like the node itself:
-/// convert a picking event's `pointer.position` with
-/// [`PointerSpace`](crate::PointerSpace) first. The result counts
-/// physical pixels from the layout's top-left content edge, for
-/// callers that need raw gesture geometry rather than a grapheme
-/// hit — the Cupertino text magnifier (WP-21-3/CUP-17) follows the
-/// gesture point itself. `None` when the node's global transform
-/// cannot be inverted (a singular transform).
+/// `pointer_position` is in physical pixels like the node itself: convert a picking event's
+/// `pointer.position` with [`PointerSpace`](crate::PointerSpace) first. The result counts physical
+/// pixels from the layout's top-left content edge.
+///
+/// This is for callers that need raw gesture geometry rather than a grapheme hit: the Cupertino
+/// text magnifier (WP-21-3/CUP-17) follows the gesture point itself. `None` when the node's global
+/// transform cannot be inverted (a singular transform).
 #[must_use]
 pub fn text_layout_pointer_position(
     pointer_position: Vec2,
@@ -204,18 +201,16 @@ pub fn grapheme_index_from_glyphs(
     grapheme_hit_from_glyphs(pointer, glyphs, segment_graphemes, total_graphemes).grapheme
 }
 
-/// Resolves the grapheme hit under a pointer position from a value
-/// node's [`TextLayoutInfo`], falling back to a proportional
-/// content-width mapping when no glyphs are shaped yet.
+/// Resolves the grapheme hit under a pointer position from a value node's [`TextLayoutInfo`],
+/// falling back to a proportional content-width mapping when no glyphs are shaped yet.
 ///
-/// `pointer_position` is in physical pixels, see
-/// [`text_layout_pointer_position`]. `segment_graphemes` and
-/// `total_graphemes` describe the displayed text in section order (see
-/// [`grapheme_hit_from_glyphs`]); the result clamps to
-/// `committed_graphemes`, the grapheme count of the committed value
-/// (the display may be longer while an IME preedit is spliced in).
-/// Returns `None` when no usable layout exists (headless hosts without
-/// a layout pass): callers then only focus.
+/// `pointer_position` is in physical pixels, see [`text_layout_pointer_position`].
+/// `segment_graphemes` and `total_graphemes` describe the displayed text in section order (see
+/// [`grapheme_hit_from_glyphs`]). The result clamps to `committed_graphemes`, the grapheme count of
+/// the committed value (the display may be longer while an IME preedit is spliced in).
+///
+/// Returns `None` when no usable layout exists (headless hosts without a layout pass): callers
+/// then only focus.
 #[must_use]
 pub fn grapheme_hit_at_pointer(
     pointer_position: Vec2,

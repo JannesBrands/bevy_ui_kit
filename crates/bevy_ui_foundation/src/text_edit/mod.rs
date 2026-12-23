@@ -6,26 +6,31 @@
 //! and a ZWJ emoji sequence each move, delete, and count as one unit.
 //!
 //! This type is deliberately free of blink phases, events, focus flags,
-//! and formatting pipelines: wrappers own one persistent core, apply
+//! and formatting pipelines. Wrappers own one persistent core, apply
 //! operations to it directly, and mirror its state into their own pub
 //! fields, stamping their own blink/event state only when an operation
-//! reports a change. Keeping the core alive across operations (the
-//! pattern [`crate::input::FormFieldState`] uses) is what lets undo span
-//! keystrokes; snapshotting pub fields via [`TextEditCore::from_parts`]
+//! reports a change.
+//!
+//! Keeping the core alive across operations (the pattern
+//! [`crate::input::FormFieldState`] uses) is what lets undo span
+//! keystrokes. Snapshotting pub fields via [`TextEditCore::from_parts`]
 //! remains only for re-syncing after direct pub-field writes, with the
 //! history stacks carried over through the crate-internal
-//! take-and-restore-history helpers (or, preferably, the in-place
+//! take-and-restore-history helpers. Preferably use the in-place
 //! [`TextEditCore::sync_from_parts_preserving_history`], which also
-//! keeps the affinity, composing range, and history cap).
+//! keeps the affinity, composing range, and history cap.
 //!
 //! On top of value/caret/anchor the core carries the rest of
 //! Flutter's `TextEditingValue` model in grapheme coordinates:
-//! the caret's [`TextAffinity`] (stored verbatim, set by
-//! layout-aware consumers), an optional IME
-//! [`ComposingRange`], and an explicit invalid state
-//! ([`TextEditCore::invalid`]) instead of Flutter's `-1` offset
-//! sentinel. Length limiting is policy-driven through
-//! [`MaxLengthEnforcement`] on the `*_with_enforcement` inserts.
+//!
+//! - the caret's [`TextAffinity`] (stored verbatim, set by
+//!   layout-aware consumers),
+//! - an optional IME [`ComposingRange`], and
+//! - an explicit invalid state ([`TextEditCore::invalid`]) instead of
+//!   Flutter's `-1` offset sentinel.
+//!
+//! Length limiting is policy-driven through [`MaxLengthEnforcement`]
+//! on the `*_with_enforcement` inserts.
 
 use crate::text::{
     grapheme_count, next_paragraph_boundary, next_word_boundary, prev_grapheme_boundary,
@@ -50,65 +55,77 @@ pub use filter::{
 /// caret, and an optional grapheme-cluster selection anchor.
 ///
 /// Caret and anchor are always stored clamped into
-/// `0..=grapheme_len()`; construction through
+/// `0..=grapheme_len()`. Construction through
 /// [`TextEditCore::from_parts`] clamps an out-of-range caret or anchor
 /// (for example a stale anchor left by a direct pub-field write in a
-/// wrapper) instead of propagating it. An anchor equal to the caret is
-/// an empty selection: [`TextEditCore::has_selection`] is `false` and
+/// wrapper) instead of propagating it.
+///
+/// An anchor equal to the caret is an empty selection:
+/// [`TextEditCore::has_selection`] is `false` and
 /// [`TextEditCore::selection_range`] is `None`, but the anchor is kept
 /// so extending from a boundary behaves like the wrappers do today.
 ///
-/// Affinity, composing, and validity: besides value/caret/anchor
-/// the core stores the caret's [`TextAffinity`] (default
-/// downstream; only layout-aware consumers change it, through
-/// [`TextEditCore::set_affinity`] / the `*_with_affinity` setters —
-/// logical edits and movements preserve it), an optional IME
-/// [`ComposingRange`]
-/// ([`TextEditCore::set_composing`] /
-/// [`TextEditCore::commit_composing`] /
-/// [`TextEditCore::clear_composing`], adjusted through edits), and
-/// an explicit validity flag. A core built with
-/// [`TextEditCore::invalid`] mirrors Flutter's
-/// `TextEditingValue.empty` (its selection collapsed at offset
-/// `-1`, `services/text_input.dart:1006-1011`): reads report an
-/// empty, collapsed state and every editing/movement operation is
-/// a no-op until a concrete state is installed through
+/// # Affinity, composing, and validity
+///
+/// Besides value/caret/anchor the core stores:
+///
+/// - the caret's [`TextAffinity`] (default downstream; only
+///   layout-aware consumers change it, through
+///   [`TextEditCore::set_affinity`] or the `*_with_affinity` setters;
+///   logical edits and movements preserve it),
+/// - an optional IME [`ComposingRange`]
+///   ([`TextEditCore::set_composing`] /
+///   [`TextEditCore::commit_composing`] /
+///   [`TextEditCore::clear_composing`], adjusted through edits), and
+/// - an explicit validity flag.
+///
+/// A core built with [`TextEditCore::invalid`] mirrors Flutter's
+/// `TextEditingValue.empty` (its selection collapsed at offset `-1`,
+/// `services/text_input.dart:1006-1011`). Reads report an empty,
+/// collapsed state, and every editing/movement operation is a no-op
+/// until a concrete state is installed through
 /// [`TextEditCore::from_parts`],
 /// [`TextEditCore::sync_from_parts_preserving_history`], or
 /// [`TextEditCore::set_value`], which mark the core valid.
 ///
-/// Undo/redo: content-mutating operations record a snapshot of the
-/// pre-edit state (value, caret, anchor, affinity, composing,
-/// validity) on the undo stack and clear the redo stack, capped
-/// per stack at [`DEFAULT_HISTORY_LIMIT`] entries by default
-/// (oldest dropped first, off the front in O(1); see
-/// [`TextEditCore::set_history_limit`] — `0` lifts the cap), with
-/// one refinement — consecutive single-grapheme inserts and
-/// same-direction single-grapheme deletes coalesce into a single
-/// undo step. The `*_at` variants take an injectable `now_ms`
-/// timestamp and apply Flutter `UndoHistory`'s 500 ms throttle
-/// anchored at the first edit of the group
-/// (`widgets/undo_history.dart:105,502-521`): an edit past 500 ms
-/// since the group anchor starts a new undo group, so sustained
-/// typing across the window boundary is never folded into one step;
-/// the design-crate and bare production paths (keyboards, IME) feed
-/// them the host `Time` clock, and tests a fake one. The plain
-/// signatures remain as the timeless compatibility form (a typing
-/// burst is one step regardless of wall-clock timing, the behaviour
-/// this core has always had).
+/// # Undo/redo
+///
+/// Content-mutating operations record a snapshot of the pre-edit state
+/// (value, caret, anchor, affinity, composing, validity) on the undo
+/// stack and clear the redo stack. Each stack is capped at
+/// [`DEFAULT_HISTORY_LIMIT`] entries by default, oldest dropped first
+/// (off the front in O(1); see [`TextEditCore::set_history_limit`],
+/// where `0` lifts the cap).
+///
+/// One refinement: consecutive single-grapheme inserts and
+/// same-direction single-grapheme deletes coalesce into a single undo
+/// step. The `*_at` variants take an injectable `now_ms` timestamp and
+/// apply Flutter `UndoHistory`'s 500 ms throttle anchored at the first
+/// edit of the group (`widgets/undo_history.dart:105,502-521`): an edit
+/// past 500 ms since the group anchor starts a new undo group, so
+/// sustained typing across the window boundary is never folded into one
+/// step. The design-crate and bare production paths (keyboards, IME)
+/// feed them the host `Time` clock, and tests a fake one. The plain
+/// signatures remain as the timeless compatibility form (a typing burst
+/// is one step regardless of wall-clock timing, the behaviour this core
+/// has always had).
+///
 /// Every movement, selection, undo, or redo operation closes the
-/// coalescing group, and multi-grapheme inserts (paste), edits
-/// that replace a selection, delete-to-boundary operations,
-/// `clear`, and `set_value` always record their own step. The redo
-/// stack is cleared by every content change, coalesced or not.
+/// coalescing group. Multi-grapheme inserts (paste), edits that replace
+/// a selection, delete-to-boundary operations, `clear`, and `set_value`
+/// always record their own step. The redo stack is cleared by every
+/// content change, coalesced or not.
+///
 /// [`TextEditCore::undo`] / [`TextEditCore::redo`] swap the current
 /// state with the stacks. Caret/selection *movement* never records
-/// history. Wrappers keep this core alive persistently across
-/// operations so undo spans them — that is the intended usage
-/// (see [`crate::input::FormFieldState`]); a core built transiently
-/// via [`TextEditCore::from_parts`] starts with empty stacks, and the
-/// crate-internal history-transfer helpers exist for rebuilding a
-/// core from externally written pub fields without losing them.
+/// history.
+///
+/// Wrappers keep this core alive persistently across operations so undo
+/// spans them; that is the intended usage (see
+/// [`crate::input::FormFieldState`]). A core built transiently via
+/// [`TextEditCore::from_parts`] starts with empty stacks, and the
+/// crate-internal history-transfer helpers exist for rebuilding a core
+/// from externally written pub fields without losing them.
 #[derive(Debug, Clone)]
 pub struct TextEditCore {
     value: String,
@@ -129,13 +146,14 @@ pub struct TextEditCore {
     ///
     /// Plain (non-interior-mutable) on purpose: the core must stay
     /// `Send + Sync` for the Bevy components that embed it, so a
-    /// `&self` read cannot refill the cache. Every mutating method
-    /// therefore invalidates this at its value-write site and
-    /// recomputes it exactly once before returning, keeping the
-    /// invariant that it is `Some` whenever no method is running.
-    /// `None` exists only transiently mid-mutation, and
-    /// [`TextEditCore::grapheme_len`] falls back to a scan in that
-    /// (internal) case so a read is still correct.
+    /// `&self` read cannot refill the cache.
+    ///
+    /// Every mutating method therefore invalidates this at its
+    /// value-write site and recomputes it exactly once before
+    /// returning, keeping the invariant that it is `Some` whenever no
+    /// method is running. `None` exists only transiently
+    /// mid-mutation, and [`TextEditCore::grapheme_len`] falls back to a
+    /// scan in that (internal) case so a read is still correct.
     cached_grapheme_len: Option<usize>,
     /// Undo/redo stacks, coalescing group, and the history cap
     /// (see [`crate::text_edit_history`]). Bookkeeping only —
@@ -184,17 +202,17 @@ impl TextEditCore {
         }
     }
 
-    /// Creates an invalid core: the explicit-state form of
-    /// Flutter's `TextEditingValue.empty`, whose selection is
-    /// collapsed at offset `-1` (`services/text_input.dart:1006-1011`)
-    /// instead of a `-1` sentinel smuggled into a `usize`.
+    /// Creates an invalid core, the explicit-state form of Flutter's
+    /// `TextEditingValue.empty`.
     ///
-    /// The value is empty, there is no caret or anchor, no
-    /// composing range, and downstream affinity. Reads report that
-    /// empty collapsed state, and every editing/movement operation
-    /// is a no-op while invalid (see [`TextEditCore::is_valid`]);
-    /// install a concrete state through
-    /// [`TextEditCore::from_parts`],
+    /// Flutter's empty value has its selection collapsed at offset `-1`
+    /// (`services/text_input.dart:1006-1011`) instead of a `-1` sentinel
+    /// smuggled into a `usize`. The value is empty, there is no caret or
+    /// anchor, no composing range, and downstream affinity. Reads report
+    /// that empty collapsed state, and every editing/movement operation
+    /// is a no-op while invalid (see [`TextEditCore::is_valid`]).
+    ///
+    /// Install a concrete state through [`TextEditCore::from_parts`],
     /// [`TextEditCore::sync_from_parts_preserving_history`], or
     /// [`TextEditCore::set_value`] to revive the core.
     #[must_use]
@@ -289,12 +307,14 @@ impl TextEditCore {
     /// persistent core call it when those fields were written
     /// directly, so the re-base does not silently discard undoable
     /// history. Wrappers that only mutate through the core never
-    /// need it. The re-base installs a concrete caret, so it also
-    /// marks an invalid core valid; the caret affinity and the
-    /// history cap are preserved, and a composing range is kept
-    /// but clamped into the new value (hosts that externally
-    /// replaced the value wholesale should clear a stale range
-    /// through [`TextEditCore::clear_composing`] themselves).
+    /// need it.
+    ///
+    /// The re-base installs a concrete caret, so it also marks an
+    /// invalid core valid. The caret affinity and the history cap are
+    /// preserved, and a composing range is kept but clamped into the
+    /// new value (hosts that externally replaced the value wholesale
+    /// should clear a stale range through
+    /// [`TextEditCore::clear_composing`] themselves).
     pub fn sync_from_parts_preserving_history(
         &mut self,
         value: String,
@@ -332,10 +352,11 @@ impl TextEditCore {
 
     /// Returns `true` when this core carries a concrete selection
     /// (Flutter `TextSelection.isValid` / `TextRange.isValid` with
-    /// non-negative offsets). Only a core built with
-    /// [`TextEditCore::invalid`] and not yet revived by an explicit
-    /// state installation reports `false`; every other
-    /// constructor and [`TextEditCore::set_value`] /
+    /// non-negative offsets).
+    ///
+    /// Only a core built with [`TextEditCore::invalid`] and not yet
+    /// revived by an explicit state installation reports `false`; every
+    /// other constructor and [`TextEditCore::set_value`] /
     /// [`TextEditCore::sync_from_parts_preserving_history`] produce
     /// valid cores.
     #[must_use]
@@ -349,15 +370,18 @@ impl TextEditCore {
         self.affinity
     }
 
-    /// Sets the caret's affinity, the setter layout-aware
-    /// consumers use when a visual move or hit-test lands the
-    /// caret at an ambiguous offset (end of the preceding line =
-    /// upstream, start of the following line = downstream).
-    /// Logical edits and movements preserve the affinity, so this
-    /// (and the `*_with_affinity` setters) is the only way it
-    /// changes besides undo/redo restores and the
-    /// downstream reset in [`TextEditCore::set_value`] /
-    /// [`TextEditCore::clear`]. A no-op on an invalid core.
+    /// Sets the caret's affinity, the setter layout-aware consumers
+    /// use when a visual move or hit-test lands the caret at an
+    /// ambiguous offset.
+    ///
+    /// Ambiguity means end of the preceding line (upstream) versus
+    /// start of the following line (downstream).
+    ///
+    /// Logical edits and movements preserve the affinity, so this (and
+    /// the `*_with_affinity` setters) is the only way it changes
+    /// besides undo/redo restores and the downstream reset in
+    /// [`TextEditCore::set_value`] / [`TextEditCore::clear`]. A no-op
+    /// on an invalid core.
     pub const fn set_affinity(&mut self, affinity: TextAffinity) {
         if self.valid {
             self.affinity = affinity;
@@ -548,10 +572,12 @@ impl TextEditCore {
     }
 
     /// Selects the whole value: the anchor becomes `0` and the caret
-    /// moves to the end. On an empty value the anchor is `Some(0)`
-    /// with the caret at `0` (an empty selection), matching the
-    /// Cupertino wrapper; callers whose representation cannot express
-    /// an empty anchor normalize that case themselves.
+    /// moves to the end.
+    ///
+    /// On an empty value the anchor is `Some(0)` with the caret at `0`
+    /// (an empty selection), matching the Cupertino wrapper; callers
+    /// whose representation cannot express an empty anchor normalize
+    /// that case themselves.
     pub fn select_all(&mut self) {
         if !self.valid {
             return;
@@ -595,10 +621,12 @@ impl TextEditCore {
 
     /// Sets anchor and caret together (both clamped to the grapheme
     /// length), the selection-setting entry point for assistive
-    /// technology (`SetTextSelection`): the anchor is stored exactly
-    /// as given, even when it lands on the caret (an empty selection,
-    /// like [`TextEditCore::select_all`] on an empty value); wrappers
-    /// whose representation cannot express that normalize themselves.
+    /// technology (`SetTextSelection`).
+    ///
+    /// The anchor is stored exactly as given, even when it lands on the
+    /// caret (an empty selection, like [`TextEditCore::select_all`] on
+    /// an empty value); wrappers whose representation cannot express
+    /// that normalize themselves.
     pub fn set_selection(&mut self, anchor: usize, cursor: usize) {
         if !self.valid {
             return;
@@ -663,14 +691,15 @@ impl TextEditCore {
     /// resting the caret after the replacement as one undo step.
     ///
     /// With no active composition this behaves exactly like
-    /// [`TextEditCore::insert_str`] with no grapheme budget. When
-    /// `replacement` equals the text already in the range (the
-    /// common IME shape: the committed string is the preedit text
-    /// that is already in the value), only the range is cleared —
-    /// the value does not change, no history is recorded, and the
-    /// result is `false` (the return value reports a *value*
-    /// change, like every other edit here). A committing
-    /// replacement of an empty range inserts at its position.
+    /// [`TextEditCore::insert_str`] with no grapheme budget.
+    ///
+    /// When `replacement` equals the text already in the range (the
+    /// common IME shape: the committed string is the preedit text that
+    /// is already in the value), only the range is cleared. The value
+    /// does not change, no history is recorded, and the result is
+    /// `false` (the return value reports a *value* change, like every
+    /// other edit here). A committing replacement of an empty range
+    /// inserts at its position.
     pub fn commit_composing(&mut self, replacement: &str) -> bool {
         self.commit_composing_inner(replacement, None)
     }
@@ -685,6 +714,10 @@ impl TextEditCore {
         self.commit_composing_inner(replacement, Some(now_ms))
     }
 
+    /// Shared implementation of [`TextEditCore::commit_composing`] and
+    /// its timed form: replaces the active composing range (or inserts at
+    /// the caret when there is none), optionally feeding `now_ms` to the
+    /// undo-coalescing window.
     fn commit_composing_inner(&mut self, replacement: &str, now_ms: Option<u64>) -> bool {
         if !self.valid {
             return false;
@@ -839,19 +872,20 @@ impl TextEditCore {
     /// set, the clusters freed by replacing the selection count
     /// towards the limit, and `text` is truncated to the remaining
     /// budget in grapheme clusters of the inserted text itself
-    /// (clusters at the insertion point are never split). An empty
-    /// insert, or an insert truncated to nothing by a full budget,
-    /// changes nothing — in particular value *and* active selection
-    /// are kept (the reject-at-limit policy every wrapper shares;
-    /// Flutter `LengthLimitingTextInputFormatter` likewise keeps
-    /// the old value when already at the maximum,
-    /// `services/text_formatter.dart:578-602`) — and returns
-    /// `false`. With [`MaxLengthEnforcement::None`], with no
-    /// `max_graphemes`, or with
-    /// [`MaxLengthEnforcement::TruncateAfterCompositionEnds`]
-    /// while a composing range is active, no truncation happens
-    /// and the insert may exceed the limit until the composition
-    /// ends. A no-op on an invalid core.
+    /// (clusters at the insertion point are never split).
+    ///
+    /// An empty insert, or an insert truncated to nothing by a full
+    /// budget, changes nothing and returns `false`. In particular value
+    /// *and* active selection are kept (the reject-at-limit policy
+    /// every wrapper shares; Flutter `LengthLimitingTextInputFormatter`
+    /// likewise keeps the old value when already at the maximum,
+    /// `services/text_formatter.dart:578-602`).
+    ///
+    /// With [`MaxLengthEnforcement::None`], with no `max_graphemes`, or
+    /// with [`MaxLengthEnforcement::TruncateAfterCompositionEnds`]
+    /// while a composing range is active, no truncation happens and the
+    /// insert may exceed the limit until the composition ends. A no-op
+    /// on an invalid core.
     ///
     /// On success the caret rests after the inserted prefix, counted
     /// in clusters of the new value, so text merging with a neighbour
@@ -896,6 +930,9 @@ impl TextEditCore {
         self.insert_str_inner(text, max_graphemes, enforcement, Some(now_ms))
     }
 
+    /// Shared implementation of the insert family: replaces the
+    /// selection, applies the length policy, records one undo step, and
+    /// maps the composing range through the replacement.
     fn insert_str_inner(
         &mut self,
         text: &str,
@@ -1031,6 +1068,9 @@ impl TextEditCore {
         self.backspace_inner(Some(now_ms))
     }
 
+    /// Shared implementation of [`TextEditCore::backspace`] and
+    /// [`TextEditCore::backspace_at`]: deletes the selection, or the
+    /// cluster before the caret, recording one history step.
     fn backspace_inner(&mut self, now_ms: Option<u64>) -> bool {
         if !self.valid {
             return false;
@@ -1075,6 +1115,9 @@ impl TextEditCore {
         self.delete_forward_inner(Some(now_ms))
     }
 
+    /// Shared implementation of [`TextEditCore::delete_forward`] and
+    /// [`TextEditCore::delete_forward_at`]: deletes the selection, or the
+    /// cluster after the caret, recording one history step.
     fn delete_forward_inner(&mut self, now_ms: Option<u64>) -> bool {
         if !self.valid {
             return false;
@@ -1126,10 +1169,11 @@ impl TextEditCore {
     }
 
     /// Cuts the active selection: returns the selected text and deletes
-    /// it as one undo step, or `None` when nothing is selected. This is
-    /// the pure core half of clipboard cut — reading/writing the OS
-    /// clipboard stays the host's job (Flutter's `Clipboard.setData` is
-    /// a platform service, `services/clipboard.dart`); policy gates
+    /// it as one undo step, or `None` when nothing is selected.
+    ///
+    /// This is the pure core half of clipboard cut; reading/writing the
+    /// OS clipboard stays the host's job (Flutter's `Clipboard.setData`
+    /// is a platform service, `services/clipboard.dart`). Policy gates
     /// (read-only, obscured) live on the wrappers that own them.
     pub fn cut_selection(&mut self) -> Option<String> {
         self.selection_range()?;
@@ -1147,17 +1191,19 @@ impl TextEditCore {
     }
 
     /// Deletes from the caret to the next word boundary in the given
-    /// direction (see [`next_word_boundary`] / [`prev_word_boundary`]:
-    /// whitespace, punctuation, and symbol segments are skipped, so a
-    /// backward delete over `",  "` removes it together with the word
-    /// before it).
+    /// direction.
+    ///
+    /// See [`next_word_boundary`] / [`prev_word_boundary`]: whitespace,
+    /// punctuation, and symbol segments are skipped, so a backward
+    /// delete over `",  "` removes it together with the word before it.
     ///
     /// An active selection takes precedence and is deleted instead,
-    /// exactly as in [`TextEditCore::backspace`]. The deletion is one
-    /// history step and the range endpoints are snapped to grapheme
-    /// boundaries of the new value (like [`TextEditCore::insert_str`]).
-    /// Returns `false` (recording no history) when nothing lies
-    /// between the caret and the boundary.
+    /// exactly as in [`TextEditCore::backspace`].
+    ///
+    /// The deletion is one history step and the range endpoints are
+    /// snapped to grapheme boundaries of the new value (like
+    /// [`TextEditCore::insert_str`]). Returns `false` (recording no
+    /// history) when nothing lies between the caret and the boundary.
     pub fn delete_to_word_boundary(&mut self, forward: bool) -> bool {
         let target = if forward {
             next_word_boundary(&self.value, self.byte_index())
@@ -1173,11 +1219,12 @@ impl TextEditCore {
     /// This core is layout-free, so a line break is a paragraph break
     /// (see [`prev_paragraph_boundary`] / [`next_paragraph_boundary`]):
     /// backward deletes to the start of the current paragraph, forward
-    /// deletes through the terminator that ends it — a trailing `\n`
-    /// or `\r\n` is deleted as part of the range. An active selection
-    /// takes precedence and is deleted instead. One history step;
-    /// returns `false` (recording no history) when the caret already
-    /// sits on the target boundary.
+    /// deletes through the terminator that ends it; a trailing `\n` or
+    /// `\r\n` is deleted as part of the range.
+    ///
+    /// An active selection takes precedence and is deleted instead. One
+    /// history step; returns `false` (recording no history) when the
+    /// caret already sits on the target boundary.
     pub fn delete_to_line_break(&mut self, forward: bool) -> bool {
         let target = if forward {
             next_paragraph_boundary(&self.value, self.byte_index())
@@ -1187,17 +1234,20 @@ impl TextEditCore {
         self.delete_to_byte_target(target)
     }
 
-    /// Transposes the two grapheme clusters around the caret
-    /// (Flutter `TransposeCharactersIntent`,
-    /// `widgets/default_text_editing_shortcuts.dart:681-682` behind
-    /// macOS Ctrl+T, action in `widgets/editable_text.dart:5590-5623`):
-    /// mid-text the clusters before and after the collapsed caret
-    /// swap places and the caret advances past the pair; at the very
-    /// end the last two clusters swap and the caret stays at the end.
+    /// Transposes the two grapheme clusters around the caret.
+    ///
+    /// Flutter's `TransposeCharactersIntent`
+    /// (`widgets/default_text_editing_shortcuts.dart:681-682` behind
+    /// macOS Ctrl+T, action in `widgets/editable_text.dart:5590-5623`).
+    ///
+    /// Mid-text the clusters before and after the collapsed caret swap
+    /// places and the caret advances past the pair; at the very end the
+    /// last two clusters swap and the caret stays at the end.
     ///
     /// No-ops (returning `false`, recording no history) on an invalid
-    /// core, a value of at most one cluster, a non-collapsed
-    /// selection, or a caret at position `0` (`editable_text.dart:5591-5595`).
+    /// core, a value of at most one cluster, a non-collapsed selection,
+    /// or a caret at position `0` (`editable_text.dart:5591-5595`).
+    ///
     /// One history step (`EditKind::Other`); the composing range is
     /// mapped through the length-neutral replacement.
     pub fn transpose_characters(&mut self) -> bool {
@@ -1229,11 +1279,13 @@ impl TextEditCore {
 
     /// Deletes the graphemes between the caret and `target_byte`
     /// (snapped to a grapheme boundary), or the active selection when
-    /// one exists. Shared by the delete-to-boundary operations above
-    /// so selection precedence, the single history step, and the
-    /// caret's rest position (range start) stay identical for all of
-    /// them. Boundary deletes are always `EditKind::Other`: each
-    /// press is its own undo step and closes any typing group.
+    /// one exists.
+    ///
+    /// Shared by the delete-to-boundary operations above so selection
+    /// precedence, the single history step, and the caret's rest
+    /// position (range start) stay identical for all of them. Boundary
+    /// deletes are always `EditKind::Other`: each press is its own undo
+    /// step and closes any typing group.
     fn delete_to_byte_target(&mut self, target_byte: usize) -> bool {
         if !self.valid {
             return false;
@@ -1273,12 +1325,13 @@ impl TextEditCore {
     /// Deletes the selected clusters without recording history.
     ///
     /// Compound operations (insert-over-selection, selection-aware
-    /// backspace/delete) call this after pushing a single snapshot
-    /// for the whole operation, so one undo restores the exact
-    /// pre-operation state including the selection. This helper only
-    /// invalidates the length cache after its value write; the
-    /// compound caller refreshes it once at the end of the whole
-    /// operation.
+    /// backspace/delete) call this after pushing a single snapshot for
+    /// the whole operation, so one undo restores the exact
+    /// pre-operation state including the selection.
+    ///
+    /// This helper only invalidates the length cache after its value
+    /// write; the compound caller refreshes it once at the end of the
+    /// whole operation.
     fn delete_selection_inner(&mut self) -> bool {
         let Some((start, end)) = self.selection_range() else {
             return false;
@@ -1413,11 +1466,12 @@ impl TextEditCore {
     /// segments are skipped).
     ///
     /// With `extend` the anchor stays fixed (preset to the caret when
-    /// unset). Without it the anchor is cleared first, so the move
-    /// starts from the caret (the focus) itself — even when a
-    /// selection is active, this never collapses to a selection edge
-    /// first (MD3 semantics). The anchor is left cleared either way
-    /// when `extend` is `false`.
+    /// unset).
+    ///
+    /// Without it the anchor is cleared first, so the move starts from
+    /// the caret (the focus) itself; even when a selection is active,
+    /// this never collapses to a selection edge first (MD3 semantics).
+    /// The anchor is left cleared either way when `extend` is `false`.
     pub fn move_word_left(&mut self, extend: bool) {
         if !self.valid {
             return;
@@ -1454,11 +1508,13 @@ impl TextEditCore {
     }
 
     /// Moves the caret to the previous word boundary in secure
-    /// (obscured) mode: instead of the cleartext word structure, the
-    /// move goes to the document start — with `extend`, the selection
-    /// extends to the document start, otherwise the anchor is cleared
-    /// and the caret lands at `0`. Flutter's obscured editing uses
-    /// document/code-point boundaries rather than word boundaries
+    /// (obscured) mode.
+    ///
+    /// Instead of the cleartext word structure, the move goes to the
+    /// document start: with `extend`, the selection extends to the
+    /// document start, otherwise the anchor is cleared and the caret
+    /// lands at `0`. Flutter's obscured editing uses document/code-point
+    /// boundaries rather than word boundaries
     /// (`widgets/editable_text.dart` › obscured boundary selection), so
     /// a secure word move never reveals where words begin or end.
     pub const fn move_word_left_secure(&mut self, extend: bool) {
@@ -1480,29 +1536,33 @@ impl TextEditCore {
     }
 
     /// Deletes from the caret to the next word boundary in secure
-    /// (obscured) mode: Flutter's `_nextWordBoundary()` is the
-    /// document boundary under `obscureText`
-    /// (`widgets/editable_text.dart:5572-5573`), so a secure
-    /// word-delete removes everything before (backward) or after
-    /// (forward) the caret instead of one cleartext word — the caret
-    /// position must never reveal where the secret's words begin or
-    /// end (found-text-input WP-26-3/TXT-26). Selection precedence,
-    /// the single history step, and the boundary no-op contract all
-    /// match [`TextEditCore::delete_to_word_boundary`] via
+    /// (obscured) mode.
+    ///
+    /// Flutter's `_nextWordBoundary()` is the document boundary under
+    /// `obscureText` (`widgets/editable_text.dart:5572-5573`), so a
+    /// secure word-delete removes everything before (backward) or after
+    /// (forward) the caret instead of one cleartext word: the caret
+    /// position must never reveal where the secret's words begin or end
+    /// (found-text-input WP-26-3/TXT-26).
+    ///
+    /// Selection precedence, the single history step, and the boundary
+    /// no-op contract all match
+    /// [`TextEditCore::delete_to_word_boundary`] via
     /// [`TextEditCore::delete_to_document_boundary`].
     pub fn delete_to_word_boundary_secure(&mut self, forward: bool) -> bool {
         self.delete_to_document_boundary(forward)
     }
 
     /// Selects the word around `grapheme_idx` (double-click selection):
-    /// the anchor becomes the word's start and the caret its end. A
-    /// position outside any word segment (whitespace/punctuation)
-    /// selects the single grapheme cluster there; a position at the
-    /// very end just places the caret (anchor cleared).
+    /// the anchor becomes the word's start and the caret its end.
+    ///
+    /// A position outside any word segment (whitespace/punctuation)
+    /// selects the single grapheme cluster there; a position at the very
+    /// end just places the caret (anchor cleared).
     ///
     /// With `obscured` the selection is document-wide regardless of
-    /// position (anchor `0`, caret at the end): a secure field must
-    /// not leak the cleartext word structure it is selecting over,
+    /// position (anchor `0`, caret at the end): a secure field must not
+    /// leak the cleartext word structure it is selecting over,
     /// mirroring Flutter's obscured document-boundary selection.
     pub fn select_word_at(&mut self, grapheme_idx: usize, obscured: bool) {
         if !self.valid {
@@ -1534,15 +1594,15 @@ impl TextEditCore {
     }
 
     /// Selects the paragraph around `grapheme_idx` (triple-click
-    /// selection, Flutter `widgets/text_selection.dart:3083`): the
-    /// anchor becomes the paragraph's start (after the previous line
+    /// selection, Flutter `widgets/text_selection.dart:3083`).
+    ///
+    /// The anchor becomes the paragraph's start (after the previous line
     /// break) and the caret the following paragraph's start, so a
-    /// single-line value selects the whole text — the paragraph span
-    /// includes its terminating break grapheme, matching the
-    /// boundaries [`next_paragraph_boundary`] /
-    /// [`prev_paragraph_boundary`] report. An empty paragraph span
-    /// (empty value, or the position sits past the final break with
-    /// nothing after it) just places the caret.
+    /// single-line value selects the whole text. The paragraph span
+    /// includes its terminating break grapheme, matching the boundaries
+    /// [`next_paragraph_boundary`] / [`prev_paragraph_boundary`] report.
+    /// An empty paragraph span (empty value, or the position sits past
+    /// the final break with nothing after it) just places the caret.
     ///
     /// With `obscured` the selection is document-wide regardless of
     /// position, mirroring [`TextEditCore::select_word_at`]: a secure
@@ -1577,20 +1637,22 @@ impl TextEditCore {
     /// direction (see [`prev_paragraph_boundary`] /
     /// [`next_paragraph_boundary`]).
     ///
-    /// This core is layout-free, so a line break is a paragraph break:
-    /// backward lands on the current paragraph's start (pressing it
-    /// again there stays put), forward lands on the following
+    /// This core is layout-free, so a line break is a paragraph break.
+    /// Backward lands on the current paragraph's start (pressing it
+    /// again there stays put); forward lands on the following
     /// paragraph's start, i.e. just past the terminator (`\n` or
     /// `\r\n`) that ends the current paragraph. Soft-wrapped lines are
-    /// not distinguished — that needs layout, which this core does not
+    /// not distinguished; that needs layout, which this core does not
     /// have. [`TextEditCore::move_home`] / [`TextEditCore::move_end`]
     /// remain the document-boundary moves.
     ///
     /// With `extend` the anchor stays fixed (preset to the caret when
-    /// unset). Without it the anchor is cleared first, so the move
-    /// starts from the caret (the focus) itself — even when a
-    /// selection is active, this never collapses to a selection edge
-    /// first, matching [`TextEditCore::move_word_left`].
+    /// unset).
+    ///
+    /// Without `extend` the anchor is cleared first, so the move starts
+    /// from the caret (the focus) itself; even when a selection is
+    /// active, this never collapses to a selection edge first, matching
+    /// [`TextEditCore::move_word_left`].
     pub fn move_to_line_break(&mut self, forward: bool, extend: bool) {
         if !self.valid {
             return;
@@ -1611,13 +1673,13 @@ impl TextEditCore {
         self.cursor = self.grapheme_index_of_byte(target);
     }
 
-    /// Clears the value, resets the caret to `0`, clears the
-    /// anchor, drops any composing range, and resets the affinity
-    /// to downstream. Returns `true` when the value was non-empty
-    /// (an already-empty value still normalizes caret, anchor,
-    /// composing, and affinity but reports `false` because the
-    /// text did not change). A no-op returning `false` on an
-    /// invalid core.
+    /// Clears the value, resets the caret to `0`, clears the anchor,
+    /// drops any composing range, and resets the affinity to downstream.
+    ///
+    /// Returns `true` when the value was non-empty. An already-empty
+    /// value still normalizes caret, anchor, composing, and affinity but
+    /// reports `false` because the text did not change. A no-op returning
+    /// `false` on an invalid core.
     pub fn clear(&mut self) -> bool {
         if !self.valid {
             return false;

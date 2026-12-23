@@ -18,6 +18,7 @@ use super::common::{
     spawn_status_panel, spawn_text, spawn_text_raw, spawn_text_weighted,
 };
 
+/// Which kind of page a home-page button should push onto the navigator.
 #[derive(Clone, Copy)]
 enum RoutePreset {
     Details,
@@ -25,15 +26,19 @@ enum RoutePreset {
     Picker,
 }
 
+/// Marks a home-page button with the `RoutePreset` it should push.
 #[derive(Component)]
 struct PushRoutePreset(RoutePreset);
 
+/// Marks a colour-picker button with the static value it records when chosen.
 #[derive(Component)]
 struct SelectValue(&'static str);
 
+/// Stores the colour the host last recorded from the picker, shown in the status headline.
 #[derive(Component)]
 struct SelectedColor(&'static str);
 
+/// Operation requested by a button in the navigator-controls card.
 #[derive(Clone, Copy)]
 enum PageRouteControl {
     PushNamed,
@@ -42,9 +47,11 @@ enum PageRouteControl {
     Snapshot,
 }
 
+/// Marks a control button with the `PageRouteControl` it should run.
 #[derive(Component)]
 struct PageRouteControlButton(PageRouteControl);
 
+/// Builds the page-route demo with slide, fullscreen-dialog, and colour-picker pushes.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -157,6 +164,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Formats the status headline from the selected colour, stack depth, and current route name.
 fn format_headline(color: &SelectedColor, state: Option<&CupertinoNavigatorState>) -> String {
     let depth = state.map_or(0, CupertinoNavigatorState::depth);
     let current = state
@@ -169,6 +177,7 @@ fn format_headline(color: &SelectedColor, state: Option<&CupertinoNavigatorState
     )
 }
 
+/// Spawns a small tinted `CupertinoButton` directly under `parent`, bypassing `SampleContext`.
 fn raw_small_button(
     commands: &mut Commands,
     parent: Entity,
@@ -180,6 +189,10 @@ fn raw_small_button(
         .spawn(commands, parent, theme)
 }
 
+/// Spawns a titled page scaffold and returns its scaffold and content entities.
+///
+/// Uses a cancel leading affordance when `cancel_leading` is set, otherwise a
+/// back affordance labelled with `previous_title`.
 fn spawn_titled_page(
     commands: &mut Commands,
     theme: &CupertinoThemeData,
@@ -214,6 +227,7 @@ fn spawn_titled_page(
     (scaffold, content)
 }
 
+/// Pushes the page chosen by a home-page preset button, with its route metadata.
 fn on_push_preset(
     activated: On<CupertinoActivated>,
     presets: Query<&PushRoutePreset>,
@@ -342,6 +356,7 @@ fn on_push_preset(
     }
 }
 
+/// Records the chosen colour on the host status panel, then pops the picker route.
 fn on_select_value(
     activated: On<CupertinoActivated>,
     choices: Query<&SelectValue>,
@@ -370,6 +385,7 @@ fn on_select_value(
     }
 }
 
+/// Runs a navigator control such as pushing the named route or inspecting the stack.
 fn on_control_activated(
     activated: On<CupertinoActivated>,
     controls: Query<&PageRouteControlButton>,
@@ -464,6 +480,7 @@ fn on_control_activated(
     }
 }
 
+/// Records a `CupertinoRoutePushed` event, with route kind and depth, in the status panel.
 fn on_route_pushed(
     event: On<CupertinoRoutePushed>,
     states: Query<&CupertinoNavigatorState>,
@@ -482,6 +499,7 @@ fn on_route_pushed(
     }
 }
 
+/// Records a `CupertinoRoutePopped` event, with route kind and depth, in the status panel.
 fn on_route_popped(
     event: On<CupertinoRoutePopped>,
     states: Query<&CupertinoNavigatorState>,

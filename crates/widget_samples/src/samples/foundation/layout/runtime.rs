@@ -16,6 +16,7 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Demonstrates `IgnoreBaseline` opting a child out of baseline alignment while toggling it.
 pub(super) fn sample_ignorebaseline(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -58,6 +59,7 @@ pub(super) fn sample_ignorebaseline(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `Flow` painting children through a delegate that switches between two layouts.
 pub(super) fn sample_flow(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -108,6 +110,7 @@ pub(super) fn sample_flow(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `CustomMultiChildLayout`, where a delegate lays out and positions children.
 pub(super) fn sample_custommultichildlayout(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -161,6 +164,7 @@ pub(super) fn sample_custommultichildlayout(cx: &mut SampleContext<'_, '_, '_>) 
     );
 }
 
+/// Demonstrates `LayoutBuilder` rebuilding from incoming constraints as it is resized.
 pub(super) fn sample_layoutbuilder(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -199,6 +203,7 @@ pub(super) fn sample_layoutbuilder(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `OrientationBuilder` rebuilding only when the orientation flips.
 pub(super) fn sample_orientationbuilder(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -248,6 +253,7 @@ pub(super) fn sample_orientationbuilder(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `DeviceOrientationBuilder` reading the media query orientation.
 pub(super) fn sample_deviceorientationbuilder(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -301,6 +307,7 @@ pub(super) fn sample_deviceorientationbuilder(cx: &mut SampleContext<'_, '_, '_>
     );
 }
 
+/// Demonstrates `OverflowBox` giving its child different bounds while cycling the max width.
 pub(super) fn sample_overflowbox(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -347,6 +354,7 @@ pub(super) fn sample_overflowbox(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `SizedOverflowBox` requesting a size while letting its child overflow.
 pub(super) fn sample_sizedoverflowbox(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -389,6 +397,7 @@ pub(super) fn sample_sizedoverflowbox(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `UnconstrainedBox` freeing one or both axes while cycling the constrained axis.
 pub(super) fn sample_unconstrainedbox(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -434,6 +443,7 @@ pub(super) fn sample_unconstrainedbox(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Demonstrates `ConstraintsTransformBox` rewriting incoming constraints before passing them on.
 pub(super) fn sample_constraintstransformbox(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

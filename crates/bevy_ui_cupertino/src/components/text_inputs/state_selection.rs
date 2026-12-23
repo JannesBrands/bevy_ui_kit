@@ -20,7 +20,9 @@ impl CupertinoTextFieldState {
     /// Transposes the two grapheme clusters around the caret
     /// (macOS Ctrl+T, WP-25-6/TXT-04; Flutter
     /// `TransposeCharactersIntent`,
-    /// `default_text_editing_shortcuts.dart:681-682`). See
+    /// `default_text_editing_shortcuts.dart:681-682`).
+    ///
+    /// See
     /// [`TextEditCore::transpose_characters`](bevy_ui_foundation::TextEditCore::transpose_characters)
     /// for the no-op contract; refused on read-only/disabled fields
     /// like [`Self::delete_to_line_break`].
@@ -84,6 +86,7 @@ impl CupertinoTextFieldState {
     /// Returns the central flag-level selection/clipboard policy for
     /// this field (found-text-input WP-3/T24): the foundation
     /// [`TextSelectionPolicy`] over (`secure`, `read_only`, `disabled`).
+    ///
     /// The keyboard clipboard helpers and the selection toolbar ask
     /// this policy instead of re-deriving Flutter's `ToolbarOptions`
     /// matrix (`editable_text.dart:960-981`) per branch.
@@ -150,16 +153,20 @@ impl CupertinoTextFieldState {
     }
 
     /// Whether the Cupertino selection handles show for this field
-    /// (WP-19-1/CUP-18): Flutter's `_shouldShowSelectionHandles`
-    /// (`cupertino/text_field.dart:1198-1224`) — the field is focused
-    /// and enabled, the selection is not collapsed (iOS shows no
-    /// handles for a collapsed selection), and the last selection
-    /// change was not keyboard-driven ([`Self::selection_from_keyboard`]).
-    /// The non-empty-text branch of the Flutter rule is implied by
-    /// the non-collapsed check. Desktop fields never show handles
-    /// (WP-23-11/CUP-08): their Flutter controls are zero-size
-    /// (`cupertino/desktop_text_selection.dart:22-27`), so the
-    /// teardrop nodes stay hidden however live the selection is.
+    /// (WP-19-1/CUP-18).
+    ///
+    /// Mirrors Flutter's `_shouldShowSelectionHandles`
+    /// (`cupertino/text_field.dart:1198-1224`): the field is focused and
+    /// enabled, the selection is not collapsed (iOS shows no handles for a
+    /// collapsed selection), and the last selection change was not
+    /// keyboard-driven ([`Self::selection_from_keyboard`]). The
+    /// non-empty-text branch of the Flutter rule is implied by the
+    /// non-collapsed check.
+    ///
+    /// Desktop fields never show handles (WP-23-11/CUP-08): their Flutter
+    /// controls are zero-size
+    /// (`cupertino/desktop_text_selection.dart:22-27`), so the teardrop
+    /// nodes stay hidden however live the selection is.
     #[must_use]
     pub fn should_show_selection_handles(&self) -> bool {
         self.focused
@@ -169,15 +176,17 @@ impl CupertinoTextFieldState {
             && !self.selection_from_keyboard
     }
 
-    /// Moves one selection endpoint to `grapheme` (selection-handle
-    /// drag, WP-19-1/CUP-18), stamping the caret affinity from the
-    /// pointer hit: the start handle re-anchors clamped to the
-    /// current end, the end handle moves the caret clamped to the
-    /// current start. Handles never cross in this simplified model —
-    /// Flutter swaps handle roles on a cross; the clamp keeps the
-    /// endpoints ordered instead (mirroring the foundation
-    /// `SelectableTextState::move_selection_endpoint`). Without a
-    /// live selection the caret simply lands at the hit.
+    /// Moves one selection endpoint to `grapheme`, stamping the caret
+    /// affinity from the pointer hit (selection-handle drag, WP-19-1/CUP-18).
+    ///
+    /// The start handle re-anchors clamped to the current end; the end
+    /// handle moves the caret clamped to the current start. Without a live
+    /// selection the caret simply lands at the hit.
+    ///
+    /// Handles never cross in this simplified model. Flutter swaps handle
+    /// roles on a cross; the clamp keeps the endpoints ordered instead
+    /// (mirroring the foundation
+    /// `SelectableTextState::move_selection_endpoint`).
     pub fn move_selection_endpoint_with_affinity(
         &mut self,
         side: SelectionHandleSide,
@@ -225,13 +234,13 @@ impl CupertinoTextFieldState {
         self.caret_phase_ms = 0;
     }
 
-    /// Sets the selection by its endpoints: `anchor` is the fixed end
-    /// and `focus` the caret (both grapheme indices, clamped to the
-    /// value length; direction preserved exactly, including backward
-    /// selections). A degenerate range (`anchor` on the caret after
-    /// clamping) normalizes to no selection, matching
-    /// [`Self::set_cursor`]. This is the entry point for
-    /// assistive-technology `SetTextSelection` requests
+    /// Sets the selection by its endpoints: `anchor` is the fixed end and
+    /// `focus` the caret (both grapheme indices, clamped to the value length;
+    /// direction preserved exactly, including backward selections).
+    ///
+    /// A degenerate range (`anchor` on the caret after clamping) normalizes
+    /// to no selection, matching [`Self::set_cursor`]. This is the entry
+    /// point for assistive-technology `SetTextSelection` requests
     /// (found-text-input WP-9/T28) and mirrors
     /// `Md3TextFieldState::set_selection_grapheme`.
     pub fn set_selection(&mut self, anchor: usize, focus: usize) {
@@ -262,6 +271,9 @@ impl CupertinoTextFieldState {
         self.extend_selection_to_impl(grapheme_idx, Some(affinity));
     }
 
+    /// Shared body of the extend-to methods: presets an anchor at the caret
+    /// when none exists, steps the caret to the clamped target, and stamps
+    /// `affinity` when given.
     fn extend_selection_to_impl(&mut self, grapheme_idx: usize, affinity: Option<TextAffinity>) {
         {
             let core = self.reconciled_core();
@@ -338,11 +350,12 @@ impl CupertinoTextFieldState {
     ///
     /// Delegates to the foundation core's
     /// [`bevy_ui_foundation::TextEditCore::select_paragraph_at`]
-    /// (found-text WP-6/TXT-15),
-    /// which generalised this method's boundary logic. Secure fields
-    /// keep the paragraph boundaries (the mask is one grapheme per
-    /// cluster, so the structure does not leak), hence `obscured` is
-    /// `false` here — the historical Cupertino behaviour.
+    /// (found-text WP-6/TXT-15), which generalised this method's boundary
+    /// logic.
+    ///
+    /// Secure fields keep the paragraph boundaries (the mask is one
+    /// grapheme per cluster, so the structure does not leak), hence
+    /// `obscured` is `false` here — the historical Cupertino behaviour.
     pub fn select_paragraph_at(&mut self, grapheme_idx: usize) {
         self.reconciled_core()
             .select_paragraph_at(grapheme_idx, false);
@@ -362,9 +375,10 @@ impl CupertinoTextFieldState {
     /// column (found-text WP-7/T13; Flutter
     /// `ExtendSelectionVerticallyToAdjacentLineIntent`,
     /// `default_text_editing_shortcuts.dart:199-226`), or extends the
-    /// selection there. Returns `false` without moving when
-    /// `metrics` carries no lines, so the caller keeps its
-    /// paragraph/document fallback.
+    /// selection there.
+    ///
+    /// Returns `false` without moving when `metrics` carries no lines, so
+    /// the caller keeps its paragraph/document fallback.
     pub fn move_vertically_visual(
         &mut self,
         metrics: &TextLayoutMetrics,
@@ -444,14 +458,14 @@ impl CupertinoTextFieldState {
         self.caret_phase_ms = 0;
     }
 
-    /// Moves the caret to the leading/trailing boundary of its
-    /// visual line (Flutter `ExtendSelectionToLineBreakIntent` over
-    /// `LineBoundary(renderEditable)`,
-    /// `editable_text.dart:5574-5575`, WP-24-1/TXT-03+05); see
-    /// [`Self::move_vertically_visual`]. Returns `false` without
-    /// moving when `metrics` carries no lines, so the caller keeps
-    /// its paragraph fallback. A secure field rides the document
-    /// boundary instead (WP-25-6/TXT-03 rest) and reports handled.
+    /// Moves the caret to the leading/trailing boundary of its visual line
+    /// (Flutter `ExtendSelectionToLineBreakIntent` over
+    /// `LineBoundary(renderEditable)`, `editable_text.dart:5574-5575`,
+    /// WP-24-1/TXT-03+05); see [`Self::move_vertically_visual`].
+    ///
+    /// Returns `false` without moving when `metrics` carries no lines, so
+    /// the caller keeps its paragraph fallback. A secure field rides the
+    /// document boundary instead (WP-25-6/TXT-03 rest) and reports handled.
     pub fn move_to_visual_line_break(
         &mut self,
         metrics: &TextLayoutMetrics,
@@ -492,15 +506,15 @@ impl CupertinoTextFieldState {
         metrics.is_some_and(|metrics| self.move_to_visual_line_break(metrics, forward, extend))
     }
 
-    /// Expands the selection to the leading/trailing boundary of
-    /// the visual line holding the nearer endpoint (Flutter
-    /// `ExpandSelectionToLineBreakIntent`, macOS Shift+Cmd+Left/
-    /// Right, WP-27-1/TXT-04): the selection only ever grows.
-    /// Returns `false` without moving when `metrics` carries no
-    /// lines, so the caller keeps its paragraph expand fallback. A
-    /// secure field expands to the document boundary instead
-    /// (Flutter's `_linebreak()` under `obscureText`) and reports
-    /// handled.
+    /// Expands the selection to the leading/trailing boundary of the visual
+    /// line holding the nearer endpoint (Flutter
+    /// `ExpandSelectionToLineBreakIntent`, macOS Shift+Cmd+Left/Right,
+    /// WP-27-1/TXT-04): the selection only ever grows.
+    ///
+    /// Returns `false` without moving when `metrics` carries no lines, so
+    /// the caller keeps its paragraph expand fallback. A secure field
+    /// expands to the document boundary instead (Flutter's `_linebreak()`
+    /// under `obscureText`) and reports handled.
     pub fn expand_selection_to_visual_line_break(
         &mut self,
         metrics: &TextLayoutMetrics,
@@ -569,15 +583,18 @@ impl CupertinoTextFieldState {
         self.caret_phase_ms = 0;
     }
 
-    /// Deletes from the caret to the leading/trailing boundary of
-    /// its visual line (Flutter `DeleteToLineBreakIntent`,
-    /// WP-24-1/TXT-05); see [`Self::delete_to_line_break`] for the
-    /// paragraph form and the selection-wins contract. Returns
-    /// `None` when nothing was deleted — including a snapshot that
-    /// is empty or stale for this core's value, where the caller
-    /// owns the paragraph fallback decision. A secure field deletes
-    /// to the document boundary instead (WP-25-6/TXT-05 rest; the
-    /// metrics are ignored, matching `_linebreak()`).
+    /// Deletes from the caret to the leading/trailing boundary of its visual
+    /// line (Flutter `DeleteToLineBreakIntent`, WP-24-1/TXT-05); see
+    /// [`Self::delete_to_line_break`] for the paragraph form and the
+    /// selection-wins contract.
+    ///
+    /// Returns `None` when nothing was deleted — including a snapshot that
+    /// is empty or stale for this core's value, where the caller owns the
+    /// paragraph fallback decision.
+    ///
+    /// A secure field deletes to the document boundary instead
+    /// (WP-25-6/TXT-05 rest; the metrics are ignored, matching
+    /// `_linebreak()`).
     pub fn delete_to_visual_line_break(
         &mut self,
         entity: Entity,
@@ -605,27 +622,31 @@ impl CupertinoTextFieldState {
         })
     }
 
-    /// Returns `true` when `metrics` is a usable visual-line snapshot
-    /// for this field's value (WP-25-6/TXT-05 rest): non-empty and
-    /// describing the reconciled core's grapheme length. The
-    /// keyboard dispatch pre-checks this before choosing the visual
-    /// delete, so a stale or empty snapshot falls back to the
-    /// paragraph delete while a usable snapshot whose caret already
-    /// sits on the boundary stays a no-op (never the paragraph
-    /// delete) — the Md3 trait's pre-check, mirrored.
+    /// Returns `true` when `metrics` is a usable visual-line snapshot for
+    /// this field's value (WP-25-6/TXT-05 rest): non-empty and describing
+    /// the reconciled core's grapheme length.
+    ///
+    /// The keyboard dispatch pre-checks this before choosing the visual
+    /// delete, so a stale or empty snapshot falls back to the paragraph
+    /// delete, while a usable snapshot whose caret already sits on the
+    /// boundary stays a no-op (never the paragraph delete) — the Md3
+    /// trait's pre-check, mirrored.
     pub fn visual_line_metrics_usable(&mut self, metrics: &TextLayoutMetrics) -> bool {
         !metrics.is_empty() && metrics.grapheme_len() == self.reconciled_core().grapheme_len()
     }
 
-    /// Deletes from the caret to the leading/trailing boundary of
-    /// its visual line over an optional layout snapshot (the
-    /// keyboard dispatch's `DeleteToLineBreakIntent` entry over
-    /// `_linebreak()`, WP-25-6/TXT-05 rests): a secure field deletes
-    /// to the document boundary even without a snapshot, a usable
-    /// snapshot (see [`Self::visual_line_metrics_usable`]) drives
-    /// the visual delete, and anything else applies the paragraph
-    /// delete. Returns `None` when nothing was deleted, refused on
-    /// read-only/disabled fields like [`Self::delete_to_line_break`].
+    /// Deletes from the caret to the leading/trailing boundary of its visual
+    /// line over an optional layout snapshot (the keyboard dispatch's
+    /// `DeleteToLineBreakIntent` entry over `_linebreak()`, WP-25-6/TXT-05
+    /// rests).
+    ///
+    /// A secure field deletes to the document boundary even without a
+    /// snapshot, a usable snapshot (see [`Self::visual_line_metrics_usable`])
+    /// drives the visual delete, and anything else applies the paragraph
+    /// delete.
+    ///
+    /// Returns `None` when nothing was deleted; refused on read-only/disabled
+    /// fields like [`Self::delete_to_line_break`].
     pub fn delete_to_line_break_boundary(
         &mut self,
         entity: Entity,
@@ -654,12 +675,13 @@ impl CupertinoTextFieldState {
 
     /// Returns `true` when [`Self::undo`] would restore a previous state.
     ///
-    /// Reads the core directly without a field sync, matching the
-    /// foundation `FormFieldState::can_undo`: the next mutator's
-    /// `reconciled_core` sync preserves the history stacks verbatim
-    /// (`sync_from_parts_preserving_history`), so the answer is the
-    /// same before and after a direct pub-field write — diverged
-    /// fields no longer report `false` here.
+    /// Reads the core directly without a field sync, matching the foundation
+    /// `FormFieldState::can_undo`: the next mutator's `reconciled_core` sync
+    /// preserves the history stacks verbatim
+    /// (`sync_from_parts_preserving_history`).
+    ///
+    /// So the answer is the same before and after a direct pub-field write;
+    /// diverged fields no longer report `false` here.
     #[must_use]
     pub fn can_undo(&self) -> bool {
         self.core.can_undo()

@@ -23,10 +23,11 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
 use bevy::ecs::system::{Commands, ParamSet, Query, Res, ResMut};
 use bevy::input_focus::InputFocus;
-/// Why a typed date commit failed: unparsable text (format error) or
-/// a parsed date the picker cannot select (invalid error). The two
-/// map onto the state's `error_format_text` / `error_invalid_text`
-/// overrides (WP-10/DP5).
+/// Why a typed date commit failed: unparsable text (format error) or a
+/// parsed date the picker cannot select (invalid error).
+///
+/// The two map onto the state's `error_format_text` /
+/// `error_invalid_text` overrides (WP-10/DP5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum DateInputError {
     Format,
@@ -36,12 +37,15 @@ enum DateInputError {
 /// Applies parsed date text to a picker state.
 ///
 /// The date must parse (`parse_date_text`) and satisfy the picker's
-/// constraints; the visible page follows a new start date so a typed
-/// date in another month rebuilds the grid. Range pickers move the
-/// start date and drop an end that would precede it; the end field
-/// (`is_end`) sets the range end and rejects dates before the start.
-/// Empty text is accepted only with `accept_empty_date` (clears the
-/// range end; a no-op for single/start commits).
+/// constraints. The visible page follows a new start date, so a typed
+/// date in another month rebuilds the grid.
+///
+/// Range pickers move the start date and drop an end that would
+/// precede it. The end field (`is_end`) sets the range end and rejects
+/// dates before the start.
+///
+/// Empty text is accepted only with `accept_empty_date`: it clears the
+/// range end and is a no-op for single/start commits.
 fn apply_date_text(
     state: &mut Md3DatePickerState,
     text: &str,
@@ -92,10 +96,11 @@ fn apply_date_text(
 ///
 /// Valid text clears the field error, normalizes the field to ISO text,
 /// moves the picker selection, and repaints. Invalid text latches the
-/// field error and leaves the picker state untouched. The marker and
-/// digit state are read through the visuals' date-input query so
-/// observer systems never declare a second, conflicting query over the
-/// same components.
+/// field error and leaves the picker state untouched.
+///
+/// The marker and digit state are read through the visuals' date-input
+/// query, so observer systems never declare a second, conflicting query
+/// over the same components.
 pub(super) fn commit_date_input(
     entity: Entity,
     pickers: &mut Query<&mut Md3DatePickerState>,
@@ -189,10 +194,11 @@ pub(super) fn on_date_input_submitted(
     );
 }
 
-/// Validates an `Md3InputDatePickerFormField` on submit (WP-10/DP5):
-/// parse compact-first (`parse_date_text`), latch the format/invalid
-/// error text on failure, or store the parsed date in the marker and
-/// normalize the field to the locale's compact text on success.
+/// Validates an `Md3InputDatePickerFormField` on submit (WP-10/DP5).
+///
+/// It parses compact-first (`parse_date_text`) and, on failure, latches
+/// the format/invalid error text. On success it stores the parsed date
+/// in the marker and normalizes the field to the locale's compact text.
 pub(super) fn on_input_date_form_submitted(
     submit: On<Md3TextSubmitted>,
     mut fields: Query<(&mut Md3InputDateFormFieldState, &mut Md3TextFieldState)>,
@@ -238,11 +244,15 @@ pub(super) fn on_input_date_form_submitted(
 ///
 /// Mirrors `CalendarDatePicker.onDateChanged`: tapping a day moves the
 /// pending selection and reports it immediately through
-/// [`Md3DateChanged`]. The `OK` action separately confirms the pending
-/// selection through [`Md3DatePicked`](crate::core::events::Md3DatePicked),
-/// matching Flutter's dialog returning a value only on confirmation. A tap
-/// that does not change the selection (already-selected or disabled day)
-/// emits nothing, like Flutter's `_handleDayChanged` guard.
+/// [`Md3DateChanged`].
+///
+/// The `OK` action separately confirms the pending selection through
+/// [`Md3DatePicked`](crate::core::events::Md3DatePicked), matching
+/// Flutter's dialog returning a value only on confirmation.
+///
+/// A tap that does not change the selection (already-selected or
+/// disabled day) emits nothing, like Flutter's `_handleDayChanged`
+/// guard.
 pub(super) fn on_date_day_activated(
     activate: On<Activate>,
     cells: Query<&Md3DateDayCell>,
@@ -338,11 +348,14 @@ pub(super) fn on_date_month_step(
 }
 
 /// Flips the calendar/input presentation from the header toggle
-/// (WP-10/DP3; toggleable in both modal families since
-/// WP-23-14/MAT-07): swaps the content subtree; leaving the year
-/// grid clears it. The sync rebuilds the content. Fixed entry
-/// modes (`CalendarOnly`/`InputOnly`) never reach this handler —
-/// Flutter asserts on the toggle attempt instead
+/// (WP-10/DP3).
+///
+/// The toggle is available in both modal families since
+/// WP-23-14/MAT-07. Toggling swaps the content subtree; leaving the year
+/// grid clears it, and the sync rebuilds the content.
+///
+/// Fixed entry modes (`CalendarOnly`/`InputOnly`) never reach this
+/// handler. Flutter asserts on the toggle attempt instead
 /// (`date_picker.dart:529-532`); the guard below mirrors that by
 /// ignoring the activation.
 pub(super) fn on_date_mode_toggled(
@@ -516,9 +529,10 @@ pub(super) fn on_date_cancelled(
 }
 
 /// Writes the committed snapshot back into `picker`, repaints it, and
-/// reports [`Md3PickerCancelled`]. Shared by the `Cancel` action and
-/// the modal barrier/Escape dismissal below (WP-22-7): both pop the
-/// route with no value in Flutter.
+/// reports [`Md3PickerCancelled`].
+///
+/// Shared by the `Cancel` action and the modal barrier/Escape dismissal
+/// below (WP-22-7): both pop the route with no value in Flutter.
 fn restore_date_picker(
     picker: Entity,
     pickers: &mut Query<(&mut Md3DatePickerState, &mut Md3DatePickerCommitted)>,

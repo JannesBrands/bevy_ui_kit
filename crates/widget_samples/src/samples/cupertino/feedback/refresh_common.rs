@@ -14,23 +14,29 @@ use crate::runtime::SampleContext;
 
 use super::common::small_button;
 
+/// Marks the text entity that shows the current refresh phase and pull progress.
 #[derive(Component)]
 pub(super) struct RefreshPhaseLabel;
 
+/// Counts `CupertinoRefreshTriggered` events for the refresh log panel.
 #[derive(Component)]
 pub(super) struct RefreshTriggerLog {
     pub triggers: u32,
 }
 
+/// Countdown in seconds after which a refreshing control completes itself.
 #[derive(Component)]
 struct RefreshAutoComplete(f32);
 
+/// Marks the button that completes any refreshing refresh control at once.
 #[derive(Component)]
 struct RefreshCompleteButton;
 
+/// Guard resource that prevents registering the demo systems more than once.
 #[derive(Resource)]
 struct RefreshDemoSystemsRegistered;
 
+/// Refresh geometry in dp supplied to the sliver refresh control builder.
 #[derive(Clone, Copy)]
 pub(super) struct RefreshSpec {
     pub trigger: f32,
@@ -38,6 +44,7 @@ pub(super) struct RefreshSpec {
     pub radius: f32,
 }
 
+/// Registers the shared refresh observer and demo system once per world.
 pub(super) fn register_refresh_systems(cx: &mut SampleContext<'_, '_, '_>) {
     let _ = cx.commands.add_observer(on_refresh_triggered);
     cx.commands.queue(|world: &mut World| {
@@ -51,6 +58,7 @@ pub(super) fn register_refresh_systems(cx: &mut SampleContext<'_, '_, '_>) {
     });
 }
 
+/// Spawns the button that completes a refreshing control immediately.
 pub(super) fn spawn_complete_button(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) -> Entity {
     let button = small_button(cx, parent, "Complete Refresh");
     cx.commands
@@ -60,6 +68,7 @@ pub(super) fn spawn_complete_button(cx: &mut SampleContext<'_, '_, '_>, parent: 
     button
 }
 
+/// Spawns the bouncing scroll list and its refresh overlay control.
 pub(super) fn spawn_refresh_list(
     commands: &mut Commands,
     parent: Entity,
@@ -139,6 +148,7 @@ pub(super) fn spawn_refresh_list(
     (list, control)
 }
 
+/// Updates every refresh log panel when a refresh is triggered.
 fn on_refresh_triggered(
     _event: On<CupertinoRefreshTriggered>,
     mut logs: Query<(&mut RefreshTriggerLog, &mut Text)>,
@@ -152,6 +162,7 @@ fn on_refresh_triggered(
     }
 }
 
+/// Completes each refreshing control when the complete button is activated.
 fn on_complete_refresh(
     event: On<CupertinoActivated>,
     buttons: Query<&RefreshCompleteButton>,
@@ -167,6 +178,7 @@ fn on_complete_refresh(
     }
 }
 
+/// Advances auto-complete timers and refreshes the phase labels each frame.
 fn advance_refresh_demo_system(
     time: Option<Res<Time>>,
     mut controls: Query<(

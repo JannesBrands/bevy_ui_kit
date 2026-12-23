@@ -17,9 +17,11 @@ use super::common::{
     spawn_text_weighted,
 };
 
+/// Marks the status text so theme observers can find and refresh it.
 #[derive(Component)]
 struct AppearanceStatus;
 
+/// Builds the sample page with live theme controls and a scoped panel.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -200,6 +202,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Formats the status line summarizing the current `theme` settings.
 fn format_theme_status(theme: &CupertinoThemeData) -> String {
     let brightness = match theme.resolved_brightness() {
         CupertinoBrightness::Dark => "Dark",
@@ -218,6 +221,7 @@ fn format_theme_status(theme: &CupertinoThemeData) -> String {
     )
 }
 
+/// Rewrites each `AppearanceStatus` text entity with the status for `theme`.
 fn refresh_status(
     theme: &CupertinoThemeData,
     status: &mut Query<&mut Text, With<AppearanceStatus>>,
@@ -227,6 +231,7 @@ fn refresh_status(
     }
 }
 
+/// Flips the resolved brightness in `CupertinoThemeData` and refreshes the status.
 fn on_toggle_brightness(
     _: On<CupertinoActivated>,
     mut theme: ResMut<CupertinoThemeData>,
@@ -239,6 +244,7 @@ fn on_toggle_brightness(
     refresh_status(&theme, &mut status);
 }
 
+/// Flips `reduced_motion` in `CupertinoThemeData` and refreshes the status.
 fn on_toggle_reduced_motion(
     _: On<CupertinoActivated>,
     mut theme: ResMut<CupertinoThemeData>,
@@ -248,6 +254,7 @@ fn on_toggle_reduced_motion(
     refresh_status(&theme, &mut status);
 }
 
+/// Moves `CupertinoThemeData::locale` to the next fixed tag, then refreshes.
 fn on_cycle_locale(
     _: On<CupertinoActivated>,
     mut theme: ResMut<CupertinoThemeData>,
@@ -263,6 +270,7 @@ fn on_cycle_locale(
     refresh_status(&theme, &mut status);
 }
 
+/// Flips `CupertinoThemeData::direction` between `Ltr` and `Rtl`, then refreshes.
 fn on_toggle_direction(
     _: On<CupertinoActivated>,
     mut theme: ResMut<CupertinoThemeData>,
@@ -276,6 +284,7 @@ fn on_toggle_direction(
     refresh_status(&theme, &mut status);
 }
 
+/// Copies the switch value into `CupertinoThemeData` and refreshes the status.
 fn on_high_contrast_switch(
     changed: On<CupertinoSwitchChanged>,
     mut theme: ResMut<CupertinoThemeData>,

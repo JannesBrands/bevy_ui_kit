@@ -444,6 +444,9 @@ pub fn press_pointer(app: &mut App, entity: Entity) {
     press_pointer_inner(app, entity, true);
 }
 
+/// Shared body of [`press_pointer`] and [`click_pointer_no_press`]:
+/// optionally records the pressed picking state, then triggers
+/// `PointerPress` and runs one frame.
 fn press_pointer_inner(app: &mut App, entity: Entity, record_pressed: bool) {
     if record_pressed && app.world().get_entity(entity).is_ok() {
         app.world_mut()
@@ -476,6 +479,7 @@ pub fn release_pointer(app: &mut App, entity: Entity) {
     app.update();
 }
 
+/// Triggers `PointerRelease` without touching `PickingInteraction`.
 fn release_pointer_no_press(app: &mut App, entity: Entity) {
     app.world_mut().trigger(PointerRelease {
         entity,

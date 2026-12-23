@@ -16,10 +16,12 @@ use bevy_ui_material::core::events::{
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// Formats a date as a zero-padded `YYYY-MM-DD` string.
 fn date_text(date: Md3Date) -> String {
     format!("{:04}-{:02}-{:02}", date.year, date.month, date.day)
 }
 
+/// Formats a start date, or a start–end span when an end date is present.
 fn date_span(start: Md3Date, end: Option<Md3Date>) -> String {
     end.map_or_else(
         || date_text(start),
@@ -27,6 +29,7 @@ fn date_span(start: Md3Date, end: Option<Md3Date>) -> String {
     )
 }
 
+/// Reports date changes from a picker, marking them as pending when `pending` is true.
 fn observe_date_changes(
     cx: &mut SampleContext<'_, '_, '_>,
     picker: Entity,
@@ -214,6 +217,7 @@ fn hug_input_card(cx: &mut SampleContext<'_, '_, '_>, picker: Entity) {
         });
 }
 
+/// Formats a time as 24-hour or 12-hour text according to `use_24h`.
 fn time_text(hour: u8, minute: u8, use_24h: bool) -> String {
     if use_24h {
         format!("{hour:02}:{minute:02}")
@@ -227,6 +231,7 @@ fn time_text(hour: u8, minute: u8, use_24h: bool) -> String {
     }
 }
 
+/// Reports confirmed and cancelled times from a time picker in the status pill.
 fn observe_time_picker(
     cx: &mut SampleContext<'_, '_, '_>,
     picker: Entity,

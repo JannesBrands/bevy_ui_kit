@@ -135,10 +135,11 @@ const SEGMENTED_LABEL_TRACKING_DP: f32 = 0.1;
 ///
 /// Flutter measures the real `TextPainter` intrinsic width, so a single
 /// average advance cannot match every label: `"Month"` needs 0.61 em while
-/// `"Favourite"` needs 0.50 em. The gallery renders
-/// `assets/fonts/Inter-Variable.ttf`, so the crate mirrors that font's own
-/// advances instead of guessing. Fractions are in dp at 14 px; callers scale
-/// them with the theme's text scale.
+/// `"Favourite"` needs 0.50 em.
+///
+/// The gallery renders `assets/fonts/Inter-Variable.ttf`, so the crate mirrors
+/// that font's own advances instead of guessing. Fractions are in dp at 14 px;
+/// callers scale them with the theme's text scale.
 #[allow(
     clippy::match_same_arms,
     reason = "accented Latin letters intentionally mirror their base-letter advance arms"
@@ -287,14 +288,16 @@ pub(super) const fn segment_slot_shown(
 /// Flutter measures the maximum intrinsic width over all children with
 /// `child.getMaxIntrinsicWidth(double.infinity)` and then lays every child out
 /// with that same tight width (`segmented_button.dart` ›
-/// `_calculateHorizontalChildSize`, `performLayout`). The components are the
-/// 12 dp inner padding on both sides, the 14 sp label, and — only in states
-/// where the leading slot is occupied — the 18 dp glyph plus 8 dp gap
-/// ([`segment_slot_shown`]); a label-only unselected segment reserves no
-/// slot. The floor is the 64 dp `TextButton` minimum
-/// ([`SEGMENTED_MIN_WIDTH_DP`]). Widths are measured at spawn (the crate's
-/// theme-snapshot semantics): a later selection change swaps the slot glyph
-/// but does not re-measure the group.
+/// `_calculateHorizontalChildSize`, `performLayout`).
+///
+/// The components are the 12 dp inner padding on both sides, the 14 sp label,
+/// and — only in states where the leading slot is occupied — the 18 dp glyph
+/// plus 8 dp gap ([`segment_slot_shown`]); a label-only unselected segment
+/// reserves no slot. The floor is the 64 dp `TextButton` minimum
+/// ([`SEGMENTED_MIN_WIDTH_DP`]).
+///
+/// Widths are measured at spawn (the crate's theme-snapshot semantics): a later
+/// selection change swaps the slot glyph but does not re-measure the group.
 pub(super) fn segmented_segment_width(
     theme: &Md3Theme,
     segments: &[Md3Segment],
@@ -474,14 +477,14 @@ pub struct Md3SegmentItem {
 /// A single- or multi-select segmented button.
 ///
 /// The component is the host-owned spec after spawn: `selected` changes
-/// repaint in place (fast path), while mutating `segments`,
-/// `show_checkmark`, or `selected_icon` — or any layout field
-/// (`expanded`, `expanded_insets`, `direction`, `tap_target_size`,
-/// `style`, `mode`) — makes the `Changed` sync respawn the segment
-/// subtree under this same root, preserving the (clamped) selection.
-/// Host-added children under the root are not preserved across such a
-/// respawn: the root's children (pill plus segment subtrees) are owned
-/// by the group.
+/// repaint in place (fast path), while mutating `segments`, `show_checkmark`,
+/// or `selected_icon` makes the `Changed` sync respawn the segment subtree
+/// under this same root, preserving the (clamped) selection.
+///
+/// Any layout field (`expanded`, `expanded_insets`, `direction`,
+/// `tap_target_size`, `style`, `mode`) triggers the same respawn. Host-added
+/// children under the root are not preserved across such a respawn: the root's
+/// children (pill plus segment subtrees) are owned by the group.
 #[derive(Component, Debug, Clone, PartialEq)]
 #[allow(
     clippy::struct_excessive_bools,
@@ -507,11 +510,13 @@ pub struct SegmentedButton {
     /// resolves against the theme's `materialTapTargetSize` at spawn.
     pub tap_target_size: Option<Md3TapTargetSize>,
     /// The segment seeds this group was spawned from, in declaration
-    /// order (Flutter `segments`). Mutating this list (add, remove, or
-    /// change a label/icon/disabled/tooltip/value) respawns the group
-    /// under the same root with the selection clamped to the new length;
-    /// the `selected` seed flags inside are spawn-time only — after
-    /// spawn, `selected` above is the live selection.
+    /// order (Flutter `segments`).
+    ///
+    /// Mutating this list (add, remove, or change a
+    /// label/icon/disabled/tooltip/value) respawns the group under the same
+    /// root with the selection clamped to the new length; the `selected` seed
+    /// flags inside are spawn-time only — after spawn, `selected` above is the
+    /// live selection.
     pub segments: Vec<Md3Segment>,
     /// Whether selection shows the checkmark in the leading slot
     /// (Flutter `showSelectedIcon`, default `true`).
@@ -663,11 +668,13 @@ impl Md3SegmentedButton {
     /// Flutter distributes the tight parent size over the segments
     /// (`segmented_button.dart` › `_calculateHorizontalChildSize`) whenever
     /// the group is expanded; the host controls the available space through
-    /// its parent layout. This flag is the crate's legacy spelling — the
-    /// Flutter spelling is [`Self::expanded_insets`], and either one (or
-    /// both) expands the group (see [`SegmentedButton::is_effectively_expanded`]).
-    /// Expanded segments clamp below the 48 dp tap target in a narrower
-    /// parent, like Flutter's `min(childWidth, maxWidth / childCount)`.
+    /// its parent layout.
+    ///
+    /// This flag is the crate's legacy spelling — the Flutter spelling is
+    /// [`Self::expanded_insets`], and either one (or both) expands the group
+    /// (see [`SegmentedButton::is_effectively_expanded`]). Expanded segments
+    /// clamp below the 48 dp tap target in a narrower parent, like Flutter's
+    /// `min(childWidth, maxWidth / childCount)`.
     #[must_use]
     pub const fn expanded(mut self, expanded: bool) -> Self {
         self.spec.expanded = expanded;

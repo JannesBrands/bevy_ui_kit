@@ -1,50 +1,58 @@
 //! Headless keyboard drain and blur validation for bare
 //! [`FormFieldState`] fields (found-text-input WP-26-3/TXT-10).
 //!
-//! A bare foundation field — one carrying only [`FormFieldState`],
-//! with no design-crate shell and no Bevy `TextInputPlugin` — used
-//! to be inert headlessly: nothing read its keystrokes, and
-//! `OnUnfocus` validation only happened when a host called
-//! [`FormGroupState::validate_field_on_blur`] by hand. Two systems
-//! close that here, mirroring the design crates' headless contract
-//! on the one persistent [`TextEditCore`] the field already owns:
+//! A bare foundation field carries only [`FormFieldState`]: no
+//! design-crate shell and no Bevy `TextInputPlugin`. It used to be inert
+//! headlessly: nothing read its keystrokes, and `OnUnfocus` validation
+//! only happened when a host called
+//! [`FormGroupState::validate_field_on_blur`] by hand.
 //!
-//! * [`handle_form_field_keyboard_system`] is the gated drain: it
-//!   folds this frame's pressed keys (the shared
-//!   `collect_pressed_key_events_with_modifiers` fold, so
-//!   message-only hosts and `ButtonInput`-snapshot hosts resolve
-//!   chords identically) and applies the profile-driven editing
-//!   vocabulary — character insertion, backspace/delete, arrows,
-//!   word/line/paragraph moves, select-all, undo/redo, and
-//!   clipboard copy/cut/paste through Bevy's `Clipboard` when the
-//!   resource exists. It stands down entirely (drain-only) while
-//!   Bevy's native `TextInputPlugin` owns the focused entity
-//!   ([`NativeTextInputActive`]), exactly like the headless `IME`
-//!   drain, and it only ever edits the focused entity when that
-//!   entity actually carries a [`FormFieldState`], so design-crate
-//!   fields (whose focus sits on their own states) are untouched.
-//!   Line/page motions without a layout snapshot use the
-//!   paragraph-break fallback (the Md3 trait's no-metrics shape), and
-//!   with a shaped `ComputedTextBlock` they use the visual-line moves
-//!   (found-text WP-30-1). `Enter` inserts a line break (hosts observe
-//!   value/`revision`), and editing/navigation keys are claimed in the
-//!   shared focus frame state so the directional pass does not also
-//!   move focus.
-//!   Masked fields ride the secure word ops inside
-//!   [`FormFieldState`] itself (WP-26-3/TXT-26), so the drain
-//!   inherits the document-boundary word behaviour for free.
-//! * [`validate_form_fields_on_blur_system`] watches [`InputFocus`]
-//!   transitions: when the previously focused entity carried a
-//!   [`FormFieldState`], it applies the blur contract
-//!   (`FormGroupState::validate_field_on_blur` for the entity
-//!   field, with the field's stored validator), mirrors the pass
-//!   onto a [`FormGroupState`] resource copy of the same field id
-//!   when one exists, and announces a resulting error assertively
-//!   when the entity's effective media query supports announcements,
-//!   through the shared platform delay policy (WP-26-3/TXT-09 +
-//!   WP-28-1/TXT-09; Flutter `form.dart:405-431,887-905`). The
-//!   group mode is read from the resource form; a field's own
-//!   `OnUnfocus` override works without any group.
+//! Two systems close that gap, mirroring the design crates' headless
+//! contract on the one persistent [`TextEditCore`] the field already
+//! owns.
+//!
+//! [`handle_form_field_keyboard_system`] is the gated drain:
+//!
+//! * It folds this frame's pressed keys with the shared
+//!   `collect_pressed_key_events_with_modifiers` fold, so message-only
+//!   hosts and `ButtonInput`-snapshot hosts resolve chords identically.
+//! * It applies the profile-driven editing vocabulary: character
+//!   insertion, backspace/delete, arrows, word/line/paragraph moves,
+//!   select-all, undo/redo, and clipboard copy/cut/paste through Bevy's
+//!   `Clipboard` when the resource exists.
+//! * It stands down entirely (drain-only) while Bevy's native
+//!   `TextInputPlugin` owns the focused entity
+//!   ([`NativeTextInputActive`]), exactly like the headless `IME` drain.
+//! * It only edits the focused entity when that entity actually carries
+//!   a [`FormFieldState`], so design-crate fields (whose focus sits on
+//!   their own states) are untouched.
+//! * Line/page motions without a layout snapshot use the paragraph-break
+//!   fallback (the Md3 trait's no-metrics shape); with a shaped
+//!   `ComputedTextBlock` they use the visual-line moves (found-text
+//!   WP-30-1).
+//! * `Enter` inserts a line break (hosts observe value/`revision`).
+//! * Editing/navigation keys are claimed in the shared focus frame state
+//!   so the directional pass does not also move focus.
+//! * Masked fields ride the secure word ops inside [`FormFieldState`]
+//!   itself (WP-26-3/TXT-26), so the drain inherits the
+//!   document-boundary word behaviour for free.
+//!
+//! [`validate_form_fields_on_blur_system`] watches [`InputFocus`]
+//! transitions. When the previously focused entity carried a
+//! [`FormFieldState`], it:
+//!
+//! * applies the blur contract
+//!   (`FormGroupState::validate_field_on_blur` for the entity field,
+//!   with the field's stored validator);
+//! * mirrors the pass onto a [`FormGroupState`] resource copy of the same
+//!   field id when one exists;
+//! * announces a resulting error assertively when the entity's effective
+//!   media query supports announcements, through the shared platform
+//!   delay policy (WP-26-3/TXT-09 + WP-28-1/TXT-09; Flutter
+//!   `form.dart:405-431,887-905`).
+//!
+//! Group mode is read from the resource form; a field's own `OnUnfocus`
+//! override works without any group.
 
 use super::focus_keys::{FocusKeyFrameState, collect_pressed_key_events_with_modifiers};
 use super::forms::{AutovalidateMode, FormFieldState, FormGroupState};
@@ -634,14 +642,13 @@ pub fn handle_form_field_keyboard_system(
 
 /// Blur validation for bare [`FormFieldState`] fields.
 ///
-/// WP-26-3/TXT-10; see the module docs. Runs every frame,
-/// comparing [`InputFocus`] against the previous frame's target:
-/// the transition away from a field entity applies its blur
-/// contract and announces a resulting error assertively when the
-/// entity's effective media query supports announcements, through
-/// the shared platform delay policy (WP-26-3/TXT-09 +
-/// WP-28-1/TXT-09). Registered by `register_interaction_primitives`
-/// in `Update`.
+/// WP-26-3/TXT-10; see the module docs. Runs every frame, comparing
+/// [`InputFocus`] against the previous frame's target: the transition
+/// away from a field entity applies its blur contract. A resulting error
+/// is announced assertively when the entity's effective media query
+/// supports announcements, through the shared platform delay policy
+/// (WP-26-3/TXT-09 + WP-28-1/TXT-09). Registered by
+/// `register_interaction_primitives` in `Update`.
 #[allow(
     clippy::too_many_arguments,
     reason = "ECS system signature: optional media/platform/pending resources preserve the standalone host contract"

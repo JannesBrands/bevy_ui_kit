@@ -21,13 +21,15 @@ use super::state::sanitize_offset_component as sanitize_animation_component;
 use crate::motion::EasingCurve;
 use bevy::math::Vec2;
 
-/// One axis step of [`ScrollViewState::advance_momentum`]: the next
-/// position/velocity plus the overscroll this step rejected past a
-/// measured boundary (and the velocity it hit the edge at), so the
-/// caller can accumulate it into the pending-overscroll batch the sync
-/// pass drains as `ScrollNotification::Overscroll` (WP-7/SCROLL-13,
-/// S-14: every activity reports its `setPixels` overscroll, not only
-/// user deltas).
+/// One axis step of [`ScrollViewState::advance_momentum`].
+///
+/// Carries the next position and velocity, plus the overscroll this step
+/// rejected past a measured boundary and the velocity it hit the edge at.
+///
+/// The caller accumulates the overscroll into the pending batch that the
+/// sync pass drains as `ScrollNotification::Overscroll`
+/// (WP-7/SCROLL-13; S-14: every activity reports its `setPixels`
+/// overscroll, not only user deltas).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct AxisStep {
     position: f32,
@@ -65,9 +67,11 @@ impl ScrollViewState {
     /// This is the continuation of a drag fling (wheel input never seeds it).
     /// Each axis is stepped through the simulation of the current
     /// [`Self::physics`] policy, re-anchored at the current offset/velocity
-    /// every frame — Flutter's simulations are ballistic (their deceleration
-    /// depends only on current velocity), so re-anchoring lands on exactly
-    /// the same trajectory as one long simulation:
+    /// every frame.
+    ///
+    /// Flutter's simulations are ballistic (their deceleration depends only
+    /// on current velocity), so re-anchoring lands on exactly the same
+    /// trajectory as one long simulation:
     ///
     /// * [`ScrollPhysics::Clamping`]: [`ClampingScrollSimulation`] (Android
     ///   spline, friction `0.015`), clamped into range; an out-of-range
@@ -80,13 +84,16 @@ impl ScrollViewState {
     /// Fling thresholds follow Flutter's layering: velocities are clamped to
     /// the physics' `maxFlingVelocity` (`8000 px/s`, `64000 px/s` bouncing
     /// fast), and an axis slower than the simulation tolerance velocity
-    /// (`20 px/s` at DPR 1.0, `Tolerance.velocity`) does not coast — except
-    /// an out-of-range position, which springs back even from rest, like
-    /// Flutter's stationary-release overscroll (through the exponential
-    /// rubber-band spring under [`ScrollPhysics::Bouncing`]). The
-    /// drag-recognizer fling gate (`minFlingVelocity`, `50`/`100 px/s`) is
-    /// applied where the velocity is seeded (drag end), not here.
-    /// [`crate::motion::UiMotionConfig::reduced_motion`] stops immediately without coasting.
+    /// (`20 px/s` at DPR 1.0, `Tolerance.velocity`) does not coast.
+    ///
+    /// An out-of-range position is the exception: it springs back even from
+    /// rest, like Flutter's stationary-release overscroll (through the
+    /// exponential rubber-band spring under [`ScrollPhysics::Bouncing`]).
+    ///
+    /// The drag-recognizer fling gate (`minFlingVelocity`, `50`/`100 px/s`)
+    /// is applied where the velocity is seeded (drag end), not here.
+    /// [`crate::motion::UiMotionConfig::reduced_motion`] stops immediately
+    /// without coasting.
     ///
     /// The spring simulated past an extent is the state's effective spring
     /// (the materialized `spring_override`, else the base physics' spring
@@ -98,13 +105,15 @@ impl ScrollViewState {
     }
 
     /// [`Self::advance_momentum`] with an optional per-view ballistic
-    /// spring hook ([`ScrollBallisticOverride`], the separate
-    /// `createBallisticSimulation` component of SCROLL-01/FEHL-10): when
-    /// the factory returns a spring for an axis' current
-    /// [`BallisticSimulationRequest`], that spring replaces the state's
-    /// effective spring for the step (past-extent springs only — friction
-    /// legs and the stationary rubber-band spring are untouched). The
-    /// sync pass feeds the root's component here; hosts stepping the
+    /// spring hook.
+    ///
+    /// [`ScrollBallisticOverride`] is the separate `createBallisticSimulation`
+    /// component of SCROLL-01/FEHL-10: when the factory returns a spring for
+    /// an axis' current [`BallisticSimulationRequest`], that spring replaces
+    /// the state's effective spring for the step (past-extent springs only;
+    /// friction legs and the stationary rubber-band spring are untouched).
+    ///
+    /// The sync pass feeds the root's component here; hosts stepping the
     /// state by hand pass theirs the same way.
     #[must_use]
     #[allow(
@@ -251,12 +260,14 @@ impl ScrollViewState {
         self.offset - before
     }
 
-    /// One axis of [`Self::advance_momentum`]: the offset and velocity after
-    /// `dt` seconds of the physics policy's ballistic simulation, plus any
-    /// overscroll the step rejected past a measured boundary (clamping
-    /// paths only; bouncing travel reports through the past-edge excess).
-    /// Axes that are disabled, too slow to fling, or untouched keep their
-    /// offset and report zero velocity.
+    /// One axis of [`Self::advance_momentum`].
+    ///
+    /// Returns the offset and velocity after `dt` seconds of the physics
+    /// policy's ballistic simulation, plus any overscroll the step rejected
+    /// past a measured boundary (clamping paths only; bouncing travel
+    /// reports through the past-edge excess). Axes that are disabled, too
+    /// slow to fling, or untouched keep their offset and report zero
+    /// velocity.
     #[allow(
         clippy::too_many_lines,
         reason = "single-axis ballistic simulation step matching Flutter ScrollPhysics"
@@ -457,8 +468,9 @@ impl ScrollViewState {
     ///
     /// The velocity captured by [`Self::hold`] is deliberately *not*
     /// restored as a fling: it only feeds carried momentum of the next
-    /// drag (see [`ScrollHold::held_velocity`]). An out-of-range offset
-    /// settles through the normal ballistic path in
+    /// drag (see [`ScrollHold::held_velocity`]).
+    ///
+    /// An out-of-range offset settles through the normal ballistic path in
     /// [`super::sync::sync_scroll_views_system`] (rubber-band spring
     /// under [`ScrollPhysics::Bouncing`]); an in-range offset simply
     /// rests (page snapping, if any, still applies).
@@ -477,18 +489,20 @@ impl ScrollViewState {
     /// User input ([`Self::scroll_by`]), [`Self::jump_to`] and [`Self::hold`]
     /// cancel the animation.
     ///
-    /// The target is **not** pre-clamped (found-scroll-sliver WP-6/S-17):
-    /// under [`ScrollPhysics::Clamping`] the animation aborts early at
-    /// the boundary it cannot cross (Flutter's `DrivenScrollActivity`
-    /// ends when `setPixels` reports overflow,
-    /// `widgets/scroll_activity.dart:747-770`), recording an incomplete
-    /// completion; under [`ScrollPhysics::Bouncing`] it runs to the
-    /// out-of-range target and the settle path springs back. A target
-    /// within [`Tolerance::distance`] of the current offset on every
+    /// The target is **not** pre-clamped (found-scroll-sliver WP-6/S-17).
+    /// Under [`ScrollPhysics::Clamping`] the animation aborts early at the
+    /// boundary it cannot cross (Flutter's `DrivenScrollActivity` ends when
+    /// `setPixels` reports overflow, `widgets/scroll_activity.dart:747-770`),
+    /// recording an incomplete completion.
+    ///
+    /// Under [`ScrollPhysics::Bouncing`] it runs to the out-of-range target
+    /// and the settle path springs back.
+    ///
+    /// A target within [`Tolerance::distance`] of the current offset on every
     /// scroll axis jumps immediately instead of animating (Flutter's
     /// near-equal rule, `scroll_position_with_single_context.dart:177-194`).
-    /// A non-positive or non-finite duration also jumps immediately —
-    /// a documented deviation from Flutter's `duration > 0` assert
+    /// A non-positive or non-finite duration also jumps immediately — a
+    /// documented deviation from Flutter's `duration > 0` assert
     /// (`scroll_activity.dart:703`).
     ///
     /// Reaching (or aborting) the animation records a one-shot
@@ -533,18 +547,22 @@ impl ScrollViewState {
 
     /// Advances a running [`Self::animate_to`] animation by `dt_secs`.
     ///
-    /// Returns the applied offset delta. With `reduced_motion` the animation
-    /// snaps to its end state immediately, matching the crate-wide accessibility
-    /// contract. Reaching the target records the one-shot completion drained
-    /// by [`Self::take_animation_completion`]; later calls with no running
+    /// Returns the applied offset delta.
+    ///
+    /// With `reduced_motion` the animation snaps to its end state
+    /// immediately, matching the crate-wide accessibility contract.
+    /// Reaching the target records the one-shot completion drained by
+    /// [`Self::take_animation_completion`]; later calls with no running
     /// animation are no-ops and never re-record it.
     ///
     /// Under [`ScrollPhysics::Clamping`] the animation aborts at the
     /// first interpolated position past a measured boundary (Flutter's
     /// driven activity ends when `setPixels` overflows,
-    /// `widgets/scroll_activity.dart:747-770`): the offset lands on the
-    /// boundary and the completion records `completed == false` with
-    /// the reached boundary offset as its target (WP-6/S-17).
+    /// `widgets/scroll_activity.dart:747-770`).
+    ///
+    /// The offset then lands on the boundary and the completion records
+    /// `completed == false` with the reached boundary offset as its target
+    /// (WP-6/S-17).
     #[must_use]
     pub fn advance_animation(&mut self, dt_secs: f32, reduced_motion: bool) -> Vec2 {
         let Some(animation) = self.animation else {
@@ -693,9 +711,10 @@ impl ScrollViewState {
     /// Returns the completed animation's target exactly once (the next call
     /// returns `None`), so hosts stepping the state by hand observe the same
     /// completion that [`super::sync::sync_scroll_views_system`] reports as
-    /// [`super::state::ScrollAnimationCompleted`]. For a clamping
-    /// boundary abort this is the reached boundary offset; use the
-    /// `completed` flag on
+    /// [`super::state::ScrollAnimationCompleted`].
+    ///
+    /// For a clamping boundary abort this is the reached boundary offset;
+    /// use the `completed` flag on
     /// [`super::state::ScrollAnimationCompleted`] to distinguish it from
     /// a reached target.
     #[allow(
@@ -780,23 +799,25 @@ impl ScrollViewState {
     /// edge, zero inside the range and past the trailing edge).
     ///
     /// This is the *absolute* amount a bouncing view currently sits past
-    /// its start (`offset - clamped_offset`, negative components only),
-    /// so a pull-to-refresh control bound to this view can feed it
-    /// straight into its pull state every frame. It is zero for clamping
-    /// policies (their rejected excess never enters the offset; it travels
-    /// through [`ScrollNotification::Overscroll`](super::notifications::ScrollNotification::Overscroll)
+    /// its start (`offset - clamped_offset`, negative components only), so a
+    /// pull-to-refresh control bound to this view can feed it straight into
+    /// its pull state every frame.
+    ///
+    /// It is zero for clamping policies (their rejected excess never enters
+    /// the offset; it travels through
+    /// [`ScrollNotification::Overscroll`](super::notifications::ScrollNotification::Overscroll)
     /// instead) and on unmeasured axes.
     #[must_use]
     pub fn leading_overscroll(&self) -> Vec2 {
         self.overscroll_excess().min(Vec2::ZERO)
     }
 
-    /// Signed past-edge excess of the current offset, per axis
-    /// (companion to [`Self::leading_overscroll`], WP-8/S-02):
-    /// negative past the start edge, positive past the end edge,
-    /// zero inside the range. Indicator layers (the WP-14
-    /// glow/stretch paint) read both edges from here instead of
-    /// deriving the trailing side themselves.
+    /// Signed past-edge excess of the current offset, per axis.
+    ///
+    /// Companion to [`Self::leading_overscroll`] (WP-8/S-02): negative past
+    /// the start edge, positive past the end edge, zero inside the range.
+    /// Indicator layers (the WP-14 glow/stretch paint) read both edges from
+    /// here instead of deriving the trailing side themselves.
     #[must_use]
     pub fn overscroll_excess(&self) -> Vec2 {
         let escaped = Vec2::new(
@@ -910,14 +931,16 @@ impl ScrollViewState {
     /// minimum (`minOverscrollLength`; `None` resolves to the
     /// regular minimum, Flutter's default), and
     /// `traversable_track_length_px` the thumb's travel length
-    /// (`viewport - trackPadding - 2 * mainAxisMargin`). The
-    /// fraction is `thumbExtent / traversableTrack`: the
+    /// (`viewport - trackPadding - 2 * mainAxisMargin`).
+    ///
+    /// The fraction is `thumbExtent / traversableTrack`: the
     /// visible-fraction extent is floored at `minOverscrollLength`,
     /// then clamped below by a minimum that is the full
     /// `minThumbLength` in range (or at an edge without overscroll)
     /// and interpolates linearly to `0` over the first `20 %` of
     /// viewport overscroll (the `minOverscrollLength` floor in the
     /// extent itself bounds the shrink, exactly as in Flutter).
+    ///
     /// Invalid minima sanitize to `0`/`minThumbLength` like the
     /// visibility resolvers; a non-positive traversable length
     /// falls back to a full thumb (Flutter does not paint then —

@@ -24,6 +24,7 @@ use crate::ui::Fluid;
 // Shared sliver section factories
 // ---------------------------------------------------------------------------
 
+/// Spawns a full-section box with a title and subtitle inside a sliver viewport.
 fn spawn_sliver_box(
     commands: &mut Commands,
     parent: Entity,
@@ -51,6 +52,7 @@ fn spawn_sliver_box(
         .spawn_into(commands, Some(parent))
 }
 
+/// Spawns one fixed-height list row with a background colour and text.
 fn spawn_sliver_item(
     commands: &mut Commands,
     parent: Entity,
@@ -69,6 +71,7 @@ fn spawn_sliver_item(
         .spawn_into(commands, Some(parent))
 }
 
+/// Spawns a 48 px square grid tile with a centred label.
 fn spawn_grid_tile(
     commands: &mut Commands,
     parent: Entity,
@@ -84,6 +87,7 @@ fn spawn_grid_tile(
         .spawn_into(commands, Some(parent))
 }
 
+/// Spawns an 80 px header band with left-aligned text.
 fn spawn_sliver_header(commands: &mut Commands, parent: Entity, text: &str, bg: Color) -> Entity {
     Container::new()
         .w_full()
@@ -95,6 +99,8 @@ fn spawn_sliver_header(commands: &mut Commands, parent: Entity, text: &str, bg: 
         .spawn_into(commands, Some(parent))
 }
 
+/// Returns the height of variable-height row `index`, cycling through four values between 44 and
+/// 86 px.
 fn variable_list_extent(index: usize) -> f32 {
     match index % 4 {
         0 => 44.0,
@@ -104,6 +110,7 @@ fn variable_list_extent(index: usize) -> f32 {
     }
 }
 
+/// Returns a measured height between 42 and 90 px that depends on `index % 4`.
 fn measured_item_extent(index: usize) -> f32 {
     42.0 + (index % 4) as f32 * 16.0
 }
@@ -112,6 +119,8 @@ fn measured_item_extent(index: usize) -> f32 {
 // FND-S13: CustomScrollView
 // ---------------------------------------------------------------------------
 
+/// Spawns the `CustomScrollView` sample: a box banner, a fixed-extent list, and a grid section in
+/// one viewport.
 pub(super) fn customscrollview(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -190,6 +199,8 @@ pub(super) fn customscrollview(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-S14: SliverToBoxAdapter
 // ---------------------------------------------------------------------------
 
+/// Spawns the `SliverToBoxAdapter` sample: four box sections of known extent inside a
+/// `CustomScrollView`.
 pub(super) fn slivertoboxadapter(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -281,6 +292,8 @@ pub(super) fn slivertoboxadapter(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-S15: SliverPadding
 // ---------------------------------------------------------------------------
 
+/// Spawns the `SliverPadding` sample: a fixed-extent list inset on both axes between a header
+/// and a footer box.
 pub(super) fn sliverpadding(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -375,6 +388,7 @@ pub(super) fn sliverpadding(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-S16: SliverList
 // ---------------------------------------------------------------------------
 
+/// Spawns the `SliverList` sample: 28 variable-height rows built from known per-item extents.
 pub(super) fn sliverlist(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -445,6 +459,8 @@ pub(super) fn sliverlist(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-S17: SliverFixedExtentList
 // ---------------------------------------------------------------------------
 
+/// Spawns the `SliverFixedExtentList` sample: 60 uniform rows that skip variable-height layout
+/// work.
 pub(super) fn sliverfixedextentlist(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -514,6 +530,7 @@ pub(super) fn sliverfixedextentlist(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-S18: SliverGrid
 // ---------------------------------------------------------------------------
 
+/// Spawns the `SliverGrid` sample: 72 tiles in four columns, virtualized by row.
 pub(super) fn slivergrid(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -591,6 +608,8 @@ pub(super) fn slivergrid(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-S19: SliverMeasuredList
 // ---------------------------------------------------------------------------
 
+/// Spawns the `SliverMeasuredList` sample: rows start from an estimate and are corrected as
+/// their real heights are measured.
 pub(super) fn slivermeasuredlist(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -661,6 +680,8 @@ pub(super) fn slivermeasuredlist(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-S20: SliverPersistentHeader
 // ---------------------------------------------------------------------------
 
+/// Spawns the `SliverPersistentHeader` sample: a pinned header and a floating one side by side
+/// over matching lists.
 pub(super) fn sliverpersistentheader(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

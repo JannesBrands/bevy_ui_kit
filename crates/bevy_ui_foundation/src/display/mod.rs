@@ -15,22 +15,28 @@
 //! [`UiImage::fill`](UiImage::fill) needs no manual registration
 //! either: the [`UiFoundationPlugin`](crate::UiFoundationPlugin)
 //! registers [`sync_fill_image_content_size_system`] in `PostUpdate`
-//! after Bevy's image sizing, which gives fill-fitted nodes the
-//! intrinsic measure Bevy only installs for `NodeImageMode::Auto`
-//! (without it, an unsized fill image collapses to 0x0). Hosts that
-//! skip the plugin register it the same way.
+//! after Bevy's image sizing.
+//!
+//! That registration gives fill-fitted nodes the intrinsic measure
+//! Bevy only installs for `NodeImageMode::Auto` (without it, an
+//! unsized fill image collapses to 0x0). Hosts that skip the plugin
+//! register it the same way.
 //!
 //! [`UiTextLimits`] needs no manual registration: the
 //! [`UiFoundationPlugin`](crate::UiFoundationPlugin) registers
-//! [`apply_ui_text_limits_system`] in `PostUpdate` after Bevy's UI text
-//! layout, which rewrites overflowing [`UiText`] content per
-//! its overflow policy. The same plugin registers
-//! [`sync_ui_text_scaler_system`] before Bevy's text layout phase, so
-//! a [`TextScaler`] change re-sizes `UiText` roots and spans live, and
-//! [`sync_ui_text_style_system`] immediately before it, so ancestor
-//! [`UiDefaultTextStyle`] values, [`UiDirectionality`] changes, and the
-//! media-query text overrides (`boldText`, spacing overrides) re-drive
-//! `UiText` roots and spans with no respawn.
+//! [`apply_ui_text_limits_system`] in `PostUpdate` after Bevy's UI
+//! text layout, which rewrites overflowing [`UiText`] content per
+//! its overflow policy.
+//!
+//! The same plugin registers [`sync_ui_text_scaler_system`] before
+//! Bevy's text layout phase, so a [`TextScaler`] change re-sizes
+//! `UiText` roots and spans live.
+//!
+//! It registers [`sync_ui_text_style_system`] immediately before
+//! the scaler sync, so ancestor [`UiDefaultTextStyle`] values,
+//! [`UiDirectionality`] changes, and the media-query text
+//! overrides (`boldText`, spacing overrides) re-drive `UiText`
+//! roots and spans with no respawn.
 
 mod backdrop;
 mod clip;

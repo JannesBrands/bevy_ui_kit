@@ -27,11 +27,12 @@ use super::progress_state::Md3ProgressState;
 /// `y = amplitude * sin(x / wavelength * τ + phase * τ)`, matching the
 /// Flutter gallery painter's
 /// `angle = (t * width / wavelength + wavePhase) * τ`
-/// (`communication.dart:692`). At `phase == 0` — the determinate reference
-/// frame — the sign is invisible and the track is the static sine. The dot
-/// centre sits at `center_dp + offset`; callers that only need the offset use
-/// this helper directly (the frame system and the gallery's spawn path share
-/// it).
+/// (`communication.dart:692`).
+///
+/// At `phase == 0` — the determinate reference frame — the sign is invisible
+/// and the track is the static sine. The dot centre sits at
+/// `center_dp + offset`; callers that only need the offset use this helper
+/// directly (the frame system and the gallery's spawn path share it).
 #[must_use]
 pub fn linear_wave_y_dp(x_dp: f32, amplitude_dp: f32, wavelength_dp: f32, wave_phase: f32) -> f32 {
     let wavelength = positive_or(wavelength_dp, WAVE_WAVELENGTH_DP);
@@ -43,23 +44,29 @@ pub fn linear_wave_y_dp(x_dp: f32, amplitude_dp: f32, wavelength_dp: f32, wave_p
 ///
 /// The dots carry [`Md3ProgressWaveDot`]; a lazily registered frame system
 /// re-evaluates [`linear_wave_y_dp`] and the active/inactive paint from the
-/// owning [`Md3ProgressState`] every frame. Determinate indicators paint the
-/// static reference wave at phase zero, clipped at their value. Indeterminate
-/// indicators derive both the wave phase (over `WAVE_DURATION_SECS`) and
-/// the fill sweep (over `WAVE_INDETERMINATE_FILL_DURATION_SECS` inside
-/// each wave cycle) from the same controller phase, so the active portion
-/// grows, wraps and repeats instead of standing at full width. Under Reduced
-/// Motion
-/// [`Md3ProgressState::advance`] freezes `wave_phase` at zero and the
-/// indeterminate fill stays unclipped (every dot active), which leaves the
-/// same dots as a static reference wave.
+/// owning [`Md3ProgressState`] every frame.
+///
+/// Determinate indicators paint the static reference wave at phase zero,
+/// clipped at their value.
+///
+/// Indeterminate indicators derive both the wave phase (over
+/// `WAVE_DURATION_SECS`) and the fill sweep (over
+/// `WAVE_INDETERMINATE_FILL_DURATION_SECS` inside each wave cycle) from the
+/// same controller phase, so the active portion grows, wraps and repeats
+/// instead of standing at full width.
+///
+/// Under Reduced Motion [`Md3ProgressState::advance`] freezes `wave_phase` at
+/// zero and the indeterminate fill stays unclipped (every dot active), which
+/// leaves the same dots as a static reference wave.
 ///
 /// Active dots paint the indicator colour and inactive dots the track colour,
 /// mirroring [`Md3ProgressState::indicator_paint_color`] and
 /// [`Md3ProgressState::track_paint_color`]; the inactive region keeps painting
-/// the same sine in the track colour. An indicator with its end stop enabled
-/// also gets the thicker head dot ([`WAVE_HEAD_DOT_DIAMETER_DP`]) centred on
-/// the sine path at the current fill value, following the value as it changes.
+/// the same sine in the track colour.
+///
+/// An indicator with its end stop enabled also gets the thicker head dot
+/// ([`WAVE_HEAD_DOT_DIAMETER_DP`]) centred on the sine path at the current
+/// fill value, following the value as it changes.
 pub fn spawn_linear_wave_dots(
     commands: &mut Commands,
     track: Entity,
@@ -168,13 +175,15 @@ pub fn spawn_linear_wave_dots(
     }
 }
 
-/// Returns the centreline radius a wavy circular dot paints at math angle `theta`.
+/// Returns the centreline radius a wavy circular dot paints at math angle
+/// `theta`.
 ///
 /// `theta` is the standard math angle (`-π/2` at the top, increasing
-/// clockwise in screen space because `y` grows downwards). The radius is the
-/// shared wave formula `base + amplitude * sin(5θ + phase * τ)` used by the
-/// spawn path, the frame painter, and the stop dot, so the stop dot always
-/// sits exactly on the wavy path.
+/// clockwise in screen space because `y` grows downwards).
+///
+/// The radius is the shared wave formula `base + amplitude * sin(5θ + phase * τ)`
+/// used by the spawn path, the frame painter, and the stop dot, so the stop dot
+/// always sits exactly on the wavy path.
 #[must_use]
 pub fn circular_wave_radius_dp(
     base_radius_dp: f32,
@@ -191,13 +200,16 @@ pub fn circular_wave_radius_dp(
 /// Spawns the scalloped dot children of a wavy circular ring.
 ///
 /// Dots paint the indicator colour while active and the track colour while
-/// inactive, mirroring the gallery reference ring: determinate rings clip at
-/// their value, indeterminate rings sweep the active portion with
-/// [`Md3ProgressState::wave_fill_fraction`] while the scallop itself travels
-/// with the effective wave phase. A determinate indicator with its end stop
-/// enabled also gets a stop dot placed with the same
-/// [`circular_wave_radius_dp`] formula at the stop angle. The `PostUpdate`
-/// painter (`sync_circular_wave_dots_system`) owns the dots from spawn on.
+/// inactive, mirroring the gallery reference ring.
+///
+/// Determinate rings clip at their value; indeterminate rings sweep the
+/// active portion with [`Md3ProgressState::wave_fill_fraction`] while the
+/// scallop itself travels with the effective wave phase.
+///
+/// A determinate indicator with its end stop enabled also gets a stop dot
+/// placed with the same [`circular_wave_radius_dp`] formula at the stop angle.
+/// The `PostUpdate` painter (`sync_circular_wave_dots_system`) owns the dots
+/// from spawn on.
 pub fn spawn_circular_wave_dots(
     commands: &mut Commands,
     ring: Entity,

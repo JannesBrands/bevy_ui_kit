@@ -19,6 +19,8 @@ use crate::ui::Fluid;
 // FND-S21: OverscrollIndicator
 // ---------------------------------------------------------------------------
 
+/// Spawns the `OverscrollIndicator` sample: one bouncing list with the Glow indicator and one
+/// with Stretch.
 pub(super) fn overscrollindicator(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -71,12 +73,15 @@ pub(super) fn overscrollindicator(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-S22: CollapseLink
 // ---------------------------------------------------------------------------
 
+/// Marks the header whose height is driven by its `CollapseFraction`.
 #[derive(Component)]
 struct CollapseHeaderDemo;
 
+/// Marks the text entity that reports the current collapse fraction.
 #[derive(Component)]
 struct CollapseReadout;
 
+/// Shrinks the collapse header as its fraction rises and mirrors the result in the readout.
 fn collapse_header_demo_system(
     mut headers: Query<(&CollapseFraction, &mut Node), With<CollapseHeaderDemo>>,
     mut labels: Query<&mut Text, With<CollapseReadout>>,
@@ -98,6 +103,8 @@ fn collapse_header_demo_system(
     }
 }
 
+/// Spawns the `CollapseLink` sample: a pinned, stretching header follows the list's scroll
+/// position between 112 and 56 px.
 pub(super) fn collapselink(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -172,11 +179,14 @@ pub(super) fn collapselink(cx: &mut SampleContext<'_, '_, '_>) {
 // FND-S23: Scroll Restoration
 // ---------------------------------------------------------------------------
 
+/// Tracks whether the two restoration views are currently mounted.
 #[derive(Component)]
 struct RestorationDemoState {
     mounted: bool,
 }
 
+/// Spawns one list under the shared restoration id, optionally keeping its saved offset when it
+/// is remounted.
 fn spawn_restoration_view(commands: &mut Commands, parent: Entity, keep_scroll_offset: bool) {
     ScrollView::vertical()
         .fluid_w(396.0)
@@ -190,6 +200,8 @@ fn spawn_restoration_view(commands: &mut Commands, parent: Entity, keep_scroll_o
         .spawn_into(commands, Some(parent));
 }
 
+/// Spawns the scroll restoration sample: two lists share an id, but only the left one keeps its
+/// offset across a despawn and remount.
 pub(super) fn scroll_restoration(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

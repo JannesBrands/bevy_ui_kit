@@ -97,6 +97,7 @@ pub(super) fn spawn_banner(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Spawns a half-width column that holds one banner.
 fn banner_cell(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) -> Entity {
     cx.commands
         .spawn((
@@ -233,6 +234,7 @@ pub(super) fn spawn_circle_avatar(cx: &mut SampleContext<'_, '_, '_>) {
     helpers::observe_activate(cx, call, status, "Call action");
 }
 
+/// Tracks which profile the interactive circle avatar is showing.
 #[derive(Component)]
 struct AvatarDemo {
     index: usize,
@@ -307,12 +309,14 @@ pub(super) fn spawn_snackbar(cx: &mut SampleContext<'_, '_, '_>) {
     }
 }
 
+/// Tracks the host container and the currently visible snackbar.
 #[derive(Component)]
 struct SnackbarShowcase {
     host: Entity,
     active: Option<Entity>,
 }
 
+/// The snackbar variants offered by the standalone snackbar sample.
 #[derive(Clone, Copy)]
 enum SnackbarKind {
     FixedAction,
@@ -322,6 +326,7 @@ enum SnackbarKind {
 }
 
 impl SnackbarKind {
+    /// Returns the button caption for this snackbar variant.
     const fn caption(self) -> &'static str {
         match self {
             Self::FixedAction => "Fixed + action",
@@ -332,6 +337,7 @@ impl SnackbarKind {
     }
 }
 
+/// Builds the snackbar for `kind` and returns it with its message.
 fn snackbar_builder(kind: SnackbarKind) -> (Md3Snackbar, &'static str) {
     match kind {
         SnackbarKind::FixedAction => (
@@ -358,6 +364,7 @@ fn snackbar_builder(kind: SnackbarKind) -> (Md3Snackbar, &'static str) {
     }
 }
 
+/// Returns a short human-readable label for a dismiss reason.
 fn reason_label(reason: DismissReason) -> &'static str {
     match reason {
         DismissReason::Action => "action",
@@ -369,6 +376,7 @@ fn reason_label(reason: DismissReason) -> &'static str {
     }
 }
 
+/// Replaces the visible snackbar with one of `kind` and wires its shown and dismissed events.
 fn replace_snackbar(
     commands: &mut Commands<'_, '_>,
     theme: &Md3Theme,
@@ -581,6 +589,7 @@ pub(super) fn spawn_snackbar_queue(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// State for the snackbar queue sample: the queue, its host, and the front surface.
 #[derive(Component)]
 struct QueueDemo {
     queue: Md3SnackbarQueue,
@@ -590,6 +599,7 @@ struct QueueDemo {
     active_id: Option<u64>,
 }
 
+/// Formats the front entry, waiting count, and next id of a queue.
 fn queue_summary(demo: &QueueDemo) -> String {
     let front = demo.queue.current().map_or_else(
         || String::from("none"),
@@ -602,6 +612,7 @@ fn queue_summary(demo: &QueueDemo) -> String {
     )
 }
 
+/// Rebuilds a snackbar builder from a queued entry's stored settings.
 fn snackbar_from_entry(entry: &Md3SnackbarEntry) -> Md3Snackbar {
     let mut builder = Md3Snackbar::new(entry.message.clone())
         .with_behavior(entry.behavior)
@@ -620,6 +631,7 @@ fn snackbar_from_entry(entry: &Md3SnackbarEntry) -> Md3Snackbar {
     builder
 }
 
+/// Shows the queue's front entry, replacing the previous surface when the front changes.
 fn refresh_queue_front(
     commands: &mut Commands<'_, '_>,
     theme: &Md3Theme,

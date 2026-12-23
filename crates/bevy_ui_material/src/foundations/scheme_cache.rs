@@ -48,10 +48,12 @@ pub(crate) struct SchemeCacheKey {
 /// together with the key that produced it.
 ///
 /// Crate-private: it backs [`Md3SchemeCache`] and the crate-internal
-/// [`cached_color_scheme`] helper only. Systems resolve schemes through
-/// `Option<ResMut<Md3SchemeCache>>` (see [`resolve_scheme`]) so the 43-role
-/// scheme is generated once per theme change instead of once per system, and
-/// no public system signature names this type.
+/// [`cached_color_scheme`] helper only.
+///
+/// Systems resolve schemes through `Option<ResMut<Md3SchemeCache>>` (see
+/// [`resolve_scheme`]) so the 43-role scheme is generated once per theme
+/// change instead of once per system, and no public system signature names
+/// this type.
 pub(crate) type SchemeCache = Option<(SchemeCacheKey, Md3ColorScheme)>;
 
 /// Shared, app-wide cache for the generated colour scheme.

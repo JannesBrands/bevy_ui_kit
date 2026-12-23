@@ -77,6 +77,12 @@ pub fn flow_row(commands: &mut Commands, parent: Entity, gap: f32) -> Entity {
         .id()
 }
 
+/// Spawns the shared page frame and returns the scrolling body entity.
+///
+/// The frame is a full-size viewport with the given background colour, a
+/// vertical `ScrollView` pinned to the viewport width, and a padded body
+/// column. The title is scaled down for long widget names so the full title
+/// stays visible on phones, and `intro` is skipped when empty.
 fn base_page(
     commands: &mut Commands,
     parent: Entity,

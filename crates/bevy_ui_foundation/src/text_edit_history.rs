@@ -1,23 +1,26 @@
 //! Undo/redo bookkeeping of the grapheme-indexed editing core.
 //!
 //! Split out of `text_edit.rs` so the core itself stays focused on
-//! editing operations while this module owns the history stacks,
-//! the coalescing group, and the (injectable) time window that
-//! decides when consecutive edits merge into one undo step. The
-//! public surface stays on
-//! [`TextEditCore`](crate::text_edit::TextEditCore); everything here
-//! is crate-internal.
+//! editing operations while this module owns the history stacks, the
+//! coalescing group, and the (injectable) time window that decides when
+//! consecutive edits merge into one undo step.
+//!
+//! The public surface stays on
+//! [`TextEditCore`](crate::text_edit::TextEditCore); everything here is
+//! crate-internal.
 
 use crate::text_edit_selection::{ComposingRange, DEFAULT_HISTORY_LIMIT, TextAffinity};
 use std::collections::VecDeque;
 
 /// Length of the coalescing throttle window for timed edits, in
-/// milliseconds — Flutter `UndoHistory`'s 500 ms throttle duration
+/// milliseconds.
+///
+/// Matches Flutter `UndoHistory`'s 500 ms throttle duration
 /// (`widgets/undo_history.dart:105`). The window is anchored at the
-/// **first** edit of a group (Flutter's `_throttle` starts its timer
-/// on the first call and only replaces the pending argument,
-/// `widgets/undo_history.dart:502-521`): sustained typing past
-/// 500 ms starts a new undo group even with gaps below the window.
+/// **first** edit of a group (Flutter's `_throttle` starts its timer on
+/// the first call and only replaces the pending argument,
+/// `widgets/undo_history.dart:502-521`): sustained typing past 500 ms
+/// starts a new undo group even with gaps below the window.
 #[allow(
     clippy::redundant_pub_crate,
     reason = "crate-internal undo bookkeeping for `TextEditCore`; the editing surface stays on the core type"
@@ -54,15 +57,15 @@ pub(crate) enum EditKind {
 /// One restorable editing state: text plus caret, anchor, caret
 /// affinity, composing range, and selection validity.
 ///
-/// Storing the whole state (rather than a text-only diff) means an
-/// undo restores the exact pre-edit selection, so redoing and
-/// re-undoing never lose the caret/anchor the user had. The
-/// grapheme length travels along so a restore can repopulate the
-/// length cache without rescanning the value. Crate-visible only
-/// so history stacks can be handed between cores (`take_history` /
-/// `restore_history`); the fields stay
-/// crate-private. `valid` is part of the snapshot so undoing the
-/// edit that revived an invalid core restores the invalid state.
+/// Storing the whole state (rather than a text-only diff) means an undo
+/// restores the exact pre-edit selection, so redoing and re-undoing
+/// never lose the caret/anchor the user had. The grapheme length travels
+/// along so a restore can repopulate the length cache without rescanning
+/// the value. `valid` is part of the snapshot so undoing the edit that
+/// revived an invalid core restores the invalid state.
+///
+/// Crate-visible only so history stacks can be handed between cores
+/// (`take_history` / `restore_history`); the fields stay crate-private.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[allow(
     clippy::redundant_pub_crate,
@@ -81,17 +84,19 @@ pub(crate) struct TextEditSnapshot {
 /// Undo/redo stacks plus the coalescing group state of one
 /// [`TextEditCore`](crate::text_edit::TextEditCore).
 ///
-/// The stacks hold snapshots newest-at-back. `limit` caps each
-/// stack (`0` = unbounded); pushing past a positive cap drops the
-/// oldest entry off the front in O(1) per excess entry. The
-/// coalescing group is the class of the last coalescible edit plus
-/// — for timed edits, which carry an injectable `now_ms` — the
-/// anchor timestamp of the group (the first edit that opened it,
-/// mirroring Flutter `UndoHistory`'s anchored `_throttle`,
-/// `widgets/undo_history.dart:502-521`); timeless edits (the
-/// pre-existing signatures, which delegate with `None`) never
-/// consult the timestamp and simply coalesce while the group is
-/// open.
+/// The stacks hold snapshots newest-at-back. `limit` caps each stack
+/// (`0` = unbounded); pushing past a positive cap drops the oldest entry
+/// off the front in O(1) per excess entry.
+///
+/// The coalescing group is the class of the last coalescible edit plus,
+/// for timed edits (which carry an injectable `now_ms`), the anchor
+/// timestamp of the group. That anchor is the first edit that opened it,
+/// mirroring Flutter `UndoHistory`'s anchored `_throttle`
+/// (`widgets/undo_history.dart:502-521`).
+///
+/// Timeless edits (the pre-existing signatures, which delegate with
+/// `None`) never consult the timestamp and simply coalesce while the
+/// group is open.
 #[derive(Debug, Clone)]
 #[allow(
     clippy::redundant_pub_crate,
@@ -182,31 +187,33 @@ impl TextEditHistory {
     }
 
     /// Records the pre-edit state `snapshot` for an edit of class
-    /// `kind`, coalescing into the open group when the class
-    /// matches and — for a timed edit (`now_ms` is `Some`) — when
-    /// the edit lands no more than [`UNDO_COALESCE_WINDOW_MS`]
-    /// after the group's **anchor** (the first edit that opened it,
-    /// Flutter `UndoHistory`'s anchored `_throttle`,
-    /// `widgets/undo_history.dart:502-521`).
+    /// `kind`.
     ///
-    /// The redo stack is cleared by every content change —
-    /// including a coalesced edit whose push is skipped (the
-    /// retained snapshot is the state from before the whole burst,
-    /// so one undo returns there). An [`EditKind::Other`] edit
-    /// always pushes and closes the group; a coalescible edit
-    /// opens (or keeps open) its class. A timed edit that lands
-    /// more than the window after the group anchor pushes its own
-    /// snapshot and re-anchors a fresh window at its own timestamp;
-    /// sustained typing across the window boundary therefore starts
-    /// a new group even when consecutive edits stay close together.
+    /// The edit coalesces into the open group when the class matches
+    /// and, for a timed edit (`now_ms` is `Some`), when it lands no more
+    /// than [`UNDO_COALESCE_WINDOW_MS`] after the group's **anchor**.
+    /// That anchor is the first edit that opened the group, mirroring
+    /// Flutter `UndoHistory`'s anchored `_throttle`
+    /// (`widgets/undo_history.dart:502-521`).
+    ///
+    /// The redo stack is cleared by every content change, including a
+    /// coalesced edit whose push is skipped: the retained snapshot is
+    /// the state from before the whole burst, so one undo returns there.
+    ///
+    /// An [`EditKind::Other`] edit always pushes and closes the group; a
+    /// coalescible edit opens (or keeps open) its class. A timed edit
+    /// that lands more than the window after the group anchor pushes its
+    /// own snapshot and re-anchors a fresh window at its own timestamp,
+    /// so sustained typing across the window boundary starts a new group
+    /// even when consecutive edits stay close together.
+    ///
     /// A timeless edit (`now_ms` is `None`) never splits on time and
-    /// leaves any timed anchor untouched, and a timed edit joining a
-    /// timeless group anchors the window at its timestamp without
-    /// splitting.
+    /// leaves any timed anchor untouched. A timed edit joining a timeless
+    /// group anchors the window at its timestamp without splitting.
     ///
-    /// Callers invoke this only once the edit is known to
-    /// proceed, so rejected/no-op edits never create history
-    /// entries — and never touch the open group either.
+    /// Callers invoke this only once the edit is known to proceed, so
+    /// rejected/no-op edits never create history entries, and never touch
+    /// the open group either.
     #[allow(
         dead_code,
         reason = "snapshot-based convenience retained for the timed-history tests; hot paths use begin_edit/record_edit"
@@ -222,19 +229,20 @@ impl TextEditHistory {
         }
     }
 
-    /// Decides — and applies the group bookkeeping for — whether an
-    /// edit of class `kind` records its own undo snapshot, *without*
-    /// needing the snapshot itself. The redo stack is cleared by
-    /// every content change, including a coalesced edit whose push
-    /// is skipped. Returns `true` when the caller must snapshot the
-    /// pre-edit state and hand it to [`Self::record_edit`]; `false`
-    /// when the edit coalesces into the open group (the retained
-    /// snapshot is the state from before the whole burst).
+    /// Decides, and applies the group bookkeeping for, whether an edit
+    /// of class `kind` records its own undo snapshot.
+    ///
+    /// This needs no snapshot itself. The redo stack is cleared by every
+    /// content change, including a coalesced edit whose push is skipped.
+    /// Returns `true` when the caller must snapshot the pre-edit state
+    /// and hand it to [`Self::record_edit`]; `false` when the edit
+    /// coalesces into the open group (the retained snapshot is the state
+    /// from before the whole burst).
     ///
     /// Hot-path callers use this pair instead of
-    /// [`Self::push_before_edit`] so a coalesced (burst) edit never
-    /// pays for cloning the full value into a snapshot that would
-    /// be discarded.
+    /// [`Self::push_before_edit`] so a coalesced (burst) edit never pays
+    /// for cloning the full value into a snapshot that would be
+    /// discarded.
     pub(crate) fn begin_edit(&mut self, kind: EditKind, now_ms: Option<u64>) -> bool {
         self.redo_stack.clear();
         if kind != EditKind::Other && self.group_open == Some(kind) {

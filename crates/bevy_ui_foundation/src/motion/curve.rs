@@ -1,3 +1,6 @@
+//! Easing curves for timed animations: the `EasingCurve` enum mirrors
+//! Flutter's `Curves` and evaluates them in closed form.
+
 use std::cmp::Ordering;
 
 use crate::numeric::{cubic_bezier_ease, fraction_or, positive_or, u32_to_f32};
@@ -10,17 +13,20 @@ use crate::numeric::{cubic_bezier_ease, fraction_or, positive_or, u32_to_f32};
 /// unlike the semi-implicit Euler spring.
 ///
 /// The enum stays `Copy` (downstream state structs such as
-/// `Md3ExpansionTileState` derive `Copy` over [`crate::motion::TimedCurve`]), so the composite
-/// Flutter curve types are flattened instead of boxed: [`Self::Interval`] and
-/// [`Self::Flipped`] carry the inner curve as cubic-bezier control points
-/// `[x1, y1, x2, y2]`, and [`Self::Split`] carries both segment curves the same
-/// way. Use [`Self::interval`], [`Self::split`], and [`Self::flipped`] to build
+/// `Md3ExpansionTileState` derive `Copy` over [`crate::motion::TimedCurve`]),
+/// so the composite Flutter curve types are flattened instead of boxed:
+/// [`Self::Interval`] and [`Self::Flipped`] carry the inner curve as
+/// cubic-bezier control points `[x1, y1, x2, y2]`, and [`Self::Split`] carries
+/// both segment curves the same way.
+///
+/// Use [`Self::interval`], [`Self::split`], and [`Self::flipped`] to build
 /// composites from any cubic-representable curve, or the `try_*` constructors
 /// ([`Self::try_interval`], [`Self::try_split`], [`Self::try_flipped`]) when a
-/// `None` is preferable to the legacy silent linear fallback. Bounce, elastic,
-/// and [`Self::SawTooth`] curves are modelled directly as stateless variants;
-/// only `CatmullRomCurve` remains unmodelled, because its control points would
-/// break the `Copy` invariant.
+/// `None` is preferable to the legacy silent linear fallback.
+///
+/// Bounce, elastic, and [`Self::SawTooth`] curves are modelled directly as
+/// stateless variants; only `CatmullRomCurve` remains unmodelled, because its
+/// control points would break the `Copy` invariant.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 #[non_exhaustive]
 pub enum EasingCurve {
@@ -141,10 +147,11 @@ pub enum EasingCurve {
     /// The threshold is clamped into `0.0..=1.0` (a non-finite threshold
     /// becomes `0.0`): a threshold above `1.0` therefore never yields `1.0`
     /// for `t < 1.0` (it behaves exactly like `Threshold(1.0)`), and a
-    /// threshold at or below `0.0` yields `1.0` for every `t` — including
-    /// `t = 0.0`, a deliberate hardening deviation from Flutter's endpoint
-    /// guard that existing `Threshold(0.0)` consumers (the md3 snackbar
-    /// reverse curve) rely on.
+    /// threshold at or below `0.0` yields `1.0` for every `t`.
+    ///
+    /// That includes `t = 0.0`, a deliberate hardening deviation from
+    /// Flutter's endpoint guard that existing `Threshold(0.0)` consumers
+    /// (the md3 snackbar reverse curve) rely on.
     Threshold(f32),
     /// Flutter's `ThreePointCubic`: two cubic segments sharing `midpoint`.
     ThreePointCubic {
@@ -356,8 +363,9 @@ impl EasingCurve {
     /// Returns Flutter's `FlippedCurve(self)`: `1 - self(1 - t)`.
     ///
     /// Exact for cubic-representable curves, [`Self::Interval`], and
-    /// three-point curves (the two segments swap with mirrored points). A
-    /// [`Self::Split`]/[`Self::Threshold`] has no flattened equivalent and
+    /// three-point curves (the two segments swap with mirrored points).
+    ///
+    /// A [`Self::Split`]/[`Self::Threshold`] has no flattened equivalent and
     /// falls back to flipping its cubic approximation (linear / the identity
     /// cubic); compose those manually via [`Self::Cubic`] instead.
     #[deprecated(note = "use try_flipped; Split/Threshold fall back to a cubic approximation")]
@@ -537,12 +545,16 @@ impl EasingCurve {
     /// Non-finite input maps to `0.0`; the endpoints are exact (`ease(0) == 0`,
     /// `ease(1) == 1`) for every curve except [`Self::Threshold`] with a
     /// threshold at or below `0.0`, which yields `1.0` at `t = 0.0` by design
-    /// (see the variant docs) — the bounce/elastic/sawtooth variants return
-    /// exact endpoints like Flutter's `Curve.transform` guard even where
-    /// their raw formulas would not. Overshooting/undershooting curves
-    /// (`EaseOutBack`, `EaseInBack`, …) leave `0.0..=1.0` mid-flight, matching
-    /// Flutter; consumers that need a clamped range clamp the result
-    /// themselves (as `UiOpacity` writes already do).
+    /// (see the variant docs).
+    ///
+    /// The bounce/elastic/sawtooth variants return exact endpoints like
+    /// Flutter's `Curve.transform` guard even where their raw formulas would
+    /// not.
+    ///
+    /// Overshooting/undershooting curves (`EaseOutBack`, `EaseInBack`, …)
+    /// leave `0.0..=1.0` mid-flight, matching Flutter; consumers that need a
+    /// clamped range clamp the result themselves (as `UiOpacity` writes
+    /// already do).
     #[must_use]
     pub fn ease(self, t: f32) -> f32 {
         if !t.is_finite() {

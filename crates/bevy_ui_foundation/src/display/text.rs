@@ -58,13 +58,13 @@ pub struct UiPinnedTextFont;
 /// How the width of a text block is measured (Flutter's
 /// `TextWidthBasis`, `painting/text_painter.dart:153-163`).
 ///
-/// Carried as a resolved component on `UiText` roots (see
-/// [`UiText::text_width_basis`]): Bevy 0.20/Parley has no intrinsic
-/// width-basis knob, so — like the pre-existing measurement in
-/// `display::text_layout_metrics` — the resolved basis is recorded
-/// honestly without claiming intrinsic-sizing effect; applying the
-/// longest-line advance as the node width remains the documented
-/// follow-up (re-audit TXT-09).
+/// Carried as a resolved component on `UiText` roots (see [`UiText::text_width_basis`]). Bevy
+/// 0.20/Parley has no intrinsic width-basis knob, so the resolved basis is recorded honestly
+/// without claiming intrinsic-sizing effect, like the pre-existing measurement in
+/// `display::text_layout_metrics`.
+///
+/// Applying the longest-line advance as the node width remains the documented follow-up
+/// (re-audit TXT-09).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
 pub enum UiTextWidthBasis {
@@ -92,13 +92,15 @@ impl UiTextAlign {
         }
     }
 
-    /// Maps this alignment onto [`Justify`], resolving the logical
-    /// [`UiTextAlign::Start`]/[`UiTextAlign::End`] against `direction` the
-    /// way Flutter resolves `TextAlign.start`/`end` against the ambient
-    /// text direction (`widgets/text.dart` › `textDirection`): under
-    /// [`TextDirection::Rtl`] start is the physical right edge and end the
-    /// physical left. Physical alignments and `None` (no direction
-    /// supplied, the historical behaviour) pass through unchanged.
+    /// Maps this alignment onto [`Justify`], resolving logical start/end against `direction`.
+    ///
+    /// The logical [`UiTextAlign::Start`]/[`UiTextAlign::End`] resolve the way Flutter resolves
+    /// `TextAlign.start`/`end` against the ambient text direction (`widgets/text.dart` ›
+    /// `textDirection`).
+    ///
+    /// Under [`TextDirection::Rtl`] start is the physical right edge and end the physical left.
+    /// Physical alignments and `None` (no direction supplied, the historical behaviour) pass
+    /// through unchanged.
     #[must_use]
     pub const fn to_justify_with_direction(self, direction: Option<TextDirection>) -> Justify {
         match (self, direction) {
@@ -109,56 +111,58 @@ impl UiTextAlign {
     }
 }
 
-/// Returns `factor` when it is a usable text scale, else the neutral
-/// `1.0`. Delegates to the central foundation rule
-/// ([`sanitize_text_scale_factor`](super::sanitize_text_scale_factor)):
-/// finite and `>= 0.0` passes — including `0.0`, which Flutter allows
-/// (`TextScaler.linear(0)`, `text_scaler.dart:79`) and which scales
-/// the text to zero — while non-finite or negative factors collapse
-/// to `1.0`. There is no range clamp.
+/// Returns `factor` when it is a usable text scale, else the neutral `1.0`.
+///
+/// Delegates to the central foundation rule
+/// ([`sanitize_text_scale_factor`](super::sanitize_text_scale_factor)): finite and `>= 0.0`
+/// passes, including `0.0`, which Flutter allows (`TextScaler.linear(0)`, `text_scaler.dart:79`)
+/// and which scales the text to zero.
+///
+/// Non-finite or negative factors collapse to `1.0`. There is no range clamp.
 const fn sanitized_text_scale(factor: f32) -> f32 {
     super::sanitize_text_scale_factor(factor)
 }
 
 /// Text primitive mirroring Flutter's `Text` widget.
 ///
-/// Styles resolve in layers (see `display::default_text_style`): an
-/// explicit builder value wins, then the nearest
-/// [`UiDefaultTextStyle`](super::UiDefaultTextStyle) ancestor fills
-/// unset fields per property, with the media-query `boldText`/spacing
-/// overrides applied last — all live through
-/// [`sync_ui_text_style_system`](super::sync_ui_text_style_system), no
-/// respawn. Builder calls are tracked as explicit
-/// ([`UiTextBaseStyle`](super::UiTextBaseStyle)); direct field writes
-/// after [`UiText::new`] are likewise preserved as explicit whenever
-/// they differ from the `UiText` default (writing the default value
-/// itself directly is indistinguishable from leaving the field
-/// untouched — use the builder to pin it explicitly).
+/// Styles resolve in layers (see `display::default_text_style`): an explicit builder value wins,
+/// then the nearest [`UiDefaultTextStyle`](super::UiDefaultTextStyle) ancestor fills unset fields
+/// per property, with the media-query `boldText`/spacing overrides applied last.
 ///
-/// The layout fields (`align`, `soft_wrap`, `overflow`, `max_lines`,
-/// `text_width_basis`) inherit from the ancestor default exactly like
-/// Flutter's `Text` widget properties fall back to `DefaultTextStyle`
-/// (`widgets/text.dart:766-804`); [`Self::inherit`] gates only the
-/// *style* merge (`painting/text_style.dart:516-537`,
+/// The whole chain is live through
+/// [`sync_ui_text_style_system`](super::sync_ui_text_style_system), with no respawn.
+///
+/// Builder calls are tracked as explicit ([`UiTextBaseStyle`](super::UiTextBaseStyle)); direct
+/// field writes after [`UiText::new`] are likewise preserved as explicit whenever they differ
+/// from the `UiText` default.
+///
+/// Writing the default value itself directly is indistinguishable from leaving the field
+/// untouched, so use the builder to pin it explicitly.
+///
+/// Layout fields (`align`, `soft_wrap`, `overflow`, `max_lines`, `text_width_basis`) inherit from
+/// the ancestor default exactly like Flutter's `Text` widget properties fall back to
+/// `DefaultTextStyle` (`widgets/text.dart:766-804`).
+///
+/// [`Self::inherit`] gates only the *style* merge (`painting/text_style.dart:516-537`,
 /// `widgets/text.dart:727-730`), never those widget-level fallbacks.
 ///
-/// Documented gaps (Flutter `widgets/text.dart` fields Bevy 0.20/Parley
-/// cannot express and this kit deliberately does not fake): there is no
-/// `StrutStyle` type or per-line strut height (F07 verdict — the uniform
-/// block [`LineHeight`] is the available approximation), no hyphenation,
-/// intrinsic `textWidthBasis.longestLine` sizing, or
-/// `textHeightBehavior` (T28). The resolved width basis is carried on
-/// the root (see [`UiTextWidthBasis`]); an auto-sized text node sizes
-/// to its full lines, which is exactly Flutter's default
-/// `textWidthBasis.parent` (`widgets/text.dart:70,703-704`). No custom
-/// ellipsis string (the marker is always `…`). Word spacing,
-/// `decorationStyle`/`decorationThickness`, `textBaseline`, and
-/// `leadingDistribution` have no Bevy 0.20 components, so they are not
-/// fields either (the media-query `wordSpacingOverride` is stored on
-/// `MediaQueryData` only); font-family fallback lists ride on
-/// [`FontSource::Family`]/CSS lists through direct `TextFont` edits.
-/// `locale` is metadata only (see [`UiTextLocale`](super::UiTextLocale)):
-/// Bevy 0.20 exposes no Parley locale, so no shaping effect is claimed.
+/// Documented gaps (Flutter `widgets/text.dart` fields Bevy 0.20/Parley cannot express and this
+/// kit deliberately does not fake):
+///
+/// - No `StrutStyle` type or per-line strut height (F07 verdict: the uniform block [`LineHeight`]
+///   is the available approximation), no hyphenation, no intrinsic `textWidthBasis.longestLine`
+///   sizing and no `textHeightBehavior` (T28).
+/// - The resolved width basis is carried on the root (see [`UiTextWidthBasis`]); an auto-sized
+///   text node sizes to its full lines, which is exactly Flutter's default `textWidthBasis.parent`
+///   (`widgets/text.dart:70,703-704`).
+/// - No custom ellipsis string (the marker is always `…`).
+/// - Word spacing, `decorationStyle`/`decorationThickness`, `textBaseline` and
+///   `leadingDistribution` have no Bevy 0.20 components, so they are not fields either (the
+///   media-query `wordSpacingOverride` is stored on `MediaQueryData` only).
+/// - Font-family fallback lists ride on [`FontSource::Family`]/CSS lists through direct
+///   `TextFont` edits.
+/// - `locale` is metadata only (see [`UiTextLocale`](super::UiTextLocale)): Bevy 0.20 exposes no
+///   Parley locale, so no shaping effect is claimed.
 #[derive(Debug, Clone)]
 #[allow(
     clippy::struct_excessive_bools,
@@ -184,24 +188,22 @@ pub struct UiText {
     /// Maximum number of lines (`Text.maxLines`, default unlimited); enforced
     /// by [`apply_ui_text_limits_system`](super::text_limits::apply_ui_text_limits_system).
     pub max_lines: Option<usize>,
-    /// Width measuring basis (`Text.textWidthBasis`, default
-    /// [`UiTextWidthBasis::Parent`]); inherits from the ancestor
-    /// default when neither builder nor a non-default direct write
-    /// set it. Resolved onto the root as a [`UiTextWidthBasis`]
-    /// component by the style sync (see the enum docs for the
-    /// documented intrinsic-sizing gap).
+    /// Width measuring basis (`Text.textWidthBasis`, default [`UiTextWidthBasis::Parent`]).
+    ///
+    /// Inherits from the ancestor default when neither the builder nor a non-default direct
+    /// write set it. The style sync resolves it onto the root as a [`UiTextWidthBasis`]
+    /// component (see the enum docs for the documented intrinsic-sizing gap).
     pub text_width_basis: UiTextWidthBasis,
-    /// Whether this text's style merges with the nearest ancestor
-    /// default style (`TextStyle.inherit`,
-    /// `painting/text_style.dart:516-537`, default `true`). With
-    /// `false` the style sync skips the ancestor-style merge — unset
-    /// style fields fall back to the `UiText` defaults (white, 14 px,
-    /// normal weight) — while the media-query `boldText`/spacing
-    /// overrides still apply last (`widgets/text.dart:727-750`) and
-    /// the widget-level layout fallbacks (`align`, `soft_wrap`,
-    /// `overflow`, `max_lines`, `text_width_basis`) still resolve
-    /// from the ancestor default exactly as in Flutter
-    /// (`widgets/text.dart:766-804`).
+    /// Whether this text's style merges with the nearest ancestor default style
+    /// (`TextStyle.inherit`, `painting/text_style.dart:516-537`, default `true`).
+    ///
+    /// With `false` the style sync skips the ancestor-style merge: unset style fields fall back
+    /// to the `UiText` defaults (white, 14 px, normal weight).
+    ///
+    /// The media-query `boldText`/spacing overrides still apply last
+    /// (`widgets/text.dart:727-750`), and the widget-level layout fallbacks (`align`, `soft_wrap`,
+    /// `overflow`, `max_lines`, `text_width_basis`) still resolve from the ancestor default
+    /// exactly as in Flutter (`widgets/text.dart:766-804`).
     pub inherit: bool,
     /// Optional line height (`TextStyle.height`).
     pub line_height: Option<LineHeight>,
@@ -211,7 +213,7 @@ pub struct UiText {
     pub font_weight: Option<FontWeight>,
     /// Optional font slant (`TextStyle.fontStyle`).
     pub font_style: Option<FontStyle>,
-    /// Optional OpenType features (`TextStyle.fontFeatures`).
+    /// Optional `OpenType` features (`TextStyle.fontFeatures`).
     pub font_features: Option<FontFeatures>,
     /// Whether the text is underlined (`TextDecoration.underline`).
     pub underline: bool,
@@ -221,47 +223,49 @@ pub struct UiText {
     pub strikethrough: bool,
     /// Optional strikethrough color (`TextStyle.decorationColor`).
     pub strikethrough_color: Option<Color>,
-    /// Widget-local linear text scaler (`Text.textScaler` linear
-    /// factor, default `1.0`); non-finite or negative values sanitize
-    /// to `1.0` at spawn, `0.0` is legal and scales to zero. When the
-    /// sanitised factor is not `1.0`, spawn inserts it as a
-    /// [`TextScaler::Linear`] component on the text entity, where —
-    /// like Flutter's `Text.textScaler` (`widgets/text.dart:755-760`)
-    /// — it *replaces* any ancestor scaler for this text and its
-    /// spans; at exactly `1.0` nothing is inserted and the nearest
-    /// ancestor scaler (or the identity) applies. The factor itself
-    /// is read at spawn (a changed builder factor needs a respawn),
-    /// but the inserted component and any ancestor scaler are live:
-    /// editing them re-sizes the text through the scaler sync with
-    /// no respawn (see [`UiTextBaseFontSize`]). Only applies while
-    /// [`Self::text_scaler`] is `None`: when both are set (builder
-    /// chaining or direct field writes), the explicit scaler wins
-    /// at spawn.
+    /// Widget-local linear text scaler (`Text.textScaler` linear factor, default `1.0`);
+    /// non-finite or negative values sanitize to `1.0` at spawn, `0.0` is legal and scales to
+    /// zero.
+    ///
+    /// When the sanitised factor is not `1.0`, spawn inserts it as a [`TextScaler::Linear`]
+    /// component on the text entity, where it *replaces* any ancestor scaler for this text and its
+    /// spans, like Flutter's `Text.textScaler` (`widgets/text.dart:755-760`).
+    ///
+    /// At exactly `1.0` nothing is inserted and the nearest ancestor scaler (or the identity)
+    /// applies.
+    ///
+    /// The factor itself is read at spawn (a changed builder factor needs a respawn), but the
+    /// inserted component and any ancestor scaler are live: editing them re-sizes the text
+    /// through the scaler sync with no respawn (see [`UiTextBaseFontSize`]).
+    ///
+    /// Only applies while [`Self::text_scaler`] is `None`: when both are set (builder chaining or
+    /// direct field writes), the explicit scaler wins at spawn.
     pub text_scale: f32,
-    /// Widget-local text scaler (`Text.textScaler` full form,
-    /// `widgets/text.dart:755-760`); `None` (the default) leaves the
-    /// legacy linear [`Self::text_scale`] factor in charge. When
-    /// set, spawn sanitises and inserts the scaler as a
-    /// [`TextScaler`] component on the text entity — always, even
-    /// when it resolves to `1.0`, so `NoScaling` (and an explicit
-    /// `Linear(1.0)`) deliberately shadows every ancestor scaler
-    /// and the media-query global for this text and its spans,
-    /// exactly like Flutter's per-widget `textScaler` replacing
-    /// the ambient `MediaQuery` scaler. The spawn-time font size
-    /// is the base times `resolve_factor(1.0)`; the scaler sync
-    /// then resolves the component against the media-query global
-    /// live, with no respawn.
+    /// Widget-local text scaler (`Text.textScaler` full form, `widgets/text.dart:755-760`); `None`
+    /// (the default) leaves the legacy linear [`Self::text_scale`] factor in charge.
+    ///
+    /// When set, spawn sanitises and inserts the scaler as a [`TextScaler`] component on the text
+    /// entity, always, even when it resolves to `1.0`.
+    ///
+    /// `NoScaling` (and an explicit `Linear(1.0)`) therefore deliberately shadows every ancestor
+    /// scaler and the media-query global for this text and its spans, exactly like Flutter's
+    /// per-widget `textScaler` replacing the ambient `MediaQuery` scaler.
+    ///
+    /// The spawn-time font size is the base times `resolve_factor(1.0)`; the scaler sync then
+    /// resolves the component against the media-query global live, with no respawn.
     pub text_scaler: Option<TextScaler>,
-    /// Optional base text direction (`Text.textDirection`); resolves the
-    /// logical [`UiTextAlign::Start`]/[`UiTextAlign::End`] alignments at
-    /// spawn via [`UiTextAlign::to_justify_with_direction`]. When
-    /// `None`, spawn falls back to the ambient `Directionality` scope
-    /// ([`Directionality::current`], Flutter's `Directionality.of`
-    /// default, `widgets/basic.dart:202-204`; `widgets/text.dart:620-
-    /// 621`), and the style sync further honors a runtime
-    /// [`UiDirectionality`](super::UiDirectionality) ancestor (see the
-    /// precedence in `display::text_direction`). Only when no direction
-    /// exists anywhere does the historical physical mapping apply.
+    /// Optional base text direction (`Text.textDirection`).
+    ///
+    /// It resolves the logical [`UiTextAlign::Start`]/[`UiTextAlign::End`] alignments at spawn via
+    /// [`UiTextAlign::to_justify_with_direction`].
+    ///
+    /// When `None`, spawn falls back to the ambient `Directionality` scope
+    /// ([`Directionality::current`], Flutter's `Directionality.of` default,
+    /// `widgets/basic.dart:202-204`; `widgets/text.dart:620-621`), and the style sync further
+    /// honors a runtime [`UiDirectionality`](super::UiDirectionality) ancestor (see the precedence
+    /// in `display::text_direction`).
+    ///
+    /// Only when no direction exists anywhere does the historical physical mapping apply.
     pub direction: Option<TextDirection>,
     /// Optional text background color (`TextStyle.backgroundColor`,
     /// `painting/text_style.dart:485,558`), passed through to Bevy's
@@ -289,13 +293,14 @@ pub struct UiText {
     /// [`TextSpan`](bevy::text::TextSpan) children (`Text.rich`),
     /// empty by default.
     pub spans: Vec<UiTextSpan>,
-    /// Optional accessible name (`Text.semanticsLabel`); when set (and
-    /// non-empty) spawn attaches `SemanticsProperties` (role
-    /// [`Role::Label`]) and its synced [`AccessibilityNode`], so screen
-    /// readers announce it instead of the glyphs. There is deliberately
-    /// no `semanticsIdentifier`: the ECS entity is the node identity.
-    /// The limits-truncated original is *not* auto-labelled (the
-    /// properties sync owns the node label); hosts that want it read
+    /// Optional accessible name (`Text.semanticsLabel`).
+    ///
+    /// When set (and non-empty) spawn attaches `SemanticsProperties` (role [`Role::Label`]) and
+    /// its synced [`AccessibilityNode`], so screen readers announce it instead of the glyphs.
+    ///
+    /// There is deliberately no `semanticsIdentifier`: the ECS entity is the node identity. The
+    /// limits-truncated original is *not* auto-labelled (the properties sync owns the node label);
+    /// hosts that want it read
     /// [`UiTextTruncationState::original`](super::text_limits::UiTextTruncationState::original).
     pub semantics_label: Option<String>,
     /// Layout and visual style applied to the underlying [`bevy::ui::Node`].
@@ -402,7 +407,8 @@ impl UiText {
         self
     }
 
-    /// Disables soft wrapping, breaking only at explicit newlines (`TextOverflow.visible`-style rows).
+    /// Disables soft wrapping, breaking only at explicit newlines
+    /// (`TextOverflow.visible`-style rows).
     #[must_use]
     pub const fn no_wrap(mut self) -> Self {
         self.soft_wrap = false;
@@ -491,7 +497,7 @@ impl UiText {
         self
     }
 
-    /// Sets OpenType features (`TextStyle.fontFeatures`).
+    /// Sets `OpenType` features (`TextStyle.fontFeatures`).
     #[must_use]
     pub fn font_features(mut self, features: FontFeatures) -> Self {
         self.font_features = Some(features);
@@ -524,14 +530,14 @@ impl UiText {
         self
     }
 
-    /// Sets the widget-local text scaler (`Text.textScaler` full
-    /// form, `widgets/text.dart:755-760`): spawn inserts it as a
-    /// [`TextScaler`] component on the text entity, where it
-    /// *replaces* any ancestor scaler and the media-query global
-    /// for this text and its spans — including `NoScaling`, which
-    /// therefore ignores the global factor. When set, it takes
-    /// precedence over the legacy [`Self::text_scale`] factor
-    /// regardless of builder order. See [`Self::text_scaler`].
+    /// Sets the widget-local text scaler (`Text.textScaler` full form,
+    /// `widgets/text.dart:755-760`): spawn inserts it as a [`TextScaler`] component on the text
+    /// entity, where it *replaces* any ancestor scaler and the media-query global for this text and
+    /// its spans.
+    ///
+    /// That includes `NoScaling`, which therefore ignores the global factor. When set, it takes
+    /// precedence over the legacy [`Self::text_scale`] factor regardless of builder order. See
+    /// [`Self::text_scaler`].
     #[must_use]
     pub fn text_scaler(mut self, scaler: TextScaler) -> Self {
         self.text_scaler = Some(scaler.sanitized());
@@ -616,22 +622,20 @@ impl UiText {
 
 /// Spawns a single-section text entity from raw Bevy text components.
 ///
-/// This is the low-level sibling of [`UiText::spawn_into`]: where
-/// `UiText` carries the full Flutter-style builder surface (spans,
-/// scalers, limits, semantics), `spawn_text` is for design-system
-/// spawners that already resolved their typography and colour binding
-/// and only need the canonical entity shape — [`Text`] + `font` +
-/// [`TextColor`] + the caller's theme binding component +
-/// [`Pickable::IGNORE`] (plus `ChildOf(parent)` when `parent` is
-/// `Some`).
+/// This is the low-level sibling of [`UiText::spawn_into`]: where `UiText` carries the full
+/// Flutter-style builder surface (spans, scalers, limits, semantics), `spawn_text` is for
+/// design-system spawners that already resolved their typography and colour binding and only need
+/// the canonical entity shape.
 ///
-/// The binding component is carried opaquely: `B` is whatever
-/// theme-binding component the host design system uses (MD3's
-/// `ThemeTextColor(SemanticToken)`, Cupertino's
-/// `CupertinoTextColor(CupertinoDynamicColor)`, or any other
-/// `Component`), and `resolve_color` maps it to the initial
-/// [`TextColor`] painted at spawn. Runtime re-resolution stays with
-/// the design system's own sync system, exactly as today.
+/// That shape is [`Text`] + `font` + [`TextColor`] + the caller's theme binding component +
+/// [`Pickable::IGNORE`] (plus `ChildOf(parent)` when `parent` is `Some`).
+///
+/// The binding component is carried opaquely: `B` is whatever theme-binding component the host
+/// design system uses (MD3's `ThemeTextColor(SemanticToken)`, Cupertino's
+/// `CupertinoTextColor(CupertinoDynamicColor)`, or any other `Component`), and `resolve_color`
+/// maps it to the initial [`TextColor`] painted at spawn.
+///
+/// Runtime re-resolution stays with the design system's own sync system, exactly as today.
 ///
 /// # Examples (adoption sketches, not compiled)
 ///
@@ -868,16 +872,17 @@ impl IntoUiElement for UiText {
     }
 }
 
-/// Inserts the widget-local [`TextScaler`] for a spawned `UiText`
-/// (kept out of `spawn_into` so the spawn body stays within the
-/// line budget). The inserted scaler becomes the nearest at-or-above
-/// scaler for the root and its spans. An explicit `text_scaler`
-/// always inserts (even when it resolves to `1.0`: `NoScaling` must
-/// shadow the ambient scalers); the legacy linear factor inserts
-/// only when non-neutral, so at exactly `1.0` an ancestor scaler
-/// (or the media-query global) applies. Bit comparison: the
-/// sanitised factor passes through unchanged, so only an
-/// authored/sanitised exact `1.0` is neutral.
+/// Inserts the widget-local [`TextScaler`] for a spawned `UiText`.
+///
+/// Kept out of `spawn_into` so the spawn body stays within the line budget. The inserted scaler
+/// becomes the nearest at-or-above scaler for the root and its spans.
+///
+/// An explicit `text_scaler` always inserts (even when it resolves to `1.0`: `NoScaling` must
+/// shadow the ambient scalers). The legacy linear factor inserts only when non-neutral, so at
+/// exactly `1.0` an ancestor scaler (or the media-query global) applies.
+///
+/// Bit comparison: the sanitised factor passes through unchanged, so only an authored/sanitised
+/// exact `1.0` is neutral.
 fn insert_ui_text_local_scaler(
     commands: &mut Commands,
     entity: Entity,

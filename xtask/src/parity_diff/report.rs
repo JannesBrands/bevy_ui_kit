@@ -7,6 +7,7 @@ use super::{Mismatch, TreeDiff};
 use serde_json::{Value, json};
 use std::fmt::Write as _;
 
+/// Counts the mismatches in one category.
 fn count_category(mismatches: &[Mismatch], category: &str) -> usize {
     mismatches
         .iter()
@@ -34,6 +35,7 @@ pub(super) fn keyed_only_visible(mismatch: &Mismatch) -> bool {
     }
 }
 
+/// Whether a node payload carries a non-null `key`.
 fn payload_has_key(payload: &Value) -> bool {
     payload.get("key").is_some_and(|key| !key.is_null())
 }
@@ -51,6 +53,7 @@ struct CauseClusters {
 }
 
 impl CauseClusters {
+    /// Computes the cluster counters over one mismatch list.
     fn from_mismatches(mismatches: &[Mismatch]) -> Self {
         let mut clusters = Self::default();
         for mismatch in mismatches {
@@ -105,6 +108,8 @@ fn callback_index(field: Option<&str>) -> Option<usize> {
         .ok()
 }
 
+/// Formats one mismatch as a single line: location, category, field, and
+/// the left/right payloads.
 pub(super) fn format_mismatch(mismatch: &Mismatch) -> String {
     let mut line = mismatch.file.clone();
     if let Some(phase) = &mismatch.phase {
@@ -121,6 +126,8 @@ pub(super) fn format_mismatch(mismatch: &Mismatch) -> String {
     line
 }
 
+/// Builds the `--json` report: a summary object with all counters and one
+/// entry per mismatch.
 pub(super) fn build_json_report(diff: &TreeDiff, strict_kind: bool, keyed_only: bool) -> Value {
     let mismatches = &diff.mismatches;
     let clusters = CauseClusters::from_mismatches(mismatches);
@@ -167,6 +174,7 @@ pub(super) fn failing_count(mismatches: &[Mismatch], strict_kind: bool) -> usize
     }
 }
 
+/// Formats the one-line text summary printed on stdout.
 pub(super) fn summary_line(diff: &TreeDiff, strict_kind: bool, keyed_only: bool) -> String {
     let mismatches = &diff.mismatches;
     let mut line = format!(

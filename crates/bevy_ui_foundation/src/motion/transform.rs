@@ -1,3 +1,4 @@
+//! Animated transform widgets and their spring/timed state.
 use super::curve::EasingCurve;
 use super::driver::{MotionDriver, SpringDescription};
 use super::helpers::animated_driver_builder;
@@ -222,6 +223,7 @@ impl AnimatedTransformState {
     /// WP-23-2/ANIM-01: Flutter's implicit transform widgets share one
     /// controller per state (`implicit_animations.dart:365-410`); when any
     /// property changes target the whole group re-bases and restarts.
+    ///
     /// Setters call this first and then re-seed the addressed slots
     /// towards their new targets (value-idempotent double re-seed), but
     /// only when at least one addressed target actually changed.

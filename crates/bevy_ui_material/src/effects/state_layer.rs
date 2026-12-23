@@ -41,17 +41,20 @@ pub const PRESSED_STATE_FADE_SECS: f32 = 0.2;
 /// Hover opacity of a plain Flutter `InkWell` surface (list tile, expansion
 /// tile header, interactive card).
 ///
-/// `ListTile` passes no `hoverColor` and no
-/// `overlayColor` into its `InkWell` (`list_tile.dart`, `expansion_tile.dart`
-/// header), so the hover highlight falls back to `ThemeData.hoverColor`
-/// (`ink_well.dart` › hover case), which defaults to black/white at `0.04`
-/// (`theme_data.dart:468`). This crate resolves that fallback through the
-/// surface's `onSurface` state-layer role at `0.04`. M3 buttons and the FAB
-/// are different: their `ButtonStyle.overlayColor` / `hoverColor` defaults
-/// resolve the hovered state to the foreground role at `0.08`
-/// (`elevated_button.dart` › `_ElevatedButtonDefaultsM3.overlayColor`,
-/// `floating_action_button.dart` › `_FloatingActionButtonDefaultsM3.hoverColor`),
-/// so they keep the `0.08` token ([`HOVER_OPACITY`]).
+/// `ListTile` passes no `hoverColor` and no `overlayColor` into its `InkWell`
+/// (`list_tile.dart`, `expansion_tile.dart` header), so the hover highlight
+/// falls back to `ThemeData.hoverColor` (`ink_well.dart` › hover case), which
+/// defaults to black/white at `0.04` (`theme_data.dart:468`).
+///
+/// This crate resolves that fallback through the surface's `onSurface`
+/// state-layer role at `0.04`.
+///
+/// M3 buttons and the FAB are different: their `ButtonStyle.overlayColor` /
+/// `hoverColor` defaults resolve the hovered state to the foreground role at
+/// `0.08` (`elevated_button.dart` ›
+/// `_ElevatedButtonDefaultsM3.overlayColor`, `floating_action_button.dart` ›
+/// `_FloatingActionButtonDefaultsM3.hoverColor`), so they keep the `0.08` token
+/// ([`HOVER_OPACITY`]).
 pub const INK_WELL_HOVER_ALPHA: f32 = 0.04;
 
 /// Focus opacity of a plain Flutter `InkWell` surface (list tile, expansion
@@ -59,15 +62,19 @@ pub const INK_WELL_HOVER_ALPHA: f32 = 0.04;
 ///
 /// Without a `focusColor`, the focus highlight in `InkResponse` falls back
 /// to `ThemeData.focusColor` (`ink_well.dart` › focus case), which defaults
-/// to black/white at `0.12` (`theme_data.dart:467`). M3 buttons are
-/// different: their `overlayColor` resolves the focused state to the
-/// foreground role at `0.10` ([`FOCUS_OPACITY`]), so they keep that token.
-/// The pressed state deliberately has no `InkWell` counterpart here: Flutter's
-/// `highlightColor` fallback (`0x66BCBCBC`/`0x40CCCCCC` greys,
+/// to black/white at `0.12` (`theme_data.dart:467`).
+///
+/// M3 buttons are different: their `overlayColor` resolves the focused state
+/// to the foreground role at `0.10` ([`FOCUS_OPACITY`]), so they keep that
+/// token.
+///
+/// The pressed state deliberately has no `InkWell` counterpart here:
+/// Flutter's `highlightColor` fallback (`0x66BCBCBC`/`0x40CCCCCC` greys,
 /// `theme_data.dart:501`) is not an `on*` role with alpha, so the single-layer
-/// fade keeps the M3 pressed token like every other surface. Plain surfaces
-/// that need Flutter's stacked highlights (separate hover/focus/pressed
-/// controllers, pressed grey from the theme) attach
+/// fade keeps the M3 pressed token like every other surface.
+///
+/// Plain surfaces that need Flutter's stacked highlights (separate
+/// hover/focus/pressed controllers, pressed grey from the theme) attach
 /// [`Md3StackedHighlights`](crate::effects::Md3StackedHighlights) instead,
 /// which resolves the pressed grey through the theme ink colours.
 pub const INK_WELL_FOCUS_ALPHA: f32 = 0.12;
@@ -120,9 +127,11 @@ pub struct Md3StateLayerFade {
     /// [`Md3RippleSplashAlpha`](crate::effects::Md3RippleSplashAlpha)).
     ///
     /// Defaults to the M3 `0.10` token ([`PRESSED_OPACITY`]) and is also the
-    /// press-edge splash snapshot for single-layer surfaces; plain `InkWell`
-    /// surfaces carrying [`Md3StackedHighlights`](crate::effects::Md3StackedHighlights)
-    /// resolve the pressed highlight (and splash) from the theme's
+    /// press-edge splash snapshot for single-layer surfaces.
+    ///
+    /// Plain `InkWell` surfaces carrying
+    /// [`Md3StackedHighlights`](crate::effects::Md3StackedHighlights) resolve
+    /// the pressed highlight (and splash) from the theme's
     /// `highlightColor`/`splashColor` greys instead — see
     /// [`INK_WELL_FOCUS_ALPHA`].
     pub pressed_alpha: f32,
@@ -142,8 +151,10 @@ pub struct Md3StateLayerFade {
     /// Optional explicit tint overriding the theme's state-layer colour role.
     ///
     /// Flutter's `InkHighlight`/`InkResponse` accept an arbitrary highlight
-    /// colour; when set, the ripple material uses this colour instead of
-    /// resolving [`Md3RippleState::state_layer_token`](crate::effects::Md3RippleState::state_layer_token).
+    /// colour; when set, the ripple material uses this colour instead of the
+    /// [`Md3RippleState::state_layer_token`](crate::effects::Md3RippleState::state_layer_token)
+    /// role.
+    ///
     /// A per-state [`Self::hover_tint`] / [`Self::pressed_tint`] /
     /// [`Self::focus_tint`] wins over this single tint for its state (see
     /// [`Self::resolve_state_tint`]).
@@ -152,6 +163,7 @@ pub struct Md3StateLayerFade {
     /// `hovered` state, e.g. an outlined icon button's `onSurfaceVariant`
     /// hover wash over its `onSurface` pressed wash,
     /// `icon_button.dart` › `_OutlinedIconButtonDefaultsM3.overlayColor`).
+    ///
     /// `None` falls back to the surface's single state-layer token
     /// ([`Md3RippleState::state_layer_token`](crate::effects::Md3RippleState::state_layer_token)).
     pub hover_token: Option<SemanticToken>,
@@ -179,9 +191,12 @@ pub struct Md3StateLayerFade {
     /// the theme's ink colours (`Md3Theme::hover_color` /
     /// `focus_color`, `theme_data.dart:467-468`): a host override wins, and
     /// with `None` the snapshotted [`INK_WELL_HOVER_ALPHA`] /
-    /// [`INK_WELL_FOCUS_ALPHA`] defaults apply. M3 button/FAB surfaces keep
-    /// their `overlayColor` tokens (`0.08`/`0.10`) regardless of the theme
-    /// ink fields, mirroring Flutter's precedence (`ink_well.dart:1363-1367`).
+    /// [`INK_WELL_FOCUS_ALPHA`] defaults apply.
+    ///
+    /// M3 button/FAB surfaces keep their `overlayColor` tokens (`0.08`/`0.10`)
+    /// regardless of the theme ink fields, mirroring Flutter's precedence
+    /// (`ink_well.dart:1363-1367`).
+    ///
     /// The pressed target is unaffected here; plain surfaces that also carry
     /// [`Md3StackedHighlights`](crate::effects::Md3StackedHighlights) resolve
     /// the pressed highlight and splash greys from the theme instead (WP-6).
@@ -251,8 +266,10 @@ impl Md3StateLayerFade {
     /// Sets the opacity the fade settles on while pressed.
     ///
     /// Non-finite values fall back to the `0.10` M3 pressed token; finite
-    /// values clamp to `0.0..=1.0`. The settled pressed opacity is also the
-    /// splash snapshot the ripple runtime feeds to the shader
+    /// values clamp to `0.0..=1.0`.
+    ///
+    /// The settled pressed opacity is also the splash snapshot the ripple
+    /// runtime feeds to the shader
     /// ([`Md3RippleSplashAlpha`](crate::effects::Md3RippleSplashAlpha)), so
     /// a custom value weakens or strengthens the splash together with the
     /// state layer, mirroring Flutter, where both are driven by the one
@@ -349,17 +366,21 @@ impl Md3StateLayerFade {
     /// The active state follows the single-source precedence of
     /// [`StateLayerTokens::resolve`](crate::foundations::state_layer::StateLayerTokens::resolve)
     /// (disabled > dragged > pressed > hovered > focused; `dragged` reuses
-    /// the pressed entry). For the active kind the resolution is: its
-    /// explicit tint ([`Self::hover_tint`] / [`Self::pressed_tint`] /
-    /// [`Self::focus_tint`]) > the single [`Self::tint`] > its token
-    /// ([`Self::hover_token`] / [`Self::pressed_token`] /
-    /// [`Self::focus_token`]) > `fallback_token` (the ripple state's
-    /// single state-layer token). A disabled or resting state resolves to
-    /// `fallback_token`: Flutter creates disabled highlights at alpha `0`
-    /// (`ink_well.dart:1048`) and paints no layer at rest, so no tint
-    /// applies there. The returned [`Md3ResolvedStateTint::Token`] still
-    /// needs a colour scheme to become a colour; the ripple runtime
-    /// resolves it through its cached scheme.
+    /// the pressed entry).
+    ///
+    /// For the active kind the resolution is: its explicit tint
+    /// ([`Self::hover_tint`] / [`Self::pressed_tint`] / [`Self::focus_tint`]),
+    /// then the single [`Self::tint`], then its token ([`Self::hover_token`] /
+    /// [`Self::pressed_token`] / [`Self::focus_token`]), and last
+    /// `fallback_token` (the ripple state's single state-layer token).
+    ///
+    /// A disabled or resting state resolves to `fallback_token`: Flutter
+    /// creates disabled highlights at alpha `0` (`ink_well.dart:1048`) and
+    /// paints no layer at rest, so no tint applies there.
+    ///
+    /// The returned [`Md3ResolvedStateTint::Token`] still needs a colour
+    /// scheme to become a colour; the ripple runtime resolves it through its
+    /// cached scheme.
     #[must_use]
     pub const fn resolve_state_tint(
         &self,
@@ -421,13 +442,15 @@ impl Md3StateLayerFade {
     /// M3 button/FAB surfaces (not [`Self::plain_ink_well`]) always keep
     /// their snapshotted alphas — Flutter resolves their overlay through
     /// `ButtonStyle.overlayColor`, which outranks the theme ink colours
-    /// (`ink_well.dart:1363-1367`). Plain `InkWell` surfaces read the
-    /// theme's `hover_color` / `focus_color` overrides
-    /// (`theme_data.dart:467-468`) when they are `Some`; a `None` field (or
-    /// a missing theme) keeps the snapshotted Flutter-default alphas
-    /// ([`INK_WELL_HOVER_ALPHA`] / [`INK_WELL_FOCUS_ALPHA`]). A stored
-    /// override alpha is clamped to `0.0..=1.0`, with a non-finite alpha
-    /// falling back to the snapshotted value.
+    /// (`ink_well.dart:1363-1367`).
+    ///
+    /// Plain `InkWell` surfaces read the theme's `hover_color` / `focus_color`
+    /// overrides (`theme_data.dart:467-468`) when they are `Some`; a `None`
+    /// field (or a missing theme) keeps the snapshotted Flutter-default alphas
+    /// ([`INK_WELL_HOVER_ALPHA`] / [`INK_WELL_FOCUS_ALPHA`]).
+    ///
+    /// A stored override alpha is clamped to `0.0..=1.0`, with a non-finite
+    /// alpha falling back to the snapshotted value.
     #[must_use]
     pub fn effective_hover_focus_alphas(&self, theme: Option<&Md3Theme>) -> (f32, f32) {
         if !self.plain_ink_well {
@@ -455,14 +478,17 @@ impl Md3StateLayerFade {
     /// When the new target heads back to the origin of the fade currently in
     /// flight (a hover flicker leaving mid-fade, a re-entry halfway out),
     /// the duration scales by the remaining fraction
-    /// `|target - current| / |previous_target - previous_from|` — Flutter's
-    /// `AnimationController` scales `reverse()`/`forward()` the same way
-    /// (`animation_controller.dart:660-666`), so interrupting a `50 ms`
+    /// `|target - current| / |previous_target - previous_from|`.
+    ///
+    /// Flutter's `AnimationController` scales `reverse()`/`forward()` the same
+    /// way (`animation_controller.dart:660-666`), so interrupting a `50 ms`
     /// hover fade-in at its midpoint settles back in `25 ms` instead of
-    /// restarting the full duration. Transitions to a *new* state keep the
-    /// full duration: a settled pressed layer releasing onto hover is a
-    /// fresh blend (the deactivating pressed highlight in Flutter runs its
-    /// own controller), not a reversal of the pressed fade-in.
+    /// restarting the full duration.
+    ///
+    /// Transitions to a *new* state keep the full duration: a settled pressed
+    /// layer releasing onto hover is a fresh blend (the deactivating pressed
+    /// highlight in Flutter runs its own controller), not a reversal of the
+    /// pressed fade-in.
     pub const fn retarget(
         &mut self,
         current: f32,
@@ -519,11 +545,13 @@ impl Md3StateLayerFade {
 /// Shared by [`Md3StateLayerFade::retarget`] and
 /// [`Md3HighlightChannel`](crate::effects::Md3HighlightChannel): reversing a
 /// fade scales its duration by
-/// `|target - current| / |previous_target - previous_from|` — Flutter's
-/// `AnimationController` scales `reverse()`/`forward()` the same way
-/// (`animation_controller.dart:660-666`) — while a transition to a new state
-/// keeps the full duration. A non-finite or negative duration collapses to
-/// an instant jump.
+/// `|target - current| / |previous_target - previous_from|`.
+///
+/// Flutter's `AnimationController` scales `reverse()`/`forward()` the same way
+/// (`animation_controller.dart:660-666`) while a transition to a new state
+/// keeps the full duration.
+///
+/// A non-finite or negative duration collapses to an instant jump.
 pub(crate) const fn retargeted_duration(
     previous_from: f32,
     previous_target: f32,
@@ -553,19 +581,23 @@ pub(crate) const fn retargeted_duration(
 /// [`Self::with_hover_level`] (a FAB's `hoverElevation`). Material only
 /// elevates surfaces that already have a shadow, so level 0 is never raised
 /// by the implicit one-level raise (an explicit hover level still applies).
+///
 /// Optional per-state levels follow Flutter's elevation resolvers:
 /// Elevated/Filled buttons resolve disabled → `0 dp` and focused → their
 /// resting level (`elevated_button.dart:571-585`, `filled_button.dart` ›
 /// `_FilledButtonDefaultsM3.elevation`), while a FAB's `focusElevation`
 /// defaults to `6 dp` and its `disabledElevation` falls back to the resting
 /// elevation (`floating_action_button.dart:518-522`, `_FABDefaultsM3`).
+///
 /// Spawn sites that follow those defaults opt in via
 /// [`Self::with_disabled_level`] / [`Self::with_focused_level`] /
 /// [`Self::with_hover_level`]; hosts that set none keep the historical
-/// resting fallback for every state. All per-state levels resolve through
-/// the single precedence in [`Self::target_for`] (disabled > pressed >
-/// hovered > focused > resting), so an explicit hover level never shadows
-/// a pressed level the way the legacy exclusive hover channel did.
+/// resting fallback for every state.
+///
+/// All per-state levels resolve through the single precedence in
+/// [`Self::target_for`] (disabled > pressed > hovered > focused > resting),
+/// so an explicit hover level never shadows a pressed level the way the
+/// legacy exclusive hover channel did.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Md3BaseElevation {
     /// The resting elevation level of the surface.
@@ -718,10 +750,12 @@ impl Md3BaseElevation {
     /// mirroring Flutter's elevation resolvers (`elevated_button.dart:571-585`:
     /// disabled `0`, pressed `1`, hovered `3`, focused/resting `1`; the FAB
     /// defaults in `_FABDefaultsM3` resolve the same order with
-    /// `focusElevation`). Hovered uses the explicit [`Self::hover`] level
-    /// when set, otherwise it raises the resting level by one unless the
-    /// surface is flat. The `dragged` flag carries no elevation in
-    /// Flutter's button/FAB resolvers and is ignored.
+    /// `focusElevation`).
+    ///
+    /// Hovered uses the explicit [`Self::hover`] level when set, otherwise it
+    /// raises the resting level by one unless the surface is flat. The
+    /// `dragged` flag carries no elevation in Flutter's button/FAB resolvers
+    /// and is ignored.
     #[must_use]
     pub const fn target_for_state(self, state: &Md3InteractionState) -> ThemeElevation {
         self.target_for(state)
@@ -783,13 +817,17 @@ pub const ACTION_PALETTE_EASING: [f32; 4] = crate::foundations::motion::FAST_OUT
 ///
 /// Flutter's `Material` widget tweens every rebuild of colour/elevation over
 /// `200 ms` with `Curves.fastOutSlowIn` instead of swapping the palette in one
-/// frame. Toggle observers attach this component when the selected palette
-/// changes; `update_md3_ripple_materials_system` advances it and paints the
-/// lerped colours (and the interpolated elevation shadow) after the theme
-/// sync has already written the target token colours, so the visible frame is
-/// always the in-flight blend. The `Theme*Color` token mirrors are updated to
-/// the target immediately, keeping theme switches and token assertions exact.
-/// Reduced Motion is expressed as a zero duration and snaps to the target.
+/// frame.
+///
+/// Toggle observers attach this component when the selected palette changes;
+/// `update_md3_ripple_materials_system` advances it and paints the lerped
+/// colours (and the interpolated elevation shadow) after the theme sync has
+/// already written the target token colours, so the visible frame is always
+/// the in-flight blend.
+///
+/// The `Theme*Color` token mirrors are updated to the target immediately,
+/// keeping theme switches and token assertions exact. Reduced Motion is
+/// expressed as a zero duration and snaps to the target.
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct Md3ActionPaletteTransition {
     /// Container colour at the start of the transition.

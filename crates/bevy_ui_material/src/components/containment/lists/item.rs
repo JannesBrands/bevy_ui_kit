@@ -234,7 +234,9 @@ impl<A: Bundle<Effect: NoBundleEffect>> Md3ListItem<A> {
     /// The entity is reparented under the slot container at spawn (its
     /// previous parent, if any, loses it), mirroring Flutter's arbitrary
     /// `leading` widget. It wins over [`Self::leading_icon`] and
-    /// [`Self::leading`]. Hosts spawn the subtree first (for example with
+    /// [`Self::leading`].
+    ///
+    /// Hosts spawn the subtree first (for example with
     /// `commands.spawn(...)`) and hand its [`Entity`] here; observers or
     /// callbacks the host needs on the subtree are attached host-side,
     /// before or after the reparent.
@@ -342,8 +344,10 @@ impl<A: Bundle<Effect: NoBundleEffect>> Md3ListItem<A> {
     ///
     /// Interactive items install the list activation observer here (the same
     /// one generated items use): activating the item moves the selection of
-    /// the owning [`Md3ListState`](super::spec::Md3ListState) when the direct parent is a list. A
-    /// standalone item whose parent owns no `Md3ListState` keeps the stock
+    /// the owning [`Md3ListState`](super::spec::Md3ListState) when the direct
+    /// parent is a list.
+    ///
+    /// A standalone item whose parent owns no `Md3ListState` keeps the stock
     /// `Activate` event for host observers and selection is a no-op —
     /// selection state is only ever owned by a list parent.
     #[must_use]
@@ -679,10 +683,11 @@ fn resolve_slot(
 ///
 /// Mirrors Flutter's `_yOffsetFor` (`list_tile.dart:139-165`) in the flex
 /// terms available here: `top`/`bottom` anchor at the 8 dp minimum
-/// vertical padding, `titleHeight` anchors tall tiles 16 dp from the top
-/// and centres the rest, and `threeLine` delegates to `top` on three-line
-/// tiles and `center` otherwise (the Material 3 default,
-/// `list_tile.dart:975-980`).
+/// vertical padding, and `titleHeight` anchors tall tiles 16 dp from the
+/// top and centres the rest.
+///
+/// `threeLine` delegates to `top` on three-line tiles and `center`
+/// otherwise (the Material 3 default, `list_tile.dart:975-980`).
 fn slot_align_self(
     alignment: Md3ListTitleAlignment,
     lines: Md3ListItemLines,
@@ -730,10 +735,11 @@ fn slot_align_self(
 /// With supporting text the column hangs from Flutter's ideal title top
 /// (`list_tile.dart:1638,1656`): `align_self` stops inheriting the row's
 /// `Center`, the top margin carries the offset, and `row_gap` realizes the
-/// ideal subtitle top. Compact mode also reserves the bottom minimum
-/// padding so the tile can grow to the compact height (`:1653-1655`).
-/// Without offsets the column centres in the row with the historical
-/// 2 dp gap.
+/// ideal subtitle top.
+///
+/// Compact mode also reserves the bottom minimum padding so the tile can
+/// grow to the compact height (`:1653-1655`). Without offsets the column
+/// centres in the row with the historical 2 dp gap.
 fn content_placement(text_offsets: Option<Md3ListItemTextOffsets>) -> (AlignSelf, UiRect, Val) {
     text_offsets.map_or((AlignSelf::Auto, UiRect::ZERO, Val::Px(2.0)), |offsets| {
         (

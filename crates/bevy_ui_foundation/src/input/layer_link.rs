@@ -6,13 +6,15 @@
 //! `CompositedTransformTarget` (leader) and its followers. ECS has no shared
 //! mutable object, so the identity is a plain `u64` link id: [`LeaderLink`]
 //! registers the leader entity under an id and [`FollowerLink`] follows the
-//! leader registered under the same id. [`sync_layer_links_system`] rebuilds
-//! the id -> leader-rect map every frame from the leaders' resolved
-//! `ComputedNode` / `UiGlobalTransform` (the ECS equivalent of Flutter's
-//! per-frame leader registration plus `leaderSize`, `layer.dart:2463`) and
-//! writes follower positions as absolute `Node` offsets relative to the
-//! follower's parent — the same previous-frame layout contract as the portal
-//! positioning fallback. Bevy's own `Popover` delegation is untouched.
+//! leader registered under the same id.
+//!
+//! [`sync_layer_links_system`] rebuilds the id -> leader-rect map every frame
+//! from the leaders' resolved `ComputedNode` / `UiGlobalTransform` (the ECS
+//! equivalent of Flutter's per-frame leader registration plus `leaderSize`,
+//! `layer.dart:2463`). It writes follower positions as absolute `Node` offsets
+//! relative to the follower's parent — the same previous-frame layout contract
+//! as the portal positioning fallback. Bevy's own `Popover` delegation is
+//! untouched.
 //!
 //! Anchors are *fractions* of the leader/follower size (`0.0` = leading
 //! edge, `0.5` = centre, `1.0` = trailing edge), which is Flutter's
@@ -56,11 +58,12 @@ impl LeaderLink {
 ///
 /// [`sync_layer_links_system`] positions the follower so its
 /// [`Self::follower_anchor`] fraction lines up with the leader's
-/// [`Self::target_anchor`] fraction, plus [`Self::offset`]. When no leader
-/// is registered under [`Self::link`] and [`Self::show_when_unlinked`] is
-/// `false`, the follower is hidden (`Display::None`); when it is `true`
-/// (Flutter's default, `basic.dart:2032`), the follower sits at
-/// [`Self::unlinked_offset`] inside its parent.
+/// [`Self::target_anchor`] fraction, plus [`Self::offset`].
+///
+/// When no leader is registered under [`Self::link`], the follower is hidden
+/// (`Display::None`) unless [`Self::show_when_unlinked`] is `true`. Then
+/// (Flutter's default, `basic.dart:2032`) it sits at [`Self::unlinked_offset`]
+/// inside its parent.
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct FollowerLink {
     /// Shared link identity matching the leader's [`LeaderLink::link`].
@@ -192,11 +195,12 @@ pub fn layer_link_position(
 /// the follower would overhang `viewport` (shrunk by `margin`).
 ///
 /// Per axis, when the plain position overhangs the inner viewport and the
-/// mirrored fraction pair (`1 - fraction` on that axis for both anchors)
-/// fits, the mirrored position wins (`targetAnchor=bottomLeft` with
-/// `followerAnchor=topLeft` below a leader near the bottom edge flips to
-/// the leader's top edge — the fractional form of
-/// `positionDependentBox`'s side flip, `painting/geometry.dart:42-72`).
+/// mirrored fraction pair (`1 - fraction` on that axis for both anchors) fits,
+/// the mirrored position wins. For example, `targetAnchor=bottomLeft` with
+/// `followerAnchor=topLeft` below a leader near the bottom edge flips to the
+/// leader's top edge — the fractional form of `positionDependentBox`'s side
+/// flip (`painting/geometry.dart:42-72`).
+///
 /// Both axes are evaluated independently, then the result is shifted back
 /// inside the inner viewport.
 #[must_use]
@@ -254,12 +258,15 @@ pub fn layer_link_position_flipped(
 ///
 /// Leader rects are re-registered each frame from `ComputedNode` +
 /// `UiGlobalTransform`, so a follower tracks leader layout, transform
-/// animation, and resizes on the next frame (the same one-frame contract as
+/// animation, and resizes on the next frame. This is the same one-frame
+/// contract as
 /// [`position_overlay_portals_system`](super::position_overlay_portals_system)'s
-/// foundation path; Bevy's same-frame `Popover` compositing does not apply
-/// to this foundation follower). Follower writes are absolute `left`/`top`
-/// relative to the follower's parent (or global coordinates when the
-/// follower has no laid-out parent), and are skipped when already correct.
+/// foundation path; Bevy's same-frame `Popover` compositing does not apply to
+/// this foundation follower.
+///
+/// Follower writes are absolute `left`/`top` relative to the follower's parent
+/// (or global coordinates when the follower has no laid-out parent), and are
+/// skipped when already correct.
 #[allow(
     clippy::too_many_arguments,
     reason = "ECS system signature: separate queries per role keep the leader map and follower writes borrow-safe"

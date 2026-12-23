@@ -2,23 +2,30 @@
 //! fluent `with_*` builders that complete [`Md3Theme`]'s `copyWith` surface.
 //!
 //! Flutter interpolates a whole theme with `ThemeData.lerp`
-//! (`theme_data.dart:1938-1986`): colour fields blend channel-wise, the
-//! free `VisualDensity` pair blends linearly (`VisualDensity.lerp`,
-//! `theme_data.dart:1962`), and every discrete field (platform,
-//! tap-target size, splash factory, …) flips at the midpoint
-//! (`t < 0.5` keeps the source value). [`Md3Theme::lerp`] is the Bevy
-//! value equivalent on top of the existing
-//! [`Md3ColorScheme::lerp`](crate::foundations::color::Md3ColorScheme::lerp)
-//! (`color_scheme.dart:1281-1336`): the endpoints are returned verbatim,
-//! the generation inputs (seed, effective contrast, text scale) blend
-//! continuously, per-role colour overrides blend through their resolved
-//! scheme colours, and every discrete field flips at `t = 0.5`.
+//! (`theme_data.dart:1938-1986`):
 //!
-//! Density and ink colours are continuous (WP-3): `visual_density`
-//! blends as a free [`Md3VisualDensity`] pair and the theme ink colours
-//! blend through their resolved
-//! [`Md3InkColors`](super::theme_ink::Md3InkColors) values (materialised as
-//! `Some` in the interior, endpoints exact), exactly like `seed_color`.
+//! - Colour fields blend channel-wise.
+//! - The free `VisualDensity` pair blends linearly (`VisualDensity.lerp`,
+//!   `theme_data.dart:1962`).
+//! - Every discrete field (platform, tap-target size, splash factory, …)
+//!   flips at the midpoint (`t < 0.5` keeps the source value).
+//!
+//! [`Md3Theme::lerp`] is the Bevy value equivalent on top of the existing
+//! [`Md3ColorScheme::lerp`](crate::foundations::color::Md3ColorScheme::lerp)
+//! (`color_scheme.dart:1281-1336`):
+//!
+//! - The endpoints are returned verbatim.
+//! - The generation inputs (seed, effective contrast, text scale) blend
+//!   continuously.
+//! - Per-role colour overrides blend through their resolved scheme colours.
+//! - Every discrete field flips at `t = 0.5`.
+//!
+//! Density and ink colours are continuous (WP-3): `visual_density` blends as
+//! a free [`Md3VisualDensity`] pair, and the theme ink colours blend through
+//! their resolved [`Md3InkColors`](super::theme_ink::Md3InkColors) values
+//! (materialised as `Some` in the interior, endpoints exact), exactly like
+//! `seed_color`.
+//!
 //! The deprecated two-preset [`Md3ThemeDensity`] keeps its nearest-preset
 //! lerp for migration compatibility only.
 //!
@@ -108,10 +115,12 @@ impl Md3ThemeDensity {
 /// Flutter materialises resolved colours in `ColorScheme.lerp`
 /// (`color_scheme.dart:1327-1336`); the theme equivalent keeps the
 /// *override list* shape but stores, per overridden role, the mix of
-/// the two fully resolved scheme colours — so a role overridden on
-/// only one side blends from that side's generated colour toward the
-/// other side's override (and back), instead of snapping. Roles come
-/// out in [`SemanticToken::ALL`] order for a stable fingerprint.
+/// the two fully resolved scheme colours.
+///
+/// So a role overridden on only one side blends from that side's
+/// generated colour toward the other side's override (and back),
+/// instead of snapping. Roles come out in [`SemanticToken::ALL`] order
+/// for a stable fingerprint.
 fn lerp_color_overrides(from: &Md3Theme, to: &Md3Theme, t: f32) -> Vec<(SemanticToken, Color)> {
     let from_scheme = from.color_scheme();
     let to_scheme = to.color_scheme();
@@ -142,34 +151,40 @@ impl Md3Theme {
     /// endpoints are exact: `lerp(other, 0.0)` returns `self` and
     /// `lerp(other, 1.0)` returns `other`, stored optionals included.
     ///
-    /// Continuous fields blend linearly: the seed colour (sRGB, like
-    /// Flutter's `Color.lerp`), the *effective* contrast level (the
-    /// sanitised [`Self::contrast_value`] when set, otherwise the
-    /// preset value — stored back as a continuous `contrast_value`),
-    /// the effective text scale, the free visual-density pair
-    /// (`VisualDensity.lerp`, `theme_data.dart:1962`), the theme ink
-    /// colours through their resolved values (`Color.lerp` on
-    /// `hoverColor`/`focusColor`/`highlightColor`/`splashColor`/
-    /// `disabledColor`, `theme_data.dart:1967-1979` — stored back as
-    /// `Some` mixes in the interior), the surface tint through its
-    /// resolved values (`ColorScheme.lerp`'s `surfaceTint`,
-    /// `color_scheme.dart:1327-1336` — likewise materialised as
-    /// `Some` in the interior, WP-28-1/MAT-07), the per-role colour
-    /// overrides (through their resolved scheme colours, see the
-    /// module docs), and the typography aggregate slot-wise
-    /// (`Typography.lerp`, `theme_data.dart:1986`).
+    /// Continuous fields blend linearly:
+    ///
+    /// - The seed colour (sRGB, like Flutter's `Color.lerp`).
+    /// - The *effective* contrast level (the sanitised
+    ///   [`Self::contrast_value`] when set, otherwise the preset value),
+    ///   stored back as a continuous `contrast_value`.
+    /// - The effective text scale.
+    /// - The free visual-density pair (`VisualDensity.lerp`,
+    ///   `theme_data.dart:1962`).
+    /// - The theme ink colours through their resolved values (`Color.lerp`
+    ///   on `hoverColor`/`focusColor`/`highlightColor`/`splashColor`/
+    ///   `disabledColor`, `theme_data.dart:1967-1979`), stored back as
+    ///   `Some` mixes in the interior.
+    /// - The surface tint through its resolved values (`ColorScheme.lerp`'s
+    ///   `surfaceTint`, `color_scheme.dart:1327-1336`), likewise
+    ///   materialised as `Some` in the interior (WP-28-1/MAT-07).
+    /// - The per-role colour overrides (through their resolved scheme
+    ///   colours, see the module docs).
+    /// - The typography aggregate, slot-wise (`Typography.lerp`,
+    ///   `theme_data.dart:1986`).
     ///
     /// Discrete fields flip at the midpoint (`t < 0.5` keeps this
     /// theme's value), exactly like Flutter's `t < 0.5 ? a : b` fields:
-    /// appearance mode and its system hint, the preset contrast enum
-    /// (the continuous value above is what scheme generation reads),
-    /// scheme variant, reduced-motion flag, layout direction, locale,
-    /// the pointer-profile hint, `materialTapTargetSize`
-    /// (`theme_data.dart:1956`), and `splashFactory`
-    /// (`theme_data.dart:1960`, WP-28-1/MAT-09). Component-theme
-    /// fields blend
-    /// through their per-type counterparts (`theme_data.dart:1989-2070`;
-    /// WP-24-5, see [`lerp_component_theme`]).
+    ///
+    /// - Appearance mode and its system hint.
+    /// - The preset contrast enum (the continuous value above is what
+    ///   scheme generation reads).
+    /// - Scheme variant, reduced-motion flag, layout direction, locale,
+    ///   and the pointer-profile hint.
+    /// - `materialTapTargetSize` (`theme_data.dart:1956`).
+    /// - `splashFactory` (`theme_data.dart:1960`, WP-28-1/MAT-09).
+    ///
+    /// Component-theme fields blend through their per-type counterparts
+    /// (`theme_data.dart:1989-2070`; WP-24-5, see [`lerp_component_theme`]).
     ///
     /// This is a pure value operation: it touches no ECS state. For an
     /// animated runtime switch, drive a

@@ -106,24 +106,40 @@ impl PartialEq for Md3AutocompleteState {
 /// Navigation keys the autocomplete handles (WP-12/AC2 pure core).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AutocompleteNavKey {
+    /// Moves the highlight down one row, opening the pane at the first row
+    /// when it is closed.
     Down,
+    /// Moves the highlight up one row, opening the pane at the first row
+    /// when it is closed.
     Up,
+    /// Steps the highlight four rows down; when the pane is closed, opens it
+    /// at the first row.
     PageDown,
+    /// Steps the highlight four rows up; when the pane is closed, opens it
+    /// at the first row.
     PageUp,
+    /// Jumps the highlight to the last row while the pane is open; when it
+    /// is closed, opens the pane at the first row.
     CtrlDown,
+    /// Jumps the highlight to the first row, opening the pane there when it
+    /// is closed.
     CtrlUp,
-    /// Jump to the first row (WP-18/F-04): the upstream `ListBox`
-    /// Home key (`bevy_ui_widgets-0.20.1/src/list.rs:98-99,150-153`)
-    /// and Flutter's first-option intent
-    /// (`autocomplete.dart:562-564` in the Flutter checkout).
-    /// Only honoured while the pane is open, so a closed pane keeps
-    /// the text field's caret-home behaviour.
+    /// Jump to the first row (WP-18/F-04).
+    ///
+    /// Matches the upstream `ListBox` Home key
+    /// (`bevy_ui_widgets-0.20.1/src/list.rs:98-99,150-153`) and Flutter's
+    /// first-option intent (`autocomplete.dart:562-564` in the Flutter
+    /// checkout). Only honoured while the pane is open, so a closed pane
+    /// keeps the text field's caret-home behaviour.
     Home,
-    /// Jump to the last row (WP-18/F-04): see [`Self::Home`]
-    /// (upstream `list.rs:99,154-157`, Flutter
+    /// Jump to the last row (WP-18/F-04).
+    ///
+    /// See [`Self::Home`] (upstream `list.rs:99,154-157`, Flutter
     /// `autocomplete.dart:566-568`).
     End,
+    /// Select the highlighted option, or submit the query when none matches.
     Enter,
+    /// Close the pane, keeping the query text.
     Escape,
 }
 

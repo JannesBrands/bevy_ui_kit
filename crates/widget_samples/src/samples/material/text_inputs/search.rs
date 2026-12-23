@@ -17,6 +17,8 @@ use bevy_ui_material::{
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// Builds the sample suggestion list: component and token names, each tagged
+/// with its group.
 fn component_suggestions() -> Vec<Md3SearchItem> {
     vec![
         Md3SearchItem::new("Card").with_group("Components"),
@@ -61,6 +63,8 @@ fn leading_search_icon(parent: &mut ChildSpawnerCommands<'_>, theme: &Md3Theme) 
     icon.id()
 }
 
+/// Reports text edits, submissions, and view open/close events from a search
+/// bar in the status pill, prefixed with `label`.
 fn observe_search(
     cx: &mut SampleContext<'_, '_, '_>,
     search: Entity,

@@ -5,6 +5,7 @@
 //! `BottomAppBar` constructor parameters directly on the builder:
 //! `height`, `color`, `shape`, `clipBehavior`, `notchMargin`, `padding`,
 //! `elevation`, `surfaceTintColor`, `shadowColor`, and the FAB slot.
+//!
 //! The M3 defaults follow Flutter's `_BottomAppBarDefaultsM3`
 //! (`material/bottom_app_bar.dart:79-84, 318-333`): 80 dp height,
 //! `surfaceContainer` fill, rectangular shape, `Clip.none`, and a 4 dp
@@ -12,6 +13,7 @@
 //!
 //! Like the docked toolbar, the bar wraps its content in the bottom
 //! safe area (`BottomAppBar`'s `SafeArea`, `bottom_app_bar.dart:230`).
+//!
 //! The FAB notch cut-out itself remains a documented `bevy_ui`
 //! limitation: Bevy UI cannot cut a notched path from a rectangle, so
 //! the FAB is positioned in a trailing slot offset by `notchMargin`
@@ -90,9 +92,11 @@ impl From<Overflow> for Md3BottomAppBarClipBehavior {
 ///
 /// Flutter's `BottomAppBar` is the bar that hosts a docked FAB with a
 /// notch; this builder is the crate's dedicated composition over the
-/// docked [`Md3Toolbar`]. Direct setters (`height_dp`, `color`,
-/// `shape`, `shape_radius_dp`, `clip_behavior`, `notch_margin_dp`)
-/// override [`Md3BottomAppBarThemeData`]/`Md3Theme::bottom_app_bar_theme`
+/// docked [`Md3Toolbar`].
+///
+/// Direct setters (`height_dp`, `color`, `shape`, `shape_radius_dp`,
+/// `clip_behavior`, `notch_margin_dp`) override
+/// [`Md3BottomAppBarThemeData`]/`Md3Theme::bottom_app_bar_theme`
 /// through the same resolution path as the toolbar.
 pub struct Md3BottomAppBar<A: Bundle = ()> {
     items: Vec<Entity>,

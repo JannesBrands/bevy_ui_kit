@@ -4,11 +4,14 @@
 //! out (`rendering/flex.dart` › `idealMainSize`, bounded only when the
 //! maximum is finite; `rendering/stack.dart` › `_computeSize`;
 //! `rendering/shifted_box.dart` › `RenderFractionallySizedOverflowBox`).
+//!
 //! Bevy/Taffy exposes no such probe, so the runtime systems used to
 //! approximate an incoming maximum by the previous frame's parent
-//! `ComputedNode` content size. That is wrong through a shrink-wrapping
-//! ancestor: the parent's *size* is its content size, which is smaller
-//! than the *maximum* its own incoming constraints granted the child.
+//! `ComputedNode` content size.
+//!
+//! That is wrong through a shrink-wrapping ancestor: the parent's *size* is
+//! its content size, which is smaller than the *maximum* its own incoming
+//! constraints granted the child.
 //!
 //! [`incoming_interval`] reconstructs the interval deterministically from
 //! the ancestors' [`Node`] styles instead (root to leaf):
@@ -17,9 +20,9 @@
 //! - a pixel extent is tight — cut by the node's `min_*`/`max_*` bounds
 //!   and capped by the received maximum (`enforce` against the incoming
 //!   bound; the received minimum never raises an explicit extent,
-//!   because a definite ancestor box is loose for its children in
-//!   Taffy) — and a percentage extent scales the received interval and
-//!   is cut by the node's own bounds;
+//!   because a definite ancestor box is loose for its children in Taffy);
+//! - a percentage extent scales the received interval and is cut by the
+//!   node's own bounds;
 //! - a definite extent hands its (deflated) size interval to its
 //!   children, while an `auto` pass-through ancestor hands a loose
 //!   interval: the received maximum cut by its `max_*`, floored only by
@@ -29,42 +32,53 @@
 //! - the ancestor's own margins deflate the space its *border box*
 //!   receives before its extent/bounds are priced (WP-25-8/F-10, the
 //!   pure-fold counterpart of the measured overlay's deflation):
-//!   pixel margins keep their sign (negative margins grow the space,
-//!   like Flutter's `BoxConstraints.deflate`), percentage margins
-//!   resolve against the received maximum on the width axis — Bevy
-//!   resolves margin percentages against the parent width on both
-//!   axes, and a single-axis fold cannot price that base on the height
-//!   axis, so a percentage height margin (or any percentage margin
-//!   against an unknown maximum, or a viewport/font margin) makes the
-//!   interval unknown and the caller falls back to the measured
-//!   parent; `auto` margins price as `0.0`, matching the measured
-//!   helpers in `runtime_common`;
+//!   - pixel margins keep their sign (negative margins grow the space,
+//!     like Flutter's `BoxConstraints.deflate`);
+//!   - percentage margins resolve against the received maximum on the
+//!     width axis.
+//!
+//!     Bevy resolves margin percentages against the parent width on both
+//!     axes, and a single-axis fold cannot price that base on the height
+//!     axis.
+//!
+//!     So a percentage height margin (or any percentage margin against an
+//!     unknown maximum, or a viewport/font margin) makes the interval
+//!     unknown and the caller falls back to the measured parent;
+//!   - `auto` margins price as `0.0`, matching the measured helpers in
+//!     `runtime_common`;
 //! - an ancestor's `box_sizing` prices its authored extent and
 //!   `min_*`/`max_*` bounds in their own reference frame
-//!   (WP-25-8/F-10): a `ContentBox` extent/bound names the *content*
-//!   size, so it is converted to the border-box reference (`+`
-//!   padding/border) before the fold and the usual deflate hands the
-//!   content size to the children; a `BorderBox` extent/bound already
-//!   names the border box and folds unchanged. Percentage extents
-//!   scale the received (pre-margin) parent content interval in both
-//!   frames, exactly like Taffy resolves them;
+//!   (WP-25-8/F-10):
+//!   - a `ContentBox` extent/bound names the *content* size, so it is
+//!     converted to the border-box reference (`+` padding/border) before
+//!     the fold and the usual deflate hands the content size to the
+//!     children;
+//!   - a `BorderBox` extent/bound already names the border box and folds
+//!     unchanged.
+//!
+//!   Percentage extents scale the received (pre-margin) parent content
+//!   interval in both frames, exactly like Taffy resolves them;
 //! - a scrolling ancestor, a grid ancestor, or the main axis of a marked
-//!   flex container ([`FlexContainerNode`](super::runtime_flex::FlexContainerNode))
+//!   flex container
+//!   ([`FlexContainerNode`](super::runtime_flex::FlexContainerNode))
 //!   breaks the axis in the pure reconstruction: the child interval is
 //!   unbounded there because the flex / grid allocation (or the
 //!   scrollable content extent) cannot be derived from styles alone.
+//!
 //!   The measured allocation overlay in `runtime_common::parent_probe`
 //!   (WP-21-1/C-02) completes exactly those broken flex/grid axes from
-//!   this frame's `ComputedNode` sizes — a tight flex share or grid
-//!   track as a tight interval, a loose flex share as a maximum —
-//!   while a scrolling axis stays unbounded, exactly like Flutter's
-//!   infinite scroll constraints;
+//!   this frame's `ComputedNode` sizes: a tight flex share or grid track
+//!   as a tight interval, a loose flex share as a maximum.
+//!
+//!   A scrolling axis stays unbounded, exactly like Flutter's infinite
+//!   scroll constraints;
 //! - viewport and font units (WP-28-1/C-L13) resolve against the probe
 //!   context: `Vw`/`Vh`/`VMin`/`VMax` scale the logical viewport size and
 //!   `Em`/`Rem` multiply the ancestor's layout `EmSize`/`RemSize`
 //!   (snapshotted from its `ComputedNode`), for extents, bounds,
-//!   padding/border, and margins alike. A zero/absent viewport or font
-//!   base stays unresolved;
+//!   padding/border, and margins alike.
+//!
+//!   A zero/absent viewport or font base stays unresolved;
 //! - an aggregating `auto` axis (a block's height) and extents the pure
 //!   function cannot resolve (a percentage chain that never meets a
 //!   finite ancestor, or a viewport/font unit without a pricing base)
@@ -77,16 +91,19 @@
 //! An unknown or unbounded maximum is not an error: every consumer falls
 //! back to the pre-existing measured-parent path (parent `ComputedNode`
 //! content on a definite chain, see `runtime_common`), so reconstruction
-//! only changes behaviour where it knows better. The documented
-//! fallback cases — flex/grid allocation axes, viewport-relative extents
-//! without a pricing base, percentage chains that never meet a finite
-//! ancestor, and percentage padding/margins against an unknown maximum —
-//! are precisely the inputs that can lag a resize by one layout frame.
-//! Writes produced from reconstructed or fallback intervals still land
-//! in the next Taffy layout pass (`PostLayout`, WP-13); see the
-//! `layout` module's "One-pass runtime timing (LAYOUT-05)" section for
-//! the affected widget list and the explicit-extent guidance for
-//! first-frame-critical layouts.
+//! only changes behaviour where it knows better.
+//!
+//! The documented fallback cases — flex/grid allocation axes,
+//! viewport-relative extents without a pricing base, percentage chains
+//! that never meet a finite ancestor, and percentage padding/margins
+//! against an unknown maximum — are precisely the inputs that can lag a
+//! resize by one layout frame.
+//!
+//! Writes produced from reconstructed or fallback intervals still land in
+//! the next Taffy layout pass (`PostLayout`, WP-13); see the `layout`
+//! module's "One-pass runtime timing (LAYOUT-05)" section for the affected
+//! widget list and the explicit-extent guidance for first-frame-critical
+//! layouts.
 
 use super::runtime_common::RuntimeAxis;
 use super::runtime_flex::FlexChildKind;
@@ -96,9 +113,11 @@ use bevy::ui::{
 };
 
 /// One axis of a constraint interval: the bounds a parent imposes on a
-/// child along that axis. `None` means "not reconstructed" (the maximum
-/// is unbounded or the value is unknown); consumers must fall back to
-/// the measured-parent path instead of treating `None` as a size.
+/// child along that axis.
+///
+/// `None` means "not reconstructed" (the maximum is unbounded or the value
+/// is unknown); consumers must fall back to the measured-parent path
+/// instead of treating `None` as a size.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct AxisInterval {
     /// Lower bound in logical pixels (`None` = unknown).
@@ -185,11 +204,12 @@ pub(super) struct AncestorInfo {
     /// ([`PassThroughNode`](super::runtime_common::PassThroughNode)):
     /// the synthetic inner node of a `ConstrainedBox`/escape box (with
     /// its outer root), which carries the default `Row` flex direction
-    /// but no flex semantics of its own. The measured flex-allocation
-    /// overlay skips these when qualifying the real flex container
-    /// above a flex-child wrapper (WP-24-2/C-L01); the pure interval
-    /// reconstruction ignores the flag (an unmarked pass-through box
-    /// already propagates its interval).
+    /// but no flex semantics of its own.
+    ///
+    /// The measured flex-allocation overlay skips these when qualifying
+    /// the real flex container above a flex-child wrapper
+    /// (WP-24-2/C-L01); the pure interval reconstruction ignores the flag
+    /// (an unmarked pass-through box already propagates its interval).
     pub(super) is_pass_through: bool,
 }
 
@@ -302,11 +322,12 @@ impl AncestorInfo {
 
     /// Whether this ancestor's size along `axis` aggregates (sums) its
     /// children when its extent there is `auto`, so a computed extent
-    /// there is derived from the subtree being sized. This is the rule
-    /// the definite-chain walk in `runtime_common` has always used; the
-    /// interval reconstruction applies it to `auto` block heights (marked
-    /// flex containers break on their main axis separately, and unmarked
-    /// pass-through boxes propagate their received interval).
+    /// there is derived from the subtree being sized.
+    ///
+    /// This is the rule the definite-chain walk in `runtime_common` has
+    /// always used; the interval reconstruction applies it to `auto` block
+    /// heights (marked flex containers break on their main axis separately,
+    /// and unmarked pass-through boxes propagate their received interval).
     pub(super) fn aggregates_along(self, axis: RuntimeAxis) -> bool {
         if self.display != Display::Flex {
             return matches!(self.display, Display::Block) && axis == RuntimeAxis::Height;
@@ -380,13 +401,15 @@ const fn apply_bounds(
 }
 
 /// Resolves a viewport- or font-relative length to logical pixels
-/// (WP-28-1/C-L13). `Vw`/`Vh`/`VMin`/`VMax` scale the logical viewport
-/// (`Val::resolve`, `bevy_ui` `geometry.rs`: viewport width/height or
-/// their min/max, in percent); `Em`/`Rem` multiply the ancestor's
-/// logical em/rem size. Returns `None` when the corresponding base is
-/// unknown (a zero/non-finite viewport or font size), so callers keep
-/// the documented measured-parent fallback instead of pricing against
-/// an absent window.
+/// (WP-28-1/C-L13).
+///
+/// `Vw`/`Vh`/`VMin`/`VMax` scale the logical viewport (`Val::resolve`,
+/// `bevy_ui` `geometry.rs`: viewport width/height or their min/max, in
+/// percent); `Em`/`Rem` multiply the ancestor's logical em/rem size.
+///
+/// Returns `None` when the corresponding base is unknown (a zero/non-finite
+/// viewport or font size), so callers keep the documented measured-parent
+/// fallback instead of pricing against an absent window.
 fn resolve_viewport_or_font(
     value: Val,
     em_size: f32,
@@ -419,10 +442,12 @@ fn resolve_viewport_or_font(
 }
 
 /// Resolves one `min_*`/`max_*` style bound to logical pixels against the
-/// received interval. Pixel bounds resolve directly; percentage bounds
-/// resolve against the received maximum (the parent content upper bound)
-/// and stay unresolved while that maximum is unknown; viewport/font
-/// bounds resolve through the passed window/font context (WP-28-1/C-L13).
+/// received interval.
+///
+/// Pixel bounds resolve directly; percentage bounds resolve against the
+/// received maximum (the parent content upper bound) and stay unresolved
+/// while that maximum is unknown; viewport/font bounds resolve through the
+/// passed window/font context (WP-28-1/C-L13).
 fn resolve_bound(
     info: &AncestorInfo,
     value: Val,
@@ -477,17 +502,23 @@ fn padding_border_total(
 }
 
 /// Resolves one margin edge to logical pixels for the pure fold
-/// (WP-25-8/F-10). Pixel margins keep their sign — negative margins
-/// legitimately grow the space the border box may occupy, exactly as
-/// Flutter's `BoxConstraints.deflate` subtracts a (here negative)
-/// inset sum (`rendering/box.dart:200-212`). Percentage margins
-/// resolve against the received maximum, but only on the width axis:
-/// Bevy/Taffy resolves margin percentages against the parent *width*
-/// on both axes (see `margin_value_px` in `runtime_common`), and this
-/// single-axis fold has no width base while folding the height axis,
-/// so a percentage height margin stays unresolved (`None` → the whole
-/// interval is unknown and the caller falls back to the measured
-/// parent, like percentage padding against an unknown maximum).
+/// (WP-25-8/F-10).
+///
+/// Pixel margins keep their sign: negative margins legitimately grow the
+/// space the border box may occupy, exactly as Flutter's
+/// `BoxConstraints.deflate` subtracts a (here negative) inset sum
+/// (`rendering/box.dart:200-212`).
+///
+/// Percentage margins resolve against the received maximum, but only on
+/// the width axis. Bevy/Taffy resolves margin percentages against the
+/// parent *width* on both axes (see `margin_value_px` in
+/// `runtime_common`), and this single-axis fold has no width base while
+/// folding the height axis, so a percentage height margin stays
+/// unresolved.
+///
+/// `None` makes the whole interval unknown and the caller falls back to the
+/// measured parent, like percentage padding against an unknown maximum.
+///
 /// `Auto` margins price as `0.0`, matching the measured helpers;
 /// viewport/font margins resolve through the pricing context
 /// (WP-28-1/C-L13).
@@ -525,14 +556,16 @@ fn margin_total(
 }
 
 /// Resolves one margin/padding/border edge to logical pixels for the
-/// measured-allocation overlay: pixel edges resolve directly,
-/// percentage edges against `percent_base_width` (Bevy resolves
-/// margin percentages against the parent width on both axes), and
-/// everything else (auto padding/border is zero in Taffy, viewport/
-/// font units) contributes `0.0` — the overlay is a measured
-/// approximation, so an unpriceable edge deflates by nothing rather
-/// than discarding the allocation. Negative pixel margins are kept:
-/// they legitimately grow the space a child may occupy.
+/// measured-allocation overlay.
+///
+/// Pixel edges resolve directly, percentage edges against
+/// `percent_base_width` (Bevy resolves margin percentages against the
+/// parent width on both axes), and everything else (auto padding/border is
+/// zero in Taffy, viewport/font units) contributes `0.0`.
+///
+/// The overlay is a measured approximation, so an unpriceable edge deflates
+/// by nothing rather than discarding the allocation. Negative pixel margins
+/// are kept: they legitimately grow the space a child may occupy.
 fn measured_edge_px(value: Val, percent_base_width: f32) -> f32 {
     match value {
         Val::Px(px) if px.is_finite() => px,
@@ -544,10 +577,11 @@ fn measured_edge_px(value: Val, percent_base_width: f32) -> f32 {
 }
 
 /// Total space `info` consumes between an allocation measured at or
-/// above it and the allocation's target below it on `axis`: margins,
-/// padding, and border (the deflation the measured-allocation overlay
-/// in `runtime_common` applies for every intermediate ancestor,
-/// WP-21-1/C-02).
+/// above it and the allocation's target below it on `axis`.
+///
+/// That is margins, padding, and border: the deflation the
+/// measured-allocation overlay in `runtime_common` applies for every
+/// intermediate ancestor (WP-21-1/C-02).
 #[must_use]
 pub(super) fn measured_deflation_px(
     info: &AncestorInfo,
@@ -601,16 +635,18 @@ enum OwnInterval {
 /// Resolves the ancestor's own *border-box* size interval from its
 /// extent and bounds (WP-25-8/F-10).
 ///
-/// `parent_content` is the interval the parent handed this box before
-/// its margins were priced (percentage extents scale it, like Taffy);
+/// `parent_content` is the interval the parent handed this box before its
+/// margins were priced (percentage extents scale it, like Taffy);
 /// `border_space` is that interval deflated by the box's margins (the
 /// pixel extent is capped by it, and an `auto` extent propagates it).
+///
 /// `min_bound`/`max_bound` are already converted into the border-box
-/// reference frame, and `sizing_adjustment` is the padding/border
-/// total a `ContentBox` authored extent must gain to name the same
-/// border box (`0.0` for `BorderBox`); the caller deflates the result
-/// by padding/border again, so a `ContentBox` box hands its authored
-/// content size to its children.
+/// reference frame, and `sizing_adjustment` is the padding/border total a
+/// `ContentBox` authored extent must gain to name the same border box
+/// (`0.0` for `BorderBox`).
+///
+/// The caller deflates the result by padding/border again, so a
+/// `ContentBox` box hands its authored content size to its children.
 #[allow(
     clippy::too_many_arguments,
     reason = "the fold threads the received interval pair, converted bounds, and viewport context explicitly"

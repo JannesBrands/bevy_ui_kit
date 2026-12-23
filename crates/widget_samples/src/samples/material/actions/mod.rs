@@ -7,6 +7,7 @@ mod helpers;
 
 use crate::runtime::SampleContext;
 
+/// Spawns the Actions sample for `route`, returning `false` when the route is unknown.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "material-md3commonbutton" => common_buttons::spawn_common_button(cx),

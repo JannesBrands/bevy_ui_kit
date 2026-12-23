@@ -30,12 +30,14 @@ use super::progress_painters::ensure_progress_runtime;
 
 /// Spawns the tick nodes that paint a loading orb (the circular-arc recipe).
 ///
-/// Each tick starts at the outline radius its morph paints at spawn — the
-/// plain circle under Reduced Motion, the current eased morph otherwise —
-/// and visible exactly when the `298°` window of [`loading_arc_window`]
-/// covers it, so the first rendered frame is the frozen specimen (or the
-/// current morph frame) instead of a blank or wrongly-closed ring while the
-/// lazy painter has not run yet. The painter owns the ticks from then on.
+/// Each tick starts at the outline radius its morph paints at spawn: the plain
+/// circle under Reduced Motion, the current eased morph otherwise. A tick is
+/// visible exactly when the `298°` window of [`loading_arc_window`] covers it,
+/// so the first rendered frame is the frozen specimen (or the current morph
+/// frame) instead of a blank or wrongly-closed ring while the lazy painter has
+/// not run yet.
+///
+/// The painter owns the ticks from then on.
 fn spawn_loading_arc_ticks(
     commands: &mut Commands,
     orb: Entity,
@@ -73,13 +75,14 @@ fn spawn_loading_arc_ticks(
 /// for the circular progress ring.
 ///
 /// Registered in `PostUpdate` directly by `Md3CommunicationPlugin` (with
-/// [`ensure_progress_runtime`] as a fallback when the plugin is absent), so
-/// the orb paints correctly even without the communication plugin: the
-/// plugin's orb writer rotates the container, this painter owns tick
-/// positions, curve-tangent rotations, chord widths, and visibility.
-/// Under Reduced Motion every tick sits on
-/// the plain circle inside the `298°` bottom-gap window — the frozen
-/// Flutter specimen — regardless of the morph target the settled state holds.
+/// [`ensure_progress_runtime`] as a fallback when the plugin is absent), so the
+/// orb paints correctly even without the communication plugin: the plugin's orb
+/// writer rotates the container, this painter owns tick positions,
+/// curve-tangent rotations, chord widths, and visibility.
+///
+/// Under Reduced Motion every tick sits on the plain circle inside the `298°`
+/// bottom-gap window (the frozen Flutter specimen), regardless of the morph
+/// target the settled state holds.
 pub(crate) fn sync_loading_arc_ticks_system(
     theme: Option<Res<Md3Theme>>,
     mut ticks: Query<(
@@ -147,12 +150,13 @@ pub(crate) struct Md3LoadingOrbNode {
 
 /// One painted step of a loading orb arc.
 ///
-/// Mirrors [`Md3ProgressArcTick`]: `index` is the clockwise tick position
-/// from the top of the orb. The lazily registered
-/// `sync_loading_arc_ticks_system` rewrites each tick's position (morph
-/// outline radius) and visibility (the `298°` window) from the owning
-/// [`Md3LoadingIndicatorState`] every frame, so the orb container rotation
-/// stays the only transform the plugin orb writer applies.
+/// Mirrors `Md3ProgressArcTick`: `index` is the clockwise tick position from
+/// the top of the orb. The lazily registered `sync_loading_arc_ticks_system`
+/// rewrites each tick's position (morph outline radius) and visibility (the
+/// `298°` window) from the owning [`Md3LoadingIndicatorState`] every frame.
+///
+/// The orb container rotation stays the only transform the plugin orb writer
+/// applies.
 #[derive(Component, Debug, Default, Clone, Copy)]
 pub(crate) struct Md3LoadingArcTick {
     /// Zero-based clockwise position around the orb.
@@ -346,11 +350,12 @@ impl Md3LoadingIndicator {
     /// The `48 × 48 dp` container uses [`SemanticToken::PrimaryContainer`] for
     /// the contained variant and is transparent otherwise. A centred
     /// `28 × 28 dp` orb paints [`SemanticToken::OnPrimaryContainer`] when
-    /// contained and [`SemanticToken::Primary`] otherwise, as tick children
-    /// on the morphing outline (see `spawn_loading_arc_ticks`): the `298°`
-    /// arc keeps the Flutter specimen's `62°` bottom gap at spawn and under
-    /// Reduced Motion, and the lazily registered tick painter follows the
-    /// Expressive [`Md3ShapeMorphState`] from then on.
+    /// contained and [`SemanticToken::Primary`] otherwise, as tick children on
+    /// the morphing outline (see `spawn_loading_arc_ticks`).
+    ///
+    /// The `298°` arc keeps the Flutter specimen's `62°` bottom gap at spawn
+    /// and under Reduced Motion, and the lazily registered tick painter follows
+    /// the Expressive [`Md3ShapeMorphState`] from then on.
     #[must_use]
     pub fn spawn(self, commands: &mut Commands, parent: Entity, theme: &Md3Theme) -> Entity {
         let state = self.build();

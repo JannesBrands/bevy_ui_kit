@@ -27,12 +27,13 @@ use std::sync::Arc;
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct OverlayEntry {
     /// Whether this entry occludes the whole overlay (Flutter's `opaque`,
-    /// default `false`, `overlay.dart:120,145-155`): when the topmost
-    /// opaque entry is reached walking the host list top-down, every entry
-    /// below it leaves the stage — non-`maintain_state` entries are
-    /// skipped (hidden, unpickable, excluded from focus and semantics)
-    /// and `maintain_state` entries stay built with their tickers paused
-    /// (`overlay.dart:901-925,420-422`); see
+    /// default `false`, `overlay.dart:120,145-155`).
+    ///
+    /// When the topmost opaque entry is reached walking the host list
+    /// top-down, every entry below it leaves the stage: non-`maintain_state`
+    /// entries are skipped (hidden, unpickable, excluded from focus and
+    /// semantics) and `maintain_state` entries stay built with their tickers
+    /// paused (`overlay.dart:901-925,420-422`); see
     /// [`sync_overlay_host_entries_system`].
     pub opaque: bool,
     /// Whether the entry's built state survives hiding (Flutter's
@@ -94,18 +95,22 @@ impl OverlayEntry {
 /// [`sync_overlay_host_entries_system`] stamps this on entries below the
 /// topmost opaque entry and removes it — restoring every overwritten
 /// component — once the entry is back onstage or leaves the host list.
+///
 /// The `previous_*` fields are the values captured when the occlusion
-/// started — except `previous_display`, which is (re)captured at the
-/// moment the display override is first applied, so a `Node` inserted
-/// while covered restores its own display. Later external writes to
-/// `Display`/`Pickable`/`TickerModeNode` while occluded that differ
-/// from the override value are adopted as the new restore values (a
-/// portal opened under an opaque entry still restores to visible when
-/// the occlusion lifts); writes equal to the override value are
-/// indistinguishable from the override itself and keep the captured
-/// value. An [`AccessibilityNode`] the app inserts while covered is
-/// adopted the same way when it is visible; one inserted already
-/// hidden is indistinguishable from a node occlusion created.
+/// started — except `previous_display`, which is (re)captured at the moment
+/// the display override is first applied, so a `Node` inserted while covered
+/// restores its own display.
+///
+/// Later external writes to `Display`/`Pickable`/`TickerModeNode` while
+/// occluded that differ from the override value are adopted as the new
+/// restore values (a portal opened under an opaque entry still restores to
+/// visible when the occlusion lifts); writes equal to the override value are
+/// indistinguishable from the override itself and keep the captured value.
+///
+/// An [`AccessibilityNode`] the app inserts while covered is adopted the same
+/// way when it is visible; one inserted already hidden is indistinguishable
+/// from a node occlusion created.
+///
 /// Hosts should not insert or mutate this component by hand.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(
@@ -152,11 +157,12 @@ enum OverlayOcclusionKind {
     Maintained,
 }
 
-/// Restores every component [`OverlayOccludedNode`] overrode and drops
-/// the marker (the inverse of the apply pass in
-/// [`sync_overlay_host_entries_system`]). Entry commands use the
-/// silenced `try_*` variants throughout the sync: a host list may
-/// still hold the id of an entry despawned while covered, and
+/// Restores every component [`OverlayOccludedNode`] overrode and drops the
+/// marker (the inverse of the apply pass in
+/// [`sync_overlay_host_entries_system`]).
+///
+/// Entry commands use the silenced `try_*` variants throughout the sync: a
+/// host list may still hold the id of an entry despawned while covered, and
 /// applying to it must be a no-op rather than an error.
 #[allow(
     clippy::too_many_arguments,
@@ -301,25 +307,26 @@ pub(super) fn spawn_overlay_child(
 /// build skip, `overlay.dart:771-859,901-925`).
 ///
 /// Occlusion walks each host's entries top-down: entries at or above the
-/// first [`OverlayEntry::opaque`] one stay onstage; below it,
-/// `maintain_state == false` entries are skipped — `Display::None`,
-/// `Pickable::IGNORE`, [`FocusExcluded`], a paused
-/// [`TickerModeNode`], and a hidden accessibility node (Flutter does not
-/// build them at all) — while `maintain_state == true` entries stay built
-/// and laid out but paused, unpickable, and unfocusable, with their
-/// tickers disabled (`TickerMode(enabled: false)`,
-/// `overlay.dart:420-422,914-923`). Entries without an [`OverlayEntry`]
-/// component use Flutter's defaults (`opaque: false`,
-/// `maintain_state: false`). Every override is recorded in an
-/// [`OverlayOccludedNode`] marker at occlusion time and restored when the
-/// entry returns onstage or leaves the host list; external writes to
-/// `Display`/`Pickable`/`TickerModeNode` while occluded are adopted as
-/// the new restore values (see the marker docs). An `AccessibilityNode`
-/// occlusion created for an entry that had none is removed again on
-/// restore, and idle frames rewrite no occluded component.
+/// first [`OverlayEntry::opaque`] one stay onstage.
 ///
-/// Z-order: entries that are not (yet) children of the host are left out
-/// of the `Children` reorder — mounting an entity under the host is the
+/// Below it, `maintain_state == false` entries are skipped — `Display::None`,
+/// `Pickable::IGNORE`, [`FocusExcluded`], a paused [`TickerModeNode`], and a
+/// hidden accessibility node (Flutter does not build them at all).
+/// `maintain_state == true` entries stay built and laid out but paused,
+/// unpickable, and unfocusable, with their tickers disabled
+/// (`TickerMode(enabled: false)`, `overlay.dart:420-422,914-923`). Entries
+/// without an [`OverlayEntry`] component use Flutter's defaults
+/// (`opaque: false`, `maintain_state: false`).
+///
+/// Every override is recorded in an [`OverlayOccludedNode`] marker at
+/// occlusion time and restored when the entry returns onstage or leaves the
+/// host list; external writes to `Display`/`Pickable`/`TickerModeNode` while
+/// occluded are adopted as the new restore values (see the marker docs). An
+/// `AccessibilityNode` occlusion created for an entry that had none is
+/// removed again on restore, and idle frames rewrite no occluded component.
+///
+/// Z-order: entries that are not (yet) children of the host are left out of
+/// the `Children` reorder — mounting an entity under the host is the
 /// caller's spawn choice — and children that are not entries keep their
 /// relative order after the entries. Occlusion applies to every mounted
 /// entry regardless of its `ChildOf` parent.

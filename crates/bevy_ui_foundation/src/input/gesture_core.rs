@@ -181,11 +181,13 @@ pub(super) fn on_gesture_pointer_over(
 /// Leaving while pressed clears only the hover flag in *both* views:
 /// the press itself continues (Bevy still delivers drag/release to
 /// the press origin, and Flutter's tap recognizer stays armed within
-/// its slop), so `pressed` in `GestureState` and `InkWellInteraction`
-/// stay set together until release/cancel/slop-excess clears them.
-/// The previous split observers cleared `InkWellInteraction.pressed`
-/// here but not `GestureState.pressed`, desynchronizing the ink state
-/// layer from the long-press/tap state machine.
+/// its slop).
+///
+/// So `pressed` in `GestureState` and `InkWellInteraction` stay set
+/// together until release/cancel/slop-excess clears them. The previous
+/// split observers cleared `InkWellInteraction.pressed` here but not
+/// `GestureState.pressed`, desynchronizing the ink state layer from the
+/// long-press/tap state machine.
 pub(super) fn on_gesture_pointer_out(
     out: On<PointerOut>,
     mut states: Query<&mut GestureState>,
@@ -361,10 +363,11 @@ pub(super) fn on_gesture_activate(
 /// pending until the press wins the arena-lite (release/click/activation
 /// within slop, or the long-press start) or the 100 ms press deadline
 /// elapses in [`update_gesture_state_system`]. Pressed visuals still react
-/// immediately. A press from a second pointer while a primary press is
-/// active is ignored entirely (Flutter tracks one primary pointer).
-/// Secondary/tertiary presses additionally join their button-keyed
-/// tap arena members (WP-27-1/GEST-12).
+/// immediately.
+///
+/// A press from a second pointer while a primary press is active is ignored
+/// entirely (Flutter tracks one primary pointer). Secondary/tertiary presses
+/// additionally join their button-keyed tap arena members (WP-27-1/GEST-12).
 #[allow(
     clippy::too_many_lines,
     reason = "one cohesive press/arena state machine over the observer inputs (primary join plus the button-keyed secondary/tertiary joins)"
@@ -521,10 +524,11 @@ pub(super) fn on_gesture_pointer_press(
 /// Samples are routed by pointer id: the primary press tracks its own
 /// pointer (other pointers are ignored), the secondary/tertiary sub-states
 /// track theirs, and an accepted long press keeps emitting move updates
-/// (with a simple sampled velocity) even past the slop. Hover callbacks are
-/// suppressed while any button is held on this surface — Flutter only
-/// delivers hover events with no buttons pressed — while the position is
-/// still tracked for travel/velocity.
+/// (with a simple sampled velocity) even past the slop.
+///
+/// Hover callbacks are suppressed while any button is held on this surface
+/// — Flutter only delivers hover events with no buttons pressed — while the
+/// position is still tracked for travel/velocity.
 pub(super) fn on_gesture_pointer_move(
     move_event: On<PointerMove>,
     time: Option<Res<Time>>,
@@ -765,8 +769,9 @@ pub(super) fn on_gesture_pointer_drag(
 ///
 /// The long-press deadline is evaluated one last time before the press state
 /// clears, so a release landing after the deadline (with no intervening
-/// update-system poll) still fires the long press instead of losing it. A
-/// press cancelled by the touch slop, or taken over by a fired long press
+/// update-system poll) still fires the long press instead of losing it.
+///
+/// A press cancelled by the touch slop, or taken over by a fired long press
 /// with a registered callback, emits no tap-up; the latter emits the
 /// long-press-up instead. Releases from a non-primary pointer are ignored.
 #[allow(
@@ -924,10 +929,11 @@ pub(super) fn on_gesture_pointer_release(
 /// for the held single tap; the activation that follows for the same tap is
 /// swallowed via `suppress_next_activate`. A press judged at press time as
 /// not qualifying as the held tap's second tap (`double_tap_disqualified`)
-/// never confirms here. Secondary/tertiary clicks flush their deferred down
-/// first and stay suppressed when their button travelled past the slop;
-/// they sweep-confirm their button-keyed arena members first
-/// (WP-27-1/GEST-12).
+/// never confirms here.
+///
+/// Secondary/tertiary clicks flush their deferred down first and stay
+/// suppressed when their button travelled past the slop; they sweep-confirm
+/// their button-keyed arena members first (WP-27-1/GEST-12).
 #[allow(
     clippy::too_many_lines,
     reason = "one cohesive click/arena state machine over the observer inputs (double-tap plus the button-keyed secondary/tertiary sweeps)"

@@ -1,3 +1,6 @@
+//! Shared constants, events, and content types of the Cupertino navigation
+//! widgets: geometry, tab/back events, and the content slot.
+
 use super::{Color, Component, CupertinoDynamicColor, Entity, EntityEvent};
 
 // ── Geometry ────────────────────────────────────────────────────────────────

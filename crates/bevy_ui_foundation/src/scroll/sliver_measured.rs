@@ -5,8 +5,9 @@
 //!
 //! Flutter cannot know the extents of children outside the cache
 //! window, so it *dead-reckons* their positions from the laid-out
-//! children and an `estimateMaxScrollOffset` for the rest; when
-//! newly laid-out leading children show the dead reckoning was
+//! children and an `estimateMaxScrollOffset` for the rest.
+//!
+//! When newly laid-out leading children show the dead reckoning was
 //! wrong, it reports a `SliverGeometry.scrollOffsetCorrection`
 //! (`:148,158,191`) and the viewport re-lays out at the corrected
 //! offset.
@@ -14,15 +15,18 @@
 //! The foundation viewport positions items absolutely inside a
 //! spacer, so the same contract composes as a prefix cache: this
 //! pure sliver layers measured extents (harvested from laid-out
-//! children by the sync pass) over a per-item estimated fallback,
-//! and [`SliverMeasuredList::dead_reckoning_correction`] computes
-//! the one-shot offset correction that keeps the cache-window
-//! anchor item stationary when leading measurements move its
-//! prefix — the absolute-positioning equivalent of Flutter's
-//! leading-child correction. The sync pass applies that correction
-//! once per measurement change (see `super::sliver_sync`); the pure
-//! [`Sliver::layout`] itself never reports a correction, mirroring
-//! the other standard slivers here.
+//! children by the sync pass) over a per-item estimated fallback.
+//!
+//! [`SliverMeasuredList::dead_reckoning_correction`] computes the
+//! one-shot offset correction that keeps the cache-window anchor item
+//! stationary when leading measurements move its prefix — the
+//! absolute-positioning equivalent of Flutter's leading-child
+//! correction.
+//!
+//! The sync pass applies that correction once per measurement change
+//! (see `super::sliver_sync`); the pure [`Sliver::layout`] itself
+//! never reports a correction, mirroring the other standard slivers
+//! here.
 
 use super::physics::ScrollAxis;
 use super::sliver::Sliver;
@@ -128,8 +132,10 @@ impl SliverMeasuredList {
     /// The cache-window anchor: the first item whose trailing edge
     /// lies past `window_start_px` (the local
     /// `scrollOffset + cacheOrigin` of `RenderSliverList`,
-    /// `sliver_list.dart:51`). A window starting past the end
-    /// anchors on the last item; an empty list anchors on `None`.
+    /// `sliver_list.dart:51`).
+    ///
+    /// A window starting past the end anchors on the last item; an
+    /// empty list anchors on `None`.
     #[must_use]
     pub fn cache_anchor_index(&self, window_start_px: f32) -> Option<usize> {
         if self.item_count == 0 {
@@ -145,13 +151,15 @@ impl SliverMeasuredList {
 
     /// The one-shot dead-reckoning correction for an anchor whose
     /// prefix was previously dead-reckoned at
-    /// `previous_anchor_prefix_px`: how far the anchor's effective
-    /// prefix moved once leading items were measured. Adding it to
-    /// the scroll offset keeps the anchor item at the same viewport
-    /// position — the absolute-positioning form of Flutter's
-    /// leading-child `scrollOffsetCorrection`
-    /// (`sliver_list.dart:158`), applied by the sync pass when the
-    /// anchor is re-baselined after the correction.
+    /// `previous_anchor_prefix_px`.
+    ///
+    /// It is how far the anchor's effective prefix moved once leading
+    /// items were measured. Adding it to the scroll offset keeps the
+    /// anchor item at the same viewport position — the
+    /// absolute-positioning form of Flutter's leading-child
+    /// `scrollOffsetCorrection` (`sliver_list.dart:158`), applied by
+    /// the sync pass when the anchor is re-baselined after the
+    /// correction.
     #[must_use]
     pub fn dead_reckoning_correction(
         &self,
@@ -212,9 +220,10 @@ pub(super) fn contains_measured(section: &SliverSection) -> bool {
     measured_params(section).is_some()
 }
 
-/// Effective extent of `index` under a borrowed measured map:
-/// the pure struct's per-item rule without owning a clone of the
-/// cache (issue #60: the sync refresh runs per frame, so it must
+/// Effective extent of `index` under a borrowed measured map.
+///
+/// This is the pure struct's per-item rule without owning a clone of
+/// the cache (issue #60: the sync refresh runs per frame, so it must
 /// borrow the harvested map, never copy it).
 #[must_use]
 fn measured_extent_of(
@@ -252,12 +261,16 @@ fn measured_effective_extents(
 }
 
 /// Frame-local measured-list sliver carrying only the laid-out
-/// total extent: [`SliverMeasuredList`]'s `layout` is
-/// `standard_box_geometry` over that total, so the sync's
-/// per-frame tree needs no clone of the measured map.
+/// total extent.
+///
+/// [`SliverMeasuredList`]'s `layout` is `standard_box_geometry` over
+/// that total, so the sync's per-frame tree needs no clone of the
+/// measured map.
 #[derive(Debug, Clone, Copy)]
 struct MeasuredEffectiveSliver {
+    /// Total laid-out extent in logical pixels.
     total_extent_px: f32,
+    /// Number of items, reported as the semantic child count.
     item_count: usize,
 }
 
@@ -279,13 +292,13 @@ impl Sliver for MeasuredEffectiveSliver {
 }
 
 /// Builds the effective sliver tree for a section whose measured
-/// list (possibly wrapped in padding layers,
-/// WP-26-8/SCROLL-33) lays out against this frame's harvested
-/// extents: the measured leaf becomes a
-/// [`MeasuredEffectiveSliver`] over `total_extent_px` (the
-/// innermost list's measured-or-estimated total), and each
-/// padding layer re-wraps it in a pure [`SliverPadding`]. `None`
-/// when the subtree holds no measured list.
+/// list (possibly wrapped in padding layers, WP-26-8/SCROLL-33) lays
+/// out against this frame's harvested extents.
+///
+/// The measured leaf becomes a [`MeasuredEffectiveSliver`] over
+/// `total_extent_px` (the innermost list's measured-or-estimated
+/// total), and each padding layer re-wraps it in a pure
+/// [`SliverPadding`]. `None` when the subtree holds no measured list.
 #[must_use]
 pub(super) fn effective_measured_tree(
     section: &SliverSection,
@@ -331,13 +344,15 @@ fn harvested_main_extent(axis: ScrollAxis, computed: &ComputedNode) -> Option<f3
     (extent > 0.0).then_some(extent)
 }
 
-/// Harvests laid-out item sizes into the measured sections'
-/// prefix caches, builds this frame's effective measured slivers,
-/// and returns them with the dead-reckoning correction (the first
-/// measured section whose cache-window anchor moved; `0.0` when
-/// no anchor moved). Stashes each measured section's effective
-/// extents on its runtime for placement (`refresh_measure_anchors`
-/// re-baselines after reconcile).
+/// Harvests laid-out item sizes into the measured sections' prefix
+/// caches, builds this frame's effective measured slivers, and
+/// returns them with the dead-reckoning correction.
+///
+/// The correction is the first measured section whose cache-window
+/// anchor moved (`0.0` when no anchor moved). Each measured
+/// section's effective extents are stashed on its runtime for
+/// placement (`refresh_measure_anchors` re-baselines after
+/// reconcile).
 pub(super) fn refresh_measured_sections(
     state: &mut SliverViewportState,
     sections: &[SliverSection],
@@ -465,12 +480,13 @@ pub(super) fn refresh_measured_sections(
     (pures, correction_px)
 }
 
-/// Re-baselines measured-section anchors after reconcile: a
-/// section keeps its anchor while the anchor item stays
+/// Re-baselines measured-section anchors after reconcile.
+///
+/// A section keeps its anchor while the anchor item stays
 /// materialized (its stored prefix is the correction baseline);
-/// otherwise the anchor becomes the smallest materialized item
-/// under this frame's effective extents. Also records every
-/// section's spacer offset for the next frame's delta.
+/// otherwise the anchor becomes the smallest materialized item under
+/// this frame's effective extents. Also records every section's
+/// spacer offset for the next frame's delta.
 pub(super) fn refresh_measure_anchors(
     sections: &[SliverSection],
     layout: &SliverViewportLayout,

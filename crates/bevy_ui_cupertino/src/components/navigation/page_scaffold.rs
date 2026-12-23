@@ -1,3 +1,6 @@
+//! Page scaffold: a single `iOS` page with an optional overlaid navigation
+//! bar and bottom-inset handling.
+
 use super::helpers::{CupertinoScaffoldBottomInset, no_scaling_scaler, no_scaling_theme};
 use super::{
     BackgroundColor, ChildOf, Commands, Component, CupertinoBgColor, CupertinoContent,

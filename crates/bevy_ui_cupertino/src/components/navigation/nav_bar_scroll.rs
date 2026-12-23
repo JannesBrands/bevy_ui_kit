@@ -1,3 +1,6 @@
+//! Scroll coupling of navigation bars: the scroll link, the search morph
+//! state, and the systems that drive them from a scroll view's offset.
+
 use super::nav_bar::CupertinoNavBarHairline;
 use super::shared::{
     CupertinoNavBarBottomMode, NAV_BAR_HEIGHT_DP, NAV_BAR_LARGE_TITLE_HEIGHT_DP,
@@ -25,16 +28,18 @@ pub const NAV_BAR_SCROLL_UNDER_EXTENT_DP: f32 = 10.0;
 
 /// Scroll coupling of a navigation bar root.
 ///
-/// The linked scroll view's offset drives, through
-/// `sync_cupertino_nav_bar_scroll_system`: the background/border lerp
-/// between the `*_start` colours (the parent scaffold colour / a
-/// transparent border while `automaticBackgroundVisibility` applies)
-/// and the `*_full` colours (Flutter's `Color.lerp` /
-/// `Border.lerp` at `cupertino/nav_bar.dart:745-757,1504-1516`), the
-/// large-title collapse over `maxExtent - minExtent`, the middle-title
-/// transfer fade after the threshold, the bottom slot's shrink, and —
-/// on searchable bars — the search morph driven by
-/// [`CupertinoNavBarSearchState`].
+/// The linked scroll view's offset drives `sync_cupertino_nav_bar_scroll_system`,
+/// which updates:
+///
+/// - the background/border lerp between the `*_start` colours (the parent
+///   scaffold colour / a transparent border while `automaticBackgroundVisibility`
+///   applies) and the `*_full` colours (Flutter's `Color.lerp` / `Border.lerp` at
+///   `cupertino/nav_bar.dart:745-757,1504-1516`);
+/// - the large-title collapse over `maxExtent - minExtent`;
+/// - the middle-title transfer fade after the threshold;
+/// - the bottom slot's shrink;
+/// - on searchable bars, the search morph driven by
+///   [`CupertinoNavBarSearchState`].
 #[derive(Component, Debug, Clone, PartialEq)]
 #[allow(
     clippy::struct_excessive_bools,
@@ -203,17 +208,18 @@ pub fn step_cupertino_nav_bar_search_system(
 /// Drives scroll-linked navigation bars from their scroll offset.
 ///
 /// Sliver-style bars follow Flutter's delegate math
-/// (`cupertino/nav_bar.dart:1468-1516`): with
-/// `maxExtent = 44 + largeTitle + bottom` and
-/// `minExtent = 44 + (always ? bottom : 0)`, the large title transfers
-/// at `maxExtent - minExtent - 10` and the background/border lerp runs
-/// over the 10 dp after that threshold. Static bars lerp over the
-/// first 10 dp of scroll (`cupertino/nav_bar.dart:691-729`). The
-/// middle transfer fades over 150 ms from the threshold flip, the
-/// `Automatic` bottom shrinks over its own height, and the search
-/// morph (when present) scales the row, large title, slots, and
-/// Cancel width by its progress. Bars without a
-/// [`CupertinoNavBarScrollLink`] are untouched. Registered by
+/// (`cupertino/nav_bar.dart:1468-1516`): with `maxExtent = 44 + largeTitle +
+/// bottom` and `minExtent = 44 + (always ? bottom : 0)`, the large title
+/// transfers at `maxExtent - minExtent - 10` and the background/border lerp
+/// runs over the 10 dp after that threshold. Static bars lerp over the first
+/// 10 dp of scroll (`cupertino/nav_bar.dart:691-729`).
+///
+/// The middle transfer fades over 150 ms from the threshold flip, the
+/// `Automatic` bottom shrinks over its own height, and the search morph (when
+/// present) scales the row, large title, slots, and Cancel width by its
+/// progress.
+///
+/// Bars without a [`CupertinoNavBarScrollLink`] are untouched. Registered by
 /// `CupertinoNavigationPlugin` after the theme colour sync.
 #[allow(
     clippy::too_many_arguments,

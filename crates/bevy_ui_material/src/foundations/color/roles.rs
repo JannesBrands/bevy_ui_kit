@@ -7,13 +7,15 @@ use serde::{Deserialize, Serialize};
 ///
 /// The enum covers the 26 standard roles, the 17 seed-derived add-on roles
 /// (inverse, fixed accent, surface dim/bright), plus the two optional
-/// rendering roles [`Self::Scrim`] and [`Self::Shadow`]. [`Self::ALL`] lists
-/// the 43 roles generated from the seed that a `Md3ColorScheme` always
-/// stores; scrim/shadow are not seed-derived, so they stay out of `ALL` and
-/// are stored per scheme only as optional overrides
-/// (`Md3ColorScheme::scrim` / `shadow`) that fall back to opaque black —
-/// Flutter's `ColorScheme.scrim` / `shadow` getters
-/// (`color_scheme.dart:1096-1104`).
+/// rendering roles [`Self::Scrim`] and [`Self::Shadow`].
+///
+/// [`Self::ALL`] lists the 43 roles generated from the seed that a
+/// `Md3ColorScheme` always stores.
+///
+/// Scrim/shadow are not seed-derived, so they stay out of `ALL` and are
+/// stored per scheme only as optional overrides (`Md3ColorScheme::scrim` /
+/// `shadow`) that fall back to opaque black — Flutter's
+/// `ColorScheme.scrim` / `shadow` getters (`color_scheme.dart:1096-1104`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[non_exhaustive]
@@ -178,9 +180,10 @@ impl SemanticToken {
 /// The presets map onto Flutter's continuous `contrastLevel`
 /// (`color_scheme.dart:249-252,1973-1977`): `-1.0` is the lowest
 /// (low contrast), `0.0` the default, and `0.5`/`1.0` are medium/high.
+///
 /// Arbitrary intermediate values are available through
-/// `Md3ColorScheme::from_seed_with_contrast` and
-/// `Md3Theme::contrast_value`; this enum stays the preset sugar.
+/// `Md3ColorScheme::from_seed_with_contrast` and `Md3Theme::contrast_value`;
+/// this enum stays the preset sugar.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[non_exhaustive]
@@ -282,8 +285,10 @@ impl ContrastLevel {
     /// `Low` deliberately returns the reduced `3.0:1` floor of the
     /// upstream low curves (e.g. `OnSurfaceVariant`'s low requirement,
     /// `ContrastCurve(3, 4.5, 7, 11)` in `material_color_utilities`)
-    /// instead of the `4.5:1` AA floor: a low-contrast scheme is
-    /// *supposed* to sit below `4.5:1` on those pairs.
+    /// instead of the `4.5:1` AA floor.
+    ///
+    /// A low-contrast scheme is *supposed* to sit below `4.5:1` on those
+    /// pairs.
     #[must_use]
     pub const fn min_text_ratio(self) -> f32 {
         match self {

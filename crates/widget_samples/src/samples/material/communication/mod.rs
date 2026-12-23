@@ -7,6 +7,7 @@ mod tooltips;
 
 use crate::runtime::SampleContext;
 
+/// Spawns the Communication sample for `route`, returning `false` when the route is unknown.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "material-md3badge" => indicators::spawn_badge(cx),

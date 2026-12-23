@@ -22,11 +22,13 @@ use bevy_ui_foundation::{IntoUiElement, ScrollView, Styled};
 /// Spawns one wheel column of a multi-column picker (date or timer).
 ///
 /// Shared by the date and timer pickers: both build the same
-/// foundation-`ScrollView` wheel (clipped, `FixedExtentSnap`, slot
-/// pool, selection overlay), differing only in the target kind and
-/// the timer unit column. The bound text style follows the family:
-/// date columns use `date_time_picker`, timer columns use `picker`
-/// (Flutter `_textStyleFrom`, `cupertino/date_picker.dart:2722-2727`).
+/// foundation-`ScrollView` wheel (clipped, `FixedExtentSnap`, slot pool,
+/// selection overlay), differing only in the target kind and the timer unit
+/// column.
+///
+/// The bound text style follows the family: date columns use
+/// `date_time_picker`, timer columns use `picker` (Flutter `_textStyleFrom`,
+/// `cupertino/date_picker.dart:2722-2727`).
 #[allow(
     clippy::too_many_arguments,
     reason = "column spawn mirrors the date/timer spawn fields one for one"
@@ -171,15 +173,15 @@ pub(super) fn spawn_picker_column(
 /// `(snap, content_extent, min_extent_y, spawn_offset_y)`.
 ///
 /// CUP-04: an unbounded column (the medium date column) runs
-/// `total_count: None` with the pixel origin pivoted onto the
-/// spawn selection, so the spawn offset is `0` px instead of
+/// `total_count: None` with the pixel origin pivoted onto the spawn
+/// selection, so the spawn offset is `0` px instead of
 /// `selected * extent` (≈140M px at `f32` half-item spacing).
-/// The pinned state extents still carry the symbolic domain
-/// pixel range (`min_extent` = first row's pivot-relative
-/// offset, content = last row's offset + viewport) so drags,
-/// wheel input, and momentum clamp at the domain ends; no
-/// node ever materializes that extent (the spacer is one drum
-/// tall, see `wheel_spawn.rs`).
+///
+/// The pinned state extents still carry the symbolic domain pixel range
+/// (`min_extent` = first row's pivot-relative offset, content = last row's
+/// offset + viewport) so drags, wheel input, and momentum clamp at the domain
+/// ends; no node ever materializes that extent (the spacer is one drum tall,
+/// see `wheel_spawn.rs`).
 fn column_snap_extents(
     params: &PickerColumnParams,
     item_count: usize,

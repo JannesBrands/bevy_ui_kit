@@ -125,6 +125,7 @@ pub(super) fn spawn_badge(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Tracks the unread count and the badge entities updated by the badge sample.
 #[derive(Component)]
 struct BadgeDemo {
     count: u32,
@@ -132,6 +133,7 @@ struct BadgeDemo {
     dot_badge: Entity,
 }
 
+/// Spawns an icon anchor for a badge, with a caption underneath.
 fn badge_anchor(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -398,6 +400,7 @@ fn set_progress_mode_texts(
     }
 }
 
+/// Spawns one captioned linear progress indicator in a column.
 fn spawn_linear_item(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -422,6 +425,7 @@ fn spawn_linear_item(
     helpers::caption(cx, item, caption);
 }
 
+/// Spawns one captioned circular progress indicator in a column.
 fn spawn_circular_item(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,

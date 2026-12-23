@@ -2,33 +2,45 @@
 //! L07, L21).
 //!
 //! Flutter's proxy and shifted render boxes know their incoming
-//! `BoxConstraints` while laying out: `RenderLimitedBox` caps only
-//! unbounded axes (`rendering/proxy_box.dart` › `_limitConstraints`),
-//! `RenderFractionallySizedOverflowBox` sizes itself to its child
-//! (`constraints.constrain(child.size)`, `rendering/shifted_box.dart`),
-//! `RenderAlign` shrink-wraps to `child * factor` when a factor is set,
-//! and `RenderConstrainedBox` enforces its additional constraints inside
-//! the incoming interval. Bevy/Taffy exposes no incoming-constraint probe
-//! at spawn time, so [`sync_sizing_boxes_system`] reconstructs those
-//! sizes in `UiSystems::PostLayout` (WP-13/A-18) from this frame's
-//! fresh [`ComputedNode`] sizes; its `Node` writes land in the next
-//! layout pass — the same accepted one-pass lag as `OverflowBar` and
-//! the WP-5 flex/stack systems. Since WP-2 the incoming maxima/minima come from
-//! the reconstructed ancestor *interval* (`runtime_interval`, via
+//! `BoxConstraints` while laying out:
+//!
+//! - `RenderLimitedBox` caps only unbounded axes
+//!   (`rendering/proxy_box.dart` › `_limitConstraints`);
+//! - `RenderFractionallySizedOverflowBox` sizes itself to its child
+//!   (`constraints.constrain(child.size)`, `rendering/shifted_box.dart`);
+//! - `RenderAlign` shrink-wraps to `child * factor` when a factor is set;
+//! - `RenderConstrainedBox` enforces its additional constraints inside the
+//!   incoming interval.
+//!
+//! Bevy/Taffy exposes no incoming-constraint probe at spawn time, so
+//! [`sync_sizing_boxes_system`] reconstructs those sizes in
+//! `UiSystems::PostLayout` (WP-13/A-18) from this frame's fresh
+//! [`ComputedNode`] sizes. Its `Node` writes land in the next layout pass:
+//! the same accepted one-pass lag as `OverflowBar` and the WP-5
+//! flex/stack systems.
+//!
+//! Since WP-2 the incoming maxima/minima come from the reconstructed
+//! ancestor *interval* (`runtime_interval`, via
 //! `runtime_common::parent_probe`) instead of the parent's measured
-//! content alone, with the definite-parent predicate (`runtime_common`
-//! `chain_has_definite_extent`, via `parent_probe`) retained as the fallback for axes
-//! the reconstruction cannot resolve (a scroll ancestor makes its axis
-//! unbounded, exactly like Flutter's infinite scroll constraints).
+//! content alone.
+//!
+//! The definite-parent predicate (`runtime_common`
+//! `chain_has_definite_extent`, via `parent_probe`) is retained as the
+//! fallback for axes the reconstruction cannot resolve (a scroll ancestor
+//! makes its axis unbounded, exactly like Flutter's infinite scroll
+//! constraints).
 //!
 //! Fractional sizing note: the outer fractional box stays `auto` and
 //! shrink-wraps its inner node, so the system sizes the *inner* node to
 //! `factor * parent content` on definite axes instead of writing the
-//! outer extent. Writing the outer extent from the inner node's
-//! percentage size would decay geometrically (each frame the inner
-//! percentage would apply to the already-shrunk outer box); sizing the
-//! inner node in pixels is the fixed point, and the outer box then
-//! follows by shrink-wrapping, which is exactly Flutter's
+//! outer extent.
+//!
+//! Writing the outer extent from the inner node's percentage size would
+//! decay geometrically (each frame the inner percentage would apply to
+//! the already-shrunk outer box).
+//!
+//! Sizing the inner node in pixels is the fixed point, and the outer box
+//! then follows by shrink-wrapping, which is exactly Flutter's
 //! `size = constraints.constrain(child.size)` for loose incoming
 //! constraints. On indefinite axes the inner percentage of an `auto`
 //! outer already resolves to the child's size, so no write happens.
@@ -54,8 +66,10 @@ use bevy::ui::{ComputedNode, Node, PositionType, Val};
 /// Spawned by `LimitedBox` from its final style maxima and consumed by
 /// [`sync_sizing_boxes_system`]: a finite cap is neutralised to `auto`
 /// while the parent chain is definite on that axis and restored while it
-/// is not (Flutter caps only an unbounded axis). The fields are public so
-/// hosts can retune a cap at runtime; `None` means no cap on that axis.
+/// is not (Flutter caps only an unbounded axis).
+///
+/// The fields are public so hosts can retune a cap at runtime; `None`
+/// means no cap on that axis.
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
 pub struct LimitedBoxNode {
     /// Maximum width in logical pixels (`None` = uncapped).
@@ -70,9 +84,10 @@ pub struct LimitedBoxNode {
 /// Spawned by the fractional widgets for each axis whose outer extent was
 /// left `auto` (an explicit outer size keeps the classic percentage
 /// behaviour and drops the factor here) and consumed by
-/// [`sync_sizing_boxes_system`]. For an animated box the step system
-/// remains authoritative for the inner percentage; the sizing system
-/// reads the *current* factor from
+/// [`sync_sizing_boxes_system`].
+///
+/// For an animated box the step system remains authoritative for the
+/// inner percentage; the sizing system reads the *current* factor from
 /// [`AnimatedFractionallySizedBoxState`] when present instead of this
 /// spawn-time copy. `None` on an axis means pass-through.
 ///
@@ -80,10 +95,12 @@ pub struct LimitedBoxNode {
 /// (Flutter's tight `max * factor`, `rendering/shifted_box.dart` ›
 /// `_getInnerConstraints`); the outer box is then capped at the definite
 /// parent extent so the box itself stays inside its parent while the
-/// child overflows visibly. The last cap this system wrote per axis is
-/// recorded in `applied_outer_max_*` so the cap can be removed again
-/// (parent becomes indefinite, or the factor drops to `<= 1`) without
-/// touching a host-authored maximum.
+/// child overflows visibly.
+///
+/// The last cap this system wrote per axis is recorded in
+/// `applied_outer_max_*` so the cap can be removed again (parent becomes
+/// indefinite, or the factor drops to `<= 1`) without touching a
+/// host-authored maximum.
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
 pub struct FractionalSizedBoxNode {
     /// Width fraction of the definite parent's content width.
@@ -158,13 +175,16 @@ pub struct AlignNode {
 /// [`sync_sizing_boxes_system`] to write the *enforced* interval
 /// (`additional.enforce(incoming)`, `rendering/box.dart` › `enforce`)
 /// in pixels onto the outer root, the inner node, and the child roots.
+///
 /// Each bound is the authored pixel bound: `None` means the default
 /// bound (minimum `0`, maximum unbounded), a finite value is an authored
 /// pixel extent, and [`f32::INFINITY`] is a tight-at-infinity bound
 /// (`BoxConstraints::expand`, spawned as `100%`) that resolves to the
-/// definite incoming maximum at runtime. Percentage/viewport bounds
-/// below `100%` keep their spawned [`Val`] on the nodes (Taffy resolves
-/// them against the parent) and are not rewritten in pixels.
+/// definite incoming maximum at runtime.
+///
+/// Percentage/viewport bounds below `100%` keep their spawned [`Val`] on
+/// the nodes (Taffy resolves them against the parent) and are not
+/// rewritten in pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
 pub struct ConstrainedBoxNode {
     /// Authored additional minimum width in logical pixels.
@@ -199,8 +219,10 @@ pub enum SizedBoxAxisExtent {
 /// [`sync_sizing_boxes_system`] to clamp the tight extent into the
 /// incoming interval (`additional.enforce(constraints)`,
 /// `rendering/proxy_box.dart` › `RenderConstrainedBox`, which `SizedBox`
-/// builds) and to force the child roots tight onto the enforced extent,
-/// so an explicit child size loses against the `SizedBox` size like in
+/// builds).
+///
+/// It also forces the child roots tight onto the enforced extent, so an
+/// explicit child size loses against the `SizedBox` size like in
 /// Flutter. `None` on an axis means the axis passes through unchanged.
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
 pub struct SizedBoxNode {
@@ -212,17 +234,21 @@ pub struct SizedBoxNode {
 
 /// Live ratio state for an [`AspectRatio`](super::AspectRatio) root.
 ///
-/// Spawned whenever the ratio is valid (finite and positive). When both
-/// box axes were `auto` at spawn, `owns_extents` is `true` and the
-/// runtime pass sizes the box with Flutter's `_applyAspectRatio`
+/// Spawned whenever the ratio is valid (finite and positive).
+///
+/// When both box axes were `auto` at spawn, `owns_extents` is `true` and
+/// the runtime pass sizes the box with Flutter's `_applyAspectRatio`
 /// iteration (`rendering/proxy_box.dart`) on the reconstructed incoming
 /// interval, writing pixel extents — only while that interval prices
-/// the box. When the interval stops pricing it (both axes unbounded,
-/// e.g. after a reparent into a scrolling or shrink-wrapping ancestor),
-/// the pass restores the native Taffy `aspect_ratio` (`marker.ratio`)
-/// onto the node and releases its own recorded pixel extents back to
-/// `auto`, so the Taffy fallback the pricing comment promises actually
-/// takes over instead of a stale pixel size freezing the box.
+/// the box.
+///
+/// When the interval stops pricing it (both axes unbounded, e.g. after a
+/// reparent into a scrolling or shrink-wrapping ancestor), the pass
+/// restores the native Taffy `aspect_ratio` (`marker.ratio`) onto the
+/// node and releases its own recorded pixel extents back to `auto`, so
+/// the Taffy fallback the pricing comment promises actually takes over
+/// instead of a stale pixel size freezing the box.
+///
 /// Otherwise Taffy's own `aspect_ratio` keeps sizing the box and the
 /// runtime pass only tightens the children to the measured content
 /// extent (Flutter hands the child `BoxConstraints.tight(size)`).
@@ -282,12 +308,14 @@ const fn enforced_bound(authored: Option<f32>, is_min: bool, low: f32, high: f32
     Val::Px(point.max(0.0))
 }
 
-/// Incoming interval ends for an enforce pass: `low` is the parent
-/// pixel minimum the pre-existing passes used as their clamp floor
-/// (a definite ancestor *size* is loose for its children in Taffy, so
-/// the reconstructed interval minimum must not raise the floor — see
-/// the old pass-4 note), `high` is the available definite maximum
-/// (incoming maximum minus the box's own margins) or infinite.
+/// Incoming interval ends for an enforce pass.
+///
+/// `low` is the parent pixel minimum the pre-existing passes used as
+/// their clamp floor: a definite ancestor *size* is loose for its
+/// children in Taffy, so the reconstructed interval minimum must not
+/// raise the floor (see the old pass-4 note). `high` is the available
+/// definite maximum (incoming maximum minus the box's own margins) or
+/// infinite.
 fn incoming_ends(
     probe: &super::runtime_common::ParentProbe,
     own_margin: &bevy::ui::UiRect,
@@ -301,17 +329,19 @@ fn incoming_ends(
     (low, high)
 }
 
-/// Flutter's `RenderAspectRatio._applyAspectRatio`
-/// (`rendering/proxy_box.dart:522-579`) ported onto the WP-1 helper
-/// [`BoxConstraints::constrain_size_and_attempt_to_preserve_aspect_ratio`]:
-/// start from the largest allowed width (or from the height when the
-/// width is unbounded), then let the helper apply Flutter's iteration
-/// order (max width, max height, min width, min height, final clamp —
-/// tight constraints return the smallest size, conflicting minima may
-/// break the ratio in the last step). Returns `None` when the ratio is
-/// invalid or both axes are unbounded (Flutter throws there; the
-/// runtime pass debug-asserts for a box born doubly-unbounded and
-/// otherwise restores the Taffy fallback — see
+/// Ports Flutter's `RenderAspectRatio._applyAspectRatio`
+/// (`rendering/proxy_box.dart:522-579`) onto the WP-1 helper
+/// [`BoxConstraints::constrain_size_and_attempt_to_preserve_aspect_ratio`].
+///
+/// It starts from the largest allowed width (or from the height when the
+/// width is unbounded), then lets the helper apply Flutter's iteration
+/// order (max width, max height, min width, min height, final clamp).
+/// Tight constraints return the smallest size, and conflicting minima may
+/// break the ratio in the last step.
+///
+/// Returns `None` when the ratio is invalid or both axes are unbounded
+/// (Flutter throws there; the runtime pass debug-asserts for a box born
+/// doubly-unbounded and otherwise restores the Taffy fallback — see
 /// [`AspectRatioNode::has_been_priced`]).
 #[must_use]
 pub(super) fn apply_aspect_ratio(
@@ -332,6 +362,7 @@ pub(super) fn apply_aspect_ratio(
     Some(constraints.constrain_size_and_attempt_to_preserve_aspect_ratio(width, height))
 }
 
+/// Returns the `LimitedBox` cap on `axis`, if the marker has one.
 const fn cap_of(marker: &LimitedBoxNode, axis: RuntimeAxis) -> Option<f32> {
     match axis {
         RuntimeAxis::Width => marker.max_width,
@@ -339,6 +370,7 @@ const fn cap_of(marker: &LimitedBoxNode, axis: RuntimeAxis) -> Option<f32> {
     }
 }
 
+/// Picks the width or height factor for `axis` from a per-axis factor pair.
 const fn factor_of(
     width_factor: Option<f32>,
     height_factor: Option<f32>,
@@ -368,12 +400,13 @@ fn available_content(
 ///
 /// Like [`update_overflow_bars_system`](super::update_overflow_bars_system)
 /// and the WP-5 systems, this runs in `UiSystems::PostLayout`
-/// (WP-13/A-18); registered by
-/// [`UiFoundationPlugin`](crate::UiFoundationPlugin) immediately
-/// after the fractionally-sized motion step in the same
-/// `PostLayout` chain, it reads this frame's fresh
-/// [`ComputedNode`] sizes and its writes land in the next layout
-/// pass. Hosts that skip the plugin should register it by hand in
+/// (WP-13/A-18). It is registered by
+/// [`UiFoundationPlugin`](crate::UiFoundationPlugin) immediately after the
+/// fractionally-sized motion step in the same `PostLayout` chain, reads
+/// this frame's fresh [`ComputedNode`] sizes, and its writes land in the
+/// next layout pass.
+///
+/// Hosts that skip the plugin should register it by hand in
 /// `PostUpdate`/`UiSystems::PostLayout`, after that step.
 ///
 /// - **`LimitedBox`** (`rendering/proxy_box.dart` › `_limitConstraints`):
@@ -385,23 +418,23 @@ fn available_content(
 ///   sized to `factor * available parent content` *unclamped* — a
 ///   factor above `1` overflows like Flutter's tight
 ///   `factor * max` (`rendering/shifted_box.dart`) — and the children
-///   are tightened onto that extent; only the outer box is capped at
-///   the available extent while the inner extent overflows it (the
-///   cap is recorded on the marker and removed when it stops
-///   applying). Only axes whose outer extent is still `auto` are
-///   runtime-sized; indefinite axes already shrink-wrap through the
-///   inner percentage.
+///   are tightened onto that extent.
+/// - **`FractionallySizedBox` outer cap**: only the outer box is capped
+///   at the available extent while the inner extent overflows it (the
+///   cap is recorded on the marker and removed when it stops applying).
+///   Only axes whose outer extent is still `auto` are runtime-sized;
+///   indefinite axes already shrink-wrap through the inner percentage.
 /// - **Align/Center** (`rendering/shifted_box.dart` › `RenderAlign`):
-///   a factored axis becomes `child extent * factor` plus own
-///   padding/border, clamped to the definite parent's available
-///   content; an unfactored expand axis fills a definite parent to
-///   the interval maximum in pixels (recorded on the marker so a
-///   resize refills and a known-unbounded scrolling axis releases
-///   back to `auto` — `shrinkWrap = factor != null || max ==
-///   infinity`, lines 454-456); and a continuous
-///   [`Alignment::Custom`] stamps the first child absolute at its
-///   [`Alignment::along_offset`] insets (delta-gated). Axes sized
-///   explicitly at spawn are never touched.
+///   - a factored axis becomes `child extent * factor` plus own
+///     padding/border, clamped to the definite parent's available
+///     content;
+///   - an unfactored expand axis fills a definite parent to the interval
+///     maximum in pixels (recorded on the marker so a resize refills and
+///     a known-unbounded scrolling axis releases back to `auto`:
+///     `shrinkWrap = factor != null || max == infinity`, lines 454-456);
+///   - a continuous [`Alignment::Custom`] stamps the first child absolute
+///     at its [`Alignment::along_offset`] insets (delta-gated);
+///   - axes sized explicitly at spawn are never touched.
 /// - **`ConstrainedBox`** (`rendering/box.dart` › `enforce`): the full
 ///   authored interval (tight and loose bounds alike) is enforced
 ///   into the incoming interval and written in pixels onto the outer
@@ -412,15 +445,16 @@ fn available_content(
 ///   the box's own min/max, and the children are forced tight onto
 ///   the enforced extent — an explicit child size loses.
 /// - **`AspectRatio`** (`rendering/proxy_box.dart` ›
-///   `_applyAspectRatio`): a box that spawned with both axes `auto`
-///   is sized by the ported iteration on the incoming interval while
-///   that interval prices it (dropping Taffy's ratio and writing the
-///   recorded pixel extents) and its children are tightened onto the
-///   resulting size; when the interval stops pricing it (both axes
-///   unbounded) the pass restores the native ratio from the marker
-///   and releases its recorded pixel extents back to `auto`; other
-///   boxes keep Taffy's ratio and only tighten the children onto the
-///   measured content extent.
+///   `_applyAspectRatio`):
+///   - a box that spawned with both axes `auto` is sized by the ported
+///     iteration on the incoming interval while that interval prices it
+///     (dropping Taffy's ratio and writing the recorded pixel extents)
+///     and its children are tightened onto the resulting size;
+///   - when the interval stops pricing it (both axes unbounded) the pass
+///     restores the native ratio from the marker and releases its
+///     recorded pixel extents back to `auto`;
+///   - other boxes keep Taffy's ratio and only tighten the children onto
+///     the measured content extent.
 ///
 /// Writes are gated on the current style extent, so settled boxes are
 /// left untouched in steady state (an animated fractional box rewrites

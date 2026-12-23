@@ -1,81 +1,86 @@
-//! `CustomScrollView`: the sliver-viewport view on the foundation
-//! scroll basis (Flutter `CustomScrollView`,
-//! `widgets/scroll_view.dart:515-545`; found-scroll-sliver
-//! WP-24-12/SCROLL-01).
+//! `CustomScrollView`: the sliver-viewport view on the foundation scroll basis
+//! (Flutter `CustomScrollView`, `widgets/scroll_view.dart:515-545`;
+//! found-scroll-sliver WP-24-12/SCROLL-01).
 //!
-//! Deliberately **no** second scroll engine and no parallel render
-//! object: the root is a regular foundation scroll viewport
-//! ([`ScrollViewState`] + [`ScrollPosition`], wheel/drag/keyboard/
-//! scrollbar/notifications all inherited), a spacer node carries
-//! the total scroll extent of the laid-out sequence, each section
-//! is an absolutely positioned container inside the spacer, and
-//! list/grid items are absolutely positioned inside their section —
-//! the `VirtualListView` spacer pattern generalized from one list
-//! to a sequence. [`super::sliver_sync::sync_sliver_viewport_system`]
-//! runs the pure protocol ([`super::sliver::layout_sliver_sequence`])
-//! per frame, writes spacer/section geometry, and reconciles the
-//! materialized item window (viewport + cache extent, so entity
-//! counts stay bounded for arbitrarily large lists); the position
-//! systems in `super::sliver_sync` apply the placements to `Node`s,
-//! the same split as the virtual list/grid.
+//! There is deliberately no second scroll engine and no parallel render object.
+//! The root is a regular foundation scroll viewport ([`ScrollViewState`] +
+//! [`ScrollPosition`], with wheel/drag/keyboard/scrollbar/notifications all
+//! inherited).
 //!
-//! Persistent headers (WP-25-2/SCROLL-01a) compose on the same
-//! basis: [`SliverSection::PersistentHeader`] runs the pure
-//! protocol in `super::sliver_persistent_header` (scrolling /
-//! pinned / floating / floating-pinned geometry), the sync
-//! tracks each floating header's effective scroll offset from
-//! the shared state, and the section container is placed from
-//! the layout's paint position plus the global offset so pinned
-//! headers stick to the leading edge while following sections
-//! scroll underneath (their `overlap` paints beneath it, and the
-//! default `firstIsTop` paint order stamps the header's
-//! container above theirs).
+//! A spacer node carries the total scroll extent of the laid-out sequence, each
+//! section is an absolutely positioned container inside the spacer, and
+//! list/grid items are absolutely positioned inside their section: the
+//! `VirtualListView` spacer pattern generalized from one list to a sequence.
 //!
-//! Centered growth (WP-25-10/SCROLL-01b) composes on the same
-//! basis: [`CustomScrollView::center_sliver`] +
-//! [`CustomScrollView::anchor`] run
-//! [`super::sliver_centered::layout_sliver_sequence_centered`]
-//! (reverse growth before the center, forward from it — Flutter
-//! `RenderViewport._attemptLayout`), with the sync translating
-//! between the foundation window-start offset and Flutter pixels
-//! ([`super::sliver_centered::centered_pixels_offset`]). Measured
-//! list sections ([`SliverSection::measured_list`]) dead-reckon
-//! unmeasured items from an estimated extent and correct the
-//! offset once when leading measurements move the cache-window
-//! anchor (see `super::sliver_measured`).
+//! [`super::sliver_sync::sync_sliver_viewport_system`] runs the pure protocol
+//! ([`super::sliver::layout_sliver_sequence`]) per frame, writes spacer/section
+//! geometry, and reconciles the materialized item window (viewport + cache
+//! extent, so entity counts stay bounded for arbitrarily large lists).
 //!
-//! Paint order, reversed paint, shrink-wrapping and the blank
-//! band (WP-26-8/SCROLL-31/32): section containers carry the
-//! [`SliverPaintOrder`] `ZIndex` ramp (default Flutter
-//! `firstIsTop`, so a pinned header paints above the sections
-//! scrolling underneath it); a reversed [`AxisDirection`] mirrors
-//! section and item placements inside the total spacer extent and
-//! mirrors the painted `ScrollPosition` like the box views; the
-//! [`CustomScrollView::shrink_wrap`] builder sizes the root to the
-//! laid-out `shrink_wrap_extent`; and a centered view whose reverse
-//! content is shorter than `anchor * viewport` paints the blank
-//! band before the first reverse section through the shared
-//! state's past-edge wrapper (see `centered_window_range`).
+//! The position systems in `super::sliver_sync` apply the placements to
+//! `Node`s, the same split as the virtual list/grid.
 //!
-//! Representation (WP-28-1/SCROLL-31): the shared scroll state
-//! keeps Flutter **pixels** for centered views as well — its
-//! offset, `min_extent`, `content_extent` (and therefore metrics,
-//! notifications, controller jumps, and restoration) come from the
-//! layout's `min_scroll_extent_px`/`max_scroll_extent_px` through
-//! Flutter's `applyContentDimensions` bounds
-//! (`rendering/viewport.dart:1757-1762`). The spacer is addressed
-//! by its window start (`pixels + reverse_total - anchor *
-//! viewport`), which the shared state maps onto the paint-clamped
-//! [`bevy::ui::ScrollPosition`] (plus the wrapper blank-band
-//! translation), so both views of the same offset stay exact and
-//! invertible.
+//! Persistent headers (WP-25-2/SCROLL-01a) compose on the same basis.
+//! [`SliverSection::PersistentHeader`] runs the pure protocol in
+//! `super::sliver_persistent_header` (scrolling / pinned / floating /
+//! floating-pinned geometry).
 //!
-//! Persistent headers paint from their layout paint position in
-//! both growth directions: reverse-growth headers (before the
-//! center) mirror the Flutter absolute paint offset and pin to
-//! their flipped effective-axis leading edge (SCROLL-33/WP-28-1).
-//! Remaining boundary: header stretch/snap animations are not
-//! modelled (see `super::sliver_persistent_header`).
+//! The sync tracks each floating header's effective scroll offset from the
+//! shared state, and the section container is placed from the layout's paint
+//! position plus the global offset.
+//!
+//! Pinned headers thus stick to the leading edge while following sections
+//! scroll underneath: their `overlap` paints beneath the header, and the
+//! default `firstIsTop` paint order stamps the header's container above theirs.
+//!
+//! Centered growth (WP-25-10/SCROLL-01b) also composes on the same basis.
+//! [`CustomScrollView::center_sliver`] + [`CustomScrollView::anchor`] run
+//! [`super::sliver_centered::layout_sliver_sequence_centered`] (reverse growth
+//! before the center, forward from it: Flutter `RenderViewport._attemptLayout`).
+//!
+//! The sync translates between the foundation window-start offset and Flutter
+//! pixels ([`super::sliver_centered::centered_pixels_offset`]).
+//!
+//! Measured list sections ([`SliverSection::measured_list`]) dead-reckon
+//! unmeasured items from an estimated extent and correct the offset once when
+//! leading measurements move the cache-window anchor (see
+//! `super::sliver_measured`).
+//!
+//! Paint order, reversed paint, shrink-wrapping and the blank band
+//! (WP-26-8/SCROLL-31/32):
+//!
+//! - Section containers carry the [`SliverPaintOrder`] `ZIndex` ramp. The
+//!   default is Flutter's `firstIsTop`, so a pinned header paints above the
+//!   sections scrolling underneath it.
+//! - A reversed [`AxisDirection`] mirrors section and item placements inside
+//!   the total spacer extent and mirrors the painted `ScrollPosition` like the
+//!   box views.
+//! - The [`CustomScrollView::shrink_wrap`] builder sizes the root to the
+//!   laid-out `shrink_wrap_extent`.
+//! - A centered view whose reverse content is shorter than `anchor * viewport`
+//!   paints the blank band before the first reverse section through the shared
+//!   state's past-edge wrapper (see `centered_window_range`).
+//!
+//! Representation (WP-28-1/SCROLL-31): the shared scroll state keeps Flutter
+//! **pixels** for centered views as well.
+//!
+//! Its offset, `min_extent` and `content_extent` (and therefore metrics,
+//! notifications, controller jumps, and restoration) come from the layout's
+//! `min_scroll_extent_px`/`max_scroll_extent_px` through Flutter's
+//! `applyContentDimensions` bounds (`rendering/viewport.dart:1757-1762`).
+//!
+//! The spacer is addressed by its window start (`pixels + reverse_total -
+//! anchor * viewport`), which the shared state maps onto the paint-clamped
+//! [`bevy::ui::ScrollPosition`] (plus the wrapper blank-band translation), so
+//! both views of the same offset stay exact and invertible.
+//!
+//! Persistent headers paint from their layout paint position in both growth
+//! directions. Reverse-growth headers (before the center) mirror the Flutter
+//! absolute paint offset and pin to their flipped effective-axis leading edge
+//! (SCROLL-33/WP-28-1).
+//!
+//! Remaining boundary: header stretch/snap animations are not modelled (see
+//! `super::sliver_persistent_header`).
 
 use super::config::AxisDirection;
 use super::config::ScrollConfig;
@@ -154,12 +159,13 @@ pub type SliverItemBuildFn = dyn Fn(usize, &mut Commands, Entity) -> Entity + Se
 
 /// Factory spawning a persistent header's single child.
 ///
-/// The two inputs are Flutter's delegate `build` arguments at
-/// first materialization (`shrinkOffset`, `overlapsContent`,
-/// `widgets/sliver_persistent_header.dart:45`); afterwards the
-/// child's placement tracks the shrink every frame, so the
-/// factory must not rely on its own main-axis size. It parents
-/// the child under the section container itself.
+/// The two inputs are Flutter's delegate `build` arguments at first
+/// materialization (`shrinkOffset`, `overlapsContent`,
+/// `widgets/sliver_persistent_header.dart:45`).
+///
+/// Afterwards the child's placement tracks the shrink every frame, so the
+/// factory must not rely on its own main-axis size. It parents the child under
+/// the section container itself.
 pub type SliverHeaderBuildFn = dyn Fn(f32, bool, &mut Commands, Entity) -> Entity + Send + Sync;
 
 /// One section of a [`CustomScrollView`] sequence.
@@ -196,17 +202,21 @@ pub enum SliverSection {
         build_item: Arc<SliverItemBuildFn>,
     },
     /// Items whose extents are measured from the laid-out children
-    /// (Flutter `RenderSliverList` dead reckoning, WP-25-10):
-    /// unmeasured items advance at `estimated_item_extent_px`, the
-    /// sync pass harvests each materialized item's laid-out main
-    /// size into a prefix cache, and the offset is corrected once
-    /// when leading measurements move the cache-window anchor. The
-    /// factory determines each item's main-axis size — the position
-    /// system only places its leading edge (cross sizes stay tight,
-    /// like every other section). Measurement composes through
-    /// [`Self::Padding`] layers (WP-26-8/SCROLL-33): the sync
-    /// resolves the innermost measured list recursively and the
-    /// leading pad joins the placements and the total extent.
+    /// (Flutter `RenderSliverList` dead reckoning, WP-25-10).
+    ///
+    /// Unmeasured items advance at `estimated_item_extent_px`, the sync
+    /// pass harvests each materialized item's laid-out main size into a
+    /// prefix cache, and the offset is corrected once when leading
+    /// measurements move the cache-window anchor.
+    ///
+    /// The factory determines each item's main-axis size: the position
+    /// system only places its leading edge (cross sizes stay tight, like
+    /// every other section).
+    ///
+    /// Measurement composes through [`Self::Padding`] layers
+    /// (WP-26-8/SCROLL-33): the sync resolves the innermost measured list
+    /// recursively and the leading pad joins the placements and the total
+    /// extent.
     MeasuredList {
         /// Number of items.
         item_count: usize,
@@ -239,10 +249,10 @@ pub enum SliverSection {
         /// The wrapped section.
         inner: Box<Self>,
     },
-    /// A persistent header child that shrinks from
-    /// `max_extent_px` to `min_extent_px` at the leading edge
-    /// (Flutter `SliverPersistentHeader`): pinned headers stick
-    /// there while following sections scroll underneath,
+    /// A persistent header child that shrinks from `max_extent_px` to
+    /// `min_extent_px` at the leading edge (Flutter `SliverPersistentHeader`).
+    ///
+    /// Pinned headers stick there while following sections scroll underneath;
     /// floating headers reveal on reverse user scroll (see
     /// `super::sliver_persistent_header` for the four modes).
     PersistentHeader {
@@ -328,9 +338,10 @@ impl SliverSection {
     }
 
     /// A measured-extent list section (Flutter `SliverList` over
-    /// `RenderSliverList`): `item_count` items whose extents are
-    /// dead-reckoned at `estimated_item_extent_px` until the sync
-    /// harvests each laid-out item's real main-axis size (see
+    /// `RenderSliverList`).
+    ///
+    /// `item_count` items are dead-reckoned at `estimated_item_extent_px`
+    /// until the sync harvests each laid-out item's real main-axis size (see
     /// [`Self::MeasuredList`]).
     #[must_use]
     pub fn measured_list(
@@ -377,11 +388,11 @@ impl SliverSection {
         }
     }
 
-    /// A persistent header section (Flutter
-    /// `SliverPersistentHeader` with its `pinned`/`floating`
-    /// flags): the child shrinks from `max_extent_px` to
-    /// `min_extent_px` at the leading edge. `build_header`
-    /// receives the delegate inputs (`shrink_offset`,
+    /// A persistent header section (Flutter `SliverPersistentHeader` with its
+    /// `pinned`/`floating` flags).
+    ///
+    /// The child shrinks from `max_extent_px` to `min_extent_px` at the leading
+    /// edge. `build_header` receives the delegate inputs (`shrink_offset`,
     /// `overlaps_content`) at first materialization.
     #[must_use]
     pub fn persistent_header(
@@ -781,26 +792,29 @@ impl CustomScrollView {
         self
     }
 
-    /// Names the section at `index` as the viewport's center
-    /// (Flutter `CustomScrollView.center`, WP-25-10/SCROLL-01b):
-    /// sections before it grow in reverse from the center outward,
-    /// it and the following sections grow forward. An out-of-range
-    /// index clamps to the last section (so `center_sliver` on the
-    /// final section with an anchor of `1.0` — see [`Self::anchor`]
-    /// — composes the whole sequence in reverse growth from the
-    /// end edge).
+    /// Names the section at `index` as the viewport's center.
+    ///
+    /// This is Flutter `CustomScrollView.center` (WP-25-10/SCROLL-01b):
+    /// sections before it grow in reverse from the center outward, and it
+    /// plus the following sections grow forward.
+    ///
+    /// An out-of-range index clamps to the last section. So `center_sliver`
+    /// on the final section with an anchor of `1.0` (see [`Self::anchor`])
+    /// composes the whole sequence in reverse growth from the end edge.
     #[must_use]
     pub const fn center_sliver(mut self, index: usize) -> Self {
         self.center_index = Some(index);
         self
     }
 
-    /// Sets the viewport anchor fraction for the center section
-    /// (Flutter `CustomScrollView.anchor`): the fraction of the
-    /// viewport main extent at which the center sits at Flutter
-    /// pixels offset zero (`0.5` centers it). Sanitised like
-    /// Flutter's assert range: finite values clamp to `0.0..=1.0`,
-    /// non-finite reads as `0.0`. Ignored without
+    /// Sets the viewport anchor fraction for the center section.
+    ///
+    /// This is Flutter `CustomScrollView.anchor`: the fraction of the
+    /// viewport main extent at which the center sits at Flutter pixels
+    /// offset zero (`0.5` centers it).
+    ///
+    /// Sanitised like Flutter's assert range: finite values clamp to
+    /// `0.0..=1.0`, and non-finite reads as `0.0`. Ignored without
     /// [`Self::center_sliver`].
     #[must_use]
     pub const fn anchor(mut self, anchor: f32) -> Self {
@@ -808,34 +822,41 @@ impl CustomScrollView {
         self
     }
 
-    /// Sets the section paint order (Flutter
-    /// `CustomScrollView.paintOrder` /
-    /// `SliverPaintOrder`, `widgets/scroll_view.dart:125,398-399`;
-    /// WP-26-8/SCROLL-32). The default [`SliverPaintOrder::FirstIsTop`]
-    /// paints the first section above later ones (a pinned header
-    /// stays visible over the sections scrolling underneath it);
-    /// [`SliverPaintOrder::LastIsTop`] reverses the stack. The
-    /// order stamps local `ZIndex` values on the section
-    /// containers at spawn and is restamped by the sync pass.
+    /// Sets the section paint order.
+    ///
+    /// This is Flutter `CustomScrollView.paintOrder` / `SliverPaintOrder`
+    /// (`widgets/scroll_view.dart:125,398-399`; WP-26-8/SCROLL-32) and
+    /// applies to the spawned section containers.
+    ///
+    /// The default [`SliverPaintOrder::FirstIsTop`] paints the first
+    /// section above later ones, so a pinned header stays visible over the
+    /// sections scrolling underneath it. [`SliverPaintOrder::LastIsTop`]
+    /// reverses the stack.
+    ///
+    /// The order stamps local `ZIndex` values on the section containers at
+    /// spawn and is restamped by the sync pass.
     #[must_use]
     pub const fn paint_order(mut self, paint_order: SliverPaintOrder) -> Self {
         self.paint_order = paint_order;
         self
     }
 
-    /// Sets whether the viewport shrink-wraps its main-axis
-    /// extent to the laid-out content (Flutter
-    /// `CustomScrollView.shrinkWrap`,
-    /// `widgets/scroll_view.dart:115,294,490-495`;
-    /// WP-26-8/SCROLL-31): the root's main size becomes `Auto` and
-    /// the sync pass feeds the laid-out `shrink_wrap_extent` onto
-    /// the root node every frame instead of filling the offered
-    /// extent. A shrink-wrapping [`ScrollConfig`]
-    /// (`config.shrink_wrap`) has the same effect; the builder flag
-    /// defaults to `false` and never unsets a wrapping config.
-    /// Combining shrink-wrapping with [`Self::center_sliver`] is
-    /// rejected like Flutter's `assert(!shrinkWrap || center ==
-    /// null)` (`widgets/scroll_view.dart:137`; debug assertion).
+    /// Sets whether the viewport shrink-wraps its main-axis extent to the
+    /// laid-out content.
+    ///
+    /// This is Flutter `CustomScrollView.shrinkWrap`
+    /// (`widgets/scroll_view.dart:115,294,490-495`; WP-26-8/SCROLL-31): the
+    /// root's main size becomes `Auto` and the sync pass feeds the laid-out
+    /// `shrink_wrap_extent` onto the root node every frame instead of
+    /// filling the offered extent.
+    ///
+    /// A shrink-wrapping [`ScrollConfig`] (`config.shrink_wrap`) has the same
+    /// effect. The builder flag defaults to `false` and never unsets a
+    /// wrapping config.
+    ///
+    /// Combining shrink-wrapping with [`Self::center_sliver`] is rejected
+    /// like Flutter's `assert(!shrinkWrap || center == null)`
+    /// (`widgets/scroll_view.dart:137`; debug assertion).
     #[must_use]
     pub const fn shrink_wrap(mut self, shrink_wrap: bool) -> Self {
         self.shrink_wrap = shrink_wrap;
@@ -856,10 +877,11 @@ impl CustomScrollView {
         self
     }
 
-    /// Pins the viewport extent in logical pixels (both axes; the
-    /// main component sizes the scroll range deterministically in
-    /// headless use, the cross component sizes grid delegates
-    /// until layout measures a real extent).
+    /// Pins the viewport extent in logical pixels.
+    ///
+    /// Applies to both axes. The main component sizes the scroll range
+    /// deterministically in headless use; the cross component sizes grid
+    /// delegates until layout measures a real extent.
     #[must_use]
     pub const fn viewport_extent(mut self, extent: Vec2) -> Self {
         self.viewport_extent = Some(extent);
@@ -908,27 +930,28 @@ impl CustomScrollView {
         self
     }
 
-    /// Attaches the spawned view to the multi-view scroll controller
-    /// `id` (Flutter `ScrollController.attach`, reached through
-    /// `CustomScrollView.controller`; SCROLL-30/WP-25-2).
+    /// Attaches the spawned view to the multi-view scroll controller `id`.
     ///
-    /// Identical to [`super::view::ScrollView::controller`]: the
-    /// root is marked with
-    /// [`super::control::ScrollControllerMembership`] and
-    /// reconciled into the registry by the sync pass, so
-    /// [`super::control::ScrollToController`] drives this view
-    /// together with every other view carrying the same id.
+    /// This is Flutter `ScrollController.attach`, reached through
+    /// `CustomScrollView.controller` (SCROLL-30/WP-25-2).
+    ///
+    /// Identical to [`super::view::ScrollView::controller`]: the root is
+    /// marked with [`super::control::ScrollControllerMembership`] and
+    /// reconciled into the registry by the sync pass.
+    /// [`super::control::ScrollToController`] then drives this view together
+    /// with every other view carrying the same id.
     #[must_use]
     pub fn controller(mut self, id: impl Into<ControllerId>) -> Self {
         self.controller = Some(id.into());
         self
     }
 
-    /// Marks the spawned view as the primary scroll view (Flutter
-    /// `CustomScrollView.primary` under a `PrimaryScrollController`;
-    /// SCROLL-30/WP-25-2): a [`super::control::ScrollToTop`] request
-    /// animates it to offset zero. Identical to
-    /// [`super::view::ScrollView::primary`].
+    /// Marks the spawned view as the primary scroll view.
+    ///
+    /// This is Flutter `CustomScrollView.primary` under a
+    /// `PrimaryScrollController` (SCROLL-30/WP-25-2): a
+    /// [`super::control::ScrollToTop`] request animates it to offset zero.
+    /// Identical to [`super::view::ScrollView::primary`].
     #[must_use]
     pub const fn primary(mut self, primary: bool) -> Self {
         self.primary = primary;
@@ -936,20 +959,23 @@ impl CustomScrollView {
     }
 
     /// Keys this view's offset into the
-    /// [`super::control::ScrollRestorationStore`] (Flutter
-    /// `CustomScrollView.restorationId`; SCROLL-30/WP-25-2): the
-    /// offset is saved whenever scrolling ends and restored on the
-    /// first sync pass of a later view spawned with the same id.
-    /// Identical to [`super::view::ScrollView::restoration_id`]; a
-    /// saved offset wins over [`Self::offset_px`] when present.
+    /// [`super::control::ScrollRestorationStore`].
+    ///
+    /// This is Flutter `CustomScrollView.restorationId` (SCROLL-30/WP-25-2):
+    /// the offset is saved whenever scrolling ends and restored on the first
+    /// sync pass of a later view spawned with the same id.
+    ///
+    /// Identical to [`super::view::ScrollView::restoration_id`]. A saved
+    /// offset wins over [`Self::offset_px`] when present.
     #[must_use]
     pub fn restoration_id(mut self, id: &str) -> Self {
         self.restoration_id = Some(id.to_owned());
         self
     }
 
-    /// Scopes [`Self::restoration_id`] into a named restoration
-    /// bucket (Flutter's restoration bucket path; SCROLL-30/WP-25-2).
+    /// Scopes [`Self::restoration_id`] into a named restoration bucket.
+    ///
+    /// This is Flutter's restoration bucket path (SCROLL-30/WP-25-2).
     /// Identical to [`super::view::ScrollView::restoration_bucket`].
     #[must_use]
     pub fn restoration_bucket(mut self, bucket: &str) -> Self {
@@ -970,17 +996,18 @@ impl CustomScrollView {
         self
     }
 
-    /// Sets the overscroll indicator paint (Flutter
-    /// `ScrollBehavior.buildOverscrollIndicator` on a
-    /// `CustomScrollView`; SCROLL-30/WP-25-2).
+    /// Sets the overscroll indicator paint.
+    ///
+    /// This is Flutter `ScrollBehavior.buildOverscrollIndicator` on a
+    /// `CustomScrollView` (SCROLL-30/WP-25-2).
     ///
     /// Identical to [`super::view::ScrollView::overscroll_indicator`]:
-    /// [`OverscrollIndicatorMode::Glow`] spawns the edge-glow nodes
-    /// (see [`Self::overscroll_glow_color`]), `Stretch` paints
-    /// through the content wrapper, `None` paints nothing. An
-    /// explicit builder call wins over the inherited
-    /// [`super::behavior::ScrollBehaviorResource::overscroll`]
-    /// switch.
+    /// [`OverscrollIndicatorMode::Glow`] spawns the edge-glow nodes (see
+    /// [`Self::overscroll_glow_color`]), `Stretch` paints through the
+    /// content wrapper, and `None` paints nothing.
+    ///
+    /// An explicit builder call wins over the inherited
+    /// [`super::behavior::ScrollBehaviorResource::overscroll`] switch.
     #[must_use]
     pub const fn overscroll_indicator(mut self, mode: OverscrollIndicatorMode) -> Self {
         self.overscroll = Some(OverscrollIndicator::new(mode));
@@ -1147,10 +1174,10 @@ struct SpawnedSliverContent {
     mapping: SliverOffsetMapping,
 }
 
-/// Spawns the spacer and section containers under the root,
-/// builds the viewport state, and runs the initial reconcile so
-/// the pre-layout window already paints (the `VirtualListView`
-/// spawn pattern).
+/// Spawns the spacer and section containers under the root.
+///
+/// Builds the viewport state and runs the initial reconcile so the
+/// pre-layout window already paints (the `VirtualListView` spawn pattern).
 fn spawn_sliver_content(args: SpawnSliverContent<'_, '_, '_, '_>) -> SpawnedSliverContent {
     let SpawnSliverContent {
         commands,
@@ -1283,8 +1310,9 @@ struct SliverRootSpawn<'w, 'l, 'a> {
     overscroll: Option<OverscrollIndicator>,
 }
 
-/// Inserts the root components of a spawned sliver viewport:
-/// states, sections, scroll position/config, the a11y node, plus
+/// Inserts the root components of a spawned sliver viewport.
+///
+/// Adds states, sections, scroll position/config, the a11y node, plus
 /// pickable/safe-area/drag-observer/scrollbar registration.
 /// Deliberately **no** stock `ScrollArea` (see `VirtualListView`).
 fn insert_sliver_root(spawn: SliverRootSpawn<'_, '_, '_>) {

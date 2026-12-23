@@ -290,11 +290,12 @@ impl Md3TextField {
     }
 
     /// Crate-internal: spawns the supporting/counter footer row even
-    /// when no supporting, counter, or error text exists yet (the
-    /// default, so a validation error that appears later has a node
-    /// to render into, B25-05). Hosts that own their supporting line
-    /// outside the field (the dropdown-menu trigger) pass `false` to
-    /// keep the legacy spawn-only footer.
+    /// when no supporting, counter, or error text exists yet.
+    ///
+    /// This is the default, so a validation error that appears later
+    /// has a node to render into (B25-05). Hosts that own their
+    /// supporting line outside the field (the dropdown-menu trigger)
+    /// pass `false` to keep the legacy spawn-only footer.
     #[must_use]
     pub(crate) const fn footer_always_spawned(mut self, always: bool) -> Self {
         self.always_footer = always;
@@ -420,10 +421,11 @@ impl Md3TextField {
     ///
     /// The returned entity owns the [`Md3TextFieldState`], an
     /// [`Md3InteractionState`], the theme role markers, and the label / value /
-    /// supporting-text children. The state can be edited directly; use the
-    /// state's mutating methods to receive the semantic change events. The value
-    /// child additionally mirrors the text into a native [`TextInput`] buffer
-    /// (see [`Md3NativeTextInput`]).
+    /// supporting-text children.
+    ///
+    /// The state can be edited directly; use the state's mutating methods to
+    /// receive the semantic change events. The value child additionally mirrors
+    /// the text into a native [`TextInput`] buffer (see [`Md3NativeTextInput`]).
     #[allow(
         clippy::too_many_lines,
         reason = "cohesive spawn of the widget subtree and its observers"

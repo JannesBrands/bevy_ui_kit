@@ -4,19 +4,22 @@
 //! `Decrement`, `SetValue`) on slider nodes through the projected
 //! `SemanticsProperties` (withheld while disabled) and translates
 //! platform `ActionRequest`s into the `Semantics*` entity events
-//! (`bevy_ui_foundation::a11y`). These observers consume them:
-//! the step size comes from [`Md3SliderState::semantic_step`] (the
-//! keyboard contract: 5 % continuous, `1/divisions` discrete —
-//! Flutter's `_semanticActionUnit`, `slider.dart:1980`), the value is
-//! written through the state setters (clamp + snap), mirrored into
-//! the native `SliderValue`, and bracketed by the same
-//! ChangeStart/Changed/ChangeEnd sequence the keyboard path emits
-//! (Flutter's `increaseAction`/`decreaseAction`,
-//! `slider.dart:1994-2018`). An event targeted at a range slider's
-//! upper thumb adjusts `range_end` (Flutter wires separate
-//! increase/decrease actions per thumb, `range_slider.dart:1877-1887`);
-//! the root node's formatted `value_text` refreshes after the step
-//! (AccessKit has no increased/decreased text carrier).
+//! (`bevy_ui_foundation::a11y`). These observers consume them.
+//!
+//! The step size comes from [`Md3SliderState::semantic_step`], the
+//! keyboard contract: 5 % continuous, `1/divisions` discrete
+//! (Flutter's `_semanticActionUnit`, `slider.dart:1980`).
+//!
+//! The value is written through the state setters (clamp + snap),
+//! mirrored into the native `SliderValue`, and bracketed by the same
+//! `ChangeStart`/`Changed`/`ChangeEnd` sequence the keyboard path emits
+//! (Flutter's `increaseAction`/`decreaseAction`, `slider.dart:1994-2018`).
+//!
+//! An event targeted at a range slider's upper thumb adjusts
+//! `range_end` (Flutter wires separate increase/decrease actions per
+//! thumb, `range_slider.dart:1877-1887`). The root node's formatted
+//! `value_text` refreshes after the step, since `AccessKit` has no
+//! increased/decreased text carrier.
 //!
 //! Interaction modes do not gate these actions: Flutter's
 //! `allowedInteraction` only constrains pointer gestures, while the
@@ -261,10 +264,11 @@ pub(super) fn on_md3_slider_semantics_decrement(
     );
 }
 
-/// Applies an assistive-technology set-value: the requested numeric
-/// value through the same clamp/snap/paint/emit path as a step
-/// (payloads outside the range clamp, per the state setters).
-/// Textual payloads are dropped — a slider is a numeric control.
+/// Applies an assistive-technology set-value request.
+///
+/// The requested numeric value goes through the same clamp/snap/paint/emit
+/// path as a step (payloads outside the range clamp, per the state setters).
+/// Textual payloads are dropped: a slider is a numeric control.
 #[allow(
     clippy::too_many_arguments,
     reason = "observer wiring; each query mirrors one slider facet"
@@ -378,10 +382,11 @@ pub(super) fn on_md3_slider_semantics_set_value(
     );
 }
 
-/// Resolves a semantics event target to its owning slider and handle:
-/// walking up from `target`, passing the upper thumb marks the upper
-/// handle (`range_end`); reaching the slider root first (or the root
-/// itself) marks the primary handle.
+/// Resolves a semantics event target to its owning slider and handle.
+///
+/// Walking up from `target`, passing the upper thumb marks the upper handle
+/// (`range_end`); reaching the slider root first (or the root itself) marks
+/// the primary handle.
 fn resolve_semantics_target(
     target: Entity,
     parents: &Query<&ChildOf>,

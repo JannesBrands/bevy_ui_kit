@@ -19,15 +19,19 @@ use super::common::{
     spawn_caption, spawn_card, spawn_row, spawn_text, spawn_text_weighted, wrap_text,
 };
 
+/// Marks the text that displays the current backdrop filter specification.
 #[derive(Component)]
 struct BackdropSpecLabel;
 
+/// Marks the overlay that carries the current backdrop filter and fallback fill.
 #[derive(Component)]
 struct BackdropPreview;
 
+/// Marks the centred label drawn over the backdrop preview overlay.
 #[derive(Component)]
 struct BackdropPreviewText;
 
+/// Holds the preset, blur opt-in, and bar alpha chosen in the controls.
 #[derive(Component, Clone, Copy)]
 struct BackdropDemoState {
     preset: u32,
@@ -35,6 +39,7 @@ struct BackdropDemoState {
     bar_alpha: f32,
 }
 
+/// Builds the `CUP-F08` page for inspecting bar and popup backdrop filters.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -227,6 +232,7 @@ fn preview_text_color(theme: &CupertinoThemeData) -> Color {
     theme.resolved_color(&CupertinoColors::LABEL)
 }
 
+/// Computes the filter and translucent fallback fill for the current state.
 fn compute_backdrop(
     theme: &CupertinoThemeData,
     state: &BackdropDemoState,
@@ -252,6 +258,7 @@ fn compute_backdrop(
     }
 }
 
+/// Formats the active preset, source call, and filter values for display.
 fn backdrop_spec_text(theme: &CupertinoThemeData, state: &BackdropDemoState) -> String {
     let (filter, _) = compute_backdrop(theme, state);
     let preset = if state.preset == 1 {
@@ -279,6 +286,7 @@ fn backdrop_spec_text(theme: &CupertinoThemeData, state: &BackdropDemoState) -> 
     )
 }
 
+/// Applies the computed filter, fill, and labels to the preview entities.
 fn apply_backdrop(
     theme: &CupertinoThemeData,
     state: &BackdropDemoState,
@@ -301,6 +309,7 @@ fn apply_backdrop(
     }
 }
 
+/// Stores the selected preset and reapplies the backdrop preview.
 fn on_backdrop_preset_changed(
     changed: On<CupertinoSegmentedChanged>,
     theme: Res<CupertinoThemeData>,
@@ -315,6 +324,7 @@ fn on_backdrop_preset_changed(
     }
 }
 
+/// Stores the bar blur opt-in and reapplies the backdrop preview.
 fn on_bar_blur_switch(
     changed: On<CupertinoSwitchChanged>,
     theme: Res<CupertinoThemeData>,
@@ -329,6 +339,7 @@ fn on_bar_blur_switch(
     }
 }
 
+/// Stores the bar alpha from the slider and reapplies the preview.
 fn on_bar_alpha_changed(
     changed: On<CupertinoSliderChanged>,
     theme: Res<CupertinoThemeData>,
@@ -343,6 +354,7 @@ fn on_bar_alpha_changed(
     }
 }
 
+/// Flips the theme brightness and reapplies the backdrop preview.
 fn on_backdrop_brightness(
     _: On<CupertinoActivated>,
     mut theme: ResMut<CupertinoThemeData>,

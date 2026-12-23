@@ -1,7 +1,8 @@
-//! Sliver viewport sync: state, placement components, and the
-//! systems that lay the sequence out and reconcile item windows
-//! (the ECS half of [`super::sliver_view`]; see that module's docs
-//! for the composition).
+//! Sliver viewport sync: state, placement components, and the systems that lay out
+//! the sequence and reconcile item windows.
+//!
+//! This is the ECS half of [`super::sliver_view`]; see that module's docs for the
+//! composition.
 
 use super::config::AxisDirection;
 use super::notifications::ScrollDirection;
@@ -67,12 +68,12 @@ pub struct SliverSectionRuntime {
     /// Floating-header history for a persistent-header section
     /// (unused by every other section kind).
     pub header_state: FloatingHeaderState,
-    /// Harvested main-axis extents per item index for a
-    /// measured-list section (WP-25-10): the dead-reckoning prefix
-    /// cache. Entries survive despawn of their item, like
-    /// Flutter's laid-out child extents, but entries at or beyond
-    /// the live item count are pruned each refresh; regrown items
-    /// measure anew when materialized.
+    /// Harvested main-axis extents per item index for a measured-list section.
+    ///
+    /// This is the dead-reckoning prefix cache (WP-25-10). Entries survive
+    /// despawn of their item, like Flutter's laid-out child extents, but
+    /// entries at or beyond the live item count are pruned each refresh;
+    /// regrown items measure anew when materialized.
     pub measured_item_extents_px: HashMap<usize, f32>,
     /// Effective (measured-or-estimated) item extents the current
     /// frame lays the section out with (`None` for every other
@@ -153,12 +154,12 @@ pub struct SliverSectionPosition {
 
 /// Absolute placement of one materialized sliver item.
 ///
-/// The item sits inside its section container; Flutter forces
-/// tight child constraints for list/grid items, so the position
-/// system writes these sizes unconditionally — factories must not
-/// rely on their own main/cross size. Measured-list items are the
-/// exception (`measure_main_axis`): they keep their factory size
-/// along the main axis so the sync can harvest it (Flutter's
+/// The item sits inside its section container. Flutter forces tight child
+/// constraints for list/grid items, so the position system writes these sizes
+/// unconditionally: factories must not rely on their own main/cross size.
+///
+/// Measured-list items are the exception (`measure_main_axis`): they keep their
+/// factory size along the main axis so the sync can harvest it (Flutter's
 /// `RenderSliverList` children determine their own main extent).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
 pub struct SliverItemPosition {
@@ -176,10 +177,10 @@ pub struct SliverItemPosition {
     pub cross_extent_px: f32,
     /// Axis the offsets run along.
     pub axis: ScrollAxis,
-    /// Whether the position system must leave the item's
-    /// main-axis size to its factory (measured-list items, whose
-    /// laid-out size the sync harvests; WP-25-10). Every other
-    /// section forces tight sizes like Flutter.
+    /// Whether the position system must leave the item's main-axis size to its factory.
+    ///
+    /// Set for measured-list items, whose laid-out size the sync harvests
+    /// (WP-25-10). Every other section forces tight sizes like Flutter.
     pub measure_main_axis: bool,
 }
 
@@ -201,9 +202,10 @@ pub(super) const fn vec_with_main_cross(axis: ScrollAxis, main: f32, cross: f32)
 
 /// Item range of `section` intersecting the section-local window
 /// `window_start..window_end` at `cross_axis_extent`.
+///
 /// `effective_item_extents_px` carries a measured section's
-/// measured-or-estimated extents for this frame (`None` falls back
-/// to the section's own estimates).
+/// measured-or-estimated extents for this frame (`None` falls back to the
+/// section's own estimates).
 fn section_window_range(
     section: &SliverSection,
     cross_axis_extent: f32,
@@ -325,12 +327,16 @@ pub(super) fn reconcile_all_sections(
     }
 }
 
-/// Reconciles one section (recursing through padding): despawns
-/// items outside `window_start..window_end` (section-local, already
-/// shifted by padding), spawns missing items in-window, and writes
-/// placements that changed. Box sections keep their single child
-/// once built (Flutter lays the box out every pass; respawning it
-/// would lose host state for no viewport gain).
+/// Reconciles one section against the materialized window, recursing through padding.
+///
+/// Despawns items outside `window_start..window_end` (section-local, already
+/// shifted by padding), spawns missing items in-window, and writes placements
+/// that changed.
+///
+/// Box and persistent-header sections keep their single child once built:
+/// Flutter lays the box out every pass, and respawning it would lose host
+/// state for no viewport gain. A pinned/floating header also paints long
+/// after its scroll slot leaves the cache window.
 #[allow(
     clippy::too_many_arguments,
     clippy::fn_params_excessive_bools,
@@ -756,16 +762,16 @@ fn sync_spacer_extent(
     }
 }
 
-/// Writes the laid-out extents/offset back into the shared scroll
-/// state and the paint-clamped `ScrollPosition` (SCROLL-31/WP-28-1).
+/// Writes the laid-out extents/offset back into the shared scroll state and `ScrollPosition`.
 ///
 /// The shared state keeps Flutter pixels: `min_extent`/`content_extent`
 /// come from the layout's `min_scroll_extent_px`/`max_scroll_extent_px`
-/// through the `applyContentDimensions` bounds (so metrics,
-/// notifications, and restoration are in pixels terms), while the
-/// centered window shift and paint maximum feed the shared state's
-/// painted-window mapping. `ScrollPosition` carries the paint-clamped
-/// spacer window start, mirrored on a reversed axis.
+/// through the `applyContentDimensions` bounds, so metrics, notifications,
+/// and restoration are in pixels terms.
+///
+/// The centered window shift and paint maximum feed the shared state's
+/// painted-window mapping. The paint-clamped `ScrollPosition` carries the
+/// spacer window start, mirrored on a reversed axis (SCROLL-31/WP-28-1).
 #[allow(
     clippy::too_many_arguments,
     clippy::fn_params_excessive_bools,
@@ -846,10 +852,11 @@ fn sync_scroll_extents_and_position(
     }
 }
 
-/// Advances the floating histories once at the clamped offset
-/// and lays the sequence out for real (the resolved header
-/// slivers paint the reveal geometry, and measured sections lay
-/// out against their harvested effective extents).
+/// Advances floating-header histories once at the clamped offset and lays the
+/// sequence out for real.
+///
+/// The resolved header slivers paint the reveal geometry, and measured
+/// sections lay out against their harvested effective extents.
 #[allow(
     clippy::too_many_arguments,
     reason = "sequence layout parameters threaded into one helper"
@@ -1031,9 +1038,11 @@ pub fn sync_sliver_viewport_system(
     }
 }
 
-/// Writes one frame's layout back: spacer size, shrink-wrap root
-/// size, shared scroll extents/position, section-container
-/// placements, then the stored layout + item reconcile.
+/// Writes one frame's layout back to the ECS.
+///
+/// In order: spacer size, shrink-wrap root size, shared scroll
+/// extents/position, section-container placements, then the stored layout and
+/// item reconcile.
 #[allow(
     clippy::too_many_arguments,
     reason = "sync pass fields threaded into one write-back helper"
@@ -1125,12 +1134,12 @@ fn sync_node_main_extent(
     }
 }
 
-/// Stores the final layout on the viewport state (bypassing its
-/// change detection, like the write-back above: `last_layout` and
-/// the section runtime caches are this sync pass's own snapshots,
-/// rewritten every frame, with no `Changed<SliverViewportState>`
-/// consumer — ARCH-FND-01) and reconciles every section's
-/// materialized window against it.
+/// Stores the final layout and reconciles every section's materialized window.
+///
+/// The store bypasses change detection, like the write-back above:
+/// `last_layout` and the section runtime caches are this sync pass's own
+/// snapshots, rewritten every frame, with no `Changed<SliverViewportState>`
+/// consumer (ARCH-FND-01).
 #[allow(
     clippy::too_many_arguments,
     reason = "sync pass fields threaded into one write-back helper"

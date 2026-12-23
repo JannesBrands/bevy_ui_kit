@@ -107,12 +107,14 @@ use std::collections::HashMap;
 /// Set by [`crate::UiFoundationPlugin`] in `build` and re-evaluated in
 /// `finish` (see `refresh_native_tab_navigation_active`), so the
 /// registration order of the foundation plugin against the host's
-/// `DefaultPlugins`/design-crate bundles does not matter. While this is
-/// `true` *and* a primary window exists (upstream attaches its observer
-/// to the primary window at `Startup`), Bevy's tab observer owns
-/// `Tab`/`Shift+Tab` and the foundation headless polling traversal
+/// `DefaultPlugins`/design-crate bundles does not matter.
+///
+/// While this is `true` *and* a primary window exists (upstream attaches
+/// its observer to the primary window at `Startup`), Bevy's tab observer
+/// owns `Tab`/`Shift+Tab` and the foundation headless polling traversal
 /// stays off — the string [`FocusScopeState`] then only mirrors
 /// [`InputFocus`](bevy::input_focus::InputFocus) for bound entities.
+///
 /// While `false`, or with no primary window (headless hosts included),
 /// the polling traversal is the one stepping engine: a lone
 /// `TabNavigationPlugin` without dispatch — or without a window for its
@@ -126,16 +128,6 @@ use std::collections::HashMap;
 #[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct NativeTabNavigationActive(pub bool);
 
-/// Re-evaluates [`NativeTabNavigationActive`] against the app's current
-/// plugin set and inserts it.
-///
-/// Called from [`crate::UiFoundationPlugin`]'s `build` (covering hosts
-/// that register the navigation plugins first) and again from its
-/// `finish` (covering hosts and design-crate bundles that register them
-/// afterwards — `CupertinoPlugin` registers the navigation plugins after
-/// the foundation layer inside its own `build`, so only `finish` sees
-/// the final set). Idempotent: the resource is simply overwritten with
-/// the current answer.
 /// Whether Bevy's native focused-input dispatch is registered in
 /// this app: `InputDispatchPlugin` alone (WP-22-5/F-03).
 ///
@@ -144,21 +136,25 @@ pub struct NativeTabNavigationActive(pub bool);
 /// `finish` against the final plugin set (see
 /// `refresh_native_input_dispatch_active`), and seeded by
 /// [`super::AppInteractionUiExt::register_interaction_primitives`]
-/// for direct callers. While this is `true` *and* a primary window
-/// exists (upstream dispatch reads `Single<PrimaryWindow>` and
-/// does nothing without one), the foundation keyboard paths run as
-/// `On<FocusedInput<KeyboardInput>>` observers in `PreUpdate`
-/// dispatch — the same channel native widgets and the tab observer
-/// already use — and the `Update` polling systems stand down, so
-/// a key is never handled twice and a `Handled` key can actually
-/// suppress the ancestors' shortcut/escape handling via
-/// `propagate(false)` (Flutter's `Focus.onKeyEvent` bubble,
-/// `focus_manager.dart:2366-2374`). In every other shape (no
-/// dispatch plugin, or no primary window for it to dispatch to —
-/// headless hosts included) the polling systems are the one
-/// dispatch engine, unchanged. The resource is absent when the
-/// polling systems are used standalone without
-/// [`crate::UiFoundationPlugin`]/`register_interaction_primitives`;
+/// for direct callers.
+///
+/// While this is `true` *and* a primary window exists (upstream dispatch
+/// reads `Single<PrimaryWindow>` and does nothing without one), the
+/// foundation keyboard paths run as `On<FocusedInput<KeyboardInput>>`
+/// observers in `PreUpdate` dispatch — the same channel native widgets
+/// and the tab observer already use.
+///
+/// The `Update` polling systems then stand down, so a key is never
+/// handled twice and a `Handled` key can actually suppress the
+/// ancestors' shortcut/escape handling via `propagate(false)` (Flutter's
+/// `Focus.onKeyEvent` bubble, `focus_manager.dart:2366-2374`).
+///
+/// In every other shape (no dispatch plugin, or no primary window for
+/// it to dispatch to — headless hosts included) the polling systems are
+/// the one dispatch engine, unchanged.
+///
+/// The resource is absent when the polling systems are used standalone
+/// without [`crate::UiFoundationPlugin`]/`register_interaction_primitives`;
 /// they then poll (headless-first default).
 #[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct NativeInputDispatchActive(pub bool);
@@ -168,11 +164,12 @@ pub struct NativeInputDispatchActive(pub bool);
 ///
 /// Called from [`crate::UiFoundationPlugin`]'s `build` and again
 /// from its `finish` (covering bundles that register
-/// `InputDispatchPlugin` after the foundation layer — Md3/Cupertino
-/// do so inside their own `build`, so only `finish` sees the final
-/// set), plus from `register_interaction_primitives` for direct
-/// callers. Idempotent: the resource is simply overwritten with
-/// the current answer.
+/// `InputDispatchPlugin` after the foundation layer), plus from
+/// `register_interaction_primitives` for direct callers.
+///
+/// Md3/Cupertino register the plugin inside their own `build`, so
+/// only `finish` sees the final set. Idempotent: the resource is
+/// simply overwritten with the current answer.
 #[allow(
     clippy::redundant_pub_crate,
     reason = "probe refresh shared with the crate root via the crate-visible re-export in input/mod.rs; the private module alone does not surface it there"
@@ -184,10 +181,12 @@ pub(crate) fn refresh_native_input_dispatch_active(app: &mut App) {
 }
 
 /// Returns `true` when the native dispatch path owns this frame's
-/// keyboard input: the [`NativeInputDispatchActive`] probe is on
-/// *and* a primary window exists for upstream dispatch to target
-/// (without one, `dispatch_focused_input` never triggers, so the
-/// polling fallback must stay live — WP-22-5/F-03 gate).
+/// keyboard input.
+///
+/// The [`NativeInputDispatchActive`] probe must be on *and* a primary
+/// window must exist for upstream dispatch to target. Without a window,
+/// `dispatch_focused_input` never triggers, so the polling fallback must
+/// stay live (WP-22-5/F-03 gate).
 #[must_use]
 #[allow(
     clippy::redundant_pub_crate,
@@ -208,19 +207,24 @@ pub(crate) fn native_dispatch_owns(
 /// `finish` against the final plugin set (see
 /// `refresh_native_directional_navigation_active`), and seeded by
 /// [`super::AppInteractionUiExt::register_interaction_primitives`]
-/// for direct callers. The plugin registers the
+/// for direct callers.
+///
+/// The plugin registers the
 /// [`DirectionalNavigationMap`](bevy::input_focus::directional_navigation::DirectionalNavigationMap)
 /// and the `AutoNavigationConfig` the map feed
 /// ([`super::sync_directional_navigation_map_system`]) and the
 /// `AutoDirectionalNavigator` delegation in
-/// [`super::handle_focus_directional_system`] read; upstream registers
-/// no observer of its own, so a foundation arrow system is the caller
-/// (Flutter's `DirectionalFocusAction`,
-/// `focus_traversal.dart:2522`). While the probe is explicitly
-/// `false` the feed and the navigator tier stand down (manual map
-/// edges still work through the design crates' own map consult); a
-/// missing probe resource (systems used standalone) leaves the
-/// resource-presence checks in charge, mirroring the tab-rank sync.
+/// [`super::handle_focus_directional_system`] read.
+///
+/// Upstream registers no observer of its own, so a foundation arrow
+/// system is the caller (Flutter's `DirectionalFocusAction`,
+/// `focus_traversal.dart:2522`).
+///
+/// While the probe is explicitly `false` the feed and the navigator
+/// tier stand down (manual map edges still work through the design
+/// crates' own map consult); a missing probe resource (systems used
+/// standalone) leaves the resource-presence checks in charge,
+/// mirroring the tab-rank sync.
 #[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct NativeDirectionalNavigationActive(pub bool);
 
@@ -229,11 +233,12 @@ pub struct NativeDirectionalNavigationActive(pub bool);
 ///
 /// Called from [`crate::UiFoundationPlugin`]'s `build` and again
 /// from its `finish` (covering bundles that register
-/// `DirectionalNavigationPlugin` after the foundation layer — Md3 and
-/// Cupertino do so inside their own `build`, so only `finish` sees
-/// the final set), plus from `register_interaction_primitives` for
-/// direct callers. Idempotent: the resource is simply overwritten
-/// with the current answer.
+/// `DirectionalNavigationPlugin` after the foundation layer), plus
+/// from `register_interaction_primitives` for direct callers.
+///
+/// Md3 and Cupertino register the plugin inside their own `build`, so
+/// only `finish` sees the final set. Idempotent: the resource is
+/// simply overwritten with the current answer.
 #[allow(
     clippy::redundant_pub_crate,
     reason = "probe refresh shared with the crate root via the crate-visible re-export in input/mod.rs; the private module alone does not surface it there"
@@ -244,6 +249,18 @@ pub(crate) fn refresh_native_directional_navigation_active(app: &mut App) {
     ));
 }
 
+/// Re-evaluates [`NativeTabNavigationActive`] against the app's current
+/// plugin set and inserts it.
+///
+/// Called from [`crate::UiFoundationPlugin`]'s `build` (covering hosts
+/// that register the navigation plugins first) and again from its
+/// `finish` (covering hosts and design-crate bundles that register them
+/// afterwards).
+///
+/// `CupertinoPlugin`, for example, registers the navigation plugins
+/// after the foundation layer inside its own `build`, so only `finish`
+/// sees the final set. Idempotent: the resource is simply overwritten
+/// with the current answer.
 #[allow(
     clippy::redundant_pub_crate,
     reason = "probe refresh shared with the crate root via the crate-visible re-export in input/mod.rs; the private module alone does not surface it there"
@@ -264,32 +281,39 @@ pub(crate) fn refresh_native_tab_navigation_active(app: &mut App) {
 /// now (WP-22-1/F-01, WP-25-3/FOK-18+F-38).
 ///
 /// Plugin presence ([`NativeTabNavigationActive`]) and a primary window
-/// are necessary but not sufficient — upstream
-/// `TabNavigation::navigate` returns `NoTabGroups` while no group is
-/// queryable (its group query requires `Children`) and
+/// are necessary but not sufficient.
+///
+/// Upstream `TabNavigation::navigate` returns `NoTabGroups` while no
+/// group is queryable (its group query requires `Children`) and
 /// `NoFocusableEntities` while every group subtree holds no visible
-/// sequential stop, and its observer only recovers from
+/// sequential stop; its observer only recovers from
 /// `NoTabGroupForCurrentFocus` by jumping to the first gathered stop.
+///
 /// Gating the polling/fallback engines on plugin presence alone
 /// therefore left `Tab` dead in the default windowed app, where no
-/// group exists at all (F-01). The gate is decided *per focused
-/// entity* ([`Self::is_gatherable_for`]): upstream gathers from the
-/// focused entity's nearest `TabGroup` ancestor (a modal group traps
-/// the gather inside itself; a non-modal group gathers every
-/// non-modal group), exactly the shape its gather walks (bounded by
-/// `MAX_ANCESTOR_WALK`, like the other ancestor walks). Existence of a
-/// gathered stop *somewhere* is not enough: a focus in a parentless
-/// root without a group ancestor must keep the polling/fallback
-/// engines, not be jumped into a foreign group by upstream's
-/// `NoTabGroupForCurrentFocus` recovery (FOK-18). The non-modal root
-/// group spawned on the primary window
+/// group exists at all (F-01).
+///
+/// The gate is decided *per focused entity* ([`Self::is_gatherable_for`]):
+/// upstream gathers from the focused entity's nearest `TabGroup`
+/// ancestor (a modal group traps the gather inside itself; a non-modal
+/// group gathers every non-modal group), exactly the shape its gather
+/// walks. The walk is bounded by `MAX_ANCESTOR_WALK`, like the other
+/// ancestor walks.
+///
+/// Existence of a gathered stop *somewhere* is not enough: a focus in a
+/// parentless root without a group ancestor must keep the
+/// polling/fallback engines, not be jumped into a foreign group by
+/// upstream's `NoTabGroupForCurrentFocus` recovery (FOK-18).
+///
+/// The non-modal root group spawned on the primary window
 /// (`spawn_root_tab_group_on_primary_windows`) gathers only
-/// window-parented subtrees; parentless Bevy UI roots gather once
-/// `ensure_root_tab_groups_on_parentless_roots` materializes the
-/// root group on the root container (or a host group container, a
-/// [`FocusSurface`](super::FocusSurface) built with `tab_group(..)`,
-/// or a modal dialog/sheet subtree provides the ancestor). The
-/// [`NativeTabNavigationActive`] probe stays as the plugin-presence
+/// window-parented subtrees. Parentless Bevy UI roots gather once
+/// `ensure_root_tab_groups_on_parentless_roots` materializes the root
+/// group on the root container (or a host group container, a
+/// [`FocusSurface`](super::FocusSurface) built with `tab_group(..)`, or
+/// a modal dialog/sheet subtree provides the ancestor).
+///
+/// The [`NativeTabNavigationActive`] probe stays as the plugin-presence
 /// half and this parameter is the gather-presence half of every
 /// "native tab owns" gate.
 #[derive(SystemParam)]
@@ -312,12 +336,13 @@ pub struct TabGroupGatherable<'w, 's> {
 
 impl TabGroupGatherable<'_, '_> {
     /// Returns `true` when some visible `TabIndex >= 0` stop has a
-    /// `TabGroup` ancestor — the precondition for upstream's
-    /// `TabNavigation::navigate` to return a stop instead of
-    /// `NoTabGroups`/`NoFocusableEntities` (hidden stops are skipped
-    /// exactly as upstream's gather skips them; an entity with no
-    /// `InheritedVisibility` counts as visible, entities without
-    /// visibility propagation included).
+    /// `TabGroup` ancestor.
+    ///
+    /// That is the precondition for upstream's `TabNavigation::navigate`
+    /// to return a stop instead of `NoTabGroups`/`NoFocusableEntities`.
+    /// Hidden stops are skipped exactly as upstream's gather skips them;
+    /// an entity with no `InheritedVisibility` counts as visible,
+    /// entities without visibility propagation included.
     ///
     /// Existential over the whole app (WP-22-1/F-01). Kept for the
     /// no-current-focus case ([`Self::is_gatherable_for`] with `None`:
@@ -335,23 +360,26 @@ impl TabGroupGatherable<'_, '_> {
     }
 
     /// Returns `true` when upstream's tab engine would step *from
-    /// `entity`* without its `NoTabGroupForCurrentFocus` recovery
-    /// jump (WP-25-3/FOK-18): the entity has a `TabGroup` ancestor
-    /// (bounded by `MAX_ANCESTOR_WALK`; the entity itself does not
-    /// count, matching upstream's ancestor walk) and the gather
-    /// upstream performs from that nearest group — the modal group
-    /// itself for a modal ancestor, every non-modal group otherwise —
-    /// contains at least one visible sequential stop. An entity
-    /// outside every group never gathers, even when grouped stops
-    /// exist elsewhere: the polling/fallback engines own its `Tab`
+    /// `entity`* without its `NoTabGroupForCurrentFocus` recovery jump
+    /// (WP-25-3/FOK-18).
+    ///
+    /// The entity must have a `TabGroup` ancestor (bounded by
+    /// `MAX_ANCESTOR_WALK`; the entity itself does not count, matching
+    /// upstream's ancestor walk), and the gather upstream performs from
+    /// that nearest group must contain at least one visible sequential
+    /// stop. For a modal ancestor that is the modal group itself;
+    /// otherwise it is every non-modal group.
+    ///
+    /// An entity outside every group never gathers, even when grouped
+    /// stops exist elsewhere: the polling/fallback engines own its `Tab`
     /// then, instead of upstream jumping it into a foreign group.
     ///
     /// `None` (no current focus) falls back to the existential
     /// [`Self::is_gatherable`]: upstream returns the first gathered
     /// stop from no focus, so any gathered stop means the engine can
-    /// fire. Callers pass the primary window entity as `None`
-    /// upstream treats a window focus the same way (its recovery
-    /// lands on the first gathered stop).
+    /// fire. Callers pass the primary window entity as `None`; upstream
+    /// treats a window focus the same way (its recovery lands on the
+    /// first gathered stop).
     #[must_use]
     pub fn is_gatherable_for(&self, entity: Option<Entity>) -> bool {
         let Some(entity) = entity else {
@@ -383,11 +411,12 @@ impl TabGroupGatherable<'_, '_> {
     }
 
     /// Whether upstream's gather from `current_group` (the focused
-    /// entity's nearest group) would include `stop`: for a modal
-    /// group, `stop` must descend from it without crossing another
-    /// modal group (non-modal groups pass through); for a non-modal
-    /// group, `stop`'s own nearest group must be non-modal (upstream
-    /// gathers every non-modal group directly and skips modal
+    /// entity's nearest group) would include `stop`.
+    ///
+    /// For a modal group, `stop` must descend from it without crossing
+    /// another modal group (non-modal groups pass through). For a
+    /// non-modal group, `stop`'s own nearest group must be non-modal
+    /// (upstream gathers every non-modal group directly and skips modal
     /// subtrees).
     fn stop_gathered_from(&self, stop: Entity, current_group: (Entity, TabGroup)) -> bool {
         let (group_entity, group) = current_group;
@@ -412,8 +441,10 @@ impl TabGroupGatherable<'_, '_> {
 }
 
 /// Spawns the non-modal root `TabGroup::new(0)` on every primary window
-/// at `Startup` (WP-22-1/F-01) — Flutter's always-present root focus
-/// scope (`focus_manager.dart:1668`, traversal from
+/// at `Startup` (WP-22-1/F-01).
+///
+/// This is Flutter's always-present root focus scope
+/// (`focus_manager.dart:1668`, traversal from
 /// `focus_traversal.dart:780`) in Bevy terms.
 ///
 /// Registered by
@@ -421,15 +452,18 @@ impl TabGroupGatherable<'_, '_> {
 /// [`crate::UiFoundationPlugin`] hosts — including the Md3/Cupertino
 /// bundles, which register the foundation plugin — get it with no host
 /// wiring, and direct `register_interaction_primitives` callers get the
-/// same. A window already carrying a `TabGroup` keeps the host's value
+/// same.
+///
+/// A window already carrying a `TabGroup` keeps the host's value
 /// (order/modal are the host's choice there); the insert only fills the
 /// gap upstream's observer needs before its own `Startup` attach runs
-/// in the same schedule. This group gathers stops parented under the
-/// window itself (the common test/manual shape, and window-hosted
-/// subtrees); parentless Bevy UI roots are not window descendants and
-/// get their own root group from
-/// `ensure_root_tab_groups_on_parentless_roots` (WP-25-3/F-38) —
-/// see [`TabGroupGatherable`].
+/// in the same schedule.
+///
+/// This group gathers stops parented under the window itself (the
+/// common test/manual shape, and window-hosted subtrees). Parentless
+/// Bevy UI roots are not window descendants and get their own root
+/// group from `ensure_root_tab_groups_on_parentless_roots`
+/// (WP-25-3/F-38) — see [`TabGroupGatherable`].
 #[allow(
     clippy::redundant_pub_crate,
     reason = "registered from the sibling register module; the private focus_navigation module alone does not surface it there"
@@ -446,36 +480,41 @@ pub(crate) fn spawn_root_tab_group_on_primary_windows(
 }
 
 /// Materializes the non-modal root `TabGroup::new(0)` on every
-/// parentless Bevy UI root container (WP-25-3/F-38) — Flutter's
-/// always-present root focus scope (`focus_manager.dart:1668`) in
-/// Bevy terms, for the trees the window group cannot reach.
+/// parentless Bevy UI root container (WP-25-3/F-38).
+///
+/// This is Flutter's always-present root focus scope
+/// (`focus_manager.dart:1668`) in Bevy terms, for the trees the window
+/// group cannot reach.
 ///
 /// Bevy UI roots are parentless `Node` entities, not descendants of
 /// the primary window, so the window root group
 /// (`spawn_root_tab_group_on_primary_windows`) never gathers stops
 /// under them and the native engine never owned `Tab` in the default
-/// app shape. Inserting the root group on the root container itself
-/// makes its stops gatherable (upstream walks the group's
-/// descendants), so the native observer owns `Tab` for the default
-/// shape while the per-entity gate
-/// ([`TabGroupGatherable::is_gatherable_for`]) keeps ungrouped
-/// focuses (stops outside any `Node` root, before the first
+/// app shape.
+///
+/// Inserting the root group on the root container itself makes its
+/// stops gatherable (upstream walks the group's descendants), so the
+/// native observer owns `Tab` for the default shape. Meanwhile the
+/// per-entity gate ([`TabGroupGatherable::is_gatherable_for`]) keeps
+/// ungrouped focuses (stops outside any `Node` root, before the first
 /// materialization run) on the polling/fallback engines.
 ///
 /// Guards, all preserving existing ownership: a root that already
 /// carries a `TabGroup` keeps the host's value (order/modal are the
 /// host's choice); a root that is itself a sequential stop
-/// (`TabIndex >= 0`) is skipped — upstream excludes `TabGroup`
-/// entities from its gather, so grouping a stop root would drop the
-/// stop itself (its descendants are reached as before, through the
-/// fallback engines or a host group container). Primary windows are
-/// excluded (they get the window root group above).
+/// (`TabIndex >= 0`) is skipped.
+///
+/// Upstream excludes `TabGroup` entities from its gather, so grouping
+/// a stop root would drop the stop itself (its descendants are reached
+/// as before, through the fallback engines or a host group container).
+/// Primary windows are excluded (they get the window root group above).
 ///
 /// Registered by
 /// [`super::AppInteractionUiExt::register_interaction_primitives`]
 /// in `Startup` (roots spawned before the first update) and in
 /// `Update` at the head of the focus chain (roots spawned later
 /// gather from the next frame; a `Tab` press is never that fast).
+///
 /// Each run only inserts where the group is missing.
 #[allow(
     clippy::redundant_pub_crate,
@@ -500,20 +539,22 @@ pub(crate) fn ensure_root_tab_groups_on_parentless_roots(
     }
 }
 
-/// Maps builder flags to the Bevy `TabIndex` spawned on a focus surface
-/// (the initial value; [`sync_focus_tab_indices_system`] republishes
-/// the effective order as ranks while the native engine is registered,
-/// explicit indices excepted).
+/// Maps builder flags to the Bevy `TabIndex` spawned on a focus surface.
+///
+/// This is the initial value; [`sync_focus_tab_indices_system`]
+/// republishes the effective order as ranks while the native engine is
+/// registered, explicit indices excepted.
 ///
 /// Precedence (highest first): an explicit builder index; then
 /// `skip_traversal` (Flutter's `skipTraversal`,
 /// `focus_scope.dart:286-298`) as `-1` — out of sequential tab order but
 /// still directly/programmatically focusable; then a numeric
-/// [`FocusOrderKey`] as its clamped integer value (fractions truncate,
-/// negatives clamp to `0` because Bevy treats every negative index as
-/// "not sequential", which would silently drop negative Flutter orders
-/// from tabbing altogether); otherwise `0`. Lexical keys return the
-/// derived `skip_traversal`/`0` index — see the module docs.
+/// [`FocusOrderKey`] as its clamped integer value; otherwise `0`.
+///
+/// Fractions truncate, and negatives clamp to `0` because Bevy treats
+/// every negative index as "not sequential", which would silently drop
+/// negative Flutter orders from tabbing altogether. Lexical keys return
+/// the derived `skip_traversal`/`0` index — see the module docs.
 #[must_use]
 #[allow(
     clippy::redundant_pub_crate,
@@ -537,12 +578,15 @@ pub(crate) fn derived_tab_index(
 }
 
 /// Clamps a numeric Flutter order (`NumericFocusOrder`,
-/// `focus_traversal.dart:1847`) to a tabbable Bevy index: non-finite
-/// values fall back to `0`, the finite range saturates at the `i32`
-/// bounds, fractions truncate toward zero, and the result clamps to
-/// `>= 0` (see [`derived_tab_index`]). The exact `f64` key stays
-/// registered in the string scope, whose ordered policy never loses the
-/// fractional/negative ordering the Bevy index cannot express.
+/// `focus_traversal.dart:1847`) to a tabbable Bevy index.
+///
+/// Non-finite values fall back to `0`, the finite range saturates at the
+/// `i32` bounds, fractions truncate toward zero, and the result clamps to
+/// `>= 0` (see [`derived_tab_index`]).
+///
+/// The exact `f64` key stays registered in the string scope, whose
+/// ordered policy never loses the fractional/negative ordering the Bevy
+/// index cannot express.
 #[must_use]
 #[allow(
     clippy::cast_possible_truncation,
@@ -561,29 +605,36 @@ fn numeric_tab_index(order: f64) -> i32 {
 ///
 /// One authority, one order: while the [`NativeTabNavigationActive`]
 /// probe reports Bevy's native tab engine registered, Bevy's observer
-/// owns `Tab` — so the order it steps through must be the scope's, not
-/// hierarchy order over spawn-derived indices (lexical keys at `0`,
-/// numeric keys truncated and clamped `>= 0`, reading order and
-/// `descendantsAreTraversable` invisible natively). This system writes
-/// each surface's position in [`FocusScopeState::traversal_ids`] as its
-/// `TabIndex` (distinct ranks; Bevy sorts stably by tab group, then
-/// index) and `-1` for registered IDs that are not traversable —
-/// skipped, `canRequestFocus: false`, or inside an untraversable
-/// subtree — so they stay directly focusable but out of sequential
-/// order, exactly as in the scope. Registration, policy, flag, or
-/// rect changes are picked up on the next run (rects arrive from
-/// `sync_focus_rects_system`, registered before this system).
+/// owns `Tab`.
+///
+/// So the order it steps through must be the scope's, not hierarchy
+/// order over spawn-derived indices (lexical keys at `0`, numeric keys
+/// truncated and clamped `>= 0`, reading order and
+/// `descendantsAreTraversable` invisible natively).
+///
+/// This system writes each surface's position in
+/// [`FocusScopeState::traversal_ids`] as its `TabIndex` (distinct ranks;
+/// Bevy sorts stably by tab group, then index). Registered IDs that are
+/// not traversable — skipped, `canRequestFocus: false`, or inside an
+/// untraversable subtree — get `-1`, so they stay directly focusable but
+/// out of sequential order, exactly as in the scope.
+///
+/// Registration, policy, flag, or rect changes are picked up on the next
+/// run (rects arrive from `sync_focus_rects_system`, registered before
+/// this system).
 ///
 /// Exempt: surfaces spawned with an explicit builder `tab_index`
 /// (`ExplicitTabIndex`) keep the host's value, and surfaces whose ID
-/// is not (yet) registered in the scope are left alone. While the probe
-/// reports the engine *absent*, the system stands down and spawn-derived
-/// indices stand (the polling traversal owns the order then); with no
-/// probe resource at all (system registered standalone) it runs — the
-/// manual registrant asked for rank ownership explicitly. Entities
-/// carrying only a host-set `TabIndex` without a surface binding are
-/// never touched; their stops keep Bevy's hierarchy tie-break among
-/// equal indices, as before.
+/// is not (yet) registered in the scope are left alone.
+///
+/// While the probe reports the engine *absent*, the system stands down
+/// and spawn-derived indices stand (the polling traversal owns the order
+/// then); with no probe resource at all (system registered standalone)
+/// it runs — the manual registrant asked for rank ownership explicitly.
+///
+/// Entities carrying only a host-set `TabIndex` without a surface
+/// binding are never touched; their stops keep Bevy's hierarchy
+/// tie-break among equal indices, as before.
 #[allow(
     clippy::redundant_pub_crate,
     reason = "re-exported through the input module like the sibling focus systems; the private module alone does not surface it there"
@@ -630,18 +681,20 @@ pub fn sync_focus_tab_indices_system(
 }
 
 /// Returns `true` when the scope enclosing a surface already has a
-/// focused child — Flutter's `_Autofocus` gate
-/// (`focus_manager.dart:152-170`: autofocus applies only while
-/// `scope.focusedChild == null`).
+/// focused child.
+///
+/// This is Flutter's `_Autofocus` gate (`focus_manager.dart:152-170`:
+/// autofocus applies only while `scope.focusedChild == null`).
 ///
 /// `parent_id` is the surface's nearest enclosing surface ID (its
-/// registered scope parent), or `None` for a top-level surface. The
-/// root check is global: any focused ID's topmost ancestor is a focused
-/// child of the root scope, so a top-level autofocus never steals. A
-/// nested surface instead asks only about its own enclosing scope —
-/// focus elsewhere in the tree does not block it, while a focused
-/// sibling (or a focused descendant of a sibling subtree) under the
-/// same scope does, preserving first-wins per scope.
+/// registered scope parent), or `None` for a top-level surface.
+///
+/// The root check is global: any focused ID's topmost ancestor is a
+/// focused child of the root scope, so a top-level autofocus never
+/// steals. A nested surface instead asks only about its own enclosing
+/// scope — focus elsewhere in the tree does not block it, while a
+/// focused sibling (or a focused descendant of a sibling subtree) under
+/// the same scope does, preserving first-wins per scope.
 #[must_use]
 #[allow(
     clippy::redundant_pub_crate,
@@ -657,17 +710,20 @@ pub(crate) fn enclosing_scope_has_focused_child(
     parent_id.is_none_or(|parent| scope.has_focus(parent))
 }
 
-/// Steps `InputFocus` to the next or previous tab stop (WP-14/C52
-/// `textInputAction.next`/`previous`, Flutter
+/// Steps `InputFocus` to the next or previous tab stop.
+///
+/// This backs WP-14/C52 `textInputAction.next`/`previous` (Flutter
 /// `focusNode.nextFocus()`/`previousFocus()`,
 /// `editable_text.dart:4011-4014`).
 ///
 /// `stops` are `(TabIndex, Entity ordinal, entity)` triples already
 /// sorted ascending (the MD3 `TextInputAction` stepper order); the
-/// ordinal is [`bevy::ecs::entity::Entity`]'s generation-stripped
-/// index so equal `TabIndex` values keep spawn order. `current` is
-/// the entity whose stop to step from (the owning field root or the
-/// focused native value entity — either may carry the stop).
+/// ordinal is [`bevy::ecs::entity::Entity`]'s generation-stripped index
+/// so equal `TabIndex` values keep spawn order.
+///
+/// `current` is the entity whose stop to step from (the owning field
+/// root or the focused native value entity — either may carry the stop).
+///
 /// Returns the entity focus moved to, or `None` when fewer than two
 /// stops exist or there is no `InputFocus` resource.
 pub fn step_tab_focus(

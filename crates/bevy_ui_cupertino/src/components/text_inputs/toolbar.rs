@@ -1,3 +1,7 @@
+//! Text-editing chrome for Cupertino text fields: the iOS text selection
+//! toolbar (builder, spawn, show transition, button paint and actions) and
+//! the caret blink/geometry step system.
+
 use bevy::clipboard::Clipboard;
 use bevy_ui_foundation::numeric::positive_or;
 
@@ -575,21 +579,26 @@ fn focused_owner(focused: Entity, natives: &Query<&CupertinoNativeTextInput>) ->
 /// The toolbar carries no field link of its own, so the action targets the
 /// entity holding `InputFocus` (resolved to its owner when focus sits
 /// on the native value entity, WP-11/A-03) — the same field the keyboard
-/// shortcuts in `super::keyboard` edit, through the same helpers. In
-/// native mode the helpers write the controller state and the push
+/// shortcuts in `super::keyboard` edit, through the same helpers.
+///
+/// In native mode the helpers write the controller state and the push
 /// phase forwards the result into the native buffer (the WP-11
 /// toolbar-on-native-selection interface; a full selection-gesture
-/// layer is WP-19's). Cut copies the raw
-/// selection to the clipboard and deletes it, Copy keeps the selection,
-/// Paste inserts the clipboard contents over the selection, and Select All
-/// selects the whole value. Secure fields are never offered Copy/Cut: the
-/// action is suppressed entirely (no clipboard write, no state change, and
-/// no selection-action event) rather than firing a no-op event. Clipboard
-/// access is optional: without a `Clipboard` resource the state edits and
-/// the [`CupertinoTextSelectionAction`] event still happen, and a failed
-/// clipboard write logs a warning and keeps the selection on Cut. With no
-/// focused field only the event is emitted, preserving the original
-/// event-only behaviour for standalone toolbars.
+/// layer is WP-19's).
+///
+/// Cut copies the raw selection to the clipboard and deletes it, Copy
+/// keeps the selection, Paste inserts the clipboard contents over the
+/// selection, and Select All selects the whole value.
+///
+/// Secure fields are never offered Copy/Cut: the action is suppressed
+/// entirely (no clipboard write, no state change, and no selection-action
+/// event) rather than firing a no-op event.
+///
+/// Clipboard access is optional: without a `Clipboard` resource the state
+/// edits and the [`CupertinoTextSelectionAction`] event still happen, and
+/// a failed clipboard write logs a warning and keeps the selection on
+/// Cut. With no focused field only the event is emitted, preserving the
+/// original event-only behaviour for standalone toolbars.
 fn apply_toolbar_action(
     action: CupertinoTextSelectionActionKind,
     toolbar: Entity,
@@ -737,10 +746,11 @@ fn toolbar_action_label(
 /// foundation selection policy ([`CupertinoTextSelectionActionKind::allowed_by`]
 /// over the field's flags) instead of a second hand-derived matrix —
 /// notably a read-only secure field also loses Select All, which the
-/// former branch list missed. The `disabled` override stays on top
-/// because Cupertino disabled fields receive no interaction at all,
-/// while the flag-level policy deliberately still allows copying a
-/// disabled field's selection.
+/// former branch list missed.
+///
+/// The `disabled` override stays on top because Cupertino disabled fields
+/// receive no interaction at all, while the flag-level policy
+/// deliberately still allows copying a disabled field's selection.
 const fn toolbar_action_disabled(
     field: &CupertinoTextFieldState,
     action: CupertinoTextSelectionActionKind,
@@ -750,13 +760,16 @@ const fn toolbar_action_disabled(
 
 /// Advances caret blink phases and paints caret opacity/visibility.
 ///
-/// Runs after [`crate::components::text_inputs::sync_text_field_visuals_system`] so the focused flag it
-/// maintains (including the phase reset on focus gain) is already applied.
-/// The caret's absolute position in its stack (and the single-line
-/// scroll offset that keeps it visible) is owned by
-/// `super::text_field_scroll::sync_text_field_caret_scroll_system`,
-/// which runs right after this pass; this system paints only blink,
-/// size, radius, and colour.
+/// Runs after
+/// [`crate::components::text_inputs::sync_text_field_visuals_system`] so
+/// the focused flag it maintains (including the phase reset on focus
+/// gain) is already applied.
+///
+/// The caret's absolute position in its stack (and the single-line scroll
+/// offset that keeps it visible) is owned by
+/// `super::text_field_scroll::sync_text_field_caret_scroll_system`, which
+/// runs right after this pass; this system paints only blink, size,
+/// radius, and colour.
 pub fn step_text_field_carets_system(
     time: Option<Res<Time>>,
     theme: Res<CupertinoThemeData>,
@@ -875,12 +888,13 @@ pub fn step_text_field_carets_system(
 /// `toolbar_action_disabled`); with no focused field every button is
 /// enabled, preserving the standalone event-only toolbar. Divider
 /// widths follow the C50 hairline from the node's own computed inverse
-/// scale factor once layout has published it. Button paint splits by
-/// the toolbar root's form factor (WP-23-11/CUP-08): mobile buttons
-/// paint the pressed colour while pressed, desktop buttons paint
-/// the theme primary while hovered (and the contrasting colour on
-/// their labels) and leave the press fade to the button widget's
-/// `pressedOpacity` — neither paints while disabled.
+/// scale factor once layout has published it.
+///
+/// Button paint splits by the toolbar root's form factor
+/// (WP-23-11/CUP-08): mobile buttons paint the pressed colour while
+/// pressed, desktop buttons paint the theme primary while hovered (and
+/// the contrasting colour on their labels) and leave the press fade to
+/// the button widget's `pressedOpacity` — neither paints while disabled.
 #[allow(
     private_interfaces,
     reason = "the label marker type is a module-private detail of this registered system"

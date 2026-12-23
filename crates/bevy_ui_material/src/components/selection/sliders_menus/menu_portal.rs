@@ -24,15 +24,17 @@ pub(super) fn logical_rect(computed: &ComputedNode, global: &UiGlobalTransform) 
     (center - size * 0.5, size)
 }
 
-/// Anchor-relative absolute insets for a popup panel: `(left, top,
-/// anchor_width)` in logical pixels relative to the panel's parent
-/// border box. Entity anchors hang the panel below the anchor (the
-/// foundation portal owns the actual placement; this sync contributes
-/// the anchor width for the `crossAxisUnconstrained` width
-/// constraints); cursor anchors place the panel at the cursor shifted
-/// by `effective_offset`. Returns `None` for in-flow (`Parent`) menus
-/// and while the anchor or parent has no laid-out size yet (headless
-/// hosts), leaving the spawn-time insets in place.
+/// Anchor-relative absolute insets for a popup panel.
+///
+/// Returns `(left, top, anchor_width)` in logical pixels relative to the
+/// panel's parent border box. Entity anchors hang the panel below the anchor
+/// (the foundation portal owns the actual placement; this sync contributes
+/// the anchor width for the `crossAxisUnconstrained` width constraints);
+/// cursor anchors place the panel at the cursor shifted by `effective_offset`.
+///
+/// Returns `None` for in-flow (`Parent`) menus and while the anchor or parent
+/// has no laid-out size yet (headless hosts), leaving the spawn-time insets in
+/// place.
 pub(super) fn popup_panel_position(
     anchor: Md3MenuAnchor,
     effective_offset: Vec2,

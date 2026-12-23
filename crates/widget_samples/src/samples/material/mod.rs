@@ -18,6 +18,7 @@ mod shared;
 #[cfg(feature = "cat-material-text_inputs")]
 pub mod text_inputs;
 
+/// Routes a sample path to the Material category that handles it, returning whether one matched.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     #[cfg(feature = "cat-material-foundations")]
     if foundations::spawn(route, cx) {

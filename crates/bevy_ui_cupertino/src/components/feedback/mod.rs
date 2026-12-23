@@ -15,8 +15,10 @@
 //! * [`CupertinoSliverRefreshControl`] (`refresh.dart`) - pull-to-refresh state
 //!   machine that drives the activity indicator from determinate progress to
 //!   the spinning refresh state and emits [`CupertinoRefreshTriggered`] once
-//!   per pull. The sliver render protocol is unavailable in this crate, so the
-//!   control is an absolute overlay bound to a foundation scroll view with
+//!   per pull.
+//!
+//!   The sliver render protocol is unavailable in this crate, so the control
+//!   is an absolute overlay bound to a foundation scroll view with
 //!   [`CupertinoSliverRefreshControl::scroll_entity`]: the view's leading
 //!   overscroll feeds the pull extent and its drag end releases it (see the
 //!   type docs). Unbound controls keep the legacy subtree-drag fallback

@@ -162,13 +162,16 @@ pub struct ExtendedFab {
     /// (`FloatingActionButtonThemeData.iconSize`, WP-24-6).
     pub icon_size_dp: Option<f32>,
     /// Whether activation emits the foundation feedback request
-    /// (`enableFeedback`, WP-24-6); see [`Fab::enable_feedback`](super::fab::Fab::enable_feedback).
+    /// (`enableFeedback`, WP-24-6); see
+    /// [`Fab::enable_feedback`](super::fab::Fab::enable_feedback).
     pub enable_feedback: Option<bool>,
     /// Explicit container colour replacing the colour role/theme token
-    /// (`FloatingActionButton.backgroundColor`); see [`Fab::background_color`](super::fab::Fab::background_color).
+    /// (`FloatingActionButton.backgroundColor`); see
+    /// [`Fab::background_color`](super::fab::Fab::background_color).
     pub background_color: Option<Color>,
     /// Explicit icon/label colour replacing the colour role/theme token
-    /// (`FloatingActionButton.foregroundColor`); see [`Fab::foreground_color`](super::fab::Fab::foreground_color).
+    /// (`FloatingActionButton.foregroundColor`); see
+    /// [`Fab::foreground_color`](super::fab::Fab::foreground_color).
     pub foreground_color: Option<Color>,
     /// Hover/long-press tooltip (`FloatingActionButton.tooltip`); see
     /// [`Fab::tooltip`](super::fab::Fab::tooltip).
@@ -257,9 +260,10 @@ impl ExtendedFab {
 }
 
 impl ExtendedFab {
-    /// Returns the elevation binding for this spec (see
-    /// [`Fab::base_elevation`](super::fab::Fab::base_elevation); the extended tier rests at `6 dp` unless
-    /// `elevation` overrides it).
+    /// Returns the elevation binding for this spec.
+    ///
+    /// See [`Fab::base_elevation`](super::fab::Fab::base_elevation); the extended
+    /// tier rests at `6 dp` unless `elevation` overrides it.
     #[must_use]
     pub(crate) fn base_elevation(&self) -> Md3BaseElevation {
         fab_base_elevation(

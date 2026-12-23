@@ -67,9 +67,11 @@ pub(crate) const DIALOG_VIEWPORT_EPSILON_DP: f32 = 0.01;
 /// the nine canonical positions map onto `JustifyContent` (horizontal)
 /// and `AlignItems` (vertical) — see
 /// [`Md3DialogAlignment::justify_content`] /
-/// [`Md3DialogAlignment::align_items`]. The default is
-/// [`Self::Center`], matching `Alignment.center` in Flutter's M3 dialog
-/// defaults (`dialog.dart:1964` `alignment: Alignment.center`).
+/// [`Md3DialogAlignment::align_items`].
+///
+/// The default is [`Self::Center`], matching `Alignment.center` in
+/// Flutter's M3 dialog defaults (`dialog.dart:1964`
+/// `alignment: Alignment.center`).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Md3DialogAlignment {
@@ -143,16 +145,19 @@ impl Md3DialogAlignment {
 /// `inset_padding`, otherwise the kind default — `ZERO` for full-screen
 /// dialogs, whose Flutter `insetPadding` is `EdgeInsets.zero`); it never
 /// changes at runtime, which is what keeps the sync accumulation-free.
+///
 /// `use_safe_area` mirrors `DialogRoute.useSafeArea` (default `true`,
 /// `dialog.dart:1827`): the `SafeArea` wrapper only, because the
 /// `viewInsets` term always applies (`dialog.dart:268`).
 ///
 /// `synced_inset` is the last effective inset this policy pushed into
-/// [`Md3DialogInsetPadding`]. The sync compares against it — not against
-/// the component's current target — so a host that inserts its own
-/// `Md3DialogInsetPadding` replacement (the documented manual retarget
-/// path) is never fought by the next frame's sync; only an actual
-/// media-query change moves the target again.
+/// [`Md3DialogInsetPadding`].
+///
+/// The sync compares against it — not against the component's current
+/// target — so a host that inserts its own `Md3DialogInsetPadding`
+/// replacement (the documented manual retarget path) is never fought by
+/// the next frame's sync; only an actual media-query change moves the
+/// target again.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Md3DialogViewportPolicy {
     /// Authored inset the media-query terms are added to.
@@ -197,6 +202,7 @@ impl Md3DialogViewportPolicy {
 ///
 /// Per edge: sanitised `base` + the published child media query's
 /// `view_insets` + its derived `padding()` (only when `use_safe_area`).
+///
 /// Mirrors Flutter's
 /// `effectivePadding = MediaQuery.viewInsetsOf(context) + insetPadding`
 /// (`dialog.dart:268`) inside the route's `SafeArea`
@@ -205,6 +211,7 @@ impl Md3DialogViewportPolicy {
 /// `remove_display_features`-reduced query on the child, so the avoided
 /// sub-screen cuts are already subtracted and the wrapper's padding owns
 /// the sub-screen placement (ADAPT-29; no sub-screen gap is added here).
+///
 /// Sanitisation collapses non-finite/negative edges to `0.0`, so a
 /// corrupt host write can never poison the scrim padding.
 #[must_use]
@@ -259,9 +266,11 @@ const fn inset_moved_beyond_epsilon(a: Md3EdgeInsets, b: Md3EdgeInsets) -> bool 
 /// `useSafeArea` is true (removing `padding`/reducing `viewPadding` on all
 /// edges, `dialog.dart:1844-1846`, `widgets/safe_area.dart:121-136`), and
 /// `Dialog.build` always wraps its content in `MediaQuery.removeViewInsets`
-/// (`dialog.dart:310-315`). The dialog surface publishes the remainder to
-/// its descendants so a nested `SafeAreaNode`/`Scaffold` does not add the
-/// already-consumed system insets a second time.
+/// (`dialog.dart:310-315`).
+///
+/// The dialog surface publishes the remainder to its descendants so a
+/// nested `SafeAreaNode`/`Scaffold` does not add the already-consumed
+/// system insets a second time.
 #[must_use]
 pub(crate) fn consumed_dialog_media_query(
     media: &MediaQueryData,
@@ -281,16 +290,22 @@ pub(crate) fn consumed_dialog_media_query(
 /// Runs in `Update` ordered after `sync_md3_safe_area_system` and the
 /// foundation display-feature publication (registered by
 /// `Md3ContainmentPlugin`), so it reads the frame's final reduced inset
-/// values. For each [`Md3DialogViewportPolicy`] carrier the effective
-/// inset is derived from the captured base (never from the previous
-/// target, so repeated runs cannot accumulate) and a replacement inset
-/// state — preserving the dialog's own duration and curve — is inserted
-/// only when it moved beyond [`DIALOG_VIEWPORT_EPSILON_DP`] from the
-/// last inset this policy synced. The insert hook in `scrim.rs` then
-/// retargets the scrim's animated padding (100 ms `Curves.decelerate`
-/// by default; `Duration.zero` for full-screen dialogs snaps, and
-/// Reduced Motion snaps through `UiMotionConfig`). Without a published
-/// media query the derived inset equals the base and nothing is written.
+/// values.
+///
+/// For each [`Md3DialogViewportPolicy`] carrier the effective inset is
+/// derived from the captured base (never from the previous target, so
+/// repeated runs cannot accumulate) and a replacement inset state —
+/// preserving the dialog's own duration and curve — is inserted only when
+/// it moved beyond [`DIALOG_VIEWPORT_EPSILON_DP`] from the last inset this
+/// policy synced.
+///
+/// The insert hook in `scrim.rs` then retargets the scrim's animated
+/// padding (100 ms `Curves.decelerate` by default; `Duration.zero` for
+/// full-screen dialogs snaps, and Reduced Motion snaps through
+/// `UiMotionConfig`).
+///
+/// Without a published media query the derived inset equals the base and
+/// nothing is written.
 ///
 /// The ambient media query is read strictly from the surface's ancestors
 /// (the route wrapper): the surface's own published component is the

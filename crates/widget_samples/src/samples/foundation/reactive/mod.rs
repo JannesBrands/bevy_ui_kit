@@ -8,6 +8,7 @@ mod notify;
 
 use crate::runtime::SampleContext;
 
+/// Runs the sample registered for `route`, returning false for unknown routes.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "foundation-valuenotifier" => notify::sample_valuenotifier(cx),

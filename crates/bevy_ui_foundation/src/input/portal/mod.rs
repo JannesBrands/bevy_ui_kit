@@ -7,20 +7,24 @@
 //! Bevy's terms, and keeps the foundation [`anchored_position`] /
 //! [`anchored_position_in_viewport`] math otherwise:
 //!
-//! | Foundation placement | Bevy `PopoverPlacement` |
-//! | --- | --- |
-//! | `AnchorSide::Below` / `Above` / `Left` / `Right` | `PopoverSide::Bottom` / `Top` / `Left` / `Right` |
-//! | `AnchorAlign::Start` / `Center` / `End` | `PopoverAlign::Start` / `Center` / `End` |
-//! | main-axis `offset` component (`Below`: `+offset.y`, `Above`: `-offset.y`, `Right`: `+offset.x`, `Left`: `-offset.x`) | `gap` (signed; measured outward from the anchor along the side) |
-//! | cross-axis `offset` component | not expressible — foundation positioning |
+//! - Side: `AnchorSide::Below` / `Above` / `Left` / `Right` maps to
+//!   `PopoverSide::Bottom` / `Top` / `Left` / `Right`.
+//! - Align: `AnchorAlign::Start` / `Center` / `End` maps to
+//!   `PopoverAlign::Start` / `Center` / `End`.
+//! - Main-axis `offset` component maps to `gap` (signed; measured outward
+//!   from the anchor along the side): `Below` uses `+offset.y`, `Above`
+//!   `-offset.y`, `Right` `+offset.x`, and `Left` `-offset.x`.
+//! - Cross-axis `offset` component is not expressible, so foundation
+//!   positioning is used.
 //!
 //! Bevy placement is parent-relative: its system positions a popover against
 //! its `ChildOf` parent, so delegation additionally requires the portal root
-//! to be spawned under its anchor entity. Explicit
-//! [`OverlayOpenPosition`]s (Flutter's `MenuController.open(position: …)`)
-//! are likewise not expressible as a `PopoverPlacement`. Portals carrying
-//! [`OverlayMenuPlacement`] (Flutter's `_MenuLayoutDelegate` ratio/flip
-//! placement) never delegate either.
+//! to be spawned under its anchor entity.
+//!
+//! Explicit [`OverlayOpenPosition`]s (Flutter's
+//! `MenuController.open(position: …)`) are likewise not expressible as a
+//! `PopoverPlacement`. Portals carrying [`OverlayMenuPlacement`] (Flutter's
+//! `_MenuLayoutDelegate` ratio/flip placement) never delegate either.
 //!
 //! [`UiFoundationPlugin`](crate::UiFoundationPlugin) registers Bevy's
 //! `PopoverPlugin` and a presence marker the positioning system reads;
@@ -35,8 +39,10 @@
 //! overhang the root rect, [`position_overlay_portals_system`] therefore
 //! removes the `Popover`, resets the `UiTransform` Bevy wrote, and positions
 //! the portal with the foundation math (hybrid route) — but only while it
-//! overhangs: once the placement fits again (WP-12/FOK-10), the `Popover`
-//! is re-attached and Bevy owns the portal again. Interior placements stay
+//! overhangs.
+//!
+//! Once the placement fits again (WP-12/FOK-10), the `Popover` is
+//! re-attached and Bevy owns the portal again. Interior placements stay
 //! Bevy-positioned on the current frame's layout, so the previous-frame
 //! anchor-rect lag only remains on the fallback path.
 
@@ -107,13 +113,15 @@ use positioning::delegated_popover_placement;
 ///
 /// The portal node itself acts as the scrim while it is open. When
 /// [`Self::dismiss_on_scrim`] is `true`, clicking the scrim (the portal root,
-/// not its children) sets [`Self::open`] to `false`; [`Self::dismiss_on_escape`]
-/// closes it on the `Escape` key. Register [`sync_overlay_portals_system`] (and
-/// [`handle_overlay_escape_system`]) to apply that state to the node. For an
-/// anchored portal whose card must not itself be the whole scrim area, build
-/// it with [`OverlayPortalBuilder::fullscreen_scrim`]: the root then covers
-/// its parent at 100% x 100% and an inner anchored panel portal carries the
-/// card.
+/// not its children) sets [`Self::open`] to `false`;
+/// [`Self::dismiss_on_escape`] closes it on the `Escape` key. Register
+/// [`sync_overlay_portals_system`] (and [`handle_overlay_escape_system`]) to
+/// apply that state to the node.
+///
+/// For an anchored portal whose card must not itself be the whole scrim
+/// area, build it with [`OverlayPortalBuilder::fullscreen_scrim`]: the root
+/// then covers its parent at 100% x 100% and an inner anchored panel portal
+/// carries the card.
 ///
 /// When [`Self::anchor`] and [`Self::anchor_placement`] are both set,
 /// [`position_overlay_portals_system`] places the node next to the anchor —
@@ -125,10 +133,11 @@ use positioning::delegated_popover_placement;
 /// spawned with a separate overlay child (see
 /// [`OverlayPortalBuilder::separate_overlay_child`]): hiding such a portal
 /// despawns the child — discarding its state — unless `maintain_state` is
-/// `true`, in which case the child is kept and only hidden. Same-entity
-/// portals (the portal root carries the content itself, as the design
-/// crates' menus/dialogs do) always keep their state on the portal entity;
-/// the flag is inert for them.
+/// `true`, in which case the child is kept and only hidden.
+///
+/// Same-entity portals (the portal root carries the content itself, as the
+/// design crates' menus/dialogs do) always keep their state on the portal
+/// entity; the flag is inert for them.
 #[derive(Component, Debug, Clone, PartialEq)]
 #[require(Node)]
 #[allow(
@@ -229,13 +238,14 @@ pub struct OverlayRootViewport;
 /// Insert next to the portal (or use [`OverlayPortalBuilder::flip_to_fit`]):
 /// [`position_overlay_portals_system`] then places the portal through
 /// [`anchored_position_flipped`] instead of the margin-free clamp of
-/// [`anchored_position_in_viewport`] — when the requested side of the anchor
+/// [`anchored_position_in_viewport`] when the requested side of the anchor
 /// does not fit inside the viewport (shrunk by [`Self::margin`] on every
-/// edge) the portal flips to the opposite side, mirroring Flutter's
-/// `positionDependentBox` (`painting/geometry.dart:42-72`). Without this
-/// marker the portal keeps the requested side and is only shifted back
-/// inside the viewport. [`Default`] uses Flutter's `10.0` margin
-/// (`painting/geometry.dart:48`).
+/// edge). The portal flips to the opposite side, mirroring Flutter's
+/// `positionDependentBox` (`painting/geometry.dart:42-72`).
+///
+/// Without this marker the portal keeps the requested side and is only
+/// shifted back inside the viewport. [`Default`] uses Flutter's `10.0`
+/// margin (`painting/geometry.dart:48`).
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct OverlayFlipToFit {
     /// Minimum distance in logical pixels kept from every viewport edge.
@@ -273,18 +283,22 @@ impl OverlayFlipToFit {
 /// Opt-in Flutter Cupertino menu placement for an anchored
 /// [`OverlayPortal`].
 ///
-/// Insert next to the portal (or use [`OverlayPortalBuilder::menu_placement`]):
+/// Insert next to the portal (or use
+/// [`OverlayPortalBuilder::menu_placement`]):
 /// [`position_overlay_portals_system`] then places the portal through
 /// [`anchored_menu_position`](super::anchored_menu_position) — the ratio
 /// side/alignment resolution plus the flip-across-the-anchor-midpoint
 /// delegate of Flutter's `_MenuLayoutDelegate`
-/// (`cupertino/menu_anchor.dart:940-976,1225-1369`) — instead of the
-/// generic [`OverlayFlipToFit`] side flip. The portal root is expected
-/// to be an inset-0 scrim under an [`OverlayHost`](super::OverlayHost)
-/// (the Flutter overlay), with the positioned panel as its child
-/// carrying this marker. A menu placement never delegates to Bevy's
-/// popover placement. [`Default`] uses Flutter's `8.0` overlay padding
-/// and `8.0` attachment offset
+/// (`cupertino/menu_anchor.dart:940-976,1225-1369`) — instead of the generic
+/// [`OverlayFlipToFit`] side flip.
+///
+/// The portal root is expected to be an inset-0 scrim under an
+/// [`OverlayHost`](super::OverlayHost) (the Flutter overlay), with the
+/// positioned panel as its child carrying this marker. A menu placement
+/// never delegates to Bevy's popover placement.
+///
+/// [`Default`] uses Flutter's `8.0` overlay padding and `8.0` attachment
+/// offset
 /// ([`DEFAULT_MENU_OVERLAY_PADDING_DP`](super::DEFAULT_MENU_OVERLAY_PADDING_DP),
 /// [`DEFAULT_MENU_ATTACHMENT_OFFSET_DP`](super::DEFAULT_MENU_ATTACHMENT_OFFSET_DP)).
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
@@ -629,21 +643,25 @@ impl OverlayPortalBuilder {
 
     /// Splits the portal into a fullscreen scrim root plus an inner
     /// anchored panel (Flutter's `ModalBarrier` beside the menu panel,
-    /// `cupertino/menu_anchor.dart`): the spawned root is an absolute
-    /// inset-0 `100% x 100%` scrim carrying the [`OverlayPortal`]
-    /// dismissal state, scrim-click observer, and `PopScope` guard,
-    /// while the builder's authored style (card size, padding,
-    /// background, border, radius, shadow), anchor, placement,
-    /// flip-to-fit/menu-placement markers, and explicit open position
-    /// move onto a child panel portal that
-    /// [`position_overlay_portals_system`] places next to the anchor
-    /// inside the scrim. Builder children mount inside the panel (or
-    /// its separate overlay child when also enabled), and a click
-    /// anywhere on the scrim outside the panel dismisses through the
-    /// usual `resolve_pop` path shared with Escape.
+    /// `cupertino/menu_anchor.dart`).
     ///
-    /// The `false` default keeps the established same-entity shape
-    /// where the portal root itself is the (anchored) panel.
+    /// The spawned root is an absolute inset-0 `100% x 100%` scrim carrying
+    /// the [`OverlayPortal`] dismissal state, scrim-click observer, and
+    /// `PopScope` guard.
+    ///
+    /// The builder's authored style (card size, padding, background, border,
+    /// radius, shadow), anchor, placement, flip-to-fit/menu-placement
+    /// markers, and explicit open position move onto a child panel portal
+    /// that [`position_overlay_portals_system`] places next to the anchor
+    /// inside the scrim.
+    ///
+    /// Builder children mount inside the panel (or its separate overlay
+    /// child when also enabled), and a click anywhere on the scrim outside
+    /// the panel dismisses through the usual `resolve_pop` path shared with
+    /// Escape.
+    ///
+    /// The `false` default keeps the established same-entity shape where the
+    /// portal root itself is the (anchored) panel.
     #[must_use]
     pub const fn fullscreen_scrim(mut self, fullscreen: bool) -> Self {
         self.fullscreen_scrim = fullscreen;
@@ -652,12 +670,13 @@ impl OverlayPortalBuilder {
 
     /// Registers the rebuild closure for the separate overlay child and
     /// enables [`Self::separate_overlay_child`] (Flutter's
-    /// `OverlayEntry.builder`, `overlay.dart:127-128`): the closure runs
-    /// at spawn and again whenever
+    /// `OverlayEntry.builder`, `overlay.dart:127-128`).
+    ///
+    /// The closure runs at spawn and again whenever
     /// [`sync_overlay_portals_system`] remounts the child after a hide
-    /// discarded it, receiving the new child entity to build under.
-    /// Builder [`ParentElement::child`] content is spawned after the
-    /// closure at initial spawn only.
+    /// discarded it, receiving the new child entity to build under. Builder
+    /// [`ParentElement::child`] content is spawned after the closure at
+    /// initial spawn only.
     #[must_use]
     pub fn overlay_child_builder(
         mut self,
@@ -891,9 +910,11 @@ impl IntoUiElement for OverlayPortalBuilder {
 ///
 /// Insert next to an [`OverlayPortal`] (or use
 /// [`OverlayPortalBuilder::pop_scope`] / [`OverlayPortalBuilder::can_pop`]) to
-/// intercept `Escape` and scrim clicks. When [`Self::can_pop`] is `false` the
-/// portal stays open and [`PopInvoked`] reports `did_pop: false`; otherwise the
-/// portal closes and `did_pop` is `true`.
+/// intercept `Escape` and scrim clicks.
+///
+/// When [`Self::can_pop`] is `false` the portal stays open and
+/// [`PopInvoked`] reports `did_pop: false`; otherwise the portal closes and
+/// `did_pop` is `true`.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PopScope {
     /// Whether the enclosing route / portal may close.
@@ -1148,8 +1169,10 @@ fn on_overlay_scrim_click(
 /// Z-order on show (WP-12/FOK-08): a portal whose change shows it and that
 /// is registered as an entry of an ancestor [`OverlayHost`] is brought to
 /// the front of that host's entry list, so the most recently shown portal
-/// paints above earlier ones; [`sync_overlay_host_entries_system`] then
-/// mirrors the list into the host's `Children` order.
+/// paints above earlier ones.
+///
+/// [`sync_overlay_host_entries_system`] then mirrors the list into the
+/// host's `Children` order.
 pub fn sync_overlay_portals_system(
     mut portals: Query<
         (
@@ -1249,26 +1272,27 @@ pub fn sync_overlay_portals_system(
 ///
 /// Every portal first observed open receives the next stamp, mirroring
 /// Flutter's `_OverlayPortalState._zOrderIndex` increment on each
-/// `OverlayPortalController.show` (`widgets/overlay.dart:1741-1765`):
-/// the most recently opened portal carries the highest stamp. Closing
-/// (or despawning) a portal drops its stamp, so a later re-open stamps
-/// it afresh. Sampling is once per
-/// [`handle_overlay_escape_system`] run (and at each dispatched
-/// `Escape` on the WP-22-5 observer path, which shares this
+/// `OverlayPortalController.show` (`widgets/overlay.dart:1741-1765`): the
+/// most recently opened portal carries the highest stamp.
+///
+/// Closing (or despawning) a portal drops its stamp, so a later re-open
+/// stamps it afresh.
+///
+/// Sampling is once per [`handle_overlay_escape_system`] run (and at each
+/// dispatched `Escape` on the WP-22-5 observer path, which shares this
 /// resource): a hide+re-show between two samplings is invisible (the
 /// previous-frame sampling lag this module already documents for
-/// positioning), and portals first observed open in the same pass
-/// stamp in query iteration order.
+/// positioning), and portals first observed open in the same pass stamp in
+/// query iteration order.
 ///
-/// A resource (not a system `Local`) since WP-22-5: the polling
-/// escape system and the `FocusedInput` escape observer must rank
-/// candidates from one shared stamp table. Registered by
-/// `register_interaction_primitives`; when absent (escape system
-/// used standalone) the no-focus ranking falls back to host rank
-/// and entity order alone.
+/// A resource (not a system `Local`) since WP-22-5: the polling escape
+/// system and the `FocusedInput` escape observer must rank candidates from
+/// one shared stamp table. Registered by `register_interaction_primitives`;
+/// when absent (escape system used standalone) the no-focus ranking falls
+/// back to host rank and entity order alone.
 ///
-/// `#[doc(hidden)] pub` only because the public escape system
-/// signature names the type (in its `ResMut` parameter), mirroring
+/// `#[doc(hidden)] pub` only because the public escape system signature
+/// names the type (in its `ResMut` parameter), mirroring
 /// [`PortalCacheEntry`].
 #[derive(Resource, Debug, Default)]
 #[doc(hidden)]
@@ -1306,13 +1330,15 @@ impl PortalOpenOrder {
 }
 
 /// Picks the topmost fallback candidate from `(entity, open stamp,
-/// host rank)` triples: host rank first (a later [`OverlayHost`]
-/// entry paints above earlier ones), then the open stamp, then the
-/// entity allocation index/generation as a deterministic final
-/// tie-break (never `to_bits`, whose `NonMaxU32` packing inverts the
-/// index). Unregistered portals rank `0`, at the bottom of the host
-/// scale, and order among themselves (and against a bottom entry) by
-/// open stamp.
+/// host rank)` triples.
+///
+/// Host rank comes first (a later [`OverlayHost`] entry paints above
+/// earlier ones), then the open stamp, then the entity allocation
+/// index/generation as a deterministic final tie-break (never `to_bits`,
+/// whose `NonMaxU32` packing inverts the index).
+///
+/// Unregistered portals rank `0`, at the bottom of the host scale, and
+/// order among themselves (and against a bottom entry) by open stamp.
 fn topmost_escape_candidate(
     candidates: impl Iterator<Item = (Entity, u64, usize)>,
 ) -> Option<Entity> {
@@ -1336,6 +1362,7 @@ fn topmost_escape_candidate(
 /// the single topmost open candidate (host rank, then open stamp —
 /// PORT-01) is offered the press. A `PopScope`/form veto on the
 /// candidate keeps it open and stops the press (no fall-through).
+///
 /// Returns `true` when a candidate was offered the press (dismissed
 /// or vetoed) — the observer path propagates that as handled.
 /// Shared verbatim by [`handle_overlay_escape_system`] (polling
@@ -1428,10 +1455,12 @@ pub(super) fn dismiss_escape_press(
 /// the deepest open, `dismiss_on_escape` portal that is the focused
 /// entity or one of its `ChildOf` ancestors is the topmost candidate and
 /// the only one this press closes; portals outside the focus path stay
-/// open. A [`PopScope`] with `can_pop == false` on that portal keeps it
-/// open and emits [`PopInvoked`] with `did_pop: false` (the veto stays
-/// with the candidate — the press does not fall through to the next
-/// portal below it), mirroring Flutter's `PopScope`.
+/// open.
+///
+/// A [`PopScope`] with `can_pop == false` on that portal keeps it open and
+/// emits [`PopInvoked`] with `did_pop: false` (the veto stays with the
+/// candidate — the press does not fall through to the next portal below
+/// it), mirroring Flutter's `PopScope`.
 ///
 /// WP-10/FOK-03 routing: an `Escape` a focused
 /// [`super::FocusKeyHandler`] handled/skipped, or a consuming shortcut
@@ -1446,24 +1475,28 @@ pub(super) fn dismiss_escape_press(
 /// (`super::focus_dispatch::on_focused_window_dispatch`) already
 /// offered this press via `dismiss_escape_press` during `PreUpdate`
 /// dispatch (after handlers/shortcuts on the bubble path had their
-/// chance, which is what makes the frame-state guards above exact);
-/// this polling system then only learns open stamps and drains its
+/// chance, which is what makes the frame-state guards above exact).
+///
+/// This polling system then only learns open stamps and drains its
 /// readers. Without dispatch it is the fallback engine, unchanged.
 ///
 /// Headless fallback: when no entity is focused at all (no
 /// [`InputFocus`] target and no scope-mapped entity — the shape of
 /// windowless test/headless apps), the press still closes exactly one
-/// portal (PORT-01): the topmost open, `dismiss_on_escape` candidate,
-/// ranked by `topmost_escape_candidate` — `OverlayHost` entry order
-/// first, then the `PortalOpenOrder` stamp of when it was opened,
-/// mirroring `Navigator.pop` removing the single
+/// portal (PORT-01): the topmost open, `dismiss_on_escape` candidate.
+///
+/// The candidate is ranked by `topmost_escape_candidate` — `OverlayHost`
+/// entry order first, then the `PortalOpenOrder` stamp of when it was
+/// opened. This mirrors `Navigator.pop` removing the single
 /// `_history.lastWhere(isPresent)` entry (`widgets/navigator.dart:5642`)
 /// instead of every open route. A [`PopScope`] veto on that candidate
 /// keeps it open and stops the press; it does not fall through to the
-/// portal below. Run before [`sync_overlay_portals_system`] so the node
-/// is collapsed in the same frame. The system is optional-input safe:
-/// without a [`ButtonInput<KeyCode>`] resource and without
-/// `KeyboardInput` messages it does nothing.
+/// portal below.
+///
+/// Run before [`sync_overlay_portals_system`] so the node is collapsed in
+/// the same frame. The system is optional-input safe: without a
+/// [`ButtonInput<KeyCode>`] resource and without `KeyboardInput` messages
+/// it does nothing.
 #[allow(
     clippy::too_many_arguments,
     reason = "ECS system signature: each Option preserves the optional-input contract of the sibling dispatch systems"

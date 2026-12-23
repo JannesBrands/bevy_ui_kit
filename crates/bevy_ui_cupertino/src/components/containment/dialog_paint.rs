@@ -17,12 +17,22 @@ use bevy::time::Time;
 use bevy::ui::{BackgroundColor, UiTransform};
 use bevy_ui_foundation::{UiMotionConfig, UiOpacity};
 
-/// Advances every alert dialog's spring, paints barrier/scale/opacity,
-/// and enforces the modal exit lifecycle: while dismissing the barrier
-/// wrapper is non-pickable and the modal tab group is dropped (issued
-/// once per exit via `exit_interaction_off`), re-presenting restores
-/// both, and [`CupertinoAlertDialogDismissed`] fires exactly once when
-/// the reverse spring settles at zero (`dismissed_reported`).
+/// Advances every alert dialog's spring and paints its appearance.
+///
+/// It paints the barrier, card scale, and opacity. It also
+/// enforces the modal exit lifecycle.
+///
+/// While dismissing:
+///
+/// - the barrier wrapper is non-pickable, and
+/// - the modal tab group is dropped.
+///
+/// That shutdown is issued once per exit via
+/// `exit_interaction_off`. Re-presenting restores both.
+///
+/// [`CupertinoAlertDialogDismissed`] fires exactly once when the
+/// reverse spring settles at zero. The `dismissed_reported` flag
+/// tracks this.
 #[allow(
     clippy::too_many_arguments,
     reason = "the spring paint reads the same root/barrier/surface queries the step system owns"

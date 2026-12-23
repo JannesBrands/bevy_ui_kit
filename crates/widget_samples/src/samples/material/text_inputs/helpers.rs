@@ -81,12 +81,13 @@ pub(super) fn stage(cx: &mut SampleContext<'_, '_, '_>, parent: Entity, height_d
 
 /// Spawns a compact tonal common button for driving a sample interaction.
 ///
-/// The shared button label is shrinkable (`flex_shrink: 1`, wrapping
-/// text), which let the wrapping controls rows squeeze these buttons
-/// down to their longest word and stack the label one word per line
-/// (B25-06/11/12/15). Pinning the root and the label against shrinking
-/// and disabling the label's soft wrap keeps every action button a
-/// single-line pill sized by its full label.
+/// The shared button label is shrinkable (`flex_shrink: 1`, wrapping text),
+/// which let the wrapping controls rows squeeze these buttons down to their
+/// longest word and stack the label one word per line (B25-06/11/12/15).
+///
+/// Pinning the root and the label against shrinking, and disabling the
+/// label's soft wrap, keeps every action button a single-line pill sized by
+/// its full label.
 pub(super) fn action_button(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,

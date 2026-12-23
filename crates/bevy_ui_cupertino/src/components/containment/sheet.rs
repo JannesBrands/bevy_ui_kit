@@ -1,3 +1,5 @@
+//! `CupertinoSheet`: builder, spawning and the systems that drive the sheet.
+
 use super::shared::{scaled, spawn_vertical_spacer, step_timing};
 use super::sheet_state::{
     CupertinoSheetCoverKind, CupertinoSheetCoveredDim, CupertinoSheetDismissReason,

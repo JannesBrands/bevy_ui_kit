@@ -1,3 +1,10 @@
+//! Helpers shared by the containment widgets (list and form sections,
+//! alert dialogs, action sheets, sheets and popups).
+//!
+//! Holds hairline dividers, section shells, and the common modal
+//! spring/action/scaffold machinery so each widget keeps only a thin
+//! delegating wrapper.
+
 use super::list_section::{CupertinoListSectionTextRole, CupertinoListSectionVariant};
 use super::modal_slide::{
     ModalActionMarker, ModalSlideContainer, on_modal_action_pointer_cancel,
@@ -271,11 +278,12 @@ pub const LIST_SECTION_DIVIDER_THICKNESS_DP: f32 = 1.0;
 /// Physical-pixel hairlines (list dividers) are one physical pixel
 /// thick: Flutter derives `1.0 / MediaQuery.devicePixelRatioOf(context)`
 /// (`cupertino/list_section.dart:395`), which in Bevy is the node's
-/// `inverse_scale_factor` — applied unclamped (WP-11, C48;
-/// re-audit C-50: at DPR 3 the rule is `0.333…` dp, not floored to
-/// `0.5`). Only a non-finite or non-positive inverse falls back to
-/// `1.0` (no layout scale known yet). Fixed-dp hairlines
-/// (action-sheet dividers) keep their authored thickness.
+/// `inverse_scale_factor`, applied unclamped (WP-11, C48; re-audit
+/// C-50: at DPR 3 the rule is `0.333…` dp, not floored to `0.5`).
+///
+/// Only a non-finite or non-positive inverse falls back to `1.0` (no
+/// layout scale known yet). Fixed-dp hairlines (action-sheet dividers)
+/// keep their authored thickness.
 #[must_use]
 pub fn hairline_thickness_dp(
     thickness_dp: f32,
@@ -326,9 +334,10 @@ pub(super) fn step_timing(
     )
 }
 
-/// Label padding shared by list- and form-section headers/footers:
-/// `20 / 0 / 20 / 6` for base headers, `20 / 16 / 20 / 6` for inset-grouped
-/// headers, `20 / 0 / 20 / 0` for base footers, and `20 / 0 / 20 / 10` for
+/// Label padding shared by list- and form-section headers/footers,
+/// written as left / top / right / bottom: `20 / 0 / 20 / 6` for base
+/// headers, `20 / 16 / 20 / 6` for inset-grouped headers,
+/// `20 / 0 / 20 / 0` for base footers, and `20 / 0 / 20 / 10` for
 /// inset-grouped footers (Flutter keeps the list-section margins for both).
 pub(super) fn section_label_padding(
     variant: CupertinoListSectionVariant,
@@ -627,10 +636,12 @@ impl ModalSpringState {
 
 /// Shared action specification behind `CupertinoDialogAction` and
 /// `CupertinoActionSheetAction` (label + default/destructive/enabled
-/// flags). The public builders are thin wrappers delegating to this
-/// core, so a flag behaves identically on both widgets — including
-/// storing `is_default_action` on the spawned marker in both cases
-/// (the action sheet previously dropped it).
+/// flags).
+///
+/// The public builders are thin wrappers delegating to this core, so a
+/// flag behaves identically on both widgets — including storing
+/// `is_default_action` on the spawned marker in both cases (the action
+/// sheet previously dropped it).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct CupertinoModalAction {
     label: String,
@@ -681,11 +692,13 @@ pub(super) trait ModalBarrierMarker: Component {
     fn modal_root(&self) -> Entity;
 
     /// Whether a barrier `RequestClose` (outside tap or Escape) may
-    /// dismiss the modal. Defaults to `true` (the modal-popup route
-    /// default, `cupertino/route.dart:1319`, which the action sheet
-    /// keeps); the alert dialog overrides it from its
-    /// `barrier_dismissible` builder field, whose default is `false`
-    /// like `showCupertinoDialog` (`cupertino/route.dart:1414`).
+    /// dismiss the modal.
+    ///
+    /// Defaults to `true` (the modal-popup route default,
+    /// `cupertino/route.dart:1319`, which the action sheet keeps); the
+    /// alert dialog overrides it from its `barrier_dismissible` builder
+    /// field, whose default is `false` like `showCupertinoDialog`
+    /// (`cupertino/route.dart:1414`).
     fn barrier_dismissible(&self) -> bool {
         true
     }
@@ -708,12 +721,13 @@ pub(super) trait ModalDismiss:
 /// Modal lifecycle contract (dialog, action sheet, and sheet alike):
 /// `RequestClose` only *starts* the exit — no settled-dismissed event
 /// fires yet, and the step systems make the modal non-pickable and
-/// drop its modal tab group for the duration of the exit. The
-/// settled-dismissed event (`CupertinoAlertDialogDismissed`,
+/// drop its modal tab group for the duration of the exit.
+///
+/// The settled-dismissed event (`CupertinoAlertDialogDismissed`,
 /// `CupertinoActionSheetDismissed`, `CupertinoSheetDismissed`) fires
 /// exactly once when the reverse animation settles at `0`, and the
-/// widget is *not* auto-despawned: hosts that despawn on
-/// `RequestClose` (skipping the exit) suppress the settled event,
+/// widget is *not* auto-despawned. Hosts that despawn on
+/// `RequestClose` (skipping the exit) suppress the settled event;
 /// hosts that despawn on the settled event keep the exit animation.
 pub(super) fn on_modal_request_close<B: ModalBarrierMarker, S: ModalDismiss>(
     request: On<RequestClose>,
@@ -736,7 +750,9 @@ pub(super) fn on_modal_request_close<B: ModalBarrierMarker, S: ModalDismiss>(
 }
 
 /// Spawns one modal action button (shared by dialog and action-sheet
-/// actions): the marker + caller-supplied layout node, the
+/// actions).
+///
+/// It spawns the marker + caller-supplied layout node, the
 /// enabled/disabled button surface (`Button` + `TabIndex(0)` +
 /// labelled accessibility node, or `InteractionDisabled` + disabled
 /// node), the activation/press/release observers, and the centred
@@ -936,10 +952,11 @@ pub const DIALOG_CONTENT_LETTER_SPACING_DP: f32 = -0.2;
 ///
 /// The caller's bespoke role style carries the size, weight, letter
 /// spacing, and the Flutter `TextStyle.height` multiplier (applied
-/// as Bevy's `LineHeight::RelativeToFont`): the alert-dialog styles
-/// carry heights 1.3 (title) and 1.35 (content)
-/// (`cupertino/dialog.dart:41,51`); the action-sheet content style
-/// sets none (`cupertino/dialog.dart:74-82`) and keeps Bevy's
+/// as Bevy's `LineHeight::RelativeToFont`).
+///
+/// The alert-dialog styles carry heights 1.3 (title) and 1.35
+/// (content) (`cupertino/dialog.dart:41,51`); the action-sheet content
+/// style sets none (`cupertino/dialog.dart:74-82`) and keeps Bevy's
 /// default-font line height.
 pub(super) fn spawn_modal_text<M: Component>(
     commands: &mut Commands,

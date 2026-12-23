@@ -7,7 +7,8 @@ use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use crate::components::text_inputs::Md3Search;
 use crate::foundations::theme::Md3Theme;
 
-/// Marker for the embedded search field of [`Md3AppBarVariant::SearchAppBar`](super::app_bar::Md3AppBarVariant::SearchAppBar).
+/// Marker for the embedded search field of
+/// [`Md3AppBarVariant::SearchAppBar`](super::app_bar::Md3AppBarVariant::SearchAppBar).
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Md3AppBarSearchField;
 

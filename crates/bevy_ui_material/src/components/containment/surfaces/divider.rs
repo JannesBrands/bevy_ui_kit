@@ -289,8 +289,9 @@ impl Md3Divider {
     /// is a hard layout size: a [`Self::thickness`] larger than the space
     /// does **not** grow the divider box (Flutter's
     /// `SizedBox(height: height)` with a centred `Container(height:
-    /// thickness)`, `divider.dart:196-214`). The thicker line simply
-    /// paints outside the box, centred on both sides.
+    /// thickness)`, `divider.dart:196-214`).
+    ///
+    /// The thicker line simply paints outside the box, centred on both sides.
     #[must_use]
     pub const fn space(mut self, space_dp: f32) -> Self {
         self.space_dp = Some(space_dp);
@@ -426,8 +427,9 @@ impl Md3Divider {
     /// the divider with `SizedBox(height: height)` / `SizedBox(width:
     /// width)` and centres a `thickness`-sized line inside it
     /// (`divider.dart:196-214,324-343`), so a thickness larger than the
-    /// space overflows the paint instead of growing the layout box. The
-    /// spawn therefore keeps `Overflow::visible` on the divider node.
+    /// space overflows the paint instead of growing the layout box.
+    ///
+    /// The spawn therefore keeps `Overflow::visible` on the divider node.
     #[must_use]
     pub fn resolved_extent_dp(self) -> f32 {
         // WP-21-1/D4: widget space > theme space > 16 dp default.
@@ -471,9 +473,10 @@ impl Md3Divider {
     /// Spawns the divider as a decorative child of `parent`.
     ///
     /// The divider entity occupies the full Material Design 3 divider box and
-    /// centres a hairline child of `thickness_dp` inside it. The box node
-    /// carries `Overflow::visible`, so a thickness larger than the space
-    /// paints outside the box (centred) instead of being clipped or
+    /// centres a hairline child of `thickness_dp` inside it.
+    ///
+    /// The box node carries `Overflow::visible`, so a thickness larger than
+    /// the space paints outside the box (centred) instead of being clipped or
     /// growing the layout extent — Flutter's `SizedBox` + `Center`
     /// composition (`divider.dart:196-214,324-343`).
     #[must_use]

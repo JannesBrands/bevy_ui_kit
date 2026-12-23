@@ -7,11 +7,12 @@
 //! runs in `UiSystems::PostLayout` after Bevy's `text_system`, reads
 //! the shaped [`ComputedTextBlock`] lines (per-line byte ranges and
 //! cluster advances), and rewrites the affected text sections from the
-//! authored originals kept in [`UiTextTruncationState`]. It works for
-//! single-section blocks and for multi-section (`Text.rich`) blocks:
-//! global byte offsets in the shaped buffer are mapped onto
-//! depth-first section boundaries, only the section holding the cut
-//! keeps a (possibly ellipsized) prefix, and later sections are
+//! authored originals kept in [`UiTextTruncationState`].
+//!
+//! It works for single-section blocks and for multi-section
+//! (`Text.rich`) blocks: global byte offsets in the shaped buffer are
+//! mapped onto depth-first section boundaries, only the section holding
+//! the cut keeps a (possibly ellipsized) prefix, and later sections are
 //! emptied. Widening the node restores every section's original.
 //!
 //! The ellipsis advance is measured exactly, once per
@@ -19,10 +20,12 @@
 //! entity shaped by Bevy itself (see [`UiEllipsisAdvanceCache`]); the
 //! widest-cluster estimate is only a fallback when no probe can be
 //! shaped (no `UiPlugin`, font resources missing, or a probe that
-//! never shapes). `Fade` remains the documented clip mapping: Bevy
-//! has no per-glyph alpha gradient for a single [`Text`] component,
-//! and splitting the last line into alpha-ramped spans is left as a
-//! named gap rather than faked here.
+//! never shapes).
+//!
+//! `Fade` remains the documented clip mapping: Bevy has no per-glyph
+//! alpha gradient for a single [`Text`] component, and splitting the
+//! last line into alpha-ramped spans is left as a named gap rather than
+//! faked here.
 
 use crate::text::{TEXT_ELLIPSIS, is_grapheme_boundary, prev_grapheme_boundary};
 use bevy::camera::visibility::Visibility;
@@ -87,30 +90,38 @@ pub enum UiTextOverflow {
 ///
 /// Enforced by [`apply_ui_text_limits_system`] (registered by
 /// `UiFoundationPlugin` in `PostUpdate`, after Bevy's text layout):
-/// once the shaped text — [`ComputedTextBlock`] lines broken at the
+///
+/// Once the shaped text — [`ComputedTextBlock`] lines broken at the
 /// node's laid-out bounds — renders more lines than `max_lines`, the
 /// affected section strings are rewritten from the authored originals
 /// kept per section in [`UiTextTruncationState`]:
+///
 /// [`UiTextOverflow::Ellipsis`] shortens the last visible line,
 /// appends `…` to the section holding the cut, and empties later
 /// sections; [`UiTextOverflow::Clip`] (and
 /// [`UiTextOverflow::Fade`], which maps to clip) ends the text at the
-/// cut without a marker; [`UiTextOverflow::Visible`] takes the same
-/// clip-form cut at `max_lines` (Flutter caps the line count for
-/// every overflow policy, `rendering/paragraph.dart:998-1000`), but
-/// never cuts for width alone, so a `NoWrap` line paints past the
-/// bounds.
+/// cut without a marker.
+///
+/// [`UiTextOverflow::Visible`] takes the same clip-form cut at
+/// `max_lines` (Flutter caps the line count for every overflow policy,
+/// `rendering/paragraph.dart:998-1000`), but never cuts for width
+/// alone, so a `NoWrap` line paints past the bounds.
+///
 /// With [`LineBreak::NoWrap`] a single shaped line wider than the
 /// content box is treated the same way even without a line limit, and
-/// `UiText::spawn` registers limits for `Clip`+`NoWrap` too. Bounds
-/// are physical pixels compared exactly (no tolerance): in an
+/// `UiText::spawn` registers limits for `Clip`+`NoWrap` too.
+///
+/// Bounds are physical pixels compared exactly (no tolerance): in an
 /// unconstrained (auto-sized) node the laid-out width grows with the
-/// text, so nothing overflows and nothing is rewritten. A `max_lines`
-/// of `Some(0)` (only reachable by authoring this component directly;
-/// `UiText::max_lines` clamps to `>= 1`) renders empty text. Editing a
-/// section's [`Text`]/[`TextSpan`] directly makes the edited string
-/// that section's new authored original; widening the node restores
-/// previously truncated content in every section.
+/// text, so nothing overflows and nothing is rewritten.
+///
+/// A `max_lines` of `Some(0)` (only reachable by authoring this
+/// component directly; `UiText::max_lines` clamps to `>= 1`) renders
+/// empty text.
+///
+/// Editing a section's [`Text`]/[`TextSpan`] directly makes the edited
+/// string that section's new authored original; widening the node
+/// restores previously truncated content in every section.
 ///
 /// [`UiText`](super::UiText) alignment and `soft_wrap` are applied
 /// natively through [`TextLayout`] before the clamp is evaluated, so
@@ -150,6 +161,8 @@ impl UiTextSectionState {
         }
     }
 
+    /// Creates a section state bound to `entity` whose original and
+    /// applied strings are both `original`.
     pub(crate) fn from_entity(entity: Entity, original: String) -> Self {
         Self {
             entity: Some(entity),
@@ -419,6 +432,7 @@ impl UiEllipsisAdvanceCache {
         self.advances.is_empty()
     }
 
+    /// Ages every in-flight probe by one frame before it is polled.
     fn begin_frame(&mut self) {
         for pending in self.pending.values_mut() {
             pending.waited_frames = pending.waited_frames.saturating_add(1);
@@ -482,8 +496,10 @@ fn trim_trailing_line_whitespace(s: &str) -> &str {
 /// contains `…`, or a re-evaluated truncated rendering does) that
 /// cluster's real advance is used — exact for proportional fonts
 /// where the widest cluster (`W`) would grossly over-trim (`i` vs.
-/// `W`). Without an ellipsis cluster the estimate falls back to the
-/// widest cluster advance shaped on the line, which is exact for
+/// `W`).
+///
+/// Without an ellipsis cluster the estimate falls back to the widest
+/// cluster advance shaped on the line, which is exact for
 /// monospace-like fonts.
 fn estimated_ellipsis_advance(original: &str, line: &ShapedLine) -> f32 {
     if let Some(index) = original.find(TEXT_ELLIPSIS)
@@ -704,14 +720,18 @@ struct TruncationCut {
 }
 
 /// Decides whether `original` (the concatenated sections) overflows
-/// `limits` at `content_width` and, if so, where it is cut. Mirrors
-/// the single-section policy: Flutter caps at `maxLines` for every
-/// overflow policy (`rendering/paragraph.dart:998-1000` — `visible`
-/// only disables clipping), so a line count over the limit cuts at
-/// the last visible line's end even for [`UiTextOverflow::Visible`];
-/// a [`LineBreak::NoWrap`] line wider than the content box
-/// (compared exactly, no tolerance) cuts at that line for every
-/// policy *except* `Visible`, whose line runs past the bounds.
+/// `limits` at `content_width` and, if so, where it is cut.
+///
+/// Mirrors the single-section policy: Flutter caps at `maxLines` for
+/// every overflow policy (`rendering/paragraph.dart:998-1000` —
+/// `visible` only disables clipping), so a line count over the limit
+/// cuts at the last visible line's end even for
+/// [`UiTextOverflow::Visible`].
+///
+/// A [`LineBreak::NoWrap`] line wider than the content box (compared
+/// exactly, no tolerance) cuts at that line for every policy *except*
+/// `Visible`, whose line runs past the bounds.
+///
 /// Shaping that was cropped by the node's height bounds (the shaped
 /// lines end before the original text does) also counts as overflow
 /// once the visible line count reaches the limit: the remaining
@@ -961,25 +981,29 @@ fn reconcile_sections(state: &mut UiTextTruncationState, current: &[(Entity, Str
 /// after Bevy's `widget::text_system`: at that point
 /// [`ComputedTextBlock`] holds the lines exactly as rendered at the
 /// node's laid-out bounds, with per-line byte ranges and cluster
-/// advances. When the rendered line count exceeds `max_lines` — or,
-/// with [`LineBreak::NoWrap`], a line's advance exceeds the content
-/// width — every section string is rewritten per the overflow policy
-/// (see [`UiTextLimits`]) and recorded in
-/// [`UiTextTruncationState`], for single- and multi-section blocks
-/// alike.
+/// advances.
+///
+/// When the rendered line count exceeds `max_lines` — or, with
+/// [`LineBreak::NoWrap`], a line's advance exceeds the content width —
+/// every section string is rewritten per the overflow policy (see
+/// [`UiTextLimits`]) and recorded in [`UiTextTruncationState`], for
+/// single- and multi-section blocks alike.
 ///
 /// The system is idempotent and converges within a frame or two (one
 /// extra frame while an ellipsis probe entity shapes): it only acts
 /// on a pending re-evaluation (spawn, a section edit, a content-width
 /// change compared exactly, or a
 /// [`TextFont`]/[`TextLayout`]/[`UiTextLimits`] change on the root or
-/// any section). Widening a truncated node first restores every
-/// section's original, then re-evaluates against the reshaped layout
-/// on the next pass, so previously hidden content reappears when it
-/// fits again. Without Bevy's UI/text plugins — or while a text's
-/// font has not loaded yet, so nothing has been shaped — the shaped
-/// lines are unavailable and the system is a no-op until they appear;
-/// in that case (and when no [`UiEllipsisAdvanceCache`] resource is
+/// any section).
+///
+/// Widening a truncated node first restores every section's original,
+/// then re-evaluates against the reshaped layout on the next pass, so
+/// previously hidden content reappears when it fits again.
+///
+/// Without Bevy's UI/text plugins — or while a text's font has not
+/// loaded yet, so nothing has been shaped — the shaped lines are
+/// unavailable and the system is a no-op until they appear; in that
+/// case (and when no [`UiEllipsisAdvanceCache`] resource is
 /// registered) the ellipsis advance falls back to the cluster
 /// estimate.
 #[allow(

@@ -1,19 +1,21 @@
-//! Explicitly driven animation handles and transition bindings
-//! (Flutter's `Animation<T>` + `Tween.animate(controller)` view and the
-//! `FadeTransition` / `SlideTransition` / `ScaleTransition` widgets,
-//! `widgets/transitions.dart:190,350,588`).
+//! Explicitly driven animation handles and transition bindings.
+//!
+//! This is Flutter's `Animation<T>` + `Tween.animate(controller)` view plus
+//! the `FadeTransition` / `SlideTransition` / `ScaleTransition` widgets
+//! (`widgets/transitions.dart:190,350,588`).
 //!
 //! Unlike the implicit `Animated*` widgets, which own their target and
-//! duration, an [`AnimationValue<T>`] is an externally driven handle: it
+//! duration, an [`AnimationValue<T>`] is an externally driven handle. It
 //! either mirrors a co-located-in-spirit [`AnimationControllerState`] on
 //! another entity through a `begin..end` interpolation (Flutter's
 //! `Tween(begin, end).animate(controller)`), or holds a value a host
-//! system writes directly ([`AnimationValue::manual`]). The
-//! [`FadeTransition`] / [`SlideTransition`] / [`ScaleTransition`]
-//! components bind such a handle onto a node's `UiOpacity` /
-//! `UiTransform`; `UiFoundationPlugin` advances the bindings, while the
-//! generic [`AnimationValue`] stepper is registered by the host per type
-//! via [`register_animation_value_system`] (there is no auto-generic
+//! system writes directly ([`AnimationValue::manual`]).
+//!
+//! The [`FadeTransition`] / [`SlideTransition`] / [`ScaleTransition`]
+//! components bind such a handle onto a node's `UiOpacity` / `UiTransform`.
+//! `UiFoundationPlugin` advances the bindings, while the generic
+//! [`AnimationValue`] stepper is registered by the host per type via
+//! [`register_animation_value_system`] (there is no auto-generic
 //! registration in the plugin).
 //!
 //! ```ignore
@@ -46,11 +48,12 @@ use std::collections::HashMap;
 /// `t`) and `other` at `t = 1.0` exactly, mirroring the endpoint guard of
 /// Flutter's `Tween.transform`
 /// (`animation/tween.dart:362-369`, also used by
-/// [`crate::motion::Tween::transform`]); values outside `0.0..=1.0`
-/// extrapolate, as in Flutter. Implemented for `f32` and [`Vec2`] — the
-/// value types the transition bindings consume; hosts with their own
-/// value type implement it for their type (the same opt-in pattern as
-/// [`crate::motion::Animatable`]).
+/// [`crate::motion::Tween::transform`]).
+///
+/// Values outside `0.0..=1.0` extrapolate, as in Flutter. Implemented for
+/// `f32` and [`Vec2`] — the value types the transition bindings consume.
+/// Hosts with their own value type implement it for their type (the same
+/// opt-in pattern as [`crate::motion::Animatable`]).
 pub trait AnimationInterpolate: Clone + PartialEq + Send + Sync + 'static {
     /// Returns the value at progress `t` between `self` (`t = 0.0`) and
     /// `other` (`t = 1.0`).
@@ -82,18 +85,21 @@ impl AnimationInterpolate for Vec2 {
     }
 }
 
-/// Externally driven `Animation<T>` handle: a typed `value` plus its
-/// lifecycle `status` (Flutter's `Animation<T>.value` / `.status`,
-/// `animation/animation.dart:24-96`).
+/// Externally driven `Animation<T>` handle.
+///
+/// It pairs a typed `value` with its lifecycle `status` (Flutter's
+/// `Animation<T>.value` / `.status`, `animation/animation.dart:24-96`).
 ///
 /// Two drive modes:
 ///
 /// * **Controller-bound** ([`Self::new`]): the handle mirrors the
 ///   [`AnimationControllerState`] on `source`, mapping the controller's
-///   eased scalar value through `begin..end` every step — the ECS
-///   reading of `Tween(begin: begin, end: end).animate(controller)`
+///   eased scalar value through `begin..end` every step.
+///
+///   This is the ECS reading of
+///   `Tween(begin: begin, end: end).animate(controller)`
 ///   (`animation/tween.dart:340-360`). Pair it with a `0.0..=1.0`
-///   controller; the controller owns duration, curve, proportional
+///   controller: the controller owns duration, curve, proportional
 ///   retargets, muting and status, so all of it carries over. A muted
 ///   source freezes the handle and defers its status events, exactly as
 ///   the controller defers its own.
@@ -105,17 +111,20 @@ impl AnimationInterpolate for Vec2 {
 /// In bound mode a manual `value` write is overwritten by the next sync
 /// while the source entity exists. If the source is despawned the handle
 /// keeps its last value/status (removal stops updates) and behaves as
-/// manual from then on. Status transitions are reported through
-/// [`AnimationStatusChanged`] with this handle's entity, on top of the
-/// controller's own event on the source entity.
+/// manual from then on.
 ///
-/// A handle created through [`Self::curved`] additionally applies a
-/// curve transform to the controller scalar before interpolating
-/// (Flutter's `CurvedAnimation`, WP-2/ANIM-03): the controller stays
-/// linear and the curve lives on this binding, which is exactly how
-/// Flutter separates `AnimationController` from `CurvedAnimation`
-/// (`animation/animations.dart:383-465`). Plain handles keep the
-/// previous direct mapping.
+/// Status transitions are reported through [`AnimationStatusChanged`]
+/// with this handle's entity, on top of the controller's own event on the
+/// source entity.
+///
+/// A handle created through [`Self::curved`] additionally applies a curve
+/// transform to the controller scalar before interpolating (Flutter's
+/// `CurvedAnimation`, WP-2/ANIM-03).
+///
+/// The controller stays linear and the curve lives on this binding, which
+/// is exactly how Flutter separates `AnimationController` from
+/// `CurvedAnimation` (`animation/animations.dart:383-465`). Plain handles
+/// keep the previous direct mapping.
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct AnimationValue<T> {
     /// Current typed value (Flutter's `Animation.value`).
@@ -213,11 +222,13 @@ impl<T: AnimationInterpolate> AnimationValue<T> {
     }
 
     /// Turns this handle into a curved binding (Flutter's
-    /// `CurvedAnimation` over its parent, `animation/animations.dart:383-465`):
-    /// the source controller's scalar is eased with `curve` (or
+    /// `CurvedAnimation` over its parent, `animation/animations.dart:383-465`).
+    ///
+    /// The source controller's scalar is eased with `curve` (or
     /// `reverse_curve` while the run's direction is reverse; `None`
-    /// reuses `curve`) before the `begin..end` interpolation. The
-    /// direction is sticky until an endpoint, exactly like Flutter's
+    /// reuses `curve`) before the `begin..end` interpolation.
+    ///
+    /// The direction is sticky until an endpoint, exactly like Flutter's
     /// `_curveDirection` (`:415-431`), so reversing mid-run does not
     /// jump the curve.
     pub const fn set_curve_transform(
@@ -278,14 +289,16 @@ impl<T: AnimationInterpolate> AnimationValue<T> {
         Some((previous, self.status))
     }
 
-    /// Applies this handle's curve transform to the controller
-    /// scalar (Flutter `CurvedAnimation.value`,
-    /// `animation/animations.dart:429-465`): plain handles pass the
-    /// scalar through; curved handles ease it with the forward curve
-    /// unless the sticky direction is reverse and a reverse curve is
-    /// set. The endpoints `0.0`/`1.0` pass through untransformed, as
-    /// Flutter returns `t` there after asserting the curve's own
-    /// endpoints (`:448-463`).
+    /// Applies this handle's curve transform to the controller scalar.
+    ///
+    /// This is Flutter's `CurvedAnimation.value`
+    /// (`animation/animations.dart:429-465`). Plain handles pass the scalar
+    /// through; curved handles ease it with the forward curve unless the
+    /// sticky direction is reverse and a reverse curve is set.
+    ///
+    /// The endpoints `0.0`/`1.0` pass through untransformed, as Flutter
+    /// returns `t` there after asserting the curve's own endpoints
+    /// (`:448-463`).
     fn curve_transform(&self, t: f32, status: AnimationStatus) -> f32 {
         let Some(curve) = self.curve else {
             return t;
@@ -306,11 +319,12 @@ impl<T: AnimationInterpolate> AnimationValue<T> {
 
 impl AnimationValue<f32> {
     /// Creates a curved scalar handle (Flutter's `CurvedAnimation`
-    /// over a linear controller, `animation/animations.dart:383-465`):
-    /// the source controller runs linear and this binding eases its
-    /// value with `curve` (and `reverse_curve` in reverse), then maps
-    /// through `begin..end` — the canonical WP-2/ANIM-03 replacement
-    /// for the controller's deprecated curve fields.
+    /// over a linear controller, `animation/animations.dart:383-465`).
+    ///
+    /// The source controller runs linear and this binding eases its value
+    /// with `curve` (and `reverse_curve` in reverse), then maps through
+    /// `begin..end` — the canonical WP-2/ANIM-03 replacement for the
+    /// controller's deprecated curve fields.
     #[must_use]
     pub fn curved(
         begin: f32,
@@ -366,16 +380,17 @@ impl From<&AnimationControllerState> for ControllerSync {
 /// system is the host's concern; in the worst case a freshly stepped
 /// controller value is picked up one frame later.
 ///
-/// `TickerMode` gate (WP-26-4/C-L16, muted accrual WP-27-3/ANIM-15):
-/// a handle under a disabled gate is not synced — no value write
-/// and no status event — but there is no accrual of its own to
-/// lose: on re-enable it syncs to the source controller's current
-/// (wall-clock) value, which itself accrued through the gated
-/// controller step's muted buffer. Handles whose source controller
-/// sits under a disabled gate therefore stay at their last synced
-/// value while gated and jump with the controller on resume, even
-/// when the handle entity itself is enabled; a gated handle over
-/// an enabled controller likewise catches up in one sync.
+/// `TickerMode` gate (WP-26-4/C-L16, muted accrual WP-27-3/ANIM-15): a
+/// handle under a disabled gate is not synced — no value write and no
+/// status event. There is no accrual of its own to lose: on re-enable it
+/// syncs to the source controller's current (wall-clock) value, which
+/// itself accrued through the gated controller step's muted buffer.
+///
+/// Handles whose source controller sits under a disabled gate therefore
+/// stay at their last synced value while gated and jump with the
+/// controller on resume, even when the handle entity itself is enabled. A
+/// gated handle over an enabled controller likewise catches up in one
+/// sync.
 #[allow(
     clippy::implicit_hasher,
     reason = "the Local HashMap is system-private scratch state, not a caller-facing hasher-generic API"

@@ -28,6 +28,7 @@ pub(super) const SEEDS: [(&str, Color); 4] = [
     ("Rose", Color::srgb_u8(0xB3, 0x26, 0x4A)),
 ];
 
+/// Builds the one-line theme readout: appearance, variant, contrast, seed, and primary.
 fn theme_summary(theme: &Md3Theme) -> String {
     let scheme = theme.color_scheme();
     format!(
@@ -327,6 +328,7 @@ pub(super) fn spawn_color_system(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Formats the seed's HCT coordinates with the current scheme state and override flag.
 fn hct_summary(theme: &Md3Theme) -> String {
     let hct = HctColor::from_color(theme.seed_color);
     let overridden = theme
@@ -345,6 +347,7 @@ fn hct_summary(theme: &Md3Theme) -> String {
     )
 }
 
+/// Despawns a ramp host's children and respawns the tonal ramps for the new seed.
 fn rebuild_ramps(
     commands: &mut Commands,
     children: &Query<&Children>,
@@ -362,6 +365,7 @@ fn rebuild_ramps(
     });
 }
 
+/// Spawns one row per tonal palette with swatches for tones 0 through 100.
 fn spawn_ramps_in(spawner: &mut ChildSpawnerCommands<'_>, theme: &Md3Theme) {
     let hct = HctColor::from_color(theme.seed_color);
     let palettes = [
@@ -570,9 +574,11 @@ pub(super) fn spawn_contrast_pairs(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Marks the summary text that reports the current contrast targets.
 #[derive(Component)]
 struct ContrastReadout;
 
+/// Identifies a contrast pair row so its ratio text can be recomputed.
 #[derive(Component, Clone, Copy)]
 struct ContrastPairLabel {
     bg: SemanticToken,
@@ -580,6 +586,7 @@ struct ContrastPairLabel {
     ui: bool,
 }
 
+/// Summarises appearance, contrast level, text and UI targets, and the current seed.
 fn contrast_summary(theme: &Md3Theme) -> String {
     let level = ContrastLevel::from_contrast_level(theme.effective_contrast_value());
     format!(
@@ -593,6 +600,7 @@ fn contrast_summary(theme: &Md3Theme) -> String {
     )
 }
 
+/// Formats one pair's measured contrast ratio and whether it meets the level's target.
 fn pair_ratio_text(theme: &Md3Theme, bg: SemanticToken, fg: SemanticToken, ui: bool) -> String {
     let scheme = theme.color_scheme();
     let ratio = contrast_ratio(scheme.color(bg), scheme.color(fg));
@@ -612,6 +620,7 @@ fn pair_ratio_text(theme: &Md3Theme, bg: SemanticToken, fg: SemanticToken, ui: b
     )
 }
 
+/// Recomputes every contrast pair label against the current theme.
 fn refresh_pairs<F: bevy::ecs::query::QueryFilter>(
     theme: &Md3Theme,
     pairs: &mut Query<(&ContrastPairLabel, &mut Text), F>,
@@ -621,6 +630,7 @@ fn refresh_pairs<F: bevy::ecs::query::QueryFilter>(
     }
 }
 
+/// Spawns a preview swatch and a ratio label for one background/foreground pair.
 fn spawn_pair_row(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,

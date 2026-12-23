@@ -46,10 +46,10 @@ pub(super) fn clamped_bubble_center_fraction(
     center_px / root_width_dp
 }
 
-/// Resolves a track width in dp from a root node width value, falling
-/// back to `fallback_dp` for non-pixel values (percentages/auto whose
-/// rendered length only the layout pass knows; see
-/// [`measured_track_length_dp`]).
+/// Resolves a track width in dp from a root node width value.
+///
+/// Non-pixel values fall back to `fallback_dp`: percentages/auto only get a
+/// rendered length from the layout pass (see [`measured_track_length_dp`]).
 #[must_use]
 pub(super) fn root_width_dp(width: Val, fallback_dp: f32) -> f32 {
     match width {
@@ -61,22 +61,24 @@ pub(super) fn root_width_dp(width: Val, fallback_dp: f32) -> f32 {
 /// Resolves the rendered track length in dp along the slider axis.
 ///
 /// Flutter maps drags and the minimum thumb separation against the
-/// *rendered* track rect (`range_slider.dart:1007-1008` divides the
-/// separation by `_trackRect.width`; `range_slider.dart:1310-1314`
-/// maps the global pointer position through `_trackRect`), so the
-/// laid-out [`ComputedNode`] size — converted from physical pixels
-/// through its inverse scale factor, like the sheet-drag measurement
-/// (`sheet_drag.rs`) — wins whenever layout produced one. The default
-/// spawn sizes the root `Percent(100)` of its parent
-/// (`slider.rs`), whose `Node` width carries no length at all, so
-/// reading `Node::width` there silently fell back to the nominal
-/// default length (192 dp, T28) and decoupled the drag sensitivity
-/// from the painted track.
+/// *rendered* track rect: `range_slider.dart:1007-1008` divides the
+/// separation by `_trackRect.width`, and `range_slider.dart:1310-1314`
+/// maps the global pointer position through `_trackRect`.
 ///
-/// Without a measured size (headless apps without `UiPlugin`, or
-/// before the first layout pass) an explicit pixel length on the
-/// node is the next best truth; the caller's default-length fallback
-/// applies only when neither exists — a genuinely unmeasured node.
+/// The laid-out [`ComputedNode`] size therefore wins whenever layout
+/// produced one, converted from physical pixels through its inverse
+/// scale factor, like the sheet-drag measurement (`sheet_drag.rs`).
+///
+/// The default spawn sizes the root `Percent(100)` of its parent
+/// (`slider.rs`), whose `Node` width carries no length at all. Reading
+/// `Node::width` there silently fell back to the nominal default length
+/// (192 dp, T28) and decoupled the drag sensitivity from the painted
+/// track.
+///
+/// Without a measured size (headless apps without `UiPlugin`, or before
+/// the first layout pass) an explicit pixel length on the node is the
+/// next best truth. The caller's default-length fallback applies only
+/// when neither exists, for a genuinely unmeasured node.
 #[must_use]
 pub(super) fn measured_track_length_dp(
     computed: Option<&ComputedNode>,

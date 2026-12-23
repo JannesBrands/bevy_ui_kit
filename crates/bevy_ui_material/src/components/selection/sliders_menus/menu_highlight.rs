@@ -24,13 +24,14 @@ use bevy::ui::BackgroundColor;
 ///
 /// A popup row paints the `onSurface` 12 % fill
 /// (`dropdown_menu.dart:943,970-975`) when it is the selected or
-/// `initialValue` row, carries its own selected flag, or is the
-/// transient search highlight (`Md3MenuState::highlighted_index`, set
-/// by `DropdownMenu` search). Splitting the row repaint out of
-/// [`super::menu::sync_menu_display_system`] keeps both queries
-/// conflict-free and lets a highlight change on a settled, open panel
-/// repaint in the same frame. Disabled rows and inline (non-popup)
-/// previews never paint the fill.
+/// `initialValue` row, carries its own selected flag, or is the transient
+/// search highlight (`Md3MenuState::highlighted_index`, set by
+/// `DropdownMenu` search).
+///
+/// Splitting the row repaint out of `sync_menu_display_system`
+/// keeps both queries conflict-free and lets a highlight change on a
+/// settled, open panel repaint in the same frame. Disabled rows and inline
+/// (non-popup) previews never paint the fill.
 pub(crate) fn sync_menu_highlight_system(
     menus: Query<(&Md3MenuState, &Md3MenuTransition, &Children)>,
     mut rows: Query<(
@@ -71,21 +72,21 @@ pub(crate) fn sync_menu_highlight_system(
 }
 
 impl Md3Menu {
-    /// Sets the row height in logical pixels (md-inputs WP-8/T23):
-    /// `DropdownButton.itemHeight` forwards here, as does the 24 dp
-    /// dense row height (`dropdown.dart:37`). A non-positive or
-    /// non-finite value selects content-sized rows, like
-    /// [`Self::item_height_option`] with `None`.
+    /// Sets the row height in logical pixels (md-inputs WP-8/T23).
+    ///
+    /// `DropdownButton.itemHeight` forwards here, as does the 24 dp dense row
+    /// height (`dropdown.dart:37`). A non-positive or non-finite value selects
+    /// content-sized rows, like [`Self::item_height_option`] with `None`.
     #[must_use]
     pub const fn item_height(self, height_dp: f32) -> Self {
         self.item_height_option(Some(height_dp))
     }
 
-    /// Sets the row height from an option (md-inputs WP-8/T23):
-    /// `Some(height)` fixes every row's `min_height`, `None` sizes
-    /// rows to their content (`itemHeight == null`,
-    /// `dropdown.dart:1231-1242`). Any other menu keeps the 48 dp
-    /// default when neither setter is called.
+    /// Sets the row height from an option (md-inputs WP-8/T23).
+    ///
+    /// `Some(height)` fixes every row's `min_height`, `None` sizes rows to
+    /// their content (`itemHeight == null`, `dropdown.dart:1231-1242`). Any
+    /// other menu keeps the 48 dp default when neither setter is called.
     #[must_use]
     pub const fn item_height_option(mut self, height_dp: Option<f32>) -> Self {
         match height_dp {

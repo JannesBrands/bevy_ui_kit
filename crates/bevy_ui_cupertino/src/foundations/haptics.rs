@@ -2,11 +2,13 @@
 //!
 //! Bevy/Winit exposes no haptic (vibration) API, so Cupertino widgets cannot
 //! fire `HapticFeedback` the way Flutter does. Instead they emit this
-//! [`EntityEvent`] at exactly the places Flutter calls `HapticFeedback`
-//! (`cupertino/switch.dart:661`, `slider.dart:259-267`, `picker.dart:268-276`,
+//! [`EntityEvent`] and the host decides whether to vibrate, play a sound, or
+//! ignore the request.
+//!
+//! Emission happens at exactly the places Flutter calls `HapticFeedback`:
+//! `cupertino/switch.dart:661`, `slider.dart:259-267`, `picker.dart:268-276`,
 //! `context_menu.dart:398-399`, `dialog.dart:1642,2151`, `refresh.dart:504`,
-//! `scrollbar.dart:198,214`, `menu_anchor.dart:2504-2521`) and the host
-//! decides whether to vibrate, play a sound, or ignore the request.
+//! `scrollbar.dart:198,214`, and `menu_anchor.dart:2504-2521`.
 //!
 //! Emission is deliberately sparse: a picker or slider only emits on an
 //! index/velocity edge (see the call sites), never per frame, so a host

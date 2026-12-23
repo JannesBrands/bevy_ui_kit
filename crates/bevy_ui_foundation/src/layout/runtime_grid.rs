@@ -3,40 +3,49 @@
 //! Flutter's `SliverGridDelegateWithMaxCrossAxisExtent` derives the
 //! cross-axis tile count from the available extent while laying out
 //! (`rendering/sliver_grid.dart:504-508` › `getLayout`):
-//! `max(1, ceil(crossAxisExtent /
-//! (maxCrossAxisExtent + crossAxisSpacing)))` — the ceiling is what
-//! keeps every tile at most `maxCrossAxisExtent` wide (the delegate
-//! doc at `sliver_grid.dart:425-430`: 500px at a 150px maximum is four
-//! 125px columns). Bevy spawns without
-//! knowing the parent extent, so [`sync_grid_runtime_system`]
-//! recomputes the count in `UiSystems::PostLayout` (WP-13/A-18) from
-//! this frame's fresh [`ComputedNode`] content width — its track
-//! writes land in the next layout pass, the same accepted one-pass
-//! lag as `OverflowBar` and the WP-5/WP-6 runtime systems — and
-//! rewrites the grid tracks only when the count (or the row tracks
-//! derived from it) changes.
+//! `max(1, ceil(crossAxisExtent / (maxCrossAxisExtent + crossAxisSpacing)))`.
 //!
-//! WP-11/C20 adds the delegate's main-axis tile sizing: the tile
-//! height is `mainAxisExtent ?? childCrossAxisExtent /
-//! childAspectRatio` (`rendering/sliver_grid.dart:399,514`), with
-//! `mainAxisExtent` taking precedence. When a main-axis extent is set
-//! it already spawns as pixel row tracks; when an *explicit* child
-//! aspect ratio is set the runtime now derives the same pixel row
-//! tracks from the measured content width, the column count, and
-//! both gaps — and tightens each relative child's height to the tile
-//! height, because Flutter hands every tile tight constraints while
-//! Taffy would let an explicit child height beat the track. The
-//! Flutter *default* ratio (`1.0`, comfortably the common case) stays
-//! a pure spawn-time stamp on the child node (see
-//! [`Grid`](super::Grid)): no runtime tracks are written for it, so
-//! auto-sized row grids keep Taffy's behaviour.
+//! The ceiling is what keeps every tile at most `maxCrossAxisExtent` wide
+//! (the delegate doc at `sliver_grid.dart:425-430`: 500px at a 150px
+//! maximum is four 125px columns).
 //!
-//! This is deliberately not a sliver protocol: the grid stays an eager
-//! CSS grid (no lazy building, scrolling, or cache); large lazy grids
-//! use [`crate::scroll::LazyGrid`] (LAYOUT-02), the `CustomScrollView` +
-//! `SliverSection::Grid` adapter that reuses the sliver delegate's
-//! uniform-track arithmetic while materializing only the visible rows
-//! plus cache (or [`crate::VirtualGridView`] for fixed-extent grids).
+//! Bevy spawns without knowing the parent extent, so
+//! [`sync_grid_runtime_system`] recomputes the count in
+//! `UiSystems::PostLayout` (WP-13/A-18) from this frame's fresh
+//! [`ComputedNode`] content width.
+//!
+//! Its track writes land in the next layout pass, the same accepted
+//! one-pass lag as `OverflowBar` and the WP-5/WP-6 runtime systems, and it
+//! rewrites the grid tracks only when the count (or the row tracks derived
+//! from it) changes.
+//!
+//! WP-11/C20 adds the delegate's main-axis tile sizing: the tile height is
+//! `mainAxisExtent ?? childCrossAxisExtent / childAspectRatio`
+//! (`rendering/sliver_grid.dart:399,514`), with `mainAxisExtent` taking
+//! precedence.
+//!
+//! When a main-axis extent is set it already spawns as pixel row tracks;
+//! when an *explicit* child aspect ratio is set the runtime now derives the
+//! same pixel row tracks from the measured content width, the column count,
+//! and both gaps.
+//!
+//! It also tightens each relative child's height to the tile height,
+//! because Flutter hands every tile tight constraints while Taffy would let
+//! an explicit child height beat the track.
+//!
+//! The Flutter *default* ratio (`1.0`, comfortably the common case) stays
+//! a pure spawn-time stamp on the child node (see [`Grid`](super::Grid)):
+//! no runtime tracks are written for it, so auto-sized row grids keep
+//! Taffy's behaviour.
+//!
+//! This is deliberately not a sliver protocol: the grid stays an eager CSS
+//! grid (no lazy building, scrolling, or cache).
+//!
+//! Large lazy grids use [`crate::scroll::LazyGrid`] (LAYOUT-02), the
+//! `CustomScrollView` + `SliverSection::Grid` adapter that reuses the
+//! sliver delegate's uniform-track arithmetic while materializing only the
+//! visible rows plus cache (or [`crate::VirtualGridView`] for fixed-extent
+//! grids).
 
 use super::runtime_common::{RUNTIME_DELTA, RuntimeAxis, content_extent};
 use crate::numeric::positive_or;
@@ -49,10 +58,12 @@ use bevy::ui::{ComputedNode, Node, PositionType, RepeatedGridTrack, Val};
 /// Live grid state for a [`Grid`](super::Grid) root.
 ///
 /// Always inserted at spawn (WP-11/C20); consumed by
-/// [`sync_grid_runtime_system`]. [`Self::columns`] is the current
-/// column count (the spawn-time fixed count until the runtime system
-/// first measures a definite width); the extents mirror the widget's
-/// setters and are public so hosts can retune them at runtime.
+/// [`sync_grid_runtime_system`].
+///
+/// [`Self::columns`] is the current column count (the spawn-time fixed
+/// count until the runtime system first measures a definite width); the
+/// extents mirror the widget's setters and are public so hosts can retune
+/// them at runtime.
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
 pub struct GridNode {
     /// Current column count.
@@ -74,6 +85,7 @@ pub struct GridNode {
     /// host set one. `None` records that the Flutter default ratio
     /// (`1.0`) applies as a spawn-time stamp only — the runtime writes
     /// pixel row tracks solely for an explicit ratio (WP-11/C20).
+    ///
     /// Adding this field is a breaking change for external struct
     /// literals; hand-built markers set it from their spawn state.
     pub child_aspect_ratio: Option<f32>,
@@ -81,13 +93,15 @@ pub struct GridNode {
 
 /// Cross-axis tile count for `width` under `max_extent`.
 ///
-/// Mirrors Flutter's `SliverGridDelegateWithMaxCrossAxisExtent`
-/// formula (`max(1, ceil(width / (extent + spacing)))`,
-/// `rendering/sliver_grid.dart:504-508`): rounding *up* is what keeps
-/// every tile at most `extent` wide once the `count - 1` gaps are
-/// taken out (500px at a 150px maximum is four 125px columns,
-/// `sliver_grid.dart:428-430`; 200px at 150px is two 100px columns,
-/// where a floor would leave one 200px tile violating the maximum).
+/// Mirrors Flutter's `SliverGridDelegateWithMaxCrossAxisExtent` formula
+/// (`max(1, ceil(width / (extent + spacing)))`,
+/// `rendering/sliver_grid.dart:504-508`): rounding *up* is what keeps every
+/// tile at most `extent` wide once the `count - 1` gaps are taken out.
+///
+/// For example, 500px at a 150px maximum is four 125px columns
+/// (`sliver_grid.dart:428-430`); 200px at 150px is two 100px columns,
+/// where a floor would leave one 200px tile violating the maximum.
+///
 /// Degenerate inputs (non-positive/non-finite extent or spacing,
 /// non-finite width) yield `1`.
 #[must_use]
@@ -130,11 +144,13 @@ fn gap_px(gap: Val, percent_base: f32) -> f32 {
 /// Follows Flutter's `childMainAxisExtent = mainAxisExtent ??
 /// childCrossAxisExtent / childAspectRatio`
 /// (`rendering/sliver_grid.dart:399`): [`GridNode::main_axis_extent`]
-/// wins over the ratio, the cross extent is the usable width after
-/// the `columns - 1` column gaps divided by the column count
-/// (`sliver_grid.dart:396-398`). Returns `None` when neither extent
-/// is set (rows stay auto-sized) or the inputs are degenerate (no
-/// measured width yet, invalid ratio).
+/// wins over the ratio.
+///
+/// The cross extent is the usable width after the `columns - 1` column
+/// gaps divided by the column count (`sliver_grid.dart:396-398`).
+///
+/// Returns `None` when neither extent is set (rows stay auto-sized) or the
+/// inputs are degenerate (no measured width yet, invalid ratio).
 #[must_use]
 pub fn grid_tile_height(
     content_width: f32,

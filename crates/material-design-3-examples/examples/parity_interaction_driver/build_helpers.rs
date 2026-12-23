@@ -1,3 +1,6 @@
+//! String helpers for rewriting gallery source paths, kept for the parity
+//! driver's unit tests.
+
 // Pure string helpers formerly shared by `build.rs` and the parity
 // interaction driver.
 //
@@ -27,9 +30,11 @@ fn is_inner_allow_start(line: &str) -> bool {
     rest.trim_start().starts_with('(')
 }
 
-/// Rewrites a leading `#[path = "gallery/..."]` attribute (any indentation,
-/// either quote character, flexible spacing around `=`) to the absolute
-/// gallery section directory. Non-matching lines pass through unchanged.
+/// Rewrites a leading `#[path = "gallery/..."]` attribute to the absolute
+/// gallery section directory.
+///
+/// Any indentation, either quote character, and flexible spacing around `=`
+/// are accepted. Non-matching lines pass through unchanged.
 fn rewrite_path_attr(line: &str, manifest_dir: &Path) -> String {
     let indent_len = line.len() - line.trim_start().len();
     let (indent, code) = line.split_at(indent_len);
@@ -56,19 +61,23 @@ fn rewrite_path_attr(line: &str, manifest_dir: &Path) -> String {
     )
 }
 
+/// Renders `path` with forward slashes and escaped double quotes so it can be
+/// embedded in a Rust string literal.
 fn escape_path(path: &Path) -> String {
     path.to_string_lossy()
         .replace('\\', "/")
         .replace('"', "\\\"")
 }
 
-/// Renders the module-includable copy of the gallery source: strips the
-/// leading `//!` doc block and the leading inner `allow` block (inner
-/// attributes cannot come from an `include!`) and rewrites `#[path]`
-/// attributes via [`rewrite_path_attr`]. Only the *leading* block is
-/// stripped; lines after the first code line pass through (with path
-/// rewriting), which was the documented residual brittleness of the
-/// former `build.rs` inclusion.
+/// Renders the module-includable copy of the gallery source.
+///
+/// Strips the leading `//!` doc block and the leading inner `allow` block
+/// (inner attributes cannot come from an `include!`), and rewrites `#[path]`
+/// attributes via [`rewrite_path_attr`].
+///
+/// Only the *leading* block is stripped; lines after the first code line
+/// pass through (with path rewriting), which was the documented residual
+/// brittleness of the former `build.rs` inclusion.
 fn render_gallery_parity_source(source: &str, manifest_dir: &Path) -> String {
     let mut output = String::with_capacity(source.len());
     let mut in_leading_docs = true;

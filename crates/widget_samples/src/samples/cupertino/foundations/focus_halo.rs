@@ -16,15 +16,19 @@ use crate::ui::cupertino_page;
 
 use super::common::{spawn_caption, spawn_card, spawn_row, spawn_text, spawn_text_weighted};
 
+/// Marks the status text reporting which button holds keyboard focus.
 #[derive(Component)]
 struct FocusDemoStatus;
 
+/// Marks the status text reporting the most recent button activation.
 #[derive(Component)]
 struct FocusActivationStatus;
 
+/// Marks the status text reporting the focus halo policy setting.
 #[derive(Component)]
 struct FocusPolicyStatus;
 
+/// Builds the `CUP-F06` page demonstrating keyboard-only focus halos.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -148,6 +152,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Updates the focus status when a demo button gains or loses focus.
 fn on_button_focus(
     changed: On<CupertinoButtonFocusChanged>,
     buttons: Query<&CupertinoButton>,
@@ -166,6 +171,7 @@ fn on_button_focus(
     }
 }
 
+/// Records the label of the activated demo button in the status text.
 fn on_button_activated(
     event: On<CupertinoActivated>,
     buttons: Query<&CupertinoButton>,
@@ -179,6 +185,7 @@ fn on_button_activated(
     }
 }
 
+/// Applies the halo policy switch to pointer focus and visible-focus state.
 fn on_policy_switch(
     changed: On<CupertinoSwitchChanged>,
     mut policy: ResMut<CupertinoFocusHaloPolicy>,

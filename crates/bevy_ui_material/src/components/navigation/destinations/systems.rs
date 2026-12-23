@@ -71,9 +71,9 @@ fn collect_descendants(children: &Query<&Children>, entity: Entity, out: &mut Ve
 /// runtime half of `the parity notes` Rust point 1 ("drawer opens/closes
 /// through the state").
 ///
-/// Modal surfaces receive their scrim on demand: a modal drawer or rail that is
-/// opened after spawning gets a new [`Md3NavigationScrim`], while the initially
-/// closed state keeps the pristine "no scrim" tree.
+/// Modal surfaces receive their scrim on demand: a modal drawer or rail that
+/// is opened after spawning gets a new [`Md3NavigationScrim`], while the
+/// initially closed state keeps the pristine "no scrim" tree.
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive widget visual synchronisation step"
@@ -795,11 +795,12 @@ pub(crate) fn sync_navigation_surface_state_system(
     }
 }
 
-/// Syncs drawer edge-drag strips (see [`Md3NavigationDrawerEdgeStrip`]):
-/// visibility follows the owner's open state and transition progress, the
+/// Syncs drawer edge-drag strips (see [`Md3NavigationDrawerEdgeStrip`]).
+///
+/// Visibility follows the owner's open state and transition progress, the
 /// anchored edge follows the theme direction, and pickability tracks
 /// visibility. Runs after [`sync_navigation_surface_state_system`] so the
-/// transition progress it reads is this frame's. Split out because the
+/// transition progress it reads is this frame's. It is split out because the
 /// surface sync already carries the maximum number of system parameters.
 pub(crate) fn sync_navigation_drawer_edge_strips_system(
     mut commands: Commands,

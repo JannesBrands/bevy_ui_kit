@@ -15,6 +15,7 @@ mod tab_bar;
 mod tab_scaffold;
 mod tab_view;
 
+/// Dispatches `route` to the matching navigation sample, if any.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "cupertino-cupertinonavigationbar" => {

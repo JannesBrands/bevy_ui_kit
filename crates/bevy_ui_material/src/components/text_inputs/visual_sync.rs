@@ -59,20 +59,25 @@ struct TextFieldShellPlan {
 /// [`InputFocus`] is mirrored into [`Md3TextFieldState::focused`] and
 /// [`Md3SearchState::focused`]. Focus on the native editor mirror, on the
 /// owner's clear action, or on any other descendant (the value and
-/// placeholder text nodes carry the picking hits) counts as the owner
-/// being focused, and a held press on an already-focused field keeps focus
-/// for the duration of the press: the clear button is a `TabIndex` target,
-/// so a pointer press on it moves [`InputFocus`] onto the button, and
-/// treating that as a blur would hide the button (`Display::None`) between
-/// press and release — before Bevy picking can synthesize the
-/// `PointerClick` the clear action listens for. The placeholder child hits
-/// the same trap on an empty field: a plain press there moves focus off
-/// the native mirror before the click lands, which would drop the focus
-/// ring (and the long-press latch) mid-hold. When the state
-/// changed, the value/placeholder text, supporting text, counter, text
-/// colour, border width, border colour, and [`Md3A11yMeta::value_text`] are
-/// refreshed. The system is idempotent and safe without a renderer, window,
-/// asset server, or [`InputFocus`] resource.
+/// placeholder text nodes carry the picking hits) counts as the owner being
+/// focused.
+///
+/// A held press on an already-focused field keeps focus for the duration of
+/// the press. The clear button is a `TabIndex` target, so a pointer press on
+/// it moves [`InputFocus`] onto the button.
+///
+/// Treating that as a blur would hide the button (`Display::None`) between
+/// press and release, before Bevy picking can synthesize the `PointerClick`
+/// the clear action listens for.
+///
+/// The placeholder child hits the same trap on an empty field: a plain press
+/// there moves focus off the native mirror before the click lands, which
+/// would drop the focus ring (and the long-press latch) mid-hold.
+///
+/// When the state changed, the value/placeholder text, supporting text,
+/// counter, text colour, border width, border colour, and
+/// [`Md3A11yMeta::value_text`] are refreshed. The system is idempotent and
+/// safe without a renderer, window, asset server, or [`InputFocus`] resource.
 #[allow(
     private_interfaces,
     reason = "the shell-style marker is internal to the text-inputs module while the system stays public for standalone hosts"

@@ -3,12 +3,13 @@
 //! Flutter fires platform feedback (haptic/sound plumbing) from its
 //! `Feedback.forTap`/`forLongPress` calls when a button activates,
 //! gated by the widget's `enableFeedback` flag
-//! (`button_style_button.dart:451-452,560`). Bevy has no haptic or
-//! sound surface to drive, so the foundation equivalent is this
-//! entity event: widget runtimes trigger it at their activation
-//! point unless their style disables feedback, and hosts observe it
-//! to run their own haptics/sound. Surfaces without an interested
-//! observer pay a single no-op trigger.
+//! (`button_style_button.dart:451-452,560`).
+//!
+//! Bevy has no haptic or sound surface to drive, so the foundation
+//! equivalent is this entity event: widget runtimes trigger it at
+//! their activation point unless their style disables feedback, and
+//! hosts observe it to run their own haptics/sound. Surfaces without
+//! an interested observer pay a single no-op trigger.
 
 use bevy::ecs::entity::Entity;
 use bevy::ecs::event::EntityEvent;

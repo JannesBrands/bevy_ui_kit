@@ -1,3 +1,5 @@
+//! Step system applying animated default text styles to descendant text nodes.
+
 use crate::display::UiTextBaseFontSize;
 use crate::layout::TickerGate;
 use crate::motion::animated_box::AnimatedPrimitiveCompleted;

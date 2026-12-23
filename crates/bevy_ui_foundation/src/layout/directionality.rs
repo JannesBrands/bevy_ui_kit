@@ -15,50 +15,64 @@ use bevy::ui::InlineDirection;
 /// (`packages/flutter/lib/src/widgets/basic.dart:177-180`).
 ///
 /// Direction-sensitive widgets below read the direction of the closest
-/// enclosing `Directionality` when they are spawned — [`Row`](super::Row)/
-/// [`Column`](super::Column)/[`Flex`](super::Flex) inline direction,
-/// [`Wrap`](super::Wrap) axis flips,
-/// [`Padding::directional`](super::Padding::directional) start/end insets,
-/// [`Stack`](super::Stack)/[`IndexedStack`](super::IndexedStack) directional
-/// alignment, [`Positioned::start`](super::Positioned::start)/
-/// [`Positioned::end`](super::Positioned::end), [`Table`](super::Table)
-/// column order, and [`OverflowBar`](super::OverflowBar) start/end.
+/// enclosing `Directionality` when they are spawned:
+///
+/// - [`Row`](super::Row)/[`Column`](super::Column)/[`Flex`](super::Flex)
+///   inline direction;
+/// - [`Wrap`](super::Wrap) axis flips;
+/// - [`Padding::directional`](super::Padding::directional) start/end insets;
+/// - [`Stack`](super::Stack)/[`IndexedStack`](super::IndexedStack)
+///   directional alignment;
+/// - [`Positioned::start`](super::Positioned::start)/
+///   [`Positioned::end`](super::Positioned::end);
+/// - [`Table`](super::Table) column order;
+/// - [`OverflowBar`](super::OverflowBar) start/end.
 ///
 /// Unlike Flutter's inherited widget there is no rebuild notification: the
 /// direction is a *spawn-time* context (a thread-local stack in
 /// [`crate::core`], pushed for the synchronous `spawn_into` recursion).
+///
 /// Live changes are driven by the runtime component
 /// [`UiDirectionality`](crate::display::UiDirectionality) instead:
 /// [`sync_layout_direction_system`](super::sync_layout_direction_system)
 /// reads the nearest runtime ancestor in `PostLayout` and re-resolves
-/// every existing direction-sensitive widget root — `Row`/`Column`/`Flex`
-/// (`Node::direction`), `Wrap` axis flips, `Stack`/`IndexedStack`
-/// directional alignment, `Table` column order, `Padding::directional`
-/// insets, and `Positioned::start`/`end`. Inserting, changing, or
-/// removing that component on an ancestor therefore updates the existing
-/// subtree without a respawn; the direction captured at spawn remains
-/// the fallback when no runtime ancestor exists. Deferred builders
-/// ([`LayoutBuilder`](super::LayoutBuilder), [`OrientationBuilder`](super::OrientationBuilder),
+/// every existing direction-sensitive widget root.
+///
+/// This covers `Row`/`Column`/`Flex` (`Node::direction`), `Wrap` axis
+/// flips, `Stack`/`IndexedStack` directional alignment, `Table` column
+/// order, `Padding::directional` insets, and `Positioned::start`/`end`.
+///
+/// Inserting, changing, or removing that component on an ancestor
+/// therefore updates the existing subtree without a respawn; the direction
+/// captured at spawn remains the fallback when no runtime ancestor exists.
+///
+/// Deferred builders ([`LayoutBuilder`](super::LayoutBuilder),
+/// [`OrientationBuilder`](super::OrientationBuilder),
 /// [`DeviceOrientationBuilder`](super::DeviceOrientationBuilder)) already
 /// resolve their direction per pass from the same runtime ancestor
 /// (falling back to the direction captured at spawn,
-/// [`LayoutBuilderNode::direction`](super::LayoutBuilderNode::direction)),
-/// and the reactive builders in [`crate::reactive`] re-push their
+/// [`LayoutBuilderNode::direction`](super::LayoutBuilderNode::direction)).
+///
+/// The reactive builders in [`crate::reactive`] re-push their
 /// spawn-captured direction when they run later.
 ///
-/// An explicit `text_direction(...)` on a widget always wins over both
-/// the ambient direction and a runtime `UiDirectionality` ancestor for
-/// that widget; widgets without any direction source fall back to
-/// [`TextDirection::Ltr`] (no assert, unlike Flutter's `Directionality.of`
-/// — standalone spawns outside any `Directionality` stay legal, and a
-/// later runtime `UiDirectionality` ancestor still overrides the fallback).
+/// An explicit `text_direction(...)` on a widget always wins over both the
+/// ambient direction and a runtime `UiDirectionality` ancestor for that
+/// widget.
+///
+/// Widgets without any direction source fall back to
+/// [`TextDirection::Ltr`] (no assert, unlike Flutter's `Directionality.of`).
+/// Standalone spawns outside any `Directionality` stay legal, and a later
+/// runtime `UiDirectionality` ancestor still overrides the fallback.
 ///
 /// `Directionality` is transparent: it spawns no node of its own. Its
 /// children are spawned under the unchanged `parent`, and the returned
 /// entity is the first child's root (a plain node when there are no
 /// children), mirroring the transparent [`TableCell`](super::TableCell)
-/// wrapper. Nested `Directionality` widgets shadow outer ones for their
-/// subtree only.
+/// wrapper.
+///
+/// Nested `Directionality` widgets shadow outer ones for their subtree
+/// only.
 pub struct Directionality {
     text_direction: TextDirection,
     children: Vec<AnyUiElement>,

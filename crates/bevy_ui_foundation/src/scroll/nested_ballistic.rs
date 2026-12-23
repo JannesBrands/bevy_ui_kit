@@ -6,18 +6,23 @@
 //! `createOuterBallisticScrollActivity`,
 //! `widgets/nested_scroll_view.dart:733-785`): a fling seeded on an
 //! inner position continues into the outer header once the inner
-//! reaches its boundary, and vice versa. This port keeps one
+//! reaches its boundary, and vice versa.
+//!
+//! This port keeps one
 //! [`super::state::ScrollViewState::scroll_velocity`] per view (each
 //! member keeps its own `bevy_ui::ScrollPosition` and simulation) and
-//! moves the *residual* velocity between members at the boundary:
-//! before the sync pass advances any ballistics, an inner sitting at
+//! moves the *residual* velocity between members at the boundary.
+//!
+//! Before the sync pass advances any ballistics, an inner sitting at
 //! its end/start limit with velocity pushing past it hands that
 //! velocity to the outer (when the outer can still consume it —
 //! towards the end only up to a set `header_extent_px`), and its own
-//! component is zeroed. The outer then coasts under its own physics
-//! in the same frame, so a fling over the boundary lands in the outer
-//! with the release velocity intact instead of dying at the inner
-//! edge. Views without a coordinator are untouched.
+//! component is zeroed.
+//!
+//! The outer then coasts under its own physics in the same frame, so a
+//! fling over the boundary lands in the outer with the release velocity
+//! intact instead of dying at the inner edge. Views without a
+//! coordinator are untouched.
 
 use super::fixed_extent::FixedExtentSnap;
 use super::nested::NestedScrollCoordinator;
@@ -36,9 +41,13 @@ use bevy::math::Vec2;
 /// outer's component to `velocity` (already in the outer's pixels
 /// space, i.e. sign-flipped when the members' directions disagree).
 struct Handoff {
+    /// Inner view whose velocity component is handed off.
     inner: Entity,
+    /// Outer view that receives the velocity.
     outer: Entity,
+    /// Whether the transferred component is horizontal.
     horizontal: bool,
+    /// Velocity to write on the outer, already in its pixel space.
     velocity: f32,
 }
 
@@ -50,12 +59,13 @@ struct Handoff {
 ///
 /// Registration order matters: the plugin schedules this system
 /// immediately before the scroll sync, so a transferred velocity
-/// coasts in the same frame. Members carrying a [`PageSnap`] or
-/// [`FixedExtentSnap`] snap policy are skipped (their velocity is
-/// owned by the snap step in the sync pass, exactly like a paged
-/// inner in Flutter never hands its snap velocity to the header),
-/// as is everything under reduced motion (no fling is seeded there
-/// to hand off).
+/// coasts in the same frame.
+///
+/// Members carrying a [`PageSnap`] or [`FixedExtentSnap`] snap policy
+/// are skipped (their velocity is owned by the snap step in the sync
+/// pass, exactly like a paged inner in Flutter never hands its snap
+/// velocity to the header), as is everything under reduced motion (no
+/// fling is seeded there to hand off).
 pub fn sync_nested_ballistic_system(
     motion: Option<Res<UiMotionConfig>>,
     coordinators: Query<&NestedScrollCoordinator>,

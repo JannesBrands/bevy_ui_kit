@@ -52,21 +52,23 @@ impl Md3TextFieldState {
         )
     }
 
-    /// Arms (or clears) the obscured latest-character reveal after a
-    /// user edit (WP-23-13/MAT-05): Flutter reveals only when the
-    /// edit grew the value by exactly one grapheme
-    /// (`value.text.length == oldValue.text.length + 1`,
+    /// Arms or clears the obscured latest-character reveal after a user edit.
+    ///
+    /// Flutter reveals only when the edit grew the value by exactly one
+    /// grapheme (`value.text.length == oldValue.text.length + 1`,
     /// `editable_text.dart:3768`), at the pre-edit caret index
     /// (`_obscureLatestCharIndex`, `:3773`), for
     /// [`OBSCURE_REVEAL_TICKS`](super::editing_value::OBSCURE_REVEAL_TICKS)
-    /// cursor ticks. Any other user edit clears a pending reveal.
+    /// cursor ticks (WP-23-13/MAT-05).
+    ///
+    /// Every other user edit clears a pending reveal.
     ///
     /// Deviations from Flutter, forced by Bevy: there is no
-    /// `platformDispatcher.brieflyShowPassword` mobile gate, so the
-    /// reveal arms on every platform while focused; the countdown is
-    /// wall-clock cursor ticks (see [`Self::advance_obscure_reveal`])
-    /// instead of the blink timer, and Flutter's blinking-cursor
-    /// requirement maps to this field holding focus.
+    /// `platformDispatcher.brieflyShowPassword` mobile gate, so the reveal
+    /// arms on every platform while focused. The countdown is wall-clock
+    /// cursor ticks (see [`Self::advance_obscure_reveal`]) instead of the
+    /// blink timer, and Flutter's blinking-cursor requirement maps to this
+    /// field holding focus.
     pub(super) fn refresh_obscure_reveal(
         &mut self,
         before_graphemes: usize,
@@ -90,12 +92,14 @@ impl Md3TextFieldState {
         self.obscure_reveal_elapsed_secs = 0.0;
     }
 
-    /// Advances the reveal clock by `delta_secs` (one cursor tick =
-    /// 500 ms, [`OBSCURE_CURSOR_TICK_SECS`](super::editing_value::OBSCURE_CURSOR_TICK_SECS));
-    /// returns `true` when the reveal expired on this advance and the
-    /// display must repaint fully masked. Non-finite or negative
-    /// deltas never advance it (Flutter decrements only on cursor
-    /// ticks, `editable_text.dart:4932-4940`).
+    /// Advances the reveal clock by `delta_secs` and reports whether the
+    /// reveal expired.
+    ///
+    /// One cursor tick is 500 ms
+    /// ([`OBSCURE_CURSOR_TICK_SECS`](super::editing_value::OBSCURE_CURSOR_TICK_SECS)).
+    /// Returns `true` when the reveal expired on this advance and the display
+    /// must repaint fully masked. Non-finite or negative deltas never advance
+    /// it (Flutter decrements only on cursor ticks, `editable_text.dart:4932-4940`).
     pub(super) fn advance_obscure_reveal(&mut self, delta_secs: f32) -> bool {
         if self.obscure_reveal_grapheme.is_none() || !delta_secs.is_finite() || delta_secs <= 0.0 {
             return false;
@@ -131,14 +135,17 @@ impl Md3TextFieldState {
         }
     }
 
-    /// Whether a focus gain should select the whole value
-    /// (md-inputs WP-28-1/MAT-25): Flutter's `_adjustedSelectionWhenFocused`
-    /// conditions (`editable_text.dart:5028-5048`) over this crate's
-    /// stored flags — [`Self::select_all_on_focus`], an enabled
-    /// field whose selection policy allows selecting
-    /// ([`Self::can_select`], the `selectionEnabled` equivalent),
-    /// and a single-line field (Flutter never selects all in a
-    /// multiline field).
+    /// Whether a focus gain should select the whole value.
+    ///
+    /// Applies Flutter's `_adjustedSelectionWhenFocused` conditions
+    /// (`editable_text.dart:5028-5048`) to this crate's stored flags
+    /// (md-inputs WP-28-1/MAT-25):
+    ///
+    /// - [`Self::select_all_on_focus`] is set;
+    /// - the field is enabled and its selection policy allows selecting
+    ///   ([`Self::can_select`], the `selectionEnabled` equivalent);
+    /// - the field is single-line (Flutter never selects all in a multiline
+    ///   field).
     #[must_use]
     pub const fn should_select_all_on_focus(&self) -> bool {
         self.select_all_on_focus && self.enabled && self.can_select() && !self.effective_multiline()

@@ -2,14 +2,17 @@
 //! (SURF-04; Flutter `ListTile` title/supporting baseline placement,
 //! `material/list_tile.dart:1622-1656`).
 //!
-//! At spawn the title/supporting rows use [`list_item_baseline_dp`]'s
-//! `0.75 × line_height` token approximation. Once Bevy has shaped the
-//! text, this pass reads the real alphabetic baseline from
-//! [`bevy::text::TextLayoutInfo`] through the shared foundation
-//! [`text_layout_first_baseline_px`] helper and the measured logical
-//! text extents, re-runs [`Md3ListItemSpec::text_offsets_dp`] with
-//! those measurements, and writes the content column's `margin.top`,
-//! `row_gap` and compact bottom reserve.
+//! At spawn the title/supporting rows use `list_item_baseline_dp`'s
+//! `0.75 × line_height` token approximation.
+//!
+//! Once Bevy has shaped the text, this pass reads the real alphabetic
+//! baseline from [`bevy::text::TextLayoutInfo`] through the shared
+//! foundation [`text_layout_first_baseline_px`] helper and the measured
+//! logical text extents.
+//!
+//! It then re-runs [`Md3ListItemSpec::text_offsets_dp`] with those
+//! measurements and writes the content column's `margin.top`, `row_gap`
+//! and compact bottom reserve.
 //!
 //! Applied offsets are recorded on [`Md3ListItemBaselineRefinement`]
 //! so settled frames perform no writes and host-independent layout

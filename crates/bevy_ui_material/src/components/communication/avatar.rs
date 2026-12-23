@@ -139,15 +139,19 @@ impl Md3CircleAvatarState {
 /// Flutter's `CircleAvatar` paints through an `AnimatedContainer`
 /// (`material/circle_avatar.dart:224-231`) whose constraints and decoration
 /// colour animate over `kThemeChangeDuration` (`200 ms`, linear default
-/// curve) whenever the widget configuration changes. This component carries
-/// the same interpolation for the crate's `bevy_ui` surface: when the state's
-/// target diameter, maximum diameter, or explicit background changes,
-/// [`advance_avatar_transitions_system`] starts a `200 ms` linear lerp from
-/// the currently displayed values and paints the node from them. A finite
-/// maximum diameter lerps together with the diameter, because
+/// curve) whenever the widget configuration changes.
+///
+/// This component carries the same interpolation for the crate's `bevy_ui`
+/// surface: when the state's target diameter, maximum diameter, or explicit
+/// background changes, [`advance_avatar_transitions_system`] starts a
+/// `200 ms` linear lerp from the currently displayed values and paints the
+/// node from them.
+///
+/// A finite maximum diameter lerps together with the diameter, because
 /// `BoxConstraints.lerp` interpolates every constraint field; becoming
 /// bounded or unbounded cannot interpolate finite/infinite values, so that
 /// change applies directly. The initials colour is not part of the lerp.
+///
 /// Reduced Motion snaps the lerp to its target.
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct Md3CircleAvatarTransition {
@@ -470,9 +474,10 @@ fn displayed_max_diameter(from: Option<f32>, to: Option<f32>, progress: f32) -> 
 /// linear lerp from the currently displayed values; a finite maximum lerps
 /// with the diameter, while a change to or from the unbounded maximum
 /// applies directly. Without a [`Md3Theme`] and without an override the
-/// background target is left alone. Reduced Motion snaps the lerp in the
-/// same frame it starts. Missing [`Time`]/[`Md3Theme`] resources are
-/// tolerated headless.
+/// background target is left alone.
+///
+/// Reduced Motion snaps the lerp in the same frame it starts. Missing
+/// [`Time`]/[`Md3Theme`] resources are tolerated headless.
 pub fn advance_avatar_transitions_system(
     time: Option<Res<Time>>,
     theme: Option<Res<Md3Theme>>,

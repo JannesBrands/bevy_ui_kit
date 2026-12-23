@@ -6,6 +6,8 @@ use super::*;
 // Animation and live bindings
 // ---------------------------------------------------------------------------
 
+/// Copies the theme's primary and tertiary colours into `DemoPalette`
+/// whenever the theme changes.
 pub(crate) fn refresh_demo_palette(theme: Res<Md3Theme>, mut palette: ResMut<DemoPalette>) {
     if !theme.is_changed() {
         return;
@@ -19,6 +21,9 @@ pub(crate) fn refresh_demo_palette(theme: Res<Md3Theme>, mut palette: ResMut<Dem
     }
 }
 
+/// Drives the motion demo: alternates the animated box and opacity between
+/// expanded and collapsed phases, counts pulses, and updates the label and
+/// elapsed time. Reduced motion freezes the phase and zeroes the durations.
 pub(crate) fn animate_motion_demo(
     time: Res<Time>,
     theme: Res<Md3Theme>,
@@ -94,6 +99,8 @@ pub(crate) fn animate_motion_demo(
     }
 }
 
+/// Mirrors the materialized row count of the demo virtual list into
+/// `VirtualDemoStats`.
 pub(crate) fn track_virtual_list_stats(
     lists: Query<&VirtualListState, With<DemoVirtualList>>,
     mut stats: ResMut<VirtualDemoStats>,

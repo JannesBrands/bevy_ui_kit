@@ -13,12 +13,16 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Sample-local builder state: which card variant to show and whether the builder keeps the
+/// previous child.
 #[derive(Resource, Debug, Clone, PartialEq, Eq)]
 struct BuilderState {
     variant: u8,
     frozen: bool,
 }
 
+/// Spawns the `ReactiveBuilder` sample: cycling variants rebuilds the child while the Keep
+/// toggle preserves it.
 pub(super) fn sample_reactivebuilder(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -100,12 +104,15 @@ pub(super) fn sample_reactivebuilder(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Sample-local effect state: how many tiles to draw and whether they are highlighted.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 struct EffectState {
     items: u8,
     highlight: bool,
 }
 
+/// Spawns the `ReactiveEffect` sample: the rebuild callback respawns the tile subtree and counts
+/// each run.
 pub(super) fn sample_reactiveeffect(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

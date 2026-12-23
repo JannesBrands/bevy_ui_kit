@@ -27,9 +27,10 @@
 //!
 //! Every widget follows the same shape: a builder struct with chainable
 //! configuration and a [`spawn`](CupertinoSwitch::spawn) method that inserts the
-//! visual tree, the interaction state, and the entity observers. Semantic
-//! colours go through the `CupertinoBgColor`, `CupertinoBorderColor`, and
-//! `CupertinoTextColor` foundations bindings so a runtime theme change
+//! visual tree, the interaction state, and the entity observers.
+//!
+//! Semantic colours go through the `CupertinoBgColor`, `CupertinoBorderColor`,
+//! and `CupertinoTextColor` foundations bindings so a runtime theme change
 //! re-resolves them; disabled widgets carry `InteractionDisabled` and never
 //! emit an event.
 //!
@@ -150,65 +151,86 @@ struct CupertinoSelectionRegistered;
 
 /// Registers the Cupertino selection and control widgets.
 ///
-/// Adds the switch and sliding-thumb animation systems, the slider keyboard
-/// handler, and the menu `Escape` handler. Portal positioning for anchored
-/// menus is registered by the foundation layer's
-/// `register_interaction_primitives` (via `UiFoundationPlugin` or
-/// `CupertinoActionsPlugin`), not here — registering it again would run it
-/// twice per frame without the ordering edges of the first registration.
-/// Hosts still add
-/// `bevy_ui_widgets::ButtonPlugin` (or `DefaultPlugins`) for pointer and
-/// Enter/Space activation of the underlying button widgets. The plugin is
+/// Adds the switch and sliding-thumb animation systems, the slider
+/// keyboard handler, and the menu `Escape` handler. The plugin is
 /// idempotent.
 ///
-/// Also registers Bevy's `SliderPlugin` — guarded by `is_plugin_added`,
-/// because `SliderPlugin` is unique and Bevy panics on a duplicate add —
-/// plus the `UiScale`/`PointerCaptureMap` resources its observers require.
+/// Portal positioning for anchored menus is registered by the
+/// foundation layer's `register_interaction_primitives` (via
+/// `UiFoundationPlugin` or `CupertinoActionsPlugin`), not here:
+/// registering it again would run it twice per frame without the
+/// ordering edges of the first registration.
+///
+/// Hosts still add `bevy_ui_widgets::ButtonPlugin` (or `DefaultPlugins`)
+/// for pointer and Enter/Space activation of the underlying button
+/// widgets.
+///
+/// Also registers Bevy's `SliderPlugin`, guarded by `is_plugin_added`
+/// because `SliderPlugin` is unique and Bevy panics on a duplicate add.
+/// It also initializes the `UiScale`/`PointerCaptureMap` resources its
+/// observers require.
+///
 /// Slider keyboard input arrives as `FocusedInput<KeyboardInput>` from
 /// `InputDispatchPlugin` (registered by the full
 /// [`CupertinoPlugin`](crate::CupertinoPlugin) bundle when `InputPlugin`
-/// is present, or by the host, before *or* after this plugin): Bevy's
-/// slider observer owns `ArrowLeft`/`ArrowRight`/`Home`/`End` and the
-/// slider's entity observer owns `ArrowUp`/`ArrowDown`/`PageUp`/
-/// `PageDown`, so no key ever steps twice and no runtime dispatch
-/// probe is needed. Do not add `bevy_ui_widgets::slider_self_update`
-/// for Cupertino sliders (the slider's own `ValueChange` observer
-/// performs the mirrored, quantized write-back, per the foundation
-/// `ControlledSync` bridge contract). Bevy's `Slider` component stays
-/// mounted on the inner track entity in both directions; RTL is a
-/// value-space mirror at the observer boundary, not a component gate
-/// (see `slider::rtl`).
+/// is present, or by the host, before *or* after this plugin).
 ///
-/// Also registers Bevy's `CheckboxPlugin` — guarded by `is_plugin_added`
-/// for the same uniqueness reason (`CheckboxPlugin` does not override
-/// `is_unique`, so a duplicate add panics; hosts that already added it via
-/// `UiWidgetsPlugins`/`DefaultPlugins` keep theirs and must not add it
-/// again afterwards). No extra resources are needed: its observers take
-/// `InputFocus` optionally. While a spawned checkbox carries Bevy's
-/// `Checkbox` component, Bevy owns click and `Space`/`Enter` activation
-/// (its `ValueChange<bool>` proposals advance the Cupertino tri-state
-/// exactly once); the root carries no `Button`, so `ButtonPlugin` emits
-/// no duplicate `Activate` and Cupertino's `Activate` observer serves
-/// semantic/host activation (including accessibility `Click` requests)
-/// on the same entities. Do not add
-/// `bevy_ui_widgets::checkbox_self_update` for Cupertino checkboxes (the
-/// checkbox's own `ValueChange` observer performs the corrected
-/// write-back). Unlike the slider, keyboard delegation needs no runtime
-/// dispatch probe: Bevy fully owns `Space`/`Enter` via focused-input
-/// dispatch, and Cupertino keeps no checkbox keyboard path to fall back.
+/// Bevy's slider observer owns `ArrowLeft`/`ArrowRight`/`Home`/`End` and
+/// the slider's entity observer owns `ArrowUp`/`ArrowDown`/`PageUp`/
+/// `PageDown`, so no key ever steps twice and no runtime dispatch probe
+/// is needed.
 ///
-/// Also registers Bevy's `MenuPlugin` — guarded by `is_plugin_added`
-/// for the same uniqueness reason (WP-25-7/F-11; `MenuPlugin` does not
+/// Do not add `bevy_ui_widgets::slider_self_update` for Cupertino
+/// sliders: the slider's own `ValueChange` observer performs the
+/// mirrored, quantized write-back, per the foundation `ControlledSync`
+/// bridge contract.
+///
+/// Bevy's `Slider` component stays mounted on the inner track entity in
+/// both directions; RTL is a value-space mirror at the observer boundary,
+/// not a component gate (see `slider::rtl`).
+///
+/// Also registers Bevy's `CheckboxPlugin`, guarded by
+/// `is_plugin_added` for the same uniqueness reason: `CheckboxPlugin`
+/// does not override `is_unique`, so a duplicate add panics. Hosts that
+/// already added it via `UiWidgetsPlugins`/`DefaultPlugins` keep theirs
+/// and must not add it again afterwards.
+///
+/// No extra resources are needed: its observers take `InputFocus`
+/// optionally.
+///
+/// While a spawned checkbox carries Bevy's `Checkbox` component, Bevy
+/// owns click and `Space`/`Enter` activation (its `ValueChange<bool>`
+/// proposals advance the Cupertino tri-state exactly once).
+///
+/// The root carries no `Button`, so `ButtonPlugin` emits no duplicate
+/// `Activate` and Cupertino's `Activate` observer serves semantic/host
+/// activation (including accessibility `Click` requests) on the same
+/// entities.
+///
+/// Do not add `bevy_ui_widgets::checkbox_self_update` for Cupertino
+/// checkboxes: the checkbox's own `ValueChange` observer performs the
+/// corrected write-back.
+///
+/// Unlike the slider, keyboard delegation needs no runtime dispatch
+/// probe: Bevy fully owns `Space`/`Enter` via focused-input dispatch, and
+/// Cupertino keeps no checkbox keyboard path to fall back.
+///
+/// Also registers Bevy's `MenuPlugin`, guarded by `is_plugin_added` for
+/// the same uniqueness reason (WP-25-7/F-11). `MenuPlugin` does not
 /// override `is_unique` either, and `Md3CorePlugin` registers it
-/// headless-safe the same way). The Cupertino menu anchor composes on
-/// it: the panel carries `MenuPopup`, rows carry only `UiMenuItem`,
-/// and a panel-local `On<MenuEvent>` bridge applies selection/close
-/// to the anchor state while the native plugin owns arrow/Home/End
-/// navigation, Enter/Space/click activation, Escape and focus-loss
-/// close. Cupertino keeps only paint, springs, swipe-enter haptics
-/// and type-ahead locally. `InputFocus` is initialized here because
-/// the native menu systems require the resource (no-op when the host
-/// already supplied it, e.g. via `InputFocusPlugin`).
+/// headless-safe the same way.
+///
+/// The Cupertino menu anchor composes on it: the panel carries
+/// `MenuPopup`, rows carry only `UiMenuItem`, and a panel-local
+/// `On<MenuEvent>` bridge applies selection/close to the anchor state.
+///
+/// The native plugin owns arrow/Home/End navigation, Enter/Space/click
+/// activation, Escape and focus-loss close; Cupertino keeps only paint,
+/// springs, swipe-enter haptics and type-ahead locally.
+///
+/// `InputFocus` is initialized here because the native menu systems
+/// require the resource (no-op when the host already supplied it, e.g.
+/// via `InputFocusPlugin`).
 #[derive(Default)]
 pub struct CupertinoSelectionPlugin;
 

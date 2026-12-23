@@ -3,13 +3,16 @@
 //! `rendering/sliver_persistent_header.dart`; found-scroll-sliver
 //! WP-25-2/SCROLL-01a).
 //!
-//! A persistent header is a one-child sliver whose child shrinks
-//! from [`SliverPersistentHeader::max_extent`] towards
-//! [`SliverPersistentHeader::min_extent`] as the viewport scrolls
-//! to its leading edge, and then behaves per its mode
-//! ([`PersistentHeaderMode`], the `pinned`/`floating` flags of
-//! Flutter's `SliverPersistentHeader` widget,
-//! `widgets/sliver_persistent_header.dart:125-175`):
+//! A persistent header is a one-child sliver that shrinks its child
+//! as the viewport scrolls to its leading edge, then behaves per its
+//! mode.
+//!
+//! The child shrinks from [`SliverPersistentHeader::max_extent`]
+//! towards [`SliverPersistentHeader::min_extent`].
+//!
+//! [`PersistentHeaderMode`] is the `pinned`/`floating` flag pair of
+//! Flutter's `SliverPersistentHeader` widget
+//! (`widgets/sliver_persistent_header.dart:125-175`):
 //!
 //! * `Scrolling` — shrinks to the minimum, then scrolls off with
 //!   the content (Flutter `RenderSliverScrollingPersistentHeader`).
@@ -22,44 +25,86 @@
 //! * `FloatingPinned` — reveals like `Floating`, but sticks at
 //!   the minimum extent instead of scrolling off.
 //!
+//! Persistent headers paint from their layout paint position
+//! rather than their spacer slot.
+//!
+//! The placement helper descends through [`SliverSection::Padding`]
+//! layers with the same constraint adjustment
+//! `RenderSliverEdgeInsetsPadding` applies (`sliver_padding.dart`
+//! inner-constraints math).
+//!
+//! A padded header (including a floating one) resolves against its
+//! inner scroll offset, and its padding is accounted for in the
+//! container offset.
+//!
+//! Reverse-*growth* headers (before a center sliver) use the
+//! mirrored Flutter paint formula: the effective growth axis is
+//! flipped (`applyGrowthDirectionToAxisDirection`), whose absolute
+//! paint offset is `viewport - effectiveLayoutOffset - child`.
+//!
+//! The pinned header sticks to that leading edge
+//! (`rendering/viewport.dart:1268,1845,1896`,
+//! `rendering/sliver_persistent_header.dart:421-447`; SCROLL-33/
+//! WP-28-1).
+//!
 //! The geometry functions here are direct ports of the Flutter
 //! `performLayout` bodies (`sliver_persistent_header.dart:367-447,
-//! 582-599,813-837`); the child extent follows `layoutChild`
-//! (`:220-253`): `max(minExtent, maxExtent - shrinkOffset)` with
-//! `shrinkOffset = min(scrollOffset, maxExtent)`. The viewport
-//! composition in `super::sliver_view` places the one child at
-//! [`PersistentHeaderLayout::child_main_axis_position_px`] with
-//! [`PersistentHeaderLayout::child_extent_px`], and passes
+//! 582-599,813-837`).
+//!
+//! The child extent follows `layoutChild` (`:220-253`):
+//! `max(minExtent, maxExtent - shrinkOffset)` with
+//! `shrinkOffset = min(scrollOffset, maxExtent)`.
+//!
+//! The viewport composition in `super::sliver_view` places the one
+//! child at [`PersistentHeaderLayout::child_main_axis_position_px`]
+//! with [`PersistentHeaderLayout::child_extent_px`].
+//!
+//! It also passes
 //! [`PersistentHeaderLayout::shrink_offset_px`] /
 //! [`PersistentHeaderLayout::overlaps_content`] to the section's
-//! build factory — the delegate inputs of Flutter's
-//! `SliverPersistentHeaderDelegate.build` (`widgets/
-//! sliver_persistent_header.dart:25-45`).
+//! build factory.
+//!
+//! Those are the delegate inputs of Flutter's
+//! `SliverPersistentHeaderDelegate.build`
+//! (`widgets/sliver_persistent_header.dart:25-45`).
 //!
 //! Floating modes are history-dependent: Flutter keeps an
-//! *effective* scroll offset on the render object. Here that
-//! state is [`FloatingHeaderState`], updated once per frame by
-//! the sliver sync from the actual per-section scroll offset and
-//! the user's scroll direction (the `performLayout` port at
-//! `sliver_persistent_header.dart:651-691`). The plain
-//! [`Sliver`] implementation is the stateless first-layout
-//! fallback (`effective = actual`, Flutter's `else` branch) for
-//! the scrolling/pinned modes and for direct protocol use.
+//! *effective* scroll offset on the render object.
+//!
+//! Here that state is [`FloatingHeaderState`], updated once per
+//! frame by the sliver sync from the actual per-section scroll
+//! offset and the user's scroll direction.
+//!
+//! That update is the `performLayout` port at
+//! `sliver_persistent_header.dart:651-691`.
+//!
+//! The plain [`Sliver`] implementation is the stateless
+//! first-layout fallback (`effective = actual`, Flutter's `else`
+//! branch).
+//!
+//! It serves the scrolling/pinned modes and direct protocol use.
 //!
 //! Options (SCROLL-02): the optional stretch, snap and show-on-screen
-//! configurations live in `super::sliver_persistent_header_options`
-//! and mirror Flutter's `OverScrollHeaderStretchConfiguration`,
+//! configurations live in `super::sliver_persistent_header_options`.
+//!
+//! They mirror Flutter's `OverScrollHeaderStretchConfiguration`,
 //! `FloatingHeaderSnapConfiguration` and
-//! `PersistentHeaderShowOnScreenConfiguration`. Stretch consumes the
+//! `PersistentHeaderShowOnScreenConfiguration`.
+//!
+//! Stretch consumes the
 //! viewport's leading overscroll (which the sync passes as a negative
 //! overlap when bouncing), firing the configured trigger once when
-//! the distance crosses its threshold. Floating headers animate their
-//! effective scroll offset to `0.0`/`maxExtent` on scroll stop with
-//! the snap curve and duration. The section factory is re-invoked
+//! the distance crosses its threshold.
+//!
+//! Floating headers animate their effective scroll offset to
+//! `0.0`/`maxExtent` on scroll stop with the snap curve and duration.
+//!
+//! The section factory is re-invoked
 //! when the build inputs (`shrinkOffset`, `overlapsContent`) change
-//! and the optional `shouldRebuild` predicate admits it (or always
-//! when no predicate is installed), matching Flutter's delegate
-//! rebuild contract.
+//! and the optional `shouldRebuild` predicate admits it.
+//!
+//! Without a predicate it is re-invoked on every change. This
+//! matches Flutter's delegate rebuild contract.
 
 use super::notifications::ScrollDirection;
 use super::sliver::GrowthDirection;
@@ -245,11 +290,12 @@ impl SliverPersistentHeader {
         (self.max_extent() - shrink).max(self.min_extent())
     }
 
-    /// Child extent including Flutter's `layoutChild` stretch growth:
-    /// when stretch is enabled and the actual `constraints.scrollOffset`
-    /// is zero, the child's maximum extent gains
-    /// `constraints.overlap.abs()` (`sliver_persistent_header.dart:
-    /// 244-253`).
+    /// Child extent including Flutter's `layoutChild` stretch growth.
+    ///
+    /// When stretch is enabled and the actual
+    /// `constraints.scrollOffset` is zero, the child's maximum extent
+    /// gains `constraints.overlap.abs()`
+    /// (`sliver_persistent_header.dart:244-253`).
     fn child_extent_for_layout(
         self,
         constraints: &SliverConstraints,
@@ -490,8 +536,9 @@ impl Sliver for SliverPersistentHeader {
     }
 }
 
-/// A persistent header resolved against a floating history: the
-/// sync pass builds one per floating section per frame so the
+/// A persistent header resolved against a floating history.
+///
+/// The sync pass builds one per floating section per frame so the
 /// stateless sequence layout paints the reveal geometry.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct ResolvedSliverPersistentHeader {
@@ -501,14 +548,18 @@ pub(super) struct ResolvedSliverPersistentHeader {
     pub effective_scroll_offset_px: f32,
 }
 
-/// Builds the effective sliver tree for a section whose header
-/// (possibly wrapped in padding layers, WP-26-8/SCROLL-33) was
-/// resolved against a floating history: the header leaf becomes
-/// a [`ResolvedSliverPersistentHeader`] and each padding layer
+/// Builds the effective sliver tree for a section whose header was
+/// resolved against a floating history (possibly wrapped in padding
+/// layers, WP-26-8/SCROLL-33).
+///
+/// The header leaf becomes a [`ResolvedSliverPersistentHeader`] and
+/// each padding layer
 /// re-wraps it in a pure [`SliverPadding`], so the sequence
 /// layout's padding adjustment reaches the header with its
-/// effective offset. `None` when the section holds no resolved
-/// header (the caller then lays out the section itself).
+/// effective offset.
+///
+/// Returns `None` when the section holds no resolved header (the
+/// caller then lays out the section itself).
 #[must_use]
 pub(super) fn resolved_header_tree(
     section: &SliverSection,
@@ -722,8 +773,10 @@ impl FloatingHeaderState {
         }
     }
 
-    /// Advances the history for a new actual offset and returns
-    /// the new effective offset — a direct port of
+    /// Advances the history for a new actual offset and returns the
+    /// new effective offset.
+    ///
+    /// A direct port of
     /// `RenderSliverFloatingPersistentHeader.performLayout`
     /// (`sliver_persistent_header.dart:651-691`, without the snap
     /// animation; see [`Self::advance_scroll_frame`] for the full
@@ -848,11 +901,12 @@ impl FloatingHeaderState {
         }
     }
 
-    /// Starts a show-on-screen expansion animation toward the target
-    /// effective scroll offset resolved by
-    /// [`Self::start_show_on_screen_expansion`]'s caller (Flutter
-    /// `_updateAnimation(duration, maxExtent - targetExtent, curve)`,
-    /// `sliver_persistent_header.dart:752-761`).
+    /// Starts a show-on-screen expansion animation toward a target
+    /// effective scroll offset (resolved by the caller).
+    ///
+    /// Mirrors Flutter's
+    /// `_updateAnimation(duration, maxExtent - targetExtent, curve)`
+    /// (`sliver_persistent_header.dart:752-761`).
     pub fn start_show_on_screen_expansion(
         &mut self,
         target_scroll_offset_px: f32,
@@ -956,26 +1010,34 @@ impl FloatingHeaderState {
     }
 }
 
-/// Advances every floating header's history to the clamped
-/// global spacer `window_offset_px` and returns the resolved header
-/// slivers aligned with `sections` (`None` outside floating
-/// headers). Forward-growth sections see `max(0, window - preceding)`
-/// as their actual scroll offset; reverse-growth sections (before the
-/// center) see `max(0, spacer_bottom - (window + viewport))`
-/// (`RenderViewport._attemptLayout`'s reverse pass scroll offset,
-/// `rendering/viewport.dart:1834-1856`), each reduced by the
-/// enclosing leading padding (WP-26-8/SCROLL-33). Reverse-growth
-/// sections also receive their growth-flipped user scroll direction
-/// (`applyGrowthDirectionToScrollDirection`,
+/// Advances every floating header's history to the clamped global
+/// spacer `window_offset_px` and returns the resolved header slivers
+/// aligned with `sections` (`None` outside floating headers).
+///
+/// Forward-growth sections see `max(0, window - preceding)`
+/// as their actual scroll offset.
+///
+/// Reverse-growth sections (before the center) see
+/// `max(0, spacer_bottom - (window + viewport))`, the
+/// `RenderViewport._attemptLayout` reverse pass scroll offset
+/// (`rendering/viewport.dart:1834-1856`), each reduced by the
+/// enclosing leading padding (WP-26-8/SCROLL-33).
+///
+/// Reverse-growth sections also receive their growth-flipped user
+/// scroll direction (`applyGrowthDirectionToScrollDirection`,
 /// `rendering/sliver.dart:180-188`, applied in
 /// `rendering/viewport.dart:825,849`; SCROLL-35/WP-29-1), so a
 /// floating header before the center reveals on gestures toward the
-/// flipped leading edge. Runs exactly once per frame, after clamping
-/// — the probe pass never touches the history.
+/// flipped leading edge.
+///
+/// Runs exactly once per frame, after clamping; the probe pass never
+/// touches the history.
 ///
 /// SCROLL-02 additions: `scroll_active`/`dt_secs` drive the floating
-/// snap animation through [`FloatingHeaderState::advance_scroll_frame`],
-/// and `leading_overscroll_px` feeds the leading header's stretch
+/// snap animation through
+/// [`FloatingHeaderState::advance_scroll_frame`].
+///
+/// `leading_overscroll_px` feeds the leading header's stretch
 /// geometry (mirrored as a negative overlap on its runtime state) and
 /// the configured stretch trigger hook.
 #[allow(

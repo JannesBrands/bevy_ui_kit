@@ -80,16 +80,17 @@ pub(super) fn collect_menu_items(
 /// Native `MenuPlugin` navigation gathers only `TabIndex >= 0` rows
 /// inside the panel's modal `TabGroup`, so while the menu is mounted
 /// (open or closing) *every* enabled row carries `TabIndex(0)` — the
-/// Md3 row pattern — instead of the former roving stop (which left
-/// the native gather with a single row to wrap onto). When fully
-/// closed or disabled, no row is a tab stop. `tabs` holds each item's
-/// current `TabIndex` (parallel to `items`) so commands are only
-/// issued on divergence.
+/// Md3 row pattern. This replaces the former roving stop, which left
+/// the native gather with a single row to wrap onto.
+///
+/// When fully closed or disabled, no row is a tab stop. `tabs` holds
+/// each item's current `TabIndex` (parallel to `items`) so commands are
+/// only issued on divergence.
 ///
 /// `active_index` is the Cupertino-local mirror of the focused row
 /// (paint/swipe/type-ahead read it; native focus itself lives in
 /// `InputFocus`). It is only filled here when missing or pointing at
-/// a gone row — the sync's focus-change mirror and the local
+/// a gone row. The sync's focus-change mirror and the local
 /// pointer/type-ahead observers own every later move, so a swipe
 /// onto a row focus never visited is never reverted.
 pub(super) fn apply_menu_tab_stops(
@@ -130,27 +131,28 @@ pub(super) fn apply_menu_tab_stops(
 ///
 /// * While open, `Opening(First)` hands the first enabled row to
 ///   native focus acquisition in the same frame's `PostUpdate`
-///   (Flutter's `setFirstFocus`, `menu_anchor.dart:668`); a menu with
-///   no enabled row never enters `Opening` (native acquire would
-///   warn every frame). Once closed (including the reverse-spring
-///   run) the state settles back to `Closed`, so the native
-///   focus-loss close only fires for a genuinely open menu whose
-///   focus left the panel. The `Opening` entry is visibility-gated:
-///   native acquisition skips rows whose `InheritedVisibility` is
-///   `false`, and in a headless host without `VisibilityPlugin`
-///   propagation every row keeps that `false` default (the Md3 test
-///   harness documents the same requirement). Entering `Opening`
-///   there would make the chained focus-loss close kill the menu in
-///   its first frame, so wait until a row is gatherable (absent
-///   component counts as visible, like the native gather). Full apps
-///   propagate every frame and open on schedule; minimal hosts
-///   degrade to the pre-native behaviour (open/select/type-ahead
+///   (Flutter's `setFirstFocus`, `menu_anchor.dart:668`). A menu with
+///   no enabled row never enters `Opening`, since native acquisition
+///   would warn every frame.
+/// * Once closed (including the reverse-spring run) the state settles
+///   back to `Closed`, so the native focus-loss close only fires for a
+///   genuinely open menu whose focus left the panel.
+/// * The `Opening` entry is visibility-gated: native acquisition skips
+///   rows whose `InheritedVisibility` is `false`, and in a headless host
+///   without `VisibilityPlugin` propagation every row keeps that `false`
+///   default (the Md3 test harness documents the same requirement).
+/// * Entering `Opening` there would make the chained focus-loss close
+///   kill the menu in its first frame, so wait until a row is
+///   gatherable (absent component counts as visible, like the native
+///   gather).
+/// * Full apps propagate every frame and open on schedule; minimal
+///   hosts degrade to the pre-native behaviour (open/select/type-ahead
 ///   work, arrows have no gatherable rows).
 /// * *Changes* of the focused entity repoint `active_index` (native
 ///   arrows/type-ahead move `InputFocus` without touching this
-///   state). Tracking the last-seen focus per menu keeps a swipe
-///   onto a row focus never visited from being reverted: only an
-///   actual focus change repoints the active row.
+///   state). Tracking the last-seen focus per menu keeps a swipe onto
+///   a row focus never visited from being reverted: only an actual
+///   focus change repoints the active row.
 #[allow(
     clippy::too_many_arguments,
     reason = "the sync's cohesive focus-mirror surface: panel focus query, item cache/queries, and the last-seen focus tracker"
@@ -254,19 +256,8 @@ fn sync_menu_trigger_surface(
     }
 }
 
-/// Escape handling has two converging paths (WP-25-7/F-11): the
-/// native `MenuPlugin` popup-hop Escape (a `FocusedInput` on the
-/// focused row bubbles to the `MenuPopup` panel and closes through
-/// the `On<MenuEvent>` bridge), and the context-menu pattern — the
-/// scrim portal is spawned with `dismiss_on_escape: true`, so the
-/// foundation portal handler hides it on Escape for hosts without
-/// focused-input dispatch. [`step_cupertino_menu_anchor_system`]
-/// (and the portal mirroring here) translate the hide into the
-/// animated reverse close; the bridge close is idempotent against
-/// it. There is no separate Cupertino Escape system.
-///
-/// Mirrors a portal's open state back into its menu anchor state and keeps
-/// the menu's accessibility/focus surface in sync:
+/// Mirrors a portal's open state back into its menu anchor state and
+/// keeps the menu's accessibility/focus surface in sync.
 ///
 /// * the trigger's expanded state follows `open`, and its tab stop + halo
 ///   follow runtime `disabled` flips;
@@ -284,13 +275,28 @@ fn sync_menu_trigger_surface(
 ///   paint/swipe mirror, while a swipe onto a row focus never
 ///   visited is not reverted.
 ///
+/// Escape handling has two converging paths (WP-25-7/F-11):
+///
+/// * the native `MenuPlugin` popup-hop Escape (a `FocusedInput` on the
+///   focused row bubbles to the `MenuPopup` panel and closes through
+///   the `On<MenuEvent>` bridge);
+/// * the context-menu pattern: the scrim portal is spawned with
+///   `dismiss_on_escape: true`, so the foundation portal handler hides
+///   it on Escape for hosts without focused-input dispatch.
+///
+/// [`step_cupertino_menu_anchor_system`] (and the portal mirroring here)
+/// translate the hide into the animated reverse close; the bridge close
+/// is idempotent against it. There is no separate Cupertino Escape
+/// system.
+///
 /// Item collection is change-gated: the global per-owner scan
 /// ([`collect_menu_items`]) only re-runs when some menu item changed
 /// (label `Text`, index/owner part, tab stop, added, or removed — a
-/// label change therefore still lands), and the per-menu item
-/// section only repaints when the menu state changed, the items
-/// changed, or the menu was never seen. Collected lists and the
-/// last-seen focus live in [`Local`] caches keyed by menu root
+/// label change therefore still lands).
+///
+/// The per-menu item section only repaints when the menu state changed,
+/// the items changed, or the menu was never seen. Collected lists and
+/// the last-seen focus live in [`Local`] caches keyed by menu root
 /// (pruned on despawn).
 pub(in crate::components::selection) fn sync_cupertino_menu_anchor_system(
     mut menus: Query<(Entity, &mut CupertinoMenuAnchorState, &Children)>,

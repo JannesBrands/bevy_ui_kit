@@ -273,16 +273,20 @@ impl Md3StepperClipBehavior {
 /// Per-step visual overrides (`Step.stepStyle`, `stepper.dart:181, 1051-1094`).
 ///
 /// Every slot is optional and defaults to the stepper's state-derived
-/// paint: `color` is the marker circle fill (`StepStyle.color`),
-/// `error_color` the error triangle (`StepStyle.errorColor`),
-/// `connector_color`/`connector_thickness_dp` the horizontal connector
-/// after this step (`StepStyle.connectorColor`/`connectorThickness`,
-/// horizontal-only in Flutter), `index_color`/`index_style` the marker
-/// content ink and type scale (`StepStyle.indexStyle`'s portable
-/// parts), and `title_color`/`subtitle_color`/`label_color` the header
-/// texts. `shape_radius_dp` overrides the marker circle radius
-/// (default half the icon edge). Border/shadow/gradient slots have no
-/// Bevy-portable equivalent on the marker node and stay unmodelled.
+/// paint:
+///
+/// - `color`/`error_color`: marker circle fill and error triangle
+///   (`StepStyle.color`/`errorColor`).
+/// - `connector_color`/`connector_thickness_dp`: the horizontal connector
+///   after this step (`StepStyle.connectorColor`/`connectorThickness`,
+///   horizontal-only in Flutter).
+/// - `index_color`/`index_style`: marker content ink and type scale (the
+///   portable parts of `StepStyle.indexStyle`).
+/// - `title_color`/`subtitle_color`/`label_color`: the header texts.
+/// - `shape_radius_dp`: marker circle radius (default half the icon edge).
+///
+/// Border, shadow and gradient slots have no Bevy-portable equivalent on
+/// the marker node and stay unmodelled.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq)]
 pub struct Md3StepStyle {
     /// Marker circle fill override (`StepStyle.color`).
@@ -430,9 +434,10 @@ impl Md3StepStyle {
 /// Mirrors Flutter's `Stepper.connectorColor` (`WidgetStateProperty`,
 /// selected/disabled states, `stepper.dart:360, 472-478`),
 /// `stepIconWidth`/`stepIconHeight` (`:226-227, 373-377`) and
-/// `clipBehavior` (`:229, 389`). The builder sanitises on entry; the
-/// `resolved_*` helpers re-sanitise so hand-built configurations stay
-/// in Flutter's accepted ranges.
+/// `clipBehavior` (`:229, 389`).
+///
+/// The builder sanitises on entry; the `resolved_*` helpers re-sanitise so
+/// hand-built configurations stay in Flutter's accepted ranges.
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct Md3StepperConfiguration {
     /// Connector colour property resolved against the selected
@@ -534,9 +539,10 @@ pub struct Md3Step {
     /// Flutter's `Step.content` is an arbitrary widget; when set, this
     /// entity is reparented under the step body slot (keeping its own
     /// `Node` layout) *instead of* the plain text [`Self::content`],
-    /// exactly like `Md3NavigationDestination::custom_widget`. The body
-    /// still cross-fades and collapses with the step; each entity can
-    /// be placed in one step only and is owned by the stepper tree
+    /// exactly like `Md3NavigationDestination::custom_widget`.
+    ///
+    /// The body still cross-fades and collapses with the step; each entity
+    /// can be placed in one step only and is owned by the stepper tree
     /// afterwards.
     pub content_widget: Option<Entity>,
     /// Optional label rendered under the icon in the horizontal layout
@@ -556,9 +562,11 @@ pub struct Md3Step {
     /// (`stepper.dart:489-501`): the vendored gallery passes `Text('!')`
     /// for the error step (`containment.dart:2032, 2146-2147`), while the
     /// crate default for [`Md3StepState::Error`] stays the `warning` icon
-    /// glyph. The override renders as ordinary text inside the marker
-    /// circle; `None` keeps the state-derived marker (index number,
-    /// edit/check glyph, or the warning glyph for error steps).
+    /// glyph.
+    ///
+    /// The override renders as ordinary text inside the marker circle;
+    /// `None` keeps the state-derived marker (index number, edit/check
+    /// glyph, or the warning glyph for error steps).
     pub marker_text: Option<String>,
     /// Optional pre-spawned host-built title entity (`Step.title` as a
     /// widget, `stepper.dart:146, 156`). When set, it is reparented
@@ -808,9 +816,11 @@ pub struct Md3StepContent(pub usize);
 /// Flutter lays the vertical steps out in a `ListView`
 /// (`stepper.dart:844-876`, `shrinkWrap: true`, `physics: widget.physics`)
 /// and the horizontal panels plus controls in a second `ListView`
-/// (`stepper.dart:956-970`). The crate mirrors both with one foundation
-/// scroll bundle: this marker sits on the `Overflow::scroll_y` node that
-/// carries `ScrollPosition`, `ScrollViewState` (with the builder's
+/// (`stepper.dart:956-970`).
+///
+/// The crate mirrors both with one foundation scroll bundle: this marker
+/// sits on the `Overflow::scroll_y` node that carries `ScrollPosition`,
+/// `ScrollViewState` (with the builder's
 /// [`bevy_ui_foundation::ScrollPhysics`]), and `ScrollConfig`.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Md3StepperScrollView;
@@ -840,13 +850,16 @@ pub struct Md3StepControlButton {
     pub kind: Md3StepControlKind,
 }
 
-/// Whether the default control `kind` is disabled on step `index` of
-/// `step_count` steps: Continue on (or past) the last step, Cancel on
-/// the first — the crate's mirror of Flutter leaving the corresponding
-/// `onStepContinue`/`onStepCancel` callback `null`
-/// (`stepper.dart:600-678`). Spawn derives every controls row from it,
-/// and the transition system re-derives the horizontal shared row from
-/// it live whenever `current_step` moves (WP-25-4, NAV-12).
+/// Whether the default control `kind` is disabled on step `index`.
+///
+/// With `step_count` steps, Continue is disabled on (or past) the last
+/// step and Cancel on the first. This mirrors Flutter leaving the
+/// corresponding `onStepContinue`/`onStepCancel` callback `null`
+/// (`stepper.dart:600-678`).
+///
+/// Spawn derives every controls row from it, and the transition system
+/// re-derives the horizontal shared row from it live whenever
+/// `current_step` moves (WP-25-4, NAV-12).
 pub(super) const fn step_control_disabled(
     kind: Md3StepControlKind,
     index: usize,

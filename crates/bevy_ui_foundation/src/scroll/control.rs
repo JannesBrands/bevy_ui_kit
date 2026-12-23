@@ -1,35 +1,38 @@
-//! Programmatic scroll control and restoration (Flutter `ScrollController`
-//! and `PageStorage` restoration, simplified ECS-natively;
-//! found-scroll-sliver WP-6/F-04/F-15, SCROLL-08 bucket keys and the
-//! status-bar-tap scroll-to-top from cupertino-components WP-16/C58/F8).
+//! Programmatic scroll control and restoration.
 //!
-//! There is no controller object holding a `World`: a [`ScrollHandle`] is
-//! a copyable entity reference, [`ScrollTo`] messages carry the request,
-//! and [`super::sync::sync_scroll_views_system`] consumes them through
+//! Mirrors Flutter's `ScrollController` and `PageStorage` restoration,
+//! simplified for the ECS (found-scroll-sliver WP-6/F-04/F-15, SCROLL-08
+//! bucket keys, and the status-bar-tap scroll-to-top from
+//! cupertino-components WP-16/C58/F8).
+//!
+//! There is no controller object holding a `World`: a [`ScrollHandle`] is a
+//! copyable entity reference, [`ScrollTo`] messages carry the request, and
+//! [`super::sync::sync_scroll_views_system`] consumes them through
 //! [`super::state::ScrollViewState::jump_to`] /
 //! [`super::state::ScrollViewState::animate_to`].
 //!
-//! Multi-view controllers (Flutter `ScrollController` attached to
-//! several positions, `widgets/scroll_controller.dart:72-266`;
-//! SCROLL-08/WP-4) ride on [`ScrollControllerRegistry`]: a
-//! [`ScrollControllerHandle`] names a controller id, views attach with
-//! `ScrollView::controller(id)` (the spawned
-//! [`ScrollControllerMembership`] component), and
-//! [`ScrollToController`] / [`ScrollToPage`] messages fan out to every
-//! registered client before the sync pass runs. [`PrimaryScrollController`]
-//! is the app-wide primary fallback target (Flutter's
-//! `PrimaryScrollController` inheritance,
-//! `widgets/primary_scroll_controller.dart`); hosts keep the handle
-//! of the view they built, mark the status-bar-tap primary view with
+//! Multi-view controllers (Flutter `ScrollController` attached to several
+//! positions, `widgets/scroll_controller.dart:72-266`; SCROLL-08/WP-4) ride on
+//! [`ScrollControllerRegistry`]: a [`ScrollControllerHandle`] names a
+//! controller id, views attach with `ScrollView::controller(id)` (the spawned
+//! [`ScrollControllerMembership`] component), and [`ScrollToController`] /
+//! [`ScrollToPage`] messages fan out to every registered client before the
+//! sync pass runs.
+//!
+//! [`PrimaryScrollController`] is the app-wide primary fallback target
+//! (Flutter's `PrimaryScrollController` inheritance,
+//! `widgets/primary_scroll_controller.dart`); hosts keep the handle of the
+//! view they built, mark the status-bar-tap primary view with
 //! [`PrimaryScrollView`] for [`scroll_to_top_system`] (Flutter's
-//! `PrimaryScrollController` scoped to one view entity), and may
-//! additionally point the [`PrimaryScrollController`] resource at a
-//! controller id or a single entity for fallback consumers (keyboard
-//! scrolling). Since WP-24-8 a pane ancestor may instead host a
+//! `PrimaryScrollController` scoped to one view entity), and may additionally
+//! point the [`PrimaryScrollController`] resource at a controller id or a
+//! single entity for fallback consumers (keyboard scrolling).
+//!
+//! Since WP-24-8 a pane ancestor may instead host a
 //! [`PrimaryScrollControllerComponent`] — Flutter's nearest-ancestor
 //! `PrimaryScrollController.maybeOf(context)` resolution
-//! (`widgets/primary_scroll_controller.dart:145-152`) — which shadows
-//! the app-wide resource for descendants below it.
+//! (`widgets/primary_scroll_controller.dart:145-152`) — which shadows the
+//! app-wide resource for descendants below it.
 
 use super::page_snap::PageSnap;
 use super::physics::ScrollAxis;
@@ -154,10 +157,11 @@ pub fn animate_scroll_to(
 /// SCROLL-08/WP-4).
 ///
 /// The id is a cheaply cloneable shared string (`Arc<str>` inside one
-/// allocation made at construction): build it once from a `&str`/
-/// `String` via `From`/`From<&str>` or [`ControllerId::new`], keep it
-/// on the [`ScrollControllerHandle`] you drive, and pass the same id
-/// to every view that should move together
+/// allocation made at construction).
+///
+/// Build it once from a `&str`/`String` via `From`/`From<&str>` or
+/// [`ControllerId::new`], keep it on the [`ScrollControllerHandle`] you
+/// drive, and pass the same id to every view that should move together
 /// (`ScrollView::controller(id)`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub struct ControllerId(Arc<str>);
@@ -236,16 +240,19 @@ impl From<&ScrollControllerHandle> for ControllerId {
 ///
 /// [`super::view::ScrollView::controller`] attachments (the
 /// [`ScrollControllerMembership`] component) are reconciled into this
-/// resource every frame by [`sync_scroll_controller_registry_system`];
-/// hosts may also register hand-built roots directly with
-/// [`Self::register`] from their own systems. Requests addressed to a
-/// controller with no clients are dropped silently (ECS has no assert
-/// channel like Flutter's `hasClients` guard,
-/// `widgets/scroll_controller.dart:158-164`) — query
-/// [`Self::has_clients`] first when that matters. Dead clients
-/// (despawned entities) are pruned when a request fans out to them or
-/// their membership component is removed. Registered by
-/// `UiFoundationPlugin`.
+/// resource every frame by [`sync_scroll_controller_registry_system`].
+/// Hosts may also register hand-built roots directly with [`Self::register`]
+/// from their own systems.
+///
+/// Requests addressed to a controller with no clients are dropped silently
+/// (ECS has no assert channel like Flutter's `hasClients` guard,
+/// `widgets/scroll_controller.dart:158-164`) — query [`Self::has_clients`]
+/// first when that matters.
+///
+/// Dead clients (despawned entities) are pruned when a request fans out to
+/// them or their membership component is removed.
+///
+/// Registered by `UiFoundationPlugin`.
 #[derive(Resource, Debug, Default, Clone, PartialEq, Eq)]
 pub struct ScrollControllerRegistry {
     clients: HashMap<ControllerId, Vec<Entity>>,
@@ -799,15 +806,17 @@ impl ScrollPageRequest {
 /// `widgets/page_view.dart:198-259`; SCROLL-12/FEHL-04/WP-4).
 ///
 /// Consumed by [`scroll_to_page_system`] ahead of
-/// [`super::sync::sync_scroll_views_system`]: the page resolves
-/// through the view's [`PageSnap`] (`getPixelsFromPage`,
-/// `widgets/page_view.dart:412-414`) once the viewport extent is
-/// measured; a page addressed before measurement becomes the snap's
-/// pending initial page (Flutter's `_pageToUseOnStartup`,
-/// `widgets/page_view.dart:211-214`). Views without a [`PageSnap`]
-/// fall back to a viewport-sized page (fraction `1.0`, the
-/// `PageController` default). A `duration_secs` of `0.0` (or
-/// non-finite) jumps; any other duration animates.
+/// [`super::sync::sync_scroll_views_system`]: the page resolves through
+/// the view's [`PageSnap`] (`getPixelsFromPage`,
+/// `widgets/page_view.dart:412-414`) once the viewport extent is measured;
+/// a page addressed before measurement becomes the snap's pending initial
+/// page (Flutter's `_pageToUseOnStartup`, `widgets/page_view.dart:211-214`).
+///
+/// Views without a [`PageSnap`] fall back to a viewport-sized page
+/// (fraction `1.0`, the `PageController` default).
+///
+/// A `duration_secs` of `0.0` (or non-finite) jumps; any other duration
+/// animates.
 #[derive(Message, Debug, Clone, PartialEq)]
 pub struct ScrollToPage {
     /// The view(s) to move.
@@ -981,13 +990,15 @@ enum PageResolution {
     PendingPage(f32),
 }
 
-/// Resolves `request` against `state`/`snap` (SCROLL-12/WP-4): the
-/// main axis follows the view's axis (`Both` picks the axis with the
-/// larger scroll range, mirroring the sync pass's page snap), the
-/// page comes from [`PageSnap::page_for_offset`] when a snap policy
-/// is present and from a viewport-sized page (fraction `1.0`)
-/// otherwise. `None` when the goal cannot be resolved yet
-/// (non-finite page, relative goal without a measured viewport).
+/// Resolves `request` against `state`/`snap` (SCROLL-12/WP-4).
+///
+/// The main axis follows the view's axis (`Both` picks the axis with the
+/// larger scroll range, mirroring the sync pass's page snap). The page comes
+/// from [`PageSnap::page_for_offset`] when a snap policy is present and from
+/// a viewport-sized page (fraction `1.0`) otherwise.
+///
+/// `None` when the goal cannot be resolved yet (non-finite page, relative
+/// goal without a measured viewport).
 fn resolve_page_request(
     state: &ScrollViewState,
     snap: Option<&PageSnap>,
@@ -1165,17 +1176,19 @@ impl From<&ScrollControllerHandle> for PrimaryScrollTarget {
 /// `PrimaryScrollController`, `widgets/primary_scroll_controller.dart`;
 /// SCROLL-08/WP-4).
 ///
-/// Hosts point it at a controller id ([`Self::controller`]) or a
-/// single entity ([`Self::entity`]) and fallback consumers resolve it
-/// through [`Self::entities`] (the keyboard system is the WP-5
-/// consumer). A subtree may instead host a
-/// [`PrimaryScrollControllerComponent`] ancestor, which shadows this
-/// resource for its descendants (WP-24-8, nearest-ancestor
-/// `maybeOf` resolution). This is distinct from
-/// [`PrimaryScrollView`], the per-entity marker the status-bar tap
-/// ([`ScrollToTop`]) scopes by hierarchy. Registered (empty) by
-/// `UiFoundationPlugin`; `init_resource` never overwrites a value the
-/// host inserted first.
+/// Hosts point it at a controller id ([`Self::controller`]) or a single
+/// entity ([`Self::entity`]) and fallback consumers resolve it through
+/// [`Self::entities`] (the keyboard system is the WP-5 consumer).
+///
+/// A subtree may instead host a [`PrimaryScrollControllerComponent`]
+/// ancestor, which shadows this resource for its descendants (WP-24-8,
+/// nearest-ancestor `maybeOf` resolution).
+///
+/// This is distinct from [`PrimaryScrollView`], the per-entity marker the
+/// status-bar tap ([`ScrollToTop`]) scopes by hierarchy.
+///
+/// Registered (empty) by `UiFoundationPlugin`; `init_resource` never
+/// overwrites a value the host inserted first.
 #[derive(Resource, Debug, Clone, PartialEq, Eq, Default)]
 pub struct PrimaryScrollController {
     target: Option<PrimaryScrollTarget>,
@@ -1264,12 +1277,14 @@ pub const MAX_PRIMARY_SCROLL_CONTROLLER_DEPTH: usize = 64;
 ///
 /// The wrapper exists because Bevy 0.20 enforces singletons for
 /// `derive(Resource)` types (see the `MediaQueryData` docs in
-/// `crate::media_query`): the resource singleton and the per-entity
-/// values must be distinct types. [`nearest_primary_scroll_controller`]
-/// unwraps this component, so consumers read plain
-/// [`PrimaryScrollController`] values either way. Like Flutter's
-/// widget, presence alone carries the association — an empty primary
-/// (`PrimaryScrollController::new()`, the `.none` analogue) still
+/// `crate::media_query`): the resource singleton and the per-entity values
+/// must be distinct types.
+///
+/// [`nearest_primary_scroll_controller`] unwraps this component, so
+/// consumers read plain [`PrimaryScrollController`] values either way.
+///
+/// Like Flutter's widget, presence alone carries the association — an empty
+/// primary (`PrimaryScrollController::new()`, the `.none` analogue) still
 /// shadows outer ancestors and the resource.
 #[derive(Component, Debug, Clone, PartialEq, Eq)]
 pub struct PrimaryScrollControllerComponent(pub PrimaryScrollController);
@@ -1479,11 +1494,15 @@ fn entity_is_at_or_below(entity: Entity, scope: Entity, parents: &Query<&ChildOf
 /// ([`super::notifications::ScrollNotification::Ended`]) and read on the
 /// first sync pass of a view spawned with the same
 /// [`super::view::ScrollView::restoration_id`] and
-/// [`super::view::ScrollView::restoration_bucket`]. The bucket-less
-/// accessors ([`Self::save`]/[`Self::saved_offset`]/[`Self::remove`])
-/// use the default bucket `""`, so ids saved before buckets existed
-/// keep resolving (SCROLL-08: "Default-Bucket `""` → bestehende Keys
-/// bleiben gültig"). Hosts may also seed or inspect buckets directly.
+/// [`super::view::ScrollView::restoration_bucket`].
+///
+/// The bucket-less accessors ([`Self::save`]/[`Self::saved_offset`]/
+/// [`Self::remove`]) use the default bucket `""`, so ids saved before
+/// buckets existed keep resolving (SCROLL-08: "Default-Bucket `""` →
+/// bestehende Keys bleiben gültig").
+///
+/// Hosts may also seed or inspect buckets directly.
+///
 /// Registered by `UiFoundationPlugin`.
 #[derive(Resource, Debug, Default, Clone, PartialEq)]
 pub struct ScrollRestorationStore {

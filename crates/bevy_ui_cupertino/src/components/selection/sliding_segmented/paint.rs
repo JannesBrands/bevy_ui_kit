@@ -1,7 +1,9 @@
 //! Sliding segmented-control painting, split from `mod.rs` for the
-//! LOC limit (WP-10): the spring thumb geometry, the separator fade,
-//! and the per-segment content effects (pressed fade, press scale,
-//! highlight weight) Flutter paints in `_Segment`/`_SegmentSeparator`
+//! LOC limit (WP-10).
+//!
+//! Covers the spring thumb geometry, the separator fade, and the
+//! per-segment content effects (pressed fade, press scale, highlight
+//! weight) Flutter paints in `_Segment`/`_SegmentSeparator`
 //! (`sliding_segmented_control.dart:126-128,187-307,1480-1499`).
 
 use super::super::shared::{CupertinoControlPart, PartVisuals};

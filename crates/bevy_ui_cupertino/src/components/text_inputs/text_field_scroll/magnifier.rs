@@ -1,7 +1,8 @@
-//! Magnifier loupe paint pass of `super::sync_text_field_caret_scroll_system`
-//! (found-text-input WP-21-3/CUP-17; split out of `text_field_scroll.rs`
-//! for the file-size limit, updated for vertical multiline scroll
-//! offsets in WP-28-1/TXT-04 rest).
+//! Magnifier loupe paint pass of `super::sync_text_field_caret_scroll_system`.
+//!
+//! Split out of `text_field_scroll.rs` for the file-size limit
+//! (found-text-input WP-21-3/CUP-17), and updated for vertical multiline
+//! scroll offsets in WP-28-1/TXT-04 rest.
 
 use super::super::text_field_magnifier::{
     CupertinoTextMagnifier, CupertinoTextMagnifierContent, cupertino_magnifier_focal_adjustment_y,
@@ -20,19 +21,22 @@ use bevy::math::Vec2;
 use bevy::text::LineBreak;
 use bevy_ui_foundation::{EasingCurve, SelectionHandleSide, TimedCurve};
 
-/// Paints the magnifier loupes and their cloned contents
-/// (phase 6 of [`super::sync_text_field_caret_scroll_system`],
-/// WP-21-3/CUP-17, `super::super::text_field_magnifier`).
+/// Paints the magnifier loupes and their cloned contents.
+///
+/// This is phase 6 of [`super::sync_text_field_caret_scroll_system`]
+/// (WP-21-3/CUP-17, `super::super::text_field_magnifier`).
 ///
 /// The loupe shows only while a pointer drag is live
-/// ([`CupertinoTextMagnifier::dragging`]) on an enabled, focused
-/// field whose gesture has not passed the hide-below threshold
-/// under the focal endpoint's line. Its position glides to each
-/// drag target over 45 ms (`easeOut`) and fades/translates in/out
-/// over 150 ms; the hidden→shown edge snaps the glide curves to
-/// the target so the loupe never flies in from the origin. The
-/// cloned content is offset inside the loupe so the focal
-/// endpoint's caret point sits under the loupe focal point.
+/// ([`CupertinoTextMagnifier::dragging`]) on an enabled, focused field whose
+/// gesture has not passed the hide-below threshold under the focal
+/// endpoint's line.
+///
+/// Its position glides to each drag target over 45 ms (`easeOut`) and
+/// fades/translates in/out over 150 ms. The hidden→shown edge snaps the
+/// glide curves to the target so the loupe never flies in from the origin.
+///
+/// The cloned content is offset inside the loupe so the focal endpoint's
+/// caret point sits under the loupe focal point.
 #[allow(
     clippy::too_many_arguments,
     reason = "one paint pass over the magnifier queries and the per-owner snapshots"

@@ -7,9 +7,10 @@
 //! The precedence follows Flutter's `ButtonStyle` resolution order
 //! (pressed → hovered → focused, `elevated_button.dart:551-560`): a hovered
 //! layer (`0.08`) therefore wins over the focused layer (`0.10`) when the
-//! pointer rests on a focused widget. The dragged layer (`0.16`) outranks
-//! pressed, matching Flutter's `WidgetState.dragged`
-//! (`widget_state.dart:187-191`).
+//! pointer rests on a focused widget.
+//!
+//! The dragged layer (`0.16`) outranks pressed, matching Flutter's
+//! `WidgetState.dragged` (`widget_state.dart:187-191`).
 
 use crate::core::interaction::Md3InteractionState;
 
@@ -29,11 +30,12 @@ pub const DISABLED_CONTAINER_OPACITY: f32 = 0.12;
 /// Per-surface state-layer alphas fed into [`StateLayerTokens::resolve`].
 ///
 /// The resolver owns the *order* (disabled > dragged > pressed > hovered >
-/// focused); callers supply only the *values* their surface kind paints:
-/// M3 buttons/FAB use [`Self::M3`] (`0.08`/`0.10`/`0.16`/`0.10`), plain
-/// Flutter `InkWell` surfaces use their fade component's hover/focus targets
-/// (`0.04`/`0.12` from `ThemeData.hoverColor`/`focusColor`, `theme_data.dart:467-468`)
-/// with the pressed/dragged tokens.
+/// focused); callers supply only the *values* their surface kind paints.
+/// M3 buttons/FAB use [`Self::M3`] (`0.08`/`0.10`/`0.16`/`0.10`).
+///
+/// Plain Flutter `InkWell` surfaces use their fade component's hover/focus
+/// targets (`0.04`/`0.12` from `ThemeData.hoverColor`/`focusColor`,
+/// `theme_data.dart:467-468`) with the pressed/dragged tokens.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StateLayerAlphas {
     /// Alpha while the widget is dragged.
@@ -97,8 +99,9 @@ impl StateLayerTokens {
     ///
     /// This is the one priority definition every paint path delegates to:
     /// disabled (`0.0`, content/container opacity applies instead), then
-    /// dragged, pressed, hovered, focused, and finally enabled (`0.0`),
-    /// mirroring Flutter's `ButtonStyle` overlay resolution
+    /// dragged, pressed, hovered, focused, and finally enabled (`0.0`).
+    ///
+    /// It mirrors Flutter's `ButtonStyle` overlay resolution
     /// (`elevated_button.dart:548-560`: pressed → hovered → focused, so a
     /// hovered+focused widget paints the hover alpha).
     #[must_use]

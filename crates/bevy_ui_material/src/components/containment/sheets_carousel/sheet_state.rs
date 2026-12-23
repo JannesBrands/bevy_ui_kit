@@ -71,7 +71,9 @@ pub const SHEET_EXIT_SECS: f32 = 0.200;
 /// `animation/animation_style.dart:19-45`. Every field is optional: an unset
 /// duration falls back to [`SHEET_ENTER_SECS`] (forward / enter / drag-settle)
 /// or [`SHEET_EXIT_SECS`] (reverse / dismiss), and an unset curve keeps the
-/// legacy enter curve or its flipped exit counterpart. Attach it through
+/// legacy enter curve or its flipped exit counterpart.
+///
+/// Attach it through
 /// [`Md3BottomSheet::animation_style`](super::Md3BottomSheet::animation_style)
 /// (or [`Md3BottomSheet::no_animation`](super::Md3BottomSheet::no_animation));
 /// the surface carries the component so the dismiss/open/drag handlers
@@ -809,6 +811,7 @@ pub(crate) struct Md3SheetDragAxis {
 }
 
 impl Md3SheetDragAxis {
+    /// Drag axis for a bottom sheet: vertical, with downward travel outward.
     pub(super) const fn bottom() -> Self {
         Self {
             horizontal: false,
@@ -816,6 +819,8 @@ impl Md3SheetDragAxis {
         }
     }
 
+    /// Drag axis for a side sheet docked at `side`: horizontal, with travel
+    /// away from the docked edge treated as outward.
     pub(super) const fn side(side: Md3ResolvedSide) -> Self {
         Self {
             horizontal: true,

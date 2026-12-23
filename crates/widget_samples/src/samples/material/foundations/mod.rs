@@ -18,6 +18,10 @@ mod typography;
 
 use crate::runtime::SampleContext;
 
+/// Spawns the Material foundations sample for `route`.
+///
+/// Returns `false` when `route` is not a Material foundations route, so the
+/// caller can try another sample group.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "material-theme-seed" => theme::spawn_theme_seed(cx),

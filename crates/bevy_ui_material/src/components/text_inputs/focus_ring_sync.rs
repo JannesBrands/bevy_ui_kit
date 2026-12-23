@@ -2,15 +2,18 @@
 //!
 //! An outlined field whose focused outline differs from its resting
 //! outline already signals keyboard focus with its 2 dp `primary`
-//! border, so the shared keyboard focus ring must stand down (it would
-//! cut through the floated label on the top border; Flutter draws no
-//! ring on text fields). The ring component itself stays attached —
-//! focus mirroring, tab stops, and disabled parking are untouched —
-//! only its paint is suppressed through
+//! border, so the shared keyboard focus ring must stand down: it would
+//! cut through the floated label on the top border, and Flutter draws
+//! no ring on text fields.
+//!
+//! The ring component itself stays attached. Focus mirroring, tab
+//! stops, and disabled parking are untouched; only its paint is
+//! suppressed through
 //! [`Md3FocusRingSuppressed`](crate::core::a11y::Md3FocusRingSuppressed).
-//! Fields without a visible focus change of their own (filled,
-//! borderless, undecorated, a themed focused border identical to the
-//! enabled border, or a width-0 focused border) keep the ring.
+//!
+//! Fields without a visible focus change of their own keep the ring:
+//! filled, borderless, or undecorated fields, a themed focused border
+//! identical to the enabled border, or a width-0 focused border.
 
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::{Has, With};

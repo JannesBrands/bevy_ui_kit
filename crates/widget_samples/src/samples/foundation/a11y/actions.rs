@@ -15,12 +15,15 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Marks the hidden form field whose validator supplies the live politeness template.
 #[derive(Component)]
 struct LiveTemplate;
 
+/// Caches the live override read from the hidden template field.
 #[derive(Resource, Default)]
 struct LiveTemplateOverride(Option<AnnounceOverride>);
 
+/// Supplies the live-region override text while the template field is empty.
 fn template_validator(field: &FormFieldState) -> Option<String> {
     if field.value.is_empty() {
         Some("Live template announcement".to_owned())
@@ -29,6 +32,7 @@ fn template_validator(field: &FormFieldState) -> Option<String> {
     }
 }
 
+/// Focuses then blurs the hidden template field so its live override is published once.
 fn prepare_live_template_system(
     mut focus: ResMut<InputFocus>,
     mut step: Local<u8>,
@@ -52,6 +56,7 @@ fn prepare_live_template_system(
     }
 }
 
+/// Sample state for the action log, slider value, and text value.
 #[derive(Resource)]
 struct ActionDemo {
     slider: f64,
@@ -70,6 +75,7 @@ impl Default for ActionDemo {
 }
 
 impl ActionDemo {
+    /// Adds a line to the log, keeping only the four most recent entries.
     fn push(&mut self, line: impl Into<String>) {
         self.log.push(line.into());
         if self.log.len() > 4 {
@@ -77,6 +83,7 @@ impl ActionDemo {
         }
     }
 
+    /// Renders the log, or a waiting message when nothing has happened yet.
     fn log_text(&self) -> String {
         if self.log.is_empty() {
             "Event log: waiting for an action or announcement.".to_owned()
@@ -86,6 +93,7 @@ impl ActionDemo {
     }
 }
 
+/// Spawns the announcements and semantics actions sample page.
 pub(super) fn sample_announcements_actions(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -207,6 +215,7 @@ pub(super) fn sample_announcements_actions(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Wires the announcement buttons to `announce()` on the live target.
 fn wire_announcements(
     commands: &mut Commands,
     announce_status: Entity,
@@ -244,6 +253,7 @@ fn wire_announcements(
     }
 }
 
+/// Observes the slider and text field so semantics actions update their visuals.
 fn wire_target_observers(
     commands: &mut Commands,
     slider: Entity,
@@ -337,6 +347,7 @@ fn wire_target_observers(
     );
 }
 
+/// Wires the action buttons to trigger semantics events on their targets.
 fn wire_action_triggers(
     commands: &mut Commands,
     inc_action: Entity,

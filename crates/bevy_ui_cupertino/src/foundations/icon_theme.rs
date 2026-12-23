@@ -2,59 +2,63 @@
 //!
 //! [`CupertinoIconThemeData`] mirrors Flutter's `CupertinoIconThemeData`
 //! (`cupertino/icon_theme_data.dart:12-31`), which extends the widgets
-//! `IconThemeData` (`widgets/icon_theme_data.dart:27-59`): an optional
-//! glyph `size`, a dynamic `color`, an `opacity`, the variable-font axes
-//! `fill`/`weight`/`grade`/`opticalSize`, and `applyTextScaling`. In
-//! Flutter a `CupertinoTheme` implies an `IconTheme` whose colour is the
+//! `IconThemeData` (`widgets/icon_theme_data.dart:27-59`). It holds an
+//! optional glyph `size`, a dynamic `color`, an `opacity`, the variable-font
+//! axes `fill`/`weight`/`grade`/`opticalSize`, and `applyTextScaling`.
+//!
+//! In Flutter a `CupertinoTheme` implies an `IconTheme` whose colour is the
 //! theme's `primaryColor` (`cupertino/theme.dart:124-130`), so the colour
 //! fallback of this type is the theme's primary colour.
 //!
-//! The data is carried as the [`CupertinoThemeData::icon_theme`] field —
-//! the ECS equivalent of Flutter's inherited `IconTheme` widget, sharing
-//! the carrier the `text_theme` already rides — not as a second resource
-//! path. Application delegates to Bevy `TextFont.font_variations` exactly
-//! like the foundation `UiIcon` (`display/icon.rs` in
-//! `bevy_ui_foundation`: `FILL`/`wght`/`GRAD`/`opsz` tags), so glyphs
-//! stay plain `bevy_ui` text with no parallel renderer.
+//! The data is carried as the [`CupertinoThemeData::icon_theme`] field: the
+//! ECS equivalent of Flutter's inherited `IconTheme` widget, sharing the
+//! carrier the `text_theme` already rides, not a second resource path.
 //!
-//! One deliberate deviation from Flutter, documented here rather
-//! than papered over:
+//! Application delegates to Bevy `TextFont.font_variations` exactly like the
+//! foundation `UiIcon` (`display/icon.rs` in `bevy_ui_foundation`:
+//! `FILL`/`wght`/`GRAD`/`opsz` tags), so glyphs stay plain `bevy_ui` text with
+//! no parallel renderer.
 //!
-//! * `shadows` is not carried: Bevy text has no shadow equivalent, so
-//!   there is nothing honest to map Flutter's `List<Shadow>` onto.
-//!   WP-31/CUPF-03, stated explicitly: Bevy Ui 0.20 / Parley text
-//!   layout exposes no shadow property (nor word-spacing or
-//!   decoration-style/thickness properties — those four fields are
-//!   carried data-only on
-//!   [`super::text_theme::CupertinoTextStyle`], never projected).
-//!   Unlike the text style, the icon theme carries no shadows
-//!   field at all, so Flutter icon shadows are dropped at the
-//!   theme boundary rather than silently stored; if Bevy/Parley
-//!   grows a shadow property, a carried field can be added then.
+//! One deliberate deviation from Flutter, documented here rather than
+//! papered over:
 //!
-//! Resolution follows Flutter's `Icon.build` exactly (WP-28-1,
-//! CUP-F06): the tentative size is the *explicit* widget size when
-//! one was authored, else this theme's size, else the spawn's
-//! fallback size (`size ?? iconTheme.size ?? fallback`,
-//! `widgets/icon.dart:267-274`), and the text-scaling gate is the
-//! nullable `applyTextScaling` resolved with `?? false`. The
-//! default is still the empty (all-`None`) theme, not
-//! `IconThemeData.fallback()`'s concrete 24 pt/black values (those
-//! are available as [`CupertinoIconThemeData::fallback`]): every
-//! existing spawn passes an explicit size and colour, so the empty
-//! default leaves every spawn byte-identical.
+//! * `shadows` is not carried: Bevy text has no shadow equivalent, so there
+//!   is nothing honest to map Flutter's `List<Shadow>` onto.
+//! * WP-31/CUPF-03, stated explicitly: Bevy Ui 0.20 / Parley text layout
+//!   exposes no shadow property (nor word-spacing or
+//!   decoration-style/thickness properties). Those four fields are carried
+//!   data-only on [`super::text_theme::CupertinoTextStyle`], never projected.
+//! * Unlike the text style, the icon theme carries no shadows field at all,
+//!   so Flutter icon shadows are dropped at the theme boundary rather than
+//!   silently stored. If Bevy/Parley grows a shadow property, a carried field
+//!   can be added then.
+//!
+//! Resolution follows Flutter's `Icon.build` exactly (WP-28-1, CUP-F06).
+//! The tentative size is the *explicit* widget size when one was authored,
+//! else this theme's size, else the spawn's fallback size
+//! (`size ?? iconTheme.size ?? fallback`, `widgets/icon.dart:267-274`).
+//! The text-scaling gate is the nullable `applyTextScaling` resolved with
+//! `?? false`.
+//!
+//! The default is still the empty (all-`None`) theme, not
+//! `IconThemeData.fallback()`'s concrete 24 pt/black values (those are
+//! available as [`CupertinoIconThemeData::fallback`]): every existing spawn
+//! passes an explicit size and colour, so the empty default leaves every
+//! spawn byte-identical.
 //!
 //! Application is live for spawns carrying a
 //! [`CupertinoIconThemeBinding`](super::icons::CupertinoIconThemeBinding):
-//! `sync_cupertino_icon_theme_system` re-derives size, opacity
-//! dimming, colour, and variable-font axes from the effective
-//! (scoped) theme whenever it changes, so runtime edits reach
-//! already-spawned icons (the F-02 spawn-time boundary is lifted
-//! for binding-carrying spawns). `opacity` is baked quadrant-wise
-//! into the `CupertinoIconColor` binding
-//! ([`CupertinoDynamicColor::scaled_alpha`]), so a light/dark
-//! switch re-resolves the dimmed colour instead of restoring full
-//! opacity; the live sync re-bakes it from the undimmed base.
+//! `sync_cupertino_icon_theme_system` re-derives size, opacity dimming,
+//! colour, and variable-font axes from the effective (scoped) theme whenever
+//! it changes.
+//!
+//! Runtime edits therefore reach already-spawned icons (the F-02 spawn-time
+//! boundary is lifted for binding-carrying spawns).
+//!
+//! `opacity` is baked quadrant-wise into the `CupertinoIconColor` binding
+//! ([`CupertinoDynamicColor::scaled_alpha`]). A light/dark switch then
+//! re-resolves the dimmed colour instead of restoring full opacity; the live
+//! sync re-bakes it from the undimmed base.
 
 use bevy::color::Color;
 use bevy::text::{FontVariationTag, FontVariations};
@@ -66,13 +70,15 @@ use super::theme::CupertinoThemeData;
 
 /// Icon theme carried by [`CupertinoThemeData`].
 ///
-/// Every field is optional (`None` inherits the spawn caller's value,
-/// exactly like Flutter's nullable `IconThemeData` fields); the theme
-/// default keeps all of them `None`, so installing no icon theme changes
-/// no spawn at all. Sealed (`#[non_exhaustive]`): build by customising
-/// [`CupertinoIconThemeData::default()`] through the `with_*` builders,
-/// like [`super::text_theme::CupertinoTextThemeData`]. The fields stay
-/// public for reading and in-place adjustment of an existing instance.
+/// Every field is optional: `None` inherits the spawn caller's value,
+/// exactly like Flutter's nullable `IconThemeData` fields. The theme default
+/// keeps all of them `None`, so installing no icon theme changes no spawn at
+/// all.
+///
+/// The type is sealed (`#[non_exhaustive]`): build by customising
+/// [`CupertinoIconThemeData::default()`] through the `with_*` builders, like
+/// [`super::text_theme::CupertinoTextThemeData`]. The fields stay public for
+/// reading and in-place adjustment of an existing instance.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 #[non_exhaustive]
 pub struct CupertinoIconThemeData {
@@ -104,12 +110,11 @@ pub struct CupertinoIconThemeData {
     /// (Flutter's nullable `IconThemeData.applyTextScaling`,
     /// `widgets/icon_theme_data.dart:90-105`; WP-28-1, CUP-F06).
     ///
-    /// `None` inherits the merged-over fallback's value (and
-    /// resolves to `false` when nothing sets it — Flutter's
-    /// `?? false`), so an explicit `Some(false)` can veto a
-    /// fallback's `Some(true)`, which the former plain-`bool`
-    /// OR-merge could never express. Read the effective gate
-    /// through [`Self::resolved_apply_text_scaling`].
+    /// `None` inherits the merged-over fallback's value (and resolves to
+    /// `false` when nothing sets it, Flutter's `?? false`), so an explicit
+    /// `Some(false)` can veto a fallback's `Some(true)`. The former
+    /// plain-`bool` OR-merge could never express that. Read the effective
+    /// gate through [`Self::resolved_apply_text_scaling`].
     pub apply_text_scaling: Option<bool>,
 }
 
@@ -207,11 +212,12 @@ impl CupertinoIconThemeData {
     }
 
     /// Flutter's ambient fallback theme (`IconThemeData.fallback()`,
-    /// `widgets/icon_theme_data.dart:46-59`): 24 pt, FILL 0.0,
-    /// weight 400, GRAD 0.0, opsz 48.0, black, opacity 1.0, no text
-    /// scaling. The plain [`Self::default`] stays empty (see the
-    /// module docs); this constructor is for hosts that want the
-    /// concrete ambient values.
+    /// `widgets/icon_theme_data.dart:46-59`).
+    ///
+    /// The values are 24 pt, FILL 0.0, weight 400, GRAD 0.0, opsz 48.0,
+    /// black, opacity 1.0, no text scaling. The plain [`Self::default`]
+    /// stays empty (see the module docs); this constructor is for hosts
+    /// that want the concrete ambient values.
     #[must_use]
     pub const fn fallback() -> Self {
         Self {
@@ -226,13 +232,14 @@ impl CupertinoIconThemeData {
         }
     }
 
-    /// Layers this theme over `fallback`: every `Some` field of `self`
-    /// wins and `None` fields inherit the fallback's (Flutter's
-    /// `IconThemeData.merge`, `widgets/icon_theme_data.dart:90-105`,
-    /// mirrored with the layering direction named at the call site).
-    /// The now-nullable `apply_text_scaling` merges like every other
-    /// field, so an explicit `Some(false)` vetoes a scaling
-    /// fallback (WP-28-1, CUP-F06).
+    /// Layers this theme over `fallback`.
+    ///
+    /// Every `Some` field of `self` wins and `None` fields inherit the
+    /// fallback's (Flutter's `IconThemeData.merge`,
+    /// `widgets/icon_theme_data.dart:90-105`, mirrored with the layering
+    /// direction named at the call site). The now-nullable
+    /// `apply_text_scaling` merges like every other field, so an explicit
+    /// `Some(false)` vetoes a scaling fallback (WP-28-1, CUP-F06).
     #[must_use]
     pub const fn merged_over(&self, fallback: Self) -> Self {
         Self {
@@ -360,26 +367,29 @@ impl CupertinoIconThemeData {
         }
     }
 
-    /// Resolves the glyph size for an *explicit* widget size
-    /// (Flutter's `size ?? iconTheme.size`, `widgets/icon.dart:271`):
-    /// `caller_size` is the authored widget size and always wins
-    /// over [`Self::size`]; the resolved text-scaling gate then
-    /// multiplies by the theme's effective text scale (Flutter's
-    /// `MediaQuery.textScaler.scale(tentativeIconSize)` step gated
-    /// on `applyTextScaling`, `widgets/icon.dart:267-274`). The
-    /// default theme returns the caller size untouched. Spawns with
-    /// no explicit size use [`Self::resolved_size_with_explicit`].
+    /// Resolves the glyph size for an *explicit* widget size.
+    ///
+    /// Follows Flutter's `size ?? iconTheme.size` (`widgets/icon.dart:271`):
+    /// `caller_size` is the authored widget size and always wins over
+    /// [`Self::size`]. The resolved text-scaling gate then multiplies by the
+    /// theme's effective text scale (Flutter's
+    /// `MediaQuery.textScaler.scale(tentativeIconSize)` step gated on
+    /// `applyTextScaling`, `widgets/icon.dart:267-274`).
+    ///
+    /// The default theme returns the caller size untouched. Spawns with no
+    /// explicit size use [`Self::resolved_size_with_explicit`].
     #[must_use]
     pub const fn resolved_size(&self, caller_size: f32, theme: &CupertinoThemeData) -> f32 {
         self.resolved_size_with_explicit(Some(caller_size), caller_size, theme)
     }
 
-    /// [`Self::resolved_size`] with the explicit widget size as an
-    /// option (WP-28-1, CUP-F06): `explicit_size ?? self.size ??
-    /// fallback_size`, then the text-scaling gate against `theme`'s
-    /// effective scale. Internal widget spawns pass `None` plus
-    /// their widget-default fallback; host-authored widget sizes
-    /// pass `Some`.
+    /// [`Self::resolved_size`] with the explicit widget size as an option
+    /// (WP-28-1, CUP-F06).
+    ///
+    /// Resolves `explicit_size ?? self.size ?? fallback_size`, then applies
+    /// the text-scaling gate against `theme`'s effective scale. Internal
+    /// widget spawns pass `None` plus their widget-default fallback;
+    /// host-authored widget sizes pass `Some`.
     #[must_use]
     pub const fn resolved_size_with_explicit(
         &self,

@@ -20,12 +20,11 @@ use bevy::ui::Checked;
 use bevy::ui_widgets::{Activate, ValueChange};
 use bevy_ui_foundation::ControlledSync;
 
-/// Clears the selection of a toggleable radio that was activated
-/// while already selected (Flutter's `toggleable`,
-/// `radio.dart:183` + `toggleable.dart:242-255`): a grouped radio
-/// applies selection `None` (no [`CupertinoRadioChanged`] carries the
-/// cleared, valueless selection); a hand-built state-only radio
-/// without a group marker simply deselects itself.
+/// Clears the selection of a toggleable radio that was activated while already selected.
+///
+/// Mirrors Flutter's `toggleable` (`radio.dart:183` + `toggleable.dart:242-255`): a grouped
+/// radio applies selection `None` (no [`CupertinoRadioChanged`] carries the cleared, valueless
+/// selection); a hand-built state-only radio without a group marker simply deselects itself.
 #[allow(
     clippy::too_many_arguments,
     reason = "observer resolution queries for group, members, and parts"
@@ -65,12 +64,12 @@ fn clear_toggleable_radio(
 
 /// Selects a radio on semantic activation.
 ///
-/// The radio root carries no `Button`, so Bevy emits no automatic
-/// `Activate` for clicks or focused keys (those flow through
-/// `ValueChange<Entity>` instead); this observer serves host-triggered
-/// semantic activation (assistive technologies, tests) and applies the
-/// group selection exactly like the native path. A hand-built state-only
-/// entity without a group marker falls back to the pre-migration
+/// The radio root carries no `Button`, so Bevy emits no automatic `Activate` for clicks or
+/// focused keys (those flow through `ValueChange<Entity>` instead). This observer serves
+/// host-triggered semantic activation (assistive technologies, tests) and applies the group
+/// selection exactly like the native path.
+///
+/// A hand-built state-only entity without a group marker falls back to the pre-migration
 /// single-radio behaviour.
 pub(super) fn on_radio_activate(
     activate: On<Activate>,
@@ -133,32 +132,30 @@ pub(super) fn on_radio_activate(
 
 /// Applies Bevy-originated `ValueChange<Entity>` proposals to the group.
 ///
-/// Bevy's radio observers never mutate `Checked` themselves; they propose
-/// the clicked/arrowed member here (pointer click, focused `Space`/`Enter`
-/// on an item, arrows/`Home`/`End` on a focused group). This observer is
-/// the single place that applies a native proposal: group state, every
-/// member's `selected` flag and `Checked`, the paint, and the
-/// [`CupertinoRadioChanged`] event. Disabled members and disabled groups
-/// reject proposals (Bevy's own observers gate on `InteractionDisabled`,
-/// but a directly delivered event bypasses that gate). This observer
-/// supersedes Bevy's `radio_self_update` helper — registering both would
-/// race two `Checked` writes, so hosts must not add it for Cupertino
-/// radios.
+/// Bevy's radio observers never mutate `Checked` themselves; they propose the clicked or
+/// arrowed member here (pointer click, focused `Space`/`Enter` on an item, arrows/`Home`/`End`
+/// on a focused group). This observer is the single place that applies a native proposal:
+/// group state, every member's `selected` flag and `Checked`, the paint, and the
+/// [`CupertinoRadioChanged`] event.
 ///
-/// A proposal naming the already-selected member clears the group
-/// selection when that member is `toggleable` (Flutter's
-/// `toggleable`): Bevy's own click/key observers suppress re-click
-/// proposals for checked items entirely, so real pointer/key input
-/// reaches the toggle-off through the entity observers below instead;
-/// proposals that do arrive here (host-triggered, programmatic) are
-/// translated to `None` the same way.
+/// Disabled members and disabled groups reject proposals. Bevy's own observers gate on
+/// `InteractionDisabled`, but a directly delivered event bypasses that gate. This observer
+/// supersedes Bevy's `radio_self_update` helper: registering both would race two `Checked`
+/// writes, so hosts must not add it for Cupertino radios.
 ///
-/// Every accepted proposal also moves keyboard focus to the winner
-/// (Flutter's `nextFocus.requestFocus()` on arrow selection,
-/// `radio_group.dart:187-211`; the segmented/sliding focused-input
-/// pattern): Bevy's group handler fires proposals for arrows while
-/// the *group* is focused, and without this the focus would stay on
-/// the owner while the selection roved on.
+/// A proposal naming the already-selected member clears the group selection when that member
+/// is `toggleable` (Flutter's `toggleable`). Proposals that do arrive here (host-triggered,
+/// programmatic) are translated to `None` the same way.
+///
+/// Bevy's own click/key observers suppress re-click proposals for checked items entirely, so
+/// real pointer/key input reaches the toggle-off through the entity observers below instead.
+///
+/// Every accepted proposal also moves keyboard focus to the winner (Flutter's
+/// `nextFocus.requestFocus()` on arrow selection, `radio_group.dart:187-211`; the
+/// segmented/sliding focused-input pattern).
+///
+/// Bevy's group handler fires proposals for arrows while the *group* is focused, and without
+/// this the focus would stay on the owner while the selection roved on.
 pub(super) fn on_cupertino_radio_group_value_change(
     change: On<ValueChange<Entity>>,
     mut radios: Query<(
@@ -217,16 +214,14 @@ pub(super) fn on_cupertino_radio_group_value_change(
     );
 }
 
-/// Clears a toggleable radio's selection on a primary pointer click
-/// on the already-selected member.
+/// Clears a toggleable radio's selection on a primary pointer click on the already-selected
+/// member.
 ///
-/// Bevy's `radio_button_on_click` observer suppresses the proposal
-/// entirely for a checked item (it returns before triggering any
-/// `ValueChange`), so the toggle-off cannot ride the group-proposal
-/// path. Entity observers run after the global Bevy observers at the
-/// same target, so by the time this observer runs Bevy has already
-/// declined to propose — clearing the selection here cannot race a
-/// re-selection in the same dispatch.
+/// Bevy's `radio_button_on_click` observer suppresses the proposal entirely for a checked
+/// item (it returns before triggering any `ValueChange`), so the toggle-off cannot ride the
+/// group-proposal path. Entity observers run after the global Bevy observers at the same
+/// target, so by the time this observer runs Bevy has already declined to propose; clearing
+/// the selection here cannot race a re-selection in the same dispatch.
 pub(super) fn on_radio_pointer_click_toggle(
     mut click: On<PointerClick>,
     mut radios: Query<(
@@ -364,19 +359,18 @@ pub(super) fn on_radio_pointer_cancel(
     }
 }
 
-/// Arrow/`Home`/`End` keys while a radio *item* is focused.
+/// Handles arrow/`Home`/`End` keys while a radio *item* is focused.
 ///
-/// Bevy's group key handler only fires when the group itself is the focused
-/// entity; a click or programmatic focus lands on the item (roving
-/// `TabIndex(-1)`), so this observer mirrors Bevy's handler for that case:
-/// it walks the enabled members from the checked position (wrapping, like
-/// Bevy) and triggers the same `ValueChange<bool>` /
-/// `ValueChange<Entity>` pair the group handler triggers. Selection,
-/// `Checked`, and paint are applied by
-/// [`on_cupertino_radio_group_value_change`], never here — but focus
-/// roves with the selection here too (segmented/sliding pattern,
-/// Flutter's `nextFocus.requestFocus()`), so `InputFocus` rests on
-/// the winner even before the proposal lands.
+/// Bevy's group key handler only fires when the group itself is the focused entity; a click or
+/// programmatic focus lands on the item (roving `TabIndex(-1)`), so this observer mirrors
+/// Bevy's handler for that case: it walks the enabled members from the checked position
+/// (wrapping, like Bevy) and triggers the same `ValueChange<bool>` / `ValueChange<Entity>` pair
+/// the group handler triggers.
+///
+/// Selection, `Checked`, and paint are applied by
+/// [`on_cupertino_radio_group_value_change`], never here. Focus roves with the selection here
+/// too (segmented/sliding pattern, Flutter's `nextFocus.requestFocus()`), so `InputFocus`
+/// rests on the winner even before the proposal lands.
 pub(super) fn on_radio_focused_input(
     mut input: On<FocusedInput<KeyboardInput>>,
     radios: Query<(

@@ -15,9 +15,9 @@
 //!   ([`TextInputFormatter::DigitsOnly`], the `singleLineFormatter`
 //!   deny-newline rule as [`TextInputFormatter::SingleLine`],
 //!   [`TextInputFormatter::LengthLimiting`]) plus a
-//!   [`TextInputFormatter::Custom`] `fn` pointer for host rules
-//!   (ECS components store `fn` pointers the way MD3 stores its
-//!   formatters — never closures).
+//!   [`TextInputFormatter::Custom`] `fn` pointer for host rules.
+//! * Host rules are plain `fn` pointers: ECS components store `fn`
+//!   pointers the way MD3 stores its formatters — never closures.
 //! * [`apply_text_formatters_to_value`] runs the chain over a whole
 //!   candidate value, for the native-pull path;
 //!   [`apply_text_formatters_to_insert`] runs it over one inserted
@@ -26,11 +26,12 @@
 //!   paths cannot drift.
 //! * [`TextCapitalization`] is Flutter's `textCapitalization`
 //!   (`services/text_input.dart:489-510`) as an insert-time transform
-//!   ([`apply_text_capitalization`]): the platform keyboard flag has
-//!   no Bevy equivalent effect, so the transform is applied to the
-//!   inserted fragment (with its preceding-character context), which
-//!   is the observable behaviour of the iOS/Android keyboards. It is
-//!   locale-independent here (Flutter delegates to the OS IME).
+//!   ([`apply_text_capitalization`]).
+//! * The platform keyboard flag has no Bevy equivalent effect, so the
+//!   transform is applied to the inserted fragment (with its
+//!   preceding-character context), which is the observable behaviour of
+//!   the iOS/Android keyboards. It is locale-independent here (Flutter
+//!   delegates to the OS IME).
 //!
 //! Existing length policy stays where it was: a field's `max_chars`
 //! still truncates through `TextEditCore`, and a

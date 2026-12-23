@@ -14,6 +14,7 @@ use bevy_ui_material::core::events::Activate;
 use super::helpers;
 use crate::runtime::SampleContext;
 
+/// Spawns a labelled icon button under `parent` and wires its activation to the status text.
 fn icon_action(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -126,6 +127,7 @@ pub(super) fn spawn_app_bar(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Spawns one icon button per icon/label pair and returns their entities in order.
 fn toolbar_items(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -145,6 +147,7 @@ fn toolbar_items(
         .collect()
 }
 
+/// Builds a toolbar from the given options and spawns it as a child of `parent`.
 fn spawn_toolbar_with(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,

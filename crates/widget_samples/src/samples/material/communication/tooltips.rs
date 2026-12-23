@@ -17,10 +17,12 @@ use bevy_ui_material::core::events::Activate;
 use super::helpers;
 use crate::runtime::SampleContext;
 
-/// Width floor for the rich tooltip cards (audit C09-1): without a floor the
-/// absolute rich card shrink-wraps to the trigger box and squeezes its text
-/// multi-line. 280 dp matches the intrinsic width of the sample copy and
-/// still fits a 320 dp viewport with the portal's 10 dp margins.
+/// Minimum width for the rich tooltip cards, in dp.
+///
+/// Without a floor the absolute rich card shrink-wraps to the trigger box and
+/// squeezes its text multi-line (audit C09-1). 280 dp matches the intrinsic
+/// width of the sample copy and still fits a 320 dp viewport with the portal's
+/// 10 dp margins.
 const RICH_TOOLTIP_MIN_WIDTH_DP: f32 = 280.0;
 
 /// MD3-C09: plain, rich, title-less rich, and action-bearing rich tooltips
@@ -89,6 +91,7 @@ pub(super) fn spawn_tooltip(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Spawns a focusable tooltip trigger button labelled `label` under `parent` and returns it.
 fn tooltip_trigger(cx: &mut SampleContext<'_, '_, '_>, parent: Entity, label: &str) -> Entity {
     let scheme = cx.md3_theme.color_scheme();
     let trigger = cx
@@ -123,6 +126,7 @@ fn tooltip_trigger(cx: &mut SampleContext<'_, '_, '_>, parent: Entity, label: &s
     trigger
 }
 
+/// Observes `surface` to report tooltip show and dismiss events in `status`, prefixed by `label`.
 fn observe_tooltip(
     cx: &mut SampleContext<'_, '_, '_>,
     surface: Entity,

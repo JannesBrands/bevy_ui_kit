@@ -27,6 +27,7 @@ const SCROLLABLE_TABS: [&str; 8] = [
     "Layout",
 ];
 
+/// Spawns every navigation section: bars, rails, drawers, tabs and toolbars.
 pub(super) fn spawn_navigation_section(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
     spawn_navigation_bar(commands, grid, theme);
     spawn_navigation_rail(commands, grid, theme);
@@ -507,13 +508,17 @@ fn spawn_bottom_app_bar(commands: &mut Commands, grid: Entity, theme: &Md3Theme)
     );
 }
 
-/// Parity key of one tab strip, mirroring the Flutter gallery's
+/// Builds the parity key of one tab strip.
+///
+/// The key mirrors the Flutter gallery's
 /// `ValueKey('tabbar-$secondary-$scrollable-${labels.length}-$initialIndex-'
 /// '$animationDuration')` (`navigation.dart`, `_tabs`). The duration segment
 /// is Dart's `Duration.toString()` of the tuned duration: `Duration.zero`
-/// under reduced motion, `null` otherwise. Two strips share a key when every
-/// interpolated field matches (the icon variants reuse the label variants'
-/// parameters), exactly as on the Flutter side.
+/// under reduced motion, `null` otherwise.
+///
+/// Two strips share a key when every interpolated field matches (the icon
+/// variants reuse the label variants' parameters), exactly as on the Flutter
+/// side.
 fn tab_bar_parity_key(
     theme: &Md3Theme,
     secondary: bool,
@@ -540,11 +545,13 @@ fn tab_bar_parity_key(
 /// Flutter's `_NavCaption` wraps the shared `_Caption` (8 dp above, 4 dp
 /// below the text) plus a further 6 dp below, over a body column whose
 /// children sit 10 dp apart in the crate: the caption text is 16 dp tall
-/// (11 sp at the ambient bodyMedium 20/14 line-height ratio) with 8 dp
-/// above it and 10 dp below. The crate's default 1.2 line ratio would
-/// land the caption glyphs 3 dp low in a 14 dp box, so the caption takes
-/// the ambient ratio and a -2 dp top margin against the column's 10 dp
-/// row gap (8 dp above, 10 dp below, pitch unchanged).
+/// (11 sp at the ambient `bodyMedium` 20/14 line-height ratio) with 8 dp
+/// above it and 10 dp below.
+///
+/// The crate's default 1.2 line ratio would land the caption glyphs 3 dp low
+/// in a 14 dp box, so the caption takes the ambient ratio and a -2 dp top
+/// margin against the column's 10 dp row gap (8 dp above, 10 dp below, pitch
+/// unchanged).
 fn spawn_tab_caption(parent: &mut ChildSpawnerCommands<'_>, theme: &Md3Theme, text: &str) {
     let scheme = theme.color_scheme();
     parent.spawn((
@@ -569,12 +576,13 @@ fn spawn_tab_caption(parent: &mut ChildSpawnerCommands<'_>, theme: &Md3Theme, te
 /// (`tools/md3_gallery_flutter/lib/sections/navigation.dart`): explicit
 /// `Tab(height: 48)` (72 for icon-and-label), `indicatorWeight: 0` with a
 /// custom indicator, `dividerHeight: 0`, and `TabAlignment.start` for the
-/// scrollable strips instead of Flutter's `startOffset` default. Net
-/// strip heights are therefore 48 dp (72 dp icon-and-label), not the
-/// Md3Tabs defaults of 48/74 dp. The gallery's explicit
-/// `indicatorPadding` bottoms (12 dp text, 8 dp icon-and-label) are
-/// passed through `indicator_bottom_dp`, since the stock framework
-/// default is `0` (md-nav WP-12, re-audit NAV-09).
+/// scrollable strips instead of Flutter's `startOffset` default. Net strip
+/// heights are therefore 48 dp (72 dp icon-and-label), not the `Md3Tabs`
+/// defaults of 48/74 dp.
+///
+/// The gallery's explicit `indicatorPadding` bottoms (12 dp text, 8 dp
+/// icon-and-label) are passed through `indicator_bottom_dp`, since the stock
+/// framework default is `0` (md-nav WP-12, re-audit NAV-09).
 fn spawn_tabs(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
     let section = spawn_section(commands, grid, "Tabs", theme);
     let body = spawn_column(commands, section);

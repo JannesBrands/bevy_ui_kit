@@ -1,16 +1,18 @@
 //! Fixed-extent virtual grid: virtualization state, view, and sync
 //! systems (found-scroll-sliver WP-8/F-09, fixed-extent only).
 //!
-//! A `VirtualGridView` materializes only the cells whose row
-//! intersects the viewport (plus a pixel-cache row overscan, like
-//! [`super::virtual_list::VirtualListState`]), absolutely positioned
-//! at `(column * column_extent, row * row_extent)` inside a spacer of
-//! exactly `column_count * column_extent × row_count * row_extent`
-//! logical pixels. Scrolling is vertical (rows); a static grid that
-//! fits its viewport needs no virtualization at all — spawn a plain
-//! [`super::view::ScrollView`] with a Taffy grid child instead.
-//! Uniform cells keep the O(1) row/column arithmetic fast path;
-//! variable column spans and per-item main extents use a precomputed
+//! A `VirtualGridView` materializes only the cells whose row intersects the
+//! viewport (plus a pixel-cache row overscan, like
+//! [`super::virtual_list::VirtualListState`]), absolutely positioned at
+//! `(column * column_extent, row * row_extent)` inside a spacer of exactly
+//! `column_count * column_extent × row_count * row_extent` logical pixels.
+//!
+//! Scrolling is vertical (rows); a static grid that fits its viewport needs
+//! no virtualization at all -- spawn a plain [`super::view::ScrollView`] with
+//! a Taffy grid child instead.
+//!
+//! Uniform cells keep the O(1) row/column arithmetic fast path; variable
+//! column spans and per-item main extents use a precomputed
 //! [`VirtualGridLayout`] plan (SCROLL-03).
 
 use super::behavior::ScrollBehaviorSpawnFlags;
@@ -502,10 +504,11 @@ impl VirtualGridView {
     /// Creates a vertical-scrolling virtual grid view.
     ///
     /// The root is a real scroll viewport like
-    /// [`super::virtual_list::VirtualListView`]'s: it carries
-    /// [`ScrollViewState`], [`ScrollPosition`], and
-    /// [`RelativeCursorPosition`] (no stock `ScrollArea`), and cells
-    /// are absolutely positioned inside a spacer of
+    /// [`super::virtual_list::VirtualListView`]'s.
+    ///
+    /// It carries [`ScrollViewState`], [`ScrollPosition`], and
+    /// [`RelativeCursorPosition`] (no stock `ScrollArea`), and cells are
+    /// absolutely positioned inside a spacer of
     /// `column_count * column_extent_px × row_count * row_extent_px`.
     #[must_use]
     pub fn new(
@@ -1009,15 +1012,17 @@ pub fn sync_virtual_grid_system(
     }
 }
 
-/// Positions materialized [`VirtualGridView`] cells deterministically
-/// at `(column * column_extent, row * row_extent)`.
+/// Positions materialized [`VirtualGridView`] cells deterministically at
+/// `(column * column_extent, row * row_extent)`.
 ///
-/// Cell sizes follow extent changes for sizes this system wrote
-/// (recorded in [`VirtualGridItemPosition::system_written_width_px`] /
-/// [`VirtualGridItemPosition::system_written_height_px`]); explicit
-/// host pixel sizes are never rewritten. Deliberately unfiltered
-/// (no `Changed` gate), like the list's position system: writes are
-/// equality-gated, and host `Node`-only changes must be picked up.
+/// Cell sizes follow extent changes for sizes this system wrote (recorded in
+/// [`VirtualGridItemPosition::system_written_width_px`] /
+/// [`VirtualGridItemPosition::system_written_height_px`]); explicit host pixel
+/// sizes are never rewritten.
+///
+/// Deliberately unfiltered (no `Changed` gate), like the list's position
+/// system: writes are equality-gated, and host `Node`-only changes must be
+/// picked up.
 pub fn position_virtual_grid_items_system(
     mut items: Query<(&mut VirtualGridItemPosition, &mut Node)>,
 ) {

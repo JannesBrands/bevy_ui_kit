@@ -20,10 +20,12 @@ use super::text_state::Md3TextFieldState;
 /// Single runtime source of truth: [`Md3TextFieldState::enabled`] (the
 /// builder flag is baked into it at spawn). The [`Md3Disabled`] marker,
 /// Bevy's `InteractionDisabled`, the interaction state's `disabled`
-/// flag, and the tab stop are derived output. The tab index a
-/// re-enabled field regains is the default `0` (a custom spawn index is
-/// not retained across a disable cycle). Every write is guarded on the
-/// current marker/tab presence, so repeated runs are idempotent.
+/// flag, and the tab stop are derived output.
+///
+/// The tab index a re-enabled field regains is the default `0` (a
+/// custom spawn index is not retained across a disable cycle). Every
+/// write is guarded on the current marker/tab presence, so repeated
+/// runs are idempotent.
 pub(super) fn sync_text_field_enabled_markers(
     commands: &mut Commands,
     entity: Entity,

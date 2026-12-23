@@ -26,15 +26,18 @@
 //! The steps live in a vertical scroll container (Flutter's vertical
 //! `ListView` / horizontal content `ListView`, `stepper.dart:844-876,
 //! 956-970`) whose physics the builder's `physics(...)` setter chooses.
+//!
 //! The default Continue/Cancel controls (`stepper.dart:600-678`) are
 //! spawned inside every vertical body and once below the horizontal
 //! panels; activating them moves the state and emits
-//! [`Md3StepContinue`] / [`Md3StepCancelled`]. The horizontal shared
-//! row re-derives its disabled state from the live step index (and a
-//! vertical custom-controls entity follows the active body), both in
-//! the transition system (WP-25-4, NAV-12). A host-built subtree can
-//! replace them through the `controlsBuilder` analogue
-//! `custom_controls(...)`, and `show_controls(false)` hides them.
+//! [`Md3StepContinue`] / [`Md3StepCancelled`].
+//!
+//! The horizontal shared row re-derives its disabled state from the live
+//! step index (and a vertical custom-controls entity follows the active
+//! body), both in the transition system (WP-25-4, NAV-12).
+//!
+//! A host-built subtree can replace them through the `controlsBuilder`
+//! analogue `custom_controls(...)`, and `show_controls(false)` hides them.
 
 mod builder;
 mod controls;

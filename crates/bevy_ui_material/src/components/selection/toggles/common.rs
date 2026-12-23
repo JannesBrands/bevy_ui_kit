@@ -86,10 +86,11 @@ pub enum Md3TapTargetSize {
 /// (`checkbox.dart:514-526`, `radio.dart:736-748`:
 /// `size += effectiveVisualDensity.baseSizeAdjustment`, with
 /// `baseSizeAdjustment = density * 4` per axis,
-/// `theme_data.dart:3307-3312`). The theme density therefore lowers the
-/// padded target from 48 dp to 40 dp under
-/// [`Md3VisualDensity::COMPACT`] (and the shrink-wrap target from 40 dp to
-/// 32 dp), exactly like the button tap-target footprint in
+/// `theme_data.dart:3307-3312`).
+///
+/// The theme density therefore lowers the padded target from 48 dp to 40 dp
+/// under [`Md3VisualDensity::COMPACT`], and the shrink-wrap target from 40 dp
+/// to 32 dp, exactly like the button tap-target footprint in
 /// `buttons/footprint.rs`.
 #[must_use]
 pub(super) const fn tap_target_dp(size: Md3TapTargetSize, density: Md3VisualDensity) -> f32 {
@@ -103,13 +104,16 @@ pub(super) const fn tap_target_dp(size: Md3TapTargetSize, density: Md3VisualDens
 }
 
 /// Resolves the effective tap-target mode of one toggle spawn
-/// (md-inputs WP-27-1/MAT-14): the builder override wins, otherwise
-/// the theme's `materialTapTargetSize` applies, mirroring Flutter's
+/// (md-inputs WP-27-1/MAT-14).
+///
+/// The builder override wins; otherwise the theme's `materialTapTargetSize`
+/// applies. This mirrors Flutter's
 /// `widget tapTargetSize ?? theme.materialTapTargetSize`
-/// (`checkbox.dart:510-525`, `radio.dart`, `switch.dart`) and the
-/// button resolution in `actions/buttons/footprint.rs`. On desktop
-/// the theme default is `shrinkWrap`, so a toggle without an explicit
-/// builder size spawns at the 40 dp (density-adjusted) target instead
+/// (`checkbox.dart:510-525`, `radio.dart`, `switch.dart`) and the button
+/// resolution in `actions/buttons/footprint.rs`.
+///
+/// On desktop the theme default is `shrinkWrap`, so a toggle without an
+/// explicit builder size spawns at the 40 dp (density-adjusted) target instead
 /// of the padded 48 dp.
 #[must_use]
 pub(super) const fn resolve_tap_target_size(
@@ -263,11 +267,12 @@ pub(in crate::components::selection) struct Md3CheckboxIndicator;
 /// Synchronises the derived disabled markers of a toggle entity.
 ///
 /// The widget state component's `disabled` flag is the single source of
-/// truth; [`Md3Disabled`] and Bevy's `InteractionDisabled` are derived
-/// output for core systems (picking, tab navigation, theme sync) and are
-/// written only here, from the repaint paths. Observers guard on the
-/// state flag, never on these markers, so a runtime `disabled` flip
-/// blocks activation in the same frame it lands — before any
+/// truth. [`Md3Disabled`] and Bevy's `InteractionDisabled` are derived output
+/// for core systems (picking, tab navigation, theme sync) and are written only
+/// here, from the repaint paths.
+///
+/// Observers guard on the state flag, never on these markers, so a runtime
+/// `disabled` flip blocks activation in the same frame it lands, before any
 /// `PostUpdate` repaint could propagate the marker.
 pub(super) fn sync_toggle_disabled_marker(commands: &mut Commands, entity: Entity, disabled: bool) {
     if disabled {
@@ -284,11 +289,13 @@ pub(super) fn sync_toggle_disabled_marker(commands: &mut Commands, entity: Entit
 /// Closes one toggle activation: adopts the consensus value and emits the
 /// activation event when the value actually moved.
 ///
-/// Shared tail of the checkbox/switch/radio activation observers (the
-/// tri-state stale-payload logic and the radio three-way reconcile stay
-/// widget-specific in their callers): after the repaint mirrored the new
-/// value into the native `Checked` projection, the value becomes the
-/// agreed consensus, and `emit` runs only on a real change.
+/// This is the shared tail of the checkbox/switch/radio activation observers;
+/// the tri-state stale-payload logic and the radio three-way reconcile stay
+/// widget-specific in their callers.
+///
+/// After the repaint mirrored the new value into the native `Checked`
+/// projection, the value becomes the agreed consensus, and `emit` runs only
+/// on a real change.
 pub(super) fn finish_toggle_activation<T>(
     sync: Option<&mut bevy_ui_foundation::ControlledSync<T>>,
     consensus: T,
@@ -412,13 +419,14 @@ pub(super) const fn checkbox_glyph_token(value: Md3CheckboxValue, error: bool) -
 
 /// Returns the state-layer (overlay) role painted over a hovered checkbox.
 ///
-/// The M3 `overlayColor` resolver paints the selected box with
-/// `primary` at 8 % while hovered and the unselected box with `onSurface`
-/// at 8 % (`checkbox.dart` › `_CheckboxDefaultsM3.overlayColor`); an
-/// error box uses the `error` role at 8 % in both cases. The alpha itself
-/// comes from the effects runtime (`Md3StateLayerFade`, 50 ms fade); this
-/// helper only picks the tint role, which the toggle observers rewrite
-/// whenever the value changes.
+/// The M3 `overlayColor` resolver paints the selected box with `primary` at
+/// 8 % while hovered and the unselected box with `onSurface` at 8 %
+/// (`checkbox.dart` › `_CheckboxDefaultsM3.overlayColor`); an error box uses
+/// the `error` role at 8 % in both cases.
+///
+/// The alpha itself comes from the effects runtime (`Md3StateLayerFade`, 50 ms
+/// fade); this helper only picks the tint role, which the toggle observers
+/// rewrite whenever the value changes.
 pub(super) const fn checkbox_overlay_token(value: Md3CheckboxValue, error: bool) -> SemanticToken {
     checkbox_overlay_token_for_state(value, error, Md3InteractionState::new())
 }
@@ -520,11 +528,12 @@ pub(super) const fn radio_overlay_token_for_state(
 ///
 /// Unlike checkbox/radio, the M3 switch overlay never swaps hue on press
 /// (`switch.dart` › `_SwitchDefaultsM3.overlayColor`): the selected switch
-/// always reacts with `primary`, the unselected one with `onSurface`;
-/// only the state-layer opacity changes with the interaction. The
-/// interaction is still taken explicitly so the repaint reads the live
-/// root state (custom `trackColor`/`thumbColor` properties resolve
-/// against it in the switch repaint).
+/// always reacts with `primary`, the unselected one with `onSurface`; only
+/// the state-layer opacity changes with the interaction.
+///
+/// The interaction is still taken explicitly so the repaint reads the live
+/// root state (custom `trackColor`/`thumbColor` properties resolve against it
+/// in the switch repaint).
 pub(super) const fn switch_overlay_token_for_state(
     selected: bool,
     _interaction: Md3InteractionState,
@@ -536,11 +545,13 @@ pub(super) const fn switch_overlay_token_for_state(
 /// interaction state (md-inputs WP-3/T12).
 ///
 /// An explicit widget [`Md3StateProperty`] wins; otherwise the M3 default
-/// resolver (`radio.dart` › `_RadioDefaultsM3.fillColor`) applies: a
-/// selected button always fills with `primary`, an unselected button
-/// reacts to hover/focus/press with `onSurface` instead of the resting
-/// `onSurfaceVariant`. Disabled buttons are painted by the caller's
-/// disabled branch, so the hover branch stays disabled-guarded.
+/// resolver (`radio.dart` › `_RadioDefaultsM3.fillColor`) applies: a selected
+/// button always fills with `primary`, and an unselected button reacts to
+/// hover/focus/press with `onSurface` instead of the resting
+/// `onSurfaceVariant`.
+///
+/// Disabled buttons are painted by the caller's disabled branch, so the hover
+/// branch stays disabled-guarded.
 pub(super) fn radio_fill_token_for_state(
     selected: bool,
     interaction: Md3InteractionState,
@@ -594,15 +605,17 @@ pub(super) struct Md3SelectionLabelRow;
 /// Returns the parent under which a toggle spawn should run
 /// (md-inputs WP-3/T31).
 ///
-/// With a visible label the row is a fresh flex row (spawned under
-/// `parent`) whose inline direction follows the theme, so the label sits
-/// after the control in LTR and before it in RTL
-/// (`checkbox_list_tile.dart:593-621` affinity mirrored through
-/// `Directionality`) and Taffy measures the label text itself — no
-/// estimated advance width, no absolute positioning. Without a label the
-/// toggle spawns directly under `parent`, keeping its exact previous
-/// geometry (including radio-group direct-child placement). The row is
-/// `Pickable::IGNORE`: only the control root itself takes pointer hits.
+/// With a visible label the row is a fresh flex row (spawned under `parent`)
+/// whose inline direction follows the theme, so the label sits after the
+/// control in LTR and before it in RTL (`checkbox_list_tile.dart:593-621`
+/// affinity mirrored through `Directionality`). Taffy then measures the label
+/// text itself: no estimated advance width, no absolute positioning.
+///
+/// Without a label the toggle spawns directly under `parent`, keeping its
+/// exact previous geometry (including radio-group direct-child placement).
+///
+/// The row is `Pickable::IGNORE`: only the control root itself takes pointer
+/// hits.
 pub(super) fn spawn_labelled_toggle_row(
     commands: &mut Commands,
     parent: Entity,

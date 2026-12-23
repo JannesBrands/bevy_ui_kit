@@ -66,9 +66,11 @@ impl Md3TextSelectionAction {
     /// Returns `true` when the central selection policy
     /// (found-text-input WP-3/T24; Flutter's default `ToolbarOptions`
     /// matrix, `editable_text.dart:960-981`) allows this action for
-    /// the field. Policy checks are flag-level: copy/cut additionally
-    /// need a non-empty selection at activation time, which the
-    /// keyboard dispatch enforces.
+    /// the field.
+    ///
+    /// Policy checks are flag-level: copy/cut additionally need a
+    /// non-empty selection at activation time, which the keyboard
+    /// dispatch enforces.
     #[must_use]
     pub const fn allowed_by(self, policy: TextSelectionPolicy) -> bool {
         match self {
@@ -131,17 +133,18 @@ pub struct Md3SearchTapped {
 ///
 /// This is the Bevy equivalent of Flutter's `TextField.onTapOutside`
 /// (`material/text_field.dart:307`): it fires only while the field
-/// has focus. Since WP-28-1 the crate also applies Flutter's
-/// default action (`_EditableTextTapOutsideAction`,
-/// `editable_text.dart:6958-6989`): on desktop (and for mouse/stylus
-/// pointers on mobile) the field unfocuses unless
-/// `unfocus_on_tap_outside` is `false`; touch pointers on mobile keep
-/// focus while the notification still fires (md-inputs
-/// WP-29-1/MAT-25; the host touch profile or build platform selects
-/// the mobile branch). The tap-up counterpart stays notification-only,
-/// as in Flutter.
-/// [`Md3TextFieldTapUpOutside`] is the tap-up counterpart
-/// (`onTapUpOutside`).
+/// has focus.
+///
+/// Since WP-28-1 the crate also applies Flutter's default action
+/// (`_EditableTextTapOutsideAction`, `editable_text.dart:6958-6989`):
+/// - On desktop, and for mouse/stylus pointers on mobile, the field
+///   unfocuses unless `unfocus_on_tap_outside` is `false`.
+/// - Touch pointers on mobile keep focus while the notification still
+///   fires (md-inputs WP-29-1/MAT-25; the host touch profile or build
+///   platform selects the mobile branch).
+///
+/// The tap-up counterpart stays notification-only, as in Flutter;
+/// [`Md3TextFieldTapUpOutside`] is that counterpart (`onTapUpOutside`).
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Md3TextFieldTapOutside {
     /// The focused text field that was tapped outside of.
@@ -167,17 +170,19 @@ pub struct Md3TextFieldTapUpOutside {
 /// pressed on the field (md-inputs WP-28-1/MAT-25).
 ///
 /// This is the Bevy equivalent of Flutter's secondary-tap handling
-/// (`widgets/text_selection.dart:2910-2933`): the press focuses the
-/// field without firing [`Md3TextFieldTapped`], selects the word when
-/// the tap lands outside the current selection on macOS/iOS
-/// (`selectWord` + `showToolbar`), and on Linux/Windows/Android/Fuchsia
-/// only places the caret when the field was unfocused
-/// (`selectPosition`) and toggles the toolbar (md-inputs WP-29-1/
-/// MAT-25). The anchored toolbar portal is enabled by default and
-/// opens even with a collapsed caret at the press point. The event
-/// carries the press position so hosts can anchor their own context
-/// menu there. Primary presses keep the existing caret/word/paragraph
-/// placement.
+/// (`widgets/text_selection.dart:2910-2933`). The press focuses the
+/// field without firing [`Md3TextFieldTapped`].
+///
+/// - On macOS/iOS it selects the word when the tap lands outside the
+///   current selection (`selectWord` + `showToolbar`).
+/// - On Linux/Windows/Android/Fuchsia it only places the caret when the
+///   field was unfocused (`selectPosition`) and toggles the toolbar
+///   (md-inputs WP-29-1/MAT-25).
+///
+/// The anchored toolbar portal is enabled by default and opens even
+/// with a collapsed caret at the press point. The event carries the
+/// press position so hosts can anchor their own context menu there.
+/// Primary presses keep the existing caret/word/paragraph placement.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq)]
 pub struct Md3TextFieldSecondaryTap {
     /// The text field that received the secondary press.
@@ -228,9 +233,11 @@ pub struct Md3AnchoredSelectionToolbar {
 /// (`TextSelectionToolbar`, `text_selection_toolbar.dart`): a 44 dp pill with a
 /// 22 dp radius, `surface` fill, 1 dp elevation, and text buttons padded with
 /// `14.5` dp at the ends and `9.5` dp in the middle
-/// (`text_selection_toolbar_text_button.dart:31-63`). The crate renders the
-/// same surface so a host can position it next to a selection; anchoring,
-/// overflow, and magnifier plumbing stay host/framework concerns.
+/// (`text_selection_toolbar_text_button.dart:31-63`).
+///
+/// The crate renders the same surface so a host can position it next to a
+/// selection; anchoring, overflow, and magnifier plumbing stay
+/// host/framework concerns.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Md3TextSelectionToolbar {
     actions: Vec<Md3TextSelectionAction>,
@@ -260,7 +267,9 @@ impl Md3TextSelectionToolbar {
 
     /// Drops every action the central selection policy refuses for
     /// the field (found-text-input WP-3/T24), preserving toolbar
-    /// order — e.g. a read-only obscured field gets an empty toolbar,
+    /// order.
+    ///
+    /// For example, a read-only obscured field gets an empty toolbar,
     /// a read-only field keeps Copy + Select all, and an obscured
     /// writable field keeps Paste + Select all (Flutter's default
     /// `ToolbarOptions`, `editable_text.dart:965-981`).
@@ -421,10 +430,11 @@ impl Md3TextSelectionToolbar {
 
 /// Opens each anchored toolbar portal while its owner field is focused
 /// and carries a selectable selection or a secondary-tap override
-/// (found-text-input WP-11/M02; md-inputs WP-29-1/MAT-25 + WP-30-1/MAT-32;
+/// (found-text-input WP-11/M02; md-inputs WP-29-1/MAT-25 + WP-30-1/MAT-32).
+///
 /// Flutter shows the selection toolbar with the selection or
-/// `showToolbar()`/`toggleToolbar()` while focused and disposes the
-/// overlay on blur, `text_selection.dart:1239-1362,2910-2933`,
+/// `showToolbar()`/`toggleToolbar()` while focused, and disposes the overlay
+/// on blur (`text_selection.dart:1239-1362,2910-2933`,
 /// `editable_text.dart:5002-5006`).
 pub(super) fn sync_md3_anchored_toolbars_system(
     mut portals: Query<(Entity, &Md3AnchoredSelectionToolbar, &mut OverlayPortal)>,
@@ -455,10 +465,12 @@ pub(super) fn sync_md3_anchored_toolbars_system(
 /// Md3 handle drag (found-text-input WP-11/M02): dragging a
 /// foundation selection handle moves only its endpoint of the
 /// field's selection, hit-tested through the same WP-6 glyph
-/// mapping as the field pointer path. The foundation's own handle
-/// observer runs first and no-ops here (the field root carries no
-/// `SelectableTextState`); the field's drag-select observer steps
-/// aside for handle targets (see `text_field_pointer`).
+/// mapping as the field pointer path.
+///
+/// The foundation's own handle observer runs first and no-ops here
+/// (the field root carries no `SelectableTextState`); the field's
+/// drag-select observer steps aside for handle targets (see
+/// `text_field_pointer`).
 #[allow(
     clippy::too_many_arguments,
     reason = "one pointer observer over the field state, its value layout, and the native-editing probe"
@@ -516,11 +528,12 @@ impl Md3TextField {
     /// Shows foundation selection handles at the selection
     /// endpoints while the field is focused with a selection
     /// (found-text-input WP-11/M02; Flutter's text-selection
-    /// handles, `widgets/text_selection.dart:553-590`). Opt-in,
-    /// default off — enabling it changes no existing behaviour.
-    /// Dragging a handle moves only its endpoint (headless path;
-    /// the native `TextInputPlugin` path steps aside like the
-    /// pointer observers).
+    /// handles, `widgets/text_selection.dart:553-590`).
+    ///
+    /// Opt-in, default off; enabling it changes no existing behaviour.
+    /// Dragging a handle moves only its endpoint (headless path; the
+    /// native `TextInputPlugin` path steps aside like the pointer
+    /// observers).
     #[must_use]
     pub const fn selection_handles(mut self, enabled: bool) -> Self {
         self.selection_handles_enabled = enabled;
@@ -528,12 +541,14 @@ impl Md3TextField {
     }
 
     /// Spawns the selection toolbar in an overlay portal anchored
-    /// above the value text while focused with a selection or
+    /// above the value text while focused with a selection or a
     /// secondary-tap toolbar override active (found-text-input
     /// WP-11/M02; md-inputs WP-29-1/MAT-25 + WP-30-1/MAT-32),
     /// policy-filtered at spawn (WP-3/T24: an obscured field's toolbar
-    /// carries no Copy/Cut). Default `true` (Flutter's context
-    /// menu/toolbar default); pass `false` to opt out.
+    /// carries no Copy/Cut).
+    ///
+    /// Default `true` (Flutter's context menu/toolbar default); pass
+    /// `false` to opt out.
     #[must_use]
     pub const fn selection_toolbar(mut self, enabled: bool) -> Self {
         self.selection_toolbar_enabled = enabled;

@@ -4,32 +4,44 @@
 //!
 //! [`super::sync::sync_scroll_views_system`] derives the activity phases
 //! from the view's drag/pan trackers and its ballistic/animated state and
-//! writes one [`ScrollNotification`] per transition. Hosts consume them
-//! through a `MessageReader<ScrollNotification>` (registered by
-//! `UiFoundationPlugin`) — refresh-to-load controls listen for
-//! [`ScrollNotification::Overscroll`], hide-on-scroll chrome for
-//! [`ScrollNotification::UserScroll`], and restoration is written on
-//! [`ScrollNotification::Ended`] (see
+//! writes one [`ScrollNotification`] per transition.
+//!
+//! Hosts consume them through a `MessageReader<ScrollNotification>`
+//! (registered by `UiFoundationPlugin`) — refresh-to-load controls listen
+//! for [`ScrollNotification::Overscroll`], hide-on-scroll chrome for
+//! [`ScrollNotification::UserScroll`].
+//!
+//! Restoration is written on [`ScrollNotification::Ended`] (see
 //! [`super::control::ScrollRestorationStore`]).
 //!
 //! Every variant carries a [`ScrollMetricsSnapshot`] (Flutter's
 //! `ScrollMetrics`, `widgets/scroll_metrics.dart:79-176`: legal range,
-//! viewport, axis direction, device pixel ratio), a `depth` (the number
-//! of scroll roots enclosing the source view — the ECS-message analogue
-//! of Flutter's bubbling depth, `widgets/scroll_notification.dart:31-56`,
-//! so a top-level listener can filter `depth == 0` for its own view) and
-//! a `user_initiated` flag. `user_initiated` is latched per activity: it
-//! is set when a user gesture drives the view (drag/pan trackers, thumb
-//! drags, nested hand-offs through
+//! viewport, axis direction, device pixel ratio).
+//!
+//! It also carries a `depth` (the number of scroll roots enclosing the
+//! source view — the ECS-message analogue of Flutter's bubbling depth,
+//! `widgets/scroll_notification.dart:31-56`, so a top-level listener can
+//! filter `depth == 0` for its own view) and a `user_initiated` flag.
+//!
+//! `user_initiated` is latched per activity: it is set when a user
+//! gesture drives the view (drag/pan trackers, thumb drags, nested
+//! hand-offs through
 //! [`ScrollViewState::apply_user_offset`](super::state::ScrollViewState::apply_user_offset),
 //! and instant wheel steps through
 //! [`ScrollViewState::scroll_by`](super::state::ScrollViewState::scroll_by),
-//! Flutter's `pointerScroll` — `widgets/scroll_position_with_single_context.dart:210-231`)
-//! and stays set until the activity ends. Ballistic coasts continuing a
-//! user fling keep the flag; purely programmatic motion (jump/animate,
-//! external `ScrollPosition` writes) never sets it, and only user-driven
-//! motion updates the scroll direction (Flutter dispatches
-//! `UserScrollNotification` from `applyUserOffset`/`pointerScroll` only,
+//! Flutter's `pointerScroll`).
+//!
+//! The Flutter reference for the wheel step is
+//! `widgets/scroll_position_with_single_context.dart:210-231`; the flag
+//! stays set until the activity ends.
+//!
+//! Ballistic coasts continuing a user fling keep the flag; purely
+//! programmatic motion (jump/animate, external `ScrollPosition` writes)
+//! never sets it.
+//!
+//! Only user-driven motion updates the scroll direction (Flutter
+//! dispatches `UserScrollNotification` from
+//! `applyUserOffset`/`pointerScroll` only,
 //! `widgets/scroll_position_with_single_context.dart:124-168`).
 
 use super::config::AxisDirection;
@@ -101,9 +113,11 @@ impl ScrollDirection {
 /// All extents are per-axis logical pixels: `pixels` is the current
 /// offset, `min_extent..=max_extent` is the legal offset range
 /// (`minScrollExtent..=maxScrollExtent`), and `viewport` is the visible
-/// viewport extent (`viewportDimension`). Component `i` of the `Vec2`
-/// fields describes axis `i` (x = horizontal, y = vertical), regardless
-/// of which single axis the view scrolls on.
+/// viewport extent (`viewportDimension`).
+///
+/// Component `i` of the `Vec2` fields describes axis `i` (x =
+/// horizontal, y = vertical), regardless of which single axis the view
+/// scrolls on.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ScrollMetricsSnapshot {
     /// Current scroll offset in logical pixels (`ScrollMetrics.pixels`).
@@ -263,8 +277,9 @@ impl ScrollMetricsSnapshot {
 /// Every variant carries the [`ScrollMetricsSnapshot`] taken at emit
 /// time, the `depth` (number of scroll roots enclosing the source view;
 /// `0` for a top-level view), and `user_initiated` (whether a user
-/// gesture drove the current activity — see the module docs). Read them
-/// through the fields or the [`Self::metrics`]/[`Self::depth`]/
+/// gesture drove the current activity — see the module docs).
+///
+/// Read them through the fields or the [`Self::metrics`]/[`Self::depth`]/
 /// [`Self::user_initiated`] accessors.
 #[derive(Message, Debug, Clone, Copy, PartialEq)]
 pub enum ScrollNotification {
@@ -427,9 +442,11 @@ impl ScrollNotification {
 /// Counts the scroll roots enclosing `entity` (its notification `depth`):
 /// walks the `ChildOf` chain and counts ancestors present in `roots`
 /// (the sync pass builds that set from its views query before the
-/// per-view loop, when a notification writer exists). The walk is
-/// bounded by [`MAX_HIERARCHY_DEPTH`](super::constants::MAX_HIERARCHY_DEPTH)
-/// as a malformed-hierarchy guard, like every other ancestor walk in the
+/// per-view loop, when a notification writer exists).
+///
+/// The walk is bounded by
+/// [`MAX_HIERARCHY_DEPTH`](super::constants::MAX_HIERARCHY_DEPTH) as a
+/// malformed-hierarchy guard, like every other ancestor walk in the
 /// scroll tree.
 pub(super) fn scroll_depth_for(
     entity: Entity,
@@ -488,22 +505,28 @@ pub(super) fn scale_factor_for_node(computed: Option<&ComputedNode>) -> f32 {
 /// Emits this frame's [`ScrollNotification`]s for one view (called by the
 /// sync pass after the final offset for the frame is written).
 ///
-/// `activity_active` is the tracker-driven part of "scrolling" the state
-/// cannot see itself (a drag past its slop, a trackpad pan); ballistic
-/// velocity, running animations, and instant offset changes (wheel,
-/// jumps, external `ScrollPosition` writes) count as activity too.
-/// `user_active` marks the same frame as user-driven (the caller passes
+/// `activity_active` is the tracker-driven part of "scrolling" the
+/// state cannot see itself (a drag past its slop, a trackpad pan).
+/// Ballistic velocity, running animations, and instant offset changes
+/// (wheel, jumps, external `ScrollPosition` writes) count as activity
+/// too.
+///
+/// `user_active` marks the same frame as user-driven. The caller passes
 /// the tracker state plus any delta applied through
 /// [`ScrollViewState::apply_user_offset`](super::state::ScrollViewState::apply_user_offset)/
 /// [`ScrollViewState::scroll_by`](super::state::ScrollViewState::scroll_by)
-/// since the last sync pass, which the state also records as a pending
-/// user direction — the two are OR-ed here so neither path can be
-/// missed); it latches into the activity's `user_initiated` flag until
-/// the activity ends. `depth` is the enclosing-scroll-root count from
-/// [`scroll_depth_for`] and `scale_factor` the measured window scale
-/// for the snapshot. Bookkeeping is written through the caller's
-/// `state`, which the sync pass passes via `bypass_change_detection` so
-/// notification bookkeeping never reads as an external write next frame.
+/// since the last sync pass.
+///
+/// The state also records that delta as a pending user direction; the
+/// two are OR-ed here so neither path can be missed. It latches into
+/// the activity's `user_initiated` flag until the activity ends.
+///
+/// `depth` is the enclosing-scroll-root count from [`scroll_depth_for`]
+/// and `scale_factor` the measured window scale for the snapshot.
+///
+/// Bookkeeping is written through the caller's `state`, which the sync
+/// pass passes via `bypass_change_detection` so notification bookkeeping
+/// never reads as an external write next frame.
 #[allow(
     clippy::too_many_arguments,
     reason = "the sync pass's per-view emit inputs (trackers, depth, scale, restoration) are one cohesive call"

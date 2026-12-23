@@ -1,3 +1,9 @@
+//! Cupertino countdown timer picker.
+//!
+//! `CupertinoTimerPickerState` models the selected mode, duration, intervals and
+//! localized unit words, and `CupertinoTimerPicker` spawns the matching hour/minute/
+//! second wheel columns through the shared picker column helper.
+
 use bevy_ui_foundation::Alignment;
 
 use super::{
@@ -386,17 +392,16 @@ impl CupertinoTimerPickerState {
         }
     }
 
-    /// Measured content width (logical pixels, before the per-column
-    /// `2 × 4` dp padding) of `column` (CUP-03).
+    /// Measured content width of `column` in logical pixels, before the per-column
+    /// `2 × 4` dp padding (CUP-03).
     ///
-    /// Mirrors Flutter's timer measurement (`date_picker.dart:
-    /// 2400-2460`): the widest number at the magnified picker style
-    /// size (`picker_font_size_dp`, already multiplied by
-    /// [`super::TIMER_PICKER_FONT_MAGNIFICATION`] at spawn), plus
-    /// the 6 dp label pad, plus the widest localized unit word at
-    /// the fixed 17 pt label size (the hour column considers both
-    /// its singular and plural words). An invalid font size falls
-    /// back to [`TIMER_COLUMN_WIDTH_DP`] minus its padding.
+    /// Mirrors Flutter's timer measurement (`date_picker.dart:2400-2460`): the widest number at
+    /// the magnified picker style size (`picker_font_size_dp`, already multiplied by
+    /// [`super::TIMER_PICKER_FONT_MAGNIFICATION`] at spawn), plus the 6 dp label pad.
+    ///
+    /// The widest localized unit word is measured at the fixed 17 pt label size; the hour
+    /// column considers both its singular and plural words. An invalid font size falls back to
+    /// [`TIMER_COLUMN_WIDTH_DP`] minus its padding.
     #[must_use]
     pub fn measured_column_content_width(
         &self,
@@ -563,13 +568,13 @@ impl CupertinoTimerPicker {
         self
     }
 
-    /// Sizes the picker content to its parent (`100%` width and
-    /// height) instead of the intrinsic timer box. Retained for
-    /// source compatibility: CUP-03 gave the timer picker
-    /// Flutter's `Align` root (`date_picker.dart:2948`), which
-    /// always fills the parent — this flag now only decides
-    /// whether the aligned content box fills too or keeps its
-    /// intrinsic (but parent-capped) size.
+    /// Sizes the picker content to its parent (`100%` width and height) instead of the intrinsic
+    /// timer box.
+    ///
+    /// Retained for source compatibility: CUP-03 gave the timer picker Flutter's `Align` root
+    /// (`date_picker.dart:2948`), which always fills the parent. This flag now only decides
+    /// whether the aligned content box fills too or keeps its intrinsic (but parent-capped)
+    /// size.
     #[must_use]
     pub const fn fill_parent(mut self, fill_parent: bool) -> Self {
         self.fill_parent = fill_parent;

@@ -13,6 +13,7 @@ use super::common::{
     status_pill, update_status,
 };
 
+/// Selects which time fields a readout line shows for a timer value.
 #[derive(Clone, Copy)]
 enum TimerDisplay {
     Hms,
@@ -20,6 +21,7 @@ enum TimerDisplay {
     Ms,
 }
 
+/// Links a timer picker to the readout and status texts updated on each change.
 #[derive(Component)]
 struct TimerReadout {
     display: TimerDisplay,
@@ -27,6 +29,7 @@ struct TimerReadout {
     status: Entity,
 }
 
+/// Formats a duration in seconds as a readout line for the chosen display kind.
 fn format_duration(display: TimerDisplay, total_secs: u32) -> String {
     let hours = total_secs / 3_600;
     let minutes = (total_secs / 60) % 60;
@@ -38,6 +41,7 @@ fn format_duration(display: TimerDisplay, total_secs: u32) -> String {
     }
 }
 
+/// Updates the readout and status texts when a timer picker reports a new duration.
 fn on_timer_changed(
     changed: On<CupertinoTimerChanged>,
     infos: Query<&TimerReadout>,
@@ -62,6 +66,7 @@ fn on_timer_changed(
     );
 }
 
+/// Builds the sample page with hours-minutes-seconds and two-column timer variants.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,

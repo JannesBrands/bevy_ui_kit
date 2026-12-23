@@ -11,22 +11,27 @@
 //! (`ComputedNode` rect); `Node::margin` is layout space *outside* that
 //! rect, so reserving the shortfall as margin (the old action-node trick)
 //! leaves the 4 dp strips around a 40 dp surface as dead click area.
+//!
 //! An outer node floored at the footprint is inside its own border box,
 //! so the outer node is the hit rect: the painted surface becomes its
 //! centred, non-pickable child and the whole footprint answers pointer
-//! input. Centring (not a padding inset baked from the painted
-//! *minimum*) mirrors `_RenderInputPadding` exactly: its size is
+//! input.
+//!
+//! Centring (not a padding inset baked from the painted *minimum*)
+//! mirrors `_RenderInputPadding` exactly: its size is
 //! `max(childSize, minSize)` with the child offset by
 //! `Alignment.center.alongOffset(size - childSize)`
-//! (`button_style_button.dart:695-725`), so when the painted content
-//! grows past its minimum — an explicit small `minimum_width_dp`, a
-//! long label, a larger text scale — the footprint grows around the
-//! actual painted surface instead of inflating by a stale inset
-//! derived from the minimum (re-audit B01). This is the same
-//! outer-`Button`/inner-surface composition the Md3 segmented buttons and
-//! chips already used; these helpers lift it into the design-system
-//! agnostic foundation so Cupertino can compose the identical structure
-//! without depending on `bevy_ui_material`.
+//! (`button_style_button.dart:695-725`).
+//!
+//! So when the painted content grows past its minimum — an explicit
+//! small `minimum_width_dp`, a long label, a larger text scale — the
+//! footprint grows around the actual painted surface instead of
+//! inflating by a stale inset derived from the minimum (re-audit B01).
+//!
+//! This is the same outer-`Button`/inner-surface composition the Md3
+//! segmented buttons and chips already used; these helpers lift it into
+//! the design-system agnostic foundation so Cupertino can compose the
+//! identical structure without depending on `bevy_ui_material`.
 
 use crate::numeric::positive_or;
 use bevy::ui::{AlignItems, FlexDirection, JustifyContent, Node, UiRect, Val};

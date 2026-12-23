@@ -1,3 +1,9 @@
+//! Implicit `AnimatedContainer`-style animation for [`AnimatedBox`].
+//!
+//! [`AnimatedBoxState`] keeps one spring or timed curve per animatable property
+//! (size, corner radius, background colour, padding, margin) and is advanced by
+//! the chained step systems, mirroring Flutter's implicit animation widgets.
+
 use super::curve::EasingCurve;
 use super::driver::{MotionDriver, SpringDescription};
 use super::helpers::animated_driver_builder;
@@ -22,9 +28,10 @@ use bevy::ui::{UiRect, Val};
 /// The one spring exception is a controller spring run (a `fling` or an
 /// `animate_with` spring simulation), whose settle edge the controller
 /// step system reports with this event on the controller entity
-/// (WP-2, ANIM-07). This is the `onEnd`
-/// equivalent of Flutter's `AnimatedContainer(onEnd: ...)` and
-/// `AnimatedOpacity(onEnd: ...)`.
+/// (WP-2, ANIM-07).
+///
+/// This is the `onEnd` equivalent of Flutter's
+/// `AnimatedContainer(onEnd: ...)` and `AnimatedOpacity(onEnd: ...)`.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AnimatedPrimitiveCompleted {
     /// The entity whose timed transition finished.
@@ -46,11 +53,13 @@ pub struct AnimatedPrimitiveCompleted {
 /// A timed curve takes precedence while it exists; the spring setters clear the
 /// corresponding timed curve so the latest call always wins.
 ///
-/// [`AnimatedBoxState`] and [`crate::motion::AnimatedOpacityState`] may live on the same entity
-/// (`AnimatedContainer` + `AnimatedOpacity` composition): they drive disjoint
-/// components (`Node` vs [`crate::display::UiOpacity`]) and are advanced by the chained step systems. Only
-/// [`crate::motion::AnimatedVisibilityState`] is exclusive with the box state, because both write
-/// `Node`.
+/// [`AnimatedBoxState`] and [`crate::motion::AnimatedOpacityState`] may live on the same
+/// entity (`AnimatedContainer` + `AnimatedOpacity` composition): they drive disjoint
+/// components (`Node` vs [`crate::display::UiOpacity`]) and are advanced by the chained
+/// step systems.
+///
+/// Only [`crate::motion::AnimatedVisibilityState`] is exclusive with the box state,
+/// because both write `Node`.
 #[derive(Component, Debug, Clone)]
 // The `bg_*` fields describe one parallel colour group on purpose.
 #[allow(
@@ -183,8 +192,10 @@ impl AnimatedBoxState {
     /// curve currently overrides (background channels included) to its
     /// rendered timed value and clears the timed curves, so the next
     /// spring retarget starts from the rendered pose instead of snapping
-    /// back to the stale spring value seeded at spawn. Springs without a
-    /// timed curve keep their value, target, and velocity untouched.
+    /// back to the stale spring value seeded at spawn.
+    ///
+    /// Springs without a timed curve keep their value, target, and
+    /// velocity untouched.
     pub fn set_driver(&mut self, driver: MotionDriver) {
         self.driver = driver;
         if driver.is_spring() {
@@ -205,6 +216,7 @@ impl AnimatedBoxState {
     /// one keep their trajectory); otherwise every existing spring is
     /// pinned to its rendered value.
     fn pin_springs_to_rendered_values(&mut self, only_timed_channels: bool) {
+        /// Puts the spring at rest on `value`, if there is one.
         const fn pin(spring: &mut Option<SpringScalar>, value: f32) {
             if let Some(spring) = spring.as_mut() {
                 spring.value = value;
@@ -373,21 +385,24 @@ impl AnimatedBoxState {
         set_spring_target(&mut self.bg_a, srgba.alpha.clamp(0.0, 1.0), self.driver);
     }
 
-    /// Re-seeds every **existing** timed slot (size, radius, background
-    /// colour, padding, margin) from its rendered value towards its own
-    /// target at the full duration.
+    /// Re-seeds every **existing** timed slot at the full duration.
+    ///
+    /// The slots are size, radius, background colour, padding and margin. Each
+    /// is re-based from its rendered value towards its own target.
     ///
     /// WP-23-2/ANIM-01: Flutter's implicit widgets share one controller
-    /// (`implicit_animations.dart:365-410`): when **any** property changes
+    /// (`implicit_animations.dart:365-410`). When **any** property changes
     /// target, every tween re-bases on the current evaluation and the
-    /// controller restarts from `0.0`, so the whole group stays
-    /// synchronised on one clock and `onEnd` fires once at the group
-    /// settle. Setters call this first (addressed slots are then
-    /// re-seeded towards their new targets; re-seeding an addressed slot
-    /// twice in a row is value-idempotent because no time passes between
-    /// the calls) — but only after verifying that at least one addressed
-    /// target actually changed, so an all-unchanged retarget remains a
-    /// no-op exactly as in Flutter.
+    /// controller restarts from `0.0`, so the whole group stays synchronised
+    /// on one clock and `onEnd` fires once at the group settle.
+    ///
+    /// Setters call this first, then re-seed the addressed slots towards their
+    /// new targets. Re-seeding an addressed slot twice in a row is
+    /// value-idempotent because no time passes between the calls.
+    ///
+    /// They only call it after verifying that at least one addressed target
+    /// actually changed, so an all-unchanged retarget remains a no-op exactly
+    /// as in Flutter.
     fn reseed_all_existing_timed(&mut self, duration_secs: f32, curve: EasingCurve) {
         reseed_existing_timed_curve(
             &mut self.width_timed,
@@ -696,12 +711,6 @@ impl AnimatedBoxState {
         ))
     }
 
-    /// Advances every configured spring and timed curve.
-    ///
-    /// Returns `true` exactly once per timed group: when the group was
-    /// pending and every timed property present has completed (the
-    /// transitioning→settled edge), so size+colour transitions seeded
-    /// together emit one completion even if their durations differ.
     /// The one slot list over all fifteen scalar/box properties.
     ///
     /// Built by exhaustively destructuring the state (no `..`), so a new
@@ -793,6 +802,12 @@ impl AnimatedBoxState {
         ]
     }
 
+    /// Advances every configured spring and timed curve.
+    ///
+    /// Returns `true` exactly once per timed group: when the group was
+    /// pending and every timed property present has completed (the
+    /// transitioning→settled edge), so size+colour transitions seeded
+    /// together emit one completion even if their durations differ.
     pub(super) fn step(
         &mut self,
         dt_secs: f32,
@@ -942,7 +957,7 @@ impl AnimatedBoxState {
 /// * `clipBehavior` — Flutter itself applies clip changes immediately rather
 ///   than animating them; set it through `Styled` at spawn instead.
 pub struct AnimatedBox {
-    /// Layout and visual style applied to the underlying [`Node`].
+    /// Layout and visual style applied to the underlying `Node`.
     style: UiStyle,
     /// Queued children rendered under this node.
     children: Vec<AnyUiElement>,

@@ -2,36 +2,44 @@
 //! Cupertino text fields (WP-5, C04/C05/C54 `scroll_padding` wiring).
 //!
 //! The caret is an absolute node inside the field's stack
-//! (`super::text_field_stack`), so its position is fully derived
-//! here from the value text's `TextLayoutInfo` glyphs: the caret's
-//! glyph boundary (logical px within the text layout) plus the
-//! value's start inset, minus the horizontal scroll offset on
-//! single-line fields. An empty field therefore parks the caret at
-//! the text start (offset `0`) instead of behind the placeholder —
-//! Flutter stacks the placeholder under the editable text and paints
-//! the caret into the (empty) text (`cupertino/text_field.dart:1398-1411,1563-1568`).
+//! (`super::text_field_stack`), so its position is fully derived here from
+//! the value text's `TextLayoutInfo` glyphs.
+//!
+//! That is the caret's glyph boundary (logical px within the text layout)
+//! plus the value's start inset, minus the horizontal scroll offset on
+//! single-line fields.
+//!
+//! An empty field therefore parks the caret at the text start (offset `0`)
+//! instead of behind the placeholder. Flutter stacks the placeholder under
+//! the editable text and paints the caret into the (empty) text
+//! (`cupertino/text_field.dart:1398-1411,1563-1568`).
 //!
 //! On single-line fields the value lives in a horizontal foundation
-//! `ScrollView`; while the field is focused this system keeps the
-//! caret rect — inflated on both sides by the state's
+//! `ScrollView`. While the field is focused this system keeps the caret
+//! rect inside the viewport with a minimal-scroll adjustment.
+//!
+//! The caret rect is inflated on both sides by the state's
 //! `scroll_padding_dp` (Flutter `scrollPadding`, default
-//! `EdgeInsets.all(20.0)`, `cupertino/text_field.dart:290`) — inside
-//! the viewport with a minimal-scroll adjustment, the same
-//! reveal-rect rule Flutter's `EditableText.showCaretOnScreen`
-//! applies (`widgets/editable_text.dart:4644-4660`: "Enlarge the
-//! target rect by scrollPadding to ensure that caret is not
-//! positioned directly at the edge after scrolling"). The offset is
-//! written to both `ScrollViewState` and `ScrollPosition` (the
-//! foundation scroll sync adopts the state write when the foundation
-//! plugin is present; headless hosts without it still get the
-//! `ScrollPosition` Bevy layout reads). Manual host scrolling of a
-//! focused field is overridden by the next reveal pass — the caret
-//! must stay visible while editing, as in Flutter.
+//! `EdgeInsets.all(20.0)`, `cupertino/text_field.dart:290`).
+//!
+//! This is the same reveal-rect rule Flutter's
+//! `EditableText.showCaretOnScreen` applies
+//! (`widgets/editable_text.dart:4644-4660`: "Enlarge the target rect by
+//! scrollPadding to ensure that caret is not positioned directly at the
+//! edge after scrolling").
+//!
+//! The offset is written to both `ScrollViewState` and `ScrollPosition`:
+//! the foundation scroll sync adopts the state write when the foundation
+//! plugin is present, and headless hosts without it still get the
+//! `ScrollPosition` Bevy layout reads.
+//!
+//! Manual host scrolling of a focused field is overridden by the next
+//! reveal pass: the caret must stay visible while editing, as in Flutter.
 //!
 //! The system also maintains the stack's reserved one-line height
-//! (`min_height` from the value insets plus the laid-out line
-//! height), which replaces the height the in-flow placeholder used
-//! to give an empty field before the stacking change (C04).
+//! (`min_height` from the value insets plus the laid-out line height),
+//! which replaces the height the in-flow placeholder used to give an
+//! empty field before the stacking change (C04).
 
 use super::text_field::text_justify;
 use super::text_field_handles::{
@@ -131,6 +139,9 @@ pub(super) fn minimal_scroll_offset_y(
     )
 }
 
+/// Shared logic behind [`minimal_scroll_offset_x`] and
+/// [`minimal_scroll_offset_y`]: sanitizes the inputs, then minimally
+/// scrolls to reveal the caret extent inflated by `padding`.
 fn minimal_scroll_offset(
     current: f32,
     caret_start: f32,
@@ -506,18 +517,24 @@ fn build_snapshot(
     }
 }
 
-/// Positions carets absolutely in their stacks and keeps the caret
-/// visible in single-line fields' horizontal scroll views (see the
-/// module docs). Runs after
-/// [`super::text_field_sync::sync_text_field_visuals_system`] and the
-/// caret-blink pass in the plugin chain, so focus flags and caret
-/// geometry are already settled; this pass owns only the caret
-/// node's `left`/`right`/`top` insets, the stack's reserved
-/// `min_height`, the value scroll view's offset/extents, and the
-/// selection handles' position/display/colour (WP-19-1/CUP-18,
-/// `super::text_field_handles`), plus the magnifier loupe's
-/// position/display/opacity and its cloned content offset
-/// (WP-21-3/CUP-17, `super::text_field_magnifier`).
+/// Positions carets absolutely in their stacks and keeps them visible.
+///
+/// For single-line fields this also keeps the caret inside the horizontal
+/// scroll view (see the module docs).
+///
+/// It runs after [`super::text_field_sync::sync_text_field_visuals_system`]
+/// and the caret-blink pass in the plugin chain, so focus flags and caret
+/// geometry are already settled.
+///
+/// The pass owns only:
+///
+/// * the caret node's `left`/`right`/`top` insets,
+/// * the stack's reserved `min_height`,
+/// * the value scroll view's offset/extents,
+/// * the selection handles' position/display/colour (WP-19-1/CUP-18,
+///   `super::text_field_handles`),
+/// * the magnifier loupe's position/display/opacity and its cloned content
+///   offset (WP-21-3/CUP-17, `super::text_field_magnifier`).
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive caret/scroll/handle/magnifier paint pass (WP-27-1 hold check added in phase 3)"

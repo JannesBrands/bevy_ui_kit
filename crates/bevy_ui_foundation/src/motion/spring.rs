@@ -1,3 +1,7 @@
+//! Spring primitives shared by the motion layer: the retargetable
+//! [`SpringScalar`], the analytic [`SpringSimulation`], and the
+//! reduced-motion configuration ([`ReducedMotionStyle`], [`UiMotionConfig`]).
+
 use super::driver::{Simulation, SpringDescription, SpringType, Tolerance};
 use crate::numeric::{finite_or, spring_solution};
 use bevy::ecs::resource::Resource;
@@ -37,9 +41,12 @@ pub const REDUCED_MOTION_FLING_VELOCITY_SCALE: f32 = 200.0;
 /// transition runs at [`REDUCED_MOTION_DT_SCALE`]× speed (duration
 /// `×0.05`) and controller flings multiply their velocity by
 /// [`REDUCED_MOTION_FLING_VELOCITY_SCALE`] instead (see
-/// `AnimationControllerState::fling`'s step-time boost). `Snap` is the explicit
-/// opt-in: a reduced-motion timed transition jumps straight to its
-/// target. The scale applies to
+/// `AnimationControllerState::fling`'s step-time boost).
+///
+/// `Snap` is the explicit opt-in: a reduced-motion timed transition jumps
+/// straight to its target.
+///
+/// The scale applies to
 /// [`crate::motion::TimedCurve`]/[`crate::motion::TimedColor`] transitions
 /// and controller runs; spring primitives keep their snap in both modes
 /// (they have no Flutter duration to scale). Animations configured with
@@ -91,16 +98,19 @@ impl ReducedMotionStyle {
 /// Sealed with `#[non_exhaustive]`: downstream code constructs it via
 /// [`UiMotionConfig::new`] or [`UiMotionConfig::default`] instead of a
 /// struct literal, so future fields can be added without breaking
-/// downstream construction. The `reduced_motion` field itself stays
-/// public: hosts (and the theme sync systems) read and write it directly
-/// from either side, as documented on [`sync_reduced_motion`].
+/// downstream construction.
+///
+/// The `reduced_motion` field itself stays public: hosts (and the theme sync
+/// systems) read and write it directly from either side, as documented on
+/// [`sync_reduced_motion`].
 ///
 /// Reduced-motion *detection* is a host duty: Bevy 0.20 exposes no
 /// reliable OS `prefers-reduced-motion` source, so the host populates
 /// [`Self::reduced_motion`] from its platform/theme settings (directly,
 /// or through [`sync_reduced_motion`], which stays the theme↔config
-/// bridge) and picks the [`ReducedMotionStyle`] it wants applied. The
-/// foundation never reads OS settings itself.
+/// bridge) and picks the [`ReducedMotionStyle`] it wants applied.
+///
+/// The foundation never reads OS settings itself.
 #[non_exhaustive]
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct UiMotionConfig {
@@ -167,13 +177,17 @@ pub const fn sync_reduced_motion(theme: bool, motion: bool, previous: &mut (bool
 ///
 /// The spring is retargetable mid-flight: [`Self::set_target`] only changes the
 /// target, leaving `value` and `velocity` untouched, so a new target never
-/// produces a visible jump. Stepping evaluates the exact analytic solution
-/// of `mass * x'' = -stiffness * (x - target) - damping * x'` from the
+/// produces a visible jump.
+///
+/// Stepping evaluates the exact analytic solution of
+/// `mass * x'' = -stiffness * (x - target) - damping * x'` from the
 /// current `(value, velocity)` pair (Flutter's `_SpringSolution`,
 /// `physics/spring_simulation.dart:284-396`, via
-/// [`crate::numeric::spring_solution`]), so any `dt` — including a stalled
-/// frame or a headless test jump — advances the true trajectory instead of
-/// discarding wall-clock time or depending on the frame rate.
+/// [`crate::numeric::spring_solution`]).
+///
+/// So any `dt` — including a stalled frame or a headless test jump — advances
+/// the true trajectory instead of discarding wall-clock time or depending on
+/// the frame rate.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SpringScalar {
     /// Current animated value in the spring's own units.
@@ -234,9 +248,10 @@ impl SpringScalar {
     /// Overrides the mass, ignoring non-finite or non-positive values.
     ///
     /// Flutter springs carry an explicit mass (`SpringDescription.mass`,
-    /// `physics/spring_simulation.dart:84-91`); the default is `1.0`. A
-    /// spring built with Flutter's scroll constants should use it
-    /// directly — `SpringScalar::new(x).with_mass(0.5).with_params(100.0,
+    /// `physics/spring_simulation.dart:84-91`); the default is `1.0`.
+    ///
+    /// A spring built with Flutter's scroll constants should use it directly
+    /// — `SpringScalar::new(x).with_mass(0.5).with_params(100.0,
     /// 15.556_349)` reproduces `ScrollSpringDescription::DEFAULT` exactly,
     /// where the unit-mass form needs the scaled effective constants
     /// `k / m` and `c / m`.
@@ -279,8 +294,9 @@ impl SpringScalar {
     /// spring simulation from rest (`_kThumbSpringAnimationSimulation`
     /// comment: "Every time a new spring animation starts the previous
     /// animation stops", `sliding_segmented_control.dart:90-94`: a fresh
-    /// `Simulation` is driven with initial velocity `0`). The current
-    /// `value` and `target` are left untouched.
+    /// `Simulation` is driven with initial velocity `0`).
+    ///
+    /// The current `value` and `target` are left untouched.
     pub const fn reset_velocity(&mut self) {
         self.velocity = 0.0;
     }
@@ -321,6 +337,7 @@ impl SpringScalar {
     /// Advances the spring by `dt_secs` and reports whether `value` changed.
     ///
     /// With `reduced_motion` the spring snaps to its target immediately.
+    ///
     /// Otherwise the step evaluates the exact analytic solution from the
     /// current `(value, velocity)` initial conditions via
     /// [`crate::numeric::spring_solution`] (Flutter's `_SpringSolution`,
@@ -386,11 +403,12 @@ impl SpringScalar {
     /// Retained for callers that tuned a per-spring `max_step` for the
     /// former semi-implicit Euler integrator (the Cupertino dialog, wheel,
     /// menu, and sliding-thumb sites, at `≤5 ms` for stiff springs and
-    /// `≤10 ms` for softer ones). The analytic step is exact for any
-    /// `dt`, so subdividing no longer changes the trajectory and
-    /// `max_step` is accepted for API compatibility but otherwise
-    /// ignored — including non-positive or non-finite values, which
-    /// previously fell back to a single clamped step and now simply take
+    /// `≤10 ms` for softer ones).
+    ///
+    /// The analytic step is exact for any `dt`, so subdividing no longer
+    /// changes the trajectory and `max_step` is accepted for API compatibility
+    /// but otherwise ignored — including non-positive or non-finite values,
+    /// which previously fell back to a single clamped step and now simply take
     /// the same single analytic step. Results match one
     /// [`SpringScalar::step`] call, including settle pinning.
     ///

@@ -221,10 +221,12 @@ pub enum AnchorAlign {
 ///
 /// When the portal root is a child of its anchor and the placement is
 /// expressible in Bevy's `PopoverPlacement` terms (see the
-/// `main_axis_gap` / `cross_axis_offset` helpers), the foundation
-/// delegates positioning to Bevy's popover placement system instead; the pure
-/// [`anchored_position`] / [`anchored_position_in_viewport`] math below then
-/// serves as the overflow oracle and the fallback for every other shape.
+/// `main_axis_gap` / `cross_axis_offset` helpers), the foundation delegates
+/// positioning to Bevy's popover placement system instead.
+///
+/// The pure [`anchored_position`] / [`anchored_position_in_viewport`] math
+/// below then serves as the overflow oracle and the fallback for every other
+/// shape.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct OverlayAnchorPlacement {
     /// Which side of the anchor the portal is placed on.
@@ -370,19 +372,23 @@ pub fn anchored_position_in_viewport(
 /// flipping sides when the requested side does not fit the viewport.
 ///
 /// Mirrors Flutter's `positionDependentBox`
-/// (`painting/geometry.dart:42-72`, used by `Tooltip`): the child is placed
+/// (`painting/geometry.dart:42-72`, used by `Tooltip`). The child is placed
 /// below the target when `preferBelow` and it fits below, above when it does
 /// not fit below but fits above (and symmetrically for a `preferAbove`
-/// placement), horizontally centred on the target and kept at least
-/// `margin` from the container edges. Flutter's default margin there is
-/// `10.0` ([`DEFAULT_OVERLAY_FLIP_MARGIN`]); callers opt into flipping by
-/// passing the margin they want, so [`anchored_position_in_viewport`] keeps
-/// its margin-free clamp for every existing placement. The flipped placement
-/// mirrors the main-axis offset (a `+offset` gap below the anchor becomes a
-/// `-offset` gap above it) and, on the cross axis, mirrors the alignment
-/// (`Start` <-> `End`) when the chosen placement would overhang — both axes
-/// can flip. When neither side fits the requested side wins and the
-/// [`anchored_position_in_viewport`] shift clamps the child inside.
+/// placement), horizontally centred on the target and kept at least `margin`
+/// from the container edges.
+///
+/// Flutter's default margin there is `10.0`
+/// ([`DEFAULT_OVERLAY_FLIP_MARGIN`]); callers opt into flipping by passing
+/// the margin they want, so [`anchored_position_in_viewport`] keeps its
+/// margin-free clamp for every existing placement.
+///
+/// The flipped placement mirrors the main-axis offset (a `+offset` gap below
+/// the anchor becomes a `-offset` gap above it) and, on the cross axis,
+/// mirrors the alignment (`Start` <-> `End`) when the chosen placement would
+/// overhang — both axes can flip. When neither side fits, the requested side
+/// wins and the [`anchored_position_in_viewport`] shift clamps the child
+/// inside.
 #[must_use]
 pub fn anchored_position_flipped(
     anchor: Rect,
@@ -463,24 +469,29 @@ pub fn anchored_position_flipped(
 /// `_MenuOverlayState._resolvePosition`, `:940-976`).
 ///
 /// The preferred side comes from the anchor's midpoint ratios inside the
-/// viewport: below when the midpoint sits in the upper 55 % of the
-/// viewport height (the menu slightly favours below near the vertical
-/// centre), above otherwise; horizontally the panel aligns to the
-/// anchor's start edge in the left 40 %, its end edge in the right 40 %,
-/// and centred between. The attachment point is the anchor point named by
-/// that alignment pushed `attachment_offset` away from the anchor along
-/// the vertical direction (applied by the caller, [`DEFAULT_MENU_ATTACHMENT_OFFSET_DP`]
-/// by default), and the panel hangs from it on the opposite alignment.
+/// viewport: below when the midpoint sits in the upper 55 % of the viewport
+/// height (the menu slightly favours below near the vertical centre), above
+/// otherwise.
+///
+/// Horizontally the panel aligns to the anchor's start edge in the left
+/// 40 %, its end edge in the right 40 %, and centred between.
+///
+/// The attachment point is the anchor point named by that alignment pushed
+/// `attachment_offset` away from the anchor along the vertical direction
+/// (applied by the caller, [`DEFAULT_MENU_ATTACHMENT_OFFSET_DP`] by
+/// default), and the panel hangs from it on the opposite alignment.
+///
 /// When the desired position overhangs the viewport shrunk by
 /// `overlay_padding` on the main axis, the position flips across the
 /// anchor's midpoint (`flip = 2 * center - desired - size`); when the
 /// flipped position overhangs too, the panel clamps to the corresponding
-/// viewport edge instead. A panel at least as wide as the viewport pins
-/// to the padded start edge (and shifts vertically on the axis of least
-/// anchor overlap), and a panel at least as tall as the viewport pins to
-/// the padded top edge. Non-finite or negative padding/offset inputs
-/// sanitise to `0.0`; a degenerate viewport keeps the unclamped desired
-/// position.
+/// viewport edge instead.
+///
+/// A panel at least as wide as the viewport pins to the padded start edge
+/// (and shifts vertically on the axis of least anchor overlap), and a panel
+/// at least as tall as the viewport pins to the padded top edge. Non-finite
+/// or negative padding/offset inputs sanitise to `0.0`; a degenerate
+/// viewport keeps the unclamped desired position.
 #[must_use]
 pub fn anchored_menu_position(
     anchor: Rect,

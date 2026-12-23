@@ -72,12 +72,13 @@ impl Md3CardVariant {
 
     /// Background role used by this variant.
     ///
-    /// These are Flutter's exact M3 component defaults
-    /// (`card.dart:304-383`): elevated `surfaceContainerLow`, filled
-    /// `surfaceContainerHighest`, outlined `surface`. The spawn binds the
-    /// role through the exact (non-escalating) token path (WP-21-1/D1), so
-    /// the outlined card's `surface` is never raised to a container tier by
-    /// the card's own [`ThemeContext::Card`].
+    /// These are Flutter's exact M3 component defaults (`card.dart:304-383`):
+    /// elevated `surfaceContainerLow`, filled `surfaceContainerHighest`,
+    /// outlined `surface`.
+    ///
+    /// The spawn binds the role through the exact (non-escalating) token path
+    /// (WP-21-1/D1), so the outlined card's `surface` is never raised to a
+    /// container tier by the card's own [`ThemeContext::Card`].
     #[must_use]
     pub const fn background_token(self) -> SemanticToken {
         match self {
@@ -116,15 +117,18 @@ impl Md3CardVariant {
 ///
 /// Mirrors Flutter's `Card.clipBehavior` (`card.dart:206-208`): every M3
 /// variant defaults to `Clip.none` there (`_CardDefaultsM3.clipBehavior`,
-/// `card.dart:304,339,374`), so [`Self::Visible`] is the default here too
-/// and overflowing content paints outside the card bounds. The clipping
-/// variants are explicit opt-ins: the node keeps `bevy_ui`'s rectangular
-/// `Overflow::clip()` bound and additionally paints foundation
+/// `card.dart:304,339,374`), so [`Self::Visible`] is the default here too and
+/// overflowing content paints outside the card bounds.
+///
+/// The clipping variants are explicit opt-ins: the node keeps `bevy_ui`'s
+/// rectangular `Overflow::clip()` bound and additionally paints foundation
 /// corner-cutout occluders along the shape's rounded corners
 /// ([`spawn_shape_clip_occluders`](bevy_ui_foundation::spawn_shape_clip_occluders)),
-/// so content bleeding into the corners is cut along the arc rather than
-/// at the rectangle ([`Self::Clip`] is the historical name of the
-/// hard-edge shape clip and behaves exactly like [`Self::HardEdge`]).
+/// so content bleeding into the corners is cut along the arc rather than at
+/// the rectangle.
+///
+/// [`Self::Clip`] is the historical name of the hard-edge shape clip and
+/// behaves exactly like [`Self::HardEdge`].
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Md3CardClipBehavior {
@@ -227,19 +231,21 @@ impl<A: Bundle<Effect: NoBundleEffect>> Md3Card<A> {
     /// corner radius.
     ///
     /// Inner padding/gap resolve per spawn path (see the field docs):
-    /// the string-convenience [`Self::spawn`] defaults to 16 dp padding
-    /// and a 12 dp gap (the crate's historical title/supporting layout),
-    /// while the generic-child [`Self::spawn_with_content`] defaults to
-    /// zero padding and zero gap, exactly like Flutter's
-    /// `Card(child:)` whose `Material` surface carries no inner padding
-    /// (`card.dart:90,253-267`). An explicit [`Self::padding`] /
-    /// [`Self::gap`] call wins on both paths.
+    ///
+    /// - [`Self::spawn`] (string convenience) defaults to 16 dp padding and a
+    ///   12 dp gap, the crate's historical title/supporting layout.
+    /// - [`Self::spawn_with_content`] (generic child) defaults to zero padding
+    ///   and zero gap, exactly like Flutter's `Card(child:)`, whose `Material`
+    ///   surface carries no inner padding (`card.dart:90,253-267`).
+    ///
+    /// An explicit [`Self::padding`] / [`Self::gap`] call wins on both paths.
     ///
     /// The width is content-sized ([`Md3SizeMode::Fit`]) and content paints
     /// outside the card bounds ([`Md3CardClipBehavior::Visible`]), matching
     /// Flutter's `Card` (`card.dart:253-270` sizes to its child; the M3
-    /// `clipBehavior` defaults to `Clip.none`, `card.dart:304`). A card that
-    /// should span its parent opts in with
+    /// `clipBehavior` defaults to `Clip.none`, `card.dart:304`).
+    ///
+    /// A card that should span its parent opts in with
     /// `.width(Md3SizeMode::Percent(100.0))`; hosts that relied on the
     /// historical clipped default opt in with
     /// `.clip_behavior(Md3CardClipBehavior::Clip)`.
@@ -363,7 +369,9 @@ impl<A: Bundle<Effect: NoBundleEffect>> Md3Card<A> {
     /// Overrides the surface tint colour composited over the card fill
     /// at the elevation-derived opacity (Flutter `surfaceTintColor`,
     /// `card.dart:176,261-262`; M3 defaults to transparent, i.e. no
-    /// tint). Resolution is widget > `theme_data` >
+    /// tint).
+    ///
+    /// Resolution is widget > `theme_data` >
     /// `Md3Theme.card_theme.surfaceTintColor` > none, and the tint is
     /// applied through [`apply_surface_tint`] at the card's resolved
     /// elevation, exactly like Flutter's `ElevationOverlay`.
@@ -450,9 +458,10 @@ impl<A: Bundle<Effect: NoBundleEffect>> Md3Card<A> {
     /// The horizontal fields are reading-direction edges: `left` is the
     /// start inset and `right` the end inset, so an RTL theme swaps them
     /// onto the physical right/left margins (the `directional_padding`
-    /// pattern the divider uses). Negative or non-finite edges collapse
-    /// to `0.0`. Takes precedence over [`Self::margin_dp`] when called
-    /// last.
+    /// pattern the divider uses).
+    ///
+    /// Negative or non-finite edges collapse to `0.0`. Takes precedence
+    /// over [`Self::margin_dp`] when called last.
     #[must_use]
     pub const fn margin(mut self, margin: Md3EdgeInsets) -> Self {
         self.margin = Some(sanitized_margin(margin));
@@ -519,10 +528,12 @@ impl<A: Bundle<Effect: NoBundleEffect>> Md3Card<A> {
 
     /// Spawns the card under `parent`, resolving the theme from the
     /// nearest [`ThemeScope`](crate::foundations::theme_scope::ThemeScope)
-    /// at or above `parent` (WP-26-11/MAT-02 spawn obligation: the
-    /// `ChildSpawnerCommands` path cannot read the ancestor scope, so
-    /// hosts with `World` access resolve it here; `fallback` is the
-    /// global theme used outside every scope).
+    /// at or above `parent`.
+    ///
+    /// This is the WP-26-11/MAT-02 spawn obligation: the
+    /// `ChildSpawnerCommands` path cannot read the ancestor scope, so hosts
+    /// with `World` access resolve it here. `fallback` is the global theme
+    /// used outside every scope.
     #[must_use]
     pub fn spawn_scoped(
         self,
@@ -548,14 +559,15 @@ impl<A: Bundle<Effect: NoBundleEffect>> Md3Card<A> {
     /// sections.
     ///
     /// This is the generic-child path behind Flutter's `Card(child:)`
-    /// (`card.dart:90`): the closure receives the surface's child
-    /// spawner plus the card entity itself, mirroring
+    /// (`card.dart:90`): the closure receives the surface's child spawner
+    /// plus the card entity itself, mirroring
     /// [`Md3Dialog::spawn_with_content`](super::Md3Dialog::spawn_with_content).
-    /// Like a Flutter `Card` child it receives **no inner padding and
-    /// no gap by default** — the `Material` surface in `card.dart`
-    /// builds its child bare — so hosts pad their subtree themselves;
-    /// an explicit [`Self::padding`]/[`Self::gap`] call applies to the
-    /// whole surface on this path too.
+    ///
+    /// Like a Flutter `Card` child it receives **no inner padding and no gap
+    /// by default** — the `Material` surface in `card.dart` builds its child
+    /// bare — so hosts pad their subtree themselves. An explicit
+    /// [`Self::padding`]/[`Self::gap`] call applies to the whole surface on
+    /// this path too.
     #[must_use]
     pub fn spawn_with_content<F>(
         self,

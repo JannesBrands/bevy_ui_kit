@@ -123,6 +123,7 @@ use bevy::ui::{ComputedNode, Display, Node, Val};
 
 /// The legacy builder closure invoked with the incoming constraints, the
 /// builder root entity, and the command buffer to spawn children into.
+///
 /// Every accepted rebuild despawns the previous generation first.
 pub type LayoutBuilderFn =
     Arc<dyn Fn(&BoxConstraints, Entity, &mut Commands) + Send + Sync + 'static>;
@@ -206,9 +207,11 @@ fn quantized_bucket(value: f32, step: f32) -> f32 {
 
 impl RebuildFilter {
     /// Returns whether moving from `previous` to `current` constraints
-    /// should re-run the builder under this filter. Forced rebuilds
-    /// ([`LayoutBuilderNode::force_rebuild`], callback replacement)
-    /// bypass the filter in the system and never reach this method.
+    /// should re-run the builder under this filter.
+    ///
+    /// Forced rebuilds ([`LayoutBuilderNode::force_rebuild`], callback
+    /// replacement) bypass the filter in the system and never reach this
+    /// method.
     #[must_use]
     pub fn should_rebuild(&self, previous: &BoxConstraints, current: &BoxConstraints) -> bool {
         match self {
@@ -265,9 +268,11 @@ pub struct LayoutBuilderContext<'a> {
     pub direction: Option<TextDirection>,
 }
 
-/// The closure a [`LayoutBuilder`] runs on rebuilds: the legacy
-/// despawn-then-build callback, or the reusing callback that receives
-/// the previous generation (see [`LayoutBuilderContext`]).
+/// The closure a [`LayoutBuilder`] runs on rebuilds.
+///
+/// It is either the legacy despawn-then-build callback, or the reusing
+/// callback that receives the previous generation (see
+/// [`LayoutBuilderContext`]).
 #[derive(Clone)]
 pub enum LayoutBuilderCallback {
     /// Legacy: despawn the previous children, then run the closure.
@@ -284,11 +289,13 @@ impl LayoutBuilderCallback {
         matches!(self, Self::Reusing(_))
     }
 
-    /// Whether both callbacks are the same `Arc` instance (callback
-    /// *replacement* detection for the forced-rebuild gate: a fresh
-    /// closure — even one capturing new host values — is a different
-    /// instance and must re-run the builder at unchanged constraints,
-    /// Flutter's `updateShouldRebuild`, `layout_builder.dart:184-187`).
+    /// Whether both callbacks are the same `Arc` instance.
+    ///
+    /// This is the callback *replacement* detection for the forced-rebuild
+    /// gate: a fresh closure — even one capturing new host values — is a
+    /// different instance and must re-run the builder at unchanged
+    /// constraints (Flutter's `updateShouldRebuild`,
+    /// `layout_builder.dart:184-187`).
     fn same_instance(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Legacy(a), Self::Legacy(b)) => Arc::ptr_eq(a, b),
@@ -313,8 +320,9 @@ impl std::fmt::Debug for LayoutBuilderCallback {
 /// `built_children` holds the children snapshot the last *legacy*
 /// rebuild despawned (the system re-snapshots before every rebuild, so
 /// the field is bookkeeping for hosts inspecting the previous
-/// generation); a reusing rebuild despawns nothing and leaves it
-/// empty.
+/// generation).
+///
+/// A reusing rebuild despawns nothing and leaves it empty.
 #[derive(bevy::ecs::component::Component, Clone)]
 pub struct LayoutBuilderNode {
     /// The rebuild callback (legacy despawn or reusing).
@@ -326,23 +334,26 @@ pub struct LayoutBuilderNode {
     pub built_children: Vec<Entity>,
     /// Outer pixel extents `[width, height]` the system wrote to this
     /// root's [`Node`] to fill `constraints.biggest` while the builder
-    /// was empty (ADAPT-08; see the module docs). `None` per axis
-    /// means no fill is active on that axis; a host edit of the extent
-    /// away from the stored pixel value ends the fill without the
-    /// system restoring `Auto` over it. External struct literals
-    /// must set the field (or use [`Self::new`]).
+    /// was empty (ADAPT-08; see the module docs).
+    ///
+    /// `None` per axis means no fill is active on that axis; a host edit
+    /// of the extent away from the stored pixel value ends the fill
+    /// without the system restoring `Auto` over it. External struct
+    /// literals must set the field (or use [`Self::new`]).
     pub empty_fill_extent: [Option<f32>; 2],
-    /// Ambient text direction captured at spawn
-    /// ([`LayoutBuilder::spawn_into`](super::LayoutBuilder) reads the
-    /// spawn stack); `None` when the builder was spawned outside any
-    /// [`Directionality`](super::Directionality) (WP-3/C01). This is
-    /// the per-pass fallback (ADAPT-11): the build system resolves the
-    /// effective direction as the nearest
-    /// [`UiDirectionality`](crate::display::UiDirectionality) ancestor
-    /// at or above the builder root, then this field. Hosts may
-    /// retune it live; with no runtime ancestor directive the next
-    /// pass then resolves under the new value, and a resolved-direction
-    /// change re-runs the builder even at unchanged constraints.
+    /// Ambient text direction captured at spawn.
+    ///
+    /// [`LayoutBuilder::spawn_into`](super::LayoutBuilder) reads the spawn
+    /// stack; this is `None` when the builder was spawned outside any
+    /// [`Directionality`](super::Directionality) (WP-3/C01).
+    ///
+    /// It is the per-pass fallback (ADAPT-11): the build system resolves
+    /// the effective direction as the nearest
+    /// [`UiDirectionality`](crate::display::UiDirectionality) ancestor at
+    /// or above the builder root, then this field. Hosts may retune it
+    /// live; with no runtime ancestor directive the next pass then resolves
+    /// under the new value, and a resolved-direction change re-runs the
+    /// builder even at unchanged constraints.
     ///
     /// Added by WP-3: external struct literals for this component must
     /// set the field (or use [`Self::new`]).
@@ -363,10 +374,11 @@ pub struct LayoutBuilderNode {
     pub rebuild_generation: u64,
     /// The [`Self::rebuild_generation`] value the last build consumed.
     pub last_rebuild_generation: u64,
-    /// The callback instance the last build ran with (kept alive so
-    /// identity comparison stays sound). Replacing
-    /// [`Self::callback`] with a new `Arc` forces a rebuild at
-    /// unchanged constraints (ADAPT-07).
+    /// The callback instance the last build ran with.
+    ///
+    /// It is kept alive so identity comparison stays sound. Replacing
+    /// [`Self::callback`] with a new `Arc` forces a rebuild at unchanged
+    /// constraints (ADAPT-07).
     pub last_built_callback: Option<LayoutBuilderCallback>,
 }
 
@@ -416,12 +428,13 @@ impl LayoutBuilderNode {
     }
 
     /// Requests a rebuild on the next system pass even if the
-    /// constraints are unchanged and the filter would reject them
-    /// (Flutter's `_needsBuild` after a widget update with
-    /// `updateShouldRebuild() == true`, `layout_builder.dart:190-211`).
-    /// Use after changing state the closure captures by shared
-    /// reference (the `Arc` identity is unchanged in that case, so the
-    /// automatic replacement detection cannot see it).
+    /// constraints are unchanged and the filter would reject them.
+    ///
+    /// This mirrors Flutter's `_needsBuild` after a widget update with
+    /// `updateShouldRebuild() == true` (`layout_builder.dart:190-211`).
+    /// Use it after changing state the closure captures by shared
+    /// reference: the `Arc` identity is unchanged in that case, so the
+    /// automatic replacement detection cannot see the change.
     pub const fn force_rebuild(&mut self) {
         self.rebuild_generation = self.rebuild_generation.wrapping_add(1);
     }
@@ -492,9 +505,10 @@ impl LayoutBuilder {
         }
     }
 
-    /// Creates a layout builder whose closure keeps previous children:
-    /// on a rebuild the closure receives a [`LayoutBuilderContext`]
-    /// with the previous generation's entities and decides itself what
+    /// Creates a layout builder whose closure keeps previous children.
+    ///
+    /// On a rebuild the closure receives a [`LayoutBuilderContext`] with
+    /// the previous generation's entities and decides itself what
     /// survives (WP-8/A4). A child left untouched keeps its entity —
     /// focus, scroll, and selection state included — across extent
     /// changes such as a window drag-resize. This is the canonical
@@ -527,9 +541,11 @@ impl LayoutBuilder {
     }
 
     /// Sets the [`RebuildFilter`] deciding which constraint changes
-    /// re-run the builder (e.g. [`RebuildFilter::Quantized`] so a
-    /// drag-resize inside one step does not respawn the subtree per
-    /// pixel — Flutter's `updateShouldRebuild` slot).
+    /// re-run the builder.
+    ///
+    /// For example, [`RebuildFilter::Quantized`] keeps a drag-resize
+    /// inside one step from respawning the subtree per pixel (Flutter's
+    /// `updateShouldRebuild` slot).
     #[must_use]
     pub fn rebuild_filter(mut self, filter: RebuildFilter) -> Self {
         self.rebuild_filter = filter;
@@ -584,10 +600,12 @@ impl IntoUiElement for LayoutBuilder {
 }
 
 /// Resolves one style extent/bound to logical pixels against a
-/// percentage base: pixel values directly (negatives clamp to `0`, the
-/// crate's sanitiser rule), percentages against the base when one is
-/// known. `Auto`, viewport/font units, and percentages against an
-/// unknown base stay unresolved (`None`).
+/// percentage base.
+///
+/// Pixel values resolve directly (negatives clamp to `0`, the crate's
+/// sanitiser rule) and percentages resolve against the base when one is
+/// known. `Auto`, viewport/font units, and percentages against an unknown
+/// base stay unresolved (`None`).
 fn resolve_val(value: Val, percent_base: Option<f32>) -> Option<f32> {
     match value {
         Val::Px(px) if px.is_finite() => Some(px.max(0.0)),
@@ -599,9 +617,11 @@ fn resolve_val(value: Val, percent_base: Option<f32>) -> Option<f32> {
 }
 
 /// Whether an extent `Val` is definite by kind (pixel or non-negative
-/// percentage), even when it cannot be resolved to pixels yet (a
-/// percentage against an unknown base — the measured own size then
-/// supplies the point).
+/// percentage).
+///
+/// A definite kind may still be unresolvable to pixels (a percentage
+/// against an unknown base); the measured own size then supplies the
+/// point.
 fn is_definite_kind(value: Val) -> bool {
     match value {
         Val::Px(px) => px.is_finite(),
@@ -630,11 +650,12 @@ const fn own_axis_style(node: &Node, axis: RuntimeAxis) -> OwnAxisStyle {
     }
 }
 
-/// Total pixel padding plus border of `node` on `axis` (percentage
-/// edges resolve against `percent_base`; `Auto` edges are `0` in
-/// Taffy). An unresolvable edge (viewport unit, percentage against an
-/// unknown base) makes the total `0.0` — the deflation is skipped on
-/// that axis rather than guessed.
+/// Total pixel padding plus border of `node` on `axis`.
+///
+/// Percentage edges resolve against `percent_base`; `Auto` edges are `0`
+/// in Taffy. An unresolvable edge (viewport unit, percentage against an
+/// unknown base) makes the total `0.0` — the deflation is skipped on that
+/// axis rather than guessed.
 fn padding_border_total(node: &Node, axis: RuntimeAxis, percent_base: Option<f32>) -> f32 {
     let edges = match axis {
         RuntimeAxis::Width => [
@@ -679,16 +700,18 @@ struct AxisResult {
 }
 
 /// Derives one axis of the constraints a builder receives from its own
-/// root style: a definite extent (pixel/percentage) or equal resolved
-/// `min_*`/`max_*` bounds are tight at that point (capped by the
-/// incoming maximum only, as in `runtime_interval`); an `auto` or flex-grow
-/// root stays loose between the incoming bounds cut by its own
-/// `min_*`/`max_*`. `own` is the root's measured content-box extent
-/// (this frame's layout, logical pixels) and supplies the tight point
-/// when a percentage extent cannot resolve against the incoming
-/// maximum, or when layout allocated the root less than its style
-/// extent (flex shrink): the measured content box is what the built
-/// children actually live in.
+/// root style.
+///
+/// A definite extent (pixel/percentage) or equal resolved `min_*`/`max_*`
+/// bounds are tight at that point (capped by the incoming maximum only,
+/// as in `runtime_interval`); an `auto` or flex-grow root stays loose
+/// between the incoming bounds cut by its own `min_*`/`max_*`.
+///
+/// `own` is the root's measured content-box extent (this frame's layout,
+/// logical pixels) and supplies the tight point when a percentage extent
+/// cannot resolve against the incoming maximum, or when layout allocated
+/// the root less than its style extent (flex shrink): the measured content
+/// box is what the built children actually live in.
 fn apply_own_axis(
     node: &Node,
     axis: RuntimeAxis,
@@ -765,9 +788,11 @@ fn apply_own_axis(
 
 /// Tightens the incoming `base` constraints by the builder root's own
 /// [`Node`] style (see [`apply_own_axis`]) and deflates the result by
-/// the root's pixel padding/border — the built children live in the
-/// root's content box. `own` is the root's measured content extent
-/// (logical pixels; infinite components count as unknown).
+/// the root's pixel padding/border.
+///
+/// The built children live in the root's content box. `own` is the
+/// root's measured content extent (logical pixels; infinite components
+/// count as unknown).
 fn apply_own_node(
     node: &Node,
     own: Option<Vec2>,
@@ -854,18 +879,20 @@ pub fn constraints_from_node(
     apply_own_node(node, own, base, [None, None])
 }
 
-/// The outer pixel extent an empty builder root fills on `axis` so
-/// its content box reaches `biggest` (ADAPT-08, `constraints.biggest`
-/// on that axis), or `None` when this axis must not be filled: the
-/// biggest size is unbounded or zero (a broken ancestor chain — the
-/// measured auto parent is never echoed, see the module docs), the
-/// root is `Display::None`, or `bevy_ui`/Taffy already sizes the
-/// axis (a definite or percentage extent, or an `auto` flex-grow
-/// root the parent space-fills). An extent this system itself filled
-/// (`fill_applied` still matches the style) stays eligible so a
-/// changed maximum re-fills instead of stranding the old pixel size.
-/// Percentage padding/border resolves against `biggest` itself —
-/// the documented approximation for that edge kind.
+/// The outer pixel extent an empty builder root fills on `axis` so its
+/// content box reaches `biggest`, or `None` when the axis must not be
+/// filled.
+///
+/// This is ADAPT-08 (`constraints.biggest` on that axis). No fill happens
+/// when the biggest size is unbounded or zero (a broken ancestor chain —
+/// the measured auto parent is never echoed, see the module docs), the
+/// root is `Display::None`, or `bevy_ui`/Taffy already sizes the axis (a
+/// definite or percentage extent, or an `auto` flex-grow root the parent
+/// space-fills). An extent this system itself filled (`fill_applied`
+/// still matches the style) stays eligible so a changed maximum re-fills
+/// instead of stranding the old pixel size. Percentage padding/border
+/// resolves against `biggest` itself — the documented approximation for
+/// that edge kind.
 fn empty_fill_axis_extent(
     node: &Node,
     axis: RuntimeAxis,
@@ -891,12 +918,13 @@ fn empty_fill_axis_extent(
 }
 
 /// Resolves the constraints one `LayoutBuilder` (or orientation
-/// builder) root receives this pass: the reconstructed ancestor
-/// interval ([`parent_probe`], with the ADAPT-06 definite-chain
-/// fallback for the maximum) tightened by the root's own [`Node`]
-/// style against its measured content box. A root without a parent
-/// receives the loose unbounded interval (its own style still
-/// applies).
+/// builder) root receives this pass.
+///
+/// It is the reconstructed ancestor interval ([`parent_probe`], with the
+/// ADAPT-06 definite-chain fallback for the maximum) tightened by the
+/// root's own [`Node`] style against its measured content box. A root
+/// without a parent receives the loose unbounded interval (its own style
+/// still applies).
 pub(super) fn resolve_builder_constraints(
     entity: Entity,
     parents: &Query<&ChildOf>,
@@ -923,10 +951,11 @@ pub(super) fn resolve_builder_constraints(
 }
 
 /// [`resolve_builder_constraints`] with the ADAPT-08 empty-fill
-/// extents of a [`LayoutBuilderNode`]: an extent the fill itself
-/// wrote reads as the `Auto` it replaced, so the filled root's
-/// builder keeps receiving the incoming loose constraints (only its
-/// laid-out size is `biggest`).
+/// extents of a [`LayoutBuilderNode`].
+///
+/// An extent the fill itself wrote reads as the `Auto` it replaced, so
+/// the filled root's builder keeps receiving the incoming loose
+/// constraints (only its laid-out size is `biggest`).
 #[allow(
     clippy::too_many_arguments,
     reason = "ECS query set threaded explicitly, like `resolve_builder_constraints`"
@@ -982,7 +1011,9 @@ pub(super) fn resolve_builder_constraints_with_fill(
 }
 
 /// Resolves the text direction one builder pass builds under
-/// (ADAPT-11): the nearest
+/// (ADAPT-11).
+///
+/// It is the nearest
 /// [`UiDirectionality`](crate::display::UiDirectionality) at or above
 /// `entity` (runtime track, the `nearest_media_query` walk), falling
 /// back to the spawn-captured direction. Shared by the layout- and
@@ -1003,20 +1034,23 @@ pub(super) fn resolve_builder_direction(
 /// (WP-13/A-18), like `update_overflow_bars_system`: the parent
 /// [`ComputedNode`] read is this frame's fresh layout, so a resize
 /// rebuilds in the same frame's `PostLayout` pass and the new
-/// children lay out in the pass after that. The gate is the node's
-/// [`RebuildFilter`] over the full resolved [`BoxConstraints`] (the
-/// legacy default compares bit-exactly, minima included — a
-/// minimum-only change rebuilds too), plus the forced-rebuild inputs:
-/// a bumped [`LayoutBuilderNode::rebuild_generation`], a replaced
-/// callback instance (ADAPT-07), and a change of the per-pass resolved
-/// text direction (ADAPT-11, the runtime
+/// children lay out in the pass after that.
+///
+/// The gate is the node's [`RebuildFilter`] over the full resolved
+/// [`BoxConstraints`] (the legacy default compares bit-exactly, minima
+/// included — a minimum-only change rebuilds too), plus the
+/// forced-rebuild inputs: a bumped
+/// [`LayoutBuilderNode::rebuild_generation`], a replaced callback
+/// instance (ADAPT-07), and a change of the per-pass resolved text
+/// direction (ADAPT-11, the runtime
 /// [`UiDirectionality`](crate::display::UiDirectionality) track).
+///
 /// Legacy callbacks despawn the previous generation first; reusing
 /// callbacks receive it in the [`LayoutBuilderContext`] and keep it
 /// alive unless they remove it. On every pass (rebuild or not) the
-/// system also maintains the ADAPT-08 empty fill described in the
-/// module docs: an `auto` root whose last build produced no children
-/// is pulled up to `constraints.biggest` on each bounded axis.
+/// system also maintains the ADAPT-08 empty fill described in the module
+/// docs: an `auto` root whose last build produced no children is pulled
+/// up to `constraints.biggest` on each bounded axis.
 #[allow(
     clippy::too_many_arguments,
     reason = "ECS system parameters are injected by position; grouping them would invent a throwaway config type"

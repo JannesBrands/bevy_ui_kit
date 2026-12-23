@@ -19,10 +19,11 @@ use super::markers::Md3TextFieldVariant;
 
 /// A pure text transformation applied to user edits.
 ///
-/// Legacy text-only formatter (see [`Md3TextInputFormatter`] for the
-/// selection-aware pipeline, WP-5/T9). Formatters run in declaration
-/// order on typing, pasting, deleting, `IME` commits, and
-/// native-buffer edits, but not on programmatic
+/// Legacy text-only formatter: see [`Md3TextInputFormatter`] for the
+/// selection-aware pipeline (WP-5/T9).
+///
+/// Formatters run in declaration order on typing, pasting, deleting,
+/// `IME` commits, and native-buffer edits, but not on programmatic
 /// [`Md3TextFieldState::set_value`] calls, matching `EditableText`'s
 /// user-input-only pipeline.
 pub type Md3TextFormatter = fn(&str) -> String;
@@ -76,20 +77,24 @@ pub fn uppercase(text: &str) -> String {
 /// [`TextEditCore`]: before each operation the core is re-synced from the
 /// pub byte-offset fields when they were written directly (undo history
 /// preserved), and afterwards the fields are written back from the core.
+///
 /// The pub fields remain the writable compatibility surface.
 ///
 /// The byte-offset pub fields are a documented adapter over the
 /// core's grapheme coordinates: [`Self::cursor_grapheme`] and
 /// [`Self::selection_grapheme_range`] expose the canonical indices
 /// (the same units Cupertino and the foundation forms store
-/// directly). One lossy corner of the adapter: the pub
-/// [`Self::selection`] range stores no direction, so when the core
-/// is re-synced from directly written fields the anchor is derived
-/// as the endpoint opposite the caret (the start when the caret
-/// sits at or past the range end, the end otherwise) — a directly
-/// written selection whose caret sits strictly inside the range
-/// therefore re-bases as a backward selection anchored at the end,
-/// even if it was written as a forward one.
+/// directly).
+///
+/// One lossy corner of the adapter: the pub [`Self::selection`] range
+/// stores no direction, so when the core is re-synced from directly
+/// written fields the anchor is derived as the endpoint opposite the
+/// caret (the start when the caret sits at or past the range end, the
+/// end otherwise).
+///
+/// A directly written selection whose caret sits strictly inside the
+/// range therefore re-bases as a backward selection anchored at the
+/// end, even if it was written as a forward one.
 #[derive(Component, Debug, Clone)]
 #[allow(
     clippy::struct_excessive_bools,
@@ -136,9 +141,11 @@ pub struct Md3TextFieldState {
     /// This is Flutter's `TextField.readOnly` / `EditableText.readOnly`
     /// (`text_field.dart:264`, `editable_text.dart`): the field can still own
     /// focus and change its selection, but typing, deleting, pasting, and `IME`
-    /// composition do not mutate the value. Programmatic state calls such as
-    /// [`Self::insert_str`] intentionally keep working, matching a controller
-    /// write on a read-only Flutter field.
+    /// composition do not mutate the value.
+    ///
+    /// Programmatic state calls such as [`Self::insert_str`] intentionally
+    /// keep working, matching a controller write on a read-only Flutter
+    /// field.
     pub read_only: bool,
     /// Platform `IME` composition string that is not yet part of the value.
     ///
@@ -189,58 +196,72 @@ pub struct Md3TextFieldState {
     ///
     /// Decoration children are spawn-shaped (md-inputs WP-30-1/MAT-24):
     /// a field spawned with `false` mounts no label, placeholder,
-    /// supporting/counter/footer, hover/notch, or affix children, and
-    /// flipping this flag to `true` at runtime only restores the shell
+    /// supporting/counter/footer, hover/notch, or affix children.
+    ///
+    /// Flipping this flag to `true` at runtime only restores the shell
     /// reserves/fill/border and bindings — it never creates missing
     /// children. Toggling `false`/`true` on a field spawned with the
     /// decoration enabled hides and restores all of them.
     pub decoration_enabled: bool,
     /// Host counter text overriding the generated counter
     /// (md-inputs WP-28-1/MAT-24; Flutter `InputDecoration.counterText`,
-    /// `input_decorator.dart`): `Some` replaces the generated
-    /// `count/max` text verbatim (an empty string paints an empty
-    /// counter, as in Flutter) and is what assistive technology
-    /// hears instead of the localized remaining text.
+    /// `input_decorator.dart`).
+    ///
+    /// `Some` replaces the generated `count/max` text verbatim (an empty
+    /// string paints an empty counter, as in Flutter) and is what
+    /// assistive technology hears instead of the localized remaining
+    /// text.
     pub counter_text_override: Option<String>,
     /// Whether a submitting `Enter` unfocuses the field
     /// (md-inputs WP-28-1/MAT-25; Flutter `_finalizeEditing`,
-    /// `editable_text.dart:3994-4010`): the default action for
-    /// `Done`/`Go`/`Search`/`Submit`-style actions when the host
-    /// provides no editing-complete handler. `Next`/`Previous`
-    /// keep their focus-traversal meaning regardless. Default
-    /// `true`; hosts that keep editing after submit set `false`
+    /// `editable_text.dart:3994-4010`).
+    ///
+    /// This is the default action for `Done`/`Go`/`Search`/`Submit`-style
+    /// actions when the host provides no editing-complete handler.
+    /// `Next`/`Previous` keep their focus-traversal meaning regardless.
+    ///
+    /// Default `true`; hosts that keep editing after submit set `false`
     /// (the Flutter `onEditingComplete` escape hatch).
     pub unfocus_on_submit: bool,
     /// Whether a primary/secondary press outside the field
-    /// unfocuses it (md-inputs WP-28-1/29-1/MAT-25; Flutter
-    /// `EditableTextTapOutsideIntent`,
-    /// `editable_text.dart:6958-6989`): on desktop platforms every
-    /// outside pointer-down unfocuses; on mobile platforms touch
-    /// keeps focus (WP-29-1 pointer-art gate) while mouse/stylus
-    /// still unfocuses. The
-    /// [`super::selection::Md3TextFieldTapOutside`] notification
+    /// unfocuses it (md-inputs WP-28-1/29-1/MAT-25).
+    ///
+    /// Mirrors Flutter's `EditableTextTapOutsideIntent`
+    /// (`editable_text.dart:6958-6989`). On desktop platforms every
+    /// outside pointer-down unfocuses; on mobile platforms touch keeps
+    /// focus (WP-29-1 pointer-art gate) while mouse/stylus still
+    /// unfocuses.
+    ///
+    /// The [`super::selection::Md3TextFieldTapOutside`] notification
     /// fires either way; set `false` to keep the historical
     /// notification-only behaviour and unfocus (or not) from the
     /// observer, mirroring a host-supplied `onTapOutside`.
+    ///
     /// Default `true`.
     pub unfocus_on_tap_outside: bool,
     /// Whether gaining focus selects the whole value
     /// (md-inputs WP-28-1/MAT-25; Flutter `selectAllOnFocus`,
-    /// `editable_text.dart:1859-1867,5028-5048`): Flutter defaults
-    /// to `true` on web/desktop platforms and `false` on mobile;
-    /// this crate targets desktop/web hosts and applies the same
-    /// conditions Flutter does (selection enabled, single-line
-    /// only — see `should_select_all_on_focus`). Pointer-origin
-    /// focus keeps the caret the press placed (the pointer
-    /// observers sync `focused` synchronously, so no focus edge
-    /// reaches the visual sync). Default `true`.
+    /// `editable_text.dart:1859-1867,5028-5048`).
+    ///
+    /// Flutter defaults to `true` on web/desktop platforms and `false`
+    /// on mobile; this crate targets desktop/web hosts and applies the
+    /// same conditions Flutter does (selection enabled, single-line
+    /// only — see `should_select_all_on_focus`).
+    ///
+    /// Pointer-origin focus keeps the caret the press placed (the
+    /// pointer observers sync `focused` synchronously, so no focus edge
+    /// reaches the visual sync).
+    ///
+    /// Default `true`.
     pub select_all_on_focus: bool,
     /// Explicit selection-toolbar visibility override from a secondary
-    /// tap (md-inputs WP-29-1/MAT-25; Flutter `toggleToolbar()`/
-    /// `showToolbar()`, `widgets/text_selection.dart:2910-2933`):
-    /// `None` follows the selection, `Some(true)` keeps the anchored
-    /// toolbar open even with a collapsed caret at the press point,
-    /// and `Some(false)` keeps it closed until the next selection.
+    /// tap (md-inputs WP-29-1/MAT-25).
+    ///
+    /// Mirrors Flutter's `toggleToolbar()`/`showToolbar()`
+    /// (`widgets/text_selection.dart:2910-2933`): `None` follows the
+    /// selection, `Some(true)` keeps the anchored toolbar open even
+    /// with a collapsed caret at the press point, and `Some(false)`
+    /// keeps it closed until the next selection.
     pub selection_toolbar_override: Option<bool>,
     /// Selection-aware formatter pipeline (WP-5/T9).
     pub editing_formatters: Vec<Md3TextInputFormatter>,
@@ -263,8 +284,10 @@ pub struct Md3TextFieldState {
     /// (`editable_text.dart:956-957`); this crate's `usize` bounds
     /// resolve expands as `(1, ∞)` in
     /// [`Self::visible_line_bounds`], so builder order never matters
-    /// and direct writes stay normalised. An expanding field accepts
-    /// line breaks and its spawned shell takes the parent height.
+    /// and direct writes stay normalised.
+    ///
+    /// An expanding field accepts line breaks and its spawned shell
+    /// takes the parent height.
     pub expands: bool,
     /// Stored keyboard-type hint (WP-5/T8).
     pub keyboard_type: Md3KeyboardType,
@@ -282,12 +305,15 @@ pub struct Md3TextFieldState {
     /// which forces it off while obscured).
     pub smart_quotes: bool,
     /// Whether the host IME may autocorrect (WP-8/T26, Flutter
-    /// `autocorrect`, `editable_text.dart:860,945`; default `true`,
-    /// read through [`Self::autocorrect_enabled`], forced off while
-    /// obscured). Stored hint only: Bevy's `Ime` exposes no
-    /// autocorrect toggle and `EditableText` has no such field, so
-    /// nothing in this crate applies dictionary correction — a host
-    /// IME that reads the flag owns the behaviour.
+    /// `autocorrect`, `editable_text.dart:860,945`).
+    ///
+    /// Default `true`, read through [`Self::autocorrect_enabled`], forced
+    /// off while obscured.
+    ///
+    /// Stored hint only: Bevy's `Ime` exposes no autocorrect toggle and
+    /// `EditableText` has no such field, so nothing in this crate
+    /// applies dictionary correction — a host IME that reads the flag
+    /// owns the behaviour.
     pub autocorrect: bool,
     /// Whether the host IME may show suggestions (WP-8/T26, Flutter
     /// `enableSuggestions`, `material/text_field.dart:278,507-508`;
@@ -303,12 +329,13 @@ pub struct Md3TextFieldState {
     /// never on programmatic [`Self::set_value`] writes.
     pub text_capitalization: Md3TextCapitalization,
     /// Whether Left/Right arrow intents swap under RTL (visual
-    /// arrows; WP-27-1/TXT-06). Default `false`: Flutter's intents
-    /// are *logical* — `ArrowLeft` always moves to the previous
-    /// logical character, even in RTL (where that paints
-    /// rightward) — and the keyboard dispatch only honours this
-    /// host flag when a host explicitly opts into the legacy visual
-    /// swap.
+    /// arrows; WP-27-1/TXT-06).
+    ///
+    /// Default `false`: Flutter's intents are *logical* — `ArrowLeft`
+    /// always moves to the previous logical character, even in RTL
+    /// (where that paints rightward) — and the keyboard dispatch only
+    /// honours this host flag when a host explicitly opts into the
+    /// legacy visual swap.
     pub visual_arrow_swap: bool,
     /// Persistent grapheme-indexed editing core (value, caret, anchor,
     /// and undo/redo history) backing every edit operation.
@@ -502,15 +529,18 @@ impl Md3TextFieldState {
     /// every user-edit path (typing, paste, `IME` commits, native
     /// buffer pulls, and the native `EditableText::max_characters`
     /// projection) enforces one rule without changing the shared
-    /// `*_in` helper signatures: `EnforcementNone` never truncates
-    /// user edits, `TruncateAfterCompositionEnds` suspends the limit
-    /// while `composing` is true (the caller passes the live
-    /// composition state — the headless preedit mirror or the native
-    /// buffer's compose range), and every other mode enforces
-    /// [`Self::max_chars`] at all times. Programmatic writes
-    /// ([`Self::set_value`]) deliberately do not consult this helper:
-    /// they truncate to [`Self::max_chars`] in every mode (the
-    /// documented WP-5/T10 simplification).
+    /// `*_in` helper signatures:
+    ///
+    /// - `EnforcementNone` never truncates user edits.
+    /// - `TruncateAfterCompositionEnds` suspends the limit while
+    ///   `composing` is true (the caller passes the live composition
+    ///   state — the headless preedit mirror or the native buffer's
+    ///   compose range).
+    /// - Every other mode enforces [`Self::max_chars`] at all times.
+    ///
+    /// Programmatic writes ([`Self::set_value`]) deliberately do not
+    /// consult this helper: they truncate to [`Self::max_chars`] in
+    /// every mode (the documented WP-5/T10 simplification).
     #[must_use]
     pub const fn effective_max_chars(&self, composing: bool) -> Option<usize> {
         match self.counter_mode {
@@ -551,9 +581,11 @@ impl Md3TextFieldState {
     ///
     /// `Limit`/`EnforcementNone`/`TruncateAfterCompositionEnds` show
     /// `count/max` only with a limit; `CountOnly` always shows the
-    /// bare count (WP-4/T4, WP-5/T10). This is the *visual* counter;
-    /// assistive technology hears the localized remaining text
-    /// instead (WP-5/T32, see `decoration::semantic_counter_text`).
+    /// bare count (WP-4/T4, WP-5/T10).
+    ///
+    /// This is the *visual* counter; assistive technology hears the
+    /// localized remaining text instead (WP-5/T32, see
+    /// `decoration::semantic_counter_text`).
     #[must_use]
     pub fn counter_text(&self) -> Option<String> {
         // md-inputs WP-28-1/MAT-24: a host override (`counterText`)
@@ -666,12 +698,14 @@ impl Md3TextFieldState {
 
     /// Returns the selection anchor in grapheme clusters, derived from
     /// the pub byte-offset fields exactly like [`Self::cursor_grapheme`]
-    /// derives the caret: the endpoint opposite the caret (the start
-    /// when the caret sits at or past the range end, the end otherwise).
-    /// `None` when nothing is selected. A backward selection written
-    /// through [`Self::set_selection_grapheme`] therefore reads back
-    /// lossily after a direct field write re-syncs the core — the
-    /// documented adapter corner.
+    /// derives the caret.
+    ///
+    /// The anchor is the endpoint opposite the caret (the start when the
+    /// caret sits at or past the range end, the end otherwise). `None`
+    /// when nothing is selected. A backward selection written through
+    /// [`Self::set_selection_grapheme`] therefore reads back lossily
+    /// after a direct field write re-syncs the core — the documented
+    /// adapter corner.
     #[must_use]
     pub fn selection_anchor_grapheme(&self) -> Option<usize> {
         self.selection.map(|(start, end)| {
@@ -715,9 +749,10 @@ impl Md3TextFieldState {
     /// may exceed the limit (md-inputs WP-5/T10, documented
     /// simplification: Flutter's controller write is only filtered by
     /// the `LengthLimitingTextInputFormatter` on edits, but this
-    /// crate's programmatic surface truncates). The native pull path
-    /// is a user edit, not a programmatic write, and uses
-    /// `Self::set_value_with_limit` with the effective limit
+    /// crate's programmatic surface truncates).
+    ///
+    /// The native pull path is a user edit, not a programmatic write,
+    /// and uses `Self::set_value_with_limit` with the effective limit
     /// instead.
     #[must_use]
     pub fn set_value(
@@ -881,11 +916,12 @@ impl Md3TextFieldState {
 
     /// Returns the value with a pending `IME` preedit spliced at the
     /// caret/selection for display (WP-5/T10, Flutter composing range
-    /// `editable_text.dart:329-339`): the preedit replaces the selected
-    /// span, or inserts at the caret when collapsed. Obscured fields
-    /// mask the composed text (WP-5/T8), briefly revealing the latest
-    /// entered grapheme while a reveal is armed (MAT-05, see
-    /// `Self::refresh_obscure_reveal`).
+    /// `editable_text.dart:329-339`).
+    ///
+    /// The preedit replaces the selected span, or inserts at the caret
+    /// when collapsed. Obscured fields mask the composed text (WP-5/T8),
+    /// briefly revealing the latest entered grapheme while a reveal is
+    /// armed (MAT-05, see `Self::refresh_obscure_reveal`).
     #[must_use]
     pub fn display_text(&self) -> String {
         let composed = self.ime_preedit.as_ref().map_or_else(
@@ -1047,9 +1083,10 @@ pub(super) fn grapheme_index_of_byte(value: &str, byte: usize) -> usize {
 /// when the caret sits at or past the end, the end otherwise),
 /// matching the derivation the former snapshot adapter used, so a
 /// caret strictly inside a directly written selection maps to the
-/// same core state that adapter built. Interior byte offsets snap
-/// down to their cluster, so they compare equal to the snapped core
-/// position.
+/// same core state that adapter built.
+///
+/// Interior byte offsets snap down to their cluster, so they compare
+/// equal to the snapped core position.
 fn core_is_synced(
     core: &TextEditCore,
     value: &str,
@@ -1203,12 +1240,13 @@ pub(super) fn apply_core_movement_in(
 /// The candidate is built from the selection-free value, run through
 /// `formatters` (empty for search), and judged against `max_chars`
 /// as a whole candidate (a combining character may merge without
-/// growing the grapheme count). Returns whether a change event
-/// should be emitted: a rejected insert — over the limit, or
-/// filtered out by the formatters without a selection — changes
-/// nothing (value and selection are kept, the core's
-/// reject-at-limit policy) and does not emit. Exactly one undo step
-/// is recorded when the final value differs from the before-value.
+/// growing the grapheme count).
+///
+/// Returns whether a change event should be emitted: a rejected
+/// insert — over the limit, or filtered out by the formatters without
+/// a selection — changes nothing (value and selection are kept, the
+/// core's reject-at-limit policy) and does not emit. Exactly one undo
+/// step is recorded when the final value differs from the before-value.
 #[allow(
     clippy::too_many_arguments,
     reason = "one shared insert over the core plus the four pub-field destinations and hooks"
@@ -1278,9 +1316,11 @@ pub(super) fn insert_char_in(
 /// Line breaks are stripped (both widgets are single-line), the
 /// inserted text is truncated to the budget left after a selection
 /// replacement, then the formatter pipeline and the grapheme limit
-/// run over the whole candidate. Returns whether the value changed
-/// (a selection deletion alone counts), recording one undo step
-/// exactly when the final value differs from the before-value.
+/// run over the whole candidate.
+///
+/// Returns whether the value changed (a selection deletion alone
+/// counts), recording one undo step exactly when the final value
+/// differs from the before-value.
 #[allow(
     clippy::too_many_arguments,
     reason = "one shared insert over the core plus the four pub-field destinations and hooks"

@@ -161,6 +161,7 @@ fn on_wheel_semantics_decrement(
     step_wheel_semantics(event.entity, -1, &mut wheels);
 }
 
+/// Moves an enabled wheel by `delta` items for an assistive technology action.
 fn step_wheel_semantics(
     entity: Entity,
     delta: i64,

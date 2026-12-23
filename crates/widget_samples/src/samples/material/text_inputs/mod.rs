@@ -9,6 +9,8 @@ mod selection_toolbar;
 
 use crate::runtime::SampleContext;
 
+/// Spawns the Text Inputs sample for `route`, returning `false` when the
+/// route is unknown.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "material-md3textfield" => fields::spawn_text_field(cx),

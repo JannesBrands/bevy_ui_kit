@@ -538,6 +538,7 @@ const fn clamp_dialog_size(size: (f32, f32), viewport: Option<(f32, f32)>) -> (f
 /// 496×160; range input 328×270 / 496×164; range calendar fills the
 /// viewport (`MediaQuery.sizeOf`, zero inset, `:1666-1667`) and only
 /// falls back to the legacy 720×560 without a viewport snapshot.
+///
 /// [`Md3PickerDialogOrientation::Unknown`] single pickers keep the
 /// legacy 368 dp surface widths (440 dp calendar / 320 dp input
 /// heights) so headless spawns without a viewport snapshot render

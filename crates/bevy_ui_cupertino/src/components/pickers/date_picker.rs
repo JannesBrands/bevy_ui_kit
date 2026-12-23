@@ -1,3 +1,6 @@
+//! Date-picker selection state: column layout, labels, clamping, and the
+//! meridiem mapping between the hour wheel and the AM/PM wheel.
+
 use std::sync::Arc;
 
 use bevy_ui_foundation::DatePickerDateOrder;
@@ -19,12 +22,13 @@ use super::{
 /// the date/month-year modes at `:334-338`).
 const YEAR_COLUMN_MIN: i32 = 1;
 
-/// Highest year the year column can show (CUP-15): Flutter leaves
-/// `maximumYear` open above (`date_picker.dart:1591-1593`, builder
-/// returns `null` only past an explicit maximum), but a
-/// [`CupertinoDateTime`] tops out at the representable year 9999, so
-/// the open-ended column ends there instead of at a materialized
-/// `initial_year + 100` fallback.
+/// Highest year the year column can show (CUP-15).
+///
+/// Flutter leaves `maximumYear` open above
+/// (`date_picker.dart:1591-1593`, builder returns `null` only past an
+/// explicit maximum), but a [`CupertinoDateTime`] tops out at the
+/// representable year 9999, so the open-ended column ends there instead
+/// of at a materialized `initial_year + 100` fallback.
 const YEAR_COLUMN_MAX: i32 = MAX_DATE_YEAR;
 
 /// Display mode of a [`super::CupertinoDatePicker`].
@@ -71,11 +75,13 @@ pub enum CupertinoDateColumn {
 /// Flutter defaults to the locale's order
 /// (`CupertinoLocalizations.datePickerDateOrder`, US English `mdy`);
 /// this crate defaults to [`Self::Mdy`] and treats a locale-derived
-/// default as a later refinement (WP-4/C32 simplification). In
-/// month-year mode `mdy`/`dmy` both yield month|year and `ymd`/`ydm`
-/// both yield year|month (`date_picker.dart:2028-2044`). RTL themes
-/// mirror the logical order through the root's `RowReverse` flex
-/// direction at spawn, exactly like Flutter's layout delegate
+/// default as a later refinement (WP-4/C32 simplification).
+///
+/// In month-year mode `mdy`/`dmy` both yield month|year and
+/// `ymd`/`ydm` both yield year|month (`date_picker.dart:2028-2044`).
+///
+/// RTL themes mirror the logical order through the root's `RowReverse`
+/// flex direction at spawn, exactly like Flutter's layout delegate
 /// (`date_picker.dart:84-129`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
@@ -779,10 +785,11 @@ impl CupertinoDatePickerState {
     /// Month names and the medium date column are localized through the
     /// state's locale snapshot; day, year, hour, and minute columns stay
     /// numeric ASCII digits (locale digit substitution is out of scope).
-    /// For the (potentially millions of rows) unbounded medium and
-    /// year columns prefer [`Self::column_label_at`], which computes
-    /// a single row on demand like Flutter's builder — this method
-    /// materializes the whole column when a host asks for it.
+    ///
+    /// For the (potentially millions of rows) unbounded medium and year
+    /// columns prefer [`Self::column_label_at`], which computes a single
+    /// row on demand like Flutter's builder. This method materializes the
+    /// whole column when a host asks for it.
     #[must_use]
     pub fn column_labels(&self, column: CupertinoDateColumn) -> Vec<String> {
         let count = self.column_item_count(column);
@@ -796,12 +803,13 @@ impl CupertinoDatePickerState {
         })
     }
 
-    /// Label of the single row `index` of `column`, computed on
-    /// demand (CUP-14: the medium/year wheels generate only their
-    /// pool-window labels, mirroring Flutter's `itemBuilder`
-    /// (`date_picker.dart:877-898,1580-1601`) instead of
-    /// materializing every row at spawn). Out-of-range indices
-    /// clamp to the nearest row; an empty column yields `""`.
+    /// Label of the single row `index` of `column`, computed on demand.
+    ///
+    /// CUP-14: the medium/year wheels generate only their pool-window
+    /// labels, mirroring Flutter's `itemBuilder`
+    /// (`date_picker.dart:877-898,1580-1601`) instead of materializing
+    /// every row at spawn. Out-of-range indices clamp to the nearest row;
+    /// an empty column yields `""`.
     #[must_use]
     pub fn column_label_at(&self, column: CupertinoDateColumn, index: usize) -> String {
         let today = if column == CupertinoDateColumn::Date {
@@ -887,12 +895,13 @@ impl CupertinoDatePickerState {
         Self::hour_value_for(index, self.selected_am_pm, self.meridiem_region)
     }
 
-    /// Re-derives the meridiem mapping for a programmatically settled
-    /// `hour`, preferring the representation whose physical index is
-    /// nearest the wheel's current position (so a pure meridiem flip
-    /// animates only the AM/PM column, mirroring Flutter's
-    /// `_scrollToDate` meridiem handling, `date_picker.dart:1194-1210`).
-    /// In 24 h format the mapping is always unflipped.
+    /// Re-derives the meridiem mapping for a programmatically settled `hour`.
+    ///
+    /// The representation whose physical index is nearest the wheel's
+    /// current position is preferred, so a pure meridiem flip animates
+    /// only the AM/PM column, mirroring Flutter's `_scrollToDate` meridiem
+    /// handling (`date_picker.dart:1194-1210`). In 24 h format the mapping
+    /// is always unflipped.
     fn sync_meridiem_to_hour(&mut self, hour: u32, current_physical: u32) {
         let hour = hour % 24;
         if self.use_24h {
@@ -918,13 +927,14 @@ impl CupertinoDatePickerState {
     /// only when it is reportable right now (WP-12 C28, WP-4 C30/C31).
     ///
     /// The raw candidate is stored unclamped (seconds dropped, date mode
-    /// at midnight — Flutter's `selectedDateTime` construction); the
+    /// at midnight — Flutter's `selectedDateTime` construction). The
     /// change is *not* reported while the candidate is not
     /// [`Self::is_reportable`] (unreal calendar day, outside the
-    /// `[minimum, maximum]` interval overlap, or predicate-rejected)
-    /// and `None` is returned even though the state moved.
-    /// [`Self::normalize_at_settle`] repairs and reports once the
-    /// wheel stops.
+    /// `[minimum, maximum]` interval overlap, or predicate-rejected), and
+    /// `None` is returned even though the state moved.
+    ///
+    /// [`Self::normalize_at_settle`] repairs and reports once the wheel
+    /// stops.
     ///
     /// Meridiem model (C30, Flutter `date_picker.dart:960-1000`):
     /// scrolling the hour wheel across the 12/24 region boundary
@@ -1021,19 +1031,23 @@ impl CupertinoDatePickerState {
         }
     }
 
-    /// Normalizes the selection at settle time (WP-12 C28, WP-4
-    /// C31): an unreal month-end day clamps to the month's last day
-    /// (Flutter `_pickerDidStopScrolling`, `date_picker.dart:1649-1653`);
-    /// a day/month whose interval lies entirely outside
-    /// `[minimum, maximum]` settles on the clamped bound's calendar
-    /// day/month (never a midnight before `minimum`'s day, never a
-    /// carried-over Feb 30); time-bearing modes clamp the instant
-    /// itself. Predicate-rejected days scan forward to the first
-    /// selectable day (Flutter `_scrollToFirstSelectableDate`,
+    /// Normalizes the selection at settle time (WP-12 C28, WP-4 C31).
+    ///
+    /// An unreal month-end day clamps to the month's last day (Flutter
+    /// `_pickerDidStopScrolling`, `date_picker.dart:1649-1653`). A
+    /// day/month whose interval lies entirely outside `[minimum, maximum]`
+    /// settles on the clamped bound's calendar day/month (never a midnight
+    /// before `minimum`'s day, never a carried-over Feb 30); time-bearing
+    /// modes clamp the instant itself.
+    ///
+    /// Predicate-rejected days scan forward to the first selectable day
+    /// (Flutter `_scrollToFirstSelectableDate`,
     /// `date_picker.dart:1134-1146`, widened from +1 day to the first
-    /// actually selectable day). Returns the normalized value when it
-    /// changed (state write animates the wheels there via the
-    /// programmatic sync); idempotent once valid.
+    /// actually selectable day).
+    ///
+    /// Returns the normalized value when it changed (the state write
+    /// animates the wheels there via the programmatic sync); idempotent
+    /// once valid.
     pub fn normalize_at_settle(&mut self) -> Option<CupertinoDateTime> {
         if !self.enabled {
             return None;
@@ -1124,11 +1138,12 @@ impl CupertinoDatePickerState {
         }
     }
 
-    /// Screen-reader labels of every row of `column` (WP-12 C33):
-    /// hours through the hour semantics format (default
+    /// Screen-reader labels of every row of `column` (WP-12 C33).
+    ///
+    /// Hours go through the hour semantics format (default
     /// `"$h o'clock"`), minutes through the singular/plural minute
-    /// formats, months as localized wide names, the rest as their
-    /// painted labels.
+    /// formats, months use the localized wide names, and the rest use
+    /// their painted labels.
     #[must_use]
     #[allow(
         clippy::literal_string_with_formatting_args,
@@ -1267,17 +1282,18 @@ impl CupertinoDatePickerState {
 
     /// Recomputes the day window of the medium date column.
     ///
-    /// CUP-14: Flutter's medium builder computes any index, bounded
-    /// only by `minimumDate`/`maximumDate` returning `null` outside
-    /// (`date_picker.dart:877-898`); the wheel is an unbounded
-    /// builder delegate (`list_wheel_viewport.dart:520-535`). The
-    /// column here spans exactly `[minimum, maximum]` when bounded
-    /// and the full representable range (`-9999-01-01` through
-    /// `9999-12-31`, the jiff-backed [`CupertinoDateTime`] limits)
-    /// when not — never an anchor-relative `±3660` days window.
-    /// Labels are generated per pool slot through
-    /// [`Self::column_label_at`], so the window size materializes
-    /// nothing.
+    /// CUP-14: Flutter's medium builder computes any index, bounded only
+    /// by `minimumDate`/`maximumDate` returning `null` outside
+    /// (`date_picker.dart:877-898`); the wheel is an unbounded builder
+    /// delegate (`list_wheel_viewport.dart:520-535`).
+    ///
+    /// The column here spans exactly `[minimum, maximum]` when bounded and
+    /// the full representable range (`-9999-01-01` through `9999-12-31`,
+    /// the jiff-backed [`CupertinoDateTime`] limits) when not — never an
+    /// anchor-relative `±3660` days window.
+    ///
+    /// Labels are generated per pool slot through [`Self::column_label_at`],
+    /// so the window size materializes nothing.
     fn refresh_range(&mut self) {
         let (min_epoch, max_epoch) = (
             days_from_civil(MIN_DATE_YEAR, 1, 1),

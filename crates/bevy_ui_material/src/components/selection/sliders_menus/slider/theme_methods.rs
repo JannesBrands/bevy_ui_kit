@@ -1,7 +1,8 @@
-//! Slider builder colour/theme setters (WP-24-5 split from
-//! `slider.rs` for the line limit): the `SliderThemeData` clone slot
-//! and the per-role widget colour properties, resolved
-//! `widget > builder theme > Md3Theme.slider_theme > M3 defaults`
+//! Slider builder colour and theme setters.
+//!
+//! Split from `slider.rs` for the line limit (WP-24-5). Holds the
+//! `SliderThemeData` clone slot and the per-role widget colour properties,
+//! resolved as `widget > builder theme > Md3Theme.slider_theme > M3 defaults`
 //! at spawn and stored whole for the live repaint (WP-26-2/MAT-31).
 
 use bevy::color::{Alpha, Color};
@@ -27,9 +28,10 @@ use crate::foundations::state_property::{
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor};
 
 impl Md3Slider {
-    /// Sets the component-theme overrides (`SliderThemeData`,
-    /// WP-24-5) resolved under the widget colour parameters below
-    /// and over `Md3Theme::slider_theme`, per interaction state.
+    /// Sets the component-theme overrides (`SliderThemeData`).
+    ///
+    /// WP-24-5. They resolve per interaction state, under the widget colour
+    /// parameters below and over `Md3Theme::slider_theme`.
     #[must_use]
     pub const fn theme_data(mut self, theme_data: Md3SliderThemeData) -> Self {
         self.theme_data = Some(theme_data);
@@ -110,9 +112,10 @@ impl Md3Slider {
         self
     }
 
-    /// Sets the track height in dp (WP-27-1/MAT-31-Rest; Flutter
-    /// `SliderThemeData.trackHeight`): wins over the theme slot and
-    /// the generation thickness at spawn. Non-finite or
+    /// Sets the track height in dp, winning over the theme slot.
+    ///
+    /// WP-27-1/MAT-31-Rest; Flutter `SliderThemeData.trackHeight`. It also
+    /// wins over the generation thickness at spawn. Non-finite or
     /// non-positive input keeps the current value.
     #[must_use]
     pub const fn track_height(mut self, height_dp: f32) -> Self {
@@ -122,11 +125,11 @@ impl Md3Slider {
         self
     }
 
-    /// Sets the minimum range-thumb separation in dp (WP-27-1/
-    /// MAT-31-Rest; Flutter `minThumbSeparation`): wins over the
-    /// theme slot and the generation separation; discrete sliders
-    /// still separate by 0. Non-finite or negative input keeps the
-    /// current value.
+    /// Sets the minimum range-thumb separation in dp, winning over the theme slot.
+    ///
+    /// WP-27-1/MAT-31-Rest; Flutter `minThumbSeparation`. It also wins over
+    /// the generation separation; discrete sliders still separate by 0.
+    /// Non-finite or negative input keeps the current value.
     #[must_use]
     pub const fn min_thumb_separation(mut self, separation_dp: f32) -> Self {
         if separation_dp.is_finite() && separation_dp >= 0.0 {
@@ -225,11 +228,13 @@ impl Md3Slider {
     }
 }
 
-/// Spawn-resolved slider theme tokens (WP-24-5): the effective
-/// theme clone plus the eight role tokens resolved
-/// `widget > builder theme > Md3Theme.slider_theme` against the
-/// spawn interaction (`None` keeps the generation defaults). These
-/// seed only the initial paint; the live repaint resolves the whole
+/// Spawn-resolved slider theme tokens.
+///
+/// WP-24-5. The effective theme clone plus the eight role tokens resolved
+/// as `widget > builder theme > Md3Theme.slider_theme` against the spawn
+/// interaction; `None` keeps the generation defaults.
+///
+/// These seed only the initial paint. The live repaint resolves the whole
 /// properties from [`Md3Slider::style_properties`] instead.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(super) struct Md3SliderThemeTokens {
@@ -400,15 +405,17 @@ impl Md3Slider {
         }
     }
 
-    /// Builds the live style properties stored on the spawned root
-    /// (WP-26-2/MAT-31): per role, the widget property filled from the
+    /// Builds the live style properties stored on the spawned root.
+    ///
+    /// WP-26-2/MAT-31. Per role, the widget property is filled from the
     /// effective theme property (`widget > builder theme >
-    /// Md3Theme.slider_theme`, with per-state fallthrough), resolved
-    /// against the living interaction by the advance loop.
+    /// Md3Theme.slider_theme`, with per-state fallthrough); the advance loop
+    /// resolves it against the living interaction.
     pub(super) fn style_properties(
         &self,
         theme_data: &Md3SliderThemeData,
     ) -> Md3SliderStyleProperties {
+        /// Resolves one role's property: widget states win over theme states.
         fn effective(
             widget: Option<&Md3StateProperty<SemanticToken>>,
             theme_property: Option<&Md3StateProperty<SemanticToken>>,
@@ -484,9 +491,10 @@ impl Md3Slider {
         self
     }
 
-    /// Sets the allowed pointer interactions (WP-10/T30, Flutter
-    /// `allowedInteraction`): tap-and-slide (default), tap-only,
-    /// slide-only, or slide-thumb-only. Keyboard and
+    /// Sets the allowed pointer interactions.
+    ///
+    /// WP-10/T30; Flutter `allowedInteraction`. One of tap-and-slide
+    /// (default), tap-only, slide-only, or slide-thumb-only. Keyboard and
     /// assistive-technology adjustments stay available in every mode.
     #[must_use]
     pub const fn allowed_interaction(mut self, interaction: Md3SliderAllowedInteraction) -> Self {
@@ -645,10 +653,11 @@ impl Md3Slider {
     }
 }
 
-/// Stamps the themed geometry overrides onto the slider state
-/// (WP-27-1, split for the line limit): `trackHeight`/`thumbSize`/
-/// `minThumbSeparation` land on the state fields the geometry
-/// methods consult, under any builder-set state values.
+/// Stamps the themed geometry overrides onto the slider state.
+///
+/// WP-27-1, split for the line limit. `trackHeight`, `thumbSize` and
+/// `minThumbSeparation` land on the state fields the geometry methods
+/// consult, under any builder-set state values.
 pub(super) const fn stamp_geometry_overrides(
     state: &mut Md3SliderState,
     theme_data: &Md3SliderThemeData,
@@ -878,9 +887,10 @@ pub(super) fn themed_tick_paint(
     )
 }
 
-/// Spawns one tick mark with its themed paint (WP-27-1 split for
-/// the line limit): position/margin placement mirrors the slider
-/// spawn, then the themed binding stamps on enabled ticks.
+/// Spawns one tick mark with its themed paint.
+///
+/// Split out for the line limit (WP-27-1). Position and margin placement
+/// mirror the slider spawn, then the themed binding stamps on enabled ticks.
 #[allow(
     clippy::too_many_arguments,
     reason = "tick inputs are independent spawn values; grouping them would invent a throwaway config type used once"

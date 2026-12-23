@@ -1,41 +1,47 @@
 //! Cupertino switch on Bevy's native `Checkbox` backend (F-15,
 //! WP-26-7), with Cupertino-owned drag/stretch physics.
 //!
-//! The root carries `Checkbox` (WP-5/A-08 pattern, like
-//! `Md3Switch` and `CupertinoCheckbox`): Bevy's `CheckboxPlugin`
-//! owns pointer-click and focused `Space`/`Enter` activation and
-//! reports them as `ValueChange<bool>` proposals, which
-//! [`on_switch_value_changed`] applies exactly once; the foundation
-//! accessibility bridge keeps reporting semantic activation as
-//! `Activate`, which [`on_switch_activate`] applies the same way.
-//! No `Button` rides the root, so `ButtonPlugin` cannot emit a
-//! duplicate `Activate` beside the native click proposal. The
-//! committed value is mirrored onto Bevy's binary `Checked` marker
-//! and the last-agreed `ControlledSync<bool>` consensus at every
-//! write, and the step system reconciles host-side writes to either
-//! side (direct `Checked` insert/remove leads natively, mirroring
-//! the Cupertino checkbox sync).
+//! The root carries `Checkbox` (WP-5/A-08 pattern, like `Md3Switch`
+//! and `CupertinoCheckbox`): Bevy's `CheckboxPlugin` owns pointer-click
+//! and focused `Space`/`Enter` activation and reports them as
+//! `ValueChange<bool>` proposals, which [`on_switch_value_changed`]
+//! applies exactly once.
 //!
-//! What stays Cupertino-owned is exactly what a binary proposal
-//! cannot express: Flutter's switch commits through drag hysteresis
+//! The foundation accessibility bridge keeps reporting semantic
+//! activation as `Activate`, which [`on_switch_activate`] applies the
+//! same way. No `Button` rides the root, so `ButtonPlugin` cannot emit
+//! a duplicate `Activate` beside the native click proposal.
+//!
+//! The committed value is mirrored onto Bevy's binary `Checked` marker
+//! and the last-agreed `ControlledSync<bool>` consensus at every write.
+//! The step system reconciles host-side writes to either side: a direct
+//! `Checked` insert/remove leads natively, mirroring the Cupertino
+//! checkbox sync.
+//!
+//! What stays Cupertino-owned is exactly what a binary proposal cannot
+//! express: Flutter's switch commits through drag hysteresis
 //! ([`SWITCH_DRAG_COMMIT_FRACTION`] / [`SWITCH_DRAG_REVERSE_FRACTION`])
 //! over an absolute `0.0..=1.0` position controller
-//! (`switch.dart:601-630`): the thumb never tracks the pointer 1:1 —
-//! crossing a threshold only starts the 200 ms controller run towards
-//! the proposed end stop (with a Light haptic tick at the crossing)
-//! and the committed value changes at drag end
-//! (`switch_drag::finish_switch_press`).
+//! (`switch.dart:601-630`).
+//!
+//! The thumb never tracks the pointer 1:1. Crossing a threshold only
+//! starts the 200 ms controller run towards the proposed end stop (with
+//! a Light haptic tick at the crossing), and the committed value changes
+//! at drag end (`switch_drag::finish_switch_press`).
+//!
 //! The click that follows a drag that won Flutter's gesture arena
 //! (primary travel past the pointer kind's hit slop, CUP-01/WP-23-6)
-//! is swallowed via the `dragged` arena token — consumed by the
-//! click activation, cleared by an outside-release drag end, and
-//! cleared on cancel — while a sub-slop press stays a native tap.
-//! The thumb stretch reaction is coupled to the same local drag
-//! observers. The accessibility projection is likewise synced: the
-//! toggled state is written onto the root's `SemanticsProperties`
-//! (role `Switch`, published by the foundation sync as the single
-//! `AccessibilityNode` writer, WP-5/A-07) whenever the value flips
-//! and every step pass.
+//! is swallowed via the `dragged` arena token.
+//!
+//! The token is consumed by the click activation, cleared by an
+//! outside-release drag end, and cleared on cancel, while a sub-slop
+//! press stays a native tap. The thumb stretch reaction is coupled to
+//! the same local drag observers.
+//!
+//! The accessibility projection is likewise synced: the toggled state
+//! is written onto the root's `SemanticsProperties` (role `Switch`,
+//! published by the foundation sync as the single `AccessibilityNode`
+//! writer, WP-5/A-07) whenever the value flips and every step pass.
 
 use super::checkbox::{CupertinoStateColor, CupertinoStateNumber, CupertinoStateProperty};
 use super::shared::{
@@ -197,16 +203,20 @@ pub struct CupertinoSwitchState {
     pub pressed: bool,
     /// Absolute `0.0..=1.0` thumb-position controller (Flutter's
     /// `positionController`, `widgets/toggleable.dart:154-163` +
-    /// `switch.dart:502`): a linear controller over 200 ms whose
-    /// `forward()`/`reverse()` runs are proportional to the remaining
-    /// travel, exactly like Flutter's `AnimationController`. The
-    /// painted position is the `CurvedAnimation` over it
+    /// `switch.dart:502`).
+    ///
+    /// It is a linear controller over 200 ms whose `forward()`/`reverse()`
+    /// runs are proportional to the remaining travel, exactly like
+    /// Flutter's `AnimationController`.
+    ///
+    /// The painted position is the `CurvedAnimation` over it
     /// ([`Self::position_value`]: `Curves.ease` forward,
     /// `Curves.ease.flipped` in reverse, `switch.dart:504-506`), and
     /// the thumb-colour factor is a second curved animation over the
-    /// same raw value ([`Self::thumb_color_value`]). The controller
-    /// is embedded (not a separate ECS component) and stepped by
-    /// [`Self::advance`] from the switch step system.
+    /// same raw value ([`Self::thumb_color_value`]).
+    ///
+    /// The controller is embedded (not a separate ECS component) and
+    /// stepped by [`Self::advance`] from the switch step system.
     pub position: AnimationControllerState,
     /// Sticky curve direction of the curved position/colour
     /// animations (Flutter's `CurvedAnimation._curveDirection`,
@@ -229,20 +239,24 @@ pub struct CupertinoSwitchState {
     pub drag_value: bool,
     /// Cumulative horizontal drag in track-width fractions (positive is on).
     pub drag_fraction: f32,
-    /// Whether the current press won the drag arena: its
-    /// horizontal travel passed the pointer kind's hit slop
-    /// ([`crate::foundation::compute_slops`]: touch `kTouchSlop` 18 dp, mouse the
-    /// precise 1 dp; Flutter's horizontal-drag acceptance,
-    /// `switch.dart:757-759` arena vs the tap in the same
-    /// `GestureDetector`; CUP-01). While it holds, the native click
-    /// activation following the release (`ValueChange` from
-    /// `CheckboxPlugin`, or a semantic `Activate`) is swallowed; a
-    /// sub-slop press never sets it, so the release stays a native
-    /// tap. Cleared by the swallowed click activation, by an outside
+    /// Whether the current press won the drag arena.
+    ///
+    /// It holds once the press's horizontal travel passes the pointer
+    /// kind's hit slop ([`crate::foundation::compute_slops`]: touch
+    /// `kTouchSlop` 18 dp, mouse the precise 1 dp; Flutter's
+    /// horizontal-drag acceptance, `switch.dart:757-759`, arena vs the
+    /// tap in the same `GestureDetector`; CUP-01).
+    ///
+    /// While it holds, the native click activation following the release
+    /// (`ValueChange` from `CheckboxPlugin`, or a semantic `Activate`)
+    /// is swallowed. A sub-slop press never sets it, so the release
+    /// stays a native tap.
+    ///
+    /// It is cleared by the swallowed click activation, by an outside
     /// release commit at drag end (which no click follows), and on
-    /// cancel — never by a held release alone, so a later
-    /// keyboard/semantic activation is not eaten by a stale token
-    /// after an outside release (WP-23-6).
+    /// cancel. It is never cleared by a held release alone, so a later
+    /// keyboard/semantic activation is not eaten by a stale token after
+    /// an outside release (WP-23-6).
     pub dragged: bool,
     /// Track colour when on.
     ///
@@ -471,10 +485,11 @@ impl CupertinoSwitchState {
 
     /// Currently painted thumb colour: the inactive→active lerp at
     /// [`Self::thumb_color_value`], alpha-blended over
-    /// [`Self::surface_color`] (`switch.dart:1118-1144`). Flutter's
-    /// pressed variants resolve to the same plain colours here
-    /// (there is no `WidgetStateColor` in Bevy), so every branch of
-    /// its lerp selection collapses to this one lerp.
+    /// [`Self::surface_color`] (`switch.dart:1118-1144`).
+    ///
+    /// Flutter's pressed variants resolve to the same plain colours here
+    /// (there is no `WidgetStateColor` in Bevy), so every branch of its
+    /// lerp selection collapses to this one lerp.
     #[must_use]
     pub fn current_thumb_color(&self) -> CupertinoDynamicColor {
         switch_thumb_color_at(
@@ -496,14 +511,17 @@ impl CupertinoSwitchState {
             self.reaction.from.total_cmp(&target) == std::cmp::Ordering::Equal;
     }
 
-    /// Drives the absolute position controller towards `on`:
-    /// `forward()` from anywhere below `1.0`, `reverse()` from
+    /// Drives the absolute position controller towards `on`.
+    ///
+    /// `forward()` runs from anywhere below `1.0`, `reverse()` from
     /// anywhere above `0.0` (Flutter's `_handleDragUpdate` crossing
     /// response, `switch.dart:618-628`, and `animateToValue`,
-    /// `widgets/toggleable.dart:194-211`). Runs are proportional to
-    /// the remaining travel, so a mid-flight retarget keeps the
-    /// controller speed and never jumps. Also refreshes the sticky
-    /// curve direction (a reversal mid-run keeps the outgoing curve).
+    /// `widgets/toggleable.dart:194-211`). Runs are proportional to the
+    /// remaining travel, so a mid-flight retarget keeps the controller
+    /// speed and never jumps.
+    ///
+    /// Also refreshes the sticky curve direction (a reversal mid-run
+    /// keeps the outgoing curve).
     pub fn animate_position_to(&mut self, on: bool) {
         if on {
             self.position.forward();
@@ -1072,17 +1090,20 @@ pub(super) fn sync_switch_accessibility(
 
 /// Toggles a switch on semantic/host activation.
 ///
-/// Unlike pointer clicks and focused `Space`/`Enter` — which
-/// Bevy's `CheckboxPlugin` owns and reports through
-/// `ValueChange<bool>` (handled by [`on_switch_value_changed`]) —
-/// `Activate` reaches this observer only from the foundation
-/// accessibility bridge (AccessKit `Click` action requests become
-/// `Activate`) or from a host triggering it directly: the spawn
-/// root carries no `Button`, so `ButtonPlugin` never emits an
+/// Unlike pointer clicks and focused `Space`/`Enter` -- which Bevy's
+/// `CheckboxPlugin` owns and reports through `ValueChange<bool>`
+/// (handled by [`on_switch_value_changed`]) -- `Activate` reaches this
+/// observer only from the foundation accessibility bridge (AccessKit
+/// `Click` action requests become `Activate`) or from a host triggering
+/// it directly.
+///
+/// The spawn root carries no `Button`, so `ButtonPlugin` never emits an
 /// automatic `Activate` for a click/key press on this entity (the
-/// `Md3Switch`/`CupertinoCheckbox` pattern). The write-back mirrors
-/// the native path: repaint, project onto `Checked`, and adopt the
-/// `ControlledSync` consensus so the step sync sees agreement.
+/// `Md3Switch`/`CupertinoCheckbox` pattern).
+///
+/// The write-back mirrors the native path: repaint, project onto
+/// `Checked`, and adopt the `ControlledSync` consensus so the step sync
+/// sees agreement.
 fn on_switch_activate(
     activate: On<Activate>,
     theme: Option<Res<CupertinoThemeData>>,
@@ -1139,19 +1160,21 @@ fn on_switch_activate(
 /// Applies a native `ValueChange<bool>` proposal to the switch,
 /// exactly once per proposal (F-15).
 ///
-/// `CheckboxPlugin` proposes the binary flip of the `Checked`
-/// mirror on pointer click, focused `Space`/`Enter`, and
-/// `SetChecked`/`ToggleChecked` host events; it never mutates
-/// `Checked` itself (no `checkbox_self_update` is registered, so
-/// this observer is the only writer, mirroring the corrected
-/// projection back onto `Checked`). The proposal is applied as an
-/// absolute set (the Md3 switch pattern): a payload that already
-/// equals the committed value is a stale echo (e.g. the drag
-/// finish committed the same value first) and collapses without an
-/// event. While the `dragged` arena token holds, the proposal is
-/// the click following an arena-winning drag and is swallowed
-/// (token consumed, committed value repainted) — the release/drag-end
-/// finish owns the single commit, in either backend delivery order.
+/// `CheckboxPlugin` proposes the binary flip of the `Checked` mirror
+/// on pointer click, focused `Space`/`Enter`, and `SetChecked`/
+/// `ToggleChecked` host events. It never mutates `Checked` itself (no
+/// `checkbox_self_update` is registered), so this observer is the only
+/// writer, mirroring the corrected projection back onto `Checked`.
+///
+/// The proposal is applied as an absolute set (the Md3 switch pattern):
+/// a payload that already equals the committed value is a stale echo
+/// (e.g. the drag finish committed the same value first) and collapses
+/// without an event.
+///
+/// While the `dragged` arena token holds, the proposal is the click
+/// following an arena-winning drag and is swallowed (token consumed,
+/// committed value repainted). The release/drag-end finish owns the
+/// single commit, in either backend delivery order.
 fn on_switch_value_changed(
     change: On<ValueChange<bool>>,
     theme: Option<Res<CupertinoThemeData>>,
@@ -1244,14 +1267,17 @@ fn on_switch_pointer_press(
 }
 
 /// Copies whichever side moved since the last `ControlledSync`
-/// agreement to the other side, exactly once (F-15): native-led
-/// writes adopt into the Cupertino state, own-led writes mirror
-/// into `Checked`. Observer writes already adopt the consensus, so
-/// this only fires on direct host writes (`state.value = ..`,
-/// `state.set_value(..)` without the observer write-back, or a
-/// direct `Checked` insert/remove). Returns whether either side
-/// changed (the caller then repaints). Freeze rules (no `Checkbox`,
-/// disabled, no marker) return `false` with the marker untouched.
+/// agreement to the other side, exactly once (F-15).
+///
+/// Native-led writes adopt into the Cupertino state; own-led writes
+/// mirror into `Checked`. Observer writes already adopt the consensus,
+/// so this only fires on direct host writes (`state.value = ..`,
+/// `state.set_value(..)` without the observer write-back, or a direct
+/// `Checked` insert/remove).
+///
+/// Returns whether either side changed (the caller then repaints).
+/// Freeze rules (no `Checkbox`, disabled, no marker) return `false`
+/// with the marker untouched.
 #[allow(
     clippy::too_many_arguments,
     reason = "step-system facet wiring; each parameter mirrors one switch facet"
@@ -1295,19 +1321,24 @@ fn reconcile_switch_checked(
     changed
 }
 
-/// Advances switch thumb position/reaction animations, syncs the runtime
-/// tab stop/halo with `disabled` flips, keeps the accessibility
-/// toggled state with the value (including programmatic `set_value`
-/// writes, which no observer sees), and reconciles the committed
-/// value with Bevy's `Checked` mirror through the `ControlledSync`
-/// consensus (F-15): a host write to either side is copied to the
-/// other exactly once — native-led writes adopt into the Cupertino
-/// state (retargeting the position controller, repainting, and
-/// emitting [`CupertinoSwitchChanged`]), own-led writes mirror into
-/// `Checked`. Disabled switches freeze the reconciliation (the
-/// marker stays stale, so pending divergence applies once
-/// re-enabled), and entities without `Checkbox` (pure-state usage)
-/// are left alone.
+/// Advances switch animations and keeps the switch's mirror state in
+/// sync.
+///
+/// It advances the thumb position/reaction animations and syncs the
+/// runtime tab stop/halo with `disabled` flips. It also keeps the
+/// accessibility toggled state with the value, including programmatic
+/// `set_value` writes that no observer sees.
+///
+/// It reconciles the committed value with Bevy's `Checked` mirror
+/// through the `ControlledSync` consensus (F-15): a host write to
+/// either side is copied to the other exactly once. Native-led writes
+/// adopt into the Cupertino state (retargeting the position controller,
+/// repainting, and emitting [`CupertinoSwitchChanged`]); own-led writes
+/// mirror into `Checked`.
+///
+/// Disabled switches freeze the reconciliation (the marker stays stale,
+/// so pending divergence applies once re-enabled), and entities without
+/// `Checkbox` (pure-state usage) are left alone.
 #[allow(
     clippy::too_many_lines,
     reason = "one cohesive step: surface/halo sync, checked reconcile (F-15) and scoped advance (CUP-F02) share one per-entity pass"

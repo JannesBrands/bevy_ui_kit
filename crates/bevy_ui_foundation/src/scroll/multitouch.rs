@@ -61,8 +61,11 @@ pub(super) struct PointerTrack {
 /// `gestures/monodrag.dart:385-387,539-650`).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub(super) struct MultitouchFrameState {
+    /// Timestamp of the frame whose batch is currently accumulated.
     frame_time_secs: Option<f32>,
+    /// Accumulated delta per accepted pointer for the current frame.
     move_deltas: Vec<(PointerId, Vec2)>,
+    /// Running pan position average used to derive incremental pan deltas.
     pan_average: Vec2,
 }
 
@@ -259,6 +262,7 @@ impl MultitouchFrameState {
     }
 }
 
+/// The `x` component of `delta` when `horizontal`, else its `y`.
 const fn axis_component(delta: Vec2, horizontal: bool) -> f32 {
     if horizontal { delta.x } else { delta.y }
 }
@@ -450,21 +454,27 @@ impl ScrollDragTracker {
 /// What the input watchdog observed for one pointer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum WatchdogAction {
+    /// The pointer was released while it was still being watched.
     Released,
+    /// The pointer was canceled (for example by a touch cancel).
     Canceled,
 }
 
 /// Drag-end/hold-release watchdog for one view (extracted from
-/// `sync_scroll_views_system`): an intermediate widget observer can
-/// swallow a drag's `PointerDragEnd`/`PointerRelease`/`PointerCancel`,
-/// leaving the tracker active (or the press held) forever. On a
-/// witnessed pressed→released transition of a tracked pointer, that
-/// pointer is released from the accepted set; the last remaining
-/// accepted pointer finalizes the drag exactly like a release (fresh
-/// samples still seed the fling). A press that never dragged simply
-/// releases its hold with the velocity left at zero. Non-accepted
-/// pointers never touch the drag, and synthetic event streams without
-/// input state are left to their event path.
+/// `sync_scroll_views_system`).
+///
+/// An intermediate widget observer can swallow a drag's
+/// `PointerDragEnd`/`PointerRelease`/`PointerCancel`, leaving the
+/// tracker active (or the press held) forever. On a witnessed
+/// pressed→released transition of a tracked pointer, that pointer is
+/// released from the accepted set; the last remaining accepted pointer
+/// finalizes the drag exactly like a release (fresh samples still seed
+/// the fling).
+///
+/// A press that never dragged simply releases its hold with the velocity
+/// left at zero. Non-accepted pointers never touch the drag, and
+/// synthetic event streams without input state are left to their event
+/// path.
 pub(super) fn run_drag_watchdog(
     state: &mut ScrollViewState,
     tracker: Option<&mut ScrollDragTracker>,

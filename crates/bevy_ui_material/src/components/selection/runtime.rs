@@ -11,6 +11,7 @@
 //! once per [`World`]: the marker resource makes the plugin idempotent
 //! (its `is_unique` is `false`, mirroring [`Md3NavigationPlugin`]), so
 //! hosts may add it alongside or inside a bundle that already carries it.
+//!
 //! The systems are inert without selection entities and need no renderer,
 //! window, or asset server, so the plugin runs under `MinimalPlugins`.
 //!
@@ -34,9 +35,10 @@ struct Md3SelectionRuntimeRegistered;
 /// The plugin is the single registration point for the category: toggle
 /// `Changed` syncs (direct state mutation repaints without events,
 /// exactly like the slider/menu/picker syncs), transition advances, and
-/// the menu/dropdown/picker visual syncs. Registering it twice — or
-/// after a bundle already added it — is a no-op; the systems themselves
-/// stay inert on worlds without selection entities.
+/// the menu/dropdown/picker visual syncs.
+///
+/// Registering it twice — or after a bundle already added it — is a no-op;
+/// the systems themselves stay inert on worlds without selection entities.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Md3SelectionPlugin;
 

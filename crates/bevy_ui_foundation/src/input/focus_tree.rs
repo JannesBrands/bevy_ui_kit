@@ -32,12 +32,14 @@ use std::cmp::Ordering;
 use std::collections::HashSet;
 
 impl FocusScopeState {
-    /// Reading-order permutation: repeatedly pick the topmost remaining
-    /// rect, then the rect closest to the start of the reading direction
-    /// in its horizontal band (Flutter's `ReadingOrderTraversalPolicy`
-    /// "pick next" loop, `focus_traversal.dart:1490-1501`: LTR compares
-    /// left edges ascending, RTL compares right edges descending).
-    /// Rect-less IDs keep widget order as the final block.
+    /// Reading-order permutation of the scope's IDs.
+    ///
+    /// Repeatedly picks the topmost remaining rect, then the rect closest
+    /// to the start of the reading direction in its horizontal band
+    /// (Flutter's `ReadingOrderTraversalPolicy` "pick next" loop,
+    /// `focus_traversal.dart:1490-1501`: LTR compares left edges
+    /// ascending, RTL compares right edges descending). Rect-less IDs keep
+    /// widget order as the final block.
     pub(crate) fn reading_order_indices(&self) -> Vec<usize> {
         // Snapshot rects aligned with `order` so the pick loop never needs
         // an indexing panic path (and never goes stale: built per call).
@@ -126,25 +128,28 @@ impl FocusScopeState {
         result
     }
 
-    /// Returns the enclosing scope ID of `id`: its nearest parent in the
-    /// focus tree ([`Self::parent_of`]), or the root scope (`""` key in
-    /// [`Self::scope_histories`]) when `id` has no parent. In this string
-    /// model every parent link denotes an enclosing scope surface, which
-    /// is what `sync_focus_tree_links_system` derives from the `ChildOf`
-    /// chain of bound surfaces (FOK-04).
+    /// Returns the enclosing scope ID of `id`, or `""` for the root scope.
+    ///
+    /// This is `id`'s nearest parent in the focus tree ([`Self::parent_of`]),
+    /// or the root scope (`""` key in [`Self::scope_histories`]) when `id`
+    /// has no parent. In this string model every parent link denotes an
+    /// enclosing scope surface, which is what
+    /// `sync_focus_tree_links_system` derives from the `ChildOf` chain of
+    /// bound surfaces (FOK-04).
     #[must_use]
     pub fn enclosing_scope_of(&self, id: &str) -> String {
         self.parent_of(id)
             .map_or_else(String::new, ToOwned::to_owned)
     }
 
-    /// Records `incoming` as the focused child of each enclosing scope on
-    /// its ancestor path (plus the root scope), mirroring Flutter's
-    /// `_setAsFocusedChildForScope` (`focus_manager.dart:1231-1235`):
-    /// the child is removed from the scope's history stack wherever it
-    /// was, then re-added most-recent-last — so each scope stack holds
-    /// every child at most once and its tail is the scope's
-    /// `focusedChild`.
+    /// Records `incoming` as the focused child of each enclosing scope.
+    ///
+    /// The update covers every scope on the ancestor path plus the root
+    /// scope, mirroring Flutter's `_setAsFocusedChildForScope`
+    /// (`focus_manager.dart:1231-1235`): the child is removed from the
+    /// scope's history stack wherever it was, then re-added
+    /// most-recent-last. So each scope stack holds every child at most
+    /// once, and its tail is the scope's `focusedChild`.
     pub(crate) fn record_scope_focus(&mut self, incoming: &str) {
         // Path from the focused node up: [incoming, parent, grandparent, …].
         let mut path: Vec<String> = vec![incoming.to_owned()];
@@ -169,17 +174,20 @@ impl FocusScopeState {
     }
 
     /// Pops the most recent remembered focused child of `outgoing`'s
-    /// enclosing scope that can still request focus, skipping `outgoing`
-    /// itself and entries that became unfocusable (WP-10/FOK-04). When
-    /// the remembered child is itself a scope node, the search descends
-    /// that scope's own history to its remembered leaf
+    /// enclosing scope that can still request focus.
+    ///
+    /// `outgoing` itself and entries that became unfocusable are skipped
+    /// (WP-10/FOK-04). When the remembered child is itself a scope node,
+    /// the search descends that scope's own history to its remembered leaf
     /// (Flutter's `focusedChild` descent in
     /// `FocusScopeNode._doRequestFocus(findFirstFocus: true)`,
-    /// `focus_manager.dart:1503-1524`) — returning the scope entry
-    /// itself would strand focus on an ancestor instead of the leaf
-    /// that was focused inside it. Returns `None` when the enclosing
-    /// scope's history has no usable entry (callers then fall back to
-    /// the enclosing scope itself, like Flutter).
+    /// `focus_manager.dart:1503-1524`). Returning the scope entry itself
+    /// would strand focus on an ancestor instead of the leaf that was
+    /// focused inside it.
+    ///
+    /// Returns `None` when the enclosing scope's history has no usable
+    /// entry; callers then fall back to the enclosing scope itself, like
+    /// Flutter.
     pub(crate) fn take_remembered_focus(&mut self, outgoing: Option<&str>) -> Option<String> {
         // Snapshot the scope key first so the borrow collapses to owned data.
         let scope_key = outgoing.map_or_else(String::new, |id| self.enclosing_scope_of(id));
@@ -202,13 +210,15 @@ impl FocusScopeState {
         found
     }
 
-    /// Descends `candidate`'s scope history (WP-10/FOK-04): while the
-    /// candidate is a scope node with a remembered focused child that
-    /// can still request focus, focus moves to that child (popping
-    /// entries that became unfocusable or are `outgoing`, mirroring
-    /// Flutter's cull loop, `focus_manager.dart:1503-1506`). Returns
-    /// the deepest usable descendant, or `candidate` itself when no
-    /// usable remembered child remains.
+    /// Descends `candidate`'s scope history to its deepest usable
+    /// remembered child.
+    ///
+    /// While the candidate is a scope node with a remembered focused child
+    /// that can still request focus, focus moves to that child, popping
+    /// entries that became unfocusable or are `outgoing` (mirroring
+    /// Flutter's cull loop, `focus_manager.dart:1503-1506`). Returns the
+    /// deepest usable descendant, or `candidate` itself when no usable
+    /// remembered child remains (WP-10/FOK-04).
     pub(crate) fn descend_remembered_focus(
         &mut self,
         mut candidate: String,
@@ -263,13 +273,16 @@ impl FocusScopeState {
         candidate
     }
 
-    /// Returns the scope-remembered focused child (descended to the
-    /// remembered leaf, WP-10/FOK-04): the most recent entry of the
-    /// root scope's history that can still request focus, descended
-    /// through nested scope histories like Flutter's `focusedChild`
-    /// chain (`focus_manager.dart:1400-1411,1508-1524`), else the
-    /// most recent usable entry of any other scope (keys scanned in
-    /// sorted order for determinism). `None` when nothing is remembered.
+    /// Returns the scope-remembered focused child, descended to its
+    /// remembered leaf.
+    ///
+    /// Reads the most recent entry of the root scope's history that can
+    /// still request focus, descended through nested scope histories like
+    /// Flutter's `focusedChild` chain
+    /// (`focus_manager.dart:1400-1411,1508-1524`). When the root has no
+    /// usable entry, the most recent usable entry of any other scope is
+    /// used (keys scanned in sorted order for determinism). `None` when
+    /// nothing is remembered. WP-10/FOK-04.
     #[must_use]
     pub fn remembered_focused_child(&self) -> Option<String> {
         if let Some(stack) = self.scope_histories.get("")
@@ -323,15 +336,20 @@ impl FocusScopeState {
         self.ancestors(id).contains(&ancestor)
     }
 
-    /// The `parentScope` edge target after `scope_node`: the first
-    /// traversable ID after (`forward`) or before (`!forward`) the scope
-    /// node itself in the effective order that belongs to the scope's
-    /// parent scope and is not inside `scope_node`'s subtree — Flutter
-    /// unfocuses the child scope and calls `nextFocus` /
+    /// The `parentScope` edge target after `scope_node`.
+    ///
+    /// Returns the first traversable ID after (`forward`) or before
+    /// (`!forward`) the scope node itself in the effective order that
+    /// belongs to the scope's parent scope and is not inside
+    /// `scope_node`'s subtree.
+    ///
+    /// Flutter unfocuses the child scope and calls `nextFocus` /
     /// `previousFocus` on the parent scope (`focus_traversal.dart:617-653`),
     /// landing on the node next to the scope, never on the scope entry
-    /// itself. `None` when the scope has no parent scope or no such
-    /// neighbor exists (callers fall back to `closedLoop`, like Flutter).
+    /// itself.
+    ///
+    /// `None` when the scope has no parent scope or no such neighbor
+    /// exists; callers fall back to `closedLoop`, like Flutter.
     pub(crate) fn after_scope_target(&self, scope_node: &str, forward: bool) -> Option<String> {
         let parent_scope = self.parent_of(scope_node)?.to_owned();
         let order: Vec<String> = self
@@ -588,18 +606,22 @@ fn entity_is_focus_excluded(
 ///
 /// For every bound surface under a marked ancestor (including the
 /// surface itself), the scope flags are forced to
-/// `canRequestFocus == false` + `skipTraversal == true` on entry —
-/// the setters unfocus a held focus toward the previously focused
-/// child, like Flutter — and restored from the surface's authored
-/// state when the mark leaves. Only transitions write, so a host's
-/// direct scope flag changes are never fought per frame. An
-/// [`InputFocus`] pointing into a marked subtree (bound surface or
+/// `canRequestFocus == false` + `skipTraversal == true` on entry. The
+/// setters unfocus a held focus toward the previously focused child,
+/// like Flutter.
+///
+/// The flags are restored from the surface's authored state when the
+/// mark leaves. Only transitions write, so a host's direct scope flag
+/// changes are never fought per frame.
+///
+/// An [`InputFocus`] pointing into a marked subtree (bound surface or
 /// not — design-crate widgets drive it directly) is cleared.
 ///
 /// Registered by `register_interaction_primitives` chained after
 /// `mirror_input_focus_system`, so a focus the mirror just published
 /// into an excluded subtree is cleared in the same frame and the
 /// mirror's loop guard absorbs the clear without resurrecting it.
+///
 /// Bevy's native tab engine does not read the marker; under it this
 /// sync still clears the mirrored `InputFocus`/scope pair.
 #[allow(
@@ -659,68 +681,87 @@ pub fn sync_focus_excluded_system(
 /// (registration) order by default, geometry-band reading order with
 /// [`super::focus::TraversalPolicy::ReadingOrder`] (rects from
 /// [`FocusScopeState::set_rect`]), or per-ID order keys with
-/// [`super::focus::TraversalPolicy::Ordered`]. Entries registered via
-/// [`FocusScopeState::register_skipped`] are skipped, and
-/// [`FocusScopeState::edge_behavior`] decides what happens at the ends.
-/// The system is optional-input safe: without a [`FocusScopeState`]
-/// resource it does nothing (message reads are still drained).
+/// [`super::focus::TraversalPolicy::Ordered`].
 ///
-/// Message-routed (WP-10/FOK-03): the step is driven by pressed
-/// `Tab` [`KeyboardInput`] events (synthesized from bare
-/// `ButtonInput` press edges in headless shapes with no message this
-/// frame), unlike `bevy_input_focus`'s tab observer, which reacts to
-/// messages dispatched through the focused entity (requiring the
-/// input-dispatch and tab-navigation plugins plus a primary window).
-/// This works with a bare `ButtonInput<KeyCode>` resource, headless
+/// Entries registered via [`FocusScopeState::register_skipped`] are
+/// skipped, and [`FocusScopeState::edge_behavior`] decides what happens at
+/// the ends. The system is optional-input safe: without a
+/// [`FocusScopeState`] resource it does nothing (message reads are still
+/// drained).
+///
+/// Message-routed (WP-10/FOK-03): the step is driven by pressed `Tab`
+/// [`KeyboardInput`] events (synthesized from bare `ButtonInput` press
+/// edges in headless shapes with no message this frame). This differs
+/// from `bevy_input_focus`'s tab observer, which reacts to messages
+/// dispatched through the focused entity (requiring the input-dispatch
+/// and tab-navigation plugins plus a primary window).
+///
+/// It works with a bare `ButtonInput<KeyCode>` resource, headless
 /// included. See the [`FocusScopeState`] docs for the full split.
 ///
-/// Double-step gate (WP-6/A-10, WP-22-1/F-01, WP-25-3/FOK-18): the
-/// [`NativeTabNavigationActive`] probe, latched by
-/// [`crate::UiFoundationPlugin`] from whether Bevy's native tab engine
-/// (`TabNavigationPlugin` + `InputDispatchPlugin`) is registered,
-/// conjoined with a primary window being present *and* the native
-/// engine gathering *from the current focus*
-/// ([`TabGroupGatherable::is_gatherable_for`] — plugin presence plus
-/// a window is not sufficient, because upstream `navigate` fails with
-/// `NoTabGroups`/`NoFocusableEntities` until a group actually gathers
-/// a stop, and a gathered stop *elsewhere* must not silence polling
-/// for a focus outside every group, which upstream would otherwise
-/// jump into a foreign group). While all three hold, Bevy's observer
-/// (attached to the primary window at `Startup`, fed by dispatch)
-/// owns `Tab`/`Shift+Tab` and this system skips stepping entirely —
-/// stepping here too would advance focus twice per press. Parentless
-/// UI root containers carry the materialized root group (F-38), so
-/// their focuses gather natively; focuses in roots without one keep
-/// polling. In every other shape this system is the one stepping
-/// engine, including windowed apps that never registered the engine
-/// (the previous window-only gate left those with a dead `Tab`:
-/// stepping off, no observer either), windowed apps whose engine is
-/// registered but no group gathers yet (the F-01 default-app shape),
-/// headless hosts whose registered observer has no window to attach
-/// to, and stacks with tab navigation but no dispatch to feed it. An
-/// absent probe resource (this system used standalone without the
-/// plugin) steps — the headless-first
-/// default; register [`crate::UiFoundationPlugin`] for the
-/// native-owned shapes. Under the native engine the scope is a
-/// mirror: Bevy moves `InputFocus`, and
+/// Double-step gate (WP-6/A-10, WP-22-1/F-01, WP-25-3/FOK-18): Bevy owns
+/// `Tab`/`Shift+Tab` only when all three conditions hold:
+///
+/// * The [`NativeTabNavigationActive`] probe is set.
+///   [`crate::UiFoundationPlugin`] latches it from whether Bevy's native
+///   tab engine (`TabNavigationPlugin` + `InputDispatchPlugin`) is
+///   registered.
+/// * A primary window is present.
+/// * The native engine gathers *from the current focus*
+///   ([`TabGroupGatherable::is_gatherable_for`]).
+///
+/// Plugin presence plus a window is not sufficient for the third
+/// condition: upstream `navigate` fails with
+/// `NoTabGroups`/`NoFocusableEntities` until a group actually gathers a
+/// stop.
+///
+/// A gathered stop *elsewhere* must also not silence polling for a focus
+/// outside every group, which upstream would otherwise jump into a
+/// foreign group.
+///
+/// While all three hold, Bevy's observer (attached to the primary window
+/// at `Startup`, fed by dispatch) owns `Tab`/`Shift+Tab` and this system
+/// skips stepping entirely; stepping here too would advance focus twice
+/// per press.
+///
+/// Parentless UI root containers carry the materialized root group
+/// (F-38), so their focuses gather natively; focuses in roots without one
+/// keep polling.
+///
+/// In every other shape this system is the one stepping engine, including:
+///
+/// * windowed apps that never registered the engine (the previous
+///   window-only gate left those with a dead `Tab`: stepping off, no
+///   observer either);
+/// * windowed apps whose engine is registered but no group gathers yet
+///   (the F-01 default-app shape);
+/// * headless hosts whose registered observer has no window to attach
+///   to;
+/// * stacks with tab navigation but no dispatch to feed it.
+///
+/// An absent probe resource (this system used standalone without the
+/// plugin) steps: the headless-first default. Register
+/// [`crate::UiFoundationPlugin`] for the native-owned shapes. Under the
+/// native engine the scope is a mirror: Bevy moves `InputFocus`, and
 /// `mirror_input_focus_system` follows it into this scope for bound
 /// entities. A processed `Tab` press also sets
 /// [`FocusScopeState::focus_visible`].
 ///
-/// `Shift+Tab` direction comes from the per-event held-modifier state
-/// of the message fold (FOK-05, see `super::focus_keys`): a `Shift`
-/// pressed in an earlier frame still counts, and its release clears it
-/// — message-only hosts need no `ButtonInput` snapshot for either.
+/// `Shift+Tab` direction comes from the per-event held-modifier state of
+/// the message fold (FOK-05, see `super::focus_keys`): a `Shift` pressed
+/// in an earlier frame still counts, and its release clears it.
+/// Message-only hosts need no `ButtonInput` snapshot for either.
 ///
-/// Ordering (WP-23-3/FOK-03): traversal is the terminal intent step,
-/// so the interaction registration chains this system after the
-/// handler/shortcut passes in both engines; a `Tab` stopped,
-/// shortcut-consumed, or already traversed by the dispatch
-/// terminal step (FOK-02) is recorded in
-/// [`FocusKeyFrameState`] and never steps here, and suspended
-/// dispatch never traverses. Stepped results publish to
-/// `InputFocus` in the same frame (the mirror's scope-side branch,
-/// since the mirror itself now runs before this pass).
+/// Ordering (WP-23-3/FOK-03): traversal is the terminal intent step, so
+/// the interaction registration chains this system after the
+/// handler/shortcut passes in both engines. A `Tab` that was stopped,
+/// shortcut-consumed, or already traversed by the dispatch terminal step
+/// (FOK-02) is recorded in [`FocusKeyFrameState`] and never steps here,
+/// and suspended dispatch never traverses.
+///
+/// Stepped results publish to `InputFocus` in the same frame (the
+/// mirror's scope-side branch, since the mirror itself now runs before
+/// this pass).
 pub fn handle_focus_traversal_system(
     mut messages: Option<MessageReader<KeyboardInput>>,
     keyboard: Option<Res<ButtonInput<KeyCode>>>,

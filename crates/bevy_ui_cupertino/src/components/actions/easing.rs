@@ -1,3 +1,9 @@
+//! Cubic easing helpers for the context-menu animation.
+//!
+//! Each helper delegates to a canonical foundation `EasingCurve` variant,
+//! so the context-menu curves share the foundation control points, period,
+//! and clamp and non-finite handling.
+
 // ── Cubic easing helpers ────────────────────────────────────────────────
 //
 // All four helpers delegate to the canonical foundation
@@ -22,12 +28,16 @@ pub(super) fn ease_out_sine(t: f32) -> f32 {
     EasingCurve::EaseOutSine.ease(t)
 }
 
-/// `Curves.elasticIn` (period 0.4), used by Flutter's open-menu drag
-/// spring-back (`_moveCurvedAnimation`,
-/// `cupertino/context_menu.dart:1279`): the offset collapses quickly and
-/// then oscillates with decaying amplitude around home. Delegates to
-/// the foundation `ElasticInCurve(0.4)` (`animation/curves.dart:1341,1350`:
-/// `-2^(10(t-1)) * sin(((t-1) - period/4) * 2π / period)`).
+/// `Curves.elasticIn` with period `0.4`, for the drag spring-back.
+///
+/// Flutter uses it for the open-menu drag spring-back
+/// (`_moveCurvedAnimation`, `cupertino/context_menu.dart:1279`).
+/// The offset collapses quickly, then oscillates around home with
+/// decaying amplitude.
+///
+/// Delegates to the foundation `ElasticInCurve(0.4)`
+/// (`animation/curves.dart:1341,1350`):
+/// `-2^(10(t-1)) * sin(((t-1) - period/4) * 2π / period)`.
 pub(super) fn ease_in_elastic(t: f32) -> f32 {
     EasingCurve::elastic_in(DEFAULT_ELASTIC_PERIOD).ease(t)
 }

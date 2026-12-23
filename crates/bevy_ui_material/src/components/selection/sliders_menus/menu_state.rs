@@ -22,13 +22,14 @@ use bevy_ui_foundation::{AnchorAlign, OverlayAnchorPlacement, numeric::interval_
 /// ([`Md3MenuState`], `Md3DropdownMenuState`, `Md3DropdownButtonState`).
 ///
 /// The three public states keep their documented fields (embedding this
-/// core would break exhaustive struct literals downstream), so the
-/// shared selection rules live here instead: a selection is accepted
-/// only for an enabled surface and an in-range index, and a stored
-/// selection clamps to `None` once its item disappears. The dropdown
-/// filter observer additionally maps a selection through
-/// `filtered_indices` with [`filtered_position`] — never by label
-/// equality, which picks the wrong row when labels repeat.
+/// core would break exhaustive struct literals downstream), so the shared
+/// selection rules live here instead: a selection is accepted only for an
+/// enabled surface and an in-range index, and a stored selection clamps to
+/// `None` once its item disappears.
+///
+/// The dropdown filter observer additionally maps a selection through
+/// `filtered_indices` with [`filtered_position`] — never by label equality,
+/// which picks the wrong row when labels repeat.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Md3DropdownStateCore {
     /// Whether the surface is open.
@@ -104,8 +105,10 @@ pub const MENU_DIVIDER_HEIGHT_DP: f32 = 16.0;
 /// The kind drives the width clamp (112–280 dp only for
 /// [`Self::PopupMenu`], `popup_menu.dart:45-47` vs the intrinsic
 /// `MenuAnchor` panel, `menu_anchor.dart:3667-3678`) and the opening
-/// duration (300 ms popup vs 500 ms menu anchor), so it lives on the
-/// builder/`Md3MenuTransition` rather than the public `Md3MenuState`.
+/// duration (300 ms popup vs 500 ms menu anchor).
+///
+/// It lives on the builder/`Md3MenuTransition` rather than the public
+/// `Md3MenuState`.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Md3MenuKind {
@@ -144,11 +147,13 @@ pub enum Md3PopupMenuPosition {
 /// Retained as the level-half helper of the continuous binding
 /// ([`ThemeElevation::at_dp`](crate::foundations::elevation::ThemeElevation::at_dp)):
 /// Flutter takes elevation as a free `double` (`popup_menu.dart:965`),
-/// the builders bind that exact height, and this helper only supplies
-/// the nearest rung (`0/1/3/6/8/12` dp, ties up). Non-finite input
-/// collapses to [`ElevationLevel::Level2`] (the M3 popup-menu default
-/// of 3 dp, `_PopupMenuDefaultsM3` in `popup_menu.dart:1839`) and
-/// negative input to [`ElevationLevel::Level0`].
+/// the builders bind that exact height, and this helper only supplies the
+/// nearest rung (`0/1/3/6/8/12` dp, ties up).
+///
+/// Non-finite input collapses to [`ElevationLevel::Level2`] (the M3
+/// popup-menu default of 3 dp, `_PopupMenuDefaultsM3` in
+/// `popup_menu.dart:1839`) and negative input to
+/// [`ElevationLevel::Level0`].
 #[must_use]
 pub(super) const fn menu_elevation_level_for_dp(dp: f32) -> ElevationLevel {
     if !dp.is_finite() {
@@ -157,16 +162,17 @@ pub(super) const fn menu_elevation_level_for_dp(dp: f32) -> ElevationLevel {
     ElevationLevel::nearest(dp)
 }
 
-/// Scroll offset that brings row `selected_index` into view, mirroring
-/// Flutter's `Scrollable.ensureVisible` for the `initialValue` row
-/// (`popup_menu.dart:992-995,1026-1028`): the minimal downwards scroll
-/// that makes the row's bottom edge visible, `0.0` when the row already
-/// fits, clamped to the scrollable range. Row tops accumulate the
-/// row height (`item_height_dp`, 48 dp by default —
-/// `MENU_ITEM_HEIGHT_DP`), the density `gap_dp` between children, and
-/// the 16 dp divider boxes that follow earlier rows
-/// (`popup_menu.dart:44`), matching the spawn-time height computation
-/// in `Md3Menu::spawn`.
+/// Scroll offset that brings row `selected_index` into view.
+///
+/// Mirrors Flutter's `Scrollable.ensureVisible` for the `initialValue` row
+/// (`popup_menu.dart:992-995,1026-1028`): the minimal downwards scroll that
+/// makes the row's bottom edge visible, `0.0` when the row already fits,
+/// clamped to the scrollable range.
+///
+/// Row tops accumulate the row height (`item_height_dp`, 48 dp by default —
+/// `MENU_ITEM_HEIGHT_DP`), the density `gap_dp` between children, and the
+/// 16 dp divider boxes that follow earlier rows (`popup_menu.dart:44`),
+/// matching the spawn-time height computation in `Md3Menu::spawn`.
 #[must_use]
 pub(super) fn initial_menu_scroll_offset_dp(
     items: &[Md3MenuItem],
@@ -226,6 +232,7 @@ impl Md3MenuKind {
 /// visual-density term, an 8 dp floor, and the
 /// `ButtonStyleButton.scaledPadding` 1x/2x/3x interpolation; the row spawn
 /// now calls the foundation function directly with the theme density.
+///
 /// This two-argument form keeps its original signature for existing
 /// callers and resolves density `0.0`, so at text scale 1 it yields the
 /// authored base padding and at scale 1.5 the 12 dp base yields 10 dp
@@ -238,14 +245,16 @@ pub const fn menu_scaled_padding_dp(base_dp: f32, text_scale: f32) -> f32 {
 /// Menu panel `(min_width, max_width)` for an entity anchor.
 ///
 /// Flutter's `crossAxisUnconstrained` (`menu_anchor.dart:264,384`)
-/// defaults to `true`: the panel renders at its natural size. The
-/// existing entity-anchor floor (`min_width` = anchor width, with the
-/// 112 dp floor for [`Md3MenuKind::PopupMenu`]) applies, and the
-/// popup-kind 280 dp cap is the only maximum. When constrained
-/// (`false`, as `DropdownMenu` sets it, `dropdown_menu.dart:1232`), the
-/// panel is capped at the anchor width — tight, so `min_width` follows
-/// the cap (also under the popup 280 dp ceiling) instead of exceeding
-/// it. `max_width` is `None` for an unbounded panel.
+/// defaults to `true`: the panel renders at its natural size. The existing
+/// entity-anchor floor (`min_width` = anchor width, with the 112 dp floor
+/// for [`Md3MenuKind::PopupMenu`]) applies, and the popup-kind 280 dp cap is
+/// the only maximum.
+///
+/// When constrained (`false`, as `DropdownMenu` sets it,
+/// `dropdown_menu.dart:1232`), the panel is capped at the anchor width —
+/// tight, so `min_width` follows the cap (also under the popup 280 dp
+/// ceiling) instead of exceeding it. `max_width` is `None` for an unbounded
+/// panel.
 #[must_use]
 pub(super) const fn menu_panel_width_constraints_dp(
     kind: Md3MenuKind,
@@ -438,9 +447,11 @@ pub struct Md3MenuItem {
     pub children: Vec<Self>,
     /// Per-item hover-open delay for this item's submenu panel in
     /// milliseconds (WP-27-2/F35, Flutter `SubmenuButton.hoverOpenDelay`,
-    /// `menu_anchor.dart:1771,1882-1892`); `None` inherits the menu
-    /// surface's [`Md3MenuState::hover_open_delay_secs`]. Stored in
-    /// whole milliseconds so the item type stays `Eq`.
+    /// `menu_anchor.dart:1771,1882-1892`).
+    ///
+    /// `None` inherits the menu surface's
+    /// [`Md3MenuState::hover_open_delay_secs`]. Stored in whole milliseconds
+    /// so the item type stays `Eq`.
     pub hover_open_delay_ms: Option<u32>,
 }
 
@@ -528,11 +539,12 @@ impl Md3MenuItem {
     }
 
     /// Sets this item's hover-open delay in seconds (Flutter
-    /// `SubmenuButton.hoverOpenDelay`, `menu_anchor.dart:1771`): the
-    /// submenu panel opens only after the pointer has rested on the
-    /// row this long, and leaving the row first cancels the opening.
-    /// Non-finite or negative input collapses to an immediate
-    /// (`0 ms`) opening. Wins over the menu-level delay.
+    /// `SubmenuButton.hoverOpenDelay`, `menu_anchor.dart:1771`): the submenu
+    /// panel opens only after the pointer has rested on the row this long,
+    /// and leaving the row first cancels the opening.
+    ///
+    /// Non-finite or negative input collapses to an immediate (`0 ms`)
+    /// opening. Wins over the menu-level delay.
     #[must_use]
     pub fn hover_open_delay_secs(mut self, delay_secs: f32) -> Self {
         self.hover_open_delay_ms = Some(hover_delay_ms_from_secs(delay_secs));
@@ -547,11 +559,12 @@ impl Md3MenuItem {
         self
     }
 
-    /// Effective hover-open delay in seconds for this item on a menu
-    /// whose surface delay is `menu_delay_secs`: the per-item value
-    /// when set, otherwise the menu value. Non-finite or negative
-    /// inputs resolve to `0.0` (open immediately, the Flutter
-    /// `Duration.zero` default, `menu_anchor.dart:1892`).
+    /// Effective hover-open delay in seconds for this item.
+    ///
+    /// Uses the per-item value when set, otherwise the menu surface delay
+    /// `menu_delay_secs`. Non-finite or negative inputs resolve to `0.0`
+    /// (open immediately, the Flutter `Duration.zero` default,
+    /// `menu_anchor.dart:1892`).
     #[must_use]
     pub fn resolved_hover_open_delay_secs(&self, menu_delay_secs: f32) -> f32 {
         self.hover_open_delay_ms.map_or_else(
@@ -614,71 +627,82 @@ pub struct Md3MenuState {
     /// Whether the menu ignores user input.
     pub disabled: bool,
     /// Extra placement offset in logical pixels from the anchor
-    /// (Flutter `PopupMenuButton.offset`). Physical: applied as
-    /// authored in both directions; see [`Self::alignment_offset`]
-    /// for the directional Flutter `MenuAnchor.alignmentOffset`.
+    /// (Flutter `PopupMenuButton.offset`).
+    ///
+    /// Physical: applied as authored in both directions; see
+    /// [`Self::alignment_offset`] for the directional Flutter
+    /// `MenuAnchor.alignmentOffset`.
     pub offset: Vec2,
     /// Whether the panel may render wider than its anchor
     /// (Flutter `MenuAnchor.crossAxisUnconstrained`,
-    /// `menu_anchor.dart:264`, default `true`). When `false` the
-    /// panel `Node` is capped at the anchor width (see
+    /// `menu_anchor.dart:264`, default `true`).
+    ///
+    /// When `false` the panel `Node` is capped at the anchor width (see
     /// `menu_panel_width_constraints_dp`).
     pub cross_axis_unconstrained: bool,
     /// Whether a tap on the anchor closes an open menu
     /// (Flutter `MenuAnchor.anchorTapClosesMenu`,
-    /// `menu_anchor.dart:260`, default `false`): the spawn-time
-    /// observer on the anchor entity closes the menu on `Activate`
-    /// only when this is `true`; it never opens the menu.
+    /// `menu_anchor.dart:260`, default `false`).
+    ///
+    /// The spawn-time observer on the anchor entity closes the menu on
+    /// `Activate` only when this is `true`; it never opens the menu.
     pub anchor_tap_closes_menu: bool,
     /// Directional placement offset from the anchor (Flutter
     /// `MenuAnchor.alignmentOffset`, `menu_anchor.dart:297-317`,
-    /// default `Offset.zero`): `dx` moves right in LTR and left in
-    /// RTL, so [`Self::effective_alignment_offset`] mirrors `dx`
-    /// under RTL. Added to the physical [`Self::offset`].
+    /// default `Offset.zero`).
+    ///
+    /// `dx` moves right in LTR and left in RTL, so
+    /// [`Self::effective_alignment_offset`] mirrors `dx` under RTL. Added to
+    /// the physical [`Self::offset`].
     pub alignment_offset: Vec2,
-    /// Whether a `PopupMenu`-kind panel opens over or under its
-    /// button (Flutter `PopupMenuButton.position`,
-    /// `popup_menu.dart:1656-1667`, theme default
-    /// [`Md3PopupMenuPosition::Over`] per `popup_menu_theme.dart:102-106`).
-    /// Applied only to [`Md3MenuKind::PopupMenu`] surfaces; other kinds
-    /// always hang below their anchor.
+    /// Whether a `PopupMenu`-kind panel opens over or under its button.
+    ///
+    /// Flutter's `PopupMenuButton.position` (`popup_menu.dart:1656-1667`)
+    /// defaults to [`Md3PopupMenuPosition::Over`]
+    /// (`popup_menu_theme.dart:102-106`). Applied only to
+    /// [`Md3MenuKind::PopupMenu`] surfaces; other kinds always hang below
+    /// their anchor.
     pub popup_position: Md3PopupMenuPosition,
     /// Index of the entry highlighted when the menu opens (Flutter
-    /// `PopupMenuButton.initialValue`, `popup_menu.dart:964,1018-1028`):
-    /// the display sync scrolls the panel so this row is visible
-    /// (see `initial_menu_scroll_offset_dp`) and the spawn paints it
-    /// highlighted like a selected row. `None` (default) opens scrolled
-    /// to the top with no initial highlight.
+    /// `PopupMenuButton.initialValue`, `popup_menu.dart:964,1018-1028`).
+    ///
+    /// The display sync scrolls the panel so this row is visible (see
+    /// `initial_menu_scroll_offset_dp`) and the spawn paints it highlighted
+    /// like a selected row. `None` (default) opens scrolled to the top with
+    /// no initial highlight.
     pub initial_selected_index: Option<usize>,
     /// Transient search highlight as an index into the current
-    /// [`Self::items`] list (md-inputs WP-8/T08): `DropdownMenu`
-    /// search computes the first matching entry and highlights it
-    /// without narrowing the list (`dropdown_menu.dart:603-629`,
-    /// `:1162-1184`). The highlight sync paints this row like a
-    /// selected row on popup surfaces; closing the menu clears it. Unlike
+    /// [`Self::items`] list (md-inputs WP-8/T08).
+    ///
+    /// `DropdownMenu` search computes the first matching entry and
+    /// highlights it without narrowing the list (`dropdown_menu.dart:603-629`,
+    /// `:1162-1184`). The highlight sync paints this row like a selected row
+    /// on popup surfaces; closing the menu clears it. Unlike
     /// [`Self::selected_index`] this is not a committed selection.
     pub highlighted_index: Option<usize>,
     /// Explicit row height in logical pixels, or `None` for the
-    /// [`MENU_ITEM_HEIGHT_DP`] default (md-inputs WP-8/T23): a
-    /// `DropdownButton` forwards its `itemHeight` (or the 24 dp dense
+    /// [`MENU_ITEM_HEIGHT_DP`] default (md-inputs WP-8/T23).
+    ///
+    /// A `DropdownButton` forwards its `itemHeight` (or the 24 dp dense
     /// height) here. Non-positive or non-finite values resolve to the
     /// default via [`Self::resolved_item_height_dp`].
     pub item_height: Option<f32>,
     /// Whether rows size to their content instead of a fixed height
-    /// (md-inputs WP-8/T23): `DropdownButton.itemHeight == null` maps
-    /// here, so row `Node`s carry no fixed `min_height` and Taffy
-    /// measures the label. Height estimates for the open animation
-    /// still use [`MENU_ITEM_HEIGHT_DP`].
+    /// (md-inputs WP-8/T23).
+    ///
+    /// `DropdownButton.itemHeight == null` maps here, so row `Node`s carry no
+    /// fixed `min_height` and Taffy measures the label. Height estimates for
+    /// the open animation still use [`MENU_ITEM_HEIGHT_DP`].
     pub item_height_auto: bool,
-    /// Delay in seconds before hovering a submenu entry opens its
-    /// panel (WP-27-2/F35, Flutter `SubmenuButton.hoverOpenDelay`
-    /// default `Duration.zero`, `menu_anchor.dart:1771,1892`): `0.0`
-    /// opens on hover entry exactly like before; a positive value
-    /// arms a per-row timer that opens the panel only after the
-    /// delay elapses and is cancelled when the pointer leaves the
-    /// row first. A per-item
-    /// [`Md3MenuItem::hover_open_delay_ms`] wins over this surface
-    /// default. Non-finite/negative values resolve to immediate.
+    /// Delay in seconds before hovering a submenu entry opens its panel
+    /// (WP-27-2/F35, Flutter `SubmenuButton.hoverOpenDelay` default
+    /// `Duration.zero`, `menu_anchor.dart:1771,1892`).
+    ///
+    /// `0.0` opens on hover entry exactly like before; a positive value arms
+    /// a per-row timer that opens the panel only after the delay elapses and
+    /// is cancelled when the pointer leaves the row first. A per-item
+    /// [`Md3MenuItem::hover_open_delay_ms`] wins over this surface default.
+    /// Non-finite/negative values resolve to immediate.
     pub hover_open_delay_secs: f32,
 }
 
@@ -692,8 +716,9 @@ impl Default for Md3MenuState {
 }
 
 impl Md3MenuState {
-    /// Directional alignment offset resolved for `direction`: `dx`
-    /// is mirrored under RTL (Flutter `menu_anchor.dart:3446-3456`),
+    /// Directional alignment offset resolved for `direction`.
+    ///
+    /// `dx` is mirrored under RTL (Flutter `menu_anchor.dart:3446-3456`),
     /// `dy` passes through. Non-finite components sanitise to `0.0`.
     #[must_use]
     pub const fn effective_alignment_offset(&self, direction: LayoutDirection) -> Vec2 {
@@ -706,10 +731,11 @@ impl Md3MenuState {
         Vec2::new(x, y)
     }
 
-    /// Total placement offset for `direction`: the physical
-    /// [`Self::offset`] plus the directional
-    /// [`Self::effective_alignment_offset`]. Non-finite physical
-    /// components sanitise to `0.0`.
+    /// Total placement offset for `direction`.
+    ///
+    /// The physical [`Self::offset`] plus the directional
+    /// [`Self::effective_alignment_offset`]. Non-finite physical components
+    /// sanitise to `0.0`.
     #[must_use]
     pub const fn effective_offset(&self, direction: LayoutDirection) -> Vec2 {
         let aligned = self.effective_alignment_offset(direction);
@@ -755,8 +781,9 @@ impl Md3MenuState {
         }
     }
 
-    /// Effective hover-open delay in seconds for `item` on this menu:
-    /// the per-item delay when set, otherwise this menu's
+    /// Effective hover-open delay in seconds for `item` on this menu.
+    ///
+    /// The per-item delay when set, otherwise this menu's
     /// [`Self::hover_open_delay_secs`] (sanitised to `0.0`). See
     /// [`Md3MenuItem::resolved_hover_open_delay_secs`].
     #[must_use]
@@ -764,10 +791,10 @@ impl Md3MenuState {
         item.resolved_hover_open_delay_secs(self.hover_open_delay_secs)
     }
 
-    /// Row height used for panel-height estimates and fixed row
-    /// `min_height`s: the explicit [`Self::item_height`] when finite
-    /// and positive, otherwise the 48 dp menu default
-    /// (`MENU_ITEM_HEIGHT_DP`, `dropdown.dart:36`).
+    /// Row height used for panel-height estimates and fixed row `min_height`s.
+    ///
+    /// The explicit [`Self::item_height`] when finite and positive, otherwise
+    /// the 48 dp menu default (`MENU_ITEM_HEIGHT_DP`, `dropdown.dart:36`).
     #[must_use]
     pub const fn resolved_item_height_dp(&self) -> f32 {
         match self.item_height {
@@ -805,9 +832,11 @@ impl Md3MenuState {
         self.open = true;
     }
 
-    /// Closes the menu and clears the submenu stack and any transient
-    /// search highlight (md-inputs WP-8/T08: the highlight describes
-    /// the typing run that just ended, not the next opening).
+    /// Closes the menu and clears the submenu stack and any transient search
+    /// highlight.
+    ///
+    /// The highlight describes the typing run that just ended, not the next
+    /// opening (md-inputs WP-8/T08).
     pub fn close(&mut self) {
         self.open = false;
         self.submenu_stack.clear();
@@ -864,9 +893,10 @@ impl Md3MenuState {
         Md3Dismissed { entity, reason }
     }
 
-    /// Foundation portal placement for an entity-anchored panel:
-    /// below the anchor, aligned to its directional start edge
-    /// (physical start in LTR, physical end in RTL), offset by
+    /// Foundation portal placement for an entity-anchored panel.
+    ///
+    /// Below the anchor, aligned to its directional start edge (physical
+    /// start in LTR, physical end in RTL), offset by
     /// [`Self::effective_offset`].
     #[must_use]
     pub(crate) const fn portal_placement(
@@ -887,7 +917,7 @@ impl Md3MenuState {
 ///
 /// The menu row list also contains dividers, so a row cannot derive its
 /// [`Md3MenuState::items`] index from its position among the children. The
-/// native [`MenuEvent`] observer uses this marker to record the selected entry.
+/// native `MenuEvent` observer uses this marker to record the selected entry.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Md3MenuItemIndex(pub(super) usize);
 
@@ -896,7 +926,9 @@ pub(crate) struct Md3MenuItemIndex(pub(super) usize);
 /// Flutter's `MenuAnchor` runs one controller with a 500 ms opening and
 /// 150 ms closing duration (`menu_anchor.dart:92-95`); the panel height,
 /// panel opacity, and per-item fades are three `CurvedAnimation`s over that
-/// controller. `raw` is the linear controller value; the curves in
+/// controller.
+///
+/// `raw` is the linear controller value; the curves in
 /// [`menu_height_fraction`], [`menu_opacity_fraction`], and
 /// [`menu_item_opacity`] shape it per direction.
 #[derive(Component, Debug, Clone, Copy)]
@@ -923,18 +955,19 @@ pub(crate) struct Md3MenuTransition {
     /// the display sync repaints row backgrounds from this colour
     /// whenever the highlight moves (md-inputs WP-8/T08).
     pub(super) highlight_color: Color,
-    /// Dropdown-kind focus watch (WP-A01): keyboard focus has been
-    /// inside the menu or its anchor subtree since the menu opened.
+    /// Dropdown-kind focus watch (WP-A01): keyboard focus has been inside
+    /// the menu or its anchor subtree since the menu opened.
+    ///
     /// Focus loss closes an armed dropdown with
     /// [`DismissReason::OutsideClick`](crate::core::events::DismissReason::OutsideClick);
-    /// a dropdown opened without focus inside (programmatic or
-    /// headless activation) stays open until focus enters and leaves.
+    /// a dropdown opened without focus inside (programmatic or headless
+    /// activation) stays open until focus enters and leaves.
     pub(super) focus_was_inside: bool,
-    /// Whether the current open run has announced
-    /// `Md3MenuOpened`: the display sync latches it on the
-    /// closed→open edge (and scrolls the `initialValue` row into
-    /// view), then clears it on close so the next open announces
-    /// again. Spawned-open menus start latched, so they never
+    /// Whether the current open run has announced `Md3MenuOpened`.
+    ///
+    /// The display sync latches it on the closed→open edge (and scrolls the
+    /// `initialValue` row into view), then clears it on close so the next
+    /// open announces again. Spawned-open menus start latched, so they never
     /// announce a transition nobody observed.
     pub(super) announced_open: bool,
 }

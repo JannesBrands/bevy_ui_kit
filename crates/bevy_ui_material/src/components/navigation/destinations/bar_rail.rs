@@ -654,16 +654,19 @@ impl<A: Bundle> Md3NavigationRail<A> {
     ///
     /// Md-nav WP-26-6/NAV-01: the value is continuous, like Flutter's
     /// `Alignment(0, groupAlignment)` inside the `Flexible` group slot
-    /// (`navigation_rail.dart:566-568`) — the non-scrollable rail
-    /// hangs a spacer pair with `flex_grow` ratio `(a + 1) : (1 - a)`
-    /// around the group, so `0.25` puts the group at 62.5 % of the
-    /// free height instead of bucketing to start/centre/end. The
-    /// leading (FAB) slot at the top and a `trailingAtBottom` widget
-    /// stay fixed outside the group (Flutter `:562-569`); a leading
-    /// or trailing inside the group (`leadingAtTop: false` /
-    /// `trailingAtBottom: false`) moves with it. Scrollable rails
-    /// ignore the value (their group fills the scroll viewport,
-    /// Flutter's `SingleChildScrollView` inside the same `Align`).
+    /// (`navigation_rail.dart:566-568`).
+    ///
+    /// The non-scrollable rail hangs a spacer pair with `flex_grow` ratio
+    /// `(a + 1) : (1 - a)` around the group, so `0.25` puts the group at
+    /// 62.5 % of the free height instead of bucketing to start/centre/end.
+    ///
+    /// The leading (FAB) slot at the top and a `trailingAtBottom` widget stay
+    /// fixed outside the group (Flutter `:562-569`); a leading or trailing
+    /// inside the group (`leadingAtTop: false` / `trailingAtBottom: false`)
+    /// moves with it.
+    ///
+    /// Scrollable rails ignore the value (their group fills the scroll
+    /// viewport, Flutter's `SingleChildScrollView` inside the same `Align`).
     #[must_use]
     pub const fn group_alignment(mut self, alignment: f32) -> Self {
         self.group_alignment_explicit = true;

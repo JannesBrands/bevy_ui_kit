@@ -105,9 +105,10 @@ impl SafeAreaInsets {
 /// `MediaQuery.viewPadding`).
 ///
 /// This is a Bevy [`Resource`] like [`SafeAreaInsets`]; Bevy/winit has
-/// no OS source for it on desktop, so hosts fill it. A [`SafeAreaNode`]
-/// with `maintain_bottom_view_padding` reads its bottom edge from here
-/// instead of from [`SafeAreaInsets`], mirroring Flutter's
+/// no OS source for it on desktop, so hosts fill it.
+///
+/// A [`SafeAreaNode`] with `maintain_bottom_view_padding` reads its bottom
+/// edge from here instead of from [`SafeAreaInsets`], mirroring Flutter's
 /// `SafeArea.maintainBottomViewPadding` (`widgets/safe_area.dart:117-119`):
 /// the bar keeps its bottom inset while the keyboard is open, where the
 /// plain padding (`viewPadding - viewInsets`) has already collapsed.
@@ -155,14 +156,19 @@ impl ViewPaddingInsets {
 ///
 /// This is a Bevy [`Resource`] like [`SafeAreaInsets`] and
 /// [`ViewPaddingInsets`]; Bevy/winit has no OS source for keyboard insets
-/// on desktop, so hosts fill it. [`sync_safe_area_system`] derives the
-/// usable padding as `max(0, basis - view_insets)` per edge — Flutter's
-/// `MediaQuery.padding` derivation (`widgets/media_query.dart`:
-/// "padding is calculated by taking `max(0.0, viewPadding -
-/// viewInsets)`") — where the basis is [`ViewPaddingInsets`], falling
-/// back to the legacy [`SafeAreaInsets`] value while no view padding is
-/// driven. The resource itself is never rewritten by the sync, so
-/// closing the keyboard restores the full padding on its own.
+/// on desktop, so hosts fill it.
+///
+/// [`sync_safe_area_system`] derives the usable padding as
+/// `max(0, basis - view_insets)` per edge, where the basis is
+/// [`ViewPaddingInsets`], falling back to the legacy [`SafeAreaInsets`]
+/// value while no view padding is driven.
+///
+/// This is Flutter's `MediaQuery.padding` derivation
+/// (`widgets/media_query.dart`: "padding is calculated by taking
+/// `max(0.0, viewPadding - viewInsets)`").
+///
+/// The resource itself is never rewritten by the sync, so closing the
+/// keyboard restores the full padding on its own.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Resource)]
 pub struct ViewInsets {
     /// Inset from the top edge, in logical pixels.
@@ -285,10 +291,12 @@ impl<T: Copy> UiRect<T> {
 /// Marks a node whose padding is driven by [`SafeAreaInsets`].
 ///
 /// [`Self::edges`] opts a single edge into safe-area padding. All edges are
-/// enabled by default. The sync writes additively (Flutter's `SafeArea`
-/// wraps the child in a `Padding`, `widgets/safe_area.dart:121-127`): the
-/// author's own padding — captured in [`SafeAreaBase`] — is preserved and
-/// the safe-area term is added on top, instead of replacing the padding.
+/// enabled by default.
+///
+/// The sync writes additively (Flutter's `SafeArea` wraps the child in a
+/// `Padding`, `widgets/safe_area.dart:121-127`): the author's own padding
+/// — captured in [`SafeAreaBase`] — is preserved and the safe-area term is
+/// added on top, instead of replacing the padding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
 pub struct SafeAreaNode {
     /// Per-edge opt-in flags (`top`/`right`/`bottom`/`left`).
@@ -382,27 +390,32 @@ pub struct SafeAreaMinimum(
 ///
 /// Flutter composes `SafeArea` (a `Padding` wrapper) *around* the child's
 /// own padding (`widgets/safe_area.dart:121-127`); this fused-node model
-/// keeps the two terms apart explicitly: [`sync_safe_area_system`] writes
-/// `author_basis + safe_area_term` per edge, where the author basis is
-/// this component's `padding`. The [`SafeArea`] builder captures its
-/// style padding here at spawn. A bare [`SafeAreaNode`] inserted by hand
-/// (the Cupertino insert paths) has no base yet, so the first sync sight
-/// captures the node's current padding — insert the node (and this base,
-/// when it differs from the spawned padding) before the first frame runs
-/// the sync, or already-folded values become the basis. A later host edit
-/// to `Node.padding` is detected as drift (the live padding no longer
-/// matches what the sync last wrote) and re-captured as the new author
-/// basis, so host edits survive instead of being overwritten by the stale
-/// snapshot (ADAPT-12). Hosts can also change the basis explicitly by
-/// writing this component.
+/// keeps the two terms apart explicitly.
+///
+/// [`sync_safe_area_system`] writes `author_basis + safe_area_term` per
+/// edge, where the author basis is this component's `padding`.
+///
+/// The [`SafeArea`] builder captures its style padding here at spawn. A bare
+/// [`SafeAreaNode`] inserted by hand (the Cupertino insert paths) has no base
+/// yet, so the first sync sight captures the node's current padding. Insert
+/// the node (and this base, when it differs from the spawned padding) before
+/// the first frame runs the sync, or already-folded values become the basis.
+///
+/// A later host edit to `Node.padding` is detected as drift (the live
+/// padding no longer matches what the sync last wrote) and re-captured as
+/// the new author basis, so host edits survive instead of being overwritten
+/// by the stale snapshot (ADAPT-12). Hosts can also change the basis
+/// explicitly by writing this component.
 ///
 /// A positive safe-area term on a pixel basis sums in pixels; a
 /// non-pixel (`Percent`/`Auto`) basis stays verbatim on the owner node
 /// and the positive dp term is carried by a synthetic
 /// [`PaddingDeltaLayer`] child around the owner's children, so the
 /// authored percent/auto value and the inset both apply in layout
-/// (ADAPT-12, ADAPT-30). A zero term also preserves the basis verbatim,
-/// so a percent author padding survives zero insets untouched.
+/// (ADAPT-12, ADAPT-30).
+///
+/// A zero term also preserves the basis verbatim, so a percent author
+/// padding survives zero insets untouched.
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
 pub struct SafeAreaBase {
     /// Node padding before any safe-area inset is added.
@@ -429,10 +442,11 @@ impl SafeAreaBase {
 ///
 /// Spawns a [`SafeAreaNode`] so [`sync_safe_area_system`] can add the current
 /// [`SafeAreaInsets`] on top of the style padding, which is captured as the
-/// [`SafeAreaBase`] author basis at spawn (the style padding the builder
-/// carries is therefore *added to*, never replaced — set it only for
-/// padding that should sit inside the safe-area term, like Flutter's inner
-/// `Padding` inside `SafeArea`).
+/// [`SafeAreaBase`] author basis at spawn.
+///
+/// The style padding the builder carries is therefore *added to*, never
+/// replaced — set it only for padding that should sit inside the safe-area
+/// term, like Flutter's inner `Padding` inside `SafeArea`.
 #[derive(Default)]
 pub struct SafeArea {
     style: UiStyle,
@@ -536,17 +550,18 @@ const MAX_SAFE_AREA_ANCESTORS: usize = 64;
 /// Adds the derived padding on top of the author basis of every
 /// [`SafeAreaNode`].
 ///
-/// The global padding source is derived, never read verbatim: the basis
-/// is [`ViewPaddingInsets`], falling back to the legacy [`SafeAreaInsets`]
-/// value while no view padding is driven (the struct is all-zero), and
-/// the derived padding is `max(0, basis - view_insets)` per edge —
-/// Flutter's `MediaQuery.padding` derivation
-/// (`widgets/media_query.dart`). Legacy hosts that only ever set
-/// [`SafeAreaInsets`] therefore keep working unchanged (zero basis and
-/// zero view insets derive back to the legacy value), while a host that
-/// drives only [`ViewInsets`] (the keyboard) shrinks the legacy padding
-/// and restores it when the keyboard closes, because the basis resources
-/// are read-only here and never overwritten with shrunk values.
+/// The global padding source is derived, never read verbatim: the basis is
+/// [`ViewPaddingInsets`], falling back to the legacy [`SafeAreaInsets`]
+/// value while no view padding is driven (the struct is all-zero). The
+/// derived padding is `max(0, basis - view_insets)` per edge, Flutter's
+/// `MediaQuery.padding` derivation (`widgets/media_query.dart`).
+///
+/// Legacy hosts that only ever set [`SafeAreaInsets`] therefore keep
+/// working unchanged: zero basis and zero view insets derive back to the
+/// legacy value. A host that drives only [`ViewInsets`] (the keyboard)
+/// shrinks the legacy padding and restores it when the keyboard closes,
+/// because the basis resources are read-only here and never overwritten
+/// with shrunk values.
 ///
 /// Semantics mirror Flutter's `SafeArea` (`widgets/safe_area.dart:110-127`)
 /// and `MediaQueryData.removePadding`
@@ -556,47 +571,48 @@ const MAX_SAFE_AREA_ANCESTORS: usize = 64;
 ///   `author_basis + max(edge_enabled ? source : 0, minimum)`, where the
 ///   author basis comes from [`SafeAreaBase`] (captured from the node's
 ///   padding on first sight when the component is absent) and the
-///   minimum defaults to `0` without a [`SafeAreaMinimum`] component —
-///   a disabled edge without a minimum therefore keeps its author
+///   minimum defaults to `0` without a [`SafeAreaMinimum`] component.
+/// * A disabled edge without a minimum therefore keeps its author
 ///   padding, and repeated syncs re-derive from the basis instead of
 ///   accreting. Pixel author bases sum on the node; a non-pixel
 ///   (`Percent`/`Auto`) edge keeps its basis and puts the positive dp
 ///   term on a synthetic [`PaddingDeltaLayer`] child so neither term is
-///   lost (ADAPT-30). This is the same additive policy Md3's safe-area
-///   fold uses; the two used to disagree (Md3 summed, the foundation
-///   sync replaced enabled edges and floored disabled ones).
+///   lost (ADAPT-30).
+/// * This is the same additive policy Md3's safe-area fold uses; the
+///   two used to disagree (Md3 summed, the foundation sync replaced
+///   enabled edges and floored disabled ones).
 /// * Residual consumption: two residuals are carried per edge down the
-///   ancestor walk — the remaining derived padding and the remaining
-///   view padding. An enabled ancestor removes its padding *source*
-///   amount (its residual padding before minimum, author basis, and the
+///   ancestor walk, the remaining derived padding and the remaining view
+///   padding. An enabled ancestor removes its padding *source* amount
+///   (its residual padding before minimum, author basis, and the
 ///   `maintain_bottom_view_padding` substitution) from both:
 ///   `residual_view = max(0, residual_view - residual_padding)`,
-///   `residual_padding = 0`. So an outer bottom with shrunk padding `0`
-///   against a view padding of `34` leaves the inner node a view
-///   residual of `34`, while an outer padding of `34` leaves `0` — the
-///   exact `removePadding` arithmetic. Residuals are recomputed from
-///   the resources every frame, so toggling an ancestor's edges
-///   re-derives descendants immediately.
+///   `residual_padding = 0`.
+/// * So an outer bottom with shrunk padding `0` against a view padding of
+///   `34` leaves the inner node a view residual of `34`, while an outer
+///   padding of `34` leaves `0`: the exact `removePadding` arithmetic.
+///   Residuals are recomputed from the resources every frame, so toggling
+///   an ancestor's edges re-derives descendants immediately.
 /// * A node with `maintain_bottom_view_padding` reads its bottom source
 ///   from the residual view padding instead of the residual padding
 ///   (Flutter's `maintainBottomViewPadding`,
 ///   `widgets/safe_area.dart:117-119`).
-/// * Per-subtree shadowing (WP-24-3/ADAPT-01): the residuals start
-///   from the nearest [`MediaQueryDataComponent`]
-///   ([`nearest_media_query`](crate::media_query::nearest_media_query)):
-///   a pane, display-feature sub-screen, scaffold body, or window
+/// * Per-subtree shadowing (WP-24-3/ADAPT-01): the residuals start from
+///   the nearest [`MediaQueryDataComponent`]
+///   ([`nearest_media_query`](crate::media_query::nearest_media_query)).
+///   A pane, display-feature sub-screen, scaffold body, or window
 ///   ancestor's `padding`/`view_padding` replaces the global
 ///   resource-derived pair, exactly like Flutter's `SafeArea` reading
 ///   `MediaQuery.paddingOf(context)` (`widgets/safe_area.dart:115`).
-///   The ancestor-consumption replay then only covers `SafeAreaNode`
+/// * The ancestor-consumption replay then only covers `SafeAreaNode`
 ///   ancestors *below* that hosting entity: everything above it is
-///   already reflected in the hosted value (the scaffold body
-///   surgery and the display-feature `removeDisplayFeatures` publish
-///   their reduced values there), so replaying it would subtract
-///   twice. With no hosting ancestor the global pair and the full
-///   replay apply, as before. Auto-maintained per-window components
-///   mirror the resource fields (ADAPT-04), so they never shadow the
-///   resource with creation-time defaults.
+///   already reflected in the hosted value (the scaffold body surgery and
+///   the display-feature `removeDisplayFeatures` publish their reduced
+///   values there), so replaying it would subtract twice. With no hosting
+///   ancestor the global pair and the full replay apply, as before.
+/// * Auto-maintained per-window components mirror the resource fields
+///   (ADAPT-04), so they never shadow the resource with creation-time
+///   defaults.
 ///
 /// Insets are sanitized here as well, so direct writes to the resource
 /// fields cannot produce negative or non-finite padding.

@@ -16,6 +16,9 @@ use super::common::*;
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
+/// Builds the Flutter-style sequence used by the tween sample.
+///
+/// The weights are 50% ramp from 0 to 1, 20% hold at 1, then 30% ramp back to 0.
 fn flutter_sequence() -> TweenSequence<f32> {
     TweenSequence::<f32>::new(vec![
         TweenSequenceItem::new(Tween::new(0.0, 1.0), 50.0),
@@ -24,6 +27,9 @@ fn flutter_sequence() -> TweenSequence<f32> {
     ])
 }
 
+/// Steps a progress value through `Tween`, `TweenSequence` and a flipped sequence.
+///
+/// Each sample is shown on a bar whose width follows the sequence value.
 pub(super) fn tweens_tween_sequence(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -88,6 +94,7 @@ pub(super) fn tweens_tween_sequence(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Returns the seven named easing curves cycled by the curve sample.
 fn demo_curves() -> [(&'static str, EasingCurve); 7] {
     [
         ("Linear", EasingCurve::Linear),
@@ -100,6 +107,7 @@ fn demo_curves() -> [(&'static str, EasingCurve); 7] {
     ]
 }
 
+/// Formats a curve's name, sampled ease values and target scale for the label.
 fn curve_summary(name: &str, curve: EasingCurve, scale: f32) -> String {
     format!(
         "{name} · ease(0.25)={:.2} · ease(0.50)={:.2} · ease(0.75)={:.2} · scale target {scale:.2}",
@@ -109,6 +117,10 @@ fn curve_summary(name: &str, curve: EasingCurve, scale: f32) -> String {
     )
 }
 
+/// Cycles standard and bounce/elastic curves on an `AnimatedScale`.
+///
+/// A controller-bound `CurvedAnimation` handle is shown too, but stays static
+/// because its controller is never started and no host stepper is registered.
 pub(super) fn easing_curve_curved_animation(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -228,6 +240,10 @@ pub(super) fn easing_curve_curved_animation(cx: &mut SampleContext<'_, '_, '_>) 
     );
 }
 
+/// Returns one of three springs, cycling by index, with a display name.
+///
+/// The variants are underdamped (ratio 0.35), critically damped (1.0) and
+/// overdamped (1.8).
 fn demo_spring(index: usize) -> (SpringDescription, &'static str) {
     match index % 3 {
         0 => (
@@ -245,9 +261,14 @@ fn demo_spring(index: usize) -> (SpringDescription, &'static str) {
     }
 }
 
+/// Sample index for the `SpringSimulation` probe button.
 #[derive(Component, Clone, Copy, Default)]
 struct Probe(usize);
 
+/// Retargets a spring-driven box across damping ratios.
+///
+/// The probe button also samples `SpringSimulation` at fixed times using an
+/// explicit `Tolerance`.
 pub(super) fn springs_simulations(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -394,6 +415,10 @@ pub(super) fn springs_simulations(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Cycles normal, reduced-scale and reduced-snap motion modes.
+///
+/// Timed and spring boxes are retargeted so their response under
+/// `UiMotionConfig` can be compared.
 pub(super) fn ui_motion_config_reduced_motion(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,
@@ -508,6 +533,9 @@ pub(super) fn ui_motion_config_reduced_motion(cx: &mut SampleContext<'_, '_, '_>
     );
 }
 
+/// Pairs `AnimatedTransformState` with `AnimatedBoxState` on one entity.
+///
+/// Scale, rotation and offset are interpolated together as a single group.
 pub(super) fn animated_transform_state(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::foundation_page(
         cx,

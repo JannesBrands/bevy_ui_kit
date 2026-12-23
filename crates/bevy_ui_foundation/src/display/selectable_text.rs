@@ -5,16 +5,20 @@
 //! renders a `Text` the user can select and copy from, with
 //! `showCursor = false` and `cursorWidth = 2.0` by default
 //! (`selectable_text.dart:173,182`) and interactive selection on
-//! (`:190`). This builder is the foundation composition of that
-//! widget: a real Bevy `Text` entity tree (spawned through
-//! [`UiText`](super::UiText), so scaler/default-style syncs apply
-//! unchanged), a [`SelectableTextState`] holding a read-only
-//! grapheme [`TextEditCore`](crate::TextEditCore), pointer
-//! press/drag selection through the shared glyph hit-test (WP-6),
-//! selection paint by span splitting, optional
-//! [`SelectionHandle`](super::SelectionHandle)s, an optional
-//! caret (only when `show_cursor` is set — the Flutter default
-//! paints none), and an optional portal-anchored toolbar (WP-11/M02).
+//! (`:190`).
+//!
+//! This builder is the foundation composition of that widget: a real
+//! Bevy `Text` entity tree (spawned through [`UiText`](super::UiText),
+//! so scaler/default-style syncs apply unchanged) and a
+//! [`SelectableTextState`] holding a read-only grapheme
+//! [`TextEditCore`](crate::TextEditCore).
+//!
+//! On top of that state it adds pointer press/drag selection through
+//! the shared glyph hit-test (WP-6), selection paint by span
+//! splitting, optional [`SelectionHandle`](super::SelectionHandle)s,
+//! an optional caret (only when `show_cursor` is set — the Flutter
+//! default paints none), and an optional portal-anchored toolbar
+//! (WP-11/M02).
 //!
 //! Deliberate simplifications, recorded against the plan verdicts:
 //!
@@ -24,17 +28,20 @@
 //!   selection model (Flutter's `selection_area.dart:46`): a drag
 //!   cannot extend a selection across sibling widgets, and no
 //!   registry coordinates selection between multiple
-//!   `UiSelectableText` roots. Adding that needs a cross-entity
-//!   selection registry and a different paint sync, so it is
-//!   scheduled for a later wave rather than patched onto the
-//!   single-run path (M01).
+//!   `UiSelectableText` roots.
+//!
+//!   Adding that needs a cross-entity selection registry and a
+//!   different paint sync, so it is scheduled for a later wave rather
+//!   than patched onto the single-run path (M01).
 //! * `UiText` spans and limits are not carried — there is no
 //!   authored multi-span projection: the paint sync owns the text
 //!   sections (before / selected / after), so authored spans are
-//!   dropped at spawn and `UiTextLimits` is stripped — selection
+//!   dropped at spawn and `UiTextLimits` is stripped (selection
 //!   paint and limits rewriting would fight over the same `Text`
-//!   string. Multi-section text goes through `UiText`; selectable
-//!   text is the plain single-run case.
+//!   string).
+//!
+//!   Multi-section text goes through `UiText`; selectable text is the
+//!   plain single-run case.
 //! * No magnifier (M02 verdict, TXT-02): there is no touch
 //!   magnifier/loupe projection for handle drags; handles +
 //!   toolbar cover the desktop share of Flutter's touch selection
@@ -125,8 +132,10 @@ pub(super) fn resolved_text_entity(owner: Entity, state: &SelectableTextState) -
 /// source of truth for value/caret/selection (WP-2 coordinates);
 /// this widget never mutates the value through its UI — hosts may
 /// replace the text through [`Self::set_text`], which the paint
-/// sync re-renders. Pointer observers, selection handles, and the
-/// toolbar all write through the same setters a host uses.
+/// sync re-renders.
+///
+/// Pointer observers, selection handles, and the toolbar all write
+/// through the same setters a host uses.
 #[derive(Component, Debug, Clone, PartialEq)]
 #[component(
     on_remove = despawn_selectable_toolbar,
@@ -270,11 +279,12 @@ impl SelectableTextState {
         self.core.has_selection()
     }
 
-    /// Flag-level selection policy: this is a read-only surface, so
-    /// copy and select-all follow WP-3's matrix for
-    /// `read_only = true` (Flutter `editable_text.dart:965-981`),
-    /// with `interactive_selection = false` additionally refusing
-    /// selection outright.
+    /// Selection policy flags for this read-only surface.
+    ///
+    /// Copy and select-all follow WP-3's matrix for `read_only = true`
+    /// (Flutter `editable_text.dart:965-981`); with
+    /// `interactive_selection` off, selection itself is refused as
+    /// well.
     #[must_use]
     pub const fn selection_policy(&self) -> TextSelectionPolicy {
         let mut policy = TextSelectionPolicy::new(false, true, false);
@@ -367,12 +377,13 @@ impl SelectableTextState {
         self.core.select_paragraph_at(grapheme, false);
     }
 
-    /// Moves one selection endpoint to `grapheme` (handle drag):
-    /// the start handle re-anchors at the hit (clamped to the
-    /// current end), the end handle moves the caret (clamped to
-    /// the current start). Handles never cross in this simplified
-    /// model — Flutter swaps handle roles on a cross; the clamp
-    /// keeps the endpoints ordered instead.
+    /// Moves one selection endpoint to `grapheme` (handle drag).
+    ///
+    /// The start handle re-anchors at the hit (clamped to the current
+    /// end), the end handle moves the caret (clamped to the current
+    /// start). Handles never cross in this simplified model — Flutter
+    /// swaps handle roles on a cross; the clamp keeps the endpoints
+    /// ordered instead.
     pub fn move_selection_endpoint(
         &mut self,
         side: SelectionHandleSide,
@@ -409,6 +420,9 @@ impl SelectableTextState {
             .collect()
     }
 
+    /// Sums the grapheme counts of the painted sections (the hit
+    /// test's document length, maxed with the core length by the
+    /// caller).
     fn painted_segments_grapheme_total(&self) -> usize {
         self.painted_segments
             .iter()
@@ -418,10 +432,12 @@ impl SelectableTextState {
 }
 
 /// Despawns the owner's toolbar portal when its state is removed
-/// or its entity despawns (issue #44): the portal is a sibling of
-/// the text under the shared parent, so the hierarchy alone never
-/// takes it along. `try_despawn` keeps the parent-cascade and
-/// toolbar-first orders (portal already gone) harmless no-ops.
+/// or its entity despawns (issue #44).
+///
+/// The portal is a sibling of the text under the shared parent, so
+/// the hierarchy alone never takes it along. `try_despawn` keeps the
+/// parent-cascade and toolbar-first orders (portal already gone)
+/// harmless no-ops.
 fn despawn_selectable_toolbar(mut world: DeferredWorld, context: HookContext) {
     let Some(portal) = world
         .get::<SelectableTextState>(context.entity)
@@ -504,6 +520,7 @@ pub struct SelectableTextToolbarPortal {
 /// The builder wraps a [`UiText`]: text styling (`size`, `color`,
 /// `font`, `align`, `soft_wrap`, `line_height`) delegates to it, and
 /// `Styled` targets the text node's style exactly like `UiText`.
+///
 /// The spawned tree is an unstyled wrapper root carrying
 /// [`SelectableTextState`], observers, handles, caret, and toolbar
 /// portal, with the Bevy `Text` entity as its child.
@@ -583,9 +600,11 @@ impl UiSelectableText {
         self.delegate(|inner| inner.align(align))
     }
 
-    /// Enables or disables soft wrapping (delegates to `UiText`, so
-    /// the value counts as explicit for the default-style
-    /// inheritance exactly like a direct `UiText::soft_wrap` call).
+    /// Enables or disables soft wrapping.
+    ///
+    /// Delegates to `UiText`, so the value counts as explicit for the
+    /// default-style inheritance exactly like a direct
+    /// `UiText::soft_wrap` call.
     #[must_use]
     pub fn soft_wrap(self, soft_wrap: bool) -> Self {
         self.delegate(|inner| inner.soft_wrap(soft_wrap))
@@ -855,10 +874,11 @@ impl SelectableTextLayouts<'_, '_> {
 }
 
 /// Press observer: places the caret under the pointer, or selects
-/// the word/paragraph on a double/triple press (Flutter
-/// `editable_text.dart:1668-1678`, `text_selection.dart:2958-2970,
-/// 3083`). Presses landing on a selection handle belong to the
-/// handle drag that follows.
+/// the word/paragraph on a double/triple press.
+///
+/// Matches Flutter `editable_text.dart:1668-1678` and
+/// `text_selection.dart:2958-2970, 3083`. Presses landing on a
+/// selection handle belong to the handle drag that follows.
 fn on_selectable_pointer_press(
     press: On<PointerPress>,
     mut states: Query<&mut SelectableTextState>,
@@ -895,8 +915,10 @@ fn on_selectable_pointer_press(
 }
 
 /// Drag observer: extends the selection from the press anchor to
-/// the pointer (handle drags are excluded — they move one endpoint
-/// through their own observer and must not also extend).
+/// the pointer.
+///
+/// Handle drags are excluded: they move one endpoint through their
+/// own observer and must not also extend the selection.
 fn on_selectable_pointer_drag(
     drag: On<PointerDrag>,
     mut states: Query<&mut SelectableTextState>,
@@ -984,13 +1006,14 @@ fn paint_segments(state: &SelectableTextState) -> Vec<String> {
 /// Rewrites each owner's text sections on selection, value, or
 /// selection-colour change.
 ///
-/// Span children carry the base-style/scaler markers, so theme
-/// and text-scale changes reach them without a repaint. The root
-/// `Text` carries the before-section and up to two `TextSpan`
-/// children carry the selected (highlighted) and after-sections,
-/// inheriting the root font/colour/base markers so the scaler and
-/// default-style syncs keep them live. Registered by
-/// `UiFoundationPlugin` (WP-11).
+/// Span children carry the base-style/scaler markers, so theme and
+/// text-scale changes reach them without a repaint. The root `Text`
+/// carries the before-section; up to two `TextSpan` children carry
+/// the selected (highlighted) and after-sections, inheriting the root
+/// font/colour/base markers so the scaler and default-style syncs
+/// keep them live.
+///
+/// Registered by `UiFoundationPlugin` (WP-11).
 pub fn sync_selectable_text_paint_system(
     mut commands: Commands,
     mut owners: Query<(Entity, &mut SelectableTextState), Changed<SelectableTextState>>,
@@ -1179,8 +1202,10 @@ fn position_selection_handles(
 }
 
 /// Shows and positions each spawned caret node (only while the
-/// owner's `show_cursor` is set), looked up directly by the entity
-/// the owner spawned it as — no scan over unrelated UI nodes.
+/// owner's `show_cursor` is set).
+///
+/// The node is looked up directly by the entity the owner spawned it
+/// as — no scan over unrelated UI nodes.
 fn position_selectable_caret(
     mut carets: Query<(&mut Node, &mut Visibility), bevy::ecs::query::Without<SelectionHandle>>,
     geometry: &[SelectableGeometry],

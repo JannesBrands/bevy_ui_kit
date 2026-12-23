@@ -51,10 +51,12 @@ impl Md3ActionIconKind {
 ///
 /// Flutter carries widget-builder closures here; the portable Bevy
 /// form is one optional [`Md3IconId`] per action kind. `None` (the
-/// default) keeps the stock glyphs. The back/close/drawer/end-drawer
-/// button builders and the app-bar auto-leading sync consult the
-/// theme at spawn through [`Md3Theme::action_icon`]; an explicit
-/// per-widget `icon(…)` still wins over the theme.
+/// default) keeps the stock glyphs.
+///
+/// The back/close/drawer/end-drawer button builders and the app-bar
+/// auto-leading sync consult the theme at spawn through
+/// [`Md3Theme::action_icon`]; an explicit per-widget `icon(…)` still
+/// wins over the theme.
 #[derive(Resource, Debug, Clone, Default, PartialEq, Eq)]
 pub struct Md3ActionIconThemeData {
     /// Back-button glyph override (`backButtonIconBuilder`).

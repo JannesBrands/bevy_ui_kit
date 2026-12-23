@@ -74,11 +74,13 @@ impl Md3DatePicker {
     /// MAT-07): [`Md3DatePickerMode::Modal`] starts in the calendar
     /// presentation (Flutter's `initialEntryMode` default,
     /// `date_picker.dart:202,318`) with the header toggle available,
-    /// [`Md3DatePickerMode::ModalInput`] keeps its legacy
-    /// input-first start. Call [`Self::initial_entry_mode`] after
-    /// `mode` to override the derivation for the toggleable modal
-    /// families — fluent setters apply in call order, so the
-    /// explicit entry mode wins when it comes last.
+    /// while [`Md3DatePickerMode::ModalInput`] keeps its legacy
+    /// input-first start.
+    ///
+    /// Call [`Self::initial_entry_mode`] after `mode` to override the
+    /// derivation for the toggleable modal families. Fluent setters
+    /// apply in call order, so the explicit entry mode wins when it
+    /// comes last.
     #[must_use]
     pub const fn mode(mut self, mode: Md3DatePickerMode) -> Self {
         self.state.mode = mode;
@@ -88,17 +90,18 @@ impl Md3DatePicker {
         self
     }
 
-    /// Sets the initial calendar/input entry mode (WP-23-14,
-    /// MAT-07; Flutter's `initialEntryMode`,
-    /// `date_picker.dart:202,318`), independently of the
-    /// presentation [`Self::mode`]: a [`Md3DatePickerMode::Modal`]
-    /// picker can start in the input presentation and a
-    /// [`Md3DatePickerMode::ModalInput`] picker in the calendar
-    /// presentation. Call after [`Self::mode`] so the explicit
-    /// entry mode wins over the mode's implied default. The
-    /// `Only` variants fix the presentation without a header
-    /// toggle; the fixed modes (`Docked`, `CalendarOnly`,
-    /// `InputOnly`) override the entry mode.
+    /// Sets the initial calendar/input entry mode.
+    ///
+    /// This is WP-23-14/MAT-07, Flutter's `initialEntryMode`
+    /// (`date_picker.dart:202,318`), independent of the presentation
+    /// [`Self::mode`]. A [`Md3DatePickerMode::Modal`] picker can start
+    /// in the input presentation, and a [`Md3DatePickerMode::ModalInput`]
+    /// picker in the calendar presentation.
+    ///
+    /// Call after [`Self::mode`] so the explicit entry mode wins over the
+    /// mode's implied default. The `Only` variants fix the presentation
+    /// without a header toggle; the fixed modes (`Docked`,
+    /// `CalendarOnly`, `InputOnly`) override the entry mode.
     #[must_use]
     pub const fn initial_entry_mode(mut self, entry_mode: Md3DatePickerEntryMode) -> Self {
         self.state.initial_entry_mode = entry_mode;
@@ -203,10 +206,11 @@ impl Md3DatePicker {
     /// since md-inputs WP-11/T22).
     ///
     /// The predicate receives the candidate day plus the current
-    /// pending start/end selection — Flutter's
+    /// pending start/end selection, like Flutter's
     /// `SelectableDayForRangePredicate` (`date_picker.dart:1061-1065`).
-    /// Hosts migrating from the pre-WP-11 `fn(Md3Date) -> bool`
-    /// signature keep their logic by ignoring the two new parameters
+    ///
+    /// Hosts migrating from the pre-WP-11 `fn(Md3Date) -> bool` signature
+    /// keep their logic by ignoring the two new parameters
     /// (`|day, _, _| ...` as a plain `fn` item).
     #[must_use]
     pub const fn selectable_range(mut self, predicate: Md3SelectableRangePredicate) -> Self {
@@ -223,18 +227,23 @@ impl Md3DatePicker {
     /// Spawns the picker as a child of `parent` and returns the
     /// picker entity.
     ///
-    /// Presentation contract (WP-22-7, F-09): a docked picker spawns
-    /// the naked inline surface (Flutter's `CalendarDatePicker`
-    /// embedded in a page). A modal presentation (`Modal`,
-    /// `ModalInput`, `CalendarOnly`, `InputOnly`) composes the same
-    /// surface into an `Md3Dialog` wrapper under `parent` — modal
-    /// scrim, focus trap, barrier dismissal, and Escape included —
-    /// mirroring Flutter's `DatePickerDialog` building a `Dialog`
+    /// Presentation contract (WP-22-7, F-09): a docked picker spawns the
+    /// naked inline surface, like Flutter's `CalendarDatePicker` embedded
+    /// in a page.
+    ///
+    /// A modal presentation (`Modal`, `ModalInput`, `CalendarOnly`,
+    /// `InputOnly`) composes the same surface into an `Md3Dialog` wrapper
+    /// under `parent`, including the modal scrim, focus trap, barrier
+    /// dismissal, and Escape.
+    ///
+    /// This mirrors Flutter's `DatePickerDialog` building a `Dialog`
     /// around its content (`date_picker.dart:744-756`) presented by a
-    /// `DialogRoute`. The hosting dialog surface is the picker's
-    /// ancestor carrying `Md3DialogState`; `OK`/`Cancel` dismiss it,
-    /// and a barrier/Escape dismissal restores the last confirmed
-    /// selection and emits `Md3PickerCancelled`.
+    /// `DialogRoute`.
+    ///
+    /// The hosting dialog surface is the picker's ancestor carrying
+    /// `Md3DialogState`. `OK`/`Cancel` dismiss it, and a barrier/Escape
+    /// dismissal restores the last confirmed selection and emits
+    /// `Md3PickerCancelled`.
     #[must_use]
     pub fn spawn(self, commands: &mut Commands, parent: Entity, theme: &Md3Theme) -> Entity {
         if !self.state.mode.is_modal() {

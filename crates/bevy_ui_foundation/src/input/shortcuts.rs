@@ -62,9 +62,11 @@ impl InvokeOutcome {
 /// (`default_text_editing_shortcuts.dart`): Windows/Linux use `Ctrl` as
 /// the command modifier and `Ctrl` for word motion, macOS uses `Cmd`
 /// (`Super`) for command and `Option` for word motion (with
-/// `Ctrl+A/E/F/B/N/P` as Emacs-style movement). Design-system text
-/// fields read this resource (defaulting to [`Self::for_target_os`]) so
-/// hosts and tests can inject a profile explicitly.
+/// `Ctrl+A/E/F/B/N/P` as Emacs-style movement).
+///
+/// Design-system text fields read this resource (defaulting to
+/// [`Self::for_target_os`]) so hosts and tests can inject a profile
+/// explicitly.
 #[derive(bevy::ecs::resource::Resource, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TextEditShortcutProfile {
     /// Windows/Linux profile: command = Ctrl, word = Ctrl, line = Alt.
@@ -506,13 +508,14 @@ impl ShortcutMap {
             .map(|(_, intent)| intent.as_str())
     }
 
-    /// Message-routed dispatch variant (WP-10/FOK-03,
-    /// WP-23-3/FOK-05): matches one pressed key event against the
-    /// bindings. Physical chords match `key_code`; logical chords
-    /// match `logical_key`; character chords match the produced
-    /// text; logical sets match the folded pressed logical-key set.
-    /// Non-repeat events fire regardless of `include_repeats`;
-    /// repeat events fire only for activators that accept repeats.
+    /// Matches one pressed key event against the bindings.
+    ///
+    /// Message-routed dispatch variant (WP-10/FOK-03, WP-23-3/FOK-05).
+    /// Physical chords match `key_code`; logical chords match
+    /// `logical_key`; character chords match the produced text; logical
+    /// sets match the folded pressed logical-key set. Non-repeat events
+    /// fire regardless of `include_repeats`; repeat events fire only for
+    /// activators that accept repeats.
     #[must_use]
     pub(crate) fn matching_intent_for_event(
         &self,
@@ -615,14 +618,16 @@ impl Actions {
         self.actions.insert(intent, Arc::new(handler));
     }
 
-    /// Registers `handler` for `intent` with per-intent outcome
-    /// predicates: `enabled` gate-checks the handler (a disabled handler
-    /// reports [`InvokeOutcome::FoundDisabled`] and stops dispatch), and
-    /// `consumes_key` decides whether a successful invoke stops the
-    /// chain ([`InvokeOutcome::Invoked`]) or lets it continue
-    /// ([`InvokeOutcome::InvokedNotConsumed`], Flutter's
-    /// `KeyEventResult.skipRemainingHandlers`). Both predicates receive
-    /// the same entity the handler receives.
+    /// Registers `handler` for `intent` with per-intent outcome predicates.
+    ///
+    /// - `enabled` gate-checks the handler: a disabled handler reports
+    ///   [`InvokeOutcome::FoundDisabled`] and stops dispatch.
+    /// - `consumes_key` decides whether a successful invoke stops the chain
+    ///   ([`InvokeOutcome::Invoked`]) or lets it continue
+    ///   ([`InvokeOutcome::InvokedNotConsumed`], Flutter's
+    ///   `KeyEventResult.skipRemainingHandlers`).
+    ///
+    /// Both predicates receive the same entity the handler receives.
     pub fn add_action_outcome(
         &mut self,
         intent: impl Into<String>,
@@ -731,11 +736,13 @@ impl Actions {
 ///
 /// A dispatcher takes precedence over the [`Actions`] on the same entity and
 /// lets a subtree intercept or replace an action without mutating the map that
-/// declares it. Despite the name this type is an override map, not
-/// Flutter's invocation-policy dispatcher — only the lookup order it
-/// participates in (override, then local actions, then ancestors) matches
-/// Flutter. The name `ActionDispatcher` is deprecated in favor of the
-/// [`ActionOverrides`] alias and retained for compatibility.
+/// declares it.
+///
+/// Despite the name this type is an override map, not Flutter's
+/// invocation-policy dispatcher — only the lookup order it participates in
+/// (override, then local actions, then ancestors) matches Flutter. The name
+/// `ActionDispatcher` is deprecated in favor of the [`ActionOverrides`] alias
+/// and retained for compatibility.
 #[derive(Component, Clone, Default)]
 pub struct ActionDispatcher {
     /// Intent ID to overriding handler.

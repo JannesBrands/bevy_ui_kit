@@ -4,10 +4,12 @@
 //! `[day, day + 1)` does not overlap `[minimumDate, maximumDate]`, nor a
 //! day that does not exist in its month (`date_picker.dart:1607-1616`,
 //! `_isCurrentDateValid`; the hour analogue is `_isValidHour` at
-//! `date_picker.dart:919-932`). These helpers are the timestamp-level
-//! core of that rule, shared by the reporting gate, the settle
-//! normalization, and the per-row greying in `date_picker.rs`, so the
-//! three paths can never drift apart.
+//! `date_picker.dart:919-932`).
+//!
+//! These helpers are the timestamp-level core of that rule, shared by
+//! the reporting gate, the settle normalization, and the per-row
+//! greying in `date_picker.rs`, so the three paths can never drift
+//! apart.
 
 use bevy_ui_foundation::date::{
     MonthWidth, WeekdayWidth, civil_date, format_month_name, format_weekday,

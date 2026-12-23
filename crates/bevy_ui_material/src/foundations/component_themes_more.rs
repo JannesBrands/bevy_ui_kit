@@ -1,43 +1,42 @@
 //! Additional component-theme resources (WP-24-5 / MAT-01).
 //!
-//! These are the Flutter `ThemeData` component fields beyond the
-//! WP-20-1 set in [`super::component_themes`] (AppBar/Card/Dialog/
-//! Chip/TabBar/NavigationBar/FAB/Menu/Divider) and the toggle/slider
-//! set in [`super::state_property`]: `Badge`, `Banner`,
-//! `BottomSheet`, `Carousel`, `DataTable`, `DatePicker`,
-//! `ExpansionTile`, `ListTile`, `NavigationDrawer`,
-//! `NavigationRail`, `ProgressIndicator`, `SearchBar`, `SearchView`,
-//! `SnackBar`, `TimePicker`, `Tooltip`, and the `Icon` themes
+//! These are the Flutter `ThemeData` component fields beyond the WP-20-1 set
+//! in [`super::component_themes`] (AppBar/Card/Dialog/Chip/TabBar/
+//! NavigationBar/FAB/Menu/Divider) and the toggle/slider set in
+//! [`super::state_property`]. They cover `Badge`, `Banner`, `BottomSheet`,
+//! `Carousel`, `DataTable`, `DatePicker`, `ExpansionTile`, `ListTile`,
+//! `NavigationDrawer`, `NavigationRail`, `ProgressIndicator`, `SearchBar`,
+//! `SearchView`, `SnackBar`, `TimePicker`, `Tooltip`, and the `Icon` themes
 //! (`theme_data.dart:1005-1457` field list, ~45 `*ThemeData` fields).
 //!
-//! Modelling rules (same as the WP-20-1 module): only Bevy-portable
-//! fields with a working builder resolution slot are modelled —
-//! fields whose builder slot is a crate-fixed default (badge sizes,
-//! table metrics, rail label colours) are deliberately absent
-//! instead of stored inertly. (The picker day/dial colours joined
-//! in WP-31/THEME-03 once their spawn/sync slots landed.) Colours are
-//! semantic tokens where the builders paint through
-//! `Theme*Color` bindings, so a theme-field colour repaints with
-//! the scheme at runtime; plain `Color` fields stay on the
-//! scrim/barrier slots that already carry concrete colours.
-//! Every type is carried as an `Md3Theme` field (WP-24-5) and by
-//! the matching builder's `theme_data(…)` clone, resolved
+//! Modelling rules (same as the WP-20-1 module): only Bevy-portable fields
+//! with a working builder resolution slot are modelled. Fields whose builder
+//! slot is a crate-fixed default (badge sizes, table metrics, rail label
+//! colours) are deliberately absent instead of stored inertly. (The picker
+//! day/dial colours joined in WP-31/THEME-03 once their spawn/sync slots
+//! landed.)
+//!
+//! Colours are semantic tokens where the builders paint through
+//! `Theme*Color` bindings, so a theme-field colour repaints with the scheme at
+//! runtime; plain `Color` fields stay on the scrim/barrier slots that already
+//! carry concrete colours.
+//!
+//! Every type is carried as an `Md3Theme` field (WP-24-5) and by the matching
+//! builder's `theme_data(…)` clone, resolved
 //! `widget > builder theme > Md3Theme field > M3 default` through
 //! [`Md3Theme`](super::theme::Md3Theme)'s spawn-time readers.
 //!
-//! The button family landed in WP-24-6/B02
-//! ([`super::component_themes_buttons`], plus the completed FAB
-//! theme in [`super::component_themes`]), and the remaining
-//! WP-26-11 fields (`BottomAppBarThemeData`,
-//! `BottomNavigationBarThemeData`, `ButtonThemeData`,
-//! `DrawerThemeData`, `DropdownMenuThemeData`, `MenuBarThemeData`,
-//! `MenuButtonThemeData`, `TextSelectionThemeData`,
-//! `ScrollbarThemeData`) landed in
-//! [`super::component_themes_rest`] — this header previously claimed
-//! they stayed unmodelled; WP-27-1 corrects that stale note. The
-//! deliberate omissions documented in `component_themes_rest` (M2
-//! layout enums, cursor/density/alignment slots owned by builders,
-//! the scrollbar track border) remain as documented there.
+//! The button family landed in WP-24-6/B02 ([`super::component_themes_buttons`],
+//! plus the completed FAB theme in [`super::component_themes`]), and the
+//! remaining WP-26-11 fields (`BottomAppBarThemeData`,
+//! `BottomNavigationBarThemeData`, `ButtonThemeData`, `DrawerThemeData`,
+//! `DropdownMenuThemeData`, `MenuBarThemeData`, `MenuButtonThemeData`,
+//! `TextSelectionThemeData`, `ScrollbarThemeData`) landed in
+//! [`super::component_themes_rest`] — this header previously claimed they
+//! stayed unmodelled; WP-27-1 corrects that stale note. The deliberate
+//! omissions documented in `component_themes_rest` (M2 layout enums,
+//! cursor/density/alignment slots owned by builders, the scrollbar track
+//! border) remain as documented there.
 
 use super::color::SemanticToken;
 use super::elevation::ElevationLevel;
@@ -132,12 +131,13 @@ impl Md3BannerThemeData {
 /// Completed in WP-26-1/F32: the shadow/tint/drag-handle slots join the
 /// WP-24-5 set (`shadowColor`, `surfaceTintColor`, `dragHandleColor`,
 /// `dragHandleSize`, `showDragHandle`, `bottom_sheet_theme.dart:54-97`),
-/// plus the continuous `elevation`/`modalElevation` doubles Flutter
-/// carries — the discrete level fields stay as aliases and lose to the
-/// `*_dp` field when both are set. Concrete colours paint at spawn
-/// (snapshot semantics, like every explicit surface colour in this
-/// crate); the token background slots keep the runtime repaint.
-/// WP-27-3/F33+F34 add the `clipBehavior` and `constraints` slots
+/// plus the continuous `elevation`/`modalElevation` doubles Flutter carries.
+/// The discrete level fields stay as aliases and lose to the `*_dp` field
+/// when both are set.
+///
+/// Concrete colours paint at spawn (snapshot semantics, like every explicit
+/// surface colour in this crate); the token background slots keep the runtime
+/// repaint. WP-27-3/F33+F34 add the `clipBehavior` and `constraints` slots
 /// (`bottom_sheet_theme.dart:101-109`), decomposed per edge.
 #[derive(Resource, Debug, Clone, Default, PartialEq)]
 pub struct Md3BottomSheetThemeData {
@@ -263,13 +263,13 @@ impl Md3BottomSheetThemeData {
 /// Optional carousel theme overrides (`CarouselThemeData`,
 /// `carousel_theme.dart`).
 ///
-/// The item surface slots: the token fill and its concrete-colour
-/// form, the continuous elevation, the per-corner shape, the
-/// item padding, the overlay colour, and the item clip behaviour
-/// (WP-27-2/F28 completes the set Flutter carries on
-/// `carousel_theme.dart:37-79`). Flutter's `constraints`/
-/// `itemSnapping` fields stay builder parameters (layout owns them
-/// per widget).
+/// The item surface slots: the token fill and its concrete-colour form, the
+/// continuous elevation, the per-corner shape, the item padding, the overlay
+/// colour, and the item clip behaviour (WP-27-2/F28 completes the set Flutter
+/// carries on `carousel_theme.dart:37-79`).
+///
+/// Flutter's `constraints`/`itemSnapping` fields stay builder parameters
+/// (layout owns them per widget).
 #[derive(Resource, Debug, Clone, Default, PartialEq)]
 pub struct Md3CarouselThemeData {
     /// Item fill role (`CarouselThemeData.backgroundColor`).
@@ -416,13 +416,14 @@ pub enum Md3DatePickerDayKind {
 /// Optional date-picker theme overrides (`DatePickerThemeData`,
 /// `date_picker_theme.dart`; completed in WP-31/THEME-03).
 ///
-/// Beyond the dialog surface slots (background role, elevation,
-/// shape), the per-day/state slots Flutter carries paint inside the
-/// calendar grid: selected/today/range/disabled day colours, weekday
-/// and header colours and text styles, year-grid colours, the header
-/// divider, and the cancel/confirm action foregrounds. Colour slots
-/// are semantic tokens so the themed entities repaint with the scheme
-/// through their `Theme*Color` bindings; every field defaults to
+/// Beyond the dialog surface slots (background role, elevation, shape), the
+/// per-day/state slots Flutter carries paint inside the calendar grid:
+/// selected/today/range/disabled day colours, weekday and header colours and
+/// text styles, year-grid colours, the header divider, and the cancel/confirm
+/// action foregrounds.
+///
+/// Colour slots are semantic tokens so the themed entities repaint with the
+/// scheme through their `Theme*Color` bindings; every field defaults to
 /// `None`, which keeps the previous M3 defaults untouched (see
 /// [`Self::resolve_day`] for the exact fallback table).
 #[derive(Resource, Debug, Clone, Default, PartialEq)]
@@ -669,10 +670,12 @@ impl Md3DatePickerThemeData {
 /// `expansion_tile_theme.dart`).
 ///
 /// The colour slots mirror `Md3ExpansionTileStyle`'s token fields.
-/// WP-27-2/F27 completes the geometry slots Flutter carries here:
-/// the separate expanded/collapsed `shape`/`collapsedShape` corner
-/// radii and the header `splashColor`. Flutter's `tilePadding`
-/// stays builder-owned (the tile builder owns its padding slot).
+/// WP-27-2/F27 completes the geometry slots Flutter carries here: the
+/// separate expanded/collapsed `shape`/`collapsedShape` corner radii and the
+/// header `splashColor`.
+///
+/// Flutter's `tilePadding` stays builder-owned (the tile builder owns its
+/// padding slot).
 #[derive(Resource, Debug, Clone, Default, PartialEq)]
 pub struct Md3ExpansionTileThemeData {
     /// Chevron role while expanded (`ExpansionTileThemeData.iconColor`).
@@ -750,20 +753,21 @@ impl Md3ExpansionTileThemeData {
 /// Optional ambient icon theme (`IconThemeData`,
 /// `icon_theme_data.dart:27-180`, completed in WP-27-1/MAT-01-Rest).
 ///
-/// Carried twice on `Md3Theme` (`icon_theme` and
-/// `primary_icon_theme`, `theme_data.dart:1278-1281`): the `AppBar`
-/// reads its `iconTheme`/`actionsIconTheme` slots first (WP-20-1),
-/// then the primary icon theme, then the ambient icon theme. The
-/// colour role is the slot the builders repaint through token
-/// bindings; the geometry/variation fields carry Flutter's values
-/// with [`Self::fallback`] as the concrete default (size 24, fill 0,
-/// weight 400, grade 0, optical size 48, opacity 1,
-/// `applyTextScaling` false). Widget-owned glyph sizes (button icon
-/// sizes, destination icons) stay with their builders — a themed
-/// `size_dp` applies where a builder resolves its icon size through
-/// this theme (navigation destinations) instead of repainting every
-/// glyph tree. `shadows` has no Bevy text/icon paint slot and is not
-/// modelled.
+/// Carried twice on `Md3Theme` (`icon_theme` and `primary_icon_theme`,
+/// `theme_data.dart:1278-1281`): the `AppBar` reads its
+/// `iconTheme`/`actionsIconTheme` slots first (WP-20-1), then the primary icon
+/// theme, then the ambient icon theme.
+///
+/// The colour role is the slot the builders repaint through token bindings;
+/// the geometry/variation fields carry Flutter's values with
+/// [`Self::fallback`] as the concrete default (size 24, fill 0, weight 400,
+/// grade 0, optical size 48, opacity 1, `applyTextScaling` false).
+///
+/// Widget-owned glyph sizes (button icon sizes, destination icons) stay with
+/// their builders — a themed `size_dp` applies where a builder resolves its
+/// icon size through this theme (navigation destinations) instead of
+/// repainting every glyph tree. `shadows` has no Bevy text/icon paint slot and
+/// is not modelled.
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
 pub struct Md3IconThemeData {
     /// Icon tint role (`IconThemeData.color`).
@@ -789,11 +793,12 @@ pub struct Md3IconThemeData {
 }
 
 impl Md3IconThemeData {
-    /// Flutter `IconThemeData.fallback()` (`icon_theme_data.dart:50-59`):
-    /// size 24, fill 0, weight 400, grade 0, optical size 48, opacity
-    /// 1, `applyTextScaling` false, colour unset (the fallback black is
-    /// brightness-dependent in Material apps, so the token slot stays
-    /// the builder's to resolve).
+    /// Flutter `IconThemeData.fallback()` (`icon_theme_data.dart:50-59`).
+    ///
+    /// Size 24, fill 0, weight 400, grade 0, optical size 48, opacity 1,
+    /// `applyTextScaling` false, colour unset (the fallback black is
+    /// brightness-dependent in Material apps, so the token slot stays the
+    /// builder's to resolve).
     pub const FALLBACK: Self = Self {
         color: None,
         size_dp: Some(24.0),
@@ -1301,16 +1306,16 @@ impl Md3SnackBarThemeData {
 /// Optional time-picker theme overrides (`TimePickerThemeData`,
 /// `time_picker_theme.dart`; completed in WP-31/THEME-03).
 ///
-/// Beyond the dialog surface slots (background role, elevation,
-/// shape), the dial/input/help/period slots Flutter carries paint
-/// inside the picker: dial fill/hand/labels (active and inactive),
-/// hour/minute field tiles and labels, day-period segment colours
-/// (with the badge label role as their text fallback), the
-/// entry-mode toggle glyph, the input tiles, the
-/// selector separator, and the cancel/confirm action foregrounds.
+/// Beyond the dialog surface slots (background role, elevation, shape), the
+/// dial/input/help/period slots Flutter carries paint inside the picker: dial
+/// fill/hand/labels (active and inactive), hour/minute field tiles and labels,
+/// day-period segment colours (with the badge label role as their text
+/// fallback), the entry-mode toggle glyph, the input tiles, the selector
+/// separator, and the cancel/confirm action foregrounds.
+///
 /// Colour slots are semantic tokens repainted through `Theme*Color`
-/// bindings; every field defaults to `None`, keeping the previous
-/// M3 defaults untouched.
+/// bindings; every field defaults to `None`, keeping the previous M3 defaults
+/// untouched.
 #[derive(Resource, Debug, Clone, Default, PartialEq)]
 pub struct Md3TimePickerThemeData {
     /// Picker surface fill role (`TimePickerThemeData.backgroundColor`).

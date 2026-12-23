@@ -33,10 +33,11 @@ use bevy_ui_foundation::numeric::fraction_or;
 /// The shared core of the banner and snackbar transitions: one parent
 /// value in `0.0..=1.0` travels to `1.0` on entry and back to `0.0` on
 /// exit at a fixed rate (proportional durations), so a mid-entrance
-/// dismissal stays continuous. Consumers keep their historical public
-/// mirror fields and write them back from this curve after every step;
-/// the curve is the single clock, the mirrors are read-only views for
-/// hosts that pose the fields directly.
+/// dismissal stays continuous.
+///
+/// Consumers keep their historical public mirror fields and write them
+/// back from this curve after every step; the curve is the single clock,
+/// the mirrors are read-only views for hosts that pose the fields directly.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Md3EnterExitCurve {
     curve: TimedCurve,
@@ -105,22 +106,27 @@ impl Default for Md3EnterExitCurve {
 ///   whole exit and collapses only when the exit completes,
 /// * fade (M3 floating): `Interval(0.4, 0.6, easeInCirc)` over the single
 ///   parent value, so the same interval fades in on entry and — as the
-///   parent reverses — back out on exit (`snack_bar.dart:578,856-866`). The
-///   separate `Interval(0.72, 1.0, fastOutSlowIn)` fade-out leg
+///   parent reverses — back out on exit (`snack_bar.dart:578,856-866`),
+/// * the separate `Interval(0.72, 1.0, fastOutSlowIn)` fade-out leg
 ///   (`snack_bar.dart:35,579-583`) is only wrapped around the bar on the
 ///   Material 2 path (`snack_bar.dart:809-811`), so the M3 mapping never
 ///   applies it (re-audit F02); fixed bars get no fade at all.
 ///
 /// [`Md3SnackbarTransition::visual`] folds those curves into the
-/// `(height_factor, opacity)` pair a backend paints. The crate keeps the
-/// historical separate `enter`/`exit` fields instead of Flutter's single
-/// parent value so existing hosts that write the fields directly (the gallery
-/// previews) keep working; `exit` is the fraction of the exit already run.
+/// `(height_factor, opacity)` pair a backend paints.
+///
+/// The crate keeps the historical separate `enter`/`exit` fields instead of
+/// Flutter's single parent value so existing hosts that write the fields
+/// directly (the gallery previews) keep working; `exit` is the fraction of
+/// the exit already run.
+///
 /// Placement-specific mapping lives in
 /// [`sync_snackbar_transition_nodes_system`], keyed by the separate
-/// [`Md3SnackbarBehaviorTag`] component: floating bars use the mapping above,
-/// while fixed bars use `fastOutSlowIn` height with no fade-in (opacity 1 on
-/// entry, `snack_bar.dart:867-874`), so this struct's public fields stay
+/// [`Md3SnackbarBehaviorTag`] component.
+///
+/// Floating bars use the mapping above, while fixed bars use
+/// `fastOutSlowIn` height with no fade-in (opacity 1 on entry,
+/// `snack_bar.dart:867-874`), so this struct's public fields stay
 /// source-compatible.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Md3SnackbarTransition {
@@ -194,9 +200,10 @@ impl Md3SnackbarTransition {
     /// Returns the painted opacity in `0.0..=1.0` for the floating M3
     /// mapping: the fade-in interval `Interval(0.4, 0.6, easeInCirc)` over
     /// the single parent value ([`Self::parent_progress`]), exactly like
-    /// Flutter's one `CurvedAnimation` (`snack_bar.dart:578`). Because the
-    /// parent reverses on exit, the same interval is the exit fade — no
-    /// separate fade-out leg exists in Material 3 (re-audit F02).
+    /// Flutter's one `CurvedAnimation` (`snack_bar.dart:578`).
+    ///
+    /// Because the parent reverses on exit, the same interval is the exit
+    /// fade — no separate fade-out leg exists in Material 3 (re-audit F02).
     #[must_use]
     pub fn opacity(&self) -> f32 {
         interval_cubic(self.parent_progress(), 0.4, 0.6, SNACKBAR_FADE_IN_CURVE).clamp(0.0, 1.0)
@@ -348,9 +355,11 @@ pub struct Md3SnackbarEntry {
     /// action `Button` exists, so a host can observe [`Activate`] on it
     /// directly (Flutter's `SnackBarAction.onPressed`,
     /// `material/snack_bar.dart:96,137`) instead of the entry carrying a
-    /// callback. `None` before spawn, in the queued (not yet spawned)
-    /// entry, and for snackbars without an action; the messenger/queue
-    /// copy keeps `None` — hosts read it from the spawned surface.
+    /// callback.
+    ///
+    /// `None` before spawn, in the queued (not yet spawned) entry, and for
+    /// snackbars without an action; the messenger/queue copy keeps `None` —
+    /// hosts read it from the spawned surface.
     ///
     /// [`Activate`]: crate::core::events::Activate
     pub action_entity: Option<Entity>,
@@ -386,7 +395,9 @@ pub struct Md3SnackbarEntry {
     /// Explicit foreground colour for the message text and the action
     /// label (WP-14, Flutter `SnackBarAction.textColor`,
     /// `material/snack_bar.dart:93,107-118`), detaching both texts from
-    /// their theme bindings. Custom content spawned through
+    /// their theme bindings.
+    ///
+    /// Custom content spawned through
     /// [`Md3Snackbar::spawn_with_content`] paints itself, so the
     /// override only reaches the default message text and the action
     /// label.
@@ -533,6 +544,7 @@ impl Md3SnackbarEntry {
 /// stored in the `Clone` queue entry, so queued/messenger snackbars stay
 /// string-message based (Flutter's `content` widget,
 /// `material/snack_bar.dart:306-310`, has no queued equivalent here).
+///
 /// Hosts needing custom content spawn it directly and drive dismissal
 /// through the returned surface / [`Self::action_entity`] on its entry.
 ///
@@ -655,9 +667,10 @@ impl Md3SnackbarQueue {
 /// Standalone surfaces are owned by their host spawn call, so nobody
 /// despawns them when their exit finishes unless the surface's own
 /// `Md3Dismissed` started that exit (see [`Md3StandaloneDismissed`]):
-/// [`despawn_exited_standalone_snackbars_system`] owns only that final
-/// step. Queued/messenger-hosted surfaces never carry the marker — the
-/// messenger sync despawns those when the entry leaves its queue.
+/// [`despawn_exited_standalone_snackbars_system`] owns only that final step.
+///
+/// Queued/messenger-hosted surfaces never carry the marker — the messenger
+/// sync despawns those when the entry leaves its queue.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Md3StandaloneSnackbar;
 
@@ -670,8 +683,10 @@ pub struct Md3StandaloneSnackbar;
 /// observer begins the exit before reporting `Md3Dismissed`) and a direct
 /// [`Md3SnackbarTransition::begin_exit`] pose never arm it, so those
 /// surfaces stay host-owned exactly as before the standalone lifecycle
-/// existed; only a self-dismissal that initiates the exit opts the
-/// surface into auto-despawn at exit completion.
+/// existed.
+///
+/// Only a self-dismissal that initiates the exit opts the surface into
+/// auto-despawn at exit completion.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Md3StandaloneDismissed;
 
@@ -681,9 +696,11 @@ pub struct Md3StandaloneDismissed;
 /// own `Md3Dismissed` observer (`on_snackbar_self_dismissed` in
 /// `snackbar.rs`); once the exit progress reaches `1.0` the surface is
 /// removed so a dismissed standalone snackbar does not linger painted at
-/// height factor zero forever. Exits begun by the swipe-dismissal
-/// observer or posed directly via [`Md3SnackbarTransition::begin_exit`]
-/// are not armed and keep their historical host-owned lifetime.
+/// height factor zero forever.
+///
+/// Exits begun by the swipe-dismissal observer or posed directly via
+/// [`Md3SnackbarTransition::begin_exit`] are not armed and keep their
+/// historical host-owned lifetime.
 pub fn despawn_exited_standalone_snackbars_system(
     mut commands: Commands,
     surfaces: Query<
@@ -727,10 +744,11 @@ pub struct Md3SnackbarClipContent;
 ///
 /// The content row is spawned with `min_height: 48dp` (the bar's minimum
 /// footprint: 20dp line + 2 x 14dp vertical padding), so a measured
-/// height of `0` can only mean "not laid out yet". Deriving the surface's
-/// first explicit height from that `0` (or leaving the surface `Auto`
-/// under an out-of-flow child) pinned the shown surface at `0px`
-/// (C07-1/C08-1); using the guaranteed minimum until the first real
+/// height of `0` can only mean "not laid out yet".
+///
+/// Deriving the surface's first explicit height from that `0` (or leaving
+/// the surface `Auto` under an out-of-flow child) pinned the shown surface at
+/// `0px` (C07-1/C08-1); using the guaranteed minimum until the first real
 /// measurement lands lets the entrance reveal start from the bar's
 /// minimum height and switch to the exact measured height next frame.
 const SNACKBAR_CLIP_CONTENT_MIN_HEIGHT_DP: f32 = 48.0;
@@ -748,10 +766,11 @@ const SNACKBAR_CLIP_CONTENT_MIN_HEIGHT_DP: f32 = 48.0;
 /// `UiSystems::Layout`: the foundation dismissible slot sync (in
 /// `Update`) rewrites the clip-content row's offsets while a swipe
 /// travels, and this sync re-asserts the row's authored in-flow geometry
-/// (`Relative`, auto height/offsets, inherited visibility) afterwards so
-/// the layout pass always sees the row contributing its natural height
-/// to the surface — the swipe travel itself lands on the surface node
-/// from the dismissible stepper, never on the row.
+/// (`Relative`, auto height/offsets, inherited visibility) afterwards.
+///
+/// That way the layout pass always sees the row contributing its natural
+/// height to the surface — the swipe travel itself lands on the surface
+/// node from the dismissible stepper, never on the row.
 #[allow(clippy::too_many_lines)]
 pub fn sync_snackbar_transition_nodes_system(
     mut surfaces: Query<

@@ -38,9 +38,10 @@ pub fn self_and_ancestors(
 
 /// Collects `start` leaf-to-root over `ChildOf` links (`start` first,
 /// root last), stopping at the first repeat (cycle guard) or when the
-/// chain already holds more than `cap` entities — the exact guard the
-/// focus/shortcut chain walks used before this helper existed. On a
-/// corrupted cycle the chain ends at the entity before the repeat
+/// chain already holds more than `cap` entities. This is the exact
+/// guard the focus/shortcut chain walks used before this helper existed.
+///
+/// On a corrupted cycle the chain ends at the entity before the repeat
 /// instead of walking `cap` hops around the cycle.
 #[must_use]
 pub(crate) fn ancestor_chain(parents: &Query<&ChildOf>, start: Entity, cap: usize) -> Vec<Entity> {
@@ -99,12 +100,13 @@ pub(crate) fn logical_rect(computed: &ComputedNode, transform: &UiGlobalTransfor
 
 thread_local! {
     /// Ambient text directions of the synchronous spawn recursion currently
-    /// in flight on this thread (innermost last). [`Directionality`] pushes
-    /// its direction here while it spawns its children, and deferred spawn
-    /// paths ([`crate::layout::LayoutBuilder`], reactive builders) re-push
-    /// the direction captured at their own spawn (WP-3/C01, the Bevy
-    /// equivalent of Flutter's inherited `Directionality`,
-    /// `packages/flutter/lib/src/widgets/basic.dart:177`).
+    /// in flight on this thread (innermost last).
+    ///
+    /// [`Directionality`] pushes its direction here while it spawns its
+    /// children. Deferred spawn paths ([`crate::layout::LayoutBuilder`],
+    /// reactive builders) re-push the direction captured at their own
+    /// spawn (WP-3/C01, the Bevy equivalent of Flutter's inherited
+    /// `Directionality`, `packages/flutter/lib/src/widgets/basic.dart:177`).
     static SPAWN_DIRECTION_STACK: std::cell::RefCell<Vec<crate::layout::TextDirection>> =
         const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -140,10 +142,12 @@ pub(crate) fn push_spawn_direction(direction: crate::layout::TextDirection) -> S
 /// [`Directionality`](crate::layout::Directionality) scope.
 ///
 /// This is the spawn-time equivalent of Flutter's `Directionality.maybeOf`
-/// (`packages/flutter/lib/src/widgets/basic.dart:224`): custom
-/// [`IntoUiElement`] implementations can read it while spawning to resolve
-/// their own start/end behaviour. The value is only meaningful during a
-/// synchronous `spawn_into` recursion; outside one it is always `None`.
+/// (`packages/flutter/lib/src/widgets/basic.dart:224`). Custom
+/// [`IntoUiElement`] implementations can read it while spawning to
+/// resolve their own start/end behaviour.
+///
+/// The value is only meaningful during a synchronous `spawn_into`
+/// recursion; outside one it is always `None`.
 #[must_use]
 pub fn current_spawn_direction() -> Option<crate::layout::TextDirection> {
     SPAWN_DIRECTION_STACK.with(|stack| stack.borrow().last().copied())
@@ -155,9 +159,10 @@ pub fn current_spawn_direction() -> Option<crate::layout::TextDirection> {
 /// as the documented fallback.
 ///
 /// Flutter asserts when a direction is required but no `Directionality`
-/// ancestor exists (`Directionality.of`, `widgets/basic.dart:202`); these
-/// widgets deliberately do not assert, because standalone widget spawns
-/// outside any `Directionality` subtree are legitimate in Bevy and the
+/// ancestor exists (`Directionality.of`, `widgets/basic.dart:202`).
+///
+/// These widgets deliberately do not assert. Standalone widget spawns
+/// outside any `Directionality` subtree are legitimate in Bevy, and the
 /// LTR fallback matches their previous behaviour (WP-3/C01).
 #[must_use]
 pub(crate) fn resolve_spawn_direction(
@@ -190,10 +195,11 @@ pub(crate) fn with_spawn_direction<R>(
 /// The layout fields mirror every field of Bevy's `Node` (Bevy 0.20):
 /// [`Self::to_node`] writes each field explicitly with no `..Default`
 /// fallback, so a future upstream `Node` field fails to compile here
-/// instead of silently dropping. The trailing visual fields
-/// (`background`, `border_color`, `opacity`, `z_index`,
-/// `pickable_ignore`) are foundation extras that map onto separate
-/// components at spawn, not `Node` fields.
+/// instead of silently dropping.
+///
+/// The trailing visual fields (`background`, `border_color`,
+/// `opacity`, `z_index`, `pickable_ignore`) are foundation extras
+/// that map onto separate components at spawn, not `Node` fields.
 #[derive(Debug, Clone, PartialEq)]
 pub struct UiStyle {
     /// Display mode (`Flex`, `Grid`, `Block`, `None`).
@@ -475,6 +481,7 @@ type SpawnFn = Box<dyn FnOnce(&mut Commands, Option<Entity>) -> Entity>;
 
 /// Type-erased UI element allowing heterogeneous children in [`ParentElement::child`].
 pub struct AnyUiElement {
+    /// Erased spawn closure for the wrapped element.
     spawn_fn: SpawnFn,
 }
 
@@ -523,13 +530,15 @@ fn sanitize_non_negative_px(value: f32, name: &str) -> f32 {
 /// input and pass through untouched, non-finite values fall back to `0.0`
 /// (asserted in debug builds).
 ///
-/// Negative margins are a deliberate Bevy/Taffy extension, not Flutter
-/// parity: Flutter asserts `margin.isNonNegative` in the `Container`
-/// constructor (`widgets/container.dart:271`), so ported Flutter containers never
-/// overlap their neighbours via margins, while this crate's `margin`
-/// setter (and Taffy's negative margins generally) may. Code translated
-/// 1:1 from Flutter should keep margins non-negative; the freedom exists
-/// for Bevy-native layouts.
+/// Negative margins are a deliberate Bevy/`Taffy` extension, not
+/// Flutter parity: Flutter asserts `margin.isNonNegative` in the
+/// `Container` constructor (`widgets/container.dart:271`).
+///
+/// Ported Flutter containers therefore never overlap their neighbours
+/// via margins, while this crate's `margin` setter (and `Taffy`'s
+/// negative margins generally) may. Code translated 1:1 from Flutter
+/// should keep margins non-negative; the freedom exists for
+/// Bevy-native layouts.
 fn sanitize_margin_px(value: f32) -> f32 {
     debug_assert!(
         value.is_finite(),
@@ -638,9 +647,11 @@ pub trait Styled: Sized {
     /// Sets uniform margin on all four sides in logical pixels.
     ///
     /// Finite negative margins are legitimate and pass through; non-finite
-    /// values fall back to `0.0` (asserted in debug). Negative margins are
-    /// a documented Bevy extension: Flutter's `Container` asserts
-    /// non-negative margins (`widgets/container.dart:271`).
+    /// values fall back to `0.0` (asserted in debug).
+    ///
+    /// Negative margins are a documented Bevy extension: Flutter's
+    /// `Container` asserts non-negative margins
+    /// (`widgets/container.dart:271`).
     #[must_use]
     fn margin(mut self, px: f32) -> Self {
         self.style_mut().margin = UiRect::all(Val::Px(sanitize_margin_px(px)));

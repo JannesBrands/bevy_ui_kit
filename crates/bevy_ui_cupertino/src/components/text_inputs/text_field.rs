@@ -1,3 +1,5 @@
+//! `CupertinoTextField`: the builder, its marker components and spawning.
+
 #[allow(
     unused_imports,
     reason = "the segment helper is named by the inline tests"
@@ -89,9 +91,11 @@ pub(super) struct CupertinoTextFieldLocalizedClearLabel;
 /// (see [`CupertinoTextFieldState::caret_opacity`]). Its slot position
 /// is owned by `super::text_field_scroll`: the value's start inset
 /// plus the caret's glyph boundary from `TextLayoutInfo`, minus the
-/// single-line scroll offset — so an empty field parks the caret at
-/// the text start instead of after the placeholder, and a long
-/// single-line value scrolls the caret into view.
+/// single-line scroll offset.
+///
+/// An empty field therefore parks the caret at the text start instead of
+/// after the placeholder, and a long single-line value scrolls the caret
+/// into view.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CupertinoTextFieldCaret {
     /// Owning text field root.
@@ -172,14 +176,17 @@ pub(super) const CLEAR_BUTTON_ACCESSIBILITY_LABEL: &str = "Clear";
 /// builder label when set and non-empty, else the placeholder; an
 /// explicit label additionally exposes the placeholder via the
 /// properties' `placeholder_text` (published as AccessKit's
-/// `placeholder`). The value is the masked display text
+/// `placeholder`).
+///
+/// The value is the masked display text
 /// ([`CupertinoTextFieldState::display_text`] renders secure fields as
-/// bullets, so a secure secret never reaches the node) together
-/// with its per-grapheme `character_lengths` and `(anchor, focus)`
-/// selection (found-text-input WP-9/T28), and the read-only flag
-/// (which withholds the editing actions, mirroring Flutter's
-/// `isReadOnly`) and the validation `invalid` state. The foundation
-/// sync derives the `Focus`/text actions for enabled fields and
+/// bullets, so a secure secret never reaches the node) together with its
+/// per-grapheme `character_lengths` and `(anchor, focus)` selection
+/// (found-text-input WP-9/T28).
+///
+/// The read-only flag withholds the editing actions, mirroring Flutter's
+/// `isReadOnly`, and a validation error sets the `invalid` state. The
+/// foundation sync derives the `Focus`/text actions for enabled fields and
 /// marks disabled ones.
 pub(super) fn text_field_semantics(
     role: Role,
@@ -670,18 +677,20 @@ impl CupertinoTextField {
     }
 
     /// Sets per-edge scroll padding around the caret (Flutter's
-    /// `EdgeInsets scrollPadding`, WP-31/TXT-05): the rect is stored
-    /// verbatim on the builder ([`Self::scroll_padding_rect`]) and
-    /// wired into the existing caret-reveal scroll pass, which
-    /// reads the state's uniform `scroll_padding_dp` — at spawn
-    /// the effective padding is derived as the larger of the
-    /// active axis pair (left/right single-line, top/bottom
-    /// multiline; see [`Self::effective_scroll_padding_dp`]), so
-    /// asymmetric insets widen the reveal on both sides rather
-    /// than narrowing either one. Pixel values are the scroll
-    /// currency (non-`Px`/negative edges derive as `0`, matching
-    /// the crate's `val_px` policy); last call vs
-    /// [`Self::scroll_padding`] wins.
+    /// `EdgeInsets scrollPadding`, WP-31/TXT-05).
+    ///
+    /// The rect is stored verbatim on the builder
+    /// ([`Self::scroll_padding_rect`]) and wired into the existing
+    /// caret-reveal scroll pass, which reads the state's uniform
+    /// `scroll_padding_dp`. At spawn the effective padding is derived as
+    /// the larger of the active axis pair (left/right single-line,
+    /// top/bottom multiline; see [`Self::effective_scroll_padding_dp`]),
+    /// so asymmetric insets widen the reveal on both sides rather than
+    /// narrowing either one.
+    ///
+    /// Pixel values are the scroll currency (non-`Px`/negative edges
+    /// derive as `0`, matching the crate's `val_px` policy); the last call
+    /// between this and [`Self::scroll_padding`] wins.
     ///
     /// Flutter's `selectionHeightStyle`/`selectionWidthStyle` are
     /// deliberately not offered: Bevy/Parley has no selection-box
@@ -1085,9 +1094,10 @@ impl CupertinoTextField {
 /// `cursorWidth`/`cursorRadius`/`cursorColor`); the height is the
 /// state's explicit `cursor_height` or the body line height derived from
 /// `font_size_dp` (the caret step system re-derives it from the laid-out
-/// line height once layout exists, C58). `padding` is the value's
-/// insets: the spawn position is the text start (left/top inset),
-/// which the scroll system refines per frame.
+/// line height once layout exists, C58).
+///
+/// `padding` is the value's insets: the spawn position is the text start
+/// (left/top inset), which the scroll system refines per frame.
 pub(super) fn spawn_caret(
     commands: &mut Commands,
     parent: Entity,

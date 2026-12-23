@@ -9,6 +9,9 @@ mod tabs;
 
 use crate::runtime::SampleContext;
 
+/// Spawns the navigation sample matching `route`.
+///
+/// Returns `false` when no sample handles the route, so the caller can try another section.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "material-md3appbar" => bars::spawn_app_bar(cx),

@@ -4,12 +4,15 @@
 //! A [`TweenSequence`] is a stateless evaluator: each item owns a slice of
 //! the unit interval proportional to its weight, and evaluating the
 //! sequence at `t` delegates to the owning item's tween at the item-local
-//! progress. Items are heterogeneous tweens behind the [`Animatable`]
-//! trait (Flutter's `Animatable<T>`), so linear, constant, int and curved
-//! segments can be mixed in one sequence. Curve chaining
-//! (`.chain(CurveTween(...))` in Flutter) is deliberately not modelled —
-//! hosts that need a curved segment wrap it in a small `Animatable`
-//! implementation of their own or pre-evaluate through
+//! progress.
+//!
+//! Items are heterogeneous tweens behind the [`Animatable`] trait
+//! (Flutter's `Animatable<T>`), so linear, constant, int and curved
+//! segments can be mixed in one sequence.
+//!
+//! Curve chaining (`.chain(CurveTween(...))` in Flutter) is deliberately
+//! not modelled: hosts that need a curved segment wrap it in a small
+//! `Animatable` implementation of their own or pre-evaluate through
 //! [`crate::motion::Tween::evaluate`]-style helpers.
 
 use super::timed::{ColorTween, ConstantTween, IntTween, RectTween, SizeTween, StepTween, Tween};
@@ -120,10 +123,12 @@ impl<T> TweenSequenceItem<T> {
 /// Intervals are normalized by the total weight, with the last segment's
 /// end pinned to exactly `1.0` (Flutter's construction,
 /// `animation/tween_sequence.dart:60-68`), so the normalized weights
-/// always sum to `1`. Evaluation clamps `t` into `0.0..=1.0` and a
-/// non-finite `t` evaluates at the start (Flutter asserts the range
-/// instead). An empty sequence — no items, or every weight invalid —
-/// evaluates to `T::default()` at every progress.
+/// always sum to `1`.
+///
+/// Evaluation clamps `t` into `0.0..=1.0` and a non-finite `t` evaluates
+/// at the start (Flutter asserts the range instead). An empty sequence —
+/// no items, or every weight invalid — evaluates to `T::default()` at
+/// every progress.
 pub struct TweenSequence<T: Default> {
     items: Vec<TweenSequenceItem<T>>,
     intervals: Vec<(f32, f32)>,

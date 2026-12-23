@@ -4,11 +4,14 @@
 //! pushes a `ModalBottomSheetRoute` whose `Future<T?>` completes
 //! exactly once: with the value passed to `Navigator.pop` inside the
 //! sheet builder, or `null` on barrier tap, Escape, drag-dismiss, or
-//! a bare `pop()`. Bevy has no navigator or future, so the route
-//! composes — the same contract as [`show_dialog`] and the picker
-//! routes: the wrapper forces the sheet into its modal presentation
-//! (stock scrim + `Dialog`/`ModalDialog`, no route engine of its
-//! own) and a completion callback receives exactly one outcome.
+//! a bare `pop()`.
+//!
+//! Bevy has no navigator or future, so the route composes — the same
+//! contract as
+//! [`show_dialog`](crate::components::containment::show_dialog) and
+//! the picker routes: the wrapper forces the sheet into its modal
+//! presentation (stock scrim + `Dialog`/`ModalDialog`, no route engine
+//! of its own) and a completion callback receives exactly one outcome.
 //!
 //! Sheets carry no action row, so an in-sheet pop surfaces as
 //! `Some(outcome)` only for action/programmatic dismissals (the
@@ -25,6 +28,7 @@
 //! such parameter, `bottom_sheet.dart:1286-1333`; the modal route
 //! resolves Flutter's Navigator default `parentScope`,
 //! `routes.dart:1120-1134`, `navigator.dart:1278,1606`).
+//!
 //! Content follows the sheet contract: a builder closure through
 //! [`Md3BottomSheet::spawn_with_content`] (WP-27-3/F31,
 //! [`show_modal_bottom_sheet_with_content`]), the `.content(entity)`
@@ -131,9 +135,11 @@ fn attach_route_completions(commands: &mut Commands, entity: Entity, route: Md3S
 /// (`bottom_sheet.dart:1286-1333`): the given [`Md3BottomSheet`]
 /// builder is forced into its modal presentation (the route's
 /// `isDismissible`/`enableDrag` ride the builder setters) and
-/// `on_complete` fires exactly once. Returns the sheet surface
-/// entity (its route content sits under the `DisplayFeatureSubScreen`
-/// wrapper inside the `Md3ModalScrim` ancestor).
+/// `on_complete` fires exactly once.
+///
+/// Returns the sheet surface entity (its route content sits under the
+/// `DisplayFeatureSubScreen` wrapper inside the `Md3ModalScrim`
+/// ancestor).
 #[must_use]
 pub fn show_modal_bottom_sheet(
     commands: &mut Commands,
@@ -267,12 +273,18 @@ where
 ///
 /// The route spawns like [`show_modal_bottom_sheet`] and returns a typed
 /// [`Md3RouteValueReceiver<T>`] polled with
-/// [`Md3RouteValueReceiver::try_take`]: `Some(Some(value))` after
-/// [`pop_route_with_value`](crate::components::containment::pop_route_with_value)
-/// (or a [`Md3RouteValuePopped`](crate::components::containment::Md3RouteValuePopped)
-/// event followed by [`Md3Dismissed`] carrying `T`), `Some(None)` on a
-/// value-less dismissal (barrier, Escape, drag-dismiss, or bare
-/// dismissal), and `None` while pending. The channel fires exactly once.
+/// [`Md3RouteValueReceiver::try_take`]:
+///
+/// - `Some(Some(value))` after
+///   [`pop_route_with_value`](crate::components::containment::pop_route_with_value)
+///   (or a
+///   [`Md3RouteValuePopped`](crate::components::containment::Md3RouteValuePopped)
+///   event followed by [`Md3Dismissed`] carrying `T`),
+/// - `Some(None)` on a value-less dismissal (barrier, Escape,
+///   drag-dismiss, or bare dismissal),
+/// - `None` while pending.
+///
+/// The channel fires exactly once.
 #[must_use]
 pub fn show_modal_bottom_sheet_with_value<T: Send + Sync + 'static>(
     commands: &mut Commands,

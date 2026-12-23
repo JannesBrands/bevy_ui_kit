@@ -3,10 +3,12 @@
 //! The cross-fade progress clock below is a foundation `TimedCurve`
 //! (linear, 200 ms). Only the clock migrated: the outgoing/incoming
 //! opacities sample different sub-intervals (`0.0..0.6` / `0.4..1.0`) of
-//! that one progress and the body-height lerp reads the same value each
+//! that one progress, and the body-height lerp reads the same value each
 //! frame, including the mid-flight retarget settle in
-//! `animate_md3_stepper_transitions_system`, so interval shaping and
-//! height fallback logic stay in this module around the shared clock.
+//! `animate_md3_stepper_transitions_system`.
+//!
+//! Interval shaping and height fallback logic therefore stay in this
+//! module around the shared clock.
 
 use super::state::{
     Md3StepContent, Md3StepControlButton, Md3StepControlKind, Md3StepHeader, Md3StepperState,
@@ -43,25 +45,32 @@ fn interval_eased(progress: f32, start: f32, end: f32) -> f32 {
 
 /// Cross-fade transition state of a spawned `Md3Stepper`.
 ///
-/// Flutter wraps each step's content in an `AnimatedCrossFade` and the whole
-/// body in an `AnimatedSize` (`stepper.dart:526, 580, 823, 962`): on a step
-/// change the outgoing content fades out on `Interval(0.0, 0.6)`, the
-/// incoming content fades in on `Interval(0.4, 1.0)`, both over
-/// `kThemeAnimationDuration` (200 ms, [`DurationToken::Short4`]) with
-/// `fastOutSlowIn`, while the container height lerps between the measured
-/// old and new heights. Every step's body is mounted at spawn (inactive
-/// ones collapsed to zero height), so this component additionally
-/// snapshots every step's content at spawn time for the fallback heights;
+/// Flutter wraps each step's content in an `AnimatedCrossFade` and the
+/// whole body in an `AnimatedSize` (`stepper.dart:526, 580, 823, 962`).
+///
+/// On a step change the outgoing content fades out on
+/// `Interval(0.0, 0.6)` and the incoming content fades in on
+/// `Interval(0.4, 1.0)`, both over `kThemeAnimationDuration` (200 ms,
+/// [`DurationToken::Short4`]) with `fastOutSlowIn`.
+///
+/// The container height lerps between the measured old and new heights.
+///
+/// Every step's body is mounted at spawn (inactive ones collapsed to zero
+/// height), so this component additionally snapshots every step's content
+/// at spawn time for the fallback heights.
 /// [`animate_md3_stepper_transitions_system`] un-collapses the entering
 /// body, cross-fades both bodies through `ThemeColorAlpha`, lerps their
 /// explicit heights when layout measurements are available, and collapses
-/// the exiting body back to zero height at the end. Where no measurement
-/// exists yet (a headless host without a layout pass) the height
-/// falls back to the deterministic content-spec estimate of
-/// `step_body_fallback_height_dp` (body-medium line boxes plus the body
+/// the exiting body back to zero height at the end.
+///
+/// Where no measurement exists yet (a headless host without a layout
+/// pass) the height falls back to the deterministic content-spec estimate
+/// of `step_body_fallback_height_dp` (body-medium line boxes plus the body
 /// padding), so the lerp still animates; a real measurement replaces the
-/// estimate as soon as layout provides one. A step without content simply
-/// fades the previous body out. Reduced Motion swaps the bodies in one step.
+/// estimate as soon as layout provides one.
+///
+/// A step without content simply fades the previous body out. Reduced
+/// Motion swaps the bodies in one step.
 ///
 /// Bodies keep their spawn slots for the whole cross-fade: vertically each
 /// body sits directly after its own header, and the horizontal panels sit
@@ -309,6 +318,7 @@ pub struct Md3StepCancelled {
 /// Mirrors the header-tap contract: a disabled control is inert, an
 /// enabled one moves [`Md3StepperState`] (`next` for Continue, `back`
 /// for Cancel) and then reports the activation with the pre-move index.
+///
 /// A Continue on the last step (or Cancel on the first) moves nothing
 /// but still reports, like Flutter firing its callbacks unconditionally
 /// when the host button is enabled.
@@ -355,10 +365,12 @@ pub(super) fn on_md3_step_control_activated(
 /// The body is one `bodyMedium` text block inside the Flutter padding
 /// (`start: 60, end: 24, bottom: 24` vertically, `24` on every side
 /// horizontally, `stepper.dart:791-841, 944-968`), so its height is the
-/// explicit line count times the body-medium line height plus the vertical
-/// padding. Wrapping at the laid-out width is layout-dependent and stays
-/// with the measured path; this estimate only carries the transition until
-/// (or unless) layout measures the body.
+/// explicit line count times the body-medium line height plus the
+/// vertical padding.
+///
+/// Wrapping at the laid-out width is layout-dependent and stays with the
+/// measured path; this estimate only carries the transition until (or
+/// unless) layout measures the body.
 fn step_body_fallback_height_dp(
     content: Option<&str>,
     centered: bool,
@@ -413,7 +425,7 @@ fn step_widget_fallback_height_dp(
 /// transparent ink (the text alpha is driven alongside by the caller).
 /// The body stays mounted and clipped, like Flutter's cross-fade first
 /// child (`stepper.dart:823-839`); the next activation restores its
-/// padding via [`body_padding`].
+/// padding via `body_padding`.
 const fn collapse_step_body(node: &mut Node, alpha: &mut ThemeColorAlpha) {
     node.height = Val::Px(0.0);
     node.padding = UiRect::ZERO;
@@ -425,34 +437,41 @@ const fn collapse_step_body(node: &mut Node, alpha: &mut ThemeColorAlpha) {
 /// Flutter cross-fades step contents over `kThemeAnimationDuration`
 /// (200 ms) with `Interval(0.0, 0.6)` / `Interval(0.4, 1.0)` curves on
 /// `fastOutSlowIn` and lerps the container height (`AnimatedSize`,
-/// `stepper.dart:526, 580, 823, 962`). When [`Md3StepperState::current_step`]
-/// changes — through the header activation observer or a host write — the
-/// entering body (always mounted, collapsed while inactive) is
-/// un-collapsed, both bodies fade through `ThemeColorAlpha`, their
-/// explicit heights lerp between the measured old/new heights when layout
-/// measurements are available (content-spec fallback heights otherwise, so
-/// headless hosts still animate a deterministic height), and the exiting
-/// body collapses back to zero height at the end. A mid-flight retarget
-/// settles the running transition instantly before starting the next one.
-/// Reduced Motion swaps bodies in one step.
+/// `stepper.dart:526, 580, 823, 962`).
+///
+/// When [`Md3StepperState::current_step`] changes (through the header
+/// activation observer or a host write), the entering body (always
+/// mounted, collapsed while inactive) is un-collapsed and both bodies
+/// fade through `ThemeColorAlpha`.
+///
+/// Their explicit heights lerp between the measured old/new heights when
+/// layout measurements are available, with content-spec fallback heights
+/// otherwise, so headless hosts still animate a deterministic height. The
+/// exiting body collapses back to zero height at the end.
+///
+/// A mid-flight retarget settles the running transition instantly before
+/// starting the next one. Reduced Motion swaps bodies in one step.
 ///
 /// Body heights are read from the previous layout pass's `ComputedNode`
 /// values (this system runs in `Update`, before layout); a resize is
 /// picked up one frame later, like every other `ComputedNode` reader in
-/// the crate. Header accessibility selection is re-synced from
-/// `current_step` here so runtime step changes move
-/// `Md3A11yMeta::selected` with the visuals.
+/// the crate.
 ///
-/// The system also repaints the controls live (WP-25-4, NAV-12): the
+/// Header accessibility selection is re-synced from `current_step` here
+/// so runtime step changes move `Md3A11yMeta::selected` with the visuals.
+///
+/// The system also repaints the controls live (WP-25-4, NAV-12). The
 /// horizontal stepper's single shared row below the panels
 /// (`stepper.dart:967`) re-derives its Continue/Cancel disabled state
-/// from `current_step` via `step_control_disabled` — toggling
+/// from `current_step` via `step_control_disabled`, toggling
 /// `Md3Disabled`/`InteractionDisabled` against `TabIndex`/`Md3FocusRing`
-/// exactly as spawn stamps them — and a vertical stepper's
-/// custom-controls entity is re-parented into the active step's body
-/// (Flutter rebuilds `controlsBuilder` per step, `stepper.dart:600-611,
-/// 830`). Vertical default rows live inside their own body and are
-/// spawned with that body's index, so they never need a repaint.
+/// exactly as spawn stamps them.
+///
+/// A vertical stepper's custom-controls entity is re-parented into the
+/// active step's body (Flutter rebuilds `controlsBuilder` per step,
+/// `stepper.dart:600-611, 830`). Vertical default rows live inside their
+/// own body and are spawned with that body's index, so they never need a
+/// repaint.
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive widget visual synchronisation step"

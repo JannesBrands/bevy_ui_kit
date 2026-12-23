@@ -8,15 +8,18 @@
 //! contract: the exact sigma and saturation matrices Flutter
 //! composes, and the pure helpers that fold each surface's own
 //! enable conditions into a [`UiBackdropFilter`] spec stamped on
-//! the surface entity at spawn. A host backdrop pass consumes the
-//! spec; without one the translucent fill remains the documented
-//! fallback (no fake blur is painted here).
+//! the surface entity at spawn.
+//!
+//! A host backdrop pass consumes the spec; without one the
+//! translucent fill remains the documented fallback (no fake blur
+//! is painted here).
 //!
 //! WP-31/CUPF-02, stated explicitly so no host mistakes a spec for
 //! paint: **Bevy Ui 0.20 cannot paint backdrop blur.** The
 //! [`UiBackdropFilter`] specs built here (and the Flutter
-//! saturation matrices above) are host-consumed data only — a
-//! host that wants the blur must run its own backdrop pass over
+//! saturation matrices above) are host-consumed data only.
+//!
+//! A host that wants the blur must run its own backdrop pass over
 //! the stamped specs; navigation bars, tab bars, and popup/dialog
 //! surfaces in a plain `bevy_ui` app keep their translucent fill.
 
@@ -58,6 +61,7 @@ pub const CUPERTINO_BAR_BACKDROP_BLUR_SIGMA_DP: f32 = 10.0;
 /// saturation colour filter (dark matrix in the dark appearance,
 /// light matrix otherwise, `null` included) is composed *inside*
 /// the blur, so a `0.0` sigma still paints the saturation half.
+///
 /// Vibrance is not gated here — Flutter's release behaviour always
 /// paints it (`debugIsVibrancePainted` is asserted-on debug state).
 #[must_use]

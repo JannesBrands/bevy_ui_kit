@@ -3,16 +3,18 @@
 //! Flutter widgets accept a full `child: Widget`; the Bevy builders in
 //! this crate historically accepted only label strings (plus, on a few
 //! widgets, a pre-spawned entity slot). [`CupertinoWidgetContent`] is the
-//! single adapter that closes that gap: a text label, an icon glyph, an
-//! image, a pre-spawned entity subtree, or a foundation
-//! `IntoUiElement`-backed spawn closure (C11: "Content-Enum über
-//! Foundation-`IntoUiElement`-Subtrees").
+//! single adapter that closes that gap.
+//!
+//! It covers a text label, an icon glyph, an image, a pre-spawned entity
+//! subtree, or a foundation `IntoUiElement`-backed spawn closure (C11:
+//! "Content-Enum über Foundation-`IntoUiElement`-Subtrees").
 //!
 //! The string/glyph builders on each widget stay the convenience layer:
 //! they keep producing byte-identical subtrees, and only an explicit
-//! `content(...)` builder call switches a slot to this enum. Widget
-//! spawns that take a `CupertinoWidgetContent` render the text/icon
-//! variants with the slot's own text style (passed to
+//! `content(...)` builder call switches a slot to this enum.
+//!
+//! Widget spawns that take a `CupertinoWidgetContent` render the
+//! text/icon variants with the slot's own text style (passed to
 //! [`CupertinoWidgetContent::spawn_into`]), while entity/element/image
 //! variants spawn their subtree verbatim under the slot.
 
@@ -217,11 +219,14 @@ impl CupertinoWidgetContent {
     }
 
     /// Spawns the content with a bound [`CupertinoTextStyle`]
-    /// (WP-26-5, CUP-F01): the `Text` variant rides the styled spawn
+    /// (WP-26-5, CUP-F01).
+    ///
+    /// The `Text` variant rides the styled spawn
     /// (slant/features/variations/font/decorations from `style` at
     /// the caller-derived `font_size_px`, colour binding `color`);
     /// the icon variants take the size/colour as in
     /// [`Self::spawn_into`]; image/entity/element spawn verbatim.
+    ///
     /// Style-bound slots (button label content, form-row prefix/
     /// child, expansion body, context-menu preview) use this path
     /// so a customised theme style reaches their text.

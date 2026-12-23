@@ -10,6 +10,8 @@ use super::catalog_b::PART_B;
 use super::catalog_c::PART_C;
 use super::catalog_d::PART_D;
 
+/// Catalog part A: Flutter `CupertinoIcons` names and their glyphs, in file
+/// order.
 pub(super) const PART_A: &[(&str, &str)] = &[
     ("left_chevron", "\u{f3d2}"),
     ("right_chevron", "\u{f3d3}"),

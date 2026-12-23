@@ -1,49 +1,65 @@
 //! Cupertino radio built on Bevy's `RadioButton`/`RadioGroup` widgets.
 //!
-//! The spawn root carries [`CupertinoRadioState`] plus Bevy's `RadioButton`
-//! component; its group owner (the spawn parent by default, or the entity
-//! given to [`CupertinoRadio::group`]) carries Bevy's `RadioGroup` and a
-//! [`CupertinoRadioGroupState`]. While `RadioButton` is present, Bevy's
-//! `RadioGroupPlugin` observers own pointer clicks and `Space`/`Enter` on a
-//! focused item and arrow/`Home`/`End` keys on a focused group, reporting
-//! through `ValueChange<Entity>` on the group; the Cupertino observer on the
-//! group ([`observers::on_cupertino_radio_group_value_change`]) applies the selection
-//! to every member exactly once. Bevy never mutates `Checked` itself and its
-//! `radio_self_update` helper is deliberately not registered: applying the
-//! proposal here (state, `Checked`, paint, [`CupertinoRadioChanged`]) is the
-//! single write-back, mirroring the checkbox slider-style observers.
+//! The spawn root carries [`CupertinoRadioState`] plus Bevy's
+//! `RadioButton` component. Its group owner (the spawn parent by default,
+//! or the entity given to [`CupertinoRadio::group`]) carries Bevy's
+//! `RadioGroup` and a [`CupertinoRadioGroupState`].
+//!
+//! While `RadioButton` is present, Bevy's `RadioGroupPlugin` observers
+//! own pointer clicks and `Space`/`Enter` on a focused item and
+//! arrow/`Home`/`End` keys on a focused group, reporting through
+//! `ValueChange<Entity>` on the group.
+//!
+//! The Cupertino observer on the group
+//! ([`observers::on_cupertino_radio_group_value_change`]) applies the
+//! selection to every member exactly once.
+//!
+//! Bevy never mutates `Checked` itself and its `radio_self_update` helper
+//! is deliberately not registered: applying the proposal here (state,
+//! `Checked`, paint, [`CupertinoRadioChanged`]) is the single write-back,
+//! mirroring the checkbox slider-style observers.
+//!
 //! `toggleable` members additionally clear the group selection when
-//! re-activated while selected: Bevy's click/`Space` observers
-//! suppress proposals for checked items, so the entity observers in
-//! `observers.rs` (which run after Bevy's globals at the same target)
-//! apply the deselect directly, and a re-proposal that does arrive
-//! through `ValueChange<Entity>` is translated to `None` there too.
+//! re-activated while selected. Bevy's click/`Space` observers suppress
+//! proposals for checked items, so the entity observers in `observers.rs`
+//! (which run after Bevy's globals at the same target) apply the deselect
+//! directly.
+//!
+//! A re-proposal that does arrive through `ValueChange<Entity>` is
+//! translated to `None` there too.
 //!
 //! Focus model (WAI-ARIA radio group, Flutter's
 //! `_SkipUnselectedRadioPolicy`): the winner member — the selected
 //! enabled item, else the first enabled one — is the single tab stop
-//! (`TabIndex(0)`), so `Tab` lands directly on it; the other items
-//! carry the roving `TabIndex(-1)` so a click or programmatic focus can
-//! land on one and `Space`/`Enter` still work through Bevy, and the
-//! group owner carries no tab stop. Arrow/`Home`/`End` selection
-//! roves `InputFocus` to the winner: the item-level `FocusedInput`
-//! observer (mirroring Bevy's group handler, which only fires when
-//! the group itself is focused, `bevy_ui_widgets-0.20.1/src/radio.rs`)
-//! and the group `ValueChange<Entity>` observer both set it.
+//! (`TabIndex(0)`), so `Tab` lands directly on it.
+//!
+//! The other items carry the roving `TabIndex(-1)` so a click or
+//! programmatic focus can land on one and `Space`/`Enter` still work
+//! through Bevy, and the group owner carries no tab stop.
+//!
+//! Arrow/`Home`/`End` selection roves `InputFocus` to the winner: the
+//! item-level `FocusedInput` observer (mirroring Bevy's group handler,
+//! which only fires when the group itself is focused,
+//! `bevy_ui_widgets-0.20.1/src/radio.rs`) and the group
+//! `ValueChange<Entity>` observer both set it.
+//!
 //! Disabled items carry no `TabIndex` and no focus halo.
 //!
-//! Spawning a radio promotes its parent to the group owner: the first spawn
-//! lazily inserts `RadioGroup`, `CupertinoRadioGroupState`, the
+//! Spawning a radio promotes its parent to the group owner: the first
+//! spawn lazily inserts `RadioGroup`, `CupertinoRadioGroupState`, the
 //! `ControlledSync<Option<u32>>` consensus marker (plus its membership
-//! tracker), and the group observer (the MD3 lazy-binding pattern). A
-//! host may instead pre-spawn the parent with a `CupertinoRadioGroupState`; a pre-set
-//! `selected_value` then wins over builder `selected` flags on the first
-//! sync pass, and members spawned later join at the group selection.
+//! tracker), and the group observer (the MD3 lazy-binding pattern).
+//!
+//! A host may instead pre-spawn the parent with a
+//! `CupertinoRadioGroupState`; a pre-set `selected_value` then wins over
+//! builder `selected` flags on the first sync pass, and members spawned
+//! later join at the group selection.
+//!
 //! Programmatic writes flow both ways through the sync system
-//! ([`sync_cupertino_radio_bevy_system`]): `set_selected` on a member moves
-//! the group, a group `selected_value` write moves the members, and a direct
-//! `Checked` insert/remove moves both (Bevy side wins when both sides moved
-//! in one frame, like the checkbox sync).
+//! ([`sync_cupertino_radio_bevy_system`]): `set_selected` on a member
+//! moves the group, a group `selected_value` write moves the members, and
+//! a direct `Checked` insert/remove moves both (Bevy side wins when both
+//! sides moved in one frame, like the checkbox sync).
 
 mod group;
 mod observers;

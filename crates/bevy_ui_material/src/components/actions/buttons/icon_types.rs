@@ -12,15 +12,18 @@ use super::types::{MIN_ACTION_TARGET_DP, Md3ButtonSize};
 /// Flutter maps the constraint minima to the style's `minimumSize` and
 /// the maxima to `maximumSize` (`icon_button.dart:721-726`), so the
 /// painted surface grows/shrinks between them instead of always painting
-/// the tier's `minimumSize`. Each bound is optional: a `None` bound
-/// keeps the behaviour without the constraints field (the tier size for
-/// the minima, unbounded for the maxima). Bounds are logical pixels;
-/// non-finite values are treated as unset and negative values clamp to
-/// `0.0` at spawn, and a maximum below its minimum is raised to the
-/// minimum, mirroring `BoxConstraints` sanity. Specifying constraints
-/// below the 48 dp tap target does not shrink the padded footprint:
-/// `materialTapTargetSize.padded` still reserves the 48 dp target around
-/// the smaller painted surface (see
+/// the tier's `minimumSize`.
+///
+/// Each bound is optional: a `None` bound keeps the behaviour without the
+/// constraints field (the tier size for the minima, unbounded for the
+/// maxima). Bounds are logical pixels; non-finite values are treated as
+/// unset and negative values clamp to `0.0` at spawn, and a maximum below
+/// its minimum is raised to the minimum, mirroring `BoxConstraints`
+/// sanity.
+///
+/// Specifying constraints below the 48 dp tap target does not shrink the
+/// padded footprint: `materialTapTargetSize.padded` still reserves the
+/// 48 dp target around the smaller painted surface (see
 /// [`IconButton`](super::IconButton)).
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct Md3IconButtonConstraints {
@@ -85,6 +88,8 @@ impl Md3IconButtonConstraints {
         min_dp: Option<f32>,
         max_dp: Option<f32>,
     ) -> (Option<f32>, Option<f32>) {
+        /// Sanitises one optional bound: finite values clamp to at least
+        /// `0.0`, while missing or non-finite values are unset.
         const fn bound(value: Option<f32>) -> Option<f32> {
             match value {
                 Some(value) if value.is_finite() => Some(value.max(0.0)),
@@ -168,8 +173,10 @@ impl Md3IconButtonVariant {
     /// Flutter's M3 icon-button defaults give every variant the same
     /// `minimumSize` (`icon_button_defaults_m3.g.dart` › `_IconButtonDefaultsM3`:
     /// `Size(40, 40)`), but the standard variant's surface is transparent,
-    /// so only the glyph and the padded 48 dp tap target are visible: its
-    /// box stays hit-target sized (see `IconButton::effective_painted_height_dp`).
+    /// so only the glyph and the padded 48 dp tap target are visible.
+    ///
+    /// Its box stays hit-target sized (see
+    /// `IconButton::effective_painted_height_dp`).
     #[must_use]
     pub const fn has_painted_surface(self) -> bool {
         !matches!(self, Self::Standard)
@@ -221,8 +228,10 @@ impl Md3IconButtonWidth {
     /// table in the filled, tonal, and outlined defaults): XS `28/32/40`,
     /// Small `32/40/52`, Medium `48/56/72`, Large `64/96/128`, and XL
     /// `104/136/184` dp for narrow/standard/wide. The standard width is
-    /// therefore square at every tier. [`Md3ButtonSize::Baseline`] has no
-    /// expressive counterpart — the M3 baseline defaults paint `40x40`
+    /// therefore square at every tier.
+    ///
+    /// [`Md3ButtonSize::Baseline`] has no expressive counterpart — the M3
+    /// baseline defaults paint `40x40`
     /// (`icon_button_defaults_m3.g.dart` › `minimumSize`) — so it reuses
     /// the Small row.
     #[must_use]

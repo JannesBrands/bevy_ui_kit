@@ -167,19 +167,23 @@ fn notch_offsets(
 /// container's border box.
 ///
 /// Geometry offsets are padding-box coordinates; pieces reach past
-/// the padding box by the border width (`-bw`) to the outer edges:
-/// the start piece anchors at the start outer edge with width
+/// the padding box by the border width (`-bw`) to the outer edges.
+/// The start piece anchors at the start outer edge with width
 /// `gap_start + bw`; the end piece anchors at both its gap edge and
 /// the end outer edge, so it stretches to the outer edge at any
-/// container width. Each outer piece is a clip wrapper holding one
-/// inner corner node sized at least twice the container radius, so
-/// Bevy's radius clamp cannot shrink the arc (see
-/// [`Md3TextFieldNotchCorner`]); the inner node carries its own top +
-/// side border widths and the container's radius on its physical
-/// top corner, but paints only its top colour — the container (top
-/// colour transparent, full widths) paints the below-diagonal half
-/// of the same uniform arc band, so the side border is never drawn
-/// twice. Spawn and the sync share [`corner_piece_paint`]; the sync
+/// container width.
+///
+/// Each outer piece is a clip wrapper holding one inner corner node
+/// sized at least twice the container radius, so Bevy's radius clamp
+/// cannot shrink the arc (see [`Md3TextFieldNotchCorner`]).
+///
+/// The inner node carries its own top + side border widths and the
+/// container's radius on its physical top corner, but paints only its
+/// top colour: the container (top colour transparent, full widths)
+/// paints the below-diagonal half of the same uniform arc band, so the
+/// side border is never drawn twice.
+///
+/// Spawn and the sync share [`corner_piece_paint`]; the sync
 /// (`outlined_sync`) owns the pieces from here.
 fn spawn_notch(
     child: &mut ChildSpawnerCommands<'_>,

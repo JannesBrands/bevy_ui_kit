@@ -1,3 +1,5 @@
+//! Shared sizes, text width estimates and enums of the Cupertino pickers.
+
 use bevy_ui_foundation::numeric::positive_or;
 
 // ── Metrics ───────────────────────────────────────────────────────────────
@@ -19,9 +21,11 @@ pub const DEFAULT_VISIBLE_ITEMS: u32 = 7;
 /// The pool spans `max(visible_items, ceil(drum_height / item_extent))`
 /// slots plus this buffer on *each* side (so the default 7-visible drum
 /// materializes 11 rows instead of one entity per label — 733 for the
-/// unbounded date column, times three copies when looping). One buffer
-/// slot covers the row that peeks into the drum at a fractional offset,
-/// the second keeps a spare neighbour painted through a recycle step.
+/// unbounded date column, times three copies when looping).
+///
+/// One buffer slot covers the row that peeks into the drum at a fractional
+/// offset; the second keeps a spare neighbour painted through a recycle
+/// step.
 pub(super) const WHEEL_POOL_BUFFER_SLOTS: usize = 2;
 
 /// Opacity of every wheel row that is not the centred selection
@@ -45,11 +49,12 @@ pub const DATE_TIME_PICKER_MAGNIFICATION: f32 = 2.35 / 2.1;
 /// Font-size magnification of timer-picker rows over the picker text style.
 ///
 /// `_kTimerPickerMagnification = 34 / 32` in `date_picker.dart:38`,
-/// applied by `_textStyleFrom` at `:2721-2727`: the default 21 pt
-/// picker style paints timer rows at 22.31 pt. Date/timer builds run
-/// under `MediaQuery.withNoTextScaling`
-/// (`date_picker.dart:1318,1761,2104,2941`), so this factor is fixed
-/// and never multiplied by the ambient text scale (re-audit C-05).
+/// applied by `_textStyleFrom` at `:2721-2727`: the default 21 pt picker
+/// style paints timer rows at 22.31 pt.
+///
+/// Date/timer builds run under `MediaQuery.withNoTextScaling`
+/// (`date_picker.dart:1318,1761,2104,2941`), so this factor is fixed and
+/// never multiplied by the ambient text scale (re-audit C-05).
 pub const TIMER_PICKER_FONT_MAGNIFICATION: f32 = 34.0 / 32.0;
 
 /// Settle tolerance velocity of the exact-landing friction phase.
@@ -113,13 +118,16 @@ pub const TIMER_PICKER_LABEL_FONT_SIZE_DP: f32 = 17.0;
 /// Deterministic advance-width estimate of `text` at `font_size_dp`
 /// in logical pixels (CUP-03).
 ///
-/// Bevy cannot shape text at spawn, so the picker column measurement
-/// uses a per-character advance model (the same spawn-time strategy
-/// as the segmented controls' `approximate_label_intrinsic_width`):
-/// digits and letters advance by fixed fractions of the font size,
-/// spaces and punctuation are narrower, and every other character
-/// (accented, Cyrillic, …) takes a wide advance so longer localized
-/// labels measure wider. Invalid font sizes yield `0.0`.
+/// Bevy cannot shape text at spawn, so the picker column measurement uses
+/// a per-character advance model (the same spawn-time strategy as the
+/// segmented controls' `approximate_label_intrinsic_width`).
+///
+/// Digits and letters advance by fixed fractions of the font size, spaces
+/// and punctuation are narrower, and every other character (accented,
+/// Cyrillic, …) takes a wide advance so longer localized labels measure
+/// wider.
+///
+/// Invalid font sizes yield `0.0`.
 #[must_use]
 pub fn estimate_picker_text_width(text: &str, font_size_dp: f32) -> f32 {
     if !font_size_dp.is_finite() || font_size_dp <= 0.0 {
@@ -140,12 +148,13 @@ pub fn estimate_picker_text_width(text: &str, font_size_dp: f32) -> f32 {
 }
 
 /// Widest estimated advance width (logical pixels) over `texts` at
-/// `font_size_dp` — the measured content width of one picker column
-/// before its per-column padding (CUP-03, Flutter's
+/// `font_size_dp`.
 ///
+/// This is the measured content width of one picker column before its
+/// per-column padding (CUP-03, Flutter's
 /// `TextPainter.computeMaxIntrinsicWidth` maximum over the column's
-/// longest localized labels, `date_picker.dart:614-627`). An empty
-/// slice or an invalid font size yields `0.0`.
+/// longest localized labels, `date_picker.dart:614-627`). An empty slice
+/// or an invalid font size yields `0.0`.
 #[must_use]
 pub fn widest_picker_text_width(texts: &[String], font_size_dp: f32) -> f32 {
     texts
@@ -155,14 +164,15 @@ pub fn widest_picker_text_width(texts: &[String], font_size_dp: f32) -> f32 {
 }
 
 /// Lays out measured picker column content widths inside
-/// `available_width_dp`, mirroring Flutter's
-/// `_DatePickerLayoutDelegate` (`date_picker.dart:110-150`): each
+/// `available_width_dp`.
 ///
-/// column is its content width plus `2 × pad_dp`, and when the
-/// padded columns leave room to spare the remaining width is split
-/// equally between the first and the last column (a single column
-/// takes the whole width). Columns never shrink below `0`; an
-/// invalid available width returns the padded widths unchanged.
+/// Mirrors Flutter's `_DatePickerLayoutDelegate`
+/// (`date_picker.dart:110-150`): each column is its content width plus
+/// `2 × pad_dp`, and when the padded columns leave room to spare the
+/// remaining width is split equally between the first and the last
+/// column (a single column takes the whole width). Columns never shrink
+/// below `0`; an invalid available width returns the padded widths
+/// unchanged.
 #[must_use]
 pub fn distribute_picker_column_widths(
     content_widths: &[f32],
@@ -218,13 +228,14 @@ pub const TIMER_PICKER_HMS_WIDTH: f32 = 342.0;
 /// Legacy half-width of the medium date column's `±3660` days window
 /// around the initial date (WP-12 C29).
 ///
-/// CUP-14 removed that window from the column itself: the medium
-/// column now spans only `[minimum, maximum]` (or the full
-/// representable range when unbounded), with labels generated lazily
-/// per pool slot like Flutter's builder (`date_picker.dart:877-898`).
+/// CUP-14 removed that window from the column itself: the medium column
+/// now spans only `[minimum, maximum]` (or the full representable range
+/// when unbounded), with labels generated lazily per pool slot like
+/// Flutter's builder (`date_picker.dart:877-898`).
+///
 /// The constant survives as the predicate settle-scan bound in
-/// `date_logic.rs` and for source compatibility; it no longer caps
-/// any column.
+/// `date_logic.rs` and for source compatibility; it no longer caps any
+/// column.
 pub const DATE_COLUMN_UNBOUNDED_DAYS: i64 = 3660;
 
 /// Exponential friction applied to wheel momentum, in `1/s`.
@@ -234,8 +245,10 @@ pub const DATE_COLUMN_UNBOUNDED_DAYS: i64 = 3660;
 /// the iOS parent-ballistic friction drag `0.135`
 /// (`FrictionSimulation.final_x`, Flutter
 /// `widgets/list_wheel_scroll_view.dart:517-529`) instead of this older
-/// local decay. Kept so existing hosts reading the constant keep
-/// compiling; it no longer drives wheel motion.
+/// local decay.
+///
+/// Kept so existing hosts reading the constant keep compiling; it no
+/// longer drives wheel motion.
 pub const WHEEL_MOMENTUM_FRICTION: f32 = 8.0;
 
 /// Default perspective of the simplified cylindrical paint projection.

@@ -26,12 +26,13 @@ use crate::foundations::typography::TypeScaleToken;
 /// `Some` insets — even [`Self::ZERO`] — make the group expanded: the root
 /// takes the parent's size and the segments divide it equally
 /// (`_RenderSegmentedButton._calculateHorizontalChildSize` with
-/// `_isExpanded`, `segmented_button.dart:950-970`). The insets are the
-/// padding between the root edge and the painted pill, applied on top of
-/// the 1 dp group-outline inset, exactly like Flutter's `Padding` wrapper
-/// around the render widget (`:693`). Each value is the inset on *both*
-/// sides of its axis (Flutter `EdgeInsets.symmetric` semantics); asymmetric
-/// Flutter insets have no counterpart here.
+/// `_isExpanded`, `segmented_button.dart:950-970`).
+///
+/// The insets are the padding between the root edge and the painted pill,
+/// applied on top of the 1 dp group-outline inset, exactly like Flutter's
+/// `Padding` wrapper around the render widget (`:693`). Each value is the
+/// inset on *both* sides of its axis (Flutter `EdgeInsets.symmetric`
+/// semantics); asymmetric Flutter insets have no counterpart here.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Md3ExpandedInsets {
     /// Inset on each horizontal side (left and right), in logical pixels.
@@ -106,12 +107,14 @@ impl Md3ExpandedInsets {
 /// Every field is `None` by default, which keeps the M3 default palette:
 /// selected segments paint `secondaryContainer` with `onSecondaryContainer`
 /// content, unselected segments are transparent with `onSurface` content,
-/// and the group outline plus dividers use `outline` (`_SegmentedButtonDefaultsM3`,
-/// `:1100-1220`). A `Some` colour is a spawn-time snapshot like every other
-/// explicit colour in this crate: it replaces the theme-token mirror on the
-/// surfaces it paints, so later theme changes do not rewrite it. The
-/// disabled paintings (12 % container / 38 % content tints, transparent
-/// disabled fill) are never overridden.
+/// and the group outline plus dividers use `outline`
+/// (`_SegmentedButtonDefaultsM3`, `:1100-1220`).
+///
+/// A `Some` colour is a spawn-time snapshot like every other explicit colour
+/// in this crate: it replaces the theme-token mirror on the surfaces it
+/// paints, so later theme changes do not rewrite it. The disabled paintings
+/// (12 % container / 38 % content tints, transparent disabled fill) are never
+/// overridden.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct Md3SegmentedStyle {
     /// Fill of a selected segment (Flutter `selectedBackgroundColor`).
@@ -142,8 +145,9 @@ pub struct Md3SegmentedStyle {
     /// Activation feedback gate (`ButtonStyle.enableFeedback`,
     /// WP-25-5/B16): `Some(false)` suppresses the foundation
     /// `FeedbackRequested` trigger on segment activation and long
-    /// press; `None` keeps Flutter's enabled default. Flutter
-    /// carries the style value into every segment
+    /// press; `None` keeps Flutter's enabled default.
+    ///
+    /// Flutter carries the style value into every segment
     /// (`segmented_button.dart:546`), so one group-level field
     /// covers the whole group.
     pub enable_feedback: Option<bool>,
@@ -209,11 +213,13 @@ impl Md3SegmentedStyle {
 
     /// Fills still-unset slots from a `ButtonStyle` (WP-24-6/B02's
     /// segmented-theme mapping): background/foreground resolve per
-    /// selection state (a constant property therefore paints both
-    /// states, exactly like Flutter's merged style resolver —
-    /// `segmented_button.dart` defaults at `:1100-1220`), the side
-    /// colour fills the border, and padding/icon-size/text-style
-    /// fill the geometry slots. Explicit widget style fields win.
+    /// selection state, the side colour fills the border, and
+    /// padding/icon-size/text-style fill the geometry slots. Explicit
+    /// widget style fields win.
+    ///
+    /// A constant property therefore paints both states, exactly like
+    /// Flutter's merged style resolver (`segmented_button.dart` defaults
+    /// at `:1100-1220`).
     #[must_use]
     pub fn filled_from_button_style(self, style: &Md3ButtonStyle) -> Self {
         // `spawn_state` is crate-private to the button style; the

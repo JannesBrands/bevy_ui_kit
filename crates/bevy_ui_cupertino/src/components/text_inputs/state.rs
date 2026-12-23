@@ -1,3 +1,8 @@
+//! Editable state of the Cupertino text field and search field.
+//!
+//! Also holds the enums and semantic events the field exchanges with the
+//! selection toolbar, the keyboard engine, and the IME.
+
 use super::toolbar_lifecycle::CupertinoTextSelectionFormFactor;
 use super::{
     CARET_BLINK_CYCLE_SECS, Component, CupertinoIcon, Entity, EntityEvent,
@@ -93,16 +98,16 @@ pub type CupertinoTextAlign = bevy_ui_foundation::UiTextAlign;
 /// Alias of the foundation's [`TextCapitalization`].
 pub type CupertinoTextCapitalization = TextCapitalization;
 
-/// Soft-keyboard type a host should present for a text field, mirroring the
-/// commonly used subset of Flutter's `TextInputType`
-/// (`text_field.dart`, C59).
+/// Soft-keyboard type a host should present for a text field.
 ///
-/// Bevy has no platform keyboard-type API, so this is a stored host hint:
-/// the keyboard/IME paths read it (see
-/// [`CupertinoTextFieldState::keyboard_type`]) and hosts with a native IME
-/// map it onto their platform configuration. [`Self::Multiline`] is the
-/// only variant whose Enter key inserts a newline by itself; the field's
-/// own line limits still decide whether newlines are accepted.
+/// Mirrors the commonly used subset of Flutter's `TextInputType`
+/// (`text_field.dart`, C59). Bevy has no platform keyboard-type API, so this is a
+/// stored host hint: the keyboard/IME paths read it (see
+/// [`CupertinoTextFieldState::keyboard_type`]) and hosts with a native IME map it
+/// onto their platform configuration.
+///
+/// [`Self::Multiline`] is the only variant whose Enter key inserts a newline by
+/// itself; the field's own line limits still decide whether newlines are accepted.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum CupertinoKeyboardType {
@@ -212,11 +217,12 @@ pub struct CupertinoEditingComplete {
 /// Emitted when the pointer presses outside a focused Cupertino text input.
 ///
 /// Flutter's `onTapOutside` (`cupertino/text_field.dart:696-697`,
-/// `editable_text.dart:1575-1617,5723-5727`): the tap-region
-/// callback receives the pointer-down event. This crate emits the
-/// notification only — it never unfocuses on its own (Flutter's
-/// default unfocus lives in its tap-region plumbing); a host
-/// observer that wants the default clears `InputFocus` itself.
+/// `editable_text.dart:1575-1617,5723-5727`): the tap-region callback receives
+/// the pointer-down event.
+///
+/// This crate emits the notification only — it never unfocuses on its own
+/// (Flutter's default unfocus lives in its tap-region plumbing); a host observer
+/// that wants the default clears `InputFocus` itself.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct CupertinoTapOutside {
@@ -224,21 +230,22 @@ pub struct CupertinoTapOutside {
     pub entity: Entity,
 }
 
-/// What the IME action button (`Enter`) does in a Cupertino text
-/// field, mirroring the commonly used subset of Flutter's
-/// `TextInputAction` (`services/text_input.dart:333-482`).
+/// What the IME action button (`Enter`) does in a Cupertino text field.
 ///
-/// The default ([`Self::Submit`]) preserves the crate's historical
-/// behaviour and Flutter's unset-action inference
-/// (`editable_text.dart:5440-5444`: `done` single-line, `newline`
-/// multiline): single-line fields submit, multiline fields insert
-/// the break. Explicit `Done`/`Go`/`Search`/`Send` always finalise
-/// (editing-complete, then submitted with the value,
-/// `editable_text.dart:4019-4026`); `Next`/`Previous` additionally
-/// traverse `InputFocus` over the `TabIndex` stops first
-/// (`editable_text.dart:4011-4014`). Focus is never dropped by
-/// finalising (Flutter's default unfocus is not reproduced — hosts
-/// observe [`CupertinoEditingComplete`] and move focus themselves).
+/// Mirrors the commonly used subset of Flutter's `TextInputAction`
+/// (`services/text_input.dart:333-482`). The default ([`Self::Submit`]) preserves
+/// the crate's historical behaviour and Flutter's unset-action inference
+/// (`editable_text.dart:5440-5444`: `done` single-line, `newline` multiline):
+/// single-line fields submit, multiline fields insert the break.
+///
+/// Explicit `Done`/`Go`/`Search`/`Send` always finalise (editing-complete, then
+/// submitted with the value, `editable_text.dart:4019-4026`); `Next`/`Previous`
+/// additionally traverse `InputFocus` over the `TabIndex` stops first
+/// (`editable_text.dart:4011-4014`).
+///
+/// Focus is never dropped by finalising (Flutter's default unfocus is not
+/// reproduced): hosts observe [`CupertinoEditingComplete`] and move focus
+/// themselves.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum CupertinoTextInputAction {
@@ -370,13 +377,14 @@ impl CupertinoTextSelectionActionKind {
         }
     }
 
-    /// Returns `true` when the central selection policy
-    /// (found-text-input WP-3/T24; Flutter's default `ToolbarOptions`
-    /// matrix, `editable_text.dart:960-981`) allows this action for
-    /// the field. Undo/Redo are edits, so they follow the paste gate
-    /// (`!read_only && !disabled`). Policy checks are flag-level:
-    /// copy/cut additionally need a non-empty selection at activation
-    /// time, which the keyboard helpers enforce.
+    /// Whether the central selection policy allows this action for the field.
+    ///
+    /// Found-text-input WP-3/T24 mirrors Flutter's default `ToolbarOptions`
+    /// matrix (`editable_text.dart:960-981`). Undo/Redo are edits, so they follow
+    /// the paste gate (`!read_only && !disabled`).
+    ///
+    /// Policy checks are flag-level: copy/cut additionally need a non-empty
+    /// selection at activation time, which the keyboard helpers enforce.
     #[must_use]
     pub const fn allowed_by(self, policy: TextSelectionPolicy) -> bool {
         match self {
@@ -422,27 +430,31 @@ pub struct CupertinoTextSelectionAction {
 /// The value is UTF-8 and the caret ([`Self::cursor`]) is a grapheme-cluster
 /// index, so edits never split a cluster: flag sequences, ZWJ emoji, and
 /// combining-mark sequences are inserted, moved over, and deleted whole.
+///
 /// The caret is the moving focus end of a selection: when
 /// [`Self::selection_anchor`] is set, the selection spans the anchor and the
-/// caret (see [`Self::selection_range`]), and extending moves only the caret
-/// so the selection can shrink back across the anchor. [`Self::preedit`]
-/// holds IME composition text separately from the committed value until a
-/// commit inserts it. Mutating methods
-/// return the [`CupertinoTextChanged`] payload to trigger on the widget
-/// entity; they refuse (return `None`) while the field is
-/// [`Self::read_only`] or [`Self::disabled`], mirroring Flutter's
-/// `EditableText` contract. [`Self::set_value`] is the programmatic
-/// controller write and bypasses both flags.
+/// caret (see [`Self::selection_range`]), and extending moves only the caret so
+/// the selection can shrink back across the anchor.
 ///
-/// With Bevy's native pipeline installed (`TextPlugin` +
-/// `TextInputPlugin`, WP-11/A-03) this state is the *projection* of the
-/// native `EditableText` editor — the crate equivalent of Flutter's
-/// `TextEditingController` (`widgets/editable_text.dart:231`, which owns
-/// the value the widget edits through): native edits pull into these
-/// fields (`super::native_projection`), programmatic writes here push
-/// into the native buffer, and without the native pipeline the state
-/// machine itself is the editor (the headless fallback engine in
-/// `super::keyboard`).
+/// [`Self::preedit`] holds IME composition text separately from the committed
+/// value until a commit inserts it.
+///
+/// Mutating methods return the [`CupertinoTextChanged`] payload to trigger on
+/// the widget entity. They refuse (return `None`) while the field is
+/// [`Self::read_only`] or [`Self::disabled`], mirroring Flutter's `EditableText`
+/// contract; [`Self::set_value`] is the programmatic controller write and
+/// bypasses both flags.
+///
+/// With Bevy's native pipeline installed (`TextPlugin` + `TextInputPlugin`,
+/// WP-11/A-03) this state is the *projection* of the native `EditableText`
+/// editor. It is the crate equivalent of Flutter's `TextEditingController`
+/// (`widgets/editable_text.dart:231`, which owns the value the widget edits
+/// through).
+///
+/// Native edits pull into these fields (`super::native_projection`) and
+/// programmatic writes here push into the native buffer. Without the native
+/// pipeline the state machine itself is the editor (the headless fallback
+/// engine in `super::keyboard`).
 #[derive(Component, Debug, Clone, PartialEq)]
 #[allow(
     clippy::struct_excessive_bools,
@@ -486,21 +498,22 @@ pub struct CupertinoTextFieldState {
     /// Explicit writing direction for the text, or `None` to inherit the
     /// theme's direction (Flutter `textDirection`).
     pub text_direction: Option<CupertinoTextDirection>,
-    /// Whether Left/Right arrow intents swap under RTL (visual
-    /// arrows; WP-27-1/TXT-06). Default `false`: Flutter's intents
-    /// are *logical* — `ArrowLeft` always moves to the previous
-    /// logical character, even in RTL (where that paints
-    /// rightward). The keyboard dispatch only honours this host
-    /// flag when a host explicitly opts into the legacy visual
-    /// swap.
+    /// Whether Left/Right arrow intents swap under RTL (visual arrows;
+    /// WP-27-1/TXT-06).
+    ///
+    /// Default `false`: Flutter's intents are *logical* — `ArrowLeft` always
+    /// moves to the previous logical character, even in RTL (where that paints
+    /// rightward). The keyboard dispatch only honours this host flag when a host
+    /// explicitly opts into the legacy visual swap.
     pub visual_arrow_swap: bool,
-    /// Stored soft-keyboard hint for the host IME (Flutter
-    /// `keyboardType`, default `text`); see [`CupertinoKeyboardType`]
-    /// and [`Self::resolved_keyboard_type`]. Host-IME no-op in this
-    /// crate (WP-14/C52 honest-docs pass): Bevy exposes no keyboard
-    /// -type switch, so the flag only documents intent for a host
-    /// that maps it onto its platform IME; the crate's own Enter
-    /// dispatch keys off [`Self::is_multi_line`].
+    /// Stored soft-keyboard hint for the host IME (Flutter `keyboardType`,
+    /// default `text`); see [`CupertinoKeyboardType`] and
+    /// [`Self::resolved_keyboard_type`].
+    ///
+    /// Host-IME no-op in this crate (WP-14/C52 honest-docs pass): Bevy exposes no
+    /// keyboard-type switch, so the flag only documents intent for a host that
+    /// maps it onto its platform IME; the crate's own Enter dispatch keys off
+    /// [`Self::is_multi_line`].
     pub keyboard_type: CupertinoKeyboardType,
     /// Whether the field requests input focus when spawned (Flutter
     /// `autofocus`); the visual sync honours the request once.
@@ -561,31 +574,37 @@ pub struct CupertinoTextFieldState {
     pub focused: bool,
     /// Whether the value renders as bullets.
     pub secure: bool,
-    /// Current validation error message, if any (found-text-input
-    /// WP-26-3/TXT-09): the form-row sync writes the row's validated
-    /// error here, and the accessibility sync publishes it as the
-    /// node's `invalid` state at runtime — a plain field never
-    /// validates itself, so this stays `None` unless a host or a
-    /// [`super::CupertinoTextFormFieldRow`] sets it. Mirrors the Md3
-    /// field's `error_text` carriage.
+    /// Current validation error message, if any.
+    ///
+    /// Found-text-input WP-26-3/TXT-09: the form-row sync writes the row's
+    /// validated error here, and the accessibility sync publishes it as the
+    /// node's `invalid` state at runtime. A plain field never validates itself,
+    /// so this stays `None` unless a host or a
+    /// [`super::CupertinoTextFormFieldRow`] sets it. Mirrors the Md3 field's
+    /// `error_text` carriage.
     pub error: Option<String>,
-    /// Whether the host IME may autocorrect (default `true`): a host-IME
-    /// policy flag (Bevy `Ime` carries no toggle) read via
-    /// [`Self::autocorrect_enabled`]; a [`Self::secure`] field never
-    /// autocorrects whatever this says. Host-IME no-op in this crate
-    /// (WP-14/C52): the crate has no dictionary, so nothing here
-    /// autocorrects — the flag is stored for a host IME that reads it.
+    /// Whether the host IME may autocorrect (default `true`).
+    ///
+    /// A host-IME policy flag (Bevy `Ime` carries no toggle) read via
+    /// [`Self::autocorrect_enabled`]; a [`Self::secure`] field never autocorrects
+    /// whatever this says.
+    ///
+    /// Host-IME no-op in this crate (WP-14/C52): the crate has no dictionary, so
+    /// nothing here autocorrects — the flag is stored for a host IME that reads
+    /// it.
     pub autocorrect: bool,
     /// Whether dictation input is accepted (default `true`); host-IME
     /// policy via [`Self::dictation_enabled`]. Host-IME no-op in this
     /// crate (WP-14/C52), stored for a host IME that reads it.
     pub dictation: bool,
-    /// Formatter chain applied to every user edit (Flutter
-    /// `inputFormatters`, `cupertino/text_field.dart:280,702-703`):
-    /// in order, before insert, in both the headless engine and the
-    /// native pull (WP-14/C52; see the foundation
-    /// `text_edit::filter` module). Programmatic
-    /// [`Self::set_value`] writes bypass the chain, as in Flutter
+    /// Formatter chain applied to every user edit.
+    ///
+    /// Mirrors Flutter's `inputFormatters`
+    /// (`cupertino/text_field.dart:280,702-703`): applied in order, before
+    /// insert, in both the headless engine and the native pull (WP-14/C52; see
+    /// the foundation `text_edit::filter` module).
+    ///
+    /// Programmatic [`Self::set_value`] writes bypass the chain, as in Flutter
     /// (`TextEditingController.value=` is not formatted).
     pub formatters: Vec<TextInputFormatter>,
     /// Capitalization applied to inserted text (Flutter
@@ -623,55 +642,57 @@ pub struct CupertinoTextFieldState {
     /// IME composition (preedit) text, as last reported by
     /// `bevy::window::Ime::Preedit`.
     ///
-    /// This is display-only composing text: it is not part of
-    /// [`Self::value`] (and never counts against
-    /// [`Self::max_chars`]) until an IME commit clears it and inserts the
-    /// committed text. It is the mirror of the backing core's
-    /// composing state (found-text-input WP-5/T17): the keyboard
-    /// system drives it through [`Self::apply_ime_preedit`] /
-    /// [`Self::cancel_ime_composing`], which keep mirror and core
-    /// range in agreement; direct edits leave it untouched.
+    /// This is display-only composing text: it is not part of [`Self::value`]
+    /// (and never counts against [`Self::max_chars`]) until an IME commit clears
+    /// it and inserts the committed text.
+    ///
+    /// It is the mirror of the backing core's composing state (found-text-input
+    /// WP-5/T17): the keyboard system drives it through
+    /// [`Self::apply_ime_preedit`] / [`Self::cancel_ime_composing`], which keep
+    /// mirror and core range in agreement; direct edits leave it untouched.
     pub preedit: String,
     /// Optional hard upper bound on the number of grapheme clusters.
     pub max_chars: Option<usize>,
-    /// Whether the current selection was last changed by the keyboard
-    /// (Flutter `SelectionChangedCause.keyboard`): while `true` the
-    /// selection handles stay hidden even with a live selection
-    /// (`cupertino/text_field.dart:1198-1213`, WP-19-1/CUP-18).
-    /// Pointer placement, handle drags, and programmatic writes clear
-    /// it; the keyboard engine sets it when a keystroke moved the
-    /// caret or the selection anchor.
+    /// Whether the current selection was last changed by the keyboard.
+    ///
+    /// Flutter `SelectionChangedCause.keyboard`: while `true` the selection
+    /// handles stay hidden even with a live selection
+    /// (`cupertino/text_field.dart:1198-1213`, WP-19-1/CUP-18). Pointer
+    /// placement, handle drags, and programmatic writes clear it; the keyboard
+    /// engine sets it when a keystroke moved the caret or the selection anchor.
     pub selection_from_keyboard: bool,
-    /// Whether the text magnifier loupe follows pointer drags
-    /// (Flutter `magnifierConfiguration`, default on for
-    /// `CupertinoTextField` on iOS/Android,
-    /// `cupertino/text_field.dart:828-842,1049-1067,1594-1595`;
-    /// WP-21-3/CUP-17). `false` mirrors
-    /// `TextMagnifierConfiguration.disabled()`. Bevy has no platform
-    /// switch to read, so the flag defaults on (the touch-drag path
-    /// this crate models) and desktop hosts opt out explicitly — or
-    /// select the desktop form factor below, which gates the loupe
-    /// off entirely (Flutter's iOS magnifier configuration returns
-    /// `null` on desktop platforms, `text_field.dart:1453-1471`;
-    /// WP-23-11/CUP-08, see [`Self::magnifier_effectively_enabled`]);
-    /// the loupe geometry and drag rules live in
+    /// Whether the text magnifier loupe follows pointer drags.
+    ///
+    /// Flutter `magnifierConfiguration`, default on for `CupertinoTextField` on
+    /// iOS/Android (`cupertino/text_field.dart:828-842,1049-1067,1594-1595`;
+    /// WP-21-3/CUP-17). `false` mirrors `TextMagnifierConfiguration.disabled()`.
+    ///
+    /// Bevy has no platform switch to read, so the flag defaults on (the
+    /// touch-drag path this crate models) and desktop hosts opt out explicitly.
+    /// Selecting the desktop form factor below gates the loupe off entirely
+    /// (WP-23-11/CUP-08, see [`Self::magnifier_effectively_enabled`]).
+    ///
+    /// Flutter's iOS magnifier configuration returns `null` on desktop platforms
+    /// (`text_field.dart:1453-1471`). The loupe geometry and drag rules live in
     /// `super::text_field_magnifier`.
     pub magnifier_enabled: bool,
-    /// Which text-selection chrome this field presents (WP-23-11/
-    /// CUP-08): the mobile (iOS) selection toolbar with teardrop
-    /// handles and magnifier, or the desktop (macOS-style) vertical
-    /// 222 dp toolbar with zero-size handles and no magnifier —
-    /// Flutter's platform switch (`text_field.dart:1453-1471` for
+    /// Which text-selection chrome this field presents (WP-23-11/CUP-08).
+    ///
+    /// Either the mobile (iOS) selection toolbar with teardrop handles and
+    /// magnifier, or the desktop (macOS-style) vertical 222 dp toolbar with
+    /// zero-size handles and no magnifier.
+    ///
+    /// This mirrors Flutter's platform switch (`text_field.dart:1453-1471` for
     /// the handles/magnifier controls, and
-    /// `adaptive_text_selection_toolbar.dart:198-212` for the
-    /// toolbar variant). The crate never auto-detects the host OS
-    /// (the foundation policy, `super::text_field_magnifier`), so
-    /// the host opts in with
-    /// `CupertinoTextField::selection_form_factor`; the default is
-    /// mobile. The auto-spawned selection toolbar's lifecycle
-    /// (`super::toolbar_lifecycle`) reads this flag, snaps the
-    /// painted variant to it, and the handles/magnifier passes gate
-    /// on it through [`Self::selection_is_desktop`].
+    /// `adaptive_text_selection_toolbar.dart:198-212` for the toolbar variant).
+    ///
+    /// The crate never auto-detects the host OS (the foundation policy,
+    /// `super::text_field_magnifier`), so the host opts in with
+    /// `CupertinoTextField::selection_form_factor`; the default is mobile.
+    ///
+    /// The auto-spawned selection toolbar's lifecycle (`super::toolbar_lifecycle`)
+    /// reads this flag, snaps the painted variant to it, and the handles/magnifier
+    /// passes gate on it through [`Self::selection_is_desktop`].
     pub selection_form_factor: CupertinoTextSelectionFormFactor,
     /// Elapsed time in the current 1 s caret blink cycle, in milliseconds.
     pub caret_phase_ms: u32,
@@ -685,14 +706,15 @@ pub struct CupertinoTextFieldState {
     pub(super) core: TextEditCore,
     /// Snapshot of the mirror at the last core sync:
     /// `(value buffer ptr, value len, cursor, selection anchor)`.
-    /// [`Self::core_is_synced`] trusts it as an O(1) fast path (the
-    /// core has no version counter of its own); any mismatch falls
-    /// back to the full string comparison, so direct pub-field
-    /// writes by assignment/push/clear still re-base the core.
-    /// Residual: an in-place same-length mutation of `value` through
-    /// its existing buffer (e.g. `replace_range` with an equal-length
-    /// replacement) keeps ptr+len and is not detected — mutators
-    /// remain the supported write path.
+    ///
+    /// [`Self::core_is_synced`] trusts it as an O(1) fast path (the core has no
+    /// version counter of its own); any mismatch falls back to the full string
+    /// comparison, so direct pub-field writes by assignment/push/clear still
+    /// re-base the core.
+    ///
+    /// Residual: an in-place same-length mutation of `value` through its existing
+    /// buffer (e.g. `replace_range` with an equal-length replacement) keeps
+    /// ptr+len and is not detected — mutators remain the supported write path.
     pub(super) synced_snapshot: (usize, usize, usize, Option<usize>),
 }
 
@@ -953,12 +975,13 @@ impl CupertinoTextFieldState {
     /// Whether a non-empty selection exists (the anchor is set and differs
     /// from the caret).
     ///
-    /// Clone-free: a direct index comparison against the fields, with
-    /// the same clamping to [`Self::grapheme_len`] that
-    /// `TextEditCore::from_parts` applied (a stale out-of-range index
-    /// from a direct pub-field write normalizes to the end instead of
-    /// reading as a selection). Equal indices short-circuit without
-    /// the length scan: clamping preserves equality.
+    /// Clone-free: a direct index comparison against the fields, with the same
+    /// clamping to [`Self::grapheme_len`] that `TextEditCore::from_parts` applied
+    /// (a stale out-of-range index from a direct pub-field write normalizes to
+    /// the end instead of reading as a selection).
+    ///
+    /// Equal indices short-circuit without the length scan: clamping preserves
+    /// equality.
     #[must_use]
     pub fn has_selection(&self) -> bool {
         let Some(anchor) = self.selection_anchor else {
@@ -988,25 +1011,27 @@ impl CupertinoTextFieldState {
 
     /// The selected substring of the raw [`Self::value`], or `""` when none.
     ///
-    /// A [`Self::secure`] field never exposes its raw selection here: it
-    /// reports one bullet per selected grapheme cluster (mirroring the
-    /// masked display), so callers can render/measure a secure selection
-    /// without ever receiving the secret. The clipboard helpers in
-    /// `super::keyboard` additionally refuse secure copy/cut outright.
+    /// A [`Self::secure`] field never exposes its raw selection here: it reports
+    /// one bullet per selected grapheme cluster (mirroring the masked display),
+    /// so callers can render/measure a secure selection without ever receiving
+    /// the secret. The clipboard helpers in `super::keyboard` additionally refuse
+    /// secure copy/cut outright.
     ///
     /// Clone-free in the normal (synced) path, mirroring
-    /// `FormFieldState::selected_text`: every mutator ends with the pub
-    /// fields synced from the persistent core (and [`Self::with_value`]
-    /// starts synced), so the core's byte offsets are valid for
-    /// [`Self::value`] itself and only the selected substring is
-    /// allocated — the whole value is never cloned into a transient
-    /// core. This `&self` read cannot run the `&mut self`
-    /// `reconciled_core` sync, so a diverged field set (direct
-    /// pub-field writes) resolves against the fields instead: the
-    /// already clone-free [`Self::selection_range`] plus byte offsets
-    /// computed on the field string itself, still without cloning the
-    /// value. The secure branch returns before any slicing, so the
-    /// secret is never materialised on that path either.
+    /// `FormFieldState::selected_text`: every mutator ends with the pub fields
+    /// synced from the persistent core (and [`Self::with_value`] starts synced),
+    /// so the core's byte offsets are valid for [`Self::value`] itself.
+    ///
+    /// Only the selected substring is allocated; the whole value is never cloned
+    /// into a transient core.
+    ///
+    /// This `&self` read cannot run the `&mut self` `reconciled_core` sync, so a
+    /// diverged field set (direct pub-field writes) resolves against the fields
+    /// instead: the already clone-free [`Self::selection_range`] plus byte offsets
+    /// computed on the field string itself, still without cloning the value.
+    ///
+    /// The secure branch returns before any slicing, so the secret is never
+    /// materialised on that path either.
     #[must_use]
     pub fn selected_text(&self) -> String {
         let Some((start, end)) = self.selection_range() else {
@@ -1080,17 +1105,18 @@ impl CupertinoTextFieldState {
 
     /// The persistent core, reconciled with the pub fields.
     ///
-    /// A direct pub-field write since the last mutator re-bases the
-    /// core (value, caret, anchor clamped like `from_parts`) through
-    /// [`TextEditCore::sync_from_parts_preserving_history`], so the
-    /// recorded undo/redo stacks survive the re-base instead of being
-    /// dropped by a fresh `from_parts` core — matching the foundation
-    /// `FormFieldState` sync. Cost: the synced check is O(1) on the
-    /// snapshot fast path (full O(n) comparison only after a snapshot
-    /// mismatch) and the diverged path clones the value once into
-    /// the core (the documented diverged path); the normal mutator
-    /// path never clones the value. Blink phase, focus, and
-    /// [`Self::preedit`] are not part of the core.
+    /// A direct pub-field write since the last mutator re-bases the core (value,
+    /// caret, anchor clamped like `from_parts`) through
+    /// [`TextEditCore::sync_from_parts_preserving_history`], so the recorded
+    /// undo/redo stacks survive the re-base instead of being dropped by a fresh
+    /// `from_parts` core — matching the foundation `FormFieldState` sync.
+    ///
+    /// Cost: the synced check is O(1) on the snapshot fast path (full O(n)
+    /// comparison only after a snapshot mismatch) and the diverged path clones
+    /// the value once into the core (the documented diverged path); the normal
+    /// mutator path never clones the value.
+    ///
+    /// Blink phase, focus, and [`Self::preedit`] are not part of the core.
     pub(super) fn reconciled_core(&mut self) -> &mut TextEditCore {
         if !self.core_is_synced() {
             self.core.sync_from_parts_preserving_history(
@@ -1203,15 +1229,15 @@ impl CupertinoTextFieldState {
         self.prepare_insert_with_context(text, self.char_before_caret())
     }
 
-    /// Sanitises a whole-buffer pull from the native editor (WP-11/A-03):
-    /// the same pipeline as [`Self::prepare_insert`] but without an
-    /// insertion-point context, so smart quotes curl by the pulled
-    /// text's own neighbours (a leading quote opens) instead of by the
-    /// pre-edit caret. The native pull phase
-    /// (`super::native_projection`) runs every adopted buffer value
-    /// through here so native typing, pastes, and IME commits obey the
-    /// same single-line/smart-punctuation contract as the headless
-    /// engine.
+    /// Sanitises a whole-buffer pull from the native editor (WP-11/A-03).
+    ///
+    /// The same pipeline as [`Self::prepare_insert`] but without an
+    /// insertion-point context, so smart quotes curl by the pulled text's own
+    /// neighbours (a leading quote opens) instead of by the pre-edit caret.
+    ///
+    /// The native pull phase (`super::native_projection`) runs every adopted
+    /// buffer value through here so native typing, pastes, and IME commits obey
+    /// the same single-line/smart-punctuation contract as the headless engine.
     pub(super) fn sanitize_native_pull(&self, text: &str) -> String {
         let sanitized = self.prepare_insert_with_context(text, None);
         // WP-14/C52: the same formatter chain the headless insert
@@ -1262,16 +1288,18 @@ impl CupertinoTextFieldState {
         )
     }
 
-    /// Applies one `Ime::Preedit` update (found-text-input WP-5/T17):
-    /// `text` becomes the display-only composing string and the
-    /// backing core records a collapsed composing range at the caret,
-    /// so [`Self::preedit`] is the mirror of the core's composing
-    /// state rather than a second model. `_cursor` is Bevy's preedit
-    /// cursor `(anchor, focus)` byte offsets inside `text`; while
-    /// composing, the caret stays at the insertion point (the preedit
-    /// is outside the value, so a caret inside it has no coordinate
-    /// here) and the commit rests it after the committed text. An
-    /// empty `text` cancels the composition.
+    /// Applies one `Ime::Preedit` update (found-text-input WP-5/T17).
+    ///
+    /// `text` becomes the display-only composing string and the backing core
+    /// records a collapsed composing range at the caret, so [`Self::preedit`] is
+    /// the mirror of the core's composing state rather than a second model.
+    ///
+    /// `_cursor` is Bevy's preedit cursor `(anchor, focus)` byte offsets inside
+    /// `text`; while composing, the caret stays at the insertion point (the
+    /// preedit is outside the value, so a caret inside it has no coordinate here)
+    /// and the commit rests it after the committed text.
+    ///
+    /// An empty `text` cancels the composition.
     pub fn apply_ime_preedit(&mut self, text: &str, _cursor: Option<(usize, usize)>) {
         self.preedit.clear();
         self.preedit.push_str(text);
@@ -1347,6 +1375,12 @@ impl CupertinoTextFieldState {
         self.insert_str_timed(entity, text, Some(now_ms))
     }
 
+    /// Shared insert implementation for [`Self::insert_str`] and
+    /// [`Self::insert_str_at`].
+    ///
+    /// Runs the insert preparation, capitalization, and formatter chain, then
+    /// applies the result to the core. `now_ms` is the optional timestamp for the
+    /// undo-coalescing window.
     fn insert_str_timed(
         &mut self,
         entity: Entity,
@@ -1446,6 +1480,10 @@ impl CupertinoTextFieldState {
         self.backspace_timed(entity, Some(now_ms))
     }
 
+    /// Shared backspace implementation for [`Self::backspace`] and
+    /// [`Self::backspace_at`].
+    ///
+    /// `now_ms` is the optional timestamp for the undo-coalescing window.
     fn backspace_timed(
         &mut self,
         entity: Entity,
@@ -1482,6 +1520,10 @@ impl CupertinoTextFieldState {
         self.delete_forward_timed(entity, Some(now_ms))
     }
 
+    /// Shared forward-delete implementation for [`Self::delete_forward`] and
+    /// [`Self::delete_forward_at`].
+    ///
+    /// `now_ms` is the optional timestamp for the undo-coalescing window.
     fn delete_forward_timed(
         &mut self,
         entity: Entity,

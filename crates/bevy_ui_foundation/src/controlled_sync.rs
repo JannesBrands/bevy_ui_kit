@@ -1,14 +1,17 @@
 //! Shared core of the controlled-native widget bridges.
 //!
 //! Design-system bridges (sliders, checkboxes, radios, tab bars, …) keep
-//! their own widget state next to a native `bevy_ui_widgets` component, and
-//! the two copies must agree without feeding back on themselves. The
-//! established pattern: each side may propose a new value (the design system
-//! writes its own state, the host writes the native component), and a sync
-//! step copies the winning proposal exactly once to the other side.
+//! their own widget state next to a native `bevy_ui_widgets` component.
+//! The two copies must agree without feeding back on themselves.
+//!
+//! The established pattern: each side may propose a new value. The design
+//! system writes its own state, and the host writes the native component.
+//! A sync step then copies the winning proposal exactly once to the
+//! other side.
+//!
 //! [`ControlledSync`] is the shared "last agreed value" marker and
-//! [`reconcile`] the shared three-way decision; bridges add their observers,
-//! painting, and events around it.
+//! [`reconcile`] the shared three-way decision. Bridges add their
+//! observers, painting, and events around it.
 //!
 //! # Caller responsibilities
 //!
@@ -27,15 +30,18 @@
 //!   as a native change (first adoption) — after the spawn convention that
 //!   only fires on a genuine external set.
 //! - **Both sides moved in one polling interval.** The native side leads
-//!   (see [`reconcile`]); when both sides moved to the *same* value the
+//!   (see [`reconcile`]). When both sides moved to the *same* value the
 //!   outcome is [`ControlledOutcome::Unchanged`] with the consensus
 //!   advanced, so callers emit change events only on the `Native`/`Own`
-//!   outcomes without comparing values themselves. This is a deliberate
-//!   simplification (WP-17/REA-01): proposal counters that could break the
-//!   tie by frequency were removed — no production bridge ever recorded
-//!   proposals, the counter comparison always fell back to native anyway,
-//!   and in ECS the observer order plus 1-frame polling interval already
-//!   make "native leads on conflict" deterministic.
+//!   outcomes without comparing values themselves.
+//!
+//!   This is a deliberate simplification (WP-17/REA-01): proposal
+//!   counters that could break the tie by frequency were removed. No
+//!   production bridge ever recorded proposals, and the counter
+//!   comparison always fell back to native anyway.
+//!
+//!   In `ECS` the observer order plus the 1-frame polling interval
+//!   already make "native leads on conflict" deterministic.
 
 use bevy::ecs::component::Component;
 
@@ -130,14 +136,18 @@ impl<V> ControlledOutcome<V> {
 /// Decision, in order:
 ///
 /// 1. Both sides moved since the agreement (and disagree with it): the
-///    native side leads, [`ControlledOutcome::Native`], marker := native —
-///    the native component is the widget truth while the bridge (and its
-///    plugin presence) is active. If both sides instead moved to the
-///    *same* value, they agree by construction: the outcome is
+///    native side leads, [`ControlledOutcome::Native`], marker := native.
+///    The native component is the widget truth while the bridge (and
+///    its plugin presence) is active.
+///
+///    If both sides instead moved to the *same* value, they agree by
+///    construction. The outcome is
 ///    [`ControlledOutcome::Unchanged`] with marker := that value, so
-///    callers need not compare values before deciding to emit an event
-///    (WP-17/REA-01; Flutter has no tie-break either — the last writer in
-///    its observer order wins and equal writes are indistinguishable).
+///    callers need not compare values before deciding to emit an event.
+///
+///    This follows WP-17/REA-01. Flutter has no tie-break either: the
+///    last writer in its observer order wins, and equal writes are
+///    indistinguishable.
 /// 2. Only the native side moved (present and differing from the last
 ///    agreement, which includes no agreement yet — first adoption): the
 ///    native side leads, [`ControlledOutcome::Native`], marker := native.

@@ -9,6 +9,9 @@ mod media_tween;
 
 use crate::runtime::SampleContext;
 
+/// Dispatches a route to the matching Motion & Animation sample.
+///
+/// Returns whether a sample handled the route.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "foundation-animatedbox" => implicit_a::animated_box(cx),

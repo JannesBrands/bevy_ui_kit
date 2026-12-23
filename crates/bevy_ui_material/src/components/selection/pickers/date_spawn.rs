@@ -343,18 +343,18 @@ fn spawn_date_mode_toggle(
     button
 }
 
-/// Spawns the dialog header block (md-inputs WP-10/DP3): for modal
-/// modes the help text and the selected-date headline (with the
-/// calendar/input toggle when the entry mode allows one,
-/// WP-23-14/MAT-07), followed by the 52 dp month row. Docked
-/// pickers spawn only the month row.
+/// Spawns the dialog header block (md-inputs WP-10/DP3).
 ///
-/// The month row mirrors Flutter's `_MonthPicker` sub-header: the
-/// title sits at the start with an 8 dp inner padding and a
-/// year-toggle caret (the title row is the year-grid button since
-/// WP-10), while the two 48 dp chevron buttons hug the trailing edge
-/// (`calendar_date_picker.dart` `_subHeaderHeight`,
-/// `_monthNavButtonsWidth`).
+/// For modal modes this is the help text and the selected-date headline
+/// (with the calendar/input toggle when the entry mode allows one,
+/// WP-23-14/MAT-07), followed by the 52 dp month row. Docked pickers
+/// spawn only the month row.
+///
+/// The month row mirrors Flutter's `_MonthPicker` sub-header: the title
+/// sits at the start with an 8 dp inner padding and a year-toggle caret
+/// (the title row is the year-grid button since WP-10). The two 48 dp
+/// chevron buttons hug the trailing edge (`calendar_date_picker.dart`
+/// `_subHeaderHeight`, `_monthNavButtonsWidth`).
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive spawn of the dialog header block (help/headline rows plus the month row)"
@@ -697,12 +697,14 @@ fn spawn_date_input_field(
 }
 
 /// Spawns the content subtree of a date picker into its content
-/// container (md-inputs WP-10/DP3): the input field(s) for the input
-/// presentation, the year grid while `show_years`, else the calendar
-/// (weekday row + six-week day grid with its `Md3DateGrid` record).
+/// container (md-inputs WP-10/DP3).
 ///
-/// Used both by the builder's initial spawn and by the visuals
-/// sync's presentation rebuild, so the two paths cannot drift.
+/// This is the input field(s) for the input presentation, the year grid
+/// while `show_years`, else the calendar (weekday row + six-week day
+/// grid with its `Md3DateGrid` record).
+///
+/// Used both by the builder's initial spawn and by the visuals sync's
+/// presentation rebuild, so the two paths cannot drift.
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive content spawn: input fields, year grid, and calendar branches"

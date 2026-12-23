@@ -63,24 +63,24 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 /// Host item-content builder shared by the eager spawn and lazy
-/// respawns: runs for one materialized item `index` and spawns the
-/// item's content into the passed child spawner (the item button's
-/// child space). Mirrors Flutter's `itemBuilder`
-/// (`carousel.dart:244-266`); `Arc` so the lazy recipe component
-/// can retain and re-run it for entering window items.
+/// respawns.
+///
+/// Runs for one materialized item `index` and spawns the item's
+/// content into the passed child spawner (the item button's child
+/// space). Mirrors Flutter's `itemBuilder` (`carousel.dart:244-266`);
+/// `Arc` so the lazy recipe component can retain and re-run it for
+/// entering window items.
 pub(super) type Md3CarouselItemBuilder =
     Arc<dyn Fn(&mut ChildSpawnerCommands<'_>, usize) + Send + Sync>;
 
 /// Number of items materialized on each side of the active item in
 /// lazy mode.
 ///
-/// Default number of lazy carousel items kept materialized on each
-/// side of the active item (2: the items a peek layout can show plus
-/// one overscan item per side).
-///
-/// Flutter's lazy sliver builds only visible/cached items
-/// (`carousel.dart:225-230`); [`Md3Carousel::cache_extent_items`]
-/// overrides this default per builder (SURF-05).
+/// The default is 2: the items a peek layout can show plus one
+/// overscan item per side. Flutter's lazy sliver builds only
+/// visible/cached items (`carousel.dart:225-230`);
+/// [`Md3Carousel::cache_extent_items`] overrides this default per
+/// builder (SURF-05).
 ///
 /// [`Md3Carousel::cache_extent_items`]: super::carousel::Md3Carousel::cache_extent_items
 pub const CAROUSEL_LAZY_WINDOW_RADIUS: usize = 2;
@@ -142,9 +142,11 @@ impl Md3CarouselItemClipBehavior {
 /// Each slot carries the concrete tint painted while the item is in
 /// that interaction state; a `None` slot falls back to the next layer
 /// (the theme's matching slot, then the resting `onSurface` token at
-/// the M3 token alphas — pressed `0.10`, hovered `0.08`, focused
-/// `0.10`, which are exactly Flutter's carousel defaults at
-/// `carousel.dart:622-633`). The dragged state reuses the pressed
+/// the M3 token alphas).
+///
+/// The alphas are pressed `0.10`, hovered `0.08`, focused `0.10`,
+/// which are exactly Flutter's carousel defaults
+/// (`carousel.dart:622-633`). The dragged state reuses the pressed
 /// slot, mirroring [`Md3StateLayerFade::resolve_state_tint`].
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct Md3CarouselItemOverlay {
@@ -374,13 +376,15 @@ pub(super) const fn normalized_offset_for(
 /// Extent of item `index` after `shrinkExtent` compression.
 ///
 /// Returns the base [`Md3CarouselState::item_extent_at`] unchanged
-/// unless `shrink_extent_dp > 0`. Otherwise, mirroring Flutter's
-/// fixed-extent compression (`carousel.dart:851-864`): the leading
-/// (first visible) item shrinks by the distance it has scrolled
-/// off-screen, floored at `shrinkExtent`, and the entering item
-/// (the first item past the visible span) grows from `shrinkExtent`
-/// proportionally to the scroll progress inside the leading pitch.
-/// Middle items keep their base extent.
+/// unless `shrink_extent_dp > 0`.
+///
+/// Otherwise, mirroring Flutter's fixed-extent compression
+/// (`carousel.dart:851-864`): the leading (first visible) item
+/// shrinks by the distance it has scrolled off-screen, floored at
+/// `shrinkExtent`, and the entering item (the first item past the
+/// visible span) grows from `shrinkExtent` proportionally to the
+/// scroll progress inside the leading pitch. Middle items keep
+/// their base extent.
 #[allow(clippy::cast_precision_loss, reason = "item indices are small")]
 pub(super) const fn shrunk_extent_for(
     state: &Md3CarouselState,
@@ -643,12 +647,14 @@ impl std::fmt::Debug for Md3CarouselLazyRecipe {
 /// carrying [`Md3CarouselItemIndex`] and the full laid-out item
 /// extent (the width-sync and lazy-window systems key on it), and
 /// the painted surface button is its only child, inset by the item
-/// `padding` as its margin. Margin lives *outside* a node's border
-/// box, so the WP-27-2 form — padding margin on the surface itself —
-/// grew every item footprint by the left+right padding while the
-/// scroll math kept pitching by `extent + gap`, drifting 8 dp per
-/// item at the 4 dp default. Inside the slot the footprint is
-/// exactly the extent again.
+/// `padding` as its margin.
+///
+/// Margin lives *outside* a node's border box, so the WP-27-2 form
+/// — padding margin on the surface itself — grew every item
+/// footprint by the left+right padding while the scroll math kept
+/// pitching by `extent + gap`, drifting 8 dp per item at the 4 dp
+/// default. Inside the slot the footprint is exactly the extent
+/// again.
 ///
 /// `parallax_fraction` is the item's parallax shift as a fraction
 /// of its extent (zero unless the layout supports parallax); it is
@@ -772,7 +778,8 @@ pub(super) fn spawn_carousel_item(
     slot.id()
 }
 
-/// State-layer fade for one item surface (WP-28-1/F28-rest):
+/// State-layer fade for one item surface (WP-28-1/F28-rest).
+///
 /// `overlayColor` per interaction state (`WidgetStateProperty`,
 /// `carousel.dart:619-633`) binds onto the fade's per-state tints;
 /// the resting alphas stay the M3 tokens (pressed `0.10`, hovered
@@ -844,10 +851,12 @@ pub(super) fn spawn_carousel_spacer(
         .id()
 }
 
-/// Re-resolves fixed/flex item extents when the measured viewport
-/// main extent changes, applies weighted morphing
-/// (`_buildItemExtent`, `carousel.dart:1074-1120`) whenever the
-/// scroll offset moves, and applies `shrinkExtent` compression.
+/// Re-resolves item extents as the viewport or scroll offset moves.
+///
+/// Fixed/flex extents re-resolve when the measured viewport main
+/// extent changes; weighted morphing (`_buildItemExtent`,
+/// `carousel.dart:1074-1120`) applies whenever the scroll offset
+/// moves; `shrinkExtent` compression applies when no flex weights do.
 ///
 /// Spawn resolves [`super::carousel::Md3CarouselState::sizing`]
 /// widths once against the nominal 360 dp viewport because no
@@ -857,6 +866,7 @@ pub(super) fn spawn_carousel_spacer(
 /// the new extent; preset sizing resolves to no override and keeps
 /// its percentage extents untouched — unless `shrink_extent_dp > 0`,
 /// in which case compressed absolute extents win on the main axis.
+///
 /// Flex weights morph per frame from the logical scroll offset
 /// (see [`super::carousel_sizing::morphing_extent_at`]), including
 /// the `consumeMaxWeight` window deduction; their `shrinkExtent`
@@ -937,9 +947,10 @@ pub(crate) fn sync_carousel_item_widths_system(
 /// [`spawn_carousel_item`] (the same recipe as the spawn path),
 /// leaving indices and the stateless spacers are recreated, and the
 /// child sequence is replaced wholesale when the projected order
-/// differs from the logical window order. Without a [`Md3Theme`]
-/// resource the window is left stale rather than spawning unthemed
-/// items.
+/// differs from the logical window order.
+///
+/// Without a [`Md3Theme`] resource the window is left stale rather
+/// than spawning unthemed items.
 #[allow(
     clippy::redundant_pub_crate,
     reason = "registered by containment/mod.rs through the pub(crate) re-export in the private sheets_carousel module; pub(crate) keeps the registration crate-internal, pub would expose the system in the public API"
@@ -1169,12 +1180,13 @@ impl Md3Carousel {
     }
 
     /// Sets the space around each item surface (Flutter
-    /// `CarouselView.padding`, `carousel.dart:329-334,652-653`):
-    /// applied as the surface child's margin inside its
-    /// extent-sized slot wrapper (WP-28-1/F38), so the item
-    /// footprint — and with it the `extent + gap` pitch — is
-    /// unchanged by the padding. Defaults to `EdgeInsets.all(4.0)`;
-    /// wins over `Md3CarouselThemeData::padding`.
+    /// `CarouselView.padding`, `carousel.dart:329-334,652-653`).
+    ///
+    /// Applied as the surface child's margin inside its extent-sized
+    /// slot wrapper (WP-28-1/F38), so the item footprint — and with
+    /// it the `extent + gap` pitch — is unchanged by the padding.
+    /// Defaults to `EdgeInsets.all(4.0)`; wins over
+    /// `Md3CarouselThemeData::padding`.
     #[must_use]
     pub const fn padding(mut self, padding: Md3EdgeInsets) -> Self {
         self.padding = Some(sanitize_padding(padding));
@@ -1192,9 +1204,10 @@ impl Md3Carousel {
 
     /// Sets the concrete item fill colour (Flutter
     /// `CarouselView.backgroundColor` `Color` form,
-    /// `carousel.dart:336-340,610-618`): paints as a spawn snapshot
-    /// without the token binding and wins over
-    /// [`Self::item_color`] and both theme background slots.
+    /// `carousel.dart:336-340,610-618`).
+    ///
+    /// Paints as a spawn snapshot without the token binding and wins
+    /// over [`Self::item_color`] and both theme background slots.
     #[must_use]
     pub const fn background_color(mut self, color: Color) -> Self {
         self.background_color = Some(color);
@@ -1221,11 +1234,12 @@ impl Md3Carousel {
     }
 
     /// Sets the full item shape (Flutter `CarouselView.shape`,
-    /// `carousel.dart:346-348`): all four corner radii resolve onto
-    /// every item surface and its ripple corners. Wins over
-    /// [`Self::item_radius`] when called last and over the theme
-    /// shape either way. The Flutter default is a uniform
-    /// `28 dp` rounded rectangle.
+    /// `carousel.dart:346-348`).
+    ///
+    /// All four corner radii resolve onto every item surface and its
+    /// ripple corners. Wins over [`Self::item_radius`] when called
+    /// last and over the theme shape either way. The Flutter default
+    /// is a uniform `28 dp` rounded rectangle.
     #[must_use]
     pub const fn shape(mut self, shape: ShapeSpec) -> Self {
         self.item_radii = shape.radii();
@@ -1241,11 +1255,13 @@ impl Md3Carousel {
 
     /// Sets a uniform pressed/hovered/focused overlay tint for item
     /// surfaces (Flutter `overlayColor`, `carousel.dart:355-364,
-    /// 637-651`): the same concrete tint in every state over the
-    /// resting alphas (`0.10` pressed, `0.08` hovered, `0.10`
-    /// focused — the Flutter defaults this builder keeps). For
-    /// per-state tints use [`Self::overlay_colors`] or the
-    /// individual pressed/hovered/focused setters below.
+    /// 637-651`).
+    ///
+    /// The same concrete tint paints in every state over the resting
+    /// alphas (`0.10` pressed, `0.08` hovered, `0.10` focused — the
+    /// Flutter defaults this builder keeps). For per-state tints use
+    /// [`Self::overlay_colors`] or the individual pressed/hovered/
+    /// focused setters below.
     #[must_use]
     pub const fn overlay_color(mut self, color: Color) -> Self {
         self.overlay = Md3CarouselItemOverlay::uniform(color);
@@ -1254,10 +1270,11 @@ impl Md3Carousel {
 
     /// Sets the per-state item overlay colours (Flutter
     /// `overlayColor` as a `WidgetStateProperty<Color?>`,
-    /// `carousel.dart:357-364,619-633`, WP-28-1/F28-rest): each
-    /// state with a `Some` tint paints that colour while pressed,
-    /// hovered, or focused; `None` slots fall back to the theme's
-    /// matching slot and finally the `onSurface` token.
+    /// `carousel.dart:357-364,619-633`, WP-28-1/F28-rest).
+    ///
+    /// Each state with a `Some` tint paints that colour while
+    /// pressed, hovered, or focused; `None` slots fall back to the
+    /// theme's matching slot and finally the `onSurface` token.
     #[must_use]
     pub const fn overlay_colors(mut self, overlay: Md3CarouselItemOverlay) -> Self {
         self.overlay = overlay;
@@ -1290,20 +1307,23 @@ impl Md3Carousel {
 
     /// Sets the backdrop colour painted outside the item shape arcs
     /// by the shape-clip occluders (WP-28-1/F28-rest, the card
-    /// `clip_backdrop_color` precedent): the colour that paints
-    /// behind the item surfaces. Defaults to the scheme `surface`;
-    /// wins over `Md3CarouselThemeData::clip_backdrop_color`.
+    /// `clip_backdrop_color` precedent).
+    ///
+    /// This is the colour that paints behind the item surfaces.
+    /// Defaults to the scheme `surface`; wins over
+    /// `Md3CarouselThemeData::clip_backdrop_color`.
     #[must_use]
     pub const fn clip_backdrop_color(mut self, color: Color) -> Self {
         self.clip_backdrop_color = Some(color);
         self
     }
 
-    /// Enables or disables the item ink splash (Flutter
-    /// `enableSplash`, default `true`, `carousel.dart:430-438,
-    /// 637-651`): `false` spawns gesture-only items (no ripple or
-    /// state-layer components) whose taps still page and still
-    /// report [`Md3CarouselItemTapped`](crate::core::events::Md3CarouselItemTapped).
+    /// Enables or disables the item ink splash (Flutter `enableSplash`,
+    /// default `true`, `carousel.dart:430-438,637-651`).
+    ///
+    /// `false` spawns gesture-only items (no ripple or state-layer
+    /// components) whose taps still page and still report
+    /// [`Md3CarouselItemTapped`](crate::core::events::Md3CarouselItemTapped).
     #[must_use]
     pub const fn enable_splash(mut self, enable_splash: bool) -> Self {
         self.enable_splash = enable_splash;

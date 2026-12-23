@@ -256,11 +256,12 @@ pub(crate) fn md3_icon_glyph(icon: &Md3IconId) -> &'static str {
 /// `button_style_button.dart:578-613`); [`Self::painted`] is its single
 /// centred `Pickable::IGNORE` child carrying everything visual —
 /// background, border, elevation shadow, corner radius, and the
-/// label/icon/custom content. Every visual mirror (palette transitions,
-/// elevation systems, shape retargets, content syncs) resolves the
-/// painted entity through this marker instead of assuming the root
-/// paints, while interaction state, ripple state, a11y, and the focus
-/// ring stay on the root.
+/// label/icon/custom content.
+///
+/// Every visual mirror (palette transitions, elevation systems, shape
+/// retargets, content syncs) resolves the painted entity through this
+/// marker instead of assuming the root paints, while interaction state,
+/// ripple state, a11y, and the focus ring stay on the root.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Md3ActionPaintedSurface {
     /// The painted (inner) surface entity.
@@ -268,15 +269,18 @@ pub struct Md3ActionPaintedSurface {
 }
 
 /// Feedback gate of one action root (`ButtonStyle.enableFeedback`,
-/// WP-24-6): stamped at spawn from the resolved style/spec value so
-/// the `Activate` observer below can read it without a spec query
-/// (the three action specs carry different fields). `false`
-/// suppresses the foundation [`FeedbackRequested`] trigger; an
-/// absent component means feedback is enabled (Flutter's default).
+/// WP-24-6).
+///
+/// Stamped at spawn from the resolved style/spec value so the `Activate`
+/// observer below can read it without a spec query (the three action specs
+/// carry different fields). `false` suppresses the foundation
+/// [`FeedbackRequested`] trigger; an absent component means feedback is
+/// enabled (Flutter's default).
+///
 /// Segmented cells stamp the same gate from their group style
-/// (`Md3SegmentedStyle.enable_feedback`, WP-25-5) for their
-/// long-press observer; toggle cells stamp nothing (Flutter pins
-/// their feedback on, `toggle_buttons.dart:817`).
+/// (`Md3SegmentedStyle.enable_feedback`, WP-25-5) for their long-press
+/// observer; toggle cells stamp nothing (Flutter pins their feedback on,
+/// `toggle_buttons.dart:817`).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct Md3EnableFeedback(pub bool);
 
@@ -354,11 +358,12 @@ pub(crate) struct SpawnedAction {
 /// `surface.tap_footprint_dp`); the painted surface is its centred,
 /// `Pickable::IGNORE` child carrying the former root node geometry
 /// (painted minima, content padding, border, gap, radius) and every
-/// visual binding. Interaction, ripple state, a11y, elevation bindings,
-/// and the focus ring stay on the root; the ripple material paints on
-/// the inner surface via [`Md3RipplePaintTarget`], and
-/// [`Md3ActionPaintedSurface`] on the root names it for every visual
-/// mirror.
+/// visual binding.
+///
+/// Interaction, ripple state, a11y, elevation bindings, and the focus
+/// ring stay on the root; the ripple material paints on the inner surface
+/// via [`Md3RipplePaintTarget`], and [`Md3ActionPaintedSurface`] on the
+/// root names it for every visual mirror.
 ///
 /// The function only performs Layer-1/2/3 wiring; the caller inserts the
 /// component that describes the concrete widget and attaches any observers.
@@ -791,19 +796,22 @@ pub(crate) fn spawn_action_parts(
     }
 }
 
-/// Returns the Material Symbols variation coordinates for an icon glyph:
-/// `FILL` at `1.0` selects the filled design (a solid `check_box` square whose
-/// check is a cut-out, a solid `star`), `FILL` at `0.0` the outline design.
+/// Returns the Material Symbols variation coordinates for an icon glyph.
+///
+/// `FILL` at `1.0` selects the filled design (a solid `check_box` square
+/// whose check is a cut-out, a solid `star`), `FILL` at `0.0` the outline
+/// design.
 ///
 /// Flutter's Material Icons font has no `FILL` axis: the filled and outline
 /// designs are separate codepoints (`Icons.check_box` vs
-/// `Icons.check_box_outline_blank`, `Icons.star` vs `Icons.star_border`), so a
-/// selected toggle that shows its `selectedIcon` paints the filled codepoint
-/// (gallery `actions.dart` › "Icon buttons – Selected icon"). Material Symbols
-/// unifies both designs under one codepoint plus the axis, so
-/// [`IconButton`] requests `FILL 1.0` exactly while its `selected_icon` is on
-/// show; swapping only the codepoint (at the default `FILL 0.0`) left the
-/// selected square transparent with the check stroked in the foreground
+/// `Icons.check_box_outline_blank`, `Icons.star` vs `Icons.star_border`), so
+/// a selected toggle that shows its `selectedIcon` paints the filled
+/// codepoint (gallery `actions.dart` › "Icon buttons – Selected icon").
+///
+/// Material Symbols unifies both designs under one codepoint plus the axis,
+/// so [`IconButton`] requests `FILL 1.0` exactly while its `selected_icon`
+/// is on show. Swapping only the codepoint (at the default `FILL 0.0`) left
+/// the selected square transparent with the check stroked in the foreground
 /// colour — the inverse of Flutter's filled square with the check showing
 /// the container colour through its cut-out.
 pub(super) fn icon_font_variations(filled: bool) -> FontVariations {

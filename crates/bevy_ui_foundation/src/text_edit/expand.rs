@@ -5,8 +5,10 @@
 //! nearer endpoint moves, the selection only ever grows) and
 //! `…OrCaretLocationIntent`s (Shift+Alt+arrows: `collapseAtReversal`
 //! collapses to the anchor instead of reversing), implemented on
-//! the layout-free core; the visual-line expand lives in
-//! [`super::visual_line`] next to the other layout moves.
+//! the layout-free core.
+//!
+//! The visual-line expand lives in [`super::visual_line`] next to the
+//! other layout moves.
 
 use super::TextEditCore;
 use crate::text::{
@@ -30,19 +32,20 @@ impl TextEditCore {
         }
     }
 
-    /// Expands the selection strictly outward to `target`
-    /// (Flutter `TextSelection.expandTo`,
-    /// `services/text_editing.dart:202-235`, behind the macOS
-    /// Shift+Cmd expand intents,
-    /// `default_text_editing_shortcuts.dart:669-679`): a target
-    /// inside the current selection changes nothing (the selection
-    /// never shrinks); otherwise the endpoint nearer the target
-    /// moves to it. With `extent_at_index` the far endpoint stays
-    /// fixed as the new anchor and the target becomes the caret;
-    /// without it the nearer endpoint moves and the selection
-    /// direction is preserved. A collapsed selection always takes
-    /// the `extent_at_index` shape (Flutter forces it via
-    /// `extentAtIndex || selection.isCollapsed`).
+    /// Expands the selection strictly outward to `target`.
+    ///
+    /// Mirrors Flutter `TextSelection.expandTo`
+    /// (`services/text_editing.dart:202-235`, behind the macOS Shift+Cmd
+    /// expand intents, `default_text_editing_shortcuts.dart:669-679`): a
+    /// target inside the current selection changes nothing (the selection
+    /// never shrinks); otherwise the endpoint nearer the target moves to
+    /// it.
+    ///
+    /// With `extent_at_index` the far endpoint stays fixed as the new
+    /// anchor and the target becomes the caret; without it the nearer
+    /// endpoint moves and the selection direction is preserved. A
+    /// collapsed selection always takes the `extent_at_index` shape
+    /// (Flutter forces it via `extentAtIndex || selection.isCollapsed`).
     pub fn expand_selection_to_grapheme(&mut self, target: usize, extent_at_index: bool) {
         if !self.valid {
             return;
@@ -78,11 +81,13 @@ impl TextEditCore {
     }
 
     /// Expands the selection to the document boundary in the given
-    /// direction (Flutter `ExpandSelectionToDocumentBoundaryIntent`,
-    /// macOS Shift+Cmd+Up/Down and Shift+Home/End,
-    /// `default_text_editing_shortcuts.dart:673-679,690-693`): the
-    /// nearer endpoint travels to `0` / the end and the selection
-    /// only ever grows.
+    /// direction.
+    ///
+    /// Mirrors Flutter `ExpandSelectionToDocumentBoundaryIntent` (macOS
+    /// Shift+Cmd+Up/Down and Shift+Home/End,
+    /// `default_text_editing_shortcuts.dart:673-679,690-693`): the nearer
+    /// endpoint travels to `0` / the end and the selection only ever
+    /// grows.
     pub fn expand_selection_to_document_boundary(&mut self, forward: bool) {
         if !self.valid {
             return;
@@ -91,16 +96,18 @@ impl TextEditCore {
         self.expand_selection_to_grapheme(target, true);
     }
 
-    /// Expands the selection to the next paragraph (line) break in
-    /// the given direction (Flutter
-    /// `ExpandSelectionToLineBreakIntent`, macOS Shift+Cmd+Left/Right,
-    /// `default_text_editing_shortcuts.dart:669-672`): the boundary
-    /// is applied to the nearer endpoint (see
-    /// [`TextEditCore::expand_selection_endpoint`]) and the
-    /// selection only ever grows. Layout-aware wrappers ride
-    /// [`TextEditCore::expand_selection_to_visual_line_break`]
-    /// instead and keep this paragraph form as their no-layout
-    /// fallback.
+    /// Expands the selection to the next paragraph (line) break in the
+    /// given direction.
+    ///
+    /// Mirrors Flutter `ExpandSelectionToLineBreakIntent` (macOS
+    /// Shift+Cmd+Left/Right, `default_text_editing_shortcuts.dart:669-672`):
+    /// the boundary is applied to the nearer endpoint (see
+    /// [`TextEditCore::expand_selection_endpoint`]) and the selection only
+    /// ever grows.
+    ///
+    /// Layout-aware wrappers ride
+    /// [`TextEditCore::expand_selection_to_visual_line_break`] instead and
+    /// keep this paragraph form as their no-layout fallback.
     pub fn expand_selection_to_line_break(&mut self, forward: bool) {
         if !self.valid {
             return;
@@ -117,12 +124,14 @@ impl TextEditCore {
     }
 
     /// Applies an extend target with Flutter's `collapseAtReversal`
-    /// rule (`editable_text.dart:6763-6770`, behind the macOS
-    /// `…OrCaretLocationIntent`s): the caret (extent) moves to
-    /// `target` keeping the anchor fixed, unless that move would
-    /// reverse the selection order across the anchor — then the
-    /// selection collapses to the anchor (caret on the base, no
-    /// anchor). Without an anchor this is a plain extend.
+    /// rule.
+    ///
+    /// Mirrors `editable_text.dart:6763-6770`, behind the macOS
+    /// `…OrCaretLocationIntent`s: the caret (extent) moves to `target`
+    /// keeping the anchor fixed, unless that move would reverse the
+    /// selection order across the anchor. In that case the selection
+    /// collapses to the anchor (caret on the base, no anchor). Without an
+    /// anchor this is a plain extend.
     fn apply_extend_collapse_at_reversal(&mut self, target: usize) {
         if !self.valid {
             return;
@@ -185,12 +194,14 @@ impl TextEditCore {
         self.apply_extend_collapse_at_reversal(target);
     }
 
-    /// Extends the selection to the document boundary, collapsing
-    /// at the anchor on reversal. The secure (obscured) form of
-    /// [`TextEditCore::extend_to_word_boundary_collapse_at_reversal`]:
-    /// a masked field's word boundary is the document edge
-    /// (`editable_text.dart:5572-5573`), so secure wrappers route
-    /// their word-collapse extend here.
+    /// Extends the selection to the document boundary, collapsing at the
+    /// anchor on reversal.
+    ///
+    /// The secure (obscured) form of
+    /// [`TextEditCore::extend_to_word_boundary_collapse_at_reversal`]: a
+    /// masked field's word boundary is the document edge
+    /// (`editable_text.dart:5572-5573`), so secure wrappers route their
+    /// word-collapse extend here.
     pub fn extend_to_document_boundary_collapse_at_reversal(&mut self, forward: bool) {
         if !self.valid {
             return;

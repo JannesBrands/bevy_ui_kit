@@ -9,49 +9,58 @@
 //! wasm32, where clipboard reads are asynchronous).
 //!
 //! Shortcuts mirror the native Bevy text input (`bevy_ui_widgets`):
-//! Ctrl/Cmd+A/C/X/V for select-all/copy/cut/paste, Ctrl/Cmd+Z and
-//! Ctrl/Cmd+Shift+Z / Ctrl+Y for undo/redo, Ctrl/Cmd+arrow for
-//! word-wise caret motion, Ctrl/Cmd+Shift+arrow to extend the selection
-//! word-wise, and Shift+arrow / Shift+Home / Shift+End for grapheme-wise
-//! and boundary-wise extension. Arrow intents are *logical*
-//! (WP-27-1/TXT-06): `ArrowLeft` always moves to the previous logical
-//! character even in RTL (where the caret paints rightward); the
-//! legacy visual swap survives only behind the per-field
-//! `visual_arrow_swap` host flag. Modifier state is read from
-//! `ButtonInput<Key>` when the host provides one (the pattern Bevy itself
-//! uses) and otherwise tracked from the `KeyboardInput` stream itself, so
-//! message-injected headless hosts work too. The toolbar buttons in
-//! [`super::toolbar`] drive the same helpers, so keyboard and toolbar
-//! behaviour cannot drift apart.
+//!
+//! * Ctrl/Cmd+A/C/X/V for select-all/copy/cut/paste.
+//! * Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z / Ctrl+Y for undo/redo.
+//! * Ctrl/Cmd+arrow for word-wise caret motion, and Ctrl/Cmd+Shift+arrow to
+//!   extend the selection word-wise.
+//! * Shift+arrow / Shift+Home / Shift+End for grapheme-wise and
+//!   boundary-wise extension.
+//!
+//! Arrow intents are *logical* (WP-27-1/TXT-06): `ArrowLeft` always moves to
+//! the previous logical character even in RTL (where the caret paints
+//! rightward); the legacy visual swap survives only behind the per-field
+//! `visual_arrow_swap` host flag.
+//!
+//! Modifier state is read from `ButtonInput<Key>` when the host provides one
+//! (the pattern Bevy itself uses) and otherwise tracked from the
+//! `KeyboardInput` stream itself, so message-injected headless hosts work
+//! too. The toolbar buttons in [`super::toolbar`] drive the same helpers, so
+//! keyboard and toolbar behaviour cannot drift apart.
 //!
 //! Clipboard access goes through the optional `bevy_clipboard::Clipboard`
 //! resource: hosts with `TextPlugin` (or an explicit `ClipboardPlugin`)
 //! get copy/cut/paste; hosts without it (bare `MinimalPlugins`) keep the
 //! state and event behaviour and the clipboard write is simply skipped.
+//!
 //! No system here panics when the resource or the `Ime` message buffer is
 //! absent.
 //!
-//! Native mode (WP-11/A-03): when `TextPlugin` + `TextInputPlugin`
-//! are installed and `InputFocus` sits on the field's native value
-//! entity, Bevy's `TextInputPlugin` is the sole live editor — its
-//! `FocusedInput` observer queues the edits (keyboard, clipboard,
+//! Native mode (WP-11/A-03): when `TextPlugin` + `TextInputPlugin` are
+//! installed and `InputFocus` sits on the field's native value entity,
+//! Bevy's `TextInputPlugin` is the sole live editor.
+//!
+//! Its `FocusedInput` observer queues the edits (keyboard, clipboard,
 //! `IME`, pointer caret), `apply_text_edits` applies them, and
-//! `super::native_projection` pulls the result into the controller
-//! state. This system then only forwards what upstream does not
-//! own: `Enter` on a single-line field (submit; a multiline field's
-//! break is upstream's, via the synced `allow_newlines`) and
-//! undo/redo (upstream has no history walk). `Ime` messages are
-//! still drained here so they cannot replay stale text, but they
-//! are not applied — the native editor consumed them too, and the
-//! pull phase projects its compose state instead. Without the
-//! native pipeline this file's engine below is the editor, exactly
-//! as before.
+//! `super::native_projection` pulls the result into the controller state.
+//!
+//! This system then only forwards what upstream does not own: `Enter` on a
+//! single-line field (submit; a multiline field's break is upstream's, via
+//! the synced `allow_newlines`) and undo/redo (upstream has no history
+//! walk).
+//!
+//! `Ime` messages are still drained here so they cannot replay stale text,
+//! but they are not applied — the native editor consumed them too, and the
+//! pull phase projects its compose state instead.
+//!
+//! Without the native pipeline this file's engine below is the editor,
+//! exactly as before.
 //!
 //! Selection painting, IME preedit, and secure-field clipboard policy:
 //!
 //! * The visual sync paints the selection by span-splitting the value
-//!   text (see `sync_text_field_visuals_system` in `super::text_field_sync`);
-//!   pointer presses/drags place and extend the caret from the value's
+//!   text (see `sync_text_field_visuals_system` in `super::text_field_sync`).
+//! * Pointer presses/drags place and extend the caret from the value's
 //!   `TextLayoutInfo` glyphs when a layout pass has run (see
 //!   `super::text_field`), and the caret step system offsets the caret
 //!   node to the caret's glyph boundary in that case.
@@ -60,17 +69,18 @@
 //!   clears the preedit and inserts the committed text (in native mode
 //!   the preedit instead projects from the editor's compose state and
 //!   the commit lands through the pull — same `preedit` field, same
-//!   painting); a Backspace key
-//!   pressed while composing only clears the local preedit (the IME owns
-//!   the composition and re-sends an updated preedit — applying a local
-//!   backspace to the committed value would double-delete).
+//!   painting).
+//! * A Backspace key pressed while composing only clears the local preedit
+//!   (the IME owns the composition and re-sends an updated preedit —
+//!   applying a local backspace to the committed value would double-delete).
 //! * Secure fields never write their raw value to the clipboard: Copy and
 //!   Cut on a secure field are clipboard no-ops (a secure Cut also keeps
 //!   the selection and value), and the selection toolbar does not even
 //!   offer Copy/Cut for a secure field. Paste into a secure field is
-//!   allowed. IME commits insert their (user-typed) text as-is; the raw
-//!   preedit is only ever stored for masked display, never exposed
-//!   through `selected_text()`.
+//!   allowed.
+//! * IME commits insert their (user-typed) text as-is; the raw preedit is
+//!   only ever stored for masked display, never exposed through
+//!   `selected_text()`.
 //! * A failed clipboard write is logged (`bevy::log::warn!`) and a Cut
 //!   whose write failed keeps the selection instead of deleting it.
 
@@ -104,7 +114,7 @@ use bevy_ui_foundation::{
 /// A paste request whose clipboard read has not resolved yet.
 ///
 /// On native targets `Clipboard::fetch_text` resolves synchronously, so
-/// this stays empty; on wasm32 the read is parked here and poll­ed by
+/// this stays empty; on wasm32 the read is parked here and polled by
 /// [`handle_text_input_keyboard_system`] on later frames. A newer paste
 /// request replaces a still-pending one.
 #[derive(Resource, Debug, Default)]
@@ -113,10 +123,6 @@ pub(super) struct PendingClipboardPaste {
     pub(super) pending: Option<(Entity, ClipboardRead)>,
 }
 
-/// The native-editing probe plus the shared foundation frame
-/// state as one system parameter (WP-22-5/F-03), keeping
-/// [`handle_text_input_keyboard_system`] within Bevy's
-/// 16-parameter limit.
 /// The field scroll views the macOS scroll intents jump
 /// (WP-27-1/TXT-04 rest): `(entity, marker, state, position)`.
 type CupertinoFieldScrolls<'w, 's> = Query<
@@ -130,6 +136,10 @@ type CupertinoFieldScrolls<'w, 's> = Query<
     ),
 >;
 
+/// Bundles the native-editing probe with the shared foundation frame state.
+///
+/// WP-22-5/F-03: one system parameter keeps
+/// [`handle_text_input_keyboard_system`] within Bevy's 16-parameter limit.
 #[derive(bevy::ecs::system::SystemParam)]
 pub(super) struct NativeFrameAccess<'w, 's> {
     /// Whether Bevy's native text pipeline owns editing.
@@ -190,15 +200,15 @@ fn delete_selection(
 
 /// Copies the selected raw text to the clipboard, when one is present.
 ///
-/// The gate is the central selection policy (found-text-input
-/// WP-3/T24): secure fields never write their raw value to the
-/// clipboard (the copy is a no-op and the selection is kept), while
-/// read-only and disabled fields may copy — matching Flutter's
-/// `copySelection`, which guards only on `obscureText`
-/// (`editable_text.dart:2819-2823`). Disabled fields still receive no
-/// keyboard dispatch at the system entry, so this only widens the
-/// helper itself. A missing clipboard resource is a no-op; a failed
-/// write is logged and the selection is kept.
+/// The gate is the central selection policy (found-text-input WP-3/T24):
+/// secure fields never write their raw value to the clipboard (the copy is
+/// a no-op and the selection is kept), while read-only and disabled fields
+/// may copy — matching Flutter's `copySelection`, which guards only on
+/// `obscureText` (`editable_text.dart:2819-2823`).
+///
+/// Disabled fields still receive no keyboard dispatch at the system entry,
+/// so this only widens the helper itself. A missing clipboard resource is a
+/// no-op; a failed write is logged and the selection is kept.
 pub(super) fn copy_selection_to_clipboard(
     state: &CupertinoTextFieldState,
     clipboard: Option<&mut Clipboard>,
@@ -219,13 +229,14 @@ pub(super) fn copy_selection_to_clipboard(
 
 /// Copies the selection to the clipboard and deletes it.
 ///
-/// Returns the change payload when text was removed. The central
-/// selection policy (WP-3/T24) refuses read-only, disabled, and secure
-/// fields alike: they neither write the clipboard nor delete, so a
-/// secure Cut is a no-op that keeps both value and selection. When a clipboard resource
-/// is present the selection is deleted only after the write succeeds —
-/// a failed write is logged and keeps the selection (on wasm32
-/// `set_text` reports success once the async write is queued and logs
+/// Returns the change payload when text was removed. The central selection
+/// policy (WP-3/T24) refuses read-only, disabled, and secure fields alike:
+/// they neither write the clipboard nor delete, so a secure Cut is a no-op
+/// that keeps both value and selection.
+///
+/// When a clipboard resource is present the selection is deleted only after
+/// the write succeeds: a failed write is logged and keeps the selection (on
+/// wasm32 `set_text` reports success once the async write is queued and logs
 /// its own failure). A missing clipboard resource still deletes (state
 /// behaviour does not depend on clipboard availability).
 pub(super) fn cut_selection_to_clipboard(
@@ -281,14 +292,16 @@ pub(super) fn paste_clipboard_into_field(
     }
 }
 
-/// Jumps the field's single-line scroll viewport for a macOS
-/// scroll-only intent (WP-27-1/TXT-04 rest; Flutter
-/// `ScrollToDocumentBoundaryIntent` / `ScrollIntent`,
-/// `editable_text.dart:5651-5687`): `page: Some(forward)` pages by
-/// one viewport, `None` jumps to the document boundary. The caret
-/// never moves; the jump latches a scroll hold (the state's
-/// signature) so the caret-scroll reveal does not immediately pull
-/// the viewport back.
+/// Jumps the field's single-line scroll viewport for a macOS scroll-only
+/// intent.
+///
+/// WP-27-1/TXT-04 rest: Flutter's `ScrollToDocumentBoundaryIntent` /
+/// `ScrollIntent` (`editable_text.dart:5651-5687`). `page: Some(forward)`
+/// pages by one viewport, `None` jumps to the document boundary.
+///
+/// The caret never moves; the jump latches a scroll hold (the state's
+/// signature) so the caret-scroll reveal does not immediately pull the
+/// viewport back.
 fn apply_mac_scroll(
     state: &CupertinoTextFieldState,
     owner: Entity,
@@ -314,11 +327,12 @@ fn apply_mac_scroll(
     }
 }
 
-/// Applies one arrow-key caret move. `forward` is logical direction
-/// (toward the end of the value); callers pass the *logical* arrow
-/// direction (WP-27-1/TXT-06: `ArrowLeft` is always backward unless
-/// the host's `visual_arrow_swap` flag requests the RTL visual
-/// swap).
+/// Applies one arrow-key caret move.
+///
+/// `forward` is logical direction (toward the end of the value); callers
+/// pass the *logical* arrow direction (WP-27-1/TXT-06: `ArrowLeft` is
+/// always backward unless the host's `visual_arrow_swap` flag requests the
+/// RTL visual swap).
 fn move_grapheme(state: &mut CupertinoTextFieldState, forward: bool, word: bool, shift: bool) {
     match (word, shift, forward) {
         (true, true, true) => state.move_cursor_word_right(true),
@@ -335,12 +349,13 @@ fn move_grapheme(state: &mut CupertinoTextFieldState, forward: bool, word: bool,
 /// Selects the whole value, unless the field is disabled or the
 /// central selection policy refuses select-all.
 ///
-/// Found-text-input WP-3/T24: a read-only *secure* field refuses
-/// select-all (Flutter `_userSelectionEnabled` is false for
-/// readOnly+obscure, `editable_text.dart:2164`); a read-only plain
-/// field and a secure writable field may still select all. The
-/// disabled guard stays on top of the policy because Cupertino
-/// disabled fields receive no interaction at all.
+/// Found-text-input WP-3/T24: a read-only *secure* field refuses select-all
+/// (Flutter `_userSelectionEnabled` is false for readOnly+obscure,
+/// `editable_text.dart:2164`); a read-only plain field and a secure writable
+/// field may still select all.
+///
+/// The disabled guard stays on top of the policy because Cupertino disabled
+/// fields receive no interaction at all.
 pub(super) fn select_all_text(state: &mut CupertinoTextFieldState) {
     if !state.disabled && state.selection_policy().can_select_all {
         state.select_all();
@@ -393,11 +408,14 @@ fn collect_tab_stops(tabs: &Query<(Entity, &TabIndex)>) -> Vec<(i32, u32, Entity
 }
 
 /// Finalizes editing on Enter (Flutter `_finalizeEditing`,
-/// `editable_text.dart:3977-4026`): `onEditingComplete` first, the
-/// focus traversal for `Next`/`Previous`, then `onSubmitted` with
-/// the value. Events queue through `Commands`; the traversal writes
-/// `InputFocus` immediately, so a host editing-complete observer
-/// (flushed afterwards) can still move focus itself.
+/// `editable_text.dart:3977-4026`).
+///
+/// Runs `onEditingComplete` first, the focus traversal for
+/// `Next`/`Previous`, then `onSubmitted` with the value.
+///
+/// Events queue through `Commands`; the traversal writes `InputFocus`
+/// immediately, so a host editing-complete observer (flushed afterwards) can
+/// still move focus itself.
 #[allow(
     clippy::too_many_arguments,
     reason = "one cohesive finalize pass over both dispatch paths"
@@ -420,14 +438,15 @@ fn finalize_enter(
     commands.trigger(state.submitted(entity));
 }
 
-/// Layout snapshot of `owner`'s value text plus its page height in
-/// rows (found-text WP-7/T13): the shaped
-/// [`bevy::text::ComputedTextBlock`] lines mapped to grapheme
-/// coordinates over the display text. `None` while composing (the
-/// display text splices the preedit at the caret, so its grapheme
-/// indices no longer line up with the committed value) or before
-/// the first shaping pass — callers then keep the paragraph/document
-/// fallback moves.
+/// Layout snapshot of `owner`'s value text plus its page height in rows.
+///
+/// Found-text WP-7/T13: the shaped [`bevy::text::ComputedTextBlock`] lines
+/// mapped to grapheme coordinates over the display text.
+///
+/// `None` while composing (the display text splices the preedit at the
+/// caret, so its grapheme indices no longer line up with the committed
+/// value) or before the first shaping pass; callers then keep the
+/// paragraph/document fallback moves.
 fn layout_metrics_for(
     state: &CupertinoTextFieldState,
     values: &Query<(
@@ -463,11 +482,13 @@ fn layout_metrics_for(
 /// Returns immediately without [`InputFocus`] or `KeyboardInput` messages,
 /// so the same system runs under `MinimalPlugins`. Disabled fields consume
 /// nothing; read-only fields still navigate, select, and copy but never
-/// mutate the value. Clipboard access is optional (see the module docs),
-/// and `Ime` messages are always drained so a commit or preedit produced
-/// while nothing is focused is dropped rather than replayed into a field
-/// focused later. `Ime::Preedit` text is stored on the focused field and
-/// painted by the visual sync; `Ime::Commit` clears it and inserts.
+/// mutate the value.
+///
+/// Clipboard access is optional (see the module docs), and `Ime` messages
+/// are always drained so a commit or preedit produced while nothing is
+/// focused is dropped rather than replayed into a field focused later.
+/// `Ime::Preedit` text is stored on the focused field and painted by the
+/// visual sync; `Ime::Commit` clears it and inserts.
 #[allow(
     clippy::too_many_lines,
     reason = "one cohesive pass over modifiers, shortcuts, plain edits, IME, and pending paste"

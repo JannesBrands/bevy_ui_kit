@@ -4,10 +4,11 @@
 //! the foundation's [`AutovalidateMode`] contract
 //! (`text_form_field.dart:114-152`): changed text re-validates per the
 //! mode and the result lands in the field's `error_text`.
-//! `force_error_text` always wins over the validator. The foundation
-//! `FormFieldState` stays the host's group-form state; this wrapper
-//! drives the Md3 field state directly so the visual shell needs no
-//! second state machine.
+//! `force_error_text` always wins over the validator.
+//!
+//! The foundation `FormFieldState` stays the host's group-form state;
+//! this wrapper drives the Md3 field state directly so the visual shell
+//! needs no second state machine.
 
 use bevy::ecs::change_detection::{DetectChanges, Mut};
 use bevy::ecs::component::Component;
@@ -144,10 +145,12 @@ impl Md3TextFormField {
 /// `force_error_text` wins in every mode; otherwise the mode decides
 /// (always / touched / unfocus transition / touched-if-error). Writes
 /// are diff-guarded so the Changed event from an error write does not
-/// loop. When any error changes in a sync pass, the announcement is
-/// the first non-empty error across all fields in stable form/spawn
-/// order (not merely the smallest entity index among this frame's
-/// changed fields) on that field's entity, gated by its effective
+/// loop.
+///
+/// When any error changes in a sync pass, the announcement is the first
+/// non-empty error across all fields in stable form/spawn order (not
+/// merely the smallest entity index among this frame's changed fields)
+/// on that field's entity. It is gated by its effective
 /// `MediaQuery.supports_announce` and delivered through the shared
 /// platform delay policy (WP-26-3/TXT-09 + WP-28-1/TXT-09 +
 /// WP-29-1/TXT-09 rest; Flutter's `validate()` announces only the

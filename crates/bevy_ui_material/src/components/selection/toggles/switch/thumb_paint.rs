@@ -51,11 +51,15 @@ pub(in crate::components::selection) fn switch_icon_color(
 
 /// Resolves the M3 default thumb token for `checked` under the live
 /// interaction (WP-26-2/MAT-16, `_SwitchDefaultsM3.thumbColor` in
-/// `switch_defaults_m3.g.dart`): disabled wins (selected `surface`,
-/// unselected `onSurface`, both dimmed by the caller's disabled
-/// branch), then pressed/hovered/focused (selected
-/// `primaryContainer`, unselected `onSurfaceVariant`), then the
-/// resting tokens (selected `onPrimary`, unselected `outline`).
+/// `switch_defaults_m3.g.dart`).
+///
+/// The first matching branch wins:
+///
+/// * disabled: selected `surface`, unselected `onSurface` (both dimmed by the
+///   caller's disabled branch),
+/// * pressed/hovered/focused: selected `primaryContainer`, unselected
+///   `onSurfaceVariant`,
+/// * resting: selected `onPrimary`, unselected `outline`.
 #[must_use]
 pub(in crate::components::selection) const fn switch_default_thumb_token(
     checked: bool,

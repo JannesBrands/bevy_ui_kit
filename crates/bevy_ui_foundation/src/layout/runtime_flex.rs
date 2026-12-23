@@ -2,16 +2,22 @@
 //! loose-flexible shrink-wrap, and the non-flex shrink pin.
 //!
 //! Flutter's flex renderer hands every child constraints derived from the
-//! incoming constraints (`rendering/flex.dart` › `_constraintsForFlexChild`
-//! tightens tight children to their allocation and caps loose ones,
+//! incoming constraints (`rendering/flex.dart`): `_constraintsForFlexChild`
+//! tightens tight children to their allocation and caps loose ones, and
 //! `_computeSizes` sizes the container to `maxMainSize` when
-//! `MainAxisSize.max` meets a finite maximum, and non-flex children are laid
-//! out unbounded on the main axis so they never shrink). Bevy/Taffy has no
-//! incoming-constraint probe, so [`sync_flex_runtime_system`] reconstructs
-//! that behaviour in `UiSystems::PostLayout` (WP-13/A-18) from this
-//! frame's fresh [`ComputedNode`] sizes; its `Node` writes land in
-//! the next layout pass — the one-pass lag Taffy imposes, the same
-//! accepted lag as `OverflowBar` (`layout/overflow_bar.rs`).
+//! `MainAxisSize.max` meets a finite maximum.
+//!
+//! Non-flex children are laid out unbounded on the main axis, so they never
+//! shrink.
+//!
+//! Bevy/Taffy has no incoming-constraint probe, so
+//! [`sync_flex_runtime_system`] reconstructs that behaviour in
+//! `UiSystems::PostLayout` (WP-13/A-18) from this frame's fresh
+//! [`ComputedNode`] sizes.
+//!
+//! Its `Node` writes land in the next layout pass: the one-pass lag Taffy
+//! imposes, the same accepted lag as `OverflowBar`
+//! (`layout/overflow_bar.rs`).
 
 use super::baseline::{
     FlexBaselineNode, IgnoreBaselineNode, apply_margin_top_stamp, release_margin_top_stamp,
@@ -53,18 +59,22 @@ pub struct FlexContainerNode {
     pub main_axis_size: MainAxisSize,
     /// Whether the runtime system owns the spawn-time main-axis extent
     /// (WP-4/C04): `true` when the widget spawned with
-    /// [`MainAxisSize::Max`] and an `auto` or `100%` main extent. Only
-    /// then may the system release a `100%` main extent back to `auto`
-    /// under a known-unbounded axis (scrolling ancestor, or a marked
-    /// flex parent whose main axis this container sits on as a non-flex
-    /// child — Flutter hands non-flex children an unbounded main axis,
-    /// `rendering/flex.dart:873`; a container inside an
-    /// `Expanded`/`Flexible` wrapper receives that allocation instead
-    /// and is never released this way, WP-25-8/C-L02). Unknown axes (grid/flex allocation
-    /// the interval reconstruction cannot resolve) never release: the
-    /// `100%` keeps resolving against the parent's final size there.
-    /// A user `w_full()`/`h_full()` on a `Max` container is
-    /// indistinguishable from the spawn `100%` and counts as owned.
+    /// [`MainAxisSize::Max`] and an `auto` or `100%` main extent.
+    ///
+    /// Only then may the system release a `100%` main extent back to `auto`
+    /// under a known-unbounded axis (scrolling ancestor, or a marked flex
+    /// parent whose main axis this container sits on as a non-flex child).
+    ///
+    /// Flutter hands non-flex children an unbounded main axis
+    /// (`rendering/flex.dart:873`); a container inside an
+    /// `Expanded`/`Flexible` wrapper receives that allocation instead and is
+    /// never released this way (WP-25-8/C-L02).
+    ///
+    /// Unknown axes (grid/flex allocation the interval reconstruction cannot
+    /// resolve) never release: the `100%` keeps resolving against the
+    /// parent's final size there. A user `w_full()`/`h_full()` on a `Max`
+    /// container is indistinguishable from the spawn `100%` and counts as
+    /// owned.
     pub runtime_owns_main_extent: bool,
 }
 
@@ -73,14 +83,16 @@ pub struct FlexContainerNode {
 /// (WP-13 resize settling).
 ///
 /// The fill writes a pixel extent to break the percentage feedback
-/// through shrink-wrapping ancestors, which makes it
-/// indistinguishable from a host-chosen pixel size on the `Node`
-/// alone. This record is that distinction: a current extent equal to
-/// the recorded fill is runtime-owned and is re-evaluated (refilled
-/// after a resize, released to `auto` under `MainAxisSize.min` or an
-/// indefinite parent), while any other pixel extent stays an
-/// explicit host choice. Inserted and maintained by the runtime
-/// system; hosts should not insert it by hand.
+/// through shrink-wrapping ancestors, which makes it indistinguishable
+/// from a host-chosen pixel size on the `Node` alone.
+///
+/// This record is that distinction: a current extent equal to the
+/// recorded fill is runtime-owned and is re-evaluated (refilled after a
+/// resize, released to `auto` under `MainAxisSize.min` or an indefinite
+/// parent), while any other pixel extent stays an explicit host choice.
+///
+/// Inserted and maintained by the runtime system; hosts should not insert
+/// it by hand.
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
 pub struct FlexFillNode {
     /// Runtime-filled width in logical pixels, if this system wrote it.
@@ -129,6 +141,8 @@ pub enum FlexChildKind {
     FlexibleTight,
 }
 
+/// The main axis a flex direction runs along: width for rows, height for
+/// columns (including their `*Reverse` variants).
 const fn axis_of(direction: FlexDirection) -> RuntimeAxis {
     match direction {
         FlexDirection::Row | FlexDirection::RowReverse => RuntimeAxis::Width,
@@ -147,86 +161,106 @@ const MAX_UNBOUNDED_WALK: usize = 64;
 /// Like [`update_overflow_bars_system`](super::update_overflow_bars_system),
 /// this runs in `UiSystems::PostLayout` (WP-13/A-18), after the layout
 /// pass, so the [`ComputedNode`] measurements are this frame's fresh
-/// layout: fills, pins, and shrink-wraps apply to the next layout
-/// pass, so a container settles in the first layout pass after a
-/// resize. Hosts that register
-/// [`UiFoundationPlugin`](crate::UiFoundationPlugin) get this system
-/// automatically; hosts that register systems by hand should add it
-/// in `PostUpdate`/`UiSystems::PostLayout` alongside
-/// `update_overflow_bars_system` (an `Update` registration measures
-/// the previous frame instead).
+/// layout.
+///
+/// Fills, pins, and shrink-wraps apply to the next layout pass, so a
+/// container settles in the first layout pass after a resize.
+///
+/// Hosts that register [`UiFoundationPlugin`](crate::UiFoundationPlugin)
+/// get this system automatically; hosts that register systems by hand
+/// should add it in `PostUpdate`/`UiSystems::PostLayout` alongside
+/// `update_overflow_bars_system` (an `Update` registration measures the
+/// previous frame instead).
 ///
 /// The four behaviours, mirroring `rendering/flex.dart`:
 ///
 /// - **`MainAxisSize.max` fill (bounded parents only).** A container whose
 ///   main-axis extent is `auto` or `100%` (the spawn state for a default
 ///   `Column`) is raised to its incoming maximum in pixels when that
-///   maximum is definite: the reconstructed ancestor interval (WP-2,
-///   `runtime_common::parent_probe`) — through a shrink-wrapping
-///   ancestor that is the definite maximum above it, not the ancestor's
-///   measured content — falling back to the parent's measured content
-///   extent on a definite chain (`ParentProbe::is_definite`). Under
-///   an `auto` parent the container keeps shrink-wrapping, which is
-///   exactly Flutter's unbounded fallback (`idealMainSize`,
-///   `flex.dart:1290`).
+///   maximum is definite.
+///
+///   The target is the reconstructed ancestor interval (WP-2,
+///   `runtime_common::parent_probe`) — through a shrink-wrapping ancestor
+///   that is the definite maximum above it, not the ancestor's measured
+///   content.
+///
+///   It falls back to the parent's measured content extent on a definite
+///   chain (`ParentProbe::is_definite`). Under an `auto` parent the
+///   container keeps shrink-wrapping, which is exactly Flutter's unbounded
+///   fallback (`idealMainSize`, `flex.dart:1290`).
+///
 ///   [`MainAxisSize::Min`] is the opt-out: a `100%` main axis (or a
 ///   recorded [`FlexFillNode`] pixel fill, WP-13) is released back to
 ///   `auto`, and an explicit pixel/viewport main size always wins.
-///   A recorded fill is likewise released when the parent goes
-///   indefinite, and refilled when a definite parent resizes — the
-///   record is how the system tells its own pixel fill from an
-///   explicit host pixel size. WP-4/C04: a runtime-owned spawn `100%`
-///   (`runtime_owns_main_extent`) is also released to `auto` when the
-///   axis is *known* unbounded (scrolling ancestor or a marked flex
-///   parent's main axis, see `axis_is_known_unbounded`) — Flutter's
-///   unbounded `Max` shrink-wrap (`flex.dart:1292`) — while unknown
-///   axes keep the percentage resolving against the parent.
+///
+///   A recorded fill is likewise released when the parent goes indefinite,
+///   and refilled when a definite parent resizes: the record is how the
+///   system tells its own pixel fill from an explicit host pixel size.
+///
+///   WP-4/C04: a runtime-owned spawn `100%` (`runtime_owns_main_extent`)
+///   is also released to `auto` when the axis is *known* unbounded
+///   (scrolling ancestor or a marked flex parent's main axis, see
+///   `axis_is_known_unbounded`).
+///
+///   This is Flutter's unbounded `Max` shrink-wrap (`flex.dart:1292`);
+///   unknown axes keep the percentage resolving against the parent.
 /// - **Non-flex children never shrink.** Direct children of a flex
 ///   container without a [`FlexChildKind`] marker whose `flex_shrink` is
 ///   still the default `1.0` are pinned to `0.0`, matching Flutter laying
-///   non-flex children out with an unbounded main maximum
-///   (`flex.dart:873`). An explicit non-default shrink factor is respected.
+///   non-flex children out with an unbounded main maximum (`flex.dart:873`).
+///
+///   An explicit non-default shrink factor is respected.
 /// - **Tight flex children fill the main axis.** The child root of an
-///   `Expanded`/`FlexibleTight` wrapper gets `100%` on the wrapper-parent's
-///   main axis when its size there is `auto` (Flutter's tight
-///   `_constraintsForFlexChild`, `flex.dart:893`); the cross axis is left
-///   alone, replacing the static both-axes fill. The flex parent is
-///   qualified through known pass-through proxy nodes above the
-///   wrapper (`ConstrainedBox`/escape outer+inner pairs,
+///   `Expanded`/`FlexibleTight` wrapper gets `100%` on the
+///   wrapper-parent's main axis when its size there is `auto` (Flutter's
+///   tight `_constraintsForFlexChild`, `flex.dart:893`); the cross axis is
+///   left alone, replacing the static both-axes fill.
+///
+///   The flex parent is qualified through known pass-through proxy nodes
+///   above the wrapper (`ConstrainedBox`/escape outer+inner pairs,
 ///   [`PassThroughNode`], WP-24-2/C-L01), whose default `Row` direction
-///   must never be read as the container axis. When the flex parent's
-///   axis is known, a tight fit also overrides an explicit main-axis
-///   child size on a relative root (Flutter `enforce` clamps the child's
-///   own constraints into the tight allocation, re-audit C04);
-///   absolutely positioned roots keep their insets/sizing. Without a
-///   flex parent the both-axes fallback applies and explicit child
-///   sizes still win there.
+///   must never be read as the container axis.
+///
+///   When the flex parent's axis is known, a tight fit also overrides an
+///   explicit main-axis child size on a relative root (Flutter `enforce`
+///   clamps the child's own constraints into the tight allocation,
+///   re-audit C04); absolutely positioned roots keep their insets/sizing.
+///
+///   Without a flex parent the both-axes fallback applies and explicit
+///   child sizes still win there.
 /// - **Loose flex children are capped and shrink-wrapped.** A
 ///   `FlexibleLoose` child root's main-axis maximum becomes `100%` of the
-///   wrapper when `auto`; and when the wrapper's laid-out content extent
-///   exceeds the child's, the wrapper is fixed to `flex_basis` =
-///   child extent with `flex_grow = 0`, so a loose child consumes only its
-///   own size instead of the whole allocation.
+///   wrapper when `auto`.
+///
+///   When the wrapper's laid-out content extent exceeds the child's, the
+///   wrapper is fixed to `flex_basis` = child extent with `flex_grow = 0`,
+///   so a loose child consumes only its own size instead of the whole
+///   allocation.
 /// - **Baseline rows align text baselines (WP-27-1/C-L20).** In a
 ///   horizontal container whose `align_items` is `Baseline`, every
-///   participating direct child's margin-top is stamped (recorded
-///   in [`FlexBaselineNode`]) so its text baseline meets the
-///   deepest baseline distance among the participating children —
-///   Flutter's `RenderFlex` baseline alignment
-///   (`rendering/flex.dart` › `_computeBaselineExtent`); Bevy's
-///   measure functions report no baselines to Taffy, so this
-///   margin pass is what aligns them visibly. Participating items
-///   are pinned to `align_self: FlexStart` first, because Taffy's
-///   own baseline fallback (border-box height) would otherwise
-///   cancel the margin stamp exactly; a host `align_self`
-///   override other than `Auto`/`Baseline` opts the item out
-///   entirely (Flutter's per-child `alignSelf`). Children with no
-///   shaped text keep a zero cross offset, and
-///   [`IgnoreBaselineNode`] children are excluded from the shared
-///   baseline and pinned likewise (Flutter's `dy = 0` for
-///   baseline-less children). Stamps are released (host margin
-///   and alignment restored, record removed) when the container
-///   stops being baseline-aligned on the row axis.
+///   participating direct child's margin-top is stamped (recorded in
+///   [`FlexBaselineNode`]) so its text baseline meets the deepest baseline
+///   distance among the participating children.
+///
+///   This is Flutter's `RenderFlex` baseline alignment
+///   (`rendering/flex.dart` › `_computeBaselineExtent`). Bevy's measure
+///   functions report no baselines to Taffy, so this margin pass is what
+///   aligns them visibly.
+///
+///   Participating items are pinned to `align_self: FlexStart` first,
+///   because Taffy's own baseline fallback (border-box height) would
+///   otherwise cancel the margin stamp exactly.
+///
+///   A host `align_self` override other than `Auto`/`Baseline` opts the
+///   item out entirely (Flutter's per-child `alignSelf`).
+///
+///   Children with no shaped text keep a zero cross offset, and
+///   [`IgnoreBaselineNode`] children are excluded from the shared baseline
+///   and pinned likewise (Flutter's `dy = 0` for baseline-less children).
+///
+///   Stamps are released (host margin and alignment restored, record
+///   removed) when the container stops being baseline-aligned on the row
+///   axis.
 pub fn sync_flex_runtime_system(
     mut commands: Commands,
     parents: Query<&ChildOf>,
@@ -294,11 +328,12 @@ const fn is_row_direction(direction: FlexDirection) -> bool {
 }
 
 /// Pins a baseline-pass flex item to the cross start (Flutter's
-/// `dy = 0` for a child without a baseline; for participating
-/// items the pin also stops Taffy's own baseline alignment —
-/// which falls back to each item's border-box height as a
-/// pseudo-baseline, so a margin stamp alone would be cancelled
-/// exactly by Taffy's offset — from double-applying).
+/// `dy = 0` for a child without a baseline).
+///
+/// For participating items the pin also stops Taffy's own baseline
+/// alignment from double-applying: Taffy falls back to each item's
+/// border-box height as a pseudo-baseline, so a margin stamp alone would
+/// be cancelled exactly by its offset.
 fn pin_cross_start(item: Entity, nodes: &mut Query<&mut Node>) {
     if let Ok(mut node) = nodes.get_mut(item)
         && node.align_self != AlignSelf::FlexStart
@@ -647,16 +682,18 @@ fn sync_flex_containers(
     }
 }
 
-/// Main axis of `entity`'s flex parent (WP-24-2/C-L01): walk the
-/// ancestors, skipping known pass-through proxy nodes
-/// ([`PassThroughNode`] — the `ConstrainedBox`/escape outer+inner
-/// pairs, whose default `Row` direction is not a container axis),
-/// and qualify against the first unmarked ancestor: a
-/// [`FlexContainerNode`] marker wins (the resolved spawn direction),
-/// otherwise an unmarked `Display::Flex` node's own direction counts
-/// exactly as the old direct-parent check did. `None` when the walk
-/// breaks, exhausts its budget in pass-through nodes, or stops at a
-/// non-flex ancestor — the caller keeps the both-axes fallback.
+/// Main axis of `entity`'s flex parent (WP-24-2/C-L01).
+///
+/// Walks the ancestors, skipping known pass-through proxy nodes
+/// ([`PassThroughNode`] — the `ConstrainedBox`/escape outer+inner pairs,
+/// whose default `Row` direction is not a container axis), and qualifies
+/// against the first unmarked ancestor: a [`FlexContainerNode`] marker wins
+/// (the resolved spawn direction), otherwise an unmarked `Display::Flex`
+/// node's own direction counts exactly as the old direct-parent check did.
+///
+/// `None` when the walk breaks, exhausts its budget in pass-through nodes,
+/// or stops at a non-flex ancestor — the caller keeps the both-axes
+/// fallback.
 fn flex_parent_axis(
     entity: Entity,
     parents: &Query<&ChildOf>,

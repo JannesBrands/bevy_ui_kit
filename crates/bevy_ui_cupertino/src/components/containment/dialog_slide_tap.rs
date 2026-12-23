@@ -3,11 +3,12 @@
 //! Split out of `dialog.rs` (the 1,000-line budget): the sliding-tap
 //! hit-test/activation core is shared with the action sheet in
 //! `super::shared` (`modal_action_rects` /
-//! `on_modal_actions_pointer_drag`), and the adjacent-divider hiding is
-//! driven by the shared container press/drag observers through
-//! [`ModalActionDividerColors`] (`cupertino/dialog.dart:2076-2100`;
-//! CUP-37). The divider spawn and the orientation flip below stay
-//! dialog-specific.
+//! `on_modal_actions_pointer_drag`).
+//!
+//! The adjacent-divider hiding is driven by the shared container
+//! press/drag observers through [`ModalActionDividerColors`]
+//! (`cupertino/dialog.dart:2076-2100`; CUP-37). The divider spawn and
+//! the orientation flip below stay dialog-specific.
 
 use super::dialog::{
     CupertinoDialogActionDivider, CupertinoDialogActions, CupertinoDialogActionsScrollView,

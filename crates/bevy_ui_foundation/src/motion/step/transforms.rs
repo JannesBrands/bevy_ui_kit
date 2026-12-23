@@ -1,3 +1,5 @@
+//! Step system for animated UI transforms: scale, rotation and translation.
+
 use crate::layout::TickerGate;
 use crate::motion::animated_box::AnimatedPrimitiveCompleted;
 use crate::motion::spring::UiMotionConfig;
