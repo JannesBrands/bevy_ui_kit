@@ -14,19 +14,20 @@ use bevy::prelude::EntityEvent;
 use bevy::text::{FontSize, TextColor, TextFont};
 use bevy::ui::widget::Text;
 use bevy::ui::{
-    AlignItems, BackgroundColor, BorderRadius, FlexDirection, JustifyContent, Node, PositionType,
-    UiRect, Val,
+    AlignItems, BackgroundColor, BorderRadius, FlexDirection, GlobalZIndex, JustifyContent, Node,
+    OverrideClip, PositionType, UiRect, Val,
 };
 use bevy::ui_widgets::Button as UiWidgetButton;
 use bevy_ui_foundation::date::Locale;
 use bevy_ui_foundation::text::grapheme_count;
 use bevy_ui_foundation::{
-    AnchorAlign, AnchorSide, OverlayAnchorPlacement, OverlayPortal, SelectionHandle,
-    SelectionHandleSide, TextSelectionPolicy,
+    AnchorAlign, AnchorSide, OverlayAnchorPlacement, OverlayFlipToFit, OverlayPortal,
+    OverlayRootViewport, SelectionHandle, SelectionHandleSide, TextSelectionPolicy,
 };
 
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
 use crate::core::events::Activate;
+use crate::core::layout::Md3ZLayer;
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation};
@@ -356,7 +357,8 @@ impl Md3TextSelectionToolbar {
     ///
     /// The portal parents under `parent` (the field root) and
     /// anchors to `anchor` (the field's value entity), placed
-    /// `Above` + `Center` with a `gap_dp` main-axis offset; the
+    /// `Above` + `Center` with a `gap_dp` main-axis offset, or below if
+    /// there is no space above; the
     /// foundation portal positioning resolves the rect each frame
     /// (Bevy popover delegation when the shape delegates, the
     /// foundation clamp otherwise). The portal starts closed;
@@ -394,6 +396,13 @@ impl Md3TextSelectionToolbar {
                     maintain_state: true,
                 },
                 Md3AnchoredSelectionToolbar { owner },
+                // The field has no space for the toolbar: it leaves the
+                // field, stays on the screen, and is painted over
+                // everything else, like in Flutter's overlay.
+                OverlayRootViewport,
+                OverlayFlipToFit::new(MD3_SELECTION_TOOLBAR_ANCHOR_GAP_DP),
+                GlobalZIndex(Md3ZLayer::Tooltip.z_index()),
+                OverrideClip,
             ))
             .id();
         // Keep the overlay portal ahead of the field's own decoration

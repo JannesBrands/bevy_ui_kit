@@ -19,6 +19,7 @@ use super::common::{
     component, field_state, hit_data, pointer_at, settle, spawn_ui, test_app, text_field_container,
 };
 use super::helpers::pointer_of;
+use super::md_inputs_wp1_native_sync::native_app;
 
 use super::{find_marked, focus, with_field_state};
 
@@ -38,19 +39,19 @@ use bevy::picking::pointer::{PointerButton, PointerId};
 use bevy::prelude::Node;
 use bevy::text::{GlyphAtlasInfo, PositionedGlyph, TextColor, TextLayoutInfo};
 use bevy::ui::{
-    BackgroundColor, BorderColor, BorderRadius, ComputedNode, Display, UiGlobalTransform, UiRect,
-    Val,
+    AlignItems, BackgroundColor, BorderColor, BorderRadius, ComputedNode, ComputedStackIndex,
+    Display, UiGlobalTransform, UiRect, Val,
 };
 use bevy_ui_foundation::OverlayPortal;
 use bevy_ui_foundation::numeric::usize_to_f32;
 
 use bevy_ui_material::Md3Theme;
 use bevy_ui_material::components::text_inputs::{
-    Md3AnchoredSelectionToolbar, Md3TextField, Md3TextFieldCaret, Md3TextFieldCounterText,
-    Md3TextFieldFooterRow, Md3TextFieldHoverLayer, Md3TextFieldLabelText, Md3TextFieldNotchSegment,
-    Md3TextFieldPlaceholderText, Md3TextFieldPrefixText, Md3TextFieldSuffixText,
-    Md3TextFieldSupportingText, Md3TextFieldTapOutside, Md3TextFieldTapUpOutside,
-    Md3TextFieldValueText,
+    MD3_SELECTION_TOOLBAR_ANCHOR_GAP_DP, Md3AnchoredSelectionToolbar, Md3TextField,
+    Md3TextFieldCaret, Md3TextFieldCounterText, Md3TextFieldFooterRow, Md3TextFieldHoverLayer,
+    Md3TextFieldLabelText, Md3TextFieldNotchSegment, Md3TextFieldPlaceholderText,
+    Md3TextFieldPrefixText, Md3TextFieldSuffixText, Md3TextFieldSupportingText,
+    Md3TextFieldTapOutside, Md3TextFieldTapUpOutside, Md3TextFieldValueText,
 };
 use bevy_ui_material::foundations::input_decoration_theme::{
     Md3InputDecorationConstraints, Md3InputDecorationThemeData,
@@ -627,4 +628,83 @@ fn tap_outside_unfocus_gates_mobile_touch_but_keeps_notifications() {
         None,
         "mouse on mobile still unfocuses"
     );
+}
+
+/// The toolbar leaves the field and never covers the selected text. It is
+/// above the text, or below it at the top of the screen, and painted over
+/// the field.
+#[test]
+fn selection_toolbars_do_not_cover_the_text() {
+    for (space, above) in [(200.0, true), (0.0, false)] {
+        let mut app = native_app();
+        let theme = app.world().resource::<Md3Theme>().clone();
+        let field = {
+            let mut commands = app.world_mut().commands();
+            let mut field = Entity::PLACEHOLDER;
+            commands
+                .spawn(Node {
+                    width: Val::Px(600.0),
+                    height: Val::Px(600.0),
+                    align_items: AlignItems::FlexStart,
+                    padding: UiRect::top(Val::Px(space)),
+                    ..Node::default()
+                })
+                .with_children(|root| {
+                    field = Md3TextField::new("Name")
+                        .value("hello world")
+                        .spawn(root, &theme);
+                });
+            field
+        };
+        app.world_mut().flush();
+        settle(&mut app);
+        let value = find_marked::<Md3TextFieldValueText>(&app, field).expect("value");
+        // The native editor selects shaped text only, and Bevy has a default
+        // font only with a feature that this crate does not enable.
+        let font = app
+            .world_mut()
+            .resource_mut::<bevy::asset::Assets<bevy::text::Font>>()
+            .add(bevy::text::Font::from_bytes(
+                include_bytes!("../../assets/fonts/Roboto-Regular.ttf").to_vec(),
+            ));
+        app.world_mut()
+            .get_mut::<bevy::text::TextFont>(value)
+            .expect("value font")
+            .font = bevy::text::FontSource::Handle(font);
+        settle(&mut app);
+        focus(&mut app, value, FocusCause::Pressed);
+        with_field_state(&mut app, field, |state| state.selection = Some((0, 5)));
+        for _ in 0..4 {
+            settle(&mut app);
+        }
+        let portal = find_marked::<Md3AnchoredSelectionToolbar>(&app, field).expect("toolbar");
+        let world = app.world();
+        assert!(
+            world
+                .get::<OverlayPortal>(portal)
+                .is_some_and(|portal| portal.open)
+        );
+        let vertical = |entity: Entity| {
+            let node = world.get::<ComputedNode>(entity).expect("laid out");
+            let transform = world.get::<UiGlobalTransform>(entity).expect("laid out");
+            let half = node.size().y * 0.5;
+            (
+                transform.translation.y - half,
+                transform.translation.y + half,
+            )
+        };
+        let (text, toolbar) = (vertical(value), vertical(portal));
+        assert!(toolbar.1 - toolbar.0 > 40.0, "the toolbar has a size");
+        let gap = if above {
+            text.0 - toolbar.1
+        } else {
+            toolbar.0 - text.1
+        };
+        assert!(
+            (gap - MD3_SELECTION_TOOLBAR_ANCHOR_GAP_DP).abs() < 1.5,
+            "space {space}: toolbar {toolbar:?} next to the text {text:?}"
+        );
+        let stack = |entity: Entity| world.get::<ComputedStackIndex>(entity).map(|index| index.0);
+        assert!(stack(portal) > stack(value), "space {space}: paint order");
+    }
 }
