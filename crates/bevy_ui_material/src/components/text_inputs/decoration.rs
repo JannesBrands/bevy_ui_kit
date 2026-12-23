@@ -171,24 +171,27 @@ pub(super) fn sync_token_binding<T: TokenBinding>(
 /// while unfocused (hovered unfocused error `onErrorContainer`, also
 /// 1 dp; md-inputs WP-4/T16); disabled `onSurface` at 1 dp with the
 /// alpha tint applied by callers (`input_decorator.dart:5966-6009`,
-/// `_InputDecoratorDefaultsM3`).
+/// `_InputDecoratorDefaultsM3`). The focus input is explicit so
+/// callers can compare the resting and focused borders of one state
+/// (ring suppression) without mutating it.
 #[must_use]
-pub(super) const fn state_border(
+pub(super) const fn state_border_for(
     state: &Md3TextFieldState,
     disabled: bool,
     hovered: bool,
+    focused: bool,
 ) -> (SemanticToken, f32) {
     if disabled {
         (SemanticToken::OnSurface, 1.0)
     } else if state.is_error() {
-        if state.focused {
+        if focused {
             (SemanticToken::Error, 2.0)
         } else if hovered {
             (SemanticToken::OnErrorContainer, 1.0)
         } else {
             (SemanticToken::Error, 1.0)
         }
-    } else if state.focused {
+    } else if focused {
         (SemanticToken::Primary, 2.0)
     } else if hovered {
         (SemanticToken::OnSurface, 1.0)
@@ -200,7 +203,7 @@ pub(super) const fn state_border(
 }
 
 /// Resolves the themed state border (WP-27-1/MAT-01-Rest): the M3
-/// [`state_border`] defaults overridden per field by the effective
+/// [`state_border_for`] defaults overridden per field by the effective
 /// input-decoration theme's spec for the current state
 /// (`InputDecorationThemeData.borderFor`, Flutter
 /// `input_decorator.dart:2358-2365`): the spec colour role wins over
@@ -221,18 +224,41 @@ pub(super) const fn themed_state_border(
     Md3InputBorder,
     Option<crate::foundations::shape::ShapeSpec>,
 ) {
-    let (mut token, mut width) = state_border(state, disabled, hovered);
+    themed_state_border_for(state, disabled, hovered, state.focused, theme_data)
+}
+
+/// [`themed_state_border`] with an explicit focus input, so callers can
+/// compare the resting and focused borders of one state (ring
+/// suppression) without cloning or mutating the field state.
+#[must_use]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the focused variant mirrors the themed resolver inputs plus the simulated focus flag; grouping them would invent a throwaway config type used once"
+)]
+pub(super) const fn themed_state_border_for(
+    state: &Md3TextFieldState,
+    disabled: bool,
+    hovered: bool,
+    focused: bool,
+    theme_data: Option<&crate::foundations::input_decoration_theme::Md3InputDecorationThemeData>,
+) -> (
+    SemanticToken,
+    f32,
+    Md3InputBorder,
+    Option<crate::foundations::shape::ShapeSpec>,
+) {
+    let (mut token, mut width) = state_border_for(state, disabled, hovered, focused);
     let mut kind = state.effective_border();
     let mut shape = None;
     if let Some(theme_data) = theme_data {
         let interaction = Md3InteractionState {
             disabled,
             hovered,
-            focused: state.focused,
+            focused,
             error: state.is_error(),
             ..Md3InteractionState::new()
         };
-        if let Some(spec) = theme_data.border_for(disabled, state.focused, state.is_error()) {
+        if let Some(spec) = theme_data.border_for(disabled, focused, state.is_error()) {
             if let Some(kind_override) = spec.kind {
                 kind = kind_override;
             }
@@ -255,6 +281,48 @@ pub(super) const fn themed_state_border(
         }
     }
     (token, width, kind, shape)
+}
+
+/// The painted outline of one resolved border side: an outline kind
+/// with a positive width paints `(token, width)`; anything else (a
+/// width-0 side, an underline, no border) paints nothing.
+const fn painted_outline(
+    token: SemanticToken,
+    width: f32,
+    kind: Md3InputBorder,
+) -> Option<(SemanticToken, u32)> {
+    if kind.is_outline() && width > 0.0 {
+        Some((token, width.to_bits()))
+    } else {
+        None
+    }
+}
+
+/// Whether the field's own border already signals keyboard focus, so
+/// the keyboard focus ring must stand down.
+///
+/// Only a decorated field whose focused outline actually paints and
+/// differs from its resting outline qualifies: the default outlined
+/// field travels `outline`/1 dp → `primary`/2 dp. Filled, borderless,
+/// and undecorated fields never qualify, and neither does an outlined
+/// field whose themed focused border is identical to its enabled
+/// border or paints nothing (width 0) — a keyboard user must always
+/// see the focus, so those fields keep the ring.
+#[must_use]
+pub(super) fn focus_ring_suppressed(
+    state: &Md3TextFieldState,
+    theme_data: Option<&crate::foundations::input_decoration_theme::Md3InputDecorationThemeData>,
+) -> bool {
+    if !state.decoration_enabled {
+        return false;
+    }
+    let (enabled_token, enabled_width, enabled_kind, _) =
+        themed_state_border_for(state, false, false, false, theme_data);
+    let (focused_token, focused_width, focused_kind, _) =
+        themed_state_border_for(state, false, false, true, theme_data);
+    let focused_paint = painted_outline(focused_token, focused_width, focused_kind);
+    focused_paint.is_some()
+        && focused_paint != painted_outline(enabled_token, enabled_width, enabled_kind)
 }
 
 /// Resolves the spawn border triple (WP-27-1 split for the line
@@ -1034,7 +1102,7 @@ mod tests {
     use super::{
         Md3CounterMode, Md3FloatingLabelBehavior, Md3InputBorder, affix_token, affix_visible,
         counter_live_region, counter_token, decoration_padding, label_token, semantic_counter_text,
-        state_border,
+        state_border_for,
     };
     use crate::components::text_inputs::markers::Md3TextFieldVariant;
     use crate::components::text_inputs::text_state::Md3TextFieldState;
@@ -1109,45 +1177,45 @@ mod tests {
     fn state_border_tokens_and_widths_by_state() {
         let mut state = Md3TextFieldState::new();
         assert_eq!(
-            state_border(&state, false, false),
+            state_border_for(&state, false, false, state.focused),
             (SemanticToken::OnSurfaceVariant, 1.0)
         );
         state.focused = true;
         assert_eq!(
-            state_border(&state, false, false),
+            state_border_for(&state, false, false, state.focused),
             (SemanticToken::Primary, 2.0)
         );
         state.error_text = "bad".to_owned();
         assert_eq!(
-            state_border(&state, false, false),
+            state_border_for(&state, false, false, state.focused),
             (SemanticToken::Error, 2.0),
             "focused error keeps the 2 dp indicator"
         );
         assert_eq!(
-            state_border(&state, false, true),
+            state_border_for(&state, false, true, state.focused),
             (SemanticToken::Error, 2.0),
             "focused wins over hovered in the error border"
         );
         state.focused = false;
         assert_eq!(
-            state_border(&state, false, false),
+            state_border_for(&state, false, false, state.focused),
             (SemanticToken::Error, 1.0),
             "unfocused error uses the implicit 1 dp BorderSide width (md-inputs WP-4/T16)"
         );
         assert_eq!(
-            state_border(&state, false, true),
+            state_border_for(&state, false, true, state.focused),
             (SemanticToken::OnErrorContainer, 1.0),
             "hovered unfocused error uses onErrorContainer"
         );
         assert_eq!(
-            state_border(&state, true, true),
+            state_border_for(&state, true, true, state.focused),
             (SemanticToken::OnSurface, 1.0),
             "disabled wins over every other state"
         );
         state.variant = Md3TextFieldVariant::Outlined;
         state.error_text.clear();
         assert_eq!(
-            state_border(&state, false, false),
+            state_border_for(&state, false, false, state.focused),
             (SemanticToken::Outline, 1.0),
             "outlined resting border"
         );

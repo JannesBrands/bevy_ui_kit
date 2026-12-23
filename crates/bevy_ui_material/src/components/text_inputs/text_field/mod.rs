@@ -22,7 +22,7 @@ use bevy::ui_widgets::Button as UiWidgetButton;
 use bevy::ui_widgets::TextInput;
 use bevy_ui_foundation::KeyboardScrollExempt;
 
-use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
+use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing, Md3FocusRingSuppressed};
 use crate::core::interaction::{Md3InteractionState, Md3PointerCursor, Md3TouchGestureState};
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::SemanticToken;
@@ -681,6 +681,12 @@ impl Md3TextField {
             }
             // WP-4/T6: a disabled field is not a tab stop.
             entity.insert((TabIndex(self.tab_index_value), Md3FocusRing::new()));
+        }
+        // Outlined fields whose focused outline differs from the
+        // resting outline signal focus themselves: no ring from frame
+        // one (the runtime sync keeps the marker in step afterwards).
+        if super::decoration::focus_ring_suppressed(&self.state, input_theme.as_ref()) {
+            entity.insert(Md3FocusRingSuppressed);
         }
         // B25-01: the fill token binding lives on the decorated
         // container (spawned below), not on this wrapper.
