@@ -601,20 +601,17 @@ fn logical_rect(computed: &ComputedNode, transform: &UiGlobalTransform) -> Rect 
 }
 
 /// The owner's rect in its parent's coordinates plus the parent's
-/// size (the screen bounds for the builders' clamps), from a
-/// collected snapshot of laid-out rects. `None` rect components
-/// mean pre-layout hosts: callers fall back to a zero anchor
-/// until layout publishes geometry.
+/// size (the screen bounds for the builders' clamps). Hosts without a
+/// layout have no rect: callers fall back to a zero anchor until layout
+/// publishes geometry.
 fn owner_anchor(
     owner: Entity,
     parent: Option<Entity>,
-    rects: &[(Entity, Option<Rect>)],
+    rects: &Query<(&ComputedNode, &UiGlobalTransform)>,
 ) -> (Rect, Option<Vec2>) {
     let rect_of = |entity: Entity| {
-        rects
-            .iter()
-            .find(|(candidate, _)| *candidate == entity)
-            .and_then(|(_, rect)| *rect)
+        let (computed, transform) = rects.get(entity).ok()?;
+        Some(logical_rect(computed, transform))
     };
     let Some(owner_rect) = rect_of(owner) else {
         return (Rect::new(0.0, 0.0, 0.0, 0.0), None);
@@ -733,20 +730,8 @@ pub fn sync_text_selection_toolbar_lifecycle_system(
         &mut Node,
         Option<&OverlayPortal>,
     )>,
-    rects: Query<(Entity, Option<&ComputedNode>, Option<&UiGlobalTransform>)>,
+    rects: Query<(&ComputedNode, &UiGlobalTransform)>,
 ) {
-    // Snapshots first: the mutable passes below must not borrow
-    // the field/rect queries across their own writes.
-    let rect_snapshot: Vec<(Entity, Option<Rect>)> = rects
-        .iter()
-        .map(|(entity, computed, transform)| {
-            let rect = match (computed, transform) {
-                (Some(computed), Some(transform)) => Some(logical_rect(computed, transform)),
-                _ => None,
-            };
-            (entity, rect)
-        })
-        .collect();
     let field_snaps: Vec<FieldSnap> = fields
         .iter()
         .map(|(owner, state)| FieldSnap {
@@ -791,7 +776,7 @@ pub fn sync_text_selection_toolbar_lifecycle_system(
         surviving.push(auto.owner);
         // Follow the field: re-derive the authored origin from
         // the owner's current rect (no-op pre-layout).
-        let (anchor, bounds) = owner_anchor(auto.owner, parent_of(auto.owner), &rect_snapshot);
+        let (anchor, bounds) = owner_anchor(auto.owner, parent_of(auto.owner), &rects);
         if anchor != Rect::new(0.0, 0.0, 0.0, 0.0) || bounds.is_some() {
             let origin = auto_toolbar_origin(auto.form_factor, anchor, bounds);
             let left = Val::Px(origin.x);
@@ -839,7 +824,7 @@ pub fn sync_text_selection_toolbar_lifecycle_system(
             continue;
         };
         let parent = parent_of(field.owner).unwrap_or(field.owner);
-        let (anchor, bounds) = owner_anchor(field.owner, parent_of(field.owner), &rect_snapshot);
+        let (anchor, bounds) = owner_anchor(field.owner, parent_of(field.owner), &rects);
         spawn_auto_toolbar(
             &mut commands,
             parent,

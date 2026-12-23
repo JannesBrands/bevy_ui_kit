@@ -13,7 +13,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::query::{Changed, Has, Or, With};
 use bevy::ecs::resource::Resource;
-use bevy::ecs::system::{Commands, Local, Query, Res, ResMut};
+use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::ecs::world::World;
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::prelude::{BorderColor, Color, UiRect, Val};
@@ -60,16 +60,6 @@ pub(super) fn transitional_dirty(scoped: &ScopedThemeQueries<'_, '_>) -> bool {
         .transitional
         .as_ref()
         .is_some_and(|theme| theme.is_active() || theme.is_changed())
-}
-
-/// Whether the global theme resource changed this frame (WP-30-1/B18):
-/// plain `Res<Md3Theme>` replacement must repaint concrete disabled/style
-/// colours and live geometry just like a scope or transitional update.
-pub(super) fn global_theme_dirty(
-    theme: Option<&Res<Md3Theme>>,
-    tracker: &mut Local<Option<Md3Theme>>,
-) -> bool {
-    crate::foundations::theme_scope::track_global_theme_change(theme.map(Res::as_ref), tracker)
 }
 
 /// Whether `entity` sits at or below a [`ThemeScope`] changed this
@@ -329,12 +319,11 @@ pub(crate) fn sync_common_button_system(
     mut bindings: Query<&mut Md3ThemeGeometryBinding>,
     mut geometry_hints: Query<&mut Md3ThemeGeometryHints>,
     mut typography_sync: TypographySyncContext<'_, '_>,
-    mut theme_tracker: Local<Option<Md3Theme>>,
     theme: Option<Res<Md3Theme>>,
     mut commands: Commands,
 ) {
     let trans_dirty = transitional_dirty(&scoped_theme);
-    let theme_dirty = global_theme_dirty(theme.as_ref(), &mut theme_tracker);
+    let theme_dirty = theme.as_ref().is_some_and(DetectChanges::is_changed);
     for (entity, spec, mut interaction) in &mut buttons {
         if !spec.is_changed()
             && !trans_dirty
@@ -486,12 +475,11 @@ pub(crate) fn sync_icon_button_system(
     mut tooltip_states: Query<&mut Md3TooltipState>,
     mut bindings: Query<&mut Md3ThemeGeometryBinding>,
     typography_sync: TypographySyncContext<'_, '_>,
-    mut theme_tracker: Local<Option<Md3Theme>>,
     theme: Option<Res<Md3Theme>>,
     mut commands: Commands,
 ) {
     let trans_dirty = transitional_dirty(&scoped_theme);
-    let theme_dirty = global_theme_dirty(theme.as_ref(), &mut theme_tracker);
+    let theme_dirty = theme.as_ref().is_some_and(DetectChanges::is_changed);
     for (entity, spec, mut interaction) in &mut buttons {
         if !spec.is_changed()
             && !trans_dirty
@@ -671,12 +659,11 @@ pub(crate) fn sync_fab_system(
     scoped_theme: ScopedThemeQueries<'_, '_>,
     texts: Query<&Md3ActionTooltipText>,
     mut tooltip_states: Query<&mut Md3TooltipState>,
-    mut theme_tracker: Local<Option<Md3Theme>>,
     theme: Option<Res<Md3Theme>>,
     mut commands: Commands,
 ) {
     let trans_dirty = transitional_dirty(&scoped_theme);
-    let theme_dirty = global_theme_dirty(theme.as_ref(), &mut theme_tracker);
+    let theme_dirty = theme.as_ref().is_some_and(DetectChanges::is_changed);
     for (entity, spec, mut interaction) in &mut fabs {
         if !spec.is_changed()
             && !trans_dirty

@@ -30,7 +30,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
 use bevy::ecs::query::{Has, With, Without};
-use bevy::ecs::system::{Commands, Local, Query, Res, SystemParam};
+use bevy::ecs::system::{Commands, Query, Res, SystemParam};
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::prelude::EntityEvent;
 use bevy::prelude::{Text, TextColor};
@@ -1178,14 +1178,10 @@ pub(super) fn on_chip_activated(
 pub(crate) fn sync_chip_state_system(
     mut visuals: ChipVisuals,
     mut changed: Query<(Entity, Ref<Md3ChipState>, &mut Md3InteractionState)>,
-    mut theme_tracker: Local<Option<Md3Theme>>,
     theme: Option<Res<Md3Theme>>,
     mut commands: Commands,
 ) {
-    let theme_dirty = crate::foundations::theme_scope::track_global_theme_change(
-        theme.as_deref(),
-        &mut theme_tracker,
-    );
+    let theme_dirty = theme.as_ref().is_some_and(DetectChanges::is_changed);
     let scheme = theme.as_deref().map(Md3Theme::color_scheme);
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
     for (entity, state, mut interaction) in &mut changed {

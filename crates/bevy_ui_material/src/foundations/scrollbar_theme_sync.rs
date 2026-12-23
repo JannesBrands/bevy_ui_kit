@@ -22,7 +22,7 @@ use bevy::ecs::system::{Query, Res};
 use bevy_ui_foundation::ScrollbarVisibility;
 
 use super::theme::Md3Theme;
-use super::theme_scope::{ScopedThemeQueries, ThemeScope};
+use super::theme_scope::{ScopedThemeQueries, ThemeScope, ThemeSnapshot};
 
 /// Sanitises a themed dp slot: finite non-negative values pass,
 /// everything else keeps the track's current value.
@@ -40,26 +40,23 @@ fn themed_dp(value: Option<f32>, current: f32) -> f32 {
 /// global [`Md3Theme`]), so a scoped or mid-transition scrollbar
 /// paints the blended/scoped theme instead of snapping to the
 /// target (WP-26-11/MAT-02+MAT-03).
+#[allow(
+    private_interfaces,
+    reason = "the snapshot is internal while the system stays public for standalone hosts"
+)]
 pub fn sync_md3_scrollbar_theme_system(
     theme: Option<Res<Md3Theme>>,
     scoped_theme: ScopedThemeQueries<'_, '_>,
     changed_scopes: Query<Entity, Changed<ThemeScope>>,
     mut removed_scopes: RemovedComponents<ThemeScope>,
-    mut snapshot: bevy::ecs::system::Local<(Option<Md3Theme>, Option<Md3Theme>)>,
+    mut snapshot: bevy::ecs::system::Local<ThemeSnapshot>,
     mut tracks: Query<(Entity, &mut ScrollbarVisibility)>,
 ) {
     // Value-snapshot gate (mirrors the card binding sync): a theme
     // write that does not change the value must not overwrite host
     // writes to a track, while a real change (including every
     // blended frame and the final clear) repaints in the same frame.
-    let theme_now = theme.as_deref().cloned();
-    let transitional_now = scoped_theme
-        .transitional
-        .as_deref()
-        .and_then(crate::foundations::theme_transition::Md3TransitionalTheme::theme);
-    let inputs_changed = theme_now != snapshot.0 || transitional_now != snapshot.1;
-    snapshot.0 = theme_now;
-    snapshot.1 = transitional_now;
+    let inputs_changed = snapshot.update(theme.as_ref(), scoped_theme.transitional.as_ref());
     let scope_dirty = changed_scopes.iter().next().is_some() || removed_scopes.read().count() > 0;
     if !inputs_changed && !scope_dirty {
         return;

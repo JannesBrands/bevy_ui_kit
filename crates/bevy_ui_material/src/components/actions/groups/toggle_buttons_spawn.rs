@@ -12,7 +12,7 @@ use bevy::ecs::change_detection::{DetectChanges, Ref};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::observer::On;
-use bevy::ecs::system::{Commands, Local, Query, Res, SystemParam};
+use bevy::ecs::system::{Commands, Query, Res, SystemParam};
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
@@ -790,14 +790,10 @@ pub(super) fn on_toggle_buttons_activate(
 pub(crate) fn sync_toggle_buttons_system(
     mut visuals: ToggleButtonVisuals,
     roots: Query<(Entity, Ref<ToggleButtons>)>,
-    mut theme_tracker: Local<Option<Md3Theme>>,
     theme: Option<Res<Md3Theme>>,
     mut commands: Commands,
 ) {
-    let theme_dirty = crate::foundations::theme_scope::track_global_theme_change(
-        theme.as_deref(),
-        &mut theme_tracker,
-    );
+    let theme_dirty = theme.as_ref().is_some_and(DetectChanges::is_changed);
     let Some(theme) = theme else {
         return;
     };

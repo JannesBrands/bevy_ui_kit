@@ -33,8 +33,7 @@ use crate::effects::ripple::Md3RippleState;
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation};
 use crate::foundations::shape::{ShapeSpec, ThemeShape};
 use crate::foundations::theme::Md3Theme;
-use crate::foundations::theme_scope::{ScopedThemeQueries, ThemeScope};
-use crate::foundations::theme_transition::Md3TransitionalTheme;
+use crate::foundations::theme_scope::{ScopedThemeQueries, ThemeScope, ThemeSnapshot};
 
 /// Re-derives [`Node::border_radius`] from a changed [`ThemeShape`].
 ///
@@ -100,12 +99,16 @@ pub struct Md3CardThemeSource {
     clippy::too_many_arguments,
     reason = "ECS system parameters are injected by position; grouping them would invent a throwaway config type"
 )]
+#[allow(
+    private_interfaces,
+    reason = "the snapshot is internal while the system stays public for standalone hosts"
+)]
 pub fn sync_card_theme_bindings_system(
     theme: Option<Res<Md3Theme>>,
     scoped_theme: ScopedThemeQueries<'_, '_>,
     changed_scopes: Query<Entity, Changed<ThemeScope>>,
     mut removed_scopes: RemovedComponents<ThemeScope>,
-    mut snapshot: bevy::ecs::system::Local<(Option<Md3Theme>, Option<Md3Theme>)>,
+    mut snapshot: bevy::ecs::system::Local<ThemeSnapshot>,
     cards: Query<(
         Entity,
         Ref<Md3CardThemeSource>,
@@ -118,14 +121,7 @@ pub fn sync_card_theme_bindings_system(
     // write the theme resource without changing `card_theme`, and a
     // host's manual `ThemeShape` mutation must survive frames where
     // the effective card theme did not actually change.
-    let theme_now = theme.as_deref().cloned();
-    let transitional_now = scoped_theme
-        .transitional
-        .as_deref()
-        .and_then(Md3TransitionalTheme::theme);
-    let inputs_changed = theme_now != snapshot.0 || transitional_now != snapshot.1;
-    snapshot.0 = theme_now;
-    snapshot.1 = transitional_now;
+    let inputs_changed = snapshot.update(theme.as_ref(), scoped_theme.transitional.as_ref());
     let global_dirty = inputs_changed
         || changed_scopes.iter().next().is_some()
         || removed_scopes.read().count() > 0;

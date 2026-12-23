@@ -46,6 +46,7 @@
 //! });
 //! ```
 
+use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -155,37 +156,36 @@ pub(crate) fn effective_theme_for_entity_opt(
     fallback.cloned()
 }
 
-/// Value-based global-theme change tracker for runtime sync gates
-/// (WP-30-1/B18).
+/// The theme values a sync applied last.
 ///
-/// `Res<Md3Theme>::is_changed()` cannot gate these syncs: several core
-/// systems hold `ResMut<Md3Theme>` every frame, so the resource's change
-/// tick is permanently dirty. Comparing the resolved value against the
-/// last observed one detects real global replacements/mutations (including
-/// `insert_resource` replacement) without running on idle frames. The first
-/// observation only seeds the tracker.
-pub(crate) fn track_global_theme_change(
-    theme: Option<&Md3Theme>,
-    previous: &mut Option<Md3Theme>,
-) -> bool {
-    match (previous.as_ref(), theme) {
-        (None, Some(current)) => {
-            *previous = Some(current.clone());
-            false
+/// Syncs that share their target with the host only repaint when the value
+/// of the theme changes, not on every write.
+#[derive(Debug, Default)]
+pub(crate) struct ThemeSnapshot {
+    global: Option<Md3Theme>,
+    transitional: Option<Md3Theme>,
+}
+
+impl ThemeSnapshot {
+    /// Takes over both themes and returns whether one has a new value.
+    /// Compares and copies them only on frames that wrote one.
+    pub(crate) fn update(
+        &mut self,
+        global: Option<&Res<Md3Theme>>,
+        transitional: Option<&Res<Md3TransitionalTheme>>,
+    ) -> bool {
+        let written = global.map_or_else(|| self.global.is_some(), DetectChanges::is_changed)
+            || transitional.is_some_and(DetectChanges::is_changed);
+        if !written {
+            return false;
         }
-        (None, None) => false,
-        (Some(old), Some(current)) => {
-            if old == current {
-                false
-            } else {
-                *previous = Some(current.clone());
-                true
-            }
-        }
-        (Some(_), None) => {
-            *previous = None;
-            true
-        }
+        let next = Self {
+            global: global.map(|theme| Md3Theme::clone(theme)),
+            transitional: transitional.and_then(|theme| theme.theme()),
+        };
+        let changed = self.global != next.global || self.transitional != next.transitional;
+        *self = next;
+        changed
     }
 }
 

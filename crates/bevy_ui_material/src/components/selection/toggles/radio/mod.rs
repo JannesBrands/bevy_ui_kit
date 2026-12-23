@@ -19,12 +19,13 @@ use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::state_property::Md3RadioThemeData;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeBorderColor};
 use bevy::color::Color;
+use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
 use bevy::ecs::query::{Changed, Has, With};
-use bevy::ecs::system::{Commands, Local, Query, Res, ResMut, SystemParam};
+use bevy::ecs::system::{Commands, Query, Res, ResMut, SystemParam};
 use bevy::ecs::world::World;
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{KeyCode, KeyboardInput};
@@ -1228,16 +1229,12 @@ pub(crate) fn sync_radio_group_state_system(
     groups: Query<(Entity, &Md3RadioGroupState)>,
     mut syncs: Query<&mut ControlledSync<Option<usize>>>,
     theme: Option<Res<Md3Theme>>,
-    mut theme_tracker: Local<Option<Md3Theme>>,
     mut commands: Commands,
 ) {
     // A disabled repaint writes fixed colours and drops the theme
     // bindings, so a theme change must repaint every group too
     // (issue #29); the chip sync tracks the theme the same way.
-    let theme_dirty = crate::foundations::theme_scope::track_global_theme_change(
-        theme.as_deref(),
-        &mut theme_tracker,
-    );
+    let theme_dirty = theme.as_ref().is_some_and(DetectChanges::is_changed);
     let scheme = theme.as_deref().map(Md3Theme::color_scheme);
     let pending: Vec<(Entity, Md3RadioGroupState)> = if theme_dirty {
         groups

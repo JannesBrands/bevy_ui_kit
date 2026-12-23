@@ -29,7 +29,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
 use bevy::ecs::query::{Has, With};
-use bevy::ecs::system::{Commands, Local, Query, Res, SystemParam};
+use bevy::ecs::system::{Commands, Query, Res, SystemParam};
 use bevy::picking::Pickable;
 use bevy::prelude::{Text, TextColor};
 use bevy::text::{FontSize, TextFont, TextLayout};
@@ -1041,16 +1041,12 @@ pub(crate) fn sync_checkbox_state_system(
     )>,
     mut syncs: Query<&mut ControlledSync<Option<bool>>>,
     theme: Option<Res<Md3Theme>>,
-    mut theme_tracker: Local<Option<Md3Theme>>,
     mut commands: Commands,
 ) {
     // A disabled repaint writes fixed colours and drops the theme
     // bindings, so a theme change must repaint it too (issue #29); the
     // chip sync tracks the theme the same way.
-    let theme_dirty = crate::foundations::theme_scope::track_global_theme_change(
-        theme.as_deref(),
-        &mut theme_tracker,
-    );
+    let theme_dirty = theme.as_ref().is_some_and(DetectChanges::is_changed);
     let scheme = theme.as_deref().map(Md3Theme::color_scheme);
     let pending: Vec<(Entity, Md3CheckboxValue, bool, bool)> = changed
         .iter()
