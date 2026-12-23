@@ -1,8 +1,71 @@
 # CupertinoScrollbar
 
-`CupertinoScrollbar` adds an iOS-style overlay scrollbar to a foundation `ScrollView`. Create it with `CupertinoScrollbar::new(axis)`, `CupertinoScrollbar::vertical()`, or `CupertinoScrollbar::horizontal()`, queue content with `.child(...)`, and optionally pin extents with `.extents(viewport, content)`. Style builders cover `.thumb_visibility(bool)`, `.track_visibility(bool)`, `.thickness(dp)`, `.thickness_while_dragging(dp)`, `.radius(dp)`, `.radius_while_dragging(dp)`, and `.min_overscroll(dp)`. `spawn` takes `&mut self` because child elements are moved into the wrapped scroll view; alternatively `.scroll_entity(view)` attaches the track and thumb to an existing scroll view root, in which case queued children must be empty.
+`CupertinoScrollbar` adds an iOS-style overlay scrollbar to a foundation `ScrollView`.
 
-The default `Auto` mode hides the bar at rest, uses a 3 dp resting thumb (1.5 dp radius) that grows to 8 dp (4 dp radius) over 100 ms while dragged, fades over 250 ms, waits 1200 ms of idle time before fading, and keeps a 36 dp minimum thumb length with 3 dp margins. The wrapped view spawns with `show_scrollbar(false)` so this overlay is the only bar; its root carries `CupertinoScrollbarVisibility`, the track carries `CupertinoScrollbarTrack`, and the thumb carries `CupertinoScrollbarThumb`. Thumb dragging is routed through foundation physics — rubber-band overscroll and release fling on mobile configs, clamped drag on desktop — while the track is `Pickable::IGNORE` so track presses never page. Colors resolve through the theme's dynamic `SCROLLBAR_COLOR`, and Reduced Motion snaps fades and resizing. `cupertino_scroll_config()` and `cupertino_scroll_behavior()` provide the iOS bouncing preset but are not applied implicitly by this widget. In the demo, scroll the vertical list and use the visibility-mode control to compare auto-fade, thumb-only, and track-plus-thumb states, then scroll the pinned horizontal carousel below.
+Use it when you wrap scrollable content. The overlay is the only scrollbar.
+
+## Usage
+
+Create it with one of:
+
+- `CupertinoScrollbar::new(axis)`
+- `CupertinoScrollbar::vertical()`
+- `CupertinoScrollbar::horizontal()`
+
+Queue content with `.child(...)`.
+
+Optionally pin extents with `.extents(viewport, content)`.
+
+Call `.spawn(commands, parent)`. It takes `&mut self`. Child elements are moved into the wrapped scroll view.
+
+Alternatively, attach it to an existing scroll view:
+
+- Use `.scroll_entity(view)`. Track and thumb attach to the existing scroll view root.
+- Queued children must be empty in this mode.
+
+The wrapped view spawns with `show_scrollbar(false)`.
+
+- Its root carries `CupertinoScrollbarVisibility`.
+- The track carries `CupertinoScrollbarTrack`.
+- The thumb carries `CupertinoScrollbarThumb`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.child(...)` | Queue content. |
+| `.extents(viewport, content)` | Pin the extents. |
+| `.thumb_visibility(bool)` | Show or hide the thumb. |
+| `.track_visibility(bool)` | Show or hide the track. |
+| `.thickness(dp)` | Set the resting thickness. |
+| `.thickness_while_dragging(dp)` | Set the thickness while dragging. |
+| `.radius(dp)` | Set the resting radius. |
+| `.radius_while_dragging(dp)` | Set the radius while dragging. |
+| `.min_overscroll(dp)` | Set the minimum overscroll. |
+
+## Behaviour
+
+### Default `Auto` mode
+
+- The bar is hidden at rest.
+- The resting thumb is `3 dp`. Its radius is `1.5 dp`.
+- While dragged, it grows to `8 dp` with a `4 dp` radius. This takes `100 ms`.
+- It fades over `250 ms`.
+- It waits `1200 ms` of idle time before fading.
+- Minimum thumb length is `36 dp`. Margins are `3 dp`.
+
+### Interaction
+
+- Thumb dragging goes through foundation physics.
+- Mobile configs use rubber-band overscroll and release fling.
+- Desktop uses a clamped drag.
+- The track is `Pickable::IGNORE`. Track presses never page.
+
+### Theming and motion
+
+- Colours resolve through the theme's dynamic `SCROLLBAR_COLOR`.
+- Reduced Motion snaps fades and resizing.
+- `cupertino_scroll_config()` and `cupertino_scroll_behavior()` provide the iOS bouncing preset. This widget does not apply them implicitly.
 
 ## Interactive demo
 
@@ -12,7 +75,12 @@ The default `Auto` mode hides the bar at rest, uses a 3 dp resting thumb (1.5 dp
 
 ## Try it
 
-Scroll the Vertical list · 28 rows with the wheel or drag its content, hover the viewport, and drag the thumb to see it thicken; switch the Auto fade / Thumb only / Track + thumb control to change the vertical bar and update the Mode status panel. In Auto fade, stop interacting to watch the thumb fade after its 1200 ms idle hold. Below, scroll the Horizontal carousel · 10 cards sideways; its scrollbar stays pinned with both thumb and track visible.
+- Scroll the `Vertical list · 28 rows` with the wheel, or drag its content.
+- Hover the viewport. Drag the thumb to see it thicken.
+- Switch the `Auto fade / Thumb only / Track + thumb` control. This changes the vertical bar and updates the `Mode` status panel.
+- In `Auto fade`, stop interacting. Watch the thumb fade after its `1200 ms` idle hold.
+- Below, scroll the `Horizontal carousel · 10 cards` sideways. Its scrollbar stays pinned, with both thumb and track visible.
+- In the demo, scroll the vertical list. Use the visibility-mode control to compare auto-fade, thumb-only, and track-plus-thumb states. Then scroll the pinned horizontal carousel below.
 
 ## Minimal example
 

@@ -1,8 +1,20 @@
 # Interface Level
 
-`CupertinoUserInterfaceLevel` has two values, `Base` and `Elevated`, matching Flutter's distinction between window content and content visually above it. The global level lives in the `CupertinoInterfaceLevel` resource and in `CupertinoThemeData::interface_level`; the theme plugin keeps the two bidirectionally synchronised, so changing either entry point wins on the next frame. Elevated resolution selects the elevated quadrants of `CupertinoDynamicColor` values, which is why surfaces and labels can shift when a view moves into a modal, sheet, popup, or menu context.
+`CupertinoUserInterfaceLevel` has two values, `Base` and `Elevated`. They match Flutter's split between window content and content visually above it. Use the level to give modal surfaces the elevated colour variants.
 
-For a subtree, attach `CupertinoInterfaceLevelScope::new(level)` or `CupertinoInterfaceLevelScope::elevated()` to an ancestor or to the bound entity itself. The runtime colour sync walks the `ChildOf` chain within `MAX_ANCESTOR_WALK` steps to the nearest scope and falls back to the theme field beyond that depth. Dialogs, sheets, action sheets, popups, and context-menu surfaces stamp an elevated scope on their roots by default. Scopes steer runtime colour bindings only — spawn-time values a builder already authored from a theme remain untouched — and compose independently with `CupertinoThemeScope`, where a nearer level scope still wins the elevation axis while the theme scope supplies brightness and contrast.
+## Usage
+
+The global level lives in two places: the `CupertinoInterfaceLevel` resource and `CupertinoThemeData::interface_level`. The theme plugin keeps the two in sync both ways. Change either one and the change wins on the next frame.
+
+For one subtree, attach `CupertinoInterfaceLevelScope::new(level)` or `CupertinoInterfaceLevelScope::elevated()`. Put it on an ancestor, or on the bound entity itself.
+
+## Behaviour
+
+- Elevated resolution selects the elevated quadrants of `CupertinoDynamicColor` values. Surfaces and labels can therefore shift in a modal, sheet, popup, or menu context.
+- The runtime colour sync walks the `ChildOf` chain within `MAX_ANCESTOR_WALK` steps. It uses the nearest scope. Beyond that depth, it falls back to the theme field.
+- Dialogs, sheets, action sheets, and popups stamp an elevated scope on their roots by default.
+- Scopes steer runtime colour bindings only. Spawn-time values a builder already authored from a theme stay untouched.
+- Scopes compose with `CupertinoThemeScope`. A nearer level scope wins the elevation axis. The theme scope supplies brightness and contrast.
 
 ## Interactive demo
 
@@ -12,7 +24,9 @@ For a subtree, attach `CupertinoInterfaceLevelScope::new(level)` or `CupertinoIn
 
 ## Try it
 
-Use the Base/Elevated segmented control to change the global interface level and watch the Global level surface, accent chip, and status readout re-resolve; **Toggle Brightness** flips global light/dark as well. The two scoped panels keep their own Base and Elevated levels, demonstrating that the nearer `CupertinoInterfaceLevelScope` wins over the global control.
+- Use the Base/Elevated segmented control to change the global interface level. Watch the Global level surface, accent chip, and status readout re-resolve.
+- Press **Toggle Brightness** to flip global light and dark as well.
+- Compare the two scoped panels. They keep their own Base and Elevated levels. The nearer `CupertinoInterfaceLevelScope` wins over the global control.
 
 ## Minimal example
 

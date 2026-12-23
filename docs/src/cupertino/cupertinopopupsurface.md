@@ -1,8 +1,55 @@
 # CupertinoPopupSurface
 
-`CupertinoPopupSurface` is the rounded translucent surface used behind popups, menus, and other overlays. `CupertinoPopupSurface::new()` paints the calibrated dialog surface fill with a 13 dp corner radius and stamps a default 30 dp popup backdrop spec; `unpainted()` clips without the fill, `surface_painted(bool)` toggles the fill, `radius(dp)` changes the corner radius, and `blur_sigma(dp)` overrides the blur sigma (zero removes the blur half while keeping saturation). `spawn` returns the surface root carrying `CupertinoPopupSurfaceRoot`, a `UiBackdropFilter` built by `cupertino_popup_backdrop_filter(theme.brightness, sigma)`, and an elevated `CupertinoInterfaceLevelScope`.
+`CupertinoPopupSurface` is the rounded translucent surface used behind popups, menus, and other overlays.
 
-The widget deliberately has no placement API: compose it inside an absolutely positioned wrapper, a flex slot, or an `OverlayPortal` subtree. The surface clips its children to the rounded rectangle with `Overflow::clip()` and carries `CupertinoBgColor` for the fill, so the same subtree works inside a host backdrop pass. Because `bevy_ui` 0.20 cannot paint backdrop filters, stock rendering shows the translucent fill; the stamped filter spec is consumed by a host backdrop pass if one exists. The fill and bindings still follow brightness, contrast, and interface level at runtime.
+Use it as the surface for a popup. Compose it inside your own positioned wrapper.
+
+## Usage
+
+`CupertinoPopupSurface::new()` paints the calibrated dialog surface fill.
+
+- Corner radius is `13 dp`.
+- It stamps a default `30 dp` popup backdrop spec.
+
+Call `.spawn(commands, parent, theme)`. It returns the surface root.
+
+The root carries:
+
+- `CupertinoPopupSurfaceRoot`
+- a `UiBackdropFilter` built by `cupertino_popup_backdrop_filter(theme.brightness, sigma)`
+- an elevated `CupertinoInterfaceLevelScope`
+
+`unpainted()` clips without the fill.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.surface_painted(bool)` | Toggle the fill. |
+| `.radius(dp)` | Change the corner radius. |
+| `.blur_sigma(dp)` | Override the blur sigma. Zero removes the blur half. It keeps saturation. |
+
+## Behaviour
+
+### Placement
+
+- There is deliberately no placement API.
+- Compose it inside an absolutely positioned wrapper.
+- Or compose it in a flex slot.
+- Or compose it in an `OverlayPortal` subtree.
+
+### Clipping and fill
+
+- The surface clips its children to the rounded rectangle with `Overflow::clip()`.
+- It carries `CupertinoBgColor` for the fill.
+- The same subtree works inside a host backdrop pass.
+- The fill and bindings follow brightness, contrast, and interface level at runtime.
+
+## Limitations
+
+- `bevy_ui` `0.20` cannot paint backdrop filters.
+- Stock rendering shows the translucent fill only.
+- A host backdrop pass consumes the stamped filter spec, if one exists.
 
 ## Interactive demo
 
@@ -12,7 +59,12 @@ The widget deliberately has no placement API: compose it inside an absolutely po
 
 ## Try it
 
-Use the Painted fill / Unpainted clip segmented control, the Blur sigma 0–60 dp slider, the Corner radius 0–30 dp slider, and the Dark appearance switch to update the live surface over the striped stage and its status readout (blur, radius, fill state, and light or dark saturation matrix). Compare the three builder variants below — Default · 13 dp, Unpainted clip, and Blur 0 · radius 24 — noting that stock rendering paints the translucent fill because no backdrop pass runs.
+- Use the `Painted fill / Unpainted clip` segmented control.
+- Use the `Blur sigma 0–60 dp` slider and the `Corner radius 0–30 dp` slider.
+- Use the `Dark appearance` switch.
+- These update the live surface over the striped stage. The status readout shows blur, radius, fill state, and the light or dark saturation matrix.
+- Compare the three builder variants below: `Default · 13 dp`, `Unpainted clip`, and `Blur 0 · radius 24`.
+- Note that stock rendering paints the translucent fill. No backdrop pass runs.
 
 ## Minimal example
 

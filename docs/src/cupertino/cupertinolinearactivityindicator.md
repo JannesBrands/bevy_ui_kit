@@ -1,8 +1,52 @@
 # CupertinoLinearActivityIndicator
 
-`CupertinoLinearActivityIndicator` is a custom iOS-style determinate progress bar. It paints a rounded `SYSTEM_FILL` track across the full width of its parent and fills the active blue (`ACTIVE_BLUE`) bar to `progress` of the track. Build it with `CupertinoLinearActivityIndicator::new(progress)` where progress is in `0.0..=1.0`, then chain `.progress(f32)`, `.height(dp)` (default 4.5), `.color(CupertinoDynamicColor)`, and call `.spawn(commands, parent, theme)`. The root carries `CupertinoLinearActivityIndicatorState { progress, height_dp, color }` and spawns `CupertinoLinearActivityIndicatorTrack` and `CupertinoLinearActivityIndicatorBar` children whose size, radius, and colours are repainted from changed state by `sync_cupertino_linear_activity_indicators_system`.
+`CupertinoLinearActivityIndicator` is a custom iOS-style determinate progress bar.
 
-The bar is determinate only: there is no built-in indeterminate loop, so the host drives progress over time or from real work. Values are clamped for painting, and the radius always follows half the height so custom heights stay pill-shaped. The default colors resolve through the active `CupertinoThemeData` dynamic color map, letting light/dark appearances work without extra wiring; reduced motion is not a factor for static progress updates unless your host animates them. The widget provides no accessibility role or value text, so pair it with a label and expose progress through your own semantics. In the demo, adjust the Progress and Speed sliders, toggle Play / Pause, and compare custom heights and colours. The track and bar are marked with their owner entity, which makes custom styling or tests straightforward.
+Use it when you know how much work is done. It paints a rounded `SYSTEM_FILL` track across the full width of its parent. It fills the active blue (`ACTIVE_BLUE`) bar to `progress` of the track.
+
+## Usage
+
+Build it with `CupertinoLinearActivityIndicator::new(progress)`. `progress` is in `0.0..=1.0`.
+
+Call `.spawn(commands, parent, theme)` to spawn it.
+
+The root carries `CupertinoLinearActivityIndicatorState { progress, height_dp, color }`.
+
+It spawns two children:
+
+- `CupertinoLinearActivityIndicatorTrack`
+- `CupertinoLinearActivityIndicatorBar`
+
+Each child is marked with its owner entity. This makes custom styling or tests straightforward.
+
+`sync_cupertino_linear_activity_indicators_system` repaints size, radius, and colours from changed state.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.progress(f32)` | Set progress. Clamped for painting. |
+| `.height(dp)` | Set height. Default is `4.5`. |
+| `.color(CupertinoDynamicColor)` | Set the bar colour. |
+
+## Behaviour
+
+- Determinate only. There is no built-in indeterminate loop.
+- Your host drives progress over time or from real work.
+- Values are clamped for painting.
+- Radius always follows half the height. Custom heights stay pill-shaped.
+- Default colours resolve through the active `CupertinoThemeData` dynamic color map. Light and dark appearances work without extra wiring.
+- Reduced motion is not a factor for static progress updates. It matters only if your host animates them.
+
+## Accessibility
+
+The widget provides no accessibility role or value text.
+
+Pair it with a label. Expose progress through your own semantics.
+
+## Limitations
+
+- No indeterminate mode. You must drive `progress` yourself.
 
 ## Interactive demo
 
@@ -12,7 +56,11 @@ The bar is determinate only: there is no built-in indeterminate loop, so the hos
 
 ## Try it
 
-Press Play / Pause or drag the Progress and Speed sliders (0.05–1.0 per second) to drive the animated loader; dragging Progress pauses the animation. Choose 2 dp, 4.5 dp, 8 dp, or 12 dp under Bar height and Active blue, System green, System orange, or System red under Progress colour, and read progress, speed, run state, height, and colour in the status panel. Below, compare the 0%, 25%, 60%, and 100% determinate presets and the mixed height/colour samples.
+- Press `Play` / `Pause` or drag the `Progress` and `Speed` sliders (`0.05–1.0` per second) to drive the animated loader.
+- Dragging `Progress` pauses the animation.
+- Choose `2 dp`, `4.5 dp`, `8 dp`, or `12 dp` under `Bar height`. Choose `Active blue`, `System green`, `System orange`, or `System red` under `Progress colour`.
+- Read progress, speed, run state, height, and colour in the status panel.
+- Below, compare the `0%`, `25%`, `60%`, and `100%` determinate presets and the mixed height/colour samples.
 
 ## Minimal example
 

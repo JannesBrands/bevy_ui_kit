@@ -1,8 +1,29 @@
 # Haptics
 
-Bevy and winit expose no vibration API, so Cupertino widgets cannot trigger haptics directly. Instead, widgets emit the entity-scoped `CupertinoHapticRequested` event with a `CupertinoHapticKind` at the same sites Flutter calls `HapticFeedback`. The kinds are `Light`, `Selection` (the default), `Medium`, and `Heavy`: switches request light impacts; pickers, slider edge changes, dialog and action-sheet presses, and menu drag-enter request selection clicks; fast slider edge arrivals, refresh triggers, and scrollbar thumb presses request medium impacts; and context menus opt into a heavy tick with `enable_haptic_feedback(true)`. Emission is deliberately sparse, on index or velocity edges rather than per frame.
+How Cupertino widgets request haptic feedback. Bevy and winit have no vibration API, so widgets emit an event and the host decides what to do. This page describes the event, its kinds, and what each kind is used for.
 
-Hosts observe `On<CupertinoHapticRequested>` on the requesting widget or globally and map `kind` to a platform vibration, sound, or nothing at all. The event carries both `entity` and `kind`, and `CupertinoHapticRequested::new(entity, kind)` lets hosts or tests trigger requests manually. Because the crate has no hardware backend, the demo only logs requests; wiring real feedback is the host's responsibility on platforms that support it.
+## Usage
+
+Widgets emit the entity-scoped `CupertinoHapticRequested` event with a `CupertinoHapticKind`. They emit it at the same sites where Flutter calls `HapticFeedback`.
+
+Emission is sparse. It happens on index or velocity edges, not per frame.
+
+Hosts observe `On<CupertinoHapticRequested>` on the requesting widget or globally. Map `kind` to a platform vibration, a sound, or nothing.
+
+The event carries both `entity` and `kind`. `CupertinoHapticRequested::new(entity, kind)` lets hosts or tests trigger requests manually.
+
+| Kind | Requested by |
+| --- | --- |
+| `Light` | Switches. |
+| `Selection` (default) | Pickers, slider edge changes, dialog and action-sheet presses, and menu drag-enter. |
+| `Medium` | Fast slider edge arrivals, refresh triggers, and scrollbar thumb presses. |
+| `Heavy` | Context menus that opt in with `enable_haptic_feedback(true)`. |
+
+## Limitations
+
+- The crate has no hardware backend.
+- The demo only logs requests.
+- Wiring real feedback is the host's responsibility, on platforms that support it.
 
 ## Interactive demo
 
@@ -12,7 +33,9 @@ Hosts observe `On<CupertinoHapticRequested>` on the requesting widget or globall
 
 ## Try it
 
-Press **Light impact**, **Selection click**, **Medium impact**, and **Heavy impact** to emit each `CupertinoHapticRequested` kind and watch the Host event log increment its counts and Last field. Toggle the `CupertinoSwitch` or step the divisions-5 `CupertinoSlider` to see widget-driven requests feed the same log; the host only records events because Bevy/winit exposes no vibration API.
+- Press **Light impact**, **Selection click**, **Medium impact**, and **Heavy impact**. Each press emits one `CupertinoHapticRequested` kind. Watch the Host event log increment its counts and `Last` field.
+- Toggle the `CupertinoSwitch` or step the divisions-5 `CupertinoSlider`. Both feed widget-driven requests into the same log.
+- The host only records events. Bevy/winit exposes no vibration API.
 
 ## Minimal example
 

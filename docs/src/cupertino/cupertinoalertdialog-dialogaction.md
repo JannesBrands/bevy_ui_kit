@@ -1,8 +1,39 @@
 # CupertinoAlertDialog + DialogAction
 
-`CupertinoAlertDialog` composes a title, message content, and `CupertinoDialogAction` buttons. Build it with `new()`, `title(...)`, `content(...)`, `action(...)` or `actions(...)`, plus `barrier_color`, `barrier_dismissible` (default `false`, matching `showCupertinoDialog`), `inline_preview` for settled previews without a barrier, `apply_safe_area` (default `true`), and `keyboard_inset`. Each `CupertinoDialogAction::new(label)` supports `default_action(true)` for semibold emphasis, `destructive(true)` for red text, and `enabled(bool)`.
+`CupertinoAlertDialog` composes a title, message content, and `CupertinoDialogAction` buttons. Use it to ask the user to confirm an action or make a small choice.
 
-Action layout is automatic: two or fewer actions start horizontal with a vertical hairline, three or more start vertical with horizontal hairlines, and the post-layout step flips a two-action row to vertical if labels overflow the dialog width. Activation emits `CupertinoDialogActionActivated` on the action entity. Barrier tap or Escape raises `RequestClose` and starts the reverse spring; `CupertinoAlertDialogDismissed` fires once when the exit settles at zero, and the library never auto-despawns the dialog (the demo removes it when dismissal settles). The card uses the standard spring and 1.3→1.0 entry scale, widens from 270 dp to 310 dp in accessibility text-scale mode, and carries an elevated interface-level scope plus a localized alert label. Reduced motion snaps the transitions.
+## Usage
+
+Build a dialog with `CupertinoAlertDialog::new()`. Set `.title(...)` and `.content(...)`, then add buttons with `.action(...)` or `.actions(...)`. Create each button with `CupertinoDialogAction::new(label)`, then spawn the dialog into its parent.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `title(...)` | Set the title |
+| `content(...)` | Set the message content |
+| `action(...)` / `actions(...)` | Add `CupertinoDialogAction` buttons |
+| `barrier_color` | Set the barrier colour |
+| `barrier_dismissible` | Dismiss from the barrier; default `false`, matching `showCupertinoDialog` |
+| `inline_preview` | Settled preview without a barrier |
+| `apply_safe_area` | Apply safe area; default `true` |
+| `keyboard_inset` | Set the keyboard inset |
+| `default_action(true)` | Semibold emphasis on a button |
+| `destructive(true)` | Red text on a button |
+| `enabled(bool)` | Enable or disable a button |
+
+## Behaviour
+
+- Action layout is automatic. Two or fewer actions start horizontal with a vertical hairline. Three or more actions start vertical with horizontal hairlines. After layout, a two-action row flips to vertical if labels overflow the dialog width.
+- Activation emits `CupertinoDialogActionActivated` on the action entity.
+- A barrier tap or Escape raises `RequestClose` and starts the reverse spring. `CupertinoAlertDialogDismissed` fires once when the exit settles at zero. The library never auto-despawns the dialog. The demo removes it when dismissal settles.
+- The card uses the standard spring and a 1.3→1.0 entry scale. The card carries an elevated interface-level scope.
+
+## Accessibility
+
+- The card widens from 270 dp to 310 dp in accessibility text-scale mode.
+- The card carries a localized alert label.
+- Reduced motion snaps the transitions.
 
 ## Interactive demo
 
@@ -12,7 +43,11 @@ Action layout is automatic: two or fewer actions start horizontal with a vertica
 
 ## Try it
 
-Use the Two actions, Three actions, and Locked barrier buttons to present each alert. Compare the horizontal two-action layout with the vertical three-action stack, including the disabled Remind Me Later action, destructive Delete Old Backups, and semibold defaults; activating an action updates the Opened, Actions activated, and last readouts. Dismiss the dismissible alerts via the barrier or Escape to increment Dismissed and remove the alert, while Locked barrier ignores barrier taps and Escape; use OK to log its default activation.
+- Use the **Two actions**, **Three actions**, and **Locked barrier** buttons to present each alert.
+- Compare the horizontal two-action layout with the vertical three-action stack. Include the disabled **Remind Me Later** action, destructive **Delete Old Backups**, and semibold defaults in the comparison.
+- Activate an action. The **Opened**, **Actions activated**, and last readouts update.
+- Dismiss a dismissible alert with the barrier or Escape. **Dismissed** increments and the alert is removed. **Locked barrier** ignores barrier taps and Escape.
+- Use **OK** to log its default activation.
 
 ## Minimal example
 

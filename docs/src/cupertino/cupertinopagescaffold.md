@@ -1,8 +1,53 @@
 # CupertinoPageScaffold
 
-`CupertinoPageScaffold` is the iOS page container: it paints the theme's `scaffold_background_color` and optionally stacks a navigation bar over the page content following Flutter's `Stack` model. Build with `CupertinoPageScaffold::new()`, then `.navigation_bar(bar)` (accepts `CupertinoNavigationBar` or `CupertinoSliverNavigationBar`, which converts to its static large-title form), `.content("text")` or `.child(entity)`, `.background(CupertinoDynamicColor)`, `.overlay_navigation_bar(bool)` (default `true`), `.layout_in_flow(bool)` for the documented Bevy opt-out, and `.resize_to_avoid_bottom_inset(bool)` (default `true`). The root carries `CupertinoPageScaffoldMarker`, the body `CupertinoPageScaffoldContent`, and overlay wiring `CupertinoPageScaffoldOverlay { bar, content, opaque }`.
+`CupertinoPageScaffold` is the iOS page container.
 
-In overlay mode the bar is absolutely positioned and the content is padded by the bar's laid-out height only when the painted bar is fully opaque (alpha `0xFF`); a translucent bar lets content run underneath. A scaffold-owned bar is tinted through `automatic_background_visibility` and spawned with a no-text-scaling context. The scaffold's bottom inset follows the foundation `ViewInsets` resource when resizing is enabled, and the top safe area comes from the foundation safe-area inset. Hosts can emit `CupertinoStatusBarTap` on the scaffold to forward a scoped `ScrollToTop` message to primary scroll views in its subtree. There is no `MediaQuery` object here — the foundation resource and inset sync stand in for it. In the demo, toggle the navigation bar, opaque bar, overlay mode, keyboard resizing, 44 dp top safe area, and 120 dp bottom keyboard inset while watching the overlay padding, content bounds, and measured status.
+It paints the theme's `scaffold_background_color`. It can stack a navigation bar over the page content. This follows Flutter's `Stack` model.
+
+## Usage
+
+Build it with `CupertinoPageScaffold::new()`.
+
+Call `.spawn(commands, parent, theme)` to spawn it.
+
+- The root carries `CupertinoPageScaffoldMarker`.
+- The body carries `CupertinoPageScaffoldContent`.
+- Overlay wiring is `CupertinoPageScaffoldOverlay { bar, content, opaque }`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.navigation_bar(bar)` | Set the navigation bar. It accepts `CupertinoNavigationBar` or `CupertinoSliverNavigationBar`. A sliver bar converts to its static large-title form. |
+| `.content("text")` | Set text content. Or use `.child(entity)`. |
+| `.child(entity)` | Set entity content. |
+| `.background(CupertinoDynamicColor)` | Set the background colour. |
+| `.overlay_navigation_bar(bool)` | Overlay the bar. Default is `true`. |
+| `.layout_in_flow(bool)` | Use the documented Bevy opt-out for layout in flow. |
+| `.resize_to_avoid_bottom_inset(bool)` | Resize for the bottom inset. Default is `true`. |
+
+## Behaviour
+
+### Layout
+
+- In overlay mode, the bar is absolutely positioned.
+- Content is padded by the bar's laid-out height only when the painted bar is fully opaque. Fully opaque means alpha `0xFF`.
+- A translucent bar lets content run underneath.
+- The bottom inset follows the foundation `ViewInsets` resource when resizing is enabled.
+- The top safe area comes from the foundation safe-area inset.
+
+### Navigation bar
+
+- A scaffold-owned bar is tinted through `automatic_background_visibility`.
+- It is spawned with a no-text-scaling context.
+
+### Interaction
+
+Hosts can emit `CupertinoStatusBarTap` on the scaffold. It forwards a scoped `ScrollToTop` message to primary scroll views in its subtree.
+
+## Limitations
+
+- There is no `MediaQuery` object here. The foundation resource and inset sync stand in for it.
 
 ## Interactive demo
 
@@ -12,7 +57,11 @@ In overlay mode the bar is absolutely positioned and the content is padded by th
 
 ## Try it
 
-Toggle Navigation bar and Opaque bar to compare the translucent bar, which lets content scroll underneath, with an opaque bar that pads the content by its height. Switch Overlay bar and Resize for keyboard, turn on Top safe area (44 dp) and Keyboard inset (120 dp), and watch the content bounds and status panel update. Scroll the preview list and press Emit status-bar tap to log CupertinoStatusBarTap and return the primary scroll view to the top.
+- Toggle `Navigation bar` and `Opaque bar`. Compare the translucent bar, which lets content scroll underneath, with an opaque bar that pads the content by its height.
+- Switch `Overlay bar` and `Resize for keyboard`.
+- Turn on `Top safe area (44 dp)` and `Keyboard inset (120 dp)`. Watch the content bounds and status panel update.
+- Scroll the preview list. Press `Emit status-bar tap` to log `CupertinoStatusBarTap`. The primary scroll view returns to the top.
+- In the demo, toggle the navigation bar, opaque bar, overlay mode, keyboard resizing, `44 dp` top safe area, and `120 dp` bottom keyboard inset. Watch the overlay padding, content bounds, and measured status.
 
 ## Minimal example
 

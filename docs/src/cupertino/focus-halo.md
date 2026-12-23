@@ -1,8 +1,33 @@
 # Focus Halo
 
-`CupertinoFocusHalo` is a marker component that paints Flutter's keyboard-only focus ring as a layout-neutral `bevy_ui` `Outline`. `CupertinoFocusPlugin` runs `sync_cupertino_focus_halo_system`, which checks `CupertinoFocusHaloPolicy`: a pointer press sets `pointer_focus`, hides the ring, and clears `InputFocusVisible`; keyboard traversal clears the flag and restores it. `CupertinoFocusHaloPolicy::paints_halo(focused, focus_visible)` requires focused, keyboard-driven focus, and visible focus. Flutter's `hasFocus` semantics apply: a halo lights when its entity or a descendant holds focus, or when an ancestor holds focus for visual-part carriers such as a switch track.
+`CupertinoFocusHalo` is a marker component. It paints Flutter's keyboard-only focus ring on a widget. Add it to widgets that need a visible keyboard focus indicator.
 
-The default ring is `CUPERTINO_FOCUS_HALO_WIDTH_DP` (3.5 dp) at offset `0.0`, coloured by `cupertino_focus_halo_color` from the fixed `ACTIVE_BLUE` basis rather than `primary_color`, matching Flutter. `CupertinoFocusHaloColor` supplies a different dynamic basis through the same HSL derivation, `CupertinoFocusHaloExactColor` paints a verbatim `focusColor` and wins over both, and `CupertinoFocusHaloGeometry::new(width_dp, offset_dp)` tunes ring width and band offset per carrier. Outline paint never shifts layout or overwrites the widget border. The rounded-superellipse halo shape has no `bevy_ui` equivalent and is not supported.
+## Usage
+
+Add `CupertinoFocusHalo` to the widget entity. `CupertinoFocusPlugin` runs `sync_cupertino_focus_halo_system` and checks `CupertinoFocusHaloPolicy`.
+
+By default the ring is `CUPERTINO_FOCUS_HALO_WIDTH_DP` (3.5 dp) wide at offset `0.0`. Its colour comes from `cupertino_focus_halo_color` applied to the fixed `ACTIVE_BLUE` basis. Flutter uses this basis, not `primary_color`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `CupertinoFocusHaloColor` | Use a different basis colour through the same HSL derivation |
+| `CupertinoFocusHaloExactColor` | Paint `focusColor` as-is. Wins over `CupertinoFocusHaloColor` and the default |
+| `CupertinoFocusHaloGeometry::new(width_dp, offset_dp)` | Set the ring width and band offset for this carrier |
+| `CupertinoFocusHaloPolicy` | Resource that decides when a halo paints, through `paints_halo(focused, focus_visible)` |
+
+## Behaviour
+
+- A pointer press sets `pointer_focus`. It hides the ring and clears `InputFocusVisible`. Keyboard traversal clears the flag and restores `InputFocusVisible`.
+- `CupertinoFocusHaloPolicy::paints_halo(focused, focus_visible)` needs three things: the entity is focused, focus came from the keyboard, and focus is visible.
+- Flutter's `hasFocus` rules apply. The halo lights when the entity or a descendant holds focus. For visual-part carriers such as a switch track, it also lights when an ancestor holds focus.
+- Hosts can set `suppressed` on `CupertinoFocusHaloPolicy`. While it is set, no halo paints, even after keyboard traversal.
+- The paint is a layout-neutral `bevy_ui` `Outline`. It never shifts layout and never overwrites the widget border.
+
+## Limitations
+
+- The rounded-superellipse halo shape has no `bevy_ui` equivalent. It is not supported.
 
 ## Interactive demo
 
@@ -12,7 +37,10 @@ The default ring is `CUPERTINO_FOCUS_HALO_WIDTH_DP` (3.5 dp) at offset `0.0`, co
 
 ## Try it
 
-Press Tab to move keyboard focus across the four buttons and watch the keyboard-only halo appear on the default ring, the exact red focus color, the 5 dp/2 dp-offset custom geometry, and the purple halo basis; click a button to suppress the halo for pointer focus. The Keyboard focus highlights switch toggles `CupertinoFocusHaloPolicy` between keyboard-only highlighting and pointer-focus highlighting (`pointer_focus`), and the status lines report focus and activation events.
+- Press Tab to move keyboard focus across the four buttons. Watch the halo on the default ring, the exact red focus color, the 5 dp / 2 dp-offset custom geometry, and the purple halo basis.
+- Click a button to hide the halo for pointer focus.
+- Toggle **Keyboard focus highlights**. It switches `CupertinoFocusHaloPolicy` between keyboard-only highlighting and pointer-focus highlighting (`pointer_focus`).
+- Read the status lines. They report focus and activation events.
 
 ## Minimal example
 

@@ -1,8 +1,73 @@
 # CupertinoListTile
 
-`CupertinoListTile` is the iOS list row, available edge-to-edge as `CupertinoListTile::new(title)` (`CupertinoListTileVariant::Base`) or inset as `notched(title)` (`Notched`). Builders add a `leading` string or `leading_entity`, `subtitle`, right-aligned `additional_info`, `trailing_chevron(bool)`, `trailing_icon(CupertinoIcon)`, or `trailing_entity`, plus `enabled(bool)`, `background`, `background_activated`, and line limits for title, subtitle, and additional info (default one line each). Base tiles have 44 dp minimum height (48 dp with subtitle), notched tiles 54 dp (50 dp without leading), with 28/30 dp leading boxes and variant-specific paddings.
+`CupertinoListTile` is the iOS list row.
 
-Leading and trailing entity slots accept any host-spawned subtree, while `leading`, `trailing_icon`, and `trailing_chevron` cover the common text and glyph cases. Tapping is opt-in: only a tile with `on_tap(true)` and `enabled(true)` becomes a focusable `Button` with `TabIndex(0)` and button semantics. Activation emits `CupertinoListTileActivated` on the tile and keeps the pressed background until the host triggers `CupertinoListTileTapCompleted` or the gesture cancels; non-tappable tiles are plain unfocusable rows, and disabled tiles carry disabled semantics with no visual dimming: `enabled(false)` changes semantics and interaction only, and the tile keeps its title colour (matching Flutter). Colours bind dynamically through `CupertinoBgColor` and text bindings, so theme switches update existing tiles.
+Use `CupertinoListTile::new(title)` for the edge-to-edge `CupertinoListTileVariant::Base` variant. Use `notched(title)` for the inset `Notched` variant.
+
+## Usage
+
+Build a tile, then call `.spawn(commands, parent, theme)`.
+
+Leading and trailing entity slots accept any host-spawned subtree. Use them for custom content.
+
+Use the simpler builders for common cases:
+
+- `leading` for text.
+- `trailing_icon` and `trailing_chevron` for glyphs.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.leading(...)` | Add a leading string. |
+| `.leading_entity(...)` | Add a leading entity subtree. |
+| `.subtitle(...)` | Add a subtitle. |
+| `.additional_info(...)` | Add right-aligned additional information. |
+| `.trailing_chevron(bool)` | Show or hide a trailing chevron. |
+| `.trailing_icon(CupertinoIcon)` | Add a trailing icon. |
+| `.trailing_entity(...)` | Add a trailing entity subtree. |
+| `.enabled(bool)` | Enable or disable the tile. See `Behaviour`. |
+| `.background(...)` | Set the background. |
+| `.background_activated(...)` | Set the activated background. |
+| `.on_tap(true)` | Make the tile tappable. See `Behaviour`. |
+
+Line limits apply to the title, subtitle, and additional info. Each defaults to one line.
+
+## Behaviour
+
+### Layout
+
+- Base tiles have `44 dp` minimum height. With a subtitle, the minimum is `48 dp`.
+- Notched tiles have `54 dp` minimum height. Without leading, the minimum is `50 dp`.
+- Leading boxes are `28/30 dp`, by variant.
+- Paddings are variant-specific.
+
+### Interaction
+
+Tapping is opt-in. Only a tile with `on_tap(true)` and `enabled(true)` becomes a focusable `Button`.
+
+- It gets `TabIndex(0)` and button semantics.
+- Activation emits `CupertinoListTileActivated` on the tile.
+- The pressed background stays until the host triggers `CupertinoListTileTapCompleted`, or the gesture cancels.
+- Non-tappable tiles are plain, unfocusable rows.
+
+### Disabled state
+
+`enabled(false)` changes semantics and interaction only.
+
+- The tile carries disabled semantics.
+- There is no visual dimming.
+- The tile keeps its title colour. This matches Flutter.
+
+### Theming
+
+Colours bind dynamically through `CupertinoBgColor` and text bindings. Theme switches update existing tiles.
+
+## Accessibility
+
+- A tappable and enabled tile is focusable. It has `TabIndex(0)` and button semantics.
+- A disabled tile carries disabled semantics.
+- A non-tappable tile is unfocusable.
 
 ## Interactive demo
 
@@ -12,7 +77,11 @@ Leading and trailing entity slots accept any host-spawned subtree, while `leadin
 
 ## Try it
 
-Click the tappable rows (Wi-Fi, Notifications, Updates, General, Privacy & Security, Focus) to log an activation and hold the pressed background. Press Complete pending taps to trigger `CupertinoListTileTapCompleted` for each pending row and update the Activations, Completed, and last readouts. Compare the Base · edge-to-edge section and the Inset grouped · notched tiles section across leading icons, subtitles, additional info, chevrons, a trailing checkmark, the custom badge trailing entity on Updates, non-tappable rows, and disabled Airplane Mode and Restrictions rows.
+- Click the tappable rows (`Wi-Fi`, `Notifications`, `Updates`, `General`, `Privacy & Security`, `Focus`). This logs an activation and holds the pressed background.
+- Press `Complete pending taps`. This triggers `CupertinoListTileTapCompleted` for each pending row. The `Activations`, `Completed`, and last readouts update.
+- Compare the `Base · edge-to-edge` section and the `Inset grouped · notched tiles` section.
+- Look across leading icons, subtitles, additional info, chevrons, a trailing checkmark, and the custom badge trailing entity on `Updates`.
+- Also look at non-tappable rows and the disabled `Airplane Mode` and `Restrictions` rows.
 
 ## Minimal example
 

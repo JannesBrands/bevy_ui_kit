@@ -1,8 +1,34 @@
 # CupertinoActionSheet
 
-`CupertinoActionSheet` presents a title, optional message, a column of `CupertinoActionSheetAction` rows, and an optional separated Cancel card. Build it with `new()`, `title`, `message`, `action`/`actions`, and `cancel(CupertinoActionSheetAction::new("Cancel"))`. Actions support `default_action(true)` for semibold emphasis, `destructive(true)` for red text, and `enabled(bool)`. The main card has a 12 dp corner radius, the Cancel card 14 dp and sits below an 8 dp gap, and actions are separated by 0.3 dp hairlines; content and actions each have their own scroll view for overflow.
+`CupertinoActionSheet` presents a title, an optional message, and a column of action rows. Use it to let the user choose one action from a list, with an optional separate Cancel action.
 
-Unlike the alert dialog, `barrier_dismissible` defaults to `true`, matching Flutter's modal-popup route; `barrier_color`, `inline_preview`, and `apply_safe_area` are available for embedding. Activation emits `CupertinoDialogActionActivated` on the action entity, and a press requests a selection haptic. Barrier tap or Escape starts the slide-down; `CupertinoActionSheetDismissed` fires once when it settles, and the library never auto-despawns the sheet (the demo removes it once dismissal settles). The root carries an elevated interface-level scope and localized barrier label. Safe-area padding, landscape width capping, and the top stop are recalculated live.
+## Usage
+
+Build a sheet with `CupertinoActionSheet::new()`. Set `.title(...)` and `.message(...)`, then add rows with `.action(...)` or `.actions(...)`. Add a separated Cancel card with `.cancel(CupertinoActionSheetAction::new("Cancel"))`, then spawn the sheet into its parent.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `title` | Set the title |
+| `message` | Set the optional message |
+| `action` / `actions` | Add `CupertinoActionSheetAction` rows |
+| `cancel(CupertinoActionSheetAction::new("Cancel"))` | Add the optional separated Cancel card |
+| `default_action(true)` | Semibold emphasis on an action |
+| `destructive(true)` | Red text on an action |
+| `enabled(bool)` | Enable or disable an action |
+| `barrier_dismissible` | Dismiss from the barrier; defaults to `true` |
+| `barrier_color`, `inline_preview`, `apply_safe_area` | Available for embedding |
+
+## Behaviour
+
+- The main card has a corner radius of 12 dp. The Cancel card has a corner radius of 14 dp and sits below an 8 dp gap. Actions are separated by 0.3 dp hairlines.
+- Content and actions each have their own scroll view for overflow.
+- Unlike the alert dialog, `barrier_dismissible` defaults to `true`. This matches Flutter's modal-popup route.
+- Activation emits `CupertinoDialogActionActivated` on the action entity. A press requests a selection haptic.
+- A barrier tap or Escape starts the slide-down. `CupertinoActionSheetDismissed` fires once when the sheet settles. The library never auto-despawns the sheet. The demo removes it once dismissal settles.
+- The root carries an elevated interface-level scope and a localized barrier label.
+- Safe-area padding, landscape width capping, and the top stop are recalculated live.
 
 ## Interactive demo
 
@@ -12,7 +38,10 @@ Unlike the alert dialog, `barrier_dismissible` defaults to `true`, matching Flut
 
 ## Try it
 
-Use the Photo sheet, Actions only, and Locked barrier buttons to present each variant and compare destructive actions, the semibold default, and the disabled Print row. Choosing a regular, destructive, default, or cancel action logs its label and style; Cancel also starts the slide-down dismissal. Scrim and Escape dismiss only the dismissible sheets, incrementing Dismissed, while Locked barrier ignores them until you activate Cancel.
+- Use the **Photo sheet**, **Actions only**, and **Locked barrier** buttons to present each variant.
+- Compare destructive actions, the semibold default action, and the disabled **Print** row.
+- Choose a regular, destructive, default, or cancel action. The demo logs its label and style. Cancel also starts the slide-down dismissal.
+- Tap the scrim or press Escape. Only the dismissible sheets dismiss, and **Dismissed** increments. **Locked barrier** ignores them until you activate Cancel.
 
 ## Minimal example
 

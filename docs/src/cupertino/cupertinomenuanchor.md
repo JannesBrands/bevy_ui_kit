@@ -1,10 +1,75 @@
 # CupertinoMenuAnchor
 
-`CupertinoMenuAnchor` is an anchored iOS popover menu. Start with `CupertinoMenuAnchor::new(trigger)`—the trigger label renders with a trailing downward chevron and a 44 dp row height—then add entries with `item(label)` or `items(...)`. Configure it with `selected(index)` to place the checkmark initially, `disabled()`, `width(dp)`, `placement(OverlayAnchorPlacement)`, `consume_outside_taps(bool)` (default false), and `overlay_padding(dp)` (default 8 dp), then call `spawn(commands, parent, theme)`. By default the panel width follows Flutter's adaptive table: 250 dp on phones and 262 dp on tablets, expanding to 370 dp or 343 dp under large text. It paints on `tertiarySystemBackground` with a 13 dp radius, separator border, 8 dp shadow blur, and 44 dp item rows; the placement delegate flips the panel across the anchor midpoint and keeps the 8 dp attachment gap and viewport padding.
+`CupertinoMenuAnchor` is an anchored iOS popover menu.
 
-Runtime state on the menu root lives in `CupertinoMenuAnchorState` (`open`, `selected_index`, `active_index`, panel and portal handles). Opening and closing run spring animations, 337 ms with slight bounce forward and 409 ms critically damped in reverse. Tapping the scrim or pressing Escape dismisses the menu; `consume_outside_taps(true)` swallows that outside tap instead of letting it reach widgets underneath. Keyboard users move with arrows and `Home`/`End`, activate with `Enter`/`Space`, and can type-ahead match item prefixes (case-insensitive, with repeated-character cycling and a 500 ms timeout). Selecting an item moves the checkmark, closes the panel, triggers a selection haptic request, and emits `CupertinoMenuSelected { entity, index }` on the activated item entity. Disabled anchors dim the trigger and remove interaction and tab stops.
+Use it for a menu that opens from a trigger. The trigger label has a trailing downward chevron. The trigger row height is `44 dp`.
 
-The demo shows a `Menu Anchor` menu (`Archive`, `Duplicate`, `Flag`) with `Archive` selected, a 200 dp `Sort By` menu with `Date` selected, a 16 dp padded `Document` menu that consumes outside taps, and a disabled `Unavailable` anchor that never opens. Readouts show each selected label and index.
+## Usage
+
+Start with `CupertinoMenuAnchor::new(trigger)`. Add entries with `item(label)` or `items(...)`.
+
+Call `.spawn(commands, parent, theme)` to spawn it.
+
+Runtime state lives on the menu root in `CupertinoMenuAnchorState`. It holds `open`, `selected_index`, `active_index`, and the panel and portal handles.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.item(label)` | Add one entry. |
+| `.items(...)` | Add entries. |
+| `.selected(index)` | Place the checkmark initially. |
+| `.disabled()` | Disable the anchor. See `Behaviour`. |
+| `.width(dp)` | Set the panel width. See `Behaviour` for the default. |
+| `.placement(OverlayAnchorPlacement)` | Set the placement. |
+| `.consume_outside_taps(bool)` | Consume outside taps. Default is `false`. |
+| `.overlay_padding(dp)` | Set the overlay padding. Default is `8 dp`. |
+
+## Behaviour
+
+### Panel
+
+- By default, width follows Flutter's adaptive table.
+- Width is `250 dp` on phones and `262 dp` on tablets.
+- Under large text, width expands to `370 dp` or `343 dp`.
+- The panel paints on `tertiarySystemBackground`.
+- Radius is `13 dp`. There is a separator border and an `8 dp` shadow blur.
+- Item rows are `44 dp` high.
+- The placement delegate flips the panel across the anchor midpoint.
+- It keeps the `8 dp` attachment gap and viewport padding.
+
+### Motion
+
+Opening and closing run spring animations.
+
+- Opening: `337 ms`, with a slight bounce, forward.
+- Closing: `409 ms`, critically damped, in reverse.
+
+### Interaction
+
+- Tap the scrim or press `Escape` to dismiss the menu.
+- With `consume_outside_taps(true)`, that outside tap is swallowed. It does not reach widgets underneath.
+- Selecting an item moves the checkmark and closes the panel.
+- Selecting an item triggers a selection haptic request.
+- Selecting an item emits `CupertinoMenuSelected { entity, index }` on the activated item entity.
+
+### Keyboard
+
+- Use the arrow keys to move.
+- Use `Home` and `End` to jump.
+- Press `Enter` or `Space` to activate.
+- Type-ahead matches item prefixes. It is case-insensitive.
+- Repeated-character cycling is supported. The timeout is `500 ms`.
+
+### Disabled state
+
+A disabled anchor dims the trigger. It removes interaction and tab stops.
+
+## Accessibility
+
+- Keyboard users can move with arrows and `Home`/`End`.
+- Keyboard users can activate with `Enter`/`Space`.
+- A disabled anchor has no tab stop.
 
 ## Interactive demo
 
@@ -14,7 +79,14 @@ The demo shows a `Menu Anchor` menu (`Archive`, `Duplicate`, `Flag`) with `Archi
 
 ## Try it
 
-Click a trigger or focus it and press `Enter`/`Space` to open a menu, then choose an item and watch the checkmark move and the status pill report the label and index. Reopen it and use the up/down arrows, `Home`/`End`, and typing letters for prefix type-ahead; press Escape or click outside to dismiss. Try the fixed 200 dp `Sort By` menu, the padded `Document` menu whose dismissing outside tap is consumed, and confirm the disabled `Unavailable` trigger cannot open and has no tab stop.
+- The demo shows a `Menu Anchor` menu (`Archive`, `Duplicate`, `Flag`) with `Archive` selected.
+- It also shows a `200 dp` `Sort By` menu with `Date` selected, a `16 dp` padded `Document` menu that consumes outside taps, and a disabled `Unavailable` anchor that never opens.
+- Readouts show each selected label and index.
+- Click a trigger, or focus it and press `Enter`/`Space`, to open a menu. Choose an item. The checkmark moves. The status pill reports the label and index.
+- Reopen it. Use the up/down arrows, `Home`/`End`, and typing letters for prefix type-ahead.
+- Press `Escape` or click outside to dismiss.
+- Try the fixed `200 dp` `Sort By` menu and the padded `Document` menu. Its dismissing outside tap is consumed.
+- Confirm the disabled `Unavailable` trigger cannot open. It has no tab stop.
 
 ## Minimal example
 
