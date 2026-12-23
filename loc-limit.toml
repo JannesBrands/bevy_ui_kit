@@ -24,7 +24,3 @@ reason = "Widget-sample audit A01-2 selected toggle colors; ratcheted until the 
 [exceptions."crates/bevy_ui_material/src/components/text_inputs/search_bar.rs"]
 max_lines = 1003
 reason = "Widget-sample audit B25-08/B-22-01 absolute placeholder and hint positioning; ratcheted until the search bar module is split."
-
-[exceptions."crates/bevy_ui_material/src/components/text_inputs/visual_sync.rs"]
-max_lines = 1082
-reason = "Widget-sample audit B25-01 shell plan pass and B25-05 footer sync; ratcheted until the visual sync is split."

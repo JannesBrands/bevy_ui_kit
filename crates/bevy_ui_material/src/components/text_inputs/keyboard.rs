@@ -213,7 +213,7 @@ fn paste_selection_action<S: TextEditState>(
 /// next frame. Targets that turned read-only (or disabled) since
 /// the request refuse the paste.
 fn poll_pending_paste(
-    pending: Option<&mut PendingMd3ClipboardPaste>,
+    pending: Option<&mut ResMut<'_, PendingMd3ClipboardPaste>>,
     fields: &mut Query<(&mut Md3TextFieldState, Option<&Md3Disabled>)>,
     searches: &mut Query<(&mut Md3SearchState, Option<&Md3Disabled>)>,
     commands: &mut Commands,
@@ -222,7 +222,11 @@ fn poll_pending_paste(
     let Some(pending) = pending else {
         return;
     };
-    let Some((target, mut read)) = pending.pending.take() else {
+    // Idle frames (no parked paste) must not take the mutable borrow.
+    if pending.pending.is_none() {
+        return;
+    }
+    let Some((target, mut read)) = pending.reborrow().pending.take() else {
         return;
     };
     match read.poll_result() {
@@ -318,7 +322,7 @@ pub fn handle_text_field_keyboard_system(
     // WP-8/T23: a parked paste applies to its requesting field
     // independently of where focus sits now.
     poll_pending_paste(
-        clipboard_access.pending_paste.as_deref_mut(),
+        clipboard_access.pending_paste.as_mut(),
         &mut fields,
         &mut searches,
         &mut commands,
@@ -617,7 +621,9 @@ pub fn handle_text_field_keyboard_system(
             );
         }
     }
-    mark_arrow_stops(clipboard_access.frame.as_deref_mut(), &consumed_arrows);
+    if !consumed_arrows.is_empty() {
+        mark_arrow_stops(clipboard_access.frame.as_deref_mut(), &consumed_arrows);
+    }
 }
 /// Layout snapshot of `owner`'s value text plus its physical
 /// viewport height (found-text WP-7/T13): the shaped

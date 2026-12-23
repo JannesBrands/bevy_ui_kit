@@ -1,7 +1,7 @@
 //! Visual synchronisation of the text field and search shells.
 
 use bevy::color::{Alpha, Color};
-use bevy::ecs::change_detection::DetectChanges;
+use bevy::ecs::change_detection::{DetectChanges, DetectChangesMut, Mut};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 use bevy::ecs::query::{Has, Or, With};
@@ -11,13 +11,10 @@ use bevy::picking::hover::PickingInteraction;
 use bevy::text::{LineBreak, TextColor, TextLayout};
 use bevy::time::Time;
 use bevy::ui::widget::Text;
-use bevy::ui::{
-    BackgroundColor, BorderColor, BorderRadius, InteractionDisabled, Node, UiRect, Val,
-};
+use bevy::ui::{BackgroundColor, BorderColor, BorderRadius, Node, UiRect, Val};
 use bevy_ui_foundation::date::Locale;
-use bevy_ui_foundation::text::grapheme_byte_lengths;
 
-use crate::core::a11y::{Md3A11yMeta, Md3FocusRing};
+use crate::core::a11y::Md3A11yMeta;
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
@@ -26,6 +23,7 @@ use crate::foundations::theme::{
     ThemeTextColor, resolve_scheme,
 };
 
+use super::enabled_sync::sync_text_field_enabled_markers;
 use super::markers::{
     Md3NativeTextInput, Md3SearchClearButton, Md3SearchPlaceholderText, Md3SearchQueryText,
     Md3TextFieldClearButton, Md3TextFieldContainer, Md3TextFieldCounterText, Md3TextFieldLabelText,
@@ -35,88 +33,9 @@ use super::markers::{
 use super::motion::{Md3TextFieldMotion, hint_alpha, label_is_floating};
 use super::search_state::Md3SearchState;
 use super::text_state::Md3TextFieldState;
-
-/// Derives the disabled markers and tab stop of one text field from its
-/// runtime `enabled` flag.
-///
-/// Single runtime source of truth: [`Md3TextFieldState::enabled`] (the
-/// builder flag is baked into it at spawn). The [`Md3Disabled`] marker,
-/// Bevy's `InteractionDisabled`, the interaction state's `disabled`
-/// flag, and the tab stop are derived output. The tab index a
-/// re-enabled field regains is the default `0` (a custom spawn index is
-/// not retained across a disable cycle). Every write is guarded on the
-/// current marker/tab presence, so repeated runs are idempotent.
-fn sync_text_field_enabled_markers(
-    commands: &mut Commands,
-    entity: Entity,
-    enabled: bool,
-    has_disabled_marker: bool,
-    has_tab_stop: bool,
-    interaction: Option<&mut Md3InteractionState>,
-) {
-    let disabled = !enabled;
-    if disabled {
-        if !has_disabled_marker {
-            commands
-                .entity(entity)
-                .insert((Md3Disabled, InteractionDisabled));
-        }
-        if has_tab_stop {
-            commands
-                .entity(entity)
-                .remove::<(bevy::input_focus::tab_navigation::TabIndex, Md3FocusRing)>();
-        }
-    } else {
-        if has_disabled_marker {
-            commands
-                .entity(entity)
-                .remove::<(Md3Disabled, InteractionDisabled)>();
-        }
-        if !has_tab_stop {
-            commands.entity(entity).insert((
-                bevy::input_focus::tab_navigation::TabIndex(0),
-                Md3FocusRing::new(),
-            ));
-        }
-    }
-    if let Some(interaction) = interaction
-        && interaction.disabled != disabled
-    {
-        interaction.disabled = disabled;
-    }
-}
-
-/// Refreshes every text field's derived disabled markers from its
-/// runtime `enabled` flag.
-///
-/// Registered ahead of the keyboard/clear/native input paths in the
-/// plugin chain, so a runtime `enabled` flip blocks (or re-allows)
-/// input in the same frame it lands; the full visual sync below
-/// re-derives the same markers idempotently for standalone use.
-pub(super) fn sync_text_field_enabled_system(
-    mut fields: Query<
-        (
-            Entity,
-            &Md3TextFieldState,
-            Option<&Md3Disabled>,
-            Option<&mut Md3InteractionState>,
-        ),
-        With<Md3TextFieldState>,
-    >,
-    tabs: Query<(), With<bevy::input_focus::tab_navigation::TabIndex>>,
-    mut commands: Commands,
-) {
-    for (entity, state, disabled_marker, mut interaction) in &mut fields {
-        sync_text_field_enabled_markers(
-            &mut commands,
-            entity,
-            state.enabled,
-            disabled_marker.is_some(),
-            tabs.contains(entity),
-            interaction.as_deref_mut(),
-        );
-    }
-}
+use super::visual_sync_a11y::{
+    sync_a11y_text_geometry, sync_a11y_value_text, sync_text_field_a11y_meta,
+};
 
 /// Per-field decorated-shell plan (B25-01): computed on the field
 /// wrapper row, applied to its [`Md3TextFieldContainer`] child in a
@@ -307,13 +226,17 @@ pub fn sync_text_field_visuals_system(
                 state.enabled,
                 disabled_marker.is_some(),
                 tabs.contains(entity),
-                interaction.as_deref_mut(),
+                interaction.as_mut(),
             );
             let disabled = !state.enabled;
             // MAT-05: an expired reveal must repaint fully masked
-            // even when nothing else changed this frame.
-            let reveal_expired = state.advance_obscure_reveal(delta_secs);
-            let changed = state.is_changed() || reveal_expired;
+            // even when nothing else changed this frame. The reveal
+            // clock only borrows mutably while a reveal is armed, so
+            // idle fields stay change-free.
+            let was_changed = state.is_changed();
+            let reveal_expired =
+                state.obscure_reveal_active() && state.advance_obscure_reveal(delta_secs);
+            let changed = was_changed || reveal_expired;
             // Focus-within: a press can land `InputFocus` on a text child
             // (the placeholder is a separate node from the native editor
             // mirror), and a press on an already-focused field must not
@@ -483,9 +406,13 @@ pub fn sync_text_field_visuals_system(
                 }
             }
             if decoration && !disabled {
-                match theme_border.as_deref_mut() {
-                    Some(binding) if binding.0 != border_token => binding.0 = border_token,
-                    Some(_) => {}
+                match theme_border.as_mut() {
+                    Some(binding) => {
+                        binding
+                            .reborrow()
+                            .map_unchanged(|binding| &mut binding.0)
+                            .set_if_neq(border_token);
+                    }
                     None => {
                         commands
                             .entity(entity)
@@ -657,10 +584,10 @@ pub fn sync_text_field_visuals_system(
                     apply_text_visual(
                         &mut text,
                         &mut text_color,
-                        theme_color.as_deref_mut(),
+                        theme_color.as_mut(),
                         child,
                         &mut commands,
-                        label.clone(),
+                        &label,
                         label_token,
                         &scheme,
                         content_alpha,
@@ -671,17 +598,17 @@ pub fn sync_text_field_visuals_system(
                     apply_text_visual(
                         &mut text,
                         &mut text_color,
-                        theme_color.as_deref_mut(),
+                        theme_color.as_mut(),
                         child,
                         &mut commands,
-                        display.clone(),
+                        &display,
                         display_token,
                         &scheme,
                         content_alpha,
                         None,
                         false,
                     );
-                    if let Some(layout) = text_layout.as_deref_mut()
+                    if let Some(layout) = text_layout.as_mut()
                         && layout.linebreak != value_linebreak
                     {
                         layout.linebreak = value_linebreak;
@@ -690,10 +617,10 @@ pub fn sync_text_field_visuals_system(
                     apply_text_visual(
                         &mut text,
                         &mut text_color,
-                        theme_color.as_deref_mut(),
+                        theme_color.as_mut(),
                         child,
                         &mut commands,
-                        placeholder_text.clone(),
+                        &placeholder_text,
                         if disabled {
                             SemanticToken::OnSurface
                         } else {
@@ -717,10 +644,10 @@ pub fn sync_text_field_visuals_system(
                     apply_text_visual(
                         &mut text,
                         &mut text_color,
-                        theme_color.as_deref_mut(),
+                        theme_color.as_mut(),
                         child,
                         &mut commands,
-                        supporting.clone(),
+                        &supporting,
                         supporting_token,
                         &scheme,
                         content_alpha,
@@ -731,10 +658,10 @@ pub fn sync_text_field_visuals_system(
                     apply_text_visual(
                         &mut text,
                         &mut text_color,
-                        theme_color.as_deref_mut(),
+                        theme_color.as_mut(),
                         child,
                         &mut commands,
-                        counter.clone(),
+                        &counter,
                         counter_token,
                         &scheme,
                         content_alpha,
@@ -746,7 +673,7 @@ pub fn sync_text_field_visuals_system(
                     // follows the state tokens (md-inputs WP-4/T16).
                     apply_token_color(
                         &mut text_color,
-                        theme_color.as_deref_mut(),
+                        theme_color.as_mut(),
                         child,
                         &mut commands,
                         prefix_token,
@@ -758,7 +685,7 @@ pub fn sync_text_field_visuals_system(
                 } else if is_suffix {
                     apply_token_color(
                         &mut text_color,
-                        theme_color.as_deref_mut(),
+                        theme_color.as_mut(),
                         child,
                         &mut commands,
                         suffix_token,
@@ -852,10 +779,10 @@ pub fn sync_text_field_visuals_system(
                     apply_text_visual(
                         &mut text,
                         &mut text_color,
-                        theme_color.as_deref_mut(),
+                        theme_color.as_mut(),
                         child,
                         &mut commands,
-                        display.clone(),
+                        &display,
                         display_token,
                         &scheme,
                         if disabled { 0.38 } else { 1.0 },
@@ -866,10 +793,10 @@ pub fn sync_text_field_visuals_system(
                     apply_text_visual(
                         &mut text,
                         &mut text_color,
-                        theme_color.as_deref_mut(),
+                        theme_color.as_mut(),
                         child,
                         &mut commands,
-                        placeholder_text.clone(),
+                        &placeholder_text,
                         if disabled {
                             SemanticToken::OnSurface
                         } else {
@@ -963,118 +890,18 @@ pub fn sync_text_field_visuals_system(
     }
 }
 
-/// Writes the textual value into [`Md3A11yMeta::value_text`] when it changed.
-/// Mirrors a text field's value/lengths/error/counter/label onto its
-/// accessibility metadata (WP-1/T01 masked value, WP-4/T12 lengths,
-/// WP-5/T32 localized remaining counter + focused live region).
-fn sync_text_field_a11y_meta(a11y: &mut Md3A11yMeta, state: &Md3TextFieldState, locale: &Locale) {
-    // md-inputs WP-1/T01: assistive technology only ever receives the
-    // masked representation of an obscured field, never the raw value.
-    let a11y_value = super::editing_value::masked_if_obscured(
-        &state.value,
-        state.obscure_text,
-        state.obscuring_character,
-    );
-    sync_a11y_value_text(a11y, &a11y_value);
-    // WP-9/T28: per-grapheme lengths + selection over the published
-    // (masked) display text — the same units the AT text-action
-    // handler sets, so `SetTextSelection` positions round-trip.
-    let (anchor, focus) = state.a11y_text_selection_graphemes();
-    sync_a11y_text_geometry(a11y, &a11y_value, anchor, focus, state.read_only);
-    // WP-4/T12: lengths, error hint, counter, label fallback.
-    let current = state.char_count();
-    if a11y.current_length != Some(current) {
-        a11y.current_length = Some(current);
-    }
-    if a11y.max_length != state.max_chars {
-        a11y.max_length = state.max_chars;
-    }
-    // md-inputs WP-5/T32: assistive technology hears Flutter's
-    // localized remaining text, not the painted `count/max`; the
-    // live region announces it only while focused with a limit
-    // (single-node boundary: the flag sits on the field node).
-    // md-inputs WP-28-1/MAT-24: no decoration, no counter semantics.
-    let counter = if state.decoration_enabled {
-        super::decoration::semantic_counter_text(state, locale)
-    } else {
-        None
-    };
-    if a11y.counter_text != counter {
-        a11y.counter_text = counter;
-    }
-    let live = if state.decoration_enabled {
-        super::decoration::counter_live_region(state)
-    } else {
-        None
-    };
-    if a11y.live != live {
-        a11y.live = live;
-    }
-    let hint = (!state.error_text.is_empty() && state.is_error()).then(|| state.error_text.clone());
-    if a11y.error_hint != hint {
-        a11y.error_hint = hint;
-    }
-    let desired_label = if state.label.is_empty() {
-        state.placeholder.as_str()
-    } else {
-        state.label.as_str()
-    };
-    if !desired_label.is_empty() && a11y.label.as_deref() != Some(desired_label) {
-        a11y.label = Some(desired_label.to_owned());
-    }
-    if a11y.placeholder_text.as_deref() != Some(state.placeholder.as_str()) {
-        a11y.placeholder_text = (!state.placeholder.is_empty()).then(|| state.placeholder.clone());
-    }
-}
-
-/// Writes the per-grapheme `character_lengths`, the
-/// `(anchor, focus)` grapheme selection, and the read-only flag for
-/// the *published* text (found-text-input WP-9/T28) onto the meta,
-/// diff-guarded so idle frames stay write-free. Indices clamp to
-/// the published grapheme count, mirroring the foundation form
-/// bridge (`a11y/form_bridge.rs`). Shared by the per-frame syncs
-/// above and the spawn sites (`text_field`, `search_bar`), so the
-/// node geometry is correct from the first frame.
-pub(super) fn sync_a11y_text_geometry(
-    a11y: &mut Md3A11yMeta,
-    published: &str,
-    anchor: usize,
-    focus: usize,
-    read_only: bool,
-) {
-    let lengths = grapheme_byte_lengths(published);
-    let grapheme_len = lengths.len();
-    let selection = (anchor.min(grapheme_len), focus.min(grapheme_len));
-    if a11y.character_lengths != lengths {
-        a11y.character_lengths = lengths;
-    }
-    if a11y.text_selection != Some(selection) {
-        a11y.text_selection = Some(selection);
-    }
-    if a11y.read_only != read_only {
-        a11y.read_only = read_only;
-    }
-}
-
-fn sync_a11y_value_text(a11y: &mut Md3A11yMeta, value: &str) {
-    let desired = (!value.is_empty()).then_some(value);
-    if a11y.value_text.as_deref() != desired {
-        a11y.value_text = desired.map(str::to_owned);
-    }
-}
-
 /// Updates one marked text child without dirtying unchanged components.
 #[allow(
     clippy::too_many_arguments,
     reason = "one text-slot apply over the child entity, its colour binding, the style override, and the state token"
 )]
 fn apply_text_visual(
-    text: &mut Text,
-    text_color: &mut TextColor,
-    theme_color: Option<&mut ThemeTextColor>,
+    text: &mut Mut<'_, Text>,
+    text_color: &mut Mut<'_, TextColor>,
+    theme_color: Option<&mut Mut<'_, ThemeTextColor>>,
     entity: Entity,
     commands: &mut Commands,
-    value: String,
+    value: &str,
     token: SemanticToken,
     scheme: &Md3ColorScheme,
     content_alpha: f32,
@@ -1082,7 +909,7 @@ fn apply_text_visual(
     bind_token: bool,
 ) {
     if text.0 != value {
-        text.0 = value;
+        value.clone_into(&mut text.0);
     }
     apply_token_color(
         text_color,
@@ -1104,8 +931,8 @@ fn apply_text_visual(
     reason = "one text-slot colour apply over the child entity, its colour binding, the style override, and the state token"
 )]
 fn apply_token_color(
-    text_color: &mut TextColor,
-    theme_color: Option<&mut ThemeTextColor>,
+    text_color: &mut Mut<'_, TextColor>,
+    theme_color: Option<&mut Mut<'_, ThemeTextColor>>,
     entity: Entity,
     commands: &mut Commands,
     token: SemanticToken,

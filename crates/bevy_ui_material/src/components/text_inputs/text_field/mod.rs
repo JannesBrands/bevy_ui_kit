@@ -42,7 +42,7 @@ use super::motion::{
     label_visual,
 };
 use super::text_state::{Md3TextFieldState, Md3TextFormatter, native_editable_text};
-use super::visual_sync::sync_a11y_text_geometry;
+use super::visual_sync_a11y::init_a11y_text_geometry;
 
 /// Builder for a Material Design 3 text field.
 ///
@@ -552,7 +552,7 @@ impl Md3TextField {
         );
         // WP-9/T28: spawn-time grapheme geometry (shared helper).
         let (anchor, caret) = self.state.a11y_text_selection_graphemes();
-        sync_a11y_text_geometry(&mut a11y, &a11y_value, anchor, caret, self.state.read_only);
+        init_a11y_text_geometry(&mut a11y, &a11y_value, anchor, caret, self.state.read_only);
         if !a11y_value.is_empty() {
             a11y = a11y.with_value_text(a11y_value);
         }

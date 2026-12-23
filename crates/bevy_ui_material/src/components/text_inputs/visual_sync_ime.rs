@@ -81,10 +81,16 @@ pub(super) fn bridge_ime_state_system(
         if native_owned.contains(&entity) {
             // Discard deliberately (never apply twice): the projection
             // phase owns the preedit/commit for this widget.
-            let _ = std::mem::take(&mut ime.last_commit);
-            if let Some(mut state) = field_state {
+            if !ime.last_commit.is_empty() {
+                ime.last_commit.clear();
+            }
+            if let Some(mut state) = field_state
+                && state.ime_preedit.is_some()
+            {
                 state.clear_ime_preedit();
-            } else if let Some(mut state) = search_state {
+            } else if let Some(mut state) = search_state
+                && state.ime_preedit.is_some()
+            {
                 state.clear_ime_preedit();
             }
             continue;
@@ -99,15 +105,25 @@ pub(super) fn bridge_ime_state_system(
             || field_state.as_ref().is_some_and(|state| state.read_only)
             || search_state.as_ref().is_some_and(|state| state.read_only);
         if read_only {
-            let _ = std::mem::take(&mut ime.last_commit);
-            if let Some(mut state) = field_state {
+            if !ime.last_commit.is_empty() {
+                ime.last_commit.clear();
+            }
+            if let Some(mut state) = field_state
+                && state.ime_preedit.is_some()
+            {
                 state.clear_ime_preedit();
-            } else if let Some(mut state) = search_state {
+            } else if let Some(mut state) = search_state
+                && state.ime_preedit.is_some()
+            {
                 state.clear_ime_preedit();
             }
             continue;
         }
-        let commit = std::mem::take(&mut ime.last_commit);
+        let commit = if ime.last_commit.is_empty() {
+            String::new()
+        } else {
+            std::mem::take(&mut ime.last_commit)
+        };
         let preedit = (!ime.preedit.is_empty()).then(|| ime.preedit.clone());
 
         if let Some(mut state) = field_state {

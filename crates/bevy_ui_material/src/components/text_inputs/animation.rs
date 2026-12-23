@@ -484,7 +484,10 @@ pub(super) fn animate_search_view_system(
             .and_then(|parent| barriers.get(parent).ok().map(|(_, barrier)| barrier.owner))
             .or(panel_parent);
         let closing = motion.is_closing();
-        let finished = motion.advance(delta_secs, duration_secs, snap);
+        // A settled open panel never advances; skipping the call
+        // keeps its motion component change-free on idle frames.
+        let finished =
+            (closing || motion.progress() < 1.0) && motion.advance(delta_secs, duration_secs, snap);
         if closing && finished {
             // Restore the bar icons to full alpha: after the close the
             // anchor bar (with its clear glyph) is what remains visible.
@@ -593,7 +596,9 @@ pub(super) fn animate_search_anchor_system(
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
     let delta_secs = time.as_deref().map_or(0.0, Time::delta_secs);
     for (entity, state, mut motion) in &mut searches {
-        motion.advance(state.expanded, delta_secs, reduced_motion);
+        if !motion.advance_is_noop(state.expanded) {
+            motion.advance(state.expanded, delta_secs, reduced_motion);
+        }
         let opacity = ThemeColorAlpha::new(motion.opacity());
         let Ok(kids) = children.get(entity) else {
             continue;
@@ -699,14 +704,14 @@ pub fn animate_text_field_visuals_system(
         let (Some(state), Some(mut motion)) = (state, motion) else {
             continue;
         };
-        let focus_target = if state.focused && disabled.is_none() {
+        let focus_target: f32 = if state.focused && disabled.is_none() {
             1.0
         } else {
             0.0
         };
-        let float_target = if label_is_floating(state) { 1.0 } else { 0.0 };
+        let float_target: f32 = if label_is_floating(state) { 1.0 } else { 0.0 };
         let hint_target = hint_target(state);
-        let hover_target = if motion.hovered && disabled.is_none() {
+        let hover_target: f32 = if motion.hovered && disabled.is_none() {
             1.0
         } else {
             0.0
@@ -717,16 +722,26 @@ pub fn animate_text_field_visuals_system(
         let previous_hint = motion.hint_progress;
         let previous_hover = motion.hover_progress;
         let previous_shake = motion.shake_progress;
-        motion.advance(
-            focus_target,
-            float_target,
-            hint_target,
-            hover_target,
-            error_text,
-            delta_secs,
-            duration_secs,
-            reduced_motion,
-        );
+        // A settled shell's advance is a pure no-op; skipping the
+        // mutable borrow keeps idle frames change-free.
+        let needs_advance = motion.focus_progress.to_bits() != focus_target.to_bits()
+            || motion.label_float.to_bits() != float_target.to_bits()
+            || motion.hint_progress.to_bits() != hint_target.to_bits()
+            || motion.hover_progress.to_bits() != hover_target.to_bits()
+            || motion.shake_active
+            || error_text != motion.error_snapshot.as_deref();
+        if needs_advance {
+            motion.advance(
+                focus_target,
+                float_target,
+                hint_target,
+                hover_target,
+                error_text,
+                delta_secs,
+                duration_secs,
+                reduced_motion,
+            );
+        }
         let animating = (motion.focus_progress - focus_target).abs() > f32::EPSILON
             || (motion.label_float - float_target).abs() > f32::EPSILON
             || (motion.hint_progress - hint_target).abs() > f32::EPSILON

@@ -111,6 +111,15 @@ impl Md3TextFieldState {
         }
     }
 
+    /// Whether a reveal clock is armed (elapsed budget may already be
+    /// spent; [`Self::advance_obscure_reveal`] is the expiry owner).
+    /// Lets the visual sync check through a shared reference before
+    /// borrowing the state mutably, so idle fields stay change-free.
+    #[must_use]
+    pub(super) const fn obscure_reveal_active(&self) -> bool {
+        self.obscure_reveal_grapheme.is_some()
+    }
+
     /// The grapheme index currently revealed in
     /// [`Self::display_text`], if a reveal is armed and unexpired.
     #[must_use]

@@ -68,7 +68,7 @@
 //! asset server is required (selection edits are only queued while the
 //! native pipeline is installed).
 
-use bevy::ecs::change_detection::{DetectChanges, Mut};
+use bevy::ecs::change_detection::{DetectChanges, DetectChangesMut, Mut};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::text::{ComputedTextBlock, EditableText, TextEdit, TextReadWriteMode};
@@ -165,7 +165,7 @@ fn native_is_composing(editable: &EditableText) -> bool {
 /// Mirrors the native limits of a text field onto its buffer (shared by
 /// the headless bridge and the native push phase).
 fn sync_native_field_flags(
-    editable: &mut EditableText,
+    editable: &mut Mut<'_, EditableText>,
     state: &Md3TextFieldState,
     visual_lines: Option<usize>,
 ) {
@@ -208,8 +208,8 @@ fn sync_native_field_flags(
 /// pull phase's job (`native_projection`).
 fn push_native_field(
     state: Mut<'_, Md3TextFieldState>,
-    native: &mut Md3NativeTextInput,
-    editable: &mut EditableText,
+    native: &mut Mut<'_, Md3NativeTextInput>,
+    editable: &mut Mut<'_, EditableText>,
     visual_lines: Option<usize>,
 ) {
     sync_native_field_flags(editable, &state, visual_lines);
@@ -235,8 +235,8 @@ fn push_native_field(
 /// Native-mode push phase for a search query (see [`push_native_field`]).
 fn push_native_search(
     state: Mut<'_, Md3SearchState>,
-    native: &mut Md3NativeTextInput,
-    editable: &mut EditableText,
+    native: &mut Mut<'_, Md3NativeTextInput>,
+    editable: &mut Mut<'_, EditableText>,
 ) {
     if editable.max_characters != state.max_chars {
         editable.max_characters = state.max_chars;
@@ -283,8 +283,8 @@ fn push_native_search(
 /// caret is recorded in the mirror so later native selection changes can be
 /// told apart from our own pushes.
 pub(super) fn push_state_value(
-    native: &mut Md3NativeTextInput,
-    editable: &mut EditableText,
+    native: &mut Mut<'_, Md3NativeTextInput>,
+    editable: &mut Mut<'_, EditableText>,
     raw_value: &str,
     representation: &str,
     cursor: usize,
@@ -306,7 +306,9 @@ pub(super) fn push_state_value(
         });
         queue_selection_edits(editable, representation, buffer_cursor, buffer_selection);
     }
-    record_synced_value(&mut native.synced_value, representation);
+    if native.synced_value != representation {
+        record_synced_value(&mut native.synced_value, representation);
+    }
     record_synced_selection(native, cursor, selection);
 }
 
@@ -326,7 +328,7 @@ fn byte_in_representation(raw_value: &str, representation: &str, raw_byte: usize
 /// Queues the `TextEdit` moves that rebuild `selection`/`cursor` from a
 /// collapsed caret at the text start.
 fn queue_selection_edits(
-    editable: &mut EditableText,
+    editable: &mut Mut<'_, EditableText>,
     value: &str,
     cursor: usize,
     selection: Option<(usize, usize)>,
@@ -368,14 +370,23 @@ fn queue_selection_edits(
 }
 
 /// Records the agreed caret/selection and marks the baseline established.
-pub(super) const fn record_synced_selection(
-    native: &mut Md3NativeTextInput,
+pub(super) fn record_synced_selection(
+    native: &mut Mut<'_, Md3NativeTextInput>,
     cursor: usize,
     selection: Option<(usize, usize)>,
 ) {
-    native.synced_cursor = cursor;
-    native.synced_selection = selection;
-    native.has_synced_selection = true;
+    native
+        .reborrow()
+        .map_unchanged(|native| &mut native.synced_cursor)
+        .set_if_neq(cursor);
+    native
+        .reborrow()
+        .map_unchanged(|native| &mut native.synced_selection)
+        .set_if_neq(selection);
+    native
+        .reborrow()
+        .map_unchanged(|native| &mut native.has_synced_selection)
+        .set_if_neq(true);
 }
 
 /// Whether the native caret differs from the last mirrored caret.
@@ -422,8 +433,8 @@ fn sync_native_field(
     owner: Entity,
     mut state: Mut<'_, Md3TextFieldState>,
     read_only: bool,
-    native: &mut Md3NativeTextInput,
-    editable: &mut EditableText,
+    native: &mut Mut<'_, Md3NativeTextInput>,
+    editable: &mut Mut<'_, EditableText>,
     queue_edits: bool,
     visual_lines: Option<usize>,
 ) {
@@ -551,8 +562,8 @@ fn sync_native_search(
     owner: Entity,
     mut state: Mut<'_, Md3SearchState>,
     read_only: bool,
-    native: &mut Md3NativeTextInput,
-    editable: &mut EditableText,
+    native: &mut Mut<'_, Md3NativeTextInput>,
+    editable: &mut Mut<'_, EditableText>,
     queue_edits: bool,
 ) {
     if editable.max_characters != state.max_chars {

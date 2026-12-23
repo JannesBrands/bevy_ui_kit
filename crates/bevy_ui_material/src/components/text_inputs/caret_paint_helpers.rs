@@ -6,6 +6,7 @@ use super::super::markers::{MD3_TEXT_SELECTION_POOL_SIZE, Md3TextFieldSelectionB
 use super::CaretSnapshot;
 use super::measure_grapheme_x;
 use crate::usize_to_f32;
+use bevy::ecs::change_detection::Mut;
 use bevy::math::Vec2;
 use bevy::text::TextLayoutInfo;
 use bevy::ui::{FlexDirection, Node, Val};
@@ -163,7 +164,7 @@ pub(super) fn value_scroll_node_matches(
 /// Writes the caret/selection absolute insets: `right` mirroring
 /// under RTL (legacy convention), `left` otherwise; `top` only when
 /// a layout snapshot supplied a line offset.
-pub(super) fn set_insets(node: &mut Node, rtl: bool, x: f32, top: Option<f32>) {
+pub(super) fn set_insets(node: &mut Mut<'_, Node>, rtl: bool, x: f32, top: Option<f32>) {
     if rtl {
         if node.right != Val::Px(x) {
             node.right = Val::Px(x);
