@@ -71,19 +71,25 @@ use super::{
     TEXT_SELECTION_DESKTOP_TOOLBAR_RADIUS_DP, TEXT_SELECTION_DESKTOP_TOOLBAR_SATURATION_BOOST,
     TEXT_SELECTION_DESKTOP_TOOLBAR_SCREEN_PADDING_DP, TEXT_SELECTION_DESKTOP_TOOLBAR_SHADOW_COLOR,
     TEXT_SELECTION_DESKTOP_TOOLBAR_WIDTH_DP, TEXT_SELECTION_TOOLBAR_LETTER_SPACING_DP,
-    TEXT_SELECTION_TOOLBAR_TEXT_COLOR, TextColor, UiOpacity, UiRect, UiTransform, Val,
-    spawn_text_node,
+    TEXT_SELECTION_TOOLBAR_SCREEN_PADDING_DP, TEXT_SELECTION_TOOLBAR_TEXT_COLOR, TextColor,
+    UiOpacity, UiRect, UiTransform, Val, spawn_text_node,
 };
 use crate::components::actions::{
     CupertinoButton, CupertinoButtonAlignment, CupertinoButtonState, button_semantics,
 };
+use bevy::ecs::entity::EntityHashMap;
+use bevy::ecs::system::Local;
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::math::{Rect, Vec2};
 use bevy::picking::events::PointerOver;
-use bevy::ui::{BoxShadow, ComputedNode, Overflow, ShadowStyle, UiGlobalTransform};
+use bevy::ui::{
+    BoxShadow, ComputedNode, GlobalZIndex, Overflow, OverrideClip, ShadowStyle, UiGlobalTransform,
+};
 use bevy::ui_widgets::Button;
 use bevy_ui_foundation::numeric::{finite_or, positive_or};
-use bevy_ui_foundation::{OverlayPortal, TextSelectionPolicy, UiBackdropFilter};
+use bevy_ui_foundation::{
+    OverlayPortal, SELECTION_TOOLBAR_Z_INDEX, TextSelectionPolicy, UiBackdropFilter,
+};
 
 /// Which selection chrome a field (or a spawned toolbar) presents.
 ///
@@ -592,33 +598,61 @@ fn logical_rect(computed: &ComputedNode, transform: &UiGlobalTransform) -> Rect 
     Rect::from_center_size(transform.translation * inverse, computed.size() * inverse)
 }
 
-/// The owner's rect in its parent's coordinates plus the parent's
-/// size (the screen bounds for the builders' clamps). Hosts without a
-/// layout have no rect: callers fall back to a zero anchor until layout
-/// publishes geometry.
-fn owner_anchor(
+/// Where the toolbar of a field goes.
+#[derive(Debug, Clone, Copy, Default)]
+struct ToolbarSpace {
+    /// Rect of the field in the root of its UI tree, zero before the first
+    /// layout.
+    anchor: Rect,
+    /// Size of the root: the screen for the clamps of the builders.
+    bounds: Option<Vec2>,
+    /// Origin of the parent of the field and the toolbar in the root.
+    parent_origin: Vec2,
+}
+
+impl ToolbarSpace {
+    /// Whether the mobile bar is above the field: always, except if there
+    /// is only enough space below it.
+    fn mobile_bar_above(self) -> bool {
+        let Some(bounds) = self.bounds else {
+            return true;
+        };
+        let bar = CupertinoTextSelectionToolbar::new(self.anchor);
+        if bar.anchor_origin().y >= TEXT_SELECTION_TOOLBAR_SCREEN_PADDING_DP {
+            return true;
+        }
+        let height = bar.effective_button_height();
+        let below = bar.prefer_above(false).anchor_origin().y;
+        below + height > bounds.y - TEXT_SELECTION_TOOLBAR_SCREEN_PADDING_DP
+    }
+}
+
+/// Resolves the [`ToolbarSpace`] of `owner`.
+fn toolbar_space(
     owner: Entity,
-    parent: Option<Entity>,
+    parents: &Query<&ChildOf>,
     rects: &Query<(&ComputedNode, &UiGlobalTransform)>,
-) -> (Rect, Option<Vec2>) {
+) -> ToolbarSpace {
     let rect_of = |entity: Entity| {
         let (computed, transform) = rects.get(entity).ok()?;
         Some(logical_rect(computed, transform))
     };
     let Some(owner_rect) = rect_of(owner) else {
-        return (Rect::new(0.0, 0.0, 0.0, 0.0), None);
+        return ToolbarSpace::default();
     };
-    parent
-        .and_then(rect_of)
-        .map_or((owner_rect, None), |parent_rect| {
-            let anchor = Rect::new(
-                owner_rect.min.x - parent_rect.min.x,
-                owner_rect.min.y - parent_rect.min.y,
-                owner_rect.max.x - parent_rect.min.x,
-                owner_rect.max.y - parent_rect.min.y,
-            );
-            (anchor, Some(parent_rect.size()))
-        })
+    let parent = parents.get(owner).ok().map(ChildOf::parent);
+    let Some(parent_rect) = parent.and_then(rect_of) else {
+        return ToolbarSpace {
+            anchor: owner_rect,
+            ..ToolbarSpace::default()
+        };
+    };
+    let root_rect = rect_of(parents.root_ancestor(owner)).unwrap_or(parent_rect);
+    ToolbarSpace {
+        anchor: Rect::from_center_size(owner_rect.center() - root_rect.min, owner_rect.size()),
+        bounds: Some(root_rect.size()),
+        parent_origin: parent_rect.min - root_rect.min,
+    }
 }
 
 /// Per-field snapshot the lifecycle pass works from (collected
@@ -630,41 +664,44 @@ struct FieldSnap {
     desired: bool,
 }
 
-/// Authored origin of an auto toolbar for `form_factor` at
-/// `anchor` within optional screen `bounds` (the builders' own
-/// anchor math, reused for the per-frame follow).
+/// Authored origin of an auto toolbar for `form_factor` in the parent
+/// of its field (the builders' own anchor math, reused for the
+/// per-frame follow).
 fn auto_toolbar_origin(
     form_factor: CupertinoTextSelectionFormFactor,
-    anchor: Rect,
-    bounds: Option<Vec2>,
+    space: ToolbarSpace,
+    above: bool,
 ) -> Vec2 {
-    if form_factor.is_desktop() {
+    let ToolbarSpace { anchor, bounds, .. } = space;
+    let origin = if form_factor.is_desktop() {
         let mut builder = CupertinoDesktopTextSelectionToolbar::new(anchor.min);
         if let Some(bounds) = bounds {
             builder = builder.screen_size(bounds);
         }
         builder.anchor_origin()
     } else {
-        let mut builder = CupertinoTextSelectionToolbar::new(anchor);
+        let mut builder = CupertinoTextSelectionToolbar::new(anchor).prefer_above(above);
         if let Some(bounds) = bounds {
             builder = builder.screen_size(bounds);
         }
         builder.anchor_origin()
-    }
+    };
+    origin - space.parent_origin
 }
 
-/// Spawns the auto toolbar for one field under `parent` (its
-/// authored anchor derived from `anchor`/`bounds`) and marks it
-/// lifecycle-owned with an Escape-dismissable portal.
+/// Spawns the auto toolbar for one field under `parent` and marks it
+/// lifecycle-owned with an Escape-dismissable portal. It is painted over
+/// everything else and not clipped, like in Flutter's overlay.
 fn spawn_auto_toolbar(
     commands: &mut Commands,
     parent: Entity,
     owner: Entity,
     theme: &CupertinoThemeData,
     state: &CupertinoTextFieldState,
-    anchor: Rect,
-    bounds: Option<Vec2>,
+    space: ToolbarSpace,
 ) -> Entity {
+    let ToolbarSpace { anchor, bounds, .. } = space;
+    let above = space.mobile_bar_above();
     let policy = state.selection_policy();
     let form_factor = state.selection_form_factor;
     let toolbar = if form_factor.is_desktop() {
@@ -676,7 +713,9 @@ fn spawn_auto_toolbar(
         builder.spawn(commands, parent, theme)
     } else {
         // Mobile (and any future variant) takes the mobile bar.
-        let mut builder = CupertinoTextSelectionToolbar::new(anchor).retaining_allowed_with(policy);
+        let mut builder = CupertinoTextSelectionToolbar::new(anchor)
+            .prefer_above(above)
+            .retaining_allowed_with(policy);
         if let Some(bounds) = bounds {
             builder = builder.screen_size(bounds);
         }
@@ -684,6 +723,8 @@ fn spawn_auto_toolbar(
     };
     commands.entity(toolbar).insert((
         CupertinoTextSelectionToolbarAuto { owner, form_factor },
+        GlobalZIndex(SELECTION_TOOLBAR_Z_INDEX),
+        OverrideClip,
         OverlayPortal {
             anchor: Some(owner),
             // Authored builder geometry owns placement (the mobile
@@ -696,6 +737,16 @@ fn spawn_auto_toolbar(
             maintain_state: true,
         },
     ));
+    // The builder placed the toolbar in the root, but it is a child of the
+    // parent of the field.
+    let origin = auto_toolbar_origin(form_factor, space, above);
+    commands
+        .entity(toolbar)
+        .entry::<Node>()
+        .and_modify(move |mut node| {
+            node.left = Val::Px(origin.x);
+            node.top = Val::Px(origin.y);
+        });
     toolbar
 }
 
@@ -723,6 +774,9 @@ pub fn sync_text_selection_toolbar_lifecycle_system(
         Option<&OverlayPortal>,
     )>,
     rects: Query<(&ComputedNode, &UiGlobalTransform)>,
+    // Whether each auto toolbar was spawned above its field. The arrow of
+    // the mobile bar depends on it, so a change respawns the bar.
+    mut sides: Local<EntityHashMap<bool>>,
 ) {
     let field_snaps: Vec<FieldSnap> = fields
         .iter()
@@ -737,7 +791,7 @@ pub fn sync_text_selection_toolbar_lifecycle_system(
         .iter()
         .map(|(entity, marker)| (entity, marker.range))
         .collect();
-    let parent_of = |owner: Entity| parents.get(owner).ok().map(ChildOf::parent);
+    sides.retain(|toolbar, _| autos.contains(*toolbar));
 
     let mut surviving: Vec<Entity> = Vec::new();
     // Owners dismissed in this very pass: their latch insertion
@@ -765,12 +819,17 @@ pub fn sync_text_selection_toolbar_lifecycle_system(
             }
             continue;
         }
-        surviving.push(auto.owner);
         // Follow the field: re-derive the authored origin from
         // the owner's current rect (no-op pre-layout).
-        let (anchor, bounds) = owner_anchor(auto.owner, parent_of(auto.owner), &rects);
-        if anchor != Rect::new(0.0, 0.0, 0.0, 0.0) || bounds.is_some() {
-            let origin = auto_toolbar_origin(auto.form_factor, anchor, bounds);
+        let space = toolbar_space(auto.owner, &parents, &rects);
+        let above = space.mobile_bar_above();
+        if auto.form_factor.is_mobile() && *sides.entry(entity).or_insert(above) != above {
+            commands.entity(entity).despawn();
+            continue;
+        }
+        surviving.push(auto.owner);
+        if space.anchor != Rect::default() || space.bounds.is_some() {
+            let origin = auto_toolbar_origin(auto.form_factor, space, above);
             let left = Val::Px(origin.x);
             let top = Val::Px(origin.y);
             if node.left != left {
@@ -815,17 +874,12 @@ pub fn sync_text_selection_toolbar_lifecycle_system(
         let Some((_, state)) = fields.get(field.owner).ok() else {
             continue;
         };
-        let parent = parent_of(field.owner).unwrap_or(field.owner);
-        let (anchor, bounds) = owner_anchor(field.owner, parent_of(field.owner), &rects);
-        spawn_auto_toolbar(
-            &mut commands,
-            parent,
-            field.owner,
-            &theme,
-            state,
-            anchor,
-            bounds,
-        );
+        let parent = parents
+            .get(field.owner)
+            .map_or(field.owner, ChildOf::parent);
+        let space = toolbar_space(field.owner, &parents, &rects);
+        let toolbar = spawn_auto_toolbar(&mut commands, parent, field.owner, &theme, state, space);
+        sides.insert(toolbar, space.mobile_bar_above());
     }
 }
 
@@ -1226,13 +1280,12 @@ mod tests {
         let portal = app.world().get::<OverlayPortal>(autos[0]).unwrap();
         assert!(portal.open && portal.dismiss_on_escape);
         assert_eq!(portal.anchor, Some(root));
-        // Anchored above the field rect in parent coords
-        // (55,10)-(255,50): centre x 155, top 10 - 54 - 8 = -52
-        // clamped into the 300-tall parent's 8 dp padding (y >= 8
-        // after the screen-size clamp of the mobile builder).
+        // The field rect is (55,10)-(255,50): centre x 155. There is no
+        // space above it (10 - 54 - 8 = -52), so the bar is below:
+        // 50 + 8 = 58.
         let node = app.world().get::<Node>(autos[0]).unwrap().clone();
         assert_eq!(node.left, Val::Px(155.0));
-        assert_eq!(node.top, Val::Px(8.0));
+        assert_eq!(node.top, Val::Px(58.0));
 
         // Collapse the selection: the toolbar retires.
         app.world_mut()

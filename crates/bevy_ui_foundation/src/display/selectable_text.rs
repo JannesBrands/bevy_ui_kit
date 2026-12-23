@@ -56,7 +56,10 @@ use super::text_layout_metrics::TextLayoutMetrics;
 use super::text_limits::{UiTextLimits, UiTextTruncationState};
 use super::text_scaler_sync::UiTextBaseFontSize;
 use crate::core::{IntoUiElement, Styled, UiStyle};
-use crate::input::{OverlayAnchorPlacement, OverlayPortal, PointerSpace, TextSelectionPolicy};
+use crate::input::{
+    OverlayAnchorPlacement, OverlayFlipToFit, OverlayPortal, OverlayRootViewport, PointerSpace,
+    TextSelectionPolicy,
+};
 use crate::text::grapheme_count;
 use crate::text_edit_selection::TextAffinity;
 use bevy::clipboard::Clipboard;
@@ -80,8 +83,8 @@ use bevy::text::{
 };
 use bevy::ui::widget::Text;
 use bevy::ui::{
-    AlignItems, BackgroundColor, BorderRadius, ComputedNode, FlexDirection, JustifyContent, Node,
-    PositionType, UiGlobalTransform, UiRect, Val,
+    AlignItems, BackgroundColor, BorderRadius, ComputedNode, FlexDirection, GlobalZIndex,
+    JustifyContent, Node, OverrideClip, PositionType, UiGlobalTransform, UiRect, Val,
 };
 use bevy::ui_widgets::{Activate, Button as UiWidgetButton};
 use std::collections::HashMap;
@@ -89,6 +92,10 @@ use std::collections::HashMap;
 /// Gap in logical pixels between the anchored toolbar and the text
 /// block (the portal's `Above` placement offset).
 pub const SELECTABLE_TEXT_TOOLBAR_GAP_DP: f32 = 8.0;
+
+/// `GlobalZIndex` of selection toolbars. It is above menus and scrims, like
+/// a toolbar in Flutter's overlay.
+pub const SELECTION_TOOLBAR_Z_INDEX: i32 = 4;
 
 /// Default selection highlight painted under the selected span.
 ///
@@ -757,6 +764,10 @@ fn spawn_selectable_toolbar(
             maintain_state: true,
         },
         SelectableTextToolbarPortal { owner },
+        OverlayRootViewport,
+        OverlayFlipToFit::new(SELECTABLE_TEXT_TOOLBAR_GAP_DP),
+        GlobalZIndex(SELECTION_TOOLBAR_Z_INDEX),
+        OverrideClip,
     ));
     if let Some(parent) = parent {
         portal.insert(ChildOf(parent));

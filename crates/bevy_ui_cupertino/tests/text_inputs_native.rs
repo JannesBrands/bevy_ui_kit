@@ -28,6 +28,7 @@ use std::time::Duration;
 
 use bevy::app::{App, PostUpdate};
 use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::observer::On;
 use bevy::ecs::schedule::IntoScheduleConfigs as _;
 use bevy::ecs::system::Commands;
@@ -38,14 +39,17 @@ use bevy::prelude::MinimalPlugins;
 use bevy::text::{EditableText, Font, FontSource, TextFont, TextLayoutInfo, TextReadWriteMode};
 use bevy::time::TimeUpdateStrategy;
 use bevy::ui::widget::{text_system, update_editable_text_layout};
-use bevy::ui::{ComputedNode, Node, UiGlobalTransform, Val};
+use bevy::ui::{
+    AlignItems, ComputedNode, ComputedStackIndex, FlexDirection, Node, UiGlobalTransform, UiRect,
+    Val,
+};
 use bevy::window::Ime;
 use bevy_a11y::AccessibilityNode;
 use bevy_ui_cupertino::CupertinoFoundationsPlugin;
 use bevy_ui_cupertino::components::text_inputs::{
     CupertinoNativeTextEditingEnabled, CupertinoNativeTextInput, CupertinoSearchTextField,
     CupertinoTextAlign, CupertinoTextChanged, CupertinoTextField, CupertinoTextFieldCaret,
-    CupertinoTextFieldState, CupertinoTextInputsPlugin,
+    CupertinoTextFieldState, CupertinoTextInputsPlugin, CupertinoTextSelectionToolbarAuto,
 };
 use bevy_ui_cupertino::foundation::SemanticsProperties;
 use bevy_ui_cupertino::foundations::theme::CupertinoThemeData;
@@ -1089,5 +1093,84 @@ fn the_caret_of_an_empty_field_is_aligned() {
             (caret - start).abs() < 4.0,
             "{align:?}: caret at {caret}, not {start}"
         );
+    }
+}
+
+/// The mobile toolbar does not cover the field, also if the field is at the
+/// top of its parent. It is painted over what comes later.
+#[test]
+fn selection_toolbars_do_not_cover_the_field() {
+    for (space, above) in [(200.0, true), (0.0, false)] {
+        let mut app = native_app();
+        let theme = app.world().resource::<CupertinoThemeData>().clone();
+        let mut commands = app.world_mut().commands();
+        let root = commands
+            .spawn(Node {
+                width: Val::Px(800.0),
+                height: Val::Px(600.0),
+                padding: UiRect::top(Val::Px(space)),
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::FlexStart,
+                ..Node::default()
+            })
+            .id();
+        let mut section = || {
+            commands
+                .spawn((
+                    Node {
+                        width: Val::Px(400.0),
+                        height: Val::Px(150.0),
+                        flex_direction: FlexDirection::Column,
+                        ..Node::default()
+                    },
+                    ChildOf(root),
+                ))
+                .id()
+        };
+        let (card, next) = (section(), section());
+        let owner =
+            CupertinoTextField::new()
+                .value("hello world")
+                .spawn(&mut commands, card, &theme);
+        app.world_mut().flush();
+        settle(&mut app, 2);
+        focus_native(&mut app, owner);
+        app.world_mut()
+            .get_mut::<CupertinoTextFieldState>(owner)
+            .unwrap()
+            .select_all();
+        settle(&mut app, 5);
+        let toolbar = app
+            .world_mut()
+            .query::<(Entity, &CupertinoTextSelectionToolbarAuto)>()
+            .single(app.world())
+            .unwrap()
+            .0;
+        let vertical = |entity: Entity| {
+            let node = app.world().get::<ComputedNode>(entity).unwrap();
+            let transform = app.world().get::<UiGlobalTransform>(entity).unwrap();
+            let half = node.size().y * 0.5;
+            (
+                transform.translation.y - half,
+                transform.translation.y + half,
+            )
+        };
+        let (field, bar) = (vertical(owner), vertical(toolbar));
+        assert!(bar.1 - bar.0 > 30.0, "the toolbar has a size");
+        let gap = if above {
+            field.0 - bar.1
+        } else {
+            bar.0 - field.1
+        };
+        assert!(
+            (gap - 8.0).abs() < 1.5,
+            "space {space}: toolbar {bar:?} next to the field {field:?}"
+        );
+        let stack = |entity: Entity| {
+            app.world()
+                .get::<ComputedStackIndex>(entity)
+                .map(|index| index.0)
+        };
+        assert!(stack(toolbar) > stack(next), "space {space}: paint order");
     }
 }

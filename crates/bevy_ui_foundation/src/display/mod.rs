@@ -76,10 +76,10 @@ pub use opacity::{
 };
 pub use selectable_text::{
     DEFAULT_SELECTABLE_SELECTION_COLOR, SELECTABLE_TEXT_TOOLBAR_GAP_DP,
-    SELECTABLE_TEXT_TOOLBAR_SURFACE_COLOR, SelectableTextCopyRequested, SelectableTextState,
-    SelectableTextToolbarAction, SelectableTextToolbarButton, SelectableTextToolbarPortal,
-    UiSelectableText, copy_selectable_selection, sync_selectable_text_paint_system,
-    sync_selectable_text_position_system,
+    SELECTABLE_TEXT_TOOLBAR_SURFACE_COLOR, SELECTION_TOOLBAR_Z_INDEX, SelectableTextCopyRequested,
+    SelectableTextState, SelectableTextToolbarAction, SelectableTextToolbarButton,
+    SelectableTextToolbarPortal, UiSelectableText, copy_selectable_selection,
+    sync_selectable_text_paint_system, sync_selectable_text_position_system,
 };
 pub use selection_handles::{
     SELECTION_HANDLE_DEFAULT_COLOR, SELECTION_HANDLE_SIZE_DP, SelectionHandle,
