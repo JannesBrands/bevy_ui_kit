@@ -7,7 +7,7 @@ use bevy::color::Alpha;
 use bevy::ecs::entity::Entity;
 use std::time::Duration;
 
-use bevy::prelude::{Node, Text, Val};
+use bevy::prelude::{Children, Node, Text, Val, With};
 
 use bevy::text::{FontVariationTag, FontVariations, TextColor, TextFont};
 use bevy::ui::{BackgroundColor, UiRect};
@@ -17,6 +17,8 @@ use bevy_ui_material::components::actions::{
     Md3SegmentItem, Md3SegmentedButton, Md3SegmentedButtonState, SegmentedButton,
 };
 
+use bevy_ui_foundation::display::BaseBackgroundColor;
+use bevy_ui_material::components::communication::{Md3TooltipState, Md3TooltipSurface};
 use bevy_ui_material::core::assets::Md3IconId;
 
 use bevy_ui_material::effects::{ACTION_PALETTE_TRANSITION_SECS, Md3ActionPaletteTransition};
@@ -746,4 +748,33 @@ fn icon_button_meta_has_no_toggled_and_tooltip_labels() {
     assert!(meta.selected);
     assert!(meta.toggled.is_none(), "icon toggles never expose checked");
     assert_eq!(meta.label.as_deref(), Some("Favourite"));
+}
+
+/// The tooltip bubble has one owner for its colour: the tooltip sync, which
+/// paints the same colour as `Md3Tooltip` (issue #140).
+#[test]
+fn tooltip_bubble_keeps_the_plain_tooltip_colour() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    {
+        let mut commands = app.world_mut().commands();
+        let _ = Md3IconButton::new(Md3IconId::Settings)
+            .tooltip("Settings")
+            .spawn(&mut commands, parent, &theme);
+    }
+    let expected = Md3TooltipState::plain_background_color(&theme.color_scheme());
+    for frame in 0..4 {
+        app.update();
+        let world = app.world_mut();
+        let bubble = world
+            .query_filtered::<&Children, With<Md3TooltipSurface>>()
+            .single(world)
+            .expect("one tooltip")[0];
+        assert_eq!(
+            world.get::<BaseBackgroundColor>(bubble).map(|base| base.0),
+            Some(expected),
+            "frame {frame}"
+        );
+    }
 }

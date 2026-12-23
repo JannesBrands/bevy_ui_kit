@@ -5,6 +5,7 @@ use super::roles::{ContrastLevel, SemanticToken};
 use super::tone_plan::{AccentTones, FixedTones, TonePlan};
 use crate::foundations::hct::{HctColor, TonalPalette};
 use bevy::color::Color;
+use std::cell::RefCell;
 
 /// The brand seed used by [`Md3ColorScheme::brand_light`] and
 /// [`Md3ColorScheme::brand_dark`].
@@ -31,6 +32,20 @@ pub(super) use crate::foundations::theme::BASELINE_SEED;
 // `ToneDeltaPair`, `highestSurface`, and two-background rules so the
 // resolved tones match Flutter's `ColorScheme.fromSeed` for every
 // appearance and contrast level.
+
+/// Number of schemes remembered per thread: light and dark of the app
+/// theme, and of one theme scope.
+const RECENT_SCHEME_CAPACITY: usize = 4;
+
+/// Arguments of [`Md3ColorScheme::from_seed_with_contrast`].
+type SchemeInputs = (Color, bool, f32, SchemeVariant);
+
+thread_local! {
+    /// The last generated schemes, most recently used first. Generating one
+    /// takes about 0.1 ms, and many systems and builders ask for the same.
+    static RECENT_SCHEMES: RefCell<Vec<(SchemeInputs, Md3ColorScheme)>> =
+        const { RefCell::new(Vec::new()) };
+}
 
 /// A fully resolved Material Design 3 color scheme.
 ///
@@ -216,6 +231,9 @@ impl Md3ColorScheme {
     /// [`ContrastLevel::Low`] — because the curve anchors are exact at
     /// those values and no decreasing-contrast re-solve happens at or
     /// above `0.0`.
+    ///
+    /// The last generated schemes are remembered per thread, so calling
+    /// this again with the same arguments is cheap.
     #[must_use]
     pub fn from_seed_with_contrast(
         seed: Color,
@@ -223,6 +241,22 @@ impl Md3ColorScheme {
         contrast: f32,
         variant: SchemeVariant,
     ) -> Self {
+        let key = (seed, is_dark, contrast, variant);
+        RECENT_SCHEMES.with_borrow_mut(|recent| {
+            if let Some(found) = recent.iter().position(|(cached, _)| *cached == key) {
+                // Most recently used first, so the oldest entry is dropped.
+                recent[..=found].rotate_right(1);
+            } else {
+                let scheme = Self::generate(seed, is_dark, contrast, variant);
+                recent.truncate(RECENT_SCHEME_CAPACITY - 1);
+                recent.insert(0, (key, scheme));
+            }
+            recent[0].1
+        })
+    }
+
+    /// Calculates the scheme for [`Self::from_seed_with_contrast`].
+    fn generate(seed: Color, is_dark: bool, contrast: f32, variant: SchemeVariant) -> Self {
         let seed_hct = HctColor::from_color(seed);
         let palettes = variant.palettes(&seed_hct);
         let error_palette = TonalPalette::new(25.0, 84.0);
@@ -565,4 +599,57 @@ fn fixed_roles(palette: TonalPalette, tones: FixedTones) -> (Color, Color, Color
         role_color(palette, tones.on_fixed),
         role_color(palette, tones.on_fixed_variant),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Md3ColorScheme, RECENT_SCHEME_CAPACITY, RECENT_SCHEMES};
+    use crate::foundations::color::SchemeVariant;
+    use bevy::color::Color;
+
+    fn remembered() -> usize {
+        RECENT_SCHEMES.with_borrow(Vec::len)
+    }
+
+    #[test]
+    fn a_repeated_scheme_is_remembered() {
+        let seed = Color::srgb(0.2, 0.4, 0.6);
+        let variant = SchemeVariant::TonalSpot;
+        let first = Md3ColorScheme::from_seed_with_contrast(seed, false, 0.0, variant);
+        assert_eq!(remembered(), 1);
+        let again = Md3ColorScheme::from_seed_with_contrast(seed, false, 0.0, variant);
+        assert_eq!(remembered(), 1);
+        assert_eq!(first, again);
+        assert_eq!(first, Md3ColorScheme::generate(seed, false, 0.0, variant));
+    }
+
+    #[test]
+    fn every_argument_selects_its_own_scheme() {
+        let seed = Color::srgb(0.2, 0.4, 0.6);
+        let inputs = [
+            (seed, false, 0.0, SchemeVariant::TonalSpot),
+            (
+                Color::srgb(0.6, 0.4, 0.2),
+                false,
+                0.0,
+                SchemeVariant::TonalSpot,
+            ),
+            (seed, true, 0.0, SchemeVariant::TonalSpot),
+            (seed, false, 1.0, SchemeVariant::TonalSpot),
+            (seed, false, 0.0, SchemeVariant::Monochrome),
+        ];
+        assert!(
+            inputs.len() > RECENT_SCHEME_CAPACITY,
+            "covers dropped entries"
+        );
+        for _ in 0..2 {
+            for (seed, is_dark, contrast, variant) in inputs {
+                assert_eq!(
+                    Md3ColorScheme::from_seed_with_contrast(seed, is_dark, contrast, variant),
+                    Md3ColorScheme::generate(seed, is_dark, contrast, variant),
+                );
+                assert!(remembered() <= RECENT_SCHEME_CAPACITY);
+            }
+        }
+    }
 }
