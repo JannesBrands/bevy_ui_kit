@@ -40,6 +40,9 @@
 //! aspect-ratio child stamps, intrinsic probe stamps, fractional inner
 //! pixels, …).
 //!
+//! A copy is reset only when a part of its cell changed (`ProxyShape`).
+//! Otherwise it keeps the layout the passes gave it.
+//!
 //! Documented boundaries: delegate-driven layouts (`Flow`,
 //! `CustomMultiChildLayout`, `LayoutBuilder`/`OrientationBuilder`
 //! rebuilds) and nested tables are not mirrored into proxies; their
@@ -57,7 +60,7 @@
 use super::align::{Alignment, ContainerFill};
 use super::baseline::IgnoreBaselineNode;
 use super::fitted::FittedBoxNode;
-use super::intrinsic::IntrinsicNode;
+use super::intrinsic::{IntrinsicAxis, IntrinsicNode};
 use super::overflow_bar::OverflowBarNode;
 use super::runtime_alignment::CustomAlignmentNode;
 use super::runtime_common::{EXACT_F32_EPSILON, PassThroughNode, RuntimeAxis, logical_size};
@@ -76,6 +79,7 @@ use super::runtime_wrap::WrapNode;
 use super::stack::PositionedNode;
 use crate::display::UiImageFillMarker;
 use bevy::camera::visibility::Visibility;
+use bevy::ecs::change_detection::{DetectChanges, Ref};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
@@ -85,8 +89,8 @@ use bevy::picking::Pickable;
 use bevy::text::{LetterSpacing, LineBreak, LineHeight, TextFont, TextLayout, TextSpan};
 use bevy::ui::widget::{ImageNode, Text};
 use bevy::ui::{
-    AlignItems, ComputedNode, Display, JustifyContent, Node, PositionType, RepeatedGridTrack,
-    UiRect, Val,
+    AlignItems, ComputedNode, ContentSize, Display, JustifyContent, Node, PositionType,
+    RepeatedGridTrack, UiRect, Val,
 };
 use std::collections::HashMap;
 
@@ -121,6 +125,8 @@ pub(super) type ProxyParts<'a> = (
     Option<&'a ImageNode>,
     Option<&'a TextSpan>,
     Has<UiImageFillMarker>,
+    Option<Ref<'a, ContentSize>>,
+    Option<&'a ProxyShape>,
 );
 
 /// Runtime layout markers mirrored into proxy clones (group A): flex,
@@ -171,9 +177,31 @@ pub struct TableProxyHost {
     pub(super) source: Entity,
 }
 
+/// The style and markers a proxy received from its source, before the
+/// `PostLayout` passes priced it.
+///
+/// Comparing the source with this record instead of the priced proxy
+/// tells whether the source changed.
+#[derive(Debug, Clone, PartialEq, Component)]
+pub struct ProxyShape {
+    /// Normalized style of the source.
+    node: Node,
+    /// Markers of the source without runtime-owned records.
+    markers: SourceMarkers,
+}
+
+/// The proxies of one cell, collected by [`sync_proxy_subtree`].
+#[derive(Default)]
+struct ProxySync {
+    /// Every proxy with a `Node` and the shape its source asks for.
+    shapes: Vec<(Entity, ProxyShape)>,
+    /// Whether any part of the source changed since the last sync.
+    changed: bool,
+}
+
 /// Owned snapshot of one source entity's runtime markers (queried
 /// immutably so node normalization and marker insertion share one read).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 struct SourceMarkers {
     flex_container: Option<FlexContainerNode>,
     flex_child: Option<FlexChildKind>,
@@ -525,158 +553,138 @@ fn insert_marker_if_neq<T>(
     desired: Option<T>,
     current: Option<T>,
 ) where
-    T: Component + Copy + PartialEq,
+    T: Component + PartialEq,
 {
     if let Some(desired) = desired
-        && current != Some(desired)
+        && current.as_ref() != Some(&desired)
     {
         commands.entity(proxy).insert(desired);
     }
 }
 
-/// Copies the source entity's layout markers onto the proxy child with
-/// runtime-owned records reset, so the `PostLayout` passes re-price them
-/// in the proxy's unbounded interval. A marker identical to the one the
-/// clone already carries is not re-inserted (issue #57).
-#[allow(
-    clippy::too_many_lines,
-    reason = "the marker mirror is one flat component-by-component copy table; splitting it would only scatter the reset rules"
-)]
-fn insert_marker_components(
+impl SourceMarkers {
+    /// The markers a proxy starts with: runtime-owned records are reset,
+    /// so the `PostLayout` passes price them in the proxy's unbounded
+    /// interval.
+    fn proxied(mut self) -> Self {
+        if let Some(marker) = &mut self.align {
+            marker.applied_width = None;
+            marker.applied_height = None;
+            marker.custom_position_applied = false;
+            if matches!(marker.alignment, Alignment::Custom { .. }) {
+                // Intrinsics of RenderPositionedBox ignore alignment offsets;
+                // a discrete alignment keeps the proxy child in flex flow.
+                marker.alignment = Alignment::TopLeft;
+            }
+        }
+        if let Some(marker) = &mut self.aspect_ratio {
+            marker.applied_width = None;
+            marker.applied_height = None;
+            // The proxy's incoming interval is intentionally unbounded; take
+            // the render object's native-ratio fallback instead of the
+            // born-unbounded assertion (`runtime_sizing`).
+            marker.has_been_priced = true;
+        }
+        self.wrap = self.wrap.map(|_| WrapNode::default());
+        if let Some(marker) = &mut self.fitted {
+            marker.applied_width = None;
+            marker.applied_height = None;
+        }
+        if let Some(marker) = &mut self.intrinsic {
+            marker.applied_width = None;
+            marker.applied_height = None;
+            marker.applied_inner_width = None;
+            marker.applied_inner_height = None;
+        }
+        self.stack_alignment = self.stack_alignment.map(StackAlignmentNode::proxied);
+        self.custom_alignment = self.custom_alignment.map(CustomAlignmentNode::proxied);
+        if let Some(marker) = &mut self.fractional {
+            marker.applied_outer_max_width = None;
+            marker.applied_outer_max_height = None;
+        }
+        if let Some(marker) = &mut self.overflow_box {
+            marker.applied_width = None;
+            marker.applied_height = None;
+        }
+        if let Some(marker) = &mut self.sized_overflow {
+            marker.applied_width = None;
+            marker.applied_height = None;
+        }
+        if let Some(marker) = &mut self.unconstrained {
+            marker.applied_width = None;
+            marker.applied_height = None;
+        }
+        if let Some(marker) = &mut self.transformed {
+            marker.applied_width = None;
+            marker.applied_height = None;
+        }
+        if let Some(marker) = &mut self.overflow_bar {
+            marker.horizontal = true;
+            marker.width_is_runtime_fill = false;
+        }
+        // The fill records only describe the source.
+        self.flex_fill = None;
+        self.stack_fill = None;
+        self.container_fill = None;
+        self
+    }
+}
+
+/// Inserts the markers that differ from the ones `proxy` already carries.
+fn insert_markers(
     commands: &mut Commands,
     proxy: Entity,
-    markers: &SourceMarkers,
-    current: &SourceMarkers,
+    markers: SourceMarkers,
+    current: SourceMarkers,
 ) {
-    insert_marker_if_neq(
-        commands,
-        proxy,
-        markers.flex_container,
-        current.flex_container,
-    );
-    insert_marker_if_neq(commands, proxy, markers.flex_child, current.flex_child);
-    insert_marker_if_neq(commands, proxy, markers.pass_through, current.pass_through);
-    insert_marker_if_neq(commands, proxy, markers.stack, current.stack);
-    insert_marker_if_neq(commands, proxy, markers.stack_child, current.stack_child);
-    insert_marker_if_neq(commands, proxy, markers.positioned, current.positioned);
-    let align = markers.align.map(|marker| {
-        let mut cloned = marker;
-        cloned.applied_width = None;
-        cloned.applied_height = None;
-        cloned.custom_position_applied = false;
-        if matches!(cloned.alignment, Alignment::Custom { .. }) {
-            // Intrinsics of RenderPositionedBox ignore alignment offsets;
-            // a discrete alignment keeps the proxy child in flex flow.
-            cloned.alignment = Alignment::TopLeft;
-        }
-        cloned
-    });
-    insert_marker_if_neq(commands, proxy, align, current.align);
-    let aspect_ratio = markers.aspect_ratio.map(|marker| {
-        let mut cloned = marker;
-        cloned.applied_width = None;
-        cloned.applied_height = None;
-        // The proxy's incoming interval is intentionally unbounded; take
-        // the render object's native-ratio fallback instead of the
-        // born-unbounded assertion (`runtime_sizing`).
-        cloned.has_been_priced = true;
-        cloned
-    });
-    insert_marker_if_neq(commands, proxy, aspect_ratio, current.aspect_ratio);
-    insert_marker_if_neq(
-        commands,
-        proxy,
-        markers.wrap.map(|_| WrapNode::default()),
-        current.wrap,
-    );
-    let fitted = markers.fitted.map(|marker| {
-        let mut cloned = marker;
-        cloned.applied_width = None;
-        cloned.applied_height = None;
-        cloned
-    });
-    insert_marker_if_neq(commands, proxy, fitted, current.fitted);
-    let intrinsic = markers.intrinsic.map(|marker| {
-        let mut cloned = marker;
-        cloned.applied_width = None;
-        cloned.applied_height = None;
-        cloned.applied_inner_width = None;
-        cloned.applied_inner_height = None;
-        cloned
-    });
-    insert_marker_if_neq(commands, proxy, intrinsic, current.intrinsic);
-    insert_marker_if_neq(commands, proxy, markers.grid, current.grid);
-    insert_marker_if_neq(
-        commands,
-        proxy,
-        markers.stack_alignment.map(StackAlignmentNode::proxied),
-        current.stack_alignment,
-    );
-    insert_marker_if_neq(
-        commands,
-        proxy,
-        markers.custom_alignment.map(CustomAlignmentNode::proxied),
-        current.custom_alignment,
-    );
-    insert_marker_if_neq(commands, proxy, markers.sized_box, current.sized_box);
-    insert_marker_if_neq(commands, proxy, markers.limited, current.limited);
-    insert_marker_if_neq(commands, proxy, markers.constrained, current.constrained);
-    let fractional = markers.fractional.map(|marker| {
-        let mut cloned = marker;
-        cloned.applied_outer_max_width = None;
-        cloned.applied_outer_max_height = None;
-        cloned
-    });
-    insert_marker_if_neq(commands, proxy, fractional, current.fractional);
-    let overflow_box = markers.overflow_box.map(|marker| {
-        let mut cloned = marker;
-        cloned.applied_width = None;
-        cloned.applied_height = None;
-        cloned
-    });
-    insert_marker_if_neq(commands, proxy, overflow_box, current.overflow_box);
-    let sized_overflow = markers.sized_overflow.map(|marker| {
-        let mut cloned = marker;
-        cloned.applied_width = None;
-        cloned.applied_height = None;
-        cloned
-    });
-    insert_marker_if_neq(commands, proxy, sized_overflow, current.sized_overflow);
-    let unconstrained = markers.unconstrained.map(|marker| {
-        let mut cloned = marker;
-        cloned.applied_width = None;
-        cloned.applied_height = None;
-        cloned
-    });
-    insert_marker_if_neq(commands, proxy, unconstrained, current.unconstrained);
-    if let Some(marker) = &markers.transformed {
-        let mut cloned = marker.clone();
-        cloned.applied_width = None;
-        cloned.applied_height = None;
-        // The transform closure cannot compare by value; identity is
-        // the allocation, which a source-side replacement refreshes.
-        let unchanged = current.transformed.as_ref().is_some_and(|existing| {
-            existing.applied_width == cloned.applied_width
-                && existing.applied_height == cloned.applied_height
-                && std::sync::Arc::ptr_eq(&existing.transform, &cloned.transform)
-        });
-        if !unchanged {
-            commands.entity(proxy).insert(cloned);
-        }
+    macro_rules! insert {
+        ($($field:ident),+ $(,)?) => {
+            $(insert_marker_if_neq(commands, proxy, markers.$field, current.$field);)+
+        };
     }
-    let overflow_bar = markers.overflow_bar.map(|marker| {
-        let mut cloned = marker;
-        cloned.horizontal = true;
-        cloned.width_is_runtime_fill = false;
-        cloned
-    });
-    insert_marker_if_neq(commands, proxy, overflow_bar, current.overflow_bar);
-    insert_marker_if_neq(
-        commands,
-        proxy,
-        markers.ignore_baseline,
-        current.ignore_baseline,
+    insert!(
+        flex_container,
+        flex_child,
+        pass_through,
+        stack,
+        stack_child,
+        positioned,
+        align,
+        aspect_ratio,
+        wrap,
+        fitted,
+        intrinsic,
+        grid,
+        stack_alignment,
+        custom_alignment,
+        sized_box,
+        limited,
+        constrained,
+        fractional,
+        overflow_box,
+        sized_overflow,
+        unconstrained,
+        transformed,
+        overflow_bar,
+        ignore_baseline,
     );
+}
+
+/// Gives `proxy` the unpriced style and markers of its source again.
+fn reset_proxy(
+    commands: &mut Commands,
+    proxy: Entity,
+    shape: ProxyShape,
+    nodes: &Query<&mut Node>,
+    markers_a: &Query<ProxyMarkersA<'_>>,
+    markers_b: &Query<ProxyMarkersB<'_>>,
+) {
+    if !nodes.get(proxy).is_ok_and(|current| *current == shape.node) {
+        commands.entity(proxy).insert(shape.node.clone());
+    }
+    let current = markers_of(proxy, markers_a, markers_b);
+    insert_markers(commands, proxy, shape.markers.clone(), current);
+    commands.entity(proxy).insert(shape);
 }
 
 /// Spawns one hidden unbounded proxy host for `source` plus the clone
@@ -732,17 +740,21 @@ fn image_matches(current: Option<&ImageNode>, desired: &ImageNode) -> bool {
 }
 
 /// Copies the text and image components of `source` that differ on `proxy`.
+/// Returns whether anything differed or the source was measured again.
 fn sync_leaf_parts(
     commands: &mut Commands,
     source: Entity,
     proxy: Entity,
     mode: ProxyMode,
     proxy_parts: &Query<ProxyParts<'_>>,
-) {
-    let Ok((text, font, layout, spacing, line_height, image, span, fill)) = proxy_parts.get(source)
+) -> bool {
+    let Ok((text, font, layout, spacing, line_height, image, span, fill, size, _)) =
+        proxy_parts.get(source)
     else {
-        return;
+        return false;
     };
+    // A loaded font or image changes the size without changing the source.
+    let mut changed = size.is_some_and(|size| size.is_changed());
     let (
         current_text,
         current_font,
@@ -752,49 +764,60 @@ fn sync_leaf_parts(
         current_image,
         current_span,
         current_fill,
+        _,
+        _,
     ) = proxy_parts.get(proxy).unwrap_or_default();
     if let Some(text) = text {
         if current_text != Some(text) {
             commands.entity(proxy).insert(text.clone());
+            changed = true;
         }
         let mut desired_layout = layout.copied().unwrap_or_default();
         desired_layout.linebreak = mode.linebreak();
         if !layout_matches(current_layout, desired_layout) {
             commands.entity(proxy).insert(desired_layout);
+            changed = true;
         }
     }
     if let Some(span) = span
         && current_span.is_none_or(|current| current.0 != span.0)
     {
         commands.entity(proxy).insert(span.clone());
+        changed = true;
     }
     if text.is_some() || span.is_some() {
         if let Some(font) = font
             && current_font != Some(font)
         {
             commands.entity(proxy).insert(font.clone());
+            changed = true;
         }
         if let Some(spacing) = spacing
             && current_spacing != Some(spacing)
         {
             commands.entity(proxy).insert(*spacing);
+            changed = true;
         }
         if let Some(line_height) = line_height
             && current_line_height != Some(line_height)
         {
             commands.entity(proxy).insert(*line_height);
+            changed = true;
         }
     }
     if let Some(image) = image {
         if !image_matches(current_image, image) {
             commands.entity(proxy).insert(image.clone());
+            changed = true;
         }
         // Bevy does not measure images that fill their node, see
         // `sync_fill_image_content_size_system`.
         if fill && !current_fill {
             commands.entity(proxy).insert(UiImageFillMarker::default());
+            changed = true;
         }
     }
+    changed
 }
 
 /// Mirrors the text spans below a text, which have no `Node`.
@@ -805,17 +828,18 @@ fn sync_proxy_spans(
     mode: ProxyMode,
     children: &Query<&Children>,
     proxy_parts: &Query<ProxyParts<'_>>,
-) {
-    sync_leaf_parts(commands, source, proxy, mode, proxy_parts);
+) -> bool {
+    let mut changed = sync_leaf_parts(commands, source, proxy, mode, proxy_parts);
     let source_kids = children.get(source).map_or(&[][..], |kids| &kids[..]);
     let proxy_kids = children.get(proxy).map_or(&[][..], |kids| &kids[..]);
+    changed |= source_kids.len() != proxy_kids.len();
     for (index, source_child) in source_kids.iter().enumerate() {
         let proxy_child = proxy_kids.get(index).copied().unwrap_or_else(|| {
             let child = commands.spawn_empty().id();
             commands.entity(proxy).add_child(child);
             child
         });
-        sync_proxy_spans(
+        changed |= sync_proxy_spans(
             commands,
             *source_child,
             proxy_child,
@@ -827,11 +851,12 @@ fn sync_proxy_spans(
     for stale in proxy_kids.iter().skip(source_kids.len()) {
         commands.entity(*stale).despawn();
     }
+    changed
 }
 
 /// Mirrors the layout-only shape of `source`'s subtree into the proxy
-/// entity `proxy` (module docs): copies and normalizes the `Node` style,
-/// mirrors the runtime layout markers with their stamps reset, and
+/// entity `proxy` (module docs): collects the normalized `Node` style and
+/// the runtime layout markers with their stamps reset in `sync`, and
 /// copies the text/image components of [`ProxyParts`], recursing into
 /// children positionally — extra proxy children are despawned, missing
 /// ones are spawned. The text clone's line-break mode distinguishes the
@@ -847,6 +872,7 @@ fn sync_proxy_spans(
 )]
 fn sync_proxy_subtree(
     commands: &mut Commands,
+    sync: &mut ProxySync,
     source: Entity,
     proxy: Entity,
     is_cell_root: bool,
@@ -861,11 +887,17 @@ fn sync_proxy_subtree(
     markers_b: &Query<ProxyMarkersB<'_>>,
 ) {
     let Some(mut node_clone) = nodes.get(source).ok().cloned() else {
-        sync_proxy_spans(commands, source, proxy, mode, children, proxy_parts);
+        sync.changed |= sync_proxy_spans(commands, source, proxy, mode, children, proxy_parts);
         return;
     };
     let source_markers = markers_of(source, markers_a, markers_b);
-    let proxy_markers = markers_of(proxy, markers_a, markers_b);
+    // The minimum width of an `IntrinsicWidth` is its maximum width
+    // (`RenderIntrinsicWidth.computeMinIntrinsicWidth`), so its text never
+    // wraps.
+    let mode = match &source_markers.intrinsic {
+        Some(marker) if marker.axis == IntrinsicAxis::Width => ProxyMode::MaxContent,
+        _ => mode,
+    };
     normalize_node(
         &mut node_clone,
         &source_markers,
@@ -874,22 +906,22 @@ fn sync_proxy_subtree(
         recorded_max,
         restore,
     );
-    // Insert only on difference (issue #57): an unconditional insert
-    // ticks change detection, so idle tables re-shaped and re-laid
-    // out their measuring copies every frame. Comparisons read through
-    // the immutable deref, which does not tick.
-    let node_unchanged = nodes.get(proxy).is_ok_and(|current| *current == node_clone);
-    if !node_unchanged {
-        commands.entity(proxy).insert(node_clone);
-    }
-    insert_marker_components(commands, proxy, &source_markers, &proxy_markers);
-    sync_leaf_parts(commands, source, proxy, mode, proxy_parts);
+    let shape = ProxyShape {
+        node: node_clone,
+        markers: source_markers.clone().proxied(),
+    };
+    sync.changed |= !proxy_parts
+        .get(proxy)
+        .is_ok_and(|(.., current)| current == Some(&shape));
+    sync.shapes.push((proxy, shape));
+    sync.changed |= sync_leaf_parts(commands, source, proxy, mode, proxy_parts);
     let source_kids: Vec<Entity> = children
         .get(source)
         .map_or_else(|_| Vec::new(), |kids| kids.iter().copied().collect());
     let proxy_kids: Vec<Entity> = children
         .get(proxy)
         .map_or_else(|_| Vec::new(), |kids| kids.iter().copied().collect());
+    sync.changed |= source_kids.len() != proxy_kids.len();
     let aspect_child = source_markers.aspect_ratio.is_some();
     let child_positioning = if source_markers.stack.is_some() {
         ChildPositioning::StackItem
@@ -923,6 +955,7 @@ fn sync_proxy_subtree(
         if let Some(proxy_child) = proxy_kids.get(index).copied() {
             sync_proxy_subtree(
                 commands,
+                sync,
                 *source_child,
                 proxy_child,
                 false,
@@ -941,6 +974,7 @@ fn sync_proxy_subtree(
             commands.entity(proxy).add_child(proxy_child);
             sync_proxy_subtree(
                 commands,
+                sync,
                 *source_child,
                 proxy_child,
                 false,
@@ -1024,8 +1058,10 @@ pub(super) fn sync_cell_proxy(
             })
     });
     if let Some(clone_root) = clone_root {
+        let mut sync = ProxySync::default();
         sync_proxy_subtree(
             commands,
+            &mut sync,
             source,
             clone_root,
             true,
@@ -1039,6 +1075,14 @@ pub(super) fn sync_cell_proxy(
             markers_a,
             markers_b,
         );
+        // The passes price the whole copy again as soon as one part of the
+        // cell changed. Otherwise the copy keeps its priced layout, so an
+        // idle table does not lay it out again every frame.
+        if sync.changed {
+            for (proxy, shape) in sync.shapes {
+                reset_proxy(commands, proxy, shape, nodes, markers_a, markers_b);
+            }
+        }
     }
     host
 }
