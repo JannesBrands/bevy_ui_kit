@@ -2,20 +2,20 @@
 
 use bevy::prelude::*;
 use bevy_ui_cupertino::{
-    CupertinoActivated, CupertinoButton, CupertinoButtonSize, CupertinoColors,
-    CupertinoNavBarLeadingKind, CupertinoNavigationBar, CupertinoNavigator,
-    CupertinoNavigatorMarker, CupertinoNavigatorRoutes, CupertinoNavigatorState,
-    CupertinoPageRoute, CupertinoPageScaffold, CupertinoRoutePopped, CupertinoRoutePushed,
-    CupertinoThemeData, pop_cupertino_route, push_cupertino_page_route, push_named_cupertino_route,
+    CupertinoActivated, CupertinoColors, CupertinoNavBarLeadingKind, CupertinoNavigationBar,
+    CupertinoNavigator, CupertinoNavigatorMarker, CupertinoNavigatorRoutes,
+    CupertinoNavigatorState, CupertinoPageRoute, CupertinoPageScaffold, CupertinoRoutePopped,
+    CupertinoRoutePushed, CupertinoThemeData, pop_cupertino_route, push_cupertino_page_route,
+    push_named_cupertino_route,
 };
 
 use crate::runtime::SampleContext;
 use crate::ui::cupertino_page;
 
 use super::common::{
-    SampleStatus, ensure_icon_font, nearest_navigator, route_kind_label, small_button,
-    spawn_caption, spawn_caption_raw, spawn_card, spawn_row, spawn_scroll_body, spawn_stage,
-    spawn_status_panel, spawn_text, spawn_text_raw, spawn_text_weighted,
+    SampleStatus, ensure_icon_font, nearest_navigator, raw_small_button, route_kind_label,
+    small_button, spawn_caption, spawn_caption_raw, spawn_card, spawn_row, spawn_scroll_body,
+    spawn_stage, spawn_status_panel, spawn_text, spawn_text_raw, spawn_text_weighted,
 };
 
 /// Which kind of page a home-page button should push onto the navigator.
@@ -175,18 +175,6 @@ fn format_headline(color: &SelectedColor, state: Option<&CupertinoNavigatorState
         "Selected color: {} · Stack depth: {} · Current route: {}",
         color.0, depth, current
     )
-}
-
-/// Spawns a small tinted `CupertinoButton` directly under `parent`, bypassing `SampleContext`.
-fn raw_small_button(
-    commands: &mut Commands,
-    parent: Entity,
-    theme: &CupertinoThemeData,
-    label: &str,
-) -> Entity {
-    CupertinoButton::tinted(label)
-        .size(CupertinoButtonSize::Small)
-        .spawn(commands, parent, theme)
 }
 
 /// Spawns a titled page scaffold and returns its scaffold and content entities.

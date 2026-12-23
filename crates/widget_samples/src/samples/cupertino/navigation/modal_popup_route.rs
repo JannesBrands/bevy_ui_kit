@@ -6,17 +6,17 @@ use bevy_ui_cupertino::{
     CupertinoActionSheetDismissed, CupertinoActivated, CupertinoColors,
     CupertinoDialogActionActivated, CupertinoModalPopupRoute, CupertinoNavigationBar,
     CupertinoNavigator, CupertinoNavigatorMarker, CupertinoNavigatorState, CupertinoPageRoute,
-    CupertinoPageScaffold, CupertinoRoutePopped, CupertinoRoutePushed, CupertinoSwitchChanged,
-    CupertinoThemeData, pop_cupertino_route, push_cupertino_modal_popup_route,
+    CupertinoPageScaffold, CupertinoSwitchChanged, CupertinoThemeData, pop_cupertino_route,
+    push_cupertino_modal_popup_route,
 };
 
 use crate::runtime::SampleContext;
 use crate::ui::cupertino_page;
 
 use super::common::{
-    SampleStatus, center_text, ensure_icon_font, nearest_navigator, on_off, route_kind_label,
-    small_button, spawn_caption, spawn_card, spawn_row, spawn_scroll_body, spawn_stage,
-    spawn_status_panel, spawn_text_weighted, spawn_toggle,
+    SampleStatus, center_text, ensure_icon_font, nearest_navigator, on_off, on_route_popped,
+    on_route_pushed, small_button, spawn_caption, spawn_card, spawn_row, spawn_scroll_body,
+    spawn_stage, spawn_status_panel, spawn_text_weighted, spawn_toggle,
 };
 
 /// Holds the barrier and semantics dismissal settings for the popup route.
@@ -270,44 +270,6 @@ fn on_sheet_dismissed(
 ) {
     for (mut status, mut text) in &mut statuses {
         status.record("CupertinoActionSheetDismissed · slide-down settled");
-        text.0 = status.render();
-    }
-}
-
-/// Records a pushed route and the resulting navigator depth in the status.
-fn on_route_pushed(
-    event: On<CupertinoRoutePushed>,
-    states: Query<&CupertinoNavigatorState>,
-    mut statuses: Query<(&mut SampleStatus, &mut Text)>,
-) {
-    let depth = states
-        .get(event.entity)
-        .map_or(0, CupertinoNavigatorState::depth);
-    let name = event.name.as_deref().unwrap_or("(unnamed)");
-    for (mut status, mut text) in &mut statuses {
-        status.record(format!(
-            "Pushed {name} ({}) · depth {depth}",
-            route_kind_label(event.kind)
-        ));
-        text.0 = status.render();
-    }
-}
-
-/// Records a popped route and the resulting navigator depth in the status.
-fn on_route_popped(
-    event: On<CupertinoRoutePopped>,
-    states: Query<&CupertinoNavigatorState>,
-    mut statuses: Query<(&mut SampleStatus, &mut Text)>,
-) {
-    let depth = states
-        .get(event.entity)
-        .map_or(0, CupertinoNavigatorState::depth);
-    let name = event.name.as_deref().unwrap_or("(unnamed)");
-    for (mut status, mut text) in &mut statuses {
-        status.record(format!(
-            "CupertinoRoutePopped · {name} ({}) · depth {depth}",
-            route_kind_label(event.kind)
-        ));
         text.0 = status.render();
     }
 }

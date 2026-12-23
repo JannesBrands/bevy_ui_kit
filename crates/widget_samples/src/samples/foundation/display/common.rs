@@ -2,10 +2,9 @@
 
 use bevy::prelude::*;
 use bevy::text::FontWeight;
-use bevy_ui_foundation::InkWell;
 use bevy_ui_foundation::prelude::*;
 
-pub(super) use super::super::shared::{MUTED, PANEL, PANEL_LIGHT, TEXT, caption, wrap_row};
+pub(super) use super::super::shared::{MUTED, PANEL, PANEL_LIGHT, TEXT, button, caption, wrap_row};
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
@@ -39,22 +38,6 @@ pub(super) fn heading(
         .size(14.0)
         .color(TEXT)
         .weight(FontWeight::SEMIBOLD)
-        .spawn_into(cx.commands, Some(parent))
-}
-
-/// Spawns a compact foundation InkWell button. Attach a
-/// `On<GestureActivated>` observer to it to make it interactive.
-pub(super) fn button(
-    cx: &mut SampleContext<'_, '_, '_>,
-    parent: Entity,
-    text: impl Into<String>,
-) -> Entity {
-    InkWell::new()
-        .shrink_wrap()
-        .padding_xy(12.0, 7.0)
-        .rounded(8.0)
-        .bg(Color::srgb(0.22, 0.29, 0.45))
-        .child(UiText::new(text).size(12.0).color(Color::WHITE))
         .spawn_into(cx.commands, Some(parent))
 }
 
