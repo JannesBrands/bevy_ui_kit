@@ -37,7 +37,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
 use bevy::ecs::query::{Has, With, Without};
-use bevy::ecs::system::{Commands, Local, Query, Res, SystemParam};
+use bevy::ecs::system::{Commands, Query, Res, SystemParam};
 use bevy::picking::Pickable;
 use bevy::prelude::{Text, TextColor};
 use bevy::text::{FontSize, TextFont, TextLayout};
@@ -1224,15 +1224,11 @@ pub(crate) fn sync_switch_state_system(
     )>,
     mut syncs: Query<&mut ControlledSync<bool>>,
     theme: Option<Res<Md3Theme>>,
-    mut theme_tracker: Local<Option<Md3Theme>>,
     mut commands: Commands,
 ) {
     // See `sync_checkbox_state_system`: disabled switches write fixed
     // colours, so a theme change must repaint them too (issue #29).
-    let theme_dirty = crate::foundations::theme_scope::track_global_theme_change(
-        theme.as_deref(),
-        &mut theme_tracker,
-    );
+    let theme_dirty = theme.as_ref().is_some_and(DetectChanges::is_changed);
     let scheme = theme.as_deref().map(Md3Theme::color_scheme);
     let pending: Vec<(Entity, bool, bool, bool, bool, Vec<Entity>)> = changed
         .iter()

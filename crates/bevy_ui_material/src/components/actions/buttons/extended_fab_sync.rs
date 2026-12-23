@@ -16,7 +16,7 @@ use bevy::ecs::change_detection::{DetectChanges, Ref};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::query::Changed;
-use bevy::ecs::system::{Commands, Local, Query, Res};
+use bevy::ecs::system::{Commands, Query, Res};
 use bevy::prelude::{Color, Node, UiRect, Val};
 use bevy::text::{FontSize, LetterSpacing};
 
@@ -42,8 +42,8 @@ use super::palette::{
 };
 use super::surface::{ActionColors, spawn_action_icon};
 use super::systems::{
-    action_children, ancestor_scope_changed, global_theme_dirty, icon_child_of,
-    refresh_existing_glyph, sync_action_tooltip_text, sync_feedback_gate, transitional_dirty,
+    action_children, ancestor_scope_changed, icon_child_of, refresh_existing_glyph,
+    sync_action_tooltip_text, sync_feedback_gate, transitional_dirty,
 };
 use super::types::Md3HoverElevation;
 
@@ -278,12 +278,11 @@ pub(crate) fn sync_extended_fab_system(
     texts: Query<&Md3ActionTooltipText>,
     mut tooltip_states: Query<&mut Md3TooltipState>,
     mut typography_sync: TypographySyncContext<'_, '_>,
-    mut theme_tracker: Local<Option<Md3Theme>>,
     theme: Option<Res<Md3Theme>>,
     mut commands: Commands,
 ) {
     let trans_dirty = transitional_dirty(&scoped_theme);
-    let theme_dirty = global_theme_dirty(theme.as_ref(), &mut theme_tracker);
+    let theme_dirty = theme.as_ref().is_some_and(DetectChanges::is_changed);
     for (entity, spec, mut interaction, previous_binding) in &mut fabs {
         if !spec.is_changed()
             && !trans_dirty

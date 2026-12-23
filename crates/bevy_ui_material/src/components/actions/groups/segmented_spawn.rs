@@ -12,7 +12,7 @@ use bevy::ecs::change_detection::{DetectChanges, Ref};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
-use bevy::ecs::system::{Commands, Local, Query, Res, SystemParam};
+use bevy::ecs::system::{Commands, Query, Res, SystemParam};
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
@@ -1097,15 +1097,11 @@ pub(crate) fn sync_segmented_button_system(
         Option<&Children>,
     )>,
     scoped_theme: ScopedThemeQueries<'_, '_>,
-    mut theme_tracker: Local<Option<Md3Theme>>,
     theme: Option<Res<Md3Theme>>,
     mut commands: Commands,
 ) {
     let mut pending: Vec<SegmentedSyncPending> = Vec::new();
-    let theme_changed = crate::foundations::theme_scope::track_global_theme_change(
-        theme.as_deref(),
-        &mut theme_tracker,
-    );
+    let theme_changed = theme.as_ref().is_some_and(DetectChanges::is_changed);
     for (root_entity, spec, mut snapshot, children) in &mut roots {
         let Some(effective) = scoped_theme.effective_cow(root_entity, theme.as_deref()) else {
             continue;
