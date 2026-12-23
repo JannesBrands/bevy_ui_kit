@@ -140,6 +140,8 @@ mod circular_progress;
 mod linear_progress;
 #[path = "runtime_communication/loading_indicators.rs"]
 mod loading_indicators;
+#[path = "runtime_communication/refresh_idle.rs"]
+mod refresh_idle;
 #[path = "runtime_communication/refresh_indicator.rs"]
 mod refresh_indicator;
 #[path = "runtime_communication/snackbar_content.rs"]

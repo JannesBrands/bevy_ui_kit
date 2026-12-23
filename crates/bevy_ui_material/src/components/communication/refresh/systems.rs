@@ -1,5 +1,6 @@
 //! Refresh indicator frame systems: advance, emit requests, sync nodes.
 
+use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::query::{With, Without};
@@ -28,7 +29,14 @@ pub fn advance_refresh_indicators_system(
     let delta_secs = time.as_ref().map_or(0.0, |time| time.delta_secs());
     let reduced_motion = theme.as_ref().is_some_and(|theme| theme.reduced_motion);
     for mut indicator in &mut indicators {
-        indicator.advance(delta_secs, reduced_motion);
+        // Advance on a plain copy: calling `advance` through `&mut`
+        // marks the component even for an idle phase that rewrites
+        // the same fields (or none), so a resting indicator stayed
+        // changed on every frame.
+        let current: &Md3RefreshIndicatorState = &indicator;
+        let mut next = current.clone();
+        next.advance(delta_secs, reduced_motion);
+        indicator.set_if_neq(next);
     }
 }
 
