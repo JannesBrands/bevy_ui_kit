@@ -1068,6 +1068,18 @@ impl Md3TextField {
                                 } else {
                                     None
                                 };
+                                // WP-5/T7 + found-text WP-7/T15: selection
+                                // highlight pool (positioned by the caret system
+                                // over the selected span, one block per line).
+                                // Spawned before the value, so it is painted behind the text.
+                                super::markers::spawn_selection_pool(
+                                    content,
+                                    owner,
+                                    font_size,
+                                    // WP-26-11/MAT-01: themed selection colour wins.
+                                    theme.text_selection_theme.and_then(|t| t.selection_color),
+                                    &scheme,
+                                );
                                 let scroll_view = {
                                     let mut commands = content.commands();
                                     super::markers::spawn_value_scroll_view(
@@ -1140,21 +1152,6 @@ impl Md3TextField {
                                         rtl,
                                     );
                                 }
-                                // WP-5/T7 + found-text WP-7/T15: selection
-                                // highlight pool (positioned by the caret system
-                                // over the selected span, one block per line).
-                                super::markers::spawn_selection_pool(
-                                    content,
-                                    owner,
-                                    font_size,
-                                    // WP-26-11/MAT-01: themed selection colour wins.
-                                    theme
-                                        .text_selection_theme
-                                        .and_then(|t| t.selection_color)
-                                        .unwrap_or_else(|| {
-                                            scheme.color(SemanticToken::Primary).with_alpha(0.4)
-                                        }),
-                                );
                                 // WP-11/M02: opt-in foundation selection
                                 // handles, positioned by the caret paint pass
                                 // beside the selection pool.

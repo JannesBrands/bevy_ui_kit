@@ -11,10 +11,8 @@ use bevy::ecs::system::{Commands, Query};
 use bevy::ecs::world::{DeferredWorld, World};
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::input_focus::{FocusCause, InputFocus};
-use bevy::picking::Pickable;
 use bevy::picking::events::PointerClick;
 use bevy::picking::hover::PickingInteraction;
-use bevy::prelude::Visibility;
 use bevy::text::{FontSize, LineBreak, TextColor, TextFont, TextLayout, TextReadWriteMode};
 use bevy::ui::widget::Text;
 use bevy::ui::{
@@ -49,8 +47,7 @@ use super::labels::{Md3BuiltInLabel, md3_builtin_label};
 use super::markers::{
     Md3NativeTextInput, Md3SearchBarContainer, Md3SearchBarOverlayColor, Md3SearchClearButton,
     Md3SearchPlaceholderText, Md3SearchQueryText, Md3SearchSuggestionButton, Md3SearchViewHeading,
-    Md3SearchViewIcon, Md3TextClickLatch, Md3TextFieldCaret, caret_node, clear_button_node,
-    clear_button_visibility,
+    Md3SearchViewIcon, Md3TextClickLatch, clear_button_node, clear_button_visibility,
 };
 use super::motion::{Md3SearchAnchorMotion, Md3SearchViewMotion};
 // The panel spawn lives in `search_panel` (line-limit split); the
@@ -613,6 +610,14 @@ impl Md3Search {
                 if let Some(leading) = self.leading {
                     bar_child.commands().entity(leading).insert(ChildOf(bar_id));
                 }
+                // Spawned before the query, so it is painted behind the text.
+                super::markers::spawn_selection_pool(
+                    bar_child,
+                    owner,
+                    font_size,
+                    theme.text_selection_theme.and_then(|t| t.selection_color),
+                    &scheme,
+                );
                 // WP-28-1/TXT-04 rest: the search query lives in the
                 // same internal single-line scroll viewport as text
                 // fields (`NoWrap` + horizontal scroll), so macOS
@@ -682,20 +687,15 @@ impl Md3Search {
                 if !disabled {
                     placeholder_entity.insert(ThemeTextColor::new(SemanticToken::OnSurfaceVariant));
                 }
-                bar_child.spawn((
-                    Md3TextFieldCaret {
-                        owner,
-                        blink_elapsed_secs: 0.0,
-                        was_focused: false,
-                        blink_signature: 0,
-                        blink_signature_seen: false,
-                    },
-                    caret_node(20.0, 2.0, font_size, 1.0),
-                    BackgroundColor(scheme.color(SemanticToken::Primary)),
-                    ThemeBackgroundColor::new(SemanticToken::Primary),
-                    Visibility::Hidden,
-                    Pickable::IGNORE,
-                ));
+                super::markers::spawn_text_field_caret(
+                    bar_child,
+                    owner,
+                    2.0,
+                    font_size,
+                    1.0,
+                    scheme.color(SemanticToken::Primary),
+                    Some(SemanticToken::Primary),
+                );
                 for trailing in &self.trailing {
                     bar_child
                         .commands()

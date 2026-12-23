@@ -1,6 +1,6 @@
 //! Marker components of the text field and search widgets.
 
-use bevy::color::Color;
+use bevy::color::{Alpha, Color};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
@@ -19,7 +19,7 @@ use bevy_ui_foundation::{
 };
 
 use crate::core::assets::Md3ButtonIcon;
-use crate::foundations::color::SemanticToken;
+use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::theme::{ThemeBackgroundColor, ThemeColorAlpha, ThemeTextColor};
 
 /// Visual container style of a Material Design 3 text field.
@@ -213,6 +213,9 @@ pub(super) struct Md3TextFieldScrollHold {
     /// Blink/value signature captured at jump time.
     pub(super) signature: u64,
 }
+
+/// Opacity of the selection highlight over the primary colour.
+const SELECTION_ALPHA: f32 = 0.4;
 
 /// Number of per-line selection highlight blocks spawned per field
 /// (found-text WP-7/T15): selections spanning more lines than the
@@ -594,15 +597,17 @@ pub(super) fn spawn_value_scroll_view(
 
 /// Spawns the per-line selection highlight pool (found-text
 /// WP-7/T15; extracted from `text_field.rs`): `index` 0 paints the
-/// first line rect, further blocks subsequent lines.
+/// first line rect, further blocks subsequent lines. Without a themed
+/// colour, the blocks follow the scheme.
 pub(super) fn spawn_selection_pool(
     content: &mut ChildSpawnerCommands<'_>,
     owner: Entity,
     font_size: f32,
-    color: Color,
+    themed_color: Option<Color>,
+    scheme: &Md3ColorScheme,
 ) {
     for index in 0..MD3_TEXT_SELECTION_POOL_SIZE {
-        content.spawn((
+        let mut block = content.spawn((
             Md3TextFieldSelectionBlock { owner, index },
             Node {
                 position_type: PositionType::Absolute,
@@ -612,10 +617,19 @@ pub(super) fn spawn_selection_pool(
                 height: Val::Px(font_size),
                 ..Node::default()
             },
-            BackgroundColor(color),
+            BackgroundColor(themed_color.unwrap_or_else(|| {
+                scheme
+                    .color(SemanticToken::Primary)
+                    .with_alpha(SELECTION_ALPHA)
+            })),
             Visibility::Hidden,
             Pickable::IGNORE,
         ));
+        if themed_color.is_none() {
+            block.insert(
+                ThemeBackgroundColor::new(SemanticToken::Primary).with_alpha(SELECTION_ALPHA),
+            );
+        }
     }
 }
 
