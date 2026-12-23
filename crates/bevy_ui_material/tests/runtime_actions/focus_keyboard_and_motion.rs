@@ -1,5 +1,6 @@
 use super::common::{
-    assert_close, current_theme, gesture, interaction, press_key, ripple, root, test_app, tick,
+    assert_close, current_theme, gesture, interaction, painted_of, press_key, ripple, root,
+    test_app, tick,
 };
 
 use super::{filled_button, hover, move_pointer, observe_activate, press_pointer, release_pointer};
@@ -262,10 +263,16 @@ fn focus_ring_and_state_layer_follow_input_focus() {
     assert!(ring.is_visible());
     assert_close(ring.width_dp, 3.0, 1.0e-5, "focus ring width");
     assert_close(ring.offset_dp, 2.0, 1.0e-5, "focus ring offset");
-    let outline = *app.world().get::<Outline>(button).expect("ring outline");
+    let outline = *app
+        .world()
+        .get::<Outline>(painted_of(&app, button))
+        .expect("ring outline");
     assert_eq!(outline.width, Val::Px(3.0));
     assert_eq!(outline.offset, Val::Px(2.0));
     assert_ne!(outline.color, Color::NONE);
+    // The ring follows the painted pill; the larger touch target around it
+    // has square corners.
+    assert!(app.world().get::<Outline>(button).is_none());
 
     // Losing focus fades the overlay out over 50 ms and removes the ring.
     app.world_mut().resource_mut::<InputFocus>().clear();
@@ -282,7 +289,7 @@ fn focus_ring_and_state_layer_follow_input_focus() {
     );
     let hidden = *app
         .world()
-        .get::<Outline>(button)
+        .get::<Outline>(painted_of(&app, button))
         .expect("collapsed outline");
     assert_eq!(hidden.width, Val::Px(0.0));
     assert_close(
@@ -370,7 +377,10 @@ fn pointer_focus_hides_the_ring_until_keyboard_traversal() {
             .is_visible(),
         "pointer focus never paints the ring"
     );
-    let hidden = *app.world().get::<Outline>(button).expect("outline");
+    let hidden = *app
+        .world()
+        .get::<Outline>(painted_of(&app, button))
+        .expect("outline");
     assert_eq!(hidden.width, Val::Px(0.0));
 
     release_pointer(&mut app, button);
