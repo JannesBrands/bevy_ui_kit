@@ -159,7 +159,9 @@ impl Plugin for CupertinoFoundationsPlugin {
                 Update,
                 (
                     icons::sync_cupertino_icons_system,
-                    sync_cupertino_icon_theme_system,
+                    // Colour bindings written here show in the same frame.
+                    sync_cupertino_icon_theme_system
+                        .before(theme::sync_cupertino_theme_colors_system),
                     sync_cupertino_localization_labels_system,
                 ),
             )

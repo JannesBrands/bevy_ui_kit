@@ -22,10 +22,12 @@
               sections would only repeat it"
 )]
 
+use std::any::TypeId;
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use bevy::app::App;
+use bevy::app::{App, Update};
 use bevy::camera::NormalizedRenderTarget;
 use bevy::color::Color;
 use bevy::ecs::component::Component;
@@ -33,6 +35,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 use bevy::ecs::observer::On;
 use bevy::ecs::query::With;
+use bevy::ecs::schedule::{IntoSystemSet, Schedules, SystemSet};
 use bevy::input::keyboard::{Key, KeyCode, KeyboardInput};
 use bevy::input::{ButtonInput, ButtonState};
 use bevy::math::Vec2;
@@ -627,4 +630,47 @@ pub fn type_text(app: &mut App, text: &str) {
         );
     }
     app.update();
+}
+
+/// Systems of the `Update` schedule that write one of `components`, which the
+/// system `reader` uses, without a defined order between the two. Runs one
+/// frame, which builds the schedule.
+///
+/// Bevy only knows the names of the systems with its `debug` feature.
+#[allow(clippy::expect_used)]
+pub fn unordered_writers<M>(
+    app: &mut App,
+    reader: impl IntoSystemSet<M>,
+    components: &[TypeId],
+) -> Vec<String> {
+    app.update();
+    let reader = reader.into_system_set().intern();
+    let schedules = app.world().resource::<Schedules>();
+    let schedule = schedules
+        .get(Update)
+        .expect("the app has an Update schedule");
+    let systems: HashMap<_, _> = schedule.systems().expect("the schedule is built").collect();
+    let reader = systems
+        .iter()
+        .find(|(_, system)| system.default_system_sets().contains(&reader))
+        .map(|(key, _)| *key)
+        .expect("the reader is registered");
+    let infos = app.world().components();
+    schedule
+        .graph()
+        .conflicting_systems()
+        .iter()
+        .filter(|(_, _, conflicts)| {
+            conflicts
+                .iter()
+                .filter_map(|id| infos.get_info(*id)?.type_id())
+                .any(|id| components.contains(&id))
+        })
+        .filter_map(|(a, b, _)| match reader {
+            key if key == *a => Some(b),
+            key if key == *b => Some(a),
+            _ => None,
+        })
+        .map(|key| systems[key].name().to_string())
+        .collect()
 }

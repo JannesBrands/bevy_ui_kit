@@ -365,6 +365,8 @@ impl Plugin for CupertinoTextInputsPlugin {
                 )
                     .chain()
                     .after(sync_native_text_input_system)
+                    // Colour bindings written here show in the same frame.
+                    .before(crate::foundations::theme::sync_cupertino_theme_colors_system)
                     // Toolbar/label/caret colours written above must be
                     // visible to the same frame's opacity propagation
                     // (deterministic order on single- and multi-threaded

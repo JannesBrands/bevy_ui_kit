@@ -239,7 +239,10 @@ impl Plugin for CupertinoNavigationPlugin {
                         sync_cupertino_tab_bar_fonts_system,
                         sync_cupertino_nav_bar_fonts_system,
                     )
-                        .chain(),
+                        .chain()
+                        // Colour bindings written here show in the same
+                        // frame.
+                        .before(crate::foundations::theme::sync_cupertino_theme_colors_system),
                     step_cupertino_nav_bar_search_system,
                     // After the theme colour sync: it repaints
                     // `CupertinoBgColor` bindings on spawn/theme
