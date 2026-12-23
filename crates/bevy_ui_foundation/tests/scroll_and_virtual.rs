@@ -81,6 +81,8 @@ mod overscroll_indicator;
 mod page_snap;
 #[path = "scroll_and_virtual/physics.rs"]
 mod physics;
+#[path = "scroll_and_virtual/registry_idle.rs"]
+mod registry_idle;
 #[path = "scroll_and_virtual/scrollbar_appearance.rs"]
 mod scrollbar_appearance;
 #[path = "scroll_and_virtual/scrollbar_visibility.rs"]
