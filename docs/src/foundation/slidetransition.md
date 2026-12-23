@@ -1,10 +1,24 @@
 # SlideTransition
 
-`SlideTransition` binds an `AnimationValue<Vec2>` handle to a node's `UiTransform` translation, mirroring Flutter's explicit slide transition. Add the component with `SlideTransition::new(animation_entity)` to a node carrying a `UiTransform`. Every frame the plugin's transition step writes the handle's `Vec2` as a fractional offset: `(dx, dy)` translates the node by `width * dx` and `height * dy`, stored as a percentage `Val2` so the motion stays resolution independent. Translation is paint-only and does not change layout.
+`SlideTransition` binds an `AnimationValue<Vec2>` handle to a node's `UiTransform` translation. It mirrors Flutter's explicit slide transition. The offset is a fraction of the node's own bounds, not absolute pixels, so one handle works across different node sizes.
 
-The handle can be controller-bound (`AnimationValue::new(begin, end, controller)`) or manually driven (`AnimationValue::manual(offset)` plus `set_value`). Register the vector stepper with `register_animation_value_system::<Vec2>(&mut app)`; the plugin registers no generic handle system. `UiTransform`'s translation field is shared with `AnimatedSlide`, so do not co-locate `SlideTransition` with `AnimatedSlide` or any other writer of the same transform property. Removing the component or handle entity stops writes and leaves the last translation in place. Under `TickerModeNode` gating, writes are held and catch up on resume.
+## Usage
 
-The demo drives `SlideTransition` from a manual `AnimationValue<Vec2>` handle and pairs it with an `AnimatedSlide` proxy that eases to the same offset over `0.5 s` with `EaseInOutCubic`. **Slide left / right** toggles the handle between `(-0.35, 0.0)` and `(0.35, 0.0)` and reports the handle offset in the status line; the proxy's completion updates the label. Because the manual handle attaches no controller, `SlideTransition` applies each written offset directly while the proxy supplies eased motion; reduced motion is handled by a driving controller's `AnimationBehavior` and `UiMotionConfig` when one is present. Offsets are fractions of the node's own bounds rather than absolute pixels, so the same handle works across different node sizes.
+Add the component with `SlideTransition::new(animation_entity)` to a node that carries a `UiTransform`. Spawn a handle entity for it: `AnimationValue::new(begin, end, controller)` for a controller-bound handle, or `AnimationValue::manual(offset)` plus `set_value` for a manual one.
+
+Register the vector stepper with `register_animation_value_system::<Vec2>(&mut app)`. The plugin registers no generic handle system, so this call is yours to make.
+
+## Behaviour
+
+Every frame, the plugin's transition step writes the handle's `Vec2` as a fractional offset. `(dx, dy)` translates the node by `width * dx` and `height * dy`. The result is stored as a percentage `Val2`, so the motion stays resolution independent. Translation is paint-only and does not change layout.
+
+Removing the component or the handle entity stops the writes. The last translation stays in place. Under `TickerModeNode` gating, the binding is not written at all. It does not track live while hidden. A manually moved handle lands in one step when the gate re-opens. Reduced motion is handled by a driving controller's `AnimationBehavior` and `UiMotionConfig` when one is present.
+
+In the demo, a manual `AnimationValue<Vec2>` handle drives the node. A paired `AnimatedSlide` proxy eases to the same offset over `0.5 s` with `EaseInOutCubic`. Because the manual handle attaches no controller, `SlideTransition` applies each written offset directly. The proxy supplies the eased motion.
+
+## Limitations
+
+- Do not co-locate `SlideTransition` with `AnimatedSlide` or any other writer of the same `UiTransform` translation property. The field is shared, and writers overwrite each other.
 
 ## Interactive demo
 
@@ -14,7 +28,9 @@ The demo drives `SlideTransition` from a manual `AnimationValue<Vec2>` handle an
 
 ## Try it
 
-Press **Slide left / right** to toggle the manual handle between `-0.35` and `+0.35` horizontally and watch the bound node translate immediately while the paired `AnimatedSlide` proxy eases to the same offset. Press again mid-transition to reverse the proxy from its current position, and watch the status line report the handle offset and proxy completion.
+- Press **Slide left / right** to toggle the manual handle between `(-0.35, 0.0)` and `(0.35, 0.0)`. The bound node translates immediately, while the paired `AnimatedSlide` proxy eases to the same offset.
+- Press again mid-transition to reverse the proxy from its current position.
+- Watch the status line report the handle offset and the proxy completion. The proxy label updates when its motion completes.
 
 ## Minimal example
 

@@ -1,10 +1,48 @@
 # AnimatedSlide
 
-`AnimatedSlide` translates a node by a fraction of its own size, mirroring Flutter's widget. Create it with `AnimatedSlide::new(offset, duration)` for timed transitions or `AnimatedSlide::new_spring(offset, spring)` for a spring driver, and optionally set the starting offset with `.offset(Vec2)`. The offset is fractional: `(0.5, 0.0)` shifts the node by half its width and `(0.0, 1.0)` by its full height. The builder spawns an `AnimatedTransformState` with an initial `UiTransform`, and supports `.duration(...)`, `.curve(...)`, `.on_end(bool)`, styling, and children.
+`AnimatedSlide` translates a node by a fraction of its own size. Use it to slide content in or out.
 
-Retarget the spawned entity's `AnimatedTransformState` with `set_target_offset(offset)` to use the installed driver, or call `set_timed_offset(offset, duration, curve)` for an explicit timed transition. The offset is stored as a percentage `Val2` translation on `UiTransform`, keeping it resolution independent, and `offset_value()` returns the rendered `Option<Vec2>`. Timed transitions default to `EasingCurve::Linear`, emit `AnimatedPrimitiveCompleted` once when the timed group settles, and can be silenced with `.on_end(false)`. Retargeting any transform property re-bases existing timed properties from their rendered values.
+## Usage
 
-The demo toggles a node between fractional offsets `(-0.55, 0.0)` and `(0.60, 0.0)` over `0.5 s` with `EaseInOutCubic`, reporting the target offset and completion in the status line. Under `UiMotionConfig`, timed slides follow `ReducedMotionStyle::Scale` or `Snap`, while spring slides snap immediately under reduced motion. Translation is paint-only and does not affect layout, and Flutter's alignment property is not modelled. The offset is relative to the node's own bounds rather than its parent, so large offsets can move content outside its container.
+Create it with `AnimatedSlide::new(offset, duration)` for a timed slide. Use `AnimatedSlide::new_spring(offset, spring)` for a spring driver.
+
+Optionally set the starting offset with `.offset(Vec2)`. The offset is fractional. `(0.5, 0.0)` shifts by half the width. `(0.0, 1.0)` shifts by the full height.
+
+The builder spawns an `AnimatedTransformState` with an initial `UiTransform`. It supports `.duration(...)`, `.curve(...)`, `.on_end(bool)`, styling, and children.
+
+Retarget the spawned `AnimatedTransformState` with `set_target_offset(offset)`. Call `set_timed_offset(offset, duration, curve)` for an explicit timed transition.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.offset(Vec2)` | Set the starting fractional offset. |
+| `.duration(...)` | Set the timed duration. |
+| `.curve(...)` | Set the timed curve. The default is `EasingCurve::Linear`. |
+| `.on_end(false)` | Suppress `AnimatedPrimitiveCompleted`. |
+
+## Behaviour
+
+### Layout
+
+Translation is paint-only. Layout does not change, and other content does not reflow.
+
+The offset is stored as a percentage `Val2` translation on `UiTransform`. It stays resolution independent. `offset_value()` returns the rendered `Option<Vec2>`.
+
+### Motion and events
+
+Timed transitions emit `AnimatedPrimitiveCompleted` once when the timed group settles. `.on_end(false)` silences the event.
+
+Retarget any transform property and existing timed properties re-base from rendered values.
+
+Under `UiMotionConfig`, timed slides follow `ReducedMotionStyle::Scale` or `Snap`. Spring slides snap at once under reduced motion.
+
+## Limitations
+
+- Flutter's alignment property is not modelled.
+- The offset is relative to the node's own bounds, not its parent. Large offsets can move content outside its container.
+
+The demo status line reports the target offset and completion.
 
 ## Interactive demo
 
@@ -14,7 +52,9 @@ The demo toggles a node between fractional offsets `(-0.55, 0.0)` and `(0.60, 0.
 
 ## Try it
 
-Press **Slide left / right** to toggle the node between the left and right fractional offsets, and press it again mid-flight to retarget from the current translation. Watch the status line report the target offset, note that surrounding layout does not reflow, and confirm completion when the slide settles.
+- Press **Slide left / right**. The node toggles between offsets `(-0.55, 0.0)` and `(0.60, 0.0)` over `0.5 s` with `EaseInOutCubic`.
+- Press again mid-flight to retarget from the current translation. Surrounding layout does not reflow.
+- Watch the status line for the target offset and completion.
 
 ## Minimal example
 

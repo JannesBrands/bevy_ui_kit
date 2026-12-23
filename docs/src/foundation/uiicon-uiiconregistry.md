@@ -1,10 +1,92 @@
 # UiIcon + UiIconRegistry
 
-`UiIcon` renders a semantic icon name as a glyph through a text node, backed by the `UiIconRegistry` resource. Initialize the registry with `app.init_resource::<UiIconRegistry>()` and populate it via `.register_glyph(name, glyph)` and optional `.set_font(Handle<Font>)`; the public `glyphs` map and `font` field are also directly accessible. `resolve(name)` returns the registered glyph or the fallback `FALLBACK_GLYPH` (`•`) when a name is unknown, so missing icons never panic. Construct an icon with `UiIcon::new("save")`, which defaults to a 24 logical-pixel box, white fill, and opacity `1.0`. Chain `.size(px)`, `.color(Color)`, `.opacity(f32)`, `.glyph("literal")`, and `.font(Handle<Font>)` for local overrides, plus variable-font axis methods `.fill(f32)`, `.weight(f32)`, `.grade(f32)`, and `.optical_size(f32)` for `FILL`, `wght`, `GRAD`, and `opsz` when the font supports them.
+`UiIcon` shows a named icon as a text glyph. Use it when you need a semantic icon by name, such as `"save"`.
 
-At spawn the icon creates a Bevy `Text` entity with `TextFont`, `TextColor`, fixed square `Node`, `Pickable::IGNORE`, `UiIconMarker { name }`, and optionally `UiIconGlyphOverride` from `.glyph(...)`. Ensure `sync_ui_icons_system` is registered: it resolves each marker against `UiIconRegistry` and updates the glyph and font face when icons are new, changed, or when the registry changes. A literal glyph override wins over the registry lookup. When the registry sets a font, that font takes precedence for icon rendering; otherwise an explicit per-icon font or the TextFont default applies. Variable-font axes are baked into the entity's font variations and are not cleared by the sync. Icon color uses the configured fill dimmed by opacity; the node itself is ignored by pointer picking.
+`UiIconRegistry` maps names to glyphs. `UiIcon` looks the name up in that registry.
 
-Because icons are textual glyphs, they depend on the configured font containing those code points; if the font lacks them, a visible missing-glyph box can appear even though the registry resolved a string. The widget adds no semantics label of its own, so pair it with a labeled control or surrounding text when meaning matters. For `<`/`>` style semantic names, register your own glyph mapping or use a literal `.glyph(...)`.
+## Usage
+
+Initialize the registry with `app.init_resource::<UiIconRegistry>()`.
+
+Populate it with `.register_glyph(name, glyph)`.
+
+Set the font with `.set_font(Handle<Font>)` if you need one.
+
+The public `glyphs` map and `font` field are also directly accessible.
+
+Create an icon with `UiIcon::new("save")`.
+
+`resolve(name)` returns the registered glyph.
+
+For an unknown name it returns the fallback `FALLBACK_GLYPH` (`•`).
+
+Missing icons never panic.
+
+## Options
+
+`UiIcon::new("save")` defaults to a `24` logical-pixel box, white fill, and opacity `1.0`.
+
+| Method | Effect |
+| --- | --- |
+| `.size(px)` | Sets the box size. |
+| `.color(Color)` | Sets the fill color. |
+| `.opacity(f32)` | Sets opacity. |
+| `.glyph("literal")` | Uses a literal glyph. |
+| `.font(Handle<Font>)` | Sets a local font override. |
+| `.fill(f32)` | Sets the `FILL` variable-font axis. |
+| `.weight(f32)` | Sets the `wght` variable-font axis. |
+| `.grade(f32)` | Sets the `GRAD` variable-font axis. |
+| `.optical_size(f32)` | Sets the `opsz` variable-font axis. |
+
+Variable-font axes apply when the font supports them.
+
+## Behaviour
+
+At spawn the icon creates a Bevy `Text` entity.
+
+That entity carries `TextFont`, `TextColor`, a fixed square `Node`, and `Pickable::IGNORE`.
+
+It also carries `UiIconMarker { name }`.
+
+With `.glyph(...)` it also carries `UiIconGlyphOverride`.
+
+Register `sync_ui_icons_system`.
+
+It resolves each marker against `UiIconRegistry`.
+
+It updates the glyph and font face when icons are new, changed, or the registry changes.
+
+A literal glyph override wins over the registry lookup.
+
+When the registry sets a font, that font takes precedence for icon rendering.
+
+Otherwise an explicit per-icon font or the `TextFont` default applies.
+
+Variable-font axes are baked into the entity font variations.
+
+The sync does not clear them.
+
+Icon color uses the configured fill dimmed by opacity.
+
+The node is ignored by pointer picking.
+
+## Accessibility
+
+The widget adds no semantics label of its own.
+
+Pair it with a labeled control or surrounding text when meaning matters.
+
+Icons depend on the configured font containing the glyph code points.
+
+If the font lacks them, a visible missing-glyph box can appear.
+
+This happens even though the registry resolved a string.
+
+## Limitations
+
+For `<`/`>` style semantic names, register your own glyph mapping.
+
+Or use a literal `.glyph(...)`.
 
 ## Interactive demo
 
@@ -14,7 +96,17 @@ Because icons are textual glyphs, they depend on the configured font containing 
 
 ## Try it
 
-Use Size to cycle 36, 52, 68, and 84 px, Color to cycle blue, orange, green, and purple, and Name to cycle star, check, heart, play, and unknown on the preview icon; the status line reports the current state. Click Registry glyph to swap the registry's star glyph between ★ and ●, and compare the gallery's unknown fallback and literal `.glyph(...)` override tiles.
+- Use `Size` to cycle `36`, `52`, `68`, and `84` px.
+- Use `Color` to cycle blue, orange, green, and purple.
+- Use `Name` to cycle star, check, heart, play, and unknown.
+
+The status line reports the current state.
+
+Click `Registry glyph` to swap the registry star glyph between `★` and `●`.
+
+Compare the gallery unknown fallback tile.
+
+Compare the literal `.glyph(...)` override tile.
 
 ## Minimal example
 

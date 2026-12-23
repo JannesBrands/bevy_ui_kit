@@ -1,10 +1,35 @@
 # ConstraintsTransformBox
 
-`ConstraintsTransformBox` lays its child out under constraints produced by an arbitrary transform closure. Use `ConstraintsTransformBox::new(|incoming| ...)` with a `BoxConstraints -> BoxConstraints` function, or one of the Flutter-style presets: `unmodified()`, `unconstrained()`, `width_unconstrained()`, `height_unconstrained()`, `max_width_unconstrained()`, `max_height_unconstrained()`, and `max_unconstrained()`. The closure receives the priced incoming interval and returns a normalized interval; the runtime normalizes defensively before writing it. `.alignment(Alignment)` places the child inside the outer box, defaulting to centered, and `.clip(bool)` chooses between visible overflow (the default, Flutter's `Clip.none`) and a hard clip.
+`ConstraintsTransformBox` lays its child out under transformed constraints. The constraints come from a transform closure.
 
-The widget generalizes `UnconstrainedBox`. It spawns an outer node and an inner node; the inner node receives the transformed incoming constraints in pixels and pins the child against flex shrinking. The outer extent is then clamped to `constrain(child)` per axis, so a freed-axis box reports at most the parent extent while the child can paint beyond it. Presets that remove only maximum width or height keep the incoming minimum bound, matching Flutter's `maxWidthUnconstrained`/`maxHeightUnconstrained` semantics. Children live under the inner node, not directly under the root, and both nodes carry `PassThroughNode` so an enclosing flex container is still found through the wrapper pair.
+## Usage
 
-`sync_escape_boxes_system` prices the ancestor interval in `PostLayout` and writes transformed bounds to the inner node, so spawn-time layout uses initial constraints and the transformed interval lands one layout pass later. Overflow paints visibly unless clipping is enabled; there is no debug overflow indicator. Align continuous `Alignment::Custom` snaps to the nearest discrete alignment. If you only need to free one axis with a simpler builder API, `UnconstrainedBox` is the dedicated shortcut; use this box when the transformation depends on numeric bound math or swaps axes.
+Use `ConstraintsTransformBox::new(|incoming| ...)` with a `BoxConstraints -> BoxConstraints` function. The closure receives the priced incoming interval. It returns a normalized interval. The runtime normalizes defensively before writing it.
+
+This widget generalizes `UnconstrainedBox`. Use this box when the transformation depends on numeric bound math or swaps axes. If you only need to free one axis with a simpler builder API, `UnconstrainedBox` is the dedicated shortcut.
+
+## Options
+
+Flutter-style presets include `unmodified()`, `unconstrained()`, `width_unconstrained()`, `height_unconstrained()`, `max_width_unconstrained()`, `max_height_unconstrained()`, and `max_unconstrained()`.
+
+| Method | Effect |
+| --- | --- |
+| `.alignment(Alignment)` | Places the child inside the outer box. The default is centered. |
+| `.clip(bool)` | Chooses visible overflow or a hard clip. Visible overflow is the default. It is Flutter's `Clip.none`. |
+
+## Behaviour
+
+- It spawns an outer node and an inner node. The inner node receives the transformed incoming constraints in pixels. It pins the child against flex shrinking.
+- The outer extent is clamped to `constrain(child)` per axis. A freed-axis box reports at most the parent extent. The child can paint beyond it.
+- Presets that remove only maximum width or height keep the incoming minimum bound. This matches Flutter's `maxWidthUnconstrained`/`maxHeightUnconstrained` semantics.
+- Children live under the inner node, not directly under the root.
+- Both nodes carry `PassThroughNode`. An enclosing flex container is still found through the wrapper pair.
+
+## Limitations
+
+- `sync_escape_boxes_system` prices the ancestor interval in `PostLayout`. It writes transformed bounds to the inner node. Spawn-time layout uses initial constraints. The transformed interval lands one layout pass later.
+- Overflow paints visibly unless clipping is enabled. There is no debug overflow indicator.
+- Continuous `Alignment::Custom` is positioned fractionally. It does not snap to a discrete alignment.
 
 ## Interactive demo
 
@@ -14,7 +39,9 @@ The widget generalizes `UnconstrainedBox`. It spawns an outer node and an inner 
 
 ## Try it
 
-Click **Toggle transform** to switch the closure between capping the child's maximum width at 110 px and removing the maximum width bound entirely; watch the child text wrap or run wide inside the 210×84 box. The demo has no preset picker, slider, clipping toggle, or alignment control.
+- Click **Toggle transform**. The closure switches between capping the child's maximum width at `110 px` and removing the maximum width bound entirely.
+- Watch the child text wrap or run wide inside the `210×84` box.
+- The demo has no preset picker, slider, clipping toggle, or alignment control.
 
 ## Minimal example
 

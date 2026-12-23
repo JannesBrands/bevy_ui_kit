@@ -1,10 +1,78 @@
 # UnconstrainedBox
 
-`UnconstrainedBox` lays its child out free of the incoming constraints on both axes by default, then reports an outer extent clamped to `constrain(child)`. Build it with `UnconstrainedBox::new()` and add a child through `.child(...)`. The box centers its child by default; `.alignment(Alignment)` changes placement, with continuous `Alignment::Custom` snapping to the nearest discrete alignment. `.constrained_axis(Some(Axis::Horizontal))` keeps the incoming width interval constrained while freeing the height, and `Some(Axis::Vertical)` does the opposite. With `None`, both axes are freed to `0..∞`, so a child keeps its natural size even in a narrow parent and paints past the outer bounds.
+`UnconstrainedBox` frees its child from incoming constraints. Use it when a child must keep its natural size in a narrow parent.
 
-Overflow paints visibly by default, like Flutter's `Clip.none` default. Call `.clip(true)` to hard-clip the child to the outer box bounds, which maps to a hard edge only because Bevy has no antialiased clip mode here. The widget spawns an outer shrink-wrapping node and an inner node that carries the transformed constraints, with `flex_shrink: 0.0` and zero pixel minima on the inner side so Taffy does not squeeze the child. Children therefore sit one level below the root, not as direct children; outer and inner nodes are marked `PassThroughNode` so flex-parent qualification still sees the real flex container above.
+By default it frees both axes. It then reports an outer extent clamped to `constrain(child)`.
 
-Incoming constraints are priced from ancestor styles in `PostLayout` by `sync_escape_boxes_system`. The first frame lays the child out under spawn-time bounds, and the priced freed or retained bounds land on the next layout pass, leaving the standard one-pass lag. Because the child's measured size drives the outer extent, an oversized child may paint outside the box and outside its layout slot. Flutter's debug overflow warning indicator is not drawn; decide whether to clip explicitly. For one-sided constraint transforms with presets or arbitrary closures, use `ConstraintsTransformBox`.
+Overflow paints visibly by default, like Flutter `Clip.none`.
+
+## Usage
+
+Build it with `UnconstrainedBox::new()`.
+
+Add a child through `.child(...)`.
+
+The box centers its child by default.
+
+Change placement with `.alignment(Alignment)`.
+
+Continuous `Alignment::Custom` is positioned fractionally. It does not snap to a discrete alignment.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.alignment(Alignment)` | Changes child placement. |
+| `.constrained_axis(Some(Axis::Horizontal))` | Keeps incoming width constrained, frees height. |
+| `.constrained_axis(Some(Axis::Vertical))` | Keeps incoming height constrained, frees width. |
+| `.constrained_axis(None)` | Frees both axes to `0..∞`. |
+| `.clip(true)` | Hard-clips the child to the outer box bounds. |
+
+With `None`, a child keeps its natural size even in a narrow parent.
+
+It paints past the outer bounds.
+
+`.clip(true)` maps to a hard edge only.
+
+Bevy has no antialiased clip mode here.
+
+## Behaviour
+
+The widget spawns an outer shrink-wrapping node.
+
+It also spawns an inner node that carries the transformed constraints.
+
+The inner side has `flex_shrink: 0.0` and zero pixel minima.
+
+So Taffy does not squeeze the child.
+
+Children sit one level below the root, not as direct children.
+
+Outer and inner nodes are marked `PassThroughNode`.
+
+Flex-parent qualification still sees the real flex container above.
+
+Incoming constraints are priced from ancestor styles in `PostLayout`.
+
+`sync_escape_boxes_system` does this pricing.
+
+The first frame lays the child out under spawn-time bounds.
+
+The priced freed or retained bounds land on the next layout pass.
+
+This leaves the standard one-pass lag.
+
+Because the child measured size drives the outer extent, an oversized child may paint outside the box.
+
+It may also paint outside its layout slot.
+
+## Limitations
+
+Flutter debug overflow warning indicator is not drawn.
+
+Decide whether to clip explicitly.
+
+For one-sided constraint transforms with presets or arbitrary closures, use `ConstraintsTransformBox`.
 
 ## Interactive demo
 
@@ -14,7 +82,16 @@ Incoming constraints are priced from ancestor styles in `PostLayout` by `sync_es
 
 ## Try it
 
-Click **Cycle constrained axis** to move `UnconstrainedBox` through freeing both axes, constraining only the horizontal axis, and constraining only the vertical axis, and watch the natural-width `w_full` text child (about 254 px on one line) overflow the 190×92 frame differently in each mode: with the horizontal axis constrained it wraps into the frame, while a free horizontal axis lets it run past the frame on one line. The child text, frame, and clipping stay fixed, and the demo has no clipping toggle or parent-resize control.
+- Click **Cycle constrained axis** to move through freeing both axes, constraining only horizontal, and constraining only vertical.
+- Watch the natural-width `w_full` text child (about `254` px on one line) in the `190×92` frame.
+
+With the horizontal axis constrained, it wraps into the frame.
+
+With a free horizontal axis, it runs past the frame on one line.
+
+The child text, frame, and clipping stay fixed.
+
+The demo has no clipping toggle or parent-resize control.
 
 ## Minimal example
 

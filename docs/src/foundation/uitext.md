@@ -1,10 +1,84 @@
 # UiText
 
-`UiText` is the text primitive mirroring Flutter's `Text`. Create it with `UiText::new("...")`, which defaults to 14 logical pixels and white, then chain style methods such as `.size(f32)`, `.color(Color)`, `.weight(FontWeight)`, `.font_style`, `.line_height(factor)`, `.line_height_px(px)`, `.letter_spacing(px)`, `.underline(Some(color))`, `.strikethrough(Some(color))`, `.background_color(color)`, and `.font(Handle<Font>)`. Layout and behavior methods include `.align(UiTextAlign)` (`Start`, `End`, `Left`, `Right`, `Center`, `Justify`), `.soft_wrap(bool)`, `.no_wrap()`, `.overflow(UiTextOverflow)`, `.max_lines(usize)`, `.text_width_basis(...)`, `.direction(...)`, `.text_scale(f32)`, `.text_scaler(TextScaler)`, `.spans(...)`, and `.semantics_label(...)`. `Styled` controls the node style, and child spans can be added through `UiTextSpan`.
+`UiText` shows styled text. It mirrors Flutter `Text`.
 
-Styles resolve in layers and update live through `sync_ui_text_style_system` and `sync_ui_text_scaler_system`. An explicit value set through a builder wins; otherwise the nearest `UiDefaultTextStyle` ancestor fills unset fields per property, then `UiText` defaults apply. Media-query overrides for `bold_text` and spacing are applied last, and `.inherit(false)` gates only the style merge, not the widget-level fallback of alignment, wrapping, overflow, max lines, or width basis. Builder-set fields are tracked as explicit, so pinning a value to the default works only through the builder; direct field writes count as explicit when they differ from the `UiText` default. Text is scaled through unscaled base sizes recorded on `UiTextBaseFontSize`, and the optional `semantics_label` becomes the accessible label so screen readers announce it instead of glyphs.
+Use it for any label, heading, or paragraph that needs styling, wrapping, or truncation.
 
-Several Flutter features are deliberate documented gaps: there is no strut style, hyphenation, `textHeightBehavior`, custom ellipsis string, word spacing, or intrinsic longest-line sizing effect. `locale` is metadata only with no Parley shaping effect, and `UiTextWidthBasis::LongestLine` is recorded without claiming intrinsic sizing. Underline and strikethrough thickness styles and baseline controls are not fields either.
+## Usage
+
+Create it with `UiText::new("...")`.
+
+It defaults to `14` logical pixels and white.
+
+Chain style methods to change it.
+
+Style methods include:
+
+- `.size(f32)`, `.color(Color)`, `.weight(FontWeight)`
+- `.font_style`, `.line_height(factor)`, `.line_height_px(px)`
+- `.letter_spacing(px)`, `.underline(Some(color))`, `.strikethrough(Some(color))`
+- `.background_color(color)`, `.font(Handle<Font>)`
+
+Layout and behaviour methods include:
+
+- `.align(UiTextAlign)` with `Start`, `End`, `Left`, `Right`, `Center`, `Justify`
+- `.soft_wrap(bool)`, `.no_wrap()`, `.overflow(UiTextOverflow)`, `.max_lines(usize)`
+- `.text_width_basis(...)`, `.direction(...)`
+- `.text_scale(f32)`, `.text_scaler(TextScaler)`
+- `.spans(...)`, `.semantics_label(...)`
+
+`Styled` controls the node style.
+
+Child spans can be added through `UiTextSpan`.
+
+## Behaviour
+
+Styles resolve in layers. They update live through `sync_ui_text_style_system` and `sync_ui_text_scaler_system`.
+
+Resolution order per property:
+
+1. An explicit builder value wins.
+2. The nearest `UiDefaultTextStyle` ancestor fills unset fields.
+3. `UiText` defaults apply.
+
+Media-query overrides for `bold_text` and spacing are applied last.
+
+`.inherit(false)` gates only the style merge.
+
+It does not gate the widget-level fallback of alignment, wrapping, overflow, max lines, or width basis.
+
+Builder-set fields are tracked as explicit.
+
+Pinning a value to the default works only through the builder.
+
+Direct field writes count as explicit when they differ from the `UiText` default.
+
+Text is scaled through unscaled base sizes recorded on `UiTextBaseFontSize`.
+
+## Accessibility
+
+The optional `semantics_label` becomes the accessible label.
+
+Screen readers announce it instead of the glyphs.
+
+## Limitations
+
+These Flutter features are deliberate gaps:
+
+- No strut style.
+- No hyphenation.
+- No `textHeightBehavior`.
+- No custom ellipsis string.
+- No word spacing.
+- No intrinsic longest-line sizing effect.
+
+`locale` is metadata only. It has no Parley shaping effect.
+
+`UiTextWidthBasis::LongestLine` is recorded without claiming intrinsic sizing.
+
+Underline and strikethrough thickness styles are not fields.
+
+Baseline controls are not fields either.
 
 ## Interactive demo
 
@@ -14,7 +88,17 @@ Several Flutter features are deliberate documented gaps: there is no strut style
 
 ## Try it
 
-Click Size to cycle 18, 22, 28, and 34 px, Weight to cycle 400 through 700, Color to cycle white, blue, orange, and green, and Align to cycle left, center, right, and justify; the preview text updates live and the status line summarizes the current combination. Click Decoration to cycle none, underline, strikethrough, and both, and watch the paragraph and status readout change.
+- Click `Size` to cycle `18`, `22`, `28`, and `34` px.
+- Click `Weight` to cycle `400` through `700`.
+- Click `Color` to cycle white, blue, orange, and green.
+- Click `Align` to cycle left, center, right, and justify.
+- Click `Decoration` to cycle none, underline, strikethrough, and both.
+
+The preview text updates live.
+
+The status line summarizes the current combination.
+
+Watch the paragraph and status readout change with `Decoration`.
 
 ## Minimal example
 

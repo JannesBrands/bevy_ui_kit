@@ -1,8 +1,53 @@
 # Focus Traversal & FocusKeyHandler
 
-The focus system separates traversal state from key handling. `FocusScopeState` is a resource tracking registered focus IDs, the current `focused` ID, history, parent links, flags (`skipped`, `cannot_request_focus`, subtree focusability and traversability), geometry rects, and edge behaviors. Register IDs with `register`, order them with `set_order`, focus with `focus`, `focus_next`, `focus_prev`, or `focus_in_direction(FocusDirection::Up/Down/Left/Right)`, and clear with `unfocus(UnfocusDisposition::...)`. `TraversalPolicy` selects `WidgetOrder` (default), `ReadingOrder` from geometry rects and text direction, or `Ordered` from `FocusOrderKey` values. `TraversalEdgeBehavior` supports `ClosedLoop` (default for sequential Tab), `Leave`, `Stop` (default for directional arrows), and `ParentScope`, while `FocusOrderKey` carries numeric or lexical values. `handle_focus_traversal_system` and `handle_focus_directional_system` step these policies and mirror to `InputFocus` when entities are bound.
+The focus system separates traversal state from key handling. Use `FocusScopeState` for traversal. Use `FocusKeyHandler` for keys on one entity.
 
-`FocusKeyHandler` is the per-entity `Focus.onKeyEvent` equivalent: `FocusKeyHandler::new(|entity, event| ...)` receives the owning entity and a `KeyboardInput`, returning `KeyEventResult::Handled`, `Ignored`, or `SkipRemainingHandlers` (`combine_key_event_results` folds several results). `handle_focus_keys_system` routes each key from the focused entity up its `ChildOf` chain; the first stopping result ends the walk, and handled or skipped keys are recorded in `FocusKeyFrameState` so shortcut dispatch and overlay Escape do not handle the same key twice. With no focused entity, nothing is routed. In the demo, card 1 autofocuses; press Tab or Shift+Tab to walk the four ordered cards (One through Four), and press H while a card is focused to see its `FocusKeyHandler` return `Handled` and update the status line. Dispatch is interleaved with shortcuts per ancestor (handler before shortcut) and gates off when native focused-input dispatch owns the event. Focus state has no visual paint; render your own focus indicator from the focused ID and `focus_visible`.
+## Usage
+
+`FocusScopeState` is a resource. It tracks registered focus IDs, the current `focused` ID, history, and parent links. It also tracks flags: `skipped`, `cannot_request_focus`, subtree focusability, and subtree traversability. It tracks geometry rects and edge behaviours.
+
+- Register IDs with `register`. Order them with `set_order`.
+- Focus with `focus`, `focus_next`, or `focus_prev`.
+- Focus by direction with `focus_in_direction(FocusDirection::Up/Down/Left/Right)`.
+- Clear focus with `unfocus(UnfocusDisposition::...)`.
+
+`FocusKeyHandler` is the per-entity `Focus.onKeyEvent` equivalent. Create it with `FocusKeyHandler::new(|entity, event| ...)`. It receives the owning entity and a `KeyboardInput`. It returns `KeyEventResult::Handled`, `Ignored`, or `SkipRemainingHandlers`. `combine_key_event_results` folds several results.
+
+## Options
+
+`TraversalPolicy` selects the traversal order.
+
+| Value | Effect |
+| --- | --- |
+| `WidgetOrder` | Uses widget order. It is the default. |
+| `ReadingOrder` | Uses geometry rects and text direction. |
+| `Ordered` | Uses `FocusOrderKey` values. |
+
+`FocusOrderKey` carries numeric or lexical values.
+
+`TraversalEdgeBehavior` values:
+
+- `ClosedLoop` is the default for sequential Tab.
+- `Leave` clears focus when traversing past the last or first entry.
+- `Stop` is the default for directional arrows.
+- `ParentScope` moves to the parent scope.
+
+## Behaviour
+
+- `handle_focus_traversal_system` and `handle_focus_directional_system` step these policies.
+- They mirror to `InputFocus` when entities are bound.
+- `handle_focus_keys_system` routes each key from the focused entity up its `ChildOf` chain.
+- The first stopping result ends the walk.
+- Handled or skipped keys are recorded in `FocusKeyFrameState`. Shortcut dispatch and overlay Escape then do not handle the same key twice.
+- With no focused entity, nothing is routed.
+- Dispatch is interleaved with shortcuts per ancestor. The handler runs before the shortcut.
+- Dispatch gates off when native focused-input dispatch owns the event.
+
+In the demo, card 1 autofocuses. Press Tab or Shift+Tab to walk the four ordered cards, One through Four. Press H while a card is focused. Its `FocusKeyHandler` returns `Handled`. The status line updates.
+
+## Accessibility
+
+Focus state has no visual paint. Render your own focus indicator. Use the focused ID and `focus_visible`.
 
 ## Interactive demo
 
@@ -12,7 +57,9 @@ The focus system separates traversal state from key handling. `FocusScopeState` 
 
 ## Try it
 
-Use Tab and Shift+Tab to move through the four ordered cards (One through Four) and press H on the focused card to see the `FocusKeyHandler` return `Handled` in the status line. Focus changes highlight the active card and report its label and index.
+1. Use Tab and Shift+Tab. Move through the four ordered cards, One through Four.
+2. Press H on the focused card. The `FocusKeyHandler` returns `Handled` in the status line.
+3. Change focus. The active card is highlighted. The status reports its label and index.
 
 ## Minimal example
 

@@ -1,10 +1,27 @@
 # Expanded
 
-`Expanded` is a tight flex child that grows by a configurable factor and claims its share of the parent's main axis. `Expanded::new()` uses flex factor `1.0`, `Expanded::with_flex(factor)` sets an initial factor, and `.flex(factor)` adjusts it. By default it grows from a zero flex basis and records `FlexChildKind::Expanded`; `sync_flex_runtime_system` then fills the child root to `100%` of the allocated main axis in `PostLayout`, leaving the cross axis alone. A factor of `0.0` is legal and makes the wrapper inflexible: it spawns as an ordinary container with `flex_basis: auto` and no flex-child marker, matching Flutter's `Flexible.flex` rule. Negative or non-finite factors assert in debug builds and clamp to zero in release.
+`Expanded` is a tight flex child. It grows by a configurable factor. It claims its share of the parent's main axis. Use it to let panels share leftover space.
 
-Use `Expanded` inside `Row`, `Column`, or `Flex` to let panels share leftover space, often alongside fixed-size children, `Spacer`, or `Flexible`. The allocation is proportional to each child's flex factor; sibling spacing and padding are subtracted before the remaining space is divided. On a known flex main axis a tight fit overrides an explicit main-axis child size, while the cross axis is still governed by the parent's cross-axis alignment. On a known axis the runtime write settles one layout pass after a resize; without a flex parent the fallback fills auto axes.
+## Usage
 
-`Expanded` is layout-only and adds no semantics of its own. Keep logical reading order in child spawn order even when factors produce asymmetric widths.
+Use `Expanded` inside `Row`, `Column`, or `Flex`. It often sits alongside fixed-size children, `Spacer`, or `Flexible`.
+
+| Method | Effect |
+| --- | --- |
+| `Expanded::new()` | Uses flex factor `1.0`. |
+| `Expanded::with_flex(factor)` | Sets an initial factor. |
+| `.flex(factor)` | Adjusts the factor. |
+
+## Behaviour
+
+By default it grows from a zero flex basis. It records `FlexChildKind::Expanded`. `sync_flex_runtime_system` fills the child root to `100%` of the allocated main axis in `PostLayout`. It leaves the cross axis alone.
+
+Allocation is proportional to each child's flex factor. Sibling spacing and padding are subtracted first. The remaining space is then divided.
+
+On a known flex main axis, a tight fit overrides an explicit main-axis child size. The cross axis still follows the parent's cross-axis alignment. On a known axis, the runtime write settles one layout pass after a resize. Without a flex parent, the fallback fills auto axes.
+- A factor of `0.0` is legal. The wrapper becomes inflexible. It spawns as an ordinary container with `flex_basis: auto` and no flex-child marker. This matches Flutter's `Flexible.flex` rule.
+- `Expanded::with_flex` asserts on negative or non-finite factors in debug builds. They clamp to zero in release. The `.flex()` setter has no debug assertion. It only clamps to zero.
+- `Expanded` is layout-only. It adds no semantics of its own. Keep logical reading order in child spawn order, even when factors produce asymmetric widths.
 
 ## Interactive demo
 
@@ -14,7 +31,11 @@ Use `Expanded` inside `Row`, `Column`, or `Flex` to let panels share leftover sp
 
 ## Try it
 
-Click **Cycle flex weights** to move the three numbered panels through the 1:1:1, 3:1:1, and 1:2:1 layouts and back to 1:1:1 on the next click. Spacing stays at 8 px; the demo has no sliders or add/remove controls.
+1. Click **Cycle flex weights**. The three numbered panels move to `3:1:1`.
+2. Click again for `1:2:1`.
+3. Click again to return to `1:1:1`.
+
+Spacing stays at `8 px`. The demo has no sliders. It has no add/remove controls.
 
 ## Minimal example
 

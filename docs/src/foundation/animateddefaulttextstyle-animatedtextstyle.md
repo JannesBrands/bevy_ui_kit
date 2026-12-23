@@ -1,10 +1,53 @@
 # AnimatedDefaultTextStyle + AnimatedTextStyle
 
-`AnimatedDefaultTextStyle` animates the text style applied to its descendants, using `AnimatedTextStyle` as the target description. Create the host with `AnimatedDefaultTextStyle::new(target, duration)` and adjust `.duration(...)`, `.curve(...)` (linear by default), and `.on_end(bool)`. `AnimatedTextStyle::new(font_size, color, weight)` drives size, colour, and weight; optional builder methods `.letter_spacing(px)`, `.line_height(factor)`, `.background_color(...)`, `.underline_color(...)`, `.font_style(...)`, and `.font_width(...)` add drives that stay inactive when left `None`. Font size, colours, letter spacing, and line height tween continuously; weight, slant, and width flip discretely once eased progress reaches the midpoint.
+`AnimatedDefaultTextStyle` animates the text style of its descendants. Use `AnimatedTextStyle` to describe the target style.
 
-Retarget the spawned `AnimatedDefaultTextStyleState` with `set_target_style(style)` or `set_timed_style(style, duration, curve)`. The initial target is applied to descendants on the first stepped frame. Because Bevy has no inherited text style, the host overrides `TextFont` and `TextColor` on descendants while animating and once on the settling frame. A nested `AnimatedDefaultTextStyle` shadows the outer host in its own subtree, and `IgnoreAnimatedTextStyle` (or `UiText::ignore_animated_text_style(true)`) opts a label out. After settling, the walk stops and later descendants keep their authored styles. Timed completion emits `AnimatedPrimitiveCompleted` once unless suppressed with `.on_end(false)`.
+## Usage
 
-The demo restyles one label between `20 px` normal-weight blue text with zero letter spacing and line height `1.2`, and `34 px` bold orange text with `2.5 px` letter spacing and line height `1.4`, over `0.5 s` with `EaseInOut`. The status line summarizes the target style and completion. Under `UiMotionConfig`, timed text transitions follow `ReducedMotionStyle::Scale` or `Snap`. Text alignment, wrapping, overflow, and line limits are not animated, and non-pixel font sizes on descendants are overwritten with pixel sizes while the host is driving them.
+Create the host with `AnimatedDefaultTextStyle::new(target, duration)`. Add descendants as children.
+
+Create the target with `AnimatedTextStyle::new(font_size, color, weight)`. Retarget the spawned `AnimatedDefaultTextStyleState` with `set_target_style(style)` or `set_timed_style(style, duration, curve)`.
+
+The initial target applies to descendants on the first stepped frame.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.duration(...)` | Set the transition duration. |
+| `.curve(...)` | Set the curve. The default is linear. |
+| `.on_end(bool)` | Set to `false` to suppress `AnimatedPrimitiveCompleted`. |
+| `.letter_spacing(px)` | Animate letter spacing. Inactive when `None`. |
+| `.line_height(factor)` | Animate line height. Inactive when `None`. |
+| `.background_color(...)` | Animate background colour. Inactive when `None`. |
+| `.underline_color(...)` | Animate underline colour. Inactive when `None`. |
+| `.font_style(...)` | Set slant. Inactive when `None`. |
+| `.font_width(...)` | Set width. Inactive when `None`. |
+
+## Behaviour
+
+### How styles apply
+
+Bevy has no inherited text style. The host overrides `TextFont` and `TextColor` on descendants while it animates, and once on the settling frame.
+
+A nested `AnimatedDefaultTextStyle` shadows the outer host in its subtree. `IgnoreAnimatedTextStyle`, or `UiText::ignore_animated_text_style(true)`, opts a label out.
+
+After settling, the walk stops. Later descendants keep their authored styles.
+
+### Motion and events
+
+Font size, colours, letter spacing, and line height tween continuously. Weight, slant, and width flip once eased progress passes the midpoint.
+
+Timed completion emits `AnimatedPrimitiveCompleted` once, unless `.on_end(false)` suppresses it.
+
+Under `UiMotionConfig`, timed transitions follow `ReducedMotionStyle::Scale` or `Snap`.
+
+## Limitations
+
+- Text alignment, wrapping, overflow, and line limits do not animate.
+- Non-pixel font sizes on descendants are overwritten with pixel sizes while the host drives them.
+
+The demo status line summarizes the target style and completion.
 
 ## Interactive demo
 
@@ -14,7 +57,9 @@ The demo restyles one label between `20 px` normal-weight blue text with zero le
 
 ## Try it
 
-Press **Restyle text** to switch between the `20 px` normal blue style and the `34 px` bold orange style, watching size, colour, letter spacing, and line height tween while weight flips at the midpoint. Press it again mid-transition to retarget from the current style, and watch the status line summarize the target and report completion.
+- Press **Restyle text**. The label switches between `20 px` normal blue text (zero letter spacing, line height `1.2`) and `34 px` bold orange text (`2.5 px` letter spacing, line height `1.4`) over `0.5 s` with `EaseInOut`.
+- Watch the tween. Size, colour, letter spacing, and line height move continuously. Weight flips at the midpoint.
+- Press it again mid-transition. The style retargets from the current style. The status line shows the target and completion.
 
 ## Minimal example
 

@@ -1,10 +1,37 @@
 # TweenAnimationBuilder
 
-`TweenAnimationBuilder` is the scalar counterpart of Flutter's `TweenAnimationBuilder<T>`: it owns a tween range and a timed transition, and exposes the current interpolated value on the spawned entity. Construct it with `TweenAnimationBuilder::new(begin, end, duration_secs, curve)`. The builder spawns a plain node carrying `TweenAnimationState` (plus any styled children), and Bevy has no builder callback, so host systems read the animated value from `TweenAnimationState::value()` each frame and write it wherever it is needed.
+`TweenAnimationBuilder` is the scalar counterpart of Flutter's `TweenAnimationBuilder<T>`. Use it to animate one `f32` value over time and read the current value each frame.
 
-Retarget with `set_end(end)` to animate from the currently rendered value over the full duration; a retarget to the same end is ignored. `set_end_proportional(end)` instead scales the remaining duration by the remaining distance relative to the old tween range, matching controller-style proportional retargeting. `begin == end` starts completed and never animates or emits a completion event. The plugin advances the state, and `AnimatedPrimitiveCompleted` fires once when the transition completes. The state exposes `tween`, `timed`, `duration_secs`, and `curve` for inspection.
+## Usage
 
-The demo retargets a `0.0 ↔ 1.0` scalar tween over `0.8 s` with `EaseOutCubic` while a paired `AnimatedBox` proxy animates its width between `120 px` and `320 px` over the same timing, since the builder node itself only shows a static label. The status line reports the current target and completion. Under `UiMotionConfig`, the timed curve follows `ReducedMotionStyle::Scale` or `Snap`. This builder handles scalar `f32` values only; use `TweenColorAnimationBuilder` for colours or `TweenSequence` for multi-segment curves.
+Construct it with `TweenAnimationBuilder::new(begin, end, duration_secs, curve)`. It owns a tween range and a timed transition. It exposes the current interpolated value on the spawned entity.
+
+The builder spawns a plain node carrying `TweenAnimationState` (plus any styled children). Bevy has no builder callback. So host systems read the animated value from `TweenAnimationState::value()` each frame. Write it wherever it is needed.
+
+The state exposes `tween`, `timed`, `duration_secs`, and `curve` for inspection.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `set_end(end)` | Animate from the currently rendered value over the full duration. |
+| `set_end_proportional(end)` | Scale the remaining duration by the remaining distance. |
+
+A retarget to the same end is ignored. `set_end_proportional` matches controller-style proportional retargeting. It scales the remaining duration by the remaining distance relative to the old tween range.
+
+## Behaviour
+
+The plugin advances the state. `AnimatedPrimitiveCompleted` fires once when the transition completes.
+
+`begin == end` starts completed. It never animates or emits a completion event.
+
+Under `UiMotionConfig`, the timed curve follows `ReducedMotionStyle::Scale` or `Snap`.
+
+The demo retargets a `0.0 ↔ 1.0` scalar tween over `0.8 s` with `EaseOutCubic`. A paired `AnimatedBox` proxy animates its width between `120 px` and `320 px` over the same timing. The builder node itself only shows a static label. The status line reports the current target and completion.
+
+## Limitations
+
+This builder handles scalar `f32` values only. Use `TweenColorAnimationBuilder` for colours. Use `TweenSequence` for multi-segment curves.
 
 ## Interactive demo
 
@@ -14,7 +41,10 @@ The demo retargets a `0.0 ↔ 1.0` scalar tween over `0.8 s` with `EaseOutCubic`
 
 ## Try it
 
-Press **Toggle tween target** to retarget the scalar tween and the paired proxy between `0.0` and `1.0`, pressing again mid-flight to restart from the current value. Watch the proxy box animate its width between `120 px` and `320 px`, and read the status line for the target and completion.
+1. Press **Toggle tween target**. The scalar tween and the paired proxy retarget between `0.0` and `1.0`.
+2. Press it again mid-flight to restart from the current value.
+3. Watch the proxy box animate its width between `120 px` and `320 px`.
+4. Read the status line for the target and completion.
 
 ## Minimal example
 

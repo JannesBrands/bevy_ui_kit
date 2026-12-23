@@ -1,10 +1,48 @@
 # Visibility
 
-`Visibility` controls whether a child is visible with Flutter's hierarchy of maintenance flags. Construct it with `Visibility::new(visible)` or `Visibility::maintain()`, which sets every flag and starts visible. Chain `.visible(bool)` with `.maintain_state(bool)`, `.maintain_animation(bool)`, `.maintain_size(bool)`, `.maintain_semantics(bool)`, `.maintain_interactivity(bool)`, and `.maintain_focusability(bool)`. `.replacement(...)` sets the widget spawned in place of the child when hidden without `maintain_state`; the default is a zero-sized box. These flags are evaluated at spawn, and changing them means respawning the wrapper.
+`Visibility` controls whether a child is visible. Use it when hiding must also decide what to keep: state, size, semantics, interactivity, focusability, or animation. Use `Offstage` for a simpler state-preserving hide.
 
-With every flag false, hiding swaps in the replacement and does not spawn the child at all. `maintain_state` keeps the child alive but removes it from layout via a `Display::None` inner wrapper, matching the `Offstage` path; without `maintain_animation`, the root also gets `TickerModeNode { enabled: visible }` so foundation motion gates mute animation. `maintain_size` keeps the layout slot and makes the subtree transparent through `UiOpacity(0.0)` and `EffectiveOpacity(0.0)`; unless `maintain_interactivity` is set, the root also receives Bevy's `Visibility::Hidden` and `Pickable::IGNORE` so pointer input skips the subtree. `maintain_semantics` keeps hidden-but-laid-out accessibility semantics, while without it AccessKit marks the subtree hidden. Without `maintain_focusability`, the root carries `FocusExcluded` so the foundation focus scope skips it and clears held focus.
+## Usage
 
-Flag dependencies are enforced with debug assertions at spawn: animation requires state, size requires animation, semantics and interactivity require size, and focusability requires state. Release builds coerce upward instead, so a lone `maintain_size(true)` behaves like maintaining animation and state too. The wrapper's `Styled` root affects only the outer node, and focus exclusion integrates with the foundation focus scope rather than Bevy's native tab navigation. Use `Offstage` for a simpler state-preserving hide.
+Construct it with `Visibility::new(visible)` or `Visibility::maintain()`. `Visibility::maintain()` sets every flag and starts visible.
+
+Add the child with `.child(...)`. Chain the flags from Options, then spawn the wrapper with `spawn_into(...)`.
+
+These flags are evaluated at spawn. To change them, respawn the wrapper.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.visible(bool)` | Set whether the child is visible. |
+| `.maintain_state(bool)` | Keep the child alive while hidden. |
+| `.maintain_animation(bool)` | Keep animations in the hidden subtree running. |
+| `.maintain_size(bool)` | Keep the layout slot while hidden. |
+| `.maintain_semantics(bool)` | Keep accessibility semantics while hidden. |
+| `.maintain_interactivity(bool)` | Keep pointer input for a hidden but laid-out child. |
+| `.maintain_focusability(bool)` | Keep keyboard focusability while hidden. |
+| `.replacement(...)` | Set the widget spawned in place of the child when hidden without `maintain_state`. Default is a zero-sized box. |
+
+## Behaviour
+
+- With every flag `false`, hiding swaps in the replacement. The child is not spawned at all.
+- With `maintain_state`, the child stays alive. A `Display::None` inner wrapper removes it from layout, matching the `Offstage` path.
+- In that `maintain_state` path, without `maintain_animation` or `maintain_size`, the root also gets `TickerModeNode { enabled: visible }`. The foundation motion gates then mute animation when hidden.
+- With `maintain_size`, the child keeps its layout slot. The subtree is made transparent with `UiOpacity(0.0)` and `EffectiveOpacity(0.0)`.
+- Unless `maintain_interactivity` is set, the root also gets Bevy's `Visibility::Hidden` and `Pickable::IGNORE`. Pointer input then skips the subtree.
+- Outside the replacement path, the wrapper's `Styled` root affects only the outer node.
+
+### Flag dependencies
+
+- Debug builds assert the hierarchy at spawn. Animation requires state. Size requires animation. Semantics and interactivity require size. Focusability requires state.
+- Release builds coerce upward instead. A lone `maintain_size(true)` behaves like maintaining animation and state too.
+
+## Accessibility
+
+- `maintain_semantics` keeps the accessibility semantics of a hidden but laid-out child.
+- Without `maintain_semantics`, AccessKit marks the subtree hidden.
+- Without `maintain_focusability`, the root carries `FocusExcluded`. The foundation focus scope then skips the subtree and clears held focus.
+- Focus exclusion uses the foundation focus scope. It does not use Bevy's native tab navigation.
 
 ## Interactive demo
 
@@ -14,7 +52,13 @@ Flag dependencies are enforced with debug assertions at spawn: animation require
 
 ## Try it
 
-Click **Cycle visibility mode** to step through three presets: Visible, Hidden · maintain size (layout slot preserved), and Hidden · replaced (the Replacement text appears). The demo has no per-flag switches or state readout; the three modes are fixed presets.
+Click **Cycle visibility mode** to step through three fixed presets:
+
+- **Visible**
+- **Hidden · maintain size**, with the layout slot preserved
+- **Hidden · replaced**, where the Replacement text appears
+
+The demo has no per-flag switches or state readout.
 
 ## Minimal example
 

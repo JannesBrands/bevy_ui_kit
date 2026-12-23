@@ -1,10 +1,41 @@
 # ReactiveVisible
 
-`ReactiveVisible<R>` is a declarative visibility binding attached to any entity with a `Node`. Build it with `ReactiveVisible::new(|state| -> bool)` and register the resource using `AppReactiveUiExt::register_reactive_resource::<R>()`. On add/change of the binding and on every change of the bound resource, `sync_reactive_visible_system::<R>` evaluates the predicate and writes `Node::display`: when the predicate returns `false` it sets `Display::None`; when it returns `true` it sets the display mode stored in `visible_display`, which defaults to `Display::DEFAULT` (flex). Use `with_display(Display::Grid)` or another mode when the element should return to a non-flex layout instead of flex.
+`ReactiveVisible<R>` is a declarative visibility binding for any entity with a `Node`. Use it to show or hide a subtree from a resource predicate.
 
-The important mental model is that this toggles display, not opacity and not entity lifetime. Setting `Display::None` removes the subtree from layout and hit testing, so surrounding nodes reflow and the hidden node does not flash or fade; the entity and its components stay alive and their state is preserved for when it becomes visible again. The sync system only writes when the computed display differs from the current value, keeping settled frames quiet. In the demo, an `Alpha` card and a `Beta` card each bind a `ReactiveVisible` predicate to a boolean; `Toggle Alpha` and `Toggle Beta` flip those flags, the caption reports the current value, and a false predicate collapses that card out of the column via `Display::None`.
+## Usage
 
-Accessibility: a `Display::None` subtree is absent from layout and cannot be reached by pointer or normal keyboard traversal, but visibility is not the same as removing semantics for every assistive-technology path, so avoid relying on display toggles to hide interactive controls from screen readers; use `ExcludeSemantics` or remove semantics deliberately. Known limitations: visibility is binary without animation (see `AnimatedVisibility` or `AnimatedOpacity`), the binding affects layout through `display` rather than Bevy's `Visibility` component, hiding a node does not restore focus automatically, and the predicate re-evaluates for every changed binding on each resource update.
+Build it with `ReactiveVisible::new(|state| -> bool)`. Register the resource using `AppReactiveUiExt::register_reactive_resource::<R>()`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `ReactiveVisible::new(predicate)` | Show the node when the predicate returns `true` |
+| `.with_display(Display::Grid)` | Return to this display mode when visible |
+
+When the predicate returns `true`, the node gets the display mode stored in `visible_display`. That defaults to `Display::DEFAULT` (flex). Use `with_display(Display::Grid)` or another mode when the element should return to a non-flex layout instead of flex.
+
+## Behaviour
+
+On add or change of the binding, and on every change of the bound resource, `sync_reactive_visible_system::<R>` evaluates the predicate. It writes `Node::display`. When the predicate returns `false`, it sets `Display::None`.
+
+This toggles display, not opacity and not entity lifetime. Setting `Display::None` removes the subtree from layout and hit testing. Surrounding nodes reflow. The hidden node does not flash or fade. The entity and its components stay alive. Their state is preserved for when it becomes visible again.
+
+The sync system only writes when the computed display differs from the current value. Settled frames stay quiet.
+
+In the demo, an `Alpha` card and a `Beta` card each bind a `ReactiveVisible` predicate to a boolean. `Toggle Alpha` and `Toggle Beta` flip those flags. The caption reports the current value. A false predicate collapses that card out of the column via `Display::None`.
+
+## Accessibility
+
+A `Display::None` subtree is absent from layout. It cannot be reached by pointer or normal keyboard traversal.
+
+Visibility is not the same as removing semantics for every assistive-technology path. Avoid relying on display toggles to hide interactive controls from screen readers. Use `ExcludeSemantics` or remove semantics deliberately.
+
+## Limitations
+
+Visibility is binary, without animation. See `AnimatedVisibility` or `AnimatedOpacity` for animated hiding.
+
+The binding affects layout through `display` rather than Bevy's `Visibility` component. Hiding a node does not restore focus automatically. The predicate re-evaluates for every changed binding on each resource update.
 
 ## Interactive demo
 
@@ -14,7 +45,9 @@ Accessibility: a `Display::None` subtree is absent from layout and cannot be rea
 
 ## Try it
 
-Press `Toggle Alpha` or `Toggle Beta` and watch the matching card leave the column when its predicate becomes false and return when it becomes true; the caption reports the flag's new value and notes `Display::None` when false. The other card stays put and layout reflows around the hidden one.
+- Press `Toggle Alpha` or `Toggle Beta`. Watch the matching card leave the column when its predicate becomes false. Watch it return when it becomes true.
+- The caption reports the flag's new value. It notes `Display::None` when false.
+- The other card stays put. Layout reflows around the hidden one.
 
 ## Minimal example
 

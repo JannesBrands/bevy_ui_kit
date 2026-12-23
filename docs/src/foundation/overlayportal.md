@@ -1,8 +1,49 @@
 # OverlayPortal
 
-`OverlayPortal` is the top-layer portal modeled on Flutter's `OverlayPortal` and overlay routes. Build it with `OverlayPortalBuilder::new()`, which spawns a portal root that also acts as a scrim when open, stores the `OverlayPortal` component, and registers a scrim-click observer. Defaults are `open: true`, `dismiss_on_scrim: true`, `dismiss_on_escape: true`, `maintain_state: false`, and no anchor. Anchor it with `.anchor(entity)` plus `.anchor_below()` or `.anchor_placement(OverlayAnchorPlacement::new().side(AnchorSide::Below).align(AnchorAlign::Start))`; `.open(false)` starts hidden, `.open_at(point)` opens at an explicit top-left, `.dismiss_on_scrim(false)` and `.dismiss_on_escape(false)` alter dismissal, and `.box_shadow(...)`, `.flip_to_fit(margin)`, and `.menu_placement(overlay_padding, attachment_offset)` configure placement.
+`OverlayPortal` is a top-layer portal. It is modelled on Flutter's `OverlayPortal` and overlay routes. Use it for menus and similar floating panels.
 
-Drive visibility through the `OverlayPortal` component (`show`, `hide`, `set_open`, `toggle`) or `OverlayPortalController` when using explicit positions; `sync_overlay_portals_system` applies open state by switching the root between `Display::Flex` and `Display::None` without despawning it. Escape closes only the topmost eligible open portal in the focused entity's ancestor chain, or the topmost fallback candidate when nothing is focused; scrim clicks close the clicked portal unless guarded. For separate mount state, `.separate_overlay_child(true)` plus `.overlay_child_builder(...)` mounts content in a child that is discarded on hide unless `maintain_state(true)`. In the demo, click Open menu to open or close the anchored menu, choose Item A or Item B to close it and report the selection, or click the panel (the portal root itself acts as the scrim) or press Escape to dismiss it. The panel adds no focus trap or semantics by itself: style it with theme surface colors, give menu items roles, and return focus deliberately. Positioning uses Bevy's popover delegation when the portal is a child of its anchor, and otherwise falls back to foundation math with a previous-frame layout contract.
+## Usage
+
+Build it with `OverlayPortalBuilder::new()`. This spawns a portal root. The root also acts as a scrim when open.
+
+The builder stores the `OverlayPortal` component. It also registers a scrim-click observer.
+
+Drive visibility through the `OverlayPortal` component, with `show`, `hide`, `set_open`, and `toggle`. Use `OverlayPortalController` when you work with explicit positions.
+
+## Options
+
+Defaults are `open: true`, `dismiss_on_scrim: true`, and `dismiss_on_escape: true`. Also `maintain_state: false`, and no anchor.
+
+| Method | Effect |
+| --- | --- |
+| `.anchor(entity)` | Anchors the portal to an entity. |
+| `.anchor_below()` | Places it below the anchor. |
+| `.anchor_placement(OverlayAnchorPlacement::new().side(AnchorSide::Below).align(AnchorAlign::Start))` | Sets the placement. |
+| `.open(false)` | Starts hidden. |
+| `.open_at(point)` | Opens at an explicit top-left point. |
+| `.dismiss_on_scrim(false)` | Does not close on a scrim click. |
+| `.dismiss_on_escape(false)` | Does not close on Escape. |
+| `.box_shadow(...)` | Configures the shadow. |
+| `.flip_to_fit(margin)` | Configures flipping to fit. |
+| `.menu_placement(overlay_padding, attachment_offset)` | Configures menu placement. |
+| `.separate_overlay_child(true)` | Mounts content in a separate child. |
+| `.overlay_child_builder(...)` | Builds that separate child. |
+
+## Behaviour
+
+- The `sync_overlay_portals_system` applies the open state. It switches the root between `Display::Flex` and `Display::None`, without despawning it.
+- A separate overlay child is discarded on hide, unless `maintain_state(true)` is set.
+- Escape closes only the topmost eligible open portal in the focused entity's ancestor chain. If nothing is focused, it closes the topmost fallback candidate.
+- Scrim clicks close the clicked portal, unless dismissal is guarded.
+- Positioning uses Bevy's popover delegation when the portal is a child of its anchor.
+
+## Accessibility
+
+The panel adds no focus trap and no semantics by itself. Style it with theme surface colors. Give menu items roles, and return focus deliberately.
+
+## Limitations
+
+- Without popover delegation, positioning falls back to foundation math. This uses a previous-frame layout contract.
 
 ## Interactive demo
 
@@ -12,7 +53,9 @@ Drive visibility through the `OverlayPortal` component (`show`, `hide`, `set_ope
 
 ## Try it
 
-Click Open menu to toggle the portal and watch the menu appear below the anchor. Pick Item A or Item B to close it and see the selection reported, or press Escape or click the panel (the portal root acts as the scrim) to close it and watch the status line update.
+- Click Open menu to toggle the portal. Watch the menu appear below the anchor.
+- Pick Item A or Item B to close it. See the selection reported.
+- Press Escape, or click the panel, to close it. The portal root acts as the scrim. Watch the status line update.
 
 ## Minimal example
 

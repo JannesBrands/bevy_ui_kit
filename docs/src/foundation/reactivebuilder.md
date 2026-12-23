@@ -1,10 +1,52 @@
 # ReactiveBuilder
 
-`ReactiveBuilder<R>` is the widget-returning reactive binding, the Bevy counterpart of Flutter's `ListenableBuilder` with a cached `child`. Give it a decision closure with `ReactiveBuilder::new(|state, previous| -> ReactiveOutput)` and register the resource through `AppReactiveUiExt::register_reactive_resource::<R>()`. The closure runs when the binding is added and whenever the bound resource changes. It receives the current resource and `previous: Option<Entity>`, the root entity spawned by the last `ReactiveOutput::spawn` pass if that entity is still alive, then returns either `ReactiveOutput::Keep` or `ReactiveOutput::spawn(element)`.
+`ReactiveBuilder<R>` is the widget-returning reactive binding. It is the Bevy counterpart of Flutter's `ListenableBuilder` with a cached `child`. Use it when a resource change should replace or keep a child widget.
 
-The two outcomes have different state semantics. `ReactiveOutput::spawn` despawns the binding's previous spawned root (never host-added siblings alongside it) and spawns the new `IntoUiElement` child in its place, so any focus, in-progress text edit, scroll position, or animation inside that old child is lost. `ReactiveOutput::Keep` leaves the existing child untouched, which preserves that state; on a first pass with no previous child, `Keep` leaves the binding childless. The binding also captures the ambient `TextDirection` at construction (`with_direction` overrides it), and `with_on_dispose` runs a callback exactly once when the component is removed or its entity despawns; that dispose hook runs inside lifecycle code and cannot issue commands. In the demo, `Cycle variant` runs the builder over a blue, amber, or green card while `Toggle Keep` switches between `ReactiveOutput::Spawn` and `ReactiveOutput::Keep`; a status caption reports the action or that `Keep` preserved the previous child.
+## Usage
 
-Accessibility: replacing child entities can drop assistive-technology and keyboard focus, so use `Keep` when interactive content should not be rebuilt, and give meaningful semantics to the container when its child changes. Limitations: the callback replaces a full spawned root rather than diffing internals, only one resource is bound per builder, and a previous root that was externally despawned simply reads as `None`.
+Give it a decision closure with `ReactiveBuilder::new(|state, previous| -> ReactiveOutput)`. Register the resource through `AppReactiveUiExt::register_reactive_resource::<R>()`.
+
+The closure runs when the binding is added. It runs again whenever the bound resource changes. It receives the current resource and `previous: Option<Entity>`. That is the root entity spawned by the last `ReactiveOutput::spawn` pass, if that entity is still alive.
+
+Return either `ReactiveOutput::Keep` or `ReactiveOutput::spawn(element)`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `ReactiveBuilder::new(closure)` | Set the decision closure |
+| `with_direction(...)` | Override the captured ambient `TextDirection` |
+| `with_on_dispose(...)` | Run a callback exactly once when the component is removed or its entity despawns |
+
+## Behaviour
+
+### Spawn
+
+`ReactiveOutput::spawn` despawns the binding's previous spawned root. It never despawns host-added siblings alongside it. It spawns the new `IntoUiElement` child in its place.
+
+Any focus, in-progress text edit, scroll position, or animation inside that old child is lost.
+
+### Keep
+
+`ReactiveOutput::Keep` leaves the existing child untouched. That preserves its state. On a first pass with no previous child, `Keep` leaves the binding childless.
+
+### Direction and dispose
+
+The binding captures the ambient `TextDirection` at construction. `with_direction` overrides it.
+
+`with_on_dispose` runs a callback exactly once when the component is removed or its entity despawns. That dispose hook runs inside lifecycle code. It cannot issue commands.
+
+### Demo
+
+`Cycle variant` runs the builder over a blue, amber, or green card. `Toggle Keep` switches between `ReactiveOutput::Spawn` and `ReactiveOutput::Keep`. A status caption reports the action, or that `Keep` preserved the previous child.
+
+## Accessibility
+
+Replacing child entities can drop assistive-technology and keyboard focus. Use `Keep` when interactive content should not be rebuilt. Give meaningful semantics to the container when its child changes.
+
+## Limitations
+
+The callback replaces a full spawned root rather than diffing internals. Only one resource is bound per builder. A previous root that was externally despawned simply reads as `None`.
 
 ## Interactive demo
 
@@ -14,7 +56,9 @@ Accessibility: replacing child entities can drop assistive-technology and keyboa
 
 ## Try it
 
-Press `Cycle variant` to rebuild the card through `ReactiveOutput::Spawn` and watch its label and color cycle from blue `Variant 0` to amber `Variant 1` to green `Variant 2`. Press `Toggle Keep`, then press `Cycle variant` again: the status caption reports `ReactiveOutput::Keep` and the displayed card stays on its previous variant while the resource advances. Disable `Keep` to spawn the current variant on the next pass.
+- Press `Cycle variant` to rebuild the card through `ReactiveOutput::Spawn`. Watch its label and color cycle from blue `Variant 0` to amber `Variant 1` to green `Variant 2`.
+- Press `Toggle Keep`, then press `Cycle variant` again. The status caption reports `ReactiveOutput::Keep`, and the displayed card stays on its previous variant while the resource advances.
+- Disable `Keep` to spawn the current variant on the next pass.
 
 ## Minimal example
 

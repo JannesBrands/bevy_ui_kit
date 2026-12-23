@@ -1,10 +1,88 @@
 # TwoDimensionalScrollView
 
-`TwoDimensionalScrollView` composes an outer vertical `ScrollView` with a single inner horizontal `ScrollView`; there is deliberately no second viewport engine. The builder pins both axes with `.extents(viewport, content)`: the outer gets the vertical content height, the inner gets the horizontal content width, and `.offsets(Vec2)` maps `x` to the inner view and `y` to the outer. `.physics`, `.vertical_physics`, `.horizontal_physics`, `.show_scrollbar`, `.min_extent`, `.anchor`, and `.size(Val, Val)` configure the composition, while `ParentElement` children belong to the inner content block.
+`TwoDimensionalScrollView` scrolls content on both axes. Use it when a grid or table needs vertical and horizontal scrolling together.
 
-Wheel and drag forwarding naturally routes vertical deltas over the inner view to the outer one and horizontal deltas into the inner view. Spawn inserts `TwoDimensionalRoot` on the outer root; `sync_two_dimensional_handles_system` reconciles `TwoDimensionalHandles { vertical, horizontal }` with `vertical_handle()` and `horizontal_handle()`. Move both axes together with `jump_two_dimensional_scroll_to(&mut writer, handles, target)` or `animate_two_dimensional_scroll_to(...)`. Both roots are standard scroll views with AccessKit scroll nodes, keyboard scrolling, clamped or bouncing physics, and scrollbars.
+It composes one outer vertical `ScrollView` with one inner horizontal `ScrollView`. There is deliberately no second viewport engine.
 
-The demo places a labeled 8 × 8 grid block (880 × 640 px, 110 × 80 px cells) inside a 760 × 220 px `TwoDimensionalScrollView` with scrollbars enabled. **Animate to far corner** animates the horizontal handle to 120 px and the vertical handle to 420 px in parallel over 0.35 s with `EaseInOut`, while **Back to origin** jumps both handles to zero. Known limitations: the content is one block sized in both axes, so the inner view's height follows the outer content; there is no diagonal cache geometry or `ChildVicinity` materialization. For huge virtualized vertical grids, prefer `VirtualGridView`; for independently virtualized sections, use `CustomScrollView`.
+## Usage
+
+Pin both axes with `.extents(viewport, content)`.
+
+- The outer view gets the vertical content height.
+- The inner view gets the horizontal content width.
+
+Set the start position with `.offsets(Vec2)`. `x` maps to the inner view. `y` maps to the outer view.
+
+`ParentElement` children belong to the inner content block.
+
+Spawn inserts `TwoDimensionalRoot` on the outer root.
+
+`sync_two_dimensional_handles_system` reconciles `TwoDimensionalHandles { vertical, horizontal }`.
+
+Read the handles with `vertical_handle()` and `horizontal_handle()`.
+
+Move both axes together:
+
+- `jump_two_dimensional_scroll_to(&mut writer, handles, target)`
+- `animate_two_dimensional_scroll_to(...)`
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.physics` | Configures the composition. |
+| `.vertical_physics` | Configures the composition. |
+| `.horizontal_physics` | Configures the composition. |
+| `.show_scrollbar` | Configures the composition. |
+| `.min_extent` | Configures the composition. |
+| `.anchor` | Configures the composition. |
+| `.size(Val, Val)` | Configures the composition. |
+
+## Behaviour
+
+Wheel and drag forwarding routes vertical deltas over the inner view to the outer view.
+
+Horizontal deltas go into the inner view.
+
+Both roots are standard scroll views.
+
+- Clamped or bouncing physics applies.
+- Scrollbars are available.
+
+### Accessibility
+
+Both roots have AccessKit scroll nodes.
+
+Keyboard scrolling works on both axes.
+
+### Demo contents
+
+The demo shows a labeled `8 × 8` grid block.
+
+- Block size: `880 × 640` px.
+- Cell size: `110 × 80` px.
+- Viewport: `760 × 220` px.
+- Scrollbars: enabled.
+
+**Animate to far corner** animates the horizontal handle to `120` px and the vertical handle to `420` px in parallel.
+
+It takes `0.35` s with `EaseInOut`.
+
+**Back to origin** jumps both handles to zero.
+
+## Limitations
+
+The content is one block sized in both axes.
+
+The inner view height follows the outer content.
+
+There is no diagonal cache geometry.
+
+There is no `ChildVicinity` materialization.
+
+For huge virtualized vertical grids, prefer `VirtualGridView`.
+
+For independently virtualized sections, use `CustomScrollView`.
 
 ## Interactive demo
 
@@ -14,7 +92,12 @@ The demo places a labeled 8 × 8 grid block (880 × 640 px, 110 × 80 px cells) 
 
 ## Try it
 
-Scroll the grid vertically and horizontally with the wheel, a drag, or the scrollbars, and watch the cell labels change across rows and columns. Press **Animate to far corner** to move both axes together to the bottom-right corner, then press **Back to origin** to jump both axes back to zero instantly. The two scrollbars reflect the independent vertical and horizontal offsets.
+- Scroll vertically and horizontally with the wheel, a drag, or the scrollbars.
+- Watch the cell labels change across rows and columns.
+- Press **Animate to far corner** to move both axes to the bottom-right corner.
+- Press **Back to origin** to jump both axes back to zero instantly.
+
+The two scrollbars show the independent vertical and horizontal offsets.
 
 ## Minimal example
 

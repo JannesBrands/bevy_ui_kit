@@ -1,10 +1,38 @@
 # KeyedList
 
-`KeyedList<K, R>` reconciles a resource-backed list of child rows by stable key. Construct it on a container entity with `KeyedList::new(extract_keys, build_item)`: `extract_keys` maps `&R` to `Vec<K>` in display order, and `build_item` receives `&K`, `&R`, `&mut Commands`, and the container entity to spawn and parent a row. Register the pair with `AppReactiveUiExt::register_keyed_list::<K, R>()` (plus `register_reactive_resource::<R>()` if other bindings share the resource). Keys are deduplicated preserving first-seen order; removed rows are despawned, new keys are built once, and surviving row entities are reordered into the new `Children` sequence.
+`KeyedList<K, R>` reconciles a resource-backed list of child rows by stable key. Use it when rows change over time but surviving rows must keep their state.
 
-Because surviving rows keep their entity identity, focus, scroll position, running animations, and any per-row components stay intact across reordering. By default a surviving row is not rebuilt, so its rendered content can go stale when data behind the same key changes; `.with_update_item(|key, state, commands, entity| ...)` installs an in-place refresh for survivors on each resource change. The refresh runs after removed rows are despawned and before children are reordered, while brand-new rows are only passed through `build_item`. The list owns the container's `Children` and replaces them with exactly the row entities. Before the change gate, the system also checks for externally despawned rows and rebuilds them even on an otherwise idle frame. In the demo, `Add`, `Remove last`, `Reverse`, and `Toggle first` mutate rows labelled `#1 · Alpha [open]` and `#2 · Beta [done]`, while a caption reports key order and row count; `Toggle first` refreshes the row marker via `with_update_item`.
+## Usage
 
-Accessibility: keeping row entities alive preserves keyboard focus and semantics, but removing the focused row requires the host to move focus deliberately; give rows appropriate roles and labels. Limitations: extraction allocates a key vector per pass, keys must be unique and stable, one resource binds per list, in-place refresh needs the explicit update callback, and the list owns the container's children.
+Construct it on a container entity with `KeyedList::new(extract_keys, build_item)`. `extract_keys` maps `&R` to `Vec<K>` in display order. `build_item` receives `&K`, `&R`, `&mut Commands`, and the container entity to spawn and parent a row.
+
+Register the pair with `AppReactiveUiExt::register_keyed_list::<K, R>()`. Add `register_reactive_resource::<R>()` if other bindings share the resource.
+
+## Options
+
+`.with_update_item(|key, state, commands, entity| ...)` installs an in-place refresh for surviving rows on each resource change.
+
+## Behaviour
+
+- Keys are deduplicated preserving first-seen order. Removed rows are despawned, new keys are built once, and surviving row entities are reordered into the new `Children` sequence.
+- Because surviving rows keep their entity identity, focus, scroll position, running animations, and any per-row components stay intact across reordering.
+- By default a surviving row is not rebuilt, so its rendered content can go stale when data behind the same key changes.
+- The refresh runs after removed rows are despawned and before children are reordered. Brand-new rows are only passed through `build_item`.
+- Before the change gate, the system also checks for externally despawned rows and rebuilds them even on an otherwise idle frame.
+
+In the demo, `Add`, `Remove last`, `Reverse`, and `Toggle first` mutate rows labelled `#1 · Alpha [open]` and `#2 · Beta [done]`, while a caption reports key order and row count. `Toggle first` refreshes the row marker via `with_update_item`.
+
+## Accessibility
+
+Keeping row entities alive preserves keyboard focus and semantics, but removing the focused row requires the host to move focus deliberately. Give rows appropriate roles and labels.
+
+## Limitations
+
+- Extraction allocates a key vector per pass.
+- Keys must be unique and stable.
+- One resource binds per list.
+- In-place refresh needs the explicit update callback.
+- The list owns the container's `Children` and replaces them with exactly the row entities.
 
 ## Interactive demo
 
@@ -14,7 +42,11 @@ Accessibility: keeping row entities alive preserves keyboard focus and semantics
 
 ## Try it
 
-Press `Add` and `Remove last` and watch the summary caption report the key order and row count; added rows use incrementing IDs such as `#3 · Item 3 [open]`. Press `Reverse` to reorder the rows in place, and `Toggle first` to flip the first row's `[open]`/`[done]` marker as its text refreshes through `with_update_item`.
+1. Press `Add` and `Remove last` and watch the summary caption report the key order and row count.
+2. Press `Reverse` to reorder the rows in place.
+3. Press `Toggle first` to flip the first row's `[open]`/`[done]` marker as its text refreshes through `with_update_item`.
+
+Added rows use incrementing IDs such as `#3 · Item 3 [open]`.
 
 ## Minimal example
 

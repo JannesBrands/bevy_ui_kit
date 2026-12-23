@@ -1,10 +1,45 @@
 # ScrollController & PrimaryScrollController
 
-Programmatic scrolling is message-driven and entity-based. `ScrollHandle` is a copyable reference to one view entity; `jump_scroll_to` and `animate_scroll_to` write `ScrollTo`, consumed by the scroll sync pass. On the state itself, `ScrollViewState::jump_to` applies an unclamped `forcePixels`-style target and then settles ballistically, so an out-of-range jump returns inside the legal range under clamping. `jump_to_without_settling` keeps the raw offset without settling, and `animate_to` interpolates over a duration and `EasingCurve`, reporting completion through `ScrollAnimationCompleted`.
+Programmatic scrolling here is message-driven and entity-based. Use a controller when several views must scroll together, or a handle when only one view must move.
 
-For many views at once, `ScrollControllerHandle::new("main")` names a `ControllerId`; attach roots with `ScrollView::controller("main")`, which inserts `ScrollControllerMembership` and reconciles into `ScrollControllerRegistry`. `ScrollToController` and `ScrollToPage` fan out to every attached view through `jump_to`, `animate_to`, `next_page`, and `previous_page`. `PrimaryScrollController` is an app-wide fallback target; a pane can shadow it with `PrimaryScrollControllerComponent`. Mark one view with `.primary(true)` to add `PrimaryScrollView`, then `ScrollToTop::all()` or `ScrollToTop::scoped(entity)` animates in-scope primary views to the top.
+## Usage
 
-The demo shows two 200 px-tall lists attached to the shared controller id `"demo-scroll"`; the left view also sets `.primary(true)` and the panel carries `PrimaryScrollControllerComponent::controller("demo-scroll")`. The **Controller jump to 280** button drives both views to 280 px at once, **Controller animate to top** animates both to the top over 0.3 s, and **ScrollToTop (primary)** animates only the left primary view to the top. Roots expose AccessKit scroll actions and value semantics, and keyboard scrolling shares the same state. Known limitations: there is no controller object holding a world, an animation aborted at a clamping boundary reports `completed: false`, and controller requests addressed to a controller with no attached views are simply dropped.
+Target one view with `ScrollHandle::new(view)`, a copyable reference to one view entity. Send `jump_scroll_to` or `animate_scroll_to` through a `ScrollTo` writer. The scroll sync pass consumes the message.
+
+Group views with a named controller. `ScrollControllerHandle::new("main")` names a `ControllerId`, and `ScrollView::controller("main")` attaches a view to it. The attach inserts `ScrollControllerMembership` and reconciles into `ScrollControllerRegistry`.
+
+Mark one view as the primary target with `.primary(true)`. This adds `PrimaryScrollView`. Send `ScrollToTop::all()` for every in-scope primary view, or `ScrollToTop::scoped(entity)` for one view.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `jump_scroll_to(...)` | Writes `ScrollTo` to jump one view to a target offset. |
+| `animate_scroll_to(...)` | Writes `ScrollTo` to animate one view over a duration. |
+| `ScrollViewState::jump_to` | Applies an unclamped `forcePixels`-style target, then settles ballistically. |
+| `jump_to_without_settling` | Keeps the raw offset without settling. |
+| `animate_to` | Interpolates over a duration and an `EasingCurve`. |
+| `next_page` / `previous_page` | Move by one page through controller fan-out. |
+| `ScrollToTop::all()` | Animates in-scope primary views to the top. |
+| `ScrollToTop::scoped(entity)` | Animates one primary view to the top. |
+
+Completion of `animate_to` is reported through `ScrollAnimationCompleted`.
+
+## Behaviour
+
+`ScrollToController` and `ScrollToPage` fan out to every attached view. They use `jump_to`, `animate_to`, `next_page`, and `previous_page`. On the state itself, an out-of-range `jump_to` returns inside the legal range under clamping, because the jump settles ballistically.
+
+`PrimaryScrollController` is an app-wide fallback target. A pane can shadow it with `PrimaryScrollControllerComponent`. In the demo, the panel carries `PrimaryScrollControllerComponent::controller("demo-scroll")` for two `200 px`-tall lists that share the controller id `"demo-scroll"`.
+
+## Accessibility
+
+Roots expose AccessKit scroll actions and value semantics. Keyboard scrolling shares the same state as programmatic scrolling, so both paths report the same values.
+
+## Limitations
+
+- There is no controller object holding a world.
+- An animation aborted at a clamping boundary reports `completed: false`.
+- Controller requests addressed to a controller with no attached views are dropped.
 
 ## Interactive demo
 
@@ -14,7 +49,10 @@ The demo shows two 200 px-tall lists attached to the shared controller id `"demo
 
 ## Try it
 
-Press **Controller jump to 280** and **Controller animate to top** to watch both lists move together, since they share the `"demo-scroll"` controller id. Then press **ScrollToTop (primary)** to see only the left, primary list animate back to the top. You can also scroll either list directly with the wheel, drag, or scrollbar.
+- Press **Controller jump to 280** to drive both lists to `280 px` at once. Both lists share the `"demo-scroll"` controller id.
+- Press **Controller animate to top** to animate both lists to the top over `0.3 s`.
+- Press **ScrollToTop (primary)** to animate only the left, primary list to the top.
+- Scroll either list directly with the wheel, a drag, or the scrollbar.
 
 ## Minimal example
 

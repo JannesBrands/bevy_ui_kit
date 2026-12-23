@@ -1,10 +1,55 @@
 # AnimatedVisibility
 
-`AnimatedVisibility` is a Bevy extension that fades a container in and out and collapses it from layout when fully hidden. Create it with `AnimatedVisibility::new(visible, duration)` for a timed fade or `AnimatedVisibility::new_spring(visible, spring)` for a spring driver. Configure `.reverse_duration(...)` and `.switch_out_curve(...)` for the hide leg, `.visible_display(Display)` to choose the display mode restored while visible (flex by default), and the usual `.duration(...)`, `.curve(...)`, and `.on_end(bool)`. An authored `.opacity(...)` is preserved through `AnimatedVisibilityStyle` as a static base opacity multiplied into the animated progress.
+`AnimatedVisibility` is a Bevy extension that fades a container in and out. It collapses the container from layout when fully hidden. Use it to show and hide content with a fade.
 
-Call `AnimatedVisibilityState::set_visible(bool)` on the spawned entity. Hiding animates progress toward `0.0` and only then applies `Display::None`; showing restores the visible display mode immediately while fading in. Timed builders automatically insert `AnimatedVisibilityTimed`, which watches logical visibility flips and starts a fade using the configured reverse duration and switch-out curve. You can also insert `AnimatedVisibilityTimed` manually and call `set_visible(visible, current, duration, curve)`, configure `.reverse_duration(...)` or `.switch_out_curve(...)`, clear the override with `.clear()`, and read `.value()`. Completion emits `AnimatedPrimitiveCompleted` once per timed fade.
+## Usage
 
-The demo toggles a single `280×110` purple panel with a `0.45 s` `EaseInOutCubic` show transition and a `0.30 s` `EaseIn` hide transition that collapses the node to `Display::None` only after the fade. The status line reports whether it is showing or hiding and completion. `AnimatedVisibility` is exclusive with `AnimatedBoxState` because both write `Node`, and it must not share an entity with `AnimatedOpacityState` because both own `UiOpacity`. Under `UiMotionConfig`, timed fades follow `ReducedMotionStyle::Scale` or `Snap`, while spring progress snaps immediately.
+Create a timed fade with `AnimatedVisibility::new(visible, duration)`.
+
+Create a spring-driven fade with `AnimatedVisibility::new_spring(visible, spring)`.
+
+Call `AnimatedVisibilityState::set_visible(bool)` on the spawned entity.
+
+Timed builders automatically insert `AnimatedVisibilityTimed`.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `.reverse_duration(...)` | Hide-leg duration |
+| `.switch_out_curve(...)` | Hide-leg curve |
+| `.visible_display(Display)` | Display restored while visible; flex by default |
+| `.duration(...)` | Duration |
+| `.curve(...)` | Curve |
+| `.on_end(bool)` | On-end flag |
+| `.opacity(...)` | Static base opacity via `AnimatedVisibilityStyle` |
+
+## Behaviour
+
+- Hiding animates progress toward `0.0`.
+- Hiding applies `Display::None` only after the fade.
+- Showing restores the visible display mode immediately while fading in.
+- An authored `.opacity(...)` is preserved as a static base opacity multiplied into the animated progress.
+- `AnimatedVisibilityTimed` watches logical visibility flips.
+- It starts a fade using the configured reverse duration and switch-out curve.
+- You can also insert `AnimatedVisibilityTimed` manually.
+- Call `set_visible(visible, current, duration, curve)` on it.
+- Configure `.reverse_duration(...)` or `.switch_out_curve(...)` on it.
+- Clear the override with `.clear()`.
+- Read `.value()`.
+- Completion emits `AnimatedPrimitiveCompleted` once per timed fade.
+- The demo toggles a single `280×110` purple panel.
+- The show transition is `0.45 s` with `EaseInOutCubic`.
+- The hide transition is `0.30 s` with `EaseIn`.
+- The hide transition collapses the node to `Display::None` only after the fade.
+- The status line reports whether it is showing or hiding and completion.
+- Under `UiMotionConfig`, timed fades follow `ReducedMotionStyle::Scale` or `Snap`.
+- Under `UiMotionConfig`, spring progress snaps immediately.
+
+## Limitations
+
+- `AnimatedVisibility` is exclusive with `AnimatedBoxState` because both write `Node`.
+- It must not share an entity with `AnimatedOpacityState` because both own `UiOpacity`.
 
 ## Interactive demo
 
@@ -14,7 +59,11 @@ The demo toggles a single `280×110` purple panel with a `0.45 s` `EaseInOutCubi
 
 ## Try it
 
-Press **Toggle visibility** to hide the panel and watch it fade out before collapsing out of layout, then press it again to restore its display mode and fade back in. Press mid-transition to reverse from the current fade, and read the status line for the active timing and completion.
+- Press **Toggle visibility** to hide the panel.
+- Watch it fade out before collapsing out of layout.
+- Press it again to restore its display mode and fade back in.
+- Press mid-transition to reverse from the current fade.
+- Read the status line for the active timing and completion.
 
 ## Minimal example
 

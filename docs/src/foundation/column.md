@@ -1,10 +1,41 @@
 # Column
 
-`Column` is the vertical flex container and the counterpart to `Row`. It defaults to `CrossAxisAlignment::Center` and records `MainAxisSize::Max` in its runtime marker, yet its spawn height stays `auto`: with `UiFoundationPlugin` registered, `sync_flex_runtime_system` raises the height to a definite parent's content height, while an auto-height parent such as a scrolling page, card, or `Wrap` run keeps the natural shrink-wrap. Call `.main_axis_size(MainAxisSize::Min)` to opt out and stay content-sized everywhere. The other builders mirror `Row`: `.main_axis_alignment(MainAxisAlignment)`, `.cross_axis_alignment(CrossAxisAlignment)`, `.spacing(px)` for the vertical gap, `.text_direction(TextDirection)`, `.vertical_direction(VerticalDirection)`, and `.clip(bool)`.
+`Column` is the vertical flex container. It lays out children from top to bottom. It is the counterpart to `Row`. Use it when you need a vertical stack.
 
-Because baseline alignment is defined only on a horizontal main axis, `CrossAxisAlignment::Baseline` on a vertical column maps to flex-start, matching Flutter. Combine `Column` with `Styled` padding, backgrounds, and sizes, and append children with `ParentElement::child` or `.children(...)`. Keep reading order in the spawn order; visual alignment does not change the semantic order exposed to assistive technology. Runtime sizing writes settle in the next layout pass after children or the parent resize, the documented one-pass Bevy/Taffy boundary.
+## Usage
 
-Inside a bounded parent the column spreads children over the available height; inside an auto-height parent it hugs its content instead of pushing following siblings out of view.
+Create a `Column` with `Column::new()`. Append children with `ParentElement::child` or `.children(...)`. Combine `Column` with `Styled` padding, backgrounds, and sizes.
+
+## Options
+
+The builder methods mirror `Row`.
+
+| Method | Effect |
+| --- | --- |
+| `.main_axis_alignment(MainAxisAlignment)` | Sets the alignment along the vertical main axis. |
+| `.cross_axis_alignment(CrossAxisAlignment)` | Sets the alignment across the column. The default is `CrossAxisAlignment::Center`. |
+| `.main_axis_size(MainAxisSize)` | Sets the main-axis size. The runtime marker records `MainAxisSize::Max` by default. Use `MainAxisSize::Min` to stay content-sized everywhere. |
+| `.spacing(px)` | Sets the vertical gap between children. |
+| `.text_direction(TextDirection)` | Sets the text direction. |
+| `.vertical_direction(VerticalDirection)` | Sets the vertical direction. |
+| `.clip(bool)` | Sets whether the column clips its content. |
+
+## Behaviour
+
+- The spawn height stays `auto`.
+- With `UiFoundationPlugin` registered, `sync_flex_runtime_system` raises the height to a definite parent's content height.
+- An auto-height parent keeps the natural shrink-wrap. Examples are a scrolling page, a card, or a `Wrap` run.
+- Inside a bounded parent, the column spreads children over the available height.
+- Inside an auto-height parent, the column hugs its content. It does not push following siblings out of view.
+- Baseline alignment is defined only on a horizontal main axis. So `CrossAxisAlignment::Baseline` on a vertical column maps to flex-start. This matches Flutter.
+
+## Accessibility
+
+Keep the reading order in the spawn order. Visual alignment does not change the semantic order exposed to assistive technology.
+
+## Limitations
+
+- Runtime sizing writes settle in the next layout pass after children or the parent resize. This is the documented one-pass Bevy/Taffy boundary.
 
 ## Interactive demo
 
@@ -14,7 +45,8 @@ Inside a bounded parent the column spreads children over the available height; i
 
 ## Try it
 
-Click **Cycle alignment** to cycle the column of three tiles (Top, Middle, Bottom) through vertical start, center, end, and space-between. The column stays 104 px high with 6 px spacing; there are no height, cross-axis, gap, `MainAxisSize`, or child-count controls.
+- Click **Cycle alignment**. The column of three tiles (`Top`, `Middle`, `Bottom`) cycles through vertical start, center, end, and space-between.
+- The column stays `104 px` high with `6 px` spacing. There are no height, cross-axis, gap, `MainAxisSize`, or child-count controls.
 
 ## Minimal example
 

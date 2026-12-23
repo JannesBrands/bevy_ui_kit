@@ -1,10 +1,44 @@
 # AnimatedPositioned
 
-`AnimatedPositioned` animates the absolute insets of a node, mirroring Flutter's widget for use inside a `Stack`. Construct it with `AnimatedPositioned::new(duration)` or `AnimatedPositioned::new_spring(spring)`; both set `position_type` to `PositionType::Absolute`. Author initial insets with the builder methods `.left(Val)`, `.top(Val)`, `.right(Val)`, and `.bottom(Val)`, using pixel values to seed the animation. The spawned `AnimatedPositionedState` stores per-edge springs and timed overrides; retarget with `set_target_left(Option<f32>)`, `set_target_top`, `set_target_right`, or `set_target_bottom`, or with explicit `set_timed_left(left, duration, curve)` and its siblings.
+`AnimatedPositioned` animates the absolute insets of a node. Use it inside a `Stack` to move a child to a new edge position.
 
-Passing `None` to a target setter restores that edge to `Val::Auto`; finite pixel targets retarget through the installed driver. Timed transitions default to `EasingCurve::Linear`, accept `.curve(...)`, and emit `AnimatedPrimitiveCompleted` once when the edge group settles unless `.on_end(false)` is set. Retargeting one edge re-seeds every existing timed edge from its rendered value. Because the node is absolutely positioned, it is removed from normal flex flow and is laid out relative to its containing block, so place it under a sized `Stack`.
+## Usage
 
-The demo moves a tile between `left 24 px · top 28 px` and `left 252 px · top 140 px` over `0.55 s` with `EaseInOutCubic`, reporting the destination inset and completion in the status line. Under `UiMotionConfig`, timed insets follow `ReducedMotionStyle::Scale` or `Snap`, while spring-driven insets snap immediately when reduced motion is active. Percentage or `Auto` inset interpolation is not modelled; only finite pixel insets animate, and the widget does not combine transform offsets with inset layout.
+Construct it with `AnimatedPositioned::new(duration)` or `AnimatedPositioned::new_spring(spring)`. Both set `position_type` to `PositionType::Absolute`.
+
+Author initial insets with `.left(Val)`, `.top(Val)`, `.right(Val)`, and `.bottom(Val)`. Use pixel values to seed the animation.
+
+The spawned `AnimatedPositionedState` stores per-edge springs and timed overrides. Retarget with `set_target_left(Option<f32>)`, `set_target_top`, `set_target_right`, or `set_target_bottom`. Use `set_timed_left(left, duration, curve)` and its siblings for explicit timing.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.curve(...)` | Set the timed curve. The default is `EasingCurve::Linear`. |
+| `.on_end(false)` | Suppress `AnimatedPrimitiveCompleted`. |
+
+Passing `None` to a target setter restores that edge to `Val::Auto`. Finite pixel targets retarget through the installed driver.
+
+## Behaviour
+
+### Layout
+
+The node is absolutely positioned. It leaves normal flex flow and lays out relative to its containing block. Place it under a sized `Stack`.
+
+### Motion and events
+
+Timed transitions emit `AnimatedPrimitiveCompleted` once when the edge group settles, unless `.on_end(false)` is set.
+
+Retarget one edge and every existing timed edge re-seeds from its rendered value.
+
+Under `UiMotionConfig`, timed insets follow `ReducedMotionStyle::Scale` or `Snap`. Spring-driven insets snap at once when reduced motion is active.
+
+## Limitations
+
+- Percentage and `Auto` inset interpolation is not modelled. Only finite pixel insets animate.
+- Transform offsets do not combine with inset layout.
+
+The demo status line reports the destination inset and completion.
 
 ## Interactive demo
 
@@ -14,7 +48,9 @@ The demo moves a tile between `left 24 px · top 28 px` and `left 252 px · top 
 
 ## Try it
 
-Press **Move corner / return** to fly the tile between the upper-left and lower-right insets, and press it again mid-flight to retarget from the current position. Watch the status line report the target `left` and `top` values, then confirm completion when the inset transition settles.
+- Press **Move corner / return**. The tile moves between `left 24 px`, `top 28 px` and `left 252 px`, `top 140 px` over `0.55 s` with `EaseInOutCubic`.
+- Press again mid-flight. The tile retargets from the current position.
+- Watch the status line for the target `left` and `top` values and completion.
 
 ## Minimal example
 

@@ -1,10 +1,49 @@
 # CustomScrollView
 
-`CustomScrollView` composes sliver sections on the foundation scroll viewport rather than introducing a second engine. The root is a regular scroll view with `ScrollViewState`, `ScrollPosition`, wheel/drag/keyboard input, notifications, scrollbars, and accessibility; a spacer carries the total scroll extent, section containers are absolutely positioned inside it, and each section materializes only cache-window items. The pure protocol lives in `SliverConstraints`, `SliverGeometry`, and the `Sliver` trait, laid out by `layout_sliver_sequence` and driven by `sync_sliver_viewport_system`. Sections are built from `SliverSection` values or a `SliverSections` collection.
+`CustomScrollView` composes sliver sections on the foundation scroll viewport. It does not introduce a second engine.
 
-Build the sequence with `.sliver(section)` or `.slivers(vec)`. `SliverSection` constructors cover `to_box`, `fixed_extent_list`, `list`, `list_with_extents_fn`, `measured_list`, `grid`, `padding`, and persistent-header helpers. Viewport options include `.viewport_extent(...)`, `.cache_extent_px(...)`, `.offset_px(...)`, `.physics(...)`, `.scroll_config(...)`, `.show_scrollbar(true)`, `.controller(...)`, `.primary(...)`, `.restoration_id(...)`, `.restoration_bucket(...)`, `.keep_scroll_offset(...)`, `.overscroll_indicator(...)`, and `.overscroll_glow_color(...)`. `.paint_order(SliverPaintOrder::FirstIsTop | LastIsTop)` stamps a local `ZIndex` ramp on section containers (`FirstIsTop` is the default so pinned headers paint above following sections). `.reverse(...)` or `.axis_direction(...)`, `.center_sliver(index)` with `.anchor(fraction)`, and `.shrink_wrap(true)` adjust composition.
+## Usage
 
-The demo composes three sections in one 760 × 230 px viewport: an 84 px banner box sliver, an 18-item fixed-extent list with 38 px rows, and a 30-tile three-column grid section with 4 px spacing. **Top** jumps to zero and **Jump to grid section** animates to 820 px over 0.3 s with `EaseInOut`. Known limitations: the kept offset stays in window-start terms for centered layouts, persistent headers in reverse-growth sections paint at their spacer slot rather than pinning, header stretch and snap animations are not modeled, and custom rendering slivers plug into the protocol helpers rather than adding `SliverSection` variants.
+Build the sequence with `.sliver(section)` or `.slivers(vec)`. Sections are built from `SliverSection` values or a `SliverSections` collection.
+
+The root is a regular scroll view. It has `ScrollViewState`, `ScrollPosition`, wheel/drag/keyboard input, notifications, scrollbars, and accessibility. A spacer carries the total scroll extent. Section containers are absolutely positioned inside it. Each section materializes only cache-window items.
+
+The pure protocol lives in `SliverConstraints`, `SliverGeometry`, and the `Sliver` trait. `layout_sliver_sequence` lays it out. `sync_sliver_viewport_system` drives it.
+
+## Options
+
+`SliverSection` constructors cover `to_box`, `fixed_extent_list`, `list`, `list_with_extents_fn`, `measured_list`, `grid`, `padding`, and persistent-header helpers. Paint order uses `.paint_order(SliverPaintOrder::FirstIsTop | LastIsTop)`.
+
+| Method | Effect |
+| --- | --- |
+| `.viewport_extent(...)` | Sets the viewport extent. |
+| `.cache_extent_px(...)` | Sets the cache extent in pixels. |
+| `.offset_px(...)` | Sets the offset in pixels. |
+| `.physics(...)` | Sets the scroll physics. |
+| `.scroll_config(...)` | Sets the scroll configuration. |
+| `.show_scrollbar(true)` | Shows the scrollbar. |
+| `.controller(...)` | Sets the controller. |
+| `.primary(...)` | Sets the primary flag. |
+| `.restoration_id(...)` | Sets the restoration id. |
+| `.restoration_bucket(...)` | Sets the restoration bucket. |
+| `.keep_scroll_offset(...)` | Sets whether to keep the scroll offset. |
+| `.overscroll_indicator(...)` | Sets the overscroll indicator. |
+| `.overscroll_glow_color(...)` | Sets the overscroll glow color. |
+| `.paint_order(...)` | Stamps a local `ZIndex` ramp on section containers. `FirstIsTop` is the default. |
+| `.reverse(...)` | Adjusts composition by reversing. |
+| `.axis_direction(...)` | Adjusts composition by axis direction. |
+| `.center_sliver(index)` with `.anchor(fraction)` | Adjusts composition around the centered sliver. |
+| `.shrink_wrap(true)` | Adjusts composition by shrink-wrapping. |
+
+## Behaviour
+
+- `FirstIsTop` is the default paint order. Pinned headers paint above following sections.
+
+## Limitations
+
+- The kept offset stays in Flutter pixels for centered layouts. Only the spacer and painted position use the window start.
+- Persistent headers in reverse-growth sections pin to their flipped leading edge. They paint from their layout paint position, not their spacer slot.
+- Custom rendering slivers plug into the protocol helpers. They do not add `SliverSection` variants.
 
 ## Interactive demo
 
@@ -14,7 +53,11 @@ The demo composes three sections in one 760 × 230 px viewport: an 84 px banner 
 
 ## Try it
 
-Scroll with the wheel or drag through the three composited sections: the blue banner, the fixed-extent list rows, and the three-column numbered grid. Press **Jump to grid section** to animate into the grid, then press **Top** to jump back to the banner.
+The demo composes three sections in one `760 × 230 px` viewport. They are an `84 px` banner box sliver, an `18`-item fixed-extent list with `38 px` rows, and a `30`-tile three-column grid section with `4 px` spacing.
+
+1. Scroll with the wheel or drag through the three composited sections. They are the blue banner, the fixed-extent list rows, and the three-column numbered grid.
+2. Press **Jump to grid section**. It animates to `820 px` over `0.3 s` with `EaseInOut` into the grid.
+3. Press **Top**. It jumps to zero and back to the banner.
 
 ## Minimal example
 

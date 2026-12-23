@@ -1,10 +1,49 @@
 # Table
 
-`Table` arranges rows into a fixed column grid and mirrors Flutter's `Table`. Build it with `Table::new()`, append row wrappers using `.row(TableRow::new().child(...))`, and describe columns with `.column_width(TableColumnWidth)` per column or `.default_column_width(...)` for the rest (default `Flex(1.0)`). `TableColumnWidth` offers `Flex(f32)`, `Fixed(px)`, `Fraction(0.0..=1.0)`, `Percent(0..=100)`, `Intrinsic { flex: Option<f32> }`, `Auto`, `MinContent`, `MaxContent`, and recursive `Min`/`Max` combinators; the enum is `Clone` rather than `Copy`. Set `.vertical_alignment(TableCellVerticalAlignment)` for `Top`, `Middle`, `Bottom`, `Baseline`, or `Fill`, and `.text_direction(TextDirection)` to mirror column order for RTL.
+`Table` arranges rows into a fixed column grid and mirrors Flutter's `Table`. Use it for tabular data with aligned columns.
 
-Wrap cells in `TableCell::new()` to stamp per-cell `.vertical_alignment(...)` or `.horizontal_alignment(Alignment)`; unset vertical alignment falls back to the table default, and unset horizontal alignment stretches across the column track. Rows must be non-empty and share the same cell count (debug-asserted), while release builds flatten to the widest row. Analytic width policies resolve natively as grid tracks; intrinsic and combinator policies are priced at runtime by `sync_table_runtime_system`, so their spawn tracks are a first-frame approximation. Borders and row decorations are deliberately not modeled — style cells with padding and background colors instead — and a host `column_gap` is not deducted from priced widths.
+## Usage
 
-The demo shows a three-column Metric/Now/Goal table and switches column-width policies between all-flex and a mixed fixed/intrinsic/flex layout. Keep header and data cells in reading order so assistive technology hears rows consistently.
+Build it with `Table::new()`. Append row wrappers with `.row(TableRow::new().child(...))`.
+
+Wrap cells in `TableCell::new()` when you need per-cell alignment. See `Options` below.
+
+Rows must be non-empty and share the same cell count. This is debug-asserted. Release builds flatten to the widest row.
+
+## Options
+
+Describe columns with `.column_width(TableColumnWidth)` per column. Use `.default_column_width(...)` for the rest. The default is `Flex(1.0)`. The enum is `Clone` rather than `Copy`.
+
+| `TableColumnWidth` | Meaning |
+| --- | --- |
+| `Flex(f32)` | Share the remaining space. |
+| `Fixed(px)` | Fixed width in pixels. |
+| `Fraction(f32)` | Fraction of the table width. Values above `1.0` overflow. |
+| `Percent(0..=100)` | Percentage of the table width. |
+| `Intrinsic { flex: Option<f32> }` | Size to cell content. |
+| `Auto` | Automatic width. |
+| `MinContent` | Minimum content width. |
+| `MaxContent` | Maximum content width. |
+| `Min` / `Max` | Recursive combinators. |
+
+Set `.vertical_alignment(TableCellVerticalAlignment)` for `Top`, `Middle`, `Bottom`, `Baseline`, or `Fill`. Set `.text_direction(TextDirection)` to mirror column order for RTL.
+
+Per cell, stamp `.vertical_alignment(...)` or `.horizontal_alignment(Alignment)` via `TableCell::new()`. Unset vertical alignment falls back to the table default. Unset horizontal alignment stretches across the column track.
+
+## Behaviour
+
+Analytic width policies resolve natively as grid tracks. Intrinsic and combinator policies are priced at runtime by `sync_table_runtime_system`. So their spawn tracks are a first-frame approximation.
+
+The demo shows a three-column `Metric`/`Now`/`Goal` table. It switches column-width policies between all-flex and a mixed fixed/intrinsic/flex layout.
+
+## Accessibility
+
+Keep header and data cells in reading order. Then assistive technology hears rows consistently.
+
+## Limitations
+
+- Borders are modelled with `Table::border(...)`. Row decorations are modelled too, but only as a background color and corner radius.
+- A host `column_gap` is not deducted from priced widths.
 
 ## Interactive demo
 
@@ -14,7 +53,9 @@ The demo shows a three-column Metric/Now/Goal table and switches column-width po
 
 ## Try it
 
-Click **Cycle column policies** to swap the three columns between `Flex(2.0)`, `Flex(1.0)`, `Flex(1.0)` and `Fixed(110.0)`, `Intrinsic { flex: None }`, `Flex(1.0)`, and watch the Metric/Now/Goal and data rows redistribute. The demo has no cell-text, alignment, fraction, or RTL controls.
+1. Click **Cycle column policies**. The three columns swap between `Flex(2.0)`, `Flex(1.0)`, `Flex(1.0)` and `Fixed(110.0)`, `Intrinsic { flex: None }`, `Flex(1.0)`.
+2. Watch the `Metric`/`Now`/`Goal` and data rows redistribute.
+3. Note the limits. The demo has no cell-text, alignment, fraction, or RTL controls.
 
 ## Minimal example
 

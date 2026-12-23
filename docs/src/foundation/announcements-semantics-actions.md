@@ -1,10 +1,55 @@
 # Announcements & Semantics Actions
 
-This sample covers the two runtime halves of foundation accessibility: live announcements and dispatched semantics actions. Call `announce(&mut commands, entity, message, live)` to announce a message without moving focus, using `accesskit::Live::Polite` or `Live::Assertive`. `announce` models Flutter's `SemanticsService.sendAnnouncement` as a short-lived live-region override: it writes the message and politeness onto the entity's `AccessibilityNode` (creating `Role::Status` when none exists), records that state in an `AnnounceOverride`, and re-applies it each frame so same-frame property or merge rewrites cannot erase it. `sync_announce_overrides_system` restores the node's own label and live politeness after `ANNOUNCE_TTL_SECS` (3.0 seconds); re-announcing replaces it and restarts the timer, and an empty message is a no-op.
+This sample covers the two runtime halves of foundation accessibility: live announcements and dispatched semantics actions. Use `announce` to announce a message without moving focus. Use action dispatch to turn accessibility requests into entity events.
 
-The other half is action dispatch. `handle_accessibility_action_requests`, registered by `UiFoundationPlugin`, translates AccessKit `ActionRequest` messages into entity events: `Click` becomes Bevy's `Activate`, `Focus` assigns input focus, scroll requests target the nearest scroll root, and text selection or replacement applies to a `FormFieldState`. Ranged, value, disclosure, and custom requests emit `SemanticsIncrement`, `SemanticsDecrement`, `SemanticsSetValue`, `SemanticsExpand`, `SemanticsCollapse`, `SemanticsCustomAction` with its `action_id`, and `SemanticsScrollIntoView` with an optional hint. Preset custom actions (long press, dismiss, copy, cut, paste) use reserved ids `-1001` through `-1005` and builders like `long_press_action()`. In the demo, `Announce status` and `Announce alert` call `announce` with politeness captured from a blurred hidden form field, while `Increment`, `Decrement`, `Set value`, and `Long-press` dispatch actions to `Volume` and `Display name`; the event log keeps the last four entries; pressing announce before the live template initializes logs a still-initializing notice.
+## Announcements
 
-Handle these events with observers (`On<SemanticsIncrement>`, `On<SemanticsCustomAction>`, and so on) and update widget state yourself. Requests with invalid payloads are dropped, as are unsupported actions like `Blur`, tooltip, and context menus. ScrollIntoView carries only an optional hint, announcements are a timed label override rather than a one-shot platform event, and custom action ids should avoid the reserved negative range outside presets.
+Call `announce(&mut commands, entity, message, live)`.
+
+Use `accesskit::Live::Polite` or `Live::Assertive`.
+
+- `announce` models Flutter's `SemanticsService.sendAnnouncement` as a short-lived live-region override.
+- It writes the message and politeness onto the entity's `AccessibilityNode`.
+- It creates `Role::Status` when none exists.
+- It records that state in an `AnnounceOverride`.
+- It re-applies it each frame so same-frame property or merge rewrites cannot erase it.
+- `sync_announce_overrides_system` restores the node's own label and live politeness after `ANNOUNCE_TTL_SECS` (`3.0` seconds).
+- Re-announcing replaces it and restarts the timer.
+- An empty message is a no-op.
+- In the demo, `Announce status` and `Announce alert` call `announce` with politeness captured from a blurred hidden form field.
+- Pressing announce before the live template initializes logs a still-initializing notice.
+
+## Action dispatch
+
+`handle_accessibility_action_requests` is registered by `UiFoundationPlugin`.
+
+It translates AccessKit `ActionRequest` messages into entity events:
+
+- `Click` becomes Bevy's `Activate`.
+- `Focus` assigns input focus.
+- Scroll requests target the nearest scroll root.
+- Text selection or replacement applies to a `FormFieldState`.
+- Ranged, value, disclosure, and custom requests emit `SemanticsIncrement`, `SemanticsDecrement`, `SemanticsSetValue`, `SemanticsExpand`, and `SemanticsCollapse`.
+- They also emit `SemanticsCustomAction` with its `action_id`.
+- They also emit `SemanticsScrollIntoView`.
+- Preset custom actions (long press, dismiss, copy, cut, paste) use reserved ids `-1001` through `-1005`.
+- Presets use builders like `long_press_action()`.
+- In the demo, `Increment`, `Decrement`, `Set value`, and `Long-press` dispatch actions to `Volume` and `Display name`.
+- The event log keeps the last four entries.
+
+## Handling events
+
+Handle these events with observers (`On<SemanticsIncrement>`, `On<SemanticsCustomAction>`, and so on).
+
+Update widget state yourself.
+
+## Limitations
+
+- Requests with invalid payloads are dropped.
+- Unsupported actions like `Blur`, tooltip, and context menus are dropped.
+- `SemanticsScrollIntoView` carries only an optional hint.
+- Announcements are a timed label override rather than a one-shot platform event.
+- Custom action ids should avoid the reserved negative range outside presets.
 
 ## Interactive demo
 
@@ -14,7 +59,13 @@ Handle these events with observers (`On<SemanticsIncrement>`, `On<SemanticsCusto
 
 ## Try it
 
-Press `Announce status` or `Announce alert` to log an `announce(...)` line and update the live-region target text to `Last announcement: ...`; if pressed before the hidden live template has been focused and blurred, the log reports `announce: live template is still initializing`. Use `Increment`, `Decrement`, `Set value`, and `Long-press` to dispatch semantics actions against the `Volume` slider (steps of 5, clamped to 0–100) and `Display name` field (set to `Grace Hopper`), then read the event log for each `Semantics*` line.
+- Press `Announce status` or `Announce alert` to log an `announce(...)` line.
+- The live-region target text updates to `Last announcement: ...`.
+- If pressed before the hidden live template has been focused and blurred, the log reports `announce: live template is still initializing`.
+- Use `Increment`, `Decrement`, `Set value`, and `Long-press` to dispatch semantics actions against the `Volume` slider.
+- The slider steps by `5` and is clamped to `0`–`100`.
+- The `Display name` field is set to `Grace Hopper`.
+- Read the event log for each `Semantics*` line.
 
 ## Minimal example
 

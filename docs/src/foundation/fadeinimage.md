@@ -1,10 +1,48 @@
 # FadeInImage
 
-`FadeInImage` overlays a target image on a placeholder and reveals it with an opacity transition. Create it with `FadeInImage::new(placeholder, image)` using two `Handle<Image>` values. The placeholder sizes the box, while the target image is positioned absolutely over it and starts transparent. Defaults mirror Flutter: a 700 ms `EaseIn` fade-in, a 300 ms `EaseOut` placeholder fade-out, and `UiImageFit::Contain`. Configure `.duration(...)`, `.fade_out_duration(...)`, `.curve(...)`, `.fade_out_curve(...)`, `.transition(FadeInImageTransition::Sequential | FadeInOver)`, `.fit(...)`, and `.placeholder_fit(...)`.
+`FadeInImage` overlays a target image on a placeholder. It reveals the target with an opacity transition. Use it while an image loads.
 
-Asset loading is host-owned in Bevy, so call `FadeInImageState::reveal()` from an image-load observer or when the texture is already available. `reveal_with(duration, curve)` overrides the fade-in timing for that reveal, and `reveal_from(from)` starts from an explicit opacity. `progress()` and `placeholder_progress()` expose the rendered opacities. In the default `Sequential` mode the placeholder fades out first and the target fade is delayed by the fade-out duration; in `FadeInOver` mode the placeholder stays opaque while the target fades in on top. Completion emits `AnimatedPrimitiveCompleted` once both fades finish, normally when the target finishes fading in.
+## Usage
 
-The demo loads `sprites/dot.png` as both a blue-grey tinted placeholder and the target image inside a `190×190` box. **Reveal / replay** resets both fades and reveals from `0.0`, using a `0.35 s` `EaseOut` placeholder fade and a `0.8 s` `EaseIn` target fade; **Toggle transition mode** switches between `Sequential` and `FadeInOver` for the next reveal, and the status line describes the mode and completion. Under `UiMotionConfig`, timed fades follow `ReducedMotionStyle::Scale` or `Snap`. `placeholderScale`, error builders, and semantic options from Flutter are not modelled; the placeholder controls the box size, so supply images with compatible layout dimensions.
+Create it with `FadeInImage::new(placeholder, image)`. Both values are `Handle<Image>`.
+
+The placeholder sizes the box. The target image sits absolutely over it. The target starts transparent.
+
+Asset loading is host-owned in Bevy. Call `FadeInImageState::reveal()` from an image-load observer. Call it when the texture is already available instead.
+
+## Options
+
+Defaults mirror Flutter.
+
+| Method | Effect |
+| --- | --- |
+| `.duration(...)` | Sets the fade-in duration. The default is `700 ms`. |
+| `.curve(...)` | Sets the fade-in curve. The default is `EaseIn`. |
+| `.fade_out_duration(...)` | Sets the placeholder fade-out duration. The default is `300 ms`. |
+| `.fade_out_curve(...)` | Sets the placeholder fade-out curve. The default is `EaseOut`. |
+| `.transition(FadeInImageTransition::Sequential \| FadeInOver)` | Sets the transition mode. The default is `Sequential`. |
+| `.fit(...)` | Sets the target fit. The default is `UiImageFit::Contain`. |
+| `.placeholder_fit(...)` | Sets the placeholder fit. |
+
+## Behaviour
+
+- `reveal_with(duration, curve)` overrides the fade-in timing for that reveal.
+- `reveal_from(from)` starts from an explicit opacity.
+- `progress()` and `placeholder_progress()` expose the rendered opacities.
+In `Sequential` mode, the placeholder fades out first. The target fade waits for the fade-out duration. In `FadeInOver` mode, the placeholder stays opaque. The target fades in on top of it.
+- Completion emits `AnimatedPrimitiveCompleted` once both fades finish. This is normally when the target finishes fading in.
+- Under `UiMotionConfig`, timed fades follow `ReducedMotionStyle::Scale` or `Snap`.
+
+In the demo, `sprites/dot.png` is both placeholder and target. The placeholder has a blue-grey tint. Both sit in a `190×190` box.
+
+**Reveal / replay** resets both fades and reveals from `0.0`, with a `0.35 s` `EaseOut` placeholder fade and a `0.8 s` `EaseIn` target fade. **Toggle transition mode** switches between `Sequential` and `FadeInOver` for the next reveal. The status line describes the mode and completion.
+
+## Limitations
+
+- `placeholderScale` is not modelled.
+- Error builders are not modelled.
+- Semantic options from Flutter are not modelled.
+- The placeholder controls the box size. Supply images with compatible layout dimensions.
 
 ## Interactive demo
 
@@ -14,7 +52,10 @@ The demo loads `sprites/dot.png` as both a blue-grey tinted placeholder and the 
 
 ## Try it
 
-Press **Reveal / replay** to restart from the placeholder and watch the hand-over to the target image. Press **Toggle transition mode**, then press **Reveal / replay** again to compare `Sequential` (placeholder fades for `0.35 s` before the target fades over `0.8 s`) with `FadeInOver` (the placeholder stays while the target fades in on top), watching the status line for the selected mode and completion.
+1. Press **Reveal / replay**. Restart from the placeholder. Watch the hand-over to the target image.
+2. Press **Toggle transition mode**.
+3. Press **Reveal / replay** again. Compare the modes. In `Sequential`, the placeholder fades for `0.35 s`. The target then fades over `0.8 s`. In `FadeInOver`, the placeholder stays while the target fades in on top.
+4. Watch the status line. It shows the selected mode and completion.
 
 ## Minimal example
 

@@ -1,10 +1,36 @@
 # SizedOverflowBox
 
-`SizedOverflowBox` reports a requested size to its parent while allowing its child to overflow visually past that box. Construct it with `SizedOverflowBox::new(width, height)` or `SizedOverflowBox::from_size(Vec2)`; both take logical pixels and sanitize negative or non-finite values to zero. `.alignment(Alignment)` controls where the child sits within the box and defaults to centered. `Styled` can target the outer style, but the requested pixel extent is the canonical runtime-owned size; an explicit host extent retune after spawn wins when the host takes ownership.
+`SizedOverflowBox` reports a requested size to its parent. It still lets the child lay out and paint past that box. Use it when a fixed visual frame must not restrict the child's layout width.
 
-At spawn the requested size is recorded in `SizedOverflowBoxNode`, and the widget creates an outer node plus an inner node. In `PostLayout`, `sync_escape_boxes_system` rewrites the outer extent to `constraints.constrain(requestedSize)`, so an 800-pixel box inside a 100-pixel parent reports 100 pixels and grows back to 800 when the parent grows. The inner node receives the full incoming parent constraint interval rather than the requested size, with flex shrink pinned. As a result, a text or flex child wraps or clamps at the parent width, can lay out beyond the requested bounds, and paints with visible overflow past the requested box. There is no clip toggle on this widget.
+## Usage
 
-Unlike `OverflowBox`, which imposes authored constraints on the child, `SizedOverflowBox` keeps the parent's constraints for layout and only changes the extent the box itself reports. Use it when a fixed visual frame should not restrict the child's layout width. Because bounds are priced from ancestor styles after layout, the first frame uses spawn-time bounds and the constrained extent lands one pass later. Both outer and inner nodes carry `PassThroughNode` so flex-parent qualification walks through the wrapper pair correctly. Children must be reached through the added inner node when migrating from older direct-child hierarchies.
+Construct the box with `SizedOverflowBox::new(width, height)` or `SizedOverflowBox::from_size(Vec2)`. Both take logical pixels. Negative or non-finite values sanitize to zero. Add the child, then spawn the box into its parent.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.alignment(Alignment)` | Controls where the child sits within the box. Defaults to centered. |
+| `Styled` | Can target the outer style. The requested pixel extent stays the canonical runtime-owned size. |
+
+An explicit host extent retune after spawn wins when the host takes ownership of the extent.
+
+## Behaviour
+
+At spawn, the requested size is recorded in `SizedOverflowBoxNode`. The widget creates an outer node plus an inner node. Both nodes carry `PassThroughNode`, so flex-parent qualification walks through the wrapper pair correctly.
+
+In `PostLayout`, `sync_escape_boxes_system` rewrites the outer extent to `constraints.constrain(requestedSize)`. An `800`-pixel box inside a `100`-pixel parent reports `100` pixels. It grows back to `800` when the parent grows.
+
+The inner node receives the full incoming parent constraint interval, not the requested size. Flex shrink is pinned. So a text or flex child wraps or clamps at the parent width. It can lay out beyond the requested bounds and paints with visible overflow past the box.
+
+Unlike `OverflowBox`, which imposes authored constraints on the child, this widget keeps the parent's constraints for layout. It only changes the extent the box itself reports. Children must be reached through the inner node when you migrate from older direct-child hierarchies.
+
+The demo switches the requested size between `150×70` and `96×48`. The `230 px` child keeps its parent-driven layout and overflows the requested box. The parent frame and centered alignment stay fixed.
+
+## Limitations
+
+- There is no clip toggle on this widget.
+- Bounds are priced from ancestor styles after layout. The first frame uses spawn-time bounds. The constrained extent lands one pass later.
 
 ## Interactive demo
 
@@ -14,7 +40,8 @@ Unlike `OverflowBox`, which imposes authored constraints on the child, `SizedOve
 
 ## Try it
 
-Click **Cycle requested size** to switch the `SizedOverflowBox` between 150×70 and 96×48 while the 230 px child keeps its parent-driven layout and overflows the requested box. The parent frame and centered alignment stay fixed, and the demo has no sliders, size outlines, or alignment control.
+- Click **Cycle requested size** to switch between `150×70` and `96×48`. Watch the `230 px` child overflow the requested box.
+- Note what the demo leaves out: it has no sliders, no size outlines, and no alignment control.
 
 ## Minimal example
 

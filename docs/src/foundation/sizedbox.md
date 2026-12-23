@@ -1,12 +1,35 @@
 # SizedBox
 
-`SizedBox` enforces a concrete width or height on its optional child and mirrors Flutter's `SizedBox`. Create an unsized box with `SizedBox::new()`, a full-parent box with `SizedBox::expand()`, a pixel-sized box with `SizedBox::from_size(width, height)`, or configure individual axes with `.width(Val)` and `.height(Val)`, a square with `.square(px)`, and a zero-sized box with `.shrink()`. `Val::Auto` leaves an axis unset so the incoming constraint passes through; pixel and percentage values make an axis concrete.
+`SizedBox` enforces a concrete width or height on its optional child. It mirrors Flutter's `SizedBox`. Use a one-axis box as a spacer between siblings.
 
-On every concrete axis, `SizedBox` behaves like Flutter's tight `BoxConstraints.tightFor`: an auto-sized child root is forced to `100%` of the box and receives tight minimum/maximum stamps, so an explicit child size loses against the box. The `SizedBoxNode` runtime marker, populated with `SizedBoxAxisExtent` values, lets `sync_sizing_boxes_system` rewrite enforced pixel extents onto the box and its children one layout pass later; this clamps an oversized box into a definite parent and makes a child sized larger than the box resolve to the box size. Unset axes pass through unchanged.
+## Usage
 
-Note that a naked childless `Container::new()` expands on auto axes, so use `SizedBox::shrink()` rather than an empty container as a zero-sized spacer; a `SizedBox` with one concrete dimension is also a common spacing helper between siblings, alongside flex `.gap(px)` and `Spacer`.
+Create the box, add an optional child, and spawn it:
 
-In the demo, a centered `SizedBox` starts at 160×84 with a text child; clicking **Cycle size** moves it through 220×54 and 120×84 before returning to 160×84. The snippet shows a 200×120 box forcing a 400×300 child down to its size.
+- `SizedBox::new()` creates an unsized box.
+- `SizedBox::expand()` creates a full-parent box.
+- `SizedBox::from_size(width, height)` creates a pixel-sized box.
+- `SizedBox::shrink()` creates a zero-sized box. Use it as a spacer, not an empty container.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.width(Val)` | Sets the width axis. |
+| `.height(Val)` | Sets the height axis. |
+| `.square(px)` | Sets both axes to one pixel size. |
+| `Val::Auto` | Leaves an axis unset, so the incoming constraint passes through. |
+| Pixel or percentage `Val` | Makes an axis concrete. |
+
+`Container::new()` on its own expands on auto axes. So use `SizedBox::shrink()` rather than a naked childless container as a zero-sized spacer. A box with one concrete dimension is also a common spacing helper, alongside flex `.gap(px)` and `Spacer`.
+
+## Behaviour
+
+On every concrete axis, `SizedBox` behaves like Flutter's tight `BoxConstraints.tightFor`. An auto-sized child root is forced to `100%` of the box. It receives tight minimum and maximum stamps, so an explicit child size loses against the box.
+
+The `SizedBoxNode` runtime marker carries `SizedBoxAxisExtent` values. The `sync_sizing_boxes_system` rewrites the enforced pixel extents onto the box and its children one layout pass later. This clamps an oversized box into a definite parent. A child larger than the box resolves to the box size. Unset axes pass through unchanged.
+
+In the demo, a centered `SizedBox` starts at `160×84` with a text child. The minimal example shows a `200×120` box forcing a `400×300` child down to its size.
 
 ## Interactive demo
 
@@ -16,7 +39,8 @@ In the demo, a centered `SizedBox` starts at 160×84 with a text child; clicking
 
 ## Try it
 
-Click **Cycle size** to move the centered `SizedBox` from its initial 160×84 size to 220×54, then 120×84, and back to 160×84 while the SizedBox text stays centered inside the tight box. The demo has no percentage, `Auto`, parent-resize, or shrink-spacer controls; its size always uses pixel extents.
+- Click **Cycle size** to move the centered `SizedBox` from `160×84` to `220×54`, then `120×84`, and back to `160×84`. The text stays centered inside the tight box.
+- Note the limits of the demo: it has no percentage, `Val::Auto`, parent-resize, or shrink-spacer controls. Its size always uses pixel extents.
 
 ## Minimal example
 

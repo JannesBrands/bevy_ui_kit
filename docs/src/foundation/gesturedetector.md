@@ -1,8 +1,53 @@
 # GestureDetector
 
-`GestureDetector` is the pointer and keyboard gesture surface modeled on Flutter's `GestureDetector`. It spawns an interactive node with the fluent `Styled` and `ParentElement` builders and registers pointer observers for taps, double taps, long presses, secondary and tertiary taps, hover, drag and pan families (generic, horizontal, vertical), and multi-pointer scale. Register callbacks with builders such as `on_tap`, `on_activate`, `on_double_tap`, `on_long_press`, `on_hover`, `on_drag_update`, `on_pan_end`, and `on_scale_update`, or observe the entity events (`GestureActivated`, `GestureDoubleTapped`, `GestureLongPressed`, and the drag/pan/scale events). `min_size(px)` and `min_touch_target()` enforce a minimum extent clamped to `MIN_TOUCH_TARGET_DP` (48 dp). Default hit-testing is `HitTestBehavior::DeferToChild` when the detector has children and `Translucent` when childless; `opaque()`, `translucent()`, or `hit_test_behavior(...)` override it, and a painted root style is hit-testable over its bounds.
+`GestureDetector` is the pointer and keyboard gesture surface modeled on Flutter's `GestureDetector`. Use it to handle taps, drags, and other gestures without a native `Button`.
 
-`GestureConfig` controls timing and slops (500 ms long press, 18 dp touch slop with precise mouse slops), while `arena_mode(ArenaMode::...)` chooses exclusive, eager-winner, or team resolution so nested surfaces compete in the gesture arena. A primary click or Enter/Space on the focused surface emits `GestureActivated`; the detector spawns no native `Button` and stops no propagation itself. In the demo, tap, double-tap, long-press, or drag horizontally across the pad to see the gesture counters update. The surface adds no semantics: attach `Semantics` with a button role when the gesture behaves as a control, and theme the painted background or child content yourself. Only register drag/pan/scale callbacks you need, since those recognizers exist only when matching callbacks are registered. Callbacks are closures stored in `Arc` and run without ECS system parameters; use events for richer reactions.
+## Usage
+
+It spawns an interactive node with the fluent `Styled` and `ParentElement` builders. Register callbacks with builders such as `on_tap` and `on_drag_update`, or observe the entity events instead.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.on_tap(...)` | Run a callback on tap. |
+| `.on_activate(...)` | Run a callback on activation. |
+| `.on_double_tap(...)` | Run a callback on double tap. |
+| `.on_long_press(...)` | Run a callback on long press. |
+| `.on_hover(...)` | Run a callback on hover. |
+| `.on_drag_update(...)` | Run a callback during drag. |
+| `.on_pan_end(...)` | Run a callback when a pan ends. |
+| `.on_scale_update(...)` | Run a callback during multi-pointer scale. |
+| `.min_size(px)` | Enforce a minimum extent. |
+| `.min_touch_target()` | Enforce a minimum touch target extent. |
+| `.opaque()` | Override hit-testing to opaque. |
+| `.translucent()` | Override hit-testing to translucent. |
+| `.hit_test_behavior(...)` | Override hit-testing behaviour. |
+| `.arena_mode(ArenaMode::...)` | Choose exclusive, eager-winner, or team resolution in the gesture arena. |
+
+`min_size(px)` and `min_touch_target()` clamp the minimum extent to `MIN_TOUCH_TARGET_DP` (48 dp). `GestureConfig` controls timing and slops, with a 500 ms long press and 18 dp touch slop with precise mouse slops.
+
+## Behaviour
+
+It registers pointer observers for taps, double taps, long presses, secondary and tertiary taps, and hover. It also registers drag and pan families (generic, horizontal, vertical) and multi-pointer scale.
+
+Observe entity events such as `GestureActivated`, `GestureDoubleTapped`, and `GestureLongPressed`, plus the drag, pan, and scale events. A primary click or Enter/Space on the focused surface emits `GestureActivated`.
+
+Default hit-testing is `HitTestBehavior::DeferToChild` when the detector has children and `Translucent` when childless. A painted root style is hit-testable over its bounds.
+
+`arena_mode(ArenaMode::...)` lets nested surfaces compete in the gesture arena. Only register drag, pan, and scale callbacks you need, since those recognizers exist only when matching callbacks are registered.
+
+Callbacks are closures stored in `Arc` and run without ECS system parameters. Use events for richer reactions.
+
+In the demo, tap, double-tap, long-press, or drag horizontally across the pad to see the gesture counters update.
+
+## Accessibility
+
+The surface adds no semantics. Attach `Semantics` with a button role when the gesture behaves as a control, and theme the painted background or child content yourself.
+
+## Limitations
+
+The detector spawns no native `Button` and stops no propagation itself.
 
 ## Interactive demo
 
@@ -12,7 +57,12 @@
 
 ## Try it
 
-Tap the pad to increment the tap count, double-tap for double-tap, press and hold for long-press, and drag horizontally to accumulate the reported drag distance in pixels. The status line shows tap, double-tap, and long-press counts plus the accumulated horizontal drag total.
+1. Tap the pad to increment the tap count.
+2. Double-tap the pad for the double-tap count.
+3. Press and hold the pad for long-press.
+4. Drag horizontally to accumulate the reported drag distance in pixels.
+
+The status line shows tap, double-tap, and long-press counts plus the accumulated horizontal drag total.
 
 ## Minimal example
 

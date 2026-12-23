@@ -1,10 +1,39 @@
 # DeviceOrientationBuilder
 
-`DeviceOrientationBuilder` rebuilds its subtree from the device or pane orientation published by the media query, equivalent to Flutter's `DeviceOrientationBuilder`. Unlike `OrientationBuilder`, which derives orientation from incoming layout constraints, this widget reads `nearest_media_query`: a `MediaQueryDataComponent` on a pane or ancestor shadows the app-wide `MediaQueryData` resource, and the orientation is landscape only when the media query's logical width is greater than its height. Bevy and winit do not report a physical device orientation, so the value is host-fed through media-query data; there is no sensor polling. With no source at all, portrait defaults apply.
+`DeviceOrientationBuilder` rebuilds its subtree from the device or pane orientation published by the media query. It is equivalent to Flutter's `DeviceOrientationBuilder`. Use it to respond to simulated foldable or window orientation changes, even when the widget's own box is stretched to fill available space.
 
-Create the builder with `DeviceOrientationBuilder::new(builder)`, whose closure receives `(orientation, root, commands)`, or with `DeviceOrientationBuilder::reusing(context, commands)` for entity-preserving flips. The reusing context is `DeviceOrientationBuilderContext` with `orientation`, `root`, `previous_children`, and `direction`; because the orientation comes from media data rather than constraints, it intentionally carries no `BoxConstraints`. Legacy builders despawn previous children on each accepted flip, while reusing builders receive the previous generation and choose what survives, preserving focus, scroll, and text state.
+## Usage
 
-The closure runs on the first frame and re-runs only when the media-query orientation flips, when the resolved text direction changes, when the callback is replaced, or when `DeviceOrientationBuilderNode::force_rebuild()` is invoked. The update system runs in `PostLayout` after the media-query sync publishes this frame's window and resource values. Direction resolution matches `LayoutBuilder`: nearest runtime `UiDirectionality` ancestor, falling back to the spawn-captured direction, re-pushed around the closure. Use this builder to respond to simulated foldable or window orientation changes even when the widget's own box is stretched to fill available space.
+Create the builder with `DeviceOrientationBuilder::new(builder)`. Its closure receives `(orientation, root, commands)`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `DeviceOrientationBuilder::new(builder)` | Its closure receives `(orientation, root, commands)`. |
+| `DeviceOrientationBuilder::reusing(context, commands)` | For entity-preserving flips. |
+
+The reusing context is `DeviceOrientationBuilderContext`. It has `orientation`, `root`, `previous_children`, and `direction`.
+
+## Behaviour
+
+- This widget reads `nearest_media_query`. Unlike `OrientationBuilder`, it does not derive orientation from incoming layout constraints.
+- A `MediaQueryDataComponent` on a pane or ancestor shadows the app-wide `MediaQueryData` resource.
+- The orientation is landscape only when the media query's logical width is greater than its height.
+- With no source at all, portrait defaults apply.
+- The reusing context intentionally carries no `BoxConstraints`. The orientation comes from media data, not constraints.
+- Legacy builders despawn previous children on each accepted flip. Reusing builders receive the previous generation and choose what survives. This preserves focus, scroll, and text state.
+- The closure runs on the first frame. It re-runs only when:
+  1. The media-query orientation flips.
+  2. The resolved text direction changes.
+  3. The callback is replaced.
+  4. `DeviceOrientationBuilderNode::force_rebuild()` is invoked.
+- The update system runs in `PostLayout`. It runs after the media-query sync publishes this frame's window and resource values.
+- Direction resolution matches `LayoutBuilder`. It uses the nearest runtime `UiDirectionality` ancestor. It falls back to the spawn-captured direction. The direction is re-pushed around the closure.
+
+## Limitations
+
+- Bevy and winit do not report a physical device orientation. The value is host-fed through media-query data. There is no sensor polling.
 
 ## Interactive demo
 
@@ -14,7 +43,8 @@ The closure runs on the first frame and re-runs only when the media-query orient
 
 ## Try it
 
-Click **Flip media query** to switch the pane's `MediaQueryDataComponent` between 300×104 (landscape) and 104×300 (portrait) and watch the Device label and background color update. The widget box stays 300×104, and the demo has no frame-resize or reusing-mode controls.
+- Click **Flip media query**. The pane's `MediaQueryDataComponent` switches between `300×104` (landscape) and `104×300` (portrait). Watch the `Device` label and background color update.
+- The widget box stays `300×104`. The demo has no frame-resize or reusing-mode controls.
 
 ## Minimal example
 

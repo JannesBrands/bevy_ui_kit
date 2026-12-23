@@ -1,10 +1,34 @@
 # TweenColorAnimationBuilder
 
-`TweenColorAnimationBuilder` is the colour analogue of `TweenAnimationBuilder`, mirroring Flutter's `TweenAnimationBuilder<Color>`. Construct it with `TweenColorAnimationBuilder::new(begin, end, duration_secs, curve)`; the builder spawns a plain node carrying `TweenColorAnimationState`. Bevy has no builder callback, so host systems read the animated `Color` from `TweenColorAnimationState::value()` and apply it to whatever component or effect needs it, such as a `BackgroundColor` or `BorderColor`.
+`TweenColorAnimationBuilder` is the colour analogue of `TweenAnimationBuilder`, mirroring Flutter's `TweenAnimationBuilder<Color>`. Use it to animate one `Color` value over time.
 
-Retarget with `set_end(color)` to animate from the currently rendered colour over the full duration; retargeting to the same colour is ignored. Colours are interpolated in sRGB, matching Flutter's `Color.lerp`, and `begin == end` starts completed without animating or emitting a completion event. The plugin advances the state and emits `AnimatedPrimitiveCompleted` once when the transition completes. The state also exposes its `ColorTween`, `TimedColor`, `duration_secs`, and `curve` fields for inspection. Unlike the scalar state, there is no proportional retarget method on the colour state.
+## Usage
 
-The demo toggles a colour tween between blue and orange over `0.7 s` with `EaseInOut`, while a paired `AnimatedBox` swatch animates its fill over the same timing because the builder node itself only shows a static label. The status line reports the target colour and completion. Under `UiMotionConfig`, the timed colour curve follows `ReducedMotionStyle::Scale` or `Snap`. The builder only interpolates a colour value; it does not automatically paint a node, so your system decides which entity or style property receives the result.
+Construct it with `TweenColorAnimationBuilder::new(begin, end, duration_secs, curve)`. The builder spawns a plain node carrying `TweenColorAnimationState`.
+
+Bevy has no builder callback. So host systems read the animated `Color` from `TweenColorAnimationState::value()`. Apply it to whatever component or effect needs it, such as a `BackgroundColor` or `BorderColor`.
+
+The state also exposes its `ColorTween`, `TimedColor`, `duration_secs`, and `curve` fields for inspection.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `set_end(color)` | Animate from the currently rendered colour over the full duration. |
+
+Retargeting to the same colour is ignored. Unlike the scalar state, there is no proportional retarget method on the colour state.
+
+## Behaviour
+
+Colours are interpolated in sRGB, matching Flutter's `Color.lerp`. `begin == end` starts completed without animating or emitting a completion event.
+
+The plugin advances the state. It emits `AnimatedPrimitiveCompleted` once when the transition completes. Under `UiMotionConfig`, the timed colour curve follows `ReducedMotionStyle::Scale` or `Snap`.
+
+The demo toggles a colour tween between blue and orange over `0.7 s` with `EaseInOut`. A paired `AnimatedBox` swatch animates its fill over the same timing. The builder node itself only shows a static label. The status line reports the target colour and completion.
+
+## Limitations
+
+The builder only interpolates a colour value. It does not automatically paint a node. Your system decides which entity or style property receives the result.
 
 ## Interactive demo
 
@@ -14,7 +38,10 @@ The demo toggles a colour tween between blue and orange over `0.7 s` with `EaseI
 
 ## Try it
 
-Press **Toggle tween colour** to retarget the colour tween between blue and orange, pressing again mid-transition to animate from the currently rendered colour. Watch the paired swatch change fill, and read the status line for the target colour and completion.
+1. Press **Toggle tween colour**. The colour tween retargets between blue and orange.
+2. Press it again mid-transition to animate from the currently rendered colour.
+3. Watch the paired swatch change fill.
+4. Read the status line for the target colour and completion.
 
 ## Minimal example
 

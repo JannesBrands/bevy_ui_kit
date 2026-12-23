@@ -1,10 +1,49 @@
 # AnimatedCrossFade
 
-`AnimatedCrossFade` cross-fades between two children, mirroring Flutter's widget. Create it with `AnimatedCrossFade::new(show_first, duration)` and supply the layers with `.first(child)` and `.second(child)`. Configure `.curve(...)` for both layers, or separately with `.first_curve(...)` and `.second_curve(...)`; set a hide duration with `.reverse_duration(...)`. Layout options include `.alignment(Alignment)` (`TopCenter` by default), `.clip_behavior(UiClipBehavior)` (`HardEdge` by default), and `.size_curve(...)` (linear by default) or `.size_curve_none()`. `CrossFadeLayoutBuilder::Stack` is the only layout builder and is recorded for API parity.
+`AnimatedCrossFade` fades between two children. Use it to swap content with a cross-fade.
 
-Both children are wrapped in opacity layers that share one grid cell, so the container sizes itself to the larger child by default. With a `size_curve`, the container measures both layers and tweens its width and height toward the currently shown child. Retarget the spawned `AnimatedCrossFadeState` with `toggle()` or `set_show_first(bool)`. A single progress controller runs from `0.0` (first child) to `1.0` (second child) and retargets proportionally, so interrupting a fade at progress `p` reaches the opposite end in the remaining fraction of the full duration. `first_value()` and `second_value()` report the shaped opacities, and `AnimatedPrimitiveCompleted` fires once when the transition settles.
+## Usage
 
-The demo cross-fades between a blue `230×110` first child and an orange `320×170` second child over `0.45 s` with `EaseInOut`, using a `0.30 s` reverse duration and `EaseInOutCubic` size interpolation, and reports the pending child and completion in the status line. Under `UiMotionConfig`, timed fades follow `ReducedMotionStyle::Scale` or `Snap`. Custom `layoutBuilder` callbacks and Flutter's `excludeBottomFocus` option are not modelled; both layers remain present and participate in layout.
+Create it with `AnimatedCrossFade::new(show_first, duration)`. Supply the layers with `.first(child)` and `.second(child)`.
+
+Retarget the spawned `AnimatedCrossFadeState` with `toggle()` or `set_show_first(bool)`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.curve(...)` | Set the fade curve for both layers. |
+| `.first_curve(...)` / `.second_curve(...)` | Set a curve for one layer only. |
+| `.reverse_duration(...)` | Set the hide duration. |
+| `.alignment(Alignment)` | Set alignment. The default is `TopCenter`. |
+| `.clip_behavior(UiClipBehavior)` | Set clipping. The default is `HardEdge`. |
+| `.size_curve(...)` | Tween container size. The default is linear. |
+| `.size_curve_none()` | Do not tween container size. |
+
+`CrossFadeLayoutBuilder::Stack` is the only layout builder. It is recorded for API parity.
+
+## Behaviour
+
+### Layout
+
+Both children sit in opacity layers in one grid cell. The container sizes itself to the larger child by default.
+
+With a `size_curve`, the container measures both layers. It tweens width and height toward the shown child.
+
+### Motion and events
+
+One progress controller runs from `0.0` (first child) to `1.0` (second child). Retargeting is proportional. Interrupt at progress `p` and the fade reaches the opposite end in the remaining fraction of the full duration.
+
+`first_value()` and `second_value()` report the shaped opacities. `AnimatedPrimitiveCompleted` fires once when the transition settles.
+
+Under `UiMotionConfig`, timed fades follow `ReducedMotionStyle::Scale` or `Snap`.
+
+## Limitations
+
+- Custom `layoutBuilder` callbacks are not modelled.
+- Flutter's `excludeBottomFocus` option is not modelled. Both layers stay present and take part in layout.
+
+The demo status line reports the pending child and completion.
 
 ## Interactive demo
 
@@ -14,7 +53,9 @@ The demo cross-fades between a blue `230×110` first child and an orange `320×1
 
 ## Try it
 
-Press **Switch first / second** to cross-fade between the two cards and watch the container size interpolate between `230×110` and `320×170`. Press it again mid-fade to see proportional retargeting of the fade and size tween, and watch the status line report the incoming child and completion.
+- Press **Switch first / second**. The blue `230×110` first child and the orange `320×170` second child cross-fade over `0.45 s` with `EaseInOut`. The reverse duration is `0.30 s`. Size uses `EaseInOutCubic`.
+- Press it again mid-fade. The fade and size tween retarget proportionally.
+- Watch the status line. It reports the incoming child and completion.
 
 ## Minimal example
 

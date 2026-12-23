@@ -1,10 +1,44 @@
 # Flow
 
-`Flow` positions its children through a delegate, mirroring Flutter's paint-time flow layout. Construct a `FlowDelegate::new(paint_children)` closure or call `.get_size(...)` and `.constraints_for_child(...)` to customize sizing and per-child constraints. The `paint_children` closure receives a `FlowPaintingContext` exposing `size()`, `child_count()`, `get_child_size(index)`, and `paint_child(index, FlowChildPaint)`. Each `FlowChildPaint` carries a translation, clockwise `rotation_rad` about the child's top-left origin, per-axis `scale`, and local `opacity`, usually built fluently from `FlowChildPaint::new(translation)`.
+`Flow` positions its children through a delegate. It mirrors Flutter's paint-time flow layout. Use it for custom placement of each child.
 
-Children are spawned absolutely positioned at the origin so normal flow layout never moves them. In `PostLayout`, `sync_flow_system` prices the incoming constraints, calls the delegate's size and child-constraint closures, then records each `paint_child` placement as a `UiTransform` (compensated for Bevy's center pivot) plus a local `UiOpacity`. A child the delegate never paints stays laid out at the origin but is hidden. Clipping defaults to true, a hard edge like Flutter's `Clip.hardEdge`; pass `.clip(false)` for no clipping. The delegate owns each child root's bounds, insets, transform, and local opacity while it stands in a `Flow`, so put custom transforms or opacity on a wrapper inside the child.
+## Usage
 
-The default delegate sizes to the biggest allowed extent, passes incoming constraints through, and paints every child at the origin. `shouldRelayout` and repaint notifications are not modelled: closures re-run each pass with delta-gated writes and read captured state, so drive motion by mutating that captured value. Because placement is computed from this frame's layout, there is a one-pass lag after constraint or content changes. Children with indexes painted twice or out of range debug-assert. Flow coordinates are logical pixels.
+Construct a `FlowDelegate::new(paint_children)` closure. Call `.get_size(...)` to customize sizing. Call `.constraints_for_child(...)` to customize per-child constraints.
+
+The `paint_children` closure receives a `FlowPaintingContext`. It exposes `size()`, `child_count()`, `get_child_size(index)`, and `paint_child(index, FlowChildPaint)`.
+
+Children are spawned absolutely positioned at the origin. Normal flow layout never moves them.
+
+## Options
+
+Each `FlowChildPaint` carries these values. Build it fluently from `FlowChildPaint::new(translation)`.
+
+| Value | Effect |
+| --- | --- |
+| `translation` | Sets where the child is painted. |
+| `rotation_rad` | Rotates clockwise about the child's top-left origin. |
+| `scale` | Sets per-axis scale. |
+| `opacity` | Sets local opacity. |
+| `.clip(false)` on `Flow` | Turns off clipping. Clipping defaults to `true`. |
+
+Clipping uses a hard edge, like Flutter's `Clip.hardEdge`.
+
+## Behaviour
+
+In `PostLayout`, `sync_flow_system` prices the incoming constraints. It calls the delegate's size and child-constraint closures. It records each `paint_child` placement as a `UiTransform`, compensated for Bevy's centre pivot. It also records a local `UiOpacity`.
+
+A child the delegate never paints stays laid out at the origin. It is hidden.
+The delegate owns each child root's bounds, insets, transform, and local opacity while it is in a `Flow`. Put custom transforms or opacity on a wrapper inside the child.
+- The default delegate sizes to the biggest allowed extent. It passes incoming constraints through. It paints every child at the origin.
+- Closures re-run when inputs change, or when a relayout or repaint is requested. A settled flow with unchanged inputs skips them. They read captured state. Drive motion by mutating that captured value.
+- Flow coordinates are logical pixels.
+
+## Limitations
+
+- `shouldRelayout` and `shouldRepaint` are modelled through `.should_relayout(...)` and `.should_repaint(...)`. `request_relayout` and `request_repaint` ask for a new pass.
+- Placement uses this frame's layout. There is a one-pass lag after constraint or content changes.
+- Painting a child index twice debug-asserts. Painting an out-of-range index debug-asserts.
 
 ## Interactive demo
 
@@ -14,7 +48,10 @@ The default delegate sizes to the biggest allowed extent, passes incoming constr
 
 ## Try it
 
-Click **Toggle flow layout** to switch the delegate between its compact stacked diagonal placement and its wider spread placement for the One, Two, and Three tiles. The demo has no orbit sliders, clipping toggle, or per-child scale/opacity controls; each child keeps its own size while the delegate paints it.
+1. Click **Toggle flow layout**. The delegate switches between compact stacked diagonal placement and wider spread placement for the One, Two, and Three tiles.
+2. Watch each tile. Each child keeps its own size while the delegate paints it.
+
+The demo has no orbit sliders. It has no clipping toggle. It has no per-child scale or opacity controls.
 
 ## Minimal example
 

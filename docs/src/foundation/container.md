@@ -1,10 +1,35 @@
 # Container
 
-`Container` is the general decorated box, equivalent to Flutter's `Container`, and the most direct way to combine sizing, spacing, alignment, and visual styling in one node. Start with `Container::new()` and chain the full `Styled` surface: `.padding(px)` or `.padding_xy(x, y)`, `.margin(px)`, `.w_px`/`.h_px`/`.size_px`/`.w_full`/`.h_full`, `.gap(px)`, `.bg(color)`, `.border(width, color)`, `.rounded(radius)`, `.opacity(value)`, and flex properties. Container-specific builders add `.alignment(Alignment)` for child placement, `.constraints(BoxConstraints)` for extra bounds, `.color(Color)` as a shorthand for `.bg`, `.clip(bool)`, and `ParentElement::child`/`.children(...)` for content.
+`Container` is the general decorated box, equivalent to Flutter's `Container`. It is the most direct way to combine sizing, spacing, alignment, and visual styling in one node.
 
-Sizing follows Flutter's branch order. A childless container whose effective constraints are not tight expands on auto axes to `100%` of a bounded parent, so use `SizedBox::shrink()` when you need a zero-sized spacer. Once a child is attached, that spawn-time fill is released back to `auto` by `release_container_fill_system` if it was recorded in `ContainerFill`. A container with both an alignment and a child expands its auto axes so alignment has room to position the child; a decorated container with a child and no alignment shrink-wraps it. Explicit sizes always win, and `.constraints(...)` folds pixel extents into tight bounds.
+## Usage
 
-Box shadows are not a base `Container` builder; use a design-system surface or a dedicated effect when elevation is needed. In the demo, click **Cycle container alignment** to move the Child tile through top-left, center, and bottom-right positions inside the 260×102 rounded container.
+Start with `Container::new()`. Chain the full `Styled` surface and flex properties. Add content with `ParentElement::child` or `.children(...)`.
+
+## Options
+
+`Styled` methods include `.padding(px)` or `.padding_xy(x, y)`, `.margin(px)`, `.gap(px)`, `.bg(color)`, `.border(width, color)`, `.rounded(radius)`, and `.opacity(value)`. Sizing methods include `.w_px`, `.h_px`, `.size_px`, `.w_full`, and `.h_full`.
+
+| Method | Effect |
+| --- | --- |
+| `.alignment(Alignment)` | Places the child. |
+| `.constraints(BoxConstraints)` | Adds extra bounds. |
+| `.color(Color)` | Shorthand for `.bg`. |
+| `.clip(bool)` | Sets clipping. |
+
+## Behaviour
+
+Sizing follows Flutter's branch order.
+
+- A childless container expands on auto axes to `100%` of a bounded parent. This applies when its effective constraints are not tight. Use `SizedBox::shrink()` for a zero-sized spacer.
+- Once a child is attached, `release_container_fill_system` releases the spawn-time fill back to `auto`. This applies if the fill was recorded in `ContainerFill`.
+- A container with both an alignment and a child expands its auto axes. Alignment then has room to position the child.
+- A decorated container with a child and no alignment shrink-wraps the child.
+- Explicit sizes always win. `.constraints(...)` folds pixel extents into tight bounds.
+
+## Limitations
+
+- Box shadows are not a base `Container` builder. Use a design-system surface or a dedicated effect when elevation is needed.
 
 ## Interactive demo
 
@@ -14,7 +39,8 @@ Box shadows are not a base `Container` builder; use a design-system surface or a
 
 ## Try it
 
-Click **Cycle container alignment** to cycle the Child tile through top-left, center, and bottom-right positions inside the 260×102 container. Padding, size, rounded radius, background, border, clipping, and opacity stay fixed in the demo.
+- Click **Cycle container alignment**. The `Child` tile moves through top-left, center, and bottom-right positions inside the `260×102` rounded container.
+- Padding, size, rounded radius, background, border, clipping, and opacity stay fixed in the demo.
 
 ## Minimal example
 

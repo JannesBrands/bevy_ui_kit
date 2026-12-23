@@ -1,8 +1,43 @@
 # MouseRegion
 
-`MouseRegion` is the hover surface modeled on Flutter's `MouseRegion`. It spawns a layout node with callbacks `on_enter(Entity)`, `on_exit(Entity)`, and `on_hover(Entity, Vec2)`, stores live hover state in `MouseRegionState { hovered, position, cursor }`, and emits the entity events `MouseRegionEntered`, `MouseRegionExited`, and `MouseRegionHovered`. By default it is opaque (`opaque(true)`), blocking entities below it; `opaque(false)` maps to `HitTestBehavior::Translucent`, and `hit_test_behavior(...)` overrides the policy directly. Its initial cursor is `MouseCursor::Defer`, which lets an outer region's cursor win.
+`MouseRegion` is a hover surface, modelled on Flutter's `MouseRegion`. Use it to react when the pointer enters, moves over, or leaves an area.
 
-Set a cursor request with `.cursor(MouseCursor::click())` or another `SystemCursorIcon` converted through `MouseCursor`. The registered `sync_mouse_region_cursor_system` resolves hovered regions in front-to-back hit order, walks ancestors, and picks the first non-deferred cursor; when Bevy's `CursorIconPlugin` is active it stamps `EntityCursor` on the claiming entity so the plugin owns the window write, and otherwise it writes the window cursor itself and restores the default on exit. In the demo, move the pointer into, across, and out of the region to see its background change and the status line report entry with the pointing-hand cursor request, live pointer coordinates, and exit. `MouseRegion` paints and announces nothing on its own, so style the surface through `Styled` and add semantic roles or labels if the hover target conveys meaning. Keyboard-only users cannot trigger hover callbacks, so avoid making essential information hover-exclusive. Nested regions only clear hover on the region whose original `PointerOut` target left, preventing flicker when moving between children.
+## Usage
+
+Start with `MouseRegion::new()`. Add your content with `child(...)`, and spawn it as usual.
+
+It spawns a layout node. It stores live hover state in `MouseRegionState { hovered, position, cursor }`.
+
+It also emits entity events: `MouseRegionEntered`, `MouseRegionExited`, and `MouseRegionHovered`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.on_enter(Entity)` | Runs when the pointer enters. |
+| `.on_exit(Entity)` | Runs when the pointer leaves. |
+| `.on_hover(Entity, Vec2)` | Runs while the pointer moves over the region. |
+| `.cursor(...)` | Sets the cursor request, for example `.cursor(MouseCursor::click())`. |
+| `.opaque(bool)` | Defaults to `true`. The region blocks entities below it. |
+| `.hit_test_behavior(...)` | Sets the hit-test policy directly. |
+
+By default, `opaque(true)` applies. `opaque(false)` maps to `HitTestBehavior::Translucent`.
+
+The initial cursor is `MouseCursor::Defer`. This lets an outer region's cursor win. You can also convert another `SystemCursorIcon` through `MouseCursor`.
+
+## Behaviour
+
+- The `sync_mouse_region_cursor_system` resolves hovered regions in front-to-back hit order.
+- It walks up the ancestors and picks the first cursor that is not deferred.
+- If Bevy's `CursorIconPlugin` is active, it stamps `EntityCursor` on the claiming entity. The plugin then owns the window write.
+- Otherwise, it writes the window cursor itself. On exit, it restores the default cursor.
+- Nested regions clear hover only on the region whose original `PointerOut` target left. This stops flicker when you move between children.
+
+## Accessibility
+
+`MouseRegion` paints nothing and announces nothing on its own. Style the surface through `Styled`. Add semantic roles or labels if the hover target conveys meaning.
+
+Keyboard-only users cannot trigger hover callbacks. Do not make essential information available only on hover.
 
 ## Interactive demo
 
@@ -12,7 +47,9 @@ Set a cursor request with `.cursor(MouseCursor::click())` or another `SystemCurs
 
 ## Try it
 
-Move the pointer into and across the region, then leave it: the background switches color and the status line reports the pointing-hand cursor request, live pointer coordinates, and exit with the default cursor restored.
+- Move the pointer into and across the region. The background switches color.
+- Watch the status line report the pointing-hand cursor request and the live pointer coordinates.
+- Move the pointer out. The status line reports the exit, and the default cursor is restored.
 
 ## Minimal example
 

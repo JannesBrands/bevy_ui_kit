@@ -1,8 +1,43 @@
 # ClipRRect
 
-`ClipRRect` is the rounded-rectangle clip container mirroring Flutter's `ClipRRect`. Construct it with `ClipRRect::new(radius_px)`, which clamps the radius to a non-negative value, sets `border_radius` and `Overflow::clip()`, and defaults `clip_behavior` to `UiClipBehavior::HardEdge`. `.clip_behavior(UiClipBehavior::None)` removes clipping, while `.backdrop_color(color)` enables corner-cutout occluders. The node's own background and children are styled through `Styled` and `ParentElement`; the radius also drives the corner-cutout geometry.
+`ClipRRect` is the rounded-rectangle clip container. It mirrors Flutter's `ClipRRect`. Use it to clip content to a rounded rectangle.
 
-Stock Bevy UI scissors are axis-aligned, so children clip to the rectangle rather than following the rounded arc. Supplying `backdrop_color`—the solid color painted behind the clip node, such as the parent card fill—spawns shader-backed corner quads that paint that color outside each rounded corner over content that bleeds into them. The occluders require the clip-corner render registration available under `UiFoundationPlugin`; without a renderer or backdrop color the node falls back to plain rectangular scissor behavior while its own background still rounds. In the demo, compare a rounded clip with a colored child extending past the corners with `HardEdge` and `None`, and switch to a backdrop color that matches the surface behind the clip node to see the corners cut cleanly. Alpha in the backdrop blends over underlying content, and hosts rebuild or respawn the clip when a theme change alters the backdrop. Like other clip containers, hidden portions stay in layout and picking.
+## Usage
+
+Construct it with `ClipRRect::new(radius_px)`.
+
+It clamps the radius to a non-negative value.
+
+It sets `border_radius` and `Overflow::clip()`.
+
+`clip_behavior` defaults to `UiClipBehavior::HardEdge`.
+
+Style the node's own background and children through `Styled` and `ParentElement`.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `.clip_behavior(UiClipBehavior::None)` | Remove clipping |
+| `.backdrop_color(color)` | Enable corner-cutout occluders |
+
+## Behaviour
+
+- The radius also drives the corner-cutout geometry.
+- Stock Bevy UI scissors are axis-aligned, so children clip to the rectangle rather than following the rounded arc.
+- Supplying `backdrop_color` spawns shader-backed corner quads.
+- The `backdrop_color` is the solid color painted behind the clip node, such as the parent card fill.
+- The quads paint that color outside each rounded corner over content that bleeds into them.
+- The occluders require the clip-corner render registration available under `UiFoundationPlugin`.
+- Alpha in the backdrop blends over underlying content.
+- Hosts rebuild or respawn the clip when a theme change alters the backdrop.
+- In the demo, compare a rounded clip with a colored child extending past the corners with `HardEdge` and `None`.
+- Switch to a backdrop color that matches the surface behind the clip node to see the corners cut cleanly.
+
+## Limitations
+
+- Without a renderer or backdrop color the node falls back to plain rectangular scissor behavior while its own background still rounds.
+- Like other clip containers, hidden portions stay in layout and picking.
 
 ## Interactive demo
 
@@ -12,7 +47,11 @@ Stock Bevy UI scissors are axis-aligned, so children clip to the rectangle rathe
 
 ## Try it
 
-Click Clip behavior to toggle between `HardEdge` and `None`, Radius to cycle 8, 16, and 28 px, and Backdrop to toggle the corner-cutout color (applied while clipping is enabled). The status line reports behavior, radius, and backdrop state, while the oversized blue child bleeds into the corners so the effect is visible.
+- Click Clip behavior to toggle between `HardEdge` and `None`.
+- Click Radius to cycle `8`, `16`, and `28 px`.
+- Click Backdrop to toggle the corner-cutout color (applied while clipping is enabled).
+- The status line reports behavior, radius, and backdrop state.
+- The oversized blue child bleeds into the corners so the effect is visible.
 
 ## Minimal example
 

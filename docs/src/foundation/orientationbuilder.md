@@ -1,10 +1,43 @@
 # OrientationBuilder
 
-`OrientationBuilder` rebuilds its subtree when the parent's constraint orientation flips between portrait and landscape. The orientation is derived exactly like Flutter: landscape when the incoming constraint maximum width is strictly greater than its maximum height; a square pair and a fully unbounded pair count as portrait. `OrientationBuilder::new(builder)` passes `(orientation, root, commands)` and uses the legacy despawn-then-rebuild path. `OrientationBuilder::reusing(context, commands)` instead receives an `OrientationBuilderContext` containing `orientation`, `constraints`, `root`, `previous_children`, and `direction`, so children left alive keep focus, scroll, and text state across the flip. Both constructors have `from_arc` / `reusing_from_arc` variants.
+`OrientationBuilder` rebuilds its subtree when the orientation flips. The flip is between portrait and landscape. Use it to adapt layout to the space the widget receives.
 
-The closure runs on the first frame and again only when the derived orientation flips, when the resolved direction changes, when the callback instance is replaced, or when `OrientationBuilderNode::force_rebuild()` is called. A resize that stays within the same orientation never respawns the subtree. Because this reads layout constraints, it describes the space the widget receives rather than a physical screen orientation; for sensor-style device orientation use `DeviceOrientationBuilder`. Incoming constraints are reconstructed through the same `PostLayout` path as `LayoutBuilder`, tightened by the root's own style and deflated by padding and border, with the one-pass rebuild lag after a layout change.
+## Usage
 
-Direction is resolved per pass from the nearest runtime `UiDirectionality` ancestor, falling back to the spawn-captured direction, and is pushed around the closure so adaptively spawned descendants inherit it. `Styled` applies to the builder root, and the auto root sizes to the rebuilt children. The closure re-runs only on accepted flips, which keeps steady-state frames cheap.
+Pass a builder with `OrientationBuilder::new(builder)`. The builder receives `(orientation, root, commands)`.
+
+This uses the legacy despawn-then-rebuild path. The old subtree is removed, then built again.
+
+For state that must survive, use `OrientationBuilder::reusing(context, commands)` instead. It receives an `OrientationBuilderContext`. That context holds `orientation`, `constraints`, `root`, `previous_children`, and `direction`.
+
+With `reusing`, children left alive keep focus, scroll, and text state across the flip.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `OrientationBuilder::new(builder)` | Rebuilds by despawning, then rebuilding. |
+| `OrientationBuilder::reusing(context, commands)` | Rebuilds and keeps suitable children alive. |
+| `from_arc` | Arc variant of `new`. |
+| `reusing_from_arc` | Arc variant of `reusing`. |
+| `OrientationBuilderNode::force_rebuild()` | Forces the closure to run again. |
+
+## Behaviour
+
+- Orientation is landscape only when the incoming maximum width is strictly greater than the maximum height.
+- A square pair counts as portrait. A fully unbounded pair also counts as portrait.
+- The closure runs on the first frame. It runs again only when the orientation flips, the resolved direction changes, the callback instance is replaced, or you call `force_rebuild()`.
+- A resize within the same orientation never respawns the subtree.
+- Direction is resolved on each pass from the nearest runtime `UiDirectionality` ancestor. It falls back to the spawn-captured direction.
+- The direction is pushed around the closure, so adaptively spawned descendants inherit it.
+- `Styled` applies to the builder root. The auto root sizes to the rebuilt children.
+- Incoming constraints use the same `PostLayout` path as `LayoutBuilder`. They are tightened by the root's own style and deflated by padding and border.
+
+## Limitations
+
+- This describes received space, not a physical screen orientation. For sensor-style device orientation, use `DeviceOrientationBuilder`.
+- There is a one-pass rebuild lag after a layout change.
+- The closure re-runs only on accepted flips. This keeps steady-state frames cheap, but a same-orientation resize does not rebuild.
 
 ## Interactive demo
 
@@ -14,7 +47,9 @@ Direction is resolved per pass from the nearest runtime `UiDirectionality` ances
 
 ## Try it
 
-Click **Flip stage size** to switch the stage between 300×110 (landscape) and 150×190 (portrait) and watch the rebuilt Orientation label and background color update. The demo has no drag-resize, rebuild counter, legacy/reusing toggle, or force-rebuild control.
+- Click **Flip stage size** to switch the stage between `300×110` (landscape) and `150×190` (portrait).
+- Watch the rebuilt Orientation label and background color update.
+- The demo has no drag-resize, rebuild counter, legacy/reusing toggle, or force-rebuild control.
 
 ## Minimal example
 

@@ -1,10 +1,29 @@
 # FadeTransition
 
-`FadeTransition` binds an `AnimationValue<f32>` handle to a node's `UiOpacity`, mirroring Flutter's explicit fade transition. Add the component with `FadeTransition::new(animation_entity)` alongside a node; every frame the plugin's transition step writes the handle's value into `UiOpacity`, clamped into `0.0..=1.0`. The handle can be controller-bound, curved, or manual, so the same transition works with an `AnimationControllerState` timeline or a host-driven scrubber. The plugin does not register a generic handle stepper, so call `register_animation_value_system::<f32>(&mut app)` when building the app.
+`FadeTransition` binds an `AnimationValue<f32>` handle to a node's `UiOpacity`. It mirrors Flutter's explicit fade transition. Use it when a value should drive opacity.
 
-`UiOpacity` has a single owner per node. Do not co-locate `FadeTransition` with `AnimatedOpacityState`, `AnimatedVisibilityState`, or cross-fade layers; the binding step excludes those entities to avoid competing writes. Removing the component or despawning the handle entity stops the writes and leaves the last opacity in place. Under `TickerModeNode` gating the binding holds its last written opacity while the handle keeps moving, then catches up when re-enabled.
+## Usage
 
-The demo uses a manual `AnimationValue<f32>` handle to drive `FadeTransition` on one node, with a paired `AnimatedOpacity` proxy easing to the same opacity over `0.4 s` with `EaseInOut` for comparison. **Fade out (handle 0.15)** writes `0.15` to the handle and **Fade in (handle 1.0)** writes `1.0`, while the status line reports the manual value and proxy completion. Because the handle itself carries no duration and this demo attaches no controller, the transition snaps directly to the written value; reduced motion is controlled by a driving controller's `AnimationBehavior` and `UiMotionConfig` when one is present, with a `Normal` controller scaling or snapping timed runs and `Preserve` ignoring reduced motion.
+Add `FadeTransition::new(animation_entity)` alongside a node.
+
+Call `register_animation_value_system::<f32>(&mut app)` when building the app. The plugin does not register a generic handle stepper.
+
+The handle can be controller-bound, curved, or manual. The same transition works with an `AnimationControllerState` timeline. It also works with a host-driven scrubber.
+
+## Behaviour
+
+Every frame, the plugin's transition step writes the handle value into `UiOpacity`. The value is clamped into `0.0..=1.0`. Removing the component stops the writes. Despawning the handle entity also stops them. The last opacity stays in place.
+- Under `TickerModeNode` gating, the binding holds its last written opacity. The handle keeps moving. The binding catches up when re-enabled.
+- The handle itself carries no duration. With no controller attached, the transition snaps to the written value.
+- Reduced motion is controlled by a driving controller's `AnimationBehavior` and `UiMotionConfig`, when one is present. A `Normal` controller scales or snaps timed runs. `Preserve` ignores reduced motion.
+
+In the demo, a manual `AnimationValue<f32>` handle drives `FadeTransition` on one node. A paired `AnimatedOpacity` proxy eases to the same opacity over `0.4 s` with `EaseInOut`, for comparison. **Fade out (handle 0.15)** writes `0.15` to the handle. **Fade in (handle 1.0)** writes `1.0`. The status line reports the manual value and proxy completion.
+
+## Limitations
+
+- `UiOpacity` has a single owner per node.
+- Do not co-locate `FadeTransition` with `AnimatedOpacityState`, `AnimatedVisibilityState`, or cross-fade layers.
+- The binding step excludes those entities. This avoids competing writes.
 
 ## Interactive demo
 
@@ -14,7 +33,10 @@ The demo uses a manual `AnimationValue<f32>` handle to drive `FadeTransition` on
 
 ## Try it
 
-Press **Fade out (handle 0.15)** and **Fade in (handle 1.0)** to write the manual handle and watch the bound node's opacity jump to that value while the paired proxy eases toward it. Press the buttons in quick succession to retarget the proxy mid-fade, and watch the status line report the handle value and proxy completion.
+1. Press **Fade out (handle 0.15)**. Press **Fade in (handle 1.0)**. Each press writes the manual handle.
+2. Watch the bound node's opacity jump to that value. Watch the paired proxy ease toward it.
+3. Press the buttons in quick succession. The proxy retargets mid-fade.
+4. Watch the status line. It reports the handle value and proxy completion.
 
 ## Minimal example
 

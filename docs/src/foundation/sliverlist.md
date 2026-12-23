@@ -1,10 +1,32 @@
 # SliverList
 
-`SliverList` is a variable-extent list sliver whose per-item extents are known up front. Create the protocol value with `SliverList::new(item_extents_px)`; `prefix_extents()` produces item starts and total extent, and `window_range(window_start, window_end)` returns indices intersecting a local window using binary search over the prefix sums. This models Flutter's `SliverList` with pre-measured children, not its dead-reckoning of unknown extents.
+`SliverList` is a variable-extent list sliver whose per-item extents are known up front. Use it when you know every row height before layout. It models Flutter's `SliverList` with pre-measured children, not dead-reckoning of unknown extents.
 
-In a `CustomScrollView`, build the section with `SliverSection::list(item_extents_px, build_item)` or `SliverSection::list_with_extents_fn(item_count, extent_of, build_item)`, which resolves the closure once at construction into known extents. The viewport materializes only indices in the cache window and places each item at its prefix offset. Each factory must actually size its item to the declared main-axis extent, because placement sets the leading edge while the item owns its content size; cross-axis sizing follows the section container.
+## Usage
 
-The demo shows 28 variable-height rows using the repeating 44, 64, 86, and 54 px extent pattern for a 1,736 px total extent; the caption reports the known extents and total. **Top** jumps to zero, **Jump to row 15** animates to 852 px over 0.3 s, and **Jump to end** jumps to 1,506 px. Root accessibility exposes scroll actions, and `semantic_child_count` reports the item count. Known limitations: item extents cannot be discovered from layout by this type, zero or non-finite entries collapse, and rebuilding the extent vector changes offsets. For uniform rows prefer `SliverFixedExtentList`; for heights measured after layout use `SliverMeasuredList` instead.
+Create the protocol value with `SliverList::new(item_extents_px)`. Call `prefix_extents()` for the item starts and the total extent. Call `window_range(window_start, window_end)` for the indices that intersect a local window. It uses binary search over the prefix sums.
+
+In a `CustomScrollView`, build the section with `SliverSection::list(item_extents_px, build_item)`. Or use `SliverSection::list_with_extents_fn(item_count, extent_of, build_item)`. That form resolves the closure once at construction into known extents.
+
+The viewport materializes only indices in the cache window. It places each item at its prefix offset. Each factory must actually size its item to the declared main-axis extent. Placement sets the leading edge, while the item owns its content size. Cross-axis sizing follows the section container.
+
+## Behaviour
+
+The demo shows `28` variable-height rows. Their heights repeat the pattern `44`, `64`, `86`, and `54 px`, for a `1,736 px` total extent. The caption reports the known extents and the total.
+
+**Top** jumps to zero. **Jump to row 15** animates to `852 px` over `0.3 s`. **Jump to end** jumps to `1,506 px`.
+
+## Accessibility
+
+Root accessibility exposes scroll actions. `semantic_child_count` reports the item count.
+
+## Limitations
+
+- Item extents cannot be discovered from layout by this type.
+- Zero or non-finite entries collapse.
+- Rebuilding the extent vector changes offsets.
+
+For uniform rows prefer `SliverFixedExtentList`. For heights measured after layout use `SliverMeasuredList` instead.
 
 ## Interactive demo
 
@@ -14,7 +36,9 @@ The demo shows 28 variable-height rows using the repeating 44, 64, 86, and 54 px
 
 ## Try it
 
-Scroll through the 28 variable-height rows and watch the row labels report each row's 44, 64, 86, or 54 px height. Press **Jump to row 15** to animate to the middle of the pattern, **Jump to end** to jump to the bottom, and **Top** to return to the first row.
+- Scroll through the `28` variable-height rows. Watch the row labels report each row's `44`, `64`, `86`, or `54 px` height.
+- Press **Jump to row 15** to animate to the middle of the pattern.
+- Press **Jump to end** to jump to the bottom, then **Top** to return to the first row.
 
 ## Minimal example
 

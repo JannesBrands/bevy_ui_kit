@@ -1,8 +1,52 @@
 # Actions
 
-`Actions` is the intent-to-handler map modeled on Flutter's `Actions`. Attach it as a component (`Actions::new()`) or build it through the `Shortcuts` surface builder. Register handlers with `.action(intent, |entity, commands| ...)` or `.action_outcome(intent, handler, enabled, consumes_key)`, where the predicates receive the same entity as the handler. `enabled(bool)` gates the whole map, and per-intent enabled predicates can disable a handler for a specific entity. Calling `invoke(intent, entity, &mut Commands)` returns an `InvokeOutcome`: `NotFound` continues dispatch, `FoundDisabled` stops dispatch without running the handler, `Invoked` runs and consumes the key, and `InvokedNotConsumed` runs but lets dispatch continue upward. Every successful handler triggers `ActionInvoked { entity, intent }` on the entity that owns the map.
+`Actions` maps an intent to a handler. Use it to dispatch shortcuts and other actions in a subtree.
 
-`ActionOverrides` is the preferred alias for `ActionDispatcher`, a per-subtree override map: `.override_action(intent, handler)` is consulted before local `Actions` and ancestor maps, and overrides always consume the key. `ActionListener` is a separate component for passive listeners—`ActionListener::new().listen(intent, |entity, commands| ...)`—and `ActionListener::invoke(intent, entity, commands)` runs matching listeners and returns how many ran. In the demo, click Increment +, Decrement -, or Reset to invoke the corresponding intent on an `Actions` map, and click Toggle actions enabled to see `ActionInvoked` update the count or `FoundDisabled` block invocation while disabled. Handler closures receive `&mut Commands` for world mutations and run outside systems; use listeners or `ActionInvoked` observers when you need to react in ECS systems. Actions carry no accessibility or visual semantics, so pair them with labeled, focusable controls and keep intent IDs stable across the UI.
+## Usage
+
+Attach `Actions::new()` as a component. You can also build it with the `Shortcuts` surface builder.
+
+Register a handler with `.action(intent, |entity, commands| ...)`. Use `.action_outcome(intent, handler, enabled, consumes_key)` to control dispatch. The `enabled` and `consumes_key` predicates receive the same entity as the handler.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.action(intent, handler)` | Run `handler` when `intent` is invoked. |
+| `.action_outcome(intent, handler, enabled, consumes_key)` | Run `handler` only if `enabled` passes for the entity. `consumes_key` sets whether the key is consumed. |
+| `.enabled(bool)` | Enable or disable the whole map. |
+| `.override_action(intent, handler)` | Register an override in `ActionOverrides`. See Behaviour. |
+| `.listen(intent, handler)` | Register a passive listener in `ActionListener`. See Behaviour. |
+| `invoke(intent, entity, &mut Commands)` | Dispatch `intent` for `entity`. Returns an `InvokeOutcome`. |
+
+## Behaviour
+
+### Outcomes
+
+`invoke(...)` returns one of four outcomes:
+
+- `NotFound`: continue dispatch.
+- `FoundDisabled`: stop dispatch. The handler does not run.
+- `Invoked`: run the handler and consume the key.
+- `InvokedNotConsumed`: run the handler. Dispatch continues upward.
+
+A per-intent `enabled` predicate can disable a handler for a specific entity.
+
+Every successful handler emits `ActionInvoked { entity, intent }` on the entity that owns the map.
+
+### Overrides and listeners
+
+`ActionOverrides` is the preferred alias for `ActionDispatcher`. It is a per-subtree override map. `.override_action(intent, handler)` is checked before local `Actions` and ancestor maps. Overrides always consume the key.
+
+`ActionListener` is a separate component for passive listeners. Create it with `ActionListener::new().listen(intent, |entity, commands| ...)`. `ActionListener::invoke(intent, entity, commands)` runs matching listeners and returns the count that ran.
+
+### In systems
+
+Handler closures receive `&mut Commands` for world mutations. They run outside systems. Use listeners or `ActionInvoked` observers to react inside ECS systems.
+
+## Accessibility
+
+`Actions` has no accessibility or visual semantics. Pair it with labeled, focusable controls. Keep intent IDs stable across the UI.
 
 ## Interactive demo
 
@@ -12,7 +56,8 @@
 
 ## Try it
 
-Click Increment +, Decrement -, or Reset to invoke the matching intent and watch the status line report the `ActionInvoked` intent and updated count. Click Toggle actions enabled and invoke again to see `FoundDisabled` reported without changing the count.
+- Click **Increment +**, **Decrement -**, or **Reset**. The status line reports the `ActionInvoked` intent and the updated count.
+- Click **Toggle actions enabled**. Invoke an intent again. The status line reports `FoundDisabled`. The count does not change.
 
 ## Minimal example
 

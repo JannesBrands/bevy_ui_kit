@@ -1,10 +1,45 @@
 # OverflowBox
 
-`OverflowBox` lets its child lay out under constraints different from the ones the box receives, allowing the child to paint outside the box bounds. Build it with `OverflowBox::new()` and set authored bounds with `.min_width(px)`, `.max_width(px)`, `.min_height(px)`, and `.max_height(px)`; passing `f32::INFINITY` clears a bound. Unset bounds inherit the corresponding incoming parent bound rather than becoming unbounded, so a bare `OverflowBox` inside a narrow parent still wraps text at that parent width. `.alignment(Alignment)` positions the child and defaults to centered, and `.fit(OverflowBoxFit)` selects sizing policy.
+`OverflowBox` lets its child use different constraints from the box itself. The child may paint outside the box bounds. Use it when content must overflow its parent.
 
-`OverflowBoxFit::Max` is the default: the outer box fills the parent's content box on each auto axis. `OverflowBoxFit::DeferToChild` shrink-wraps the outer box, with its final extent clamped to `constrain(child)` by the runtime pass. The widget spawns an outer node plus an inner node that carries the child's pixel constraints with flex shrinking pinned, so children are not direct children of the `OverflowBox` root. Both nodes are marked `PassThroughNode`, allowing an `Expanded` or `Flexible` below to find the real flex parent, and overflow paints visibly rather than clipping at this box.
+## Usage
 
-Because Bevy exposes no incoming constraint probe at spawn time, `sync_escape_boxes_system` prices the ancestor interval in `PostLayout` and writes inner bounds in pixels. The first frame uses spawn-time or unbounded defaults, and the priced bounds land on the following layout pass; a bound of `f32::INFINITY` clears the authored constraint. `OverflowBoxNode` exposes the live bound fields for host retuning. Use `SizedOverflowBox` when the box should report a fixed requested size while the child receives full parent constraints, and `ConstraintsTransformBox` for arbitrary transforms. No overflow warning stripes are drawn.
+Build it with `OverflowBox::new()`. Add the child, then set any bounds you need.
+
+Bevy gives no incoming-constraint probe at spawn time. So `sync_escape_boxes_system` prices the ancestor interval in `PostLayout` and writes the inner bounds in pixels.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.min_width(px)` | Sets the minimum width bound. |
+| `.max_width(px)` | Sets the maximum width bound. |
+| `.min_height(px)` | Sets the minimum height bound. |
+| `.max_height(px)` | Sets the maximum height bound. |
+| `.alignment(Alignment)` | Positions the child. Defaults to centered. |
+| `.fit(OverflowBoxFit)` | Selects the sizing policy. |
+
+Passing `f32::INFINITY` clears a bound.
+
+## Behaviour
+
+- Unset bounds inherit the matching incoming parent bound. They do not become unbounded.
+- So a bare `OverflowBox` in a narrow parent still wraps text at that parent width.
+- `OverflowBoxFit::Max` is the default. The outer box fills the parent's content box on each auto axis.
+- `OverflowBoxFit::DeferToChild` shrink-wraps the outer box. The runtime pass clamps its final extent to `constrain(child)`.
+- It spawns an outer node plus an inner node. The inner node carries the child's pixel constraints, with flex shrinking pinned.
+- Children are not direct children of the `OverflowBox` root.
+- Both nodes are marked `PassThroughNode`. An `Expanded` or `Flexible` below can find the real flex parent.
+- Overflow paints visibly. It does not clip at this box.
+- `OverflowBoxNode` exposes the live bound fields for host retuning.
+
+## Limitations
+
+- The first frame uses spawn-time or unbounded defaults. The priced bounds land on the following layout pass.
+- A bound of `f32::INFINITY` clears the authored constraint.
+- No overflow warning stripes are drawn.
+- Use `SizedOverflowBox` when the box should report a fixed requested size. The child then receives full parent constraints.
+- Use `ConstraintsTransformBox` for arbitrary transforms.
 
 ## Interactive demo
 
@@ -14,7 +49,10 @@ Because Bevy exposes no incoming constraint probe at spawn time, `sync_escape_bo
 
 ## Try it
 
-Click **Cycle max width** to switch the `OverflowBox` child constraint between 100 px and 230 px and watch the long child text reflow inside the fixed 150×72 box. Fit, alignment, min/height bounds, and inheritance stay fixed; the demo has no sliders, fit selector, alignment control, or bound-clearing button.
+- Click **Cycle max width** to switch the child constraint between `100 px` and `230 px`.
+- Watch the long child text reflow inside the fixed `150×72` box.
+- Fit, alignment, min/height bounds, and inheritance stay fixed.
+- The demo has no sliders, fit selector, alignment control, or bound-clearing button.
 
 ## Minimal example
 

@@ -1,8 +1,38 @@
 # Text Layout Metrics
 
-`TextLayoutMetrics` is the layout-aware companion to `TextEditCore`. Where the editing core handles grapheme indices and paragraph edits without knowing where soft wraps fall, `TextLayoutMetrics` snapshots the lines Bevy/Parley shaped into a `ComputedTextBlock` and answers Flutter-style geometry questions in grapheme coordinates. Build one with `TextLayoutMetrics::from_computed_text_block(&block, &text)` (returns `None` for unshaped or stale blocks) or `TextLayoutMetrics::new(lines)` from host-built `TextLayoutLine` data. The snapshot exposes `lines()`, `line_count()`, `grapheme_len()`, `width()`, `longest_word_advance()`, `page_rows(viewport_height)`, and navigation helpers such as `line_at_grapheme`, `grapheme_above`, `grapheme_below`, `grapheme_page_above`, `grapheme_page_below`, `visual_line_start`, `visual_line_end`, `line_break_start`, `line_break_end`, `caret_position`, and `selection_rects`.
+`TextLayoutMetrics` answers geometry questions about shaped text lines. Use it with `TextEditCore` when caret or selection movement must respect soft wraps.
 
-Positions use grapheme-cluster indices, and `TextAffinity` disambiguates soft-wrap boundaries where one index is both the end of one line (`Upstream`) and the start of the next (`Downstream`). Home/End follow Flutter's `continuesAtWrap` rule, while `line_break_start` and `line_break_end` expose fixed line boundaries. RTL runs are measured from leading and trailing cluster edges. `minimal_caret_scroll_offset_x` computes the horizontal scroll offset that reveals a caret with padding. In the demo, use the Next, Prev, Down, Up, Home, End, and Select line controls to move the caret through the wrapped paragraph and see the reported line, affinity, caret rectangle, selection rectangles, and longest-word metric update. The snapshot is point-in-time: rebuild it each frame from the current shaped block and fall back to core paragraph moves when construction returns `None`. The text itself is themable through `UiText`; metrics carry no styling. Ensure enough layout width and readable text for meaningful line measurements.
+## Usage
+
+`TextEditCore` handles grapheme indices and paragraph edits. It does not know where soft wraps fall. `TextLayoutMetrics` snapshots the lines Bevy/Parley shaped into a `ComputedTextBlock`. It answers Flutter-style geometry questions in grapheme coordinates.
+
+Build one with `TextLayoutMetrics::from_computed_text_block(&block, &text)`. This returns `None` for unshaped or stale blocks. Or build one with `TextLayoutMetrics::new(lines)` from host-built `TextLayoutLine` data.
+
+The snapshot is point-in-time. Rebuild it each frame from the current shaped block. Fall back to core paragraph moves when construction returns `None`.
+
+Ensure enough layout width and readable text for meaningful line measurements.
+
+## Options
+
+The snapshot exposes:
+
+- `lines()`, `line_count()`, `grapheme_len()`, and `width()`.
+- `longest_word_advance()` and `page_rows(viewport_height)`.
+- Navigation: `line_at_grapheme`, `grapheme_above`, `grapheme_below`, `grapheme_page_above`, and `grapheme_page_below`.
+- Line bounds: `visual_line_start`, `visual_line_end`, `line_break_start`, and `line_break_end`.
+- Geometry: `caret_position` and `selection_rects`.
+
+## Behaviour
+
+Positions use grapheme-cluster indices. `TextAffinity` disambiguates soft-wrap boundaries. One index can be both the end of one line (`Upstream`) and the start of the next (`Downstream`).
+
+Home/End follow Flutter's `continuesAtWrap` rule. `line_break_start` and `line_break_end` expose fixed line boundaries.
+
+RTL runs are measured from leading and trailing cluster edges. `minimal_caret_scroll_offset_x` computes the horizontal scroll offset that reveals a caret with padding.
+
+The text itself is themable through `UiText`. Metrics carry no styling.
+
+In the demo, use the `Next`, `Prev`, `Down`, `Up`, `Home`, `End`, and `Select line` controls to move the caret through the wrapped paragraph. Watch the reported line, affinity, caret rectangle, selection rectangles, and longest-word metric update.
 
 ## Interactive demo
 
@@ -12,7 +42,9 @@ Positions use grapheme-cluster indices, and `TextAffinity` disambiguates soft-wr
 
 ## Try it
 
-Click Next, Prev, Down, Up, Home, or End to move the caret, and click Select line to select the current line. Watch the status line report the line index and count, grapheme index, affinity, caret coordinates, longest-word advance, and selection range with its rectangle count.
+1. Click `Next`, `Prev`, `Down`, `Up`, `Home`, or `End` to move the caret.
+2. Click `Select line` to select the current line.
+3. Watch the status line. It reports the line index and count, grapheme index, affinity, caret coordinates, longest-word advance, and selection range with its rectangle count.
 
 ## Minimal example
 
