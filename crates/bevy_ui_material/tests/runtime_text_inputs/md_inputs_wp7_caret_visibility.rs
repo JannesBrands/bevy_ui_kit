@@ -21,19 +21,26 @@ use super::md_inputs_wp1_native_sync::native_app;
 use super::{find_marked, focus, with_field_state};
 
 use bevy::app::App;
+use bevy::camera::visibility::Visibility;
+use bevy::color::Alpha as _;
 use bevy::ecs::entity::Entity;
 use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
 use bevy::input::touch::TouchPhase;
 use bevy::input_focus::FocusCause;
 use bevy::math::Vec2;
 use bevy::text::{ComputedTextBlock, EditableText, TextFont};
-use bevy::ui::{ComputedNode, Node, RelativeCursorPosition, ScrollPosition, Val};
+use bevy::ui::{
+    BackgroundColor, ComputedNode, ComputedStackIndex, Node, RelativeCursorPosition,
+    ScrollPosition, UiGlobalTransform, Val,
+};
 use bevy_ui_foundation::{
-    IntoUiElement, ScrollView, ScrollViewState, TextAffinity, TextLayoutMetrics,
+    IntoUiElement, ScrollView, ScrollViewState, SelectionHandle, SelectionHandleSide, TextAffinity,
+    TextLayoutMetrics,
 };
 
 use bevy_ui_material::components::text_inputs::{
-    Md3TextField, Md3TextFieldCaret, Md3TextFieldState, Md3TextFieldValueScrollView,
+    Md3NativeTextInput, Md3Search, Md3SearchState, Md3TextField, Md3TextFieldCaret,
+    Md3TextFieldSelectionBlock, Md3TextFieldState, Md3TextFieldValueScrollView,
     Md3TextFieldValueText,
 };
 
@@ -48,12 +55,7 @@ const EPS: f32 = 0.75;
 /// Spawns a shaped field (real `UiPlugin`, Roboto fixture font) in
 /// a 200 px parent, mirroring `visual_navigation::shaped_field`.
 fn shaped_field(app: &mut App, max_lines: usize, value: &str, obscure: bool) -> Entity {
-    let font = app
-        .world_mut()
-        .resource_mut::<bevy::asset::Assets<bevy::text::Font>>()
-        .add(bevy::text::Font::from_bytes(
-            include_bytes!("../../../../assets/fonts/Roboto-Regular.ttf").to_vec(),
-        ));
+    let font = roboto(app);
     let theme = app.world().resource::<bevy_ui_material::Md3Theme>().clone();
     let field = {
         let mut commands = app.world_mut().commands();
@@ -69,6 +71,7 @@ fn shaped_field(app: &mut App, max_lines: usize, value: &str, obscure: bool) -> 
                 .value(value)
                 .obscure_text(obscure)
                 .max_lines(max_lines)
+                .selection_handles(true)
                 .spawn(child, &theme);
         });
         spawned
@@ -80,6 +83,19 @@ fn shaped_field(app: &mut App, max_lines: usize, value: &str, obscure: bool) -> 
         .expect("field node")
         .width = Val::Px(200.0);
     let value_entity = marked::<Md3TextFieldValueText>(app, field);
+    use_font(app, value_entity, font);
+    field
+}
+
+fn roboto(app: &mut App) -> bevy::asset::Handle<bevy::text::Font> {
+    app.world_mut()
+        .resource_mut::<bevy::asset::Assets<bevy::text::Font>>()
+        .add(bevy::text::Font::from_bytes(
+            include_bytes!("../../../../assets/fonts/Roboto-Regular.ttf").to_vec(),
+        ))
+}
+
+fn use_font(app: &mut App, value_entity: Entity, font: bevy::asset::Handle<bevy::text::Font>) {
     let mut text_font = app
         .world()
         .get::<TextFont>(value_entity)
@@ -89,7 +105,6 @@ fn shaped_field(app: &mut App, max_lines: usize, value: &str, obscure: bool) -> 
     app.world_mut().entity_mut(value_entity).insert(text_font);
     settle(app);
     settle(app);
-    field
 }
 
 fn marked<M: bevy::ecs::component::Component>(app: &App, field: Entity) -> Entity {
@@ -624,4 +639,212 @@ fn native_multiline_viewport_stays_capped_to_visible_lines_after_text_change() {
         expected,
         "visible_lines cap survives a Text change",
     );
+}
+
+fn handles_of(app: &mut App, field: Entity) -> Vec<(Entity, SelectionHandle)> {
+    let handles: Vec<_> = app
+        .world_mut()
+        .query::<(Entity, &SelectionHandle)>()
+        .iter(app.world())
+        .filter(|(_, handle)| handle.owner == field)
+        .map(|(entity, handle)| (entity, *handle))
+        .collect();
+    assert_eq!(handles.len(), 2);
+    handles
+}
+
+/// The kit paints the caret and the selection next to the native editor
+/// too: Bevy paints its own only for entities with a `TextCursorStyle`.
+#[test]
+fn native_fields_paint_their_caret_and_selection() {
+    for value in ["alpha beta", LONG_VALUE] {
+        let mut app = native_app();
+        let field = shaped_field(&mut app, 1, value, false);
+        let value_entity = marked::<Md3TextFieldValueText>(&app, field);
+        let caret = marked::<Md3TextFieldCaret>(&app, field);
+        let visibility = |app: &App, entity: Entity| {
+            app.world()
+                .get::<Visibility>(entity)
+                .copied()
+                .expect("visibility")
+        };
+        assert_eq!(visibility(&app, caret), Visibility::Hidden, "not focused");
+
+        focus(&mut app, value_entity, FocusCause::Pressed);
+        with_field_state(&mut app, field, |state| {
+            state.set_cursor(value.len());
+        });
+        for _ in 0..3 {
+            settle(&mut app);
+        }
+        assert_eq!(visibility(&app, caret), Visibility::Inherited, "{value}");
+        let offset = native_editable(&app, field).0.x;
+        assert_eq!(offset > 0.0, value == LONG_VALUE, "{value}: {offset}");
+        let (_, caret_x) = metrics_caret(&app, field, value.len());
+        assert_eq!(
+            app.world().get::<Node>(caret).expect("node").left,
+            Val::Px(caret_x - offset),
+            "{value}: the caret follows the native viewport"
+        );
+
+        let selection = marked::<Md3TextFieldSelectionBlock>(&app, field);
+        assert_eq!(visibility(&app, selection), Visibility::Hidden, "{value}");
+        with_field_state(&mut app, field, |state| {
+            state.selection = Some((0, value.len()));
+        });
+        for _ in 0..3 {
+            settle(&mut app);
+        }
+        assert_eq!(
+            visibility(&app, selection),
+            Visibility::Inherited,
+            "{value}"
+        );
+        let node = app.world().get::<Node>(selection).expect("node");
+        assert_eq!(node.left, Val::Px(0.0), "{value}: clipped to the field");
+        let offset = native_editable(&app, field).0.x;
+        assert_eq!(
+            node.width,
+            Val::Px((caret_x - offset).min(viewport_width(&app, field))),
+            "{value}: clipped to the field"
+        );
+
+        for (entity, handle) in handles_of(&mut app, field) {
+            let scrolled_out = handle.side == SelectionHandleSide::Start && offset > 0.0;
+            assert_eq!(
+                visibility(&app, entity) == Visibility::Hidden,
+                scrolled_out,
+                "{value}: {:?} at offset {offset}",
+                handle.side
+            );
+        }
+        assert_eq!(offset > 0.0, value == LONG_VALUE, "{value}: {offset}");
+    }
+}
+
+/// The caret and the selection are placed by the layout of the value, so
+/// they are also at the text behind a prefix or in a search bar.
+#[test]
+fn carets_and_selections_are_at_the_text() {
+    #[derive(Debug, Clone, Copy)]
+    enum Case {
+        Plain,
+        Prefix,
+        Search,
+    }
+    for case in [Case::Plain, Case::Prefix, Case::Search] {
+        let mut app = native_app();
+        let font = roboto(&mut app);
+        let leading = app
+            .world_mut()
+            .spawn(Node {
+                width: Val::Px(40.0),
+                height: Val::Px(40.0),
+                ..Node::default()
+            })
+            .id();
+        let owner = spawn_ui(&mut app, move |parent, theme| {
+            let field = Md3TextField::new("Address").value("alpha").min_width(300.0);
+            match case {
+                Case::Plain => field.spawn(parent, theme),
+                Case::Prefix => field.prefix("https://").spawn(parent, theme),
+                Case::Search => Md3Search::new()
+                    .query("alpha")
+                    .leading(Some(leading))
+                    .spawn(parent, theme),
+            }
+        });
+        let value = marked::<Md3NativeTextInput>(&app, owner);
+        use_font(&mut app, value, font);
+        focus(&mut app, value, FocusCause::Pressed);
+        for _ in 0..3 {
+            settle(&mut app);
+        }
+        let world = app.world();
+        let edges = |entity: Entity| {
+            let node = world.get::<ComputedNode>(entity).expect("node");
+            let center = world
+                .get::<UiGlobalTransform>(entity)
+                .expect("transform")
+                .translation;
+            (center - node.size() * 0.5, center + node.size() * 0.5)
+        };
+        let block = world.get::<ComputedTextBlock>(value).expect("shaped block");
+        let metrics = TextLayoutMetrics::from_computed_text_block(block, "alpha").expect("metrics");
+        let end = metrics
+            .caret_position(5, TextAffinity::Downstream)
+            .expect("laid out")
+            .x;
+        assert!(end > 20.0, "{case:?}: shaped");
+        let caret = marked::<Md3TextFieldCaret>(&app, owner);
+        assert_eq!(
+            world.get::<Visibility>(caret),
+            Some(&Visibility::Inherited),
+            "{case:?}"
+        );
+        let (text, caret) = (edges(value), edges(caret));
+        assert_close(caret.0.x, text.0.x + end, &format!("{case:?}: caret x"));
+        assert!(
+            caret.0.y >= text.0.y - EPS && caret.1.y <= text.1.y + EPS,
+            "{case:?}: caret {caret:?} in the line {text:?}"
+        );
+
+        if let Some(mut state) = app.world_mut().get_mut::<Md3SearchState>(owner) {
+            state.selection = Some((0, 5));
+        } else {
+            with_field_state(&mut app, owner, |state| state.selection = Some((0, 5)));
+        }
+        for _ in 0..3 {
+            settle(&mut app);
+        }
+        let selection = marked::<Md3TextFieldSelectionBlock>(&app, owner);
+        let world = app.world();
+        assert_eq!(
+            world.get::<Visibility>(selection),
+            Some(&Visibility::Inherited),
+            "{case:?}"
+        );
+        let node = world.get::<ComputedNode>(selection).expect("node");
+        let center = world
+            .get::<UiGlobalTransform>(selection)
+            .expect("laid out")
+            .translation;
+        assert_close(
+            node.size().x.mul_add(-0.5, center.x),
+            text.0.x,
+            &format!("{case:?}: selection x"),
+        );
+        assert_close(node.size().x, end, &format!("{case:?}: selection width"));
+        let stack = |entity: Entity| world.get::<ComputedStackIndex>(entity).map(|index| index.0);
+        assert!(
+            stack(selection) < stack(value),
+            "{case:?}: the selection is behind the text"
+        );
+    }
+}
+
+/// The highlight follows the scheme, like the caret.
+#[test]
+fn the_selection_colour_follows_a_theme_change() {
+    let mut app = native_app();
+    let field = shaped_field(&mut app, 1, "alpha", false);
+    let selection = marked::<Md3TextFieldSelectionBlock>(&app, field);
+    let colour = |app: &App| {
+        app.world()
+            .get::<BackgroundColor>(selection)
+            .expect("colour")
+            .0
+    };
+    let before = colour(&app);
+    let mut dark = app.world().resource::<bevy_ui_material::Md3Theme>().clone();
+    dark.set_mode(bevy_ui_material::ThemeMode::Dark);
+    let expected = dark
+        .color_scheme()
+        .color(bevy_ui_material::SemanticToken::Primary)
+        .with_alpha(0.4);
+    app.world_mut().insert_resource(dark);
+    settle(&mut app);
+    settle(&mut app);
+    assert_ne!(before, expected);
+    assert_eq!(colour(&app), expected);
 }

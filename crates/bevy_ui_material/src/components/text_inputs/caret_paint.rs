@@ -38,7 +38,10 @@
 //!   `viewport.offset`), so this pass only harmonises its margin
 //!   fraction to the same absolute 20px (`20 / viewport_width`)
 //!   and leaves the Md3 offset at zero — writing both would
-//!   double-shift and break click-to-caret placement.
+//!   double-shift and break click-to-caret placement. The painted
+//!   caret, selection, and handles follow the native offset. Bevy paints
+//!   its own caret only for entities with a `TextCursorStyle`, which the
+//!   fields do not have.
 //!
 //! Extents are published from the shaped metrics while headless
 //! (blurred fields included, so the foundation scroll/a11y readers
@@ -63,13 +66,14 @@ use std::hash::{Hash, Hasher};
 
 use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::query::Without;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::math::Vec2;
 use bevy::prelude::Visibility;
 use bevy::text::{ComputedTextBlock, EditableText, TextLayoutInfo};
 use bevy::time::Time;
-use bevy::ui::{BackgroundColor, ComputedNode, Node, ScrollPosition, Val};
+use bevy::ui::{BackgroundColor, ComputedNode, Node, ScrollPosition, UiGlobalTransform, Val};
 use bevy_ui_foundation::{
     AxisDirection, NativeTextInputActive, SELECTION_HANDLE_SIZE_DP, ScrollAxis, ScrollViewState,
     SelectionHandle, SelectionHandleSide, TextAffinity, TextLayoutMetrics,
@@ -96,8 +100,9 @@ use super::text_state::Md3TextFieldState;
 #[path = "caret_paint_helpers.rs"]
 mod helpers;
 use helpers::{
-    configure_value_scroll_node, display_geometry, grapheme_prefix_count, prefix_offset_px,
-    sanitized_inverse, selection_rect_for, set_insets, value_scroll_node_matches,
+    InsertionPoint, ValueViewport, configure_value_scroll_node, display_geometry,
+    grapheme_prefix_count, in_extent, origin_in_parent, prefix_offset_px, sanitized_inverse,
+    selection_rect_for, set_insets, value_scroll_node_matches,
 };
 
 /// Flutter's default `scrollPadding` around the caret (20px,
@@ -240,6 +245,7 @@ pub(super) fn blink_text_field_caret_system(
     // Pre-spawned prefix entity slots (md-inputs WP-30-1/MAT-24): their
     // laid-out width feeds the caret/selection/handle prefix metric.
     prefix_slots: Query<(&Md3TextFieldPrefixSlot, Option<&ComputedNode>)>,
+    nodes: Query<(&ComputedNode, &UiGlobalTransform, Option<&ChildOf>)>,
     mut commands: Commands,
 ) {
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
@@ -270,8 +276,7 @@ pub(super) fn blink_text_field_caret_system(
         None => theme_input_theme,
     };
 
-    // Native owners for this frame (the Md3 caret hides while the
-    // native editor paints its own, WP-5/T7).
+    // Owners whose text the native editor scrolls (module docs).
     let native_here = |owner: Entity| {
         native_active
             && values
@@ -434,7 +439,7 @@ pub(super) fn blink_text_field_caret_system(
     // padding (collected here, applied to `editables` below, since
     // this loop owns the scroll queries). A runtime flip to multiline
     // resets the headless horizontal offset.
-    let mut scroll_offsets: Vec<(Entity, Vec2)> = Vec::new();
+    let mut viewports: Vec<(Entity, ValueViewport)> = Vec::new();
     let mut native_margins: HashMap<Entity, (Option<f32>, Option<f32>)> = HashMap::new();
     for (
         scroll_entity,
@@ -589,7 +594,24 @@ pub(super) fn blink_text_field_caret_system(
         {
             scroll_position.0 = scroll_state.offset;
         }
-        scroll_offsets.push((owner, scroll_state.offset));
+        // The native editor shifts its glyphs instead of the scroll view.
+        let native_offset = snapshot
+            .filter(|snapshot| snapshot.native_here)
+            .and_then(|_| {
+                let (_, editable) = editables.iter().find(|(native, _)| native.owner == owner)?;
+                let (_, scale) = metrics_cache.get(&owner)?;
+                Some(editable.viewport.offset / *scale)
+            });
+        viewports.push((
+            owner,
+            ValueViewport {
+                offset: native_offset.unwrap_or(scroll_state.offset),
+                size: computed.map_or(Vec2::ZERO, |computed| {
+                    computed.size() * sanitized_inverse(computed.inverse_scale_factor)
+                }),
+                origin: origin_in_parent(scroll_entity, &nodes),
+            },
+        ));
     }
     for (native, mut editable) in &mut editables {
         let Some(margins) = native_margins.get(&native.owner) else {
@@ -606,12 +628,56 @@ pub(super) fn blink_text_field_caret_system(
             editable.cursor_margin.y = margin;
         }
     }
-    let offset_for = |owner: Entity| {
-        scroll_offsets
+    let viewport_for = |owner: Entity| {
+        viewports
             .iter()
             .find(|(candidate, _)| *candidate == owner)
-            .map_or(Vec2::ZERO, |(_, offset)| *offset)
+            .map_or_else(ValueViewport::default, |(_, viewport)| *viewport)
     };
+    // Where the caret or a selection handle goes for a grapheme of the
+    // displayed text.
+    let insertion_point =
+        |owner: Entity, snapshot: &CaretSnapshot, grapheme: usize, affinity: TextAffinity| {
+            let viewport = viewport_for(owner);
+            let line = metrics_cache.get(&owner).and_then(|(metrics, scale)| {
+                let position = metrics.caret_position(grapheme, affinity)?;
+                Some((
+                    position.x / scale - viewport.offset.x,
+                    position.y / scale - viewport.offset.y,
+                    position.height / scale,
+                ))
+            });
+            let glyph_x = || {
+                prefix_offset_px(snapshot, font_size, 0.5)
+                    + measure_grapheme_x(
+                        layout_for(owner),
+                        grapheme,
+                        snapshot.display_total_graphemes,
+                        font_size,
+                    )
+            };
+            let x = match line {
+                // Legacy right-edge convention for the x inset (see the
+                // module docs); metrics still supply the line's y/height.
+                _ if rtl => glyph_x(),
+                Some((x, ..)) => {
+                    viewport.origin.map_or_else(
+                        || prefix_offset_px(snapshot, font_size, 1.0),
+                        |origin| origin.x,
+                    ) + x
+                }
+                None => glyph_x() - viewport.offset.x,
+            };
+            InsertionPoint {
+                x,
+                top: line.map(|(_, y, _)| viewport.origin.map_or(0.0, |origin| origin.y) + y),
+                height: line.map(|(_, _, height)| height),
+                in_view: line.is_none_or(|(x, y, height)| {
+                    (rtl || in_extent(x, viewport.size.x))
+                        && in_extent(height.mul_add(0.5, y), viewport.size.y)
+                }),
+            }
+        };
 
     for (caret_entity, mut caret, mut visibility, mut node, mut background, mut theme_background) in
         &mut carets
@@ -652,7 +718,13 @@ pub(super) fn blink_text_field_caret_system(
         // documented WP-7 accessibility deviation from Flutter's
         // stopped-ticker invisibility).
         let blink_on = reduced_motion || (caret.blink_elapsed_secs % 1.0) < 0.5;
-        let next = if focused && snapshot.show_cursor && blink_on && !snapshot.native_here {
+        let point = insertion_point(
+            caret.owner,
+            snapshot,
+            snapshot.display_cursor_grapheme,
+            snapshot.affinity,
+        );
+        let next = if focused && snapshot.show_cursor && blink_on && point.in_view {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -686,53 +758,8 @@ pub(super) fn blink_text_field_caret_system(
                 .remove::<ThemeBackgroundColor>();
         }
 
-        let offset = offset_for(caret.owner);
-        let metrics_position = metrics_cache
-            .get(&caret.owner)
-            .and_then(|(metrics, scale)| {
-                metrics
-                    .caret_position(snapshot.display_cursor_grapheme, snapshot.affinity)
-                    .map(|position| {
-                        (
-                            position.x / scale,
-                            position.y / scale,
-                            position.height / scale,
-                        )
-                    })
-            });
-        let (x, top, height) = if rtl {
-            // Legacy right-edge convention for the x inset (see the
-            // module docs); metrics still supply the line's y/height.
-            let legacy_x = prefix_offset_px(snapshot, font_size, 0.5)
-                + measure_grapheme_x(
-                    layout_for(caret.owner),
-                    snapshot.display_cursor_grapheme,
-                    snapshot.display_total_graphemes,
-                    font_size,
-                );
-            (
-                legacy_x,
-                metrics_position.map(|(_, y, _)| y - offset.y),
-                metrics_position.map(|(_, _, height)| height),
-            )
-        } else if let Some((metrics_x, y, height)) = metrics_position {
-            (
-                prefix_offset_px(snapshot, font_size, 1.0) + metrics_x - offset.x,
-                Some(y - offset.y),
-                Some(height),
-            )
-        } else {
-            let fallback_x = prefix_offset_px(snapshot, font_size, 0.5)
-                + measure_grapheme_x(
-                    layout_for(caret.owner),
-                    snapshot.display_cursor_grapheme,
-                    snapshot.display_total_graphemes,
-                    font_size,
-                );
-            (fallback_x - offset.x, None, None)
-        };
-        set_insets(&mut node, rtl, x, top);
-        if let Some(height) = snapshot.explicit_height.or(height)
+        set_insets(&mut node, rtl, point.x, point.top);
+        if let Some(height) = snapshot.explicit_height.or(point.height)
             && node.height != Val::Px(height)
         {
             node.height = Val::Px(height);
@@ -744,17 +771,16 @@ pub(super) fn blink_text_field_caret_system(
         let Some(snapshot) = snapshots.get(&block.owner) else {
             continue;
         };
-        let offset = offset_for(block.owner);
         let (show, left, width, top, height) = selection_rect_for(
             block,
             snapshot,
             metrics_cache.get(&block.owner),
             layout_for(block.owner),
             font_size,
-            offset,
+            viewport_for(block.owner),
             rtl,
         );
-        let next = if show && snapshot.focused && !snapshot.native_here {
+        let next = if show && snapshot.focused {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -777,7 +803,7 @@ pub(super) fn blink_text_field_caret_system(
     // snapshot + metrics as the caret (WP-7 metrics first, the
     // proportional glyph fallback otherwise), centred on their
     // endpoint's line. Visible while the field is focused with a
-    // selection and the native editor is not painting its own.
+    // selection and the endpoint is in the viewport, like in Flutter.
     for (handle, mut node, mut visibility) in &mut handles {
         let snapshot = snapshots.get(&handle.owner);
         // Endpoint positions are display-text coordinates (the
@@ -788,13 +814,17 @@ pub(super) fn blink_text_field_caret_system(
             SelectionHandleSide::End => snapshot.display_selection.map(|(_, end)| end),
             _ => None,
         });
-        let show = snapshot.is_some_and(|snapshot| {
-            snapshot.focused
-                && snapshot.selection.is_some()
-                && grapheme.is_some()
-                && !snapshot.native_here
-        });
-        let next = if show {
+        let affinity = if handle.side == SelectionHandleSide::End {
+            TextAffinity::Upstream
+        } else {
+            TextAffinity::Downstream
+        };
+        let point = snapshot
+            .filter(|snapshot| snapshot.focused && snapshot.selection.is_some())
+            .zip(grapheme)
+            .map(|(snapshot, grapheme)| insertion_point(handle.owner, snapshot, grapheme, affinity))
+            .filter(|point| point.in_view);
+        let next = if point.is_some() {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -802,60 +832,11 @@ pub(super) fn blink_text_field_caret_system(
         if *visibility != next {
             *visibility = next;
         }
-        let (Some(snapshot), Some(grapheme)) = (snapshot, grapheme) else {
+        let Some(point) = point else {
             continue;
         };
-        if !show {
-            continue;
-        }
-        let affinity = if handle.side == SelectionHandleSide::End {
-            TextAffinity::Upstream
-        } else {
-            TextAffinity::Downstream
-        };
-        let offset = offset_for(handle.owner);
-        let metrics_position = metrics_cache
-            .get(&handle.owner)
-            .and_then(|(metrics, scale)| {
-                metrics.caret_position(grapheme, affinity).map(|position| {
-                    (
-                        position.x / scale,
-                        position.y / scale,
-                        position.height / scale,
-                    )
-                })
-            });
-        let (x, top, height) = if rtl {
-            let legacy_x = prefix_offset_px(snapshot, font_size, 0.5)
-                + measure_grapheme_x(
-                    layout_for(handle.owner),
-                    grapheme,
-                    snapshot.display_total_graphemes,
-                    font_size,
-                );
-            (
-                legacy_x,
-                metrics_position.map(|(_, y, _)| y - offset.y),
-                metrics_position.map(|(_, _, height)| height),
-            )
-        } else if let Some((metrics_x, y, height)) = metrics_position {
-            (
-                prefix_offset_px(snapshot, font_size, 1.0) + metrics_x - offset.x,
-                Some(y - offset.y),
-                Some(height),
-            )
-        } else {
-            let fallback_x = prefix_offset_px(snapshot, font_size, 0.5)
-                + measure_grapheme_x(
-                    layout_for(handle.owner),
-                    grapheme,
-                    snapshot.display_total_graphemes,
-                    font_size,
-                );
-            (fallback_x - offset.x, None, None)
-        };
-        let centered_x = SELECTION_HANDLE_SIZE_DP.mul_add(-0.5, x);
-        let centered_top = top.zip(height).map(|(y, line_height)| {
+        let centered_x = SELECTION_HANDLE_SIZE_DP.mul_add(-0.5, point.x);
+        let centered_top = point.top.zip(point.height).map(|(y, line_height)| {
             SELECTION_HANDLE_SIZE_DP.mul_add(-0.5, line_height.mul_add(0.5, y))
         });
         set_insets(&mut node, rtl, centered_x, centered_top);
