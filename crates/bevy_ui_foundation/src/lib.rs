@@ -815,6 +815,7 @@ fn register_ui_text_systems(app: &mut App) {
         display::align_unwrapped_text_system
             .in_set(bevy::ui::UiSystems::PostLayout)
             .after(bevy::ui::widget::text_system)
+            .after(bevy::ui::widget::update_editable_text_layout)
             .before(update_overflow_bars_system),
     )
     // WP-11/M01+M02: selectable-text paint + handle/caret/toolbar

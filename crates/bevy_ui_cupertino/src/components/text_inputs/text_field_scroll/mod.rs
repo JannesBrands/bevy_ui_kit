@@ -33,6 +33,7 @@
 //! height), which replaces the height the in-flow placeholder used
 //! to give an empty field before the stacking change (C04).
 
+use super::text_field::text_justify;
 use super::text_field_handles::{
     CupertinoSelectionHandleKind, CupertinoTextFieldSelectionHandle,
     CupertinoTextFieldSelectionHandlePart, cupertino_selection_handle_insets,
@@ -54,7 +55,7 @@ use super::{
 use bevy::ecs::change_detection::Mut;
 use bevy::ecs::system::Commands;
 use bevy::math::Vec2;
-use bevy::text::{ComputedTextBlock, TextLayoutInfo};
+use bevy::text::{ComputedTextBlock, Justify, TextLayoutInfo};
 use bevy::time::Time;
 use bevy::ui::{ComputedNode, ScrollPosition};
 use bevy_ui_foundation::text::grapheme_count;
@@ -192,6 +193,8 @@ struct CaretScrollSnapshot {
     has_layout: bool,
     multiline: bool,
     rtl: bool,
+    /// Physical alignment of the text.
+    justify: Justify,
     focused: bool,
     scroll_padding_dp: f32,
     caret_width_dp: f32,
@@ -331,21 +334,33 @@ fn update_scroll_view(
 }
 
 /// Absolute caret insets in the stack for `snapshot` at
-/// `scroll_offset`: `(left, right, top)`. An empty RTL field insets
-/// from the right (its logical text start); every other case insets
-/// from the left at the caret glyph boundary minus the scroll offset,
-/// and the top inset subtracts the vertical multiline scroll offset.
+/// `scroll_offset`: `(left, right, top)`. An empty field insets to
+/// where its text will start: from the right for right-aligned text (the
+/// default in RTL), in the middle for centred text. Every other case
+/// insets from the left at the caret glyph boundary minus the scroll
+/// offset, and the top inset subtracts the vertical multiline scroll offset.
 fn caret_insets(snapshot: &CaretScrollSnapshot, scroll_offset: Vec2) -> (Val, Val, Val) {
     let top = Val::Px(snapshot.padding_top + snapshot.glyph.line_top_dp - scroll_offset.y);
-    if snapshot.rtl && !snapshot.glyph.has_glyphs {
-        (Val::Auto, Val::Px(snapshot.padding_right), top)
-    } else {
-        (
-            Val::Px(snapshot.padding_left + snapshot.glyph.x_dp - scroll_offset.x),
-            Val::Auto,
-            top,
-        )
+    if !snapshot.glyph.has_glyphs {
+        match snapshot.justify {
+            Justify::Right | Justify::End => {
+                return (Val::Auto, Val::Px(snapshot.padding_right), top);
+            }
+            Justify::Center => {
+                let center = f32::midpoint(
+                    snapshot.padding_left,
+                    snapshot.field_width_dp - snapshot.padding_right,
+                );
+                return (Val::Px(center), Val::Auto, top);
+            }
+            _ => {}
+        }
     }
+    (
+        Val::Px(snapshot.padding_left + snapshot.glyph.x_dp - scroll_offset.x),
+        Val::Auto,
+        top,
+    )
 }
 
 /// Stack padding recorded for `owner`, or all-zero when the field has
@@ -412,13 +427,10 @@ fn build_snapshot(
             // cluster-accurate x), falling back to the proportional
             // glyph mapping only when no shaped block exists
             // (headless fixtures before layout).
-            let metrics = block.and_then(|block| {
-                if total_display == 0 {
-                    return None;
-                }
+            let metrics = block.filter(|_| total_display > 0).and_then(|block| {
                 let text = shaped_display_text(state);
                 let metrics = TextLayoutMetrics::from_computed_text_block(block, &text)?;
-                (metrics.grapheme_len() >= total_display).then_some(metrics)
+                (metrics.grapheme_len() >= total_display).then(|| metrics.aligned_to(layout))
             });
             let position_for = |grapheme: usize, affinity: TextAffinity| {
                 boundary_position_for(
@@ -460,6 +472,7 @@ fn build_snapshot(
     } else {
         padding.left + layout_width_dp + padding.right
     };
+    let rtl = state.resolved_text_direction(theme.direction).is_rtl();
     CaretScrollSnapshot {
         owner,
         padding_left: padding.left,
@@ -479,7 +492,8 @@ fn build_snapshot(
         layout_height_dp,
         has_layout,
         multiline: state.is_multi_line(),
-        rtl: state.resolved_text_direction(theme.direction).is_rtl(),
+        rtl,
+        justify: text_justify(state.text_align, rtl),
         focused: state.focused,
         scroll_padding_dp: if state.scroll_padding_dp.is_finite() && state.scroll_padding_dp > 0.0 {
             state.scroll_padding_dp
