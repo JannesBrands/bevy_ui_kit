@@ -310,10 +310,10 @@ pub use overlay_anchor::{
 pub use pointer_space::{PointerSpace, pointer_to_physical};
 pub use portal::{
     OverlayChildBuilder, OverlayEntry, OverlayFlipToFit, OverlayMenuPlacement, OverlayOccludedNode,
-    OverlayOpenPosition, OverlayPortal, OverlayPortalBuilder, OverlayPortalController, PopInvoked,
-    PopRequested, PopResult, PopScope, PortalOverlayChild, handle_overlay_escape_system,
-    position_overlay_portals_system, request_pop, request_pop_with_result,
-    sync_overlay_host_entries_system, sync_overlay_portals_system,
+    OverlayOpenPosition, OverlayPortal, OverlayPortalBuilder, OverlayPortalController,
+    OverlayRootViewport, PopInvoked, PopRequested, PopResult, PopScope, PortalOverlayChild,
+    handle_overlay_escape_system, position_overlay_portals_system, request_pop,
+    request_pop_with_result, sync_overlay_host_entries_system, sync_overlay_portals_system,
 };
 pub use register::AppInteractionUiExt;
 pub(crate) use register::{

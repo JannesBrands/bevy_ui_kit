@@ -2,7 +2,8 @@
 //! and popover re-attach after a conversion (WP-12/FOK-10).
 
 use super::{
-    OverlayFlipToFit, OverlayMenuPlacement, OverlayOpenPosition, OverlayPortal, PortalCacheEntry,
+    OverlayFlipToFit, OverlayMenuPlacement, OverlayOpenPosition, OverlayPortal,
+    OverlayRootViewport, PortalCacheEntry,
 };
 use crate::BevyPopoverRegistered;
 use crate::core::{logical_rect, logical_rect_with_scale};
@@ -12,6 +13,7 @@ use crate::input::overlay_anchor::{
 };
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
+use bevy::ecs::query::Has;
 use bevy::ecs::system::{Commands, Local, Query, Res};
 use bevy::math::{Rect, Vec2};
 use bevy::ui::{ComputedNode, Node, PositionType, UiGlobalTransform, UiTransform, Val, Val2};
@@ -180,6 +182,7 @@ pub(super) struct PortalFingerprint {
     anchor_placement: Option<OverlayAnchorPlacement>,
     flip_to_fit: Option<OverlayFlipToFit>,
     menu_placement: Option<OverlayMenuPlacement>,
+    root_viewport: bool,
     explicit_position: Option<Vec2>,
     parent: Option<Entity>,
     parent_rect: Option<Rect>,
@@ -229,7 +232,7 @@ pub(super) enum PortalOutcome {
 /// The foundation path reads the anchor's resolved [`ComputedNode`] rect and
 /// [`UiGlobalTransform`], applies [`OverlayAnchorPlacement`] through
 /// [`anchored_position_in_viewport`] (clamped to the parent's rect — or the
-/// root rect for child-of-anchor portals), and writes absolute `left` / `top`
+/// root rect for child-of-anchor portals and [`OverlayRootViewport`]), and writes absolute `left` / `top`
 /// on the portal node in logical pixels relative to the portal's parent. An
 /// explicit [`OverlayOpenPosition`] (Flutter's
 /// `MenuController.open(position: ...)`) overrides the anchor placement and
@@ -266,6 +269,7 @@ pub fn position_overlay_portals_system(
         Option<&Popover>,
         Option<&OverlayFlipToFit>,
         Option<&OverlayMenuPlacement>,
+        Has<OverlayRootViewport>,
     )>,
     nodes: Query<(&ComputedNode, &UiGlobalTransform)>,
     child_ofs: Query<&ChildOf>,
@@ -284,6 +288,7 @@ pub fn position_overlay_portals_system(
         popover,
         flip_to_fit,
         menu_placement,
+        root_viewport,
     ) in &mut portals
     {
         current.insert(entity);
@@ -317,6 +322,7 @@ pub fn position_overlay_portals_system(
             anchor_placement: portal.anchor_placement,
             flip_to_fit: flip_to_fit.copied(),
             menu_placement: menu_placement.copied(),
+            root_viewport,
             explicit_position,
             parent,
             parent_rect,
@@ -436,7 +442,8 @@ pub fn position_overlay_portals_system(
                 continue;
             }
         }
-        let viewport_rect = if portal.anchor.is_some() && portal.anchor == parent {
+        let anchored_to_parent = portal.anchor.is_some() && portal.anchor == parent;
+        let viewport_rect = if anchored_to_parent || root_viewport {
             root_rect.or(parent_rect)
         } else {
             parent_rect

@@ -211,6 +211,18 @@ impl OverlayPortal {
     }
 }
 
+/// Keeps an [`OverlayPortal`] within the root of its UI tree instead of
+/// within its parent.
+///
+/// Insert next to a portal that is spawned inside of a widget but has to
+/// leave it, for example the selection toolbar above a text field.
+/// [`position_overlay_portals_system`] uses the parent as the viewport
+/// otherwise, except if the parent is also the anchor. The marker does not
+/// change the paint order; add a `GlobalZIndex` if other content is painted
+/// over the portal.
+#[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct OverlayRootViewport;
+
 /// Opt-in flip-to-fit behaviour for an anchored [`OverlayPortal`].
 ///
 /// Insert next to the portal (or use [`OverlayPortalBuilder::flip_to_fit`]):
