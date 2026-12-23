@@ -1,10 +1,55 @@
 # CupertinoTextSelectionToolbar
 
-`CupertinoTextSelectionToolbar` is the floating iOS text-selection action bar. Create it with `CupertinoTextSelectionToolbar::new(anchor)` where `anchor` is a `bevy::math::Rect` in logical pixels; the default action list is `Cut`, `Copy`, `Paste`, and `Select All` from `CupertinoTextSelectionActionKind`. Configure it with `anchor(rect)`, `actions(...)`, `action(kind)`, `retaining_allowed_with(TextSelectionPolicy)`, `prefer_above(bool)` (true places the bar above the anchor's top edge, false below), `screen_size(Vec2)` to clamp the anchor 8 dp from every viewport edge, `button_height`, `button_padding_x` (default 16 dp), `button_padding_y` (default 18 dp), and `border_radius`, then call `spawn(commands, parent, theme)`. The bar is labelled at 15 dp with -0.15 tracking, uses a translucent background with a rotated arrow pointing at the anchor's horizontal centre, draws hairline dividers between buttons, and fades in over a 125 ms linear transition with no scale component.
+`CupertinoTextSelectionToolbar` is the floating iOS text-selection action bar. It shows actions such as `Cut` and `Copy` for the current selection. A lifecycle pass can show it automatically for a focused field.
 
-Activating a button emits `CupertinoTextSelectionAction { entity: toolbar, action }` on the toolbar entity and applies the action to the currently focused text field, resolved to its owning root. Clipboard access is optional: state edits and events still occur without a `Clipboard` resource. `Cut`/`Copy` are suppressed on secure fields, read-only fields drop editing actions, and disabled fields disable everything; `Undo` and `Redo` exist as opt-in actions for custom toolbars. A lifecycle pass automatically spawns and retires a toolbar for focused fields with live selections—using the mobile bar or `CupertinoDesktopTextSelectionToolbar` when a field opts into `CupertinoTextSelectionFormFactor::Desktop`—attaching it through an `OverlayPortal`, tracking the field rect each frame, and retiring it on selection collapse, focus loss, or Escape dismissal (`CupertinoTextSelectionToolbarDismissed`). Manually spawned bars are never touched by that pass.
+## Usage
 
-The demo pairs a live mobile selection field and a desktop-form-factor field with a manual builder preview: a four-action Cut/Copy/Paste/Select All bar anchored to a synthetic selection rect.
+Create a bar manually with `CupertinoTextSelectionToolbar::new(anchor)`. The `anchor` is a `bevy::math::Rect` in logical pixels. Then call `spawn(commands, parent, theme)`.
+
+The default actions are `Cut`, `Copy`, `Paste`, and `Select All`. They come from `CupertinoTextSelectionActionKind`.
+
+A lifecycle pass can also manage the bar for a focused field. See Behaviour.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `anchor(rect)` | Sets the anchor rect. |
+| `actions(...)` | Sets the action list. |
+| `action(kind)` | Adds one action of the given kind. |
+| `retaining_allowed_with(TextSelectionPolicy)` | Sets the retaining policy for allowed actions. |
+| `prefer_above(bool)` | `true` places the bar above the anchor's top edge. `false` places it below. |
+| `screen_size(Vec2)` | Clamps the anchor `8` dp from every viewport edge. |
+| `button_height` | Sets the button height. |
+| `button_padding_x` | Sets horizontal button padding. Default `16` dp. |
+| `button_padding_y` | Sets vertical button padding. Default `18` dp. |
+| `border_radius` | Sets the corner radius. |
+
+## Behaviour
+
+### Appearance
+
+Labels use `15` dp text with `-0.15` tracking. The background is translucent. A rotated arrow points at the anchor's horizontal centre. Hairline dividers separate the buttons. The bar fades in over `125` ms with linear timing and no scale component.
+
+### Actions
+
+Activating a button emits `CupertinoTextSelectionAction { entity: toolbar, action }` on the toolbar entity. The action applies to the currently focused text field, resolved to its owning root.
+
+- Clipboard access is optional. State edits and events still occur without a `Clipboard` resource.
+- `Cut` and `Copy` are suppressed on secure fields.
+- Read-only fields drop editing actions.
+- Disabled fields disable everything.
+- `Undo` and `Redo` are opt-in actions for custom toolbars.
+
+### Automatic lifecycle
+
+For focused fields with a live selection, a lifecycle pass spawns and retires a toolbar automatically. It uses the mobile bar by default. It uses `CupertinoDesktopTextSelectionToolbar` when a field opts into `CupertinoTextSelectionFormFactor::Desktop`.
+
+The pass attaches the bar through an `OverlayPortal`. It tracks the field rect each frame. It retires the bar on selection collapse, focus loss, or `Escape` dismissal with `CupertinoTextSelectionToolbarDismissed`. Manually spawned bars are never touched by that pass.
+
+### Demo
+
+The demo pairs a live mobile selection field and a desktop-form-factor field. It also has a manual builder preview. The preview is a four-action `Cut`/`Copy`/`Paste`/`Select All` bar anchored to a synthetic selection rect.
 
 ## Interactive demo
 
@@ -14,7 +59,12 @@ The demo pairs a live mobile selection field and a desktop-form-factor field wit
 
 ## Try it
 
-Drag across the live mobile field to select text and show the automatic toolbar, teardrop handles, and loupe; press Escape or Collapse to retire them. Use Select 4 chars and Select all to spawn the toolbar programmatically, and click Cut, Copy, Paste, or Select All to see the action logged and the field state update. Compare the desktop field's vertical macOS-style menu with no handles or loupe, and try the floating builder preview, keeping the live field focused so its toolbar actions apply.
+- Drag across the live mobile field to select text. The automatic toolbar, teardrop handles, and loupe appear.
+- Press `Escape` or `Collapse` to retire them.
+- Use `Select 4 chars` and `Select all` to spawn the toolbar programmatically.
+- Click `Cut`, `Copy`, `Paste`, or `Select All`. See the action logged and the field state update.
+- Compare the desktop field's vertical macOS-style menu. It has no handles or loupe.
+- Try the floating builder preview. Keep the live field focused so its toolbar actions apply.
 
 ## Minimal example
 

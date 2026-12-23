@@ -1,8 +1,35 @@
 # CupertinoExpansionTile
 
-`CupertinoExpansionTile` is a collapsible row with a tappable header and animated body, mirroring Flutter's Cupertino expansion tile. `CupertinoExpansionTile::new(title)` starts collapsed; add body rows with `child`/`children`, a pre-spawned entity with `body_entity`, or arbitrary `body_content(CupertinoWidgetContent)`. Configure `initially_expanded`, `duration_ms` (default 250 ms), `content_height` for headless measurement, and `transition_mode`. `CupertinoExpansionTileTransitionMode::Fade` is the default and fades a fully extended body; `Clip` clips height so content scrolls under the header as it expands.
+`CupertinoExpansionTile` is a collapsible row with a tappable header and an animated body, mirroring Flutter's Cupertino expansion tile. Use it to show or hide secondary content under a header row.
 
-If no explicit `content_height` is provided, the step system measures the laid-out body before animating; the override is useful for headless or fixed-height layouts. The header is built as a tappable `CupertinoListTile` with a rotating quarter-turn chevron. Runtime state lives in `CupertinoExpansionTileState` (`expanded`, eased `factor`, duration, measured height, mode) with `toggle`, `expand`, `collapse`, and `set_expanded` helpers; `CupertinoExpansionTileParts` exposes header, body, content, and chevron entities. Each toggle emits `CupertinoExpansionChanged { entity, expanded }`, and the step system snaps transitions when Reduced Motion is active. Semantics hints come from `CupertinoLocalizations` (`expansion_tile_semantics_hint`), and the body respects the theme's text scaling.
+## Usage
+
+Create a tile with `CupertinoExpansionTile::new(title)`. It starts collapsed. Add body rows with `child` or `children`, a pre-spawned entity with `body_entity`, or arbitrary `body_content(CupertinoWidgetContent)`. Chain options, then spawn the tile into its parent.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `child` / `children` | Add body rows |
+| `body_entity` | Use a pre-spawned entity as the body |
+| `body_content(CupertinoWidgetContent)` | Set arbitrary body content |
+| `initially_expanded` | Start expanded instead of collapsed |
+| `duration_ms` | Set the transition duration; default 250 ms |
+| `content_height` | Set the content height for headless measurement |
+| `transition_mode` | `Fade` (default) fades a fully extended body; `Clip` clips height so content scrolls under the header as it expands |
+
+## Behaviour
+
+- If no explicit `content_height` is provided, the step system measures the laid-out body before animating. The override is useful for headless or fixed-height layouts.
+- The header is built as a tappable `CupertinoListTile` with a rotating quarter-turn chevron.
+- Runtime state lives in `CupertinoExpansionTileState` (`expanded`, eased `factor`, duration, measured height, mode). It has `toggle`, `expand`, `collapse`, and `set_expanded` helpers. `CupertinoExpansionTileParts` exposes the header, body, content, and chevron entities.
+- Each toggle emits `CupertinoExpansionChanged { entity, expanded }`.
+- The step system snaps transitions when Reduced Motion is active.
+
+## Accessibility
+
+- Semantics hints come from `CupertinoLocalizations` (`expansion_tile_semantics_hint`).
+- The body respects the theme's text scaling.
 
 ## Interactive demo
 
@@ -12,7 +39,10 @@ If no explicit `content_height` is provided, the step system measures the laid-o
 
 ## Try it
 
-Tap the Fade transition, Initially expanded, and Clip transition · 400 ms headers to expand and collapse them independently and watch the chevrons rotate; then use Expand all and Collapse all to drive every tile. Toggle Reduced motion to see transitions snap, and check the Expansion events readout, which logs the count and last expanded or collapsed title from `CupertinoExpansionChanged`.
+- Tap the **Fade transition**, **Initially expanded**, and **Clip transition · 400 ms** headers. The tiles expand and collapse independently. Watch the chevrons rotate.
+- Use **Expand all** and **Collapse all** to drive every tile.
+- Toggle **Reduced motion** to see transitions snap.
+- Check the **Expansion events** readout. It logs the count and last expanded or collapsed title from `CupertinoExpansionChanged`.
 
 ## Minimal example
 

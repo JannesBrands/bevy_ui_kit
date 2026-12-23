@@ -1,10 +1,68 @@
 # CupertinoRadio + Group
 
-`CupertinoRadio` is the iOS radio button, constructed with `CupertinoRadio::new(value)` using an application-defined `u32` option value. Builders cover `selected(bool)`, `disabled()`, `use_checkmark_style()` for the macOS-style checkmark instead of the filled dot, `active_color`, `inactive_color`, `fill_color`, `toggleable(bool)`, `label`, and `group(Entity)`. The visible control is an 18 dp box containing a 14 dp ring and 5.95 dp inner dot. Radios automatically join a single-selection group owned by the spawn parent, or by the explicit entity passed to `group`; the first spawn lazily inserts Bevy's `RadioGroup`, `CupertinoRadioGroupState`, and the synchronization marker. A host can pre-spawn the owner with `CupertinoRadioGroupState::with_selected_value(Some(value))` or `with_disabled()` so that its state wins when members are added later.
+`CupertinoRadio` is the iOS radio button.
 
-The group follows the WAI-ARIA roving tab-stop model: the selected enabled radio, otherwise the first enabled radio, is the single `TabIndex(0)` stop. Arrow keys and `Home`/`End` rove selection and focus, while `Space`/`Enter` activates the focused item. Selecting a radio emits `CupertinoRadioChanged { entity, value }` on the selected radio entity; typing `toggleable(true)` lets re-activating the selected radio clear the group selection, which updates group state without emitting a new value event. Disabled radios receive no tab stop, focus halo, or pointer activation. The `label` builder supplies the accessible name for role `RadioButton`, and colors resolve through the active light or dark theme.
+Use it for a single-selection choice. `CupertinoRadio::new(value)` takes an application-defined `u32` option value.
 
-The demo shows two cards. The first presents a single-selection shipping group with `Standard` selected and `Express`, `Pickup`, and a disabled `Freight` option; the second compares a macOS checkmark-style group (`Small`, `Medium`, `Large`) with a custom active/fill color group (`Basic`, `Pro`, `Team`). A status pill reports each `CupertinoRadioChanged` selection.
+## Usage
+
+Build each radio, then call `.spawn(commands, parent, theme)`.
+
+Radios automatically join a single-selection group. The spawn parent owns the group by default.
+
+Pass an explicit entity to `group(Entity)` to use a different owner.
+
+The first spawn lazily inserts on the owner:
+
+- Bevy's `RadioGroup`
+- `CupertinoRadioGroupState`
+- the synchronization marker
+
+A host can pre-spawn the owner with `CupertinoRadioGroupState::with_selected_value(Some(value))` or `with_disabled()`. Its state wins when members are added later.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.selected(bool)` | Mark the radio as selected. |
+| `.disabled()` | Disable the radio. |
+| `.use_checkmark_style()` | Use the macOS-style checkmark. The default is a filled dot. |
+| `.active_color(...)` | Set the active colour. |
+| `.inactive_color(...)` | Set the inactive colour. |
+| `.fill_color(...)` | Set the fill colour. |
+| `.toggleable(bool)` | Allow re-activation to clear the selection. See `Behaviour`. |
+| `.label(...)` | Set the accessible name. See `Accessibility`. |
+| `.group(Entity)` | Set the explicit group owner. |
+
+## Behaviour
+
+### Layout
+
+- The visible control is an `18 dp` box.
+- It contains a `14 dp` ring and a `5.95 dp` inner dot.
+
+### Selection
+
+- Selecting a radio emits `CupertinoRadioChanged { entity, value }` on the selected radio entity.
+- With `toggleable(true)`, re-activating the selected radio clears the group selection.
+- Clearing updates group state. It does not emit a new value event.
+
+### Disabled state
+
+Disabled radios receive no tab stop, focus halo, or pointer activation.
+
+### Theming
+
+Colours resolve through the active light or dark theme.
+
+## Accessibility
+
+- The group follows the WAI-ARIA roving tab-stop model.
+- The selected enabled radio is the single `TabIndex(0)` stop. If none is selected, the first enabled radio is.
+- Arrow keys and `Home`/`End` rove selection and focus.
+- `Space`/`Enter` activates the focused item.
+- The `label` builder supplies the accessible name for role `RadioButton`.
+- Disabled radios have no tab stop, focus halo, or pointer activation.
 
 ## Interactive demo
 
@@ -14,7 +72,15 @@ The demo shows two cards. The first presents a single-selection shipping group w
 
 ## Try it
 
-Click options in any group to move its selection and watch the status pill report the chosen label and value. Confirm that the disabled `Freight` option ignores pointer input and has no tab stop. Press Tab to focus the selected enabled radio in a group, then use the arrow keys and `Home`/`End` to rove selection and `Space`/`Enter` to activate the focused option; compare the default dot with the checkmark-style and custom-color variants.
+- The demo shows two cards.
+- The first card is a single-selection shipping group. `Standard` is selected. The other options are `Express`, `Pickup`, and a disabled `Freight`.
+- The second card compares a macOS checkmark-style group (`Small`, `Medium`, `Large`) with a custom active/fill color group (`Basic`, `Pro`, `Team`).
+- A status pill reports each `CupertinoRadioChanged` selection.
+- Click options in any group to move its selection. Watch the status pill report the chosen label and value.
+- Confirm the disabled `Freight` option ignores pointer input. It has no tab stop.
+- Press `Tab` to focus the selected enabled radio in a group.
+- Use the arrow keys and `Home`/`End` to rove selection. Use `Space`/`Enter` to activate the focused option.
+- Compare the default dot with the checkmark-style and custom-color variants.
 
 ## Minimal example
 

@@ -1,10 +1,74 @@
 # CupertinoTextField
 
-`CupertinoTextField` is the iOS rounded text entry field. Create a bordered or `borderless()` field with `CupertinoTextField::new()`, then configure presentation with `value`, `placeholder`, `prefix`, `suffix`, `prefix_icon(CupertinoIcon)`, `suffix_icon(CupertinoIcon)` (a lone known icon glyph passed via `prefix`/`suffix` is likewise marked and painted in the icon font), `clear_button_mode(CupertinoOverlayVisibilityMode)` (default `Never`), `prefix_mode` and `suffix_mode` (default `Always`), `background_color`, `border_color`, `border_radius` (default 5 dp), `border_width`, `min_height`, and `accessibility_label`. Behavioral builders include `disabled`, `read_only`, `secure`, `max_chars`, `max_lines`, `min_lines`, `expands`, `text_align`, `text_direction`, `keyboard_type`, `text_input_action`, `input_formatter(s)`, `text_capitalization`, `select_all_on_focus`, `autofocus`, `show_cursor`, `obscuring_character`, `smart_dashes`, `smart_quotes`, `cursor_*`, `clear_button_label`, `magnifier_enabled`, `selection_form_factor`, `flex`, and `error_text`, ending with `spawn(commands, parent, theme)`.
+`CupertinoTextField` is the iOS rounded text entry field. Use it for single-line or multiline text entry. Create a bordered field, or a `borderless()` field, with `CupertinoTextField::new()`.
 
-When Bevy's native `TextInput` pipeline is active, the field's `EditableText` buffer is the live editor and `CupertinoTextFieldState` mirrors it; without that pipeline the state machine uses the shared `TextEditCore` keyboard engine. Caret and selection indices count grapheme clusters, IME preedit and undo/redo are supported, and edits emit `CupertinoTextChanged { entity, text }`. Enter emits `CupertinoEditingComplete` and `CupertinoSubmitted { entity, value }` according to `CupertinoTextInputAction` (default `Submit`; also `Done`, `Next`, `Previous`, `Newline`, `Search`, `Go`, `Send`); `CupertinoTapOutside` is notification-only and does not unfocus on its own. Secure fields render bullets (default `•`), scrub clipboard copy/cut, and never autocorrect. Host hints such as `keyboard_type`, `autocorrect`, and `dictation` are stored but do not switch platform keyboards.
+## Usage
 
-The demo shows a standard field with a person prefix glyph, the `WhileEditing` clear button, the `Done` keyboard action, and a live `Value:` line, alongside secure, read-only, and disabled states, overlay visibility variants, a custom decorated field, and a multiline notes field. A status pill reports `CupertinoTextChanged`, `CupertinoEditingComplete`, `CupertinoSubmitted`, and `CupertinoTapOutside` events with the acting field's tag.
+Configure the field, then call `spawn(commands, parent, theme)` to add it to the UI. Observe `CupertinoTextChanged { entity, text }` to react to edits.
+
+## Options
+
+### Presentation
+
+| Method | Effect |
+|---|---|
+| `value` | Sets the field text. |
+| `placeholder` | Sets the placeholder text. |
+| `prefix` | Sets the prefix content. |
+| `suffix` | Sets the suffix content. |
+| `prefix_icon(CupertinoIcon)` | Sets the prefix icon. |
+| `suffix_icon(CupertinoIcon)` | Sets the suffix icon. |
+| `clear_button_mode(CupertinoOverlayVisibilityMode)` | Controls clear button visibility. Default `Never`. |
+| `prefix_mode` | Controls prefix visibility. Default `Always`. |
+| `suffix_mode` | Controls suffix visibility. Default `Always`. |
+| `background_color` | Sets the background colour. |
+| `border_color` | Sets the border colour. |
+| `border_radius` | Sets the corner radius. Default `5` dp. |
+| `border_width` | Sets the border width. |
+| `min_height` | Sets the minimum height. |
+| `accessibility_label` | Sets the accessibility label. |
+
+A lone known icon glyph passed through `prefix` or `suffix` is marked the same way. It is painted in the icon font.
+
+### Behavioural builders
+
+- Field state: `disabled`, `read_only`, `secure`.
+- Length, lines and layout: `max_chars`, `max_lines`, `min_lines`, `expands`, `flex`.
+- Text handling: `text_align`, `text_direction`, `keyboard_type`, `text_input_action`, `input_formatter(s)`, `text_capitalization`, `smart_dashes`, `smart_quotes`, `error_text`.
+- Focus and cursor: `select_all_on_focus`, `autofocus`, `show_cursor`, `cursor_*`.
+- Secure display: `obscuring_character`.
+- Clear button and selection: `clear_button_label`, `magnifier_enabled`, `selection_form_factor`.
+
+## Behaviour
+
+### Editing engine
+
+When Bevy's native `TextInput` pipeline is active, the `EditableText` buffer is the live editor. `CupertinoTextFieldState` mirrors that buffer. Without that pipeline, the state machine uses the shared `TextEditCore` keyboard engine.
+
+Caret and selection indices count grapheme clusters. IME preedit is supported. Undo and redo are supported.
+
+### Events
+
+- Edits emit `CupertinoTextChanged { entity, text }`.
+- `Enter` emits `CupertinoEditingComplete` and `CupertinoSubmitted { entity, value }`.
+- `CupertinoTextInputAction` controls what `Enter` does. The default is `Submit`. Other values are `Done`, `Next`, `Previous`, `Newline`, `Search`, `Go`, and `Send`.
+- `CupertinoTapOutside` is notification-only. It does not unfocus the field on its own.
+
+### Secure fields
+
+Secure fields render bullets. The default obscuring character is `•`. Secure fields scrub clipboard copy and cut. They never autocorrect.
+
+### Demo
+
+The demo shows a standard field. It has a person prefix glyph. Its clear button uses `WhileEditing`. Its keyboard action is `Done`. A live `Value:` line shows the current text.
+
+Alongside it are secure, read-only, and disabled states. There are overlay visibility variants, a custom decorated field, and a multiline notes field.
+
+A status pill reports `CupertinoTextChanged`, `CupertinoEditingComplete`, `CupertinoSubmitted`, and `CupertinoTapOutside`. Each report includes the acting field's tag.
+
+## Limitations
+
+Host hints such as `keyboard_type`, `autocorrect`, and `dictation` are stored. They do not switch platform keyboards.
 
 ## Interactive demo
 
@@ -14,7 +78,14 @@ The demo shows a standard field with a person prefix glyph, the `WhileEditing` c
 
 ## Try it
 
-Click into Standard field and type, watching the live Value line and status pill; its person prefix, clear icon, and Done action (Enter submits) demonstrate the standard state. Edit Secure to see bullets and masked readouts, confirm Read-only keeps focus and selection but refuses edits, and confirm Disabled rejects focus. Try the NotEditing `$`/`USD` overlays, the Always suffix that suppresses the clear button, the centered blue-bordered custom field, and the multiline notes field where Enter inserts a newline instead of submitting.
+- Click into `Standard field` and type. Watch the live `Value:` line and status pill. Its person prefix, clear icon, and `Done` action demonstrate the standard state. `Enter` submits.
+- Edit `Secure` to see bullets and masked readouts.
+- Confirm `Read-only` keeps focus and selection but refuses edits.
+- Confirm `Disabled` rejects focus.
+- Try the `NotEditing` `$`/`USD` overlays.
+- Try the `Always` suffix. It suppresses the clear button.
+- Try the centered blue-bordered custom field.
+- Try the multiline notes field. `Enter` inserts a newline instead of submitting.
 
 ## Minimal example
 

@@ -1,8 +1,31 @@
 # CupertinoFormSection
 
-`CupertinoFormSection` groups form rows on a shared card surface with header and footer labels. Start with `CupertinoFormSection::new()` for the edge-to-edge `Base` style or `inset_grouped()` for the rounded inset card, then add `header`, `footer`, and `margin`. Rows can be plain `CupertinoFormRow` values through `row`/`rows`, `CupertinoTextFormFieldRow` values through `text_row`/`text_rows`, or either variant wrapped in `CupertinoFormSectionRow` through `section_row`/`section_rows`. `CupertinoFormSectionRows` holds the grouped surface, and hairlines separate adjacent rows.
+`CupertinoFormSection` groups form rows on a shared card surface with header and footer labels. Use it to collect related fields into one section.
 
-Sections also accept `CupertinoTextFormFieldRow` builders directly so labelled text fields share the same card and divider treatment as plain rows. Validation belongs to the rows: a `CupertinoFormRow` can carry an explicit `error`, a closure `validator`, or a `CupertinoValidatorId` preset (`Required`, `Email`, `MinLength`, `MaxLength`), while `CupertinoTextFormFieldRow` adds autovalidate modes, error text, and saved/submitted events. Errors render in destructive red beneath their row while helper text stays secondary. Rows bind their colours through `CupertinoBgColor` and `CupertinoTextColor`, so the section follows theme, brightness, contrast, and RTL changes. The demo edits fields and triggers validation to show error and helper states.
+## Usage
+
+Start with `CupertinoFormSection::new()` for the edge-to-edge `Base` style. Or start with `inset_grouped()` for the rounded inset card. Add rows, then spawn the section into its parent. `CupertinoFormSectionRows` holds the grouped surface.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `header` | Set the header label |
+| `footer` | Set the footer label |
+| `margin` | Set the margin |
+| `row` / `rows` | Add plain `CupertinoFormRow` rows |
+| `text_row` / `text_rows` | Add `CupertinoTextFormFieldRow` rows |
+| `section_row` / `section_rows` | Add rows wrapped in `CupertinoFormSectionRow` |
+
+## Behaviour
+
+- Hairlines separate adjacent rows.
+- Sections accept `CupertinoTextFormFieldRow` builders directly. Labelled text fields share the same card and divider treatment as plain rows.
+- Validation belongs to the rows. A `CupertinoFormRow` can carry an explicit `error`, a closure `validator`, or a `CupertinoValidatorId` preset (`Required`, `Email`, `MinLength`, `MaxLength`). A `CupertinoTextFormFieldRow` adds autovalidate modes, error text, and saved/submitted events.
+- Errors render in destructive red beneath their row. Helper text stays secondary.
+- Rows bind their colours through `CupertinoBgColor` and `CupertinoTextColor`. The section follows theme, brightness, contrast, and RTL changes.
+
+- The demo edits fields and triggers validation to show error and helper states.
 
 ## Interactive demo
 
@@ -12,7 +35,10 @@ Sections also accept `CupertinoTextFormFieldRow` builders directly so labelled t
 
 ## Try it
 
-Edit Name, Email, or Password in the inset-grouped Account section or press Validate All to run the validators, and watch error lines appear beneath invalid rows while the status panel reports the validate request. Submit a field to see the saved-value status, and compare the account section with the base Preset row validators section, which shows a validator error, an explicit error, and a helper row.
+- Edit **Name**, **Email**, or **Password** in the inset-grouped **Account** section. Or press **Validate All** to run the validators.
+- Watch error lines appear beneath invalid rows. The status panel reports the validate request.
+- Submit a field to see the saved-value status.
+- Compare the account section with the base **Preset row validators** section. It shows a validator error, an explicit error, and a helper row.
 
 ## Minimal example
 

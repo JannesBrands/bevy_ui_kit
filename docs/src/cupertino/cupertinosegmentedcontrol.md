@@ -1,10 +1,67 @@
 # CupertinoSegmentedControl
 
-`CupertinoSegmentedControl` is the classic bordered iOS segmented control. Create it with `CupertinoSegmentedControl::new(items, group_value)`, where `items` are `(u32, label)` pairs rendered in insertion order and `group_value` is the optional initially selected value. Builders include `disabled()`, `disabled_segment(value)`, `height(dp)` (minimum 28 dp), `padding(dp)` (16 dp horizontal padding around the whole control), `selected_color`, `unselected_color`, `border_color`, `pressed_color`, `disabled_color`, and `disabled_text_color`, followed by `spawn(commands, parent, theme)`. The control has a 1 dp border, 3 dp corner radius, and equal-width segments sized post-layout to the widest label. Selectable segments share the default 17 dp text style, and disabled segments use the muted disabled text color.
+`CupertinoSegmentedControl` is the classic bordered iOS segmented control. It shows a row of labelled segments with one selected value. Use it when the user picks one option from a small set.
 
-Selecting a segment emits `CupertinoSegmentedChanged { entity, value }` on the control root. Colors cross-fade over 165 ms linearly when selection changes, with the fade state exposed through `CupertinoSegmentFade`; pressed segments paint their pressed fill while held. The widget uses Bevy's radio group integration, so enabled segments are keyboard focusable and arrow navigation moves the selection; disabled segments are excluded. Without explicit colors, the selected fill and border derive from the theme primary color and the unselected fill from its contrasting color, and the runtime state methods `select_value`, `select_index`, and `clear_selection` are available on `CupertinoSegmentedControlState`. The layout mirrors segment order and dividers for RTL themes and honors reduced motion by snapping fades.
+## Usage
 
-The demo shows a `One` / `Two` / `Three` control with `One` selected, then three variants: `Tabs` with `Maps` selected and the `Photos` segment disabled, a custom purple-palette `Priority` control with `High` selected, and a fully disabled `Auto` / `Light` / `Dark` control with `Light` selected. Readouts under the enabled controls and the status pill report `CupertinoSegmentedChanged` with the selected value.
+Create the control with `CupertinoSegmentedControl::new(items, group_value)`.
+
+- `items` are `(u32, label)` pairs. They render in insertion order.
+- `group_value` is the optional initially selected value.
+
+Then call `spawn(commands, parent, theme)` to add it to the UI.
+
+Selecting a segment emits `CupertinoSegmentedChanged { entity, value }` on the control root. Observe that event on the spawned entity to react to a new selection.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `disabled()` | Disables the whole control. |
+| `disabled_segment(value)` | Disables the segment with `value`. |
+| `height(dp)` | Sets the height. Minimum `28` dp. |
+| `padding(dp)` | Sets padding. Horizontal padding around the whole control is `16` dp. |
+| `selected_color` | Sets the selected fill colour. |
+| `unselected_color` | Sets the unselected fill colour. |
+| `border_color` | Sets the border colour. |
+| `pressed_color` | Sets the fill painted while a segment is pressed. |
+| `disabled_color` | Sets the disabled fill colour. |
+| `disabled_text_color` | Sets the disabled text colour. |
+
+## Behaviour
+
+### Layout
+
+- The control has a `1` dp border and a `3` dp corner radius.
+- Segments have equal width. They are sized after layout to the widest label.
+- Selectable segments share the default `17` dp text style.
+- Disabled segments use the muted disabled text colour.
+
+### Selection and motion
+
+- Colours cross-fade over `165` ms with linear timing when the selection changes.
+- The fade state is exposed through `CupertinoSegmentFade`.
+- Pressed segments paint their pressed fill while held.
+- Reduced motion snaps the fades instead of animating them.
+- The layout mirrors segment order and dividers for RTL themes.
+
+### Colours without explicit values
+
+Without explicit colours, the selected fill and border come from the theme primary colour. The unselected fill comes from its contrasting colour.
+
+### Runtime state
+
+`CupertinoSegmentedControlState` provides `select_value`, `select_index`, and `clear_selection`. Use these methods to change or clear the selection from code.
+
+### Demo
+
+The demo shows a `One` / `Two` / `Three` control with `One` selected. It then shows three variants. `Tabs` has `Maps` selected and the `Photos` segment disabled. A custom purple-palette `Priority` control has `High` selected. A fully disabled `Auto` / `Light` / `Dark` control has `Light` selected.
+
+Readouts under the enabled controls report `CupertinoSegmentedChanged` with the selected value. The status pill reports the same event.
+
+## Accessibility
+
+The widget uses Bevy's radio group integration. Enabled segments are keyboard focusable. Arrow navigation moves the selection. Disabled segments are excluded from keyboard focus and navigation.
 
 ## Interactive demo
 
@@ -14,7 +71,11 @@ The demo shows a `One` / `Two` / `Three` control with `One` selected, then three
 
 ## Try it
 
-Click between `One`, `Two`, and `Three` to move the selected segment and watch the 165 ms color fade and live readout update. In the variants row, confirm the disabled `Photos` segment is skipped by pointer and keyboard navigation, try the custom purple `Priority` palette, and verify the fully disabled `Auto` / `Light` / `Dark` control has no pointer focus, keyboard navigation, or events. Focus an enabled control with Tab and use the arrow keys plus `Home`/`End` to change selection.
+- Click `One`, `Two`, and `Three` to move the selected segment. Watch the `165` ms colour fade and the live readout update.
+- Confirm the disabled `Photos` segment is skipped by pointer and keyboard navigation.
+- Try the custom purple `Priority` palette.
+- Verify the fully disabled `Auto` / `Light` / `Dark` control has no pointer focus, keyboard navigation, or events.
+- Focus an enabled control with `Tab`. Use the arrow keys plus `Home`/`End` to change the selection.
 
 ## Minimal example
 

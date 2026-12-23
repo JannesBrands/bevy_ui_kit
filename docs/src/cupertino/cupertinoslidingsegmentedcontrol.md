@@ -1,10 +1,60 @@
 # CupertinoSlidingSegmentedControl
 
-`CupertinoSlidingSegmentedControl` is the iOS segmented control with a rounded thumb that slides between segments. Construct it with `CupertinoSlidingSegmentedControl::new(items, group_value)` from `(u32, label)` pairs and an optional initial selection. Builders cover `disabled()`, `disabled_child(value)`, `is_momentary(bool)`, `proportional_width(bool)`, `thumb_color`, `background_color(Option<CupertinoDynamicColor>)`, `width(dp)`, and `height(dp)` (default 32 dp), then `spawn(commands, parent, theme)`. The default track has a 9 dp radius and `tertiarySystemFill` background, the thumb a 7 dp radius and white (or dark gray in dark appearance), and labels use 13 dp text with weight 500, rising to 600 on the highlighted segment. Segments share the width equally unless `proportional_width(true)` scales them to label lengths.
+`CupertinoSlidingSegmentedControl` is the iOS segmented control with a rounded thumb. The thumb slides between segments. Use it when the user picks one option and you want a sliding thumb.
 
-The thumb is driven by a critically damped two-axis spring (stiffness 503.551, damping 44.8799) that settles in roughly 412 ms and retargets mid-flight without jumping. Tapping a segment selects it, and dragging starts only when the gesture begins on the highlighted segment; vertical movement beyond the 50 dp threshold aborts the press. Separators fade next to the highlighted segment, pressed unhighlighted content fades to 20 % opacity, and the highlighted content shrinks to 0.95 while dragging. Momentary mode emits selection changes without a persistent thumb and peaks the pressed content at 1.05. Disabled children ignore gestures but remain programmatically selectable. The control emits `CupertinoSegmentedChanged { entity, value }`, integrates with keyboard focus and radio-group navigation, mirrors in RTL, and snaps its animations under reduced motion.
+## Usage
 
-The demo shows a `Home` / `Map` / `Plan` control, 360 dp wide by 32 dp tall, with `Home` selected, plus three variants: proportional-width `Section` with `Shared` disabled, momentary `Day` / `Week` / `Month` with no persistent thumb, and custom-colored `Chats` / `Calls` / `Voicemail` with `Calls` selected. Readouts and the status pill report `CupertinoSegmentedChanged`.
+Create the control with `CupertinoSlidingSegmentedControl::new(items, group_value)`. `items` are `(u32, label)` pairs. `group_value` is the optional initial selection.
+
+Then call `spawn(commands, parent, theme)` to add it to the UI. The control emits `CupertinoSegmentedChanged { entity, value }` when the selection changes.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `disabled()` | Disables the whole control. |
+| `disabled_child(value)` | Disables the child segment with `value`. |
+| `is_momentary(bool)` | Momentary mode. Emits selection changes with no persistent thumb. |
+| `proportional_width(bool)` | Scales segment widths to label lengths when `true`. |
+| `thumb_color` | Sets the thumb colour. |
+| `background_color(Option<CupertinoDynamicColor>)` | Sets the track background colour. |
+| `width(dp)` | Sets the width. |
+| `height(dp)` | Sets the height. Default `32` dp. |
+
+## Behaviour
+
+### Appearance
+
+- The default track has a `9` dp radius and a `tertiarySystemFill` background.
+- The default thumb has a `7` dp radius. It is white, or dark gray in dark appearance.
+- Labels use `13` dp text with weight `500`. The highlighted segment uses weight `600`.
+- Segments share the width equally. `proportional_width(true)` scales them to label lengths instead.
+
+### Thumb motion
+
+The thumb uses a critically damped two-axis spring. Stiffness is `503.551` and damping is `44.8799`. It settles in roughly `412` ms and retargets mid-flight without jumping. Reduced motion snaps the animations.
+
+### Gestures
+
+- Tapping a segment selects it.
+- Dragging starts only when the gesture begins on the highlighted segment.
+- Vertical movement beyond the `50` dp threshold aborts the press.
+- Separators fade next to the highlighted segment.
+- Pressed unhighlighted content fades to `20 %` opacity.
+- Highlighted content shrinks to `0.95` while dragging.
+- Momentary mode peaks the pressed content at `1.05`.
+
+Disabled children ignore gestures. They remain programmatically selectable. Momentary mode emits selection changes but keeps no persistent thumb.
+
+### Demo
+
+The demo shows a `Home` / `Map` / `Plan` control. It is `360` dp wide by `32` dp tall, with `Home` selected. Three variants follow. A proportional-width `Section` control has `Shared` disabled. A momentary `Day` / `Week` / `Month` control has no persistent thumb. A custom-colored `Chats` / `Calls` / `Voicemail` control has `Calls` selected.
+
+Readouts and the status pill report `CupertinoSegmentedChanged`.
+
+## Accessibility
+
+The control integrates with keyboard focus and radio-group navigation. It mirrors in RTL.
 
 ## Interactive demo
 
@@ -14,7 +64,12 @@ The demo shows a `Home` / `Map` / `Plan` control, 360 dp wide by 32 dp tall, wit
 
 ## Try it
 
-Tap between `Home`, `Map`, and `Plan` to move the thumb, then drag horizontally starting on the highlighted segment and release to see the spring settle. Use Tab and the keyboard to navigate the controls, and compare the proportional-width `Section` control with disabled `Shared`, the momentary `Day` / `Week` / `Month` control that reports presses without keeping a thumb, and the custom-colored `Chats` / `Calls` / `Voicemail` control.
+- Tap `Home`, `Map`, and `Plan` to move the thumb.
+- Drag horizontally starting on the highlighted segment. Release to see the spring settle.
+- Use `Tab` and the keyboard to navigate the controls.
+- Compare the proportional-width `Section` control with disabled `Shared`.
+- Compare the momentary `Day` / `Week` / `Month` control. It reports presses without keeping a thumb.
+- Compare the custom-colored `Chats` / `Calls` / `Voicemail` control.
 
 ## Minimal example
 

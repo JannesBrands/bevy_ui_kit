@@ -1,8 +1,72 @@
 # CupertinoSliverNavigationBar
 
-`CupertinoSliverNavigationBar` is the large-title variant of the iOS navigation bar. `CupertinoSliverNavigationBar::new("Inbox")` lays out the standard 44 dp toolbar row plus a 52 dp large-title section (96 dp total) with the large title aligned to the 16 dp start padding. It mirrors the `CupertinoNavigationBar` builder surface — `.leading(entity)`, `.trailing(entity)`, `.back_button(bool)`, `.previous_page_title(...)`, `.middle(...)`, `.background(...)`, `.border(...)`, `.bottom(entity)`, `.padding(...)`, `.leading_kind(...)`, `.automatic_background_visibility(bool)`, `.enable_background_filter_blur(bool)`, `.bottom_height(dp)`, `.bottom_mode(...)`, `.always_show_middle(bool)`, `.route_title(...)`, `.automatically_imply_title(bool)`, `.apply_safe_area(bool)`, and `.scroll_entity(view)` — plus `search(large_title, CupertinoSearchTextField)` and `.search_field(...)` for the searchable morph.
+`CupertinoSliverNavigationBar` is the large-title variant of the iOS navigation bar. Use it when a page needs a large title above the standard toolbar.
 
-The key known limitation is that `bevy_ui` has no sliver protocol: the default render is a static header rather than a collapsing `SliverPersistentHeader` that shrinks and pins inside a `CustomScrollView`. `.collapsed()` selects the 44 dp presentation explicitly (as in landscape or a fully scrolled page), moving the large title into the middle slot. When linked to a foundation scroll view with `.scroll_entity(...)`, the scroll-link system can animate the background and border fade, large-title transfer, bottom shrink, and search morph as an approximation, but the header remains a regular layout node. The large title uses the damped scale factor and carries heading semantics; backdrop blur is stamped as a spec because `bevy_ui` has no backdrop pass. In the demo, scroll the message list under the expanded, scroll-linked header, compare it with the collapsed 44 dp header, and tap the searchable header's search field to collapse the toolbar and slide in Cancel. The status panel reports the expanded, collapsed, and search heights and logs profile/compose/account/new-message activations plus `CupertinoNavBarSearchToggled`.
+## Usage
+
+Create the bar with `CupertinoSliverNavigationBar::new("Inbox")`, then call `spawn(commands, parent, theme)`.
+
+The default layout has two parts. The standard toolbar row is `44` dp tall. The large-title section below it is `52` dp tall. The total height is `96` dp. The large title aligns to the `16` dp start padding.
+
+Call `.collapsed()` to select the `44` dp presentation explicitly. You use the collapsed form in landscape or on a fully scrolled page. Collapsing moves the large title into the middle slot.
+
+## Options
+
+These builders mirror the `CupertinoNavigationBar` builder surface.
+
+| Method | Effect |
+|---|---|
+| `leading(entity)` | Sets the leading entity. |
+| `trailing(entity)` | Sets the trailing entity. |
+| `back_button(bool)` | Shows or hides the back button. |
+| `previous_page_title(...)` | Sets the previous page title. |
+| `middle(...)` | Sets the middle content. |
+| `background(...)` | Sets the background. |
+| `border(...)` | Sets the border. |
+| `bottom(entity)` | Sets the bottom entity. |
+| `padding(...)` | Sets the padding. |
+| `leading_kind(...)` | Sets the leading kind. |
+| `automatic_background_visibility(bool)` | Controls automatic background visibility. |
+| `enable_background_filter_blur(bool)` | Controls background filter blur. |
+| `bottom_height(dp)` | Sets the bottom height. |
+| `bottom_mode(...)` | Sets the bottom mode. |
+| `always_show_middle(bool)` | Controls whether the middle is always shown. |
+| `route_title(...)` | Sets the route title. |
+| `automatically_imply_title(bool)` | Controls automatic title implication. |
+| `apply_safe_area(bool)` | Controls safe-area application. |
+| `scroll_entity(view)` | Links the bar to a scroll view. |
+| `collapsed()` | Selects the `44` dp presentation. Moves the large title to the middle slot. |
+| `search(large_title, CupertinoSearchTextField)` | Adds the searchable morph. |
+| `search_field(...)` | Sets the search field for the searchable morph. |
+
+## Behaviour
+
+### Scroll linking
+
+Link the bar to a foundation scroll view with `.scroll_entity(...)`. The scroll-link system can then animate several effects as an approximation:
+
+- Background and border fade.
+- Large-title transfer.
+- Bottom shrink.
+- Search morph.
+
+The large title uses the damped scale factor. Backdrop blur is stamped as a spec. See Limitations for why.
+
+### Demo
+
+In the demo, scroll the message list under the expanded, scroll-linked header. Compare it with the collapsed `44` dp header. Tap the searchable header's search field. The toolbar collapses and `Cancel` slides in.
+
+The status panel reports the expanded, collapsed, and search heights. It logs profile, compose, account, and new-message activations. It also logs `CupertinoNavBarSearchToggled`.
+
+## Accessibility
+
+The large title carries heading semantics.
+
+## Limitations
+
+- `bevy_ui` has no sliver protocol. The default render is a static header. It is not a collapsing `SliverPersistentHeader` that shrinks and pins inside a `CustomScrollView`.
+- Even when linked to a scroll view, the header remains a regular layout node.
+- Backdrop blur is stamped as a spec because `bevy_ui` has no backdrop pass.
 
 ## Interactive demo
 
@@ -12,7 +76,11 @@ The key known limitation is that `bevy_ui` has no sliver protocol: the default r
 
 ## Try it
 
-Scroll the expanded header's message list to watch the large title transfer and the background/hairline fade, and click its person or plus icon buttons to log Profile or Compose activations. Compare the static collapsed 44 dp header, then in the searchable header tap the Search messages field to collapse the bar and reveal Cancel; tap Cancel to reverse the morph and emit CupertinoNavBarSearchToggled.
+- Scroll the expanded header's message list. Watch the large title transfer and the background and hairline fade.
+- Click its person or plus icon buttons to log `Profile` or `Compose` activations.
+- Compare the static collapsed `44` dp header.
+- In the searchable header, tap the `Search messages` field to collapse the bar and reveal `Cancel`.
+- Tap `Cancel` to reverse the morph and emit `CupertinoNavBarSearchToggled`.
 
 ## Minimal example
 

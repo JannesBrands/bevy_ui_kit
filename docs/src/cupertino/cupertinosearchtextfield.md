@@ -1,10 +1,78 @@
 # CupertinoSearchTextField
 
-`CupertinoSearchTextField` is the iOS search bar: a rounded `tertiarySystemFill` field with a 9 dp corner radius, a leading magnifier icon, and a trailing clear icon. Create it with `CupertinoSearchTextField::new()`, which defaults to the placeholder `Search` and a clear button visible while editing, then customize it with `placeholder`, `accessibility_label`, `query`, `disabled`, `prefix_icon`, `suffix_icon`, `item_color`, `item_size` (default 20 dp), `background_color`, `border_radius`, `scroll_entity`, `keyboard_type`, `text_input_action`, `input_formatter(s)`, `text_capitalization`, `select_all_on_focus`, `suffix_mode`, `on_suffix_tap`, `autofocus`, `show_cursor`, cursor properties, `magnifier_enabled`, `selection_form_factor`, and `state()`. It delegates editing to the same text-field engine as `CupertinoTextField`, sizes to its content rather than a fixed height, and uses `CupertinoTextInputAction::Search` for the Enter action.
+`CupertinoSearchTextField` is the iOS search bar.
 
-Every edit emits `CupertinoTextChanged { entity, text }` on the search-field root, and the pure helper `filter(candidates)` performs the matching case-insensitive substring filter (`query`/empty query keeps all candidates). Tapping the trailing icon clears the text by default via `CupertinoSearchSuffixTapBehavior::ClearText`; with `Custom` it emits `CupertinoSearchSuffixTapped` and leaves the text for the host to modify. Binding `scroll_entity` links the field to a page scroll view so the icons and placeholder fade as the field collapses in a sliver header. At enlarged text scales the prefix icon hides while the field is focused once its scaled size reaches 30 dp. `accessibility_label` defaults to the placeholder, secure-style editing rules and events match the shared text input pipeline, and all colors resolve through the active Cupertino theme and text scale.
+It is a rounded `tertiarySystemFill` field. Corner radius is `9 dp`. It has a leading magnifier icon and a trailing clear icon.
 
-The demo shows a live search that filters a framework list case-insensitively, ClearText and Custom suffix variants, a disabled field, a styled pill, and a scroll-linked search bound to a 200 px list with fade and top controls.
+## Usage
+
+Create it with `CupertinoSearchTextField::new()`. Call `.spawn(commands, parent, theme)` to spawn it.
+
+Defaults:
+
+- Placeholder is `Search`.
+- The clear button is visible while editing.
+- `item_size` defaults to `20 dp`.
+- Enter uses `CupertinoTextInputAction::Search`.
+
+It delegates editing to the same text-field engine as `CupertinoTextField`. It sizes to its content, not a fixed height.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.placeholder(...)` | Set the placeholder. |
+| `.accessibility_label(...)` | Set the accessibility label. It defaults to the placeholder. |
+| `.query(...)` | Set the initial query. |
+| `.disabled(...)` | Disable the field. |
+| `.prefix_icon(...)` | Set the leading magnifier icon. |
+| `.suffix_icon(...)` | Set the trailing clear icon. |
+| `.item_color(...)` | Set the icon colour. |
+| `.item_size(...)` | Set the icon size. Default is `20 dp`. |
+| `.background_color(...)` | Set the background colour. |
+| `.border_radius(...)` | Set the corner radius. |
+| `.scroll_entity(...)` | Bind the field to a page scroll view. See `Behaviour`. |
+| `.keyboard_type(...)` | Set the keyboard type. |
+| `.text_input_action(...)` | Set the Enter action. |
+| `.input_formatter(...)` / `.input_formatters(...)` | Add or replace input formatters. |
+| `.text_capitalization(...)` | Set text capitalization. |
+| `.select_all_on_focus(...)` | Select all text on focus. |
+| `.suffix_mode(...)` | Set when the suffix icon appears. |
+| `.on_suffix_tap(...)` | Set suffix tap behaviour. See `Behaviour`. |
+| `.autofocus(...)` | Focus the field on spawn. |
+| `.show_cursor(...)` | Set cursor visibility. |
+| `.cursor_color(...)`, `.cursor_radius(...)`, `.cursor_height(...)`, `.cursor_width(...)` | Set cursor properties. |
+| `.magnifier_enabled(...)` | Enable or disable the magnifier. |
+| `.selection_form_factor(...)` | Set the selection form factor. |
+| `.state()` | Return the configured state. |
+
+## Behaviour
+
+### Editing
+
+- Every edit emits `CupertinoTextChanged { entity, text }` on the search-field root.
+- Secure-style editing rules and events match the shared text input pipeline.
+- All colours resolve through the active Cupertino theme and text scale.
+
+### Filtering
+
+The pure helper `filter(candidates)` does case-insensitive substring matching.
+
+- An empty query keeps all candidates.
+
+### Suffix tap
+
+- By default, tapping the trailing icon clears the text. This is `CupertinoSearchSuffixTapBehavior::ClearText`.
+- With `Custom`, it emits `CupertinoSearchSuffixTapped`. It leaves the text for the host to modify.
+
+### Scroll-linked collapse
+
+- Binding `scroll_entity` links the field to a page scroll view.
+- Icons and placeholder fade as the field collapses in a sliver header.
+
+### Large text
+
+At enlarged text scales, the prefix icon hides while the field is focused. This happens once its scaled size reaches `30 dp`.
 
 ## Interactive demo
 
@@ -14,7 +82,14 @@ The demo shows a live search that filters a framework list case-insensitively, C
 
 ## Try it
 
-Type in Live search to filter the framework list and watch Query/Results update along with the status pill. Tap the default suffix to clear the query, or tap the Custom suffix variant to confirm CupertinoSearchSuffixTapped is logged and the text is kept; press Enter to see editing-complete then Submitted with the Search action. Use Scroll to fade and Scroll to top (or scroll the list) to fade the bound search chrome, and compare the disabled and styled pill variants.
+- The demo shows a live search that filters a framework list case-insensitively.
+- It also shows `ClearText` and `Custom` suffix variants, a disabled field, a styled pill, and a scroll-linked search bound to a `200 px` list with fade and top controls.
+- Type in `Live search` to filter the framework list. Watch `Query`/`Results` update, along with the status pill.
+- Tap the default suffix to clear the query.
+- Tap the `Custom` suffix variant. Confirm `CupertinoSearchSuffixTapped` is logged. The text is kept.
+- Press `Enter` to see editing-complete, then `Submitted`, with the `Search` action.
+- Use `Scroll to fade` and `Scroll to top`, or scroll the list, to fade the bound search chrome.
+- Compare the disabled and styled pill variants.
 
 ## Minimal example
 

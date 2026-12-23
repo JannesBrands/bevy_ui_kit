@@ -1,8 +1,32 @@
 # CupertinoDialogRoute
 
-`CupertinoDialogRoute` is the route form of `CupertinoAlertDialog` (`showCupertinoDialog` in Flutter). Create one with `CupertinoDialogRoute::new()`, configure the wrapped dialog using `.dialog(CupertinoAlertDialog)`, `.title("Allow notifications?")`, `.content("...")`, `.barrier_dismissible(bool)` (default `false`, matching `showCupertinoDialog`), `.barrier_color(Color)`, and `.barrier_label("...")` (default `MODAL_BARRIER_DISMISS_LABEL`, `"Dismiss"`). Route identity adds `.name(...)`, `.restoration_id(...)`, and `.hero_tag(...)`; `.kind()` is `CupertinoRouteKind::Dialog` and `.transition_duration_ms()` is 250 ms. Spawning delegates to the wrapped alert dialog's modal barrier, spring fade/scale (1.3 down to 1.0), and exit animation, then stamps `CupertinoRoute` metadata with the barrier flag and label on the returned surface.
+`CupertinoDialogRoute` is the route form of `CupertinoAlertDialog`, as in Flutter's `showCupertinoDialog`. Use it when a dialog must be pushed and popped as part of navigation.
 
-Push it onto a `CupertinoNavigator` with `push_cupertino_dialog_route(commands, navigator, route, theme)`, or spawn it standalone under a parent for a host-managed overlay. Barrier taps dismiss only when `barrier_dismissible(true)`, and the settled dismissal is reported through `CupertinoAlertDialogDismissed` before the navigator's cleanup despawns the route. Actions are ordinary `CupertinoDialogAction` buttons inside the dialog; the route has no typed result payload, so observe dismissal or your own action events instead. The barrier uses the theme's dynamic scrim colour unless overridden, and the barrier label feeds accessibility metadata. In the demo, toggle barrier dismissal (off by default), open the dialog route, choose an action, and watch the route settle closed.
+## Usage
+
+Create a route with `CupertinoDialogRoute::new()`. Configure it with `.dialog(CupertinoAlertDialog)`, then push it onto a `CupertinoNavigator` with `push_cupertino_dialog_route(commands, navigator, route, theme)`. Or spawn it standalone under a parent for a host-managed overlay. `.kind()` is `CupertinoRouteKind::Dialog` and `.transition_duration_ms()` is 250 ms.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.dialog(CupertinoAlertDialog)` | Set the wrapped dialog |
+| `.title("Allow notifications?")` | Set the dialog title |
+| `.content("...")` | Set the dialog content |
+| `.barrier_dismissible(bool)` | Dismiss from the barrier; default `false`, matching `showCupertinoDialog` |
+| `.barrier_color(Color)` | Set the barrier colour |
+| `.barrier_label("...")` | Set the barrier label; default `MODAL_BARRIER_DISMISS_LABEL`, `"Dismiss"` |
+| `.name(...)` | Set the route name |
+| `.restoration_id(...)` | Set the restoration ID |
+| `.hero_tag(...)` | Set the hero tag |
+
+## Behaviour
+
+- Spawning delegates to the wrapped alert dialog's modal barrier, spring fade/scale (1.3 down to 1.0), and exit animation. It then stamps `CupertinoRoute` metadata with the barrier flag and label on the returned surface.
+- Barrier taps dismiss only when `barrier_dismissible(true)`. The settled dismissal is reported through `CupertinoAlertDialogDismissed` before the navigator's cleanup despawns the route.
+- Actions are ordinary `CupertinoDialogAction` buttons inside the dialog.
+- The barrier uses the theme's dynamic scrim colour unless overridden. The barrier label feeds accessibility metadata.
+- The route has no typed result payload. Observe dismissal or your own action events instead.
 
 ## Interactive demo
 
@@ -12,7 +36,10 @@ Push it onto a `CupertinoNavigator` with `push_cupertino_dialog_route(commands, 
 
 ## Try it
 
-Toggle Barrier dismissible (off by default) and press Open dialog route to push the Allow notifications? alert with Don't Allow and Allow actions. With barrier dismissal off, scrim taps and Escape are ignored; turn it on to dismiss through the scrim. Tap either action to pop the route and watch the 250 ms fade/scale exit, the status panel, and the CupertinoAlertDialogDismissed event recorded once the exit settles.
+- Toggle **Barrier dismissible** (off by default) and press **Open dialog route** to push the **Allow notifications?** alert with **Don't Allow** and **Allow** actions.
+- With barrier dismissal off, scrim taps and Escape are ignored.
+- Turn it on to dismiss through the scrim.
+- Tap either action to pop the route. Watch the 250 ms fade/scale exit, the status panel, and the `CupertinoAlertDialogDismissed` event recorded once the exit settles.
 
 ## Minimal example
 

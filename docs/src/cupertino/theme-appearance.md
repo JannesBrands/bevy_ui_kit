@@ -1,8 +1,37 @@
 # Theme & Appearance
 
-`CupertinoThemeData` is the single resource that drives the Cupertino look: brightness, high contrast, interface level, the semantic colour roles, the nine-style text theme, icon theme, Reduced Motion, text scale, writing direction, and locale. `CupertinoFoundationsPlugin` (included in `CupertinoPlugin`) installs `CupertinoThemePlugin`, which initialises the resource and runs the appearance sync. Brightness is an optional override: the default `None` follows the platform value cached from the primary window, while `with_brightness` pins light or dark and `follow_platform_brightness` returns to platform following. High contrast is host-fed because Bevy/winit expose no OS contrast API; it converges with `MediaQueryData::high_contrast` when present. `reduced_motion` stays synchronised with `UiMotionConfig`, and `text_scale` with the foundation text scaler.
+`CupertinoThemeData` is the single resource behind the Cupertino look. Widgets read their colours, text styles, and motion settings from it. Change the resource and the UI follows.
 
-Entities opt into live theming through `CupertinoBgColor`, `CupertinoTextColor`, `CupertinoBorderColor`, and `CupertinoIconColor`; `sync_cupertino_theme_colors_system` re-resolves them whenever the theme changes. For a subtree, attach `CupertinoThemeScope` with a theme snapshot; it steers runtime bindings and font, icon, direction, and locale syncs, but does not rewrite values a builder already baked at spawn. Accessibility also rides these axes: high contrast selects the high-contrast colour quadrants, reduced motion snaps animations, and text scale grows labels.
+## Usage
+
+`CupertinoFoundationsPlugin` is included in `CupertinoPlugin`. It installs `CupertinoThemePlugin`. That plugin initialises `CupertinoThemeData` and runs the appearance sync.
+
+The resource holds all of these axes: brightness, high contrast, interface level, the semantic colour roles, the nine-style text theme, the icon theme, Reduced Motion, text scale, writing direction, and locale.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `with_brightness` | Pin light or dark brightness |
+| `follow_platform_brightness` | Return to platform following (the default is `None`) |
+| `with_high_contrast(bool)` | Set high contrast |
+| `with_reduced_motion(bool)` | Set reduced motion |
+| `with_text_scale(factor)` | Set the text scale factor |
+| `with_text_scaler(scaler)` | Apply a `CupertinoTextScaler` to the theme |
+
+## Behaviour
+
+- Brightness is an optional override. The default `None` follows the platform value cached from the primary window.
+- High contrast is host-fed. Bevy and winit expose no OS contrast API. It converges with `MediaQueryData::high_contrast` when that resource is present.
+- `reduced_motion` stays synchronised with `UiMotionConfig`. `text_scale` stays synchronised with the foundation text scaler.
+- Entities opt into live theming with `CupertinoBgColor`, `CupertinoTextColor`, `CupertinoBorderColor`, and `CupertinoIconColor`. `sync_cupertino_theme_colors_system` re-resolves them when the theme changes.
+- For a subtree, attach `CupertinoThemeScope` with a theme snapshot. It steers runtime bindings and the font, icon, direction, and locale syncs. It does not rewrite values a builder already baked at spawn.
+
+## Accessibility
+
+- High contrast selects the high-contrast colour quadrants.
+- Reduced motion snaps animations.
+- Text scale grows labels.
 
 ## Interactive demo
 
@@ -12,7 +41,10 @@ Entities opt into live theming through `CupertinoBgColor`, `CupertinoTextColor`,
 
 ## Try it
 
-Use **Toggle Brightness**, the High contrast switch, **Toggle Reduced Motion**, **Toggle Direction**, and **Cycle Locale** (en-US, fr-FR, de-DE, ja-JP) and watch the status line, palette swatches, and Back/Forward icons update. The pinned `CupertinoThemeScope` panel stays dark, high contrast, and purple regardless of the global controls; there is no text-scale control on this page.
+- Use **Toggle Brightness**, the High contrast switch, **Toggle Reduced Motion**, **Toggle Direction**, and **Cycle Locale** (`en-US`, `fr-FR`, `de-DE`, `ja-JP`).
+- Watch the status line, palette swatches, and Back/Forward icons update.
+- Compare the pinned `CupertinoThemeScope` panel. It stays dark, high contrast, and purple, whatever the global controls do.
+- Note: this page has no text-scale control.
 
 ## Minimal example
 

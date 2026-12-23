@@ -1,8 +1,44 @@
 # CupertinoTabView
 
-`CupertinoTabView` is the content container for one tab in a `CupertinoTabScaffold`. Create it with `CupertinoTabView::new()` and either fill a plain slot using `.content("text")` or `.child(entity)`, or give it an independent navigation stack: `.navigator(CupertinoNavigator)`, shorthand `.initial_route(CupertinoPageRoute)`, and `.route("name", CupertinoPageRoute)`. `.spawn(commands, parent, theme)` produces a root carrying `CupertinoTabViewMarker`. When a navigator is configured, the view spawns that navigator inside the view and ignores the plain content slot; otherwise it spawns the content via `CupertinoContent`. `has_navigator()` reports which mode is active.
+`CupertinoTabView` is the content container for one tab in a `CupertinoTabScaffold`. Use it for a single tab page. It can hold plain content or its own navigation stack.
 
-Each tab's navigator owns its own route stack, named routing table, and restoration scope, so pushes and pops in one tab never disturb another. `CupertinoTabScaffold` marks only the visible tab's navigator active, so a back-swipe, navigation-bar back button, or `maybe_pop_cupertino_route` affects the active tab only and background tab stacks persist. The tab view itself is not a route in a parent global navigator and does not provide typed results; it relies on navigator events and restoration snapshots. In the demo, push details routes in both Home and Map tabs, switch tabs to confirm each stack persists independently, and pop back to each tab's root while the readout tracks both stacks.
+## Usage
+
+Create the view with `CupertinoTabView::new()`. Fill the plain slot with `.content("text")` or `.child(entity)`. Or give the tab a navigation stack with `.navigator(CupertinoNavigator)`.
+
+Call `.spawn(commands, parent, theme)`. The root carries `CupertinoTabViewMarker`.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `content("text")` | Fills the plain content slot with text. |
+| `child(entity)` | Fills the plain content slot with an entity. |
+| `navigator(CupertinoNavigator)` | Gives the tab its own navigation stack. |
+| `initial_route(CupertinoPageRoute)` | Shorthand for the navigator's initial route. |
+| `route("name", CupertinoPageRoute)` | Adds a named route to the tab navigator. |
+| `has_navigator()` | Reports whether navigator mode is active. |
+
+## Behaviour
+
+### Two modes
+
+When a navigator is configured, the view spawns that navigator inside the view. It ignores the plain content slot. Otherwise, the view spawns the content through `CupertinoContent`.
+
+### Independent stacks
+
+Each tab's navigator owns its route stack, named routing table, and restoration scope. Pushes and pops in one tab never disturb another tab.
+
+`CupertinoTabScaffold` marks only the visible tab's navigator active. A back-swipe, a navigation-bar back button, or `maybe_pop_cupertino_route` therefore affects the active tab only. Background tab stacks persist.
+
+### Demo
+
+Push details routes in both the `Home` and `Map` tabs. Switch tabs to confirm each stack persists independently. Pop back to each tab's root. The readout tracks both stacks.
+
+## Limitations
+
+- The tab view is not a route in a parent global navigator.
+- It does not provide typed results. It relies on navigator events and restoration snapshots.
 
 ## Interactive demo
 
@@ -12,7 +48,11 @@ Each tab's navigator owns its own route stack, named routing table, and restorat
 
 ## Try it
 
-Press Push Home details, then switch to Map (building that tab on first activation) and press Push Map details. Switch back and forth to confirm each tab retained its own route stack and depth in the readout, then use each details page's Pop details button to return to its root without affecting the other tab's stack. The event log records pushes, pops, and CupertinoTabChanged.
+- Press `Push Home details`.
+- Switch to `Map`. This builds that tab on first activation. Press `Push Map details`.
+- Switch back and forth. Confirm each tab retained its own route stack and depth in the readout.
+- Use each details page's `Pop details` button to return to its root. The other tab's stack stays unchanged.
+- The event log records pushes, pops, and `CupertinoTabChanged`.
 
 ## Minimal example
 

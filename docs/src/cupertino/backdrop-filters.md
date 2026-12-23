@@ -1,8 +1,25 @@
 # Backdrop Filters
 
-`bevy_ui` 0.20 has no backdrop-filter pass, so Cupertino exposes the exact Flutter filter specifications as `UiBackdropFilter` components stamped on surfaces instead of painting a fake blur. `cupertino_bar_backdrop_filter(blur_enabled, background_alpha)` builds the navigation- and tab-bar spec: sigma `CUPERTINO_BAR_BACKDROP_BLUR_SIGMA_DP` (10 dp), identity colour matrix, and enabled only when `blur_enabled` is true and the resolved background alpha is below `1.0`. `cupertino_popup_backdrop_filter(brightness, blur_sigma_dp)` builds the popup spec: default sigma `CUPERTINO_POPUP_BACKDROP_BLUR_SIGMA_DP` (30 dp), vibrance enabled, and the light or dark saturation matrix (`CUPERTINO_POPUP_SATURATION_MATRIX_LIGHT` or `CUPERTINO_POPUP_SATURATION_MATRIX_DARK`). A zero sigma still keeps the saturation half.
+Backdrop filters describe how a surface blurs and saturates what is behind it. Use them on navigation bars, tab bars, and popup surfaces that sit over other content.
 
-`CupertinoPopupSurface::new()` and navigation/tab bars stamp these specs at spawn: the popup surface defaults to the 30 dp popup filter, while bars pass their translucent background alpha to the bar helper. Until a host backdrop pass consumes them, the calibrated translucent fill is what stock Bevy renders; that fill is the documented fallback, not a blur substitute. Hosts implementing a backdrop pass should read the stamped `UiBackdropFilter`, honour its `enabled` flag, and compose the colour matrix inside the blur as Flutter does.
+## Usage
+
+Call `cupertino_bar_backdrop_filter(blur_enabled, background_alpha)` for a navigation bar or tab bar. Call `cupertino_popup_backdrop_filter(brightness, blur_sigma_dp)` for a popup. `CupertinoPopupSurface::new()` stamps the popup filter at spawn. Navigation and tab bars stamp the bar filter at spawn and pass their translucent background alpha to the bar helper.
+
+## Options
+
+- Bar filter: sigma `CUPERTINO_BAR_BACKDROP_BLUR_SIGMA_DP` is 10 dp. The colour matrix is the identity matrix. The filter is enabled only when `blur_enabled` is true and the resolved background alpha is below `1.0`.
+- Popup filter: default sigma `CUPERTINO_POPUP_BACKDROP_BLUR_SIGMA_DP` is 30 dp. Vibrance is enabled. The matrix is `CUPERTINO_POPUP_SATURATION_MATRIX_LIGHT` in light appearance or `CUPERTINO_POPUP_SATURATION_MATRIX_DARK` in dark appearance. Sigma zero still keeps the saturation half of the filter.
+
+## Behaviour
+
+Cupertino stamps the exact Flutter filter specifications as `UiBackdropFilter` components on surfaces. It does not paint a fake blur. Until a host backdrop pass consumes the specifications, stock Bevy renders only the calibrated translucent fill. That fill is the documented fallback, not a blur substitute.
+
+A host backdrop pass should read the stamped `UiBackdropFilter`, honour its `enabled` flag, and compose the colour matrix inside the blur, as Flutter does.
+
+## Limitations
+
+`bevy_ui` 0.20 has no backdrop-filter pass. Stock Bevy therefore cannot apply the stamped specifications.
 
 ## Interactive demo
 
@@ -12,7 +29,12 @@
 
 ## Try it
 
-Choose **Navigation bar** or **Popup surface** in the segmented preset control; toggle the **Bar blur opt-in** switch, drag **Bar background alpha** (0.4–1.0), and press **Toggle Appearance** to flip light/dark. Watch the spec readout report sigma, enabled state, `paints()`, and matrix[0], and observe the translucent fallback fill on the striped preview; the filters are stamped as `UiBackdropFilter` components because `bevy_ui` 0.20 paints no backdrop pass.
+- Choose **Navigation bar** or **Popup surface** in the segmented preset control.
+- Toggle the **Bar blur opt-in** switch.
+- Drag **Bar background alpha**, from 0.4 to 1.0.
+- Press **Toggle Appearance** to flip between light and dark.
+- Watch the spec readout for sigma, enabled state, `paints()`, and `matrix[0]`.
+- Observe the translucent fallback fill on the striped preview. The filters are stamped as `UiBackdropFilter` components because `bevy_ui` 0.20 paints no backdrop pass.
 
 ## Minimal example
 
