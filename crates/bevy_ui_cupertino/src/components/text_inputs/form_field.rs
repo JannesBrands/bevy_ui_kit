@@ -1,8 +1,9 @@
 use super::{
     Commands, Component, CupertinoColors, CupertinoSubmitted, CupertinoTextCapitalization,
     CupertinoTextColor, CupertinoTextField, CupertinoTextFieldState, CupertinoTextFormFieldLink,
-    CupertinoTextInputAction, CupertinoThemeData, Display, Entity, FormFieldState, Node, On, Query,
-    Res, ResMut, Text, TextColor, spawn_text_node,
+    CupertinoTextInputAction, CupertinoThemeData, Display, Entity,
+    FormFieldNativeTextInputDelegated, FormFieldState, Node, On, Query, Res, ResMut, Text,
+    TextColor, spawn_text_node,
 };
 use crate::components::containment::{
     CupertinoFormRow, CupertinoFormRowText, CupertinoFormRowTextRole, CupertinoFormValidator,
@@ -375,6 +376,9 @@ impl CupertinoTextFormFieldRow {
             // reset restores the authored initial value (which the
             // bidirectional sync then pushes into the field).
             FormFieldState::new(self.label.clone(), placeholder).with_value(initial_value),
+            // Editing is owned by the child field; the marker keeps
+            // native adoption from attaching a second editor here.
+            FormFieldNativeTextInputDelegated,
             order,
         ));
 

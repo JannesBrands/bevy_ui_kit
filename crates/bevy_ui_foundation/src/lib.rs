@@ -148,6 +148,7 @@ pub use display::{
     sync_selectable_text_paint_system, sync_selectable_text_position_system, sync_ui_icons_system,
     sync_ui_text_scaler_system, sync_ui_text_style_system, text_layout_pointer_position,
 };
+pub use input::FormFieldNativeTextInputDelegated;
 pub use input::{
     ActionDispatcher, ActionHandler, ActionInvoked, ActionListener, ActionOverrides,
     ActionPredicate, Actions, AnchorAlign, AnchorSide, AppInteractionUiExt, ArenaMode,

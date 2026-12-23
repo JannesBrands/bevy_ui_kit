@@ -23,7 +23,9 @@
 //!   sequential tab order (the foundation scope owns that order for
 //!   bound surfaces; WP-27-1/F-23) (the Md3 widgets use a child mirror
 //!   entity with an `owner` link because their shell owns separate
-//!   focus/paint entities; a bare form field has no such split). The
+//!   focus/paint entities; a bare form field has no such split).
+//!   Entities marked [`FormFieldNativeTextInputDelegated`] (editing
+//!   owned by a child widget) are skipped. The
 //!   mirror records the agreed stand for the push/pull comparison
 //!   below.
 //! * **Push** ([`push_native_text_inputs_system`], `Update`): a
@@ -110,6 +112,21 @@ pub struct FormFieldNativeTextInput {
     /// the first pull never mistakes that transient for a user move.
     pub has_synced_selection: bool,
 }
+
+/// Marks a [`FormFieldState`] whose text editing is owned by another
+/// entity (typically a child text-field widget) instead of by a
+/// same-entity native mirror.
+///
+/// [`adopt_native_text_inputs_system`] skips marked entities in both
+/// branches: no `EditableText` mirror and no seeded bookkeeping or
+/// `TabIndex(-1)` is attached, so the value is painted and edited
+/// only by the owning widget. Insert the marker at spawn, alongside
+/// the `FormFieldState` it describes; other handling of the field
+/// (validation, accessibility) is unaffected. A field whose editor
+/// already sits on the same entity does not need the marker: the
+/// seeded branch adopts that buffer in place.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FormFieldNativeTextInputDelegated;
 
 /// The buffer representation of `field`: its value, or the bullet
 /// string while masked (see the module docs).
@@ -612,14 +629,27 @@ pub fn sync_text_read_write_mode(
 ///
 /// See the module docs. An entity that already carries a host-built
 /// `EditableText` gains only the stand bookkeeping, seeded from the
-/// live buffer.
+/// live buffer. Entities marked [`FormFieldNativeTextInputDelegated`]
+/// are skipped in both branches: their editing (and painting) belongs
+/// to the widget that owns it, so adopting here would create a second
+/// editor for the same value.
 pub fn adopt_native_text_inputs_system(
     mut commands: Commands,
     native: Option<Res<NativeTextInputActive>>,
-    mut plain: Query<(Entity, &FormFieldState), Without<EditableText>>,
+    mut plain: Query<
+        (Entity, &FormFieldState),
+        (
+            Without<EditableText>,
+            Without<FormFieldNativeTextInputDelegated>,
+        ),
+    >,
     mut seeded: Query<
         (Entity, &EditableText, Option<&TabIndex>),
-        (Without<FormFieldNativeTextInput>, With<FormFieldState>),
+        (
+            Without<FormFieldNativeTextInput>,
+            Without<FormFieldNativeTextInputDelegated>,
+            With<FormFieldState>,
+        ),
     >,
 ) {
     if !native.as_deref().is_some_and(|active| active.0) {
@@ -810,7 +840,9 @@ fn project_preedit(field: &mut FormFieldState, preedit: Option<String>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{FormFieldNativeTextInput, form_field_native_mirror};
+    use super::{
+        FormFieldNativeTextInput, FormFieldNativeTextInputDelegated, form_field_native_mirror,
+    };
     use crate::input::{AppInteractionUiExt, FormFieldState};
     use bevy::app::App;
     use bevy::ecs::entity::Entity;
@@ -898,6 +930,62 @@ mod tests {
         assert_eq!(
             mirror.synced_cursor, 2,
             "the caret baseline is the field caret"
+        );
+    }
+
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "a missing mirror in the native fixture is a test-setup failure"
+    )]
+    fn delegated_field_is_not_adopted_but_bare_field_is() {
+        // Editing owned by another entity: adoption leaves the marked
+        // field alone in both branches (no plain mirror, no seeded
+        // bookkeeping), while the bare field beside it is adopted.
+        let (mut app, plain) = native_app(FormFieldState::new("name", "").with_value("ab"));
+        let delegated = app
+            .world_mut()
+            .spawn((
+                FormFieldState::new("delegated", "").with_value("xy"),
+                FormFieldNativeTextInputDelegated,
+            ))
+            .id();
+        let delegated_seeded = app
+            .world_mut()
+            .spawn((
+                FormFieldState::new("seeded", "").with_value("seed"),
+                FormFieldNativeTextInputDelegated,
+                EditableText::new("seed"),
+            ))
+            .id();
+        app.update();
+        app.update();
+
+        let editable = app.world().get::<EditableText>(plain).expect("mirror");
+        assert_eq!(
+            editable.value().to_string(),
+            "ab",
+            "bare field still adopted"
+        );
+        for entity in [delegated, delegated_seeded] {
+            assert!(
+                app.world()
+                    .get::<FormFieldNativeTextInput>(entity)
+                    .is_none(),
+                "delegated field {entity:?} gains no adoption bookkeeping"
+            );
+            assert!(
+                app.world().get::<TabIndex>(entity).is_none(),
+                "delegated field {entity:?} gains no adoption TabIndex"
+            );
+        }
+        assert!(
+            app.world().get::<EditableText>(delegated).is_none(),
+            "delegated field gains no mirror editor"
+        );
+        assert!(
+            app.world().get::<EditableText>(delegated_seeded).is_some(),
+            "the seeded branch leaves the host buffer itself in place"
         );
     }
 
