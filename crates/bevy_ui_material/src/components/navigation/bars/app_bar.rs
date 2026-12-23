@@ -5,7 +5,7 @@ use bevy::ecs::bundle::Bundle;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
-use bevy::text::{FontSize, TextColor, TextFont, TextLayout};
+use bevy::text::{FontSize, Justify, LineBreak, TextColor, TextFont, TextLayout};
 use bevy::ui::widget::Text;
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderRadius, FlexDirection, JustifyContent, Node, Overflow,
@@ -1177,11 +1177,11 @@ impl<A: Bundle> Md3AppBar<A> {
                     },
                     margin: UiRect::axes(Val::Px(title_spacing_dp), Val::Px(0.0)),
                     flex_direction: FlexDirection::Column,
-                    align_items: if variant.is_centered() {
-                        AlignItems::Center
-                    } else {
-                        AlignItems::Stretch
-                    },
+                    // Every variant stretches the text nodes to the body
+                    // width so over-long lines ellipsise at a definite
+                    // width; the centred variant centres the glyphs inside
+                    // the stretched nodes instead (issue #120).
+                    align_items: AlignItems::Stretch,
                     justify_content: if bottom_aligned && !variant.is_centered() {
                         JustifyContent::FlexEnd
                     } else {
@@ -1199,6 +1199,14 @@ impl<A: Bundle> Md3AppBar<A> {
                 let body = bar.spawn(body_node).id();
                 title_body_entity = Some(body);
 
+                // Bevy ignores the justification of `NoWrap` text. Centred
+                // text breaks at any character instead, and its limit of
+                // one line cuts it like the unwrapped text.
+                let text_layout = if variant.is_centered() {
+                    TextLayout::new(Justify::Center, LineBreak::AnyCharacter)
+                } else {
+                    TextLayout::no_wrap()
+                };
                 let title_style_token = title_style.unwrap_or(TypeScaleToken::TitleLarge);
                 let mut body_commands = bar.commands();
                 body_commands.entity(body).with_children(|column| {
@@ -1220,7 +1228,7 @@ impl<A: Bundle> Md3AppBar<A> {
                         // Issue #10: Flutter's toolbar title stays on one
                         // line and ellipsizes instead of wrapping inside
                         // the fixed-height bar.
-                        TextLayout::no_wrap(),
+                        text_layout,
                         UiTextLimits {
                             max_lines: Some(1),
                             overflow: UiTextOverflow::Ellipsis,
@@ -1244,6 +1252,7 @@ impl<A: Bundle> Md3AppBar<A> {
                             TypeScaleToken::BodyMedium,
                         );
                         column.commands().entity(subtitle_entity).insert((
+                            text_layout,
                             UiTextLimits {
                                 max_lines: Some(1),
                                 overflow: UiTextOverflow::Ellipsis,

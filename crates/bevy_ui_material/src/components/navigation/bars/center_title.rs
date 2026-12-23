@@ -8,16 +8,17 @@
 //! body instead of painting over the actions) and a measured sync shifts
 //! the body by the difference between that clamped start and the
 //! remaining-space centre the flex layout produces (`Welle-2` plan WP-5).
-//! Measurements come from the previous frame's `ComputedNode` sizes — the
-//! documented one-frame lag every `ComputedNode` reader in this crate
-//! accepts; before the first layout (or in headless hosts without
-//! `UiPlugin`) an estimated shift derived from the spawn-time slot
+//! Measurements come from the previous frame's `ComputedNode` sizes and
+//! text layouts — the documented one-frame lag every `ComputedNode`
+//! reader in this crate accepts; before the first layout (or in headless
+//! hosts without `UiPlugin`) an estimated shift derived from the spawn-time slot
 //! widths is used instead.
 
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::system::Query;
+use bevy::text::ComputedTextBlock;
 use bevy::ui::{ComputedNode, Node, Val};
 
 use super::app_bar::Md3AppBarState;
@@ -175,20 +176,34 @@ fn measured_width(entity: Entity, computed: &Query<&ComputedNode>) -> Option<f32
 }
 
 /// Measured width of a direct body child (title/subtitle), returning
-/// `Some` once any child carries a `ComputedNode` at all — a laid-out
-/// empty title legitimately measures zero.
+/// `Some` once any child carries layout at all — a laid-out empty
+/// title legitimately measures zero. The text nodes stretch to the
+/// body width, so a shaped child's width comes from its text layout
+/// instead of its node box; unshaped children fall back to their node
+/// width. A child wider than the body (a host pinned an explicit width)
+/// measures at the body width, where its middle is capped either way.
 fn measured_middle_width(
     body: Entity,
     children: &Query<&Children>,
     computed: &Query<&ComputedNode>,
+    blocks: &Query<&ComputedTextBlock>,
 ) -> Option<f32> {
     let kids = children.get(body).ok()?;
+    let body_width = computed.get(body).map_or(0.0, |node| {
+        sanitise_width(node.size().x * node.inverse_scale_factor)
+    });
     let mut measured = None::<f32>;
     for child in kids.iter().copied() {
-        if let Ok(node) = computed.get(child) {
-            let width = sanitise_width(node.size().x * node.inverse_scale_factor);
-            measured = Some(measured.map_or(width, |current: f32| current.max(width)));
-        }
+        let node = computed.get(child).ok();
+        let inverse = node.map_or(1.0, |node| node.inverse_scale_factor);
+        let node_width = node.map(|node| sanitise_width(node.size().x * inverse));
+        let width = match (node_width, blocks.get(child)) {
+            (Some(width), _) if width > body_width + 1.0 => body_width,
+            (_, Ok(block)) => sanitise_width(block.buffer().width() * inverse),
+            (Some(width), Err(_)) => width,
+            (None, Err(_)) => continue,
+        };
+        measured = Some(measured.map_or(width, |current: f32| current.max(width)));
     }
     measured
 }
@@ -224,6 +239,7 @@ pub(crate) fn sync_app_bar_center_title_system(
     states: Query<&Md3AppBarState>,
     mut nodes: Query<&mut Node>,
     computed: Query<&ComputedNode>,
+    blocks: Query<&ComputedTextBlock>,
     parents: Query<&ChildOf>,
     children: Query<&Children>,
 ) {
@@ -254,7 +270,7 @@ pub(crate) fn sync_app_bar_center_title_system(
         let total = measured_width(row, &computed);
         let shift = match (
             total,
-            measured_middle_width(slots.body, &children, &computed),
+            measured_middle_width(slots.body, &children, &computed, &blocks),
         ) {
             (Some(total_width), Some(title_width)) => {
                 let row_padding = nodes.get(row).map_or((Val::Auto, Val::Auto), |node| {
