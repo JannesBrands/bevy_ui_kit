@@ -12,6 +12,7 @@
 )]
 
 use bevy::prelude::{Node, Val};
+use bevy_ui_foundation::numeric::{finite_or, non_negative_or};
 
 use crate::foundations::button_style::Md3ButtonStyle;
 use crate::foundations::theme::Md3Theme;
@@ -34,7 +35,7 @@ use super::types::{Md3IconAlignment, scaled_icon_gap_dp};
 /// Shared by the spawn path (`common.rs`) and the live layout below so
 /// both resolve fixed sizes identically.
 pub(crate) const fn constrained_fixed_extent(fixed: f32, min: f32, max: Option<f32>) -> f32 {
-    let safe_min = if min.is_finite() { min } else { 0.0 };
+    let safe_min = finite_or(min, 0.0);
     if fixed.is_nan() {
         return safe_min;
     }
@@ -238,9 +239,7 @@ pub(crate) fn common_live_layout(
                 [horizontal, 0.0, horizontal, 0.0]
             }
         },
-        |style_padding| {
-            style_padding.map(|side| if side.is_finite() { side.max(0.0) } else { 0.0 })
-        },
+        |style_padding| style_padding.map(|side| non_negative_or(side, 0.0)),
     );
     let mut base_padding_dp = raw_padding;
     base_padding_dp[0] -= border_dp;
@@ -322,7 +321,7 @@ pub(crate) fn icon_live_layout(
         style
             .padding_for(state)
             .map_or([padding_dp, 0.0, padding_dp, 0.0], |mut padding| {
-                padding = padding.map(|side| if side.is_finite() { side.max(0.0) } else { 0.0 });
+                padding = padding.map(|side| non_negative_or(side, 0.0));
                 if theme.direction.is_rtl() {
                     padding.swap(0, 2);
                 }

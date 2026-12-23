@@ -1,5 +1,5 @@
 use super::driver::{Simulation, SpringDescription, SpringType, Tolerance};
-use crate::numeric::spring_solution;
+use crate::numeric::{finite_or, spring_solution};
 use bevy::ecs::resource::Resource;
 use std::cmp::Ordering;
 
@@ -145,30 +145,22 @@ impl UiMotionConfig {
     }
 }
 
-/// Synchronizes a theme's `reduced_motion` flag with [`UiMotionConfig`].
+/// Returns the common `reduced_motion` flag of a theme and a
+/// [`UiMotionConfig`], for the caller to write to both.
 ///
-/// Whichever side changed since the previous frame (`prev`, the
-/// `(theme, motion)` pair from the last call) wins and is propagated to the
-/// other, so hosts may drive the preference from either side and toggling it
-/// back off works from both. If both sides change in the same frame to
-/// conflicting values, the theme wins.
-pub const fn sync_reduced_motion(
-    theme_reduced: &mut bool,
-    motion: &mut UiMotionConfig,
-    prev: &mut (bool, bool),
-) {
-    let theme_changed = *theme_reduced != prev.0;
-    let motion_changed = motion.reduced_motion != prev.1;
-    if theme_changed {
-        // Theme changed (this also covers the both-changed conflict: the
-        // theme is the documented winner).
-        if motion.reduced_motion != *theme_reduced {
-            motion.reduced_motion = *theme_reduced;
-        }
-    } else if motion_changed && motion.reduced_motion != *theme_reduced {
-        *theme_reduced = motion.reduced_motion;
-    }
-    *prev = (*theme_reduced, motion.reduced_motion);
+/// Whichever side changed since the previous call (`previous`, the
+/// `(theme, motion)` pair) wins, so hosts may drive the preference from
+/// either side and toggling it back off works from both. If both sides
+/// change to conflicting values, the theme wins.
+#[must_use]
+pub const fn sync_reduced_motion(theme: bool, motion: bool, previous: &mut (bool, bool)) -> bool {
+    let reduced = if theme == previous.0 && motion != previous.1 {
+        motion
+    } else {
+        theme
+    };
+    *previous = (reduced, reduced);
+    reduced
 }
 
 /// A single damped-spring scalar used by every animated primitive.
@@ -366,11 +358,7 @@ impl SpringScalar {
             return self.snap();
         }
 
-        let initial_velocity = if self.velocity.is_finite() {
-            self.velocity
-        } else {
-            0.0
-        };
+        let initial_velocity = finite_or(self.velocity, 0.0);
         let previous = self.value;
         let (displacement, velocity) = spring_solution(
             self.mass,

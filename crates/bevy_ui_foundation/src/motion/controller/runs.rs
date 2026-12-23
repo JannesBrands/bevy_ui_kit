@@ -1,7 +1,7 @@
 use super::super::spring::{ReducedMotionStyle, SpringScalar, SpringSimulation};
 use super::super::timed::TimedCurve;
 use super::state::{AnimationControllerState, AnimationDirection, AnimationStatus, clamp_bounded};
-use crate::numeric::{lerp, u32_to_f32};
+use crate::numeric::{finite_or, lerp, u32_to_f32};
 use crate::scroll::{
     BouncingScrollSimulation, BoundedFrictionSimulation, ClampedSimulation,
     ClampingScrollSimulation, FrictionSimulation, GravitySimulation, Simulation,
@@ -418,7 +418,7 @@ impl AnimationControllerState {
                     self.value = clamp_bounded(position, self.lower_bound, self.upper_bound);
                 }
                 let velocity = simulation.velocity_at(*elapsed_secs);
-                driven_velocity = Some(if velocity.is_finite() { velocity } else { 0.0 });
+                driven_velocity = Some(finite_or(velocity, 0.0));
                 let spring_settled = simulation.is_spring_kind();
                 if simulation.is_done_at(*elapsed_secs) {
                     self.finish_driven(spring_settled);

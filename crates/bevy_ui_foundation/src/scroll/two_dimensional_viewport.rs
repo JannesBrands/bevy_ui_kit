@@ -55,6 +55,7 @@ use super::virtual_common::resolved_cache_extent_px;
 use crate::core::IntoUiElement;
 use crate::core::Styled;
 use crate::core::UiStyle;
+use crate::numeric::{finite_or, positive_or};
 use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -312,17 +313,10 @@ fn resolve_diagonal_cache(cache_extent_px: Option<Vec2>, viewport_extent_px: Vec
     Vec2::new(x, y)
 }
 
-/// Sanitizes a vector component: finite non-negative stands, else
-/// `0.0`.
-fn sane_extent_vec(value: Vec2) -> Vec2 {
-    let axis = |component: f32| {
-        if component.is_finite() && component > 0.0 {
-            component
-        } else {
-            0.0
-        }
-    };
-    Vec2::new(axis(value.x), axis(value.y))
+/// Sanitizes both components: finite positive values stand, anything
+/// else becomes `0.0`.
+pub(super) const fn sane_extent_vec(value: Vec2) -> Vec2 {
+    Vec2::new(positive_or(value.x, 0.0), positive_or(value.y, 0.0))
 }
 
 /// Sanitizes a configured direction pair the way paint does:
@@ -349,10 +343,7 @@ const fn sanitized_axis_pair(
 
 /// Sanitizes an offset vector: non-finite components become `0.0`.
 const fn sane_offset_vec(value: Vec2) -> Vec2 {
-    Vec2::new(
-        if value.x.is_finite() { value.x } else { 0.0 },
-        if value.y.is_finite() { value.y } else { 0.0 },
-    )
+    Vec2::new(finite_or(value.x, 0.0), finite_or(value.y, 0.0))
 }
 
 /// Fluent builder for a true two-dimensional viewport (SCROLL-01).

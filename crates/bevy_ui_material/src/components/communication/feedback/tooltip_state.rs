@@ -7,7 +7,7 @@ use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 
 use super::snackbar::fast_out_slow_in;
 use super::tooltip::Md3TooltipTriggerMode;
-use bevy_ui_foundation::numeric::fraction_or;
+use bevy_ui_foundation::numeric::{fraction_or, positive_or};
 
 /// Default hover delay before a tooltip appears, in seconds.
 ///
@@ -474,11 +474,7 @@ impl Md3TooltipState {
     /// zero or invalid values keep the default.
     #[must_use]
     pub const fn effective_flip_margin_dp(&self) -> f32 {
-        if self.margin_dp.is_finite() && self.margin_dp > 0.0 {
-            self.margin_dp
-        } else {
-            TOOLTIP_VIEWPORT_MARGIN_DP
-        }
+        positive_or(self.margin_dp, TOOLTIP_VIEWPORT_MARGIN_DP)
     }
 
     /// Returns the action links in declaration order.

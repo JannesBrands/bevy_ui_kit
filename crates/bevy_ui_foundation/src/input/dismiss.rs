@@ -6,6 +6,7 @@ use super::dismiss_runtime::{
 use super::gesture_core::HitTestBehavior;
 use crate::core::{AnyUiElement, IntoUiElement, ParentElement, Styled, UiStyle};
 use crate::layout::TextDirection;
+use crate::numeric::{finite_or, fraction_or, non_negative_or};
 use bevy::camera::visibility::Visibility;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -471,11 +472,7 @@ impl DismissibleState {
 
     /// Sets the threshold for one direction, clamped into `0.0..=1.0`.
     pub fn set_threshold(&mut self, direction: DismissDirection, threshold: f32) {
-        let threshold = if threshold.is_finite() {
-            threshold.clamp(0.0, 1.0)
-        } else {
-            DISMISS_THRESHOLD
-        };
+        let threshold = fraction_or(threshold, DISMISS_THRESHOLD);
         if let Some((_, existing)) = self
             .dismiss_thresholds
             .iter_mut()
@@ -746,11 +743,7 @@ impl Dismissible {
     /// [`DISMISS_THRESHOLD`].
     #[must_use]
     pub const fn dismiss_threshold(mut self, threshold: f32) -> Self {
-        self.state.dismiss_threshold = if threshold.is_finite() {
-            threshold.clamp(0.0, 1.0)
-        } else {
-            DISMISS_THRESHOLD
-        };
+        self.state.dismiss_threshold = fraction_or(threshold, DISMISS_THRESHOLD);
         self
     }
 
@@ -758,7 +751,7 @@ impl Dismissible {
     /// (Flutter's `crossAxisEndOffset`).
     #[must_use]
     pub const fn cross_axis_end_offset(mut self, offset: f32) -> Self {
-        self.state.cross_axis_end_offset = if offset.is_finite() { offset } else { 0.0 };
+        self.state.cross_axis_end_offset = finite_or(offset, 0.0);
         self
     }
 
@@ -780,11 +773,7 @@ impl Dismissible {
     /// Sets the movement animation duration in milliseconds.
     #[must_use]
     pub const fn movement_duration_ms(mut self, millis: f32) -> Self {
-        self.state.movement_duration_ms = if millis.is_finite() {
-            millis.max(0.0)
-        } else {
-            0.0
-        };
+        self.state.movement_duration_ms = non_negative_or(millis, 0.0);
         self
     }
 
@@ -793,11 +782,7 @@ impl Dismissible {
     /// Use `0.0` for Flutter's `resizeDuration: null` (hide immediately).
     #[must_use]
     pub const fn resize_duration_ms(mut self, millis: f32) -> Self {
-        self.state.resize_duration_ms = if millis.is_finite() {
-            millis.max(0.0)
-        } else {
-            0.0
-        };
+        self.state.resize_duration_ms = non_negative_or(millis, 0.0);
         self
     }
 

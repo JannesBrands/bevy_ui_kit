@@ -72,9 +72,9 @@
 use super::box_constraints::BoxConstraints;
 use super::escape::OverflowBoxFit;
 use super::runtime_common::{
-    EXACT_F32_EPSILON, PassThroughNode, ProbeContext, RUNTIME_DELTA, RuntimeAxis, axis_index,
-    logical_size, margin_axis_px, min_extent_of, padding_border_extent, parent_probe, set_extent,
-    set_max_extent, set_min_extent,
+    PassThroughNode, ProbeContext, RUNTIME_DELTA, RuntimeAxis, axis_index, bound_changed,
+    is_unresolved_bound, logical_size, margin_axis_px, min_extent_of, padding_border_extent,
+    parent_probe, px_bound, px_matches_recorded, set_extent, set_max_extent, set_min_extent,
 };
 use super::runtime_flex::{FlexChildKind, FlexContainerNode};
 use super::wrap::Axis;
@@ -209,22 +209,6 @@ impl std::fmt::Debug for ConstraintsTransformBoxNode {
     }
 }
 
-/// The finite, non-negative pixel value of a bound, if it is one.
-const fn px_bound(value: Val) -> Option<f32> {
-    match value {
-        Val::Px(px) if px.is_finite() => Some(px.max(0.0)),
-        _ => None,
-    }
-}
-
-/// Whether `current` is the pixel value `recorded` (within epsilon).
-fn px_matches_recorded(current: Val, recorded: Option<f32>) -> bool {
-    matches!(
-        (current, recorded),
-        (Val::Px(px), Some(fill)) if (px - fill).abs() <= EXACT_F32_EPSILON
-    )
-}
-
 /// Clamps a finite point into `[low, high]` (either bound may be
 /// infinite on the high side).
 fn clamp_point(value: f32, low: f32, high: f32) -> f32 {
@@ -258,28 +242,6 @@ const fn axis_ends(constraints: BoxConstraints, axis: RuntimeAxis) -> (f32, f32)
 /// (maxima are handled by the caller mapping infinity to `auto`).
 const fn finite_bound(value: f32) -> f32 {
     finite_or(value, 0.0).max(0.0)
-}
-
-/// Whether `value` is a percentage/viewport/font bound the escape pass
-/// must not rewrite in pixels (same guard as the sizing passes'
-/// `write_bound`): Taffy resolves those against the parent or window.
-const fn is_unresolved_bound(value: Val) -> bool {
-    match value {
-        Val::Percent(percent) => (percent - 100.0).abs() > EXACT_F32_EPSILON,
-        Val::Vw(_) | Val::Vh(_) | Val::VMin(_) | Val::VMax(_) | Val::Em(_) | Val::Rem(_) => true,
-        _ => false,
-    }
-}
-
-/// Whether writing `desired` over `current` changes the node (pixel
-/// values compare within [`RUNTIME_DELTA`], everything else exactly).
-fn bound_changed(current: Val, desired: Val) -> bool {
-    match (current, desired) {
-        (Val::Px(current_px), Val::Px(desired_px)) => {
-            (current_px - desired_px).abs() > RUNTIME_DELTA
-        }
-        _ => current != desired,
-    }
 }
 
 /// Writes one inner-node bound in pixels, gated like the other passes:

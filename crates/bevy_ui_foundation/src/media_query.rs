@@ -273,17 +273,6 @@ impl GestureSettings {
     }
 }
 
-/// Collapses a non-finite or negative logical dimension to `0.0`.
-const fn sanitize_dimension(dimension: f32) -> f32 {
-    non_negative_or(dimension, 0.0)
-}
-
-/// Collapses a non-finite or non-positive pixel ratio to `1.0`
-/// (Flutter's `devicePixelRatio` default, `media_query.dart:215`).
-const fn sanitize_device_pixel_ratio(device_pixel_ratio: f32) -> f32 {
-    positive_or(device_pixel_ratio, 1.0)
-}
-
 /// Sanitises a line-height scale-factor override: finite and
 /// `>= 0.0` passes, anything else collapses to `None` (the override
 /// is absent). A negative factor would invert line boxes, which
@@ -481,8 +470,8 @@ impl MediaQueryData {
     #[must_use]
     pub const fn new(size: Vec2, device_pixel_ratio: f32) -> Self {
         Self {
-            size: Vec2::new(sanitize_dimension(size.x), sanitize_dimension(size.y)),
-            device_pixel_ratio: sanitize_device_pixel_ratio(device_pixel_ratio),
+            size: Vec2::new(non_negative_or(size.x, 0.0), non_negative_or(size.y, 0.0)),
+            device_pixel_ratio: positive_or(device_pixel_ratio, 1.0),
             view_padding: SafeAreaInsets::new(0.0, 0.0, 0.0, 0.0),
             view_insets: SafeAreaInsets::new(0.0, 0.0, 0.0, 0.0),
             system_gesture_insets: SafeAreaInsets::new(0.0, 0.0, 0.0, 0.0),
@@ -527,9 +516,9 @@ impl MediaQueryData {
     /// text scaler is rebuilt through its sanitising constructors.
     #[must_use]
     pub fn sanitized(mut self) -> Self {
-        self.size.x = sanitize_dimension(self.size.x);
-        self.size.y = sanitize_dimension(self.size.y);
-        self.device_pixel_ratio = sanitize_device_pixel_ratio(self.device_pixel_ratio);
+        self.size.x = non_negative_or(self.size.x, 0.0);
+        self.size.y = non_negative_or(self.size.y, 0.0);
+        self.device_pixel_ratio = positive_or(self.device_pixel_ratio, 1.0);
         self.view_padding = sanitize_insets(self.view_padding);
         self.view_insets = sanitize_insets(self.view_insets);
         self.system_gesture_insets = sanitize_insets(self.system_gesture_insets);
@@ -571,8 +560,8 @@ impl MediaQueryData {
     #[must_use]
     pub const fn orientation(&self) -> MediaQueryOrientation {
         MediaQueryOrientation::from_size(Vec2::new(
-            sanitize_dimension(self.size.x),
-            sanitize_dimension(self.size.y),
+            non_negative_or(self.size.x, 0.0),
+            non_negative_or(self.size.y, 0.0),
         ))
     }
 
@@ -583,14 +572,14 @@ impl MediaQueryData {
     /// copy-with builder — each method overwrites exactly one field.
     #[must_use]
     pub const fn with_size(mut self, size: Vec2) -> Self {
-        self.size = Vec2::new(sanitize_dimension(size.x), sanitize_dimension(size.y));
+        self.size = Vec2::new(non_negative_or(size.x, 0.0), non_negative_or(size.y, 0.0));
         self
     }
 
     /// Returns a copy with the device pixel ratio replaced (sanitised).
     #[must_use]
     pub const fn with_device_pixel_ratio(mut self, device_pixel_ratio: f32) -> Self {
-        self.device_pixel_ratio = sanitize_device_pixel_ratio(device_pixel_ratio);
+        self.device_pixel_ratio = positive_or(device_pixel_ratio, 1.0);
         self
     }
 
@@ -993,8 +982,8 @@ impl MediaQueryData {
     #[must_use]
     pub fn closest_sub_screen(&self, anchor: Vec2) -> DisplayRect {
         let size = Vec2::new(
-            sanitize_dimension(self.size.x),
-            sanitize_dimension(self.size.y),
+            non_negative_or(self.size.x, 0.0),
+            non_negative_or(self.size.y, 0.0),
         );
         let wanted = DisplayRect::new(0.0, 0.0, size.x, size.y);
         let anchor = cap_anchor_point(anchor, size);
@@ -1248,16 +1237,14 @@ pub fn sync_media_query_system(
         current.gesture_settings = GestureSettings::from_config(config);
     }
     if let Some(motion) = motion.as_mut() {
-        // Run the bridge on a copy: a mutable borrow would mark the
-        // config as changed on every frame.
-        let mut config = **motion;
-        crate::motion::sync_reduced_motion(
-            &mut current.reduce_motion,
-            &mut config,
+        current.reduce_motion = crate::motion::sync_reduced_motion(
+            current.reduce_motion,
+            motion.reduced_motion,
             &mut previous_motion,
         );
-        if motion.reduced_motion != config.reduced_motion {
-            motion.reduced_motion = config.reduced_motion;
+        // Write only a different value: a write marks the config as changed.
+        if motion.reduced_motion != current.reduce_motion {
+            motion.reduced_motion = current.reduce_motion;
         }
     }
 
@@ -1271,10 +1258,10 @@ pub fn sync_media_query_system(
         if drives_resource {
             resource_size = Some((
                 Vec2::new(
-                    sanitize_dimension(window.width()),
-                    sanitize_dimension(window.height()),
+                    non_negative_or(window.width(), 0.0),
+                    non_negative_or(window.height(), 0.0),
                 ),
-                sanitize_device_pixel_ratio(window.scale_factor()),
+                positive_or(window.scale_factor(), 1.0),
             ));
         }
     }
@@ -1395,10 +1382,10 @@ pub fn sync_media_query_window_components_system(
             (
                 entity,
                 Vec2::new(
-                    sanitize_dimension(window.width()),
-                    sanitize_dimension(window.height()),
+                    non_negative_or(window.width(), 0.0),
+                    non_negative_or(window.height(), 0.0),
                 ),
-                sanitize_device_pixel_ratio(window.scale_factor()),
+                positive_or(window.scale_factor(), 1.0),
             )
         })
         .collect();
@@ -1408,10 +1395,10 @@ pub fn sync_media_query_window_components_system(
                 targets.push((
                     entity,
                     Vec2::new(
-                        sanitize_dimension(window.width()),
-                        sanitize_dimension(window.height()),
+                        non_negative_or(window.width(), 0.0),
+                        non_negative_or(window.height(), 0.0),
                     ),
-                    sanitize_device_pixel_ratio(window.scale_factor()),
+                    positive_or(window.scale_factor(), 1.0),
                 ));
             }
         }

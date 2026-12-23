@@ -10,6 +10,7 @@
 
 use super::sliver::sane_extent;
 use crate::motion::EasingCurve;
+use crate::numeric::non_negative_or;
 use std::fmt;
 use std::sync::Arc;
 
@@ -92,11 +93,10 @@ impl OverScrollHeaderStretchConfiguration {
     /// first overscroll).
     #[must_use]
     pub const fn sanitized_trigger_offset(&self) -> f32 {
-        if self.stretch_trigger_offset.is_finite() {
-            self.stretch_trigger_offset.max(0.0)
-        } else {
-            DEFAULT_STRETCH_TRIGGER_OFFSET_PX
-        }
+        non_negative_or(
+            self.stretch_trigger_offset,
+            DEFAULT_STRETCH_TRIGGER_OFFSET_PX,
+        )
     }
 
     /// Whether a stretch transition `previous -> current` crosses

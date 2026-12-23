@@ -28,7 +28,7 @@ use super::notifications::ScrollDirection;
 use super::physics::ScrollAxis;
 use super::sliver_extents::{item_edges, items_in_window};
 use crate::layout::grid_columns_for_extent;
-use crate::numeric::usize_to_f32;
+use crate::numeric::{finite_or, positive_or, usize_to_f32};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -95,17 +95,13 @@ pub const fn cross_axis_direction_for(axis_direction: AxisDirection) -> AxisDire
 /// Sanitises an extent: finite and positive values stand, everything
 /// else reads as `0.0`.
 pub(super) const fn sane_extent(value: f32) -> f32 {
-    if value.is_finite() && value > 0.0 {
-        value
-    } else {
-        0.0
-    }
+    positive_or(value, 0.0)
 }
 
 /// Sanitises a signed offset: finite values stand (negative allowed),
 /// non-finite reads as `0.0`.
 pub(super) const fn sane_offset(value: f32) -> f32 {
-    if value.is_finite() { value } else { 0.0 }
+    finite_or(value, 0.0)
 }
 
 /// The constraints a viewport hands one sliver during layout
@@ -743,11 +739,7 @@ impl SliverGridDelegate {
 
 /// Sanitises a child aspect ratio (`> 0` stands, else `1.0`).
 const fn sane_ratio(value: f32) -> f32 {
-    if value.is_finite() && value > 0.0 {
-        value
-    } else {
-        1.0
-    }
+    positive_or(value, 1.0)
 }
 
 /// Placement of one grid child (Flutter `SliverGridGeometry`,

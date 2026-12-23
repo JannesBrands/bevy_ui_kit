@@ -8,6 +8,7 @@ use bevy::ui::{
     AlignItems, BackgroundColor, BorderRadius, ComputedNode, FlexDirection, JustifyContent, Node,
     Overflow, PositionType, UiRect, Val,
 };
+use bevy_ui_foundation::numeric::positive_or;
 
 use super::foreground::queue_foreground_role;
 use crate::components::actions::Md3ActionPaintedSurface;
@@ -334,12 +335,8 @@ impl<A: Bundle> Md3Toolbar<A> {
     /// Default 16 dp ([`TOOLBAR_DOCKED_FAB_MARGIN_DP`]); negative or
     /// non-finite values sanitise to `0.0`.
     #[must_use]
-    pub fn fab_margin_dp(mut self, margin_dp: f32) -> Self {
-        self.fab_margin_dp = if margin_dp.is_finite() && margin_dp > 0.0 {
-            margin_dp
-        } else {
-            0.0
-        };
+    pub const fn fab_margin_dp(mut self, margin_dp: f32) -> Self {
+        self.fab_margin_dp = positive_or(margin_dp, 0.0);
         self
     }
 

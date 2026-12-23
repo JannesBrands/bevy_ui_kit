@@ -13,6 +13,7 @@ use bevy::ecs::query::{With, Without};
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::time::Time;
 use bevy::ui::{BackgroundColor, ComputedNode, Display, Node, Val};
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{EasingCurve, ScrollViewState, TimedCurve, UiMotionConfig, UiOpacity};
 
 /// Scroll distance over which the navigation bar background/border
@@ -199,16 +200,6 @@ pub fn step_cupertino_nav_bar_search_system(
     }
 }
 
-/// Sanitised scroll offset: non-finite or negative reads as `0.0`
-/// (overscroll above the top never un-fades the bar).
-fn scroll_offset(offset: f32) -> f32 {
-    if offset.is_finite() && offset > 0.0 {
-        offset
-    } else {
-        0.0
-    }
-}
-
 /// Drives scroll-linked navigation bars from their scroll offset.
 ///
 /// Sliver-style bars follow Flutter's delegate math
@@ -257,7 +248,7 @@ pub fn sync_cupertino_nav_bar_scroll_system(
     for (bar, mut link, mut background, children) in &mut bars {
         let offset = scrolls
             .get(link.scroll)
-            .map_or(0.0, |scroll| scroll_offset(scroll.offset.y));
+            .map_or(0.0, |scroll| positive_or(scroll.offset.y, 0.0));
         let search_progress = search_states
             .get(bar)
             .map_or(0.0, CupertinoNavBarSearchState::progress);
@@ -276,17 +267,9 @@ pub fn sync_cupertino_nav_bar_scroll_system(
                 Val::Px(height) if height > 0.0 => height,
                 _ => computed.get(bottom).map_or(0.0, |computed| {
                     let inverse = computed.inverse_scale_factor;
-                    let inverse = if inverse.is_finite() && inverse > 0.0 {
-                        inverse
-                    } else {
-                        1.0
-                    };
+                    let inverse = positive_or(inverse, 1.0);
                     let height = computed.size().y * inverse;
-                    if height.is_finite() && height > 0.0 {
-                        height
-                    } else {
-                        0.0
-                    }
+                    positive_or(height, 0.0)
                 }),
             };
             if measured > 0.0 {

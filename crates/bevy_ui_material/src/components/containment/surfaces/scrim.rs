@@ -28,6 +28,7 @@ use bevy::ui::{
     ZIndex,
 };
 use bevy::ui_widgets::{ModalDialogBarrier, RequestClose};
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{
     AnimatedOpacityState, AnimatedPaddingState, AnimatedPrimitiveCompleted,
     DisplayFeatureSubScreenNode, EasingCurve, MediaQueryData, MediaQueryDataComponent,
@@ -289,11 +290,7 @@ impl Md3DialogInsetPadding {
     /// Non-finite or negative durations collapse to 0 (snap).
     #[must_use]
     pub const fn with_duration_secs(mut self, duration_secs: f32) -> Self {
-        self.duration_secs = if duration_secs.is_finite() && duration_secs > 0.0 {
-            duration_secs
-        } else {
-            0.0
-        };
+        self.duration_secs = positive_or(duration_secs, 0.0);
         self
     }
 
@@ -336,11 +333,7 @@ fn sync_dialog_inset_padding_on_insert(mut world: DeferredWorld, context: HookCo
         return;
     };
     if let Some(mut padding) = world.get_mut::<AnimatedPaddingState>(scrim) {
-        let duration_secs = if inset.duration_secs.is_finite() && inset.duration_secs > 0.0 {
-            inset.duration_secs
-        } else {
-            0.0
-        };
+        let duration_secs = positive_or(inset.duration_secs, 0.0);
         padding.set_timed_padding(insets_to_rect(inset.target), duration_secs, inset.curve);
     }
 }

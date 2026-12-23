@@ -81,6 +81,7 @@ use bevy::input::ButtonInput;
 use bevy::time::Time;
 use bevy::ui::ScrollPosition;
 use bevy::window::Ime;
+use bevy_ui_foundation::numeric::positive_or;
 
 use super::text_field_stack::CupertinoTextFieldScrollHold;
 use super::{
@@ -445,11 +446,7 @@ fn layout_metrics_for(
         .map(|(_, block, computed)| (block.clone(), computed.copied()))?;
     let metrics = TextLayoutMetrics::from_computed_text_block(&block, &state.display_text())?;
     let viewport_height = computed.map_or(0.0, |node| {
-        let inverse = if node.inverse_scale_factor.is_finite() && node.inverse_scale_factor > 0.0 {
-            node.inverse_scale_factor
-        } else {
-            1.0
-        };
+        let inverse = positive_or(node.inverse_scale_factor, 1.0);
         node.size().y * inverse
     });
     Some((metrics, viewport_height))

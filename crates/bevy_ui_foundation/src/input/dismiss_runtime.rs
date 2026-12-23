@@ -13,7 +13,7 @@ use crate::core::self_and_ancestors;
 use crate::input::VelocityTrackerKind;
 use crate::layout::TickerGate;
 use crate::motion::UiMotionConfig;
-use crate::numeric::move_towards;
+use crate::numeric::{move_towards, positive_or};
 use crate::scroll::cubic_bezier_ease;
 use bevy::camera::visibility::Visibility;
 use bevy::ecs::entity::Entity;
@@ -720,11 +720,7 @@ pub fn step_dismissibles_system(
     for (entity, mut state, callbacks, mut node, computed) in &mut dismissibles {
         if let Some(computed) = computed {
             let inverse = computed.inverse_scale_factor;
-            let inverse = if inverse.is_finite() && inverse > 0.0 {
-                inverse
-            } else {
-                1.0
-            };
+            let inverse = positive_or(inverse, 1.0);
             state.extent = computed.size() * inverse;
         }
         // RTL resolution only in active phases: the ancestor walk is

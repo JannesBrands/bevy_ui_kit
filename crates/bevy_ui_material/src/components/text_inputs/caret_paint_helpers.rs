@@ -13,6 +13,7 @@ use bevy::ecs::system::Query;
 use bevy::math::Vec2;
 use bevy::text::TextLayoutInfo;
 use bevy::ui::{ComputedNode, FlexDirection, Node, UiGlobalTransform, Val};
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{ScrollAxis, TextLayoutMetrics, TextLayoutSelectionRect};
 
 /// Counts graphemes in the prefix of `text` up to byte `byte`, floored
@@ -95,12 +96,8 @@ pub(super) fn display_geometry(
 }
 
 /// Sanitizes an inverse scale factor (non-finite/non-positive → `1.0`).
-pub(super) fn sanitized_inverse(inverse_scale_factor: f32) -> f32 {
-    if inverse_scale_factor.is_finite() && inverse_scale_factor > 0.0 {
-        inverse_scale_factor
-    } else {
-        1.0
-    }
+pub(super) const fn sanitized_inverse(inverse_scale_factor: f32) -> f32 {
+    positive_or(inverse_scale_factor, 1.0)
 }
 
 /// Applies the live single/multiline layout shape to an internal value

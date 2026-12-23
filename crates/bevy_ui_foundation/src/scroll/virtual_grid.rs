@@ -45,7 +45,7 @@ use crate::core::ParentElement;
 use crate::core::Styled;
 use crate::core::UiStyle;
 use crate::layout::SafeAreaNode;
-use crate::numeric::usize_to_f32;
+use crate::numeric::{finite_or, non_negative_or, usize_to_f32};
 use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -143,11 +143,7 @@ impl VirtualGridState {
             column_count,
             row_extent_px: sanitized_item_extent_px(row_extent_px),
             column_extent_px: sanitized_item_extent_px(column_extent_px),
-            viewport_extent_px: if viewport_extent_px.is_finite() {
-                viewport_extent_px.max(0.0)
-            } else {
-                0.0
-            },
+            viewport_extent_px: non_negative_or(viewport_extent_px, 0.0),
             ..Self::default()
         }
     }
@@ -943,11 +939,7 @@ pub fn sync_virtual_grid_system(
             scroll_position.as_ref().map(|position| position.0.y),
             scroll_state.as_ref().map(|scroll| scroll.offset.y),
         );
-        let requested_offset = if requested_offset.is_finite() {
-            requested_offset
-        } else {
-            0.0
-        };
+        let requested_offset = finite_or(requested_offset, 0.0);
 
         let total_height = state.content_height_px();
         let total_width = state.content_width_px();

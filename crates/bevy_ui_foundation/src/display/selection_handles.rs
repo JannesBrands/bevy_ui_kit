@@ -32,7 +32,7 @@
 //! acts on owners carrying a `SelectableTextState`.
 
 use super::selectable_text::{SelectableTextLayouts, SelectableTextState};
-use crate::numeric::{f32_to_usize, usize_to_f32};
+use crate::numeric::{f32_to_usize, positive_or, usize_to_f32};
 use crate::text_edit_selection::TextAffinity;
 use bevy::color::Color;
 use bevy::ecs::component::Component;
@@ -111,11 +111,7 @@ impl SelectionHandle {
 /// coordinates into logical pixels (`1.0` when absent/invalid).
 fn layout_scale(layout: Option<&TextLayoutInfo>) -> f32 {
     let scale = layout.map_or(1.0, |layout| layout.scale_factor);
-    if scale.is_finite() && scale > 0.0 {
-        scale
-    } else {
-        1.0
-    }
+    positive_or(scale, 1.0)
 }
 
 /// Resolves one selection endpoint's position: the WP-7 metrics

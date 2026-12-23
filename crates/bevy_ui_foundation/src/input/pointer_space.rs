@@ -1,5 +1,6 @@
 //! Conversion between the pixel spaces of pointers and laid-out nodes.
 
+use crate::numeric::positive_or;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::system::{Query, Res, SystemParam};
 use bevy::math::Vec2;
@@ -32,7 +33,7 @@ impl PointerSpace<'_> {
     #[must_use]
     pub fn to_dp(&self, window: Vec2) -> Vec2 {
         let ui_scale = self.ui_scale.as_deref().map_or(1.0, |scale| scale.0);
-        window / positive_factor(ui_scale)
+        window / positive_or(ui_scale, 1.0)
     }
 }
 
@@ -40,16 +41,11 @@ impl PointerSpace<'_> {
 /// factors. Factors that are not positive and finite count as `1.0`.
 #[must_use]
 pub fn pointer_to_physical(position: Vec2, inverse_scale_factor: f32, ui_scale: f32) -> Vec2 {
-    position / positive_factor(positive_factor(inverse_scale_factor) * positive_factor(ui_scale))
-}
-
-/// `value` when it is a usable scale factor, else `1.0`.
-fn positive_factor(value: f32) -> f32 {
-    if value.is_finite() && value > 0.0 {
-        value
-    } else {
-        1.0
-    }
+    position
+        / positive_or(
+            positive_or(inverse_scale_factor, 1.0) * positive_or(ui_scale, 1.0),
+            1.0,
+        )
 }
 
 /// Geometry of gesture surfaces, for the local positions in gesture
@@ -83,7 +79,7 @@ impl SurfaceGeometry<'_, '_> {
             |node| {
                 // The origin of a node's transform is its centre.
                 (inverse.transform_point2(self.space.to_physical(global, node)) + node.size() / 2.0)
-                    * positive_factor(node.inverse_scale_factor)
+                    * positive_or(node.inverse_scale_factor, 1.0)
             },
         )
     }

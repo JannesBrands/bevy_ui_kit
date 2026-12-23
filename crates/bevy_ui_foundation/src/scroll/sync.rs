@@ -35,6 +35,7 @@ use super::sync_paint::pin_track_geometry;
 use super::sync_paint::thumb_state;
 use super::view::ScrollContentWrapper;
 use crate::motion::UiMotionConfig;
+use crate::numeric::finite_or;
 use bevy::color::Alpha;
 use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::change_detection::DetectChangesMut;
@@ -1053,7 +1054,7 @@ fn drop_boundary_velocity(state: &mut ScrollViewState, target: Vec2) {
 /// non-finite fractions to `0.0` first so the second clamp's upper
 /// bound (`100.0 - size_pct`) is always finite and in range.
 fn clamp_thumb_percent(fraction: f32, start_fraction: f32) -> (f32, f32) {
-    let sanitize = |value: f32| if value.is_finite() { value } else { 0.0 };
+    let sanitize = |value: f32| finite_or(value, 0.0);
     let size_pct = (sanitize(fraction) * 100.0).clamp(0.0, 100.0);
     let start_pct = (sanitize(start_fraction) * 100.0).clamp(0.0, 100.0 - size_pct);
     (size_pct, start_pct)

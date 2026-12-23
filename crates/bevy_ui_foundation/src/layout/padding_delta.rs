@@ -15,6 +15,7 @@
 //! [`sync_padding_delta_layer`]; [`cleanup_padding_delta_layers`] unwraps it
 //! when the owning component disappears while the entity stays alive.
 
+use crate::numeric::positive_or;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
@@ -57,17 +58,13 @@ pub struct PaddingDeltaLayer {
 ///   without destroying the authored basis (ADAPT-30).
 #[must_use]
 pub const fn split_padding_addition(basis: Val, addition: f32) -> (Val, f32) {
-    let addition = if addition.is_finite() && addition > 0.0 {
-        addition
-    } else {
-        0.0
-    };
+    let addition = positive_or(addition, 0.0);
     if addition == 0.0 {
         return (basis, 0.0);
     }
     match basis {
         Val::Px(px) => {
-            let px = if px.is_finite() && px > 0.0 { px } else { 0.0 };
+            let px = positive_or(px, 0.0);
             (Val::Px(px + addition), 0.0)
         }
         _ => (basis, addition),

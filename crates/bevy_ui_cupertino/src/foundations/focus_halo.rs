@@ -45,6 +45,7 @@ use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::input_focus::{InputFocus, InputFocusVisible};
 use bevy::picking::events::PointerPress;
 use bevy::ui::{Outline, Val};
+use bevy_ui_foundation::numeric::{finite_or, positive_or};
 
 use super::colors::{CupertinoColors, CupertinoDynamicColor};
 use super::constants::{
@@ -123,17 +124,9 @@ impl CupertinoFocusHaloGeometry {
     /// a non-finite or non-positive width collapses the ring, a
     /// non-finite offset falls back to `0.0`.
     #[must_use]
-    pub fn sanitized(&self) -> (f32, f32) {
-        let width = if self.width_dp.is_finite() && self.width_dp > 0.0 {
-            self.width_dp
-        } else {
-            0.0
-        };
-        let offset = if self.offset_dp.is_finite() {
-            self.offset_dp
-        } else {
-            0.0
-        };
+    pub const fn sanitized(&self) -> (f32, f32) {
+        let width = positive_or(self.width_dp, 0.0);
+        let offset = finite_or(self.offset_dp, 0.0);
         (width, offset)
     }
 }

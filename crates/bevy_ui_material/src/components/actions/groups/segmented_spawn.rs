@@ -24,6 +24,7 @@ use bevy::text::{FontSize, TextFont, TextLayout};
 use bevy::ui::InteractionDisabled;
 use bevy::ui::PositionType;
 use bevy::ui_widgets::Button as UiWidgetButton;
+use bevy_ui_foundation::numeric::non_negative_or;
 
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing, Md3KeyboardActivated};
 use crate::core::assets::Md3IconId;
@@ -371,7 +372,7 @@ pub(super) fn spawn_segment(
             )
         },
         |padding| {
-            let sanitised = padding.map(|side| if side.is_finite() { side.max(0.0) } else { 8.0 });
+            let sanitised = padding.map(|side| non_negative_or(side, 8.0));
             let (start, end) = if layout.rtl {
                 (sanitised[2], sanitised[0])
             } else {

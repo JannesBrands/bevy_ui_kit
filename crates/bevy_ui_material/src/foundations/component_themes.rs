@@ -37,6 +37,7 @@
 
 use super::color::SemanticToken;
 use super::elevation::ElevationLevel;
+use super::input_decoration_theme::sanitised_bounds;
 use super::shape::ShapeSpec;
 use super::state_property::Md3StateProperty;
 use super::typography::TypeScaleToken;
@@ -244,29 +245,15 @@ impl Md3FabSizeConstraints {
     /// (the same rule as `Md3InputDecorationConstraints::sanitised`).
     #[must_use]
     pub const fn sanitised(self) -> Self {
-        const fn bound(value: Option<f32>) -> Option<f32> {
-            match value {
-                Some(value) if value.is_finite() && value >= 0.0 => Some(value),
-                _ => None,
-            }
+        let (min_width_dp, max_width_dp) = sanitised_bounds(self.min_width_dp, self.max_width_dp);
+        let (min_height_dp, max_height_dp) =
+            sanitised_bounds(self.min_height_dp, self.max_height_dp);
+        Self {
+            min_width_dp,
+            max_width_dp,
+            min_height_dp,
+            max_height_dp,
         }
-        let mut sanitised = Self {
-            min_width_dp: bound(self.min_width_dp),
-            max_width_dp: bound(self.max_width_dp),
-            min_height_dp: bound(self.min_height_dp),
-            max_height_dp: bound(self.max_height_dp),
-        };
-        if let (Some(min), Some(max)) = (sanitised.min_width_dp, sanitised.max_width_dp)
-            && max < min
-        {
-            sanitised.max_width_dp = Some(min);
-        }
-        if let (Some(min), Some(max)) = (sanitised.min_height_dp, sanitised.max_height_dp)
-            && max < min
-        {
-            sanitised.max_height_dp = Some(min);
-        }
-        sanitised
     }
 }
 

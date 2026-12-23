@@ -11,6 +11,7 @@ use bevy::ui::{
     AlignItems, BackgroundColor, BorderRadius, FlexDirection, JustifyContent, Node, Overflow,
     UiRect, Val,
 };
+use bevy_ui_foundation::numeric::positive_or;
 
 use super::app_bar_elevation::{
     Md3AppBarElevationStyle, on_app_bar_state_inserted, resolve_app_bar_elevation,
@@ -584,11 +585,7 @@ impl<A: Bundle> Md3AppBar<A> {
     #[must_use]
     pub const fn bottom(mut self, bottom: Entity, height_dp: f32) -> Self {
         self.bottom = Some(bottom);
-        self.bottom_height_dp = if height_dp.is_finite() && height_dp > 0.0 {
-            height_dp
-        } else {
-            0.0
-        };
+        self.bottom_height_dp = positive_or(height_dp, 0.0);
         self
     }
 

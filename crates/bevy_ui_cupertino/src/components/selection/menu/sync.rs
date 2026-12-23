@@ -26,6 +26,7 @@ use bevy::ui::{ComputedNode, Display, Node, UiTransform, Val};
 use bevy::ui_widgets::MenuFocusState;
 use bevy::window::{PrimaryWindow, Window};
 use bevy_ui_foundation::SemanticsProperties;
+use bevy_ui_foundation::numeric::positive_or;
 use std::collections::HashMap;
 
 /// Mounts or hides the scrim portal and the panel portal from the anchor's
@@ -570,11 +571,7 @@ pub(in crate::components::selection) fn sync_cupertino_menu_size_system(
             .and_then(|host| hosts.get(host).ok())
             .and_then(|computed| {
                 let scale = computed.inverse_scale_factor;
-                let scale = if scale.is_finite() && scale > 0.0 {
-                    scale
-                } else {
-                    1.0
-                };
+                let scale = positive_or(scale, 1.0);
                 let height = computed.size().y * scale;
                 (height.is_finite() && height > 0.0).then_some(height)
             });
@@ -590,15 +587,5 @@ pub(in crate::components::selection) fn sync_cupertino_menu_size_system(
                 node.max_height = desired_max_height;
             }
         }
-    }
-}
-
-/// Returns `primary` when it is a finite positive extent, else
-/// `fallback` (the next-best viewport source).
-fn positive_or(primary: f32, fallback: f32) -> f32 {
-    if primary.is_finite() && primary > 0.0 {
-        primary
-    } else {
-        fallback
     }
 }

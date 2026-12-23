@@ -37,6 +37,7 @@ use super::sliver_sync::SliverSectionRuntime;
 use super::sliver_sync::SliverViewportState;
 use super::sliver_view::SliverSection;
 use super::virtual_common::main_of;
+use crate::numeric::finite_or;
 use bevy::ecs::system::Query;
 use bevy::ui::ComputedNode;
 use std::collections::HashMap;
@@ -162,11 +163,7 @@ impl SliverMeasuredList {
             .get(anchor_index)
             .copied()
             .unwrap_or_else(|| prefix.last().copied().unwrap_or(0.0));
-        let previous = if previous_anchor_prefix_px.is_finite() {
-            previous_anchor_prefix_px
-        } else {
-            0.0
-        };
+        let previous = finite_or(previous_anchor_prefix_px, 0.0);
         current - previous
     }
 }
@@ -434,11 +431,7 @@ pub(super) fn refresh_measured_sections(
         if correction_px == 0.0 {
             let moved = state.sections.get(section_index).and_then(|runtime| {
                 runtime.measure_anchor_index.map(|anchor| {
-                    let previous = if runtime.measure_anchor_prefix_px.is_finite() {
-                        runtime.measure_anchor_prefix_px
-                    } else {
-                        0.0
-                    };
+                    let previous = finite_or(runtime.measure_anchor_prefix_px, 0.0);
                     let delta_local = effective.start_px(anchor) - previous;
                     (
                         delta_local + (cumulative_spacer - runtime.last_spacer_offset_px),

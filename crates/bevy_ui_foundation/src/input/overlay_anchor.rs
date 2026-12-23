@@ -1,6 +1,7 @@
 //! Overlay host and anchor placement math.
 
 use crate::core::{MAX_ANCESTOR_WALK, UiStyle, ancestor_chain, logical_rect};
+use crate::numeric::positive_or;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -390,11 +391,7 @@ pub fn anchored_position_flipped(
     viewport: Rect,
     margin: f32,
 ) -> Vec2 {
-    let margin = if margin.is_finite() && margin > 0.0 {
-        margin
-    } else {
-        0.0
-    };
+    let margin = positive_or(margin, 0.0);
     let inner = Rect::new(
         viewport.min.x + margin,
         viewport.min.y + margin,

@@ -52,6 +52,7 @@ use super::physics::ScrollAxis;
 use super::state::ScrollViewState;
 use crate::a11y::SemanticsScrollIntoView;
 use crate::motion::EasingCurve;
+use crate::numeric::{fraction_or, positive_or};
 use accesskit::Action;
 use accesskit::Node as AccessKitNode;
 use accesskit::Role;
@@ -150,10 +151,7 @@ impl EnsureVisibleTargetRect {
     /// Builds a sanitized target rect from raw fractions.
     #[must_use]
     pub const fn new(origin: Vec2, size: Vec2) -> Self {
-        let origin = Vec2::new(
-            sanitize_target_fraction(origin.x),
-            sanitize_target_fraction(origin.y),
-        );
+        let origin = Vec2::new(fraction_or(origin.x, 0.0), fraction_or(origin.y, 0.0));
         Self {
             origin,
             size: Vec2::new(
@@ -164,20 +162,10 @@ impl EnsureVisibleTargetRect {
     }
 }
 
-/// One target-rect fraction: non-finite collapses to `0.0`, the
-/// rest clamps into `0.0..=1.0`.
-const fn sanitize_target_fraction(value: f32) -> f32 {
-    if value.is_finite() {
-        value.clamp(0.0, 1.0)
-    } else {
-        0.0
-    }
-}
-
 /// One target-rect size fraction, clamped so `origin + size` stays
 /// inside the target.
 const fn sanitize_target_size(value: f32, origin: f32) -> f32 {
-    let size = sanitize_target_fraction(value);
+    let size = fraction_or(value, 0.0);
     let max = 1.0 - origin;
     if size < max { size } else { max }
 }
@@ -340,11 +328,7 @@ impl EnsureVisible {
     /// like Flutter's `ensureVisible(duration: Duration.zero)`.
     #[must_use]
     pub const fn duration_secs(mut self, duration_secs: f32) -> Self {
-        self.duration_secs = if duration_secs.is_finite() && duration_secs > 0.0 {
-            duration_secs
-        } else {
-            0.0
-        };
+        self.duration_secs = positive_or(duration_secs, 0.0);
         self
     }
 
@@ -524,13 +508,9 @@ fn set_scroll_property(
 /// Sanitized inverse scale factor of a laid-out node: logical
 /// pixels per physical pixel, falling back to `1.0` for a
 /// degenerate (non-finite or non-positive) layout result.
-fn inverse_scale_or_one(node: &ComputedNode) -> f32 {
+const fn inverse_scale_or_one(node: &ComputedNode) -> f32 {
     let inverse_scale = node.inverse_scale_factor;
-    if inverse_scale.is_finite() && inverse_scale > 0.0 {
-        inverse_scale
-    } else {
-        1.0
-    }
+    positive_or(inverse_scale, 1.0)
 }
 
 /// Logical size of a laid-out node (physical size scaled by the
@@ -560,11 +540,7 @@ fn explicit_alignment_offset(
     viewport: f32,
     alignment: f32,
 ) -> f32 {
-    let alignment = if alignment.is_finite() {
-        alignment.clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
+    let alignment = fraction_or(alignment, 0.0);
     f32::mul_add(alignment, -(viewport - rect_size), rect_start_content)
 }
 

@@ -10,7 +10,7 @@ use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::ecs::query::{Changed, Without};
 use bevy_ui_foundation::TickerGate;
 use bevy_ui_foundation::display::BaseBackgroundColor;
-use bevy_ui_foundation::numeric::fraction_or;
+use bevy_ui_foundation::numeric::{fraction_or, non_negative_or, positive_or};
 
 // ---------------------------------------------------------------------------
 // Activity indicator
@@ -146,11 +146,7 @@ impl CupertinoActivityIndicatorState {
         if !self.animating || reduced_motion {
             return false;
         }
-        let dt = if dt_secs.is_finite() && dt_secs > 0.0 {
-            dt_secs
-        } else {
-            0.0
-        };
+        let dt = positive_or(dt_secs, 0.0);
         if dt == 0.0 {
             return false;
         }
@@ -231,11 +227,7 @@ impl CupertinoActivityIndicator {
             radius_dp.is_finite() && radius_dp > 0.0,
             "CupertinoActivityIndicator radius must be > 0"
         );
-        self.radius_dp = if radius_dp.is_finite() {
-            radius_dp.max(0.0)
-        } else {
-            ACTIVITY_INDICATOR_DEFAULT_RADIUS_DP
-        };
+        self.radius_dp = non_negative_or(radius_dp, ACTIVITY_INDICATOR_DEFAULT_RADIUS_DP);
         self
     }
 
@@ -520,11 +512,7 @@ impl CupertinoLinearActivityIndicator {
             height_dp.is_finite() && height_dp > 0.0,
             "CupertinoLinearActivityIndicator height must be > 0"
         );
-        self.height_dp = if height_dp.is_finite() {
-            height_dp.max(0.0)
-        } else {
-            LINEAR_ACTIVITY_INDICATOR_DEFAULT_HEIGHT_DP
-        };
+        self.height_dp = non_negative_or(height_dp, LINEAR_ACTIVITY_INDICATOR_DEFAULT_HEIGHT_DP);
         self
     }
 

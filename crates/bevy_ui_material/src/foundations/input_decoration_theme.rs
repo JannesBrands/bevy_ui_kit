@@ -251,6 +251,25 @@ impl Md3InputBorderSpec {
     }
 }
 
+/// Repairs a pair of bounds: negative and non-finite values drop to
+/// `None`, and a maximum below the minimum rises to it.
+pub(super) const fn sanitised_bounds(
+    min: Option<f32>,
+    max: Option<f32>,
+) -> (Option<f32>, Option<f32>) {
+    const fn bound(value: Option<f32>) -> Option<f32> {
+        match value {
+            Some(value) if value.is_finite() && value >= 0.0 => Some(value),
+            _ => None,
+        }
+    }
+    let (min, max) = (bound(min), bound(max));
+    match (min, max) {
+        (Some(low), Some(high)) if high < low => (min, min),
+        _ => (min, max),
+    }
+}
+
 /// The four optional dp bounds of a Flutter `BoxConstraints` slot
 /// (`InputDecorationThemeData.constraints`, the prefix/suffix icon
 /// constraints) that a `Node` can carry.
@@ -282,29 +301,15 @@ impl Md3InputDecorationConstraints {
     /// `None`, and an inverted min/max pair repairs to the min bound.
     #[must_use]
     pub const fn sanitised(self) -> Self {
-        const fn bound(value: Option<f32>) -> Option<f32> {
-            match value {
-                Some(value) if value.is_finite() && value >= 0.0 => Some(value),
-                _ => None,
-            }
+        let (min_width_dp, max_width_dp) = sanitised_bounds(self.min_width_dp, self.max_width_dp);
+        let (min_height_dp, max_height_dp) =
+            sanitised_bounds(self.min_height_dp, self.max_height_dp);
+        Self {
+            min_width_dp,
+            max_width_dp,
+            min_height_dp,
+            max_height_dp,
         }
-        let mut sanitised = Self {
-            min_width_dp: bound(self.min_width_dp),
-            max_width_dp: bound(self.max_width_dp),
-            min_height_dp: bound(self.min_height_dp),
-            max_height_dp: bound(self.max_height_dp),
-        };
-        if let (Some(min), Some(max)) = (sanitised.min_width_dp, sanitised.max_width_dp)
-            && max < min
-        {
-            sanitised.max_width_dp = Some(min);
-        }
-        if let (Some(min), Some(max)) = (sanitised.min_height_dp, sanitised.max_height_dp)
-            && max < min
-        {
-            sanitised.max_height_dp = Some(min);
-        }
-        sanitised
     }
 
     /// Returns this constraints value with `None` fields filled from

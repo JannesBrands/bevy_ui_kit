@@ -30,6 +30,7 @@ use bevy::ecs::change_detection::{DetectChanges, DetectChangesMut, Mut};
 use bevy::ecs::query::{Added, Changed, With, Without};
 use bevy::text::{FontWeight, LetterSpacing};
 use bevy::ui::{BoxShadow, ShadowStyle};
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{PointerSpace, SafeAreaInsets, TickerGate};
 
 /// Writes one field only when it differs, so that a resting menu does
@@ -211,11 +212,7 @@ fn context_menu_anchor_for(
 fn context_menu_max_drag_distance(nodes: &Query<&ComputedNode>, portal: Entity) -> f32 {
     if let Ok(computed) = nodes.get(portal) {
         let scale = computed.inverse_scale_factor;
-        let scale = if scale.is_finite() && scale > 0.0 {
-            scale
-        } else {
-            1.0
-        };
+        let scale = positive_or(scale, 1.0);
         let height = computed.size().y * scale;
         if height.is_finite() && height > 0.0 {
             return height;
@@ -505,11 +502,7 @@ pub fn step_cupertino_button_fades_system(
 /// usable layout pass (headless hosts, zero-size nodes).
 fn logical_ui_rect(computed: &ComputedNode, transform: &UiGlobalTransform) -> Option<(Vec2, Vec2)> {
     let scale = computed.inverse_scale_factor;
-    let scale = if scale.is_finite() && scale > 0.0 {
-        scale
-    } else {
-        1.0
-    };
+    let scale = positive_or(scale, 1.0);
     let size = computed.size() * scale;
     let center = transform.translation * scale;
     if size.x.is_finite()

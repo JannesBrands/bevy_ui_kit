@@ -23,6 +23,7 @@ use bevy::math::Vec2;
 use bevy::ui::{
     AlignItems, Display, FlexDirection, JustifyContent, Node, Overflow, PositionType, UiRect, Val,
 };
+use bevy_ui_foundation::numeric::{fraction_or, positive_or};
 
 /// Top corner radius of a Material Design 3 bottom sheet.
 pub const BOTTOM_SHEET_TOP_RADIUS_DP: f32 = 28.0;
@@ -217,16 +218,6 @@ impl Default for SheetSurfaceOptions {
             anchor_point: None,
             animation_style: None,
         }
-    }
-}
-
-/// Sanitises one drag-handle size edge: finite positive values stand,
-/// everything else falls back to the Flutter default edge.
-const fn drag_handle_edge(edge_dp: f32, fallback_dp: f32) -> f32 {
-    if edge_dp.is_finite() && edge_dp > 0.0 {
-        edge_dp
-    } else {
-        fallback_dp
     }
 }
 
@@ -692,11 +683,7 @@ impl Md3BottomSheet {
     /// NAV-02). Non-finite values fall back to that default.
     #[must_use]
     pub const fn barrier_alpha(mut self, alpha: f32) -> Self {
-        self.options.barrier_alpha = if alpha.is_finite() {
-            alpha.clamp(0.0, 1.0)
-        } else {
-            BOTTOM_SHEET_BARRIER_ALPHA
-        };
+        self.options.barrier_alpha = fraction_or(alpha, BOTTOM_SHEET_BARRIER_ALPHA);
         self
     }
 
@@ -1201,8 +1188,8 @@ fn bottom_sheet_handle_spec(
 ) -> Option<SheetHandleSpec> {
     let (pill_width_dp, pill_height_dp) = match options.drag_handle_size {
         Some((width_dp, height_dp)) => (
-            drag_handle_edge(width_dp, BOTTOM_SHEET_DRAG_HANDLE_WIDTH_DP),
-            drag_handle_edge(height_dp, BOTTOM_SHEET_DRAG_HANDLE_HEIGHT_DP),
+            positive_or(width_dp, BOTTOM_SHEET_DRAG_HANDLE_WIDTH_DP),
+            positive_or(height_dp, BOTTOM_SHEET_DRAG_HANDLE_HEIGHT_DP),
         ),
         None => (
             BOTTOM_SHEET_DRAG_HANDLE_WIDTH_DP,

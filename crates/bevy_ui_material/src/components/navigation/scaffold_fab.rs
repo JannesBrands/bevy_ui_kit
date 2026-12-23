@@ -44,7 +44,7 @@ use bevy::ecs::system::Query;
 use bevy::math::Vec2;
 use bevy::ui::{ComputedNode, Node, UiTransform, Val};
 use bevy_ui_foundation::motion::{AnimatedTransformState, EasingCurve, SpringScalar};
-use bevy_ui_foundation::numeric::percent_translation;
+use bevy_ui_foundation::numeric::{percent_translation, positive_or};
 
 use super::scaffold::{SCAFFOLD_FAB_MARGIN_DP, SCAFFOLD_FAB_STANDARD_DIAMETER_DP, sanitise_extent};
 use crate::foundations::theme::LayoutDirection;
@@ -338,11 +338,7 @@ pub fn fab_contained_bottom_inset_dp(
 
 /// Falls back to the standard FAB diameter for a missing measurement.
 const fn fab_height_or_standard(fab_height_dp: f32) -> f32 {
-    if fab_height_dp.is_finite() && fab_height_dp > 0.0 {
-        fab_height_dp
-    } else {
-        SCAFFOLD_FAB_STANDARD_DIAMETER_DP
-    }
+    positive_or(fab_height_dp, SCAFFOLD_FAB_STANDARD_DIAMETER_DP)
 }
 
 /// Measures a node subtree's width in `dp` (the horizontal sibling of

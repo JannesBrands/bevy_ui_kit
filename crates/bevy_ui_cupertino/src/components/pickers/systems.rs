@@ -45,7 +45,7 @@ use bevy::math::Vec2;
 use bevy::text::{FontSize, FontWeight, LetterSpacing, TextFont};
 use bevy::ui::{ComputedNode, ScrollPosition, UiTransform, Val2};
 use bevy_ui_foundation::SemanticsProperties;
-use bevy_ui_foundation::numeric::i32_to_f32;
+use bevy_ui_foundation::numeric::{i32_to_f32, non_negative_or};
 use bevy_ui_foundation::scroll::{FixedExtentSnap, ScrollAxis, ScrollPhysics, ScrollViewState};
 use bevy_ui_foundation::{UiOpacity, VirtualListBuilder};
 
@@ -545,13 +545,13 @@ pub(super) fn sync_wheel_fonts_system(
             }
             CupertinoWheelFontStyle::DateTimePicker => {
                 let style = &text_theme.date_time_picker;
-                (style, unscaled_style_size(style.font_size))
+                (style, non_negative_or(style.font_size, 0.0))
             }
             CupertinoWheelFontStyle::TimerPicker => {
                 let style = &text_theme.picker;
                 (
                     style,
-                    unscaled_style_size(style.font_size) * TIMER_PICKER_FONT_MAGNIFICATION,
+                    non_negative_or(style.font_size, 0.0) * TIMER_PICKER_FONT_MAGNIFICATION,
                 )
             }
         };
@@ -602,17 +602,6 @@ pub(super) fn sync_wheel_fonts_system(
         {
             *spacing = unit_spacing;
         }
-    }
-}
-
-/// Unscaled style size for no-text-scaling rows: finite sizes pass
-/// through (floored at 0), non-finite collapse to 0 — the
-/// factor-1.0 case of `CupertinoThemeData::scaled_font_size`.
-const fn unscaled_style_size(font_size: f32) -> f32 {
-    if font_size.is_finite() {
-        font_size.max(0.0)
-    } else {
-        0.0
     }
 }
 

@@ -29,6 +29,7 @@ use bevy::math::Vec2;
 use bevy::picking::events::{PointerOut, PointerOver};
 use bevy::time::Time;
 use bevy::ui::{GlobalZIndex, Node, UiRect, Val};
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{AnchorAlign, AnchorSide, OverlayAnchorPlacement};
 
 /// Marker on a spawned submenu panel, linking it to its parent menu row.
@@ -114,11 +115,7 @@ impl Md3SubmenuHoverTimer {
     /// to a finite non-negative duration).
     #[must_use]
     pub(super) const fn new(menu: Entity, index: usize, delay_secs: f32) -> Self {
-        let delay_secs = if delay_secs.is_finite() && delay_secs > 0.0 {
-            delay_secs
-        } else {
-            0.0
-        };
+        let delay_secs = positive_or(delay_secs, 0.0);
         Self {
             menu,
             index,

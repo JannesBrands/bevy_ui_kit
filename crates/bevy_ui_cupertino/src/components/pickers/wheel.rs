@@ -32,7 +32,7 @@ use super::{
 use std::sync::Arc;
 
 use bevy::math::Vec2;
-use bevy_ui_foundation::numeric::positive_or;
+use bevy_ui_foundation::numeric::{finite_or, positive_or};
 use bevy_ui_foundation::{FixedExtentSnap, ScrollPhysics, ScrollViewState, Tolerance};
 
 /// Lazily generated row labels of a wheel (CUP-14): computes the
@@ -311,11 +311,7 @@ impl CupertinoWheelState {
         if state.offset.y.is_finite() {
             self.offset_px = state.offset.y;
         }
-        self.velocity_px = if state.scroll_velocity.y.is_finite() {
-            state.scroll_velocity.y
-        } else {
-            0.0
-        };
+        self.velocity_px = finite_or(state.scroll_velocity.y, 0.0);
         self.dragging = dragging;
         self.snap = *snap;
         self.snap.last_offset = self.offset_px;
@@ -399,12 +395,8 @@ impl CupertinoWheelState {
     /// cylindrical projection compresses off-centre rows. Non-positive or
     /// non-finite values fall back to [`PICKER_SQUEEZE`].
     #[must_use]
-    pub fn with_squeeze(mut self, squeeze: f32) -> Self {
-        self.squeeze = if squeeze.is_finite() && squeeze > 0.0 {
-            squeeze
-        } else {
-            PICKER_SQUEEZE
-        };
+    pub const fn with_squeeze(mut self, squeeze: f32) -> Self {
+        self.squeeze = positive_or(squeeze, PICKER_SQUEEZE);
         self
     }
 
@@ -418,12 +410,8 @@ impl CupertinoWheelState {
     /// default [`WHEEL_DIAMETER_RATIO`] 1.07); non-positive or
     /// non-finite values fall back to the default.
     #[must_use]
-    pub fn with_diameter_ratio(mut self, diameter_ratio: f32) -> Self {
-        self.diameter_ratio = if diameter_ratio.is_finite() && diameter_ratio > 0.0 {
-            diameter_ratio
-        } else {
-            WHEEL_DIAMETER_RATIO
-        };
+    pub const fn with_diameter_ratio(mut self, diameter_ratio: f32) -> Self {
+        self.diameter_ratio = positive_or(diameter_ratio, WHEEL_DIAMETER_RATIO);
         self
     }
 
@@ -458,12 +446,8 @@ impl CupertinoWheelState {
     /// `1.0`; date/timer wheels use `2.35 / 2.1`). Non-positive or
     /// non-finite values fall back to `1.0`.
     #[must_use]
-    pub fn with_magnification(mut self, magnification: f32) -> Self {
-        self.magnification = if magnification.is_finite() && magnification > 0.0 {
-            magnification
-        } else {
-            1.0
-        };
+    pub const fn with_magnification(mut self, magnification: f32) -> Self {
+        self.magnification = positive_or(magnification, 1.0);
         self
     }
 

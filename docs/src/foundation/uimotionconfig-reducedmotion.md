@@ -20,11 +20,9 @@ Bevy exposes no reliable OS `prefers-reduced-motion` source.
 
 Set `reduced_motion` from platform or theme settings directly.
 
-Or bridge a theme flag with `sync_reduced_motion(&mut theme_reduced, &mut motion_config, &mut previous)`.
+Or bridge a theme flag with `sync_reduced_motion(theme_reduced, motion_reduced, &mut previous)`. It returns the flag to write to both sides.
 
-That helper propagates changes in either direction.
-
-The theme wins if both sides change to conflicting values in one frame.
+The side that changed since the last call wins. The theme wins if both changed to conflicting values.
 
 ## Options
 
@@ -111,6 +109,8 @@ fn bridge_theme(
     config: &mut UiMotionConfig,
     previous: &mut (bool, bool),
 ) {
-    sync_reduced_motion(theme_reduced, config, previous);
+    let reduced = sync_reduced_motion(*theme_reduced, config.reduced_motion, previous);
+    *theme_reduced = reduced;
+    config.reduced_motion = reduced;
 }
 ```

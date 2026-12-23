@@ -38,6 +38,7 @@ use bevy::ui::{
     BackgroundColor, BorderRadius, Display, FlexDirection, Node, Overflow, RelativeCursorPosition,
     ScrollPosition, UiRect, Val, ZIndex,
 };
+use bevy_ui_foundation::numeric::fraction_or;
 use bevy_ui_foundation::{DragStartBehavior, ScrollAxis, ScrollViewState};
 
 /// Fluent builder for a Material Design 3 navigation drawer.
@@ -302,11 +303,7 @@ impl<A: Bundle> Md3NavigationDrawer<A> {
     /// default.
     #[must_use]
     pub const fn scrim_alpha(mut self, alpha: f32) -> Self {
-        self.scrim_alpha = if alpha.is_finite() {
-            alpha.clamp(0.0, 1.0)
-        } else {
-            super::model::NAVIGATION_DRAWER_SCRIM_OPACITY
-        };
+        self.scrim_alpha = fraction_or(alpha, super::model::NAVIGATION_DRAWER_SCRIM_OPACITY);
         self
     }
 

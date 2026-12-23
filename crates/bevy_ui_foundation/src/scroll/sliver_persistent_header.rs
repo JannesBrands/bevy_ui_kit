@@ -78,6 +78,7 @@ use super::sliver_persistent_header_options::advance_stretch_trigger;
 use super::sliver_sync::SliverSectionRuntime;
 use super::sliver_view::SliverSection;
 use crate::motion::EasingCurve;
+use crate::numeric::{non_negative_or, positive_or};
 use std::sync::Arc;
 
 /// Which of the four Flutter persistent-header behaviours a
@@ -826,11 +827,7 @@ impl FloatingHeaderState {
         if !self.snap_active {
             return false;
         }
-        let dt = if dt_secs.is_finite() {
-            dt_secs.max(0.0)
-        } else {
-            0.0
-        };
+        let dt = non_negative_or(dt_secs, 0.0);
         self.snap_elapsed_secs = sane_offset(self.snap_elapsed_secs + dt);
         let duration = self.snap_duration_secs;
         let progress = if duration <= 0.0 {
@@ -942,11 +939,7 @@ impl FloatingHeaderState {
             self.snap_hold = false;
             return;
         }
-        let duration = if duration_secs.is_finite() && duration_secs > 0.0 {
-            duration_secs
-        } else {
-            0.0
-        };
+        let duration = positive_or(duration_secs, 0.0);
         self.snap_from_px = from;
         self.snap_to_px = to;
         self.snap_elapsed_secs = 0.0;

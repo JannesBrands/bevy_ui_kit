@@ -45,6 +45,7 @@ use super::state::ScrollViewState;
 use super::virtual_common::main_of;
 use super::virtual_common::main_vec;
 use super::virtual_common::resolved_cache_extent_px as resolve_cache_extent_px;
+use crate::numeric::fraction_or;
 use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::ecs::change_detection::Mut;
@@ -59,11 +60,7 @@ use bevy::ui::ScrollPosition;
 /// as `0.0` (the leading edge).
 #[must_use]
 pub const fn sane_sliver_anchor(anchor: f32) -> f32 {
-    if anchor.is_finite() {
-        anchor.clamp(0.0, 1.0)
-    } else {
-        0.0
-    }
+    fraction_or(anchor, 0.0)
 }
 
 /// Clamps a center index into a sequence of `len` slivers

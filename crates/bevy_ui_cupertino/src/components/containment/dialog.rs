@@ -27,6 +27,7 @@ use bevy::ui::{
     AlignItems, BackgroundColor, BorderColor, BorderRadius, ComputedNode, FlexDirection,
     JustifyContent, Node, Overflow, PositionType, UiRect, UiTransform, Val,
 };
+use bevy_ui_foundation::numeric::non_negative_or;
 use bevy_ui_foundation::{
     AnyUiElement, EasingCurve, IntoUiElement, ParentElement, SafeAreaBase, SafeAreaInsets,
     SafeAreaMinimum, SafeAreaNode, ScrollAxis, ScrollView, SpringScalar, Styled, UiOpacity,
@@ -884,11 +885,7 @@ impl CupertinoAlertDialog {
         parent: Entity,
         theme: &CupertinoThemeData,
     ) -> Entity {
-        let keyboard_inset = if self.keyboard_inset_dp.is_finite() {
-            self.keyboard_inset_dp.max(0.0)
-        } else {
-            0.0
-        };
+        let keyboard_inset = non_negative_or(self.keyboard_inset_dp, 0.0);
         // Presented = `ModalDialog` under a `ModalDialogBarrier` wrapper
         // (barrier press/Escape raise `RequestClose` -> dismiss below);
         // the scaffold spawns wrapper + root + modal trap + observers.

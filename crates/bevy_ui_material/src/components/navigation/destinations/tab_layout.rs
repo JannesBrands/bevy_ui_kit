@@ -14,6 +14,7 @@ use bevy::ecs::hierarchy::Children;
 use bevy::ecs::system::{Commands, Query};
 use bevy::math::Affine2;
 use bevy::ui::{ComputedNode, Node, UiGlobalTransform, Val};
+use bevy_ui_foundation::numeric::positive_or;
 
 /// One measured tab rectangle in strip coordinates.
 #[derive(Debug, Clone, PartialEq)]
@@ -94,22 +95,14 @@ pub(super) const fn indicator_width_dp(
         Some(Md3TabIndicatorSize::Tab) => false,
         None => matches!(variant, Md3TabsVariant::Primary),
     };
-    let pad = if indicator_padding_x_dp.is_finite() && indicator_padding_x_dp > 0.0 {
-        indicator_padding_x_dp
-    } else {
-        0.0
-    };
+    let pad = positive_or(indicator_padding_x_dp, 0.0);
     let base = if label_sized && rect.label_width > 0.0 {
         rect.label_width.min(tab_width).max(0.0)
     } else {
         match variant {
             Md3TabsVariant::Primary => tab_width.min(TABS_PRIMARY_INDICATOR_MIN_WIDTH_DP),
             Md3TabsVariant::Secondary => {
-                let label_pad = if label_padding_dp.is_finite() && label_padding_dp > 0.0 {
-                    label_padding_dp
-                } else {
-                    0.0
-                };
+                let label_pad = positive_or(label_padding_dp, 0.0);
                 2.0f32.mul_add(-label_pad, tab_width).max(0.0)
             }
         }
@@ -347,16 +340,8 @@ pub(super) fn reset_tab_indicator_node(
 ) {
     node.margin.left = Val::Px(0.0);
     node.right = Val::Auto;
-    let label_pad = if label_padding_dp.is_finite() && label_padding_dp > 0.0 {
-        label_padding_dp
-    } else {
-        0.0
-    };
-    let pad = if indicator_padding_x_dp.is_finite() && indicator_padding_x_dp > 0.0 {
-        indicator_padding_x_dp
-    } else {
-        0.0
-    };
+    let label_pad = positive_or(label_padding_dp, 0.0);
+    let pad = positive_or(indicator_padding_x_dp, 0.0);
     match variant {
         Md3TabsVariant::Primary => {
             node.left = Val::Percent(50.0);

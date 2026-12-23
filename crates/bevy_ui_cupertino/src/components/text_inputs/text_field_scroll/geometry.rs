@@ -6,6 +6,7 @@
 use super::super::text_field_paint::shaped_display_text;
 use super::super::{CupertinoTextFieldState, u32_to_f32};
 use bevy::text::{ComputedTextBlock, TextLayoutInfo};
+use bevy_ui_foundation::numeric::{finite_or, positive_or};
 #[cfg(test)]
 use bevy_ui_foundation::text::grapheme_count;
 use bevy_ui_foundation::{TextAffinity, TextLayoutMetrics, proportional_glyph_ordinal};
@@ -43,12 +44,8 @@ impl CaretGlyphPosition {
 }
 
 /// Sanitizes an inverse scale factor (non-finite/non-positive → `1.0`).
-pub(super) fn sanitized_inverse(inverse_scale_factor: f32) -> f32 {
-    if inverse_scale_factor.is_finite() && inverse_scale_factor > 0.0 {
-        inverse_scale_factor
-    } else {
-        1.0
-    }
+pub(super) const fn sanitized_inverse(inverse_scale_factor: f32) -> f32 {
+    positive_or(inverse_scale_factor, 1.0)
 }
 
 /// Laid-out line height (logical px) of a value text, or `None` without
@@ -119,7 +116,7 @@ fn metrics_position(
 ) -> Option<CaretGlyphPosition> {
     let inverse = sanitized_inverse(inverse_scale_factor);
     let position = metrics.caret_position(grapheme, affinity)?;
-    let finite = |value: f32| if value.is_finite() { value } else { 0.0 };
+    let finite = |value: f32| finite_or(value, 0.0);
     Some(CaretGlyphPosition {
         x_dp: finite(position.x * inverse),
         line_top_dp: finite(position.y * inverse),
@@ -195,7 +192,7 @@ pub(super) fn glyph_boundary_position(
 
     let device = |physical_x: f32| -> f32 {
         let dp = physical_x * inverse;
-        if dp.is_finite() { dp } else { 0.0 }
+        finite_or(dp, 0.0)
     };
 
     if grapheme == 0 {

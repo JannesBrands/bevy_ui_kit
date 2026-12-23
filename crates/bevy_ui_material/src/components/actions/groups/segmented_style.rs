@@ -11,6 +11,7 @@
 
 use bevy::color::Alpha;
 use bevy::prelude::{Color, UiRect, Val};
+use bevy_ui_foundation::numeric::non_negative_or;
 
 use crate::core::interaction::Md3InteractionState;
 use crate::foundations::button_style::Md3ButtonStyle;
@@ -71,8 +72,8 @@ impl Md3ExpandedInsets {
     #[must_use]
     pub const fn sanitized(self) -> Self {
         Self {
-            horizontal_dp: sanitize_inset(self.horizontal_dp),
-            vertical_dp: sanitize_inset(self.vertical_dp),
+            horizontal_dp: non_negative_or(self.horizontal_dp, 0.0),
+            vertical_dp: non_negative_or(self.vertical_dp, 0.0),
         }
     }
 
@@ -95,15 +96,6 @@ impl Md3ExpandedInsets {
                 Val::Px(insets.vertical_dp),
             )
         }
-    }
-}
-
-/// Clamps one inset side at `0.0`; non-finite values become `0.0`.
-const fn sanitize_inset(value: f32) -> f32 {
-    if value.is_finite() {
-        value.max(0.0)
-    } else {
-        0.0
     }
 }
 

@@ -27,6 +27,7 @@ use super::{
 };
 use bevy::ecs::query::Without;
 use bevy::ui::ComputedNode;
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{ScrollViewState, UiOpacity};
 
 /// Height fraction at (and below) which the search chrome is fully
@@ -77,17 +78,9 @@ pub fn search_scroll_fade_extent(current_height_dp: f32, max_height_dp: f32) -> 
 fn unbound_height(computed: Option<&ComputedNode>, full: f32) -> f32 {
     computed.map_or(full, |computed| {
         let inverse = computed.inverse_scale_factor;
-        let inverse = if inverse.is_finite() && inverse > 0.0 {
-            inverse
-        } else {
-            1.0
-        };
+        let inverse = positive_or(inverse, 1.0);
         let height = computed.size().y * inverse;
-        if height.is_finite() && height > 0.0 {
-            height
-        } else {
-            full
-        }
+        positive_or(height, full)
     })
 }
 
@@ -143,11 +136,7 @@ pub fn sync_search_scroll_fade_system(
                 || unbound_height(computed, full),
                 |state| {
                     let offset = state.offset.y;
-                    let sunk = if offset.is_finite() && offset > 0.0 {
-                        offset
-                    } else {
-                        0.0
-                    };
+                    let sunk = positive_or(offset, 0.0);
                     (full - sunk.min(full.max(0.0))).max(0.0)
                 },
             );

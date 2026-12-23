@@ -6,6 +6,7 @@ use super::{
 };
 use crate::foundations::colors::CupertinoDynamicColor;
 use crate::foundations::theme::CupertinoTextDirection;
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::text::{grapheme_count, truncate_graphemes};
 use bevy_ui_foundation::text_edit::filter::{
     apply_text_capitalization, apply_text_formatters_to_insert, apply_text_formatters_to_value,
@@ -920,11 +921,7 @@ impl CupertinoTextFieldState {
     /// nothing beyond its content (C57).
     #[must_use]
     pub fn surface_min_height_dp(&self, font_size_dp: f32) -> f32 {
-        let base = if self.min_height_dp.is_finite() && self.min_height_dp > 0.0 {
-            self.min_height_dp
-        } else {
-            0.0
-        };
+        let base = positive_or(self.min_height_dp, 0.0);
         let lines_height = match self.min_lines {
             Some(lines) if lines > 1 => {
                 let line_dp = if font_size_dp.is_finite() && font_size_dp > 0.0 {

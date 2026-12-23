@@ -59,6 +59,7 @@ use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
 use bevy::ecs::system::{Commands, Query};
+use bevy_ui_foundation::numeric::{fraction_or, non_negative_or};
 
 use super::ripple::Md3RipplePhase;
 use crate::effects::state_layer::{
@@ -310,11 +311,7 @@ impl Md3StackedHighlights {
     /// `200 ms` token regardless.
     #[must_use]
     pub const fn with_hover_duration(mut self, hover_duration_secs: f32) -> Self {
-        self.hover_duration_secs = if hover_duration_secs.is_finite() {
-            hover_duration_secs.max(0.0)
-        } else {
-            HOVER_STATE_FADE_SECS
-        };
+        self.hover_duration_secs = non_negative_or(hover_duration_secs, HOVER_STATE_FADE_SECS);
         self
     }
 
@@ -326,11 +323,7 @@ impl Md3StackedHighlights {
     /// Toggle-button cells pass `0.04` (`toggle_buttons.dart:958-980`).
     #[must_use]
     pub const fn with_hover_alpha(mut self, hover_alpha: f32) -> Self {
-        self.hover_alpha = if hover_alpha.is_finite() {
-            hover_alpha.clamp(0.0, 1.0)
-        } else {
-            HOVER_OPACITY
-        };
+        self.hover_alpha = fraction_or(hover_alpha, HOVER_OPACITY);
         self
     }
 
@@ -340,11 +333,7 @@ impl Md3StackedHighlights {
     /// values clamp to `0.0..=1.0`. Toggle-button cells pass `0.12`.
     #[must_use]
     pub const fn with_focus_alpha(mut self, focus_alpha: f32) -> Self {
-        self.focus_alpha = if focus_alpha.is_finite() {
-            focus_alpha.clamp(0.0, 1.0)
-        } else {
-            FOCUS_OPACITY
-        };
+        self.focus_alpha = fraction_or(focus_alpha, FOCUS_OPACITY);
         self
     }
 
@@ -354,11 +343,7 @@ impl Md3StackedHighlights {
     /// values clamp to `0.0..=1.0`. Toggle-button cells pass `0.16`.
     #[must_use]
     pub const fn with_pressed_alpha(mut self, pressed_alpha: f32) -> Self {
-        self.pressed_alpha = if pressed_alpha.is_finite() {
-            pressed_alpha.clamp(0.0, 1.0)
-        } else {
-            PRESSED_OPACITY
-        };
+        self.pressed_alpha = fraction_or(pressed_alpha, PRESSED_OPACITY);
         self
     }
 
@@ -667,11 +652,7 @@ fn snap_in_flight_channel(channel: &mut Md3HighlightChannel) {
 fn ink_alpha(override_color: Option<Color>, fallback: f32) -> f32 {
     override_color.map_or(fallback, |color| {
         let alpha = color.to_srgba().alpha;
-        if alpha.is_finite() {
-            alpha.clamp(0.0, 1.0)
-        } else {
-            fallback
-        }
+        fraction_or(alpha, fallback)
     })
 }
 
@@ -710,11 +691,7 @@ fn compose_layers(layers: &[(Color, f32); 3], progresses: &[f32; 3]) -> Color {
 
 /// Sanitizes a channel progress read from public fields.
 const fn progress_component(progress: f32) -> f32 {
-    if progress.is_finite() {
-        progress.clamp(0.0, 1.0)
-    } else {
-        0.0
-    }
+    fraction_or(progress, 0.0)
 }
 
 /// Caps the number of simultaneous splash entities on one surface.

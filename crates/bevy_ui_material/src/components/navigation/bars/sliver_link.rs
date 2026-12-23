@@ -36,6 +36,7 @@ use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::ui::{BackgroundColor, ScrollPosition};
+use bevy_ui_foundation::numeric::{finite_or, positive_or};
 use bevy_ui_foundation::{CollapseFraction, CollapseLink, EasingCurve};
 
 use super::app_bar::{Md3AppBarCollapse, Md3AppBarExplicitFill, Md3AppBarState, Md3AppBarVariant};
@@ -175,11 +176,7 @@ impl Md3SliverLinkOptions {
     /// values sanitise to `0.0`.
     #[must_use]
     pub const fn stretch_range_dp(mut self, range_dp: f32) -> Self {
-        self.stretch_range_dp = if range_dp.is_finite() && range_dp > 0.0 {
-            range_dp
-        } else {
-            0.0
-        };
+        self.stretch_range_dp = positive_or(range_dp, 0.0);
         self
     }
 
@@ -375,7 +372,7 @@ pub(crate) fn sync_md3_sliver_link_system(
         }
         let offset = positions
             .get(scroll)
-            .map_or(0.0, |position| sanitize_offset(position.0.y));
+            .map_or(0.0, |position| finite_or(position.0.y, 0.0));
         let scrolled = offset > 0.0;
         let scrolled_changed = states
             .get_mut(bar)
@@ -467,8 +464,4 @@ fn write_theme_alpha(
     {
         alpha.0 = target;
     }
-}
-
-const fn sanitize_offset(value: f32) -> f32 {
-    if value.is_finite() { value } else { 0.0 }
 }

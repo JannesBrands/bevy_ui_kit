@@ -7,6 +7,7 @@ use super::{
 use crate::components::shared::reduced_motion;
 use crate::foundations::haptics::{CupertinoHapticKind, CupertinoHapticRequested};
 use bevy::ecs::change_detection::DetectChangesMut;
+use bevy_ui_foundation::numeric::non_negative_or;
 use bevy_ui_foundation::{PointerSpace, ScrollDragTracker, ScrollViewState, SpringScalar};
 
 // ---------------------------------------------------------------------------
@@ -238,11 +239,7 @@ impl CupertinoRefreshControlState {
         ) {
             return None;
         }
-        let extent = if extent.is_finite() {
-            extent.max(0.0)
-        } else {
-            0.0
-        };
+        let extent = non_negative_or(extent, 0.0);
         self.pulled_extent = extent;
         self.retract_velocity = 0.0;
         // A fresh pull supersedes a released drag still retracting home.

@@ -1,5 +1,3 @@
-#[allow(unused_imports, reason = "the span kind is named by the inline tests")]
-use super::text_field_paint::CupertinoTextFieldSpanKind;
 #[allow(
     unused_imports,
     reason = "the segment helper is named by the inline tests"
@@ -34,6 +32,7 @@ use accesskit::{Invalid, Role};
 use bevy::text::{FontWeight, LetterSpacing};
 use bevy_ui_foundation::KeyboardScrollExempt;
 use bevy_ui_foundation::TextInputFormatter;
+use bevy_ui_foundation::numeric::positive_or;
 
 // ---------------------------------------------------------------------------
 // Text field entity markers
@@ -715,11 +714,7 @@ impl CupertinoTextField {
             Some(rect) => val_px(rect.left).max(val_px(rect.right)),
             None => {
                 let padding = self.state.scroll_padding_dp;
-                if padding.is_finite() && padding > 0.0 {
-                    padding
-                } else {
-                    0.0
-                }
+                positive_or(padding, 0.0)
             }
         }
     }
@@ -1105,11 +1100,7 @@ pub(super) fn spawn_caret(
     let height_dp = state
         .cursor_height_dp
         .unwrap_or(font_size_dp * TEXT_FIELD_LINE_HEIGHT_FACTOR);
-    let width_dp = if state.cursor_width_dp.is_finite() && state.cursor_width_dp > 0.0 {
-        state.cursor_width_dp
-    } else {
-        CARET_WIDTH_DP
-    };
+    let width_dp = positive_or(state.cursor_width_dp, CARET_WIDTH_DP);
     let color = state.cursor_color.map_or_else(
         || theme.resolved_primary_color(),
         |color| theme.resolved_color(&color),
@@ -1334,6 +1325,7 @@ fn clear_text_field(
 #[cfg(test)]
 mod tests {
     use super::super::state::select_range;
+    use super::super::text_field_paint::CupertinoTextFieldSpanKind;
     use super::*;
 
     #[test]

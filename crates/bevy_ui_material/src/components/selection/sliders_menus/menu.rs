@@ -53,6 +53,7 @@ use bevy::ui::{
     UiRect, Val, ZIndex,
 };
 use bevy::ui_widgets::{MenuEvent, MenuItem as UiMenuItem, MenuPopup};
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{
     OverlayFlipToFit, OverlayPortal, ScrollAxis, ScrollViewState, scaled_menu_padding_dp,
 };
@@ -260,11 +261,7 @@ impl Md3Menu {
     /// to an immediate opening.
     #[must_use]
     pub const fn hover_open_delay_secs(mut self, delay_secs: f32) -> Self {
-        self.state.hover_open_delay_secs = if delay_secs.is_finite() && delay_secs > 0.0 {
-            delay_secs
-        } else {
-            0.0
-        };
+        self.state.hover_open_delay_secs = positive_or(delay_secs, 0.0);
         self
     }
 

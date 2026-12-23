@@ -1,5 +1,6 @@
 //! Edit state of a Material Design 3 search surface.
 
+use bevy_ui_foundation::numeric::positive_or;
 use std::cmp::Reverse;
 use std::sync::Mutex;
 
@@ -107,11 +108,7 @@ pub fn search_view_resolved_max_width_dp(view_max_width_dp: f32, screen_width_dp
 /// as `0.0`.
 #[must_use]
 pub fn search_view_min_width_dp(constraint_min_width_dp: f32, available_width_dp: f32) -> f32 {
-    let constraint = if constraint_min_width_dp.is_finite() && constraint_min_width_dp > 0.0 {
-        constraint_min_width_dp
-    } else {
-        0.0
-    };
+    let constraint = positive_or(constraint_min_width_dp, 0.0);
     if available_width_dp.is_finite() && available_width_dp > 0.0 {
         constraint.min(available_width_dp)
     } else {

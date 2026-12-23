@@ -54,6 +54,7 @@ use super::intrinsic::px_near;
 use super::runtime_common::{PassThroughNode, RuntimeAxis, logical_size};
 use super::runtime_flex::FlexChildKind;
 use crate::core::{AnyUiElement, IntoUiElement, ParentElement, Styled, UiStyle};
+use crate::numeric::{finite_or, positive_or};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
@@ -73,16 +74,8 @@ use std::ops::DerefMut;
 /// the child's own). Non-finite inputs read as `0.0`.
 #[must_use]
 pub(super) const fn baseline_top_offset(baseline: f32, child_baseline_distance: f32) -> f32 {
-    let baseline = if baseline.is_finite() && baseline > 0.0 {
-        baseline
-    } else {
-        0.0
-    };
-    let distance = if child_baseline_distance.is_finite() && child_baseline_distance > 0.0 {
-        child_baseline_distance
-    } else {
-        0.0
-    };
+    let baseline = positive_or(baseline, 0.0);
+    let distance = positive_or(child_baseline_distance, 0.0);
     baseline - distance
 }
 
@@ -94,17 +87,9 @@ pub(super) const fn baseline_top_offset(baseline: f32, child_baseline_distance: 
 #[cfg(test)]
 #[must_use]
 pub(super) const fn baseline_box_height(top: f32, child_height: f32) -> f32 {
-    let child_height = if child_height.is_finite() && child_height > 0.0 {
-        child_height
-    } else {
-        0.0
-    };
+    let child_height = positive_or(child_height, 0.0);
     let height = top + child_height;
-    if height.is_finite() && height > 0.0 {
-        height
-    } else {
-        0.0
-    }
+    positive_or(height, 0.0)
 }
 
 /// Live [`Baseline`] state of a [`Baseline`] root.
@@ -201,7 +186,7 @@ pub(super) fn apply_margin_top_stamp(
         *applied = None;
     }
     let base_value = base.get_or_insert(current);
-    let extra = if extra.is_finite() { extra } else { 0.0 };
+    let extra = finite_or(extra, 0.0);
     let desired = *base_value + extra;
     if !desired.is_finite() {
         return false;
@@ -407,11 +392,7 @@ impl Baseline {
                 overflow: Overflow::visible(),
                 ..UiStyle::default()
             },
-            distance: if baseline.is_finite() && baseline > 0.0 {
-                baseline
-            } else {
-                0.0
-            },
+            distance: positive_or(baseline, 0.0),
             kind: baseline_type,
             children: Vec::new(),
         }
@@ -427,11 +408,7 @@ impl Baseline {
             baseline >= 0.0,
             "Baseline.baseline must not be negative (it is a distance from the box top)"
         );
-        self.distance = if baseline.is_finite() && baseline > 0.0 {
-            baseline
-        } else {
-            0.0
-        };
+        self.distance = positive_or(baseline, 0.0);
         self
     }
 

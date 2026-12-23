@@ -35,7 +35,8 @@ use super::align::Alignment;
 use super::box_constraints::BoxConstraints;
 use super::runtime_common::{
     AXES, PassThroughNode, ProbeContext, RUNTIME_DELTA, RuntimeAxis, axis_index, content_extent,
-    logical_size, margin_axis_px, padding_border_extent, parent_probe,
+    logical_size, margin_axis_px, padding_border_extent, parent_probe, px_bound,
+    px_matches_recorded,
 };
 use super::runtime_flex::{FlexChildKind, FlexContainerNode};
 use crate::core::{AnyUiElement, IntoUiElement, ParentElement, Styled, UiStyle};
@@ -434,22 +435,6 @@ impl IntoUiElement for FittedBox {
                 });
         }
         root
-    }
-}
-
-/// The finite, non-negative pixel value of a bound, if it is one.
-const fn px_bound(value: Val) -> Option<f32> {
-    match value {
-        Val::Px(px) if px.is_finite() => Some(px.max(0.0)),
-        _ => None,
-    }
-}
-
-/// Whether `current` is the pixel fill recorded for this axis.
-fn px_matches_recorded(current: Val, recorded: Option<f32>) -> bool {
-    match (current, recorded) {
-        (Val::Px(px), Some(fill)) => (px - fill).abs() <= f32::EPSILON,
-        _ => false,
     }
 }
 

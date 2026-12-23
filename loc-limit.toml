@@ -17,10 +17,6 @@ max_lines = 1000
 include_roots = ["crates", "xtask"]
 exclude_dirs = ["benches", "target"]
 
-[exceptions."crates/bevy_ui_material/src/components/actions/buttons/common.rs"]
-max_lines = 1001
-reason = "Widget-sample audit A01-2 selected toggle colors; ratcheted until the button common module is split."
-
 [exceptions."crates/bevy_ui_material/src/components/text_inputs/search_bar.rs"]
 max_lines = 1003
 reason = "Widget-sample audit B25-08/B-22-01 absolute placeholder and hint positioning; ratcheted until the search bar module is split."

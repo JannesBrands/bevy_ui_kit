@@ -58,6 +58,7 @@ use super::{
     ScrollView, ScrollbarDragState, ScrollbarVisibilityMode, Time, UiMotionConfig, Val, Without,
     ZIndex,
 };
+use bevy_ui_foundation::numeric::non_negative_or;
 
 use crate::foundations::haptics::{CupertinoHapticKind, CupertinoHapticRequested};
 use bevy::ecs::change_detection::Mut;
@@ -404,15 +405,6 @@ impl CupertinoScrollbarVisibility {
     }
 }
 
-/// Sanitises a scrollbar geometry input (finite, non-negative).
-const fn sanitize_scrollbar_dp(value: f32) -> f32 {
-    if value.is_finite() {
-        value.max(0.0)
-    } else {
-        0.0
-    }
-}
-
 /// Moves `value` towards `target` by at most `step`.
 fn approach(value: f32, target: f32, step: f32) -> f32 {
     if step <= 0.0 || !step.is_finite() {
@@ -536,7 +528,7 @@ impl CupertinoScrollbar {
     /// default 3 dp). Non-finite/negative values clamp to 0.
     #[must_use]
     pub const fn thickness(mut self, thickness_dp: f32) -> Self {
-        self.thickness_dp = sanitize_scrollbar_dp(thickness_dp);
+        self.thickness_dp = non_negative_or(thickness_dp, 0.0);
         self
     }
 
@@ -544,7 +536,7 @@ impl CupertinoScrollbar {
     /// `thicknessWhileDragging`, default 8 dp).
     #[must_use]
     pub const fn thickness_while_dragging(mut self, thickness_dp: f32) -> Self {
-        self.dragged_thickness_dp = sanitize_scrollbar_dp(thickness_dp);
+        self.dragged_thickness_dp = non_negative_or(thickness_dp, 0.0);
         self
     }
 
@@ -552,7 +544,7 @@ impl CupertinoScrollbar {
     /// `radius`, default 1.5 dp).
     #[must_use]
     pub const fn radius(mut self, radius_dp: f32) -> Self {
-        self.radius_dp = sanitize_scrollbar_dp(radius_dp);
+        self.radius_dp = non_negative_or(radius_dp, 0.0);
         self
     }
 
@@ -560,7 +552,7 @@ impl CupertinoScrollbar {
     /// `radiusWhileDragging`, default 4 dp).
     #[must_use]
     pub const fn radius_while_dragging(mut self, radius_dp: f32) -> Self {
-        self.dragged_radius_dp = sanitize_scrollbar_dp(radius_dp);
+        self.dragged_radius_dp = non_negative_or(radius_dp, 0.0);
         self
     }
 
@@ -570,7 +562,7 @@ impl CupertinoScrollbar {
     /// WP-14/C54 + WP-23-9).
     #[must_use]
     pub const fn min_overscroll(mut self, min_overscroll_dp: f32) -> Self {
-        self.min_overscroll_dp = sanitize_scrollbar_dp(min_overscroll_dp);
+        self.min_overscroll_dp = non_negative_or(min_overscroll_dp, 0.0);
         self
     }
 

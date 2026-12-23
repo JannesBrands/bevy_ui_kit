@@ -23,7 +23,7 @@ use bevy_ui_foundation::display::BaseBackgroundColor;
 use bevy_ui_foundation::input::{
     AnchorAlign, AnchorSide, OverlayAnchorPlacement, OverlayFlipToFit, OverlayPortal,
 };
-use bevy_ui_foundation::numeric::non_negative_or;
+use bevy_ui_foundation::numeric::{non_negative_or, positive_or};
 
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
 use crate::core::layout::Md3ZLayer;
@@ -52,11 +52,7 @@ use super::tooltip_state::{
 /// inside the viewport (Flutter's `positionDependentBox`,
 /// `painting/geometry.dart:42-72`).
 fn tooltip_anchor_placement(prefer_below: bool, vertical_offset_dp: f32) -> OverlayAnchorPlacement {
-    let offset = if vertical_offset_dp.is_finite() && vertical_offset_dp > 0.0 {
-        vertical_offset_dp
-    } else {
-        0.0
-    };
+    let offset = positive_or(vertical_offset_dp, 0.0);
     let (side, main_axis_offset) = if prefer_below {
         (AnchorSide::Below, offset)
     } else {

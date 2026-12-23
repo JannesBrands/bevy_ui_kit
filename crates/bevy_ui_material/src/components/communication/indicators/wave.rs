@@ -1,6 +1,7 @@
 //! Status indicators: badges, progress, and loading.
 
 use crate::{f32_to_usize, usize_to_f32};
+use bevy_ui_foundation::numeric::{finite_or, positive_or};
 use std::f32::consts::TAU;
 
 use bevy::ecs::entity::Entity;
@@ -33,16 +34,8 @@ use super::progress_state::Md3ProgressState;
 /// it).
 #[must_use]
 pub fn linear_wave_y_dp(x_dp: f32, amplitude_dp: f32, wavelength_dp: f32, wave_phase: f32) -> f32 {
-    let wavelength = if wavelength_dp.is_finite() && wavelength_dp > 0.0 {
-        wavelength_dp
-    } else {
-        WAVE_WAVELENGTH_DP
-    };
-    let amplitude = if amplitude_dp.is_finite() {
-        amplitude_dp
-    } else {
-        0.0
-    };
+    let wavelength = positive_or(wavelength_dp, WAVE_WAVELENGTH_DP);
+    let amplitude = finite_or(amplitude_dp, 0.0);
     amplitude * wave_phase.mul_add(TAU, (x_dp / wavelength) * TAU).sin()
 }
 

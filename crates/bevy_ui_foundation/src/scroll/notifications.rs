@@ -39,6 +39,7 @@ use super::physics::ScrollAxis;
 use super::physics::ScrollPhysics;
 use super::state::ScrollViewState;
 use super::state::sanitize_offset_component;
+use crate::numeric::positive_or;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::message::Message;
@@ -154,11 +155,7 @@ impl ScrollMetricsSnapshot {
             max_extent,
             viewport,
             axis_direction,
-            scale_factor: if scale_factor.is_finite() && scale_factor > 0.0 {
-                scale_factor
-            } else {
-                1.0
-            },
+            scale_factor: positive_or(scale_factor, 1.0),
         }
     }
 

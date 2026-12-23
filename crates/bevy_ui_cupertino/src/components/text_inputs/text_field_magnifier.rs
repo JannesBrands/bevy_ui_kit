@@ -57,11 +57,7 @@ use super::{
 use bevy::math::Vec2;
 use bevy::ui::{CornerRadius, Outline, Overflow};
 use bevy_ui_foundation::SelectionHandleSide;
-
-/// Returns `value` when finite, else `fallback`.
-const fn finite_or(value: f32, fallback: f32) -> f32 {
-    if value.is_finite() { value } else { fallback }
-}
+use bevy_ui_foundation::numeric::{finite_or, fraction_or, positive_or};
 
 /// Whether the magnifier hides for a gesture position.
 ///
@@ -101,11 +97,7 @@ pub fn cupertino_magnifier_lens_center_y(
 ) -> f32 {
     let center = finite_or(caret_center_y_dp, 0.0);
     let gesture = finite_or(gesture_y_dp, center);
-    let resistance = if drag_resistance.is_finite() && drag_resistance > 0.0 {
-        drag_resistance
-    } else {
-        TEXT_MAGNIFIER_DRAG_RESISTANCE
-    };
+    let resistance = positive_or(drag_resistance, TEXT_MAGNIFIER_DRAG_RESISTANCE);
     let resisted = center - (center - gesture) / resistance;
     finite_or(center.max(resisted), center)
 }
@@ -164,11 +156,7 @@ pub fn cupertino_magnifier_position(
 /// `in_out` clamps to `0..=1`; non-finite reads as `0`.
 #[must_use]
 pub fn cupertino_magnifier_focal_point(in_out: f32, focal_adjustment_y_dp: f32) -> Vec2 {
-    let progress = if in_out.is_finite() {
-        in_out.clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
+    let progress = fraction_or(in_out, 0.0);
     let base_y = TEXT_MAGNIFIER_HEIGHT_DP.mul_add(0.5, -TEXT_MAGNIFIER_ABOVE_FOCAL_POINT_DP);
     Vec2::new(
         TEXT_MAGNIFIER_WIDTH_DP * 0.5,
@@ -183,11 +171,7 @@ pub fn cupertino_magnifier_focal_point(in_out: f32, focal_adjustment_y_dp: f32) 
 /// 26 dp low and rises into place as it fades in.
 #[must_use]
 pub fn cupertino_magnifier_in_out_translation_y(in_out: f32) -> f32 {
-    let progress = if in_out.is_finite() {
-        in_out.clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
+    let progress = fraction_or(in_out, 0.0);
     (-TEXT_MAGNIFIER_ABOVE_FOCAL_POINT_DP).mul_add(1.0 - progress, 0.0)
 }
 

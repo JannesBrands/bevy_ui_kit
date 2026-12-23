@@ -44,11 +44,13 @@
 
 use super::box_constraints::BoxConstraints;
 use super::runtime_common::{
-    AXES, EXACT_F32_EPSILON, PassThroughNode, ProbeContext, RUNTIME_DELTA, RuntimeAxis, axis_index,
-    content_extent, logical_size, margin_axis_px, padding_border_extent, parent_probe,
+    AXES, PassThroughNode, ProbeContext, RUNTIME_DELTA, RuntimeAxis, axis_index, content_extent,
+    logical_size, margin_axis_px, padding_border_extent, parent_probe, px_bound,
+    px_matches_recorded,
 };
 use super::runtime_flex::{FlexChildKind, FlexContainerNode};
 use crate::core::{AnyUiElement, IntoUiElement, ParentElement, Styled, UiStyle};
+use crate::numeric::positive_or;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
@@ -75,11 +77,7 @@ const fn sanitize_step(step: Option<f32>) -> Option<f32> {
 /// Flutter asserts away) read as `0.0`.
 #[must_use]
 pub(super) const fn apply_step(value: f32, step: Option<f32>) -> f32 {
-    let value = if value.is_finite() && value > 0.0 {
-        value
-    } else {
-        0.0
-    };
+    let value = positive_or(value, 0.0);
     match sanitize_step(step) {
         Some(step) => (value / step).ceil() * step,
         None => value,
@@ -481,22 +479,6 @@ impl IntoUiElement for IntrinsicHeight {
 /// Whether two pixel values agree within the runtime delta.
 pub(super) const fn px_near(actual: f32, expected: f32) -> bool {
     (actual - expected).abs() <= RUNTIME_DELTA && actual.is_finite() && expected.is_finite()
-}
-
-/// The finite, non-negative pixel value of a bound, if it is one.
-const fn px_bound(value: Val) -> Option<f32> {
-    match value {
-        Val::Px(px) if px.is_finite() => Some(px.max(0.0)),
-        _ => None,
-    }
-}
-
-/// Whether `current` is the pixel value recorded for an axis.
-fn px_matches_recorded(current: Val, recorded: Option<f32>) -> bool {
-    match (current, recorded) {
-        (Val::Px(px), Some(value)) => (px - value).abs() <= EXACT_F32_EPSILON,
-        _ => false,
-    }
 }
 
 /// The content-box incoming interval priced for one intrinsic box,

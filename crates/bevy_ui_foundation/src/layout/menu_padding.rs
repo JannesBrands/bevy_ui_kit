@@ -13,6 +13,8 @@
 //! keyed by the font-size ratio (the scaled 14 dp label size divided by
 //! 14 dp, so for a 14 sp menu label the ratio is the text scale itself).
 
+use crate::numeric::finite_or;
+
 /// Flutter's menu view padding floor (`_kMenuViewPadding`,
 /// `menu_anchor.dart:86`): menu row padding never drops below 8 dp.
 pub const MENU_VIEW_PADDING_DP: f32 = 8.0;
@@ -60,11 +62,7 @@ pub const fn scaled_menu_padding_dp(base_dp: f32, density_horizontal: f32, text_
     } else {
         0.0
     };
-    let base = if base_dp.is_finite() {
-        base_dp
-    } else {
-        MENU_VIEW_PADDING_DP
-    };
+    let base = finite_or(base_dp, MENU_VIEW_PADDING_DP);
     let geometry_1x = (base + density_dx).max(MENU_VIEW_PADDING_DP);
     let geometry_2x = (MENU_VIEW_PADDING_DP + density_dx).max(MENU_VIEW_PADDING_DP);
     scaled_padding_dp(geometry_1x, geometry_2x, MENU_VIEW_PADDING_DP, text_scale)

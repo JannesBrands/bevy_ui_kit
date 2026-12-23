@@ -72,6 +72,7 @@
 use bevy::asset::Handle;
 use bevy::color::Color;
 use bevy::text::{Font, FontFeatures, FontSource, FontStyle, FontVariations, LineHeight};
+use bevy_ui_foundation::numeric::finite_or;
 
 use super::colors::{CupertinoColors, CupertinoDynamicColor};
 use super::theme::CupertinoThemeData;
@@ -190,8 +191,8 @@ impl CupertinoTextShadow {
     ) -> Self {
         Self {
             color,
-            offset_x: if offset_x.is_finite() { offset_x } else { 0.0 },
-            offset_y: if offset_y.is_finite() { offset_y } else { 0.0 },
+            offset_x: finite_or(offset_x, 0.0),
+            offset_y: finite_or(offset_y, 0.0),
             blur_radius: if blur_radius.is_finite() && blur_radius >= 0.0 {
                 blur_radius
             } else {

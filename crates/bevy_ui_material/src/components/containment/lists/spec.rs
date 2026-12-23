@@ -1,6 +1,7 @@
 //! List item specification: heights, styles, kinds, state, and constants.
 
 use bevy::ecs::component::Component;
+use bevy_ui_foundation::numeric::positive_or;
 
 use crate::foundations::color::SemanticToken;
 use crate::foundations::typography::TypeScaleToken;
@@ -91,15 +92,6 @@ pub const LIST_ITEM_BASELINE_FRACTION: f32 = 0.75;
 pub const fn list_item_baseline_dp(line_height_dp: f32) -> f32 {
     if line_height_dp.is_finite() && line_height_dp > 0.0 {
         line_height_dp * LIST_ITEM_BASELINE_FRACTION
-    } else {
-        0.0
-    }
-}
-
-/// Repairs a stored dp measurement to a finite, non-negative value.
-const fn sanitize_non_negative_dp(value_dp: f32) -> f32 {
-    if value_dp.is_finite() && value_dp > 0.0 {
-        value_dp
     } else {
         0.0
     }
@@ -382,11 +374,7 @@ impl Md3ListItemSpec {
             self.lines.height_dp()
         };
         let adjusted = tier + self.visual_density.height_adjustment_dp();
-        if adjusted.is_finite() && adjusted > 0.0 {
-            adjusted
-        } else {
-            tier
-        }
+        positive_or(adjusted, tier)
     }
 
     /// Resolves the effective gap between slots in dp: the 16 dp
@@ -402,11 +390,7 @@ impl Md3ListItemSpec {
         } else {
             baseline_gap
         };
-        if gap.is_finite() && gap > 0.0 {
-            gap
-        } else {
-            0.0
-        }
+        positive_or(gap, 0.0)
     }
 
     /// Returns `true` when the item paints a separated surface instead
@@ -492,10 +476,10 @@ impl Md3ListItemSpec {
     ) -> Md3ListItemTextOffsets {
         let three_line = matches!(self.lines, Md3ListItemLines::ThreeLine);
         let target_height_dp = self.target_height_dp(dense);
-        let title_height_dp = sanitize_non_negative_dp(title_height_dp);
-        let subtitle_height_dp = sanitize_non_negative_dp(subtitle_height_dp);
-        let title_baseline_dp = sanitize_non_negative_dp(title_baseline_dp);
-        let subtitle_baseline_dp = sanitize_non_negative_dp(subtitle_baseline_dp);
+        let title_height_dp = positive_or(title_height_dp, 0.0);
+        let subtitle_height_dp = positive_or(subtitle_height_dp, 0.0);
+        let title_baseline_dp = positive_or(title_baseline_dp, 0.0);
+        let subtitle_baseline_dp = positive_or(subtitle_baseline_dp, 0.0);
 
         let title_target_baseline_dp = if three_line {
             if dense { 22.0 } else { 28.0 }

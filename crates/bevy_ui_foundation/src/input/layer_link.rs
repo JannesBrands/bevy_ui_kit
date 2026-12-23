@@ -22,6 +22,7 @@
 
 use super::overlay_anchor::{DEFAULT_OVERLAY_FLIP_MARGIN, ancestor_root_rect, shift_into_viewport};
 use crate::core::logical_rect;
+use crate::numeric::positive_or;
 use bevy::ecs::change_detection::Mut;
 use bevy::ecs::component::Component;
 use bevy::ecs::hierarchy::ChildOf;
@@ -159,11 +160,7 @@ impl FollowerLink {
     /// non-finite or negative margin becomes `0.0`.
     #[must_use]
     pub const fn margin(mut self, margin: f32) -> Self {
-        self.margin = if margin.is_finite() && margin > 0.0 {
-            margin
-        } else {
-            0.0
-        };
+        self.margin = positive_or(margin, 0.0);
         self
     }
 }
@@ -212,11 +209,7 @@ pub fn layer_link_position_flipped(
     viewport: Rect,
     margin: f32,
 ) -> Vec2 {
-    let margin = if margin.is_finite() && margin > 0.0 {
-        margin
-    } else {
-        0.0
-    };
+    let margin = positive_or(margin, 0.0);
     let inner = Rect::new(
         viewport.min.x + margin,
         viewport.min.y + margin,
@@ -289,11 +282,7 @@ pub fn sync_layer_links_system(
 
     for (follower, mut node, computed, child_of) in &mut followers {
         let inverse = computed.map_or(1.0, |computed| computed.inverse_scale_factor);
-        let inverse = if inverse.is_finite() && inverse > 0.0 {
-            inverse
-        } else {
-            1.0
-        };
+        let inverse = positive_or(inverse, 1.0);
         let size = computed.map_or(Vec2::ZERO, |computed| computed.size() * inverse);
         let parent = child_of.map(ChildOf::parent);
         let parent_origin = parent.and_then(|parent| nodes.get(parent).ok()).map_or(

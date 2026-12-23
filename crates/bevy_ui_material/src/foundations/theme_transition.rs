@@ -59,6 +59,7 @@
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Res, ResMut};
 use bevy::time::Time;
+use bevy_ui_foundation::numeric::positive_or;
 
 use crate::foundations::color::Md3ColorScheme;
 use crate::foundations::motion::{DurationToken, FAST_OUT_SLOW_IN, sample_cubic};
@@ -68,17 +69,6 @@ use crate::foundations::theme::{Md3SchemeCache, Md3Theme, resolve_scheme};
 /// (`material/constants.dart:39`), also the
 /// [`DurationToken::Short4`] token.
 pub const THEME_CHANGE_DURATION_SECS: f32 = DurationToken::Short4.as_secs_f32();
-
-/// Sanitises a transition duration: finite positive values pass
-/// through, everything else (zero, negative, non-finite) snaps to
-/// an instant `0.0` transition.
-const fn sanitize_duration(secs: f32) -> f32 {
-    if secs.is_finite() && secs > 0.0 {
-        secs
-    } else {
-        0.0
-    }
-}
 
 /// The scheme currently being blended by a [`Md3ThemeTransition`],
 /// published frame-by-frame for the colour sync.
@@ -250,7 +240,7 @@ impl Md3ThemeTransition {
             from_theme: None,
             to_theme: None,
             elapsed_secs: 0.0,
-            duration_secs: sanitize_duration(duration_secs),
+            duration_secs: positive_or(duration_secs, 0.0),
         }
     }
 
@@ -280,7 +270,7 @@ impl Md3ThemeTransition {
         let duration_secs = if to.reduced_motion {
             0.0
         } else {
-            sanitize_duration(duration_secs)
+            positive_or(duration_secs, 0.0)
         };
         Self {
             from_scheme: from.color_scheme(),
@@ -296,7 +286,7 @@ impl Md3ThemeTransition {
     /// the elapsed time is clamped onto the new duration).
     #[must_use]
     pub fn with_duration_secs(mut self, duration_secs: f32) -> Self {
-        self.duration_secs = sanitize_duration(duration_secs);
+        self.duration_secs = positive_or(duration_secs, 0.0);
         if self.elapsed_secs > self.duration_secs {
             self.elapsed_secs = self.duration_secs;
         }
@@ -423,7 +413,7 @@ impl Md3ThemeTransition {
         if !self.is_active() {
             return false;
         }
-        let delta = sanitize_duration(delta_secs);
+        let delta = positive_or(delta_secs, 0.0);
         self.elapsed_secs = (self.elapsed_secs + delta).min(self.duration_secs);
         true
     }

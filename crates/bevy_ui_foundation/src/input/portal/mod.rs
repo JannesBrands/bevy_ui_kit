@@ -57,6 +57,7 @@ use super::shortcuts::FocusId;
 use crate::core::{
     AnyUiElement, IntoUiElement, MAX_ANCESTOR_WALK, ParentElement, Styled, UiStyle, ancestor_chain,
 };
+use crate::numeric::positive_or;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::event::EntityEvent;
@@ -245,22 +246,14 @@ impl OverlayFlipToFit {
     #[must_use]
     pub const fn new(margin: f32) -> Self {
         Self {
-            margin: if margin.is_finite() && margin > 0.0 {
-                margin
-            } else {
-                0.0
-            },
+            margin: positive_or(margin, 0.0),
         }
     }
 
     /// Sets the viewport margin in logical pixels.
     #[must_use]
     pub const fn margin(mut self, margin: f32) -> Self {
-        self.margin = if margin.is_finite() && margin > 0.0 {
-            margin
-        } else {
-            0.0
-        };
+        self.margin = positive_or(margin, 0.0);
         self
     }
 }

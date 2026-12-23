@@ -11,6 +11,7 @@ use bevy::ecs::system::Query;
 use bevy::math::Vec2;
 use bevy::prelude::Entity;
 use bevy::window::Window;
+use bevy_ui_foundation::numeric::{non_negative_or, positive_or};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
@@ -220,15 +221,6 @@ impl From<Md3EdgeInsets> for SafeAreaInsets {
 impl From<SafeAreaInsets> for Md3EdgeInsets {
     fn from(insets: SafeAreaInsets) -> Self {
         Self::new(insets.top, insets.right, insets.bottom, insets.left)
-    }
-}
-
-/// Collapses a non-finite or negative inset edge to `0.0`.
-const fn sanitize_inset(inset_dp: f32) -> f32 {
-    if inset_dp.is_finite() && inset_dp > 0.0 {
-        inset_dp
-    } else {
-        0.0
     }
 }
 
@@ -526,7 +518,7 @@ impl Md3ViewportContext {
     /// writes (non-finite or `<= 0.0` collapses to `1.0`).
     #[must_use]
     pub const fn effective_device_pixel_ratio(&self) -> f32 {
-        sanitize_scale_factor(self.device_pixel_ratio)
+        positive_or(self.device_pixel_ratio, 1.0)
     }
 
     /// Sets the stored device pixel ratio, sanitising the value
@@ -534,7 +526,7 @@ impl Md3ViewportContext {
     /// [`Self::scale_factor()`] reads the same field, so one setter
     /// keeps both names in step by construction.
     pub const fn set_device_pixel_ratio(&mut self, device_pixel_ratio: f32) {
-        self.device_pixel_ratio = sanitize_scale_factor(device_pixel_ratio);
+        self.device_pixel_ratio = positive_or(device_pixel_ratio, 1.0);
     }
 
     /// Returns a context with the given device pixel ratio.
@@ -740,10 +732,10 @@ impl Md3ViewportContext {
     /// `max(0, basis - view_insets)` per edge, sanitised.
     const fn derived_padding(&self, basis: SafeAreaInsets) -> SafeAreaInsets {
         SafeAreaInsets::new(
-            (sanitize_inset(basis.top) - sanitize_inset(self.view_insets.top)).max(0.0),
-            (sanitize_inset(basis.right) - sanitize_inset(self.view_insets.right)).max(0.0),
-            (sanitize_inset(basis.bottom) - sanitize_inset(self.view_insets.bottom)).max(0.0),
-            (sanitize_inset(basis.left) - sanitize_inset(self.view_insets.left)).max(0.0),
+            (positive_or(basis.top, 0.0) - positive_or(self.view_insets.top, 0.0)).max(0.0),
+            (positive_or(basis.right, 0.0) - positive_or(self.view_insets.right, 0.0)).max(0.0),
+            (positive_or(basis.bottom, 0.0) - positive_or(self.view_insets.bottom, 0.0)).max(0.0),
+            (positive_or(basis.left, 0.0) - positive_or(self.view_insets.left, 0.0)).max(0.0),
         )
     }
 
@@ -883,20 +875,7 @@ const fn top_left_sub_screen(
 
 /// Collapses a non-finite or negative viewport dimension to `0.0`.
 pub(crate) const fn sanitize_dimension(dimension_dp: f32) -> f32 {
-    if dimension_dp.is_finite() {
-        dimension_dp.max(0.0)
-    } else {
-        0.0
-    }
-}
-
-/// Collapses a non-finite or non-positive pixel ratio to `1.0`.
-const fn sanitize_scale_factor(scale_factor: f32) -> f32 {
-    if scale_factor.is_finite() && scale_factor > 0.0 {
-        scale_factor
-    } else {
-        1.0
-    }
+    non_negative_or(dimension_dp, 0.0)
 }
 
 /// Serde default for the pixel-ratio fields on pre-existing payloads.

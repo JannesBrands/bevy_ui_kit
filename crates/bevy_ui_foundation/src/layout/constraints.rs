@@ -3,7 +3,7 @@
 use super::align::Alignment;
 use super::box_constraints::BoxConstraints;
 use super::runtime_alignment::CustomAlignmentNode;
-use super::runtime_common::PassThroughNode;
+use super::runtime_common::{PassThroughNode, px_bound};
 use super::runtime_sizing::{
     AspectRatioNode, ConstrainedBoxNode, FractionalSizedBoxNode, LimitedBoxNode,
     SizedBoxAxisExtent, SizedBoxNode,
@@ -372,15 +372,6 @@ impl IntoUiElement for ConstrainedBox {
     }
 }
 
-/// Returns the finite pixel extent of a [`Val`], for spawn-time marker
-/// extraction; non-pixel or non-finite extents have no finite pixel cap.
-const fn finite_px(value: Val) -> Option<f32> {
-    match value {
-        Val::Px(px) if px.is_finite() => Some(px.max(0.0)),
-        _ => None,
-    }
-}
-
 /// Limits its size only in an unbounded axis, equivalent to Flutter's
 /// `LimitedBox`.
 ///
@@ -452,8 +443,8 @@ impl IntoUiElement for LimitedBox {
         // `max_height` builders and any `Styled` maximum override alike);
         // the runtime system owns them from here on.
         let marker = LimitedBoxNode {
-            max_width: finite_px(style.max_width),
-            max_height: finite_px(style.max_height),
+            max_width: px_bound(style.max_width),
+            max_height: px_bound(style.max_height),
         };
         let root = style.spawn_node_entity(commands, parent);
         commands.entity(root).insert(marker);

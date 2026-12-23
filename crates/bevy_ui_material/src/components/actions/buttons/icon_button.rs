@@ -21,6 +21,7 @@ use bevy::text::{FontSize, TextFont};
 use bevy::ui::InteractionDisabled;
 use bevy_ui_foundation::UiOpacity;
 use bevy_ui_foundation::display::BaseBackgroundColor;
+use bevy_ui_foundation::numeric::non_negative_or;
 
 use crate::components::communication::{Md3Tooltip, Md3TooltipState, Md3TooltipSurface};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
@@ -715,7 +716,7 @@ impl Md3IconButton {
         let node_padding = style.padding_for(spawn_state).map_or(
             [padding_dp, 0.0, padding_dp, 0.0],
             |mut padding| {
-                padding = padding.map(|side| if side.is_finite() { side.max(0.0) } else { 0.0 });
+                padding = padding.map(|side| non_negative_or(side, 0.0));
                 if theme.direction.is_rtl() {
                     padding.swap(0, 2);
                 }

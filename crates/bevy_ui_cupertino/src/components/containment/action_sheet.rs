@@ -107,11 +107,7 @@ pub fn action_sheet_top_padding_dp(landscape: bool, view_padding_top_dp: f32) ->
     if landscape {
         return ACTION_SHEET_EDGE_PADDING_DP;
     }
-    let view_padding = if view_padding_top_dp.is_finite() && view_padding_top_dp > 0.0 {
-        view_padding_top_dp
-    } else {
-        0.0
-    };
+    let view_padding = positive_or(view_padding_top_dp, 0.0);
     let ratio = if view_padding <= 47.0 {
         1.0
     } else if view_padding >= 59.0 {
@@ -133,16 +129,8 @@ pub fn action_sheet_top_padding_dp(landscape: bool, view_padding_top_dp: f32) ->
 /// non-positive axes read as 0.
 #[must_use]
 pub fn action_sheet_short_side_width_dp(size: Vec2) -> f32 {
-    let width = if size.x.is_finite() && size.x > 0.0 {
-        size.x
-    } else {
-        0.0
-    };
-    let height = if size.y.is_finite() && size.y > 0.0 {
-        size.y
-    } else {
-        0.0
-    };
+    let width = positive_or(size.x, 0.0);
+    let height = positive_or(size.y, 0.0);
     if width > height { height } else { width }
 }
 

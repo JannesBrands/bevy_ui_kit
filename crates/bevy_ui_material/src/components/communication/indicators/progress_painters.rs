@@ -17,7 +17,7 @@ use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::ecs::world::World;
 use bevy::prelude::Visibility;
 use bevy::ui::{BackgroundColor, ComputedNode, Node, UiRect, UiSystems, Val};
-use bevy_ui_foundation::numeric::fraction_or;
+use bevy_ui_foundation::numeric::{fraction_or, positive_or};
 
 use crate::foundations::theme::{Md3SchemeCache, Md3Theme, ThemeBackgroundColor, resolve_scheme};
 
@@ -141,11 +141,7 @@ pub(crate) fn sync_progress_wave_nodes_system(
             .get(child.parent())
             .map_or(dot.track_width_dp, |node| {
                 let width = node.size().x * node.inverse_scale_factor();
-                if width.is_finite() && width > 0.0 {
-                    width
-                } else {
-                    dot.track_width_dp
-                }
+                positive_or(width, dot.track_width_dp)
             });
         let scale = if dot.track_width_dp > 0.0 {
             effective_width / dot.track_width_dp

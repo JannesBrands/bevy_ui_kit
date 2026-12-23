@@ -1,6 +1,7 @@
 //! Selection-aware editing values, formatters, and keyboard hints (md-inputs WP-5/T8/T9).
 
 use super::text_state::{digits_only, lowercase, uppercase};
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::text::{grapheme_count, truncate_graphemes};
 
 /// Editing value snapshot passed through the selection-aware
@@ -244,11 +245,7 @@ pub(super) fn value_row_min_height_dp(
     text_scale: f32,
 ) -> f32 {
     let (minimum, _) = effective_line_bounds(min_lines, max_lines, expands);
-    let scale = if text_scale.is_finite() && text_scale > 0.0 {
-        text_scale
-    } else {
-        1.0
-    };
+    let scale = positive_or(text_scale, 1.0);
     crate::usize_to_f32(minimum) * super::motion::VALUE_ROW_HEIGHT_DP * scale
 }
 

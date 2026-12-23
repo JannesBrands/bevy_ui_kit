@@ -61,6 +61,7 @@ use bevy::prelude::Color;
 use bevy::text::{FontSize, TextColor, TextFont};
 use bevy::ui::widget::Text;
 use bevy::ui::{BorderRadius, UiRect, Val};
+use bevy_ui_foundation::numeric::finite_or;
 
 use crate::core::layout::{Md3EdgeInsets, Md3SizeMode};
 use crate::foundations::color::SemanticToken;
@@ -526,7 +527,7 @@ pub(crate) const fn shape_to_border_radius(shape: ShapeSpec) -> BorderRadius {
 
 /// Replaces a non-finite radius with a value large enough to render a pill.
 const fn finite_radius(radius: f32) -> f32 {
-    if radius.is_finite() { radius } else { 999.0 }
+    finite_or(radius, 999.0)
 }
 
 /// Builds a physical padding/margin rectangle from logical start/end values.

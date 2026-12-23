@@ -15,6 +15,7 @@ use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::math::Vec2;
+use bevy_ui_foundation::numeric::{finite_or, non_negative_or, positive_or};
 use bevy_ui_foundation::{AnchorAlign, OverlayAnchorPlacement, numeric::interval_progress};
 
 /// Shared open/selected/disabled core of the three dropdown-like states
@@ -174,21 +175,9 @@ pub(super) fn initial_menu_scroll_offset_dp(
     viewport_height_dp: f32,
     item_height_dp: f32,
 ) -> f32 {
-    let gap_dp = if gap_dp.is_finite() && gap_dp > 0.0 {
-        gap_dp
-    } else {
-        0.0
-    };
-    let viewport_height_dp = if viewport_height_dp.is_finite() {
-        viewport_height_dp.max(0.0)
-    } else {
-        0.0
-    };
-    let item_height_dp = if item_height_dp.is_finite() && item_height_dp > 0.0 {
-        item_height_dp
-    } else {
-        MENU_ITEM_HEIGHT_DP
-    };
+    let gap_dp = positive_or(gap_dp, 0.0);
+    let viewport_height_dp = non_negative_or(viewport_height_dp, 0.0);
+    let item_height_dp = positive_or(item_height_dp, MENU_ITEM_HEIGHT_DP);
     let mut row_top = 0.0;
     let mut selected_top = 0.0;
     for (index, item) in items.iter().enumerate() {
@@ -566,13 +555,7 @@ impl Md3MenuItem {
     #[must_use]
     pub fn resolved_hover_open_delay_secs(&self, menu_delay_secs: f32) -> f32 {
         self.hover_open_delay_ms.map_or_else(
-            || {
-                if menu_delay_secs.is_finite() && menu_delay_secs > 0.0 {
-                    menu_delay_secs
-                } else {
-                    0.0
-                }
-            },
+            || positive_or(menu_delay_secs, 0.0),
             |delay_ms| crate::u32_to_f32(delay_ms) / 1000.0,
         )
     }
@@ -719,11 +702,7 @@ impl Md3MenuState {
         } else {
             0.0
         };
-        let y = if self.alignment_offset.y.is_finite() {
-            self.alignment_offset.y
-        } else {
-            0.0
-        };
+        let y = finite_or(self.alignment_offset.y, 0.0);
         Vec2::new(x, y)
     }
 

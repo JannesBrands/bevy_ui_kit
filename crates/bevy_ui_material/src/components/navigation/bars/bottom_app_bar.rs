@@ -22,6 +22,7 @@ use bevy::ecs::bundle::Bundle;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::ui::Overflow;
+use bevy_ui_foundation::numeric::positive_or;
 
 use super::toolbar::Md3Toolbar;
 use crate::core::layout::Md3EdgeInsets;
@@ -281,12 +282,8 @@ impl<A: Bundle> Md3BottomAppBar<A> {
     /// sanitises negative/non-finite input to `0.0` while layout keeps
     /// the docked toolbar's fixed 16 dp trailing FAB margin.
     #[must_use]
-    pub fn notch_margin_dp(mut self, margin_dp: f32) -> Self {
-        self.notch_margin_dp = if margin_dp.is_finite() && margin_dp > 0.0 {
-            margin_dp
-        } else {
-            0.0
-        };
+    pub const fn notch_margin_dp(mut self, margin_dp: f32) -> Self {
+        self.notch_margin_dp = positive_or(margin_dp, 0.0);
         self
     }
 

@@ -2,6 +2,7 @@
 
 use crate::core::interaction::Md3TouchGestureState;
 use bevy::ecs::resource::Resource;
+use bevy_ui_foundation::numeric::finite_or;
 
 /// Axis on which a swipe-to-dismiss gesture is evaluated.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
@@ -136,7 +137,7 @@ pub fn swipe_dismiss_progress(
         Md3SwipeAxis::Horizontal => offset.x.abs(),
     };
     let progress = (distance / thresholds.swipe_dismiss_dp.max(1.0)).clamp(0.0, 1.0);
-    if progress.is_finite() { progress } else { 0.0 }
+    finite_or(progress, 0.0)
 }
 
 /// Returns `true` once a swipe travelled far enough to dismiss.

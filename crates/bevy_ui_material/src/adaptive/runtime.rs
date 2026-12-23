@@ -85,6 +85,7 @@
 //! `app.add_observer(on_md3_detail_pop_invoked)` for back handling)
 //! works too.
 
+use bevy_ui_foundation::numeric::positive_or;
 use std::any::Any;
 use std::collections::HashMap;
 use std::fmt;
@@ -477,11 +478,7 @@ fn resolve_kind(
                     supporting_as_sheet: false,
                     feed_columns: layout.columns,
                     feed_column_width_dp: layout.column_width_dp,
-                    feed_spacing_dp: if spacing.is_finite() && spacing > 0.0 {
-                        spacing
-                    } else {
-                        0.0
-                    },
+                    feed_spacing_dp: positive_or(spacing, 0.0),
                 },
                 layout.breakpoint,
             )

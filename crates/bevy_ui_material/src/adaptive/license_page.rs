@@ -45,6 +45,7 @@ use bevy::ui::{
     AlignItems, AlignSelf, BackgroundColor, FlexDirection, Node, Overflow, RelativeCursorPosition,
     ScrollPosition, UiRect, Val,
 };
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{ScrollAxis, ScrollViewState};
 
 /// Maximum content width of the license page surface in dp
@@ -243,11 +244,10 @@ impl Md3LicensePage {
     /// Resolved viewport height (sanitised).
     #[must_use]
     pub const fn resolved_viewport_height_dp(&self) -> f32 {
-        if self.viewport_height_dp.is_finite() && self.viewport_height_dp > 0.0 {
-            self.viewport_height_dp
-        } else {
-            LICENSE_PAGE_DEFAULT_VIEWPORT_HEIGHT_DP
-        }
+        positive_or(
+            self.viewport_height_dp,
+            LICENSE_PAGE_DEFAULT_VIEWPORT_HEIGHT_DP,
+        )
     }
 
     /// Spawns the page under `parent` and returns its root entity.

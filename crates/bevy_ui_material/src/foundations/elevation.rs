@@ -8,6 +8,7 @@
 //! `ElevationOverlay.applySurfaceTint` opacity table without storing a separate
 //! `SurfaceTint` semantic token.
 
+use bevy_ui_foundation::numeric::{fraction_or, non_negative_or};
 use std::collections::HashSet;
 
 use bevy::color::{Alpha, Color};
@@ -109,11 +110,7 @@ impl ElevationLevel {
     /// `t < 0.5` midpoint rule applied to heights). Endpoints are exact.
     #[must_use]
     pub fn lerp(self, other: Self, t: f32) -> Self {
-        let t = if t.is_finite() {
-            t.clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
+        let t = fraction_or(t, 0.0);
         if t <= 0.0 {
             return self;
         }
@@ -487,7 +484,7 @@ impl ThemeElevation {
     /// and clear the override.
     #[must_use]
     pub const fn at_dp(dp: f32) -> Self {
-        let dp = if dp.is_finite() { dp.max(0.0) } else { 0.0 };
+        let dp = non_negative_or(dp, 0.0);
         Self {
             level: ElevationLevel::nearest(dp),
             override_dp: Some(dp),
