@@ -1149,8 +1149,11 @@ pub fn sync_md3_viewport_context_system(
     // `SafeAreaInsets`, the untouched basis and transient insets into
     // their own resources, so `sync_safe_area_system` derives the same
     // padding and the basis survives keyboard frames.
-    if let Some(insets) = foundation_insets.as_deref_mut()
-        && *insets != resolved.padding
+    //
+    // `as_mut`, not `as_deref_mut`: the latter marks the resources as
+    // changed even when nothing is written.
+    if let Some(insets) = foundation_insets.as_mut()
+        && **insets != resolved.padding
     {
         insets.set(
             resolved.padding.top,
@@ -1159,7 +1162,7 @@ pub fn sync_md3_viewport_context_system(
             resolved.padding.left,
         );
     }
-    if let Some(view_padding) = foundation_view_padding.as_deref_mut() {
+    if let Some(view_padding) = foundation_view_padding.as_mut() {
         let target = view_padding_quadruple(view_padding);
         if target != resolved.basis {
             view_padding.set(
@@ -1170,7 +1173,7 @@ pub fn sync_md3_viewport_context_system(
             );
         }
     }
-    if let Some(view_insets) = foundation_view_insets.as_deref_mut() {
+    if let Some(view_insets) = foundation_view_insets.as_mut() {
         let target = view_insets_quadruple(view_insets);
         if target != resolved.view_insets {
             view_insets.set(
@@ -1228,17 +1231,17 @@ pub fn sync_md3_safe_area_bridge_system(
     let resolved_view_insets = md3_insets_quadruple(viewport.view_insets);
     let padding = derived_padding_quadruple(basis, resolved_view_insets);
 
-    if let Some(insets) = insets.as_deref_mut()
-        && *insets != padding
+    if let Some(insets) = insets.as_mut()
+        && **insets != padding
     {
         insets.set(padding.top, padding.right, padding.bottom, padding.left);
     }
-    if let Some(view_padding) = view_padding.as_deref_mut()
+    if let Some(view_padding) = view_padding.as_mut()
         && view_padding_quadruple(view_padding) != basis
     {
         view_padding.set(basis.top, basis.right, basis.bottom, basis.left);
     }
-    if let Some(view_insets) = view_insets.as_deref_mut()
+    if let Some(view_insets) = view_insets.as_mut()
         && view_insets_quadruple(view_insets) != resolved_view_insets
     {
         view_insets.set(
@@ -1266,11 +1269,22 @@ pub fn sync_md3_motion_to_primitives_system(
     mut motion: bevy::ecs::system::ResMut<bevy_ui_foundation::UiMotionConfig>,
     mut previous: bevy::ecs::system::Local<(bool, bool)>,
 ) {
+    // Run the bridge on copies: mutable borrows would mark both
+    // resources as changed on every frame, and with them every system
+    // gated on the theme.
+    let mut theme_reduced = theme.reduced_motion;
+    let mut motion_config = *motion;
     bevy_ui_foundation::motion::sync_reduced_motion(
-        &mut theme.reduced_motion,
-        &mut motion,
+        &mut theme_reduced,
+        &mut motion_config,
         &mut previous,
     );
+    if theme.reduced_motion != theme_reduced {
+        theme.reduced_motion = theme_reduced;
+    }
+    if motion.reduced_motion != motion_config.reduced_motion {
+        motion.reduced_motion = motion_config.reduced_motion;
+    }
 }
 
 /// Marker resource making [`Md3Plugin`] idempotent.

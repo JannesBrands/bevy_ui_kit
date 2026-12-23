@@ -1247,12 +1247,18 @@ pub fn sync_media_query_system(
     if let Some(config) = gesture_config.as_deref() {
         current.gesture_settings = GestureSettings::from_config(config);
     }
-    if let Some(motion) = motion.as_deref_mut() {
+    if let Some(motion) = motion.as_mut() {
+        // Run the bridge on a copy: a mutable borrow would mark the
+        // config as changed on every frame.
+        let mut config = **motion;
         crate::motion::sync_reduced_motion(
             &mut current.reduce_motion,
-            motion,
+            &mut config,
             &mut previous_motion,
         );
+        if motion.reduced_motion != config.reduced_motion {
+            motion.reduced_motion = config.reduced_motion;
+        }
     }
 
     // Size/ratio from the changed windows: the primary window drives

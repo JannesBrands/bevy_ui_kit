@@ -183,8 +183,9 @@ fn group_from_md3(viewport: &Md3ViewportContext) -> ProjectionGroup {
 }
 
 /// Writes the group to the foundation media query (per-field
-/// equality guards, so steady frames produce no change churn).
-fn apply_to_media(group: &ProjectionGroup, media: &mut MediaQueryData) {
+/// equality guards). Takes the `ResMut` itself: a plain `&mut` borrow
+/// would mark the resource as changed on steady frames too.
+fn apply_to_media(group: &ProjectionGroup, media: &mut ResMut<MediaQueryData>) {
     if media.size != group.size {
         media.size = group.size;
     }
@@ -217,7 +218,7 @@ fn apply_to_media(group: &ProjectionGroup, media: &mut MediaQueryData) {
     clippy::float_cmp,
     reason = "exact equality is the change guard: an epsilon would rewrite the resource every frame or miss real ratio changes"
 )]
-fn apply_to_md3(group: &ProjectionGroup, viewport: &mut Md3ViewportContext) {
+fn apply_to_md3(group: &ProjectionGroup, viewport: &mut ResMut<Md3ViewportContext>) {
     if viewport.width_dp != group.size.x || viewport.height_dp != group.size.y {
         viewport.update_from_size(group.size.x, group.size.y);
     }
