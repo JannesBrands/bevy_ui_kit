@@ -14,6 +14,8 @@ mod list_tile;
 mod popup_surface;
 mod sheet;
 
+/// Routes a Cupertino containment sample id to its page, returning `true`
+/// if handled.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "cupertino-cupertinoalertdialog-dialogaction" => {

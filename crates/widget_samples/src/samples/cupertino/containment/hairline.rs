@@ -1,4 +1,4 @@
-//! `CUP-X10`: CupertinoHairline (`cupertino-cupertinohairline`).
+//! `CUP-X10`: `CupertinoHairline` (`cupertino-cupertinohairline`).
 
 use bevy::prelude::*;
 use bevy::text::{FontSize, LetterSpacing};
@@ -19,6 +19,8 @@ use super::common::{
     spawn_text, spawn_text_weighted,
 };
 
+/// Stores the demo hairline mode and leading inset shared by the two
+/// preview panels.
 #[derive(Component, Clone, Copy)]
 struct HairlineDemoState {
     physical: bool,
@@ -34,21 +36,26 @@ impl Default for HairlineDemoState {
     }
 }
 
+/// Identifies which hairline control produced a change event.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 enum HairlineControl {
     Mode,
     Inset,
 }
 
+/// Marks the status line that describes the current hairline settings.
 #[derive(Component)]
 struct HairlineStatus;
 
+/// Marks the custom hairline nodes rebuilt when the demo controls change.
 #[derive(Component)]
 struct DemoHairline;
 
+/// Marks the switch that flips the global appearance between light and dark.
 #[derive(Component)]
 struct DarkAppearanceSwitch;
 
+/// Builds the `CUP-X10` page comparing hairline modes on light and dark panels.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -158,6 +165,8 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         .spawn(cx.commands, body, theme);
 }
 
+/// Spawns a themed preview panel with a title, used for the light and dark
+/// hairline quadrants.
 fn spawn_panel(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -198,6 +207,8 @@ fn spawn_panel(
     panel
 }
 
+/// Spawns one custom hairline with the current mode and inset into a
+/// preview panel.
 fn spawn_custom_hairline(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,
@@ -229,6 +240,7 @@ fn spawn_custom_hairline(
     ));
 }
 
+/// Formats the current hairline mode, inset, and appearance as status panel text.
 fn format_status(state: HairlineDemoState, theme: &CupertinoThemeData) -> String {
     let rendered = hairline_thickness_dp(1.0, state.physical, 1.0);
     let mode = if state.physical {
@@ -246,6 +258,8 @@ fn format_status(state: HairlineDemoState, theme: &CupertinoThemeData) -> String
     )
 }
 
+/// Applies the demo state to every custom hairline node and refreshes the
+/// status text.
 fn apply_hairline_demo(
     state: HairlineDemoState,
     theme: &CupertinoThemeData,
@@ -266,6 +280,8 @@ fn apply_hairline_demo(
     }
 }
 
+/// Updates the hairline mode from the segmented control and reapplies the
+/// demo state.
 fn on_mode_changed(
     changed: On<CupertinoSegmentedChanged>,
     controls: Query<&HairlineControl>,
@@ -287,6 +303,7 @@ fn on_mode_changed(
     }
 }
 
+/// Updates the leading inset from the slider and reapplies the demo state.
 fn on_inset_changed(
     changed: On<CupertinoSliderChanged>,
     controls: Query<&HairlineControl>,
@@ -308,6 +325,7 @@ fn on_inset_changed(
     }
 }
 
+/// Flips the global theme brightness from the switch and reapplies the demo state.
 fn on_dark_changed(
     changed: On<CupertinoSwitchChanged>,
     switches: Query<&DarkAppearanceSwitch>,

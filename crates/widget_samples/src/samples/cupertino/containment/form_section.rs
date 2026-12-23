@@ -1,4 +1,4 @@
-//! `CUP-X07`: CupertinoFormSection (`cupertino-cupertinoformsection`).
+//! `CUP-X07`: `CupertinoFormSection` (`cupertino-cupertinoformsection`).
 
 use bevy::prelude::*;
 use bevy_ui_cupertino::{
@@ -16,12 +16,16 @@ use super::common::{
     spawn_text_weighted,
 };
 
+/// Marks the button that requests validation for every form field row.
 #[derive(Component)]
 struct ValidateAllButton;
 
+/// Marks the status line that reports validation and save results for the form.
 #[derive(Component)]
 struct FormSectionStatus;
 
+/// Builds the `CUP-X07` page with validated account fields and preset
+/// validator rows.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -109,6 +113,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         .spawn(cx.commands, body, theme);
 }
 
+/// Requests validation for all form field rows and reports how many were checked.
 fn on_validate_all(
     event: On<CupertinoActivated>,
     buttons: Query<&ValidateAllButton>,
@@ -130,6 +135,7 @@ fn on_validate_all(
     }
 }
 
+/// Reports the saved label and value in the status line when a field row saves.
 fn on_field_saved(
     event: On<CupertinoTextFormFieldSaved>,
     rows: Query<&CupertinoTextFormFieldRowState>,

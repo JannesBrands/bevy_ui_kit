@@ -43,8 +43,10 @@ pub struct SampleContext<'a, 'w, 's> {
     pub cupertino_theme: &'a bevy_ui_cupertino::CupertinoThemeData,
 }
 
-/// Parses native `--sample` / `--theme` arguments (both `--flag=value`
-/// and `--flag value` forms), mirroring [`parse_query`] for desktop runs.
+/// Parses native `--sample` / `--theme` arguments for desktop runs.
+///
+/// Both `--flag=value` and `--flag value` forms are supported, mirroring
+/// [`parse_query`].
 #[must_use]
 pub fn parse_cli_args(args: &[String]) -> SampleEnv {
     let mut env = SampleEnv::default();
@@ -67,14 +69,16 @@ pub fn parse_cli_args(args: &[String]) -> SampleEnv {
     env
 }
 
-/// Pins the requested appearance (`dark` / `light`, case-insensitive)
-/// onto the design-system theme resources already installed in `world`.
+/// Pins the requested appearance (`dark` / `light`) onto the installed
+/// theme resources in `world`.
 ///
-/// Material pins its explicit theme mode and Cupertino its brightness
-/// override, so the platform-brightness syncs (window theme changes,
-/// media-query flips) cannot overwrite the pin afterwards. Unknown
-/// values (including `system`) and a missing value keep the plugins'
-/// defaults untouched.
+/// The match is case-insensitive. Material pins its explicit theme mode
+/// and Cupertino its brightness override, so platform-brightness syncs
+/// (window theme changes, media-query flips) cannot overwrite the pin
+/// afterwards.
+///
+/// Unknown values (including `system`) and a missing value keep the
+/// plugins' defaults untouched.
 pub fn apply_sample_theme(world: &mut World, theme: Option<&str>) {
     let Some(theme) = theme else {
         return;
@@ -125,6 +129,8 @@ pub fn parse_query(query: &str) -> SampleEnv {
     env
 }
 
+/// Reads the page query string on `wasm32` targets, or an empty string
+/// if no window is available.
 #[cfg(target_arch = "wasm32")]
 fn host_query() -> String {
     web_sys::window()
@@ -132,11 +138,14 @@ fn host_query() -> String {
         .unwrap_or_default()
 }
 
+/// Builds the sample options from the page query string on `wasm32` targets.
 #[cfg(target_arch = "wasm32")]
 fn host_env() -> SampleEnv {
     parse_query(&host_query())
 }
 
+/// Builds sample options from command-line arguments, with a
+/// `WIDGET_SAMPLE` fallback.
 #[cfg(not(target_arch = "wasm32"))]
 fn host_env() -> SampleEnv {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -150,6 +159,8 @@ fn host_env() -> SampleEnv {
     env
 }
 
+/// Creates the primary window for the samples app at 960 by 640 pixels on
+/// the `#bevy` canvas.
 fn host_window() -> Window {
     Window {
         title: "bevy_ui_kit — Widget Samples".to_owned(),
@@ -219,6 +230,11 @@ pub fn run() -> AppExit {
     app.run()
 }
 
+/// Runs the `Startup` system: installs fonts, spawns the camera and
+/// root node.
+///
+/// Then it shows the selected sample, the index page when no sample is
+/// selected, or an error page for an unknown sample.
 fn setup(
     mut commands: Commands,
     asset_server: Res<AssetServer>,

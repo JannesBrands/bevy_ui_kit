@@ -2,19 +2,24 @@
 //!
 //! Mirrors Flutter's `AboutDialog` / `showAboutDialog` /
 //! `showAdaptiveAboutDialog` and `AboutListTile`
-//! (`material/about.dart:60-273,339-476`): a dialog showing the
-//! application icon, name (headline-small), version (body-medium),
-//! legalese (body-small) and host-supplied children, with custom
-//! actions plus the default Close action. Built on the existing
-//! [`Md3Dialog`] scrim/surface/actions machinery — no separate
-//! surface implementation.
+//! (`material/about.dart:60-273,339-476`).
+//!
+//! The dialog shows the application icon, name (headline-small),
+//! version (body-medium), legalese (body-small) and host-supplied
+//! children, with custom actions plus the default Close action.
+//!
+//! Built on the existing [`Md3Dialog`] scrim/surface/actions
+//! machinery — no separate surface implementation.
 //!
 //! Unlike Flutter there is no ambient `Title` widget or license
-//! registry in Bevy: an unset application name falls back to
-//! `"About"`, and hosts compose any extra content themselves
-//! (string children here, or arbitrary widgets through
-//! [`Md3AboutDialog::spawn_with_content`]). Platform adaptation is
-//! the portable [`Md3AdaptiveDialogPlatform`] dispatch from
+//! registry in Bevy.
+//!
+//! An unset application name falls back to `"About"`, and hosts
+//! compose any extra content themselves (string children here, or
+//! arbitrary widgets through [`Md3AboutDialog::spawn_with_content`]).
+//!
+//! Platform adaptation is the portable
+//! [`Md3AdaptiveDialogPlatform`] dispatch from
 //! [`super::adaptive_dialog`]; a Cupertino-capable host spawns its
 //! own Cupertino surface when the resolved config says so.
 
@@ -66,10 +71,15 @@ pub struct Md3AboutDialogState {
 /// Content payload rendered inside the about dialog's surface.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct AboutContent {
+    /// Displayed application name, with the `"About"` fallback applied.
     name: String,
+    /// Configured application version, or an empty string when unset.
     version: String,
+    /// Configured application legalese, or an empty string when unset.
     legalese: String,
+    /// Configured application icon, when set.
     icon: Option<Md3IconId>,
+    /// Text children shown below the legalese, in order.
     children: Vec<String>,
 }
 
@@ -250,6 +260,9 @@ impl Md3AboutDialog {
             .map_or_else(|| "About".to_owned(), ToOwned::to_owned)
     }
 
+    /// Splits this builder into the inner `Md3Dialog`, the
+    /// `AboutContent` payload and the resolved
+    /// `Md3AdaptiveDialogConfig`.
     fn into_parts(self, theme: &Md3Theme) -> (Md3Dialog, AboutContent, Md3AdaptiveDialogConfig) {
         let config = self.resolved_config(theme);
         let content = AboutContent {
@@ -273,6 +286,8 @@ impl Md3AboutDialog {
         (dialog, content, config)
     }
 
+    /// Builds the `Md3AboutDialogState` stamped on the spawned
+    /// surface from this builder and `config`.
     fn state(&self, config: Md3AdaptiveDialogConfig) -> Md3AboutDialogState {
         Md3AboutDialogState {
             application_name: self.application_name.clone(),

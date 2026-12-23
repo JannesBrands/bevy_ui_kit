@@ -1,4 +1,4 @@
-//! `CUP-X09`: CupertinoExpansionTile (`cupertino-cupertinoexpansiontile`).
+//! `CUP-X09`: `CupertinoExpansionTile` (`cupertino-cupertinoexpansiontile`).
 
 use bevy::prelude::*;
 use bevy_ui_cupertino::{
@@ -15,24 +15,31 @@ use super::common::{
     spawn_scroll_body, spawn_text, spawn_text_weighted,
 };
 
+/// Carries the display title of an expansion tile so the event log can name it.
 #[derive(Component)]
 struct ExpansionTitle(String);
 
+/// Tracks the expansion event count and latest event for the log panel text.
 #[derive(Component, Default)]
 struct ExpansionLog {
     count: u32,
     last: String,
 }
 
+/// Marks the control button that expands every tile on the page.
 #[derive(Component)]
 struct ExpandAllButton;
 
+/// Marks the control button that collapses every tile on the page.
 #[derive(Component)]
 struct CollapseAllButton;
 
+/// Marks the switch that toggles reduced motion for the expansion transitions.
 #[derive(Component)]
 struct ReducedMotionSwitch;
 
+/// Builds the `CUP-X09` page with fade and clip expansion tiles and
+/// expand and collapse controls.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -133,6 +140,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         });
 }
 
+/// Updates the expansion log when a tile fires `CupertinoExpansionChanged`.
 fn on_expansion_changed(
     event: On<CupertinoExpansionChanged>,
     titles: Query<&ExpansionTitle>,
@@ -158,6 +166,7 @@ fn on_expansion_changed(
     }
 }
 
+/// Expands every collapsed tile and emits `CupertinoExpansionChanged` for each one.
 fn on_expand_all(
     event: On<CupertinoActivated>,
     buttons: Query<&ExpandAllButton>,
@@ -178,6 +187,7 @@ fn on_expand_all(
     }
 }
 
+/// Collapses every expanded tile and emits `CupertinoExpansionChanged` for each one.
 fn on_collapse_all(
     event: On<CupertinoActivated>,
     buttons: Query<&CollapseAllButton>,
@@ -198,6 +208,7 @@ fn on_collapse_all(
     }
 }
 
+/// Applies the reduced motion switch value to the shared Cupertino theme.
 fn on_reduced_motion_changed(
     changed: On<CupertinoSwitchChanged>,
     switches: Query<&ReducedMotionSwitch>,

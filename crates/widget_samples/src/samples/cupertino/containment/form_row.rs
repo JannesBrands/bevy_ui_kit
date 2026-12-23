@@ -1,4 +1,4 @@
-//! `CUP-X08`: CupertinoFormRow (`cupertino-cupertinoformrow`).
+//! `CUP-X08`: `CupertinoFormRow` (`cupertino-cupertinoformrow`).
 
 use bevy::prelude::*;
 use bevy::text::{FontSize, FontWeight};
@@ -15,12 +15,17 @@ use super::common::{
     spawn_caption, spawn_card, spawn_dark_log_panel, spawn_scroll_body, spawn_text_weighted,
 };
 
+/// Marks the live-validated email field so its changes can drive the row
+/// helper and error line.
 #[derive(Component)]
 struct LiveEmailField;
 
+/// Marks the status line that reports whether the live email field is valid.
 #[derive(Component)]
 struct LiveEmailStatus;
 
+/// Builds the `CUP-X08` page with a live-validating email row and static
+/// form row variants.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -107,6 +112,8 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         .spawn(cx.commands, body, theme);
 }
 
+/// Swaps the live row between helper and error text by validating the email
+/// field on each change.
 fn on_live_email_changed(
     changed: On<CupertinoTextChanged>,
     fields: Query<&LiveEmailField>,

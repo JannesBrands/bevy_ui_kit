@@ -1,3 +1,6 @@
+//! `CupertinoContextMenu`: the action sheet, its preview
+//! surface, actions, and staged open and close transition state.
+
 use std::fmt;
 use std::sync::Arc;
 
@@ -121,8 +124,10 @@ pub const CUPERTINO_CONTEXT_MENU_DRAG_MIN_SCALE: f32 = 0.8;
 pub const CUPERTINO_CONTEXT_MENU_DRAG_SHEET_THRESHOLD: f32 = 0.9;
 
 /// Padding/damping of the open-menu drag translation
-/// (`_ContextMenuRouteStaticState._kPadding` / `_kDamping`): horizontal and
-/// upward movement is damped to at most this many logical pixels.
+/// (`_ContextMenuRouteStaticState._kPadding` / `_kDamping`).
+///
+/// Horizontal and upward movement is damped to at most this many
+/// logical pixels.
 pub const CUPERTINO_CONTEXT_MENU_DRAG_PADDING_DP: f32 = 20.0;
 
 /// Damping divisor of the open-menu drag translation
@@ -143,9 +148,10 @@ pub const CUPERTINO_CONTEXT_MENU_DRAG_SHEET_FADE_SECS: f32 = 0.1;
 /// (`_sheetController` reverse duration, 300 ms).
 pub const CUPERTINO_CONTEXT_MENU_DRAG_SHEET_RETURN_SECS: f32 = 0.3;
 
-/// Minimum vertical fling velocity in logical pixels per second for a swipe
-/// release to count as a fling (Flutter's `kMinFlingVelocity`): a downward
-/// fling dismisses, an upward fling springs back home.
+/// Minimum vertical fling velocity in logical pixels per second for a
+/// swipe release to count as a fling (Flutter's `kMinFlingVelocity`).
+///
+/// A downward fling dismisses, an upward fling springs back home.
 pub const CUPERTINO_CONTEXT_MENU_MIN_FLING_VELOCITY_DP_S: f32 = 50.0;
 
 /// Duration of the fling pre-phase before a swipe dismissal continues.
@@ -179,10 +185,12 @@ pub const CUPERTINO_CONTEXT_MENU_PREVIEW_BEGIN_PAUSE_WEIGHT: f32 = 1.0;
 /// `openAnimationLength = 5.0` (`cupertino/context_menu.dart:673`):
 /// together with
 /// [`CUPERTINO_CONTEXT_MENU_PREVIEW_BEGIN_PAUSE_WEIGHT`] this puts the
-/// pause at `1 / (1 + 5)` of the 800 ms preview (≈133 ms); the third
-/// segment's end pause (`2.5125`, `:675-678`) belongs to the combined
-/// timeline after the preview, where the popup phase already drives
-/// the route, so the preview scale is complete at the preview end.
+/// pause at `1 / (1 + 5)` of the 800 ms preview (≈133 ms).
+///
+/// The third segment's end pause (`2.5125`, `:675-678`) belongs to the
+/// combined timeline after the preview, where the popup phase already
+/// drives the route, so the preview scale is complete at the preview
+/// end.
 pub const CUPERTINO_CONTEXT_MENU_PREVIEW_OPEN_WEIGHT: f32 = 5.0;
 
 /// Alpha byte of the preview end box shadow (`0x40` in `0x40000000`,
@@ -198,8 +206,9 @@ pub const CUPERTINO_CONTEXT_MENU_PREVIEW_SHADOW_BLUR_DP: f32 = 10.0;
 pub const CUPERTINO_CONTEXT_MENU_PREVIEW_SHADOW_SPREAD_DP: f32 = 0.5;
 
 /// Smallest scale the opened preview may grow to
-/// (`_kMinScaleFactor` 1.02, `cupertino/context_menu.dart:28`): the
-/// safe-area-aware open scale is clamped into
+/// (`_kMinScaleFactor` 1.02, `cupertino/context_menu.dart:28`).
+///
+/// The safe-area-aware open scale is clamped into
 /// `1.02..=CUPERTINO_CONTEXT_MENU_OPEN_SCALE`.
 pub const CUPERTINO_CONTEXT_MENU_MIN_OPEN_SCALE: f32 = 1.02;
 
@@ -216,11 +225,14 @@ pub const CUPERTINO_CONTEXT_MENU_PRESSED_COLOR: CupertinoDynamicColor =
 ///
 /// The surface carries the animated radius-12 clip and end `BoxShadow`
 /// (`0x40000000`, blur 10, spread 0.5,
-/// `cupertino/context_menu.dart:49-51,717-720`): both start at zero and
-/// grow in (shadow over the preview phase, radius over the popup
-/// phase) instead of painting at full strength from the first frame,
-/// like Flutter's decoy decoration tween and preview builder. The
-/// surface also carries the preview scale/drag transform.
+/// `cupertino/context_menu.dart:49-51,717-720`).
+///
+/// Both start at zero and grow in (shadow over the preview phase,
+/// radius over the popup phase) instead of painting at full strength
+/// from the first frame, like Flutter's decoy decoration tween and
+/// preview builder.
+///
+/// The surface also carries the preview scale/drag transform.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CupertinoContextMenuPreviewSurface;
 
@@ -232,8 +244,9 @@ pub struct CupertinoContextMenuSheetScrollView;
 
 /// Which authored base size a [`CupertinoContextMenuScaledText`]
 /// entity re-derives its font size from on a Dynamic Type change
-/// (CUP-22, mirroring the `CupertinoButtonLabel` binding in
-/// `button_sync.rs`).
+/// (CUP-22).
+///
+/// It mirrors the `CupertinoButtonLabel` binding in `button_sync.rs`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum CupertinoContextMenuTextKind {
     /// The preview label, bound to the theme `text` style
@@ -250,14 +263,17 @@ pub(super) enum CupertinoContextMenuTextKind {
 /// Live Dynamic-Type binding of a context-menu text entity (CUP-22).
 ///
 /// Spawned on the preview label and on every action row label/icon
-/// only. The portal subtree lives outside the anchor's ECS ancestry
+/// only.
+///
+/// The portal subtree lives outside the anchor's ECS ancestry
 /// (the sheet is window-rooted), so the marker carries the anchor
 /// entity whose subtree the step system resolves
-/// `TextScaleInputs::factor(anchor, theme)` against — the query
-/// writes the marked entities' `TextFont` directly instead of
-/// walking the sheet hierarchy, whose `ScrollView` content wrapper
-/// broke the former row lookup, and the preview surface (which
-/// carries no `TextFont`) is never mistaken for the label.
+/// `TextScaleInputs::factor(anchor, theme)` against.
+///
+/// The query writes the marked entities' `TextFont` directly instead
+/// of walking the sheet hierarchy, whose `ScrollView` content
+/// wrapper broke the former row lookup, and the preview surface
+/// (which carries no `TextFont`) is never mistaken for the label.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) struct CupertinoContextMenuScaledText {
     /// The context-menu anchor resolving the text-scale factor.
@@ -268,14 +284,18 @@ pub(super) struct CupertinoContextMenuScaledText {
 
 /// Fallback screen height in logical pixels used to normalise the swipe
 /// scale (`MediaQuery.height` in Flutter) when no layout pass has run yet
-/// (headless hosts), mirroring the sheet drag fallback.
+/// (headless hosts).
+///
+/// It mirrors the sheet drag fallback.
 pub const CUPERTINO_CONTEXT_MENU_REFERENCE_HEIGHT_DP: f32 = 800.0;
 
 // ── CupertinoContextMenu ────────────────────────────────────────────────
 
 /// Spawn closure behind the Flutter `CupertinoContextMenu.builder`
-/// (`cupertino/context_menu.dart:136-142,233-248,334`): builds the
-/// preview subtree under the preview surface and returns its root.
+/// (`cupertino/context_menu.dart:136-142,233-248,334`).
+///
+/// It builds the preview subtree under the preview surface and returns
+/// its root.
 ///
 /// The `f32` is the overall opening animation value in `0.0..=1.0`
 /// Flutter passes as its `Animation<double>`; the Bevy spawn is
@@ -315,8 +335,10 @@ pub enum CupertinoContextMenuTrigger {
     LongPress,
     /// Open on a secondary (right) click only.
     SecondaryClick,
-    /// Open on either gesture (explicit opt-in only: Flutter's
-    /// `CupertinoContextMenu` has no secondary-click trigger at all,
+    /// Open on either gesture.
+    ///
+    /// (Explicit opt-in only: Flutter's `CupertinoContextMenu` has no
+    /// secondary-click trigger at all,
     /// `cupertino/context_menu.dart:389-393` registers tap/long-press
     /// recognizers only, so the desktop secondary click this crate
     /// offers stays opt-in rather than the default).
@@ -351,11 +373,13 @@ pub struct CupertinoContextMenuAction {
     /// Visible action text.
     pub label: String,
     /// Arbitrary child content (Flutter's `child: Widget`,
-    /// `cupertino/context_menu_action.dart:20,27-28`); `None` (the
-    /// default) renders the legacy `label` text, `Some` replaces it
-    /// at spawn (CUP-23, the shared
-    /// [`CupertinoWidgetContent`] slot the button uses). The label
-    /// remains the semantic fallback for non-text content.
+    /// `cupertino/context_menu_action.dart:20,27-28`).
+    ///
+    /// `None` (the default) renders the legacy `label` text, `Some`
+    /// replaces it at spawn (CUP-23, the shared
+    /// [`CupertinoWidgetContent`] slot the button uses).
+    ///
+    /// The label remains the semantic fallback for non-text content.
     pub content: Option<CupertinoWidgetContent>,
     /// Whether the action gets the emphasised default style.
     pub is_default_action: bool,
@@ -392,8 +416,9 @@ impl CupertinoContextMenuAction {
 
     /// Sets arbitrary child content replacing the label text
     /// (Flutter's action `child: Widget` parameter name,
-    /// `cupertino/context_menu_action.dart:27-28`, CUP-23); an alias
-    /// of [`Self::content`].
+    /// `cupertino/context_menu_action.dart:27-28`, CUP-23).
+    ///
+    /// An alias of [`Self::content`].
     #[must_use]
     pub fn child(self, content: CupertinoWidgetContent) -> Self {
         self.content(content)
@@ -455,13 +480,16 @@ impl CupertinoContextMenuAction {
 ///
 /// Spawning creates an anchor surface, an optional preview (legacy
 /// label, arbitrary `preview_content`/`child`, or host
-/// `preview_builder`), and a
-/// hidden [`crate::foundation::OverlayPortal`] holding the action sheet. The portal is spawned
-/// at the window root (Flutter pushes the menu route on the root navigator),
-/// so its barrier covers the whole viewport rather than the anchor's parent
-/// box; the step system despawns it once its anchor is gone. Opening and
-/// closing only mutate the portal's `open` flag, so the menu stays a plain
-/// ECS subtree and works headless.
+/// `preview_builder`), and a hidden
+/// [`crate::foundation::OverlayPortal`] holding the action sheet.
+///
+/// The portal is spawned at the window root (Flutter pushes the menu
+/// route on the root navigator), so its barrier covers the whole
+/// viewport rather than the anchor's parent box; the step system
+/// despawns it once its anchor is gone.
+///
+/// Opening and closing only mutate the portal's `open` flag, so the
+/// menu stays a plain ECS subtree and works headless.
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct CupertinoContextMenu {
     /// Action rows shown in the sheet.
@@ -469,34 +497,46 @@ pub struct CupertinoContextMenu {
     /// Optional preview text rendered inside the anchor.
     pub preview: Option<String>,
     /// Arbitrary preview content (Flutter's `child: Widget`,
-    /// `cupertino/context_menu.dart:125,338-348`); `None` (the
-    /// default) renders the legacy `preview` text, `Some` replaces
-    /// it at spawn (CUP-23). An explicit child keeps its natural
-    /// size: the legacy 44 dp anchor minimum below is not imposed
-    /// on it (Flutter's closed menu "acts like a Container, i.e. it
-    /// does not constrain its child's size", `:345-348`).
+    /// `cupertino/context_menu.dart:125,338-348`).
+    ///
+    /// `None` (the default) renders the legacy `preview` text, `Some`
+    /// replaces it at spawn (CUP-23).
+    ///
+    /// An explicit child keeps its natural size: the legacy 44 dp
+    /// anchor minimum below is not imposed on it (Flutter's closed
+    /// menu "acts like a Container, i.e. it does not constrain its
+    /// child's size", `:345-348`).
     pub preview_content: Option<CupertinoWidgetContent>,
     /// Host preview builder (Flutter's `CupertinoContextMenu.builder`,
-    /// `cupertino/context_menu.dart:136-142,233-248,334`); `None` (the
-    /// default) renders `preview_content`/`preview` under the default
-    /// animated preview surface. `Some` replaces both at spawn and,
-    /// like Flutter's builder constructor, overwrites the default
-    /// surface animation: the step system scales/translates the
-    /// preview surface as usual but no longer tweens its radius-12
-    /// clip or end shadow onto the builder subtree (the builder owns
-    /// its decoration, as in Flutter's documented builder examples,
-    /// `:160-207`). A builder keeps its natural size (no legacy 44 dp
-    /// anchor minimum unless `anchor_min_size_44` opts in).
+    /// `cupertino/context_menu.dart:136-142,233-248,334`).
+    ///
+    /// `None` (the default) renders `preview_content`/`preview` under
+    /// the default animated preview surface.
+    ///
+    /// `Some` replaces both at spawn and, like Flutter's builder
+    /// constructor, overwrites the default surface animation: the step
+    /// system scales/translates the preview surface as usual but no
+    /// longer tweens its radius-12 clip or end shadow onto the builder
+    /// subtree (the builder owns its decoration, as in Flutter's
+    /// documented builder examples, `:160-207`).
+    ///
+    /// A builder keeps its natural size (no legacy 44 dp anchor
+    /// minimum unless `anchor_min_size_44` opts in).
     pub preview_builder: Option<CupertinoContextMenuPreviewBuilder>,
     /// Tri-state override of the legacy 44 dp anchor minimum
-    /// (`CUPERTINO_BUTTON_MIN_SIZE_DP`): `None` (the default) keeps
-    /// the comfort default — the minimum applies to the string /
-    /// no-preview anchor only, while explicit
-    /// `preview_content`/`preview_builder` children keep their
-    /// natural size (Flutter's closed menu does not constrain its
-    /// child, `cupertino/context_menu.dart:345-348`); `Some(true)`
-    /// imposes the 44 dp minimum on any anchor (opt-in for arbitrary
-    /// children); `Some(false)` never imposes it.
+    /// (`CUPERTINO_BUTTON_MIN_SIZE_DP`).
+    ///
+    /// `None` (the default) keeps the comfort default.
+    ///
+    /// The minimum applies to the string / no-preview anchor only,
+    /// while explicit `preview_content`/`preview_builder` children
+    /// keep their natural size (Flutter's closed menu does not
+    /// constrain its child, `cupertino/context_menu.dart:345-348`).
+    ///
+    /// `Some(true)` imposes the 44 dp minimum on any anchor (opt-in
+    /// for arbitrary children).
+    ///
+    /// `Some(false)` never imposes it.
     pub anchor_min_size_44: Option<bool>,
     /// Gestures that open the menu.
     pub trigger: CupertinoContextMenuTrigger,
@@ -547,11 +587,12 @@ impl CupertinoContextMenu {
 
     /// Sets arbitrary preview content rendered inside the anchor
     /// (Flutter's `child: Widget`, `cupertino/context_menu.dart:125`;
-    /// CUP-23). Replaces the `preview` text at spawn. The
-    /// adapter-spawned `Text` variant binds the preview style and
-    /// carries the same live-scale marker as the legacy preview text
-    /// (CUP-22); entity/element/image subtrees stay host-owned and
-    /// unmarked.
+    /// CUP-23).
+    ///
+    /// Replaces the `preview` text at spawn. The adapter-spawned
+    /// `Text` variant binds the preview style and carries the same
+    /// live-scale marker as the legacy preview text (CUP-22);
+    /// entity/element/image subtrees stay host-owned and unmarked.
     #[must_use]
     pub fn preview_content(mut self, content: CupertinoWidgetContent) -> Self {
         self.preview_content = Some(content);
@@ -560,8 +601,9 @@ impl CupertinoContextMenu {
 
     /// Sets arbitrary preview content rendered inside the anchor
     /// (Flutter's simple-constructor `child: Widget` parameter name,
-    /// `cupertino/context_menu.dart:125`, CUP-23); an alias of
-    /// [`Self::preview_content`].
+    /// `cupertino/context_menu.dart:125`, CUP-23).
+    ///
+    /// An alias of [`Self::preview_content`].
     #[must_use]
     pub fn child(self, content: CupertinoWidgetContent) -> Self {
         self.preview_content(content)
@@ -569,12 +611,13 @@ impl CupertinoContextMenu {
 
     /// Sets the host preview builder (Flutter's
     /// `CupertinoContextMenu.builder`, `cupertino/context_menu.dart:136-142,334`;
-    /// CUP-23). The closure builds the preview subtree under the
-    /// preview surface at spawn (receiving the closed-state overall
-    /// progress `0.0`), replaces `preview_content`/`preview`, and
-    /// overwrites the default surface decoration tween like
-    /// Flutter's builder constructor; the surface still carries the
-    /// scale/drag transform.
+    /// CUP-23).
+    ///
+    /// The closure builds the preview subtree under the preview surface
+    /// at spawn (receiving the closed-state overall progress `0.0`),
+    /// replaces `preview_content`/`preview`, and overwrites the default
+    /// surface decoration tween like Flutter's builder constructor; the
+    /// surface still carries the scale/drag transform.
     #[must_use]
     pub fn preview_builder(
         mut self,
@@ -585,9 +628,11 @@ impl CupertinoContextMenu {
     }
 
     /// Overrides the legacy 44 dp anchor minimum (see the
-    /// `anchor_min_size_44` field): `true` imposes it on any anchor
-    /// (opt-in for arbitrary children), `false` never imposes it;
-    /// the default keeps it on the string/no-preview anchor only.
+    /// `anchor_min_size_44` field).
+    ///
+    /// `true` imposes it on any anchor (opt-in for arbitrary
+    /// children), `false` never imposes it; the default keeps it on
+    /// the string/no-preview anchor only.
     #[must_use]
     pub const fn anchor_min_size_44(mut self, apply: bool) -> Self {
         self.anchor_min_size_44 = Some(apply);
@@ -989,9 +1034,10 @@ pub enum MenuDrag {
     },
     /// A fling release is playing its 64 ms pre-phase (`_onPanEnd`
     /// animates the move controller before dismissing,
-    /// `cupertino/context_menu.dart:1116-1179`): a downward fling
-    /// runs `+100 dy` further and then dismisses; an upward fling
-    /// runs back to `dy = 0` and stays.
+    /// `cupertino/context_menu.dart:1116-1179`).
+    ///
+    /// A downward fling runs `+100 dy` further and then dismisses; an
+    /// upward fling runs back to `dy = 0` and stays.
     Flinging {
         /// Drag translation the pre-phase started from.
         from: Vec2,
@@ -1029,14 +1075,17 @@ impl MenuDrag {
 ///
 /// The transition is a single timeline in seconds
 /// (`0.0..=CUPERTINO_CONTEXT_MENU_TOTAL_SECS`): the first
-/// [`CUPERTINO_CONTEXT_MENU_PREVIEW_SECS`] grow the anchor child towards
-/// [`CUPERTINO_CONTEXT_MENU_OPEN_SCALE`], the remaining
+/// [`CUPERTINO_CONTEXT_MENU_PREVIEW_SECS`] grow the anchor child
+/// towards [`CUPERTINO_CONTEXT_MENU_OPEN_SCALE`], the remaining
 /// [`CUPERTINO_CONTEXT_MENU_POPUP_SECS`] scale/fade the sheet in with
-/// `easeOutBack`. Dismissal from the menu/open phase reverses only
-/// the popup segment (335 ms, the sheet uses `easeInBack` on the way
-/// out and the preview shrinks concurrently) and then jumps closed
-/// (CUP-02); a preview-phase close retraces the preview instead. The
-/// portal stays mounted until the timeline reaches zero.
+/// `easeOutBack`.
+///
+/// Dismissal from the menu/open phase reverses only the popup
+/// segment (335 ms, the sheet uses `easeInBack` on the way out and the
+/// preview shrinks concurrently) and then jumps closed (CUP-02); a
+/// preview-phase close retraces the preview instead.
+///
+/// The portal stays mounted until the timeline reaches zero.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 #[allow(
     clippy::struct_excessive_bools,
@@ -1048,16 +1097,19 @@ pub struct CupertinoContextMenuState {
     /// The action-sheet entity scaled/faded by the transition.
     pub sheet: Entity,
     /// The preview element (the spawned preview label) carrying the preview
-    /// scale/drag translation, like Flutter's scaled child. `None` when the
-    /// menu has no preview label; the anchor then carries the transform.
+    /// scale/drag translation, like Flutter's scaled child.
+    ///
+    /// `None` when the menu has no preview label; the anchor then
+    /// carries the transform.
     pub preview: Option<Entity>,
     /// `true` when the preview was built by the host
     /// [`CupertinoContextMenu::preview_builder`] closure (Flutter's
-    /// `CupertinoContextMenu.builder`): the surface then carries only
-    /// the scale/drag transform and the step system does not tween
-    /// the default radius-12 clip/end shadow onto it, because the
-    /// builder overwrites the default preview animation
-    /// (`cupertino/context_menu.dart:233-248,730-735`).
+    /// `CupertinoContextMenu.builder`).
+    ///
+    /// The surface then carries only the scale/drag transform and the
+    /// step system does not tween the default radius-12 clip/end
+    /// shadow onto it, because the builder overwrites the default
+    /// preview animation (`cupertino/context_menu.dart:233-248,730-735`).
     pub has_custom_preview_builder: bool,
     /// Seconds along the staged timeline (`0.0` closed,
     /// [`CUPERTINO_CONTEXT_MENU_TOTAL_SECS`] fully open).
@@ -1070,8 +1122,10 @@ pub struct CupertinoContextMenuState {
     pub preview_hold: bool,
     /// `true` once the portal has been shown for the current opening cycle
     /// (by the long-press/secondary observers or by the step system when the
-    /// popup phase begins). Distinguishes an external dismiss (Escape /
-    /// scrim hiding the portal) from a not-yet-shown preview portal.
+    /// popup phase begins).
+    ///
+    /// Distinguishes an external dismiss (Escape / scrim hiding the
+    /// portal) from a not-yet-shown preview portal.
     pub portal_shown: bool,
     /// Current swipe-drag translation of the open content (anchor preview
     /// and sheet), already damped like Flutter's `_moveAnimation`.
@@ -1094,11 +1148,15 @@ pub struct CupertinoContextMenuState {
     pub drag_max_distance: f32,
     /// Sheet visibility factor driven by the drag (`1.0` visible, `0.0`
     /// faded out while [`Self::drag_scale`] is at/below the sheet
-    /// threshold); animated over 100 ms out / 300 ms back like Flutter's
+    /// threshold).
+    ///
+    /// Animated over 100 ms out / 300 ms back like Flutter's
     /// `_sheetController`.
     pub sheet_drag_factor: f32,
     /// Sheet slide translation computed by the step system from the
-    /// last layout pass: Flutter's sheet rect tween from its
+    /// last layout pass.
+    ///
+    /// Flutter's sheet rect tween from its
     /// location/orientation-dependent begin rect
     /// (`_getSheetRectBegin`, `cupertino/context_menu.dart:850-874`) to
     /// its final rect during the popup phase, i.e. the remaining
@@ -1106,7 +1164,9 @@ pub struct CupertinoContextMenuState {
     /// zero without layout or once the popup completes.
     pub sheet_slide_offset: Vec2,
     /// Sheet placement offset computed by the step system from the
-    /// last layout pass: the beside-the-preview final centre (Flutter's
+    /// last layout pass.
+    ///
+    /// The beside-the-preview final centre (Flutter's
     /// `_ContextMenuAlignedChildrenDelegate`,
     /// `cupertino/context_menu.dart:1445-1542`, clamped into the
     /// safe-area bounds) relative to the portal centre; zero without
@@ -1115,7 +1175,9 @@ pub struct CupertinoContextMenuState {
     pub sheet_placement_offset: Vec2,
     /// Safe-area-clamped scale the preview grows to while opening
     /// ([`CUPERTINO_CONTEXT_MENU_MIN_OPEN_SCALE`]..
-    /// [`CUPERTINO_CONTEXT_MENU_OPEN_SCALE`]): Flutter derives it from
+    /// [`CUPERTINO_CONTEXT_MENU_OPEN_SCALE`]).
+    ///
+    /// Flutter derives it from
     /// the child rect against the safe-area padding when the route
     /// opens (`_getScaleFactor`, `cupertino/context_menu.dart:436-448`);
     /// the step system refreshes it from layout each frame and it

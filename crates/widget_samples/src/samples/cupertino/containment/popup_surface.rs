@@ -1,4 +1,4 @@
-//! `CUP-X04`: CupertinoPopupSurface (`cupertino-cupertinopopupsurface`).
+//! `CUP-X04`: `CupertinoPopupSurface` (`cupertino-cupertinopopupsurface`).
 
 use bevy::prelude::*;
 use bevy::ui::{BorderRadius, Overflow, PositionType};
@@ -20,6 +20,8 @@ use super::common::{
     spawn_text_weighted,
 };
 
+/// Stores the painted fill choice, blur sigma, and corner radius for the
+/// live surface.
 #[derive(Component, Clone, Copy)]
 struct PopupDemoState {
     painted: bool,
@@ -27,6 +29,7 @@ struct PopupDemoState {
     radius: f32,
 }
 
+/// Identifies which popup surface control produced a change event.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 enum PopupControl {
     Paint,
@@ -34,15 +37,20 @@ enum PopupControl {
     Radius,
 }
 
+/// Marks the switch that flips the global appearance between light and dark.
 #[derive(Component)]
 struct PopupBrightnessControl;
 
+/// Marks the live popup surface rebuilt from the demo controls.
 #[derive(Component)]
 struct PopupDemoSurface;
 
+/// Marks the status line that describes the current popup surface spec.
 #[derive(Component)]
 struct PopupDemoStatus;
 
+/// Builds the `CUP-X04` page with a live popup surface and static builder
+/// variants.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -273,6 +281,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     }
 }
 
+/// Formats the current fill, blur, radius, and saturation choice as status text.
 fn format_status(state: &PopupDemoState, theme: &CupertinoThemeData) -> String {
     let fill = if state.painted {
         "painted translucent fill"
@@ -289,6 +298,7 @@ fn format_status(state: &PopupDemoState, theme: &CupertinoThemeData) -> String {
     )
 }
 
+/// Applies the demo state to the live surface node and refreshes the status text.
 #[allow(
     clippy::too_many_arguments,
     reason = "observer applies popup state to the surface and status"
@@ -326,6 +336,7 @@ fn apply_popup_demo(
     }
 }
 
+/// Switches the live surface fill mode from the segmented control selection.
 fn on_paint_changed(
     changed: On<CupertinoSegmentedChanged>,
     controls: Query<&PopupControl>,
@@ -356,6 +367,7 @@ fn on_paint_changed(
     }
 }
 
+/// Updates the live surface blur sigma from the slider value.
 fn on_blur_changed(
     changed: On<CupertinoSliderChanged>,
     controls: Query<&PopupControl>,
@@ -386,6 +398,7 @@ fn on_blur_changed(
     }
 }
 
+/// Updates the live surface corner radius from the slider value.
 fn on_radius_changed(
     changed: On<CupertinoSliderChanged>,
     controls: Query<&PopupControl>,
@@ -416,6 +429,7 @@ fn on_radius_changed(
     }
 }
 
+/// Flips the global theme brightness and reapplies the demo state to the surface.
 fn on_brightness_changed(
     changed: On<CupertinoSwitchChanged>,
     switches: Query<&PopupBrightnessControl>,

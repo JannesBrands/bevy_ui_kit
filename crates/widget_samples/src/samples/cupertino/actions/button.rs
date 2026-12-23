@@ -1,4 +1,4 @@
-//! `CUP-A01`: CupertinoButton (`cupertino-cupertinobutton`).
+//! `CUP-A01`: `CupertinoButton` (`cupertino-cupertinobutton`).
 
 use bevy::prelude::*;
 use bevy_ui_cupertino::components::actions::{
@@ -17,17 +17,22 @@ use super::common::{
     ensure_icon_font, spawn_caption, spawn_card, spawn_row, spawn_text, spawn_text_weighted,
 };
 
+/// Holds the activation count for the live events log in this sample.
 #[derive(Component)]
 struct ButtonActionLog {
     count: u32,
 }
 
+/// Marks the text line that reports the latest `CupertinoButtonLongPress` event.
 #[derive(Component)]
 struct ButtonLongPressStatus;
 
+/// Marks the text line that reports the latest keyboard focus change for a button.
 #[derive(Component)]
 struct ButtonFocusStatus;
 
+/// Builds the `CUP-A01` page covering button variants, sizes, states, and
+/// live event logs.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -196,6 +201,8 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Updates the activation log text whenever a sampled button fires
+/// `CupertinoActivated`.
 fn on_button_action(
     event: On<CupertinoActivated>,
     buttons: Query<&CupertinoButton>,
@@ -213,6 +220,8 @@ fn on_button_action(
     }
 }
 
+/// Updates the long-press status text when a sampled button fires
+/// `CupertinoButtonLongPress`.
 fn on_button_long_press(
     event: On<CupertinoButtonLongPress>,
     buttons: Query<&CupertinoButton>,
@@ -226,6 +235,8 @@ fn on_button_long_press(
     }
 }
 
+/// Updates the focus status text when a sampled button fires
+/// `CupertinoButtonFocusChanged`.
 fn on_button_focus(
     changed: On<CupertinoButtonFocusChanged>,
     buttons: Query<&CupertinoButton>,

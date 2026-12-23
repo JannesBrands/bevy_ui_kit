@@ -13,8 +13,8 @@
 //!   dialogs spawned through [`Md3AdaptiveDialog::spawn`].
 //! * [`Md3AdaptiveDialog`] wraps the existing [`Md3Dialog`] builder.
 //!   Its `spawn` always produces a working Material dialog — the
-//!   fallback a Material-only host wants — while a host that also
-//!   depends on `bevy_ui_cupertino` should call
+//!   fallback a Material-only host wants.
+//! * A host that also depends on `bevy_ui_cupertino` should call
 //!   [`Md3AdaptiveDialog::resolve`] (or [`show_adaptive_dialog`])
 //!   first and, when the config reports
 //!   [`Md3AdaptiveDialogConfig::host_must_spawn_cupertino`], spawn
@@ -350,6 +350,8 @@ impl Md3AdaptiveDialog {
         surface
     }
 
+    /// Applies `f` to the inner `Md3Dialog` and returns the
+    /// updated builder.
     fn map_dialog<F>(mut self, f: F) -> Self
     where
         F: FnOnce(Md3Dialog) -> Md3Dialog,
@@ -370,10 +372,11 @@ impl Default for Md3AdaptiveDialog {
 ///
 /// Spawns the Material fallback under `parent` through the
 /// [`Md3Dialog`] machinery and returns the surface plus the resolved
-/// [`Md3AdaptiveDialogConfig`]. When
-/// [`Md3AdaptiveDialogConfig::host_must_spawn_cupertino`] is set, a
-/// host that depends on `bevy_ui_cupertino` should spawn its own
-/// `CupertinoAlertDialog` instead of (or in addition to, per its
+/// [`Md3AdaptiveDialogConfig`].
+///
+/// When [`Md3AdaptiveDialogConfig::host_must_spawn_cupertino`] is
+/// set, a host that depends on `bevy_ui_cupertino` should spawn its
+/// own `CupertinoAlertDialog` instead of (or in addition to, per its
 /// routing) this fallback; the config is also stamped on the
 /// surface for ECS readers.
 #[must_use]

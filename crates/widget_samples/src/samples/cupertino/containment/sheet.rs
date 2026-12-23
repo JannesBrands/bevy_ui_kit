@@ -1,4 +1,4 @@
-//! `CUP-X03`: CupertinoSheet (`cupertino-cupertinosheet`).
+//! `CUP-X03`: `CupertinoSheet` (`cupertino-cupertinosheet`).
 
 use bevy::prelude::*;
 use bevy_ui_cupertino::{
@@ -15,6 +15,8 @@ use super::common::{
     spawn_text, spawn_text_weighted,
 };
 
+/// Stores the current sheet options that the control switches and gap
+/// selector edit.
 #[derive(Component, Clone, Copy)]
 struct SheetConfig {
     show_handle: bool,
@@ -34,6 +36,7 @@ impl Default for SheetConfig {
     }
 }
 
+/// Identifies which sheet option a toggle switch controls.
 #[derive(Component, Clone, Copy)]
 enum SheetToggle {
     Handle,
@@ -41,12 +44,15 @@ enum SheetToggle {
     Dismissible,
 }
 
+/// Selects whether a present button shows one sheet or a stacked pair.
 #[derive(Component, Clone, Copy)]
 enum SheetOpenKind {
     Single,
     Stacked,
 }
 
+/// Tracks presented and dismissed counts plus the last dismissal reason for
+/// the log panel.
 #[derive(Component, Default)]
 struct SheetLog {
     opened: u32,
@@ -54,6 +60,8 @@ struct SheetLog {
     last_reason: String,
 }
 
+/// Builds the `CUP-X03` page for presenting single and stacked sheets with
+/// live options.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -156,6 +164,8 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Builds a sheet with the current demo options and the given title and
+/// row labels.
 fn sheet_for(config: SheetConfig, title: &str, rows: &[&str]) -> CupertinoSheet {
     let gap = match config.gap {
         0 => 0.08,
@@ -172,6 +182,7 @@ fn sheet_for(config: SheetConfig, title: &str, rows: &[&str]) -> CupertinoSheet 
         .rows(rows.iter().copied())
 }
 
+/// Formats the sheet counters and last dismissal reason as log panel text.
 fn format_log(log: &SheetLog) -> String {
     let reason = if log.last_reason.is_empty() {
         "none yet"
@@ -184,6 +195,8 @@ fn format_log(log: &SheetLog) -> String {
     )
 }
 
+/// Returns the short display name used to report a sheet dismissal reason
+/// in the log.
 fn reason_name(reason: CupertinoSheetDismissReason) -> &'static str {
     match reason {
         CupertinoSheetDismissReason::Escape => "Escape",
@@ -194,6 +207,8 @@ fn reason_name(reason: CupertinoSheetDismissReason) -> &'static str {
     }
 }
 
+/// Writes a toggle switch value into the sheet options shared by the present
+/// buttons.
 fn on_sheet_toggle_changed(
     changed: On<CupertinoSwitchChanged>,
     toggles: Query<&SheetToggle>,
@@ -211,6 +226,7 @@ fn on_sheet_toggle_changed(
     }
 }
 
+/// Stores the selected top gap ratio index in the sheet options.
 fn on_sheet_gap_changed(
     changed: On<CupertinoSegmentedChanged>,
     mut configs: Query<&mut SheetConfig>,
@@ -220,6 +236,8 @@ fn on_sheet_gap_changed(
     }
 }
 
+/// Logs the dismissal reason and removes the sheet subtree from its overlay
+/// parent.
 fn on_sheet_dismissed(
     event: On<CupertinoSheetDismissed>,
     parents: Query<&ChildOf>,

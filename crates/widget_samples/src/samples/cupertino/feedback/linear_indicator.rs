@@ -1,4 +1,4 @@
-//! `CUP-B02`: CupertinoLinearActivityIndicator
+//! `CUP-B02`: `CupertinoLinearActivityIndicator`
 //! (`cupertino-cupertinolinearactivityindicator`).
 
 use bevy::prelude::*;
@@ -16,6 +16,8 @@ use super::common::{
     spawn_row, spawn_scroll_body, spawn_text, spawn_text_weighted,
 };
 
+/// Stores the live loader progress, speed, running flag, height choice, and
+/// colour choice.
 #[derive(Component, Clone, Copy)]
 struct LinearDemoState {
     progress: f32,
@@ -37,30 +39,37 @@ impl Default for LinearDemoState {
     }
 }
 
+/// Marks the live loader bar advanced by the demo system.
 #[derive(Component)]
 struct InteractiveLinear;
 
+/// Marks the status line that describes the current loader settings.
 #[derive(Component)]
 struct LinearStatus;
 
+/// Marks the button that plays or pauses the loader advance.
 #[derive(Component)]
 struct LinearRunButton;
 
+/// Identifies which loader slider produced a change event.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 enum LinearSliderKind {
     Progress,
     Speed,
 }
 
+/// Identifies which loader segmented control produced a change event.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 enum LinearSegmentedKind {
     Height,
     Color,
 }
 
+/// Guards one-time registration of the loader advance system in the app schedule.
 #[derive(Resource)]
 struct LinearDemoSystemsRegistered;
 
+/// Builds the `CUP-B02` page with an animated determinate loader and preset bars.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -239,6 +248,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     });
 }
 
+/// Maps a height choice index to its bar height in dp.
 fn height_for(index: u32) -> f32 {
     match index {
         0 => 2.0,
@@ -248,6 +258,7 @@ fn height_for(index: u32) -> f32 {
     }
 }
 
+/// Maps a colour choice index to an optional overriding bar colour.
 fn color_for(index: u32) -> Option<CupertinoDynamicColor> {
     match index {
         1 => Some(CupertinoColors::SYSTEM_GREEN),
@@ -257,6 +268,7 @@ fn color_for(index: u32) -> Option<CupertinoDynamicColor> {
     }
 }
 
+/// Returns the display name for a colour choice index used in the status line.
 fn color_name(index: u32) -> &'static str {
     match index {
         1 => "system green",
@@ -266,6 +278,7 @@ fn color_name(index: u32) -> &'static str {
     }
 }
 
+/// Formats the loader progress, speed, state, height, and colour as status text.
 fn format_linear_status(state: LinearDemoState) -> String {
     format!(
         "Loader: {:.0}% · speed {:.2}/s · {} · height {:.1} dp · color {}",
@@ -277,6 +290,8 @@ fn format_linear_status(state: LinearDemoState) -> String {
     )
 }
 
+/// Advances the live loader progress each frame and mirrors it into the bar
+/// and sliders.
 fn advance_linear_demo_system(
     time: Option<Res<Time>>,
     mut states: Query<&mut LinearDemoState>,
@@ -323,6 +338,7 @@ fn advance_linear_demo_system(
     }
 }
 
+/// Sets the loader progress from the slider and pauses the advance.
 fn on_progress_changed(
     changed: On<CupertinoSliderChanged>,
     controls: Query<&LinearSliderKind>,
@@ -337,6 +353,7 @@ fn on_progress_changed(
     }
 }
 
+/// Stores the loader advance speed from the slider value.
 fn on_speed_changed(
     changed: On<CupertinoSliderChanged>,
     controls: Query<&LinearSliderKind>,
@@ -350,6 +367,7 @@ fn on_speed_changed(
     }
 }
 
+/// Stores the selected bar height choice from the segmented control.
 fn on_height_changed(
     changed: On<CupertinoSegmentedChanged>,
     controls: Query<&LinearSegmentedKind>,
@@ -363,6 +381,7 @@ fn on_height_changed(
     }
 }
 
+/// Stores the selected bar colour choice from the segmented control.
 fn on_color_changed(
     changed: On<CupertinoSegmentedChanged>,
     controls: Query<&LinearSegmentedKind>,
@@ -376,6 +395,7 @@ fn on_color_changed(
     }
 }
 
+/// Toggles whether the demo system advances the loader progress.
 fn on_toggle_run(
     event: On<CupertinoActivated>,
     buttons: Query<&LinearRunButton>,

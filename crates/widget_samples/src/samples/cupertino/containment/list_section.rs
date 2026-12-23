@@ -1,4 +1,4 @@
-//! `CUP-X06`: CupertinoListSection (`cupertino-cupertinolistsection`).
+//! `CUP-X06`: `CupertinoListSection` (`cupertino-cupertinolistsection`).
 
 use bevy::prelude::*;
 use bevy_ui_cupertino::{
@@ -14,6 +14,7 @@ use super::common::{
     spawn_scroll_body, spawn_text, spawn_text_weighted,
 };
 
+/// Stores which section features the demo toggles currently show or hide.
 #[derive(Component, Clone, Copy)]
 struct SectionDemoState {
     leading_icons: bool,
@@ -31,6 +32,7 @@ impl Default for SectionDemoState {
     }
 }
 
+/// Identifies which section feature a toggle switch controls.
 #[derive(Component, Clone, Copy)]
 enum SectionToggle {
     LeadingIcons,
@@ -38,12 +40,16 @@ enum SectionToggle {
     WideInset,
 }
 
+/// Marks the switch that flips the global appearance between light and dark.
 #[derive(Component)]
 struct DarkAppearanceSwitch;
 
+/// Marks the container rebuilt with fresh sections whenever a toggle changes.
 #[derive(Component)]
 struct SectionHolder;
 
+/// Builds the `CUP-X06` page with toggleable base and inset-grouped list
+/// sections.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -120,6 +126,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     spawn_demo_sections(cx.commands, holder, theme, SectionDemoState::default());
 }
 
+/// Spawns the current base and inset-grouped demo sections under the holder node.
 fn spawn_demo_sections(
     commands: &mut Commands,
     parent: Entity,
@@ -205,6 +212,7 @@ fn spawn_demo_sections(
         .spawn(commands, parent, theme);
 }
 
+/// Updates the demo state from a toggle switch and rebuilds the demo sections.
 fn on_section_toggle_changed(
     changed: On<CupertinoSwitchChanged>,
     toggles: Query<&SectionToggle>,
@@ -234,6 +242,7 @@ fn on_section_toggle_changed(
     }
 }
 
+/// Flips the global theme brightness from the dark appearance switch.
 fn on_dark_switch_changed(
     changed: On<CupertinoSwitchChanged>,
     switches: Query<&DarkAppearanceSwitch>,
