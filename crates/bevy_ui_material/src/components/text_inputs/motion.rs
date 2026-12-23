@@ -204,6 +204,16 @@ impl Md3SearchAnchorMotion {
         1.0 - curved_progress(self.progress, self.reverse)
     }
 
+    /// Whether [`Self::advance`] would leave every field unchanged
+    /// for `expanded`, so callers can skip the mutable borrow on
+    /// idle frames (a no-op advance must not mark the component).
+    #[must_use]
+    pub(super) const fn advance_is_noop(self, expanded: bool) -> bool {
+        let target: f32 = if expanded { 1.0 } else { 0.0 };
+        expanded == self.was_expanded
+            && (self.settled_static || self.progress.to_bits() == target.to_bits())
+    }
+
     /// Advances the fade towards the expansion target by `delta_secs`.
     pub(super) fn advance(&mut self, expanded: bool, delta_secs: f32, reduced_motion: bool) {
         if self.settled_static && expanded == self.was_expanded {

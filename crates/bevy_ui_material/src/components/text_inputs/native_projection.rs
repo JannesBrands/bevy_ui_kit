@@ -51,6 +51,7 @@
 //! keep the bidirectional bridge in `native_sync`, which owns buffers
 //! that never pass through `apply_text_edits`.
 
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::Changed;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
@@ -122,10 +123,10 @@ pub fn project_native_text_edits_system(
 fn project_field_text(
     commands: &mut Commands,
     owner: Entity,
-    mut state: bevy::ecs::change_detection::Mut<'_, Md3TextFieldState>,
+    mut state: Mut<'_, Md3TextFieldState>,
     read_only: bool,
-    native: &mut Md3NativeTextInput,
-    editable: &mut EditableText,
+    native: &mut Mut<'_, Md3NativeTextInput>,
+    editable: &mut Mut<'_, EditableText>,
     font_context: Option<&mut bevy::text::FontCx>,
     layout_context: Option<&mut bevy::text::LayoutCx>,
 ) {
@@ -159,17 +160,17 @@ fn project_field_text(
         apply_native_selection(editable, &mut state);
         record_synced_selection(native, state.cursor, state.selection);
     }
-    project_field_preedit(editable, &mut state, font_context, layout_context);
+    project_field_preedit(&mut *editable, &mut state, font_context, layout_context);
 }
 
 /// Pull phase for one search mirror (strictly single-line, no masking).
 fn project_search_text(
     commands: &mut Commands,
     owner: Entity,
-    mut state: bevy::ecs::change_detection::Mut<'_, Md3SearchState>,
+    mut state: Mut<'_, Md3SearchState>,
     read_only: bool,
-    native: &mut Md3NativeTextInput,
-    editable: &mut EditableText,
+    native: &mut Mut<'_, Md3NativeTextInput>,
+    editable: &mut Mut<'_, EditableText>,
 ) {
     let text_diverged = editable.value() != native.synced_value.as_str();
     if text_diverged && !read_only {

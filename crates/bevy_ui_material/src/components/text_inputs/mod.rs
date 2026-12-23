@@ -70,9 +70,10 @@ use self::animation::{
 };
 use self::caret_paint::{blink_text_field_caret_system, sync_headless_field_viewport_system};
 use self::decoration::sync_text_field_decoration_system;
+use self::enabled_sync::sync_text_field_enabled_system;
 use self::focus_ring_sync::sync_text_field_focus_ring_system;
 use self::interaction::sync_clear_actions_system;
-use self::visual_sync::{sync_text_field_affixes_system, sync_text_field_enabled_system};
+use self::visual_sync::sync_text_field_affixes_system;
 use self::visual_sync_ime::{bridge_ime_state_system, drain_bevy_ime_system};
 
 mod a11y_text_actions;
@@ -82,6 +83,7 @@ mod autocomplete_state;
 mod caret_paint;
 pub(crate) mod decoration;
 mod editing_value;
+mod enabled_sync;
 mod focus_ring_sync;
 mod form_field;
 mod interaction;
@@ -111,6 +113,7 @@ mod text_state_insert;
 mod text_state_lines_reveal;
 mod text_state_movement;
 mod visual_sync;
+mod visual_sync_a11y;
 mod visual_sync_ime;
 
 pub use animation::animate_text_field_visuals_system;

@@ -350,13 +350,15 @@ pub fn advance_text_field_long_press_system(
         let pressed = gesture.active
             || interaction.is_some_and(|state| state.pressed)
             || entity_or_descendant_is_pressed(entity, &children, &pickings, &mut descendant_stack);
-        if advance_md3_touch_long_press(
-            &mut gesture,
-            pressed,
-            disabled,
-            delta_secs,
-            long_press_secs,
-        ) {
+        if ((pressed && !disabled) || gesture.active)
+            && advance_md3_touch_long_press(
+                &mut gesture,
+                pressed,
+                disabled,
+                delta_secs,
+                long_press_secs,
+            )
+        {
             commands.trigger(Md3LongPress { entity });
         }
     }

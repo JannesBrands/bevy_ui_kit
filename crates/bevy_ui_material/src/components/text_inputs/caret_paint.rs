@@ -61,6 +61,7 @@ use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
+use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::Without;
 use bevy::ecs::system::{Commands, Query, Res};
@@ -517,7 +518,11 @@ pub(super) fn blink_text_field_caret_system(
                         let mut extents_content = scroll_state.content_extent;
                         extents_content.x = content_width;
                         extents_content.y = 0.0;
-                        scroll_state.set_extents(extents_viewport, extents_content);
+                        if scroll_state.viewport_extent != extents_viewport
+                            || scroll_state.content_extent != extents_content
+                        {
+                            scroll_state.set_extents(extents_viewport, extents_content);
+                        }
                         if snapshot.focused
                             && !hold_active
                             && let Some(caret) = metrics
@@ -551,7 +556,11 @@ pub(super) fn blink_text_field_caret_system(
                     let mut extents_content = scroll_state.content_extent;
                     extents_content.x = 0.0;
                     extents_content.y = content_height;
-                    scroll_state.set_extents(extents_viewport, extents_content);
+                    if scroll_state.viewport_extent != extents_viewport
+                        || scroll_state.content_extent != extents_content
+                    {
+                        scroll_state.set_extents(extents_viewport, extents_content);
+                    }
                     if snapshot.native_here {
                         native_margins.entry(owner).or_default().1 =
                             Some((CARET_SCROLL_PADDING_DP / viewport_height).clamp(0.0, 0.5));
@@ -615,13 +624,29 @@ pub(super) fn blink_text_field_caret_system(
         let signature_changed =
             caret.blink_signature_seen && caret.blink_signature != snapshot.signature;
         if focused && (!caret.was_focused || signature_changed) {
-            caret.blink_elapsed_secs = 0.0;
+            caret
+                .reborrow()
+                .map_unchanged(|caret| &mut caret.blink_elapsed_secs)
+                .set_if_neq(0.0);
         }
-        caret.was_focused = focused;
-        caret.blink_signature = snapshot.signature;
-        caret.blink_signature_seen = true;
+        caret
+            .reborrow()
+            .map_unchanged(|caret| &mut caret.was_focused)
+            .set_if_neq(focused);
+        caret
+            .reborrow()
+            .map_unchanged(|caret| &mut caret.blink_signature)
+            .set_if_neq(snapshot.signature);
+        caret
+            .reborrow()
+            .map_unchanged(|caret| &mut caret.blink_signature_seen)
+            .set_if_neq(true);
         if focused && !reduced_motion {
-            caret.blink_elapsed_secs += delta_secs;
+            let elapsed = caret.blink_elapsed_secs + delta_secs;
+            caret
+                .reborrow()
+                .map_unchanged(|caret| &mut caret.blink_elapsed_secs)
+                .set_if_neq(elapsed);
         }
         // Reduced Motion keeps the caret steadily visible (the
         // documented WP-7 accessibility deviation from Flutter's
@@ -642,11 +667,13 @@ pub(super) fn blink_text_field_caret_system(
             background.0 = snapshot.caret_color;
         }
         if let Some(token) = snapshot.caret_token {
-            match theme_background.as_deref_mut() {
-                Some(binding) if binding.0 != token => {
-                    binding.0 = token;
+            match theme_background.as_mut() {
+                Some(binding) => {
+                    binding
+                        .reborrow()
+                        .map_unchanged(|binding| &mut binding.0)
+                        .set_if_neq(token);
                 }
-                Some(_) => {}
                 None => {
                     commands
                         .entity(caret_entity)

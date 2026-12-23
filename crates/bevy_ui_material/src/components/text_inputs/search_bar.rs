@@ -70,7 +70,7 @@ use super::text_field_pointer::{
     on_text_field_pointer_press,
 };
 use super::text_state::native_editable_text;
-use super::visual_sync::sync_a11y_text_geometry;
+use super::visual_sync_a11y::init_a11y_text_geometry;
 
 /// Builder for a Material Design 3 search surface.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -414,7 +414,7 @@ impl Md3Search {
         }
         // WP-9/T28: spawn-time grapheme geometry (see `Md3TextField`).
         let (anchor, caret) = self.state.a11y_text_selection_graphemes();
-        sync_a11y_text_geometry(
+        init_a11y_text_geometry(
             &mut a11y,
             &self.state.query,
             anchor,
