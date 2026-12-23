@@ -1,7 +1,5 @@
 //! Shared helpers for the Reactive & Controlled samples.
 
-use std::hash::Hash;
-
 use bevy::a11y::AccessibilityNode;
 use bevy::ecs::schedule::Schedules;
 use bevy::input_focus::tab_navigation::TabIndex;
@@ -12,12 +10,12 @@ use bevy_ui_foundation::{
     sync_reactive_effects_system, sync_reactive_progress_system, sync_reactive_text_system,
     sync_reactive_visible_system,
 };
+use std::hash::Hash;
 
+pub(super) use super::super::shared::{MUTED, PANEL, PANEL_LIGHT, TEXT, caption, set_text};
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
-pub(super) const PANEL: Color = Color::srgb(0.12, 0.14, 0.20);
-pub(super) const PANEL_LIGHT: Color = Color::srgb(0.17, 0.20, 0.28);
 pub(super) const ACCENT: Color = Color::srgb(0.26, 0.45, 0.86);
 pub(super) const ACCENT2: Color = Color::srgb(0.82, 0.48, 0.30);
 /// Dark text colour for labels painted on [`ACCENT2`]: white on ACCENT2
@@ -25,8 +23,6 @@ pub(super) const ACCENT2: Color = Color::srgb(0.82, 0.48, 0.30);
 /// text; this dark tone reaches ~5.4:1 (audit FND-R05).
 pub(super) const ON_ACCENT2: Color = Color::srgb(0.16, 0.09, 0.05);
 pub(super) const ACCENT3: Color = Color::srgb(0.30, 0.68, 0.48);
-pub(super) const MUTED: Color = Color::srgb(0.68, 0.72, 0.80);
-pub(super) const TEXT: Color = Color::srgb(0.94, 0.96, 1.0);
 
 /// Spawns the category's dark rounded demo panel.
 pub(super) fn panel(
@@ -43,18 +39,6 @@ pub(super) fn panel(
         .rounded(12.0)
         .bg(PANEL)
         .cross_axis_alignment(CrossAxisAlignment::Start)
-        .spawn_into(cx.commands, Some(parent))
-}
-
-/// Small muted caption text.
-pub(super) fn caption(
-    cx: &mut SampleContext<'_, '_, '_>,
-    parent: Entity,
-    text: impl Into<String>,
-) -> Entity {
-    UiText::new(text)
-        .size(12.0)
-        .color(MUTED)
         .spawn_into(cx.commands, Some(parent))
 }
 
@@ -86,13 +70,6 @@ pub(super) fn button(
         .entity(entity)
         .insert((TabIndex(0), properties, AccessibilityNode(node)));
     entity
-}
-
-/// Updates a label entity's `Text` component.
-pub(super) fn set_text(texts: &mut Query<&mut Text>, entity: Entity, message: impl Into<String>) {
-    if let Ok(mut text) = texts.get_mut(entity) {
-        text.0 = message.into();
-    }
 }
 
 /// Resource representing a bound reactive value.

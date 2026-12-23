@@ -8,14 +8,13 @@ use bevy::ui::{AlignItems, JustifyContent};
 use bevy_ui_foundation::prelude::*;
 use bevy_ui_foundation::{AnimatedPrimitiveCompleted, InkWell};
 
+pub(super) use super::super::shared::{
+    MUTED, PANEL, PANEL_LIGHT, TEXT, caption, set_text, wrap_row,
+};
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
-pub(super) const PANEL: Color = Color::srgb(0.12, 0.14, 0.20);
-pub(super) const PANEL_LIGHT: Color = Color::srgb(0.17, 0.20, 0.28);
 pub(super) const BORDER: Color = Color::srgb(0.26, 0.31, 0.42);
-pub(super) const TEXT: Color = Color::srgb(0.94, 0.96, 1.0);
-pub(super) const MUTED: Color = Color::srgb(0.68, 0.72, 0.80);
 pub(super) const ACCENT: Color = Color::srgb(0.36, 0.56, 0.96);
 pub(super) const ACCENT2: Color = Color::srgb(0.92, 0.55, 0.30);
 pub(super) const ACCENT3: Color = Color::srgb(0.32, 0.76, 0.52);
@@ -69,36 +68,6 @@ pub(super) fn stage(
         .spawn_into(cx.commands, Some(parent))
 }
 
-/// Spawns a full-width wrapping row for controls or specimens.
-pub(super) fn wrap_row(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) -> Entity {
-    cx.commands
-        .spawn((
-            Node {
-                width: Val::Percent(100.0),
-                flex_direction: FlexDirection::Row,
-                flex_wrap: FlexWrap::Wrap,
-                align_items: AlignItems::Center,
-                column_gap: Val::Px(8.0),
-                row_gap: Val::Px(8.0),
-                ..default()
-            },
-            ChildOf(parent),
-        ))
-        .id()
-}
-
-/// Small muted caption label.
-pub(super) fn caption(
-    cx: &mut SampleContext<'_, '_, '_>,
-    parent: Entity,
-    text: impl Into<String>,
-) -> Entity {
-    UiText::new(text)
-        .size(12.0)
-        .color(MUTED)
-        .spawn_into(cx.commands, Some(parent))
-}
-
 /// Panel heading text.
 pub(super) fn heading(
     cx: &mut SampleContext<'_, '_, '_>,
@@ -144,13 +113,6 @@ pub(super) fn button(
         .spawn_into(cx.commands, Some(parent));
     cx.commands.entity(entity).insert(TabIndex(0));
     entity
-}
-
-/// Updates a text label component's string.
-pub(super) fn set_text(texts: &mut Query<&mut Text>, entity: Entity, message: impl Into<String>) {
-    if let Ok(mut text) = texts.get_mut(entity) {
-        text.0 = message.into();
-    }
 }
 
 /// Observes `AnimatedPrimitiveCompleted` on `entity` and updates `label`.

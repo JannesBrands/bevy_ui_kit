@@ -16,6 +16,7 @@ pub mod motion;
 pub mod reactive;
 #[cfg(feature = "cat-foundation-scroll")]
 pub mod scroll;
+mod shared;
 
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     #[cfg(feature = "cat-foundation-layout")]

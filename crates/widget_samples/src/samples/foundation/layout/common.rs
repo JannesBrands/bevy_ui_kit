@@ -4,16 +4,14 @@ use bevy::prelude::*;
 use bevy::ui::{AlignItems, JustifyContent};
 use bevy_ui_foundation::prelude::*;
 
+pub(super) use super::super::shared::{MUTED, PANEL, PANEL_LIGHT, caption};
 use crate::runtime::SampleContext;
 use crate::ui::Fluid;
 
-pub(super) const PANEL: Color = Color::srgb(0.12, 0.14, 0.20);
-pub(super) const PANEL_LIGHT: Color = Color::srgb(0.17, 0.20, 0.28);
 pub(super) const ACCENT: Color = Color::srgb(0.26, 0.45, 0.86);
 pub(super) const ACCENT2: Color = Color::srgb(0.80, 0.44, 0.28);
 pub(super) const ACCENT3: Color = Color::srgb(0.28, 0.66, 0.46);
 pub(super) const ACCENT4: Color = Color::srgb(0.58, 0.40, 0.80);
-pub(super) const MUTED: Color = Color::srgb(0.68, 0.72, 0.80);
 
 /// Spawns a dark rounded demo panel with a fixed size.
 pub(super) fn panel(
@@ -78,16 +76,4 @@ pub(super) fn button(
     text: impl Into<String>,
 ) -> Entity {
     crate::ui::neutral_button(cx, parent, text)
-}
-
-/// Spawns a muted caption label.
-pub(super) fn caption(
-    cx: &mut SampleContext<'_, '_, '_>,
-    parent: Entity,
-    text: impl Into<String>,
-) -> Entity {
-    UiText::new(text)
-        .size(12.0)
-        .color(MUTED)
-        .spawn_into(cx.commands, Some(parent))
 }

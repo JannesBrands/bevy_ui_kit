@@ -16,6 +16,7 @@ pub mod navigation;
 pub mod pickers;
 #[cfg(feature = "cat-cupertino-selection")]
 pub mod selection;
+mod shared;
 #[cfg(feature = "cat-cupertino-text_inputs")]
 pub mod text_inputs;
 
