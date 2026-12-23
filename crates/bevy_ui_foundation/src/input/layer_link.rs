@@ -22,6 +22,7 @@
 
 use super::overlay_anchor::{DEFAULT_OVERLAY_FLIP_MARGIN, ancestor_root_rect};
 use crate::core::logical_rect;
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::component::Component;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::system::Query;
@@ -374,7 +375,7 @@ pub fn sync_layer_links_system(
 
 /// Writes absolute `left`/`top` on `node` when they (or the position type)
 /// differ from `local`.
-fn write_absolute(node: &mut Node, local: Vec2) {
+fn write_absolute(node: &mut Mut<'_, Node>, local: Vec2) {
     let left = Val::Px(local.x);
     let top = Val::Px(local.y);
     if node.position_type != PositionType::Absolute {

@@ -121,6 +121,7 @@ pub(crate) use tweens::{step_tween_colors_system, step_tweens_system};
 use super::animated_box::AnimatedPrimitiveCompleted;
 use super::spring::{ReducedMotionStyle, UiMotionConfig};
 use crate::layout::TickerGate;
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::time::Time;
@@ -191,7 +192,7 @@ pub(super) fn step_simple_system<S>(
 
 /// Writes seeded (pixel) edges of `value` into `target`; `Val::Auto`
 /// edges keep the authored value untouched.
-pub(super) fn write_seeded_edges(target: &mut UiRect, value: &UiRect) {
+pub(super) fn write_seeded_edges(mut target: Mut<'_, UiRect>, value: &UiRect) {
     if value.left != Val::Auto && target.left != value.left {
         target.left = value.left;
     }

@@ -307,7 +307,7 @@ pub fn veto_secure_clipboard_edits_system(
 }
 
 /// Mirrors the native limits of a field onto its buffer.
-fn sync_native_flags(editable: &mut EditableText, state: &CupertinoTextFieldState) {
+fn sync_native_flags(editable: &mut Mut<'_, EditableText>, state: &CupertinoTextFieldState) {
     if editable.max_characters != state.max_chars {
         editable.max_characters = state.max_chars;
     }
@@ -342,8 +342,8 @@ fn sync_native_flags(editable: &mut EditableText, state: &CupertinoTextFieldStat
 /// that is the pull phase's job.
 fn push_native_field(
     state: Mut<'_, CupertinoTextFieldState>,
-    mirror: &mut CupertinoNativeTextInput,
-    editable: &mut EditableText,
+    mirror: &mut Mut<'_, CupertinoNativeTextInput>,
+    editable: &mut Mut<'_, EditableText>,
 ) {
     if !state.is_changed() && mirror.has_synced_selection {
         return;
@@ -376,8 +376,8 @@ fn push_native_field(
 /// are grapheme indices in both geometries (the masked stand has one
 /// bullet per cluster), so the queued moves step graphemes directly.
 fn push_state_value(
-    mirror: &mut CupertinoNativeTextInput,
-    editable: &mut EditableText,
+    mirror: &mut Mut<'_, CupertinoNativeTextInput>,
+    editable: &mut Mut<'_, EditableText>,
     representation: &str,
     cursor: usize,
     anchor: Option<usize>,
@@ -439,7 +439,7 @@ fn queue_selection_edits(
 
 /// Records the agreed caret/anchor and marks the baseline established.
 fn record_synced_selection(
-    mirror: &mut CupertinoNativeTextInput,
+    mirror: &mut Mut<'_, CupertinoNativeTextInput>,
     cursor: usize,
     anchor: Option<usize>,
 ) {
@@ -499,8 +499,8 @@ fn sync_headless_field(
     owner: Entity,
     mut state: Mut<'_, CupertinoTextFieldState>,
     read_only: bool,
-    mirror: &mut CupertinoNativeTextInput,
-    editable: &mut EditableText,
+    mirror: &mut Mut<'_, CupertinoNativeTextInput>,
+    editable: &mut Mut<'_, EditableText>,
 ) {
     let state_changed = state.is_changed();
     let diverged = editable.value() != mirror.synced_value.as_str();
@@ -591,7 +591,7 @@ fn pull_native_text(
 /// Projects the native compose state onto the controller state's
 /// `preedit` (display splice only; the committed value stays in the
 /// buffer). Clears on commit/cancel, when no compose range remains.
-fn project_preedit(editable: &EditableText, state: &mut CupertinoTextFieldState) {
+fn project_preedit(editable: &EditableText, state: &mut Mut<'_, CupertinoTextFieldState>) {
     match native_preedit(editable) {
         Some(preedit) => {
             if state.preedit != preedit {

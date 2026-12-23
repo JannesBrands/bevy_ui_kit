@@ -360,7 +360,11 @@ fn sync_flex_baseline(
             applied_margin_top,
         } = &mut *stamp;
         if let Ok(mut node) = nodes.get_mut(entity) {
-            release_margin_top_stamp(&mut node.margin.top, *base_margin_top, applied_margin_top);
+            release_margin_top_stamp(
+                node.reborrow().map_unchanged(|node| &mut node.margin.top),
+                *base_margin_top,
+                applied_margin_top,
+            );
             if node.align_self == AlignSelf::FlexStart {
                 node.align_self = AlignSelf::Auto;
             }
@@ -427,7 +431,11 @@ fn sync_flex_baseline(
                     // it is what lets a later disqualifying release
                     // restore the host alignment.
                     if let Ok(mut node) = nodes.get_mut(item) {
-                        release_margin_top_stamp(&mut node.margin.top, base, &mut applied);
+                        release_margin_top_stamp(
+                            node.reborrow().map_unchanged(|node| &mut node.margin.top),
+                            base,
+                            &mut applied,
+                        );
                     }
                     if let Ok(mut stamp) = stamps.get_mut(item) {
                         stamp.1.base_margin_top = base;
@@ -443,7 +451,11 @@ fn sync_flex_baseline(
                 // and leave the alignment exactly as the host set it.
                 if has_record {
                     if let Ok(mut node) = nodes.get_mut(item) {
-                        release_margin_top_stamp(&mut node.margin.top, base, &mut applied);
+                        release_margin_top_stamp(
+                            node.reborrow().map_unchanged(|node| &mut node.margin.top),
+                            base,
+                            &mut applied,
+                        );
                     }
                     commands.entity(item).remove::<FlexBaselineNode>();
                 }
@@ -460,7 +472,12 @@ fn sync_flex_baseline(
                 _ => 0.0,
             };
             let changed = nodes.get_mut(item).is_ok_and(|mut node| {
-                apply_margin_top_stamp(&mut node.margin.top, &mut base, &mut applied, extra)
+                apply_margin_top_stamp(
+                    node.reborrow().map_unchanged(|node| &mut node.margin.top),
+                    &mut base,
+                    &mut applied,
+                    extra,
+                )
             });
             let recorded = if changed || applied.is_some() {
                 if let Ok(mut stamp) = stamps.get_mut(item) {

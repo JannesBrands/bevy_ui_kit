@@ -33,7 +33,10 @@ pub(crate) fn step_paddings_system(
         let completed = state.step(dt_secs, reduced_motion, style);
         // Only seeded (pixel) edges are written; `Val::Auto` keeps the
         // authored edge untouched.
-        super::write_seeded_edges(&mut node.padding, &state.padding_value());
+        super::write_seeded_edges(
+            node.reborrow().map_unchanged(|node| &mut node.padding),
+            &state.padding_value(),
+        );
         if completed && state.emit_on_end {
             commands.trigger(AnimatedPrimitiveCompleted { entity });
         }

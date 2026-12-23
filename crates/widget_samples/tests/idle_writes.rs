@@ -1,5 +1,5 @@
-//! Sample pages must not lay out their texts again while nothing changes
-//! (issue #137).
+//! Sample pages must not lay out their texts and nodes again while nothing
+//! changes (issues #137 and #141).
 #![cfg(all(feature = "runtime-cupertino", feature = "runtime-material"))]
 #![allow(clippy::expect_used, reason = "test setup")]
 
@@ -7,8 +7,9 @@ use std::time::Duration;
 
 use bevy::app::App;
 use bevy::prelude::*;
-use bevy::text::{Font, LetterSpacing, LineHeight, TextFont, TextLayout};
+use bevy::text::{EditableText, Font, LetterSpacing, LineHeight, TextFont, TextLayout};
 use bevy::time::TimeUpdateStrategy;
+use bevy::ui::ContentSize;
 use widget_samples::runtime::{SampleContext, SampleEnv};
 
 /// Texts changed on the current frame.
@@ -31,6 +32,28 @@ fn record_changed_texts(
     changed.0 = texts
         .iter()
         .map(|(text, font)| (text.0.clone(), font.clone()))
+        .collect();
+}
+
+/// Nodes and text inputs changed on the current frame.
+#[derive(Resource, Default)]
+struct ChangedNodes(Vec<String>);
+
+fn record_changed_nodes(
+    nodes: Query<(Entity, &Node), Changed<Node>>,
+    inputs: Query<Entity, Or<(Changed<EditableText>, Changed<ContentSize>)>>,
+    texts: Query<(), With<Text>>,
+    mut changed: ResMut<ChangedNodes>,
+) {
+    changed.0 = nodes
+        .iter()
+        .map(|(entity, node)| format!("{entity} {node:?}"))
+        .chain(
+            inputs
+                .iter()
+                .filter(|entity| !texts.contains(*entity))
+                .map(|entity| format!("text input {entity}")),
+        )
         .collect();
 }
 
@@ -82,7 +105,8 @@ fn sample_app(route: &str) -> App {
         50,
     )))
     .init_resource::<ChangedTexts>()
-    .add_systems(Last, record_changed_texts);
+    .init_resource::<ChangedNodes>()
+    .add_systems(Last, (record_changed_texts, record_changed_nodes));
 
     let env = SampleEnv::default();
     let md3_theme = app.world().resource::<bevy_ui_material::Md3Theme>().clone();
@@ -154,4 +178,43 @@ fn cupertino_text_fields_do_not_write_their_fonts() {
 #[test]
 fn foundation_texts_do_not_write_their_style() {
     assert_idle_texts("foundation-viewanchor-viewcollection");
+}
+
+/// Every page has a widget whose system used to write its unchanged [`Node`]
+/// or text input on every frame.
+#[test]
+fn settled_pages_do_not_write_their_nodes() {
+    let mut failures = Vec::new();
+    for route in [
+        "cupertino-cupertinoscrollbar",
+        "cupertino-cupertinotextfield",
+        "foundation-animatedbox",
+        "foundation-animatedpadding",
+        "foundation-baseline",
+        "foundation-constrainedbox",
+        "foundation-custommultichildlayout",
+        "foundation-ignorebaseline",
+        "foundation-leaderlink-followerlink",
+        "foundation-sizedbox",
+        "foundation-sliverlist",
+        "material-md3datepicker",
+        "material-md3timepicker",
+    ] {
+        let mut app = sample_app(route);
+        for _ in 0..40 {
+            app.update();
+        }
+        for _ in 0..2 {
+            app.update();
+            let changed = &app.world().resource::<ChangedNodes>().0;
+            if !changed.is_empty() {
+                failures.push(format!("{route}: {} writes, {}", changed.len(), changed[0]));
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "written on an idle frame:\n{}",
+        failures.join("\n")
+    );
 }

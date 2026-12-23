@@ -74,7 +74,7 @@ use super::forms::FormFieldState;
 use super::text_ime::{NativeTextInputActive, TextEditingDelta, TextEditingDeltaApplied};
 use crate::numeric::{f32_to_usize, usize_to_f32};
 use crate::text::{grapheme_count, next_grapheme_boundary, truncate_graphemes};
-use bevy::ecs::change_detection::DetectChanges;
+use bevy::ecs::change_detection::{DetectChanges, Mut};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::message::MessageWriter;
@@ -578,8 +578,8 @@ fn push_deferred(mirror: &FormFieldNativeTextInput, editable: &EditableText) -> 
 /// so an idle push writes nothing.
 fn push_state_value(
     field: &FormFieldState,
-    mirror: &mut FormFieldNativeTextInput,
-    editable: &mut EditableText,
+    mirror: &mut Mut<'_, FormFieldNativeTextInput>,
+    editable: &mut Mut<'_, EditableText>,
 ) {
     if editable.max_characters != field.max_length {
         editable.max_characters = field.max_length;
@@ -829,7 +829,7 @@ pub fn project_native_text_edits_system(
 
 /// Projects the native compose state onto a field's preedit mirror
 /// (display splice only; the committed value stays the buffer value).
-fn project_preedit(field: &mut FormFieldState, preedit: Option<String>) {
+fn project_preedit(field: &mut Mut<'_, FormFieldState>, preedit: Option<String>) {
     if field.ime_preedit != preedit {
         match preedit {
             Some(text) => field.set_ime_preedit(text),

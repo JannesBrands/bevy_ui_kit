@@ -64,8 +64,14 @@ pub(crate) fn step_boxes_system(
         }
         // Only seeded (pixel) padding/margin edges are written; `Val::Auto`
         // keeps the authored edge untouched.
-        super::write_seeded_edges(&mut node.padding, &state.padding_value());
-        super::write_seeded_edges(&mut node.margin, &state.margin_value());
+        super::write_seeded_edges(
+            node.reborrow().map_unchanged(|node| &mut node.padding),
+            &state.padding_value(),
+        );
+        super::write_seeded_edges(
+            node.reborrow().map_unchanged(|node| &mut node.margin),
+            &state.margin_value(),
+        );
         if let Some(next) = state.bg_value() {
             match background {
                 Some(mut fill) if fill.0 != next => {

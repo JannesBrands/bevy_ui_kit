@@ -23,6 +23,7 @@ use super::runtime_common::{
 };
 use super::runtime_flex::{FlexChildKind, FlexContainerNode};
 use crate::numeric::finite_or;
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::system::Query;
@@ -236,7 +237,12 @@ fn bound_changed(current: Val, desired: Val) -> bool {
 }
 
 /// Writes one bound when it actually changes.
-fn write_bound(node: &mut Node, set: impl FnOnce(&mut Node, Val), current: Val, desired: Val) {
+fn write_bound(
+    node: &mut Mut<'_, Node>,
+    set: impl FnOnce(&mut Node, Val),
+    current: Val,
+    desired: Val,
+) {
     if bound_changed(current, desired) {
         set(node, desired);
     }

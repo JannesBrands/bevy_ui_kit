@@ -60,6 +60,7 @@ use super::{
 };
 
 use crate::foundations::haptics::{CupertinoHapticKind, CupertinoHapticRequested};
+use bevy::ecs::change_detection::Mut;
 use bevy_ui_foundation::EasingCurve;
 use bevy_ui_foundation::ScrollBehaviorResource;
 use bevy_ui_foundation::ScrollConfig;
@@ -893,7 +894,7 @@ fn traversable_track_length(axis: ScrollAxis, viewport_extent: bevy::math::Vec2)
 /// Pins the track node's main-axis length to the traversable extent
 /// and clears the trailing inset (the foundation sync's pin for its
 /// own bars), once the viewport is measured.
-fn pin_track_length(node: &mut Node, axis: ScrollAxis, viewport_extent: bevy::math::Vec2) {
+fn pin_track_length(node: &mut Mut<'_, Node>, axis: ScrollAxis, viewport_extent: bevy::math::Vec2) {
     let traversable = traversable_track_length(axis, viewport_extent);
     if !traversable.is_finite() || traversable <= 0.0 {
         return;
@@ -927,7 +928,7 @@ fn pin_track_length(node: &mut Node, axis: ScrollAxis, viewport_extent: bevy::ma
 /// track; paint-mirrored (reversed) views mirror the start, as in
 /// the foundation sync pass.
 fn paint_thumb_geometry(
-    node: &mut Node,
+    node: &mut Mut<'_, Node>,
     visibility: &CupertinoScrollbarVisibility,
     state: &crate::foundation::ScrollViewState,
 ) {

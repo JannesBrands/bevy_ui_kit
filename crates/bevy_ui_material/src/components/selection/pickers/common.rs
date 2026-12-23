@@ -13,6 +13,7 @@ use crate::foundations::state_layer::StateLayerTokens;
 use crate::foundations::theme::{Md3Theme, ThemeTextColor};
 use crate::foundations::typography::{ThemeTypography, TypeScaleToken};
 use bevy::color::Alpha;
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -737,7 +738,7 @@ impl<Mode: Copy + PartialEq> PickerContainerAnim<Mode> {
     /// switch runs the 200 ms `Curves.easeIn` container animation, Reduced
     /// Motion (or a non-finite delta) snaps to the target, and the settled
     /// height returns to auto.
-    pub(super) fn advance(&mut self, node: &mut Node, dt_secs: f32, reduced_motion: bool) {
+    pub(super) fn advance(&mut self, node: &mut Mut<'_, Node>, dt_secs: f32, reduced_motion: bool) {
         if !self.active {
             return;
         }

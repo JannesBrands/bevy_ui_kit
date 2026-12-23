@@ -53,6 +53,7 @@
 use super::runtime_flex::{FlexChildKind, FlexContainerNode};
 use crate::media_query::MediaQueryData;
 use crate::numeric::{finite_or, non_negative_or, usize_to_f32};
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
@@ -1152,7 +1153,7 @@ pub(super) fn bound_changed(current: Val, desired: Val) -> bool {
 /// Writes one min/max bound unless the current value is an unresolved
 /// percentage/viewport bound (see [`is_unresolved_bound`]) or already
 /// equals the desired value.
-pub(super) fn write_bound(node: &mut Node, axis: RuntimeAxis, is_min: bool, desired: Val) {
+pub(super) fn write_bound(node: &mut Mut<'_, Node>, axis: RuntimeAxis, is_min: bool, desired: Val) {
     let current = if is_min {
         min_extent_of(node, axis)
     } else {
