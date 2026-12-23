@@ -244,9 +244,11 @@ fn field_rows_match_the_flutter_floating_label_layout() {
 
     // WP-4/T2: Flutter M3 padding tables per variant (on the
     // decorated container children, B25-01).
+    // Outlined: 20 dp + 12 dp, split evenly because Flutter centres the
+    // text in the box (`input_decorator.dart:1156-1175`).
     assert_eq!(
         component::<Node>(&app, text_field_container(&app, outlined)).padding,
-        UiRect::new(Val::Px(12.0), Val::Px(12.0), Val::Px(20.0), Val::Px(12.0))
+        UiRect::new(Val::Px(12.0), Val::Px(12.0), Val::Px(16.0), Val::Px(16.0))
     );
     assert_eq!(
         component::<Node>(&app, text_field_container(&app, filled)).padding,
