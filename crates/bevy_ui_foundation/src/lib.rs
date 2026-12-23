@@ -809,6 +809,14 @@ fn register_ui_text_systems(app: &mut App) {
             .in_set(bevy::ui::UiSystems::PostLayout)
             .after(bevy::ui::widget::text_system),
     )
+    // Before the layout passes, which read the glyph positions.
+    .add_systems(
+        PostUpdate,
+        display::align_unwrapped_text_system
+            .in_set(bevy::ui::UiSystems::PostLayout)
+            .after(bevy::ui::widget::text_system)
+            .before(update_overflow_bars_system),
+    )
     // WP-11/M01+M02: selectable-text paint + handle/caret/toolbar
     // positioning in `Update` (one layout frame of lag, like the
     // portal positioning pass); the paint rewrite owns the text

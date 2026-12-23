@@ -41,6 +41,7 @@ mod opacity;
 mod selectable_text;
 mod selection_handles;
 mod text;
+mod text_align;
 mod text_direction;
 mod text_hit;
 mod text_layout_metrics;
@@ -88,6 +89,7 @@ pub use selection_handles::{
 pub use text::{
     DEFAULT_TEXT_FONT_SIZE, UiPinnedTextFont, UiText, UiTextAlign, UiTextWidthBasis, spawn_text,
 };
+pub use text_align::align_unwrapped_text_system;
 pub use text_direction::{UiDirectionality, nearest_ui_directionality};
 pub use text_hit::{
     TextGlyphHit, grapheme_hit_at_pointer, grapheme_hit_from_glyphs, grapheme_index_from_glyphs,
