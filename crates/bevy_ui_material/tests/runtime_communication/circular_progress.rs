@@ -4,6 +4,8 @@ use super::common::{
 
 use super::{EPS, visible_arc_ticks};
 
+use bevy::app::App;
+use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 
 use bevy::prelude::{BackgroundColor, Node, Val};
@@ -20,7 +22,10 @@ use bevy_ui_material::components::communication::{
     fast_out_slow_in,
 };
 
-use bevy_ui_material::{Md3Theme, SemanticToken};
+use bevy_ui_material::{
+    Md3ProgressIndicatorThemeData, Md3Theme, SemanticToken, ThemeBackgroundColor, ThemeBorderColor,
+    ThemeMode,
+};
 
 #[test]
 fn circular_progress_arc_reflects_value() {
@@ -458,6 +463,162 @@ fn indeterminate_circular_progress_cycles_four_colors() {
         app.world().entity(custom).get::<BorderColor>(),
         Some(&BorderColor::all(scheme.error))
     );
+}
+
+/// Circular track ticks must bind the theme track token, not
+/// a hard-coded `SecondaryContainer`: several frames, a runtime value
+/// change, and a brightness flip keep the configured colour. The 2023
+/// style paints the track only when a track colour is configured (theme
+/// role here), matching Flutter's `circularTrackColor` resolution.
+#[test]
+fn circular_track_theme_color_survives_theme_sync_and_brightness_change() {
+    let theme_data = Md3ProgressIndicatorThemeData {
+        color: Some(SemanticToken::Error),
+        track_color: Some(SemanticToken::Tertiary),
+        stop_color: Some(SemanticToken::Secondary),
+    };
+    let mut app = test_app_with_raised_clamp();
+    let ring = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3ProgressIndicator::circular()
+            .determinate(0.5)
+            .year2023(false)
+            .with_end_stop()
+            .theme_data(theme_data.clone())
+            .spawn(commands, parent, theme)
+    });
+    let ring_2023 = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3ProgressIndicator::circular()
+            .determinate(0.5)
+            .theme_data(theme_data)
+            .spawn(commands, parent, theme)
+    });
+    let default_ring = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3ProgressIndicator::circular()
+            .determinate(0.5)
+            .year2023(false)
+            .without_end_stop()
+            .spawn(commands, parent, theme)
+    });
+
+    let assert_ring = |app: &App, ring: Entity, with_stop: bool| {
+        let scheme = current_theme(app).color_scheme();
+        let world = app.world();
+        let children: Vec<Entity> = world
+            .get::<Children>(ring)
+            .into_iter()
+            .flatten()
+            .copied()
+            .collect();
+        let mut track = 0usize;
+        let mut arc = 0usize;
+        let mut stop = 0usize;
+        for child in &children {
+            let token = world
+                .get::<ThemeBackgroundColor>(*child)
+                .map(|t| t.0)
+                .expect("circular tick carries a theme binding");
+            assert_eq!(
+                world.get::<BackgroundColor>(*child).map(|c| c.0),
+                Some(scheme.color(token)),
+                "tick paints its bound token colour"
+            );
+            match token {
+                SemanticToken::Tertiary => track += 1,
+                SemanticToken::Error => arc += 1,
+                SemanticToken::Secondary => stop += 1,
+                other => panic!("unexpected circular token {other:?}"),
+            }
+        }
+        assert_eq!(track, 48, "every track tick keeps the theme track token");
+        assert_eq!(arc, 48, "every arc tick keeps the theme active token");
+        assert_eq!(stop, usize::from(with_stop));
+    };
+
+    for _ in 0..3 {
+        pump(&mut app, 0.1);
+    }
+    assert_ring(&app, ring, true);
+    assert_ring(&app, ring_2023, false);
+    // Default post-2023 ring: track stays SecondaryContainer, arc Primary.
+    {
+        let scheme = current_theme(&app).color_scheme();
+        let world = app.world();
+        let children: Vec<Entity> = world
+            .get::<Children>(default_ring)
+            .into_iter()
+            .flatten()
+            .copied()
+            .collect();
+        assert_eq!(children.len(), 96, "default ring owns arc + track ticks");
+        for child in &children {
+            let token = world
+                .get::<ThemeBackgroundColor>(*child)
+                .map(|t| t.0)
+                .expect("default tick token");
+            assert_eq!(
+                world.get::<BackgroundColor>(*child).map(|c| c.0),
+                Some(scheme.color(token))
+            );
+            assert!(
+                matches!(
+                    token,
+                    SemanticToken::Primary | SemanticToken::SecondaryContainer
+                ),
+                "default ring token {token:?}"
+            );
+        }
+    }
+
+    app.world_mut()
+        .get_mut::<Md3ProgressState>(ring)
+        .expect("progress state")
+        .set_value(0.25);
+    for _ in 0..3 {
+        pump(&mut app, 0.1);
+    }
+    assert_ring(&app, ring, true);
+
+    app.world_mut().resource_mut::<Md3Theme>().mode = ThemeMode::Dark;
+    for _ in 0..3 {
+        pump(&mut app, 0.1);
+    }
+    assert_ring(&app, ring, true);
+    assert_ring(&app, ring_2023, false);
+}
+
+/// Clearing a colour override gives an indeterminate ring back the role of
+/// its indicator theme.
+#[test]
+fn indeterminate_ring_restores_the_indicator_theme_binding() {
+    let mut app = test_app_with_raised_clamp();
+    let ring = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3ProgressIndicator::circular()
+            .indeterminate()
+            .theme_data(Md3ProgressIndicatorThemeData {
+                color: Some(SemanticToken::Error),
+                ..Default::default()
+            })
+            .spawn(commands, parent, theme)
+    });
+    let binding = |app: &App| {
+        app.world()
+            .get::<ThemeBorderColor>(ring)
+            .map(|token| token.0)
+    };
+    let set_override = |app: &mut App, color| {
+        app.world_mut()
+            .get_mut::<Md3ProgressState>(ring)
+            .expect("progress state")
+            .color_override = color;
+        pump(app, 0.1);
+        pump(app, 0.1);
+    };
+    pump(&mut app, 0.1);
+    assert_eq!(binding(&app), Some(SemanticToken::Error));
+    set_override(&mut app, Some(bevy::color::Color::WHITE));
+    assert_eq!(binding(&app), None, "the override owns the colour");
+    set_override(&mut app, None);
+    assert_eq!(binding(&app), Some(SemanticToken::Error));
 }
 
 // ---------------------------------------------------------------------------

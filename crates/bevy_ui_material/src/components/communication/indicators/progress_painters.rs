@@ -19,7 +19,6 @@ use bevy::prelude::Visibility;
 use bevy::ui::{BackgroundColor, ComputedNode, Node, UiRect, UiSystems, Val};
 use bevy_ui_foundation::numeric::fraction_or;
 
-use crate::foundations::color::SemanticToken;
 use crate::foundations::theme::{Md3SchemeCache, Md3Theme, ThemeBackgroundColor, resolve_scheme};
 
 use super::loading::sync_loading_arc_ticks_system;
@@ -177,20 +176,14 @@ pub(crate) fn sync_progress_wave_nodes_system(
                 .get_or_insert_with(|| resolve_scheme(theme, scheme_cache.as_deref_mut()));
             let active = dot.is_head_dot || fill.is_none_or(|value| x <= effective_width * value);
             let (next_color, next_token) = if dot.is_head_dot {
-                (
-                    state.stop_paint_color(scheme),
-                    state.indicator_paint_token(),
-                )
+                (state.stop_paint_color(scheme), state.stop_paint_token())
             } else if active {
                 (
                     state.indicator_paint_color(scheme),
                     state.indicator_paint_token(),
                 )
             } else {
-                (
-                    state.track_paint_color(scheme),
-                    SemanticToken::SecondaryContainer,
-                )
+                (state.track_paint_color(scheme), state.track_paint_token())
             };
             if background.0 != next_color {
                 background.0 = next_color;
@@ -268,17 +261,14 @@ pub(crate) fn sync_circular_wave_dots_system(
                 f32_to_usize((value.clamp(0.0, 1.0) * usize_to_f32(CIRCULAR_WAVE_DOT_COUNT)).ceil())
             });
             let (next_color, next_token) = if dot.is_stop_dot {
-                (state.stop_paint_color(scheme), SemanticToken::Primary)
+                (state.stop_paint_color(scheme), state.stop_paint_token())
             } else if dot.index < active_count {
                 (
                     state.indicator_paint_color(scheme),
                     state.indicator_paint_token(),
                 )
             } else {
-                (
-                    state.track_paint_color(scheme),
-                    Md3ProgressState::track_token(),
-                )
+                (state.track_paint_color(scheme), state.track_paint_token())
             };
             if background.0 != next_color {
                 background.0 = next_color;

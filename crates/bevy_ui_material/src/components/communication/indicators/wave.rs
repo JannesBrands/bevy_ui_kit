@@ -10,7 +10,6 @@ use bevy::picking::Pickable;
 use bevy::prelude::Visibility;
 use bevy::ui::{BackgroundColor, BorderRadius, Node, PositionType, Val};
 
-use crate::foundations::color::SemanticToken;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor};
 
 use super::constants::{WAVE_DOT_DIAMETER_DP, WAVE_HEAD_DOT_DIAMETER_DP, WAVE_WAVELENGTH_DP};
@@ -100,7 +99,7 @@ pub fn spawn_linear_wave_dots(
         } else {
             (
                 inactive_color,
-                SemanticToken::SecondaryContainer,
+                state.track_paint_token(),
                 state.track_color_override.is_none(),
             )
         };
@@ -250,7 +249,7 @@ pub fn spawn_circular_wave_dots(
         } else {
             (
                 inactive_color,
-                Md3ProgressState::track_token(),
+                state.track_paint_token(),
                 state.track_color_override.is_none(),
             )
         };

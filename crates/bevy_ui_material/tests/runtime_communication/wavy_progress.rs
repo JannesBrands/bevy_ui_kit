@@ -9,7 +9,7 @@ use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 
-use bevy::prelude::{Node, Val};
+use bevy::prelude::{BackgroundColor, Node, Val};
 
 use bevy_ui_material::components::communication::indicators::{
     CIRCULAR_PROGRESS_SIZE_DP, Md3ProgressCircularWaveDot, Md3ProgressWaveDot,
@@ -21,7 +21,9 @@ use bevy_ui_material::components::communication::{
     WAVE_INDETERMINATE_FILL_DURATION_SECS,
 };
 
-use bevy_ui_material::Md3Theme;
+use bevy_ui_material::{
+    Md3ProgressIndicatorThemeData, Md3Theme, SemanticToken, ThemeBackgroundColor, ThemeMode,
+};
 
 /// `.wavy()` must actually render wavy visuals from `spawn()` (both shapes):
 /// linear spawns sampled sine dots instead of flat fill bars, circular spawns
@@ -488,4 +490,84 @@ fn linear_wavy_indeterminate_track_sweeps_fill_and_wraps() {
         EPS,
         "reduced head dot on the static sine",
     );
+}
+
+/// Asserts how many children of `parent` bind each token, and that every
+/// child paints the colour of the token it binds.
+fn assert_dot_tokens(app: &App, parent: Entity, expected: &[(SemanticToken, usize)], step: &str) {
+    let scheme = current_theme(app).color_scheme();
+    let world = app.world();
+    let children = world.get::<Children>(parent).expect("wave dots");
+    let tokens: Vec<SemanticToken> = children
+        .iter()
+        .copied()
+        .map(|child| {
+            let token = world
+                .get::<ThemeBackgroundColor>(child)
+                .expect("dot binding")
+                .0;
+            assert_eq!(
+                world.get::<BackgroundColor>(child).map(|color| color.0),
+                Some(scheme.color(token)),
+                "{step}: the dot paints its bound token"
+            );
+            token
+        })
+        .collect();
+    for (token, count) in expected {
+        assert_eq!(
+            tokens.iter().filter(|bound| *bound == token).count(),
+            *count,
+            "{step}: dots bound to {token:?}"
+        );
+    }
+    let total: usize = expected.iter().map(|(_, count)| count).sum();
+    assert_eq!(tokens.len(), total, "{step}: no dot binds another token");
+}
+
+/// Inactive dots and the stop dot bind the roles of the indicator theme, so
+/// the theme sync and the wave painter agree on the colour.
+#[test]
+fn wavy_progress_dots_keep_the_indicator_theme_colors() {
+    let mut app = test_app_with_raised_clamp();
+    let theme_data = Md3ProgressIndicatorThemeData {
+        color: Some(SemanticToken::Error),
+        track_color: Some(SemanticToken::Tertiary),
+        stop_color: Some(SemanticToken::Secondary),
+    };
+    let [linear, ring] = [
+        Md3ProgressIndicator::linear(),
+        Md3ProgressIndicator::circular(),
+    ]
+    .map(|indicator| {
+        let indicator = indicator
+            .determinate(0.5)
+            .wavy()
+            .with_end_stop()
+            .theme_data(theme_data.clone());
+        spawn_widget(&mut app, |commands, parent, theme| {
+            indicator.spawn(commands, parent, theme)
+        })
+    });
+    let assert_all = |app: &App, step: &str| {
+        for (parent, active, inactive) in [(linear, 23, 22), (ring, 12, 12)] {
+            let expected = [
+                (SemanticToken::Error, active),
+                (SemanticToken::Tertiary, inactive),
+                (SemanticToken::Secondary, 1),
+            ];
+            assert_dot_tokens(app, parent, &expected, step);
+        }
+    };
+
+    assert_all(&app, "spawn");
+    for _ in 0..3 {
+        pump(&mut app, 0.1);
+    }
+    assert_all(&app, "after several frames");
+    app.world_mut().resource_mut::<Md3Theme>().mode = ThemeMode::Dark;
+    for _ in 0..3 {
+        pump(&mut app, 0.1);
+    }
+    assert_all(&app, "after a brightness change");
 }

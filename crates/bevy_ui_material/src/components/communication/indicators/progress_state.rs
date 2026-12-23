@@ -330,10 +330,15 @@ impl Md3ProgressState {
     /// Resolves the painted track colour.
     #[must_use]
     pub fn track_paint_color(&self, scheme: &Md3ColorScheme) -> Color {
-        self.track_color_override.unwrap_or_else(|| {
-            self.theme_track_token
-                .map_or_else(|| Self::track_color(scheme), |token| scheme.color(token))
-        })
+        self.track_color_override
+            .unwrap_or_else(|| scheme.color(self.track_paint_token()))
+    }
+
+    /// Returns the track token a theme binding should carry: the stamped
+    /// theme track role, else the secondary-container default.
+    #[must_use]
+    pub fn track_paint_token(&self) -> SemanticToken {
+        self.theme_track_token.unwrap_or_else(Self::track_token)
     }
 
     /// Resolves the painted stop-dot colour.
@@ -778,11 +783,14 @@ impl Md3ProgressState {
     /// `secondaryContainer` and no track at all while indeterminate
     /// (`circularTrackColor`, `progress_indicator.dart:1590`); the 2023
     /// defaults paint no track. An explicit track-colour override
-    /// (Flutter's `backgroundColor`) paints the determinate track in either
-    /// style.
+    /// (Flutter's `backgroundColor`) or a theme track role
+    /// (`circularTrackColor`) paints the determinate track in either style.
     #[must_use]
     pub const fn circular_track_active(&self) -> bool {
-        self.value().is_some() && (!self.year2023 || self.track_color_override.is_some())
+        self.value().is_some()
+            && (!self.year2023
+                || self.track_color_override.is_some()
+                || self.theme_track_token.is_some())
     }
 
     /// Sets the track height.
