@@ -50,7 +50,7 @@ The options pane is an overlay `ListBox` of `ListItem` rows. Rows use active-des
 ## Try it
 
 - Type into `Framework`: try `bev` or `mat` for case-insensitive substring filtering.
-- Type into `Fruit`: try `ap` or `ba` for its custom prefix-only builder.
+- Type into `Fruit`: try "ap" or "ba" for its custom prefix-only builder.
 - Move the highlight with arrow keys, Page Up/Down, or Home/End. Confirm with Enter, or click a row. The status pill reports the selected option and its index.
 - Watch the status pill show each live query while you type. With no match, press Enter. It reports a submitted query.
 - Open the `City` pane: try `lon` or `ber`. Its height is capped.
