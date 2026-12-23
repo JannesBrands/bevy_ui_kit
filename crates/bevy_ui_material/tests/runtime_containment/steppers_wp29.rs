@@ -14,32 +14,24 @@
 )]
 
 use super::common::{click_pointer, spawn_ui, test_app, test_app_containment};
+use super::helpers::{observe_step_tapped, scroll_view_of};
 use super::subtree;
 
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
-use bevy::ecs::observer::On;
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::prelude::{Node, Text};
 use bevy::ui::{UiRect, Val};
 use bevy::ui_widgets::Button;
 
 use bevy_ui_material::components::containment::{
-    Md3Step, Md3StepContent, Md3StepHeader, Md3StepTapped, Md3Stepper, Md3StepperAxis,
-    Md3StepperScrollView, Md3StepperState, STEPPER_HORIZONTAL_HEADER_HEIGHT_DP,
+    Md3Step, Md3StepContent, Md3StepHeader, Md3Stepper, Md3StepperAxis, Md3StepperState,
+    STEPPER_HORIZONTAL_HEADER_HEIGHT_DP,
 };
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
-
-fn scroll_view_of(app: &App, stepper: Entity) -> Entity {
-    subtree(app, stepper)
-        .into_iter()
-        .find(|entity| app.world().get::<Md3StepperScrollView>(*entity).is_some())
-        .expect("stepper scroll view")
-}
 
 fn child_with_header(app: &App, parent: Entity, index: usize) -> Entity {
     subtree(app, parent)
@@ -65,17 +57,6 @@ fn child_with_body(app: &App, parent: Entity, index: usize) -> Entity {
 
 fn node(app: &App, entity: Entity) -> Node {
     app.world().get::<Node>(entity).expect("node").clone()
-}
-
-fn observe_step_tapped(app: &mut App, entity: Entity) -> Arc<Mutex<Vec<usize>>> {
-    let events = Arc::new(Mutex::new(Vec::new()));
-    let sink = Arc::clone(&events);
-    app.world_mut()
-        .entity_mut(entity)
-        .observe(move |event: On<Md3StepTapped>| {
-            sink.lock().expect("step tap log").push(event.index);
-        });
-    events
 }
 
 #[test]

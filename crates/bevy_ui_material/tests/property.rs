@@ -8,6 +8,9 @@
 //! bounds, ordering, and algebraic invariants rather than mirroring
 //! implementation details.
 
+#[path = "property/helpers.rs"]
+#[allow(clippy::redundant_pub_crate)]
+mod helpers;
 #[path = "property/slider_state.rs"]
 mod slider_state;
 

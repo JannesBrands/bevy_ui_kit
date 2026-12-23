@@ -16,6 +16,7 @@
     clippy::float_cmp_const
 )]
 
+use common::shared::hit_data;
 use std::sync::{Arc, Mutex};
 
 use bevy::app::App;
@@ -26,7 +27,6 @@ use bevy::ecs::observer::On;
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{Key, KeyCode, KeyboardInput, NativeKey};
 use bevy::math::Vec2;
-use bevy::picking::backend::HitData;
 use bevy::picking::events::{Pointer, PointerDrag, PointerPress, PointerRelease};
 use bevy::picking::pointer::{Location, PointerButton, PointerId};
 use bevy::prelude::EntityEvent;
@@ -44,6 +44,9 @@ mod checkbox;
 mod disabled_tab_stops;
 #[path = "selection/focus_halo_geometry.rs"]
 mod focus_halo_geometry;
+#[path = "selection/helpers.rs"]
+#[allow(clippy::redundant_pub_crate)]
+mod helpers;
 #[path = "selection/menu_anchor.rs"]
 mod menu_anchor;
 #[path = "selection/radio.rs"]
@@ -108,11 +111,6 @@ fn pointer_at(x: f32) -> Pointer {
             position: Vec2::new(x, 8.0),
         },
     )
-}
-
-/// Minimal hit description for directly triggered pointer events.
-fn hit_data() -> HitData {
-    HitData::new(Entity::PLACEHOLDER, 0.0, None, None)
 }
 
 /// Triggers a primary pointer press at `x`.

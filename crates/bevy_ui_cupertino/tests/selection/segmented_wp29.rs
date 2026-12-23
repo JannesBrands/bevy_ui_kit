@@ -5,10 +5,10 @@
 #![allow(clippy::suboptimal_flops)]
 #![allow(clippy::module_name_repetitions)]
 
-use bevy::app::App;
+use super::helpers::fake_root_layout;
 use bevy::math::Vec2;
 use bevy::text::{FontSize, TextFont, TextLayoutInfo};
-use bevy::ui::{AlignItems, ComputedNode, FlexDirection, Node, Val};
+use bevy::ui::{AlignItems, FlexDirection, Node, Val};
 
 use bevy_ui_cupertino::components::selection::{
     CupertinoControlPart, CupertinoSegmentedControl, CupertinoSlidingSegmentedControl,
@@ -24,14 +24,6 @@ fn approx(actual: f32, expected: f32, tolerance: f32, what: &str) {
         (actual - expected).abs() <= tolerance,
         "{what}: actual {actual}, expected {expected}"
     );
-}
-
-fn fake_root_layout(app: &mut App, control: bevy::ecs::entity::Entity, width: f32, height: f32) {
-    app.world_mut().entity_mut(control).insert(ComputedNode {
-        size: Vec2::new(width, height),
-        inverse_scale_factor: 1.0,
-        ..ComputedNode::default()
-    });
 }
 
 // ── CUP-16/17: TextScale intrinsic bases ──────────────────────────────

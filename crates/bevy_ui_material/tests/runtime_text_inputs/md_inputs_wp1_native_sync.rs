@@ -7,6 +7,7 @@
 //! `widgets/editable_text.dart:990-994` (`maxLines == 1` installs the
 //! single-line formatter that strips breaks).
 
+use super::common::shared::settle_frames;
 use super::common::{
     component, field_state, press_logical_key, search_state, settle, spawn_ui, test_app, tick,
     type_text, write_key,
@@ -279,12 +280,6 @@ pub fn native_app() -> App {
         .set_max_delta(Duration::from_secs(60));
     app.update();
     app
-}
-
-pub fn settle_frames(app: &mut App, frames: usize) {
-    for _ in 0..frames {
-        app.update();
-    }
 }
 
 pub fn type_native_char(app: &mut App, ch: char) {

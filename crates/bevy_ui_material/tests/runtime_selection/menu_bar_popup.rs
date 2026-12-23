@@ -3,6 +3,7 @@
 //! `popup_menu.dart` over/under positioning, opened/cancelled events,
 //! the custom-child trigger, and `MenuBar`/`SubmenuButton`.
 
+use super::common::shared::seed_rect;
 use super::common::{
     children_of, click_pointer, current_theme, has_text, hit_data, observe_dismissed,
     observe_menu_cancelled, observe_menu_opened, pointer, root, test_app,
@@ -12,7 +13,7 @@ use bevy::color::Alpha;
 use bevy::ecs::entity::Entity;
 use bevy::picking::events::PointerOver;
 use bevy::prelude::{BackgroundColor, Node, Text, Vec2};
-use bevy::ui::{BorderRadius, ComputedNode, FlexDirection, UiGlobalTransform, UiRect, Val};
+use bevy::ui::{BorderRadius, FlexDirection, UiRect, Val};
 
 use bevy_ui_foundation::OverlayPortal;
 use bevy_ui_material::MenuItem as UiMenuItem;
@@ -24,17 +25,6 @@ use bevy_ui_material::core::events::{Activate, DismissReason};
 use bevy_ui_material::core::states::Md3Disabled;
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
 use bevy_ui_material::foundations::shape::{ShapeSpec, ThemeShape};
-
-/// Seeds a fake laid-out rect (center + size) on `entity`.
-fn seed_rect(app: &mut bevy::app::App, entity: Entity, center: Vec2, size: Vec2) {
-    app.world_mut().entity_mut(entity).insert((
-        ComputedNode {
-            size,
-            ..ComputedNode::default()
-        },
-        UiGlobalTransform::from_translation(center),
-    ));
-}
 
 #[test]
 fn popup_menu_button_panel_options_reach_the_surface() {

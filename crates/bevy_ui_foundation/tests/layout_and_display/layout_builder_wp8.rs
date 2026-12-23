@@ -12,6 +12,7 @@
 //! observed in the resize frame and the rebuilt subtree lays out in
 //! the next pass (the documented one-pass lag).
 
+use super::helpers::only_child;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -25,12 +26,6 @@ use bevy_ui_foundation::layout::{
 use bevy_ui_foundation::prelude::*;
 
 use super::common::{assert_close, children_of, computed_size, spawn_root, test_app_with_ui};
-
-fn only_child_via(app: &bevy::app::App, parent: Entity) -> Entity {
-    let children = children_of(app, parent);
-    assert_eq!(children.len(), 1, "expected exactly one child");
-    children[0]
-}
 
 #[derive(Component)]
 struct KeepMarker;
@@ -64,11 +59,11 @@ fn quantized_filter_suppresses_sub_step_resize_and_keeps_child() {
                 .rebuild_filter(RebuildFilter::Quantized(8.0)),
             ),
     );
-    let builder_root = only_child_via(&app, root);
+    let builder_root = only_child(&app, root);
     app.update();
     app.update();
     assert_eq!(builds.load(Ordering::SeqCst), 1);
-    let child = only_child_via(&app, builder_root);
+    let child = only_child(&app, builder_root);
 
     // 200 -> 203 stays in bucket floor(/8) = 25: no rebuild, same child.
     resize(&mut app, root, 203.0, 100.0);
@@ -80,7 +75,7 @@ fn quantized_filter_suppresses_sub_step_resize_and_keeps_child() {
         "sub-step resize must not rebuild"
     );
     assert_eq!(
-        only_child_via(&app, builder_root),
+        only_child(&app, builder_root),
         child,
         "child entity survives a sub-step resize"
     );
@@ -91,7 +86,7 @@ fn quantized_filter_suppresses_sub_step_resize_and_keeps_child() {
     app.update();
     assert_eq!(builds.load(Ordering::SeqCst), 2);
     assert_ne!(
-        only_child_via(&app, builder_root),
+        only_child(&app, builder_root),
         child,
         "crossing the step rebuilds (legacy despawn)"
     );
@@ -114,17 +109,17 @@ fn every_change_legacy_replaces_child_on_resize() {
                 commands.spawn((bevy::ecs::hierarchy::ChildOf(root), Node::default()));
             })),
     );
-    let builder_root = only_child_via(&app, root);
+    let builder_root = only_child(&app, root);
     app.update();
     app.update();
     assert_eq!(builds.load(Ordering::SeqCst), 1);
-    let child = only_child_via(&app, builder_root);
+    let child = only_child(&app, builder_root);
 
     resize(&mut app, root, 201.0, 100.0);
     app.update();
     assert_eq!(builds.load(Ordering::SeqCst), 2, "1px resize rebuilds");
     assert_ne!(
-        only_child_via(&app, builder_root),
+        only_child(&app, builder_root),
         child,
         "legacy builder despawns the previous child"
     );
@@ -156,11 +151,11 @@ fn reusing_builder_preserves_child_entity_marker_and_focus() {
                 // Otherwise: keep the previous generation as-is.
             })),
     );
-    let builder_root = only_child_via(&app, root);
+    let builder_root = only_child(&app, root);
     app.update();
     app.update();
     assert_eq!(builds.load(Ordering::SeqCst), 1);
-    let child = only_child_via(&app, builder_root);
+    let child = only_child(&app, builder_root);
     assert!(app.world().get::<KeepMarker>(child).is_some());
     app.world_mut()
         .resource_mut::<InputFocus>()
@@ -175,7 +170,7 @@ fn reusing_builder_preserves_child_entity_marker_and_focus() {
         "the reusing builder re-ran for the new extent"
     );
     assert_eq!(
-        only_child_via(&app, builder_root),
+        only_child(&app, builder_root),
         child,
         "child entity is stable across the rebuild"
     );
@@ -207,7 +202,7 @@ fn force_rebuild_reruns_at_unchanged_extent() {
                 builds_in_builder.fetch_add(1, Ordering::SeqCst);
             })),
     );
-    let builder_root = only_child_via(&app, root);
+    let builder_root = only_child(&app, root);
     app.update();
     app.update();
     assert_eq!(builds.load(Ordering::SeqCst), 1);
@@ -323,7 +318,7 @@ fn builder_root_sizes_from_its_built_child() {
                     .spawn_into(commands, Some(root));
             })),
     );
-    let builder_root = only_child_via(&app, root);
+    let builder_root = only_child(&app, root);
     app.update();
     app.update();
     app.update();

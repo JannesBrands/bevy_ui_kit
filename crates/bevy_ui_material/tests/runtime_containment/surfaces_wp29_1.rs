@@ -16,6 +16,7 @@
 //!   dialogs keep their `closedLoop` default (`dialog.dart:1551-1553,1665`).
 
 use super::common::{current_theme, spawn_ui_frame, test_app, test_app_with_ui};
+use super::helpers::rect;
 use super::subtree;
 
 use bevy::app::App;
@@ -35,10 +36,6 @@ use bevy_ui_material::core::layout::Md3EdgeInsets;
 
 const fn insets(top: f32, right: f32, bottom: f32, left: f32) -> Md3EdgeInsets {
     Md3EdgeInsets::new(top, right, bottom, left)
-}
-
-const fn rect(top: f32, right: f32, bottom: f32, left: f32) -> UiRect {
-    UiRect::new(Val::Px(left), Val::Px(right), Val::Px(top), Val::Px(bottom))
 }
 
 fn padded_nodes(app: &App, root: Entity) -> Vec<(Entity, UiRect)> {

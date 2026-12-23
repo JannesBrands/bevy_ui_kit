@@ -2,7 +2,7 @@ use super::common::{
     children_of, close_enough, observe_selection, spawn_ui, spawn_ui_frame, test_app, tick,
 };
 
-use super::{advance_frames, background_alpha, click_pointer, observe_activate, subtree};
+use super::{background_alpha, click_pointer, observe_activate, settle_frames, subtree};
 
 use std::sync::atomic::Ordering;
 
@@ -363,7 +363,7 @@ fn list_item_slots_follow_flutter_leading_trailing_style() {
     app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
         25,
     )));
-    advance_frames(&mut app, 12);
+    settle_frames(&mut app, 12);
     for (index, entry) in items.iter().enumerate() {
         let expected = if index == 1 {
             scheme.color(SemanticToken::Primary)

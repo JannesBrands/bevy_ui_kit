@@ -1,3 +1,4 @@
+use super::common::shared::observe_checkbox;
 use super::common::{
     a11y_meta, activate, background_token, border_token, checkbox_state, children_of,
     current_theme, interaction, pointer, radio_state, root, switch_state, test_app, text_token,
@@ -10,8 +11,6 @@ use std::assert_matches;
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::observer::On;
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bevy::picking::events::{PointerDrag, PointerDragEnd};
@@ -29,25 +28,13 @@ use bevy_ui_material::components::selection::{
 
 use bevy_ui_material::core::a11y::Md3A11yToggled;
 
-use bevy_ui_material::core::events::{Md3CheckboxChanged, Md3CheckboxValue};
+use bevy_ui_material::core::events::Md3CheckboxValue;
 
 use bevy_ui_material::core::interaction::Md3InteractionState;
 use bevy_ui_material::core::states::{Md3Disabled, Md3Selected};
 use bevy_ui_material::foundations::color::SemanticToken;
 
 use bevy_ui_material::{Md3RippleState, ValueChange};
-
-/// Observes `Md3CheckboxChanged` and records the tri-state values.
-fn observe_checkbox(app: &mut App, entity: Entity) -> Arc<Mutex<Vec<Md3CheckboxValue>>> {
-    let events = Arc::new(Mutex::new(Vec::new()));
-    let sink = Arc::clone(&events);
-    app.world_mut()
-        .entity_mut(entity)
-        .observe(move |event: On<Md3CheckboxChanged>| {
-            sink.lock().expect("checkbox log").push(event.state);
-        });
-    events
-}
 
 #[test]
 fn checkbox_activate_native_value_and_tristate_cycle() {

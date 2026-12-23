@@ -7,7 +7,7 @@ use super::common::{
     background_token, children_of, current_theme, spawn_ui_frame, test_app_containment,
     test_app_with_step,
 };
-use super::{advance_frames, click_pointer};
+use super::{click_pointer, settle_frames};
 
 use std::time::Duration;
 
@@ -119,7 +119,7 @@ fn expansion_tile_entity_slots_reparent_first_and_last_and_survive_toggles() {
     // Expand then collapse: header-builder rebuilds and the frame
     // system only touch the label column / chevron, never the slots.
     click_pointer(&mut app, parts.header);
-    advance_frames(&mut app, 6);
+    settle_frames(&mut app, 6);
     assert!(
         app.world()
             .get::<Md3ExpansionTileState>(tile)
@@ -127,7 +127,7 @@ fn expansion_tile_entity_slots_reparent_first_and_last_and_survive_toggles() {
             .is_expanded()
     );
     click_pointer(&mut app, parts.header);
-    advance_frames(&mut app, 6);
+    settle_frames(&mut app, 6);
     assert!(
         app.world().get::<Node>(leading).is_some(),
         "leading slot survives a full expand/collapse cycle"

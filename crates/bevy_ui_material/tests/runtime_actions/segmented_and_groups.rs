@@ -2,6 +2,7 @@ use super::common::{
     activate, assert_close, current_theme, interaction, observe_selection, painted_of, ripple,
     root, test_app, tick,
 };
+use super::helpers::observe_multi;
 
 use super::{click_pointer, hover, observe_activate, observe_toggled};
 
@@ -9,9 +10,7 @@ use std::sync::atomic::Ordering;
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::observer::On;
 use bevy::input_focus::tab_navigation::TabIndex;
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bevy::picking::hover::PickingInteraction;
@@ -29,28 +28,12 @@ use bevy_ui_material::components::actions::{
 
 use bevy_ui_material::core::a11y::Md3FocusRing;
 
-use bevy_ui_material::core::events::Md3MultiSelectionChanged;
-
 use bevy_ui_material::core::states::{Md3Disabled, Md3Selected};
 use bevy_ui_material::effects::HOVER_STATE_ALPHA;
 
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
 
 use bevy_ui_material::{Md3Theme, SemanticToken};
-
-/// Observes `Md3MultiSelectionChanged` and records the complete index set.
-fn observe_multi_selection(app: &mut App, entity: Entity) -> Arc<Mutex<Vec<Vec<usize>>>> {
-    let events = Arc::new(Mutex::new(Vec::new()));
-    let sink = Arc::clone(&events);
-    app.world_mut()
-        .entity_mut(entity)
-        .observe(move |event: On<Md3MultiSelectionChanged>| {
-            sink.lock()
-                .expect("multi selection log")
-                .push(event.indices.clone());
-        });
-    events
-}
 
 #[test]
 fn button_group_children_toggle_and_group_disable_gates_pointer_input() {
@@ -421,7 +404,7 @@ fn segmented_multi_selection_toggles_and_disabled_segments_ignore_pointer() {
         .expect("multi segmented")
         .items
         .clone();
-    let multi_events = observe_multi_selection(&mut app, multi);
+    let multi_events = observe_multi(&mut app, multi);
 
     click_pointer(&mut app, multi_items[1]);
     assert_eq!(*multi_events.lock().expect("multi log"), vec![vec![1]]);

@@ -6,6 +6,7 @@
 //! overscroll with spring-back, never-scrollable, `dragStartBehavior`,
 //! wheel-then-drag on one offset). Flutter refs inline (`tabs.dart`).
 
+use super::common::shared::node;
 use super::common::{pointer, spawn_ui, test_app_with_keyboard, tick};
 use super::{indicator_of, label_node, subtree, tab_items};
 
@@ -28,14 +29,6 @@ use bevy_ui_material::components::navigation::{
 };
 use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::core::layout::Md3ScrollViewport;
-
-fn node(app: &bevy::app::App, entity: Entity) -> Node {
-    app.world()
-        .entity(entity)
-        .get::<Node>()
-        .expect("node")
-        .clone()
-}
 
 /// Tab slot entities of `strip`, ordered by tab index.
 fn strip_items(app: &mut bevy::app::App, strip: Entity) -> Vec<Entity> {

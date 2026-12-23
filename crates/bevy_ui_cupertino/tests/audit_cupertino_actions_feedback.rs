@@ -21,6 +21,7 @@ use bevy::ecs::entity::Entity;
 use bevy::prelude::*;
 use bevy::text::{Font, LetterSpacing, TextFont};
 use bevy::ui::{ComputedNode, FlexDirection, Node, Val};
+use common::shared::{composite_over, linearize};
 
 use bevy_ui_cupertino::components::actions::{
     CupertinoButton, CupertinoButtonLabel, CupertinoButtonSize,
@@ -32,25 +33,8 @@ use bevy_ui_cupertino::components::selection::{CupertinoControlPart, CupertinoSe
 mod common;
 use common::{actions_test_app, children_of, spawn_widget, test_app_with_ui, theme};
 
-fn linearize(channel: f32) -> f32 {
-    if channel <= 0.04045 {
-        channel / 12.92
-    } else {
-        ((channel + 0.055) / 1.055).powf(2.4)
-    }
-}
-
 fn luminance(rgb: (f32, f32, f32)) -> f32 {
     0.2126 * linearize(rgb.0) + 0.7152 * linearize(rgb.1) + 0.0722 * linearize(rgb.2)
-}
-
-fn composite_over(fg: Color, bg: (f32, f32, f32)) -> (f32, f32, f32) {
-    let c = fg.to_srgba();
-    (
-        c.red.mul_add(c.alpha, bg.0 * (1.0 - c.alpha)),
-        c.green.mul_add(c.alpha, bg.1 * (1.0 - c.alpha)),
-        c.blue.mul_add(c.alpha, bg.2 * (1.0 - c.alpha)),
-    )
 }
 
 fn contrast(a: (f32, f32, f32), b: (f32, f32, f32)) -> f32 {

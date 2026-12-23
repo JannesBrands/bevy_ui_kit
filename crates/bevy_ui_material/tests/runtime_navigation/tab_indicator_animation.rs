@@ -1,3 +1,4 @@
+use super::common::shared::text_color;
 use super::common::{pointer, settle, spawn_ui, test_app_with_keyboard, tick};
 
 use super::{
@@ -15,7 +16,6 @@ use bevy::picking::events::PointerDrag;
 
 use bevy::picking::pointer::PointerButton;
 use bevy::prelude::Node;
-use bevy::text::TextColor;
 
 use bevy::time::TimeUpdateStrategy;
 use bevy::ui::{BackgroundColor, ComputedNode, Val};
@@ -29,15 +29,6 @@ use bevy_ui_material::components::navigation::{
 use bevy_ui_material::core::layout::Md3ScrollViewport;
 
 use bevy_ui_material::foundations::theme::Md3Theme;
-
-/// Returns the rendered text colour of `entity`.
-fn text_color(app: &App, entity: Entity) -> Color {
-    app.world()
-        .entity(entity)
-        .get::<TextColor>()
-        .expect("text colour")
-        .0
-}
 
 #[test]
 fn tab_indicator_slides_physically_from_the_old_tab_to_the_new_one() {

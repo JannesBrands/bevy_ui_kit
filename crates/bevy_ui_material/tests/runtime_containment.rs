@@ -48,6 +48,7 @@
 )]
 #[path = "common/mod.rs"]
 mod common;
+use common::shared::settle_frames;
 use common::{click_pointer, observe_activate, observe_dismissed, press_pointer};
 
 use bevy::app::App;
@@ -101,13 +102,6 @@ fn advance_until_hidden(app: &mut App, entity: Entity, max_frames: usize) -> boo
         }
     }
     false
-}
-
-/// Advances `frames` deterministic frames.
-fn advance_frames(app: &mut App, frames: usize) {
-    for _ in 0..frames {
-        app.update();
-    }
 }
 
 /// Returns the local opacity of an entity.
@@ -174,6 +168,9 @@ mod expansion_tiles;
 mod expansion_wp21;
 #[path = "runtime_containment/expansion_wp31.rs"]
 mod expansion_wp31;
+#[path = "runtime_containment/helpers.rs"]
+#[allow(clippy::redundant_pub_crate)]
+mod helpers;
 #[path = "runtime_containment/lists.rs"]
 mod lists;
 #[path = "runtime_containment/md_nav_wp6.rs"]

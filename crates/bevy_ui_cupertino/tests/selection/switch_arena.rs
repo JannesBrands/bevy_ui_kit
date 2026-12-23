@@ -18,6 +18,7 @@
     clippy::float_cmp_const
 )]
 
+use super::helpers::switch_state;
 use bevy::app::App;
 use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
@@ -130,14 +131,6 @@ fn cancel(app: &mut App, entity: Entity) {
             hit: super::hit_data(),
         });
     app.update();
-}
-
-fn switch_state(app: &App, switch: Entity) -> CupertinoSwitchState {
-    app.world()
-        .entity(switch)
-        .get::<CupertinoSwitchState>()
-        .expect("switch state")
-        .clone()
 }
 
 fn spawn_switch(app: &mut App) -> Entity {

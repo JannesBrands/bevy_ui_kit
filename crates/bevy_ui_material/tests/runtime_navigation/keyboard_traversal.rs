@@ -1,3 +1,4 @@
+use super::common::shared::observe_keyboard_activated;
 use super::common::{observe_activate, press_key_chord, spawn_ui, test_app_with_keyboard};
 
 use super::{
@@ -24,25 +25,11 @@ use bevy_ui_material::components::navigation::{
     Md3NavigationBar, Md3NavigationDrawer, Md3NavigationDrawerVariant, Md3NavigationState,
 };
 
-use bevy_ui_material::core::a11y::{
-    Md3FocusRing, Md3FocusTraversal, Md3KeyboardActivated, Md3KeyboardDismissed,
-};
+use bevy_ui_material::core::a11y::{Md3FocusRing, Md3FocusTraversal, Md3KeyboardDismissed};
 
 use bevy_ui_material::core::events::DismissReason;
 
 use bevy_ui_material::foundations::theme::{LayoutDirection, Md3Theme};
-
-/// Observes and counts `Md3KeyboardActivated` events on one entity.
-fn observe_keyboard_activated(app: &mut App, entity: Entity) -> Arc<AtomicUsize> {
-    let count = Arc::new(AtomicUsize::new(0));
-    let sink = Arc::clone(&count);
-    app.world_mut()
-        .entity_mut(entity)
-        .observe(move |_: On<Md3KeyboardActivated>| {
-            sink.fetch_add(1, Ordering::SeqCst);
-        });
-    count
-}
 
 /// Observes and counts `Md3KeyboardDismissed` events on one entity.
 fn observe_keyboard_dismissed(app: &mut App, entity: Entity) -> Arc<AtomicUsize> {

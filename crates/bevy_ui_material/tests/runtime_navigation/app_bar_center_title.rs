@@ -4,6 +4,7 @@
 //! search field drops the standalone 360 dp minimum width. Flutter
 //! references inline.
 
+use super::common::shared::laid_out_rect;
 use super::common::{assert_close, current_theme, spawn_ui, test_app, test_app_with_ui};
 use super::subtree;
 
@@ -12,7 +13,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::query::With;
 use bevy::prelude::Node;
-use bevy::ui::{ComputedNode, Overflow, UiGlobalTransform, Val};
+use bevy::ui::{ComputedNode, Overflow, Val};
 
 use bevy_ui_material::components::navigation::{
     Md3AppBar, Md3AppBarSlots, Md3AppBarState, Md3AppBarTitle, Md3AppBarVariant,
@@ -25,20 +26,6 @@ fn px(value: Val) -> f32 {
         Val::Px(px) => px,
         other => panic!("expected a pixel length, got {other:?}"),
     }
-}
-
-/// Laid-out logical rect of `entity` under a real `UiPlugin` layout
-/// (same conversion as the tooltip portal tests).
-fn laid_out_rect(app: &App, entity: Entity) -> bevy::math::Rect {
-    let entity_ref = app.world().entity(entity);
-    let computed = entity_ref.get::<ComputedNode>().expect("computed node");
-    let inverse = computed.inverse_scale_factor;
-    let centre = entity_ref
-        .get::<UiGlobalTransform>()
-        .expect("global transform")
-        .translation
-        * inverse;
-    bevy::math::Rect::from_center_size(centre, computed.size() * inverse)
 }
 
 /// Shaped text width in dp. The title node stretches to the body width

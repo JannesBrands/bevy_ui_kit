@@ -1,3 +1,4 @@
+use super::common::shared::item_indices;
 use super::common::{children_of, close_enough, spawn_tree, test_app, test_app_with_ui};
 
 use super::text_entries;
@@ -23,18 +24,6 @@ use bevy_ui_material::{
     LayoutDirection, Md3IconId, Md3RippleState, Md3ScrollViewport, Md3Theme, Md3VirtualListState,
     SemanticToken, ThemeBackgroundColor, ThemeTextColor, material_symbol_glyph,
 };
-
-/// Collects the logical indices of all materialized list items.
-fn item_indices(app: &mut App, list: Entity) -> Vec<usize> {
-    let children = children_of(app, list);
-    let world = app.world_mut();
-    let mut query = world.query::<&Md3ListItemIndex>();
-    let world = &*world;
-    children
-        .iter()
-        .filter_map(|child| query.get(world, *child).ok().map(|index| index.0))
-        .collect()
-}
 
 /// Ports `ListTile geometry (LTR)` from `test/list_tile_test.dart`.
 #[test]

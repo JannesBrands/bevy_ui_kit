@@ -20,9 +20,9 @@
     clippy::assert_is_empty
 )]
 
+use super::helpers::text_item;
 use bevy::camera::visibility::Visibility;
 use bevy::ecs::component::Component;
-use bevy::ecs::entity::Entity;
 use bevy::math::Vec2;
 use bevy::ui::{Node, Val};
 use bevy_ui_foundation::prelude::*;
@@ -32,10 +32,6 @@ use bevy_ui_foundation::{
 
 use super::common::{scroll_test_app, tick};
 use super::{command_drag_end, command_drag_start, command_trigger_drag};
-
-fn text_item(index: usize, commands: &mut bevy::ecs::system::Commands, parent: Entity) -> Entity {
-    UiText::new(format!("Item {index}")).spawn_into(commands, Some(parent))
-}
 
 #[test]
 fn cache_extent_derives_overscan_items_per_side() {

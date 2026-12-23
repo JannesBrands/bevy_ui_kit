@@ -3,13 +3,13 @@
 //! form/spawn order, and the one-second iOS delay, matching Flutter
 //! `FormState._validate` (`widgets/form.dart:395-431`).
 
-use super::common::{children_of, current_theme, root, test_app};
+use super::common::{current_theme, root, test_app};
+use super::helpers::button_trigger;
 
 use std::time::Duration;
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
-use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::time::{Time, TimeUpdateStrategy, Virtual};
 use bevy_ui_foundation::{
     AnnounceOverride, AnnouncementPlatform, AutovalidateMode, MediaQueryData, PendingAnnouncements,
@@ -60,13 +60,6 @@ fn menu_field(app: &App, dropdown: Entity) -> Entity {
         .get::<Md3DropdownMenuState>(dropdown)
         .expect("menu state")
         .field
-}
-
-fn button_trigger(app: &App, dropdown: Entity) -> Entity {
-    children_of(app, dropdown)
-        .into_iter()
-        .find(|child| app.world().get::<TabIndex>(*child).is_some())
-        .expect("trigger tab stop")
 }
 
 fn settle_form(app: &mut App) {

@@ -2,6 +2,7 @@
 //! clipping, animated drawer pill, configured scrims, end placement,
 //! and edge-drag width. Flutter refs inline.
 
+use super::common::shared::node;
 use super::common::{activate, spawn_ui, test_app_with_keyboard, tick};
 use super::{destinations, items_of, scrims};
 
@@ -18,14 +19,6 @@ use bevy_ui_material::components::navigation::{
     Md3NavigationState,
 };
 use bevy_ui_material::foundations::theme::{LayoutDirection, Md3Theme};
-
-fn node(app: &bevy::app::App, entity: Entity) -> Node {
-    app.world()
-        .entity(entity)
-        .get::<Node>()
-        .expect("node")
-        .clone()
-}
 
 fn px(value: Val) -> f32 {
     match value {

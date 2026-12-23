@@ -17,13 +17,14 @@
 )]
 
 use super::common::{destinations, observe_selection, spawn_ui, tab_items, test_app};
+use super::helpers::{item_of, label_of};
 use super::subtree;
 
 use bevy::app::App;
 use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
-use bevy::prelude::{Node, Text};
+use bevy::prelude::Node;
 use bevy::ui::{BackgroundColor, BorderRadius, Val};
 
 use std::sync::{Arc, Mutex};
@@ -31,9 +32,9 @@ use std::sync::{Arc, Mutex};
 use bevy_ui_material::SemanticToken;
 use bevy_ui_material::components::navigation::{
     Md3NavigationBar, Md3NavigationBarStyle, Md3NavigationDrawer, Md3NavigationIcon,
-    Md3NavigationIndicator, Md3NavigationIndicatorStyle, Md3NavigationItem,
-    Md3NavigationLabelBehavior, Md3NavigationRail, Md3NavigationRailStyle, Md3TabDivider,
-    Md3TabIndicatorSize, Md3TabItem, Md3Tabs, Md3TabsStyle,
+    Md3NavigationIndicator, Md3NavigationIndicatorStyle, Md3NavigationLabelBehavior,
+    Md3NavigationRail, Md3NavigationRailStyle, Md3TabDivider, Md3TabIndicatorSize, Md3TabItem,
+    Md3Tabs, Md3TabsStyle,
 };
 use bevy_ui_material::core::events::Activate;
 use bevy_ui_material::foundations::component_themes::{
@@ -48,17 +49,6 @@ use bevy_ui_material::foundations::state_property::Md3StateProperty;
 use bevy_ui_material::foundations::theme::{Md3Theme, ThemeTextColor};
 use bevy_ui_material::foundations::typography::{ThemeTypography, TypeScaleToken};
 
-fn item_of(app: &App, root: Entity, index: usize) -> Entity {
-    subtree(app, root)
-        .into_iter()
-        .find(|entity| {
-            app.world()
-                .get::<Md3NavigationItem>(*entity)
-                .is_some_and(|item| item.index == index)
-        })
-        .expect("navigation item")
-}
-
 fn node_of(app: &App, entity: Entity) -> Node {
     app.world().get::<Node>(entity).expect("node").clone()
 }
@@ -68,19 +58,6 @@ fn icon_of(app: &App, item: Entity) -> Entity {
         .into_iter()
         .find(|entity| app.world().get::<Md3NavigationIcon>(*entity).is_some())
         .expect("destination icon")
-}
-
-fn label_of(app: &App, item: Entity, text: &str) -> Entity {
-    subtree(app, item)
-        .into_iter()
-        .find(|entity| {
-            app.world().get::<Md3NavigationIcon>(*entity).is_none()
-                && app
-                    .world()
-                    .get::<Text>(*entity)
-                    .is_some_and(|label| label.0 == text)
-        })
-        .expect("destination label")
 }
 
 #[test]

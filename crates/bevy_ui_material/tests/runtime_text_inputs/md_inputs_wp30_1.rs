@@ -16,17 +16,17 @@
 use super::common::{
     component, field_state, hit_data, pointer_at, settle, spawn_ui, test_app, type_text,
 };
+use super::helpers::pointer_of;
 use super::{find_marked, focus, with_field_state};
 
 use bevy::app::App;
 use bevy::asset::AssetId;
-use bevy::camera::NormalizedRenderTarget;
 use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::math::{Rect, Vec2};
 use bevy::picking::events::PointerPress;
-use bevy::picking::pointer::{Location, PointerButton, PointerId};
+use bevy::picking::pointer::{PointerButton, PointerId};
 use bevy::prelude::Node;
 use bevy::text::{FontSize, GlyphAtlasInfo, PositionedGlyph, TextColor, TextFont, TextLayoutInfo};
 use bevy::ui::{ComputedNode, Display, Val};
@@ -90,19 +90,6 @@ fn insert_scaled_line_layout(app: &mut App, field: Entity, count: usize, scale: 
         computed,
         bevy::ui::UiGlobalTransform::from_translation(Vec2::new(width, 20.0) * scale * 0.5),
     ));
-}
-
-fn pointer_with(id: PointerId, position: Vec2) -> bevy::picking::events::Pointer {
-    bevy::picking::events::Pointer::new(
-        id,
-        Location {
-            target: NormalizedRenderTarget::None {
-                width: 1280,
-                height: 720,
-            },
-            position,
-        },
-    )
 }
 
 fn secondary_press(app: &mut App, field: Entity, position: Vec2) {
@@ -518,7 +505,7 @@ fn theme_platform_override_drives_input_platform_splits() {
     assert!(focused_before.is_some());
     app.world_mut().trigger(PointerPress {
         entity: outside,
-        pointer: pointer_with(PointerId::Touch(1), Vec2::new(300.0, 300.0)),
+        pointer: pointer_of(PointerId::Touch(1), Vec2::new(300.0, 300.0)),
         button: PointerButton::Primary,
         hit: hit_data(),
         count: 1,

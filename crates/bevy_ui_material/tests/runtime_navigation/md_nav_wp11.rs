@@ -7,7 +7,9 @@
 //! trigger; snap 300 ms/`Curves.ease` in
 //! `rendering/sliver_persistent_header.dart:491-492`).
 
+use super::common::shared::node;
 use super::common::{children_of, spawn_ui, test_app, tick};
+use super::helpers::{set_offset, toolbar_row};
 
 use std::time::Duration;
 
@@ -18,31 +20,15 @@ use bevy::ui::{PositionType, ScrollPosition, Val};
 
 use bevy_ui_material::SemanticToken;
 use bevy_ui_material::components::navigation::{
-    Md3AppBar, Md3AppBarCollapse, Md3AppBarState, Md3AppBarToolbarRow, Md3AppBarVariant,
-    Md3SliverLink, Md3SliverLinkOptions,
+    Md3AppBar, Md3AppBarCollapse, Md3AppBarState, Md3AppBarVariant, Md3SliverLink,
+    Md3SliverLinkOptions,
 };
 use bevy_ui_material::foundations::theme::{ThemeBackgroundColor, ThemeColorAlpha};
-
-fn node(app: &bevy::app::App, entity: Entity) -> Node {
-    app.world()
-        .entity(entity)
-        .get::<Node>()
-        .expect("node")
-        .clone()
-}
 
 fn spawn_scroll(app: &mut bevy::app::App) -> Entity {
     app.world_mut()
         .spawn((Node::default(), ScrollPosition(Vec2::ZERO)))
         .id()
-}
-
-fn set_offset(app: &mut bevy::app::App, scroll: Entity, y: f32) {
-    app.world_mut()
-        .entity_mut(scroll)
-        .get_mut::<ScrollPosition>()
-        .expect("scroll position")
-        .0 = Vec2::new(0.0, y);
 }
 
 fn height(app: &bevy::app::App, bar: Entity) -> f32 {
@@ -286,18 +272,6 @@ fn wp11_collapsed_below_toolbar_asserts_in_debug() {
         .variant(Md3AppBarVariant::MediumFlexible)
         .toolbar_height_dp(80.0)
         .sliver_link(Entity::PLACEHOLDER, Md3SliverLinkOptions::default());
-}
-
-fn toolbar_row(app: &bevy::app::App, bar: Entity) -> Entity {
-    children_of(app, bar)
-        .into_iter()
-        .find(|entity| {
-            app.world()
-                .entity(*entity)
-                .get::<Md3AppBarToolbarRow>()
-                .is_some()
-        })
-        .expect("toolbar row")
 }
 
 fn alpha(app: &bevy::app::App, entity: Entity) -> f32 {

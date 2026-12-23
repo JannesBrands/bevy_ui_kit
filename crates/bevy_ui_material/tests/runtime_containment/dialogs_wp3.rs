@@ -6,7 +6,7 @@
 use super::common::{
     children_of, has_text, scrim_for, spawn_ui_frame, test_app, test_app_with_step,
 };
-use super::{advance_frames, background_alpha, dismiss_log, observe_dismissed, subtree};
+use super::{background_alpha, dismiss_log, observe_dismissed, settle_frames, subtree};
 
 use std::time::Duration;
 
@@ -51,7 +51,7 @@ fn dialog_barrier_color_override_and_scaled_horizontal_padding() {
             .spawn(parent, theme)
     });
     // Settle the entry fade (200 ms steps) so the settled barrier alpha shows.
-    advance_frames(&mut app, 3);
+    settle_frames(&mut app, 3);
     let scrim = scrim_for(&mut app, dialog);
     let alpha = background_alpha(&app, scrim);
     assert!(
@@ -612,7 +612,7 @@ fn simple_dialog_theme_data_reaches_the_scrim() {
             })
             .spawn(parent, theme)
     });
-    advance_frames(&mut app, 3);
+    settle_frames(&mut app, 3);
     let scrim = scrim_for(&mut app, dialog);
     let alpha = background_alpha(&app, scrim);
     assert!(

@@ -11,6 +11,7 @@
     clippy::cast_precision_loss
 )]
 
+use super::helpers::spawn_button;
 use std::time::Duration;
 
 use accesskit::Role;
@@ -51,13 +52,6 @@ use super::common::{
     actions_test_app, assert_close, button_state, node, root, text_child, theme, tick,
 };
 use super::{observe_activations, tap_down, tap_up};
-
-/// Spawns a button under `parent`.
-fn spawn_button(app: &mut App, parent: Entity, button: CupertinoButton) -> Entity {
-    let theme = theme(app);
-    let mut commands = app.world_mut().commands();
-    button.spawn(&mut commands, parent, &theme)
-}
 
 #[test]
 fn button_variants_spawn_with_expected_geometry_and_colors() {

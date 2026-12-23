@@ -2,7 +2,9 @@
 //! spacing, in-flow centred title, host-driven collapse, the 1.34 title
 //! scale cap, and the bottom slot. Flutter refs inline.
 
+use super::common::shared::node;
 use super::common::{children_of, spawn_ui, test_app};
+use super::helpers::toolbar_row;
 use super::{subtree, text_entity};
 
 use bevy::ecs::entity::Entity;
@@ -13,30 +15,10 @@ use bevy::ui::{PositionType, Val};
 
 use bevy_ui_material::SemanticToken;
 use bevy_ui_material::components::navigation::{
-    Md3AppBar, Md3AppBarCollapse, Md3AppBarTitle, Md3AppBarToolbarRow, Md3AppBarVariant,
+    Md3AppBar, Md3AppBarCollapse, Md3AppBarTitle, Md3AppBarVariant,
 };
 use bevy_ui_material::foundations::theme::Md3Theme;
 use bevy_ui_material::foundations::typography::{ThemeTypography, TypeScaleToken};
-
-fn node(app: &bevy::app::App, entity: Entity) -> Node {
-    app.world()
-        .entity(entity)
-        .get::<Node>()
-        .expect("node")
-        .clone()
-}
-
-fn toolbar_row(app: &bevy::app::App, bar: Entity) -> Entity {
-    children_of(app, bar)
-        .into_iter()
-        .find(|entity| {
-            app.world()
-                .entity(*entity)
-                .get::<Md3AppBarToolbarRow>()
-                .is_some()
-        })
-        .expect("toolbar row")
-}
 
 fn title_entity(app: &mut bevy::app::App) -> Entity {
     let world = app.world_mut();

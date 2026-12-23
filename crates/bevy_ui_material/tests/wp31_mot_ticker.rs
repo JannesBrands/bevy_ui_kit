@@ -25,13 +25,12 @@
     clippy::too_many_lines
 )]
 
+use common::shared::text_color;
 use std::time::Duration;
 
 use bevy::app::App;
-use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::prelude::Node;
-use bevy::text::TextColor;
 use bevy::ui::{UiTransform, Val};
 use bevy::ui_widgets::ValueChange;
 use bevy_ui_foundation::TickerModeNode;
@@ -71,15 +70,6 @@ fn subtree(app: &App, root: Entity) -> Vec<Entity> {
         queue.extend(children_of(app, entity));
     }
     out
-}
-
-/// Returns the rendered text colour of `entity`.
-fn text_color(app: &App, entity: Entity) -> Color {
-    app.world()
-        .entity(entity)
-        .get::<TextColor>()
-        .expect("text colour")
-        .0
 }
 
 #[test]

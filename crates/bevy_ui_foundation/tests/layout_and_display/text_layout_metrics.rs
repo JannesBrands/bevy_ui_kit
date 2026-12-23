@@ -2,36 +2,14 @@
 //! `ComputedTextBlock` (Roboto fixture font, real `UiPlugin` layout)
 //! and the longest-word measurement against Taffy's min-content.
 
+use super::helpers::{constrain_width, font_test_app};
 use bevy::app::App;
-use bevy::asset::Handle;
 use bevy::ecs::entity::Entity;
 use bevy::text::ComputedTextBlock;
 use bevy::ui::{ComputedNode, Node, Val, widget::Text};
 use bevy_ui_foundation::prelude::*;
 
-use super::common::{spawn_root, test_app_with_ui, text_content};
-
-/// Real-layout app plus a loaded font handle (same recipe as the
-/// text-limits suite: the foundation feature set has no embedded
-/// default font).
-fn font_test_app() -> (App, Handle<bevy::text::Font>) {
-    let mut app = test_app_with_ui();
-    let font = app
-        .world_mut()
-        .resource_mut::<bevy::asset::Assets<bevy::text::Font>>()
-        .add(bevy::text::Font::from_bytes(
-            include_bytes!("../../../../assets/fonts/Roboto-Regular.ttf").to_vec(),
-        ));
-    (app, font)
-}
-
-fn constrain_width(app: &mut App, entity: Entity, width: f32) {
-    app.world_mut()
-        .entity_mut(entity)
-        .get_mut::<Node>()
-        .expect("UI node")
-        .width = Val::Px(width);
-}
+use super::common::{spawn_root, text_content};
 
 fn metrics_of(app: &App, entity: Entity) -> TextLayoutMetrics {
     let world = app.world();

@@ -11,11 +11,12 @@
     clippy::float_cmp_const
 )]
 
+use super::helpers::write_state;
 use bevy::app::App;
 use bevy::clipboard::Clipboard;
 use bevy::ecs::entity::Entity;
 use bevy::input::ButtonState;
-use bevy::input::keyboard::{Key, KeyCode, KeyboardInput};
+use bevy::input::keyboard::{Key, KeyCode};
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::math::{Rect, Vec2};
 use bevy::ui_widgets::Activate;
@@ -28,35 +29,20 @@ use bevy_ui_cupertino::components::text_inputs::{
 use super::common::{component_of, spawn_widget, text_inputs_test_app};
 use super::{Captured, capture_events, keyboard, toolbar_button, type_text, write_key};
 
-/// Queues one keyboard message with an explicit press state.
-fn write_key_state(app: &mut App, key_code: KeyCode, logical_key: Key, state: ButtonState) {
-    write_key(
-        app,
-        KeyboardInput {
-            key_code,
-            logical_key,
-            state,
-            text: None,
-            repeat: false,
-            window: Entity::PLACEHOLDER,
-        },
-    );
-}
-
 /// Queues a Ctrl+`key_code` chord (press Ctrl, press key, release Ctrl).
 ///
 /// The keyboard system tracks modifiers from the message stream when no
 /// `ButtonInput<Key>` resource exists, so the whole chord can ride one
 /// frame like real key events do.
 fn write_ctrl_key(app: &mut App, key_code: KeyCode, logical_key: Key) {
-    write_key_state(
+    write_state(
         app,
         KeyCode::ControlLeft,
         Key::Control,
         ButtonState::Pressed,
     );
-    write_key_state(app, key_code, logical_key, ButtonState::Pressed);
-    write_key_state(
+    write_state(app, key_code, logical_key, ButtonState::Pressed);
+    write_state(
         app,
         KeyCode::ControlLeft,
         Key::Control,
@@ -66,23 +52,23 @@ fn write_ctrl_key(app: &mut App, key_code: KeyCode, logical_key: Key) {
 
 /// Queues a Shift+`key_code` chord (press Shift, press key, release Shift).
 fn write_shift_key(app: &mut App, key_code: KeyCode, logical_key: Key) {
-    write_key_state(app, KeyCode::ShiftLeft, Key::Shift, ButtonState::Pressed);
-    write_key_state(app, key_code, logical_key, ButtonState::Pressed);
-    write_key_state(app, KeyCode::ShiftLeft, Key::Shift, ButtonState::Released);
+    write_state(app, KeyCode::ShiftLeft, Key::Shift, ButtonState::Pressed);
+    write_state(app, key_code, logical_key, ButtonState::Pressed);
+    write_state(app, KeyCode::ShiftLeft, Key::Shift, ButtonState::Released);
 }
 
 /// Queues a Ctrl+Shift+`key_code` chord.
 fn write_ctrl_shift_key(app: &mut App, key_code: KeyCode, logical_key: Key) {
-    write_key_state(
+    write_state(
         app,
         KeyCode::ControlLeft,
         Key::Control,
         ButtonState::Pressed,
     );
-    write_key_state(app, KeyCode::ShiftLeft, Key::Shift, ButtonState::Pressed);
-    write_key_state(app, key_code, logical_key, ButtonState::Pressed);
-    write_key_state(app, KeyCode::ShiftLeft, Key::Shift, ButtonState::Released);
-    write_key_state(
+    write_state(app, KeyCode::ShiftLeft, Key::Shift, ButtonState::Pressed);
+    write_state(app, key_code, logical_key, ButtonState::Pressed);
+    write_state(app, KeyCode::ShiftLeft, Key::Shift, ButtonState::Released);
+    write_state(
         app,
         KeyCode::ControlLeft,
         Key::Control,
@@ -841,16 +827,16 @@ fn bevy_ime_preedit_mirrors_core_composing_and_commit_emits_delta() {
 
 /// Queues a Super+`key_code` chord (the macOS Cmd modifier).
 fn write_super_key(app: &mut App, key_code: KeyCode, logical_key: Key) {
-    write_key_state(app, KeyCode::SuperLeft, Key::Meta, ButtonState::Pressed);
-    write_key_state(app, key_code, logical_key, ButtonState::Pressed);
-    write_key_state(app, KeyCode::SuperLeft, Key::Meta, ButtonState::Released);
+    write_state(app, KeyCode::SuperLeft, Key::Meta, ButtonState::Pressed);
+    write_state(app, key_code, logical_key, ButtonState::Pressed);
+    write_state(app, KeyCode::SuperLeft, Key::Meta, ButtonState::Released);
 }
 
 /// Queues an Alt+`key_code` chord.
 fn write_alt_key(app: &mut App, key_code: KeyCode, logical_key: Key) {
-    write_key_state(app, KeyCode::AltLeft, Key::Alt, ButtonState::Pressed);
-    write_key_state(app, key_code, logical_key, ButtonState::Pressed);
-    write_key_state(app, KeyCode::AltLeft, Key::Alt, ButtonState::Released);
+    write_state(app, KeyCode::AltLeft, Key::Alt, ButtonState::Pressed);
+    write_state(app, key_code, logical_key, ButtonState::Pressed);
+    write_state(app, KeyCode::AltLeft, Key::Alt, ButtonState::Released);
 }
 
 fn set_state_cursor(app: &mut App, root: Entity, grapheme: usize) {

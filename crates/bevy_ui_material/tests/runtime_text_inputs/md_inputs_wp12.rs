@@ -1,6 +1,7 @@
 //! md-inputs WP-12 acceptance tests (`plans/md-inputs.md` WP-12).
 
-use super::common::{current_theme, keyboard_input, test_app};
+use super::common::{current_theme, test_app};
+use super::helpers::{press_key, spawn_autocomplete, type_text};
 use super::{blur, descendants, focus};
 
 use std::sync::{Arc, Mutex};
@@ -9,7 +10,7 @@ use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
 use bevy::input::keyboard::{Key, KeyCode};
-use bevy::input_focus::{FocusCause, FocusedInput};
+use bevy::input_focus::FocusCause;
 use bevy::prelude::Node;
 use bevy::ui::{Display, Val};
 
@@ -20,44 +21,11 @@ use bevy_ui_material::components::text_inputs::{
 use bevy_ui_material::core::a11y::Md3A11yMeta;
 use bevy_ui_material::core::interaction::Md3InteractionState;
 
-fn spawn_autocomplete(app: &mut App) -> Entity {
-    let parent = app.world_mut().spawn_empty().id();
-    let theme = current_theme(app);
-    let mut commands = app.world_mut().commands();
-    Md3Autocomplete::new("Fruit")
-        .options(["Apple", "Apricot", "Banana"])
-        .spawn(&mut commands, parent, &theme)
-}
-
 fn state(app: &App, root: Entity) -> Md3AutocompleteState {
     app.world()
         .get::<Md3AutocompleteState>(root)
         .expect("autocomplete state")
         .clone()
-}
-
-/// Types into the inner field and fires the text-changed event.
-fn type_text(app: &mut App, field: Entity, text: &str) {
-    let changed = {
-        let mut field_state = app
-            .world_mut()
-            .get_mut::<Md3TextFieldState>(field)
-            .expect("field state");
-        field_state.set_value(field, text.to_owned())
-    };
-    if let Some(changed) = changed {
-        app.world_mut().trigger(changed);
-    }
-    app.update();
-}
-
-fn press_key(app: &mut App, field: Entity, key_code: KeyCode, logical: Key) {
-    app.world_mut().trigger(FocusedInput::new(
-        field,
-        keyboard_input(key_code, logical),
-        Entity::PLACEHOLDER,
-    ));
-    app.update();
 }
 
 /// Rows currently painted in the pane, by a11y label.

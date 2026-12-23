@@ -2,6 +2,7 @@
 //! header child exclusivity, standalone/in-drawer header insets, and
 //! the user-accounts header alias. Flutter refs inline.
 
+use super::common::shared::node;
 use super::common::{activate, spawn_ui, test_app};
 use super::{navigation_items, subtree, text_entity};
 
@@ -18,14 +19,6 @@ use bevy_ui_material::components::navigation::{
 use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::core::layout::Md3ScrollViewport;
 use bevy_ui_material::foundations::theme::ThemeBackgroundColor;
-
-fn node(app: &bevy::app::App, entity: Entity) -> Node {
-    app.world()
-        .entity(entity)
-        .get::<Node>()
-        .expect("node")
-        .clone()
-}
 
 fn dest(id: u32, label: &str) -> Md3NavigationDestination {
     Md3NavigationDestination::new(id, label, Md3IconId::Home)

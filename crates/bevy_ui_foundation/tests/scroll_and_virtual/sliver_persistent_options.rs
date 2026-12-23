@@ -20,10 +20,10 @@
     clippy::assert_is_empty
 )]
 
+use super::helpers::{header_item, text_item, viewport_state_of};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use bevy::ecs::entity::Entity;
 use bevy::math::Vec2;
 use bevy::ui::Val;
 use bevy_ui_foundation::motion::EasingCurve;
@@ -33,33 +33,11 @@ use bevy_ui_foundation::scroll::{
     FloatingHeaderState, OverScrollHeaderStretchConfiguration, PersistentHeaderMode,
     PersistentHeaderShowOnScreenConfiguration, ScrollDirection, ScrollPhysics, ScrollTo,
     ScrollViewState, SliverConstraints, SliverHeaderBuildInputs, SliverHeaderOptions,
-    SliverPersistentHeader, SliverSection, SliverViewportState, advance_stretch_trigger,
+    SliverPersistentHeader, SliverSection, advance_stretch_trigger,
 };
 
 use super::common::{scroll_test_app, tick};
 use super::{hover, send_wheel};
-
-fn text_item(index: usize, commands: &mut bevy::ecs::system::Commands, parent: Entity) -> Entity {
-    UiText::new(format!("Item {index}")).spawn_into(commands, Some(parent))
-}
-
-fn header_item(
-    shrink_offset: f32,
-    overlaps_content: bool,
-    commands: &mut bevy::ecs::system::Commands,
-    parent: Entity,
-) -> Entity {
-    UiText::new(format!("hdr {shrink_offset} {overlaps_content}"))
-        .spawn_into(commands, Some(parent))
-}
-
-fn viewport_state_of(app: &bevy::app::App, entity: Entity) -> SliverViewportState {
-    app.world()
-        .entity(entity)
-        .get::<SliverViewportState>()
-        .unwrap()
-        .clone()
-}
 
 fn constraints_with_overlap(scroll_offset: f32, overlap: f32) -> SliverConstraints {
     let mut constraints = SliverConstraints::default();

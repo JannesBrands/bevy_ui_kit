@@ -19,6 +19,7 @@
     clippy::assert_is_empty
 )]
 
+use super::helpers::offset_of;
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::message::Messages;
@@ -39,14 +40,6 @@ fn drain_notifications(app: &mut App) -> Vec<ScrollNotification> {
         .resource_mut::<Messages<ScrollNotification>>()
         .drain()
         .collect()
-}
-
-fn offset_of(app: &App, root: Entity) -> Vec2 {
-    app.world()
-        .entity(root)
-        .get::<ScrollViewState>()
-        .unwrap()
-        .offset
 }
 
 #[test]

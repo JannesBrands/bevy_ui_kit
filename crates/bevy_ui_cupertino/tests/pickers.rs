@@ -15,6 +15,7 @@
     clippy::float_cmp_const
 )]
 
+use common::shared::hit_data;
 use std::time::Duration;
 
 use bevy::app::App;
@@ -24,7 +25,6 @@ use bevy::input::ButtonState;
 use bevy::input::keyboard::{Key, KeyCode, KeyboardInput, NativeKey};
 use bevy::input_focus::FocusedInput;
 use bevy::math::Vec2;
-use bevy::picking::backend::HitData;
 use bevy::picking::events::{Pointer, PointerDrag, PointerDragStart, PointerPress};
 use bevy::picking::pointer::{Location, PointerButton, PointerId};
 
@@ -47,6 +47,9 @@ mod date_picker_sizing;
 mod date_picker_wp29;
 #[path = "pickers/date_picker_wp4.rs"]
 mod date_picker_wp4;
+#[path = "pickers/helpers.rs"]
+#[allow(clippy::redundant_pub_crate)]
+mod helpers;
 #[path = "pickers/timer_label_geometry.rs"]
 mod timer_label_geometry;
 #[path = "pickers/timer_picker.rs"]
@@ -108,11 +111,6 @@ fn settle(app: &mut App) {
     }
 }
 
-/// Minimal hit data for synthesized pointer events.
-fn hit() -> HitData {
-    HitData::new(Entity::PLACEHOLDER, 0.0, None, None)
-}
-
 /// Triggers a primary-button drag on `entity`.
 ///
 /// Since WP-3 drags run through the foundation scroll observers,
@@ -126,14 +124,14 @@ fn drag(app: &mut App, entity: Entity, delta: Vec2) {
         entity,
         pointer: pointer.clone(),
         button: PointerButton::Primary,
-        hit: hit(),
+        hit: hit_data(),
         count: 1,
     });
     app.world_mut().trigger(PointerDragStart {
         entity,
         pointer: pointer.clone(),
         button: PointerButton::Primary,
-        hit: hit(),
+        hit: hit_data(),
     });
     app.world_mut().trigger(PointerDrag {
         entity,

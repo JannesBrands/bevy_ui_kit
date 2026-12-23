@@ -4,10 +4,12 @@
 //! viewport, absorbs its hit exactly once, and keeps the 600 ms pop
 //! transition visible when the scrim is clicked.
 
+use super::common::shared::press_on;
 use super::common::{
     current_theme, hit_data, pointer, search_state, settle, test_app, test_app_with_ui, tick,
 };
 use super::find_marked;
+use super::helpers::rect_of;
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -21,10 +23,7 @@ use bevy::math::Rect;
 use bevy::picking::Pickable;
 use bevy::picking::events::{PointerClick, PointerPress};
 use bevy::picking::pointer::PointerButton;
-use bevy::ui::{
-    ComputedNode, Display, FlexDirection, Node, Overflow, PositionType, UiGlobalTransform, UiRect,
-    Val,
-};
+use bevy::ui::{Display, FlexDirection, Node, Overflow, PositionType, UiRect, Val};
 use bevy_ui_foundation::{MAX_ANCESTOR_WALK, OverlayPortal};
 
 use bevy_ui_material::components::text_inputs::{
@@ -62,16 +61,6 @@ fn observe_closed(app: &mut App, search: Entity) -> Arc<Mutex<Vec<Entity>>> {
     closed
 }
 
-fn trigger_press(app: &mut App, entity: Entity) {
-    app.world_mut().trigger(PointerPress {
-        entity,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        hit: hit_data(),
-        count: 1,
-    });
-}
-
 fn trigger_click(app: &mut App, entity: Entity) {
     app.world_mut().trigger(PointerClick {
         entity,
@@ -81,18 +70,6 @@ fn trigger_click(app: &mut App, entity: Entity) {
         duration: Duration::ZERO,
         count: 1,
     });
-}
-
-fn laid_out_rect(app: &App, entity: Entity) -> Rect {
-    let entity_ref = app.world().entity(entity);
-    let computed = entity_ref.get::<ComputedNode>().expect("computed node");
-    let inverse = computed.inverse_scale_factor;
-    let centre = entity_ref
-        .get::<UiGlobalTransform>()
-        .expect("global transform")
-        .translation
-        * inverse;
-    Rect::from_center_size(centre, computed.size() * inverse)
 }
 
 fn ancestor_chain(app: &App, start: Entity) -> Vec<Entity> {
@@ -191,8 +168,8 @@ fn search_barrier_is_route_anchored_and_covers_viewport_in_layout() {
         Color::NONE
     );
 
-    let root_rect = laid_out_rect(&app, root);
-    let barrier_rect = laid_out_rect(&app, barrier);
+    let root_rect = rect_of(&app, root);
+    let barrier_rect = rect_of(&app, barrier);
     let eps = 0.5;
     assert!((barrier_rect.min.x - root_rect.min.x).abs() < eps);
     assert!((barrier_rect.min.y - root_rect.min.y).abs() < eps);
@@ -248,7 +225,7 @@ fn search_barrier_absorbs_match_once_and_outside_press_closes_only_topmost() {
     // Synthetic outside press closes only the topmost route (the second
     // search was spawned later and owns the higher route order).
     let outside = app.world_mut().spawn(Node::default()).id();
-    trigger_press(&mut app, outside);
+    press_on(&mut app, outside);
     app.update();
     assert!(
         search_state(&app, first).expanded,
@@ -266,7 +243,7 @@ fn search_barrier_absorbs_match_once_and_outside_press_closes_only_topmost() {
 
     // A full press + click on the barrier is absorbed at the barrier:
     // nothing bubbles to its parent, and dismissal lands exactly once.
-    trigger_press(&mut app, barrier);
+    press_on(&mut app, barrier);
     trigger_click(&mut app, barrier);
     app.update();
     assert_eq!(

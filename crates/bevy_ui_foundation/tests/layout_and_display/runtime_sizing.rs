@@ -17,7 +17,7 @@
     clippy::panic
 )]
 
-use bevy::ecs::entity::Entity;
+use super::helpers::only_child;
 use bevy::ui::{AlignItems, Node, Val};
 use bevy_ui_foundation::AnimatedFractionallySizedBoxState;
 use bevy_ui_foundation::layout::{
@@ -26,15 +26,7 @@ use bevy_ui_foundation::layout::{
 };
 use bevy_ui_foundation::prelude::*;
 
-use super::common::{
-    assert_close, children_of, computed_size, node, spawn_root, test_app, test_app_with_ui,
-};
-
-fn only_child(app: &bevy::app::App, parent: Entity) -> Entity {
-    let children = children_of(app, parent);
-    assert_eq!(children.len(), 1, "expected exactly one child");
-    children[0]
-}
+use super::common::{assert_close, computed_size, node, spawn_root, test_app, test_app_with_ui};
 
 #[test]
 fn fractional_outer_shrinks_to_factor_of_definite_parent() {

@@ -9,13 +9,14 @@
 //! one-second delay).
 
 use super::common::{field_state, settle, spawn_ui, test_app, test_app_with_ui};
+use super::helpers::attach_font;
 use super::{find_marked, focus};
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::input_focus::FocusCause;
 use bevy::math::Vec2;
-use bevy::text::{LineBreak, TextFont};
+use bevy::text::LineBreak;
 use bevy::ui::{Node, ScrollPosition, Val};
 use bevy_ui_foundation::{
     AnnounceOverride, AutovalidateMode, MediaQueryData, ScrollAxis, ScrollViewState,
@@ -26,22 +27,6 @@ use bevy_ui_material::components::text_inputs::{
 };
 
 const LONG_VALUE: &str = "alpha beta gamma delta epsilon zeta eta theta";
-
-fn attach_font(app: &mut App, entity: Entity) {
-    let font = app
-        .world_mut()
-        .resource_mut::<bevy::asset::Assets<bevy::text::Font>>()
-        .add(bevy::text::Font::from_bytes(
-            include_bytes!("../../../../assets/fonts/Roboto-Regular.ttf").to_vec(),
-        ));
-    let mut text_font = app
-        .world()
-        .get::<TextFont>(entity)
-        .expect("font component")
-        .clone();
-    text_font.font = bevy::text::FontSource::Handle(font);
-    app.world_mut().entity_mut(entity).insert(text_font);
-}
 
 fn shaped_field(app: &mut App, value: &str, max_lines: usize) -> Entity {
     let theme = app.world().resource::<bevy_ui_material::Md3Theme>().clone();

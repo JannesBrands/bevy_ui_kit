@@ -20,6 +20,7 @@
     clippy::assert_is_empty
 )]
 
+use super::helpers::{pointer_with_id, trigger_drag_end_with, trigger_drag_with};
 use bevy::app::App;
 use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
@@ -48,44 +49,12 @@ use super::{
     trigger_press_with,
 };
 
-fn pointer_with_id(id: PointerId) -> Pointer {
-    Pointer::new(
-        id,
-        Location {
-            target: NormalizedRenderTarget::None {
-                width: 800,
-                height: 600,
-            },
-            position: Vec2::new(100.0, 100.0),
-        },
-    )
-}
-
 fn trigger_drag_start_with(app: &mut App, entity: Entity, pointer: Pointer) {
     app.world_mut().trigger(PointerDragStart {
         entity,
         pointer,
         button: PointerButton::Primary,
         hit: drag_hit(),
-    });
-}
-
-fn trigger_drag_with(app: &mut App, entity: Entity, pointer: Pointer, distance: Vec2, delta: Vec2) {
-    app.world_mut().trigger(PointerDrag {
-        entity,
-        pointer,
-        button: PointerButton::Primary,
-        distance,
-        delta,
-    });
-}
-
-fn trigger_drag_end_with(app: &mut App, entity: Entity, pointer: Pointer, distance: Vec2) {
-    app.world_mut().trigger(PointerDragEnd {
-        entity,
-        pointer,
-        button: PointerButton::Primary,
-        distance,
     });
 }
 

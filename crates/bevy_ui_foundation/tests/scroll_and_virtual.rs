@@ -67,6 +67,9 @@ mod drag_fling;
 mod drag_touch;
 #[path = "scroll_and_virtual/fixed_extent.rs"]
 mod fixed_extent;
+#[path = "scroll_and_virtual/helpers.rs"]
+#[allow(clippy::redundant_pub_crate)]
+mod helpers;
 #[path = "scroll_and_virtual/idle_writes.rs"]
 mod idle_writes;
 #[path = "scroll_and_virtual/metrics_notifications.rs"]

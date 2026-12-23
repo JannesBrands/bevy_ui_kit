@@ -11,8 +11,9 @@
 //! and `material/text_field.dart:274,330-345` (`obscureText` masks at the
 //! paint/a11y boundary only — md-inputs WP-1/T01).
 
+use super::common::shared::settle_frames;
 use super::common::{component, field_state, search_state, spawn_ui, spawn_widget, write_key};
-use super::md_inputs_wp1_native_sync::{native_app, settle_frames, type_native_char};
+use super::md_inputs_wp1_native_sync::{native_app, type_native_char};
 use super::{find_marked, observe_text_changed, with_field_state, with_search_state};
 
 use bevy::app::App;

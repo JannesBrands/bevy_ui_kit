@@ -18,8 +18,7 @@
 #[allow(dead_code, clippy::redundant_pub_crate)]
 mod common;
 
-use accesskit::{Action, Live, NodeId, Role, TreeId};
-use bevy::a11y::ActionRequest;
+use accesskit::{Action, Live, Role};
 use bevy::ecs::entity::Entity;
 use bevy::math::Vec2;
 use bevy::ui::{ComputedNode, InlineDirection, Node, UiGlobalTransform};
@@ -29,19 +28,11 @@ use bevy_ui_foundation::{
     FocusId, FocusScopeState, FormFieldState, MergeSemantics, ParentElement, Semantics,
     SemanticsProperties, announce,
 };
+use common::shared::action_request;
 use std::cell::RefCell;
 use std::sync::Once;
 
 use common::{children_of, spawn_root, test_app, tick};
-
-const fn action_request(entity: Entity, action: Action) -> ActionRequest {
-    ActionRequest(accesskit::ActionRequest {
-        action,
-        target_tree: TreeId::ROOT,
-        target_node: NodeId(entity.to_bits()),
-        data: None,
-    })
-}
 
 thread_local! {
     /// Warnings logged on the current test thread (tests run in

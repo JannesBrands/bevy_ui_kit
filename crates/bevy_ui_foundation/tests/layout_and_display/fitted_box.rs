@@ -18,6 +18,7 @@
     clippy::panic
 )]
 
+use super::helpers::only_child;
 use bevy::ecs::entity::Entity;
 use bevy::math::Vec2;
 use bevy::ui::{Overflow, UiTransform, Val};
@@ -25,15 +26,9 @@ use bevy_ui_foundation::layout::FittedBoxNode;
 use bevy_ui_foundation::prelude::*;
 
 use super::common::{
-    assert_close, assert_point_close, children_of, computed_size, global_centre, node, px,
-    spawn_root, test_app, test_app_with_ui,
+    assert_close, assert_point_close, computed_size, global_centre, node, px, spawn_root, test_app,
+    test_app_with_ui,
 };
-
-fn only_child(app: &bevy::app::App, parent: Entity) -> Entity {
-    let children = children_of(app, parent);
-    assert_eq!(children.len(), 1, "expected exactly one child");
-    children[0]
-}
 
 /// The fitted child root's visual top-left relative to the outer
 /// box's top-left, from the real layout pass: the global centre

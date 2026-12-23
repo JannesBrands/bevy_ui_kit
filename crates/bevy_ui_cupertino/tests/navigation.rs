@@ -11,18 +11,13 @@
 #![allow(clippy::expect_used, clippy::float_cmp, clippy::float_cmp_const)]
 
 use bevy::app::App;
-use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::ResMut;
-use bevy::math::Vec2;
-use bevy::picking::backend::HitData;
-use bevy::picking::events::{Pointer, PointerClick};
-use bevy::picking::pointer::{Location, PointerButton, PointerId};
-use std::time::Duration;
+use common::shared::{click_tab, tab_item};
 
-use bevy_ui_cupertino::components::navigation::{CupertinoTabChanged, CupertinoTabItemMarker};
+use bevy_ui_cupertino::components::navigation::CupertinoTabChanged;
 
 #[path = "common/mod.rs"]
 #[allow(dead_code, clippy::redundant_pub_crate)]
@@ -40,41 +35,6 @@ mod safe_area;
 mod scaffolds;
 #[path = "navigation/tab_bar.rs"]
 mod tab_bar;
-
-/// Returns the interactive entity of the tab at `index`.
-fn tab_item(app: &mut App, index: usize) -> Entity {
-    let world = app.world_mut();
-    let mut query = world.query::<(Entity, &CupertinoTabItemMarker)>();
-    query
-        .iter(world)
-        .find_map(|(entity, marker)| (marker.index == index).then_some(entity))
-        .expect("tab item")
-}
-
-/// Triggers a primary pointer click on `item` (the hit entity), letting the
-/// event propagate to the `TabList` root exactly as the picking backend
-/// would deliver it, then flushes and advances the app.
-fn click_tab(app: &mut App, item: Entity) {
-    app.world_mut().trigger(PointerClick {
-        entity: item,
-        pointer: Pointer::new(
-            PointerId::Mouse,
-            Location {
-                target: NormalizedRenderTarget::None {
-                    width: 1280,
-                    height: 720,
-                },
-                position: Vec2::ZERO,
-            },
-        ),
-        button: PointerButton::Primary,
-        hit: HitData::new(Entity::PLACEHOLDER, 0.0, None, None),
-        duration: Duration::from_millis(10),
-        count: 1,
-    });
-    app.world_mut().flush();
-    app.update();
-}
 
 /// Semantic tab events observed by the tests.
 #[derive(Resource, Default)]

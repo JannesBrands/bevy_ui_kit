@@ -1,3 +1,4 @@
+use super::common::shared::icon_fill_variations;
 use super::common::{activate, current_theme, spawn_parent, test_app};
 use super::{EventCounter, assert_min_target, assert_painted_height_with_tap_target_footprint};
 
@@ -5,7 +6,7 @@ use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::prelude::{Children, Val};
 
-use bevy::text::{FontVariationTag, FontVariations, TextFont};
+use bevy::text::{FontVariations, TextFont};
 use bevy_ui_material::components::actions::{
     IconButton, Md3ButtonIcon, Md3ButtonSize, Md3IconButton, Md3IconButtonVariant,
     Md3IconButtonWidth, md_icon_button,
@@ -27,18 +28,6 @@ fn icon_child(app: &App, root: Entity) -> Entity {
         .copied()
         .find(|child| app.world().get::<Md3ButtonIcon>(*child).is_some())
         .expect("icon child")
-}
-
-/// Expected Material Symbols `FILL` variation coordinates: `1.0` is the
-/// filled design Flutter's `selectedIcon` codepoints paint, `0.0` the
-/// outline design.
-fn icon_fill_variations(filled: bool) -> FontVariations {
-    FontVariations::builder()
-        .set(
-            FontVariationTag::new(b"FILL"),
-            if filled { 1.0 } else { 0.0 },
-        )
-        .build()
 }
 
 /// Returns the `FILL` variation coordinates painted on `root`'s icon child.

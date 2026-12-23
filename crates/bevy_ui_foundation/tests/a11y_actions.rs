@@ -15,6 +15,7 @@
 #[allow(dead_code, clippy::redundant_pub_crate)]
 mod common;
 
+use common::shared::action_request;
 use std::time::Duration;
 
 use accesskit::{Action, ActionData, NodeId, TextPosition, TextSelection, TreeId};
@@ -33,15 +34,6 @@ use common::{spawn_root, test_app};
 /// Counts `Activate` observer invocations.
 #[derive(Resource, Default)]
 struct ActivateCount(u32);
-
-const fn action_request(entity: Entity, action: Action) -> ActionRequest {
-    ActionRequest(accesskit::ActionRequest {
-        action,
-        target_tree: TreeId::ROOT,
-        target_node: NodeId(entity.to_bits()),
-        data: None,
-    })
-}
 
 fn count_activations(app: &bevy::app::App) -> u32 {
     app.world().resource::<ActivateCount>().0

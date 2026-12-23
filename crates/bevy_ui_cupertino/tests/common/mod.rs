@@ -48,6 +48,8 @@ pub(crate) use bevy_ui_foundation::test_support::{
     release_pointer, root, single, text_child, text_content, texts_under, tick,
 };
 
+pub(crate) mod shared;
+
 /// Builds the actions app: foundations + actions plugin, frozen zero clock.
 pub(crate) fn actions_test_app() -> App {
     let mut app = App::new();

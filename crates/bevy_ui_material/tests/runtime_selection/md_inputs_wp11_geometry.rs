@@ -11,12 +11,12 @@
 //! at 1.1).
 
 use super::common::{current_theme, root, test_app};
+use super::helpers::px;
 use super::labeled_descendant;
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::prelude::Node;
-use bevy::ui::Val;
 
 use bevy_ui_material::components::selection::{
     Md3DatePicker, Md3DatePickerMode, Md3DatePickerState, Md3PickerDialogOrientation, Md3TimePicker,
@@ -25,13 +25,6 @@ use bevy_ui_material::core::events::Md3Date;
 use bevy_ui_material::core::interaction::Md3InteractionState;
 use bevy_ui_material::foundations::breakpoints::Md3ViewportContext;
 use bevy_ui_material::foundations::theme::Md3Theme;
-
-const fn px(value: Val) -> f32 {
-    match value {
-        Val::Px(px) => px,
-        _ => f32::NAN,
-    }
-}
 
 /// Asserts the picker root node measures `width`×`height` logical pixels.
 fn assert_root_size(app: &App, picker: Entity, width: f32, height: f32) {

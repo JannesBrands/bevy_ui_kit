@@ -18,6 +18,7 @@
 use super::common::{
     current_theme, press_pointer, root, spawn_ui_frame, test_app, test_app_containment, tick,
 };
+use super::helpers::rect;
 use super::subtree;
 
 use std::time::Duration;
@@ -45,10 +46,6 @@ use bevy_ui_material::{Md3BottomSheetThemeData, Md3RouteValuePopped, pop_route_w
 
 const fn insets(top: f32, right: f32, bottom: f32, left: f32) -> Md3EdgeInsets {
     Md3EdgeInsets::new(top, right, bottom, left)
-}
-
-const fn rect(top: f32, right: f32, bottom: f32, left: f32) -> UiRect {
-    UiRect::new(Val::Px(left), Val::Px(right), Val::Px(top), Val::Px(bottom))
 }
 
 fn node_of(app: &App, entity: Entity) -> Node {

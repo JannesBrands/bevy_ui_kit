@@ -13,6 +13,9 @@
     reason = "detached-wheel mirror tests pin the deprecated helpers' behaviour until the mirror moves in-crate"
 )]
 
+use super::common::shared::end_drag;
+use super::common::shared::hit_data;
+use super::helpers::wheel_column;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -27,7 +30,7 @@ use bevy::input::touch::TouchPhase;
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
-use bevy::picking::events::{Pointer, PointerClick, PointerDragEnd};
+use bevy::picking::events::{Pointer, PointerClick};
 use bevy::picking::pointer::{Location, PointerButton, PointerId};
 use bevy::ui::widget::Text;
 use bevy::ui::{BackgroundColor, ComputedNode, Node, ScrollPosition, UiTransform, Val};
@@ -45,7 +48,7 @@ use bevy_ui_cupertino::foundations::haptics::{CupertinoHapticKind, CupertinoHapt
 use bevy_ui_cupertino::foundations::theme::{CupertinoBgColor, CupertinoThemeData};
 
 use super::common::{children_of, pickers_test_app, theme, wheel};
-use super::{drag, hit, jump_wheel_to, pointer, press_key, settle, spawn_picker};
+use super::{drag, jump_wheel_to, pointer, press_key, settle, spawn_picker};
 
 /// Ticks a wheel at 60 Hz until its motion phases finish.
 fn settle_wheel(wheel: &mut CupertinoWheelState) {
@@ -56,15 +59,6 @@ fn settle_wheel(wheel: &mut CupertinoWheelState) {
         let _ = wheel.tick(1.0 / 60.0);
     }
     panic!("wheel must settle");
-}
-
-/// Returns the item column of a wheel root.
-fn wheel_column(app: &App, entity: Entity) -> Entity {
-    app.world()
-        .entity(entity)
-        .get::<CupertinoWheelLayout>()
-        .expect("wheel layout")
-        .column
 }
 
 /// Texts painted by the column's pool slots, in slot (top-to-bottom) order.
@@ -88,16 +82,6 @@ fn selection_overlay(app: &App, entity: Entity) -> Entity {
         .into_iter()
         .find(|child| app.world().entity(*child).contains::<CupertinoBgColor>())
         .expect("selection overlay")
-}
-
-/// Triggers the end of a primary-button drag on `entity`.
-fn end_drag(app: &mut App, entity: Entity, distance: Vec2) {
-    app.world_mut().trigger(PointerDragEnd {
-        entity,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        distance,
-    });
 }
 
 /// Triggers a line-unit mouse wheel notch.
@@ -1043,7 +1027,7 @@ fn tap_to_scroll_suppresses_selection_haptics() {
         entity: picker,
         pointer: pointer(),
         button: PointerButton::Primary,
-        hit: hit(),
+        hit: hit_data(),
         duration: Duration::from_millis(10),
         count: 1,
     });
@@ -1156,7 +1140,7 @@ fn picker_wheel_tap_with_ui_scale() {
             },
         ),
         button: PointerButton::Primary,
-        hit: hit(),
+        hit: hit_data(),
         duration: Duration::from_millis(10),
         count: 1,
     });

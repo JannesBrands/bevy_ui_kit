@@ -15,6 +15,7 @@
     clippy::float_cmp_const
 )]
 
+use super::common::theme;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -42,7 +43,6 @@ use bevy_ui_cupertino::components::navigation::{
     restore_cupertino_routes,
 };
 use bevy_ui_cupertino::foundation::{HeroRegistry, HeroTag, PopScope};
-use bevy_ui_cupertino::foundations::theme::CupertinoThemeData;
 use bevy_ui_cupertino::{CupertinoContainmentPlugin, CupertinoNavigationPlugin};
 
 use super::common::{spawn_widget, tick};
@@ -91,10 +91,6 @@ fn track_route_events(app: &mut App) {
     );
 }
 
-fn theme_of(app: &App) -> CupertinoThemeData {
-    app.world().resource::<CupertinoThemeData>().clone()
-}
-
 fn state_of(app: &App, navigator: Entity) -> CupertinoNavigatorState {
     app.world()
         .get::<CupertinoNavigatorState>(navigator)
@@ -107,7 +103,7 @@ fn stack_names(app: &App, navigator: Entity) -> Vec<Option<String>> {
 }
 
 fn push_page(app: &mut App, navigator: Entity, route: CupertinoPageRoute) -> Entity {
-    let theme = theme_of(app);
+    let theme = theme(app);
     let mut commands = app.world_mut().commands();
     let root = push_cupertino_page_route(&mut commands, navigator, route, &theme);
     app.world_mut().flush();
@@ -304,7 +300,7 @@ fn pop_until_name_and_push_replacement() {
         "popUntil popped C and B, one event each"
     );
 
-    let theme = theme_of(&app);
+    let theme = theme(&app);
     let replacement = {
         let mut commands = app.world_mut().commands();
         let root = push_replacement_cupertino_page_route(
@@ -363,7 +359,7 @@ fn named_route_resolution_order_and_unknown() {
     assert!(routes.resolve("nope").is_none());
 
     for name in ["settings", "gen/x", "missing"] {
-        let theme = theme_of(&app);
+        let theme = theme(&app);
         let mut commands = app.world_mut().commands();
         let pushed = push_named_cupertino_route(&mut commands, navigator, &routes, name, &theme);
         app.world_mut().flush();
@@ -381,7 +377,7 @@ fn named_route_resolution_order_and_unknown() {
     );
 
     // An unresolvable name pushes nothing.
-    let theme = theme_of(&app);
+    let theme = theme(&app);
     let mut commands = app.world_mut().commands();
     let none = push_named_cupertino_route(&mut commands, navigator, &routes, "nope", &theme);
     app.world_mut().flush();
@@ -478,7 +474,7 @@ fn dialog_route_barrier_dismiss_leaves_the_stack() {
     let home = state_of(&app, navigator)
         .current_route()
         .expect("home route");
-    let theme = theme_of(&app);
+    let theme = theme(&app);
     let dialog = {
         let mut commands = app.world_mut().commands();
         let root = push_cupertino_dialog_route(
@@ -542,7 +538,7 @@ fn modal_popup_route_push_and_force_pop() {
     let navigator = spawn_navigator(&mut app);
     app.update();
 
-    let theme = theme_of(&app);
+    let theme = theme(&app);
     let popup = {
         let mut commands = app.world_mut().commands();
         let root = push_cupertino_modal_popup_route(
@@ -669,7 +665,7 @@ fn per_tab_navigators_are_independent_and_back_only_pops_active() {
         .get::<CupertinoNavigatorRoutes>(nav0)
         .expect("tab0 routes")
         .clone();
-    let theme = theme_of(&app);
+    let theme = theme(&app);
     let mut commands = app.world_mut().commands();
     let detail0 = push_named_cupertino_route(&mut commands, nav0, &routes0, "detail0", &theme)
         .expect("tab0 push");
@@ -756,7 +752,7 @@ fn restoration_snapshot_bucket_and_restore_through_named_routes() {
         .get::<CupertinoNavigatorRoutes>(navigator)
         .expect("routes")
         .clone();
-    let theme = theme_of(&app);
+    let theme = theme(&app);
     let mut commands = app.world_mut().commands();
     let restored = restore_cupertino_routes(&mut commands, navigator, &routes, &theme, &snapshot);
     app.world_mut().flush();
@@ -829,7 +825,7 @@ fn empty_navigator_has_no_initial_route_and_pushes_directly() {
         .get::<CupertinoNavigatorRoutes>(navigator)
         .expect("routes")
         .clone();
-    let theme = theme_of(&app);
+    let theme = theme(&app);
     let mut commands = app.world_mut().commands();
     assert!(
         push_named_cupertino_route(&mut commands, navigator, &routes, "/", &theme).is_none(),

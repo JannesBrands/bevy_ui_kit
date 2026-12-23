@@ -18,7 +18,7 @@
     clippy::assert_is_empty
 )]
 
-use bevy::ecs::entity::Entity;
+use super::helpers::text_item;
 use bevy::math::Vec2;
 use bevy::ui::{Node, Val};
 use bevy_ui_foundation::prelude::*;
@@ -28,10 +28,6 @@ use bevy_ui_foundation::scroll::{
 };
 
 use super::common::{scroll_test_app, tick};
-
-fn text_item(index: usize, commands: &mut bevy::ecs::system::Commands, parent: Entity) -> Entity {
-    UiText::new(format!("Item {index}")).spawn_into(commands, Some(parent))
-}
 
 #[test]
 fn variable_grid_layout_packs_spans_and_extents() {

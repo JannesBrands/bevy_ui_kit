@@ -1,11 +1,8 @@
-use super::common::{
-    hit_data, pointer, scrim_for, sheet_state, spawn_ui_frame, test_app, test_app_with_step,
-};
+use super::common::{scrim_for, sheet_state, spawn_ui_frame, test_app, test_app_with_step};
+use super::helpers::swipe_sheet;
 use super::{advance_until_hidden, dismiss_log, observe_dismissed, press_pointer};
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
-use bevy::picking::events::{PointerDrag, PointerDragEnd, PointerDragStart};
-use bevy::picking::pointer::PointerButton;
 use bevy::prelude::Vec2;
 use bevy_ui_material::components::containment::{
     Md3BottomSheet, Md3SheetDetent, Md3SheetState, Md3SideSheet, Md3SwipeToDismiss,
@@ -33,30 +30,6 @@ fn settle_sheet(app: &mut App, sheet: Entity, velocity_dp_s: f32) -> Option<Dism
         .get_mut::<Md3SheetState>(sheet)
         .expect("sheet state");
     state.settle(&gesture, velocity_dp_s)
-}
-/// Drives a complete sheet swipe on `target`.
-fn swipe_sheet(app: &mut App, target: Entity, total: Vec2) {
-    app.world_mut().trigger(PointerDragStart {
-        entity: target,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        hit: hit_data(),
-    });
-    app.world_mut().trigger(PointerDrag {
-        entity: target,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        distance: total,
-        delta: total,
-    });
-    app.update();
-    app.world_mut().trigger(PointerDragEnd {
-        entity: target,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        distance: total,
-    });
-    app.update();
 }
 
 #[test]

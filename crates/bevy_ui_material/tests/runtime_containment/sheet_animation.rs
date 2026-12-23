@@ -3,7 +3,7 @@ use super::common::{
 };
 
 use super::{
-    advance_frames, advance_until_hidden, dismiss_log, display_of, observe_dismissed,
+    advance_until_hidden, dismiss_log, display_of, observe_dismissed, settle_frames,
     translation_percent, ui_opacity,
 };
 
@@ -372,7 +372,7 @@ fn sheet_entry_exit_and_reopen_slide_with_timed_progress() {
         dismiss_sheet(&mut commands, sheet, DismissReason::Action);
     }
     app.update();
-    advance_frames(&mut app, 3);
+    settle_frames(&mut app, 3);
     let exit_offset = translation_percent(&app, sheet);
     assert!(
         exit_offset.y > 0.0 && exit_offset.y < 100.0,
@@ -411,7 +411,7 @@ fn sheet_entry_exit_and_reopen_slide_with_timed_progress() {
         reopen_start <= 100.0 && reopen_start > 0.0,
         "reopen restarts at the hidden position, got {reopen_start}%"
     );
-    advance_frames(&mut app, 4);
+    settle_frames(&mut app, 4);
     let reopen_mid = translation_percent(&app, sheet).y;
     assert!(
         reopen_mid > 0.0 && reopen_mid < reopen_start,
@@ -421,7 +421,7 @@ fn sheet_entry_exit_and_reopen_slide_with_timed_progress() {
         reopen_mid < 65.0,
         "legacyDecelerate front-loads entry (majority travelled by ~80 ms), got {reopen_mid}%"
     );
-    advance_frames(&mut app, 20);
+    settle_frames(&mut app, 20);
     assert_eq!(
         translation_percent(&app, sheet),
         Vec2::ZERO,
@@ -444,7 +444,7 @@ fn sheet_entry_exit_and_reopen_slide_with_timed_progress() {
         dismiss_sheet(&mut commands, side, DismissReason::Escape);
     }
     app.update();
-    advance_frames(&mut app, 3);
+    settle_frames(&mut app, 3);
     let side_mid = translation_percent(&app, side);
     assert!(
         side_mid.x < 0.0 && side_mid.x > -100.0,
@@ -522,13 +522,13 @@ fn sheet_drag_release_settles_without_teleport_and_flings() {
         release_offset > 0.0 && release_offset <= 15.0,
         "settle starts at the release fraction, got {release_offset}%"
     );
-    advance_frames(&mut app, 2);
+    settle_frames(&mut app, 2);
     let settling = translation_percent(&app, sheet).y;
     assert!(
         settling > 0.0 && settling < release_offset,
         "settle animates monotonically to the detent: {release_offset}% -> {settling}%"
     );
-    advance_frames(&mut app, 10);
+    settle_frames(&mut app, 10);
     assert!(
         translation_percent(&app, sheet).y.abs() < 0.01,
         "settle ends docked at zero offset"
@@ -565,7 +565,7 @@ fn sheet_drag_release_settles_without_teleport_and_flings() {
         Val::Auto,
         "upward drag leaves the content-sized surface height unchanged"
     );
-    advance_frames(&mut app, 40);
+    settle_frames(&mut app, 40);
     assert!(
         translation_percent(&app, sheet).y.abs() < 0.01,
         "the upward gesture settles docked at zero offset"
@@ -651,7 +651,7 @@ fn bottom_sheet_animation_style_overrides_durations_and_curves() {
 
     // The 800 ms override keeps the sheet visible well past the stock
     // 200 ms exit; its linear slide is strictly between the endpoints.
-    advance_frames(&mut app, 2);
+    settle_frames(&mut app, 2);
     assert_eq!(display_of(&app, sheet), Display::Flex);
     let mid_exit = translation_percent(&app, sheet).y;
     assert!(
@@ -685,13 +685,13 @@ fn bottom_sheet_animation_style_overrides_durations_and_curves() {
     assert_eq!(enter_opacity_curve.curve, EasingCurve::EaseIn);
     assert!((enter_opacity_curve.duration_secs - 0.4).abs() < 1e-4);
 
-    advance_frames(&mut app, 1);
+    settle_frames(&mut app, 1);
     let mid_enter = translation_percent(&app, sheet).y;
     assert!(
         mid_enter > 0.0 && mid_enter < 100.0,
         "400 ms entry is mid-flight after 100 ms, got {mid_enter}%"
     );
-    advance_frames(&mut app, 8);
+    settle_frames(&mut app, 8);
     assert_eq!(translation_percent(&app, sheet), Vec2::ZERO);
     assert!((ui_opacity(&app, sheet) - 1.0).abs() < 1e-4);
 }

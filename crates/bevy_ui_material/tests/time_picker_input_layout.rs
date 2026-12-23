@@ -21,6 +21,7 @@
 )]
 #[path = "common/mod.rs"]
 mod common;
+use common::shared::laid_out_rect;
 use common::{
     click_pointer, current_theme, install_test_font, press_logical_key, root, test_app_with_ui,
     tick, type_text,
@@ -33,7 +34,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::prelude::Text;
 use bevy::text::{EditableText, TextLayoutInfo};
-use bevy::ui::{ComputedNode, UiGlobalTransform};
+use bevy::ui::ComputedNode;
 
 use bevy_ui_material::components::selection::{
     Md3TimePicker, Md3TimePickerMode, Md3TimePickerState,
@@ -64,18 +65,6 @@ fn value_texts(app: &App, picker: Entity) -> Vec<Entity> {
                 && app.world().get::<EditableText>(*entity).is_some()
         })
         .collect()
-}
-
-fn laid_out_rect(app: &App, entity: Entity) -> bevy::math::Rect {
-    let entity_ref = app.world().entity(entity);
-    let computed = entity_ref.get::<ComputedNode>().expect("computed node");
-    let inverse = computed.inverse_scale_factor;
-    let centre = entity_ref
-        .get::<UiGlobalTransform>()
-        .expect("global transform")
-        .translation
-        * inverse;
-    bevy::math::Rect::from_center_size(centre, computed.size() * inverse)
 }
 
 fn settle(app: &mut App) {

@@ -4,8 +4,8 @@ use super::common::{
 };
 
 use super::{
-    advance_frames, advance_until_hidden, background_alpha, dismiss_log, display_of,
-    observe_dismissed, press_pointer, ui_opacity, visibility_of,
+    advance_until_hidden, background_alpha, dismiss_log, display_of, observe_dismissed,
+    press_pointer, settle_frames, ui_opacity, visibility_of,
 };
 
 use bevy::camera::visibility::{InheritedVisibility, Visibility};
@@ -91,7 +91,7 @@ fn dialog_opens_closes_and_emits_programmatic_dismissal() {
             .spawn(parent, theme)
     });
     // Let the 150 ms entry fade settle before sampling settled alphas.
-    advance_frames(&mut app, 14);
+    settle_frames(&mut app, 14);
     let scrim = scrim_for(&mut app, dialog);
 
     let state = *app
@@ -183,7 +183,7 @@ fn dialog_scrim_activate_dismisses_with_outside_click_reason() {
     let dismissals = observe_dismissed(&mut app, dialog);
     let locked_dismissals = observe_dismissed(&mut app, locked);
     // Settle the 150 ms entry fade so the exit fade runs from opacity 1.
-    advance_frames(&mut app, 14);
+    settle_frames(&mut app, 14);
 
     app.world_mut().trigger(Activate { entity: scrim });
     app.update();
@@ -561,10 +561,10 @@ fn dialog_mid_fade_inset_animation_and_reduced_motion_snap() {
 
     // Let the entry fade advance (the priming frame has dt 0) so the exit
     // fade below starts from a mid-entry value instead of exactly 0.
-    advance_frames(&mut app, 2);
+    settle_frames(&mut app, 2);
     app.world_mut().trigger(Activate { entity: scrim });
     app.update();
-    advance_frames(&mut app, 2);
+    settle_frames(&mut app, 2);
     let mid_opacity = ui_opacity(&app, dialog);
     assert!(
         (0.0..1.0).contains(&mid_opacity),
@@ -593,13 +593,13 @@ fn dialog_mid_fade_inset_animation_and_reduced_motion_snap() {
             .open
     );
     assert_eq!(display_of(&app, dialog), Display::Flex);
-    advance_frames(&mut app, 2);
+    settle_frames(&mut app, 2);
     let entry_opacity = ui_opacity(&app, dialog);
     assert!(
         (0.0..1.0).contains(&entry_opacity),
         "mid-entry opacity is strictly inside (0, 1), got {entry_opacity}"
     );
-    advance_frames(&mut app, 10);
+    settle_frames(&mut app, 10);
     assert_eq!(ui_opacity(&app, dialog), 1.0);
 
     // Inset change: the scrim padding animates 40/24 -> 20/10 over 100 ms.
@@ -609,7 +609,7 @@ fn dialog_mid_fade_inset_animation_and_reduced_motion_snap() {
             10.0, 20.0,
         )));
     app.update();
-    advance_frames(&mut app, 1);
+    settle_frames(&mut app, 1);
     let mid_padding = app.world().get::<Node>(scrim).expect("scrim node").padding;
     match mid_padding.left {
         Val::Px(left) => assert!(
@@ -618,7 +618,7 @@ fn dialog_mid_fade_inset_animation_and_reduced_motion_snap() {
         ),
         other => panic!("expected pixel padding edge, got {other:?}"),
     }
-    advance_frames(&mut app, 8);
+    settle_frames(&mut app, 8);
     assert_eq!(
         app.world().get::<Node>(scrim).expect("scrim node").padding,
         UiRect::new(Val::Px(20.0), Val::Px(20.0), Val::Px(10.0), Val::Px(10.0)),
@@ -758,7 +758,7 @@ fn dialog_viewport_sync_adds_keyboard_and_safe_area_without_accumulating() {
     });
     let scrim = scrim_for(&mut app, dialog);
     // Settle the entry fade so later padding reads are steady-state.
-    advance_frames(&mut app, 12);
+    settle_frames(&mut app, 12);
 
     {
         let mut viewport = app.world_mut().resource_mut::<Md3ViewportContext>();
@@ -804,7 +804,7 @@ fn dialog_viewport_sync_adds_keyboard_and_safe_area_without_accumulating() {
     assert_eq!(inset.target, Md3EdgeInsets::new(24.0, 40.0, 324.0, 40.0));
 
     // Steady frames rewrite nothing: no accumulation, no drift.
-    advance_frames(&mut app, 16);
+    settle_frames(&mut app, 16);
     let settled = *app
         .world()
         .get::<Md3DialogInsetPadding>(dialog)
@@ -842,7 +842,7 @@ fn dialog_viewport_sync_fullscreen_snaps_from_a_zero_base() {
         Md3Dialog::new().full_screen().spawn(parent, theme)
     });
     let scrim = scrim_for(&mut app, dialog);
-    advance_frames(&mut app, 4);
+    settle_frames(&mut app, 4);
 
     {
         let mut viewport = app.world_mut().resource_mut::<Md3ViewportContext>();
@@ -917,7 +917,7 @@ fn dialog_alignment_and_inset_clock_setters_reach_the_scrim() {
     assert_eq!(plain_inset.curve, EasingCurve::Cubic([0.0, 0.0, 0.2, 1.0]));
 
     // Retarget through the viewport: duration/curve survive the sync.
-    advance_frames(&mut app, 12);
+    settle_frames(&mut app, 12);
     {
         let mut viewport = app.world_mut().resource_mut::<Md3ViewportContext>();
         *viewport = viewport
@@ -947,7 +947,7 @@ fn dialog_reduced_motion_snaps_viewport_inset_changes() {
         Md3Dialog::new().title("Calm").spawn(parent, theme)
     });
     let scrim = scrim_for(&mut app, dialog);
-    advance_frames(&mut app, 4);
+    settle_frames(&mut app, 4);
 
     {
         let mut viewport = app.world_mut().resource_mut::<Md3ViewportContext>();
@@ -1018,7 +1018,7 @@ fn dialog_m3_shadow_default_is_transparent_and_fullscreen_elevation_zero() {
     // Settle the 150 ms entry fade: the foundation opacity system dims
     // the resolved shadow by the surface opacity, which is 0 on the
     // spawn frame, so the authored alphas only read back once settled.
-    advance_frames(&mut app, 3);
+    settle_frames(&mut app, 3);
     // An explicit opaque shadow colour restores the painted shadow at
     // the 6 dp elevation (umbra alpha 0.20 of `kElevationToShadow`).
     let shadow = app

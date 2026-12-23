@@ -2,7 +2,9 @@
 //! trailing/group/scrollable structure, layout-dependent disabled
 //! colours, and the label-token icon shift. Flutter refs inline.
 
+use super::common::shared::node;
 use super::common::{activate, children_of, spawn_ui, test_app, tick};
+use super::helpers::group_wrapper;
 use super::{destinations, navigation_items, subtree};
 
 use std::time::Duration;
@@ -16,20 +18,12 @@ use bevy::ui::{JustifyContent, UiTransform, Val};
 use bevy_ui_material::SemanticToken;
 use bevy_ui_material::components::navigation::{
     Md3NavigationBar, Md3NavigationDestination, Md3NavigationIcon, Md3NavigationLabelBehavior,
-    Md3NavigationRail, Md3NavigationRailGroup, Md3NavigationState,
+    Md3NavigationRail, Md3NavigationState,
 };
 use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::core::layout::Md3ScrollViewport;
 use bevy_ui_material::foundations::theme::Md3Theme;
 use bevy_ui_material::foundations::typography::TypeScaleToken;
-
-fn node(app: &bevy::app::App, entity: Entity) -> Node {
-    app.world()
-        .entity(entity)
-        .get::<Node>()
-        .expect("node")
-        .clone()
-}
 
 fn custom(count: usize) -> Vec<Md3NavigationDestination> {
     (0..count)
@@ -169,20 +163,6 @@ fn wp4_leading_at_top_false_places_fab_after_group() {
         Some(&fab),
         "leading first at the default leadingAtTop=true"
     );
-}
-
-/// Finds the `Md3NavigationRailGroup` wrapper of a non-scrollable
-/// rail (WP-26-6/NAV-01).
-fn group_wrapper(app: &bevy::app::App, rail: Entity) -> Entity {
-    subtree(app, rail)
-        .into_iter()
-        .find(|entity| {
-            app.world()
-                .entity(*entity)
-                .get::<Md3NavigationRailGroup>()
-                .is_some()
-        })
-        .expect("rail group wrapper")
 }
 
 /// The `(top, bottom)` spacer `flex_grow` pair of a rail wrapper.

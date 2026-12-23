@@ -1,13 +1,14 @@
 //! md-inputs WP-11 acceptance tests (`plans/md-inputs.md` WP-11).
 
 use super::common::{children_of, current_theme, has_text, root, test_app};
+use super::helpers::{has_label, px, set_focus};
 use super::{click_pointer, descendants, labeled_descendant};
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::input::ButtonInput;
 use bevy::input::keyboard::KeyCode;
-use bevy::input_focus::{FocusCause, InputFocus};
+use bevy::input_focus::InputFocus;
 use bevy::prelude::{Display, Node};
 use bevy::text::TextColor;
 use bevy::ui::{BackgroundColor, BorderColor, UiRect, Val};
@@ -23,23 +24,6 @@ use bevy_ui_material::core::interaction::Md3InteractionState;
 use bevy_ui_material::foundations::color::SemanticToken;
 use bevy_ui_material::foundations::component_themes_more::Md3TimePickerThemeData;
 use bevy_ui_material::foundations::theme::Md3Theme;
-
-const fn px(value: Val) -> f32 {
-    match value {
-        Val::Px(px) => px,
-        _ => f32::NAN,
-    }
-}
-
-/// Returns true when any descendant carries this a11y label.
-fn has_label(app: &App, root: Entity, label: &str) -> bool {
-    descendants(app, root).into_iter().any(|entity| {
-        app.world()
-            .get::<Md3A11yMeta>(entity)
-            .and_then(|meta| meta.label.as_deref())
-            == Some(label)
-    })
-}
 
 /// Returns the input box entities of a picker (descendant order).
 fn input_boxes(app: &App, picker: Entity) -> Vec<Entity> {
@@ -70,15 +54,6 @@ fn press_key(app: &mut App, key: KeyCode) {
     let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
     keys.clear();
     keys.press(key);
-}
-
-fn set_focus(app: &mut App, entity: Entity) {
-    if !app.world().contains_resource::<InputFocus>() {
-        app.world_mut().insert_resource(InputFocus::default());
-    }
-    app.world_mut()
-        .resource_mut::<InputFocus>()
-        .set(entity, FocusCause::Navigated);
 }
 
 /// WP-11/TP2: the header toggle switches Dial ↔ Input with a content

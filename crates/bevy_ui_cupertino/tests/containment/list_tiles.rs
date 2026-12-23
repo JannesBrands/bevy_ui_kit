@@ -11,6 +11,7 @@
     clippy::cast_precision_loss
 )]
 
+use super::common::shared::hit_data;
 use std::sync::{Arc, Mutex};
 
 use bevy::app::App;
@@ -19,7 +20,6 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::observer::On;
 use bevy::input_focus::tab_navigation::TabIndex;
-use bevy::picking::backend::HitData;
 use bevy::picking::events::{PointerCancel, PointerPress, PointerRelease};
 use bevy::picking::pointer::PointerButton;
 use bevy::text::{FontSize, FontWeight, TextFont};
@@ -58,11 +58,6 @@ macro_rules! collect_events {
             });
         sink
     }};
-}
-
-/// Builds a minimal hit description for direct pointer events.
-fn hit_data() -> HitData {
-    HitData::new(Entity::PLACEHOLDER, 0.0, None, None)
 }
 
 /// Triggers a pointer press on `entity` and runs one frame.

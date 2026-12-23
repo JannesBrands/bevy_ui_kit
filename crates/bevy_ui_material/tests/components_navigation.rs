@@ -21,6 +21,7 @@
 )]
 #[path = "common/mod.rs"]
 mod common;
+use common::shared::selected_indicators;
 use common::{
     children_of, destinations, navigation_items, scrims, settle, spawn_ui, tab_items, test_app,
     tick_n,
@@ -40,9 +41,9 @@ use bevy::ui_widgets::Activate;
 
 use bevy_ui_material::components::navigation::{
     Md3AppBar, Md3AppBarSearchField, Md3AppBarState, Md3AppBarVariant, Md3NavigationBar,
-    Md3NavigationDrawer, Md3NavigationDrawerVariant, Md3NavigationIndicator, Md3NavigationRail,
-    Md3NavigationRailMode, Md3NavigationState, Md3Tabs, Md3TabsState, Md3TabsVariant, Md3Toolbar,
-    Md3ToolbarOrientation, Md3ToolbarSpec, Md3ToolbarStyle, Md3ToolbarVariant,
+    Md3NavigationDrawer, Md3NavigationDrawerVariant, Md3NavigationRail, Md3NavigationRailMode,
+    Md3NavigationState, Md3Tabs, Md3TabsState, Md3TabsVariant, Md3Toolbar, Md3ToolbarOrientation,
+    Md3ToolbarSpec, Md3ToolbarStyle, Md3ToolbarVariant,
 };
 use bevy_ui_material::core::events::{DismissReason, Md3Dismissed, Md3SelectionChanged};
 use bevy_ui_material::{
@@ -70,16 +71,6 @@ fn track_navigation_events(app: &mut App) {
             events.dismissals.push((event.entity, event.reason));
         },
     );
-}
-
-/// Returns every selected navigation indicator.
-fn selected_indicators(app: &mut App) -> Vec<Entity> {
-    let world = app.world_mut();
-    let mut query = world.query::<(Entity, &Md3NavigationIndicator)>();
-    query
-        .iter(world)
-        .filter_map(|(entity, indicator)| indicator.selected.then_some(entity))
-        .collect()
 }
 
 #[test]

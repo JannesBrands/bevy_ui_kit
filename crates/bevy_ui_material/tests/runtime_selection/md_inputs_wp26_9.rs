@@ -7,6 +7,7 @@
 use super::common::{
     activate, children_of, current_theme, keyboard_input, menu_state, root, test_app,
 };
+use super::helpers::{button_trigger, set_focus};
 use super::{click_pointer, descendants};
 
 use std::sync::{Arc, Mutex};
@@ -17,8 +18,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
 use bevy::ecs::resource::Resource;
 use bevy::input::keyboard::{Key, KeyCode};
-use bevy::input_focus::tab_navigation::TabIndex;
-use bevy::input_focus::{FocusCause, FocusedInput, InputFocus};
+use bevy::input_focus::FocusedInput;
 use bevy::prelude::Text;
 use bevy::ui::{BackgroundColor, BorderColor, BorderRadius, Node, UiRect, Val};
 use bevy::ui_widgets::MenuItem;
@@ -36,13 +36,6 @@ use bevy_ui_material::core::a11y::Md3A11yMeta;
 use bevy_ui_material::core::events::Md3SelectionChanged;
 use bevy_ui_material::foundations::color::SemanticToken;
 use bevy_ui_material::foundations::elevation::ThemeElevation;
-
-fn button_trigger(app: &App, dropdown: Entity) -> Entity {
-    children_of(app, dropdown)
-        .into_iter()
-        .find(|child| app.world().get::<TabIndex>(*child).is_some())
-        .expect("trigger tab stop")
-}
 
 fn menu_rows(app: &App, menu: Entity) -> Vec<Entity> {
     children_of(app, menu)
@@ -62,15 +55,6 @@ fn open_menu(app: &mut App, dropdown: Entity) {
         .expect("menu state")
         .open();
     app.update();
-}
-
-fn set_focus(app: &mut App, entity: Entity) {
-    if !app.world().contains_resource::<InputFocus>() {
-        app.world_mut().insert_resource(InputFocus::default());
-    }
-    app.world_mut()
-        .resource_mut::<InputFocus>()
-        .set(entity, FocusCause::Navigated);
 }
 
 /// Presses `key_code` through the field's `FocusedInput` observer

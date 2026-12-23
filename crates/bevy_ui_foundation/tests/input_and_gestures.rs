@@ -50,6 +50,9 @@ mod gestures_drag_directional;
 mod gestures_drag_scale;
 #[path = "input_and_gestures/gestures_pending.rs"]
 mod gestures_pending;
+#[path = "input_and_gestures/helpers.rs"]
+#[allow(clippy::redundant_pub_crate)]
+mod helpers;
 #[path = "input_and_gestures/ink_well.rs"]
 mod ink_well;
 #[path = "input_and_gestures/mouse_region.rs"]

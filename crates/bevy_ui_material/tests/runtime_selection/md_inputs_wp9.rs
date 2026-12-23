@@ -1,6 +1,7 @@
 //! md-inputs WP-9 acceptance tests (`plans/md-inputs.md` WP-9).
 
 use super::common::{children_of, current_theme, root, test_app, text_token};
+use super::helpers::px;
 use super::labeled_descendant;
 
 use bevy::app::App;
@@ -22,13 +23,6 @@ use bevy_ui_material::foundations::color::SemanticToken;
 fn weekdays_only(date: Md3Date) -> bool {
     // Sunday0 index: 0 = Sunday, 6 = Saturday.
     !matches!(date.weekday(), 0 | 6)
-}
-
-const fn px(value: Val) -> f32 {
-    match value {
-        Val::Px(px) => px,
-        _ => f32::NAN,
-    }
 }
 
 /// Returns the first weekday slot height of a spawned picker.

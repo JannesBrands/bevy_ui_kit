@@ -1,9 +1,8 @@
 use super::common::{
     children_of, hit_data, pointer, scrim_for, sheet_state, spawn_ui_frame, test_app_with_step,
 };
+use super::helpers::swipe_sheet;
 use super::{advance_until_hidden, dismiss_log, display_of, observe_dismissed};
-use bevy::app::App;
-use bevy::ecs::entity::Entity;
 use bevy::picking::Pickable;
 use bevy::picking::events::{PointerDrag, PointerDragEnd, PointerDragStart};
 use bevy::picking::pointer::PointerButton;
@@ -16,31 +15,6 @@ use bevy_ui_material::components::containment::{
 };
 use bevy_ui_material::core::events::DismissReason;
 use std::time::Duration;
-
-/// Drives a complete sheet swipe on `target`.
-fn swipe_sheet(app: &mut App, target: Entity, total: Vec2) {
-    app.world_mut().trigger(PointerDragStart {
-        entity: target,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        hit: hit_data(),
-    });
-    app.world_mut().trigger(PointerDrag {
-        entity: target,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        distance: total,
-        delta: total,
-    });
-    app.update();
-    app.world_mut().trigger(PointerDragEnd {
-        entity: target,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        distance: total,
-    });
-    app.update();
-}
 
 #[test]
 fn sheet_drag_handle_is_decorative_and_drags_drive_the_state() {

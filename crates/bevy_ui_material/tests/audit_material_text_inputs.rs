@@ -23,15 +23,14 @@
 #[path = "common/mod.rs"]
 mod common;
 
+use common::shared::{find_marked, laid_out_rect};
 use std::time::Duration;
 
-use bevy::app::App;
-use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::{ChildOf, Children};
+use bevy::ecs::hierarchy::ChildOf;
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::prelude::{FlexDirection, Node, Val, Visibility};
-use bevy::ui::{ComputedNode, UiGlobalTransform, widget::Text};
+use bevy::ui::widget::Text;
 use bevy_ui_foundation::AutovalidateMode;
 
 use bevy_ui_material::components::text_inputs::{
@@ -40,43 +39,6 @@ use bevy_ui_material::components::text_inputs::{
     Md3TextFieldValueText, Md3TextFieldVariant, Md3TextFormField,
 };
 use common::{current_theme, settle, spawn_ui, test_app, test_app_with_ui, tick};
-
-/// Every descendant of `root` in depth-first order.
-fn descendants(app: &App, root: Entity) -> Vec<Entity> {
-    let world = app.world();
-    let mut collected = Vec::new();
-    let mut stack = vec![root];
-    while let Some(entity) = stack.pop() {
-        let Some(list) = world.entity(entity).get::<Children>() else {
-            continue;
-        };
-        for child in list.iter().copied() {
-            collected.push(child);
-            stack.push(child);
-        }
-    }
-    collected
-}
-
-/// First descendant of `root` carrying marker `M`.
-fn find_marked<M: Component>(app: &App, root: Entity) -> Option<Entity> {
-    descendants(app, root)
-        .into_iter()
-        .find(|entity| app.world().entity(*entity).get::<M>().is_some())
-}
-
-/// Laid-out logical rect of `entity` under a real `UiPlugin` layout.
-fn laid_out_rect(app: &App, entity: Entity) -> bevy::math::Rect {
-    let entity_ref = app.world().entity(entity);
-    let computed = entity_ref.get::<ComputedNode>().expect("computed node");
-    let inverse = computed.inverse_scale_factor;
-    let centre = entity_ref
-        .get::<UiGlobalTransform>()
-        .expect("global transform")
-        .translation
-        * inverse;
-    bevy::math::Rect::from_center_size(centre, computed.size() * inverse)
-}
 
 fn require_username(value: &str) -> Option<String> {
     let valid = !value.is_empty()

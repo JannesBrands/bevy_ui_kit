@@ -33,6 +33,8 @@ pub(crate) use bevy_ui_foundation::test_support::{
     global_centre, node, px, spawn_root, text_content,
 };
 
+pub(crate) mod shared;
+
 /// Builds a headless app with `MinimalPlugins` and [`UiFoundationPlugin`].
 pub(crate) fn test_app() -> App {
     let mut app = App::new();

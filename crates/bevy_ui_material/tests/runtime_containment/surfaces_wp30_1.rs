@@ -17,6 +17,7 @@ use super::common::{
     assert_close, children_of, current_theme, hit_data, observe_dismissed, pointer, scrim_for,
     spawn_ui_frame, test_app, test_app_with_ui,
 };
+use super::helpers::vertical_hinge;
 
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -28,6 +29,7 @@ use bevy::prelude::Node;
 use bevy::ui::{ComputedNode, UiGlobalTransform, UiRect, Val};
 use bevy_ui_foundation::{MediaQueryDataComponent, PaddingDeltaLayer, SafeAreaNode};
 
+use bevy_ui_material::Md3ViewportContext;
 use bevy_ui_material::components::containment::surfaces::Md3DialogInsetPadding;
 use bevy_ui_material::components::containment::{
     Md3BottomSheet, Md3Dialog, Md3DialogState, Md3SheetSizing, Md3SideSheet,
@@ -36,18 +38,7 @@ use bevy_ui_material::core::events::DismissReason;
 use bevy_ui_material::core::layout::Md3EdgeInsets;
 use bevy_ui_material::foundations::breakpoints::SafeAreaInsets;
 use bevy_ui_material::foundations::safe_area_sync::Md3SafeAreaPolicy;
-use bevy_ui_material::{
-    DisplayFeature, DisplayFeatureState, DisplayFeatureType, DisplayRect, Md3ViewportContext,
-};
 use std::time::Duration;
-
-const fn vertical_hinge() -> DisplayFeature {
-    DisplayFeature::new(
-        DisplayRect::new(790.0, 0.0, 810.0, 800.0),
-        DisplayFeatureType::Hinge,
-        DisplayFeatureState::Unknown,
-    )
-}
 
 fn laid_out_rect(app: &bevy::app::App, entity: Entity) -> bevy::math::Rect {
     let entity_ref = app.world().entity(entity);

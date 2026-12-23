@@ -6,7 +6,9 @@
 //! (`navigation_rail.dart:566`, `app_bar.dart:203-207,948-955,1195`,
 //! `search_anchor.dart:1422-1429,1866-1867`).
 
+use super::common::shared::node;
 use super::common::{children_of, destinations, settle, spawn_ui, test_app};
+use super::helpers::{group_wrapper, set_offset};
 use super::subtree;
 
 use bevy::color::Color;
@@ -19,7 +21,7 @@ use bevy::ui::{
 
 use bevy_ui_material::components::navigation::{
     Md3AppBar, Md3AppBarState, Md3AppBarToolbarRow, Md3AppBarVariant, Md3NavigationRail,
-    Md3NavigationRailGroup, Md3SliverLinkOptions,
+    Md3SliverLinkOptions,
 };
 use bevy_ui_material::components::text_inputs::{
     Md3Search, Md3SearchBarContainer, Md3SearchBarOverlayColor, Md3SearchStyle,
@@ -29,26 +31,6 @@ use bevy_ui_material::foundations::elevation::{
 };
 use bevy_ui_material::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha};
 use bevy_ui_material::{Md3AppBarThemeData, Md3SearchBarThemeData, SemanticToken};
-
-fn node(app: &bevy::app::App, entity: Entity) -> Node {
-    app.world()
-        .entity(entity)
-        .get::<Node>()
-        .expect("node")
-        .clone()
-}
-
-fn group_wrapper(app: &bevy::app::App, rail: Entity) -> Entity {
-    subtree(app, rail)
-        .into_iter()
-        .find(|entity| {
-            app.world()
-                .entity(*entity)
-                .get::<Md3NavigationRailGroup>()
-                .is_some()
-        })
-        .expect("rail group wrapper")
-}
 
 fn group_spacers(app: &bevy::app::App, rail: Entity) -> (f32, f32) {
     let wrapper = group_wrapper(app, rail);
@@ -61,14 +43,6 @@ fn spawn_scroll(app: &mut bevy::app::App) -> Entity {
     app.world_mut()
         .spawn((Node::default(), ScrollPosition(Vec2::ZERO)))
         .id()
-}
-
-fn set_offset(app: &mut bevy::app::App, scroll: Entity, y: f32) {
-    app.world_mut()
-        .entity_mut(scroll)
-        .get_mut::<ScrollPosition>()
-        .expect("scroll position")
-        .0 = Vec2::new(0.0, y);
 }
 
 fn set_scrolled(app: &mut bevy::app::App, bar: Entity, variant: Md3AppBarVariant, scrolled: bool) {

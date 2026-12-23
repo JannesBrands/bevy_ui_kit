@@ -25,22 +25,14 @@
 mod common;
 
 use accesskit::{Action, Role, Toggled};
-use bevy::ecs::entity::Entity;
 use bevy::math::Vec2;
 use bevy_a11y::AccessibilityNode;
 use bevy_ui_foundation::{
     AttributedString, IntoUiElement, MergeSemantics, ParentElement, ScrollView, Semantics,
     SemanticsInputType, SemanticsProperties, SemanticsSortKey, SemanticsStringAttribute,
 };
+use common::shared::node_of;
 use common::{children_of, scroll_test_app, spawn_root, test_app};
-
-fn node_of(app: &bevy::app::App, entity: Entity) -> accesskit::Node {
-    app.world()
-        .get::<AccessibilityNode>(entity)
-        .expect("entity has an AccessibilityNode")
-        .0
-        .clone()
-}
 
 #[test]
 fn portable_flags_force_roles_and_publish_toggled() {

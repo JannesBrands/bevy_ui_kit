@@ -11,6 +11,7 @@
     clippy::float_cmp_const
 )]
 
+use super::helpers::switch_state;
 use accesskit::{Role, Toggled};
 use bevy::app::App;
 use bevy::color::Color;
@@ -866,15 +867,6 @@ fn spawned_switch_thumb_uses_inactive_color_when_off() {
 }
 
 // ── CUP-05: drag model (threshold crossings, no 1:1 tracking) ─────────
-
-/// Reads the switch state component.
-fn switch_state(app: &App, switch: Entity) -> CupertinoSwitchState {
-    app.world()
-        .entity(switch)
-        .get::<CupertinoSwitchState>()
-        .expect("switch state")
-        .clone()
-}
 
 #[test]
 fn switch_drag_below_threshold_neither_moves_thumb_nor_ticks() {

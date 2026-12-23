@@ -8,41 +8,20 @@
 //! The panel must not inherit the parent menu's scroll/clip and its
 //! lifecycle follows the portal chain.
 
+use super::common::shared::{seed_rect, submenu_panel};
 use super::common::{children_of, current_theme, hit_data, pointer, root, test_app};
 
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
-use bevy::ecs::query::With;
 use bevy::math::Vec2;
 use bevy::picking::events::PointerOver;
 use bevy::prelude::Node;
-use bevy::ui::{ComputedNode, GlobalZIndex, PositionType, UiGlobalTransform, Val};
+use bevy::ui::{GlobalZIndex, PositionType, Val};
 use bevy_ui_foundation::{AnchorAlign, AnchorSide, OverlayPortal};
 
 use bevy_ui_material::MenuItem as UiMenuItem;
-use bevy_ui_material::components::selection::{
-    Md3Menu, Md3MenuItem, Md3MenuState, Md3SubmenuPanel,
-};
+use bevy_ui_material::components::selection::{Md3Menu, Md3MenuItem, Md3MenuState};
 use bevy_ui_material::foundations::theme::{LayoutDirection, Md3Theme};
-
-fn submenu_panel(app: &mut bevy::app::App, menu: Entity) -> Option<Entity> {
-    let world = app.world_mut();
-    let mut query = world.query_filtered::<(Entity, &Md3SubmenuPanel), With<Md3SubmenuPanel>>();
-    query
-        .iter(world)
-        .find(|(_, panel)| panel.parent_menu == menu)
-        .map(|(entity, _)| entity)
-}
-
-fn seed_rect(app: &mut bevy::app::App, entity: Entity, center: Vec2, size: Vec2) {
-    app.world_mut().entity_mut(entity).insert((
-        ComputedNode {
-            size,
-            ..ComputedNode::default()
-        },
-        UiGlobalTransform::from_translation(center),
-    ));
-}
 
 /// Spawns an opened menu with one submenu entry and returns
 /// `(host, menu, row)`.
