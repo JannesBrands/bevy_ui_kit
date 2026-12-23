@@ -54,9 +54,9 @@
 //! instant (`jump_to`), not Flutter's 100 ms
 //! `animateTo` (`editable_text.dart:4620-4622`) — Stufe 1
 //! simplification, mirroring the Cupertino precedent. RTL fields
-//! share the layout-space offset formula; the RTL caret-node
-//! insets stay on the legacy WP-13/X3 convention (unchanged
-//! here). Multiline vertical scrolling is capped to `max_lines` at
+//! share the layout-space offset formula. Before the first layout,
+//! their caret, selection, and handles are placed from the right
+//! edge by an estimate (WP-13/X3). Multiline vertical scrolling is capped to `max_lines` at
 //! spawn (the internal viewport is spawn-shaped like Cupertino's;
 //! `expands` fields fill the parent height and scroll past it).
 
@@ -416,7 +416,7 @@ pub(super) fn blink_text_field_caret_system(
             && let Some(metrics) = TextLayoutMetrics::from_computed_text_block(block, text)
         {
             let scale = positive_or(layout.scale_factor, 1.0);
-            metrics_cache.insert(*owner, (metrics, scale));
+            metrics_cache.insert(*owner, (metrics.aligned_to(layout), scale));
         }
     }
     let layout_for = |owner: Entity| {
@@ -638,8 +638,14 @@ pub(super) fn blink_text_field_caret_system(
             let viewport = viewport_for(owner);
             let line = metrics_cache.get(&owner).and_then(|(metrics, scale)| {
                 let position = metrics.caret_position(grapheme, affinity)?;
+                // An empty line has no alignment.
+                let x = if rtl && snapshot.display_total_graphemes == 0 {
+                    viewport.size.x
+                } else {
+                    position.x / scale
+                };
                 Some((
-                    position.x / scale - viewport.offset.x,
+                    x - viewport.offset.x,
                     position.y / scale - viewport.offset.y,
                     position.height / scale,
                 ))
@@ -653,10 +659,9 @@ pub(super) fn blink_text_field_caret_system(
                         font_size,
                     )
             };
+            let mirrored = viewport.mirrored(rtl, line.is_some());
             let x = match line {
-                // Legacy right-edge convention for the x inset (see the
-                // module docs); metrics still supply the line's y/height.
-                _ if rtl => glyph_x(),
+                _ if mirrored => glyph_x(),
                 Some((x, ..)) => {
                     viewport.origin.map_or_else(
                         || prefix_offset_px(snapshot, font_size, 1.0),
@@ -669,8 +674,9 @@ pub(super) fn blink_text_field_caret_system(
                 x,
                 top: line.map(|(_, y, _)| viewport.origin.map_or(0.0, |origin| origin.y) + y),
                 height: line.map(|(_, _, height)| height),
+                mirrored,
                 in_view: line.is_none_or(|(x, y, height)| {
-                    (rtl || in_extent(x, viewport.size.x))
+                    (mirrored || in_extent(x, viewport.size.x))
                         && in_extent(height.mul_add(0.5, y), viewport.size.y)
                 }),
             }
@@ -755,7 +761,7 @@ pub(super) fn blink_text_field_caret_system(
                 .remove::<ThemeBackgroundColor>();
         }
 
-        set_insets(&mut node, rtl, point.x, point.top);
+        set_insets(&mut node, point.mirrored, point.x, point.top);
         if let Some(height) = snapshot.explicit_height.or(point.height)
             && node.height != Val::Px(height)
         {
@@ -768,14 +774,17 @@ pub(super) fn blink_text_field_caret_system(
         let Some(snapshot) = snapshots.get(&block.owner) else {
             continue;
         };
+        let viewport = viewport_for(block.owner);
+        let metrics = metrics_cache.get(&block.owner);
+        let mirrored = viewport.mirrored(rtl, metrics.is_some());
         let (show, left, width, top, height) = selection_rect_for(
             block,
             snapshot,
-            metrics_cache.get(&block.owner),
+            metrics,
             layout_for(block.owner),
             font_size,
-            viewport_for(block.owner),
-            rtl,
+            viewport,
+            mirrored,
         );
         let next = if show && snapshot.focused {
             Visibility::Inherited
@@ -785,7 +794,7 @@ pub(super) fn blink_text_field_caret_system(
         if *visibility != next {
             *visibility = next;
         }
-        set_insets(&mut node, rtl, left, top);
+        set_insets(&mut node, mirrored, left, top);
         if node.width != Val::Px(width) {
             node.width = Val::Px(width);
         }
@@ -836,7 +845,7 @@ pub(super) fn blink_text_field_caret_system(
         let centered_top = point.top.zip(point.height).map(|(y, line_height)| {
             SELECTION_HANDLE_SIZE_DP.mul_add(-0.5, line_height.mul_add(0.5, y))
         });
-        set_insets(&mut node, rtl, centered_x, centered_top);
+        set_insets(&mut node, point.mirrored, centered_x, centered_top);
     }
 }
 

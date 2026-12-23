@@ -199,6 +199,14 @@ pub(super) struct ValueViewport {
     pub(super) origin: Option<Vec2>,
 }
 
+impl ValueViewport {
+    /// Whether positions are estimated from the right edge: in RTL, until
+    /// the text and its viewport have a layout.
+    pub(super) const fn mirrored(self, rtl: bool, has_line: bool) -> bool {
+        rtl && !(has_line && self.origin.is_some())
+    }
+}
+
 /// Where a laid out node starts within the padding box of its parent, in
 /// logical pixels. This is the place an absolute sibling gets with these
 /// values as `left` and `top`.
@@ -231,6 +239,8 @@ pub(super) struct InsertionPoint {
     pub(super) height: Option<f32>,
     /// Whether the place is within the viewport.
     pub(super) in_view: bool,
+    /// Whether `x` is an inset from the right edge.
+    pub(super) mirrored: bool,
 }
 
 /// Whether a position is within `0.0..=extent`, with the tolerance of
@@ -302,7 +312,7 @@ pub(super) fn selection_rect_for(
     layout: Option<&TextLayoutInfo>,
     font_size: f32,
     viewport: ValueViewport,
-    rtl: bool,
+    mirrored: bool,
 ) -> (bool, f32, f32, Option<f32>, Option<f32>) {
     let offset = viewport.offset;
     // Display-text coordinates: the metrics layout includes any
@@ -313,7 +323,7 @@ pub(super) fn selection_rect_for(
     if end <= start {
         return (false, 0.0, 0.0, None, None);
     }
-    if !rtl && let Some((metrics, scale)) = metrics_entry {
+    if !mirrored && let Some((metrics, scale)) = metrics_entry {
         let rects = metrics.selection_rects(start, end);
         if rects.is_empty() {
             return (false, 0.0, 0.0, None, None);
