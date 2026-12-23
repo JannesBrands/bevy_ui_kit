@@ -20,7 +20,7 @@ use std::collections::{HashMap, HashSet};
 use crate::a11y::semantics::{
     AnnounceOverride, MergeSemanticsNode, SemanticsProperties, accessibility_sync_enabled,
 };
-use crate::core::MAX_ANCESTOR_WALK;
+use crate::core::self_and_ancestors;
 
 /// Foundation-owned passthrough marker.
 ///
@@ -62,17 +62,12 @@ fn excluded_at_or_above(
     info: &HashMap<Entity, PassthroughInfo>,
     windows: &Query<(), With<Window>>,
 ) -> bool {
-    let mut current = entity;
-    for _ in 0..MAX_ANCESTOR_WALK {
+    for current in self_and_ancestors(entity, parents) {
         if info.get(&current).is_some_and(|entry| entry.excluded_here) {
             return true;
         }
         if windows.contains(current) {
             return false;
-        }
-        match parents.get(current) {
-            Ok(child_of) => current = child_of.parent(),
-            Err(_) => return false,
         }
     }
     false
@@ -211,19 +206,13 @@ pub fn sync_semantics_passthrough_system(
 
     let mut desired: HashSet<Entity> = HashSet::new();
     for seed in seeds {
-        let mut current = seed;
-        for _ in 0..MAX_ANCESTOR_WALK {
-            let Ok(child_of) = parents.get(current) else {
-                break;
-            };
-            let ancestor = child_of.parent();
+        for ancestor in self_and_ancestors(seed, &parents).skip(1) {
             if windows.contains(ancestor) {
                 break;
             }
             if !owns_node(ancestor) {
                 desired.insert(ancestor);
             }
-            current = ancestor;
         }
     }
 

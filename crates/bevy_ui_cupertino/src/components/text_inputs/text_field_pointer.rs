@@ -306,17 +306,13 @@ fn press_owner(
     natives: &Query<&CupertinoNativeTextInput>,
     parents: &Query<&ChildOf>,
 ) -> Option<Entity> {
-    let mut current = entity;
-    for _ in 0..bevy_ui_foundation::MAX_ANCESTOR_WALK {
-        if let Ok(mirror) = natives.get(current) {
-            return Some(mirror.owner);
-        }
-        if let Ok(surface) = surfaces.get(current) {
-            return Some(surface.owner);
-        }
-        current = parents.get(current).ok()?.parent();
-    }
-    None
+    bevy_ui_foundation::self_and_ancestors(entity, parents).find_map(|current| {
+        natives
+            .get(current)
+            .ok()
+            .map(|mirror| mirror.owner)
+            .or_else(|| surfaces.get(current).ok().map(|surface| surface.owner))
+    })
 }
 
 /// Global observer (WP-14/C52): a pointer press outside a focused

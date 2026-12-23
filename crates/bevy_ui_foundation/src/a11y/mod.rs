@@ -214,8 +214,9 @@ pub use semantics::{
     SEMANTICS_ACTION_COPY_ID, SEMANTICS_ACTION_CUT_ID, SEMANTICS_ACTION_DISMISS_ID,
     SEMANTICS_ACTION_LONG_PRESS_ID, SEMANTICS_ACTION_PASTE_ID, Semantics, SemanticsCollapse,
     SemanticsCustomAction, SemanticsDecrement, SemanticsExpand, SemanticsIncrement,
-    SemanticsProperties, SemanticsScrollIntoView, SemanticsSetValue, announce, copy_custom_action,
-    cut_custom_action, dismiss_custom_action, long_press_custom_action, paste_custom_action,
+    SemanticsProperties, SemanticsScrollIntoView, SemanticsSetValue, announce, clamp_numeric,
+    copy_custom_action, cut_custom_action, dismiss_custom_action, long_press_custom_action,
+    paste_custom_action,
 };
 pub use semantics_fields::{
     AttributedString, OrdinalSortKey, SemanticsInputType, SemanticsSortKey,
@@ -237,7 +238,7 @@ use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::math::Vec2;
 use bevy::time::Time;
 
-use crate::core::{MAX_ANCESTOR_WALK, logical_rect_with_scale, nearest_ancestor_matching};
+use crate::core::{logical_rect_with_scale, self_and_ancestors};
 use crate::input::{FocusId, FocusScopeState, FormFieldState, edit_now_ms, focus_both};
 use crate::motion::EasingCurve;
 use crate::scroll::{
@@ -700,7 +701,7 @@ fn nearest_scroll_view(
     parents: &Query<&ChildOf>,
     views: &Query<&ScrollViewState>,
 ) -> Option<(Entity, ScrollViewState)> {
-    nearest_ancestor_matching(parents, target, MAX_ANCESTOR_WALK, |current| {
+    self_and_ancestors(target, parents).find_map(|current| {
         views
             .get(current)
             .ok()

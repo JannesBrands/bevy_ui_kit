@@ -57,8 +57,8 @@ use bevy::time::Time;
 use bevy::ui::{ComputedNode, UiGlobalTransform};
 use bevy_ui_foundation::text::grapheme_count;
 use bevy_ui_foundation::{
-    MAX_ANCESTOR_WALK, PointerSpace, SelectionHandle, TextGlyphHit, grapheme_hit_at_pointer,
-    is_selection_handle,
+    PointerSpace, SelectionHandle, TextGlyphHit, grapheme_hit_at_pointer, is_selection_handle,
+    self_and_ancestors,
 };
 
 use crate::components::selection::sliders_menus::Md3MenuState;
@@ -213,20 +213,9 @@ fn press_is_action_or_panel(
     clear_searches: &Query<&Md3SearchClearButton>,
     panels: &Query<(), Or<(With<Md3SearchViewPanel>, With<Md3SearchViewBarrier>)>>,
 ) -> bool {
-    let mut current = Some(target);
-    for _ in 0..MAX_ANCESTOR_WALK {
-        let Some(entity) = current else {
-            break;
-        };
-        if panels.contains(entity)
-            || clear_fields.contains(entity)
-            || clear_searches.contains(entity)
-        {
-            return true;
-        }
-        current = parents.get(entity).ok().map(ChildOf::parent);
-    }
-    false
+    self_and_ancestors(target, parents).any(|entity| {
+        panels.contains(entity) || clear_fields.contains(entity) || clear_searches.contains(entity)
+    })
 }
 
 /// Laid-out display texts of the fields (the native mirrors), for the
@@ -721,15 +710,7 @@ fn tap_owner(
     fields: &Query<(Entity, &Md3TextFieldState, Option<&Md3Disabled>)>,
     parents: &Query<&ChildOf>,
 ) -> Option<Entity> {
-    let mut current = Some(entity);
-    for _ in 0..MAX_ANCESTOR_WALK {
-        let entity = current?;
-        if fields.contains(entity) {
-            return Some(entity);
-        }
-        current = parents.get(entity).ok().map(ChildOf::parent);
-    }
-    None
+    self_and_ancestors(entity, parents).find(|current| fields.contains(*current))
 }
 
 /// Whether `focused` belongs to `owner` (the owner itself, its
@@ -748,17 +729,7 @@ fn focus_belongs_to(
     {
         return true;
     }
-    let mut current = Some(focused);
-    for _ in 0..MAX_ANCESTOR_WALK {
-        let Some(entity) = current else {
-            return false;
-        };
-        if entity == owner {
-            return true;
-        }
-        current = parents.get(entity).ok().map(ChildOf::parent);
-    }
-    false
+    self_and_ancestors(focused, parents).any(|entity| entity == owner)
 }
 
 /// Arms (or reads) the tap-down latch of `entity` (md-inputs
@@ -810,32 +781,13 @@ fn inside_open_menu_of_field(
     parents: &Query<&ChildOf>,
     menus: &Query<&Md3MenuState>,
 ) -> bool {
-    let mut menu_parent = None;
-    let mut current = Some(target);
-    for _ in 0..MAX_ANCESTOR_WALK {
-        let Some(entity) = current else {
-            break;
-        };
-        if menus.get(entity).is_ok_and(Md3MenuState::is_open) {
-            menu_parent = parents.get(entity).ok().map(ChildOf::parent);
-            break;
-        }
-        current = parents.get(entity).ok().map(ChildOf::parent);
-    }
-    let Some(menu_parent) = menu_parent else {
+    let Some(menu_parent) = self_and_ancestors(target, parents)
+        .find(|entity| menus.get(*entity).is_ok_and(Md3MenuState::is_open))
+        .and_then(|menu| parents.get(menu).ok().map(ChildOf::parent))
+    else {
         return false;
     };
-    let mut current = Some(field);
-    for _ in 0..MAX_ANCESTOR_WALK {
-        let Some(entity) = current else {
-            return false;
-        };
-        if entity == menu_parent {
-            return true;
-        }
-        current = parents.get(entity).ok().map(ChildOf::parent);
-    }
-    false
+    self_and_ancestors(field, parents).any(|entity| entity == menu_parent)
 }
 
 /// Whether an outside press of `pointer_id` unfocuses the field on

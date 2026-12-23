@@ -16,7 +16,7 @@ use super::focus_navigation::{NativeTabNavigationActive, TabGroupGatherable};
 use super::focus_surface::{FocusEntityMap, FocusSurfaceState, bound_entity};
 use super::shortcuts::FocusId;
 use super::shortcuts::Modifiers;
-use crate::core::{MAX_ANCESTOR_WALK, nearest_ancestor_matching};
+use crate::core::self_and_ancestors;
 use crate::layout::FocusExcluded;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -411,16 +411,11 @@ pub fn sync_focus_tree_links_system(
         // plain containers and the surface itself), bounded like
         // every ancestor walk here.
         let desired: Option<String> = parent.and_then(|child_of| {
-            nearest_ancestor_matching(
-                &child_ofs,
-                child_of.parent(),
-                MAX_ANCESTOR_WALK,
-                |current| {
-                    (current != entity)
-                        .then(|| map.focus_id_of(current).map(ToOwned::to_owned))
-                        .flatten()
-                },
-            )
+            self_and_ancestors(child_of.parent(), &child_ofs).find_map(|current| {
+                (current != entity)
+                    .then(|| map.focus_id_of(current).map(ToOwned::to_owned))
+                    .flatten()
+            })
         });
         if scope.parent_of(id).map(ToOwned::to_owned) == desired {
             continue;
@@ -584,17 +579,7 @@ fn entity_is_focus_excluded(
     excluded: &Query<(), With<FocusExcluded>>,
     parents: &Query<&ChildOf>,
 ) -> bool {
-    let mut cursor = entity;
-    for _ in 0..MAX_ANCESTOR_WALK {
-        if excluded.get(cursor).is_ok() {
-            return true;
-        }
-        let Ok(parent) = parents.get(cursor) else {
-            return false;
-        };
-        cursor = parent.parent();
-    }
-    false
+    self_and_ancestors(entity, parents).any(|current| excluded.get(current).is_ok())
 }
 
 /// Makes [`FocusScopeState`] traversal and [`InputFocus`] respect

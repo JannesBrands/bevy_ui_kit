@@ -63,6 +63,25 @@ impl Default for AnimatedPaddingState {
 }
 
 impl AnimatedPaddingState {
+    /// The springs and curves of all edges, and the pending flag.
+    const fn edges_mut(&mut self) -> EdgesMut<'_> {
+        (
+            [
+                &mut self.left,
+                &mut self.top,
+                &mut self.right,
+                &mut self.bottom,
+            ],
+            [
+                &mut self.left_timed,
+                &mut self.top_timed,
+                &mut self.right_timed,
+                &mut self.bottom_timed,
+            ],
+            &mut self.timed_pending,
+        )
+    }
+
     /// Installs a timed driver used by [`Self::set_target_padding`].
     pub const fn set_duration_curve(&mut self, duration_secs: f32, curve: EasingCurve) {
         self.driver = MotionDriver::timed(duration_secs, curve);
@@ -145,14 +164,8 @@ impl AnimatedPaddingState {
     /// value towards its own target at the full duration (see
     /// [`Self::set_timed_padding`]).
     fn reseed_all_existing_timed(&mut self, duration_secs: f32, curve: EasingCurve) {
-        for (timed, spring) in [
-            (&mut self.left_timed, self.left.as_ref()),
-            (&mut self.top_timed, self.top.as_ref()),
-            (&mut self.right_timed, self.right.as_ref()),
-            (&mut self.bottom_timed, self.bottom.as_ref()),
-        ] {
-            reseed_existing_timed_curve(timed, spring, duration_secs, curve);
-        }
+        let (springs, curves, _) = self.edges_mut();
+        reseed_all_existing_timed_edges(springs, curves, duration_secs, curve);
     }
 
     /// Current rendered padding for the seeded edges (`Val::Auto` otherwise
@@ -178,45 +191,15 @@ impl AnimatedPaddingState {
         reduced_motion: bool,
         style: ReducedMotionStyle,
     ) -> bool {
-        for spring in [
-            &mut self.left,
-            &mut self.top,
-            &mut self.right,
-            &mut self.bottom,
-        ]
-        .into_iter()
-        .flatten()
-        {
-            let _ = spring.step(dt_secs, reduced_motion);
-        }
-        let was_incomplete = [
-            &self.left_timed,
-            &self.top_timed,
-            &self.right_timed,
-            &self.bottom_timed,
-        ]
-        .iter()
-        .any(|timed| timed.as_ref().is_some_and(|curve| !curve.completed));
-        let mut any_present = false;
-        let mut all_complete = true;
-        for curve in [
-            &mut self.left_timed,
-            &mut self.top_timed,
-            &mut self.right_timed,
-            &mut self.bottom_timed,
-        ]
-        .into_iter()
-        .flatten()
-        {
-            any_present = true;
-            let _ = curve.step_styled(dt_secs, reduced_motion, style);
-            all_complete &= curve.completed;
-        }
-        if any_present && all_complete && (was_incomplete || self.timed_pending) {
-            self.timed_pending = false;
-            return true;
-        }
-        false
+        let (springs, curves, timed_pending) = self.edges_mut();
+        step_edges(
+            springs,
+            curves,
+            timed_pending,
+            dt_secs,
+            reduced_motion,
+            style,
+        )
     }
 
     /// Accrues muted elapsed time without completing anything
@@ -227,28 +210,8 @@ impl AnimatedPaddingState {
         reduced_motion: bool,
         style: ReducedMotionStyle,
     ) {
-        for spring in [
-            &mut self.left,
-            &mut self.top,
-            &mut self.right,
-            &mut self.bottom,
-        ]
-        .into_iter()
-        .flatten()
-        {
-            let _ = spring.step(dt_secs, reduced_motion);
-        }
-        for curve in [
-            &mut self.left_timed,
-            &mut self.top_timed,
-            &mut self.right_timed,
-            &mut self.bottom_timed,
-        ]
-        .into_iter()
-        .flatten()
-        {
-            curve.accrue_muted(dt_secs, reduced_motion, style);
-        }
+        let (springs, curves, _) = self.edges_mut();
+        accrue_muted_edges(springs, curves, dt_secs, reduced_motion, style);
     }
 
     /// Seeds springs from an authored padding rect.
@@ -400,6 +363,25 @@ impl Default for AnimatedPositionedState {
 }
 
 impl AnimatedPositionedState {
+    /// The springs and curves of all edges, and the pending flag.
+    const fn edges_mut(&mut self) -> EdgesMut<'_> {
+        (
+            [
+                &mut self.left,
+                &mut self.top,
+                &mut self.right,
+                &mut self.bottom,
+            ],
+            [
+                &mut self.left_timed,
+                &mut self.top_timed,
+                &mut self.right_timed,
+                &mut self.bottom_timed,
+            ],
+            &mut self.timed_pending,
+        )
+    }
+
     /// Installs a timed driver used by the `set_target_*` setters.
     pub const fn set_duration_curve(&mut self, duration_secs: f32, curve: EasingCurve) {
         self.driver = MotionDriver::timed(duration_secs, curve);
@@ -578,14 +560,8 @@ impl AnimatedPositionedState {
     /// Re-seeds every existing positioned edge curve from its rendered
     /// value towards its own target at the full duration.
     fn reseed_all_existing_timed(&mut self, duration_secs: f32, curve: EasingCurve) {
-        for (timed, spring) in [
-            (&mut self.left_timed, self.left.as_ref()),
-            (&mut self.top_timed, self.top.as_ref()),
-            (&mut self.right_timed, self.right.as_ref()),
-            (&mut self.bottom_timed, self.bottom.as_ref()),
-        ] {
-            reseed_existing_timed_curve(timed, spring, duration_secs, curve);
-        }
+        let (springs, curves, _) = self.edges_mut();
+        reseed_all_existing_timed_edges(springs, curves, duration_secs, curve);
     }
 
     /// Current rendered left inset in pixels.
@@ -621,45 +597,15 @@ impl AnimatedPositionedState {
         reduced_motion: bool,
         style: ReducedMotionStyle,
     ) -> bool {
-        for spring in [
-            &mut self.left,
-            &mut self.top,
-            &mut self.right,
-            &mut self.bottom,
-        ]
-        .into_iter()
-        .flatten()
-        {
-            let _ = spring.step(dt_secs, reduced_motion);
-        }
-        let was_incomplete = [
-            &self.left_timed,
-            &self.top_timed,
-            &self.right_timed,
-            &self.bottom_timed,
-        ]
-        .iter()
-        .any(|timed| timed.as_ref().is_some_and(|curve| !curve.completed));
-        let mut any_present = false;
-        let mut all_complete = true;
-        for curve in [
-            &mut self.left_timed,
-            &mut self.top_timed,
-            &mut self.right_timed,
-            &mut self.bottom_timed,
-        ]
-        .into_iter()
-        .flatten()
-        {
-            any_present = true;
-            let _ = curve.step_styled(dt_secs, reduced_motion, style);
-            all_complete &= curve.completed;
-        }
-        if any_present && all_complete && (was_incomplete || self.timed_pending) {
-            self.timed_pending = false;
-            return true;
-        }
-        false
+        let (springs, curves, timed_pending) = self.edges_mut();
+        step_edges(
+            springs,
+            curves,
+            timed_pending,
+            dt_secs,
+            reduced_motion,
+            style,
+        )
     }
 
     /// Accrues muted elapsed time without completing anything
@@ -670,28 +616,8 @@ impl AnimatedPositionedState {
         reduced_motion: bool,
         style: ReducedMotionStyle,
     ) {
-        for spring in [
-            &mut self.left,
-            &mut self.top,
-            &mut self.right,
-            &mut self.bottom,
-        ]
-        .into_iter()
-        .flatten()
-        {
-            let _ = spring.step(dt_secs, reduced_motion);
-        }
-        for curve in [
-            &mut self.left_timed,
-            &mut self.top_timed,
-            &mut self.right_timed,
-            &mut self.bottom_timed,
-        ]
-        .into_iter()
-        .flatten()
-        {
-            curve.accrue_muted(dt_secs, reduced_motion, style);
-        }
+        let (springs, curves, _) = self.edges_mut();
+        accrue_muted_edges(springs, curves, dt_secs, reduced_motion, style);
     }
 
     /// Seeds springs from authored insets.
@@ -713,6 +639,68 @@ impl AnimatedPositionedState {
             bottom_cleared: false,
             timed_pending: false,
         }
+    }
+}
+
+/// See `edges_mut` of the two states.
+type EdgesMut<'a> = (
+    [&'a mut Option<SpringScalar>; 4],
+    [&'a mut Option<TimedCurve>; 4],
+    &'a mut bool,
+);
+
+#[must_use]
+fn step_edges(
+    springs: [&mut Option<SpringScalar>; 4],
+    curves: [&mut Option<TimedCurve>; 4],
+    timed_pending: &mut bool,
+    dt_secs: f32,
+    reduced_motion: bool,
+    style: ReducedMotionStyle,
+) -> bool {
+    for spring in springs.into_iter().flatten() {
+        let _ = spring.step(dt_secs, reduced_motion);
+    }
+    let was_incomplete = curves
+        .iter()
+        .any(|timed| timed.as_ref().is_some_and(|curve| !curve.completed));
+    let mut any_present = false;
+    let mut all_complete = true;
+    for curve in curves.into_iter().flatten() {
+        any_present = true;
+        let _ = curve.step_styled(dt_secs, reduced_motion, style);
+        all_complete &= curve.completed;
+    }
+    if any_present && all_complete && (was_incomplete || *timed_pending) {
+        *timed_pending = false;
+        return true;
+    }
+    false
+}
+
+fn accrue_muted_edges(
+    springs: [&mut Option<SpringScalar>; 4],
+    curves: [&mut Option<TimedCurve>; 4],
+    dt_secs: f32,
+    reduced_motion: bool,
+    style: ReducedMotionStyle,
+) {
+    for spring in springs.into_iter().flatten() {
+        let _ = spring.step(dt_secs, reduced_motion);
+    }
+    for curve in curves.into_iter().flatten() {
+        curve.accrue_muted(dt_secs, reduced_motion, style);
+    }
+}
+
+fn reseed_all_existing_timed_edges(
+    springs: [&mut Option<SpringScalar>; 4],
+    curves: [&mut Option<TimedCurve>; 4],
+    duration_secs: f32,
+    curve: EasingCurve,
+) {
+    for (timed, spring) in curves.into_iter().zip(springs) {
+        reseed_existing_timed_curve(timed, spring.as_ref(), duration_secs, curve);
     }
 }
 

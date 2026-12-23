@@ -40,7 +40,7 @@ use bevy::ui::{
 };
 use bevy_ui_foundation::{
     IntoUiElement, MAX_ANCESTOR_WALK, OverlayAnchorPlacement, OverlayEntry, OverlayFlipToFit,
-    OverlayHost, OverlayPortal, OverlayPortalBuilder, Styled,
+    OverlayHost, OverlayPortal, OverlayPortalBuilder, Styled, self_and_ancestors,
 };
 
 use crate::foundations::color::SemanticToken;
@@ -129,22 +129,12 @@ fn target_inside_search(
     parents: &Query<&ChildOf>,
     barriers: &Query<(Entity, &Md3SearchViewBarrier)>,
 ) -> bool {
-    let mut current = Some(target);
-    for _ in 0..MAX_ANCESTOR_WALK {
-        let Some(entity) = current else {
-            break;
-        };
-        if entity == search {
-            return true;
-        }
-        if let Ok((_, barrier)) = barriers.get(entity)
-            && barrier.owner == search
-        {
-            return true;
-        }
-        current = parents.get(entity).ok().map(ChildOf::parent);
-    }
-    false
+    self_and_ancestors(target, parents).any(|entity| {
+        entity == search
+            || barriers
+                .get(entity)
+                .is_ok_and(|(_, barrier)| barrier.owner == search)
+    })
 }
 
 /// Closes the topmost open search view when the pressed pointer target is

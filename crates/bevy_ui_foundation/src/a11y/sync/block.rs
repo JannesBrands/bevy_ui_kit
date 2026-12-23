@@ -3,7 +3,7 @@
 use super::super::semantics::{SemanticsProperties, accessibility_sync_enabled};
 use super::super::semantics_fields::is_container_boundary;
 use super::ExcludeSemanticsNode;
-use crate::core::MAX_ANCESTOR_WALK;
+use crate::core::self_and_ancestors;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
@@ -95,18 +95,15 @@ fn nearest_semantics_container(
     parents: &Query<&ChildOf>,
     properties: &Query<&SemanticsProperties>,
 ) -> Option<Entity> {
-    let mut current = parents.get(blocker).ok()?.parent();
-    for _ in 0..MAX_ANCESTOR_WALK {
+    let start = parents.get(blocker).ok()?.parent();
+    let mut last = start;
+    for current in self_and_ancestors(start, parents) {
         if properties.get(current).is_ok_and(is_container_boundary) {
             return Some(current);
         }
-        if let Ok(parent) = parents.get(current) {
-            current = parent.parent();
-        } else {
-            return Some(current);
-        }
+        last = current;
     }
-    Some(current)
+    Some(parents.get(last).map_or(last, ChildOf::parent))
 }
 
 /// Every semantic entity painted before `blocker` in its container's
@@ -125,17 +122,11 @@ fn semantic_entities_painted_before(
     nodes: &Query<&mut AccessibilityNode>,
 ) -> Vec<Entity> {
     let mut ancestors_of_blocker: HashSet<Entity> = HashSet::new();
-    let mut cursor = blocker;
-    for _ in 0..MAX_ANCESTOR_WALK {
-        let Ok(parent) = parents.get(cursor) else {
-            break;
-        };
-        let parent = parent.parent();
-        if parent == container {
+    for ancestor in self_and_ancestors(blocker, parents).skip(1) {
+        if ancestor == container {
             break;
         }
-        ancestors_of_blocker.insert(parent);
-        cursor = parent;
+        ancestors_of_blocker.insert(ancestor);
     }
     let mut blocked_entities: Vec<Entity> = Vec::new();
     let Ok(container_children) = children.get(container) else {

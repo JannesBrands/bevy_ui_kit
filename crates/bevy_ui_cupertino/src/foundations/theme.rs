@@ -694,8 +694,7 @@ fn nearest_scopes_at(
 ) -> (Option<CupertinoUserInterfaceLevel>, Option<Entity>) {
     let mut level = None;
     let mut theme_entity = None;
-    let mut current = entity;
-    for _ in 0..bevy_ui_foundation::MAX_ANCESTOR_WALK {
+    for current in bevy_ui_foundation::self_and_ancestors(entity, parents) {
         if want_level
             && level.is_none()
             && let Ok(scope) = level_scopes.get(current)
@@ -707,10 +706,6 @@ fn nearest_scopes_at(
         }
         if (!want_level || level.is_some()) && (!want_theme || theme_entity.is_some()) {
             break;
-        }
-        match parents.get(current) {
-            Ok(parent) => current = parent.parent(),
-            Err(_) => break,
         }
     }
     (level, theme_entity)

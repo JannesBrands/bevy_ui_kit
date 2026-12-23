@@ -351,7 +351,7 @@ impl Md3TextFieldState {
     /// change the value.
     #[must_use]
     pub fn commit_ime(&mut self, entity: Entity, text: &str) -> Option<Md3TextChanged> {
-        self.commit_ime_timed(entity, text, None)
+        self.insert_str_timed(entity, text, None)
     }
 
     /// Timed form of [`Self::commit_ime`]; see [`Self::insert_char_at`]
@@ -363,33 +363,7 @@ impl Md3TextFieldState {
         text: &str,
         now_ms: u64,
     ) -> Option<Md3TextChanged> {
-        self.commit_ime_timed(entity, text, Some(now_ms))
-    }
-
-    fn commit_ime_timed(
-        &mut self,
-        entity: Entity,
-        text: &str,
-        now_ms: Option<u64>,
-    ) -> Option<Md3TextChanged> {
-        let prepared = self.prepare_insert(text);
-        self.clear_ime_composition();
-        let old = self.editing_snapshot();
-        let effective = self.effective_max_chars(false);
-        let multiline = self.effective_multiline();
-        let changed = insert_str_in(
-            &mut self.core,
-            &mut self.value,
-            &mut self.cursor,
-            &mut self.selection,
-            effective,
-            &self.formatters,
-            &prepared,
-            multiline,
-            now_ms,
-        );
-        self.finish_edit(&old, changed);
-        changed.then(|| self.changed_event(entity))
+        self.insert_str_timed(entity, text, Some(now_ms))
     }
 
     /// Transposes the two grapheme clusters around the caret

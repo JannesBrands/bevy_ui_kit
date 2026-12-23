@@ -479,6 +479,27 @@ pub(crate) const fn size_mode_to_val(mode: Md3SizeMode) -> Val {
     }
 }
 
+/// Sanitises corner radii `[tl, tr, br, bl]`: `NaN`/negative corners
+/// collapse to `0.0`, a positive-infinite corner (a pill radius)
+/// clamps to the finite `999 dp` the card shape conversion uses,
+/// finite corners pass through.
+pub(super) const fn sanitize_radii(radii: [f32; 4]) -> [f32; 4] {
+    let mut sanitized = [0.0_f32; 4];
+    let mut index = 0_usize;
+    while index < 4 {
+        let radius = radii[index];
+        sanitized[index] = if radius.is_nan() || radius < 0.0 {
+            0.0
+        } else if radius.is_infinite() {
+            999.0
+        } else {
+            radius
+        };
+        index += 1;
+    }
+    sanitized
+}
+
 /// Converts backend-neutral edge insets into a [`UiRect`].
 pub(crate) const fn insets_to_rect(insets: Md3EdgeInsets) -> UiRect {
     UiRect::new(

@@ -26,7 +26,7 @@ use super::expansion::{
     Md3ExpansionTileIcon, Md3ExpansionTileParts, Md3ExpansionTileState, Md3ExpansionTileText,
     on_md3_expansion_icon_activated, on_md3_expansion_tile_activated,
 };
-use super::{insets_to_rect, spawn_text};
+use super::{insets_to_rect, sanitize_radii, spawn_text};
 use crate::components::actions::buttons::md3_icon_glyph;
 use crate::core::a11y::{Md3A11yMeta, Md3FocusRing};
 use crate::core::assets::Md3ButtonIcon;
@@ -484,27 +484,6 @@ pub(super) const fn shape_radii_uniform(radius_dp: f32) -> [f32; 4] {
     [radius_dp; 4]
 }
 
-/// Sanitises corner radii for the tile root: `NaN`/negative corners
-/// collapse to `0.0`, a positive-infinite corner (a pill
-/// `ShapeToken::Full` radius) clamps to the same finite `999 dp`
-/// the card shape conversion uses, finite corners pass through.
-pub(super) const fn sanitize_expansion_radii(radii: [f32; 4]) -> [f32; 4] {
-    let mut sanitized = [0.0_f32; 4];
-    let mut index = 0_usize;
-    while index < 4 {
-        let radius = radii[index];
-        sanitized[index] = if radius.is_nan() || radius < 0.0 {
-            0.0
-        } else if radius.is_infinite() {
-            999.0
-        } else {
-            radius
-        };
-        index += 1;
-    }
-    sanitized
-}
-
 /// Resolves the expanded/collapsed corner radii for one tile
 /// (WP-27-2/F27): widget `shape`/`collapsedShape` radii win, then
 /// the filled theme shapes, then the legacy unified
@@ -526,10 +505,7 @@ pub(super) fn resolve_expansion_shape_radii(
         .or_else(|| theme_collapsed_shape.map(ShapeSpec::radii))
         .or(legacy)
         .unwrap_or([0.0; 4]);
-    (
-        sanitize_expansion_radii(expanded),
-        sanitize_expansion_radii(collapsed),
-    )
+    (sanitize_radii(expanded), sanitize_radii(collapsed))
 }
 
 /// Per-corner linear interpolation between collapsed and expanded

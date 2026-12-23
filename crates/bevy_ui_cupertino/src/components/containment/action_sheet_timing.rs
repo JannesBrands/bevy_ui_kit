@@ -7,6 +7,7 @@
 //! `advance` legs; the spring path and the widget spawn stay in
 //! the parent module.
 
+use super::super::modal_slide::advance_timed_leg;
 use super::{CupertinoActionSheet, CupertinoActionSheetState};
 use bevy::color::Color;
 use bevy_ui_foundation::EasingCurve;
@@ -30,7 +31,15 @@ impl CupertinoActionSheetState {
             self.enter_duration
         };
         if let Some(duration) = duration {
-            return self.advance_timed(duration, dt_secs, reduced_motion);
+            return advance_timed_leg(
+                &mut self.progress_spring,
+                self.timed_from,
+                &mut self.timed_elapsed_secs,
+                duration,
+                dt_secs,
+                reduced_motion,
+                self.animation_curve,
+            );
         }
         let mut modal = self.modal();
         let changed = modal.advance(dt_secs, reduced_motion);
@@ -38,37 +47,6 @@ impl CupertinoActionSheetState {
         changed
     }
 
-    /// Advances one fixed-duration leg (see [`Self::advance`]) and
-    /// reports whether progress changed. The spring value carries
-    /// the eased progress and its velocity reads `0`, so the
-    /// settled checks (`value` within epsilon of `target` at rest)
-    /// fire exactly at completion.
-    fn advance_timed(&mut self, duration: Duration, dt_secs: f32, reduced_motion: bool) -> bool {
-        let before = self.progress();
-        let target = self.progress_spring.target;
-        if reduced_motion {
-            self.progress_spring.value = target;
-            self.progress_spring.velocity = 0.0;
-            self.timed_elapsed_secs = duration.as_secs_f32();
-            return self.progress().to_bits() != before.to_bits();
-        }
-        if dt_secs.is_finite() && dt_secs > 0.0 {
-            self.timed_elapsed_secs += dt_secs;
-        }
-        let total = duration.as_secs_f32();
-        let local = if total > 0.0 {
-            (self.timed_elapsed_secs / total).clamp(0.0, 1.0)
-        } else {
-            1.0
-        };
-        let eased = self.animation_curve.ease(local);
-        self.progress_spring.value = (target - self.timed_from).mul_add(eased, self.timed_from);
-        self.progress_spring.velocity = 0.0;
-        if local >= 1.0 {
-            self.progress_spring.value = target;
-        }
-        self.progress().to_bits() != before.to_bits()
-    }
     /// Current entry progress in `0.0..=1.0`.
     #[must_use]
     pub const fn progress(&self) -> f32 {
