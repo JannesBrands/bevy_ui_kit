@@ -208,7 +208,7 @@ fn finish_switch_press(
         if let Some(mut sync) = sync {
             sync.adopt(committed);
         }
-        sync_switch_accessibility(accessibility.as_deref_mut(), committed, state.disabled);
+        sync_switch_accessibility(accessibility.as_mut(), committed, state.disabled);
         commands.trigger(CupertinoSwitchChanged {
             entity,
             value: committed,

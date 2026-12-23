@@ -89,6 +89,7 @@ use bevy::time::Time;
 use bevy::ui::InteractionDisabled;
 use bevy::ui_widgets::{Slider, SliderRange, SliderStep, SliderValue};
 use bevy_ui_foundation::{ControlledOutcome, ControlledSync, TickerGate, reconcile};
+use std::ops::DerefMut;
 
 // ── Slider geometry ────────────────────────────────────────────────────
 
@@ -726,7 +727,7 @@ impl Default for CupertinoSlider {
 /// the ranged role + disabled state. Writes only on divergence so an
 /// idle slider stays change-detection free.
 pub(super) fn sync_slider_accessibility(
-    properties: &mut bevy_ui_foundation::SemanticsProperties,
+    mut properties: impl DerefMut<Target = bevy_ui_foundation::SemanticsProperties>,
     state: &CupertinoSliderState,
     rtl: bool,
 ) {
@@ -926,8 +927,8 @@ pub(super) fn sync_cupertino_slider_bevy_system(
         }
         // Accessibility (value/percent/actions/disabled) follows the
         // state even while disabled freezes the value reconciliation.
-        if let Ok(mut node) = inner_a11y.get_mut(inner) {
-            sync_slider_accessibility(&mut node, &state, rtl);
+        if let Ok(node) = inner_a11y.get_mut(inner) {
+            sync_slider_accessibility(node, &state, rtl);
         }
         sync_slider_disabled_surface(
             inner,

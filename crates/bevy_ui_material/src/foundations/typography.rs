@@ -49,8 +49,8 @@ use crate::foundations::theme_scope::{ThemeScope, nearest_theme_scope_ref};
 use crate::foundations::theme_transition::Md3TransitionalTheme;
 use bevy_ui_foundation::numeric::{finite_or, fraction_or, lerp as lerp_f32, positive_or};
 use bevy_ui_foundation::{
-    MediaQueryData, MediaQueryDataComponent, TextScaler, compose_text_scale, nearest_media_query,
-    nearest_text_scaler,
+    DimmedColors, MediaQueryData, MediaQueryDataComponent, TextScaler, compose_text_scale,
+    nearest_media_query, nearest_text_scaler,
 };
 
 use crate::foundations::text_theme::{
@@ -1230,6 +1230,7 @@ pub fn sync_theme_typography_system(
             Has<ThemeTextColor>,
             Has<Md3TextColorExplicit>,
             Option<&mut Md3AppliedTextColor>,
+            DimmedColors,
         ),
         // Exclude icons under both the canonical core marker and the
         // legacy components marker (the components definition becomes a
@@ -1260,6 +1261,7 @@ pub fn sync_theme_typography_system(
         has_text_color_binding,
         has_explicit_color,
         applied_text_color,
+        dimmed,
     ) in &mut texts
     {
         let Some(binding) = TypographyBinding::find(
@@ -1295,12 +1297,11 @@ pub fn sync_theme_typography_system(
         // host edit after the sync adopts [`Md3TextColorExplicit`].
         if !has_text_color_binding
             && !has_explicit_color
-            && let (Some(text_color), Some(color)) =
-                (text_color.as_deref_mut(), resolved.patch.color)
+            && let (Some(text_color), Some(color)) = (text_color.as_mut(), resolved.patch.color)
         {
             if let Some(mut applied) = applied_text_color {
-                if text_color.0 == applied.0 {
-                    if text_color.0 != color {
+                if dimmed.shows_text(text_color, applied.0) {
+                    if !dimmed.shows_text(text_color, color) {
                         text_color.0 = color;
                     }
                     if applied.0 != color {

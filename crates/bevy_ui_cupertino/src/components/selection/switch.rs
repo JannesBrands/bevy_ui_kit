@@ -60,6 +60,7 @@ use crate::foundations::theme::{
 };
 use accesskit::{Role, Toggled};
 use bevy::color::Color;
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
@@ -1053,7 +1054,7 @@ pub(super) fn write_checked(commands: &mut Commands, entity: Entity, checked: bo
 /// toggled/role writes are idempotent, so calling this every step
 /// pass is safe.
 pub(super) fn sync_switch_accessibility(
-    accessibility: Option<&mut SemanticsProperties>,
+    accessibility: Option<&mut Mut<SemanticsProperties>>,
     value: bool,
     disabled: bool,
 ) {
@@ -1067,7 +1068,7 @@ pub(super) fn sync_switch_accessibility(
     if accessibility.checked != Some(expected) {
         accessibility.checked = Some(expected);
     }
-    sync_accessibility_disabled(&mut *accessibility, disabled);
+    sync_accessibility_disabled(accessibility, disabled);
 }
 
 /// Toggles a switch on semantic/host activation.
@@ -1124,7 +1125,7 @@ fn on_switch_activate(
     if let Some(mut sync) = sync {
         sync.adopt(state.value);
     }
-    sync_switch_accessibility(accessibility.as_deref_mut(), state.value, state.disabled);
+    sync_switch_accessibility(accessibility.as_mut(), state.value, state.disabled);
     commands.trigger(CupertinoSwitchChanged {
         entity,
         value: state.value,
@@ -1181,7 +1182,7 @@ fn on_switch_value_changed(
             text_direction_scoped(entity, theme.as_deref(), &scopes, &parents).is_rtl(),
             &mut parts,
         );
-        sync_switch_accessibility(accessibility.as_deref_mut(), state.value, state.disabled);
+        sync_switch_accessibility(accessibility.as_mut(), state.value, state.disabled);
         return;
     }
     if !state.set_value(change.value) {
@@ -1197,7 +1198,7 @@ fn on_switch_value_changed(
     if let Some(mut sync) = sync {
         sync.adopt(state.value);
     }
-    sync_switch_accessibility(accessibility.as_deref_mut(), state.value, state.disabled);
+    sync_switch_accessibility(accessibility.as_mut(), state.value, state.disabled);
     commands.trigger(CupertinoSwitchChanged {
         entity,
         value: state.value,
@@ -1260,7 +1261,7 @@ fn reconcile_switch_checked(
     entity: Entity,
     state: &mut CupertinoSwitchState,
     sync: Option<&mut ControlledSync<bool>>,
-    accessibility: Option<&mut SemanticsProperties>,
+    accessibility: Option<&mut Mut<SemanticsProperties>>,
     has_checked: bool,
     has_checkbox: bool,
     commands: &mut Commands,
@@ -1412,12 +1413,12 @@ pub(super) fn step_cupertino_switch_system(
             false,
             false,
         );
-        sync_switch_accessibility(accessibility.as_deref_mut(), state.value, state.disabled);
+        sync_switch_accessibility(accessibility.as_mut(), state.value, state.disabled);
         let reconciled_changed = reconcile_switch_checked(
             entity,
             &mut state,
             sync.as_deref_mut(),
-            accessibility.as_deref_mut(),
+            accessibility.as_mut(),
             has_checked,
             has_checkbox,
             &mut commands,

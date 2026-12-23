@@ -750,7 +750,7 @@ pub fn sync_view_wrappers_system(
             },
             |window| media_for_window(window, resource, basis, transient),
         );
-        match component.as_deref_mut() {
+        match component.as_mut() {
             Some(existing) => {
                 if existing.0 != desired {
                     existing.0 = desired;

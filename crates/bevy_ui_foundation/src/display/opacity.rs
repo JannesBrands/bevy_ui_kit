@@ -12,7 +12,7 @@ use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::lifecycle::RemovedComponents;
-use bevy::ecs::query::{Added, Changed, Or, With};
+use bevy::ecs::query::{Added, Changed, Or, QueryData, With};
 use bevy::ecs::schedule::SystemSet;
 use bevy::ecs::system::{Commands, Local, ParamSet, Query};
 use bevy::text::TextColor;
@@ -95,6 +95,61 @@ pub struct BaseBoxShadow(
     /// Authored shadow layers.
     pub BoxShadow,
 );
+
+/// What the last opacity pass did to the colours of an entity.
+///
+/// A system that paints an authored colour has to compare it through this
+/// item. The opacity pass dims the colour of a faded element, so the plain
+/// comparison always differs: the system would write the full colour on every
+/// frame, and the pass would dim it again.
+#[derive(QueryData)]
+pub struct DimmedColors {
+    /// Factor of the last opacity pass.
+    effective: Option<&'static EffectiveOpacity>,
+    /// Captured background colour.
+    background: Option<&'static BaseBackgroundColor>,
+    /// Captured border colours.
+    border: Option<&'static BaseBorderColor>,
+    /// Captured text colour.
+    text: Option<&'static BaseTextColor>,
+}
+
+impl DimmedColorsItem<'_, '_> {
+    /// Returns whether `current` is `authored`, dimmed or not.
+    fn shows(&self, current: Color, authored: Color, base: Option<Color>) -> bool {
+        current == authored
+            || base == Some(authored)
+                && self
+                    .effective
+                    .is_some_and(|factor| current == dim_color(authored, factor.0))
+    }
+
+    /// Returns whether the background already shows `authored`.
+    #[must_use]
+    pub fn shows_background(&self, current: &BackgroundColor, authored: Color) -> bool {
+        self.shows(current.0, authored, self.background.map(|base| base.0))
+    }
+
+    /// Returns whether every side of the border already shows `authored`.
+    #[must_use]
+    pub fn shows_border(&self, current: &BorderColor, authored: &BorderColor) -> bool {
+        let sides = |color: &BorderColor| [color.top, color.right, color.bottom, color.left];
+        let base = self.border.map(|base| sides(&base.0));
+        sides(current)
+            .into_iter()
+            .zip(sides(authored))
+            .enumerate()
+            .all(|(side, (current, authored))| {
+                self.shows(current, authored, base.map(|base| base[side]))
+            })
+    }
+
+    /// Returns whether the text already shows `authored`.
+    #[must_use]
+    pub fn shows_text(&self, current: &TextColor, authored: Color) -> bool {
+        self.shows(current.0, authored, self.text.map(|base| base.0))
+    }
+}
 
 /// Resolves the opacity factor applying to `entity`.
 ///

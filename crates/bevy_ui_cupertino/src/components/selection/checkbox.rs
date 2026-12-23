@@ -68,6 +68,7 @@ use crate::foundations::theme::{
 };
 use accesskit::Toggled;
 use bevy::color::Color;
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
@@ -1355,7 +1356,7 @@ pub(super) fn sync_cupertino_checkbox_bevy_system(
                 state.value,
                 has_checked,
                 state.disabled,
-                accessibility.as_deref_mut(),
+                accessibility.as_mut(),
             );
             continue;
         }
@@ -1392,7 +1393,7 @@ pub(super) fn sync_cupertino_checkbox_bevy_system(
             state.value,
             has_checked,
             state.disabled,
-            accessibility.as_deref_mut(),
+            accessibility.as_mut(),
         );
     }
 }
@@ -1408,12 +1409,12 @@ fn sync_checkbox_accessibility(
     value: Option<bool>,
     has_checked: bool,
     disabled: bool,
-    accessibility: Option<&mut SemanticsProperties>,
+    accessibility: Option<&mut Mut<SemanticsProperties>>,
 ) {
     let Some(accessibility) = accessibility else {
         return;
     };
-    sync_accessibility_disabled(&mut *accessibility, disabled);
+    sync_accessibility_disabled(accessibility, disabled);
     let expected = match value {
         None if !has_checked => Some(Toggled::Mixed),
         Some(_) if accessibility.checked == Some(Toggled::Mixed) => {

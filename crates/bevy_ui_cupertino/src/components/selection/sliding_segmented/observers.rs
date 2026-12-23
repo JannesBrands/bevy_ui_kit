@@ -1012,7 +1012,7 @@ pub(in crate::components::selection) fn step_cupertino_sliding_segment_system(
                     }
                 }
             }
-            if let Some(accessibility) = accessibility.as_deref_mut() {
+            if let Some(accessibility) = accessibility.as_mut() {
                 let label = index
                     .and_then(|index| labels.and_then(|labels| labels.0.get(index)))
                     .map(String::as_str);
