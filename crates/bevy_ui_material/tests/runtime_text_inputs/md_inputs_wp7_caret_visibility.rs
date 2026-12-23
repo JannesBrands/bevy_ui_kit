@@ -28,7 +28,7 @@ use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
 use bevy::input::touch::TouchPhase;
 use bevy::input_focus::FocusCause;
 use bevy::math::Vec2;
-use bevy::text::{ComputedTextBlock, EditableText, TextFont};
+use bevy::text::{ComputedTextBlock, EditableText, TextFont, TextLayoutInfo};
 use bevy::ui::{
     BackgroundColor, ComputedNode, ComputedStackIndex, Node, RelativeCursorPosition,
     ScrollPosition, UiGlobalTransform, Val,
@@ -847,4 +847,94 @@ fn the_selection_colour_follows_a_theme_change() {
     settle(&mut app);
     assert_ne!(before, expected);
     assert_eq!(colour(&app), expected);
+}
+
+/// In right-to-left interfaces, the caret and the selection are at the
+/// painted text too, whichever direction the text has.
+#[test]
+fn rtl_carets_and_selections_are_at_the_text() {
+    // (value, whether the text starts on the right)
+    for (value, prefix, starts_right) in [
+        ("alpha", "", false),
+        ("alpha", "https://", false),
+        ("\u{5e9}\u{5dc}\u{5d5}\u{5dd}", "", true),
+        ("", "", true),
+    ] {
+        let case = format!("{prefix}{value}");
+        let mut app = native_app();
+        app.world_mut()
+            .resource_mut::<bevy_ui_material::Md3Theme>()
+            .set_direction(bevy_ui_material::LayoutDirection::Rtl);
+        let font = roboto(&mut app);
+        let field = spawn_ui(&mut app, |parent, theme| {
+            Md3TextField::new("Name")
+                .value(value)
+                .prefix(prefix)
+                .min_width(300.0)
+                .spawn(parent, theme)
+        });
+        let text = marked::<Md3TextFieldValueText>(&app, field);
+        use_font(&mut app, text, font);
+        focus(&mut app, text, FocusCause::Pressed);
+        let caret = marked::<Md3TextFieldCaret>(&app, field);
+        let horizontal = |app: &App, entity: Entity| {
+            let node = app
+                .world()
+                .get::<ComputedNode>(entity)
+                .expect("computed node");
+            let center = app
+                .world()
+                .get::<UiGlobalTransform>(entity)
+                .expect("transform")
+                .translation
+                .x;
+            let half = node.size().x * 0.5;
+            (center - half, center + half)
+        };
+        // Left and right edge of the painted text. The editor scrolls a bit
+        // to keep a caret at the right edge visible.
+        let painted_text = |app: &App| {
+            let right = horizontal(app, text).1
+                - app
+                    .world()
+                    .get::<EditableText>(text)
+                    .expect("editor")
+                    .viewport
+                    .offset
+                    .x;
+            let layout = app.world().get::<TextLayoutInfo>(text).expect("layout");
+            // The layout of an empty text has a width too.
+            let width = if value.is_empty() { 0.0 } else { layout.size.x };
+            (right - width, right)
+        };
+        for at_end in [false, true] {
+            with_field_state(&mut app, field, |state| {
+                state.set_cursor(if at_end { value.len() } else { 0 });
+            });
+            for _ in 0..3 {
+                settle(&mut app);
+            }
+            let (left, right) = painted_text(&app);
+            let expected = if at_end == starts_right { left } else { right };
+            assert_close(
+                horizontal(&app, caret).0,
+                expected,
+                &format!("{case}: caret, at the end: {at_end}"),
+            );
+        }
+        if value.is_empty() {
+            continue;
+        }
+        with_field_state(&mut app, field, |state| {
+            state.selection = Some((0, value.len()));
+        });
+        for _ in 0..3 {
+            settle(&mut app);
+        }
+        let selection = marked::<Md3TextFieldSelectionBlock>(&app, field);
+        let ((left, right), painted) = (painted_text(&app), horizontal(&app, selection));
+        assert!(right - left > 10.0, "{case}: shaped");
+        assert_close(painted.0, left, &format!("{case}: selection start"));
+        assert_close(painted.1, right, &format!("{case}: selection end"));
+    }
 }
