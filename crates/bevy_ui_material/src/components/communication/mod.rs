@@ -67,7 +67,6 @@ use bevy_ui_foundation::input::{
 
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
 use crate::core::interaction::Md3InteractionState;
-use crate::foundations::color::SemanticToken;
 use crate::foundations::theme::{Md3Theme, ThemeBorderColor};
 
 use indicators::{
@@ -566,7 +565,7 @@ fn sync_progress_ring_nodes_system(
             // rings paint their arc through tick children instead.
             commands
                 .entity(entity)
-                .try_insert(ThemeBorderColor::new(SemanticToken::Primary));
+                .try_insert(ThemeBorderColor::new(state.indicator_paint_token()));
         }
         if let Some(theme) = theme.as_ref()
             && dynamic_paint

@@ -517,8 +517,7 @@ impl Md3ProgressIndicator {
                     Pickable::IGNORE,
                 ));
                 if bind_track_theme && !gapped {
-                    track_entity
-                        .insert(ThemeBackgroundColor::new(SemanticToken::SecondaryContainer));
+                    track_entity.insert(ThemeBackgroundColor::new(state.track_paint_token()));
                 }
                 let track = track_entity.id();
                 if gapped {
@@ -663,6 +662,7 @@ impl Md3ProgressIndicator {
                         state.track_paint_color(&scheme),
                         value,
                         state.track_color_override.is_none(),
+                        state.track_paint_token(),
                         size,
                         stroke,
                         padding,
@@ -743,7 +743,7 @@ fn spawn_linear_track_segments(
             ChildOf(track),
         ));
         if bind_theme {
-            node.insert(ThemeBackgroundColor::new(SemanticToken::SecondaryContainer));
+            node.insert(ThemeBackgroundColor::new(state.track_paint_token()));
         }
     }
 }
@@ -923,6 +923,7 @@ fn spawn_circular_track_ticks(
     color: Color,
     value: Option<f32>,
     bind_theme_token: bool,
+    theme_token: SemanticToken,
     size_dp: f32,
     stroke_dp: f32,
     padding_dp: f32,
@@ -931,7 +932,7 @@ fn spawn_circular_track_ticks(
     let centre = bevy::math::Vec2::splat(size_dp.mul_add(0.5, padding_dp));
     for index in 0..CIRCULAR_PROGRESS_SEGMENTS {
         let visible = !circular_arc_tick_visible(index, value);
-        let token = bind_theme_token.then_some(SemanticToken::SecondaryContainer);
+        let token = bind_theme_token.then_some(theme_token);
         spawn_arc_tick(
             commands,
             ring,

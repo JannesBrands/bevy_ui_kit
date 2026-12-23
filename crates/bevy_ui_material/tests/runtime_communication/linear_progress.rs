@@ -1,5 +1,6 @@
 use super::common::{
-    assert_close, percent, progress_state, pump, px, spawn_widget, test_app_with_raised_clamp,
+    assert_close, current_theme, percent, progress_state, pump, px, spawn_widget,
+    test_app_with_raised_clamp,
 };
 
 use super::{EPS, active_wave_dot_count, wave_head_dot_geometry};
@@ -25,7 +26,9 @@ use bevy_ui_material::components::communication::{
 
 use bevy_ui_material::core::a11y::Md3A11yMeta;
 
-use bevy_ui_material::{Md3Theme, SemanticToken, ThemeBackgroundColor};
+use bevy_ui_material::{
+    Md3ProgressIndicatorThemeData, Md3Theme, SemanticToken, ThemeBackgroundColor, ThemeMode,
+};
 
 /// Returns every primary fill bar below `parent` in declaration order.
 fn progress_fill_children(app: &mut App, parent: Entity) -> Vec<Entity> {
@@ -589,4 +592,219 @@ fn progress_range_follows_set_value() {
         Some(0.75),
         "the state itself reports the new value"
     );
+}
+
+/// The theme track role must survive theme sync: the ungapped
+/// linear track binds `theme_track_token`, not a hard-coded
+/// `SecondaryContainer`, so several frames and a brightness flip keep the
+/// configured colour (resolved against the new scheme).
+#[test]
+fn progress_track_theme_color_survives_theme_sync_and_brightness_change() {
+    let theme_data = Md3ProgressIndicatorThemeData {
+        color: Some(SemanticToken::Error),
+        track_color: Some(SemanticToken::Tertiary),
+        stop_color: Some(SemanticToken::Secondary),
+    };
+    let mut app = test_app_with_raised_clamp();
+    let track = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3ProgressIndicator::linear()
+            .determinate(0.5)
+            .with_end_stop()
+            .theme_data(theme_data)
+            .spawn(commands, parent, theme)
+    });
+    let default_track = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3ProgressIndicator::linear()
+            .determinate(0.5)
+            .spawn(commands, parent, theme)
+    });
+    for _ in 0..3 {
+        pump(&mut app, 0.1);
+    }
+
+    let assert_paint =
+        |app: &App, track: Entity, fill_token: SemanticToken, stop_token: SemanticToken| {
+            let scheme = current_theme(app).color_scheme();
+            let world = app.world();
+            assert_eq!(
+                world.get::<ThemeBackgroundColor>(track).map(|t| t.0),
+                Some(SemanticToken::Tertiary),
+                "linear track keeps the theme track token"
+            );
+            assert_eq!(
+                world.get::<BackgroundColor>(track).map(|c| c.0),
+                Some(scheme.color(SemanticToken::Tertiary)),
+                "linear track paints the theme track colour"
+            );
+            let children: Vec<Entity> = world
+                .get::<Children>(track)
+                .into_iter()
+                .flatten()
+                .copied()
+                .collect();
+            for child in children {
+                if let Some(token) = world.get::<ThemeBackgroundColor>(child).map(|t| t.0) {
+                    assert_eq!(
+                        world.get::<BackgroundColor>(child).map(|c| c.0),
+                        Some(scheme.color(token))
+                    );
+                    assert!(
+                        token == fill_token || token == stop_token,
+                        "unexpected token {token:?}"
+                    );
+                }
+            }
+        };
+    assert_paint(&app, track, SemanticToken::Error, SemanticToken::Secondary);
+    // Default (no theme_data) stays SecondaryContainer.
+    {
+        let scheme = current_theme(&app).color_scheme();
+        let world = app.world();
+        assert_eq!(
+            world
+                .get::<ThemeBackgroundColor>(default_track)
+                .map(|t| t.0),
+            Some(SemanticToken::SecondaryContainer)
+        );
+        assert_eq!(
+            world.get::<BackgroundColor>(default_track).map(|c| c.0),
+            Some(scheme.color(SemanticToken::SecondaryContainer))
+        );
+    }
+
+    // Runtime state change keeps the configured token.
+    app.world_mut()
+        .get_mut::<Md3ProgressState>(track)
+        .expect("progress state")
+        .set_value(0.75);
+    for _ in 0..3 {
+        pump(&mut app, 0.1);
+    }
+    assert_paint(&app, track, SemanticToken::Error, SemanticToken::Secondary);
+
+    // Brightness change re-resolves the same tokens against the dark scheme.
+    app.world_mut().resource_mut::<Md3Theme>().mode = ThemeMode::Dark;
+    for _ in 0..3 {
+        pump(&mut app, 0.1);
+    }
+    assert_paint(&app, track, SemanticToken::Error, SemanticToken::Secondary);
+    {
+        let scheme = current_theme(&app).color_scheme();
+        let world = app.world();
+        assert_eq!(
+            world
+                .get::<ThemeBackgroundColor>(default_track)
+                .map(|t| t.0),
+            Some(SemanticToken::SecondaryContainer)
+        );
+        assert_eq!(
+            world.get::<BackgroundColor>(default_track).map(|c| c.0),
+            Some(scheme.color(SemanticToken::SecondaryContainer)),
+            "default track follows brightness as SecondaryContainer"
+        );
+    }
+}
+
+/// Gapped (post-2023) linear segments own the track paint: they must bind
+/// the theme track token too, through sync, a runtime value
+/// change, and a brightness flip.
+#[test]
+fn progress_gapped_segments_keep_theme_track_color() {
+    let theme_data = Md3ProgressIndicatorThemeData {
+        color: Some(SemanticToken::Error),
+        track_color: Some(SemanticToken::Tertiary),
+        stop_color: Some(SemanticToken::Secondary),
+    };
+    let mut app = test_app_with_raised_clamp();
+    let track = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3ProgressIndicator::linear()
+            .determinate(0.5)
+            .year2023(false)
+            .theme_data(theme_data)
+            .spawn(commands, parent, theme)
+    });
+    let default_track = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3ProgressIndicator::linear()
+            .determinate(0.5)
+            .year2023(false)
+            .spawn(commands, parent, theme)
+    });
+
+    let segment_of = |app: &mut App, track: Entity| -> Entity {
+        let world = app.world();
+        let children: Vec<Entity> = world
+            .get::<Children>(track)
+            .into_iter()
+            .flatten()
+            .copied()
+            .collect();
+        children
+            .into_iter()
+            .find(|child| {
+                matches!(
+                    world.get::<ThemeBackgroundColor>(*child).map(|t| t.0),
+                    Some(SemanticToken::Tertiary | SemanticToken::SecondaryContainer)
+                )
+            })
+            .expect("gapped track segment")
+    };
+    let assert_segment = |app: &mut App, track: Entity, segment: Entity| {
+        let scheme = current_theme(app).color_scheme();
+        let world = app.world();
+        assert!(
+            world.get::<ThemeBackgroundColor>(track).is_none(),
+            "gapped container stays transparent without a track binding"
+        );
+        assert_eq!(
+            world.get::<BackgroundColor>(track).map(|c| c.0),
+            Some(Color::NONE)
+        );
+        assert_eq!(
+            world.get::<ThemeBackgroundColor>(segment).map(|t| t.0),
+            Some(SemanticToken::Tertiary),
+            "gapped segment keeps the theme track token"
+        );
+        assert_eq!(
+            world.get::<BackgroundColor>(segment).map(|c| c.0),
+            Some(scheme.color(SemanticToken::Tertiary)),
+            "gapped segment paints the theme track colour"
+        );
+    };
+
+    for _ in 0..3 {
+        pump(&mut app, 0.1);
+    }
+    let segment = segment_of(&mut app, track);
+    assert_segment(&mut app, track, segment);
+    // Default gapped segment stays SecondaryContainer.
+    {
+        let scheme = current_theme(&app).color_scheme();
+        let default_segment = segment_of(&mut app, default_track);
+        let world = app.world();
+        assert_eq!(
+            world
+                .get::<ThemeBackgroundColor>(default_segment)
+                .map(|t| t.0),
+            Some(SemanticToken::SecondaryContainer)
+        );
+        assert_eq!(
+            world.get::<BackgroundColor>(default_segment).map(|c| c.0),
+            Some(scheme.color(SemanticToken::SecondaryContainer))
+        );
+    }
+
+    app.world_mut()
+        .get_mut::<Md3ProgressState>(track)
+        .expect("progress state")
+        .set_value(0.25);
+    for _ in 0..3 {
+        pump(&mut app, 0.1);
+    }
+    assert_segment(&mut app, track, segment);
+
+    app.world_mut().resource_mut::<Md3Theme>().mode = ThemeMode::Dark;
+    for _ in 0..3 {
+        pump(&mut app, 0.1);
+    }
+    assert_segment(&mut app, track, segment);
 }
