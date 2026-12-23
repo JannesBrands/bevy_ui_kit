@@ -238,7 +238,10 @@ fn audit_p03_timer_unit_label_clear_of_centred_number() {
     let font_size = theme.text_theme.picker.font_size * TIMER_PICKER_FONT_MAGNIFICATION;
     let number_width = widest_picker_text_width(&["00".to_owned()], font_size);
     let column_width = 342.0 / 3.0;
-    let required_inset_from_centre = number_width / 2.0 + TIMER_PICKER_LABEL_PAD_DP;
+    // The number starts at or after the column's start edge, so the label
+    // needs at least its width plus the pad. `pickers/timer_label_geometry.rs`
+    // checks the clearance with a real layout.
+    let required_left = number_width + TIMER_PICKER_LABEL_PAD_DP;
 
     let mut checked = 0_usize;
     for child in descendants(&app, entity) {
@@ -253,12 +256,10 @@ fn audit_p03_timer_unit_label_clear_of_centred_number() {
             panic!("unit labels carry a percent left");
         };
         let left_px = pct / 100.0 * column_width;
-        let inset = left_px - column_width / 2.0;
         assert!(
-            inset >= required_inset_from_centre,
-            "unit label {:?} starts {inset:.1} dp right of column centre; the centred \
-             two-digit number needs {required_inset_from_centre:.1} dp (half number \
-             {number_width:.1}/2 + label pad) — audit P03-2",
+            left_px >= required_left,
+            "unit label {:?} starts at {left_px:.1} dp; the two-digit number and \
+             the label pad need {required_left:.1} dp (audit P03-2)",
             text.0,
         );
         checked += 1;

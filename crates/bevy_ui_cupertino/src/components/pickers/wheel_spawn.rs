@@ -15,8 +15,8 @@
 //! foundation scroll range and Bevy's measured range agree.
 
 use super::wheel_paint::{
-    cylindrical_center_offset_px, drum_edge_opacity, origin_translation_x, row_scales,
-    timer_number_width_px, timer_unit_left_percent,
+    TimerColumnLayout, cylindrical_center_offset_px, drum_edge_opacity, row_scales,
+    row_translation_x, timer_number_width_px,
 };
 use super::{
     AlignItems, BorderRadius, ChildOf, Commands, Component, CupertinoChangeReportingBehavior,
@@ -24,7 +24,8 @@ use super::{
     CupertinoSelectionOverlayContext, CupertinoTimerColumn, CupertinoWheelState,
     DEFAULT_ITEM_EXTENT, Entity, FontSize, Justify, JustifyContent, Node, Pickable, PositionType,
     SELECTION_OVERLAY_HORIZONTAL_MARGIN, SELECTION_OVERLAY_RADIUS, TIMER_PICKER_FONT_MAGNIFICATION,
-    Text, TextColor, TextFont, TextLayout, Val, WHEEL_PERSPECTIVE, usize_to_f32,
+    Text, TextColor, TextFont, TextLayout, Val, WHEEL_PERSPECTIVE, estimate_picker_text_width,
+    usize_to_f32,
 };
 use crate::foundations::theme::{CupertinoBgColor, CupertinoTextColor, CupertinoThemeData};
 use bevy::math::Vec2;
@@ -245,6 +246,8 @@ pub(super) fn spawn_wheel_column(
             base,
             height,
             legal_px,
+            params.overlay_column_index,
+            params.overlay_column_count,
         );
     }
 
@@ -394,6 +397,8 @@ struct PoolRowSpawn<'a> {
     rep_frac: f32,
     /// Column width used by the off-axis paint origin.
     width_px: f32,
+    /// Number and label layout of timer columns.
+    timer_layout: Option<TimerColumnLayout>,
     /// Base dynamic colour before the wheel dims the row.
     base: CupertinoDynamicColor,
     /// Bound style font size in logical pixels.
@@ -445,6 +450,21 @@ fn spawn_pool_rows(commands: &mut Commands, spawn: PoolRowsSpawn<'_>) {
     // binds the matching style per column family, so every facet
     // (size, weight, colour, tracking) follows the one bound style.
     let letter_spacing = spawn.font_style.letter_spacing;
+    // Spawn-frame layout of timer rows; the paint sync derives it
+    // again from the effective localizations.
+    let timer_layout = spawn.params.unit_column.map(|column| {
+        spawn_timer_layout(
+            spawn.state,
+            column,
+            spawn.params.timer_unit_word.as_deref(),
+            font_size,
+            width_px,
+            (
+                spawn.params.overlay_column_index,
+                spawn.params.overlay_column_count,
+            ),
+        )
+    });
     for slot in 0..pool_size {
         spawn_pool_row(
             commands,
@@ -461,6 +481,7 @@ fn spawn_pool_rows(commands: &mut Commands, spawn: PoolRowsSpawn<'_>) {
                 legal_px,
                 rep_frac,
                 width_px,
+                timer_layout,
                 base,
                 font_size,
                 font_weight,
@@ -511,7 +532,11 @@ fn spawn_pool_row(commands: &mut Commands, row: PoolRowSpawn<'_>) {
             state.squeeze(),
         )
         - item_extent / 2.0;
-    let translation_x = origin_translation_x(row.width_px, state.off_axis_factor(), scale_xy.x);
+    let (off_axis_factor, content_shift) = row.timer_layout.map_or_else(
+        || (state.off_axis_factor(), 0.0),
+        |layout| (layout.off_axis_factor, layout.number_shift_px),
+    );
+    let translation_x = row_translation_x(row.width_px, off_axis_factor, scale_xy.x, content_shift);
     let transform = UiTransform {
         translation: Val2::new(Val::Px(translation_x), Val::Px(0.0)),
         scale: scale_xy,
@@ -604,6 +629,26 @@ fn wheel_row_scales(state: &CupertinoWheelState, distance: f32) -> Vec2 {
     )
 }
 
+/// Timer column layout at spawn time, with the unit word of the first
+/// frame. `slot` is the position of the column and the column count.
+fn spawn_timer_layout(
+    state: &CupertinoWheelState,
+    column: CupertinoTimerColumn,
+    word: Option<&str>,
+    font_size: f32,
+    width_px: f32,
+    slot: (usize, usize),
+) -> TimerColumnLayout {
+    let word = word.unwrap_or_else(|| super::timer_unit_word(column, state.selected_index()));
+    TimerColumnLayout::new(
+        width_px,
+        timer_number_width_px(state, font_size),
+        estimate_picker_text_width(word, font_size),
+        slot.0,
+        slot.1,
+    )
+}
+
 /// Spawns the separate timer unit label node beside the centred
 /// number. Its horizontal position derives from the widest number
 /// at the magnified picker size (column centre plus half the number
@@ -624,19 +669,22 @@ fn spawn_timer_unit_label(
     base: CupertinoDynamicColor,
     height: f32,
     legal_px: f32,
+    position: usize,
+    column_count: usize,
 ) {
     // Spawn-frame word: the localized snapshot word when the
     // column carried one (WP-28-1/CUP-F09), else the English
     // default the paint sync localizes from the next frame.
     let word =
         initial_word.unwrap_or_else(|| super::timer_unit_word(column_kind, state.selected_index()));
-    // Audit P03-2: clear of the centred number by construction —
-    // centre + half the widest number + pad, expressed against the
-    // spawn-time column width hint (the paint sync re-derives it
-    // from the measured width every pass).
-    let picker_font_size = theme.text_theme.picker.font_size * TIMER_PICKER_FONT_MAGNIFICATION;
-    let number_width = timer_number_width_px(state, picker_font_size);
-    let left_percent = timer_unit_left_percent(number_width, state.paint_width_px(None));
+    let layout = spawn_timer_layout(
+        state,
+        column_kind,
+        initial_word,
+        theme.text_theme.picker.font_size * TIMER_PICKER_FONT_MAGNIFICATION,
+        state.paint_width_px(None),
+        (position, column_count),
+    );
     commands.spawn((
         Text::new(word),
         TextFont {
@@ -665,7 +713,7 @@ fn spawn_timer_unit_label(
         CupertinoTextColor(base),
         Node {
             position_type: PositionType::Absolute,
-            left: Val::Percent(left_percent),
+            left: Val::Percent(layout.label_left_percent),
             top: Val::Px(legal_px + (height / 2.0 - 8.5).max(0.0)),
             ..Node::default()
         },

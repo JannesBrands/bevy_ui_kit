@@ -50,8 +50,8 @@ use bevy_ui_foundation::scroll::{FixedExtentSnap, ScrollAxis, ScrollPhysics, Scr
 use bevy_ui_foundation::{UiOpacity, VirtualListBuilder};
 
 use super::wheel_paint::{
-    cylindrical_center_offset_px, drum_edge_opacity, origin_translation_x, row_scales,
-    timer_number_width_px, timer_unit_left_percent,
+    TimerColumnLayout, cylindrical_center_offset_px, drum_edge_opacity, row_scales,
+    row_translation_x, timer_label_width_px, timer_number_width_px,
 };
 
 // ── Selection sync ────────────────────────────────────────────────────────
@@ -814,6 +814,44 @@ pub(super) fn sync_wheel_visuals_system(
         layout.paint_picker_font_size = picker_font_size;
         layout.paint_primed = true;
 
+        // Effective localizations for this wheel (WP-28-1/CUP-F09):
+        // the nearest localization scope over the global resource,
+        // resolved once per timer wheel per pass.
+        let fallback_loc = CupertinoLocalizations::default();
+        let effective_loc: Option<CupertinoLocalizations> = match target.kind {
+            CupertinoWheelKind::TimerColumn(_) => Some(scoped_localizations(
+                wheel_entity,
+                localizations.as_deref().unwrap_or(&fallback_loc),
+                &loc_scopes,
+                &parents,
+            )),
+            _ => None,
+        };
+
+        // Timer columns place the number and its unit label as one
+        // group, derived from the measured column width and the
+        // effective unit words (the paint-cache key above busts on
+        // font-size and localization edits).
+        let timer_layout = match (target.kind, effective_loc.as_ref()) {
+            (CupertinoWheelKind::TimerColumn(column), Some(loc)) => {
+                let columns = timers
+                    .get(target.owner)
+                    .map_or_else(|_| Vec::new(), CupertinoTimerPickerState::columns);
+                let position = columns.iter().position(|candidate| *candidate == column);
+                Some(TimerColumnLayout::new(
+                    width_px,
+                    timer_number_width_px(state, picker_font_size),
+                    timer_label_width_px(loc, column, picker_font_size),
+                    position.unwrap_or(0),
+                    columns.len(),
+                ))
+            }
+            _ => None,
+        };
+        let content_shift = timer_layout.map_or(0.0, |layout| layout.number_shift_px);
+        let off_axis_factor =
+            timer_layout.map_or_else(|| state.off_axis_factor(), |layout| layout.off_axis_factor);
+
         let mut selected_label: Option<String> = None;
         for (item_entity, mut item, mut text, mut text_color, mut node, mut transform) in
             &mut node_access.p1()
@@ -915,10 +953,11 @@ pub(super) fn sync_wheel_visuals_system(
                 item.scale = scale_xy.y;
             }
             let desired_translation = Val2::new(
-                Val::Px(origin_translation_x(
+                Val::Px(row_translation_x(
                     width_px,
-                    state.off_axis_factor(),
+                    off_axis_factor,
                     scale_xy.x,
+                    content_shift,
                 )),
                 Val::Px(0.0),
             );
@@ -959,30 +998,12 @@ pub(super) fn sync_wheel_visuals_system(
             }
         }
 
-        // Effective localizations for this wheel (WP-28-1/CUP-F09):
-        // the nearest localization scope over the global resource,
-        // resolved once per timer wheel per pass.
-        let fallback_loc = CupertinoLocalizations::default();
-        let effective_loc: Option<CupertinoLocalizations> = match target.kind {
-            CupertinoWheelKind::TimerColumn(_) => Some(scoped_localizations(
-                wheel_entity,
-                localizations.as_deref().unwrap_or(&fallback_loc),
-                &loc_scopes,
-                &parents,
-            )),
-            _ => None,
-        };
-
+        let desired_unit_left =
+            Val::Percent(timer_layout.map_or(0.0, |layout| layout.label_left_percent));
         // Timer unit overlay: repaint the word for the centred row's
         // value (localized through the effective localizations) and
-        // keep its content-space top centred like the rows. Its
-        // `left` stays clear of the centred number (audit P03-2):
-        // column centre + half the widest number at the magnified
-        // picker size + label pad, re-derived from the measured
-        // column width every pass (the paint-cache key above busts
-        // on font-size-only theme edits).
-        let timer_number_width = timer_number_width_px(state, picker_font_size);
-        let desired_unit_left = Val::Percent(timer_unit_left_percent(timer_number_width, width_px));
+        // keep its content-space top centred like the rows; its
+        // `left` comes from the group layout computed above.
         for (unit, mut text, mut node) in &mut node_access.p2() {
             if unit.wheel != wheel_entity {
                 continue;

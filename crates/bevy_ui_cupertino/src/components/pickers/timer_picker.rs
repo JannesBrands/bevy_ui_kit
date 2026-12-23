@@ -5,8 +5,8 @@ use super::{
     CupertinoChangeReportingBehavior, CupertinoThemeData, CupertinoTimerChanged,
     CupertinoWheelKind, DATE_PICKER_HEIGHT, DATE_PICKER_WIDTH, DEFAULT_ITEM_EXTENT, Entity,
     MAX_TIMER_DURATION_SECS, Node, PickerColumnParams, TIMER_COLUMN_WIDTH_DP,
-    TIMER_PICKER_COLUMN_PAD_DP, TIMER_PICKER_FONT_MAGNIFICATION, TIMER_PICKER_HMS_WIDTH, Val,
-    distribute_picker_column_widths, spawn_picker_column, usize_to_f32, wheel_pickable,
+    TIMER_PICKER_COLUMN_PAD_DP, TIMER_PICKER_HMS_WIDTH, Val, spawn_picker_column, usize_to_f32,
+    wheel_pickable,
 };
 use crate::foundations::colors::CupertinoDynamicColor;
 use crate::foundations::localization::CupertinoLocalizations;
@@ -754,40 +754,14 @@ impl CupertinoTimerPicker {
 
         let columns = self.state.columns();
         let column_count = columns.len();
-        // CUP-03: column widths are measured from the widest number
-        // (at the magnified picker style size) plus the localized
-        // unit word, plus `2 × 4` dp of half-column padding; any
-        // remaining explicit width splits between the first and
-        // last columns, like the date picker's layout delegate.
-        let picker_font_size = theme.text_theme.picker.font_size * TIMER_PICKER_FONT_MAGNIFICATION;
-        let content_widths: Vec<f32> = columns
-            .iter()
-            .map(|column| {
-                self.state
-                    .measured_column_content_width(*column, picker_font_size)
-            })
-            .collect();
-        let padded_total: f32 = content_widths
-            .iter()
-            .map(|width| TIMER_PICKER_COLUMN_PAD_DP.mul_add(2.0, *width))
-            .sum();
-        let available_width = if self.fill_parent {
-            padded_total
-        } else {
-            width
-        };
-        let column_widths_px = distribute_picker_column_widths(
-            &content_widths,
-            available_width,
-            TIMER_PICKER_COLUMN_PAD_DP,
-        );
+        // Flutter gives every timer column an equal share of the
+        // total width (`date_picker.dart:2751-2764`: thirds of 342
+        // in hms, halves of 320 otherwise, shrinking equally under
+        // a narrower parent): the group padding inside each
+        // column — not the column width — absorbs the number and
+        // unit-label widths.
+        let share_percent = 100.0 / usize_to_f32(column_count);
         for (position, column) in columns.into_iter().enumerate() {
-            let width_px = column_widths_px.get(position).copied().unwrap_or(0.0);
-            let share_percent = if available_width > 0.0 {
-                100.0 * width_px / available_width
-            } else {
-                100.0 / usize_to_f32(column_count)
-            };
             spawn_timer_column(
                 commands,
                 content,
@@ -802,7 +776,7 @@ impl CupertinoTimerPicker {
                 if self.fill_parent {
                     None
                 } else {
-                    Some(width_px)
+                    Some(width / usize_to_f32(column_count))
                 },
                 self.selection_overlay_builder.clone(),
             );
@@ -857,11 +831,6 @@ fn spawn_timer_column(
                     .unit_word(column, state.selected_index(column).unwrap_or(0))
                     .to_owned(),
             ),
-            // Flutter timer off-axis rule (`date_picker.dart:1708`):
-            // `(i - 1) * 0.3 * textDirectionFactor`.
-            off_axis_factor: (usize_to_f32(position) - 1.0)
-                * 0.3
-                * if theme.direction.is_rtl() { -1.0 } else { 1.0 },
             width_hint_px,
             selection_overlay_builder,
             // The columns parent under the alignment content box
