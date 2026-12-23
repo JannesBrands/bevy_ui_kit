@@ -1017,3 +1017,34 @@ fn despawning_top_sheet_uncovers_below() {
         Some(below)
     );
 }
+
+#[test]
+fn sheet_drag_with_ui_scale() {
+    let mut app = containment_test_app();
+    app.world_mut().insert_resource(bevy::ui::UiScale(2.0));
+    let body = spawn_in_root(&mut app, |commands, parent, theme| {
+        CupertinoSheet::new().spawn(commands, parent, theme)
+    });
+    // Let the entry route finish.
+    for _ in 0..4 {
+        tick(&mut app, std::time::Duration::from_millis(125));
+    }
+    assert_eq!(
+        app.world()
+            .get::<CupertinoSheetState>(body)
+            .unwrap()
+            .progress(),
+        1.0
+    );
+
+    // 600 window px is 300 dp: half of the 600 dp fallback height.
+    drag_pointer(&mut app, body, Vec2::new(0.0, 600.0));
+    app.update();
+    let state = app.world().get::<CupertinoSheetState>(body).unwrap();
+    assert!(state.dragging);
+    assert!((state.progress() - 0.5).abs() < 1e-6);
+    assert_eq!(
+        app.world().get::<UiTransform>(body).unwrap().translation.y,
+        Val::Percent(50.0)
+    );
+}

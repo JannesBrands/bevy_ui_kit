@@ -53,7 +53,7 @@ use bevy::ui_widgets::{Button as UiButton, Dialog, ModalDialog, ModalDialogBarri
 use bevy_ui_foundation::numeric::percent_translation;
 use bevy_ui_foundation::{
     AnimatedBoxState, AnimatedOpacityState, AnimatedPrimitiveCompleted, AnimatedTransformState,
-    SpringScalar,
+    PointerSpace, SpringScalar,
 };
 
 /// Spawns a modal sheet scrim and the sheet surface inside it.
@@ -1051,10 +1051,12 @@ pub(super) fn install_sheet_drag_observers(entity: &mut EntityCommands<'_>, shee
             Option<&mut Md3SheetDragTracker>,
         )>,
               mut nodes: Query<&mut Node>,
-              computed: Query<&ComputedNode>| {
+              computed: Query<&ComputedNode>,
+              space: PointerSpace| {
             if apply_sheet_drag_event(
                 sheet,
                 &drag,
+                &space,
                 time.as_deref(),
                 &mut sheets,
                 &mut nodes,
@@ -1085,10 +1087,12 @@ pub(super) fn install_sheet_drag_observers(entity: &mut EntityCommands<'_>, shee
               mut boxes: Query<&mut AnimatedBoxState>,
               mut ui_transforms: Query<&mut UiTransform>,
               computed: Query<&ComputedNode>,
-              mut commands: Commands| {
+              mut commands: Commands,
+              space: PointerSpace| {
             let finish = finish_sheet_drag(
                 sheet,
                 &end,
+                &space,
                 theme.as_deref(),
                 styles.get(sheet).ok().copied(),
                 &mut sheets,
@@ -1152,6 +1156,7 @@ pub(crate) fn on_sheet_pointer_drag_end_fallback(
     mut ui_transforms: Query<&mut UiTransform>,
     computed: Query<&ComputedNode>,
     mut commands: Commands,
+    space: PointerSpace,
 ) {
     let mut current = Some(end.entity);
     while let Some(entity) = current {
@@ -1159,6 +1164,7 @@ pub(crate) fn on_sheet_pointer_drag_end_fallback(
             let finish = finish_sheet_drag(
                 entity,
                 &end,
+                &space,
                 theme.as_deref(),
                 styles.get(entity).ok().copied(),
                 &mut sheets.p1(),

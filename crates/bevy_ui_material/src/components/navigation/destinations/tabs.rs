@@ -31,7 +31,8 @@ use bevy::ui::{
 };
 use bevy::ui_widgets::{SelectedTab, TabList, tablist_self_update};
 use bevy_ui_foundation::{
-    DragStartBehavior, ScrollAxis, ScrollDecelerationRate, ScrollPhysics, ScrollViewState,
+    DragStartBehavior, PointerSpace, ScrollAxis, ScrollDecelerationRate, ScrollPhysics,
+    ScrollViewState,
 };
 
 /// Runtime state of a tab strip.
@@ -1122,12 +1123,15 @@ pub(super) fn on_tabs_pointer_drag(
     mut scrolls: Query<&mut Md3TabStripScroll>,
     mut scroll_views: Query<&mut ScrollViewState>,
     mut scroll_positions: Query<&mut ScrollPosition>,
+    space: PointerSpace,
 ) {
+    let distance = space.to_dp(drag.distance);
+    let delta = space.to_dp(drag.delta);
     // Horizontal-primary only: a vertical-dominant drag over the strip is
     // left for the surrounding scrollable. The horizontal sign stays
     // physical (finger-following) in RTL too — the strip row is laid out
     // physically in this backend, so the content follows the pointer.
-    let (primary_dp, cross_dp) = crate::components::containment::drag_axes(drag.distance, true);
+    let (primary_dp, cross_dp) = crate::components::containment::drag_axes(distance, true);
     if !crate::components::containment::axis_dominant(primary_dp, cross_dp) {
         return;
     }
@@ -1170,9 +1174,9 @@ pub(super) fn on_tabs_pointer_drag(
             let first_event = scrolls.get(current).is_ok_and(|scroll| !scroll.dragging);
             let finger_delta_x =
                 if first_event && style.resolved_drag_start_behavior() == DragStartBehavior::Down {
-                    drag.distance.x
+                    distance.x
                 } else {
-                    drag.delta.x
+                    delta.x
                 };
             let applied = physics.apply_physics_to_user_offset(
                 current_x,

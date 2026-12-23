@@ -25,6 +25,7 @@ use crate::input::GestureArenaKind;
 use crate::input::GestureArenaState;
 use crate::input::GestureConfig;
 use crate::input::GesturePointerKind;
+use crate::input::PointerSpace;
 use crate::input::VelocityTrackerKind;
 use crate::input::compute_slops;
 use crate::motion::UiMotionConfig;
@@ -633,10 +634,13 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
               parents: Query<&ChildOf>,
               coordinators: Query<&NestedScrollCoordinator>,
               exempt: Query<(), With<KeyboardScrollExempt>>,
-              mut arena: Option<ResMut<GestureArenaState>>| {
+              mut arena: Option<ResMut<GestureArenaState>>,
+              space: PointerSpace| {
             if drag.button != PointerButton::Primary {
                 return;
             }
+            let distance = space.to_dp(drag.distance);
+            let delta = space.to_dp(drag.delta);
             let Ok(mut tracker) = trackers.get_mut(drag_root) else {
                 return;
             };
@@ -662,7 +666,7 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
                         // tracker even while `latestPointer` ignores the
                         // movement of non-active pointers.
                         if tracker.is_pointer_accepted(pointer_id) {
-                            tracker.push_pointer_sample(pointer_id, now, drag.distance);
+                            tracker.push_pointer_sample(pointer_id, now, distance);
                         }
                         return;
                     }
@@ -679,10 +683,10 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
             // event moves again (checked before `last_non_stationary_secs`
             // updates below).
             let _ = lose_carried_momentum_if_stationary(&mut tracker, now);
-            if drag.delta != Vec2::ZERO {
+            if delta != Vec2::ZERO {
                 tracker.last_non_stationary_secs = now;
             }
-            tracker.push_pointer_sample(pointer_id, now, drag.distance);
+            tracker.push_pointer_sample(pointer_id, now, distance);
 
             // Slop stays aligned with the gesture layer and is kind-aware
             // (Flutter `computeHitSlop`/`computePanSlop`): a mouse drag
@@ -706,12 +710,12 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
                 return;
             };
             let multitouch_delta =
-                tracker.resolve_multitouch_delta(strategy, state.axis, pointer_id, drag.delta, now);
+                tracker.resolve_multitouch_delta(strategy, state.axis, pointer_id, delta, now);
             let was_scrolling = tracker.scrolling;
             let applied_pointer = if tracker.scrolling {
                 multitouch_delta
             } else {
-                tracker.pending += drag.delta;
+                tracker.pending += delta;
                 let excess = |c: f32, threshold: f32| {
                     if c.abs() > threshold {
                         c.signum().mul_add(-threshold, c)
@@ -785,7 +789,7 @@ pub fn register_scroll_drag_observers(commands: &mut Commands, root: Entity) {
                 tracker.pending = Vec2::ZERO;
                 applied
             };
-            tracker.record_multitouch_delta(strategy, pointer_id, drag.delta);
+            tracker.record_multitouch_delta(strategy, pointer_id, delta);
 
             // Drag-start motion threshold (SCROLL-03, bouncing only by
             // default): throttle the post-slop delta before it applies —

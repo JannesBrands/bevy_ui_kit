@@ -11,6 +11,7 @@
 //! `shared.rs`.
 
 use super::shared::{TRANSPARENT_FILL, logical_node_size, theme_color};
+use crate::foundation::PointerSpace;
 use crate::foundations::colors::CupertinoDynamicColor;
 use crate::foundations::haptics::{CupertinoHapticKind, CupertinoHapticRequested};
 use crate::foundations::theme::{CupertinoBgColor, CupertinoThemeData};
@@ -297,7 +298,9 @@ pub(super) trait ModalSlideContainer:
 /// Returns the action whose logical rect (`center`, `size`) contains
 /// `position`, if any — the hit test behind Flutter's sliding tap
 /// (`_SlidingTapGestureRecognizer`, `cupertino/dialog.dart:882-990`).
-/// The caller passes rects from [`modal_action_rects`], which already
+/// `position` is in dp, the space of the rects; callers convert the
+/// window pointer position with `PointerSpace::to_dp` first. The
+/// caller passes rects from [`modal_action_rects`], which already
 /// excludes disabled actions, so a disabled action can never be the
 /// sliding-tap target.
 #[must_use]
@@ -474,13 +477,14 @@ pub(super) fn on_modal_actions_pointer_drag<C: ModalSlideContainer, A: ModalActi
     mut backgrounds: Query<&mut BackgroundColor>,
     mut bindings: Query<&mut CupertinoBgColor>,
     mut commands: Commands,
+    space: PointerSpace,
 ) {
     let Some(container) = nearest_modal_slide_container(drag.entity, &parents, &slide_containers)
     else {
         return;
     };
     let rects = modal_action_rects(container, &containers, &actions, &nodes);
-    let target = modal_action_at_position(&rects, drag.pointer.position);
+    let target = modal_action_at_position(&rects, space.to_dp(drag.pointer.position));
     let previous = {
         let Ok(mut marker) = slide_containers.get_mut(container) else {
             return;
@@ -557,13 +561,14 @@ pub(super) fn on_modal_actions_pointer_drag_end<C: ModalSlideContainer, A: Modal
     mut backgrounds: Query<&mut BackgroundColor>,
     mut bindings: Query<&mut CupertinoBgColor>,
     mut commands: Commands,
+    space: PointerSpace,
 ) {
     let Some(container) = nearest_modal_slide_container(end.entity, &parents, &slide_containers)
     else {
         return;
     };
     let rects = modal_action_rects(container, &containers, &actions, &nodes);
-    let target = modal_action_at_position(&rects, end.pointer.position);
+    let target = modal_action_at_position(&rects, space.to_dp(end.pointer.position));
     let previous = {
         let Ok(mut marker) = slide_containers.get_mut(container) else {
             return;

@@ -65,7 +65,7 @@ use bevy::text::{LetterSpacing, LineHeight};
 use bevy::time::Time;
 use bevy::ui::{Checked, ComputedNode, InteractionDisabled, Node, UiGlobalTransform};
 use bevy::ui_widgets::{Activate, ValueChange};
-use bevy_ui_foundation::SemanticsProperties;
+use bevy_ui_foundation::{PointerSpace, SemanticsProperties};
 
 /// Exclusive Bevy `Checked` projection over the sliding segments:
 /// the selected segment carries `Checked`, every sibling loses it
@@ -337,6 +337,7 @@ pub(super) fn on_sliding_segment_drag(
     parents: Query<&ChildOf>,
     mut parts: Query<PartVisuals<'_>>,
     mut content: Query<SlidingSegmentContentVisuals<'_>>,
+    space: PointerSpace,
 ) {
     if drag.button != PointerButton::Primary {
         return;
@@ -349,7 +350,8 @@ pub(super) fn on_sliding_segment_drag(
         return;
     }
     let rtl = text_direction_scoped(entity, theme.as_deref(), &scopes, &parents).is_rtl();
-    let x = pointer_local_x(drag.pointer.position, computed, transform);
+    let position = space.to_dp(drag.pointer.position);
+    let x = pointer_local_x(position, computed, transform);
     // A drag delivered without a preceding press (headless triggers)
     // initializes the press state at the current point, like a press.
     if !state.dragging {
@@ -380,12 +382,8 @@ pub(super) fn on_sliding_segment_drag(
     } else {
         let too_far = match (computed, transform) {
             (Some(computed), Some(transform)) => {
-                let local = pointer_local(
-                    drag.pointer.position,
-                    computed,
-                    transform,
-                    computed.inverse_scale_factor,
-                );
+                let local =
+                    pointer_local(position, computed, transform, computed.inverse_scale_factor);
                 let size = computed.size() * computed.inverse_scale_factor;
                 has_dragged_too_far(local, size)
             }
@@ -452,6 +450,7 @@ pub(super) fn on_sliding_segment_press(
     parents: Query<&ChildOf>,
     mut parts: Query<PartVisuals<'_>>,
     mut content: Query<SlidingSegmentContentVisuals<'_>>,
+    space: PointerSpace,
 ) {
     if press.button != PointerButton::Primary {
         return;
@@ -463,7 +462,7 @@ pub(super) fn on_sliding_segment_press(
     if state.disabled {
         return;
     }
-    let x = pointer_local_x(press.pointer.position, computed, transform);
+    let x = pointer_local_x(space.to_dp(press.pointer.position), computed, transform);
     let rtl = text_direction_scoped(entity, theme.as_deref(), &scopes, &parents).is_rtl();
     begin_sliding_press(&mut state, x, rtl);
     paint_sliding_segments(children, &state, rtl, &mut parts, &mut content);

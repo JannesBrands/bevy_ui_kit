@@ -32,6 +32,7 @@ use bevy::ui::{
     widget::Text,
 };
 use bevy::ui_widgets::{Activate, RequestClose};
+use bevy_ui_foundation::PointerSpace;
 
 /// The text role of a rendered navigation item or tab.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -499,10 +500,13 @@ pub(super) fn on_drawer_pointer_drag(
     theme: Option<Res<Md3Theme>>,
     mut states: Query<&mut Md3NavigationState>,
     mut drawers: Query<&mut Md3NavigationDrawerTransition>,
+    space: PointerSpace,
 ) {
+    let distance = space.to_dp(drag.distance);
+    let delta = space.to_dp(drag.delta);
     // A drawer follows horizontal travel only: a vertical-dominant drag
     // over the panel (content scrolling) is left unconsumed.
-    let (primary_dp, cross_dp) = drag_axes(drag.distance, true);
+    let (primary_dp, cross_dp) = drag_axes(distance, true);
     if !axis_dominant(primary_dp, cross_dp) {
         return;
     }
@@ -517,8 +521,8 @@ pub(super) fn on_drawer_pointer_drag(
     // Md3NavigationDrawerTransition::drag_by converts dp to progress by
     // the configured drawer width and applies the drag-start behaviour
     // (NAV-F6): Down replays the total distance, Start the delta.
-    let delta_dp = drag.delta.x * factor;
-    let distance_dp = drag.distance.x * factor;
+    let delta_dp = delta.x * factor;
+    let distance_dp = distance.x * factor;
     let dt = time.as_deref().map_or(0.0, Time::delta_secs);
     let opened = {
         let Ok(mut transition) = drawers.get_mut(owner) else {
@@ -569,8 +573,11 @@ pub(super) fn on_drawer_edge_strip_pointer_drag(
     theme: Option<Res<Md3Theme>>,
     mut states: Query<&mut Md3NavigationState>,
     mut drawers: Query<&mut Md3NavigationDrawerTransition>,
+    space: PointerSpace,
 ) {
-    let (primary_dp, cross_dp) = drag_axes(drag.distance, true);
+    let distance = space.to_dp(drag.distance);
+    let delta = space.to_dp(drag.delta);
+    let (primary_dp, cross_dp) = drag_axes(distance, true);
     if !axis_dominant(primary_dp, cross_dp) {
         return;
     }
@@ -593,8 +600,8 @@ pub(super) fn on_drawer_edge_strip_pointer_drag(
         .as_deref()
         .is_some_and(|theme| theme.direction.is_rtl());
     let factor = if rtl { -1.0 } else { 1.0 };
-    let delta_dp = drag.delta.x * factor;
-    let distance_dp = drag.distance.x * factor;
+    let delta_dp = delta.x * factor;
+    let distance_dp = distance.x * factor;
     let dt = time.as_deref().map_or(0.0, Time::delta_secs);
     let opened = {
         let Ok(mut transition) = drawers.get_mut(owner) else {

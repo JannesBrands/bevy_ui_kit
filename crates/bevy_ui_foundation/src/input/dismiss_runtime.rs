@@ -8,6 +8,7 @@ use super::dismiss::{
 };
 use super::gesture_core::{GestureConfig, GesturePointerKind};
 use super::gesture_types::{gesture_clock, slops_for};
+use super::pointer_space::PointerSpace;
 use crate::core::{MAX_ANCESTOR_WALK, nearest_ancestor_matching};
 use crate::input::VelocityTrackerKind;
 use crate::layout::TickerGate;
@@ -91,6 +92,7 @@ pub fn on_dismissible_drag_start(
     parents: Query<&ChildOf>,
     nodes: Query<&Node>,
     mut states: Query<&mut DismissibleState>,
+    space: PointerSpace,
 ) {
     if start.button != PointerButton::Primary {
         return;
@@ -138,7 +140,7 @@ pub fn on_dismissible_drag_start(
     push_sample(
         &mut state,
         now_secs(time.as_deref()),
-        start.pointer.position,
+        space.to_dp(start.pointer.position),
     );
     state.release_velocity = Vec2::ZERO;
     state.settle_velocity_px_per_s = 0.0;
@@ -165,6 +167,7 @@ pub fn on_dismissible_drag(
     nodes: Query<&Node>,
     mut states: Query<&mut DismissibleState>,
     callbacks: Query<&DismissibleCallbacks>,
+    space: PointerSpace,
 ) {
     if drag.button != PointerButton::Primary {
         return;
@@ -188,12 +191,17 @@ pub fn on_dismissible_drag(
     }
     let rtl = resolve_rtl(state.rtl, entity, &parents, &nodes);
     state.resolved_rtl = rtl;
-    push_sample(&mut state, now_secs(time.as_deref()), drag.pointer.position);
+    let distance = space.to_dp(drag.distance);
+    push_sample(
+        &mut state,
+        now_secs(time.as_deref()),
+        space.to_dp(drag.pointer.position),
+    );
     let kind = GesturePointerKind::from_pointer_id(drag.pointer.id);
     let hit_slop = slops_for(config.as_deref(), kind).hit;
-    state.drag_distance = drag.distance;
+    state.drag_distance = distance;
     if state.phase == DismissiblePhase::PendingDrag {
-        let constrained = state.direction.constrain_for(drag.distance, rtl);
+        let constrained = state.direction.constrain_for(distance, rtl);
         // Axis competition with the enclosing scroll view (Flutter's
         // gesture arena): a drag that travelled past the hit slop on the
         // perpendicular axis — with less progress along this row's axis —
@@ -202,9 +210,9 @@ pub fn on_dismissible_drag(
         // entering `Dragging`.
         if state.direction.is_horizontal() || state.direction.is_vertical() {
             let perpendicular = if state.direction.is_horizontal() {
-                drag.distance.y.abs()
+                distance.y.abs()
             } else {
-                drag.distance.x.abs()
+                distance.x.abs()
             };
             if perpendicular > hit_slop && perpendicular > constrained.length() {
                 state.phase = DismissiblePhase::Idle;
@@ -237,7 +245,7 @@ pub fn on_dismissible_drag(
     // travel minus the debited slop vector.
     state.offset = state
         .direction
-        .constrain_for(drag.distance - state.drag_accept_offset, rtl);
+        .constrain_for(distance - state.drag_accept_offset, rtl);
     let progress = state.progress();
     let direction = state.active_direction();
     let previous_reached = state.reached;
@@ -277,6 +285,7 @@ pub fn on_dismissible_drag_end(
     parents: Query<&ChildOf>,
     nodes: Query<&Node>,
     mut states: Query<&mut DismissibleState>,
+    space: PointerSpace,
 ) {
     if end.button != PointerButton::Primary {
         return;
@@ -317,12 +326,13 @@ pub fn on_dismissible_drag_end(
     // Release velocity from the shared tracker over the drag samples
     // (Flutter's `DragEndDetails.velocity`, `widgets/dismissible.dart:509-511`).
     let now = now_secs(time.as_deref());
+    let position = space.to_dp(end.pointer.position);
     if state
         .samples
         .last()
-        .is_none_or(|&(_, last_position)| last_position != end.pointer.position)
+        .is_none_or(|&(_, last_position)| last_position != position)
     {
-        push_sample(&mut state, now, end.pointer.position);
+        push_sample(&mut state, now, position);
     }
     let tracker_kind = config
         .as_deref()

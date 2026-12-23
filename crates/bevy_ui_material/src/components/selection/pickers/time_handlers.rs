@@ -22,8 +22,8 @@ use bevy::math::Vec2;
 use bevy::picking::events::{PointerClick, PointerDrag, PointerDragEnd};
 use bevy::time::Time;
 use bevy::ui::{ComputedNode, UiGlobalTransform};
-use bevy_ui_foundation::MAX_ANCESTOR_WALK;
 use bevy_ui_foundation::date::Locale;
+use bevy_ui_foundation::{MAX_ANCESTOR_WALK, PointerSpace};
 
 /// Sets the hour or minute from a semantic [`Activate`] on a dial marker.
 ///
@@ -339,6 +339,8 @@ pub(super) fn owning_dial(
     None
 }
 
+/// Applies a dial pointer position in dp (callers convert the window
+/// pointer position with `PointerSpace::to_dp` first).
 pub(super) fn apply_dial_pointer(
     dial_entity: Entity,
     position: Vec2,
@@ -367,11 +369,12 @@ pub(super) fn apply_dial_pointer(
     };
     // The dial diameter is known at spawn (layout DP sizes), so a tap that
     // lands before the first layout pass must not be dropped on a
-    // zero/stale `ComputedNode` size. Pointer positions are logical; the
-    // global transform works in physical pixels, so convert with the
-    // node's inverse scale factor (1.0 before the first layout) and map
-    // through the inverse transform, which yields the dial-local offset
-    // from the dial centre in logical dp.
+    // zero/stale `ComputedNode` size. Callers pass the pointer position
+    // in dp (converted from window pixels with `PointerSpace::to_dp`);
+    // the global transform works in physical pixels, so divide by the
+    // node's inverse scale factor (1.0 before the first layout), map
+    // through the inverse transform, and multiply back, which yields
+    // the dial-local offset from the dial centre in dp.
     if state.disabled || layout.diameter_dp <= 0.0 {
         return;
     }
@@ -413,6 +416,7 @@ pub(super) fn on_time_dial_clicked(
     mut visuals: TimePickerVisuals,
     theme: Option<Res<Md3Theme>>,
     mut commands: Commands,
+    space: PointerSpace,
 ) {
     // A click on a ring marker is handled by the marker's own `Activate`
     // observer, which knows the exact digit. Do not re-derive the value from
@@ -431,7 +435,7 @@ pub(super) fn on_time_dial_clicked(
     }
     apply_dial_pointer(
         dial,
-        click.pointer.position,
+        space.to_dp(click.pointer.position),
         true,
         true,
         &dials,
@@ -457,13 +461,14 @@ pub(super) fn on_time_dial_dragged(
     mut visuals: TimePickerVisuals,
     theme: Option<Res<Md3Theme>>,
     mut commands: Commands,
+    space: PointerSpace,
 ) {
     if let Some(dial) = owning_dial(drag.entity, &parents, &dials) {
         commands.entity(dial).insert(Md3TimeDialDragging);
     }
     apply_dial_pointer(
         drag.entity,
-        drag.pointer.position,
+        space.to_dp(drag.pointer.position),
         false,
         false,
         &dials,

@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bevy::app::App;
+use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::observer::On;
@@ -26,8 +27,8 @@ use bevy::input::touch::TouchPhase;
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
-use bevy::picking::events::{PointerClick, PointerDragEnd};
-use bevy::picking::pointer::PointerButton;
+use bevy::picking::events::{Pointer, PointerClick, PointerDragEnd};
+use bevy::picking::pointer::{Location, PointerButton, PointerId};
 use bevy::ui::widget::Text;
 use bevy::ui::{BackgroundColor, ComputedNode, Node, ScrollPosition, UiTransform, Val};
 use bevy_a11y::AccessibilityNode;
@@ -1113,4 +1114,52 @@ fn item_builder_rows_recycle_and_selected_index_component_follows() {
             .get::<CupertinoPickerSelectedIndex>(),
         Some(&CupertinoPickerSelectedIndex { index: 19 })
     );
+}
+
+#[test]
+fn picker_wheel_tap_with_ui_scale() {
+    let mut app = pickers_test_app();
+    app.world_mut().insert_resource(bevy::ui::UiScale(2.0));
+    let labels: Vec<String> = (0..10).map(|index| format!("Item {index}")).collect();
+    let picker = spawn_picker(
+        &mut app,
+        &CupertinoPicker::new()
+            .items(labels.iter().map(String::as_str))
+            .initial_index(6),
+    );
+    let drum_height = wheel(&app, picker).drum_height();
+    let local_y = wheel(&app, picker).item_center_y(7);
+    // Stamp the drum as a UiScale(2.0) layout pass leaves it: the
+    // 200 dp-wide, full-drum-height node centred at (100, drum/2) dp
+    // lands at twice those values in physical pixels.
+    app.world_mut().entity_mut(picker).insert((
+        ComputedNode {
+            size: Vec2::new(400.0, drum_height * 2.0),
+            inverse_scale_factor: 0.5,
+            ..ComputedNode::default()
+        },
+        bevy::ui::UiGlobalTransform::from_xy(200.0, drum_height),
+    ));
+
+    // Tap the painted centre of the row after the selected one: its
+    // dp y offset from the drum top, doubled into window pixels.
+    app.world_mut().trigger(PointerClick {
+        entity: picker,
+        pointer: Pointer::new(
+            PointerId::Mouse,
+            Location {
+                target: NormalizedRenderTarget::None {
+                    width: 800,
+                    height: 600,
+                },
+                position: Vec2::new(200.0, local_y * 2.0),
+            },
+        ),
+        button: PointerButton::Primary,
+        hit: hit(),
+        duration: Duration::from_millis(10),
+        count: 1,
+    });
+    settle(&mut app);
+    assert_eq!(wheel(&app, picker).selected_index(), 7);
 }

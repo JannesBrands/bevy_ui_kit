@@ -11,7 +11,9 @@ use bevy::ecs::system::{Commands, Query};
 use bevy::picking::events::{PointerMove, PointerPress};
 use bevy::prelude::{Component, Entity, EntityEvent, Vec2};
 use bevy::window::SystemCursorIcon;
-use bevy_ui_foundation::{MouseCursor, WidgetState, WidgetStates, WidgetStatesConstraint};
+use bevy_ui_foundation::{
+    MouseCursor, PointerSpace, WidgetState, WidgetStates, WidgetStatesConstraint,
+};
 
 use crate::foundations::state_layer::{
     DISABLED_CONTAINER_OPACITY, DISABLED_CONTENT_OPACITY, StateLayerTokens,
@@ -442,16 +444,18 @@ pub struct Md3LongPress {
 /// Records the contact origin when a pointer press starts on an action surface.
 ///
 /// The duration is advanced per frame by the effects runtime; this observer
-/// only seeds [`Md3TouchGestureState::begin`] with the real contact position so
-/// the tap slop and drag classification work in logical pointer space.
+/// only seeds [`Md3TouchGestureState::begin`] with the real contact position,
+/// converted from window pixels to dp, so the tap slop and drag
+/// classification work in dp.
 pub(crate) fn track_md3_pointer_press(
     press: On<PointerPress>,
     mut gestures: Query<&mut Md3TouchGestureState>,
+    space: PointerSpace,
 ) {
     let Ok(mut gesture) = gestures.get_mut(press.entity) else {
         return;
     };
-    gesture.begin(press.pointer.position);
+    gesture.begin(space.to_dp(press.pointer.position));
 }
 
 /// Feeds pointer movement into the gesture so the tap slop can be evaluated.
@@ -462,11 +466,12 @@ pub(crate) fn track_md3_pointer_press(
 pub(crate) fn track_md3_pointer_move(
     movement: On<PointerMove>,
     mut gestures: Query<&mut Md3TouchGestureState>,
+    space: PointerSpace,
 ) {
     let Ok(mut gesture) = gestures.get_mut(movement.entity) else {
         return;
     };
-    gesture.update(movement.pointer.position, 0.0);
+    gesture.update(space.to_dp(movement.pointer.position), 0.0);
 }
 
 /// Composition state reported by the platform input-method editor.

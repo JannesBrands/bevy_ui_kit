@@ -23,7 +23,7 @@ use bevy::picking::Pickable;
 use bevy::picking::events::{Pointer, PointerDrag, PointerDragEnd, PointerDragStart};
 use bevy::picking::pointer::{Location, PointerButton, PointerId};
 use bevy::time::TimeUpdateStrategy;
-use bevy::ui::{Display, InlineDirection, Node, PositionType, Val};
+use bevy::ui::{ComputedNode, Display, InlineDirection, Node, PositionType, UiScale, Val};
 use bevy_ui_foundation::input::{
     DismissDirection, DismissFlingKind, DismissRequested, DismissUpdateDetails, Dismissible,
     DismissibleBackground, DismissibleDismissed, DismissiblePhase, DismissibleSecondaryBackground,
@@ -1023,4 +1023,27 @@ fn dismissible_requested_fires_with_dismissed_for_host_removal() {
     // The host obligation in action: removing the row is the host's job.
     app.world_mut().despawn(row);
     assert!(app.world().get_entity(row).is_err());
+}
+
+#[test]
+fn dismissible_drag_with_ui_scale() {
+    let mut app = gesture_test_app();
+    app.world_mut().insert_resource(UiScale(2.0));
+    let dismissed = counter();
+    let row = spawn_dismissible(&mut app, &dismissed);
+    // Stamp the 300x80 dp row as a UiScale(2.0) layout pass leaves it:
+    // physical size times two, `inverse_scale_factor` halved.
+    app.world_mut().entity_mut(row).insert(ComputedNode {
+        size: Vec2::new(600.0, 160.0),
+        inverse_scale_factor: 0.5,
+        ..ComputedNode::default()
+    });
+    app.update();
+
+    begin_drag(&mut app, row);
+    // 202 window px is 101 dp; past the 1 dp mouse hit slop the row
+    // offsets by the 100 dp excess.
+    drag_by(&mut app, row, Vec2::new(202.0, 0.0));
+    let state = app.world().entity(row).get::<DismissibleState>().unwrap();
+    assert_eq!(state.offset, Vec2::new(100.0, 0.0));
 }

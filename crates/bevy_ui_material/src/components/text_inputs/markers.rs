@@ -484,7 +484,7 @@ impl Md3NativeTextInput {
     reason = "press/click/tap-outside latch flags mirror independent gesture state"
 )]
 pub(super) struct Md3TextClickLatch {
-    /// Window position of the last recorded press.
+    /// Position in dp of the last recorded press.
     pub(super) press_position: Vec2,
     /// `Time::elapsed_secs_f64` of the last recorded press.
     pub(super) press_time_secs: f64,
@@ -493,7 +493,7 @@ pub(super) struct Md3TextClickLatch {
     pub(super) press_seen: bool,
     /// Whether the recorded press was followed by a selection drag.
     pub(super) press_dragged: bool,
-    /// Window position of the last click-only placement.
+    /// Position in dp of the last click-only placement.
     pub(super) click_position: Vec2,
     /// `Time::elapsed_secs_f64` of the last click-only placement.
     pub(super) click_time_secs: f64,

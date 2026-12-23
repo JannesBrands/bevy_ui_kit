@@ -1082,3 +1082,23 @@ fn vertical_child_wins_axis_competition_against_horizontal_scroll() {
         GestureArenaKind::VerticalDrag
     );
 }
+
+#[test]
+fn scroll_drag_with_ui_scale() {
+    let mut app = scroll_test_app();
+    app.world_mut().insert_resource(bevy::ui::UiScale(2.0));
+    let root = spawn_vertical_view(
+        &mut app,
+        Vec2::new(400.0, 200.0),
+        Vec2::new(400.0, 5_000.0),
+        false,
+    );
+    trigger_drag_start(&mut app, root);
+    // 42 window px is 21 dp; past the 1 dp mouse hit slop the offset
+    // moves by the 20 dp excess.
+    trigger_drag(&mut app, root, Vec2::new(0.0, -42.0), Vec2::new(0.0, -42.0));
+    app.update();
+    let state = app.world().entity(root).get::<ScrollViewState>().unwrap();
+    assert_eq!(state.offset, Vec2::new(0.0, 20.0));
+    trigger_drag_end(&mut app, root, Vec2::new(0.0, -42.0));
+}

@@ -16,7 +16,7 @@ use bevy::app::App;
 use bevy::math::Vec2;
 use bevy::picking::events::{PointerDrag, PointerPress, PointerRelease};
 use bevy::picking::pointer::PointerButton;
-use bevy::ui::{Node, Val};
+use bevy::ui::{ComputedNode, Node, UiGlobalTransform, UiScale, Val};
 use bevy::ui_widgets::{Slider, SliderValue};
 
 use bevy_ui_cupertino::components::selection::{
@@ -735,4 +735,56 @@ fn fallback_fast_drag_to_edge_ticks_medium_haptic() {
             CupertinoHapticKind::Medium
         )]
     );
+}
+
+#[test]
+fn slider_press_with_ui_scale() {
+    let mut app = selection_test_app();
+    app.world_mut().insert_resource(UiScale(2.0));
+    let slider = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoSlider::new(0.0)
+            .range(0.0, 100.0)
+            .spawn(commands, parent, theme)
+    });
+    let inner = slider_inner(&app, slider);
+    fake_slider_layout(&mut app, slider);
+    // Restamp the inner track as a UiScale(2.0) layout pass leaves it:
+    // physical size and centre times two, `inverse_scale_factor` halved.
+    app.world_mut().entity_mut(inner).insert((
+        ComputedNode {
+            size: Vec2::new(160.0, SLIDER_HEIGHT_DP) * 2.0,
+            inverse_scale_factor: 0.5,
+            ..ComputedNode::default()
+        },
+        UiGlobalTransform::from_xy(176.0, SLIDER_HEIGHT_DP),
+    ));
+    let thumb = slider_part(&app, slider, CupertinoControlPart::SliderThumb);
+    app.world_mut().entity_mut(thumb).insert(ComputedNode {
+        size: Vec2::splat(SLIDER_THUMB_DIAMETER_DP * 2.0),
+        inverse_scale_factor: 0.5,
+        ..ComputedNode::default()
+    });
+
+    // The thumb centre at value 0 is inner-local 14 dp; the inner
+    // origin sits at 8 dp, so the window press lands at 44 window px.
+    press(&mut app, inner, 44.0);
+    {
+        let state = app
+            .world()
+            .entity(slider)
+            .get::<CupertinoSliderState>()
+            .expect("slider state");
+        assert!(state.dragging, "window press on the thumb must hit it");
+        assert_eq!(state.value, 0.0);
+    }
+
+    // A 132 window px drag is 66 dp, half of the 132 dp travel.
+    bevy_drag_start(&mut app, inner);
+    bevy_drag_total(&mut app, inner, 132.0);
+    let state = app
+        .world()
+        .entity(slider)
+        .get::<CupertinoSliderState>()
+        .expect("slider state");
+    assert!((state.value - 50.0).abs() < f32::EPSILON);
 }

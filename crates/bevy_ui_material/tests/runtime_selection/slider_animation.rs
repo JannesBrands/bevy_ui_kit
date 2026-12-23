@@ -1060,3 +1060,60 @@ fn range_upper_thumb_drag_mirrors_delta_under_rtl() {
         state.range_end
     );
 }
+
+#[test]
+fn slider_drag_with_ui_scale() {
+    let mut app = test_app();
+    app.world_mut().insert_resource(bevy::ui::UiScale(2.0));
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+
+    let slider = {
+        let mut commands = app.world_mut().commands();
+        Md3Slider::range()
+            .bounds(0.0, 1.0)
+            .value(0.2)
+            .range_end(0.6)
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+
+    let handles: Vec<Entity> = children_of(&app, slider)
+        .into_iter()
+        .filter(|child| {
+            app.world()
+                .get::<Node>(*child)
+                .is_some_and(|node| node.width == Val::Px(20.0))
+        })
+        .collect();
+    let upper = *handles
+        .iter()
+        .find(|handle| {
+            app.world()
+                .get::<Node>(**handle)
+                .is_some_and(|node| node.left == Val::Percent(60.0))
+        })
+        .expect("upper handle");
+
+    // 48 window px is 24 dp of the 192 dp default track (0.125 of the
+    // 0..1 span), taking the upper thumb from 0.6 to 0.725.
+    app.world_mut().trigger(PointerDrag {
+        entity: upper,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: Vec2::new(48.0, 0.0),
+        delta: Vec2::new(48.0, 0.0),
+    });
+    app.update();
+
+    let state = slider_state(&app, slider);
+    assert!(
+        (state.range_end - 0.725).abs() < 0.001,
+        "the upper thumb follows the dp drag, got {}",
+        state.range_end
+    );
+    assert!(
+        (state.value - 0.2).abs() < 0.001,
+        "the lower value stays put"
+    );
+}

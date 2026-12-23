@@ -30,7 +30,7 @@ use bevy::ecs::change_detection::{DetectChanges, DetectChangesMut, Mut};
 use bevy::ecs::query::{Added, Changed, With, Without};
 use bevy::text::{FontWeight, LetterSpacing};
 use bevy::ui::{BoxShadow, ShadowStyle};
-use bevy_ui_foundation::{SafeAreaInsets, TickerGate};
+use bevy_ui_foundation::{PointerSpace, SafeAreaInsets, TickerGate};
 
 /// Writes one field only when it differs, so that a resting menu does
 /// not mark the component as changed.
@@ -148,19 +148,21 @@ pub(super) fn on_context_menu_pointer_move(
     moved: On<PointerMove>,
     gestures: Query<&GestureState>,
     mut menus: Query<&mut CupertinoContextMenuState>,
+    space: PointerSpace,
 ) {
+    let position = space.to_dp(moved.pointer.position);
     let Ok(mut state) = menus.get_mut(moved.entity) else {
         return;
     };
     if !state.preview_hold {
         return;
     }
-    let travel = match gestures.get(moved.entity) {
-        Ok(gesture) => gesture
-            .travel
-            .max(moved.pointer.position.distance(gesture.press_position)),
-        Err(_) => 0.0,
-    };
+    let travel = gestures.get(moved.entity).map_or(0.0, |gesture| {
+        space
+            .to_dp(Vec2::new(gesture.travel, 0.0))
+            .x
+            .max(position.distance(space.to_dp(gesture.press_position)))
+    });
     if travel > K_TOUCH_SLOP {
         let _ = state.end_preview_hold();
     }
@@ -246,7 +248,10 @@ pub(super) fn on_context_menu_drag(
     parents: Query<&ChildOf>,
     mut menus: Query<&mut CupertinoContextMenuState>,
     nodes: Query<&ComputedNode>,
+    space: PointerSpace,
 ) {
+    let delta = space.to_dp(drag.delta);
+    let distance = space.to_dp(drag.distance);
     let Some(anchor) = context_menu_anchor_for(drag.entity, &owners, &parents) else {
         return;
     };
@@ -255,13 +260,13 @@ pub(super) fn on_context_menu_drag(
     };
     if state.is_dragging() {
         let dt = time.as_deref().map_or_default(Time::delta_secs);
-        if dt.is_finite() && dt > 0.0 && drag.delta.y.is_finite() {
-            let sample = drag.delta.y / dt;
+        if dt.is_finite() && dt > 0.0 && delta.y.is_finite() {
+            let sample = delta.y / dt;
             state.record_drag_velocity(sample);
         }
     }
     let max_distance = context_menu_max_drag_distance(&nodes, state.portal);
-    let _ = state.drag_update(drag.distance, max_distance);
+    let _ = state.drag_update(distance, max_distance);
 }
 
 /// Ends a swipe pan (`_onPanEnd`): dismisses along the reverse timeline or

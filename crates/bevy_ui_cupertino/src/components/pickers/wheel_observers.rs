@@ -18,7 +18,7 @@ use bevy::math::Vec2;
 use bevy::picking::events::PointerClick;
 use bevy::ui::{ComputedNode, UiGlobalTransform};
 use bevy_ui_foundation::scroll::{FixedExtentSnap, ScrollViewState};
-use bevy_ui_foundation::{EasingCurve, SemanticsDecrement, SemanticsIncrement};
+use bevy_ui_foundation::{EasingCurve, PointerSpace, SemanticsDecrement, SemanticsIncrement};
 
 /// Attaches the tap, keyboard, and semantics observers of one wheel.
 /// (Drag/wheel input is the foundation scroll stack's, registered by
@@ -43,6 +43,7 @@ fn on_wheel_tap(
         &FixedExtentSnap,
     )>,
     nodes: Query<(&ComputedNode, &UiGlobalTransform)>,
+    space: PointerSpace,
 ) {
     let Ok((mut wheel, mut state, snap)) = wheels.get_mut(click.entity) else {
         return;
@@ -50,17 +51,19 @@ fn on_wheel_tap(
     if !wheel.is_enabled() || wheel.item_count() == 0 {
         return;
     }
-    // Headless harnesses without layout fall back to treating the pointer
-    // position as already local (the `pointer_local` convention) and to
-    // the historical linear row mapping; with layout the tap inverts the
-    // cylindrical projection so a projected row's visual rect selects
-    // that row (`tap_index_for_local_y`, Flutter's row child hit test).
+    // Headless harnesses without layout fall back to treating the dp
+    // pointer position as already local (the `pointer_local` convention)
+    // and to the historical linear row mapping; with layout the tap
+    // inverts the cylindrical projection so a projected row's visual
+    // rect selects that row (`tap_index_for_local_y`, Flutter's row
+    // child hit test).
+    let position = space.to_dp(click.pointer.position);
     let target = match nodes.get(click.entity) {
         Ok((computed, transform))
             if computed.size().y > 0.0 && computed.inverse_scale_factor.is_finite() =>
         {
             let local_y = pointer_local(
-                Vec2::new(0.0, click.pointer.position.y),
+                Vec2::new(0.0, position.y),
                 computed,
                 transform,
                 computed.inverse_scale_factor,
@@ -68,7 +71,7 @@ fn on_wheel_tap(
             .y;
             wheel.tap_index_for_local_y(local_y)
         }
-        _ => wheel.linear_tap_index_for_local_y(click.pointer.position.y),
+        _ => wheel.linear_tap_index_for_local_y(position.y),
     };
     // Selection changes are reported by the selection sync as the
     // timed scroll crosses item midpoints (and instantly under

@@ -35,7 +35,7 @@ use bevy::ui::{
     UiRect, UiTransform, Val,
 };
 use bevy::ui_widgets::{Dialog, ModalDialog, ModalDialogBarrier, RequestClose};
-use bevy_ui_foundation::{SafeAreaNode, TickerGate};
+use bevy_ui_foundation::{PointerSpace, SafeAreaNode, TickerGate};
 
 /// A modal sheet container with drag-to-dismiss state.
 #[derive(Debug, Clone, PartialEq)]
@@ -521,6 +521,7 @@ fn on_sheet_pointer_drag(
     mut trackers: Query<&mut CupertinoSheetPointerDrag>,
     nodes: Query<&ComputedNode>,
     scroll_states: Query<&bevy_ui_foundation::ScrollViewState>,
+    space: PointerSpace,
 ) {
     let Some(sheet) = nearest_sheet(drag.entity, &sheets, &parents) else {
         return;
@@ -541,12 +542,13 @@ fn on_sheet_pointer_drag(
     {
         return;
     }
+    let delta = space.to_dp(drag.delta);
     let dt = time.as_deref().map_or_default(Time::delta_secs);
     if let Ok(mut tracker) = trackers.get_mut(sheet) {
-        tracker.record(drag.delta.y, dt);
+        tracker.record(delta.y, dt);
     }
     let height = sheet_height_px(&nodes, sheet);
-    state.drag_update(drag.delta.y / height);
+    state.drag_update(delta.y / height);
 }
 
 /// Observer: ending a pointer drag hands the tracked velocity (screen

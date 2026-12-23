@@ -29,7 +29,7 @@ use bevy::picking::events::PointerDragStart;
 use bevy::prelude::Text;
 use bevy::ui::{BackgroundColor, ComputedNode, InteractionDisabled, Node};
 use bevy::ui_widgets::{SliderValue, ValueChange};
-use bevy_ui_foundation::{ControlledOutcome, ControlledSync, reconcile};
+use bevy_ui_foundation::{ControlledOutcome, ControlledSync, PointerSpace, reconcile};
 
 /// Applies a native [`ValueChange`] to the MD3 slider state and its visuals.
 ///
@@ -1067,6 +1067,7 @@ pub(super) fn on_md3_slider_upper_drag(
     mut bubble_texts: Query<&mut Text, With<Md3SliderValueBubbleText>>,
     theme: Option<Res<Md3Theme>>,
     mut commands: Commands,
+    space: PointerSpace,
 ) {
     // The drag can target the thumb's glyph children, so walk up to the
     // owning slider like the press handler does.
@@ -1104,12 +1105,13 @@ pub(super) fn on_md3_slider_upper_drag(
         .as_deref()
         .is_some_and(|theme| theme.direction.is_rtl())
         && !vertical;
+    let delta = space.to_dp(drag.delta);
     let delta_dp = if vertical {
-        -drag.delta.y
+        -delta.y
     } else if rtl {
-        -drag.delta.x
+        -delta.x
     } else {
-        drag.delta.x
+        delta.x
     };
     if !delta_dp.is_finite() || delta_dp.abs() <= f32::EPSILON {
         return;

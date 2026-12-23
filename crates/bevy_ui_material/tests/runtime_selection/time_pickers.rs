@@ -84,7 +84,7 @@ fn picker_field_text(app: &App, picker: Entity, label: &str) -> String {
 }
 
 /// Delivers a `PointerClick` at `position` to `entity`.
-fn click_at(app: &mut App, entity: Entity, position: Vec2) {
+pub(super) fn click_at(app: &mut App, entity: Entity, position: Vec2) {
     app.world_mut().trigger(PointerClick {
         entity,
         pointer: pointer_at(position),
@@ -120,7 +120,7 @@ fn drag_at(app: &mut App, entity: Entity, position: Vec2) {
 /// `UiGlobalTransform` maps node-local coordinates to global ones, so the fake
 /// transform is centred in a 256x256 dial. A pointer at `(128 + 100, 128)`
 /// therefore sits on the 3 o'clock marker.
-fn install_dial_layout(app: &mut App, picker: Entity) -> Entity {
+pub(super) fn install_dial_layout(app: &mut App, picker: Entity) -> Entity {
     let dial = descendants(app, picker)
         .into_iter()
         .find(|entity| {

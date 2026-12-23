@@ -393,7 +393,7 @@ pub(super) fn on_text_field_pointer_press(
     // the caret/selection placed here or by the following drag.
     record_press(
         owner,
-        press.pointer.position,
+        values.space.to_dp(press.pointer.position),
         time.as_deref().map_or(0.0, Time::elapsed_secs_f64),
         &latches,
         &mut commands,
@@ -573,7 +573,8 @@ pub(super) fn on_text_field_pointer_click_place(
     let owner = click.entity;
     let now_secs = time.as_deref().map_or(0.0, Time::elapsed_secs_f64);
     let mut latch = latches.get(owner).copied().unwrap_or_default();
-    if click_trails_recorded_press(latch, click.pointer.position, now_secs) {
+    let position = values.space.to_dp(click.pointer.position);
+    if click_trails_recorded_press(latch, position, now_secs) {
         // The press (and any drag after it) already placed the
         // caret/selection for this gesture; consume the latch and
         // leave the result untouched.
@@ -582,8 +583,7 @@ pub(super) fn on_text_field_pointer_click_place(
         store_latch(owner, latch, &mut commands);
         return;
     }
-    let effective_count =
-        effective_click_count(latch, click.pointer.position, now_secs, click.count);
+    let effective_count = effective_click_count(latch, position, now_secs, click.count);
     let rtl = theme_is_rtl(theme.as_deref());
     let placement = if let Ok((state, disabled)) = fields.get(owner) {
         if disabled.is_some() || !state.enabled {
@@ -650,12 +650,7 @@ pub(super) fn on_text_field_pointer_click_place(
             }
         }
     }
-    arm_click_latch(
-        &mut latch,
-        click.pointer.position,
-        now_secs,
-        effective_count,
-    );
+    arm_click_latch(&mut latch, position, now_secs, effective_count);
     store_latch(owner, latch, &mut commands);
 }
 

@@ -1204,3 +1204,35 @@ fn switch_apply_theme_refreshes_on_runtime_theme_changes() {
     app.update();
     assert_dynamic_close(track_binding(&app, switch), CupertinoColors::SYSTEM_GREEN);
 }
+
+#[test]
+fn switch_drag_with_ui_scale() {
+    let mut app = selection_test_app();
+    app.world_mut().insert_resource(bevy::ui::UiScale(2.0));
+    let switch = spawn_widget(&mut app, |commands, parent, theme| {
+        CupertinoSwitch::new(false).spawn(commands, parent, theme)
+    });
+    let events = collect::<CupertinoSwitchChanged>(&mut app, switch);
+
+    press(&mut app, switch, 8.0);
+    // 40 window px is 20 dp of the 51 dp track (~0.39), below the 0.7
+    // commit threshold, so the drag value stays off.
+    drag(&mut app, switch, 40.0);
+    {
+        let state = app
+            .world()
+            .entity(switch)
+            .get::<CupertinoSwitchState>()
+            .expect("switch state");
+        assert!(!state.value, "no commit while the drag is in flight");
+        assert!(!state.drag_value, "20 dp stays below the commit threshold");
+    }
+    release(&mut app, switch);
+    let state = app
+        .world()
+        .entity(switch)
+        .get::<CupertinoSwitchState>()
+        .expect("switch state");
+    assert!(!state.value, "release commits nothing below threshold");
+    assert_eq!(collected(&events), [] as [CupertinoSwitchChanged; 0]);
+}
