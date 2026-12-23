@@ -57,6 +57,7 @@ use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
 use bevy::ui::{AlignItems, BorderRadius, Node, Overflow, Val, Val2};
 use bevy::ui_widgets::Button;
+use bevy_ui_foundation::numeric::finite_or;
 use bevy_ui_foundation::{AnimatedTransformState, SpringScalar};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -1184,11 +1185,7 @@ impl Md3Carousel {
     /// non-finite input collapses to `0.0` per edge.
     #[must_use]
     pub const fn padding_dp(mut self, padding_dp: f32) -> Self {
-        let padding_dp = if padding_dp.is_finite() {
-            padding_dp
-        } else {
-            0.0
-        };
+        let padding_dp = finite_or(padding_dp, 0.0);
         self.padding = Some(Md3EdgeInsets::all(padding_dp));
         self
     }
@@ -1326,14 +1323,11 @@ impl Md3Carousel {
 /// Sanitises item-padding insets: non-finite edges collapse to
 /// `0.0` (negative finite edges pass through as an outset margin).
 const fn sanitize_padding(padding: Md3EdgeInsets) -> Md3EdgeInsets {
-    const fn edge(value: f32) -> f32 {
-        if value.is_finite() { value } else { 0.0 }
-    }
     Md3EdgeInsets::new(
-        edge(padding.top),
-        edge(padding.right),
-        edge(padding.bottom),
-        edge(padding.left),
+        finite_or(padding.top, 0.0),
+        finite_or(padding.right, 0.0),
+        finite_or(padding.bottom, 0.0),
+        finite_or(padding.left, 0.0),
     )
 }
 

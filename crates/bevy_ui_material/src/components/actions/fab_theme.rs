@@ -13,6 +13,7 @@
 )]
 
 use bevy::ecs::component::Component;
+use bevy_ui_foundation::numeric::non_negative_or;
 
 use crate::components::actions::buttons::Md3TapTargetSize;
 use crate::components::actions::buttons::footprint::tap_target_material;
@@ -171,13 +172,7 @@ pub(crate) fn extended_fab_padding_dp(
     }
     if let Some(insets) = theme_padding {
         let resolved = insets.resolve(direction);
-        let sanitise = |value: f32| {
-            if value.is_finite() {
-                value.max(0.0)
-            } else {
-                0.0
-            }
-        };
+        let sanitise = |value: f32| non_negative_or(value, 0.0);
         return [
             sanitise(resolved.left),
             sanitise(resolved.top),

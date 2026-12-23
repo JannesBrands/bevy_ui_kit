@@ -30,6 +30,7 @@ use bevy::ui::{
     RelativeCursorPosition, ScrollPosition, UiRect, Val,
 };
 use bevy::ui_widgets::{SelectedTab, TabList, tablist_self_update};
+use bevy_ui_foundation::numeric::finite_or;
 use bevy_ui_foundation::{
     DragStartBehavior, PointerSpace, ScrollAxis, ScrollDecelerationRate, ScrollPhysics,
     ScrollViewState,
@@ -1157,11 +1158,7 @@ pub(super) fn on_tabs_pointer_drag(
                     )
                 });
             let current_x = state_offset.map_or(viewport.offset.x, |offset| offset.x);
-            let current_x = if current_x.is_finite() {
-                current_x
-            } else {
-                viewport.offset.x
-            };
+            let current_x = finite_or(current_x, viewport.offset.x);
             let max_x = viewport.max_offset().x.max(0.0);
             let viewport_x = if viewport.viewport_size.x > 0.0 {
                 viewport.viewport_size.x
@@ -1187,11 +1184,7 @@ pub(super) fn on_tabs_pointer_drag(
                 deceleration_rate,
             );
             let proposed = current_x + applied;
-            let proposed = if proposed.is_finite() {
-                proposed
-            } else {
-                current_x
-            };
+            let proposed = finite_or(proposed, current_x);
             let overscroll = physics.apply_boundary_conditions(current_x, 0.0, max_x, proposed);
             let next_x = if physics == ScrollPhysics::Bouncing {
                 proposed

@@ -3,6 +3,7 @@
 use super::non_negative;
 use crate::core::{AnyUiElement, IntoUiElement, ParentElement, Styled, UiStyle};
 use crate::motion::helpers::{attach_local_opacity, spawn_children};
+use crate::numeric::non_negative_or;
 use bevy::app::App;
 use bevy::asset::{Asset, Assets, Handle};
 use bevy::color::{Color, LinearRgba};
@@ -528,13 +529,8 @@ pub fn spawn_shape_clip_occluders(
     backdrop: Color,
 ) {
     let backdrop = backdrop.to_linear();
-    let [top_left, top_right, bottom_right, bottom_left] = radii.map(|radius| {
-        if radius.is_finite() {
-            radius.max(0.0)
-        } else {
-            0.0
-        }
-    });
+    let [top_left, top_right, bottom_right, bottom_left] =
+        radii.map(|radius| non_negative_or(radius, 0.0));
     let zero = Val::Px(0.0);
     // (radius, left, right, top, bottom, arc centre in quad-local pixels)
     let corners = [

@@ -23,6 +23,7 @@ use bevy::ecs::observer::On;
 use bevy::ecs::system::Query;
 use bevy::picking::Pickable;
 use bevy::ui::{AlignItems, BackgroundColor, FlexDirection, Node, UiRect, Val};
+use bevy_ui_foundation::numeric::positive_or;
 
 use super::expansion::{
     EXPANSION_TILE_DURATION_MS, Md3ExpansionChanged, Md3ExpansionContentBuilder,
@@ -97,18 +98,11 @@ pub const EXPANSION_PANEL_EXPANDED_HEADER_PADDING: Md3EdgeInsets = Md3EdgeInsets
 /// Sanitises expanded-header padding (SURF-01): non-finite edges
 /// collapse to `0`, negative edges clamp to `0`.
 pub(crate) const fn sanitize_expanded_header_padding(padding: Md3EdgeInsets) -> Md3EdgeInsets {
-    const fn edge(value: f32) -> f32 {
-        if value.is_finite() && value > 0.0 {
-            value
-        } else {
-            0.0
-        }
-    }
     Md3EdgeInsets::new(
-        edge(padding.top),
-        edge(padding.right),
-        edge(padding.bottom),
-        edge(padding.left),
+        positive_or(padding.top, 0.0),
+        positive_or(padding.right, 0.0),
+        positive_or(padding.bottom, 0.0),
+        positive_or(padding.left, 0.0),
     )
 }
 
@@ -148,16 +142,6 @@ fn panel_header_padding_state(
     state.set_target_padding(panel_header_padding_rect(expanded, padding));
     state.set_duration_curve(duration_secs, EasingCurve::FastOutSlowIn);
     state
-}
-
-/// Sanitises a tile transition duration for a timed retarget: non-finite
-/// or negative durations snap.
-fn panel_padding_duration_secs(duration_secs: f32) -> f32 {
-    if duration_secs.is_finite() && duration_secs > 0.0 {
-        duration_secs
-    } else {
-        0.0
-    }
 }
 
 /// Resolves the open panel index for a radio `value`
@@ -693,9 +677,10 @@ impl Md3ExpansionPanelList {
                 // panel-only metrics. The padding state starts settled at
                 // the panel's initial state, exactly like Flutter's first
                 // `AnimatedContainer` frame.
-                let duration_secs = panel_padding_duration_secs(
+                let duration_secs = positive_or(
                     u32_to_f32(animation_duration_ms.unwrap_or(EXPANSION_TILE_DURATION_MS))
                         / 1000.0,
+                    0.0,
                 );
                 let mut tile = Entity::PLACEHOLDER;
                 let mut wrapper = child.spawn((
@@ -841,7 +826,7 @@ fn on_md3_expansion_panel_toggled(
     {
         padding.set_timed_padding(
             panel_header_padding_rect(event.expanded, configured),
-            panel_padding_duration_secs(state.duration_secs),
+            positive_or(state.duration_secs, 0.0),
             EasingCurve::FastOutSlowIn,
         );
     }
@@ -889,7 +874,7 @@ fn on_md3_expansion_panel_toggled(
         if !sibling_state.expanded {
             continue;
         }
-        let sibling_duration = panel_padding_duration_secs(sibling_state.duration_secs);
+        let sibling_duration = positive_or(sibling_state.duration_secs, 0.0);
         sibling_state.set_expanded(false);
         if let Ok(mut padding) = wrappers.get_mut(sibling) {
             padding.set_timed_padding(

@@ -1139,6 +1139,22 @@ pub(super) const fn is_unresolved_bound(value: Val) -> bool {
     }
 }
 
+/// The finite, non-negative pixel value of a bound, if it is one.
+pub(super) const fn px_bound(value: Val) -> Option<f32> {
+    match value {
+        Val::Px(px) if px.is_finite() => Some(px.max(0.0)),
+        _ => None,
+    }
+}
+
+/// Whether `current` is the pixel value `recorded` (within epsilon).
+pub(super) fn px_matches_recorded(current: Val, recorded: Option<f32>) -> bool {
+    matches!(
+        (current, recorded),
+        (Val::Px(px), Some(fill)) if (px - fill).abs() <= EXACT_F32_EPSILON
+    )
+}
+
 /// Whether writing `desired` over `current` changes the node (pixel
 /// values compare within [`RUNTIME_DELTA`], everything else exactly).
 pub(super) fn bound_changed(current: Val, desired: Val) -> bool {

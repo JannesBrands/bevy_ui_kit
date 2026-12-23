@@ -65,6 +65,7 @@ use bevy::ui::{
     AlignItems, ComputedNode, FlexDirection, Node, Overflow, RelativeCursorPosition,
     ScrollPosition, Val,
 };
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{
     EasingCurve, PageSnap, ScrollAxis, ScrollConfig, ScrollDragTracker, ScrollPhysics,
     ScrollViewState, UiMotionConfig, register_scroll_drag_observers,
@@ -312,11 +313,7 @@ fn viewport_main_for(state: &ScrollViewState, computed: Option<&ComputedNode>) -
     }
     computed.map_or(0.0, |node| {
         let width = node.size().x * node.inverse_scale_factor;
-        if width.is_finite() && width > 0.0 {
-            width
-        } else {
-            0.0
-        }
+        positive_or(width, 0.0)
     })
 }
 
@@ -340,11 +337,7 @@ fn page_extent_for(
         return width;
     }
     let derived = viewport_main * viewport_fraction;
-    if derived.is_finite() && derived > 0.0 {
-        derived
-    } else {
-        0.0
-    }
+    positive_or(derived, 0.0)
 }
 
 /// Leading offset of page 0 when a page is wider than the viewport
@@ -369,11 +362,7 @@ fn offset_for_page(
     extent: f32,
     max_scroll: f32,
 ) -> f32 {
-    let max = if max_scroll.is_finite() && max_scroll > 0.0 {
-        max_scroll
-    } else {
-        f32::INFINITY
-    };
+    let max = positive_or(max_scroll, f32::INFINITY);
     if let Some(snap) = snap {
         return snap.offset_for_page(page, viewport_main, max);
     }

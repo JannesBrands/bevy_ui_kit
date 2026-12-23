@@ -56,6 +56,7 @@
 use crate::{f32_to_usize, usize_to_f32};
 use bevy::ecs::component::Component;
 use bevy_ui_foundation::BoxConstraints;
+use bevy_ui_foundation::numeric::positive_or;
 
 use crate::foundations::breakpoints::{Breakpoint, Md3ViewportContext};
 
@@ -429,7 +430,7 @@ impl FeedScaffold {
     /// (non-finite or negative values collapse to `0.0`).
     #[must_use]
     pub const fn with_spacing(mut self, spacing_dp: f32) -> Self {
-        self.spacing_dp = sanitize_feed_extent(spacing_dp);
+        self.spacing_dp = positive_or(spacing_dp, 0.0);
         self
     }
 
@@ -437,7 +438,7 @@ impl FeedScaffold {
     /// (non-finite or negative values collapse to `0.0` = uncapped).
     #[must_use]
     pub const fn with_max_column_width(mut self, max_column_width_dp: f32) -> Self {
-        self.max_column_width_dp = sanitize_feed_extent(max_column_width_dp);
+        self.max_column_width_dp = positive_or(max_column_width_dp, 0.0);
         self
     }
 
@@ -495,7 +496,7 @@ impl FeedScaffold {
     /// width and its available extent in `dp`.
     fn resolve_for_width(&self, breakpoint: Breakpoint, available: f32) -> Md3FeedLayout {
         let base = Self::base_columns(breakpoint);
-        let spacing = sanitize_feed_extent(self.spacing_dp);
+        let spacing = positive_or(self.spacing_dp, 0.0);
         let fitted = if self.min_column_width_dp > 0.0 {
             // n columns need `n * min + (n - 1) * spacing <= available`,
             // so solve for n with the inter-column gaps included.
@@ -517,15 +518,6 @@ impl FeedScaffold {
             column_width_dp,
             breakpoint,
         }
-    }
-}
-
-/// Collapses a non-finite or negative feed extent to `0.0`.
-const fn sanitize_feed_extent(extent_dp: f32) -> f32 {
-    if extent_dp.is_finite() && extent_dp > 0.0 {
-        extent_dp
-    } else {
-        0.0
     }
 }
 

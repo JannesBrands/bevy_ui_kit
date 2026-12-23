@@ -35,6 +35,7 @@ use bevy::ui::{
     Overflow, PositionType, UiRect, Val,
 };
 use bevy::ui_widgets::Button;
+use bevy_ui_foundation::numeric::non_negative_or;
 
 /// Corner radius of Material Design 3 cards.
 pub const CARD_CORNER_RADIUS_DP: f32 = 12.0;
@@ -42,22 +43,13 @@ pub const CARD_CORNER_RADIUS_DP: f32 = 12.0;
 /// Outer margin around a Material Design 3 card.
 const CARD_MARGIN_DP: f32 = 4.0;
 
-/// Sanitises one margin edge: negative or non-finite values collapse to `0.0`.
-const fn sanitized_margin_edge(edge_dp: f32) -> f32 {
-    if edge_dp.is_finite() {
-        edge_dp.max(0.0)
-    } else {
-        0.0
-    }
-}
-
 /// Sanitises every edge of a directional card margin.
 const fn sanitized_margin(margin: Md3EdgeInsets) -> Md3EdgeInsets {
     Md3EdgeInsets::new(
-        sanitized_margin_edge(margin.top),
-        sanitized_margin_edge(margin.right),
-        sanitized_margin_edge(margin.bottom),
-        sanitized_margin_edge(margin.left),
+        non_negative_or(margin.top, 0.0),
+        non_negative_or(margin.right, 0.0),
+        non_negative_or(margin.bottom, 0.0),
+        non_negative_or(margin.left, 0.0),
     )
 }
 

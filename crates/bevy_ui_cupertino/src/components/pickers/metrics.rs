@@ -1,3 +1,5 @@
+use bevy_ui_foundation::numeric::positive_or;
+
 // ── Metrics ───────────────────────────────────────────────────────────────
 
 /// Default height of one wheel item in logical pixels (`_kItemExtent` in
@@ -167,11 +169,7 @@ pub fn distribute_picker_column_widths(
     available_width_dp: f32,
     pad_dp: f32,
 ) -> Vec<f32> {
-    let pad = if pad_dp.is_finite() && pad_dp > 0.0 {
-        pad_dp
-    } else {
-        0.0
-    };
+    let pad = positive_or(pad_dp, 0.0);
     let mut widths: Vec<f32> = content_widths
         .iter()
         .map(|width| {

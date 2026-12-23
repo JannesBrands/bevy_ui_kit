@@ -66,6 +66,7 @@ use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::query::{With, Without};
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::ui::{Node, UiRect, Val};
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{
     MediaQueryDataComponent, PaddingDeltaLayer, PaddingDeltaSource, cleanup_padding_delta_layers,
     split_padding_addition, sync_padding_delta_layer,
@@ -81,11 +82,7 @@ use crate::foundations::breakpoints::{
 /// the foundation resource, so direct field writes on either resource
 /// (or on a policy) can never poison the arithmetic.
 pub(crate) const fn sanitize_safe_area_inset(inset_dp: f32) -> f32 {
-    if inset_dp.is_finite() && inset_dp > 0.0 {
-        inset_dp
-    } else {
-        0.0
-    }
+    positive_or(inset_dp, 0.0)
 }
 
 /// Which viewport edges a surface keeps clear of system UI, and how the

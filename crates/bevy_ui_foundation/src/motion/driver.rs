@@ -11,6 +11,7 @@
 use super::curve::EasingCurve;
 use super::helpers::sanitize_duration;
 use super::spring::{DEFAULT_SPRING_DAMPING, DEFAULT_SPRING_MASS, DEFAULT_SPRING_STIFFNESS};
+use crate::numeric::{finite_or, positive_or};
 use std::f32::consts::PI;
 
 /// How close a simulation must come to rest to count as done
@@ -72,11 +73,7 @@ impl Tolerance {
     /// falls back to `1.0`.
     #[must_use]
     pub const fn for_dpr(dpr: f32) -> Self {
-        let dpr = if dpr.is_finite() && dpr > 0.0 {
-            dpr
-        } else {
-            1.0
-        };
+        let dpr = positive_or(dpr, 1.0);
         Self {
             distance: 1.0 / dpr,
             time: 1e-3,
@@ -243,17 +240,9 @@ impl SpringDescription {
     /// generic default).
     #[must_use]
     pub fn with_damping_ratio(mass: f32, stiffness: f32, ratio: f32) -> Self {
-        let mass = if mass.is_finite() && mass > 0.0 {
-            mass
-        } else {
-            Self::DEFAULT.mass
-        };
-        let stiffness = if stiffness.is_finite() && stiffness > 0.0 {
-            stiffness
-        } else {
-            Self::DEFAULT.stiffness
-        };
-        let ratio = if ratio.is_finite() { ratio } else { 1.0 };
+        let mass = positive_or(mass, Self::DEFAULT.mass);
+        let stiffness = positive_or(stiffness, Self::DEFAULT.stiffness);
+        let ratio = finite_or(ratio, 1.0);
         Self {
             mass,
             stiffness,
@@ -298,13 +287,13 @@ impl SpringDescription {
         } else {
             0.5
         };
-        let bounce = if bounce.is_finite() { bounce } else { 0.0 };
+        let bounce = finite_or(bounce, 0.0);
         let ratio = if bounce > 0.0 {
             1.0 - bounce
         } else {
             1.0 / (bounce + 1.0)
         };
-        let ratio = if ratio.is_finite() { ratio } else { 1.0 };
+        let ratio = finite_or(ratio, 1.0);
         let mass = 1.0;
         let stiffness = (4.0 * PI * PI * mass) / (duration_secs * duration_secs);
         Self {

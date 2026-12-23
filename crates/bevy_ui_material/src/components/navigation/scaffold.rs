@@ -62,6 +62,7 @@ use bevy::ui::{
 };
 use bevy_ui_foundation::layout::{SafeAreaNode, TextDirection};
 use bevy_ui_foundation::motion::AnimatedTransformState;
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{MediaQueryData, MediaQueryDataComponent};
 
 use super::scaffold_fab::{
@@ -180,11 +181,7 @@ pub struct Md3ScaffoldGeometry {
 
 /// Collapses a non-finite or negative extent to `0.0`.
 pub(crate) const fn sanitise_extent(extent_dp: f32) -> f32 {
-    if extent_dp.is_finite() && extent_dp > 0.0 {
-        extent_dp
-    } else {
-        0.0
-    }
+    positive_or(extent_dp, 0.0)
 }
 
 /// Resolves scaffold body geometry from the viewport and slot heights.

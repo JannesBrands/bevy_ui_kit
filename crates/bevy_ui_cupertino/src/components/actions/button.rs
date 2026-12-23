@@ -22,6 +22,7 @@ use bevy::picking::cursor::EntityCursor;
 use bevy::picking::pointer::PointerButton;
 use bevy::text::LetterSpacing;
 use bevy::ui::UiScale;
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{MouseCursor, SemanticsProperties};
 
 // ── Shared geometry ─────────────────────────────────────────────────────
@@ -1328,11 +1329,7 @@ impl CupertinoButtonState {
         // An infinite delta is how the step system signals "no clock": snap
         // to the target, exactly like reduced motion.
         let snap = reduced_motion || delta_secs == f32::INFINITY;
-        let mut remaining = if delta_secs.is_finite() && delta_secs > 0.0 {
-            delta_secs
-        } else {
-            0.0
-        };
+        let mut remaining = positive_or(delta_secs, 0.0);
         loop {
             if !self.active_fade_in_flight() {
                 // Settled leg: promote a queued target (started at this

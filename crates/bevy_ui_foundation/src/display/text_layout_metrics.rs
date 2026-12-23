@@ -35,7 +35,7 @@
 //! returns `None` (unshaped or stale blocks).
 
 use super::text_align::left_edge;
-use crate::numeric::{f32_to_usize, usize_to_f32};
+use crate::numeric::{f32_to_usize, finite_or, usize_to_f32};
 use crate::text::grapheme_count;
 use crate::text_edit_selection::TextAffinity;
 use bevy::text::{ComputedTextBlock, TextLayoutInfo};
@@ -812,7 +812,7 @@ fn minimal_caret_scroll_offset(
     content: f32,
     padding: f32,
 ) -> f32 {
-    let finite_or_zero = |value: f32| if value.is_finite() { value } else { 0.0 };
+    let finite_or_zero = |value: f32| finite_or(value, 0.0);
     let viewport = finite_or_zero(viewport).max(0.0);
     let content = finite_or_zero(content).max(0.0);
     let caret_extent = finite_or_zero(caret_extent).max(0.0);

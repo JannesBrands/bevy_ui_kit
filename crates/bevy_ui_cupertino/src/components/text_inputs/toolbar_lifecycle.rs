@@ -82,6 +82,7 @@ use bevy::math::{Rect, Vec2};
 use bevy::picking::events::PointerOver;
 use bevy::ui::{BoxShadow, ComputedNode, Overflow, ShadowStyle, UiGlobalTransform};
 use bevy::ui_widgets::Button;
+use bevy_ui_foundation::numeric::{finite_or, positive_or};
 use bevy_ui_foundation::{OverlayPortal, TextSelectionPolicy, UiBackdropFilter};
 
 /// Which selection chrome a field (or a spawned toolbar) presents.
@@ -182,11 +183,7 @@ pub fn cupertino_text_selection_toolbar_should_show(state: &CupertinoTextFieldSt
 /// A non-finite boost reads as `1.0` (identity).
 #[must_use]
 pub fn cupertino_desktop_toolbar_saturation_matrix(saturation: f32) -> [f32; 20] {
-    let saturation = if saturation.is_finite() {
-        saturation
-    } else {
-        1.0
-    };
+    let saturation = finite_or(saturation, 1.0);
     let r = 0.213 * (1.0 - saturation);
     let g = 0.715 * (1.0 - saturation);
     let b = 0.072 * (1.0 - saturation);
@@ -226,7 +223,7 @@ pub fn cupertino_desktop_toolbar_saturation_matrix(saturation: f32) -> [f32; 20]
 /// to `0`.
 #[must_use]
 pub fn cupertino_desktop_toolbar_origin(anchor: Vec2, child_size: Vec2, bounds_size: Vec2) -> Vec2 {
-    let finite_or_zero = |value: f32| if value.is_finite() { value } else { 0.0 };
+    let finite_or_zero = |value: f32| finite_or(value, 0.0);
     let anchor = Vec2::new(finite_or_zero(anchor.x), finite_or_zero(anchor.y));
     let child = Vec2::new(finite_or_zero(child_size.x), finite_or_zero(child_size.y));
     if !bounds_size.x.is_finite()
@@ -591,12 +588,7 @@ impl CupertinoSearchTextField {
 /// transform, size from the computed node, both scaled by the
 /// inverse scale factor (the foundation portal convention).
 fn logical_rect(computed: &ComputedNode, transform: &UiGlobalTransform) -> Rect {
-    let inverse =
-        if computed.inverse_scale_factor.is_finite() && computed.inverse_scale_factor > 0.0 {
-            computed.inverse_scale_factor
-        } else {
-            1.0
-        };
+    let inverse = positive_or(computed.inverse_scale_factor, 1.0);
     Rect::from_center_size(transform.translation * inverse, computed.size() * inverse)
 }
 

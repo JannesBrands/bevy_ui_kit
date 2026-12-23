@@ -60,6 +60,7 @@
 //! spawn (the internal viewport is spawn-shaped like Cupertino's;
 //! `expands` fields fill the parent height and scroll past it).
 
+use bevy_ui_foundation::numeric::positive_or;
 use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -414,11 +415,7 @@ pub(super) fn blink_text_field_caret_system(
             && let (Some(layout), Some(block)) = (entry.1, entry.2)
             && let Some(metrics) = TextLayoutMetrics::from_computed_text_block(block, text)
         {
-            let scale = if layout.scale_factor.is_finite() && layout.scale_factor > 0.0 {
-                layout.scale_factor
-            } else {
-                1.0
-            };
+            let scale = positive_or(layout.scale_factor, 1.0);
             metrics_cache.insert(*owner, (metrics, scale));
         }
     }

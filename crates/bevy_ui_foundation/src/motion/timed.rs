@@ -2,7 +2,7 @@ use super::controller::AnimationBehavior;
 use super::curve::EasingCurve;
 use super::helpers::{SAME_TARGET_EPSILON, sanitize_duration};
 use super::spring::ReducedMotionStyle;
-use crate::numeric::lerp_srgba;
+use crate::numeric::{finite_or, lerp_srgba};
 use bevy::color::Color;
 use bevy::math::Vec2;
 use std::cmp::Ordering;
@@ -136,8 +136,8 @@ impl TimedCurve {
     /// duration starts completed, matching Flutter's `Duration.zero`.
     #[must_use]
     pub fn new(from: f32, to: f32, duration_secs: f32, curve: EasingCurve) -> Self {
-        let from = if from.is_finite() { from } else { 0.0 };
-        let to = if to.is_finite() { to } else { from };
+        let from = finite_or(from, 0.0);
+        let to = finite_or(to, from);
         let duration_secs = sanitize_duration(duration_secs);
         let completed = duration_secs <= 0.0;
         Self {

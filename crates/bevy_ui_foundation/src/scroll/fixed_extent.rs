@@ -52,8 +52,8 @@ use super::simulations::ScrollSpringDescription;
 use super::simulations::ScrollSpringSimulation;
 use super::state::ScrollViewState;
 use crate::motion::EasingCurve;
-use crate::numeric::f32_to_i64;
 use crate::numeric::usize_to_f32;
+use crate::numeric::{f32_to_i64, finite_or, positive_or};
 use bevy::ecs::component::Component;
 use bevy::math::Vec2;
 use bevy::ui::ComputedNode;
@@ -248,12 +248,8 @@ impl FixedExtentSnap {
 
     /// The usable item extent, or `0.0` when the configured extent is
     /// non-finite or non-positive.
-    fn valid_item_extent(&self) -> f32 {
-        if self.item_extent_px.is_finite() && self.item_extent_px > 0.0 {
-            self.item_extent_px
-        } else {
-            0.0
-        }
+    const fn valid_item_extent(&self) -> f32 {
+        positive_or(self.item_extent_px, 0.0)
     }
 
     /// Item count as `i64`, or `None` when unbounded.
@@ -285,11 +281,7 @@ impl FixedExtentSnap {
                 (min_px, hi.max(min_px))
             }
             None => {
-                let hi = if max_scroll.is_finite() {
-                    max_scroll
-                } else {
-                    f32::INFINITY
-                };
+                let hi = finite_or(max_scroll, f32::INFINITY);
                 (f32::NEG_INFINITY, hi)
             }
         }
@@ -299,7 +291,7 @@ impl FixedExtentSnap {
     /// pass through (their lap is unwrapped by construction).
     fn clamp_to_range(&self, offset: f32, max_scroll: f32) -> f32 {
         if self.looping {
-            return if offset.is_finite() { offset } else { 0.0 };
+            return finite_or(offset, 0.0);
         }
         if !offset.is_finite() {
             return 0.0;
@@ -403,7 +395,7 @@ impl FixedExtentSnap {
     /// not apply.
     #[must_use]
     pub fn nearest_representative_offset(&self, target: f32, near: f32) -> f32 {
-        let sanitized = if target.is_finite() { target } else { 0.0 };
+        let sanitized = finite_or(target, 0.0);
         let extent = self.valid_item_extent();
         let Some(count) = self.total_count_i64() else {
             return sanitized;
@@ -416,11 +408,7 @@ impl FixedExtentSnap {
             return sanitized;
         }
         let shifted = ((near - sanitized) / lap).round().mul_add(lap, sanitized);
-        if shifted.is_finite() {
-            shifted
-        } else {
-            sanitized
-        }
+        finite_or(shifted, sanitized)
     }
 
     /// Wraps or clamps `offset` into the canonical finite range:
@@ -430,7 +418,7 @@ impl FixedExtentSnap {
     /// the lap choice never shows.
     #[must_use]
     pub fn normalized_offset(&self, offset: f32) -> f32 {
-        let sanitized = if offset.is_finite() { offset } else { 0.0 };
+        let sanitized = finite_or(offset, 0.0);
         let extent = self.valid_item_extent();
         if extent <= 0.0 {
             return sanitized;
@@ -490,13 +478,13 @@ impl FixedExtentSnap {
     /// lands at `offset`.
     #[must_use]
     pub fn projected_offset(&self, offset: f32, velocity: f32) -> f32 {
-        let start = if offset.is_finite() { offset } else { 0.0 };
+        let start = finite_or(offset, 0.0);
         if !velocity.is_finite() || velocity.total_cmp(&0.0) == Ordering::Equal {
             return start;
         }
         let landing =
             FrictionSimulation::new(FIXED_EXTENT_FRICTION_DRAG, start, velocity).final_x();
-        if landing.is_finite() { landing } else { start }
+        finite_or(landing, start)
     }
 
     /// Settling logical item for a release at `offset` with `velocity`
@@ -538,7 +526,7 @@ impl FixedExtentSnap {
     pub fn ballistic_target_offset(&self, offset: f32, max_scroll: f32, velocity: f32) -> f32 {
         self.ballistic_target_index(offset, max_scroll, velocity)
             .map_or_else(
-                || if offset.is_finite() { offset } else { 0.0 },
+                || finite_or(offset, 0.0),
                 |index| self.clamp_to_range(self.offset_for_index(index), max_scroll),
             )
     }

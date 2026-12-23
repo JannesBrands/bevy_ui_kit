@@ -38,6 +38,7 @@ use super::physics::ScrollAxis;
 use super::physics_primitives::Tolerance;
 use super::state::ScrollViewState;
 use crate::motion::{EasingCurve, UiMotionConfig};
+use crate::numeric::{finite_or, positive_or};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::system::{Commands, Query, Res};
@@ -168,14 +169,14 @@ impl CollapseLink {
         );
         Self {
             scroll,
-            expanded_dp: sanitize_extent(expanded_dp),
-            collapsed_dp: sanitize_extent(collapsed_dp),
+            expanded_dp: positive_or(expanded_dp, 0.0),
+            collapsed_dp: positive_or(collapsed_dp, 0.0),
             pinned: false,
             floating: false,
             snap: false,
             stretch: false,
             stretch_range_dp: DEFAULT_COLLAPSE_STRETCH_RANGE_DP,
-            toolbar_dp: sanitize_extent(collapsed_dp),
+            toolbar_dp: positive_or(collapsed_dp, 0.0),
             bottom_dp: 0.0,
             shrink_dp: 0.0,
             fraction: 0.0,
@@ -220,11 +221,7 @@ impl CollapseLink {
     /// or non-finite values sanitise to `0.0` (no stretch travel).
     #[must_use]
     pub const fn stretch_range_dp(mut self, range_dp: f32) -> Self {
-        self.stretch_range_dp = if range_dp.is_finite() && range_dp > 0.0 {
-            range_dp
-        } else {
-            0.0
-        };
+        self.stretch_range_dp = positive_or(range_dp, 0.0);
         self
     }
 
@@ -233,7 +230,7 @@ impl CollapseLink {
     /// values sanitise to `0.0` (opacity stays `1.0`).
     #[must_use]
     pub const fn toolbar_height_dp(mut self, toolbar_dp: f32) -> Self {
-        self.toolbar_dp = sanitize_extent(toolbar_dp);
+        self.toolbar_dp = positive_or(toolbar_dp, 0.0);
         self
     }
 
@@ -242,7 +239,7 @@ impl CollapseLink {
     /// values sanitise to `0.0`.
     #[must_use]
     pub const fn bottom_height_dp(mut self, bottom_dp: f32) -> Self {
-        self.bottom_dp = sanitize_extent(bottom_dp);
+        self.bottom_dp = positive_or(bottom_dp, 0.0);
         self
     }
 
@@ -274,9 +271,9 @@ impl CollapseLink {
     /// `max(collapsed - bottom - toolbar, 0)`.
     #[must_use]
     pub fn extra_toolbar_height_dp(&self) -> f32 {
-        (sanitize_extent(self.collapsed_dp)
-            - sanitize_extent(self.bottom_dp)
-            - sanitize_extent(self.toolbar_dp))
+        (positive_or(self.collapsed_dp, 0.0)
+            - positive_or(self.bottom_dp, 0.0)
+            - positive_or(self.toolbar_dp, 0.0))
         .max(0.0)
     }
 
@@ -288,7 +285,7 @@ impl CollapseLink {
     pub fn is_pinned_with_opacity_fade(&self) -> bool {
         self.pinned
             && self.floating
-            && sanitize_extent(self.bottom_dp) > 0.0
+            && positive_or(self.bottom_dp, 0.0) > 0.0
             && self.extra_toolbar_height_dp() <= 0.0
     }
 
@@ -301,12 +298,12 @@ impl CollapseLink {
         if self.pinned && !self.is_pinned_with_opacity_fade() {
             return 1.0;
         }
-        let toolbar = sanitize_extent(self.toolbar_dp);
+        let toolbar = positive_or(self.toolbar_dp, 0.0);
         if toolbar <= 0.0 {
             return 1.0;
         }
         let visible_toolbar =
-            self.height_dp() - sanitize_extent(self.bottom_dp) - self.extra_toolbar_height_dp();
+            self.height_dp() - positive_or(self.bottom_dp, 0.0) - self.extra_toolbar_height_dp();
         (visible_toolbar / toolbar).clamp(0.0, 1.0)
     }
 
@@ -316,7 +313,7 @@ impl CollapseLink {
     /// pinned (and for bottomless headers).
     #[must_use]
     pub fn bottom_opacity(&self) -> f32 {
-        let bottom = sanitize_extent(self.bottom_dp);
+        let bottom = positive_or(self.bottom_dp, 0.0);
         if self.pinned || bottom <= 0.0 {
             return 1.0;
         }
@@ -326,7 +323,7 @@ impl CollapseLink {
     /// Returns `expanded_dp - collapsed_dp`, sanitised to `>= 0.0`.
     #[must_use]
     pub fn range_dp(&self) -> f32 {
-        (sanitize_extent(self.expanded_dp) - sanitize_extent(self.collapsed_dp)).max(0.0)
+        (positive_or(self.expanded_dp, 0.0) - positive_or(self.collapsed_dp, 0.0)).max(0.0)
     }
 
     /// Returns the visible header height the current shrink maps
@@ -334,7 +331,7 @@ impl CollapseLink {
     /// extrapolate linearly past `expanded_dp` (the stretch travel).
     #[must_use]
     pub fn height_dp(&self) -> f32 {
-        (sanitize_extent(self.expanded_dp) - self.shrink_dp).max(0.0)
+        (positive_or(self.expanded_dp, 0.0) - self.shrink_dp).max(0.0)
     }
 
     /// Derives the fraction for a shrink offset: `shrink / range`,
@@ -346,7 +343,7 @@ impl CollapseLink {
         if range > 0.0 {
             shrink_dp / range
         } else {
-            let expanded = sanitize_extent(self.expanded_dp);
+            let expanded = positive_or(self.expanded_dp, 0.0);
             if expanded > 0.0 {
                 shrink_dp / expanded
             } else {
@@ -372,13 +369,13 @@ impl CollapseLink {
     fn max_shrink_dp(&self) -> f32 {
         let range = self.range_dp();
         if self.is_pinned_with_opacity_fade() {
-            return (sanitize_extent(self.expanded_dp) - sanitize_extent(self.bottom_dp))
+            return (positive_or(self.expanded_dp, 0.0) - positive_or(self.bottom_dp, 0.0))
                 .max(range);
         }
         if self.pinned {
             return range;
         }
-        sanitize_extent(self.expanded_dp).max(range)
+        positive_or(self.expanded_dp, 0.0).max(range)
     }
 
     /// Advances the link for one frame at scroll `offset` moving
@@ -408,13 +405,9 @@ impl CollapseLink {
     /// attached mid-scroll starts at the matching fraction.
     /// Non-finite inputs sanitise instead of poisoning the state.
     pub fn step(&mut self, dt_secs: f32, offset: f32, velocity: f32, reduced_motion: bool) -> f32 {
-        let offset = sanitize_offset(offset);
-        let velocity = if velocity.is_finite() { velocity } else { 0.0 };
-        let dt = if dt_secs.is_finite() && dt_secs > 0.0 {
-            dt_secs
-        } else {
-            0.0
-        };
+        let offset = finite_or(offset, 0.0);
+        let velocity = finite_or(velocity, 0.0);
+        let dt = positive_or(dt_secs, 0.0);
         let range = self.range_dp();
         let min_shrink = self.min_shrink_dp();
         let max_shrink = self.max_shrink_dp();
@@ -570,16 +563,4 @@ pub fn sync_collapse_links_system(
             .entity(entity)
             .insert(CollapseFraction::new(fraction));
     }
-}
-
-const fn sanitize_extent(value: f32) -> f32 {
-    if value.is_finite() && value > 0.0 {
-        value
-    } else {
-        0.0
-    }
-}
-
-const fn sanitize_offset(value: f32) -> f32 {
-    if value.is_finite() { value } else { 0.0 }
 }

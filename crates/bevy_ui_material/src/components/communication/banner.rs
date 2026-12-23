@@ -47,7 +47,7 @@ use bevy::ui::{
     Overflow, UiRect, UiTransform, Val, Val2,
 };
 use bevy::ui_widgets::Button as UiWidgetButton;
-use bevy_ui_foundation::numeric::fraction_or;
+use bevy_ui_foundation::numeric::{fraction_or, non_negative_or};
 use bevy_ui_foundation::{
     EasingCurve, MainAxisAlignment, OverflowBarAlignment, OverflowBarNode, TextDirection,
     TextScaler, VerticalDirection,
@@ -215,11 +215,7 @@ impl Md3BannerTransition {
     /// Returns the slide-out offset in `dp`, using the measured height.
     #[must_use]
     pub fn slide_offset_dp(&self) -> f32 {
-        let height = if self.measured_height_dp.is_finite() {
-            self.measured_height_dp.max(0.0)
-        } else {
-            0.0
-        };
+        let height = non_negative_or(self.measured_height_dp, 0.0);
         self.slide_offset_fraction() * height
     }
 

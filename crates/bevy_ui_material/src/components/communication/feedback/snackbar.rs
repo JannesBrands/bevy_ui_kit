@@ -16,6 +16,7 @@ use bevy::ui::{
     UiRect, UiTransform, Val,
 };
 use bevy::ui_widgets::Button as UiWidgetButton;
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{
     DISMISS_THRESHOLD, DismissDirection, DismissibleContent, DismissibleDismissed,
     DismissibleState, UiOpacity, numeric::interval_progress, on_dismissible_cancel,
@@ -464,11 +465,7 @@ impl Md3Snackbar {
     /// the inset from the scaffold host, so leave this at 0 there.
     #[must_use]
     pub const fn bottom_inset_dp(mut self, inset_dp: f32) -> Self {
-        self.bottom_inset_dp = if inset_dp.is_finite() && inset_dp > 0.0 {
-            inset_dp
-        } else {
-            0.0
-        };
+        self.bottom_inset_dp = positive_or(inset_dp, 0.0);
         self
     }
 

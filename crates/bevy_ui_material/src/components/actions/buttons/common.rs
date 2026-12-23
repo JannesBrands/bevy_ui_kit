@@ -13,6 +13,7 @@ use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::prelude::{BackgroundColor, BorderColor, Color, Node, Text, TextColor, UiRect, Val};
 use bevy::text::{LetterSpacing, LineHeight, TextFont};
 use bevy::ui::{InteractionDisabled, Pressed};
+use bevy_ui_foundation::numeric::non_negative_or;
 
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
 use crate::core::assets::{Md3ButtonIcon, Md3IconId};
@@ -745,9 +746,7 @@ impl Md3CommonButton {
         // A style padding (`ButtonStyle.padding`, WP-24-6) replaces
         // the variant/tier padding; hostile sides clamp at zero.
         let mut padding = match style.padding_for(spawn_state) {
-            Some(style_padding) => {
-                style_padding.map(|side| if side.is_finite() { side.max(0.0) } else { 0.0 })
-            }
+            Some(style_padding) => style_padding.map(|side| non_negative_or(side, 0.0)),
             None => {
                 if matches!(size, Md3ButtonSize::Baseline) {
                     spec.variant.scaled_baseline_padding_dp(

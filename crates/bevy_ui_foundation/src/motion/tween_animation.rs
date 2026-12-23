@@ -6,6 +6,7 @@ use super::helpers::{
 use super::spring::ReducedMotionStyle;
 use super::timed::{ColorTween, TimedColor, TimedCurve, Tween};
 use crate::core::{AnyUiElement, IntoUiElement, UiStyle};
+use crate::numeric::finite_or;
 use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -152,7 +153,7 @@ impl TweenAnimationBuilder {
     #[must_use]
     pub fn new(begin: f32, end: f32, duration_secs: f32, curve: EasingCurve) -> Self {
         Self {
-            begin: if begin.is_finite() { begin } else { 0.0 },
+            begin: finite_or(begin, 0.0),
             end: if end.is_finite() {
                 end
             } else if begin.is_finite() {

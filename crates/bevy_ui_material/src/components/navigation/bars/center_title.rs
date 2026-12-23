@@ -20,6 +20,7 @@ use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::system::Query;
 use bevy::text::ComputedTextBlock;
 use bevy::ui::{ComputedNode, Node, Val};
+use bevy_ui_foundation::numeric::{finite_or, positive_or};
 
 use super::app_bar::Md3AppBarState;
 
@@ -50,15 +51,6 @@ pub struct Md3AppBarSlots {
     pub rtl: bool,
 }
 
-/// Returns `value` when finite and positive, else `0.0`.
-fn sanitise_width(value: f32) -> f32 {
-    if value.is_finite() && value > 0.0 {
-        value
-    } else {
-        0.0
-    }
-}
-
 /// Effective middle width under Flutter's constraint
 /// `maxWidth = max(total - leading - trailing - 2 * spacing, 0)`
 /// (`navigation_toolbar.dart:131-135`): an over-wide title is laid out at
@@ -70,11 +62,11 @@ fn effective_middle_width_dp(
     title_width_dp: f32,
     spacing_dp: f32,
 ) -> f32 {
-    let total = sanitise_width(total_width_dp);
-    let leading = sanitise_width(leading_width_dp);
-    let trailing = sanitise_width(trailing_width_dp);
-    let spacing = sanitise_width(spacing_dp);
-    let title = sanitise_width(title_width_dp);
+    let total = positive_or(total_width_dp, 0.0);
+    let leading = positive_or(leading_width_dp, 0.0);
+    let trailing = positive_or(trailing_width_dp, 0.0);
+    let spacing = positive_or(spacing_dp, 0.0);
+    let title = positive_or(title_width_dp, 0.0);
     let available = 2.0f32.mul_add(-spacing, total - leading - trailing);
     title.min(available.max(0.0))
 }
@@ -93,10 +85,10 @@ fn centered_middle_start_dp(
     title_width_dp: f32,
     spacing_dp: f32,
 ) -> f32 {
-    let total = sanitise_width(total_width_dp);
-    let leading = sanitise_width(leading_width_dp);
-    let trailing = sanitise_width(trailing_width_dp);
-    let spacing = sanitise_width(spacing_dp);
+    let total = positive_or(total_width_dp, 0.0);
+    let leading = positive_or(leading_width_dp, 0.0);
+    let trailing = positive_or(trailing_width_dp, 0.0);
+    let spacing = positive_or(spacing_dp, 0.0);
     let title = effective_middle_width_dp(
         total_width_dp,
         leading_width_dp,
@@ -128,10 +120,10 @@ fn center_title_shift_dp(
     title_width_dp: f32,
     spacing_dp: f32,
 ) -> f32 {
-    let total = sanitise_width(total_width_dp);
-    let leading = sanitise_width(leading_width_dp);
-    let trailing = sanitise_width(trailing_width_dp);
-    let spacing = sanitise_width(spacing_dp);
+    let total = positive_or(total_width_dp, 0.0);
+    let leading = positive_or(leading_width_dp, 0.0);
+    let trailing = positive_or(trailing_width_dp, 0.0);
+    let spacing = positive_or(spacing_dp, 0.0);
     let title = effective_middle_width_dp(
         total_width_dp,
         leading_width_dp,
@@ -151,7 +143,7 @@ fn center_title_shift_dp(
         spacing_dp,
     );
     let shift = start - baseline_start;
-    if shift.is_finite() { shift } else { 0.0 }
+    finite_or(shift, 0.0)
 }
 
 /// Pre-layout fallback shift: without a measured toolbar width or title
@@ -161,8 +153,8 @@ fn center_title_shift_dp(
 /// the estimated slot widths alone determine the shift.
 fn fallback_center_title_shift_dp(estimated_leading_dp: f32, estimated_trailing_dp: f32) -> f32 {
     let shift =
-        (sanitise_width(estimated_trailing_dp) - sanitise_width(estimated_leading_dp)) * 0.5;
-    if shift.is_finite() { shift } else { 0.0 }
+        (positive_or(estimated_trailing_dp, 0.0) - positive_or(estimated_leading_dp, 0.0)) * 0.5;
+    finite_or(shift, 0.0)
 }
 
 /// Measured width of `entity` in dp, converted through the computed
@@ -171,7 +163,7 @@ fn fallback_center_title_shift_dp(estimated_leading_dp: f32, estimated_trailing_
 /// headless host without `UiPlugin`).
 fn measured_width(entity: Entity, computed: &Query<&ComputedNode>) -> Option<f32> {
     let node = computed.get(entity).ok()?;
-    let width = sanitise_width(node.size().x * node.inverse_scale_factor);
+    let width = positive_or(node.size().x * node.inverse_scale_factor, 0.0);
     (width > 0.0).then_some(width)
 }
 
@@ -190,16 +182,16 @@ fn measured_middle_width(
 ) -> Option<f32> {
     let kids = children.get(body).ok()?;
     let body_width = computed.get(body).map_or(0.0, |node| {
-        sanitise_width(node.size().x * node.inverse_scale_factor)
+        positive_or(node.size().x * node.inverse_scale_factor, 0.0)
     });
     let mut measured = None::<f32>;
     for child in kids.iter().copied() {
         let node = computed.get(child).ok();
         let inverse = node.map_or(1.0, |node| node.inverse_scale_factor);
-        let node_width = node.map(|node| sanitise_width(node.size().x * inverse));
+        let node_width = node.map(|node| positive_or(node.size().x * inverse, 0.0));
         let width = match (node_width, blocks.get(child)) {
             (Some(width), _) if width > body_width + 1.0 => body_width,
-            (_, Ok(block)) => sanitise_width(block.buffer().width() * inverse),
+            (_, Ok(block)) => positive_or(block.buffer().width() * inverse, 0.0),
             (Some(width), Err(_)) => width,
             (None, Err(_)) => continue,
         };
@@ -212,8 +204,8 @@ fn measured_middle_width(
 /// relative to the row width in `bevy_ui`).
 fn padding_extent(value: Val, total_width_dp: f32) -> f32 {
     match value {
-        Val::Px(px) => sanitise_width(px),
-        Val::Percent(percent) => sanitise_width(total_width_dp * percent * 0.01),
+        Val::Px(px) => positive_or(px, 0.0),
+        Val::Percent(percent) => positive_or(total_width_dp * percent * 0.01, 0.0),
         _ => 0.0,
     }
 }
@@ -290,11 +282,11 @@ pub(crate) fn sync_app_bar_center_title_system(
                 let leading_slot = slots
                     .leading
                     .and_then(|entity| measured_width(entity, &computed))
-                    .unwrap_or_else(|| sanitise_width(slots.estimated_leading_dp));
+                    .unwrap_or_else(|| positive_or(slots.estimated_leading_dp, 0.0));
                 let trailing_slot = slots
                     .trailing
                     .and_then(|entity| measured_width(entity, &computed))
-                    .unwrap_or_else(|| sanitise_width(slots.estimated_trailing_dp));
+                    .unwrap_or_else(|| positive_or(slots.estimated_trailing_dp, 0.0));
                 center_title_shift_dp(
                     total_width,
                     start_padding + leading_slot,

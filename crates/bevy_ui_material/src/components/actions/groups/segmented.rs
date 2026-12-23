@@ -4,6 +4,7 @@ use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::system::Commands;
 use bevy::prelude::Color;
+use bevy_ui_foundation::numeric::non_negative_or;
 
 use crate::core::assets::Md3IconId;
 use crate::foundations::theme::Md3Theme;
@@ -312,9 +313,7 @@ pub(super) fn segmented_segment_width(
                 .mul_add(2.0, 0.0)
         },
         |padding| {
-            let sanitised = |side: f32| {
-                if side.is_finite() { side.max(0.0) } else { 0.0 }
-            };
+            let sanitised = |side: f32| non_negative_or(side, 0.0);
             sanitised(padding[0]) + sanitised(padding[2])
         },
     );

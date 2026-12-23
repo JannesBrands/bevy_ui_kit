@@ -36,7 +36,7 @@ use crate::core::ParentElement;
 use crate::core::Styled;
 use crate::core::UiStyle;
 use crate::layout::SafeAreaNode;
-use crate::numeric::usize_to_f32;
+use crate::numeric::{finite_or, non_negative_or, usize_to_f32};
 use bevy::camera::visibility::Visibility;
 use bevy::color::Color;
 use bevy::ecs::change_detection::DetectChanges;
@@ -186,11 +186,7 @@ impl VirtualListState {
         Self {
             total_count,
             item_extent_px: sanitized_item_extent_px(item_extent_px),
-            viewport_extent_px: if viewport_extent_px.is_finite() {
-                viewport_extent_px.max(0.0)
-            } else {
-                0.0
-            },
+            viewport_extent_px: non_negative_or(viewport_extent_px, 0.0),
             ..Self::default()
         }
     }
@@ -299,11 +295,7 @@ impl VirtualListState {
 
     /// Updates the viewport extent and clamps the current scroll offset.
     pub const fn set_viewport_extent(&mut self, extent_px: f32) {
-        self.viewport_extent_px = if extent_px.is_finite() {
-            extent_px.max(0.0)
-        } else {
-            0.0
-        };
+        self.viewport_extent_px = non_negative_or(extent_px, 0.0);
         self.clamp_scroll();
     }
 
@@ -1261,11 +1253,7 @@ pub fn sync_virtual_lists_system(
                 .as_ref()
                 .map(|scroll| main_of(axis, scroll.offset)),
         );
-        let requested_offset = if requested_offset.is_finite() {
-            requested_offset
-        } else {
-            0.0
-        };
+        let requested_offset = finite_or(requested_offset, 0.0);
 
         let total_extent = usize_to_f32(state.total_count) * state.item_extent_px;
         let max_scroll = (total_extent - viewport).max(0.0);

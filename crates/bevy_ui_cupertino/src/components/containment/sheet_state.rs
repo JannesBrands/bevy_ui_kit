@@ -5,7 +5,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::event::EntityEvent;
 use bevy::ecs::resource::Resource;
 use bevy_ui_foundation::motion::ReducedMotionStyle;
-use bevy_ui_foundation::numeric::VelocitySmoother;
+use bevy_ui_foundation::numeric::{VelocitySmoother, fraction_or};
 use bevy_ui_foundation::{EasingCurve, TimedCurve};
 
 // Sheets
@@ -403,11 +403,7 @@ impl CupertinoSheetState {
 
     /// Writes covered progress without marking the sheet manually driven.
     pub(super) const fn drive_covered_progress(&mut self, covered_progress: f32) {
-        self.covered_progress = if covered_progress.is_finite() {
-            covered_progress.clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
+        self.covered_progress = fraction_or(covered_progress, 0.0);
     }
 
     /// Covered progress shaped by Flutter's secondary curve

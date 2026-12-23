@@ -58,11 +58,7 @@ impl Md3ElevationTransition {
         self.from_dp = non_negative_or(from_dp, 0.0);
         self.to_dp = non_negative_or(to_dp, 0.0);
         self.elapsed_secs = 0.0;
-        self.duration_secs = if duration_secs.is_finite() {
-            duration_secs.max(0.0)
-        } else {
-            0.0
-        };
+        self.duration_secs = non_negative_or(duration_secs, 0.0);
     }
 
     /// Advances the transition by `delta_secs` and returns the current `dp`.

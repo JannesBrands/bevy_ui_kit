@@ -8,6 +8,7 @@
 use super::physics::{ScrollAxis, ScrollPhysics};
 use super::state::ScrollViewState;
 use super::state::sanitize_offset_component;
+use crate::numeric::{finite_or, fraction_or, positive_or};
 use bevy::math::Vec2;
 
 impl ScrollViewState {
@@ -55,9 +56,7 @@ impl ScrollViewState {
         } else {
             self.finite_min_offset()
         };
-        let finite_component = |target: f32, current: f32| {
-            if target.is_finite() { target } else { current }
-        };
+        let finite_component = |target: f32, current: f32| finite_or(target, current);
         let mut target = self.offset;
         match self.axis {
             ScrollAxis::Horizontal => target.x = finite_component(boundary.x, target.x),
@@ -81,13 +80,7 @@ impl ScrollViewState {
     pub fn scroll_by_page(&mut self, forward: bool) -> Vec2 {
         let min = self.finite_min_offset();
         let max = self.finite_max_offset();
-        let page_component = |viewport: f32| {
-            if viewport.is_finite() && viewport > 0.0 {
-                viewport
-            } else {
-                0.0
-            }
-        };
+        let page_component = |viewport: f32| positive_or(viewport, 0.0);
         let step = |current: f32, viewport: f32, lo: f32, hi: f32| {
             let delta = page_component(viewport);
             let delta = if forward { delta } else { -delta };
@@ -276,25 +269,14 @@ impl ScrollViewState {
 /// other axis — an infinite minimum has no legal reading, unlike an
 /// infinite maximum (unbounded content).
 pub(super) const fn sanitize_min_extent(min_extent: Vec2) -> Vec2 {
-    Vec2::new(
-        sanitize_min_component(min_extent.x),
-        sanitize_min_component(min_extent.y),
-    )
-}
-
-const fn sanitize_min_component(value: f32) -> f32 {
-    if value.is_finite() { value } else { 0.0 }
+    Vec2::new(finite_or(min_extent.x, 0.0), finite_or(min_extent.y, 0.0))
 }
 
 /// Sanitizes an anchor fraction: finite values clamp into
 /// `0.0..=1.0`, non-finite values read as `0.0` (the start edge —
 /// today's behaviour).
 pub(super) const fn sanitize_anchor(anchor: f32) -> f32 {
-    if anchor.is_finite() {
-        anchor.clamp(0.0, 1.0)
-    } else {
-        0.0
-    }
+    fraction_or(anchor, 0.0)
 }
 
 /// One max-offset component for clamping: `NaN` and `-∞` become `0`,

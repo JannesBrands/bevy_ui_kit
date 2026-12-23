@@ -28,6 +28,7 @@
 //! paints, so an unconsumed spec is visually inert rather than a
 //! fake frosted-glass effect.
 
+use crate::numeric::non_negative_or;
 use bevy::ecs::component::Component;
 
 /// Identity 4x5 colour matrix (no colour filtering).
@@ -60,22 +61,13 @@ pub struct UiBackdropFilter {
     pub enabled: bool,
 }
 
-/// Clamps a blur sigma to a finite, non-negative value.
-const fn sanitize_sigma(sigma_dp: f32) -> f32 {
-    if sigma_dp.is_finite() {
-        sigma_dp.max(0.0)
-    } else {
-        0.0
-    }
-}
-
 impl UiBackdropFilter {
     /// Creates a specification from raw parameters, sanitising the
     /// sigma to a finite, non-negative value.
     #[must_use]
     pub const fn new(sigma_dp: f32, color_matrix: [f32; 20], enabled: bool) -> Self {
         Self {
-            sigma_dp: sanitize_sigma(sigma_dp),
+            sigma_dp: non_negative_or(sigma_dp, 0.0),
             color_matrix,
             enabled,
         }
@@ -86,7 +78,7 @@ impl UiBackdropFilter {
     #[must_use]
     pub const fn blur_only(sigma_dp: f32) -> Self {
         Self {
-            sigma_dp: sanitize_sigma(sigma_dp),
+            sigma_dp: non_negative_or(sigma_dp, 0.0),
             color_matrix: IDENTITY_COLOR_MATRIX,
             enabled: true,
         }

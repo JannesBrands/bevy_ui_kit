@@ -11,6 +11,7 @@ use super::table_decoration::{
 use crate::core::{
     AnyUiElement, IntoUiElement, ParentElement, Styled, UiStyle, resolve_spawn_direction,
 };
+use crate::numeric::positive_or;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::system::Commands;
 use bevy::ui::{
@@ -101,14 +102,7 @@ impl TableColumnWidth {
     #[must_use]
     pub(super) fn track(self) -> RepeatedGridTrack {
         match self {
-            Self::Flex(factor) => RepeatedGridTrack::flex(
-                1_u16,
-                if factor.is_finite() && factor > 0.0 {
-                    factor
-                } else {
-                    1.0
-                },
-            ),
+            Self::Flex(factor) => RepeatedGridTrack::flex(1_u16, positive_or(factor, 1.0)),
             Self::Fixed(px) => RepeatedGridTrack::px(1_u16, non_negative_or(px, 0.0)),
             // A fraction of the table width reads as the same share in
             // percent; the runtime pass retains this native track and
@@ -121,14 +115,9 @@ impl TableColumnWidth {
                     0.0
                 },
             ),
-            Self::Percent(percent) => RepeatedGridTrack::percent(
-                1_u16,
-                if percent.is_finite() {
-                    percent.max(0.0)
-                } else {
-                    0.0
-                },
-            ),
+            Self::Percent(percent) => {
+                RepeatedGridTrack::percent(1_u16, non_negative_or(percent, 0.0))
+            }
             // Spawn approximation: intrinsic columns start content-sized;
             // the runtime pass replaces them with priced pixel tracks.
             Self::Intrinsic { .. } | Self::Auto => RepeatedGridTrack::auto(1_u16),

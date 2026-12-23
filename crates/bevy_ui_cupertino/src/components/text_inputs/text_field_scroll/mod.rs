@@ -58,6 +58,7 @@ use bevy::math::Vec2;
 use bevy::text::{ComputedTextBlock, Justify, TextLayoutInfo};
 use bevy::time::Time;
 use bevy::ui::{ComputedNode, ScrollPosition};
+use bevy_ui_foundation::numeric::{finite_or, positive_or};
 use bevy_ui_foundation::text::grapheme_count;
 use bevy_ui_foundation::{
     AxisDirection, ScrollAxis, ScrollViewState, SelectionHandleSide, TextAffinity,
@@ -138,7 +139,7 @@ fn minimal_scroll_offset(
     content: f32,
     padding: f32,
 ) -> f32 {
-    let finite_or = |value: f32, fallback: f32| if value.is_finite() { value } else { fallback };
+    let finite_or = |value: f32, fallback: f32| finite_or(value, fallback);
     let viewport = finite_or(viewport, 0.0).max(0.0);
     let content = finite_or(content, 0.0).max(0.0);
     let caret_extent = finite_or(caret_extent, 0.0).max(0.0);
@@ -495,16 +496,8 @@ fn build_snapshot(
         rtl,
         justify: text_justify(state.text_align, rtl),
         focused: state.focused,
-        scroll_padding_dp: if state.scroll_padding_dp.is_finite() && state.scroll_padding_dp > 0.0 {
-            state.scroll_padding_dp
-        } else {
-            0.0
-        },
-        caret_width_dp: if state.cursor_width_dp.is_finite() && state.cursor_width_dp > 0.0 {
-            state.cursor_width_dp
-        } else {
-            CARET_WIDTH_DP
-        },
+        scroll_padding_dp: positive_or(state.scroll_padding_dp, 0.0),
+        caret_width_dp: positive_or(state.cursor_width_dp, CARET_WIDTH_DP),
         line_height_dp: laid_line_height.unwrap_or(fallback_line_height),
         reserved_lines: reserved_line_count(state),
         expands: state.expands,

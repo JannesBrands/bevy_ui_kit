@@ -16,7 +16,7 @@ use super::constants::{
     TRACK_GAP_RAMP_THRESHOLD, WAVE_DURATION_SECS, WAVE_INDETERMINATE_FILL_DURATION_SECS,
 };
 use super::progress_nodes::fast_out_slow_in;
-use bevy_ui_foundation::numeric::{fraction_or, non_negative_or, positive_or};
+use bevy_ui_foundation::numeric::{finite_or, fraction_or, non_negative_or, positive_or};
 
 /// Layout family of a progress indicator.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
@@ -472,11 +472,7 @@ impl Md3ProgressState {
         match self.kind {
             Md3ProgressKind::Determinate(_) => 0.0,
             Md3ProgressKind::Indeterminate => {
-                let phase = if self.wave_phase.is_finite() {
-                    self.wave_phase
-                } else {
-                    0.0
-                };
+                let phase = finite_or(self.wave_phase, 0.0);
                 phase - phase.floor()
             }
         }

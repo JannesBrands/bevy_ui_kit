@@ -4,6 +4,7 @@ use super::{
     NAV_BAR_MIN_SCALE_FACTOR, Node, Query, Res, TextLayout, Val,
 };
 use crate::components::shared::spawn_text_styled_with_size;
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{SafeAreaNode, TextScaler, ViewInsets};
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -102,19 +103,11 @@ pub(super) fn sync_cupertino_scaffold_bottom_inset_system(
     targets: Query<&CupertinoScaffoldBottomInset>,
     mut contents: Query<&mut Node>,
 ) {
-    let view_bottom = view_insets.as_deref().map_or(0.0, |insets| {
-        if insets.bottom.is_finite() && insets.bottom > 0.0 {
-            insets.bottom
-        } else {
-            0.0
-        }
-    });
+    let view_bottom = view_insets
+        .as_deref()
+        .map_or(0.0, |insets| positive_or(insets.bottom, 0.0));
     for target in &targets {
-        let base = if target.opaque_base_dp.is_finite() && target.opaque_base_dp > 0.0 {
-            target.opaque_base_dp
-        } else {
-            0.0
-        };
+        let base = positive_or(target.opaque_base_dp, 0.0);
         // Flutter's branch shape (`tab_scaffold.dart:314-341`): with
         // resize, a view inset at least the bar height wins (no double
         // pad); below it the opaque bar height pads instead. Without

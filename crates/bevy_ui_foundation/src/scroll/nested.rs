@@ -27,6 +27,7 @@
 use super::physics::ScrollAxis;
 use super::physics::ScrollPhysics;
 use super::state::ScrollViewState;
+use crate::numeric::positive_or;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::math::Vec2;
@@ -119,12 +120,8 @@ impl NestedScrollCoordinator {
     /// Sets the collapsible header extent in logical pixels
     /// (non-finite or negative values sanitize to `0.0`, no cap).
     #[must_use]
-    pub fn with_header_extent_px(mut self, header_extent_px: f32) -> Self {
-        self.header_extent_px = if header_extent_px.is_finite() && header_extent_px > 0.0 {
-            header_extent_px
-        } else {
-            0.0
-        };
+    pub const fn with_header_extent_px(mut self, header_extent_px: f32) -> Self {
+        self.header_extent_px = positive_or(header_extent_px, 0.0);
         self
     }
 

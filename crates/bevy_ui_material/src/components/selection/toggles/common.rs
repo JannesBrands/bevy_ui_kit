@@ -24,6 +24,7 @@ use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::{Text, TextColor};
 use bevy::text::{FontSize, TextFont};
 use bevy::ui::{AlignItems, FlexDirection, InlineDirection, Node, Val};
+use bevy_ui_foundation::numeric::fraction_or;
 
 /// Interactive target size of a checkbox, radio button, or switch in logical
 /// pixels.
@@ -229,11 +230,7 @@ const CHECKBOX_MID_PROGRESS: f32 = 0.5;
 /// and grows over the second half of the toggle, `0.0..=1.0`.
 #[must_use]
 pub(super) fn checkbox_glyph_scale(progress: f32) -> f32 {
-    let t = if progress.is_finite() {
-        progress.clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
+    let t = fraction_or(progress, 0.0);
     ((t - CHECKBOX_MID_PROGRESS) * 2.0).clamp(0.0, 1.0)
 }
 
@@ -243,11 +240,7 @@ pub(super) fn checkbox_glyph_scale(progress: f32) -> f32 {
 /// 2`, `checkbox.dart:756-761`) and expands it back to 18 dp.
 #[must_use]
 pub(super) fn checkbox_morph_extent_dp(progress: f32) -> f32 {
-    let t = if progress.is_finite() {
-        progress.clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
+    let t = fraction_or(progress, 0.0);
     let inset = ((t - CHECKBOX_MID_PROGRESS).abs() * 2.0).mul_add(-1.0, 1.0);
     CHECKBOX_STROKE_DP.mul_add(-inset, SELECTION_INDICATOR_DP)
 }

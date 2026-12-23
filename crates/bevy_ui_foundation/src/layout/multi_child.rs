@@ -18,8 +18,8 @@
 
 use super::box_constraints::BoxConstraints;
 use super::runtime_common::{
-    AXES, EXACT_F32_EPSILON, PassThroughNode, RUNTIME_DELTA, RuntimeAxis, axis_index,
-    content_extent, margin_axis_px, padding_border_extent, parent_probe,
+    AXES, PassThroughNode, RUNTIME_DELTA, RuntimeAxis, axis_index, bound_changed, content_extent,
+    margin_axis_px, padding_border_extent, parent_probe, px_bound, px_matches_recorded,
 };
 use super::runtime_flex::{FlexChildKind, FlexContainerNode};
 use crate::numeric::finite_or;
@@ -29,22 +29,6 @@ use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::system::Query;
 use bevy::math::Vec2;
 use bevy::ui::{BoxSizing, ComputedNode, Node, PositionType, Val};
-
-/// The finite, non-negative pixel value of a bound, if it is one.
-pub(super) const fn px_bound(value: Val) -> Option<f32> {
-    match value {
-        Val::Px(px) if px.is_finite() => Some(px.max(0.0)),
-        _ => None,
-    }
-}
-
-/// Whether `current` is the pixel value `recorded` (within epsilon).
-pub(super) fn px_matches_recorded(current: Val, recorded: Option<f32>) -> bool {
-    matches!(
-        (current, recorded),
-        (Val::Px(px), Some(fill)) if (px - fill).abs() <= EXACT_F32_EPSILON
-    )
-}
 
 /// The priced content-box interval for one delegate-driven root,
 /// plus the snapshot values the extent writes need.
@@ -223,17 +207,6 @@ pub(super) fn resolve_own_size(
         applied[index] = Some(border_target);
     }
     Vec2::new(own[0], own[1])
-}
-
-/// Whether writing `desired` over `current` changes the node (pixel
-/// values compare within [`RUNTIME_DELTA`], everything else exactly).
-fn bound_changed(current: Val, desired: Val) -> bool {
-    match (current, desired) {
-        (Val::Px(current_px), Val::Px(desired_px)) => {
-            (current_px - desired_px).abs() > RUNTIME_DELTA
-        }
-        _ => current != desired,
-    }
 }
 
 /// Writes one bound when it actually changes.

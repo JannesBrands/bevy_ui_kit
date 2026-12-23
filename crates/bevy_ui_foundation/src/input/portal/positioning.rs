@@ -11,6 +11,7 @@ use crate::input::overlay_anchor::{
     AnchorAlign, AnchorSide, OverlayAnchorPlacement, ancestor_root_rect, anchored_menu_position,
     anchored_position, anchored_position_flipped, anchored_position_in_viewport,
 };
+use crate::numeric::positive_or;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::query::Has;
@@ -297,11 +298,7 @@ pub fn position_overlay_portals_system(
             continue;
         }
         let scale = portal_computed.map_or(1.0, |computed| computed.inverse_scale_factor);
-        let scale = if scale.is_finite() && scale > 0.0 {
-            scale
-        } else {
-            1.0
-        };
+        let scale = positive_or(scale, 1.0);
         let portal_size = portal_computed.map_or_default(|computed| computed.size() * scale);
         let parent = child_of.map(ChildOf::parent);
         let parent_rect = parent

@@ -13,6 +13,7 @@ use bevy::picking::events::{PointerDrag, PointerDragEnd, PointerDragStart};
 use bevy::time::Time;
 use bevy::ui::{BackgroundColor, ComputedNode, Node, PositionType, UiTransform};
 use bevy_ui_foundation::motion::ReducedMotionStyle;
+use bevy_ui_foundation::numeric::{finite_or, positive_or};
 use bevy_ui_foundation::{
     EasingCurve, PointerSpace, TickerGate, TimedCurve, UiMotionConfig, UiOpacity,
 };
@@ -314,12 +315,8 @@ impl CupertinoPageTransition {
     /// (Flutter's `max(dragAreaWidth, _kBackGestureWidth)`,
     /// `cupertino/route.dart:794-804`).
     #[must_use]
-    pub fn effective_edge_dp(&self) -> f32 {
-        let inset = if self.edge_inset_dp.is_finite() && self.edge_inset_dp > 0.0 {
-            self.edge_inset_dp
-        } else {
-            0.0
-        };
+    pub const fn effective_edge_dp(&self) -> f32 {
+        let inset = positive_or(self.edge_inset_dp, 0.0);
         inset.max(PAGE_BACK_GESTURE_EDGE_DP)
     }
 
@@ -480,11 +477,7 @@ impl CupertinoPageTransition {
     /// threshold stays and anything else pops.
     #[must_use]
     pub fn drag_end(&mut self, velocity_per_sec: f32) -> CupertinoBackSwipeDecision {
-        let velocity = if velocity_per_sec.is_finite() {
-            velocity_per_sec
-        } else {
-            self.swipe_velocity
-        };
+        let velocity = finite_or(velocity_per_sec, self.swipe_velocity);
         let animate_forward = if velocity.abs() >= PAGE_BACK_MIN_FLING_VELOCITY_PER_SEC {
             velocity <= 0.0
         } else {
@@ -545,11 +538,7 @@ fn nearest_transition(
 fn page_width_px(nodes: &Query<&ComputedNode>, page: Entity) -> f32 {
     if let Ok(computed) = nodes.get(page) {
         let inverse = computed.inverse_scale_factor;
-        let inverse = if inverse.is_finite() && inverse > 0.0 {
-            inverse
-        } else {
-            1.0
-        };
+        let inverse = positive_or(inverse, 1.0);
         let width = computed.size().x * inverse;
         if width.is_finite() && width > 0.0 {
             return width;

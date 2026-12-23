@@ -24,6 +24,7 @@ use bevy::picking::events::PointerPress;
 use bevy::ui::{Outline, Val};
 use bevy::ui_widgets::{Activate, Button as UiWidgetButton, Checkbox as UiCheckbox};
 use bevy::window::PrimaryWindow;
+use bevy_ui_foundation::numeric::non_negative_or;
 use bevy_ui_foundation::{
     FocusKeyFrameState, FocusSurfaceState, NativeTabNavigationActive, TabGroupGatherable,
 };
@@ -306,11 +307,8 @@ pub fn sync_focus_ring_visual_system(
                 resolve_scheme(&theme, scheme_cache.as_deref_mut()).secondary
             });
             let desired = Outline::new(
-                Val::Px(sanitize_ring_dimension(ring.width_dp, FOCUS_RING_WIDTH_DP)),
-                Val::Px(sanitize_ring_dimension(
-                    ring.offset_dp,
-                    FOCUS_RING_OFFSET_DP,
-                )),
+                Val::Px(non_negative_or(ring.width_dp, FOCUS_RING_WIDTH_DP)),
+                Val::Px(non_negative_or(ring.offset_dp, FOCUS_RING_OFFSET_DP)),
                 color,
             );
             if let Some(mut outline) = outline {
@@ -326,16 +324,6 @@ pub fn sync_focus_ring_visual_system(
                 *outline = desired;
             }
         }
-    }
-}
-
-/// Sanitises one focus-ring dimension: finite values clamp to `>= 0.0`,
-/// non-finite values fall back to the Material token.
-const fn sanitize_ring_dimension(value_dp: f32, fallback_dp: f32) -> f32 {
-    if value_dp.is_finite() {
-        value_dp.max(0.0)
-    } else {
-        fallback_dp
     }
 }
 

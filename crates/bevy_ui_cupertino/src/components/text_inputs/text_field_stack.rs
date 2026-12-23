@@ -47,6 +47,7 @@ use bevy::math::Vec2;
 use bevy::text::{LineBreak, TextReadWriteMode};
 use bevy::ui::ScrollPosition;
 use bevy::ui_widgets::TextInput;
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::scroll::{ScrollPhysics, ScrollViewState};
 use bevy_ui_foundation::{IntoUiElement, ScrollAxis, ScrollView, Styled};
 
@@ -192,16 +193,8 @@ fn reserved_height_for_lines(
     vertical_padding_dp: f32,
     line_height_dp: f32,
 ) -> f32 {
-    let padding = if vertical_padding_dp.is_finite() && vertical_padding_dp > 0.0 {
-        vertical_padding_dp
-    } else {
-        0.0
-    };
-    let line = if line_height_dp.is_finite() && line_height_dp > 0.0 {
-        line_height_dp
-    } else {
-        0.0
-    };
+    let padding = positive_or(vertical_padding_dp, 0.0);
+    let line = positive_or(line_height_dp, 0.0);
     let lines = if multiline {
         min_lines.unwrap_or(1).max(1)
     } else {

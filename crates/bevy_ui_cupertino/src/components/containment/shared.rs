@@ -25,6 +25,7 @@ use bevy::ui::{
     Node, Overflow, PositionType, UiRect, Val,
 };
 use bevy::ui_widgets::{Button, ModalDialog, ModalDialogBarrier, RequestClose};
+use bevy_ui_foundation::numeric::{non_negative_or, positive_or};
 use bevy_ui_foundation::{EasingCurve, SpringScalar};
 
 /// Transparent fill used by list tiles in their idle state.
@@ -217,11 +218,7 @@ pub(super) fn spawn_hairline_sized(
     theme: &CupertinoThemeData,
 ) -> Entity {
     let inset = inset_start_dp.max(0.0);
-    let thickness = if thickness_dp.is_finite() {
-        thickness_dp.max(0.0)
-    } else {
-        0.0
-    };
+    let thickness = non_negative_or(thickness_dp, 0.0);
     commands
         .spawn((
             CupertinoHairline {
@@ -285,19 +282,11 @@ pub fn hairline_thickness_dp(
     physical_pixel: bool,
     inverse_scale_factor: f32,
 ) -> f32 {
-    let base = if thickness_dp.is_finite() {
-        thickness_dp.max(0.0)
-    } else {
-        0.0
-    };
+    let base = non_negative_or(thickness_dp, 0.0);
     if !physical_pixel {
         return base;
     }
-    let inverse = if inverse_scale_factor.is_finite() && inverse_scale_factor > 0.0 {
-        inverse_scale_factor
-    } else {
-        1.0
-    };
+    let inverse = positive_or(inverse_scale_factor, 1.0);
     base * inverse
 }
 

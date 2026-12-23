@@ -54,7 +54,7 @@
 use super::align::Alignment;
 use super::box_constraints::BoxConstraints;
 use super::runtime_alignment::CustomAlignmentNode;
-use super::runtime_common::PassThroughNode;
+use super::runtime_common::{PassThroughNode, px_bound};
 use super::runtime_escape::{
     BoxConstraintsTransformFn, ConstraintsTransformBoxNode, OverflowBoxNode, SizedOverflowBoxNode,
     UnconstrainedBoxNode,
@@ -89,14 +89,6 @@ const fn stored_bound(value: f32) -> Option<f32> {
         Some(sanitized)
     } else {
         None
-    }
-}
-
-/// The finite pixel value of a spawn extent, if it is one.
-const fn px_extent(value: Val) -> Option<f32> {
-    match value {
-        Val::Px(px) if px.is_finite() => Some(px.max(0.0)),
-        _ => None,
     }
 }
 
@@ -558,8 +550,8 @@ impl IntoUiElement for SizedOverflowBox {
         // The requested size is the spawn pixel extent (Flutter's
         // `requestedSize`); a non-pixel extent retuned through
         // `Styled` keeps the classic static behaviour on that axis.
-        let requested_width = px_extent(style.width);
-        let requested_height = px_extent(style.height);
+        let requested_width = px_bound(style.width);
+        let requested_height = px_bound(style.height);
         let root = style.spawn_node_entity(commands, parent);
         if custom_alignment {
             commands

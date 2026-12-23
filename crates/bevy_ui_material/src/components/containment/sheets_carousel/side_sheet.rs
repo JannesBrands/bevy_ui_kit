@@ -29,6 +29,7 @@ use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::ui::{
     AlignItems, AlignSelf, Display, FlexDirection, JustifyContent, Node, PositionType, UiRect, Val,
 };
+use bevy_ui_foundation::numeric::fraction_or;
 
 /// Corner radius of the interior edge of a Material Design 3 side sheet.
 pub const SIDE_SHEET_MODAL_RADIUS_DP: f32 = 16.0;
@@ -262,11 +263,7 @@ impl Md3SideSheet {
     /// Sets the modal barrier alpha (default 0.32).
     #[must_use]
     pub const fn barrier_alpha(mut self, alpha: f32) -> Self {
-        self.options.barrier_alpha = if alpha.is_finite() {
-            alpha.clamp(0.0, 1.0)
-        } else {
-            0.32
-        };
+        self.options.barrier_alpha = fraction_or(alpha, 0.32);
         self
     }
 

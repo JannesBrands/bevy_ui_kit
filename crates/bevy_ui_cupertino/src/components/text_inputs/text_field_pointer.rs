@@ -26,6 +26,7 @@ use bevy::picking::events::{PointerCancel, PointerDrag, PointerDragEnd, PointerP
 use bevy::picking::pointer::PointerButton;
 use bevy::text::TextLayoutInfo;
 use bevy::ui::{ComputedNode, UiGlobalTransform};
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::text::grapheme_count;
 use bevy_ui_foundation::{
     PointerSpace, SelectionHandle, TextGlyphHit, grapheme_hit_at_pointer, is_selection_handle,
@@ -95,12 +96,7 @@ impl ValueTextLayouts<'_, '_> {
         let (_, computed, transform) = self.layout_of(owner)?;
         let physical = self.space.to_physical(pointer_position, computed);
         let content = text_layout_pointer_position(physical, computed, transform)?;
-        let inverse =
-            if computed.inverse_scale_factor.is_finite() && computed.inverse_scale_factor > 0.0 {
-                computed.inverse_scale_factor
-            } else {
-                1.0
-            };
+        let inverse = positive_or(computed.inverse_scale_factor, 1.0);
         Some(content * inverse)
     }
 }

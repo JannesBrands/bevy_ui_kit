@@ -23,6 +23,7 @@ use super::two_dimensional_viewport::TwoDimensionalVicinity;
 use super::two_dimensional_viewport::TwoDimensionalViewportDelegate;
 use super::two_dimensional_viewport::TwoDimensionalViewportLayout;
 use super::two_dimensional_viewport::TwoDimensionalViewportView;
+use super::two_dimensional_viewport::sane_extent_vec;
 use crate::core::IntoUiElement;
 use crate::core::Styled;
 use crate::core::UiStyle;
@@ -70,11 +71,11 @@ impl TwoDimensionalGridDelegate {
     /// Full content extent (columns/rows times cells plus gaps).
     #[must_use]
     pub fn content_extent_px(&self) -> Vec2 {
-        let cell = sane_cell(self.cell_extent_px);
+        let cell = sane_extent_vec(self.cell_extent_px);
         if self.columns == 0 || self.rows == 0 || cell.x <= 0.0 || cell.y <= 0.0 {
             return Vec2::ZERO;
         }
-        let spacing = sane_spacing(self.spacing_px);
+        let spacing = sane_extent_vec(self.spacing_px);
         Vec2::new(
             usize_to_f32(self.columns.saturating_sub(1))
                 .mul_add(spacing.x, usize_to_f32(self.columns) * cell.x),
@@ -90,7 +91,7 @@ impl TwoDimensionalGridDelegate {
         &self,
         vicinity: TwoDimensionalVicinity,
     ) -> Option<TwoDimensionalChildGeometry> {
-        let cell = sane_cell(self.cell_extent_px);
+        let cell = sane_extent_vec(self.cell_extent_px);
         if vicinity.x_index >= self.columns
             || vicinity.y_index >= self.rows
             || cell.x <= 0.0
@@ -98,7 +99,7 @@ impl TwoDimensionalGridDelegate {
         {
             return None;
         }
-        let spacing = sane_spacing(self.spacing_px);
+        let spacing = sane_extent_vec(self.spacing_px);
         let offset = Vec2::new(
             usize_to_f32(vicinity.x_index) * (cell.x + spacing.x),
             usize_to_f32(vicinity.y_index) * (cell.y + spacing.y),
@@ -114,15 +115,15 @@ impl TwoDimensionalGridDelegate {
 impl TwoDimensionalViewportDelegate for TwoDimensionalGridDelegate {
     fn layout(&self, query: &TwoDimensionalLayoutQuery) -> TwoDimensionalViewportLayout {
         let content_extent_px = self.content_extent_px();
-        let cell = sane_cell(self.cell_extent_px);
+        let cell = sane_extent_vec(self.cell_extent_px);
         if self.columns == 0 || self.rows == 0 || cell.x <= 0.0 || cell.y <= 0.0 {
             return TwoDimensionalViewportLayout {
                 content_extent_px,
                 children: Vec::new(),
             };
         }
-        let spacing = sane_spacing(self.spacing_px);
-        let cache = sanitize_cache(query.cache_extent_px);
+        let spacing = sane_extent_vec(self.spacing_px);
+        let cache = sane_extent_vec(query.cache_extent_px);
         let window_x = (
             query.scroll_offset_px.x - cache.x,
             query.scroll_offset_px.x + query.viewport_extent_px.x + cache.x,
@@ -152,42 +153,6 @@ impl TwoDimensionalViewportDelegate for TwoDimensionalGridDelegate {
             children,
         }
     }
-}
-
-/// Sanitizes a cell extent: finite positive components stand, else 0.
-fn sane_cell(value: Vec2) -> Vec2 {
-    let axis = |component: f32| {
-        if component.is_finite() && component > 0.0 {
-            component
-        } else {
-            0.0
-        }
-    };
-    Vec2::new(axis(value.x), axis(value.y))
-}
-
-/// Sanitizes spacing: finite non-negative components, else 0.
-fn sane_spacing(value: Vec2) -> Vec2 {
-    let axis = |component: f32| {
-        if component.is_finite() && component > 0.0 {
-            component
-        } else {
-            0.0
-        }
-    };
-    Vec2::new(axis(value.x), axis(value.y))
-}
-
-/// Sanitizes cache extents negative/non-finite to 0.
-fn sanitize_cache(value: Vec2) -> Vec2 {
-    let axis = |component: f32| {
-        if component.is_finite() && component > 0.0 {
-            component
-        } else {
-            0.0
-        }
-    };
-    Vec2::new(axis(value.x), axis(value.y))
 }
 
 /// O(1) item range intersecting `[window_start, window_end)` for a

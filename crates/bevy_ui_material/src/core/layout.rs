@@ -7,6 +7,7 @@ use crate::foundations::theme::LayoutDirection;
 use crate::{f32_to_usize, usize_to_f32};
 use bevy::ecs::component::Component;
 use bevy::math::Vec2;
+use bevy_ui_foundation::numeric::{fraction_or, non_negative_or};
 use std::ops::Range;
 
 /// How a child participates in its parent's main or cross axis.
@@ -54,19 +55,10 @@ impl Md3SizeMode {
     #[must_use]
     pub const fn sanitized(self) -> Self {
         match self {
-            Self::Fixed(dp) => Self::Fixed(sanitize_length(dp)),
-            Self::Percent(percent) => Self::Percent(sanitize_length(percent)),
+            Self::Fixed(dp) => Self::Fixed(non_negative_or(dp, 0.0)),
+            Self::Percent(percent) => Self::Percent(non_negative_or(percent, 0.0)),
             Self::Fit | Self::Grow => self,
         }
-    }
-}
-
-/// Sanitises one explicit length: non-finite or negative → `0.0`.
-const fn sanitize_length(length_dp: f32) -> f32 {
-    if length_dp.is_finite() {
-        length_dp.max(0.0)
-    } else {
-        0.0
     }
 }
 
@@ -288,11 +280,7 @@ impl Md3EdgeInsets {
     /// endpoints are exact.
     #[must_use]
     pub fn lerp(self, other: Self, t: f32) -> Self {
-        let t = if t.is_finite() {
-            t.clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
+        let t = fraction_or(t, 0.0);
         if t <= 0.0 {
             return self;
         }
@@ -394,7 +382,7 @@ impl Md3LayoutSpec {
     /// Negative and non-finite gaps sanitise to `0.0`.
     #[must_use]
     pub const fn with_gap(mut self, gap_dp: f32) -> Self {
-        self.gap_dp = sanitize_length(gap_dp);
+        self.gap_dp = non_negative_or(gap_dp, 0.0);
         self
     }
 

@@ -92,7 +92,7 @@ use super::runtime_table_proxy::{
 };
 use super::table::TableColumnWidth;
 use super::table_decoration::{TableBorder, TableOverlayNode, TableRowDecoration};
-use crate::numeric::{non_negative_or, usize_to_f32};
+use crate::numeric::{finite_or, non_negative_or, positive_or, usize_to_f32};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
@@ -188,12 +188,8 @@ struct ColumnPricing {
 
 /// Sanitizes a flex factor the way the spawn-time track mapping does
 /// (finite and positive, else `1.0`).
-fn flex_factor(factor: f32) -> f32 {
-    if factor.is_finite() && factor > 0.0 {
-        factor
-    } else {
-        1.0
-    }
+const fn flex_factor(factor: f32) -> f32 {
+    positive_or(factor, 1.0)
 }
 
 /// Combines two flex factors the way `MinColumnWidth`/`MaxColumnWidth`
@@ -397,11 +393,7 @@ pub fn compute_table_column_widths(
         return Vec::new();
     }
     let min_width = non_negative_or(min_width, 0.0);
-    let max_width = if max_width.is_finite() {
-        max_width.max(0.0)
-    } else {
-        f32::INFINITY
-    };
+    let max_width = non_negative_or(max_width, f32::INFINITY);
     let mut widths: Vec<f32> = Vec::with_capacity(column_count);
     let mut min_widths: Vec<f32> = Vec::with_capacity(column_count);
     let mut flexes: Vec<Option<f32>> = Vec::with_capacity(column_count);
@@ -431,11 +423,7 @@ pub fn compute_table_column_widths(
     // finite, else minWidth); step 3 (Flutter's `else`): with no flex
     // columns, grow every column equally toward minWidth.
     if total_flex > 0.0 {
-        let target_width = if max_width.is_finite() {
-            max_width
-        } else {
-            min_width
-        };
+        let target_width = finite_or(max_width, min_width);
         if table_width < target_width {
             let remaining_width = (target_width - unflexed_table_width).max(0.0);
             for (index, flex) in flexes.iter().enumerate() {
@@ -761,11 +749,7 @@ pub fn sync_table_runtime_system(
         // waits for the proxies instead of pricing from the tightened
         // cell. Margins count into the extent, like the stack runtime
         // measures its children.
-        let percent_base = if max_width.is_finite() && max_width > 0.0 {
-            max_width
-        } else {
-            own_width
-        };
+        let percent_base = positive_or(max_width, own_width);
         let mut measured_min = vec![0.0_f32; column_count];
         let mut measured_max = vec![0.0_f32; column_count];
         let mut priced_unready = false;

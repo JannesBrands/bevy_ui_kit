@@ -34,19 +34,11 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::ui::{AlignItems, BackgroundColor, FlexDirection, Node, UiRect, Val};
 use bevy_ui_foundation::ScrollPhysics;
+use bevy_ui_foundation::numeric::positive_or;
 
 /// Flutter's default horizontal `Stepper` header `Material.elevation`
 /// (`material/stepper.dart:947`, `widget.elevation ?? 2`).
 const STEPPER_DEFAULT_HORIZONTAL_ELEVATION_DP: f32 = 2.0;
-
-/// Sanitises one dp inset: negative or non-finite values collapse to `0.0`.
-const fn sanitize_inset(value: f32) -> f32 {
-    if value.is_finite() && value > 0.0 {
-        value
-    } else {
-        0.0
-    }
-}
 
 /// Sanitises one `stepIconWidth`/`stepIconHeight` value to Flutter's
 /// accepted `24..=80 dp` range (`stepper.dart:234-241`).
@@ -61,10 +53,10 @@ const fn sanitize_icon_size(value: f32) -> Option<f32> {
 /// Sanitises every edge of a stepper padding/margin override.
 const fn sanitize_insets(insets: Md3EdgeInsets) -> Md3EdgeInsets {
     Md3EdgeInsets::new(
-        sanitize_inset(insets.top),
-        sanitize_inset(insets.right),
-        sanitize_inset(insets.bottom),
-        sanitize_inset(insets.left),
+        positive_or(insets.top, 0.0),
+        positive_or(insets.right, 0.0),
+        positive_or(insets.bottom, 0.0),
+        positive_or(insets.left, 0.0),
     )
 }
 
@@ -257,7 +249,7 @@ impl Md3Stepper {
     /// (see [`Self::margin`]).
     #[must_use]
     pub const fn margin_dp(mut self, margin_dp: f32) -> Self {
-        self.margin = Some(Md3EdgeInsets::all(sanitize_inset(margin_dp)));
+        self.margin = Some(Md3EdgeInsets::all(positive_or(margin_dp, 0.0)));
         self
     }
 
@@ -280,7 +272,7 @@ impl Md3Stepper {
     /// (see [`Self::step_icon_margin`]).
     #[must_use]
     pub const fn step_icon_margin_dp(mut self, margin_dp: f32) -> Self {
-        self.step_icon_margin = Some(Md3EdgeInsets::all(sanitize_inset(margin_dp)));
+        self.step_icon_margin = Some(Md3EdgeInsets::all(positive_or(margin_dp, 0.0)));
         self
     }
 
@@ -298,7 +290,7 @@ impl Md3Stepper {
     /// zero).
     #[must_use]
     pub const fn header_padding_dp(mut self, padding_dp: f32) -> Self {
-        self.header_padding = Some(Md3EdgeInsets::axes(0.0, sanitize_inset(padding_dp)));
+        self.header_padding = Some(Md3EdgeInsets::axes(0.0, positive_or(padding_dp, 0.0)));
         self
     }
 
@@ -321,7 +313,7 @@ impl Md3Stepper {
     /// density-independent pixels (see [`Self::content_padding`]).
     #[must_use]
     pub const fn content_padding_dp(mut self, padding_dp: f32) -> Self {
-        self.content_padding = Some(Md3EdgeInsets::all(sanitize_inset(padding_dp)));
+        self.content_padding = Some(Md3EdgeInsets::all(positive_or(padding_dp, 0.0)));
         self
     }
 

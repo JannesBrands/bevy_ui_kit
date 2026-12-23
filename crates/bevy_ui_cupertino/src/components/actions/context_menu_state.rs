@@ -22,6 +22,7 @@ use super::{
 };
 use crate::components::content::CupertinoWidgetContent;
 use bevy_ui_foundation::SafeAreaInsets;
+use bevy_ui_foundation::numeric::finite_or;
 
 impl CupertinoContextMenuState {
     /// Current phase of the staged transition.
@@ -425,11 +426,7 @@ impl CupertinoContextMenuState {
         if !self.drag.is_dragging() {
             return false;
         }
-        let velocity_y = if velocity_y.is_finite() {
-            velocity_y
-        } else {
-            0.0
-        };
+        let velocity_y = finite_or(velocity_y, 0.0);
         if velocity_y.abs() >= CUPERTINO_CONTEXT_MENU_MIN_FLING_VELOCITY_DP_S {
             let away = velocity_y > 0.0;
             let target_y = if away {

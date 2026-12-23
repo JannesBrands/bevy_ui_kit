@@ -1,5 +1,6 @@
 //! Refresh indicator constants and arrowhead/arc geometry.
 
+use bevy_ui_foundation::numeric::fraction_or;
 use std::f32::consts::TAU;
 
 use super::super::indicators::{
@@ -90,11 +91,7 @@ pub const REFRESH_ARROWHEAD_BARS: usize = 5;
 /// The arrowhead is invisible below `0.1`, fully grown from `0.33` on.
 #[must_use]
 pub fn refresh_arrowhead_scale(value: f32) -> f32 {
-    let clamped = if value.is_finite() {
-        value.clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
+    let clamped = fraction_or(value, 0.0);
     ((clamped - 0.1) / (0.33 - 0.1)).clamp(0.0, 1.0)
 }
 
@@ -133,11 +130,7 @@ pub fn refresh_arrowhead_bars() -> [(f32, f32); REFRESH_ARROWHEAD_BARS] {
 /// the painted shape is a triangle, unlike the former rotated square node.
 #[must_use]
 pub fn refresh_arrowhead_points(ring_dp: f32, end_angle: f32, scale: f32) -> [(f32, f32); 3] {
-    let scale = if scale.is_finite() {
-        scale.clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
+    let scale = fraction_or(scale, 0.0);
     let radius = ring_dp * 0.5;
     let centreline = REFRESH_RING_STROKE_DP.mul_add(-0.5, radius);
     let arrowhead_radius = REFRESH_ARROWHEAD_HEIGHT_DP * scale;

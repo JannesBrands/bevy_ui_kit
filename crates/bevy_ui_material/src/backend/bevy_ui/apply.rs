@@ -1,6 +1,7 @@
 //! Translation of [`Md3LayoutSpec`] into native [`bevy::ui::Node`] properties.
 
 use bevy::platform::collections::HashMap;
+use bevy_ui_foundation::numeric::non_negative_or;
 
 use bevy::ecs::entity::Entity;
 use bevy::ecs::lifecycle::RemovedComponents;
@@ -362,7 +363,7 @@ const fn apply_spec_guarded(spec: &Md3LayoutSpec, node: &mut Node, guard: SpecRu
     }
     if !guard.overflow_bar {
         node.flex_direction = direction_to_bevy(spec.direction);
-        let gap = sanitize_length(spec.gap_dp);
+        let gap = non_negative_or(spec.gap_dp, 0.0);
         node.row_gap = Val::Px(gap);
         node.column_gap = Val::Px(gap);
         node.justify_content = justify_to_bevy(spec.justify);
@@ -410,15 +411,6 @@ const fn max_extent_to_val(value: f32) -> Val {
         Val::Px(value.max(0.0))
     } else {
         Val::Auto
-    }
-}
-
-/// Sanitises one explicit length: non-finite or negative → `0.0`.
-const fn sanitize_length(length_dp: f32) -> f32 {
-    if length_dp.is_finite() {
-        length_dp.max(0.0)
-    } else {
-        0.0
     }
 }
 
@@ -487,10 +479,10 @@ const fn overflow_to_bevy(overflow: Md3Overflow) -> Overflow {
 /// literals cannot hand negative padding to the layout engine.
 const fn padding_to_rect(insets: Md3EdgeInsets) -> UiRect {
     UiRect::new(
-        Val::Px(sanitize_length(insets.left)),
-        Val::Px(sanitize_length(insets.right)),
-        Val::Px(sanitize_length(insets.top)),
-        Val::Px(sanitize_length(insets.bottom)),
+        Val::Px(non_negative_or(insets.left, 0.0)),
+        Val::Px(non_negative_or(insets.right, 0.0)),
+        Val::Px(non_negative_or(insets.top, 0.0)),
+        Val::Px(non_negative_or(insets.bottom, 0.0)),
     )
 }
 

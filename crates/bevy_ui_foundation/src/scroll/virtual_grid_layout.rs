@@ -15,7 +15,7 @@
 //! plan.
 
 use super::virtual_common::sanitized_item_extent_px;
-use crate::numeric::usize_to_f32;
+use crate::numeric::{finite_or, non_negative_or, usize_to_f32};
 use std::ops::Range;
 
 /// Per-item sizing lookup result for a variable virtual grid
@@ -229,24 +229,12 @@ impl VirtualGridLayout {
         if row_count == 0 || self.item_count == 0 {
             return 0..0;
         }
-        let viewport = if viewport_extent_px.is_finite() {
-            viewport_extent_px.max(0.0)
-        } else {
-            0.0
-        };
+        let viewport = non_negative_or(viewport_extent_px, 0.0);
         if viewport <= 0.0 {
             return 0..0;
         }
-        let offset = if scroll_offset_px.is_finite() {
-            scroll_offset_px
-        } else {
-            0.0
-        };
-        let overscan = if overscan_px.is_finite() {
-            overscan_px.max(0.0)
-        } else {
-            0.0
-        };
+        let offset = finite_or(scroll_offset_px, 0.0);
+        let overscan = non_negative_or(overscan_px, 0.0);
         let window_start = (offset - overscan).max(0.0);
         let window_end = offset + viewport + overscan;
         let start_edge = self

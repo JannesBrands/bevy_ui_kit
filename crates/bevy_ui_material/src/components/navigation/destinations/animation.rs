@@ -16,7 +16,7 @@ use bevy::ecs::system::{Commands, Query};
 use bevy::math::{Rot2, Vec2};
 use bevy::text::TextColor;
 use bevy::ui::{UiTransform, Val, Val2};
-use bevy_ui_foundation::numeric::move_towards;
+use bevy_ui_foundation::numeric::{fraction_or, move_towards, positive_or};
 use bevy_ui_foundation::{DragStartBehavior, EasingCurve, TickerGate};
 
 // Flutter `Curves.ease` / `Curves.easeInOut` are sampled through the
@@ -44,11 +44,7 @@ pub(super) const DRAWER_MIN_FLING_DP_PER_SEC: f32 = 365.0;
 /// else falls back to Flutter's 304 dp (`Drawer._kWidth`,
 /// `material/drawer.dart:61`).
 pub(super) const fn sanitize_drawer_width_dp(width_dp: f32) -> f32 {
-    if width_dp.is_finite() && width_dp > 0.0 {
-        width_dp
-    } else {
-        NAVIGATION_DRAWER_WIDTH_DP
-    }
+    positive_or(width_dp, NAVIGATION_DRAWER_WIDTH_DP)
 }
 
 /// Samples Flutter's `Curves.ease` (`Cubic(0.25, 0.1, 0.25, 1.0)`) via the
@@ -365,11 +361,7 @@ pub(super) const fn drawer_reveal_width_dp(
     reveal_mode: Md3NavigationDrawerRevealMode,
 ) -> f32 {
     let width_dp = sanitize_drawer_width_dp(width_dp);
-    let progress = if progress.is_finite() {
-        progress.clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
+    let progress = fraction_or(progress, 0.0);
     match reveal_mode {
         Md3NavigationDrawerRevealMode::WidthFactor => progress * width_dp,
         Md3NavigationDrawerRevealMode::Translation | Md3NavigationDrawerRevealMode::Squeeze => {
@@ -409,11 +401,7 @@ pub(super) const fn drawer_reveal_transform(
     reveal_mode: Md3NavigationDrawerRevealMode,
 ) -> UiTransform {
     let width_dp = sanitize_drawer_width_dp(width_dp);
-    let progress = if progress.is_finite() {
-        progress.clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
+    let progress = fraction_or(progress, 0.0);
     let remaining_dp = (1.0 - progress) * width_dp;
     let (translation_x_dp, scale_x) = match reveal_mode {
         Md3NavigationDrawerRevealMode::WidthFactor => (0.0, 1.0),

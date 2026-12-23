@@ -24,6 +24,7 @@ use bevy::ecs::system::{Commands, Query, Res};
 use bevy::ui::{
     BackgroundColor, BorderRadius, ComputedNode, Display, Node, PositionType, UiRect, Val,
 };
+use bevy_ui_foundation::numeric::positive_or;
 
 /// One painted slider track layout: the leading inactive segment
 /// (`Md3SliderInactiveTrack`), the active segment, the optional trailing
@@ -255,11 +256,7 @@ pub(crate) fn sync_slider_track_geometry_system(
                 } else {
                     computed.size().x
                 } * computed.inverse_scale_factor();
-                if extent.is_finite() && extent > 0.0 {
-                    extent
-                } else {
-                    SLIDER_DEFAULT_LENGTH_DP
-                }
+                positive_or(extent, SLIDER_DEFAULT_LENGTH_DP)
             });
         // Only an in-flight discrete tap animation may lag the logical
         // value; inactive animations can hold a stale displayed fraction

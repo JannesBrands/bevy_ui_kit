@@ -704,21 +704,17 @@ pub fn sync_cupertino_motion_system(
     mut motion: ResMut<bevy_ui_foundation::UiMotionConfig>,
     mut previous: bevy::ecs::system::Local<(bool, bool)>,
 ) {
-    // Run the bridge on copies: mutable borrows would mark both
-    // resources as changed on every frame, and with them every colour
-    // binding.
-    let mut theme_reduced = theme.reduced_motion;
-    let mut motion_config = *motion;
-    bevy_ui_foundation::motion::sync_reduced_motion(
-        &mut theme_reduced,
-        &mut motion_config,
+    let reduced = bevy_ui_foundation::motion::sync_reduced_motion(
+        theme.reduced_motion,
+        motion.reduced_motion,
         &mut previous,
     );
-    if theme.reduced_motion != theme_reduced {
-        theme.reduced_motion = theme_reduced;
+    // Write only a different value: a write marks the resource as changed.
+    if theme.reduced_motion != reduced {
+        theme.reduced_motion = reduced;
     }
-    if motion.reduced_motion != motion_config.reduced_motion {
-        motion.reduced_motion = motion_config.reduced_motion;
+    if motion.reduced_motion != reduced {
+        motion.reduced_motion = reduced;
     }
 }
 

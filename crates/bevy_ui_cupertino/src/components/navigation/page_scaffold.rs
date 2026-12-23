@@ -11,6 +11,7 @@ use bevy::ecs::query::With;
 use bevy::ecs::system::Query;
 use bevy::ui::{ComputedNode, ZIndex};
 use bevy_ui_foundation::ScrollToTop;
+use bevy_ui_foundation::numeric::positive_or;
 
 // ── Page scaffold ──────────────────────────────────────────────────────────
 
@@ -291,11 +292,7 @@ pub fn sync_cupertino_page_scaffold_overlay_system(
             match bars.get(overlay.bar) {
                 Ok(computed) => {
                     let inverse = computed.inverse_scale_factor;
-                    let inverse = if inverse.is_finite() && inverse > 0.0 {
-                        inverse
-                    } else {
-                        1.0
-                    };
+                    let inverse = positive_or(inverse, 1.0);
                     let height = computed.size().y * inverse;
                     if height.is_finite() && height > 0.0 {
                         Val::Px(height)

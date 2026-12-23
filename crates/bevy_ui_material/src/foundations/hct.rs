@@ -33,6 +33,7 @@
 )]
 
 use bevy::color::{Color, LinearRgba, Srgba};
+use bevy_ui_foundation::numeric::non_negative_or;
 use material_colors::color::{Lab as CandidateLab, Rgb as CandidateRgb};
 use material_colors::contrast::ratio_of_tones as candidate_ratio_of_tones;
 use material_colors::hct::Hct as CandidateHct;
@@ -336,11 +337,7 @@ fn sanitize_hue(hue: f32) -> f32 {
 
 /// Clamps a chroma to `>= 0`, collapsing non-finite inputs to zero.
 const fn sanitize_chroma(chroma: f32) -> f32 {
-    if chroma.is_finite() {
-        chroma.max(0.0)
-    } else {
-        0.0
-    }
+    non_negative_or(chroma, 0.0)
 }
 
 /// Clamps a tone to `[0, 100]`, collapsing non-finite inputs to zero.

@@ -12,6 +12,7 @@ use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::math::Vec2;
 use bevy::ui::UiTransform;
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{
     AnimatedOpacityState, AnimatedTransformState, EasingCurve, MotionDriver, SpringScalar,
     UiOpacity,
@@ -64,16 +65,6 @@ pub const SHEET_ENTER_SECS: f32 = 0.250;
 /// Source: Flutter `_kBottomSheetExitDuration = 200 ms`
 /// (`bottom_sheet.dart:28`).
 pub const SHEET_EXIT_SECS: f32 = 0.200;
-
-/// Sanitises an explicit animation duration override: non-finite and
-/// negative values read as `0.0` (no transition for that leg).
-const fn sanitize_sheet_duration(seconds: f32) -> f32 {
-    if seconds.is_finite() && seconds > 0.0 {
-        seconds
-    } else {
-        0.0
-    }
-}
 
 /// Optional enter/exit animation overrides for a sheet surface, mirroring
 /// Flutter's `AnimationStyle` as used by `BottomSheet.animationStyle` and
@@ -167,7 +158,7 @@ impl Md3SheetAnimationStyle {
     #[must_use]
     pub const fn resolved_enter_duration_secs(self) -> f32 {
         match self.duration_secs {
-            Some(seconds) => sanitize_sheet_duration(seconds),
+            Some(seconds) => positive_or(seconds, 0.0),
             None => SHEET_ENTER_SECS,
         }
     }
@@ -176,7 +167,7 @@ impl Md3SheetAnimationStyle {
     #[must_use]
     pub const fn resolved_exit_duration_secs(self) -> f32 {
         match self.reverse_duration_secs {
-            Some(seconds) => sanitize_sheet_duration(seconds),
+            Some(seconds) => positive_or(seconds, 0.0),
             None => SHEET_EXIT_SECS,
         }
     }

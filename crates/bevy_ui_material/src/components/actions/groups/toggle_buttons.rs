@@ -46,6 +46,7 @@ use bevy::prelude::{
     Overflow, UiRect, Val,
 };
 use bevy_ui_foundation::MouseCursor;
+use bevy_ui_foundation::numeric::non_negative_or;
 
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
 use crate::core::assets::Md3IconId;
@@ -116,13 +117,7 @@ pub(super) struct ToggleLayout {
 /// non-finite values fall back to Flutter's 48 dp default
 /// (`toggle_buttons.dart:762`).
 pub(super) fn sanitise_constraints_min(constraints_min_dp: [f32; 2]) -> [f32; 2] {
-    constraints_min_dp.map(|value| {
-        if value.is_finite() {
-            value.max(0.0)
-        } else {
-            MIN_ACTION_TARGET_DP
-        }
-    })
+    constraints_min_dp.map(|value| non_negative_or(value, MIN_ACTION_TARGET_DP))
 }
 
 /// Configuration of one toggle cell (`children[index]` in Flutter).

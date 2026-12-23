@@ -22,6 +22,7 @@
 //! the first error of a validation pass; this module only models when
 //! an accepted announcement is delivered.
 
+use crate::numeric::positive_or;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Commands, Res, ResMut};
@@ -164,11 +165,7 @@ pub fn advance_pending_announcements_system(
         return;
     }
     let delta = time.as_deref().map_or(0.0, Time::delta_secs);
-    let delta = if delta.is_finite() && delta > 0.0 {
-        delta
-    } else {
-        0.0
-    };
+    let delta = positive_or(delta, 0.0);
     let mut due: Vec<PendingAnnouncement> = Vec::new();
     pending.entries.retain_mut(|entry| {
         if delta > 0.0 {

@@ -50,6 +50,7 @@ use super::{
     TEXT_SELECTION_HANDLE_RADIUS_DP, UiTransform, Val,
 };
 use bevy::math::Rot2;
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{SelectionHandle, SelectionHandleSide};
 
 /// Which painted shape a Cupertino selection handle takes, mirroring
@@ -98,7 +99,7 @@ impl CupertinoSelectionHandleKind {
     #[must_use]
     pub fn anchor(self, text_line_height_dp: f32) -> (f32, f32) {
         let (width, height) = cupertino_selection_handle_size(text_line_height_dp);
-        let line = sanitized_line_height(text_line_height_dp);
+        let line = positive_or(text_line_height_dp, 0.0);
         let half_width = width * 0.5;
         match self {
             // Bottom centre of the box.
@@ -123,8 +124,7 @@ impl CupertinoSelectionHandleKind {
 #[must_use]
 pub fn cupertino_selection_handle_size(text_line_height_dp: f32) -> (f32, f32) {
     let width = 2.0 * TEXT_SELECTION_HANDLE_RADIUS_DP;
-    let height =
-        sanitized_line_height(text_line_height_dp) + (width - TEXT_SELECTION_HANDLE_OVERLAP_DP);
+    let height = positive_or(text_line_height_dp, 0.0) + (width - TEXT_SELECTION_HANDLE_OVERLAP_DP);
     (width, height)
 }
 
@@ -143,16 +143,6 @@ pub fn cupertino_selection_handle_insets(
 ) -> (f32, f32) {
     let (anchor_x, anchor_y) = kind.anchor(text_line_height_dp);
     (endpoint_dp.0 - anchor_x, endpoint_dp.1 - anchor_y)
-}
-
-/// Sanitizes a line height for the handle geometry (non-finite or
-/// negative → `0`).
-fn sanitized_line_height(text_line_height_dp: f32) -> f32 {
-    if text_line_height_dp.is_finite() && text_line_height_dp > 0.0 {
-        text_line_height_dp
-    } else {
-        0.0
-    }
 }
 
 /// One selection-handle root of a text or search field (WP-19-1).

@@ -3,6 +3,7 @@
 mod spawn;
 mod tokens;
 
+use bevy_ui_foundation::numeric::positive_or;
 use tokens::{
     chip_paint_color, chip_paint_token, chip_show_checkmark, chip_visual_tokens,
     resolve_chip_background,
@@ -277,16 +278,6 @@ impl Default for Md3ChipState {
     }
 }
 
-/// Resolves a host-supplied chip animation duration: finite positive
-/// values win, anything else falls back to the Flutter framework default.
-fn resolved_chip_duration(value: f32, fallback: f32) -> f32 {
-    if value.is_finite() && value > 0.0 {
-        value
-    } else {
-        fallback
-    }
-}
-
 impl Md3ChipState {
     /// Builds the semantic toggle event for a toggling chip.
     #[must_use]
@@ -301,16 +292,16 @@ impl Md3ChipState {
     /// sanitizing non-finite or non-positive host values to the
     /// framework default (195 ms, `chip.dart:42`).
     #[must_use]
-    pub fn effective_select_duration_secs(&self) -> f32 {
-        resolved_chip_duration(self.select_duration_secs, CHIP_SELECT_SECS)
+    pub const fn effective_select_duration_secs(&self) -> f32 {
+        positive_or(self.select_duration_secs, CHIP_SELECT_SECS)
     }
 
     /// Returns the effective enable/disable-animation duration in
     /// seconds, sanitizing non-finite or non-positive host values to the
     /// framework default (75 ms, `chip.dart:47`).
     #[must_use]
-    pub fn effective_enable_duration_secs(&self) -> f32 {
-        resolved_chip_duration(self.enable_duration_secs, CHIP_ENABLE_SECS)
+    pub const fn effective_enable_duration_secs(&self) -> f32 {
+        positive_or(self.enable_duration_secs, CHIP_ENABLE_SECS)
     }
 }
 

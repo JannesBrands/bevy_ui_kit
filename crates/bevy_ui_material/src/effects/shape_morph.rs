@@ -36,6 +36,7 @@
 //! Interop note: the trailing [`Vec2`] padding mirrors the WGSL `_padding`
 //! field and keeps the uniform struct at the required 64 bytes.
 
+use bevy_ui_foundation::numeric::non_negative_or;
 use std::sync::Mutex;
 
 use bevy::app::App;
@@ -460,11 +461,7 @@ const fn sanitize_radii(radii: [f32; 4]) -> [f32; 4] {
     let mut index = 0;
     while index < 4 {
         let radius = radii[index];
-        sanitized[index] = if radius.is_finite() {
-            radius.max(0.0)
-        } else {
-            0.0
-        };
+        sanitized[index] = non_negative_or(radius, 0.0);
         index += 1;
     }
     sanitized

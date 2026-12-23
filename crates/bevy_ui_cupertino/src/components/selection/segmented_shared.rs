@@ -22,6 +22,7 @@ use bevy::prelude::EntityEvent;
 use bevy::text::TextLayoutInfo;
 use bevy::ui::InteractionDisabled;
 use bevy_ui_foundation::SemanticsProperties;
+use bevy_ui_foundation::numeric::positive_or;
 
 /// Emitted when a segmented control selects a different value.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -83,11 +84,7 @@ pub(super) fn approximate_label_intrinsic_width(label: &str, font_size_dp: f32) 
 /// `None` when no text layout has been produced yet (headless harnesses
 /// without a font asset).
 pub(super) fn text_layout_width(layout: &TextLayoutInfo) -> Option<f32> {
-    let scale = if layout.scale_factor.is_finite() && layout.scale_factor > 0.0 {
-        layout.scale_factor
-    } else {
-        1.0
-    };
+    let scale = positive_or(layout.scale_factor, 1.0);
     let width = layout.size.x / scale;
     (width.is_finite() && width > 0.0).then_some(width)
 }

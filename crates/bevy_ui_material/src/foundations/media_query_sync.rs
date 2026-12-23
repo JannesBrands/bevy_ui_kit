@@ -60,6 +60,7 @@ use bevy::ecs::query::Changed;
 use bevy::ecs::system::{Commands, Local, Query, Res, ResMut};
 use bevy::math::Vec2;
 use bevy::window::Window;
+use bevy_ui_foundation::numeric::{non_negative_or, positive_or};
 use bevy_ui_foundation::{
     DisplayFeature, MediaQueryData, PlatformBrightness, SafeAreaInsets, TextScaler,
 };
@@ -90,34 +91,16 @@ impl ProjectionGroup {
     }
 }
 
-/// Collapses a non-finite or negative logical dimension to `0.0`.
-const fn sanitize_dimension(dimension: f32) -> f32 {
-    if dimension.is_finite() {
-        dimension.max(0.0)
-    } else {
-        0.0
-    }
-}
-
-/// Collapses a non-finite or non-positive pixel ratio to `1.0`.
-const fn sanitize_device_pixel_ratio(device_pixel_ratio: f32) -> f32 {
-    if device_pixel_ratio.is_finite() && device_pixel_ratio > 0.0 {
-        device_pixel_ratio
-    } else {
-        1.0
-    }
-}
-
 /// Extracts the sanitised geometry group from the foundation media
 /// query (its derived `padding` is recomputed from the basis pair
 /// on every read, so only the stored groups travel).
 fn group_from_media(media: &MediaQueryData) -> ProjectionGroup {
     ProjectionGroup {
         size: Vec2::new(
-            sanitize_dimension(media.size.x),
-            sanitize_dimension(media.size.y),
+            non_negative_or(media.size.x, 0.0),
+            non_negative_or(media.size.y, 0.0),
         ),
-        device_pixel_ratio: sanitize_device_pixel_ratio(media.device_pixel_ratio),
+        device_pixel_ratio: positive_or(media.device_pixel_ratio, 1.0),
         view_padding: SafeAreaInsets::new(
             media.view_padding.top,
             media.view_padding.right,
@@ -156,10 +139,10 @@ fn sanitized_features(features: &[DisplayFeature]) -> Vec<DisplayFeature> {
 fn group_from_md3(viewport: &Md3ViewportContext) -> ProjectionGroup {
     ProjectionGroup {
         size: Vec2::new(
-            sanitize_dimension(viewport.width_dp),
-            sanitize_dimension(viewport.height_dp),
+            non_negative_or(viewport.width_dp, 0.0),
+            non_negative_or(viewport.height_dp, 0.0),
         ),
-        device_pixel_ratio: sanitize_device_pixel_ratio(viewport.effective_device_pixel_ratio()),
+        device_pixel_ratio: positive_or(viewport.effective_device_pixel_ratio(), 1.0),
         view_padding: SafeAreaInsets::new(
             viewport.view_padding.top,
             viewport.view_padding.right,

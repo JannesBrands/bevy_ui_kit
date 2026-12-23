@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 
-use crate::numeric::{cubic_bezier_ease, u32_to_f32};
+use crate::numeric::{cubic_bezier_ease, fraction_or, positive_or, u32_to_f32};
 
 /// Easing curve applied to timed (non-spring) animations.
 ///
@@ -578,11 +578,7 @@ impl EasingCurve {
                 end_curve,
             } => ease_split(split, begin_curve, end_curve, t),
             Self::Threshold(threshold) => {
-                let threshold = if threshold.is_finite() {
-                    threshold.clamp(0.0, 1.0)
-                } else {
-                    0.0
-                };
+                let threshold = fraction_or(threshold, 0.0);
                 if t < threshold { 0.0 } else { 1.0 }
             }
             Self::ThreePointCubic {
@@ -728,11 +724,7 @@ fn three_point_cubic_ease(
 /// Falls back to [`DEFAULT_ELASTIC_PERIOD`] for a non-finite or
 /// non-positive elastic period (Flutter asserts `period > 0`).
 const fn sanitize_elastic_period(period: f32) -> f32 {
-    if period.is_finite() && period > 0.0 {
-        period
-    } else {
-        DEFAULT_ELASTIC_PERIOD
-    }
+    positive_or(period, DEFAULT_ELASTIC_PERIOD)
 }
 
 /// Flutter's `_bounce` (`animation/curves.dart:1273-1288`); `t` is already

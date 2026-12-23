@@ -25,6 +25,7 @@ use bevy::picking::events::{
     PointerCancel, PointerDrag, PointerDragEnd, PointerPress, PointerRelease,
 };
 use bevy::ui::{BackgroundColor, ComputedNode, UiGlobalTransform};
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{EasingCurve, SpringScalar};
 use std::time::Duration;
 
@@ -389,11 +390,7 @@ pub(super) fn modal_action_rects<A: ModalActionMarker>(
             continue;
         };
         let inverse = computed.inverse_scale_factor;
-        let inverse = if inverse.is_finite() && inverse > 0.0 {
-            inverse
-        } else {
-            1.0
-        };
+        let inverse = positive_or(inverse, 1.0);
         rects.push((*child, transform.translation * inverse, size));
     }
     rects

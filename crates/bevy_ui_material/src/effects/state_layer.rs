@@ -244,11 +244,7 @@ impl Md3StateLayerFade {
     /// [`INK_WELL_HOVER_ALPHA`] (`0.04`).
     #[must_use]
     pub const fn with_hover_alpha(mut self, hover_alpha: f32) -> Self {
-        self.hover_alpha = if hover_alpha.is_finite() {
-            hover_alpha.clamp(0.0, 1.0)
-        } else {
-            HOVER_OPACITY
-        };
+        self.hover_alpha = fraction_or(hover_alpha, HOVER_OPACITY);
         self
     }
 
@@ -264,11 +260,7 @@ impl Md3StateLayerFade {
     /// `ink_ripple.dart` fade tweens on `color.alpha`).
     #[must_use]
     pub const fn with_pressed_alpha(mut self, pressed_alpha: f32) -> Self {
-        self.pressed_alpha = if pressed_alpha.is_finite() {
-            pressed_alpha.clamp(0.0, 1.0)
-        } else {
-            PRESSED_OPACITY
-        };
+        self.pressed_alpha = fraction_or(pressed_alpha, PRESSED_OPACITY);
         self
     }
 
@@ -279,11 +271,7 @@ impl Md3StateLayerFade {
     /// [`INK_WELL_FOCUS_ALPHA`] (`0.12`).
     #[must_use]
     pub const fn with_focus_alpha(mut self, focus_alpha: f32) -> Self {
-        self.focus_alpha = if focus_alpha.is_finite() {
-            focus_alpha.clamp(0.0, 1.0)
-        } else {
-            FOCUS_OPACITY
-        };
+        self.focus_alpha = fraction_or(focus_alpha, FOCUS_OPACITY);
         self
     }
 
@@ -296,11 +284,7 @@ impl Md3StateLayerFade {
     /// token regardless.
     #[must_use]
     pub const fn with_hover_duration(mut self, hover_duration_secs: f32) -> Self {
-        self.hover_duration_secs = if hover_duration_secs.is_finite() {
-            hover_duration_secs.max(0.0)
-        } else {
-            HOVER_STATE_FADE_SECS
-        };
+        self.hover_duration_secs = non_negative_or(hover_duration_secs, HOVER_STATE_FADE_SECS);
         self
     }
 
@@ -452,11 +436,7 @@ impl Md3StateLayerFade {
         let ink_alpha = |override_color: Option<Color>, fallback: f32| -> f32 {
             override_color.map_or(fallback, |color| {
                 let alpha = color.alpha();
-                if alpha.is_finite() {
-                    alpha.clamp(0.0, 1.0)
-                } else {
-                    fallback
-                }
+                fraction_or(alpha, fallback)
             })
         };
         theme.map_or((self.hover_alpha, self.focus_alpha), |theme| {

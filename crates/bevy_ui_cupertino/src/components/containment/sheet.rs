@@ -35,6 +35,7 @@ use bevy::ui::{
     UiRect, UiTransform, Val,
 };
 use bevy::ui_widgets::{Dialog, ModalDialog, ModalDialogBarrier, RequestClose};
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{PointerSpace, SafeAreaNode, TickerGate};
 
 /// A modal sheet container with drag-to-dismiss state.
@@ -497,11 +498,7 @@ fn nearest_sheet(
 fn sheet_height_px(nodes: &Query<&ComputedNode>, sheet: Entity) -> f32 {
     if let Ok(computed) = nodes.get(sheet) {
         let scale = computed.inverse_scale_factor;
-        let scale = if scale.is_finite() && scale > 0.0 {
-            scale
-        } else {
-            1.0
-        };
+        let scale = positive_or(scale, 1.0);
         let height = computed.size().y * scale;
         if height.is_finite() && height > 0.0 {
             return height;

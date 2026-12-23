@@ -6,7 +6,7 @@ use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::prelude::EntityEvent;
-use bevy_ui_foundation::numeric::{fraction_or, lerp};
+use bevy_ui_foundation::numeric::{fraction_or, lerp, non_negative_or, positive_or};
 
 use super::geometry::{
     REFRESH_CANCEL_DURATION_SECS, REFRESH_CIRCULAR_ROTATION_SECS,
@@ -192,21 +192,13 @@ impl Md3RefreshIndicatorState {
     /// the state machine stays well defined before the first layout pass.
     #[must_use]
     pub fn drag_extent_dp(&self) -> f32 {
-        let extent = if self.container_extent_dp.is_finite() && self.container_extent_dp > 0.0 {
-            self.container_extent_dp
-        } else {
-            1.0
-        };
+        let extent = positive_or(self.container_extent_dp, 1.0);
         (extent * self.trigger_extent_fraction).max(1.0)
     }
 
     /// Sets the measured scrollable extent in `dp`.
     pub fn set_container_extent(&mut self, extent_dp: f32) {
-        self.container_extent_dp = if extent_dp.is_finite() {
-            extent_dp.max(0.0)
-        } else {
-            0.0
-        };
+        self.container_extent_dp = non_negative_or(extent_dp, 0.0);
         let maximum = self.drag_extent_dp();
         self.pull_distance_dp = self.pull_distance_dp.clamp(0.0, maximum);
     }
@@ -249,11 +241,7 @@ impl Md3RefreshIndicatorState {
     #[must_use]
     pub fn pull_progress(&self) -> f32 {
         let progress = self.pull_distance_dp / self.drag_extent_dp();
-        if progress.is_finite() {
-            progress.clamp(0.0, 1.0)
-        } else {
-            0.0
-        }
+        fraction_or(progress, 0.0)
     }
 
     /// Returns the painted travel factor in `0.0..=1.5`.

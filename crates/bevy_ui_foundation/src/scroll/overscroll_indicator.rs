@@ -49,6 +49,7 @@ use super::physics::ScrollAxis;
 use super::physics::ScrollPhysics;
 use super::state::ScrollViewState;
 use crate::motion::UiMotionConfig;
+use crate::numeric::{fraction_or, positive_or};
 use bevy::color::Alpha;
 use bevy::color::Color;
 use bevy::ecs::change_detection::DetectChangesMut;
@@ -133,7 +134,7 @@ const GLOW_TRANSPARENT: Color = Color::srgba(0.0, 0.0, 0.0, 0.0);
 /// extent keeps `current` (clamped into range).
 #[must_use]
 pub fn glow_opacity_for_pull(current: f32, overscroll_px: f32, extent_px: f32) -> f32 {
-    let current = sanitized_fraction(current);
+    let current = fraction_or(current, 0.0);
     if !extent_px.is_finite() || extent_px <= 0.0 || !overscroll_px.is_finite() {
         return current;
     }
@@ -158,8 +159,8 @@ pub fn glow_pull_distance_increment(overscroll_px: f32) -> f32 {
 /// (`overscroll_indicator.dart:452,542`).
 #[must_use]
 pub fn glow_height_px(viewport_main_px: f32, viewport_cross_px: f32) -> f32 {
-    let main = sanitized_positive(viewport_main_px);
-    let cross = sanitized_positive(viewport_cross_px);
+    let main = positive_or(viewport_main_px, 0.0);
+    let cross = positive_or(viewport_cross_px, 0.0);
     main.min(cross * OVERSCROLL_GLOW_WIDTH_TO_HEIGHT_FACTOR)
 }
 
@@ -197,7 +198,7 @@ pub const fn glow_velocity_clamped(velocity_px_per_sec: f32) -> f32 {
 /// (`overscroll_indicator.dart:418-423`).
 #[must_use]
 pub fn glow_opacity_for_velocity(velocity_px_per_sec: f32, begin: f32) -> f32 {
-    let begin = sanitized_fraction(begin).min(OVERSCROLL_GLOW_MAX_OPACITY);
+    let begin = fraction_or(begin, 0.0).min(OVERSCROLL_GLOW_MAX_OPACITY);
     (glow_velocity_clamped(velocity_px_per_sec) * OVERSCROLL_GLOW_VELOCITY_FACTOR)
         .clamp(begin, OVERSCROLL_GLOW_MAX_OPACITY)
 }
@@ -254,22 +255,6 @@ pub fn stretch_scale_for(stretch_strength: f32) -> f32 {
 pub fn stretch_absorb_velocity(velocity_px_per_sec: f32) -> f32 {
     if velocity_px_per_sec.is_finite() {
         (velocity_px_per_sec / 3_000.0).clamp(-1.25, 1.25)
-    } else {
-        0.0
-    }
-}
-
-const fn sanitized_fraction(value: f32) -> f32 {
-    if value.is_finite() {
-        value.clamp(0.0, 1.0)
-    } else {
-        0.0
-    }
-}
-
-fn sanitized_positive(value: f32) -> f32 {
-    if value.is_finite() && value > 0.0 {
-        value
     } else {
         0.0
     }
@@ -543,11 +528,7 @@ impl OverscrollIndicatorState {
             self.since_input_secs = 0.0;
             return;
         }
-        let dt = if dt_secs.is_finite() && dt_secs > 0.0 {
-            dt_secs
-        } else {
-            0.0
-        };
+        let dt = positive_or(dt_secs, 0.0);
         self.since_input_secs += dt;
         if self.since_input_secs <= OVERSCROLL_PULL_HOLD_SECS {
             return;
@@ -613,7 +594,7 @@ pub(super) fn stretch_paint_for(state: &ScrollViewState) -> (Vec2, Vec2) {
         } else {
             offset + viewport
         };
-        point.clamp(0.0, sanitized_positive(extent))
+        point.clamp(0.0, positive_or(extent, 0.0))
     };
     let anchor = Vec2::new(
         anchor_for(

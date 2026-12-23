@@ -28,6 +28,7 @@ use super::{
 };
 use crate::foundations::localization::CupertinoLocalizations;
 use bevy::math::Vec2;
+use bevy_ui_foundation::numeric::positive_or;
 
 /// Largest visible cylinder angle (`_maxVisibleRadian`,
 /// `list_wheel_viewport.dart:563-568`): `asin(1 / diameterRatio)`,
@@ -193,21 +194,8 @@ const TIMER_PICKER_MIN_HORIZONTAL_PAD_DP: f32 = 30.0;
 
 /// Effective column width for the timer group layout: the measured
 /// width, or the intrinsic column width before layout.
-fn timer_column_reference_width(column_width_px: f32) -> f32 {
-    if column_width_px.is_finite() && column_width_px > 0.0 {
-        column_width_px
-    } else {
-        TIMER_COLUMN_WIDTH_DP
-    }
-}
-
-/// Sanitized measured width: invalid values read as `0.0`.
-fn timer_measured_width(width_px: f32) -> f32 {
-    if width_px.is_finite() && width_px > 0.0 {
-        width_px
-    } else {
-        0.0
-    }
+const fn timer_column_reference_width(column_width_px: f32) -> f32 {
+    positive_or(column_width_px, TIMER_COLUMN_WIDTH_DP)
 }
 
 /// Horizontal layout of a timer column in column-local dp: the
@@ -241,9 +229,9 @@ impl TimerColumnLayout {
         column_count: usize,
     ) -> Self {
         let width = timer_column_reference_width(column_width_px);
-        let number = timer_measured_width(number_width_px);
+        let number = positive_or(number_width_px, 0.0);
         let label_offset = number + TIMER_PICKER_LABEL_PAD_DP;
-        let content = label_offset + timer_measured_width(label_width_px);
+        let content = label_offset + positive_or(label_width_px, 0.0);
         let outer_pad =
             (width - content - TIMER_PICKER_COLUMN_PAD_DP).max(TIMER_PICKER_MIN_HORIZONTAL_PAD_DP);
         let start = match (column_count, position) {

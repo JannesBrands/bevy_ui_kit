@@ -56,7 +56,7 @@ use super::UiRect as LayoutUiRect;
 use super::runtime_common::EXACT_F32_EPSILON;
 use super::runtime_table::TableNode;
 use crate::core::logical_rect;
-use crate::numeric::{finite_or, lerp, lerp_srgba, non_negative_or};
+use crate::numeric::{finite_or, lerp, lerp_srgba, non_negative_or, positive_or};
 use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -69,17 +69,11 @@ use bevy::ui::{
     UiGlobalTransform, UiRect as BevyUiRect, Val,
 };
 
-/// Sanitizes a border-side width: finite values clamp at `0.0`,
-/// non-finite values become `0.0` (an invisible side).
-const fn sanitized_width(width: f32) -> f32 {
-    non_negative_or(width, 0.0)
-}
-
 /// Sanitizes an animation/scale factor: non-positive or non-finite
 /// factors collapse to `0.0`, mirroring Flutter's "negative values are
 /// treated like zero" (`table_border.dart:209`).
 const fn scale_factor(t: f32) -> f32 {
-    if t.is_finite() && t > 0.0 { t } else { 0.0 }
+    positive_or(t, 0.0)
 }
 
 /// Scales one corner-radius [`Val`]; only pixel/percent radii scale,
@@ -87,8 +81,8 @@ const fn scale_factor(t: f32) -> f32 {
 /// through unchanged.
 fn scale_val(value: Val, t: f32) -> Val {
     match value {
-        Val::Px(px) => Val::Px(sanitized_width(px * t)),
-        Val::Percent(percent) => Val::Percent(sanitized_width(percent * t)),
+        Val::Px(px) => Val::Px(non_negative_or(px * t, 0.0)),
+        Val::Percent(percent) => Val::Percent(non_negative_or(percent * t, 0.0)),
         other => other,
     }
 }
@@ -119,9 +113,9 @@ fn scale_radius(radius: BorderRadius, t: f32) -> BorderRadius {
 /// exactly).
 fn lerp_val(from: Val, to: Val, factor: f32) -> Val {
     match (from, to) {
-        (Val::Px(start), Val::Px(end)) => Val::Px(sanitized_width(lerp(start, end, factor))),
+        (Val::Px(start), Val::Px(end)) => Val::Px(non_negative_or(lerp(start, end, factor), 0.0)),
         (Val::Percent(start), Val::Percent(end)) => {
-            Val::Percent(sanitized_width(lerp(start, end, factor)))
+            Val::Percent(non_negative_or(lerp(start, end, factor), 0.0))
         }
         // Mismatched kinds (including the Auto circular shorthand):
         // step to `to` only at the far end of the interval.
@@ -204,21 +198,21 @@ impl TableBorderSide {
     pub const fn new(width: f32, color: Color) -> Self {
         Self {
             color,
-            width: sanitized_width(width),
+            width: non_negative_or(width, 0.0),
         }
     }
 
     /// Whether this side paints anything (a positive sanitized width).
     #[must_use]
     pub const fn is_visible(self) -> bool {
-        sanitized_width(self.width) > 0.0
+        non_negative_or(self.width, 0.0) > 0.0
     }
 
     /// The width this side actually occupies, sanitized (hosts may
     /// have written the public field directly).
     #[must_use]
     pub const fn effective_width(self) -> f32 {
-        sanitized_width(self.width)
+        non_negative_or(self.width, 0.0)
     }
 
     /// Returns this side with its width scaled by `t` (Flutter's
@@ -237,7 +231,7 @@ impl TableBorderSide {
         // Endpoints return the exact side (Flutter's `t == 0`/`t == 1`
         // early-outs): interpolating would round-trip the colour
         // through sRGB space and lose its exact representation.
-        let t = if t.is_finite() { t } else { 0.0 };
+        let t = finite_or(t, 0.0);
         if t <= 0.0 {
             return Self::new(a.effective_width(), a.color);
         }
@@ -477,7 +471,7 @@ impl TableBorder {
     pub fn lerp(a: Self, b: Self, t: f32) -> Self {
         // Endpoint early-outs mirroring `BorderSide.lerp` (see
         // [`TableBorderSide::lerp`]): the sanitized endpoint border.
-        let t = if t.is_finite() { t } else { 0.0 };
+        let t = finite_or(t, 0.0);
         if t <= 0.0 {
             return a.sanitized();
         }
@@ -885,12 +879,12 @@ fn table_geometry(
     let root_rect = logical_rect(root_computed, root_transform);
     let inv = root_computed.inverse_scale_factor();
     let border = root_computed.border;
-    let border_left = sanitized_width(border.min_inset.x * inv);
-    let border_top = sanitized_width(border.min_inset.y * inv);
-    let border_right = sanitized_width(border.max_inset.x * inv);
-    let border_bottom = sanitized_width(border.max_inset.y * inv);
-    let table_width = sanitized_width(root_rect.width() - border_left - border_right);
-    let table_height = sanitized_width(root_rect.height() - border_top - border_bottom);
+    let border_left = non_negative_or(border.min_inset.x * inv, 0.0);
+    let border_top = non_negative_or(border.min_inset.y * inv, 0.0);
+    let border_right = non_negative_or(border.max_inset.x * inv, 0.0);
+    let border_bottom = non_negative_or(border.max_inset.y * inv, 0.0);
+    let table_width = non_negative_or(root_rect.width() - border_left - border_right, 0.0);
+    let table_height = non_negative_or(root_rect.height() - border_top - border_bottom, 0.0);
     if table_width <= 0.0 || table_height <= 0.0 {
         return None;
     }

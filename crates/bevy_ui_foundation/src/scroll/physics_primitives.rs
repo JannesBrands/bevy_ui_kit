@@ -10,6 +10,7 @@
 use super::simulations::{
     BouncingScrollSimulation, ClampingScrollSimulation, ScrollSpringSimulation,
 };
+use crate::numeric::non_negative_or;
 use std::cmp::Ordering;
 
 /// The [`Simulation`] trait lives in the motion layer since WP-1
@@ -31,11 +32,7 @@ pub use crate::motion::driver::Tolerance;
 
 /// Sanitizes a simulation time: non-finite maps to `0.0`, negative to `0.0`.
 const fn simulation_time(time_secs: f32) -> f32 {
-    if time_secs.is_finite() {
-        time_secs.max(0.0)
-    } else {
-        0.0
-    }
+    non_negative_or(time_secs, 0.0)
 }
 
 /// Fluid-drag trajectory (Flutter `FrictionSimulation`,
@@ -160,11 +157,7 @@ impl FrictionSimulation {
     /// Signed constant deceleration along the initial velocity
     /// (`_constantDeceleration = constantDeceleration * velocity.sign`).
     fn signed_constant_deceleration(&self) -> f32 {
-        let magnitude = if self.constant_deceleration.is_finite() {
-            self.constant_deceleration.max(0.0)
-        } else {
-            0.0
-        };
+        let magnitude = non_negative_or(self.constant_deceleration, 0.0);
         if self.velocity.is_finite() {
             magnitude * self.velocity.signum()
         } else {

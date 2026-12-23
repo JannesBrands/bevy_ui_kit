@@ -12,7 +12,7 @@ use super::constants::SCROLLBAR_TIME_TO_FADE_SECS;
 use super::constants::SCROLLBAR_TRACK_COLOR;
 use super::easing::fast_out_slow_in;
 use super::physics::ScrollAxis;
-use crate::numeric::{lerp_srgba, move_towards};
+use crate::numeric::{fraction_or, lerp_srgba, move_towards, positive_or};
 use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::math::Vec2;
@@ -187,16 +187,6 @@ const fn sanitized_padding(value: f32) -> f32 {
         value
     } else {
         0.0
-    }
-}
-
-/// Returns `value` when it is a usable timing (finite, positive), otherwise
-/// the `fallback` default.
-const fn sanitized_timing(value: f32, fallback: f32) -> f32 {
-    if value.is_finite() && value > 0.0 {
-        value
-    } else {
-        fallback
     }
 }
 
@@ -430,8 +420,7 @@ impl ScrollbarVisibility {
     /// bar stays hidden rather than suddenly counting as "recently active"
     /// against a longer hold.
     pub const fn set_timings(&mut self, fade_secs: f32, time_to_fade_secs: f32) {
-        let old_time_to_fade =
-            sanitized_timing(self.time_to_fade_secs, SCROLLBAR_TIME_TO_FADE_SECS);
+        let old_time_to_fade = positive_or(self.time_to_fade_secs, SCROLLBAR_TIME_TO_FADE_SECS);
         if fade_secs.is_finite() && fade_secs > 0.0 {
             self.fade_duration_secs = fade_secs;
         }
@@ -447,14 +436,14 @@ impl ScrollbarVisibility {
     /// positive, otherwise the Flutter default.
     #[must_use]
     pub const fn resolved_fade_duration_secs(&self) -> f32 {
-        sanitized_timing(self.fade_duration_secs, SCROLLBAR_FADE_DURATION_SECS)
+        positive_or(self.fade_duration_secs, SCROLLBAR_FADE_DURATION_SECS)
     }
 
     /// Idle time-to-fade after resolution (see
     /// [`Self::resolved_fade_duration_secs`]).
     #[must_use]
     pub const fn resolved_time_to_fade_secs(&self) -> f32 {
-        sanitized_timing(self.time_to_fade_secs, SCROLLBAR_TIME_TO_FADE_SECS)
+        positive_or(self.time_to_fade_secs, SCROLLBAR_TIME_TO_FADE_SECS)
     }
 
     /// Overrides the thumb and track colors (Flutter `RawScrollbar.thumbColor`
@@ -567,11 +556,7 @@ impl ScrollbarVisibility {
     pub const fn track_length_px(&self, viewport_main_px: f32) -> f32 {
         let (start, end) = self.resolved_track_padding();
         let length = viewport_main_px - (start + end);
-        if length.is_finite() && length > 0.0 {
-            length
-        } else {
-            0.0
-        }
+        positive_or(length, 0.0)
     }
 
     /// Hover thumb color after resolution: the explicit
@@ -719,11 +704,7 @@ impl ScrollbarVisibility {
             -self.resolved_main_axis_margin_px(),
             self.track_length_px(viewport_main_px),
         );
-        if length.is_finite() && length > 0.0 {
-            length
-        } else {
-            0.0
-        }
+        positive_or(length, 0.0)
     }
 
     /// Painted thumb geometry for `state` — the single source the
@@ -787,11 +768,7 @@ impl ScrollbarVisibility {
     /// "If this field is null, uses `curve` in both directions").
     #[must_use]
     pub fn eased_opacity(&self) -> f32 {
-        let t = if self.opacity.is_finite() {
-            self.opacity.clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
+        let t = fraction_or(self.opacity, 0.0);
         fast_out_slow_in(t)
     }
 

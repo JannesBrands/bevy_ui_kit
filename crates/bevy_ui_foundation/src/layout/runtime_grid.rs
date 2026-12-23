@@ -39,6 +39,7 @@
 //! plus cache (or [`crate::VirtualGridView`] for fixed-extent grids).
 
 use super::runtime_common::{RUNTIME_DELTA, RuntimeAxis, content_extent};
+use crate::numeric::positive_or;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
@@ -99,11 +100,7 @@ pub fn grid_columns_for_extent(width: f32, spacing: f32, max_extent: f32) -> u16
     if !width.is_finite() || !max_extent.is_finite() || max_extent <= 0.0 {
         return 1;
     }
-    let spacing = if spacing.is_finite() && spacing > 0.0 {
-        spacing
-    } else {
-        0.0
-    };
+    let spacing = positive_or(spacing, 0.0);
     let width = width.max(0.0);
     let count = (width / (max_extent + spacing)).ceil();
     if count < 1.0 {

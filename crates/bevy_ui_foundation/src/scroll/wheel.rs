@@ -18,6 +18,7 @@ use super::nested::leftover_after;
 use super::physics::ScrollAxis;
 use super::state::ScrollViewState;
 use crate::motion::UiMotionConfig;
+use crate::numeric::positive_or;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::message::MessageReader;
@@ -162,11 +163,7 @@ pub fn handle_mouse_wheel_scroll_system(
         // `1:1` logical behaviour those streams expect.
         let window_scale_factor = windows.get(event.window).map_or(1.0, |window| {
             let scale_factor = window.scale_factor();
-            if scale_factor.is_finite() && scale_factor > 0.0 {
-                scale_factor
-            } else {
-                1.0
-            }
+            positive_or(scale_factor, 1.0)
         });
         // A phased trackpad pan: winit only emits `Started`/`Ended`/`Canceled`
         // for a genuine two-finger pan, and `Moved` continues one only while

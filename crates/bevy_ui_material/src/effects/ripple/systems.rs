@@ -53,6 +53,7 @@ use bevy::ui::{
 };
 use bevy::ui_render::prelude::MaterialNode;
 use bevy_ui_foundation::display::{UiOpacity, effective_opacity_of};
+use bevy_ui_foundation::numeric::{finite_or, fraction_or};
 
 /// Returns the resting state-layer alpha for an interaction state.
 ///
@@ -97,11 +98,7 @@ const fn resting_alpha(
 /// Clamps a stored splash snapshot for the shader uniform (public fields
 /// can be written directly, bypassing the builders).
 const fn sanitized_splash_alpha(alpha: f32) -> f32 {
-    if alpha.is_finite() {
-        alpha.clamp(0.0, 1.0)
-    } else {
-        PRESSED_STATE_ALPHA
-    }
+    fraction_or(alpha, PRESSED_STATE_ALPHA)
 }
 
 /// Resolves the splash factory for one surface (WP-28-1/MAT-09,
@@ -126,11 +123,7 @@ const fn resolve_splash_factory(
 
 /// Falls back to Flutter's constant test seed for stored non-finite seeds.
 const fn sanitized_sparkle_seed(seed: f32) -> f32 {
-    if seed.is_finite() {
-        seed
-    } else {
-        SPARKLE_CONSTANT_SEED
-    }
+    finite_or(seed, SPARKLE_CONSTANT_SEED)
 }
 
 /// Advances one [`Md3TouchGestureState`] latch and reports a fresh

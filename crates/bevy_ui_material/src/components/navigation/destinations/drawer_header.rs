@@ -34,17 +34,7 @@ use bevy::ui::{
     UiRect, Val, widget::Text,
 };
 use bevy::ui_widgets::{Activate, Button as UiButton};
-
-/// Sanitises a header picture edge length in dp: finite positive values
-/// win, anything else falls back to `fallback` (Flutter's square sizes,
-/// `material/user_accounts_drawer_header.dart:296-297`).
-const fn sanitize_picture_size_dp(size_dp: f32, fallback: f32) -> f32 {
-    if size_dp.is_finite() && size_dp > 0.0 {
-        size_dp
-    } else {
-        fallback
-    }
-}
+use bevy_ui_foundation::numeric::positive_or;
 
 /// Fluent builder for the top-most region of a Material Design 3 drawer.
 ///
@@ -153,8 +143,7 @@ impl<A: Bundle> Md3NavigationDrawerHeader<A> {
     /// Non-finite or non-positive values fall back to 72 dp.
     #[must_use]
     pub const fn picture_size_dp(mut self, size_dp: f32) -> Self {
-        self.picture_size_dp =
-            sanitize_picture_size_dp(size_dp, NAVIGATION_DRAWER_HEADER_PICTURE_DP);
+        self.picture_size_dp = positive_or(size_dp, NAVIGATION_DRAWER_HEADER_PICTURE_DP);
         self
     }
 
@@ -179,7 +168,7 @@ impl<A: Bundle> Md3NavigationDrawerHeader<A> {
     #[must_use]
     pub const fn other_pictures_size_dp(mut self, size_dp: f32) -> Self {
         self.other_pictures_size_dp =
-            sanitize_picture_size_dp(size_dp, NAVIGATION_DRAWER_HEADER_OTHER_PICTURE_DP);
+            positive_or(size_dp, NAVIGATION_DRAWER_HEADER_OTHER_PICTURE_DP);
         self
     }
 
@@ -719,10 +708,8 @@ impl Md3UserAccountsDrawerHeader {
     /// Non-finite or non-positive values fall back to 72 dp.
     #[must_use]
     pub const fn current_picture_size_dp(mut self, size_dp: f32) -> Self {
-        self.current_picture_size_dp = Some(sanitize_picture_size_dp(
-            size_dp,
-            NAVIGATION_DRAWER_HEADER_PICTURE_DP,
-        ));
+        self.current_picture_size_dp =
+            Some(positive_or(size_dp, NAVIGATION_DRAWER_HEADER_PICTURE_DP));
         self
     }
 
@@ -731,7 +718,7 @@ impl Md3UserAccountsDrawerHeader {
     /// Non-finite or non-positive values fall back to 40 dp.
     #[must_use]
     pub const fn other_pictures_size_dp(mut self, size_dp: f32) -> Self {
-        self.other_pictures_size_dp = Some(sanitize_picture_size_dp(
+        self.other_pictures_size_dp = Some(positive_or(
             size_dp,
             NAVIGATION_DRAWER_HEADER_OTHER_PICTURE_DP,
         ));

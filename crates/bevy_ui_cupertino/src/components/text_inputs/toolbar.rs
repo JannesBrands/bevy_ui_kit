@@ -1,4 +1,5 @@
 use bevy::clipboard::Clipboard;
+use bevy_ui_foundation::numeric::positive_or;
 
 use super::keyboard::{
     copy_selection_to_clipboard, cut_selection_to_clipboard, paste_clipboard_into_field,
@@ -848,13 +849,7 @@ pub fn step_text_field_carets_system(
         if node.height != expected_height {
             node.height = expected_height;
         }
-        let expected_width = Val::Px(
-            if state.cursor_width_dp.is_finite() && state.cursor_width_dp > 0.0 {
-                state.cursor_width_dp
-            } else {
-                CARET_WIDTH_DP
-            },
-        );
+        let expected_width = Val::Px(positive_or(state.cursor_width_dp, CARET_WIDTH_DP));
         if node.width != expected_width {
             node.width = expected_width;
         }

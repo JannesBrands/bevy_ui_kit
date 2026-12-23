@@ -28,18 +28,8 @@
 //! agnostic foundation so Cupertino can compose the identical structure
 //! without depending on `bevy_ui_material`.
 
+use crate::numeric::positive_or;
 use bevy::ui::{AlignItems, FlexDirection, JustifyContent, Node, UiRect, Val};
-
-/// Sanitises a footprint extent: non-finite or negative values mean "no
-/// footprint constraint" and collapse to `0`.
-#[must_use]
-const fn sanitise_extent(value: f32) -> f32 {
-    if value.is_finite() && value > 0.0 {
-        value
-    } else {
-        0.0
-    }
-}
 
 /// Returns the symmetric per-side inset that centres a painted surface of
 /// at least `painted_min_dp` inside a layout footprint of
@@ -55,8 +45,8 @@ const fn sanitise_extent(value: f32) -> f32 {
 /// (inset = half the footprint).
 #[must_use]
 pub const fn footprint_inset(footprint_dp: f32, painted_min_dp: f32) -> f32 {
-    let footprint = sanitise_extent(footprint_dp);
-    let painted = sanitise_extent(painted_min_dp);
+    let footprint = positive_or(footprint_dp, 0.0);
+    let painted = positive_or(painted_min_dp, 0.0);
     if footprint <= painted {
         0.0
     } else {
@@ -85,9 +75,9 @@ pub fn tap_target_outer_node(
     painted_min_width_dp: f32,
     painted_min_height_dp: f32,
 ) -> Node {
-    let footprint = sanitise_extent(footprint_dp);
-    let min_width = sanitise_extent(painted_min_width_dp).max(footprint);
-    let min_height = sanitise_extent(painted_min_height_dp).max(footprint);
+    let footprint = positive_or(footprint_dp, 0.0);
+    let min_width = positive_or(painted_min_width_dp, 0.0).max(footprint);
+    let min_height = positive_or(painted_min_height_dp, 0.0).max(footprint);
     Node {
         min_width: Val::Px(min_width),
         min_height: Val::Px(min_height),

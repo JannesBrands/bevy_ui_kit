@@ -7,6 +7,7 @@ use crate::foundations::state_layer::{
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::math::{Vec2, Vec4};
+use bevy_ui_foundation::numeric::{finite_or, fraction_or};
 
 /// Radius-growth duration after a press is *confirmed* in seconds
 /// (`225 ms`, `Curves.ease` in `material/ink_ripple.dart:21`).
@@ -463,11 +464,7 @@ impl Md3RippleSplashAlpha {
     /// values fall back to [`PRESSED_STATE_ALPHA`]).
     #[must_use]
     pub const fn new(alpha: f32) -> Self {
-        Self(if alpha.is_finite() {
-            alpha.clamp(0.0, 1.0)
-        } else {
-            PRESSED_STATE_ALPHA
-        })
+        Self(fraction_or(alpha, PRESSED_STATE_ALPHA))
     }
 }
 
@@ -498,11 +495,7 @@ impl Md3RippleSparkleSeed {
     /// to [`SPARKLE_CONSTANT_SEED`]).
     #[must_use]
     pub const fn new(seed: f32) -> Self {
-        Self(if seed.is_finite() {
-            seed
-        } else {
-            SPARKLE_CONSTANT_SEED
-        })
+        Self(finite_or(seed, SPARKLE_CONSTANT_SEED))
     }
 }
 

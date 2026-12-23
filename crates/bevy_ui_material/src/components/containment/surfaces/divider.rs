@@ -16,6 +16,7 @@ use bevy::ui::{
     AlignItems, AlignSelf, BackgroundColor, BorderRadius, ComputedNode, FlexDirection,
     JustifyContent, Node, Overflow, UiRect, Val,
 };
+use bevy_ui_foundation::numeric::{non_negative_or, positive_or};
 
 /// Thickness of a Material Design 3 divider.
 pub const DIVIDER_THICKNESS_DP: f32 = 1.0;
@@ -172,11 +173,7 @@ pub struct Md3DividerHairline {
 /// non-finite or non-positive factor falls back to the 1 dp line.
 #[must_use]
 pub const fn divider_hairline_thickness_dp(inverse_scale_factor: f32) -> f32 {
-    if inverse_scale_factor.is_finite() && inverse_scale_factor > 0.0 {
-        inverse_scale_factor
-    } else {
-        DIVIDER_THICKNESS_DP
-    }
+    positive_or(inverse_scale_factor, DIVIDER_THICKNESS_DP)
 }
 
 /// Rewrites every [`Md3DividerHairline`] to one device pixel thick.
@@ -409,11 +406,7 @@ impl Md3Divider {
             self.theme_data
                 .map_or(0.0, |theme| theme.radius_dp.unwrap_or(0.0))
         });
-        if radius.is_finite() {
-            radius.max(0.0)
-        } else {
-            0.0
-        }
+        non_negative_or(radius, 0.0)
     }
 
     /// Resolves the spawn-time hairline thickness in `dp`.
@@ -422,13 +415,9 @@ impl Md3Divider {
     /// system later shrinks it to one device pixel. Positive thicknesses
     /// pass through unchanged.
     #[must_use]
-    pub fn resolved_thickness_dp(self) -> f32 {
+    pub const fn resolved_thickness_dp(self) -> f32 {
         let thickness = self.effective_thickness_dp();
-        if thickness.is_finite() && thickness > 0.0 {
-            thickness
-        } else {
-            DIVIDER_THICKNESS_DP
-        }
+        positive_or(thickness, DIVIDER_THICKNESS_DP)
     }
 
     /// Resolves the outer divider extent.
@@ -447,11 +436,7 @@ impl Md3Divider {
                 theme.space_dp.unwrap_or(DIVIDER_EXTENT_DP)
             })
         });
-        if requested.is_finite() {
-            requested.max(0.0)
-        } else {
-            DIVIDER_EXTENT_DP
-        }
+        non_negative_or(requested, DIVIDER_EXTENT_DP)
     }
 
     /// Resolves the effective leading/trailing insets: the spec variant's
@@ -468,11 +453,7 @@ impl Md3Divider {
             },
         };
         if let Some(indent) = indent_override {
-            start = if indent.is_finite() {
-                indent.max(0.0)
-            } else {
-                0.0
-            };
+            start = non_negative_or(indent, 0.0);
         }
         let end_indent_override = match self.end_indent_dp {
             Some(end_indent) => Some(end_indent),
@@ -482,11 +463,7 @@ impl Md3Divider {
             },
         };
         if let Some(end_indent) = end_indent_override {
-            end = if end_indent.is_finite() {
-                end_indent.max(0.0)
-            } else {
-                0.0
-            };
+            end = non_negative_or(end_indent, 0.0);
         }
         (start, end)
     }

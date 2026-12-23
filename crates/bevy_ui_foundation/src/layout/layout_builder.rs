@@ -103,6 +103,7 @@
 //!   despawn; the legacy path respawns them under it, as it does for
 //!   every rebuild.
 
+use crate::numeric::non_negative_or;
 use std::sync::Arc;
 
 use super::box_constraints::BoxConstraints;
@@ -582,17 +583,6 @@ impl IntoUiElement for LayoutBuilder {
     }
 }
 
-/// Sanitises one measured extent component: finite values clamp to
-/// `>= 0.0`; everything else (unbounded or unknown measurement) stays
-/// unbounded.
-const fn sanitize_extent_component(value: f32) -> f32 {
-    if value.is_finite() {
-        value.max(0.0)
-    } else {
-        f32::INFINITY
-    }
-}
-
 /// Resolves one style extent/bound to logical pixels against a
 /// percentage base: pixel values directly (negatives clamp to `0`, the
 /// crate's sanitiser rule), percentages against the base when one is
@@ -853,7 +843,7 @@ pub fn constraints_from_node(
             RuntimeAxis::Width => parent.map_or(f32::INFINITY, |size| size.x),
             RuntimeAxis::Height => parent.map_or(f32::INFINITY, |size| size.y),
         };
-        sanitize_extent_component(value)
+        non_negative_or(value, f32::INFINITY)
     };
     let base = BoxConstraints::new(
         0.0,
@@ -982,8 +972,8 @@ pub(super) fn resolve_builder_constraints_with_fill(
         let content = computed_node.content_box();
         let inverse = computed_node.inverse_scale_factor();
         Vec2::new(
-            sanitize_extent_component(content.width() * inverse),
-            sanitize_extent_component(content.height() * inverse),
+            non_negative_or(content.width() * inverse, f32::INFINITY),
+            non_negative_or(content.height() * inverse, f32::INFINITY),
         )
     });
     nodes.get(entity).map_or(base, |node| {

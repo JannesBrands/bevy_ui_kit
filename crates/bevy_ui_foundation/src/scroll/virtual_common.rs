@@ -16,6 +16,7 @@ use super::constants::CACHE_EXTENT_VIEWPORT_FRACTION;
 use super::constants::DEFAULT_VIRTUAL_ITEM_EXTENT_PX;
 use super::drag::index_from_fractional;
 use super::physics::ScrollAxis;
+use crate::numeric::{finite_or, non_negative_or, positive_or};
 use bevy::math::Vec2;
 use bevy::ui::ComputedNode;
 use bevy::ui::Val;
@@ -39,12 +40,8 @@ pub(super) const fn main_vec(axis: ScrollAxis, value: f32) -> Vec2 {
 
 /// Sanitises a uniform item extent: non-finite or non-positive values
 /// fall back to [`DEFAULT_VIRTUAL_ITEM_EXTENT_PX`].
-pub(super) fn sanitized_item_extent_px(item_extent_px: f32) -> f32 {
-    if item_extent_px.is_finite() && item_extent_px > 0.0 {
-        item_extent_px
-    } else {
-        DEFAULT_VIRTUAL_ITEM_EXTENT_PX
-    }
+pub(super) const fn sanitized_item_extent_px(item_extent_px: f32) -> f32 {
+    positive_or(item_extent_px, DEFAULT_VIRTUAL_ITEM_EXTENT_PX)
 }
 
 /// Cache extent in logical pixels after resolution: the configured
@@ -102,11 +99,7 @@ pub(super) fn visible_range_with_overscan(
         return 0..0;
     }
 
-    let offset = if scroll_offset_px.is_finite() {
-        scroll_offset_px.max(0.0)
-    } else {
-        0.0
-    };
+    let offset = non_negative_or(scroll_offset_px, 0.0);
 
     let first = (offset / item_extent_px).floor();
     let first = if first.is_finite() && first > 0.0 {
@@ -135,11 +128,7 @@ pub(super) const fn clamped_scroll_offset(
     max_scroll: f32,
     allow_overscroll: bool,
 ) -> f32 {
-    let offset = if scroll_offset_px.is_finite() {
-        scroll_offset_px
-    } else {
-        0.0
-    };
+    let offset = finite_or(scroll_offset_px, 0.0);
     if allow_overscroll {
         offset
     } else {

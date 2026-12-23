@@ -41,6 +41,7 @@ pub mod feedback;
 pub mod indicators;
 pub mod refresh;
 
+use bevy_ui_foundation::numeric::positive_or;
 use std::collections::HashMap;
 use std::f32::consts::TAU;
 
@@ -1065,11 +1066,7 @@ fn sync_tooltip_nodes_system(
             // `left`/`top`, flipping and clamping inside the viewport.
             // Holder surfaces (action tooltips) keep the position their
             // spawner authored.
-            let offset = if state.vertical_offset_dp.is_finite() && state.vertical_offset_dp > 0.0 {
-                state.vertical_offset_dp
-            } else {
-                0.0
-            };
+            let offset = positive_or(state.vertical_offset_dp, 0.0);
             let (side, main_axis_offset) = if state.prefer_below {
                 (AnchorSide::Below, offset)
             } else {

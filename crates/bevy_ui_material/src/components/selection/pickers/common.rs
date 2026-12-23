@@ -29,6 +29,7 @@ use bevy::ui::{
     Node, UiRect, Val,
 };
 use bevy::ui_widgets::Button as UiWidgetButton;
+use bevy_ui_foundation::numeric::positive_or;
 
 /// Number of cells in the six-week date picker grid.
 pub const DATE_PICKER_GRID_CELLS: usize = 42;
@@ -339,7 +340,7 @@ pub(super) const fn time_picker_mode_height(mode: Md3TimePickerMode, text_scale:
         }
         Md3TimePickerMode::Input | Md3TimePickerMode::InputOnly => TIME_PICKER_INPUT_HEIGHT_DP,
     };
-    base * sanitize_dialog_text_scale(text_scale)
+    base * positive_or(text_scale, 1.0)
 }
 
 /// Orientation of a picker dialog surface (md-inputs WP-9/X4).
@@ -460,18 +461,6 @@ impl Md3DateDialogKind {
     }
 }
 
-/// Sanitizes a caller-supplied dialog text scale: non-finite or
-/// non-positive values fall back to the unscaled 1.0 (the clamping to
-/// the per-dialog maximum happens in the caller via
-/// [`Md3Theme::clamped_text_scale`]).
-const fn sanitize_dialog_text_scale(text_scale: f32) -> f32 {
-    if text_scale.is_finite() && text_scale > 0.0 {
-        text_scale
-    } else {
-        1.0
-    }
-}
-
 /// Returns the caller-clamped text scale for a date dialog of `kind`
 /// (md-inputs WP-11/T19): single-date dialogs allow up to
 /// [`DATE_DIALOG_MAX_TEXT_SCALE`] (3.0, `date_picker.dart:737-742`),
@@ -574,7 +563,7 @@ pub(super) const fn date_dialog_geometry(
             _ => DATE_RANGE_CALENDAR_FALLBACK_DP,
         };
     }
-    let scale = sanitize_dialog_text_scale(text_scale);
+    let scale = positive_or(text_scale, 1.0);
     // The docked picker is an inline surface sized by its parent in
     // Flutter, not a dialog: keep the legacy measures unscaled.
     let effective_scale = if matches!(mode, Md3DatePickerMode::Docked) {
@@ -645,7 +634,7 @@ pub(super) const fn time_dialog_geometry(
     viewport: Option<(f32, f32)>,
     text_scale: f32,
 ) -> (f32, f32) {
-    let scale = sanitize_dialog_text_scale(text_scale);
+    let scale = positive_or(text_scale, 1.0);
     let size = match orientation {
         Md3PickerDialogOrientation::Unknown => match mode {
             Md3TimePickerMode::Input | Md3TimePickerMode::InputOnly => {

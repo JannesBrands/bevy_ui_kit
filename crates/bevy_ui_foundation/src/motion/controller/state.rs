@@ -529,11 +529,7 @@ impl AnimationControllerState {
     /// [`Self::lower_bound`] (Flutter's `reset`,
     /// `animation/animation_controller.dart:400-402`).
     pub fn reset(&mut self) {
-        let target = if self.lower_bound.is_finite() {
-            self.lower_bound
-        } else {
-            0.0
-        };
+        let target = finite_or(self.lower_bound, 0.0);
         self.set_value(target);
     }
 

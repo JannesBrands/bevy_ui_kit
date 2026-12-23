@@ -44,7 +44,7 @@
 
 use bevy::color::Color;
 use bevy::ecs::component::Component;
-use bevy_ui_foundation::numeric::{fraction_or, lerp as lerp_f32, lerp_srgba};
+use bevy_ui_foundation::numeric::{finite_or, fraction_or, lerp as lerp_f32, lerp_srgba};
 
 use crate::core::assets::FontRole;
 use crate::foundations::color::Md3ColorScheme;
@@ -591,8 +591,8 @@ impl Md3TextThemeApply {
     /// neutral `1.0`, non-finite deltas to `0.0`, blank names drop.
     #[must_use]
     pub fn sanitized(self) -> Self {
-        let factor = |value: f32| if value.is_finite() { value } else { 1.0 };
-        let delta = |value: f32| if value.is_finite() { value } else { 0.0 };
+        let factor = |value: f32| finite_or(value, 1.0);
+        let delta = |value: f32| finite_or(value, 0.0);
         let colour = |value: Option<Color>| {
             value.filter(|color| {
                 let srgba = color.to_srgba();

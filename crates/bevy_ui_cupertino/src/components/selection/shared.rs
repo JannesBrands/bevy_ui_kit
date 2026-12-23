@@ -18,6 +18,7 @@ use bevy::prelude::{BackgroundColor, BorderColor, Text, TextColor};
 use bevy::time::Time;
 use bevy::ui::{ComputedNode, InteractionDisabled, Node, UiGlobalTransform, UiTransform};
 use bevy_ui_foundation::SemanticsProperties;
+use bevy_ui_foundation::numeric::positive_or;
 
 /// Duration of the toggleable (checkbox/radio) position animation
 /// (`_kToggleDuration`, 200 ms in `toggleable.dart`).
@@ -437,11 +438,7 @@ pub(crate) fn pointer_local(
     transform: &UiGlobalTransform,
     scale_factor: f32,
 ) -> Vec2 {
-    let scale = if scale_factor.is_finite() && scale_factor > 0.0 {
-        scale_factor
-    } else {
-        1.0
-    };
+    let scale = positive_or(scale_factor, 1.0);
     let size = computed.size() * scale;
     let center = transform.translation * scale;
     position - (center - size * 0.5)

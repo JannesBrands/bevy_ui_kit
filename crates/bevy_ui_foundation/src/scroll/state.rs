@@ -12,6 +12,7 @@ use super::policy::EffectiveScrollPhysics;
 use super::policy::valid_spring;
 use super::simulations::ScrollSpringDescription;
 use crate::motion::EasingCurve;
+use crate::numeric::finite_or;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::event::EntityEvent;
@@ -1471,7 +1472,7 @@ fn sanitize_extent_component(value: f32) -> f32 {
 /// One offset component for clamping: non-finite collapses to `0`
 /// without touching the other axis.
 pub(super) const fn sanitize_offset_component(value: f32) -> f32 {
-    if value.is_finite() { value } else { 0.0 }
+    finite_or(value, 0.0)
 }
 
 /// Per-axis [`ScrollPhysics::apply_boundary_conditions`] excess of

@@ -59,6 +59,7 @@
 use bevy::color::Color;
 use bevy::text::{FontVariationTag, FontVariations};
 use bevy_ui_foundation::UiStyle;
+use bevy_ui_foundation::numeric::non_negative_or;
 
 use super::colors::CupertinoDynamicColor;
 use super::theme::CupertinoThemeData;
@@ -112,13 +113,6 @@ pub struct CupertinoIconThemeData {
     pub apply_text_scaling: Option<bool>,
 }
 
-/// Sanitises an authored glyph size: finite values floor at `0.0`,
-/// non-finite values collapse to `0.0` (the same corrupt-input policy
-/// as [`CupertinoThemeData::scaled_font_size`]).
-const fn sanitized_size(size: f32) -> f32 {
-    if size.is_finite() { size.max(0.0) } else { 0.0 }
-}
-
 /// Keeps a variable-font axis value only when finite (the foundation
 /// `UiIcon` builder policy): a non-finite authored axis is dropped
 /// rather than handed to the font engine.
@@ -131,7 +125,7 @@ impl CupertinoIconThemeData {
     /// negative floors to `0.0`, non-finite collapses to `0.0`).
     #[must_use]
     pub const fn with_size(mut self, size: f32) -> Self {
-        self.size = Some(sanitized_size(size));
+        self.size = Some(non_negative_or(size, 0.0));
         self
     }
 
@@ -358,10 +352,10 @@ impl CupertinoIconThemeData {
     /// size — every candidate sanitised.
     const fn base_size(&self, explicit_size: Option<f32>, fallback_size: f32) -> f32 {
         match explicit_size {
-            Some(size) => sanitized_size(size),
+            Some(size) => non_negative_or(size, 0.0),
             None => match self.size {
-                Some(size) => sanitized_size(size),
-                None => sanitized_size(fallback_size),
+                Some(size) => non_negative_or(size, 0.0),
+                None => non_negative_or(fallback_size, 0.0),
             },
         }
     }

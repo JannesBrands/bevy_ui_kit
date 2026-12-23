@@ -22,6 +22,7 @@ use bevy::text::{FontWeight, Justify, TextLayout};
 use bevy::ui::{
     BackgroundColor, BorderColor, BorderRadius, Display, Node, PositionType, UiRect, Val,
 };
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{DragStartBehavior, MouseCursor};
 
 /// On-label (`|`) colour (`switch.dart:687-691`, default white).
@@ -148,11 +149,7 @@ impl CupertinoSwitchState {
             .track_outline_width
             .and_then(|property| property.resolve(states))
             .unwrap_or(SWITCH_DEFAULT_OUTLINE_WIDTH_DP);
-        let width = if width.is_finite() && width > 0.0 {
-            width
-        } else {
-            0.0
-        };
+        let width = positive_or(width, 0.0);
         (Some(color), width)
     }
 

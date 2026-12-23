@@ -2,7 +2,7 @@
 
 use super::physics::ScrollDecelerationRate;
 use super::physics_primitives::{FrictionSimulation, Tolerance};
-use crate::numeric::spring_solution;
+use crate::numeric::{non_negative_or, positive_or, spring_solution};
 
 /// Spring constants for [`ScrollSpringSimulation`] — alias of the
 /// motion-layer [`SpringDescription`]
@@ -255,11 +255,7 @@ impl ClampingScrollSimulation {
         let android_duration = (self.velocity.abs() / reference_velocity)
             .powf(1.0 / (CLAMPING_DECELERATION_RATE - 1.0));
         let duration = CLAMPING_DECELERATION_RATE * CLAMPING_INFLEXION * android_duration;
-        if duration.is_finite() && duration > 0.0 {
-            duration
-        } else {
-            0.0
-        }
+        positive_or(duration, 0.0)
     }
 
     /// Total signed distance travelled (`_flingDistance`):
@@ -497,11 +493,7 @@ impl BouncingScrollSimulation {
     /// Position at `time_secs`.
     #[must_use]
     pub fn position_at(&self, time_secs: f32) -> f32 {
-        let t = if time_secs.is_finite() {
-            time_secs.max(0.0)
-        } else {
-            0.0
-        };
+        let t = non_negative_or(time_secs, 0.0);
         if self.position < self.leading_extent {
             return ScrollSpringSimulation::new(
                 self.spring,
@@ -533,11 +525,7 @@ impl BouncingScrollSimulation {
     /// Velocity at `time_secs`.
     #[must_use]
     pub fn velocity_at(&self, time_secs: f32) -> f32 {
-        let t = if time_secs.is_finite() {
-            time_secs.max(0.0)
-        } else {
-            0.0
-        };
+        let t = non_negative_or(time_secs, 0.0);
         if self.position < self.leading_extent {
             return ScrollSpringSimulation::new(
                 self.spring,
@@ -581,11 +569,7 @@ impl BouncingScrollSimulation {
     /// Returns `true` when the active branch (friction or spring) is done.
     #[must_use]
     pub fn is_done_at(&self, time_secs: f32) -> bool {
-        let t = if time_secs.is_finite() {
-            time_secs.max(0.0)
-        } else {
-            0.0
-        };
+        let t = non_negative_or(time_secs, 0.0);
         if self.position < self.leading_extent {
             return ScrollSpringSimulation::new(
                 self.spring,

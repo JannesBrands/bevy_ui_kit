@@ -53,6 +53,7 @@ use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::system::{Query, Res};
 use bevy::ui::{Node, UiRect, Val};
+use bevy_ui_foundation::numeric::positive_or;
 
 use super::theme::Md3Theme;
 use super::theme_scope::ScopedThemeQueries;
@@ -246,11 +247,7 @@ pub struct Md3ThemeGeometryHints {
 
 /// Sanitises one base length (negative/non-finite counts as `0`).
 const fn base_or_zero(value: f32) -> f32 {
-    if value.is_finite() && value > 0.0 {
-        value
-    } else {
-        0.0
-    }
+    positive_or(value, 0.0)
 }
 
 /// Resolves `binding` under `theme` (the module docs give the Flutter

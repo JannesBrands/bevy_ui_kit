@@ -27,6 +27,7 @@ use bevy::ui::{
     UiGlobalTransform, Val,
 };
 use bevy::ui_widgets::MenuFocusState;
+use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{OverlayPortal, TickerGate};
 
 /// Advances menu open/close transitions and mirrors them into the popup.
@@ -161,12 +162,7 @@ pub(crate) fn sync_menu_display_system(
         let was_settled = (transition.raw - target).abs() <= f32::EPSILON;
         // F34: opening duration follows the surface kind (PopupMenu 300 ms,
         // MenuAnchor/Dropdown 500 ms); stored on the transition at spawn.
-        let open_duration =
-            if transition.open_duration_secs.is_finite() && transition.open_duration_secs > 0.0 {
-                transition.open_duration_secs
-            } else {
-                MENU_OPEN_SECS
-            };
+        let open_duration = positive_or(transition.open_duration_secs, MENU_OPEN_SECS);
         if reduced_motion || !dt_secs.is_finite() {
             transition.raw = target;
         } else if opening {

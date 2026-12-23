@@ -34,6 +34,7 @@
 // The module is named after its subject; `ReactiveText`, `ReactiveVisible`, and friends are the
 // canonical public binding names for this module, so repetition is intentional.
 
+use crate::numeric::fraction_or;
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
@@ -682,11 +683,7 @@ pub fn sync_reactive_progress_system<R: Resource>(
             continue;
         }
         let raw = (binding.compute)(&res);
-        let fraction = if raw.is_finite() {
-            raw.clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
+        let fraction = fraction_or(raw, 0.0);
         let width = Val::Percent(fraction * 100.0);
         if node.width != width {
             node.width = width;
