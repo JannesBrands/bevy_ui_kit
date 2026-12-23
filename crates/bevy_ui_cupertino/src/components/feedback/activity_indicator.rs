@@ -5,8 +5,8 @@ use super::{
 };
 use crate::components::shared::reduced_motion;
 use crate::foundations::colors::CupertinoColors;
-use bevy::ecs::change_detection::DetectChangesMut;
 use crate::foundations::theme::CupertinoBgColor;
+use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::ecs::query::{Changed, Without};
 use bevy_ui_foundation::TickerGate;
 use bevy_ui_foundation::display::BaseBackgroundColor;
@@ -606,7 +606,6 @@ impl CupertinoLinearActivityIndicator {
 /// this pass only repoints the bar binding when the state's
 /// colour changes.
 pub fn sync_cupertino_linear_activity_indicators_system(
-    mut commands: Commands,
     states: Query<
         (Entity, &CupertinoLinearActivityIndicatorState),
         Changed<CupertinoLinearActivityIndicatorState>,
@@ -617,10 +616,9 @@ pub fn sync_cupertino_linear_activity_indicators_system(
     >,
     mut bars: Query<
         (
-            Entity,
             &CupertinoLinearActivityIndicatorBar,
             &mut Node,
-            Option<&CupertinoBgColor>,
+            &mut CupertinoBgColor,
         ),
         Without<CupertinoLinearActivityIndicatorTrack>,
     >,
@@ -640,14 +638,12 @@ pub fn sync_cupertino_linear_activity_indicators_system(
             }
         }
         let bar_binding = state.color.unwrap_or(CupertinoColors::ACTIVE_BLUE);
-        for (bar_entity, bar, mut node, binding) in &mut bars {
+        for (bar, mut node, mut binding) in &mut bars {
             if bar.owner != root {
                 continue;
             }
-            if binding.is_none_or(|binding| binding.0 != bar_binding) {
-                commands
-                    .entity(bar_entity)
-                    .try_insert(CupertinoBgColor(bar_binding));
+            if binding.0 != bar_binding {
+                binding.0 = bar_binding;
             }
             let radius = BorderRadius::all(Val::Px(state.height_dp / 2.0));
             if node.border_radius != radius {
