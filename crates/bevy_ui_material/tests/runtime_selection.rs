@@ -146,6 +146,8 @@ mod md_inputs_wp9;
 mod md_inputs_wp9_slider;
 #[path = "runtime_selection/menu_bar_popup.rs"]
 mod menu_bar_popup;
+#[path = "runtime_selection/menu_dividers.rs"]
+mod menu_dividers;
 #[path = "runtime_selection/menu_keyboard.rs"]
 mod menu_keyboard;
 #[path = "runtime_selection/menu_parity.rs"]

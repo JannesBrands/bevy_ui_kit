@@ -321,7 +321,8 @@ impl Md3Menu {
         self
     }
 
-    /// Enables item dividers.
+    /// Draws a divider after every item except the last one, as
+    /// [`Md3MenuItem::divider_after`] does for a single item.
     #[must_use]
     pub const fn dividers(mut self) -> Self {
         self.state.show_dividers = true;
@@ -397,7 +398,7 @@ impl Md3Menu {
         reason = "cohesive spawn of the widget subtree and its observers"
     )]
     pub fn spawn(self, commands: &mut Commands, parent: Entity, theme: &Md3Theme) -> Entity {
-        let state = self.state;
+        let mut state = self.state;
         let kind = self.kind;
         let submenu_anchor = self.submenu_anchor;
         // WP-20-1/F03 + WP-24-5 + WP-26-11/MAT-01: widget > builder
@@ -455,6 +456,15 @@ impl Md3Menu {
         };
         let side_color = anchor_style.as_ref().and_then(|style| style.side_color);
         let has_border = border_token.is_some() || side_color.is_some();
+        // `dividers()` is shorthand for `divider_after` on every item but
+        // the last, so all code below only reads the per-item flag.
+        if state.show_dividers
+            && let Some((_last, items)) = state.items.split_last_mut()
+        {
+            for item in items {
+                item.divider_after = true;
+            }
+        }
         let items = state.items.clone();
         let divider_count = items.iter().filter(|item| item.divider_after).count();
         // WP-8/T23: explicit row heights (DropdownButton `itemHeight`
