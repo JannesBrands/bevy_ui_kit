@@ -11,16 +11,16 @@
     clippy::cast_precision_loss
 )]
 
+use super::common::shared::hit_data;
+use super::helpers::pointer_at;
 use std::time::Duration;
 
 use bevy::app::App;
-use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
-use bevy::picking::backend::HitData;
 use bevy::picking::events::{
     Pointer, PointerClick, PointerDrag, PointerDragEnd, PointerDragStart, PointerMove,
 };
-use bevy::picking::pointer::{Location, PointerButton, PointerId};
+use bevy::picking::pointer::PointerButton;
 use bevy::prelude::{Val, Vec2};
 use bevy::ui::{ComputedNode, Node, PositionType, UiGlobalTransform, UiTransform};
 
@@ -37,26 +37,7 @@ use super::{observe_activations, open_menu_fully, spawn_menu, tap_down, tap_up};
 
 /// Builds a headless pointer for direct picking-event injection.
 fn test_pointer() -> Pointer {
-    test_pointer_at(Vec2::new(8.0, 8.0))
-}
-
-/// Builds a headless pointer at `position`.
-fn test_pointer_at(position: Vec2) -> Pointer {
-    Pointer::new(
-        PointerId::Mouse,
-        Location {
-            target: NormalizedRenderTarget::None {
-                width: 1280,
-                height: 720,
-            },
-            position,
-        },
-    )
-}
-
-/// Builds a minimal hit description for direct picking-event injection.
-fn test_hit() -> HitData {
-    HitData::new(Entity::PLACEHOLDER, 0.0, None, None)
+    pointer_at(Vec2::new(8.0, 8.0))
 }
 
 /// Drives a swipe pan on the open menu portal: start, one cumulative move,
@@ -70,7 +51,7 @@ fn swipe_portal(app: &mut App, portal: Entity, distance: Vec2, end: bool) {
         entity: portal,
         pointer: test_pointer(),
         button: PointerButton::Primary,
-        hit: test_hit(),
+        hit: hit_data(),
     });
     for step in 1..=16 {
         tick(app, Duration::from_millis(100));
@@ -185,8 +166,8 @@ fn preview_hold_cancels_when_the_press_drags_past_slop() {
     // release instead of opening.
     app.world_mut().trigger(PointerMove {
         entity: menu,
-        pointer: test_pointer_at(Vec2::new(100.0, 0.0)),
-        hit: test_hit(),
+        pointer: pointer_at(Vec2::new(100.0, 0.0)),
+        hit: hit_data(),
         delta: Vec2::new(100.0, 0.0),
     });
     app.update();
@@ -494,7 +475,7 @@ fn background_scrim_tap_dismisses_with_reverse_close() {
         entity: portal,
         pointer: test_pointer(),
         button: PointerButton::Primary,
-        hit: test_hit(),
+        hit: hit_data(),
         duration: Duration::ZERO,
         count: 1,
     });

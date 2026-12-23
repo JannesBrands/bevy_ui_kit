@@ -14,6 +14,7 @@ use bevy::ecs::entity::Entity;
 use bevy::prelude::*;
 use bevy::text::TextLayoutInfo;
 use bevy::ui::{ComputedNode, Node, Val};
+use common::shared::{linearize, over_white};
 
 #[path = "common/mod.rs"]
 #[allow(dead_code, clippy::redundant_pub_crate)]
@@ -56,23 +57,6 @@ fn flex_basis_px(app: &App, segment: Entity) -> f32 {
     {
         Val::Px(px) => px,
         other => panic!("segment flex_basis must be px, got {other:?}"),
-    }
-}
-
-fn over_white(fg: Color) -> [f32; 3] {
-    let c = fg.to_srgba();
-    [
-        c.red * c.alpha + (1.0 - c.alpha),
-        c.green * c.alpha + (1.0 - c.alpha),
-        c.blue * c.alpha + (1.0 - c.alpha),
-    ]
-}
-
-fn linearize(channel: f32) -> f32 {
-    if channel <= 0.04045 {
-        channel / 12.92
-    } else {
-        ((channel + 0.055) / 1.055).powf(2.4)
     }
 }
 

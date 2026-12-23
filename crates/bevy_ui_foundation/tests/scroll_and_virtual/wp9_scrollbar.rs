@@ -19,6 +19,7 @@
     clippy::assert_is_empty
 )]
 
+use super::helpers::offset_y;
 use bevy::app::App;
 use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
@@ -52,15 +53,6 @@ fn node_of(app: &App, entity: Entity) -> Node {
         .get::<Node>()
         .expect("node")
         .clone()
-}
-
-fn offset_y(app: &App, root: Entity) -> f32 {
-    app.world()
-        .entity(root)
-        .get::<ScrollViewState>()
-        .unwrap()
-        .offset
-        .y
 }
 
 #[test]

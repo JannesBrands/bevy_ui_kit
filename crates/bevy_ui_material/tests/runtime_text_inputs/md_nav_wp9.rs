@@ -1,6 +1,7 @@
 //! md-nav WP-9 acceptance tests: SearchBar slots/constraints/border,
 //! panel geometry, Close glyph, and the AppBar search field embed.
 
+use super::common::shared::node;
 use super::common::{children_of, search_state, settle, spawn_ui, test_app, type_text};
 use super::{click_pointer, descendants, find_marked};
 
@@ -17,14 +18,6 @@ use bevy_ui_material::components::text_inputs::{
 };
 use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
-
-fn node(app: &bevy::app::App, entity: Entity) -> Node {
-    app.world()
-        .entity(entity)
-        .get::<Node>()
-        .expect("node")
-        .clone()
-}
 
 fn bar_container(app: &bevy::app::App, owner: Entity) -> Entity {
     find_marked::<Md3SearchBarContainer>(app, owner).expect("bar container")

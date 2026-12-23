@@ -2,6 +2,7 @@ use super::common::{
     color_close, component, settle, spawn_ui, test_app, text_content, text_field_container, tick,
     type_text,
 };
+use super::helpers::{install_bundled_font, notch_segments, rect_of};
 
 use super::{EPSILON, blur, click_pointer, find_marked, focus, with_field_state};
 
@@ -19,9 +20,7 @@ use bevy::prelude::Node;
 
 use bevy::text::{FontSize, TextColor, TextFont};
 
-use bevy::ui::{
-    BorderColor, ComputedNode, PositionType, UiGlobalTransform, UiRect, UiTransform, Val,
-};
+use bevy::ui::{BorderColor, PositionType, UiRect, UiTransform, Val};
 
 use bevy_ui_material::components::text_inputs::{
     Md3TextField, Md3TextFieldCounterText, Md3TextFieldLabelText, Md3TextFieldMotion,
@@ -522,36 +521,6 @@ fn outlined_floating_label_sits_in_the_notch_without_a_label_row() {
     );
 }
 
-/// Returns the laid-out rect of `entity` in logical pixels.
-fn rect_of(app: &App, entity: Entity) -> Rect {
-    let entity_ref = app.world().entity(entity);
-    let computed = entity_ref.get::<ComputedNode>().expect("computed node");
-    let inverse = computed.inverse_scale_factor;
-    let centre = entity_ref
-        .get::<UiGlobalTransform>()
-        .expect("global transform")
-        .translation
-        * inverse;
-    Rect::from_center_size(centre, computed.size() * inverse)
-}
-
-/// Installs the bundled font synchronously so text shapes during layout.
-fn install_bundled_font(app: &mut App) {
-    use bevy::asset::AssetId;
-    use bevy::text::Font;
-    let bytes = include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec();
-    let _ = app
-        .world_mut()
-        .resource_mut::<bevy::asset::Assets<Font>>()
-        .insert(AssetId::default(), Font::from_bytes(bytes.clone()));
-    let inter = app
-        .world_mut()
-        .resource_mut::<bevy::asset::Assets<Font>>()
-        .add(Font::from_bytes(bytes));
-    app.world_mut()
-        .insert_resource(bevy_ui_material::Md3TextFontOverride::new(inter));
-}
-
 /// Spawns one field of `variant` under a 400 dp column in a UI app.
 fn ui_field(
     variant: bevy_ui_material::components::text_inputs::Md3TextFieldVariant,
@@ -592,22 +561,6 @@ fn segment_corner(app: &App, segment: Entity) -> Entity {
         .get::<Children>()
         .and_then(|children| children.iter().next().copied())
         .expect("segment wrapper corner child")
-}
-
-/// Returns the notch segment entities and rects sorted by laid-out x.
-fn notch_segments(app: &App, field: Entity) -> Vec<(Entity, Rect)> {
-    let mut segments: Vec<(Entity, Rect)> = super::descendants(app, field)
-        .into_iter()
-        .filter(|entity| {
-            app.world()
-                .entity(*entity)
-                .get::<Md3TextFieldNotchSegment>()
-                .is_some()
-        })
-        .map(|entity| (entity, rect_of(app, entity)))
-        .collect();
-    segments.sort_by(|a, b| a.1.min.x.total_cmp(&b.1.min.x));
-    segments
 }
 
 /// Issue #20 runtime follow-up: an outlined field spawned empty must gain

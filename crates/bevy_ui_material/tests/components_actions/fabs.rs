@@ -1,17 +1,8 @@
+use super::common::shared::display_of;
 use super::common::{activate, current_theme, spawn_parent, test_app};
 use super::{EventCounter, assert_painted_height_with_tap_target_footprint};
 
 use bevy::prelude::Val;
-
-/// Returns the layout `Display` of `entity`'s own node (re-audit B03:
-/// collapsed labels and hidden menu members use `Display::None`).
-fn display_of(app: &bevy::app::App, entity: bevy::ecs::entity::Entity) -> bevy::ui::Display {
-    app.world()
-        .entity(entity)
-        .get::<bevy::prelude::Node>()
-        .expect("node")
-        .display
-}
 
 use bevy_ui_material::components::actions::{
     ExtendedFab, Fab, FabMenu, Md3ExtendedFab, Md3ExtendedFabSize, Md3Fab, Md3FabColor, Md3FabMenu,

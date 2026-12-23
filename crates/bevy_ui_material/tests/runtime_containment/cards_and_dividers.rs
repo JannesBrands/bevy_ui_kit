@@ -2,7 +2,7 @@ use super::common::{
     children_of, current_theme, spawn_ui_frame, test_app, test_app_with_step, test_app_with_ui,
 };
 
-use super::{advance_frames, click_pointer, observe_activate};
+use super::{click_pointer, observe_activate, settle_frames};
 
 use std::sync::atomic::Ordering;
 
@@ -301,7 +301,7 @@ fn ink_well_surfaces_hover_at_four_percent() {
             .insert(PickingInteraction::Hovered);
         app.update();
         // 16 ms frames: four frames (64 ms) settle the 50 ms hover fade.
-        advance_frames(&mut app, 4);
+        settle_frames(&mut app, 4);
         let alpha = app
             .world()
             .get::<Md3RippleState>(entity)
@@ -315,7 +315,7 @@ fn ink_well_surfaces_hover_at_four_percent() {
             .entity_mut(entity)
             .insert(PickingInteraction::None);
         app.update();
-        advance_frames(&mut app, 4);
+        settle_frames(&mut app, 4);
         let alpha = app
             .world()
             .get::<Md3RippleState>(entity)

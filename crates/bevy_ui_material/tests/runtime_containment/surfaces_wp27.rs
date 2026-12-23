@@ -16,6 +16,7 @@
 //!   `titlePadding` with dialog passthroughs.
 
 use super::common::{children_of, current_theme, spawn_ui_frame, test_app};
+use super::helpers::rect;
 
 use bevy::color::{Alpha, Color};
 use bevy::ecs::entity::Entity;
@@ -41,10 +42,6 @@ use bevy_ui_material::{SemanticToken, ThemeBackgroundColor};
 
 const fn insets(top: f32, right: f32, bottom: f32, left: f32) -> Md3EdgeInsets {
     Md3EdgeInsets::new(top, right, bottom, left)
-}
-
-const fn rect(top: f32, right: f32, bottom: f32, left: f32) -> UiRect {
-    UiRect::new(Val::Px(left), Val::Px(right), Val::Px(top), Val::Px(bottom))
 }
 
 fn node_of(app: &bevy::app::App, entity: Entity) -> Node {

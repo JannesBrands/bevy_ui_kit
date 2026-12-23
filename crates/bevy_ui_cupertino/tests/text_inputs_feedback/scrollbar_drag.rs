@@ -9,13 +9,13 @@
     clippy::float_cmp_const
 )]
 
+use super::common::shared::hit_data;
 use std::time::Duration;
 
 use bevy::app::App;
 use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
 use bevy::math::Vec2;
-use bevy::picking::backend::HitData;
 use bevy::picking::events::{Pointer, PointerDrag, PointerDragEnd, PointerDragStart};
 use bevy::picking::pointer::{Location, PointerButton, PointerId};
 use bevy_ui_cupertino::components::feedback::{CupertinoScrollbar, CupertinoScrollbarThumb};
@@ -47,16 +47,12 @@ fn cupertino_drag_pointer() -> Pointer {
     )
 }
 
-fn cupertino_drag_hit() -> HitData {
-    HitData::new(Entity::PLACEHOLDER, 0.0, None, None)
-}
-
 fn command_thumb_drag_start(app: &mut App, thumb: Entity) {
     app.world_mut().commands().trigger(PointerDragStart {
         entity: thumb,
         pointer: cupertino_drag_pointer(),
         button: PointerButton::Primary,
-        hit: cupertino_drag_hit(),
+        hit: hit_data(),
     });
     app.world_mut().flush();
 }

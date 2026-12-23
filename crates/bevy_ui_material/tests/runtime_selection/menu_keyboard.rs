@@ -8,6 +8,7 @@
 //! (`widgets/raw_menu_anchor.dart:1127`), and `TapRegion.onTapOutside`
 //! (`menu_anchor.dart:3864-3869`, `popup_menu.dart:1004-1007`).
 
+use super::common::shared::{focus, press_on};
 use super::common::{
     children_of, current_theme, hit_data, keyboard_input, observe_dismissed,
     observe_menu_cancelled, pointer, root, test_app,
@@ -17,9 +18,8 @@ use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
 use bevy::input::keyboard::{Key, KeyCode};
-use bevy::input_focus::{FocusCause, FocusedInput, InputFocus};
-use bevy::picking::events::{PointerOver, PointerPress};
-use bevy::picking::pointer::PointerButton;
+use bevy::input_focus::{FocusedInput, InputFocus};
+use bevy::picking::events::PointerOver;
 use bevy::prelude::Node;
 use bevy::ui_widgets::MenuEvent;
 
@@ -77,12 +77,6 @@ fn menu_rows(app: &App, menu: Entity) -> Vec<Entity> {
         .collect()
 }
 
-fn set_focus(app: &mut App, entity: Entity) {
-    app.world_mut()
-        .resource_mut::<InputFocus>()
-        .set(entity, FocusCause::Navigated);
-}
-
 fn focused(app: &App) -> Option<Entity> {
     app.world().resource::<InputFocus>().get()
 }
@@ -102,23 +96,13 @@ fn focused_arrow(app: &mut App, entity: Entity, key: KeyCode) {
     ));
 }
 
-fn press_on(app: &mut App, entity: Entity) {
-    app.world_mut().trigger(PointerPress {
-        entity,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        hit: hit_data(),
-        count: 1,
-    });
-}
-
 #[test]
 fn arrow_right_enters_submenu_and_focuses_first_enabled_item() {
     // M1: `TraversalDirection.right` on a submenu entry (LTR) opens
     // the panel and focuses its first item (`menu_anchor.dart:2453-2465`).
     let mut app = test_app();
     let (_anchor, menu, _plain_row, submenu_row) = spawn_chain_menu(&mut app);
-    set_focus(&mut app, submenu_row);
+    focus(&mut app, submenu_row);
 
     focused_arrow(&mut app, submenu_row, KeyCode::ArrowRight);
     app.update();
@@ -140,7 +124,7 @@ fn arrow_left_exits_submenu_and_refocuses_parent_row() {
     // (`menu_anchor.dart:2421-2448`).
     let mut app = test_app();
     let (_anchor, menu, _plain_row, submenu_row) = spawn_chain_menu(&mut app);
-    set_focus(&mut app, submenu_row);
+    focus(&mut app, submenu_row);
     focused_arrow(&mut app, submenu_row, KeyCode::ArrowRight);
     app.update();
     app.update();
@@ -173,7 +157,7 @@ fn rtl_mirrors_submenu_entry_and_exit_arrows() {
     let mut app = test_app();
     app.world_mut().resource_mut::<Md3Theme>().direction = LayoutDirection::Rtl;
     let (_anchor, menu, _plain_row, submenu_row) = spawn_chain_menu(&mut app);
-    set_focus(&mut app, submenu_row);
+    focus(&mut app, submenu_row);
 
     focused_arrow(&mut app, submenu_row, KeyCode::ArrowRight);
     app.update();
@@ -205,7 +189,7 @@ fn arrow_keys_without_submenu_do_not_open_panels() {
     // `menu_anchor_test.dart` directional traversal).
     let mut app = test_app();
     let (_anchor, menu, plain_row, _submenu_row) = spawn_chain_menu(&mut app);
-    set_focus(&mut app, plain_row);
+    focus(&mut app, plain_row);
 
     focused_arrow(&mut app, plain_row, KeyCode::ArrowRight);
     focused_arrow(&mut app, plain_row, KeyCode::ArrowLeft);
@@ -222,7 +206,7 @@ fn hover_opening_submenu_keeps_focus_on_parent_row() {
     // only the directional-arrow entry moves focus into the panel.
     let mut app = test_app();
     let (_anchor, menu, _plain_row, submenu_row) = spawn_chain_menu(&mut app);
-    set_focus(&mut app, submenu_row);
+    focus(&mut app, submenu_row);
 
     app.world_mut().trigger(PointerOver {
         entity: submenu_row,
@@ -261,7 +245,7 @@ fn escape_closes_whole_chain_and_restores_anchor_focus() {
     app.world_mut().flush();
     let panel = submenu_panel(&mut app, menu).expect("hover-opened panel");
     let child_row = menu_rows(&app, panel)[2];
-    set_focus(&mut app, child_row);
+    focus(&mut app, child_row);
 
     let root_dismissals = observe_dismissed(&mut app, menu);
     let panel_dismissals = observe_dismissed(&mut app, panel);
@@ -306,7 +290,7 @@ fn escape_on_root_row_restores_anchor_focus() {
     // and refocuses the anchor button.
     let mut app = test_app();
     let (anchor, menu, plain_row, _submenu_row) = spawn_chain_menu(&mut app);
-    set_focus(&mut app, plain_row);
+    focus(&mut app, plain_row);
     let dismissals = observe_dismissed(&mut app, menu);
 
     app.world_mut()

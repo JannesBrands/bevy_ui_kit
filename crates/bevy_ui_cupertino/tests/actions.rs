@@ -58,6 +58,9 @@ mod context_menu_content;
 mod context_menu_gestures;
 #[path = "actions/context_menu_idle.rs"]
 mod context_menu_idle;
+#[path = "actions/helpers.rs"]
+#[allow(clippy::redundant_pub_crate)]
+mod helpers;
 
 /// Spawns a context menu under `parent`.
 fn spawn_menu(app: &mut App, parent: Entity, menu: CupertinoContextMenu) -> Entity {

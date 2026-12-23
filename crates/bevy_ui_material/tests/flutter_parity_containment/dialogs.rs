@@ -1,11 +1,9 @@
+use super::common::shared::find_component;
 use super::common::{children_of, close_enough, scrim_for, spawn_tree, test_app};
 
-use bevy::app::App;
 use bevy::color::{Alpha, Color};
-use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
-use bevy::ecs::query::With;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::ResMut;
 use bevy::picking::Pickable;
@@ -35,17 +33,6 @@ use bevy_ui_material::{Md3Theme, SemanticToken, ThemeContext, ThemeElevation, Th
 /// Number of nested-list scroll events recorded by the dismissal observer.
 #[derive(Resource, Default)]
 struct DismissCount(u32);
-
-/// Returns the first entity that carries `C`.
-fn find_component<C: Component>(app: &mut App) -> Entity {
-    let world = app.world_mut();
-    let mut query = world.query_filtered::<Entity, With<C>>();
-    let world = &*world;
-    query
-        .iter(world)
-        .next()
-        .expect("component entity should exist")
-}
 
 /// Ports `Material3 - Dialog Defaults` from `test/dialog_test.dart`.
 #[test]

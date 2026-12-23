@@ -3,7 +3,7 @@ use super::common::{
     test_app_with_keyboard, test_app_with_step,
 };
 
-use super::{advance_frames, click_pointer, translation_percent};
+use super::{click_pointer, settle_frames, translation_percent};
 
 use bevy::app::App;
 use std::time::Duration;
@@ -700,7 +700,7 @@ fn carousel_items_are_focusable_and_tapping_pages_the_carousel() {
             .animation_target(),
         Some(Vec2::new(state.scroll_offset, 0.0))
     );
-    advance_frames(&mut app, 30);
+    settle_frames(&mut app, 30);
     assert_eq!(
         carousel_rendered_offset(&app, carousel),
         state.scroll_offset,
@@ -739,7 +739,7 @@ fn carousel_parallax_shifts_items_and_settles_with_the_page() {
     assert_eq!(state.active_index, 2);
     // At the target offset (574 dp) item 1 shifts the opposite way by the
     // same amount; its spring settles there while the page animates.
-    advance_frames(&mut app, 90);
+    settle_frames(&mut app, 90);
     let settled_shift = translation_percent(&app, items[1]).x;
     assert!(
         settled_shift > 10.0 && settled_shift < 20.0,

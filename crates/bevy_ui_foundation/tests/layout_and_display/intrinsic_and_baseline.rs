@@ -23,8 +23,8 @@
     clippy::panic
 )]
 
+use super::helpers::font_test_app;
 use bevy::app::App;
-use bevy::asset::Handle;
 use bevy::ecs::entity::Entity;
 use bevy::text::TextLayoutInfo;
 use bevy::ui::{AlignSelf, ComputedNode, Node, Overflow, Val};
@@ -45,20 +45,6 @@ fn settle(app: &mut App) {
     for _ in 0..6 {
         app.update();
     }
-}
-
-/// Real-layout app plus a loaded font handle (the foundation
-/// feature set has no embedded default font — the same recipe as
-/// the text-layout-metrics suite).
-fn font_test_app() -> (App, Handle<bevy::text::Font>) {
-    let mut app = test_app_with_ui();
-    let font = app
-        .world_mut()
-        .resource_mut::<bevy::asset::Assets<bevy::text::Font>>()
-        .add(bevy::text::Font::from_bytes(
-            include_bytes!("../../../../assets/fonts/Roboto-Regular.ttf").to_vec(),
-        ));
-    (app, font)
 }
 
 /// The child's top edge relative to the parent's top edge, from

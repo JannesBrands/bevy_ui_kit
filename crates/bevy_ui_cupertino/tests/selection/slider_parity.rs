@@ -4,8 +4,6 @@
 //! fallback path, and the parity-scenario drag geometry. Split out of
 //! `slider.rs`/`slider_gestures.rs` to respect the 1000-line limit.
 
-use std::time::Duration;
-
 use bevy::math::Vec2;
 use bevy::picking::events::{PointerDrag, PointerPress, PointerRelease};
 use bevy::picking::pointer::PointerButton;
@@ -14,18 +12,18 @@ use bevy::ui::Val;
 use bevy::ui_widgets::{Slider, SliderValue};
 
 use bevy_ui_cupertino::components::selection::{
-    CupertinoControlPart, CupertinoSelectionPlugin, CupertinoSlider, CupertinoSliderChanged,
-    CupertinoSliderState, SLIDER_HEIGHT_DP, SLIDER_THUMB_DIAMETER_DP,
+    CupertinoSelectionPlugin, CupertinoSlider, CupertinoSliderChanged, CupertinoSliderState,
+    SLIDER_HEIGHT_DP, SLIDER_THUMB_DIAMETER_DP,
 };
 use bevy_ui_cupertino::foundations::{CupertinoFoundationsPlugin, CupertinoThemeData};
 
 use super::common::{
-    assert_close, bevy_driven_app, computed_size, global_centre, node, px, selection_test_app,
-    spawn_widget, test_app_with_ui, tick,
+    assert_close, bevy_driven_app, computed_size, global_centre, selection_test_app, spawn_widget,
+    test_app_with_ui,
 };
 use super::slider::{
     bevy_drag_end, bevy_drag_start, bevy_drag_total, bevy_slider_value, fake_slider_layout,
-    slider_inner, slider_part,
+    slider_inner,
 };
 use super::{collect, collected, hit_data, pointer_at, press};
 
@@ -56,48 +54,6 @@ fn slider_press_on_track_does_not_move_thumb() {
         collected(&events).is_empty(),
         "a tap on the track emits no change"
     );
-}
-
-#[test]
-fn slider_drag_clamps_to_min_and_max() {
-    let mut app = selection_test_app();
-    let slider = spawn_widget(&mut app, |commands, parent, theme| {
-        CupertinoSlider::new(0.0)
-            .range(0.0, 100.0)
-            .spawn(commands, parent, theme)
-    });
-    let events = collect::<CupertinoSliderChanged>(&mut app, slider);
-    let inner = slider_inner(&app, slider);
-    fake_slider_layout(&mut app, slider);
-
-    // The press (on the thumb at value 0, surface x = 8 + 14) anchors
-    // the drag at 0 without moving the thumb. Bevy drags scale the
-    // *total* distance from drag start.
-    press(&mut app, inner, 22.0);
-    bevy_drag_start(&mut app, inner);
-    bevy_drag_total(&mut app, inner, 1_000.0);
-    {
-        let state = app
-            .world()
-            .entity(slider)
-            .get::<CupertinoSliderState>()
-            .expect("slider state");
-        assert_eq!(state.value, 100.0);
-    }
-
-    bevy_drag_total(&mut app, inner, -1_000.0);
-    {
-        let state = app
-            .world()
-            .entity(slider)
-            .get::<CupertinoSliderState>()
-            .expect("slider state");
-        assert_eq!(state.value, 0.0);
-    }
-
-    let events = collected(&events);
-    assert_eq!(events.first().map(|event| event.value), Some(100.0));
-    assert_eq!(events.last().map(|event| event.value), Some(0.0));
 }
 
 #[test]
@@ -149,127 +105,6 @@ fn slider_divisions_quantize_values() {
             .value,
         25.0
     );
-}
-
-#[test]
-fn discrete_slider_animates_to_dragged_value_over_500ms() {
-    let mut app = selection_test_app();
-    let slider = spawn_widget(&mut app, |commands, parent, theme| {
-        CupertinoSlider::new(0.0)
-            .range(0.0, 100.0)
-            .divisions(4)
-            .spawn(commands, parent, theme)
-    });
-    let thumb = slider_part(&app, slider, CupertinoControlPart::SliderThumb);
-    let inner = slider_inner(&app, slider);
-    fake_slider_layout(&mut app, slider);
-
-    // A press on the thumb does not move it; dragging to the end
-    // commits the logical value immediately...
-    press(&mut app, inner, 22.0);
-    bevy_drag_start(&mut app, inner);
-    bevy_drag_total(&mut app, inner, 1_000.0);
-    {
-        let state = app
-            .world()
-            .entity(slider)
-            .get::<CupertinoSliderState>()
-            .expect("slider state");
-        assert_eq!(state.value, 100.0);
-        assert!(state.display_value() < 100.0, "display still animating");
-    }
-
-    // ...while the painted thumb follows 500 ms `fastOutSlowIn`:
-    // fastOutSlowIn(0.5) ≈ 0.7756, so at 250 ms the display is ~77.56.
-    tick(&mut app, Duration::from_millis(250));
-    {
-        let state = app
-            .world()
-            .entity(slider)
-            .get::<CupertinoSliderState>()
-            .expect("slider state");
-        assert!(
-            (state.display_value() - 77.556).abs() < 0.75,
-            "display value at 250 ms: {}",
-            state.display_value()
-        );
-    }
-    assert!(
-        (px(node(&app, thumb).left) - 0.77556f32.mul_add(132.0, 0.0)).abs() < 1.5,
-        "thumb left at 250 ms: {}",
-        px(node(&app, thumb).left)
-    );
-
-    tick(&mut app, Duration::from_millis(250));
-    let state = app
-        .world()
-        .entity(slider)
-        .get::<CupertinoSliderState>()
-        .expect("slider state");
-    assert_eq!(state.display_value(), 100.0);
-}
-
-#[test]
-fn bevy_drag_quantizes_cupertino_slider() {
-    // Bevy-driven shape (see `bevy_driven_app`): input + focused-input
-    // dispatch registered, so Bevy's focused-input observer handles
-    // slider horizontal keys (runtime probe; registration order vs.
-    // `CupertinoSelectionPlugin` does not matter — see
-    // `slider_keyboard_delegation_is_order_independent`).
-    let (mut app, _window) = bevy_driven_app(|app| {
-        app.add_plugins(CupertinoFoundationsPlugin);
-        app.add_plugins(CupertinoSelectionPlugin);
-    });
-    let slider = spawn_widget(&mut app, |commands, parent, theme| {
-        CupertinoSlider::new(0.0)
-            .range(0.0, 100.0)
-            .divisions(4)
-            .spawn(commands, parent, theme)
-    });
-    let events = collect::<CupertinoSliderChanged>(&mut app, slider);
-    let inner = slider_inner(&app, slider);
-    fake_slider_layout(&mut app, slider);
-
-    // Bevy anchors the drag at the `SliderValue` observed on drag start
-    // and scales the *total* distance by `node - thumb` (132 dp on the
-    // inner track here); 83.16 dp is 63 % of that travel, i.e. a raw
-    // value of 63. The drag starts from a press on the thumb (surface
-    // x = 22 at value 0): off-thumb drags are gated out entirely.
-    press(&mut app, inner, 22.0);
-    bevy_drag_start(&mut app, inner);
-    bevy_drag_total(&mut app, inner, 83.16);
-
-    {
-        let state = app
-            .world()
-            .entity(slider)
-            .get::<CupertinoSliderState>()
-            .expect("slider state");
-        // Raw 63 quantizes to the 75 step immediately (logical value),
-        // while the painted thumb animates towards it.
-        assert_eq!(state.value, 75.0);
-        assert!(state.dragging);
-        assert!(state.display_value() < 75.0, "discrete display animating");
-    }
-    assert_eq!(bevy_slider_value(&app, slider), 75.0);
-    assert_eq!(
-        collected(&events),
-        vec![CupertinoSliderChanged {
-            entity: slider,
-            value: 75.0,
-        }]
-    );
-
-    // The final drag-end proposal lands on the same step: no second event,
-    // and the dragging flag clears.
-    bevy_drag_end(&mut app, inner, 83.16);
-    let state = app
-        .world()
-        .entity(slider)
-        .get::<CupertinoSliderState>()
-        .expect("slider state");
-    assert!(!state.dragging);
-    assert_eq!(collected(&events).len(), 1);
 }
 
 #[test]

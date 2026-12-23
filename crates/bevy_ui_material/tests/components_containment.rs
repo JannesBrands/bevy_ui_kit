@@ -27,13 +27,12 @@
 )]
 #[path = "common/mod.rs"]
 mod common;
+use common::shared::{find_component, item_indices};
 use common::{children_of, spawn_tree, test_app};
 
-use bevy::app::App;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
-use bevy::ecs::query::With;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::ResMut;
 use bevy::picking::Pickable;
@@ -57,29 +56,6 @@ use bevy_ui_material::{
 /// Caller-defined action used to verify the generic builder wiring.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 struct SampleAction;
-
-/// Returns the first entity that carries `C`.
-fn find_component<C: Component>(app: &mut App) -> Entity {
-    let world = app.world_mut();
-    let mut query = world.query_filtered::<Entity, With<C>>();
-    let world = &*world;
-    query
-        .iter(world)
-        .next()
-        .expect("component entity should exist")
-}
-
-/// Collects the logical indices of all materialized list items.
-fn item_indices(app: &mut App, list: Entity) -> Vec<usize> {
-    let children = children_of(app, list);
-    let world = app.world_mut();
-    let mut query = world.query::<&Md3ListItemIndex>();
-    let world = &*world;
-    children
-        .iter()
-        .filter_map(|child| query.get(world, *child).ok().map(|index| index.0))
-        .collect()
-}
 
 #[test]
 fn helper_templates_spawn_card_and_dialog() {

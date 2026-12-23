@@ -20,6 +20,7 @@
     clippy::assert_is_empty
 )]
 
+use super::helpers::{offset_x, offset_y};
 use accesskit::{Role, ScrollHint};
 use bevy::a11y::AccessibilityNode;
 use bevy::app::App;
@@ -45,15 +46,6 @@ use super::{trigger_drag, trigger_drag_start};
 use bevy_ui_foundation::{ScrollContentWrapper, ScrollViewState};
 
 use super::common::{scroll_test_app, test_app_with_ui, tick};
-
-fn offset_y(app: &App, root: Entity) -> f32 {
-    app.world()
-        .entity(root)
-        .get::<ScrollViewState>()
-        .unwrap()
-        .offset
-        .y
-}
 
 /// Sized root (300×200) with a 300×50 target absolutely placed at
 /// content y=500, in a laid-out app.
@@ -271,15 +263,6 @@ fn keyboard_without_focus_inside_root_does_not_scroll() {
 // directional increments, the increment calculator hook, the primary
 // fallback, and keyboard dismissal on drag.
 // ---------------------------------------------------------------------------
-
-fn offset_x(app: &App, root: Entity) -> f32 {
-    app.world()
-        .entity(root)
-        .get::<ScrollViewState>()
-        .unwrap()
-        .offset
-        .x
-}
 
 fn press_chord(app: &mut App, modifier: KeyCode, trigger: KeyCode) {
     // Reset first: a plain `press` of an already-held trigger key

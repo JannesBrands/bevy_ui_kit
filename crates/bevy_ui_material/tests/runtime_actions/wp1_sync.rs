@@ -10,7 +10,9 @@
 //! `button_style_button.dart` › `_ButtonStyleButton.build` (Flutter
 //! resolves label, icon, and colours per state on every rebuild).
 
+use super::common::shared::icon_fill_variations;
 use super::common::{children_of, current_theme, node, painted_of, ripple, root, test_app, tick};
+use super::helpers::label_child;
 
 use super::background_color;
 
@@ -21,7 +23,7 @@ use bevy::color::Alpha;
 use bevy::ecs::entity::Entity;
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::prelude::{Color, Text};
-use bevy::text::{FontVariationTag, FontVariations, TextColor, TextFont};
+use bevy::text::{TextColor, TextFont};
 use bevy::ui::BorderColor;
 
 use bevy_ui_material::SemanticToken;
@@ -48,27 +50,6 @@ fn icon_child_of(app: &App, entity: Entity) -> Entity {
         .into_iter()
         .find(|child| app.world().get::<Md3ButtonIcon>(*child).is_some())
         .expect("icon child")
-}
-
-/// Returns the built-in label child of `entity` (on the painted surface).
-fn label_child_of(app: &App, entity: Entity) -> Entity {
-    children_of(app, painted_of(app, entity))
-        .into_iter()
-        .find(|child| {
-            app.world().get::<Md3ButtonIcon>(*child).is_none()
-                && app.world().get::<Text>(*child).is_some()
-        })
-        .expect("label child")
-}
-
-/// Expected Material Symbols `FILL` variation coordinates of a glyph.
-fn fill_variations(filled: bool) -> FontVariations {
-    FontVariations::builder()
-        .set(
-            FontVariationTag::new(b"FILL"),
-            if filled { 1.0 } else { 0.0 },
-        )
-        .build()
 }
 
 #[test]
@@ -132,7 +113,7 @@ fn common_button_disabled_mutation_repaints_disabled_palette_and_back() {
         disabled_content,
         "disabled content is `onSurface` at 38 %"
     );
-    let label = label_child_of(&app, filled);
+    let label = label_child(&app, filled);
     assert_eq!(
         app.world().get::<TextColor>(label).expect("label colour").0,
         disabled_content,
@@ -200,7 +181,7 @@ fn common_button_label_and_icon_mutations_follow_the_spec() {
     };
     app.update();
     let icon_child = icon_child_of(&app, button);
-    let label_child = label_child_of(&app, button);
+    let label_child = label_child(&app, button);
     assert_eq!(
         app.world()
             .get::<Md3ButtonIcon>(icon_child)
@@ -295,7 +276,7 @@ fn icon_button_spec_mutation_swaps_glyph_including_filled_selected() {
             .get::<TextFont>(icon_child)
             .expect("font")
             .font_variations,
-        fill_variations(false),
+        icon_fill_variations(false),
         "the resting glyph paints the outline design"
     );
 
@@ -321,7 +302,7 @@ fn icon_button_spec_mutation_swaps_glyph_including_filled_selected() {
             .get::<TextFont>(icon_child)
             .expect("font")
             .font_variations,
-        fill_variations(true),
+        icon_fill_variations(true),
         "the selected glyph paints the filled (`FILL 1`) design"
     );
 
@@ -346,7 +327,7 @@ fn icon_button_spec_mutation_swaps_glyph_including_filled_selected() {
             .get::<TextFont>(icon_child)
             .expect("font")
             .font_variations,
-        fill_variations(false),
+        icon_fill_variations(false),
         "without a `selected_icon`, selection alone never fills the glyph"
     );
 }

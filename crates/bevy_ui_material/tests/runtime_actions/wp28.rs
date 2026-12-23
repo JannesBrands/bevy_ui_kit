@@ -12,6 +12,7 @@
 use super::common::{
     activate, children_of, color_close, current_theme, node, painted_of, root, test_app, tick,
 };
+use super::helpers::label_child;
 use super::{hover, press_pointer, release_pointer};
 
 use std::sync::Arc;
@@ -54,17 +55,6 @@ use bevy_ui_material::{
 /// Advances one full 200 ms palette blend (`Material` rebuild animation).
 fn settle_palette(app: &mut App) {
     tick(app, Duration::from_secs_f32(0.2));
-}
-
-/// Finds the built-in label child (Text without the icon marker).
-fn label_child(app: &App, entity: Entity) -> Entity {
-    children_of(app, painted_of(app, entity))
-        .into_iter()
-        .find(|child| {
-            app.world().get::<Md3ButtonIcon>(*child).is_none()
-                && app.world().get::<Text>(*child).is_some()
-        })
-        .expect("label child")
 }
 
 /// Finds the built-in icon child (carries `Md3ButtonIcon`).

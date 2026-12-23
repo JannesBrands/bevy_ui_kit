@@ -23,14 +23,14 @@
     clippy::assert_is_empty
 )]
 
+use super::helpers::{pointer_with_id, updates};
 use std::sync::Arc;
 
 use bevy::app::App;
-use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
 use bevy::math::Vec2;
-use bevy::picking::events::{Pointer, PointerDrag, PointerDragStart, PointerRelease};
-use bevy::picking::pointer::{Location, PointerButton, PointerId};
+use bevy::picking::events::{PointerDrag, PointerDragStart, PointerRelease};
+use bevy::picking::pointer::{PointerButton, PointerId};
 use bevy::ui::Pressed;
 use bevy::ui_widgets::{Activate, Button};
 use bevy_ui_foundation::input::{
@@ -40,19 +40,6 @@ use bevy_ui_foundation::prelude::*;
 
 use super::common::{children_of, gesture_test_app};
 use super::{bump, click_event, count, counter, pointer_at, press_at};
-
-fn pointer_with_id(id: PointerId, x: f32, y: f32) -> Pointer {
-    Pointer::new(
-        id,
-        Location {
-            target: NormalizedRenderTarget::None {
-                width: 800,
-                height: 600,
-            },
-            position: Vec2::new(x, y),
-        },
-    )
-}
 
 fn release_id(app: &mut App, entity: Entity, id: PointerId, x: f32, y: f32) {
     app.world_mut().trigger(PointerRelease {
@@ -75,12 +62,6 @@ fn pointer_tap(app: &mut App, entity: Entity, x: f32, y: f32) {
     app.update();
     release_id(app, entity, PointerId::Mouse, x, y);
     app.update();
-}
-
-fn updates(app: &mut App, frames: usize) {
-    for _ in 0..frames {
-        app.update();
-    }
 }
 
 /// Nested tap detectors: the tap sweep at pointer-up resolves to the

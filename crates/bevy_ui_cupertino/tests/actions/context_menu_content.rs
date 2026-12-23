@@ -9,6 +9,7 @@
     clippy::cast_precision_loss
 )]
 
+use super::helpers::{find_action, font_px};
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -23,32 +24,6 @@ use bevy_ui_cupertino::foundations::theme::CupertinoThemeData;
 
 use super::common::{actions_test_app, menu_state, node, root};
 use super::spawn_menu;
-
-/// Finds the spawned action row with `label` (mirrored from the
-/// `context_menu` module's helper for the split).
-fn find_action(app: &mut App, label: &str) -> Entity {
-    let mut query = app
-        .world_mut()
-        .query::<(Entity, &CupertinoContextMenuAction)>();
-    let world = app.world();
-    query
-        .iter(world)
-        .find(|(_, action)| action.label == label)
-        .map(|(entity, _)| entity)
-        .expect("action row")
-}
-/// Exact px font size of `entity` (CUP-22 assertions).
-fn font_px(app: &App, entity: Entity) -> f32 {
-    match app
-        .world()
-        .get::<TextFont>(entity)
-        .expect("text font")
-        .font_size
-    {
-        FontSize::Px(size) => size,
-        other => panic!("expected px font size, got {other:?}"),
-    }
-}
 
 /// Every `Text` string under `root` (depth-first stack order).
 fn texts_under(app: &App, root: Entity) -> Vec<String> {

@@ -17,6 +17,7 @@
     clippy::panic
 )]
 
+use super::helpers::settle;
 use bevy::math::Vec2;
 use bevy::ui::{Node, PositionType, Val};
 use bevy_ui_foundation::prelude::*;
@@ -25,12 +26,6 @@ use super::common::{
     assert_close, assert_point_close, children_of, computed_size, global_centre, node, px,
     spawn_root, test_app_with_ui,
 };
-
-fn settle(app: &mut bevy::app::App, frames: usize) {
-    for _ in 0..frames {
-        app.update();
-    }
-}
 
 fn only_child(
     app: &bevy::app::App,

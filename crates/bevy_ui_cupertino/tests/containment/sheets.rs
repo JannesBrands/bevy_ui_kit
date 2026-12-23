@@ -11,6 +11,7 @@
     clippy::cast_precision_loss
 )]
 
+use super::common::shared::end_drag;
 use std::sync::{Arc, Mutex};
 
 use bevy::app::App;
@@ -25,7 +26,7 @@ use bevy::input_focus::tab_navigation::TabGroup;
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::picking::backend::HitData;
-use bevy::picking::events::{PointerDrag, PointerDragEnd, PointerPress};
+use bevy::picking::events::{PointerDrag, PointerPress};
 use bevy::picking::pointer::PointerButton;
 use bevy::ui::{BackgroundColor, Node, UiTransform, Val};
 use bevy::ui_widgets::{Button, ModalDialogBarrier, RequestClose};
@@ -84,16 +85,6 @@ fn press_pointer(app: &mut App, entity: Entity) {
         count: 1,
     });
     app.update();
-}
-
-/// Triggers the end of a primary-button pointer drag on `entity`.
-fn end_pointer_drag(app: &mut App, entity: Entity, distance: Vec2) {
-    app.world_mut().trigger(PointerDragEnd {
-        entity,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        distance,
-    });
 }
 
 // ---------------------------------------------------------------------------
@@ -510,7 +501,7 @@ fn sheet_pointer_drag_updates_transform_mid_drag() {
 
     // Releasing past the dismiss threshold dismisses by drag
     // (settled-event contract: the 300 ms settle runs first).
-    end_pointer_drag(&mut app, body, Vec2::new(0.0, 300.0));
+    end_drag(&mut app, body, Vec2::new(0.0, 300.0));
     app.update();
     assert!(
         !app.world()

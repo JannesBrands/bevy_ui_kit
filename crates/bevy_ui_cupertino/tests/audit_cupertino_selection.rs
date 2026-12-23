@@ -20,6 +20,7 @@ use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 use bevy::prelude::{BackgroundColor, BorderColor, Text};
+use common::shared::{linearize, over_white};
 
 #[path = "common/mod.rs"]
 #[allow(dead_code, clippy::redundant_pub_crate)]
@@ -75,24 +76,6 @@ fn border_color(app: &App, entity: Entity) -> Color {
 
 fn alpha(color: Color) -> f32 {
     color.to_srgba().alpha
-}
-
-/// sRGB channels of `fg` composited over opaque white.
-fn over_white(fg: Color) -> [f32; 3] {
-    let c = fg.to_srgba();
-    [
-        c.red * c.alpha + (1.0 - c.alpha),
-        c.green * c.alpha + (1.0 - c.alpha),
-        c.blue * c.alpha + (1.0 - c.alpha),
-    ]
-}
-
-fn linearize(channel: f32) -> f32 {
-    if channel <= 0.04045 {
-        channel / 12.92
-    } else {
-        ((channel + 0.055) / 1.055).powf(2.4)
-    }
 }
 
 fn luminance(rgb: [f32; 3]) -> f32 {

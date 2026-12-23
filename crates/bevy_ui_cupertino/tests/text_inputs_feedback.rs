@@ -39,6 +39,9 @@ mod common;
 
 #[path = "text_inputs_feedback/feedback.rs"]
 mod feedback;
+#[path = "text_inputs_feedback/helpers.rs"]
+#[allow(clippy::redundant_pub_crate)]
+mod helpers;
 #[path = "text_inputs_feedback/keyboard_editing.rs"]
 mod keyboard_editing;
 #[path = "text_inputs_feedback/linear_indicator.rs"]

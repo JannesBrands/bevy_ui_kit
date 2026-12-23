@@ -1,6 +1,7 @@
 //! md-inputs WP-10 acceptance tests (`plans/md-inputs.md` WP-10).
 
 use super::common::{children_of, current_theme, root, test_app};
+use super::helpers::has_label;
 use super::{click_pointer, descendants, labeled_descendant};
 
 use bevy::app::App;
@@ -12,7 +13,6 @@ use bevy_ui_material::components::selection::{
     Md3InputDatePickerFormField,
 };
 use bevy_ui_material::components::text_inputs::Md3TextFieldState;
-use bevy_ui_material::core::a11y::Md3A11yMeta;
 use bevy_ui_material::core::events::{Md3Date, Md3TextSubmitted};
 use bevy_ui_material::core::interaction::Md3InteractionState;
 use bevy_ui_material::foundations::theme::Md3Theme;
@@ -21,16 +21,6 @@ use bevy_ui_material::foundations::theme::Md3Theme;
 /// root children are [header block, content, actions?]).
 fn content_of(app: &App, picker: Entity) -> Entity {
     children_of(app, picker)[1]
-}
-
-/// Returns true when any descendant carries this a11y label.
-fn has_label(app: &App, root: Entity, label: &str) -> bool {
-    descendants(app, root).into_iter().any(|entity| {
-        app.world()
-            .get::<Md3A11yMeta>(entity)
-            .and_then(|meta| meta.label.as_deref())
-            == Some(label)
-    })
 }
 
 /// Sets and submits a date input field by entity.

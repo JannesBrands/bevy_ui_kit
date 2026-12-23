@@ -42,6 +42,7 @@
 )]
 #[path = "common/mod.rs"]
 mod common;
+use common::shared::{focus, selected_indicator_count};
 use common::{
     children_of, destinations, indicator_left_px, indicator_of, navigation_items,
     observe_dismissed, observe_selection, scrims, tab_items, tick,
@@ -52,15 +53,11 @@ use std::time::Duration;
 
 use bevy::ecs::entity::Entity;
 
-use bevy::input_focus::{FocusCause, InputFocus};
-
 use bevy::prelude::Text;
 
 use bevy::ui_widgets::ValueChange;
 
-use bevy_ui_material::components::navigation::{
-    Md3NavigationIcon, Md3NavigationIndicator, Md3NavigationItem,
-};
+use bevy_ui_material::components::navigation::{Md3NavigationIcon, Md3NavigationItem};
 
 /// Advances the tab indicator animation past its 300 ms
 /// (`kTabScrollDuration`) in sub-clamp steps.
@@ -81,16 +78,6 @@ fn finish_drawer_settle(app: &mut App) {
     }
 }
 
-/// Returns the number of indicators currently flagged as selected.
-fn selected_indicator_count(app: &mut App) -> usize {
-    let world = app.world_mut();
-    let mut query = world.query::<&Md3NavigationIndicator>();
-    query
-        .iter(world)
-        .filter(|indicator| indicator.selected)
-        .count()
-}
-
 /// Collects the navigation items owned by `owner`, including items
 /// nested below a scroll wrapper (md-nav WP-3: drawer destinations
 /// always live in the scroll viewport wrapper, like scrollable-rail
@@ -107,13 +94,6 @@ fn items_of(app: &App, owner: Entity) -> Vec<(Entity, usize)> {
         .collect();
     items.sort_by_key(|(_, index)| *index);
     items
-}
-
-/// Sets the input focus without going through a pointer or key press.
-fn focus(app: &mut App, entity: Entity) {
-    app.world_mut()
-        .resource_mut::<InputFocus>()
-        .set(entity, FocusCause::Navigated);
 }
 
 /// Returns the first text node whose content is `text`.
@@ -187,6 +167,9 @@ mod app_bar_collapse_idle;
 mod drawer_drag;
 #[path = "runtime_navigation/drawer_robustness.rs"]
 mod drawer_robustness;
+#[path = "runtime_navigation/helpers.rs"]
+#[allow(clippy::redundant_pub_crate)]
+mod helpers;
 #[path = "runtime_navigation/keyboard_traversal.rs"]
 mod keyboard_traversal;
 #[path = "runtime_navigation/md_nav_wp10.rs"]

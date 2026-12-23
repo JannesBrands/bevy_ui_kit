@@ -2,6 +2,7 @@
 //! mirroring, RTL back glyph, pill-scoped state layer, real FAB size,
 //! and the `SideSheet` radius parameter. Flutter references inline.
 
+use super::common::shared::node;
 use super::common::{current_theme, spawn_ui, test_app, test_app_with_keyboard};
 use super::{destinations, indicator_of, items_of, subtree};
 
@@ -21,14 +22,6 @@ use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::core::interaction::Md3InteractionState;
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
 use bevy_ui_material::foundations::theme::{LayoutDirection, Md3Theme};
-
-fn node(app: &bevy::app::App, entity: Entity) -> Node {
-    app.world()
-        .entity(entity)
-        .get::<Node>()
-        .expect("node")
-        .clone()
-}
 
 fn elevation(app: &bevy::app::App, entity: Entity) -> ElevationLevel {
     app.world()

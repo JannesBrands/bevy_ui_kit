@@ -5,6 +5,7 @@
 //! toggle_buttons.dart` (unless noted otherwise).
 
 use super::common::{activate, assert_close, current_theme, root, test_app};
+use super::helpers::observe_multi;
 
 use std::sync::{Arc, Mutex};
 
@@ -23,24 +24,10 @@ use bevy_ui_material::components::actions::{
 };
 use bevy_ui_material::core::a11y::{Md3A11yMeta, Md3A11yToggled};
 use bevy_ui_material::core::assets::Md3IconId;
-use bevy_ui_material::core::events::{Md3MultiSelectionChanged, Md3Toggled};
+use bevy_ui_material::core::events::Md3Toggled;
 use bevy_ui_material::core::states::Md3Disabled;
 use bevy_ui_material::effects::Md3StateLayerFade;
 use bevy_ui_material::{LayoutDirection, Md3Theme, SemanticToken};
-
-/// Observes `Md3MultiSelectionChanged` on the group root.
-fn observe_multi(app: &mut App, entity: Entity) -> Arc<Mutex<Vec<Vec<usize>>>> {
-    let events = Arc::new(Mutex::new(Vec::new()));
-    let sink = Arc::clone(&events);
-    app.world_mut()
-        .entity_mut(entity)
-        .observe(move |event: On<Md3MultiSelectionChanged>| {
-            sink.lock()
-                .expect("multi selection log")
-                .push(event.indices.clone());
-        });
-    events
-}
 
 /// Observes `Md3Toggled` on one cell.
 fn observe_cell_toggled(app: &mut App, entity: Entity) -> Arc<Mutex<Vec<bool>>> {

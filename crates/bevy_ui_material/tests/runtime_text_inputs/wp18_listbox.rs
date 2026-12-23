@@ -7,7 +7,9 @@
 //! the Flutter checkout; upstream references are to
 //! `bevy_ui_widgets-0.20.1/src/list.rs`.
 
+use super::common::shared::settle_frames;
 use super::common::{click_pointer_no_press, current_theme, keyboard_input, test_app};
+use super::helpers::{press_key, spawn_autocomplete, type_text};
 use super::{descendants, focus};
 
 use std::sync::{Arc, Mutex};
@@ -17,7 +19,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::observer::On;
 use bevy::input::keyboard::{Key, KeyCode, KeyboardInput};
-use bevy::input_focus::{FocusCause, FocusedInput, InputFocus, InputFocusVisible};
+use bevy::input_focus::{FocusCause, InputFocus, InputFocusVisible};
 use bevy::prelude::MinimalPlugins;
 use bevy::ui::{Selectable, Selected};
 use bevy::ui_widgets::{ActiveDescendant, ListBox, ListItem, ReselectListRow, ValueChange};
@@ -26,55 +28,14 @@ use bevy_ui_foundation::SemanticsProperties;
 
 use bevy_ui_material::components::selection::{Md3DropdownMenu, Md3DropdownMenuState, Md3MenuItem};
 use bevy_ui_material::components::text_inputs::{
-    Md3Autocomplete, Md3AutocompleteSelected, Md3AutocompleteState, Md3TextFieldState,
+    Md3AutocompleteSelected, Md3AutocompleteState, Md3TextFieldState,
 };
-
-fn spawn_autocomplete(app: &mut App) -> Entity {
-    let parent = app.world_mut().spawn_empty().id();
-    let theme = current_theme(app);
-    let mut commands = app.world_mut().commands();
-    Md3Autocomplete::new("Fruit")
-        .options(["Apple", "Apricot", "Banana"])
-        .spawn(&mut commands, parent, &theme)
-}
 
 fn state(app: &App, root: Entity) -> Md3AutocompleteState {
     app.world()
         .get::<Md3AutocompleteState>(root)
         .expect("autocomplete state")
         .clone()
-}
-
-fn settle(app: &mut App, frames: usize) {
-    for _ in 0..frames {
-        app.update();
-    }
-}
-
-/// Types into the inner field and fires the text-changed event.
-fn type_text(app: &mut App, field: Entity, text: &str) {
-    let changed = {
-        let mut field_state = app
-            .world_mut()
-            .get_mut::<Md3TextFieldState>(field)
-            .expect("field state");
-        field_state.set_value(field, text.to_owned())
-    };
-    if let Some(changed) = changed {
-        app.world_mut().trigger(changed);
-    }
-    app.update();
-}
-
-/// Presses `key_code` through the field's `FocusedInput` observer
-/// path (the headless equivalent of the dispatched key).
-fn press_key(app: &mut App, field: Entity, key_code: KeyCode, logical: Key) {
-    app.world_mut().trigger(FocusedInput::new(
-        field,
-        keyboard_input(key_code, logical),
-        Entity::PLACEHOLDER,
-    ));
-    app.update();
 }
 
 /// ListItem rows currently in the pane, in spawn order.
@@ -167,7 +128,7 @@ fn upstream_listbox_spike_wraps_and_emits_value_change_and_reselect() {
     let press = |app: &mut App, key_code: KeyCode, logical: Key| {
         app.world_mut()
             .write_message(keyboard_input(key_code, logical));
-        settle(app, 2);
+        settle_frames(app, 2);
         app.world().get::<ActiveDescendant>(listbox).expect("AD").0
     };
 
@@ -190,7 +151,7 @@ fn upstream_listbox_spike_wraps_and_emits_value_change_and_reselect() {
     // Enter on the unselected active row commits via ValueChange.
     app.world_mut()
         .write_message(keyboard_input(KeyCode::Enter, Key::Enter));
-    settle(&mut app, 2);
+    settle_frames(&mut app, 2);
     assert_eq!(
         *values.lock().expect("value log"),
         vec![rows[0]],
@@ -205,7 +166,7 @@ fn upstream_listbox_spike_wraps_and_emits_value_change_and_reselect() {
     app.world_mut().entity_mut(rows[0]).insert(Selected);
     app.world_mut()
         .write_message(keyboard_input(KeyCode::Enter, Key::Enter));
-    settle(&mut app, 2);
+    settle_frames(&mut app, 2);
     assert_eq!(
         *reselects.lock().expect("reselect log"),
         vec![rows[0]],
@@ -234,7 +195,7 @@ fn autocomplete_pane_is_listbox_with_mirrored_highlight_and_a11y() {
     let field = state(&app, root).field;
     focus(&mut app, field, FocusCause::Navigated);
     type_text(&mut app, field, "ap");
-    settle(&mut app, 3);
+    settle_frames(&mut app, 3);
 
     let pane = state(&app, root).pane;
     assert!(
@@ -302,7 +263,7 @@ fn autocomplete_pane_is_listbox_with_mirrored_highlight_and_a11y() {
     // ArrowDown moves highlight + Selected + ActiveDescendant, and
     // focus stays on the field (combobox pattern).
     press_key(&mut app, field, KeyCode::ArrowDown, Key::ArrowDown);
-    settle(&mut app, 2);
+    settle_frames(&mut app, 2);
     assert_eq!(state(&app, root).highlighted, Some(1));
     assert_eq!(active_descendant(&app, root), Some(rows[1]));
     assert!(app.world().get::<Selected>(rows[1]).is_some());
@@ -316,19 +277,19 @@ fn autocomplete_pane_is_listbox_with_mirrored_highlight_and_a11y() {
     // Home/End jump while open; while closed they are ignored so
     // the field keeps caret Home/End.
     press_key(&mut app, field, KeyCode::Home, Key::Home);
-    settle(&mut app, 2);
+    settle_frames(&mut app, 2);
     assert_eq!(state(&app, root).highlighted, Some(0), "Home jumps first");
     assert_eq!(active_descendant(&app, root), Some(rows[0]));
     press_key(&mut app, field, KeyCode::End, Key::End);
-    settle(&mut app, 2);
+    settle_frames(&mut app, 2);
     assert_eq!(state(&app, root).highlighted, Some(1), "End jumps last");
     assert_eq!(active_descendant(&app, root), Some(rows[1]));
 
     press_key(&mut app, field, KeyCode::Escape, Key::Escape);
-    settle(&mut app, 2);
+    settle_frames(&mut app, 2);
     assert!(!state(&app, root).is_open, "Escape closes the pane");
     press_key(&mut app, field, KeyCode::Home, Key::Home);
-    settle(&mut app, 2);
+    settle_frames(&mut app, 2);
     assert_eq!(
         state(&app, root).highlighted,
         Some(1),
@@ -349,13 +310,13 @@ fn autocomplete_row_click_commits_through_value_change() {
     let selected = observe_selections(&mut app, root);
 
     type_text(&mut app, field, "ap");
-    settle(&mut app, 3);
+    settle_frames(&mut app, 3);
     let rows = pane_rows(&app, root);
     assert_eq!(rows.len(), 2);
     assert_eq!(state(&app, root).highlighted, Some(0), "Apple highlighted");
 
     click_pointer_no_press(&mut app, rows[1]);
-    settle(&mut app, 3);
+    settle_frames(&mut app, 3);
     assert_eq!(
         *selected.lock().expect("selected log"),
         vec![(1, "Apricot".to_owned())],
@@ -380,7 +341,7 @@ fn autocomplete_highlighted_row_click_commits_through_reselect() {
     let selected = observe_selections(&mut app, root);
 
     type_text(&mut app, field, "ap");
-    settle(&mut app, 3);
+    settle_frames(&mut app, 3);
     let rows = pane_rows(&app, root);
     assert_eq!(rows.len(), 2);
     assert!(
@@ -389,7 +350,7 @@ fn autocomplete_highlighted_row_click_commits_through_reselect() {
     );
 
     click_pointer_no_press(&mut app, rows[0]);
-    settle(&mut app, 3);
+    settle_frames(&mut app, 3);
     assert_eq!(
         *selected.lock().expect("selected log"),
         vec![(0, "Apple".to_owned())],
@@ -418,7 +379,7 @@ fn dropdown_menu_surface_stays_menu_popup_not_listbox() {
             ])
             .spawn(&mut commands, parent, &theme)
     };
-    settle(&mut app, 2);
+    settle_frames(&mut app, 2);
     let menu = app
         .world()
         .get::<Md3DropdownMenuState>(root)

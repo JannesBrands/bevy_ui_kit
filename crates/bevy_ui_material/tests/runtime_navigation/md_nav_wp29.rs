@@ -15,18 +15,17 @@
 )]
 
 use super::common::{activate, children_of, color_close, destinations, settle, spawn_ui, test_app};
-use super::subtree;
+use super::helpers::{item_of, label_of};
 
 use bevy::app::App;
 use bevy::color::{Alpha, Color};
 use bevy::ecs::entity::Entity;
-use bevy::prelude::{Node, Text};
+use bevy::prelude::Node;
 use bevy::text::TextColor;
 use bevy::ui::{BackgroundColor, BorderRadius, Overflow, PositionType, UiRect, Val};
 
 use bevy_ui_material::components::navigation::{
-    Md3NavigationBar, Md3NavigationDrawer, Md3NavigationIcon, Md3NavigationItem,
-    Md3NavigationLabelBehavior, Md3NavigationRail,
+    Md3NavigationBar, Md3NavigationDrawer, Md3NavigationLabelBehavior, Md3NavigationRail,
 };
 use bevy_ui_material::foundations::elevation::ThemeElevation;
 use bevy_ui_material::foundations::shape::ShapeSpec;
@@ -37,30 +36,6 @@ use bevy_ui_material::{
     BOTTOM_APP_BAR_NOTCH_MARGIN_DP, Md3BottomAppBar, Md3BottomAppBarClipBehavior, Md3TextTheme,
     Md3Typography, PartialTypeStyle, SemanticToken,
 };
-
-fn item_of(app: &App, root: Entity, index: usize) -> Entity {
-    subtree(app, root)
-        .into_iter()
-        .find(|entity| {
-            app.world()
-                .get::<Md3NavigationItem>(*entity)
-                .is_some_and(|item| item.index == index)
-        })
-        .expect("navigation item")
-}
-
-fn label_of(app: &App, item: Entity, text: &str) -> Entity {
-    subtree(app, item)
-        .into_iter()
-        .find(|entity| {
-            app.world().get::<Md3NavigationIcon>(*entity).is_none()
-                && app
-                    .world()
-                    .get::<Text>(*entity)
-                    .is_some_and(|label| label.0 == text)
-        })
-        .expect("destination label")
-}
 
 fn assert_disabled_label_binding(
     app: &App,

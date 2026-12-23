@@ -16,6 +16,7 @@
     clippy::panic
 )]
 
+use super::helpers::only_child;
 use bevy::a11y::AccessibilityNode;
 use bevy::camera::visibility::Visibility;
 use bevy::ecs::entity::Entity;
@@ -32,12 +33,6 @@ use bevy_ui_foundation::prelude::*;
 use super::common::{
     assert_close, children_of, computed_size, global_centre, node, spawn_root, test_app_with_ui,
 };
-
-fn only_child(app: &bevy::app::App, parent: Entity) -> Entity {
-    let children = children_of(app, parent);
-    assert_eq!(children.len(), 1, "expected exactly one child");
-    children[0]
-}
 
 #[test]
 fn column_max_spreads_children_over_a_definite_parent() {

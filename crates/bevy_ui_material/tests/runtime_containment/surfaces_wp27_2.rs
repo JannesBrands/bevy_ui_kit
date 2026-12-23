@@ -15,6 +15,7 @@
 //!   after the delay, cancelled on pointer-out.
 
 use super::click_pointer;
+use super::common::shared::{seed_rect, submenu_panel};
 use super::common::{
     children_of, collect, current_theme, hit_data, pointer, root, spawn_ui_frame, test_app,
     test_app_containment, tick,
@@ -24,11 +25,10 @@ use std::time::Duration;
 
 use bevy::color::Color;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::query::With;
 use bevy::math::{Vec2, Vec4};
 use bevy::picking::events::{PointerOut, PointerOver};
 use bevy::prelude::Node;
-use bevy::ui::{BackgroundColor, BorderRadius, ComputedNode, Overflow, UiGlobalTransform, Val};
+use bevy::ui::{BackgroundColor, BorderRadius, Overflow, Val};
 
 use bevy_ui_material::MenuItem as UiMenuItem;
 use bevy_ui_material::components::containment::{
@@ -36,9 +36,7 @@ use bevy_ui_material::components::containment::{
     Md3CarouselItemTapped, Md3CarouselLayout, Md3CarouselState, Md3Dialog, Md3ExpansionTile,
     Md3ExpansionTileConfig, Md3ExpansionTileParts, Md3ExpansionTileState, Md3ExpansionTileStyle,
 };
-use bevy_ui_material::components::selection::{
-    Md3Menu, Md3MenuItem, Md3MenuKind, Md3MenuState, Md3SubmenuPanel,
-};
+use bevy_ui_material::components::selection::{Md3Menu, Md3MenuItem, Md3MenuKind, Md3MenuState};
 use bevy_ui_material::core::layout::Md3EdgeInsets;
 use bevy_ui_material::foundations::component_themes::{
     Md3CardThemeData, Md3DialogThemeData, Md3MenuThemeData,
@@ -61,16 +59,6 @@ fn node_of(app: &bevy::app::App, entity: Entity) -> Node {
         .get::<Node>(entity)
         .expect("entity node")
         .clone()
-}
-
-/// Finds the submenu panel entity of `menu`, if any.
-fn submenu_panel(app: &mut bevy::app::App, menu: Entity) -> Option<Entity> {
-    let world = app.world_mut();
-    let mut query = world.query_filtered::<(Entity, &Md3SubmenuPanel), With<Md3SubmenuPanel>>();
-    query
-        .iter(world)
-        .find(|(_, panel)| panel.parent_menu == menu)
-        .map(|(entity, _)| entity)
 }
 
 /// Spawns an opened menu with one submenu entry; returns (menu, row).
@@ -99,17 +87,6 @@ fn spawn_submenu_menu(
         .find(|child| app.world().get::<UiMenuItem>(*child).is_some())
         .expect("first row");
     (menu, row)
-}
-
-/// Seeds a fake laid-out rect (center + size) on `entity`.
-fn seed_rect(app: &mut bevy::app::App, entity: Entity, center: Vec2, size: Vec2) {
-    app.world_mut().entity_mut(entity).insert((
-        ComputedNode {
-            size,
-            ..ComputedNode::default()
-        },
-        UiGlobalTransform::from_translation(center),
-    ));
 }
 
 // ---------------------------------------------------------------------------

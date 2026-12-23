@@ -18,6 +18,7 @@
 use super::common::{
     component, field_state, hit_data, pointer_at, settle, spawn_ui, test_app, text_field_container,
 };
+use super::helpers::pointer_of;
 
 use super::{find_marked, focus, with_field_state};
 
@@ -25,7 +26,6 @@ use std::sync::{Arc, Mutex};
 
 use bevy::app::App;
 use bevy::asset::AssetId;
-use bevy::camera::NormalizedRenderTarget;
 use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -34,7 +34,7 @@ use bevy::ecs::observer::On;
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::math::{Rect, Vec2};
 use bevy::picking::events::{PointerPress, PointerRelease};
-use bevy::picking::pointer::{Location, PointerButton, PointerId};
+use bevy::picking::pointer::{PointerButton, PointerId};
 use bevy::prelude::Node;
 use bevy::text::{GlyphAtlasInfo, PositionedGlyph, TextColor, TextLayoutInfo};
 use bevy::ui::{
@@ -113,19 +113,6 @@ fn insert_line_layout(app: &mut App, field: Entity, count: usize) {
         computed,
         UiGlobalTransform::from_translation(Vec2::new(width, 20.0) * 0.5),
     ));
-}
-
-fn pointer_of(id: PointerId, position: Vec2) -> bevy::picking::events::Pointer {
-    bevy::picking::events::Pointer::new(
-        id,
-        Location {
-            target: NormalizedRenderTarget::None {
-                width: 1280,
-                height: 720,
-            },
-            position,
-        },
-    )
 }
 
 fn set_theme_input_data(app: &mut App, data: Md3InputDecorationThemeData) {

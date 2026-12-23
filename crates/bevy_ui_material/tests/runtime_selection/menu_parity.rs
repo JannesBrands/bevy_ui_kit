@@ -2,30 +2,19 @@
 //! durations, standard border removal, 16 dp dividers, submenu panels,
 //! directional chevrons, portal clamping, and `PopupMenuButton`.
 
+use super::common::shared::{seed_rect, submenu_panel};
 use super::common::{
     activate, children_of, current_theme, hit_data, observe_dismissed, pointer, press_pointer,
     root, test_app, tick,
 };
 use super::descendants;
 
-/// Seeds a fake laid-out rect (center + size) on `entity`.
-fn seed_rect(app: &mut bevy::app::App, entity: Entity, center: Vec2, size: Vec2) {
-    app.world_mut().entity_mut(entity).insert((
-        ComputedNode {
-            size,
-            ..ComputedNode::default()
-        },
-        UiGlobalTransform::from_translation(center),
-    ));
-}
-
 use std::time::Duration;
 
 use bevy::ecs::entity::Entity;
-use bevy::ecs::query::With;
 use bevy::picking::events::PointerOver;
 use bevy::prelude::{Node, Vec2};
-use bevy::ui::{ComputedNode, UiGlobalTransform, UiRect, Val};
+use bevy::ui::{UiRect, Val};
 
 use bevy::input_focus::{FocusCause, InputFocus, tab_navigation::TabIndex};
 use bevy::ui_widgets::MenuFocusState;
@@ -35,7 +24,7 @@ use bevy_ui_material::MenuItem as UiMenuItem;
 use bevy_ui_material::components::selection::sliders_menus::menu_scaled_padding_dp;
 use bevy_ui_material::components::selection::{
     MENU_DIVIDER_HEIGHT_DP, Md3DropdownMenu, Md3DropdownMenuState, Md3Menu, Md3MenuAnchor,
-    Md3MenuItem, Md3MenuKind, Md3MenuState, Md3MenuStyle, Md3PopupMenuButton, Md3SubmenuPanel,
+    Md3MenuItem, Md3MenuKind, Md3MenuState, Md3MenuStyle, Md3PopupMenuButton,
 };
 use bevy_ui_material::core::assets::{Md3ButtonIcon, Md3IconId};
 use bevy_ui_material::core::events::{Activate, DismissReason};
@@ -165,16 +154,6 @@ fn spawn_submenu_menu(app: &mut bevy::app::App, rtl: bool) -> (Entity, Entity) {
         .find(|child| app.world().get::<UiMenuItem>(*child).is_some())
         .expect("first row");
     (menu, row)
-}
-
-/// Finds the submenu panel entity of `menu`, if any.
-fn submenu_panel(app: &mut bevy::app::App, menu: Entity) -> Option<Entity> {
-    let world = app.world_mut();
-    let mut query = world.query_filtered::<(Entity, &Md3SubmenuPanel), With<Md3SubmenuPanel>>();
-    query
-        .iter(world)
-        .find(|(_, panel)| panel.parent_menu == menu)
-        .map(|(entity, _)| entity)
 }
 
 #[test]

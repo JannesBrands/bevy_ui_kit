@@ -24,6 +24,7 @@
     clippy::panic
 )]
 
+use super::helpers::only_child;
 use bevy::ecs::entity::Entity;
 use bevy::ui::{AlignItems, Node, Val};
 use bevy_ui_foundation::layout::LayoutBuilder;
@@ -31,15 +32,7 @@ use bevy_ui_foundation::prelude::*;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use super::common::{
-    assert_close, children_of, computed_size, node, px, spawn_root, test_app_with_ui,
-};
-
-fn only_child(app: &bevy::app::App, parent: Entity) -> Entity {
-    let children = children_of(app, parent);
-    assert_eq!(children.len(), 1, "expected exactly one child");
-    children[0]
-}
+use super::common::{assert_close, computed_size, node, px, spawn_root, test_app_with_ui};
 
 /// Resizes `entity`'s style extent (the definite-parent resize the
 /// runtime systems measure).

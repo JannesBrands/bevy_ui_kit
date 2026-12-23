@@ -1,3 +1,4 @@
+use super::common::shared::icon_fill_variations;
 use super::common::{children_of, current_theme, painted_of, root, test_app, tick};
 
 use super::{background_color, click_pointer, custom_child, top_left_radius};
@@ -9,7 +10,7 @@ use std::time::Duration;
 
 use bevy::prelude::{Children, Node, Text, Val, With};
 
-use bevy::text::{FontVariationTag, FontVariations, TextColor, TextFont};
+use bevy::text::{FontVariations, TextColor, TextFont};
 use bevy::ui::{BackgroundColor, UiRect};
 
 use bevy_ui_material::components::actions::{
@@ -28,18 +29,6 @@ use bevy_ui_material::foundations::theme::{
 };
 
 use bevy_ui_material::SemanticToken;
-
-/// Expected Material Symbols `FILL` variation coordinates of an icon glyph:
-/// `1.0` is the filled design Flutter's `selectedIcon` codepoints paint,
-/// `0.0` the outline design.
-fn icon_fill_variations(filled: bool) -> FontVariations {
-    FontVariations::builder()
-        .set(
-            FontVariationTag::new(b"FILL"),
-            if filled { 1.0 } else { 0.0 },
-        )
-        .build()
-}
 
 /// Returns the `FILL` variation coordinates painted on `icon_child`.
 fn icon_fill_of(app: &App, icon_child: Entity) -> FontVariations {

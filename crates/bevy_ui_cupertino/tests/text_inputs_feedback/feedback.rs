@@ -11,6 +11,7 @@
     clippy::float_cmp_const
 )]
 
+use super::common::shared::hit_data;
 use std::time::Duration;
 
 use bevy::app::App;
@@ -20,7 +21,6 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::input_focus::InputFocus;
 use bevy::math::Vec2;
-use bevy::picking::backend::HitData;
 use bevy::picking::events::{Pointer, PointerDrag, PointerDragEnd, PointerDragStart, PointerPress};
 use bevy::picking::pointer::{Location, PointerButton, PointerId};
 use bevy::prelude::MinimalPlugins;
@@ -900,10 +900,6 @@ fn refresh_pointer() -> Pointer {
     )
 }
 
-fn refresh_hit() -> HitData {
-    HitData::new(Entity::PLACEHOLDER, 0.0, None, None)
-}
-
 /// Spawns a bouncing scroll view, a bound refresh overlay under it, and
 /// one tall content node under the scroll content wrapper; returns
 /// `(scroll, refresh, wrapper, content)`.
@@ -961,14 +957,14 @@ fn drag_content_down(app: &mut App, content: Entity) {
         entity: content,
         pointer: pointer.clone(),
         button: PointerButton::Primary,
-        hit: refresh_hit(),
+        hit: hit_data(),
         count: 1,
     });
     app.world_mut().trigger(PointerDragStart {
         entity: content,
         pointer: pointer.clone(),
         button: PointerButton::Primary,
-        hit: refresh_hit(),
+        hit: hit_data(),
     });
     for distance_y in [60.0, 120.0, 180.0, 240.0, 300.0, 360.0] {
         app.world_mut().trigger(PointerDrag {

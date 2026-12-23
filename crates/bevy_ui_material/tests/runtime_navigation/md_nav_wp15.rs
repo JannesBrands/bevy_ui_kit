@@ -12,13 +12,14 @@ use super::common::{
     current_theme, destinations, pointer, spawn_ui, test_app_with_keyboard, test_app_with_ui, tick,
 };
 use super::finish_drawer_settle;
+use super::helpers::{drag, release_and_settle};
 
 use std::time::Duration;
 
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
 use bevy::math::Vec2;
-use bevy::picking::events::{PointerDrag, PointerDragEnd};
+use bevy::picking::events::PointerDragEnd;
 use bevy::picking::pointer::PointerButton;
 use bevy::prelude::Node;
 use bevy::ui::{Display, FlexDirection, JustifyContent, UiGlobalTransform, UiTransform, Val};
@@ -43,29 +44,6 @@ fn translation_x(app: &bevy::app::App, drawer: Entity) -> f32 {
         Val::Px(x) => x,
         other => panic!("translation in pixels, got {other:?}"),
     }
-}
-
-/// Fires one primary-button drag event on `entity` and runs a frame.
-fn drag(app: &mut bevy::app::App, entity: Entity, delta: Vec2) {
-    app.world_mut().trigger(PointerDrag {
-        entity,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        distance: delta,
-        delta,
-    });
-    app.update();
-}
-
-/// Releases a drag on `entity` and settles the drawer transition.
-fn release_and_settle(app: &mut bevy::app::App, entity: Entity, distance: Vec2) {
-    app.world_mut().trigger(PointerDragEnd {
-        entity,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        distance,
-    });
-    finish_drawer_settle(app);
 }
 
 /// Returns the closed drawer's edge-drag strip.

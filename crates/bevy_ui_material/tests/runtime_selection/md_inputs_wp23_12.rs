@@ -9,19 +9,15 @@
 //! slider emits them (visual snap positions for track taps,
 //! drag-start offset plus physical delta for drags).
 
-use super::common::{
-    children_of, current_theme, hit_data, pointer, release_pointer, root, slider_state, test_app,
-};
+use super::common::{children_of, current_theme, release_pointer, root, slider_state, test_app};
+use super::helpers::{drag_start, value_change};
 use super::press_pointer;
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
-use bevy::picking::events::PointerDragStart;
-use bevy::picking::pointer::PointerButton;
 use bevy::prelude::Node;
 use bevy::ui::Val;
 
-use bevy_ui_material::ValueChange;
 use bevy_ui_material::components::selection::{Md3Slider, Md3SliderState};
 use bevy_ui_material::foundations::theme::{LayoutDirection, Md3Theme};
 use bevy_ui_material::{SliderValue, components::selection::Md3SliderGeneration};
@@ -34,27 +30,6 @@ fn rtl_theme(app: &mut App) -> Md3Theme {
     theme.set_direction(LayoutDirection::Rtl);
     app.world_mut().insert_resource(theme.clone());
     theme
-}
-
-/// Drives one native drag-start event on `entity`.
-fn drag_start(app: &mut App, entity: Entity) {
-    app.world_mut().trigger(PointerDragStart {
-        entity,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        hit: hit_data(),
-    });
-    app.update();
-}
-
-/// Drives one native value-change payload on `slider`.
-fn value_change(app: &mut App, slider: Entity, value: f32, is_final: bool) {
-    app.world_mut().trigger(ValueChange::<f32> {
-        source: slider,
-        value,
-        is_final,
-    });
-    app.update();
 }
 
 /// Finds an Md handle by its painted percent anchor (the 20 dp 2023

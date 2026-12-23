@@ -1,3 +1,4 @@
+use super::common::shared::selected_indicator_count;
 use super::common::{
     activate, current_theme, destinations, navigation_items, root, spawn_ui, tab_items, test_app,
 };
@@ -10,7 +11,7 @@ use bevy::ecs::observer::On;
 use std::sync::{Arc, Mutex};
 
 use bevy_ui_material::components::navigation::{
-    Md3NavigationBar, Md3NavigationIndicator, Md3NavigationState, Md3Tabs, Md3TabsState,
+    Md3NavigationBar, Md3NavigationState, Md3Tabs, Md3TabsState,
 };
 use bevy_ui_material::components::selection::{Md3Slider, Md3SliderState};
 
@@ -31,16 +32,6 @@ fn observe_slider(app: &mut App, entity: Entity) -> SliderEventLog {
                 .push((event.value, event.range_end, event.committed));
         });
     events
-}
-
-/// Returns the number of indicators currently flagged as selected.
-fn selected_indicator_count(app: &mut App) -> usize {
-    let world = app.world_mut();
-    let mut query = world.query::<&Md3NavigationIndicator>();
-    query
-        .iter(world)
-        .filter(|indicator| indicator.selected)
-        .count()
 }
 
 #[test]

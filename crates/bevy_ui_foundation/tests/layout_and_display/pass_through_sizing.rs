@@ -12,20 +12,14 @@
     clippy::too_many_lines
 )]
 
+use super::helpers::only_child;
 use bevy::color::Color;
-use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ui::{Node, Val};
 use bevy_ui_foundation::layout::BoxConstraints;
 use bevy_ui_foundation::prelude::*;
 
-use super::common::{children_of, node, spawn_root, test_app};
-
-fn only_child(app: &bevy::app::App, parent: Entity) -> Entity {
-    let children = children_of(app, parent);
-    assert_eq!(children.len(), 1, "expected exactly one child");
-    children[0]
-}
+use super::common::{node, spawn_root, test_app};
 
 #[test]
 fn sized_box_fills_auto_child_on_concrete_axes_only() {

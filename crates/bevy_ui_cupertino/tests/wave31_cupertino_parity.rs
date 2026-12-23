@@ -10,21 +10,16 @@
     clippy::float_cmp_const
 )]
 
+use common::shared::{click_tab, tab_item};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use bevy::app::App;
-use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
 use bevy::ecs::resource::Resource;
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{Key, KeyCode, KeyboardInput, NativeKey};
 use bevy::input_focus::FocusedInput;
-use bevy::math::Vec2;
-use bevy::picking::backend::HitData;
-use bevy::picking::events::{Pointer, PointerClick};
-use bevy::picking::pointer::{Location, PointerButton, PointerId};
 use bevy::ui::widget::Text;
 use bevy::ui::{Node, UiRect, Val};
 use bevy_ui_foundation::date::Locale;
@@ -34,7 +29,7 @@ use bevy_ui_cupertino::components::containment::{
 };
 use bevy_ui_cupertino::components::navigation::{
     CupertinoTabBar, CupertinoTabChanged, CupertinoTabItem, CupertinoTabItemIcon,
-    CupertinoTabItemMarker, CupertinoTabTapped,
+    CupertinoTabTapped,
 };
 use bevy_ui_cupertino::components::pickers::{
     CupertinoDateColumn, CupertinoDatePicker, CupertinoDatePickerMode, CupertinoDatePickerState,
@@ -333,37 +328,6 @@ fn track_tabs(app: &mut App) -> Arc<Mutex<TabRec>> {
             .push((event.entity, event.index));
     });
     rec
-}
-
-fn click_tab(app: &mut App, item: Entity) {
-    app.world_mut().trigger(PointerClick {
-        entity: item,
-        pointer: Pointer::new(
-            PointerId::Mouse,
-            Location {
-                target: NormalizedRenderTarget::None {
-                    width: 1280,
-                    height: 720,
-                },
-                position: Vec2::ZERO,
-            },
-        ),
-        button: PointerButton::Primary,
-        hit: HitData::new(Entity::PLACEHOLDER, 0.0, None, None),
-        duration: Duration::from_millis(10),
-        count: 1,
-    });
-    app.world_mut().flush();
-    app.update();
-}
-
-fn tab_item(app: &mut App, index: usize) -> Entity {
-    let world = app.world_mut();
-    let mut query = world.query::<(Entity, &CupertinoTabItemMarker)>();
-    query
-        .iter(world)
-        .find_map(|(entity, marker)| (marker.index == index).then_some(entity))
-        .expect("tab item")
 }
 
 #[test]

@@ -4,9 +4,10 @@
 //! repaint.
 
 use super::common::{
-    a11y_meta, assert_percent, children_of, current_theme, hit_data, keyboard_input, pointer,
+    a11y_meta, assert_percent, children_of, current_theme, keyboard_input, pointer,
     release_pointer, root, slider_state, test_app, test_app_with_a11y,
 };
+use super::helpers::{drag_start, observe_ends, value_change};
 use super::{descendants, press_pointer};
 
 use std::sync::{Arc, Mutex};
@@ -18,20 +19,20 @@ use bevy::ecs::observer::On;
 use bevy::input::keyboard::{Key, KeyCode};
 use bevy::input_focus::FocusedInput;
 use bevy::math::Vec2;
-use bevy::picking::events::{PointerDrag, PointerDragStart};
+use bevy::picking::events::PointerDrag;
 use bevy::picking::pointer::PointerButton;
 use bevy::prelude::Node;
 use bevy::ui::{BackgroundColor, Val};
 use bevy::ui_widgets::{Slider as UiSlider, TrackClick};
 
 use bevy_ui_foundation::{SemanticsDecrement, SemanticsIncrement, SemanticsSetValue};
+use bevy_ui_material::SliderValue;
 use bevy_ui_material::components::selection::{
-    Md3Slider, Md3SliderAllowedInteraction, Md3SliderChangeEnd, Md3SliderChangeStart,
+    Md3Slider, Md3SliderAllowedInteraction, Md3SliderChangeStart,
 };
 use bevy_ui_material::core::a11y::Md3A11yRole;
 use bevy_ui_material::core::events::Md3SliderChanged;
 use bevy_ui_material::foundations::color::SemanticToken;
-use bevy_ui_material::{SliderValue, ValueChange};
 
 /// Records `(value, range_end, committed)` tuples for slider events.
 type SliderEventLog = Arc<Mutex<Vec<(f32, Option<f32>, bool)>>>;
@@ -59,20 +60,6 @@ fn observe_starts(app: &mut App, entity: Entity) -> Arc<Mutex<Vec<(f32, Option<f
         .observe(move |event: On<Md3SliderChangeStart>| {
             sink.lock()
                 .expect("slider start log")
-                .push((event.value, event.range_end));
-        });
-    events
-}
-
-/// Observes `Md3SliderChangeEnd` and records value/range-end pairs.
-fn observe_ends(app: &mut App, entity: Entity) -> Arc<Mutex<Vec<(f32, Option<f32>)>>> {
-    let events = Arc::new(Mutex::new(Vec::new()));
-    let sink = Arc::clone(&events);
-    app.world_mut()
-        .entity_mut(entity)
-        .observe(move |event: On<Md3SliderChangeEnd>| {
-            sink.lock()
-                .expect("slider end log")
                 .push((event.value, event.range_end));
         });
     events
@@ -109,27 +96,6 @@ fn primary_thumb(app: &App, slider: Entity) -> Entity {
                 .is_some_and(|node| node.width == Val::Px(20.0))
         })
         .expect("primary thumb")
-}
-
-/// Drives one native drag-start gesture event on `entity`.
-fn drag_start(app: &mut App, entity: Entity) {
-    app.world_mut().trigger(PointerDragStart {
-        entity,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        hit: hit_data(),
-    });
-    app.update();
-}
-
-/// Drives one native value-change payload on `slider`.
-fn value_change(app: &mut App, slider: Entity, value: f32, is_final: bool) {
-    app.world_mut().trigger(ValueChange::<f32> {
-        source: slider,
-        value,
-        is_final,
-    });
-    app.update();
 }
 
 /// T05: `SemanticsIncrement` steps by the shared keyboard step

@@ -11,15 +11,14 @@
     clippy::cast_precision_loss
 )]
 
+use super::helpers::pointer_at;
 use std::time::Duration;
 
 use bevy::app::App;
-use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
 use bevy::math::Vec2;
 use bevy::picking::backend::HitData;
-use bevy::picking::events::{Pointer, PointerMove, PointerOut};
-use bevy::picking::pointer::{Location, PointerId};
+use bevy::picking::events::{PointerMove, PointerOut};
 use bevy::ui::{ComputedNode, ResolvedBorderRadius, UiGlobalTransform, UiScale};
 
 use bevy_ui_cupertino::components::actions::{
@@ -35,20 +34,6 @@ const LOGICAL_SIZE: Vec2 = Vec2::new(100.0, 40.0);
 const LOGICAL_CENTRE: Vec2 = Vec2::new(150.0, 100.0);
 /// `(window factor, UiScale)` pairs stamped below.
 const SCALES: [(f32, f32); 4] = [(1.0, 1.0), (2.0, 1.0), (1.0, 2.0), (2.0, 1.5)];
-
-/// Builds a headless pointer at a window-logical position.
-fn pointer_at(position: Vec2) -> Pointer {
-    Pointer::new(
-        PointerId::Mouse,
-        Location {
-            target: NormalizedRenderTarget::None {
-                width: 1280,
-                height: 720,
-            },
-            position,
-        },
-    )
-}
 
 /// Triggers a `PointerMove` at a dp position (window-logical is
 /// dp `* UiScale`).

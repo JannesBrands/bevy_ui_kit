@@ -18,6 +18,7 @@
     clippy::assert_is_empty
 )]
 
+use super::helpers::{release_keys, write_key};
 use std::sync::{Arc, Mutex};
 
 use bevy::app::App;
@@ -44,15 +45,6 @@ fn press_keys(app: &mut App, keys: &[KeyCode]) {
     }
 }
 
-/// Releases every key in `keys` and clears their press edges.
-fn release_keys(app: &mut App, keys: &[KeyCode]) {
-    let mut keyboard = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
-    for key in keys {
-        keyboard.release(*key);
-        keyboard.clear_just_pressed(*key);
-    }
-}
-
 /// Presses `keys` for exactly one frame, then releases them.
 fn tap_chord(app: &mut App, keys: &[KeyCode]) {
     press_keys(app, keys);
@@ -74,18 +66,6 @@ fn spawn_root(app: &mut App, element: Shortcuts, parent: Option<Entity>) -> Enti
     let entity = element.spawn_into(&mut commands, parent);
     app.world_mut().flush();
     entity
-}
-
-/// Writes one `KeyboardInput` message (message-only delivery shape).
-fn write_key(app: &mut App, key_code: KeyCode, logical_key: Key, state: ButtonState) {
-    app.world_mut().write_message(KeyboardInput {
-        key_code,
-        logical_key,
-        state,
-        text: None,
-        repeat: false,
-        window: Entity::PLACEHOLDER,
-    });
 }
 
 // ── WP-23-3/FOK-03: interleaved handler/shortcut walk (polling) ────────────

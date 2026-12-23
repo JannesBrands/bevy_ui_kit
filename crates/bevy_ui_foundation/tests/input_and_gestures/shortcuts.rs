@@ -18,6 +18,7 @@
     clippy::assert_is_empty
 )]
 
+use super::helpers::{release_keys, write_key};
 use std::sync::{Arc, Mutex};
 
 use bevy::app::App;
@@ -41,16 +42,6 @@ fn press_keys(app: &mut App, keys: &[KeyCode]) {
     let mut keyboard = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
     for key in keys {
         keyboard.press(*key);
-    }
-}
-
-/// Releases every key in `keys` and clears their press edges, so the next
-/// `tap_chord` is a fresh press.
-fn release_keys(app: &mut App, keys: &[KeyCode]) {
-    let mut keyboard = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
-    for key in keys {
-        keyboard.release(*key);
-        keyboard.clear_just_pressed(*key);
     }
 }
 
@@ -781,19 +772,6 @@ fn focus_key_handler_handled_suppresses_root_shortcut_ignored_lets_it_fire() {
 }
 
 // ── FOK-05: modifiers from the message stream, not only the snapshot ───────
-
-/// Writes one `KeyboardInput` message (the message-only delivery shape:
-/// no `ButtonInput` press edge accompanies it).
-fn write_key(app: &mut App, key_code: KeyCode, logical_key: Key, state: ButtonState) {
-    app.world_mut().write_message(KeyboardInput {
-        key_code,
-        logical_key,
-        state,
-        text: None,
-        repeat: false,
-        window: Entity::PLACEHOLDER,
-    });
-}
 
 /// Builds a message-only app (no `InputPlugin`, hence no maintained
 /// `ButtonInput<KeyCode>` snapshot unless `with_unfed_keyboard` inserts

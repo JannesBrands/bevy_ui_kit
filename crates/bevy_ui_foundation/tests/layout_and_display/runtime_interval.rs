@@ -20,9 +20,9 @@
     clippy::panic
 )]
 
+use super::helpers::{only_child, settle};
 use std::sync::{Arc, Mutex};
 
-use bevy::ecs::entity::Entity;
 use bevy::math::Vec2;
 use bevy::text::{EmSize, RemSize};
 use bevy::ui::{AlignItems, BoxSizing, FlexDirection, Node, UiRect, Val};
@@ -35,18 +35,6 @@ use bevy_ui_foundation::prelude::*;
 use super::common::{
     assert_close, children_of, computed_size, global_centre, node, spawn_root, test_app_with_ui,
 };
-
-fn only_child(app: &bevy::app::App, parent: Entity) -> Entity {
-    let children = children_of(app, parent);
-    assert_eq!(children.len(), 1, "expected exactly one child");
-    children[0]
-}
-
-fn settle(app: &mut bevy::app::App, frames: usize) {
-    for _ in 0..frames {
-        app.update();
-    }
-}
 
 #[test]
 fn column_max_through_auto_card_fills_the_definite_interval() {

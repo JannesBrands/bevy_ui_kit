@@ -1,3 +1,4 @@
+use super::common::shared::observe_keyboard_activated;
 use super::common::{
     assert_close, current_theme, gesture, interaction, painted_of, press_key, ripple, root,
     test_app, tick,
@@ -27,8 +28,7 @@ use bevy_ui_material::components::actions::{
 };
 
 use bevy_ui_material::core::a11y::{
-    Md3FocusRing, Md3FocusTraversal, Md3KeyboardActivated, Md3TouchOutcome, Md3TouchThresholds,
-    classify_touch_gesture,
+    Md3FocusRing, Md3FocusTraversal, Md3TouchOutcome, Md3TouchThresholds, classify_touch_gesture,
 };
 use bevy_ui_material::core::assets::Md3IconId;
 
@@ -54,18 +54,6 @@ fn observe_long_press(app: &mut App, entity: Entity) -> Arc<AtomicUsize> {
     app.world_mut()
         .entity_mut(entity)
         .observe(move |_: On<Md3LongPress>| {
-            sink.fetch_add(1, Ordering::SeqCst);
-        });
-    count
-}
-
-/// Observes `Md3KeyboardActivated` and counts the emitted events.
-fn observe_keyboard_activated(app: &mut App, entity: Entity) -> Arc<AtomicUsize> {
-    let count = Arc::new(AtomicUsize::new(0));
-    let sink = Arc::clone(&count);
-    app.world_mut()
-        .entity_mut(entity)
-        .observe(move |_: On<Md3KeyboardActivated>| {
             sink.fetch_add(1, Ordering::SeqCst);
         });
     count

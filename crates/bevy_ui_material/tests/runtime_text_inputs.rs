@@ -54,6 +54,7 @@ mod common;
 // `PickingInteraction::Pressed`/`Hovered` would leak hover state into the
 // border-colour assertions (the field treats a synthetic click as resting
 // unfocused input until a real hover arrives).
+use common::shared::{descendants, find_marked};
 use common::{
     click_pointer_no_press as click_pointer, hit_data, keyboard_input, observe_text_changed,
     observe_text_submitted, pointer, press_logical_key, tick, write_key,
@@ -62,9 +63,7 @@ use common::{
 use bevy::app::App;
 use std::time::Duration;
 
-use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::Children;
 use bevy::input::ButtonInput;
 use bevy::input::keyboard::{Key, KeyCode};
 use bevy::input_focus::{FocusCause, InputFocus};
@@ -109,30 +108,6 @@ fn with_search_state(app: &mut App, entity: Entity, change: impl FnOnce(&mut Md3
         .get_mut::<Md3SearchState>(entity)
         .expect("search state");
     change(&mut state);
-}
-
-/// Returns every descendant of `root` in depth-first order.
-fn descendants(app: &App, root: Entity) -> Vec<Entity> {
-    let world = app.world();
-    let mut collected = Vec::new();
-    let mut stack = vec![root];
-    while let Some(entity) = stack.pop() {
-        let Some(list) = world.entity(entity).get::<Children>() else {
-            continue;
-        };
-        for child in list.iter().copied() {
-            collected.push(child);
-            stack.push(child);
-        }
-    }
-    collected
-}
-
-/// Returns the first descendant of `root` that carries the marker `M`.
-fn find_marked<M: Component>(app: &App, root: Entity) -> Option<Entity> {
-    descendants(app, root)
-        .into_iter()
-        .find(|entity| app.world().entity(*entity).get::<M>().is_some())
 }
 
 /// Presses `Ctrl+A` through the modifier resource and runs one frame.
@@ -224,6 +199,9 @@ mod floating_labels;
 mod found_text_wp8_insert;
 #[path = "runtime_text_inputs/found_text_wp9_a11y.rs"]
 mod found_text_wp9_a11y;
+#[path = "runtime_text_inputs/helpers.rs"]
+#[allow(clippy::redundant_pub_crate)]
+mod helpers;
 #[path = "runtime_text_inputs/md_inputs_found_wp2.rs"]
 mod md_inputs_found_wp2;
 #[path = "runtime_text_inputs/md_inputs_wp12.rs"]

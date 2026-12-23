@@ -2,15 +2,12 @@
 //! fraction snapping, unified fling rule, handle-button dismissal, and
 //! constraint builders. Flutter refs inline (`bottom_sheet.dart`).
 
-use super::common::{
-    children_of, hit_data, pointer, sheet_state, spawn_ui_frame, test_app, test_app_with_step,
-};
+use super::common::{children_of, sheet_state, spawn_ui_frame, test_app, test_app_with_step};
+use super::helpers::swipe_sheet;
 use super::{dismiss_log, observe_dismissed};
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
-use bevy::picking::events::{PointerDrag, PointerDragEnd, PointerDragStart};
-use bevy::picking::pointer::PointerButton;
 use bevy::prelude::{Node, Vec2};
 use bevy::ui::{Overflow, Val};
 use bevy::ui_widgets::Activate;
@@ -21,30 +18,6 @@ use bevy_ui_material::components::containment::{
 use bevy_ui_material::core::events::DismissReason;
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
 use std::time::Duration;
-
-fn swipe_sheet(app: &mut App, target: Entity, total: Vec2) {
-    app.world_mut().trigger(PointerDragStart {
-        entity: target,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        hit: hit_data(),
-    });
-    app.world_mut().trigger(PointerDrag {
-        entity: target,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        distance: total,
-        delta: total,
-    });
-    app.update();
-    app.world_mut().trigger(PointerDragEnd {
-        entity: target,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        distance: total,
-    });
-    app.update();
-}
 
 fn node(app: &App, entity: Entity) -> Node {
     app.world()

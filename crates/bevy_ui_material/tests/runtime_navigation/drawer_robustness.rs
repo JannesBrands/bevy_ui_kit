@@ -4,6 +4,7 @@
 //! the completed `UserAccountsDrawerHeader` fields. Flutter values are
 //! cited inline at each assertion site.
 
+use super::common::shared::node;
 use super::common::{children_of, pointer, spawn_ui, test_app, test_app_with_keyboard};
 use super::{destinations, finish_drawer_settle, subtree, text_entity};
 
@@ -26,14 +27,6 @@ use bevy_ui_material::components::navigation::{
 use bevy_ui_material::core::a11y::{Md3A11yMeta, Md3A11yRole};
 use bevy_ui_material::core::layout::Md3ScrollViewport;
 use bevy_ui_material::foundations::theme::{Md3Theme, ThemeTextColor};
-
-fn node(app: &bevy::app::App, entity: Entity) -> Node {
-    app.world()
-        .entity(entity)
-        .get::<Node>()
-        .expect("node")
-        .clone()
-}
 
 /// Returns the scroll wrapper inside `drawer`.
 fn scroll_wrapper(app: &bevy::app::App, drawer: Entity) -> Entity {

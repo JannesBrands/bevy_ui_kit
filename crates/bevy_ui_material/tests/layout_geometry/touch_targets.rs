@@ -1,3 +1,4 @@
+use super::common::shared::effective_extent;
 use super::common::{
     children_of, current_theme, node, spawn_parent, spawn_tree_with_theme, test_app,
 };
@@ -27,23 +28,6 @@ use bevy_ui_material::components::selection::{
 use bevy_ui_material::core::a11y::{MIN_TOUCH_TARGET_DP, enforce_min_touch_target};
 use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::core::layout::Md3LayoutSpec;
-
-/// Returns the resolved extent of an axis, preferring the minimum bound.
-const fn effective_extent(explicit: Val, minimum: Val) -> f32 {
-    let explicit = match explicit {
-        Val::Px(value) => value,
-        _ => 0.0,
-    };
-    let minimum = match minimum {
-        Val::Px(value) => value,
-        _ => 0.0,
-    };
-    if minimum > explicit {
-        minimum
-    } else {
-        explicit
-    }
-}
 
 /// Asserts that a common button paints at `painted_height` while its
 /// pickable root reserves the 48 dp tap-target footprint (md-buttons

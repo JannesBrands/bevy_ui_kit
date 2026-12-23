@@ -6,13 +6,12 @@
 
 #![allow(clippy::module_name_repetitions)]
 
+use super::common::theme;
+use super::helpers::{background, drag_entity, fake_action_layout, pointer_at, press_entity};
 use bevy::app::App;
-use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
-use bevy::picking::events::{Pointer, PointerCancel, PointerDrag, PointerPress};
-use bevy::picking::pointer::{Location, PointerButton, PointerId};
-use bevy::ui::{BackgroundColor, ComputedNode, UiGlobalTransform};
+use bevy::picking::events::PointerCancel;
 
 use bevy_ui_cupertino::components::containment::{
     ACTION_SHEET_ACTION_PRESSED_COLOR, ACTION_SHEET_BACKGROUND_COLOR,
@@ -23,45 +22,9 @@ use bevy_ui_cupertino::components::containment::{
     DIALOG_ACTION_PRESSED_COLOR, DIALOG_SURFACE_COLOR,
 };
 use bevy_ui_cupertino::foundations::colors::CupertinoColors;
-use bevy_ui_cupertino::foundations::theme::CupertinoThemeData;
 
 use super::common::{children_of, containment_test_app, find_descendant_with, hit_data};
 use super::spawn_in_root;
-
-fn pointer_at(position: bevy::math::Vec2) -> Pointer {
-    Pointer::new(
-        PointerId::Mouse,
-        Location {
-            target: NormalizedRenderTarget::None {
-                width: 1280,
-                height: 720,
-            },
-            position,
-        },
-    )
-}
-
-fn press_entity(app: &mut App, entity: Entity, position: bevy::math::Vec2) {
-    app.world_mut().trigger(PointerPress {
-        entity,
-        pointer: pointer_at(position),
-        button: PointerButton::Primary,
-        hit: hit_data(),
-        count: 1,
-    });
-    app.update();
-}
-
-fn drag_entity(app: &mut App, entity: Entity, position: bevy::math::Vec2) {
-    app.world_mut().trigger(PointerDrag {
-        entity,
-        pointer: pointer_at(position),
-        button: PointerButton::Primary,
-        distance: position,
-        delta: position,
-    });
-    app.update();
-}
 
 fn cancel_entity(app: &mut App, entity: Entity, position: bevy::math::Vec2) {
     app.world_mut().trigger(PointerCancel {
@@ -70,36 +33,6 @@ fn cancel_entity(app: &mut App, entity: Entity, position: bevy::math::Vec2) {
         hit: hit_data(),
     });
     app.update();
-}
-
-fn fake_action_layout(app: &mut App, actions: &[Entity], width: f32, height: f32, vertical: bool) {
-    for (index, action) in actions.iter().enumerate() {
-        let position = if vertical {
-            bevy::math::Vec2::new(width * 0.5, height * (index as f32 + 0.5))
-        } else {
-            bevy::math::Vec2::new(width * (index as f32 + 0.5), height * 0.5)
-        };
-        app.world_mut().entity_mut(*action).insert((
-            ComputedNode {
-                size: bevy::math::Vec2::new(width, height),
-                inverse_scale_factor: 1.0,
-                ..ComputedNode::default()
-            },
-            UiGlobalTransform::from_xy(position.x, position.y),
-        ));
-    }
-}
-
-fn theme(app: &App) -> CupertinoThemeData {
-    app.world().resource::<CupertinoThemeData>().clone()
-}
-
-fn background(app: &App, entity: Entity) -> bevy::color::Color {
-    app.world()
-        .entity(entity)
-        .get::<BackgroundColor>()
-        .expect("background colour")
-        .0
 }
 
 #[derive(bevy::ecs::resource::Resource, Default)]

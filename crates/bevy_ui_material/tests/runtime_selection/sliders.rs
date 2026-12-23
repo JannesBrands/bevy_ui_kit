@@ -2,6 +2,7 @@ use super::common::{
     a11y_meta, assert_percent, background_token, children_of, current_theme, hit_data, interaction,
     pointer, release_pointer, root, slider_state, test_app, tick,
 };
+use super::helpers::observe_ends;
 
 use super::{descendants, press_pointer};
 
@@ -20,8 +21,8 @@ use bevy::prelude::{Node, Text};
 use bevy::ui::{Display, InteractionDisabled, Val};
 
 use bevy_ui_material::components::selection::{
-    Md3ShowValueIndicator, Md3Slider, Md3SliderChangeEnd, Md3SliderChangeStart,
-    Md3SliderOrientation, Md3SliderState, Md3SliderValueBubble,
+    Md3ShowValueIndicator, Md3Slider, Md3SliderChangeStart, Md3SliderOrientation, Md3SliderState,
+    Md3SliderValueBubble,
 };
 
 use bevy_ui_material::core::events::Md3SliderChanged;
@@ -61,20 +62,6 @@ fn observe_slider_change_start(
         .observe(move |event: On<Md3SliderChangeStart>| {
             sink.lock()
                 .expect("slider start log")
-                .push((event.value, event.range_end));
-        });
-    events
-}
-
-/// Observes `Md3SliderChangeEnd` and records value/range-end pairs.
-fn observe_slider_change_end(app: &mut App, entity: Entity) -> Arc<Mutex<Vec<(f32, Option<f32>)>>> {
-    let events = Arc::new(Mutex::new(Vec::new()));
-    let sink = Arc::clone(&events);
-    app.world_mut()
-        .entity_mut(entity)
-        .observe(move |event: On<Md3SliderChangeEnd>| {
-            sink.lock()
-                .expect("slider end log")
                 .push((event.value, event.range_end));
         });
     events
@@ -700,7 +687,7 @@ fn slider_pointer_gesture_fires_paired_change_start_and_end() {
     };
     app.update();
     let starts = observe_slider_change_start(&mut app, slider);
-    let ends = observe_slider_change_end(&mut app, slider);
+    let ends = observe_ends(&mut app, slider);
     let changed = observe_slider(&mut app, slider);
 
     press_pointer(&mut app, slider);
@@ -776,7 +763,7 @@ fn slider_tap_without_value_change_fires_one_start_and_one_end() {
     };
     app.update();
     let starts = observe_slider_change_start(&mut app, slider);
-    let ends = observe_slider_change_end(&mut app, slider);
+    let ends = observe_ends(&mut app, slider);
 
     press_pointer(&mut app, slider);
     release_pointer(&mut app, slider);
@@ -815,7 +802,7 @@ fn slider_drag_start_begins_gesture_and_pointer_cancel_ends_it() {
     };
     app.update();
     let starts = observe_slider_change_start(&mut app, slider);
-    let ends = observe_slider_change_end(&mut app, slider);
+    let ends = observe_ends(&mut app, slider);
 
     for _ in 0..2 {
         app.world_mut().trigger(PointerDragStart {
@@ -873,7 +860,7 @@ fn slider_disabled_gesture_never_fires_change_end() {
     };
     app.update();
     let disabled_starts = observe_slider_change_start(&mut app, disabled);
-    let disabled_ends = observe_slider_change_end(&mut app, disabled);
+    let disabled_ends = observe_ends(&mut app, disabled);
     press_pointer(&mut app, disabled);
     release_pointer(&mut app, disabled);
     assert!(
@@ -894,7 +881,7 @@ fn slider_disabled_gesture_never_fires_change_end() {
     };
     app.update();
     let starts = observe_slider_change_start(&mut app, slider);
-    let ends = observe_slider_change_end(&mut app, slider);
+    let ends = observe_ends(&mut app, slider);
     press_pointer(&mut app, slider);
     assert_eq!(starts.lock().expect("slider start log").len(), 1);
 

@@ -9,11 +9,10 @@
     clippy::cast_precision_loss
 )]
 
+use super::helpers::spawn_button;
 use std::time::Duration;
 
-use bevy::app::App;
 use bevy::camera::NormalizedRenderTarget;
-use bevy::ecs::entity::Entity;
 use bevy::math::Vec2;
 use bevy::picking::backend::HitData;
 use bevy::picking::events::{Pointer, PointerPress};
@@ -24,14 +23,7 @@ use bevy_ui_cupertino::components::actions::{
     CupertinoButtonState,
 };
 
-use super::common::{actions_test_app, assert_close, button_state, root, theme, tick};
-
-/// Spawns a button under `parent`.
-fn spawn_button(app: &mut App, parent: Entity, button: CupertinoButton) -> Entity {
-    let theme = theme(app);
-    let mut commands = app.world_mut().commands();
-    button.spawn(&mut commands, parent, &theme)
-}
+use super::common::{actions_test_app, assert_close, button_state, root, tick};
 
 #[test]
 fn pointer_press_starts_the_press_fade_eagerly() {

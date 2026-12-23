@@ -27,6 +27,7 @@
     clippy::assert_is_empty
 )]
 
+use super::helpers::{header_item, item_positions, state_of, text_item, viewport_state_of};
 use std::sync::Arc;
 
 use bevy::color::Color;
@@ -45,38 +46,16 @@ use bevy_ui_foundation::scroll::{
     OverscrollIndicatorMode, PersistentHeaderMode, PrimaryScrollView, ScrollControllerMembership,
     ScrollControllerRegistry, ScrollDirection, ScrollNotification, ScrollRestorationStore,
     ScrollTo, ScrollToController, ScrollToTop, ScrollViewState, Sliver, SliverConstraints,
-    SliverFixedExtentList, SliverGeometry, SliverGrid, SliverGridDelegate, SliverItemPosition,
-    SliverList, SliverPadding, SliverPersistentHeader, SliverSection, SliverToBoxAdapter,
-    SliverViewportState, standard_box_geometry,
+    SliverFixedExtentList, SliverGeometry, SliverGrid, SliverGridDelegate, SliverList,
+    SliverPadding, SliverPersistentHeader, SliverSection, SliverToBoxAdapter, SliverViewportState,
+    standard_box_geometry,
 };
 
 use super::common::{scroll_test_app, tick};
 use super::{hover, send_wheel};
 
-fn text_item(index: usize, commands: &mut bevy::ecs::system::Commands, parent: Entity) -> Entity {
-    UiText::new(format!("Item {index}")).spawn_into(commands, Some(parent))
-}
-
 fn box_item(commands: &mut bevy::ecs::system::Commands, parent: Entity) -> Entity {
     UiText::new("box").spawn_into(commands, Some(parent))
-}
-
-fn header_item(
-    shrink_offset: f32,
-    overlaps_content: bool,
-    commands: &mut bevy::ecs::system::Commands,
-    parent: Entity,
-) -> Entity {
-    UiText::new(format!("hdr {shrink_offset} {overlaps_content}"))
-        .spawn_into(commands, Some(parent))
-}
-
-fn viewport_state_of(app: &bevy::app::App, entity: Entity) -> SliverViewportState {
-    app.world()
-        .entity(entity)
-        .get::<SliverViewportState>()
-        .unwrap()
-        .clone()
 }
 
 fn header_container_top(app: &bevy::app::App, entity: Entity, section: usize) -> Val {
@@ -84,25 +63,6 @@ fn header_container_top(app: &bevy::app::App, entity: Entity, section: usize) ->
         .container
         .expect("header container");
     app.world().entity(container).get::<Node>().unwrap().top
-}
-
-fn state_of(app: &bevy::app::App, entity: Entity) -> ScrollViewState {
-    app.world()
-        .entity(entity)
-        .get::<ScrollViewState>()
-        .unwrap()
-        .clone()
-}
-
-fn item_positions(app: &mut bevy::app::App, section: usize) -> Vec<SliverItemPosition> {
-    let mut query = app.world_mut().query::<&SliverItemPosition>();
-    let mut positions: Vec<SliverItemPosition> = query
-        .iter(app.world())
-        .copied()
-        .filter(|position| position.section_index == section)
-        .collect();
-    positions.sort_by_key(|position| position.item_index);
-    positions
 }
 
 const fn constraints(

@@ -16,6 +16,7 @@
     clippy::panic
 )]
 
+use super::helpers::settle;
 use bevy::ecs::entity::Entity;
 use bevy::ui::{AlignItems, FlexDirection, FlexWrap, InlineDirection, JustifyContent, Node, Val};
 use bevy_ui_foundation::layout::TableNode;
@@ -39,12 +40,6 @@ fn set_host_direction(app: &mut bevy::app::App, host: Entity, direction: TextDir
         .get_mut::<UiDirectionality>(host)
         .expect("UiDirectionality host");
     marker.direction = direction;
-}
-
-fn settle(app: &mut bevy::app::App, frames: usize) {
-    for _ in 0..frames {
-        app.update();
-    }
 }
 
 #[test]

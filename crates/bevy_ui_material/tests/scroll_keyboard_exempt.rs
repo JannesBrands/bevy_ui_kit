@@ -19,6 +19,7 @@
 #[path = "common/mod.rs"]
 mod common;
 
+use common::shared::focus;
 use std::time::Duration;
 
 use bevy::app::App;
@@ -26,7 +27,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::query::With;
 use bevy::input::keyboard::{Key, KeyCode};
-use bevy::input_focus::{FocusCause, FocusedInput, InputFocus};
+use bevy::input_focus::FocusedInput;
 use bevy::math::Vec2;
 
 use bevy_ui_material::foundation::{
@@ -67,12 +68,6 @@ fn scroll_app() -> (App, Entity, Entity) {
             .expect("content wrapper")
     };
     (app, root, wrapper)
-}
-
-fn focus(app: &mut App, entity: Entity) {
-    app.world_mut()
-        .resource_mut::<InputFocus>()
-        .set(entity, FocusCause::Navigated);
 }
 
 /// One `ButtonInput` arrow frame (the foundation keyboard system's

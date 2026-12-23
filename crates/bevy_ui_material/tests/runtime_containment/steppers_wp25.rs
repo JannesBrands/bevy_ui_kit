@@ -2,72 +2,24 @@
 //! `steppers.rs` for the 1,000-line limit.
 
 use super::common::{children_of, spawn_ui, spawn_ui_frame, test_app, test_app_containment, tick};
+use super::helpers::{control_buttons, observe_controls, scroll_view_of};
 use super::{click_pointer, subtree};
 
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
-use bevy::ecs::observer::On;
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::prelude::Node;
 use bevy::ui::InteractionDisabled;
 
 use bevy_ui_material::components::containment::{
-    Md3Step, Md3StepCancelled, Md3StepContent, Md3StepContinue, Md3StepControlButton,
-    Md3StepControlKind, Md3Stepper, Md3StepperAxis, Md3StepperScrollView, Md3StepperState,
+    Md3Step, Md3StepContent, Md3StepControlKind, Md3Stepper, Md3StepperAxis, Md3StepperState,
 };
 use bevy_ui_material::core::a11y::{Md3A11yMeta, Md3FocusRing};
 use bevy_ui_material::core::interaction::Md3InteractionState;
 use bevy_ui_material::core::states::Md3Disabled;
-
-/// Finds the stepper's single scroll container (local copy of the
-/// `steppers.rs` helper, kept module-private there).
-fn scroll_view_of(app: &App, stepper: Entity) -> Entity {
-    subtree(app, stepper)
-        .into_iter()
-        .find(|entity| app.world().get::<Md3StepperScrollView>(*entity).is_some())
-        .expect("stepper scroll view")
-}
-
-/// Finds every default controls button of `kind` below `root`, in
-/// subtree (spawn) order (local copy of the `steppers.rs` helper).
-fn control_buttons(app: &App, root: Entity, kind: Md3StepControlKind) -> Vec<Entity> {
-    subtree(app, root)
-        .into_iter()
-        .filter(|entity| {
-            app.world()
-                .get::<Md3StepControlButton>(*entity)
-                .is_some_and(|button| button.kind == kind)
-        })
-        .collect()
-}
-
-/// Observes the continue/cancel control events and records their
-/// indices (local copy of the `steppers.rs` helper).
-fn observe_controls(
-    app: &mut App,
-    entity: Entity,
-) -> (Arc<Mutex<Vec<usize>>>, Arc<Mutex<Vec<usize>>>) {
-    let continued = Arc::new(Mutex::new(Vec::new()));
-    let cancelled = Arc::new(Mutex::new(Vec::new()));
-    let continued_sink = Arc::clone(&continued);
-    let cancelled_sink = Arc::clone(&cancelled);
-    app.world_mut()
-        .entity_mut(entity)
-        .observe(move |event: On<Md3StepContinue>| {
-            continued_sink
-                .lock()
-                .expect("continue log")
-                .push(event.index);
-        })
-        .observe(move |event: On<Md3StepCancelled>| {
-            cancelled_sink.lock().expect("cancel log").push(event.index);
-        });
-    (continued, cancelled)
-}
 
 /// Asserts the full disabled repaint surface of one default control:
 /// the `Md3Disabled`/`InteractionDisabled` gate components against the

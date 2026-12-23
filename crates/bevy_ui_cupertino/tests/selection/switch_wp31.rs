@@ -15,6 +15,7 @@
     clippy::float_cmp_const
 )]
 
+use super::helpers::switch_state;
 use bevy::app::App;
 use bevy::color::Color;
 use bevy::ecs::entity::Entity;
@@ -66,15 +67,6 @@ fn part_descendant(app: &App, root: Entity, part: CupertinoControlPart) -> Entit
                 .is_some_and(|candidate| *candidate == part)
         })
         .expect("descendant carrying the requested part")
-}
-
-/// Reads the switch state component.
-fn switch_state(app: &App, switch: Entity) -> CupertinoSwitchState {
-    app.world()
-        .entity(switch)
-        .get::<CupertinoSwitchState>()
-        .expect("switch state")
-        .clone()
 }
 
 /// Reads a `CupertinoBgColor` binding.

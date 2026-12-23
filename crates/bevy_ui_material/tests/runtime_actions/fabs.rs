@@ -1,3 +1,4 @@
+use super::common::shared::display_of;
 use super::common::{
     assert_close, children_of, current_theme, node, painted_of, root, test_app, tick,
 };
@@ -12,17 +13,6 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use bevy::prelude::Val;
-
-/// Returns the layout `Display` of `entity`'s root node (menu members and
-/// the collapsed extended-FAB label leave layout with `Display::None`,
-/// re-audit B03 — read on the entity itself, never the painted surface).
-fn display_of(app: &bevy::app::App, entity: bevy::ecs::entity::Entity) -> bevy::ui::Display {
-    app.world()
-        .entity(entity)
-        .get::<bevy::prelude::Node>()
-        .expect("node")
-        .display
-}
 
 use bevy::ui::{BoxShadow, UiRect};
 

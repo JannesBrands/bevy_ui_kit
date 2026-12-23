@@ -1,0 +1,114 @@
+//! Helper functions that several modules of this test binary use.
+
+#![allow(clippy::expect_used, reason = "test code")]
+
+use super::common::{hit_data, pointer};
+use super::subtree;
+use bevy::app::App;
+use bevy::ecs::entity::Entity;
+use bevy::ecs::observer::On;
+use bevy::math::Vec2;
+use bevy::picking::events::{PointerDrag, PointerDragEnd, PointerDragStart};
+use bevy::picking::pointer::PointerButton;
+use bevy::ui::{UiRect, Val};
+use bevy_ui_material::components::containment::{
+    Md3StepCancelled, Md3StepContinue, Md3StepControlButton, Md3StepControlKind, Md3StepTapped,
+    Md3StepperScrollView,
+};
+use bevy_ui_material::{DisplayFeature, DisplayFeatureState, DisplayFeatureType, DisplayRect};
+use std::sync::{Arc, Mutex};
+
+/// Drives one sheet drag of `total` dp on `target`.
+pub(crate) fn swipe_sheet(app: &mut App, target: Entity, total: Vec2) {
+    app.world_mut().trigger(PointerDragStart {
+        entity: target,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        hit: hit_data(),
+    });
+    app.world_mut().trigger(PointerDrag {
+        entity: target,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: total,
+        delta: total,
+    });
+    app.update();
+    app.world_mut().trigger(PointerDragEnd {
+        entity: target,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: total,
+    });
+    app.update();
+}
+
+/// Observes the continue/cancel control events and records their
+/// indices (local copy of the `steppers.rs` helper).
+pub(crate) fn observe_controls(
+    app: &mut App,
+    entity: Entity,
+) -> (Arc<Mutex<Vec<usize>>>, Arc<Mutex<Vec<usize>>>) {
+    let continued = Arc::new(Mutex::new(Vec::new()));
+    let cancelled = Arc::new(Mutex::new(Vec::new()));
+    let continued_sink = Arc::clone(&continued);
+    let cancelled_sink = Arc::clone(&cancelled);
+    app.world_mut()
+        .entity_mut(entity)
+        .observe(move |event: On<Md3StepContinue>| {
+            continued_sink
+                .lock()
+                .expect("continue log")
+                .push(event.index);
+        })
+        .observe(move |event: On<Md3StepCancelled>| {
+            cancelled_sink.lock().expect("cancel log").push(event.index);
+        });
+    (continued, cancelled)
+}
+
+/// Finds the stepper's single scroll container (local copy of the
+/// `steppers.rs` helper, kept module-private there).
+pub(crate) fn scroll_view_of(app: &App, stepper: Entity) -> Entity {
+    subtree(app, stepper)
+        .into_iter()
+        .find(|entity| app.world().get::<Md3StepperScrollView>(*entity).is_some())
+        .expect("stepper scroll view")
+}
+
+/// Observes `Md3StepTapped` and records the reported step indices.
+pub(crate) fn observe_step_tapped(app: &mut App, entity: Entity) -> Arc<Mutex<Vec<usize>>> {
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&events);
+    app.world_mut()
+        .entity_mut(entity)
+        .observe(move |event: On<Md3StepTapped>| {
+            sink.lock().expect("step tap log").push(event.index);
+        });
+    events
+}
+
+/// Finds every default controls button of `kind` below `root`, in
+/// subtree (spawn) order (local copy of the `steppers.rs` helper).
+pub(crate) fn control_buttons(app: &App, root: Entity, kind: Md3StepControlKind) -> Vec<Entity> {
+    subtree(app, root)
+        .into_iter()
+        .filter(|entity| {
+            app.world()
+                .get::<Md3StepControlButton>(*entity)
+                .is_some_and(|button| button.kind == kind)
+        })
+        .collect()
+}
+
+pub(crate) const fn rect(top: f32, right: f32, bottom: f32, left: f32) -> UiRect {
+    UiRect::new(Val::Px(left), Val::Px(right), Val::Px(top), Val::Px(bottom))
+}
+
+pub(crate) const fn vertical_hinge() -> DisplayFeature {
+    DisplayFeature::new(
+        DisplayRect::new(790.0, 0.0, 810.0, 800.0),
+        DisplayFeatureType::Hinge,
+        DisplayFeatureState::Unknown,
+    )
+}

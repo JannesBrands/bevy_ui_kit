@@ -20,17 +20,13 @@
     clippy::many_single_char_names
 )]
 
+use super::helpers::{drag, drag_end, drag_start, pointer_with_id, press, release};
 use std::sync::{Arc, Mutex};
 
-use bevy::camera::NormalizedRenderTarget;
-use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
 use bevy::math::Vec2;
-use bevy::picking::events::{
-    Pointer, PointerCancel, PointerDrag, PointerDragEnd, PointerDragStart, PointerPress,
-    PointerRelease,
-};
-use bevy::picking::pointer::{Location, PointerButton, PointerId};
+use bevy::picking::events::{PointerCancel, PointerDrag};
+use bevy::picking::pointer::{PointerButton, PointerId};
 use bevy_ui_foundation::input::{
     DragDownDetails, DragEndDetails, DragUpdateDetails, GestureArenaKind, GestureDetector,
     GestureDragCancelled, GestureDragDown, GestureDragEnded, GestureHorizontalDragCancelled,
@@ -41,68 +37,6 @@ use bevy_ui_foundation::prelude::*;
 
 use super::common::{gesture_test_app, tick};
 use super::{count, counter, hit};
-
-fn pointer_with_id(id: PointerId, x: f32, y: f32) -> Pointer {
-    Pointer::new(
-        id,
-        Location {
-            target: NormalizedRenderTarget::None {
-                width: 800,
-                height: 600,
-            },
-            position: Vec2::new(x, y),
-        },
-    )
-}
-
-fn press(app: &mut bevy::app::App, entity: Entity, id: PointerId, x: f32, y: f32) {
-    app.world_mut().trigger(PointerPress {
-        entity,
-        pointer: pointer_with_id(id, x, y),
-        button: PointerButton::Primary,
-        hit: hit(),
-        count: 1,
-    });
-}
-
-fn drag_start(app: &mut bevy::app::App, entity: Entity, id: PointerId, x: f32, y: f32) {
-    app.world_mut().trigger(PointerDragStart {
-        entity,
-        pointer: pointer_with_id(id, x, y),
-        button: PointerButton::Primary,
-        hit: hit(),
-    });
-}
-
-/// One `PointerDrag` sample: press origin is `(100, 100)`, so `distance`
-/// is the offset from it and `delta` the step since the previous sample.
-fn drag(app: &mut bevy::app::App, entity: Entity, id: PointerId, distance: Vec2, delta: Vec2) {
-    app.world_mut().trigger(PointerDrag {
-        entity,
-        pointer: pointer_with_id(id, 100.0 + distance.x, 100.0 + distance.y),
-        button: PointerButton::Primary,
-        distance,
-        delta,
-    });
-}
-
-fn drag_end(app: &mut bevy::app::App, entity: Entity, id: PointerId, distance: Vec2) {
-    app.world_mut().trigger(PointerDragEnd {
-        entity,
-        pointer: pointer_with_id(id, 100.0 + distance.x, 100.0 + distance.y),
-        button: PointerButton::Primary,
-        distance,
-    });
-}
-
-fn release(app: &mut bevy::app::App, entity: Entity, id: PointerId, x: f32, y: f32) {
-    app.world_mut().trigger(PointerRelease {
-        entity,
-        pointer: pointer_with_id(id, x, y),
-        button: PointerButton::Primary,
-        hit: hit(),
-    });
-}
 
 // The WP-23-1 tests follow (moved verbatim from `gestures_drag_scale.rs`
 // when that file crossed the 1,000-line limit).

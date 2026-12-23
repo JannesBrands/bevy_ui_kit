@@ -8,16 +8,13 @@
 //! runtime-adjusted padding/overflow on an unrelated spec write.
 
 use super::common::{spawn_ui_frame, test_app};
+use super::helpers::rect;
 
-use bevy::ui::{Display, Node, Overflow, UiRect, Val};
+use bevy::ui::{Display, Node, Overflow, Val};
 
 use bevy_ui_material::Md3Plugin;
 use bevy_ui_material::components::containment::Md3Dialog;
 use bevy_ui_material::core::layout::{Md3EdgeInsets, Md3LayoutSpec, Md3SizeMode};
-
-const fn rect(top: f32, right: f32, bottom: f32, left: f32) -> UiRect {
-    UiRect::new(Val::Px(left), Val::Px(right), Val::Px(top), Val::Px(bottom))
-}
 
 #[test]
 fn layout_spec_apply_preserves_runtime_display_padding_and_overflow() {

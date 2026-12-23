@@ -20,19 +20,19 @@
     clippy::assert_is_empty
 )]
 
+use super::helpers::{pointer_with_id, updates};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use bevy::app::App;
-use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::picking::PickingSettings;
-use bevy::picking::events::{Pointer, PointerDrag, PointerMove, PointerPress, PointerRelease};
-use bevy::picking::pointer::{Location, PointerButton, PointerId};
+use bevy::picking::events::{PointerDrag, PointerMove, PointerPress, PointerRelease};
+use bevy::picking::pointer::{PointerButton, PointerId};
 use bevy::time::Time;
 use bevy::ui_widgets::Activate;
 use bevy_ui_foundation::input::{
@@ -44,19 +44,6 @@ use bevy_ui_foundation::prelude::*;
 
 use super::common::{gesture_test_app, tick};
 use super::{bump, click_event, count, counter, hit, pointer_at, press_at};
-
-fn pointer_with_id(id: PointerId, x: f32, y: f32) -> Pointer {
-    Pointer::new(
-        id,
-        Location {
-            target: NormalizedRenderTarget::None {
-                width: 800,
-                height: 600,
-            },
-            position: Vec2::new(x, y),
-        },
-    )
-}
 
 fn press_button(
     app: &mut App,
@@ -102,12 +89,6 @@ fn pointer_tap(app: &mut App, entity: Entity, x: f32, y: f32) {
     app.update();
     release_button(app, entity, PointerId::Mouse, x, y, PointerButton::Primary);
     app.update();
-}
-
-fn updates(app: &mut App, frames: usize) {
-    for _ in 0..frames {
-        app.update();
-    }
 }
 
 /// Single tap with a registered `on_double_tap`: held inside the 300 ms

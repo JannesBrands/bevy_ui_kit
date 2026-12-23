@@ -28,6 +28,7 @@
     clippy::assert_is_empty
 )]
 
+use super::helpers::{item_positions, measured_factory, state_of, text_item, viewport_state_of};
 use std::sync::Arc;
 use std::sync::Mutex;
 
@@ -40,16 +41,12 @@ use bevy::ui::Val;
 use bevy::ui::ZIndex;
 use bevy_ui_foundation::prelude::*;
 use bevy_ui_foundation::scroll::{
-    AxisDirection, ScrollNotification, ScrollTo, ScrollViewState, SliverItemPosition,
-    SliverPaintOrder, SliverSection, SliverViewportState, centered_window_range,
+    AxisDirection, ScrollNotification, ScrollTo, SliverItemPosition, SliverPaintOrder,
+    SliverSection, centered_window_range,
 };
 
 use super::common::{scroll_test_app, test_app_with_ui, tick};
 use super::{hover, send_wheel};
-
-fn text_item(index: usize, commands: &mut bevy::ecs::system::Commands, parent: Entity) -> Entity {
-    UiText::new(format!("Item {index}")).spawn_into(commands, Some(parent))
-}
 
 fn box_item(commands: &mut bevy::ecs::system::Commands, parent: Entity) -> Entity {
     UiText::new("box").spawn_into(commands, Some(parent))
@@ -62,22 +59,6 @@ fn header_item(
     parent: Entity,
 ) -> Entity {
     UiText::new("hdr").spawn_into(commands, Some(parent))
-}
-
-fn viewport_state_of(app: &bevy::app::App, entity: Entity) -> SliverViewportState {
-    app.world()
-        .entity(entity)
-        .get::<SliverViewportState>()
-        .unwrap()
-        .clone()
-}
-
-fn state_of(app: &bevy::app::App, entity: Entity) -> ScrollViewState {
-    app.world()
-        .entity(entity)
-        .get::<ScrollViewState>()
-        .unwrap()
-        .clone()
 }
 
 fn container_top(app: &bevy::app::App, entity: Entity, section: usize) -> Val {
@@ -95,17 +76,6 @@ fn container_z_index(app: &bevy::app::App, entity: Entity, section: usize) -> i3
         .entity(container)
         .get::<ZIndex>()
         .map_or(0, |z_index| z_index.0)
-}
-
-fn item_positions(app: &mut bevy::app::App, section: usize) -> Vec<SliverItemPosition> {
-    let mut query = app.world_mut().query::<&SliverItemPosition>();
-    let mut positions: Vec<SliverItemPosition> = query
-        .iter(app.world())
-        .copied()
-        .filter(|position| position.section_index == section)
-        .collect();
-    positions.sort_by_key(|position| position.item_index);
-    positions
 }
 
 fn settle(app: &mut bevy::app::App, frames: usize) {
@@ -480,23 +450,6 @@ fn shrink_wrap_with_center_sliver_is_rejected_like_flutter() {
         .center_sliver(0)
         .sliver(SliverSection::to_box(100.0, box_item))
         .spawn_into(&mut commands, None);
-}
-
-fn measured_factory(
-    height_cell: Arc<Mutex<f32>>,
-) -> impl Fn(usize, &mut bevy::ecs::system::Commands, Entity) -> Entity + Send + Sync + 'static {
-    move |_index, commands, parent| {
-        let height = *height_cell.lock().unwrap();
-        let entity = commands
-            .spawn(Node {
-                height: Val::Px(height),
-                width: Val::Px(120.0),
-                ..Default::default()
-            })
-            .id();
-        commands.entity(parent).add_child(entity);
-        entity
-    }
 }
 
 #[test]

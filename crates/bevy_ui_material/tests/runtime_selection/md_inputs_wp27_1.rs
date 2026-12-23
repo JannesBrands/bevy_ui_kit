@@ -7,6 +7,7 @@
 
 use super::common::{children_of, current_theme, root, slider_state, test_app};
 use super::descendants;
+use super::helpers::button_trigger;
 
 use bevy::app::App;
 use bevy::color::Color;
@@ -198,13 +199,6 @@ fn switch_thumb_shadow_uses_elevation_token_and_theme_slot() {
         app.world().get::<BoxShadow>(bare_thumb).is_none(),
         "elevation 0 paints no thumb shadow"
     );
-}
-
-fn button_trigger(app: &App, dropdown: Entity) -> Entity {
-    children_of(app, dropdown)
-        .into_iter()
-        .find(|child| app.world().get::<TabIndex>(*child).is_some())
-        .expect("trigger tab stop")
 }
 
 fn trigger_label(app: &App, dropdown: Entity) -> Entity {

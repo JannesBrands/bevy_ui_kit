@@ -16,10 +16,11 @@
     clippy::float_cmp_const
 )]
 
+use super::helpers::write_state;
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::input::ButtonState;
-use bevy::input::keyboard::{Key, KeyCode, KeyboardInput};
+use bevy::input::keyboard::{Key, KeyCode};
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::text::{ComputedTextBlock, TextFont};
 use bevy::ui::{Node, Val};
@@ -42,22 +43,6 @@ fn ui_app() -> App {
 }
 
 const LONG_VALUE: &str = "alpha beta gamma delta epsilon zeta eta theta";
-
-/// Queues one keyboard message with an explicit press state (the
-/// Cupertino dispatch tracks modifiers from the message stream).
-fn write_state(app: &mut App, key_code: KeyCode, logical_key: Key, state: ButtonState) {
-    write_key(
-        app,
-        KeyboardInput {
-            key_code,
-            logical_key,
-            state,
-            text: None,
-            repeat: false,
-            window: Entity::PLACEHOLDER,
-        },
-    );
-}
 
 /// Queues a Ctrl+Shift+`key` chord in one frame.
 fn write_ctrl_shift(app: &mut App, key_code: KeyCode, logical_key: Key) {

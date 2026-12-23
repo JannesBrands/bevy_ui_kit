@@ -2,15 +2,16 @@
 //! label-size widths, divider, alignment modes, fractional pager
 //! positioning, and label overflow. Flutter refs inline (`tabs.dart`).
 
+use super::common::shared::node;
 use super::common::{children_of, spawn_ui, test_app_with_keyboard, tick};
+use super::helpers::fabricate;
 use super::{finish_tab_indicator, indicator_of, label_node, select_tab, subtree, tab_items};
 
 use std::time::Duration;
 
 use bevy::ecs::entity::Entity;
-use bevy::prelude::Node;
 use bevy::text::TextColor;
-use bevy::ui::{ComputedNode, Overflow, PositionType, UiGlobalTransform, Val};
+use bevy::ui::{Overflow, PositionType, Val};
 
 use bevy_ui_material::SemanticToken;
 use bevy_ui_material::components::navigation::destinations::Md3TabSpec;
@@ -20,45 +21,6 @@ use bevy_ui_material::components::navigation::{
 };
 use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::foundations::theme::ThemeBackgroundColor;
-
-fn node(app: &bevy::app::App, entity: Entity) -> Node {
-    app.world()
-        .entity(entity)
-        .get::<Node>()
-        .expect("node")
-        .clone()
-}
-
-/// Fabricates measured tab/label sizes like the div5 geometry tests.
-fn fabricate(app: &mut bevy::app::App, tabs: Entity, tab_widths: &[f32], label_widths: &[f32]) {
-    let items = tab_items(app);
-    let mut x = 100.0;
-    for (position, (entity, _)) in items.iter().enumerate() {
-        app.world_mut()
-            .entity_mut(*entity)
-            .get_mut::<ComputedNode>()
-            .expect("tab layout node")
-            .size = bevy::math::Vec2::new(tab_widths[position], 48.0);
-        app.world_mut()
-            .entity_mut(*entity)
-            .insert(UiGlobalTransform::from_translation(bevy::math::Vec2::new(
-                x, 0.0,
-            )));
-        x += tab_widths[position];
-        if let Some(label) = label_node(app, *entity) {
-            app.world_mut()
-                .entity_mut(label)
-                .get_mut::<ComputedNode>()
-                .expect("label layout node")
-                .size = bevy::math::Vec2::new(label_widths[position], 16.0);
-        }
-    }
-    app.world_mut()
-        .entity_mut(tabs)
-        .insert(UiGlobalTransform::from_translation(bevy::math::Vec2::new(
-            100.0, 0.0,
-        )));
-}
 
 #[test]
 fn wp7_strip_height_is_content_plus_raw_indicator_weight() {

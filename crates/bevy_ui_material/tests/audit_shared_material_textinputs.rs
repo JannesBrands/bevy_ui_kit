@@ -20,53 +20,16 @@
 #[path = "common/mod.rs"]
 mod common;
 
+use common::shared::{find_marked, laid_out_rect};
 use std::time::Duration;
 
-use bevy::app::App;
-use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::Children;
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::prelude::{FlexDirection, Node, Val};
-use bevy::ui::{ComputedNode, UiGlobalTransform};
 use bevy_ui_material::components::navigation::{Md3AppBar, Md3AppBarVariant};
 use bevy_ui_material::components::text_inputs::{Md3SearchPlaceholderText, Md3SearchQueryText};
 
 use common::{current_theme, test_app_with_ui, tick};
-
-fn descendants(app: &App, root: Entity) -> Vec<Entity> {
-    let world = app.world();
-    let mut collected = Vec::new();
-    let mut stack = vec![root];
-    while let Some(entity) = stack.pop() {
-        let Some(list) = world.entity(entity).get::<Children>() else {
-            continue;
-        };
-        for child in list.iter().copied() {
-            collected.push(child);
-            stack.push(child);
-        }
-    }
-    collected
-}
-
-fn find_marked<M: Component>(app: &App, root: Entity) -> Option<Entity> {
-    descendants(app, root)
-        .into_iter()
-        .find(|entity| app.world().entity(*entity).get::<M>().is_some())
-}
-
-fn laid_out_rect(app: &App, entity: Entity) -> bevy::math::Rect {
-    let entity_ref = app.world().entity(entity);
-    let computed = entity_ref.get::<ComputedNode>().expect("computed node");
-    let inverse = computed.inverse_scale_factor;
-    let centre = entity_ref
-        .get::<UiGlobalTransform>()
-        .expect("global transform")
-        .translation
-        * inverse;
-    bevy::math::Rect::from_center_size(centre, computed.size() * inverse)
-}
 
 /// B-22-01 (hint portion): the search app bar's hint must start at the
 /// query x, not at the right edge of the embedded search field.

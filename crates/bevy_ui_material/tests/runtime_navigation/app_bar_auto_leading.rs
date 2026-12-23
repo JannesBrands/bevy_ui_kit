@@ -6,6 +6,7 @@
 //! scaffold has a drawer, else a `CloseButton`/`BackButton` for a
 //! dismissible route (`:1008-1015`, close split at `:922`).
 
+use super::common::shared::settle_frames;
 use super::common::{children_of, current_theme, observe_dismissed, test_app};
 use super::{destinations, subtree};
 
@@ -55,12 +56,6 @@ fn spawn_drawer_state(app: &mut App) -> Entity {
     app.world_mut()
         .spawn((Node::default(), Md3NavigationState::new(0)))
         .id()
-}
-
-fn settle_frames(app: &mut App, frames: usize) {
-    for _ in 0..frames {
-        app.update();
-    }
 }
 
 fn auto_buttons(app: &App, bar: Entity) -> Vec<(Entity, Md3AppBarAutoLeadingButton)> {

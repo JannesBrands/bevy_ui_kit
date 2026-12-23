@@ -14,12 +14,12 @@
     clippy::too_many_lines
 )]
 
+use super::helpers::{pointer_with_id, trigger_drag_end_with, trigger_drag_with};
 use bevy::app::App;
-use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
 use bevy::math::Vec2;
-use bevy::picking::events::{Pointer, PointerDrag, PointerDragEnd, PointerDragStart};
-use bevy::picking::pointer::{Location, PointerButton, PointerId};
+use bevy::picking::events::{Pointer, PointerDragStart};
+use bevy::picking::pointer::{PointerButton, PointerId};
 use bevy_ui_foundation::IntoUiElement;
 use bevy_ui_foundation::ScrollViewState;
 use bevy_ui_foundation::prelude::ScrollView;
@@ -28,44 +28,12 @@ use bevy_ui_foundation::scroll::ScrollAxis;
 use super::common::scroll_test_app;
 use super::{drag_hit, spawn_vertical_view, tracker, trigger_drag, trigger_drag_start};
 
-fn pointer_with_id(id: PointerId) -> Pointer {
-    Pointer::new(
-        id,
-        Location {
-            target: NormalizedRenderTarget::None {
-                width: 800,
-                height: 600,
-            },
-            position: Vec2::new(100.0, 100.0),
-        },
-    )
-}
-
 fn trigger_drag_start_with(app: &mut App, entity: Entity, pointer: Pointer) {
     app.world_mut().trigger(PointerDragStart {
         entity,
         pointer,
         button: PointerButton::Primary,
         hit: drag_hit(),
-    });
-}
-
-fn trigger_drag_with(app: &mut App, entity: Entity, pointer: Pointer, distance: Vec2, delta: Vec2) {
-    app.world_mut().trigger(PointerDrag {
-        entity,
-        pointer,
-        button: PointerButton::Primary,
-        distance,
-        delta,
-    });
-}
-
-fn trigger_drag_end_with(app: &mut App, entity: Entity, pointer: Pointer, distance: Vec2) {
-    app.world_mut().trigger(PointerDragEnd {
-        entity,
-        pointer,
-        button: PointerButton::Primary,
-        distance,
     });
 }
 

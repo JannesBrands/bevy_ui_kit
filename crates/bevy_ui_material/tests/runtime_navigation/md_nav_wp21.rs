@@ -16,13 +16,14 @@ use super::common::{
     test_app_with_ui, tick,
 };
 use super::finish_drawer_settle;
+use super::helpers::{drag, release_and_settle};
 
 use std::time::Duration;
 
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
 use bevy::math::Vec2;
-use bevy::picking::events::{PointerDrag, PointerDragEnd};
+use bevy::picking::events::PointerDragEnd;
 use bevy::picking::pointer::PointerButton;
 use bevy::prelude::Node;
 use bevy::ui::{
@@ -56,29 +57,6 @@ fn allocated_width(app: &bevy::app::App, drawer: Entity) -> f32 {
         Val::Px(w) => w,
         other => panic!("panel width in pixels, got {other:?}"),
     }
-}
-
-/// Fires one primary-button drag event on `entity` and runs a frame.
-fn drag(app: &mut bevy::app::App, entity: Entity, delta: Vec2) {
-    app.world_mut().trigger(PointerDrag {
-        entity,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        distance: delta,
-        delta,
-    });
-    app.update();
-}
-
-/// Releases a drag on `entity` and settles the drawer transition.
-fn release_and_settle(app: &mut bevy::app::App, entity: Entity, distance: Vec2) {
-    app.world_mut().trigger(PointerDragEnd {
-        entity,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        distance,
-    });
-    finish_drawer_settle(app);
 }
 
 /// Returns the closed drawer's edge-drag strip.

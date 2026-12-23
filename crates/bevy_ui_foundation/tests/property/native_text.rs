@@ -1,6 +1,7 @@
 //! Property tests for the obscured-field native pull reconstruction in
 //! `bevy_ui_foundation::input::native_text`.
 
+use super::helpers::any_index;
 use std::str::from_utf8;
 
 use bevy_ui_foundation::obscured_value_after_pull;
@@ -34,17 +35,6 @@ fn any_text() -> impl Strategy<Value = String> {
     prop_oneof![
         any::<String>(),
         prop::collection::vec(tokens, 0..24).prop_map(|parts| parts.concat()),
-    ]
-}
-
-/// Indices covering zero, the text-end neighborhood, and saturation.
-fn any_index() -> impl Strategy<Value = usize> {
-    prop_oneof![
-        Just(0usize),
-        Just(1usize),
-        Just(usize::MAX),
-        any::<usize>(),
-        0usize..=64,
     ]
 }
 

@@ -9,6 +9,7 @@
     clippy::cast_precision_loss
 )]
 
+use super::helpers::{font_px, spawn_button};
 use bevy::app::App;
 use bevy::asset::Handle;
 use bevy::ecs::entity::Entity;
@@ -16,8 +17,8 @@ use bevy::ecs::hierarchy::Children;
 use bevy::ecs::schedule::{IntoScheduleConfigs, Schedule};
 use bevy::ecs::system::Commands;
 use bevy::text::{
-    Font, FontSize, FontSource, FontVariationTag, FontVariations, LineHeight, Strikethrough,
-    TextFont, Underline,
+    Font, FontSource, FontVariationTag, FontVariations, LineHeight, Strikethrough, TextFont,
+    Underline,
 };
 use bevy::ui::Node;
 
@@ -32,15 +33,7 @@ use bevy_ui_cupertino::foundations::text_scaler::CupertinoTextScaler;
 use bevy_ui_cupertino::foundations::text_theme::{CupertinoTextDecoration, CupertinoTextThemeData};
 use bevy_ui_cupertino::foundations::theme::{CupertinoTextStyle, CupertinoThemeData};
 
-use super::common::{actions_test_app, root, theme};
-
-/// Spawns a button under `parent` (the `button` module's helper,
-/// mirrored here for the split).
-fn spawn_button(app: &mut App, parent: Entity, button: CupertinoButton) -> Entity {
-    let theme = theme(app);
-    let mut commands = app.world_mut().commands();
-    button.spawn(&mut commands, parent, &theme)
-}
+use super::common::{actions_test_app, root};
 
 /// The label entity of `button` (the child carrying the WP-3
 /// marker), regardless of icon siblings.
@@ -63,19 +56,6 @@ fn button_icon(app: &App, button: Entity) -> Entity {
         .find(|child| app.world().get::<CupertinoIconGlyph>(**child).is_some())
         .copied()
         .expect("button icon child")
-}
-
-/// Exact px font size of `entity`.
-fn font_px(app: &App, entity: Entity) -> f32 {
-    match app
-        .world()
-        .get::<TextFont>(entity)
-        .expect("text font")
-        .font_size
-    {
-        FontSize::Px(size) => size,
-        other => panic!("expected px font size, got {other:?}"),
-    }
 }
 
 /// Sets the theme text scale by direct field assignment (the

@@ -58,6 +58,7 @@ use bevy_ui_material::foundations::theme::{
 
 mod input;
 mod nav;
+pub(crate) mod shared;
 
 // Each suite uses only the helpers it needs; the blanket re-export keeps
 // every `common::…` path available in every binary.

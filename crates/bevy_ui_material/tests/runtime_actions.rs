@@ -153,6 +153,9 @@ mod common_buttons;
 mod fabs;
 #[path = "runtime_actions/focus_keyboard_and_motion.rs"]
 mod focus_keyboard_and_motion;
+#[path = "runtime_actions/helpers.rs"]
+#[allow(clippy::redundant_pub_crate)]
+mod helpers;
 #[path = "runtime_actions/hover_and_ripple.rs"]
 mod hover_and_ripple;
 #[path = "runtime_actions/icon_buttons.rs"]

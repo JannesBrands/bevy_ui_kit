@@ -1,3 +1,4 @@
+use super::common::shared::text_color;
 use super::common::{
     activate, assert_close, children_of, current_theme, interaction, node, painted_of, ripple,
     root, test_app, tick,
@@ -16,8 +17,6 @@ use bevy::input_focus::InputFocus;
 use std::time::Duration;
 
 use bevy::prelude::{Color, Text, Val};
-
-use bevy::text::TextColor;
 
 use bevy::ui::{InteractionDisabled, Pressed};
 
@@ -509,15 +508,6 @@ fn hover_elevation_target_respects_pressed_and_disabled_priority() {
     );
 }
 
-/// Returns the resolved text colour of `entity`.
-fn resolved_text_color(app: &App, entity: Entity) -> Color {
-    app.world()
-        .entity(entity)
-        .get::<TextColor>()
-        .expect("text colour")
-        .0
-}
-
 #[test]
 fn common_buttons_accept_an_arbitrary_child_entity() {
     // Flutter's `child` is an arbitrary widget; in ECS terms the crate accepts
@@ -593,7 +583,7 @@ fn action_colour_overrides_replace_the_semantic_roles() {
         );
     }
     for entity in [common, icon, fab] {
-        assert_eq!(resolved_text_color(&app, entity), content);
+        assert_eq!(text_color(&app, entity), content);
         assert!(
             app.world().get::<ThemeTextColor>(entity).is_none(),
             "an explicit content colour is not mirrored into the theme role"
@@ -604,7 +594,7 @@ fn action_colour_overrides_replace_the_semantic_roles() {
         .into_iter()
         .find(|child| app.world().get::<Md3ButtonIcon>(*child).is_some())
         .expect("icon child");
-    assert_eq!(resolved_text_color(&app, icon_child), content);
+    assert_eq!(text_color(&app, icon_child), content);
 }
 
 #[test]

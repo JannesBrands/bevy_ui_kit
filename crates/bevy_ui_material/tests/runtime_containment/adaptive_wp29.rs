@@ -9,6 +9,7 @@
 //!   top-left, RTL top-right); a runtime theme flip repads in place.
 
 use super::common::{current_theme, spawn_ui_frame, test_app};
+use super::helpers::vertical_hinge;
 
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::math::Vec2;
@@ -27,14 +28,6 @@ use bevy_ui_material::{
     DisplayFeature, DisplayFeatureState, DisplayFeatureType, DisplayRect, Md3Theme,
     Md3ViewportContext,
 };
-
-const fn vertical_hinge() -> DisplayFeature {
-    DisplayFeature::new(
-        DisplayRect::new(790.0, 0.0, 810.0, 800.0),
-        DisplayFeatureType::Hinge,
-        DisplayFeatureState::Unknown,
-    )
-}
 
 fn wrapper_of(
     app: &bevy::app::App,

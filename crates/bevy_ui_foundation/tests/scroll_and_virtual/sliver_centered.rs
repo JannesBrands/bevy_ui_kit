@@ -27,6 +27,7 @@
     clippy::assert_is_empty
 )]
 
+use super::helpers::{measured_factory, state_of, viewport_state_of};
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
@@ -39,11 +40,10 @@ use bevy::ui::ScrollPosition;
 use bevy::ui::Val;
 use bevy_ui_foundation::prelude::*;
 use bevy_ui_foundation::scroll::{
-    AxisDirection, GrowthDirection, ScrollDirection, ScrollTo, ScrollViewState, Sliver,
-    SliverConstraints, SliverGeometry, SliverMeasuredList, SliverSection, SliverSections,
-    SliverToBoxAdapter, SliverViewportState, centered_pixels_offset, layout_sliver_sequence,
-    layout_sliver_sequence_centered, sane_sliver_anchor, standard_box_geometry,
-    window_start_for_centered_pixels,
+    AxisDirection, GrowthDirection, ScrollDirection, ScrollTo, Sliver, SliverConstraints,
+    SliverGeometry, SliverMeasuredList, SliverSection, SliverSections, SliverToBoxAdapter,
+    centered_pixels_offset, layout_sliver_sequence, layout_sliver_sequence_centered,
+    sane_sliver_anchor, standard_box_geometry, window_start_for_centered_pixels,
 };
 
 use super::common::{scroll_test_app, test_app_with_ui, tick};
@@ -381,22 +381,6 @@ fn text_box(commands: &mut bevy::ecs::system::Commands, parent: Entity) -> Entit
     UiText::new("box").spawn_into(commands, Some(parent))
 }
 
-fn state_of(app: &bevy::app::App, entity: Entity) -> ScrollViewState {
-    app.world()
-        .entity(entity)
-        .get::<ScrollViewState>()
-        .unwrap()
-        .clone()
-}
-
-fn viewport_state_of(app: &bevy::app::App, entity: Entity) -> SliverViewportState {
-    app.world()
-        .entity(entity)
-        .get::<SliverViewportState>()
-        .unwrap()
-        .clone()
-}
-
 fn container_top(app: &bevy::app::App, entity: Entity, section: usize) -> Val {
     let container = viewport_state_of(app, entity).sections[section]
         .container
@@ -492,26 +476,6 @@ fn centered_custom_scroll_view_places_reverse_sections_in_the_spacer() {
         .collect();
     assert_eq!(paints, vec![300.0, 100.0, 0.0]);
     assert_eq!(layout.corrected_scroll_offset, -100.0);
-}
-
-/// Factory for measured-list tests: spawns a node whose height is
-/// read from the shared cell at spawn time (the test changes it
-/// between phases; already-materialized items keep their size).
-fn measured_factory(
-    height_cell: Arc<Mutex<f32>>,
-) -> impl Fn(usize, &mut bevy::ecs::system::Commands, Entity) -> Entity + Send + Sync + 'static {
-    move |_index, commands, parent| {
-        let height = *height_cell.lock().unwrap();
-        let entity = commands
-            .spawn(Node {
-                height: Val::Px(height),
-                width: Val::Px(120.0),
-                ..Default::default()
-            })
-            .id();
-        commands.entity(parent).add_child(entity);
-        entity
-    }
 }
 
 fn settle(app: &mut bevy::app::App, frames: usize) {

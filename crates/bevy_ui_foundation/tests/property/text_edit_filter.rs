@@ -1,6 +1,7 @@
 //! Property tests for the selection-aware text formatter pipeline in
 //! `bevy_ui_foundation::text_edit::filter`.
 
+use super::helpers::any_index;
 use bevy_ui_foundation::text::{grapheme_count, truncate_graphemes};
 use bevy_ui_foundation::text_edit::filter::{
     apply_text_capitalization, apply_text_formatters_to_insert, apply_text_formatters_to_value,
@@ -38,17 +39,6 @@ fn any_text() -> impl Strategy<Value = String> {
     prop_oneof![
         any::<String>(),
         prop::collection::vec(tokens, 0..24).prop_map(|parts| parts.concat()),
-    ]
-}
-
-/// Indices that reliably include the boundaries and saturation cases.
-fn any_index() -> impl Strategy<Value = usize> {
-    prop_oneof![
-        Just(0usize),
-        Just(1usize),
-        Just(usize::MAX),
-        any::<usize>(),
-        0usize..=64,
     ]
 }
 

@@ -27,6 +27,7 @@
 #[path = "common/mod.rs"]
 mod common;
 
+use common::shared::effective_extent;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -69,23 +70,6 @@ impl EventCounter {
             .observe(move |_: On<Activate>| {
                 count.fetch_add(1, Ordering::SeqCst);
             });
-    }
-}
-
-/// Returns the explicit or minimum extent of a node along one axis.
-const fn effective_extent(explicit: Val, minimum: Val) -> f32 {
-    let explicit = match explicit {
-        Val::Px(value) => value,
-        _ => 0.0,
-    };
-    let minimum = match minimum {
-        Val::Px(value) => value,
-        _ => 0.0,
-    };
-    if minimum > explicit {
-        minimum
-    } else {
-        explicit
     }
 }
 

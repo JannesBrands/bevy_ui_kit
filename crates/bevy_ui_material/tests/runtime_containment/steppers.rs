@@ -1,15 +1,14 @@
 use super::common::{
     children_of, color_close, spawn_ui, spawn_ui_frame, test_app, test_app_containment, tick,
 };
+use super::helpers::{control_buttons, observe_controls, observe_step_tapped, scroll_view_of};
 
 use super::{click_pointer, subtree};
 
 use bevy::app::App;
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bevy::ecs::entity::Entity;
-use bevy::ecs::observer::On;
 
 use bevy::prelude::Node;
 
@@ -18,9 +17,8 @@ use bevy::ui::{BackgroundColor, BorderRadius, UiRect, Val};
 use bevy::ecs::hierarchy::ChildOf;
 use bevy_ui_foundation::{ScrollPhysics, ScrollViewState};
 use bevy_ui_material::components::containment::{
-    Md3Step, Md3StepCancelled, Md3StepContent, Md3StepContinue, Md3StepControlButton,
-    Md3StepControlKind, Md3StepHeader, Md3StepState, Md3StepTapped, Md3Stepper, Md3StepperAxis,
-    Md3StepperScrollView, Md3StepperState, Md3StepperTransition, STEPPER_CONNECTOR_LENGTH_DP,
+    Md3Step, Md3StepContent, Md3StepControlKind, Md3StepHeader, Md3StepState, Md3Stepper,
+    Md3StepperAxis, Md3StepperState, Md3StepperTransition, STEPPER_CONNECTOR_LENGTH_DP,
     STEPPER_CONTENT_BOTTOM_DP, STEPPER_CONTENT_END_DP, STEPPER_CONTENT_START_DP,
     STEPPER_CONTROLS_HEIGHT_DP, STEPPER_CONTROLS_RADIUS_DP, STEPPER_HEADER_PADDING_DP,
     STEPPER_HORIZONTAL_HEADER_HEIGHT_DP, STEPPER_HORIZONTAL_HEADER_HEIGHT_WITH_LABEL_DP,
@@ -31,63 +29,6 @@ use bevy_ui_material::components::containment::{
 use bevy_ui_material::core::states::Md3Disabled;
 
 use bevy_ui_material::{Md3Theme, SemanticToken, ThemeColorAlpha};
-
-/// Observes `Md3StepTapped` and records the reported step indices.
-fn observe_step_tapped(app: &mut App, entity: Entity) -> Arc<Mutex<Vec<usize>>> {
-    let events = Arc::new(Mutex::new(Vec::new()));
-    let sink = Arc::clone(&events);
-    app.world_mut()
-        .entity_mut(entity)
-        .observe(move |event: On<Md3StepTapped>| {
-            sink.lock().expect("step tap log").push(event.index);
-        });
-    events
-}
-
-/// Finds the stepper's single scroll container (Flutter's vertical
-/// `ListView`, `stepper.dart:844-848`).
-fn scroll_view_of(app: &App, stepper: Entity) -> Entity {
-    subtree(app, stepper)
-        .into_iter()
-        .find(|entity| app.world().get::<Md3StepperScrollView>(*entity).is_some())
-        .expect("stepper scroll view")
-}
-
-/// Finds every default controls button of `kind` below `root`, in
-/// subtree (spawn) order.
-fn control_buttons(app: &App, root: Entity, kind: Md3StepControlKind) -> Vec<Entity> {
-    subtree(app, root)
-        .into_iter()
-        .filter(|entity| {
-            app.world()
-                .get::<Md3StepControlButton>(*entity)
-                .is_some_and(|button| button.kind == kind)
-        })
-        .collect()
-}
-
-/// Observes the continue/cancel control events and records their indices.
-fn observe_controls(
-    app: &mut App,
-    entity: Entity,
-) -> (Arc<Mutex<Vec<usize>>>, Arc<Mutex<Vec<usize>>>) {
-    let continued = Arc::new(Mutex::new(Vec::new()));
-    let cancelled = Arc::new(Mutex::new(Vec::new()));
-    let continued_sink = Arc::clone(&continued);
-    let cancelled_sink = Arc::clone(&cancelled);
-    app.world_mut()
-        .entity_mut(entity)
-        .observe(move |event: On<Md3StepContinue>| {
-            continued_sink
-                .lock()
-                .expect("continue log")
-                .push(event.index);
-        })
-        .observe(move |event: On<Md3StepCancelled>| {
-            cancelled_sink.lock().expect("cancel log").push(event.index);
-        });
-    (continued, cancelled)
-}
 
 #[test]
 fn stepper_headers_activate_and_report_the_tapped_step() {

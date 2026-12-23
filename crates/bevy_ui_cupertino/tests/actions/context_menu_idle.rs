@@ -15,17 +15,16 @@
     clippy::cast_precision_loss
 )]
 
+use super::common::shared::{hit_data, pointer};
 use std::time::Duration;
 
 use bevy::app::{App, Last};
-use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::{Changed, With};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Query, ResMut};
-use bevy::picking::backend::HitData;
-use bevy::picking::events::{Pointer, PointerDrag, PointerDragEnd, PointerDragStart};
-use bevy::picking::pointer::{Location, PointerButton, PointerId};
+use bevy::picking::events::{PointerDrag, PointerDragEnd, PointerDragStart};
+use bevy::picking::pointer::PointerButton;
 use bevy::prelude::{Val, Vec2};
 use bevy::text::{FontSize, TextFont};
 use bevy::ui::{BackgroundColor, BoxShadow, ComputedNode, Node, UiGlobalTransform, UiTransform};
@@ -462,25 +461,6 @@ fn open_and_close_animations_still_paint() {
     assert_idle(&mut app, 3, "closed menu");
 }
 
-/// Builds a headless pointer for direct picking-event injection.
-fn test_pointer() -> Pointer {
-    Pointer::new(
-        PointerId::Mouse,
-        Location {
-            target: NormalizedRenderTarget::None {
-                width: 1280,
-                height: 720,
-            },
-            position: Vec2::new(8.0, 8.0),
-        },
-    )
-}
-
-/// Builds a minimal hit description for direct picking-event injection.
-fn test_hit() -> HitData {
-    HitData::new(Entity::PLACEHOLDER, 0.0, None, None)
-}
-
 #[test]
 fn drag_and_snap_back_paint_same_frame_then_idle() {
     let (mut app, parts) = settled_open_app();
@@ -491,16 +471,16 @@ fn drag_and_snap_back_paint_same_frame_then_idle() {
     clear_probe(&mut app);
     app.world_mut().trigger(PointerDragStart {
         entity: parts.portal,
-        pointer: test_pointer(),
+        pointer: pointer(),
         button: PointerButton::Primary,
-        hit: test_hit(),
+        hit: hit_data(),
     });
     let total = Vec2::new(0.0, 32.0);
     for step in 1..=16 {
         tick(&mut app, Duration::from_millis(100));
         app.world_mut().trigger(PointerDrag {
             entity: parts.portal,
-            pointer: test_pointer(),
+            pointer: pointer(),
             button: PointerButton::Primary,
             distance: total * (step as f32 / 16.0),
             delta: total / 16.0,
@@ -528,7 +508,7 @@ fn drag_and_snap_back_paint_same_frame_then_idle() {
     // painting the returning offset until it settles home.
     app.world_mut().trigger(PointerDragEnd {
         entity: parts.portal,
-        pointer: test_pointer(),
+        pointer: pointer(),
         button: PointerButton::Primary,
         distance: total,
     });

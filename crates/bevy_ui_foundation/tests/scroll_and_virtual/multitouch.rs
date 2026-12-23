@@ -22,13 +22,14 @@
     clippy::assert_is_empty
 )]
 
+use super::helpers::{offset_x, offset_y, trigger_drag_end_with, trigger_drag_with};
 use bevy::app::App;
 use bevy::camera::NormalizedRenderTarget;
 use bevy::ecs::entity::Entity;
 use bevy::math::Vec2;
 use bevy::picking::backend::HitData;
 use bevy::picking::events::Pointer;
-use bevy::picking::events::{PointerDrag, PointerDragEnd, PointerDragStart};
+use bevy::picking::events::PointerDragStart;
 use bevy::picking::pointer::{Location, PointerButton, PointerId};
 use bevy_ui_foundation::ScrollViewState;
 use bevy_ui_foundation::prelude::*;
@@ -65,25 +66,6 @@ fn trigger_start_with(app: &mut App, entity: Entity, pointer: Pointer) {
     });
 }
 
-fn trigger_drag_with(app: &mut App, entity: Entity, pointer: Pointer, distance: Vec2, delta: Vec2) {
-    app.world_mut().trigger(PointerDrag {
-        entity,
-        pointer,
-        button: PointerButton::Primary,
-        distance,
-        delta,
-    });
-}
-
-fn trigger_end_with(app: &mut App, entity: Entity, pointer: Pointer, distance: Vec2) {
-    app.world_mut().trigger(PointerDragEnd {
-        entity,
-        pointer,
-        button: PointerButton::Primary,
-        distance,
-    });
-}
-
 fn strategy_config(strategy: MultitouchDragStrategy) -> ScrollConfig {
     ScrollConfig {
         multitouch_drag_strategy: strategy,
@@ -109,24 +91,6 @@ fn spawn_strategy_view(
         .spawn_into(&mut commands, None);
     app.world_mut().flush();
     entity
-}
-
-fn offset_y(app: &App, root: Entity) -> f32 {
-    app.world()
-        .entity(root)
-        .get::<ScrollViewState>()
-        .unwrap()
-        .offset
-        .y
-}
-
-fn offset_x(app: &App, root: Entity) -> f32 {
-    app.world()
-        .entity(root)
-        .get::<ScrollViewState>()
-        .unwrap()
-        .offset
-        .x
 }
 
 #[test]
@@ -185,7 +149,7 @@ fn latest_pointer_tracks_newest_and_falls_back_to_first_accepted() {
 
     // Latest pointer lifts: the first accepted remaining pointer
     // resumes, and the drag stays active.
-    trigger_end_with(&mut app, root, second, Vec2::new(0.0, -50.0));
+    trigger_drag_end_with(&mut app, root, second, Vec2::new(0.0, -50.0));
     app.update();
     let held = tracker(&app, root);
     assert!(held.is_active(), "drag survives a non-last pointer release");
@@ -200,7 +164,7 @@ fn latest_pointer_tracks_newest_and_falls_back_to_first_accepted() {
     );
     app.update();
     assert_eq!(offset_y(&app, root), 100.0);
-    trigger_end_with(&mut app, root, first, Vec2::new(0.0, -90.0));
+    trigger_drag_end_with(&mut app, root, first, Vec2::new(0.0, -90.0));
     app.update();
     assert!(!tracker(&app, root).is_active());
 }
@@ -254,7 +218,7 @@ fn sum_all_pointers_adds_every_pointer_delta_until_last_release() {
     app.update();
     assert_eq!(offset_y(&app, root), 90.0);
 
-    trigger_end_with(&mut app, root, first, Vec2::new(0.0, -40.0));
+    trigger_drag_end_with(&mut app, root, first, Vec2::new(0.0, -40.0));
     app.update();
     assert!(
         tracker(&app, root).is_active(),
@@ -271,7 +235,7 @@ fn sum_all_pointers_adds_every_pointer_delta_until_last_release() {
     );
     app.update();
     assert_eq!(offset_y(&app, root), 110.0);
-    trigger_end_with(&mut app, root, second, Vec2::new(0.0, -70.0));
+    trigger_drag_end_with(&mut app, root, second, Vec2::new(0.0, -70.0));
     app.update();
     assert!(!tracker(&app, root).is_active());
 }
@@ -390,15 +354,15 @@ fn average_boundary_pointers_matches_flutter_vertical_reference() {
     assert_eq!(offset_y(&app, root), 0.0);
 
     // Releasing one pointer keeps the drag alive; the last release ends it.
-    trigger_end_with(&mut app, root, p5, Vec2::new(0.0, -10.0));
+    trigger_drag_end_with(&mut app, root, p5, Vec2::new(0.0, -10.0));
     app.update();
     assert!(tracker(&app, root).is_active());
-    trigger_end_with(&mut app, root, p6, Vec2::new(0.0, -10.0));
+    trigger_drag_end_with(&mut app, root, p6, Vec2::new(0.0, -10.0));
     app.update();
-    trigger_end_with(&mut app, root, p7, Vec2::new(0.0, 10.0));
+    trigger_drag_end_with(&mut app, root, p7, Vec2::new(0.0, 10.0));
     app.update();
     assert!(tracker(&app, root).is_active());
-    trigger_end_with(&mut app, root, p8, Vec2::new(0.0, 10.0));
+    trigger_drag_end_with(&mut app, root, p8, Vec2::new(0.0, 10.0));
     app.update();
     assert!(!tracker(&app, root).is_active());
 }
@@ -527,7 +491,7 @@ fn final_release_seeds_fling_from_the_last_released_pointer() {
     );
     app.update();
 
-    trigger_end_with(&mut app, root, first, Vec2::new(0.0, -20.0));
+    trigger_drag_end_with(&mut app, root, first, Vec2::new(0.0, -20.0));
     app.update();
     let state = app.world().entity(root).get::<ScrollViewState>().unwrap();
     assert_eq!(
@@ -537,7 +501,7 @@ fn final_release_seeds_fling_from_the_last_released_pointer() {
     );
     assert!(tracker(&app, root).is_active());
 
-    trigger_end_with(&mut app, root, second, Vec2::new(0.0, -10.0));
+    trigger_drag_end_with(&mut app, root, second, Vec2::new(0.0, -10.0));
     app.update();
     let state = app.world().entity(root).get::<ScrollViewState>().unwrap();
     assert!(

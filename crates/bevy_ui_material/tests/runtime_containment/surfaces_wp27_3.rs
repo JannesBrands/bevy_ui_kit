@@ -20,6 +20,7 @@
 //!   `onDragStart`/`onDragEnd`, `bottom_sheet.dart:90-91,275,320`).
 
 use super::common::{current_theme, hit_data, pointer, root, spawn_ui_frame, test_app};
+use super::helpers::swipe_sheet;
 use super::subtree;
 
 use std::sync::{Arc, Mutex};
@@ -776,31 +777,6 @@ fn observe_drag_ended(app: &mut App, entity: Entity) -> Arc<Mutex<Vec<bool>>> {
     log
 }
 
-/// Drives one sheet drag of `total` dp on `target`.
-fn drive_sheet_drag(app: &mut App, target: Entity, total: Vec2) {
-    app.world_mut().trigger(PointerDragStart {
-        entity: target,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        hit: hit_data(),
-    });
-    app.world_mut().trigger(PointerDrag {
-        entity: target,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        distance: total,
-        delta: total,
-    });
-    app.update();
-    app.world_mut().trigger(PointerDragEnd {
-        entity: target,
-        pointer: pointer(),
-        button: PointerButton::Primary,
-        distance: total,
-    });
-    app.update();
-}
-
 #[test]
 fn sheet_drag_events_report_start_and_close_outcome() {
     // Flutter `onDragStart` / `onDragEnd(details, isClosing:)`
@@ -813,7 +789,7 @@ fn sheet_drag_events_report_start_and_close_outcome() {
     });
     let starts = observe_drag_started(&mut app, settled_sheet);
     let ends = observe_drag_ended(&mut app, settled_sheet);
-    drive_sheet_drag(&mut app, settled_sheet, Vec2::new(0.0, 10.0));
+    swipe_sheet(&mut app, settled_sheet, Vec2::new(0.0, 10.0));
     assert_eq!(
         *starts.lock().expect("drag start log"),
         1,
@@ -830,7 +806,7 @@ fn sheet_drag_events_report_start_and_close_outcome() {
     });
     let starts = observe_drag_started(&mut app, closing_sheet);
     let ends = observe_drag_ended(&mut app, closing_sheet);
-    drive_sheet_drag(
+    swipe_sheet(
         &mut app,
         closing_sheet,
         Vec2::new(0.0, SHEET_DISMISS_DISTANCE_DP + 10.0),

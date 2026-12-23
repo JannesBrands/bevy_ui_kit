@@ -37,6 +37,9 @@ mod fitted_box;
 mod flex_layout;
 #[path = "layout_and_display/flow_and_custom_multi_child.rs"]
 mod flow_and_custom_multi_child;
+#[path = "layout_and_display/helpers.rs"]
+#[allow(clippy::redundant_pub_crate)]
+mod helpers;
 #[path = "layout_and_display/image_fill_sizing.rs"]
 mod image_fill_sizing;
 #[path = "layout_and_display/intrinsic_and_baseline.rs"]

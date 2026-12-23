@@ -11,6 +11,7 @@
     clippy::cast_precision_loss
 )]
 
+use super::helpers::find_action;
 use std::time::Duration;
 
 use accesskit::Role;
@@ -49,19 +50,6 @@ use bevy_ui_cupertino::foundations::theme::{CupertinoTextColor, CupertinoThemeDa
 
 use super::common::{actions_test_app, bevy_driven_app, menu_state, node, root, text_child, tick};
 use super::{observe_activations, open_menu_fully, spawn_menu};
-
-/// Finds the spawned action row with `label`.
-fn find_action(app: &mut App, label: &str) -> Entity {
-    let mut query = app
-        .world_mut()
-        .query::<(Entity, &CupertinoContextMenuAction)>();
-    let world = app.world();
-    query
-        .iter(world)
-        .find(|(_, action)| action.label == label)
-        .map(|(entity, _)| entity)
-        .expect("action row")
-}
 
 /// Presses `key` for exactly one frame and clears the edge afterwards.
 ///
