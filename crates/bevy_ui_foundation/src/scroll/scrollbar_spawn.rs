@@ -623,7 +623,8 @@ pub fn register_scrollbar_thumb_drag_observers(
               drags: Query<&ScrollbarThumbDrag>,
               mut pans: Query<&mut ScrollPanTracker>,
               visibilities: Query<&ScrollbarVisibility>,
-              configs: Query<&ScrollConfig>| {
+              configs: Query<&ScrollConfig>,
+              space: PointerSpace| {
             drag_event.propagate(false);
             let Ok(drag) = drags.get(thumb) else {
                 return;
@@ -657,7 +658,7 @@ pub fn register_scrollbar_thumb_drag_observers(
             if !ratio.is_finite() || ratio <= 0.0 {
                 return;
             }
-            let distance_main = main_component(axis, drag_event.event().distance);
+            let distance_main = main_component(axis, space.to_dp(drag_event.event().distance));
             // Paint-mirrored thumbs drag inverted (SCROLL-04/WP-3):
             // dragging the thumb up moves the mirrored thumb up,
             // which *increases* the pixels offset toward the

@@ -12,6 +12,7 @@ use bevy::picking::pointer::PointerButton;
 use bevy::prelude::Visibility;
 use bevy::time::Time;
 use bevy::ui::{Display, Node};
+use bevy_ui_foundation::PointerSpace;
 
 use crate::core::a11y::Md3TouchThresholds;
 use crate::core::events::Activate;
@@ -280,9 +281,10 @@ pub(super) fn on_text_input_click(
 pub(super) fn on_text_field_pointer_drag(
     drag: On<PointerDrag>,
     mut gestures: Query<&mut Md3TouchGestureState>,
+    space: PointerSpace,
 ) {
     if let Ok(mut gesture) = gestures.get_mut(drag.entity) {
-        gesture.update(drag.pointer.position, 0.0);
+        gesture.update(space.to_dp(drag.pointer.position), 0.0);
     }
 }
 

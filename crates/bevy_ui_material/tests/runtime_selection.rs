@@ -41,6 +41,7 @@
     clippy::let_unit_value,
     clippy::manual_midpoint,
     clippy::panic,
+    clippy::redundant_pub_crate,
     clippy::similar_names,
     clippy::suboptimal_flops,
     clippy::too_many_lines
@@ -170,6 +171,8 @@ mod slider_wp10;
 mod sliders;
 #[path = "runtime_selection/time_picker_day_period.rs"]
 mod time_picker_day_period;
+#[path = "runtime_selection/time_picker_ui_scale.rs"]
+mod time_picker_ui_scale;
 #[path = "runtime_selection/time_pickers.rs"]
 mod time_pickers;
 #[path = "runtime_selection/wp28_1_directional.rs"]

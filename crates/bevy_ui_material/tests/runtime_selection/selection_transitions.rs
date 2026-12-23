@@ -1,5 +1,5 @@
 use super::common::{
-    activate, children_of, chip_state, current_theme, root, switch_state, test_app, tick,
+    activate, children_of, chip_state, current_theme, pointer, root, switch_state, test_app, tick,
 };
 
 use super::{CHECK_GLYPH, observe_toggled};
@@ -9,7 +9,9 @@ use std::assert_matches;
 use bevy::app::App;
 use std::time::Duration;
 
-use bevy::prelude::{Node, Text};
+use bevy::picking::events::{PointerDrag, PointerDragEnd};
+use bevy::picking::pointer::PointerButton;
+use bevy::prelude::{Node, Text, Vec2};
 
 use bevy::text::{FontSize, TextFont};
 
@@ -322,3 +324,39 @@ fn reduced_motion_selection_snaps_to_the_instant_end_state() {
 // ---------------------------------------------------------------------------
 // Wave 4 additions
 // ---------------------------------------------------------------------------
+
+#[test]
+fn switch_drag_with_ui_scale() {
+    let mut app = test_app();
+    app.world_mut().insert_resource(bevy::ui::UiScale(2.0));
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let switch = {
+        let mut commands = app.world_mut().commands();
+        Md3Switch::new(false).spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let toggled = observe_toggled(&mut app, switch);
+
+    // 16 window px is 8 dp of the 20 dp travel (progress 0.4), below
+    // the 0.5 commit threshold.
+    app.world_mut().trigger(PointerDrag {
+        entity: switch,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: Vec2::new(16.0, 0.0),
+        delta: Vec2::new(16.0, 0.0),
+    });
+    app.update();
+    app.world_mut().trigger(PointerDragEnd {
+        entity: switch,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: Vec2::new(16.0, 0.0),
+    });
+    app.update();
+    assert!(
+        !switch_state(&app, switch).checked && toggled.lock().expect("toggle log").is_empty(),
+        "an 8 dp drag does not commit"
+    );
+}

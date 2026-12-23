@@ -24,7 +24,7 @@ use bevy::input_focus::{FocusCause, FocusedInput, InputFocus};
 use bevy::math::Vec2;
 use bevy::picking::events::{PointerDrag, PointerDragEnd, PointerDragStart};
 use bevy::time::Time;
-use bevy_ui_foundation::{AnimatedTransformState, EasingCurve, ScrollViewState};
+use bevy_ui_foundation::{AnimatedTransformState, EasingCurve, PointerSpace, ScrollViewState};
 
 /// Returns the main-axis extent the carousel should resolve item
 /// extents against (the measured width, or height for a vertical
@@ -181,6 +181,7 @@ pub(super) fn fire_carousel_index_changed(
 pub(super) fn apply_carousel_drag(
     carousel: Entity,
     drag: &PointerDrag,
+    space: &PointerSpace<'_>,
     time: Option<&Time>,
     carousels: &mut Query<(
         &mut Md3CarouselState,
@@ -201,7 +202,8 @@ pub(super) fn apply_carousel_drag(
     // content against the finger. `reverse` does flip it (Flutter
     // `reverse`, `carousel.dart:146`).
     let vertical = state.is_vertical();
-    let (primary_dp, cross_dp) = project_drag(drag.distance, vertical, state.reverse);
+    let distance = space.to_dp(drag.distance);
+    let (primary_dp, cross_dp) = project_drag(distance, vertical, state.reverse);
     if !axis_dominant(primary_dp, cross_dp) {
         return false;
     }
@@ -222,7 +224,7 @@ pub(super) fn apply_carousel_drag(
     sync_carousel_scroll_extents(&state, width, &mut scroll);
     let _ = scroll.jump_to(state.main_vec(next));
     if let Some(time) = time {
-        let (delta_primary, _) = project_drag(drag.delta, vertical, state.reverse);
+        let (delta_primary, _) = project_drag(space.to_dp(drag.delta), vertical, state.reverse);
         tracker.velocity.record(-delta_primary, time.delta_secs());
     }
     fire_carousel_index_changed(
@@ -291,6 +293,7 @@ pub(super) fn sync_carousel_roving_tabindex(
 pub(super) fn finish_carousel_drag(
     carousel: Entity,
     end: &PointerDragEnd,
+    space: &PointerSpace<'_>,
     theme: Option<&Md3Theme>,
     carousels: &mut Query<(
         &mut Md3CarouselState,
@@ -310,7 +313,7 @@ pub(super) fn finish_carousel_drag(
     let width = carousel_viewport_extent(&viewport, vertical);
     // A cross-axis-dominant release never paginates: the carousel settles
     // back onto the page it started the gesture from.
-    let (primary_dp, cross_dp) = project_drag(end.distance, vertical, state.reverse);
+    let (primary_dp, cross_dp) = project_drag(space.to_dp(end.distance), vertical, state.reverse);
     let dominant = axis_dominant(primary_dp, cross_dp);
     let released = if dominant {
         normalized_offset_for(&state, tracker.start_offset - primary_dp, width)
@@ -706,10 +709,12 @@ pub(super) fn install_carousel_root_observers(
             &mut Md3ScrollViewport,
             &mut ScrollViewState,
         )>,
-              mut commands: Commands| {
+              mut commands: Commands,
+              space: PointerSpace| {
             if apply_carousel_drag(
                 carousel_entity,
                 &drag,
+                &space,
                 time.as_deref(),
                 &mut carousels,
                 &mut commands,
@@ -762,10 +767,12 @@ pub(super) fn install_carousel_root_observers(
               children: Query<&Children>,
               indices: Query<&Md3CarouselItemIndex>,
               mut transforms: Query<&mut AnimatedTransformState>,
-              mut commands: Commands| {
+              mut commands: Commands,
+              space: PointerSpace| {
             finish_carousel_drag(
                 carousel_entity,
                 &end,
+                &space,
                 theme.as_deref(),
                 &mut carousels,
                 &children,
@@ -801,10 +808,12 @@ pub(super) fn install_carousel_item_observers(
               children: Query<&Children>,
               indices: Query<&Md3CarouselItemIndex>,
               mut transforms: Query<&mut AnimatedTransformState>,
-              mut commands: Commands| {
+              mut commands: Commands,
+              space: PointerSpace| {
             finish_carousel_drag(
                 carousel_entity,
                 &end,
+                &space,
                 theme.as_deref(),
                 &mut carousels,
                 &children,

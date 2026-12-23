@@ -27,7 +27,7 @@ use bevy::ecs::observer::On;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::picking::events::{PointerCancel, PointerDrag, PointerDragEnd, PointerRelease};
 use bevy::picking::pointer::PointerButton;
-use bevy_ui_foundation::{ControlledSync, SemanticsProperties};
+use bevy_ui_foundation::{ControlledSync, PointerSpace, SemanticsProperties};
 
 /// Tracks a horizontal switch drag through Flutter's hysteresis
 /// thresholds (`switch.dart:601-630`) without committing.
@@ -50,6 +50,7 @@ pub(super) fn on_switch_pointer_drag(
     mut switches: Query<(&mut CupertinoSwitchState, &Children)>,
     mut parts: Query<PartVisuals<'_>>,
     mut commands: Commands,
+    space: PointerSpace,
 ) {
     if drag.button != PointerButton::Primary {
         return;
@@ -62,7 +63,9 @@ pub(super) fn on_switch_pointer_drag(
         return;
     }
     let rtl = text_direction_scoped(entity, theme.as_deref(), &scopes, &parents).is_rtl();
-    let mut delta = drag.delta.x / SWITCH_TRACK_WIDTH_DP;
+    let delta = space.to_dp(drag.delta);
+    let distance = space.to_dp(drag.distance);
+    let mut delta = delta.x / SWITCH_TRACK_WIDTH_DP;
     // iOS mirrors the drag direction in right-to-left locales.
     if rtl {
         delta = -delta;
@@ -76,9 +79,9 @@ pub(super) fn on_switch_pointer_drag(
     // foundation's single slop source ([`compute_slops`] over
     // [`GestureConfig`], the same resolution the foundation drag
     // recognizers use). Sub-slop jitter keeps the press a tap, so
-    // the following native click activation toggles. `distance` is Bevy's
-    // cumulative travel from the press point, in the same pixel
-    // space as `delta`. Once latched the token stays for this
+    // the following native click activation toggles. `distance` is
+    // Bevy's cumulative travel from the press point, in dp like
+    // `delta` above. Once latched the token stays for this
     // press, even if the pointer travels back under the slop.
     let default_config = GestureConfig::default();
     let hit_slop = compute_slops(
@@ -86,7 +89,7 @@ pub(super) fn on_switch_pointer_drag(
         config.as_deref().unwrap_or(&default_config),
     )
     .hit;
-    if drag.distance.x.abs() > hit_slop {
+    if distance.x.abs() > hit_slop {
         state.dragged = true;
     }
 

@@ -24,7 +24,8 @@ use bevy::time::Time;
 use bevy::ui::{ComputedNode, Node, UiTransform, Val};
 use bevy_ui_foundation::numeric::percent_translation;
 use bevy_ui_foundation::{
-    AnimatedBoxState, AnimatedOpacityState, AnimatedTransformState, SpringScalar, TimedCurve,
+    AnimatedBoxState, AnimatedOpacityState, AnimatedTransformState, PointerSpace, SpringScalar,
+    TimedCurve,
 };
 
 /// Applies the signed live drag translation to a sheet surface node.
@@ -71,6 +72,7 @@ pub(super) fn reset_sheet_translation(node: &mut Node, axis: Md3SheetDragAxis) {
 pub(super) fn apply_sheet_drag_event(
     sheet: Entity,
     drag: &PointerDrag,
+    space: &PointerSpace<'_>,
     time: Option<&Time>,
     sheets: &mut Query<(
         &mut Md3SheetState,
@@ -89,7 +91,8 @@ pub(super) fn apply_sheet_drag_event(
     // travel beyond the tap slop is not consumed (and not recorded), so a
     // vertical scroll over a side sheet — or a horizontal swipe over a
     // bottom sheet — leaves the sheet untouched.
-    let (primary_dp, cross_dp) = drag_axes(drag.distance, axis.horizontal);
+    let distance = space.to_dp(drag.distance);
+    let (primary_dp, cross_dp) = drag_axes(distance, axis.horizontal);
     if !axis_dominant(primary_dp, cross_dp) {
         return false;
     }
@@ -103,7 +106,7 @@ pub(super) fn apply_sheet_drag_event(
             state.set_sheet_width(measured.size().x * scale / fraction);
         }
     }
-    let outward_dp = axis.project(drag.delta);
+    let outward_dp = axis.project(space.to_dp(drag.delta));
     // Track the live offset in both directions: inward travel pulls the
     // surface back toward its docked edge, so the dismissal threshold must see
     // the current offset, not the largest offset seen during the gesture.
@@ -242,6 +245,7 @@ fn current_fraction_after_drag(
 pub(super) fn finish_sheet_drag(
     sheet: Entity,
     end: &PointerDragEnd,
+    space: &PointerSpace<'_>,
     theme: Option<&Md3Theme>,
     animation_style: Option<Md3SheetAnimationStyle>,
     sheets: &mut Query<(
@@ -296,10 +300,11 @@ pub(super) fn finish_sheet_drag(
     let gesture = *gesture;
     // Direction dominance on the whole gesture: a cross-axis-dominant
     // release settles back to the previous detent and is not consumed.
-    let (primary_dp, cross_dp) = drag_axes(end.distance, axis.horizontal);
+    let distance = space.to_dp(end.distance);
+    let (primary_dp, cross_dp) = drag_axes(distance, axis.horizontal);
     let dominant = axis_dominant(primary_dp, cross_dp);
-    let directional_dp = axis.project(end.distance);
-    // `end.distance` is the total from the gesture start; if the last travel
+    let directional_dp = axis.project(distance);
+    // The converted distance is the total from the gesture start; if the last travel
     // was inward, use that continuous segment for the detent decision instead
     // of a net distance that could have been cancelled by an earlier drag.
     let detent_delta_dp = if last_inward_dp < 0.0 {

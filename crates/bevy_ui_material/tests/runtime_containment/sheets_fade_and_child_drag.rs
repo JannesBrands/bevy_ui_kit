@@ -257,3 +257,33 @@ fn sheet_drag_started_on_child_button_finishes_on_release() {
     assert!(advance_until_hidden(&mut app, side, 40));
     assert_eq!(dismiss_log(&side_dismissals), vec![DismissReason::Swipe]);
 }
+
+#[test]
+fn bottom_sheet_drag_with_ui_scale() {
+    let mut app = test_app_with_step(Duration::from_millis(16));
+    app.world_mut().insert_resource(bevy::ui::UiScale(2.0));
+    let bottom = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3BottomSheet::new().title("Sheet").spawn(parent, theme)
+    });
+
+    let window_dy = (SHEET_DISMISS_DISTANCE_DP + 10.0) * 2.0;
+    app.world_mut().trigger(PointerDragStart {
+        entity: bottom,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        hit: hit_data(),
+    });
+    app.world_mut().trigger(PointerDrag {
+        entity: bottom,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: Vec2::new(0.0, window_dy),
+        delta: Vec2::new(0.0, window_dy),
+    });
+    app.update();
+    assert_eq!(
+        sheet_state(&app, bottom).drag_offset,
+        SHEET_DISMISS_DISTANCE_DP + 10.0,
+        "the sheet offsets by the dp drag, not the window drag"
+    );
+}

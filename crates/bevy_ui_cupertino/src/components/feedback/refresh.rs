@@ -7,7 +7,7 @@ use super::{
 use crate::components::shared::reduced_motion;
 use crate::foundations::haptics::{CupertinoHapticKind, CupertinoHapticRequested};
 use bevy::ecs::change_detection::DetectChangesMut;
-use bevy_ui_foundation::{ScrollDragTracker, ScrollViewState, SpringScalar};
+use bevy_ui_foundation::{PointerSpace, ScrollDragTracker, ScrollViewState, SpringScalar};
 
 // ---------------------------------------------------------------------------
 // Pull-to-refresh
@@ -605,7 +605,9 @@ fn on_refresh_drag(
     parents: Query<&ChildOf>,
     mut states: Query<&mut CupertinoRefreshControlState>,
     mut commands: Commands,
+    space: PointerSpace,
 ) {
+    let distance = space.to_dp(drag.distance);
     let mut current = Some(drag.entity);
     for _ in 0..1024 {
         let Some(entity) = current else {
@@ -615,7 +617,7 @@ fn on_refresh_drag(
             let Ok(mut state) = states.get_mut(entity) else {
                 return;
             };
-            if let Some(triggered) = state.pull(entity, drag.distance.y) {
+            if let Some(triggered) = state.pull(entity, distance.y) {
                 commands.trigger(triggered);
                 // Flutter `refresh.dart:504`: crossing the trigger
                 // distance ticks Medium (once per pull, with the

@@ -13,7 +13,9 @@ use bevy::picking::events::{PointerDrag, PointerDragEnd, PointerDragStart};
 use bevy::time::Time;
 use bevy::ui::{BackgroundColor, ComputedNode, Node, PositionType, UiTransform};
 use bevy_ui_foundation::motion::ReducedMotionStyle;
-use bevy_ui_foundation::{EasingCurve, TickerGate, TimedCurve, UiMotionConfig, UiOpacity};
+use bevy_ui_foundation::{
+    EasingCurve, PointerSpace, TickerGate, TimedCurve, UiMotionConfig, UiOpacity,
+};
 
 /// Duration of the page push/pop transition in milliseconds
 /// (`kTransitionDuration` 500 ms, `cupertino/route.dart:155`).
@@ -563,6 +565,7 @@ fn on_page_back_drag_start(
     parents: Query<&ChildOf>,
     mut transitions: Query<&mut CupertinoPageTransition>,
     nodes: Query<&ComputedNode>,
+    space: PointerSpace,
 ) {
     let Some(page) = nearest_transition(start.entity, &parents, |entity| {
         transitions.get(entity).is_ok()
@@ -571,7 +574,7 @@ fn on_page_back_drag_start(
     };
     let width = page_width_px(&nodes, page);
     if let Ok(mut transition) = transitions.get_mut(page) {
-        let _ = transition.begin_drag_from(start.pointer.position.x, width);
+        let _ = transition.begin_drag_from(space.to_dp(start.pointer.position).x, width);
     }
 }
 
@@ -583,7 +586,9 @@ fn on_page_back_drag(
     parents: Query<&ChildOf>,
     mut transitions: Query<&mut CupertinoPageTransition>,
     nodes: Query<&ComputedNode>,
+    space: PointerSpace,
 ) {
+    let delta = space.to_dp(drag.delta);
     let Some(page) = nearest_transition(drag.entity, &parents, |entity| {
         transitions.get(entity).is_ok()
     }) else {
@@ -602,7 +607,7 @@ fn on_page_back_drag(
     } else {
         1.0
     };
-    let logical_delta = sign * drag.delta.x;
+    let logical_delta = sign * delta.x;
     if transition.is_dragging() && dt.is_finite() && dt > 0.0 && logical_delta.is_finite() {
         transition.record_drag_velocity(logical_delta / dt / width);
     }

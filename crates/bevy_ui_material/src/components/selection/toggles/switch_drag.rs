@@ -19,7 +19,7 @@ use bevy::ecs::query::With;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::prelude::{Text, TextColor};
 use bevy::ui::{BorderRadius, Node, Val};
-use bevy_ui_foundation::ControlledSync;
+use bevy_ui_foundation::{ControlledSync, PointerSpace};
 
 /// Horizontal thumb travel between resting centres in logical pixels,
 /// used as the drag denominator (WP-3/S2).
@@ -51,7 +51,7 @@ impl Default for Md3SwitchDragState {
 
 /// Pure drag mapping for the switch thumb (WP-3/S2).
 ///
-/// `delta_dp` is the physical pointer delta; `sign` is
+/// `delta_dp` is the pointer delta in dp; `sign` is
 /// [`super::common::direction_sign`] (+1 LTR / -1 RTL). Returns the
 /// logical progress and whether releasing now commits to `true`.
 /// Flutter commits at progress ≥ 0.5 (`switch.dart:876-879,1077-1082`).
@@ -86,6 +86,7 @@ pub(super) fn on_switch_pointer_drag(
         With<Md3SwitchThumbIcon>,
     >,
     theme: Option<Res<Md3Theme>>,
+    space: PointerSpace,
 ) {
     let entity = drag.entity;
     let Ok(state) = states.get(entity) else {
@@ -105,7 +106,8 @@ pub(super) fn on_switch_pointer_drag(
             drag_state.start_checked = state.checked;
             drag_state.last_progress = f32::from(u8::from(state.checked));
         }
-        let (progress, _) = switch_drag_progress(drag_state.start_checked, drag.distance.x, sign);
+        let distance = space.to_dp(drag.distance);
+        let (progress, _) = switch_drag_progress(drag_state.start_checked, distance.x, sign);
         drag_state.last_progress = progress;
         progress
     };

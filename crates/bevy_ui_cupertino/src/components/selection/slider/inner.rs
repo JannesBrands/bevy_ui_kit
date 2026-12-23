@@ -14,7 +14,7 @@ use super::{
     SLIDER_DEFAULT_WIDTH_DP, SLIDER_HEIGHT_DP, SLIDER_PADDING_DP, SLIDER_THUMB_DIAMETER_DP,
     SLIDER_TRACK_HEIGHT_DP, SLIDER_VELOCITY_THRESHOLD_EXTENTS_PER_SEC, sync_slider_accessibility,
 };
-use crate::foundation::{SemanticsDecrement, SemanticsIncrement, SemanticsSetValue};
+use crate::foundation::{PointerSpace, SemanticsDecrement, SemanticsIncrement, SemanticsSetValue};
 use crate::foundations::colors::CupertinoThemeScope;
 use crate::foundations::colors::{CupertinoColors, CupertinoDynamicColor};
 use crate::foundations::haptics::{CupertinoHapticKind, CupertinoHapticRequested};
@@ -507,6 +507,7 @@ fn on_slider_pointer_press(
     inners: Query<Option<&Slider>, With<CupertinoSliderInner>>,
     target_nodes: Query<(Option<&ComputedNode>, Option<&UiGlobalTransform>)>,
     mut commands: Commands,
+    space: PointerSpace,
 ) {
     if press.button != PointerButton::Primary {
         return;
@@ -518,9 +519,10 @@ fn on_slider_pointer_press(
     let rtl = text_direction_scoped(root, theme.as_deref(), &scopes, &parents).is_rtl();
     let elapsed_secs = time.as_deref().map(Time::elapsed_secs);
     let bevy_owned = !cupertino_owns_pointer(inner_has_slider(inner, &inners));
+    let position = space.to_dp(press.pointer.position);
     let x = match target_nodes.get(press.entity) {
-        Ok((computed, transform)) => pointer_local_x(press.pointer.position, computed, transform),
-        Err(_) => press.pointer.position.x,
+        Ok((computed, transform)) => pointer_local_x(position, computed, transform),
+        Err(_) => position.x,
     };
     // Inner targets are in inner coordinates; translate to the root
     // coordinates `hit_test_thumb` expects.
@@ -704,6 +706,7 @@ fn on_slider_pointer_drag(
     inner_children_q: Query<&Children, With<CupertinoSliderInner>>,
     mut parts: Query<PartVisuals<'_>>,
     mut commands: Commands,
+    space: PointerSpace,
 ) {
     if drag.button != PointerButton::Primary {
         return;
@@ -724,10 +727,11 @@ fn on_slider_pointer_drag(
     } else {
         state.dragging
     };
+    let delta = space.to_dp(drag.delta);
     let fast_drag = if should_record && let Ok(mut tracker) = trackers.get_mut(root) {
         record_slider_drag_velocity(
             &mut tracker,
-            drag.delta.x,
+            delta.x,
             state.thumb_travel(),
             time.as_deref().map(Time::elapsed_secs),
         )
@@ -740,7 +744,7 @@ fn on_slider_pointer_drag(
     if !state.dragging {
         return;
     }
-    let mut delta = drag.delta.x;
+    let mut delta = delta.x;
     if rtl {
         delta = -delta;
     }

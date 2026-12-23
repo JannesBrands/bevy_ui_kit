@@ -25,6 +25,15 @@ impl PointerSpace<'_> {
         let ui_scale = self.ui_scale.as_deref().map_or(1.0, |scale| scale.0);
         pointer_to_physical(position, node.inverse_scale_factor, ui_scale)
     }
+
+    /// Returns a window-logical position or distance in dp, by
+    /// dividing out [`UiScale`] (an absent or unusable factor counts
+    /// as `1.0`, leaving the value unchanged).
+    #[must_use]
+    pub fn to_dp(&self, window: Vec2) -> Vec2 {
+        let ui_scale = self.ui_scale.as_deref().map_or(1.0, |scale| scale.0);
+        window / positive_factor(ui_scale)
+    }
 }
 
 /// [`PointerSpace::to_physical`] for callers that already hold the scale
@@ -102,5 +111,44 @@ mod tests {
         for bad in [0.0, -1.0, f32::NAN, f32::INFINITY] {
             assert_eq!(pointer_to_physical(position, bad, bad), position);
         }
+    }
+
+    #[test]
+    #[allow(
+        clippy::unwrap_used,
+        reason = "SystemState parameter extraction in the to_dp test"
+    )]
+    fn to_dp_divides_out_ui_scale() {
+        use super::PointerSpace;
+        use bevy::ecs::system::SystemState;
+        use bevy::ecs::world::World;
+        use bevy::ui::UiScale;
+
+        let position = Vec2::new(30.0, 40.0);
+        for (scale, expected) in [
+            (2.0, Vec2::new(15.0, 20.0)),
+            (1.0, position),
+            (0.0, position),
+            (-1.0, position),
+            (f32::NAN, position),
+            (f32::INFINITY, position),
+        ] {
+            let mut world = World::new();
+            world.insert_resource(UiScale(scale));
+            let mut state = SystemState::<PointerSpace>::new(&mut world);
+            assert_eq!(
+                state.get(&world).unwrap().to_dp(position),
+                expected,
+                "ui scale {scale}"
+            );
+        }
+
+        let mut world = World::new();
+        let mut state = SystemState::<PointerSpace>::new(&mut world);
+        assert_eq!(
+            state.get(&world).unwrap().to_dp(position),
+            position,
+            "absent UiScale"
+        );
     }
 }

@@ -417,16 +417,16 @@ pub(super) type PartVisuals<'a> = (
     Option<&'a mut UiTransform>,
 );
 
-/// Returns the pointer position in the entity's local logical-pixel space.
+/// Rebases a dp pointer position onto the entity's local origin.
 ///
-/// The resolved [`ComputedNode`] size and the [`UiGlobalTransform`] centre
-/// are both scaled by `scale_factor` (callers pass the node's
-/// `inverse_scale_factor`, so layout and pointer positions share logical
-/// pixels); a non-finite or non-positive factor falls back to `1.0`. The
-/// pointer position itself is already in that shared space. This is the
-/// unified two-axis form of the former `pointer_local_x`/`pointer_local_y`
-/// helpers: `pointer_local_x` below delegates to it, and the picker tap
-/// handler uses its `y`.
+/// `position` is in dp: callers convert a window pointer position
+/// with `PointerSpace::to_dp` first. The resolved [`ComputedNode`]
+/// size and the [`UiGlobalTransform`] centre are both scaled by
+/// `scale_factor` (callers pass the node's `inverse_scale_factor`)
+/// into dp; a non-finite or non-positive factor falls back to `1.0`.
+/// This is the unified two-axis form of the former `pointer_local_x`/
+/// `pointer_local_y` helpers: `pointer_local_x` below delegates to
+/// it, and the picker tap handler uses its `y`.
 #[allow(
     clippy::redundant_pub_crate,
     reason = "the pickers module is outside `selection`, so the fn is re-exported pub(crate) from `selection`"
@@ -447,11 +447,11 @@ pub(crate) fn pointer_local(
     position - (center - size * 0.5)
 }
 
-/// Returns the pointer x in the entity's local logical-pixel space.
+/// Returns the x of a dp pointer position in the entity's local space.
 ///
-/// With a resolved [`ComputedNode`] and [`UiGlobalTransform`] the global pointer
-/// position is rebased onto the node's left edge (logical pixels). Headless
-/// harnesses without layout fall back to treating the pointer position as
+/// With a resolved [`ComputedNode`] and [`UiGlobalTransform`] the dp
+/// pointer position is rebased onto the node's left edge. Headless
+/// harnesses without layout fall back to treating the dp position as
 /// already local, which keeps interaction tests deterministic.
 pub(super) fn pointer_local_x(
     position: Vec2,
@@ -605,7 +605,7 @@ mod tests {
             Vec2::new(110.0, 10.0),
             "centre (200,150) minus half size (100,50) is the origin"
         );
-        // A 0.5 factor scales centre and size into logical pixels.
+        // A 0.5 factor scales centre and size into dp; the position is in dp.
         assert_eq!(
             pointer_local(Vec2::new(150.0, 100.0), &node, &transform, 0.5),
             Vec2::new(100.0, 50.0),

@@ -22,7 +22,7 @@ use bevy::input::keyboard::{Key, KeyCode, KeyboardInput, NativeKey};
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::input_focus::{FocusedInput, InputFocus};
 use bevy::math::Vec2;
-use bevy::ui::{UiRect, UiTransform, Val};
+use bevy::ui::{ComputedNode, UiGlobalTransform, UiRect, UiScale, UiTransform, Val};
 use bevy_a11y::AccessibilityNode;
 
 use bevy_ui_cupertino::components::selection::{
@@ -904,4 +904,41 @@ fn segment_nodes_carry_their_item_labels() {
         .expect("segment accessibility node");
     assert_eq!(node.label(), Some("Two"));
     assert_eq!(node.is_selected(), Some(true));
+}
+
+#[test]
+fn sliding_segmented_tap_with_ui_scale() {
+    let mut app = selection_test_app();
+    app.world_mut().insert_resource(UiScale(2.0));
+    let control = spawn_widget(&mut app, |commands, parent, theme| {
+        sliding_control().spawn(commands, parent, theme)
+    });
+    let events = collect::<CupertinoSegmentedChanged>(&mut app, control);
+    // Stamp the 176x28 dp control as a UiScale(2.0) layout pass leaves
+    // it: physical size and centre times two, factor halved.
+    app.world_mut().entity_mut(control).insert((
+        ComputedNode {
+            size: Vec2::new(352.0, 56.0),
+            inverse_scale_factor: 0.5,
+            ..ComputedNode::default()
+        },
+        UiGlobalTransform::from_xy(176.0, 28.0),
+    ));
+
+    // The middle segment centres at 88 dp, i.e. 176 window px.
+    press(&mut app, control, 176.0);
+    release_at(&mut app, control, 176.0);
+    let state = app
+        .world()
+        .entity(control)
+        .get::<CupertinoSlidingSegmentedControlState>()
+        .expect("sliding state");
+    assert_eq!(state.selected_value(), Some(20));
+    assert_eq!(
+        collected(&events),
+        vec![CupertinoSegmentedChanged {
+            entity: control,
+            value: 20
+        }]
+    );
 }

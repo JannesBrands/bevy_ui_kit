@@ -453,3 +453,43 @@ fn action_sheet_press_and_slide_hide_only_adjacent_action_dividers() {
     assert_eq!(background(&app, action_dividers[1]), normal_divider);
     assert_eq!(background(&app, actions[1]), bevy::color::Color::NONE);
 }
+
+#[test]
+fn modal_action_slide_with_ui_scale() {
+    let mut app = containment_test_app();
+    app.world_mut().insert_resource(bevy::ui::UiScale(2.0));
+    app.world_mut().init_resource::<ActivatedLog>();
+    app.world_mut().add_observer(record_activated);
+    let (_surface, container, actions, _dividers) = spawn_four_action_dialog(&mut app);
+    // Stamp the four 200x40 dp actions as a UiScale(2.0) layout pass
+    // leaves them: physical size and centres times two, factor halved.
+    for (index, action) in actions.iter().enumerate() {
+        let centre_dp = bevy::math::Vec2::new(100.0, 40.0 * (index as f32 + 0.5));
+        app.world_mut().entity_mut(*action).insert((
+            ComputedNode {
+                size: bevy::math::Vec2::new(400.0, 80.0),
+                inverse_scale_factor: 0.5,
+                ..ComputedNode::default()
+            },
+            UiGlobalTransform::from_xy(centre_dp.x * 2.0, centre_dp.y * 2.0),
+        ));
+    }
+    let theme = theme(&app);
+
+    // Sliding to the window position of action index 2's centre
+    // (dp (100, 100)) paints it pressed.
+    drag_entity(&mut app, container, bevy::math::Vec2::new(200.0, 200.0));
+    assert_eq!(
+        background(&app, actions[2]),
+        theme.resolved_color(
+            &bevy_ui_cupertino::components::containment::DIALOG_ACTION_PRESSED_COLOR
+        )
+    );
+
+    // Ending over action index 1 (dp (100, 60)) activates it.
+    drag_end_entity(&mut app, container, bevy::math::Vec2::new(200.0, 120.0));
+    assert_eq!(
+        app.world().resource::<ActivatedLog>().0.as_slice(),
+        [actions[1]]
+    );
+}
