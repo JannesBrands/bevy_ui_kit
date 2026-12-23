@@ -1199,14 +1199,12 @@ impl<A: Bundle> Md3AppBar<A> {
                 let body = bar.spawn(body_node).id();
                 title_body_entity = Some(body);
 
-                // Bevy ignores the justification of `NoWrap` text. Centred
-                // text breaks at any character instead, and its limit of
-                // one line cuts it like the unwrapped text.
-                let text_layout = if variant.is_centered() {
-                    TextLayout::new(Justify::Center, LineBreak::AnyCharacter)
+                let justify = if variant.is_centered() {
+                    Justify::Center
                 } else {
-                    TextLayout::no_wrap()
+                    Justify::default()
                 };
+                let text_layout = TextLayout::new(justify, LineBreak::NoWrap);
                 let title_style_token = title_style.unwrap_or(TypeScaleToken::TitleLarge);
                 let mut body_commands = bar.commands();
                 body_commands.entity(body).with_children(|column| {

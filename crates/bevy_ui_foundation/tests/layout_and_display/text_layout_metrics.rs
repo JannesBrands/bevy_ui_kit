@@ -201,3 +201,66 @@ fn longest_word_advance_matches_taffy_min_content() {
          {expected_min_content} (longest word alone: {longest})"
     );
 }
+
+/// Left edge of the shaped text of `entity`, relative to its node.
+fn text_left(app: &App, entity: Entity) -> f32 {
+    app.world()
+        .get::<bevy::text::TextLayoutInfo>(entity)
+        .expect("shaped text")
+        .run_geometry
+        .iter()
+        .map(|run| run.bounds.min.x)
+        .fold(f32::INFINITY, f32::min)
+}
+
+/// Flutter aligns a single line within the width of the paragraph
+/// (`TextPainter.textAlign`), also with `maxLines: 1` or `softWrap: false`.
+#[test]
+fn single_line_text_is_aligned_within_its_node() {
+    for (align, share) in [
+        (UiTextAlign::Left, 0.0),
+        (UiTextAlign::Center, 0.5),
+        (UiTextAlign::Right, 1.0),
+        (UiTextAlign::End, 1.0),
+    ] {
+        let (mut app, font) = font_test_app();
+        let entity = spawn_root(
+            &mut app,
+            UiText::new("Title")
+                .font(font)
+                .size(16.0)
+                .align(align)
+                .max_lines(1),
+        );
+        constrain_width(&mut app, entity, 300.0);
+        for _ in 0..6 {
+            app.update();
+        }
+        let width = app
+            .world()
+            .get::<bevy::text::TextLayoutInfo>(entity)
+            .unwrap()
+            .size
+            .x;
+        assert!(width > 10.0, "the text is shaped");
+        let expected = (300.0 - width) * share;
+        assert!(
+            (text_left(&app, entity) - expected).abs() < 1.0,
+            "{align:?}: {} instead of {expected}",
+            text_left(&app, entity)
+        );
+
+        // A narrower node moves the text again, a too narrow one keeps it
+        // at the left edge.
+        for (node_width, free) in [(200.0, 200.0 - width), (10.0, 0.0)] {
+            constrain_width(&mut app, entity, node_width);
+            app.update();
+            app.update();
+            let expected = free * share;
+            assert!(
+                (text_left(&app, entity) - expected).abs() < 1.0,
+                "{align:?} in {node_width} px"
+            );
+        }
+    }
+}
