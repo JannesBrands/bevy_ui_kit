@@ -900,7 +900,7 @@ pub fn sync_text_field_visuals_system(
         // WP-13/CUP-F09: a default-labelled clear button announces the
         // effective (scope-aware) localized string; an explicit builder
         // label is preserved untouched.
-        if localized_label && let Some(accessibility) = accessibility.as_deref_mut() {
+        if localized_label && let Some(accessibility) = accessibility.as_mut() {
             let loc = localization_inputs.resolve(marker.owner);
             if accessibility.label.as_deref() != Some(loc.clear_button_label.as_str()) {
                 accessibility.label = Some(loc.clear_button_label.clone());

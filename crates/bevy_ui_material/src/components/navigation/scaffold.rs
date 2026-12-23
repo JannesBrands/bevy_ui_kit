@@ -59,6 +59,7 @@
 //!   `scaffold_messenger`).
 
 use bevy::color::Color;
+use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands, Children};
@@ -1484,9 +1485,10 @@ pub fn sync_md3_scaffold_system(
                     fab_top_left_dp(left, right, top, bottom, scaffold_size_dp, fab_size_dp);
                 let visual_position_dp =
                     target_position_dp + translation_dp(&transform, fab_size_dp);
+                let mut next_transform = *transform;
                 animator_state.drive(FabAnimatorFrame {
                     transform_state: &mut transform_state,
-                    transform: &mut transform,
+                    transform: &mut next_transform,
                     location: state.fab_location,
                     animator: state.fab_animator,
                     previous_position_dp,
@@ -1494,6 +1496,7 @@ pub fn sync_md3_scaffold_system(
                     target_position_dp,
                     fab_size_dp,
                 });
+                transform.set_if_neq(next_transform);
             }
         }
     }

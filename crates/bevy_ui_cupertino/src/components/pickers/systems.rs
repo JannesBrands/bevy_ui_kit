@@ -35,7 +35,7 @@ use crate::foundations::localization_scope::{
 };
 use crate::foundations::scope::scope_locale;
 use bevy::a11y::AccessibilityNode;
-use bevy::ecs::change_detection::{DetectChanges as _, Ref};
+use bevy::ecs::change_detection::{DetectChanges as _, Mut, Ref};
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::lifecycle::RemovedComponents;
 use bevy::ecs::query::{Added, Or, Without};
@@ -1066,8 +1066,6 @@ pub(super) fn sync_wheel_visuals_system(
             }
         }
 
-        sync_wheel_accessibility(state, selected_label.as_deref(), wheel_a11y.as_deref_mut());
-
         // Timer semantics value follows the effective
         // localizations live (WP-28-1/CUP-F09): the spawn snapshot
         // in the wheel adapter is overridden with the owner's
@@ -1085,10 +1083,13 @@ pub(super) fn sync_wheel_visuals_system(
             }
             _ => None,
         };
-        if let (Some(semantics), Some(properties)) = (&timer_semantics, wheel_a11y.as_deref_mut())
-            && properties.value.as_deref() != Some(semantics.as_str())
-        {
-            properties.value = Some(semantics.clone());
+        if let Some(properties) = &mut wheel_a11y {
+            sync_wheel_accessibility(
+                state,
+                selected_label.as_deref(),
+                timer_semantics.as_deref(),
+                properties,
+            );
         }
     }
 }
@@ -1098,14 +1099,13 @@ pub(super) fn sync_wheel_visuals_system(
 ///
 /// The label is borrowed straight from the central label list; the
 /// owned fallback only fires for label-less hand-built wheels.
+/// `value` replaces the announced value of the wheel's own labels.
 fn sync_wheel_accessibility(
     state: &CupertinoWheelState,
     fallback_label: Option<&str>,
-    wheel_a11y: Option<&mut SemanticsProperties>,
+    value: Option<&str>,
+    properties: &mut Mut<SemanticsProperties>,
 ) {
-    let Some(properties) = wheel_a11y else {
-        return;
-    };
     let count = state.item_count();
     let selected = u32::try_from(state.selected_index()).unwrap_or(u32::MAX);
     let expected = f64::from(selected);
@@ -1141,7 +1141,9 @@ fn sync_wheel_accessibility(
     // label; Increment/Decrement track neighbour existence (always
     // on looping wheels) via the properties' `can_increment` /
     // `can_decrement` (WP-5/A-07).
-    let semantics_value = state.selected_semantics_label().or(fallback_label);
+    let semantics_value = value
+        .or_else(|| state.selected_semantics_label())
+        .or(fallback_label);
     if properties.value.as_deref() != semantics_value {
         properties.value = semantics_value.map(str::to_owned);
     }

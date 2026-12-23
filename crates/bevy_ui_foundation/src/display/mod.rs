@@ -77,7 +77,7 @@ pub use icon::{
 };
 pub use opacity::{
     BaseBackgroundColor, BaseBorderColor, BaseBoxShadow, BaseImageColor, BaseOutlineColor,
-    BaseTextColor, EffectiveOpacity, Opacity, OpacityPropagationSet, UiOpacity,
+    BaseTextColor, DimmedColors, EffectiveOpacity, Opacity, OpacityPropagationSet, UiOpacity,
     effective_opacity_of, propagate_opacity_system,
 };
 pub use selectable_text::{

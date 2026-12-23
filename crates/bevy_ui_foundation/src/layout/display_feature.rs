@@ -920,7 +920,7 @@ pub fn apply_display_feature_sub_screens_system(
         if padding != style_node.padding {
             style_node.padding = padding;
         }
-        match child_component.as_deref_mut() {
+        match child_component.as_mut() {
             Some(existing) => {
                 if existing.0 != *child_data {
                     existing.0 = child_data.clone();

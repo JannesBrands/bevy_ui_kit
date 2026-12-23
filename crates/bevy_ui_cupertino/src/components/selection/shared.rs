@@ -10,6 +10,7 @@ use crate::foundations::theme::{
     CupertinoTextDirection, CupertinoThemeData,
 };
 use accesskit::Role;
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::component::{Component, Mutable};
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::hierarchy::Children;
@@ -75,8 +76,8 @@ pub(super) fn selection_semantics_properties(
 /// (Flutter's `SemanticsConfiguration.isEnabled`,
 /// `widgets/toggleable.dart:388,398`), returning whether the
 /// properties changed.
-pub(super) const fn sync_accessibility_disabled(
-    properties: &mut SemanticsProperties,
+pub(super) fn sync_accessibility_disabled(
+    properties: &mut Mut<SemanticsProperties>,
     disabled: bool,
 ) -> bool {
     if properties.is_disabled() == disabled {

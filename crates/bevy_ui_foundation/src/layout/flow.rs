@@ -85,6 +85,7 @@ use crate::core::{AnyUiElement, IntoUiElement, ParentElement, Styled, UiStyle};
 use crate::display::UiOpacity;
 use crate::numeric::finite_or;
 use bevy::camera::visibility::Visibility;
+use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
@@ -957,7 +958,7 @@ fn sync_one_flow(
             write_flow_opacity(opacities, commands, child, 0.0);
             match visibilities.get_mut(child) {
                 Ok(mut visibility) => {
-                    *visibility = Visibility::Hidden;
+                    visibility.set_if_neq(Visibility::Hidden);
                 }
                 Err(_) => {
                     commands.entity(child).insert(Visibility::Hidden);

@@ -19,7 +19,7 @@ use super::super::{
 use super::CaretScrollSnapshot;
 use bevy::math::Vec2;
 use bevy::text::LineBreak;
-use bevy_ui_foundation::{EasingCurve, SelectionHandleSide, TimedCurve};
+use bevy_ui_foundation::{DimmedColors, EasingCurve, SelectionHandleSide, TimedCurve};
 
 /// Paints the magnifier loupes and their cloned contents.
 ///
@@ -68,6 +68,7 @@ pub(super) fn paint_text_magnifiers(
             &mut Node,
             &mut TextColor,
             Option<&mut TextLayout>,
+            DimmedColors,
         ),
         (
             Without<CupertinoTextFieldValueText>,
@@ -278,6 +279,7 @@ fn paint_magnifier_contents(
             &mut Node,
             &mut TextColor,
             Option<&mut TextLayout>,
+            DimmedColors,
         ),
         (
             Without<CupertinoTextFieldValueText>,
@@ -292,7 +294,9 @@ fn paint_magnifier_contents(
     content_offsets: &[(Entity, Vec2)],
     label_color: Color,
 ) {
-    for (content, mut text, mut font, mut node, mut color, mut layout) in contents.iter_mut() {
+    for (content, mut text, mut font, mut node, mut color, mut layout, dimmed) in
+        contents.iter_mut()
+    {
         let Some((_, offset)) = content_offsets
             .iter()
             .find(|(owner, _)| *owner == content.owner)
@@ -333,7 +337,7 @@ fn paint_magnifier_contents(
                 }
             }
         }
-        if color.0 != label_color {
+        if !dimmed.shows_text(&color, label_color) {
             color.0 = label_color;
         }
         let expected_left = Val::Px(offset.x);

@@ -80,6 +80,7 @@ use crate::foundations::typography_aggregate::Md3TargetPlatform;
 pub use crate::foundations::visual_density::{
     Md3MaterialTapTargetSize, Md3ThemeDensity, Md3VisualDensity,
 };
+use bevy_ui_foundation::DimmedColors;
 use bevy_ui_foundation::date::Locale;
 use bevy_ui_foundation::numeric::fraction_or;
 
@@ -1674,6 +1675,7 @@ pub fn sync_theme_colors_system(
         &mut BackgroundColor,
         Option<Ref<ThemeColorAlpha>>,
         Option<Ref<ThemeColorExact>>,
+        DimmedColors,
     )>,
     mut borders: Query<(
         Entity,
@@ -1681,6 +1683,7 @@ pub fn sync_theme_colors_system(
         &mut BorderColor,
         Option<Ref<ThemeColorAlpha>>,
         Has<ThemeBorderTopTransparent>,
+        DimmedColors,
     )>,
     mut texts: Query<
         (
@@ -1690,6 +1693,7 @@ pub fn sync_theme_colors_system(
             &mut TextColor,
             Option<Ref<ThemeColorAlpha>>,
             Has<ThemeTextColorAnimated>,
+            DimmedColors,
         ),
         Or<(With<ThemeTextColor>, With<ThemeIconColor>)>,
     >,
@@ -1727,7 +1731,7 @@ pub fn sync_theme_colors_system(
         )
     };
 
-    for (entity, token, mut background, alpha, exact) in &mut backgrounds {
+    for (entity, token, mut background, alpha, exact, dimmed) in &mut backgrounds {
         if !theme_changed
             && !token.is_changed()
             && !alpha.as_ref().is_some_and(Ref::is_changed)
@@ -1747,12 +1751,12 @@ pub fn sync_theme_colors_system(
             &parents,
             exact.is_some(),
         );
-        if background.0 != expected {
+        if !dimmed.shows_background(&background, expected) {
             background.0 = expected;
         }
     }
 
-    for (entity, token, mut border, alpha, top_transparent) in &mut borders {
+    for (entity, token, mut border, alpha, top_transparent, dimmed) in &mut borders {
         if !theme_changed
             && !token.is_changed()
             && !alpha.as_ref().is_some_and(Ref::is_changed)
@@ -1776,21 +1780,16 @@ pub fn sync_theme_colors_system(
         } else {
             expected
         };
-        if border.top != top
-            || border.right != expected
-            || border.bottom != expected
-            || border.left != expected
-        {
-            *border = BorderColor {
-                left: expected,
-                top,
-                right: expected,
-                bottom: expected,
-            };
+        let expected = BorderColor {
+            top,
+            ..BorderColor::all(expected)
+        };
+        if !dimmed.shows_border(&border, &expected) {
+            *border = expected;
         }
     }
 
-    for (entity, text_token, icon_token, mut color, alpha, animated) in &mut texts {
+    for (entity, text_token, icon_token, mut color, alpha, animated, dimmed) in &mut texts {
         if animated {
             continue;
         }
@@ -1823,7 +1822,7 @@ pub fn sync_theme_colors_system(
             &parents,
             false,
         );
-        if color.0 != expected {
+        if !dimmed.shows_text(&color, expected) {
             color.0 = expected;
         }
     }

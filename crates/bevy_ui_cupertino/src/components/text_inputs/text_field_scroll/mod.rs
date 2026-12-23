@@ -69,7 +69,7 @@ use bevy::ui::{ComputedNode, ScrollPosition};
 use bevy_ui_foundation::numeric::{finite_or, positive_or};
 use bevy_ui_foundation::text::grapheme_count;
 use bevy_ui_foundation::{
-    AxisDirection, ScrollAxis, ScrollViewState, SelectionHandleSide, TextAffinity,
+    AxisDirection, DimmedColors, ScrollAxis, ScrollViewState, SelectionHandleSide, TextAffinity,
     TextLayoutMetrics, UiMotionConfig,
 };
 
@@ -240,7 +240,7 @@ fn stack_reserved_height(snapshot: &CaretScrollSnapshot) -> f32 {
 /// (found-text-input WP-28-1/TXT-04 rest).
 fn update_scroll_view(
     state: &mut ScrollViewState,
-    scroll_position: &mut ScrollPosition,
+    scroll_position: &mut Mut<ScrollPosition>,
     computed: Option<&ComputedNode>,
     snapshot: &CaretScrollSnapshot,
     hold_active: bool,
@@ -624,6 +624,7 @@ pub(super) fn sync_text_field_caret_scroll_system(
             &mut Node,
             &mut TextColor,
             Option<&mut TextLayout>,
+            DimmedColors,
         ),
         (
             Without<CupertinoTextFieldValueText>,

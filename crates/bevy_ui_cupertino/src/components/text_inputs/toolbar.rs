@@ -40,7 +40,7 @@ use bevy::picking::pointer::PointerButton;
 use bevy::text::{ComputedTextBlock, TextLayoutInfo};
 use bevy::ui::ComputedNode;
 use bevy::ui_widgets::Button;
-use bevy_ui_foundation::{TextSelectionPolicy, UiMotionConfig, edit_now_ms};
+use bevy_ui_foundation::{DimmedColors, TextSelectionPolicy, UiMotionConfig, edit_now_ms};
 
 // ---------------------------------------------------------------------------
 // Text selection toolbar
@@ -782,6 +782,7 @@ pub fn step_text_field_carets_system(
             &mut UiOpacity,
             &mut Node,
             &mut BackgroundColor,
+            DimmedColors,
         ),
         Without<CupertinoTextFieldClearButton>,
     >,
@@ -827,7 +828,7 @@ pub fn step_text_field_carets_system(
             ));
         }
     }
-    for (_entity, caret, mut opacity, mut node, mut background) in &mut carets {
+    for (_entity, caret, mut opacity, mut node, mut background, dimmed) in &mut carets {
         let Ok(state) = fields.get(caret.owner) else {
             continue;
         };
@@ -874,7 +875,7 @@ pub fn step_text_field_carets_system(
             || theme.resolved_primary_color(),
             |color| theme.resolved_color(&color),
         );
-        if background.0 != expected_color {
+        if !dimmed.shows_background(&background, expected_color) {
             background.0 = expected_color;
         }
     }

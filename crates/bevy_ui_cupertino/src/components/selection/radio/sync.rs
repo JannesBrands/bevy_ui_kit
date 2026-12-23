@@ -197,7 +197,7 @@ pub(in crate::components::selection) fn sync_cupertino_radio_bevy_system(
             if let Ok((_, state, children, _, _, _, _, _, _, mut accessibility)) =
                 radios.get_mut(member.entity)
             {
-                if let Some(node) = accessibility.as_deref_mut() {
+                if let Some(node) = accessibility.as_mut() {
                     sync_accessibility_disabled(node, state.disabled);
                     // Mirror the reconciled selection onto the
                     // properties' toggled state (WP-5/A-07: the

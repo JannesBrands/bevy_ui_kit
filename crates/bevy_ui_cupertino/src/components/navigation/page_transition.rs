@@ -8,12 +8,13 @@ use crate::components::shared::{reduced_motion, rtl_row_direction};
 use crate::foundations::colors::CupertinoThemeScope;
 use crate::foundations::scope::scoped_direction;
 use bevy::color::Color;
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::event::EntityEvent;
 use bevy::ecs::system::Commands as EcsCommands;
 use bevy::math::Vec2;
 use bevy::picking::events::{PointerDrag, PointerDragEnd, PointerDragStart};
 use bevy::time::Time;
-use bevy::ui::{BackgroundColor, ComputedNode, Node, PositionType, UiTransform};
+use bevy::ui::{BackgroundColor, ComputedNode, Node, PositionType, UiTransform, Val2};
 use bevy_ui_foundation::motion::ReducedMotionStyle;
 use bevy_ui_foundation::numeric::{finite_or, positive_or};
 use bevy_ui_foundation::{
@@ -631,6 +632,17 @@ fn on_page_back_drag_end(
     }
 }
 
+/// Moves `transform` by `offset`, a fraction of the page size.
+fn write_translation(transform: &mut Mut<UiTransform>, offset: Vec2) {
+    let translation = Val2::new(
+        Val::Percent(offset.x * 100.0),
+        Val::Percent(offset.y * 100.0),
+    );
+    if transform.translation != translation {
+        transform.translation = translation;
+    }
+}
+
 /// Advances every page transition and paints the incoming/outgoing
 /// `UiTransform` translations from the shaped offsets. Reduced
 /// motion snaps to the end of the current leg.
@@ -689,28 +701,21 @@ pub fn step_cupertino_page_transitions_system(
             opacity.0 = *fade;
         }
     }
-    // Two passes: every incoming translation first, then every
-    // outgoing parallax. `painted` follows arbitrary ECS archetype
-    // iteration order, so a single pass could let a settled page's
-    // zero incoming offset overwrite the parallax an incoming page
-    // wrote onto it earlier in the same frame. Painting outgoing
-    // offsets last makes the active parallax always win.
+    // A page that moves out under another one keeps that parallax, so
+    // its own settled incoming offset is not written.
     for (page, incoming, _) in &painted {
-        if let Ok(mut transform) = transforms.get_mut(*page) {
-            transform.translation = bevy::ui::Val2::new(
-                Val::Percent(incoming.x * 100.0),
-                Val::Percent(incoming.y * 100.0),
-            );
+        let covered = painted
+            .iter()
+            .any(|(_, _, outgoing)| outgoing.is_some_and(|(outgoing, _)| outgoing == *page));
+        if !covered && let Ok(mut transform) = transforms.get_mut(*page) {
+            write_translation(&mut transform, *incoming);
         }
     }
     for (_, _, outgoing) in &painted {
         if let Some((outgoing, offset)) = outgoing
             && let Ok(mut transform) = transforms.get_mut(*outgoing)
         {
-            transform.translation = bevy::ui::Val2::new(
-                Val::Percent(offset.x * 100.0),
-                Val::Percent(offset.y * 100.0),
-            );
+            write_translation(&mut transform, *offset);
         }
     }
 }

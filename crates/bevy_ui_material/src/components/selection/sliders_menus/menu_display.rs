@@ -180,12 +180,12 @@ pub(crate) fn sync_menu_display_system(
         let direction = theme
             .as_deref()
             .map_or(LayoutDirection::Ltr, |theme| theme.direction);
-        if let Some(portal) = portal.as_deref_mut() {
+        if let Some(portal) = portal.as_mut() {
             let mounted = transition.raw > 0.0 || opening;
             if portal.open != mounted {
                 portal.open = mounted;
             }
-            if let Some(placement) = portal.anchor_placement.as_mut() {
+            if let Some(placement) = portal.anchor_placement {
                 let desired = if submenu_panels.get(entity).is_ok() {
                     super::menu_submenu::submenu_node_portal_placement(direction, &node)
                 } else {
@@ -210,8 +210,8 @@ pub(crate) fn sync_menu_display_system(
                     }
                     desired
                 };
-                if *placement != desired {
-                    *placement = desired;
+                if placement != desired {
+                    portal.anchor_placement = Some(desired);
                 }
             }
         }

@@ -14,6 +14,7 @@
 use super::shared::{CupertinoControlPart, sync_accessibility_disabled, sync_disabled_surface};
 use crate::foundation::UiOpacity;
 use accesskit::{Role, Toggled};
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
@@ -172,7 +173,7 @@ pub(super) fn segment_semantics_properties(
 /// re-asserts it after `PostLayout` against Bevy's `button_changed`
 /// rewrite; the selected flag is what screen readers announce.
 pub(super) fn sync_segment_accessibility(
-    accessibility: &mut SemanticsProperties,
+    accessibility: &mut Mut<SemanticsProperties>,
     label: Option<&str>,
     selected: bool,
     disabled: bool,
