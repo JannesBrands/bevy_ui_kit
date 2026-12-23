@@ -55,6 +55,7 @@ use bevy::ecs::world::World;
 use crate::foundations::color::Md3ColorScheme;
 use crate::foundations::theme::{
     MAX_THEME_CONTEXT_DEPTH, Md3Theme, SchemeCache, cached_color_scheme, nearest_mapped,
+    walk_ancestors,
 };
 use crate::foundations::theme_transition::{Md3TransitionalScheme, Md3TransitionalTheme};
 
@@ -104,6 +105,21 @@ pub fn nearest_theme_scope(
     nearest_mapped(entity, scopes, parents, MAX_THEME_CONTEXT_DEPTH, |scope| {
         scope.0.clone()
     })
+}
+
+/// Like [`nearest_theme_scope`], but borrows the theme and also returns the
+/// entity that carries the scope.
+pub(crate) fn nearest_theme_scope_ref<'a>(
+    entity: Entity,
+    scopes: &'a Query<&ThemeScope>,
+    parents: &Query<&ChildOf>,
+) -> Option<(Entity, &'a Md3Theme)> {
+    let mut found = None;
+    walk_ancestors(entity, parents, MAX_THEME_CONTEXT_DEPTH, |node| {
+        found = scopes.get(node).ok().map(|scope| (node, &scope.0));
+        found.is_some()
+    });
+    found
 }
 
 /// Resolves the theme `Theme.of` would return for `entity`: the
