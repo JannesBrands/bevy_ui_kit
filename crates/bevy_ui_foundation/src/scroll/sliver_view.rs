@@ -103,6 +103,7 @@ use super::sliver::standard_box_geometry;
 use super::sliver_centered::SliverOffsetMapping;
 use super::sliver_centered::centered_totals;
 use super::sliver_centered::sane_sliver_anchor;
+use super::sliver_extents::SliverItemExtents;
 use super::sliver_measured::SliverMeasuredList;
 use super::sliver_paint::SliverPaintOrder;
 use super::sliver_persistent_header::SliverPersistentHeader;
@@ -190,7 +191,7 @@ pub enum SliverSection {
     /// extents are supplied up front, not dead-reckoned).
     List {
         /// Main-axis extent of each item in logical pixels.
-        item_extents_px: Arc<Vec<f32>>,
+        item_extents_px: Arc<SliverItemExtents>,
         /// Factory spawning item `index`.
         build_item: Arc<SliverItemBuildFn>,
     },
@@ -304,7 +305,7 @@ impl SliverSection {
         build_item: impl Fn(usize, &mut Commands, Entity) -> Entity + Send + Sync + 'static,
     ) -> Self {
         Self::List {
-            item_extents_px: Arc::new(item_extents_px),
+            item_extents_px: Arc::new(SliverItemExtents::new(item_extents_px)),
             build_item: Arc::new(build_item),
         }
     }
@@ -319,7 +320,9 @@ impl SliverSection {
         build_item: impl Fn(usize, &mut Commands, Entity) -> Entity + Send + Sync + 'static,
     ) -> Self {
         Self::List {
-            item_extents_px: Arc::new((0..item_count).map(extent_of).collect()),
+            item_extents_px: Arc::new(SliverItemExtents::new(
+                (0..item_count).map(extent_of).collect(),
+            )),
             build_item: Arc::new(build_item),
         }
     }
@@ -554,10 +557,7 @@ impl Sliver for SliverSection {
             } => sane_extent(*item_extent_px) * crate::numeric::usize_to_f32(*item_count),
             Self::List {
                 item_extents_px, ..
-            } => item_extents_px
-                .iter()
-                .map(|extent| sane_extent(*extent))
-                .sum(),
+            } => item_extents_px.total_px(),
             Self::MeasuredList {
                 item_count,
                 estimated_item_extent_px,
