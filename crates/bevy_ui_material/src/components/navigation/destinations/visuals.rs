@@ -2,10 +2,10 @@
 
 use super::animation::{Md3DestinationSelectionAnimation, Md3NavigationDrawerTransition};
 use super::model::{
-    Md3NavigationBadge, Md3NavigationDrawerBarrier, Md3NavigationDrawerEdgeStrip,
-    Md3NavigationIcon, Md3NavigationIndicator, Md3NavigationIndicatorStyle, Md3NavigationItem,
-    Md3NavigationLabel, Md3NavigationLabelBehavior, Md3NavigationRailIndicator, Md3NavigationScrim,
-    Md3NavigationState, NAVIGATION_BAR_LABEL_GAP_DP,
+    Md3NavigationDrawerBarrier, Md3NavigationDrawerEdgeStrip, Md3NavigationIcon,
+    Md3NavigationIndicator, Md3NavigationIndicatorStyle, Md3NavigationItem, Md3NavigationLabel,
+    Md3NavigationLabelBehavior, Md3NavigationRailIndicator, Md3NavigationScrim, Md3NavigationState,
+    NAVIGATION_BAR_LABEL_GAP_DP,
 };
 use super::spawn::Md3NavigationIconSelection;
 use crate::components::actions::buttons::md3_icon_glyph;
@@ -92,7 +92,6 @@ pub(super) struct NavigationVisuals<'w, 's> {
             &'static mut ThemeTextColor,
             Option<&'static Md3NavigationIcon>,
             Option<&'static Md3NavigationLabel>,
-            Option<&'static Md3NavigationBadge>,
             Option<&'static mut Node>,
             Option<&'static Md3NavigationIconSelection>,
             Option<&'static mut Md3ButtonIcon>,
@@ -230,23 +229,11 @@ impl NavigationVisuals<'_, '_> {
         scheme: Option<&Md3ColorScheme>,
         disabled: bool,
     ) {
-        let Ok((
-            mut color,
-            mut theme_color,
-            icon,
-            label,
-            badge,
-            node,
-            icon_selection,
-            button_icon,
-            text,
-        )) = self.texts.get_mut(entity)
+        let Ok((mut color, mut theme_color, icon, label, node, icon_selection, button_icon, text)) =
+            self.texts.get_mut(entity)
         else {
             return;
         };
-        if badge.is_some() {
-            return;
-        }
         // `NavigationDestinationLabelBehavior.onlyShowSelected` fades the label
         // in and out with the 500 ms selection animation. The label always
         // stays laid out (`FadeTransition`, `navigation_bar.dart:934,971`);
@@ -284,11 +271,9 @@ impl NavigationVisuals<'_, '_> {
         } else if label.is_some() {
             NavigationTextRole::Label
         } else {
-            // Md-nav WP-13 (NAV-F4): a custom destination's content
-            // entity carries neither marker (it replaced the glyph and
-            // label at spawn), so there is nothing to repaint — the
-            // host owns its colours. The `Option` markers above keep
-            // this traversal safe for those trees.
+            // Badge labels and the content entity of a custom destination
+            // (md-nav WP-13, NAV-F4) carry neither marker: their colours
+            // do not depend on the selection.
             return;
         };
         let token = match (selected, role) {
