@@ -62,7 +62,7 @@ use crate::core::layout::Md3EdgeInsets;
 use crate::foundations::color::SemanticToken;
 
 /// Midpoint flip for discrete slots (Flutter's `t < 0.5 ? a : b`).
-fn flip<T>(from: T, to: T, t: f32) -> T {
+pub(super) fn flip<T>(from: T, to: T, t: f32) -> T {
     if t < 0.5 { from } else { to }
 }
 

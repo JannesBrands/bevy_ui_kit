@@ -13,7 +13,7 @@ use super::sheet_state::{
     Md3SheetAnchorPoint, Md3SheetAnimationStyle, Md3SheetDetent, Md3SheetDetents, Md3SheetDragAxis,
     Md3SheetDragHandle, Md3SheetDragTracker, Md3SheetHandleButton, Md3SheetRestingDetent,
     Md3SheetRestingFraction, Md3SheetSizing, Md3SheetState, Md3SwipeToDismiss, default_open_detent,
-    md3_sheet_opacity, md3_sheet_transform, sheet_outward_offset,
+    md3_sheet_transform, sheet_outward_offset,
 };
 use crate::components::containment::surfaces::{
     Md3ModalScrim, Md3RouteLayout, contain_modal_pointer_click, contain_modal_pointer_press,
@@ -272,7 +272,7 @@ where
         Md3SheetDragTracker::default(),
         Md3SheetRestingDetent(resting),
         md3_surface_visibility(!state.detent.is_hidden()),
-        md3_sheet_opacity(!state.detent.is_hidden()),
+        md3_scrim_visibility(!state.detent.is_hidden()),
         md3_sheet_transform(spec.axis, !state.detent.is_hidden()),
         AnimatedBoxState::default(),
         ThemeShape(spec.shape),

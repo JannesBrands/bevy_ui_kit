@@ -119,7 +119,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 mod budget;
@@ -127,6 +127,7 @@ mod diff;
 mod report;
 mod values;
 
+use crate::relative_key;
 use budget::{
     aggregate_failing_by_suite, budget_violations, format_budget, load_budget, suite_for_snapshots,
 };
@@ -599,23 +600,10 @@ fn collect_snapshot_files(
                 .to_string_lossy()
                 .ends_with("snapshot.json")
         {
-            out.insert(relative_identity(root, &path), path);
+            out.insert(relative_key(root, &path), path);
         }
     }
     Ok(())
-}
-
-fn relative_identity(root: &Path, path: &Path) -> String {
-    let relative = path.strip_prefix(root).unwrap_or(path);
-    relative
-        .components()
-        .filter_map(|component| match component {
-            Component::Normal(part) => Some(part.to_string_lossy().into_owned()),
-            Component::CurDir => None,
-            other => Some(other.as_os_str().to_string_lossy().into_owned()),
-        })
-        .collect::<Vec<_>>()
-        .join("/")
 }
 
 /// Compares two identity → path maps; files present on one side only are

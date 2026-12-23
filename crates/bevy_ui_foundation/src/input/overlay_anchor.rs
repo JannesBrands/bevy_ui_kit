@@ -1,7 +1,7 @@
 //! Overlay host and anchor placement math.
 
 use crate::core::{MAX_ANCESTOR_WALK, UiStyle, ancestor_chain, logical_rect};
-use crate::numeric::positive_or;
+use crate::numeric::{non_negative_or, positive_or};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -489,8 +489,8 @@ pub fn anchored_menu_position(
     overlay_padding: f32,
     attachment_offset: f32,
 ) -> Vec2 {
-    let padding = sanitize_menu_padding(overlay_padding);
-    let offset = sanitize_menu_padding(attachment_offset);
+    let padding = non_negative_or(overlay_padding, 0.0);
+    let offset = non_negative_or(attachment_offset, 0.0);
     // `_resolvePosition`: ratios of the anchor midpoint inside the
     // overlay (viewport-relative here, the overlay origin is 0 in
     // Flutter), then the side/alignment they select.
@@ -586,16 +586,6 @@ pub fn anchored_menu_position(
         };
     }
     Vec2::new(x, y)
-}
-
-/// Sanitises a menu padding/offset input: finite and non-negative values
-/// pass through, everything else collapses to `0.0`.
-fn sanitize_menu_padding(value: f32) -> f32 {
-    if value.is_finite() && value >= 0.0 {
-        value
-    } else {
-        0.0
-    }
 }
 
 /// Mirrors a cross-axis alignment (`Start` <-> `End`); `Center` is unchanged.

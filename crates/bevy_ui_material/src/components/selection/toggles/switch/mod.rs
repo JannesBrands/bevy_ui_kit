@@ -12,10 +12,10 @@ use super::common::{
     ToggleRootSpec, bool_toggled, disabled_container_color, disabled_content_color,
     finish_toggle_activation, selected_overlay_token, spawn_labelled_toggle_row,
     spawn_selection_label, spawn_toggle_root, switch_overlay_token_for_state,
-    sync_toggle_disabled_marker, sync_toggle_tab_stop,
+    sync_toggle_disabled_marker,
 };
 use super::transition::{Md3SelectionTransition, Md3SelectionTransitionKind, SWITCH_TOGGLE_SECS};
-use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
+use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, sync_tab_stop};
 use crate::core::assets::Md3ButtonIcon;
 use crate::core::events::{Activate, Md3Toggled};
 use crate::core::interaction::{
@@ -855,7 +855,7 @@ impl SwitchVisuals<'_, '_> {
             commands.entity(entity).remove::<(Md3Selected, Checked)>();
         }
         sync_toggle_disabled_marker(commands, entity, disabled);
-        sync_toggle_tab_stop(commands, entity, !disabled, self.tabs.contains(entity));
+        sync_tab_stop(commands, entity, !disabled, self.tabs.contains(entity));
 
         let track_token = if error {
             SemanticToken::Error

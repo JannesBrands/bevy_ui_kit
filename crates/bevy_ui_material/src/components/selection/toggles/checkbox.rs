@@ -6,10 +6,10 @@ use super::common::{
     checkbox_glyph, checkbox_glyph_icon, checkbox_glyph_token, checkbox_overlay_token,
     checkbox_overlay_token_for_state, checkbox_toggled, disabled_content_color,
     finish_toggle_activation, spawn_labelled_toggle_row, spawn_selection_label, spawn_toggle_root,
-    sync_toggle_disabled_marker, sync_toggle_tab_stop,
+    sync_toggle_disabled_marker,
 };
 use super::transition::{CHECKBOX_TOGGLE_SECS, Md3SelectionTransition, Md3SelectionTransitionKind};
-use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
+use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, sync_tab_stop};
 use crate::core::assets::Md3ButtonIcon;
 use crate::core::events::{Activate, Md3CheckboxChanged, Md3CheckboxValue};
 use crate::core::interaction::{
@@ -700,7 +700,7 @@ impl CheckboxVisuals<'_, '_> {
             commands.entity(entity).remove::<Checked>();
         }
         sync_toggle_disabled_marker(commands, entity, disabled);
-        sync_toggle_tab_stop(commands, entity, !disabled, self.tabs.contains(entity));
+        sync_tab_stop(commands, entity, !disabled, self.tabs.contains(entity));
         if let Ok(mut a11y) = self.a11ys.get_mut(entity) {
             // A checkbox is never "selected" in a11y terms (checked/mixed
             // only, see the spawn comment); keep the flag cleared even if a

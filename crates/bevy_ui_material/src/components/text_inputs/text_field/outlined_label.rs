@@ -21,7 +21,9 @@ use super::super::markers::{
     Md3TextFieldLabelText, Md3TextFieldNotchCorner, Md3TextFieldNotchSegment,
 };
 use super::super::motion::{LABEL_ROW_HEIGHT_DP, VALUE_ROW_HEIGHT_DP, label_is_floating};
-use super::super::outlined_sync::{CornerPiecePaint, corner_piece_paint, outlined_label_geometry};
+use super::super::outlined_sync::{
+    CornerPiecePaint, corner_piece_paint, outlined_label_geometry, px_of,
+};
 use super::super::text_state::Md3TextFieldState;
 
 /// Spawn inputs for the outlined notch and the floating label.
@@ -127,14 +129,6 @@ fn spawn_shell_height(spawn: &Inputs<'_>) -> f32 {
             );
             spawn.border_width.mul_add(2.0, content)
         }
-    }
-}
-
-/// Extracts the pixel payload of a `Val`, treating non-px as zero.
-const fn px_of(value: Val) -> f32 {
-    match value {
-        Val::Px(px) => px,
-        _ => 0.0,
     }
 }
 

@@ -9,11 +9,9 @@ use tokens::{
     resolve_chip_background,
 };
 
-use super::common::{
-    CHECK_GLYPH, disabled_content_color, sync_toggle_disabled_marker, sync_toggle_tab_stop,
-};
+use super::common::{CHECK_GLYPH, disabled_content_color, sync_toggle_disabled_marker};
 use super::transition::{CHIP_ENABLE_SECS, CHIP_SELECT_SECS, Md3SelectionTransition};
-use crate::core::a11y::Md3A11yMeta;
+use crate::core::a11y::{Md3A11yMeta, sync_tab_stop};
 use crate::core::events::{Activate, Md3Toggled};
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Selected;
@@ -741,7 +739,7 @@ pub(super) struct Md3ChipThemeOverrides {
 /// `chip.dart:1417`); a runtime `disabled` flip must drop it because
 /// the foundation directional feed collects marked entities by
 /// geometry alone, and re-enabling must restore it. Kept chip-local
-/// (instead of inside the shared `sync_toggle_tab_stop`) so checkbox
+/// (instead of inside the shared `sync_tab_stop`) so checkbox
 /// and switch tab stops keep their existing marker-less contract.
 fn sync_chip_directional_marker(commands: &mut Commands, entity: Entity, tabbable: bool) {
     if tabbable {
@@ -854,7 +852,7 @@ impl ChipVisuals<'_, '_> {
         } else {
             commands.entity(entity).remove::<Md3Selected>();
         }
-        sync_toggle_tab_stop(commands, entity, !disabled, self.tabs.contains(entity));
+        sync_tab_stop(commands, entity, !disabled, self.tabs.contains(entity));
         sync_chip_directional_marker(commands, entity, !disabled);
         // A deselect replayed with no reverse run in flight is settled
         // hidden: the checkmark sync below must then keep the slot
@@ -1027,7 +1025,7 @@ impl ChipVisuals<'_, '_> {
                 // The delete button owns its tab stop only while the chip is
                 // enabled and deletable; a disabled chip blocks it entirely.
                 let delete_tabbable = !disabled && state.trailing_remove;
-                sync_toggle_tab_stop(commands, child, delete_tabbable, self.tabs.contains(child));
+                sync_tab_stop(commands, child, delete_tabbable, self.tabs.contains(child));
                 sync_chip_directional_marker(commands, child, delete_tabbable);
                 sync_toggle_disabled_marker(commands, child, disabled);
             }

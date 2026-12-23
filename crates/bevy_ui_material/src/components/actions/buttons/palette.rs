@@ -39,7 +39,11 @@ use super::types::Md3HoverElevation;
 /// The pointer pipeline seeds the ripple origin from the press position
 /// (`on_md3_ripple_pressed`); keyboard activation has no pointer, so it uses
 /// Flutter's centre splash origin.
-pub(super) fn on_action_keyboard_activated(
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "shared with the segmented and toggle button groups through the private buttons facade"
+)]
+pub(crate) fn on_action_keyboard_activated(
     activated: On<Md3KeyboardActivated>,
     mut ripples: Query<&mut Md3RippleState>,
 ) {

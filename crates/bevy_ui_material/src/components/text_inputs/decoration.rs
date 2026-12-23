@@ -30,6 +30,7 @@ use super::markers::{
     Md3TextFieldSupportingText,
 };
 use super::motion::label_is_floating;
+use super::outlined_sync::px_of;
 use super::text_state::Md3TextFieldState;
 
 /// Border type of a text field, independent of `filled` (WP-4/T1;
@@ -368,18 +369,12 @@ pub(super) const fn apply_density_padding(
     padding: UiRect,
     density: crate::foundations::visual_density::Md3VisualDensity,
 ) -> UiRect {
-    const fn px(value: Val) -> f32 {
-        match value {
-            Val::Px(px) => px,
-            _ => 0.0,
-        }
-    }
     let delta = density.vertical_padding_delta_dp();
     UiRect::new(
         padding.left,
         padding.right,
-        Val::Px((px(padding.top) + delta).max(0.0)),
-        Val::Px((px(padding.bottom) + delta).max(0.0)),
+        Val::Px((px_of(padding.top) + delta).max(0.0)),
+        Val::Px((px_of(padding.bottom) + delta).max(0.0)),
     )
 }
 

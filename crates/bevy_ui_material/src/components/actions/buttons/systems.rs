@@ -23,7 +23,7 @@ use bevy::ui::BoxShadow;
 use crate::components::actions::fab::Fab;
 use crate::components::actions::fab_menu::{FabMenu, Md3FabMenuState};
 use crate::components::communication::{Md3TooltipContent, Md3TooltipState};
-use crate::core::a11y::Md3FocusRing;
+use crate::core::a11y::sync_tab_stop;
 use crate::core::assets::Md3IconId;
 use crate::core::interaction::{Md3InteractionState, Md3MouseCursor};
 use crate::core::states::Md3Disabled;
@@ -793,27 +793,6 @@ pub(super) fn sync_feedback_gate(
     }
 }
 
-/// Synchronises one FAB-menu child's tab stop with its menu visibility.
-///
-/// `already_tabbable` lets repaint callers skip re-inserting a fresh focus
-/// ring over one the focus system is currently painting.
-pub(crate) fn sync_fab_menu_tab_stop(
-    commands: &mut Commands,
-    entity: Entity,
-    tabbable: bool,
-    already_tabbable: bool,
-) {
-    if tabbable {
-        if !already_tabbable {
-            commands
-                .entity(entity)
-                .insert((TabIndex(0), Md3FocusRing::new()));
-        }
-    } else {
-        commands.entity(entity).remove::<(TabIndex, Md3FocusRing)>();
-    }
-}
-
 /// Synchronises every FAB-menu child's tab stop with the open state.
 ///
 /// Hidden children (the trigger while open, the close button and actions
@@ -826,12 +805,12 @@ pub(crate) fn sync_fab_menu_tab_stops(
     disabled: bool,
     commands: &mut Commands,
 ) {
-    sync_fab_menu_tab_stop(commands, trigger, !open && !disabled, false);
+    sync_tab_stop(commands, trigger, !open && !disabled, false);
     if let Some(close) = close {
-        sync_fab_menu_tab_stop(commands, close, open && !disabled, false);
+        sync_tab_stop(commands, close, open && !disabled, false);
     }
     for action in actions {
-        sync_fab_menu_tab_stop(commands, *action, open && !disabled, false);
+        sync_tab_stop(commands, *action, open && !disabled, false);
     }
 }
 
@@ -875,14 +854,14 @@ pub(crate) fn apply_fab_menu_open_state(
             };
         }
     }
-    sync_fab_menu_tab_stop(
+    sync_tab_stop(
         commands,
         menu.trigger,
         !open && !menu.disabled,
         tabs.contains(menu.trigger),
     );
     if let Some(close) = menu.close {
-        sync_fab_menu_tab_stop(
+        sync_tab_stop(
             commands,
             close,
             open && !menu.disabled,
@@ -890,7 +869,7 @@ pub(crate) fn apply_fab_menu_open_state(
         );
     }
     for action in &menu.actions {
-        sync_fab_menu_tab_stop(
+        sync_tab_stop(
             commands,
             *action,
             open && !menu.disabled,

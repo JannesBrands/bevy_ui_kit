@@ -49,12 +49,13 @@ pub(crate) use extended_fab_sync::{apply_extended_fab_state, sync_extended_fab_s
 pub use icon_actions::md_icon_button;
 pub use icon_button::{IconButton, Md3IconButton};
 pub use icon_types::{Md3IconButtonConstraints, Md3IconButtonVariant, Md3IconButtonWidth};
+pub(crate) use palette::on_action_keyboard_activated;
 pub(crate) use style_live::sync_button_style_state_system;
 pub use surface::{Md3ActionPaintedSurface, Md3ButtonIcon, Md3ButtonMarker};
 pub(crate) use systems::{
     Md3ActionSyncRegistered, apply_fab_menu_open_state, ensure_action_sync_runtime,
-    sync_common_button_system, sync_fab_menu_system, sync_fab_menu_tab_stop,
-    sync_fab_menu_tab_stops, sync_fab_system, sync_icon_button_system,
+    sync_common_button_system, sync_fab_menu_system, sync_fab_menu_tab_stops, sync_fab_system,
+    sync_icon_button_system,
 };
 pub use systems::{sync_action_hover_elevations_system, sync_outlined_button_focus_borders_system};
 pub use types::{

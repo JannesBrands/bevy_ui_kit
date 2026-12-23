@@ -12,7 +12,7 @@ use super::constants::SCROLLBAR_TIME_TO_FADE_SECS;
 use super::constants::SCROLLBAR_TRACK_COLOR;
 use super::easing::fast_out_slow_in;
 use super::physics::ScrollAxis;
-use crate::numeric::{fraction_or, lerp_srgba, move_towards, positive_or};
+use crate::numeric::{fraction_or, lerp_srgba, move_towards, non_negative_or, positive_or};
 use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::math::Vec2;
@@ -177,16 +177,6 @@ impl ScrollbarAdvance {
             scrollable,
             reduced_motion,
         }
-    }
-}
-
-/// Returns `value` when it is a usable padding (finite, non-negative),
-/// otherwise `0`.
-const fn sanitized_padding(value: f32) -> f32 {
-    if value.is_finite() && value >= 0.0 {
-        value
-    } else {
-        0.0
     }
 }
 
@@ -528,8 +518,8 @@ impl ScrollbarVisibility {
     /// Non-finite or negative values on an end keep `0` for that end.
     #[must_use]
     pub const fn with_track_padding(mut self, start_px: f32, end_px: f32) -> Self {
-        self.padding_start_px = sanitized_padding(start_px);
-        self.padding_end_px = sanitized_padding(end_px);
+        self.padding_start_px = non_negative_or(start_px, 0.0);
+        self.padding_end_px = non_negative_or(end_px, 0.0);
         self
     }
 
@@ -545,8 +535,8 @@ impl ScrollbarVisibility {
     #[must_use]
     pub const fn resolved_track_padding(&self) -> (f32, f32) {
         (
-            sanitized_padding(self.padding_start_px),
-            sanitized_padding(self.padding_end_px),
+            non_negative_or(self.padding_start_px, 0.0),
+            non_negative_or(self.padding_end_px, 0.0),
         )
     }
 
@@ -665,7 +655,7 @@ impl ScrollbarVisibility {
     /// Non-finite or negative values resolve to `0`.
     #[must_use]
     pub const fn with_main_axis_margin(mut self, margin_px: f32) -> Self {
-        self.main_axis_margin_px = sanitized_padding(margin_px);
+        self.main_axis_margin_px = non_negative_or(margin_px, 0.0);
         self
     }
 
@@ -676,7 +666,7 @@ impl ScrollbarVisibility {
     /// Non-finite or negative values resolve to `0`.
     #[must_use]
     pub const fn with_cross_axis_margin(mut self, margin_px: f32) -> Self {
-        self.cross_axis_margin_px = sanitized_padding(margin_px);
+        self.cross_axis_margin_px = non_negative_or(margin_px, 0.0);
         self
     }
 
@@ -684,14 +674,14 @@ impl ScrollbarVisibility {
     /// finite and non-negative, otherwise `0`.
     #[must_use]
     pub const fn resolved_main_axis_margin_px(&self) -> f32 {
-        sanitized_padding(self.main_axis_margin_px)
+        non_negative_or(self.main_axis_margin_px, 0.0)
     }
 
     /// Cross-axis margin after resolution (see
     /// [`Self::resolved_main_axis_margin_px`]).
     #[must_use]
     pub const fn resolved_cross_axis_margin_px(&self) -> f32 {
-        sanitized_padding(self.cross_axis_margin_px)
+        non_negative_or(self.cross_axis_margin_px, 0.0)
     }
 
     /// Traversable track length for a viewport main extent: the
