@@ -56,7 +56,7 @@ use super::text_layout_metrics::TextLayoutMetrics;
 use super::text_limits::{UiTextLimits, UiTextTruncationState};
 use super::text_scaler_sync::UiTextBaseFontSize;
 use crate::core::{IntoUiElement, Styled, UiStyle};
-use crate::input::{OverlayAnchorPlacement, OverlayPortal, TextSelectionPolicy};
+use crate::input::{OverlayAnchorPlacement, OverlayPortal, PointerSpace, TextSelectionPolicy};
 use crate::text::grapheme_count;
 use crate::text_edit_selection::TextAffinity;
 use bevy::clipboard::Clipboard;
@@ -67,7 +67,7 @@ use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::lifecycle::{HookContext, RemovedComponents};
 use bevy::ecs::observer::On;
 use bevy::ecs::query::{Changed, Or};
-use bevy::ecs::system::{Commands, Query, ResMut};
+use bevy::ecs::system::{Commands, Query, ResMut, SystemParam};
 use bevy::ecs::world::DeferredWorld;
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
@@ -802,27 +802,45 @@ fn spawn_selectable_toolbar(
     portal_entity
 }
 
-/// Resolves the grapheme hit under a pointer position from one
-/// owner's already-fetched layout snapshot (shared by the
-/// press/drag observers and the handle drag observer).
-pub(super) fn selectable_text_hit(
-    state: &SelectableTextState,
-    layout: &TextLayoutInfo,
-    computed: &ComputedNode,
-    transform: &UiGlobalTransform,
-    position: Vec2,
-) -> Option<TextGlyphHit> {
-    grapheme_hit_at_pointer(
-        position,
-        layout,
-        computed,
-        transform,
-        &state.painted_segment_counts(),
-        state
-            .painted_segments_grapheme_total()
-            .max(state.core.grapheme_len()),
-        state.core.grapheme_len(),
-    )
+/// Laid-out texts of the selectable owners, for the pointer hit tests
+/// of the press, drag, and handle observers.
+#[derive(SystemParam)]
+pub(super) struct SelectableTextLayouts<'w, 's> {
+    texts: Query<
+        'w,
+        's,
+        (
+            &'static TextLayoutInfo,
+            &'static ComputedNode,
+            &'static UiGlobalTransform,
+        ),
+    >,
+    space: PointerSpace<'w>,
+}
+
+impl SelectableTextLayouts<'_, '_> {
+    /// Resolves the grapheme under a pointer `position` in the text of
+    /// `owner`; `None` before the first layout pass.
+    pub(super) fn hit(
+        &self,
+        owner: Entity,
+        state: &SelectableTextState,
+        position: Vec2,
+    ) -> Option<TextGlyphHit> {
+        let (layout, computed, transform) =
+            self.texts.get(resolved_text_entity(owner, state)).ok()?;
+        grapheme_hit_at_pointer(
+            self.space.to_physical(position, computed),
+            layout,
+            computed,
+            transform,
+            &state.painted_segment_counts(),
+            state
+                .painted_segments_grapheme_total()
+                .max(state.core.grapheme_len()),
+            state.core.grapheme_len(),
+        )
+    }
 }
 
 /// Press observer: places the caret under the pointer, or selects
@@ -833,12 +851,7 @@ pub(super) fn selectable_text_hit(
 fn on_selectable_pointer_press(
     press: On<PointerPress>,
     mut states: Query<&mut SelectableTextState>,
-    layouts: Query<(
-        Entity,
-        Option<&TextLayoutInfo>,
-        Option<&ComputedNode>,
-        Option<&UiGlobalTransform>,
-    )>,
+    layouts: SelectableTextLayouts,
     handles: Query<&SelectionHandle>,
 ) {
     if press.button != PointerButton::Primary
@@ -854,14 +867,7 @@ fn on_selectable_pointer_press(
         if !state.can_select() {
             return;
         }
-        let text_entity = resolved_text_entity(owner, state);
-        let Ok((_, layout, computed, transform)) = layouts.get(text_entity) else {
-            return;
-        };
-        let (Some(layout), Some(computed), Some(transform)) = (layout, computed, transform) else {
-            return;
-        };
-        selectable_text_hit(state, layout, computed, transform, press.pointer.position)
+        layouts.hit(owner, state, press.pointer.position)
     };
     let Some(hit) = hit else {
         return;
@@ -883,12 +889,7 @@ fn on_selectable_pointer_press(
 fn on_selectable_pointer_drag(
     drag: On<PointerDrag>,
     mut states: Query<&mut SelectableTextState>,
-    layouts: Query<(
-        Entity,
-        Option<&TextLayoutInfo>,
-        Option<&ComputedNode>,
-        Option<&UiGlobalTransform>,
-    )>,
+    layouts: SelectableTextLayouts,
     handles: Query<&SelectionHandle>,
 ) {
     if is_selection_handle(drag.original_event_target(), &handles) {
@@ -902,14 +903,7 @@ fn on_selectable_pointer_drag(
         if !state.can_select() {
             return;
         }
-        let text_entity = resolved_text_entity(owner, state);
-        let Ok((_, layout, computed, transform)) = layouts.get(text_entity) else {
-            return;
-        };
-        let (Some(layout), Some(computed), Some(transform)) = (layout, computed, transform) else {
-            return;
-        };
-        selectable_text_hit(state, layout, computed, transform, drag.pointer.position)
+        layouts.hit(owner, state, drag.pointer.position)
     };
     let Some(hit) = hit else {
         return;
@@ -1336,12 +1330,19 @@ mod tests {
     /// 5/15/.../105 in a 110x20 box, the Md3 fixture shape), inserted
     /// on the owner's text entity.
     fn insert_line_layout(app: &mut App, root: Entity) {
+        insert_scaled_line_layout(app, root, 1.0);
+    }
+
+    /// [`insert_line_layout`] in a window with the scale factor `scale`:
+    /// layout, node, and transform are in physical pixels.
+    fn insert_scaled_line_layout(app: &mut App, root: Entity, scale: f32) {
         let text_entity = owner_state(app, root).text_entity();
         let layout = TextLayoutInfo {
-            scale_factor: 1.0,
+            scale_factor: scale,
             glyphs: (0..11)
                 .map(|index| PositionedGlyph {
-                    position: Vec2::new((crate::numeric::usize_to_f32(index) + 0.5) * 10.0, 10.0),
+                    position: Vec2::new((crate::numeric::usize_to_f32(index) + 0.5) * 10.0, 10.0)
+                        * scale,
                     atlas_info: GlyphAtlasInfo {
                         texture: AssetId::default(),
                         rect: Rect::new(0.0, 0.0, 10.0, 20.0),
@@ -1352,19 +1353,19 @@ mod tests {
                     line_index: 0,
                 })
                 .collect(),
-            size: Vec2::new(110.0, 20.0),
+            size: Vec2::new(110.0, 20.0) * scale,
             ..TextLayoutInfo::default()
         };
         let computed = ComputedNode {
-            size: Vec2::new(110.0, 20.0),
-            content_size: Vec2::new(110.0, 20.0),
-            inverse_scale_factor: 1.0,
+            size: Vec2::new(110.0, 20.0) * scale,
+            content_size: Vec2::new(110.0, 20.0) * scale,
+            inverse_scale_factor: 1.0 / scale,
             ..ComputedNode::default()
         };
         app.world_mut().entity_mut(text_entity).insert((
             layout,
             computed,
-            UiGlobalTransform::from_translation(Vec2::new(55.0, 10.0)),
+            UiGlobalTransform::from_translation(Vec2::new(55.0, 10.0) * scale),
         ));
     }
 
@@ -1438,6 +1439,26 @@ mod tests {
             Some(&Visibility::Hidden),
             "no caret paints while show_cursor is false"
         );
+    }
+
+    /// Pointer positions are logical window pixels, the text layout is
+    /// physical (issue #134).
+    #[test]
+    fn press_and_drag_hit_the_pointed_character_on_hidpi() {
+        for scale in [1.25, 2.0] {
+            let mut app = test_app();
+            let root = spawn_selectable(&mut app, UiSelectableText::new("hello world"));
+            insert_scaled_line_layout(&mut app, root, scale);
+
+            press(&mut app, root, Vec2::new(65.0, 10.0), 1);
+            assert_eq!(owner_state(&app, root).cursor(), 6, "scale factor {scale}");
+            drag(&mut app, root, Vec2::new(25.0, 10.0));
+            assert_eq!(
+                owner_state(&app, root).selection_range(),
+                Some((2, 6)),
+                "scale factor {scale}"
+            );
+        }
     }
 
     // WP-11/M01 pointer parity (Flutter `editable_text.dart:1668-1678`,

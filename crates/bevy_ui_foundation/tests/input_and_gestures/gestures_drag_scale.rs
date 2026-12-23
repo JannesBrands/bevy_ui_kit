@@ -33,10 +33,11 @@ use bevy::picking::events::{
     Pointer, PointerDrag, PointerDragEnd, PointerDragStart, PointerPress, PointerRelease,
 };
 use bevy::picking::pointer::{Location, PointerButton, PointerId};
+use bevy::ui::{ComputedNode, UiGlobalTransform};
 use bevy_ui_foundation::input::{
-    DragGestureState, DragStartDetails, DragUpdateDetails, GestureArenaKind, GestureConfig,
-    GestureDetector, GestureDragStarted, GesturePointerKind, ScaleEndDetails, ScaleUpdateDetails,
-    compute_slops,
+    DragDownDetails, DragGestureState, DragStartDetails, DragUpdateDetails, GestureArenaKind,
+    GestureConfig, GestureDetector, GestureDragStarted, GesturePointerKind, ScaleEndDetails,
+    ScaleUpdateDetails, compute_slops,
 };
 use bevy_ui_foundation::prelude::*;
 
@@ -136,6 +137,40 @@ fn compute_slops_matches_flutter_kind_table() {
     broken.pan_slop_dp = -3.0;
     let touch = compute_slops(GesturePointerKind::Touch, &broken);
     assert_eq!((touch.hit, touch.pan, touch.scale), (18.0, 36.0, 18.0));
+}
+
+/// `local_position` is in logical pixels like `global_position`, also in
+/// a window with a scale factor, where nodes are laid out in physical
+/// pixels (issue #134).
+#[test]
+fn drag_local_position_is_logical_on_hidpi() {
+    let scale = 2.0;
+    let mut app = gesture_test_app();
+    let downs = Arc::new(Mutex::new(Vec::<DragDownDetails>::new()));
+    let detector = {
+        let downs = Arc::clone(&downs);
+        let mut commands = app.world_mut().commands();
+        let entity = GestureDetector::new()
+            .opaque()
+            .on_drag_down(move |_, details| downs.lock().unwrap().push(details))
+            .spawn_into(&mut commands, None);
+        app.world_mut().flush();
+        entity
+    };
+    app.world_mut().entity_mut(detector).insert((
+        ComputedNode {
+            size: Vec2::new(100.0, 40.0) * scale,
+            inverse_scale_factor: 1.0 / scale,
+            ..ComputedNode::default()
+        },
+        UiGlobalTransform::from_translation(Vec2::new(150.0, 100.0) * scale),
+    ));
+
+    press(&mut app, detector, PointerId::Mouse, 175.0, 110.0);
+
+    let downs = downs.lock().unwrap();
+    assert_eq!(downs[0].global_position, Vec2::new(175.0, 110.0));
+    assert_eq!(downs[0].local_position, Vec2::new(25.0, 10.0));
 }
 
 /// Full touch drag lifecycle: no start inside the 18 px hit slop, start on

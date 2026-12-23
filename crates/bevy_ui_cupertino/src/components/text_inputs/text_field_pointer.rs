@@ -20,6 +20,7 @@ use super::{
     CupertinoTextMagnifier, Entity, InputFocus, On, Query, ResMut,
 };
 use bevy::ecs::hierarchy::ChildOf;
+use bevy::ecs::system::SystemParam;
 use bevy::math::Vec2;
 use bevy::picking::events::{PointerCancel, PointerDrag, PointerDragEnd, PointerPress};
 use bevy::picking::pointer::PointerButton;
@@ -27,82 +28,81 @@ use bevy::text::TextLayoutInfo;
 use bevy::ui::{ComputedNode, UiGlobalTransform};
 use bevy_ui_foundation::text::grapheme_count;
 use bevy_ui_foundation::{
-    SelectionHandle, TextGlyphHit, grapheme_hit_at_pointer, is_selection_handle,
+    PointerSpace, SelectionHandle, TextGlyphHit, grapheme_hit_at_pointer, is_selection_handle,
     text_layout_pointer_position,
 };
 
-/// Resolves the grapheme hit under a pointer position for `state` via
-/// the shared foundation glyph-hit helper (found-text WP-6/T14, ported
-/// from this module): the value node's layout info when present, a
-/// proportional content-width fallback otherwise. `None` when no
-/// usable layout exists (headless hosts without a layout pass):
-/// callers then only focus.
-fn pointer_grapheme_hit(
-    state: &CupertinoTextFieldState,
-    layout: Option<&TextLayoutInfo>,
-    computed: Option<&ComputedNode>,
-    transform: Option<&UiGlobalTransform>,
-    pointer_position: Vec2,
-) -> Option<TextGlyphHit> {
-    let (main, spans) = value_text_segments(state);
-    let mut segment_graphemes = vec![grapheme_count(&main)];
-    segment_graphemes.extend(spans.iter().map(|(text, _)| grapheme_count(text)));
-    let total_display: usize = segment_graphemes.iter().sum();
-    grapheme_hit_at_pointer(
-        pointer_position,
-        layout?,
-        computed?,
-        transform?,
-        &segment_graphemes,
-        total_display,
-        state.grapheme_len(),
-    )
+/// Laid-out value texts of the fields, for the pointer observers.
+#[derive(SystemParam)]
+pub(super) struct ValueTextLayouts<'w, 's> {
+    values: Query<
+        'w,
+        's,
+        (
+            &'static CupertinoTextFieldValueText,
+            &'static TextLayoutInfo,
+            &'static ComputedNode,
+            &'static UiGlobalTransform,
+        ),
+    >,
+    space: PointerSpace<'w>,
 }
 
-/// The pointer position in value-layout coordinates (logical px
-/// from the layout's top-left), for the magnifier gesture stamp
-/// (WP-21-3/CUP-17): the same content point the grapheme hit maps
-/// from, scaled by the value node's inverse scale factor so it
-/// shares the caret-scroll pass's glyph space. `None` without a
-/// usable transform/computed pair.
-fn pointer_layout_dp(
-    computed: &ComputedNode,
-    transform: &UiGlobalTransform,
-    pointer_position: Vec2,
-) -> Option<Vec2> {
-    let content = text_layout_pointer_position(pointer_position, computed, transform)?;
-    let inverse =
-        if computed.inverse_scale_factor.is_finite() && computed.inverse_scale_factor > 0.0 {
-            computed.inverse_scale_factor
-        } else {
-            1.0
-        };
-    Some(content * inverse)
-}
+impl ValueTextLayouts<'_, '_> {
+    /// Layout of the (single) value text owned by `owner`; `None` before
+    /// the first layout pass (headless hosts), where callers then only
+    /// focus.
+    fn layout_of(
+        &self,
+        owner: Entity,
+    ) -> Option<(&TextLayoutInfo, &ComputedNode, &UiGlobalTransform)> {
+        self.values
+            .iter()
+            .find(|(marker, ..)| marker.owner == owner)
+            .map(|(_, layout, computed, transform)| (layout, computed, transform))
+    }
 
-/// Shared lookup for the pointer observers: the value-layout components of
-/// the (single) value text owned by `owner`.
-fn value_layout_for(
-    owner: Entity,
-    values: &Query<(
-        &CupertinoTextFieldValueText,
-        Option<&TextLayoutInfo>,
-        Option<&ComputedNode>,
-        Option<&UiGlobalTransform>,
-    )>,
-) -> Option<(
-    Option<TextLayoutInfo>,
-    Option<ComputedNode>,
-    Option<UiGlobalTransform>,
-)> {
-    // Clone the small layout snapshots out so callers do not hold queries
-    // across the state mutation below.
-    values
-        .iter()
-        .find(|(marker, ..)| marker.owner == owner)
-        .map(|(_, layout, computed, transform)| {
-            (layout.cloned(), computed.copied(), transform.copied())
-        })
+    /// Resolves the grapheme under a pointer position for `state` via the
+    /// shared foundation glyph-hit helper.
+    fn hit(
+        &self,
+        owner: Entity,
+        state: &CupertinoTextFieldState,
+        pointer_position: Vec2,
+    ) -> Option<TextGlyphHit> {
+        let (layout, computed, transform) = self.layout_of(owner)?;
+        let (main, spans) = value_text_segments(state);
+        let mut segment_graphemes = vec![grapheme_count(&main)];
+        segment_graphemes.extend(spans.iter().map(|(text, _)| grapheme_count(text)));
+        let total_display: usize = segment_graphemes.iter().sum();
+        grapheme_hit_at_pointer(
+            self.space.to_physical(pointer_position, computed),
+            layout,
+            computed,
+            transform,
+            &segment_graphemes,
+            total_display,
+            state.grapheme_len(),
+        )
+    }
+
+    /// The pointer position in value-layout coordinates (logical px from
+    /// the layout's top-left), for the magnifier gesture stamp
+    /// (WP-21-3/CUP-17): the same content point the grapheme hit maps
+    /// from, scaled by the value node's inverse scale factor so it shares
+    /// the caret-scroll pass's glyph space.
+    fn gesture_dp(&self, owner: Entity, pointer_position: Vec2) -> Option<Vec2> {
+        let (_, computed, transform) = self.layout_of(owner)?;
+        let physical = self.space.to_physical(pointer_position, computed);
+        let content = text_layout_pointer_position(physical, computed, transform)?;
+        let inverse =
+            if computed.inverse_scale_factor.is_finite() && computed.inverse_scale_factor > 0.0 {
+                computed.inverse_scale_factor
+            } else {
+                1.0
+            };
+        Some(content * inverse)
+    }
 }
 
 /// Observer: pressing (or double/triple-pressing) the field surface places
@@ -112,12 +112,7 @@ pub(super) fn on_text_field_pointer_press(
     press: On<PointerPress>,
     surfaces: Query<&CupertinoTextFieldSurface>,
     mut states: Query<&mut CupertinoTextFieldState>,
-    values: Query<(
-        &CupertinoTextFieldValueText,
-        Option<&TextLayoutInfo>,
-        Option<&ComputedNode>,
-        Option<&UiGlobalTransform>,
-    )>,
+    values: ValueTextLayouts,
     handles: Query<&SelectionHandle>,
     mut focus: Option<ResMut<InputFocus>>,
 ) {
@@ -138,15 +133,7 @@ pub(super) fn on_text_field_pointer_press(
         if state.disabled {
             return;
         }
-        value_layout_for(owner, &values).and_then(|(layout, computed, transform)| {
-            pointer_grapheme_hit(
-                state,
-                layout.as_ref(),
-                computed.as_ref(),
-                transform.as_ref(),
-                press.pointer.position,
-            )
-        })
+        values.hit(owner, state, press.pointer.position)
     };
     focus_text_field(owner, &mut states, focus.as_deref_mut());
     let Some(hit) = hit else {
@@ -176,12 +163,7 @@ pub(super) fn on_text_field_pointer_drag(
     drag: On<PointerDrag>,
     surfaces: Query<&CupertinoTextFieldSurface>,
     mut states: Query<&mut CupertinoTextFieldState>,
-    values: Query<(
-        &CupertinoTextFieldValueText,
-        Option<&TextLayoutInfo>,
-        Option<&ComputedNode>,
-        Option<&UiGlobalTransform>,
-    )>,
+    values: ValueTextLayouts,
     handles: Query<&SelectionHandle>,
     mut magnifiers: Query<&mut CupertinoTextMagnifier>,
 ) {
@@ -195,7 +177,6 @@ pub(super) fn on_text_field_pointer_drag(
         return;
     };
     let owner = surface.owner;
-    let layout_snapshot = value_layout_for(owner, &values);
     let hit = {
         let Ok(state) = states.get(owner) else {
             return;
@@ -203,17 +184,7 @@ pub(super) fn on_text_field_pointer_drag(
         if state.disabled {
             return;
         }
-        layout_snapshot
-            .as_ref()
-            .and_then(|(layout, computed, transform)| {
-                pointer_grapheme_hit(
-                    state,
-                    layout.as_ref(),
-                    computed.as_ref(),
-                    transform.as_ref(),
-                    drag.pointer.position,
-                )
-            })
+        values.hit(owner, state, drag.pointer.position)
     };
     let Some(hit) = hit else {
         return;
@@ -226,15 +197,7 @@ pub(super) fn on_text_field_pointer_drag(
     // WP-21-3/CUP-17: the drag also drives the magnifier loupe
     // over the caret (Flutter `updateMagnifier`,
     // `widgets/text_selection.dart:858-908`).
-    let gesture = layout_snapshot
-        .as_ref()
-        .and_then(|(_, computed, transform)| match (computed, transform) {
-            (Some(computed), Some(transform)) => {
-                pointer_layout_dp(computed, transform, drag.pointer.position)
-            }
-            _ => None,
-        });
-    if let Some(gesture) = gesture {
+    if let Some(gesture) = values.gesture_dp(owner, drag.pointer.position) {
         note_magnifier_gesture(&mut magnifiers, owner, gesture, None);
     }
 }
@@ -250,12 +213,7 @@ pub(super) fn on_text_field_selection_handle_drag(
     mut drag: On<PointerDrag>,
     handles: Query<&CupertinoTextFieldSelectionHandle>,
     mut states: Query<&mut CupertinoTextFieldState>,
-    values: Query<(
-        &CupertinoTextFieldValueText,
-        Option<&TextLayoutInfo>,
-        Option<&ComputedNode>,
-        Option<&UiGlobalTransform>,
-    )>,
+    values: ValueTextLayouts,
     mut magnifiers: Query<&mut CupertinoTextMagnifier>,
 ) {
     drag.propagate(false);
@@ -263,7 +221,6 @@ pub(super) fn on_text_field_selection_handle_drag(
         return;
     };
     let (owner, side) = (handle.owner, handle.side);
-    let layout_snapshot = value_layout_for(owner, &values);
     let hit = {
         let Ok(state) = states.get(owner) else {
             return;
@@ -271,17 +228,7 @@ pub(super) fn on_text_field_selection_handle_drag(
         if state.disabled {
             return;
         }
-        layout_snapshot
-            .as_ref()
-            .and_then(|(layout, computed, transform)| {
-                pointer_grapheme_hit(
-                    state,
-                    layout.as_ref(),
-                    computed.as_ref(),
-                    transform.as_ref(),
-                    drag.pointer.position,
-                )
-            })
+        values.hit(owner, state, drag.pointer.position)
     };
     let Some(hit) = hit else {
         return;
@@ -296,15 +243,7 @@ pub(super) fn on_text_field_selection_handle_drag(
     // (Flutter shows it from the handle pan recognizers,
     // `widgets/text_selection.dart:782,952`); the focal point
     // tracks the dragged endpoint.
-    let gesture = layout_snapshot
-        .as_ref()
-        .and_then(|(_, computed, transform)| match (computed, transform) {
-            (Some(computed), Some(transform)) => {
-                pointer_layout_dp(computed, transform, drag.pointer.position)
-            }
-            _ => None,
-        });
-    if let Some(gesture) = gesture {
+    if let Some(gesture) = values.gesture_dp(owner, drag.pointer.position) {
         note_magnifier_gesture(&mut magnifiers, owner, gesture, Some(side));
     }
 }
