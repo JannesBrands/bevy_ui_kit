@@ -30,6 +30,7 @@ pub use direction::{
     effective_motion_duration_secs, mirror_alignment, mirror_edge_insets,
     resolve_horizontal_direction, resolve_logical_edge,
 };
+pub(crate) use focus::Md3FocusRingSuppressed;
 pub use focus::{
     Md3FocusRing, Md3FocusRingPolicy, Md3FocusTraversal, Md3KeyboardAction, Md3KeyboardActivated,
     Md3KeyboardDismissed, Md3NativeKeyboardActivation, TRAVERSAL_KEYS,

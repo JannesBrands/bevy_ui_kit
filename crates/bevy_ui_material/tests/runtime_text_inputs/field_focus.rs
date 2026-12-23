@@ -22,16 +22,20 @@ use bevy::prelude::{Node, Visibility};
 
 use bevy::ui::{BorderColor, Outline, UiRect, Val};
 
+use bevy::input_focus::tab_navigation::TabIndex;
+
 use bevy_ui_material::components::text_inputs::{
-    Md3NativeTextInput, Md3TextField, Md3TextFieldCaret, Md3TextFieldPlaceholderText,
-    Md3TextFieldValueText, Md3TextFieldVariant,
+    Md3InputBorder, Md3NativeTextInput, Md3TextField, Md3TextFieldCaret,
+    Md3TextFieldPlaceholderText, Md3TextFieldState, Md3TextFieldValueText, Md3TextFieldVariant,
 };
 
 use bevy_ui_material::core::a11y::{Md3FocusRing, Md3FocusTraversal};
 
 use bevy_ui_material::core::interaction::Md3LongPress;
 
-use bevy_ui_material::{Md3Theme, SemanticToken, ThemeBorderColor};
+use bevy_ui_material::{
+    Md3InputBorderSpec, Md3InputDecorationThemeData, Md3Theme, SemanticToken, ThemeBorderColor,
+};
 
 /// Observes `FocusGained` and records the causes that reached the widget.
 fn observe_focus_gained(app: &mut App, entity: Entity) -> Arc<Mutex<Vec<FocusCause>>> {
@@ -392,4 +396,311 @@ fn focus_loss_restores_border_ring_and_interaction_state() {
         component::<BorderColor>(&app, field),
         BorderColor::all(scheme.on_surface_variant)
     );
+}
+
+/// Asserts the keyboard focus ring paints nothing on `field`.
+fn assert_no_visible_ring(app: &App, field: Entity) {
+    let ring = component::<Md3FocusRing>(app, field);
+    assert!(!ring.is_visible(), "no visible focus ring");
+    assert!(
+        app.world()
+            .get::<Outline>(field)
+            .is_none_or(|outline| outline.width == Val::Px(0.0)),
+        "no visible ring outline is painted"
+    );
+}
+
+/// Keyboard focus on an outlined field paints the 2 dp `primary` outline
+/// border but no keyboard focus ring: the ring would cut through the
+/// floated label sitting on the top border, and the border change already
+/// signals focus (Flutter draws no ring on text fields).
+#[test]
+fn outlined_field_keyboard_focus_shows_border_without_ring() {
+    let mut app = test_app();
+    let field = spawn_ui(&mut app, |parent, theme| {
+        Md3TextField::new("Place")
+            .variant(Md3TextFieldVariant::Outlined)
+            .spawn(parent, theme)
+    });
+    settle(&mut app);
+
+    app.world_mut().resource_mut::<Md3FocusTraversal>().order = vec![field];
+    press_key(&mut app, KeyCode::Tab);
+    tick(&mut app, Duration::ZERO);
+    tick(&mut app, Duration::from_millis(167));
+
+    assert!(field_state(&app, field).focused, "Tab reaches the field");
+    assert!(interaction(&app, field).focused);
+    assert_no_visible_ring(&app, field);
+    assert_eq!(
+        component::<Node>(&app, text_field_container(&app, field)).border,
+        UiRect::new(Val::Px(2.0), Val::Px(2.0), Val::Px(2.0), Val::Px(2.0))
+    );
+    assert_eq!(
+        component::<ThemeBorderColor>(&app, field).0,
+        SemanticToken::Primary
+    );
+}
+
+/// Filled, borderless, and undecorated fields have no outline border that
+/// changes on focus, so they keep the keyboard focus ring.
+#[test]
+fn filled_borderless_and_undecorated_fields_keep_keyboard_focus_ring() {
+    let mut app = test_app();
+    let filled = spawn_ui(&mut app, |parent, theme| {
+        Md3TextField::new("Name").spawn(parent, theme)
+    });
+    let borderless = spawn_ui(&mut app, |parent, theme| {
+        Md3TextField::new("Code")
+            .border(Md3InputBorder::None)
+            .spawn(parent, theme)
+    });
+    let undecorated = spawn_ui(&mut app, |parent, theme| {
+        Md3TextField::new("Bare")
+            .decoration_enabled(false)
+            .spawn(parent, theme)
+    });
+    settle(&mut app);
+
+    for field in [filled, borderless, undecorated] {
+        app.world_mut().resource_mut::<Md3FocusTraversal>().order = vec![field];
+        press_key(&mut app, KeyCode::Tab);
+        tick(&mut app, Duration::ZERO);
+        assert!(field_state(&app, field).focused, "Tab reaches the field");
+        let ring = component::<Md3FocusRing>(&app, field);
+        assert!(ring.is_visible(), "keyboard focus paints the ring");
+        let outline = component::<Outline>(&app, field);
+        assert_eq!(outline.width, Val::Px(3.0));
+        assert_eq!(outline.offset, Val::Px(2.0));
+    }
+}
+
+/// Disabling and re-enabling an outlined field must not bring the focus
+/// ring back: the re-enabled field regains its tab stop, and keyboard
+/// focus still shows only the 2 dp focus border.
+#[test]
+fn disable_then_enable_outlined_field_does_not_restore_ring() {
+    let mut app = test_app();
+    let field = spawn_ui(&mut app, |parent, theme| {
+        Md3TextField::new("Place")
+            .variant(Md3TextFieldVariant::Outlined)
+            .spawn(parent, theme)
+    });
+    settle(&mut app);
+
+    app.world_mut().resource_mut::<Md3FocusTraversal>().order = vec![field];
+    press_key(&mut app, KeyCode::Tab);
+    tick(&mut app, Duration::from_millis(167));
+    assert_no_visible_ring(&app, field);
+
+    app.world_mut()
+        .get_mut::<Md3TextFieldState>(field)
+        .expect("field state")
+        .enabled = false;
+    tick(&mut app, Duration::ZERO);
+    tick(&mut app, Duration::ZERO);
+    assert!(
+        app.world().get::<Md3FocusRing>(field).is_none(),
+        "a disabled field parks its focus ring"
+    );
+    assert!(
+        app.world().get::<TabIndex>(field).is_none(),
+        "a disabled field leaves the tab order"
+    );
+
+    app.world_mut()
+        .get_mut::<Md3TextFieldState>(field)
+        .expect("field state")
+        .enabled = true;
+    tick(&mut app, Duration::ZERO);
+    tick(&mut app, Duration::ZERO);
+    assert!(
+        app.world().get::<TabIndex>(field).is_some(),
+        "re-enabling restores the tab stop"
+    );
+
+    press_key(&mut app, KeyCode::Tab);
+    tick(&mut app, Duration::from_millis(167));
+    assert!(
+        field_state(&app, field).focused,
+        "Tab reaches the field again"
+    );
+    assert_no_visible_ring(&app, field);
+    assert_eq!(
+        component::<Node>(&app, text_field_container(&app, field)).border,
+        UiRect::new(Val::Px(2.0), Val::Px(2.0), Val::Px(2.0), Val::Px(2.0))
+    );
+    assert_eq!(
+        component::<ThemeBorderColor>(&app, field).0,
+        SemanticToken::Primary
+    );
+}
+
+/// Switching the variant at runtime toggles the ring: a filled field
+/// switched to outlined loses the ring to its 2 dp outline border, and
+/// switching back restores the ring.
+#[test]
+fn runtime_variant_switch_toggles_ring_suppression() {
+    let mut app = test_app();
+    let field = spawn_ui(&mut app, |parent, theme| {
+        Md3TextField::new("Name").spawn(parent, theme)
+    });
+    settle(&mut app);
+
+    app.world_mut().resource_mut::<Md3FocusTraversal>().order = vec![field];
+    press_key(&mut app, KeyCode::Tab);
+    tick(&mut app, Duration::from_millis(167));
+    assert!(
+        component::<Md3FocusRing>(&app, field).is_visible(),
+        "filled field paints the ring"
+    );
+
+    app.world_mut()
+        .get_mut::<Md3TextFieldState>(field)
+        .expect("field state")
+        .variant = Md3TextFieldVariant::Outlined;
+    tick(&mut app, Duration::ZERO);
+    tick(&mut app, Duration::from_millis(167));
+    assert_no_visible_ring(&app, field);
+    assert_eq!(
+        component::<Node>(&app, text_field_container(&app, field)).border,
+        UiRect::new(Val::Px(2.0), Val::Px(2.0), Val::Px(2.0), Val::Px(2.0))
+    );
+
+    app.world_mut()
+        .get_mut::<Md3TextFieldState>(field)
+        .expect("field state")
+        .variant = Md3TextFieldVariant::Filled;
+    tick(&mut app, Duration::ZERO);
+    tick(&mut app, Duration::from_millis(167));
+    assert!(
+        component::<Md3FocusRing>(&app, field).is_visible(),
+        "switching back to filled restores the ring"
+    );
+    assert_eq!(
+        component::<Node>(&app, text_field_container(&app, field)).border,
+        UiRect::bottom(Val::Px(2.0))
+    );
+}
+
+/// Builds one themed outline border spec (kind, colour role, side width).
+const fn outline_spec(color: SemanticToken, width_dp: f32) -> Md3InputBorderSpec {
+    Md3InputBorderSpec::new()
+        .with_kind(Md3InputBorder::Outline)
+        .with_color(color)
+        .with_width_dp(width_dp)
+}
+
+/// An outlined field whose themed focused border is identical to its
+/// enabled border has no visible focus change of its own, so it keeps the
+/// keyboard ring. A runtime theme change that makes the focused border
+/// differ suppresses the ring again, and a width-0 focused border (which
+/// paints nothing on focus) restores it.
+#[test]
+fn outlined_field_with_unchanging_themed_focus_border_keeps_ring() {
+    let mut app = test_app();
+    app.world_mut()
+        .resource_mut::<Md3Theme>()
+        .input_decoration_theme = Some(Md3InputDecorationThemeData {
+        enabled_border: Some(outline_spec(SemanticToken::Outline, 1.0)),
+        focused_border: Some(outline_spec(SemanticToken::Outline, 1.0)),
+        ..Md3InputDecorationThemeData::default()
+    });
+    let field = spawn_ui(&mut app, |parent, theme| {
+        Md3TextField::new("Place")
+            .variant(Md3TextFieldVariant::Outlined)
+            .spawn(parent, theme)
+    });
+    settle(&mut app);
+
+    app.world_mut().resource_mut::<Md3FocusTraversal>().order = vec![field];
+    press_key(&mut app, KeyCode::Tab);
+    tick(&mut app, Duration::from_millis(167));
+    assert!(
+        component::<Md3FocusRing>(&app, field).is_visible(),
+        "identical themed borders keep the ring"
+    );
+    assert_eq!(
+        component::<ThemeBorderColor>(&app, field).0,
+        SemanticToken::Outline
+    );
+
+    // Runtime theme change: the focused border now differs, so the field
+    // signals focus itself and the ring stands down.
+    if let Some(theme_data) = app
+        .world_mut()
+        .resource_mut::<Md3Theme>()
+        .input_decoration_theme
+        .as_mut()
+    {
+        theme_data.focused_border = Some(outline_spec(SemanticToken::Primary, 2.0));
+    }
+    tick(&mut app, Duration::ZERO);
+    tick(&mut app, Duration::from_millis(167));
+    assert_no_visible_ring(&app, field);
+    assert_eq!(
+        component::<ThemeBorderColor>(&app, field).0,
+        SemanticToken::Primary
+    );
+    assert_eq!(
+        component::<Node>(&app, text_field_container(&app, field)).border,
+        UiRect::new(Val::Px(2.0), Val::Px(2.0), Val::Px(2.0), Val::Px(2.0))
+    );
+
+    // A width-0 focused border paints nothing on focus: a keyboard user
+    // would see no focus at all, so the ring returns.
+    if let Some(theme_data) = app
+        .world_mut()
+        .resource_mut::<Md3Theme>()
+        .input_decoration_theme
+        .as_mut()
+    {
+        theme_data.focused_border = Some(outline_spec(SemanticToken::Primary, 0.0));
+    }
+    tick(&mut app, Duration::ZERO);
+    tick(&mut app, Duration::from_millis(167));
+    assert!(
+        component::<Md3FocusRing>(&app, field).is_visible(),
+        "width-0 focused border keeps the ring"
+    );
+}
+
+/// Tab traversal still reaches an outlined field (and steps past it
+/// correctly): the tab stop, focus flag, and interaction state are
+/// unchanged by the missing ring.
+#[test]
+fn tab_traversal_reaches_outlined_field() {
+    let mut app = test_app();
+    let first = spawn_ui(&mut app, |parent, theme| {
+        Md3TextField::new("First").spawn(parent, theme)
+    });
+    let second = spawn_ui(&mut app, |parent, theme| {
+        Md3TextField::new("Second")
+            .variant(Md3TextFieldVariant::Outlined)
+            .spawn(parent, theme)
+    });
+    settle(&mut app);
+
+    app.world_mut().resource_mut::<Md3FocusTraversal>().order = vec![first, second];
+    press_key(&mut app, KeyCode::Tab);
+    tick(&mut app, Duration::ZERO);
+    assert!(
+        field_state(&app, first).focused,
+        "first Tab reaches the first field"
+    );
+    assert!(!field_state(&app, second).focused);
+
+    press_key(&mut app, KeyCode::Tab);
+    tick(&mut app, Duration::ZERO);
+    tick(&mut app, Duration::from_millis(167));
+    assert!(
+        field_state(&app, second).focused,
+        "second Tab reaches the outlined field"
+    );
+    assert!(interaction(&app, second).focused);
+    assert!(
+        app.world().get::<TabIndex>(second).is_some(),
+        "the outlined field keeps its tab stop"
+    );
+    assert_no_visible_ring(&app, second);
 }
