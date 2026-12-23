@@ -750,3 +750,40 @@ fn measured_list_shrink_drops_cache_entries_and_grow_remeasures() {
     let viewport = viewport_state_of(&app, root);
     assert_eq!(viewport.sections[0].measured_item_extents_px[&0], 60.0);
 }
+
+#[test]
+fn measured_list_keeps_its_offsets_while_idle() {
+    let mut app = test_app_with_ui();
+    let height = Arc::new(Mutex::new(80.0));
+    let root = {
+        let mut commands = app.world_mut().commands();
+        let mut view = CustomScrollView::new()
+            .viewport_extent(Vec2::new(400.0, 200.0))
+            .cache_extent_px(100.0)
+            .sliver(SliverSection::measured_list(
+                20,
+                50.0,
+                measured_factory(Arc::clone(&height)),
+            ));
+        view.style_mut().width = Val::Px(400.0);
+        view.style_mut().height = Val::Px(200.0);
+        view.spawn_into(&mut commands, None)
+    };
+    app.world_mut().flush();
+    settle(&mut app, 8);
+    let extents = |app: &bevy::app::App| {
+        viewport_state_of(app, root).sections[0]
+            .effective_item_extents_px
+            .clone()
+            .unwrap()
+    };
+    let before = extents(&app);
+    settle(&mut app, 3);
+    assert!(Arc::ptr_eq(&before, &extents(&app)), "rebuilt while idle");
+
+    // Another measured size updates the offsets.
+    let item = viewport_state_of(&app, root).sections[0].materialized[&0];
+    app.world_mut().get_mut::<Node>(item).unwrap().height = Val::Px(100.0);
+    settle(&mut app, 3);
+    assert_eq!(extents(&app).start_px(1), 100.0);
+}

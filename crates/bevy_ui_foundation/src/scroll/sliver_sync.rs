@@ -10,12 +10,12 @@ use super::sliver::Sliver;
 use super::sliver::SliverGrid;
 use super::sliver::SliverViewportLayout;
 use super::sliver::sane_extent;
-use super::sliver::sane_offset;
 use super::sliver_centered::SliverOffsetMapping;
 use super::sliver_centered::centered_totals;
 use super::sliver_centered::layout_sequence_for_view;
 use super::sliver_centered::resolve_frame_offset;
 use super::sliver_centered::sane_sliver_anchor;
+use super::sliver_extents::SliverItemExtents;
 use super::sliver_measured::SliverMeasuredList;
 use super::sliver_measured::refresh_measure_anchors;
 use super::sliver_paint::SliverPaintOrder;
@@ -77,7 +77,9 @@ pub struct SliverSectionRuntime {
     /// Effective (measured-or-estimated) item extents the current
     /// frame lays the section out with (`None` for every other
     /// section kind, and before the first harvest).
-    pub effective_item_extents_px: Option<Arc<Vec<f32>>>,
+    pub effective_item_extents_px: Option<Arc<SliverItemExtents>>,
+    /// The estimate that [`Self::effective_item_extents_px`] was built with.
+    pub(super) effective_estimate_px: f32,
     /// Cache-window anchor item for the dead-reckoning correction
     /// (the smallest materialized item when the anchor was
     /// baselined; kept while it stays materialized).
@@ -197,39 +199,6 @@ pub(super) const fn vec_with_main_cross(axis: ScrollAxis, main: f32, cross: f32)
     }
 }
 
-/// Item range of a known-extents list intersecting the local
-/// window (cumulative scan; no prefix allocation per frame).
-fn list_window_range(extents: &[f32], window_start: f32, window_end: f32) -> Range<usize> {
-    let start_value = sane_offset(window_start).max(0.0);
-    let end_value = sane_offset(window_end).max(0.0);
-    if extents.is_empty() || end_value <= start_value {
-        return 0..0;
-    }
-    let mut first: Option<usize> = None;
-    let mut last_exclusive = 0_usize;
-    let mut cursor = 0.0_f32;
-    for (index, extent) in extents.iter().enumerate() {
-        let extent = sane_extent(*extent);
-        let item_start = cursor;
-        let item_end = cursor + extent;
-        if extent > 0.0 && item_start < end_value && item_end > start_value {
-            if first.is_none() {
-                first = Some(index);
-            }
-            last_exclusive = index + 1;
-        }
-        cursor = item_end;
-        if cursor >= end_value && first.is_some() {
-            // Items only grow from here; the window is covered.
-            // (Zero-extent items past the window never intersect.)
-            if item_start >= end_value {
-                break;
-            }
-        }
-    }
-    first.map_or(0..0, |start| start..last_exclusive)
-}
-
 /// Item range of `section` intersecting the section-local window
 /// `window_start..window_end` at `cross_axis_extent`.
 /// `effective_item_extents_px` carries a measured section's
@@ -240,7 +209,7 @@ fn section_window_range(
     cross_axis_extent: f32,
     window_start: f32,
     window_end: f32,
-    effective_item_extents_px: Option<&[f32]>,
+    effective_item_extents_px: Option<&SliverItemExtents>,
 ) -> Range<usize> {
     match section {
         SliverSection::Box { extent_px, .. } => {
@@ -259,7 +228,7 @@ fn section_window_range(
             .window_range(window_start, window_end),
         SliverSection::List {
             item_extents_px, ..
-        } => list_window_range(item_extents_px, window_start, window_end),
+        } => item_extents_px.window_range(window_start, window_end),
         SliverSection::MeasuredList {
             item_count,
             estimated_item_extent_px,
@@ -269,7 +238,7 @@ fn section_window_range(
                 SliverMeasuredList::new(*item_count, *estimated_item_extent_px)
                     .window_range(window_start, window_end)
             },
-            |extents| list_window_range(extents, window_start, window_end),
+            |extents| extents.window_range(window_start, window_end),
         ),
         SliverSection::Grid {
             delegate,
@@ -428,13 +397,13 @@ fn reconcile_section(
     // Measured sections lay out (and window) against this frame's
     // effective extents, stashed on the runtime by the sync pass.
     let effective = runtime.effective_item_extents_px.clone();
-    let effective_slice = effective.as_ref().map(|extents| extents.as_slice());
+    let effective = effective.as_deref();
     let range = section_window_range(
         section,
         cross_axis_extent,
         window_start,
         window_end,
-        effective_slice,
+        effective,
     );
     // Boxes and persistent-header children stay materialized once
     // built (a pinned/floating header paints long after its
@@ -470,7 +439,7 @@ fn reconcile_section(
             section_index,
             axis,
             header_layout.map(|layout| layout.child_extent_px),
-            effective_slice,
+            effective,
             container_extent_px,
             reversed,
         );
@@ -573,7 +542,7 @@ fn item_placement(
     section_index: usize,
     axis: ScrollAxis,
     header_child_extent_px: Option<f32>,
-    effective_item_extents_px: Option<&[f32]>,
+    effective_item_extents_px: Option<&SliverItemExtents>,
     container_extent_px: f32,
     reversed: bool,
 ) -> SliverItemPosition {
@@ -596,13 +565,8 @@ fn item_placement(
         SliverSection::List {
             item_extents_px, ..
         } => {
-            let start: f32 = item_extents_px[..index.min(item_extents_px.len())]
-                .iter()
-                .map(|extent| sane_extent(*extent))
-                .sum();
-            let extent = item_extents_px
-                .get(index)
-                .map_or(0.0, |extent| sane_extent(*extent));
+            let start = item_extents_px.start_px(index);
+            let extent = item_extents_px.extent_px(index).unwrap_or(0.0);
             (start, extent, 0.0, sane_extent(cross_axis_extent))
         }
         SliverSection::MeasuredList {
@@ -616,12 +580,10 @@ fn item_placement(
             let (start, extent) = effective_item_extents_px.map_or_else(
                 || (crate::numeric::usize_to_f32(index) * estimate, estimate),
                 |extents| {
-                    let start: f32 = extents[..index.min(extents.len())]
-                        .iter()
-                        .map(|extent| sane_extent(*extent))
-                        .sum();
-                    let extent = extents.get(index).map_or(estimate, |e| sane_extent(*e));
-                    (start, extent)
+                    (
+                        extents.start_px(index),
+                        extents.extent_px(index).unwrap_or(estimate),
+                    )
                 },
             );
             (start, extent, 0.0, sane_extent(cross_axis_extent))

@@ -32,6 +32,7 @@ use super::sliver::SliverPadding;
 use super::sliver::SliverViewportLayout;
 use super::sliver::sane_extent;
 use super::sliver::standard_box_geometry;
+use super::sliver_extents::{SliverItemExtents, item_edges, items_in_window};
 use super::sliver_sync::SliverSectionRuntime;
 use super::sliver_sync::SliverViewportState;
 use super::sliver_view::SliverSection;
@@ -105,14 +106,7 @@ impl SliverMeasuredList {
     /// (dead-reckoned) scroll extent.
     #[must_use]
     pub fn prefix_extents(&self) -> Vec<f32> {
-        let mut prefix = Vec::with_capacity(self.item_count + 1);
-        let mut total = 0.0_f32;
-        prefix.push(0.0);
-        for index in 0..self.item_count {
-            total += self.effective_extent(index);
-            prefix.push(total);
-        }
-        prefix
+        item_edges(self.effective_extents().into_iter())
     }
 
     /// Total dead-reckoned scroll extent (measured where known,
@@ -127,21 +121,7 @@ impl SliverMeasuredList {
     /// `window_start..window_end` under the effective extents.
     #[must_use]
     pub fn window_range(&self, window_start: f32, window_end: f32) -> Range<usize> {
-        let start_value = sane_extent(window_start);
-        let end_value = sane_extent(window_end);
-        if self.item_count == 0 || end_value <= start_value {
-            return 0..0;
-        }
-        let prefix = self.prefix_extents();
-        let start = prefix
-            .partition_point(|&edge| edge <= start_value)
-            .saturating_sub(1)
-            .min(self.item_count);
-        let end = prefix
-            .partition_point(|&edge| edge < end_value)
-            .min(self.item_count)
-            .max(start);
-        start..end
+        items_in_window(&self.prefix_extents(), window_start, window_end)
     }
 
     /// The cache-window anchor: the first item whose trailing edge
@@ -274,21 +254,6 @@ fn measured_effective_extents(
     extents
 }
 
-/// Prefix extent before `anchor_index` under a borrowed measured
-/// map, clamped to the total past the last item (the anchor half
-/// of [`SliverMeasuredList::dead_reckoning_correction`]).
-#[must_use]
-fn measured_prefix_at(
-    measured: &HashMap<usize, f32>,
-    estimated_item_extent_px: f32,
-    item_count: usize,
-    anchor_index: usize,
-) -> f32 {
-    (0..anchor_index.min(item_count))
-        .map(|index| measured_extent_of(measured, estimated_item_extent_px, item_count, index))
-        .sum()
-}
-
 /// Frame-local measured-list sliver carrying only the laid-out
 /// total extent: [`SliverMeasuredList`]'s `layout` is
 /// `standard_box_geometry` over that total, so the sync's
@@ -398,7 +363,10 @@ pub(super) fn refresh_measured_sections(
     }
     for (section_index, item_index, extent) in harvested {
         if let Some(runtime) = state.sections.get_mut(section_index) {
-            runtime.measured_item_extents_px.insert(item_index, extent);
+            let previous = runtime.measured_item_extents_px.insert(item_index, extent);
+            if previous != Some(extent) {
+                runtime.effective_item_extents_px = None;
+            }
         }
     }
 
@@ -412,6 +380,10 @@ pub(super) fn refresh_measured_sections(
     for (section_index, section) in sections.iter().enumerate() {
         if let Some((item_count, _estimated_item_extent_px)) = measured_params(section)
             && let Some(runtime) = state.sections.get_mut(section_index)
+            && runtime
+                .effective_item_extents_px
+                .as_ref()
+                .is_none_or(|extents| extents.len() != item_count)
         {
             runtime
                 .measured_item_extents_px
@@ -435,13 +407,26 @@ pub(super) fn refresh_measured_sections(
             cumulative_spacer += section.scroll_extent(viewport_cross);
             continue;
         };
-        let empty = HashMap::new();
-        let measured = state
-            .sections
-            .get(section_index)
-            .map_or(&empty, |runtime| &runtime.measured_item_extents_px);
-        let effective = measured_effective_extents(measured, estimated_item_extent_px, item_count);
-        let total_extent_px: f32 = effective.iter().sum();
+        let Some(runtime) = state.sections.get_mut(section_index) else {
+            cumulative_spacer += section.scroll_extent(viewport_cross);
+            continue;
+        };
+        // Built again only after a new measurement or another item count or
+        // estimate.
+        let current = runtime.effective_item_extents_px.take().filter(|extents| {
+            extents.len() == item_count
+                && runtime.effective_estimate_px.to_bits() == estimated_item_extent_px.to_bits()
+        });
+        let effective = current.unwrap_or_else(|| {
+            Arc::new(SliverItemExtents::new(measured_effective_extents(
+                &runtime.measured_item_extents_px,
+                estimated_item_extent_px,
+                item_count,
+            )))
+        });
+        runtime.effective_item_extents_px = Some(Arc::clone(&effective));
+        runtime.effective_estimate_px = estimated_item_extent_px;
+        let total_extent_px = effective.total_px();
         // First moved anchor wins this frame (Flutter returns the
         // first correction and re-lays out; here the next frame's
         // re-check applies any remaining delta with its baseline
@@ -454,7 +439,7 @@ pub(super) fn refresh_measured_sections(
                     } else {
                         0.0
                     };
-                    let delta_local = effective.iter().take(anchor).sum::<f32>() - previous;
+                    let delta_local = effective.start_px(anchor) - previous;
                     (
                         delta_local + (cumulative_spacer - runtime.last_spacer_offset_px),
                         delta_local,
@@ -475,9 +460,6 @@ pub(super) fn refresh_measured_sections(
             }
         }
         let tree = effective_measured_tree(section, total_extent_px);
-        if let Some(runtime) = state.sections.get_mut(section_index) {
-            runtime.effective_item_extents_px = Some(Arc::new(effective));
-        }
         // The top-level (possibly padded) extent advances the
         // spacer cursor by the effective tree's scroll extent.
         cumulative_spacer += tree
@@ -509,11 +491,9 @@ pub(super) fn refresh_measure_anchors(
         // Measured lists under padding anchor in list-local terms
         // (WP-26-8/SCROLL-33); the leading pad cancels against the
         // spacer half of the correction delta.
-        let Some((item_count, estimated_item_extent_px)) =
-            sections.get(index).and_then(measured_params)
-        else {
+        if !sections.get(index).is_some_and(contains_measured) {
             continue;
-        };
+        }
         if runtime
             .measure_anchor_index
             .is_some_and(|anchor| runtime.materialized.contains_key(&anchor))
@@ -521,12 +501,10 @@ pub(super) fn refresh_measure_anchors(
             continue;
         }
         if let Some(anchor) = runtime.materialized.keys().min().copied() {
-            let prefix_px = measured_prefix_at(
-                &runtime.measured_item_extents_px,
-                estimated_item_extent_px,
-                item_count,
-                anchor,
-            );
+            let prefix_px = runtime
+                .effective_item_extents_px
+                .as_ref()
+                .map_or(0.0, |extents| extents.start_px(anchor));
             runtime.measure_anchor_index = Some(anchor);
             runtime.measure_anchor_prefix_px = prefix_px;
         } else {

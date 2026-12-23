@@ -26,6 +26,7 @@
 use super::config::AxisDirection;
 use super::notifications::ScrollDirection;
 use super::physics::ScrollAxis;
+use super::sliver_extents::{item_edges, items_in_window};
 use crate::layout::grid_columns_for_extent;
 use crate::numeric::usize_to_f32;
 use std::ops::Range;
@@ -598,33 +599,14 @@ impl SliverList {
     /// trailing entry is the total scroll extent.
     #[must_use]
     pub fn prefix_extents(&self) -> Vec<f32> {
-        let mut prefix = Vec::with_capacity(self.item_extents_px.len() + 1);
-        let mut total = 0.0_f32;
-        prefix.push(0.0);
-        for extent in &self.item_extents_px {
-            total += sane_extent(*extent);
-            prefix.push(total);
-        }
-        prefix
+        item_edges(self.item_extents_px.iter().copied())
     }
 
     /// Item range intersecting the local window
     /// `window_start..window_end`.
     #[must_use]
     pub fn window_range(&self, window_start: f32, window_end: f32) -> Range<usize> {
-        let start_value = sane_offset(window_start).max(0.0);
-        let end_value = sane_offset(window_end).max(0.0);
-        if self.item_extents_px.is_empty() || end_value <= start_value {
-            return 0..0;
-        }
-        let prefix = self.prefix_extents();
-        let start = prefix
-            .partition_point(|&edge| edge <= start_value)
-            .saturating_sub(1);
-        let start = start.min(self.item_extents_px.len());
-        let end = prefix.partition_point(|&edge| edge < end_value);
-        let end = end.min(self.item_extents_px.len()).max(start);
-        start..end
+        items_in_window(&self.prefix_extents(), window_start, window_end)
     }
 }
 

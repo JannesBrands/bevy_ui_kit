@@ -164,6 +164,7 @@ mod scrollbar_spawn;
 mod simulations;
 mod sliver;
 mod sliver_centered;
+mod sliver_extents;
 mod sliver_measured;
 mod sliver_paint;
 mod sliver_persistent_header;
@@ -278,6 +279,7 @@ pub use sliver_centered::{
     centered_pixels_offset, centered_totals, centered_window_range, clamp_center_index,
     layout_sliver_sequence_centered, sane_sliver_anchor, window_start_for_centered_pixels,
 };
+pub use sliver_extents::SliverItemExtents;
 pub use sliver_measured::SliverMeasuredList;
 pub use sliver_paint::SliverPaintOrder;
 pub use sliver_persistent_header::{
