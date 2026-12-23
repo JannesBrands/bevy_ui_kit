@@ -82,21 +82,22 @@ impl SliverMeasuredList {
     /// otherwise the estimated fallback (`0.0` out of range).
     #[must_use]
     pub fn effective_extent(&self, index: usize) -> f32 {
-        if index >= self.item_count {
-            return 0.0;
-        }
-        self.measured_extents_px.get(&index).map_or_else(
-            || sane_extent(self.estimated_item_extent_px),
-            |measured| sane_extent(*measured),
+        measured_extent_of(
+            &self.measured_extents_px,
+            self.estimated_item_extent_px,
+            self.item_count,
+            index,
         )
     }
 
     /// Effective extent of every item, in index order.
     #[must_use]
     pub fn effective_extents(&self) -> Vec<f32> {
-        (0..self.item_count)
-            .map(|index| self.effective_extent(index))
-            .collect()
+        measured_effective_extents(
+            &self.measured_extents_px,
+            self.estimated_item_extent_px,
+            self.item_count,
+        )
     }
 
     /// Prefix sums of the effective extents: `starts[i]` is item
@@ -234,46 +235,112 @@ pub(super) fn contains_measured(section: &SliverSection) -> bool {
     measured_params(section).is_some()
 }
 
-/// The innermost measured pure sliver of `section` under
-/// `measured` (the dead-reckoning correction input; padding
-/// does not change item prefixes, so the anchor math stays in
-/// measured-list-local terms).
+/// Effective extent of `index` under a borrowed measured map:
+/// the pure struct's per-item rule without owning a clone of the
+/// cache (issue #60: the sync refresh runs per frame, so it must
+/// borrow the harvested map, never copy it).
 #[must_use]
-pub(super) fn measured_list_pure(
-    section: &SliverSection,
+fn measured_extent_of(
     measured: &HashMap<usize, f32>,
-) -> Option<SliverMeasuredList> {
-    let (item_count, estimated_item_extent_px) = measured_params(section)?;
-    Some(SliverMeasuredList {
-        item_count,
-        estimated_item_extent_px,
-        measured_extents_px: measured.clone(),
-    })
+    estimated_item_extent_px: f32,
+    item_count: usize,
+    index: usize,
+) -> f32 {
+    if index >= item_count {
+        return 0.0;
+    }
+    measured.get(&index).map_or_else(
+        || sane_extent(estimated_item_extent_px),
+        |measured| sane_extent(*measured),
+    )
+}
+
+/// Effective extents of every item under a borrowed measured map,
+/// in index order (estimate-filled, in-range measurements
+/// overlaid; identical values to per-index
+/// [`measured_extent_of`]).
+#[must_use]
+fn measured_effective_extents(
+    measured: &HashMap<usize, f32>,
+    estimated_item_extent_px: f32,
+    item_count: usize,
+) -> Vec<f32> {
+    let mut extents = vec![sane_extent(estimated_item_extent_px); item_count];
+    for (&index, &extent) in measured {
+        if let Some(slot) = extents.get_mut(index) {
+            *slot = sane_extent(extent);
+        }
+    }
+    extents
+}
+
+/// Prefix extent before `anchor_index` under a borrowed measured
+/// map, clamped to the total past the last item (the anchor half
+/// of [`SliverMeasuredList::dead_reckoning_correction`]).
+#[must_use]
+fn measured_prefix_at(
+    measured: &HashMap<usize, f32>,
+    estimated_item_extent_px: f32,
+    item_count: usize,
+    anchor_index: usize,
+) -> f32 {
+    (0..anchor_index.min(item_count))
+        .map(|index| measured_extent_of(measured, estimated_item_extent_px, item_count, index))
+        .sum()
+}
+
+/// Frame-local measured-list sliver carrying only the laid-out
+/// total extent: [`SliverMeasuredList`]'s `layout` is
+/// `standard_box_geometry` over that total, so the sync's
+/// per-frame tree needs no clone of the measured map.
+#[derive(Debug, Clone, Copy)]
+struct MeasuredEffectiveSliver {
+    total_extent_px: f32,
+    item_count: usize,
+}
+
+impl Sliver for MeasuredEffectiveSliver {
+    fn scroll_extent(&self, _cross_axis_extent: f32) -> f32 {
+        self.total_extent_px
+    }
+
+    fn layout(&self, constraints: &SliverConstraints) -> SliverGeometry {
+        standard_box_geometry(
+            constraints,
+            self.scroll_extent(constraints.cross_axis_extent),
+        )
+    }
+
+    fn semantic_child_count(&self) -> Option<usize> {
+        Some(self.item_count)
+    }
 }
 
 /// Builds the effective sliver tree for a section whose measured
 /// list (possibly wrapped in padding layers,
 /// WP-26-8/SCROLL-33) lays out against this frame's harvested
-/// extents: the measured leaf becomes a [`SliverMeasuredList`]
-/// with `measured` layered over the estimate, and each padding
-/// layer re-wraps it in a pure [`SliverPadding`]. `None` when
-/// the subtree holds no measured list.
+/// extents: the measured leaf becomes a
+/// [`MeasuredEffectiveSliver`] over `total_extent_px` (the
+/// innermost list's measured-or-estimated total), and each
+/// padding layer re-wraps it in a pure [`SliverPadding`]. `None`
+/// when the subtree holds no measured list.
 #[must_use]
 pub(super) fn effective_measured_tree(
     section: &SliverSection,
-    measured: &HashMap<usize, f32>,
+    total_extent_px: f32,
 ) -> Option<Box<dyn Sliver>> {
     match section {
-        SliverSection::MeasuredList { .. } => {
-            measured_list_pure(section, measured).map(|pure| Box::new(pure) as Box<dyn Sliver>)
-        }
+        SliverSection::MeasuredList { item_count, .. } => Some(Box::new(MeasuredEffectiveSliver {
+            total_extent_px,
+            item_count: *item_count,
+        }) as Box<dyn Sliver>),
         SliverSection::Padding {
             leading_px,
             trailing_px,
             cross_leading_px,
             cross_trailing_px,
             inner,
-        } => effective_measured_tree(inner, measured).map(|boxed| {
+        } => effective_measured_tree(inner, total_extent_px).map(|boxed| {
             Box::new(SliverPadding {
                 leading_px: *leading_px,
                 trailing_px: *trailing_px,
@@ -335,66 +402,87 @@ pub(super) fn refresh_measured_sections(
         }
     }
 
+    // Drop measurements at or beyond the live item count:
+    // dead-reckoning only reads indices below it, so retaining
+    // them would grow the cache (and every later scan of it)
+    // without bound as lists shrink. Survivors keep their
+    // measurements (their prefixes are untouched, so the anchor
+    // does not move); regrown items measure anew when next
+    // materialized.
+    for (section_index, section) in sections.iter().enumerate() {
+        if let Some((item_count, _estimated_item_extent_px)) = measured_params(section)
+            && let Some(runtime) = state.sections.get_mut(section_index)
+        {
+            runtime
+                .measured_item_extents_px
+                .retain(|&index, _| index < item_count);
+        }
+    }
+
     let mut pures: Vec<Option<Box<dyn Sliver>>> = (0..sections.len()).map(|_| None).collect();
     let mut correction_px = 0.0_f32;
     let mut cumulative_spacer = 0.0_f32;
     for (section_index, section) in sections.iter().enumerate() {
         // Measured lists compose through padding layers
-        // (WP-26-8/SCROLL-33): the pure is the innermost measured
-        // list (anchor prefixes stay list-local) and the tree is
-        // that pure re-wrapped in pure padding layers.
-        let measured = state
-            .sections
-            .get(section_index)
-            .map_or_else(HashMap::new, |runtime| {
-                runtime.measured_item_extents_px.clone()
-            });
-        let pure = measured_list_pure(section, &measured);
-        let tree = effective_measured_tree(section, &measured);
-        if let Some(pure) = &pure {
-            // First moved anchor wins this frame (Flutter returns
-            // the first correction and re-lays out; here the next
-            // frame's re-check applies any remaining delta with
-            // its baseline untouched).
-            if correction_px == 0.0 {
-                let moved = state.sections.get(section_index).and_then(|runtime| {
-                    runtime.measure_anchor_index.map(|anchor| {
-                        let delta_local = pure
-                            .dead_reckoning_correction(anchor, runtime.measure_anchor_prefix_px);
-                        (
-                            delta_local + (cumulative_spacer - runtime.last_spacer_offset_px),
-                            delta_local,
-                        )
-                    })
-                });
-                if let Some((delta, delta_local)) = moved
-                    && delta.abs() > 1e-6
-                {
-                    correction_px = delta;
-                    // One-shot: re-baseline the anchor prefix to
-                    // the effective prefix the correction was
-                    // computed from (the spacer half re-baselines
-                    // with `last_spacer_offset_px` after layout).
-                    if let Some(runtime) = state.sections.get_mut(section_index) {
-                        runtime.measure_anchor_prefix_px += delta_local;
-                    }
-                }
-            }
-            if let Some(runtime) = state.sections.get_mut(section_index) {
-                runtime.effective_item_extents_px = Some(Arc::new(pure.effective_extents()));
-            }
-            // The top-level (possibly padded) extent advances the
-            // spacer cursor by the effective tree's scroll extent.
-            cumulative_spacer += tree.as_ref().map_or_else(
-                || pure.estimated_scroll_extent(),
-                |tree| tree.scroll_extent(viewport_cross),
-            );
-        } else {
+        // (WP-26-8/SCROLL-33): anchor prefixes stay in innermost
+        // measured-list-local terms and the tree is the measured
+        // leaf re-wrapped in pure padding layers. The cache is
+        // borrowed, never cloned (issue #60).
+        let Some((item_count, estimated_item_extent_px)) = measured_params(section) else {
             if let Some(runtime) = state.sections.get_mut(section_index) {
                 runtime.effective_item_extents_px = None;
             }
             cumulative_spacer += section.scroll_extent(viewport_cross);
+            continue;
+        };
+        let empty = HashMap::new();
+        let measured = state
+            .sections
+            .get(section_index)
+            .map_or(&empty, |runtime| &runtime.measured_item_extents_px);
+        let effective = measured_effective_extents(measured, estimated_item_extent_px, item_count);
+        let total_extent_px: f32 = effective.iter().sum();
+        // First moved anchor wins this frame (Flutter returns the
+        // first correction and re-lays out; here the next frame's
+        // re-check applies any remaining delta with its baseline
+        // untouched).
+        if correction_px == 0.0 {
+            let moved = state.sections.get(section_index).and_then(|runtime| {
+                runtime.measure_anchor_index.map(|anchor| {
+                    let previous = if runtime.measure_anchor_prefix_px.is_finite() {
+                        runtime.measure_anchor_prefix_px
+                    } else {
+                        0.0
+                    };
+                    let delta_local = effective.iter().take(anchor).sum::<f32>() - previous;
+                    (
+                        delta_local + (cumulative_spacer - runtime.last_spacer_offset_px),
+                        delta_local,
+                    )
+                })
+            });
+            if let Some((delta, delta_local)) = moved
+                && delta.abs() > 1e-6
+            {
+                correction_px = delta;
+                // One-shot: re-baseline the anchor prefix to the
+                // effective prefix the correction was computed
+                // from (the spacer half re-baselines with
+                // `last_spacer_offset_px` after layout).
+                if let Some(runtime) = state.sections.get_mut(section_index) {
+                    runtime.measure_anchor_prefix_px += delta_local;
+                }
+            }
         }
+        let tree = effective_measured_tree(section, total_extent_px);
+        if let Some(runtime) = state.sections.get_mut(section_index) {
+            runtime.effective_item_extents_px = Some(Arc::new(effective));
+        }
+        // The top-level (possibly padded) extent advances the
+        // spacer cursor by the effective tree's scroll extent.
+        cumulative_spacer += tree
+            .as_ref()
+            .map_or(total_extent_px, |tree| tree.scroll_extent(viewport_cross));
         if let Some(slot) = pures.get_mut(section_index) {
             *slot = tree;
         }
@@ -433,14 +521,14 @@ pub(super) fn refresh_measure_anchors(
             continue;
         }
         if let Some(anchor) = runtime.materialized.keys().min().copied() {
-            let pure = SliverMeasuredList {
-                item_count,
+            let prefix_px = measured_prefix_at(
+                &runtime.measured_item_extents_px,
                 estimated_item_extent_px,
-                measured_extents_px: runtime.measured_item_extents_px.clone(),
-            };
-            let prefix = pure.prefix_extents();
+                item_count,
+                anchor,
+            );
             runtime.measure_anchor_index = Some(anchor);
-            runtime.measure_anchor_prefix_px = prefix.get(anchor).copied().unwrap_or(0.0);
+            runtime.measure_anchor_prefix_px = prefix_px;
         } else {
             runtime.measure_anchor_index = None;
             runtime.measure_anchor_prefix_px = 0.0;
