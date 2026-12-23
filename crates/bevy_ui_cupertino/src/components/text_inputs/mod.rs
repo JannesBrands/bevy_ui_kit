@@ -94,7 +94,7 @@ use bevy::ui::{
 use bevy::ui_widgets::Activate;
 use bevy_ui_foundation::{EasingCurve, TimedCurve, UiOpacity};
 
-use crate::foundation::FormFieldState;
+use crate::foundation::{FormFieldNativeTextInputDelegated, FormFieldState};
 use crate::foundations::colors::{CupertinoColors, CupertinoDynamicColor};
 use crate::foundations::icons::CupertinoIcon;
 use crate::foundations::theme::{

@@ -294,11 +294,11 @@ pub use mouse_region::{
     sync_mouse_region_cursor_system,
 };
 pub use native_text::{
-    FormFieldNativeTextInput, adopt_native_text_inputs_system, form_field_native_mirror,
-    grapheme_boundaries, grapheme_index_of_byte, mask_obscured_compose, native_editable_text,
-    native_preedit, native_push_deferred, native_selection_key, obscured_value_after_pull,
-    project_native_text_edits_system, proportional_glyph_ordinal, push_native_text_inputs_system,
-    record_synced_value, sync_text_read_write_mode,
+    FormFieldNativeTextInput, FormFieldNativeTextInputDelegated, adopt_native_text_inputs_system,
+    form_field_native_mirror, grapheme_boundaries, grapheme_index_of_byte, mask_obscured_compose,
+    native_editable_text, native_preedit, native_push_deferred, native_selection_key,
+    obscured_value_after_pull, project_native_text_edits_system, proportional_glyph_ordinal,
+    push_native_text_inputs_system, record_synced_value, sync_text_read_write_mode,
 };
 pub use overlay_anchor::{
     AnchorAlign, AnchorSide, DEFAULT_MENU_ATTACHMENT_OFFSET_DP, DEFAULT_MENU_OVERLAY_PADDING_DP,
