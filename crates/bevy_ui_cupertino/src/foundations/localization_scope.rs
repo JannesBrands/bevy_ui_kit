@@ -287,17 +287,8 @@ pub fn nearest_localization_scope_entity(
     scopes: &Query<&CupertinoLocalizationScope>,
     parents: &Query<&ChildOf>,
 ) -> Option<Entity> {
-    let mut current = entity;
-    for _ in 0..bevy_ui_foundation::MAX_ANCESTOR_WALK {
-        if scopes.get(current).is_ok() {
-            return Some(current);
-        }
-        match parents.get(current) {
-            Ok(parent) => current = parent.parent(),
-            Err(_) => return None,
-        }
-    }
-    None
+    bevy_ui_foundation::self_and_ancestors(entity, parents)
+        .find(|current| scopes.get(*current).is_ok())
 }
 
 /// The nearest scope's localizations for `entity`, if any.

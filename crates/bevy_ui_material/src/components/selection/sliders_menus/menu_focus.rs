@@ -22,7 +22,7 @@ use bevy::ecs::system::{Commands, Query};
 use bevy::input_focus::tab_navigation::NavAction;
 use bevy::picking::events::PointerPress;
 use bevy::ui_widgets::MenuFocusState;
-use bevy_ui_foundation::MAX_ANCESTOR_WALK;
+use bevy_ui_foundation::{MAX_ANCESTOR_WALK, self_and_ancestors};
 
 /// Returns `true` when `target` is `root` or one of its descendants.
 fn entity_inside_subtree(target: Entity, root: Entity, parents: &Query<&ChildOf>) -> bool {
@@ -42,11 +42,7 @@ pub(super) fn entity_inside_submenu_chain(
     panels: &Query<(Entity, &Md3SubmenuPanel)>,
     parents: &Query<&ChildOf>,
 ) -> bool {
-    let mut current = Some(target);
-    for _ in 0..MAX_ANCESTOR_WALK {
-        let Some(entity) = current else {
-            break;
-        };
+    for entity in self_and_ancestors(target, parents) {
         if let Ok((_, panel)) = panels.get(entity) {
             let mut owner = Some(panel.parent_menu);
             for _ in 0..MAX_ANCESTOR_WALK {
@@ -62,7 +58,6 @@ pub(super) fn entity_inside_submenu_chain(
                     .map(|(_, parent_panel)| parent_panel.parent_menu);
             }
         }
-        current = parents.get(entity).ok().map(ChildOf::parent);
     }
     false
 }

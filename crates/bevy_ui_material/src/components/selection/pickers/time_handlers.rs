@@ -23,7 +23,7 @@ use bevy::picking::events::{PointerClick, PointerDrag, PointerDragEnd};
 use bevy::time::Time;
 use bevy::ui::{ComputedNode, UiGlobalTransform};
 use bevy_ui_foundation::date::Locale;
-use bevy_ui_foundation::{MAX_ANCESTOR_WALK, PointerSpace};
+use bevy_ui_foundation::{PointerSpace, self_and_ancestors};
 
 /// Sets the hour or minute from a semantic [`Activate`] on a dial marker.
 ///
@@ -282,16 +282,8 @@ pub(super) fn on_time_input_clicked(
     mut fields: Query<&mut Md3TextFieldState>,
     pickers: Query<&Md3TimePickerState>,
 ) {
-    let mut current = Some(click.original_event_target());
-    let mut box_entity = None;
-    for _ in 0..MAX_ANCESTOR_WALK {
-        let Some(entity) = current else { break };
-        if markers.contains(entity) {
-            box_entity = Some(entity);
-            break;
-        }
-        current = parents.get(entity).ok().map(ChildOf::parent);
-    }
+    let box_entity = self_and_ancestors(click.original_event_target(), &parents)
+        .find(|entity| markers.contains(*entity));
     let Some(box_entity) = box_entity else {
         return;
     };
@@ -329,14 +321,7 @@ pub(super) fn owning_dial(
         &UiGlobalTransform,
     )>,
 ) -> Option<Entity> {
-    let mut current = entity;
-    for _ in 0..MAX_ANCESTOR_WALK {
-        if dials.contains(current) {
-            return Some(current);
-        }
-        current = parents.get(current).ok()?.parent();
-    }
-    None
+    self_and_ancestors(entity, parents).find(|current| dials.contains(*current))
 }
 
 /// Applies a dial pointer position in dp (callers convert the window

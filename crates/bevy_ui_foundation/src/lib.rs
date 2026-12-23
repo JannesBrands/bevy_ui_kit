@@ -104,7 +104,7 @@ pub use a11y::{
     SemanticsDecrement, SemanticsExpand, SemanticsIncrement, SemanticsInputType,
     SemanticsPassthroughNode, SemanticsProperties, SemanticsScrollIntoView, SemanticsSetValue,
     SemanticsSortKey, SemanticsStringAttribute, advance_pending_announcements_system, announce,
-    apply_form_field_to_semantics, copy_custom_action, cut_custom_action,
+    apply_form_field_to_semantics, clamp_numeric, copy_custom_action, cut_custom_action,
     deliver_form_announcement, dismiss_custom_action, handle_accessibility_action_requests,
     long_press_custom_action, paste_custom_action, sync_announce_overrides_system,
     sync_blocked_semantics_system, sync_excluded_semantics_system,
@@ -114,7 +114,7 @@ pub use a11y::{
 pub use controlled_sync::{ControlledOutcome, ControlledSync, reconcile};
 pub use core::{
     AnyUiElement, IntoUiElement, MAX_ANCESTOR_WALK, ParentElement, RenderOnce, Styled, UiStyle,
-    current_spawn_direction,
+    current_spawn_direction, self_and_ancestors,
 };
 #[cfg(feature = "date")]
 pub use date::Locale;

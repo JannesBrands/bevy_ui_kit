@@ -25,6 +25,8 @@ use bevy::picking::events::{
     PointerCancel, PointerDrag, PointerDragEnd, PointerPress, PointerRelease,
 };
 use bevy::ui::{BackgroundColor, ComputedNode, UiGlobalTransform};
+use bevy_ui_foundation::{EasingCurve, SpringScalar};
+use std::time::Duration;
 
 /// Marker contract the shared press/release observers need: the
 /// `enabled` gate and the pressed fill colour.
@@ -54,6 +56,46 @@ pub(super) struct ModalActionDividerColors {
     pub(super) normal: CupertinoDynamicColor,
     /// Surface colour painted while an adjacent action is pressed.
     pub(super) hidden: CupertinoDynamicColor,
+}
+
+/// Advances one fixed-duration leg and reports whether progress
+/// changed. The spring value carries the eased progress and its
+/// velocity reads `0`, so the settled checks (`value` within epsilon
+/// of `target` at rest) fire exactly at completion.
+#[must_use]
+pub(super) fn advance_timed_leg(
+    progress_spring: &mut SpringScalar,
+    timed_from: f32,
+    timed_elapsed_secs: &mut f32,
+    duration: Duration,
+    dt_secs: f32,
+    reduced_motion: bool,
+    curve: EasingCurve,
+) -> bool {
+    let before = progress_spring.value.clamp(0.0, 1.0);
+    let target = progress_spring.target;
+    if reduced_motion {
+        progress_spring.value = target;
+        progress_spring.velocity = 0.0;
+        *timed_elapsed_secs = duration.as_secs_f32();
+        return progress_spring.value.clamp(0.0, 1.0).to_bits() != before.to_bits();
+    }
+    if dt_secs.is_finite() && dt_secs > 0.0 {
+        *timed_elapsed_secs += dt_secs;
+    }
+    let total = duration.as_secs_f32();
+    let local = if total > 0.0 {
+        (*timed_elapsed_secs / total).clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
+    let eased = curve.ease(local);
+    progress_spring.value = (target - timed_from).mul_add(eased, timed_from);
+    progress_spring.velocity = 0.0;
+    if local >= 1.0 {
+        progress_spring.value = target;
+    }
+    progress_spring.value.clamp(0.0, 1.0).to_bits() != before.to_bits()
 }
 
 /// Observer: pressing a modal action paints its pressed fill, records it

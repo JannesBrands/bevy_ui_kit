@@ -117,7 +117,7 @@ use super::shortcuts::{
 use super::shortcuts_dispatch::{
     FocusedInputModifiers, ShortcutWalkInProgress, ShortcutWalkState, dispatch_shortcut_chain,
 };
-use crate::core::MAX_ANCESTOR_WALK;
+use crate::core::self_and_ancestors;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::observer::On;
@@ -202,7 +202,7 @@ pub(super) struct KeyStepAccess<'w, 's> {
 
 /// Resolves the scope ID bound to `entity` or its nearest bound
 /// ancestor (`FocusEntityMap` first, then a carried `FocusId`),
-/// walking at most [`MAX_ANCESTOR_WALK`] links. Used by the
+/// walking at most [`crate::core::MAX_ANCESTOR_WALK`] links. Used by the
 /// traversal terminal step to find the scope entry the focused
 /// entity belongs to.
 fn bound_scope_id(
@@ -211,17 +211,16 @@ fn bound_scope_id(
     parents: &Query<&ChildOf>,
     focus_entities: &Query<(Entity, &FocusId)>,
 ) -> Option<String> {
-    let mut cursor = entity;
-    for _ in 0..MAX_ANCESTOR_WALK {
-        if let Some(id) = map.and_then(|map| map.focus_id_of(cursor)) {
-            return Some(id.to_owned());
-        }
-        if let Ok((_, focus_id)) = focus_entities.get(cursor) {
-            return Some(focus_id.0.clone());
-        }
-        cursor = parents.get(cursor).ok()?.parent();
-    }
-    None
+    self_and_ancestors(entity, parents).find_map(|cursor| {
+        map.and_then(|map| map.focus_id_of(cursor))
+            .map(ToOwned::to_owned)
+            .or_else(|| {
+                focus_entities
+                    .get(cursor)
+                    .ok()
+                    .map(|(_, focus_id)| focus_id.0.clone())
+            })
+    })
 }
 
 /// Resolves the entity bound to scope ID `id` (`FocusEntityMap`

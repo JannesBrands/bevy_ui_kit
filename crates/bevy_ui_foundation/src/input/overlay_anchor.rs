@@ -615,7 +615,7 @@ const fn mirror_align(align: AnchorAlign) -> AnchorAlign {
 /// A child larger than the viewport keeps Flutter's behavior: it is aligned to
 /// the trailing edge after the leading-edge correction, so both corrections
 /// apply in order.
-fn shift_into_viewport(value: f32, size: f32, min: f32, max: f32) -> f32 {
+pub(super) fn shift_into_viewport(value: f32, size: f32, min: f32, max: f32) -> f32 {
     if !value.is_finite() || !size.is_finite() || !min.is_finite() || !max.is_finite() {
         return value;
     }

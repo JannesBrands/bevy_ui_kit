@@ -16,7 +16,7 @@ use super::semantics::{
 use super::semantics_fields::{
     UNICODE_PDF, direction_embedding_prefix, is_container_boundary, merge_semantics_fields,
 };
-use crate::core::{MAX_ANCESTOR_WALK, hierarchy_depth, nearest_ancestor_matching};
+use crate::core::{MAX_ANCESTOR_WALK, hierarchy_depth, self_and_ancestors};
 use accesskit::{
     Action, Affine, Node, NodeId, Role, TextDirection as AccessKitTextDirection, TextPosition,
     TextSelection, Toggled,
@@ -453,13 +453,14 @@ fn layout_context_is_rtl(
     parents: &Query<&ChildOf>,
     layout_nodes: &Query<&UiNode>,
 ) -> bool {
-    nearest_ancestor_matching(parents, entity, MAX_ANCESTOR_WALK, |current| {
-        layout_nodes
-            .get(current)
-            .ok()
-            .map(|node| node.direction == InlineDirection::Rtl)
-    })
-    .unwrap_or(false)
+    self_and_ancestors(entity, parents)
+        .find_map(|current| {
+            layout_nodes
+                .get(current)
+                .ok()
+                .map(|node| node.direction == InlineDirection::Rtl)
+        })
+        .unwrap_or(false)
 }
 
 /// Carries the hidden marker and the upstream-derived button label

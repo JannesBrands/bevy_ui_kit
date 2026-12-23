@@ -54,7 +54,9 @@
 
 use super::safe_area::{SafeAreaInsets, ViewInsets, ViewPaddingInsets};
 use crate::core::MAX_ANCESTOR_WALK;
-use crate::core::{AnyUiElement, IntoUiElement, ParentElement, Styled, UiStyle};
+use crate::core::{
+    AnyUiElement, IntoUiElement, ParentElement, Styled, UiStyle, self_and_ancestors,
+};
 use crate::media_query::{MAX_MEDIA_QUERY_DEPTH, MediaQueryData, MediaQueryDataComponent};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -589,17 +591,7 @@ pub fn window_for_spawn_parent(world: &World, parent: Entity) -> Option<Entity> 
 /// Returns `true` when `entity` is `ancestor` or one of its
 /// descendants (bounded by [`MAX_ANCESTOR_WALK`]).
 fn entity_is_within(entity: Entity, ancestor: Entity, parents: &Query<&ChildOf>) -> bool {
-    let mut current = Some(entity);
-    for _ in 0..MAX_ANCESTOR_WALK {
-        let Some(node) = current else {
-            return false;
-        };
-        if node == ancestor {
-            return true;
-        }
-        current = parents.get(node).ok().map(ChildOf::parent);
-    }
-    false
+    self_and_ancestors(entity, parents).any(|node| node == ancestor)
 }
 
 /// Finds the first sequential focus stop at or below `root` in

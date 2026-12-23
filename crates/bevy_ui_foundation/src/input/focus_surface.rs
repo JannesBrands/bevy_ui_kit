@@ -79,8 +79,8 @@ use super::focus_dispatch::{WindowTabCorrection, apply_window_tab_correction};
 use super::focus_navigation::{derived_tab_index, enclosing_scope_has_focused_child};
 use super::shortcuts::FocusId;
 use crate::core::{
-    AnyUiElement, IntoUiElement, MAX_ANCESTOR_WALK, ParentElement, Styled, UiStyle,
-    logical_rect_with_scale, nearest_ancestor_matching,
+    AnyUiElement, IntoUiElement, ParentElement, Styled, UiStyle, logical_rect_with_scale,
+    self_and_ancestors,
 };
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -763,10 +763,8 @@ pub fn sync_focus_surfaces_system(
         let Some(parent_entity) = *parent_entity else {
             continue;
         };
-        let parent_id =
-            nearest_ancestor_matching(&child_ofs, parent_entity, MAX_ANCESTOR_WALK, |ancestor| {
-                map.focus_id_of(ancestor).map(ToOwned::to_owned)
-            });
+        let parent_id = self_and_ancestors(parent_entity, &child_ofs)
+            .find_map(|ancestor| map.focus_id_of(ancestor).map(ToOwned::to_owned));
         if let Some(parent_id) = parent_id
             && parent_id != state.id
         {
@@ -781,10 +779,8 @@ pub fn sync_focus_surfaces_system(
         let Some(parent_entity) = *parent_entity else {
             continue;
         };
-        let parent_id =
-            nearest_ancestor_matching(&child_ofs, parent_entity, MAX_ANCESTOR_WALK, |ancestor| {
-                map.focus_id_of(ancestor).map(ToOwned::to_owned)
-            });
+        let parent_id = self_and_ancestors(parent_entity, &child_ofs)
+            .find_map(|ancestor| map.focus_id_of(ancestor).map(ToOwned::to_owned));
         let Some(parent_id) = parent_id else {
             continue;
         };

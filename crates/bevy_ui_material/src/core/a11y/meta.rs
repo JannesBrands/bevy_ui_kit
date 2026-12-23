@@ -6,7 +6,7 @@ use crate::foundations::visual_density::{Md3MaterialTapTargetSize, Md3VisualDens
 use accesskit::{Invalid, Live, Role, Toggled};
 use bevy::ecs::component::Component;
 use bevy::math::Vec2;
-use bevy_ui_foundation::SemanticsProperties;
+use bevy_ui_foundation::{SemanticsProperties, clamp_numeric};
 
 /// Minimum touch target size in logical pixels, per Material Design 3.
 pub const MIN_TOUCH_TARGET_DP: f32 = 48.0;
@@ -623,32 +623,6 @@ const fn role_publishes_selected(role: Md3A11yRole) -> bool {
             | Md3A11yRole::ListItem
             | Md3A11yRole::RadioButton
     )
-}
-
-/// Clamps a finite ranged-control `value` into `[min, max]` bounds.
-///
-/// Non-finite bounds are ignored (treated as unbounded on that side) and
-/// inverted bounds are normalised by swapping, so directly-assigned
-/// [`Md3A11yMeta`] fields can never produce an inverted or out-of-range
-/// `AccessKit` node. The caller drops non-finite values before calling.
-pub(super) const fn clamp_numeric(value: f64, min: Option<f64>, max: Option<f64>) -> f64 {
-    let (lo, hi) = match (min, max) {
-        (Some(lo), Some(hi)) if lo <= hi => (Some(lo), Some(hi)),
-        (Some(lo), Some(hi)) => (Some(hi), Some(lo)),
-        (lo, hi) => (lo, hi),
-    };
-    let mut clamped = value;
-    if let Some(lo) = lo
-        && clamped < lo
-    {
-        clamped = lo;
-    }
-    if let Some(hi) = hi
-        && clamped > hi
-    {
-        clamped = hi;
-    }
-    clamped
 }
 
 /// Returns how far a measured control is below the minimum touch target.

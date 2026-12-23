@@ -22,7 +22,7 @@
 //! (stored on the text's base style), then the historical physical
 //! mapping (`None`).
 
-use crate::core::MAX_ANCESTOR_WALK;
+use crate::core::self_and_ancestors;
 use crate::layout::TextDirection;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -84,7 +84,7 @@ impl From<TextDirection> for UiDirectionality {
 /// returns its direction, or `None` when no ancestor carries one.
 ///
 /// The walk starts at the entity itself and follows [`ChildOf`]
-/// upwards for at most [`MAX_ANCESTOR_WALK`] links (the shared
+/// upwards for at most [`crate::core::MAX_ANCESTOR_WALK`] links (the shared
 /// malformed-hierarchy guard), mirroring `nearest_text_scaler`.
 #[must_use]
 pub fn nearest_ui_directionality(
@@ -92,13 +92,6 @@ pub fn nearest_ui_directionality(
     directions: &bevy::ecs::system::Query<&UiDirectionality>,
     parents: &bevy::ecs::system::Query<&ChildOf>,
 ) -> Option<TextDirection> {
-    let mut current = Some(entity);
-    for _ in 0..=MAX_ANCESTOR_WALK {
-        let node = current?;
-        if let Ok(value) = directions.get(node) {
-            return Some(value.direction);
-        }
-        current = parents.get(node).ok().map(ChildOf::parent);
-    }
-    None
+    self_and_ancestors(entity, parents)
+        .find_map(|node| directions.get(node).ok().map(|value| value.direction))
 }

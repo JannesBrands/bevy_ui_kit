@@ -20,7 +20,7 @@
 //! (`CompositedTransformFollower.targetAnchor`/`followerAnchor`,
 //! `basic.dart:2057-2076`; `Alignment.topLeft` is therefore `(0, 0)` here).
 
-use super::overlay_anchor::{DEFAULT_OVERLAY_FLIP_MARGIN, ancestor_root_rect};
+use super::overlay_anchor::{DEFAULT_OVERLAY_FLIP_MARGIN, ancestor_root_rect, shift_into_viewport};
 use crate::core::logical_rect;
 use bevy::ecs::change_detection::Mut;
 use bevy::ecs::component::Component;
@@ -251,26 +251,9 @@ pub fn layer_link_position_flipped(
         mirror_y.y
     };
     Vec2::new(
-        shift_axis_into_viewport(x, size.x, inner.min.x, inner.max.x),
-        shift_axis_into_viewport(y, size.y, inner.min.y, inner.max.y),
+        shift_into_viewport(x, size.x, inner.min.x, inner.max.x),
+        shift_into_viewport(y, size.y, inner.min.y, inner.max.y),
     )
-}
-
-/// Translates one axis back inside `min..=max` by its overhang (the leading
-/// correction applies first, then the trailing one, so an oversized child
-/// ends up trailing-aligned like Flutter's toolbar delegate clamp).
-fn shift_axis_into_viewport(value: f32, size: f32, min: f32, max: f32) -> f32 {
-    if !value.is_finite() || !size.is_finite() || !min.is_finite() || !max.is_finite() {
-        return value;
-    }
-    let mut value = value;
-    if value < min {
-        value += min - value;
-    }
-    if value + size > max {
-        value -= value + size - max;
-    }
-    value
 }
 
 /// Positions every [`FollowerLink`] entity against its [`LeaderLink`]

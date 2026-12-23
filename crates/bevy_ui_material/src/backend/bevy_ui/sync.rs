@@ -13,7 +13,7 @@ use bevy::ui_widgets::{
     SliderThumb,
 };
 use bevy::window::{CursorIcon, SystemCursorIcon, Window};
-use bevy_ui_foundation::MouseCursor;
+use bevy_ui_foundation::{MouseCursor, self_and_ancestors};
 
 use crate::components::actions::Md3ButtonIcon;
 use crate::components::selection::{
@@ -24,7 +24,7 @@ use crate::core::assets::Md3ButtonIcon as Md3CoreButtonIcon;
 use crate::core::interaction::{Md3InteractionState, Md3MouseCursor, Md3PointerCursor};
 use crate::core::layout::{Md3LayoutSpec, Md3MeasuredSize, Md3ScrollViewport};
 use crate::core::states::Md3Disabled;
-use crate::foundations::theme::{MAX_THEME_CONTEXT_DEPTH, walk_ancestors};
+use crate::foundations::theme::MAX_THEME_CONTEXT_DEPTH;
 
 /// Query filter matching every component that can change the interaction flags.
 ///
@@ -360,90 +360,73 @@ fn cursor_icon_for(
     // Disabled-ness is inherited through the ancestor chain: a hovered
     // child of a disabled root must resolve the basic cursor instead of
     // leaking the root's clickable marker as a pointer hand.
-    let mut disabled = hovered_state.disabled;
-    walk_ancestors(
-        entity,
-        &lookups.parents,
-        MAX_THEME_CONTEXT_DEPTH,
-        |ancestor| {
-            if disabled {
-                return true;
-            }
-            if lookups.disabled_entities.contains(ancestor)
-                || lookups
-                    .states
-                    .get(ancestor)
-                    .is_ok_and(|state| state.disabled)
-            {
-                disabled = true;
-                return true;
-            }
-            false
-        },
-    );
+    let disabled = hovered_state.disabled
+        || self_and_ancestors(entity, &lookups.parents)
+            .take(MAX_THEME_CONTEXT_DEPTH)
+            .any(|ancestor| {
+                lookups.disabled_entities.contains(ancestor)
+                    || lookups
+                        .states
+                        .get(ancestor)
+                        .is_ok_and(|state| state.disabled)
+            });
     // Shared ancestor walk at the theme-context depth cap (the previous
     // magic literal 64); the cap only guards against a corrupted hierarchy
     // cycle, since real widget trees are a handful of levels deep.
     let mut resolved = None;
     let mut propagated = hovered_state;
-    walk_ancestors(
-        entity,
-        &lookups.parents,
-        MAX_THEME_CONTEXT_DEPTH,
-        |ancestor| {
-            let mut state = if ancestor == entity {
-                hovered_state
+    for ancestor in self_and_ancestors(entity, &lookups.parents).take(MAX_THEME_CONTEXT_DEPTH) {
+        let mut state = if ancestor == entity {
+            hovered_state
+        } else {
+            let own = lookups.states.get(ancestor).copied().unwrap_or_default();
+            Md3InteractionState {
+                hovered: own.hovered || propagated.hovered,
+                pressed: own.pressed || propagated.pressed,
+                disabled: own.disabled
+                    || lookups.disabled_entities.contains(ancestor)
+                    || propagated.disabled,
+                ..own
+            }
+        };
+        if disabled {
+            state.disabled = true;
+        }
+        propagated = state;
+        if let Ok(cursor_property) = lookups.mouse_cursors.get(ancestor)
+            && let Some(cursor) = cursor_property.resolve(state)
+        {
+            if cursor == MouseCursor::Defer {
+                continue;
+            }
+            if let Some(icon) = cursor.system() {
+                resolved = Some(icon);
+                break;
+            }
+        }
+        if lookups.text_fields.contains(ancestor) {
+            resolved = Some(if state.disabled {
+                SystemCursorIcon::Default
             } else {
-                let own = lookups.states.get(ancestor).copied().unwrap_or_default();
-                Md3InteractionState {
-                    hovered: own.hovered || propagated.hovered,
-                    pressed: own.pressed || propagated.pressed,
-                    disabled: own.disabled
-                        || lookups.disabled_entities.contains(ancestor)
-                        || propagated.disabled,
-                    ..own
-                }
-            };
-            if disabled {
-                state.disabled = true;
-            }
-            propagated = state;
-            if let Ok(cursor_property) = lookups.mouse_cursors.get(ancestor)
-                && let Some(cursor) = cursor_property.resolve(state)
-            {
-                if cursor == MouseCursor::Defer {
-                    return false;
-                }
-                if let Some(icon) = cursor.system() {
-                    resolved = Some(icon);
-                    return true;
-                }
-            }
-            if lookups.text_fields.contains(ancestor) {
-                resolved = Some(if state.disabled {
-                    SystemCursorIcon::Default
-                } else {
-                    SystemCursorIcon::Text
-                });
-                return true;
-            }
-            if lookups.scrollbars.get(ancestor).is_ok() {
-                // Flutter paints no resize glyph on scrollbars: over the painted
-                // track/thumb (hovered or dragged) the cursor is the basic arrow.
-                resolved = Some(SystemCursorIcon::Default);
-                return true;
-            }
-            if lookups.clickables.contains(ancestor) || lookups.clickables_more.contains(ancestor) {
-                resolved = Some(if state.disabled || !cfg!(target_arch = "wasm32") {
-                    SystemCursorIcon::Default
-                } else {
-                    SystemCursorIcon::Pointer
-                });
-                return true;
-            }
-            false
-        },
-    );
+                SystemCursorIcon::Text
+            });
+            break;
+        }
+        if lookups.scrollbars.get(ancestor).is_ok() {
+            // Flutter paints no resize glyph on scrollbars: over the painted
+            // track/thumb (hovered or dragged) the cursor is the basic arrow.
+            resolved = Some(SystemCursorIcon::Default);
+            break;
+        }
+        if lookups.clickables.contains(ancestor) || lookups.clickables_more.contains(ancestor) {
+            resolved = Some(if state.disabled || !cfg!(target_arch = "wasm32") {
+                SystemCursorIcon::Default
+            } else {
+                SystemCursorIcon::Pointer
+            });
+            break;
+        }
+    }
     resolved.unwrap_or_default()
 }
 

@@ -24,6 +24,18 @@ use crate::display::UiOpacity;
 /// instead of an unbounded loop. Real UI trees are far shallower.
 pub const MAX_ANCESTOR_WALK: usize = 1024;
 
+/// `entity` and its ancestors, nearest first, at most [`MAX_ANCESTOR_WALK`]
+/// entities, so that a cycle in the hierarchy cannot loop forever.
+pub fn self_and_ancestors(
+    entity: Entity,
+    parents: &Query<&ChildOf>,
+) -> impl Iterator<Item = Entity> {
+    core::iter::successors(Some(entity), |entity| {
+        parents.get(*entity).ok().map(ChildOf::parent)
+    })
+    .take(MAX_ANCESTOR_WALK)
+}
+
 /// Collects `start` leaf-to-root over `ChildOf` links (`start` first,
 /// root last), stopping at the first repeat (cycle guard) or when the
 /// chain already holds more than `cap` entities — the exact guard the
@@ -60,26 +72,6 @@ pub(crate) fn hierarchy_depth(parents: &Query<&ChildOf>, entity: Entity, cap: us
         }
     }
     depth
-}
-
-/// Returns the first value produced by `find` walking `start`-inclusive
-/// upward over `ChildOf` links, checking at most `cap` entities.
-#[must_use]
-pub(crate) fn nearest_ancestor_matching<T>(
-    parents: &Query<&ChildOf>,
-    start: Entity,
-    cap: usize,
-    mut find: impl FnMut(Entity) -> Option<T>,
-) -> Option<T> {
-    let mut current = Some(start);
-    for _ in 0..cap {
-        let entity = current?;
-        if let Some(value) = find(entity) {
-            return Some(value);
-        }
-        current = parents.get(entity).ok().map(ChildOf::parent);
-    }
-    None
 }
 
 /// Resolved logical-pixel rect of a laid-out UI node: the
@@ -833,5 +825,38 @@ pub trait ParentElement: Sized {
         } else {
             self
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_ANCESTOR_WALK, self_and_ancestors};
+    use bevy::ecs::hierarchy::ChildOf;
+    use bevy::ecs::world::World;
+
+    #[test]
+    fn self_and_ancestors_yields_entity_then_ancestors_nearest_first() {
+        let mut world = World::new();
+        let root = world.spawn_empty().id();
+        let middle = world.spawn(ChildOf(root)).id();
+        let leaf = world.spawn(ChildOf(middle)).id();
+        let mut parents = world.query::<&ChildOf>();
+        let ancestors: Vec<_> = self_and_ancestors(leaf, &parents.query(&world)).collect();
+        assert_eq!(ancestors, vec![leaf, middle, root]);
+    }
+
+    #[test]
+    fn self_and_ancestors_stops_at_the_walk_bound() {
+        let mut world = World::new();
+        let root = world.spawn_empty().id();
+        let mut current = root;
+        for _ in 0..=MAX_ANCESTOR_WALK {
+            current = world.spawn(ChildOf(current)).id();
+        }
+        let mut parents = world.query::<&ChildOf>();
+        let ancestors: Vec<_> = self_and_ancestors(current, &parents.query(&world)).collect();
+        assert_eq!(ancestors.len(), MAX_ANCESTOR_WALK);
+        assert_eq!(ancestors.first(), Some(&current));
+        assert!(!ancestors.contains(&root));
     }
 }

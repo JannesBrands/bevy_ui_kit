@@ -15,7 +15,7 @@ use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::system::Query;
 use bevy::input::keyboard::KeyCode;
 use bevy_ui_foundation::{
-    FocusKeyFrameState, MAX_ANCESTOR_WALK, TextEditCore, TextLayoutMetrics, TextSelectionPolicy,
+    FocusKeyFrameState, TextEditCore, TextLayoutMetrics, TextSelectionPolicy, self_and_ancestors,
 };
 
 use crate::core::events::{Md3TextChanged, Md3TextSubmitted};
@@ -863,18 +863,11 @@ pub(super) fn resolve_edit_owner(
 ) -> Option<Entity> {
     let fields = fields.as_readonly();
     let searches = searches.as_readonly();
-    let mut current = Some(focused);
-    for _ in 0..MAX_ANCESTOR_WALK {
-        let entity = current?;
-        if fields.contains(entity) || searches.contains(entity) {
-            return Some(entity);
-        }
-        if let Ok(native) = natives.get(entity) {
-            return Some(native.owner);
-        }
-        current = parents.get(entity).ok().map(ChildOf::parent);
-    }
-    None
+    self_and_ancestors(focused, parents).find_map(|entity| {
+        (fields.contains(entity) || searches.contains(entity))
+            .then_some(entity)
+            .or_else(|| natives.get(entity).ok().map(|native| native.owner))
+    })
 }
 
 /// Whether `key` is one of the four arrow keys a focused text field owns.

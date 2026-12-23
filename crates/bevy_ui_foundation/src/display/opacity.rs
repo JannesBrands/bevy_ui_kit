@@ -1,7 +1,10 @@
 //! Hierarchical opacity components and propagation.
 
 use super::dim_color;
-use crate::core::{AnyUiElement, IntoUiElement, MAX_ANCESTOR_WALK, ParentElement, Styled, UiStyle};
+use crate::core::{
+    AnyUiElement, IntoUiElement, MAX_ANCESTOR_WALK, ParentElement, Styled, UiStyle,
+    self_and_ancestors,
+};
 use crate::motion::helpers::spawn_children;
 use bevy::color::Color;
 use bevy::ecs::change_detection::{DetectChanges as _, Ref};
@@ -118,18 +121,11 @@ pub fn effective_opacity_of(
     parents: &Query<&ChildOf>,
     opacities: &Query<&UiOpacity>,
 ) -> f32 {
-    let mut factor = 1.0;
-    let mut cursor = entity;
-    for _ in 0..=MAX_ANCESTOR_WALK {
-        if let Ok(local) = opacities.get(cursor) {
-            factor *= UiStyle::sanitize_opacity(local.0);
-        }
-        let Ok(parent) = parents.get(cursor) else {
-            break;
-        };
-        cursor = parent.parent();
-    }
-    factor
+    self_and_ancestors(entity, parents)
+        .filter_map(|cursor| opacities.get(cursor).ok())
+        .fold(1.0, |factor, local| {
+            factor * UiStyle::sanitize_opacity(local.0)
+        })
 }
 
 /// Opacity container mirroring Flutter's `Opacity` widget.
@@ -679,14 +675,9 @@ fn resolve_effective_factors(
 ) {
     for (&entity, &own) in local {
         let mut value = own;
-        let mut cursor = entity;
-        for _ in 0..MAX_ANCESTOR_WALK {
-            let Ok(child_of) = parents.get(cursor) else {
-                break;
-            };
-            cursor = child_of.parent();
-            if let Some(&ancestor) = local.get(&cursor) {
-                value *= ancestor;
+        for ancestor in self_and_ancestors(entity, parents).skip(1) {
+            if let Some(&ancestor_value) = local.get(&ancestor) {
+                value *= ancestor_value;
             }
         }
         effective_buf.insert(entity, value);

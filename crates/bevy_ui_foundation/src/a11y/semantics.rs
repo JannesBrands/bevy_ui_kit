@@ -1265,8 +1265,9 @@ impl SemanticsProperties {
 
 /// Clamps a finite ranged-control `value` into `[min, max]` bounds;
 /// non-finite bounds are ignored and inverted bounds are normalised by
-/// swapping (copied from `Md3A11yMeta`'s clamp in `bevy_ui_material`).
-const fn clamp_numeric(value: f64, min: Option<f64>, max: Option<f64>) -> f64 {
+/// swapping.
+#[must_use]
+pub const fn clamp_numeric(value: f64, min: Option<f64>, max: Option<f64>) -> f64 {
     let (lo, hi) = match (min, max) {
         (Some(lo), Some(hi)) if lo <= hi => (Some(lo), Some(hi)),
         (Some(lo), Some(hi)) => (Some(hi), Some(lo)),

@@ -78,7 +78,9 @@ use super::text::{UiTextAlign, UiTextWidthBasis};
 use super::text_direction::{UiDirectionality, nearest_ui_directionality};
 use super::text_limits::{UiTextLimits, UiTextOverflow};
 use super::text_scaler_sync::UiTextBaseFontSize;
-use crate::core::{AnyUiElement, IntoUiElement, MAX_ANCESTOR_WALK, ParentElement, Styled, UiStyle};
+use crate::core::{
+    AnyUiElement, IntoUiElement, ParentElement, Styled, UiStyle, self_and_ancestors,
+};
 use crate::layout::TextDirection;
 use crate::media_query::{MediaQueryData, MediaQueryDataComponent, nearest_media_query};
 use crate::motion::AnimatedDefaultTextStyleState;
@@ -510,18 +512,11 @@ pub fn nearest_ui_default_text_style(
 ) -> Option<UiDefaultTextStyle> {
     let mut merged = UiDefaultTextStyle::new();
     let mut found = false;
-    let mut current = Some(entity);
-    for _ in 0..=MAX_ANCESTOR_WALK {
-        // `break`, not `?`: reaching the root must return the merged
-        // style gathered so far, not discard it.
-        let Some(node) = current else {
-            break;
-        };
+    for node in self_and_ancestors(entity, parents) {
         if let Ok(value) = defaults.get(node) {
             merged.fill_missing_from(value);
             found = true;
         }
-        current = parents.get(node).ok().map(ChildOf::parent);
     }
     found.then_some(merged)
 }
@@ -690,17 +685,7 @@ fn has_animated_ancestor(
     animated_styles: &Query<&AnimatedDefaultTextStyleState>,
     parents: &Query<&ChildOf>,
 ) -> bool {
-    let mut current = Some(entity);
-    for _ in 0..=MAX_ANCESTOR_WALK {
-        let Some(node) = current else {
-            return false;
-        };
-        if animated_styles.get(node).is_ok() {
-            return true;
-        }
-        current = parents.get(node).ok().map(ChildOf::parent);
-    }
-    false
+    self_and_ancestors(entity, parents).any(|node| animated_styles.get(node).is_ok())
 }
 
 /// Re-derives every [`UiTextBaseStyle`] entity's components.

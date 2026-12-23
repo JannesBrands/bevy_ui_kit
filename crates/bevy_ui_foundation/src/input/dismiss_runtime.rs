@@ -9,7 +9,7 @@ use super::dismiss::{
 use super::gesture_core::{GestureConfig, GesturePointerKind};
 use super::gesture_types::{gesture_clock, slops_for};
 use super::pointer_space::PointerSpace;
-use crate::core::{MAX_ANCESTOR_WALK, nearest_ancestor_matching};
+use crate::core::self_and_ancestors;
 use crate::input::VelocityTrackerKind;
 use crate::layout::TickerGate;
 use crate::motion::UiMotionConfig;
@@ -47,10 +47,7 @@ fn ambient_rtl(
     parents: &Query<&ChildOf>,
     is_rtl_at: impl Fn(Entity) -> bool,
 ) -> bool {
-    nearest_ancestor_matching(parents, entity, MAX_ANCESTOR_WALK, |current| {
-        is_rtl_at(current).then_some(())
-    })
-    .is_some()
+    self_and_ancestors(entity, parents).any(is_rtl_at)
 }
 
 /// Effective RTL for a row: the explicit per-row override or the ambient

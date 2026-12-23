@@ -1396,9 +1396,9 @@ theme_color_with_alpha!(ThemeIconColor);
 /// until it returns `true` or `max_depth` links have been inspected.
 ///
 /// Shared ancestor-walk helper for theme-context resolution
-/// ([`MAX_THEME_CONTEXT_DEPTH`]), typography binding resolution (which
-/// previously capped the walk at a silent 4 levels and missed deep hosts),
-/// and the backend cursor resolution. The entity itself is visited first.
+/// ([`MAX_THEME_CONTEXT_DEPTH`]) and typography binding resolution (which
+/// previously capped the walk at a silent 4 levels and missed deep hosts).
+/// The entity itself is visited first.
 pub(crate) fn walk_ancestors(
     entity: Entity,
     parents: &Query<&ChildOf>,
@@ -1504,20 +1504,10 @@ pub(crate) fn ancestor_in_entity_set(
     set: &HashSet<Entity>,
     parents: &Query<&ChildOf>,
 ) -> bool {
-    if set.is_empty() {
-        return false;
-    }
-    let mut current = Some(entity);
-    for _ in 0..MAX_THEME_CONTEXT_DEPTH {
-        let Some(node) = current else {
-            return false;
-        };
-        if set.contains(&node) {
-            return true;
-        }
-        current = parents.get(node).ok().map(ChildOf::parent);
-    }
-    false
+    !set.is_empty()
+        && bevy_ui_foundation::self_and_ancestors(entity, parents)
+            .take(MAX_THEME_CONTEXT_DEPTH)
+            .any(|node| set.contains(&node))
 }
 
 /// Returns `true` when `entity` sits at or below a reparented root

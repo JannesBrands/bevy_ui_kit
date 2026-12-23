@@ -286,17 +286,9 @@ pub fn sync_cupertino_focus_halo_system(
     // `focus_manager.dart:771-772`). A stale focused entity that is no
     // longer in the hierarchy contributes only itself, which no living
     // halo entity can equal, so it matches nothing.
-    let mut focus_chain: Vec<Entity> = Vec::new();
-    if let Some(focused) = focused_entity {
-        let mut current = focused;
-        for _ in 0..bevy_ui_foundation::MAX_ANCESTOR_WALK {
-            focus_chain.push(current);
-            match parents.get(current) {
-                Ok(parent) => current = parent.parent(),
-                Err(_) => break,
-            }
-        }
-    }
+    let focus_chain: Vec<Entity> = focused_entity.map_or_default(|focused| {
+        bevy_ui_foundation::self_and_ancestors(focused, &parents).collect()
+    });
     let focus_visible = focus_visible.as_deref().is_none_or(|visible| visible.0);
     for (entity, basis, exact, geometry, outline) in &mut halos {
         // Visual-part carriers sit *below* the focused root, so the
@@ -304,18 +296,9 @@ pub fn sync_cupertino_focus_halo_system(
         // focused entity, bounded like the focus-chain walk) lights
         // them too; broad containers keep the descendant arm above.
         let ancestor_focused = focused_entity.is_some_and(|focused| {
-            let mut current = entity;
-            for _ in 0..bevy_ui_foundation::MAX_ANCESTOR_WALK {
-                if let Ok(parent) = parents.get(current) {
-                    current = parent.parent();
-                    if current == focused {
-                        return true;
-                    }
-                } else {
-                    break;
-                }
-            }
-            false
+            bevy_ui_foundation::self_and_ancestors(entity, &parents)
+                .skip(1)
+                .any(|ancestor| ancestor == focused)
         });
         let visible = policy.paints_halo(
             focus_chain.contains(&entity) || ancestor_focused,

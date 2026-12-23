@@ -37,7 +37,7 @@ use super::carousel::{Md3Carousel, Md3CarouselItemIndex, Md3CarouselState};
 use super::carousel_drag::carousel_viewport_extent;
 use super::carousel_drag::install_carousel_item_observers;
 use super::carousel_sizing::resolve_item_extents;
-use crate::components::containment::insets_to_rect;
+use crate::components::containment::{insets_to_rect, sanitize_radii};
 use crate::core::interaction::Md3InteractionState;
 use crate::core::layout::{Md3EdgeInsets, Md3ScrollViewport};
 use crate::effects::ripple::Md3RippleState;
@@ -319,27 +319,6 @@ pub(super) fn resolve_carousel_item_radii(
             widget_radii
         }
     })
-}
-
-/// Sanitises per-corner item radii `[tl, tr, br, bl]`: `NaN` and
-/// negative corners collapse to `0.0`; a positive-infinite corner
-/// (a pill shape) clamps to the finite `999 dp` the card shape
-/// conversion uses.
-const fn sanitize_item_radii(radii: [f32; 4]) -> [f32; 4] {
-    let mut sanitized = [0.0_f32; 4];
-    let mut index = 0_usize;
-    while index < 4 {
-        let radius = radii[index];
-        sanitized[index] = if radius.is_nan() || radius < 0.0 {
-            0.0
-        } else if radius.is_infinite() {
-            999.0
-        } else {
-            radius
-        };
-        index += 1;
-    }
-    sanitized
 }
 
 /// Index of `index` inside the item cycle for an infinite carousel
@@ -685,7 +664,7 @@ pub(super) fn spawn_carousel_item(
     // WP-27-2/F28: per-corner item shape (`shape`), item padding as
     // the surface margin inside its slot, the item clip behaviour,
     // the continuous item elevation, and the concrete/token fill.
-    let radii = sanitize_item_radii(recipe.item_radii);
+    let radii = sanitize_radii(recipe.item_radii);
     let main_size = recipe.resolved_widths.get(index).map_or_else(
         || Val::Percent(recipe.preset_percent),
         |extent| Val::Px(*extent),

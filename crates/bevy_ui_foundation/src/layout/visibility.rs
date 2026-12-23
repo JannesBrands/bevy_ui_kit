@@ -1,7 +1,9 @@
 //! `Offstage` and `Visibility`.
 
 use crate::a11y::{BlockSemanticsNode, ExcludeSemanticsNode};
-use crate::core::{AnyUiElement, IntoUiElement, MAX_ANCESTOR_WALK, ParentElement, Styled, UiStyle};
+use crate::core::{
+    AnyUiElement, IntoUiElement, ParentElement, Styled, UiStyle, self_and_ancestors,
+};
 use crate::display::{EffectiveOpacity, UiOpacity};
 use bevy::camera::visibility::Visibility as BevyVisibility;
 use bevy::ecs::component::Component;
@@ -88,21 +90,16 @@ fn ticker_mode_enabled_for(
     tickers: &Query<&TickerModeNode>,
     entity: Entity,
 ) -> bool {
-    let mut current = Some(entity);
-    for _ in 0..MAX_ANCESTOR_WALK {
-        let Some(entity) = current else {
-            return true;
-        };
-        if tickers.get(entity).is_ok_and(|mode| !mode.enabled) {
+    let mut last = entity;
+    for current in self_and_ancestors(entity, parents) {
+        if tickers.get(current).is_ok_and(|mode| !mode.enabled) {
             return false;
         }
-        current = parents.get(entity).ok().map(ChildOf::parent);
+        last = current;
     }
-    // Reached only when the bound ran out mid-chain: the root was
-    // not reached within the walk, so enabledness is unproven.
-    // A chain of exactly the bound length ends with `current`
-    // already `None` here and counts as reaching the root.
-    current.is_none()
+    // The root counts as reached only when the last walked entity has
+    // no parent; a chain deeper than the bound ends mid-chain.
+    parents.get(last).is_err()
 }
 
 /// The two queries the `TickerMode` gate needs, as one system

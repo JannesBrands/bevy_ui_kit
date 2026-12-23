@@ -326,6 +326,38 @@ fn runtime_owns_main_extent(style: &UiStyle, main_axis_size: MainAxisSize) -> bo
     extent == Val::Auto || extent == Val::Percent(100.0)
 }
 
+/// Spawns the node, the runtime markers, and the children of a [`Row`],
+/// [`Column`], or [`Flex`].
+fn spawn_flex_into(
+    mut style: UiStyle,
+    text_direction: Option<TextDirection>,
+    text_baseline: Option<TextBaseline>,
+    vertical_direction: VerticalDirection,
+    main_axis_size: MainAxisSize,
+    children: Vec<AnyUiElement>,
+    commands: &mut Commands,
+    parent: Option<Entity>,
+) -> Entity {
+    let base_inline_direction = style.direction;
+    let spawn_direction = resolve_spawn_direction(text_direction);
+    apply_flex_text_direction(&mut style, spawn_direction);
+    apply_flex_vertical_direction(&mut style, vertical_direction);
+    resolve_flex_baseline(&mut style, text_baseline);
+    let root = style.spawn_node_entity(commands, parent);
+    commands.entity(root).insert((
+        FlexContainerNode {
+            direction: style.flex_direction,
+            main_axis_size,
+            runtime_owns_main_extent: runtime_owns_main_extent(&style, main_axis_size),
+        },
+        FlexDirectionNode::new(text_direction, spawn_direction, base_inline_direction),
+    ));
+    for child in children {
+        child.spawn_into(commands, Some(root));
+    }
+    root
+}
+
 /// Horizontal flex container, equivalent to Flutter's `Row`.
 ///
 /// Defaults mirror `Flex`: children are centered on the cross axis and the row
@@ -462,31 +494,23 @@ impl ParentElement for Row {
 impl IntoUiElement for Row {
     fn spawn_into(self, commands: &mut Commands, parent: Option<Entity>) -> Entity {
         let Self {
-            mut style,
+            style,
             text_direction,
             text_baseline,
             vertical_direction,
             main_axis_size,
             children,
         } = self;
-        let base_inline_direction = style.direction;
-        let spawn_direction = resolve_spawn_direction(text_direction);
-        apply_flex_text_direction(&mut style, spawn_direction);
-        apply_flex_vertical_direction(&mut style, vertical_direction);
-        resolve_flex_baseline(&mut style, text_baseline);
-        let root = style.spawn_node_entity(commands, parent);
-        commands.entity(root).insert((
-            FlexContainerNode {
-                direction: style.flex_direction,
-                main_axis_size,
-                runtime_owns_main_extent: runtime_owns_main_extent(&style, main_axis_size),
-            },
-            FlexDirectionNode::new(text_direction, spawn_direction, base_inline_direction),
-        ));
-        for child in children {
-            child.spawn_into(commands, Some(root));
-        }
-        root
+        spawn_flex_into(
+            style,
+            text_direction,
+            text_baseline,
+            vertical_direction,
+            main_axis_size,
+            children,
+            commands,
+            parent,
+        )
     }
 }
 
@@ -618,33 +642,25 @@ impl ParentElement for Column {
 impl IntoUiElement for Column {
     fn spawn_into(self, commands: &mut Commands, parent: Option<Entity>) -> Entity {
         let Self {
-            mut style,
+            style,
             text_direction,
             vertical_direction,
             main_axis_size,
             children,
         } = self;
-        let base_inline_direction = style.direction;
-        let spawn_direction = resolve_spawn_direction(text_direction);
-        apply_flex_text_direction(&mut style, spawn_direction);
-        apply_flex_vertical_direction(&mut style, vertical_direction);
         // A vertical flex has no baseline alignment (see
         // `resolve_flex_baseline`); this also covers a `Baseline` written
         // through `Styled` after `cross_axis_alignment`.
-        resolve_flex_baseline(&mut style, None);
-        let root = style.spawn_node_entity(commands, parent);
-        commands.entity(root).insert((
-            FlexContainerNode {
-                direction: style.flex_direction,
-                main_axis_size,
-                runtime_owns_main_extent: runtime_owns_main_extent(&style, main_axis_size),
-            },
-            FlexDirectionNode::new(text_direction, spawn_direction, base_inline_direction),
-        ));
-        for child in children {
-            child.spawn_into(commands, Some(root));
-        }
-        root
+        spawn_flex_into(
+            style,
+            text_direction,
+            None,
+            vertical_direction,
+            main_axis_size,
+            children,
+            commands,
+            parent,
+        )
     }
 }
 
@@ -821,31 +837,23 @@ impl ParentElement for Flex {
 impl IntoUiElement for Flex {
     fn spawn_into(self, commands: &mut Commands, parent: Option<Entity>) -> Entity {
         let Self {
-            mut style,
+            style,
             text_direction,
             text_baseline,
             vertical_direction,
             main_axis_size,
             children,
         } = self;
-        let base_inline_direction = style.direction;
-        let spawn_direction = resolve_spawn_direction(text_direction);
-        apply_flex_text_direction(&mut style, spawn_direction);
-        apply_flex_vertical_direction(&mut style, vertical_direction);
-        resolve_flex_baseline(&mut style, text_baseline);
-        let root = style.spawn_node_entity(commands, parent);
-        commands.entity(root).insert((
-            FlexContainerNode {
-                direction: style.flex_direction,
-                main_axis_size,
-                runtime_owns_main_extent: runtime_owns_main_extent(&style, main_axis_size),
-            },
-            FlexDirectionNode::new(text_direction, spawn_direction, base_inline_direction),
-        ));
-        for child in children {
-            child.spawn_into(commands, Some(root));
-        }
-        root
+        spawn_flex_into(
+            style,
+            text_direction,
+            text_baseline,
+            vertical_direction,
+            main_axis_size,
+            children,
+            commands,
+            parent,
+        )
     }
 }
 
