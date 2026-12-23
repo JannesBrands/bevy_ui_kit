@@ -907,6 +907,7 @@ mod tests {
     };
     use super::geometry::caret_glyph_position;
     use super::*;
+    use crate::components::text_inputs::test_support::find_one;
     use bevy::app::App;
     use bevy::asset::AssetId;
     use bevy::math::Rect;
@@ -1039,14 +1040,6 @@ mod tests {
         app.add_plugins(crate::foundations::CupertinoFoundationsPlugin);
         app.add_plugins(crate::components::text_inputs::CupertinoTextInputsPlugin);
         app
-    }
-
-    fn find_one<T: bevy::ecs::component::Component>(app: &mut App) -> Entity {
-        let mut query = app.world_mut().query::<(Entity, &T)>();
-        query
-            .iter(app.world())
-            .next()
-            .map_or(Entity::PLACEHOLDER, |(entity, _)| entity)
     }
 
     /// C04 regression: an empty focused field parks the caret at the

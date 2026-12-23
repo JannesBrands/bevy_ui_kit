@@ -111,6 +111,8 @@ mod search_field;
 mod search_scroll;
 mod state;
 mod state_selection;
+#[cfg(test)]
+mod test_support;
 mod text_field;
 mod text_field_handles;
 mod text_field_magnifier;

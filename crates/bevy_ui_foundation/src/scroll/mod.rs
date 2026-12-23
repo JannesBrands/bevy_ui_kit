@@ -178,6 +178,8 @@ mod state_extents;
 mod state_motion;
 mod sync;
 mod sync_paint;
+#[cfg(test)]
+mod test_strategies;
 mod two_dimensional;
 mod two_dimensional_grid;
 mod two_dimensional_viewport;

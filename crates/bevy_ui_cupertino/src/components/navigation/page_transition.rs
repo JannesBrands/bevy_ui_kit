@@ -782,13 +782,13 @@ pub fn spawn_cupertino_page_edge_shadow(
 mod tests {
     use super::*;
     use bevy::app::App;
-    use bevy::camera::NormalizedRenderTarget;
     use bevy::picking::backend::HitData;
-    use bevy::picking::events::{Pointer, PointerDrag, PointerDragEnd, PointerDragStart};
-    use bevy::picking::pointer::{Location, PointerButton, PointerId};
+    use bevy::picking::events::{PointerDrag, PointerDragEnd, PointerDragStart};
+    use bevy::picking::pointer::PointerButton;
     use bevy::prelude::MinimalPlugins;
     use bevy::ui::Node;
     use bevy_ui_foundation::TickerModeNode;
+    use bevy_ui_foundation::test_support::pointer_at;
 
     fn entity(index: u32) -> Entity {
         Entity::from_bits(u64::from(index))
@@ -925,19 +925,6 @@ mod tests {
         let mut edge = CupertinoPageTransition::settled(None, CupertinoPageTransitionMode::Slide);
         assert!(!edge.begin_drag(25.0));
         assert!(!edge.drag_update(400.0, 800.0));
-    }
-
-    fn pointer_at(position: Vec2) -> Pointer {
-        Pointer::new(
-            PointerId::Mouse,
-            Location {
-                target: NormalizedRenderTarget::None {
-                    width: 1280,
-                    height: 720,
-                },
-                position,
-            },
-        )
     }
 
     #[test]

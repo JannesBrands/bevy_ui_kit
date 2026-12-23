@@ -300,6 +300,7 @@ mod tests {
         CupertinoTextFieldState, CupertinoTextFieldValueText, CupertinoThemeData,
     };
     use super::*;
+    use crate::components::text_inputs::test_support::{assert_close, find_one};
     use bevy::app::App;
     use bevy::asset::AssetId;
     use bevy::ecs::hierarchy::Children;
@@ -308,15 +309,6 @@ mod tests {
     use bevy::text::{GlyphAtlasInfo, PositionedGlyph, TextLayoutInfo};
     use bevy::ui::ComputedNode;
     use bevy::ui::UiTransform as UiTransformComponent;
-
-    /// closeness assert for the non-binary-exact Flutter decimals
-    /// (20.4 = 17 pt × 1.2 line factor).
-    fn assert_close(actual: f32, expected: f32) {
-        assert!(
-            (actual - expected).abs() < 0.0001,
-            "{actual} should be within tolerance of {expected}"
-        );
-    }
 
     // CUP-18 geometry (Flutter `cupertino/text_selection.dart:17-19,
     // 33,75-80`): radius 6, overlap 1.5, box 12 × (lineHeight + 10.5).
@@ -460,14 +452,6 @@ mod tests {
             _ => 2,
         });
         handles
-    }
-
-    fn find_one<T: Component>(app: &mut App) -> Entity {
-        let mut query = app.world_mut().query::<(Entity, &T)>();
-        query
-            .iter(app.world())
-            .next()
-            .map_or(Entity::PLACEHOLDER, |(entity, _)| entity)
     }
 
     /// CUP-18: a focused field with a live selection shows both

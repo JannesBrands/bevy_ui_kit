@@ -9,6 +9,8 @@ pub mod communication;
 pub mod containment;
 pub mod navigation;
 pub mod selection;
+#[cfg(test)]
+mod test_strategies;
 pub mod text_inputs;
 
 pub use actions::{

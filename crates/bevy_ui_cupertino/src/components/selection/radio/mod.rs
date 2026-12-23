@@ -70,10 +70,9 @@ mod tests {
         reason = "inline tests assert on entities/components that must exist after spawn"
     )]
     use super::*;
+    use crate::components::selection::test_support::test_app;
     use crate::foundations::theme::{CupertinoFocusHalo, CupertinoThemeData};
-    use crate::{CupertinoSelectionPlugin, foundations::CupertinoFoundationsPlugin};
     use bevy::app::App;
-    use bevy::camera::NormalizedRenderTarget;
     use bevy::ecs::entity::Entity;
     use bevy::ecs::hierarchy::ChildOf;
     use bevy::input::ButtonState;
@@ -82,22 +81,12 @@ mod tests {
     use bevy::input_focus::{FocusedInput, InputFocus};
     use bevy::math::Vec2;
     use bevy::picking::backend::HitData;
-    use bevy::picking::events::{Pointer, PointerClick};
-    use bevy::picking::pointer::{Location, PointerButton, PointerId};
-    use bevy::prelude::MinimalPlugins;
+    use bevy::picking::events::PointerClick;
+    use bevy::picking::pointer::PointerButton;
     use bevy::ui::{Checked, Node};
     use bevy::ui_widgets::{Activate, RadioGroup as UiRadioGroup, ValueChange};
+    use bevy_ui_foundation::test_support::pointer_at;
     use std::time::Duration;
-
-    /// Headless app with the selection plugin (foundations + Bevy radio
-    /// group observers).
-    fn test_app() -> App {
-        let mut app = App::new();
-        app.add_plugins(MinimalPlugins);
-        app.add_plugins(CupertinoFoundationsPlugin);
-        app.add_plugins(CupertinoSelectionPlugin);
-        app
-    }
 
     /// Spawns a radio group owner with `values` under a fresh parent and
     /// returns the owner plus member entities in spawn order.
@@ -153,20 +142,6 @@ mod tests {
             .collect();
         app.world_mut().flush();
         (owner, members)
-    }
-
-    /// Builds a synthetic primary pointer at a fixed position.
-    fn pointer_at(position: Vec2) -> Pointer {
-        Pointer::new(
-            PointerId::Mouse,
-            Location {
-                target: NormalizedRenderTarget::None {
-                    width: 1280,
-                    height: 720,
-                },
-                position,
-            },
-        )
     }
 
     /// Group selection read back from the owner state.
