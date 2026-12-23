@@ -511,6 +511,7 @@ pub(super) fn sync_wheel_fonts_system(
         ),
         Without<CupertinoWheelItemText>,
     >,
+    mut layouts: Query<&mut CupertinoWheelLayout>,
 ) {
     if !scale_inputs.dirty(theme.is_changed(), Some(theme.effective_text_scale())) {
         return;
@@ -560,7 +561,14 @@ pub(super) fn sync_wheel_fonts_system(
         let scoped_theme = scale_inputs.theme_for(entity, &theme);
         let effective = effective_text_style(style, &scoped_theme);
         project_text_font(&mut font, &effective, bold_text, registry, None);
-        item.base = style_binding_color(&effective);
+        let base = style_binding_color(&effective);
+        if item.base != base {
+            item.base = base;
+            // A parked wheel skips its paint pass, so request one.
+            if let Ok(mut layout) = layouts.get_mut(item.wheel) {
+                layout.paint_primed = false;
+            }
+        }
         if let Some(mut spacing) = spacing
             && *spacing != LetterSpacing::Px(effective_letter_spacing(&effective, letter_override))
         {
@@ -809,24 +817,8 @@ pub(super) fn sync_wheel_visuals_system(
         // paint-cache key: a font-size-only theme edit repaints the
         // label instead of leaving it parked on the old measure.
         let picker_font_size = theme.text_theme.picker.font_size * TIMER_PICKER_FONT_MAGNIFICATION;
-        // A text-theme colour edit updates each row's `base`
-        // through the font sync, but a parked wheel would fail
-        // every cache key above and stay on the old colour: bust
-        // the cache while any row's effective base diverges from
-        // its last painted base (a plain colour compare per row,
-        // still skipping the cylindrical projection).
-        let base_stale = node_access.p1().iter().any(|(_, item, ..)| {
-            item.wheel == wheel_entity
-                && item.painted_base
-                    != if item.valid {
-                        item.base
-                    } else {
-                        CupertinoColors::INACTIVE_GRAY
-                    }
-        });
         let cacheable = !matches!(target.kind, CupertinoWheelKind::DateColumn(_));
         if cacheable
-            && !base_stale
             && !loc_changed
             && layout.paint_primed
             && layout.paint_offset_items.to_bits() == rep_frac.to_bits()

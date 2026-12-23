@@ -51,6 +51,7 @@ use bevy_ui_foundation::UiOpacity;
 use crate::foundation::{IntoUiElement, ParentElement, ScrollAxis, ScrollView, UiMotionConfig};
 use crate::foundations::colors::CupertinoDynamicColor;
 use crate::foundations::theme::CupertinoThemeData;
+use crate::foundations::theme::sync_cupertino_theme_colors_system;
 use crate::{f32_to_usize, usize_to_f32};
 
 mod activity_indicator;
@@ -124,7 +125,8 @@ impl Plugin for CupertinoFeedbackPlugin {
                 step_cupertino_refresh_controls_system,
                 step_activity_indicators_system,
                 sync_activity_indicator_ticks_system,
-                sync_cupertino_linear_activity_indicators_system,
+                sync_cupertino_linear_activity_indicators_system
+                    .before(sync_cupertino_theme_colors_system),
                 sync_cupertino_scrollbars_system,
             )
                 .chain(),

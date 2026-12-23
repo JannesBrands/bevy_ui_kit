@@ -142,6 +142,7 @@ use bevy::ui_widgets::{CheckboxPlugin, MenuPlugin, RadioGroupPlugin, SliderPlugi
     reason = "`OverlayPortal` is named only by the module doc link at the top of this file"
 )]
 use crate::foundation::{OverlayPortal, handle_overlay_escape_system};
+use crate::foundations::theme::sync_cupertino_theme_colors_system;
 
 /// Marker resource making [`CupertinoSelectionPlugin`] idempotent.
 #[derive(Resource, Debug, Default)]
@@ -293,7 +294,10 @@ impl Plugin for CupertinoSelectionPlugin {
                 segmented::step_cupertino_classic_segment_system,
                 sliding_segmented::step_cupertino_sliding_segment_system,
                 menu::step_cupertino_menu_anchor_system.after(handle_overlay_escape_system),
-            ),
+            )
+                // The widgets write colour bindings, so this order shows
+                // a new colour in the same frame.
+                .before(sync_cupertino_theme_colors_system),
         );
         app.init_resource::<CupertinoSelectionRegistered>();
     }
