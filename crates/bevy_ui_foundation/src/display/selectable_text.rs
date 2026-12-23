@@ -64,8 +64,9 @@ use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
-use bevy::ecs::lifecycle::HookContext;
+use bevy::ecs::lifecycle::{HookContext, RemovedComponents};
 use bevy::ecs::observer::On;
+use bevy::ecs::query::{Changed, Or};
 use bevy::ecs::system::{Commands, Query, ResMut};
 use bevy::ecs::world::DeferredWorld;
 use bevy::math::Vec2;
@@ -83,6 +84,7 @@ use bevy::ui::{
     PositionType, UiGlobalTransform, UiRect, Val,
 };
 use bevy::ui_widgets::{Activate, Button as UiWidgetButton};
+use std::collections::HashMap;
 
 /// Gap in logical pixels between the anchored toolbar and the text
 /// block (the portal's `Above` placement offset).
@@ -159,6 +161,9 @@ pub struct SelectableTextState {
     paint_entities: Vec<Entity>,
     /// Sections the paint sync last wrote (change detection).
     painted_segments: Vec<String>,
+    /// Selection colour the paint sync last wrote (a colour-only
+    /// change repaints even when the sections are unchanged).
+    painted_selection_color: Color,
 }
 
 impl SelectableTextState {
@@ -182,6 +187,7 @@ impl SelectableTextState {
             toolbar_entity: None,
             paint_entities: Vec::new(),
             painted_segments: Vec::new(),
+            painted_selection_color: DEFAULT_SELECTABLE_SELECTION_COLOR,
         }
     }
 
@@ -970,16 +976,19 @@ fn paint_segments(state: &SelectableTextState) -> Vec<String> {
     vec![before.to_owned(), selected.to_owned(), after.to_owned()]
 }
 
-/// Rewrites each owner's text sections on selection/value change.
+/// Rewrites each owner's text sections on selection, value, or
+/// selection-colour change.
 ///
-/// The root `Text` carries the before-section and up to two `TextSpan`
+/// Span children carry the base-style/scaler markers, so theme
+/// and text-scale changes reach them without a repaint. The root
+/// `Text` carries the before-section and up to two `TextSpan`
 /// children carry the selected (highlighted) and after-sections,
 /// inheriting the root font/colour/base markers so the scaler and
 /// default-style syncs keep them live. Registered by
 /// `UiFoundationPlugin` (WP-11).
 pub fn sync_selectable_text_paint_system(
     mut commands: Commands,
-    mut owners: Query<(Entity, &mut SelectableTextState)>,
+    mut owners: Query<(Entity, &mut SelectableTextState), Changed<SelectableTextState>>,
     mut texts: Query<(
         &mut Text,
         Option<&TextFont>,
@@ -991,7 +1000,9 @@ pub fn sync_selectable_text_paint_system(
 ) {
     for (owner, mut state) in &mut owners {
         let segments = paint_segments(&state);
-        if segments == state.painted_segments {
+        if segments == state.painted_segments
+            && state.selection_color == state.painted_selection_color
+        {
             continue;
         }
         let text_entity = if state.text_entity == Entity::PLACEHOLDER {
@@ -1015,10 +1026,14 @@ pub fn sync_selectable_text_paint_system(
             commands.entity(entity).despawn();
         }
         if let Ok((mut text, ..)) = texts.get_mut(text_entity) {
-            text.0 = segments.first().cloned().unwrap_or_default();
+            let first = segments.first().cloned().unwrap_or_default();
+            if text.0 != first {
+                text.0 = first;
+            }
         }
         let Some(font) = font else {
             state.painted_segments = segments;
+            state.painted_selection_color = state.selection_color;
             continue;
         };
         for (index, segment) in segments.iter().enumerate().skip(1) {
@@ -1062,6 +1077,7 @@ pub fn sync_selectable_text_paint_system(
             state.paint_entities.push(span.id());
         }
         state.painted_segments = segments;
+        state.painted_selection_color = state.selection_color;
     }
 }
 
@@ -1080,61 +1096,57 @@ struct SelectableGeometry {
     caret_entity: Option<Entity>,
 }
 
-/// Finds the collected geometry for `owner`.
-fn geometry_for(geometry: &[SelectableGeometry], owner: Entity) -> Option<&SelectableGeometry> {
-    geometry.iter().find(|entry| entry.owner == owner)
-}
-
-/// Collects one geometry snapshot per owner from its shaped layout
+/// Builds one owner's geometry snapshot from its shaped layout
 /// (WP-7 metrics first, the glyph fallback otherwise).
-fn collect_selectable_geometry(
-    owners: &Query<(Entity, &SelectableTextState)>,
+fn selectable_geometry(
+    owner: Entity,
+    state: &SelectableTextState,
     layouts: &Query<(Entity, Option<&TextLayoutInfo>, Option<&ComputedTextBlock>)>,
-) -> Vec<SelectableGeometry> {
-    let mut geometry = Vec::new();
-    for (owner, state) in owners.iter() {
-        let text_entity = resolved_text_entity(owner, state);
-        let entry = layouts.get(text_entity).ok();
-        let (layout, block) = match entry {
-            Some((_, layout, block)) => (layout, block),
-            None => (None, None),
-        };
-        let metrics = block
-            .and_then(|block| TextLayoutMetrics::from_computed_text_block(block, state.text()));
-        let total = state.grapheme_len();
-        let selection = state.selection_range();
-        let endpoint = |grapheme: usize, affinity: TextAffinity| {
-            selection_handle_position(metrics.as_ref(), layout, grapheme, affinity, total)
-        };
-        let start_pos = selection.map(|(start, _)| endpoint(start, TextAffinity::Downstream));
-        let end_pos = selection.map(|(_, end)| endpoint(end, TextAffinity::Upstream));
-        let caret_pos = endpoint(state.cursor(), state.caret_affinity());
-        geometry.push(SelectableGeometry {
-            owner,
-            start: start_pos.flatten(),
-            end: end_pos.flatten(),
-            caret: caret_pos,
-            show_caret: state.show_cursor && state.can_select(),
-            selection_active: state.can_select() && selection.is_some(),
-            cursor_width: state.cursor_width,
-            caret_entity: state.caret_entity,
-        });
+) -> SelectableGeometry {
+    let text_entity = resolved_text_entity(owner, state);
+    let entry = layouts.get(text_entity).ok();
+    let (layout, block) = match entry {
+        Some((_, layout, block)) => (layout, block),
+        None => (None, None),
+    };
+    let metrics =
+        block.and_then(|block| TextLayoutMetrics::from_computed_text_block(block, state.text()));
+    let total = state.grapheme_len();
+    let selection = state.selection_range();
+    let endpoint = |grapheme: usize, affinity: TextAffinity| {
+        selection_handle_position(metrics.as_ref(), layout, grapheme, affinity, total)
+    };
+    let start_pos = selection.map(|(start, _)| endpoint(start, TextAffinity::Downstream));
+    let end_pos = selection.map(|(_, end)| endpoint(end, TextAffinity::Upstream));
+    let caret_pos = endpoint(state.cursor(), state.caret_affinity());
+    SelectableGeometry {
+        owner,
+        start: start_pos.flatten(),
+        end: end_pos.flatten(),
+        caret: caret_pos,
+        show_caret: state.show_cursor && state.can_select(),
+        selection_active: state.can_select() && selection.is_some(),
+        cursor_width: state.cursor_width,
+        caret_entity: state.caret_entity,
     }
-    geometry
 }
 
 /// Shows and positions each handle knob at its selection endpoint.
+/// Knobs whose owner did not trigger this frame are left alone:
+/// their endpoint cannot have moved since they were last placed.
 fn position_selection_handles(
     mut handles: Query<(&SelectionHandle, &mut Node, &mut Visibility)>,
-    geometry: &[SelectableGeometry],
+    geometry: &HashMap<Entity, &SelectableGeometry>,
 ) {
     for (handle, mut node, mut visibility) in &mut handles {
-        let entry = geometry_for(geometry, handle.owner);
-        let position = entry.and_then(|entry| match handle.side {
+        let Some(entry) = geometry.get(&handle.owner) else {
+            continue;
+        };
+        let position = match handle.side {
             SelectionHandleSide::Start => entry.start,
             SelectionHandleSide::End => entry.end,
-        });
-        let visible = position.is_some() && entry.is_some_and(|entry| entry.selection_active);
+        };
+        let visible = position.is_some() && entry.selection_active;
         let next = if visible {
             Visibility::Inherited
         } else {
@@ -1158,19 +1170,17 @@ fn position_selection_handles(
 }
 
 /// Shows and positions each spawned caret node (only while the
-/// owner's `show_cursor` is set).
+/// owner's `show_cursor` is set), looked up directly by the entity
+/// the owner spawned it as — no scan over unrelated UI nodes.
 fn position_selectable_caret(
-    mut carets: Query<
-        (Entity, &mut Node, &mut Visibility),
-        bevy::ecs::query::Without<SelectionHandle>,
-    >,
+    mut carets: Query<(&mut Node, &mut Visibility), bevy::ecs::query::Without<SelectionHandle>>,
     geometry: &[SelectableGeometry],
 ) {
-    for (entity, mut node, mut visibility) in &mut carets {
-        let Some(entry) = geometry
-            .iter()
-            .find(|entry| entry.caret_entity == Some(entity))
-        else {
+    for entry in geometry {
+        let Some(caret) = entry.caret_entity else {
+            continue;
+        };
+        let Ok((mut node, mut visibility)) = carets.get_mut(caret) else {
             continue;
         };
         let visible = entry.show_caret && entry.caret.is_some();
@@ -1205,25 +1215,59 @@ fn position_selectable_caret(
 /// WP-7 metrics first, glyph fallback otherwise; the anchored
 /// toolbar toggles open while a selection is active. Registered by
 /// `UiFoundationPlugin` (WP-11) right after the paint sync.
+///
+/// Only owners whose [`SelectableTextState`] changed, whose text
+/// layout reshaped (a reshape lands a frame after the state change
+/// that caused it, and a removed layout hides the caret/handles),
+/// or whose handle/toolbar-portal marker changed get fresh
+/// geometry; every other owner's knobs are already placed.
 pub fn sync_selectable_text_position_system(
     owners: Query<(Entity, &SelectableTextState)>,
+    changed_states: Query<(), Changed<SelectableTextState>>,
     layouts: Query<(Entity, Option<&TextLayoutInfo>, Option<&ComputedTextBlock>)>,
+    changed_layouts: Query<(), Or<(Changed<TextLayoutInfo>, Changed<ComputedTextBlock>)>>,
+    mut removed_layouts: RemovedComponents<TextLayoutInfo>,
+    mut removed_blocks: RemovedComponents<ComputedTextBlock>,
+    changed_handles: Query<&SelectionHandle, Changed<SelectionHandle>>,
+    changed_portals: Query<&SelectableTextToolbarPortal, Changed<SelectableTextToolbarPortal>>,
     mut handles: Query<(&SelectionHandle, &mut Node, &mut Visibility)>,
-    mut carets: Query<
-        (Entity, &mut Node, &mut Visibility),
-        bevy::ecs::query::Without<SelectionHandle>,
-    >,
+    mut carets: Query<(&mut Node, &mut Visibility), bevy::ecs::query::Without<SelectionHandle>>,
     mut portals: Query<(&SelectableTextToolbarPortal, &mut OverlayPortal)>,
 ) {
+    let lost_layouts: Vec<Entity> = removed_layouts
+        .read()
+        .chain(removed_blocks.read())
+        .collect();
+    let mut extra_owners: Vec<Entity> = changed_handles.iter().map(|handle| handle.owner).collect();
+    extra_owners.extend(changed_portals.iter().map(|portal| portal.owner));
+
     // Collect per-owner geometry first so the mutable handle/caret
     // queries never borrow across the owner reads.
-    let geometry = collect_selectable_geometry(&owners, &layouts);
-    position_selection_handles(handles.reborrow(), &geometry);
+    let mut geometry: Vec<SelectableGeometry> = Vec::new();
+    for (owner, state) in &owners {
+        let text_entity = resolved_text_entity(owner, state);
+        if !changed_states.contains(owner)
+            && !changed_layouts.contains(text_entity)
+            && !lost_layouts.contains(&text_entity)
+            && !extra_owners.contains(&owner)
+        {
+            continue;
+        }
+        geometry.push(selectable_geometry(owner, state, &layouts));
+    }
+    if geometry.is_empty() {
+        return;
+    }
+    let by_owner: HashMap<Entity, &SelectableGeometry> =
+        geometry.iter().map(|entry| (entry.owner, entry)).collect();
+    position_selection_handles(handles.reborrow(), &by_owner);
     position_selectable_caret(carets.reborrow(), &geometry);
     for (link, mut portal) in &mut portals {
-        let open = geometry_for(&geometry, link.owner).is_some_and(|entry| entry.selection_active);
-        if portal.open != open {
-            portal.open = open;
+        let Some(entry) = by_owner.get(&link.owner) else {
+            continue;
+        };
+        if portal.open != entry.selection_active {
+            portal.open = entry.selection_active;
         }
     }
 }
@@ -2037,5 +2081,297 @@ mod tests {
                 "exactly one portal after each rebuild"
             );
         }
+    }
+
+    // Issue #58 idle-work probe: counts `Changed<...>` hits on the
+    // selectable entities from a system chained after the syncs.
+    #[derive(bevy::ecs::resource::Resource, Default)]
+    struct SelectableIdleProbe {
+        frames_seen: usize,
+        state_hits: usize,
+        text_hits: usize,
+        node_hits: usize,
+        visibility_hits: usize,
+        portal_hits: usize,
+    }
+
+    #[derive(bevy::ecs::resource::Resource, Default)]
+    struct SelectableIdleTargets {
+        nodes: Vec<Entity>,
+        texts: Vec<Entity>,
+        portal: Option<Entity>,
+    }
+
+    fn probe_selectable_idle(
+        mut probe: bevy::ecs::system::ResMut<SelectableIdleProbe>,
+        targets: bevy::ecs::system::Res<SelectableIdleTargets>,
+        states: bevy::ecs::system::Query<(), bevy::ecs::query::Changed<SelectableTextState>>,
+        texts: bevy::ecs::system::Query<(Entity, &Text), bevy::ecs::query::Changed<Text>>,
+        nodes: bevy::ecs::system::Query<(Entity, &Node), bevy::ecs::query::Changed<Node>>,
+        visibilities: bevy::ecs::system::Query<
+            (Entity, &Visibility),
+            bevy::ecs::query::Changed<Visibility>,
+        >,
+        portals: bevy::ecs::system::Query<
+            (Entity, &OverlayPortal),
+            bevy::ecs::query::Changed<OverlayPortal>,
+        >,
+    ) {
+        probe.frames_seen += 1;
+        probe.state_hits += states.iter().count();
+        probe.text_hits += texts
+            .iter()
+            .filter(|(entity, _)| targets.texts.contains(entity))
+            .count();
+        probe.node_hits += nodes
+            .iter()
+            .filter(|(entity, _)| targets.nodes.contains(entity))
+            .count();
+        probe.visibility_hits += visibilities
+            .iter()
+            .filter(|(entity, _)| targets.nodes.contains(entity))
+            .count();
+        probe.portal_hits += portals
+            .iter()
+            .filter(|(entity, _)| targets.portal == Some(*entity))
+            .count();
+    }
+
+    // Issue #58: once settled, idle frames must not rewrite the
+    // state, the painted text, the caret/handle nodes, or the
+    // toolbar portal.
+    #[test]
+    fn selectable_syncs_do_no_idle_writes_after_settling() {
+        use bevy::ecs::schedule::IntoScheduleConfigs as _;
+        let mut app = test_app();
+        app.init_resource::<SelectableIdleProbe>();
+        app.init_resource::<SelectableIdleTargets>();
+        app.add_systems(
+            bevy::app::Update,
+            probe_selectable_idle.after(super::sync_selectable_text_position_system),
+        );
+        let root = spawn_selectable(
+            &mut app,
+            UiSelectableText::new("hello world")
+                .show_cursor(true)
+                .selection_toolbar(true),
+        );
+        insert_line_layout(&mut app, root);
+        press(&mut app, root, Vec2::new(65.0, 10.0), 1);
+        drag(&mut app, root, Vec2::new(25.0, 10.0));
+
+        let state = owner_state(&app, root);
+        let caret = state.caret_entity.expect("caret spawned");
+        let portal = state.toolbar_entity.expect("portal spawned");
+        let mut node_targets: Vec<Entity> = handle_entities(&mut app, root)
+            .into_iter()
+            .map(|(entity, _)| entity)
+            .collect();
+        node_targets.push(caret);
+        {
+            let mut targets = app.world_mut().resource_mut::<SelectableIdleTargets>();
+            targets.nodes = node_targets;
+            targets.texts = vec![state.text_entity()];
+            targets.portal = Some(portal);
+        }
+
+        // Let paint/layout one-frame lags drain, then forget the
+        // settling frames and count a batch of idle frames.
+        for _ in 0..12 {
+            app.update();
+        }
+        *app.world_mut().resource_mut::<SelectableIdleProbe>() = SelectableIdleProbe::default();
+        for _ in 0..6 {
+            app.update();
+        }
+
+        let probe = app.world().resource::<SelectableIdleProbe>();
+        assert_eq!(probe.frames_seen, 6, "the probe ran on every idle frame");
+        assert_eq!(
+            probe.state_hits, 0,
+            "paint sync must not mark SelectableTextState on idle frames"
+        );
+        assert_eq!(
+            probe.text_hits, 0,
+            "paint sync must not rewrite the painted Text on idle frames"
+        );
+        assert_eq!(
+            probe.node_hits, 0,
+            "position sync must not mark caret/handle Node on idle frames"
+        );
+        assert_eq!(
+            probe.visibility_hits, 0,
+            "position sync must not mark caret/handle Visibility on idle frames"
+        );
+        assert_eq!(
+            probe.portal_hits, 0,
+            "position sync must not mark the toolbar portal on idle frames"
+        );
+    }
+
+    // Issue #58 guard: the caret follows layout changes that arrive
+    // without any state change (resize / reshape finishes a frame
+    // after the state change), and hides when the layout goes away.
+    #[test]
+    fn caret_follows_layout_only_change_and_hides_without_layout() {
+        let mut app = test_app();
+        let root = spawn_selectable(
+            &mut app,
+            UiSelectableText::new("hello world").show_cursor(true),
+        );
+        insert_line_layout(&mut app, root);
+        press(&mut app, root, Vec2::new(65.0, 10.0), 1);
+        app.update();
+        let text_entity = owner_state(&app, root).text_entity();
+        let caret = owner_state(&app, root).caret_entity.expect("caret spawned");
+        assert_eq!(
+            app.world().get::<Node>(caret).unwrap().left,
+            Val::Px(60.0),
+            "caret starts at grapheme 6 of the fixture layout"
+        );
+
+        // Shift every glyph 20px right without touching the state:
+        // only the layout change may move the caret.
+        {
+            let mut layout = app
+                .world_mut()
+                .get_mut::<TextLayoutInfo>(text_entity)
+                .unwrap();
+            for glyph in &mut layout.glyphs {
+                glyph.position.x += 20.0;
+            }
+        }
+        app.update();
+        assert_eq!(
+            app.world().get::<Node>(caret).unwrap().left,
+            Val::Px(80.0),
+            "caret follows the layout-only change in the same frame"
+        );
+
+        app.world_mut()
+            .entity_mut(text_entity)
+            .remove::<TextLayoutInfo>();
+        app.update();
+        assert_eq!(
+            app.world().get::<Visibility>(caret),
+            Some(&Visibility::Hidden),
+            "caret hides when its text layout is removed"
+        );
+    }
+
+    // Issue #58 guard: a `selection_color`-only change (no segment
+    // change) still repaints the highlight in the same frame.
+    #[test]
+    fn selection_color_change_repaints_highlight_same_frame() {
+        let mut app = test_app();
+        let root = spawn_selectable(&mut app, UiSelectableText::new("hello world"));
+        insert_line_layout(&mut app, root);
+        press(&mut app, root, Vec2::new(65.0, 10.0), 1);
+        drag(&mut app, root, Vec2::new(25.0, 10.0));
+        app.update();
+
+        let new_color = bevy::color::Color::srgb(1.0, 0.0, 0.0);
+        app.world_mut()
+            .get_mut::<SelectableTextState>(root)
+            .unwrap()
+            .selection_color = new_color;
+        app.update();
+
+        let mut backgrounds: Vec<bevy::color::Color> = Vec::new();
+        {
+            let mut query = app
+                .world_mut()
+                .query::<Option<&bevy::text::TextBackgroundColor>>();
+            for background in query.iter(app.world()).flatten() {
+                backgrounds.push(background.0);
+            }
+        }
+        assert_eq!(
+            backgrounds,
+            vec![new_color],
+            "the highlighted span carries the new selection colour same-frame"
+        );
+    }
+
+    // Issue #58 guard: value replacement and caret toggles/resizes
+    // through the state still land in the same frame.
+    #[test]
+    fn value_and_caret_toggles_apply_same_frame() {
+        let mut app = test_app();
+        let root = spawn_selectable(
+            &mut app,
+            UiSelectableText::new("hello world").show_cursor(true),
+        );
+        insert_line_layout(&mut app, root);
+        app.update();
+        let text_entity = owner_state(&app, root).text_entity();
+        let caret = owner_state(&app, root).caret_entity.expect("caret spawned");
+
+        app.world_mut()
+            .get_mut::<SelectableTextState>(root)
+            .unwrap()
+            .set_text("goodbye");
+        app.update();
+        assert_eq!(
+            app.world().get::<Text>(text_entity).unwrap().0,
+            "goodbye",
+            "the repaint lands in the same frame as the value change"
+        );
+
+        {
+            let mut state = app
+                .world_mut()
+                .get_mut::<SelectableTextState>(root)
+                .unwrap();
+            state.show_cursor = false;
+        }
+        app.update();
+        assert_eq!(
+            app.world().get::<Visibility>(caret),
+            Some(&Visibility::Hidden),
+            "hiding the cursor applies same-frame"
+        );
+
+        {
+            let mut state = app
+                .world_mut()
+                .get_mut::<SelectableTextState>(root)
+                .unwrap();
+            state.show_cursor = true;
+            state.cursor_width = 5.0;
+        }
+        app.update();
+        assert_eq!(
+            app.world().get::<Visibility>(caret),
+            Some(&Visibility::Inherited),
+            "showing the cursor applies same-frame"
+        );
+        assert_eq!(
+            app.world().get::<Node>(caret).unwrap().width,
+            Val::Px(5.0),
+            "the new cursor width applies same-frame"
+        );
+    }
+
+    // Text fields of the design systems put `SelectionHandle` on their
+    // own handles and show them themselves; the sync must not hide them.
+    #[test]
+    fn handles_of_other_widgets_keep_their_visibility() {
+        let mut app = test_app();
+        let owner = app.world_mut().spawn(Node::default()).id();
+        let handle = app
+            .world_mut()
+            .spawn((
+                SelectionHandle::new(owner, crate::display::SelectionHandleSide::Start),
+                Node::default(),
+                Visibility::Inherited,
+            ))
+            .id();
+        app.update();
+        app.update();
+        assert_eq!(
+            app.world().get::<Visibility>(handle),
+            Some(&Visibility::Inherited)
+        );
     }
 }
