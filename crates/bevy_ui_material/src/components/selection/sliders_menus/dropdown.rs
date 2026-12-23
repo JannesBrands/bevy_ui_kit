@@ -597,16 +597,12 @@ impl Md3DropdownMenu {
                 .variant(crate::components::text_inputs::Md3TextFieldVariant::Outlined)
                 .value(initial_text.clone())
                 .disabled(disabled)
-                // B5/B10: the dropdown hint paints at rest while no
-                // entry is selected, independent of the floating
-                // label; the supporting line below owns helper/error
-                // text, so the inner field keeps the legacy
-                // spawn-only footer (B9 leaves the row below).
+                // The supporting line below owns helper/error text, so
+                // the inner field keeps the legacy spawn-only footer
+                // (B9 leaves the row below).
                 .footer_always_spawned(false);
         if let Some(hint) = &self.hint_text {
-            field_builder = field_builder
-                .placeholder(hint.clone())
-                .hint_always_visible(true);
+            field_builder = field_builder.placeholder(hint.clone());
         }
         if let Some(icon_name) = &initial_icon_name {
             field_builder = field_builder.prefix_icon(Md3IconId::Custom(icon_name.clone()));

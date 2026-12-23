@@ -289,16 +289,6 @@ impl Md3TextField {
         self
     }
 
-    /// Crate-internal: keeps the placeholder visible while the field
-    /// is empty even before the label floats (the dropdown-menu hint
-    /// contract, B5/B10). Plain text fields keep Flutter's
-    /// hint-only-after-float behaviour.
-    #[must_use]
-    pub(crate) const fn hint_always_visible(mut self, visible: bool) -> Self {
-        self.state.hint_always_visible = visible;
-        self
-    }
-
     /// Crate-internal: spawns the supporting/counter footer row even
     /// when no supporting, counter, or error text exists yet (the
     /// default, so a validation error that appears later has a node
