@@ -20,14 +20,15 @@ use bevy::prelude::{
 use bevy::text::{FontSize, TextFont};
 use bevy::ui::InteractionDisabled;
 use bevy_ui_foundation::UiOpacity;
+use bevy_ui_foundation::display::BaseBackgroundColor;
 
-use crate::components::communication::{Md3Tooltip, Md3TooltipSurface};
+use crate::components::communication::{Md3Tooltip, Md3TooltipState, Md3TooltipSurface};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
 use crate::core::assets::Md3IconId;
 use crate::core::states::{Md3Disabled, Md3Selected};
 use crate::foundations::color::SemanticToken;
 use crate::foundations::elevation::ElevationLevel;
-use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeTextColor};
+use crate::foundations::theme::{Md3Theme, ThemeTextColor};
 use crate::foundations::theme_geometry_sync::Md3ThemeGeometryBinding;
 use crate::foundations::typography::{ThemeTypography, TypeScaleToken};
 use crate::foundations::visual_density::Md3VisualDensity;
@@ -1030,6 +1031,7 @@ pub(crate) fn attach_action_tooltip_anchored(
             ChildOf(anchor),
         ))
         .id();
+    let paint = Md3TooltipState::plain_background_color(&scheme);
     let bubble = commands
         .spawn((
             Node {
@@ -1039,8 +1041,10 @@ pub(crate) fn attach_action_tooltip_anchored(
                 border_radius: BorderRadius::all(Val::Px(4.0)),
                 ..Node::default()
             },
-            BackgroundColor(scheme.color(SemanticToken::InverseSurface)),
-            ThemeBackgroundColor::new(SemanticToken::InverseSurface),
+            // Painted by the tooltip sync like `Md3Tooltip`; a theme binding
+            // would repaint it with an opaque token.
+            BackgroundColor(paint),
+            BaseBackgroundColor(paint),
             Pickable::IGNORE,
             ChildOf(holder),
         ))
