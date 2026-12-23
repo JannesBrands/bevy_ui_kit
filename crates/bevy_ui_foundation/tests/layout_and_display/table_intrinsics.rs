@@ -549,3 +549,57 @@ fn intrinsic_table_proxy_follows_node_style_and_added_child() {
         "added child widens the intrinsic column",
     );
 }
+
+fn image_handle(app: &mut App) -> Handle<bevy::image::Image> {
+    let mut image = bevy::image::Image {
+        data: Some(vec![255; 40 * 20 * 4]),
+        ..Default::default()
+    };
+    image.texture_descriptor.size.width = 40;
+    image.texture_descriptor.size.height = 20;
+    app.world_mut()
+        .resource_mut::<bevy::asset::Assets<bevy::image::Image>>()
+        .add(image)
+}
+
+#[test]
+fn image_cells_price_the_image_width() {
+    // Flutter's `RenderImage` reports the image width for both queries
+    // (`rendering/image.dart`, `computeMinIntrinsicWidth`).
+    let mut found = Vec::new();
+    for policy in [
+        TableColumnWidth::MinContent,
+        TableColumnWidth::MaxContent,
+        TableColumnWidth::Intrinsic { flex: None },
+    ] {
+        for fill in [false, true] {
+            let mut app = test_app_with_ui();
+            let handle = image_handle(&mut app);
+            let width = priced_column_with_flex(&mut app, policy.clone(), || {
+                let image = UiImage::new(handle.clone());
+                TableCell::new().child(if fill { image.fill() } else { image })
+            });
+            found.push((policy.clone(), fill, width));
+        }
+    }
+    assert!(
+        found.iter().all(|(_, _, width)| (width - 40.0).abs() < 0.5),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn text_spans_count_towards_the_column_width() {
+    let price = |spans: &[&str]| {
+        let mut app = test_app_with_ui();
+        let font = load_font(&mut app);
+        let spans: Vec<_> = spans.iter().map(|text| UiTextSpan::new(*text)).collect();
+        priced_column_with_flex(&mut app, TableColumnWidth::MaxContent, || {
+            TableCell::new().child(UiText::new("Total").font(font.clone()).spans(spans.clone()))
+        })
+    };
+    let plain = price(&[]);
+    let with_span = price(&[" including all taxes"]);
+    assert!(plain > 10.0, "the text is shaped: {plain}");
+    assert!(with_span > plain * 2.0, "{with_span} instead of {plain}");
+}
