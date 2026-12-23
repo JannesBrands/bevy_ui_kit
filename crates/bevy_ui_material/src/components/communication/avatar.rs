@@ -10,7 +10,8 @@
 //!   [`SemanticToken::OnPrimaryContainer`] initials,
 //! * `titleMedium` label that does **not** follow the platform text scale,
 //!   because Flutter wraps the child in `MediaQuery.withNoTextScaling`,
-//! * a `200 ms` linear lerp of diameter and background ([`Md3CircleAvatarTransition`])
+//! * a `200 ms` linear lerp of diameter (minimum and maximum) and background
+//!   ([`Md3CircleAvatarTransition`])
 //!   when the style changes at runtime, mirroring Flutter's `AnimatedContainer`
 //!   with `kThemeChangeDuration`.
 
@@ -24,6 +25,7 @@ use bevy::prelude::{Text, TextColor};
 use bevy::text::{FontSize, TextFont};
 use bevy::time::Time;
 use bevy::ui::{AlignItems, BackgroundColor, BorderRadius, JustifyContent, Node, Val};
+use bevy_ui_foundation::numeric::lerp;
 use bevy_ui_foundation::{EasingCurve, TimedColor, TimedCurve};
 
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
@@ -31,7 +33,7 @@ use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::theme::{
     Md3SchemeCache, Md3Theme, ThemeBackgroundColor, ThemeTextColor, resolve_scheme,
 };
-use crate::foundations::typography::{ThemeTypography, TypeScaleToken};
+use crate::foundations::typography::{ThemeTextScaleClamp, ThemeTypography, TypeScaleToken};
 
 /// Default radius of a circle avatar in device-independent pixels.
 ///
@@ -139,11 +141,14 @@ impl Md3CircleAvatarState {
 /// colour animate over `kThemeChangeDuration` (`200 ms`, linear default
 /// curve) whenever the widget configuration changes. This component carries
 /// the same interpolation for the crate's `bevy_ui` surface: when the state's
-/// target diameter or explicit background changes,
+/// target diameter, maximum diameter, or explicit background changes,
 /// [`advance_avatar_transitions_system`] starts a `200 ms` linear lerp from
-/// the currently displayed values and paints the node from them. The maximum
-/// diameter constraint and the initials colour are applied directly (they
-/// are not lerped); Reduced Motion snaps the lerp to its target.
+/// the currently displayed values and paints the node from them. A finite
+/// maximum diameter lerps together with the diameter, because
+/// `BoxConstraints.lerp` interpolates every constraint field; becoming
+/// bounded or unbounded cannot interpolate finite/infinite values, so that
+/// change applies directly. The initials colour is not part of the lerp.
+/// Reduced Motion snaps the lerp to its target.
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct Md3CircleAvatarTransition {
     /// Diameter the lerp started from, in `dp`.
@@ -160,6 +165,12 @@ pub struct Md3CircleAvatarTransition {
     pub displayed_diameter_dp: f32,
     /// Currently displayed background colour.
     pub displayed_background_color: Color,
+    /// Maximum diameter the lerp started from, in `dp` (`None` = unbounded).
+    pub(crate) from_max_diameter_dp: Option<f32>,
+    /// Maximum diameter the lerp is heading to, in `dp` (`None` = unbounded).
+    pub(crate) to_max_diameter_dp: Option<f32>,
+    /// Currently displayed maximum diameter in `dp` (`None` = unbounded).
+    pub(crate) displayed_max_diameter_dp: Option<f32>,
     /// Foundation timed curves driving the diameter/background lerp.
     ///
     /// The `from_*`/`to_*`/`elapsed_secs`/`displayed_*` fields above are
@@ -174,6 +185,16 @@ impl Md3CircleAvatarTransition {
     /// Creates a resting transition already settled on `diameter_dp`/`background`.
     #[must_use]
     pub fn resting(diameter_dp: f32, background: Color) -> Self {
+        Self::resting_with_max(diameter_dp, Some(diameter_dp), background)
+    }
+
+    /// Creates a resting transition settled on the given maximum diameter.
+    #[must_use]
+    pub(crate) fn resting_with_max(
+        diameter_dp: f32,
+        max_diameter_dp: Option<f32>,
+        background: Color,
+    ) -> Self {
         Self {
             from_diameter_dp: diameter_dp,
             to_diameter_dp: diameter_dp,
@@ -182,6 +203,9 @@ impl Md3CircleAvatarTransition {
             elapsed_secs: AVATAR_TRANSITION_DURATION_SECS,
             displayed_diameter_dp: diameter_dp,
             displayed_background_color: background,
+            from_max_diameter_dp: max_diameter_dp,
+            to_max_diameter_dp: max_diameter_dp,
+            displayed_max_diameter_dp: max_diameter_dp,
             diameter_curve: TimedCurve::settled_at(diameter_dp),
             background_curve: TimedColor::settled_at(background),
         }
@@ -336,7 +360,8 @@ impl Md3CircleAvatar {
             .or_else(|| initials.clone())
             .unwrap_or_else(|| String::from("Avatar"));
 
-        let max_width = state.max_diameter_dp.map_or(Val::Auto, Val::Px);
+        let max_diameter = sanitized_max_diameter(state.max_diameter_dp);
+        let max_width = max_diameter.map_or(Val::Auto, Val::Px);
         let background =
             background_override.unwrap_or_else(|| Md3CircleAvatarState::background_color(&scheme));
         let foreground =
@@ -345,7 +370,7 @@ impl Md3CircleAvatar {
         let entity = commands
             .spawn((
                 state,
-                Md3CircleAvatarTransition::resting(diameter, background),
+                Md3CircleAvatarTransition::resting_with_max(diameter, max_diameter, background),
                 Md3A11yMeta::new(Md3A11yRole::Image).with_label(label),
                 ChildOf(parent),
                 Node {
@@ -380,12 +405,14 @@ impl Md3CircleAvatar {
                     TextFont {
                         // Flutter disables text scaling inside the avatar
                         // (`MediaQuery.withNoTextScaling`), so the raw sp value is
-                        // intentional here.
+                        // intentional here; the no-scaling clamp below pins the
+                        // typography sync to the same factor.
                         font_size: FontSize::Px(style.size_sp),
                         ..TextFont::default()
                     },
                     TextColor(foreground),
                     ThemeTypography::new(TypeScaleToken::TitleMedium),
+                    ThemeTextScaleClamp::no_scaling(),
                     Pickable::IGNORE,
                     ChildOf(entity),
                 ))
@@ -419,13 +446,33 @@ fn sanitize_diameter(value: f32, fallback: f32) -> f32 {
     }
 }
 
+/// Returns a usable maximum bound, repairing direct state writes the
+/// builder would already have sanitised (`None` stays unbounded).
+fn sanitized_max_diameter(max_diameter_dp: Option<f32>) -> Option<f32> {
+    max_diameter_dp.filter(|diameter| diameter.is_finite() && *diameter >= 0.0)
+}
+
+/// Interpolates the displayed maximum at `progress`.
+///
+/// Only two finite bounds interpolate, as in Flutter's `BoxConstraints.lerp`.
+/// A change to or from the unbounded value applies directly.
+fn displayed_max_diameter(from: Option<f32>, to: Option<f32>, progress: f32) -> Option<f32> {
+    match (from, to) {
+        (Some(from), Some(to)) if progress < 1.0 => Some(lerp(from, to, progress)),
+        _ => to,
+    }
+}
+
 /// Advances every avatar lerp and paints diameter/background onto its node.
 ///
-/// A changed target diameter (state `min_diameter_dp`) or explicit background
-/// colour starts a `200 ms` linear lerp from the currently displayed values;
-/// without a [`Md3Theme`] and without an override the background target is
-/// left alone. Reduced Motion snaps the lerp in the same frame it starts.
-/// Missing [`Time`]/[`Md3Theme`] resources are tolerated headless.
+/// A changed target diameter (state `min_diameter_dp`), maximum diameter
+/// (`max_diameter_dp`), or explicit background colour starts a `200 ms`
+/// linear lerp from the currently displayed values; a finite maximum lerps
+/// with the diameter, while a change to or from the unbounded maximum
+/// applies directly. Without a [`Md3Theme`] and without an override the
+/// background target is left alone. Reduced Motion snaps the lerp in the
+/// same frame it starts. Missing [`Time`]/[`Md3Theme`] resources are
+/// tolerated headless.
 pub fn advance_avatar_transitions_system(
     time: Option<Res<Time>>,
     theme: Option<Res<Md3Theme>>,
@@ -455,11 +502,15 @@ pub fn advance_avatar_transitions_system(
         let target_background = state
             .background_color
             .or_else(|| scheme.as_ref().map(Md3CircleAvatarState::background_color));
+        let target_max_diameter = sanitized_max_diameter(state.max_diameter_dp);
         let target_changed = (target_diameter - transition.to_diameter_dp).abs() > f32::EPSILON
+            || transition.to_max_diameter_dp != target_max_diameter
             || target_background.is_some_and(|target| target != transition.to_background_color);
         if target_changed {
             transition.from_diameter_dp = transition.displayed_diameter_dp;
             transition.to_diameter_dp = target_diameter;
+            transition.from_max_diameter_dp = transition.displayed_max_diameter_dp;
+            transition.to_max_diameter_dp = target_max_diameter;
             if let Some(target) = target_background {
                 transition.from_background_color = transition.displayed_background_color;
                 transition.to_background_color = target;
@@ -493,6 +544,13 @@ pub fn advance_avatar_transitions_system(
         transition.elapsed_secs = transition.diameter_curve.elapsed_secs;
         transition.displayed_diameter_dp = transition.diameter_curve.value();
         transition.displayed_background_color = transition.background_curve.value();
+        // The maximum shares the diameter curve's clock and progress, so
+        // both constraints move as one `BoxConstraints` lerp.
+        transition.displayed_max_diameter_dp = displayed_max_diameter(
+            transition.from_max_diameter_dp,
+            transition.to_max_diameter_dp,
+            transition.diameter_curve.progress(),
+        );
         let diameter = Val::Px(transition.displayed_diameter_dp);
         if node.width != diameter {
             node.width = diameter;
@@ -505,6 +563,15 @@ pub fn advance_avatar_transitions_system(
         }
         if node.min_height != diameter {
             node.min_height = diameter;
+        }
+        let max_diameter = transition
+            .displayed_max_diameter_dp
+            .map_or(Val::Auto, Val::Px);
+        if node.max_width != max_diameter {
+            node.max_width = max_diameter;
+        }
+        if node.max_height != max_diameter {
+            node.max_height = max_diameter;
         }
         let radius = BorderRadius::all(Val::Px(transition.displayed_diameter_dp * 0.5));
         if node.border_radius != radius {

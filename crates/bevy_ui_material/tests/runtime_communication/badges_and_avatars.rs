@@ -14,6 +14,7 @@ use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::picking::Pickable;
 
 use bevy::prelude::{BackgroundColor, Node, Text, TextColor, Val};
+use bevy::text::{FontSize, TextFont};
 
 use bevy::ui::{JustifyContent, PositionType};
 
@@ -23,7 +24,10 @@ use bevy_ui_material::components::communication::{
     MAX_BADGE_LABEL_CHARS, Md3Badge, Md3BadgeState, Md3CircleAvatar, Md3CircleAvatarState,
 };
 
-use bevy_ui_material::{Md3Theme, SemanticToken, ThemeBackgroundColor, ThemeTextColor};
+use bevy_ui_foundation::{MediaQueryData, MediaQueryDataComponent, TextScaler};
+use bevy_ui_material::{
+    Md3Theme, SemanticToken, ThemeBackgroundColor, ThemeTextColor, ThemeTextScaleClamp,
+};
 
 /// Returns the first child of `parent` that carries `token` as its text colour.
 fn text_child(app: &mut App, parent: Entity, token: SemanticToken) -> Entity {
@@ -35,6 +39,53 @@ fn text_child(app: &mut App, parent: Entity, token: SemanticToken) -> Entity {
             (child_of.0 == parent && marker.0 == token).then_some(entity)
         })
         .expect("themed text child")
+}
+
+/// Returns the initials text entity spawned as the avatar's first child.
+fn initials_of(app: &App, avatar: Entity) -> Entity {
+    app.world()
+        .get::<Children>(avatar)
+        .and_then(|children| children.iter().next().copied())
+        .expect("avatar initials")
+}
+
+/// Returns the painted pixel size of the initials text.
+fn initials_font_size(app: &App, initials: Entity) -> f32 {
+    match app
+        .world()
+        .entity(initials)
+        .get::<TextFont>()
+        .expect("initials font")
+        .font_size
+    {
+        FontSize::Px(px) => px,
+        other => panic!("initials font size is not in px: {other:?}"),
+    }
+}
+
+/// Rewrites the avatar diameters the way a runtime style change does.
+fn set_avatar_diameters(
+    app: &mut App,
+    avatar: Entity,
+    min_diameter_dp: f32,
+    max_diameter_dp: Option<f32>,
+) {
+    let mut entity = app.world_mut().entity_mut(avatar);
+    let state = entity
+        .get_mut::<Md3CircleAvatarState>()
+        .expect("avatar state")
+        .into_inner();
+    state.min_diameter_dp = min_diameter_dp;
+    state.max_diameter_dp = max_diameter_dp;
+}
+
+/// Returns a clone of the avatar node.
+fn avatar_node(app: &App, avatar: Entity) -> Node {
+    app.world()
+        .entity(avatar)
+        .get::<Node>()
+        .expect("avatar node")
+        .clone()
 }
 
 #[test]
@@ -459,5 +510,298 @@ fn circle_avatar_color_overrides_replace_theme_bindings() {
             .get::<ThemeTextColor>()
             .is_none(),
         "an explicit initials colour detaches the theme binding"
+    );
+}
+
+#[test]
+fn circle_avatar_initials_ignore_theme_text_scale() {
+    // Flutter wraps the avatar child in
+    // `MediaQuery.withNoTextScaling` (`circle_avatar.dart:258`) so the
+    // initials cannot escape the circle at large text scales. Issue #26:
+    // the typography sync used to multiply the initials by the theme
+    // scale on the next frame, painting 32 px initials in a 40 dp avatar.
+    let mut app = test_app_with_raised_clamp();
+    {
+        let mut theme = app.world_mut().resource_mut::<Md3Theme>();
+        theme.set_text_scale(2.0);
+    }
+    let avatar = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3CircleAvatar::new()
+            .with_initials("AB")
+            .spawn(commands, parent, theme)
+    });
+    let initials = initials_of(&app, avatar);
+    pump(&mut app, 0.0);
+    assert_close(
+        initials_font_size(&app, initials),
+        16.0,
+        EPS,
+        "titleMedium initials stay at 16 px at a 2x text scale",
+    );
+    assert_eq!(
+        app.world().entity(initials).get::<ThemeTextScaleClamp>(),
+        Some(&ThemeTextScaleClamp::no_scaling()),
+        "the initials carry the no-scaling clamp"
+    );
+
+    // A runtime scale change must not regrow them either.
+    for scale in [3.0_f32, 0.5, 1.0] {
+        {
+            let mut theme = app.world_mut().resource_mut::<Md3Theme>();
+            theme.set_text_scale(scale);
+        }
+        pump(&mut app, 0.0);
+        assert_close(
+            initials_font_size(&app, initials),
+            16.0,
+            EPS,
+            &format!("initials stay at 16 px after the text scale changes to {scale}"),
+        );
+    }
+}
+
+#[test]
+fn circle_avatar_initials_ignore_foundation_scalers() {
+    // The no-scaling clamp wraps the foundation scaler and the media
+    // query (`compose_text_scale`): neither a `TextScaler` ancestor,
+    // the `MediaQueryData` resource, nor a hosted
+    // `MediaQueryDataComponent` may scale the initials.
+    let mut app = test_app_with_raised_clamp();
+    let parent = app
+        .world_mut()
+        .spawn((Node::default(), TextScaler::linear(3.0)))
+        .id();
+    let theme = current_theme(&app);
+    let avatar = {
+        let mut commands = app.world_mut().commands();
+        Md3CircleAvatar::new()
+            .with_initials("AB")
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.world_mut().flush();
+    let initials = initials_of(&app, avatar);
+
+    pump(&mut app, 0.0);
+    assert_close(
+        initials_font_size(&app, initials),
+        16.0,
+        EPS,
+        "a linear 3x TextScaler ancestor does not scale the initials",
+    );
+
+    app.insert_resource(MediaQueryData::default().with_text_scaler(TextScaler::linear(2.0)));
+    pump(&mut app, 0.0);
+    assert_close(
+        initials_font_size(&app, initials),
+        16.0,
+        EPS,
+        "the MediaQueryData resource scaler does not scale the initials",
+    );
+
+    app.world_mut()
+        .entity_mut(parent)
+        .insert(MediaQueryDataComponent(
+            MediaQueryData::default().with_text_scaler(TextScaler::linear(2.5)),
+        ));
+    pump(&mut app, 0.0);
+    assert_close(
+        initials_font_size(&app, initials),
+        16.0,
+        EPS,
+        "a hosted MediaQueryDataComponent scaler does not scale the initials",
+    );
+}
+
+#[test]
+fn circle_avatar_max_diameter_animates_with_diameter() {
+    // Flutter's `CircleAvatar` is an `AnimatedContainer` whose
+    // `BoxConstraints` (min and max diameters) all lerp through
+    // `BoxConstraints.lerp` (`circle_avatar.dart:224-231`,
+    // `rendering/box.dart:487-528`). Issue #27: the maximum was
+    // written only at spawn, so raising both diameters left the
+    // avatar clamped to the old maximum while its width grew.
+    let mut app = test_app_with_raised_clamp();
+    let avatar = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3CircleAvatar::new()
+            .with_initials("AB")
+            .spawn(commands, parent, theme)
+    });
+    assert_eq!(avatar_node(&app, avatar).max_width, Val::Px(40.0));
+
+    // Grow the fixed avatar from 40 to 64 dp: min, width and max
+    // travel together through the lerp midpoint.
+    set_avatar_diameters(&mut app, avatar, 64.0, Some(64.0));
+    pump(&mut app, 0.1);
+    let node = avatar_node(&app, avatar);
+    assert_close(px(node.width), 52.0, 0.01, "width at the grow midpoint");
+    assert_close(
+        px(node.max_width),
+        52.0,
+        0.01,
+        "max width at the grow midpoint",
+    );
+    assert_close(
+        px(node.max_height),
+        52.0,
+        0.01,
+        "max height at the grow midpoint",
+    );
+    pump(&mut app, 0.1);
+    let node = avatar_node(&app, avatar);
+    assert_close(px(node.width), 64.0, EPS, "width settles at 64 dp");
+    assert_eq!(node.max_width, Val::Px(64.0), "max width settles at 64 dp");
+    assert_eq!(
+        node.max_height,
+        Val::Px(64.0),
+        "max height settles at 64 dp"
+    );
+
+    // Shrink back to 40 dp, again through the midpoint.
+    set_avatar_diameters(&mut app, avatar, 40.0, Some(40.0));
+    pump(&mut app, 0.1);
+    let node = avatar_node(&app, avatar);
+    assert_close(px(node.width), 52.0, 0.01, "width at the shrink midpoint");
+    assert_close(
+        px(node.max_width),
+        52.0,
+        0.01,
+        "max width at the shrink midpoint",
+    );
+    pump(&mut app, 0.1);
+    let node = avatar_node(&app, avatar);
+    assert_close(px(node.width), 40.0, EPS, "width settles back at 40 dp");
+    assert_eq!(
+        node.max_width,
+        Val::Px(40.0),
+        "max width settles back at 40 dp"
+    );
+
+    // A settled avatar writes no Node on idle frames.
+    let settled_tick = app
+        .world()
+        .entity(avatar)
+        .get_change_ticks::<Node>()
+        .expect("avatar node ticks")
+        .changed;
+    for _ in 0..3 {
+        pump(&mut app, 0.0);
+    }
+    assert_eq!(
+        app.world()
+            .entity(avatar)
+            .get_change_ticks::<Node>()
+            .expect("avatar node ticks")
+            .changed,
+        settled_tick,
+        "idle frames must not mark the settled avatar node changed"
+    );
+
+    // Reduced Motion snaps the maximum together with the diameter.
+    let mut reduced_app = test_app_with_raised_clamp();
+    reduced_app
+        .world_mut()
+        .resource_mut::<Md3Theme>()
+        .reduced_motion = true;
+    let reduced_avatar = spawn_widget(&mut reduced_app, |commands, parent, theme| {
+        Md3CircleAvatar::new()
+            .with_initials("AB")
+            .spawn(commands, parent, theme)
+    });
+    set_avatar_diameters(&mut reduced_app, reduced_avatar, 64.0, Some(64.0));
+    pump(&mut reduced_app, 0.001);
+    let node = avatar_node(&reduced_app, reduced_avatar);
+    assert_close(px(node.width), 64.0, EPS, "Reduced Motion snaps width");
+    assert_eq!(
+        node.max_width,
+        Val::Px(64.0),
+        "Reduced Motion snaps max width"
+    );
+}
+
+#[test]
+fn circle_avatar_max_diameter_none_transitions_apply_directly() {
+    // `BoxConstraints.lerp` cannot interpolate between a finite and an
+    // unbounded maximum (it asserts both-finite or both-infinite), so
+    // `None <-> Some` applies the new maximum directly while the
+    // diameter/background lerp runs unaffected. Finite-to-finite
+    // maximum-only changes still animate.
+    let mut app = test_app_with_raised_clamp();
+    let avatar = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3CircleAvatar::new()
+            .with_initials("AB")
+            .spawn(commands, parent, theme)
+    });
+
+    // Some -> None: the bound drops in the first frame, not after a lerp.
+    set_avatar_diameters(&mut app, avatar, 40.0, None);
+    pump(&mut app, 0.0);
+    let node = avatar_node(&app, avatar);
+    assert_eq!(
+        node.max_width,
+        Val::Auto,
+        "unbounded max width applies directly"
+    );
+    assert_eq!(
+        node.max_height,
+        Val::Auto,
+        "unbounded max height applies directly"
+    );
+    assert_close(px(node.width), 40.0, EPS, "width unchanged by unbounding");
+
+    // None -> Some: the new bound applies in the first frame.
+    set_avatar_diameters(&mut app, avatar, 40.0, Some(80.0));
+    pump(&mut app, 0.0);
+    let node = avatar_node(&app, avatar);
+    assert_eq!(
+        node.max_width,
+        Val::Px(80.0),
+        "bounded max width applies directly"
+    );
+    assert_close(px(node.width), 40.0, EPS, "width unchanged by bounding");
+
+    // Finite -> finite maximum-only change animates over 200 ms.
+    set_avatar_diameters(&mut app, avatar, 40.0, Some(120.0));
+    pump(&mut app, 0.1);
+    let node = avatar_node(&app, avatar);
+    assert_close(
+        px(node.max_width),
+        100.0,
+        0.01,
+        "max width at the maximum-only midpoint",
+    );
+    assert_close(
+        px(node.width),
+        40.0,
+        EPS,
+        "width unchanged while max animates",
+    );
+    pump(&mut app, 0.1);
+    assert_eq!(
+        avatar_node(&app, avatar).max_width,
+        Val::Px(120.0),
+        "max width settles at 120 dp"
+    );
+
+    // Some -> None again, then grow the diameter while unbounded: the
+    // lerp runs with no maximum, exactly as at spawn.
+    set_avatar_diameters(&mut app, avatar, 40.0, None);
+    pump(&mut app, 0.2);
+    assert_eq!(avatar_node(&app, avatar).max_width, Val::Auto);
+    set_avatar_diameters(&mut app, avatar, 64.0, None);
+    pump(&mut app, 0.1);
+    let node = avatar_node(&app, avatar);
+    assert_close(px(node.width), 52.0, 0.01, "unbounded grow midpoint width");
+    assert_eq!(
+        node.max_width,
+        Val::Auto,
+        "max stays unbounded during the grow"
+    );
+    pump(&mut app, 0.1);
+    let node = avatar_node(&app, avatar);
+    assert_close(px(node.width), 64.0, EPS, "unbounded grow settles at 64 dp");
+    assert_eq!(
+        node.max_width,
+        Val::Auto,
+        "max stays unbounded after the grow"
     );
 }
