@@ -1,10 +1,76 @@
 # Md3TextField
 
-`Md3TextField` is the Material 3 single- and multi-line text input with filled and outlined variants. Build it with `Md3TextField::new(label)` and chain `.variant(Md3TextFieldVariant)`, `.placeholder(...)`, `.value(...)`, `.supporting_text(...)`, `.error_text(...)`, `.prefix(...)`, `.suffix(...)`, `.prefix_icon(...)`, `.suffix_icon(...)`, `.max_chars(usize)`, `.disabled(bool)`, `.read_only(bool)`, `.clear_button(bool)`, `.obscure_text(bool)`, `.max_lines(usize)`, `.min_lines(usize)`, `.expands(bool)`, `.keyboard_type(Md3KeyboardType)`, `.text_input_action(Md3TextInputAction)`, `.input_formatter(...)`, and `.input_editing_formatter(...)`. Decoration overrides include `.border(Md3InputBorder)`, `.floating_label_behavior(Md3FloatingLabelBehavior)`, and `.counter_mode(Md3CounterMode)`. `.spawn(parent, theme)` expects a `ChildSpawnerCommands` and returns the field entity; `.build()` yields `Md3TextFieldState` for a custom backend.
+`Md3TextField` is the Material 3 text input for single-line and multi-line entry. It has filled and outlined variants. Use it for forms, search boxes, and passwords.
 
-When the host runs Bevy's text input pipeline, the value child mirrors a native `TextInput` and edits project back into the Material state; without it, the Material state machine edits headlessly and supports caret movement, selection, clipboard, IME, undo/redo, and formatters. Typing and other edits emit `Md3TextChanged`; Enter emits `Md3TextSubmitted` unless configured to step focus with `Next`/`Previous` or insert a newline in multiline fields. `.clear_button(true)` adds a trailing clear action while the field is focused, enabled, writable, and non-empty, clearing without dropping focus. The demo covers filled and outlined fields with affixes, supporting text, two error states, a character counter, a clear action, an obscured password, disabled and read-only states, and live edit and Enter-submission readouts in a status pill.
+## Usage
 
-Filled fields use a tonal container with an underline, outlined fields use a transparent container with a full outline, and focused or error states switch to primary or error border roles with floating-label, hint, caret, and button transitions that snap under `Md3Theme::reduced_motion`. Fields expose the text-input accessibility role with the floating label, localized clear-button label, and selection policy controls. The keyboard-type flag is a stored hint apart from its multiline inference, and autocorrect and suggestions flags are stored hints only — Bevy exposes no platform keyboard-type or autocorrect toggle. Programmatic state methods return change payloads for the host to trigger if it observes them.
+Build it with `Md3TextField::new(label)`. Chain options, then call `.spawn(parent, theme)`. Spawn expects a `ChildSpawnerCommands` and returns the field entity.
+
+Call `.build()` instead to get an `Md3TextFieldState` for a custom backend.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.variant(Md3TextFieldVariant)` | Pick the filled or outlined variant. |
+| `.placeholder(...)` | Set the placeholder text. |
+| `.value(...)` | Set the initial text. |
+| `.supporting_text(...)` | Set the supporting text below the field. |
+| `.error_text(...)` | Set the error text. |
+| `.prefix(...)` / `.suffix(...)` | Add text before or after the value. |
+| `.prefix_icon(...)` / `.suffix_icon(...)` | Add an icon before or after the value. |
+| `.max_chars(usize)` | Limit the number of characters. |
+| `.disabled(bool)` | Disable the field. |
+| `.read_only(bool)` | Make the field read-only. |
+| `.clear_button(bool)` | Add a trailing clear action. See behaviour below. |
+| `.obscure_text(bool)` | Hide the text, for passwords. |
+| `.max_lines(usize)` / `.min_lines(usize)` | Set the line limits. |
+| `.expands(bool)` | Let the field grow with its content. |
+| `.keyboard_type(Md3KeyboardType)` | Store a keyboard type hint. See limitations. |
+| `.text_input_action(Md3TextInputAction)` | Set what Enter does. See behaviour below. |
+| `.input_formatter(...)` | Format the edited text. |
+| `.input_editing_formatter(...)` | Format text while it is being edited. |
+
+### Decoration
+
+| Method | Effect |
+| --- | --- |
+| `.border(Md3InputBorder)` | Override the input border. |
+| `.floating_label_behavior(Md3FloatingLabelBehavior)` | Set when the label floats. |
+| `.counter_mode(Md3CounterMode)` | Set how the character counter behaves. |
+
+## Behaviour
+
+### Editing pipeline
+
+When the host runs Bevy's text input pipeline, the value child mirrors a native `TextInput`. Edits write back into the Material state. Without that pipeline, the Material state machine edits headlessly.
+
+Headless editing supports caret movement, selection, clipboard, IME, undo/redo, and formatters.
+
+### Events
+
+Typing and other edits emit `Md3TextChanged`. Enter emits `Md3TextSubmitted`. Enter does not submit when it is set to step focus with `Next`/`Previous`, or to insert a newline in multiline fields.
+
+`.clear_button(true)` adds a trailing clear action. It shows only while the field is focused, enabled, writable, and non-empty. Clearing does not drop focus.
+
+Programmatic state methods return change payloads. The host triggers them if it observes them.
+
+### Appearance
+
+Filled fields use a tonal container with an underline. Outlined fields use a transparent container with a full outline. Focused or error states switch to primary or error border roles.
+
+Floating-label, hint, caret, and button transitions snap under `Md3Theme::reduced_motion`.
+
+The demo covers filled and outlined fields with affixes and supporting text. It shows two error states, a character counter, and a clear action. It shows an obscured password, disabled and read-only states, and live edit and Enter-submission readouts in a status pill.
+
+## Accessibility
+
+Fields expose the text-input accessibility role. The role includes the floating label and the localized clear-button label. It also includes selection policy controls.
+
+## Limitations
+
+- The keyboard-type flag is a stored hint, apart from its multiline inference.
+- Autocorrect and suggestions flags are stored hints only. Bevy exposes no platform keyboard-type or autocorrect toggle.
 
 ## Interactive demo
 
@@ -14,7 +80,11 @@ Filled fields use a tonal container with an underline, outlined fields use a tra
 
 ## Try it
 
-Click a field and type to see its floating label, caret, and value update; the status pill reports live edits with character counts and Enter submissions from the observed fields. In the Code field, watch the character counter against its 7-character limit, and in the Search term field focus the field to reveal the trailing clear action and press it, noting that it clears without dropping focus. Compare the error Email field and the Promo code error-with-counter field with the disabled field, which ignores edits and focus, and the read-only Account ID field, where selecting and copying still work.
+1. Click a field and type. See its floating label, caret, and value update. The status pill reports live edits with character counts and Enter submissions.
+2. In the **Code** field, watch the character counter against its `7`-character limit.
+3. In the **Search term** field, focus the field to reveal the trailing clear action, then press it. It clears without dropping focus.
+4. Compare the error **Email** field and the **Promo code** error-with-counter field with the disabled field. The disabled field ignores edits and focus.
+5. In the read-only **Account ID** field, check that selecting and copying still work.
 
 ## Minimal example
 

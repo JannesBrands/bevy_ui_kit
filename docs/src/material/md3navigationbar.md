@@ -1,10 +1,53 @@
 # Md3NavigationBar
 
-`Md3NavigationBar` is the compact bottom navigation surface for Material Design 3. Create destinations as `Md3NavigationDestination::new(id, label, icon)` values (3 to 5 are supported), optionally chaining `.selected_icon(...)`, `.with_badge("3")`, `.tooltip(...)`, `.disabled(true)`, or `.custom(entity)`. Pass them to `Md3NavigationBar::new(vec![...])`, then configure `.selected_index(...)`, `.labels(bool)`, `.label_behavior(Md3NavigationLabelBehavior::{AlwaysShow, AlwaysHide, OnlyShowSelected})`, `.background(token)`, `.indicator(token)`, `.height_dp(dp)`, `.label_style(TypeScaleToken)`, `.theme_data(...)`, safe-area options, or `.action(bundle)` before `.spawn(parent, theme)`.
+`Md3NavigationBar` is the compact bottom navigation surface for Material Design 3. Use it for a small set of top-level destinations at the bottom of the screen.
 
-The default bar is 80 dp tall with a `surfaceContainer` background, `secondaryContainer` active pill, `labelMedium` labels, and an `AlwaysShow` label rule. Badges format counts through `format_badge_text` (zero hides, above 99 becomes `99+`, text truncates to four characters). Activating an enabled destination selects it in `Md3NavigationState`, mirrors `Md3Selected` and accessibility selection on siblings, and triggers `Md3SelectionChanged` on the bar. Disabled destinations dim to 38 % and ignore activation.
+## Usage
 
-The bar exposes a labelled `TabList` semantic role and keeps the label slot reserved in every label behavior so height never jumps. Bottom safe-area handling grows the bar above its base height and adds padding. Known limitations: destination counts outside 3–5 assert in debug builds (release clamps selection), custom destination widgets own their layout and must ignore picking at their root, and the bar rests shadow-free unless themed elevation opts in.
+Create destinations as `Md3NavigationDestination::new(id, label, icon)` values. Use `3` to `5` destinations.
+
+Pass them to `Md3NavigationBar::new(vec![...])`. Configure the bar. Then call `.spawn(parent, theme)`.
+
+Destination options are `.selected_icon(...)`, `.with_badge("3")`, `.tooltip(...)`, `.disabled(true)`, and `.custom(entity)`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.selected_index(...)` | Sets the selected destination index. |
+| `.labels(bool)` | Shows or hides labels. |
+| `.label_behavior(Md3NavigationLabelBehavior::AlwaysShow)` | Always shows labels. This is the default rule. |
+| `.label_behavior(Md3NavigationLabelBehavior::AlwaysHide)` | Always hides labels. |
+| `.label_behavior(Md3NavigationLabelBehavior::OnlyShowSelected)` | Shows the label on the selected destination only. |
+| `.background(token)` | Sets the background token. |
+| `.indicator(token)` | Sets the indicator token. |
+| `.height_dp(dp)` | Sets the height. |
+| `.label_style(TypeScaleToken)` | Sets the label text style. |
+| `.theme_data(...)` | Overrides theming for this bar. |
+| Safe-area options | Handle the bottom safe area. |
+| `.action(bundle)` | Sets the action bundle. |
+
+## Behaviour
+
+- The default bar is `80 dp` tall. Its background is `surfaceContainer`. Its active pill is `secondaryContainer`. Its labels use `labelMedium`.
+- Badges format counts through `format_badge_text`. Zero hides the badge. Above `99` becomes `99+`. Text truncates to four characters.
+- Activating an enabled destination selects it in `Md3NavigationState`. It mirrors `Md3Selected` and accessibility selection on siblings. It triggers `Md3SelectionChanged` on the bar.
+- Disabled destinations dim to `38 %`. They ignore activation.
+- The label slot stays reserved in every label behaviour. Height never jumps.
+- Bottom safe-area handling grows the bar above its base height. It adds padding.
+- The demo shows a `3`-destination bar, a `5`-destination bar with badges and a disabled `Reports` destination, a labels-hidden bar, and an only-selected-label bar.
+- Select destinations to move the active pill. Read the bar caption plus selected index in the status pill. Confirm `Reports` stays dimmed and inert.
+
+## Accessibility
+
+- The bar exposes a labelled `TabList` semantic role.
+- Activation mirrors accessibility selection on siblings.
+
+## Limitations
+
+- Destination counts outside `3`–`5` assert in debug builds. Release clamps selection.
+- Custom destination widgets own their layout. They must ignore picking at their root.
+- The bar rests shadow-free unless themed elevation opts in.
 
 ## Interactive demo
 
@@ -14,7 +57,9 @@ The bar exposes a labelled `TabList` semantic role and keeps the label slot rese
 
 ## Try it
 
-Compare the 3-destination bar, the 5-destination bar with badges and a disabled Reports destination, the labels-hidden bar, and the only-selected-label bar; select destinations to move the active pill and read the bar caption plus selected index in the status pill, and confirm Reports stays dimmed and inert.
+- Compare the `3`-destination bar, the `5`-destination bar with badges, the labels-hidden bar, and the only-selected-label bar.
+- Select destinations. Watch the active pill move. Read the bar caption plus selected index in the status pill.
+- Confirm `Reports` stays dimmed and inert.
 
 ## Minimal example
 

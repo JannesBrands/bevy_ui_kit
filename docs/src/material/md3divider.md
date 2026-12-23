@@ -1,10 +1,44 @@
 # Md3Divider
 
-`Md3Divider` separates content with a thin Material Design 3 rule. Build it with `Md3Divider::new()` and chain `.orientation(Md3DividerOrientation::Horizontal | Vertical)`, `.inset(Md3DividerInset::FullWidth | Inset | Middle)`, `.thickness(dp)`, `.space(dp)`, `.radius(dp)`, `.indent(dp)`, `.end_indent(dp)`, `.color(SemanticToken)`, or `.with_color(Color)` before calling `.spawn(parent, theme)`. The default is a horizontal, full-width 1 dp line in `outlineVariant`, centred inside a 16 dp layout extent.
+`Md3Divider` separates content with a thin Material Design 3 rule. Use it between sections that need a visible boundary.
 
-Inset variants use a 16 dp leading inset for `Inset` and 16 dp on both edges for `Middle`; explicit `indent`/`end_indent` calls replace those defaults and respect the theme's layout direction. A `thickness(0.0)` request produces a one-device-pixel hairline: `Md3DividerHairline` marks the line and the containment plugin resizes it from the computed scale factor. `Md3DividerThemeData` via `.theme_data(...)` fills unset colour, thickness, spacing, radius, and inset slots and sits under explicit builder values.
+## Usage
 
-The divider is decorative and non-pickable, so it adds no focus stop; hosts should pair meaningful separators with list or section semantics. Two limitations are worth noting. The divider box is a hard `space` extent, so a line thicker than the space paints outside the box rather than growing it, and a vertical divider needs a parent with a definite height to stretch through. Divider insets follow the active theme direction.
+Build it with `Md3Divider::new()`. Chain the options below. Then call `.spawn(parent, theme)`.
+
+The default is a horizontal, full-width `1 dp` line in `outlineVariant`. The line is centred inside a `16 dp` layout extent.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.orientation(Md3DividerOrientation::…)` | Sets the orientation to `Horizontal` or `Vertical`. |
+| `.inset(Md3DividerInset::…)` | Sets the inset to `FullWidth`, `Inset`, or `Middle`. |
+| `.thickness(dp)` | Sets the line thickness. |
+| `.space(dp)` | Sets the space extent. |
+| `.radius(dp)` | Sets the radius. |
+| `.indent(dp)` | Sets the indent. |
+| `.end_indent(dp)` | Sets the end indent. |
+| `.color(SemanticToken)` | Sets the colour from a `SemanticToken`. |
+| `.with_color(Color)` | Sets the colour from a `Color`. |
+| `.theme_data(...)` | Fills unset colour, thickness, spacing, radius, and inset slots from `Md3DividerThemeData`. It sits under explicit builder values. |
+
+## Behaviour
+
+- `Inset` uses a `16 dp` leading inset. `Middle` uses `16 dp` on both edges.
+- Explicit `.indent(dp)` and `.end_indent(dp)` calls replace those defaults.
+- Divider insets follow the active theme direction.
+- `.thickness(0.0)` produces a one-device-pixel hairline. `Md3DividerHairline` marks the line. The containment plugin resizes it from the computed scale factor.
+
+## Accessibility
+
+- The divider is decorative and non-pickable. It adds no focus stop.
+- Pair meaningful separators with list or section semantics.
+
+## Limitations
+
+- The divider box is a hard `space` extent. A line thicker than the space paints outside the box. It does not grow the box.
+- A vertical divider needs a parent with a definite height. It stretches through that height.
 
 ## Interactive demo
 
@@ -14,7 +48,9 @@ The divider is decorative and non-pickable, so it adds no focus stop; hosts shou
 
 ## Try it
 
-Compare the static full-width, inset, middle, thick primary, and vertical divider specimens, then use the Full width, Inset, and Middle buttons to switch the divider in the interactive preview and read `Divider variant: ...` in the status pill.
+- Compare the static full-width, inset, middle, thick primary, and vertical divider specimens.
+- Use the `Full width`, `Inset`, and `Middle` buttons to switch the divider in the interactive preview.
+- Read `Divider variant: ...` in the status pill.
 
 ## Minimal example
 

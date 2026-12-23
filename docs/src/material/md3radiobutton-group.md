@@ -1,10 +1,51 @@
 # Md3RadioButton + Group
 
-`Md3RadioButton` renders one option of a single-selection group, while `Md3RadioGroupState` owns the selected index. Create the group entity with `Md3RadioGroupState::new(count)`, optionally configure it with `.with_disabled()`, `.with_toggleable()`, `select(index)`, or `.clear()`, and insert it on an entity. Each `Md3RadioButton::new(index)` then takes `.selected(bool)`, `.label(...)`, `.disabled()`, `.toggleable(bool)`, `.semantic_label(...)`, `.group(entity)`, and `.tap_target_size(...)`; `.group(...)` is required when the radio buttons are not direct children of the group owner.
+`Md3RadioButton` renders one option of a single-selection group. `Md3RadioGroupState` owns the selected index. Use this pair when the user must pick one option.
 
-The group validates indices and disabled flags, and activating an option emits `Md3SelectionChanged` with the new index. A toggleable group additionally deselects the current option when activated again and emits `Md3RadioDeselected`. The button mirrors its visual state from the group, so option entities carry `Md3RadioButtonState` while the group component stays authoritative. The demo shows an enabled three-option group (Option A, Option B, Option C), a toggleable Daily/Weekly group that can be cleared by clicking the selected option, and a disabled two-option group (Locked A, Locked B) so selected, unselected, and disabled states can be inspected.
+## Usage
 
-Radios use the primary and on-surface semantic roles with a 200 ms selection transition that snaps under `Md3Theme::reduced_motion`; buttons that are not disabled remain keyboard focusable and expose the radio-button accessibility role inside a radio group. Because the group owns only an index, host code must observe `Md3SelectionChanged` and `Md3RadioDeselected` to update application data. Keep the group `count` aligned with the number of options, and use `Md3RadioGroupState::activate` or `select` for programmatic changes so invalid indices stay ignored.
+Create the group entity with `Md3RadioGroupState::new(count)`. Insert it on an entity.
+
+Create each button with `Md3RadioButton::new(index)`. Spawn each button as a child of the group owner, or set `.group(entity)`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.with_disabled()` | Disable the group state. |
+| `.with_toggleable()` | Make the group toggleable. Activating the selected option clears it. |
+| `select(index)` | Select an index in the group state. |
+| `.clear()` | Clear the group selection. |
+| `Md3RadioGroupState::activate` | Activate an index programmatically. |
+| `.selected(bool)` | Set whether this button starts selected. |
+| `.label(...)` | Set the button label. |
+| `.disabled()` | Disable this button. |
+| `.toggleable(bool)` | Set whether this button is toggleable. |
+| `.semantic_label(...)` | Set the semantic label. |
+| `.group(entity)` | Set the group entity. This is required when the radio buttons are not direct children of the group owner. |
+| `.tap_target_size(...)` | Set the tap target size. |
+
+## Behaviour
+
+- The group validates indices and disabled flags.
+- Activating an option emits `Md3SelectionChanged` with the new index.
+
+- A toggleable group deselects the current option when you activate it again.
+- That second activation emits `Md3RadioDeselected`.
+
+- The button mirrors its visual state from the group.
+- Option entities carry `Md3RadioButtonState`.
+- The group component stays authoritative.
+
+- Host code observes `Md3SelectionChanged` and `Md3RadioDeselected` to update application data.
+- Keep the group `count` aligned with the number of options.
+- Use `Md3RadioGroupState::activate` or `select` for programmatic changes. Invalid indices stay ignored.
+
+The demo shows an enabled three-option group with `Option A`, `Option B`, and `Option C`. It also shows a toggleable `Daily` and `Weekly` group. Click the selected option there to clear it. It also shows a disabled two-option group with `Locked A` and `Locked B`. Use the demo to inspect selected, unselected, and disabled states.
+
+## Accessibility
+
+Radios use the primary and on-surface semantic roles. Buttons that are not disabled remain keyboard focusable. They expose the radio-button accessibility role inside a radio group. Selection takes 200 ms. It snaps under `Md3Theme::reduced_motion`.
 
 ## Interactive demo
 
@@ -14,7 +55,14 @@ Radios use the primary and on-surface semantic roles with a 200 ms selection tra
 
 ## Try it
 
-Click through Option A, Option B, and Option C to move the selection and see the status pill report `Enabled group selected option index <n>`; clicking the already-selected option leaves it selected because the group is not toggleable. In the toggleable Daily/Weekly group, clicking the selected option clears it and reports `Schedule cleared option index <n>`, while picking an option reports `Schedule selected option index <n>`. Compare the disabled Locked A/Locked B group, where neither option responds and the pre-selected value stays visible, and use Tab to move focus between options and activate one from the keyboard.
+- Click `Option A`, `Option B`, and `Option C` to move the selection. The status pill reports `Enabled group selected option index <n>`.
+- Click the already-selected option. It stays selected. The group is not toggleable.
+
+- In the toggleable `Daily` and `Weekly` group, click the selected option to clear it. You see `Schedule cleared option index <n>`.
+- Pick an option in that group. You see `Schedule selected option index <n>`.
+
+- Compare the disabled `Locked A` and `Locked B` group. Neither option responds. The pre-selected value stays visible.
+- Use Tab to move focus between options and activate one from the keyboard.
 
 ## Minimal example
 

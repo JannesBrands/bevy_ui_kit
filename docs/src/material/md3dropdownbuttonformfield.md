@@ -1,10 +1,73 @@
 # Md3DropdownButtonFormField
 
-`Md3DropdownButtonFormField` adds validation to `Md3DropdownButton`, mirroring Flutter's `DropdownButtonFormField`. Start with `Md3DropdownButtonFormField::new()` and configure items using `.items([...])`, `.item(label)`, `.item_with_value(label, value)`, or `.items_with_values([...])`, plus `.selected_index(...)`, `.hint(...)`, `.disabled(bool)`, and `.is_dense(bool)`. For typed entries, visual options, or custom icon/underline slots, supply a configured button with `.button(Md3DropdownButton)`. Attach `.validator(fn(&str) -> Option<String>)`, `.autovalidate(AutovalidateMode)`, and optional `.force_error_text(...)`, then call `.spawn(commands, parent, theme)`, which returns the button root carrying `Md3DropdownButtonFormFieldState`. The demo shows a required field (hint `Choose a destination`, validator `Please choose an option`), an always-validated field preselected to the rejected Work value (`Work is not available here`), a disabled field preselected to Option B, and a forced-error field preselected to Value A (`This value was rejected by the server`); choosing an entry reports `Button form selected "<text>" (value "<value>")` in the status pill, and Inspect validation lists the stored errors.
+`Md3DropdownButtonFormField` adds validation to `Md3DropdownButton`. It mirrors `DropdownButtonFormField` in Flutter. Use it when a dropdown value needs validation.
 
-The validator is called with the selected entry's committed value, or an empty string when nothing is selected, and returns `Some(message)` for invalid input. Autovalidation defaults to `Disabled`; the other `AutovalidateMode` variants run validation after interaction, on unfocus, always, or while an existing error remains. Forced error text overrides the validator in every mode. On the classic dropdown button, the validation result is applied to the trigger's underline colour, accessibility error hint, and `Md3DropdownButtonFormFieldState::error_text` rather than a separate supporting-text line; render the stored text yourself if the design needs a visible message.
+## Usage
 
-Underlying trigger, overlay menu, keyboard navigation, and dismissal follow `Md3DropdownButton`, including its menu elevation, colour, and density options and reduced-motion handling. Errors are stored on the component instead of being delivered through a callback, so hosts should inspect `error_text` or the field state before accepting a form. Validators are plain function pointers and `force_error_text` handles dynamic server errors.
+Start with `Md3DropdownButtonFormField::new()`. Configure items, hint, and selection with the methods below.
+
+For typed entries, visual options, or custom icon and underline slots, supply a configured button with `.button(Md3DropdownButton)`.
+
+Attach `.validator(...)`, `.autovalidate(AutovalidateMode)`, and optional `.force_error_text(...)`. Then call `.spawn(commands, parent, theme)`.
+
+`.spawn(commands, parent, theme)` returns the button root. It carries `Md3DropdownButtonFormFieldState`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.items([...])` | Adds items. |
+| `.item(label)` | Adds an item with a label. |
+| `.item_with_value(label, value)` | Adds an item with a committed value. |
+| `.items_with_values([...])` | Adds items with values. |
+| `.selected_index(...)` | Sets the selected index. |
+| `.hint(...)` | Sets the hint. |
+| `.disabled(bool)` | Disables the field. |
+| `.is_dense(bool)` | Sets the dense layout. |
+| `.button(Md3DropdownButton)` | Supplies a configured button for typed entries, visual options, and custom icon and underline slots. |
+| `.validator(fn(&str) -> Option<String>)` | Sets the validator. It returns `Some(message)` for invalid input. |
+| `.autovalidate(AutovalidateMode)` | Sets the autovalidation mode. Default is `Disabled`. |
+| `.force_error_text(...)` | Sets forced error text. It handles dynamic server errors. |
+
+## Behaviour
+
+### Validation
+
+- The validator is called with the selected entry's committed value.
+- The validator is called with an empty string when nothing is selected.
+- The validator returns `Some(message)` for invalid input.
+- Autovalidation defaults to `Disabled`. The other `AutovalidateMode` variants run validation after interaction, on unfocus, always, or while an existing error remains.
+- Forced error text overrides the validator in every mode.
+
+### Display
+
+- The validation result is applied to the trigger's underline colour.
+- The result is also applied to `Md3DropdownButtonFormFieldState::error_text`.
+
+### Dropdown behaviour
+
+- Trigger, overlay menu, and dismissal follow `Md3DropdownButton`.
+- This includes menu elevation, colour, and density options. It also includes reduced-motion handling.
+
+### Demo
+
+- Required field: hint `Choose a destination`. Validator message `Please choose an option`.
+- Always-validated field preselected to the rejected `Work` value. Stored error is `Work is not available here`.
+- Disabled field preselected to `Option B`.
+- Forced-error field preselected to `Value A`. Error is `This value was rejected by the server`.
+- Choosing an entry reports `Button form selected "<text>" (value "<value>")` in the status pill.
+- `Inspect validation` lists the stored errors.
+
+## Accessibility
+
+- The validation result sets the accessibility error hint.
+- Keyboard navigation follows `Md3DropdownButton`.
+
+## Limitations
+
+- Errors are stored on the component. They are not delivered through a callback. Inspect `error_text` or the field state before accepting a form.
+- Validators are plain function pointers.
+- The result has no separate supporting-text line. Render the stored text yourself if the design needs a visible message.
 
 ## Interactive demo
 
@@ -14,7 +77,13 @@ Underlying trigger, overlay menu, keyboard navigation, and dismissal follow `Md3
 
 ## Try it
 
-Open the required-choice dropdown (hint `Choose a destination`) with no selection so validation stores `Please choose an option`, then choose Home or Work to clear it. Compare the always-validated field, already invalid from its Work preselection (stored error `Work is not available here`), the disabled field preselected to Option B, and the forced-error field preselected to Value A. Use Inspect validation to list the stored errors, Tab and Enter to operate the dropdown from the keyboard, and watch the status pill report `Button form selected "<text>" (value "<value>")`.
+- Open the required-choice dropdown, hint `Choose a destination`, with no selection. Validation stores `Please choose an option`. Then choose `Home` or `Work` to clear it.
+- Compare the always-validated field. It is already invalid from its `Work` preselection. Stored error is `Work is not available here`.
+- Compare the disabled field preselected to `Option B`.
+- Compare the forced-error field preselected to `Value A`.
+- Use `Inspect validation` to list the stored errors.
+- Use `Tab` and `Enter` to operate the dropdown from the keyboard.
+- Watch the status pill report `Button form selected "<text>" (value "<value>")`.
 
 ## Minimal example
 

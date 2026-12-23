@@ -1,10 +1,51 @@
 # Color System, HCT & Roles
 
-Material's colour system derives every role from one seed colour through the HCT colour space. `HctColor` stores a CAM16 hue in degrees, a chroma, and a CIELAB tone in `0..=100`; `HctColor::from_color` measures an sRGB colour and `to_color` resolves back into sRGB, reducing out-of-gamut chroma while preserving tone. `TonalPalette::new(hue, chroma)` exposes `tone(u8)` and `tone_f32` to sample the palette. `Md3ColorScheme::from_seed(seed, is_dark, contrast, variant)` combines those palettes with one of nine `SchemeVariant` choices (`TonalSpot`, `Neutral`, `Vibrant`, `Expressive`, `Fidelity`, `Monochrome`, `Content`, `Rainbow`, and `FruitSalad`) and a tone plan for the requested appearance.
+Material's colour system derives every role from one seed colour through the HCT colour space. Build a scheme from a seed. Then read the resolved roles for your theme.
 
-A scheme resolves 43 roles listed in `SemanticToken::ALL`: primary, secondary, tertiary, and error families with their `On*` and `*Container` pairs, surface plus the five surface-container tiers, outline and outline variant, inverse roles, fixed accents, and surface dim/bright. Read them with `scheme.color(token)` or the public fields. `Scrim` and `Shadow` are not seed-derived; they live as optional per-scheme overrides and fall back to opaque black. `surface_tint()` falls back to the primary colour, so there is deliberately no `SurfaceTint` role in the enum. `with_color` overrides one role and `lerp` blends two schemes.
+## Usage
 
-The demo reports the seed's HCT hue, chroma, and tone in a summary readout, renders five tonal palette ramps plus a curated grid of 23 resolved semantic-role swatches, and lets you toggle light/dark appearance, cycle the four seed swatches, cycle scheme variants, and toggle a primary override pinned to the tertiary colour. Each seed change rebuilds the `Primary`, `Secondary`, `Tertiary`, `Neutral`, and `Error` ramps from tones 0 to 100 in steps of 10. Palette colours are materialised on the same 8-bit ARGB grid as Flutter, which keeps rendered values stable. Seed alpha is ignored, and direct per-role overrides are not re-validated against the tone plan.
+`HctColor` stores a CAM16 hue in degrees. It also stores a chroma. It stores a CIELAB tone in `0..=100`.
+
+Create a scheme with `Md3ColorScheme::from_seed(seed, is_dark, contrast, variant)`. It combines the HCT and tonal palettes. It also applies a tone plan for the requested appearance.
+
+Read a role with `scheme.color(token)`. You can also use the public fields.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `HctColor::from_color` | Measures an sRGB colour |
+| `to_color` | Resolves back into sRGB |
+| `TonalPalette::new(hue, chroma)` | Creates a tonal palette |
+| `tone(u8)` | Samples the palette |
+| `tone_f32` | Samples the palette |
+| `Md3ColorScheme::from_seed(seed, is_dark, contrast, variant)` | Builds a full scheme from a seed |
+| `scheme.color(token)` | Reads one resolved role |
+| `with_color` | Overrides one role |
+| `lerp` | Blends two schemes |
+| `surface_tint()` | Falls back to the primary colour |
+
+`to_color` reduces out-of-gamut chroma while preserving tone.
+
+There are nine `SchemeVariant` choices: `TonalSpot`, `Neutral`, `Vibrant`, `Expressive`, `Fidelity`, `Monochrome`, `Content`, `Rainbow`, and `FruitSalad`.
+
+## Behaviour
+
+A scheme resolves 43 roles. They are listed in `SemanticToken::ALL`. They include the primary, secondary, tertiary, and error families. Each family has its `On*` and `*Container` pairs. They include surface plus the five surface-container tiers. They include outline and outline variant, inverse roles, fixed accents, and surface dim/bright.
+
+`Scrim` and `Shadow` are not seed-derived. They are optional per-scheme overrides. They fall back to opaque black.
+
+There is deliberately no `SurfaceTint` role in the enum. `surface_tint()` falls back to the primary colour instead.
+
+### Demo readout
+
+The demo reports the seed's HCT hue, chroma, and tone in a summary readout. It renders five tonal palette ramps. It also renders a curated grid of 23 resolved semantic-role swatches. You can toggle light/dark appearance. You can cycle the four seed swatches. You can cycle scheme variants. You can toggle a primary override pinned to the tertiary colour.
+
+Each seed change rebuilds the `Primary`, `Secondary`, `Tertiary`, `Neutral`, and `Error` ramps. Ramp tones go from 0 to 100 in steps of 10. Palette colours are materialised on the same 8-bit ARGB grid as Flutter. This keeps rendered values stable.
+
+## Limitations
+
+Seed alpha is ignored. Direct per-role overrides are not re-validated against the tone plan.
 
 ## Interactive demo
 
@@ -14,7 +55,10 @@ The demo reports the seed's HCT hue, chroma, and tone in a summary readout, rend
 
 ## Try it
 
-Cycle the seed swatch, scheme variant, and light or dark appearance, then inspect how the tonal palette ramps and resolved role swatches update live. Toggle the primary override to see it pin primary to the tertiary colour and persist across variant, seed, and appearance changes.
+1. Cycle the seed swatch, scheme variant, and light or dark appearance.
+2. Inspect how the tonal palette ramps and resolved role swatches update live.
+3. Toggle the primary override. See it pin primary to the tertiary colour.
+4. Confirm the override persists across variant, seed, and appearance changes.
 
 ## Minimal example
 

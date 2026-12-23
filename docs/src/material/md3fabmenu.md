@@ -1,10 +1,37 @@
 # Md3FabMenu
 
-`Md3FabMenu` is an expandable action menu anchored to a FAB trigger. Build one with `Md3FabMenu::new()`, which starts closed with an `Add` trigger icon, the `Standard` FAB size, and the `Primary` colour role. Use `.trigger_icon(Md3IconId)`, `.size(Md3FabSize)`, and `.color(Md3FabColor)` to style the trigger and its action FABs consistently. Add entries with `.action(Md3IconId, "Edit")`; each becomes a labelled action FAB carrying its visible label as accessible text. `.open(bool)` sets the initial open state and `.disabled(bool)` makes the whole menu inert.
+`Md3FabMenu` is an expandable action menu. It is anchored to a FAB trigger. Use it when one trigger must offer several actions.
 
-The builder spawns a column with the trigger, a dedicated close button while open, and the action FABs, then inserts `Md3FabMenuState { open }` on the container along with the `Md3FabMenuTrigger`, `Md3FabMenuClose`, and `Md3FabMenuAction` markers. Activating the trigger toggles the menu and emits `Md3Toggled`; the `Last`-schedule reconciliation system keeps tab stops in sync so closed actions are not focusable. `spawn(commands, parent, theme)` returns the container entity.
+## Usage
 
-The demo shows closed, initially open, and disabled menus, each with Edit and Share actions. Click the trigger to open or close an enabled menu and watch the status pill report the state; disabled menus ignore activation.
+Build one with `Md3FabMenu::new()`. It starts closed. The trigger shows an `Add` icon, uses the `Standard` FAB size, and uses the `Primary` colour role.
+
+Add entries with `.action(Md3IconId::Edit, "Edit")`. Call `.spawn(commands, parent, theme)` to spawn the menu. It returns the container entity.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.trigger_icon(Md3IconId)` | Sets the trigger icon. |
+| `.size(Md3FabSize)` | Sets the FAB size for the trigger and the action FABs. |
+| `.color(Md3FabColor)` | Sets the colour role for the trigger and the action FABs. |
+| `.action(Md3IconId, "Edit")` | Adds a labelled action FAB. |
+| `.open(bool)` | Sets the initial open state. |
+| `.disabled(bool)` | Makes the whole menu inert. |
+
+## Behaviour
+
+- The builder spawns a column. It holds the trigger, the action FABs, and a dedicated close button while the menu is open.
+- Spawning inserts `Md3FabMenuState { open }` on the container. It also inserts the `Md3FabMenuTrigger`, `Md3FabMenuClose`, and `Md3FabMenuAction` markers.
+- Activating the trigger toggles the menu. It emits `Md3Toggled`.
+- A `Last`-schedule reconciliation system keeps tab stops in sync. Closed actions are not focusable.
+- The demo shows closed, initially open, and disabled menus. Each menu has `Edit` and `Share` actions.
+- Clicking the trigger opens or closes an enabled menu. The status pill reports the state. Disabled menus ignore activation.
+
+## Accessibility
+
+- Each action FAB carries its visible label as accessible text.
+- Closed actions are not focusable.
 
 ## Interactive demo
 
@@ -14,7 +41,9 @@ The demo shows closed, initially open, and disabled menus, each with Edit and Sh
 
 ## Try it
 
-Click the trigger on the closed menu to reveal its Edit and Share action FABs and close button, then choose an action or close the menu with the dedicated close button. Check that the disabled menu never opens.
+- Click the trigger on the closed menu. Confirm its `Edit` and `Share` action FABs and close button appear.
+- Choose an action, or close the menu with the dedicated close button.
+- Click the disabled menu. Confirm it never opens.
 
 ## Minimal example
 

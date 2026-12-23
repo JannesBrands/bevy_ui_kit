@@ -1,10 +1,60 @@
 # Md3DataTable
 
-`Md3DataTable` lays out a Material Design 3 heading row and data rows in a fixed-column grid. Create an empty table with `Md3DataTable::new()`, then add `.column("Dish")`, `.numeric_column("Calories")`, or `.column_spec(Md3DataColumn::new("...").width(dp))`, followed by rows via `.row(["Cupcake", "305"])`, `.row_spec(Md3DataRow::new([...]).selected(true))`, or `.rows([...])`. Call `.sort(column, ascending)` to sort at spawn, `.label("...")` for the region name, and tune `.heading_height(56.0)`, `.row_height(min, max)`, `.horizontal_margin(24.0)`, `.column_spacing(56.0)`, `.divider_thickness(1.0)`, or `.show_divider(bool)` before `.spawn(parent, theme)`.
+`Md3DataTable` lays out a Material Design 3 heading row and data rows in a fixed-column grid. Use it when every row shares the same columns.
 
-Text columns align to the start and numeric columns to the trailing edge; numeric sorting parses values as numbers while text sort is case-insensitive and stable. Activating a heading cell toggles `Md3DataTableState` between ascending and descending, reorders the existing row entities in place, and animates the sort arrow over 150 ms with rotation and fade. Each heading is a keyboard-focusable button with focus-ring feedback and sort-state metadata (`selected` plus localized direction text). Selected rows paint an 8 % `primary` state layer and `primary` text.
+## Usage
 
-Theme overrides flow through `.theme_data(Md3DataTableThemeData)`. Known limitations: row selection is declarative via `Md3DataRow::selected` and is not toggled by row clicks; there is no built-in horizontal scroll container, so narrow windows should wrap the table in a scroll view; and the table is a fixed column grid rather than a general arbitrary-cell layout.
+Create an empty table with `Md3DataTable::new()`. Add columns first. Then add rows. Spawn the table with `.spawn(parent, theme)`.
+
+Call `.sort(column, ascending)` before spawning to sort at spawn. Call `.label("...")` to set the region name.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.column("Dish")` | Adds a text column. |
+| `.numeric_column("Calories")` | Adds a numeric column. |
+| `.column_spec(Md3DataColumn::new("...").width(dp))` | Adds a column spec with width `dp`. |
+| `.row(["Cupcake", "305"])` | Adds one data row. |
+| `.row_spec(Md3DataRow::new([...]).selected(true))` | Adds a data row spec. It can mark the row selected. |
+| `.rows([...])` | Adds data rows from an array. |
+| `.sort(column, ascending)` | Sorts by `column` at spawn. `ascending` sets the direction. |
+| `.label("...")` | Sets the region name. |
+| `.heading_height(56.0)` | Sets the heading row height. |
+| `.row_height(min, max)` | Sets the minimum and maximum row height. |
+| `.horizontal_margin(24.0)` | Sets the horizontal margin. |
+| `.column_spacing(56.0)` | Sets the column spacing. |
+| `.divider_thickness(1.0)` | Sets the divider thickness. |
+| `.show_divider(bool)` | Sets divider visibility. |
+| `.theme_data(Md3DataTableThemeData)` | Overrides the table theme. |
+
+## Behaviour
+
+### Alignment and sorting
+
+- Text columns align to the start. Numeric columns align to the trailing edge.
+- Numeric sorting parses values as numbers.
+- Text sorting is case-insensitive and stable.
+- Activating a heading cell toggles `Md3DataTableState` between ascending and descending.
+- Activation reorders the existing row entities in place.
+- The sort arrow animates over `150 ms` with rotation and fade.
+
+### Selected rows
+
+- Selected rows paint an `8 %` `primary` state layer.
+- Selected rows also use `primary` text.
+
+## Accessibility
+
+- Each heading is a keyboard-focusable button. It has focus-ring feedback.
+- Each heading exposes sort-state metadata. The metadata is `selected` plus localized direction text.
+- The region name comes from `.label("...")`.
+
+## Limitations
+
+- Row selection is declarative via `Md3DataRow::selected`. Row clicks do not toggle it.
+- There is no built-in horizontal scroll container. Wrap the table in a scroll view in narrow windows.
+- The table is a fixed column grid. It is not a general arbitrary-cell layout.
 
 ## Interactive demo
 
@@ -14,7 +64,9 @@ Theme overrides flow through `.theme_data(Md3DataTableThemeData)`. Known limitat
 
 ## Try it
 
-Click the Dessert, Calories, Fat (g), or Carbs (g) headings to sort ascending and descending and watch the arrow rotate, inspect the right-aligned numeric columns and the pre-selected Cupcake row, and read `Sorting by column N` in the status pill.
+- Click the `Dessert`, `Calories`, `Fat (g)`, or `Carbs (g)` headings to sort ascending and descending. Watch the arrow rotate.
+- Inspect the right-aligned numeric columns and the pre-selected `Cupcake` row.
+- Read `Sorting by column N` in the status pill.
 
 ## Minimal example
 

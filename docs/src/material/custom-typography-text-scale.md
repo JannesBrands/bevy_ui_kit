@@ -1,10 +1,53 @@
 # Custom Typography & Text Scale
 
-`Md3TextTheme` mirrors Flutter's `TextTheme` as fifteen optional slots keyed by the baseline `TypeScaleToken` values. Each slot holds a sparse `PartialTypeStyle` patch rather than a complete style: `size_sp`, `line_height_sp`, `tracking_sp`, `weight`, `font_role`, `font_family`, `font_family_fallback`, and `italic` are all optional, so unset fields inherit from the next layer down. `PartialTypeStyle::merge_over` composes patches field-wise, `Md3TextTheme::resolved_style` applies a slot over the token defaults, and `Md3TextThemeApply` provides multiplicative and additive adjustments. Attach a theme through `Md3Theme::text_theme` or `primary_text_theme`, and set `font_family` or `font_family_fallback` for global family intent; `Md3Typography` bundles black/white family themes with English-like, dense, and tall geometry themes selected through `Md3ScriptCategory`.
+`Md3TextTheme` mirrors Flutter's `TextTheme` as fifteen optional slots keyed by the baseline `TypeScaleToken` values. Use sparse patches to adjust one slot at a time.
 
-Resolution precedence runs token style, then the theme slot, then ancestor `ThemeTypographyPatch` layers from root to nearest, then a `ThemeTypographyStyle` complete custom style. An opt-in `Md3DefaultTextStyle` ancestor makes `BodyMedium` the ambient base for unbound text. Global text scale comes from the nearest foundation `MediaQueryData` text scaler, falling back to `Md3Theme::effective_text_scale`; `ThemeTextScaleClamp::new(min, max)` narrows scaling for a subtree and `ThemeTextScaleClamp::no_scaling()` disables it, while a foundation `TextScaler` ancestor composes inside the clamp.
+## Usage
 
-The demo lets you cycle a sparse `BodyLarge` slot patch's weight, size, tracking, line height, and italic flag, cycle font family and fallback intent, cycle the global text scale through presets, and cycle the subtree clamp mode between off, `0.5–1.0×`, and no scaling. A summary readout reports the resolved `BodyLarge` style, active family, global scale, and clamp mode, while three preview cells compare unclamped global scaling, an ancestor `ThemeTypographyPatch` adding `+2sp` tracking, and the clamped subtree. The global factor is deliberately unbounded for accessibility, so fixed-format surfaces should opt out per subtree. Bevy cannot carry text shadows, baselines, leading distribution, word spacing, or decorations, and dense/tall geometry themes are documented no-ops beyond the category routing.
+Each slot holds a sparse `PartialTypeStyle` patch. It does not hold a complete style. All fields are optional: `size_sp`, `line_height_sp`, `tracking_sp`, and `weight`. The rest are `font_role`, `font_family`, `font_family_fallback`, and `italic`. Unset fields inherit from the next layer down.
+
+Attach a theme through `Md3Theme::text_theme` or `primary_text_theme`. Set `font_family` or `font_family_fallback` for global family intent.
+
+`Md3Typography` bundles black/white family themes with English-like, dense, and tall geometry themes. They are selected through `Md3ScriptCategory`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `PartialTypeStyle::merge_over` | Composes patches field-wise |
+| `Md3TextTheme::resolved_style` | Applies a slot over the token defaults |
+| `Md3Theme::text_theme` | Attaches a text theme |
+| `primary_text_theme` | Attaches a primary text theme |
+| `ThemeTextScaleClamp::new(min, max)` | Narrows scaling for a subtree |
+| `ThemeTextScaleClamp::no_scaling()` | Disables scaling for a subtree |
+
+`Md3TextThemeApply` provides multiplicative and additive adjustments.
+
+## Behaviour
+
+Resolution precedence runs in this order:
+
+1. Token style.
+2. Theme slot.
+3. Ancestor `ThemeTypographyPatch` layers, from root to nearest.
+4. `ThemeTypographyStyle` complete custom style.
+
+An opt-in `Md3DefaultTextStyle` ancestor makes `BodyMedium` the ambient base for unbound text.
+
+Global text scale comes from the nearest foundation `MediaQueryData` text scaler. It falls back to `Md3Theme::effective_text_scale`. A foundation `TextScaler` ancestor composes inside the clamp.
+
+The global factor is deliberately unbounded for accessibility. Fixed-format surfaces should opt out per subtree.
+
+### Demo
+
+The demo cycles a sparse `BodyLarge` slot patch's weight, size, tracking, line height, and italic flag. It cycles font family and fallback intent. It cycles the global text scale through presets. It cycles the subtree clamp mode between off, `0.5–1.0×`, and no scaling.
+
+A summary readout reports the resolved `BodyLarge` style, active family, global scale, and clamp mode. Three preview cells compare unclamped global scaling, an ancestor `ThemeTypographyPatch` adding `+2sp` tracking, and the clamped subtree.
+
+## Limitations
+
+- Bevy cannot carry text shadows, baselines, leading distribution, word spacing, or decorations.
+- Dense/tall geometry themes are documented no-ops beyond the category routing.
 
 ## Interactive demo
 
@@ -14,7 +57,10 @@ The demo lets you cycle a sparse `BodyLarge` slot patch's weight, size, tracking
 
 ## Try it
 
-Cycle the weight, size, tracking, line height, italic, and family/fallback controls and watch the `BodyLarge` patch readout and preview cells update. Cycle the global text scale through its presets, then cycle the subtree clamp mode between off, clamped `0.5–1.0×`, and no scaling to compare how the fixed-format cell behaves.
+1. Cycle the weight, size, tracking, line height, italic, and family/fallback controls. Watch the `BodyLarge` patch readout and preview cells update.
+2. Cycle the global text scale through its presets.
+3. Cycle the subtree clamp mode between off, clamped `0.5–1.0×`, and no scaling.
+4. Compare how the fixed-format cell behaves.
 
 ## Minimal example
 

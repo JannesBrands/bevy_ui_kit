@@ -1,10 +1,44 @@
 # Direction, Locale & RTL
 
-`LayoutDirection` has two values, `Ltr` and `Rtl`. `Md3Theme::direction` stores the active writing direction and is updated with `set_direction` or `with_direction`; `direction_sign()` returns `1.0` for LTR and `-1.0` for RTL, while `mirror_factor()` and `mirror_x` on the enum give host backends the same sign without branching. Locale is separate: `Md3Theme::locale` holds a BCP 47 `Locale` from `bevy_ui_foundation::date`, constructed with `Locale::parse`, defaulting to `"en"`, and used for date formatting and first-day-of-week rules. `Locale::direction()` offers a heuristic derivation from explicit RTL scripts or default RTL languages, but it is deliberately not wired into theme direction; the host decides whether a locale flips the layout, mirroring Flutter's explicit `Directionality`.
+`LayoutDirection` has two values, `Ltr` and `Rtl`. Direction and locale are separate settings. Set direction for layout. Set locale for dates.
 
-Direction-aware helpers live in `bevy_ui_material::core::a11y`: `resolve_horizontal_direction` reads the theme, `mirror_edge_insets` swaps left and right padding while keeping top and bottom physical, `mirror_alignment` swaps `Md3Align::Start` and `End`, and `resolve_logical_edge` maps `Md3LogicalEdge::Start` or `End` onto a physical left or right edge. `ShapeSpec::resolve` mirrors asymmetric corner radii, `Md3EdgeInsets::resolve` swaps left and right, and badge and side-sheet placement resolvers follow the same direction. Physical safe-area insets stay physical; only logical content insets mirror.
+## Usage
 
-The demo toggles LTR and RTL, cycles five locales (`en-US`, `ar-EG`, `he-IL`, `de-DE`, `ja-JP`), offers `Sync direction from locale` and `Reset LTR + en-US`, and shows a Start/Middle/End row and asymmetric corner box alongside a readout of direction sign, logical edges, mirrored alignment and insets, and locale-formatted date with week start. The locale direction heuristic is intentionally small and does not perform full CLDR likely-subtag maximisation, so exotic combinations default to LTR; hosts needing exact CLDR data should resolve direction themselves.
+`Md3Theme::direction` stores the active writing direction. Update it with `set_direction` or `with_direction`.
+
+`Md3Theme::locale` holds a BCP 47 `Locale` from `bevy_ui_foundation::date`. Construct it with `Locale::parse`. It defaults to `"en"`. It drives date formatting and first-day-of-week rules.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `direction_sign()` | Returns `1.0` for LTR and `-1.0` for RTL |
+| `mirror_factor()` / `mirror_x` | Same sign on the enum, without branching |
+| `Locale::direction()` | Derives direction heuristically |
+| `resolve_horizontal_direction` | Reads the theme |
+| `mirror_edge_insets` | Swaps left/right padding; top/bottom stay physical |
+| `mirror_alignment` | Swaps `Md3Align::Start` and `End` |
+| `resolve_logical_edge` | Maps `Md3LogicalEdge::Start`/`End` to physical left/right |
+| `ShapeSpec::resolve` | Mirrors asymmetric corner radii |
+| `Md3EdgeInsets::resolve` | Swaps left and right |
+
+Direction-aware helpers live in `bevy_ui_material::core::a11y`.
+
+`Locale::direction()` uses explicit RTL scripts or default RTL languages. It is deliberately not wired into theme direction. The host decides whether a locale flips the layout. This mirrors Flutter's explicit `Directionality`.
+
+## Behaviour
+
+Badge and side-sheet placement resolvers follow the same direction. Physical safe-area insets stay physical. Only logical content insets mirror.
+
+### Demo
+
+The demo toggles LTR and RTL. It cycles five locales: `en-US`, `ar-EG`, `he-IL`, `de-DE`, and `ja-JP`. It offers `Sync direction from locale` and `Reset LTR + en-US`.
+
+It shows a Start/Middle/End row and asymmetric corner box. The readout shows direction sign, logical edges, mirrored alignment and insets, and locale-formatted date with week start.
+
+## Limitations
+
+The locale direction heuristic is intentionally small. It does not perform full CLDR likely-subtag maximisation. Exotic combinations default to LTR. Hosts needing exact CLDR data should resolve direction themselves.
 
 ## Interactive demo
 
@@ -14,7 +48,10 @@ The demo toggles LTR and RTL, cycles five locales (`en-US`, `ar-EG`, `he-IL`, `d
 
 ## Try it
 
-Toggle LTR and RTL and watch the Start/Middle/End row reverse order and the asymmetric corners, logical edges, alignment, and mirrored inset readout update. Cycle the locale to compare the derived direction heuristic with the theme direction plus the formatted date and week start, then use `Sync direction from locale` and `Reset LTR + en-US` to see both controls.
+1. Toggle LTR and RTL. Watch the Start/Middle/End row reverse order. Watch the asymmetric corners, logical edges, alignment, and mirrored inset readout update.
+2. Cycle the locale. Compare the derived direction heuristic with the theme direction.
+3. Check the formatted date and week start.
+4. Use `Sync direction from locale` and `Reset LTR + en-US` to see both controls.
 
 ## Minimal example
 

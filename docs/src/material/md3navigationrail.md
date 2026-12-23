@@ -1,10 +1,66 @@
 # Md3NavigationRail
 
-`Md3NavigationRail` is the side navigation surface for medium and wider Material Design 3 layouts. Build destinations with `Md3NavigationDestination::new(id, label, icon)` (3 to 7 are supported) and chain `.selected_icon(...)`, `.with_badge(...)`, `.tooltip(...)`, `.disabled(true)`, or `.custom(entity)`. Construct the rail with `Md3NavigationRail::new(vec![...])`, then configure `.selected_index(...)`, `.expanded(true)` (256 dp with labels) versus the collapsed 80 dp default, `.mode(Md3NavigationRailMode::{NonModal, Modal})`, `.label_type(Md3NavigationRailLabelType::{None, Selected, All})`, `.use_indicator(bool)`, `.indicator(token)`, `.background(token)`, `.elevation(level)`, `.fab(entity)` / `.leading(entity)`, `.trailing(entity)`, `.group_alignment(-1.0..=1.0)`, `.scrollable(bool)`, width overrides, safe-area options, and `.theme_data(...)`.
+`Md3NavigationRail` is the side navigation surface for medium and wider Material Design 3 layouts. Use it to switch between a small set of main destinations.
 
-The default rail is collapsed, non-modal, indicator-enabled, `surface` coloured, and shows no labels; an expanded rail always shows labels. `Md3NavigationState` stores both `selected_index` and `rail_expanded`; selecting an enabled destination updates selection and emits `Md3SelectionChanged`, while a modal expansion adds a dismissible scrim that closes the rail and emits `Md3Dismissed`. The leading FAB slot sits above the destinations by default; the builder does not force a FAB elevation, and the sample uses the FAB's default resting elevation rather than lowering it to level 0.
+## Usage
 
-The rail carries a labelled `Navigation` semantic role, and destination labels remain available to assistive technology even when visually hidden. Known limitations: counts outside 3–7 assert in debug builds; `group_alignment` is ignored when the rail is scrollable; the builder does not force a FAB elevation or animate expansion; and modal expansion requires host state updates to open or close after the initial spawn.
+Build each destination with `Md3NavigationDestination::new(id, label, icon)`. Use 3 to 7 destinations.
+
+Create the rail with `Md3NavigationRail::new(vec![...])`. Then call `.spawn(...)` as in the minimal example below.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.selected_icon(...)` | Set the icon shown when the destination is selected. |
+| `.with_badge(...)` | Add a badge to the destination. |
+| `.tooltip(...)` | Set the destination tooltip. |
+| `.disabled(true)` | Disable the destination. |
+| `.custom(entity)` | Use a custom entity for the destination. |
+| `.selected_index(...)` | Set the selected destination index. |
+| `.expanded(true)` | Expand the rail to 256 dp and always show labels. The collapsed default is 80 dp. |
+| `.mode(Md3NavigationRailMode::{NonModal, Modal})` | Set the rail mode. The default is non-modal. |
+| `.label_type(Md3NavigationRailLabelType::{None, Selected, All})` | Choose which labels show. The default shows no labels. |
+| `.use_indicator(bool)` | Turn the selection indicator on or off. It is on by default. |
+| `.indicator(token)` | Set the indicator token. |
+| `.background(token)` | Set the background token. The default is `surface`. |
+| `.elevation(level)` | Set the rail elevation level. |
+| `.fab(entity)` / `.leading(entity)` | Set the leading FAB slot. |
+| `.trailing(entity)` | Set the trailing slot. |
+| `.group_alignment(-1.0..=1.0)` | Align the destination group. |
+| `.scrollable(bool)` | Make the rail scrollable. |
+| width overrides | Override the rail width. |
+| safe-area options | Configure safe-area handling. |
+| `.theme_data(...)` | Supply theme data. |
+
+## Behaviour
+
+- The default rail is collapsed, non-modal, and indicator-enabled.
+- The default rail is `surface` coloured and shows no labels.
+- An expanded rail always shows labels.
+
+- `Md3NavigationState` stores `selected_index` and `rail_expanded`.
+- Selecting an enabled destination updates the selection.
+- Selecting an enabled destination emits `Md3SelectionChanged`.
+
+- A modal expansion adds a dismissible scrim.
+- The scrim closes the rail and emits `Md3Dismissed`.
+
+- The leading FAB slot sits above the destinations by default.
+- The builder does not force a FAB elevation.
+- The sample uses the FAB default resting elevation. It does not lower it to level 0.
+
+## Accessibility
+
+The rail has a labelled `Navigation` semantic role. Destination labels stay available to assistive technology even when they are visually hidden.
+
+## Limitations
+
+- A count outside 3–7 asserts in debug builds for a fixed rail. A scrollable rail only asserts at least 3 destinations, so it can hold more than 7.
+- `group_alignment` is ignored when the rail is scrollable.
+- The builder does not force a FAB elevation.
+- The builder does not animate expansion.
+- Modal expansion needs host state updates to open or close after the initial spawn.
 
 ## Interactive demo
 
@@ -14,7 +70,15 @@ The rail carries a labelled `Navigation` semantic role, and destination labels r
 
 ## Try it
 
-Compare the collapsed labels-hidden and all-labels rails, the expanded rail with its Create FAB, and the initially closed modal expansion rail (hidden until toggled); select destinations to see the rail label and selected index in the status pill, activate the Create FAB to see `Rail FAB activated`, use Toggle modal rail to expand or collapse the modal rail, and dismiss its scrim to see `Modal rail dismissed via ...`.
+- Compare the collapsed labels-hidden rail with the all-labels rail.
+- Compare the expanded rail with its `Create` FAB.
+- Find the initially closed modal expansion rail. It stays hidden until you toggle it.
+
+- Select a destination. The status pill shows the rail label and selected index.
+- Activate the `Create` FAB. You see `Rail FAB activated`.
+
+- Use `Toggle modal rail` to expand or collapse the modal rail.
+- Dismiss the scrim. You see `Modal rail dismissed via ...`.
 
 ## Minimal example
 

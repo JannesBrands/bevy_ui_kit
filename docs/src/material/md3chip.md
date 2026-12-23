@@ -1,10 +1,66 @@
 # Md3Chip
 
-`Md3Chip` is the compact Material 3 pill for actions, filters, choices, and user input. Construct one with `Md3Chip::new(label, kind)` using `Md3ChipKind::Assist`, `Filter`, `Choice`, `Input`, or `Plain` (the `Suggestion` variant is a deprecated alias for the filter-like token row). Chain `.selected(bool)`, `.elevated()`, `.disabled()`, `.checkmark()`, `.avatar()`, `.leading_icon("add")`, `.avatar_entity(entity)`, `.trailing_remove()`, and `.spawn(commands, parent, theme)`. Filter, choice, and input chips toggle their selection on activation and emit `Md3Toggled`, while assist and plain chips act as non-toggling buttons.
+`Md3Chip` is the compact Material 3 pill for actions, filters, choices, and user input. Use a toggling kind when activation should change selection. Use `Assist` or `Plain` when activation should act as a button press.
 
-The leading slot can hold a checkmark, an avatar, a Material Symbols icon, or a pre-spawned entity; `.show_checkmark(false)` keeps an avatar visible when a toggling chip is selected. `.trailing_remove()` adds a separate delete affordance that reports `Md3ChipDeleted` on the chip entity — the component does not despawn itself, so hosts remove or mark the chip in response. Chips paint a 32 dp surface inside a 48 dp touch target and animate selection and enable changes; `.select_duration_secs(...)`, `.enable_duration_secs(...)`, `.tooltip(...)`, and `.delete_tooltip(...)` tune those details.
+## Usage
 
-Flat unselected chips use an outline border, selected toggling chips use the secondary-container role, elevated chips use a tonal container with shadow, and disabled chips use the disabled tint; override with `.theme_data(Md3ChipThemeData)`, `.background_color(...)`, `.elevation(...)`, `.shape(...)`, or `.label_style(...)`. Chips expose selected and disabled accessibility state, the delete button has its own focusable target and label, and colour/checkmark transitions snap under `Md3Theme::reduced_motion`. The demo shows all chip kinds (Add assist, Docs filter, Choice, Ada input with avatar and delete affordance, Suggested suggestion, Plain), with status feedback for activation, toggling, and deletion, plus elevated, icon-leading Person, selected-filter, and disabled variants.
+Construct a chip with `Md3Chip::new(label, kind)`. Pass one of `Md3ChipKind::Assist`, `Md3ChipKind::Filter`, `Md3ChipKind::Choice`, `Md3ChipKind::Input`, or `Md3ChipKind::Plain`.
+
+`Md3ChipKind::Suggestion` is a deprecated alias. It uses the filter-like token row. Spawn the chip with `.spawn(commands, parent, theme)`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.selected(bool)` | Sets the selected state. |
+| `.elevated()` | Uses a tonal container with shadow. |
+| `.disabled()` | Disables the chip and applies the disabled tint. |
+| `.checkmark()` | Shows a checkmark in the leading slot. |
+| `.show_checkmark(false)` | Keeps an avatar visible when a toggling chip is selected. |
+| `.avatar()` | Shows an avatar in the leading slot. |
+| `.leading_icon("add")` | Shows a Material Symbols icon in the leading slot. |
+| `.avatar_entity(entity)` | Shows a pre-spawned entity in the leading slot. |
+| `.trailing_remove()` | Adds a separate delete affordance. |
+| `.select_duration_secs(...)` | Tunes the selection animation duration. |
+| `.enable_duration_secs(...)` | Tunes the enable animation duration. |
+| `.tooltip(...)` | Sets the chip tooltip. |
+| `.delete_tooltip(...)` | Sets the delete affordance tooltip. |
+| `.theme_data(Md3ChipThemeData)` | Overrides chip theming. |
+| `.background_color(...)` | Overrides the background colour. |
+| `.elevation(...)` | Overrides the elevation. |
+| `.shape(...)` | Overrides the shape. |
+| `.label_style(...)` | Overrides the label style. |
+
+## Behaviour
+
+### Selection
+
+- `Filter`, `Choice`, and `Input` chips toggle selection on activation. They emit `Md3Toggled`.
+- `Assist` and `Plain` chips act as non-toggling buttons.
+
+### Leading slot and delete
+
+- The leading slot can hold a checkmark, an avatar, a Material Symbols icon, or a pre-spawned entity.
+- `.trailing_remove()` reports `Md3ChipDeleted` on the chip entity.
+- The chip does not despawn itself. Remove or mark the chip in response.
+
+### Appearance and motion
+
+- A flat unselected chip uses an outline border.
+- A selected toggling chip uses the secondary-container role.
+- An elevated chip uses a tonal container with shadow.
+- A disabled chip uses the disabled tint.
+- The chip paints a `32 dp` surface inside a `48 dp` touch target.
+- Selection and enable changes animate. Colour and checkmark transitions snap under `Md3Theme::reduced_motion`.
+- The demo shows all chip kinds: `Add` assist, `Docs` filter, `Choice`, `Ada` input with avatar and delete affordance, `Suggested` suggestion, and `Plain`.
+- The demo also shows elevated, icon-leading `Person`, selected-filter, and disabled variants.
+- The demo gives status feedback for activation, toggling, and deletion.
+
+## Accessibility
+
+- Chips expose selected and disabled accessibility state.
+- The delete button has its own focusable target and label.
+- Focus chips and the delete button with `Tab`. Activate them from the keyboard.
 
 ## Interactive demo
 
@@ -14,7 +70,12 @@ Flat unselected chips use an outline border, selected toggling chips use the sec
 
 ## Try it
 
-Click Docs (filter) or Choice to toggle selection and update the status pill, and click Add (assist) to report `Assist chip activated`. Click the trailing remove affordance on Ada (input) to delete and despawn that chip and report `Input chip "Ada" deleted`. Compare Suggested, Plain, elevated, Person, selected-filter, and disabled variants visually. Focus chips and the delete button with Tab and activate them from the keyboard, and verify the disabled chip ignores input.
+- Click `Docs` (filter) or `Choice` to toggle selection and update the status pill.
+- Click `Add` (assist) to report `Assist chip activated`.
+- Click the trailing remove affordance on `Ada` (input) to delete and despawn that chip. It reports `Input chip "Ada" deleted`.
+- Compare the `Suggested`, `Plain`, elevated, `Person`, selected-filter, and disabled variants visually.
+- Focus chips and the delete button with `Tab`. Activate them from the keyboard.
+- Verify the disabled chip ignores input.
 
 ## Minimal example
 

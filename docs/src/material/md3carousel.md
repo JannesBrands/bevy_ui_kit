@@ -1,10 +1,43 @@
 # Md3Carousel
 
-`Md3Carousel` displays a scrollable row of Material Design 3 surfaces. Start with `Md3Carousel::new(Md3CarouselLayout::MultiBrowse)` and chain `.items(count)`, `.height(240.0)`, `.active_index(index)`, `.snap(true)`, `.parallax(amount)`, `.gap(8.0)`, `.infinite(true)`, `.axis(ScrollAxis::Horizontal)`, `.reverse(true)`, `.shrink_extent(dp)`, or `.lazy(true)` before `.spawn(parent, theme)`. Layout presets cover `MultiBrowse` (the default), `Uncontained`, `UncontainedMultiAspectRatio`, `Hero`, `CenterAlignedHero`, and `FullScreen`; each preset chooses item-width percentages, peeking neighbours, and default parallax.
+`Md3Carousel` displays a scrollable row of Material Design 3 surfaces. Use it to browse a set of cards or pages sideways.
 
-The plain `.spawn` path fills items with placeholder surfaces (28 dp corners, `surfaceContainerHigh`), while `.spawn_with_item_builder` spawns custom item content and is re-run for entering items in lazy mode. `Md3CarouselController` records an initial item and drives `animate_to_item` or `jump_to_item`; equivalent free functions trigger `Md3CarouselAnimateToItem` over 300 ms with `Curves.ease` by default. Pointer drags, keyboard input, and item activation update `Md3CarouselState` and emit `Md3CarouselIndexChanged` and `Md3CarouselItemTapped`. Item styling can be overridden with `item_radius`, `item_color`, `background_color`, `padding`, and `theme_data`.
+## Usage
 
-Items are focusable buttons with accessible labels, and Reduced Motion snaps programmatic moves. Known limitations: infinite mode wraps offsets modulo the item cycle rather than spawning endlessly, and flex-weighted item extents resolve from the nominal 360 dp viewport at spawn and do not re-resolve on resize. Lazy mode materializes only a ±2 item window, so very large carousels stay bounded.
+Start with `Md3Carousel::new(Md3CarouselLayout::MultiBrowse)`. Chain `.items(count)` and other options. Finish with `.spawn(parent, theme)`. For your own item content, use `.spawn_with_item_builder` instead.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `.items(count)` | Set how many items to show. |
+| `.height(240.0)` | Set the carousel height in dp. |
+| `.active_index(index)` | Set the starting active item. |
+| `.snap(true)` | Enable snapping. |
+| `.parallax(amount)` | Set the parallax amount. |
+| `.gap(8.0)` | Set the gap between items in dp. |
+| `.infinite(true)` | Wrap around at the ends. |
+| `.axis(ScrollAxis::Horizontal)` | Set the scroll axis. |
+| `.reverse(true)` | Reverse the scroll direction. |
+| `.shrink_extent(dp)` | Set the shrink extent in dp. |
+| `.lazy(true)` | Spawn only a window of items. |
+| `.item_radius`, `.item_color`, `.background_color`, `.padding`, `.theme_data` | Override item styling. |
+
+## Behaviour
+
+Presets: `MultiBrowse` (default), `Uncontained`, `UncontainedMultiAspectRatio`, `Hero`, `CenterAlignedHero`, and `FullScreen`. Each preset chooses item-width percentages, peeking neighbours, and default parallax.
+
+Plain `.spawn` fills items with placeholder surfaces: `28 dp` corners, `surface`. `.spawn_with_item_builder` spawns custom item content. In lazy mode it re-runs for entering items.
+
+`Md3CarouselController` records an initial item. It drives `animate_to_item` or `jump_to_item`. Free functions trigger `Md3CarouselAnimateToItem` over `300 ms` with `Curves.ease` by default. Reduced Motion snaps programmatic moves.
+
+Pointer drags, keyboard input, and item activation update `Md3CarouselState`. They emit `Md3CarouselIndexChanged` and `Md3CarouselItemTapped`. Items are focusable buttons with accessible labels.
+
+## Limitations
+
+- Infinite mode wraps offsets modulo the item cycle. It does not spawn items endlessly.
+- Flex-weighted item extents resolve from the nominal `360 dp` viewport at spawn. They do not re-resolve on resize.
+- Lazy mode materializes only a ±2 item window, so very large carousels stay bounded.
 
 ## Interactive demo
 
@@ -14,7 +47,9 @@ Items are focusable buttons with accessible labels, and Reduced Motion snaps pro
 
 ## Try it
 
-Compare the Multi-browse, Uncontained, Hero, and Full-screen carousel specimens, drag or tap items to see active-item and tapped-item status readouts, and use Previous, Next, and Jump to last to animate the Multi-browse carousel or jump it to item 4.
+- Compare the Multi-browse, Uncontained, Hero, and Full-screen specimens.
+- Drag or tap items. Watch the active-item and tapped-item status readouts.
+- Use `Previous`, `Next`, and `Jump to last`. They animate the Multi-browse carousel. `Jump to last` jumps it to item `4`.
 
 ## Minimal example
 

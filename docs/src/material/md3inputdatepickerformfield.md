@@ -1,10 +1,55 @@
 # Md3InputDatePickerFormField
 
-`Md3InputDatePickerFormField` is the standalone compact date-entry field behind Flutter's `InputDatePickerFormField`. Construct it with `Md3InputDatePickerFormField::new(label)`, optionally seed it with `.value(Md3Date)`, allow an empty submission with `.accept_empty_date(true)`, and override failure messages using `.error_format_text(...)` or `.error_invalid_text(...)`. Calling `.spawn(commands, parent, theme)` creates a wrapper node containing a real `Md3TextFormField`; the inner field carries `Md3InputDateFormFieldState` with the last parsed `value`, `accept_empty`, and error overrides. The demo shows an Event date field prefilled with 2026-06-15 and custom messages (`Use a valid date, for example 2026-06-15.` / `That date cannot be selected.`), an empty Deadline field that accepts an empty date, and a Birthday field prefilled with 1990-12-25 using the default validation messages. Submitting reports `Submitted "<text>"` in the status pill, and Inspect parsed dates lists the stored values.
+`Md3InputDatePickerFormField` is the standalone compact date-entry field behind Flutter's `InputDatePickerFormField`. Use it to type and submit one date as text.
 
-Typing and submitting (Enter) parses compact-first, then locale numeric and month-name formats and ISO, ignoring surrounding whitespace. Valid input canonicalizes to the locale's compact date text, clears the error state, and updates the marker's `value`; invalid input ignores the edit, keeps the last valid value, and latches the error decoration using `error_format_text` or the localized invalid-date message. An empty submission succeeds only when `accept_empty_date(true)` was set, in which case `value` becomes `None`. Validation errors flow through the same `Md3TextFormField` sync path, including assertive announcements when a new error appears.
+## Usage
 
-Internally the wrapper autovalidates with `AutovalidateMode::OnUserInteraction`, so typing invalid text shows the localized error before submission as well. Dates are formatted and parsed against `Md3Theme::locale`, and the field follows standard text-field theming, focus, caret, and reduced-motion behavior. There are no min/max bounds, calendar popup, or range selection on this standalone field — use `Md3DatePicker` for constraint-aware or range picking — and the parsed result lives in the marker component rather than being passed to a callback.
+Construct it with `Md3InputDatePickerFormField::new(label)`. Call `.spawn(commands, parent, theme)` to spawn it.
+
+Spawning creates a wrapper node. The wrapper contains a real `Md3TextFormField`. The inner field carries `Md3InputDateFormFieldState`. That state holds the last parsed `value`, `accept_empty`, and the error overrides.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.value(Md3Date)` | Seeds the field with a date. |
+| `.accept_empty_date(true)` | Allows an empty submission. |
+| `.error_format_text(...)` | Overrides the format failure message. |
+| `.error_invalid_text(...)` | Overrides the invalid-date failure message. |
+
+## Behaviour
+
+### Parsing
+
+- Typing and submitting with `Enter` parses the text. It tries compact first. Then it tries locale numeric and month-name formats, and `ISO`.
+- Surrounding whitespace is ignored.
+- Valid input canonicalizes to the locale's compact date text. It clears the error state. It updates the marker's `value`.
+- An empty submission succeeds only when `accept_empty_date(true)` was set. In that case `value` becomes `None`.
+- Dates are formatted and parsed against `Md3Theme::locale`.
+- The field follows standard text-field theming, focus, caret, and reduced-motion behaviour.
+
+### Validation
+
+- Invalid input ignores the edit. It keeps the last valid value. It latches the error decoration.
+- The error uses `error_format_text`, or the localized invalid-date message.
+- Validation errors flow through the same `Md3TextFormField` sync path.
+- The wrapper autovalidates with `AutovalidateMode::OnUserInteraction`. Typing invalid text shows the localized error before submission as well.
+
+### In the demo
+
+- The `Event date` field is prefilled with `2026-06-15`. It uses custom messages: `Use a valid date, for example 2026-06-15.` and `That date cannot be selected.`
+- The empty `Deadline` field accepts an empty date.
+- The `Birthday` field is prefilled with `1990-12-25`. It uses the default validation messages.
+- Submitting reports `Submitted "<text>"` in the status pill. `Inspect parsed dates` lists the stored values.
+
+## Accessibility
+
+- Validation errors flow through the same `Md3TextFormField` sync path. A new error gets an assertive announcement.
+
+## Limitations
+
+- There are no min/max bounds, calendar popup, or range selection on this standalone field. Use `Md3DatePicker` for constraint-aware or range picking.
+- The parsed result lives in the marker component. It is not passed to a callback.
 
 ## Interactive demo
 
@@ -14,7 +59,11 @@ Internally the wrapper autovalidates with `AutovalidateMode::OnUserInteraction`,
 
 ## Try it
 
-Click a field, type a valid date such as 2026-06-15, and press Enter; the value normalizes to the locale's compact format, the stored date updates, and the status pill reports `Submitted "<text>"`. Type unparsable text on Event date to see its custom error copy immediately, then correct it. Clear and submit Event date to see the empty date rejected, and clear Deadline to see it accepted. Use Inspect parsed dates to list the stored values.
+- Click a field. Type a valid date such as `2026-06-15`, and press `Enter`. The value normalizes to the locale's compact format. The stored date updates. The status pill reports `Submitted "<text>"`.
+- Type unparsable text on `Event date`. See its custom error copy immediately, then correct it.
+- Clear and submit `Event date`. See the empty date rejected.
+- Clear `Deadline`. See the empty date accepted.
+- Use `Inspect parsed dates` to list the stored values.
 
 ## Minimal example
 

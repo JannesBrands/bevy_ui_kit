@@ -1,10 +1,45 @@
 # Md3ExtendedFab
 
-`Md3ExtendedFab` is the wider floating action button that pairs a leading icon with a visible label. Start with `Md3ExtendedFab::new(Md3IconId::Edit, "Compose")`, or use `Md3ExtendedFab::text_only("Compose")` for a label-only pill with no icon. Three height tiers are available via `.size(Md3ExtendedFabSize::…)`: `Small` (56 dp, the default), `Medium` (80 dp), and `Large` (96 dp). `.color(Md3FabColor::…)` applies the same `Primary`, `Secondary`, `Tertiary`, and `Surface` container roles as the standard FAB.
+`Md3ExtendedFab` is the wider floating action button. It pairs a leading icon with a visible label. Use it for a primary action that needs a text label.
 
-Set `.collapsible(true)` to let activation collapse the FAB to its icon and expand it again; `.expanded(bool)` chooses the initial state. Collapsible FABs emit `Md3Toggled` when their expanded state flips. `.disabled(true)` blocks interaction, while `.elevation`, `.hover_elevation`, `.pressed_elevation`, `.focused_elevation`, `.disabled_elevation`, `.corner_radius_dp`, `.icon_size_dp`, and `.theme_data` provide the same per-instance overrides as `Md3Fab`. `spawn(commands, parent, theme)` wires the button footprint, theme bindings, ripple, and shape-morph systems. Non-collapsible extended FABs emit the stock `Activate` event.
+## Usage
 
-The demo arranges the three sizes, four colour roles, a text-only FAB, collapsible examples starting expanded and collapsed, and a disabled FAB. Clicking updates the status pill; collapsible examples report their new expanded or collapsed state.
+Start with `Md3ExtendedFab::new(Md3IconId::Edit, "Compose")`. Use `Md3ExtendedFab::text_only("Compose")` for a label-only pill with no icon.
+
+Call `.spawn(commands, parent, theme)` to spawn the button. Spawning wires the button footprint, theme bindings, ripple, and shape-morph systems.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.size(Md3ExtendedFabSize::Small)` | `56 dp` height. This is the default. |
+| `.size(Md3ExtendedFabSize::Medium)` | `80 dp` height. |
+| `.size(Md3ExtendedFabSize::Large)` | `96 dp` height. |
+| `.color(Md3FabColor::Primary)` | Sets the container colour role. |
+| `.color(Md3FabColor::Secondary)` | Sets the container colour role. |
+| `.color(Md3FabColor::Tertiary)` | Sets the container colour role. |
+| `.color(Md3FabColor::Surface)` | Sets the container colour role. |
+| `.collapsible(true)` | Activation collapses the FAB to its icon. Activation expands it again. |
+| `.expanded(bool)` | Chooses the initial expanded state. |
+| `.disabled(true)` | Blocks interaction. |
+| `.elevation` | Overrides elevation for this instance. |
+| `.hover_elevation` | Overrides hover elevation. |
+| `.pressed_elevation` | Overrides pressed elevation. |
+| `.focused_elevation` | Overrides focused elevation. |
+| `.disabled_elevation` | Overrides disabled elevation. |
+| `.corner_radius_dp` | Overrides the corner radius. |
+| `.icon_size_dp` | Overrides the icon size. |
+| `.theme_data` | Overrides theming for this instance. |
+
+The colour roles and the per-instance overrides are the same as for `Md3Fab`.
+
+## Behaviour
+
+- A non-collapsible extended FAB emits the stock `Activate` event on activation.
+- A collapsible extended FAB emits `Md3Toggled` when its expanded state flips.
+- The demo shows the three sizes and the four colour roles.
+- The demo also shows a text-only FAB, a disabled FAB, and collapsible examples that start expanded and collapsed.
+- Clicking updates the status pill. Collapsible examples report their new expanded or collapsed state.
 
 ## Interactive demo
 
@@ -14,7 +49,9 @@ The demo arranges the three sizes, four colour roles, a text-only FAB, collapsib
 
 ## Try it
 
-Click the size and colour examples to see their activation message. Click the collapsible FABs to collapse and re-expand them and watch the status pill report the state, then verify the disabled FAB ignores clicks.
+- Click the size and colour examples. Watch the status pill report the activation message.
+- Click the collapsible FABs. Watch them collapse and re-expand, and watch the status pill report the state.
+- Click the disabled FAB. Confirm it ignores clicks.
 
 ## Minimal example
 

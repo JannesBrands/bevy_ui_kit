@@ -1,10 +1,42 @@
 # Material Accessibility
 
-Material widgets carry declarative accessibility metadata in `Md3A11yMeta`. `Md3A11yRole` covers buttons, links, checkboxes, radio buttons and groups, switches, sliders, text inputs, search boxes, tabs and tab panels, menus, lists, dialogs, headings, images, progress bars, loading spinners, tooltips, navigation landmarks, status regions, and generic containers, and converts onto AccessKit roles. Fluent builders set labels, descriptions, disabled and selected flags, mutually-exclusive group membership, expanded state, `Md3A11yToggled` values, numeric ranges, value text, live-region urgency (`Md3LiveRegion::Polite` or `Assertive`), read-only state, text selection, character lengths, and semantic-container behaviour.
+`Md3A11yMeta` carries declarative accessibility metadata for Material widgets. Add it to set a role, label, or state. Projection turns the metadata into AccessKit nodes.
 
-`Md3CorePlugin` registers `Md3A11yPlugin`, which projects `Md3A11yMeta` onto foundation `SemanticsProperties`; the foundation sync remains the single AccessKit node writer. Projection-owned properties carry `Md3A11yProjected`, while host-supplied `SemanticsProperties` are skipped and stay host-owned. The plugin also runs touch-target enforcement against the density-adjusted minimum (`MIN_TOUCH_TARGET_DP`, `48 dp`), keyboard traversal for Tab, arrows, Enter, Space, and Escape (`resolve_keyboard_action`, `Md3KeyboardAction`, `Md3KeyboardActivated`, `Md3KeyboardDismissed`, `Md3FocusTraversal::with_order`), and the keyboard-only focus ring. `Md3FocusRing` uses a `3 dp` stroke with a `2 dp` offset; `Md3FocusRingPolicy` hides it after pointer focus until keyboard traversal resumes.
+## Usage
 
-The demo renders three focusable controls in a fixed traversal order (`Save`, `Wi-Fi`, and a `Privacy` link) plus a non-focusable disabled button, and shows a live readout for each with role, label, description, toggled/live/disabled/selected/focused/ring state, size, and touch-target deficit. Tab moves focus, Enter or Space activates (toggling Wi-Fi metadata and updating the status/live region), Escape dismisses the dialog overlay from a focused control, and pointer focus hides the ring until Tab resumes keyboard traversal; action buttons trigger a polite live-region announcement, toggle urgency to assertive, and open or close the overlay. Real screen-reader output depends on the platform's AccessKit integration, and host-owned semantics nodes are left untouched by the projection system.
+`Md3CorePlugin` registers `Md3A11yPlugin`. The plugin projects `Md3A11yMeta` onto foundation `SemanticsProperties`. The foundation sync stays the single AccessKit node writer.
+
+## Options
+
+- Roles: buttons, links, checkboxes, radio buttons and groups, switches, sliders, text inputs, and search boxes.
+- More roles: tabs and tab panels, menus, lists, dialogs, headings, images, progress bars, loading spinners, tooltips, navigation landmarks, status regions, and generic containers. `Md3A11yRole` converts onto AccessKit roles.
+- Fluent builders set labels, descriptions, disabled and selected flags, mutually-exclusive group membership, and expanded state.
+- Builders also set `Md3A11yToggled` values, numeric ranges, value text, and live-region urgency (`Md3LiveRegion::Polite` or `Assertive`).
+- Builders also set read-only state, text selection, character lengths, and semantic-container behaviour.
+
+## Behaviour
+
+Projection-owned properties carry `Md3A11yProjected`. Host-supplied `SemanticsProperties` are skipped. They stay host-owned.
+
+### In the demo
+
+- Three focusable controls in fixed order: `Save`, `Wi-Fi`, and a `Privacy` link. Plus a non-focusable disabled button.
+- Each control has a live readout: role, label, description, toggled, live, disabled, selected, focused, and ring state, plus size and touch-target deficit.
+- `Tab` moves focus. `Enter` or `Space` activates. For `Wi-Fi`, activation toggles its metadata and updates the status and live region.
+- `Escape` dismisses the dialog overlay from a focused control. Pointer focus hides the ring until `Tab` resumes keyboard traversal.
+- Action buttons trigger a polite live-region announcement. They toggle urgency to assertive. They open or close the overlay.
+
+## Accessibility
+
+The plugin enforces touch targets against the density-adjusted minimum (`MIN_TOUCH_TARGET_DP`, `48 dp`).
+
+Keyboard traversal covers `Tab`, arrows, `Enter`, `Space`, and `Escape` through `resolve_keyboard_action` and `Md3KeyboardAction`. It emits `Md3KeyboardActivated` and `Md3KeyboardDismissed`. Order comes from `Md3FocusTraversal::with_order`.
+
+The focus ring is keyboard-only. `Md3FocusRing` uses a `3 dp` stroke with a `2 dp` offset. `Md3FocusRingPolicy` hides the ring after pointer focus until keyboard traversal resumes.
+
+## Limitations
+
+Real screen-reader output depends on the platform's AccessKit integration. Host-owned semantics nodes stay untouched by the projection system.
 
 ## Interactive demo
 
@@ -14,7 +46,11 @@ The demo renders three focusable controls in a fixed traversal order (`Save`, `W
 
 ## Try it
 
-Tab through `Save`, `Wi-Fi`, and `Privacy` and press Enter or Space to activate them, watching each metadata readout update; the disabled button is skipped and the privacy link shows a touch-target deficit. Click a control to hide its focus ring until Tab restores it, open the overlay and press Escape from a focused control to dismiss it, then trigger the live region and toggle its urgency.
+- Tab through `Save`, `Wi-Fi`, and `Privacy`. Press `Enter` or `Space` to activate each one. Watch each metadata readout update.
+- Note the disabled button is skipped. The `Privacy` link shows a touch-target deficit.
+- Click a control. Its focus ring hides until `Tab` restores it.
+- Open the overlay. Press `Escape` from a focused control to dismiss it.
+- Trigger the live region. Toggle its urgency.
 
 ## Minimal example
 

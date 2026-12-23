@@ -1,10 +1,45 @@
 # Md3SegmentedButton
 
-`Md3SegmentedButton` is a pill-shaped group of mutually related segments. Start with `Md3SegmentedButton::new(Md3SegmentedButtonState::Single)` or `Single`/`Multi` selection mode. Add text labels with `.segment("Day")`, icon-plus-label segments with `.segment_with_icon(icon, label)`, or icon-only segments with `.segment_icon(icon)`. The chained `.segment_selected(bool)`, `.segment_disabled(bool)`, `.segment_tooltip("…")`, and `.segment_value(u64)` methods configure the most recently added segment; `.selected([1])` sets initial indices explicitly.
+`Md3SegmentedButton` is a pill-shaped group of mutually related segments. Use it for a small set of related choices.
 
-Selected segments display a trailing checkmark by default; `.checkmark(false)` hides it and `.selected_icon(Md3IconId::Star)` replaces the glyph. `.direction(Md3SegmentedDirection::Horizontal | Vertical)` controls the axis, `.expanded(bool)` and `.expanded_insets(Md3ExpandedInsets)` share the parent width, `.empty_selection_allowed(bool)` permits clearing a single-select group, and `.disabled(true)` disables the whole control. Flat style overrides such as `.selected_container_color`, `.unselected_content_color`, `.border_color`, `.padding_dp`, and `.text_style` tune appearance, while `.theme_data` supplies component-theme overrides.
+## Usage
 
-At spawn the builder debug-asserts at least one segment, at most one selected segment in single mode, and unique resolved values. Activation updates the selection and triggers `Md3SegmentSelectionChanged`, whose payload reports indices and stable values. The demo shows single-select Day/Week/Month, multi-select Bold/Italic/Underline, a star-selected custom icon variant, and a disabled group.
+Start with `Md3SegmentedButton::new(Md3SegmentedButtonState::Single)`. Use `Single` or `Multi` selection mode.
+
+Add segments, then call `.spawn(commands, parent, theme)` as in the minimal example below.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.segment("Day")` | Add a text label segment. |
+| `.segment_with_icon(icon, label)` | Add an icon-plus-label segment. |
+| `.segment_icon(icon)` | Add an icon-only segment. |
+| `.segment_selected(bool)` | Configure the most recently added segment. Set whether it is selected. |
+| `.segment_disabled(bool)` | Configure the most recently added segment. Set whether it is disabled. |
+| `.segment_tooltip("…")` | Configure the most recently added segment. Set its tooltip. |
+| `.segment_value(u64)` | Configure the most recently added segment. Set its stable value. |
+| `.selected([1])` | Set initial selected indices explicitly. |
+| `.direction(Md3SegmentedDirection::Horizontal \| Vertical)` | Control the layout axis. |
+| `.expanded(bool)` | Share the parent width. |
+| `.expanded_insets(Md3ExpandedInsets)` | Set expanded insets. |
+| `.empty_selection_allowed(bool)` | Permit clearing a single-select group. |
+| `.disabled(true)` | Disable the whole control. |
+
+Selected segments display a trailing checkmark by default. Use `.checkmark(false)` to hide it. Use `.selected_icon(Md3IconId::Star)` to replace the glyph.
+
+Flat style overrides tune appearance. Use `.selected_container_color`, `.unselected_content_color`, `.border_color`, `.padding_dp`, and `.text_style`. Use `.theme_data` for component-theme overrides.
+
+## Behaviour
+
+- At spawn, the builder debug-asserts at least one segment.
+- It debug-asserts at most one selected segment in single mode.
+- It debug-asserts unique resolved values.
+- Activation updates the selection.
+- Activation triggers `Md3SegmentSelectionChanged`. Its payload reports indices and stable values.
+- Flat style overrides tune appearance.
+
+The demo shows single-select `Day`, `Week`, and `Month`. It shows multi-select `Bold`, `Italic`, and `Underline`. It shows a star-selected custom icon variant. It shows a disabled group.
 
 ## Interactive demo
 
@@ -14,7 +49,10 @@ At spawn the builder debug-asserts at least one segment, at most one selected se
 
 ## Try it
 
-Click segments in the single-select row to move the selected value, then toggle several segments in the multi-select row. Check the status pill for the reported indices and values, and verify the disabled group stays inert.
+- Click segments in the single-select row to move the selected value.
+- Toggle several segments in the multi-select row.
+- Check the status pill for the reported indices and values.
+- Verify the disabled group stays inert.
 
 ## Minimal example
 

@@ -1,10 +1,50 @@
 # Component Themes: Actions
 
-Action widgets share `Md3ButtonStyle`, a flat, cloneable set of `Option` overrides. It covers per-state foreground, background, shadow, surface-tint, padding, text-style, and icon-size properties through `Md3StateProperty<T>`, plus resting and per-state elevation, overlay tints, outline width/colour, corner radius, visual density, animation duration, and feedback. Component theme data wrap styles for each button family: `Md3FilledButtonThemeData` (also used by filled-tonal), `Md3ElevatedButtonThemeData`, `Md3OutlinedButtonThemeData`, `Md3TextButtonThemeData`, `Md3IconButtonThemeData`, `Md3SegmentedButtonThemeData`, and the field-carrying `Md3ToggleButtonsThemeData` and `Md3FloatingActionButtonThemeData`. The legacy M2 bridge `Md3ButtonThemeData` sits below the variant themes for common buttons.
+Action widgets share `Md3ButtonStyle`. It is a flat, cloneable set of `Option` overrides. Use the matching theme data type to style each button family.
 
-Resolution proceeds per field from the widget's own spec or `style`, then a builder-level clone such as `filled_theme_data`, `elevated_theme_data`, `outlined_theme_data`, `text_theme_data`, or `theme_data`, then the matching field on `Md3Theme` (`filled_button_theme`, `elevated_button_theme`, `outlined_button_theme`, `text_button_theme`, `icon_button_theme`, `floating_action_button_theme`, `segmented_button_theme`, `toggle_buttons_theme`, `button_theme`), and finally M3 defaults. State properties fall through slot by slot, so a widget override for one state inherits the remaining states from the theme. Styles resolve at spawn; toggle repaints keep the variant palette with the style's disabled colours, and standalone resources are inert value carriers because spawns do not query the World.
+## Usage
 
-The demo renders common buttons (filled, tonal, elevated, outlined, text, and disabled), filled and toggle icon buttons, standard, extended, and disabled FABs, a single-select segmented button, and multi-select toggle buttons side by side. `Toggle global action themes` sets or clears the action theme fields on `Md3Theme`, and `Toggle builder override` rebuilds the previews with per-widget `theme_data`/style overrides that win over global fields; changing segmented or toggle selections updates the status pill. Deliberately unmodelled Flutter fields include mouse cursors, splash factories, alignment, clip behaviour, and builder callbacks; observe ECS events such as `Activate` and `Md3Toggled` instead.
+`Md3ButtonStyle` covers per-state foreground, background, shadow, surface-tint, padding, text-style, and icon-size properties. It covers them through `Md3StateProperty<T>`. It also covers resting and per-state elevation, overlay tints, outline width/colour, corner radius, visual density, animation duration, and feedback.
+
+Component theme data wrap styles for each button family. Use `Md3FilledButtonThemeData`. It is also used by filled-tonal. Use `Md3ElevatedButtonThemeData`, `Md3OutlinedButtonThemeData`, `Md3TextButtonThemeData`, `Md3IconButtonThemeData`, or `Md3SegmentedButtonThemeData`. `Md3ToggleButtonsThemeData` and `Md3FloatingActionButtonThemeData` carry fields.
+
+The legacy M2 bridge `Md3ButtonThemeData` sits below the variant themes for common buttons.
+
+## Options
+
+Builder-level clones include:
+
+| Method | Effect |
+| --- | --- |
+| `filled_theme_data` | Builder-level style clone |
+| `elevated_theme_data` | Builder-level style clone |
+| `outlined_theme_data` | Builder-level style clone |
+| `text_theme_data` | Builder-level style clone |
+| `theme_data` | Builder-level style clone |
+
+## Behaviour
+
+Resolution proceeds per field, in this order:
+
+1. The widget's own spec or `style`.
+2. A builder-level clone, such as those above.
+3. The matching field on `Md3Theme`.
+4. M3 defaults.
+
+The matching `Md3Theme` fields are `filled_button_theme`, `elevated_button_theme`, `outlined_button_theme`, `text_button_theme`, `icon_button_theme`, `floating_action_button_theme`, `segmented_button_theme`, `toggle_buttons_theme`, and `button_theme`.
+
+State properties fall through slot by slot. A widget override for one state inherits the remaining states from the theme. Styles resolve at spawn. Toggle repaints keep the variant palette with the style's disabled colours.
+
+### Demo
+
+The demo renders common buttons side by side. They are filled, tonal, elevated, outlined, text, and disabled. It also renders filled and toggle icon buttons. It renders standard, extended, and disabled FABs. It renders a single-select segmented button and multi-select toggle buttons.
+
+`Toggle global action themes` sets or clears the action theme fields on `Md3Theme`. `Toggle builder override` rebuilds the previews with per-widget `theme_data`/style overrides. Those overrides win over global fields. Changing segmented or toggle selections updates the status pill.
+
+## Limitations
+
+- Standalone resources are inert value carriers. Spawns do not query the World.
+- Mouse cursors, splash factories, alignment, clip behaviour, and builder callbacks are deliberately unmodelled Flutter fields. Observe ECS events such as `Activate` and `Md3Toggled` instead.
 
 ## Interactive demo
 
@@ -14,7 +54,10 @@ The demo renders common buttons (filled, tonal, elevated, outlined, text, and di
 
 ## Try it
 
-Compare the common buttons, icon buttons, FABs, segmented button, and toggle buttons while using `Toggle global action themes` and `Toggle builder override` to see which layer wins. Change the segmented and toggle selections to confirm they stay interactive and report indices in the status pill.
+1. Compare the common buttons, icon buttons, FABs, segmented button, and toggle buttons.
+2. Use `Toggle global action themes` and `Toggle builder override`. See which layer wins.
+3. Change the segmented and toggle selections. Confirm they stay interactive.
+4. Check that they report indices in the status pill.
 
 ## Minimal example
 
