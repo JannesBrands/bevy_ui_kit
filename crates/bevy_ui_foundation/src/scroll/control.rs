@@ -326,6 +326,14 @@ impl ScrollControllerRegistry {
             .is_some_and(|clients| clients.contains(&entity))
     }
 
+    /// Whether `entity` is attached to any controller other than `id`
+    /// (allocation-free steady-state check for registry reconciliation).
+    fn is_registered_elsewhere(&self, id: &ControllerId, entity: Entity) -> bool {
+        self.clients
+            .iter()
+            .any(|(other, clients)| other != id && clients.contains(&entity))
+    }
+
     /// Number of controllers with at least one client.
     #[must_use]
     pub fn controller_count(&self) -> usize {
@@ -615,11 +623,11 @@ fn apply_programmatic_scroll(
 /// by `UiFoundationPlugin` ahead of the controller/page request
 /// consumers and the sync pass.
 pub fn sync_scroll_controller_registry_system(
-    mut registry: Option<ResMut<ScrollControllerRegistry>>,
+    registry: Option<ResMut<ScrollControllerRegistry>>,
     memberships: Query<(Entity, &ScrollControllerMembership)>,
     mut removed: RemovedComponents<ScrollControllerMembership>,
 ) {
-    let Some(registry) = registry.as_deref_mut() else {
+    let Some(mut registry) = registry else {
         return;
     };
     for entity in removed.read() {
@@ -632,14 +640,20 @@ pub fn sync_scroll_controller_registry_system(
         // root from the previous controller, mirroring Flutter's
         // `ScrollPosition.detach` from the old controller on attach
         // to a new one (`widgets/scroll_controller.dart:250-255`).
-        // `any()` short-circuits allocation-free in the steady
-        // state (the entity's only registration IS its marker id).
-        if registry.clients.keys().any(|id| id != &membership.id) {
+        // In the steady state (registered under the marker id and
+        // nowhere else) this only reads: no allocation, and the
+        // registry is not marked as changed.
+        let registered = registry.is_registered(&membership.id, entity);
+        let elsewhere = registry.is_registered_elsewhere(&membership.id, entity);
+        if registered && !elsewhere {
+            continue;
+        }
+        if elsewhere {
             let stale: Vec<ControllerId> = registry
                 .clients
-                .keys()
-                .filter(|id| *id != &membership.id)
-                .cloned()
+                .iter()
+                .filter(|(id, clients)| *id != &membership.id && clients.contains(&entity))
+                .map(|(id, _)| id.clone())
                 .collect();
             for old_id in stale {
                 registry.unregister(&old_id, entity);
