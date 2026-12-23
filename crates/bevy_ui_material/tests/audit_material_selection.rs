@@ -4,8 +4,9 @@
 //! code (`bevy_ui_material/src/**`) the test stays red as a handoff.
 //!
 //! Covered here: S09-1 (download/share/upload glyphs resolve through
-//! the menu icon table), B5/B10 (dropdown hints are effectively
-//! visible while nothing is selected), B6 (leading icon size), B7/B12
+//! the menu icon table), issue #119 (the dropdown hint stays hidden
+//! under the inline label at rest, per Flutter's `showHint`), B6
+//! (leading icon size), B7/B12
 //! (disabled content keeps the spec 38% alpha, not less), B9
 //! (dropdown-menu form-field error texts reach the supporting line),
 //! B21 (time-picker input tiles show their initial values), and B22
@@ -40,11 +41,15 @@ use bevy::app::App;
 use bevy::color::Alpha;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
+use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::prelude::{Text, TextColor, TextFont};
 use bevy_ui_foundation::AutovalidateMode;
 use bevy_ui_material::components::selection::{
-    Md3DropdownMenu, Md3DropdownMenuFormField, Md3DropdownMenuFormFieldState, Md3MenuItem,
-    Md3TimePicker, Md3TimePickerMode,
+    Md3DropdownMenu, Md3DropdownMenuFormField, Md3DropdownMenuFormFieldState, Md3DropdownMenuState,
+    Md3MenuItem, Md3TimePicker, Md3TimePickerMode,
+};
+use bevy_ui_material::components::text_inputs::{
+    Md3TextFieldLabelText, Md3TextFieldMotion, Md3TextFieldPlaceholderText, Md3TextFieldValueText,
 };
 use bevy_ui_material::core::assets::{Md3ButtonIcon, Md3IconId, material_symbol_glyph};
 
@@ -67,6 +72,64 @@ fn texts_of(app: &App, root_entity: Entity) -> Vec<String> {
         .into_iter()
         .filter_map(|entity| app.world().get::<Text>(entity).map(|text| text.0.clone()))
         .collect()
+}
+
+fn placeholder_of(app: &App, dropdown: Entity) -> Entity {
+    descendants(app, dropdown)
+        .into_iter()
+        .find(|entity| {
+            app.world()
+                .get::<Md3TextFieldPlaceholderText>(*entity)
+                .is_some()
+        })
+        .expect("dropdown hint placeholder node")
+}
+
+fn label_text_of(app: &App, dropdown: Entity) -> Entity {
+    descendants(app, dropdown)
+        .into_iter()
+        .find(|entity| app.world().get::<Md3TextFieldLabelText>(*entity).is_some())
+        .expect("dropdown label text node")
+}
+
+fn value_text_of(app: &App, dropdown: Entity) -> Entity {
+    descendants(app, dropdown)
+        .into_iter()
+        .find(|entity| app.world().get::<Md3TextFieldValueText>(*entity).is_some())
+        .expect("dropdown value text node")
+}
+
+fn text_alpha(app: &App, entity: Entity) -> f32 {
+    app.world()
+        .get::<TextColor>(entity)
+        .map_or(0.0, |color| color.0.alpha())
+}
+
+fn text_content_of(app: &App, entity: Entity) -> String {
+    app.world()
+        .get::<Text>(entity)
+        .map_or_else(String::new, |text| text.0.clone())
+}
+
+fn dropdown_field(app: &App, dropdown: Entity) -> Entity {
+    app.world()
+        .get::<Md3DropdownMenuState>(dropdown)
+        .expect("dropdown state")
+        .field
+}
+
+fn label_float_of(app: &App, dropdown: Entity) -> f32 {
+    let field = dropdown_field(app, dropdown);
+    app.world()
+        .get::<Md3TextFieldMotion>(field)
+        .expect("text field motion")
+        .label_float()
+}
+
+fn settle_dropdown(app: &mut App) {
+    app.update();
+    tick(app, Duration::from_millis(250));
+    tick(app, Duration::from_millis(250));
 }
 
 fn require_choice(value: &str) -> Option<String> {
@@ -178,16 +241,18 @@ fn dropdown_form_field_error_text_is_visible() {
     }
 }
 
-/// B5/B10: a dropdown with a hint and no selection must effectively
-/// show the hint (non-transparent placeholder text) at rest, not only
-/// as a hidden node. The hint text entity's colour alpha must be
-/// clearly above zero after the hint animation settles.
+/// Issue #119 (superseding the B5/B10 expectation): at rest (empty,
+/// unfocused, label and hint present, no selection) only the inline
+/// label is visible; the hint alpha is 0 so the two texts do not
+/// paint on top of each other. Flutter:
+/// `showHint = isEmpty && !_hasInlineLabel` (`input_decorator.dart:2341`),
+/// and `DropdownMenu` forwards `hintText` to the decoration unchanged
+/// (`dropdown_menu.dart:1430`).
 #[test]
-fn dropdown_hint_is_effectively_visible_without_selection() {
+fn dropdown_hint_hidden_at_rest_under_inline_label() {
     let mut app = test_app();
     let parent = root(&mut app);
     let theme = current_theme(&app);
-
     let dropdown = {
         let mut commands = app.world_mut().commands();
         Md3DropdownMenu::new("Size")
@@ -198,25 +263,123 @@ fn dropdown_hint_is_effectively_visible_without_selection() {
             .hint_text("Choose a size")
             .spawn(&mut commands, parent, &theme)
     };
-    app.update();
+    settle_dropdown(&mut app);
+
+    let hint = placeholder_of(&app, dropdown);
+    let alpha = text_alpha(&app, hint);
+    assert!(
+        alpha < 1e-3,
+        "hint must be transparent at rest under the inline label, got alpha {alpha}"
+    );
+    assert_eq!(text_content_of(&app, hint), "Choose a size");
+    let label = label_text_of(&app, dropdown);
+    assert_eq!(text_content_of(&app, label), "Size");
+    assert!(
+        text_alpha(&app, label) > 0.05,
+        "inline label must be visible at rest"
+    );
+    assert!(
+        label_float_of(&app, dropdown).abs() < 1e-3,
+        "label must stay inline at rest, got float {}",
+        label_float_of(&app, dropdown)
+    );
+}
+
+/// Issue #119: once focused, the label floats to the border and the
+/// hint becomes visible in the field.
+#[test]
+fn dropdown_hint_visible_when_focused_with_label_floated() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let dropdown = {
+        let mut commands = app.world_mut().commands();
+        Md3DropdownMenu::new("Size")
+            .items([Md3MenuItem::new("small", "Small")])
+            .hint_text("Choose a size")
+            .spawn(&mut commands, parent, &theme)
+    };
+    settle_dropdown(&mut app);
+
+    let field = dropdown_field(&app, dropdown);
+    app.world_mut()
+        .resource_mut::<InputFocus>()
+        .set(field, FocusCause::Navigated);
+    tick(&mut app, Duration::ZERO);
+    tick(&mut app, Duration::ZERO);
     tick(&mut app, Duration::from_millis(250));
     tick(&mut app, Duration::from_millis(250));
 
-    let hint = descendants(&app, dropdown)
-        .into_iter()
-        .find(|entity| {
-            app.world()
-                .get::<Text>(*entity)
-                .is_some_and(|text| text.0 == "Choose a size")
-        })
-        .expect("hint placeholder text node");
-    let alpha = app
-        .world()
-        .get::<TextColor>(hint)
-        .map_or(0.0, |color| color.0.alpha());
+    let hint = placeholder_of(&app, dropdown);
+    let alpha = text_alpha(&app, hint);
     assert!(
-        alpha > 0.05,
-        "hint must be effectively visible at rest, got alpha {alpha}"
+        alpha > 0.95,
+        "hint must be visible once the label floats, got alpha {alpha}"
+    );
+    assert_eq!(text_content_of(&app, hint), "Choose a size");
+    assert!(
+        (label_float_of(&app, dropdown) - 1.0).abs() < 1e-3,
+        "label must float to the border when focused, got float {}",
+        label_float_of(&app, dropdown)
+    );
+}
+
+/// Issue #119: without a label there is no inline label to collide
+/// with, so the hint shows at rest.
+#[test]
+fn dropdown_hint_visible_at_rest_without_label() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let dropdown = {
+        let mut commands = app.world_mut().commands();
+        Md3DropdownMenu::new("")
+            .items([Md3MenuItem::new("small", "Small")])
+            .hint_text("Choose a size")
+            .spawn(&mut commands, parent, &theme)
+    };
+    settle_dropdown(&mut app);
+
+    let hint = placeholder_of(&app, dropdown);
+    let alpha = text_alpha(&app, hint);
+    assert!(
+        alpha > 0.95,
+        "hint must be visible at rest without a label, got alpha {alpha}"
+    );
+    assert_eq!(text_content_of(&app, hint), "Choose a size");
+}
+
+/// Issue #119: with a selection the value is visible and the hint
+/// text is gone (blanked), regardless of the hint fade.
+#[test]
+fn dropdown_selection_shows_value_without_hint() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let dropdown = {
+        let mut commands = app.world_mut().commands();
+        Md3DropdownMenu::new("Size")
+            .items([
+                Md3MenuItem::new("small", "Small"),
+                Md3MenuItem::new("medium", "Medium"),
+            ])
+            .selected_index(0)
+            .hint_text("Choose a size")
+            .spawn(&mut commands, parent, &theme)
+    };
+    settle_dropdown(&mut app);
+
+    let value = value_text_of(&app, dropdown);
+    assert_eq!(text_content_of(&app, value), "Small");
+    assert!(
+        text_alpha(&app, value) > 0.95,
+        "selected value must be visible"
+    );
+    let hint = placeholder_of(&app, dropdown);
+    assert_eq!(
+        text_content_of(&app, hint),
+        "",
+        "hint text must be blanked while a value is present"
     );
 }
 

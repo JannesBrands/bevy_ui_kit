@@ -603,11 +603,7 @@ pub(super) fn hint_alpha(state: &Md3TextFieldState, motion: Option<&Md3TextField
 /// Without a label (or with a value, which blanks the hint text itself) the
 /// hint target is fully visible.
 pub(super) const fn hint_target(state: &Md3TextFieldState) -> f32 {
-    if !state.value.is_empty()
-        || state.label.is_empty()
-        || label_is_floating(state)
-        || state.hint_always_visible
-    {
+    if !state.value.is_empty() || state.label.is_empty() || label_is_floating(state) {
         1.0
     } else {
         0.0
