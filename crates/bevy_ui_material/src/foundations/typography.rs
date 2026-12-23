@@ -23,6 +23,8 @@
 //! ([`Md3ButtonIcon`]) are excluded because their glyph font exposes its own
 //! weight axis.
 
+use std::ops::DerefMut;
+
 use bevy::color::Color;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::system::{Commands, Query, Res, ResMut, SystemParam};
@@ -933,9 +935,9 @@ fn apply_typography_geometry(
     text_scalers: &Query<&TextScaler>,
     media_components: &Query<&MediaQueryDataComponent>,
     parents: &Query<&ChildOf>,
-    font: &mut TextFont,
-    spacing: &mut LetterSpacing,
-    line_height: Option<&mut LineHeight>,
+    mut font: impl DerefMut<Target = TextFont>,
+    mut spacing: impl DerefMut<Target = LetterSpacing>,
+    line_height: Option<impl DerefMut<Target = LineHeight>>,
     commands: &mut Commands<'_, '_>,
 ) {
     let style = resolved.style;
@@ -1018,7 +1020,7 @@ fn apply_typography_geometry(
         *spacing = tracking;
     }
     match line_height {
-        Some(line_height) => {
+        Some(mut line_height) => {
             if *line_height != expected_line_height {
                 *line_height = expected_line_height;
             }
@@ -1250,9 +1252,9 @@ pub fn sync_theme_typography_system(
         .and_then(Md3TransitionalTheme::theme);
     for (
         entity,
-        mut font,
-        mut spacing,
-        mut line_height,
+        font,
+        spacing,
+        line_height,
         mut text_color,
         has_text_color_binding,
         has_explicit_color,
@@ -1321,9 +1323,9 @@ pub fn sync_theme_typography_system(
             &text_scalers,
             &media_components,
             &parents,
-            &mut font,
-            &mut spacing,
-            line_height.as_deref_mut(),
+            font,
+            spacing,
+            line_height,
             &mut commands,
         );
     }
