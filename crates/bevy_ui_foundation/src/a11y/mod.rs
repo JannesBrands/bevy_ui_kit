@@ -6,63 +6,73 @@
 //! and translates the actions AccessKit/Bevy can carry into ECS events
 //! on the target entity:
 //!
-//! | AccessKit action | Translation |
-//! |---|---|
-//! | `Click` | [`Activate`] event (unchanged legacy behaviour) |
-//! | `Focus` | input focus via [`InputFocus::set`] with
-//! | | [`FocusCause::Auto`] (programmatic assignment), plus a direct
-//! | | [`FocusScopeState`] sync for bound entities (SEM-03/WP-10) |
-//! | `Increment` / `Decrement` | [`SemanticsIncrement`] / |
-//! | | [`SemanticsDecrement`] with the optional numeric payload |
-//! | `SetValue` | [`SemanticsSetValue`] (numeric or textual payload) |
-//! | `SetScrollOffset` | jump of the nearest scroll root to the |
-//! | | payload offset (`ScrollTo` jump, axis-masked, clamped) |
-//! | `ScrollToPoint` | animated scroll of the nearest root so the |
-//! | | payload point lands at the viewport start (content coords) |
-//! | `ScrollUp` / `ScrollDown` / `ScrollLeft` / `ScrollRight` | |
-//! | | animated line/page step on the nearest scroll root |
-//! | `ScrollIntoView` | [`SemanticsScrollIntoView`] with optional hint |
-//! | `Expand` / `Collapse` | [`SemanticsExpand`] / [`SemanticsCollapse`] |
-//! | `CustomAction` | [`SemanticsCustomAction`] with the action id |
-//! | `SetSequentialFocusNavigationStartingPoint` | records the |
-//! | | anchor on [`FocusScopeState::sequential_focus_starting_point`] |
-//! | `SetTextSelection` | selection set on the target's text |
-//! | | state (foundation [`FormFieldState`] here, the |
-//! | | design-crate field states in their own handlers; |
-//! | | see below) |
-//! | `ReplaceSelectedText` | text replaced in the target's |
-//! | | text state (same routing as above) |
+//! * `Click` — [`Activate`] event (unchanged legacy behaviour).
+//! * `Focus` — input focus via [`InputFocus::set`] with
+//!   [`FocusCause::Auto`] (programmatic assignment), plus a direct
+//!   [`FocusScopeState`] sync for bound entities (SEM-03/WP-10).
+//! * `Increment` / `Decrement` — [`SemanticsIncrement`] /
+//!   [`SemanticsDecrement`] with the optional numeric payload.
+//! * `SetValue` — [`SemanticsSetValue`] (numeric or textual payload).
+//! * `SetScrollOffset` — jump of the nearest scroll root to the
+//!   payload offset (`ScrollTo` jump, axis-masked, clamped).
+//! * `ScrollToPoint` — animated scroll of the nearest root so the
+//!   payload point lands at the viewport start (content coordinates).
+//! * `ScrollUp` / `ScrollDown` / `ScrollLeft` / `ScrollRight` —
+//!   animated line/page step on the nearest scroll root.
+//! * `ScrollIntoView` — [`SemanticsScrollIntoView`] with optional hint.
+//! * `Expand` / `Collapse` — [`SemanticsExpand`] /
+//!   [`SemanticsCollapse`].
+//! * `CustomAction` — [`SemanticsCustomAction`] with the action id.
+//! * `SetSequentialFocusNavigationStartingPoint` — records the anchor
+//!   on [`FocusScopeState::sequential_focus_starting_point`].
+//! * `SetTextSelection` — selection set on the target's text state
+//!   (foundation [`FormFieldState`] here, the design-crate field
+//!   states in their own handlers; see below).
+//! * `ReplaceSelectedText` — text replaced in the target's text state
+//!   (same routing as above).
 //!
 //! `Focus` syncing (SEM-03, WP-10): Bevy has no assistive-technology
 //! [`FocusCause`], so AT focus is assigned with [`FocusCause::Auto`]
 //! (programmatic assignment — this keeps the scope mirror's
 //! keyboard-highlight logic from treating AT focus as keyboard
-//! navigation); the handler additionally focuses the target's
-//! [`FocusScopeState`] ID (when the entity carries a [`FocusId`] that is
-//! registered) and hides the scope's keyboard indicator. The
-//! `InputFocus` → scope mirror (`mirror_input_focus_system`) covers the
-//! same sync for every other focus source.
+//! navigation).
+//!
+//! The handler additionally focuses the target's [`FocusScopeState`]
+//! ID (when the entity carries a [`FocusId`] that is registered) and
+//! hides the scope's keyboard indicator.
+//!
+//! The `InputFocus` → scope mirror (`mirror_input_focus_system`)
+//! covers the same sync for every other focus source.
 //!
 //! [`FocusScopeState`]: crate::input::FocusScopeState
 //! [`FocusId`]: crate::input::FocusId
 //! [`FocusCause::Auto`]: bevy::input_focus::FocusCause::Auto
 //! [`FocusCause`]: bevy::input_focus::FocusCause
 
-//! Payloads are parsed from `request.data` (`ActionData::NumericValue`
-//! for set-value/increment, `ActionData::Value` for textual set-value
-//! and replace-selected-text, `ActionData::ScrollHint` for
-//! scroll-into-view, `ActionData::CustomAction` for custom actions,
-//! `ActionData::SetTextSelection` for text selection, and
-//! `ActionData::SetScrollOffset`/`ActionData::ScrollToPoint`/
-//! `ActionData::ScrollUnit` for the scroll actions below). `SetValue`
-//! and `CustomAction` requests with a missing, mistyped, or (for numeric
-//! values) non-finite payload are dropped, as are requests whose payload
-//! cannot be honoured. Every other action (`Blur`, tooltips, context
-//! menus, sequential-focus navigation) is documented-dropped: foundation
-//! widgets have no behaviour mapped to them yet, and silently dropping
-//! an unsupported request is the AccessKit contract (`ActionHandler`
-//! implementations must do nothing for unsupported actions). Requests
-//! targeting despawned entities are likewise dropped without panicking.
+//! Payloads are parsed from `request.data`:
+//!
+//! * `ActionData::NumericValue` — set-value/increment.
+//! * `ActionData::Value` — textual set-value and
+//!   replace-selected-text.
+//! * `ActionData::ScrollHint` — scroll-into-view.
+//! * `ActionData::CustomAction` — custom actions.
+//! * `ActionData::SetTextSelection` — text selection.
+//! * `ActionData::SetScrollOffset` / `ActionData::ScrollToPoint` /
+//!   `ActionData::ScrollUnit` — the scroll actions below.
+//!
+//! `SetValue` and `CustomAction` requests with a missing, mistyped,
+//! or (for numeric values) non-finite payload are dropped, as are
+//! requests whose payload cannot be honoured.
+//!
+//! Every other action (`Blur`, tooltips, context menus,
+//! sequential-focus navigation) is documented-dropped: foundation
+//! widgets have no behaviour mapped to them yet, and silently
+//! dropping an unsupported request is the AccessKit contract
+//! (`ActionHandler` implementations must do nothing for unsupported
+//! actions).
+//!
+//! Requests targeting despawned entities are likewise dropped
+//! without panicking.
 //!
 //! Scroll actions (found-scroll-sliver WP-7 completion): the handler
 //! resolves the target's nearest scroll root (ancestor-or-self carrying
@@ -74,16 +84,20 @@
 //!   `SemanticsAction.scrollToOffset` handler
 //!   (`src/semantics/semantics.dart:5727-5752`), whose `Scrollable`
 //!   implementation (`src/widgets/scrollable.dart:1701-1708`) picks the
-//!   axis component and `jumpTo`s it without animation. The landing
-//!   offset is clamped to the measured range first.
+//!   axis component and `jumpTo`s it without animation.
+//!
+//!   The landing offset is clamped to the measured range first.
 //! * `ScrollDown`/`ScrollUp`/`ScrollLeft`/`ScrollRight` step by one
 //!   unit — `ActionData::ScrollUnit::Item` is the `50 px` line step,
 //!   `Page` (and a missing/mistyped payload, the default) is
 //!   `80 %` of the viewport extent on the movement axis, over `100 ms`
-//!   `EaseInOut` (axis-masked, clamped). The magnitudes mirror
-//!   Flutter's semantics page scroll (`kScrollFactor = 0.8`,
-//!   `src/rendering/proxy_box.dart:4024`) and `ScrollAction` line/page
-//!   increments (`src/widgets/scrollable_helpers.dart:444-447,510`).
+//!   `EaseInOut` (axis-masked, clamped).
+//!
+//!   The magnitudes mirror Flutter's semantics page scroll
+//!   (`kScrollFactor = 0.8`, `src/rendering/proxy_box.dart:4024`) and
+//!   `ScrollAction` line/page increments
+//!   (`src/widgets/scrollable_helpers.dart:444-447,510`).
+//!
 //!   Sign convention: `Down`/`Right` increase the offset (the
 //!   foundation's `ArrowDown`/`PageDown` convention), *not* Flutter's
 //!   finger-centric `scrollDown` (a finger-down drag, which decreases
@@ -95,53 +109,71 @@
 //!   has no `scrollToPoint` semantics action (verified in
 //!   `semantics.dart`); AccessKit defines the point in platform-native
 //!   window coordinates (physical px from the tree container's origin,
-//!   y top-down). WP-16/SEM-05: when the resolved root carries layout
-//!   geometry (`ComputedNode` + `UiGlobalTransform`, which the WP-16
-//!   bounds publication also reads), the point converts window →
-//!   content (logical px via the root's inverse scale factor, minus
-//!   the root viewport origin, plus the current offset). Without
-//!   geometry the point keeps the historical *content*-coordinate
-//!   interpretation as a documented fallback (headless/manual-layout
-//!   hosts only). Requests with a missing, mistyped, or non-finite
-//!   point are dropped. Directional `ScrollLeft`/`ScrollRight` swap
-//!   in RTL layout (`Node.direction == Rtl` on the root, SEM-05).
+//!   y top-down).
+//!
+//!   WP-16/SEM-05: when the resolved root carries layout geometry
+//!   (`ComputedNode` + `UiGlobalTransform`, which the WP-16 bounds
+//!   publication also reads), the point converts window → content
+//!   (logical px via the root's inverse scale factor, minus the root
+//!   viewport origin, plus the current offset).
+//!
+//!   Without geometry the point keeps the historical
+//!   *content*-coordinate interpretation as a documented fallback
+//!   (headless/manual-layout hosts only). Requests with a missing,
+//!   mistyped, or non-finite point are dropped. Directional
+//!   `ScrollLeft`/`ScrollRight` swap in RTL layout (`Node.direction ==
+//!   Rtl` on the root, SEM-05).
 //!
 //! Text actions (found-text-input WP-8, completed by WP-9/T28): the
 //! handler applies `SetTextSelection` and `ReplaceSelectedText`
-//! directly to a [`FormFieldState`] on the target entity; targets
-//! without one are dropped *here* and picked up by the design-system
-//! fields' own handlers (MD3/Cupertino text states, registered by
-//! their text-input plugins reading the same request stream, as the
-//! foundation cannot import them). Each handler is the single writer
-//! for its field type, applies the central
-//! [`TextSelectionPolicy`](crate::input::TextSelectionPolicy) gates
-//! (selection setting refused for read-only masked fields; text
-//! replacement refused while edits are blocked), and emits the
-//! field's usual change event, so assistive-technology edits are
-//! indistinguishable from keyboard edits — in `Update`, ahead of the
-//! native-buffer push, so a native (headless-unsupported) editor
-//! mirrors them from the controller state like programmatic writes.
+//! directly to a [`FormFieldState`] on the target entity.
+//!
+//! Targets without one are dropped *here* and picked up by the
+//! design-system fields' own handlers (MD3/Cupertino text states,
+//! registered by their text-input plugins reading the same request
+//! stream, as the foundation cannot import them).
+//!
+//! Each handler is the single writer for its field type, applies
+//! the central [`TextSelectionPolicy`](crate::input::TextSelectionPolicy)
+//! gates (selection setting refused for read-only masked fields;
+//! text replacement refused while edits are blocked).
+//!
+//! It also emits the field's usual change event, so
+//! assistive-technology edits are indistinguishable from keyboard
+//! edits.
+//!
+//! This runs in `Update`, ahead of the native-buffer push, so a
+//! native (headless-unsupported) editor mirrors them from the
+//! controller state like programmatic writes.
+//!
 //! AccessKit's `TextSelection` positions index into the node's
 //! `character_lengths` — the smallest selectable unit per character —
 //! which the field nodes publish per grapheme cluster (the form
 //! bridge for [`FormFieldState`], the design-crate accessibility
 //! syncs for their states; masked fields publish the display text's
-//! lengths, never the secret's); the handlers therefore interpret
-//! `character_index` as a grapheme-cluster index into the field
-//! value (the shared core's smallest selectable unit), clamped to
-//! the value, and drop positions whose node is not the request
-//! target (multi-run selections are not supported). Replacing text
-//! goes through the field's normal insert path (timed with the host
+//! lengths, never the secret's).
+//!
+//! The handlers therefore interpret `character_index` as a
+//! grapheme-cluster index into the field value (the shared core's
+//! smallest selectable unit), clamped to the value, and drop
+//! positions whose node is not the request target (multi-run
+//! selections are not supported).
+//!
+//! Replacing text goes through the field's normal insert path (timed
+//! with the host
 //! `Time` clock since WP-28-1/TXT-07, so AT edits share the anchored
 //! 500 ms undo throttle), so `read_only`/
 //! `disabled`/`max_length` policies apply and a masked field stays
 //! masked on screen; an empty replacement deletes the selection.
+//!
 //! A textual `SetValue` request (Flutter's `onSetText`,
 //! `rendering/editable.dart:1384-1386,1403-1411`) replaces the whole
 //! value with the caret collapsed at its end on the design-system
 //! fields; on foundation entities it keeps the legacy
-//! [`SemanticsSetValue`] event contract. AccessKit 0.24 exposes no
-//! cursor-by-word/character actions, so nothing is mapped for them
+//! [`SemanticsSetValue`] event contract.
+//!
+//! AccessKit 0.24 exposes no cursor-by-word/character actions, so
+//! nothing is mapped for them
 //! (Flutter's `onMoveCursorByWord`/`onMoveCursorByCharacter`,
 //! `editable.dart:1388-1399`, have no carrier here).
 //!
@@ -149,10 +181,12 @@
 //! [`MergeSemantics`]) are registered once by
 //! [`UiFoundationPlugin`](crate::UiFoundationPlugin) in the `Update`
 //! schedule; design-system crates that register the plugin get them
-//! automatically and must not register them again. The form-field
-//! bridge ([`sync_form_field_semantics_system`]) runs before the
-//! properties sync in that chain, so value/read-only/disabled/invalid
-//! changes republish in the same frame.
+//! automatically and must not register them again.
+//!
+//! The form-field bridge ([`sync_form_field_semantics_system`]) runs
+//! before the properties sync in that chain, so
+//! value/read-only/disabled/invalid changes republish in the same
+//! frame.
 //!
 //! Sync gating (WP-15): the plugin initialises
 //! `bevy_a11y::AccessibilityRequested`; the node sync systems then
@@ -216,20 +250,27 @@ use bevy::ui_widgets::Activate;
 
 /// Consumes accessibility [`ActionRequest`] messages.
 ///
-/// Applies the dispatch table documented at module level: `Click` keeps
-/// its original behaviour, `Focus` sets input focus and syncs the string
-/// scope (SEM-03/WP-10), the remaining supported actions trigger the
-/// `Semantics*` entity events defined in [`semantics`], the scroll
-/// actions enqueue `ScrollTo` jumps/animations on the target's nearest
-/// scroll root (see the module docs), and all other actions (plus
-/// requests targeting despawned entities) are ignored.
+/// Applies the dispatch table documented at module level:
 ///
-/// AccessKit identifies nodes by an opaque `NodeId`; Bevy's winit
-/// accessibility integration derives that id from the ECS entity bits
-/// (`NodeId(entity.to_bits())`, see `bevy_winit::accessibility`), so the
-/// target entity is recovered with [`Entity::try_from_bits`] and then
-/// checked for existence before anything is triggered — a request that
-/// raced a despawn must never panic or fire observers on a dead entity.
+/// * `Click` keeps its original behaviour.
+/// * `Focus` sets input focus and syncs the string scope
+///   (SEM-03/WP-10).
+/// * The remaining supported actions trigger the `Semantics*` entity
+///   events defined in [`semantics`], the scroll actions enqueue
+///   `ScrollTo` jumps/animations on the target's nearest scroll root
+///   (see the module docs), and all other actions (plus requests
+///   targeting despawned entities) are ignored.
+///
+/// AccessKit identifies nodes by an opaque `NodeId`.
+///
+/// Bevy's winit accessibility integration derives that id from the
+/// ECS entity bits (`NodeId(entity.to_bits())`, see
+/// `bevy_winit::accessibility`), so the target entity is recovered
+/// with [`Entity::try_from_bits`] and then checked for existence
+/// before anything is triggered.
+///
+/// A request that raced a despawn must never panic or fire observers
+/// on a dead entity.
 ///
 /// [`ActionRequest`]: bevy::a11y::ActionRequest
 /// [`Activate`]: bevy::ui_widgets::Activate
@@ -360,8 +401,10 @@ pub fn handle_accessibility_action_requests(
 
 /// Records the sequential-focus starting point for an anchor request
 /// (WP-16/SEM-05): the sortKey anchor substitute on the string scope;
-/// the next Tab/Shift+Tab resumes after it. Entities without a
-/// registered `FocusId` cannot anchor the string scope and are dropped.
+/// the next Tab/Shift+Tab resumes after it.
+///
+/// Entities without a registered `FocusId` cannot anchor the string
+/// scope and are dropped.
 fn apply_sequential_focus_anchor(
     entity: Entity,
     scope: &mut Option<ResMut<FocusScopeState>>,
@@ -378,8 +421,10 @@ fn apply_sequential_focus_anchor(
 /// Applies a scroll action (`SetScrollOffset`, `ScrollToPoint`, or a
 /// directional `Scroll*`) to the target's nearest scroll root by
 /// enqueueing a [`ScrollTo`] jump/animation (see the module docs for
-/// the per-action mapping). Silent no-op outside every scroll root,
-/// with a missing/mistyped/non-finite payload, or without a `ScrollTo`
+/// the per-action mapping).
+///
+/// Silent no-op outside every scroll root, with a
+/// missing/mistyped/non-finite payload, or without a `ScrollTo`
 /// message store.
 #[allow(
     clippy::too_many_arguments,
@@ -459,8 +504,9 @@ fn apply_scroll_action(
 /// physical px from the tree container's origin, y top-down) into the
 /// scroll root's content coordinates: logical window point minus the
 /// root viewport's logical origin plus the current offset (the point
-/// currently at the viewport start). `None` without root geometry or
-/// with a degenerate scale factor.
+/// currently at the viewport start).
+///
+/// `None` without root geometry or with a degenerate scale factor.
 #[allow(
     clippy::cast_possible_truncation,
     reason = "logical pixel coordinates fit f32 exactly well past any real viewport extent"
@@ -523,11 +569,12 @@ pub fn text_payload(data: Option<&ActionData>) -> Option<&str> {
 
 /// Applies a text action (`SetTextSelection`/`ReplaceSelectedText`) to
 /// the target's [`FormFieldState`] (see the module docs for the
-/// grapheme-index interpretation). Multi-run positions (node !=
-/// target), targets without a foundation text state, and — for
-/// selection setting — fields whose selection policy refuses
-/// interactive selection (`read_only && masked`, WP-3/T24) are
-/// dropped.
+/// grapheme-index interpretation).
+///
+/// Multi-run positions (node != target), targets without a foundation
+/// text state, and — for selection setting — fields whose selection
+/// policy refuses interactive selection (`read_only && masked`,
+/// WP-3/T24) are dropped.
 fn apply_text_action(
     action: Action,
     data: Option<&ActionData>,
@@ -646,6 +693,7 @@ const fn axis_offset(current: Vec2, point: Vec2, axis: crate::scroll::ScrollAxis
 /// itself included, mirroring the ensure-visible bridge) and returns
 /// its entity plus a snapshot of its state (requests are rare, so the
 /// clone that keeps the queries unborrowed while enqueueing is fine).
+///
 /// `None` when no ancestor carries a [`ScrollViewState`].
 fn nearest_scroll_view(
     target: Entity,
@@ -663,12 +711,14 @@ fn nearest_scroll_view(
 /// The step delta for a directional scroll action on `state`:
 /// `ScrollUnit::Item` steps one `50 px` line, `Page` (and a missing or
 /// mistyped payload — the default) steps `80 %` of the viewport
-/// extent on the movement axis. `Down`/`Right` increase the offset
-/// (see the module docs for the Flutter sign note), except in RTL
-/// layout (WP-16/SEM-05): there the horizontal pair swaps, because
-/// "right" in reading direction is the decreasing-offset direction
-/// (Flutter's `ScrollPosition` applies the ambient `Directionality`
-/// to `scrollLeft`/`scrollRight` semantics actions).
+/// extent on the movement axis.
+///
+/// `Down`/`Right` increase the offset (see the module docs for the
+/// Flutter sign note), except in RTL layout (WP-16/SEM-05): there the
+/// horizontal pair swaps, because "right" in reading direction is
+/// the decreasing-offset direction (Flutter's `ScrollPosition`
+/// applies the ambient `Directionality` to `scrollLeft`/`scrollRight`
+/// semantics actions).
 fn scroll_step_delta(
     action: Action,
     data: Option<&ActionData>,

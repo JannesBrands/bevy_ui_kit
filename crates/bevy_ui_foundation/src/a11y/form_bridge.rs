@@ -5,9 +5,11 @@
 //! foundation text core owns — textual value, read-only, disabled,
 //! validation state, the text-field flag, and the obscured/masked
 //! marker — onto the entity's [`SemanticsProperties`], so the regular
-//! properties sync writes one consistent AccessKit node. On an entity
-//! carrying both components the bridge owns those fields; role, label,
-//! description, hint, live region, and custom actions stay host-owned.
+//! properties sync writes one consistent AccessKit node.
+//!
+//! On an entity carrying both components the bridge owns those
+//! fields; role, label, description, hint, live region, and custom
+//! actions stay host-owned.
 //!
 //! Documented non-carriers (AccessKit 0.24 has no property for them):
 //! * `max_length` — no AccessKit property carries it; dropped here.
@@ -21,10 +23,11 @@
 //! Selection publication (WP-16/SEM-07) lives here at the properties
 //! level: per-grapheme `character_lengths` of the *published* display
 //! text (masked bullets for obscured fields, so lengths never leak
-//! the secret) and the `(anchor, focus)` grapheme selection. The node
-//! sync layer turns those into the AccessKit `character_lengths` /
-//! `text_selection` properties, using the entity's `NodeId`, which
-//! only it knows.
+//! the secret) and the `(anchor, focus)` grapheme selection.
+//!
+//! The node sync layer turns those into the AccessKit
+//! `character_lengths` / `text_selection` properties, using the
+//! entity's `NodeId`, which only it knows.
 
 use crate::a11y::SemanticsProperties;
 use crate::input::FormFieldState;

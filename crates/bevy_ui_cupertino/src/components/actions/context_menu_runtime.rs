@@ -1,3 +1,6 @@
+//! Runtime observers and step systems for `CupertinoContextMenu`
+//! and button press fades: opening, preview, drag, and placement.
+
 use super::{
     BackgroundColor, BorderRadius, CUPERTINO_CONTEXT_MENU_DRAG_PADDING_DP,
     CUPERTINO_CONTEXT_MENU_PRESSED_COLOR, CUPERTINO_CONTEXT_MENU_PREVIEW_SECS,
@@ -523,8 +526,14 @@ fn logical_ui_rect(computed: &ComputedNode, transform: &UiGlobalTransform) -> Op
 /// otherwise left or right of the screen centre.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ContextMenuLocation {
+    /// The child divides the screen centre and its centre is within a
+    /// quarter of the child's width of the screen centre.
     Center,
+    /// The child is not centred and its centre is at or left of the
+    /// screen centre.
     Left,
+    /// The child is not centred and its centre is right of the screen
+    /// centre.
     Right,
 }
 
@@ -563,17 +572,22 @@ const fn context_menu_is_landscape(screen_size: Vec2) -> bool {
 ///
 /// Mirrors `_ContextMenuAlignedChildrenDelegate.performLayout`
 /// (`cupertino/context_menu.dart:1458-1542`) inside the safe-area
-/// bounds: Flutter lays the group out in `screenBounds` =
-/// screen minus `MediaQuery.padding` (`:1211-1216`) inside a
-/// `SafeArea` (`:1308`), so the group clamps between
-/// `bounds_min + _kPadding` and the bounds' far edge instead of the
-/// raw screen edges. In landscape the preview and sheet sit side by
-/// side as a group centred in the bounds (sheet after the preview,
-/// unless the preview is right of centre, in which case the sheet
-/// goes first); in portrait the sheet sits below the preview,
-/// horizontally aligned by the preview's location (centred on it, or
-/// flush with its left/right edge). All inputs are layout
-/// (untransformed) rects.
+/// bounds.
+///
+/// Flutter lays the group out in `screenBounds` = screen minus
+/// `MediaQuery.padding` (`:1211-1216`) inside a `SafeArea` (`:1308`),
+/// so the group clamps between `bounds_min + _kPadding` and the
+/// bounds' far edge instead of the raw screen edges.
+///
+/// In landscape the preview and sheet sit side by side as a group
+/// centred in the bounds (sheet after the preview, unless the preview
+/// is right of centre, in which case the sheet goes first).
+///
+/// In portrait the sheet sits below the preview, horizontally aligned
+/// by the preview's location (centred on it, or flush with its
+/// left/right edge).
+///
+/// All inputs are layout (untransformed) rects.
 fn context_menu_sheet_desired_center(
     screen_min: Vec2,
     screen_size: Vec2,
@@ -663,11 +677,15 @@ fn context_menu_sheet_desired_center(
 }
 
 /// Centre of the sheet rect the popup slide starts from (Flutter's
-/// `_getSheetRectBegin`, `cupertino/context_menu.dart:850-874`): in
-/// portrait the sheet's top edge starts at the child's bottom edge
+/// `_getSheetRectBegin`, `cupertino/context_menu.dart:850-874`).
+///
+/// In portrait the sheet's top edge starts at the child's bottom edge
 /// (centred on, flush left with, or flush right with the child by
-/// location); in landscape it starts at the child's top edge. The
-/// child rect is the original (unscaled) anchor rect, matching
+/// location).
+///
+/// In landscape it starts at the child's top edge.
+///
+/// The child rect is the original (unscaled) anchor rect, matching
 /// Flutter's `childRectOriginal` (`:899-903`).
 fn context_menu_sheet_begin_center(
     screen_min: Vec2,
@@ -696,10 +714,14 @@ fn context_menu_sheet_begin_center(
     )
 }
 
-/// Sheet slide translation for the popup phase: Flutter's sheet rect
+/// Sheet slide translation for the popup phase.
+///
+/// Flutter's sheet rect
 /// tween from `_getSheetRectBegin` to the final rect
 /// (`cupertino/context_menu.dart:905-913`), chained with `easeOutBack`
-/// opening / `easeInBack` closing (`:786-799`). Returns the remaining
+/// opening / `easeInBack` closing (`:786-799`).
+///
+/// Returns the remaining
 /// `begin - final` delta scaled by `1 - eased`, so the sheet starts
 /// exactly at its begin rect and settles on the final rect; zero once
 /// the popup completes.
@@ -737,7 +759,9 @@ fn context_menu_sheet_slide(
 
 /// Translation that moves Bevy's centre-pivoted `UiTransform` scale
 /// onto the alignment `pivot` returned by
-/// [`context_menu_sheet_pivot`]: Bevy has no transform origin and
+/// [`context_menu_sheet_pivot`].
+///
+/// Bevy has no transform origin and
 /// scales about the node centre, so scaling about a point offset by
 /// `(pivot - 0.5) * size` from the centre needs the compensation
 /// `(1 - scale) * (pivot - 0.5) * size` (the same top-pivot
@@ -751,11 +775,14 @@ fn context_menu_sheet_pivot_translation(pivot: Vec2, scale: f32, sheet_size: Vec
 }
 
 /// `UiTransform` origin (pivot) of the sheet scale, mirroring
-/// `getSheetAlignment` (`cupertino/context_menu.dart:836-847`):
+/// `getSheetAlignment` (`cupertino/context_menu.dart:836-847`).
+///
 /// `topCenter` for a centred portrait preview, `topStart` for a left
 /// (or centred landscape) preview and `topEnd` for a right preview,
 /// with the directional start/end edges resolved against the theme
-/// direction. The pivot y is always the sheet's top edge.
+/// direction.
+///
+/// The pivot y is always the sheet's top edge.
 fn context_menu_sheet_pivot(
     screen_min: Vec2,
     screen_size: Vec2,
@@ -781,16 +808,21 @@ fn context_menu_sheet_pivot(
 /// anchor preview scale/radius/shadow, the sheet's absolute
 /// `left`/`top` placement (final rect + popup slide + drag), its
 /// scale/opacity around the alignment pivot, and the scrim alpha.
+///
 /// The system runs in `Update` before Bevy's layout pass, so the
 /// absolute `left`/`top` writes below land in the same frame's layout
 /// (the same ordering the foundation's anchored portal positioning
-/// uses); the `ComputedNode` rects it reads are the previous frame's
+/// uses).
+///
+/// The `ComputedNode` rects it reads are the previous frame's
 /// final layout, which has settled during the 800 ms preview long
 /// before the sheet becomes visible in the popup phase.
 ///
 /// An external dismiss (the overlay escape/scrim systems hiding the portal)
 /// is detected and converted into the reverse close animation: the portal
-/// is re-shown and only hidden once the timeline reaches zero. A preview
+/// is re-shown and only hidden once the timeline reaches zero.
+///
+/// A preview
 /// that has not shown the portal yet (held press, released after the
 /// acceptance midpoint) shows it when the popup phase begins, like Flutter
 /// pushing the route when the decoy completes.

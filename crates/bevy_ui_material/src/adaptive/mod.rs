@@ -16,29 +16,36 @@
 //!
 //! Pane-local resolution (WP-19-1/ADAPT-01): Flutter classifies its
 //! adaptive layouts from the pane's own `LayoutBuilder` constraints
-//! (`material/about.dart:1383-1391`), not from the window. The
-//! `*_from_constraints` variants mirror that — they classify from
-//! the raw `BoxConstraints.max_width`/`max_height` with no inset
-//! subtraction — and `sync_adaptive_pane_contexts_system` publishes
-//! the measured equivalent: a per-pane `Md3ViewportContext`
-//! component derived from the pane's `ComputedNode` content box in
+//! (`material/about.dart:1383-1391`), not from the window.
+//!
+//! The `*_from_constraints` variants mirror that — they classify
+//! from the raw `BoxConstraints.max_width`/`max_height` with no
+//! inset subtraction.
+//!
+//! `sync_adaptive_pane_contexts_system` publishes the measured
+//! equivalent: a per-pane `Md3ViewportContext` component derived
+//! from the pane's `ComputedNode` content box in
 //! `UiSystems::PostLayout`, so a `500 dp` pane in a `1600 dp` window
 //! resolves compact and a window-only resize cannot reclassify it.
 //!
-//! Runtime canonical scaffolds (WP-27-3/ADAPT-21): [`runtime`] turns
-//! the pure canonical resolves into spawned pane hosts with display
-//! toggling, entity preservation across relayouts, cached detail
-//! arguments, focus tracking, and nested-detail `PopScope` back
-//! handling — the ECS counterpart of Flutter's `_MasterDetailFlow`
+//! Runtime canonical scaffolds (WP-27-3/ADAPT-21): [`runtime`]
+//! turns the pure canonical resolves into spawned pane hosts with
+//! display toggling, entity preservation across relayouts, cached
+//! detail arguments, focus tracking, and nested-detail `PopScope`
+//! back handling.
+//!
+//! This is the ECS counterpart of Flutter's `_MasterDetailFlow`
 //! (`material/about.dart:1351-1392`).
 //!
 //! About/License dialogs (ADAPT-01): [`about`] hosts the
 //! `Md3AboutDialog`/`Md3AboutListTile` family on the existing
-//! dialog/list machinery, [`license_page`] hosts the
-//! host-supplied-entry license page, and [`adaptive_dialog`]
-//! exposes the portable Material-vs-Cupertino dispatch decision
-//! (this crate never depends on `bevy_ui_cupertino`; a Cupertino-capable
-//! host spawns its own alert dialog when the resolved config asks).
+//! dialog/list machinery.
+//!
+//! [`license_page`] hosts the host-supplied-entry license page,
+//! and [`adaptive_dialog`] exposes the portable
+//! Material-vs-Cupertino dispatch decision (this crate never
+//! depends on `bevy_ui_cupertino`; a Cupertino-capable host spawns
+//! its own alert dialog when the resolved config asks).
 
 pub mod about;
 pub mod adaptive_dialog;
@@ -161,14 +168,17 @@ impl Default for Md3AdaptiveNavigationLayout {
 
 /// Adaptive navigation scaffold that swaps between bar and rail variants.
 ///
-/// The scaffold stores the destination count and the *initial* selected
-/// index. The concrete pattern is derived from the context's raw
-/// window width class on every resolve (Flutter's full
-/// `MediaQuery.size`; no second safe-area subtraction, ADAPT-07) — a
-/// compact-height window always gets the bar — which keeps the widget
-/// configuration independent of the host's resize handling. Runtime
-/// selection lives in the spawned bar/rail's `Md3NavigationState` and
-/// is carried across pattern swaps by
+/// The scaffold stores the destination count and the *initial*
+/// selected index.
+///
+/// The concrete pattern is derived from the context's raw window
+/// width class on every resolve (Flutter's full `MediaQuery.size`;
+/// no second safe-area subtraction, ADAPT-07) — a compact-height
+/// window always gets the bar — which keeps the widget
+/// configuration independent of the host's resize handling.
+///
+/// Runtime selection lives in the spawned bar/rail's
+/// `Md3NavigationState` and is carried across pattern swaps by
 /// `sync::sync_adaptive_navigation_system`.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AdaptiveNavigationScaffold {
@@ -212,10 +222,11 @@ impl AdaptiveNavigationScaffold {
     /// ([`Md3ViewportContext::width_breakpoint`]) — Flutter classifies
     /// from the full `MediaQuery.size`, and pane-local resolution gets
     /// the already-padding-deflated `constraints.maxWidth` — so safe
-    /// area insets are never subtracted a second time (ADAPT-07). A
-    /// `620 dp` window behind `48 dp` of horizontal insets therefore
-    /// stays medium instead of collapsing to compact; hosts that
-    /// explicitly resolve against a folded/safe sub-screen use
+    /// area insets are never subtracted a second time (ADAPT-07).
+    ///
+    /// A `620 dp` window behind `48 dp` of horizontal insets
+    /// therefore stays medium instead of collapsing to compact; hosts
+    /// that explicitly resolve against a folded/safe sub-screen use
     /// [`Md3ViewportContext::effective_width_breakpoint`] or the
     /// pane-local constraints variants.
     ///
@@ -248,11 +259,13 @@ impl AdaptiveNavigationScaffold {
     /// `LayoutBuilder` constraints of the pane
     /// (`material/about.dart:1383-1391`), not from the window — with
     /// no safe-area subtraction (incoming constraints are already
-    /// deflated by ancestor padding). The compact-height gate of
-    /// [`Self::pattern_for`] is retained on the raw maximum: a pane
-    /// shorter than `480 dp` gets the bar. An unbounded maximum
-    /// (`+∞`) passes every threshold instead of collapsing to compact
-    /// the way a sanitized `0 x 0` context would.
+    /// deflated by ancestor padding).
+    ///
+    /// The compact-height gate of [`Self::pattern_for`] is retained
+    /// on the raw maximum: a pane shorter than `480 dp` gets the
+    /// bar. An unbounded maximum (`+∞`) passes every threshold
+    /// instead of collapsing to compact the way a sanitized `0 x 0`
+    /// context would.
     #[must_use]
     pub const fn pattern_for_constraints(constraints: &BoxConstraints) -> Md3NavigationPattern {
         let normalized = constraints.normalize();
@@ -278,11 +291,12 @@ impl AdaptiveNavigationScaffold {
     /// narrowing transitions fire as soon as the raw width drops
     /// below `600` / `840`. So from a collapsed rail, `610 dp` stays
     /// collapsed while `590 dp` swaps to the bar, and from the bar
-    /// `610 dp` stays a bar until `624 dp`. Both the candidate class
-    /// and the hysteresis measurement use the raw window width
-    /// ([`Md3ViewportContext::width_dp`], ADAPT-07), matching
-    /// [`Self::pattern_for`]; the compact-height gate always wins
-    /// immediately.
+    /// `610 dp` stays a bar until `624 dp`.
+    ///
+    /// Both the candidate class and the hysteresis measurement use
+    /// the raw window width ([`Md3ViewportContext::width_dp`],
+    /// ADAPT-07), matching [`Self::pattern_for`]; the compact-height
+    /// gate always wins immediately.
     #[must_use]
     pub const fn pattern_for_with_hysteresis(
         previous: Option<Md3NavigationPattern>,
@@ -296,10 +310,12 @@ impl AdaptiveNavigationScaffold {
         )
     }
 
-    /// Returns the pattern for a pane's own incoming `constraints`,
-    /// keeping `previous` inside the same `24 dp` hysteresis band as
-    /// [`Self::pattern_for_with_hysteresis`], but measured on the raw
-    /// `constraints.max_width` (WP-19-1/ADAPT-01).
+    /// Returns the pattern for a pane's own incoming `constraints`
+    /// (WP-19-1/ADAPT-01).
+    ///
+    /// It keeps `previous` inside the same `24 dp` hysteresis band
+    /// as [`Self::pattern_for_with_hysteresis`], but measured on the
+    /// raw `constraints.max_width`.
     #[must_use]
     pub const fn pattern_for_with_hysteresis_from_constraints(
         previous: Option<Md3NavigationPattern>,
@@ -318,9 +334,11 @@ impl AdaptiveNavigationScaffold {
     }
 
     /// Shared `24 dp` hysteresis over an already-classified
-    /// `candidate`: widening transitions require clearing
-    /// `600 + 24` / `840 + 24` on `width_dp`, narrowing fires below
-    /// `600` / `840`, and a compact height always wins immediately.
+    /// `candidate`.
+    ///
+    /// Widening transitions require clearing `600 + 24` / `840 + 24`
+    /// on `width_dp`, narrowing fires below `600` / `840`, and a
+    /// compact height always wins immediately.
     const fn pattern_with_hysteresis(
         previous: Option<Md3NavigationPattern>,
         candidate: Md3NavigationPattern,
@@ -398,9 +416,11 @@ impl AdaptiveNavigationScaffold {
     /// [`Self::pattern_for_constraints`] candidate (hosts that want
     /// the resize hysteresis use
     /// [`Self::pattern_for_with_hysteresis_from_constraints`], as
-    /// the runtime sync does); the reported `breakpoint` and
-    /// `pane_count` follow the raw pane width class, so a `500 dp`
-    /// pane inside a `1600 dp` window reports compact/one pane.
+    /// the runtime sync does).
+    ///
+    /// The reported `breakpoint` and `pane_count` follow the raw
+    /// pane width class, so a `500 dp` pane inside a `1600 dp`
+    /// window reports compact/one pane.
     #[must_use]
     pub const fn resolve_from_constraints(
         self,

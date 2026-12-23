@@ -9,21 +9,30 @@
 //! (`src/semantics/semantics.dart`) and `MergeSemantics`
 //! (`src/widgets/basic.dart`) that AccessKit can carry: a role, labels, a
 //! value, the disabled/checked/toggled/selected/expanded flags, slider
-//! and text-field markers, and a live-region politeness. WP-28-1/SEM-04
-//! adds the remaining Flutter fields: portable role-forcing flags
-//! (`button`, `header`, `image`, `obscured`, `multiline`, `input_type`),
-//! `identifier` (AccessKit `author_id`), and `on_tap_hint` /
-//! `on_long_press_hint`; the non-carrier fields (keyboard key, route
-//! scope/name, traversal ids, sort key, increased/decreased values,
-//! attributed strings) are documented data-only in
-//! [`crate::a11y::semantics_fields`]. The WP-16 sync layer
+//! and text-field markers, and a live-region politeness.
+//!
+//! WP-28-1/SEM-04 adds the remaining Flutter fields: portable
+//! role-forcing flags (`button`, `header`, `image`, `obscured`,
+//! `multiline`, `input_type`), `identifier` (AccessKit `author_id`),
+//! and `on_tap_hint` / `on_long_press_hint`.
+//!
+//! The non-carrier fields (keyboard key, route scope/name, traversal
+//! ids, sort key, increased/decreased values, attributed strings) are
+//! documented data-only in [`crate::a11y::semantics_fields`].
+//!
+//! The WP-16 sync layer
 //! ([`crate::a11y::sync_excluded_semantics_system`],
 //! [`crate::a11y::sync_blocked_semantics_system`],
-//! [`crate::a11y::sync_merged_semantics_system`]) additionally models
-//! `ExcludeSemantics`/`BlockSemantics` toggles, properties-level merge
-//! (including `container: false` upward annotation merge), bounds and
-//! text-direction publication, text selection, and the [`announce`]
-//! TTL override. Platform semantics events (focus feedback,
+//! [`crate::a11y::sync_merged_semantics_system`]) additionally models:
+//!
+//! * `ExcludeSemantics`/`BlockSemantics` toggles.
+//! * Properties-level merge (including `container: false` upward
+//!   annotation merge).
+//! * Bounds and text-direction publication.
+//! * Text selection.
+//! * The [`announce`] TTL override.
+//!
+//! Platform semantics events (focus feedback,
 //! `didGainAccessibilityFocus`) have no AccessKit 0.24 carrier and are
 //! deliberately not modelled.
 
@@ -48,22 +57,27 @@ use bevy_a11y::{AccessibilityNode, AccessibilityRequested};
 /// flags/input type: when set they force the matching AccessKit role
 /// (`effective_role` documents the precedence), because AccessKit
 /// carries the distinction as the role rather than as flags.
+///
 /// [`Self::checked`] and [`Self::toggled`] map onto AccessKit's tri-state
 /// `Toggled` (Flutter's `checked` plus `mixed`, and the separate
-/// switch/toggle-button `toggled` flag); `identifier`, the action-hint
-/// overrides, and the documented data-only fields (keyboard key, route
-/// flags, traversal ids, sort key, increased/decreased and attributed
-/// values) complete the WP-28-1/SEM-04 surface.
+/// switch/toggle-button `toggled` flag).
+///
+/// The `identifier`, the action-hint overrides, and the documented
+/// data-only fields (keyboard key, route flags, traversal ids, sort
+/// key, increased/decreased and attributed values) complete the
+/// WP-28-1/SEM-04 surface.
 ///
 /// Direct field assignment is supported (like `Md3A11yMeta` in
-/// `bevy_ui_material`); the fluent setters cover the common cases. The
-/// sync system only rewrites the node when the computed node actually
-/// differs, and it preserves a pre-existing hidden marker (set by
-/// `ExcludeSemantics`/`MergeSemantics`/`Offstage`) so excluded subtrees
-/// stay excluded across property changes. Removing these properties
-/// removes the synced `AccessibilityNode` with them (an `on_remove`
-/// hook; a `Button`'s required node is re-inserted by Bevy and belongs
-/// to the button again).
+/// `bevy_ui_material`); the fluent setters cover the common cases.
+///
+/// The sync system only rewrites the node when the computed node
+/// actually differs, and it preserves a pre-existing hidden marker
+/// (set by `ExcludeSemantics`/`MergeSemantics`/`Offstage`) so excluded
+/// subtrees stay excluded across property changes.
+///
+/// Removing these properties removes the synced `AccessibilityNode`
+/// with them (an `on_remove` hook; a `Button`'s required node is
+/// re-inserted by Bevy and belongs to the button again).
 #[derive(Component, Debug, Clone, PartialEq)]
 #[component(on_remove = remove_accessibility_node)]
 #[allow(
@@ -94,9 +108,11 @@ pub struct SemanticsProperties {
     /// Whether the control disallows input; `Some(true)` marks the node
     /// disabled and `Some(false)`/`None` leave it enabled (AccessKit
     /// carries disabled as a presence flag, so explicit-false and unset
-    /// are observationally identical there). Advertised actions are
-    /// withheld from disabled nodes except `ScrollIntoView` (Flutter's
-    /// `showOnScreen` is not enabled-gated, `semantics.dart`).
+    /// are observationally identical there).
+    ///
+    /// Advertised actions are withheld from disabled nodes except
+    /// `ScrollIntoView` (Flutter's `showOnScreen` is not enabled-gated,
+    /// `semantics.dart`).
     pub disabled: Option<bool>,
     /// Tri-state checked value for checkboxes, switches, and toggle
     /// buttons; `None` omits the property entirely.
@@ -143,8 +159,9 @@ pub struct SemanticsProperties {
     pub controls: Vec<NodeId>,
     /// Brief hint about the result of acting on the node (Flutter
     /// `hint`); kept distinct from [`Self::description`] (Flutter's
-    /// `hint` vs `label`/`value` description text). AccessKit 0.24 has
-    /// no dedicated hint carrier, so this maps to
+    /// `hint` vs `label`/`value` description text).
+    ///
+    /// AccessKit 0.24 has no dedicated hint carrier, so this maps to
     /// `set_state_description` — a documented deviation: assistive
     /// technologies that honour state descriptions speak it in the
     /// hint slot, others ignore it. Empty strings are dropped.
@@ -215,35 +232,42 @@ pub struct SemanticsProperties {
     /// keeps the node standalone, `false` makes it a pure annotation
     /// whose properties merge upward into the nearest boundary
     /// ancestor and whose own node is hidden (WP-16/SEM-04,
-    /// `sync_merged_semantics_system`). The component default here
-    /// stays `true` (WP-23-5/SEM-02: `::new` serves component/preset
-    /// use, e.g. the MD3 projection, where widgets are boundaries);
-    /// the [`Semantics`] builder mirrors Flutter's annotation widget
-    /// and forces `false` unless re-enabled via its `container`
-    /// setter.
+    /// `sync_merged_semantics_system`).
+    ///
+    /// The component default here stays `true` (WP-23-5/SEM-02: `::new`
+    /// serves component/preset use, e.g. the MD3 projection, where
+    /// widgets are boundaries); the [`Semantics`] builder mirrors
+    /// Flutter's annotation widget and forces `false` unless
+    /// re-enabled via its `container` setter.
     pub container: bool,
     /// Whether descendants must introduce their own explicit nodes
     /// instead of annotating this node (Flutter's `explicitChildNodes`,
-    /// `basic.dart:4290`, `semantics.dart:5528-5534`): the merge walks
-    /// stop at this node — a `MergeSemantics` walk merges this node's
-    /// own properties but does not descend into its children, and a
-    /// `container: false` annotation below does not merge upward past
-    /// it (Flutter's `absorb` asserts `!explicitChildNodes`,
-    /// `semantics.dart:7062`). Defaults to `false`.
+    /// `basic.dart:4290`, `semantics.dart:5528-5534`).
+    ///
+    /// The merge walks stop at this node — a `MergeSemantics` walk
+    /// merges this node's own properties but does not descend into its
+    /// children, and a `container: false` annotation below does not
+    /// merge upward past it (Flutter's `absorb` asserts
+    /// `!explicitChildNodes`, `semantics.dart:7062`). Defaults to
+    /// `false`.
     pub explicit_child_nodes: bool,
     /// Whether this node replaces all child semantics (Flutter's
-    /// `excludeSemantics`, `basic.dart:4308`): the published node is
-    /// hidden, so AccessKit drops it and — through the passthrough
-    /// chain (`sync_semantics_passthrough_system`) — its whole subtree,
-    /// while layout and painting are untouched, exactly like an
-    /// excluding [`ExcludeSemanticsNode`](crate::a11y::ExcludeSemanticsNode).
+    /// `excludeSemantics`, `basic.dart:4308`).
+    ///
+    /// The published node is hidden, so AccessKit drops it and —
+    /// through the passthrough chain (`sync_semantics_passthrough_system`)
+    /// — its whole subtree, while layout and painting are untouched,
+    /// exactly like an excluding
+    /// [`ExcludeSemanticsNode`](crate::a11y::ExcludeSemanticsNode).
+    ///
     /// Defaults to `false`.
     pub exclude_semantics: bool,
     /// Whether pointer-related user actions are blocked for this node
-    /// (Flutter's `blockUserActions`, `basic.dart:4383`): the node
-    /// stays focusable by assistive technology, but `Click`, custom,
-    /// ranged, text-editing, and expand/collapse actions are withheld
-    /// (Flutter keeps only the accessibility-focus actions,
+    /// (Flutter's `blockUserActions`, `basic.dart:4383`).
+    ///
+    /// The node stays focusable by assistive technology, but `Click`,
+    /// custom, ranged, text-editing, and expand/collapse actions are
+    /// withheld (Flutter keeps only the accessibility-focus actions,
     /// `_kUnblockedUserActions`, `semantics.dart:157-159`;
     /// `ScrollIntoView` also stays, as it does on disabled nodes).
     /// Defaults to `false`.
@@ -257,9 +281,11 @@ pub struct SemanticsProperties {
     pub character_lengths: Vec<usize>,
     /// Text selection as `(anchor, focus)` grapheme indices into
     /// [`Self::character_lengths`] (Flutter's `textSelection`,
-    /// `semantics.dart`). Published by the sync layer — which knows
-    /// the entity's AccessKit `NodeId` — onto text nodes carrying
-    /// valid [`Self::character_lengths`]; the pure
+    /// `semantics.dart`).
+    ///
+    /// Published by the sync layer — which knows the entity's
+    /// AccessKit `NodeId` — onto text nodes carrying valid
+    /// [`Self::character_lengths`]; the pure
     /// [`Self::to_accesskit_node`] conversion stays geometry- and
     /// identity-free and never sets it.
     pub text_selection: Option<(usize, usize)>,
@@ -267,9 +293,11 @@ pub struct SemanticsProperties {
     /// sequential-focus navigation starting point (AccessKit
     /// `SetSequentialFocusNavigationStartingPoint`, WP-16/SEM-05 as
     /// the `sortKey` anchor — AccessKit 0.24 has no sortKey carrier).
+    ///
     /// The action is advertised on the node; honouring it records the
-    /// entity's focus ID on [`FocusScopeState`](crate::input::FocusScopeState)
-    /// as `sequential_focus_starting_point`, from where the next
+    /// entity's focus ID on
+    /// [`FocusScopeState`](crate::input::FocusScopeState) as
+    /// `sequential_focus_starting_point`, from where the next
     /// sequential Tab/Shift+Tab starts.
     pub sequential_focus_anchor: bool,
     /// Flutter's `toggled` flag (switch/toggle-button on/off state),
@@ -920,20 +948,27 @@ impl SemanticsProperties {
     /// Ranged values are normalised here as well as in
     /// [`Self::numeric_range`] because the fields are public: inverted
     /// bounds swap, the value clamps into them, and non-finite pieces are
-    /// dropped. Advertised actions follow the same rule `bevy_ui_material`
-    /// uses for interactive roles (`Click`/`Focus` when enabled), plus
-    /// `Increment`/`Decrement`/`SetValue` on ranged controls,
-    /// `SetValue`/`SetTextSelection`/`ReplaceSelectedText` on text
-    /// fields (edit actions withheld when [`Self::read_only`] is
-    /// `Some(true)`, WP-16/SEM-07), exactly one of `Expand`/`Collapse` when an expanded
-    /// state is present, `CustomAction` when custom actions exist, and
-    /// `ScrollIntoView` on every node, disabled included (the Flutter
-    /// `showOnScreen` default: assistive-tech navigation to an
-    /// offscreen node must be answerable by scrolling even when the
-    /// control itself is disabled). [`Self::block_user_actions`]
-    /// withholds every user action except `Focus`/`ScrollIntoView`,
-    /// and [`Self::exclude_semantics`] publishes the node hidden
-    /// (WP-23-5/SEM-02).
+    /// dropped.
+    ///
+    /// Advertised actions follow the same rule `bevy_ui_material`
+    /// uses for interactive roles, plus the additions below:
+    ///
+    /// * `Click`/`Focus` when enabled for interactive roles.
+    /// * `Increment`/`Decrement`/`SetValue` on ranged controls.
+    /// * `SetValue`/`SetTextSelection`/`ReplaceSelectedText` on text
+    ///   fields (edit actions withheld when [`Self::read_only`] is
+    ///   `Some(true)`, WP-16/SEM-07).
+    /// * Exactly one of `Expand`/`Collapse` when an expanded state
+    ///   is present.
+    /// * `CustomAction` when custom actions exist.
+    /// * `ScrollIntoView` on every node, disabled included (the
+    ///   Flutter `showOnScreen` default: assistive-tech navigation to
+    ///   an offscreen node must be answerable by scrolling even when
+    ///   the control itself is disabled).
+    ///
+    /// [`Self::block_user_actions`] withholds every user action except
+    /// `Focus`/`ScrollIntoView`, and [`Self::exclude_semantics`]
+    /// publishes the node hidden (WP-23-5/SEM-02).
     #[must_use]
     pub fn to_accesskit_node(&self) -> Node {
         let role = self.effective_role();
@@ -1039,7 +1074,9 @@ impl SemanticsProperties {
     }
 
     /// Writes the extended (WP-15/SEM-02, WP-28-1/SEM-04) properties
-    /// onto `node`: heading level, link URL, read-only, tooltip,
+    /// onto `node`.
+    ///
+    /// This covers heading level, link URL, read-only, tooltip,
     /// required, validation state, language, controlled nodes, the
     /// state-description hint/overrides, the `identifier` test id, and
     /// the character lengths — each set when present, cleared when
@@ -1131,15 +1168,18 @@ impl SemanticsProperties {
     }
 
     /// Adds the platform actions this control can honour (see
-    /// [`Self::to_accesskit_node`]). Disabled nodes advertise only
-    /// `ScrollIntoView`: Flutter's `showOnScreen` is not gated on the
-    /// enabled flag, so assistive-tech navigation must still be able
-    /// to scroll a disabled node into view. Blocked nodes
-    /// ([`Self::block_user_actions`], WP-23-5/SEM-02) advertise only
-    /// `Focus` (interactive roles) plus `ScrollIntoView`: Flutter
-    /// masks every pointer-related user action off a blocked node
-    /// (`_kUnblockedUserActions`, `semantics.dart:157-159`), keeping
-    /// accessibility focus reachable.
+    /// [`Self::to_accesskit_node`]).
+    ///
+    /// Disabled nodes advertise only `ScrollIntoView`: Flutter's
+    /// `showOnScreen` is not gated on the enabled flag, so
+    /// assistive-tech navigation must still be able to scroll a
+    /// disabled node into view.
+    ///
+    /// Blocked nodes ([`Self::block_user_actions`], WP-23-5/SEM-02)
+    /// advertise only `Focus` (interactive roles) plus `ScrollIntoView`:
+    /// Flutter masks every pointer-related user action off a blocked
+    /// node (`_kUnblockedUserActions`, `semantics.dart:157-159`),
+    /// keeping accessibility focus reachable.
     fn advertise_actions(&self, node: &mut Node, role: Role, has_numeric_value: bool) {
         if self.block_user_actions {
             if is_interactive_role(role) {
@@ -1247,12 +1287,16 @@ const fn clamp_numeric(value: f64, min: Option<f64>, max: Option<f64>) -> f64 {
 }
 
 /// Roles that accept keyboard focus and activation (advertised `Click` /
-/// `Focus` actions): `bevy_ui_material`'s interactive set plus spin
-/// buttons, multiline/search/number/password/email/phone/url text
-/// inputs, and the selectable option roles (`MenuItemCheckBox`,
-/// `MenuItemRadio`, `ListBoxOption`, `TreeItem`) and editable combo
-/// boxes/disclosure triangles, which Flutter wires tap/focus handlers
-/// onto just like plain menu items and options.
+/// `Focus` actions).
+///
+/// This is `bevy_ui_material`'s interactive set plus spin buttons,
+/// multiline/search/number/password/email/phone/url text inputs, and
+/// the selectable option roles (`MenuItemCheckBox`, `MenuItemRadio`,
+/// `ListBoxOption`, `TreeItem`).
+///
+/// It also covers editable combo boxes/disclosure triangles, which
+/// Flutter wires tap/focus handlers onto just like plain menu items
+/// and options.
 const fn is_interactive_role(role: Role) -> bool {
     matches!(
         role,
@@ -1287,14 +1331,17 @@ const fn is_interactive_role(role: Role) -> bool {
 ///
 /// Gating rule (WP-15 step 5): with no [`AccessibilityRequested`]
 /// resource (headless hosts that never installed `bevy_a11y`'s plugin)
-/// sync always runs. With the resource present, a windowed app syncs
-/// only once assistive technology has requested accessibility
-/// (`requested.get()`), matching `bevy_a11y`'s contract that tree
-/// updates are only produced on request. Windowless hosts keep
-/// syncing unconditionally: there is no platform tree to spend the
-/// saved string allocations on, and headless tests / parity drivers
-/// read the ECS nodes directly (the same reason upstream Bevy widgets
-/// write their nodes ungated).
+/// sync always runs.
+///
+/// With the resource present, a windowed app syncs only once
+/// assistive technology has requested accessibility (`requested.get()`),
+/// matching `bevy_a11y`'s contract that tree updates are only produced
+/// on request.
+///
+/// Windowless hosts keep syncing unconditionally: there is no
+/// platform tree to spend the saved string allocations on, and
+/// headless tests / parity drivers read the ECS nodes directly (the
+/// same reason upstream Bevy widgets write their nodes ungated).
 pub(crate) fn accessibility_sync_enabled(
     requested: Option<&AccessibilityRequested>,
     has_primary_window: bool,
@@ -1417,15 +1464,20 @@ pub struct AnnounceOverride {
 /// Announces `message` on `entity` without moving focus.
 ///
 /// This is the supported subset of Flutter's
-/// `SemanticsService.sendAnnouncement`: Bevy has no platform
-/// announcement service, so this writes the label and live politeness
-/// onto the entity's [`AccessibilityNode`] (creating a [`Role::Status`]
-/// node when none exists yet) and records an [`AnnounceOverride`] so
-/// the sync layer re-applies the announcement after same-frame
-/// properties rewrites and restores the node's own label/live after
-/// [`ANNOUNCE_TTL_SECS`] (the TTL length is a documented local choice:
-/// Flutter's platform announcement is one-shot and has no dwell).
-/// Re-announcing on an entity replaces the override and restarts the TTL.
+/// `SemanticsService.sendAnnouncement`.
+///
+/// Bevy has no platform announcement service, so this writes the
+/// label and live politeness onto the entity's [`AccessibilityNode`]
+/// (creating a [`Role::Status`] node when none exists yet).
+///
+/// It also records an [`AnnounceOverride`] so the sync layer
+/// re-applies the announcement after same-frame properties rewrites
+/// and restores the node's own label/live after [`ANNOUNCE_TTL_SECS`]
+/// (the TTL length is a documented local choice: Flutter's platform
+/// announcement is one-shot and has no dwell).
+///
+/// Re-announcing on an entity replaces the override and restarts the
+/// TTL.
 ///
 /// An empty `message` is a no-op (WP-16/SEM-06): it neither clears the
 /// node's label nor touches an existing override — the previous
@@ -1456,13 +1508,16 @@ pub fn announce(commands: &mut Commands, entity: Entity, message: &str, live: Li
 ///
 /// Spawns a node carrying `properties` (also inserted as a
 /// [`SemanticsProperties`] component so hosts can mutate it later) and
-/// parents the children under it. Like Flutter's widget
-/// (`Semantics({container = false})`, `basic.dart:7878-7879`), the
-/// carried properties default to `container: false` — a pure
-/// annotation merging upward into the nearest boundary — unless
-/// re-enabled with [`Semantics::container`]; the component
-/// constructor [`SemanticsProperties::new`] keeps `container: true`
-/// for direct component/preset use (WP-23-5/SEM-02).
+/// parents the children under it.
+///
+/// Like Flutter's widget (`Semantics({container = false})`,
+/// `basic.dart:7878-7879`), the carried properties default to
+/// `container: false` — a pure annotation merging upward into the
+/// nearest boundary — unless re-enabled with
+/// [`Semantics::container`].
+///
+/// The component constructor [`SemanticsProperties::new`] keeps
+/// `container: true` for direct component/preset use (WP-23-5/SEM-02).
 pub struct Semantics {
     style: UiStyle,
     properties: SemanticsProperties,
@@ -1581,38 +1636,47 @@ pub struct MergeSemanticsNode;
 /// Merges descendant semantics into its own node (Flutter's
 /// `MergeSemantics`).
 ///
-/// [`crate::a11y::sync_merged_semantics_system`] merges descendant properties into
-/// this widget's node (WP-16/SEM-04, mirroring Flutter's
-/// `SemanticsNode.getSemanticsData` merge, `semantics.dart:4002-4102`):
-/// labels and hints concatenate in hierarchy order (joined with a newline,
-/// wrapping a direction-mismatched part in RLE/LRE + PDF) behind this
-/// widget's own, scalar values/descriptions/
-/// tooltip/language/link are first-wins, flags combine (disabled and
-/// read-only are OR-ed, checked prefers mixed, validation prefers
-/// invalid), controls and custom actions union, heading level keeps
-/// the target's unless unset, and the role is adopted from the first
-/// descendant when this root's role is a placeholder
-/// (`Group`/`Unknown`/`GenericContainer`). The merged properties build
-/// the root node, so descendant values and advertised actions (for
-/// example a child's slider increment) are carried by the root, and
-/// descendant nodes are hidden.
+/// [`crate::a11y::sync_merged_semantics_system`] merges descendant
+/// properties into this widget's node (WP-16/SEM-04, mirroring
+/// Flutter's `SemanticsNode.getSemanticsData` merge,
+/// `semantics.dart:4002-4102`).
+///
+/// * Labels and hints concatenate in hierarchy order (joined with a
+///   newline, wrapping a direction-mismatched part in RLE/LRE + PDF)
+///   behind this widget's own.
+/// * Scalar values/descriptions/tooltip/language/link are first-wins.
+/// * Flags combine (disabled and read-only are OR-ed, checked
+///   prefers mixed, validation prefers invalid).
+/// * Controls and custom actions union.
+/// * Heading level keeps the target's unless unset.
+/// * The role is adopted from the first descendant when this root's
+///   role is a placeholder (`Group`/`Unknown`/`GenericContainer`).
+///
+/// The merged properties build the root node, so descendant values
+/// and advertised actions (for example a child's slider increment)
+/// are carried by the root, and descendant nodes are hidden.
 ///
 /// A descendant label comes from its [`SemanticsProperties`] first,
-/// then its `AccessibilityNode` label, then plain [`Text`](bevy::ui::widget::Text) content for
-/// descendants without semantics of their own (the text fallback is
-/// skipped under an already-labelled ancestor, so a label wrapping its
-/// own text merges only once); descendants without any of those
-/// contribute no label, but their flags/values still merge when they
-/// carry properties. Subtrees under an excluding
-/// `ExcludeSemanticsNode` are pruned (nothing merges out of an
-/// excluded subtree). Nested merge roots merge frame-synchronously:
-/// roots are processed deepest-first from cached effective properties,
-/// so an outer root sees the inner root's fully merged node in the
-/// same frame instead of lagging one frame behind. Removing this
-/// marker (an `on_remove` hook) unhides the descendants and rebuilds
-/// the root node from its own properties. Requires
-/// `sync_merged_semantics_system` after the properties sync (registered
-/// by `UiFoundationPlugin` in that order).
+/// then its `AccessibilityNode` label, then plain
+/// [`Text`](bevy::ui::widget::Text) content for descendants without
+/// semantics of their own (the text fallback is skipped under an
+/// already-labelled ancestor, so a label wrapping its own text merges
+/// only once).
+///
+/// Descendants without any of those contribute no label, but their
+/// flags/values still merge when they carry properties. Subtrees
+/// under an excluding `ExcludeSemanticsNode` are pruned (nothing
+/// merges out of an excluded subtree).
+///
+/// Nested merge roots merge frame-synchronously: roots are processed
+/// deepest-first from cached effective properties, so an outer root
+/// sees the inner root's fully merged node in the same frame instead
+/// of lagging one frame behind.
+///
+/// Removing this marker (an `on_remove` hook) unhides the descendants
+/// and rebuilds the root node from its own properties. Requires
+/// `sync_merged_semantics_system` after the properties sync
+/// (registered by `UiFoundationPlugin` in that order).
 pub struct MergeSemantics {
     style: UiStyle,
     properties: SemanticsProperties,

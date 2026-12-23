@@ -34,11 +34,13 @@
 //! * **Data-only (retained, merged, and preserved across rewrites, but
 //!   never written onto the node):** these fields are **not published
 //!   to AccessKit 0.24 because no carrier exists** for them in that
-//!   version. They are portable data for custom a11y adapters and
-//!   parity tests until an AccessKit upgrade (or a custom action
-//!   payload) provides a carrier — screen readers using the pinned
-//!   AccessKit 0.24 node never announce them, and no node property
-//!   should be read as carrying them.
+//!   version.
+//!
+//!   They are portable data for custom a11y adapters and parity tests
+//!   until an AccessKit upgrade (or a custom action payload) provides
+//!   a carrier — screen readers using the pinned AccessKit 0.24 node
+//!   never announce them, and no node property should be read as
+//!   carrying them.
 //!   * `keyboard_key` — AccessKit has no keyboard-key flag/role
 //!     (`Role::Keyboard` is a keyboard container, not a key).
 //!   * `scopes_route` / `names_route` — no AccessKit route-scope /
@@ -80,8 +82,9 @@ pub(crate) const UNICODE_PDF: &str = "\u{202C}";
 /// Directional embedding prefix Flutter's `_concatAttributedString`
 /// prepends to the appended part (`semantics.dart:7235-7262`): when the
 /// appended part's direction differs from the accumulated direction, RTL
-/// parts get `RLE … PDF` and LTR parts `LRE … PDF`. `None` means the
-/// appended part is not wrapped.
+/// parts get `RLE … PDF` and LTR parts `LRE … PDF`.
+///
+/// `None` means the appended part is not wrapped.
 #[must_use]
 pub(crate) fn direction_embedding_prefix(
     accumulated_direction: Option<TextDirection>,
@@ -130,6 +133,9 @@ impl SemanticsInputType {
     }
 }
 
+/// Maps an optional [`SemanticsInputType`] to the [`Role`] it forces.
+///
+/// `None` and [`SemanticsInputType::None`] force no role.
 const fn input_role(input_type: Option<SemanticsInputType>) -> Option<Role> {
     match input_type {
         Some(SemanticsInputType::Text) => Some(Role::TextInput),
@@ -551,6 +557,8 @@ pub(crate) fn is_container_boundary(properties: &SemanticsProperties) -> bool {
             .is_some_and(|identifier| !identifier.is_empty())
 }
 
+/// Merges a boolean flag with OR semantics: `true` wins,
+/// otherwise the first set value is kept.
 fn merge_flag(target: &mut Option<bool>, source: Option<bool>) {
     if source == Some(true) {
         *target = Some(true);
@@ -559,6 +567,8 @@ fn merge_flag(target: &mut Option<bool>, source: Option<bool>) {
     }
 }
 
+/// Merges text first-wins: fills `target` only when it is missing or
+/// empty and `source` is non-empty.
 fn merge_text(target: &mut Option<String>, source: Option<&str>) {
     if target.as_deref().is_none_or(str::is_empty)
         && let Some(text) = source.filter(|text| !text.is_empty())
@@ -567,12 +577,16 @@ fn merge_text(target: &mut Option<String>, source: Option<&str>) {
     }
 }
 
+/// Merges an optional value first-wins: clones `source` into `target`
+/// when `target` is unset.
 fn merge_first<T: Clone>(target: &mut Option<T>, source: Option<&T>) {
     if target.is_none() {
         *target = source.cloned();
     }
 }
 
+/// Merges an input type first-wins: takes the first value that is not
+/// [`SemanticsInputType::None`].
 fn merge_input_type(target: &mut Option<SemanticsInputType>, source: Option<SemanticsInputType>) {
     if matches!(target, None | Some(SemanticsInputType::None))
         && let Some(input_type) =
@@ -583,12 +597,13 @@ fn merge_input_type(target: &mut Option<SemanticsInputType>, source: Option<Sema
 }
 
 /// Concatenates `source` onto `target` following Flutter's
-/// `_concatAttributedString` (`semantics.dart:7235-7262`): a `\n`
-/// separator between non-empty sides, RLE/LRE + PDF directional
-/// embedding around an appended part whose direction differs from the
-/// accumulated direction, and attribute spans shifted by every inserted
-/// byte (embedding prefix, separator) so the spans keep covering their
-/// original text.
+/// `_concatAttributedString` (`semantics.dart:7235-7262`).
+///
+/// A `\n` separator goes between non-empty sides, with RLE/LRE + PDF
+/// directional embedding around an appended part whose direction
+/// differs from the accumulated direction, and attribute spans shifted
+/// by every inserted byte (embedding prefix, separator) so the spans
+/// keep covering their original text.
 fn merge_attributed_text(
     target: &mut Option<AttributedString>,
     source: Option<&AttributedString>,
@@ -655,12 +670,15 @@ fn merge_attributed_first(
 
 /// Merges the WP-28-1/SEM-04 fields following Flutter's
 /// `SemanticsFlags.merge` (boolean flags OR: `true` wins) and
-/// `SemanticsConfiguration.absorb` / `getSemanticsData` merge rules:
-/// scalars (`identifier`, traversal ids, `sort_key`, per-action hints,
-/// increased/decreased values, attributed values) are first-wins;
-/// attributed label/hint concatenate like Flutter's
-/// `_concatAttributedString` (newline separator + RLE/LRE/PDF direction
-/// embedding); `input_type` takes the first non-`None` value.
+/// `SemanticsConfiguration.absorb` / `getSemanticsData` merge rules.
+///
+/// * Scalars (`identifier`, traversal ids, `sort_key`, per-action
+///   hints, increased/decreased values, attributed values) are
+///   first-wins.
+/// * Attributed label/hint concatenate like Flutter's
+///   `_concatAttributedString` (newline separator + RLE/LRE/PDF
+///   direction embedding).
+/// * `input_type` takes the first non-`None` value.
 pub(crate) fn merge_semantics_fields(
     target: &mut SemanticsProperties,
     source: &SemanticsProperties,

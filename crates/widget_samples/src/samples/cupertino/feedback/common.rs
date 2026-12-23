@@ -10,6 +10,7 @@ pub(super) use super::super::shared::{
 };
 use crate::runtime::SampleContext;
 
+/// Spawns a primary-colour caption, wrapping long copy to the parent width.
 pub(super) fn spawn_caption(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,

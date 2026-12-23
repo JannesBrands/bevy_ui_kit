@@ -18,23 +18,31 @@
 //! canonical layouts from the full `MediaQuery.size` (or the pane's
 //! own `constraints.maxWidth`, `material/about.dart:1383-1391`), so
 //! safe-area insets and display-feature splits are never subtracted
-//! a second time (ADAPT-07). Ancestor padding / a
-//! `DisplayFeatureSubScreen` wrapper already deflates the layout
-//! constraints, and [`Md3ViewportContext::effective_width_breakpoint`]
-//! / [`Md3ViewportContext::usable_width_dp`] stay available as
+//! a second time (ADAPT-07).
+//!
+//! Ancestor padding / a `DisplayFeatureSubScreen` wrapper already
+//! deflates the layout constraints, and
+//! [`Md3ViewportContext::effective_width_breakpoint`] /
+//! [`Md3ViewportContext::usable_width_dp`] stay available as
 //! explicit helpers for hosts that resolve against the origin
 //! sub-screen.
 //!
 //! The `resolve_from_constraints` variants are the pane-local form
-//! (WP-19-1/ADAPT-01): they classify from the *raw*
-//! `BoxConstraints.max_width` of the pane itself — exactly Flutter's
+//! (WP-19-1/ADAPT-01).
+//!
+//! They classify from the *raw* `BoxConstraints.max_width` of the
+//! pane itself — exactly Flutter's
 //! `availableWidth = constraints.maxWidth` (`about.dart:1385-1386`) —
 //! with no further inset subtraction, because the incoming
 //! constraints are already deflated by every ancestor's padding in
-//! the layout pass. A `500 dp` pane inside a `1600 dp` window is
-//! therefore compact, and a window resize that leaves the pane size
-//! unchanged cannot reclassify it. Hosts without an incoming
-//! `BoxConstraints` value get the same feed from the measured pane:
+//! the layout pass.
+//!
+//! A `500 dp` pane inside a `1600 dp` window is therefore compact,
+//! and a window resize that leaves the pane size unchanged cannot
+//! reclassify it.
+//!
+//! Hosts without an incoming `BoxConstraints` value get the same
+//! feed from the measured pane:
 //! `sync_adaptive_pane_contexts_system` derives a per-pane
 //! `Md3ViewportContextComponent` from the pane's `ComputedNode`
 //! content box in `UiSystems::PostLayout` (see `adaptive::sync`).
@@ -201,12 +209,15 @@ impl ListDetailScaffold {
     /// constraints of the pane, not from the window
     /// (`material/about.dart:1383-1391`, `availableWidth =
     /// constraints.maxWidth`, lateral only from `840 dp` there; the
-    /// M3 medium threshold of this scaffold is unchanged). No
-    /// safe-area insets are subtracted again: incoming constraints
+    /// M3 medium threshold of this scaffold is unchanged).
+    ///
+    /// No safe-area insets are subtracted again: incoming constraints
     /// already account for ancestor padding, so subtracting them
-    /// here would double-count (re-audit ADAPT-03). An unbounded
-    /// `max_width` (`+∞`, a scrolling pane) passes every threshold
-    /// and classifies extra-large, like Flutter's comparisons.
+    /// here would double-count (re-audit ADAPT-03).
+    ///
+    /// An unbounded `max_width` (`+∞`, a scrolling pane) passes every
+    /// threshold and classifies extra-large, like Flutter's
+    /// comparisons.
     #[must_use]
     pub const fn resolve_from_constraints(
         &self,
@@ -311,8 +322,10 @@ impl SupportingPaneScaffold {
     }
 
     /// Resolves the pane arrangement for the pane's own incoming
-    /// `constraints` (WP-19-1/ADAPT-01): classification reads the raw
-    /// `constraints.max_width` with no inset subtraction, exactly as
+    /// `constraints` (WP-19-1/ADAPT-01).
+    ///
+    /// Classification reads the raw `constraints.max_width` with no
+    /// inset subtraction, exactly as
     /// [`ListDetailScaffold::resolve_from_constraints`] (Flutter's
     /// `LayoutBuilder` pane width, `material/about.dart:1385-1386`).
     #[must_use]
@@ -452,8 +465,9 @@ impl FeedScaffold {
     /// `constraints.max_width` (Flutter's `LayoutBuilder` pane width,
     /// `material/about.dart:1385-1386`): no safe-area insets are
     /// subtracted again, because the incoming constraints are
-    /// already deflated by ancestor padding. An unbounded
-    /// `max_width` classifies extra-large; without a
+    /// already deflated by ancestor padding.
+    ///
+    /// An unbounded `max_width` classifies extra-large; without a
     /// `max_column_width_dp` cap its column width stays unbounded,
     /// exactly the extent the constraints allow.
     #[must_use]

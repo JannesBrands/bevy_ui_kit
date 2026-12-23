@@ -6,6 +6,8 @@ mod button;
 mod common;
 mod context_menu;
 
+/// Routes a Cupertino actions sample id to its page, returning `true` if
+/// handled.
 pub fn spawn(route: &str, cx: &mut SampleContext<'_, '_, '_>) -> bool {
     match route {
         "cupertino-cupertinobutton" => {

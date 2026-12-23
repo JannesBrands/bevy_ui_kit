@@ -1,4 +1,4 @@
-//! `CUP-X02`: CupertinoActionSheet (`cupertino-cupertinoactionsheet`).
+//! `CUP-X02`: `CupertinoActionSheet` (`cupertino-cupertinoactionsheet`).
 
 use bevy::prelude::*;
 use bevy_ui_cupertino::components::containment::{
@@ -17,6 +17,7 @@ use super::common::{
     small_button, spawn_caption, spawn_card, spawn_dark_log_panel, spawn_row, spawn_text_weighted,
 };
 
+/// Selects which action sheet variant a control button presents.
 #[derive(Component, Clone, Copy)]
 enum ActionSheetOpenKind {
     Photo,
@@ -24,6 +25,7 @@ enum ActionSheetOpenKind {
     Locked,
 }
 
+/// Tracks opened, activated, and dismissed counts for the action sheet log panel.
 #[derive(Component, Default)]
 struct ActionSheetLog {
     opened: u32,
@@ -32,6 +34,8 @@ struct ActionSheetLog {
     dismissed: u32,
 }
 
+/// Builds the `CUP-X02` page with buttons that present the three action
+/// sheet variants.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -123,6 +127,8 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Formats the action sheet counters as the single-line text shown in the
+/// log panel.
 fn format_log(log: &ActionSheetLog) -> String {
     let last = if log.last_action.is_empty() {
         "none yet"
@@ -135,6 +141,8 @@ fn format_log(log: &ActionSheetLog) -> String {
     )
 }
 
+/// Logs an activated action sheet action and starts dismissal when the
+/// cancel card is used.
 #[allow(
     clippy::too_many_arguments,
     reason = "observer reads label text and dismisses the owning sheet"
@@ -182,6 +190,8 @@ fn on_sheet_action_activated(
     }
 }
 
+/// Increments the dismissed count and removes the barrier subtree after an
+/// action sheet closes.
 fn on_action_sheet_dismissed(
     event: On<CupertinoActionSheetDismissed>,
     parents: Query<&ChildOf>,

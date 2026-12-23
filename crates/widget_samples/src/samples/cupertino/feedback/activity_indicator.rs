@@ -1,4 +1,4 @@
-//! `CUP-B01`: CupertinoActivityIndicator
+//! `CUP-B01`: `CupertinoActivityIndicator`
 //! (`cupertino-cupertinoactivityindicator`).
 
 use bevy::prelude::*;
@@ -17,6 +17,8 @@ use super::common::{
     spawn_row, spawn_scroll_body, spawn_text, spawn_text_weighted,
 };
 
+/// Stores the live spinner radius, progress, spinning flag, and tick colour
+/// choice.
 #[derive(Component, Clone, Copy)]
 struct ActivityDemoState {
     radius: f32,
@@ -36,29 +38,37 @@ impl Default for ActivityDemoState {
     }
 }
 
+/// Marks the live spinner rebuilt from the demo controls.
 #[derive(Component)]
 struct InteractiveActivity;
 
+/// Identifies which activity slider produced a change event.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 enum ActivitySliderKind {
     Radius,
     Progress,
 }
 
+/// Identifies the tick colour segmented control on change events.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 enum ActivityColorControl {
     Color,
 }
 
+/// Marks the status line that describes the current spinner settings.
 #[derive(Component)]
 struct ActivityStatus;
 
+/// Marks the button that toggles spinner rotation on and off.
 #[derive(Component)]
 struct SpinToggleButton;
 
+/// Marks the switch that toggles reduced motion for the spinner.
 #[derive(Component)]
 struct ReducedMotionSwitch;
 
+/// Builds the `CUP-B01` page with a live spinner, its controls, and static
+/// variants.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -235,6 +245,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     }
 }
 
+/// Returns the display name for a tick colour mode index used in the status line.
 fn color_name(mode: u32) -> &'static str {
     match mode {
         1 => "system red",
@@ -244,6 +255,7 @@ fn color_name(mode: u32) -> &'static str {
     }
 }
 
+/// Formats the spinner mode, radius, progress, and colour as status panel text.
 fn format_status(state: ActivityDemoState, theme: &CupertinoThemeData) -> String {
     let mode = if state.animating {
         "spinning"
@@ -261,6 +273,7 @@ fn format_status(state: ActivityDemoState, theme: &CupertinoThemeData) -> String
     )
 }
 
+/// Applies the demo state to the live spinner and refreshes the status text.
 fn apply_activity_demo(
     theme: &CupertinoThemeData,
     state: ActivityDemoState,
@@ -290,6 +303,7 @@ fn apply_activity_demo(
     }
 }
 
+/// Updates the spinner radius from the slider and reapplies the demo state.
 fn on_radius_changed(
     changed: On<CupertinoSliderChanged>,
     controls: Query<&ActivitySliderKind>,
@@ -314,6 +328,7 @@ fn on_radius_changed(
     }
 }
 
+/// Pauses rotation and sets the determinate progress from the slider value.
 fn on_progress_changed(
     changed: On<CupertinoSliderChanged>,
     controls: Query<&ActivitySliderKind>,
@@ -339,6 +354,8 @@ fn on_progress_changed(
     }
 }
 
+/// Updates the tick colour mode from the segmented control and reapplies the
+/// demo state.
 fn on_color_changed(
     changed: On<CupertinoSegmentedChanged>,
     controls: Query<&ActivityColorControl>,
@@ -363,6 +380,7 @@ fn on_color_changed(
     }
 }
 
+/// Toggles spinner rotation and resets progress to full when spinning resumes.
 fn on_toggle_spin(
     event: On<CupertinoActivated>,
     buttons: Query<&SpinToggleButton>,
@@ -396,6 +414,7 @@ fn on_toggle_spin(
     }
 }
 
+/// Applies the reduced motion switch value to the theme and refreshes the spinner.
 fn on_reduced_motion_changed(
     changed: On<CupertinoSwitchChanged>,
     switches: Query<&ReducedMotionSwitch>,

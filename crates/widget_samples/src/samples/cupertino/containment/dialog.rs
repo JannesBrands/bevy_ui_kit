@@ -1,4 +1,4 @@
-//! `CUP-X01`: CupertinoAlertDialog + DialogAction
+//! `CUP-X01`: `CupertinoAlertDialog` + `DialogAction`
 //! (`cupertino-cupertinoalertdialog-dialogaction`).
 
 use bevy::prelude::*;
@@ -18,6 +18,7 @@ use super::common::{
     spawn_text_weighted,
 };
 
+/// Selects which alert dialog variant a control button presents.
 #[derive(Component, Clone, Copy)]
 enum DialogOpenKind {
     Two,
@@ -25,6 +26,7 @@ enum DialogOpenKind {
     Locked,
 }
 
+/// Tracks opened, activated, and dismissed counts for the alert dialog log panel.
 #[derive(Component, Default)]
 struct DialogLog {
     opened: u32,
@@ -33,6 +35,8 @@ struct DialogLog {
     dismissed: u32,
 }
 
+/// Builds the `CUP-X01` page with buttons that present the three alert
+/// dialog variants.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -112,6 +116,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Formats the dialog counters as the single-line text shown in the log panel.
 fn format_log(log: &DialogLog) -> String {
     let last = if log.last_action.is_empty() {
         "none yet"
@@ -124,6 +129,8 @@ fn format_log(log: &DialogLog) -> String {
     )
 }
 
+/// Logs an activated dialog action and dismisses locked dialogs whose
+/// barrier cannot close them.
 #[allow(
     clippy::too_many_arguments,
     reason = "observer walks to the owning dialog state to dismiss a locked dialog"
@@ -185,6 +192,8 @@ fn on_dialog_action_activated(
     }
 }
 
+/// Increments the dismissed count and removes the barrier subtree after a
+/// dialog closes.
 fn on_dialog_dismissed(
     event: On<CupertinoAlertDialogDismissed>,
     parents: Query<&ChildOf>,

@@ -19,14 +19,18 @@ use std::collections::{HashMap, HashSet};
 ///
 /// Flutter's `BlockSemantics{blocking}` (`basic.dart:8067-8103`): while
 /// `blocking` is true, every semantic entity painted before this one in
-/// its semantic container — the `Children`-order depth-first subtree of
-/// the nearest ancestor semantics boundary (or the topmost ancestor when
-/// none carries boundary properties), stopping at the blocker — has its
-/// root node hidden, so assistive technology cannot reach what sits
-/// behind the blocking widget (a modal barrier, an open drawer),
-/// including cousins in earlier sibling subtrees. Ancestors of the
-/// blocker stay exposed. Unblocking (or removing the component)
-/// restores exactly the nodes this blocker hid. The
+/// its semantic container has its root node hidden.
+///
+/// The painted-before set is the `Children`-order depth-first subtree
+/// of the nearest ancestor semantics boundary (or the topmost ancestor
+/// when none carries boundary properties), stopping at the blocker.
+///
+/// Assistive technology therefore cannot reach what sits behind the
+/// blocking widget (a modal barrier, an open drawer), including
+/// cousins in earlier sibling subtrees.
+///
+/// Ancestors of the blocker stay exposed. Unblocking (or removing the
+/// component) restores exactly the nodes this blocker hid. The
 /// [`BlockSemantics`](crate::layout::BlockSemantics) builder inserts
 /// this component on its root (WP-16/SEM-04, WP-29-1/SEM-05).
 #[derive(Component, Debug, Clone, PartialEq, Eq)]
@@ -106,9 +110,10 @@ fn nearest_semantics_container(
 }
 
 /// Every semantic entity painted before `blocker` in its container's
-/// `Children`-order depth-first paint order (WP-29-1/SEM-05): the walk
-/// starts at the container's children, stops when it reaches the
-/// blocker, skips the blocker's ancestors (they stay exposed), and
+/// `Children`-order depth-first paint order (WP-29-1/SEM-05).
+///
+/// The walk starts at the container's children, stops when it reaches
+/// the blocker, skips the blocker's ancestors (they stay exposed), and
 /// collects descendants of earlier sibling branches — including cousins
 /// in other subtrees — that own a node or carry properties.
 fn semantic_entities_painted_before(
@@ -164,20 +169,26 @@ fn semantic_entities_painted_before(
 /// `Children`-order depth-first paint order (earlier siblings and their
 /// descendants, including cousins in other subtrees) and records them
 /// on the blocker for exact restore when the toggle lifts or the
-/// blocker is removed. Entities carrying properties but no node yet
-/// receive a hidden node built from their properties, so the block holds
-/// even before the properties sync reaches them.
+/// blocker is removed.
+///
+/// Entities carrying properties but no node yet receive a hidden node
+/// built from their properties, so the block holds even before the
+/// properties sync reaches them.
 ///
 /// The pass diffs the globally desired blocked set (the union over all
 /// still-blocking blockers, first blocker in iteration order owns each
 /// entity) against the previously recorded union and only writes the
-/// difference: entities that leave the set are exposed, entities that
-/// enter (or whose node state actually differs) are hidden, and an
-/// unchanged blocked set writes nothing — no per-frame
-/// clear-and-re-hide churn on the blocked nodes. With several blockers
-/// covering the same entity, ownership sits with the first one; when it
-/// lifts, the next still-blocking blocker's desired set keeps (or
-/// re-acquires) the entity in the same pass.
+/// difference.
+///
+/// Entities that leave the set are exposed, entities that enter (or
+/// whose node state actually differs) are hidden, and an unchanged
+/// blocked set writes nothing — no per-frame clear-and-re-hide churn
+/// on the blocked nodes.
+///
+/// With several blockers covering the same entity, ownership sits
+/// with the first one; when it lifts, the next still-blocking
+/// blocker's desired set keeps (or re-acquires) the entity in the same
+/// pass.
 pub fn sync_blocked_semantics_system(
     mut commands: Commands,
     requested: Option<Res<AccessibilityRequested>>,

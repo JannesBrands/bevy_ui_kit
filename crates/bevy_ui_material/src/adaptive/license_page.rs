@@ -3,17 +3,21 @@
 //! Mirrors Flutter's `LicensePage` / `showLicensePage`
 //! (`material/about.dart:294-318,599-695`): a page headed by the
 //! application name/version/legalese, followed by the software
-//! licenses in use. Flutter feeds the list from its global
-//! `LicenseRegistry`; this crate deliberately has **no license
-//! registry coupling** — the host supplies the entries as
-//! [`Md3LicenseEntry`] values (name + text, kept in host order;
-//! Flutter's registry sorts packages alphabetically).
+//! licenses in use.
+//!
+//! Flutter feeds the list from its global `LicenseRegistry`; this
+//! crate deliberately has **no license registry coupling** — the
+//! host supplies the entries as [`Md3LicenseEntry`] values (name +
+//! text, kept in host order; Flutter's registry sorts packages
+//! alphabetically).
 //!
 //! The entries render inside a foundation scroll viewport on a
 //! Material surface (max width 600 dp, like Flutter's centered
 //! `ConstrainedBox`), so long license texts scroll instead of
-//! overflowing. [`Md3LicensePage::spawn_dialog`] hosts the page in
-//! an [`Md3Dialog`] (the Bevy equivalent of Flutter pushing a page
+//! overflowing.
+//!
+//! [`Md3LicensePage::spawn_dialog`] hosts the page in an
+//! [`Md3Dialog`] (the Bevy equivalent of Flutter pushing a page
 //! route); its back action then also dismisses that dialog. A
 //! standalone spawn only emits [`Md3LicenseBackRequested`] so the
 //! host's own navigation decides.

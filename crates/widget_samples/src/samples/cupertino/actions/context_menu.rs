@@ -1,4 +1,4 @@
-//! `CUP-A02`: CupertinoContextMenu (`cupertino-cupertinocontextmenu`).
+//! `CUP-A02`: `CupertinoContextMenu` (`cupertino-cupertinocontextmenu`).
 
 use bevy::prelude::*;
 use bevy::text::{FontSize, FontWeight, TextFont};
@@ -17,11 +17,14 @@ use super::common::{
     spawn_text_weighted,
 };
 
+/// Holds the selection count for the action log text in this sample.
 #[derive(Component)]
 struct ContextMenuLog {
     count: u32,
 }
 
+/// Builds the `CUP-A02` page with previewed context menus and an action
+/// selection log.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -197,6 +200,8 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     );
 }
 
+/// Updates the action log when a `CupertinoContextMenuAction` fires
+/// `CupertinoActivated`.
 fn on_context_action(
     event: On<CupertinoActivated>,
     actions: Query<&CupertinoContextMenuAction>,

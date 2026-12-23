@@ -13,9 +13,11 @@ use crate::runtime::SampleContext;
 /// Spawns a caption, wrapping long copy to the parent width.
 ///
 /// Explanatory captions use the primary `LABEL` colour rather than
-/// `SECONDARY_LABEL`: at 13 dp the secondary token (153-alpha grey)
-/// blends to only ~3.4:1 on the light card background, below the WCAG
-/// AA 4.5:1 floor for small informational text (audit B1).
+/// `SECONDARY_LABEL`.
+///
+/// At 13 dp, the secondary token (153-alpha grey) blends to only
+/// ~3.4:1 on the light card background. That is below the WCAG AA
+/// 4.5:1 floor for small informational text (audit B1).
 pub(super) fn spawn_caption(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,

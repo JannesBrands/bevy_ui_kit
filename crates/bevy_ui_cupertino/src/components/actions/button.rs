@@ -1,3 +1,6 @@
+//! `CupertinoButton`: the button component, its size and variant
+//! styles, press-fade state, and pointer and focus observers.
+
 use super::button_pointer::point_inside_inflated;
 use super::{
     AlignItems, BackgroundColor, ChildOf, Commands, Component, ComputedNode, CupertinoBgColor,
@@ -55,10 +58,11 @@ pub const CUPERTINO_BUTTON_RELEASE_FADE_SECS: f32 = 0.18;
 /// controller whose value is additionally shaped by `Curves.decelerate`
 /// (`button.dart:342-349`): each leg's value is
 /// `decelerate(inner_curve(progress))` (see
-/// [`CupertinoButtonState::advance`]). The per-leg durations (120 ms
-/// press / 180 ms release) override the 200 ms base in `animateTo`, so
-/// this constant stays for parity with the Flutter source rather than
-/// as a fade duration.
+/// [`CupertinoButtonState::advance`]).
+///
+/// The per-leg durations (120 ms press / 180 ms release) override the
+/// 200 ms base in `animateTo`, so this constant stays for parity with
+/// the Flutter source rather than as a fade duration.
 pub const CUPERTINO_BUTTON_CONTROLLER_SECS: f32 = 0.2;
 
 // ── Activation event ────────────────────────────────────────────────────
@@ -140,7 +144,8 @@ impl CupertinoButtonSize {
         }
     }
 
-    /// Size derived from a variant when no size was chosen explicitly:
+    /// Size derived from a variant when no size was chosen explicitly.
+    ///
     /// `Large` for every variant (Flutter's `sizeStyle` default,
     /// `button.dart:113` — a tinted button is 20x16 padding, radius 12,
     /// min 44 unless the host opts into `Medium` explicitly).
@@ -210,15 +215,18 @@ impl CupertinoButtonAlignment {
 ///
 /// Spawned on the label child only (explicit
 /// [`CupertinoWidgetContent`] replaces the label and carries no
-/// marker). The carried [`CupertinoButtonSize`] selects the bound
-/// theme text style — `action` (17 pt) for every size except
-/// `Small`, which binds `actionSmall` (15 pt), mirroring Flutter's
-/// button text-style derivation (`cupertino/button.dart:501-505` +
-/// `cupertino/text_theme.dart`) — so
-/// `sync_cupertino_button_fonts_system` can re-derive the label size
-/// from the style's base size at the resolved subtree scale on
-/// every Dynamic Type change, never back-dividing an
-/// already-scaled `TextFont` size.
+/// marker).
+///
+/// The carried [`CupertinoButtonSize`] selects the bound theme text
+/// style — `action` (17 pt) for every size except `Small`, which binds
+/// `actionSmall` (15 pt), mirroring Flutter's button text-style
+/// derivation (`cupertino/button.dart:501-505` +
+/// `cupertino/text_theme.dart`).
+///
+/// `sync_cupertino_button_fonts_system` can then re-derive the label
+/// size from the style's base size at the resolved subtree scale on
+/// every Dynamic Type change, never back-dividing an already-scaled
+/// `TextFont` size.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CupertinoButtonLabel {
     /// Size style selecting the bound `action`/`actionSmall` style.
@@ -314,9 +322,10 @@ pub struct CupertinoButton {
     /// Optional leading icon glyph.
     pub icon: Option<CupertinoIcon>,
     /// Arbitrary child content (Flutter's `child: Widget`,
-    /// `cupertino/button.dart:172`); `None` (the default) renders the
-    /// legacy `label`/`icon` pair, `Some` replaces both at spawn
-    /// (WP-11, C11).
+    /// `cupertino/button.dart:172`).
+    ///
+    /// `None` (the default) renders the legacy `label`/`icon` pair,
+    /// `Some` replaces both at spawn (WP-11, C11).
     pub content: Option<CupertinoWidgetContent>,
     /// Whether the button rejects pointer, keyboard, and semantic input.
     pub disabled: bool,
@@ -344,13 +353,17 @@ pub struct CupertinoButton {
     /// nullable `pressedOpacity`, default 0.4; `None` pins the fade
     /// target at 1.0 so custom effects can own the press visual).
     pub pressed_opacity: Option<f32>,
-    /// Tap-move slop in logical pixels. The default is platform-shaped
+    /// Tap-move slop in logical pixels.
+    ///
+    /// The default is platform-shaped
     /// ([`CUPERTINO_BUTTON_DEFAULT_PRESS_SLOP_DP`]: 70 dp on
     /// iOS/Android, 0 = exact bounds on desktop, Flutter's
-    /// `tapMoveSlop()`, `button.dart:301-308`). With a positive slop the
-    /// press survives excursions within the bounds inflated by this
-    /// many pixels and re-presses on return; an explicit
-    /// [`Self::press_slop`] builder call overrides the default.
+    /// `tapMoveSlop()`, `button.dart:301-308`).
+    ///
+    /// With a positive slop the press survives excursions within the
+    /// bounds inflated by this many pixels and re-presses on return;
+    /// an explicit [`Self::press_slop`] builder call overrides the
+    /// default.
     pub press_slop: f32,
     /// Whether a long press emits [`CupertinoButtonLongPress`]
     /// (Flutter registers the long-press recognizer only when
@@ -363,9 +376,11 @@ pub struct CupertinoButton {
     /// Explicit foreground override.
     pub foreground: Option<CupertinoDynamicColor>,
     /// Explicit focus-outline colour (Flutter's `focusColor`,
-    /// `button.dart:259`); `None` derives the halo from the resolved
-    /// background (or `activeBlue` for plain buttons) exactly like
-    /// Flutter's `_effectiveFocusOutlineColor` (`button.dart:490-499`).
+    /// `button.dart:259`).
+    ///
+    /// `None` derives the halo from the resolved background (or
+    /// `activeBlue` for plain buttons) exactly like Flutter's
+    /// `_effectiveFocusOutlineColor` (`button.dart:490-499`).
     pub focus_color: Option<CupertinoDynamicColor>,
     /// Whether the button claims input focus at spawn (Flutter's
     /// `autofocus`, `button.dart:271`).
@@ -471,6 +486,7 @@ impl CupertinoButton {
 
     /// Sets the explicit non-square minimum size (Flutter's
     /// `minimumSize`); `None` restores the legacy square `min_size`.
+    ///
     /// The explicit value wins over the size-derived minimum.
     #[must_use]
     pub const fn minimum_size(mut self, minimum_size: Option<(f32, f32)>) -> Self {
@@ -478,10 +494,11 @@ impl CupertinoButton {
         self
     }
 
-    /// Effective `(width, height)` minimum: the explicit
-    /// [`Self::minimum_size`] when set, else the legacy square
-    /// [`Self::min_size`] (which [`Self::size`] keeps synced to the
-    /// size default while untouched).
+    /// Effective `(width, height)` minimum.
+    ///
+    /// It is the explicit [`Self::minimum_size`] when set, else the
+    /// legacy square [`Self::min_size`] (which [`Self::size`] keeps
+    /// synced to the size default while untouched).
     #[must_use]
     pub const fn effective_minimum_size(&self) -> (f32, f32) {
         match self.minimum_size {
@@ -499,8 +516,9 @@ impl CupertinoButton {
 
     /// Sets the tap-move slop in logical pixels, overriding the
     /// platform default ([`CUPERTINO_BUTTON_DEFAULT_PRESS_SLOP_DP`]:
-    /// 70 dp on iOS/Android, 0 = exact desktop bounds). Pass
-    /// `0.0` for exact-bounds behaviour on mobile or
+    /// 70 dp on iOS/Android, 0 = exact desktop bounds).
+    ///
+    /// Pass `0.0` for exact-bounds behaviour on mobile or
     /// [`CUPERTINO_BUTTON_TAP_MOVE_SLOP_DP`] (70 dp) on desktop.
     #[must_use]
     pub const fn press_slop(mut self, press_slop: f32) -> Self {
@@ -524,9 +542,10 @@ impl CupertinoButton {
     }
 
     /// Sets arbitrary child content (Flutter's `child`, WP-11/C11),
-    /// replacing the `label`/`icon` rendering at spawn. The label
-    /// string remains the accessibility label unless the content is
-    /// text, whose string takes over the semantics label.
+    /// replacing the `label`/`icon` rendering at spawn.
+    ///
+    /// The label string remains the accessibility label unless the
+    /// content is text, whose string takes over the semantics label.
     #[must_use]
     pub fn content(mut self, content: CupertinoWidgetContent) -> Self {
         self.content = Some(content);
@@ -694,10 +713,11 @@ impl CupertinoButton {
     /// (`button.dart:484-488`): filled buttons keep the contrasting
     /// colour there, and plain/tinted fall back to `tertiaryLabel` —
     /// measured effective contrast over the painted disabled surface
-    /// is 1.73 / ~1.6 / ~1.1 (audit F02), unreadable. Disabled buttons
-    /// therefore paint `SECONDARY_LABEL` on every variant
-    /// (>= 2.5:1 over the disabled fill in light and dark), while the
-    /// disabled background stays the muted tertiary fill.
+    /// is 1.73 / ~1.6 / ~1.1 (audit F02), unreadable.
+    ///
+    /// Disabled buttons therefore paint `SECONDARY_LABEL` on every
+    /// variant (>= 2.5:1 over the disabled fill in light and dark),
+    /// while the disabled background stays the muted tertiary fill.
     #[must_use]
     pub const fn resolved_foreground(&self, theme: &CupertinoThemeData) -> CupertinoDynamicColor {
         if let Some(foreground) = self.foreground {
@@ -715,16 +735,20 @@ impl CupertinoButton {
     /// Spawns the button under `parent` and returns its root entity.
     ///
     /// The root is a [`GestureDetector`] surface carrying [`Self`] and
-    /// [`CupertinoButtonState`]. Colour bindings are attached instead of only
-    /// resolved colours, so theme changes re-resolve them; the resolved colours
-    /// are seeded alongside so the first frame paints correctly even before the
-    /// foundations sync runs. [`crate::foundation::UiOpacity`] is attached at
-    /// rest at `1.0` (the press fade then just rewrites it in place): the
-    /// theme plugin orders opacity propagation after the theme-colour sync
-    /// (`OpacityPropagationSet` edge in `CupertinoThemePlugin`), and
-    /// propagation recaptures its base when a theme rewrite lands a new
-    /// authored colour, so an idle button no longer risks freezing a
-    /// not-yet-resolved seed colour as its dimming base.
+    /// [`CupertinoButtonState`]. Colour bindings are attached instead of
+    /// only resolved colours, so theme changes re-resolve them; the
+    /// resolved colours are seeded alongside so the first frame paints
+    /// correctly even before the foundations sync runs.
+    ///
+    /// [`crate::foundation::UiOpacity`] is attached at rest at `1.0`
+    /// (the press fade then just rewrites it in place).
+    ///
+    /// The theme plugin orders opacity propagation after the
+    /// theme-colour sync (`OpacityPropagationSet` edge in
+    /// `CupertinoThemePlugin`), and propagation recaptures its base
+    /// when a theme rewrite lands a new authored colour, so an idle
+    /// button no longer risks freezing a not-yet-resolved seed colour
+    /// as its dimming base.
     #[must_use]
     pub fn spawn(
         &self,
@@ -856,15 +880,20 @@ impl CupertinoButton {
 }
 
 /// Stamps the spawn-time focus/cursor projection of `button` onto its
-/// root (CUP-04): disabled buttons get [`InteractionDisabled`] only;
-/// enabled buttons become the tab stop carrying the keyboard-only
-/// focus halo — an explicit `focus_color` paints verbatim
-/// ([`CupertinoFocusHaloExactColor`]), otherwise the halo basis is the
+/// root (CUP-04).
+///
+/// Disabled buttons get [`InteractionDisabled`] only; enabled buttons
+/// become the tab stop carrying the keyboard-only focus halo.
+///
+/// An explicit `focus_color` paints verbatim
+/// ([`CupertinoFocusHaloExactColor`]); otherwise the halo basis is the
 /// resolved background (plain buttons fall back to `activeBlue`),
 /// matching Flutter's `_effectiveFocusOutlineColor`
 /// (`button.dart:490-499`) — plus `autofocus` focus claim and the
-/// resolved mouse cursor. The existing `Outline` paint sync owns the
-/// ring, so a focus change never shifts layout.
+/// resolved mouse cursor.
+///
+/// The existing `Outline` paint sync owns the ring, so a focus change
+/// never shifts layout.
 fn stamp_button_focus_and_cursor(
     button: &CupertinoButton,
     entity: &mut bevy::ecs::system::EntityCommands<'_>,
@@ -903,11 +932,13 @@ fn stamp_button_focus_and_cursor(
 }
 
 /// Spawns the button's optional leading icon glyph at its explicit
-/// local size (`font_size * 1.2`, Flutter's
-/// `IconTheme.of(context).copyWith(size:)` merge,
-/// `cupertino/button.dart:506-511` — WP-28-1/CUP-F06: the explicit
-/// size wins over an ambient `icon_theme.size`), applying the
-/// theme's font variations and opacity dimming to `foreground`.
+/// local size (`font_size * 1.2`).
+///
+/// The size follows Flutter's `IconTheme.of(context).copyWith(size:)`
+/// merge (`cupertino/button.dart:506-511`; WP-28-1/CUP-F06): the
+/// explicit size wins over an ambient `icon_theme.size`, and the
+/// theme's font variations and opacity dimming apply to `foreground`.
+///
 /// The button font sync owns live re-resolution of this glyph.
 fn spawn_leading_icon(
     commands: &mut Commands,
@@ -944,7 +975,9 @@ fn tinted_background(primary: CupertinoDynamicColor) -> CupertinoDynamicColor {
 }
 
 /// Foundation semantics preset for a button-like entity (WP-15,
-/// SEM-01): `Role::Button` plus the optional label and disabled flag
+/// SEM-01).
+///
+/// It is `Role::Button` plus the optional label and disabled flag
 /// as [`SemanticsProperties`], so the node content is built by the
 /// foundation's single implementation.
 ///
@@ -990,8 +1023,10 @@ pub struct CupertinoButtonPendingFade {
 /// Press/fade state of a [`CupertinoButton`].
 ///
 /// The state machine is pure ECS data: pointer observers start a fade and
-/// [`crate::components::actions::step_cupertino_button_fades_system`] advances [`Self::opacity`] toward
-/// [`Self::target_opacity`]. [`crate::foundation::UiOpacity`] is kept in sync for the opacity
+/// [`crate::components::actions::step_cupertino_button_fades_system`]
+/// advances [`Self::opacity`] toward [`Self::target_opacity`].
+///
+/// [`crate::foundation::UiOpacity`] is kept in sync for the opacity
 /// propagation primitive. A target requested while a fade is running is
 /// queued in [`Self::pending_fade`] and starts only once the running
 /// fade completes (Flutter's `_animate`/`ticker.then`,
@@ -1009,6 +1044,7 @@ pub struct CupertinoButtonState {
     /// Current opacity in `0.0..=1.0`.
     pub opacity: f32,
     /// Active press/release fade (120 ms press fade, 180 ms release fade).
+    ///
     /// Its `curve` is the inner `animateTo` curve; the rendered
     /// [`Self::opacity`] composes `Curves.decelerate` over it.
     pub fade: TimedCurve,
@@ -1017,19 +1053,24 @@ pub struct CupertinoButtonState {
     pub pending_fade: Option<CupertinoButtonPendingFade>,
     /// `true` while the pointer is held down (the tap is in progress),
     /// even when a slop excursion has temporarily un-pressed the button.
+    ///
     /// Cleared by release/cancel; gates the slop re-press.
     pub held: bool,
     /// `true` once this hold phase emitted
     /// [`CupertinoButtonLongPress`]; suppresses the click activation
-    /// belonging to this hold and any repeat long-press emission. The
-    /// flag is *not* cleared by [`Self::release`]/[`Self::cancel`]: the
-    /// click `GestureActivated` for the hold can only be recognised
-    /// (and consumed) while it is still set, so it is cleared by that
-    /// consumption, by the tap-cancelled observer (no click follows a
-    /// cancelled tap), by the pointer drag-end observer (the press
-    /// fully ended; any follow-up click was already dispatched), or by
-    /// the next press ([`Self::press`]). A keyboard/semantic activation
-    /// after the hold therefore fires exactly once the token is gone.
+    /// belonging to this hold and any repeat long-press emission.
+    ///
+    /// The flag is *not* cleared by [`Self::release`]/[`Self::cancel`]:
+    /// the click `GestureActivated` for the hold can only be recognised
+    /// (and consumed) while it is still set.
+    ///
+    /// It is cleared by that consumption, by the tap-cancelled observer
+    /// (no click follows a cancelled tap), by the pointer drag-end
+    /// observer (the press fully ended; any follow-up click was already
+    /// dispatched), or by the next press ([`Self::press`]).
+    ///
+    /// A keyboard/semantic activation after the hold therefore fires
+    /// exactly once the token is gone.
     pub long_press_emitted: bool,
 }
 
@@ -1047,11 +1088,14 @@ impl Default for CupertinoButtonState {
     }
 }
 
-/// Rendered value of a button fade leg: Flutter composes each
-/// `animateTo` leg under the controller's outer `Curves.decelerate`
-/// (`button.dart:342-349`), so the leg interpolates by
-/// `decelerate(inner.ease(progress))`. The endpoints are the leg's own
-/// `from`/`to` (a completed leg renders exactly its target).
+/// Rendered value of a button fade leg.
+///
+/// Flutter composes each `animateTo` leg under the controller's outer
+/// `Curves.decelerate` (`button.dart:342-349`), so the leg
+/// interpolates by `decelerate(inner.ease(progress))`.
+///
+/// The endpoints are the leg's own `from`/`to` (a completed leg renders
+/// exactly its target).
 fn decelerate_composed_value(fade: &TimedCurve) -> f32 {
     if fade.is_complete() || fade.duration_secs <= 0.0 {
         return fade.to;
@@ -1062,11 +1106,12 @@ fn decelerate_composed_value(fade: &TimedCurve) -> f32 {
 
 impl CupertinoButtonState {
     /// Accrues muted fade time without writing opacity, promoting a
-    /// queued fade, or reporting completion (WP-27-3/C-L16, ANIM-15):
-    /// the running leg's clock keeps running while the button sits under
-    /// a disabled `TickerMode` gate; the resume step applies the accrued
-    /// delta and promotes any queued leg exactly like a resumed Flutter
-    /// ticker.
+    /// queued fade, or reporting completion (WP-27-3/C-L16, ANIM-15).
+    ///
+    /// The running leg's clock keeps running while the button sits
+    /// under a disabled `TickerMode` gate; the resume step applies the
+    /// accrued delta and promotes any queued leg exactly like a
+    /// resumed Flutter ticker.
     pub fn advance_muted(&mut self, delta_secs: f32, reduced_motion: bool) {
         if !self.active_fade_in_flight() {
             return;
@@ -1123,6 +1168,7 @@ impl CupertinoButtonState {
     /// [`Self::pending_fade`] — latest target wins, and a request for
     /// the running leg's own target clears the queue — and
     /// [`Self::advance`] promotes it when the running leg completes.
+    ///
     /// At rest the fade starts immediately, as before.
     fn start_fade(&mut self, target: f32, duration: f32, curve: EasingCurve) {
         let target = target.clamp(0.0, 1.0);
@@ -1158,12 +1204,16 @@ impl CupertinoButtonState {
     }
 
     /// Ends the press and returns `true` when the release is a valid
-    /// press release (the pointer is still inside and the press is
-    /// live; a slop excursion that un-pressed the button makes the
-    /// release inert). The return value only reports the press
-    /// validity for pure-state callers: the *activation* itself is
-    /// emitted solely from the `GestureActivated` observer (F-14),
-    /// never from the release.
+    /// press release.
+    ///
+    /// The release is valid when the pointer is still inside and the
+    /// press is live; a slop excursion that un-pressed the button
+    /// makes the release inert.
+    ///
+    /// The return value only reports the press validity for
+    /// pure-state callers: the *activation* itself is emitted solely
+    /// from the `GestureActivated` observer (F-14), never from the
+    /// release.
     ///
     /// [`Self::long_press_emitted`] deliberately survives the release
     /// (see its documentation): the click activation belonging to
@@ -1187,7 +1237,9 @@ impl CupertinoButtonState {
     }
 
     /// Cancels the press (drag-away or pointer cancel) and restores
-    /// opacity. Like [`Self::release`], this does not clear
+    /// opacity.
+    ///
+    /// Like [`Self::release`], this does not clear
     /// [`Self::long_press_emitted`] (see its documentation); the
     /// tap-cancelled observer clears it because no click activation
     /// follows a cancelled tap.
@@ -1250,7 +1302,9 @@ impl CupertinoButtonState {
     /// The press fade (120 ms) uses `Curves.easeInOutCubicEmphasized` and the
     /// release/cancel fade (180 ms) uses `Curves.easeOutCubic` as the
     /// inner `animateTo` curves, mirroring Flutter's `_animate`
-    /// (`button.dart:426-447`). Both legs are then composed under the
+    /// (`button.dart:426-447`).
+    ///
+    /// Both legs are then composed under the
     /// controller's outer `Curves.decelerate` (`button.dart:342-349`):
     /// the rendered opacity interpolates by
     /// `decelerate(inner(progress))`, not by `inner(progress)` alone
@@ -1261,8 +1315,10 @@ impl CupertinoButtonState {
     /// leftover delta carries into it, so a press released mid-fade
     /// first finishes dimming to the pressed opacity and only then
     /// fades back — Flutter's `ticker.then` re-check
-    /// (`button.dart:441-446`). Under reduced motion (or an infinite
-    /// delta, the no-clock signal) the whole queue snaps through.
+    /// (`button.dart:441-446`).
+    ///
+    /// Under reduced motion (or an infinite delta, the no-clock
+    /// signal) the whole queue snaps through.
     ///
     /// Returns `true` when the opacity changed. A zero-duration fade — or any
     /// fade under reduced motion — snaps to its target immediately.
@@ -1319,9 +1375,11 @@ impl CupertinoButtonState {
 // ── Button observers ────────────────────────────────────────────────────
 
 /// Translates Bevy focus gain into [`CupertinoButtonFocusChanged`]
-/// (Flutter's `onFocusChange(true)`). The gain is reported for the
-/// button root itself; a propagated gain from a focusable descendant
-/// (buttons spawn none) does not re-report the root.
+/// (Flutter's `onFocusChange(true)`).
+///
+/// The gain is reported for the button root itself; a propagated gain
+/// from a focusable descendant (buttons spawn none) does not re-report
+/// the root.
 fn on_button_focus_gained(
     gained: On<FocusGained>,
     buttons: Query<&CupertinoButton>,
@@ -1355,9 +1413,13 @@ fn on_button_focus_lost(
 /// The foundation's deferred `GestureTapDown` only flushes when its
 /// arena-lite settles (release, long-press start, or the 100 ms press
 /// deadline in `gesture_pending.rs`), so a fade keyed on it lags the
-/// physical press by up to 100 ms. Flutter's button fades on tap-down
+/// physical press by up to 100 ms.
+///
+/// Flutter's button fades on tap-down
 /// (`button.dart:372-380`) without that wait; the raw `PointerPress`
-/// is the eager equivalent. [`CupertinoButtonState::press`]'s already-pressed guard
+/// is the eager equivalent.
+///
+/// [`CupertinoButtonState::press`]'s already-pressed guard
 /// makes the later deferred tap-down a no-op, so exactly one fade
 /// starts per hold either way (hosts driving `GestureTapDown`
 /// directly keep working through the observer below).
@@ -1433,6 +1495,7 @@ fn on_button_long_press(
 /// `GestureActivated`, which already deduplicates pointer click,
 /// keyboard, and semantic activation through the gesture arena
 /// (tap-cancelled, slop travel, and double-tap suppression included).
+///
 /// The tap-down/up observers only own the press fade, exactly like
 /// Flutter's `_handleTapDown`/`_handleTapUp` opacity animation
 /// (`button.dart:392-416`) while `onPressed` rides the tap recognizer.
@@ -1462,12 +1525,15 @@ fn on_button_tap_up(
 /// Bevy targets `PointerDragEnd` at the press entity wherever the
 /// pointer was released, so this covers releases outside the button
 /// (where no `GestureTapUp` reaches the root) and guarantees the
-/// long-press suppression token cannot outlive the press: in backend
-/// dispatch order (`PointerClick` -> `PointerRelease` ->
+/// long-press suppression token cannot outlive the press.
+///
+/// In backend dispatch order (`PointerClick` -> `PointerRelease` ->
 /// `PointerDragEnd`) any follow-up click activation has already been
 /// consumed by [`on_button_activated`] by the time this runs, and an
-/// outside release has no follow-up at all — either way a later
-/// keyboard/semantic activation must not be swallowed.
+/// outside release has no follow-up at all.
+///
+/// Either way a later keyboard/semantic activation must not be
+/// swallowed.
 fn on_button_pointer_drag_end(
     end: On<PointerDragEnd>,
     mut states: Query<&mut CupertinoButtonState>,
@@ -1497,6 +1563,7 @@ fn on_button_tap_cancelled(
 }
 
 /// Restores opacity when the pointer leaves the button while held.
+///
 /// With an opt-in press slop, leaving the exact bounds only un-presses
 /// (the hold survives within the inflated rect) instead of cancelling.
 fn on_button_pointer_out(
@@ -1570,12 +1637,16 @@ fn on_button_pointer_move(
 /// per accepted activation (pointer click, focused Enter/Space, or
 /// an accessibility `Click` routed through `Activate`) after its
 /// gesture arena has swept tap cancellation, slop travel, and
-/// double-tap rules, so neither the tap-up observer nor a local
+/// double-tap rules.
+///
+/// Neither the tap-up observer nor a local
 /// swallow flag may emit or dedupe anything: press-release, keyboard,
 /// and semantic activation each produce exactly one
 /// `CupertinoActivated` here, in either backend delivery order
 /// (click activation before or after the release's tap-up — the
-/// latter now only paints the fade). This mirrors the Md3 buttons'
+/// latter now only paints the fade).
+///
+/// This mirrors the Md3 buttons'
 /// `On<Activate>` observers and the context-menu actions'
 /// `GestureActivated` observer in this crate.
 ///
@@ -1585,6 +1656,7 @@ fn on_button_pointer_move(
 /// * A fired long press wins this hold (Flutter's recognizer rule):
 ///   the hold's click activation is swallowed and the token
 ///   consumed, so the next keyboard/semantic activation fires.
+///
 /// * A click activation arriving while a hold is live but currently
 ///   un-pressed (a tap-move-slop excursion outside the inflated
 ///   bounds) belongs to that outside release and emits nothing; the

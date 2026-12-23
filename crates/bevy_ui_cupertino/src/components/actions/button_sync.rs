@@ -5,47 +5,62 @@
 //! `MediaQuery.textScaler` changes (`widgets/media_query.dart:325-340`):
 //! the label re-derives its size from the bound action text style
 //! (`action` 17 pt, `actionSmall` 15 pt for small buttons,
-//! `cupertino/button.dart:501-505`), and a subtree
-//! `TextScaler.noScaling` (`painting/text_scaler.dart:32`) holds the
-//! authored size against a scaled theme. This sync is the ECS
-//! equivalent: [`sync_cupertino_button_fonts_system`] re-derives
-//! each [`CupertinoButtonLabel`](super::CupertinoButtonLabel)'s
-//! `TextFont.font_size` from its marker-selected style base at the
-//! entity's resolved factor
+//! `cupertino/button.dart:501-505`).
+//!
+//! A subtree `TextScaler.noScaling` (`painting/text_scaler.dart:32`)
+//! holds the authored size against a scaled theme.
+//!
+//! This sync is the ECS equivalent:
+//! [`sync_cupertino_button_fonts_system`] re-derives each
+//! [`CupertinoButtonLabel`](super::CupertinoButtonLabel)'s
+//! `TextFont.font_size` from its marker-selected style base whenever
+//! any scale input changed.
+//!
+//! The factor is the entity's resolved factor
 //! (`components::shared::resolved_theme_text_scale` — scope
-//! snapshot, driven media-query scaler, nearest subtree scaler)
-//! whenever any scale input changed, plus on the frame a label is
-//! added so a spawn under a `NoScaling` subtree is corrected on
-//! the next frame instead of keeping its globally-scaled spawn
-//! size. Leading icon glyphs (direct children carrying
+//! snapshot, driven media-query scaler, nearest subtree scaler).
+//!
+//! It also runs on the frame a label is added, so a spawn under a
+//! `NoScaling` subtree is corrected on the next frame instead of
+//! keeping its globally-scaled spawn size.
+//!
+//! Leading icon glyphs (direct children carrying
 //! `CupertinoIconGlyph`) follow at the button's bound size × 1.2,
-//! the spawn-time ratio, so label and icon stay in step. That
-//! ratio is the button's *explicit* local size — Flutter merges
+//! the spawn-time ratio, so label and icon stay in step.
+//!
+//! That ratio is the button's *explicit* local size — Flutter merges
 //! `IconTheme.of(context).copyWith(size: fontSize * 1.2)` over the
 //! ambient theme (`cupertino/button.dart:506-511`), so it wins
 //! over an ambient `icon_theme.size` (WP-28-1, CUP-F06 precedence
-//! `size ?? iconTheme.size`); the scoped icon theme's axes and
-//! opacity dimming still apply live. Base sizes and the icon theme
-//! resolve through the nearest `CupertinoThemeScope` snapshot when
-//! one governs the entity (WP-24-7, CUP-F02). The base
-//! size always comes from the theme style, never back-computed
-//! from an already-scaled size, so repeated scale changes
-//! (1.0 → 2.0 → 1.0) round-trip exactly.
+//! `size ?? iconTheme.size`).
+//!
+//! The scoped icon theme's axes and opacity dimming still apply live.
+//!
+//! Base sizes and the icon theme resolve through the nearest
+//! `CupertinoThemeScope` snapshot when one governs the entity
+//! (WP-24-7, CUP-F02). The base size always comes from the theme
+//! style, never back-computed from an already-scaled size, so
+//! repeated scale changes (1.0 → 2.0 → 1.0) round-trip exactly.
 //!
 //! WP-26-5 (CUP-F01/F02/F05): each gated pass also projects the
 //! *whole* effective bound style — font handle (explicit, else the
 //! [`CupertinoFontRegistry`](crate::foundations::font_registry::CupertinoFontRegistry)
-//! entry for the style's family name), slant, OpenType features,
-//! variable-font axes, weight, and tracking — plus the
-//! media-query text overrides (`boldText` → bold weight,
-//! `letterSpacingOverride` → tracking,
+//! entry for the style's family name), slant, `OpenType` features,
+//! variable-font axes, weight, and tracking.
+//!
+//! It also projects the media-query text overrides (`boldText` →
+//! bold weight, `letterSpacingOverride` → tracking,
 //! `lineHeightScaleFactorOverride` → line height;
-//! `widgets/text.dart:731-750`), the decoration components, and
-//! the label colour binding re-derived from the button spec
-//! against the scoped theme (variant/disabled/explicit foreground
-//! precedence preserved, so a filled button keeps its contrasting
-//! colour). Icon children follow the same colour derivation
-//! through the scoped icon theme's opacity dimming.
+//! `widgets/text.dart:731-750`) and the decoration components.
+//!
+//! It also projects the label colour binding re-derived from the
+//! button spec against the scoped theme
+//! (variant/disabled/explicit foreground precedence preserved, so a
+//! filled button keeps its contrasting colour).
+//!
+//! Icon children follow the same colour derivation through the
+//! scoped icon theme's opacity dimming.
+//!
 //! Explicit
 //! [`CupertinoWidgetContent`](crate::components::content::CupertinoWidgetContent)
 //! children carry no label marker and are left alone (their

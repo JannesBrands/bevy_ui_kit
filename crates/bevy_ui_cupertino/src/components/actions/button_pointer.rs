@@ -7,8 +7,9 @@ use bevy_ui_foundation::pointer_to_physical;
 
 /// Whether `point` lies inside the node's rect inflated by `slop`
 /// dp (Flutter's `paintBounds.inflate(tapMoveSlop)`,
-/// `button.dart:392-416`). Corner rounding is ignored at slop
-/// distance.
+/// `button.dart:392-416`).
+///
+/// Corner rounding is ignored at slop distance.
 ///
 /// Slop is a dp length and scales like the node size: in physical
 /// pixels it is `slop / inverse_scale_factor`. Zero slop delegates to

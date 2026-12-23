@@ -1,4 +1,4 @@
-//! `CUP-X05`: CupertinoListTile (`cupertino-cupertinolisttile`).
+//! `CUP-X05`: `CupertinoListTile` (`cupertino-cupertinolisttile`).
 
 use bevy::prelude::*;
 use bevy::ui::BorderRadius;
@@ -17,6 +17,7 @@ use super::common::{
     spawn_scroll_body, spawn_text_weighted,
 };
 
+/// Tracks activation and completion counts for the list tile log panel.
 #[derive(Component, Default)]
 struct TileLog {
     activations: u32,
@@ -24,12 +25,16 @@ struct TileLog {
     last: String,
 }
 
+/// Marks a tile whose pressed state waits for the host to signal tap completion.
 #[derive(Component)]
 struct PendingTapCompletion;
 
+/// Marks the button that completes every pending tile tap.
 #[derive(Component)]
 struct CompleteTapsButton;
 
+/// Builds the `CUP-X05` page with tappable and plain list tile rows in two
+/// sections.
 pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
@@ -141,6 +146,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         .spawn(cx.commands, body, cx.cupertino_theme);
 }
 
+/// Spawns the small blue count badge used as custom trailing content for one tile.
 fn spawn_badge(cx: &mut SampleContext<'_, '_, '_>) -> Entity {
     let theme = cx.cupertino_theme;
     let badge = cx
@@ -166,6 +172,7 @@ fn spawn_badge(cx: &mut SampleContext<'_, '_, '_>) -> Entity {
     badge
 }
 
+/// Formats the tile activation and completion counters as log panel text.
 fn format_log(log: &TileLog) -> String {
     let last = if log.last.is_empty() {
         "none yet"
@@ -178,6 +185,7 @@ fn format_log(log: &TileLog) -> String {
     )
 }
 
+/// Searches a tile subtree for its title text so log lines can name the tile.
 fn find_tile_title(
     root: Entity,
     children: &Query<&Children>,
@@ -197,6 +205,7 @@ fn find_tile_title(
     None
 }
 
+/// Logs a tile activation and marks the tile as awaiting tap completion.
 fn on_tile_activated(
     event: On<CupertinoListTileActivated>,
     children: Query<&Children>,
@@ -214,6 +223,7 @@ fn on_tile_activated(
     commands.entity(event.entity).insert(PendingTapCompletion);
 }
 
+/// Records a completed tile tap in the log panel counters.
 fn on_tile_tap_completed(
     event: On<CupertinoListTileTapCompleted>,
     children: Query<&Children>,
@@ -229,6 +239,8 @@ fn on_tile_tap_completed(
     }
 }
 
+/// Completes every pending tile tap by emitting `CupertinoListTileTapCompleted`
+/// for each one.
 fn on_complete_taps(
     event: On<CupertinoActivated>,
     buttons: Query<&CompleteTapsButton>,
