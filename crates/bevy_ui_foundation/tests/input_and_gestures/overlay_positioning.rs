@@ -18,9 +18,13 @@ use std::time::Duration;
 use bevy::MinimalPlugins;
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::ChildOf;
 use bevy::math::Vec2;
 use bevy::time::TimeUpdateStrategy;
-use bevy::ui::{ComputedNode, Node, PositionType, UiGlobalTransform, Val};
+use bevy::ui::{
+    AlignItems, ComputedNode, ComputedStackIndex, FlexDirection, Node, PositionType,
+    UiGlobalTransform, UiRect, Val,
+};
 use bevy::ui_widgets::popover::{Popover, PopoverPlugin};
 use bevy_ui_foundation::OverlayPortal;
 use bevy_ui_foundation::input::{
@@ -29,6 +33,7 @@ use bevy_ui_foundation::input::{
     anchored_position_in_viewport,
 };
 use bevy_ui_foundation::prelude::*;
+use bevy_ui_foundation::{SelectableTextState, UiSelectableText};
 
 use super::common::{assert_point_close, test_app_with_ui};
 
@@ -268,7 +273,7 @@ fn flip_to_fit_portal_flips_above_anchor_at_bottom_edge_without_popover() {
                     height: Val::Px(20.0),
                     ..Default::default()
                 },
-                bevy::ecs::hierarchy::ChildOf(root),
+                ChildOf(root),
             ))
             .id();
         let portal = OverlayPortalBuilder::new()
@@ -363,7 +368,7 @@ fn popover_matrix_case(
                     height: Val::Px(anchor_size.y),
                     ..Default::default()
                 },
-                bevy::ecs::hierarchy::ChildOf(root),
+                ChildOf(root),
             ))
             .id();
         let portal = OverlayPortalBuilder::new()
@@ -545,7 +550,7 @@ fn explicit_open_position_converts_delegated_portal_to_fallback() {
                     height: Val::Px(20.0),
                     ..Default::default()
                 },
-                bevy::ecs::hierarchy::ChildOf(root),
+                ChildOf(root),
             ))
             .id();
         let portal = OverlayPortalBuilder::new()
@@ -651,7 +656,7 @@ fn delegated_shape_without_foundation_plugin_keeps_foundation_positioning() {
                     height: Val::Px(20.0),
                     ..Default::default()
                 },
-                bevy::ecs::hierarchy::ChildOf(root),
+                ChildOf(root),
             ))
             .id();
         let portal = OverlayPortalBuilder::new()
@@ -710,7 +715,7 @@ fn portal_position_stays_put_without_anchor_motion_and_follows_anchor_moves() {
                     height: Val::Px(20.0),
                     ..Default::default()
                 },
-                bevy::ecs::hierarchy::ChildOf(root),
+                ChildOf(root),
             ))
             .id();
         let portal = OverlayPortalBuilder::new()
@@ -757,4 +762,83 @@ fn portal_position_stays_put_without_anchor_motion_and_follows_anchor_moves() {
     }
     assert_eq!(left_top(&app), (Val::Px(200.0), Val::Px(120.0)));
     assert_ne!(left_top(&app), settled);
+}
+
+/// The toolbar of a selectable text does not cover the text, also if the
+/// text is at the top of its parent. It is painted over what comes later.
+#[test]
+fn selectable_text_toolbars_do_not_cover_the_text() {
+    for (space, above) in [(200.0, true), (0.0, false)] {
+        let mut app = test_app_with_ui();
+        let _ = app.register_interaction_primitives();
+        let mut commands = app.world_mut().commands();
+        let root = commands
+            .spawn(Node {
+                width: Val::Px(800.0),
+                height: Val::Px(600.0),
+                padding: UiRect::top(Val::Px(space)),
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::FlexStart,
+                ..Default::default()
+            })
+            .id();
+        let card = commands
+            .spawn((
+                Node {
+                    width: Val::Px(400.0),
+                    height: Val::Px(150.0),
+                    flex_direction: FlexDirection::Column,
+                    ..Default::default()
+                },
+                ChildOf(root),
+            ))
+            .id();
+        let next = commands
+            .spawn((
+                Node {
+                    width: Val::Px(400.0),
+                    height: Val::Px(150.0),
+                    ..Default::default()
+                },
+                ChildOf(root),
+            ))
+            .id();
+        let text = UiSelectableText::new("hello world")
+            .selection_toolbar(true)
+            .spawn_into(&mut commands, Some(card));
+        app.world_mut().flush();
+        app.world_mut().get_mut::<Node>(text).unwrap().height = Val::Px(20.0);
+        app.update();
+        app.world_mut()
+            .get_mut::<SelectableTextState>(text)
+            .unwrap()
+            .select_all();
+        for _ in 0..5 {
+            app.update();
+        }
+        let portal = app
+            .world_mut()
+            .query::<(Entity, &OverlayPortal)>()
+            .single(app.world())
+            .map(|(entity, portal)| portal.open.then_some(entity))
+            .unwrap()
+            .expect("open");
+        let (text, toolbar) = (laid_out_rect(&app, text), laid_out_rect(&app, portal));
+        assert!(toolbar.height() > 30.0, "the toolbar has a size");
+        let gap = if above {
+            text.min.y - toolbar.max.y
+        } else {
+            toolbar.min.y - text.max.y
+        };
+        assert!(
+            (gap - 8.0).abs() < 1.5,
+            "space {space}: toolbar {toolbar:?} next to the text {text:?}"
+        );
+        let stack = |entity: Entity| {
+            app.world()
+                .get::<ComputedStackIndex>(entity)
+                .map(|index| index.0)
+        };
+        assert!(stack(portal) > stack(next), "space {space}: paint order");
+    }
 }
