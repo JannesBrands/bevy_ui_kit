@@ -1,10 +1,53 @@
 # Md3Fab
 
-`Md3Fab` is the high-emphasis floating action button, created with `Md3Fab::new(Md3IconId::Add)`. Choose one of four diameter tiers with `.size(Md3FabSize::…)`: `Small` (40 dp), `Standard` (the 56 dp default), `Medium` (80 dp), or `Large` (96 dp). `.color(Md3FabColor::…)` selects the container role from `Primary` (default), `Secondary`, `Tertiary`, or the neutral `Surface` role, and `.diameter_dp` overrides the painted diameter while keeping the tap footprint in sync.
+`Md3Fab` is the high-emphasis floating action button. Use it for the main action on a screen.
 
-`.label("Create")` sets the accessible name and `.tooltip("Create")` adds the hover/long-press tooltip. `.lowered(true)` uses the lowered resting elevation, while `.disabled(true)` blocks activation while painting with the enabled colours (Flutter parity). For finer control, chain `.elevation`, `.hover_elevation`, `.pressed_elevation`, `.focused_elevation`, `.disabled_elevation`, `.corner_radius_dp`, `.icon_size_dp`, `.background_color`, `.foreground_color`, or `.theme_data`. `spawn(commands, parent, theme)` produces the headless button footprint, theme-bound elevated surface, ripple, and shape-morph state; activation emits the standard `Activate` event.
+## Usage
 
-The demo shows the four sizes, the four colour roles using a star icon, and the lowered and disabled states. Clicking an enabled FAB updates the status pill with its activation event, so you can verify that the disabled example stays inert.
+Create one with `Md3Fab::new(Md3IconId::Add)`.
+
+Call `.spawn(commands, parent, theme)` to spawn it. Spawning produces the headless button footprint, a theme-bound elevated surface, ripple, and shape-morph state.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.size(Md3FabSize::Small)` | `40 dp` diameter. |
+| `.size(Md3FabSize::Standard)` | `56 dp` diameter. This is the default. |
+| `.size(Md3FabSize::Medium)` | `80 dp` diameter. |
+| `.size(Md3FabSize::Large)` | `96 dp` diameter. |
+| `.color(Md3FabColor::Primary)` | Sets the container role. This is the default. |
+| `.color(Md3FabColor::Secondary)` | Sets the container role. |
+| `.color(Md3FabColor::Tertiary)` | Sets the container role. |
+| `.color(Md3FabColor::Surface)` | Sets the neutral container role. |
+| `.diameter_dp` | Overrides the painted diameter. The tap footprint stays in sync. |
+| `.label("Create")` | Sets the accessible name. |
+| `.tooltip("Create")` | Adds a hover and long-press tooltip. |
+| `.lowered(true)` | Uses the lowered resting elevation. |
+| `.disabled(true)` | Blocks activation. |
+| `.elevation` | Overrides elevation for this instance. |
+| `.hover_elevation` | Overrides hover elevation. |
+| `.pressed_elevation` | Overrides pressed elevation. |
+| `.focused_elevation` | Overrides focused elevation. |
+| `.disabled_elevation` | Overrides disabled elevation. |
+| `.corner_radius_dp` | Overrides the corner radius. |
+| `.icon_size_dp` | Overrides the icon size. |
+| `.background_color` | Overrides the background colour. |
+| `.foreground_color` | Overrides the foreground colour. |
+| `.theme_data` | Overrides theming for this instance. |
+
+## Behaviour
+
+- Activation emits the standard `Activate` event.
+- A disabled FAB blocks activation. It still paints with the enabled colours (Flutter parity).
+- The tooltip shows on hover and on long-press.
+- The demo shows the four sizes, the four colour roles with a star icon, and the lowered and disabled states.
+- Clicking an enabled FAB updates the status pill with its activation event. The disabled example stays inert.
+
+## Accessibility
+
+- `.label("Create")` sets the accessible name.
+- `.tooltip("Create")` adds the hover and long-press tooltip.
 
 ## Interactive demo
 
@@ -14,7 +57,9 @@ The demo shows the four sizes, the four colour roles using a star icon, and the 
 
 ## Try it
 
-Click a FAB in the sizes, colour roles, or states rows to see its activation reported. Compare the lowered elevation against the standard FABs and confirm the disabled FAB does not respond.
+- Click a FAB in the sizes, colour roles, or states rows. Watch the status pill report its activation.
+- Compare the lowered elevation against the standard FABs.
+- Click the disabled FAB. Confirm it does not respond.
 
 ## Minimal example
 

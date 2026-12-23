@@ -1,10 +1,52 @@
 # Typography Scale
 
-The Material Design 3 type scale is exposed as 30 `TypeScaleToken` values: 15 baseline styles and 15 emphasized counterparts. They cover `Display`, `Headline`, `Title`, `Body`, and `Label` sizes from large to small. Emphasized tokens keep the same size and line height as their baseline twin but raise the font weight, so swapping one for the other does not reflow layout. Each token resolves to a `TypeStyle` through `token.style()`, exposing `font_role`, `size_sp`, `line_height_sp`, `tracking_sp`, and `weight`; `TypeStyle` also provides sanitised `with_*` builders and `lerp`.
+The Material Design 3 type scale is exposed as 30 `TypeScaleToken` values. Use a token when text needs a standard Material size, weight, and spacing.
 
-Typography is applied at runtime by binding an entity to `ThemeTypography::new(token)`. The `sync_theme_typography_system` registered by `Md3CorePlugin` writes the resolved size, weight, line height, tracking, and font handle into Bevy's `TextFont`, `LineHeight`, and `LetterSpacing` components on the text node and its descendants. Font size scales with the active text scale, tracking stays unscaled, and line height is stored relative to the font so it follows the scaled size. A nearer `ThemeTypographyStyle` custom style outranks a token binding, a `ThemeTextScaleClamp` narrows scaling for a subtree, and icon nodes marked with `Md3ButtonIcon` are skipped so their glyph font weight is preserved.
+## Usage
 
-The demo renders live samples of five baseline/emphasized pairs (`DisplaySmall`, `HeadlineSmall`, `TitleLarge`, `BodyLarge`, and `LabelLarge`), lists metrics for all 30 `TypeScaleToken` values, and lets you pick four preset text scales (`0.75×`, `1.00×`, `1.50×`, `2.00×`) and toggle light/dark appearance. A summary readout reports the active appearance and text scale, and bound sample text and metric labels update live. Colour stays on `ThemeTextColor` bindings rather than in `TypeStyle`, so contrast follows the active colour scheme. Bevy shapes each text run with one font source and has no decoration or shadow slots; use `Md3FontRegistry` to supply real font files.
+Resolve a token to a `TypeStyle` through `token.style()`.
+
+Apply typography at runtime by binding an entity to `ThemeTypography::new(token)`. The sync then updates the text node and its descendants.
+
+## Options
+
+There are 15 baseline styles and 15 emphasized counterparts. They cover `Display`, `Headline`, `Title`, `Body`, and `Label` sizes, from large to small.
+
+Each token resolves to a `TypeStyle`. It exposes:
+
+- `font_role`
+- `size_sp`
+- `line_height_sp`
+- `tracking_sp`
+- `weight`
+
+`TypeStyle` also provides sanitised `with_*` builders and `lerp`.
+
+## Behaviour
+
+### Emphasized tokens
+
+Emphasized tokens keep the same size and line height as their baseline twin. They raise the font weight instead. Swapping one for the other does not reflow layout.
+
+### Runtime sync
+
+The system `sync_theme_typography_system`, registered by `Md3CorePlugin`, writes the resolved values. It writes size, weight, line height, tracking, and font handle. It writes them into `TextFont`, `LineHeight`, and `LetterSpacing`.
+
+- Font size scales with the active text scale.
+- Tracking stays unscaled.
+- Line height is stored relative to the font. It follows the scaled size.
+
+### Overrides
+
+- A nearer `ThemeTypographyStyle` custom style outranks a token binding.
+- A `ThemeTextScaleClamp` narrows scaling for a subtree.
+- Icon nodes marked with `Md3ButtonIcon` are skipped. Their glyph font weight is preserved.
+
+## Limitations
+
+- Colour stays on `ThemeTextColor` bindings, not in `TypeStyle`. Contrast follows the active colour scheme.
+- Bevy shapes each text run with one font source. It has no decoration or shadow slots.
+- Use `Md3FontRegistry` to supply real font files.
 
 ## Interactive demo
 
@@ -14,7 +56,13 @@ The demo renders live samples of five baseline/emphasized pairs (`DisplaySmall`,
 
 ## Try it
 
-Compare each baseline token with its emphasized twin in the live samples and the all-token metrics table, then choose scale presets `0.75×`, `1.00×`, `1.50×`, or `2.00×` to watch sizes and line heights grow proportionally. Toggle light and dark appearance to confirm bound text colour stays tied to semantic roles.
+- Compare each baseline token with its emphasized twin in the live samples.
+- The demo shows five pairs: `DisplaySmall`, `HeadlineSmall`, `TitleLarge`, `BodyLarge`, and `LabelLarge`.
+- Check the metrics table for all 30 `TypeScaleToken` values.
+- Choose scale presets `0.75×`, `1.00×`, `1.50×`, or `2.00×`.
+- Watch sizes and line heights grow proportionally. Bound sample text and metric labels update live.
+- Read the active appearance and text scale in the summary readout.
+- Toggle light and dark appearance. Confirm bound text colour stays tied to semantic roles.
 
 ## Minimal example
 

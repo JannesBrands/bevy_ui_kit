@@ -1,10 +1,47 @@
 # Md3CheckboxListTile
 
-`Md3CheckboxListTile` pairs a Material 3 list row with an embedded checkbox so the entire row, not just the indicator, is the tap and keyboard target. Build it with `Md3CheckboxListTile::new(title)` and chain `.subtitle(...)`, `.value(Md3CheckboxValue)`, `.tristate(true)`, `.error()`, `.disabled()`, `.selected(bool)`, `.dense(bool)`, and `.control_affinity(Md3ListTileControlAffinity)`. `.spawn(commands, parent, theme)` returns the row entity, and activating the row re-emits `Activate` on the embedded checkbox so the same `Md3CheckboxChanged` flow fires as for a standalone `Md3Checkbox`.
+`Md3CheckboxListTile` pairs a Material 3 list row with an embedded checkbox. The whole row is the tap and keyboard target, not just the indicator.
 
-`Md3ListTileControlAffinity::Platform` is the default and places a checkbox at the trailing edge; `Leading` and `Trailing` place it explicitly. Rows are 56 dp tall with one line and 72 dp with a subtitle, or 48/64 dp when `.dense(true)` is set. The `.secondary(...)`, `.secondary_icon(...)`, and `.secondary_entity(...)` slots fill the side opposite the checkbox, with an entity subtree taking precedence over an icon and text. The embedded checkbox is excluded from focus traversal, giving the whole row a single tab stop while enabled.
+## Usage
 
-Title and subtitle colours come from on-surface roles, switching to the secondary role when `.selected(true)` is set independently of the checkbox value; disabled rows drop the tab stop and focus ring and use the disabled content tint. The tile builds on the checkbox accessibility role with toggled state and exposes the row as the interactive element. The demo shows a leading tile with a secondary star icon, a trailing tile, a tristate tile, and a disabled tile; a status pill reports `Checkbox tile value: <state>`, and note that `value` is only an initial state, so host code must observe changes to persist the row's new value.
+Build it with `Md3CheckboxListTile::new(title)`. Chain options. Finish with `.spawn(commands, parent, theme)`. Spawn returns the row entity.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `.subtitle(...)` | Set the subtitle text. |
+| `.value(Md3CheckboxValue)` | Set the starting checkbox value. |
+| `.tristate(true)` | Cycle through all three values. |
+| `.error()` | Use validation (error) styling. |
+| `.disabled()` | Disable the row. |
+| `.selected(bool)` | Mark the row as selected for styling. |
+| `.dense(bool)` | Use dense row heights. |
+| `.control_affinity(...)` | Place the checkbox: `Platform`, `Leading`, or `Trailing`. |
+| `.secondary(...)`, `.secondary_icon(...)`, `.secondary_entity(...)` | Fill the side opposite the checkbox. |
+
+## Behaviour
+
+Activating the row re-emits `Activate` on the embedded checkbox. The same `Md3CheckboxChanged` flow fires as for a standalone `Md3Checkbox`.
+
+`Md3ListTileControlAffinity::Platform` is the default. It places the checkbox at the trailing edge. `Leading` and `Trailing` place it explicitly.
+
+Rows are `56 dp` tall with one line and `72 dp` with a subtitle. With `.dense(true)`, heights are `48 dp` and `64 dp`.
+
+In the secondary slots, an entity subtree takes precedence over an icon and text.
+
+Title and subtitle colours come from on-surface roles. With `.selected(true)`, they switch to the secondary role. This is independent of the checkbox value. Disabled rows use the disabled content tint.
+
+`value` is only an initial state. Host code must observe changes to persist the new value.
+
+### In the demo
+
+- Leading tile with a secondary star icon, a trailing tile, a tristate tile, and a disabled tile.
+- A status pill reports `Checkbox tile value: <state>`.
+
+## Accessibility
+
+The embedded checkbox is excluded from traversal. The whole row has a single tab stop while enabled. The tile builds on the checkbox accessibility role with toggled state. The row is the interactive element. Disabled rows drop the tab stop and focus ring.
 
 ## Interactive demo
 
@@ -14,7 +51,10 @@ Title and subtitle colours come from on-surface roles, switching to the secondar
 
 ## Try it
 
-Click the title, subtitle, or checkbox of the leading and trailing rows to toggle them and watch the status pill report the new `Md3CheckboxValue`. On the tristate row, click repeatedly to cycle through indeterminate, unchecked, and checked values. Focus a row with Tab and activate it from the keyboard, then try the disabled row to verify that it ignores both pointer and keyboard input.
+- Click the title, subtitle, or checkbox of the leading and trailing rows. They toggle. The status pill reports the new `Md3CheckboxValue`.
+- On the tristate row, click repeatedly. Cycle through indeterminate, unchecked, and checked values.
+- Focus a row with `Tab`. Activate it from the keyboard.
+- Try the disabled row. It ignores pointer and keyboard input.
 
 ## Minimal example
 

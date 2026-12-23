@@ -1,10 +1,46 @@
 # Md3Switch
 
-`Md3Switch` is the Material 3 on/off control for settings that take effect immediately. Create it with `Md3Switch::new(checked)` and configure it through `.with_icons()`, `.error()`, `.disabled()`, `.label(...)`, `.semantic_label(...)`, and `.tap_target_size(...)`. Calling `.spawn(commands, parent, theme)` attaches `Md3SwitchState` and returns the switch entity, with an optional visible label rendered beside the 52 × 32 dp track. The default is a plain switch without icons; `.with_icons()` adds the check and close glyphs inside the thumb.
+`Md3Switch` is the Material 3 on/off control for settings that take effect at once. Use it when a tap should change a setting immediately.
 
-Clicking the switch or dragging the thumb past its midpoint commits the new value; keyboard activation toggles it as well. Each real change emits `Md3Toggled` with the new `selected` boolean, while `Md3SwitchState` exposes `toggle()`, `set_checked(bool)`, and `toggled_event(entity)` for host-driven updates. The gallery-style demo includes Wi-Fi (on), Bluetooth (off), NFC on and NFC off (icon variants), Error (on, error styling), and disabled on/off switches; a status pill reports each `Md3Toggled` result as `<label>: on` or `<label>: off`, letting you compare thumb travel, error outline, and disabled tint.
+## Usage
 
-Track and thumb colours are bound to semantic roles and can be restyled with `.theme_data(Md3SwitchThemeData)`, `.track_color(...)`, `.thumb_color(...)`, `.thumb_shadow_elevation_dp(...)`, or `.outline_width(...)`. The switch exposes the switch accessibility role with toggled state and drops its tab stop when disabled; the transition snaps under `Md3Theme::reduced_motion`. The component keeps no external data model, so hosts should observe `Md3Toggled` rather than assuming the initial builder flag is the current state.
+Create it with `Md3Switch::new(checked)`. Call `.spawn(commands, parent, theme)` to attach `Md3SwitchState` and get the switch entity back.
+
+The default is a plain switch without icons. Its track is `52 × 32 dp`. An optional visible label renders beside the track.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.with_icons()` | Add the check and close glyphs inside the thumb. |
+| `.error()` | Use the error styling. |
+| `.disabled()` | Disable the switch. |
+| `.label(...)` | Set the visible label. |
+| `.semantic_label(...)` | Set the accessibility label. |
+| `.tap_target_size(...)` | Set the tap target size. |
+| `.theme_data(Md3SwitchThemeData)` | Restyle from theme data. |
+| `.track_color(...)` | Override the track colour. |
+| `.thumb_color(...)` | Override the thumb colour. |
+| `.thumb_shadow_elevation_dp(...)` | Set the thumb shadow elevation in dp. |
+| `.outline_width(...)` | Set the outline width. |
+
+Track and thumb colours are bound to semantic roles by default.
+
+## Behaviour
+
+Clicking the switch commits the new value. Dragging the thumb past its midpoint also commits it. Keyboard activation toggles it too.
+
+Each real change emits `Md3Toggled` with the new `selected` boolean. `Md3SwitchState` exposes `toggle()`, `set_checked(bool)`, and `toggled_event(entity)` for host-driven updates.
+
+The switch keeps no external data model. Observe `Md3Toggled` instead of assuming the initial builder flag is the current state.
+
+The transition snaps under `Md3Theme::reduced_motion`.
+
+The demo includes **Wi-Fi** (on) and **Bluetooth** (off). It includes **NFC** on and **NFC** off as icon variants. It includes **Error** (on, error styling) and disabled on/off switches. A status pill reports each result as `<label>: on` or `<label>: off`. Compare thumb travel, the error outline, and the disabled tint.
+
+## Accessibility
+
+The switch exposes the switch accessibility role with toggled state. It drops its tab stop when disabled.
 
 ## Interactive demo
 
@@ -14,7 +50,10 @@ Track and thumb colours are bound to semantic roles and can be restyled with `.t
 
 ## Try it
 
-Click switches to flip them on and off and watch the status pill report `<label>: on` or `<label>: off`, or drag a thumb horizontally to see it follow the pointer and commit past halfway. Compare the NFC icon variants and the Error switch against the plain Wi-Fi and Bluetooth switches. Focus a switch with Tab and activate it from the keyboard, then check that the disabled on and off switches do not respond.
+1. Click switches to flip them on and off. Watch the status pill report `<label>: on` or `<label>: off`.
+2. Drag a thumb horizontally. It follows the pointer and commits past halfway.
+3. Compare the **NFC** icon variants and the **Error** switch against the plain **Wi-Fi** and **Bluetooth** switches.
+4. Focus a switch with `Tab` and activate it from the keyboard. Check that the disabled on and off switches do not respond.
 
 ## Minimal example
 

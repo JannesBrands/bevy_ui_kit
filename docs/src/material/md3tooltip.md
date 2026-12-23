@@ -1,10 +1,55 @@
 # Md3Tooltip
 
-`Md3Tooltip` builds Material plain and rich tooltips. Start with `Md3Tooltip::plain("Plain tooltip message")`, `Md3Tooltip::plain_rich("…")` with an optional `.plain_rich_secondary("…")`, `Md3Tooltip::rich("Title", "Supporting text")`, or `Md3Tooltip::rich_without_title("Supporting text")`. `.with_title` upgrades a tooltip to rich, and `.add_action("Learn more")` appends clickable action links; the rich surface paints at most two. Timing is controlled with `.with_hover_delay(secs)` (default 0), `.with_long_press_delay(secs)` (default 0.5), `.with_show_duration(secs)` (default 1.5), and `.with_exit_duration(secs)` (default 0.1). Placement uses `.prefer_below(bool)`, `.with_vertical_offset(dp)`, `.flip_to_fit(bool)`, and `.with_trigger_mode(Md3TooltipTriggerMode::{LongPress, Tap, Manual})`; hover always works regardless of press mode.
+`Md3Tooltip` builds Material plain and rich tooltips. Use a plain tooltip for a short message. Use a rich tooltip for a title, supporting text, and actions.
 
-Plain tooltips use the compact inverse decoration (grey-700 in light mode, white in dark mode, at 0.9 alpha) with a desktop or touch profile; rich tooltips use `SurfaceContainer` at elevation level 2 with a title, supporting text, and primary action links. `.spawn(commands, parent, theme)` attaches an `OverlayPortal` surface anchored to the parent trigger, starting hidden and flipping or clamping within the viewport. The trigger needs picking interaction so the visibility driver can respond to hover or press; `.exclude_from_semantics(bool)`, `Md3TooltipVisibility`, and `dismiss_all_tooltips(commands)` control accessibility and global visibility. `Md3TooltipTriggered` fires once per appearance, and rich action activation hides the surface. An empty message spawns no overlay and returns the parent.
+## Usage
 
-The demo anchors all four variants to focusable triggers and reports trigger events plus rich-action dismissals.
+Start with `Md3Tooltip::plain("Plain tooltip message")`. Or use `Md3Tooltip::plain_rich("…")` with an optional `.plain_rich_secondary("…")`.
+
+For a rich tooltip, use `Md3Tooltip::rich("Title", "Supporting text")`. Or use `Md3Tooltip::rich_without_title("Supporting text")` to omit the title.
+
+Call `.spawn(commands, parent, theme)` to attach the tooltip. The trigger needs picking interaction. The visibility driver then responds to hover or press.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `.with_title` | Upgrade a tooltip to rich |
+| `.add_action("Learn more")` | Append a clickable action link |
+| `.with_hover_delay(secs)` | Hover delay; default `0` |
+| `.with_long_press_delay(secs)` | Long-press delay; default `0.5` |
+| `.with_show_duration(secs)` | Show duration; default `1.5` |
+| `.with_exit_duration(secs)` | Exit duration; default `0.1` |
+| `.prefer_below(bool)` | Prefer to show below the trigger |
+| `.with_vertical_offset(dp)` | Gap from the trigger in `dp` |
+| `.flip_to_fit(bool)` | Flip or clamp to fit the viewport |
+| `.with_trigger_mode(Md3TooltipTriggerMode::{LongPress, Tap, Manual})` | Press gesture that may show it |
+| `.exclude_from_semantics(bool)` | Exclude the message from semantics |
+
+Hover always works, regardless of press mode. Rich surfaces paint at most two actions.
+
+## Behaviour
+
+### Appearance
+
+- Plain tooltips use the compact inverse decoration.
+- The colour is `grey-700` in light mode and white in dark mode, at `0.9` alpha.
+- Plain tooltips use a desktop or touch profile.
+- Rich tooltips use `SurfaceContainer` at elevation level `2`.
+- Rich tooltips show a title, supporting text, and primary action links.
+
+### Visibility
+
+- `.spawn(commands, parent, theme)` attaches an `OverlayPortal` surface.
+- The surface is anchored to the parent trigger and starts hidden.
+- It flips or clamps within the viewport.
+- `Md3TooltipTriggered` fires once per appearance.
+- Activating a rich action hides the surface.
+- An empty message spawns no overlay and returns the parent.
+
+## Accessibility
+
+`.exclude_from_semantics(bool)`, `Md3TooltipVisibility`, and `dismiss_all_tooltips(commands)` control accessibility and global visibility.
 
 ## Interactive demo
 
@@ -14,7 +59,12 @@ The demo anchors all four variants to focusable triggers and reports trigger eve
 
 ## Try it
 
-Hover the Plain, Rich, Rich without title, and Rich with actions triggers to reveal each surface after its delay. Click the rich action links to dismiss that tooltip, or press Dismiss all tooltips to clear every visible surface.
+- Hover the Plain, Rich, Rich without title, and Rich with actions triggers.
+- Wait for each surface to appear after its delay.
+- Click the rich action links to dismiss that tooltip.
+- Press `Dismiss all tooltips` to clear every visible surface.
+- The demo anchors all four variants to focusable triggers.
+- It reports trigger events plus rich-action dismissals.
 
 ## Minimal example
 

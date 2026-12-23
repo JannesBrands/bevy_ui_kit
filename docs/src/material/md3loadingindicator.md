@@ -1,10 +1,31 @@
 # Md3LoadingIndicator
 
-`Md3LoadingIndicator` is the Expressive shape-morph loading spinner. Build the default uncontained form with `Md3LoadingIndicator::uncontained()` or the filled form with `Md3LoadingIndicator::contained()`. `.inactive()` spawns the state with `active` already `false`, pausing the morph until a host flips it; `spawn(commands, parent, theme)` returns the indicator entity carrying `Md3LoadingIndicatorState`.
+`Md3LoadingIndicator` is the Expressive shape-morph loading spinner. Use it while work is in progress.
 
-The footprint is a fixed 48 × 48 dp circle. The contained variant fills it with `PrimaryContainer` and paints the centred 28 dp orb in `OnPrimaryContainer`; the uncontained variant keeps the container transparent and paints the orb in `Primary`. The orb is a 298° arc window around a morphing outline, driven by `Md3ShapeMorphState` cycling through `LOADING_SHAPE_CYCLE`. `Md3CommunicationPlugin` advances the morph and rotates the orb each frame; headless-safe fallbacks still paint the frozen baseline arc. Under Reduced Motion the morph settles on its target shape with the characteristic bottom gap instead of rotating through shapes. The indicator carries a progress-bar accessibility role; there is no builder-level size override or `semanticsLabel` setter on `Md3LoadingIndicator` — customise or wrap the spawned nodes if you need different geometry or labels.
+## Usage
 
-The demo shows contained and uncontained loaders, active and paused examples, and Pause all / Resume all animation controls.
+Build the default uncontained form with `Md3LoadingIndicator::uncontained()`. Build the filled form with `Md3LoadingIndicator::contained()`.
+
+Call `.spawn(commands, parent, theme)` to spawn it. Spawning returns the indicator entity. The entity carries `Md3LoadingIndicatorState`.
+
+Use `.inactive()` to spawn it paused. Its `active` state starts as `false`. The morph stays paused until a host flips it.
+
+## Behaviour
+
+- The footprint is a fixed `48 × 48 dp` circle.
+- The contained variant fills the circle with `PrimaryContainer`. It paints the centred `28 dp` orb in `OnPrimaryContainer`.
+- The uncontained variant keeps the container transparent. It paints the orb in `Primary`.
+- The orb is a `298°` arc window around a morphing outline. `Md3ShapeMorphState` drives it. The state cycles through `LOADING_SHAPE_CYCLE`.
+- `Md3CommunicationPlugin` advances the morph and rotates the orb each frame.
+- Headless-safe fallbacks still paint the frozen baseline arc.
+- Under Reduced Motion, the morph settles on its target shape. It shows the characteristic bottom gap. It does not rotate through shapes.
+- The indicator carries a progress-bar accessibility role.
+- The demo shows contained and uncontained loaders, active and paused examples, and `Pause all` and `Resume all` animation controls.
+
+## Limitations
+
+- There is no builder-level size override. There is no `semanticsLabel` setter on `Md3LoadingIndicator`.
+- Customise or wrap the spawned nodes if you need different geometry or labels.
 
 ## Interactive demo
 
@@ -14,7 +35,9 @@ The demo shows contained and uncontained loaders, active and paused examples, an
 
 ## Try it
 
-Compare the contained loader inside its primary-container circle with the transparent uncontained loader and the initially paused specimens. Press Pause all and Resume all to stop and restart the shape-morph animation across every indicator.
+- Compare the contained loader inside its primary-container circle with the transparent uncontained loader.
+- Compare the initially paused specimens with the active ones.
+- Press `Pause all` and `Resume all`. Watch the shape-morph animation stop and restart on every indicator.
 
 ## Minimal example
 

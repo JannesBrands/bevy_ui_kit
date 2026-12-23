@@ -1,10 +1,54 @@
 # Md3SimpleDialog
 
-`Md3SimpleDialog` is the option-list form of a Material Design 3 dialog, composed on top of `Md3Dialog`. Build it with `Md3SimpleDialog::new()`, add `.title(...)`, then attach options via `.option(Md3SimpleDialogOption::new(id, label))` or `.options([...])` and call `.spawn(parent, theme)`. It reuses the normal dialog scrim, surface, focus trap, dismissal gates, and theming parameters such as `.width`, `.max_width`, `.open`, `.dismissible`, `.barrier_color`, and `.alignment`.
+`Md3SimpleDialog` is the option-list form of a Material Design 3 dialog. It is composed on top of `Md3Dialog`. Use it when the user must pick one option from a list.
 
-Each option carries a stable `id`, visible label, `selected` flag, `disabled` flag, and `closes_dialog` flag. Selected options show a check glyph in a reserved leading slot; activating any enabled option emits the stock `Activate` on its button (identifiable through `Md3SimpleDialogOptionButton`) and triggers `Md3SimpleDialogSelected` on the dialog surface with the option id and index. Options dismiss the dialog by default; call `.closes_dialog(false)` when the host wants to update its own selection state and keep the list open. Options live in a scroll viewport below the pinned title, using 8 dp vertical and 24 dp horizontal row padding.
+## Usage
 
-The dialog uses `OnSurface` text, `primary` check glyphs, and themed surface roles, and exposes option buttons as focusable controls. Known limitations: the widget does not track a changing selection for you, so the host repaints or respawns the options after `Md3SimpleDialogSelected`; and the adaptive Cupertino variant is intentionally not provided here. Long option lists scroll instead of overflowing the capped surface.
+Build it with `Md3SimpleDialog::new()`. Add `.title(...)`. Attach options with `.option(Md3SimpleDialogOption::new(id, label))` or `.options([...])`. Then call `.spawn(parent, theme)`.
+
+It reuses the normal dialog scrim, surface, focus trap, dismissal gates, and theming parameters.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.title(...)` | Set the dialog title. The title stays pinned above the options. |
+| `.option(Md3SimpleDialogOption::new(id, label))` | Attach one option. |
+| `.options([...])` | Attach several options. |
+| `.width` | Set the dialog width. |
+| `.max_width` | Set the capped maximum width. |
+| `.open` | Set whether the dialog is open. |
+| `.dismissible` | Set whether the dialog can be dismissed. |
+| `.barrier_color` | Set the barrier colour. |
+| `.alignment` | Set the dialog alignment. |
+| `.closes_dialog(false)` | Keep the dialog open when this option is activated. Options dismiss by default. |
+
+Each `Md3SimpleDialogOption` carries a stable `id`. It also carries a visible label, a `selected` flag, a `disabled` flag, and a `closes_dialog` flag.
+
+## Behaviour
+
+- Selected options show a check glyph in a reserved leading slot.
+- Activating any enabled option emits the stock `Activate` on its button.
+- That button is identifiable through `Md3SimpleDialogOptionButton`.
+- Activation triggers `Md3SimpleDialogSelected` on the dialog surface. It carries the option id and index.
+
+- Options dismiss the dialog by default.
+- Call `.closes_dialog(false)` when the host wants to update its own selection state and keep the list open.
+- Options live in a scroll viewport below the pinned title.
+
+- Row padding is 8 dp vertical and 24 dp horizontal.
+- Long option lists scroll instead of overflowing the capped surface.
+
+- The dialog uses `OnSurface` text and `primary` check glyphs. It uses themed surface roles.
+
+## Accessibility
+
+The dialog exposes option buttons as focusable controls. It reuses the normal dialog focus trap.
+
+## Limitations
+
+- The widget does not track a changing selection for you. The host repaints or respawns the options after `Md3SimpleDialogSelected`.
+- The adaptive Cupertino variant is intentionally not provided here.
 
 ## Interactive demo
 
@@ -14,7 +58,13 @@ The dialog uses `OnSurface` text, `primary` check glyphs, and themed surface rol
 
 ## Try it
 
-Use Open simple dialog, choose an enabled option such as Treasury department, State department, or Inspect only (stays open), and read `Selected option "..." (#N)` in the status pill; confirm the non-closing option keeps the dialog open, try the disabled Archived department option, and dismiss with the scrim or Escape to see the dismissal reason.
+- Use `Open simple dialog`.
+- Choose an enabled option such as `Treasury department` or `State department`.
+
+- Read `Selected option "..." (#N)` in the status pill.
+- Choose the non-closing option `Inspect only`. The dialog stays open.
+- Try the disabled `Archived department` option.
+- Dismiss with the scrim or Escape. You see the dismissal reason.
 
 ## Minimal example
 

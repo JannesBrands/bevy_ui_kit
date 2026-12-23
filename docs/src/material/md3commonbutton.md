@@ -1,10 +1,42 @@
 # Md3CommonButton
 
-`Md3CommonButton` is the labelled Material Design 3 action button. Build one with `Md3CommonButton::new("Save")` and choose its emphasis with `.variant(Md3ButtonVariant::…)`: `Filled` is the default, with `Elevated`, `Tonal`, `Outlined`, and `Text` providing progressively lower emphasis. `.size(Md3ButtonSize::…)` selects one of the expressive tiers from `Xs` through `Xl`, while `Baseline` is the default 40 dp Material baseline. `.shape(Md3ButtonShape::Round)` or `Square` picks the corner treatment, and `.minimum_height_dp` overrides the painted height inside the 48 dp tap footprint.
+`Md3CommonButton` is the labelled Material Design 3 action button. Choose a variant when the action needs a specific level of emphasis.
 
-Add a leading or trailing glyph with `.icon(Md3IconId)` and `.icon_alignment(Md3IconAlignment::Start | End)`, or mark the button as a toggle with `.toggle(bool)` or `.selected(bool)`. `.disabled(true)` dims and blocks activation, `.tooltip("…")` attaches a hover/long-press hint, and `.spawn(commands, parent, theme)` performs the three-layer wiring (headless `Button` footprint, theme bindings, and ripple/shape-morph state). Toggle buttons flip on `Activate` and emit `Md3Toggled`; ordinary buttons emit the stock `Activate` event. Keyboard focus and outlined-border focus swaps are handled for you.
+## Usage
 
-Geometry and colours snapshot the `Md3Theme` at spawn; runtime mutations to the `CommonButton` spec repaint the mirrors, but geometry fields are not relaid out. The demo lists every variant, the XS–XL size row, round and square shapes with start/end icons, toggle buttons, and disabled examples, and reports activations in the status pill.
+Build one with `Md3CommonButton::new("Save")`. Spawn it with `.spawn(commands, parent, theme)`.
+
+By default it uses the `Filled` variant. It also uses the `Baseline` size. The default height is the `40 dp` Material baseline.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.variant(Md3ButtonVariant::…)` | Sets emphasis. `Filled` is the default. `Elevated`, `Tonal`, `Outlined`, and `Text` give progressively lower emphasis. |
+| `.size(Md3ButtonSize::…)` | Selects a size tier from `Xs` through `Xl`. `Baseline` is the default `40 dp` Material baseline. |
+| `.shape(Md3ButtonShape::Round)` | Picks the corner treatment. Use `Square` for square corners. |
+| `.minimum_height_dp` | Overrides the painted height inside the `48 dp` tap footprint. |
+| `.icon(Md3IconId)` | Adds a leading or trailing glyph. |
+| `.icon_alignment(Md3IconAlignment::Start)` | Places the icon at the start. Use `End` for the trailing position. |
+| `.toggle(bool)` | Marks the button as a toggle. |
+| `.selected(bool)` | Marks the button as a toggle and sets its selected state. |
+| `.disabled(true)` | Dims the button and blocks activation. |
+| `.tooltip("…")` | Attaches a hover and long-press hint. |
+
+## Behaviour
+
+- `.spawn(commands, parent, theme)` performs the three-layer wiring. The layers are the headless `Button` footprint, theme bindings, and ripple and shape-morph state.
+- Toggle buttons flip on `Activate`. They emit `Md3Toggled`.
+- Ordinary buttons emit the stock `Activate` event.
+- Geometry and colours snapshot the `Md3Theme` at spawn. Runtime mutations to the `CommonButton` spec repaint the mirrors.
+- Geometry fields are not relaid out after a runtime mutation.
+- The demo lists every variant, the `XS`–`XL` size row, and round and square shapes with start and end icons.
+- The demo also lists toggle buttons and disabled examples. It reports activations in the status pill.
+
+## Accessibility
+
+- Keyboard focus is handled for you.
+- Outlined-border focus swaps are handled for you.
 
 ## Interactive demo
 
@@ -14,7 +46,10 @@ Geometry and colours snapshot the `Md3Theme` at spawn; runtime mutations to the 
 
 ## Try it
 
-Click the filled, tonal, outlined, elevated, and text buttons to see the activation message update. Compare the XS–XL sizes and shapes, then toggle the star buttons and confirm that disabled buttons ignore clicks.
+- Click the filled, tonal, outlined, elevated, and text buttons. See the activation message update.
+- Compare the `XS`–`XL` sizes and shapes.
+- Toggle the star buttons.
+- Confirm that disabled buttons ignore clicks.
 
 ## Minimal example
 

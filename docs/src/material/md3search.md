@@ -1,10 +1,63 @@
 # Md3Search
 
-`Md3Search` provides the Material 3 search bar and its expandable search view. Construct it with `Md3Search::new()`, choose `.style(Md3SearchStyle::Contained)` (the default pill on a tonal surface) or `Divided` (a flat bar with a divider), and set `.placeholder(...)`, `.query(...)`, and `.disabled(bool)` or `.read_only(bool)`. Supply `.suggestions([Md3SearchItem::new("Card").with_group("Components").with_value("card")])`, an optional `.results(...)`, `.max_results(...)`, `.suggestions_callback(fn(&str, &[Md3SearchItem]) -> Vec<usize>)`, `.max_chars(usize)`, and `.clear_button(true)`. `.expanded(true)` pins the view open for static or gallery-style previews. Layout and slots are configurable via `.full_screen(bool)`, `.view_constraints(min_dp, max_dp)`, `.view_max_width_dp(...)`, `.panel_max_height_dp(...)`, `.leading(Option<Entity>)`, `.trailing(Vec<Entity>)`, and `.width_range(...)`; `.spawn(parent, theme)` expects a `ChildSpawnerCommands`.
+`Md3Search` provides the Material 3 search bar and its expandable search view. Use it when the user must search and pick a suggestion.
 
-Focusing or clicking the bar expands the search view, and moving focus away closes it unless the view was pinned with `.expanded(true)`. Typing updates `Md3SearchState::query` and filters suggestions through the built-in matching or the host callback, grouped by `Md3SearchItem::group`; suggestion rows are real buttons, so clicking or activating one commits its value into the query. Arrow keys and selection helpers move the highlight, and the opt-in clear button appears while the bar is focused, enabled, writable, and non-empty. The demo compares contained, prefilled divided, disabled, and pinned grouped and filtered search views, and adds buttons that open, close, and rewrite the contained bar's query along with a status pill for edits, submissions, and view open/close events.
+## Usage
 
-Contained and divided styles bind to surface, container, outline-variant, elevation, tint, and overlay tokens, with component overrides through `.theme_data(Md3SearchBarThemeData)` and `.view_theme_data(Md3SearchViewThemeData)`. The bar exposes the search-box accessibility role and localized clear label, suggestion rows are buttons, and the 600 ms view expansion fades in; both visuals and transitions snap under `Md3Theme::reduced_motion`. Full-screen defaults resolve from the compile target (desktop floating, mobile full-screen) unless overridden; `.suggestions_callback` is synchronous, so asynchronous data fetching stays a host responsibility.
+Construct it with `Md3Search::new()`. Call `.spawn(parent, theme)`. It expects a `ChildSpawnerCommands`.
+
+Supply suggestions with `.suggestions([Md3SearchItem::new("Card").with_group("Components").with_value("card")])`. You can also supply `.results(...)`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.style(Md3SearchStyle::Contained)` | Use the default pill on a tonal surface. |
+| `.style(Md3SearchStyle::Divided)` | Use a flat bar with a divider. |
+| `.placeholder(...)` | Set the placeholder text. |
+| `.query(...)` | Set the query text. |
+| `.disabled(bool)` | Disable the bar. |
+| `.read_only(bool)` | Make the bar read-only. |
+| `.suggestions(...)` | Supply suggestion items. |
+| `.results(...)` | Supply result items. |
+| `.max_results(...)` | Set the maximum number of results. |
+| `.suggestions_callback(fn(&str, &[Md3SearchItem]) -> Vec<usize>)` | Supply a synchronous callback to filter suggestions. |
+| `.max_chars(usize)` | Set the maximum number of characters. |
+| `.clear_button(true)` | Show the opt-in clear button. It appears while focused, enabled, writable, and non-empty. |
+| `.expanded(true)` | Pin the view open for static or gallery-style previews. |
+| `.full_screen(bool)` | Set full-screen layout. |
+| `.view_constraints(min_dp, max_dp)` | Set the view constraints in dp. |
+| `.view_max_width_dp(...)` | Set the maximum view width in dp. |
+| `.panel_max_height_dp(...)` | Set the maximum panel height in dp. |
+| `.leading(Option<Entity>)` | Set the leading slot. |
+| `.trailing(Vec<Entity>)` | Set the trailing slots. |
+| `.width_range(...)` | Set the width range. |
+| `.theme_data(Md3SearchBarThemeData)` | Supply search bar theme overrides. |
+| `.view_theme_data(Md3SearchViewThemeData)` | Supply search view theme overrides. |
+
+## Behaviour
+
+- Focusing or clicking the bar expands the search view.
+- Moving focus away closes it. This does not apply if you pinned it with `.expanded(true)`.
+
+- Typing updates `Md3SearchState::query`.
+- Typing filters suggestions through the built-in matching or the host callback.
+- Suggestions are grouped by `Md3SearchItem::group`.
+- Suggestion rows are real buttons. Clicking or activating one commits its value into the query.
+
+- Arrow keys and selection helpers move the highlight.
+- Contained and divided styles bind to surface, container, outline-variant, elevation, tint, and overlay tokens.
+- The 600 ms view expansion fades in.
+- Both visuals and transitions snap under `Md3Theme::reduced_motion`.
+
+- Full-screen defaults resolve from the compile target. Desktop is floating. Mobile is full-screen. You can override this.
+- `.suggestions_callback` is synchronous. Async data fetching stays a host responsibility.
+
+The demo compares contained, prefilled divided, disabled, and pinned grouped and filtered search views. It adds buttons that open, close, and rewrite the contained bar query. It also adds a status pill for edits, submissions, and view open and close events.
+
+## Accessibility
+
+The bar exposes the search-box accessibility role and a localized clear label. Suggestion rows are buttons.
 
 ## Interactive demo
 
@@ -14,7 +67,19 @@ Contained and divided styles bind to surface, container, outline-variant, elevat
 
 ## Try it
 
-Click the contained search bar and type a query such as "car" to filter its grouped suggestions, then click a suggestion row to commit its value into the query. Use the Open view and Close view buttons to expand or collapse that bar's view, press Query "button" to rewrite its live query, and watch the status pill report edits, submissions, and view open/close events. In the divided bar, inspect the prefilled "card" query and use the clear button while focused to empty the field without losing focus. Inspect the pinned Grouped suggestions and Filtered "car" views (both shown expanded), navigate suggestions with the arrow keys, and verify that the disabled bar ignores input.
+- Click the contained search bar and type a query such as `car`. Its grouped suggestions filter.
+- Click a suggestion row. Its value is committed into the query.
+
+- Use `Open view` and `Close view` to expand or collapse that bar view.
+- Press `Query "button"` to rewrite its live query.
+- Watch the status pill. It reports edits, submissions, and view open and close events.
+
+- In the divided bar, inspect the prefilled `card` query.
+- Use the clear button while focused. It empties the field without losing focus.
+
+- Inspect the pinned `Grouped suggestions` and filtered `car` views. Both show expanded.
+- Navigate suggestions with the arrow keys.
+- Verify that the disabled bar ignores input.
 
 ## Minimal example
 

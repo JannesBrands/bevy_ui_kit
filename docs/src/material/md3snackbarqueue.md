@@ -1,10 +1,40 @@
 # Md3SnackbarQueue
 
-`Md3SnackbarQueue` is the shared FIFO resource that shows one snackbar at a time. `Md3CommunicationPlugin` initialises it; call `queue.push(Md3Snackbar::new("Draft saved"))` to append an entry and receive its stable `u64` id. `current()` and `current_mut()` inspect the front entry, `len()` and `is_empty()` report size, and `contains(id)` checks membership. Remove entries with `dismiss(id)`, `dismiss_current()`, `dismiss_for_entity(entity)` (matching the entry's `.for_entity` target), `remove_waiting()` to drop everything behind the front, or `clear()` to empty the queue. `next_id()` previews the next assigned identifier.
+`Md3SnackbarQueue` shows one snackbar at a time, in the order you add them. Use it when several messages must appear one after another.
 
-The queue is strictly first-in, first-out; there is no priority field, so ordering is the order of `push` calls. `advance_snackbar_queue_system` advances only the front entry's timer, and only after its surface's entrance transition completes, emitting `Md3Dismissed` with `DismissReason::Programmatic` when it expires. Queue entries are cloneable string-based descriptions, so rich content via `Md3Snackbar::spawn_with_content` is available only for directly spawned standalone bars, not queued ones. Associate an entity with `.for_entity` when your own system needs to observe that dismissal.
+## Usage
 
-The demo runs a real `Md3SnackbarQueue` with controls for Queue message, Queue second, Advance timer 5 s, Dismiss current, and Clear queue, while a readout reports the front entry, waiting count, and next id. The demo drives a local queue instance: its standalone front bar expires after its 4-second duration, and the local FIFO then shows the next entry automatically. The **Advance timer 5 s** control still expires the current entry immediately for quick manual stepping.
+`Md3CommunicationPlugin` creates the queue resource for you. Call `queue.push(Md3Snackbar::new("Draft saved"))` to add an entry. It returns a stable `u64` id for that entry.
+
+Use `.for_entity(entity)` on the snackbar when your own system needs to observe its dismissal.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `current()` / `current_mut()` | Inspect the front entry. |
+| `len()` / `is_empty()` | Report the queue size. |
+| `contains(id)` | Check whether an id is in the queue. |
+| `dismiss(id)` | Remove the entry with this id. |
+| `dismiss_current()` | Remove the front entry. |
+| `dismiss_for_entity(entity)` | Remove the entry whose `.for_entity` target matches. |
+| `remove_waiting()` | Drop everything behind the front entry. |
+| `clear()` | Empty the whole queue. |
+| `next_id()` | Preview the next id that will be assigned. |
+
+## Behaviour
+
+The queue is strictly first-in, first-out. There is no priority field. Order is the order of `push` calls.
+
+`advance_snackbar_queue_system` advances only the front entry's timer. It starts only after that entry's entrance transition completes. On expiry it emits `Md3Dismissed` with `DismissReason::Programmatic`.
+
+The demo runs a real `Md3SnackbarQueue`. Its controls are **Queue message**, **Queue second**, **Advance timer 5 s**, **Dismiss current**, and **Clear queue**. A readout reports the front entry, waiting count, and next id.
+
+The demo drives a local queue instance. Its standalone front bar expires after `4` seconds. The local queue then shows the next entry automatically. **Advance timer 5 s** still expires the current entry at once.
+
+## Limitations
+
+Queue entries are cloneable, string-based descriptions. Rich content from `Md3Snackbar::spawn_with_content` works only for directly spawned standalone bars. It is not available for queued bars.
 
 ## Interactive demo
 
@@ -14,7 +44,9 @@ The demo runs a real `Md3SnackbarQueue` with controls for Queue message, Queue s
 
 ## Try it
 
-Click **Queue message** or **Queue second** and watch only the front bar appear while the rest wait; it expires after 4 seconds and reveals the next entry. Use **Advance timer 5 s** or **Dismiss current** to move the FIFO forward immediately, then **Clear queue** to empty the queue and see the readout report front none.
+1. Click **Queue message** or **Queue second**. Only the front bar appears. The rest wait.
+2. Wait `4` seconds, or click **Advance timer 5 s** or **Dismiss current** to move the queue forward at once.
+3. Click **Clear queue**. The queue empties and the readout reports front `none`.
 
 ## Minimal example
 

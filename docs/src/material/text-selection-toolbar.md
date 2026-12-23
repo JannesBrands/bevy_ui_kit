@@ -1,10 +1,61 @@
 # Text Selection Toolbar
 
-`Md3TextSelectionToolbar` renders the compact Material text-selection action pill with a 44 dp height, 22 dp corner radius, surface fill, and 1 dp elevation. Create it with `Md3TextSelectionToolbar::new()`, which includes every `Md3TextSelectionAction` in Flutter order — `Cut`, `Copy`, `Paste`, and `SelectAll`. Replace it with `.actions([...])` to set your own order, or filter it for a field's capabilities with `.retaining_allowed_with(TextSelectionPolicy)`, which drops actions the policy refuses (Copy and Cut disappear when obscured). `.spawn(parent, theme)` places the toolbar below a `ChildSpawnerCommands` and returns the toolbar entity; `.spawn_anchored(commands, parent, anchor, owner, theme, gap_dp)` wraps it in an `OverlayPortal` anchored above `anchor` and linked to `owner` through `Md3AnchoredSelectionToolbar`.
+`Md3TextSelectionToolbar` renders the compact Material text-selection action pill. Use it for `Cut`, `Copy`, `Paste`, and `SelectAll` actions on selected text.
 
-The anchored form starts closed and opens while the owner's `Md3TextFieldState` has an allowed, enabled selection. Each action is a real `bevy_ui_widgets::Button` with localized text and a focus ring, so pointer clicks and keyboard activation both report `Md3TextSelectionActionRequested { entity: toolbar, action }` on the toolbar entity. The toolbar is backend-neutral: it never edits the field, touches the clipboard, or applies the action itself, so host code must observe that event and perform the action. `Md3TextField` can spawn a policy-filtered anchored toolbar automatically with `.selection_toolbar(true)`, and `.selection_handles(true)` adds draggable selection handles on top of that; both remain opt-in and default off. The demo shows standalone full and restricted rows plus anchored toolbars on an editable note and an obscured password, with host-applied actions on a sample-local clipboard, status readouts, and Select first word and Collapse selection controls.
+## Usage
 
-Button paddings mirror Material's 14.5 dp end and 9.5 dp inner spacing, labels localize from `Md3Theme::locale`, and the toolbar exposes a named region with button semantics for each action. Hosts embedding a toolbar outside the anchored helper own positioning, overflow, and magnifier behavior, and anchored portals need a parent stacking context above neighboring content.
+Create it with `Md3TextSelectionToolbar::new()`. It includes every `Md3TextSelectionAction` in Flutter order: `Cut`, `Copy`, `Paste`, and `SelectAll`.
+
+Call `.spawn(parent, theme)` to place the toolbar below a `ChildSpawnerCommands`. It returns the toolbar entity.
+
+Or call `.spawn_anchored(commands, parent, anchor, owner, theme, gap_dp)`. It wraps the toolbar in an `OverlayPortal`. The portal anchors above `anchor` and links to `owner` through `Md3AnchoredSelectionToolbar`.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `Md3TextSelectionToolbar::new()` | All actions in Flutter order |
+| `.actions([...])` | Replace actions and their order |
+| `.retaining_allowed_with(TextSelectionPolicy)` | Drop actions the policy refuses |
+| `.spawn(parent, theme)` | Place below `ChildSpawnerCommands`; return the entity |
+| `.spawn_anchored(commands, parent, anchor, owner, theme, gap_dp)` | Anchored portal above `anchor` |
+| `.selection_toolbar(true)` | Auto-spawn a policy-filtered anchored toolbar |
+| `.selection_handles(true)` | Add draggable selection handles |
+
+`Copy` and `Cut` disappear when obscured. Both field options are opt-in and default off.
+
+## Behaviour
+
+### Appearance
+
+- Height: `44 dp`. Corner radius: `22 dp`.
+- Fill: surface. Elevation: `1 dp`.
+- Button paddings mirror Material `14.5 dp` end spacing and `9.5 dp` inner spacing.
+- Labels localize from `Md3Theme::locale`.
+
+### Anchored toolbar
+
+- The anchored form starts closed.
+- It opens while the owner `Md3TextFieldState` has an allowed, enabled selection.
+- `Md3TextField` can spawn a policy-filtered anchored toolbar automatically.
+
+### Events
+
+Each action is a real `bevy_ui_widgets::Button` with localized text and a focus ring. Pointer clicks and keyboard activation both report `Md3TextSelectionActionRequested { entity: toolbar, action }` on the toolbar entity.
+
+The toolbar is backend-neutral. It never edits the field. It never touches the clipboard. It never applies the action itself. Host code must observe the event and perform the action.
+
+## Accessibility
+
+- The toolbar exposes a named region.
+- Each action has button semantics.
+- The focus ring shows keyboard focus.
+- Keyboard activation fires the same request as a pointer click.
+
+## Limitations
+
+- Hosts that embed a toolbar outside the anchored helper own positioning, overflow, and magnifier behaviour.
+- Anchored portals need a parent stacking context above neighboring content.
 
 ## Interactive demo
 
@@ -14,7 +65,21 @@ Button paddings mirror Material's 14.5 dp end and 9.5 dp inner spacing, labels l
 
 ## Try it
 
-Click the action buttons in the standalone Full action set (Cut, Copy, Paste, Select all) and Restricted action set (Copy, Select all); because these toolbars have no field owner, the status pill reports "Toolbar requested ..." without editing any text. In the Note field, select text by dragging or press Select first word to open the anchored toolbar above the selection, then choose Cut, Copy, Paste, or Select all and watch the sample apply the action to the note and its sample-local clipboard; the status pill reports outcomes such as an empty clipboard. Observe the obscured Password field's filtered toolbar, which keeps only Paste and Select all, and use Collapse selection to clear the note selection and close its anchored toolbar. Move focus with Tab and activate a button with Enter or Space to confirm the same request fires from the keyboard, and observe the focus ring and button spacing as focus moves across the pill.
+- The demo shows standalone full and restricted rows.
+- It also shows anchored toolbars on an editable note and an obscured password.
+- Click actions in the standalone Full action set (`Cut`, `Copy`, `Paste`, `Select all`).
+- Click actions in the Restricted action set (`Copy`, `Select all`).
+- These toolbars have no field owner. The status pill reports "Toolbar requested ..." without editing text.
+- In the Note field, drag to select text. Or press `Select first word`.
+- The anchored toolbar opens above the selection.
+- Choose `Cut`, `Copy`, `Paste`, or `Select all`.
+- Watch the sample apply the action to the note and its sample-local clipboard.
+- Read outcomes in the status pill, such as an empty clipboard.
+- Observe the obscured Password field. Its toolbar keeps only `Paste` and `Select all`.
+- Use `Collapse selection` to clear the note selection and close its toolbar.
+- Move focus with `Tab`. Activate a button with `Enter` or `Space`.
+- Confirm the same request fires from the keyboard.
+- Observe the focus ring and button spacing as focus moves across the pill.
 
 ## Minimal example
 

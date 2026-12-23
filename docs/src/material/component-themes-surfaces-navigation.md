@@ -1,10 +1,39 @@
 # Component Themes: Surfaces & Navigation
 
-Surfaces and navigation widgets accept per-component theme data that mirrors Flutter's `*ThemeData` classes. Surface types include `Md3AppBarThemeData`, `Md3CardThemeData`, `Md3DialogThemeData`, `Md3BottomSheetThemeData`, `Md3MenuThemeData`, `Md3DividerThemeData`, and the docked `Md3BottomAppBarThemeData`; navigation adds `Md3NavigationBarThemeData`, `Md3NavigationRailThemeData`, `Md3NavigationDrawerThemeData`, `Md3DrawerThemeData`, `Md3TabBarThemeData`, `Md3BottomNavigationBarThemeData` (whose portable slots feed the M3 bar), and the menu family (`Md3MenuBarThemeData`, `Md3MenuAnchorThemeData`, `Md3MenuButtonThemeData`). Fields cover fills, foreground tokens, elevations, shapes, margins, paddings, heights, badge/label styles, scrims, shadow colours, and surface tints; several also offer a continuous `elevation_dp` that wins over the discrete level.
+Surfaces and navigation widgets accept per-component theme data. It mirrors Flutter's `*ThemeData` classes. Pick the type that matches your widget.
 
-Each builder resolves `widget parameters > builder theme_data clone > Md3Theme field > M3 defaults`. Token-backed colour slots use `Md3StateProperty<SemanticToken>` where per-state behaviour matters, so they repaint with the active scheme; concrete `Color` slots stay concrete. Elevation-bound shadows and tints flow through `ThemeElevation`, `ThemeShadowColor`, and surface-tint compositing. `ThemeContext::Card`, `Dialog`, `Sheet`, `Menu`, and `Hud` raise base surface roles to their container tier unless a binding opts out with `ThemeBackgroundColor::exact()`, keeping child widgets readable on raised surfaces.
+## Usage
 
-The demo renders themed app bar, elevated card, opened menu, navigation bar, expanded navigation rail, and dialog previews; the dialog starts closed and opens from its `Open themed dialog` button, and selecting destinations in the bar or rail updates the status pill. `Toggle global surface/navigation themes` sets or clears the surface and navigation fields on `Md3Theme`, while `Toggle builder override` applies per-widget `theme_data` that wins over those fields. Only Bevy-portable Flutter fields are modelled; M2-only layout enums and fields without a paint slot are omitted, and standalone theme-data resources remain inert value carriers for spawn-time resolution.
+Surface types include `Md3AppBarThemeData`, `Md3CardThemeData`, `Md3DialogThemeData`, `Md3BottomSheetThemeData`, `Md3MenuThemeData`, and `Md3DividerThemeData`. They also include the docked `Md3BottomAppBarThemeData`.
+
+Navigation adds `Md3NavigationBarThemeData`, `Md3NavigationRailThemeData`, `Md3NavigationDrawerThemeData`, `Md3DrawerThemeData`, and `Md3TabBarThemeData`. It adds `Md3BottomNavigationBarThemeData`. Its portable slots feed the M3 bar. It also adds the menu family: `Md3MenuBarThemeData`, `Md3MenuAnchorThemeData`, and `Md3MenuButtonThemeData`.
+
+Fields cover fills, foreground tokens, elevations, shapes, margins, and paddings. They cover heights, badge/label styles, scrims, shadow colours, and surface tints. Several types also offer a continuous `elevation_dp`. It wins over the discrete level.
+
+## Behaviour
+
+Each builder resolves in this order:
+
+1. Widget parameters.
+2. Builder `theme_data` clone.
+3. `Md3Theme` field.
+4. M3 defaults.
+
+Token-backed colour slots use `Md3StateProperty<SemanticToken>` where per-state behaviour matters. They repaint with the active scheme. Concrete `Color` slots stay concrete.
+
+Elevation-bound shadows and tints flow through `ThemeElevation` and `ThemeShadowColor`. They also flow through surface-tint compositing.
+
+`ThemeContext::Card`, `Dialog`, `Sheet`, `Menu`, and `Hud` raise base surface roles to their container tier. A binding can opt out with `ThemeBackgroundColor::exact()`. This keeps child widgets readable on raised surfaces.
+
+### Demo
+
+The demo renders themed app bar, elevated card, and opened menu previews. It also renders navigation bar, expanded navigation rail, and dialog previews. The dialog starts closed. It opens from its `Open themed dialog` button. Selecting destinations in the bar or rail updates the status pill.
+
+`Toggle global surface/navigation themes` sets or clears the surface and navigation fields on `Md3Theme`. `Toggle builder override` applies per-widget `theme_data`. That wins over those fields.
+
+## Limitations
+
+Only Bevy-portable Flutter fields are modelled. M2-only layout enums are omitted. Fields without a paint slot are omitted. Standalone theme-data resources remain inert value carriers for spawn-time resolution.
 
 ## Interactive demo
 
@@ -14,7 +43,10 @@ The demo renders themed app bar, elevated card, opened menu, navigation bar, exp
 
 ## Try it
 
-Use `Toggle global surface/navigation themes` and `Toggle builder override` to compare global theme fields with per-builder `theme_data` overrides across the app bar, card, menu, navigation bar, rail, and dialog. Select destinations to see the selection readout, open the themed dialog from its button, and invoke its actions to check the status pill.
+1. Use `Toggle global surface/navigation themes` and `Toggle builder override`. Compare global theme fields with per-builder `theme_data` overrides across the app bar, card, menu, navigation bar, rail, and dialog.
+2. Select destinations to see the selection readout.
+3. Open the themed dialog from its button.
+4. Invoke its actions to check the status pill.
 
 ## Minimal example
 

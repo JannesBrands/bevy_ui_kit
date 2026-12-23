@@ -1,10 +1,58 @@
 # Md3List
 
-`Md3List` is the scrollable container for Material Design 3 list rows. Build it with `Md3List::new()`, then configure generated content with `.items(count)`, `.lines(Md3ListItemLines::{OneLine, TwoLine, ThreeLine})`, `.style(Md3ListItemStyle::{Baseline, Expressive})`, `.kind(Md3ListItemKind::{Standard, Segmented})`, `.dense(true)`, `.visual_density(...)`, `.gap(dp)`, `.selected_index(index)`, `.divide_tiles(true)`, and `.divider(Md3Divider)` before calling `.spawn(parent, theme)`. The default container is a full-width vertical scroll viewport 600 dp high with no selection and one-line baseline rows.
+`Md3List` is the scrollable container for Material Design 3 list rows. Use it to present a set of list items with scrolling and selection.
 
-`Md3ListState` owns the selected index, and activating an enabled item updates state, mirrors `Md3Selected` and accessibility metadata on siblings, animates text recolours over 200 ms, and emits `Md3SelectionChanged` on the list root. For large data sets use `.virtualized(total, item_height_dp, overscan)` or `.virtualized_cached(...)`, which materialize only the visible window plus overscan and preserve logical extent with spacers. `md_section_header` adds a themed heading. Custom row content is supported by spawning `Md3ListItem` children rather than using the generated `Item N` rows.
+## Usage
 
-Lists use `surface` and theme text roles, expose a labelled list semantic role, and support drag, wheel, and fling scrolling. Known limitations: generated items always carry uniform `Item N` labels, and `divide_tiles` is ignored by virtualized windows because they keep a fixed item pitch. Selection is single-index only.
+Build it with `Md3List::new()`. Configure its generated content, then call `.spawn(parent, theme)`.
+
+The default container is a full-width vertical scroll viewport. It is `600 dp` high. It has no selection and one-line baseline rows.
+
+For custom rows, spawn `Md3ListItem` children. Do not use the generated `Item N` rows for custom content.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.items(count)` | Sets the number of generated items. |
+| `.lines(Md3ListItemLines::OneLine)` | Sets generated rows to one line. |
+| `.lines(Md3ListItemLines::TwoLine)` | Sets generated rows to two lines. |
+| `.lines(Md3ListItemLines::ThreeLine)` | Sets generated rows to three lines. |
+| `.style(Md3ListItemStyle::Baseline)` | Sets the `Baseline` row style. |
+| `.style(Md3ListItemStyle::Expressive)` | Sets the `Expressive` row style. |
+| `.kind(Md3ListItemKind::Standard)` | Sets the `Standard` row kind. |
+| `.kind(Md3ListItemKind::Segmented)` | Sets the `Segmented` row kind. |
+| `.dense(true)` | Makes the rows dense. |
+| `.visual_density(...)` | Sets the visual density. |
+| `.gap(dp)` | Sets the gap between rows. |
+| `.selected_index(index)` | Sets the selected index. The default is no selection. |
+| `.divide_tiles(true)` | Divides the tiles. |
+| `.divider(Md3Divider)` | Sets the divider. |
+| `.virtualized(total, item_height_dp, overscan)` | Virtualizes a large data set. |
+| `.virtualized_cached(...)` | Virtualizes a large data set with caching. |
+
+`md_section_header` adds a themed heading.
+
+## Behaviour
+
+- `Md3ListState` owns the selected index.
+- Activating an enabled item updates the state. It mirrors `Md3Selected` and accessibility metadata on siblings.
+- Activation animates text recolours over `200 ms`. It emits `Md3SelectionChanged` on the list root.
+- `virtualized` and `virtualized_cached` materialize only the visible window plus overscan. They preserve logical extent with spacers.
+- Lists use `surface` and theme text roles.
+- Lists support drag, wheel, and fling scrolling.
+- The demo shows a baseline one-line list with dividers, an expressive segmented two-line list, and a `1,000`-item virtualized dense list.
+- Click rows in any list to move selection. Read the `List 1` and `List 2` status readout. Scroll the virtualized list to browse and select items.
+
+## Accessibility
+
+- Lists expose a labelled list semantic role.
+
+## Limitations
+
+- Generated items always carry uniform `Item N` labels.
+- `divide_tiles` is ignored by virtualized windows. They keep a fixed item pitch.
+- Selection is single-index only.
 
 ## Interactive demo
 
@@ -14,7 +62,9 @@ Lists use `surface` and theme text roles, expose a labelled list semantic role, 
 
 ## Try it
 
-Compare the baseline one-line list with dividers and the expressive segmented two-line list, click rows in any list to move selection and read the List 1/List 2 status readout, and scroll the 1,000-item virtualized dense list to browse and select items.
+- Compare the baseline one-line list with dividers and the expressive segmented two-line list.
+- Click rows in any list to move selection. Read the `List 1` and `List 2` status readout.
+- Scroll the `1,000`-item virtualized dense list. Browse and select items.
 
 ## Minimal example
 

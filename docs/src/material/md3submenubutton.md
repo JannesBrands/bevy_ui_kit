@@ -1,10 +1,42 @@
 # Md3SubmenuButton
 
-`Md3SubmenuButton` is a standalone Material 3 menu button that toggles an anchored `Md3Menu` panel of entries, mirroring a single `SubmenuButton` outside a menu bar. Construct it with `Md3SubmenuButton::new(label)` and add entries through `.item(Md3MenuItem::new(id, label))` or `.items([...])`. Optional `.disabled(bool)`, `.tooltip(...)`, `.menu_button_theme_data(...)`, and `.menu_anchor_theme_data(...)` calls refine it. `.spawn(commands, parent, theme)` returns `(trigger_entity, menu_entity)`. A button with no entries is disabled automatically, matching the Material behavior.
+`Md3SubmenuButton` is a standalone menu button. It mirrors a single `SubmenuButton` outside a menu bar. Clicking it toggles an anchored `Md3Menu` panel.
 
-Activating the trigger opens or closes its panel through the same anchored-menu machinery used by dropdowns and the menu bar. Selecting an entry updates the menu's `selected_index`, emits `Md3SelectionChanged` on the menu entity, and closes the panel, while closing without a selection emits `Md3MenuCancelled`. Entries can carry icons, shortcuts, disabled flags, dividers, and further `.submenu_items(...)` for multi-level menus; submenu rows open on hover after their configured `hover_open_delay_secs` or `hover_open_delay_ms`. The demo shows a File button with a nested Export submenu (PDF, disabled PNG, SVG), a divider after Save, and a disabled Close entry; an Edit button (Undo through Paste); and an explicitly disabled Unavailable button. Choosing a leaf entry reports `Menu selected "<label>"` in the status pill.
+## Usage
 
-The trigger uses the menu-button theme tokens and the panel uses the anchor-menu theme, each layered over the active `Md3Theme`; panel elevation, shape, padding, style, and density follow the `Md3Menu` defaults and snap under `Md3Theme::reduced_motion`. The trigger exposes a button role, while the panel and rows use menu and menu-item semantics; the open panel takes keyboard focus for arrow navigation and Enter activation, and Escape or an outside press dismisses it. Because the button returns the menu entity, hosts can observe events on either entity or drive `Md3MenuState::open`/`close` directly.
+Construct it with `Md3SubmenuButton::new(label)`. Add entries with `.item(Md3MenuItem::new(id, label))` or `.items([...])`.
+
+Call `.spawn(commands, parent, theme)`. It returns `(trigger_entity, menu_entity)`. A button with no entries is disabled automatically.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.item(Md3MenuItem)` / `.items([...])` | Add menu entries. |
+| `.disabled(bool)` | Disable the button. |
+| `.tooltip(...)` | Set the trigger tooltip. |
+| `.menu_button_theme_data(...)` | Set the trigger theme data. |
+| `.menu_anchor_theme_data(...)` | Set the panel theme data. |
+
+Entries can carry icons, shortcuts, disabled flags, and dividers. They can also carry `.submenu_items(...)` for multi-level menus.
+
+## Behaviour
+
+Activating the trigger opens or closes the panel. It uses the same anchored-menu machinery as dropdowns and the menu bar.
+
+Selecting an entry updates the menu's `selected_index`. It emits `Md3SelectionChanged` on the menu entity. It then closes the panel. Closing without a selection emits `Md3MenuCancelled`.
+
+Submenu rows open on hover. The delay comes from `hover_open_delay_secs` or `hover_open_delay_ms`.
+
+The trigger uses the menu-button theme tokens. The panel uses the anchor-menu theme. Each layers over the active `Md3Theme`. Panel elevation, shape, padding, style, and density follow the `Md3Menu` defaults. They snap under `Md3Theme::reduced_motion`.
+
+Because spawn returns the menu entity, hosts can observe events on either entity. Hosts can also drive `Md3MenuState::open` and `Md3MenuState::close` directly.
+
+The demo shows a **File** button with a nested **Export** submenu (**PDF**, disabled **PNG**, **SVG**). It shows a divider after **Save** and a disabled **Close** entry. It shows an **Edit** button (**Undo** through **Paste**). It also shows an explicitly disabled **Unavailable** button. Choosing a leaf entry reports `Menu selected "<label>"` in the status pill.
+
+## Accessibility
+
+The trigger exposes a button role. The panel and rows use menu and menu-item semantics. The open panel takes keyboard focus for arrow navigation and `Enter` activation. `Escape` or an outside press dismisses it.
 
 ## Interactive demo
 
@@ -14,7 +46,10 @@ The trigger uses the menu-button theme tokens and the panel uses the anchor-menu
 
 ## Try it
 
-Click File (tooltip `Open the File menu`) to open its panel; hover Export to reveal the nested submenu (PDF, disabled PNG, SVG), and activate PDF to select it and close the panel (reported as `Menu selected "PDF"`). Open Edit (tooltip `Open the Edit menu`) and choose an entry, or press Escape to close without choosing. Confirm Close and PNG are disabled, check that Unavailable ignores activation, and compare the tooltips and focus rings on the triggers.
+1. Click **File** (tooltip `Open the File menu`) to open its panel.
+2. Hover **Export** to reveal the nested submenu (**PDF**, disabled **PNG**, **SVG**). Activate **PDF** to select it and close the panel. The status pill reports `Menu selected "PDF"`.
+3. Open **Edit** (tooltip `Open the Edit menu`) and choose an entry, or press `Escape` to close without choosing.
+4. Confirm **Close** and **PNG** are disabled. Check that **Unavailable** ignores activation. Compare the tooltips and focus rings on the triggers.
 
 ## Minimal example
 

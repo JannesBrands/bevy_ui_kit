@@ -1,10 +1,43 @@
 # Md3Card
 
-`Md3Card` groups related content on a Material Design 3 surface. Construct it with `Md3Card::new()` (typed as `Md3Card::<()>::new()` when no action bundle is used), then chain `.variant(Md3CardVariant::Elevated)`, `.title(...)`, `.supporting_text(...)`, `.width(Md3SizeMode::Percent(100.0))`, `.interactive(true)`, or `.disabled(true)` and call `.spawn(parent, theme)`. The default card is elevated, content-sized (`Md3SizeMode::Fit`), and carries a 4 dp margin and 12 dp corner radius. For arbitrary children, `spawn_with_content` mirrors Flutter's `Card(child:)` and supplies no inner padding or gap unless `.padding(...)` / `.gap(...)` is set explicitly.
+`Md3Card` groups related content on a Material Design 3 surface. Use it to present one unit of content, optionally as a tappable card.
 
-The three `Md3CardVariant` values map to M3 roles: `Elevated` uses `surfaceContainerLow` with level-1 elevation, `Filled` uses `surfaceContainerHighest` with no elevation, and `Outlined` uses `surface` with an `outlineVariant` border. Interactive cards emit the standard `Activate` event and show ripple and hover feedback; disabled cards dim their content and ignore activation. `Md3CardClipBehavior` defaults to `Visible` (`Clip.none`); `HardEdge` and `AntiAlias` clip content to the rounded shape. Component overrides arrive through `theme_data`, while colour tokens track `Md3Theme` changes.
+## Usage
 
-Interactive cards carry button semantics and act as a single focus target, while non-interactive cards use generic container semantics; a title seeds the accessible label. A known limitation is that `Md3Selected` alone does not paint a selected layer on a card; the demo mirrors selection into `Md3Selected` and `Md3InteractionState::selected` and reports the state in its status pill, so hosts that need a visible selected layer must paint one themselves. Shape clipping uses corner occluders on top of rectangular overflow clipping.
+Construct it with `Md3Card::new()`. Use `Md3Card::<()>::new()` when there is no action bundle. Chain options, then call `.spawn(parent, theme)`. For your own children, use `spawn_with_content` instead.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `.variant(...)` | Pick `Elevated` (default), `Filled`, or `Outlined`. |
+| `.title(...)` | Set the card title. |
+| `.supporting_text(...)` | Set the supporting text. |
+| `.width(...)` | Set the width, such as `Md3SizeMode::Percent(100.0)`. Default `Md3SizeMode::Fit`. |
+| `.interactive(true)` | Make the card tappable as one control. |
+| `.disabled(true)` | Disable the card. |
+| `.padding(...)`, `.gap(...)` | Set inner padding or gap for custom content. |
+| `.theme_data` | Apply component theme overrides. |
+
+## Behaviour
+
+The default card has a `4 dp` margin and a `12 dp` corner radius.
+
+`spawn_with_content` mirrors Flutter's `Card(child:)`. It adds no inner padding or gap unless you set `.padding(...)` or `.gap(...)`.
+
+`Elevated` uses `surfaceContainerLow` with level-1 elevation. `Filled` uses `surfaceContainerHighest` with no elevation. `Outlined` uses `surface` with an `outlineVariant` border.
+
+Interactive cards emit the standard `Activate` event. They show ripple and hover feedback. Disabled cards dim their content and ignore activation.
+
+`Md3CardClipBehavior` defaults to `Visible` (`Clip.none`). `HardEdge` and `AntiAlias` clip content to the rounded shape. Shape clipping uses corner occluders on top of rectangular overflow clipping. Colour tokens track `Md3Theme` changes.
+
+## Accessibility
+
+Interactive cards carry button semantics and act as a single focus target. Non-interactive cards use generic container semantics. A title seeds the accessible label.
+
+## Limitations
+
+- `Md3Selected` alone does not paint a selected layer on a card. If you need a visible selected layer, paint one yourself. The demo mirrors selection into `Md3Selected` and `Md3InteractionState::selected` and reports the state in its status pill.
 
 ## Interactive demo
 
@@ -14,7 +47,10 @@ Interactive cards carry button semantics and act as a single focus target, while
 
 ## Try it
 
-Compare the elevated, filled, and outlined cards, inspect the filled card's custom content slot, click the interactive card to toggle its selected state and read `Interactive card selected` or `Interactive card deselected` in the status pill, and confirm that the disabled card does not respond.
+- Compare the elevated, filled, and outlined cards.
+- Inspect the filled card's custom content slot.
+- Click the interactive card. It toggles its selected state. Read `Interactive card selected` or `Interactive card deselected` in the status pill.
+- Confirm the disabled card does not respond.
 
 ## Minimal example
 

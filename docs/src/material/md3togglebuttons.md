@@ -1,10 +1,47 @@
 # Md3ToggleButtons
 
-`Md3ToggleButtons` is a row or column of independent toggle cells, the Material equivalent of Flutter's `ToggleButtons`. Start with `Md3ToggleButtons::new()`, which allows independent multiple selection by default. Add cells with `.item("Day")`, `.item_icon(Md3IconId::Star, "Star")`, `.item_icon_only(Md3IconId::Star)`, or a full `Md3ToggleButtonItem` via `.entry(…)`. The chained `.item_selected(bool)`, `.item_disabled(bool)`, and `.item_tooltip("…")` configure the most recently added cell, and `.selected(index, bool)` overrides initial states by index.
+`Md3ToggleButtons` is a row or column of independent toggle cells. It is the Material equivalent of Flutter's `ToggleButtons`. Use it for a small set of on/off choices.
 
-Configure the group with `.allow_multiple_selection(bool)` (set `false` for single-select behaviour where tapping the chosen cell clears it), `.vertical(bool)`, `.vertical_direction_reversed(bool)`, `.constraints_min(width, height)`, `.tap_target_size(…)`, `.disabled(bool)`, and `.theme_data(…)`. The builder stores selection on the root `ToggleButtons` component and attaches `Md3ToggleButtonCell` to each spawned cell. Activation rewrites the selection list and emits `Md3Toggled` and `Md3MultiSelectionChanged`; programmatic component edits repaint without emitting those events. Cells use a 12% primary selected fill, primary content when selected, a subtle outline, and a minimum 48 dp target.
+## Usage
 
-The demo shows multi-select Star/Favourite/Share, single-select Day/Week/Month, a reversed vertical group, and a disabled group. Activating a cell updates the status pill with the group's selected indices.
+Start with `Md3ToggleButtons::new()`. It allows independent multiple selection by default. Add cells, then call `.spawn(commands, parent, theme)`.
+
+Build selection on the root `ToggleButtons` component. Each spawned cell carries an `Md3ToggleButtonCell`.
+
+## Options
+
+### Cells
+
+| Method | Effect |
+| --- | --- |
+| `.item("Day")` | Add a text cell. |
+| `.item_icon(Md3IconId::Star, "Star")` | Add a cell with an icon and a label. |
+| `.item_icon_only(Md3IconId::Star)` | Add an icon-only cell. |
+| `.entry(…)` | Add a full `Md3ToggleButtonItem`. |
+| `.item_selected(bool)` | Set the last added cell as selected or not. |
+| `.item_disabled(bool)` | Disable the last added cell. |
+| `.item_tooltip("…")` | Set the tooltip of the last added cell. |
+| `.selected(index, bool)` | Override an initial selected state by index. |
+
+### Group
+
+| Method | Effect |
+| --- | --- |
+| `.allow_multiple_selection(bool)` | Allow several selected cells. Set `false` for single-select. |
+| `.vertical(bool)` | Stack the cells in a column. |
+| `.vertical_direction_reversed(bool)` | Reverse the vertical order. |
+| `.constraints_min(width, height)` | Set the minimum cell size. |
+| `.tap_target_size(…)` | Set the tap target size mode. |
+| `.disabled(bool)` | Disable the whole group. |
+| `.theme_data(…)` | Apply toggle buttons theme data. |
+
+## Behaviour
+
+With single-select (`false`), tapping the chosen cell clears it. Cells use a `12%` primary selected fill. Selected cells use primary content. Cells have a subtle outline and a minimum `48 dp` target.
+
+Activation rewrites the selection list. It emits `Md3Toggled` and `Md3MultiSelectionChanged`. Programmatic component edits repaint without emitting those events.
+
+The demo shows a multi-select **Star**/**Favourite**/**Share** group and a single-select **Day**/**Week**/**Month** group. It shows a reversed vertical group and a disabled group. Activating a cell updates the status pill with the group's selected indices.
 
 ## Interactive demo
 
@@ -14,7 +51,10 @@ The demo shows multi-select Star/Favourite/Share, single-select Day/Week/Month, 
 
 ## Try it
 
-Toggle several cells in the multiple-selection row and watch the reported indices grow. Click through the single-select row, then toggle a cell in the vertical group and confirm the disabled group does not respond.
+1. Toggle several cells in the multiple-selection row. Watch the reported indices grow.
+2. Click through the single-select row.
+3. Toggle a cell in the vertical group.
+4. Confirm that the disabled group does not respond.
 
 ## Minimal example
 

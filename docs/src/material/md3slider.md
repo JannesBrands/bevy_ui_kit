@@ -1,10 +1,64 @@
 # Md3Slider
 
-`Md3Slider` is the Material 3 value slider for continuous, discrete, range, and centered input. Start with `Md3Slider::new()` for a standard 0–1 continuous slider, `Md3Slider::range()` for two handles, or `Md3Slider::centered()` for a zero-centered track, then configure `.bounds(min, max)`, `.value(...)`, `.range_end(...)`, `.steps(Some(n))`, `.orientation(Md3SliderOrientation::Vertical)`, `.length(dp)`, `.label(...)`, `.disabled()`, and `.allowed_interaction(...)`. Value indicators are opt-in through `.value_label()`, `.value_label_text(...)`, `.value_labels(start, end)`, or `.show_value_indicator(Md3ShowValueIndicator)`, and `.inset_icon()` reserves a leading icon slot.
+`Md3Slider` is the Material 3 value slider. It supports continuous, discrete, range, and centered input. Use it to pick a numeric value.
 
-Pointer dragging updates the active thumb, tapping the track snaps to that position, and discrete sliders quantize to their step count. Keyboard users move the focused handle with the arrow keys (5% or one step per press), or jump to the bounds with Home and End; RTL mirrors horizontal arrows. Changes emit `Md3SliderChanged` with the current value, optional range end, and a `committed` flag, bracketed by `Md3SliderChangeStart` and `Md3SliderChangeEnd` for drag or keyboard gestures. The demo offers continuous, discrete with value label, range, centered, inset icon with accessible label Volume (the label is accessible-only, not painted as visible text), expressive 2024 discrete, disabled, vertical, and slide-thumb-only examples; a status pill reports `<label>: <value>` or the range endpoints, with a ` (committed)` suffix when a change commits.
+## Usage
 
-Tracks and thumbs use semantic colour roles through `.theme_data(Md3SliderThemeData)`, per-state properties such as `.active_track_color(...)`, `.thumb_color(...)`, and `.value_indicator_color(...)`, plus geometry overrides like `.track_height(dp)`, `.min_thumb_separation(dp)`, and shape setters; `.generation(Md3SliderGeneration::M2024)` switches to the expressive bar-handle track. The control exposes the slider accessibility role with numeric range and increment/decrement actions and a focus ring, while transitions snap under `Md3Theme::reduced_motion`. `.size(...)` remains only as a deprecated 2023-era diameter override, and the value bubble is animated separately from programmatic state writes.
+Start with `Md3Slider::new()` for a standard 0–1 continuous slider. Use `Md3Slider::range()` for two handles. Use `Md3Slider::centered()` for a zero-centered track.
+
+Call `.spawn(&mut commands, parent, &theme)` as in the minimal example below.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.bounds(min, max)` | Set the minimum and maximum values. |
+| `.value(...)` | Set the current value. |
+| `.range_end(...)` | Set the end value of a range slider. |
+| `.steps(Some(n))` | Use discrete steps. Dragging quantizes to the step count. |
+| `.orientation(Md3SliderOrientation::Vertical)` | Use a vertical slider. |
+| `.length(dp)` | Set the length in dp. |
+| `.label(...)` | Set the slider label. |
+| `.disabled()` | Disable the slider. |
+| `.allowed_interaction(...)` | Set the allowed interaction. |
+| `.value_label()` | Opt in to a value indicator. |
+| `.value_label_text(...)` | Set the value label text. |
+| `.value_labels(start, end)` | Set the range value labels. |
+| `.show_value_indicator(Md3ShowValueIndicator)` | Set when the value indicator shows. Value indicators are opt-in. |
+| `.inset_icon()` | Reserve a leading icon slot. |
+| `.theme_data(Md3SliderThemeData)` | Supply slider theme data. Tracks and thumbs use semantic colour roles. |
+| `.active_track_color(...)` | Set the active track colour for a state. |
+| `.thumb_color(...)` | Set the thumb colour for a state. |
+| `.value_indicator_color(...)` | Set the value indicator colour for a state. |
+| `.track_height(dp)` | Override the track height geometry. |
+| `.min_thumb_separation(dp)` | Override the minimum thumb separation. |
+| shape setters | Override slider shapes. |
+| `.generation(Md3SliderGeneration::M2024)` | Switch to the expressive bar-handle track. |
+| `.size(...)` | Deprecated 2023-era diameter override. Use it only as that. |
+
+## Behaviour
+
+- Pointer dragging updates the active thumb.
+- Tapping the track snaps to that position.
+- Discrete sliders quantize to their step count.
+
+- Keyboard users move the focused handle with the arrow keys. Each press moves 5% or one step.
+- Home and End jump to the bounds.
+
+- RTL mirrors horizontal arrows.
+- Changes emit `Md3SliderChanged`. It carries the current value, an optional range end, and a `committed` flag.
+
+- Drag or keyboard gestures are bracketed by `Md3SliderChangeStart` and `Md3SliderChangeEnd`.
+- The value bubble is animated separately from programmatic state writes.
+- Transitions snap under `Md3Theme::reduced_motion`.
+
+The demo offers continuous, discrete with value label, range, and centered sliders. It offers an inset icon slider with accessible label `Volume`. That label is accessible-only. It is not painted as visible text. The demo also offers expressive 2024 discrete, disabled, vertical, and slide-thumb-only examples.
+
+A status pill reports `<label>: <value>` or the range endpoints. It adds a ` (committed)` suffix when a change commits.
+
+## Accessibility
+
+The control exposes the slider accessibility role. It exposes a numeric range and increment and decrement actions. It shows a focus ring.
 
 ## Interactive demo
 
@@ -14,7 +68,16 @@ Tracks and thumbs use semantic colour roles through `.theme_data(Md3SliderThemeD
 
 ## Try it
 
-Drag the handles on the continuous, discrete, expressive, centered, inset-icon, and vertical sliders, or click a track on the tap-and-slide sliders to jump there; the Slide-thumb interaction only slider accepts only thumb dragging. Drag both thumbs of the range slider and watch the value labels on the discrete and expressive variants; note the status pill's ` (committed)` suffix when a change commits. Focus a slider with Tab and adjust it with the arrow keys, Home, and End, then compare the disabled and vertical examples.
+- Drag the handles on the continuous, discrete, expressive, centered, inset-icon, and vertical sliders.
+- Click a track on the tap-and-slide sliders to jump there.
+- On the `Slide-thumb interaction only` slider, only thumb dragging works.
+
+- Drag both thumbs of the range slider.
+- Watch the value labels on the discrete and expressive variants.
+- Note the status pill ` (committed)` suffix when a change commits.
+
+- Focus a slider with Tab. Adjust it with the arrow keys, Home, and End.
+- Compare the disabled and vertical examples.
 
 ## Minimal example
 

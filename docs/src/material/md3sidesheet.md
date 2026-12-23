@@ -1,10 +1,63 @@
 # Md3SideSheet
 
-`Md3SideSheet` is a crate-specific edge docked surface for persistent or modal side content; it has no direct Flutter widget counterpart, borrowing the navigation drawer's 304 dp width and 16 dp interior corner radius while sharing the bottom-sheet state machine. Construct it with `Md3SideSheet::new()`, choose `.standard()` or `.modal()`, pick a logical edge with `.leading()` / `.trailing()` or `.placement(Md3SideSheetPlacement)`, and configure `.width(304.0)`, `.corner_radius_dp(16.0)`, `.detent(Md3SheetDetent)`, `.content(entity)`, `.spawn_with_content(...)`, or `.title(...)` before `.spawn(parent, theme)`.
+`Md3SideSheet` is a crate-specific edge-docked surface for persistent or modal side content. It has no direct Flutter widget counterpart. Use it for side content docked to an edge.
 
-Side sheets resize and reveal from their docked edge, support `.detent_fractions(...)`, and accept the same swipe-to-dismiss gesture as drawers. The drag handle is hidden by default (`drag_handle(false)`) for stable static rendering, while the surface itself remains draggable unless `.swipe_to_dismiss(false)` is set. Modal side sheets add a scrim with a default alpha of `0.32` (`barrier_alpha(0.32)`) and dismiss through `Md3Dismissed`; open state transitions and drag events mirror `Md3BottomSheet`, including `open_sheet` to re-present a hidden sheet. Placement resolves through the active layout direction or explicit `.rtl(true)` / `.direction(...)`.
+## Usage
 
-Themes supply container, outline, and on-surface roles; `.clip(bool)` defaults to clipping on this widget, unlike bottom sheets. Modal sheets trap focus and the scrim carries a localised accessible label. The optional drag-handle strip sits at the interior (non-docked) edge, mirroring the Flutter gallery's side-sheet handle alignment. Known limitations: detents scale the configured width rather than the viewport height; and because the widget is crate-specific, motion and width defaults are deliberately documented rather than guaranteed Flutter parity.
+Construct it with `Md3SideSheet::new()`. Choose `.standard()` or `.modal()`. Call `.spawn(parent, theme)`.
+
+For content, use `.content(entity)` or `.spawn_with_content(...)`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.standard()` | Use standard mode. |
+| `.modal()` | Use modal mode. |
+| `.leading()` / `.trailing()` | Pick a logical edge. |
+| `.placement(Md3SideSheetPlacement)` | Pick the placement explicitly. |
+| `.width(304.0)` | Set the width. The borrowed drawer width is 304 dp. |
+| `.corner_radius_dp(16.0)` | Set the interior corner radius. The borrowed radius is 16 dp. |
+| `.detent(Md3SheetDetent)` | Set the detent. |
+| `.content(entity)` | Set the content entity. |
+| `.spawn_with_content(...)` | Spawn with content. |
+| `.title(...)` | Set the sheet title. |
+| `.detent_fractions(...)` | Set the detent fractions. |
+| `.drag_handle(false)` | Hide the drag handle. It is hidden by default. |
+| `.swipe_to_dismiss(false)` | Stop swipe-to-dismiss on the surface. |
+| `.barrier_alpha(0.32)` | Set the modal scrim alpha. The default is `0.32`. |
+| `.clip(bool)` | Set clipping. It defaults to clipping on this widget. |
+| `.rtl(true)` / `.direction(...)` | Resolve placement through layout direction. |
+
+## Behaviour
+
+- It borrows the navigation drawer's 304 dp width and 16 dp interior corner radius.
+- It shares the bottom-sheet state machine.
+- Side sheets resize and reveal from their docked edge.
+- They support `.detent_fractions(...)`.
+
+- They accept the same swipe-to-dismiss gesture as drawers.
+- The drag handle is hidden by default, with `drag_handle(false)`, for stable static rendering.
+- The surface itself remains draggable unless `.swipe_to_dismiss(false)` is set.
+
+- Modal side sheets add a scrim. The default alpha is `0.32`.
+- Modal sheets dismiss through `Md3Dismissed`.
+- Open state transitions and drag events mirror `Md3BottomSheet`. This includes `open_sheet` to re-present a hidden sheet.
+
+- Placement resolves through the active layout direction, or explicit `.rtl(true)` or `.direction(...)`.
+- Themes supply container, outline, and on-surface roles.
+
+- `.clip(bool)` defaults to clipping on this widget, unlike bottom sheets.
+- The optional drag-handle strip sits at the interior, non-docked, edge. It mirrors the Flutter gallery side-sheet handle alignment.
+
+## Accessibility
+
+Modal sheets trap focus. The scrim carries a localised accessible label.
+
+## Limitations
+
+- Detents scale the configured width, not the viewport height.
+- The widget is crate-specific. Its motion and width defaults are deliberately documented. Flutter parity is not guaranteed.
 
 ## Interactive demo
 
@@ -14,7 +67,10 @@ Themes supply container, outline, and on-surface roles; `.clip(bool)` defaults t
 
 ## Try it
 
-Compare the standard-mode Leading sheet and the modal-mode Trailing sheet, drag or swipe sideways or use the handle to dismiss them, and use each sheet's Dismiss and Reopen buttons; the status pill reports opened, dismissed via ..., drag ended (closing or settled), dismiss requested, and reopening.
+- Compare the standard-mode `Leading` sheet and the modal-mode `Trailing` sheet.
+- Drag or swipe sideways, or use the handle, to dismiss them.
+- Use each sheet `Dismiss` and `Reopen` buttons.
+- Read the status pill. It reports opened, dismissed via ..., drag ended (closing or settled), dismiss requested, and reopening.
 
 ## Minimal example
 

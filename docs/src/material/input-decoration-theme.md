@@ -1,10 +1,40 @@
 # Input Decoration Theme
 
-`Md3InputDecorationThemeData` is the Bevy-portable form of Flutter's `InputDecorationThemeData`. It models the full set of decoration fields: text-style patches (`PartialTypeStyle`) for label, floating label, hint, helper, error, prefix, suffix, and counter; floating-label behaviour and alignment (`Md3FloatingLabelBehavior::Auto`, `Always`, `Never`); density and padding controls (`is_dense`, `is_collapsed`, `content_padding`, `constraints`, `visual_density`); fill settings (`filled`, `fill_color`); focus and hover colours; prefix/suffix icon colours and constraints; and per-state border slots. Each border slot is an `Md3InputBorderSpec` carrying a border kind (`Md3InputBorder::Underline`, `Outline`, or `None`), optional semantic colour token, side width in dp, and corner `ShapeSpec`.
+`Md3InputDecorationThemeData` is the Bevy-portable form of Flutter's `InputDecorationThemeData`. It holds the full set of text-field decoration settings. Use it to set label styles, fill, padding, and borders once for a whole form.
 
-The border slots are `border`, `enabled_border`, `disabled_border`, `focused_border`, `error_border`, and `focused_error_border`, plus `active_indicator_border` and `outline_border`. `border_for(disabled, focused, error)` follows Flutter's selection: disabled picks the error or disabled slot, focused picks focused-error or focused, otherwise error or enabled, with the generic `border` as fallback. A standalone `Md3InputDecorationThemeData` resource is read per frame by the text-field visual sync and wins per field; `Md3Theme::input_decoration_theme` sits beneath it, merged over the legacy `input_border_theme` slot through `effective_input_decoration_theme()`, and M3 defaults fill anything still unset.
+## Usage
 
-The demo renders six fields — filled email, outlined full name, borderless, autofocus focused, validation, and disabled filled — and lets you toggle `Md3Theme.input_decoration_theme`, toggle a standalone `Md3InputDecorationThemeData` resource that wins per field, cycle floating-label behavior (`Auto`, `Always`, `Never`), toggle the validation error decoration, and toggle dense metrics. A readout reports the active theme/resource switches, label behavior, dense flag, and error flag, while a status pill logs field edits. Several fields — the max-lines slots, hint fade duration, and generic `icon_color` — are modelled for merge and lerp fidelity but not yet painted, and Bevy layout carries only the four optional dp bounds in `Md3InputDecorationConstraints`.
+Set fields on `Md3InputDecorationThemeData`, then assign it to `Md3Theme::input_decoration_theme` or use a standalone `Md3InputDecorationThemeData` resource. The text-field visual sync reads the result on every frame.
+
+## Options
+
+- Text styles: `PartialTypeStyle` patches for label, floating label, hint, helper, error, prefix, suffix, and counter.
+- Floating label: `Md3FloatingLabelBehavior::Auto`, `Always`, or `Never`, plus floating-label alignment.
+- Density and padding: `is_dense`, `is_collapsed`, `content_padding`, `constraints`, and `visual_density`.
+- Fill: `filled` and `fill_color`.
+- Focus and hover colours.
+- Prefix and suffix icon colours and constraints.
+
+- Border slots: `border`, `enabled_border`, `disabled_border`, `focused_border`, `error_border`, and `focused_error_border`, plus `active_indicator_border` and `outline_border`.
+- Each slot is an `Md3InputBorderSpec` with a border kind (`Md3InputBorder::Underline`, `Outline`, or `None`), an optional semantic colour token, a side width in dp, and a corner `ShapeSpec`.
+
+## Behaviour
+
+`border_for(disabled, focused, error)` picks a border slot the way Flutter does. If disabled, it picks the error or disabled slot. If focused, it picks the focused-error or focused slot. Otherwise it picks the error or enabled slot. The generic `border` slot is the fallback.
+
+A standalone `Md3InputDecorationThemeData` resource wins per field. `Md3Theme::input_decoration_theme` sits beneath the resource. It merges over the legacy `input_border_theme` slot through `effective_input_decoration_theme()`. M3 defaults fill anything still unset.
+
+### In the demo
+
+- Six fields: filled email, outlined full name, borderless, autofocus focused, validation, and disabled filled.
+- Controls toggle `Md3Theme.input_decoration_theme` and a standalone `Md3InputDecorationThemeData` resource. The standalone resource wins per field.
+- Controls cycle floating-label behaviour (`Auto`, `Always`, `Never`). They toggle the validation error decoration and dense metrics.
+- A readout reports the theme and resource switches, label behaviour, dense flag, and error flag. A status pill logs field edits.
+
+## Limitations
+
+- The max-lines slots, the hint fade duration, and the generic `icon_color` slot are modelled for merge and lerp fidelity, but they are not painted yet.
+- Bevy layout carries only the four optional dp bounds in `Md3InputDecorationConstraints`.
 
 ## Interactive demo
 
@@ -14,7 +44,10 @@ The demo renders six fields — filled email, outlined full name, borderless, au
 
 ## Try it
 
-Focus a field or type to see the floating-label and focus borders, then click `Toggle error decoration` to compare error slots. Cycle floating-label behaviour and dense metrics, and toggle the theme field and standalone resource to compare their preset fills, padding, and border widths, with the standalone resource winning per field.
+- Focus a field or type. Watch the floating label and focus borders.
+- Click `Toggle error decoration`. Compare the error border slots.
+- Cycle floating-label behaviour and dense metrics.
+- Toggle the theme field and the standalone resource. Compare preset fills, padding, and border widths. The standalone resource wins per field.
 
 ## Minimal example
 

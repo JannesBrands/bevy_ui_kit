@@ -1,10 +1,47 @@
 # Md3ProgressIndicator
 
-`Md3ProgressIndicator` reports determinate or indeterminate progress in a linear or circular form. Start with `Md3ProgressIndicator::linear()` or `Md3ProgressIndicator::circular()`; both begin indeterminate. Switch with `.determinate(value)` (clamped to `0.0..=1.0`) or `.indeterminate()`. Geometry builders include `.with_track_height(height_dp)`, `.with_stroke_width`, `.with_size`, `.with_circular_track_padding`, `.with_track_gap`, `.with_track_radius`, `.with_stop_radius`, and `.with_stroke_align(Md3ProgressStrokeAlign::…)`. `.wavy()` selects the Expressive sampled-dot track and `.flat()` restores the solid track.
+`Md3ProgressIndicator` reports determinate or indeterminate progress. It comes in linear and circular forms. Use it while work is running or to show how far it has got.
 
-The default style is Flutter's 2023 baseline (`year2023(true)`); `.year2023(false)` selects the post-2023 style with its track gap and end stop. Explicit stop control comes from `.with_end_stop()` and `.without_end_stop()`, and `.four_color()` cycles a circular indeterminate ring through `primary`, `primaryContainer`, `tertiary`, and `tertiaryContainer`. Colour overrides use `.with_color`, `.with_track_color`, and `.with_stop_color`; semantics can be customised with `.with_semantics_label` and `.with_semantics_value`. `spawn(commands, parent, theme)` installs `Md3ProgressState` and the painter nodes. Linear fills mirror in RTL, indeterminate animations freeze under Reduced Motion, determinate indicators expose a progress-bar role with a 0–100 value, and indeterminate ones expose a loading-spinner role.
+## Usage
 
-The demo pairs an interactive determinate linear bar with Advance 10%, Reset, and Toggle indeterminate controls, followed by static linear and circular rows covering flat, wavy, indeterminate, and four-colour indicators.
+Start with `Md3ProgressIndicator::linear()` or `Md3ProgressIndicator::circular()`. Both begin indeterminate. Call `spawn(commands, parent, theme)`. It installs `Md3ProgressState` and the painter nodes.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.determinate(value)` | Set a determinate value. It is clamped to `0.0..=1.0`. |
+| `.indeterminate()` | Switch back to indeterminate. |
+| `.with_track_height(height_dp)` | Set the track height in dp. |
+| `.with_stroke_width` | Set the stroke width. |
+| `.with_size` | Set the indicator size. |
+| `.with_circular_track_padding` | Set the circular track padding. |
+| `.with_track_gap` | Set the track gap. |
+| `.with_track_radius` | Set the track radius. |
+| `.with_stop_radius` | Set the stop radius. |
+| `.with_stroke_align(Md3ProgressStrokeAlign::…)` | Set the stroke alignment. |
+| `.wavy()` | Select the Expressive sampled-dot track. |
+| `.flat()` | Restore the solid track. |
+| `.with_end_stop()` | Add an explicit end stop. |
+| `.without_end_stop()` | Remove the end stop. |
+| `.four_color()` | Cycle a circular indeterminate ring through `primary`, `primaryContainer`, `tertiary`, and `tertiaryContainer`. |
+
+The default style is Flutter's 2023 baseline. Set it with `.year2023(true)`. Use `.year2023(false)` for the post-2023 style. That style has its own track gap and end stop.
+
+Colour overrides use `.with_color`, `.with_track_color`, and `.with_stop_color`. Customise semantics with `.with_semantics_label` and `.with_semantics_value`.
+
+## Behaviour
+
+- Linear fills mirror in RTL.
+- Indeterminate animations freeze under Reduced Motion.
+- `.wavy()` and `.flat()` switch between the sampled-dot track and the solid track.
+
+- The demo pairs an interactive determinate linear bar with `Advance 10%`, `Reset`, and `Toggle indeterminate` controls.
+- Static linear and circular rows follow in the demo. They cover flat, wavy, indeterminate, and four-colour indicators.
+
+## Accessibility
+
+Determinate indicators expose a progress-bar role with a 0–100 value. Indeterminate indicators expose a loading-spinner role.
 
 ## Interactive demo
 
@@ -14,7 +51,12 @@ The demo pairs an interactive determinate linear bar with Advance 10%, Reset, an
 
 ## Try it
 
-Press Advance 10% to step the interactive linear bar and Reset to clear it, then Toggle indeterminate to compare the sweeping animation with a fixed determinate value. Use the static rows to compare flat and wavy linear tracks, circular rings, and the four-colour spinner.
+- Press `Advance 10%` to step the interactive linear bar.
+- Press `Reset` to clear it.
+- Press `Toggle indeterminate` to compare the sweeping animation with a fixed determinate value.
+
+- Use the static rows to compare flat and wavy linear tracks and circular rings.
+- Compare the four-colour spinner in the static rows.
 
 ## Minimal example
 

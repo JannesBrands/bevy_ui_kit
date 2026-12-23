@@ -1,10 +1,50 @@
 # Md3IconButton
 
-`Md3IconButton` is the icon-only Material action, built from `Md3IconButton::new(Md3IconId::Add)`. Four emphases are available through `.variant(Md3IconButtonVariant::…)`: `Standard` (the default, painting no container), `Filled`, `Tonal`, and `Outlined`. Use `.size(Md3ButtonSize::…)` for the XS–XL tiers, `.shape(Md3ButtonShape::Round | Square)` for corners, and `.painted_height_dp`, `.painted_width_dp`, and `.padding_dp` when a fixed gallery-style box is needed. `.constraints(Md3IconButtonConstraints)`, `.width(Md3IconButtonWidth)`, and `.tap_target_size` fine-tune the painted and hit-target geometry.
+`Md3IconButton` is the icon-only Material action button. Use it for a single action that needs no text label.
 
-Give the button an accessible name with `.label("Favourite")` and an optional hover hint with `.tooltip("Favourite")`. `.toggle(bool)` or `.selected(bool)` turns it into a toggle; activation flips the state and emits `Md3Toggled`. `.selected_icon(Md3IconId)` swaps to an alternative glyph while selected, such as `CheckBoxOutlineBlank` to `CheckBox`. `.disabled(true)` removes the button from interaction. The builder wires the headless `Button` footprint, ripple and shape-morph state, and theme colour bindings just like the common button. The standard variant paints transparent content while filled, tonal, and outlined variants render a themed surface inside the 48 dp tap target.
+## Usage
 
-The demo presents the variant row with a disabled example, toggle buttons using the checkbox glyph pair, the XS–XL sizes, and round/square shapes. Clicking any enabled button updates the status pill with its activation event; toggling reports the new selected state.
+Build one with `Md3IconButton::new(Md3IconId::Add)`.
+
+Call `.spawn(commands, parent, theme)` to spawn it. The builder wires the headless `Button` footprint, ripple and shape-morph state, and theme colour bindings, just like the common button.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.variant(Md3IconButtonVariant::Standard)` | Paints no container. This is the default. |
+| `.variant(Md3IconButtonVariant::Filled)` | Paints a filled container. |
+| `.variant(Md3IconButtonVariant::Tonal)` | Paints a tonal container. |
+| `.variant(Md3IconButtonVariant::Outlined)` | Paints an outlined container. |
+| `.size(Md3ButtonSize::…)` | Sets the `XS`–`XL` size tier. |
+| `.shape(Md3ButtonShape::Round)` | Sets round corners. |
+| `.shape(Md3ButtonShape::Square)` | Sets square corners. |
+| `.painted_height_dp` | Sets a fixed painted height. Use it for a gallery-style box. |
+| `.painted_width_dp` | Sets a fixed painted width. Use it for a gallery-style box. |
+| `.padding_dp` | Sets padding in a fixed gallery-style box. |
+| `.constraints(Md3IconButtonConstraints)` | Fine-tunes the painted geometry. |
+| `.width(Md3IconButtonWidth)` | Fine-tunes the painted geometry. |
+| `.tap_target_size` | Fine-tunes the hit-target geometry. |
+| `.label("Favourite")` | Sets the accessible name. |
+| `.tooltip("Favourite")` | Adds an optional hover hint. |
+| `.toggle(bool)` | Turns the button into a toggle. |
+| `.selected(bool)` | Turns the button into a toggle. Sets the selected state. |
+| `.selected_icon(Md3IconId)` | Swaps to an alternative glyph while selected. |
+| `.disabled(true)` | Removes the button from interaction. |
+
+## Behaviour
+
+- The `Standard` variant paints transparent content. The `Filled`, `Tonal`, and `Outlined` variants render a themed surface inside the `48 dp` tap target.
+- Toggle activation flips the state. It emits `Md3Toggled`.
+- `.selected_icon(Md3IconId)` swaps the glyph while selected. For example, it swaps `CheckBoxOutlineBlank` to `CheckBox`.
+- The demo shows the variant row with a disabled example, toggle buttons with the checkbox glyph pair, the `XS`–`XL` sizes, and round and square shapes.
+- Clicking any enabled button updates the status pill with its activation event. Toggling reports the new selected state.
+
+## Accessibility
+
+- `.label("Favourite")` sets the accessible name.
+- `.tooltip("Favourite")` adds an optional hover hint.
+- `.disabled(true)` removes the button from interaction.
 
 ## Interactive demo
 
@@ -14,7 +54,9 @@ The demo presents the variant row with a disabled example, toggle buttons using 
 
 ## Try it
 
-Click the standard, filled, tonal, and outlined icon buttons to see activations reported. Toggle the checkbox-glyph buttons to watch their glyph and state change, then compare the size and shape rows.
+- Click the `Standard`, `Filled`, `Tonal`, and `Outlined` icon buttons. Watch the status pill report each activation.
+- Toggle the checkbox-glyph buttons. Watch their glyph and state change.
+- Compare the size and shape rows.
 
 ## Minimal example
 

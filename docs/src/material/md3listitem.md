@@ -1,10 +1,55 @@
 # Md3ListItem
 
-`Md3ListItem` is the standalone row builder for Material Design 3 lists. Create it with `Md3ListItem::<()>::new()`, then compose `.headline(...)`, `.supporting_text(...)`, `.leading(...)` / `.trailing(...)` text or `.leading_icon(...)` / `.trailing_icon(...)`, or pass pre-spawned widgets through `.leading_entity(...)` / `.trailing_entity(...)`. Configure the row with `.lines(Md3ListItemLines::{OneLine, TwoLine, ThreeLine})`, `.style(Md3ListItemStyle::{Baseline, Expressive})`, `.kind(Md3ListItemKind::{Standard, Segmented})`, `.dense(true)`, `.visual_density(...)`, `.title_alignment(...)`, and `.min_tile_height(dp)` before calling `.spawn(parent, theme)`.
+`Md3ListItem` is the standalone row builder for Material Design 3 lists. Use it for one list row, on its own or inside a list.
 
-Baseline rows start at 56, 72, or 88 dp for one, two, or three lines (dense: 48, 64, 76 dp). The default is an interactive baseline one-line item with `16 dp` start padding, `24 dp` end padding, and a `16 dp` slot gap. Use `.selected(true)`, `.disabled(true)`, `.interactive(false)`, `.index(n)`, `.tile_color(...)`, `.selected_tile_color(...)`, or `.theme_data(...)` for state and colour overrides. Selection recolours headline and supporting text to `primary` while slots stay `onSurfaceVariant`.
+## Usage
 
-Items expose a `ListItem` semantic role and a labelled button-like target; activation emits the stock `Activate`. When the item belongs to a parent owning `Md3ListState`, the shared observer moves selection and emits `Md3SelectionChanged`. A standalone item without a list parent is not an error: selection is a no-op and host observers still receive `Activate`. Known limitations: a slot holds one source (entity beats icon beats text), tile colours are spawn-time snapshots, and slots only support one leading and one trailing element.
+Create it with `Md3ListItem::<()>::new()`. Compose the row content, configure the row, then call `.spawn(parent, theme)`.
+
+Content methods are `.headline(...)` and `.supporting_text(...)`. Use `.leading(...)` or `.trailing(...)` for text slots. Use `.leading_icon(...)` or `.trailing_icon(...)` for icon slots. Use `.leading_entity(...)` or `.trailing_entity(...)` for pre-spawned widgets.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.lines(Md3ListItemLines::OneLine)` | Sets the row to one line. |
+| `.lines(Md3ListItemLines::TwoLine)` | Sets the row to two lines. |
+| `.lines(Md3ListItemLines::ThreeLine)` | Sets the row to three lines. |
+| `.style(Md3ListItemStyle::Baseline)` | Sets the `Baseline` style. |
+| `.style(Md3ListItemStyle::Expressive)` | Sets the `Expressive` style. |
+| `.kind(Md3ListItemKind::Standard)` | Sets the `Standard` kind. |
+| `.kind(Md3ListItemKind::Segmented)` | Sets the `Segmented` kind. |
+| `.dense(true)` | Makes the row dense. |
+| `.visual_density(...)` | Sets the visual density. |
+| `.title_alignment(...)` | Sets the title alignment. |
+| `.min_tile_height(dp)` | Sets the minimum tile height. |
+| `.selected(true)` | Marks the row as selected. |
+| `.disabled(true)` | Disables the row. |
+| `.interactive(false)` | Makes the row non-interactive. |
+| `.index(n)` | Sets the row index. |
+| `.tile_color(...)` | Overrides the tile colour. |
+| `.selected_tile_color(...)` | Overrides the selected tile colour. |
+| `.theme_data(...)` | Overrides theming for this row. |
+
+## Behaviour
+
+- The default is an interactive baseline one-line item. It has `16 dp` start padding, `24 dp` end padding, and a `16 dp` slot gap.
+- Baseline rows start at `56 dp`, `72 dp`, or `88 dp` for one, two, or three lines. Dense rows start at `48 dp`, `64 dp`, or `76 dp`.
+- Selection recolours the headline and supporting text to `primary`. Slots stay `onSurfaceVariant`.
+- Activation emits the stock `Activate` event.
+- With a parent that owns `Md3ListState`, the shared observer moves selection. It emits `Md3SelectionChanged`.
+- A standalone item without a list parent is not an error. Selection is a no-op. Host observers still receive `Activate`.
+- The demo shows one-, two-, and three-line rows, plus expressive segmented, dense, and disabled items. It also shows icon, text, and custom-entity leading slots.
+
+## Accessibility
+
+- Items expose a `ListItem` semantic role. They expose a labelled button-like target.
+
+## Limitations
+
+- A slot holds one source. Entity beats icon beats text.
+- Tile colours are spawn-time snapshots.
+- Slots support only one leading and one trailing element.
 
 ## Interactive demo
 
@@ -14,7 +59,10 @@ Items expose a `ListItem` semantic role and a labelled button-like target; activ
 
 ## Try it
 
-Inspect the one-, two-, and three-line rows plus the expressive segmented, dense, and disabled items, with icon, text, and custom-entity leading slots; click an enabled row to move selection and read `Selected item index N` in the status pill, while the disabled item stays inert.
+- Inspect the one-, two-, and three-line rows, plus the expressive segmented, dense, and disabled items.
+- Check the icon, text, and custom-entity leading slots.
+- Click an enabled row to move selection. Read `Selected item index N` in the status pill.
+- Confirm the disabled item stays inert.
 
 ## Minimal example
 

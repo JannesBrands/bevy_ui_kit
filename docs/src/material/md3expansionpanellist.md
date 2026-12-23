@@ -1,10 +1,71 @@
 # Md3ExpansionPanelList
 
-`Md3ExpansionPanelList` stacks `Md3ExpansionPanel`s into a Material Design 3 expansion panel list. Start with `Md3ExpansionPanelList::new()` (surface elevation level 2, 16 dp panel gap, independent expansion) and add panels through `.panel(Md3ExpansionPanel::new("Shipping").row("..."))` or `.panels([...])`. Each panel offers `.row(...)`, `.rows(...)`, `.expanded(true)`, `.value("shipping")`, `.can_tap_on_header(true)`, `.background_color(token)`, `.expand_icon_color(token)`, `.divider_color(token)`, `.header_builder(...)`, and `.body_builder(...)`.
+`Md3ExpansionPanelList` stacks `Md3ExpansionPanel`s into a Material Design 3 expansion panel list. Use it for a group of expandable panels.
 
-Panels are built from `Md3ExpansionTile`s inside `Md3ExpansionPanelWrapper` nodes, adding panel metrics: a 48 dp minimum header height and animated 8 dp top/bottom header padding while expanded. The list builder also supports `.radio(true)` for single-open behaviour, `.initial_open(index)`, `.initial_open_value("value")`, `.gap(dp)`, `.elevation(level)`, `.label("...")`, `.animation_duration_ms(...)`, `.expand_icon_color(token)`, and `.divider_color(token)`. Unlike a standalone tile, `Md3ExpansionPanel` defaults `can_tap_on_header` to `false`, so only the expand icon toggles unless the panel opts in.
+## Usage
 
-The list exposes a labelled region semantic role and each panel header keeps the tile's button role and expanded state. Reduced Motion snaps motion; animating with `Md3ContainmentPlugin` is still required. Known limitations: radio mode closes sibling panels programmatically without emitting their own `Md3ExpansionChanged`, material gaps update immediately from neighbouring expanded state rather than tweening, and panel string/builder content follows the expansion tile's `maintain_state` rebuild rules.
+Start with `Md3ExpansionPanelList::new()`. It defaults to surface elevation level `2`, a `16 dp` panel gap, and independent expansion.
+
+Add panels with `.panel(Md3ExpansionPanel::new("Shipping").row("..."))` or `.panels([...])`. Then call `.spawn(parent, theme)`.
+
+## Options
+
+### List options
+
+| Method | Effect |
+| --- | --- |
+| `.panel(...)` | Adds one panel. |
+| `.panels([...])` | Adds panels. |
+| `.radio(true)` | Uses single-open behaviour. |
+| `.initial_open(index)` | Opens the panel at `index` first. |
+| `.initial_open_value("value")` | Opens the panel with this value first. |
+| `.gap(dp)` | Sets the panel gap. Default is `16 dp`. |
+| `.elevation(level)` | Sets the elevation. Default is level `2`. |
+| `.label("...")` | Sets the label. |
+| `.animation_duration_ms(...)` | Sets the animation duration in milliseconds. |
+| `.expand_icon_color(token)` | Sets the expand icon colour. |
+| `.divider_color(token)` | Sets the divider colour. |
+
+### Panel options
+
+Each panel offers these methods:
+
+| Method | Effect |
+| --- | --- |
+| `.row(...)` | Adds a row. |
+| `.rows(...)` | Adds rows. |
+| `.expanded(true)` | Sets the expanded state. |
+| `.value("shipping")` | Sets the panel value. |
+| `.can_tap_on_header(true)` | Lets a header tap toggle the panel. Default is `false`. |
+| `.background_color(token)` | Sets the background colour. |
+| `.expand_icon_color(token)` | Sets the expand icon colour. |
+| `.divider_color(token)` | Sets the divider colour. |
+| `.header_builder(...)` | Sets the header builder. |
+| `.body_builder(...)` | Sets the body builder. |
+
+## Behaviour
+
+### Structure
+
+- Panels are built from `Md3ExpansionTile`s inside `Md3ExpansionPanelWrapper` nodes.
+- A panel adds a `48 dp` minimum header height.
+- A panel adds animated `8 dp` top and bottom header padding while expanded.
+- Unlike a standalone tile, `Md3ExpansionPanel` defaults `can_tap_on_header` to `false`. Only the expand icon toggles, unless the panel opts in.
+
+### Motion
+
+- `Reduced Motion` snaps motion. Animation with `Md3ContainmentPlugin` is still required.
+
+## Accessibility
+
+- The list exposes a labelled region semantic role.
+- Each panel header keeps the tile's button role and expanded state.
+
+## Limitations
+
+- Radio mode closes sibling panels programmatically. It does not emit their own `Md3ExpansionChanged`.
+- Material gaps update immediately from neighbouring expanded state. They do not tween.
+- Panel string and builder content follows the expansion tile's `maintain_state` rebuild rules.
 
 ## Interactive demo
 
@@ -14,7 +75,10 @@ The list exposes a labelled region semantic role and each panel header keeps the
 
 ## Try it
 
-Expand and collapse panels in the Standard (multi-open) list, noting that Shipping and Payment open from the header while Review relies on its expand icon; then switch between panels in the Radio (single-open) list, where Account starts open and only one panel stays open at a time, and watch the status pill report expanded or collapsed.
+- Expand and collapse panels in the Standard (multi-open) list.
+- Note that `Shipping` and `Payment` open from the header. `Review` relies on its expand icon.
+- Switch between panels in the Radio (single-open) list. `Account` starts open. Only one panel stays open at a time.
+- Watch the status pill report expanded or collapsed.
 
 ## Minimal example
 

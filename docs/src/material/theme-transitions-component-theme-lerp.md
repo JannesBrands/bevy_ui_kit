@@ -1,10 +1,62 @@
 # Theme Transitions & Component Theme Lerp
 
-`Md3Theme::lerp(other, t)` is the pure value equivalent of Flutter's `ThemeData.lerp`. Endpoints are returned verbatim. Generation inputs such as `seed_color`, effective contrast, and text scale blend continuously, as do the free visual-density pair, the theme ink colours, and per-role overrides through their resolved scheme colours. Discrete fields flip at `t = 0.5`, including appearance mode, scheme variant, reduced-motion flag, layout direction, locale, tap-target policy, font family names, and semantic-token slots. Component themes implement `Md3ComponentThemeLerp` and are folded through `lerp_component_theme`: concrete colours, dp values, elevations, `ShapeSpec`s, and `Md3EdgeInsets` blend when both sides set them; token slots and one-sided fields flip at the midpoint.
+`Md3Theme::lerp(other, t)` blends two themes as pure values. It mirrors Flutter's `ThemeData.lerp`. `Md3ThemeTransition` plays that blend at runtime. Use them when a theme change should blend instead of snap.
 
-`Md3ThemeTransition` makes that blend play at runtime. `Md3ThemeTransition::between_themes(&from, &to)` captures both full themes and defaults to `THEME_CHANGE_DURATION_SECS` (`200 ms`) with the fast-out-slow-in curve; `between_themes_with_duration` or `with_duration_secs` override the duration. Install the target `Md3Theme` resource first, then insert the transition. `advance_theme_transition_system`, registered by the core plugin directly before `sync_theme_colors_system`, steps the transition and publishes the blended theme into `Md3TransitionalTheme` and its scheme into `Md3TransitionalScheme` so colours, typography, elevation shadows, density, and effect runtimes move together. `current_theme`, `current_scheme`, `progress`, and `eased_progress` expose the current state. If the target theme sets `reduced_motion`, theme-built transitions snap to zero duration.
+## Usage
 
-The demo's `Animate light / dark` button builds an `Md3ThemeTransition::between_themes` at the current duration, while `Cycle duration` steps through `0.6 s`, `1.2 s`, and `0.2 s`; `Toggle reduced motion` flips the flag and status note, though the demo reapplies its explicit duration on switches. A preview scrubs `lerp_component_theme` from `0.0` to `1.0`, updating box colour, elevation, radius, and readout, while `Scrub Md3Theme::lerp` cycles a summary between light baseline and dark ocean themes. The older scheme-only `Md3ThemeTransition::new` constructors are deprecated because they publish no full theme blend; spawn-time style snapshots still resolve when a widget is created.
+Call `Md3Theme::lerp(other, t)` for a pure blend. Endpoints return verbatim.
+
+For runtime playback, install the target `Md3Theme` resource first. Then insert the transition.
+
+The core plugin registers `advance_theme_transition_system` directly before `sync_theme_colors_system`. The system steps the transition and publishes the blend.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `Md3Theme::lerp(other, t)` | Blend two themes at `t` |
+| `lerp_component_theme` | Fold component themes through `Md3ComponentThemeLerp` |
+| `Md3ThemeTransition::between_themes(&from, &to)` | Capture both themes; default `200 ms` |
+| `between_themes_with_duration` | Override the duration |
+| `with_duration_secs` | Override the duration |
+| `current_theme` | Read the current blended theme |
+| `current_scheme` | Read the current blended scheme |
+| `progress` | Read raw progress |
+| `eased_progress` | Read eased progress |
+
+The default duration is `THEME_CHANGE_DURATION_SECS` (`200 ms`), with the fast-out-slow-in curve.
+
+## Behaviour
+
+### Md3Theme::lerp
+
+- `seed_color`, effective contrast, and text scale blend continuously.
+- The free visual-density pair blends continuously.
+- Theme ink colours blend continuously.
+- Per-role overrides blend through their resolved scheme colours.
+- Discrete fields flip at `t = 0.5`: appearance mode, scheme variant, and reduced-motion flag.
+- Discrete fields also flip: layout direction, locale, tap-target policy, font family names, and semantic-token slots.
+
+### Component themes
+
+Component themes implement `Md3ComponentThemeLerp`.
+
+- Concrete colours, `dp` values, and elevations blend when both sides set them.
+- `ShapeSpec`s and `Md3EdgeInsets` blend when both sides set them.
+- Token slots flip at the midpoint.
+- One-sided fields flip at the midpoint.
+
+### Runtime transition
+
+- The system publishes the blended theme into `Md3TransitionalTheme`.
+- It publishes the scheme into `Md3TransitionalScheme`.
+- Colours, typography, elevation shadows, density, and effect runtimes move together.
+- If the target theme sets `reduced_motion`, theme-built transitions snap to zero duration.
+- Spawn-time style snapshots still resolve when a widget is created.
+
+## Limitations
+
+The older scheme-only `Md3ThemeTransition::new` constructors are deprecated. They publish no full theme blend.
 
 ## Interactive demo
 
@@ -14,7 +66,15 @@ The demo's `Animate light / dark` button builds an `Md3ThemeTransition::between_
 
 ## Try it
 
-Trigger a theme switch and watch bound semantic tokens blend rather than snap. Cycle the transition duration, scrub the component-theme lerp and `Md3Theme::lerp` to inspect their readouts, and toggle reduced motion to see the reported snap policy.
+- Trigger a theme switch. Watch bound semantic tokens blend rather than snap.
+- Use `Animate light / dark`. It builds `Md3ThemeTransition::between_themes` at the current duration.
+- Use `Cycle duration`. It steps through `0.6 s`, `1.2 s`, and `0.2 s`.
+- Use `Toggle reduced motion`. It flips the flag and status note.
+- Note the demo reapplies its explicit duration on switches.
+- Scrub `lerp_component_theme` from `0.0` to `1.0`.
+- Watch box colour, elevation, radius, and readout update.
+- Use `Scrub Md3Theme::lerp`. It cycles a summary between light baseline and dark ocean themes.
+- Toggle reduced motion to see the reported snap policy.
 
 ## Minimal example
 

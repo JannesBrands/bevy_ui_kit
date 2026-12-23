@@ -1,10 +1,78 @@
 # Md3DropdownMenu
 
-`Md3DropdownMenu` combines a Material 3 text-field trigger with an attached `Md3Menu` panel. Build it with `Md3DropdownMenu::new(label)`, where `label` is the floating field label rather than the current value, then add entries with `.item(Md3MenuItem::new(id, label))` or `.items([...])`. Configure it using `.selected_index(...)`, `.initial_selection_value(...)`, `.initial_text(...)`, `.hint_text(...)`, `.helper_text(...)`, `.error_text(...)`, `.disabled()`, `.width(dp)`, `.menu_height(dp)`, `.select_only(bool)`, `.close_behavior(Md3DropdownCloseBehavior)`, and `.theme_data(Md3DropdownMenuThemeData)`. `.spawn(commands, parent, theme)` returns the root entity carrying `Md3DropdownMenuState`.
+`Md3DropdownMenu` combines a Material 3 text-field trigger with an attached `Md3Menu` panel. Use it when the selection should show in a text field.
 
-Selecting an entry writes its label into the field, updates `selected_index`, closes the attached menu according to `close_behavior`, and emits `Md3DropdownMenuSelected` with the root entity, optional index, displayed text, and committed item id. By default `enable_search` is on, so typing highlights the first matching entry while the full list stays visible; `enable_filter` is off, but turning it on narrows the list using the default case-insensitive substring matcher or `.filter_callback(...)`. The demo shows Flavor preselected to Vanilla, Size with hint `Choose a size` and no selection, Place preselected to Home with a leading icon mirroring the selection, Delivery with helper text `Arrives in 3–5 days`, Country with error text `Shipping is unavailable here`, Locked/Option A disabled, and Fruit with hint `Type to filter` and filter/search enabled; a status pill reports `Dropdown selected #<n> "<text>" (value "<value>")` after selection.
+## Usage
 
-The trigger inherits filled text-field decoration and semantic roles, while the attached panel follows menu container and elevation tokens. Hosts can drive the control through `Md3DropdownMenuState` (`set_text`, `select_index`, `clear_selection`, `selected_value`) or trigger `Md3DropdownOpenRequested` and `Md3DropdownCloseRequested` on the root entity. The field is focusable with arrow-key menu navigation, Enter selection, and Escape dismissal; motion snaps under `Md3Theme::reduced_motion`. Item ids and values are strings only — generic typed payloads are not modeled — so map committed ids to application data in an observer.
+Build it with `Md3DropdownMenu::new(label)`. The `label` is the floating field label. It is not the current value.
+
+Add entries with `.item(Md3MenuItem::new(id, label))` or `.items([...])`. Then call `.spawn(commands, parent, theme)`.
+
+`.spawn(commands, parent, theme)` returns the root entity. It carries `Md3DropdownMenuState`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.selected_index(...)` | Sets the selected index. |
+| `.initial_selection_value(...)` | Sets the initial selection value. |
+| `.initial_text(...)` | Sets the initial text. |
+| `.hint_text(...)` | Sets the hint text. |
+| `.helper_text(...)` | Sets the helper text. |
+| `.error_text(...)` | Sets the error text. |
+| `.disabled()` | Disables the dropdown. A disabled dropdown does not open. |
+| `.width(dp)` | Sets the width. |
+| `.menu_height(dp)` | Sets the menu height. |
+| `.select_only(bool)` | Sets select-only behaviour. |
+| `.close_behavior(Md3DropdownCloseBehavior)` | Sets the close behaviour. |
+| `.theme_data(Md3DropdownMenuThemeData)` | Sets the theme data. |
+
+## Behaviour
+
+### Selection
+
+- Selecting an entry writes its label into the field.
+- Selecting an entry updates `selected_index`.
+- Selecting an entry closes the attached menu according to `close_behavior`.
+- Selecting an entry emits `Md3DropdownMenuSelected` with the root entity, optional index, displayed text, and committed item id.
+
+### Search and filter
+
+- `enable_search` is on by default. Typing highlights the first matching entry. The full list stays visible.
+- `enable_filter` is off by default. Turning it on narrows the list.
+- Filtering uses the default case-insensitive substring matcher. Or use `.filter_callback(...)`.
+
+### Appearance and motion
+
+- The trigger inherits filled text-field decoration and semantic roles.
+- The attached panel follows menu container and elevation tokens.
+- Motion snaps under `Md3Theme::reduced_motion`.
+
+### Host control
+
+- Drive the control through `Md3DropdownMenuState`. Its methods are `set_text`, `select_index`, `clear_selection`, and `selected_value`.
+- Or trigger `Md3DropdownOpenRequested` and `Md3DropdownCloseRequested` on the root entity.
+
+### Demo
+
+- `Flavor` is preselected to `Vanilla`.
+- `Size` has hint `Choose a size` and no selection.
+- `Place` is preselected to `Home`. Its leading icon mirrors the selection.
+- `Delivery` has helper text `Arrives in 3–5 days`.
+- `Country` has error text `Shipping is unavailable here`.
+- `Locked` is the disabled dropdown, at `Option A`.
+- `Fruit` has hint `Type to filter`, with filter and search enabled.
+- The status pill reports `Dropdown selected #<n> "<text>" (value "<value>")` after selection.
+
+## Accessibility
+
+- The field is focusable.
+- Use arrow-key menu navigation. Use `Enter` to select. Use `Escape` to dismiss.
+
+## Limitations
+
+- Item ids and values are strings only. Generic typed payloads are not modeled.
+- Map committed ids to application data in an observer.
 
 ## Interactive demo
 
@@ -14,7 +82,11 @@ The trigger inherits filled text-field decoration and semantic roles, while the 
 
 ## Try it
 
-Click each dropdown field to open its menu, then choose an entry: the label replaces the field text and the status pill reports `Dropdown selected #<n> "<text>" (value "<value>")`. In the Fruit filter dropdown, type while the menu is open to narrow the list or see search highlighting; use the arrow keys and Enter to select without the pointer. Compare the Flavor, Place (leading icon), Delivery (helper), Country (error), and Locked (disabled) triggers, and verify the disabled Locked dropdown does not open.
+- Click each dropdown field to open its menu. Then choose an entry. The label replaces the field text. The status pill reports `Dropdown selected #<n> "<text>" (value "<value>")`.
+- In the `Fruit` filter dropdown, type while the menu is open. Narrow the list or see search highlighting.
+- Use the arrow keys and `Enter` to select without the pointer.
+- Compare the `Flavor`, `Place` (leading icon), `Delivery` (helper), `Country` (error), and `Locked` (disabled) triggers.
+- Verify the disabled `Locked` dropdown does not open.
 
 ## Minimal example
 

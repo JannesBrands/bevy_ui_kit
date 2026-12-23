@@ -1,10 +1,49 @@
 # Md3RefreshIndicator
 
-`Md3RefreshIndicator` implements the Material pull-to-refresh state machine and its 40 dp floating surface. Create one with `Md3RefreshIndicator::new()`, which enables the spinner, uses `ElevationLevel::Level2`, a 40 dp resting displacement, and the `OnEdge` trigger mode, or use `Md3RefreshIndicator::no_spinner()` for a ring-less variant. Configure it with `.with_displacement(dp)`, `.with_edge_offset(dp)`, `.with_trigger_mode(Md3RefreshTriggerMode::OnEdge | Anywhere)`, `.with_elevation(ElevationLevel)`, `.with_container_extent(dp)`, `.with_semantics_label`, and `.with_semantics_value`. `spawn(commands, parent, theme)` returns the entity carrying `Md3RefreshIndicatorState`; the surface starts hidden until a pull reveals it.
+`Md3RefreshIndicator` implements the Material pull-to-refresh state machine. It has a 40 dp floating surface. Use it when a pull must reload content.
 
-The state moves through `Md3RefreshPhase::{Idle, Drag, Snap, Refreshing, Done, Cancelled}`. Drive it with `set_pull_distance`, `cancel_pull`, `begin_refresh` (returns `true` once an armed pull passes the threshold), and `finish_refresh`. When the state enters refreshing, the indicator triggers `Md3RefreshRequested` on its entity so a host can run the reload and later call `finish_refresh`. The painted surface is a `Surface` circle with a 2.5 dp `Primary` tick ring and triangle arrowhead; it lifts, scales, and spins during refresh, with a 1333 ms sweep and 2222 ms rotation. Reduced Motion snaps transitions and freezes the spin angle. The surface carries a loading-spinner accessibility role and label/value overrides.
+## Usage
 
-The demo provides Pull 50%, Arm pull, Cancel pull, Release, and Finish controls plus a status readout that reports `Md3RefreshRequested` and each state change.
+Create one with `Md3RefreshIndicator::new()`. For a ring-less variant, use `Md3RefreshIndicator::no_spinner()`. Call `spawn(commands, parent, theme)`. It returns the entity that carries `Md3RefreshIndicatorState`. The surface starts hidden until a pull reveals it.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `Md3RefreshIndicator::new()` | Enable the spinner. Use `ElevationLevel::Level2`, a 40 dp resting displacement, and `OnEdge` trigger mode. |
+| `Md3RefreshIndicator::no_spinner()` | Use the ring-less variant. |
+| `.with_displacement(dp)` | Set the displacement in dp. |
+| `.with_edge_offset(dp)` | Set the edge offset in dp. |
+| `.with_trigger_mode(Md3RefreshTriggerMode::OnEdge \| Anywhere)` | Set the trigger mode. |
+| `.with_elevation(ElevationLevel)` | Set the elevation. |
+| `.with_container_extent(dp)` | Set the container extent in dp. |
+| `.with_semantics_label` | Set the semantics label. |
+| `.with_semantics_value` | Set the semantics value. |
+
+## Behaviour
+
+- The state moves through `Md3RefreshPhase::{Idle, Drag, Snap, Refreshing, Done, Cancelled}`.
+- Drive it with `set_pull_distance`.
+
+- Drive it with `cancel_pull`.
+- Drive it with `begin_refresh`. It returns `true` once an armed pull passes the threshold.
+
+- Drive it with `finish_refresh`.
+- When the state enters refreshing, the indicator triggers `Md3RefreshRequested` on its entity.
+- The host runs the reload. It then calls `finish_refresh`.
+
+- The painted surface is a `Surface` circle.
+- It has a 2.5 dp `Primary` tick ring and a triangle arrowhead.
+- It lifts, scales, and spins during refresh.
+
+- The sweep takes 1333 ms. The rotation takes 2222 ms.
+- Reduced Motion snaps transitions and freezes the spin angle.
+
+The demo provides `Pull 50%`, `Arm pull`, `Cancel pull`, `Release`, and `Finish` controls. It also provides a status readout. The readout reports `Md3RefreshRequested` and each state change.
+
+## Accessibility
+
+The surface carries a loading-spinner accessibility role. It also carries label and value overrides from `.with_semantics_label` and `.with_semantics_value`.
 
 ## Interactive demo
 
@@ -14,7 +53,10 @@ The demo provides Pull 50%, Arm pull, Cancel pull, Release, and Finish controls 
 
 ## Try it
 
-Press Pull 50% to reveal the surface, then Arm pull and Release to start the refresh and trigger the request message. Press Finish to see the scale-out, or use Cancel pull to watch an unarmed pull retract.
+- Press `Pull 50%` to reveal the surface.
+- Press `Arm pull`, then `Release`, to start the refresh and trigger the request message.
+- Press `Finish` to see the scale-out.
+- Use `Cancel pull` to watch an unarmed pull retract.
 
 ## Minimal example
 

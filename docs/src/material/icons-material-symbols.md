@@ -1,10 +1,50 @@
 # Icons & Material Symbols
 
-Icons are identified by `Md3IconId`, which provides named variants for the glyphs the built-in widgets need — including `Menu`, `Close`, `Check`, `Add`, `Delete`, `Edit`, `Search`, `ArrowBack`, `Home`, `Settings`, `Person`, `Favorite`, `Star`, `Info`, `Warning`, `CalendarToday`, `Schedule`, and navigation chevrons — plus `Custom(String)` for application-defined names. `Md3IconId::from(&str)` resolves canonical Material Symbols names to their named variants and turns unknown names into `Custom`, while `name()` returns the canonical name. `material_symbol_glyph` looks up the embedded rounded codepoint table and falls back to a neutral bullet for unknown custom identifiers. `MATERIAL_SYMBOL_GLYPHS` exposes the table directly, and `populate_foundation_icon_registry` seeds a foundation `UiIconRegistry`.
+Icons are identified by `Md3IconId`. Use named variants for built-in glyphs. Use `Custom(String)` for your own names.
 
-`Md3IconRegistry` is a resource that starts empty and maps icon identifiers to either a font glyph (`insert_glyph`) or a texture (`insert_texture`); `resolve` returns `Md3IconResolution::Glyph`, a `Geometric` primitive for essential marks such as checks, dots, rings, chevrons, and close crosses, or `Missing`. With the `default-assets` feature, `Md3IconRegistry::with_default_assets()` preloads the bundled codepoint map, but no font binary is bundled: the host must register a Material Symbols typeface. A font glyph registered for a `Custom` icon is applied to rendered icon text nodes at runtime (`sync_md3_icon_glyphs_system`), so registration after spawn works without respawning; named variants keep their canonical table glyph, and registered textures are not painted by text-based icon slots. Nodes rendering icons carry the `Md3ButtonIcon` marker so the typography sync skips them, and opt-in `Md3IconFontOverride` and `Md3TextFontOverride` resources force icon and text typefaces through `apply_md3_font_overrides_system`. `Md3IconThemeData` exposes size, colour token, fill, weight, grade, optical size, opacity, and text-scaling flags.
+## Usage
 
-The demo displays a grid of 18 named icons plus the custom `rocket` entry with its name, glyph, and resolution label, and provides cycle/toggle controls for icon size, fill, weight, grade, optical size, and opacity, updating the theme, summary readout, and rendered size, weight, and opacity. Registry controls load the default glyph map, clear it to show essential marks resolving to geometric fallbacks and other icons to `Missing`, and register the custom `rocket` glyph using the star codepoint. Unknown icons resolve to `Missing` unless registered, and custom names need a glyph or texture entry.
+`Md3IconId` provides named variants for the glyphs the built-in widgets need. They include `Menu`, `Close`, `Check`, `Add`, `Delete`, `Edit`, `Search`, `ArrowBack`, and `Home`. They include `Settings`, `Person`, `Favorite`, `Star`, `Info`, `Warning`, `CalendarToday`, `Schedule`, and navigation chevrons. `Custom(String)` covers application-defined names.
+
+`Md3IconRegistry` is a resource that starts empty. It maps icon identifiers to a font glyph or a texture.
+
+`Md3IconThemeData` exposes size and colour token. It also exposes fill, weight, grade, optical size, opacity, and text-scaling flags.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `Md3IconId::from(&str)` | Resolves canonical names; unknown becomes `Custom` |
+| `name()` | Returns the canonical name |
+| `material_symbol_glyph` | Looks up the embedded rounded codepoint table |
+| `insert_glyph` | Maps an identifier to a font glyph |
+| `insert_texture` | Maps an identifier to a texture |
+| `resolve` | Returns `Glyph`, `Geometric`, or `Missing` |
+| `Md3IconRegistry::with_default_assets()` | Preloads the bundled codepoint map |
+| `populate_foundation_icon_registry` | Seeds a foundation `UiIconRegistry` |
+
+`material_symbol_glyph` falls back to a neutral bullet for unknown custom identifiers. `MATERIAL_SYMBOL_GLYPHS` exposes the table directly.
+
+`resolve` returns `Md3IconResolution::Glyph`. It returns a `Geometric` primitive for essential marks. Examples are checks, dots, rings, chevrons, and close crosses. Otherwise it returns `Missing`.
+
+## Behaviour
+
+With the `default-assets` feature, `Md3IconRegistry::with_default_assets()` preloads the bundled codepoint map. No font binary is bundled. The host must register a Material Symbols typeface.
+
+A font glyph registered for a `Custom` icon is applied to rendered icon text nodes at runtime. The system is `sync_md3_icon_glyphs_system`. Registration after spawn therefore works without respawning. Named variants keep their canonical table glyph.
+
+Nodes rendering icons carry the `Md3ButtonIcon` marker. The typography sync skips them. Opt-in `Md3IconFontOverride` and `Md3TextFontOverride` resources force icon and text typefaces. They act through `apply_md3_font_overrides_system`.
+
+### Demo
+
+The demo displays a grid of 18 named icons. It adds the custom `rocket` entry with its name, glyph, and resolution label. Cycle and toggle controls vary icon size, fill, weight, grade, optical size, and opacity. They update the theme, summary readout, and rendered size, weight, and opacity.
+
+Registry controls load the default glyph map. Clearing it shows essential marks resolving to geometric fallbacks. Other icons resolve to `Missing`. A control registers the custom `rocket` glyph using the star codepoint.
+
+## Limitations
+
+- Registered textures are not painted by text-based icon slots.
+- Unknown icons resolve to `Missing` unless registered. Custom names need a glyph or texture entry.
 
 ## Interactive demo
 
@@ -14,7 +54,10 @@ The demo displays a grid of 18 named icons plus the custom `rocket` entry with i
 
 ## Try it
 
-Browse the icon grid and use the cycle and toggle buttons to vary icon size, fill, weight, grade, optical size, and opacity. Clear the glyph registry to see essential marks fall back to geometric primitives and others report `Missing`, load the default glyph map to restore glyphs, then register the custom `rocket` glyph to see its resolution label change.
+1. Browse the icon grid. Use the cycle and toggle buttons to vary icon size, fill, weight, grade, optical size, and opacity.
+2. Clear the glyph registry. See essential marks fall back to geometric primitives. Others report `Missing`.
+3. Load the default glyph map to restore glyphs.
+4. Register the custom `rocket` glyph. See its resolution label change.
 
 ## Minimal example
 

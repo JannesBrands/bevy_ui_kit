@@ -1,10 +1,64 @@
 # Ripple, Splash & Highlights
 
-Press feedback is driven by `Md3RippleState`, a headless state machine attached to an interactive surface. Create it with `Md3RippleState::new(base_token)` and optionally `.with_state_layer(token)` or `.with_corner_radii_array`. `press(origin)` starts an expanding ripple from a normalised `Vec2`; `release()` or `confirm()` moves it into a confirmed fade-out, `cancel()` starts the shorter cancelled fade-out, and `start_confirmed` models keyboard activation. `advance(delta_secs)` or `advance_with_factory(delta, factory)` steps the phases `Expanding`, `Held`, `FadingOutConfirmed`, and `FadingOutCancelled`, tracking a `75 ms` fade-in, a one-second unconfirmed radius crawl, a `225 ms` confirmed radius completion, a `375 ms` confirmed fade, and a `75 ms` cancel fade. `Md3SplashFactory` selects `InkRipple`, `InkSparkle`, or `NoSplash` per surface.
+Press feedback is driven by `Md3RippleState`, a headless state machine. Attach it to an interactive surface when presses need ripple or splash feedback.
 
-The GPU `Md3RippleMaterial` and its WGSL shader are registered only when a renderer exists, and observers on `Pressed` start and settle ripples automatically; headless runs still advance the state machine. Plain `InkWell` surfaces use `Md3StackedHighlights`, which keeps independent hover, focus, and pressed fade channels faded over their own durations and composed source-over, with `Md3HighlightChannel` exposing per-channel progress. `Md3MaxSplashes` caps additional splash child entities when a surface is pressed repeatedly, and `cleanup_md3_splash_children_system` removes finished children. Reduced Motion advances effects at twenty times speed.
+## Usage
 
-The demo lets you press, hold, release, drag out of, or keyboard-activate a real ripple surface while cycling splash factories (`InkRipple`, `InkSparkle`, `NoSplash`), toggling pill corners between `16` and `54 dp`, and adding or removing `Md3StackedHighlights`; `Simulate keyboard activation` and `Simulate cancelled press` drive the state machine directly. A live readout reports phase, ripple alpha, radius progress, state layer alpha, and active factory, and effect-token cards summarise the timelines. `InkSparkle` always runs its single 617 ms timeline and ignores confirm or cancel, while `NoSplash` still paints the state layer.
+Create the state machine with `Md3RippleState::new(base_token)`. Optionally add `.with_state_layer(token)` or `.with_corner_radii_array`.
+
+Call `press(origin)` to start an expanding ripple. `origin` is a normalised `Vec2`.
+
+Then call `release()` or `confirm()` for a confirmed fade-out. Call `cancel()` for a shorter cancelled fade-out. Use `start_confirmed` to model keyboard activation.
+
+Step time with `advance(delta_secs)`. Or use `advance_with_factory(delta, factory)` to step with a splash factory.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `Md3RippleState::new(base_token)` | Create the state machine |
+| `.with_state_layer(token)` | Set the state-layer token |
+| `.with_corner_radii_array` | Set corner radii |
+| `press(origin)` | Start an expanding ripple from a normalised `Vec2` |
+| `release()` | Start a confirmed fade-out |
+| `confirm()` | Start a confirmed fade-out |
+| `cancel()` | Start a shorter cancelled fade-out |
+| `start_confirmed` | Model keyboard activation |
+| `advance(delta_secs)` | Step the phases by `delta_secs` |
+| `advance_with_factory(delta, factory)` | Step with a `Md3SplashFactory` |
+
+`Md3SplashFactory` selects `InkRipple`, `InkSparkle`, or `NoSplash` per surface.
+
+## Behaviour
+
+### Phases and timings
+
+`advance` steps the phases `Expanding`, `Held`, `FadingOutConfirmed`, and `FadingOutCancelled`.
+
+- Fade-in: `75 ms`.
+- Unconfirmed radius crawl: one second.
+- Confirmed radius completion: `225 ms`.
+- Confirmed fade: `375 ms`.
+- Cancel fade: `75 ms`.
+
+### Rendering
+
+- The GPU `Md3RippleMaterial` and its WGSL shader register only when a renderer exists.
+- Observers on `Pressed` start and settle ripples automatically.
+- Headless runs still advance the state machine.
+
+### Highlights
+
+Plain `InkWell` surfaces use `Md3StackedHighlights`. It keeps independent hover, focus, and pressed fade channels. Each channel fades over its own duration. Channels compose source-over. `Md3HighlightChannel` exposes per-channel progress.
+
+`Md3MaxSplashes` caps additional splash child entities on repeated presses. The system `cleanup_md3_splash_children_system` removes finished children.
+
+### Factories
+
+- `InkSparkle` always runs its single `617 ms` timeline.
+- `InkSparkle` ignores confirm or cancel.
+- `NoSplash` still paints the state layer.
+- Reduced Motion advances effects at twenty times speed.
 
 ## Interactive demo
 
@@ -14,7 +68,16 @@ The demo lets you press, hold, release, drag out of, or keyboard-activate a real
 
 ## Try it
 
-Press and hold the surface, release normally, and drag the pointer out before releasing to compare confirmed and cancelled fades while watching the live ripple readout. Cycle `InkRipple`, `InkSparkle`, and `NoSplash`, press repeatedly to see the three-splash cap, try the keyboard-activation and cancelled-press simulation buttons, and toggle pill corners and stacked highlights.
+- Press and hold the surface.
+- Release normally. Then drag the pointer out before releasing.
+- Compare confirmed and cancelled fades. Watch the live ripple readout.
+- Cycle `InkRipple`, `InkSparkle`, and `NoSplash`.
+- Press repeatedly to see the three-splash cap.
+- Use `Simulate keyboard activation` and `Simulate cancelled press`.
+- Toggle pill corners between `16` and `54 dp`.
+- Add or remove `Md3StackedHighlights`.
+- Read phase, ripple alpha, radius progress, state layer alpha, and active factory.
+- Effect-token cards summarise the timelines.
 
 ## Minimal example
 

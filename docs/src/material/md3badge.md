@@ -1,10 +1,41 @@
 # Md3Badge
 
-`Md3Badge` is the small status and notification overlay anchored to another widget. Create a textless dot with `Md3Badge::small()` (a 6 dp error-coloured circle), a numeric count with `Md3Badge::count(12)` (rendered as `12`, or `999+` above the default cap), or a verbatim label with `Md3Badge::large("New")`. Counts use `DEFAULT_BADGE_MAX_COUNT` (999) and truncate to the four-character badge limit; `.max_count(u32)` changes the overflow cap, while `.large` labels are never truncated.
+`Md3Badge` is a small status and notification overlay. Anchor it to another widget to show a dot, count, or short label.
 
-`.alignment(Md3BadgeAlignment::TopEnd)` is the default; `TopStart`, `BottomEnd`, and `BottomStart` are also offered and resolve directionally through `Md3BadgeAlignment::resolve(LayoutDirection)` into an `Md3BadgePhysicalCorner`, flipping start/end in RTL. `.with_offset(Vec2)` moves the pill relative to the top-end corner, `.with_small_size` and `.with_large_size` resize it, `.padding_dp` adjusts horizontal label padding, and `.text_token`, `.with_background_color`, and `.with_text_color` override the default `Error`/`OnError` roles. `.visible(false)` spawns nothing and returns the parent entity unchanged. `.build()` yields `Md3BadgeState::{Small, Large(String)}`.
+## Usage
 
-Call `.spawn(commands, anchor, theme)` on the widget that should host the badge. The badge carries no accessibility role of its own, so the label text speaks for itself. The demo shows dot, count, overflow, label, and custom-colour badges, a row of corner alignments, and a live counter with Add message and Toggle dot controls.
+Call `.spawn(commands, anchor, theme)` on the widget that should host the badge. Pick a constructor: `Md3Badge::small()` for a dot, `Md3Badge::count(12)` for a number, or `Md3Badge::large("New")` for a label.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `.max_count(u32)` | Change the overflow cap. Default `999` (`DEFAULT_BADGE_MAX_COUNT`). |
+| `.alignment(...)` | Anchor at `TopEnd` (default), `TopStart`, `BottomEnd`, or `BottomStart`. |
+| `.with_offset(Vec2)` | Move the pill relative to the top-end corner. |
+| `.with_small_size` | Resize the dot. |
+| `.with_large_size` | Resize the labelled pill. |
+| `.padding_dp` | Adjust horizontal label padding. |
+| `.text_token`, `.with_background_color`, `.with_text_color` | Override the default `Error`/`OnError` roles. |
+| `.visible(false)` | Spawn nothing. Return the parent entity unchanged. |
+
+## Behaviour
+
+`Md3Badge::small()` is a textless dot: a `6 dp` error-coloured circle. `Md3Badge::count(12)` renders `12`. Above the cap it renders `999+`. Counts truncate to the four-character badge limit. `Md3Badge::large("New")` shows the label verbatim. Large labels are never truncated.
+
+`Md3BadgeAlignment::resolve(LayoutDirection)` resolves start and end into an `Md3BadgePhysicalCorner`. In RTL, start and end flip.
+
+`.build()` yields `Md3BadgeState::Small` or `Md3BadgeState::Large(String)`.
+
+### In the demo
+
+- Dot, count, overflow, label, and custom-colour badges.
+- A row of corner alignments.
+- A live counter with `Add message` and `Toggle dot` controls.
+
+## Accessibility
+
+The badge carries no accessibility role of its own. The label text speaks for itself.
 
 ## Interactive demo
 
@@ -14,7 +45,9 @@ Call `.spawn(commands, anchor, theme)` on the widget that should host the badge.
 
 ## Try it
 
-Click Add message repeatedly to increment the live unread badge and watch it grow toward overflow, then press Toggle dot to show and hide the dot badge. Compare the static corner-alignment row to see how start/end placement anchors around the host icon.
+- Click `Add message` repeatedly. The live unread badge increments and grows toward overflow.
+- Press `Toggle dot`. The dot badge shows and hides.
+- Compare the static corner-alignment row. See how start/end placement anchors around the host icon.
 
 ## Minimal example
 

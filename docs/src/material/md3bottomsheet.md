@@ -1,10 +1,52 @@
 # Md3BottomSheet
 
-`Md3BottomSheet` presents supplemental content from the bottom edge of the viewport. `Md3BottomSheet::new()` starts as a standard, content-sized sheet with 28 dp top corners, a 640 dp width cap, and no visible drag handle, matching Flutter's `BottomSheet`. Switch presentation with `.modal()` or `.standard()`; modal sheets apply Flutter's 9/16 height cap unless `.scroll_controlled(true)` (`isScrollControlled`) lifts it, and `.max_fraction_height(...)`/`.max_height_dp(...)` set explicit constraints. Dragging only moves toward the docked edge: releasing past half the sheet height or with an outward fling dismisses it, otherwise it settles back open. The percentage-detent API (`.detent(Md3SheetDetent::{Hidden, Collapsed, Expanded})`, `.sizing(Md3SheetSizing::Fraction(...))`, `.detent_fractions(...)`) remains an explicit crate extension for fixed-fraction or multi-detent sheets. Attach pre-spawned content with `.content(entity)` or build it inline through `.spawn_with_content(...)`; `.title(...)`, `.drag_handle(true)`, `.enable_drag(bool)`, and `.swipe_to_dismiss(bool)` cover the remaining chrome.
+`Md3BottomSheet` presents supplemental content from the bottom edge of the viewport. Use it for extra content or choices that slide in from the bottom.
 
-Modal sheets place a blocking scrim above the page with a default alpha of `0.54` and trap focus; `SHEET_DISMISS_*` thresholds (half the measured sheet height, `700 dp/s` fling) govern dismissal. `Md3Dismissed` or `dismiss_sheet` hides a sheet, `Md3SheetOpened` or `open_sheet` animates it back, and `Md3SheetDragStarted` / `Md3SheetDragEnded` expose drag lifecycle events. For route-style use, `show_modal_bottom_sheet` and its outcome-channel variants deliver a completion outcome once. `Md3SheetState` exposes the current detent, drag offset, and measured extent.
+## Usage
 
-Theming flows through `surfaceContainerLow`, `onSurface`, and `md3_bottom_sheet_theme` overrides; touch targets remain at least 48 dp. Bottom sheets default to `Visible` clipping. Known limitations: safe-area handling pads the bottom edge in this content-sized model, and `anchor_point` only narrows the sheet for obstructing display features. Reduced Motion snaps the enter and exit transitions.
+`Md3BottomSheet::new()` starts as a standard, content-sized sheet. Attach pre-spawned content with `.content(entity)`, or build it inline with `.spawn_with_content(...)`.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `.modal()`, `.standard()` | Choose modal or standard presentation. |
+| `.scroll_controlled(true)` | Lift the modal height cap (`isScrollControlled`). |
+| `.max_fraction_height(...)` | Set an explicit fraction height cap. |
+| `.max_height_dp(...)` | Set an explicit height cap in dp. |
+| `.detent(...)`, `.sizing(...)`, `.detent_fractions(...)` | Use fixed fractions or multiple detents. |
+| `.content(entity)` | Attach pre-spawned content. |
+| `.title(...)` | Set the sheet title. |
+| `.drag_handle(true)` | Show the drag handle. |
+| `.enable_drag(bool)` | Enable or disable dragging. |
+| `.swipe_to_dismiss(bool)` | Enable or disable swipe-to-dismiss. |
+
+## Behaviour
+
+`Md3BottomSheet::new()` is standard and content-sized. Top corners are `28 dp`. Width caps at `640 dp`. No drag handle shows by default. This matches Flutter's `BottomSheet`.
+
+Modal sheets cap height at `9/16` unless `.scroll_controlled(true)` lifts the cap. `.max_fraction_height(...)` and `.max_height_dp(...)` set explicit constraints.
+
+Dragging moves only toward the docked edge. Release past half the sheet height dismisses the sheet. An outward fling also dismisses it. Otherwise the sheet settles back open.
+
+The percentage-detent API is an explicit crate extension for fixed-fraction or multi-detent sheets. Use `.detent(Md3SheetDetent::Hidden)`, `Collapsed`, or `Expanded`. Use `.sizing(Md3SheetSizing::Fraction(...))` and `.detent_fractions(...)`.
+
+Modal sheets place a blocking scrim above the page. Default alpha is `0.54`. Dismissal follows the `SHEET_DISMISS_*` thresholds: half the measured sheet height, and a `700 dp/s` fling.
+
+`Md3Dismissed` or `dismiss_sheet` hides a sheet. `Md3SheetOpened` or `open_sheet` animates it back. `Md3SheetDragStarted` and `Md3SheetDragEnded` report the drag lifecycle.
+
+For route-style use, `show_modal_bottom_sheet` and its outcome-channel variants deliver a completion outcome once. `Md3SheetState` exposes the current detent, drag offset, and measured extent.
+
+Theming uses `surfaceContainerLow`, `onSurface`, and `md3_bottom_sheet_theme` overrides. Sheets default to `Visible` clipping. Reduced Motion snaps the enter and exit transitions.
+
+## Accessibility
+
+Modal sheets trap focus. Touch targets stay at least `48 dp`.
+
+## Limitations
+
+- Safe-area handling pads the bottom edge in this content-sized model.
+- `anchor_point` only narrows the sheet for obstructing display features.
 
 ## Interactive demo
 
@@ -14,7 +56,10 @@ Theming flows through `surfaceContainerLow`, `onSurface`, and `md3_bottom_sheet_
 
 ## Try it
 
-Compare the Standard sheet and Modal sheet, drag the handle or surface, swipe down to dismiss, and use each sheet's Dismiss and Reopen buttons; the status pill reports opened, dismissed via ..., drag ended (closing or settled), dismiss requested, and reopening.
+- Compare the Standard sheet and Modal sheet.
+- Drag the handle or surface. Swipe down to dismiss.
+- Use each sheet's `Dismiss` and `Reopen` buttons.
+- The status pill reports opened, dismissed via ..., drag ended (closing or settled), dismiss requested, and reopening.
 
 ## Minimal example
 

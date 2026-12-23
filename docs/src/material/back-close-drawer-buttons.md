@@ -1,10 +1,42 @@
 # Back/Close/Drawer Buttons
 
-Back, close, drawer, and end-drawer buttons are thin Material Design 3 wrappers around `Md3IconButton`. Each builder starts at `Md3ButtonSize::Baseline` (a 40 dp painted surface inside a 48 dp target) with a fixed default glyph: `Md3BackButton::new()` uses `arrow_back`, `Md3CloseButton::new()` uses `close`, and `Md3DrawerButton::new()` / `Md3EndDrawerButton::new()` use `menu`. All four support `.icon(Md3IconId)`, `.label(...)`, and `.disabled(true)`, and spawn through the commands-plus-parent contract `.spawn(commands, parent, theme)`. Free helpers `md_back_button`, `md_close_button`, `md_drawer_button`, and `md_end_drawer_button` wrap the same builders.
+Back, close, drawer, and end-drawer buttons are thin Material Design 3 wrappers around `Md3IconButton`. Use them for the standard leading actions in an app bar or scaffold.
 
-When no explicit label is set, spawn resolves the localized accessible name from `Md3Theme::locale` through `back_button_tooltip`, `close_button_tooltip`, and `drawer_button_tooltip`; the back button also flips `ArrowBack` to `ArrowForward` in RTL themes. The buttons are ordinary focusable icon buttons with ripple, state layer, and focus ring support. They only provide the visual and activation contract: there is no navigator or scaffold binding, so hosts observe the stock `Activate` event to pop a route, close a dialog, or toggle a drawer. App bars can imply the drawer, back, or close variant automatically from an `Md3AppBarLeadingContext` on an ancestor.
+## Usage
 
-Known limitations: `Md3EndDrawerButton` uses the same menu glyph and localized drawer tooltip as `Md3DrawerButton`, so distinguish its action through host wiring; default labels are localized at spawn and do not update if the theme locale changes later; and disabled buttons stop focus and activation.
+Each builder starts at `Md3ButtonSize::Baseline`. That is a `40 dp` painted surface inside a `48 dp` target. Spawn with `.spawn(commands, parent, theme)`. This is the commands-plus-parent contract.
+
+Free helpers wrap the same builders. Use `md_back_button`, `md_close_button`, `md_drawer_button`, or `md_end_drawer_button`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `Md3BackButton::new()` | Uses the `arrow_back` glyph |
+| `Md3CloseButton::new()` | Uses the `close` glyph |
+| `Md3DrawerButton::new()` | Uses the `menu` glyph |
+| `Md3EndDrawerButton::new()` | Uses the `menu` glyph |
+| `.icon(Md3IconId)` | Sets the icon |
+| `.label(...)` | Sets the label |
+| `.disabled(true)` | Disables the button |
+
+## Behaviour
+
+The buttons are ordinary focusable icon buttons. They support ripple, state layer, and focus ring.
+
+They only provide the visual and activation contract. There is no navigator or scaffold binding. The host observes the stock `Activate` event. It can then pop a route, close a dialog, or toggle a drawer.
+
+App bars can imply the drawer, back, or close variant automatically. This happens from an `Md3AppBarLeadingContext` on an ancestor.
+
+## Accessibility
+
+When no explicit label is set, spawn resolves the localized accessible name from `Md3Theme::locale`. It uses `back_button_tooltip`, `close_button_tooltip`, or `drawer_button_tooltip`. In RTL themes, the back button flips `ArrowBack` to `ArrowForward`.
+
+## Limitations
+
+- `Md3EndDrawerButton` uses the same menu glyph and localized drawer tooltip as `Md3DrawerButton`. Distinguish its action through host wiring.
+- Default labels are localized at spawn. They do not update if the theme locale changes later.
+- Disabled buttons stop focus and activation.
 
 ## Interactive demo
 
@@ -14,7 +46,10 @@ Known limitations: `Md3EndDrawerButton` uses the same menu glyph and localized d
 
 ## Try it
 
-Activate the standard Back, Close, Drawer, and End drawer buttons (hovering shows their localized tooltips) and the custom Previous step, Finish, Open navigation, and Open filters buttons; confirm the status pill reports their activation labels, and verify the disabled row ignores activation.
+1. Activate the standard Back, Close, Drawer, and End drawer buttons. Hover to see their localized tooltips.
+2. Activate the custom Previous step, Finish, Open navigation, and Open filters buttons.
+3. Confirm the status pill reports their activation labels.
+4. Verify the disabled row ignores activation.
 
 ## Minimal example
 

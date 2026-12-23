@@ -1,10 +1,49 @@
 # Md3RadioListTile
 
-`Md3RadioListTile` wraps a radio option in a full-width Material 3 list row, making the whole row a single tab stop and activation target. Construct it with `Md3RadioListTile::new(title, index, group)`, where `group` is the entity carrying `Md3RadioGroupState`. Chain `.subtitle(...)`, `.selected(bool)`, `.disabled()`, `.dense(bool)`, `.control_affinity(Md3ListTileControlAffinity)`, and the secondary slot builders `.secondary(...)`, `.secondary_icon(...)`, or `.secondary_entity(...)` before calling `.spawn(commands, parent, theme)`.
+`Md3RadioListTile` wraps a radio option in a full-width Material 3 list row. The whole row is one tab stop and one activation target. Use it for a radio choice in a list.
 
-Unlike checkboxes and switches, a radio list tile defaults to a leading control, matching the `Md3ListTileControlAffinity::Platform` default; pass `Trailing` to move the radio behind the text. Activating the row forwards an `Activate` event to the embedded radio, which updates the owning `Md3RadioGroupState`, emits `Md3SelectionChanged` (or `Md3RadioDeselected` for a toggleable group), and repaints every sibling radio. The embedded radio is excluded from focus traversal so the row itself carries the focus ring and disabled state. The demo shows four rows sharing one group: a preselected leading row, a trailing row, a platform-default Option C row, and a disabled row.
+## Usage
 
-Row heights follow the standard 56/72 dp tiers, or 48/64 dp when `.dense(true)` is used. Titles use on-surface or secondary text roles when `.selected(true)` is set, and disabled rows dim their content and ignore input. The row exposes the radio-button accessibility role with its checked state, while the underlying group keeps selection authoritative. Host code should keep the group's `count` and initial `selected_index` consistent with the tiles, and observe `Md3SelectionChanged` when it needs to persist the chosen index.
+Construct it with `Md3RadioListTile::new(title, index, group)`. The `group` is the entity that carries `Md3RadioGroupState`. Call `.spawn(commands, parent, theme)`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.subtitle(...)` | Set the subtitle text. |
+| `.selected(bool)` | Set whether this row starts selected. |
+| `.disabled()` | Disable the row. A disabled row dims and ignores input. |
+| `.dense(bool)` | Use dense row heights. |
+| `.control_affinity(Md3ListTileControlAffinity)` | Place the radio. The default is `Md3ListTileControlAffinity::Platform`, which gives a leading control. |
+| `.secondary(...)` | Set the secondary slot content. |
+| `.secondary_icon(...)` | Set a secondary icon. |
+| `.secondary_entity(...)` | Set a secondary entity. |
+
+## Behaviour
+
+- Unlike checkboxes and switches, a radio list tile defaults to a leading control.
+- Pass `Trailing` to move the radio behind the text.
+- Activating the row forwards an `Activate` event to the embedded radio.
+
+- The radio updates the owning `Md3RadioGroupState`.
+- It emits `Md3SelectionChanged` (or `Md3RadioDeselected` for a toggleable group).
+
+- It repaints every sibling radio.
+- The embedded radio is excluded from focus traversal.
+- The row itself carries the focus ring and disabled state.
+
+- Row heights follow the standard 56/72 dp tiers.
+- With `.dense(true)`, row heights are 48/64 dp.
+- Titles use on-surface or secondary text roles when `.selected(true)` is set.
+
+- Host code keeps the group `count` and initial `selected_index` consistent with the tiles.
+- Host code observes `Md3SelectionChanged` to persist the chosen index.
+
+The demo shows four rows that share one group. One row is preselected and leading. One row is trailing. One row is a platform-default `Option C` row. One row is disabled.
+
+## Accessibility
+
+The row exposes the radio-button accessibility role with its checked state. The underlying group keeps the selection authoritative.
 
 ## Interactive demo
 
@@ -14,7 +53,10 @@ Row heights follow the standard 56/72 dp tiers, or 48/64 dp when `.dense(true)` 
 
 ## Try it
 
-Click the text or radio of the Leading radio, Trailing radio, or Option C rows to move the selection within the shared group and see the status pill report `Selected "<label>" (index <n>)`. Confirm that selecting one row clears the previous row's indicator. Focus a row with Tab and activate it from the keyboard, then click the Disabled radio row to see that it ignores interaction.
+- Click the text or radio of the `Leading radio`, `Trailing radio`, or `Option C` rows. The status pill reports `Selected "<label>" (index <n>)`.
+- Confirm that selecting one row clears the previous row indicator.
+- Focus a row with Tab and activate it from the keyboard.
+- Click the `Disabled radio` row. It ignores interaction.
 
 ## Minimal example
 

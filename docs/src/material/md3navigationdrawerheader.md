@@ -1,10 +1,56 @@
 # Md3NavigationDrawerHeader
 
-`Md3NavigationDrawerHeader` supplies the top region of a Material Design 3 navigation drawer. Create it with `Md3NavigationDrawerHeader::new()` and chain `.leading(Md3IconId)`, `.title(...)`, `.subtitle(...)`, `.picture(entity)`, `.picture_size_dp(dp)`, `.other_pictures(vec![...])`, `.other_pictures_size_dp(dp)`, `.details(true)`, `.decoration(entity)`, `.child(entity)`, `.background(token)`, `.padding(UiRect)`, `.margin(UiRect)`, `.arrow_color(token)`, `.maintain_top(bool)`, or `.top_inset_dp(dp)` before `.spawn(parent, theme)`. Attach it to a drawer with `Md3NavigationDrawer::header(header)`.
+`Md3NavigationDrawerHeader` supplies the top region of a Material Design 3 navigation drawer. Use it for the drawer's title, subtitle, and account pictures.
 
-The default block is 161 dp high with an 8 dp bottom margin, 16 dp inline padding, top and bottom padding, a `bodyLarge` title, a `bodyMedium` subtitle, and a 1 dp `outlineVariant` bottom divider. The optional account picture defaults to 72 dp; other account pictures default to 40 dp and are capped at three. Enabling `.details(true)` spawns a focusable arrow button that emits `Md3NavigationDrawerDetailsPressed` on the header entity when activated. `.decoration(entity)` mounts a full-bleed background layer behind the content, while `.child(entity)` replaces the automatic text/picture/details block entirely.
+## Usage
 
-`Md3UserAccountsDrawerHeader` is an alias builder for Flutter's account header: it forwards `.account_name(...)`, `.account_email(...)`, `.picture(...)`, `.details(...)`, `.other_pictures(...)`, size overrides, `.arrow_color(...)`, `.decoration(...)`, and `.margin(...)` into the generic header. The header carries a labelled generic semantic role and the details button is named from localized labels. Known limitations: other-account pictures are stacked above the text block rather than overlaid as in Flutter's `Stack`, extra pictures beyond three are dropped, and the details arrow only emits an event — the host owns any popup or account switcher.
+Create it with `Md3NavigationDrawerHeader::new()`. Chain the options below. Then call `.spawn(parent, theme)`.
+
+Attach it to a drawer with `Md3NavigationDrawer::header(header)`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.leading(Md3IconId)` | Sets the leading icon. |
+| `.title(...)` | Sets the title text. |
+| `.subtitle(...)` | Sets the subtitle text. |
+| `.picture(entity)` | Sets the account picture. |
+| `.picture_size_dp(dp)` | Sets the account picture size. |
+| `.other_pictures(vec![...])` | Sets the other account pictures. At most three are kept. |
+| `.other_pictures_size_dp(dp)` | Sets the other account pictures size. |
+| `.details(true)` | Spawns a focusable arrow button. |
+| `.decoration(entity)` | Mounts a full-bleed background layer behind the content. |
+| `.child(entity)` | Replaces the automatic text, picture, and details block entirely. |
+| `.background(token)` | Sets the background token. |
+| `.padding(UiRect)` | Sets the padding. |
+| `.margin(UiRect)` | Sets the margin. |
+| `.arrow_color(token)` | Sets the details arrow colour. |
+| `.maintain_top(bool)` | Sets whether the top is maintained. |
+| `.top_inset_dp(dp)` | Sets the top inset. |
+
+## Behaviour
+
+- The default block is `161 dp` high. It has an `8 dp` bottom margin and `16 dp` inline padding. It has top and bottom padding.
+- The title uses `bodyLarge`. The subtitle uses `bodyMedium`. A `1 dp` `outlineVariant` divider sits at the bottom.
+- The optional account picture defaults to `72 dp`. Other account pictures default to `40 dp`. They are capped at three.
+- The details arrow button is focusable. Activating it emits `Md3NavigationDrawerDetailsPressed` on the header entity.
+- `.decoration(entity)` mounts a full-bleed background layer behind the content.
+- `.child(entity)` replaces the automatic text, picture, and details block entirely.
+- `Md3UserAccountsDrawerHeader` is an alias builder for Flutter's account header. It forwards `.account_name(...)`, `.account_email(...)`, `.picture(...)`, `.details(...)`, and `.other_pictures(...)` into the generic header. It also forwards size overrides, `.arrow_color(...)`, `.decoration(...)`, and `.margin(...)`.
+- The demo shows a generic header with a leading icon (`Field Planner` / `Field planning`). It also shows an account header with pictures (`Ada Lovelace` / `ada@example.com` with two other pictures over its decoration).
+- Activate the details arrow on either header. Read `Generic header details pressed` or `Account header details pressed` in the status pill.
+
+## Accessibility
+
+- The header carries a labelled generic semantic role.
+- The details button is named from localized labels.
+
+## Limitations
+
+- Other-account pictures are stacked above the text block. They are not overlaid as in Flutter's `Stack`.
+- Extra pictures beyond three are dropped.
+- The details arrow only emits an event. The host owns any popup or account switcher.
 
 ## Interactive demo
 
@@ -14,7 +60,9 @@ The default block is 161 dp high with an 8 dp bottom margin, 16 dp inline paddin
 
 ## Try it
 
-Compare the Generic header with leading icon (Field Planner / Field planning) and the Account header with pictures (Ada Lovelace / ada@example.com with two other pictures over its decoration); activate the details arrow on either header and read `Generic header details pressed` or `Account header details pressed` in the status pill.
+- Compare the generic header with leading icon and the account header with pictures.
+- Activate the details arrow on the generic header. Read `Generic header details pressed` in the status pill.
+- Activate the details arrow on the account header. Read `Account header details pressed` in the status pill.
 
 ## Minimal example
 

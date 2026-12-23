@@ -1,10 +1,65 @@
 # Motion Tokens
 
-Material motion is exposed as pure token values. `EasingToken` contains the six official curves (`EmphasizedCubic`, `EmphasizedDecelerate`, `EmphasizedAccelerate`, `Standard`, `StandardDecelerate`, and `StandardAccelerate`) plus `Linear` and the three legacy Material 2 aliases. Call `sample(t)` to evaluate a curve at normalised progress, `geometry()` to inspect its cubic segments, or `control_points()` when one cubic is enough; `EmphasizedCubic` is a three-point cubic and returns `None` for the single-cubic accessor. `DurationToken` provides sixteen steps from `Short1` (`50 ms`) to `ExtraLong4` (`1000 ms`) through `millis()` and `as_secs_f32()`. `SpringPreset` supplies nine expressive and standard spatial or effects spring presets, exposing `stiffness()`, `damping()`, `is_spatial()`, and `is_standard()` as data for host animation systems.
+Material motion is exposed as pure token values. Use these tokens when your animation code needs the standard Material curves, durations, or springs.
 
-Reduced Motion is handled centrally by `MotionTokens::effective_secs(token, reduced_motion)`, which multiplies duration by `REDUCED_MOTION_SCALE` (`0.05`) when reduced motion is active, matching Flutter's Normal behaviour of playing the same state machine twenty times faster rather than snapping. `sample_cubic` and the `FAST_OUT_SLOW_IN` and `EASE` control-point constants let effects reuse the same curves without duplicating literals. Be aware that MD3's `EasingToken::Standard` corresponds to the foundation crate's `EasingCurve::Emphasized`, while MD3's `Legacy` is Flutter's fast-out-slow-in.
+## Usage
 
-The demo lets you select any `EasingToken`, scrub normalized progress along a `320×18` track with a marker at the eased position, and read the curve's geometry, progress-to-eased value, and highlighted spring parameters in a summary. It lists all 16 `DurationToken` values side by side with raw and effective milliseconds, shows all nine `SpringPreset` cards with stiffness, damping, spatial/effects, and standard/expressive labels, and offers `Cycle highlighted spring` plus `Toggle reduced motion` to see durations scale to five percent. The tokens do not run animations themselves; widgets and hosts consume them.
+Call `sample(t)` to evaluate a curve at normalised progress. Call `geometry()` to inspect its cubic segments.
+
+Call `control_points()` when one cubic is enough. `EmphasizedCubic` is a three-point cubic. It returns `None` for the single-cubic accessor.
+
+Call `millis()` or `as_secs_f32()` to read a duration. Read `stiffness()`, `damping()`, `is_spatial()`, and `is_standard()` on a spring preset.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `sample(t)` | Evaluate an `EasingToken` at normalised progress `t` |
+| `geometry()` | Inspect the cubic segments of a curve |
+| `control_points()` | Get one cubic, when one cubic is enough |
+| `millis()` | Read a `DurationToken` in milliseconds |
+| `as_secs_f32()` | Read a `DurationToken` in seconds |
+| `stiffness()` | Read spring stiffness as data |
+| `damping()` | Read spring damping as data |
+| `is_spatial()` | Tell spatial presets from effects presets |
+| `is_standard()` | Tell standard presets from expressive presets |
+
+### EasingToken
+
+`EasingToken` contains six official curves:
+
+- `EmphasizedCubic`
+- `EmphasizedDecelerate`
+- `EmphasizedAccelerate`
+- `Standard`
+- `StandardDecelerate`
+- `StandardAccelerate`
+
+It also contains `Linear` and three legacy Material 2 aliases.
+
+### DurationToken and SpringPreset
+
+`DurationToken` provides sixteen steps. They run from `Short1` (`50 ms`) to `ExtraLong4` (`1000 ms`).
+
+`SpringPreset` supplies nine expressive and standard spatial or effects presets. Host animation systems consume them as data.
+
+## Behaviour
+
+- `sample_cubic` lets effects reuse the same curves.
+- The `FAST_OUT_SLOW_IN` and `EASE` control-point constants do the same.
+- You do not need to duplicate curve literals.
+- MD3 `EasingToken::Standard` corresponds to the foundation crate `EasingCurve::Emphasized`.
+- MD3 `Legacy` is Flutter fast-out-slow-in.
+
+## Accessibility
+
+Reduced Motion is handled centrally by `MotionTokens::effective_secs(token, reduced_motion)`.
+
+When reduced motion is active, durations multiply by `REDUCED_MOTION_SCALE` (`0.05`). This matches Flutter `Normal` behaviour. The same state machine plays twenty times faster. It does not snap.
+
+## Limitations
+
+The tokens do not run animations themselves. Widgets and hosts consume them.
 
 ## Interactive demo
 
@@ -14,7 +69,14 @@ The demo lets you select any `EasingToken`, scrub normalized progress along a `3
 
 ## Try it
 
-Select an easing curve and drag the `Progress t` slider to watch the marker and ease readout update. Compare the raw and effective duration labels, toggle reduced motion to scale every duration to `5%`, and use `Cycle highlighted spring` to inspect each preset's stiffness and damping in the readout.
+- Select an easing curve.
+- Drag the `Progress t` slider. Watch the marker and ease readout update.
+- Scrub normalised progress along the `320×18` track. The marker sits at the eased position.
+- Read the curve geometry and progress-to-eased value in the summary.
+- Compare the raw and effective duration labels for all 16 `DurationToken` values.
+- Inspect all nine `SpringPreset` cards, with stiffness, damping, and spatial/effects and standard/expressive labels.
+- Use `Cycle highlighted spring` to inspect each preset in the readout.
+- Toggle reduced motion. Every duration scales to `5%`.
 
 ## Minimal example
 

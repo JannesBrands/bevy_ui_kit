@@ -1,10 +1,67 @@
 # Md3ExpansionTile
 
-`Md3ExpansionTile` is a single header row with a rotating chevron that reveals or hides a body of content. Create it with `Md3ExpansionTile::new("Details")`, then chain `.subtitle(...)`, `.leading(...)`, `.child(...)` / `.children(...)`, `.initially_expanded(true)`, `.disabled(true)`, `.dense(true)`, `.tile_padding(...)`, `.children_padding(...)`, `.children_gap(...)`, `.duration_ms(...)`, or `.curve(...)` before calling `.spawn(parent, theme)`. The default starts collapsed with a 56 dp header, 200 ms `easeIn` expand and collapse, a half-turn chevron rotation, and colour cross-fades driven by `Md3ContainmentPlugin`.
+`Md3ExpansionTile` is a single header row with a rotating chevron. It reveals or hides a body of content. Use it for one expandable section.
 
-Header activation emits `Activate`, toggles `Md3ExpansionTileState`, and triggers `Md3ExpansionChanged`; programmatic hosts can also call `notify_expansion`. `Md3ExpansionTileStyle` and component-theme data control expanded/collapsed icon, text, background, and border roles. Use `.show_trailing_icon(false)`, `.trailing_glyph(...)`, `.icon_leading(true)`, `.can_tap_on_header(false)`, `.min_tile_height(dp)`, `.content_height(dp)`, or `.expanded_alignment(...)` for fine structure, and `.header_builder(...)` / `.content_builder(...)` for arbitrary header or body subtrees.
+## Usage
 
-The header exposes a button role with expanded state and a localized hint; disabled tiles dim to 38 % and never toggle; Reduced Motion snaps transitions. Known limitations: `maintain_state` defaults to `false`, so a settled collapse despawns the body subtree and rebuilds it from the retained string/builder recipe — host-attached children without a recipe are not recreated. The animation requires `Md3ContainmentPlugin`, and headless hosts without layout should pass `content_height` for deterministic body sizing.
+Create it with `Md3ExpansionTile::new("Details")`. Chain the options below. Then call `.spawn(parent, theme)`.
+
+The default tile starts collapsed. Its header is `56 dp`.
+
+Expand and collapse take `200 ms` with `easeIn`. The chevron rotates a half turn. Colour cross-fades are driven by `Md3ContainmentPlugin`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.subtitle(...)` | Sets the subtitle. |
+| `.leading(...)` | Sets the leading content. |
+| `.child(...)` | Adds a child. |
+| `.children(...)` | Adds children. |
+| `.initially_expanded(true)` | Starts expanded when true. Default is collapsed. |
+| `.disabled(true)` | Disables the tile. |
+| `.dense(true)` | Sets the dense layout. |
+| `.tile_padding(...)` | Sets the tile padding. |
+| `.children_padding(...)` | Sets the children padding. |
+| `.children_gap(...)` | Sets the children gap. |
+| `.duration_ms(...)` | Sets the duration. Default is `200 ms`. |
+| `.curve(...)` | Sets the curve. Default is `easeIn`. |
+| `.show_trailing_icon(false)` | Sets trailing icon visibility. |
+| `.trailing_glyph(...)` | Sets the trailing glyph. |
+| `.icon_leading(true)` | Places the icon in the leading position. |
+| `.can_tap_on_header(false)` | Sets whether a header tap toggles the tile. |
+| `.min_tile_height(dp)` | Sets the minimum tile height. |
+| `.content_height(dp)` | Sets the content height. |
+| `.expanded_alignment(...)` | Sets the expanded alignment. |
+| `.header_builder(...)` | Builds an arbitrary header subtree. |
+| `.content_builder(...)` | Builds an arbitrary body subtree. |
+
+## Behaviour
+
+### Activation
+
+- Header activation emits `Activate`.
+- Header activation toggles `Md3ExpansionTileState`.
+- Header activation triggers `Md3ExpansionChanged`.
+- Programmatic hosts can also call `notify_expansion`.
+
+### Appearance and motion
+
+- `Md3ExpansionTileStyle` and component-theme data control the expanded and collapsed icon, text, background, and border roles.
+- Disabled tiles dim to `38 %`. They never toggle.
+- `Reduced Motion` snaps transitions.
+
+## Accessibility
+
+- The header exposes a button role with expanded state.
+- The header exposes a localized hint.
+
+## Limitations
+
+- `maintain_state` defaults to `false`. A settled collapse despawns the body subtree. It rebuilds from the retained string or builder recipe.
+- Host-attached children without a recipe are not recreated.
+- The animation requires `Md3ContainmentPlugin`.
+- Headless hosts without layout should pass `.content_height(dp)`. It gives deterministic body sizing.
 
 ## Interactive demo
 
@@ -14,7 +71,9 @@ The header exposes a button role with expanded state and a localized hint; disab
 
 ## Try it
 
-Toggle the Collapsed tile, Initially expanded tile, and Leading icon tile with a header or chevron click, confirm the Disabled tile stays inert, and read the tile label plus expanded or collapsed in the status pill.
+- Toggle the `Collapsed`, `Initially expanded`, and `Leading icon` tiles with a header or chevron click.
+- Confirm the `Disabled` tile stays inert.
+- Read the tile label and expanded or collapsed state in the status pill.
 
 ## Minimal example
 

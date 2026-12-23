@@ -1,10 +1,50 @@
 # Visual Density & Touch Targets
 
-Material visual density is a free `(horizontal, vertical)` pair clamped to `-4.0..=4.0`. `Md3VisualDensity` exposes `STANDARD` (`0/0`), `COMFORTABLE` (`-1/-1`), and `COMPACT` (`-2/-2`), plus `ADAPTIVE_PLATFORM_DENSITY` (`COMPACT` on desktop targets and `STANDARD` elsewhere) and `custom(horizontal, vertical)`. Each density step represents `DENSITY_INTERVAL_DP` (`4 dp`), so the presets reduce minimum sizes by `4`, `8`, and `16 dp`; `base_size_adjustment_dp`, `min_size_delta_x_dp`, `min_size_delta_y_dp`, `vertical_padding_delta_dp`, `effective_min_size_dp`, and `lerp` expose the derived values. The padded tap target starts at `MIN_INTERACTIVE_DIMENSION_DP` (`48 dp`) and shrinks to `44 dp` at comfortable and `40 dp` at compact through `tap_target_width_dp`, `tap_target_height_dp`, and `tap_target_dp`.
+Visual density sets how compact Material controls are. Use it to choose a standard, comfortable, or compact layout. Set a tap-target policy to control the minimum size of interactive controls.
 
-`Md3MaterialTapTargetSize` selects the enforcement policy: `Padded` keeps the density-adjusted minimum while `ShrinkWrap` imposes none, with `PLATFORM_DEFAULT` matching Flutter's desktop versus mobile split. `enforce_min_touch_target_with_density(spec, density, tap_target_size)` raises `Md3LayoutSpec` minimum bounds and small fixed widths and heights per axis; `enforce_min_touch_target` is the standard-density compatibility wrapper, and `enforce_min_touch_target_system` applies the resolved per-entity theme policy to interactive entities. The older two-preset `Md3ThemeDensity` remains only as a deprecated migration bridge.
+## Usage
 
-The demo offers `Standard`, `Comfortable`, and `Compact` presets plus `H -0.5`, `H +0.5`, `V -0.5`, and `V +0.5` custom axis steps, toggles `Padded` versus `ShrinkWrap`, and shows a live preview of a filled button, checkbox, switch, filter chip, a `32×24` footprint box, and the density-sized tap-target box, backed by a detailed readout. Percentage and intrinsic size requests are left to the layout engine because their resolved extent is unknown before layout, and `ADAPTIVE_PLATFORM_DENSITY` is chosen from the compile target rather than the runtime window.
+`Md3VisualDensity` is a free `(horizontal, vertical)` pair. Each value is clamped to `-4.0..=4.0`. Pick a preset, or call `custom(horizontal, vertical)` for a custom pair.
+
+Pass a density and a tap-target size to `enforce_min_touch_target_with_density(spec, density, tap_target_size)`.
+
+`enforce_min_touch_target` is a compatibility wrapper for standard density. `enforce_min_touch_target_system` applies the resolved per-entity theme policy to interactive entities.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `STANDARD` | Density pair (`0/0`). |
+| `COMFORTABLE` | Density pair (`-1/-1`). |
+| `COMPACT` | Density pair (`-2/-2`). |
+| `ADAPTIVE_PLATFORM_DENSITY` | `COMPACT` on desktop targets. `STANDARD` elsewhere. |
+| `custom(horizontal, vertical)` | Custom pair, clamped to `-4.0..=4.0`. |
+
+These methods expose the derived values: `base_size_adjustment_dp`, `min_size_delta_x_dp`, `min_size_delta_y_dp`, `vertical_padding_delta_dp`, `effective_min_size_dp`, and `lerp`.
+
+The padded tap target starts at `MIN_INTERACTIVE_DIMENSION_DP` (`48 dp`). It is `44 dp` for `COMFORTABLE` and `40 dp` for `COMPACT`. Read it with `tap_target_width_dp`, `tap_target_height_dp`, or `tap_target_dp`.
+
+`Md3MaterialTapTargetSize` selects the enforcement policy:
+
+- `Padded` keeps the density-adjusted minimum.
+- `ShrinkWrap` imposes no minimum.
+- `PLATFORM_DEFAULT` matches Flutter's desktop versus mobile split.
+
+## Behaviour
+
+Each density step is `DENSITY_INTERVAL_DP` (`4 dp`). `STANDARD` reduces minimum sizes by `0 dp`. `COMFORTABLE` reduces them by `4 dp`. `COMPACT` reduces them by `8 dp`.
+
+`enforce_min_touch_target_with_density(spec, density, tap_target_size)` raises `Md3LayoutSpec` minimum bounds per axis. It also raises small fixed widths and heights per axis.
+
+The demo offers `Standard`, `Comfortable`, and `Compact` presets. It also offers `H -0.5`, `H +0.5`, `V -0.5`, and `V +0.5` custom axis steps. It toggles `Padded` versus `ShrinkWrap`.
+
+The live preview shows a filled button, a checkbox, a switch, and a filter chip. It also shows a `32×24` footprint box and the density-sized tap-target box. A detailed readout backs the preview.
+
+## Limitations
+
+- Percentage and intrinsic size requests are left to the layout engine. Their resolved extent is unknown before layout.
+- `ADAPTIVE_PLATFORM_DENSITY` is chosen from the compile target. It is not chosen from the runtime window.
+- The older two-preset `Md3ThemeDensity` remains only as a deprecated migration bridge.
 
 ## Interactive demo
 
@@ -14,7 +54,9 @@ The demo offers `Standard`, `Comfortable`, and `Compact` presets plus `H -0.5`, 
 
 ## Try it
 
-Cycle the `Standard`, `Comfortable`, and `Compact` presets, then use the `H -0.5`, `H +0.5`, `V -0.5`, and `V +0.5` buttons to nudge custom density axes independently and watch the live specimens and readout recompute. Toggle `Padded` / `ShrinkWrap` to compare how the tap-target policy changes the enforced `32×24` spec.
+- Cycle the `Standard`, `Comfortable`, and `Compact` presets.
+- Use `H -0.5`, `H +0.5`, `V -0.5`, and `V +0.5` to nudge custom density axes independently. Watch the live specimens and readout recompute.
+- Toggle `Padded` / `ShrinkWrap`. Compare how the tap-target policy changes the enforced `32×24` spec.
 
 ## Minimal example
 

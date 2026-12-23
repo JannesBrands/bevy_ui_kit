@@ -1,10 +1,51 @@
 # Theme & Seed
 
-`Md3Theme` is the single Material Design 3 resource that drives colour, appearance, density, direction, locale, text scale, and reduced motion for every themed widget. Its `seed_color` is expanded into a full palette set by `color_scheme()`, which returns an `Md3ColorScheme` with all 43 semantic roles. `ThemeMode` selects `Light`, `Dark`, or `System`; the latter is resolved against the host-provided `system_is_dark` hint. `Md3Theme::default()` uses the stock Material baseline purple (`BASELINE_SEED`), while `Md3Theme::with_default_seed()` restores the crate's brand green (`DEFAULT_SEED`). The scheme `variant`, `contrast`, and optional continuous `contrast_value` all participate in generation.
+`Md3Theme` is the single Material Design 3 resource for themed widgets. Use it to set the seed colour and appearance for the whole UI.
 
-Mutating the resource is detected by change tracking, and `sync_theme_colors_system` re-resolves every entity carrying `ThemeBackgroundColor`, `ThemeBorderColor`, `ThemeTextColor`, or `ThemeIconColor` in place, including optional `ThemeColorAlpha` multipliers and `ThemeContext` surface-tier escalation. `Md3SchemeCache` avoids regenerating an unchanged scheme each frame. Individual roles can be pinned with `with_color_override` and cleared again with `clear_color_overrides`; overrides are applied after seed generation, so they survive later appearance or variant changes.
+## Usage
 
-The demo offers four seed swatches (`Baseline`, `Brand`, `Ocean`, and `Rose`), toggles light and dark appearance, and cycles scheme variants and contrast levels while bound previews repaint live. A readout reports the active appearance, variant, contrast level and effective value, seed hex, and primary hex, and the preview panel binds `Surface`/`OnSurface` text plus seven role swatches. Because generation runs through the Material tone-plan solver, standard and high contrast settings keep the documented text and UI contrast floors; low contrast is intentionally softer. Changing the resource snaps to the new scheme unless you install an opt-in `Md3ThemeTransition`, and `ThemeMode::System` only follows the OS when the host updates `system_is_dark`.
+Call `color_scheme()` to expand `seed_color` into a full palette. It returns an `Md3ColorScheme` with all 43 semantic roles.
+
+The scheme `variant`, `contrast`, and optional continuous `contrast_value` all participate in generation.
+
+Mutate the resource in place to update widgets. Change tracking detects the mutation. Bound colours then re-resolve without respawning.
+
+## Options
+
+`Md3Theme` drives colour, appearance, density, direction, locale, text scale, and reduced motion.
+
+| Method or value | Effect |
+|---|---|
+| `Md3Theme::default()` | Stock Material baseline purple (`BASELINE_SEED`) |
+| `Md3Theme::with_default_seed()` | Brand green (`DEFAULT_SEED`) |
+| `ThemeMode::Light` | Light appearance |
+| `ThemeMode::Dark` | Dark appearance |
+| `ThemeMode::System` | Resolve against the host `system_is_dark` hint |
+| `with_color_override` | Pin an individual role colour |
+| `clear_color_overrides` | Clear pinned role colours |
+
+## Behaviour
+
+### Colour updates
+
+The system `sync_theme_colors_system` re-resolves bound entities in place. It handles `ThemeBackgroundColor`, `ThemeBorderColor`, `ThemeTextColor`, and `ThemeIconColor`.
+
+It also handles optional `ThemeColorAlpha` multipliers. It handles `ThemeContext` surface-tier escalation.
+
+`Md3SchemeCache` avoids regenerating an unchanged scheme each frame.
+
+### Overrides
+
+Overrides apply after seed generation. They survive later appearance or variant changes.
+
+### Generation
+
+Generation runs through the Material tone-plan solver. Standard and high contrast settings keep the documented text and UI contrast floors. Low contrast is intentionally softer.
+
+## Limitations
+
+- Changing the resource snaps to the new scheme. Install an opt-in `Md3ThemeTransition` to animate the change.
+- `ThemeMode::System` only follows the OS when the host updates `system_is_dark`.
 
 ## Interactive demo
 
@@ -14,7 +55,14 @@ The demo offers four seed swatches (`Baseline`, `Brand`, `Ocean`, and `Rose`), t
 
 ## Try it
 
-Pick one of the four seed swatches (`Baseline`, `Brand`, `Ocean`, or `Rose`), toggle light and dark appearance, then cycle variants and contrast levels. Watch the status pill and summary readout update and the surface panel and role swatches repaint without respawning the sample.
+- Pick one of the four seed swatches: `Baseline`, `Brand`, `Ocean`, or `Rose`.
+- Toggle light and dark appearance.
+- Cycle variants and contrast levels.
+- Watch the status pill and summary readout update.
+- Watch the surface panel and role swatches repaint without respawning.
+- Read the active appearance, variant, and contrast level and effective value.
+- Read the seed hex and primary hex.
+- The preview binds `Surface` and `OnSurface` text plus seven role swatches.
 
 ## Minimal example
 

@@ -1,10 +1,64 @@
 # Md3Dialog
 
-`Md3Dialog` is the modal decision surface of Material Design 3. Create it with `Md3Dialog::new()` for a basic centred dialog, or call `.full_screen()` for the edge-to-edge `Md3DialogKind::FullScreen` layout. Chain `.title(...)`, `.supporting_text(...)`, `.icon(Md3IconId)`, `.actions([...])`, `.scrollable(true)`, `.width(dp)`, `.max_width(dp)`, `.alignment(Md3DialogAlignment)`, and `.inset_padding(...)`, then call `.spawn(parent, theme)`. Basic dialogs default to a 280 dp minimum width, loose maximum width, 24/40 dp inset padding, 28 dp corners, and `use_safe_area(true)`.
+`Md3Dialog` is the modal decision surface of Material Design 3. Use the basic layout for a centred dialog.
 
-Each `Md3DialogAction` defaults to a text button that emits `Md3DialogActionActivated` on the dialog and then dismisses it. Use `.id(...)`, `.variant(Md3ButtonVariant::Filled)`, `.disabled(true)`, or `.closes_dialog(false)` to customise that flow; `Md3DialogOpened` and `open_dialog` reopen a hidden dialog without respawning it. For a Flutter-like route result, `show_dialog` and `show_dialog_with_outcome_channel` deliver `Md3DialogRouteOutcome` or `None` exactly once. `Md3DialogState` tracks open state plus independent `barrier_dismissible` and `escape_dismissible` gates.
+## Usage
 
-The surface traps focus and labels the scrim; Escape and barrier activation respect their gates, and Reduced Motion snaps fades. `Md3DialogClipBehavior` defaults to `Visible`. Note that the recommended 560 dp maximum width (`DIALOG_BASIC_MAX_WIDTH_DP`) is opt-in, not a default, and the crate has no navigator: hosts own route placement and the capture-less completion callback is a function pointer unless the outcome channel is used.
+Create a basic centred dialog with `Md3Dialog::new()`. Call `.full_screen()` for the edge-to-edge `Md3DialogKind::FullScreen` layout.
+
+Chain the content and size methods below. Then call `.spawn(parent, theme)`.
+
+Basic dialogs use these defaults:
+
+- Minimum width `280 dp`. Maximum width is loose.
+- Inset padding `24/40 dp`. Corners are `28 dp`.
+- Safe area is on with `use_safe_area(true)`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.full_screen()` | Uses the edge-to-edge `Md3DialogKind::FullScreen` layout. |
+| `.title(...)` | Sets the dialog title. |
+| `.supporting_text(...)` | Sets the supporting text. |
+| `.icon(Md3IconId)` | Sets the dialog icon. |
+| `.actions([...])` | Sets the dialog actions. |
+| `.scrollable(true)` | Enables scrolling. |
+| `.width(dp)` | Sets the dialog width. |
+| `.max_width(dp)` | Sets the maximum width. |
+| `.alignment(Md3DialogAlignment)` | Sets the alignment. |
+| `.inset_padding(...)` | Sets the inset padding. |
+| `.id(...)` on `Md3DialogAction` | Sets the action id. |
+| `.variant(Md3ButtonVariant::Filled)` on `Md3DialogAction` | Sets the action button variant. |
+| `.disabled(true)` on `Md3DialogAction` | Disables the action. |
+| `.closes_dialog(false)` on `Md3DialogAction` | Sets whether the action closes the dialog. |
+
+## Behaviour
+
+### Actions and dismissal
+
+- Each `Md3DialogAction` defaults to a text button.
+- An action emits `Md3DialogActionActivated` on the dialog. It then dismisses the dialog.
+- `Md3DialogOpened` and `open_dialog` reopen a hidden dialog. They do not respawn it.
+- `Md3DialogState` tracks open state. It also tracks independent `barrier_dismissible` and `escape_dismissible` gates.
+- Escape and barrier activation respect their gates.
+- For a Flutter-like route result, `show_dialog` and `show_dialog_with_outcome_channel` deliver `Md3DialogRouteOutcome` or `None` exactly once.
+
+### Appearance and motion
+
+- `Md3DialogClipBehavior` defaults to `Visible`.
+- `Reduced Motion` snaps fades.
+
+## Accessibility
+
+- The surface traps focus.
+- The surface labels the scrim.
+
+## Limitations
+
+- The recommended `560 dp` maximum width (`DIALOG_BASIC_MAX_WIDTH_DP`) is opt-in. It is not a default.
+- The crate has no navigator. Hosts own route placement.
+- The capture-less completion callback is a function pointer. This holds unless the outcome channel is used.
 
 ## Interactive demo
 
@@ -14,7 +68,10 @@ The surface traps focus and labels the scrim; Escape and barrier activation resp
 
 ## Try it
 
-Use the Open basic dialog, Open icon dialog, and Open full-screen dialog buttons, dismiss a dialog with the scrim or Escape, activate its Cancel and Confirm actions, and read the status pill for opening, opened, action-activated, and dismissal-reason updates.
+- Use the `Open basic dialog`, `Open icon dialog`, and `Open full-screen dialog` buttons.
+- Dismiss a dialog with the scrim or `Escape`.
+- Activate its `Cancel` and `Confirm` actions.
+- Read the status pill for opening, opened, action-activated, and dismissal-reason updates.
 
 ## Minimal example
 

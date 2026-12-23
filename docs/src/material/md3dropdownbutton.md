@@ -1,10 +1,80 @@
 # Md3DropdownButton
 
-`Md3DropdownButton` is the classic underlined Material dropdown trigger that opens an anchored `Md3Menu` overlay. Create it with `Md3DropdownButton::new()` and populate it using `.items([...])`, `.item(...)`, `.item_with_value(label, value)`, `.items_with_values([...])`, or typed entries via `.item_typed(Md3DropdownButtonItem)` and `.items_typed(...)`. Appearance and behavior options include `.selected_index(...)`, `.hint(...)`, `.disabled_hint(...)`, `.disabled(bool)`, `.is_dense(bool)`, `.is_expanded(bool)`, `.item_height(dp)` (default 48 dp), `.width(dp)`, `.elevation(dp)` (default 8 dp), `.dropdown_color(...)`, `.menu_max_height(...)`, `.border_radius(...)`, `.alignment(Md3DropdownButtonAlignment)`, `.show_underline(bool)`, `.underline_color(...)`, `.underline_height(dp)`, `.enable_feedback(bool)`, and custom `.icon(entity)` or `.underline(entity)` slots. `.spawn(commands, parent, theme)` returns the root entity carrying `Md3DropdownButtonState`.
+`Md3DropdownButton` is the classic underlined Material dropdown trigger. It opens an anchored `Md3Menu` overlay. Use it when the user must choose one entry from a list.
 
-The trigger displays the selected entry label or the hint until an entry is chosen. Activating it opens the menu anchored to the button; activating an enabled entry updates `selected_index`, writes the trigger label (or the `.selected_item_formatter(usize, &str)` result), emits `Md3DropdownButtonSelected` with index, text, and committed value, and closes the menu. Disabled entries are skipped, and a disabled dropdown ignores activation. Values default to labels for label-only entries, letting hosts commit stable ids through `.item_with_value`. The demo shows Alpha preselected, a hint-only trigger (`Select a size`, Small/Medium/Large, no selection), a dense Week trigger (Day/Week/Month, Week preselected), typed values One (`1`) and Two (`2`) with a disabled Unavailable entry, an expanded centered Green trigger (Red/Green/Blue), and a disabled Locked A trigger; a status pill reports `Dropdown button selected "<text>" (#<n>) with value "<value>"` on selection.
+## Usage
 
-The trigger underline uses outline-variant roles, and the overlay menu follows menu theme tokens with the builder's elevation, colour, radius, height, and density overrides. The trigger exposes a button accessibility role with expanded state, while rows use menu-item semantics with keyboard navigation and Escape dismissal; opening and closing transitions snap under `Md3Theme::reduced_motion`. Entry payloads stay string-based — there is no generic value type — and selecting an entry emits an event rather than calling a callback, so host code should observe `Md3DropdownButtonSelected`.
+Create it with `Md3DropdownButton::new()`. Populate it with the item methods below. Then call `.spawn(commands, parent, theme)`.
+
+`.spawn(commands, parent, theme)` returns the root entity. The root entity carries `Md3DropdownButtonState`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.items([...])` | Adds items. |
+| `.item(...)` | Adds an item. |
+| `.item_with_value(label, value)` | Adds an item with a committed value. |
+| `.items_with_values([...])` | Adds items with values. |
+| `.item_typed(Md3DropdownButtonItem)` | Adds a typed entry. |
+| `.items_typed(...)` | Adds typed entries. |
+| `.selected_index(...)` | Sets the selected index. |
+| `.hint(...)` | Sets the hint shown until an entry is chosen. |
+| `.disabled_hint(...)` | Sets the hint shown when disabled. |
+| `.disabled(bool)` | A disabled dropdown ignores activation. |
+| `.is_dense(bool)` | Sets the dense layout. |
+| `.is_expanded(bool)` | Sets the expanded layout. |
+| `.item_height(dp)` | Sets the item height. Default is `48 dp`. |
+| `.width(dp)` | Sets the width. |
+| `.elevation(dp)` | Sets the overlay elevation. Default is `8 dp`. |
+| `.dropdown_color(...)` | Sets the dropdown colour. |
+| `.menu_max_height(...)` | Sets the menu maximum height. |
+| `.border_radius(...)` | Sets the border radius. |
+| `.alignment(Md3DropdownButtonAlignment)` | Sets the alignment. |
+| `.show_underline(bool)` | Sets underline visibility. |
+| `.underline_color(...)` | Sets the underline colour. |
+| `.underline_height(dp)` | Sets the underline height. |
+| `.enable_feedback(bool)` | Sets whether feedback is enabled. |
+| `.icon(entity)` | Sets a custom icon slot. |
+| `.underline(entity)` | Sets a custom underline slot. |
+| `.selected_item_formatter(usize, &str)` | Its result replaces the trigger label. |
+
+## Behaviour
+
+### Display and selection
+
+- The trigger displays the selected entry label. It displays the hint until an entry is chosen.
+- Activating the trigger opens the menu. The menu is anchored to the button.
+- Activating an enabled entry updates `selected_index`. It writes the trigger label, or the `.selected_item_formatter(usize, &str)` result.
+- Activating an enabled entry emits `Md3DropdownButtonSelected` with index, text, and committed value. It closes the menu.
+- Disabled entries are skipped.
+- Values default to labels for label-only entries. Hosts commit stable ids through `.item_with_value`.
+
+### Appearance and motion
+
+- The trigger underline uses outline-variant roles.
+- The overlay menu follows menu theme tokens. Builder overrides apply for elevation, colour, radius, height, and density.
+- Opening and closing transitions snap under `Md3Theme::reduced_motion`.
+
+### Demo
+
+- The demo shows `Alpha`, preselected, and a hint-only trigger. The hint trigger shows `Select a size` with entries `Small`, `Medium`, and `Large`, and no selection.
+- The demo shows a dense `Week` trigger. Entries are `Day`, `Week`, and `Month`. `Week` is preselected.
+- The demo shows typed values `One` (`1`) and `Two` (`2`). The entry `Unavailable` is disabled.
+- The demo shows an expanded centered `Green` trigger. Entries are `Red`, `Green`, and `Blue`.
+- The demo shows a disabled `Locked A` trigger.
+- The status pill reports `Dropdown button selected "<text>" (#<n>) with value "<value>"` on selection.
+
+## Accessibility
+
+- The trigger exposes a button role with expanded state.
+- Rows use menu-item semantics.
+- Rows support keyboard navigation and `Escape` dismissal.
+
+## Limitations
+
+- Entry payloads stay string-based. There is no generic value type.
+- Selecting an entry emits an event. It does not call a callback. Host code should observe `Md3DropdownButtonSelected`.
 
 ## Interactive demo
 
@@ -14,7 +84,12 @@ The trigger underline uses outline-variant roles, and the overlay menu follows m
 
 ## Try it
 
-Click a dropdown-button trigger to open its menu (Alpha starts preselected; the hint trigger shows `Select a size` with no selection), move through its entries, and choose one to see the trigger label update and the status pill report `Dropdown button selected "<text>" (#<n>) with value "<value>"`. In the typed-values dropdown try the disabled Unavailable entry to confirm it ignores activation, compare the dense Week and expanded centered Green triggers, and verify the disabled Locked A dropdown (disabled hint `Unavailable`) does not open. Press Tab to focus a trigger, open it with the keyboard, and select with Enter or dismiss with Escape.
+- Click a dropdown-button trigger to open its menu. `Alpha` starts preselected. The hint trigger shows `Select a size` with no selection.
+- Move through the entries. Choose one. See the trigger label update and the status pill report `Dropdown button selected "<text>" (#<n>) with value "<value>"`.
+- In the typed-values dropdown, try the disabled `Unavailable` entry. Confirm it ignores activation.
+- Compare the dense `Week` and expanded centered `Green` triggers.
+- Verify the disabled `Locked A` dropdown does not open. Its disabled hint is `Unavailable`.
+- Press `Tab` to focus a trigger. Open it with the keyboard. Select with `Enter` or dismiss with `Escape`.
 
 ## Minimal example
 

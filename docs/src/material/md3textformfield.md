@@ -1,10 +1,57 @@
 # Md3TextFormField
 
-`Md3TextFormField` is a thin validation wrapper over `Md3TextField`, mirroring Flutter's `TextFormField`. Create it with `Md3TextFormField::new(label)` and chain `.value(...)`, `.placeholder(...)`, `.validator(fn(&str) -> Option<String>)`, `.autovalidate(AutovalidateMode)`, and `.force_error_text(...)`. Calling `.spawn(parent, theme)` spawns the standard Material text field below a `ChildSpawnerCommands` and attaches `Md3TextFormFieldState` with the validator, autovalidation mode, forced text, touched flag, and last-edited bookkeeping. The returned entity is the field itself, so you can read `Md3TextFieldState` and `Md3TextFormFieldState` from the same entity.
+`Md3TextFormField` adds validation to `Md3TextField`. It mirrors Flutter's `TextFormField`. Use it when a field must check its value and show an error.
 
-Validation runs in `sync_text_form_field_system` whenever the field state changes. The validator receives the full current text and returns `Some(message)` to mark the field invalid. `AutovalidateMode::Disabled` is the default; `Always` validates on every pass, `OnUserInteraction` after the value changes, `OnUnfocus` when focus leaves, and `OnUserInteractionIfError` while a touched field still has an error. Forced error text overrides the validator in every mode, including forcing an empty error decoration when the string is empty. A newly appearing or changed error is announced assertively for assistive technology, and the message lands in the field's error decoration. The demo shows on-interaction, on-unfocus, always, valid, forced-error, and access-code-length examples, plus buttons that fill valid or invalid presets and clear the validated fields, with a status pill for edits and submissions.
+## Usage
 
-Because the wrapper only forwards the label, value, placeholder, validator, and error configuration, it inherits the default filled text-field styling and does not expose variant, counter, prefix/suffix, clear-button, or obscure-text options; use a configured `Md3TextField` directly if a form needs those decorations (the demo's length-validated field is therefore labelled "Access code" and shown in plain text rather than as a password). Validators are plain function pointers with no captured state, and the form state is read from the component rather than delivered through a callback, matching the crate's component-first pattern.
+Create it with `Md3TextFormField::new(label)`. Chain options, then call `.spawn(parent, theme)`.
+
+Spawn creates the standard Material text field under a `ChildSpawnerCommands`. It attaches `Md3TextFormFieldState` to the same entity. That state holds the validator, autovalidation mode, forced text, touched flag, and last-edited bookkeeping.
+
+The returned entity is the field itself. Read `Md3TextFieldState` and `Md3TextFormFieldState` from that one entity.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.value(...)` | Set the initial text. |
+| `.placeholder(...)` | Set the placeholder text. |
+| `.validator(fn(&str) -> Option<String>)` | Set the validator function. |
+| `.autovalidate(AutovalidateMode)` | Set when validation runs. See below. |
+| `.force_error_text(...)` | Force an error message, or force an empty error decoration. |
+
+## Behaviour
+
+### Validation
+
+`sync_text_form_field_system` runs validation whenever the field state changes. The validator receives the full current text. Return `Some(message)` to mark the field invalid.
+
+| Mode | When it validates |
+| --- | --- |
+| `Disabled` | Never, automatically. This is the default. |
+| `Always` | On every pass. |
+| `OnUserInteraction` | After the value changes. |
+| `OnUnfocus` | When focus leaves the field. |
+| `OnUserInteractionIfError` | While a touched field still has an error. |
+
+Forced error text overrides the validator in every mode. An empty forced string forces an empty error decoration.
+
+The error message lands in the field's error decoration. A newly appearing or changed error is announced assertively for assistive technology.
+
+Form state is read from the component. It is not delivered through a callback. That matches the crate's component-first pattern.
+
+The demo shows on-interaction, on-unfocus, always, valid, forced-error, and access-code-length examples. It has buttons to fill valid or invalid presets and to clear the validated fields. A status pill reports edits and submissions.
+
+## Accessibility
+
+A newly appearing or changed error is announced assertively for assistive technology.
+
+## Limitations
+
+- The wrapper forwards only the label, value, placeholder, validator, and error configuration. It inherits the default filled text-field styling.
+- It does not expose variant, counter, prefix/suffix, clear-button, or obscure-text options. Use a configured `Md3TextField` directly if a form needs those decorations.
+- The demo's length-validated field is therefore labelled "Access code" and shown in plain text, not as a password.
+- Validators are plain function pointers. They capture no state.
 
 ## Interactive demo
 
@@ -14,7 +61,12 @@ Because the wrapper only forwards the label, value, placeholder, validator, and 
 
 ## Try it
 
-Edit the Email field (on user interaction) and type a value; its validator requires both an @ and a dot, so the message appears or clears as you type. Type into Full name and move focus away to trigger on-unfocus validation, and notice that the Username field shows its error immediately because it validates always. Press Enter to see the submission reported in the status pill, compare the valid seeded Contact email, forced-error Seat field, and access code requiring at least 8 characters, and use Fill valid values, Fill invalid values, and Clear validated fields to drive the live states; the forced-error field keeps its message.
+1. Edit the **Email** field (`OnUserInteraction`) and type a value. Its validator requires both an `@` and a dot. The message appears or clears as you type.
+2. Type into **Full name**, then move focus away. That triggers on-unfocus validation.
+3. Notice that the **Username** field shows its error at once, because it validates `Always`.
+4. Press `Enter` to see the submission in the status pill.
+5. Compare the valid seeded **Contact email**, the forced-error **Seat** field, and the access code that requires at least `8` characters.
+6. Use **Fill valid values**, **Fill invalid values**, and **Clear validated fields** to drive the live states. The forced-error field keeps its message.
 
 ## Minimal example
 

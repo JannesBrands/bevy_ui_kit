@@ -1,10 +1,65 @@
 # Md3NavigationDrawer
 
-`Md3NavigationDrawer` is the Material Design 3 navigation drawer. Create it with `Md3NavigationDrawer::new(vec![Md3NavigationDestination::new(id, label, icon), ...])`, which defaults to an open standard drawer 304 dp wide on `surfaceContainerLow` with a `secondaryContainer` indicator, level-0 elevation, and a 20 dp closed edge-drag strip. Configure `.variant(Md3NavigationDrawerVariant::{Standard, Modal})`, `.open(bool)`, `.selected_index(...)`, `.header(entity)`, `.child(entity)`, `.footer(entity)`, `.entries(Vec<Md3DrawerEntry>)`, `.placement(Md3NavigationDrawerPlacement::{Start, End})`, `.width_dp(dp)`, `.elevation(level)`, `.indicator(token)`, `.background(token)`, `.barrier_dismissible(bool)`, `.scrim_alpha(alpha)`, `.edge_drag_width_dp(dp)`, `.enable_open_drag_gesture(bool)`, `.reveal_mode(Md3NavigationDrawerRevealMode::{WidthFactor, Translation, Squeeze})`, or `.theme_data(...)`.
+`Md3NavigationDrawer` is the Material Design 3 navigation drawer. Use it for side navigation destinations in a panel.
 
-`entries` interleaves `Md3DrawerEntry::{Destination, Divider, Custom}` items in order; selection indexes count destination entries only. `Md3NavigationState` tracks `selected_index`, count, and `drawer_open`. Activating a destination selects it, repaints siblings, mirrors accessibility selection, and emits `Md3SelectionChanged`; modal scrim activation closes the drawer with `Md3Dismissed`, and dragging from the edge strip opens it when the gesture is enabled. `reveal_mode` controls how the panel grows or slides from its docked edge.
+## Usage
 
-The drawer exposes a labelled `Navigation` role for standard mode and `Dialog` while a modal drawer is open; the modal scrim blocks pointer input. Known limitations: desktop hosts receive no automatic platform gate for edge drag and should pass `enable_open_drag_gesture(false)` to opt out; selecting a destination does not automatically close a modal drawer; `Squeeze` scales painted content rather than re-laying it out; and modal scrim defaults to alpha `0.54`.
+Create it with `Md3NavigationDrawer::new(vec![Md3NavigationDestination::new(id, label, icon), ...])`. Configure it, then call `.spawn(parent, theme)`.
+
+By default it is an open standard drawer. It is `304 dp` wide on `surfaceContainerLow`. Its indicator is `secondaryContainer`. Its elevation is level `0`. Its closed edge-drag strip is `20 dp` wide.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.variant(Md3NavigationDrawerVariant::Standard)` | Uses a standard drawer. |
+| `.variant(Md3NavigationDrawerVariant::Modal)` | Uses a modal drawer. |
+| `.open(bool)` | Sets the initial open state. |
+| `.selected_index(...)` | Sets the selected index. |
+| `.header(entity)` | Sets the header content. |
+| `.child(entity)` | Sets the child content. |
+| `.footer(entity)` | Sets the footer content. |
+| `.entries(Vec<Md3DrawerEntry>)` | Sets the entries in order. |
+| `.placement(Md3NavigationDrawerPlacement::Start)` | Docks the drawer at the start edge. |
+| `.placement(Md3NavigationDrawerPlacement::End)` | Docks the drawer at the end edge. |
+| `.width_dp(dp)` | Sets the width. |
+| `.elevation(level)` | Sets the elevation level. |
+| `.indicator(token)` | Sets the indicator token. |
+| `.background(token)` | Sets the background token. |
+| `.barrier_dismissible(bool)` | Sets whether the barrier dismisses the drawer. |
+| `.scrim_alpha(alpha)` | Sets the scrim alpha. The modal default is `0.54`. |
+| `.edge_drag_width_dp(dp)` | Sets the edge-drag strip width. |
+| `.enable_open_drag_gesture(bool)` | Enables or disables the edge-drag open gesture. |
+| `.reveal_mode(Md3NavigationDrawerRevealMode::WidthFactor)` | Controls how the panel grows from its docked edge. |
+| `.reveal_mode(Md3NavigationDrawerRevealMode::Translation)` | Controls how the panel slides from its docked edge. |
+| `.reveal_mode(Md3NavigationDrawerRevealMode::Squeeze)` | Scales the painted content. It does not re-lay it out. |
+| `.theme_data(...)` | Overrides theming for this drawer. |
+
+## Behaviour
+
+- `entries` interleaves `Md3DrawerEntry::Destination`, `Md3DrawerEntry::Divider`, and `Md3DrawerEntry::Custom` items in order.
+- Selection indexes count destination entries only.
+- `Md3NavigationState` tracks `selected_index`, count, and `drawer_open`.
+- Activating a destination selects it. It repaints siblings. It mirrors accessibility selection. It emits `Md3SelectionChanged`.
+- Modal scrim activation closes the drawer. It emits `Md3Dismissed`.
+- Dragging from the edge strip opens the drawer, when the gesture is enabled.
+- `reveal_mode` controls how the panel grows or slides from its docked edge.
+- The demo shows an open `Standard` drawer with five destinations. It also shows an initially closed `Modal` drawer with a divider entry, a badge, and a disabled `Help` destination.
+- Select destinations to read the drawer name and selected index. Use `Toggle modal drawer` to open or close the modal drawer. Dismiss it with the scrim to see the dismissal reason.
+
+## Accessibility
+
+- The drawer exposes a labelled `Navigation` role in standard mode.
+- It exposes a `Dialog` role while a modal drawer is open.
+- Activation mirrors accessibility selection.
+- The modal scrim blocks pointer input.
+
+## Limitations
+
+- Desktop hosts get no automatic platform gate for edge drag. Pass `enable_open_drag_gesture(false)` to opt out.
+- Selecting a destination does not automatically close a modal drawer.
+- `Squeeze` scales painted content rather than re-laying it out.
+- Modal scrim defaults to alpha `0.54`.
 
 ## Interactive demo
 
@@ -14,7 +69,10 @@ The drawer exposes a labelled `Navigation` role for standard mode and `Dialog` w
 
 ## Try it
 
-Compare the open Standard drawer with its five destinations and the initially closed Modal drawer with its divider entry, badge, and disabled Help destination; select destinations to read the drawer name and selected index, use Toggle modal drawer to open or close the modal drawer, and dismiss it with the scrim to see the dismissal reason.
+- Compare the open `Standard` drawer with its five destinations and the initially closed `Modal` drawer.
+- Select destinations. Read the drawer name and selected index.
+- Use `Toggle modal drawer` to open or close the modal drawer.
+- Dismiss the modal drawer with the scrim. See the dismissal reason.
 
 ## Minimal example
 

@@ -1,10 +1,34 @@
 # Md3ButtonGroup
 
-`Md3ButtonGroup` arranges common and icon buttons into a coordinated row. Create it with `Md3ButtonGroup::new(Md3ButtonGroupState::Standard)` or `Md3ButtonGroupState::Connected`. `Standard` keeps a small gap and each child's individual corner shape; `Connected` squares off inner corners while rounding only the outer ends of the first and last entries. Apply a shared tier with `.size(Md3ButtonSize)`, which is pushed onto every child at spawn, and disable the whole row with `.disabled(bool)`, which combines with each child's own disabled flag.
+`Md3ButtonGroup` arranges common and icon buttons into a coordinated row. Use it to group related actions with shared size and corner shapes.
 
-Compose the group with `.button(Md3CommonButton)` and `.icon_button(Md3IconButton)`; `md_connected_button_group` is a convenience wrapper for connected rows of common buttons. `spawn(commands, parent, theme)` returns the container entity and inserts `ButtonGroup { state, size, items, disabled }`, exposing the spawned child entities in declaration order so observers and host logic can wire each button. Buttons retain their normal activation behaviour: `Activate` for ordinary actions and `Md3Toggled` for toggle buttons.
+## Usage
 
-The demo presents a standard group of Cut, Copy, and a star icon button, a connected group of Cut, Copy, and Paste, a toggle button group, and a disabled group. Clicking any enabled entry reports its activation or toggle state in the status pill.
+Create the group with `Md3ButtonGroup::new(Md3ButtonGroupState::Standard)` or `Md3ButtonGroupState::Connected`. Add buttons with `.button(Md3CommonButton)` and icon buttons with `.icon_button(Md3IconButton)`. Finish with `.spawn(commands, parent, theme)`. Spawn returns the container entity.
+
+`md_connected_button_group` is a convenience wrapper for connected rows of common buttons.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `.size(Md3ButtonSize)` | Set one shared tier for every child. |
+| `.disabled(bool)` | Disable the whole row. Combines with each child's own disabled flag. |
+
+## Behaviour
+
+`Standard` keeps a small gap between buttons. Each child keeps its own corner shape. `Connected` squares off inner corners. Only the outer ends of the first and last entries stay rounded.
+
+`.size(...)` is pushed onto every child at spawn. Spawn inserts `ButtonGroup { state, size, items, disabled }` on the container. `items` exposes the spawned child entities in declaration order, so observers and host logic can wire each button.
+
+Buttons keep their normal activation behaviour. Ordinary actions emit `Activate`. Toggle buttons emit `Md3Toggled`.
+
+### In the demo
+
+- Standard group: `Cut`, `Copy`, and a star icon button.
+- Connected group: `Cut`, `Copy`, and `Paste`.
+- A toggle button group and a disabled group.
+- Clicking any enabled entry reports its activation or toggle state in the status pill.
 
 ## Interactive demo
 
@@ -14,7 +38,10 @@ The demo presents a standard group of Cut, Copy, and a star icon button, a conne
 
 ## Try it
 
-Compare the spacing and corner shapes of the standard versus connected rows. Click individual buttons to see which one activated, toggle the standalone group button, and confirm the disabled group ignores input.
+- Compare spacing and corner shapes: standard versus connected.
+- Click individual buttons. See which one activated.
+- Toggle the standalone group button.
+- Confirm the disabled group ignores input.
 
 ## Minimal example
 
