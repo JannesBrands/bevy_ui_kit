@@ -30,7 +30,7 @@ Use `.spawn_scoped(world, parent, fallback)` as an alternative. It resolves the 
 - Switching or dismissing without a selection reports `Md3MenuCancelled`.
 - Panel appearance follows the standard menu theme and motion rules. Settling is immediate under reduced motion.
 - Keyboard focus moves into the open panel. `Escape` or an outside press closes it.
-- The demo shows `File`, `Edit`, `View`, and a disabled `Disabled` section.
+- The demo shows `File`, `Edit`, `View`, and a disabled "Disabled" section.
 - All panels start closed. Only the triggers are visible until a section is clicked.
 - Choosing an entry reports `Menu selected "<label>"` in the status pill.
 - Closing a panel without a selection emits `Md3MenuCancelled`. It is not reported in the pill.
@@ -58,7 +58,7 @@ Use `.spawn_scoped(world, parent, fallback)` as an alternative. It resolves the 
 - Click a section trigger to open its panel. Hover a different section. Watch the open panel switch immediately.
 - Use the arrow keys to move through entries. Press `Enter` to choose one. The status pill reports `Menu selected "<label>"`.
 - Press `Escape` to dismiss without selecting. There is no status-pill report.
-- Click or focus the disabled `Disabled` section. Confirm it does not open.
+- Click or focus the disabled "Disabled" section. Confirm it does not open.
 
 ## Minimal example
 

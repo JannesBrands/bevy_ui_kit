@@ -39,7 +39,7 @@ Call `.spawn(commands, parent, theme)` to spawn it. Spawning produces the headle
 ## Behaviour
 
 - Activation emits the standard `Activate` event.
-- A disabled FAB blocks activation. It still paints with the enabled colours (Flutter parity).
+- A disabled FAB blocks activation while painting with the enabled colours (Flutter parity).
 - The tooltip shows on hover and on long-press.
 - The demo shows the four sizes, the four colour roles with a star icon, and the lowered and disabled states.
 - Clicking an enabled FAB updates the status pill with its activation event. The disabled example stays inert.
