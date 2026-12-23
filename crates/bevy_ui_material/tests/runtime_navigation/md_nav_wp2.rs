@@ -2,13 +2,14 @@
 //! descriptions, tooltip descriptions, modal trap + Escape gating, and the
 //! 48 dp drawer-header details button. Flutter references are cited inline.
 
-use super::common::{spawn_ui, test_app};
+use super::common::{install_test_font, spawn_ui, test_app, test_app_with_ui};
 use super::{items_of, subtree};
 
 use bevy::ecs::entity::Entity;
 use bevy::input_focus::tab_navigation::TabGroup;
-use bevy::prelude::{Node, Text};
-use bevy::ui::{PositionType, Val};
+use bevy::prelude::{Children, Node, Rect, Text, With};
+use bevy::text::TextLayoutInfo;
+use bevy::ui::{ComputedNode, PositionType, UiGlobalTransform, Val};
 use bevy::ui_widgets::{Dialog, ModalDialog};
 
 use bevy_ui_material::components::navigation::{
@@ -27,10 +28,13 @@ fn dest(id: u32, label: &str, badge: &str) -> Md3NavigationDestination {
 
 fn badge_nodes(app: &mut bevy::app::App) -> Vec<(Entity, String, Node)> {
     let world = app.world_mut();
-    let mut query = world.query::<(Entity, &Md3NavigationBadge, &Text, &Node)>();
+    let mut query = world.query_filtered::<(Entity, &Children, &Node), With<Md3NavigationBadge>>();
     query
         .iter(world)
-        .map(|(e, _, text, node)| (e, text.0.clone(), node.clone()))
+        .map(|(pill, children, node)| {
+            let text = world.get::<Text>(children[0]).expect("badge label");
+            (pill, text.0.clone(), node.clone())
+        })
         .collect()
 }
 
@@ -327,4 +331,52 @@ fn wp2_drawer_header_details_button_is_48dp() {
         .expect("button node");
     assert_eq!(node.width, Val::Px(48.0));
     assert_eq!(node.height, Val::Px(48.0));
+}
+
+/// The label sits in the middle of the badge pill, like the centred
+/// `Container` of Flutter's `Badge` (`badge.dart:200-207`).
+#[test]
+fn badge_label_is_centred_in_its_pill() {
+    let mut app = test_app_with_ui();
+    install_test_font(&mut app);
+    spawn_ui(&mut app, |parent, theme| {
+        Md3NavigationBar::new(vec![
+            dest(0, "A", "7"),
+            dest(1, "B", "12"),
+            dest(2, "C", "150"),
+        ])
+        .spawn(parent, theme)
+    });
+    for _ in 0..4 {
+        app.update();
+    }
+    let badges = badge_nodes(&mut app);
+    assert_eq!(badges.len(), 3);
+    for (pill, text, _) in badges {
+        let label = subtree(&app, pill)
+            .into_iter()
+            .find(|entity| app.world().get::<Text>(*entity).is_some())
+            .expect("badge label");
+        let rect = |entity: Entity| {
+            let node = app.world().get::<ComputedNode>(entity).expect("layout");
+            let transform = app
+                .world()
+                .get::<UiGlobalTransform>(entity)
+                .expect("layout");
+            Rect::from_center_size(transform.translation, node.size())
+        };
+        let pill_rect = rect(pill);
+        let content = app.world().get::<ComputedNode>(label).expect("layout");
+        let layout = app.world().get::<TextLayoutInfo>(label).expect("text");
+        let top_left = rect(label).min + content.content_inset().min_inset;
+        let label_rect = Rect::from_corners(top_left, top_left + layout.size);
+        assert!(
+            pill_rect.width() >= label_rect.width() + 8.0,
+            "{text}: {pill_rect:?}"
+        );
+        assert!(
+            pill_rect.center().distance(label_rect.center()) <= 1.0,
+            "{text}: pill {pill_rect:?}, label {label_rect:?}"
+        );
+    }
 }

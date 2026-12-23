@@ -28,6 +28,7 @@ use crate::foundations::safe_area_sync::Md3SafeAreaPolicy;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeColorAlpha, ThemeTextColor};
 use crate::foundations::typography::{ThemeTypography, TypeScaleToken};
 use bevy::color::{Alpha, Color};
+use bevy::ecs::children;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
@@ -36,7 +37,7 @@ use bevy::ecs::system::EntityCommands;
 use bevy::input_focus::tab_navigation::{TabGroup, TabIndex};
 use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
-use bevy::text::{FontSize, TextColor, TextFont};
+use bevy::text::{FontSize, TextColor, TextFont, TextLayout};
 use bevy::ui::auto_directional_navigation::AutoDirectionalNavigation;
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderRadius, CornerRadius, Display, FlexDirection,
@@ -82,14 +83,17 @@ pub(crate) struct Md3TabVariant(pub(super) Md3TabsVariant);
 pub(super) use super::options::Md3DestinationOptions;
 
 /// Spawns the formatted badge pill (WP-2, N-35): a 16 dp-high `error` pill
-/// with `onError` text, full radius, and a 16 dp minimum width. The caller
-/// supplies the placement `Node` (absolute overlay on the icon container,
-/// or the trailing inline pill of a drawer row).
+/// with centred `onError` text, full radius, and a 16 dp minimum width.
+/// `placement` positions the pill (absolute overlay on the icon container,
+/// or trailing inline pill of a drawer row).
+///
+/// The label is a child because a text node has no layout of its own: it
+/// neither centres its text nor grows with it.
 fn spawn_badge_node(
     parent: &mut ChildSpawnerCommands<'_>,
     destination: &Md3NavigationDestination,
     theme: &Md3Theme,
-    node: Node,
+    placement: Node,
 ) {
     let Some(badge) = destination.badge_text() else {
         return;
@@ -97,20 +101,32 @@ fn spawn_badge_node(
     let scheme = theme.color_scheme();
     parent.spawn((
         Md3NavigationBadge,
-        // Badge text scale is clamped at spawn (md-adaptive WP-3):
-        // Flutter badges do not grow past 1.3×.
-        TextScaler::clamped_max(1.3),
         Pickable::IGNORE,
-        Text::new(badge),
-        TextFont {
-            font_size: FontSize::Px(11.0 * theme.effective_text_scale().clamp(0.0, 1.3)),
-            ..Default::default()
-        },
-        TextColor(scheme.color(SemanticToken::OnError)),
-        ThemeTextColor::new(SemanticToken::OnError),
         BackgroundColor(scheme.color(SemanticToken::Error)),
         ThemeBackgroundColor::new(SemanticToken::Error),
-        node,
+        Node {
+            min_width: Val::Px(16.0),
+            height: Val::Px(16.0),
+            padding: UiRect::horizontal(Val::Px(4.0)),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
+            border_radius: BorderRadius::all(Val::Px(8.0)),
+            ..placement
+        },
+        children![(
+            // Badge text scale is clamped at spawn (md-adaptive WP-3):
+            // Flutter badges do not grow past 1.3×.
+            TextScaler::clamped_max(1.3),
+            Pickable::IGNORE,
+            Text::new(badge),
+            TextFont {
+                font_size: FontSize::Px(11.0 * theme.effective_text_scale().clamp(0.0, 1.3)),
+                ..Default::default()
+            },
+            TextLayout::no_wrap(),
+            TextColor(scheme.color(SemanticToken::OnError)),
+            ThemeTextColor::new(SemanticToken::OnError),
+        )],
     ));
 }
 
@@ -129,12 +145,6 @@ fn spawn_badge_overlay(
             position_type: PositionType::Absolute,
             top: Val::Px(0.0),
             right: Val::Px(0.0),
-            min_width: Val::Px(16.0),
-            height: Val::Px(16.0),
-            padding: UiRect::axes(Val::Px(4.0), Val::Px(0.0)),
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::Center,
-            border_radius: BorderRadius::all(Val::Px(8.0)),
             ..Default::default()
         },
     );
@@ -726,14 +736,7 @@ pub(super) fn spawn_destination_item(
                 destination,
                 theme,
                 Node {
-                    min_width: Val::Px(16.0),
-                    height: Val::Px(16.0),
-                    padding: UiRect::axes(Val::Px(4.0), Val::Px(0.0)),
                     margin: UiRect::left(Val::Auto),
-                    align_items: AlignItems::Center,
-                    justify_content: JustifyContent::Center,
-                    border_radius: BorderRadius::all(Val::Px(8.0)),
-
                     ..Default::default()
                 },
             );
