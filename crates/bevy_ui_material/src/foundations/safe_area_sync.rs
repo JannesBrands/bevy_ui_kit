@@ -501,6 +501,42 @@ impl Md3SafeAreaBase {
         self.width
     }
 
+    /// Returns the captured inset-free height.
+    pub(crate) const fn height(self) -> Val {
+        self.height
+    }
+
+    /// Returns the captured inset-free minimum height.
+    pub(crate) const fn min_height(self) -> Val {
+        self.min_height
+    }
+
+    /// Returns the last height the fold wrote (folded geometry).
+    pub(crate) const fn applied_height(self) -> Val {
+        self.applied_height
+    }
+
+    /// Returns the last minimum height the fold wrote.
+    pub(crate) const fn applied_min_height(self) -> Val {
+        self.applied_min_height
+    }
+
+    /// Retunes the captured inset-free height.
+    ///
+    /// The collapse sync owns the bar's inset-free height (the fold
+    /// adds the maintained insets on top), so it retunes only this
+    /// field instead of recapturing the whole base from the folded
+    /// node, which would import the folded padding into the base.
+    pub(crate) const fn set_height(&mut self, height: Val) {
+        self.height = height;
+    }
+
+    /// Retunes the captured inset-free minimum height (see
+    /// [`Self::set_height`]).
+    pub(crate) const fn set_min_height(&mut self, min_height: Val) {
+        self.min_height = min_height;
+    }
+
     /// Retunes the captured inset-free width.
     ///
     /// The safe-area sync remains the single writer of the node's
