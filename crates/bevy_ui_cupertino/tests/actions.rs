@@ -56,6 +56,8 @@ mod context_menu;
 mod context_menu_content;
 #[path = "actions/context_menu_gestures.rs"]
 mod context_menu_gestures;
+#[path = "actions/context_menu_idle.rs"]
+mod context_menu_idle;
 
 /// Spawns a context menu under `parent`.
 fn spawn_menu(app: &mut App, parent: Entity, menu: CupertinoContextMenu) -> Entity {

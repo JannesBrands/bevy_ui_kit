@@ -23,11 +23,17 @@ use crate::foundations::font_registry::CupertinoFontRegistry;
 use crate::foundations::haptics::{CupertinoHapticKind, CupertinoHapticRequested};
 use crate::foundations::scope::{scoped_reduced_motion_or, scoped_theme};
 use crate::foundations::theme::{CupertinoBgColor, CupertinoIconColor, CupertinoTextColor};
-use bevy::ecs::change_detection::DetectChanges;
+use bevy::ecs::change_detection::{DetectChanges, DetectChangesMut, Mut};
 use bevy::ecs::query::{Added, Changed, With, Without};
 use bevy::text::{FontWeight, LetterSpacing};
 use bevy::ui::{BoxShadow, ShadowStyle};
 use bevy_ui_foundation::{SafeAreaInsets, TickerGate};
+
+/// Writes one field only when it differs, so that a resting menu does
+/// not mark the component as changed.
+fn write_if_neq<T, U: PartialEq>(target: &mut Mut<T>, field: fn(&mut T) -> &mut U, value: U) {
+    target.reborrow().map_unchanged(field).set_if_neq(value);
+}
 
 /// Requests the opt-in Heavy haptic tick for a menu open (Flutter
 /// `context_menu.dart:398-399`, behind `enableHapticFeedback`).
@@ -964,10 +970,16 @@ pub fn step_cupertino_context_menu_system(
         let rtl = theme
             .as_deref()
             .is_some_and(|root_theme| scale_inputs.direction_for(anchor, root_theme).is_rtl());
-        let mut changed = state.advance(delta, rm);
-        changed |= state.advance_drag_return(delta, rm);
-        changed |= state.advance_drag_fling(delta, rm);
-        changed |= state.advance_drag_sheet(delta, rm);
+        // The advances report whether they wrote something. Calling them
+        // through `Mut` would mark a resting menu as changed.
+        let advancing = state.bypass_change_detection();
+        let mut changed = advancing.advance(delta, rm);
+        changed |= advancing.advance_drag_return(delta, rm);
+        changed |= advancing.advance_drag_fling(delta, rm);
+        changed |= advancing.advance_drag_sheet(delta, rm);
+        if changed || advancing.closing != was_closing {
+            state.set_changed();
+        }
         if !state.closing
             && !state.portal_shown
             && state.timeline >= CUPERTINO_CONTEXT_MENU_PREVIEW_SECS
@@ -1004,12 +1016,13 @@ pub fn step_cupertino_context_menu_system(
             if let (Some((child_center, child_size)), Some((_, portal_size))) =
                 (early_child_rect, early_portal_rect)
             {
-                state.open_scale = CupertinoContextMenuState::open_scale_for(
+                let open_scale = CupertinoContextMenuState::open_scale_for(
                     child_center - state.drag_offset,
                     child_size,
                     portal_size,
                     safe_area.as_deref().copied().unwrap_or_default(),
                 );
+                write_if_neq(&mut state, |state| &mut state.open_scale, open_scale);
             }
         }
         // Preview scale x drag scale, translated by the drag offset. The
@@ -1022,8 +1035,8 @@ pub fn step_cupertino_context_menu_system(
             Val2::new(Val::Px(state.drag_offset.x), Val::Px(state.drag_offset.y));
         let preview_target = state.preview.unwrap_or(anchor);
         if let Ok(Some(mut transform)) = transforms.get_mut(preview_target) {
-            transform.scale = Vec2::splat(child_scale);
-            transform.translation = drag_translation;
+            write_if_neq(&mut transform, |t| &mut t.scale, Vec2::splat(child_scale));
+            write_if_neq(&mut transform, |t| &mut t.translation, drag_translation);
         } else {
             let mut inserted = UiTransform::from_scale(Vec2::splat(child_scale));
             inserted.translation = drag_translation;
@@ -1042,7 +1055,11 @@ pub fn step_cupertino_context_menu_system(
             && !state.has_custom_preview_builder
         {
             if let Ok(mut node) = nodes.get_mut(surface) {
-                node.border_radius = BorderRadius::all(Val::Px(state.preview_radius_dp()));
+                write_if_neq(
+                    &mut node,
+                    |node| &mut node.border_radius,
+                    BorderRadius::all(Val::Px(state.preview_radius_dp())),
+                );
             }
             let shadow_factor = state.preview_shadow_factor();
             let shadow_style = ShadowStyle {
@@ -1060,13 +1077,13 @@ pub fn step_cupertino_context_menu_system(
                 blur_radius: Val::Px(CUPERTINO_CONTEXT_MENU_PREVIEW_SHADOW_BLUR_DP * shadow_factor),
             };
             match shadows.get_mut(surface) {
-                Ok(mut shadow) => {
-                    if let Some(first) = shadow.0.first_mut() {
-                        *first = shadow_style;
-                    } else {
-                        shadow.0.push(shadow_style);
+                Ok(mut shadow) if shadow.0.first() != Some(&shadow_style) => {
+                    match shadow.0.first_mut() {
+                        Some(first) => *first = shadow_style,
+                        None => shadow.0.push(shadow_style),
                     }
                 }
+                Ok(_) => {}
                 Err(_) => {
                     commands
                         .entity(surface)
@@ -1121,7 +1138,12 @@ pub fn step_cupertino_context_menu_system(
                     sheet_size,
                 );
                 if let Some(desired) = desired {
-                    state.sheet_placement_offset = desired - (screen_min + portal_size * 0.5);
+                    let placement = desired - (screen_min + portal_size * 0.5);
+                    write_if_neq(
+                        &mut state,
+                        |state| &mut state.sheet_placement_offset,
+                        placement,
+                    );
                     let slide = context_menu_sheet_slide(
                         &state,
                         screen_min,
@@ -1131,18 +1153,30 @@ pub fn step_cupertino_context_menu_system(
                         sheet_size,
                         desired,
                     );
-                    state.sheet_slide_offset = slide;
+                    write_if_neq(&mut state, |state| &mut state.sheet_slide_offset, slide);
                     if let Ok(mut node) = nodes.get_mut(sheet) {
-                        node.position_type = PositionType::Absolute;
-                        node.left = Val::Px(
-                            f32::mul_add(sheet_size.x, -0.5, desired.x)
-                                + slide.x
-                                + state.drag_offset.x,
+                        write_if_neq(
+                            &mut node,
+                            |node| &mut node.position_type,
+                            PositionType::Absolute,
                         );
-                        node.top = Val::Px(
-                            f32::mul_add(sheet_size.y, -0.5, desired.y)
-                                + slide.y
-                                + state.drag_offset.y,
+                        write_if_neq(
+                            &mut node,
+                            |node| &mut node.left,
+                            Val::Px(
+                                f32::mul_add(sheet_size.x, -0.5, desired.x)
+                                    + slide.x
+                                    + state.drag_offset.x,
+                            ),
+                        );
+                        write_if_neq(
+                            &mut node,
+                            |node| &mut node.top,
+                            Val::Px(
+                                f32::mul_add(sheet_size.y, -0.5, desired.y)
+                                    + slide.y
+                                    + state.drag_offset.y,
+                            ),
                         );
                     }
                     Some(context_menu_sheet_pivot_translation(
@@ -1167,9 +1201,12 @@ pub fn step_cupertino_context_menu_system(
         // the scale onto Flutter's alignment pivot.
         let sheet_translation = sheet_pivot_translation.unwrap_or_default();
         if let Ok(Some(mut transform)) = transforms.get_mut(sheet) {
-            transform.scale = Vec2::splat(sheet_scale);
-            transform.translation =
-                Val2::new(Val::Px(sheet_translation.x), Val::Px(sheet_translation.y));
+            write_if_neq(&mut transform, |t| &mut t.scale, Vec2::splat(sheet_scale));
+            write_if_neq(
+                &mut transform,
+                |t| &mut t.translation,
+                Val2::new(Val::Px(sheet_translation.x), Val::Px(sheet_translation.y)),
+            );
         } else {
             let mut inserted = UiTransform::from_scale(Vec2::splat(sheet_scale));
             inserted.translation =
@@ -1179,7 +1216,7 @@ pub fn step_cupertino_context_menu_system(
         let sheet_opacity = state.sheet_opacity() * state.sheet_drag_factor;
         match opacities.get_mut(sheet) {
             Ok(Some(mut opacity)) => {
-                opacity.0 = sheet_opacity;
+                write_if_neq(&mut opacity, |opacity| &mut opacity.0, sheet_opacity);
             }
             Ok(None) => {
                 commands.entity(sheet).try_insert(UiOpacity(sheet_opacity));
@@ -1190,7 +1227,11 @@ pub fn step_cupertino_context_menu_system(
         // preview, like Flutter's barrier appearing with the route).
         let scrim_alpha = CUPERTINO_CONTEXT_MENU_SCRIM_OPACITY * state.sheet_opacity();
         if let Ok((_, _, mut background, _)) = portals.get_mut(state.portal) {
-            background.0 = context_menu_barrier_color(scrim_alpha);
+            write_if_neq(
+                &mut background,
+                |background| &mut background.0,
+                context_menu_barrier_color(scrim_alpha),
+            );
         }
         if was_closing
             && !state.is_mounted()
