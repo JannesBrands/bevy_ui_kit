@@ -204,7 +204,7 @@ pub fn spawn_index_page(commands: &mut Commands, parent: Entity, env: &SampleEnv
     spawn_message_page(commands, parent, "bevy_ui_kit — Widget Samples", &body);
 }
 
-/// Spawns a light full-page container for Material Design 3 samples.
+/// Spawns a full-page container for Material Design 3 samples.
 #[cfg(feature = "runtime-material")]
 pub fn material_page(cx: &mut SampleContext<'_, '_, '_>, title: &str, intro: &str) -> Entity {
     let scheme = cx.md3_theme.color_scheme();
@@ -219,17 +219,19 @@ pub fn material_page(cx: &mut SampleContext<'_, '_, '_>, title: &str, intro: &st
     )
 }
 
-/// Spawns a light full-page container for Cupertino samples.
+/// Spawns a full-page container for Cupertino samples.
 #[cfg(feature = "runtime-cupertino")]
 pub fn cupertino_page(cx: &mut SampleContext<'_, '_, '_>, title: &str, intro: &str) -> Entity {
+    let theme = cx.cupertino_theme;
+    let label = theme.resolved_color(&bevy_ui_cupertino::CupertinoColors::LABEL);
     base_page(
         cx.commands,
         cx.parent,
         title,
         intro,
-        Color::srgb(0.95, 0.95, 0.97),
-        Color::srgb(0.07, 0.07, 0.09),
-        Color::srgb(0.35, 0.35, 0.4),
+        theme.resolved_color(&bevy_ui_cupertino::CupertinoColors::SYSTEM_GROUPED_BACKGROUND),
+        label,
+        label.with_alpha(0.75),
     )
 }
 
@@ -239,9 +241,21 @@ pub fn label(
     parent: Entity,
     text: impl Into<String>,
 ) -> Entity {
+    label_with_color(cx, parent, text, FOUNDATION_FG)
+}
+
+/// Spawns a small label text in an explicit colour (for surfaces whose
+/// background follows the active theme, where the fixed light label
+/// colour would be unreadable in one appearance).
+pub fn label_with_color(
+    cx: &mut SampleContext<'_, '_, '_>,
+    parent: Entity,
+    text: impl Into<String>,
+    color: Color,
+) -> Entity {
     UiText::new(text)
         .size(14.0)
-        .color(FOUNDATION_FG)
+        .color(color)
         .spawn_into(cx.commands, Some(parent))
 }
 

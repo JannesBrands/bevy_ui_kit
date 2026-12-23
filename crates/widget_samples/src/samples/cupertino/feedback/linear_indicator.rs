@@ -98,9 +98,9 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
             ..default()
         },
     );
-    cx.commands
-        .entity(stage)
-        .insert(BackgroundColor(Color::srgb(0.98, 0.98, 0.99)));
+    cx.commands.entity(stage).insert(BackgroundColor(
+        theme.resolved_color(&CupertinoColors::SECONDARY_SYSTEM_BACKGROUND),
+    ));
     let bar = CupertinoLinearActivityIndicator::new(state.progress)
         .height(height_for(state.height_index))
         .spawn(cx.commands, stage, theme);

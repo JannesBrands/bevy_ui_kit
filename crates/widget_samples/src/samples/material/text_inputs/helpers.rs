@@ -140,7 +140,7 @@ pub(super) fn status(cx: &mut SampleContext<'_, '_, '_>, parent: Entity, initial
             ChildOf(parent),
         ))
         .id();
-    crate::ui::label(cx, pill, initial)
+    crate::ui::label_with_color(cx, pill, initial, scheme.inverse_on_surface)
 }
 
 /// Updates the `Text` component backing a status label.
