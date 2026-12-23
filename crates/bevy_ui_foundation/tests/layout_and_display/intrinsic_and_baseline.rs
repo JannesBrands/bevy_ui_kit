@@ -259,6 +259,34 @@ fn intrinsic_height_gives_row_children_the_tallest_height() {
 }
 
 #[test]
+fn intrinsic_height_keeps_the_width_of_a_filling_row_stable() {
+    // `IntrinsicHeight` passes the incoming width on to its child
+    // (`proxy_box.dart:797-843`), so a `MainAxisSize.max` row fills it.
+    let mut app = test_app_with_ui();
+    let root = spawn_root(
+        &mut app,
+        Column::new()
+            .size_px(300.0, 200.0)
+            .cross_axis_alignment(CrossAxisAlignment::Start)
+            .child(
+                IntrinsicHeight::new().padding(4.0).child(
+                    Row::new()
+                        .child(Container::new().size_px(70.0, 40.0))
+                        .child(Container::new().size_px(70.0, 70.0)),
+                ),
+            ),
+    );
+    let outer = only_child(&app, root);
+    let row = only_child(&app, only_child(&app, outer));
+    settle(&mut app);
+    for _ in 0..3 {
+        app.update();
+        assert_close(computed_size(&app, outer).x, 300.0, 1.0, "box width");
+        assert_close(computed_size(&app, row).x, 292.0, 1.0, "row width");
+    }
+}
+
+#[test]
 fn intrinsic_height_shrink_wraps_expanding_column() {
     // The documented use case: under unbounded height a
     // `MainAxisSize.max` `Column` would expand forever; inside
