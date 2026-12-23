@@ -106,7 +106,7 @@ pub(super) const fn outlined_label_geometry(
 }
 
 /// Extracts the pixel payload of a `Val`, treating non-px as zero.
-const fn px_of(value: Val) -> f32 {
+pub(super) const fn px_of(value: Val) -> f32 {
     match value {
         Val::Px(px) => px,
         _ => 0.0,

@@ -13,10 +13,7 @@ use bevy::ecs::entity::Entity;
 use bevy::math::Vec2;
 use bevy::ui::UiTransform;
 use bevy_ui_foundation::numeric::positive_or;
-use bevy_ui_foundation::{
-    AnimatedOpacityState, AnimatedTransformState, EasingCurve, MotionDriver, SpringScalar,
-    UiOpacity,
-};
+use bevy_ui_foundation::{AnimatedTransformState, EasingCurve, SpringScalar};
 
 /// Drag distance after which a sheet is dismissed when its height is unknown.
 pub const SHEET_DISMISS_DISTANCE_DP: f32 = 120.0;
@@ -282,26 +279,6 @@ pub(super) const fn sheet_enter_curve() -> EasingCurve {
 /// Exit curve (flipped enter curve) for sheet slide/fade transitions.
 pub(super) const fn sheet_exit_curve() -> EasingCurve {
     EasingCurve::Cubic(SHEET_EXIT_CURVE_POINTS)
-}
-
-/// Builds the settled opacity state for a freshly spawned sheet surface.
-///
-/// An initially-present sheet starts settled at full opacity (no fade-in on
-/// spawn, matching a sheet that is already on screen); a hidden sheet starts
-/// settled at zero. Entry/exit retargets start timed curves from the current
-/// value, so reopening restarts from progress zero.
-pub(super) fn md3_sheet_opacity(visible: bool) -> (AnimatedOpacityState, UiOpacity) {
-    let opacity = if visible { 1.0 } else { 0.0 };
-    (
-        AnimatedOpacityState {
-            opacity: SpringScalar::new(opacity),
-            timed: None,
-            driver: MotionDriver::default(),
-            emit_on_end: true,
-            timed_pending: false,
-        },
-        UiOpacity(opacity),
-    )
 }
 
 /// Outward unit offset of a sheet: down for a bottom sheet, towards the

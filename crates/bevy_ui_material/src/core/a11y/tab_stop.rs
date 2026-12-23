@@ -11,7 +11,7 @@
 //! focus ring from a newly disabled entity while remembering them in
 //! [`Md3ParkedTabStop`], and [`restore_enabled_tab_stops_system`] puts them
 //! back when the marker is removed. Widgets that manage their own tab stops
-//! (toggles through `sync_toggle_tab_stop`) are unaffected: they already
+//! (toggles through `sync_tab_stop`) are unaffected: they already
 //! removed the `TabIndex` before the parking system sees it, and re-add it
 //! themselves.
 
@@ -29,6 +29,28 @@ use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::ui::InteractionDisabled;
 
 use crate::core::a11y::Md3FocusRing;
+
+/// Adds or removes the tab stop and the focus ring of a control that manages
+/// them itself, for example a toggle or an action of a FAB menu.
+///
+/// `already_tabbable` lets the caller keep a focus ring that the focus system
+/// is painting right now.
+pub(crate) fn sync_tab_stop(
+    commands: &mut Commands,
+    entity: Entity,
+    tabbable: bool,
+    already_tabbable: bool,
+) {
+    if tabbable {
+        if !already_tabbable {
+            commands
+                .entity(entity)
+                .insert((TabIndex(0), Md3FocusRing::new()));
+        }
+    } else {
+        commands.entity(entity).remove::<(TabIndex, Md3FocusRing)>();
+    }
+}
 
 /// Tab stop and focus ring parked while their entity stays disabled.
 ///

@@ -3,10 +3,10 @@
 
 use super::buttons::{
     Md3ButtonSize, Md3IconButton, Md3IconButtonVariant, apply_fab_menu_open_state,
-    sync_fab_menu_tab_stop, sync_fab_menu_tab_stops,
+    sync_fab_menu_tab_stops,
 };
 use super::fab::{Md3Fab, Md3FabColor, Md3FabSize};
-use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
+use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, sync_tab_stop};
 use crate::core::assets::Md3IconId;
 use crate::core::events::{Activate, Md3Toggled};
 use crate::core::states::Md3Disabled;
@@ -370,11 +370,11 @@ pub(crate) fn reconcile_fab_menu_tab_stops_system(
 ) {
     for (menu, state) in &menus {
         let enabled = !menu.disabled;
-        // Shared removal-only backstop (see `sync_fab_menu_tab_stop` in
+        // Shared removal-only backstop (see `sync_tab_stop` in
         // `buttons/systems.rs`): prune stops the menu state does not want.
         let prune = |commands: &mut Commands, entity: Entity, tabbable: bool| {
             if !tabbable && tabs.contains(entity) {
-                sync_fab_menu_tab_stop(commands, entity, false, true);
+                sync_tab_stop(commands, entity, false, true);
             }
         };
         prune(&mut commands, menu.trigger, enabled && !state.open);

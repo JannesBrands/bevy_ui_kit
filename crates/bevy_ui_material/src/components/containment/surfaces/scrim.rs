@@ -78,7 +78,7 @@ pub(crate) const DIALOG_INSET_CURVE_POINTS: [f32; 4] = [0.0, 0.0, 0.2, 1.0];
 pub(crate) const DIALOG_INSET_DEFAULT_CURVE: EasingCurve =
     EasingCurve::Cubic(DIALOG_INSET_CURVE_POINTS);
 
-/// Builds the animated opacity state shared by modal scrims.
+/// Builds the settled opacity state of a freshly spawned modal scrim or sheet.
 ///
 /// M3 dialogs and modal sheets fade the barrier on the same clock as their
 /// surface (Flutter `DialogRoute`/`ModalBottomSheetRoute` drive the barrier

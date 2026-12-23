@@ -349,31 +349,6 @@ pub(super) fn spawn_toggle_root(
     entity.id()
 }
 
-/// Synchronises tab-stop presence with a toggle's current disabled state.
-///
-/// Enabled controls are tab stops with a focus ring; disabled controls lose
-/// both, matching the spawn-time contract in `spawn_toggle_root`. Called by
-/// the `Changed` sync systems so a runtime `disabled` flip updates focusability
-/// in the same frame as the repaint. `already_tabbable` (the caller queried
-/// `TabIndex` presence) avoids re-inserting a fresh focus ring over one the
-/// focus system is currently painting.
-pub(super) fn sync_toggle_tab_stop(
-    commands: &mut Commands,
-    entity: Entity,
-    tabbable: bool,
-    already_tabbable: bool,
-) {
-    if tabbable {
-        if !already_tabbable {
-            commands
-                .entity(entity)
-                .insert((TabIndex(0), Md3FocusRing::new()));
-        }
-    } else {
-        commands.entity(entity).remove::<(TabIndex, Md3FocusRing)>();
-    }
-}
-
 /// Returns the glyph rendered inside a checkbox indicator.
 pub(super) const fn checkbox_glyph(value: Md3CheckboxValue) -> &'static str {
     match value {

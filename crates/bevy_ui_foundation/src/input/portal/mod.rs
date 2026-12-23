@@ -57,7 +57,7 @@ use super::shortcuts::FocusId;
 use crate::core::{
     AnyUiElement, IntoUiElement, MAX_ANCESTOR_WALK, ParentElement, Styled, UiStyle, ancestor_chain,
 };
-use crate::numeric::positive_or;
+use crate::numeric::{non_negative_or, positive_or};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::event::EntityEvent;
@@ -314,33 +314,23 @@ impl OverlayMenuPlacement {
     #[must_use]
     pub const fn new(overlay_padding: f32, attachment_offset: f32) -> Self {
         Self {
-            overlay_padding: sanitize_menu_extent(overlay_padding),
-            attachment_offset: sanitize_menu_extent(attachment_offset),
+            overlay_padding: non_negative_or(overlay_padding, 0.0),
+            attachment_offset: non_negative_or(attachment_offset, 0.0),
         }
     }
 
     /// Sets the viewport padding in logical pixels.
     #[must_use]
     pub const fn overlay_padding(mut self, overlay_padding: f32) -> Self {
-        self.overlay_padding = sanitize_menu_extent(overlay_padding);
+        self.overlay_padding = non_negative_or(overlay_padding, 0.0);
         self
     }
 
     /// Sets the attachment offset in logical pixels.
     #[must_use]
     pub const fn attachment_offset(mut self, attachment_offset: f32) -> Self {
-        self.attachment_offset = sanitize_menu_extent(attachment_offset);
+        self.attachment_offset = non_negative_or(attachment_offset, 0.0);
         self
-    }
-}
-
-/// Sanitises a menu padding/offset extent: finite and non-negative
-/// values pass through, everything else collapses to `0.0`.
-const fn sanitize_menu_extent(value: f32) -> f32 {
-    if value.is_finite() && value >= 0.0 {
-        value
-    } else {
-        0.0
     }
 }
 

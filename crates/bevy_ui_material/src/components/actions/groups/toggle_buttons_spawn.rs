@@ -25,9 +25,7 @@ use bevy::ui::InteractionDisabled;
 use bevy::ui::PositionType;
 use bevy::ui_widgets::Button as UiWidgetButton;
 
-use crate::core::a11y::{
-    Md3A11yMeta, Md3A11yRole, Md3A11yToggled, Md3FocusRing, Md3KeyboardActivated,
-};
+use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3A11yToggled, Md3FocusRing};
 use crate::core::events::{Activate, Md3MultiSelectionChanged, Md3Toggled};
 use crate::core::interaction::{
     Md3InteractionState, Md3MouseCursor, Md3TouchGestureState, track_md3_pointer_move,
@@ -50,9 +48,9 @@ use crate::foundations::typography::TypeScaleToken;
 use crate::foundations::visual_density::Md3VisualDensity;
 
 use crate::components::actions::buttons::{
-    ActionColors, MIN_ACTION_TARGET_DP, on_action_long_press_feedback_requested,
-    resolve_tap_target_size, spawn_action_icon, spawn_action_label, sync_disabled_markers,
-    tap_target_material,
+    ActionColors, MIN_ACTION_TARGET_DP, on_action_keyboard_activated,
+    on_action_long_press_feedback_requested, resolve_tap_target_size, spawn_action_icon,
+    spawn_action_label, sync_disabled_markers, tap_target_material,
 };
 
 use super::toggle_buttons::{
@@ -359,7 +357,7 @@ pub(super) fn spawn_toggle_cell(
     }
     commands.entity(cell).observe(track_md3_pointer_press);
     commands.entity(cell).observe(track_md3_pointer_move);
-    commands.entity(cell).observe(on_toggle_keyboard_activated);
+    commands.entity(cell).observe(on_action_keyboard_activated);
     // Long-press feedback (WP-25-5/B16): Flutter hard-codes
     // `enableFeedback: true` for toggle cells
     // (`toggle_buttons.dart:817`), so no gate component is stamped —
@@ -552,17 +550,6 @@ pub(super) fn spawn_toggle_cell(
     });
 
     cell
-}
-
-/// Starts a centered ripple for `Enter`/`Space` activation of a cell,
-/// mirroring Flutter's centre splash for keyboard activation.
-fn on_toggle_keyboard_activated(
-    activated: On<Md3KeyboardActivated>,
-    mut ripples: Query<&mut Md3RippleState>,
-) {
-    if let Ok(mut ripple) = ripples.get_mut(activated.entity) {
-        ripple.start_confirmed(bevy::math::Vec2::splat(0.5));
-    }
 }
 
 /// Queries used to repaint every cell of a toggle-buttons group.

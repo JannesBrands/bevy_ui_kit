@@ -52,6 +52,7 @@ use bevy_ui_foundation::numeric::{fraction_or, lerp, lerp_srgba};
 
 use crate::core::interaction::Md3InteractionState;
 
+use super::component_theme_lerp::{flip, opt_blend};
 use super::elevation::ElevationLevel;
 use super::shape::ShapeSpec;
 use super::state_property::Md3StateProperty;
@@ -232,25 +233,6 @@ fn fill_property<T: Copy>(
     match (widget, theme) {
         (Some(property), Some(fallback)) => Some(property.filled_from(&fallback)),
         (property, None) | (None, property) => property,
-    }
-}
-
-/// Midpoint flip for discrete lerp slots (Flutter `t < 0.5 ? a : b`).
-fn flip<T>(from: T, to: T, t: f32) -> T {
-    if t < 0.5 { from } else { to }
-}
-
-/// One-sided optionals flip at the midpoint; both-set optionals
-/// delegate to `blend` (the `component_theme_lerp` rule).
-fn opt_blend<T: Clone>(
-    from: Option<T>,
-    to: Option<T>,
-    t: f32,
-    blend: impl Fn(T, T, f32) -> T,
-) -> Option<T> {
-    match (from, to) {
-        (Some(a), Some(b)) => Some(blend(a, b, t)),
-        (a, b) => flip(a, b, t),
     }
 }
 
