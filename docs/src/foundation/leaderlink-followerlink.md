@@ -1,8 +1,42 @@
 # LeaderLink / FollowerLink
 
-`LeaderLink` and `FollowerLink` implement Flutter's `LayerLink` and `CompositedTransformFollower` pair for attaching one layer to another. In ECS there is no shared mutable link object, so identity is a plain `u64`: insert `LeaderLink::new(id)` on the anchor entity and `FollowerLink::new(id)` on the follower. `sync_layer_links_system` rebuilds the anchor rects each frame from `ComputedNode` and `UiGlobalTransform` and writes absolute `Node.left` and `Node.top` offsets on followers, relative to the follower's parent. Anchors are fractions of each node's size—`(0, 0)` is top-left, `(0.5, 0.5)` center, and `(1, 1)` bottom-right, matching `FollowerLink::TOP_LEFT`, `CENTER`, and `BOTTOM_RIGHT`.
+`LeaderLink` and `FollowerLink` implement Flutter's `LayerLink` and `CompositedTransformFollower` pair for attaching one layer to another. Use them for tooltips, badges, or connectors that must follow an anchor.
 
-Configure followers with `.target_anchor(vec)`, `.follower_anchor(vec)`, `.offset(vec)` (applied after anchors line up), `.show_when_unlinked(bool)` (default `true`), `.unlinked_offset(vec)`, and `.flip(bool)` or `.margin(f32)` to mirror anchor fractions when the follower would overhang the root viewport. Unlinked followers are hidden with `Display::None` when `show_when_unlinked(false)`, or placed at `unlinked_offset` otherwise. Exactly one leader should carry a given link ID; if several do, the last visited in the frame wins. In the demo, drag the purple leader inside the 340×200 stage to move it within the clamped area while the orange follower tracks its center anchor with the configured follower anchor and offset; the status line reports the leader position, and Reset leader position returns it to (24, 24). Followers track layout, transforms, and resizes on the next frame, the same previous-frame contract as foundation portal positioning. The system does not style or focus followers; position tooltips, badges, or connectors deliberately and keep them out of tab order unless they are interactive.
+## Usage
+
+In ECS there is no shared mutable link object, so identity is a plain `u64`. Insert `LeaderLink::new(id)` on the anchor entity and `FollowerLink::new(id)` on the follower.
+
+`sync_layer_links_system` rebuilds the anchor rects each frame from `ComputedNode` and `UiGlobalTransform`. It writes absolute `Node.left` and `Node.top` offsets on followers, relative to the follower's parent.
+
+Anchors are fractions of each node's size. `(0, 0)` is top-left, `(0.5, 0.5)` is center, and `(1, 1)` is bottom-right, matching `FollowerLink::TOP_LEFT`, `CENTER`, and `BOTTOM_RIGHT`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.target_anchor(vec)` | Set the anchor point on the leader. |
+| `.follower_anchor(vec)` | Set the anchor point on the follower. |
+| `.offset(vec)` | Offset the follower, applied after anchors line up. |
+| `.show_when_unlinked(bool)` | Show the follower when unlinked. Defaults to `true`. |
+| `.unlinked_offset(vec)` | Place the follower here when unlinked. |
+| `.flip(bool)` | Mirror anchor fractions when the follower would overhang the root viewport. |
+| `.margin(f32)` | Set the viewport margin kept when flipping is on. It does nothing on its own. |
+
+Unlinked followers are hidden with `Display::None` when `show_when_unlinked(false)`, or placed at `unlinked_offset` otherwise.
+
+## Behaviour
+
+Followers track layout, transforms, and resizes on the next frame. This is the same previous-frame contract as foundation portal positioning.
+
+In the demo, drag the purple leader inside the 340×200 stage to move it within the clamped area. The orange follower tracks its center anchor with the configured follower anchor and offset. The status line reports the leader position, and Reset leader position returns it to (24, 24).
+
+## Accessibility
+
+The system does not style or focus followers. Position tooltips, badges, or connectors deliberately and keep them out of tab order unless they are interactive.
+
+## Limitations
+
+Exactly one leader should carry a given link ID. If several do, the last visited in the frame wins.
 
 ## Interactive demo
 
@@ -12,7 +46,10 @@ Configure followers with `.target_anchor(vec)`, `.follower_anchor(vec)`, `.offse
 
 ## Try it
 
-Drag the purple leader around the stage and watch the orange follower stay aligned beneath its center anchor with the fixed `(0.5, 0.5)` target anchor, `(0.5, 0.0)` follower anchor, and `(0, 18)` offset; the status line reports the clamped leader coordinates. Click Reset leader position to return the leader to `(24, 24)` and re-anchor the follower.
+1. Drag the purple leader around the stage and watch the orange follower stay aligned beneath its center anchor with the fixed `(0.5, 0.5)` target anchor, `(0.5, 0.0)` follower anchor, and `(0, 18)` offset.
+2. Click Reset leader position to return the leader to `(24, 24)` and re-anchor the follower.
+
+The status line reports the clamped leader coordinates.
 
 ## Minimal example
 

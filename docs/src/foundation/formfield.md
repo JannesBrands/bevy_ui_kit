@@ -1,8 +1,36 @@
 # FormField
 
-`FormFieldState` is the headless editing and validation state for one text field. Construct it with `FormFieldState::new(id, placeholder)` and optionally start from a value using `.with_value(...)`. Builder options include `masked(bool)`, `read_only(bool)`, `disabled(bool)` or `enabled(bool)`, `max_length(Option<usize>)` in grapheme clusters, `autovalidate_mode(Option<AutovalidateMode>)` to override a group's mode, and `validator(fn(&FormFieldState) -> Option<String>)` for automatic blur validation. The state exposes UTF-8-safe editing methods: `insert_str`, `insert_char`, `backspace`, `delete_forward`, `paste_text`, selection and caret movements, `undo`/`redo`, `set_value`, `reset_to_initial`, `validate_with`, `is_valid_with`, `force_error`, `did_change`, and `clear_error`. Caret and selection indices count extended grapheme clusters, and `revision()` is a monotone change counter.
+`FormFieldState` is the headless editing and validation state for one text field. Use it for state and validation. Your host or design system paints the field.
 
-`FormFieldState` is a component, not a rendered widget: the foundation layer supplies state, editing semantics, and the headless keyboard drain (`handle_form_field_keyboard_system`) while a host or design-system text field paints the value, placeholder, and error. Blur validation (`validate_form_fields_on_blur_system`) runs the stored validator on `OnUnfocus` fields and announces errors. While Bevy's native `TextInputPlugin` is active, the foundation mirrors fields to native text input components and projects native edits back; otherwise it drains Bevy `Ime` messages itself. In the demo, edit the email field and click away to validate on blur, or use Validate, Reset, and Force error to see the error label and status readout update. User-edit mutators refuse to change a read-only or disabled field, while programmatic `set_value` and selection movement still work. Style the field from your theme and make sure the error is paired with visible text, not color alone.
+## Usage
+
+Construct it with `FormFieldState::new(id, placeholder)`. Start from a value with `.with_value(...)`.
+
+It is a component, not a rendered widget. The foundation supplies state, editing semantics, and the headless keyboard drain, `handle_form_field_keyboard_system`. A host or design-system text field paints the value, placeholder, and error.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `masked(bool)` | Sets masked editing. |
+| `read_only(bool)` | Sets read-only state. |
+| `disabled(bool)` | Disables the field. |
+| `enabled(bool)` | Enables the field. |
+| `max_length(Option<usize>)` | Limits length, in grapheme clusters. |
+| `autovalidate_mode(Option<AutovalidateMode>)` | Overrides a group's mode. |
+| `validator(fn(&FormFieldState) -> Option<String>)` | Runs automatic blur validation. |
+
+## Behaviour
+
+The state exposes UTF-8-safe editing methods: `insert_str`, `insert_char`, `backspace`, `delete_forward`, and `paste_text`. It also exposes selection and caret movements, `undo` and `redo`, `set_value`, `reset_to_initial`, `validate_with`, `is_valid_with`, `force_error`, `did_change`, and `clear_error`.
+
+Caret and selection indices count extended grapheme clusters. `revision()` is a monotone change counter. Blur validation runs the stored validator. `validate_form_fields_on_blur_system` runs it on `OnUnfocus` fields and announces errors.
+- While Bevy's native `TextInputPlugin` is active, the foundation mirrors fields to native text input components. It projects native edits back.
+- Otherwise, it drains Bevy `Ime` messages itself.
+- User-edit mutators refuse to change a read-only or disabled field. Programmatic `set_value` and selection movement still work.
+- Style the field from your theme. Pair the error with visible text, not colour alone.
+
+In the demo, edit the email field and click away to validate on blur. Use Validate, Reset, and Force error. The error label and status readout update.
 
 ## Interactive demo
 
@@ -12,7 +40,11 @@
 
 ## Try it
 
-Click the email field and type; click away to run `OnUnfocus` blur validation against the required `@` and domain checks. Clear the value or enter an invalid address and use Validate to see the error, click Reset to restore `ada@example.com`, or click Force error to inject a server-side error.
+1. Click the email field and type.
+2. Click away. `OnUnfocus` blur validation runs against the required `@` and domain checks.
+3. Clear the value, or enter an invalid address. Use Validate to see the error.
+4. Click Reset to restore `ada@example.com`.
+5. Click Force error to inject a server-side error.
 
 ## Minimal example
 

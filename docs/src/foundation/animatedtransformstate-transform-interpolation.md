@@ -1,10 +1,60 @@
 # AnimatedTransformState & Transform Interpolation
 
-`AnimatedTransformState` is the public shared state behind `AnimatedScale`, `AnimatedRotation`, and `AnimatedSlide`. It holds optional springs (`scale_x`, `scale_y`, `turns`, `offset_x`, `offset_y`) plus matching timed curves, a `MotionDriver`, an `emit_on_end` flag, and a pending completion flag. The three builders seed their own property and insert an initial `UiTransform`; you can also build the state directly, seed several properties, and co-locate it with `UiTransform` on any node. Each property has a spring and an optional timed override; a timed curve takes precedence while present, and spring setters clear the timed curve unless a timed driver is installed.
+`AnimatedTransformState` is the shared state behind `AnimatedScale`, `AnimatedRotation`, and `AnimatedSlide`. Use it to animate scale, rotation, and offset on a node.
 
-Retarget with `set_target_scale`, `set_target_scale_xy`, `set_target_turns`, and `set_target_offset`, or with explicit `set_timed_scale`, `set_timed_scale_xy`, `set_timed_turns`, and `set_timed_offset`. `set_duration_curve`, `set_driver`, and `clear_duration_curve` manage the driver; `scale_value()`, `turns_value()`, and `offset_value()` report rendered values. Only seeded or retargeted properties are written, so missing properties leave the authored `UiTransform` untouched. Missing springs are created settled at the requested value on the first retarget, so seed all desired starting values before animating; subsequent retargets animate from the current rendered values. Rotation is measured in turns (`1.0` is 360°) around the node centre, offsets are fractional percentages of the node's own size, and scale can be uniform or non-uniform. Any changed timed property re-bases the existing timed group, which completes with one `AnimatedPrimitiveCompleted` event.
+## Usage
 
-`AnimatedTransformState` and `UiTransform` share an `AnimatedBox`; **Cycle pose** cycles three poses: identity (`scale 1.0`, `0` turns, `(0, 0)` offset), `scale 1.25` with `0.25` turns and offset `(+0.15, 0)`, and `scale 0.85` with `0.50` turns and offset `(-0.18, +0.08)`, over `0.6 s` with `EaseInOutCubic`. The status line names the pose and settlement. `AnimatedTransformState` is disjoint from `Node` and `UiOpacity`, so it can share an entity with `AnimatedBox` or `AnimatedOpacity`. Under `UiMotionConfig`, timed transforms follow `ReducedMotionStyle::Scale` or `Snap`, while spring transforms snap immediately.
+The three builders seed their own property and insert an initial `UiTransform`.
+
+You can also build the state directly.
+
+Seed several properties and co-locate it with `UiTransform` on any node.
+
+## Options
+
+Retarget with these methods:
+
+| Method | Effect |
+|---|---|
+| `set_target_scale` | Retarget scale |
+| `set_target_scale_xy` | Retarget `x` and `y` scale |
+| `set_target_turns` | Retarget rotation |
+| `set_target_offset` | Retarget offset |
+| `set_timed_scale` | Set a timed scale value |
+| `set_timed_scale_xy` | Set a timed `x` and `y` scale value |
+| `set_timed_turns` | Set a timed rotation value |
+| `set_timed_offset` | Set a timed offset value |
+| `set_duration_curve` | Manage the driver |
+| `set_driver` | Manage the driver |
+| `clear_duration_curve` | Manage the driver |
+
+Read rendered values with `scale_value()`, `turns_value()`, and `offset_value()`.
+
+## Behaviour
+
+- It holds optional springs (`scale_x`, `scale_y`, `turns`, `offset_x`, `offset_y`) plus matching timed curves.
+- It also holds a `MotionDriver`, an `emit_on_end` flag, and a pending completion flag.
+- Each property has a spring and an optional timed override.
+- A timed curve takes precedence while present.
+- Spring setters clear the timed curve unless a timed driver is installed.
+- Only seeded or retargeted properties are written.
+- Missing properties leave the authored `UiTransform` untouched.
+- Missing springs are created settled at the requested value on the first retarget.
+- Seed all desired starting values before animating.
+- Subsequent retargets animate from the current rendered values.
+- Rotation is measured in turns (`1.0` is 360°) around the node centre.
+- Offsets are fractional percentages of the node's own size.
+- Scale can be uniform or non-uniform.
+- Any changed timed property re-bases the existing timed group.
+- The timed group completes with one `AnimatedPrimitiveCompleted` event.
+- `AnimatedTransformState` and `UiTransform` share an `AnimatedBox`.
+- **Cycle pose** cycles three poses over `0.6 s` with `EaseInOutCubic`.
+- The poses are identity (`scale 1.0`, `0` turns, `(0, 0)` offset), `scale 1.25` with `0.25` turns and offset `(+0.15, 0)`, and `scale 0.85` with `0.50` turns and offset `(-0.18, +0.08)`.
+- The status line names the pose and settlement.
+- `AnimatedTransformState` is disjoint from `Node` and `UiOpacity`.
+- It can share an entity with `AnimatedBox` or `AnimatedOpacity`.
+- Under `UiMotionConfig`, timed transforms follow `ReducedMotionStyle::Scale` or `Snap`.
+- Under `UiMotionConfig`, spring transforms snap immediately.
 
 ## Interactive demo
 
@@ -14,7 +64,11 @@ Retarget with `set_target_scale`, `set_target_scale_xy`, `set_target_turns`, and
 
 ## Try it
 
-Press **Cycle pose** to move the tile through its identity pose, a scale-and-rotate pose with a small positive offset, and a smaller rotated pose with a two-axis offset. Press again mid-transition to retarget scale, rotation, and offset together from their current values, and read the status line for the target pose and settle confirmation.
+- Press **Cycle pose** to move the tile through its identity pose.
+- Continue through a scale-and-rotate pose with a small positive offset.
+- Continue through a smaller rotated pose with a two-axis offset.
+- Press again mid-transition to retarget scale, rotation, and offset together from their current values.
+- Read the status line for the target pose and settle confirmation.
 
 ## Minimal example
 

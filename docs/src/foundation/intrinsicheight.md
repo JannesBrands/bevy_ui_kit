@@ -1,10 +1,33 @@
 # IntrinsicHeight
 
-`IntrinsicHeight` sizes its child to the child's natural height rather than filling or collapsing under the parent's height constraints. The typical use is equal-height cards in a `Row`: wrap the row in `IntrinsicHeight`, give the `Row` `CrossAxisAlignment::Stretch`, and every child receives the tallest child's intrinsic height. Build it with `IntrinsicHeight::new()` and `.child(...)`; `.step_width(px)` and `.step_height(px)` optionally snap the secondary and primary axes to multiples of a step. Both steps are unset by default, matching Flutter's `IntrinsicHeight`, which has no step parameters.
+`IntrinsicHeight` sizes its child to the child's natural height rather than filling or collapsing under the parent's height constraints. Use it for equal-height cards in a `Row`.
 
-A child that would otherwise expand under unbounded height, such as a `Column` with `MainAxisSize::Max`, is tightened to its content height. The tightened extent is clamped into the incoming constraints, so a tight parent height always wins, and the outer root reports the laid-out child size. `Styled` styles the outer node; an explicit outer extent on an axis overrides the runtime target there while the child still tightens to it.
+## Usage
 
-Because Bevy and Taffy expose no intrinsic measurement hook, the widget uses an unbounded inner probe and a `PostLayout` pass, `sync_intrinsic_system`, writing pixel stamps recorded on `IntrinsicNode`. Expect a one-layout-pass lag after constraint or step changes, and note that this measurement costs more than a plain box. A content change that increases the natural height is only re-measured while the stepped target still admits it; respawn the subtree or retune the marker when replacing content wholesale. Negative or non-finite steps disable snapping. Overflow defaults to visible.
+Build it with `IntrinsicHeight::new()` and `.child(...)`. For equal-height cards, wrap the `Row` in `IntrinsicHeight` and give the `Row` `CrossAxisAlignment::Stretch`. Every child then receives the tallest child's intrinsic height.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.step_width(px)` | Snap the secondary axis to multiples of a step. Unset by default. |
+| `.step_height(px)` | Snap the primary axis to multiples of a step. Unset by default. |
+
+Both steps are unset by default, matching Flutter's `IntrinsicHeight`, which has no step parameters. A zero or non-finite step disables snapping. A negative step disables snapping in release and asserts in debug builds.
+
+## Behaviour
+
+A child that would otherwise expand under unbounded height, such as a `Column` with `MainAxisSize::Max`, is tightened to its content height.
+
+The tightened extent is clamped into the incoming constraints, so a tight parent height always wins. The outer root reports the laid-out child size.
+
+`Styled` styles the outer node. An explicit outer extent on an axis overrides the runtime target there, while the child still tightens to it. Overflow defaults to visible.
+
+Bevy and Taffy expose no intrinsic measurement hook. The widget therefore uses an unbounded inner probe and a `PostLayout` pass, `sync_intrinsic_system`, writing pixel stamps recorded on `IntrinsicNode`.
+
+## Limitations
+
+Expect a one-layout-pass lag after constraint or step changes, and note that this measurement costs more than a plain box. A content change that increases the natural height is only re-measured while the stepped target still admits it. Respawn the subtree or retune the marker when replacing content wholesale.
 
 ## Interactive demo
 

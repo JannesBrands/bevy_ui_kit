@@ -1,10 +1,60 @@
 # AnimationValue (explicit handles)
 
-`AnimationValue<T>` is an explicitly driven typed animation handle, the ECS reading of Flutter's `Animation<T>`, where `T` implements `AnimationInterpolate` (implemented for `f32` and `Vec2`, and extensible by hosts). A controller-bound handle is created with `AnimationValue::new(begin, end, controller_entity)` and mirrors the `AnimationControllerState` on that entity, mapping the controller's scalar value from `begin` to `end` on every sync. A manual handle is created with `AnimationValue::manual(value)` and has no source; host systems write it through `set_value(value)` and `set_status(status)`. Read `.value`, `.status`, and the accessors `.source()`, `.begin()`, `.end()`, `.curve()`, and `.reverse_curve()`.
+`AnimationValue<T>` is an explicitly driven typed animation handle. It is the ECS reading of Flutter's `Animation<T>`. Use it to map a controller value or drive a value manually.
 
-Status transitions are reported as `AnimationStatusChanged` events on the handle entity. A muted source freezes the handle and defers status events; if the source entity is despawned, the handle keeps its last value and behaves like a manual handle. Curved bindings are created with `AnimationValue::curved(begin, end, controller, curve, reverse_curve)` or by calling `set_curve_transform(...)`; the `CurvedAnimation` alias is `AnimationValue<f32>`. Importantly, `UiFoundationPlugin` registers no generic value stepper: the host must call `register_animation_value_system::<f32>(&mut app)` and/or `register_animation_value_system::<Vec2>(&mut app)` once per value type it uses.
+## Usage
 
-The demo spawns a controller with a bound `AnimationValue<f32>` handle beside a manual handle; only the manual handle is wired to a `FadeTransition`, while a paired `AnimatedOpacity` proxy visualizes the eased fade and the controller-bound handle stays unsynced because the demo does not register a host stepper for it. **Write manual handle 0.35 / 1.0** sets the manual value and status directly, while **Run controller-bound handle** forwards the controller and reports that a host stepper is needed to sync the bound handle. Under `TickerModeNode` gating, handle syncing is held and catches up when resumed. Reduced motion is owned by the source controller and `UiMotionConfig`, so a `Normal` controller scales or snaps while a `Preserve` controller keeps running unchanged.
+Create a controller-bound handle with `AnimationValue::new(begin, end, controller_entity)`.
+
+Create a manual handle with `AnimationValue::manual(value)`.
+
+A manual handle has no source.
+
+Create a curved binding with `AnimationValue::curved(begin, end, controller, curve, reverse_curve)`.
+
+You can also call `set_curve_transform(...)`.
+
+Register a stepper for each value type you use.
+
+Call `register_animation_value_system::<f32>(&mut app)` and/or `register_animation_value_system::<Vec2>(&mut app)` once per value type.
+
+Read `.value` and `.status`.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `set_value(value)` | Write the manual value |
+| `set_status(status)` | Write the manual status |
+| `.source()` | Read the source |
+| `.begin()` | Read `begin` |
+| `.end()` | Read `end` |
+| `.curve()` | Read the curve |
+| `.reverse_curve()` | Read the reverse curve |
+
+## Behaviour
+
+- `T` implements `AnimationInterpolate`.
+- It is implemented for `f32` and `Vec2`, and is extensible by hosts.
+- A controller-bound handle mirrors the `AnimationControllerState` on that entity.
+- It maps the controller's scalar value from `begin` to `end` on every sync.
+- Host systems write a manual handle through `set_value(value)` and `set_status(status)`.
+- Status transitions are reported as `AnimationStatusChanged` events on the handle entity.
+- A muted source freezes the handle and defers status events.
+- If the source entity is despawned, the handle keeps its last value.
+- After despawn, it behaves like a manual handle.
+- The `CurvedAnimation` alias is `AnimationValue<f32>`.
+- `UiFoundationPlugin` registers no generic value stepper.
+- Under `TickerModeNode` gating, handle syncing is held and catches up when resumed.
+- Reduced motion is owned by the source controller and `UiMotionConfig`.
+- A `Normal` controller scales or snaps.
+- A `Preserve` controller keeps running unchanged.
+- The demo spawns a controller with a bound `AnimationValue<f32>` handle beside a manual handle.
+- Only the manual handle is wired to a `FadeTransition`.
+- A paired `AnimatedOpacity` proxy visualizes the eased fade.
+- The controller-bound handle stays unsynced because the demo does not register a host stepper for it.
+- **Write manual handle 0.35 / 1.0** sets the manual value and status directly.
+- **Run controller-bound handle** forwards the controller and reports that a host stepper is needed to sync the bound handle.
 
 ## Interactive demo
 
@@ -14,7 +64,11 @@ The demo spawns a controller with a bound `AnimationValue<f32>` handle beside a 
 
 ## Try it
 
-Press **Write manual handle 0.35 / 1.0** to toggle the manual `AnimationValue<f32>` between `0.35` and `1.0` and watch the `FadeTransition` node update immediately while the paired proxy eases. Press **Run controller-bound handle** to forward the controller and confirm the status note that a host stepper must be registered to sync the bound handle; the controller-bound handle stays unwired to any visual in this demo.
+- Press **Write manual handle 0.35 / 1.0** to toggle the manual `AnimationValue<f32>` between `0.35` and `1.0`.
+- Watch the `FadeTransition` node update immediately while the paired proxy eases.
+- Press **Run controller-bound handle** to forward the controller.
+- Confirm the status note that a host stepper must be registered to sync the bound handle.
+- The controller-bound handle stays unwired to any visual in this demo.
 
 ## Minimal example
 

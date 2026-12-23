@@ -1,10 +1,39 @@
 # Grid
 
-`Grid` is an eager CSS-grid container with a fixed number of equal-width flexible columns, the equivalent of a Flutter `GridView` with a fixed `crossAxisCount`. Construct it with `Grid::new(columns)`, where zero columns are clamped to one and asserted in debug builds. Tune tile sizing with `.child_aspect_ratio(ratio)` (default `1.0`, so auto-height children become square tiles), `.main_axis_extent(px)` to fix row height (which takes precedence over the ratio), and `.max_cross_axis_extent(px)` to let `sync_grid_runtime_system` derive the column count from the measured width as roughly `ceil(width / (extent + spacing))`. Spacing is set with `.main_axis_spacing(px)` for rows, `.cross_axis_spacing(px)` for columns, or `Styled::gap(px)`.
+`Grid` is an eager CSS-grid container with a fixed number of equal-width flexible columns, the equivalent of a Flutter `GridView` with a fixed `crossAxisCount`. Use it for a uniform matrix of tiles.
 
-The runtime marker `GridNode` is always spawned, so hosts can retune delegate parameters and attach children imperatively; derived column counts and tightened row heights settle one layout pass after a resize, and the fixed count from `Grid::new` serves as the pre-measurement fallback. `Grid` has no lazy building, scrolling, or caching; use `VirtualListView` or `VirtualGridView` for large collections.
+## Usage
 
-Choose `Grid` for a uniform matrix, `Wrap` for content-driven flow, and `Table` for per-column width policies and cell alignment. Grid placement is visual; keep item order logical for keyboard and screen-reader traversal. In the demo, click **Cycle grid width** to cycle the container through 320 px, 220 px, and 400 px and watch the six numbered tiles reflow.
+Construct it with `Grid::new(columns)`. Zero columns are clamped to one and asserted in debug builds.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.child_aspect_ratio(ratio)` | Set tile aspect ratio. Defaults to `1.0`, so auto-height children become square tiles. |
+| `.main_axis_extent(px)` | Fix the row height. Takes precedence over the ratio. |
+| `.max_cross_axis_extent(px)` | Let `sync_grid_runtime_system` derive the column count from the measured width as roughly `ceil(width / (extent + spacing))`. |
+| `.main_axis_spacing(px)` | Set spacing between rows. |
+| `.cross_axis_spacing(px)` | Set spacing between columns. |
+| `Styled::gap(px)` | Set spacing through `Styled`. |
+
+## Behaviour
+
+The runtime marker `GridNode` is always spawned. Hosts can retune delegate parameters and attach children imperatively.
+
+Derived column counts and tightened row heights settle one layout pass after a resize. The fixed count from `Grid::new` serves as the pre-measurement fallback.
+
+Choose `Grid` for a uniform matrix, `Wrap` for content-driven flow, and `Table` for per-column width policies and cell alignment.
+
+In the demo, click **Cycle grid width** to cycle the container through 320 px, 220 px, and 400 px and watch the six numbered tiles reflow.
+
+## Accessibility
+
+Grid placement is visual. Keep item order logical for keyboard and screen-reader traversal.
+
+## Limitations
+
+`Grid` has no lazy building, scrolling, or caching. Use `VirtualListView` or `VirtualGridView` for large collections.
 
 ## Interactive demo
 
@@ -14,7 +43,10 @@ Choose `Grid` for a uniform matrix, `Wrap` for content-driven flow, and `Table` 
 
 ## Try it
 
-Click **Cycle grid width** to cycle the grid width through 320 px, 220 px, and 400 px and watch the six numbered tiles reflow. The demo keeps the requested 3-column count, 96 px max cross-axis extent, 36 px row extent, 8 px gaps, and six items fixed; compare it with the related `Wrap` sample.
+1. Click **Cycle grid width** to cycle the grid width through 320 px, 220 px, and 400 px.
+2. Watch the six numbered tiles reflow.
+
+The demo keeps the requested 3-column count, 96 px max cross-axis extent, 36 px row extent, 8 px gaps, and six items fixed. Compare it with the related `Wrap` sample.
 
 ## Minimal example
 

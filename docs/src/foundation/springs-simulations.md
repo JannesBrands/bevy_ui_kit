@@ -1,10 +1,51 @@
 # Springs & Simulations
 
-`SpringDescription::new(mass, stiffness, damping)` describes a damped spring, with convenience constructors `with_damping_ratio(mass, stiffness, ratio)`, `with_duration_and_bounce(duration_secs, bounce)`, and constants `DEFAULT`, `FAST`, and `RUBBER_BAND`. Inspect it through `spring_type()` (`CriticallyDamped`, `UnderDamped`, or `OverDamped`), `damping_ratio()`, `bounce()`, and `duration_secs()`. `SpringScalar::new(initial)` is the retargetable scalar spring used by implicit widgets; configure `.with_params(stiffness, damping)`, `.with_mass(mass)`, and `.with_velocity(velocity)`, then call `set_target(value)` and `step(dt_secs, reduced_motion)`. The step is an exact analytic solution, so it is frame-rate independent and preserves in-flight velocity across retargets.
+Springs give you damped, physical motion. Use them when implicit widgets feel too linear, or when you need to sample a spring at exact times.
 
-`MotionDriver::timed(duration_secs, curve)` and `MotionDriver::spring(description)` select the driver installed by `Animated*` builders; `with_duration` and `with_curve` convert between forms. `SpringSimulation::new(spring, start, end, velocity)` evaluates `position_at`, `velocity_at`, and `is_done_at` with `Tolerance::DEFAULT` (`±0.001`) and optional `.with_snap_to_end(true)`; `Tolerance::new`, `for_dpr`, and `with_time` customize the done test. It implements the `Simulation` trait and adapts into `AnimationSimulation` for `AnimationControllerState::animate_with`, alongside friction, gravity, scroll, and clamped variants; helpers include `friction_through`, `spring`, and `clamped_spring`.
+## Usage
 
-The demo cycles three springs with mass `1.0` and stiffness `300.0`: underdamped (ratio `0.35`), critically damped (`1.0`), and overdamped (`1.8`). **Toggle target** retargets the spring-driven box between `110×110` (radius `20`) and `230×150` (radius `42`), **Next spring type** changes the damping ratio and retargets the box, and **Probe SpringSimulation** samples position, velocity, and `is_done_at` at fixed times (`0.05` to `0.80`) using `Tolerance(0.001, 0.01)` instead of plotting a trajectory. Springs snap immediately under reduced motion in both `ReducedMotionStyle` modes, while external simulations and `repeat` are not rescaled by reduced motion. Use `SpringSimulation` or `SpringScalar` directly when you need explicit sampling rather than an implicit widget.
+Describe a spring with `SpringDescription::new(mass, stiffness, damping)`. For direct sampling, build `SpringSimulation::new(spring, start, end, velocity)`. It implements the `Simulation` trait. It also adapts into `AnimationSimulation` for `AnimationControllerState::animate_with`.
+
+For implicit widgets, use `SpringScalar::new(initial)`. Call `set_target(value)`, then call `step(dt_secs, reduced_motion)` each frame. The step is an exact analytic solution. So it is frame-rate independent. It preserves in-flight velocity across retargets.
+
+Use `SpringSimulation` or `SpringScalar` directly when you need explicit sampling rather than an implicit widget.
+
+## Options
+
+### `SpringDescription`
+
+- `with_damping_ratio(mass, stiffness, ratio)` — convenience constructor.
+- `with_duration_and_bounce(duration_secs, bounce)` — convenience constructor.
+- Constants: `DEFAULT`, `FAST`, and `RUBBER_BAND`.
+
+Inspect it through `spring_type()` (`CriticallyDamped`, `UnderDamped`, or `OverDamped`), `damping_ratio()`, `bounce()`, and `duration_secs()`.
+
+### `SpringScalar`
+
+Configure it with `.with_params(stiffness, damping)`, `.with_mass(mass)`, and `.with_velocity(velocity)`.
+
+### `MotionDriver`
+
+- `MotionDriver::timed(duration_secs, curve)` and `MotionDriver::spring(description)` select the driver installed by `Animated*` builders.
+- `with_duration` and `with_curve` convert between forms.
+
+### `SpringSimulation` and `Tolerance`
+
+Evaluate `position_at`, `velocity_at`, and `is_done_at` with `Tolerance::DEFAULT` (`±0.001`). Add `.with_snap_to_end(true)` if you want snapping to the end.
+
+Customize the done test with `Tolerance::new`, `for_dpr`, and `with_time`.
+
+Helpers include `friction_through`, `spring`, and `clamped_spring`. There are also friction, gravity, scroll, and clamped variants alongside `AnimationSimulation`.
+
+## Behaviour
+
+Springs snap immediately under reduced motion in both `ReducedMotionStyle` modes. External simulations and `repeat` are not rescaled by reduced motion.
+
+The demo cycles three springs with mass `1.0` and stiffness `300.0`: underdamped (ratio `0.35`), critically damped (`1.0`), and overdamped (`1.8`).
+
+- **Toggle target** retargets the spring-driven box between `110×110` (radius `20`) and `230×150` (radius `42`).
+- **Next spring type** changes the damping ratio and retargets the box.
+- **Probe SpringSimulation** samples position, velocity, and `is_done_at` at fixed times (`0.05` to `0.80`) using `Tolerance(0.001, 0.01)`. It does not plot a trajectory.
 
 ## Interactive demo
 
@@ -14,7 +55,9 @@ The demo cycles three springs with mass `1.0` and stiffness `300.0`: underdamped
 
 ## Try it
 
-Press **Toggle target** to grow and shrink the spring box, and press **Next spring type** to switch between underdamped, critically damped, and overdamped springs while retargeting the box. Press **Probe SpringSimulation** to step through sampled times and read position, velocity, and done status in the status line.
+1. Press **Toggle target** to grow and shrink the spring box.
+2. Press **Next spring type** to switch between underdamped, critically damped, and overdamped springs. The box retargets.
+3. Press **Probe SpringSimulation** to step through sampled times. Read position, velocity, and done status in the status line.
 
 ## Minimal example
 

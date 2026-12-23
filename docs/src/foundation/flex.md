@@ -1,10 +1,33 @@
 # Flex
 
-`Flex` is the direction-agnostic flex container behind `Row` and `Column`. Construct it with `Flex::new(FlexDirection)`, `Flex::row()`, or `Flex::column()`; `Default` builds a row. It offers the shared flex builders `.main_axis_alignment(MainAxisAlignment)`, `.cross_axis_alignment(CrossAxisAlignment)`, `.spacing(px)`, `.main_axis_size(MainAxisSize)`, `.text_direction(TextDirection)`, `.vertical_direction(VerticalDirection)`, `.text_baseline(TextBaseline)`, and `.clip(bool)`, plus the full `Styled` surface and `ParentElement` children. Prefer `Row` or `Column` when the axis is fixed, and reach for `Flex` when the direction is chosen dynamically.
+`Flex` is the direction-agnostic flex container behind `Row` and `Column`. Use `Flex` when the direction is chosen at run time. Use `Row` or `Column` when the axis is fixed.
 
-`FlexFit` controls how a flexible child occupies its share of the main axis: `FlexFit::Loose` is the default and lets the child stay smaller than the available space, while `FlexFit::Tight` makes it fill the share, as `Expanded` does. `TextDirection::Rtl` sets right-to-left resolution and `VerticalDirection::Up` reverses a vertical main axis or flips a horizontal cross axis. Baseline alignment is horizontal-only and requires `.text_baseline(TextBaseline)`; Bevy 0.20 aligns on the alphabetic baseline only, so `TextBaseline::Ideographic` asserts in debug builds and falls back in release.
+## Usage
 
-`MainAxisSize::Max` fills a bounded main axis and releases to shrink-wrap inside an unbounded axis such as a scroll view. Runtime fills settle one layout pass after a resize, the accepted Bevy/Taffy boundary.
+Construct it with `Flex::new(FlexDirection)`, `Flex::row()`, or `Flex::column()`. `Default` builds a row. It also offers the full `Styled` surface and `ParentElement` children.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.main_axis_alignment(MainAxisAlignment)` | Sets main-axis alignment. |
+| `.cross_axis_alignment(CrossAxisAlignment)` | Sets cross-axis alignment. |
+| `.spacing(px)` | Sets the gap between children. |
+| `.main_axis_size(MainAxisSize)` | Sets the main-axis size. |
+| `.text_direction(TextDirection)` | Sets text direction. |
+| `.vertical_direction(VerticalDirection)` | Sets vertical direction. |
+| `.text_baseline(TextBaseline)` | Sets the text baseline. |
+| `.clip(bool)` | Sets clipping. |
+
+`FlexFit` controls how a flexible child occupies its share of the main axis. `FlexFit::Loose` is the default. The child may stay smaller than the available space. `FlexFit::Tight` makes it fill the share, as `Expanded` does.
+
+## Behaviour
+
+`TextDirection::Rtl` sets right-to-left resolution. `VerticalDirection::Up` reverses a vertical main axis. Or, it flips a horizontal cross axis. Baseline alignment is horizontal-only. It requires `.text_baseline(TextBaseline)`.
+
+Bevy `0.20` aligns on the alphabetic baseline only. `TextBaseline::Ideographic` asserts in debug builds. It falls back in release.
+`MainAxisSize::Max` fills a bounded main axis. Inside an unbounded axis, such as a scroll view, it releases to shrink-wrap.
+- Runtime fills settle one layout pass after a resize. This is the accepted Bevy/Taffy boundary.
 
 ## Interactive demo
 
@@ -14,7 +37,10 @@
 
 ## Try it
 
-Click **Toggle direction** to switch the `Flex` container between row and column layouts and watch the three tiles (One, Two, Three) reflow. The 8 px gap swaps between the column and row axes, while alignment and child fits stay fixed; the demo does not expose `Flexible` fit controls.
+1. Click **Toggle direction**. The `Flex` container switches between row and column layouts.
+2. Watch the three tiles, One, Two, and Three, reflow. The `8 px` gap swaps between the column and row axes.
+
+Alignment and child fits stay fixed. The demo does not expose `Flexible` fit controls.
 
 ## Minimal example
 

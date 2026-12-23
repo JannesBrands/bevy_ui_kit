@@ -1,10 +1,50 @@
 # AnimatedFractionallySizedBox
 
-`AnimatedFractionallySizedBox` animates a child's size as a fraction of its parent, mirroring Flutter's widget. Create it with `AnimatedFractionallySizedBox::new(duration)` for timed transitions or `new_spring(spring)` for a spring driver, and use `uniform(factor, duration)` or `uniform_spring(factor, spring)` when both axes share a factor. Seed the starting fractions with `.width_factor(f32)` and `.height_factor(f32)`, and choose a static placement with `.alignment(Alignment)` (centered by default). A `None` factor is pass-through, rendering that axis at `100%`.
+`AnimatedFractionallySizedBox` animates a child as a fraction of its parent. Use it to grow or shrink a child by proportion.
 
-The builder always creates an inner `FractionallySizedLayer` node so factors can be retargeted later. The outer node keeps `Val::Auto` extents on fractional axes and shrink-wraps the inner node through the sizing pass. Retarget `AnimatedFractionallySizedBoxState` with `set_target_factors(width, height)`, `set_target_width_factor`, or `set_target_height_factor`, or with explicit `set_timed_factors`, `set_timed_width_factor`, and `set_timed_height_factor`. Factors are clamped to `>= 0.0`, non-finite inputs are ignored, and `None` clears an axis immediately to pass-through. `width_factor_value()` and `height_factor_value()` expose rendered values, and `inner` is the controlled child node.
+## Usage
 
-Timed transitions default to `EasingCurve::Linear`, accept `.curve(...)`, and emit `AnimatedPrimitiveCompleted` once when the timed factor group settles unless `.on_end(false)` is set. Retargeting one changed axis re-seeds the other existing timed axis onto the same clock. Alignment is not animated, and a continuous `Alignment::Custom` snaps to the nearest discrete alignment. Factors above `1.0` overflow the outer box, which defaults to visible overflow. The demo toggles both factors between `0.40` and `0.85` inside a fixed `360×190` outer box over `0.5 s` with `EaseInOutCubic`, with reduced motion following `ReducedMotionStyle::Scale` or `Snap` (springs snap immediately).
+Create it with `AnimatedFractionallySizedBox::new(duration)` for a timed transition. Use `new_spring(spring)` for a spring driver.
+
+Use `uniform(factor, duration)` or `uniform_spring(factor, spring)` when both axes share one factor.
+
+Seed the starting fractions with `.width_factor(f32)` and `.height_factor(f32)`. A `None` factor is pass-through. That axis renders at `100%`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.width_factor(f32)` / `.height_factor(f32)` | Seed the starting fraction for one axis. |
+| `.alignment(Alignment)` | Set static placement. The default is centred. |
+| `.curve(...)` | Set the timed curve. The default is `EasingCurve::Linear`. |
+| `.on_end(false)` | Suppress `AnimatedPrimitiveCompleted`. |
+
+Retarget `AnimatedFractionallySizedBoxState` with `set_target_factors(width, height)`, `set_target_width_factor`, or `set_target_height_factor`. For explicit timing, use `set_timed_factors`, `set_timed_width_factor`, or `set_timed_height_factor`.
+
+`width_factor_value()` and `height_factor_value()` give the rendered values. `inner` is the controlled child node.
+
+## Behaviour
+
+### Layout
+
+The builder always creates an inner `FractionallySizedLayer` node. This lets factors retarget later. The outer node keeps `Val::Auto` extents on fractional axes. It shrink-wraps the inner node through the sizing pass.
+
+Factors clamp to `>= 0.0`. Non-finite inputs are ignored. `None` clears an axis at once to pass-through.
+
+### Motion and events
+
+Timed transitions emit `AnimatedPrimitiveCompleted` once when the timed factor group settles, unless `.on_end(false)` is set.
+
+Retarget one changed axis and the other timed axis re-seeds onto the same clock.
+
+Under `UiMotionConfig`, reduced motion follows `ReducedMotionStyle::Scale` or `Snap`. Springs snap at once.
+
+## Limitations
+
+- Alignment does not animate. A continuous `Alignment::Custom` snaps to the nearest discrete alignment.
+- Factors above `1.0` overflow the outer box. Overflow defaults to visible.
+
+The demo status line reports the target factors and completion.
 
 ## Interactive demo
 
@@ -14,7 +54,9 @@ Timed transitions default to `EasingCurve::Linear`, accept `.curve(...)`, and em
 
 ## Try it
 
-Press **Expand / shrink factors** to toggle both factors between `0.40` and `0.85` and watch the inner layer resize within the fixed `360×190` outer box. Press it again mid-transition to retarget from the rendered factors, and watch the status line report the target factors and completion.
+- Press **Expand / shrink factors**. Both factors toggle between `0.40` and `0.85` in a fixed `360×190` outer box over `0.5 s` with `EaseInOutCubic`.
+- Watch the inner layer resize. Press again mid-transition to retarget from the rendered factors.
+- Read the status line for the target factors and completion.
 
 ## Minimal example
 

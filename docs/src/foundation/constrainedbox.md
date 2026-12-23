@@ -1,10 +1,35 @@
 # ConstrainedBox
 
-`ConstrainedBox` imposes additional box constraints on its children and mirrors Flutter's `ConstrainedBox`. Construct it with `ConstrainedBox::new(BoxConstraints)` and chain children with `ParentElement::child`. `BoxConstraints` stores `min_width`, `max_width`, `min_height`, and `max_height` in logical pixels, using `f32::INFINITY` for unbounded extents. Constructors include `BoxConstraints::new(min_width, max_width, min_height, max_height)`, `tight(width, height)`, `tight_for(Option<f32>, Option<f32>)`, `tight_for_finite(...)`, `loose(width, height)`, `expand()`, and `expand_for(width, height)`, with normalization and algebra helpers such as `with_min_width`, `copy_with`, `loosen`, `tighten`, `enforce`, and `constrain_size`.
+`ConstrainedBox` imposes additional box constraints on its children. It mirrors Flutter's `ConstrainedBox`. Use it to limit the size of a child.
 
-Constraints are normalized so minima clamp to `>= 0.0` and a maximum rises to at least its minimum: `BoxConstraints::new` turns `min_width: 100.0, max_width: 90.0` into tight `100.0`, matching Flutter's `normalize`, and debug-asserts only for negative or `NaN` values (positive infinity is legal). Because Bevy cannot read incoming bounds at spawn, `ConstrainedBox` inserts an inner pass-through node and a `ConstrainedBoxNode` marker; `sync_sizing_boxes_system` writes the enforced pixel interval onto outer and inner nodes and child roots one layout pass later, clamping the authored interval into the parent's bounds.
+## Usage
 
-Constraints affect layout only; keep text and targets readable at the narrowest allowed size. In the demo, click **Cycle constraints** to switch the tight constraints between 150×48 and 240×58.
+Construct it with `ConstrainedBox::new(BoxConstraints)`. Chain children with `ParentElement::child`.
+
+`BoxConstraints` stores `min_width`, `max_width`, `min_height`, and `max_height` in logical pixels. It uses `f32::INFINITY` for unbounded extents.
+
+## Options
+
+| Constructor or helper | Effect |
+| --- | --- |
+| `BoxConstraints::new(min_width, max_width, min_height, max_height)` | Creates constraints from the four bounds. |
+| `tight(width, height)` | Creates tight constraints. |
+| `tight_for(Option<f32>, Option<f32>)` | Creates tight constraints for the given optional bounds. |
+| `tight_for_finite(...)` | Creates tight constraints for finite bounds. |
+| `loose(width, height)` | Creates loose constraints. |
+| `expand()` | Creates expanding constraints. |
+| `expand_for(width, height)` | Expands for the given size. |
+
+Normalization and algebra helpers include `with_min_width`, `copy_with`, `loosen`, `tighten`, `enforce`, and `constrain_size`.
+
+## Behaviour
+
+- Constraints are normalized. Minima clamp to `>= 0.0`. A maximum rises to at least its minimum.
+- For example, `BoxConstraints::new` turns `min_width: 100.0, max_width: 90.0` into tight `100.0`. This matches Flutter's `normalize`.
+- It debug-asserts only for negative or `NaN` values. Positive infinity is legal.
+- Bevy cannot read incoming bounds at spawn. So `ConstrainedBox` inserts an inner pass-through node and a `ConstrainedBoxNode` marker.
+- `sync_sizing_boxes_system` writes the enforced pixel interval onto the outer and inner nodes and child roots one layout pass later. It clamps the authored interval into the parent's bounds.
+- Constraints affect layout only. Keep text and targets readable at the narrowest allowed size.
 
 ## Interactive demo
 
@@ -14,7 +39,8 @@ Constraints affect layout only; keep text and targets readable at the narrowest 
 
 ## Try it
 
-Click **Cycle constraints** to switch the `ConstrainedBox` between tight `150×48` and `240×58` bounds and watch the Constrained label's box resize. The parent stays 300×98, and the demo has no per-bound sliders, normalization demo, or parent-resize control.
+- Click **Cycle constraints**. The `ConstrainedBox` switches between tight `150×48` and `240×58` bounds. Watch the `Constrained` label's box resize.
+- The parent stays `300×98`. The demo has no per-bound sliders, normalization demo, or parent-resize control.
 
 ## Minimal example
 

@@ -1,10 +1,39 @@
 # IndexedStack
 
-`IndexedStack` displays exactly one child from a list while keeping all of them alive, equivalent to Flutter's `IndexedStack`. Seed the selected child with `IndexedStack::new(index)`, change it with `.index(index)`, clear it with `.clear_index()` or `IndexedStack::hidden()`, and configure sizing and placement with `.fit(StackFit)`, `.clip(bool)`, `.alignment(Alignment)`, `.alignment_directional(AlignmentDirectional)`, and `.text_direction(TextDirection)`. Clipping defaults to `true`, matching Flutter's hard-edge behavior.
+`IndexedStack` displays exactly one child from a list while keeping all of them alive, equivalent to Flutter's `IndexedStack`. Use it when you need to switch between children without losing their state.
 
-Every child stays laid out in the entity tree, preserving component and UI state such as counters, focus history, and scroll state, but non-selected roots are hidden from painting, picking, and assistive technology: they receive `Visibility::Hidden`, zero local and effective opacity, `Pickable::IGNORE`, a hidden accessibility node, and a `FocusExcluded` marker. The display index is live through `StackNode::index`; changing that component flips child selection in the next `PostLayout` pass. Because all children remain measured, an auto-sized stack reflects the largest child whether selected or not, and an explicit size always wins.
+## Usage
 
-All children are laid out eagerly, so avoid using `IndexedStack` for large hidden pages; keep only lightweight panels here. In the demo, click **Next page** to cycle the visible child through Page 0, Page 1, and Page 2.
+Seed the selected child with `IndexedStack::new(index)`. Add every child to the stack so each one stays in the entity tree.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.index(index)` | Change the selected child. |
+| `.clear_index()` | Clear the selection. |
+| `IndexedStack::hidden()` | Create a stack with no selected child. |
+| `.fit(StackFit)` | Configure how children fit the stack. |
+| `.clip(bool)` | Enable or disable clipping. Defaults to `true`, matching Flutter's hard-edge behavior. |
+| `.alignment(Alignment)` | Align children inside the stack. |
+| `.alignment_directional(AlignmentDirectional)` | Align children with a directional alignment. |
+| `.text_direction(TextDirection)` | Set the text direction. |
+
+## Behaviour
+
+Every child stays laid out in the entity tree. This preserves component and UI state such as counters, focus history, and scroll state.
+
+Non-selected roots are hidden from painting, picking, and assistive technology. They receive `Visibility::Hidden`, zero local and effective opacity, `Pickable::IGNORE`, a hidden accessibility node, and a `FocusExcluded` marker.
+
+The display index is live through `StackNode::index`. Changing that component flips child selection in the next `PostLayout` pass.
+
+Because all children remain measured, an auto-sized stack reflects the largest child whether selected or not. An explicit size always wins.
+
+In the demo, click **Next page** to cycle the visible child through Page 0, Page 1, and Page 2.
+
+## Limitations
+
+All children are laid out eagerly, so avoid using `IndexedStack` for large hidden pages. Keep only lightweight panels here.
 
 ## Interactive demo
 

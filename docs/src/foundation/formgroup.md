@@ -1,8 +1,42 @@
 # FormGroup
 
-`FormGroupState` groups field copies for form-level validation, mirroring Flutter's `Form`. It is a resource holding `fields: Vec<FormFieldState>`, `submitted`, `valid`, `autovalidate_mode`, and `pop_scope`. Build it with `FormGroupState::new(fields)`; chain `.with_autovalidate(AutovalidateMode::...)` and `.with_can_pop(bool)`. `AutovalidateMode` selects when automatic passes run: `Disabled` (default), `Always`, `OnUserInteraction`, `OnUnfocus`, or `OnUserInteractionIfError`; a field's own `autovalidate_mode` override takes precedence for automatic passes. Use `field` or `field_mut` to edit state, `any_touched`, `has_error`, `is_valid(validator)`, `first_error()`, `save_with`, `reset_to_initial()` or `reset()`, and `clear_all()`; `revision()` rises whenever any field reports a change, acting as an `onChanged` polling substitute.
+`FormGroupState` groups copies of form fields for form-level validation, mirroring Flutter's `Form`. Use it when several fields must be validated together on submit, on blur, or automatically.
 
-`validate_with(validator)` is the explicit submit-style pass: it marks `submitted`, validates every field including disabled ones, stores error messages, updates `valid`, and returns whether the whole form passed. `validate_granularly` returns the invalid field IDs in order, `validate_auto_with` runs the automatic policy without marking submitted (returning `None` when no pass ran), and `validate_field_on_blur(id, validator)` handles blur validation for `OnUnfocus` fields. Fields with a forced error keep it and skip the validator. The group owns copies, so hosts must sync edits into the group, for example with `did_change`, if they want group validation to observe them. `with_can_pop(false)` installs a `PopScope` veto for the form as a unit. In the demo, Name starts as `Ada` and Email starts as `ada@example` (invalid); clicking away validates a field on blur, Submit validates both fields through `FormGroupState` and shows per-field errors plus a valid/first-error status, and Reset restores the initial values and clears errors. Validation error presentation is up to the host UI; never rely on color alone.
+## Usage
+
+`FormGroupState` is a resource. It holds `fields: Vec<FormFieldState>` plus `submitted`, `valid`, `autovalidate_mode`, and `pop_scope`.
+
+Build it with `FormGroupState::new(fields)` and insert it as a resource. Chain `.with_autovalidate(AutovalidateMode::...)` and `.with_can_pop(bool)` to set options.
+
+## Options
+
+`AutovalidateMode` selects when automatic validation passes run. The values are `Disabled` (the default), `Always`, `OnUserInteraction`, `OnUnfocus`, and `OnUserInteractionIfError`.
+
+A field's own `autovalidate_mode` override takes precedence over the group mode for automatic passes.
+
+| Method | Effect |
+| --- | --- |
+| `.with_autovalidate(AutovalidateMode::...)` | Set the group's automatic validation mode. |
+| `.with_can_pop(bool)` | `false` installs a `PopScope` veto for the form as a unit. |
+
+## Behaviour
+
+- `validate_with(validator)` is the explicit submit-style pass. It marks `submitted`, validates every field including disabled ones, stores error messages, updates `valid`, and returns whether the whole form passed.
+- `validate_granularly` returns the invalid field IDs in order. `validate_auto_with` runs the automatic policy without marking `submitted` and returns `None` when no pass ran.
+- `validate_field_on_blur(id, validator)` handles blur validation for `OnUnfocus` fields.
+- Fields with a forced error keep that error and skip the validator.
+- Use `field` or `field_mut` to edit state. Use `any_touched`, `has_error`, `is_valid(validator)`, `first_error()`, `save_with`, `reset_to_initial()` or `reset()`, and `clear_all()` to inspect or reset the group.
+- `revision()` rises whenever any field reports a change. It acts as an `onChanged` polling substitute.
+
+In the demo, `Name` starts as `Ada` and `Email` starts as `ada@example`, which is invalid. Clicking away validates a field on blur. `Submit` validates both fields through `FormGroupState` and shows per-field errors plus a valid/first-error status. `Reset` restores the initial values and clears errors.
+
+## Accessibility
+
+Validation error presentation is up to the host UI. Never rely on color alone.
+
+## Limitations
+
+The group owns copies of its fields. Hosts must sync edits into the group, for example with `did_change`, if they want group validation to observe them.
 
 ## Interactive demo
 
@@ -12,7 +46,9 @@
 
 ## Try it
 
-Edit the Name and Email fields or click away to validate a single field on blur, then click Submit to validate the group and watch per-field errors plus the valid or first-error status readout. Click Reset to restore the initial values (`Ada` and `ada@example`) and clear the error labels.
+1. Edit `Name` or `Email`, or click away to validate a single field on blur.
+2. Click `Submit` to validate the group. Watch the per-field errors and the valid or first-error status.
+3. Click `Reset` to restore the initial values `Ada` and `ada@example` and clear the error labels.
 
 ## Minimal example
 

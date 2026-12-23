@@ -1,8 +1,44 @@
 # Dismissible
 
-`Dismissible` is the swipe-to-dismiss container modeled on Flutter's `Dismissible`. `Dismissible::new()` creates a horizontally dismissible row with `DismissDirection::Horizontal`, a `0.4` dismiss threshold (`DISMISS_THRESHOLD`), a `200 ms` movement animation, and a `300 ms` resize animation; `direction(...)` accepts `Horizontal`, `Vertical`, `StartToEnd`, `EndToStart`, `Up`, `Down`, or `None`, and `dismiss_threshold(...)` or `dismiss_threshold_for(...)` tune how far a drag must travel. Directional thresholds take precedence over the global value. `rtl(bool)` or `text_direction(...)` swap start/end semantics, and the runtime also honors an ambient RTL `Node.direction`.
+`Dismissible` is the swipe-to-dismiss container. It is modeled on Flutter's `Dismissible`.
 
-Attach `background` and `secondary_background` leave-behind slots with `Dismissible::background(...)` and `Dismissible::secondary_background(...)`; the matching slot is exposed while the row slides in that direction. Callbacks include `on_update(Entity, DismissUpdateDetails)`, `confirm_dismiss(Entity, DismissDirection) -> bool` (consulted after the movement animation completes), `confirm_dismiss_deferred(...) -> Option<bool>` for asynchronous confirmation, `on_resize`, and `on_dismissed`. The row emits `DismissRequested` and `DismissibleDismissed`, and the runtime never hides or despawns the row itself: the host must remove it when dismissal completes. Fling release velocity (`700 px/s` minimum) can dismiss before the threshold is crossed. In the demo, drag or fling the row left past its 0.35 threshold; when `DismissibleDismissed` fires, the host updates the status readout and despawns the row. Provide text or icon cues in the background slots and add semantic action alternatives rather than relying only on swipe gestures.
+## Usage
+
+`Dismissible::new()` creates a horizontally dismissible row. Attach `background` and `secondary_background` leave-behind slots with `Dismissible::background(...)` and `Dismissible::secondary_background(...)`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.direction(...)` | Accepts `Horizontal`, `Vertical`, `StartToEnd`, `EndToStart`, `Up`, `Down`, or `None`. The default is `DismissDirection::Horizontal`. |
+| `.dismiss_threshold(...)` | Tunes how far a drag must travel. The default dismiss threshold is `0.4` (`DISMISS_THRESHOLD`). |
+| `.dismiss_threshold_for(...)` | Tunes how far a drag must travel for a direction. |
+| `.rtl(bool)` | Swaps start/end semantics. |
+| `.text_direction(...)` | Swaps start/end semantics. |
+
+## Behaviour
+
+- The movement animation is `200 ms`. The resize animation is `300 ms`.
+- Directional thresholds take precedence over the global value.
+- The runtime also honors an ambient RTL `Node.direction`.
+- The matching background slot is exposed while the row slides in that direction.
+- Fling release velocity can dismiss before the threshold is crossed. The minimum is `700 px/s`.
+- The row emits `DismissRequested` and `DismissibleDismissed`.
+- Callbacks include:
+  - `on_update(Entity, DismissUpdateDetails)`
+  - `confirm_dismiss(Entity, DismissDirection) -> bool`, consulted after the movement animation completes.
+  - `confirm_dismiss_deferred(...) -> Option<bool>` for asynchronous confirmation.
+  - `on_resize`
+  - `on_dismissed`
+
+## Accessibility
+
+- Provide text or icon cues in the background slots.
+- Add semantic action alternatives. Do not rely only on swipe gestures.
+
+## Limitations
+
+- The runtime never hides or despawns the row itself. The host must remove it when dismissal completes.
 
 ## Interactive demo
 
@@ -12,7 +48,10 @@ Attach `background` and `secondary_background` leave-behind slots with `Dismissi
 
 ## Try it
 
-Swipe the row left (EndToStart) past its 0.35 threshold or flick it quickly to dismiss; releasing before the threshold lets it settle back. On dismissal the status line confirms the host removed the row after `DismissibleDismissed`; reload the sample to restore the row.
+1. Swipe the row left (`EndToStart`) past its `0.35` threshold, or flick it quickly, to dismiss.
+2. Release before the threshold to let it settle back.
+3. On dismissal, the status line confirms the host removed the row after `DismissibleDismissed`. The host updates the status readout and despawns the row.
+4. Reload the sample to restore the row.
 
 ## Minimal example
 

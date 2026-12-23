@@ -1,10 +1,53 @@
 # ControlledSync
 
-`ControlledSync<V>` is the shared reconciliation core for design-system bridges that pair a native widget component with the widget's own state. The marker component stores the last agreed value as `Option<V>`: start with `ControlledSync::new()` for no consensus yet or `ControlledSync::adopted(value)` at spawn, inspect with `last_agreed()`, update with `adopt`, and clear with `reset`. The free function `reconcile(native: Option<&V>, own: &V, sync: &mut ControlledSync<V>) -> ControlledOutcome<V>` decides. It compares both sides against the stored consensus and returns `ControlledOutcome::Native(value)` when the native side leads, `Own(value)` when the own side leads, or `Unchanged(value)` when no new agreement is needed; `value()`, `is_native()`, `is_own()`, and `is_unchanged()` are convenience accessors.
+`ControlledSync<V>` is the shared reconciliation core for design-system bridges. It pairs a native widget component with the widget's own state.
 
-Rules are ordered: if both sides moved since the consensus and now agree, the outcome is `Unchanged` with the consensus advanced; if both moved to disagreeing values, the native side leads unconditionally (no proposal counters); a native-only move leads native, an own-only move leads own, and an absent native side falls back to own state. Callers own the presence gate, initialise own state from native with `adopted` at spawn, avoid registering `*_self_update` systems for bridged widgets, and emit change events only for `Native` or `Own`. In the demo, `Native +1`, `Own +1`, `Both +1`, and `Reset` buttons drive integer `Native widget value` and `Own state value` cards with `ControlledSync last agreed` and status readouts; `Both +1` moves both sides equally for an `Unchanged` outcome, while `Reset` zeroes both sides and adopts 0.
+## Usage
 
-Accessibility: keep the native widget's semantics, focus, and keyboard handling authoritative, update labels or values when reconciliation changes state, and avoid double-announcing changes. Limitations: `ControlledSync` is only a marker plus a decision helper—it has no observers, painting, or event plumbing; `V` must be `Clone + PartialEq`; equal-value conflicts are indistinguishable from agreement; and `Unchanged` can still advance consensus when both sides propose the same new value.
+The marker component stores the last agreed value as `Option<V>`. Start with `ControlledSync::new()` for no consensus yet. Or start with `ControlledSync::adopted(value)` at spawn.
+
+Call `reconcile(native: Option<&V>, own: &V, sync: &mut ControlledSync<V>) -> ControlledOutcome<V>`. It compares both sides against the stored consensus.
+
+Callers own the presence gate. Initialise own state from native with `adopted` at spawn. Avoid registering `*_self_update` systems for bridged widgets. Emit change events only for `Native` or `Own`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `last_agreed()` | Inspects the stored consensus. |
+| `adopt` | Updates the stored consensus. |
+| `reset` | Clears the stored consensus. |
+
+`ControlledOutcome` accessors are `value()`, `is_native()`, `is_own()`, and `is_unchanged()`.
+
+## Behaviour
+
+`reconcile` returns one of these outcomes. The accessors above read the outcome.
+
+- `ControlledOutcome::Native(value)` when the native side leads.
+- `Own(value)` when the own side leads.
+- `Unchanged(value)` when no new agreement is needed.
+
+Rules are ordered:
+
+1. If both sides moved since the consensus and now agree, the outcome is `Unchanged`. The consensus advances.
+2. If both sides moved to disagreeing values, the native side leads unconditionally. There are no proposal counters.
+3. A native-only move leads native.
+4. An own-only move leads own.
+5. An absent native side falls back to own state.
+
+## Accessibility
+
+- Keep the native widget's semantics, focus, and keyboard handling authoritative.
+- Update labels or values when reconciliation changes state.
+- Avoid double-announcing changes.
+
+## Limitations
+
+- `ControlledSync` is only a marker plus a decision helper. It has no observers, painting, or event plumbing.
+- `V` must be `Clone + PartialEq`.
+- Equal-value conflicts are indistinguishable from agreement.
+- `Unchanged` can still advance consensus when both sides propose the same new value.
 
 ## Interactive demo
 
@@ -14,7 +57,12 @@ Accessibility: keep the native widget's semantics, focus, and keyboard handling 
 
 ## Try it
 
-Press `Native +1` and watch the own card copy the new value while the status line reports `Native leads`; press `Own +1` and watch the native card follow with `Own leads`. Press `Both +1` to advance both cards equally and confirm the status reports `Unchanged` with the last-agreed value updated. Press `Reset` to return both cards and the consensus to 0.
+The demo drives integer cards and readouts. The cards are `Native widget value` and `Own state value`. The readouts include `ControlledSync last agreed` and a status line.
+
+1. Press `Native +1`. Watch the own card copy the new value. The status line reports `Native leads`.
+2. Press `Own +1`. Watch the native card follow. The status reports `Own leads`.
+3. Press `Both +1`. Both sides move equally and both cards advance equally. Confirm the status reports `Unchanged` with the last-agreed value updated.
+4. Press `Reset`. Both cards and the consensus return to `0`. Both sides are zeroed and `0` is adopted.
 
 ## Minimal example
 

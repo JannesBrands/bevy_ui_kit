@@ -1,10 +1,45 @@
 # AnimatedPadding
 
-`AnimatedPadding` animates a container's `Node::padding` while its children reflow through layout. Create it with `AnimatedPadding::new(duration)` for timed transitions or `AnimatedPadding::new_spring(spring)` for a spring driver, and seed the starting edges through `Styled::padding`, `.padding_xy(...)`, or `.padding_rect(...)`. The spawned `AnimatedPaddingState` stores one spring per edge (`left`, `top`, `right`, `bottom`) plus optional timed curves. Call `set_target_padding(UiRect)` to use the installed driver or `set_timed_padding(UiRect, duration, curve)` for an explicit timed transition; `padding_value()` reports the rendered edges.
+`AnimatedPadding` animates a container's `Node::padding`. Children reflow as the edges change. Use it to open or close space around content.
 
-Only `Val::Px` edges animate; non-pixel values are ignored and unseeded edges stay untouched as `Val::Auto`. Timed transitions default to `EasingCurve::Linear`, can be adjusted with `.curve(...)`, and emit `AnimatedPrimitiveCompleted` once when the whole edge group settles; `.on_end(false)` suppresses the event. Retargeting any edge re-seeds the existing timed edges from their rendered values so they share one clock. Padding changes are layout-affecting, so children move every frame rather than merely painting differently.
+## Usage
 
-The demo alternates a single container between `12 px` and `48 px` padding on all four edges over `0.5 s` with `EaseOutCubic`, letting you watch the inner content reflow. The child is anchored at the start corner (not centred, which would hide symmetric padding changes) inside a `340x200` box that still fits the `160x84` child at `48 px` insets. The status line shows the requested inset and completion. Under `UiMotionConfig`, timed padding transitions run at 20× speed with `ReducedMotionStyle::Scale` or snap with `Snap`, and spring-driven edges always snap. `AnimatedPadding` does not interpolate percentage or `Auto` edges and does not animate alignment; use `AnimatedBox` when padding should travel together with size, radius, or background colour.
+Create it with `AnimatedPadding::new(duration)` for a timed transition. Use `AnimatedPadding::new_spring(spring)` for a spring driver.
+
+Seed the starting edges with `Styled::padding`, `.padding_xy(...)`, or `.padding_rect(...)`.
+
+The spawned `AnimatedPaddingState` stores one spring per edge (`left`, `top`, `right`, `bottom`), plus optional timed curves. Call `set_target_padding(UiRect)` for the installed driver. Call `set_timed_padding(UiRect, duration, curve)` for an explicit transition. `padding_value()` reports the rendered edges.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.curve(...)` | Set the timed curve. The default is `EasingCurve::Linear`. |
+| `.on_end(false)` | Suppress `AnimatedPrimitiveCompleted`. |
+
+## Behaviour
+
+### Layout
+
+Padding changes affect layout. Children move every frame. This is not a paint-only change.
+
+Only `Val::Px` edges animate. Non-pixel values are ignored. Unseeded edges stay untouched as `Val::Auto`.
+
+### Motion and events
+
+Timed transitions emit `AnimatedPrimitiveCompleted` once when the whole edge group settles. `.on_end(false)` suppresses the event.
+
+Retarget any edge and the existing timed edges re-seed from their rendered values. All timed edges share one clock.
+
+Under `UiMotionConfig`, timed transitions run at `20×` speed with `ReducedMotionStyle::Scale`, or snap with `Snap`. Spring-driven edges always snap.
+
+## Limitations
+
+- Percentage and `Auto` edges do not interpolate.
+- Alignment does not animate.
+- Use `AnimatedBox` when padding must travel with size, radius, or background colour.
+
+The demo status line shows the requested inset and completion.
 
 ## Interactive demo
 
@@ -14,7 +49,9 @@ The demo alternates a single container between `12 px` and `48 px` padding on al
 
 ## Try it
 
-Press **Animate padding** to toggle all four edges between `12 px` and `48 px` and watch the child content reflow as the padding tween runs. Press it again mid-transition to retarget from the rendered edges, and watch the status line report the new inset and completion.
+- Press **Animate padding**. All four edges toggle between `12 px` and `48 px` over `0.5 s` with `EaseOutCubic`. Watch the content reflow.
+- The child sits at the start corner, not centred. A centred child would hide symmetric padding changes. The `340x200` box still fits the `160x84` child at `48 px` insets.
+- Press again mid-transition to retarget from the rendered edges. The status line reports the new inset and completion.
 
 ## Minimal example
 

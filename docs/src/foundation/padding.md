@@ -1,12 +1,33 @@
 # Padding
 
-`Padding` adds inset space around its children and mirrors Flutter's `Padding` and `EdgeInsets` family. Construct it with `Padding::new(px)` or `Padding::all(px)` for uniform insets, `Padding::xy(x, y)` or `Padding::symmetric(horizontal, vertical)` for axis pairs, `Padding::only(left, top, right, bottom)` for physical edges, `Padding::directional(start, top, end, bottom)` for direction-aware edges, or `Padding::rect(UiRect)` from an explicit rectangle. The `UiRect` type is re-exported by the layout module.
+`Padding` adds inset space around its children. It mirrors Flutter's `Padding` and `EdgeInsets` family. Use it to push content inward from the edges of its box.
 
-Physical insets never change under right-to-left layout. Directional insets resolve at spawn against `.text_direction(TextDirection)`, then an ambient `Directionality`, then left-to-right as the fallback: in RTL the `start` inset lands on the physical right edge and `end` on the left. Negative or non-finite numeric edges clamp to `0.0` and assert in debug builds; the same non-negative contract applies to `Styled::padding`, `.padding_xy`, and `.padding_rect`.
+## Usage
 
-Padding is inner space that grows the box and pushes children inward; `Styled::margin(px)` is the outer gap outside the border, and finite negative margins are allowed as a Bevy/Taffy extension even though Flutter asserts non-negative margins. Padding is layout-only and adds no semantics, but generous insets keep text and interactive targets comfortable to read and press.
+Wrap your content in a `Padding` value, then spawn it as usual. The `UiRect` type is re-exported by the layout module.
 
-In the demo, the Content child sits inside a box built with `Padding::directional`; click **Cycle padding** to cycle the horizontal insets among 24/8, 8/24, and 14/14 while the 12 px top and 16 px bottom insets stay fixed.
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `Padding::new(px)` | Uniform insets on all sides. |
+| `Padding::all(px)` | Uniform insets on all sides. |
+| `Padding::xy(x, y)` | Sets the horizontal and vertical insets. |
+| `Padding::symmetric(horizontal, vertical)` | Sets axis pairs. |
+| `Padding::only(left, top, right, bottom)` | Sets physical edges. |
+| `Padding::directional(start, top, end, bottom)` | Sets direction-aware edges. |
+| `Padding::rect(UiRect)` | Uses an explicit rectangle. |
+
+## Behaviour
+
+- Physical insets never change under right-to-left layout.
+- Directional insets resolve at spawn. First against `.text_direction(TextDirection)`. Then against an ambient `Directionality`. Then left-to-right as the fallback.
+- In RTL, the `start` inset lands on the physical right edge. The `end` inset lands on the left.
+- Negative or non-finite numeric edges clamp to `0.0` and assert in debug builds.
+- The same non-negative contract applies to `Styled::padding`, `.padding_xy`, and `.padding_rect`.
+- Padding is inner space. It grows the box and pushes children inward.
+- `Styled::margin(px)` is the outer gap outside the border. Finite negative margins are allowed, as a Bevy/Taffy extension. Flutter asserts non-negative margins.
+- It is layout-only and adds no semantics. Generous insets keep text and interactive targets comfortable to read and press.
 
 ## Interactive demo
 
@@ -16,7 +37,10 @@ In the demo, the Content child sits inside a box built with `Padding::directiona
 
 ## Try it
 
-Click **Cycle padding** to alternate the box's left/right padding between 24/8, 8/24, and 14/14 while top stays 12 and bottom stays 16, and watch the centered Content child resize. The demo has no per-side sliders, RTL toggle, or padding-mode selector.
+- The demo's Content child sits inside a box built with `Padding::directional`.
+- Click **Cycle padding** to cycle the horizontal insets among `24/8`, `8/24`, and `14/14`.
+- The `12 px` top and `16 px` bottom insets stay fixed. Watch the centered Content child resize.
+- The demo has no per-side sliders, RTL toggle, or padding-mode selector.
 
 ## Minimal example
 

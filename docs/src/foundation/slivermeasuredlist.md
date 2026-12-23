@@ -1,10 +1,30 @@
 # SliverMeasuredList
 
-`SliverMeasuredList` is the dead-reckoning list sliver for items whose sizes are only known after layout. `SliverMeasuredList::new(item_count, estimated_item_extent_px)` starts with every item at the estimate; `with_measured_extent(index, px)` records observations, while `effective_extent`, `effective_extents`, `prefix_extents`, `estimated_scroll_extent`, `window_range`, and `cache_anchor_index` compute positions from measured extents layered over the estimate. `dead_reckoning_correction(anchor_index, previous_anchor_prefix_px)` returns how far the anchor's prefix moved after leading items were measured.
+`SliverMeasuredList` is the dead-reckoning list sliver for items whose sizes are known only after layout. It starts from an estimate and refines positions as items are measured. Use it when row heights depend on content.
 
-In `CustomScrollView`, build `SliverSection::measured_list(item_count, estimated_item_extent_px, build_item)`. While the viewport lays out items in its cache window, the sync pass harvests each materialized item's laid-out main-axis size into a prefix cache. When leading measurements move the cache-window anchor, the viewport applies a one-shot offset correction so the anchor item stays stationary in the viewport. The factory determines each item's real main-axis size because the position system only places its leading edge; measurement also composes through enclosing `SliverPadding` layers.
+## Usage
 
-The demo shows 24 rows whose laid-out heights range from 42 to 90 px, initially dead-reckoned at 48 px; the caption compares the 1,152 px estimate with the 1,584 px measured total. **Top** jumps to zero, **Animate to lower rows** animates to 760 px over 0.3 s, and **Jump to end** jumps to 1,354 px. Root accessibility exposes the scroll node and normal child semantics. Known limitations: unmeasured items contribute the estimate to scrollbar and jump targets until measured, each measurement change can trigger one correction, and only items entering the cache window get measured, so distant destinations can refine as you approach them.
+Create it with `SliverMeasuredList::new(item_count, estimated_item_extent_px)`. Every item then starts at the estimate. Record observations with `with_measured_extent(index, px)`.
+
+Read positions from the measured values layered over the estimate: `effective_extent`, `effective_extents`, `prefix_extents`, `estimated_scroll_extent`, `window_range`, and `cache_anchor_index`. `dead_reckoning_correction(anchor_index, previous_anchor_prefix_px)` returns how far the anchor's prefix moved after the leading items were measured.
+
+In a `CustomScrollView`, build `SliverSection::measured_list(item_count, estimated_item_extent_px, build_item)`. The factory determines each item's real main-axis size. The position system only places its leading edge.
+
+## Behaviour
+
+While the viewport lays out items in its cache window, the sync pass harvests each materialized item's laid-out main-axis size into a prefix cache. When leading measurements move the cache-window anchor, the viewport applies a one-shot offset correction. The anchor item then stays stationary in the viewport. Measurement also composes through enclosing `SliverPadding` layers.
+
+The demo shows `24` rows whose laid-out heights range from `42` to `90 px`, initially dead-reckoned at `48 px`. The caption compares the `1,152 px` estimate with the `1,584 px` measured total. **Top** jumps to zero, **Animate to lower rows** animates to `760 px` over `0.3 s`, and **Jump to end** jumps to `1,354 px`.
+
+## Accessibility
+
+Root accessibility exposes the scroll node and normal child semantics.
+
+## Limitations
+
+- Unmeasured items contribute the estimate to scrollbar and jump targets until measured.
+- Each measurement change can trigger one correction.
+- Only items entering the cache window get measured. Distant destinations can refine as you approach them.
 
 ## Interactive demo
 
@@ -14,7 +34,9 @@ The demo shows 24 rows whose laid-out heights range from 42 to 90 px, initially 
 
 ## Try it
 
-Scroll through the 24 measured rows and watch each row's label report its actual height as the list refines its estimates. Press **Animate to lower rows** to move down the list, **Jump to end** to jump to the bottom near 1,354 px, and **Top** to return to the start.
+- Scroll through the `24` measured rows. Watch each row's label report its actual height as the list refines its estimates.
+- Press **Animate to lower rows** to move down the list.
+- Press **Jump to end** to jump to the bottom near `1,354 px`, then **Top** to return to the start.
 
 ## Minimal example
 

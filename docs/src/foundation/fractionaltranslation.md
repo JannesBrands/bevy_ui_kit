@@ -1,8 +1,30 @@
 # FractionalTranslation
 
-`FractionalTranslation` shifts its subtree by a fraction of its own size, mirroring Flutter's `FractionalTranslation`. Construct it with `FractionalTranslation::new(offset)`, where each `Vec2` component is a multiplier of the node's width or height: `(0.25, 0.1)` moves the card right by a quarter of its width and down by ten percent of its height. The builder spawns an identity `UiTransform` with translation expressed as `Val::Percent(offset * 100.0)`; there is no `transformHitTests` toggle because hit-testing follows the transform, matching Flutter's default. Compose children with `ParentElement` and style layout or paint through `Styled`.
+`FractionalTranslation` shifts its subtree by a fraction of its own size, mirroring Flutter's `FractionalTranslation`. Use it for overlays, swatches, and slide-like effects that move with the node's own size.
 
-The layout box remains where normal flow placed it, so the visual offset does not consume space or push siblings, and content may overlap neighbors or extend outside its parent. In the demo, click Offset X and Offset Y to slide the sample tile within a framed container and observe its original outlined slot staying empty. Bevy picking uses the transformed geometry, so pointer targets follow the shifted tile; keep controls reachable and avoid moving focusable content fully off-screen. The widget adds no paint or semantics and inherits theming from its children. Unlike `TransformBox`, it cannot scale or rotate, and unlike manual absolute positioning it scales naturally with the node's own size, which is useful for overlays, swatches, and slide-like effects. It performs no implicit animation.
+## Usage
+
+Construct it with `FractionalTranslation::new(offset)`. Each `Vec2` component is a multiplier of the node's width or height. For example, `(0.25, 0.1)` moves the card right by a quarter of its width and down by ten percent of its height.
+
+Compose children with `ParentElement` and style layout or paint through `Styled`.
+
+## Behaviour
+
+The layout box remains where normal flow placed it. The visual offset does not consume space or push siblings, so content may overlap neighbors or extend outside its parent.
+
+The builder spawns an identity `UiTransform` with translation expressed as `Val::Percent(offset * 100.0)`. There is no `transformHitTests` toggle because hit-testing follows the transform, matching Flutter's default. Bevy picking uses the transformed geometry, so pointer targets follow the shifted tile.
+
+The widget adds no paint or semantics and inherits theming from its children. It performs no implicit animation.
+
+In the demo, click `Offset X` and `Offset Y` to slide the sample tile within a framed container. Its original outlined slot stays empty.
+
+## Accessibility
+
+Keep controls reachable and avoid moving focusable content fully off-screen.
+
+## Limitations
+
+Unlike `TransformBox`, it cannot scale or rotate. Unlike manual absolute positioning, it scales naturally with the node's own size.
 
 ## Interactive demo
 
@@ -12,7 +34,10 @@ The layout box remains where normal flow placed it, so the visual offset does no
 
 ## Try it
 
-Click Offset X to cycle -25%, 0%, +25%, and +50% and Offset Y to cycle -25%, 0%, +10%, and +35% of the tile's 120×80 size; the status line reports both percentages and the resulting pixel offset. Click Reset (or select 0% on both axes) to return the tile to its outlined layout slot.
+1. Click `Offset X` to cycle -25%, 0%, +25%, and +50% of the tile's 120×80 size.
+2. Click `Offset Y` to cycle -25%, 0%, +10%, and +35% of the tile's size.
+3. Read the status line for both percentages and the resulting pixel offset.
+4. Click `Reset`, or select 0% on both axes, to return the tile to its outlined layout slot.
 
 ## Minimal example
 

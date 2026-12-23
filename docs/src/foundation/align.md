@@ -1,10 +1,42 @@
 # Align
 
-`Align` positions its children according to an explicit `Alignment` and mirrors Flutter's `Align`. Pass one of the nine physical variants — `TopLeft`, `TopCenter`, `TopRight`, `CenterLeft`, `Center`, `CenterRight`, `BottomLeft`, `BottomCenter`, `BottomRight` — or build a continuous alignment with `Alignment::custom(x, y)` / `Alignment::Custom { x, y }`, where `-1.0` is the leading or top edge, `0.0` is center, and values outside `-1.0..=1.0` extrapolate. `.new(alignment)` defaults to full-size `100%` extents on both axes; `.width_factor(factor)` and `.height_factor(factor)` shrink-wrap an axis to that multiple of the child's size at runtime, while explicit width or height wins and drops the factor. Continuous alignments are positioned fractionally at runtime using `Alignment::along_offset`, whereas discrete alignments use layout keywords.
+`Align` positions its children with an explicit `Alignment`. Use it when a child must sit at a set place in its parent.
 
-`AlignmentDirectional` provides direction-aware start/end variants such as `TopStart`, `CenterEnd`, and `BottomEnd` plus `Custom`, resolving horizontally through `.resolve(TextDirection)`; widgets that expose `.alignment_directional(...)`, including `Stack` and `IndexedStack`, use it so start and end mirror under RTL, and `Directionality` supplies an ambient fallback. Factors resolve in `PostLayout` via `sync_sizing_boxes_system` with one frame of lag, the shared Bevy sizing boundary.
+## Usage
 
-Alignment changes placement only, never semantic or focus order. In the demo, click **Cycle alignment** to move the Aligned tile through `TopLeft`, `Center`, and `BottomRight` inside the 260×112 frame.
+Create it with `.new(alignment)`. The default size is `100%` on both axes.
+
+Pass one physical alignment: `TopLeft`, `TopCenter`, `TopRight`, `CenterLeft`, `Center`, `CenterRight`, `BottomLeft`, `BottomCenter`, or `BottomRight`.
+
+Or build a continuous alignment with `Alignment::custom(x, y)` or `Alignment::Custom { x, y }`. `-1.0` is the leading or top edge. `0.0` is the centre. Values outside `-1.0..=1.0` extrapolate past the edge.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.new(alignment)` | Set the placement. Size defaults to `100%` on both axes. |
+| `.width_factor(factor)` | Shrink-wrap width to `factor` times the child width. |
+| `.height_factor(factor)` | Shrink-wrap height to `factor` times the child height. |
+| `.alignment_directional(...)` | Use a direction-aware alignment. See Behaviour. |
+
+## Behaviour
+
+### Placement
+
+Continuous alignments are placed fractionally at runtime with `Alignment::along_offset`. Discrete alignments use layout keywords.
+
+Alignment changes placement only. It never changes semantic order or focus order.
+
+### Directional alignment
+
+`AlignmentDirectional` has start and end variants such as `TopStart`, `CenterEnd`, and `BottomEnd`, plus `Custom`. `.resolve(TextDirection)` resolves the horizontal axis.
+
+Widgets with `.alignment_directional(...)`, such as `Stack` and `IndexedStack`, mirror start and end under RTL. `Directionality` supplies the ambient fallback.
+
+## Limitations
+
+- An explicit width or height wins over the factor on that axis. The factor is dropped.
+- Factors resolve in `PostLayout` via `sync_sizing_boxes_system`. The size lags by one frame.
 
 ## Interactive demo
 
@@ -14,7 +46,8 @@ Alignment changes placement only, never semantic or focus order. In the demo, cl
 
 ## Try it
 
-Click **Cycle alignment** to cycle the `Align` child through `TopLeft`, `Center`, and `BottomRight`. The demo has no 3×3 grid, factor sliders, custom alignment, or RTL toggle.
+- Click **Cycle alignment**. The child moves through `TopLeft`, `Center`, and `BottomRight` inside the `260×112` frame.
+- Note the limits. The demo has no `3×3` grid, factor sliders, custom alignment, or RTL toggle.
 
 ## Minimal example
 

@@ -1,8 +1,43 @@
 # Divider
 
-`Divider` is a thin decorative rule that separates groups of content without changing their layout logic. Each divider owns a fixed-extent box centered on a line, so a horizontal divider spans the available width while a vertical divider fills the available height. Construct one with `Divider::new(DividerAxis::Horizontal, thickness_px, color)`, the `horizontal`/`vertical` shorthands, or `Divider::m3(color)`, which uses the Material 3 defaults of a 1 px hairline inside a 16 px box (`DIVIDER_M3_THICKNESS_DP`, `DIVIDER_M3_SPACE_DP`). Builder methods include `space`, `thickness`, `indent`, `end_indent`, `color`, and `radius`; `Divider::new` leaves `space_px` as `None`, collapsing the box onto the hairline unless you call `space`.
+`Divider` is a thin decorative rule. It separates groups of content without changing their layout logic.
 
-In the demo, horizontal and vertical dividers are shown between sample blocks so you can compare hairline, spaced, indented, and rounded variants as you adjust the controls. The line color is resolved from the value you pass, so theme it with the design system's outline-variant color or the app's neutral border color to keep contrast readable in light and dark palettes. Dividers are marked `Pickable::IGNORE` and carry no focus or semantics of their own; they are purely visual. If a separator conveys structural grouping, pair it with proper headings or semantic grouping because assistive technology does not announce a divider. Note that `space` clamps to at least the line thickness, indents apply to the line as margins rather than to the outer box, and vertical dividers need a constrained-height parent to become visible.
+## Usage
+
+Construct one with `Divider::new(DividerAxis::Horizontal, thickness_px, color)`. Or use the `horizontal`/`vertical` shorthands. Or use `Divider::m3(color)`.
+
+`Divider::m3(color)` uses the Material 3 defaults. They are a `1 px` hairline inside a `16 px` box (`DIVIDER_M3_THICKNESS_DP`, `DIVIDER_M3_SPACE_DP`).
+
+## Options
+
+Builder methods include `space`, `thickness`, `indent`, `end_indent`, `color`, and `radius`.
+
+| Method | Effect |
+| --- | --- |
+| `.space(...)` | Sets the space. |
+| `.thickness(...)` | Sets the thickness. |
+| `.indent(...)` | Sets the indent. |
+| `.end_indent(...)` | Sets the end indent. |
+| `.color(...)` | Sets the color. |
+| `.radius(...)` | Sets the radius. |
+
+## Behaviour
+
+- Each divider owns a fixed-extent box centered on a line.
+- A horizontal divider spans the available width. A vertical divider fills the available height.
+- `Divider::new` leaves `space_px` as `None`. The box collapses onto the hairline unless you call `space`.
+- The line color is resolved from the value you pass. Theme it with the design system's outline-variant color or the app's neutral border color. This keeps contrast readable in light and dark palettes.
+- Indents apply to the line as margins. They do not apply to the outer box.
+
+## Accessibility
+
+- Dividers are marked `Pickable::IGNORE`. They carry no focus or semantics of their own. They are purely visual.
+- If a separator conveys structural grouping, pair it with proper headings or semantic grouping. Assistive technology does not announce a divider.
+
+## Limitations
+
+- `space` clamps to at least the line thickness.
+- Vertical dividers need a constrained-height parent to become visible.
 
 ## Interactive demo
 
@@ -12,7 +47,15 @@ In the demo, horizontal and vertical dividers are shown between sample blocks so
 
 ## Try it
 
-Click Axis to toggle horizontal and vertical dividers, Thickness to cycle 1, 2, and 4 px, Space to cycle 8, 16, 24, and 32, and Indent to cycle 0, 12, 24, and 40 (applied to both ends). Toggle Rounded to round the line caps and read the status line; below the interactive preview, compare the static `Divider::m3` and vertical divider examples.
+The demo shows horizontal and vertical dividers between sample blocks. Compare hairline, spaced, indented, and rounded variants as you adjust the controls.
+
+1. Click **Axis** to toggle horizontal and vertical dividers.
+2. Click **Thickness** to cycle `1`, `2`, and `4` px.
+3. Click **Space** to cycle `8`, `16`, `24`, and `32`.
+4. Click **Indent** to cycle `0`, `12`, `24`, and `40`. The indent is applied to both ends.
+5. Toggle **Rounded** to round the line caps. Read the status line.
+
+Below the interactive preview, compare the static `Divider::m3` and vertical divider examples.
 
 ## Minimal example
 

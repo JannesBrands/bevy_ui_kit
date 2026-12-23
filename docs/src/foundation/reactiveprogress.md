@@ -1,10 +1,38 @@
 # ReactiveProgress
 
-`ReactiveProgress<R>` drives a horizontal fill node's width from a numeric projection of a resource. Attach it to an entity with a `Node` using `ReactiveProgress::new(|state| -> f32)`, register the resource with `AppReactiveUiExt::register_reactive_resource::<R>()`, and nest that node inside a track whose width is set. Whenever the resource changes or the binding is newly added/changed, `sync_reactive_progress_system::<R>` computes the fraction, clamps it into `0.0..=1.0`, maps non-finite values to `0.0`, and writes `Node::width = Val::Percent(fraction * 100.0)` only if the percent differs from the current width. There is no separate minimum or maximum: scale the model into a fraction in the closure.
+`ReactiveProgress<R>` drives a horizontal fill node's width from a numeric projection of a resource. Use it for a read-only progress bar fill.
 
-The binding is deliberately only the fill geometry. It does not style a track, add rounded corners, choose a color, show a label, or animate width changes; those are host responsibilities, typically a parent container with a background and a child node carrying both a fill color and `ReactiveProgress`. The demo places a fill node inside a fixed-width track and pairs it with a `Progress: N%` readout plus `+25%`, `-25%`, and `Reset` buttons. The buttons step the resource by a quarter and clamp it to 0–100%, so the readout and bar share the same bounded value while the caption logs each action.
+## Usage
 
-Accessibility is not automatic. Because the component only writes `Node::width`, a screen reader sees a plain node unless you also publish progress semantics: use `SemanticsProperties` with role `ProgressIndicator` and a numeric range/value (and update the label or value when the state changes, for example via a `ReactiveEffect`). AccessKit treats a progress indicator as announcing a value without increment/decrement actions, which matches a read-only bar. Known limitations: only horizontal percent width is supported, there is no built-in indeterminate or vertical/radial mode, no implicit easing between values, and each resource change recomputes the binding.
+Attach it to an entity with a `Node` using `ReactiveProgress::new(|state| -> f32)`. Register the resource with `AppReactiveUiExt::register_reactive_resource::<R>()`.
+
+Nest that node inside a track whose width is set. Typically the parent container carries a background. The child node carries a fill color and `ReactiveProgress`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `ReactiveProgress::new(closure)` | Project the resource to a fraction |
+
+There is no separate minimum or maximum. Scale the model into a fraction in the closure.
+
+## Behaviour
+
+Whenever the resource changes, or the binding is newly added or changed, `sync_reactive_progress_system::<R>` recomputes the fraction. It clamps the fraction into `0.0..=1.0`. It maps non-finite values to `0.0`. It writes `Node::width = Val::Percent(fraction * 100.0)` only if the percent differs from the current width.
+
+The binding is deliberately only the fill geometry. It does not style a track, add rounded corners, choose a color, show a label, or animate width changes. Those are host responsibilities.
+
+In the demo, a fill node sits inside a fixed-width track. It is paired with a `Progress: N%` readout plus `+25%`, `-25%`, and `Reset` buttons. The buttons step the resource by a quarter and clamp it to `0–100%`. The readout and bar share the same bounded value. The caption logs each action.
+
+## Accessibility
+
+Accessibility is not automatic. The component only writes `Node::width`, so a screen reader sees a plain node. Publish progress semantics yourself with `SemanticsProperties`. Use role `ProgressIndicator` and a numeric range/value. Update the label or value when the state changes, for example via a `ReactiveEffect`.
+
+AccessKit treats a progress indicator as announcing a value without increment/decrement actions. That matches a read-only bar.
+
+## Limitations
+
+Only horizontal percent width is supported. There is no built-in indeterminate or vertical/radial mode. There is no implicit easing between values. Each resource change recomputes the binding.
 
 ## Interactive demo
 
@@ -14,7 +42,8 @@ Accessibility is not automatic. Because the component only writes `Node::width`,
 
 ## Try it
 
-Click `+25%` and `-25%` to step the fill bar and watch the `Progress` readout track the clamped percentage; repeated presses stop at 0% and 100%. Press `Reset` to drop the fill and readout to 0%.
+- Click `+25%` and `-25%` to step the fill bar. Watch the `Progress` readout track the clamped percentage. Repeated presses stop at `0%` and `100%`.
+- Press `Reset` to drop the fill and readout to `0%`.
 
 ## Minimal example
 

@@ -1,10 +1,39 @@
 # Center
 
-`Center` positions its children in the middle of both axes and mirrors Flutter's `Center`. `Center::new()` starts with center alignment on both axes and full-size `100%` extents, so it expands to fill a bounded parent; put it inside `SizedBox` or a sized `Container` to center within a specific area. `.width_factor(factor)` and `.height_factor(factor)` shrink-wrap an axis to that multiple of the child's extent at runtime, implementing Flutter's `Center(widthFactor: ..., heightFactor: ...)` behavior. Factors must be finite and non-negative and are debug-asserted; negative or non-finite values clamp to zero in release. An explicitly sized axis on the center wins and drops the factor for that axis.
+`Center` positions its children in the middle of both axes. It mirrors Flutter's `Center`. Use it to center children in a bounded parent.
 
-The runtime `AlignNode` marker lets `sync_sizing_boxes_system` expand unfactored full-size axes to a definite parent's pixels or release them back to `auto` on an unbounded axis such as a scroll view, and resolve factored sizes one frame later. Because that pass runs in `PostLayout`, a factor or parent-size change settles in the next layout pass.
+## Usage
 
-`Center` is the convenient preset over `Align::new(Alignment::Center)` and accepts the usual `Styled` surface and `ParentElement` children. Centering is visual only; keep focus and reading order consistent. In the demo, click **Cycle factors** to cycle the centered child's width and height factors from 1.2 to 1.6 to 2.4 and back inside a fixed 280×112 frame.
+`Center::new()` starts with center alignment on both axes and full-size `100%` extents.
+
+It expands to fill a bounded parent.
+
+Put it inside `SizedBox` or a sized `Container` to center within a specific area.
+
+It accepts the usual `Styled` surface and `ParentElement` children.
+
+## Options
+
+| Method | Effect |
+|---|---|
+| `.width_factor(factor)` | Width multiple of child extent |
+| `.height_factor(factor)` | Height multiple of child extent |
+
+## Behaviour
+
+- A factor shrink-wraps an axis to that multiple of the child's extent at runtime.
+- This implements Flutter's `Center(widthFactor: ..., heightFactor: ...)` behavior.
+- Factors must be finite and non-negative and are debug-asserted.
+- Negative or non-finite values clamp to zero in release.
+- An explicitly sized axis on the center wins and drops the factor for that axis.
+- The runtime `AlignNode` marker lets `sync_sizing_boxes_system` expand unfactored full-size axes to a definite parent's pixels.
+- It releases them back to `auto` on an unbounded axis such as a scroll view.
+- It resolves factored sizes one frame later.
+- That pass runs in `PostLayout`.
+- A factor or parent-size change settles in the next layout pass.
+- `Center` is the convenient preset over `Align::new(Alignment::Center)`.
+- Centering is visual only; keep focus and reading order consistent.
+- In the demo, click **Cycle factors** to cycle the centered child's width and height factors from `1.2` to `1.6` to `2.4` and back inside a fixed `280×112` frame.
 
 ## Interactive demo
 
@@ -14,7 +43,9 @@ The runtime `AlignNode` marker lets `sync_sizing_boxes_system` expand unfactored
 
 ## Try it
 
-Click **Cycle factors** to cycle both width and height factors of the centered 64×36 child through 1.2, 1.6, 2.4, and back to 1.2. The surrounding 280×112 frame and the child's fixed size stay unchanged, so only the `Center` box's wrap factor changes.
+Click **Cycle factors** to cycle both width and height factors of the centered `64×36` child through `1.2`, `1.6`, `2.4`, and back to `1.2`.
+
+The surrounding `280×112` frame and the child's fixed size stay unchanged, so only the `Center` box's wrap factor changes.
 
 ## Minimal example
 

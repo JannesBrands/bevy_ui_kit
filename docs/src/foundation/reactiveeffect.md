@@ -1,10 +1,42 @@
 # ReactiveEffect
 
-`ReactiveEffect<R>` is the general-purpose rebuild and side-effect binding. Construct it with `ReactiveEffect::new(|state, commands, entity| ...)` and register the resource with `AppReactiveUiExt::register_reactive_resource::<R>()`. The callback runs once when the component is added and again whenever the bound resource changes, never on idle frames. It receives `&R`, `&mut Commands`, and the effect entity, giving it full control over a derived subtree: typically it calls `commands.entity(entity).despawn_children()` and then spawns fresh rows or widgets derived from the current state. This is Bevy's equivalent of Flutter's `ListenableBuilder` when a leaf binding such as `ReactiveText` or `ReactiveBuilder` is not enough.
+`ReactiveEffect<R>` is the general-purpose rebuild and side-effect binding. It is Bevy's equivalent of Flutter's `ListenableBuilder` when a leaf binding is not enough. Use it when a resource change should rebuild a derived subtree through commands.
 
-The difference from `ReactiveBuilder` is that `ReactiveEffect` mutates the world through commands instead of returning a `ReactiveOutput`; it does not diff or track a previous root for you. It still captures the ambient `TextDirection` at construction (`with_direction` overrides it) and supports `with_on_dispose(|entity| ...)`. The dispose callback runs exactly once when the component is removed or the entity despawns, on both remove and despawn lifecycle paths, and is the place to log cleanup or release handles. Because it runs inside a Bevy lifecycle hook it cannot issue commands itself. The demo ties an effect to an item count and highlight flag: `Add item`, `Remove item`, and `Toggle highlight` each rebuild a row of numbered tiles plus a rebuild label, while a caption reports the last action.
+## Usage
 
-For accessibility, remember that despawning children also destroys their semantics and focus state; prefer updating stable entities with leaf bindings when a list or status label should keep keyboard focus. Limitations: every resource change triggers a full callback even if the derived output is identical (equality gating requires a `ValueNotifier`), the closure must be `Send + Sync + 'static`, and cleanup of spawned children and ownership of the subtree are entirely the caller's responsibility.
+Construct it with `ReactiveEffect::new(|state, commands, entity| ...)`. Register the resource with `AppReactiveUiExt::register_reactive_resource::<R>()`.
+
+The callback runs once when the component is added. It runs again whenever the bound resource changes. It never runs on idle frames.
+
+It receives `&R`, `&mut Commands`, and the effect entity. You have full control over a derived subtree. Typically the callback calls `commands.entity(entity).despawn_children()` and then spawns fresh rows or widgets derived from the current state.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `ReactiveEffect::new(closure)` | Set the rebuild callback |
+| `with_direction(...)` | Override the captured ambient `TextDirection` |
+| `with_on_dispose(...)` | Run a callback exactly once when the component is removed or its entity despawns |
+
+## Behaviour
+
+Unlike `ReactiveBuilder`, `ReactiveEffect` mutates the world through commands. It does not return a `ReactiveOutput`. It does not diff or track a previous root for you.
+
+It still captures the ambient `TextDirection` at construction. `with_direction` overrides it.
+
+The dispose callback runs exactly once when the component is removed or the entity despawns. It covers both remove and despawn lifecycle paths. Use it to log cleanup or release handles. Because it runs inside a Bevy lifecycle hook, it cannot issue commands itself.
+
+In the demo, an effect is tied to an item count and a highlight flag. `Add item`, `Remove item`, and `Toggle highlight` each rebuild a row of numbered tiles plus a rebuild label. A caption reports the last action.
+
+## Accessibility
+
+Despawning children also destroys their semantics and focus state. Prefer updating stable entities with leaf bindings such as `ReactiveText` when a list or status label should keep keyboard focus.
+
+## Limitations
+
+Every resource change triggers a full callback, even if the derived output is identical. Equality gating requires a `ValueNotifier`.
+
+The closure must be `Send + Sync + 'static`. Cleanup of spawned children and ownership of the subtree are entirely the caller's responsibility.
 
 ## Interactive demo
 
@@ -14,7 +46,9 @@ For accessibility, remember that despawning children also destroys their semanti
 
 ## Try it
 
-Press `Add item` and `Remove item` and watch the effect rebuild its numbered tile row and update the `Effect rebuild #N` label; adding caps the model at six items and removing stops at zero. Press `Toggle highlight` to switch the tile color and confirm the rebuild line notes when the state is highlighted. The caption reports each action, and idle frames trigger no extra rebuilds.
+- Press `Add item` and `Remove item`. Watch the effect rebuild its numbered tile row and update the `Effect rebuild #N` label. Adding caps the model at six items. Removing stops at zero.
+- Press `Toggle highlight` to switch the tile color. Confirm the rebuild line notes when the state is highlighted.
+- The caption reports each action. Idle frames trigger no extra rebuilds.
 
 ## Minimal example
 

@@ -1,10 +1,37 @@
 # AspectRatio
 
-`AspectRatio` constrains its children to a width-over-height ratio and mirrors Flutter's `AspectRatio`. Construct it with `AspectRatio::new(ratio)`, where the ratio is width divided by height; the type default is `1.0`. The ratio is asserted finite and positive in debug builds, and non-positive or non-finite values disable the constraint rather than producing invalid layout. Children are laid out tight against the computed box, so an auto-sized child fills to `100%` while an explicit child size loses against the ratio-constrained size.
+`AspectRatio` constrains its children to a width-over-height ratio. It mirrors Flutter's `AspectRatio`. Use it when children must keep a fixed shape.
 
-When both axes are left auto, the runtime `AspectRatioNode` marker lets `sync_sizing_boxes_system` apply Flutter's `_applyAspectRatio` iteration to the reconstructed incoming interval: it chooses the largest allowed width first (or the height when width is unbounded), then respects maxima and minima in order, and writes pixel extents. Tight incoming constraints return the smallest allowed size, and a doubly unbounded interval releases the box back to layout fallback because no size can be derived. An explicitly sized axis keeps the engine's built-in ratio behavior instead. Because this is a `PostLayout` runtime pass, the fitted size settles one layout pass after a resize or parent change.
+## Usage
 
-`AspectRatio` shapes the box only; it does not letterbox or scale content inside it — use `FittedBox` for that. In the demo, click **Cycle ratio** to cycle the `AspectRatio` box through 2:1, 1:1, and 1:2 inside a fixed 280×112 centered frame.
+Construct it with `AspectRatio::new(ratio)`.
+
+The ratio is width divided by height.
+
+The type default is `1.0`.
+
+Children are laid out tight against the computed box.
+
+An auto-sized child fills to `100%`.
+
+An explicit child size loses against the ratio-constrained size.
+
+## Behaviour
+
+- The ratio is asserted finite and positive in debug builds.
+- Non-positive or non-finite values disable the constraint rather than producing invalid layout.
+- When both axes are left auto, the runtime `AspectRatioNode` marker lets `sync_sizing_boxes_system` apply Flutter's `_applyAspectRatio` iteration to the reconstructed incoming interval.
+- It chooses the largest allowed width first (or the height when width is unbounded).
+- It then respects maxima and minima in order.
+- It writes pixel extents.
+- Tight incoming constraints return the smallest allowed size.
+- A doubly unbounded interval releases the box back to layout fallback because no size can be derived.
+- An explicitly sized axis keeps the engine's built-in ratio behavior instead.
+- This is a `PostLayout` runtime pass.
+- The fitted size settles one layout pass after a resize or parent change.
+- `AspectRatio` shapes the box only.
+- It does not letterbox or scale content inside it — use `FittedBox` for that.
+- In the demo, click **Cycle ratio** to cycle the `AspectRatio` box through `2:1`, `1:1`, and `1:2` inside a fixed `280×112` centered frame.
 
 ## Interactive demo
 
@@ -14,7 +41,11 @@ When both axes are left auto, the runtime `AspectRatioNode` marker lets `sync_si
 
 ## Try it
 
-Click **Cycle ratio** to cycle the width-over-height ratio through 2.0, 1.0, and 0.5 and watch the centered AspectRatio box reshape inside its fixed 280×112 parent while its caption updates from `2 : 1` to `1 : 1` and `1 : 2`. The demo has no ratio slider or parent-resize control.
+Click **Cycle ratio** to cycle the width-over-height ratio through `2.0`, `1.0`, and `0.5`.
+
+Watch the centered `AspectRatio` box reshape inside its fixed `280×112` parent while its caption updates from `2 : 1` to `1 : 1` and `1 : 2`.
+
+The demo has no ratio slider or parent-resize control.
 
 ## Minimal example
 

@@ -1,10 +1,43 @@
 # FittedBox
 
-`FittedBox` scales and positions a single child inside itself, mirroring Flutter's `FittedBox`. Start with `FittedBox::new()` and configure `.fit(FittedBoxFit)`, `.alignment(Alignment)`, and `.clip(bool)`. `FittedBoxFit` provides `Contain` (the default, scale uniformly to fit entirely), `Cover` (scale uniformly to cover and crop overflow), `Fill` (distort to fill), `FitWidth`, `FitHeight`, `None` (never scale, crop or letterbox), and `ScaleDown` (shrink to fit but never enlarge). Defaults follow Flutter: contain fit, centered alignment, and `clip(false)`, since Flutter's default clip behavior is `Clip.none`; `.clip(true)` maps to a hard edge clip because antialiased clip modes have no `bevy_ui` equivalent.
+`FittedBox` scales and positions a single child inside itself. It mirrors Flutter's `FittedBox`. Use it to fit a child to a box.
 
-The child is laid out once at natural size with unbounded constraints and is not resized: `sync_fitted_boxes_system` reproduces the paint transform with a `UiTransform` scale and center-pivot-compensated translation on the child root, keeping `ComputedNode` at natural size, and picking follows the transform. That pass runs in `PostLayout`, so fitting settles one layout pass after a resize, and the outer box owns extents only when both axes are auto. Only the first child root is fitted; extra children remain at natural size in the inner row, and an absolutely positioned first child is measured but not transformed. A transform on the child root itself loses its translation and scale to the fit, so compose transforms on a wrapper inside instead.
+## Usage
 
-In the demo, the FITTED label sits inside a fixed 180×70 box; click **Cycle fit** to cycle its `FittedBoxFit` mode through `Contain`, `Cover`, `FitWidth`, `Fill`, and back to `Contain`.
+Start with `FittedBox::new()`. Add one child.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.fit(FittedBoxFit)` | Sets how the child scales. The default is `Contain`. |
+| `.alignment(Alignment)` | Sets the position. The default is centred. |
+| `.clip(bool)` | Sets clipping. The default is `clip(false)`. |
+
+Defaults follow Flutter. The default clip behaviour is `Clip.none`. `.clip(true)` maps to a hard edge clip.
+
+`FittedBoxFit` values:
+
+`Contain` scales uniformly to fit entirely. It is the default. `Cover` scales uniformly to cover. It crops overflow. `Fill` distorts the child to fill.
+`FitWidth` shows the full width. It crops or letterboxes vertically. `FitHeight` shows the full height. It crops or letterboxes horizontally.
+- `None` never scales. It crops or letterboxes.
+- `ScaleDown` shrinks to fit. It never enlarges.
+
+## Behaviour
+
+The child is laid out once at natural size. It uses unbounded constraints. It is not resized. `sync_fitted_boxes_system` applies a `UiTransform` scale to the child root. It adds centre-pivot-compensated translation.
+
+`ComputedNode` stays at natural size. Picking follows the transform. The pass runs in `PostLayout`. Fitting settles one layout pass after a resize.
+- The outer box owns extents only when both axes are auto.
+
+In the demo, the FITTED label sits inside a fixed `180×70` box. Alignment stays centred. Clipping stays off.
+
+## Limitations
+
+- Only the first child root is fitted. Extra children stay at natural size in the inner row.
+- An absolutely positioned first child is measured. It is not transformed.
+- A transform on the child root loses its translation and scale to the fit. Compose transforms on a wrapper inside instead.
+- Antialiased clip modes have no `bevy_ui` equivalent.
 
 ## Interactive demo
 
@@ -14,7 +47,10 @@ In the demo, the FITTED label sits inside a fixed 180×70 box; click **Cycle fit
 
 ## Try it
 
-Click **Cycle fit** to cycle the fixed 180×70 box through `Contain`, `Cover`, `FitWidth`, and `Fill` and watch the 44 pt FITTED label scale and crop. Alignment stays centered and clipping stays off; the demo has no sizing, alignment, clipping, `FitHeight`, `None`, or `ScaleDown` controls.
+1. Click **Cycle fit**. The fixed `180×70` box moves through `Contain`, `Cover`, `FitWidth`, and `Fill`, then back to `Contain`.
+2. Watch the `44 pt` FITTED label scale and crop.
+
+The demo has no sizing controls. It has no alignment or clipping controls. It has no `FitHeight`, `None`, or `ScaleDown` controls.
 
 ## Minimal example
 

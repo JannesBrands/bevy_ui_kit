@@ -1,10 +1,48 @@
 # AnimatedScale
 
-`AnimatedScale` uniformly scales a node, mirroring Flutter's widget. Create it with `AnimatedScale::new(scale, duration)` for timed transitions or `AnimatedScale::new_spring(scale, spring)` for a spring driver, and optionally set the starting multiplier with `.scale(f32)`. A value of `1.0` is the node's natural size. The builder spawns an `AnimatedTransformState` with an initial `UiTransform`, and supports `.duration(...)`, `.curve(...)`, `.on_end(bool)`, styling, and children. The transform is paint-only, so scaled content does not change its layout footprint and scales around the node centre.
+`AnimatedScale` uniformly scales a node. Use it to grow or shrink a child in place.
 
-Retarget the spawned entity's `AnimatedTransformState` with `set_target_scale(scale)` for uniform scaling, or use `set_target_scale_xy(x, y)` for non-uniform scaling directly on the state. Explicit timed transitions are available through `set_timed_scale(scale, duration, curve)` and `set_timed_scale_xy(x, y, duration, curve)`, and `scale_value()` returns the rendered `Option<Vec2>`. Timed transitions default to `EasingCurve::Linear`, emit `AnimatedPrimitiveCompleted` once when the timed transform group settles, and can suppress that event with `.on_end(false)`. Retargeting any transform property re-bases the existing timed group from rendered values.
+## Usage
 
-The demo toggles a single tile between scale `1.00` and `1.35` over `0.5 s` with `EaseOutBack`, letting you observe the slight overshoot while surrounding layout stays fixed. The status line reports the target scale and completion. Under `UiMotionConfig`, timed scale follows `ReducedMotionStyle::Scale` or `Snap`, while spring scale snaps immediately when reduced motion is active. Flutter's alignment property is not modelled; scaling happens around the node centre. Because scale affects painted size only, watch for overlap with neighbouring content when scaling above `1.0`.
+Create it with `AnimatedScale::new(scale, duration)` for a timed transition. Use `AnimatedScale::new_spring(scale, spring)` for a spring driver.
+
+Optionally set the starting multiplier with `.scale(f32)`. `1.0` is the natural size.
+
+The builder spawns an `AnimatedTransformState` with an initial `UiTransform`. It supports `.duration(...)`, `.curve(...)`, `.on_end(bool)`, styling, and children.
+
+Retarget with `set_target_scale(scale)` on `AnimatedTransformState`. Use `set_target_scale_xy(x, y)` on the state for non-uniform scaling. `scale_value()` returns the rendered `Option<Vec2>`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.scale(f32)` | Set the starting multiplier. |
+| `.duration(...)` | Set the timed duration. |
+| `.curve(...)` | Set the timed curve. The default is `EasingCurve::Linear`. |
+| `.on_end(false)` | Suppress `AnimatedPrimitiveCompleted`. |
+| `set_timed_scale(scale, duration, curve)` | Run an explicit timed transition. |
+| `set_timed_scale_xy(x, y, duration, curve)` | Run an explicit timed transition per axis. |
+
+## Behaviour
+
+### Layout
+
+The transform is paint-only. Scaled content keeps its layout footprint. Scaling is around the node centre.
+
+### Motion and events
+
+Timed transitions emit `AnimatedPrimitiveCompleted` once when the timed transform group settles. `.on_end(false)` suppresses the event.
+
+Retarget any transform property and the timed group re-bases from rendered values.
+
+Under `UiMotionConfig`, timed scale follows `ReducedMotionStyle::Scale` or `Snap`. Spring scale snaps at once when reduced motion is active.
+
+## Limitations
+
+- Flutter's alignment property is not modelled. Scaling is around the node centre.
+- Scale affects painted size only. Watch for overlap with neighbouring content above `1.0`.
+
+The demo status line reports the target scale and completion.
 
 ## Interactive demo
 
@@ -14,7 +52,9 @@ The demo toggles a single tile between scale `1.00` and `1.35` over `0.5 s` with
 
 ## Try it
 
-Press **Scale up / down** to toggle the tile between `1.00` and `1.35`, watching the `EaseOutBack` curve briefly overshoot the target. Press it again mid-transition to retarget from the current scale, note that surrounding layout does not move, and watch the status line report the target and completion.
+- Press **Scale up / down**. The tile toggles between `1.00` and `1.35` over `0.5 s` with `EaseOutBack`. The curve briefly overshoots the target.
+- Press again mid-transition to retarget from the current scale. Surrounding layout does not move.
+- Watch the status line for the target and completion.
 
 ## Minimal example
 

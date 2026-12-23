@@ -1,10 +1,37 @@
 # SliverFixedExtentList
 
-`SliverFixedExtentList` is the uniformly sized list sliver. The pure value is `SliverFixedExtentList::new(item_extent_px, item_count)`; it exposes `item_offset(index)` as `index * item_extent_px`, `window_range(...)` by simple division, and a total scroll extent of `item_extent_px * item_count`. Constant-size arithmetic makes placement and window lookup O(1) and avoids the prefix-sum table required by `SliverList`.
+`SliverFixedExtentList` is the uniformly sized list sliver. Use it when every row has the same main-axis extent. Constant-size arithmetic keeps placement and window lookup at `O(1)`.
 
-In `CustomScrollView`, use `SliverSection::fixed_extent_list(item_extent_px, item_count, build_item)`. Only items inside the viewport plus cache extent are materialized; each builds under the section container and is positioned at its uniform offset. The factory should keep content within that fixed main-axis extent, and the viewport sync places the leading edge while cross-axis sizing is tight to the section. Cache extent comes from `.cache_extent_px(...)` on the view, defaulting to the usual viewport-derived cache.
+## Usage
 
-The demo shows 60 uniform 34 px rows (2,040 px total) in a 760 × 230 px viewport with a scrollbar, and the caption reports `item_offset(30) = 1,020 px`. **Top** jumps to zero, **Animate to item 30** animates to 1,020 px over 0.3 s, and **Jump to end** jumps to 1,810 px. Scroll roots retain AccessKit semantics and `semantic_child_count` reports the item count. Benefits are predictable geometry, cheap indexing, and stable scrollbar extents; costs are loss of variable row heights and the need to rebuild the section when item count or extent policy changes. For mixed heights use `SliverList` or `SliverMeasuredList`, and for two-axis tiles use `SliverGrid`.
+The pure value is `SliverFixedExtentList::new(item_extent_px, item_count)`. In a `CustomScrollView`, build the section with `SliverSection::fixed_extent_list(item_extent_px, item_count, build_item)`. Each item builds under the section container.
+
+Its helpers are plain arithmetic. `item_offset(index)` is `index * item_extent_px`. `window_range(...)` uses simple division. The total scroll extent is `item_extent_px * item_count`. This avoids the prefix-sum table that `SliverList` needs.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.cache_extent_px(...)` | Sets the cache extent on the view. It defaults to the usual viewport-derived cache. |
+
+Only items inside the viewport plus the cache extent are materialized. The factory should keep each item's content within the fixed main-axis extent. The viewport sync places the leading edge. Cross-axis sizing is tight to the section.
+
+## Behaviour
+
+The demo shows `60` uniform `34 px` rows, for `2,040 px` total, in a `760 × 230 px` viewport with a scrollbar. The caption reports `item_offset(30) = 1,020 px`.
+
+**Top** jumps to zero. **Animate to item 30** animates to `1,020 px` over `0.3 s`. **Jump to end** jumps to `1,810 px`. You get predictable geometry, cheap indexing, and stable scrollbar extents.
+
+## Accessibility
+
+Scroll roots retain AccessKit semantics. `semantic_child_count` reports the item count.
+
+## Limitations
+
+- Uniform rows only, so variable row heights are lost.
+- Rebuild the section when the item count or the extent policy changes.
+
+For mixed heights use `SliverList` or `SliverMeasuredList`. For two-axis tiles use `SliverGrid`.
 
 ## Interactive demo
 
@@ -14,7 +41,9 @@ The demo shows 60 uniform 34 px rows (2,040 px total) in a 760 × 230 px viewpor
 
 ## Try it
 
-Scroll through the sixty 34 px rows and note that only items in the cache window are materialized. Press **Animate to item 30** to watch the uniform rows pass by, **Jump to end** to jump to item 60, and **Top** to return to item 1.
+- Scroll through the sixty `34 px` rows. Note that only items in the cache window are materialized.
+- Press **Animate to item 30** to watch the uniform rows pass by.
+- Press **Jump to end** to jump to item `60`, then **Top** to return to item `1`.
 
 ## Minimal example
 

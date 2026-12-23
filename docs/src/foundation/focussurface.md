@@ -1,8 +1,42 @@
 # FocusSurface
 
-`FocusSurface` binds a string focus ID to an entity, mirroring Flutter's `Focus` widget at the entity-binding layer. Create it with `FocusSurface::new(id)` and chain options: `autofocus(bool)` takes focus on first sync only when the enclosing scope has no focused child (first autofocus wins); `skip_traversal(bool)` keeps the ID focusable while excluding it from Tab traversal; `tab_index(i32)` sets an explicit Bevy sequential index; `order_key(FocusOrderKey::numeric(f64) / lexical(...))` assigns an ordered-traversal key; `tab_group(order, modal)` marks a Bevy tab group for descendant surfaces; and `descendants_focusable`, `descendants_traversable`, `can_request_focus`, or `exclude_focus` control subtree focus behavior. The spawned entity receives `FocusId`, `FocusSurfaceState`, and a derived Bevy `TabIndex`.
+`FocusSurface` binds a string focus ID to an entity. It mirrors Flutter's `Focus` widget at the entity-binding layer. Use it to make an entity focusable.
 
-The sync pass registers each surface in the `FocusScopeState` resource, records the ID-to-entity binding in `FocusEntityMap`, links nested surfaces, and mirrors focus bidirectionally with Bevy's `InputFocus` through `mirror_input_focus_system`. While Bevy's native tab engine is registered, the scope's effective traversal order is published as distinct `TabIndex` ranks on bound surfaces (explicit builder indices stay exempt), so ordinary Tab and Shift+Tab work once a `TabGroup` ancestor gathers them; headless or foundation-only hosts fall back to polling traversal. In the demo, Alpha autofocuses, Beta is marked `skip_traversal` so Tab skips it while clicking still focuses it, and Gamma is a normal traversable surface; press Tab or Shift+Tab or click a card to see the focused card highlight and status readout. Focus surfaces paint no focus ring, so style the focused state from your own theme and provide visible focus indicators for keyboard users. Runtime mutation supports changing the ID and flags, but autofocus never re-fires and clearing a previously set `order_key` is not supported.
+## Usage
+
+Create it with `FocusSurface::new(id)`. The spawned entity receives `FocusId`, `FocusSurfaceState`, and a derived Bevy `TabIndex`.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `autofocus(bool)` | Takes focus on first sync. It does so only when the enclosing scope has no focused child. First autofocus wins. |
+| `skip_traversal(bool)` | Keeps the ID focusable. It excludes the ID from Tab traversal. |
+| `tab_index(i32)` | Sets an explicit Bevy sequential index. |
+| `order_key(FocusOrderKey::numeric(f64) / lexical(...))` | Assigns an ordered-traversal key. |
+| `tab_group(order, modal)` | Marks a Bevy tab group for descendant surfaces. |
+| `descendants_focusable` | Controls subtree focus behaviour. |
+| `descendants_traversable` | Controls subtree focus behaviour. |
+| `can_request_focus` | Controls subtree focus behaviour. |
+| `exclude_focus` | Controls subtree focus behaviour. |
+
+## Behaviour
+
+The sync pass registers each surface in the `FocusScopeState` resource. It records the ID-to-entity binding in `FocusEntityMap`. It links nested surfaces. It mirrors focus with Bevy's `InputFocus`, in both directions, through `mirror_input_focus_system`.
+While Bevy's native tab engine is registered, the effective traversal order is published as distinct `TabIndex` ranks on bound surfaces. Explicit builder indices stay exempt. Ordinary Tab and Shift+Tab then work once a `TabGroup` ancestor gathers the surfaces.
+- Headless or foundation-only hosts fall back to polling traversal.
+- Runtime mutation supports changing the ID and flags.
+
+In the demo, Alpha autofocuses. Beta uses `skip_traversal`, so Tab skips it. Clicking still focuses it. Gamma is a normal traversable surface. Press Tab or Shift+Tab, or click a card. The focused card highlights. The status readout updates.
+
+## Accessibility
+
+Focus surfaces paint no focus ring. Style the focused state from your own theme. Provide visible focus indicators for keyboard users.
+
+## Limitations
+
+- Autofocus never re-fires.
+- Clearing a previously set `order_key` is not supported.
 
 ## Interactive demo
 
@@ -12,7 +46,9 @@ The sync pass registers each surface in the `FocusScopeState` resource, records 
 
 ## Try it
 
-Press Tab and Shift+Tab to move between Alpha and Gamma, noting that Beta is skipped by Tab, then click Beta to confirm a `skip_traversal` surface can still receive focus. Click any card to focus it and watch the card highlight and status line report which surface gained focus.
+1. Press Tab and Shift+Tab. Move between Alpha and Gamma. Beta is skipped by Tab.
+2. Click Beta. A `skip_traversal` surface can still receive focus.
+3. Click any card to focus it. Watch the card highlight. The status line reports which surface gained focus.
 
 ## Minimal example
 

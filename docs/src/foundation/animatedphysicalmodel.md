@@ -1,10 +1,47 @@
 # AnimatedPhysicalModel
 
-`AnimatedPhysicalModel` mirrors Flutter's widget for animating elevation, fill colour, shadow colour, and corner radius together. Create it with `AnimatedPhysicalModel::new(PhysicalModelStyle::new(elevation, color, shadow_color, border_radius), duration)`; the initial target is applied immediately at spawn. Configure the transition with `.duration(...)`, `.curve(...)` (linear by default), and `.on_end(bool)`. Static geometry options are `.shape(PhysicalModelShape::Rectangle | PhysicalModelShape::Circle)` and `.clip_behavior(UiClipBehavior)`. Colours can be excluded from tweening with `.animate_color(false)` or `.animate_shadow_color(false)`.
+`AnimatedPhysicalModel` animates elevation, fill colour, shadow colour, and corner radius together. Use it for a card or tile that lifts and restyles at once.
 
-Retarget the spawned `AnimatedPhysicalModelState` with `set_target(style)`, `set_timed(style, duration, curve)`, or the per-property helpers `set_target_elevation`, `set_target_color`, `set_target_shadow_color`, and `set_target_border_radius`. Elevation maps generically to a single `BoxShadow` layer: vertical offset is `elevation * 0.5`, blur radius is `elevation * 1.5`, and zero elevation paints no shadow. Changing any animated property re-bases the whole timed group and emits `AnimatedPrimitiveCompleted` once at settle. A circle uses `BorderRadius::MAX` at spawn and ignores animated radius writes; disabled colour tweens snap on retarget and do not join the timed group.
+## Usage
 
-The demo switches a single tile between a low blue style (elevation `4`, radius `18`, shadow alpha `0.45`) and an elevated orange style (elevation `22`, radius `44`, shadow alpha `0.55`) over `0.5 s` with `EaseOutCubic`. The status line names the active style and completion. Under `UiMotionConfig`, timed transitions follow `ReducedMotionStyle::Scale` or `Snap`. This widget has only a timed builder and no spring constructor, and `shape` and `clip_behavior` are intentionally static rather than animated, matching Flutter.
+Create it with `AnimatedPhysicalModel::new(PhysicalModelStyle::new(elevation, color, shadow_color, border_radius), duration)`. The initial target applies at spawn.
+
+Retarget the spawned `AnimatedPhysicalModelState` with `set_target(style)` or `set_timed(style, duration, curve)`. Use `set_target_elevation`, `set_target_color`, `set_target_shadow_color`, or `set_target_border_radius` for one property.
+
+## Options
+
+| Method | Effect |
+| --- | --- |
+| `.duration(...)` | Set the transition duration. |
+| `.curve(...)` | Set the curve. The default is linear. |
+| `.on_end(bool)` | Emit `AnimatedPrimitiveCompleted` at settle. |
+| `.shape(...)` | Set `PhysicalModelShape::Rectangle` or `PhysicalModelShape::Circle`. Static. |
+| `.clip_behavior(UiClipBehavior)` | Set clipping. Static. |
+| `.animate_color(false)` | Exclude fill colour from tweening. |
+| `.animate_shadow_color(false)` | Exclude shadow colour from tweening. |
+
+## Behaviour
+
+### Theming
+
+Elevation maps to one `BoxShadow` layer. The vertical offset is `elevation * 0.5`. The blur radius is `elevation * 1.5`. Zero elevation paints no shadow.
+
+A circle uses `BorderRadius::MAX` at spawn. It ignores animated radius writes.
+
+### Motion and events
+
+Changing any animated property re-bases the whole timed group. `AnimatedPrimitiveCompleted` emits once at settle.
+
+Disabled colour tweens snap on retarget. They do not join the timed group.
+
+Under `UiMotionConfig`, timed transitions follow `ReducedMotionStyle::Scale` or `Snap`.
+
+## Limitations
+
+- There is no spring constructor. Only the timed builder exists.
+- `shape` and `clip_behavior` are static. They do not animate, matching Flutter.
+
+The demo status line names the active style and completion.
 
 ## Interactive demo
 
@@ -14,7 +51,9 @@ The demo switches a single tile between a low blue style (elevation `4`, radius 
 
 ## Try it
 
-Press **Elevate / flatten** to alternate between the low blue style and the elevated orange style, watching elevation, corner radius, fill colour, and shadow change together. Press it again mid-transition to retarget, and read the status line for the current style values and completion.
+- Press **Elevate / flatten**. The tile switches between a low blue style (elevation `4`, radius `18`, shadow alpha `0.45`) and an elevated orange style (elevation `22`, radius `44`, shadow alpha `0.55`) over `0.5 s` with `EaseOutCubic`.
+- Watch elevation, corner radius, fill colour, and shadow change together.
+- Press again mid-transition to retarget. Read the status line for the current style values and completion.
 
 ## Minimal example
 

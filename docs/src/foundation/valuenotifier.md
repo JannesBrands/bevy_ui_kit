@@ -1,10 +1,66 @@
 # ValueNotifier
 
-`ValueNotifier<T>` is an equality-gated `Resource` wrapper for state that drives the reactive foundation bindings. A plain Bevy resource notifies every observer on any mutable touch, even when a system writes the same value back; `ValueNotifier` fixes that by routing writes through `ValueNotifier::set(&mut notifier, next)`. The setter compares against the current value on the bypassed change-detection path, returns `false` and leaves the change tick untouched when the values are equal, and stores the new value plus flags the resource changed exactly once when they differ. That makes same-value writes free for `ReactiveText`, `ReactiveVisible`, `ReactiveProgress`, `ReactiveEffect`, `ReactiveBuilder`, and `KeyedList`.
+`ValueNotifier<T>` holds state for reactive bindings. Use it when a value must notify observers only on real change.
 
-The wrapper derives `Resource`, `Clone`, `Default`, `PartialEq`, and `Eq` (when `T` does), exposes `new`, `get`, `into_inner`, and `Deref`, and also offers `set_value` for a plain `&mut` holder outside a system. Register the notifier type itself with `AppReactiveUiExt::register_reactive_resource::<ValueNotifier<T>>()` and bind systems to `ValueNotifier<T>`; reading through the deref reaches the inner `T` directly. The demo pairs `Increment`, `Set same value`, and `Reset` buttons with a bound `Count` label and a status log: each button logs the boolean returned by `set`, so `Set same value` shows `notified=false; no tick bump` while `Increment` and `Reset` update the label when the value actually changes.
+It is an equality-gated `Resource` wrapper.
 
-Accessibility-wise, treat the notifier as model state only: announcements are separate, so a status message built from a notifier still needs meaningful text or an explicit `announce` call. Note the main limitation of the ergonomics: taking a `ResMut` and mutating through `DerefMut` already bumps the change tick, so always write through `set` (or use `set_value` on owned state) to benefit from equality gating. `ValueNotifier` also keeps no subscriber list and emits no events of its own; Bevy change detection is the entire notification mechanism.
+A plain Bevy resource notifies on any mutable touch, even for the same value.
+
+`ValueNotifier` fixes that.
+
+## Usage
+
+Route writes through `ValueNotifier::set(&mut notifier, next)`.
+
+The setter compares against the current value on the bypassed change-detection path.
+
+If equal, it returns `false` and leaves the change tick untouched.
+
+If different, it stores the new value and flags the resource changed exactly once.
+
+That makes same-value writes free for `ReactiveText`, `ReactiveVisible`, `ReactiveProgress`, `ReactiveEffect`, `ReactiveBuilder`, and `KeyedList`.
+
+Register the type with `AppReactiveUiExt::register_reactive_resource::<ValueNotifier<T>>()`.
+
+Bind systems to `ValueNotifier<T>`.
+
+Reading through the deref reaches the inner `T` directly.
+
+The wrapper derives `Resource`, `Clone`, `Default`, `PartialEq`, and `Eq` when `T` does.
+
+It exposes `new`, `get`, `into_inner`, and `Deref`.
+
+It also offers `set_value` for a plain `&mut` holder outside a system.
+
+### Demo contents
+
+The demo pairs `Increment`, `Set same value`, and `Reset` buttons with a bound `Count` label and a status log.
+
+Each button logs the boolean returned by `set`.
+
+`Set same value` shows `notified=false; no tick bump`.
+
+`Increment` and `Reset` update the label when the value actually changes.
+
+## Accessibility
+
+Treat the notifier as model state only.
+
+Announcements are separate.
+
+A status message built from a notifier still needs meaningful text or an explicit `announce` call.
+
+## Limitations
+
+Taking a `ResMut` and mutating through `DerefMut` already bumps the change tick.
+
+Always write through `set`, or use `set_value` on owned state, to benefit from equality gating.
+
+`ValueNotifier` keeps no subscriber list.
+
+It emits no events of its own.
+
+Bevy change detection is the entire notification mechanism.
 
 ## Interactive demo
 
@@ -14,7 +70,12 @@ Accessibility-wise, treat the notifier as model state only: announcements are se
 
 ## Try it
 
-Press `Set same value` repeatedly and confirm the bound `Count` label does not move while the log reports `notified=false; no tick bump`. Then press `Increment` or `Reset` and watch the bound `ReactiveText` label refresh while the log reports whether `set` returned `true` or `false`.
+- Press `Set same value` repeatedly.
+- Confirm the bound `Count` label does not move.
+- Check the log reports `notified=false; no tick bump`.
+- Press `Increment` or `Reset` and watch the bound `ReactiveText` label refresh.
+
+The log reports whether `set` returned `true` or `false`.
 
 ## Minimal example
 
