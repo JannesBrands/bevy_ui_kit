@@ -824,13 +824,25 @@ impl Md3FontRegistry {
         role: FontRole,
         weight: u16,
     ) -> Option<&'a Handle<Font>> {
-        primary
-            .and_then(|name| self.font_by_name(name, weight))
-            .or_else(|| {
-                fallbacks
-                    .iter()
-                    .find_map(|name| self.font_by_name(name, weight))
-            })
+        self.font_for_names(
+            primary
+                .into_iter()
+                .chain(fallbacks.iter().map(String::as_str)),
+            role,
+            weight,
+        )
+    }
+
+    /// Returns the font of the first registered name in `names`, else the
+    /// font of `role`.
+    pub(crate) fn font_for_names<'n>(
+        &self,
+        mut names: impl Iterator<Item = &'n str>,
+        role: FontRole,
+        weight: u16,
+    ) -> Option<&Handle<Font>> {
+        names
+            .find_map(|name| self.font_by_name(name, weight))
             .or_else(|| self.font(role, weight))
     }
 

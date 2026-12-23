@@ -45,7 +45,7 @@ use crate::foundations::theme::{
     MAX_TEXT_SCALE, MAX_THEME_CONTEXT_DEPTH, MIN_TEXT_SCALE, Md3Theme, ThemeTextColor,
     nearest_mapped, sanitize_text_scale_range,
 };
-use crate::foundations::theme_scope::{ThemeScope, nearest_theme_scope};
+use crate::foundations::theme_scope::{ThemeScope, nearest_theme_scope_ref};
 use crate::foundations::theme_transition::Md3TransitionalTheme;
 use bevy_ui_foundation::numeric::{finite_or, fraction_or, lerp as lerp_f32, positive_or};
 use bevy_ui_foundation::{
@@ -799,6 +799,40 @@ pub fn nearest_default_text_style(
     )
 }
 
+/// The typography components that apply to one text node.
+struct TypographyBinding {
+    /// Nearest [`ThemeTypography`] token.
+    token: Option<TypeScaleToken>,
+    /// Nearest [`ThemeTypographyStyle`], a complete style.
+    legacy: Option<TypeStyle>,
+    /// Nearest [`Md3DefaultTextStyle`] patch.
+    default_patch: Option<PartialTypeStyle>,
+}
+
+impl TypographyBinding {
+    /// Looks up the components at or above `entity`; `None` when the node
+    /// has no typography. `token_override` replaces the token lookup.
+    fn find(
+        entity: Entity,
+        styles: &Query<&ThemeTypographyStyle>,
+        typographies: &Query<&ThemeTypography>,
+        defaults: &Query<&Md3DefaultTextStyle>,
+        parents: &Query<&ChildOf>,
+        token_override: Option<TypeScaleToken>,
+    ) -> Option<Self> {
+        let binding = Self {
+            token: token_override.or_else(|| {
+                nearest_typography(entity, typographies, parents).map(|binding| binding.0)
+            }),
+            legacy: nearest_custom_typography_style(entity, styles, parents),
+            default_patch: nearest_default_text_style(entity, defaults, parents),
+        };
+        let bound =
+            binding.token.is_some() || binding.legacy.is_some() || binding.default_patch.is_some();
+        bound.then_some(binding)
+    }
+}
+
 /// Resolved geometry plus the patch-derived extras (`italic`, family
 /// chain) the concrete [`TypeStyle`] cannot carry (WP-7/F08).
 struct ResolvedTypography {
@@ -823,33 +857,24 @@ struct ResolvedTypography {
 /// (previous behaviour); with neither, an opt-in
 /// [`Md3DefaultTextStyle`] ancestor makes `BodyMedium` (through the
 /// theme slot) the base, then applies its patch last among the
-/// patch layers. Otherwise the node is left untouched.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "one field-wise typography merge over the theme slot, ancestor patches, legacy style, and optional caller token override"
-)]
-fn resolve_typography_with_token(
+/// patch layers.
+fn resolve_typography(
     entity: Entity,
+    binding: TypographyBinding,
     localized: &Md3TextTheme,
-    styles: &Query<&ThemeTypographyStyle>,
-    typographies: &Query<&ThemeTypography>,
     patches: &Query<&ThemeTypographyPatch>,
-    defaults: &Query<&Md3DefaultTextStyle>,
     parents: &Query<&ChildOf>,
-    token_override: Option<TypeScaleToken>,
-) -> Option<ResolvedTypography> {
-    let legacy = nearest_custom_typography_style(entity, styles, parents);
-    let token = token_override
-        .or_else(|| nearest_typography(entity, typographies, parents).map(|binding| binding.0));
-    let default_patch = nearest_default_text_style(entity, defaults, parents);
-    let base_token = match (token, &default_patch) {
-        (Some(token), _) => Some(token),
-        (None, Some(_)) => Some(TypeScaleToken::BodyMedium),
-        (None, None) => None,
-    };
-    if base_token.is_none() && legacy.is_none() {
-        return None;
-    }
+) -> ResolvedTypography {
+    let TypographyBinding {
+        token,
+        legacy,
+        default_patch,
+    } = binding;
+    let base_token = token.or_else(|| {
+        default_patch
+            .is_some()
+            .then_some(TypeScaleToken::BodyMedium)
+    });
     // Effective extras patch: localized theme slot, then ancestor
     // patches root-first, then (ambient only) the default patch.
     // Localization (WP-28-1/MAT-04 + WP-29-1/MAT-04) selects the
@@ -873,35 +898,10 @@ fn resolve_typography_with_token(
         let base_style = localized.resolved_style(token);
         patch.clone().apply_to(base_style)
     });
-    Some(ResolvedTypography {
+    ResolvedTypography {
         style,
         patch: patch.sanitized(),
-    })
-}
-
-#[allow(
-    clippy::too_many_arguments,
-    reason = "shares the field-wise typography merge sources of the runtime sync"
-)]
-fn resolve_typography(
-    entity: Entity,
-    localized: &Md3TextTheme,
-    styles: &Query<&ThemeTypographyStyle>,
-    typographies: &Query<&ThemeTypography>,
-    patches: &Query<&ThemeTypographyPatch>,
-    defaults: &Query<&Md3DefaultTextStyle>,
-    parents: &Query<&ChildOf>,
-) -> Option<ResolvedTypography> {
-    resolve_typography_with_token(
-        entity,
-        localized,
-        styles,
-        typographies,
-        patches,
-        defaults,
-        parents,
-        None,
-    )
+    }
 }
 
 /// Resolves the effective localized theme for a sync pass:
@@ -974,20 +974,14 @@ fn apply_typography_geometry(
         // role fallback shadow the theme family/fallbacks
         // entirely, and picking one fallback list would drop the
         // other level's entries.
-        let mut fallbacks: Vec<String> = Vec::new();
-        if let Some(family) = effective.font_family.as_deref()
-            && patch.font_family.as_deref() != Some(family)
-        {
-            fallbacks.push(family.to_owned());
-        }
-        fallbacks.extend(patch.font_family_fallback.iter().cloned());
-        fallbacks.extend(effective.effective_font_family_fallback());
-        let handle = registry.font_for_family_chain(
-            patch.font_family.as_deref(),
-            &fallbacks,
-            style.font_role,
-            style.weight,
-        );
+        let names = patch
+            .font_family
+            .iter()
+            .chain(&effective.font_family)
+            .chain(&patch.font_family_fallback)
+            .chain(&effective.font_family_fallback)
+            .map(String::as_str);
+        let handle = registry.font_for_names(names, style.font_role, style.weight);
         if let Some(handle) = handle
             && !matches!(&font.font, FontSource::Handle(existing) if existing == handle)
         {
@@ -1087,19 +1081,18 @@ impl TypographySyncContext<'_, '_> {
         let media_text_scale = media
             .as_deref()
             .map(|media| media.text_scaler.resolve_factor(1.0));
-        let localized = localized_theme_for_sync(effective, scheme_cache.as_deref_mut());
-        let Some(resolved) = resolve_typography_with_token(
+        let Some(binding) = TypographyBinding::find(
             entity,
-            &localized,
             custom_styles,
             typographies,
-            patches,
             defaults,
             parents,
             token_override,
         ) else {
             return;
         };
+        let localized = localized_theme_for_sync(effective, scheme_cache.as_deref_mut());
+        let resolved = resolve_typography(entity, binding, &localized, patches, parents);
         apply_typography_geometry(
             entity,
             effective,
@@ -1255,6 +1248,9 @@ pub fn sync_theme_typography_system(
     let transitional = transitional_theme
         .as_deref()
         .and_then(Md3TransitionalTheme::theme);
+    // Localized text theme per theme scope (`None` is the app theme), built
+    // once per run instead of once per text.
+    let mut localized_themes: Vec<(Option<Entity>, Md3TextTheme)> = Vec::new();
     for (
         entity,
         font,
@@ -1266,23 +1262,28 @@ pub fn sync_theme_typography_system(
         applied_text_color,
     ) in &mut texts
     {
-        let scoped_theme = nearest_theme_scope(entity, &scopes, &parents);
-        let effective = scoped_theme
-            .as_ref()
-            .or(transitional.as_ref())
-            .unwrap_or(&theme);
-        let localized = localized_theme_for_sync(effective, scheme_cache.as_deref_mut());
-        let Some(resolved) = resolve_typography(
+        let Some(binding) = TypographyBinding::find(
             entity,
-            &localized,
             &custom_styles,
             &typographies,
-            &patches,
             &defaults,
             &parents,
+            None,
         ) else {
             continue;
         };
+        let (scope, effective) = nearest_theme_scope_ref(entity, &scopes, &parents).map_or_else(
+            || (None, transitional.as_ref().unwrap_or(&theme)),
+            |(scope, theme)| (Some(scope), theme),
+        );
+        let known = localized_themes.iter().position(|(key, _)| *key == scope);
+        let index = known.unwrap_or_else(|| {
+            let localized = localized_theme_for_sync(effective, scheme_cache.as_deref_mut());
+            localized_themes.push((scope, localized));
+            localized_themes.len() - 1
+        });
+        let localized = &localized_themes[index].1;
+        let resolved = resolve_typography(entity, binding, localized, &patches, &parents);
         // Slot colour (`TextStyle.color` → `TextColor`): only when
         // a layer sets one; never over a `ThemeTextColor` binding
         // (the colour sync owns that write path) or an explicit
