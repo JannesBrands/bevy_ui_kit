@@ -510,3 +510,28 @@ pub(crate) fn border_token(app: &App, entity: Entity) -> Option<SemanticToken> {
     let painted = painted_of(app, entity);
     app.world().get::<ThemeBorderColor>(painted).map(|c| c.0)
 }
+
+/// Installs the bundled Inter font for all text, so that a test with a
+/// real layout shapes glyphs. The registry needs it too: the typography
+/// sync binds its handles, whose files are not loaded in tests.
+pub(crate) fn install_test_font(app: &mut App) {
+    use bevy::asset::{AssetId, Assets};
+    use bevy::text::Font;
+    use bevy_ui_material::core::assets::{Md3FontFamily, Md3FontRegistry};
+
+    let font =
+        Font::from_bytes(include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec());
+    let mut fonts = app.world_mut().resource_mut::<Assets<Font>>();
+    let _ = fonts.insert(AssetId::default(), font.clone());
+    let inter = fonts.add(font);
+    let family = Md3FontFamily::new()
+        .with_regular(inter.clone())
+        .with_medium(inter.clone())
+        .with_bold(inter.clone());
+    app.insert_resource(bevy_ui_material::Md3TextFontOverride::new(inter));
+    app.insert_resource(
+        Md3FontRegistry::new()
+            .with_plain(family.clone())
+            .with_brand(family),
+    );
+}
