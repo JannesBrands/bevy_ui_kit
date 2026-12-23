@@ -185,7 +185,9 @@ impl Plugin for CupertinoActionsPlugin {
                     sync_cupertino_button_fonts_system,
                     step_cupertino_context_menu_system.after(handle_overlay_escape_system),
                 )
-                    .chain(),
+                    .chain()
+                    // Colour bindings written here show in the same frame.
+                    .before(crate::foundations::theme::sync_cupertino_theme_colors_system),
             );
     }
 }

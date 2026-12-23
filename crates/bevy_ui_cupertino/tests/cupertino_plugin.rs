@@ -17,6 +17,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use std::any::TypeId;
+
 use bevy::MinimalPlugins;
 use bevy::app::App;
 use bevy::ecs::observer::On;
@@ -31,6 +33,7 @@ use bevy::ui_widgets::{Activate, ButtonPlugin, TextInputPlugin};
 use bevy::window::{PrimaryWindow, Window};
 use bevy_ui_cupertino::foundation::{EasingCurve, TweenAnimationState, UiFoundationPlugin};
 use bevy_ui_cupertino::{CupertinoButton, CupertinoPlugin, CupertinoThemeData};
+use bevy_ui_foundation::test_support::unordered_writers;
 
 #[path = "common/mod.rs"]
 #[allow(dead_code, clippy::redundant_pub_crate)]
@@ -376,4 +379,22 @@ fn full_slice_before_cupertino_adds_full_widgets() {
     assert!(app.is_plugin_added::<TextInputPlugin>());
     assert!(app.is_plugin_added::<TabNavigationPlugin>());
     assert!(app.is_plugin_added::<ButtonPlugin>());
+}
+
+/// Every system that writes a colour token runs before the colour sync, so
+/// a new token is painted in the same frame.
+#[test]
+fn colour_tokens_are_written_before_the_colour_sync() {
+    let mut app = cupertino_only_app();
+    let unordered = unordered_writers(
+        &mut app,
+        bevy_ui_cupertino::foundations::theme::sync_cupertino_theme_colors_system,
+        &[
+            TypeId::of::<bevy_ui_cupertino::CupertinoBgColor>(),
+            TypeId::of::<bevy_ui_cupertino::CupertinoBorderColor>(),
+            TypeId::of::<bevy_ui_cupertino::CupertinoTextColor>(),
+            TypeId::of::<bevy_ui_cupertino::CupertinoIconColor>(),
+        ],
+    );
+    assert!(unordered.is_empty(), "{unordered:#?}");
 }

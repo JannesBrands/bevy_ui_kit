@@ -32,12 +32,15 @@ use common::{assert_close, progress_state, spawn_widget, test_app_with_step};
 
 use std::time::Duration;
 
+use std::any::TypeId;
+
 use bevy::app::App;
 use bevy::prelude::MinimalPlugins;
 use bevy::time::TimeUpdateStrategy;
 
 use bevy::ui_widgets::TextInputPlugin;
 
+use bevy_ui_foundation::test_support::unordered_writers;
 use bevy_ui_material::components::communication::{Md3CommunicationPlugin, Md3ProgressIndicator};
 use bevy_ui_material::components::text_inputs::Md3NativeTextEditingEnabled;
 use bevy_ui_material::{
@@ -289,4 +292,23 @@ fn core_plugin_finish_refreshes_probe_as_defense_in_depth() {
         native_editing_enabled(&app),
         "Md3CorePlugin::finish must refresh Md3NativeTextEditingEnabled"
     );
+}
+
+/// Every system that writes a colour token runs before the colour sync, so
+/// a new token is painted in the same frame.
+#[test]
+fn colour_tokens_are_written_before_the_colour_sync() {
+    let mut app = common::test_app();
+    let unordered = unordered_writers(
+        &mut app,
+        bevy_ui_material::sync_theme_colors_system,
+        &[
+            TypeId::of::<bevy_ui_material::ThemeBackgroundColor>(),
+            TypeId::of::<bevy_ui_material::ThemeBorderColor>(),
+            TypeId::of::<bevy_ui_material::ThemeTextColor>(),
+            TypeId::of::<bevy_ui_material::ThemeIconColor>(),
+            TypeId::of::<bevy_ui_material::ThemeColorAlpha>(),
+        ],
+    );
+    assert!(unordered.is_empty(), "{unordered:#?}");
 }
