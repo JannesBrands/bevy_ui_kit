@@ -899,6 +899,23 @@ fn outlined_label_tracks_float_state_at_runtime() {
     }
 }
 
+/// Flutter centres the value of an outlined field in the box, although
+/// the top content padding is larger (`input_decorator.dart:1156-1175`).
+#[test]
+fn outlined_value_is_centred_in_the_box() {
+    let (app, field) = ui_field(
+        bevy_ui_material::components::text_inputs::Md3TextFieldVariant::Outlined,
+        "Value",
+    );
+    let container = rect_of(&app, text_field_container(&app, field));
+    let value = find_marked::<Md3TextFieldValueText>(&app, field).expect("value");
+    let value = rect_of(&app, value);
+    assert!(
+        (value.center().y - container.center().y).abs() <= 0.5,
+        "value {value:?} in {container:?}"
+    );
+}
+
 /// Filled fields keep the in-flow label row: no notch segments, relative
 /// label, and the spawn height across focus changes.
 #[test]

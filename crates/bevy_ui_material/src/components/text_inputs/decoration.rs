@@ -383,6 +383,21 @@ pub(super) const fn apply_density_padding(
     )
 }
 
+/// Splits the vertical padding evenly: Flutter centres the text of an
+/// outlined field in the box and ignores an uneven `contentPadding`
+/// (`input_decorator.dart:1156-1175`).
+const fn centre_vertical_padding(padding: UiRect) -> UiRect {
+    let (Val::Px(top), Val::Px(bottom)) = (padding.top, padding.bottom) else {
+        return padding;
+    };
+    let edge = Val::Px(f32::midpoint(top, bottom));
+    UiRect {
+        top: edge,
+        bottom: edge,
+        ..padding
+    }
+}
+
 /// Resolves a themed text-style font size (WP-27-1): a set, sanitised
 /// `size_sp` patch field wins (scaled by `text_scale`, like every
 /// other `PartialTypeStyle` size), otherwise the builder's scaled
@@ -498,6 +513,9 @@ pub(super) fn shell_layout(
     );
     if let Some(density) = theme_data.and_then(|theme_data| theme_data.visual_density) {
         padding = apply_density_padding(padding, density);
+    }
+    if border_type.is_outline() {
+        padding = centre_vertical_padding(padding);
     }
     let constraints = theme_data
         .and_then(|theme_data| theme_data.constraints)
