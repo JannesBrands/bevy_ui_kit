@@ -5,8 +5,10 @@ use super::{
 };
 use crate::components::shared::reduced_motion;
 use crate::foundations::colors::CupertinoColors;
+use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::ecs::query::{Changed, Without};
 use bevy_ui_foundation::TickerGate;
+use bevy_ui_foundation::display::BaseBackgroundColor;
 use bevy_ui_foundation::numeric::fraction_or;
 
 // ---------------------------------------------------------------------------
@@ -353,7 +355,15 @@ pub fn step_activity_indicators_system(
     let dt = time.map_or_default(|time| time.delta_secs());
     let reduced_motion = reduced_motion(Some(&theme), motion.as_deref());
     for mut indicator in &mut indicators {
-        let _ = indicator.advance(dt, reduced_motion);
+        // Advance on a plain copy: calling `advance` through `&mut`
+        // marks the component even when it early-returns without
+        // turning (not animating, reduced motion, zero delta), so a
+        // resting spinner stayed changed on every frame.
+        let current: &CupertinoActivityIndicatorState = &indicator;
+        let mut next = current.clone();
+        if next.advance(dt, reduced_motion) {
+            indicator.set_if_neq(next);
+        }
     }
 }
 
@@ -365,10 +375,17 @@ pub fn step_activity_indicators_system(
 pub fn sync_activity_indicator_ticks_system(
     theme: Res<CupertinoThemeData>,
     indicators: Query<&CupertinoActivityIndicatorState>,
-    mut ticks: Query<(&CupertinoActivityTick, &mut BackgroundColor, &mut Node)>,
+    mut ticks: Query<(
+        Entity,
+        &CupertinoActivityTick,
+        &mut BackgroundColor,
+        &mut Node,
+        Option<&mut BaseBackgroundColor>,
+    )>,
     ticker_gate: TickerGate,
+    mut commands: Commands,
 ) {
-    for (tick, mut background, mut node) in &mut ticks {
+    for (entity, tick, mut background, mut node, base) in &mut ticks {
         if !ticker_gate.allows(tick.owner) {
             continue;
         }
@@ -377,9 +394,28 @@ pub fn sync_activity_indicator_ticks_system(
         };
         let base_color =
             theme.resolved_color(&state.color.unwrap_or(ACTIVITY_INDICATOR_TICK_COLOR));
-        let color = base_color.with_alpha(state.tick_alpha(tick.index));
-        if background.0 != color {
-            background.0 = color;
+        let authored = base_color.with_alpha(state.tick_alpha(tick.index));
+        // Write the authored colour through the propagation base:
+        // writing the live fill directly fights opacity propagation,
+        // which re-derives it from the base (dimmed by any ancestor
+        // `UiOpacity`), so both systems rewrote visible ticks every
+        // frame. The live fill is still set on a real authored change
+        // so hosts without the propagation pass paint it directly.
+        let base_differs = base.as_ref().is_none_or(|stored| stored.0 != authored);
+        if base_differs {
+            match base {
+                Some(mut stored) => {
+                    stored.0 = authored;
+                }
+                None => {
+                    commands
+                        .entity(entity)
+                        .insert(BaseBackgroundColor(authored));
+                }
+            }
+            if background.0 != authored {
+                background.0 = authored;
+            }
         }
         let width = Val::Px((state.radius / 5.0).max(0.1));
         let height = Val::Px(state.radius * 2.0 / 3.0);

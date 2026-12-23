@@ -6,6 +6,7 @@ use super::{
 };
 use crate::components::shared::reduced_motion;
 use crate::foundations::haptics::{CupertinoHapticKind, CupertinoHapticRequested};
+use bevy::ecs::change_detection::DetectChangesMut;
 use bevy_ui_foundation::{ScrollDragTracker, ScrollViewState, SpringScalar};
 
 // ---------------------------------------------------------------------------
@@ -674,6 +675,7 @@ pub fn step_cupertino_refresh_controls_system(
         Entity,
         &CupertinoRefreshIndicator,
         &mut CupertinoActivityIndicatorState,
+        Option<&mut UiOpacity>,
     )>,
     mut commands: Commands,
 ) {
@@ -681,7 +683,12 @@ pub fn step_cupertino_refresh_controls_system(
     let reduced_motion = reduced_motion(Some(&theme), motion.as_deref());
 
     for (entity, mut control, mut node) in &mut controls {
-        if let Some(scroll_entity) = control.scroll_entity
+        // `pull`/`step` rewrite the same fields on every call, so run
+        // them on a plain copy and write back only on a difference; an
+        // idle control stays unmarked.
+        let current: &CupertinoRefreshControlState = &control;
+        let mut next = current.clone();
+        if let Some(scroll_entity) = next.scroll_entity
             && let Ok(scroll) = scrolls.get(scroll_entity)
         {
             let pull_extent = (-scroll.leading_overscroll().y).max(0.0);
@@ -696,12 +703,12 @@ pub fn step_cupertino_refresh_controls_system(
             // Release on the drag-end edge — not when the spring-back
             // crosses zero, which would drop an armed pull back through
             // the threshold before it can hold the refresh extent.
-            let release = control.scroll_pull_active
+            let release = next.scroll_pull_active
                 && drag_scrolling.is_none_or(|scrolling| !scrolling)
                 && (drag_scrolling.is_some() || pull_extent <= 0.0);
             if feed {
-                control.scroll_pull_active = true;
-                if let Some(triggered) = control.pull(entity, pull_extent) {
+                next.scroll_pull_active = true;
+                if let Some(triggered) = next.pull(entity, pull_extent) {
                     commands.trigger(triggered);
                     commands.trigger(CupertinoHapticRequested::new(
                         entity,
@@ -709,39 +716,31 @@ pub fn step_cupertino_refresh_controls_system(
                     ));
                 }
             } else if release {
-                control.scroll_pull_active = false;
-                control.release();
+                next.scroll_pull_active = false;
+                next.release();
             }
         }
-        control.step(dt, reduced_motion);
-        let height = Val::Px(control.indicator_height());
-        if node.height != height {
-            node.height = height;
-        }
+        next.step(dt, reduced_motion);
+        control.set_if_neq(next);
+        node.reborrow()
+            .map_unchanged(|node| &mut node.height)
+            .set_if_neq(Val::Px(control.indicator_height()));
 
-        for (indicator_entity, indicator, mut activity) in &mut indicators {
+        for (indicator_entity, indicator, mut activity, mut opacity) in &mut indicators {
             if indicator.owner != entity {
                 continue;
             }
-            let opacity = match control.mode {
-                CupertinoRefreshIndicatorMode::Inactive => {
-                    activity.animating = false;
-                    activity.progress = 0.0;
-                    activity.radius = indicator.radius_dp;
-                    0.0
-                }
-                CupertinoRefreshIndicatorMode::Drag => {
-                    activity.animating = false;
-                    activity.progress = control.progress();
-                    activity.radius = indicator.radius_dp;
+            let (animating, progress, radius, next_opacity) = match control.mode {
+                CupertinoRefreshIndicatorMode::Inactive => (false, 0.0, indicator.radius_dp, 0.0),
+                CupertinoRefreshIndicatorMode::Drag => (
+                    false,
+                    control.progress(),
+                    indicator.radius_dp,
                     // Interval(0, 0.35, easeInOut) over the drag progress.
-                    control.drag_indicator_opacity()
-                }
+                    control.drag_indicator_opacity(),
+                ),
                 CupertinoRefreshIndicatorMode::Armed | CupertinoRefreshIndicatorMode::Refresh => {
-                    activity.animating = true;
-                    activity.progress = 1.0;
-                    activity.radius = indicator.radius_dp;
-                    1.0
+                    (true, 1.0, indicator.radius_dp, 1.0)
                 }
                 CupertinoRefreshIndicatorMode::Done => {
                     // Flutter's `done` case builds the *default*
@@ -752,15 +751,36 @@ pub fn step_cupertino_refresh_controls_system(
                     // `percentageComplete` (pulled / trigger distance,
                     // `refresh.dart:378-382`) — not the non-animating
                     // partially-revealed variant used while dragging.
-                    activity.animating = true;
-                    activity.progress = 1.0;
-                    activity.radius = indicator.radius_dp * control.retract_progress();
-                    1.0
+                    (
+                        true,
+                        1.0,
+                        indicator.radius_dp * control.retract_progress(),
+                        1.0,
+                    )
                 }
             };
-            commands
-                .entity(indicator_entity)
-                .try_insert(UiOpacity(opacity));
+            activity
+                .reborrow()
+                .map_unchanged(|activity| &mut activity.animating)
+                .set_if_neq(animating);
+            activity
+                .reborrow()
+                .map_unchanged(|activity| &mut activity.progress)
+                .set_if_neq(progress);
+            activity
+                .reborrow()
+                .map_unchanged(|activity| &mut activity.radius)
+                .set_if_neq(radius);
+            match opacity.as_mut() {
+                Some(current) => {
+                    current.set_if_neq(UiOpacity(next_opacity));
+                }
+                None => {
+                    commands
+                        .entity(indicator_entity)
+                        .try_insert(UiOpacity(next_opacity));
+                }
+            }
         }
     }
 }
