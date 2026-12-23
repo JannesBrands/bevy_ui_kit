@@ -31,7 +31,7 @@
 //! their own drag observer; the foundation drag observer here only
 //! acts on owners carrying a `SelectableTextState`.
 
-use super::selectable_text::{SelectableTextState, resolved_text_entity, selectable_text_hit};
+use super::selectable_text::{SelectableTextLayouts, SelectableTextState};
 use crate::numeric::{f32_to_usize, usize_to_f32};
 use crate::text_edit_selection::TextAffinity;
 use bevy::color::Color;
@@ -43,9 +43,7 @@ use bevy::ecs::system::{Commands, Query};
 use bevy::picking::events::PointerDrag;
 use bevy::prelude::Visibility;
 use bevy::text::TextLayoutInfo;
-use bevy::ui::{
-    BackgroundColor, BorderRadius, ComputedNode, Node, PositionType, UiGlobalTransform, Val,
-};
+use bevy::ui::{BackgroundColor, BorderRadius, Node, PositionType, Val};
 
 /// Edge length of a selection handle knob in logical pixels.
 ///
@@ -280,12 +278,7 @@ fn on_selection_handle_drag(
     drag: On<PointerDrag>,
     handles: Query<&SelectionHandle>,
     mut states: Query<&mut SelectableTextState>,
-    layouts: Query<(
-        Entity,
-        Option<&TextLayoutInfo>,
-        Option<&ComputedNode>,
-        Option<&UiGlobalTransform>,
-    )>,
+    layouts: SelectableTextLayouts,
 ) {
     let Ok(handle) = handles.get(drag.entity) else {
         return;
@@ -298,14 +291,7 @@ fn on_selection_handle_drag(
         if !state.can_select() {
             return;
         }
-        let text_entity = resolved_text_entity(owner, state);
-        let Ok((_, layout, computed, transform)) = layouts.get(text_entity) else {
-            return;
-        };
-        let (Some(layout), Some(computed), Some(transform)) = (layout, computed, transform) else {
-            return;
-        };
-        selectable_text_hit(state, layout, computed, transform, drag.pointer.position)
+        layouts.hit(owner, state, drag.pointer.position)
     };
     let Some(hit) = hit else {
         return;

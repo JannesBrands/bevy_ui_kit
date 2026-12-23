@@ -776,6 +776,41 @@ fn selection_toolbar_fades_over_125ms_without_scaling() {
     assert_eq!(transform.scale.x, 1.0);
 }
 
+/// Synthetic one-line layout (11 glyphs of 10 dp in a 110x20 dp box) on
+/// the value text, in the physical pixels of a window with the scale
+/// factor `scale`.
+fn insert_line_layout(app: &mut App, value: Entity, scale: f32) {
+    let layout = TextLayoutInfo {
+        scale_factor: scale,
+        glyphs: (0..11_u16)
+            .map(|index| PositionedGlyph {
+                position: Vec2::new(10.0_f32.mul_add(f32::from(index), 5.0), 10.0) * scale,
+                atlas_info: GlyphAtlasInfo {
+                    texture: AssetId::default(),
+                    rect: Rect::new(0.0, 0.0, 10.0, 20.0),
+                    offset: Vec2::ZERO,
+                    is_alpha_mask: false,
+                },
+                section_index: 0,
+                line_index: 0,
+            })
+            .collect(),
+        size: Vec2::new(110.0, 20.0) * scale,
+        ..TextLayoutInfo::default()
+    };
+    let computed = ComputedNode {
+        size: Vec2::new(110.0, 20.0) * scale,
+        content_size: Vec2::new(110.0, 20.0) * scale,
+        inverse_scale_factor: 1.0 / scale,
+        ..ComputedNode::default()
+    };
+    app.world_mut().entity_mut(value).insert((
+        layout,
+        computed,
+        UiGlobalTransform::from_translation(Vec2::new(55.0, 10.0) * scale),
+    ));
+}
+
 #[test]
 fn text_field_pointer_press_places_caret_and_drag_extends_selection() {
     // Integration version of the pointer-placement fixture: the harness
@@ -791,35 +826,7 @@ fn text_field_pointer_press_places_caret_and_drag_extends_selection() {
     let surface = single::<CupertinoTextFieldSurface>(&mut app);
     let value = single::<CupertinoTextFieldValueText>(&mut app);
 
-    let layout = TextLayoutInfo {
-        scale_factor: 1.0,
-        glyphs: (0..11_u16)
-            .map(|index| PositionedGlyph {
-                position: Vec2::new(10.0_f32.mul_add(f32::from(index), 5.0), 10.0),
-                atlas_info: GlyphAtlasInfo {
-                    texture: AssetId::default(),
-                    rect: Rect::new(0.0, 0.0, 10.0, 20.0),
-                    offset: Vec2::ZERO,
-                    is_alpha_mask: false,
-                },
-                section_index: 0,
-                line_index: 0,
-            })
-            .collect(),
-        size: Vec2::new(110.0, 20.0),
-        ..TextLayoutInfo::default()
-    };
-    let computed = ComputedNode {
-        size: Vec2::new(110.0, 20.0),
-        content_size: Vec2::new(110.0, 20.0),
-        inverse_scale_factor: 1.0,
-        ..ComputedNode::default()
-    };
-    app.world_mut().entity_mut(value).insert((
-        layout,
-        computed,
-        UiGlobalTransform::from_translation(Vec2::new(55.0, 10.0)),
-    ));
+    insert_line_layout(&mut app, value, 1.0);
 
     let pointer_at = |position: Vec2| {
         Pointer::new(
@@ -873,6 +880,44 @@ fn text_field_pointer_press_places_caret_and_drag_extends_selection() {
     let state = component_of::<CupertinoTextFieldState>(&app, root);
     assert_eq!(state.selection_range(), Some((6, 11)));
     assert_eq!(state.selected_text(), "world");
+}
+
+/// Pointer positions are logical window pixels, the text layout is
+/// physical (issue #134).
+#[test]
+fn text_field_pointer_press_hits_the_pointed_character_on_hidpi() {
+    for scale in [1.25, 2.0] {
+        let mut app = text_inputs_test_app();
+        let root = spawn_widget(&mut app, |commands, parent, theme| {
+            CupertinoTextField::new()
+                .value("hello world")
+                .spawn(commands, parent, theme)
+        });
+        let surface = single::<CupertinoTextFieldSurface>(&mut app);
+        let value = single::<CupertinoTextFieldValueText>(&mut app);
+        insert_line_layout(&mut app, value, scale);
+
+        let target = NormalizedRenderTarget::None {
+            width: 1280,
+            height: 720,
+        };
+        app.world_mut().trigger(PointerPress {
+            entity: surface,
+            pointer: Pointer::new(
+                PointerId::Mouse,
+                Location {
+                    target,
+                    position: Vec2::new(65.0, 10.0),
+                },
+            ),
+            button: PointerButton::Primary,
+            hit: HitData::new(value, 0.0, None, None),
+            count: 1,
+        });
+        app.update();
+        let state = component_of::<CupertinoTextFieldState>(&app, root);
+        assert_eq!(state.cursor, 6, "scale factor {scale}");
+    }
 }
 
 // ── Accessibility nodes ───────────────────────────────────────────────

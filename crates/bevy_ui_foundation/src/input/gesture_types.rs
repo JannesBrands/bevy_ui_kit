@@ -12,7 +12,6 @@ use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::picking::pointer::PointerId;
 use bevy::time::Time;
-use bevy::ui::UiGlobalTransform;
 use bevy::window::SystemCursorIcon;
 use std::fmt;
 use std::sync::Arc;
@@ -205,22 +204,6 @@ impl VelocityTrackerKind {
             Self::MacOsScrollView => [0.15, 0.65, 0.2],
         }
     }
-}
-
-/// Converts a global (screen-space) pointer position into the local
-/// coordinates of the surface at `entity`, using its
-/// [`UiGlobalTransform`] when available.
-///
-/// Flutter distinguishes `globalPosition`/`localPosition` on every gesture
-/// details object (`gestures/drag_details.dart`); Bevy picking only reports
-/// screen positions, so without a laid-out transform (headless tests, the
-/// first frame before layout) the local position falls back to the global
-/// one rather than inventing an offset.
-#[must_use]
-pub(super) fn local_position(transform: Option<&UiGlobalTransform>, global: Vec2) -> Vec2 {
-    transform
-        .and_then(UiGlobalTransform::try_inverse)
-        .map_or(global, |inverse| inverse.transform_point2(global))
 }
 
 /// Flutter's `kPressTimeout`: delay before a pending tap-down flushes without

@@ -28,10 +28,10 @@ use super::gesture_arena::{
 use super::gesture_core::GestureCallbacks;
 use super::gesture_types::{
     GestureConfig, GesturePointerKind, GestureScaleEnded, GestureScaleStarted, GestureScaleUpdated,
-    ScaleEndDetails, ScaleStartDetails, ScaleUpdateDetails, gesture_clock, local_position,
-    slops_for,
+    ScaleEndDetails, ScaleStartDetails, ScaleUpdateDetails, gesture_clock, slops_for,
 };
 use super::gesture_velocity::GestureVelocityHistory;
+use super::pointer_space::SurfaceGeometry;
 use crate::core::{MAX_ANCESTOR_WALK, hierarchy_depth};
 use crate::numeric::usize_to_f32;
 use bevy::ecs::component::Component;
@@ -43,7 +43,6 @@ use bevy::math::Vec2;
 use bevy::picking::events::{PointerCancel, PointerDrag, PointerPress, PointerRelease};
 use bevy::picking::pointer::{PointerButton, PointerId};
 use bevy::time::Time;
-use bevy::ui::UiGlobalTransform;
 
 /// One tracked pointer of a scale gesture.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -387,7 +386,7 @@ pub(super) fn on_scale_gesture_drag(
     config: Option<Res<GestureConfig>>,
     mut states: Query<&mut ScaleGestureState>,
     callbacks: Query<&GestureCallbacks>,
-    transforms: Query<&UiGlobalTransform>,
+    surfaces: SurfaceGeometry,
     mut arena: Option<ResMut<GestureArenaState>>,
     mut commands: Commands,
 ) {
@@ -476,7 +475,7 @@ pub(super) fn on_scale_gesture_drag(
         return;
     }
     drag.propagate(false);
-    let local = local_position(transforms.get(entity).ok(), focal);
+    let local = surfaces.local_position(entity, focal);
     if !state.started {
         state.started = true;
         let details = ScaleStartDetails {

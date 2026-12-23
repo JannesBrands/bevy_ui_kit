@@ -56,9 +56,9 @@ use super::gesture_types::{
     GestureHorizontalDragStarted, GestureHorizontalDragUpdated, GesturePanCancelled,
     GesturePanDown, GesturePanEnded, GesturePanStarted, GesturePanUpdated, GesturePointerKind,
     GestureSlops, GestureVerticalDragCancelled, GestureVerticalDragDown, GestureVerticalDragEnded,
-    GestureVerticalDragStarted, GestureVerticalDragUpdated, TapHandler, gesture_clock,
-    local_position, slops_for,
+    GestureVerticalDragStarted, GestureVerticalDragUpdated, TapHandler, gesture_clock, slops_for,
 };
+use super::pointer_space::SurfaceGeometry;
 use crate::core::{MAX_ANCESTOR_WALK, hierarchy_depth};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -71,7 +71,6 @@ use bevy::picking::events::{
 };
 use bevy::picking::pointer::{PointerButton, PointerId};
 use bevy::time::Time;
-use bevy::ui::UiGlobalTransform;
 use std::sync::Arc;
 
 /// Maximum retained `(time_secs, position)` samples for the release
@@ -458,10 +457,10 @@ fn emit_family_downs(
     state: &DragGestureState,
     callbacks: Option<&GestureCallbacks>,
     entity: Entity,
-    transforms: &Query<&UiGlobalTransform>,
+    surfaces: &SurfaceGeometry,
     commands: &mut Commands,
 ) {
-    let local = local_position(transforms.get(entity).ok(), state.press_position);
+    let local = surfaces.local_position(entity, state.press_position);
     let details = DragDownDetails {
         global_position: state.press_position,
         local_position: local,
@@ -740,7 +739,7 @@ pub(super) fn on_drag_gesture_pointer_press(
     callbacks: Query<&GestureCallbacks>,
     parents: Query<&ChildOf>,
     modes: Query<&ArenaMode>,
-    transforms: Query<&UiGlobalTransform>,
+    surfaces: SurfaceGeometry,
     mut arena: Option<ResMut<GestureArenaState>>,
     mut commands: Commands,
 ) {
@@ -799,7 +798,7 @@ pub(super) fn on_drag_gesture_pointer_press(
             state.set_lifecycle(*family, DragFamilyLifecycle::Possible);
         }
     }
-    emit_family_downs(&state, callbacks_ref, entity, &transforms, &mut commands);
+    emit_family_downs(&state, callbacks_ref, entity, &surfaces, &mut commands);
 }
 
 /// Marks the backend drag-start for the tracked pointer (adoption path for
@@ -811,7 +810,7 @@ pub(super) fn on_drag_gesture_drag_start(
     callbacks: Query<&GestureCallbacks>,
     parents: Query<&ChildOf>,
     modes: Query<&ArenaMode>,
-    transforms: Query<&UiGlobalTransform>,
+    surfaces: SurfaceGeometry,
     mut arena: Option<ResMut<GestureArenaState>>,
     mut commands: Commands,
 ) {
@@ -871,7 +870,7 @@ pub(super) fn on_drag_gesture_drag_start(
                     state.set_lifecycle(*family, DragFamilyLifecycle::Possible);
                 }
             }
-            emit_family_downs(&state, callbacks_ref, entity, &transforms, &mut commands);
+            emit_family_downs(&state, callbacks_ref, entity, &surfaces, &mut commands);
         }
         Some(id) if id != start.pointer.id => return,
         _ => {}
@@ -898,7 +897,7 @@ fn emit_drag_terminal(
     position: Vec2,
     now_secs: f32,
     tracker_kind: crate::input::VelocityTrackerKind,
-    transforms: &Query<&UiGlobalTransform>,
+    surfaces: &SurfaceGeometry,
     commands: &mut Commands,
 ) {
     if position != state.last_position {
@@ -906,7 +905,7 @@ fn emit_drag_terminal(
     }
     let velocity =
         crate::scroll::estimate_velocity_with_kind(&state.samples, now_secs, tracker_kind).velocity;
-    let local = local_position(transforms.get(entity).ok(), position);
+    let local = surfaces.local_position(entity, position);
     for family in DragFamily::ALL {
         match state.lifecycle(family) {
             DragFamilyLifecycle::Accepted => {
@@ -950,7 +949,7 @@ pub(super) fn on_drag_gesture_drag(
     callbacks: Query<&GestureCallbacks>,
     parents: Query<&ChildOf>,
     modes: Query<&ArenaMode>,
-    transforms: Query<&UiGlobalTransform>,
+    surfaces: SurfaceGeometry,
     mut arena: Option<ResMut<GestureArenaState>>,
     mut commands: Commands,
 ) {
@@ -999,7 +998,7 @@ pub(super) fn on_drag_gesture_drag(
                     state.set_lifecycle(family, DragFamilyLifecycle::Possible);
                 }
             }
-            emit_family_downs(&state, callbacks_ref, entity, &transforms, &mut commands);
+            emit_family_downs(&state, callbacks_ref, entity, &surfaces, &mut commands);
         }
         Some(id) if id != drag.pointer.id => return,
         _ => {
@@ -1013,7 +1012,7 @@ pub(super) fn on_drag_gesture_drag(
     state.last_position = position;
 
     let slops = slops_for(config.as_deref(), state.kind);
-    let local = local_position(transforms.get(entity).ok(), position);
+    let local = surfaces.local_position(entity, position);
     for (index, family) in DragFamily::ALL.iter().copied().enumerate() {
         if lifecycles_before[index] != DragFamilyLifecycle::Possible
             || !family.exceeds_slop(distance, slops)
@@ -1081,7 +1080,7 @@ pub(super) fn on_drag_gesture_drag_end(
     config: Option<Res<GestureConfig>>,
     mut states: Query<&mut DragGestureState>,
     callbacks: Query<&GestureCallbacks>,
-    transforms: Query<&UiGlobalTransform>,
+    surfaces: SurfaceGeometry,
     mut arena: Option<ResMut<GestureArenaState>>,
     mut commands: Commands,
 ) {
@@ -1110,7 +1109,7 @@ pub(super) fn on_drag_gesture_drag_end(
         end.pointer.position,
         now_secs,
         tracker_kind,
-        &transforms,
+        &surfaces,
         &mut commands,
     );
     if let Some(arena) = arena.as_deref_mut() {
@@ -1130,7 +1129,7 @@ pub(super) fn on_drag_gesture_pointer_release(
     config: Option<Res<GestureConfig>>,
     mut states: Query<&mut DragGestureState>,
     callbacks: Query<&GestureCallbacks>,
-    transforms: Query<&UiGlobalTransform>,
+    surfaces: SurfaceGeometry,
     mut arena: Option<ResMut<GestureArenaState>>,
     mut commands: Commands,
 ) {
@@ -1159,7 +1158,7 @@ pub(super) fn on_drag_gesture_pointer_release(
         release.pointer.position,
         now_secs,
         tracker_kind,
-        &transforms,
+        &surfaces,
         &mut commands,
     );
     if let Some(arena) = arena.as_deref_mut() {
@@ -1178,7 +1177,7 @@ pub(super) fn on_drag_gesture_pointer_cancel(
     config: Option<Res<GestureConfig>>,
     mut states: Query<&mut DragGestureState>,
     callbacks: Query<&GestureCallbacks>,
-    transforms: Query<&UiGlobalTransform>,
+    surfaces: SurfaceGeometry,
     mut arena: Option<ResMut<GestureArenaState>>,
     mut commands: Commands,
 ) {
@@ -1204,7 +1203,7 @@ pub(super) fn on_drag_gesture_pointer_cancel(
         cancel.pointer.position,
         now_secs,
         tracker_kind,
-        &transforms,
+        &surfaces,
         &mut commands,
     );
     if let Some(arena) = arena.as_deref_mut() {

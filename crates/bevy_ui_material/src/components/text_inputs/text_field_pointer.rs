@@ -47,7 +47,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::observer::On;
 use bevy::ecs::query::{Or, With};
-use bevy::ecs::system::{Commands, EntityCommands, Query, Res, ResMut};
+use bevy::ecs::system::{Commands, EntityCommands, Query, Res, ResMut, SystemParam};
 use bevy::input_focus::InputFocus;
 use bevy::math::Vec2;
 use bevy::picking::events::{PointerClick, PointerDrag, PointerPress, PointerRelease};
@@ -57,7 +57,8 @@ use bevy::time::Time;
 use bevy::ui::{ComputedNode, UiGlobalTransform};
 use bevy_ui_foundation::text::grapheme_count;
 use bevy_ui_foundation::{
-    MAX_ANCESTOR_WALK, SelectionHandle, TextGlyphHit, grapheme_hit_at_pointer, is_selection_handle,
+    MAX_ANCESTOR_WALK, PointerSpace, SelectionHandle, TextGlyphHit, grapheme_hit_at_pointer,
+    is_selection_handle,
 };
 
 use crate::components::selection::sliders_menus::Md3MenuState;
@@ -228,95 +229,61 @@ fn press_is_action_or_panel(
     false
 }
 
-/// Cloned layout snapshot of the value entity owned by `owner` (the
-/// native mirror carrying the displayed text), so hit computation
-/// does not hold a query borrow across the state mutation.
-fn value_layout_for(
-    owner: Entity,
-    values: &Query<(
-        &Md3NativeTextInput,
-        Option<&TextLayoutInfo>,
-        Option<&ComputedNode>,
-        Option<&UiGlobalTransform>,
-    )>,
-) -> Option<(TextLayoutInfo, ComputedNode, UiGlobalTransform)> {
-    values
-        .iter()
-        .find(|(native, ..)| native.owner == owner)
-        .and_then(|(_, layout, computed, transform)| {
-            Some(((*layout?).clone(), *computed?, *transform?))
-        })
+/// Laid-out display texts of the fields (the native mirrors), for the
+/// pointer observers.
+#[derive(SystemParam)]
+pub(super) struct ValueTextLayouts<'w, 's> {
+    values: Query<
+        'w,
+        's,
+        (
+            &'static Md3NativeTextInput,
+            &'static TextLayoutInfo,
+            &'static ComputedNode,
+            &'static UiGlobalTransform,
+        ),
+    >,
+    space: PointerSpace<'w>,
 }
 
-/// Grapheme hit for one owner from its display text: the single
-/// painted segment is the whole display string (masked for obscured
-/// fields, IME preedit spliced in; while composing the mapping is
-/// therefore approximate and clamps to the committed length).
-#[allow(
-    clippy::too_many_arguments,
-    reason = "one hit derivation over the owner snapshot and its layout components"
-)]
-pub(super) fn pointer_hit(
-    owner: Entity,
-    display_graphemes: usize,
-    committed_graphemes: usize,
-    position: Vec2,
-    values: &Query<(
-        &Md3NativeTextInput,
-        Option<&TextLayoutInfo>,
-        Option<&ComputedNode>,
-        Option<&UiGlobalTransform>,
-    )>,
-) -> Option<TextGlyphHit> {
-    pointer_hit_directional(
-        owner,
-        display_graphemes,
-        committed_graphemes,
-        position,
-        values,
-        false,
-    )
-}
-
-/// [`pointer_hit`] with the theme direction applied to the
-/// no-glyphs proportional fallback (md-inputs WP-6/T18): shaped
-/// glyphs already carry their visual order (the foundation mapping
-/// detects an RTL line from descending glyph x and maps back to
-/// logical order), but the content-width fallback has no glyphs to
-/// read, so under an RTL theme the local x fraction mirrors —
-/// tapping near the right edge of an RTL field (where its text
-/// starts) lands near the logical start, not the end.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "one hit derivation over the owner snapshot and its layout components"
-)]
-pub(super) fn pointer_hit_directional(
-    owner: Entity,
-    display_graphemes: usize,
-    committed_graphemes: usize,
-    position: Vec2,
-    values: &Query<(
-        &Md3NativeTextInput,
-        Option<&TextLayoutInfo>,
-        Option<&ComputedNode>,
-        Option<&UiGlobalTransform>,
-    )>,
-    rtl: bool,
-) -> Option<TextGlyphHit> {
-    let (layout, computed, transform) = value_layout_for(owner, values)?;
-    let mut hit = grapheme_hit_at_pointer(
-        position,
-        &layout,
-        &computed,
-        &transform,
-        &[display_graphemes],
-        display_graphemes,
-        committed_graphemes,
-    )?;
-    if rtl && layout.glyphs.is_empty() {
-        hit.grapheme = committed_graphemes.saturating_sub(hit.grapheme);
+impl ValueTextLayouts<'_, '_> {
+    /// Grapheme hit for one owner from its display text: the single
+    /// painted segment is the whole display string (masked for obscured
+    /// fields, IME preedit spliced in; while composing the mapping is
+    /// therefore approximate and clamps to the committed length).
+    ///
+    /// `rtl` only affects the proportional fallback without glyphs
+    /// (md-inputs WP-6/T18): shaped glyphs already carry their visual
+    /// order, but the content-width fallback has none to read, so under
+    /// an RTL theme the local x fraction mirrors — tapping near the right
+    /// edge of an RTL field (where its text starts) lands near the
+    /// logical start, not the end.
+    pub(super) fn hit(
+        &self,
+        owner: Entity,
+        display_graphemes: usize,
+        committed_graphemes: usize,
+        position: Vec2,
+        rtl: bool,
+    ) -> Option<TextGlyphHit> {
+        let (_, layout, computed, transform) = self
+            .values
+            .iter()
+            .find(|(native, ..)| native.owner == owner)?;
+        let mut hit = grapheme_hit_at_pointer(
+            self.space.to_physical(position, computed),
+            layout,
+            computed,
+            transform,
+            &[display_graphemes],
+            display_graphemes,
+            committed_graphemes,
+        )?;
+        if rtl && layout.glyphs.is_empty() {
+            hit.grapheme = committed_graphemes.saturating_sub(hit.grapheme);
+        }
+        Some(hit)
     }
-    Some(hit)
 }
 
 /// Whether the active theme (when a resource is installed) writes
@@ -360,12 +327,7 @@ pub(super) fn on_text_field_pointer_press(
     natives: Query<(Entity, &Md3NativeTextInput)>,
     mut fields: Query<(&mut Md3TextFieldState, Option<&Md3Disabled>)>,
     mut searches: Query<(&mut Md3SearchState, Option<&Md3Disabled>)>,
-    values: Query<(
-        &Md3NativeTextInput,
-        Option<&TextLayoutInfo>,
-        Option<&ComputedNode>,
-        Option<&UiGlobalTransform>,
-    )>,
+    values: ValueTextLayouts,
     handles: Query<&SelectionHandle>,
     latches: Query<&Md3TextClickLatch>,
     mut focus: Option<ResMut<InputFocus>>,
@@ -399,12 +361,11 @@ pub(super) fn on_text_field_pointer_press(
             return;
         }
         let hit = state.can_select().then(|| {
-            pointer_hit_directional(
+            values.hit(
                 owner,
                 grapheme_count(&state.display_text()),
                 state.char_count(),
                 press.pointer.position,
-                &values,
                 rtl,
             )
         });
@@ -414,12 +375,11 @@ pub(super) fn on_text_field_pointer_press(
             return;
         }
         let hit = state.can_select().then(|| {
-            pointer_hit_directional(
+            values.hit(
                 owner,
                 grapheme_count(&state.display_text()),
                 state.char_count(),
                 press.pointer.position,
-                &values,
                 rtl,
             )
         });
@@ -500,12 +460,7 @@ pub(super) fn on_text_field_pointer_drag_select(
     theme: Option<Res<Md3Theme>>,
     mut fields: Query<(&mut Md3TextFieldState, Option<&Md3Disabled>)>,
     mut searches: Query<(&mut Md3SearchState, Option<&Md3Disabled>)>,
-    values: Query<(
-        &Md3NativeTextInput,
-        Option<&TextLayoutInfo>,
-        Option<&ComputedNode>,
-        Option<&UiGlobalTransform>,
-    )>,
+    values: ValueTextLayouts,
     handles: Query<&SelectionHandle>,
     mut latches: Query<&mut Md3TextClickLatch>,
 ) {
@@ -528,12 +483,11 @@ pub(super) fn on_text_field_pointer_drag_select(
         // collapse the selection being extended (see the press
         // latch in `on_text_field_pointer_press`).
         mark_latch_dragged(owner, &mut latches, time.as_deref());
-        let Some(hit) = pointer_hit_directional(
+        let Some(hit) = values.hit(
             owner,
             grapheme_count(&state.display_text()),
             state.char_count(),
             drag.pointer.position,
-            &values,
             rtl,
         ) else {
             return;
@@ -549,12 +503,11 @@ pub(super) fn on_text_field_pointer_drag_select(
             return;
         }
         mark_latch_dragged(owner, &mut latches, time.as_deref());
-        let Some(hit) = pointer_hit_directional(
+        let Some(hit) = values.hit(
             owner,
             grapheme_count(&state.display_text()),
             state.char_count(),
             drag.pointer.position,
-            &values,
             rtl,
         ) else {
             return;
@@ -596,12 +549,7 @@ pub(super) fn on_text_field_pointer_click_place(
     natives: Query<(Entity, &Md3NativeTextInput)>,
     mut fields: Query<(&mut Md3TextFieldState, Option<&Md3Disabled>)>,
     mut searches: Query<(&mut Md3SearchState, Option<&Md3Disabled>)>,
-    values: Query<(
-        &Md3NativeTextInput,
-        Option<&TextLayoutInfo>,
-        Option<&ComputedNode>,
-        Option<&UiGlobalTransform>,
-    )>,
+    values: ValueTextLayouts,
     handles: Query<&SelectionHandle>,
     latches: Query<&Md3TextClickLatch>,
     mut focus: Option<ResMut<InputFocus>>,
@@ -642,12 +590,11 @@ pub(super) fn on_text_field_pointer_click_place(
             return;
         }
         let hit = state.can_select().then(|| {
-            pointer_hit_directional(
+            values.hit(
                 owner,
                 grapheme_count(&state.display_text()),
                 state.char_count(),
                 click.pointer.position,
-                &values,
                 rtl,
             )
         });
@@ -657,12 +604,11 @@ pub(super) fn on_text_field_pointer_click_place(
             return;
         }
         let hit = state.can_select().then(|| {
-            pointer_hit_directional(
+            values.hit(
                 owner,
                 grapheme_count(&state.display_text()),
                 state.char_count(),
                 click.pointer.position,
-                &values,
                 rtl,
             )
         });
@@ -1072,12 +1018,7 @@ pub(super) fn on_text_field_secondary_press(
     panels: Query<(), Or<(With<Md3SearchViewPanel>, With<Md3SearchViewBarrier>)>>,
     natives: Query<(Entity, &Md3NativeTextInput)>,
     mut fields: Query<(&mut Md3TextFieldState, Option<&Md3Disabled>)>,
-    values: Query<(
-        &Md3NativeTextInput,
-        Option<&TextLayoutInfo>,
-        Option<&ComputedNode>,
-        Option<&UiGlobalTransform>,
-    )>,
+    values: ValueTextLayouts,
     handles: Query<&SelectionHandle>,
     mut focus: Option<ResMut<InputFocus>>,
     mut commands: Commands,
@@ -1107,12 +1048,11 @@ pub(super) fn on_text_field_secondary_press(
             return;
         }
         let hit = state.can_select().then(|| {
-            pointer_hit_directional(
+            values.hit(
                 owner,
                 grapheme_count(&state.display_text()),
                 state.char_count(),
                 press.pointer.position,
-                &values,
                 rtl,
             )
         });

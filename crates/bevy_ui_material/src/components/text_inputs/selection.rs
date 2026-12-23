@@ -11,11 +11,11 @@ use bevy::math::Vec2;
 use bevy::picking::events::PointerDrag;
 use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::EntityEvent;
-use bevy::text::{FontSize, TextColor, TextFont, TextLayoutInfo};
+use bevy::text::{FontSize, TextColor, TextFont};
 use bevy::ui::widget::Text;
 use bevy::ui::{
-    AlignItems, BackgroundColor, BorderRadius, ComputedNode, FlexDirection, JustifyContent, Node,
-    PositionType, UiGlobalTransform, UiRect, Val,
+    AlignItems, BackgroundColor, BorderRadius, FlexDirection, JustifyContent, Node, PositionType,
+    UiRect, Val,
 };
 use bevy::ui_widgets::Button as UiWidgetButton;
 use bevy_ui_foundation::date::Locale;
@@ -34,9 +34,8 @@ use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeTextColor};
 
 use super::interaction::Md3NativeTextEditingEnabled;
 use super::labels::{Md3BuiltInLabel, md3_builtin_label};
-use super::markers::Md3NativeTextInput;
 use super::text_field::Md3TextField;
-use super::text_field_pointer::{native_active, pointer_hit};
+use super::text_field_pointer::{ValueTextLayouts, native_active};
 use super::text_state::Md3TextFieldState;
 
 /// One action of an [`Md3TextSelectionToolbar`].
@@ -460,12 +459,7 @@ pub(super) fn on_md3_selection_handle_drag(
     native_editing: Option<Res<Md3NativeTextEditingEnabled>>,
     handles: Query<&SelectionHandle>,
     mut fields: Query<(&mut Md3TextFieldState, Option<&Md3Disabled>)>,
-    values: Query<(
-        &Md3NativeTextInput,
-        Option<&TextLayoutInfo>,
-        Option<&ComputedNode>,
-        Option<&UiGlobalTransform>,
-    )>,
+    values: ValueTextLayouts,
 ) {
     if native_active(native_editing.as_deref()) {
         return;
@@ -484,12 +478,12 @@ pub(super) fn on_md3_selection_handle_drag(
         let Some(range) = state.selection_grapheme_range() else {
             return;
         };
-        let hit = pointer_hit(
+        let hit = values.hit(
             owner,
             grapheme_count(&state.display_text()),
             state.char_count(),
             drag.pointer.position,
-            &values,
+            false,
         );
         (range, hit)
     };

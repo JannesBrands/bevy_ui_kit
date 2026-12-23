@@ -173,7 +173,10 @@ pub fn grapheme_hit_from_glyphs(
 
 /// The pointer position in text-layout coordinates.
 ///
-/// Physical pixels from the layout's top-left content edge, for
+/// `pointer_position` is in physical pixels like the node itself:
+/// convert a picking event's `pointer.position` with
+/// [`PointerSpace`](crate::PointerSpace) first. The result counts
+/// physical pixels from the layout's top-left content edge, for
 /// callers that need raw gesture geometry rather than a grapheme
 /// hit — the Cupertino text magnifier (WP-21-3/CUP-17) follows the
 /// gesture point itself. `None` when the node's global transform
@@ -205,8 +208,8 @@ pub fn grapheme_index_from_glyphs(
 /// node's [`TextLayoutInfo`], falling back to a proportional
 /// content-width mapping when no glyphs are shaped yet.
 ///
-/// `pointer_position` is in global (window) coordinates, like the
-/// `pointer.position` of a picking event. `segment_graphemes` and
+/// `pointer_position` is in physical pixels, see
+/// [`text_layout_pointer_position`]. `segment_graphemes` and
 /// `total_graphemes` describe the displayed text in section order (see
 /// [`grapheme_hit_from_glyphs`]); the result clamps to
 /// `committed_graphemes`, the grapheme count of the committed value

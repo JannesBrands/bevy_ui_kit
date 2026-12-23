@@ -53,13 +53,19 @@ fn set_theme_input_data(app: &mut App, data: Md3InputDecorationThemeData) {
 /// Synthetic one-line layout on the value entity so pointer hits and the
 /// caret fallback have deterministic glyph geometry.
 fn insert_line_layout(app: &mut App, field: Entity, count: usize) {
+    insert_scaled_line_layout(app, field, count, 1.0);
+}
+
+/// [`insert_line_layout`] in the physical pixels of a window with the
+/// scale factor `scale`.
+fn insert_scaled_line_layout(app: &mut App, field: Entity, count: usize, scale: f32) {
     let value = find_marked::<Md3TextFieldValueText>(app, field).expect("value text");
     let width = usize_to_f32(count) * 10.0;
     let layout = TextLayoutInfo {
-        scale_factor: 1.0,
+        scale_factor: scale,
         glyphs: (0..count)
             .map(|index| PositionedGlyph {
-                position: Vec2::new((usize_to_f32(index) + 0.5) * 10.0, 10.0),
+                position: Vec2::new((usize_to_f32(index) + 0.5) * 10.0, 10.0) * scale,
                 atlas_info: GlyphAtlasInfo {
                     texture: AssetId::default(),
                     rect: Rect::new(0.0, 0.0, 10.0, 20.0),
@@ -70,19 +76,19 @@ fn insert_line_layout(app: &mut App, field: Entity, count: usize) {
                 line_index: 0,
             })
             .collect(),
-        size: Vec2::new(width, 20.0),
+        size: Vec2::new(width, 20.0) * scale,
         ..TextLayoutInfo::default()
     };
     let computed = ComputedNode {
-        size: Vec2::new(width, 20.0),
-        content_size: Vec2::new(width, 20.0),
-        inverse_scale_factor: 1.0,
+        size: Vec2::new(width, 20.0) * scale,
+        content_size: Vec2::new(width, 20.0) * scale,
+        inverse_scale_factor: 1.0 / scale,
         ..ComputedNode::default()
     };
     app.world_mut().entity_mut(value).insert((
         layout,
         computed,
-        bevy::ui::UiGlobalTransform::from_translation(Vec2::new(width, 20.0) * 0.5),
+        bevy::ui::UiGlobalTransform::from_translation(Vec2::new(width, 20.0) * scale * 0.5),
     ));
 }
 
@@ -552,4 +558,30 @@ fn theme_platform_override_drives_input_platform_splits() {
         Md3TargetPlatform::current(),
         "unset platform falls back to the compile target"
     );
+}
+
+/// Pointer positions are logical window pixels, the text layout is
+/// physical (issue #134).
+#[test]
+fn press_hits_the_pointed_character_on_hidpi() {
+    for scale in [1.25, 2.0] {
+        let mut app = test_app();
+        let field = spawn_ui(&mut app, |parent, theme| {
+            Md3TextField::new("Name")
+                .value("hello world")
+                .spawn(parent, theme)
+        });
+        settle(&mut app);
+        insert_scaled_line_layout(&mut app, field, 11, scale);
+
+        app.world_mut().trigger(PointerPress {
+            entity: field,
+            pointer: pointer_at(Vec2::new(65.0, 10.0)),
+            button: PointerButton::Primary,
+            hit: hit_data(),
+            count: 1,
+        });
+        app.world_mut().flush();
+        assert_eq!(field_state(&app, field).cursor, 6, "scale factor {scale}");
+    }
 }

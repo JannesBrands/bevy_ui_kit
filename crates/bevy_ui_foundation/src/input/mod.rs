@@ -195,6 +195,7 @@ mod layer_link;
 mod mouse_region;
 pub mod native_text;
 mod overlay_anchor;
+mod pointer_space;
 mod portal;
 mod register;
 mod scale_gesture;
@@ -306,6 +307,7 @@ pub use overlay_anchor::{
     anchored_menu_position, anchored_position, anchored_position_at, anchored_position_flipped,
     anchored_position_in_viewport,
 };
+pub use pointer_space::{PointerSpace, pointer_to_physical};
 pub use portal::{
     OverlayChildBuilder, OverlayEntry, OverlayFlipToFit, OverlayMenuPlacement, OverlayOccludedNode,
     OverlayOpenPosition, OverlayPortal, OverlayPortalBuilder, OverlayPortalController, PopInvoked,

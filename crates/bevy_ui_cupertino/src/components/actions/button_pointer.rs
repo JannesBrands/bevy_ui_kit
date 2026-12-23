@@ -3,17 +3,15 @@
 
 use bevy::math::Vec2;
 use bevy::ui::{ComputedNode, UiGlobalTransform, UiScale};
+use bevy_ui_foundation::pointer_to_physical;
 
 /// Whether `point` lies inside the node's rect inflated by `slop`
 /// dp (Flutter's `paintBounds.inflate(tapMoveSlop)`,
 /// `button.dart:392-416`). Corner rounding is ignored at slop
 /// distance.
 ///
-/// The picking backend converts with the window factor only, so the
-/// physical point is `point * window factor` with window factor
-/// `1 / (inverse_scale_factor * UiScale)`. Slop is a dp length and
-/// scales like the node size: in physical pixels it is
-/// `slop / inverse_scale_factor`. Zero slop delegates to
+/// Slop is a dp length and scales like the node size: in physical
+/// pixels it is `slop / inverse_scale_factor`. Zero slop delegates to
 /// `contains_point` (rounded corners, like the backend).
 pub(super) fn point_inside_inflated(
     node: &ComputedNode,
@@ -22,14 +20,16 @@ pub(super) fn point_inside_inflated(
     slop: f32,
     ui_scale: Option<&UiScale>,
 ) -> bool {
-    let inverse = positive_factor(node.inverse_scale_factor);
-    let ui = positive_factor(ui_scale.map_or(1.0, |scale| scale.0));
-    let window_factor = positive_factor(inverse * ui).recip();
+    let point = pointer_to_physical(
+        point,
+        node.inverse_scale_factor,
+        ui_scale.map_or(1.0, |scale| scale.0),
+    );
     if slop <= 0.0 {
-        return node.contains_point(*transform, point * window_factor);
+        return node.contains_point(*transform, point);
     }
-    let local = point * window_factor - transform.translation;
-    let slop_physical = slop / inverse;
+    let local = point - transform.translation;
+    let slop_physical = slop / positive_factor(node.inverse_scale_factor);
     local.x.abs() <= node.size().x.mul_add(0.5, slop_physical)
         && local.y.abs() <= node.size().y.mul_add(0.5, slop_physical)
 }

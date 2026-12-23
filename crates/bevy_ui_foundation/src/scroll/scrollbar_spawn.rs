@@ -46,6 +46,7 @@ use super::scrollbar::ScrollbarVisibility;
 use super::scrollbar::ScrollbarVisibilityMode;
 use super::state::ScrollViewState;
 use crate::core::UiStyle;
+use crate::input::PointerSpace;
 use crate::motion::EasingCurve;
 use crate::motion::UiMotionConfig;
 use bevy::color::Alpha;
@@ -68,12 +69,10 @@ use bevy::time::Time;
 use bevy::ui::BackgroundColor;
 use bevy::ui::BorderRadius;
 use bevy::ui::ComputedNode;
-use bevy::ui::ComputedUiRenderTargetInfo;
 use bevy::ui::IgnoreScroll;
 use bevy::ui::Node;
 use bevy::ui::PositionType;
 use bevy::ui::UiGlobalTransform;
-use bevy::ui::UiScale;
 use bevy::ui::Val;
 use bevy::ui::ZIndex;
 use bevy::ui_widgets::ScrollbarDragState;
@@ -484,28 +483,18 @@ fn register_track_tap_observer(
         move |mut press: On<PointerPress>,
               mut states: Query<&mut ScrollViewState>,
               visibilities: Query<&ScrollbarVisibility>,
-              nodes: Query<(
-            &ComputedNode,
-            &UiGlobalTransform,
-            Option<&ComputedUiRenderTargetInfo>,
-        )>,
-              ui_scale: Option<Res<UiScale>>| {
+              nodes: Query<(&ComputedNode, &UiGlobalTransform)>,
+              space: PointerSpace| {
             if press.entity == thumb {
                 return;
             }
             press.propagate(false);
-            let Ok((node, transform, target_info)) = nodes.get(track) else {
+            let Ok((node, transform)) = nodes.get(track) else {
                 return;
             };
-            let scale_factor = target_info.map_or(1.0, ComputedUiRenderTargetInfo::scale_factor);
-            let ui_scale = ui_scale.as_deref().map_or(1.0, |scale| scale.0);
-            if !ui_scale.is_finite() || ui_scale == 0.0 {
-                return;
-            }
-            let Some(normalized) = node.normalize_point(
-                *transform,
-                press.pointer.position * (scale_factor / ui_scale),
-            ) else {
+            let Some(normalized) =
+                node.normalize_point(*transform, space.to_physical(press.pointer.position, node))
+            else {
                 return;
             };
             let Ok(mut state) = states.get_mut(root) else {
