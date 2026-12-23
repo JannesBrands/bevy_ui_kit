@@ -109,7 +109,7 @@ pub(super) fn spawn_time_field(
         field.insert(ThemeBackgroundColor::new(input_token));
     }
     let field = field.id();
-    let formatted = format!("{value:02}");
+    let formatted = field_kind.format_value(value, use_24h);
     let text = spawn_picker_text(
         commands,
         field,

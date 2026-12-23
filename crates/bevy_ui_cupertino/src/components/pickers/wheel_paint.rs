@@ -215,8 +215,10 @@ fn timer_measured_width(width_px: f32) -> f32 {
 /// (`date_picker.dart:2771-2920`).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub(super) struct TimerColumnLayout {
-    /// Shift of the number from the centre of the column.
+    /// Shift of the widest number from the centre of the column.
     pub number_shift_px: f32,
+    /// Width of the widest number.
+    pub number_width_px: f32,
     /// Left edge of the unit label in percent of the column width.
     pub label_left_percent: f32,
     /// Off-axis fraction of the wheel (`_calculateOffAxisFraction`,
@@ -255,10 +257,20 @@ impl TimerColumnLayout {
         let total_width = width * usize_to_f32(column_count.max(1));
         Self {
             number_shift_px: centre - width / 2.0,
+            number_width_px: number,
             label_left_percent: 100.0 * (start + label_offset) / width,
             off_axis_factor: width.mul_add(usize_to_f32(position), centre) / total_width
                 - centre / width,
         }
+    }
+
+    /// Shift of the row painting `number` from the centre of the column.
+    /// Numbers end at the same edge, next to the unit label
+    /// (`_buildPickerNumberLabel`, `date_picker.dart:2499-2516`).
+    #[must_use]
+    pub(super) fn row_shift_px(&self, number: &str, font_size_px: f32) -> f32 {
+        let missing = self.number_width_px - estimate_picker_text_width(number, font_size_px);
+        self.number_shift_px + missing.max(0.0) / 2.0
     }
 }
 

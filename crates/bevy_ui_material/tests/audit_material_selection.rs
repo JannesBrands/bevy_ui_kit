@@ -515,7 +515,7 @@ fn time_picker_input_fields_show_initial_values() {
 
     let enabled_texts = texts_of(&app, enabled);
     assert!(
-        enabled_texts.iter().any(|t| t == "09") && enabled_texts.iter().any(|t| t == "15"),
+        enabled_texts.iter().any(|t| t == "9") && enabled_texts.iter().any(|t| t == "15"),
         "9:15 input tiles must show 09/15, got {enabled_texts:?}"
     );
     let disabled_texts = texts_of(&app, disabled);

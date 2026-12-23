@@ -185,7 +185,8 @@ fn assert_label_geometry(
         .get::<TextFont>()
         .expect("row font")
         .clone();
-    let number_width = measured_text_width(app, parent, "00", row_font);
+    let number = app.world().get::<Text>(row).expect("row text").0.clone();
+    let number_width = measured_text_width(app, parent, &number, row_font);
     let row_scale = app
         .world()
         .entity(row)
@@ -298,5 +299,45 @@ fn timer_unit_labels_long_localized_at_text_scale() {
         (CupertinoTimerColumn::Minute, "Minuten"),
     ] {
         assert_label_geometry(&mut app, parent, picker, column, word);
+    }
+}
+
+/// Flutter paints `5 hours`, not `05 hours`, and right-aligns the numbers
+/// next to the unit label (issue #142).
+#[test]
+fn single_digit_numbers_have_no_leading_zero_and_end_at_the_same_edge() {
+    let mut app = timer_ui_app();
+    let (_, picker) = spawn_timer_real(
+        &mut app,
+        &CupertinoTimerPicker::new(CupertinoTimerPickerMode::Hms, 10 * 3_600 + 10 * 60 + 10),
+    );
+    for column in [
+        CupertinoTimerColumn::Hour,
+        CupertinoTimerColumn::Minute,
+        CupertinoTimerColumn::Second,
+    ] {
+        let wheel = column_wheel(&app, picker, column);
+        let rows = descendants(&app, wheel);
+        let shift = |number: &str| {
+            let row = rows
+                .iter()
+                .copied()
+                .find(|row| {
+                    app.world().get::<CupertinoWheelItemText>(*row).is_some()
+                        && app
+                            .world()
+                            .get::<Text>(*row)
+                            .is_some_and(|text| text.0 == number)
+                })
+                .unwrap_or_else(|| panic!("{column:?} paints {number}"));
+            global_centre(&app, row).x - global_centre(&app, wheel).x
+        };
+        // The rows next to the selected one have the same scale, about 1.
+        let digit = 0.56 * 21.0 * 34.0 / 32.0;
+        let distance = shift("9") - shift("11");
+        assert!(
+            (distance - digit / 2.0).abs() < 1.0,
+            "{column:?}: 9 sits half a digit further right than 11, got {distance}"
+        );
     }
 }

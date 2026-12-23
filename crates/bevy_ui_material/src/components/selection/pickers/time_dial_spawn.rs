@@ -217,7 +217,9 @@ pub(super) fn spawn_dial_digit(
         field.is_hour(),
         value,
     );
-    let text = if field.is_hour() {
+    // The 24-hour ring shows midnight as `00`, but 1-9 with one digit
+    // (`time_picker.dart:1526-1531`).
+    let text = if field.is_hour() && value != 0 {
         value.to_string()
     } else {
         format!("{value:02}")
@@ -369,11 +371,6 @@ pub(super) fn spawn_dial_time_field(
 ) -> Entity {
     let scheme = theme.color_scheme();
     let active = state.active_field == field;
-    let value = match field {
-        Md3TimePickerField::Hour if !state.use_24h => state.display_hour(),
-        Md3TimePickerField::Hour => state.hour,
-        Md3TimePickerField::Minute => state.minute,
-    };
     let label = if field.is_hour() { "Hour" } else { "Minute" };
     let mut a11y = Md3A11yMeta::new(Md3A11yRole::Button).with_label(label);
     if state.disabled {
@@ -472,7 +469,7 @@ pub(super) fn spawn_dial_time_field(
         commands,
         button,
         theme,
-        format!("{value:02}"),
+        state.display_text(field),
         text_token,
         // The inline headline is 32/40; dialog tiles use `displayLarge`
         // (`time_picker.dart:3870-3880`). A themed label style wins.
@@ -516,17 +513,11 @@ pub(super) fn spawn_time_display(
     } else {
         spawn_picker_row(commands, parent, 4.0)
     };
-    // Composite `HH : MM` readout label for hosts that resolve the headline
+    // Composite `H : MM` readout label for hosts that resolve the headline
     // as one formatted time (see `TimePickerVisuals::sync`).
-    let headline_hour = if state.use_24h {
-        state.hour
-    } else {
-        state.display_hour()
-    };
     commands.entity(display_row).insert((
         Md3TimeHeadline { picker },
-        Md3A11yMeta::new(Md3A11yRole::Generic)
-            .with_label(format!("{headline_hour:02} : {:02}", state.minute)),
+        Md3A11yMeta::new(Md3A11yRole::Generic).with_label(state.headline_label()),
     ));
     let _ = spawn_dial_time_field(
         commands,

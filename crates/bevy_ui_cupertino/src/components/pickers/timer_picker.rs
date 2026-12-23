@@ -376,18 +376,12 @@ impl CupertinoTimerPickerState {
     pub fn column_labels(&self, column: CupertinoTimerColumn) -> Vec<String> {
         let count = self.column_item_count(column);
         match column {
-            CupertinoTimerColumn::Hour => Vec::from_fn(count, |hour| format!("{hour:02}")),
+            CupertinoTimerColumn::Hour => Vec::from_fn(count, |hour| hour.to_string()),
             CupertinoTimerColumn::Minute => Vec::from_fn(count, |index| {
-                format!(
-                    "{:02}",
-                    u32::try_from(index).unwrap_or_default() * self.minute_interval
-                )
+                (u32::try_from(index).unwrap_or_default() * self.minute_interval).to_string()
             }),
             CupertinoTimerColumn::Second => Vec::from_fn(count, |index| {
-                format!(
-                    "{:02}",
-                    u32::try_from(index).unwrap_or_default() * self.second_interval
-                )
+                (u32::try_from(index).unwrap_or_default() * self.second_interval).to_string()
             }),
         }
     }

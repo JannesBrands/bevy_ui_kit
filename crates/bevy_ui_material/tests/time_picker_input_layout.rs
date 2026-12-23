@@ -162,7 +162,7 @@ fn input_915am_values_are_laid_out_visible() {
     install_test_font(&mut app);
     let picker = spawn_picker(&mut app, 9, 15, false, Md3TimePickerMode::Input, false);
     settle(&mut app);
-    assert_values_visible(&app, picker, ["09", "15"]);
+    assert_values_visible(&app, picker, ["9", "15"]);
 }
 
 #[test]
@@ -200,7 +200,7 @@ fn switching_dial_to_input_keeps_value_visible() {
         .get::<Md3TimePickerState>(picker)
         .expect("state");
     assert_eq!((state.hour, state.minute), (9, 15));
-    assert_values_visible(&app, picker, ["09", "15"]);
+    assert_values_visible(&app, picker, ["9", "15"]);
 }
 
 #[test]
@@ -215,7 +215,7 @@ fn typing_a_new_hour_still_commits_and_stays_visible() {
         .find(|entity| {
             app.world()
                 .get::<Md3TextFieldState>(*entity)
-                .is_some_and(|state| state.value == "09")
+                .is_some_and(|state| state.value == "9")
         })
         .expect("hour box");
     click_pointer(&mut app, hour_box);

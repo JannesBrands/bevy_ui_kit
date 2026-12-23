@@ -872,7 +872,6 @@ pub(super) fn sync_wheel_visuals_system(
             }
             _ => None,
         };
-        let content_shift = timer_layout.map_or(0.0, |layout| layout.number_shift_px);
         let off_axis_factor =
             timer_layout.map_or_else(|| state.off_axis_factor(), |layout| layout.off_axis_factor);
 
@@ -984,6 +983,9 @@ pub(super) fn sync_wheel_visuals_system(
             if (item.scale - scale_xy.y).abs() > f32::EPSILON {
                 item.scale = scale_xy.y;
             }
+            let content_shift = timer_layout.map_or(0.0, |layout| {
+                layout.row_shift_px(&item.label, picker_font_size)
+            });
             let desired_translation = Val2::new(
                 Val::Px(row_translation_x(
                     width_px,

@@ -175,7 +175,7 @@ fn input_typing_auto_advances_after_two_digits() {
             .spawn(&mut commands, parent, &theme)
     };
     app.update();
-    let hour_box = box_with_value(&app, picker, "09");
+    let hour_box = box_with_value(&app, picker, "9");
     let minute_box = box_with_value(&app, picker, "00");
     set_focus(&mut app, hour_box);
 

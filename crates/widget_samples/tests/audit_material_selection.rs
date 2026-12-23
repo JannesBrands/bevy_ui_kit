@@ -443,7 +443,7 @@ fn sample_time_picker_input_fields_show_initial_values() {
         })
         .collect();
     assert!(
-        enabled_texts.iter().any(|t| t == "09") && enabled_texts.iter().any(|t| t == "15"),
+        enabled_texts.iter().any(|t| t == "9") && enabled_texts.iter().any(|t| t == "15"),
         "9:15 input tiles must show 09/15, got {enabled_texts:?}"
     );
     for entity in descendants(&app, enabled) {
@@ -451,7 +451,7 @@ fn sample_time_picker_input_fields_show_initial_values() {
             .world()
             .entity(entity)
             .get::<Text>()
-            .is_some_and(|text| text.0 == "09" || text.0 == "15");
+            .is_some_and(|text| text.0 == "9" || text.0 == "15");
         if is_digit {
             let alpha = app
                 .world()
@@ -460,7 +460,7 @@ fn sample_time_picker_input_fields_show_initial_values() {
                 .map_or(0.0, |color| color.0.alpha());
             assert!(
                 alpha > 0.05,
-                "09/15 digit text must be effectively visible, got alpha {alpha}"
+                "9/15 digit text must be effectively visible, got alpha {alpha}"
             );
         }
     }
