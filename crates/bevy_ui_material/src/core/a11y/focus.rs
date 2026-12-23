@@ -3,6 +3,7 @@
 use super::meta::{FOCUS_RING_OFFSET_DP, FOCUS_RING_WIDTH_DP};
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Focused;
+use crate::effects::ripple::Md3RipplePaintTarget;
 use crate::foundations::theme::{Md3SchemeCache, Md3Theme, resolve_scheme};
 use bevy::camera::visibility::InheritedVisibility;
 use bevy::color::Color;
@@ -271,6 +272,10 @@ pub struct Md3NativeKeyboardProbes<'w> {
 
 /// Paints [`Md3FocusRing`] as a Bevy `bevy_ui` [`Outline`].
 ///
+/// Controls with a separate painted surface ([`Md3RipplePaintTarget`]) get
+/// the outline there, so it follows the visible shape and not the larger
+/// touch target.
+///
 /// A visible ring writes the ring's own [`Md3FocusRing::width_dp`]/
 /// [`Md3FocusRing::offset_dp`] geometry (sanitised: non-finite falls back
 /// to the Material tokens, negatives clamp to zero) with the theme's
@@ -289,10 +294,13 @@ pub fn sync_focus_ring_visual_system(
     theme: Res<Md3Theme>,
     mut scheme_cache: Option<ResMut<Md3SchemeCache>>,
     mut commands: Commands,
-    mut rings: Query<(Entity, &Md3FocusRing, Option<&mut Outline>)>,
+    rings: Query<(Entity, &Md3FocusRing, Option<&Md3RipplePaintTarget>)>,
+    mut outlines: Query<&mut Outline>,
 ) {
     let mut ring_color = None;
-    for (entity, ring, outline) in &mut rings {
+    for (entity, ring, paint_target) in &rings {
+        let surface = paint_target.map_or(entity, |target| target.0);
+        let outline = outlines.get_mut(surface).ok();
         if ring.is_visible() {
             let color = *ring_color.get_or_insert_with(|| {
                 resolve_scheme(&theme, scheme_cache.as_deref_mut()).secondary
@@ -309,8 +317,8 @@ pub fn sync_focus_ring_visual_system(
                 if *outline != desired {
                     *outline = desired;
                 }
-            } else {
-                commands.entity(entity).insert(desired);
+            } else if let Ok(mut surface) = commands.get_entity(surface) {
+                surface.try_insert(desired);
             }
         } else if let Some(mut outline) = outline {
             let desired = Outline::new(Val::Px(0.0), Val::Px(0.0), Color::NONE);
