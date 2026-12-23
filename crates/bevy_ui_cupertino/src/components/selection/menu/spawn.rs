@@ -10,9 +10,9 @@ use super::observers::{
 use super::state::{
     CupertinoMenuAnchorState, CupertinoMenuCheckGlyph, CupertinoMenuOwner,
     MENU_ANCHOR_REVERSE_DAMPING, MENU_ANCHOR_REVERSE_STIFFNESS, MENU_ATTACHMENT_OFFSET_DP,
-    MENU_FONT_DP, MENU_ITEM_HEIGHT_DP, MENU_ITEM_LETTER_SPACING_DP, MENU_ITEM_TEXT_COLOR,
-    MENU_OVERLAY_PADDING_DP, MENU_PANEL_PADDING_DP, MENU_PANEL_RADIUS_DP, MENU_TRIGGER_HEIGHT_DP,
-    cupertino_menu_width_dp,
+    MENU_FONT_DP, MENU_ITEM_HEIGHT_DP, MENU_ITEM_LETTER_SPACING_DP, MENU_ITEM_LINE_HEIGHT,
+    MENU_ITEM_TEXT_COLOR, MENU_OVERLAY_PADDING_DP, MENU_PANEL_PADDING_DP, MENU_PANEL_RADIUS_DP,
+    MENU_TRIGGER_HEIGHT_DP, cupertino_menu_width_dp,
 };
 use crate::components::shared::spawn_text;
 use crate::foundation::motion::SpringScalar;
@@ -37,7 +37,7 @@ use bevy::input_focus::{InputFocus, tab_navigation::TabIndex};
 use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::{BackgroundColor, BorderColor, Text, TextColor};
-use bevy::text::{FontSize, FontWeight, Justify, LetterSpacing, TextFont, TextLayout};
+use bevy::text::{FontSize, FontWeight, Justify, LetterSpacing, LineHeight, TextFont, TextLayout};
 use bevy::ui::{
     AlignItems, BorderRadius, BoxShadow, Display, FlexDirection, InteractionDisabled, Node,
     Overflow, PositionType, ShadowStyle, UiRect, UiTransform, Val,
@@ -428,6 +428,13 @@ impl CupertinoMenuAnchor {
             MENU_ITEM_TEXT_COLOR
         };
         let item_font_size = theme.scaled_font_size(MENU_FONT_DP);
+        let item_line_height = item_font_size * MENU_ITEM_LINE_HEIGHT;
+        // A text node ignores its own `align_items`, so the padding centres
+        // the label and fills the row up to the item height, as in Flutter's
+        // `_resolvePadding` (`:2185-2188`).
+        let item_padding = ((MENU_ITEM_HEIGHT_DP - item_line_height) / 2.0).max(0.0);
+        // `_resolveLeadingWidth` (`:2151-2155`): room for the checkmark.
+        let leading_width = item_line_height + 10.0;
 
         // Flutter lays the items out in a `SingleChildScrollView` under
         // the width-tight panel constraints (`cupertino/menu_anchor.dart:
@@ -466,6 +473,17 @@ impl CupertinoMenuAnchor {
                 let item_a11y = SemanticsProperties::new(Role::MenuItem)
                     .label(label.as_str())
                     .selected(selected);
+                // The checkmark is a sibling of the label: Bevy does not
+                // measure the text of a node with children.
+                let row = commands
+                    .spawn((
+                        Node {
+                            flex_direction: FlexDirection::Column,
+                            ..Node::default()
+                        },
+                        ChildOf(content),
+                    ))
+                    .id();
                 let item = commands
                     .spawn((
                         CupertinoControlPart::MenuItem(index),
@@ -478,6 +496,7 @@ impl CupertinoMenuAnchor {
                             ..TextFont::default()
                         },
                         LetterSpacing::Px(MENU_ITEM_LETTER_SPACING_DP),
+                        LineHeight::Px(item_line_height),
                         TextColor(scroll_theme.resolved_color(&item_color)),
                         CupertinoTextColor(item_color),
                         // WP-25-7/F-11: rows carry only the native menu
@@ -494,31 +513,37 @@ impl CupertinoMenuAnchor {
                         // the active item paints its selected fill.
                         item_a11y,
                         Node {
-                            height: Val::Px(MENU_ITEM_HEIGHT_DP),
-                            align_items: AlignItems::Center,
-                            padding: UiRect::horizontal(Val::Px(8.0)),
+                            padding: UiRect::new(
+                                Val::Px(leading_width),
+                                Val::Px(16.0),
+                                Val::Px(item_padding),
+                                Val::Px(item_padding),
+                            ),
                             ..Node::default()
                         },
-                        ChildOf(content),
+                        ChildOf(row),
                     ))
                     .id();
-                // White preserves the former selection `spawn_text`, which
-                // inserted no colour (the required default is white).
                 let glyph = spawn_text(
                     commands,
-                    item,
+                    row,
                     if selected { "\u{2713}" } else { "" },
                     item_font_size,
                     FontWeight::NORMAL,
-                    CupertinoColors::WHITE,
+                    item_color,
                     &scroll_theme,
                 );
                 commands.entity(glyph).insert((
                     CupertinoMenuCheckGlyph(index),
                     CupertinoMenuOwner(root),
+                    Pickable::IGNORE,
                     TextLayout::justify(Justify::Center),
+                    LineHeight::Px(item_line_height),
                     Node {
-                        width: Val::Px(20.0),
+                        position_type: PositionType::Absolute,
+                        left: Val::Px(0.0),
+                        top: Val::Px(item_padding),
+                        width: Val::Px(leading_width),
                         ..Node::default()
                     },
                 ));

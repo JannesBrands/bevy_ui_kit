@@ -12,25 +12,30 @@
 )]
 
 use bevy::app::App;
+use bevy::asset::Assets;
 use bevy::camera::NormalizedRenderTarget;
 use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::input::keyboard::{KeyCode, KeyboardInput};
 use bevy::input_focus::InputFocus;
+use bevy::math::Rect;
 use bevy::picking::backend::HitData;
 use bevy::picking::events::{Pointer, PointerClick};
 use bevy::picking::pointer::{Location, PointerButton, PointerId};
 use bevy::prelude::{Text, TextColor};
-use bevy::text::{FontSize, FontWeight, LetterSpacing, TextFont};
-use bevy::ui::{Display, Node, OverflowAxis, PositionType, UiTransform, Val};
+use bevy::text::{Font, FontSize, FontWeight, LetterSpacing, TextFont, TextLayoutInfo};
+use bevy::ui::{
+    ComputedNode, Display, Node, OverflowAxis, PositionType, UiGlobalTransform, UiTransform, Val,
+};
 use bevy_a11y::AccessibilityNode;
 use std::time::Duration;
 
+use bevy_ui_cupertino::CupertinoFontRegistry;
 use bevy_ui_cupertino::components::selection::{
-    CupertinoControlPart, CupertinoMenuAnchor, CupertinoMenuAnchorState, CupertinoMenuOwner,
-    CupertinoMenuSelected, CupertinoSelectionPlugin, MENU_ITEM_LETTER_SPACING_DP,
-    MENU_ITEM_TEXT_COLOR,
+    CupertinoControlPart, CupertinoMenuAnchor, CupertinoMenuAnchorState, CupertinoMenuCheckGlyph,
+    CupertinoMenuOwner, CupertinoMenuSelected, CupertinoSelectionPlugin,
+    MENU_ITEM_LETTER_SPACING_DP, MENU_ITEM_TEXT_COLOR,
 };
 use bevy_ui_cupertino::foundation::{
     MediaQueryData, OverlayAnchorPlacement, OverlayFlipToFit, OverlayHost, OverlayMenuPlacement,
@@ -177,36 +182,14 @@ fn menu_anchor_opens_and_selects_items() {
     assert_eq!(node(&app, portal).display, Display::None);
 
     // The checkmark moved to the selected item.
-    let mut checks = Vec::new();
-    for index in 0..3 {
-        let entry = menu_part(&mut app, menu, CupertinoControlPart::MenuItem(index));
-        let children = app
-            .world()
-            .entity(entry)
-            .get::<Children>()
-            .expect("item children");
-        for child in children.iter().copied() {
-            if app
-                .world()
-                .entity(child)
-                .get::<bevy_ui_cupertino::components::selection::CupertinoMenuCheckGlyph>()
-                .is_some()
-            {
-                checks.push(
-                    app.world()
-                        .entity(child)
-                        .get::<Text>()
-                        .expect("check text")
-                        .0
-                        .clone(),
-                );
-            }
-        }
-    }
-    assert_eq!(
-        checks.iter().map(String::as_str).collect::<Vec<_>>(),
-        vec!["", "\u{2713}", ""]
-    );
+    let world = app.world_mut();
+    let mut checks: Vec<_> = world
+        .query::<(&CupertinoMenuCheckGlyph, &Text)>()
+        .iter(world)
+        .map(|(check, text)| (check.0, text.0.as_str()))
+        .collect();
+    checks.sort_unstable();
+    assert_eq!(checks, [(0, ""), (1, "\u{2713}"), (2, "")]);
 }
 
 #[test]
@@ -943,4 +926,102 @@ fn menu_long_content_scrolls_inside_viewport_capped_panel() {
         scroll_state.viewport_extent.y
     );
     assert!(scroll_state.viewport_extent.y > 0.0);
+}
+
+/// Rows of an open menu in the real layout: the label is centred vertically
+/// (`menu_anchor.dart:2185-2188`), and the checkmark of the selected row
+/// sits next to it in the label colour.
+#[test]
+fn menu_rows_centre_their_label_next_to_the_checkmark() {
+    let mut app = test_app_with_ui();
+    let font = app
+        .world_mut()
+        .resource_mut::<Assets<Font>>()
+        .add(Font::from_bytes(
+            include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec(),
+        ));
+    app.insert_resource(CupertinoFontRegistry::new().with_system_fonts(font.clone(), font));
+    let theme = app.world().resource::<CupertinoThemeData>().clone();
+    let mut commands = app.world_mut().commands();
+    let parent = commands
+        .spawn(Node {
+            width: Val::Px(400.0),
+            height: Val::Px(800.0),
+            ..Node::default()
+        })
+        .id();
+    let menu = menu()
+        .item("A label with two lines of text")
+        .selected(1)
+        .spawn(&mut commands, parent, &theme);
+    app.world_mut().flush();
+    let trigger = menu_part(&mut app, menu, CupertinoControlPart::MenuTrigger);
+    activate(&mut app, trigger);
+    for _ in 0..20 {
+        tick(&mut app, Duration::from_millis(100));
+    }
+
+    let text_rect = |entity: Entity| {
+        let node = app.world().get::<ComputedNode>(entity).expect("layout");
+        let centre = app
+            .world()
+            .get::<UiGlobalTransform>(entity)
+            .expect("layout");
+        let min = centre.translation + node.content_box().min;
+        let size = app
+            .world()
+            .get::<TextLayoutInfo>(entity)
+            .expect("text")
+            .size;
+        Rect::from_corners(min, min + size)
+    };
+    let mut rows = app
+        .world()
+        .try_query::<(Entity, &CupertinoControlPart)>()
+        .expect("parts");
+    let mut checks = app
+        .world()
+        .try_query::<(Entity, &CupertinoMenuCheckGlyph)>()
+        .expect("checkmarks");
+    for (row, part) in rows.iter(app.world()) {
+        let CupertinoControlPart::MenuItem(index) = *part else {
+            continue;
+        };
+        let centre = app
+            .world()
+            .get::<UiGlobalTransform>(row)
+            .expect("layout")
+            .translation;
+        let height = app
+            .world()
+            .get::<ComputedNode>(row)
+            .expect("layout")
+            .size()
+            .y;
+        let label = text_rect(row);
+        let expected = if index == 3 { 66.0 } else { 44.0 };
+        assert!(
+            (height - expected).abs() <= 1.0,
+            "row {index} is {height} high"
+        );
+        assert!(
+            (label.center().y - centre.y).abs() <= 1.0,
+            "row {index}: label {label:?}, row centre {centre}"
+        );
+        if index == 1 {
+            let check = checks
+                .iter(app.world())
+                .find_map(|(entity, check)| (check.0 == index).then_some(entity))
+                .expect("checkmark");
+            let glyph = text_rect(check);
+            assert!(
+                glyph.width() > 0.0 && glyph.intersect(label).is_empty(),
+                "check {glyph:?}, label {label:?}"
+            );
+            assert_eq!(
+                app.world().get::<TextColor>(check),
+                app.world().get::<TextColor>(row)
+            );
+        }
+    }
 }

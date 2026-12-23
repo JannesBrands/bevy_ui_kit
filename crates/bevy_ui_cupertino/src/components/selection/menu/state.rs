@@ -17,6 +17,10 @@ pub const MENU_TRIGGER_HEIGHT_DP: f32 = 44.0;
 /// Height of one menu item in logical pixels.
 pub const MENU_ITEM_HEIGHT_DP: f32 = 44.0;
 
+/// Line height of a menu item relative to its font size
+/// (`_DynamicTypeStyle.body`, `cupertino/menu_anchor.dart:161`).
+pub(super) const MENU_ITEM_LINE_HEIGHT: f32 = 22.0 / 17.0;
+
 /// Corner radius of the menu panel (`CupertinoMenuAnchor._kRadius`).
 pub const MENU_PANEL_RADIUS_DP: f32 = 13.0;
 
