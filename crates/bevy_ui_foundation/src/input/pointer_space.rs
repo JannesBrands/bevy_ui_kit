@@ -62,7 +62,7 @@ pub(super) struct SurfaceGeometry<'w, 's> {
 
 impl SurfaceGeometry<'_, '_> {
     /// Converts a global pointer position into the local coordinates of
-    /// the surface at `entity`, in logical pixels.
+    /// the surface at `entity`, in logical pixels from its top left corner.
     ///
     /// Flutter distinguishes `globalPosition`/`localPosition` on every
     /// gesture details object (`gestures/drag_details.dart`). Without a
@@ -81,7 +81,8 @@ impl SurfaceGeometry<'_, '_> {
         node.map_or_else(
             || inverse.transform_point2(global),
             |node| {
-                inverse.transform_point2(self.space.to_physical(global, node))
+                // The origin of a node's transform is its centre.
+                (inverse.transform_point2(self.space.to_physical(global, node)) + node.size() / 2.0)
                     * positive_factor(node.inverse_scale_factor)
             },
         )

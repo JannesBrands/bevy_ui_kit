@@ -139,7 +139,8 @@ fn compute_slops_matches_flutter_kind_table() {
     assert_eq!((touch.hit, touch.pan, touch.scale), (18.0, 36.0, 18.0));
 }
 
-/// `local_position` is in logical pixels like `global_position`, also in
+/// `local_position` counts from the top left corner of the widget and is in
+/// logical pixels like `global_position`, also in
 /// a window with a scale factor, where nodes are laid out in physical
 /// pixels (issue #134).
 #[test]
@@ -170,7 +171,7 @@ fn drag_local_position_is_logical_on_hidpi() {
 
     let downs = downs.lock().unwrap();
     assert_eq!(downs[0].global_position, Vec2::new(175.0, 110.0));
-    assert_eq!(downs[0].local_position, Vec2::new(25.0, 10.0));
+    assert_eq!(downs[0].local_position, Vec2::new(75.0, 30.0));
 }
 
 /// Full touch drag lifecycle: no start inside the 18 px hit slop, start on
