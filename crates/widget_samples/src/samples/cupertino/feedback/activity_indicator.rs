@@ -96,9 +96,9 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
             ..default()
         },
     );
-    cx.commands
-        .entity(stage)
-        .insert(BackgroundColor(Color::srgb(0.98, 0.98, 0.99)));
+    cx.commands.entity(stage).insert(BackgroundColor(
+        theme.resolved_color(&CupertinoColors::SECONDARY_SYSTEM_BACKGROUND),
+    ));
     let spinner = CupertinoActivityIndicator::new()
         .radius(state.radius)
         .spawn(cx.commands, stage, theme);

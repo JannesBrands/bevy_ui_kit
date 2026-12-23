@@ -6,7 +6,7 @@ use bevy::prelude::*;
 use bevy::text::Font;
 use bevy::window::WindowResolution;
 
-/// Parsed sample host options from the URL query (WASM) or first CLI argument.
+/// Parsed sample host options from the URL query (WASM) or CLI arguments.
 #[derive(Resource, Debug, Clone)]
 pub struct SampleEnv {
     /// Selected sample route, e.g. `foundation-row`. `None` shows the index.
@@ -43,6 +43,68 @@ pub struct SampleContext<'a, 'w, 's> {
     pub cupertino_theme: &'a bevy_ui_cupertino::CupertinoThemeData,
 }
 
+/// Parses native `--sample` / `--theme` arguments (both `--flag=value`
+/// and `--flag value` forms), mirroring [`parse_query`] for desktop runs.
+#[must_use]
+pub fn parse_cli_args(args: &[String]) -> SampleEnv {
+    let mut env = SampleEnv::default();
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        let (flag, inline) = arg
+            .split_once('=')
+            .map_or((arg.as_str(), None), |(flag, value)| (flag, Some(value)));
+        let target = match flag {
+            "--sample" => &mut env.sample,
+            "--theme" => &mut env.theme,
+            _ => continue,
+        };
+        let value = inline.or_else(|| args.next().map(String::as_str));
+        if let Some(value) = value.filter(|value| !value.is_empty()) {
+            *target = Some(value.to_owned());
+        }
+    }
+    env.theme = env.theme.map(|theme| theme.to_lowercase());
+    env
+}
+
+/// Pins the requested appearance (`dark` / `light`, case-insensitive)
+/// onto the design-system theme resources already installed in `world`.
+///
+/// Material pins its explicit theme mode and Cupertino its brightness
+/// override, so the platform-brightness syncs (window theme changes,
+/// media-query flips) cannot overwrite the pin afterwards. Unknown
+/// values (including `system`) and a missing value keep the plugins'
+/// defaults untouched.
+pub fn apply_sample_theme(world: &mut World, theme: Option<&str>) {
+    let Some(theme) = theme else {
+        return;
+    };
+    let theme = theme.trim();
+    let is_dark = if theme.eq_ignore_ascii_case("dark") {
+        true
+    } else if theme.eq_ignore_ascii_case("light") {
+        false
+    } else {
+        return;
+    };
+    #[cfg(feature = "runtime-material")]
+    if let Some(mut md3) = world.get_resource_mut::<bevy_ui_material::Md3Theme>() {
+        md3.set_mode(if is_dark {
+            bevy_ui_material::ThemeMode::Dark
+        } else {
+            bevy_ui_material::ThemeMode::Light
+        });
+    }
+    #[cfg(feature = "runtime-cupertino")]
+    if let Some(mut cupertino) = world.get_resource_mut::<bevy_ui_cupertino::CupertinoThemeData>() {
+        cupertino.brightness = Some(if is_dark {
+            bevy_ui_cupertino::CupertinoBrightness::Dark
+        } else {
+            bevy_ui_cupertino::CupertinoBrightness::Light
+        });
+    }
+}
+
 /// Parses a URL query string such as `?sample=foundation-row&theme=dark`.
 #[must_use]
 pub fn parse_query(query: &str) -> SampleEnv {
@@ -70,25 +132,22 @@ fn host_query() -> String {
         .unwrap_or_default()
 }
 
+#[cfg(target_arch = "wasm32")]
+fn host_env() -> SampleEnv {
+    parse_query(&host_query())
+}
+
 #[cfg(not(target_arch = "wasm32"))]
-fn host_query() -> String {
-    let mut args = std::env::args().skip(1);
-    while let Some(arg) = args.next() {
-        if let Some(value) = arg.strip_prefix("--sample=") {
-            return format!("?sample={value}");
-        }
-        if arg == "--sample" {
-            if let Some(value) = args.next() {
-                return format!("?sample={value}");
-            }
-        }
+fn host_env() -> SampleEnv {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut env = parse_cli_args(&args);
+    if env.sample.is_none()
+        && let Ok(sample) = std::env::var("WIDGET_SAMPLE")
+        && !sample.is_empty()
+    {
+        env.sample = Some(sample);
     }
-    if let Ok(sample) = std::env::var("WIDGET_SAMPLE") {
-        if !sample.is_empty() {
-            return format!("?sample={sample}");
-        }
-    }
-    String::new()
+    env
 }
 
 fn host_window() -> Window {
@@ -104,7 +163,7 @@ fn host_window() -> Window {
 /// Builds and runs the sample app.
 #[must_use]
 pub fn run() -> AppExit {
-    let env = parse_query(&host_query());
+    let env = host_env();
     let mut app = App::new();
     app.add_plugins(
         DefaultPlugins
@@ -151,6 +210,10 @@ pub fn run() -> AppExit {
             cupertino_icons,
         ));
     }
+
+    // Pin the requested appearance before the first frame so the
+    // theme snapshot handed to the sample in `setup` is already right.
+    apply_sample_theme(app.world_mut(), env.theme.as_deref());
 
     app.insert_resource(env.clone()).add_systems(Startup, setup);
     app.run()
