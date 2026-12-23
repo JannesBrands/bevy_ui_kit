@@ -63,6 +63,7 @@ use bevy::ui::{
     AlignItems, ComputedNode, JustifyContent, Node, Overflow, PositionType, UiGlobalTransform, Val,
 };
 use std::collections::VecDeque;
+use std::ops::DerefMut;
 
 /// The vertical offset [`Baseline`] applies to its child: the
 /// child's baseline lands `baseline` pixels below the box top, so
@@ -183,7 +184,7 @@ const fn margin_top_px(value: Val) -> Option<f32> {
 /// non-finite `extra` reads as `0.0`; a non-pixel current margin
 /// is never written.
 pub(super) fn apply_margin_top_stamp(
-    top: &mut Val,
+    mut top: impl DerefMut<Target = Val>,
     base: &mut Option<f32>,
     applied: &mut Option<f32>,
     extra: f32,
@@ -220,8 +221,8 @@ pub(super) fn apply_margin_top_stamp(
 /// back to the adopted base margin. A host-changed margin (no
 /// longer holding the stamp) is left alone; only the record is
 /// dropped. Returns whether the [`Val`] changed.
-pub(super) const fn release_margin_top_stamp(
-    top: &mut Val,
+pub(super) fn release_margin_top_stamp(
+    mut top: impl DerefMut<Target = Val>,
     base: Option<f32>,
     applied: &mut Option<f32>,
 ) -> bool {
@@ -590,9 +591,9 @@ pub fn sync_baseline_system(
             ..
         } = &mut *marker;
         let top = baseline_top_offset(*baseline, distance);
-        if let Ok(mut node) = nodes.get_mut(child) {
+        if let Ok(node) = nodes.get_mut(child) {
             apply_margin_top_stamp(
-                &mut node.margin.top,
+                node.map_unchanged(|node| &mut node.margin.top),
                 base_margin_top,
                 applied_margin_top,
                 top,

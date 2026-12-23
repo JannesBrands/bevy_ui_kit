@@ -51,6 +51,7 @@ use super::{
     Res, TEXT_FIELD_LINE_HEIGHT_FACTOR, Text, TextColor, TextFont, TextLayout, UiOpacity,
     UiTransform, Val, With, Without,
 };
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::system::Commands;
 use bevy::math::Vec2;
 use bevy::text::{ComputedTextBlock, TextLayoutInfo};
@@ -817,7 +818,7 @@ fn paint_selection_handles(
         }
     }
     for (handle, mut node, mut transform) in handles.iter_mut() {
-        let hide = |node: &mut Node| {
+        let hide = |node: &mut Mut<'_, Node>| {
             if node.display != Display::None {
                 node.display = Display::None;
             }

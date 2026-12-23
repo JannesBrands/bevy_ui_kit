@@ -9,6 +9,7 @@ use super::sliver::sane_extent;
 use super::sliver::sane_offset;
 use super::sliver_sync::SliverItemPosition;
 use super::sliver_sync::SliverSectionPosition;
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::system::Query;
 use bevy::ui::Node;
 use bevy::ui::PositionType;
@@ -62,7 +63,7 @@ pub fn position_sliver_items_system(mut items: Query<(&SliverItemPosition, &mut 
     reason = "placement inputs threaded into one write helper"
 )]
 fn apply_placement(
-    node: &mut Node,
+    node: &mut Mut<'_, Node>,
     axis: ScrollAxis,
     main_offset: f32,
     cross_offset: f32,
