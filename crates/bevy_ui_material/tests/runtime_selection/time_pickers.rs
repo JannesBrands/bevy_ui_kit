@@ -265,7 +265,7 @@ fn time_picker_dial_selection_repaints_and_confirms() {
     let eleven = labeled_descendant(&app, dial12, "11 o'clock");
     assert_eq!(background_token(&app, one), Some(SemanticToken::Primary));
     assert_eq!(background_token(&app, eleven), None);
-    assert_eq!(picker_field_text(&app, dial12, "Hour"), "01");
+    assert_eq!(picker_field_text(&app, dial12, "Hour"), "1");
     assert_eq!(picker_field_text(&app, dial12, "Minute"), "05");
 
     // Selecting "11" on the 12-hour dial keeps the PM half -> 23:05, moves the
@@ -305,7 +305,7 @@ fn time_picker_dial_selection_repaints_and_confirms() {
         .expect("time picker state")
         .set_hour(7);
     app.update();
-    assert_eq!(picker_field_text(&app, dial12, "Hour"), "07");
+    assert_eq!(picker_field_text(&app, dial12, "Hour"), "7");
     assert_eq!(picker_field_text(&app, dial12, "Minute"), "05");
     let seven = labeled_descendant(&app, dial12, "7 o'clock");
     assert_eq!(background_token(&app, seven), Some(SemanticToken::Primary));
@@ -364,7 +364,7 @@ fn time_picker_input_fields_repaint_after_state_changes() {
         .expect("hour value text");
     assert_eq!(
         app.world().get::<Text>(hour_text).expect("hour text").0,
-        "07"
+        "7"
     );
 
     // Mutating the state repaints the input fields and the AM/PM badge.
@@ -390,7 +390,7 @@ fn time_picker_input_fields_repaint_after_state_changes() {
     // `formatHour(alwaysUse24HourFormat: false)` (`time_picker.dart:2170`).
     assert_eq!(
         app.world().get::<Text>(hour_text).expect("hour text").0,
-        "09"
+        "9"
     );
     assert!(has_text(&app, input, "PM"));
 }
@@ -458,7 +458,7 @@ fn time_picker_dial_pointer_click_and_drag_update_live() {
         dial_digits(&app, picker).is_empty(),
         "hour digits respawned away"
     );
-    assert_eq!(picker_field_text(&app, picker, "Hour"), "03");
+    assert_eq!(picker_field_text(&app, picker, "Hour"), "3");
     // The hand tweens over 200 ms on `standardEasing`
     // (`time_picker.dart:1162-1171`): the respawned minute hand tweens
     // from the 10 o'clock pose (-1.047 rad) to minute 30 (π) along the
@@ -626,7 +626,7 @@ fn time_picker_fields_period_and_actions_are_interactive() {
     app.update();
 
     // 13:05 renders as 01 PM in the 12-hour headline.
-    assert_eq!(picker_field_text(&app, picker, "Hour"), "01");
+    assert_eq!(picker_field_text(&app, picker, "Hour"), "1");
     assert_eq!(picker_field_text(&app, picker, "Minute"), "05");
     assert!(has_text(&app, picker, "PM"));
     assert_eq!(dial_digits(&app, picker).len(), 12);
@@ -686,7 +686,7 @@ fn time_picker_fields_period_and_actions_are_interactive() {
         .get::<Md3TimePickerState>(picker)
         .expect("time picker state");
     assert_eq!((state.hour, state.minute), (1, 5));
-    assert_eq!(picker_field_text(&app, picker, "Hour"), "01");
+    assert_eq!(picker_field_text(&app, picker, "Hour"), "1");
     let pm_badge = labeled_descendant(&app, picker, "PM");
     click_pointer(&mut app, pm_badge);
     assert_eq!(
@@ -730,7 +730,7 @@ fn time_picker_fields_period_and_actions_are_interactive() {
     assert_eq!(state.active_field, Md3TimePickerField::Hour);
     assert_eq!(cancelled.load(Ordering::SeqCst), 1);
     assert!(has_text(&app, picker, "PM"));
-    assert_eq!(picker_field_text(&app, picker, "Hour"), "01");
+    assert_eq!(picker_field_text(&app, picker, "Hour"), "1");
     assert_eq!(picker_field_text(&app, picker, "Minute"), "05");
 }
 
@@ -1147,4 +1147,29 @@ fn disabled_time_picker_controls_have_no_tab_stops() {
         .filter(|entity| app.world().entity(*entity).get::<TabIndex>().is_some())
         .count();
     assert!(live > 0, "re-enabled picker controls rejoin the tab order");
+}
+
+/// `MaterialLocalizations.formatHour` pads the hour in 24-hour mode only
+/// (issue #143).
+#[test]
+fn twelve_hour_mode_shows_the_hour_without_a_leading_zero() {
+    for (hour, use_24h, expected, readout) in [
+        (9, false, "9", "9 : 05"),
+        (0, false, "12", "12 : 05"),
+        (21, false, "9", "9 : 05"),
+        (9, true, "09", "09 : 05"),
+        (0, true, "00", "00 : 05"),
+    ] {
+        let mut app = test_app();
+        let parent = root(&mut app);
+        let theme = current_theme(&app);
+        let mut commands = app.world_mut().commands();
+        let dial = Md3TimePicker::new(hour, 5, use_24h)
+            .mode(Md3TimePickerMode::Dial)
+            .spawn(&mut commands, parent, &theme);
+        app.update();
+        assert_eq!(picker_field_text(&app, dial, "Hour"), expected);
+        assert_eq!(picker_field_text(&app, dial, "Minute"), "05");
+        let _ = labeled_descendant(&app, dial, readout);
+    }
 }

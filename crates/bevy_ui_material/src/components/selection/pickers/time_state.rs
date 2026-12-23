@@ -105,6 +105,18 @@ impl Md3TimePickerField {
     pub const fn is_hour(self) -> bool {
         matches!(self, Self::Hour)
     }
+
+    /// Text of `value` in this field: minutes always have two digits, hours
+    /// only in 24-hour mode (`MaterialLocalizations.formatHour`).
+    #[must_use]
+    pub(super) fn format_value(self, value: impl Into<u16>, use_24h: bool) -> String {
+        let value = value.into();
+        if self.is_hour() && !use_24h {
+            value.to_string()
+        } else {
+            format!("{value:02}")
+        }
+    }
 }
 
 /// Runtime state of a Material Design 3 time picker.
@@ -402,6 +414,31 @@ impl Md3TimePickerState {
     #[must_use]
     pub const fn is_pm(self) -> bool {
         self.hour >= 12
+    }
+
+    /// Returns the value of `field` as displayed in the active mode.
+    #[must_use]
+    pub(super) const fn display_value(self, field: Md3TimePickerField) -> u8 {
+        match field {
+            Md3TimePickerField::Hour => self.display_hour(),
+            Md3TimePickerField::Minute => self.minute,
+        }
+    }
+
+    /// Returns the displayed text of `field`.
+    #[must_use]
+    pub(super) fn display_text(self, field: Md3TimePickerField) -> String {
+        field.format_value(self.display_value(field), self.use_24h)
+    }
+
+    /// Returns the `H : MM` readout of the dial headline.
+    #[must_use]
+    pub(super) fn headline_label(self) -> String {
+        format!(
+            "{} : {}",
+            self.display_text(Md3TimePickerField::Hour),
+            self.display_text(Md3TimePickerField::Minute)
+        )
     }
 
     /// Returns the hour as displayed in the active 12-hour or 24-hour mode.

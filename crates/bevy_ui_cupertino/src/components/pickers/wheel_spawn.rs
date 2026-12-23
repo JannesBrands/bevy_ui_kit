@@ -539,7 +539,12 @@ fn spawn_pool_row(commands: &mut Commands, row: PoolRowSpawn<'_>) {
         - item_extent / 2.0;
     let (off_axis_factor, content_shift) = row.timer_layout.map_or_else(
         || (state.off_axis_factor(), 0.0),
-        |layout| (layout.off_axis_factor, layout.number_shift_px),
+        |layout| {
+            (
+                layout.off_axis_factor,
+                layout.row_shift_px(&label, row.font_size),
+            )
+        },
     );
     let translation_x = row_translation_x(row.width_px, off_axis_factor, scale_xy.x, content_shift);
     let transform = UiTransform {

@@ -195,7 +195,7 @@ pub(super) fn commit_time_input_field(
             marker.invalid = false;
             state.error_text.clear();
             state.error_decoration = false;
-            state.value = format!("{value:02}");
+            state.value = field_kind.format_value(value, picker_snapshot.use_24h);
             state.cursor = state.value.len();
             state.selection = None;
         }
@@ -627,15 +627,10 @@ fn restore_time_picker(
         })
         .collect();
     for (entity, field_kind) in boxes {
-        let value = match field_kind {
-            Md3TimePickerField::Hour if !restored.use_24h => restored.display_hour(),
-            Md3TimePickerField::Hour => restored.hour,
-            Md3TimePickerField::Minute => restored.minute,
-        };
         if let Ok((_, mut marker, mut field_state, ..)) = visuals.input_boxes.get_mut(entity) {
             marker.invalid = false;
             field_state.value = if restored.value_set {
-                format!("{value:02}")
+                restored.display_text(field_kind)
             } else {
                 String::new()
             };

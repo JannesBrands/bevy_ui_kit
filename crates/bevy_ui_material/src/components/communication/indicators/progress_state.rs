@@ -353,11 +353,11 @@ impl Md3ProgressState {
     }
 
     /// Returns the stop-dot token a theme binding should carry: the
-    /// stamped theme stop role, else the active-indicator token.
+    /// stamped theme stop role, else `primary` like
+    /// [`Self::stop_paint_color`] (`progress_indicator.dart:1632`).
     #[must_use]
     pub fn stop_paint_token(&self) -> SemanticToken {
-        self.theme_stop_token
-            .unwrap_or_else(|| self.indicator_paint_token())
+        self.theme_stop_token.unwrap_or(SemanticToken::Primary)
     }
 
     /// Enables or disables the four-colour cycle.

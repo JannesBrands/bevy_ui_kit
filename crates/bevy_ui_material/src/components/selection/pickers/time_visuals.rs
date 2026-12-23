@@ -726,14 +726,9 @@ impl TimePickerVisuals<'_, '_> {
             if marker.picker != picker {
                 continue;
             }
-            let display_value = match marker.field {
-                Md3TimePickerField::Hour if !state.use_24h => state.display_hour(),
-                Md3TimePickerField::Hour => state.hour,
-                Md3TimePickerField::Minute => state.minute,
-            };
             // Empty-initial pickers show empty fields until a pick (WP-11).
             let formatted = if state.value_set {
-                format!("{display_value:02}")
+                state.display_text(marker.field)
             } else {
                 String::new()
             };
@@ -788,12 +783,7 @@ impl TimePickerVisuals<'_, '_> {
                     // Flutter formats both the dial headline and the input
                     // fields with the picker's 12-hour/24-hour preference
                     // (`time_picker.dart:407-430,2170-2182`).
-                    let value = match field.field {
-                        Md3TimePickerField::Hour if !state.use_24h => state.display_hour(),
-                        Md3TimePickerField::Hour => state.hour,
-                        Md3TimePickerField::Minute => state.minute,
-                    };
-                    format!("{value:02}").clone_into(&mut text.0);
+                    state.display_text(field.field).clone_into(&mut text.0);
                     if field.dial {
                         let active = field.field == state.active_field;
                         // WP-31/THEME-03: themed field label roles.
@@ -963,19 +953,15 @@ impl TimePickerVisuals<'_, '_> {
             }
         }
 
-        // Keep the composite `HH : MM` readout label on the dial headline in
+        // Keep the composite `H : MM` readout label on the dial headline in
         // step with the value: the headline paints split `HH`/`MM` text
         // nodes, so hosts resolving targets by the formatted time find the
         // readout through this label (`time_picker.dart:255-338`).
-        let headline_hour = if state.use_24h {
-            state.hour
-        } else {
-            state.display_hour()
-        };
         for (headline_marker, mut a11y) in &mut self.headline_labels {
             if headline_marker.picker == picker {
                 if state.value_set {
-                    format!("{headline_hour:02} : {:02}", state.minute)
+                    state
+                        .headline_label()
                         .clone_into(a11y.label.get_or_insert_with(String::new));
                 } else {
                     a11y.label.get_or_insert_with(String::new).clear();

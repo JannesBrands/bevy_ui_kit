@@ -808,3 +808,33 @@ fn progress_gapped_segments_keep_theme_track_color() {
     }
     assert_segment(&mut app, track, segment);
 }
+
+/// The stop dot does not follow a themed indicator colour; it falls back to
+/// `primary` like Flutter's `stopIndicatorColor` (issue #144).
+#[test]
+fn stop_dot_ignores_the_themed_indicator_colour() {
+    let state = |color, stop_color| {
+        let theme_data = Md3ProgressIndicatorThemeData {
+            color,
+            stop_color,
+            ..Default::default()
+        };
+        let mut app = test_app_with_raised_clamp();
+        let track = spawn_widget(&mut app, |commands, parent, theme| {
+            Md3ProgressIndicator::linear()
+                .determinate(0.5)
+                .with_end_stop()
+                .theme_data(theme_data)
+                .spawn(commands, parent, theme)
+        });
+        app.world()
+            .get::<Md3ProgressState>(track)
+            .expect("state")
+            .clone()
+    };
+    let themed = state(Some(SemanticToken::Tertiary), None);
+    assert_eq!(themed.indicator_paint_token(), SemanticToken::Tertiary);
+    assert_eq!(themed.stop_paint_token(), SemanticToken::Primary);
+    let stop = state(Some(SemanticToken::Tertiary), Some(SemanticToken::Error));
+    assert_eq!(stop.stop_paint_token(), SemanticToken::Error);
+}
