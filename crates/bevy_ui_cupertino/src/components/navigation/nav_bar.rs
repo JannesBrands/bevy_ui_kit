@@ -15,7 +15,7 @@ use crate::components::shared::{
     TextScaleInputs, effective_letter_spacing, effective_line_height, effective_text_style,
     mirror_ui_rect, project_text_color, project_text_font, rtl_row_direction,
     scaled_size_for_factor, spawn_text_styled_with_size, style_binding_color,
-    sync_text_style_decorations,
+    sync_text_style_decorations, write_letter_spacing,
 };
 use crate::components::text_inputs::CupertinoSearchTextField;
 use crate::foundations::font_registry::CupertinoFontRegistry;
@@ -1318,14 +1318,9 @@ pub(super) fn sync_cupertino_nav_bar_fonts_system(
         let style = effective_text_style(&scoped_theme.text_theme.nav_title, &scoped_theme);
         let size = scaled_size_for_factor(style.font_size, scale);
         crate::components::shared::write_font_size_if_changed(&mut font, size);
-        project_text_font(&mut font, &style, bold_text, registry, None);
+        project_text_font(font.reborrow(), &style, bold_text, registry, None);
         let tracking = LetterSpacing::Px(effective_letter_spacing(&style, letter_override));
-        match spacing.as_deref_mut() {
-            Some(spacing_mut) => *spacing_mut = tracking,
-            None => {
-                commands.entity(entity).try_insert(tracking);
-            }
-        }
+        write_letter_spacing(&mut commands, entity, spacing.as_mut(), tracking);
         if let (Some(binding), Some(color)) = (binding.as_deref_mut(), color.as_deref_mut()) {
             project_text_color(binding, color, style_binding_color(&style), &scoped_theme);
         }
@@ -1338,14 +1333,9 @@ pub(super) fn sync_cupertino_nav_bar_fonts_system(
         let style = effective_text_style(&scoped_theme.text_theme.nav_large_title, &scoped_theme);
         let size = scaled_size_for_factor(style.font_size, scale);
         crate::components::shared::write_font_size_if_changed(&mut font, size);
-        project_text_font(&mut font, &style, bold_text, registry, None);
+        project_text_font(font.reborrow(), &style, bold_text, registry, None);
         let tracking = LetterSpacing::Px(effective_letter_spacing(&style, letter_override));
-        match spacing.as_deref_mut() {
-            Some(spacing_mut) => *spacing_mut = tracking,
-            None => {
-                commands.entity(entity).try_insert(tracking);
-            }
-        }
+        write_letter_spacing(&mut commands, entity, spacing.as_mut(), tracking);
         if let (Some(binding), Some(color)) = (binding.as_deref_mut(), color.as_deref_mut()) {
             project_text_color(binding, color, style_binding_color(&style), &scoped_theme);
         }

@@ -22,14 +22,14 @@ use super::{
 };
 use crate::components::shared::{
     TextScaleInputs, effective_letter_spacing, effective_text_style, project_text_font,
-    scaled_size_for_factor, style_binding_color,
+    scaled_size_for_factor, style_binding_color, write_letter_spacing,
 };
 use crate::foundations::localization::CupertinoLocalizations;
 use crate::foundations::localization_scope::CupertinoLocalizationInputs;
 use crate::foundations::theme::CupertinoBgColor;
 use accesskit::{Invalid, Role};
 use bevy::color::Alpha;
-use bevy::ecs::change_detection::{DetectChanges, DetectChangesMut};
+use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::hierarchy::Children;
 use bevy::ecs::query::{Has, Without};
 use bevy::text::LetterSpacing;
@@ -483,33 +483,18 @@ pub fn sync_text_field_visuals_system(
         if font.font_size != FontSize::Px(font_size_dp) {
             font.font_size = FontSize::Px(font_size_dp);
         }
-        {
-            let font_slot = font.bypass_change_detection();
-            let changed = project_text_font(
-                font_slot,
-                &text_style,
-                scale_inputs.bold_text(),
-                scale_inputs.registry(),
-                None,
-            );
-            if changed {
-                font.set_changed();
-            }
-        }
+        project_text_font(
+            font.reborrow(),
+            &text_style,
+            scale_inputs.bold_text(),
+            scale_inputs.registry(),
+            None,
+        );
         let tracking = LetterSpacing::Px(effective_letter_spacing(
             &text_style,
             scale_inputs.letter_spacing_override(),
         ));
-        match spacing.as_mut() {
-            Some(spacing_mut) => {
-                if **spacing_mut != tracking {
-                    **spacing_mut = tracking;
-                }
-            }
-            None => {
-                commands.entity(value_entity).insert(tracking);
-            }
-        }
+        write_letter_spacing(&mut commands, value_entity, spacing.as_mut(), tracking);
         if let Some(layout) = layout.as_mut() {
             let expected_justify = text_justify(
                 state.text_align,
@@ -638,7 +623,7 @@ pub fn sync_text_field_visuals_system(
                 }
                 // CUP-19: the highlight lives on the selected
                 // span's background only, and only while focused.
-                match (highlight, span_background.as_deref_mut()) {
+                match (highlight, span_background.as_mut()) {
                     (Some(expected), Some(background)) => {
                         if background.0 != expected {
                             background.0 = expected;
@@ -726,7 +711,7 @@ pub fn sync_text_field_visuals_system(
             font.font_size = FontSize::Px(font_size_dp);
         }
         project_text_font(
-            &mut font,
+            font.reborrow(),
             &text_style,
             scale_inputs.bold_text(),
             scale_inputs.registry(),
@@ -736,13 +721,13 @@ pub fn sync_text_field_visuals_system(
             &text_style,
             scale_inputs.letter_spacing_override(),
         ));
-        match spacing.as_deref_mut() {
-            Some(spacing_mut) => *spacing_mut = tracking,
-            None => {
-                commands.entity(placeholder_entity).insert(tracking);
-            }
-        }
-        if let Some(layout) = layout.as_deref_mut() {
+        write_letter_spacing(
+            &mut commands,
+            placeholder_entity,
+            spacing.as_mut(),
+            tracking,
+        );
+        if let Some(layout) = layout.as_mut() {
             let expected = text_justify(
                 state.text_align,
                 state
@@ -792,7 +777,7 @@ pub fn sync_text_field_visuals_system(
         // visibility above/below still follow the prefix as usual.
         if glyph.is_none() {
             project_text_font(
-                &mut font,
+                font.reborrow(),
                 &text_style,
                 scale_inputs.bold_text(),
                 scale_inputs.registry(),
@@ -803,12 +788,7 @@ pub fn sync_text_field_visuals_system(
             &text_style,
             scale_inputs.letter_spacing_override(),
         ));
-        match spacing.as_deref_mut() {
-            Some(spacing_mut) => *spacing_mut = tracking,
-            None => {
-                commands.entity(prefix_entity).insert(tracking);
-            }
-        }
+        write_letter_spacing(&mut commands, prefix_entity, spacing.as_mut(), tracking);
         let display_mode = if state.prefix_visible() {
             Display::Flex
         } else {
@@ -837,7 +817,7 @@ pub fn sync_text_field_visuals_system(
         // Suffix symmetry of the prefix glyph handling above.
         if glyph.is_none() {
             project_text_font(
-                &mut font,
+                font.reborrow(),
                 &text_style,
                 scale_inputs.bold_text(),
                 scale_inputs.registry(),
@@ -848,12 +828,7 @@ pub fn sync_text_field_visuals_system(
             &text_style,
             scale_inputs.letter_spacing_override(),
         ));
-        match spacing.as_deref_mut() {
-            Some(spacing_mut) => *spacing_mut = tracking,
-            None => {
-                commands.entity(suffix_entity).insert(tracking);
-            }
-        }
+        write_letter_spacing(&mut commands, suffix_entity, spacing.as_mut(), tracking);
         let display_mode = if state.suffix_visible() {
             Display::Flex
         } else {

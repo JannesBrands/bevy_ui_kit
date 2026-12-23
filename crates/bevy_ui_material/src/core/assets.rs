@@ -11,6 +11,7 @@ use std::collections::HashMap;
 
 use bevy::ecs::change_detection::DetectChanges as _;
 use bevy::prelude::{Font, Handle, Image, Resource};
+use bevy_ui_foundation::UiPinnedTextFont;
 
 /// Typographic role a font is used for.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
@@ -602,7 +603,7 @@ pub struct Md3FontRegistry {
 /// replaces *every* [`TextFont`](bevy::text::TextFont), including nodes that already carry an explicit
 /// handle, so no text node keeps a leftover default or registry face. Icon text
 /// nodes ([`Md3ButtonIcon`]) are handled by [`Md3IconFontOverride`]
-/// instead.
+/// instead. Texts with a [`UiPinnedTextFont`] keep their font.
 #[derive(Resource, Debug, Clone)]
 #[non_exhaustive]
 pub struct Md3TextFontOverride(pub Handle<Font>);
@@ -647,6 +648,7 @@ pub fn apply_md3_font_overrides_system(
         &mut bevy::text::TextFont,
         bevy::ecs::query::Has<Md3ButtonIcon>,
         &mut bevy::text::FontHinting,
+        bevy::ecs::query::Has<UiPinnedTextFont>,
     )>,
 ) {
     // No override installed: steady-state frames stay a no-op without
@@ -662,7 +664,7 @@ pub fn apply_md3_font_overrides_system(
     let icon_source = icon_font
         .as_deref()
         .map(|override_font| bevy::text::FontSource::Handle(override_font.0.clone()));
-    for (mut font, is_icon, mut hinting) in &mut texts {
+    for (mut font, is_icon, mut hinting, is_pinned) in &mut texts {
         // Skia (Flutter) hints glyph outlines, Bevy defaults to unhinted
         // rasterization, which renders small text noticeably lighter. Enabling
         // hinting for text (not icon glyphs) matches the Flutter rendering,
@@ -673,7 +675,7 @@ pub fn apply_md3_font_overrides_system(
         let Some(source) = (if is_icon { &icon_source } else { &text_source }) else {
             continue;
         };
-        if font.font != *source {
+        if !is_pinned && font.font != *source {
             font.font = source.clone();
         }
     }

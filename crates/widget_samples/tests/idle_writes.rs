@@ -1,0 +1,157 @@
+//! Sample pages must not lay out their texts again while nothing changes
+//! (issue #137).
+#![cfg(all(feature = "runtime-cupertino", feature = "runtime-material"))]
+#![allow(clippy::expect_used, reason = "test setup")]
+
+use std::time::Duration;
+
+use bevy::app::App;
+use bevy::prelude::*;
+use bevy::text::{Font, LetterSpacing, LineHeight, TextFont, TextLayout};
+use bevy::time::TimeUpdateStrategy;
+use widget_samples::runtime::{SampleContext, SampleEnv};
+
+/// Texts changed on the current frame.
+#[derive(Resource, Default)]
+struct ChangedTexts(Vec<(String, TextFont)>);
+
+type AnyTextChange = Or<(
+    Changed<Text>,
+    Changed<TextSpan>,
+    Changed<TextFont>,
+    Changed<LetterSpacing>,
+    Changed<LineHeight>,
+    Changed<TextLayout>,
+)>;
+
+fn record_changed_texts(
+    texts: Query<(&Text, &TextFont), AnyTextChange>,
+    mut changed: ResMut<ChangedTexts>,
+) {
+    changed.0 = texts
+        .iter()
+        .map(|(text, font)| (text.0.clone(), font.clone()))
+        .collect();
+}
+
+/// The sample page `route` with all fonts of the sample runtime.
+fn sample_app(route: &str) -> App {
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        bevy::camera::visibility::VisibilityPlugin,
+        AssetPlugin::default(),
+        bevy::input::InputPlugin,
+        PickingPlugin,
+        InteractionPlugin,
+        bevy::text::TextPlugin,
+        bevy::ui::UiPlugin,
+        bevy_ui_foundation::UiFoundationPlugin,
+        bevy_ui_material::Md3Plugin,
+        bevy_ui_cupertino::CupertinoPlugin,
+    ));
+    app.init_asset::<Image>()
+        .init_asset::<TextureAtlasLayout>()
+        .init_asset::<Mesh>()
+        .init_asset::<bevy::mesh::skinning::SkinnedMeshInverseBindposes>();
+
+    let mut font = |bytes: &[u8]| {
+        app.world_mut()
+            .resource_mut::<Assets<Font>>()
+            .add(Font::from_bytes(bytes.to_vec()))
+    };
+    let inter = font(include_bytes!("../../../assets/fonts/Inter-Variable.ttf"));
+    let material_icons = font(include_bytes!(
+        "../../../assets/fonts/MaterialSymbolsRounded.ttf"
+    ));
+    let cupertino_icons = font(include_bytes!("../../../assets/fonts/CupertinoIcons.ttf"));
+    let assets = app.world().resource::<AssetServer>().clone();
+    app.insert_resource(bevy_ui_material::Md3FontRegistry::with_default_assets(
+        &assets,
+    ))
+    .insert_resource(bevy_ui_material::Md3IconRegistry::with_default_assets())
+    .insert_resource(bevy_ui_material::Md3TextFontOverride::new(inter.clone()))
+    .insert_resource(bevy_ui_material::Md3IconFontOverride::new(material_icons))
+    .insert_resource(
+        bevy_ui_cupertino::CupertinoFontRegistry::new().with_system_fonts(inter.clone(), inter),
+    )
+    .insert_resource(bevy_ui_cupertino::CupertinoIconFontOverride(
+        cupertino_icons,
+    ))
+    .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+        50,
+    )))
+    .init_resource::<ChangedTexts>()
+    .add_systems(Last, record_changed_texts);
+
+    let env = SampleEnv::default();
+    let md3_theme = app.world().resource::<bevy_ui_material::Md3Theme>().clone();
+    let cupertino_theme = app
+        .world()
+        .resource::<bevy_ui_cupertino::CupertinoThemeData>()
+        .clone();
+    let parent = app
+        .world_mut()
+        .spawn(Node {
+            width: Val::Px(960.0),
+            height: Val::Px(1200.0),
+            flex_direction: FlexDirection::Column,
+            ..default()
+        })
+        .id();
+    let mut commands = app.world_mut().commands();
+    let spawned = widget_samples::samples::spawn(
+        route,
+        &mut SampleContext {
+            commands: &mut commands,
+            parent,
+            env: &env,
+            md3_theme: &md3_theme,
+            cupertino_theme: &cupertino_theme,
+        },
+    );
+    assert!(spawned, "unknown sample route {route}");
+    app
+}
+
+fn assert_idle_texts(route: &str) {
+    let mut app = sample_app(route);
+    for _ in 0..40 {
+        app.update();
+    }
+    for _ in 0..3 {
+        app.update();
+        let changed = &app.world().resource::<ChangedTexts>().0;
+        assert!(
+            changed.is_empty(),
+            "{route}: {} texts written on an idle frame, first {:?}",
+            changed.len(),
+            changed.first()
+        );
+    }
+}
+
+#[test]
+fn material_font_registry_and_override_do_not_fight() {
+    assert_idle_texts("material-md3navigationbar");
+}
+
+#[test]
+fn cupertino_icons_keep_their_font_next_to_the_material_override() {
+    assert_idle_texts("cupertino-cupertinolisttile");
+}
+
+#[test]
+fn parked_cupertino_date_wheels_do_not_write_their_labels() {
+    assert_idle_texts("cupertino-cupertinodatepicker");
+}
+
+#[test]
+fn cupertino_text_fields_do_not_write_their_fonts() {
+    assert_idle_texts("cupertino-cupertinotextformfieldrow");
+}
+
+#[test]
+fn foundation_texts_do_not_write_their_style() {
+    assert_idle_texts("foundation-viewanchor-viewcollection");
+}

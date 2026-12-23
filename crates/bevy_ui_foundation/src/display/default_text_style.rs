@@ -84,7 +84,7 @@ use crate::media_query::{MediaQueryData, MediaQueryDataComponent, nearest_media_
 use crate::motion::AnimatedDefaultTextStyleState;
 use crate::motion::helpers::{attach_local_opacity, spawn_children};
 use bevy::color::Color;
-use bevy::ecs::change_detection::{DetectChanges as _, Ref};
+use bevy::ecs::change_detection::{DetectChanges as _, Mut, Ref};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -767,18 +767,18 @@ pub fn sync_ui_text_style_system(
     for (
         entity,
         base,
-        mut font,
-        mut text_color,
-        mut base_text_color,
-        mut base_font_size,
-        mut line_height,
-        mut letter_spacing,
-        mut background,
+        font,
+        text_color,
+        base_text_color,
+        base_font_size,
+        line_height,
+        letter_spacing,
+        background,
         locale_marker,
-        mut text_layout,
+        text_layout,
         limits,
         limits_suppressed,
-        mut width_basis,
+        width_basis,
     ) in &mut texts
     {
         let parent_changed = changed_parents.get(entity).is_ok();
@@ -817,18 +817,18 @@ pub fn sync_ui_text_style_system(
         apply_effective_style(
             &mut commands,
             entity,
-            &mut font,
-            &mut text_color,
-            base_text_color.as_deref_mut(),
-            base_font_size.as_deref_mut(),
-            line_height.as_deref_mut(),
-            letter_spacing.as_deref_mut(),
-            background.as_deref_mut(),
+            font,
+            text_color,
+            base_text_color,
+            base_font_size,
+            line_height,
+            letter_spacing,
+            background,
             locale_marker,
-            text_layout.as_deref_mut(),
+            text_layout,
             limits,
             limits_suppressed.is_some(),
-            width_basis.as_deref_mut(),
+            width_basis,
             &effective,
             opacity,
             size_may_move,
@@ -849,18 +849,18 @@ pub fn sync_ui_text_style_system(
 fn apply_effective_style(
     commands: &mut Commands,
     entity: Entity,
-    font: &mut TextFont,
-    text_color: &mut TextColor,
-    base_text_color: Option<&mut BaseTextColor>,
-    base_font_size: Option<&mut UiTextBaseFontSize>,
-    line_height: Option<&mut LineHeight>,
-    letter_spacing: Option<&mut LetterSpacing>,
-    background: Option<&mut TextBackgroundColor>,
+    mut font: Mut<TextFont>,
+    text_color: Mut<TextColor>,
+    base_text_color: Option<Mut<BaseTextColor>>,
+    base_font_size: Option<Mut<UiTextBaseFontSize>>,
+    line_height: Option<Mut<LineHeight>>,
+    letter_spacing: Option<Mut<LetterSpacing>>,
+    background: Option<Mut<TextBackgroundColor>>,
     locale_marker: Option<&UiTextLocale>,
-    text_layout: Option<&mut TextLayout>,
+    text_layout: Option<Mut<TextLayout>>,
     limits: Option<&UiTextLimits>,
     limits_suppressed: bool,
-    width_basis: Option<&mut UiTextWidthBasis>,
+    width_basis: Option<Mut<UiTextWidthBasis>>,
     effective: &EffectiveUiTextStyle,
     opacity: f32,
     size_may_move: bool,
@@ -893,13 +893,13 @@ fn apply_effective_style(
     // to `AnimatedDefaultTextStyle` while it runs): a bare media
     // or direction change must not re-derive it.
     if size_may_move
-        && let Some(base_size) = base_font_size
+        && let Some(mut base_size) = base_font_size
         && base_size.font_size.to_bits() != effective.font_size.to_bits()
     {
         base_size.font_size = effective.font_size;
     }
     match line_height {
-        Some(line_height) => {
+        Some(mut line_height) => {
             if *line_height != effective.line_height {
                 *line_height = effective.line_height;
             }
@@ -910,7 +910,7 @@ fn apply_effective_style(
     }
     let expected_spacing = LetterSpacing::Px(effective.letter_spacing);
     match letter_spacing {
-        Some(letter_spacing) => {
+        Some(mut letter_spacing) => {
             if *letter_spacing != expected_spacing {
                 *letter_spacing = expected_spacing;
             }
@@ -920,7 +920,7 @@ fn apply_effective_style(
         }
     }
     match (effective.background_color, background) {
-        (Some(color), Some(background)) => {
+        (Some(color), Some(mut background)) => {
             if background.0 != color {
                 background.0 = color;
             }
@@ -980,8 +980,8 @@ fn apply_effective_style(
 fn apply_text_color(
     commands: &mut Commands,
     entity: Entity,
-    text_color: &mut TextColor,
-    base_text_color: Option<&mut BaseTextColor>,
+    mut text_color: Mut<TextColor>,
+    base_text_color: Option<Mut<BaseTextColor>>,
     authored: Color,
     opacity: f32,
 ) {
@@ -990,7 +990,7 @@ fn apply_text_color(
         text_color.0 = dimmed;
     }
     match base_text_color {
-        Some(base) => {
+        Some(mut base) => {
             if base.0 != authored {
                 base.0 = authored;
             }
@@ -1012,10 +1012,10 @@ fn apply_text_color(
 fn apply_effective_layout(
     commands: &mut Commands,
     entity: Entity,
-    layout: &mut TextLayout,
+    mut layout: Mut<TextLayout>,
     limits: Option<&UiTextLimits>,
     limits_suppressed: bool,
-    width_basis: Option<&mut UiTextWidthBasis>,
+    width_basis: Option<Mut<UiTextWidthBasis>>,
     effective: &EffectiveUiTextStyle,
     direction: Option<TextDirection>,
 ) {
@@ -1076,7 +1076,7 @@ fn apply_effective_layout(
         }
     }
     match width_basis {
-        Some(basis) => {
+        Some(mut basis) => {
             if *basis != effective.text_width_basis {
                 *basis = effective.text_width_basis;
             }

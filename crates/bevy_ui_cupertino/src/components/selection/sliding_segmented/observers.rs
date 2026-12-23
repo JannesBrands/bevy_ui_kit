@@ -996,7 +996,7 @@ pub(in crate::components::selection) fn step_cupertino_sliding_segment_system(
                     let style = effective_text_style(&scoped_theme.text_theme.text, &scoped_theme);
                     let state_weight = font.weight;
                     project_text_font(
-                        &mut font,
+                        font.reborrow(),
                         &style,
                         scale_inputs.bold_text(),
                         registry.as_deref(),
