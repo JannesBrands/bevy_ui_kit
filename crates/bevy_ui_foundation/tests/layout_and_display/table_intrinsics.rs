@@ -603,3 +603,91 @@ fn text_spans_count_towards_the_column_width() {
     assert!(plain > 10.0, "the text is shaped: {plain}");
     assert!(with_span > plain * 2.0, "{with_span} instead of {plain}");
 }
+
+/// Follows the first children of `entity` to a text.
+fn first_text(app: &App, mut entity: Entity) -> Entity {
+    while app.world().get::<Text>(entity).is_none() {
+        entity = children_of(app, entity)[0];
+    }
+    entity
+}
+
+#[test]
+fn idle_tables_keep_the_layout_of_copied_sizing_widgets() {
+    type Build = fn(UiText) -> TableCell;
+    let cells: [(&str, Build); 4] = [
+        ("aspect ratio", |text| {
+            TableCell::new().child(AspectRatio::new(1.5).child(text))
+        }),
+        ("intrinsic width", |text| {
+            TableCell::new().child(IntrinsicWidth::new().child(text))
+        }),
+        ("intrinsic height", |text| {
+            TableCell::new().child(IntrinsicHeight::new().child(text))
+        }),
+        ("nested", |text| {
+            TableCell::new().child(IntrinsicWidth::new().child(AspectRatio::new(1.5).child(text)))
+        }),
+    ];
+    for (name, cell) in cells {
+        let mut app = test_app_with_ui();
+        let font = load_font(&mut app);
+        app.init_resource::<ChangedLog>();
+        app.add_systems(bevy::app::Last, count_changed_in_last);
+        let text = UiText::new("alphabet").font(font).size(16.0);
+        let (_, cells) = spawn_table(
+            &mut app,
+            600.0,
+            vec![
+                TableColumnWidth::Intrinsic { flex: None },
+                TableColumnWidth::Flex(1.0),
+            ],
+            vec![
+                cell(text),
+                TableCell::new().child(Container::new().h_px(20.0)),
+            ],
+        );
+        updates(&mut app, 8);
+        app.world_mut().resource_mut::<ChangedLog>().frames.clear();
+        updates(&mut app, 3);
+        let writes: Vec<usize> = app
+            .world()
+            .resource::<ChangedLog>()
+            .frames
+            .iter()
+            .map(|frame| frame.node)
+            .collect();
+        assert_eq!(writes, [0, 0, 0], "{name}: idle Node writes");
+
+        // The copies still follow their cell.
+        let before = table_cell_max_width_px(&app, cells[0]);
+        let label = first_text(&app, cells[0]);
+        app.world_mut().get_mut::<Text>(label).unwrap().0 = "alphabet alphabet".to_owned();
+        updates(&mut app, 3);
+        let after = table_cell_max_width_px(&app, cells[0]);
+        assert!(after > before + 30.0, "{name}: {after} after {before}");
+    }
+}
+
+#[test]
+fn intrinsic_width_cells_do_not_shrink_below_their_content() {
+    // `RenderIntrinsicWidth.computeMinIntrinsicWidth` returns the maximum
+    // width, so the column keeps it in a table that is too narrow.
+    let mut app = test_app_with_ui();
+    let font = load_font(&mut app);
+    let text = UiText::new("alphabet").font(font).size(16.0);
+    let (_, cells) = spawn_table(
+        &mut app,
+        90.0,
+        vec![TableColumnWidth::Intrinsic { flex: None }],
+        vec![TableCell::new().child(IntrinsicWidth::new().child(text))],
+    );
+    let label = first_text(&app, cells[0]);
+    app.world_mut().get_mut::<Text>(label).unwrap().0 = "alphabet alphabet".to_owned();
+    app.update();
+    for frame in 1..5 {
+        app.update();
+        let width = table_cell_max_width_px(&app, cells[0]);
+        assert!(width > 120.0, "frame {frame}: {width}");
+    }
+}

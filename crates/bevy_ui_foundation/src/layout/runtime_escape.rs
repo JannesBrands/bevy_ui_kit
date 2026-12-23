@@ -189,6 +189,15 @@ pub struct ConstraintsTransformBoxNode {
     pub applied_height: Option<f32>,
 }
 
+impl PartialEq for ConstraintsTransformBoxNode {
+    /// Transforms are equal if they are the same allocation.
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.transform, &other.transform)
+            && self.applied_width == other.applied_width
+            && self.applied_height == other.applied_height
+    }
+}
+
 impl std::fmt::Debug for ConstraintsTransformBoxNode {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
