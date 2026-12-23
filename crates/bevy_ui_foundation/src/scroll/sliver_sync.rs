@@ -70,7 +70,9 @@ pub struct SliverSectionRuntime {
     /// Harvested main-axis extents per item index for a
     /// measured-list section (WP-25-10): the dead-reckoning prefix
     /// cache. Entries survive despawn of their item, like
-    /// Flutter's laid-out child extents.
+    /// Flutter's laid-out child extents, but entries at or beyond
+    /// the live item count are pruned each refresh; regrown items
+    /// measure anew when materialized.
     pub measured_item_extents_px: HashMap<usize, f32>,
     /// Effective (measured-or-estimated) item extents the current
     /// frame lays the section out with (`None` for every other

@@ -40,8 +40,8 @@ use bevy::ui::Val;
 use bevy_ui_foundation::prelude::*;
 use bevy_ui_foundation::scroll::{
     AxisDirection, GrowthDirection, ScrollDirection, ScrollTo, ScrollViewState, Sliver,
-    SliverConstraints, SliverGeometry, SliverMeasuredList, SliverSection, SliverToBoxAdapter,
-    SliverViewportState, centered_pixels_offset, layout_sliver_sequence,
+    SliverConstraints, SliverGeometry, SliverMeasuredList, SliverSection, SliverSections,
+    SliverToBoxAdapter, SliverViewportState, centered_pixels_offset, layout_sliver_sequence,
     layout_sliver_sequence_centered, sane_sliver_anchor, standard_box_geometry,
     window_start_for_centered_pixels,
 };
@@ -650,4 +650,103 @@ fn measured_list_cache_anchor_correction_keeps_the_anchor_stationary() {
     // Total: 7*20 (0..7) + 5*40 (7..12) + 16*20 (12..28 measured)
     // + 12*50 (28..40 estimated) = 1260.
     assert_eq!(state_of(&app, root).content_extent.y, 1260.0);
+}
+
+#[test]
+fn measured_list_shrink_drops_cache_entries_and_grow_remeasures() {
+    // Issue #60: the measured-extent cache must drop entries at or
+    // beyond the current item count when the list shrinks (so the
+    // per-refresh cost tracks the live list, not every item ever
+    // scrolled through), keep entries for surviving items, measure
+    // regrown items anew, and re-measure items resized in place.
+    let mut app = test_app_with_ui();
+    let height = Arc::new(Mutex::new(80.0));
+    let root = {
+        let mut commands = app.world_mut().commands();
+        let mut view = CustomScrollView::new()
+            .viewport_extent(Vec2::new(400.0, 200.0))
+            .cache_extent_px(100.0)
+            .sliver(SliverSection::measured_list(
+                20,
+                50.0,
+                measured_factory(Arc::clone(&height)),
+            ));
+        view.style_mut().width = Val::Px(400.0);
+        view.style_mut().height = Val::Px(200.0);
+        view.spawn_into(&mut commands, None)
+    };
+    app.world_mut().flush();
+    settle(&mut app, 8);
+    // Same settled state as
+    // `measured_list_harvests_laid_out_extents_into_the_total`:
+    // the spawn window harvested items 0..6 at 80.
+    assert_eq!(
+        viewport_state_of(&app, root).sections[0]
+            .measured_item_extents_px
+            .len(),
+        6
+    );
+
+    // Shrink 20 -> 2 items: entries >= 2 must be dropped, the
+    // survivors keep their measured extents, and the scroll
+    // offset (anchor item 0 at prefix 0) does not move.
+    app.world_mut()
+        .entity_mut(root)
+        .get_mut::<SliverSections>()
+        .unwrap()
+        .sections = vec![SliverSection::measured_list(
+        2,
+        50.0,
+        measured_factory(Arc::clone(&height)),
+    )];
+    settle(&mut app, 8);
+    let viewport = viewport_state_of(&app, root);
+    let runtime = &viewport.sections[0];
+    assert_eq!(runtime.measured_item_extents_px.len(), 2);
+    assert_eq!(runtime.measured_item_extents_px[&0], 80.0);
+    assert_eq!(runtime.measured_item_extents_px[&1], 80.0);
+    // Total extent 2*80 = 160 is below the 200px viewport, so the
+    // max pixels offset is 0 and the content extent is the viewport.
+    assert_eq!(state_of(&app, root).content_extent.y, 200.0);
+    assert_eq!(state_of(&app, root).offset.y, 0.0);
+
+    // Grow back 2 -> 20 with a new factory height: survivors keep
+    // their phase-1 measurements (still materialized at 80), while
+    // regrown items measure anew at 30 instead of resurrecting the
+    // dropped 80s. Settled total: 2*80 + 5*30 (items 2..7 inside
+    // the 300px cache window) + 13*50 estimated = 960.
+    *height.lock().unwrap() = 30.0;
+    app.world_mut()
+        .entity_mut(root)
+        .get_mut::<SliverSections>()
+        .unwrap()
+        .sections = vec![SliverSection::measured_list(
+        20,
+        50.0,
+        measured_factory(Arc::clone(&height)),
+    )];
+    settle(&mut app, 12);
+    let viewport = viewport_state_of(&app, root);
+    let runtime = &viewport.sections[0];
+    assert!(
+        runtime
+            .measured_item_extents_px
+            .keys()
+            .all(|index| *index < 20)
+    );
+    assert_eq!(runtime.measured_item_extents_px[&0], 80.0);
+    assert_eq!(runtime.measured_item_extents_px[&1], 80.0);
+    assert_eq!(runtime.measured_item_extents_px[&2], 30.0);
+    assert_eq!(state_of(&app, root).content_extent.y, 960.0);
+
+    // An item resized in place is re-measured on the next harvest.
+    let item0 = runtime.materialized[&0];
+    app.world_mut()
+        .entity_mut(item0)
+        .get_mut::<Node>()
+        .unwrap()
+        .height = Val::Px(60.0);
+    settle(&mut app, 6);
+    let viewport = viewport_state_of(&app, root);
+    assert_eq!(viewport.sections[0].measured_item_extents_px[&0], 60.0);
 }
