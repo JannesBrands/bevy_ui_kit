@@ -24,11 +24,10 @@
 //!   stepped extent clamped into the reconstructed incoming interval
 //!   ([`super::runtime_common::parent_probe`], WP-2), and writes the
 //!   resulting outer pixel extents (recorded, so a host-chosen size
-//!   always wins). The secondary extent follows the child's size
-//!   under the tightened primary axis on the next passes, which is
-//!   the documented one-layout-pass lag (plus one extra pass for the
-//!   height-at-width iteration, like every runtime pass here; see the
-//!   `layout` module's "One-pass runtime timing (LAYOUT-05)" section).
+//!   always wins). Without a step the secondary extent stays `auto`, so
+//!   the box wraps the child there. The stamps land in the next layout
+//!   pass (see the `layout` module's "One-pass runtime timing
+//!   (LAYOUT-05)" section).
 //!   Hosts whose first frame must already be sized intrinsically should
 //!   spawn explicit extents on the outer box instead of waiting for the
 //!   probe round-trip. Because the tightened probe stays the measurement site, a
@@ -888,6 +887,25 @@ fn sync_one_intrinsic(
             set_applied_outer(marker, ax, None);
             continue;
         }
+        let step_set = match ax {
+            RuntimeAxis::Width => marker.step_width.is_some(),
+            RuntimeAxis::Height => marker.step_height.is_some(),
+        };
+        if ax == secondary && !step_set {
+            // The box wraps the child here. A pixel extent copied from the
+            // child would limit a child that fills the incoming extent, and
+            // both would swap their sizes on every frame.
+            if applied_outer(marker, ax).is_some()
+                && let Ok(mut node) = nodes.get_mut(entity)
+            {
+                match ax {
+                    RuntimeAxis::Width => node.width = Val::Auto,
+                    RuntimeAxis::Height => node.height = Val::Auto,
+                }
+            }
+            set_applied_outer(marker, ax, None);
+            continue;
+        }
         let content_target = match ax {
             RuntimeAxis::Width => target.x,
             RuntimeAxis::Height => target.y,
@@ -921,8 +939,7 @@ fn sync_one_intrinsic(
 /// — a tight `SizedBox` parent stamps its pixel bounds in the
 /// earlier sizing pass, and this pass prices them in the same
 /// frame. Its own writes land in the next layout pass (the
-/// accepted one-pass lag; the secondary axis settles one pass
-/// after that). Hosts that skip the plugin should register it by
+/// accepted one-pass lag). Hosts that skip the plugin should register it by
 /// hand in `PostUpdate`/`UiSystems::PostLayout` after the sizing
 /// pass.
 pub fn sync_intrinsic_system(
