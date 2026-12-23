@@ -14,6 +14,7 @@ pub mod foundations;
 pub mod navigation;
 #[cfg(feature = "cat-material-selection")]
 pub mod selection;
+mod shared;
 #[cfg(feature = "cat-material-text_inputs")]
 pub mod text_inputs;
 
