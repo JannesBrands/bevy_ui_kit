@@ -318,7 +318,7 @@ fn paint_magnifier_contents(
                     node.width = expected_width;
                 }
             }
-            if let Some(layout) = layout.as_deref_mut() {
+            if let Some(layout) = layout.as_mut() {
                 let expected_linebreak = if state.is_multi_line() {
                     LineBreak::WordBoundary
                 } else {

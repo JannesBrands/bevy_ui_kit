@@ -38,7 +38,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::components::actions::Md3ButtonIcon;
 use crate::core::assets::Md3ButtonIcon as Md3CoreButtonIcon;
-use crate::core::assets::{FontRole, Md3FontRegistry};
+use crate::core::assets::{FontRole, Md3FontRegistry, Md3TextFontOverride};
 use crate::f32_to_usize;
 use crate::foundations::scheme_cache::{Md3SchemeCache, resolve_scheme};
 use crate::foundations::theme::{
@@ -1047,6 +1047,7 @@ pub(crate) struct TypographySyncContext<'w, 's> {
     media_components: Query<'w, 's, &'static MediaQueryDataComponent>,
     media: Option<Res<'w, MediaQueryData>>,
     font_registry: Option<Res<'w, Md3FontRegistry>>,
+    font_override: Option<Res<'w, Md3TextFontOverride>>,
     scheme_cache: Option<ResMut<'w, Md3SchemeCache>>,
 }
 
@@ -1080,6 +1081,7 @@ impl TypographySyncContext<'_, '_> {
             media_components,
             media,
             font_registry,
+            font_override,
             scheme_cache,
         } = self;
         let media_text_scale = media
@@ -1103,7 +1105,7 @@ impl TypographySyncContext<'_, '_> {
             effective,
             &resolved,
             media_text_scale,
-            font_registry.as_deref(),
+            font_registry.as_deref().filter(|_| font_override.is_none()),
             text_scale_clamps,
             text_scalers,
             media_components,
@@ -1155,8 +1157,8 @@ impl TypographySyncContext<'_, '_> {
 ///   list → role family (`font_for_family_chain`, WP-7/F09;
 ///   missing names are skipped). The node's existing font —
 ///   including a host-custom font — is left untouched when nothing
-///   resolves. The opt-in `Md3TextFontOverride` system still runs
-///   afterwards in the plugin chain and wins over both.
+///   resolves. While an `Md3TextFontOverride` is installed the
+///   registry is not consulted, so the two never overwrite each other.
 /// * Italic: written to `TextFont.style` only when the effective
 ///   patch sets it (WP-7/M8, `fontStyle`).
 /// * Colour: the localized slot colour (the platform `black54`/
@@ -1210,7 +1212,10 @@ pub fn sync_theme_typography_system(
     theme: Res<Md3Theme>,
     transitional_theme: Option<Res<Md3TransitionalTheme>>,
     media: Option<Res<MediaQueryData>>,
-    font_registry: Option<Res<Md3FontRegistry>>,
+    (font_registry, font_override): (
+        Option<Res<Md3FontRegistry>>,
+        Option<Res<Md3TextFontOverride>>,
+    ),
     mut scheme_cache: Option<ResMut<Md3SchemeCache>>,
     mut commands: Commands,
     typographies: Query<&ThemeTypography>,
@@ -1318,7 +1323,7 @@ pub fn sync_theme_typography_system(
             effective,
             &resolved,
             media_text_scale,
-            font_registry.as_deref(),
+            font_registry.as_deref().filter(|_| font_override.is_none()),
             &text_scale_clamps,
             &text_scalers,
             &media_components,

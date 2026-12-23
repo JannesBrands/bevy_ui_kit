@@ -560,7 +560,7 @@ pub(super) fn sync_wheel_fonts_system(
         }
         let scoped_theme = scale_inputs.theme_for(entity, &theme);
         let effective = effective_text_style(style, &scoped_theme);
-        project_text_font(&mut font, &effective, bold_text, registry, None);
+        project_text_font(font.reborrow(), &effective, bold_text, registry, None);
         let base = style_binding_color(&effective);
         if item.base != base {
             item.base = base;
@@ -591,7 +591,7 @@ pub(super) fn sync_wheel_fonts_system(
             font.font_size = FontSize::Px(unit_size);
         }
         project_text_font(
-            &mut font,
+            font.reborrow(),
             &picker,
             bold_text,
             registry,
@@ -1023,7 +1023,7 @@ pub(super) fn sync_wheel_visuals_system(
             {
                 selected_label = Some(desired_label.to_owned());
             }
-            if let Some(text) = text.as_deref_mut()
+            if let Some(text) = text.as_mut()
                 && text.0 != desired_label
             {
                 desired_label.clone_into(&mut text.0);

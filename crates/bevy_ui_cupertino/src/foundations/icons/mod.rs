@@ -40,12 +40,12 @@ use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::lifecycle::RemovedComponents;
-use bevy::ecs::query::{Added, Changed, Or};
+use bevy::ecs::query::{Added, Changed, Has, Or};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Commands, Local, ParamSet, Query, Res, ResMut};
 use bevy::text::{Font, FontSource, TextFont};
 use bevy::ui::widget::Text;
-use bevy_ui_foundation::{SemanticsProperties, UiIconRegistry};
+use bevy_ui_foundation::{SemanticsProperties, UiIconRegistry, UiPinnedTextFont};
 
 use super::colors::CupertinoThemeScope;
 use super::icon_theme::CupertinoIconThemeData;
@@ -915,27 +915,34 @@ pub struct CupertinoIconFontOverride(pub Handle<Font>);
 /// `bevy_text::detect_text_needs_rerender` (see
 /// `CupertinoFoundationsPlugin`), so the assignment lands before Bevy
 /// marks text for re-render and before the `UiSystems::Content` measure
-/// pass shapes the glyphs. The idle pass also watches
-/// `Changed<TextFont>`: a host override that forces an ambient font in
-/// `Update` (the Material gallery) rewrites the icon nodes' `TextFont`
-/// every frame without touching the glyph component, and only the
-/// `TextFont` change signals that the icon font must be re-stamped
-/// before layout — an added/changed-glyph-only query would let the
-/// ambient font win the steady state and the private-use glyphs would
-/// shape as fallback boxes.
+/// pass shapes the glyphs. The assigned icons carry [`UiPinnedTextFont`],
+/// so an app-wide font override leaves them alone. The idle pass also
+/// watches `Changed<TextFont>` for hosts that write the font of an icon
+/// without looking at that marker.
 pub fn apply_cupertino_icon_font_system(
     override_font: Option<Res<CupertinoIconFontOverride>>,
     registry: Option<Res<CupertinoIconRegistry>>,
+    mut commands: Commands,
     mut glyphs: ParamSet<(
         Query<
-            (&CupertinoIconGlyph, &mut TextFont),
+            (
+                Entity,
+                &CupertinoIconGlyph,
+                &mut TextFont,
+                Has<UiPinnedTextFont>,
+            ),
             Or<(
                 Added<CupertinoIconGlyph>,
                 Changed<CupertinoIconGlyph>,
                 Changed<TextFont>,
             )>,
         >,
-        Query<(&CupertinoIconGlyph, &mut TextFont)>,
+        Query<(
+            Entity,
+            &CupertinoIconGlyph,
+            &mut TextFont,
+            Has<UiPinnedTextFont>,
+        )>,
     )>,
 ) {
     let Some(override_font) = override_font else {
@@ -945,28 +952,34 @@ pub fn apply_cupertino_icon_font_system(
         override_font.is_changed() || registry.as_ref().is_some_and(DetectChanges::is_changed);
     let target = FontSource::Handle(override_font.0.clone());
     // `Mut` keeps an equal font unmarked; `&mut TextFont` would not.
-    let apply = |icon: &CupertinoIconGlyph, font: &mut Mut<TextFont>| {
-        if registry
-            .as_deref()
-            .is_some_and(|registry| registry.override_for(icon.0).is_some())
-        {
-            return;
-        }
-        if font.font != target {
-            font.font = target.clone();
-        }
-    };
+    let mut apply =
+        |entity: Entity, icon: &CupertinoIconGlyph, font: &mut Mut<TextFont>, pinned: bool| {
+            let has_own_font = registry
+                .as_deref()
+                .is_none_or(|registry| registry.override_for(icon.0).is_none());
+            if has_own_font != pinned {
+                let mut icon = commands.entity(entity);
+                if has_own_font {
+                    icon.try_insert(UiPinnedTextFont);
+                } else {
+                    icon.try_remove::<UiPinnedTextFont>();
+                }
+            }
+            if has_own_font && font.font != target {
+                font.font = target.clone();
+            }
+        };
     // Idle frames only touch added/changed glyphs (plus glyphs whose
     // `TextFont` a host override rewrote — see the system docs); a
     // font-override or registry change re-applies to every icon
     // (spawn-initial state arrives via `Added`, never skipped).
     if changed_inputs {
-        for (icon, mut font) in &mut glyphs.p1() {
-            apply(icon, &mut font);
+        for (entity, icon, mut font, pinned) in &mut glyphs.p1() {
+            apply(entity, icon, &mut font, pinned);
         }
     } else {
-        for (icon, mut font) in &mut glyphs.p0() {
-            apply(icon, &mut font);
+        for (entity, icon, mut font, pinned) in &mut glyphs.p0() {
+            apply(entity, icon, &mut font, pinned);
         }
     }
 }

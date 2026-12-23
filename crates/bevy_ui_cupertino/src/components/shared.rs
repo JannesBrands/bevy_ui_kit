@@ -50,6 +50,8 @@ pub(crate) fn reduced_motion(
         || motion.is_some_and(|motion| motion.reduced_motion)
 }
 
+use std::ops::DerefMut;
+
 use crate::foundations::colors::{CupertinoColors, CupertinoDynamicColor, CupertinoThemeScope};
 use crate::foundations::font_registry::CupertinoFontRegistry;
 use crate::foundations::icons::{CupertinoIcon, CupertinoIconGlyph, CupertinoIconThemeBinding};
@@ -63,7 +65,7 @@ use crate::foundations::theme::{
     CupertinoTextStyle, CupertinoThemeData,
 };
 use bevy::color::Color;
-use bevy::ecs::change_detection::DetectChanges;
+use bevy::ecs::change_detection::{DetectChanges, DetectChangesMut, Mut};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::lifecycle::RemovedComponents;
@@ -617,32 +619,54 @@ pub(crate) const fn style_binding_color(style: &CupertinoTextStyle) -> Cupertino
     reason = "crate-visible helper shared across component groups"
 )]
 pub(crate) fn project_text_font(
-    font: &mut TextFont,
+    mut font: impl DerefMut<Target = TextFont>,
     style: &CupertinoTextStyle,
     bold_text: bool,
     registry: Option<&CupertinoFontRegistry>,
     weight_override: Option<FontWeight>,
 ) -> bool {
-    let source = style.font_source_with_registry(registry);
     let weight = if bold_text {
         FontWeight::BOLD
     } else {
         weight_override.unwrap_or(FontWeight(style.font_weight))
     };
-    let slant = style.font_style.unwrap_or_default();
-    let features = style.font_features.clone().unwrap_or_default();
-    let variations = style.resolved_font_variations();
-    let changed = font.font != source
-        || font.weight != weight
-        || font.style != slant
-        || font.font_features != features
-        || font.font_variations != variations;
-    font.font = source;
-    font.weight = weight;
-    font.style = slant;
-    font.font_features = features;
-    font.font_variations = variations;
+    let expected = TextFont {
+        font: style.font_source_with_registry(registry),
+        font_size: font.font_size,
+        weight,
+        width: font.width,
+        style: style.font_style.unwrap_or_default(),
+        font_smoothing: font.font_smoothing,
+        font_features: style.font_features.clone().unwrap_or_default(),
+        font_variations: style.resolved_font_variations(),
+    };
+    let changed = *font != expected;
+    if changed {
+        *font = expected;
+    }
     changed
+}
+
+/// Writes `tracking` onto a label, inserting [`LetterSpacing`] when the
+/// label has none yet. An equal value is not written.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "crate-visible helper shared across component groups"
+)]
+pub(crate) fn write_letter_spacing(
+    commands: &mut Commands,
+    entity: Entity,
+    spacing: Option<&mut Mut<LetterSpacing>>,
+    tracking: LetterSpacing,
+) {
+    match spacing {
+        Some(spacing) => {
+            spacing.set_if_neq(tracking);
+        }
+        None => {
+            commands.entity(entity).try_insert(tracking);
+        }
+    }
 }
 
 /// The letter tracking a styled label renders with (WP-26-5,

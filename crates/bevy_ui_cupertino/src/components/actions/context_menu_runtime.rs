@@ -17,7 +17,7 @@ use crate::CupertinoButton;
 use crate::components::shared::{
     TextScaleInputs, effective_letter_spacing, effective_line_height, effective_text_style,
     project_text_color, project_text_font, scaled_size_for_factor, style_binding_color,
-    sync_text_style_decorations,
+    sync_text_style_decorations, write_letter_spacing,
 };
 use crate::foundations::font_registry::CupertinoFontRegistry;
 use crate::foundations::haptics::{CupertinoHapticKind, CupertinoHapticRequested};
@@ -895,15 +895,10 @@ pub fn step_cupertino_context_menu_system(
                 CupertinoContextMenuTextKind::Preview => {
                     let scoped_theme = scale_inputs.theme_for(binding.anchor, theme);
                     let style = effective_text_style(&scoped_theme.text_theme.text, &scoped_theme);
-                    project_text_font(&mut font, &style, bold_text, registry, None);
+                    project_text_font(font.reborrow(), &style, bold_text, registry, None);
                     let tracking =
                         LetterSpacing::Px(effective_letter_spacing(&style, letter_override));
-                    match spacing.as_deref_mut() {
-                        Some(spacing_mut) => *spacing_mut = tracking,
-                        None => {
-                            commands.entity(entity).try_insert(tracking);
-                        }
-                    }
+                    write_letter_spacing(&mut commands, entity, spacing.as_mut(), tracking);
                     if let (Some(binding_color), Some(color)) =
                         (text_binding.as_deref_mut(), text_color.as_deref_mut())
                     {
@@ -930,12 +925,7 @@ pub fn step_cupertino_context_menu_system(
                     }
                     if let Some(override_spacing) = letter_override {
                         let tracking = LetterSpacing::Px(override_spacing);
-                        match spacing.as_deref_mut() {
-                            Some(spacing_mut) => *spacing_mut = tracking,
-                            None => {
-                                commands.entity(entity).try_insert(tracking);
-                            }
-                        }
+                        write_letter_spacing(&mut commands, entity, spacing.as_mut(), tracking);
                     }
                 }
             }

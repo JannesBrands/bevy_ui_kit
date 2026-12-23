@@ -85,7 +85,9 @@ pub use selection_handles::{
     SelectionHandlePosition, SelectionHandleSide, is_selection_handle, selection_handle_insets,
     selection_handle_position, spawn_selection_handles,
 };
-pub use text::{DEFAULT_TEXT_FONT_SIZE, UiText, UiTextAlign, UiTextWidthBasis, spawn_text};
+pub use text::{
+    DEFAULT_TEXT_FONT_SIZE, UiPinnedTextFont, UiText, UiTextAlign, UiTextWidthBasis, spawn_text,
+};
 pub use text_direction::{UiDirectionality, nearest_ui_directionality};
 pub use text_hit::{
     TextGlyphHit, grapheme_hit_at_pointer, grapheme_hit_from_glyphs, grapheme_index_from_glyphs,

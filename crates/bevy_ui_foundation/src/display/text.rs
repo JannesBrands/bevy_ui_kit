@@ -50,6 +50,11 @@ pub enum UiTextAlign {
     Justify,
 }
 
+/// Marks a text whose font belongs to the system that assigned it, for
+/// example a glyph of an icon font. App-wide font overrides skip it.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct UiPinnedTextFont;
+
 /// How the width of a text block is measured (Flutter's
 /// `TextWidthBasis`, `painting/text_painter.dart:153-163`).
 ///

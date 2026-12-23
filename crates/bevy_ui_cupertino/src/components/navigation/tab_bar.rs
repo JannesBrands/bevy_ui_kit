@@ -11,7 +11,7 @@ use super::{
 use crate::components::shared::{
     TextScaleInputs, effective_letter_spacing, effective_line_height, effective_text_style,
     project_text_font, rtl_row_direction, scaled_size_for_factor, spawn_text_styled,
-    sync_text_style_decorations,
+    sync_text_style_decorations, write_letter_spacing,
 };
 use crate::foundations::font_registry::CupertinoFontRegistry;
 use crate::foundations::localization_scope::CupertinoLocalizationInputs;
@@ -1160,14 +1160,9 @@ pub(super) fn sync_cupertino_tab_bar_fonts_system(
         let style = effective_text_style(&scoped_theme.text_theme.tab_label, &scoped_theme);
         let size = scaled_size_for_factor(style.font_size, resolved);
         crate::components::shared::write_font_size_if_changed(&mut font, size);
-        project_text_font(&mut font, &style, bold_text, registry, None);
+        project_text_font(font.reborrow(), &style, bold_text, registry, None);
         let tracking = LetterSpacing::Px(effective_letter_spacing(&style, letter_override));
-        match spacing.as_deref_mut() {
-            Some(spacing_mut) => *spacing_mut = tracking,
-            None => {
-                commands.entity(entity).try_insert(tracking);
-            }
-        }
+        write_letter_spacing(&mut commands, entity, spacing.as_mut(), tracking);
         if let (Some(binding), Some(color)) = (binding.as_deref_mut(), color.as_deref_mut()) {
             let tint = binding.0;
             let resolved_color = scoped_theme.resolved_color(&tint);

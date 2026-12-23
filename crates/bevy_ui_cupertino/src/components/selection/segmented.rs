@@ -1192,7 +1192,7 @@ pub(super) fn step_cupertino_classic_segment_system(
                 crate::components::shared::write_font_size_if_changed(&mut font, size);
                 if let Some(style) = &text_style {
                     project_text_font(
-                        &mut font,
+                        font.reborrow(),
                         style,
                         scale_inputs.bold_text(),
                         registry.as_deref(),
