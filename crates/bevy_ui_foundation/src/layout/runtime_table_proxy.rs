@@ -15,9 +15,11 @@
 //! priced cell (WP-28-2; the WP-22-6 proxy measured only the former as
 //! both bounds):
 //!
-//! - [`ProxyMode::MaxContent`]: a flexible row host with the cell clone's
-//!   text forced to [`LineBreak::NoWrap`]; the measured width is the
-//!   single-line maximum.
+//! - [`ProxyMode::MaxContent`]: a grid host with one
+//!   [`RepeatedGridTrack::max_content`] column and the cell clone's text
+//!   forced to [`LineBreak::NoWrap`]; the measured width is the
+//!   single-line maximum. A flex row would stretch an image to the height
+//!   of the viewport and take its width from the aspect ratio.
 //! - [`ProxyMode::MinContent`]: a grid host with one
 //!   [`RepeatedGridTrack::min_content`] column and the cell clone's text
 //!   forced to wrap ([`LineBreak::WordBoundary`]); Taffy asks its children
@@ -72,17 +74,19 @@ use super::runtime_sizing::{
 use super::runtime_stack::{StackChildNode, StackFillNode, StackNode};
 use super::runtime_wrap::WrapNode;
 use super::stack::PositionedNode;
+use crate::display::UiImageFillMarker;
 use bevy::camera::visibility::Visibility;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
+use bevy::ecs::query::Has;
 use bevy::ecs::system::{Commands, Query};
 use bevy::picking::Pickable;
-use bevy::text::{LetterSpacing, LineBreak, LineHeight, TextFont, TextLayout};
+use bevy::text::{LetterSpacing, LineBreak, LineHeight, TextFont, TextLayout, TextSpan};
 use bevy::ui::widget::{ImageNode, Text};
 use bevy::ui::{
-    AlignItems, ComputedNode, Display, FlexDirection, JustifyContent, Node, PositionType,
-    RepeatedGridTrack, UiRect, Val,
+    AlignItems, ComputedNode, Display, JustifyContent, Node, PositionType, RepeatedGridTrack,
+    UiRect, Val,
 };
 use std::collections::HashMap;
 
@@ -115,6 +119,8 @@ pub(super) type ProxyParts<'a> = (
     Option<&'a LetterSpacing>,
     Option<&'a LineHeight>,
     Option<&'a ImageNode>,
+    Option<&'a TextSpan>,
+    Has<UiImageFillMarker>,
 );
 
 /// Runtime layout markers mirrored into proxy clones (group A): flex,
@@ -677,19 +683,15 @@ fn insert_marker_components(
 /// root the cell subtree is mirrored into, returning both entities (the
 /// host is stored on the table's [`TableNode`](super::TableNode)).
 fn spawn_proxy_host(commands: &mut Commands, source: Entity, mode: ProxyMode) -> (Entity, Entity) {
-    let host_style = match mode {
-        ProxyMode::MaxContent => Node {
-            display: Display::Flex,
-            flex_direction: FlexDirection::Row,
-            position_type: PositionType::Absolute,
-            ..Default::default()
-        },
-        ProxyMode::MinContent => Node {
-            display: Display::Grid,
-            grid_template_columns: vec![RepeatedGridTrack::min_content(1_u16)],
-            position_type: PositionType::Absolute,
-            ..Default::default()
-        },
+    let column = match mode {
+        ProxyMode::MaxContent => RepeatedGridTrack::max_content(1_u16),
+        ProxyMode::MinContent => RepeatedGridTrack::min_content(1_u16),
+    };
+    let host_style = Node {
+        display: Display::Grid,
+        grid_template_columns: vec![column],
+        position_type: PositionType::Absolute,
+        ..Default::default()
     };
     let host = commands
         .spawn((
@@ -729,6 +731,104 @@ fn image_matches(current: Option<&ImageNode>, desired: &ImageNode) -> bool {
     })
 }
 
+/// Copies the text and image components of `source` that differ on `proxy`.
+fn sync_leaf_parts(
+    commands: &mut Commands,
+    source: Entity,
+    proxy: Entity,
+    mode: ProxyMode,
+    proxy_parts: &Query<ProxyParts<'_>>,
+) {
+    let Ok((text, font, layout, spacing, line_height, image, span, fill)) = proxy_parts.get(source)
+    else {
+        return;
+    };
+    let (
+        current_text,
+        current_font,
+        current_layout,
+        current_spacing,
+        current_line_height,
+        current_image,
+        current_span,
+        current_fill,
+    ) = proxy_parts.get(proxy).unwrap_or_default();
+    if let Some(text) = text {
+        if current_text != Some(text) {
+            commands.entity(proxy).insert(text.clone());
+        }
+        let mut desired_layout = layout.copied().unwrap_or_default();
+        desired_layout.linebreak = mode.linebreak();
+        if !layout_matches(current_layout, desired_layout) {
+            commands.entity(proxy).insert(desired_layout);
+        }
+    }
+    if let Some(span) = span
+        && current_span.is_none_or(|current| current.0 != span.0)
+    {
+        commands.entity(proxy).insert(span.clone());
+    }
+    if text.is_some() || span.is_some() {
+        if let Some(font) = font
+            && current_font != Some(font)
+        {
+            commands.entity(proxy).insert(font.clone());
+        }
+        if let Some(spacing) = spacing
+            && current_spacing != Some(spacing)
+        {
+            commands.entity(proxy).insert(*spacing);
+        }
+        if let Some(line_height) = line_height
+            && current_line_height != Some(line_height)
+        {
+            commands.entity(proxy).insert(*line_height);
+        }
+    }
+    if let Some(image) = image {
+        if !image_matches(current_image, image) {
+            commands.entity(proxy).insert(image.clone());
+        }
+        // Bevy does not measure images that fill their node, see
+        // `sync_fill_image_content_size_system`.
+        if fill && !current_fill {
+            commands.entity(proxy).insert(UiImageFillMarker::default());
+        }
+    }
+}
+
+/// Mirrors the text spans below a text, which have no `Node`.
+fn sync_proxy_spans(
+    commands: &mut Commands,
+    source: Entity,
+    proxy: Entity,
+    mode: ProxyMode,
+    children: &Query<&Children>,
+    proxy_parts: &Query<ProxyParts<'_>>,
+) {
+    sync_leaf_parts(commands, source, proxy, mode, proxy_parts);
+    let source_kids = children.get(source).map_or(&[][..], |kids| &kids[..]);
+    let proxy_kids = children.get(proxy).map_or(&[][..], |kids| &kids[..]);
+    for (index, source_child) in source_kids.iter().enumerate() {
+        let proxy_child = proxy_kids.get(index).copied().unwrap_or_else(|| {
+            let child = commands.spawn_empty().id();
+            commands.entity(proxy).add_child(child);
+            child
+        });
+        sync_proxy_spans(
+            commands,
+            *source_child,
+            proxy_child,
+            mode,
+            children,
+            proxy_parts,
+        );
+    }
+    for stale in proxy_kids.iter().skip(source_kids.len()) {
+        commands.entity(*stale).despawn();
+    }
+}
+
 /// Mirrors the layout-only shape of `source`'s subtree into the proxy
 /// entity `proxy` (module docs): copies and normalizes the `Node` style,
 /// mirrors the runtime layout markers with their stamps reset, and
@@ -761,6 +861,7 @@ fn sync_proxy_subtree(
     markers_b: &Query<ProxyMarkersB<'_>>,
 ) {
     let Some(mut node_clone) = nodes.get(source).ok().cloned() else {
+        sync_proxy_spans(commands, source, proxy, mode, children, proxy_parts);
         return;
     };
     let source_markers = markers_of(source, markers_a, markers_b);
@@ -782,48 +883,7 @@ fn sync_proxy_subtree(
         commands.entity(proxy).insert(node_clone);
     }
     insert_marker_components(commands, proxy, &source_markers, &proxy_markers);
-    if let Ok((text, font, layout, spacing, line_height, image)) = proxy_parts.get(source) {
-        let (
-            current_text,
-            current_font,
-            current_layout,
-            current_spacing,
-            current_line_height,
-            current_image,
-        ) = proxy_parts
-            .get(proxy)
-            .unwrap_or((None, None, None, None, None, None));
-        if let Some(text) = text {
-            if current_text != Some(text) {
-                commands.entity(proxy).insert(text.clone());
-            }
-            let mut desired_layout = layout.copied().unwrap_or_default();
-            desired_layout.linebreak = mode.linebreak();
-            if !layout_matches(current_layout, desired_layout) {
-                commands.entity(proxy).insert(desired_layout);
-            }
-            if let Some(font) = font
-                && current_font != Some(font)
-            {
-                commands.entity(proxy).insert(font.clone());
-            }
-            if let Some(spacing) = spacing
-                && current_spacing != Some(spacing)
-            {
-                commands.entity(proxy).insert(*spacing);
-            }
-            if let Some(line_height) = line_height
-                && current_line_height != Some(line_height)
-            {
-                commands.entity(proxy).insert(*line_height);
-            }
-        }
-        if let Some(image) = image
-            && !image_matches(current_image, image)
-        {
-            commands.entity(proxy).insert(image.clone());
-        }
-    }
+    sync_leaf_parts(commands, source, proxy, mode, proxy_parts);
     let source_kids: Vec<Entity> = children
         .get(source)
         .map_or_else(|_| Vec::new(), |kids| kids.iter().copied().collect());
