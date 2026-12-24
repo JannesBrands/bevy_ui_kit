@@ -6,7 +6,8 @@ use super::md_inputs_wp1_native_sync::native_app;
 use super::{find_marked, focus, with_field_state};
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
-use bevy::input_focus::{FocusCause, InputFocus};
+use bevy::input_focus::pointer_focus::PointerFocusPlugin;
+use bevy::input_focus::{FocusCause, InputFocusPlugin};
 use bevy::math::Vec2;
 use bevy::picking::events::{PointerClick, PointerPress};
 use bevy::picking::pointer::PointerButton;
@@ -51,12 +52,20 @@ fn a_selection_of_the_host_keeps_its_start() {
     }
 }
 
-/// Bevy moves the focus to the field on each press, and the field moves it
-/// back to its editor. The editor keeps its selection meanwhile.
-#[test]
-fn a_double_click_selects_the_word_under_the_pointer() {
+/// An app in which a press moves the focus.
+fn pointer_app() -> App {
     let mut app = native_app();
-    let (owner, editor) = field(&mut app);
+    if !app.is_plugin_added::<InputFocusPlugin>() {
+        app.add_plugins(InputFocusPlugin);
+    }
+    if !app.is_plugin_added::<PointerFocusPlugin>() {
+        app.add_plugins(PointerFocusPlugin);
+    }
+    app
+}
+
+/// Clicks `clicks` times at the `share` of the text width.
+fn click(app: &mut App, editor: Entity, share: f32, clicks: u8) {
     let node = app.world().get::<ComputedNode>(editor).expect("node");
     let transform = app
         .world()
@@ -69,11 +78,8 @@ fn a_double_click_selects_the_word_under_the_pointer() {
         .size
         .x;
     let left = node.size().x.mul_add(-0.5, transform.translation.x);
-    let position = Vec2::new(width.mul_add(0.8, left), transform.translation.y);
-    for count in [1, 2] {
-        app.world_mut()
-            .resource_mut::<InputFocus>()
-            .set(owner, FocusCause::Navigated);
+    let position = Vec2::new(width.mul_add(share, left), transform.translation.y);
+    for count in 1..=clicks {
         app.world_mut().trigger(PointerPress {
             entity: editor,
             pointer: pointer_at(position),
@@ -81,7 +87,7 @@ fn a_double_click_selects_the_word_under_the_pointer() {
             hit: super::hit_data(),
             count,
         });
-        settle(&mut app);
+        settle(app);
         app.world_mut().trigger(PointerClick {
             entity: editor,
             pointer: pointer_at(position),
@@ -91,8 +97,31 @@ fn a_double_click_selects_the_word_under_the_pointer() {
             count,
         });
         for _ in 0..3 {
-            settle(&mut app);
+            settle(app);
         }
     }
+}
+
+/// The editor keeps its selection while the focus moves.
+#[test]
+fn a_double_click_selects_the_word_under_the_pointer() {
+    let mut app = pointer_app();
+    let (owner, editor) = field(&mut app);
+    click(&mut app, editor, 0.8, 2);
     assert_eq!(field_state(&app, owner).selected_text(), Some("world"));
+}
+
+/// Only focus by keyboard selects the whole text. The caret of a new field is
+/// at the end, so a click there does not move it.
+#[test]
+fn a_single_click_places_the_caret() {
+    for (share, caret) in [(0.8, 9), (1.0, 11)] {
+        let mut app = pointer_app();
+        let (owner, editor) = field(&mut app);
+        click(&mut app, editor, share, 1);
+        let state = field_state(&app, owner);
+        assert!(state.focused);
+        assert_eq!(state.selected_text(), None, "click at {share}");
+        assert_eq!(state.cursor_grapheme(), caret);
+    }
 }

@@ -253,6 +253,7 @@ impl Plugin for Md3TextInputsPlugin {
         // applies Flutter's default unfocus (per-field
         // `unfocus_on_tap_outside`, desktop default on).
         app.add_observer(text_field_pointer::on_text_field_tap_outside)
+            .add_observer(text_field_pointer::on_text_field_press_focus)
             .add_observer(text_field_pointer::on_text_field_tap_up_outside)
             // WP-28-1/F-19-Rest: outside presses on unrelated widgets
             // dismiss any open search view (the synthetic-event half of

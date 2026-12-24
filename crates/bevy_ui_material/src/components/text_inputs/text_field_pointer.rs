@@ -896,6 +896,41 @@ pub(super) fn on_text_field_tap_outside(
     }
 }
 
+/// Global observer: records the focus of the pressed field, so that the
+/// visual sync does not take the press for keyboard focus and select the
+/// whole text. Bevy's editor stops the press before it reaches the field, so
+/// an observer on the field does not see it. Without the native editor,
+/// [`on_text_field_pointer_press`] does this.
+pub(super) fn on_text_field_press_focus(
+    press: On<PointerPress>,
+    native_editing: Option<Res<Md3NativeTextEditingEnabled>>,
+    parents: Query<&ChildOf>,
+    clear_fields: Query<&Md3TextFieldClearButton>,
+    clear_searches: Query<&Md3SearchClearButton>,
+    panels: Query<(), Or<(With<Md3SearchViewPanel>, With<Md3SearchViewBarrier>)>>,
+    mut fields: Query<(&mut Md3TextFieldState, Option<&Md3Disabled>)>,
+) {
+    let target = press.original_event_target();
+    if press.button != PointerButton::Primary
+        || press.entity != target
+        || !native_active(native_editing.as_deref())
+        || press_is_action_or_panel(target, &parents, &clear_fields, &clear_searches, &panels)
+    {
+        return;
+    }
+    let Some(owner) = self_and_ancestors(target, &parents).find(|entity| fields.contains(*entity))
+    else {
+        return;
+    };
+    if let Ok((mut state, disabled)) = fields.get_mut(owner)
+        && disabled.is_none()
+        && state.enabled
+        && !state.focused
+    {
+        state.focused = true;
+    }
+}
+
 /// Global observer (md-inputs WP-6, re-audit MAT-03; md-inputs
 /// WP-28-1/MAT-25): the tap-up counterpart of
 /// [`on_text_field_tap_outside`] — a primary/secondary release
@@ -1473,7 +1508,8 @@ mod tests {
 
     /// WP-6 native gate: with `TextInputPlugin` installed
     /// (`NativeTextInputActive`), the headless observers step aside
-    /// and Bevy owns pointer placement — no double caret.
+    /// and Bevy owns pointer placement — no double caret. Only the
+    /// focus is recorded, see `on_text_field_press_focus`.
     ///
     /// The triggers run without a frame on purpose: forcing the
     /// probe resource without the plugin itself leaves the native
@@ -1506,7 +1542,7 @@ mod tests {
             delta: Vec2::ZERO,
         });
         let state = field_state(&app, owner);
-        assert!(!state.focused, "native path owns the press");
+        assert!(state.focused, "the press is not taken for keyboard focus");
         assert_eq!(state.cursor, 11, "no headless caret placement");
         assert_eq!(state.selection, None);
     }
