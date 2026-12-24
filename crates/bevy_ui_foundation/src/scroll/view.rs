@@ -298,9 +298,11 @@ pub(super) const fn apply_shrink_wrap(style: &mut UiStyle, axis: ScrollAxis, shr
     if !shrink_wrap {
         return;
     }
-    match axis {
-        ScrollAxis::Vertical | ScrollAxis::Both => style.height = Val::Auto,
-        ScrollAxis::Horizontal => style.width = Val::Auto,
+    if !matches!(axis, ScrollAxis::Horizontal) {
+        style.height = Val::Auto;
+    }
+    if !matches!(axis, ScrollAxis::Vertical) {
+        style.width = Val::Auto;
     }
 }
 
@@ -1477,6 +1479,25 @@ pub(super) fn spawn_scrollbars_for_axis(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn shrink_wrap_releases_every_scroll_axis() {
+        use super::{ScrollAxis, UiStyle, Val, apply_shrink_wrap};
+        for (axis, width_auto, height_auto) in [
+            (ScrollAxis::Vertical, false, true),
+            (ScrollAxis::Horizontal, true, false),
+            (ScrollAxis::Both, true, true),
+        ] {
+            let mut style = UiStyle {
+                width: Val::Px(10.0),
+                height: Val::Px(10.0),
+                ..UiStyle::default()
+            };
+            apply_shrink_wrap(&mut style, axis, true);
+            assert_eq!(style.width == Val::Auto, width_auto, "{axis:?}");
+            assert_eq!(style.height == Val::Auto, height_auto, "{axis:?}");
+        }
+    }
+
     use bevy::MinimalPlugins;
     use bevy::app::App;
     use bevy::ecs::entity::Entity;
