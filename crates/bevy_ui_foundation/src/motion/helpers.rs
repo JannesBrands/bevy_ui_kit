@@ -188,11 +188,15 @@ pub(super) fn px_spring(value: Val) -> Option<SpringScalar> {
     px.is_finite().then_some(SpringScalar::new(px))
 }
 
-/// Builds a spring from a uniform corner radius in logical pixels.
+/// Builds a spring from a uniform circular corner radius in logical pixels.
+///
+/// Elliptical corners yield `None`: one scalar spring cannot hold both axes.
 pub(super) fn radius_spring(radius: BorderRadius) -> Option<SpringScalar> {
     let corner = radius.top_left;
-    let uniform =
-        radius.top_right == corner && radius.bottom_right == corner && radius.bottom_left == corner;
+    let uniform = corner.x == corner.y
+        && radius.top_right == corner
+        && radius.bottom_right == corner
+        && radius.bottom_left == corner;
     if uniform { px_spring(corner.x) } else { None }
 }
 
