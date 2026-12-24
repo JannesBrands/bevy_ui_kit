@@ -323,20 +323,16 @@ fn press_owner(
 /// global observer runs at every step (with the event target
 /// rewritten to the current ancestor), so only the first step —
 /// where the current target is still the pressed entity — acts;
-/// later steps would otherwise re-emit once per ancestor.
+/// later steps would otherwise re-emit once per ancestor. The press still
+/// reaches the ancestors.
 pub(super) fn on_text_field_tap_outside(
-    mut press: On<PointerPress>,
+    press: On<PointerPress>,
     surfaces: Query<&CupertinoTextFieldSurface>,
     natives: Query<&CupertinoNativeTextInput>,
     parents: Query<&ChildOf>,
     states: Query<(Entity, &CupertinoTextFieldState)>,
     mut commands: Commands,
 ) {
-    // Stop the bubble at the first step: this global observer runs
-    // once per propagation level, and the original-target guard
-    // alone does not hold for manually triggered presses (each
-    // level then re-emits tap-outside once per ancestor).
-    press.propagate(false);
     if press.entity != press.original_event_target() {
         return;
     }

@@ -16,6 +16,7 @@ use std::sync::{Arc, Mutex};
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::observer::On;
 use bevy::input::keyboard::{Key, KeyCode};
 use bevy::input_focus::tab_navigation::TabIndex;
@@ -290,15 +291,26 @@ fn tap_outside_emits_for_focused_field_only() {
     });
     let surface =
         single::<bevy_ui_cupertino::components::text_inputs::CupertinoTextFieldSurface>(&mut app);
-    let outside = {
-        let mut commands = app.world_mut().commands();
-        commands.spawn(Node::default()).id()
-    };
-    app.world_mut().flush();
+    let presses = Arc::new(Mutex::new(0));
+    let count = Arc::clone(&presses);
+    let panel = app
+        .world_mut()
+        .spawn(Node::default())
+        .observe(move |_: On<PointerPress>| *count.lock().expect("presses") += 1)
+        .id();
+    let outside = app
+        .world_mut()
+        .spawn((Node::default(), ChildOf(panel)))
+        .id();
     focus(&mut app, root);
     app.update();
     app.world_mut().trigger(press_event(outside));
     app.update();
+    assert_eq!(
+        *presses.lock().expect("presses"),
+        1,
+        "the press still reaches the parents of the pressed node"
+    );
     assert_eq!(
         *hits.lock().expect("tap log"),
         vec![root],
