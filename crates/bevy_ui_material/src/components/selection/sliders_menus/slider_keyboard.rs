@@ -179,8 +179,8 @@ pub(super) fn on_md3_slider_focused_key(
                 .map_or(SLIDER_DEFAULT_LENGTH_DP, |(node, computed)| {
                     super::slider_indicator::measured_track_length_dp(
                         computed,
-                        node.width,
-                        false,
+                        if vertical { node.height } else { node.width },
+                        vertical,
                         SLIDER_DEFAULT_LENGTH_DP,
                     )
                 });
