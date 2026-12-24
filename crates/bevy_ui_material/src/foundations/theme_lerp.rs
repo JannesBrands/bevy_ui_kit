@@ -77,35 +77,15 @@ impl Md3ThemeDensity {
         )
     }
 
-    /// Returns the density preset nearest the linearly interpolated
-    /// pair (see [`Self::lerped_values`]).
-    ///
-    /// The two presets sit at `0/0` and `-2/-2`, so the interpolated
-    /// value crosses the nearest-preset boundary (`-1/-1`) exactly at
-    /// the midpoint: below `t = 0.5` the source preset wins, at and
-    /// above it the target preset wins — the same discrete flip
-    /// Flutter applies to its non-interpolable fields. The endpoints
-    /// are exact.
+    /// Returns `self` below `t = 0.5` and `other` from there on, the same
+    /// discrete flip Flutter applies to its non-interpolable fields.
     #[must_use]
     pub fn lerp(self, other: Self, t: f32) -> Self {
-        let t = fraction_or(t, 0.0);
-        if t <= 0.0 {
-            return self;
-        }
-        if t >= 1.0 {
-            return other;
-        }
-        let (horizontal, _) = self.lerped_values(other, t);
-        // Nearest preset to the interpolated horizontal value; both
-        // productive presets are symmetric (h == v), so the horizontal
-        // axis alone decides. The midpoint itself goes to the target,
-        // matching the `t < 0.5` discrete rule.
-        let nearest = if horizontal <= -1.0 {
-            Self::Compact
+        if fraction_or(t, 0.0) < 0.5 {
+            self
         } else {
-            Self::Standard
-        };
-        if self == other { self } else { nearest }
+            other
+        }
     }
 }
 
@@ -714,6 +694,10 @@ mod tests {
         );
         assert_eq!(
             Md3ThemeDensity::Compact.lerp(Md3ThemeDensity::Standard, 0.75),
+            Md3ThemeDensity::Standard
+        );
+        assert_eq!(
+            Md3ThemeDensity::Compact.lerp(Md3ThemeDensity::Standard, 0.5),
             Md3ThemeDensity::Standard
         );
         assert_eq!(
