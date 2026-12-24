@@ -105,7 +105,7 @@ struct PendingMd3ClipboardPaste {
 /// Without the resource the [`Md3TextSelectionActionRequested`] event
 /// remains the sole (headless) path, exactly as before. A failed write
 /// is logged and the selection is kept.
-fn copy_selection_action<S: TextEditState>(
+pub(super) fn copy_selection_action<S: TextEditState>(
     state: &S,
     entity: Entity,
     clipboard: Option<&mut Clipboard>,
@@ -139,7 +139,7 @@ fn copy_selection_action<S: TextEditState>(
 /// [`cut_after_clipboard_write`]); without the resource the
 /// historic headless behaviour stands (event + local delete), so
 /// `MinimalPlugins` hosts keep working.
-fn cut_selection_action<S: TextEditState>(
+pub(super) fn cut_selection_action<S: TextEditState>(
     state: &mut S,
     entity: Entity,
     editable: bool,
@@ -178,7 +178,7 @@ fn cut_selection_action<S: TextEditState>(
 /// [`poll_pending_paste`] once it resolves. Without the resource
 /// the paste request event remains the sole path and the host
 /// answers it.
-fn paste_selection_action<S: TextEditState>(
+pub(super) fn paste_selection_action<S: TextEditState>(
     state: &mut S,
     entity: Entity,
     editable: bool,

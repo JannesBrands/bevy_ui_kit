@@ -41,16 +41,16 @@ Or call `.spawn_anchored(commands, parent, anchor, owner, theme, gap_dp)`. It wr
 
 ### Events
 
-Each action is a real `bevy_ui_widgets::Button` with localized text and a focus ring. Pointer clicks and keyboard activation both report `Md3TextSelectionActionRequested { entity: toolbar, action }` on the toolbar entity.
+Each action is a real `bevy_ui_widgets::Button` with localized text and a focus ring. A standalone toolbar reports `Md3TextSelectionActionRequested { entity: toolbar, action }` on the toolbar entity for pointer clicks and keyboard activation. It never edits a field and never touches the clipboard. Host code must observe the event and perform the action.
 
-The toolbar is backend-neutral. It never edits the field. It never touches the clipboard. It never applies the action itself. Host code must observe the event and perform the action.
+An anchored toolbar applies the action to its field and does not report it. The field keeps the focus, so the buttons of an anchored toolbar are not tab stops. As in Flutter, the toolbar closes after an action, but stays open after `SelectAll` on mobile platforms. An app without Bevy's `Clipboard` resource gets the event instead.
 
 ## Accessibility
 
 - The toolbar exposes a named region.
 - Each action has button semantics.
 - The focus ring shows keyboard focus.
-- Keyboard activation fires the same request as a pointer click.
+- In a standalone toolbar, keyboard activation fires the same request as a pointer click.
 
 ## Limitations
 
