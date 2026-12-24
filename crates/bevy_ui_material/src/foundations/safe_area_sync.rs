@@ -450,7 +450,6 @@ impl Md3SafeAreaPolicy {
     pub const fn is_inert(self) -> bool {
         !self.maintain_top
             && !self.maintain_bottom
-            && !self.maintain_bottom_view_padding
             && !self.maintain_start
             && !self.maintain_end
             && self.top_inset_dp.is_none()
@@ -1085,6 +1084,18 @@ mod tests {
             0.0,
             "the flag alone does not maintain the edge"
         );
+    }
+
+    #[test]
+    fn is_inert_ignores_bottom_view_padding_source_without_edge() {
+        assert!(Md3SafeAreaPolicy::new().is_inert());
+        assert!(
+            Md3SafeAreaPolicy::new()
+                .maintain_bottom_view_padding(true)
+                .is_inert(),
+            "view-padding source alone maintains no edge"
+        );
+        assert!(!Md3SafeAreaPolicy::bottom_bar().is_inert());
     }
 
     #[test]

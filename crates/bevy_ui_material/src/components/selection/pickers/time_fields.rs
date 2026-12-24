@@ -292,7 +292,7 @@ fn spawn_period_segment(
     }
     commands.entity(text).insert(Md3PeriodBadge {
         picker,
-        segment_pm: Some(pm),
+        segment_pm: pm,
     });
     segment
 }

@@ -47,7 +47,6 @@ fn apply_selection_theme(theme: &mut Md3Theme, on: bool) {
         theme.chip_theme = None;
         return;
     }
-    let scheme = theme.color_scheme();
     theme.checkbox_theme = Some(Md3CheckboxThemeData {
         fill_color: Some(Md3StateProperty::constant(SemanticToken::Tertiary)),
         check_color: Some(Md3StateProperty::constant(SemanticToken::OnTertiary)),
@@ -73,7 +72,6 @@ fn apply_selection_theme(theme: &mut Md3Theme, on: bool) {
         shape: Some(ShapeSpec::symmetrical(12.0)),
         ..Md3ChipThemeData::default()
     });
-    let _ = scheme;
 }
 
 /// Sets or clears the global badge, banner, progress, and snackbar themes.
@@ -116,7 +114,6 @@ fn rebuild_selection_hosts(
     demo: &SelectionThemeDemo,
     status: Entity,
 ) {
-    let scheme = theme.color_scheme();
     clear_children(commands, children, demo.selection_host);
     let mut checkbox = Md3Checkbox::checked().label("Remember me");
     if demo.override_on {
@@ -270,7 +267,6 @@ fn rebuild_selection_hosts(
         .indeterminate()
         .with_size(44.0)
         .spawn(commands, demo.comm_host, theme);
-    let _ = scheme;
 }
 
 /// MD3-F15: Component Themes: Selection & Communication.
