@@ -84,8 +84,10 @@ use bevy::ecs::change_detection::{DetectChanges, Mut};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::message::MessageWriter;
+use bevy::ecs::observer::On;
 use bevy::ecs::query::{Changed, With, Without};
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
+use bevy::input_focus::FocusGained;
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::math::Vec2;
 use bevy::text::{EditableText, TextEdit, TextReadWriteMode};
@@ -201,7 +203,10 @@ pub fn form_field_native_mirror(
 /// Queues the `TextEdit` moves that rebuild caret/selection (`cursor` /
 /// `anchor`, grapheme indices into a `total`-grapheme buffer) from a
 /// collapsed caret at the text start.
-fn queue_selection_edits(
+///
+/// The caret moves to the anchor first and extends the selection from
+/// there.
+pub fn queue_selection_edits(
     editable: &mut EditableText,
     cursor: usize,
     anchor: Option<usize>,
@@ -218,7 +223,7 @@ fn queue_selection_edits(
                 vec![TextEdit::SelectAll]
             } else {
                 let mut edits = vec![TextEdit::TextStart(false)];
-                edits.extend(std::iter::repeat_n(TextEdit::Right(true), anchor));
+                edits.extend(std::iter::repeat_n(TextEdit::Right(false), anchor));
                 if cursor > anchor {
                     edits.extend(std::iter::repeat_n(TextEdit::Right(true), cursor - anchor));
                 } else {
@@ -241,6 +246,27 @@ fn collapsed_edits(cursor: usize, total: usize) -> Vec<TextEdit> {
         let mut edits = vec![TextEdit::TextStart(false)];
         edits.extend(std::iter::repeat_n(TextEdit::Right(false), cursor));
         edits
+    }
+}
+
+/// Keeps the selection of a native editor that gets the focus back at once.
+///
+/// Bevy moves the focus to the field around an editor on each press, and the
+/// field moves it back. Bevy's text input queues two edits when an editor
+/// loses the focus, which end the composition and collapse the selection. If
+/// they are still the last ones when it gains the focus, the editor lost it
+/// in the same step only, so they go.
+pub(super) fn keep_selection_on_refocus(
+    gained: On<FocusGained>,
+    mut editors: Query<&mut EditableText, With<TextInput>>,
+) {
+    let Ok(mut editable) = editors.get_mut(gained.entity) else {
+        return;
+    };
+    let lost = [TextEdit::clear_ime_compose(), TextEdit::CollapseSelection];
+    if editable.pending_edits.ends_with(&lost) {
+        let kept = editable.pending_edits.len() - lost.len();
+        editable.pending_edits.truncate(kept);
     }
 }
 
@@ -944,6 +970,69 @@ mod tests {
             mirror.synced_cursor, 2,
             "the caret baseline is the field caret"
         );
+    }
+
+    #[test]
+    fn selection_edits_go_to_the_anchor_and_extend_from_there() {
+        use TextEdit::{Left, Right, SelectAll, TextStart};
+        let edits = |cursor, anchor| {
+            let mut editable = EditableText::new("hello");
+            editable.pending_edits.clear();
+            super::queue_selection_edits(&mut editable, cursor, anchor, 5);
+            editable.pending_edits
+        };
+        assert_eq!(
+            edits(2, None),
+            [TextStart(false), Right(false), Right(false)]
+        );
+        assert_eq!(
+            edits(2, Some(1)),
+            [TextStart(false), Right(false), Right(true)]
+        );
+        assert_eq!(
+            edits(0, Some(1)),
+            [TextStart(false), Right(false), Left(true)]
+        );
+        assert_eq!(edits(5, Some(0)), [SelectAll]);
+    }
+
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "a missing mirror in the native fixture is a test-setup failure"
+    )]
+    fn a_selection_of_the_field_keeps_its_anchor_in_the_editor() {
+        use bevy::text::{Font, FontSource, TextFont};
+
+        let (mut app, entity) = native_app(FormFieldState::new("name", "").with_value("hello"));
+        // The editor only moves its caret over shaped text.
+        let font = include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec();
+        let font = app
+            .world_mut()
+            .resource_mut::<bevy::asset::Assets<Font>>()
+            .add(Font::from_bytes(font));
+        app.world_mut().entity_mut(entity).insert(TextFont {
+            font: FontSource::Handle(font),
+            ..TextFont::default()
+        });
+        app.update();
+        app.update();
+        for (anchor, cursor) in [(2, 4), (3, 1)] {
+            let mut field = app
+                .world_mut()
+                .get_mut::<FormFieldState>(entity)
+                .expect("field");
+            field.selection_anchor = Some(anchor);
+            field.cursor_char = cursor;
+            app.update();
+            app.update();
+            let editable = app.world().get::<EditableText>(entity).expect("mirror");
+            let selection = editable.editor().raw_selection();
+            assert_eq!(
+                (selection.anchor().index(), selection.focus().index()),
+                (anchor, cursor)
+            );
+        }
     }
 
     #[test]

@@ -87,11 +87,12 @@
 
 use bevy::ecs::change_detection::{DetectChanges, DetectChangesMut, Mut};
 use bevy::ecs::entity::Entity;
-use bevy::ecs::system::{Commands, Query, Res};
-use bevy::text::{ComputedTextBlock, EditableText, TextEdit, TextReadWriteMode};
+use bevy::ecs::system::{Commands, Query, Res, ResMut};
+use bevy::input_focus::{FocusCause, InputFocus};
+use bevy::text::{ComputedTextBlock, EditableText, TextReadWriteMode};
 use bevy_ui_foundation::input::native_text::{
-    native_push_deferred, native_selection_key, obscured_value_after_pull, record_synced_value,
-    sync_text_read_write_mode,
+    native_push_deferred, native_selection_key, obscured_value_after_pull, queue_selection_edits,
+    record_synced_value, sync_text_read_write_mode,
 };
 use bevy_ui_foundation::text::{grapheme_count, truncate_graphemes};
 
@@ -110,9 +111,14 @@ use bevy_ui_foundation::{NativeTextInputActive, TextLayoutMetrics};
 /// native hosts run only the deferring push phase here and let
 /// `project_native_text_edits_system` (`PostUpdate`) pull native edits back
 /// first (see the module docs).
+///
+/// Native hosts also move the focus of an enabled widget to its editor.
+/// Bevy focuses the widget on each press and with Tab, and an editor
+/// without the focus loses its selection.
 pub fn sync_native_text_input_system(
     mut commands: Commands,
     native_editing: Option<Res<NativeTextInputActive>>,
+    mut focus: Option<ResMut<InputFocus>>,
     mut fields: Query<(&mut Md3TextFieldState, Option<&Md3Disabled>)>,
     mut searches: Query<(&mut Md3SearchState, Option<&Md3Disabled>)>,
     mut natives: Query<(
@@ -126,6 +132,17 @@ pub fn sync_native_text_input_system(
     let native_active = native_editing.as_deref().is_some_and(|enabled| enabled.0);
     for (native_entity, mut native, mut editable, mode) in &mut natives {
         let owner = native.owner;
+        if native_active
+            && (fields
+                .get(owner)
+                .is_ok_and(|(state, disabled)| state.enabled && disabled.is_none())
+                || searches
+                    .get(owner)
+                    .is_ok_and(|(_, disabled)| disabled.is_none()))
+            && let Some(focus) = focus.as_mut().filter(|focus| focus.get() == Some(owner))
+        {
+            focus.set(native_entity, FocusCause::Navigated);
+        }
         if let Ok((state, disabled)) = fields.get_mut(owner) {
             let read_only = disabled.is_some() || !state.enabled || state.read_only;
             sync_text_read_write_mode(&mut commands, native_entity, read_only, mode);
@@ -316,14 +333,14 @@ pub(super) fn push_state_value(
     let caret_changed = native.synced_cursor != cursor || native.synced_selection != selection;
     let representation_changed = native.synced_value != representation;
     if queue_edits && (caret_changed || representation_changed) {
-        let buffer_cursor = byte_in_representation(raw_value, representation, cursor);
-        let buffer_selection = selection.map(|(start, end)| {
-            (
-                byte_in_representation(raw_value, representation, start),
-                byte_in_representation(raw_value, representation, end),
-            )
-        });
-        queue_selection_edits(editable, representation, buffer_cursor, buffer_selection);
+        let grapheme_of = |byte: usize| grapheme_index_of_byte(raw_value, byte);
+        let anchor = selection.map(|(start, end)| if cursor >= end { start } else { end });
+        queue_selection_edits(
+            editable,
+            grapheme_of(cursor),
+            anchor.map(grapheme_of),
+            grapheme_count(representation),
+        );
     }
     if native.synced_value != representation {
         record_synced_value(&mut native.synced_value, representation);
@@ -342,50 +359,6 @@ pub(super) fn push_state_value(
 fn byte_in_representation(raw_value: &str, representation: &str, raw_byte: usize) -> usize {
     let grapheme = grapheme_index_of_byte(raw_value, raw_byte);
     truncate_graphemes(representation, grapheme).len()
-}
-
-/// Queues the `TextEdit` moves that rebuild `selection`/`cursor` from a
-/// collapsed caret at the text start.
-fn queue_selection_edits(
-    editable: &mut Mut<'_, EditableText>,
-    value: &str,
-    cursor: usize,
-    selection: Option<(usize, usize)>,
-) {
-    let total = grapheme_count(value);
-    let grapheme_of = |byte: usize| grapheme_index_of_byte(value, byte);
-    let focus = grapheme_of(cursor).min(total);
-    let edits: Vec<TextEdit> = match selection {
-        None => {
-            if focus == 0 {
-                vec![TextEdit::TextStart(false)]
-            } else if focus == total {
-                vec![TextEdit::TextEnd(false)]
-            } else {
-                let mut edits = vec![TextEdit::TextStart(false)];
-                edits.extend(std::iter::repeat_n(TextEdit::Right(false), focus));
-                edits
-            }
-        }
-        Some((start, end)) => {
-            let start_g = grapheme_of(start).min(total);
-            let end_g = grapheme_of(end).min(total);
-            if start_g == 0 && end_g == total {
-                vec![TextEdit::SelectAll]
-            } else {
-                let anchor = if focus >= end_g { start_g } else { end_g };
-                let mut edits = vec![TextEdit::TextStart(false)];
-                edits.extend(std::iter::repeat_n(TextEdit::Right(true), anchor));
-                if focus > anchor {
-                    edits.extend(std::iter::repeat_n(TextEdit::Right(true), focus - anchor));
-                } else if anchor > focus {
-                    edits.extend(std::iter::repeat_n(TextEdit::Left(true), anchor - focus));
-                }
-                edits
-            }
-        }
-    };
-    editable.pending_edits.extend(edits);
 }
 
 /// Records the agreed caret/selection and marks the baseline established.

@@ -224,7 +224,13 @@ pub fn native_text_input_enabled(app: &App) -> bool {
 ///
 /// Whichever plugin finishes last leaves the one shared latch
 /// reflecting the final plugin set.
+///
+/// The first call also registers the observer that keeps the selection of a
+/// native editor while its focus moves through the field around it.
 pub fn refresh_native_text_input_active(app: &mut App) {
+    if !app.world().contains_resource::<NativeTextInputActive>() {
+        app.add_observer(super::native_text::keep_selection_on_refocus);
+    }
     app.insert_resource(NativeTextInputActive(native_text_input_enabled(app)));
 }
 
