@@ -127,7 +127,7 @@ fn all_texts(app: &mut App) -> Vec<String> {
 }
 
 /// `(width, height)` of every `helpers::stage` node: fixed pixel size
-/// with `min_height == height` and the 12 px stage corner radius.
+/// with `min_height == height`, clipped and framed by a 1 px border.
 fn stage_sizes(app: &mut App) -> Vec<(f32, f32)> {
     let world = app.world_mut();
     let mut query = world.query::<&Node>();
@@ -135,8 +135,10 @@ fn stage_sizes(app: &mut App) -> Vec<(f32, f32)> {
         .iter(world)
         .filter_map(|node| {
             let (w, h) = (px(node.width)?, px(node.height)?);
-            (px(node.min_height) == Some(h) && node.border_radius.top_left.x == Val::Px(12.0))
-                .then_some((w, h))
+            (px(node.min_height) == Some(h)
+                && node.overflow == Overflow::clip()
+                && node.border == UiRect::all(Val::Px(1.0)))
+            .then_some((w, h))
         })
         .collect();
     sizes.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
@@ -306,5 +308,27 @@ fn rail_doc_discloses_the_modal_rail_starts_closed() {
     assert!(
         try_it.contains("initially closed"),
         "Try it must disclose the modal rail starts closed: {try_it}"
+    );
+}
+
+/// Regression for #176: Bevy clips to a rectangle only, so a rounded preview
+/// frame lets its children paint over the corners of its border.
+#[test]
+fn scaffold_preview_frames_are_square() {
+    let mut app = spawn_sample("material-md3scaffold");
+    let mut query = app.world_mut().query::<(&Node, &BorderColor)>();
+    let radii: Vec<BorderRadius> = query
+        .iter(app.world())
+        .filter(|(node, _)| {
+            node.overflow == Overflow::clip() && node.border == UiRect::all(Val::Px(1.0))
+        })
+        .map(|(node, _)| node.border_radius)
+        .collect();
+    assert!(!radii.is_empty(), "expected a clipped preview frame");
+    assert!(
+        radii
+            .iter()
+            .all(|radius| *radius == BorderRadius::default()),
+        "{radii:?}"
     );
 }

@@ -62,7 +62,6 @@ pub(super) fn stage(
                 align_items: AlignItems::Stretch,
                 overflow: Overflow::clip(),
                 border: UiRect::all(Val::Px(1.0)),
-                border_radius: BorderRadius::all(Val::Px(12.0)),
                 ..default()
             },
             BackgroundColor(scheme.surface_container_high),
@@ -89,7 +88,6 @@ pub(super) fn stage_full(
                 align_items: AlignItems::Stretch,
                 overflow: Overflow::clip(),
                 border: UiRect::all(Val::Px(1.0)),
-                border_radius: BorderRadius::all(Val::Px(12.0)),
                 ..default()
             },
             BackgroundColor(scheme.surface_container_high),
