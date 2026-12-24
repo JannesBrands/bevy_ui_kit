@@ -43,7 +43,9 @@ Activating a button emits `CupertinoTextSelectionAction { entity: toolbar, actio
 
 ### Automatic lifecycle
 
-For focused fields with a live selection, a lifecycle pass spawns and retires a toolbar automatically. It uses the mobile bar by default. It uses `CupertinoDesktopTextSelectionToolbar` when a field opts into `CupertinoTextSelectionFormFactor::Desktop`.
+For focused fields with a live selection, a lifecycle pass spawns and retires a toolbar automatically. It uses the mobile bar by default.
+
+A field that opts into `CupertinoTextSelectionFormFactor::Desktop` uses `CupertinoDesktopTextSelectionToolbar` instead. A selection does not open this menu. A secondary click opens it at the pointer. The click selects the word under the pointer, or keeps the selection if it is under the pointer. A primary click, an action, an edit, `Escape`, or focus loss closes the menu.
 
 The pass attaches the bar through an `OverlayPortal`. It tracks the field rect each frame. It retires the bar on selection collapse, focus loss, or `Escape` dismissal with `CupertinoTextSelectionToolbarDismissed`. Manually spawned bars are never touched by that pass.
 
@@ -63,7 +65,7 @@ The demo pairs a live mobile selection field and a desktop-form-factor field. It
 - Press `Escape` or `Collapse` to retire them.
 - Use `Select 4 chars` and `Select all` to spawn the toolbar programmatically.
 - Click `Cut`, `Copy`, `Paste`, or `Select All`. See the action logged and the field state update.
-- Compare the desktop field's vertical macOS-style menu. It has no handles or loupe.
+- Click a word in the desktop field with the secondary button. The vertical macOS-style menu opens at the pointer, without handles or loupe.
 - Try the floating builder preview. Keep the live field focused so its toolbar actions apply.
 
 ## Minimal example

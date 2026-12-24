@@ -1,6 +1,7 @@
 //! Pointer caret/selection placement for Cupertino text fields and search
 //! fields: presses place the caret under the pointer (double-press selects
-//! the word), drags extend the selection. Extracted from `text_field.rs`.
+//! the word), drags extend the selection, and secondary presses open the
+//! selection toolbar. Extracted from `text_field.rs`.
 //!
 //! WP-11/A-03: these observers write the controller state in both
 //! pipeline modes (the press lands on the pickable surface, while the
@@ -15,12 +16,17 @@
 use super::text_field::focus_text_field;
 use super::text_field_magnifier::{hide_magnifier_for_owner, note_magnifier_gesture};
 use super::text_field_paint::value_text_segments;
+use super::toolbar_lifecycle::{
+    CupertinoDesktopTextSelectionMenuOpen, CupertinoTextSelectionToolbarDismissed,
+};
 use super::{
     Commands, CupertinoNativeTextInput, CupertinoTapOutside, CupertinoTextFieldSelectionHandle,
     CupertinoTextFieldState, CupertinoTextFieldSurface, CupertinoTextFieldValueText,
-    CupertinoTextMagnifier, Entity, InputFocus, On, Query, ResMut,
+    CupertinoTextMagnifier, CupertinoTextSelectionToolbarRoot, Entity, InputFocus, On, Query,
+    ResMut,
 };
 use bevy::ecs::hierarchy::ChildOf;
+use bevy::ecs::query::With;
 use bevy::ecs::system::SystemParam;
 use bevy::math::Vec2;
 use bevy::picking::events::{PointerCancel, PointerDrag, PointerDragEnd, PointerPress};
@@ -105,6 +111,7 @@ impl ValueTextLayouts<'_, '_> {
 /// Observer: pressing (or double/triple-pressing) the field surface places
 /// the caret under the pointer — or selects the word/paragraph there on a
 /// double/triple press — instead of only focusing at the end of the text.
+/// It closes the desktop menu, like Flutter's `onTapDown`.
 pub(super) fn on_text_field_pointer_press(
     press: On<PointerPress>,
     surfaces: Query<&CupertinoTextFieldSurface>,
@@ -112,7 +119,11 @@ pub(super) fn on_text_field_pointer_press(
     values: ValueTextLayouts,
     handles: Query<&SelectionHandle>,
     mut focus: Option<ResMut<InputFocus>>,
+    mut commands: Commands,
 ) {
+    if press.button != PointerButton::Primary {
+        return;
+    }
     // WP-19-1/CUP-18: a press landing on a selection handle belongs
     // to the handle drag that follows, not to caret placement
     // (the press bubbles handle → stack → surface).
@@ -132,6 +143,9 @@ pub(super) fn on_text_field_pointer_press(
         }
         values.hit(owner, state, press.pointer.position)
     };
+    commands
+        .entity(owner)
+        .try_remove::<CupertinoDesktopTextSelectionMenuOpen>();
     focus_text_field(owner, &mut states, focus.as_deref_mut());
     let Some(hit) = hit else {
         return;
@@ -154,6 +168,64 @@ pub(super) fn on_text_field_pointer_press(
     state.selection_from_keyboard = false;
 }
 
+/// Observer: a secondary press selects the word under the pointer and opens
+/// the toolbar, like Flutter on macOS and iOS
+/// (`widgets/text_selection.dart`, `onSecondaryTap`).
+///
+/// A selection under the pointer stays if the field has the focus. The menu
+/// of a desktop field opens at the pointer. A mobile field shows its bar
+/// for the selection.
+pub(super) fn on_text_field_secondary_press(
+    press: On<PointerPress>,
+    surfaces: Query<&CupertinoTextFieldSurface>,
+    mut states: Query<&mut CupertinoTextFieldState>,
+    values: ValueTextLayouts,
+    handles: Query<&SelectionHandle>,
+    mut focus: Option<ResMut<InputFocus>>,
+    mut commands: Commands,
+) {
+    if press.button != PointerButton::Secondary
+        || is_selection_handle(press.original_event_target(), &handles)
+    {
+        return;
+    }
+    let Ok(surface) = surfaces.get(press.entity) else {
+        return;
+    };
+    let owner = surface.owner;
+    let (hit, on_selection) = {
+        let Ok(state) = states.get(owner) else {
+            return;
+        };
+        if state.disabled || !state.can_select() {
+            return;
+        }
+        let hit = values.hit(owner, state, press.pointer.position);
+        let on_selection = state.focused
+            && state
+                .selection_range()
+                .zip(hit.as_ref())
+                .is_some_and(|((start, end), hit)| (start..=end).contains(&hit.grapheme));
+        (hit, on_selection)
+    };
+    focus_text_field(owner, &mut states, focus.as_deref_mut());
+    let Ok(mut state) = states.get_mut(owner) else {
+        return;
+    };
+    if let Some(hit) = hit
+        && !on_selection
+    {
+        state.select_word_at(hit.grapheme);
+    }
+    state.selection_from_keyboard = false;
+    let mut field = commands.entity(owner);
+    field.try_remove::<CupertinoTextSelectionToolbarDismissed>();
+    if state.selection_form_factor.is_desktop() {
+        let position = values.space.to_dp(press.pointer.position);
+        field.try_insert(CupertinoDesktopTextSelectionMenuOpen::new(position, &state));
+    }
+}
+
 /// Observer: dragging with the primary pointer held extends the selection
 /// from the press point to the pointer position.
 pub(super) fn on_text_field_pointer_drag(
@@ -164,6 +236,9 @@ pub(super) fn on_text_field_pointer_drag(
     handles: Query<&SelectionHandle>,
     mut magnifiers: Query<&mut CupertinoTextMagnifier>,
 ) {
+    if drag.button != PointerButton::Primary {
+        return;
+    }
     // WP-19-1/CUP-18: handle drags move one endpoint through the
     // handle observer below; the surface extension must not also
     // run for the same gesture.
@@ -317,7 +392,8 @@ fn press_owner(
 /// field's subtree emits [`CupertinoTapOutside`] on that field —
 /// Flutter's `onTapOutside` (`editable_text.dart:5723-5727`), which
 /// only fires while the field has focus. Notification only: no
-/// focus state changes here.
+/// focus state changes here. A selection toolbar is not outside, as with
+/// Flutter's `TextFieldTapRegion`.
 ///
 /// `PointerPress` auto-propagates up the pointer traversal and a
 /// global observer runs at every step (with the event target
@@ -330,10 +406,14 @@ pub(super) fn on_text_field_tap_outside(
     surfaces: Query<&CupertinoTextFieldSurface>,
     natives: Query<&CupertinoNativeTextInput>,
     parents: Query<&ChildOf>,
+    toolbars: Query<(), With<CupertinoTextSelectionToolbarRoot>>,
     states: Query<(Entity, &CupertinoTextFieldState)>,
     mut commands: Commands,
 ) {
-    if press.entity != press.original_event_target() {
+    if press.entity != press.original_event_target()
+        || bevy_ui_foundation::self_and_ancestors(press.entity, &parents)
+            .any(|entity| toolbars.contains(entity))
+    {
         return;
     }
     let owner = press_owner(press.entity, &surfaces, &natives, &parents);

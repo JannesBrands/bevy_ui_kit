@@ -22,7 +22,8 @@ use super::{
     SEARCH_FIELD_PREFIX_INSET_DP, SEARCH_FIELD_SUFFIX_INSET_DP, TEXT_FIELD_LINE_HEIGHT_FACTOR,
     TabIndex, TextLayout, UiRect, Val, on_text_field_activate, on_text_field_click,
     on_text_field_magnifier_cancel, on_text_field_magnifier_drag_end, on_text_field_pointer_drag,
-    on_text_field_pointer_press, spawn_clear_button, text_field_semantics, text_justify,
+    on_text_field_pointer_press, on_text_field_secondary_press, spawn_clear_button,
+    text_field_semantics, text_justify,
 };
 use crate::components::shared::spawn_icon_text;
 use accesskit::Role;
@@ -443,6 +444,7 @@ impl CupertinoSearchTextField {
             .observe(on_text_field_click)
             .observe(on_text_field_activate)
             .observe(on_text_field_pointer_press)
+            .observe(on_text_field_secondary_press)
             .observe(on_text_field_pointer_drag)
             // WP-21-3/CUP-17: see the text-field spawn.
             .observe(on_text_field_magnifier_drag_end)

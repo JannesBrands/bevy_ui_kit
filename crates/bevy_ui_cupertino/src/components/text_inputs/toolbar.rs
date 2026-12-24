@@ -3,6 +3,7 @@
 //! the caret blink/geometry step system.
 
 use bevy::clipboard::Clipboard;
+use bevy::input_focus::AcquireFocus;
 use bevy_ui_foundation::numeric::positive_or;
 
 use super::keyboard::{
@@ -24,9 +25,9 @@ use super::{
     TEXT_SELECTION_TOOLBAR_ENTRY_SCALE, TEXT_SELECTION_TOOLBAR_FONT_SIZE_DP,
     TEXT_SELECTION_TOOLBAR_LETTER_SPACING_DP, TEXT_SELECTION_TOOLBAR_PRESSED_COLOR,
     TEXT_SELECTION_TOOLBAR_RADIUS_DP, TEXT_SELECTION_TOOLBAR_SCREEN_PADDING_DP,
-    TEXT_SELECTION_TOOLBAR_TEXT_COLOR, TEXT_SELECTION_TOOLBAR_TRANSITION_SECS, TabIndex, Text,
-    TextColor, Time, TimedCurve, UiOpacity, UiRect, UiTransform, Val, Val2, Without,
-    hairline_width_dp, spawn_text_node,
+    TEXT_SELECTION_TOOLBAR_TEXT_COLOR, TEXT_SELECTION_TOOLBAR_TRANSITION_SECS, Text, TextColor,
+    Time, TimedCurve, UiOpacity, UiRect, UiTransform, Val, Val2, Without, hairline_width_dp,
+    spawn_text_node,
 };
 use crate::components::actions::{
     CupertinoButton, CupertinoButtonLabel, CupertinoButtonSize, CupertinoButtonState,
@@ -409,6 +410,7 @@ impl CupertinoTextSelectionToolbar {
                 },
                 ChildOf(parent),
             ))
+            .observe(keep_field_focus)
             .id();
         let bar = commands
             .spawn((
@@ -491,7 +493,6 @@ impl CupertinoTextSelectionToolbar {
             let button = commands
                 .spawn((
                     Button,
-                    TabIndex(0),
                     toolbar_button_widget,
                     CupertinoButtonState::default(),
                     button_semantics(Some(action.label()), false),
@@ -647,6 +648,14 @@ fn apply_toolbar_action(
         entity: toolbar,
         action,
     });
+}
+
+/// Keeps the focus in the text field when the pointer presses a toolbar.
+///
+/// The actions apply to the focused field, and a field without the focus
+/// closes its toolbar. For the same reason, the buttons have no `TabIndex`.
+pub(super) fn keep_field_focus(mut request: On<AcquireFocus>) {
+    request.propagate(false);
 }
 
 /// Emits the group-local action event when a toolbar button is activated.

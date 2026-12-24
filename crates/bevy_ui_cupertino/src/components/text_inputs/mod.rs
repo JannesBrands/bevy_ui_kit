@@ -223,7 +223,7 @@ pub use self::text_field_magnifier::{
 };
 use self::text_field_pointer::{
     on_text_field_magnifier_cancel, on_text_field_magnifier_drag_end, on_text_field_pointer_drag,
-    on_text_field_pointer_press, on_text_field_tap_outside,
+    on_text_field_pointer_press, on_text_field_secondary_press, on_text_field_tap_outside,
 };
 use self::text_field_scroll::sync_text_field_caret_scroll_system;
 pub use self::text_field_stack::{
@@ -240,10 +240,11 @@ pub use self::toolbar::{
     step_text_field_carets_system, step_text_selection_toolbars_system,
 };
 pub use self::toolbar_lifecycle::{
-    CupertinoDesktopTextSelectionToolbar, CupertinoTextSelectionFormFactor,
-    CupertinoTextSelectionToolbarAuto, CupertinoTextSelectionToolbarDismissed,
-    cupertino_desktop_toolbar_origin, cupertino_desktop_toolbar_saturation_matrix,
-    cupertino_text_selection_toolbar_should_show, sync_text_selection_toolbar_lifecycle_system,
+    CupertinoDesktopTextSelectionMenuOpen, CupertinoDesktopTextSelectionToolbar,
+    CupertinoTextSelectionFormFactor, CupertinoTextSelectionToolbarAuto,
+    CupertinoTextSelectionToolbarDismissed, cupertino_desktop_toolbar_origin,
+    cupertino_desktop_toolbar_saturation_matrix, cupertino_text_selection_toolbar_should_show,
+    sync_text_selection_toolbar_lifecycle_system,
 };
 
 // ---------------------------------------------------------------------------

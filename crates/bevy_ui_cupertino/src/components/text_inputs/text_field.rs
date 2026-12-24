@@ -7,7 +7,7 @@
 use super::text_field_paint::value_text_segments;
 use super::text_field_pointer::{
     on_text_field_magnifier_cancel, on_text_field_magnifier_drag_end, on_text_field_pointer_drag,
-    on_text_field_pointer_press,
+    on_text_field_pointer_press, on_text_field_secondary_press,
 };
 use super::text_field_stack::{
     CupertinoTextFieldScrollBinding, CupertinoTextFieldUndoController, TextFieldStackSpawn,
@@ -962,6 +962,7 @@ impl CupertinoTextField {
             .observe(on_text_field_click)
             .observe(on_text_field_activate)
             .observe(on_text_field_pointer_press)
+            .observe(on_text_field_secondary_press)
             .observe(on_text_field_pointer_drag)
             // WP-21-3/CUP-17: drags stamp the magnifier gesture in
             // the drag observer above; drag end/cancel hides it.
@@ -1241,6 +1242,9 @@ pub(super) fn on_text_field_click(
     mut states: Query<&mut CupertinoTextFieldState>,
     mut focus: Option<ResMut<InputFocus>>,
 ) {
+    if click.button != bevy::picking::pointer::PointerButton::Primary {
+        return;
+    }
     let Ok(surface) = surfaces.get(click.entity) else {
         return;
     };
