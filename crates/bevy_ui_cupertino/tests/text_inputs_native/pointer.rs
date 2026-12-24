@@ -4,12 +4,14 @@ use super::{
     focus_native, inter, native_app, native_of, order_text_systems, settle, spawn_field, state_of,
 };
 
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bevy::app::App;
 use bevy::color::Alpha as _;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
+use bevy::ecs::observer::On;
 use bevy::input_focus::InputFocus;
 use bevy::math::Vec2;
 use bevy::picking::backend::HitData;
@@ -23,8 +25,9 @@ use bevy::ui::{
     Val,
 };
 use bevy_ui_cupertino::components::text_inputs::{
-    CupertinoSearchTextField, CupertinoTextField, CupertinoTextFieldState,
-    CupertinoTextFieldSurface, CupertinoTextSelectionFormFactor, CupertinoTextSelectionToolbarAuto,
+    CupertinoSearchTextField, CupertinoTapOutside, CupertinoTextField, CupertinoTextFieldState,
+    CupertinoTextFieldSurface, CupertinoTextSelectionActionKind, CupertinoTextSelectionFormFactor,
+    CupertinoTextSelectionToolbarAuto, CupertinoTextSelectionToolbarButton,
 };
 use bevy_ui_cupertino::foundations::theme::CupertinoThemeData;
 use bevy_ui_foundation::test_support::pointer_at;
@@ -216,5 +219,63 @@ fn selection_toolbars_do_not_cover_the_field() {
                 .map(|index| index.0)
         };
         assert!(stack(toolbar) > stack(next), "space {space}: paint order");
+    }
+}
+
+/// A secondary press opens the desktop menu at the pointer, also with the
+/// native editor, and the menu stays open.
+#[test]
+fn a_secondary_press_opens_the_desktop_menu() {
+    let desktop = CupertinoTextSelectionFormFactor::Desktop;
+    for search in [false, true] {
+        let mut app = native_app();
+        let (owner, _, surface, word) = spawn_words(&mut app, desktop, search);
+        for position in [word, word + Vec2::new(4.0, 0.0)] {
+            click(&mut app, surface, position, PointerButton::Secondary, 1);
+            assert_eq!(state_of(&app, owner).selected_text(), "world");
+            let (toolbar, _) = app
+                .world_mut()
+                .query::<(Entity, &CupertinoTextSelectionToolbarAuto)>()
+                .single(app.world())
+                .unwrap();
+            let node = app.world().get::<ComputedNode>(toolbar).unwrap();
+            let transform = app.world().get::<UiGlobalTransform>(toolbar).unwrap();
+            let corner = transform.translation - node.size() * 0.5;
+            assert!(
+                (corner - position).abs().max_element() <= 1.0,
+                "search {search}: menu {corner} at the pointer {position}"
+            );
+        }
+    }
+}
+
+/// A press on a toolbar leaves the focus in the field, so its action reaches
+/// the field. It is not a press outside the field.
+#[test]
+fn a_toolbar_button_applies_its_action_to_the_field() {
+    use CupertinoTextSelectionActionKind::{Copy, SelectAll};
+
+    for form_factor in [
+        CupertinoTextSelectionFormFactor::Mobile,
+        CupertinoTextSelectionFormFactor::Desktop,
+    ] {
+        for (action, expected) in [(Copy, (6, 11)), (SelectAll, (0, 11))] {
+            let mut app = native_app();
+            let outside = Arc::new(Mutex::new(0));
+            let count = Arc::clone(&outside);
+            app.add_observer(move |_: On<CupertinoTapOutside>| *count.lock().unwrap() += 1);
+            let (owner, native, surface, word) = spawn_words(&mut app, form_factor, false);
+            click(&mut app, surface, word, PointerButton::Secondary, 1);
+            let (button, _) = app
+                .world_mut()
+                .query::<(Entity, &CupertinoTextSelectionToolbarButton)>()
+                .iter(app.world())
+                .find(|(_, button)| button.action == action)
+                .unwrap();
+            click(&mut app, button, word, PointerButton::Primary, 1);
+            assert_eq!(state_of(&app, owner).selection_range(), Some(expected));
+            assert_eq!(app.world().resource::<InputFocus>().get(), Some(native));
+            assert_eq!(*outside.lock().unwrap(), 0);
+        }
     }
 }

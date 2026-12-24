@@ -219,10 +219,10 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     spawn_caption(
         cx,
         desktop_demo,
-        "selection_form_factor(Desktop) switches the auto bar to the vertical 222 dp macOS-style CupertinoDesktopTextSelectionToolbar with no handles or loupe.",
+        "selection_form_factor(Desktop) replaces the auto bar with the vertical 222 dp macOS-style CupertinoDesktopTextSelectionToolbar, without handles or loupe. A secondary click opens it at the pointer.",
     );
     let desktop_field = CupertinoTextField::new()
-        .value("Desktop fields show the vertical selection menu.")
+        .value("Right-click a word to open the vertical menu.")
         .border_width(1.0)
         .selection_form_factor(CupertinoTextSelectionFormFactor::Desktop)
         .accessibility_label("Desktop selection field")

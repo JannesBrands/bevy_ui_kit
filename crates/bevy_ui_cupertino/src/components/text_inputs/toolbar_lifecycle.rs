@@ -16,11 +16,11 @@
 //!
 //! [`sync_text_selection_toolbar_lifecycle_system`] closes that
 //! loop on the foundation portal basis (no new overlay engine):
-//! while a focused field holds a live selection whose policy
+//! while a focused mobile field holds a live selection whose policy
 //! retains at least one action ([`cupertino_text_selection_toolbar_should_show`]),
-//! the pass spawns (once) the anchored toolbar for that owner —
-//! the existing mobile builder, or
-//! [`CupertinoDesktopTextSelectionToolbar`] on desktop fields —
+//! or after a secondary press on a desktop field, the pass spawns
+//! (once) the toolbar for that owner — the existing mobile builder,
+//! or [`CupertinoDesktopTextSelectionToolbar`] on desktop fields —
 //! under the field's parent, marked
 //! [`CupertinoTextSelectionToolbarAuto`] and carrying an
 //! [`OverlayPortal`] anchored to the owner with Escape dismissal.
@@ -37,6 +37,12 @@
 //! through the builders directly carry no auto marker and are
 //! never touched by the pass.
 //!
+//! The desktop menu follows Flutter on macOS
+//! (`widgets/text_selection.dart`, `onSecondaryTap`): a selection
+//! alone never opens it, a secondary press opens it at the pointer,
+//! and a primary press, an action, a change of the text or the
+//! selection, Escape, and the loss of focus close it.
+//!
 //! The form factor is host opt-in state
 //! ([`CupertinoTextFieldState::selection_form_factor`]), never
 //! auto-detected — the foundation's platform policy
@@ -50,18 +56,20 @@
 //! (`cupertino/text_field.dart:1453-1471`).
 
 use super::toolbar::{
-    CupertinoTextSelectionToolbarButtonLabel, on_toolbar_button_activate, on_toolbar_button_cancel,
-    on_toolbar_button_out, on_toolbar_button_press, on_toolbar_button_release,
+    CupertinoTextSelectionToolbarButtonLabel, keep_field_focus, on_toolbar_button_activate,
+    on_toolbar_button_cancel, on_toolbar_button_out, on_toolbar_button_press,
+    on_toolbar_button_release,
 };
 use super::{
     AlignItems, BackgroundColor, BorderColor, BorderRadius, ChildOf, Color, Commands, Component,
     CupertinoColors, CupertinoSearchTextField, CupertinoTextColor, CupertinoTextField,
-    CupertinoTextFieldState, CupertinoTextSelectionActionKind, CupertinoTextSelectionToolbar,
-    CupertinoTextSelectionToolbarButton, CupertinoTextSelectionToolbarButtonState,
-    CupertinoTextSelectionToolbarRoot, CupertinoTextSelectionToolbarState, CupertinoThemeData,
-    Entity, FlexDirection, JustifyContent, Node, On, PositionType, Query, Res,
-    TEXT_FIELD_LINE_HEIGHT_FACTOR, TEXT_SELECTION_DESKTOP_TOOLBAR_BACKGROUND_COLOR,
-    TEXT_SELECTION_DESKTOP_TOOLBAR_BLUR_SIGMA, TEXT_SELECTION_DESKTOP_TOOLBAR_BORDER_COLOR,
+    CupertinoTextFieldState, CupertinoTextSelectionAction, CupertinoTextSelectionActionKind,
+    CupertinoTextSelectionToolbar, CupertinoTextSelectionToolbarButton,
+    CupertinoTextSelectionToolbarButtonState, CupertinoTextSelectionToolbarRoot,
+    CupertinoTextSelectionToolbarState, CupertinoThemeData, Entity, FlexDirection, JustifyContent,
+    Node, On, PositionType, Query, Res, TEXT_FIELD_LINE_HEIGHT_FACTOR,
+    TEXT_SELECTION_DESKTOP_TOOLBAR_BACKGROUND_COLOR, TEXT_SELECTION_DESKTOP_TOOLBAR_BLUR_SIGMA,
+    TEXT_SELECTION_DESKTOP_TOOLBAR_BORDER_COLOR,
     TEXT_SELECTION_DESKTOP_TOOLBAR_BUTTON_FONT_SIZE_DP,
     TEXT_SELECTION_DESKTOP_TOOLBAR_BUTTON_PADDING_BOTTOM_DP,
     TEXT_SELECTION_DESKTOP_TOOLBAR_BUTTON_PADDING_TOP_DP,
@@ -77,9 +85,9 @@ use super::{
 use crate::components::actions::{
     CupertinoButton, CupertinoButtonAlignment, CupertinoButtonState, button_semantics,
 };
+use bevy::ecs::change_detection::{DetectChanges, Ref};
 use bevy::ecs::entity::EntityHashMap;
 use bevy::ecs::system::Local;
-use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::math::{Rect, Vec2};
 use bevy::picking::events::PointerOver;
 use bevy::ui::{
@@ -106,8 +114,8 @@ pub enum CupertinoTextSelectionFormFactor {
     /// the magnifier loupe (Flutter's mobile branch).
     #[default]
     Mobile,
-    /// macOS-style vertical 222 dp menu with zero-size handles and
-    /// no magnifier (Flutter's desktop branch,
+    /// macOS-style vertical 222 dp menu, opened by a secondary press,
+    /// with zero-size handles and no magnifier (Flutter's desktop branch,
     /// `cupertino/desktop_text_selection_toolbar.dart:19-45`).
     Desktop,
 }
@@ -153,8 +161,59 @@ pub struct CupertinoTextSelectionToolbarDismissed {
     pub range: (usize, usize),
 }
 
-/// Whether the auto selection toolbar should be showing for
-/// `state` right now (WP-23-11/CUP-07).
+/// The open menu of a desktop field.
+///
+/// A secondary press on the field inserts it. The lifecycle pass shows the
+/// menu while it exists and removes it when the field changes.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub struct CupertinoDesktopTextSelectionMenuOpen {
+    /// Position of the press in the window, in logical pixels of the UI.
+    position: Vec2,
+    /// Caret, selection, and length of the text at the press.
+    content: (usize, Option<(usize, usize)>, usize),
+}
+
+impl CupertinoDesktopTextSelectionMenuOpen {
+    /// Opens the menu of the field with `state` at `position`.
+    pub(super) fn new(position: Vec2, state: &CupertinoTextFieldState) -> Self {
+        Self {
+            position,
+            content: Self::content(state),
+        }
+    }
+
+    fn content(state: &CupertinoTextFieldState) -> (usize, Option<(usize, usize)>, usize) {
+        (state.cursor, state.selection_range(), state.grapheme_len())
+    }
+
+    /// Whether the menu still belongs to the field with `state`.
+    fn is_current(&self, state: &CupertinoTextFieldState) -> bool {
+        state.selection_form_factor.is_desktop()
+            && state.focused
+            && !state.disabled
+            && self.content == Self::content(state)
+    }
+}
+
+/// The actions an auto toolbar offers for `state`: what the policy allows,
+/// Cut and Copy only with a selection, and Select All only with a text.
+fn auto_toolbar_actions(state: &CupertinoTextFieldState) -> Vec<CupertinoTextSelectionActionKind> {
+    let policy = state.selection_policy();
+    CupertinoTextSelectionActionKind::ALL
+        .into_iter()
+        .filter(|action| action.allowed_by(policy))
+        .filter(|action| match action {
+            CupertinoTextSelectionActionKind::Cut | CupertinoTextSelectionActionKind::Copy => {
+                state.has_selection()
+            }
+            CupertinoTextSelectionActionKind::SelectAll => state.has_text(),
+            _ => true,
+        })
+        .collect()
+}
+
+/// Whether the selection of `state` alone shows the auto toolbar
+/// right now (WP-23-11/CUP-07).
 ///
 /// The field must be focused and enabled with a live
 /// (non-collapsed) selection the policy allows selecting, and at
@@ -162,23 +221,22 @@ pub struct CupertinoTextSelectionToolbarDismissed {
 /// empty action list builds nothing, mirroring the adaptive
 /// toolbar's empty-children shrink
 /// (`cupertino/adaptive_text_selection_toolbar.dart:212-216`).
-/// Mobile fields additionally require a non-keyboard selection
-/// (the same cause gate as the selection handles,
-/// `cupertino/text_field.dart:1198-1224`); desktop fields show
-/// the menu for keyboard selections too, as the desktop toolbar
-/// is the keyboard/secondary-tap menu of the desktop controls.
+/// The selection must not come from the keyboard (the same cause
+/// gate as the selection handles,
+/// `cupertino/text_field.dart:1198-1224`).
+///
+/// Always `false` for desktop fields: their menu opens with a
+/// secondary press only (`widgets/text_selection.dart`,
+/// `onSecondaryTap`).
 #[must_use]
 pub fn cupertino_text_selection_toolbar_should_show(state: &CupertinoTextFieldState) -> bool {
     if !state.focused || state.disabled || !state.has_selection() || !state.can_select() {
         return false;
     }
-    if state.selection_form_factor.is_mobile() && state.selection_from_keyboard {
+    if state.selection_form_factor.is_desktop() || state.selection_from_keyboard {
         return false;
     }
-    let policy = state.selection_policy();
-    CupertinoTextSelectionActionKind::ALL
-        .iter()
-        .any(|action| action.allowed_by(policy))
+    !auto_toolbar_actions(state).is_empty()
 }
 
 /// The 4x5 saturation colour matrix for a backdrop saturation boost.
@@ -419,6 +477,7 @@ impl CupertinoDesktopTextSelectionToolbar {
                 UiTransform::default(),
                 ChildOf(parent),
             ))
+            .observe(keep_field_focus)
             .id();
         let surface = commands
             .spawn((
@@ -473,7 +532,6 @@ impl CupertinoDesktopTextSelectionToolbar {
             let button = commands
                 .spawn((
                     Button,
-                    TabIndex(0),
                     widget,
                     CupertinoButtonState::default(),
                     button_semantics(Some(action.label()), false),
@@ -559,7 +617,8 @@ fn on_desktop_toolbar_button_out(
 
 impl CupertinoTextField {
     /// Sets which selection chrome the field presents (WP-23-11/
-    /// CUP-08): mobile (default) or the desktop vertical menu.
+    /// CUP-08): mobile (default) or the desktop vertical menu,
+    /// which a secondary press opens at the pointer.
     /// Desktop also zeroes the selection handles and gates the
     /// magnifier off, mirroring Flutter's platform switch
     /// (`cupertino/text_field.dart:1453-1471`,
@@ -608,6 +667,8 @@ struct ToolbarSpace {
     bounds: Option<Vec2>,
     /// Origin of the parent of the field and the toolbar in the root.
     parent_origin: Vec2,
+    /// Position of the desktop menu in the root.
+    menu: Vec2,
 }
 
 impl ToolbarSpace {
@@ -627,9 +688,11 @@ impl ToolbarSpace {
     }
 }
 
-/// Resolves the [`ToolbarSpace`] of `owner`.
+/// Resolves the [`ToolbarSpace`] of `owner`, whose desktop menu is at `menu`
+/// in the window.
 fn toolbar_space(
     owner: Entity,
+    menu: Vec2,
     parents: &Query<&ChildOf>,
     rects: &Query<(&ComputedNode, &UiGlobalTransform)>,
 ) -> ToolbarSpace {
@@ -638,12 +701,16 @@ fn toolbar_space(
         Some(logical_rect(computed, transform))
     };
     let Some(owner_rect) = rect_of(owner) else {
-        return ToolbarSpace::default();
+        return ToolbarSpace {
+            menu,
+            ..ToolbarSpace::default()
+        };
     };
     let parent = parents.get(owner).ok().map(ChildOf::parent);
     let Some(parent_rect) = parent.and_then(rect_of) else {
         return ToolbarSpace {
             anchor: owner_rect,
+            menu,
             ..ToolbarSpace::default()
         };
     };
@@ -652,6 +719,7 @@ fn toolbar_space(
         anchor: Rect::from_center_size(owner_rect.center() - root_rect.min, owner_rect.size()),
         bounds: Some(root_rect.size()),
         parent_origin: parent_rect.min - root_rect.min,
+        menu: menu - root_rect.min,
     }
 }
 
@@ -662,6 +730,34 @@ struct FieldSnap {
     form_factor: CupertinoTextSelectionFormFactor,
     range: Option<(usize, usize)>,
     desired: bool,
+    /// Position of the open desktop menu in the window.
+    menu: Vec2,
+    /// Whether the desktop menu opened since the last pass.
+    opened: bool,
+}
+
+/// Takes the snapshot of the field `owner` and removes an outdated `menu`.
+fn field_snap(
+    commands: &mut Commands,
+    owner: Entity,
+    state: &CupertinoTextFieldState,
+    menu: Option<Ref<CupertinoDesktopTextSelectionMenuOpen>>,
+) -> FieldSnap {
+    let current = menu.as_ref().filter(|menu| menu.is_current(state));
+    if menu.is_some() && current.is_none() {
+        commands
+            .entity(owner)
+            .remove::<CupertinoDesktopTextSelectionMenuOpen>();
+    }
+    FieldSnap {
+        owner,
+        form_factor: state.selection_form_factor,
+        range: state.selection_range(),
+        desired: cupertino_text_selection_toolbar_should_show(state)
+            || current.is_some() && !auto_toolbar_actions(state).is_empty(),
+        menu: current.map_or(Vec2::ZERO, |menu| menu.position),
+        opened: current.is_some_and(DetectChanges::is_changed),
+    }
 }
 
 /// Authored origin of an auto toolbar for `form_factor` in the parent
@@ -669,12 +765,14 @@ struct FieldSnap {
 /// per-frame follow).
 fn auto_toolbar_origin(
     form_factor: CupertinoTextSelectionFormFactor,
+    actions: &[CupertinoTextSelectionActionKind],
     space: ToolbarSpace,
     above: bool,
 ) -> Vec2 {
     let ToolbarSpace { anchor, bounds, .. } = space;
     let origin = if form_factor.is_desktop() {
-        let mut builder = CupertinoDesktopTextSelectionToolbar::new(anchor.min);
+        let mut builder =
+            CupertinoDesktopTextSelectionToolbar::new(space.menu).actions(actions.iter().copied());
         if let Some(bounds) = bounds {
             builder = builder.screen_size(bounds);
         }
@@ -702,11 +800,11 @@ fn spawn_auto_toolbar(
 ) -> Entity {
     let ToolbarSpace { anchor, bounds, .. } = space;
     let above = space.mobile_bar_above();
-    let policy = state.selection_policy();
+    let actions = auto_toolbar_actions(state);
     let form_factor = state.selection_form_factor;
     let toolbar = if form_factor.is_desktop() {
         let mut builder =
-            CupertinoDesktopTextSelectionToolbar::new(anchor.min).retaining_allowed_with(policy);
+            CupertinoDesktopTextSelectionToolbar::new(space.menu).actions(actions.iter().copied());
         if let Some(bounds) = bounds {
             builder = builder.screen_size(bounds);
         }
@@ -715,7 +813,7 @@ fn spawn_auto_toolbar(
         // Mobile (and any future variant) takes the mobile bar.
         let mut builder = CupertinoTextSelectionToolbar::new(anchor)
             .prefer_above(above)
-            .retaining_allowed_with(policy);
+            .actions(actions.iter().copied());
         if let Some(bounds) = bounds {
             builder = builder.screen_size(bounds);
         }
@@ -737,9 +835,19 @@ fn spawn_auto_toolbar(
             maintain_state: true,
         },
     ));
+    if form_factor.is_desktop() {
+        // Each action closes the menu, also one that changes nothing.
+        commands.entity(toolbar).observe(
+            move |_: On<CupertinoTextSelectionAction>, mut commands: Commands| {
+                commands
+                    .entity(owner)
+                    .try_remove::<CupertinoDesktopTextSelectionMenuOpen>();
+            },
+        );
+    }
     // The builder placed the toolbar in the root, but it is a child of the
     // parent of the field.
-    let origin = auto_toolbar_origin(form_factor, space, above);
+    let origin = auto_toolbar_origin(form_factor, &actions, space, above);
     commands
         .entity(toolbar)
         .entry::<Node>()
@@ -753,9 +861,10 @@ fn spawn_auto_toolbar(
 /// Lifecycle pass (WP-23-11/CUP-07).
 ///
 /// Spawns each focused field's selection toolbar while its
-/// selection is live and retires it on collapse, blur, disable,
+/// selection is live (desktop fields: from a secondary press until
+/// the field changes) and retires it on collapse, blur, disable,
 /// form-factor flip, or Escape dismissal (latching the dismissal
-/// per selection range). Runs after the visual sync (fresh focus
+/// per selection range of a mobile field). Runs after the visual sync (fresh focus
 /// flags) and before the toolbar fade step, so a toolbar spawned
 /// this frame already starts its 125 ms entrance. Manual
 /// builder-spawned toolbars (no
@@ -764,7 +873,11 @@ fn spawn_auto_toolbar(
 pub fn sync_text_selection_toolbar_lifecycle_system(
     theme: Res<CupertinoThemeData>,
     mut commands: Commands,
-    fields: Query<(Entity, &CupertinoTextFieldState)>,
+    fields: Query<(
+        Entity,
+        &CupertinoTextFieldState,
+        Option<Ref<CupertinoDesktopTextSelectionMenuOpen>>,
+    )>,
     parents: Query<&ChildOf>,
     dismissed: Query<(Entity, &CupertinoTextSelectionToolbarDismissed)>,
     mut autos: Query<(
@@ -780,12 +893,7 @@ pub fn sync_text_selection_toolbar_lifecycle_system(
 ) {
     let field_snaps: Vec<FieldSnap> = fields
         .iter()
-        .map(|(owner, state)| FieldSnap {
-            owner,
-            form_factor: state.selection_form_factor,
-            range: state.selection_range(),
-            desired: cupertino_text_selection_toolbar_should_show(state),
-        })
+        .map(|(owner, state, menu)| field_snap(&mut commands, owner, state, menu))
         .collect();
     let dismissed_snapshot: Vec<(Entity, (usize, usize))> = dismissed
         .iter()
@@ -803,16 +911,21 @@ pub fn sync_text_selection_toolbar_lifecycle_system(
             commands.entity(entity).despawn();
             continue;
         };
-        if !field.desired || field.form_factor != auto.form_factor {
+        if !field.desired || field.opened || field.form_factor != auto.form_factor {
             commands.entity(entity).despawn();
             continue;
         }
         if portal.is_some_and(|portal| !portal.open) {
             // Escape-dismissed through the portal contract: retire
-            // and latch this exact range so it stays retired.
+            // and latch this exact range so it stays retired. The
+            // desktop menu needs no latch, only a press opens it.
             commands.entity(entity).despawn();
             dismissed_now.push(auto.owner);
-            if let Some(range) = field.range {
+            if auto.form_factor.is_desktop() {
+                commands
+                    .entity(auto.owner)
+                    .remove::<CupertinoDesktopTextSelectionMenuOpen>();
+            } else if let Some(range) = field.range {
                 commands
                     .entity(auto.owner)
                     .insert(CupertinoTextSelectionToolbarDismissed { range });
@@ -821,7 +934,7 @@ pub fn sync_text_selection_toolbar_lifecycle_system(
         }
         // Follow the field: re-derive the authored origin from
         // the owner's current rect (no-op pre-layout).
-        let space = toolbar_space(auto.owner, &parents, &rects);
+        let space = toolbar_space(auto.owner, field.menu, &parents, &rects);
         let above = space.mobile_bar_above();
         if auto.form_factor.is_mobile() && *sides.entry(entity).or_insert(above) != above {
             commands.entity(entity).despawn();
@@ -829,7 +942,10 @@ pub fn sync_text_selection_toolbar_lifecycle_system(
         }
         surviving.push(auto.owner);
         if space.anchor != Rect::default() || space.bounds.is_some() {
-            let origin = auto_toolbar_origin(auto.form_factor, space, above);
+            let actions = fields
+                .get(auto.owner)
+                .map_or_else(|_| Vec::new(), |(_, state, _)| auto_toolbar_actions(state));
+            let origin = auto_toolbar_origin(auto.form_factor, &actions, space, above);
             let left = Val::Px(origin.x);
             let top = Val::Px(origin.y);
             if node.left != left {
@@ -871,13 +987,13 @@ pub fn sync_text_selection_toolbar_lifecycle_system(
         {
             continue;
         }
-        let Some((_, state)) = fields.get(field.owner).ok() else {
+        let Some((_, state, _)) = fields.get(field.owner).ok() else {
             continue;
         };
         let parent = parents
             .get(field.owner)
             .map_or(field.owner, ChildOf::parent);
-        let space = toolbar_space(field.owner, &parents, &rects);
+        let space = toolbar_space(field.owner, field.menu, &parents, &rects);
         let toolbar = spawn_auto_toolbar(&mut commands, parent, field.owner, &theme, state, space);
         sides.insert(toolbar, space.mobile_bar_above());
     }
@@ -1055,8 +1171,13 @@ mod tests {
             !cupertino_text_selection_toolbar_should_show(&state),
             "mobile keyboard selections hide the toolbar"
         );
-        // Desktop keeps the menu for keyboard selections.
+        state.selection_from_keyboard = false;
         state.selection_form_factor = CupertinoTextSelectionFormFactor::Desktop;
+        assert!(
+            !cupertino_text_selection_toolbar_should_show(&state),
+            "a selection does not open the desktop menu"
+        );
+        state.selection_form_factor = CupertinoTextSelectionFormFactor::Mobile;
         assert!(cupertino_text_selection_toolbar_should_show(&state));
         state.disabled = true;
         assert!(!cupertino_text_selection_toolbar_should_show(&state));
@@ -1357,26 +1478,264 @@ mod tests {
         );
     }
 
-    /// CUP-08: a desktop field's selection spawns the vertical
-    /// 222 dp menu (not the mobile bar) with the Flutter surface
-    /// spec and rows.
+    /// Presses `button` on the field at `x` in the synthetic layout.
+    fn press(app: &mut App, surface: Entity, button: PointerButton, x: f32, count: u8) {
+        app.world_mut().trigger(PointerPress {
+            entity: surface,
+            pointer: pointer_at(Vec2::new(x, 10.0)),
+            button,
+            hit: HitData::new(surface, 0.0, None, None),
+            count,
+        });
+        app.world_mut().flush();
+        app.update();
+    }
+
+    /// Position of the only open auto toolbar, `None` without one.
+    fn menu_position(app: &mut App) -> Option<(Val, Val)> {
+        let autos = find_all::<CupertinoTextSelectionToolbarAuto>(app);
+        assert!(autos.len() < 2, "one toolbar per field");
+        let node = app.world().get::<Node>(*autos.first()?)?;
+        Some((node.left, node.top))
+    }
+
+    /// The actions of the open toolbar.
+    fn menu_actions(app: &mut App) -> Vec<CupertinoTextSelectionActionKind> {
+        let mut buttons = app
+            .world_mut()
+            .query::<&CupertinoTextSelectionToolbarButton>();
+        let mut actions: Vec<_> = buttons
+            .iter(app.world())
+            .map(|button| button.action)
+            .collect();
+        actions.sort_by_key(|action| {
+            CupertinoTextSelectionActionKind::ALL
+                .iter()
+                .position(|kind| kind == action)
+        });
+        actions
+    }
+
+    fn field_state(app: &App, root: Entity) -> &CupertinoTextFieldState {
+        app.world().get::<CupertinoTextFieldState>(root).unwrap()
+    }
+
+    /// Flutter on macOS: no selection opens the menu.
+    #[test]
+    fn selections_do_not_open_the_desktop_menu() {
+        let (mut app, _parent, root, surface) = lifecycle_fixture(true);
+        press(&mut app, surface, PointerButton::Primary, 65.0, 1);
+        app.world_mut().trigger(PointerDrag {
+            entity: surface,
+            pointer: pointer_at(Vec2::new(25.0, 10.0)),
+            button: PointerButton::Primary,
+            distance: Vec2::new(-40.0, 0.0),
+            delta: Vec2::new(-40.0, 0.0),
+        });
+        app.update();
+        assert_eq!(field_state(&app, root).selection_range(), Some((2, 6)));
+        assert_eq!(menu_position(&mut app), None, "drag");
+        press(&mut app, surface, PointerButton::Primary, 65.0, 2);
+        assert_eq!(field_state(&app, root).selection_range(), Some((6, 11)));
+        assert_eq!(menu_position(&mut app), None, "double click");
+        {
+            let mut state = app
+                .world_mut()
+                .get_mut::<CupertinoTextFieldState>(root)
+                .unwrap();
+            state.select_all();
+            state.selection_from_keyboard = true;
+        }
+        app.update();
+        assert_eq!(menu_position(&mut app), None, "keyboard");
+    }
+
+    /// Flutter `onSecondaryTap` on macOS: the menu is at the pointer, and
+    /// the word is only selected outside the selection.
+    #[test]
+    fn a_secondary_press_opens_the_desktop_menu_at_the_pointer() {
+        let (mut app, _parent, root, surface) = lifecycle_fixture(true);
+        press(&mut app, surface, PointerButton::Secondary, 85.0, 1);
+        let state = field_state(&app, root);
+        assert!(state.focused);
+        assert_eq!(state.selection_range(), Some((6, 11)), "word selected");
+        assert_eq!(
+            menu_position(&mut app),
+            Some((Val::Px(85.0), Val::Px(10.0)))
+        );
+
+        // On the selection: it stays, and the menu moves.
+        app.world_mut()
+            .get_mut::<CupertinoTextFieldState>(root)
+            .unwrap()
+            .set_selection(1, 9);
+        app.update();
+        assert_eq!(menu_position(&mut app), None, "other selection");
+        press(&mut app, surface, PointerButton::Secondary, 25.0, 1);
+        assert_eq!(field_state(&app, root).selection_range(), Some((1, 9)));
+        assert_eq!(
+            menu_position(&mut app),
+            Some((Val::Px(25.0), Val::Px(10.0)))
+        );
+        press(&mut app, surface, PointerButton::Secondary, 45.0, 1);
+        assert_eq!(field_state(&app, root).selection_range(), Some((1, 9)));
+        assert_eq!(
+            menu_position(&mut app),
+            Some((Val::Px(45.0), Val::Px(10.0)))
+        );
+
+        // A secondary drag does not select.
+        app.world_mut().trigger(PointerDrag {
+            entity: surface,
+            pointer: pointer_at(Vec2::new(105.0, 10.0)),
+            button: PointerButton::Secondary,
+            distance: Vec2::new(60.0, 0.0),
+            delta: Vec2::new(60.0, 0.0),
+        });
+        app.update();
+        assert_eq!(field_state(&app, root).selection_range(), Some((1, 9)));
+        assert!(menu_position(&mut app).is_some());
+    }
+
+    /// The menu stays inside the root with 8 dp of space.
+    #[test]
+    fn the_desktop_menu_shifts_back_into_the_root() {
+        let (mut app, _parent, _root, surface) = lifecycle_fixture(true);
+        app.world_mut().trigger(PointerPress {
+            entity: surface,
+            pointer: pointer_at(Vec2::new(390.0, 290.0)),
+            button: PointerButton::Secondary,
+            hit: HitData::new(surface, 0.0, None, None),
+            count: 1,
+        });
+        app.update();
+        let Some((Val::Px(left), Val::Px(top))) = menu_position(&mut app) else {
+            unreachable!("the menu is open");
+        };
+        assert_close(left, 400.0 - 8.0 - 222.0);
+        // After the end of the text is no word: only Paste and Select All.
+        assert_close(top, 2.0f32.mul_add(-23.8, 300.0 - 8.0 - 12.0));
+    }
+
+    /// Everything that closes the menu, and a secondary press opens it again
+    /// after each of them.
+    #[test]
+    fn the_desktop_menu_closes() {
+        type Close = fn(&mut App, Entity, Entity);
+        let closes: [(&str, Close); 7] = [
+            ("primary press", |app, _, surface| {
+                press(app, surface, PointerButton::Primary, 65.0, 2);
+            }),
+            ("Escape", |app, _, _| {
+                let menu = find_one::<CupertinoTextSelectionToolbarAuto>(app);
+                app.world_mut()
+                    .get_mut::<OverlayPortal>(menu)
+                    .unwrap()
+                    .hide();
+            }),
+            ("action", |app, _, _| {
+                let buttons = find_all::<CupertinoTextSelectionToolbarButton>(app);
+                app.world_mut()
+                    .trigger(bevy::ui_widgets::Activate { entity: buttons[1] });
+            }),
+            ("edit", |app, root, _| {
+                app.world_mut()
+                    .get_mut::<CupertinoTextFieldState>(root)
+                    .unwrap()
+                    .insert_str(root, "x");
+            }),
+            ("disable", |app, root, _| {
+                app.world_mut()
+                    .get_mut::<CupertinoTextFieldState>(root)
+                    .unwrap()
+                    .disabled = true;
+            }),
+            ("form factor", |app, root, _| {
+                let mut state = app
+                    .world_mut()
+                    .get_mut::<CupertinoTextFieldState>(root)
+                    .unwrap();
+                state.selection_form_factor = CupertinoTextSelectionFormFactor::Mobile;
+                state.set_cursor(0);
+            }),
+            ("blur", |app, _, _| {
+                app.world_mut()
+                    .resource_mut::<bevy::input_focus::InputFocus>()
+                    .clear();
+            }),
+        ];
+        for (name, close) in closes {
+            let (mut app, _parent, root, surface) = lifecycle_fixture(true);
+            press(&mut app, surface, PointerButton::Secondary, 85.0, 1);
+            assert!(menu_position(&mut app).is_some(), "{name}: open");
+            close(&mut app, root, surface);
+            app.update();
+            app.update();
+            assert_eq!(menu_position(&mut app), None, "{name}: closed");
+            let mut state = app
+                .world_mut()
+                .get_mut::<CupertinoTextFieldState>(root)
+                .unwrap();
+            state.disabled = false;
+            state.selection_form_factor = CupertinoTextSelectionFormFactor::Desktop;
+            app.update();
+            assert_eq!(menu_position(&mut app), None, "{name}: stays closed");
+            press(&mut app, surface, PointerButton::Secondary, 85.0, 1);
+            assert!(menu_position(&mut app).is_some(), "{name}: open again");
+        }
+    }
+
+    /// Without a selection the menu has no Cut and Copy, and an empty field
+    /// has nothing to select.
+    #[test]
+    fn the_desktop_menu_of_a_caret_offers_paste_and_select_all() {
+        use CupertinoTextSelectionActionKind::{Paste, SelectAll};
+        for (value, read_only, expected) in [
+            ("hello world", false, vec![Paste, SelectAll]),
+            ("hello world", true, vec![SelectAll]),
+            ("", false, vec![Paste]),
+            ("", true, vec![]),
+        ] {
+            let (mut app, _parent, root, surface) = lifecycle_fixture(true);
+            let mut state = app
+                .world_mut()
+                .get_mut::<CupertinoTextFieldState>(root)
+                .unwrap();
+            value.clone_into(&mut state.value);
+            state.set_cursor(0);
+            state.read_only = read_only;
+            app.update();
+            // After the end of the text is no word to select.
+            press(&mut app, surface, PointerButton::Secondary, 150.0, 1);
+            assert!(field_state(&app, root).selection_range().is_none());
+            assert_eq!(menu_actions(&mut app), expected, "{value:?} {read_only}");
+            assert_eq!(menu_position(&mut app).is_some(), !expected.is_empty());
+        }
+    }
+
+    /// Flutter on iOS: a secondary press selects the word, and the bar is
+    /// above or below the field as for each other selection.
+    #[test]
+    fn a_secondary_press_selects_the_word_of_a_mobile_field() {
+        let (mut app, _parent, root, surface) = lifecycle_fixture(false);
+        press(&mut app, surface, PointerButton::Secondary, 85.0, 1);
+        assert_eq!(field_state(&app, root).selection_range(), Some((6, 11)));
+        assert_eq!(
+            menu_position(&mut app),
+            Some((Val::Px(155.0), Val::Px(58.0)))
+        );
+    }
+
+    /// CUP-08: the menu of a desktop field is the vertical 222 dp menu
+    /// (not the mobile bar) with the Flutter surface spec and rows.
     #[test]
     #[allow(
         clippy::too_many_lines,
         reason = "single cohesive desktop spawn scenario"
     )]
-    fn desktop_field_spawns_the_desktop_menu_on_selection() {
+    fn desktop_field_spawns_the_desktop_menu_on_a_secondary_press() {
         let (mut app, _parent, root, surface) = lifecycle_fixture(true);
-        let hit = HitData::new(surface, 0.0, None, None);
-        app.world_mut().trigger(PointerPress {
-            entity: surface,
-            pointer: pointer_at(Vec2::new(65.0, 10.0)),
-            button: PointerButton::Primary,
-            hit,
-            count: 2,
-        });
-        app.world_mut().flush();
-        app.update();
+        press(&mut app, surface, PointerButton::Secondary, 65.0, 1);
         settle_toolbar(&mut app);
         let autos = find_all::<CupertinoTextSelectionToolbarAuto>(&mut app);
         assert_eq!(autos.len(), 1);
