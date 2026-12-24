@@ -23,9 +23,7 @@ use bevy::ui_widgets::Button as UiWidgetButton;
 use bevy::ui_widgets::TextInput;
 use bevy_ui_foundation::KeyboardScrollExempt;
 
-use crate::components::actions::buttons::md3_icon_glyph;
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
-use crate::core::assets::{Md3ButtonIcon, Md3IconId};
 use crate::core::events::Activate;
 use crate::core::interaction::{
     Md3InteractionState, Md3TouchGestureState, track_md3_pointer_move, track_md3_pointer_press,
@@ -47,7 +45,8 @@ use super::labels::{Md3BuiltInLabel, md3_builtin_label};
 use super::markers::{
     Md3NativeTextInput, Md3SearchBarContainer, Md3SearchBarOverlayColor, Md3SearchClearButton,
     Md3SearchPlaceholderText, Md3SearchQueryText, Md3SearchSuggestionButton, Md3SearchViewHeading,
-    Md3SearchViewIcon, Md3TextClickLatch, clear_button_node, clear_button_visibility,
+    Md3SearchViewIcon, Md3TextClickLatch, clear_button_icon, clear_button_node,
+    clear_button_visibility,
 };
 use super::motion::{Md3SearchAnchorMotion, Md3SearchViewMotion};
 // The panel spawn lives in `search_panel` (line-limit split); the
@@ -460,7 +459,6 @@ impl Md3Search {
         let expanded = self.state.expanded;
         let query_present = !query.is_empty();
         let font_size = 16.0 * theme.effective_text_scale();
-        let small_font_size = 12.0 * theme.effective_text_scale();
         // M3 disabled search bar: `onSurface` container and border at 12 %,
         // query/placeholder content at 38 % (search bars use the same disabled
         // token family as M3 buttons; Flutter's `SearchBar` has no disabled
@@ -725,20 +723,10 @@ impl Md3Search {
                     clear.observe(on_clear_action_click);
                     clear.observe(on_clear_action_activate);
                     clear.with_children(|glyph| {
-                        // WP-9 (N-33): the real Close glyph, not a ✕ text hack.
                         glyph.spawn((
                             Md3SearchViewIcon,
-                            Md3ButtonIcon {
-                                icon: Md3IconId::Close,
-                            },
-                            Text::new(md3_icon_glyph(&Md3IconId::Close)),
-                            TextFont {
-                                font_size: FontSize::Px(small_font_size),
-                                ..TextFont::default()
-                            },
-                            TextColor(clear_color),
+                            clear_button_icon(24.0, clear_color),
                             ThemeTextColor::new(SemanticToken::OnSurfaceVariant),
-                            ThemeColorAlpha::new(1.0),
                         ));
                     });
                 }
