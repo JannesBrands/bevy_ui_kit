@@ -233,6 +233,8 @@ mod md_inputs_wp7_caret_visibility;
 mod md_nav_wp9;
 #[path = "runtime_text_inputs/native_selection.rs"]
 mod native_selection;
+#[path = "runtime_text_inputs/native_toolbar.rs"]
+mod native_toolbar;
 #[path = "runtime_text_inputs/outlined_notch_geometry.rs"]
 mod outlined_notch_geometry;
 #[path = "runtime_text_inputs/search_animation_and_clear.rs"]
