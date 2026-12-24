@@ -132,13 +132,18 @@ fn spawn_badge_node(
     ));
 }
 
-/// Absolute badge overlay at the top-right corner of its (relative) parent
+/// Absolute badge overlay at the top-end corner of its (relative) parent
 /// container — the indicator pill, or the icon wrapper when no pill paints.
 fn spawn_badge_overlay(
     parent: &mut ChildSpawnerCommands<'_>,
     destination: &Md3NavigationDestination,
     theme: &Md3Theme,
 ) {
+    let (left, right) = if theme.direction.is_rtl() {
+        (Val::Px(0.0), Val::Auto)
+    } else {
+        (Val::Auto, Val::Px(0.0))
+    };
     spawn_badge_node(
         parent,
         destination,
@@ -146,7 +151,8 @@ fn spawn_badge_overlay(
         Node {
             position_type: PositionType::Absolute,
             top: Val::Px(0.0),
-            right: Val::Px(0.0),
+            left,
+            right,
             ..Default::default()
         },
     );
