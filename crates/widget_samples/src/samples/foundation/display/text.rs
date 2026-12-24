@@ -477,7 +477,9 @@ fn selectable_summary(state: &SelectableTextState) -> String {
     );
     format!(
         "selection {range} · {} of {} graphemes selected · handles {} · toolbar {}",
-        state.selected_text().chars().count(),
+        state
+            .selection_range()
+            .map_or(0, |(start, end)| end - start),
         state.grapheme_len(),
         state.handles_enabled(),
         state.toolbar_enabled()
