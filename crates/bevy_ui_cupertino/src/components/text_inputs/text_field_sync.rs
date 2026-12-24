@@ -34,7 +34,7 @@ use bevy::ecs::hierarchy::Children;
 use bevy::ecs::query::{Has, Without};
 use bevy::text::LetterSpacing;
 use bevy::text::LineBreak;
-use bevy::text::{TextBackgroundColor, TextSpan, Underline, UnderlineColor};
+use bevy::text::{TextBackgroundColor, TextCursorStyle, TextSpan, Underline, UnderlineColor};
 use bevy_ui_foundation::NativeTextInputActive;
 use bevy_ui_foundation::SemanticsProperties;
 
@@ -69,6 +69,21 @@ pub(super) struct ClearButtonIconQueries<'w, 's> {
             Without<CupertinoTextFieldSuffixText>,
         ),
     >,
+}
+
+/// Style with which Bevy paints the selection of the native editor in
+/// `highlight`, and no caret: the field has its own.
+///
+/// Bevy lays out the value as `Text` with spans and as `EditableText`, and
+/// both write the same `TextLayoutInfo`. Only the first has the backgrounds of
+/// the spans, and only the second has the rectangles of the selection.
+pub(super) fn selection_style(highlight: Color) -> TextCursorStyle {
+    TextCursorStyle {
+        color: Color::NONE,
+        selection_color: highlight,
+        unfocused_selection_color: highlight,
+        ..TextCursorStyle::default()
+    }
 }
 
 /// Synchronises focus flags, colours, texts, and overlay visibility.
@@ -108,7 +123,9 @@ pub(super) struct ClearButtonIconQueries<'w, 's> {
 /// highlight behind the glyphs (CUP-19 — Flutter paints
 /// `selectionColor` as the background rect,
 /// `text_field.dart:1550-1555,1597`, never as a foreground tint), and
-/// unfocused spans carry no background at all.
+/// unfocused spans carry no background at all. The native editor lays the
+/// value out without the spans, so Bevy paints its selection with the same
+/// colour (see `selection_style`).
 ///
 /// Spans are reused positionally; the caret node is offset inside the text
 /// block by the caret step system when layout glyphs are available.
@@ -173,6 +190,7 @@ pub fn sync_text_field_visuals_system(
             Option<&Children>,
             Option<&CupertinoTextColor>,
             Option<&mut TextLayout>,
+            Option<&mut TextCursorStyle>,
         ),
         (
             Without<CupertinoTextFieldPlaceholderText>,
@@ -462,6 +480,7 @@ pub fn sync_text_field_visuals_system(
         children,
         binding,
         mut layout,
+        cursor_style,
     ) in &mut values
     {
         if !dirty_owners.contains(&marker.owner) {
@@ -546,6 +565,12 @@ pub fn sync_text_field_visuals_system(
                 .resolved_primary_color()
                 .with_alpha(TEXT_SELECTION_HIGHLIGHT_ALPHA)
         });
+        let expected_style = selection_style(selection_highlight.unwrap_or(Color::NONE));
+        if let Some(mut style) = cursor_style
+            && *style != expected_style
+        {
+            *style = expected_style;
+        }
         let preedit_color = scoped_theme.resolved_color(&CupertinoColors::SECONDARY_LABEL);
         // Managed span children in hierarchy order, reused positionally.
         let mut existing_spans: Vec<Entity> = Vec::new();

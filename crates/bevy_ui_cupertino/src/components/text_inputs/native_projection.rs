@@ -83,7 +83,8 @@ use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::text::{EditableText, TextEdit, TextReadWriteMode};
 use bevy_ui_foundation::input::native_text::{
     grapheme_index_of_byte, native_preedit, native_push_deferred, native_selection_key,
-    obscured_value_after_pull, record_synced_value, sync_text_read_write_mode,
+    obscured_value_after_pull, queue_selection_edits, record_synced_value,
+    sync_text_read_write_mode,
 };
 use bevy_ui_foundation::text::{grapheme_count, truncate_graphemes};
 
@@ -197,8 +198,7 @@ pub fn sync_native_text_input_system(
         sync_native_flags(&mut editable, &state);
         if native_active {
             if !state.disabled
-                && let Some(focus) = focus.as_deref_mut()
-                && focus.get() == Some(owner)
+                && let Some(focus) = focus.as_mut().filter(|focus| focus.get() == Some(owner))
             {
                 focus.set(entity, FocusCause::Navigated);
             }
@@ -390,51 +390,10 @@ fn push_state_value(
     let caret_changed = mirror.synced_cursor != cursor || mirror.synced_selection != selection;
     let representation_changed = mirror.synced_value != representation;
     if queue_edits && (caret_changed || representation_changed) {
-        queue_selection_edits(editable, representation, cursor, anchor);
+        queue_selection_edits(editable, cursor, anchor, grapheme_count(representation));
     }
     record_synced_value(&mut mirror.synced_value, representation);
     record_synced_selection(mirror, cursor, anchor);
-}
-
-/// Queues the `TextEdit` moves that rebuild `anchor`/`cursor` (grapheme
-/// indices) from a collapsed caret at the text start.
-fn queue_selection_edits(
-    editable: &mut EditableText,
-    representation: &str,
-    cursor: usize,
-    anchor: Option<usize>,
-) {
-    let total = grapheme_count(representation);
-    let focus = cursor.min(total);
-    let edits: Vec<TextEdit> = anchor.map_or_else(
-        || {
-            if focus == 0 {
-                vec![TextEdit::TextStart(false)]
-            } else if focus == total {
-                vec![TextEdit::TextEnd(false)]
-            } else {
-                let mut edits = vec![TextEdit::TextStart(false)];
-                edits.extend(std::iter::repeat_n(TextEdit::Right(false), focus));
-                edits
-            }
-        },
-        |anchor| {
-            let anchor = anchor.min(total);
-            if anchor == 0 && focus == total {
-                vec![TextEdit::SelectAll]
-            } else {
-                let mut edits = vec![TextEdit::TextStart(false)];
-                edits.extend(std::iter::repeat_n(TextEdit::Right(true), anchor));
-                if focus > anchor {
-                    edits.extend(std::iter::repeat_n(TextEdit::Right(true), focus - anchor));
-                } else if anchor > focus {
-                    edits.extend(std::iter::repeat_n(TextEdit::Left(true), anchor - focus));
-                }
-                edits
-            }
-        },
-    );
-    editable.pending_edits.extend(edits);
 }
 
 /// Records the agreed caret/anchor and marks the baseline established.
@@ -651,42 +610,5 @@ mod tests {
         // the raw length instead of indexing past `raw_bounds`.
         assert_eq!(obscured_value_after_pull("a", "••", "", 0), "");
         assert_eq!(obscured_value_after_pull("ab", "•••", "", 5), "");
-    }
-
-    #[test]
-    fn selection_edits_rebuild_caret_and_selection_in_graphemes() {
-        // Collapsed caret in the middle: TextStart + steps right.
-        let mut editable = EditableText::new("hello");
-        editable.pending_edits.clear();
-        queue_selection_edits(&mut editable, "hello", 3, None);
-        assert_eq!(editable.pending_edits.len(), 4);
-        assert_eq!(editable.pending_edits[0], TextEdit::TextStart(false));
-
-        // Forward selection anchor 1 -> focus 3.
-        let mut editable = EditableText::new("hello");
-        editable.pending_edits.clear();
-        queue_selection_edits(&mut editable, "hello", 3, Some(1));
-        assert_eq!(editable.pending_edits.len(), 4);
-        assert!(
-            editable.pending_edits[1..]
-                .iter()
-                .all(|edit| matches!(edit, TextEdit::Right(true)))
-        );
-
-        // Backward selection anchor 4 -> focus 1 extends left at the end.
-        let mut editable = EditableText::new("hello");
-        editable.pending_edits.clear();
-        queue_selection_edits(&mut editable, "hello", 1, Some(4));
-        assert_eq!(
-            editable.pending_edits.last(),
-            Some(&TextEdit::Left(true)),
-            "focus left of the anchor extends backwards"
-        );
-
-        // Whole-value selection collapses to SelectAll.
-        let mut editable = EditableText::new("hello");
-        editable.pending_edits.clear();
-        queue_selection_edits(&mut editable, "hello", 5, Some(0));
-        assert_eq!(editable.pending_edits, vec![TextEdit::SelectAll]);
     }
 }

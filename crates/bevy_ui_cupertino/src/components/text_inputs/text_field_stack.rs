@@ -37,11 +37,13 @@ use super::native_projection::{CupertinoNativeTextInput, native_editable_text};
 use super::text_field::spawn_caret;
 use super::text_field_handles::spawn_selection_handles;
 use super::text_field_magnifier::spawn_text_magnifier;
+use super::text_field_sync::selection_style;
 use super::{
-    ChildOf, Commands, Component, CupertinoColors, CupertinoDynamicColor, CupertinoTextColor,
-    CupertinoTextFieldPlaceholderText, CupertinoTextFieldState, CupertinoTextFieldValueText,
-    CupertinoThemeData, Display, Entity, FlexDirection, Justify, Node, Pickable, PositionType,
-    TEXT_FIELD_LINE_HEIGHT_FACTOR, TextColor, TextLayout, UiRect, Val, spawn_text_node,
+    ChildOf, Color, Commands, Component, CupertinoColors, CupertinoDynamicColor,
+    CupertinoTextColor, CupertinoTextFieldPlaceholderText, CupertinoTextFieldState,
+    CupertinoTextFieldValueText, CupertinoThemeData, Display, Entity, FlexDirection, Justify, Node,
+    Pickable, PositionType, TEXT_FIELD_LINE_HEIGHT_FACTOR, TextColor, TextLayout, UiRect, Val,
+    spawn_text_node,
 };
 use bevy::math::Vec2;
 use bevy::text::{LineBreak, TextReadWriteMode};
@@ -618,6 +620,7 @@ fn spawn_value_text(
         CupertinoNativeTextInput::new(spawn.owner, representation),
         TextInput,
         editable,
+        selection_style(Color::NONE),
     ));
     if spawn.state.read_only || spawn.state.disabled {
         commands.entity(value).insert(TextReadWriteMode::ReadOnly);
