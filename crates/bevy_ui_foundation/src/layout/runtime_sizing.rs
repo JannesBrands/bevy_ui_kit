@@ -254,9 +254,10 @@ pub struct SizedBoxNode {
 /// extent (Flutter hands the child `BoxConstraints.tight(size)`).
 ///
 /// The fields are public so hosts can retune an existing box at
-/// runtime; changing `ratio` re-prices (or restores, when invalid) on
-/// the next pass. Adding the `applied_*`/`has_been_priced` fields is a
-/// breaking change for external struct literals.
+/// runtime; changing `ratio` re-prices on the next pass. An invalid
+/// ratio disables the constraint and releases the owned extents.
+/// Adding the `applied_*`/`has_been_priced` fields is a breaking
+/// change for external struct literals.
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
 pub struct AspectRatioNode {
     /// Width-over-height ratio the box maintains.

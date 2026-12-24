@@ -368,7 +368,7 @@ fn on_mouse_region_move(
 /// Hovered regions are considered in hit order — front-most first, by the
 /// picking [`HoverMap`]'s per-entity hit depth for the mouse pointer.
 ///
-/// The UI backend assigns increasing depth back-to-front along its render
+/// The UI backend assigns increasing depth from front to back along its render
 /// stack, so the smallest depth is the front-most hit (WP-27-1/F-27 replaces
 /// the former hierarchy-depth proxy, which misordered overlapping sibling
 /// subtrees).

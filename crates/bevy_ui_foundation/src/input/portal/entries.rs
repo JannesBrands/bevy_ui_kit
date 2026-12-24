@@ -43,7 +43,7 @@ pub struct OverlayEntry {
     /// kept and only hidden.
     pub maintain_state: bool,
     /// Dirty flag set by [`Self::mark_needs_build`] and cleared by
-    /// [`sync_overlay_host_entries_system`] once the entry list is applied
+    /// [`sync_overlay_host_entries_system`] at the start of each host pass
     /// (Flutter's `markNeedsBuild`, `overlay.dart:249-252`).
     pub needs_build: bool,
 }

@@ -131,7 +131,7 @@ impl Md3FabAnimator {
 /// variant to attach to.
 ///
 /// Runtime changes of the location animate through [`Md3FabAnimator`] (see
-/// [`super::scaffold_fab`]).
+/// [`Md3FabAnimatorState`]).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Md3FabLocation {

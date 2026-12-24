@@ -22,8 +22,8 @@ Each docs page embeds one iframe from the family's shared WASM binary:
 | Cupertino | [Open sample index](../demo/cupertino/) | [API docs](../api/bevy_ui_cupertino/) |
 
 All sample pages use the query parameter `sample=<family>-<slug>` and can be
-opened directly in a new browser tab. Use **Reset** in the sample shell or
-reload the iframe to start a demo from scratch.
+opened directly in a new browser tab. Reload the iframe to start a demo from
+scratch.
 
 ## Reading a sample page
 

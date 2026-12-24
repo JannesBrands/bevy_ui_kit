@@ -156,7 +156,7 @@ pub struct NestedScrollSnapshot {
     /// Current offset in logical pixels (pixels space, `0` at the
     /// start edge; negative values are bouncing overscroll).
     pub offset: Vec2,
-    /// Largest legal offset per axis (finite; `+∞` stays unbounded).
+    /// Largest legal offset per axis (`+∞` stays unbounded).
     pub max_offset: Vec2,
     /// Axes this member scrolls on.
     pub axis: ScrollAxis,

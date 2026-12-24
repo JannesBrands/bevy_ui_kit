@@ -414,7 +414,7 @@ impl Md3Dialog {
         self
     }
 
-    /// Sets whether tapping the scrim dismisses the dialog.
+    /// Sets whether the dialog is dismissible by barrier tap and Escape.
     ///
     /// Sets both the barrier and the Escape gates (the historical behaviour);
     /// use [`Self::barrier_dismissible`] / [`Self::escape_dismissible`] to

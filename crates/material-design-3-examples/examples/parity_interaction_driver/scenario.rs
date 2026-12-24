@@ -28,7 +28,7 @@ pub(crate) const DRIVER_WIDTH: f32 = 1280.0;
 /// Fixed viewport height used by every shipped interaction scenario.
 pub(crate) const DRIVER_HEIGHT: f32 = 900.0;
 
-/// Number of settle frames granted before the first phase of a scenario.
+/// Settle time in seconds granted before the first phase of a scenario.
 pub(crate) const RESET_SETTLE_SECS: f32 = 0.55;
 // -----------------------------------------------------------------------
 // CLI and scenario model

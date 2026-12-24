@@ -215,10 +215,10 @@ impl Md3TextFieldState {
     /// md-inputs WP-5/T10); replacing a selection still succeeds
     /// because it frees capacity first.
     ///
-    /// Line breaks are ignored because the field is single-line. The
-    /// character passes the insert preparation first (WP-8/T26): a
-    /// typed quote curls by its context and capitalization may expand
-    /// it, in which case the prepared fragment takes the string path.
+    /// Line breaks are accepted only when the field is multiline (`\n` is kept,
+    /// `\r` is always ignored). The character passes the insert preparation
+    /// first (WP-8/T26): a typed quote curls by its context and capitalization
+    /// may expand it, in which case the prepared fragment takes the string path.
     ///
     /// Returns `None` when nothing changed, otherwise the [`Md3TextChanged`]
     /// payload to trigger on `entity`.

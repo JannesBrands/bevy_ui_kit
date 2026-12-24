@@ -960,9 +960,8 @@ pub(super) fn spawn_scrim_commands(
 /// Spawns a closed drawer's edge-drag strip as a sibling of `owner`.
 ///
 /// Mirrors Flutter's dismissed `DrawerController`, which collapses to a
-/// translucent detector at the start edge (`drawer.dart:663-679`): a
-/// transparent full-height strip of the configured width anchored to the
-/// leading edge (the trailing edge in RTL).
+/// translucent detector at the docked edge (`drawer.dart:663-679`): a
+/// transparent full-height strip of the configured width anchored to that edge.
 ///
 /// The surface sync keeps it displayed and pickable only while the drawer is
 /// closed, so the opening drag starts here while the panel itself is

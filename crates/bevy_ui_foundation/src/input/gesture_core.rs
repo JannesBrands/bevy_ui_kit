@@ -78,7 +78,7 @@ pub struct GestureState {
     pub press_position: Vec2,
     /// Surface-local time (seconds) of the press start.
     pub press_start_secs: f64,
-    /// Distance travelled since the press started, in logical pixels.
+    /// Distance travelled since the press started, in screen pixels.
     pub travel: f32,
     /// `true` while a long press can still fire (not moved, still pressed).
     pub long_press_armed: bool,

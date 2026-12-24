@@ -297,7 +297,7 @@ impl IntoUiElement for OverflowBar {
 /// applies to the next layout pass, and a bar settles in the first
 /// layout pass after a resize.
 ///
-/// Two details make the measurement match Flutter's `_RenderOverflowBar`
+/// Three details make the measurement match Flutter's `_RenderOverflowBar`
 /// (`widgets/overflow_bar.dart:494-534`):
 ///
 /// - Direct children are pinned to `flex_shrink = 0` (write only on change).

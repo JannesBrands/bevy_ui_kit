@@ -47,10 +47,10 @@ pub(super) fn max_visible_radian(diameter_ratio: f32) -> f32 {
 }
 
 /// Cylinder angle of a row `distance_items` slots from the centre
-/// (`angle = -(fractionalY - 0.5) * 2 * maxAngle / squeeze` with
+/// (`angle = (fractionalY - 0.5) * 2 * maxAngle / squeeze` with
 /// `fractionalY - 0.5 = distance * extent / drum_height`,
-/// `list_wheel_viewport.dart:867-869`; sign kept so positive
-/// distances sit below the centre).
+/// `list_wheel_viewport.dart:867-869`; positive distances sit below
+/// the centre).
 #[must_use]
 pub(super) fn cylinder_angle(
     distance_items: f32,

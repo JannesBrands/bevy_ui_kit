@@ -868,7 +868,7 @@ pub(super) fn search_view_slots(state: &Md3SearchState) -> Vec<Md3SearchViewSlot
     slots
 }
 
-/// Spawns one group heading below the panel.
+/// Spawns one group heading inside the panel.
 pub(super) fn spawn_search_view_heading(
     parent: &mut ChildSpawnerCommands<'_>,
     group: &str,
@@ -891,7 +891,7 @@ pub(super) fn spawn_search_view_heading(
         .id()
 }
 
-/// Spawns one suggestion/result row below the panel.
+/// Spawns one suggestion/result row inside the panel.
 ///
 /// The row entity carries the commit value, its focus identity, and
 /// the a11y label; its single text child carries the visible label.
@@ -1064,10 +1064,10 @@ fn commit_search_suggestion(
 /// `Md3SearchState`. Equality is hash equality: a change whose hash
 /// collides is treated as unchanged and the panel keeps the previous rows.
 ///
-/// With a 64-bit hash an accidental collision needs ~2^64 distinct edits
-/// in expectation, and the hashed state is local host data (not
-/// adversarial input), so a missed repaint is the worst outcome. Hosts
-/// needing exactness can force it by toggling any field.
+/// With a 64-bit hash a collision is unlikely in normal use (birthday bound
+/// around 2^32 distinct states), and the hashed state is local host data (not
+/// adversarial input), so a missed repaint is the worst outcome. Hosts that
+/// need exactness can force it by toggling any field.
 ///
 /// Length prefixes keep field boundaries unambiguous (`"ab"+"c"` hashes
 /// differently from `"a"+"bc"`).

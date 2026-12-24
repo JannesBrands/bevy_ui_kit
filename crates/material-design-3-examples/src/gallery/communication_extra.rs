@@ -80,7 +80,7 @@ pub(super) fn spawn_loading_section(commands: &mut Commands, grid: Entity, theme
 enum RefreshPreview {
     /// Nothing is pulled; the surface stays hidden.
     Rest,
-    /// A pull is held at 60 %; the surface sits 16 dp above the edge.
+    /// A pull is held at 60 %; the surface is lifted 16 dp from its rest position.
     Pulled,
     /// The refresh future is pending and the ring spins.
     Refreshing,

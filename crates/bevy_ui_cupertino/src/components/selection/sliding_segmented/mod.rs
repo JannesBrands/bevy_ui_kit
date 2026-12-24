@@ -112,10 +112,11 @@ pub const SLIDING_SEGMENTED_SPRING_DAMPING: f32 = 44.8799;
 /// Scale the sliding thumb shrinks to while pressed (`_kMinThumbScale`).
 pub const SLIDING_SEGMENTED_PRESSED_SCALE: f32 = 0.95;
 
-/// Default width of a [`CupertinoSlidingSegmentedControl`] in logical pixels.
+/// Default width in logical pixels for a [`CupertinoSlidingSegmentedControl`].
 ///
-/// The control fills its parent by default; this is the fallback used before
-/// layout resolves a width and in headless harnesses without a UI layout pass.
+/// Used as the initial state width before layout resolves and in headless harnesses
+/// without a UI layout pass. The spawned node width is `Auto` unless
+/// [`CupertinoSlidingSegmentedControl::width`] is set.
 pub const SLIDING_SEGMENTED_DEFAULT_WIDTH_DP: f32 = 176.0;
 
 /// Font size of a sliding segment label (`_kFontSize`, 13 dp).

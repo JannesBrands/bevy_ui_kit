@@ -192,8 +192,7 @@ impl MediaQueryOrientation {
     pub const ALL: [Self; 2] = [Self::Portrait, Self::Landscape];
 
     /// Classifies a logical size: landscape iff `width > height`
-    /// (unbounded/degenerate sizes fall to portrait through the
-    /// comparison, like Flutter's getter).
+    /// (a square size is portrait, like Flutter's getter).
     #[must_use]
     pub const fn from_size(size: Vec2) -> Self {
         if size.x > size.y {

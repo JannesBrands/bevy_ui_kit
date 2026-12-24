@@ -238,11 +238,12 @@ impl ScrollViewState {
     /// Applies the pending anchor placement once both extents of a
     /// scroll axis are measured (spawn with pinned extents, or the
     /// first `set_extents`/`measure_from_computed` pass — WP-9 step
-    /// 3). One-shot: the pending flag clears on the first measured
-    /// pass, when a movement method (`jump_to`, `animate_to`,
-    /// `scroll_by`, `apply_user_offset` — the restoration lookup
-    /// rides `jump_to`) takes over, or when an activity is already
-    /// running. Axes that are not measured yet stay pending.
+    /// 3). One-shot: the pending flag clears on the first pass that
+    /// places any axis, when a movement method (`jump_to`,
+    /// `animate_to`, `scroll_by`, `apply_user_offset` — the
+    /// restoration lookup rides `jump_to`) takes over, or when an
+    /// activity is already running. Axes not measured on that pass
+    /// keep their current offset.
     pub(super) fn apply_anchor_if_pending(&mut self) {
         if !self.anchor_pending {
             return;

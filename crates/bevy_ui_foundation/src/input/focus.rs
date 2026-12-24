@@ -153,8 +153,8 @@ pub enum TraversalPolicy {
 
 /// Ordered keyboard focus traversal state for a scope (dialog, form, panel).
 ///
-/// IDs are registered in visual or logical order. Focus methods return `None`
-/// when the scope has no registered IDs.
+/// IDs are registered in visual or logical order. Traversal methods return
+/// `None` when there is no traversable target.
 ///
 /// Forward and backward traversal honor [`Self::skipped`] (Flutter's
 /// `skipTraversal`), focusability/exclusion flags, [`Self::edge_behavior`]
@@ -665,7 +665,7 @@ impl FocusScopeState {
         registered
     }
 
-    /// Returns `true` when descendants of `id` may request focus.
+    /// Returns `true` when `id` itself does not disable descendant focusability.
     #[must_use]
     pub fn descendants_are_focusable(&self, id: &str) -> bool {
         !self
@@ -687,7 +687,7 @@ impl FocusScopeState {
         )
     }
 
-    /// Returns `true` when descendants of `id` take part in traversal.
+    /// Returns `true` when `id` itself does not disable descendant traversal.
     #[must_use]
     pub fn descendants_are_traversable(&self, id: &str) -> bool {
         !self
@@ -899,12 +899,12 @@ impl FocusScopeState {
         self.can_request_focus(parent).then(|| parent.clone())
     }
 
-    /// Restores the most recent history entry that can still request focus,
-    /// skipping the outgoing ID itself and entries that became unfocusable
-    /// (e.g. through the flag setters that call this).
+    /// Restores the most recent remembered focus that can still request focus,
+    /// skipping the outgoing ID itself and entries that became unfocusable.
     ///
-    /// Falls back to the validated scope-parent, mirroring Flutter's
-    /// "no previously focused child behaves like `scope`".
+    /// Tries the enclosing-scope history, then a focusable ancestor scope and
+    /// its remembered leaf, then the flat history. Falls back to the validated
+    /// scope parent.
     fn restore_previous_focus(&mut self) {
         let outgoing = self.focused.clone();
         // Enclosing-scope stack first (WP-10/FOK-04; Flutter restores

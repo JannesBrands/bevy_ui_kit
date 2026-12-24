@@ -29,16 +29,17 @@ use std::sync::atomic::{AtomicU64, Ordering};
 // Form field row
 // ---------------------------------------------------------------------------
 
-/// Static validator accepted by [`CupertinoTextFormFieldRow`].
+/// Static validator preset accepted by [`CupertinoTextFormFieldRow`].
 ///
-/// Components never store closures; hosts pick one of these ids (or run the
-/// same logic through [`validate_text`]).
+/// A row can install a preset through [`CupertinoTextFormFieldRow::validator`], which
+/// stores a closure-backed validator and keeps the id for introspection. Hosts can also
+/// run the same logic through [`validate_text`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum CupertinoValidatorId {
     /// The value must contain a non-whitespace character.
     Required,
-    /// The value must look like an email address (one `@` with text around it).
+    /// The value must have one `@` with text around it and a dot in the domain.
     Email,
     /// The value must have at least this many grapheme clusters.
     MinLength(usize),

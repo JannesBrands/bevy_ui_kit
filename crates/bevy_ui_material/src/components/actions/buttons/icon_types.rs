@@ -167,16 +167,14 @@ impl Md3IconButtonVariant {
         ElevationLevel::Level0
     }
 
-    /// Returns `true` when the variant paints a surface at its framework
-    /// `minimumSize` (filled and tonal containers, the outlined border).
+    /// Returns `true` when the variant paints a visible surface at its
+    /// framework `minimumSize` (filled and tonal containers, the outlined
+    /// border).
     ///
     /// Flutter's M3 icon-button defaults give every variant the same
     /// `minimumSize` (`icon_button_defaults_m3.g.dart` › `_IconButtonDefaultsM3`:
     /// `Size(40, 40)`), but the standard variant's surface is transparent,
-    /// so only the glyph and the padded 48 dp tap target are visible.
-    ///
-    /// Its box stays hit-target sized (see
-    /// `IconButton::effective_painted_height_dp`).
+    /// so only the glyph and ripple/wash are visible inside the tap target.
     #[must_use]
     pub const fn has_painted_surface(self) -> bool {
         !matches!(self, Self::Standard)

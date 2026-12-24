@@ -49,7 +49,7 @@ use super::tooltip::sanitize_duration;
 /// Default visible duration of a snackbar in seconds.
 pub const DEFAULT_SNACKBAR_DURATION_SECS: f32 = 4.0;
 
-/// Entrance height/fade duration of a snackbar in seconds.
+/// Duration of a snackbar entrance or exit transition in seconds.
 ///
 /// Flutter's `_snackBarTransitionDuration` is `250 ms`
 /// (`material/snack_bar.dart:28`), and the display duration is `4000 ms`
@@ -333,7 +333,7 @@ impl Md3Snackbar {
         self
     }
 
-    /// Makes the snackbar dismissive (swipe or close affordance enabled).
+    /// Makes the snackbar dismissive (swipe dismiss enabled).
     #[must_use]
     pub const fn dismissive(mut self) -> Self {
         self.dismissive = true;

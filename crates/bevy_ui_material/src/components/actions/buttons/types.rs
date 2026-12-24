@@ -270,11 +270,10 @@ impl Md3ButtonSize {
     ///
     /// Common buttons paint at [`Self::height_dp`] inside an outer footprint
     /// node floored at this footprint with the painted surface centred in it
-    /// (see `action_node` in the footprint module). Filled, tonal, and
-    /// outlined icon buttons do the same (their painted surface is the
-    /// tier's `minimumSize`, see `IconButton::effective_painted_height_dp`);
-    /// only the transparent standard icon button, which paints no surface,
-    /// sizes its whole box to this value.
+    /// (see `action_node` in the footprint module). Icon buttons do the same:
+    /// every variant paints its `minimumSize` ink surface (see
+    /// `IconButton::effective_painted_height_dp`) centred inside this
+    /// footprint.
     #[must_use]
     pub const fn hit_target_dp(self) -> f32 {
         if self.height_dp() < MIN_ACTION_TARGET_DP {

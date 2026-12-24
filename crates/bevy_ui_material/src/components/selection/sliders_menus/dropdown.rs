@@ -1270,7 +1270,7 @@ impl Md3DropdownMenu {
 /// Resolves the viewport-clamped menu max height (WP-8/DD2): the menu
 /// height capped to the viewport minus the 96 dp dialog margins
 /// (`dropdown_menu.dart` menuHeight vs viewHeight), falling back to
-/// 320 dp when no viewport resource exists (headless spawns).
+/// 320 dp when viewport height is missing or 96 dp or less.
 pub(super) fn viewport_menu_height_cap(world: &bevy::ecs::world::World) -> f32 {
     let height = world
         .get_resource::<crate::foundations::breakpoints::Md3ViewportContext>()

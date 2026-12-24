@@ -28,8 +28,8 @@ pub(super) fn bubble_width(text: &str, generation: Md3SliderGeneration, font_siz
 /// Clamps a bubble centre fraction so the bubble stays on screen with
 /// an 8 dp edge inset (`slider.dart:1610-1615`).
 ///
-/// Returns the clamped centre as a fraction of `root_width_dp`;
-/// degenerate widths return the input fraction unchanged.
+/// Returns the clamped centre as a fraction of `root_width_dp`.
+/// Degenerate widths return the input fraction clamped to `0.0..=1.0`.
 #[must_use]
 pub(super) fn clamped_bubble_center_fraction(
     fraction: f32,

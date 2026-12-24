@@ -286,7 +286,7 @@ impl Positioned {
     }
 
     /// Creates a positioned container from a rectangle, mirroring Flutter's
-    /// `Positioned.fromRect`: the rect's left/top become the leading/top
+    /// `Positioned.fromRect`: the rect's left/top become the left/top
     /// insets and its size becomes the explicit width/height in pixels
     /// (right/bottom stay unset). Negative sizes clamp to `0.0`.
     #[must_use]

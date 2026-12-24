@@ -1095,7 +1095,7 @@ impl Md3Theme {
 
     /// Returns the effective text scale additionally capped at `max`
     /// (md-inputs WP-13/X4): per-control Flutter clamps (date 1.3,
-    /// time 1.1/1.3 by mode) compose on top of the theme range.
+    /// time 1.1/1.3 by mode) compose on top of the global text scale.
     ///
     /// A non-finite or non-positive `max` leaves the effective scale
     /// untouched.

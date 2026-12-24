@@ -20,10 +20,8 @@
 //!   token identity is discrete, and the paint stays continuous
 //!   because the resolved token colours themselves lerp with the
 //!   colour scheme during a theme transition;
-//! * one-sided slots flip at the midpoint (Flutter's
-//!   `Color.lerp(null, b, t)` / `lerpDouble` null behaviour), and
-//!   the endpoints `t <= 0` / `t >= 1` return the stored optionals
-//!   verbatim.
+//! * one-sided slots flip at the midpoint, and the endpoints
+//!   `t <= 0` / `t >= 1` return the stored optionals verbatim.
 //!
 //! [`Md3Theme::lerp`](super::theme::Md3Theme::lerp) folds every
 //! component field through [`lerp_component_theme`].

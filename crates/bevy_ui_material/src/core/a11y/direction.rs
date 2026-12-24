@@ -110,8 +110,8 @@ pub const fn effective_line_height_px(
 
 /// Resolves a motion token under the theme's Reduced Motion preference.
 ///
-/// With Reduced Motion enabled every choreographed duration collapses to
-/// zero (`MediaQuery.disableAnimations` stops tickers entirely).
+/// With Reduced Motion enabled every choreographed duration scales to
+/// 5% of the token (Flutter's `Normal` reduced-motion behaviour).
 #[must_use]
 pub const fn effective_motion_duration_secs(token: DurationToken, theme: &Md3Theme) -> f32 {
     MotionTokens::effective_secs(token, theme.reduced_motion)

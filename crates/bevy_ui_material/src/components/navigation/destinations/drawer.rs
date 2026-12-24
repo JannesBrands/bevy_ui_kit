@@ -194,9 +194,9 @@ impl<A: Bundle> Md3NavigationDrawer<A> {
         self
     }
 
-    /// Enables or disables opening the drawer by dragging right from the
-    /// closed drawer's 20 dp edge strip
-    /// (`DrawerController.enableOpenDragGesture`, default `true`).
+    /// Enables or disables opening the drawer by dragging from the closed
+    /// drawer's edge strip (`DrawerController.enableOpenDragGesture`,
+    /// default `true`).
     #[must_use]
     pub const fn enable_open_drag_gesture(mut self, enabled: bool) -> Self {
         self.enable_open_drag_gesture = enabled;

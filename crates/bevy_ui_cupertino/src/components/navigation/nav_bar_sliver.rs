@@ -12,9 +12,9 @@ use crate::components::text_inputs::CupertinoSearchTextField;
 ///
 /// Flutter's `CupertinoSliverNavigationBar` is a sliver that collapses while
 /// the page scrolls. `bevy_ui` has no sliver protocol, so this crate renders
-/// the expanded visual state as a static header: the standard 44 dp row on top
-/// and the 52 dp large-title section below it (96 dp total). The bar does not
-/// react to scroll offsets.
+/// it as a header: the standard 44 dp row on top and the 52 dp large-title
+/// section below it (96 dp total before extras). Link a scroll view with
+/// [`Self::scroll_entity`] to drive scroll-under fade and large-title collapse.
 ///
 /// Flutter also collapses the large title in landscape orientation; without a
 /// `MediaQuery` the Bevy header cannot observe that, so

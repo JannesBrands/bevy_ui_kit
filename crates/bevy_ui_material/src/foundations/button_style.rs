@@ -554,7 +554,8 @@ impl Md3ButtonStyle {
     }
 
     /// Resolves the outline width for `state`: the property's width
-    /// when finite and non-negative, else the legacy flat width.
+    /// when finite and non-negative, else the legacy flat width when
+    /// finite and non-negative.
     #[must_use]
     pub(crate) const fn side_width_for(&self, state: Md3InteractionState) -> Option<f32> {
         if let Some(side) = self.side_for(state)

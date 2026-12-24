@@ -384,7 +384,8 @@ pub fn sync_bevy_ui_interaction_system(
 /// live widget state, including the disabled slot of a
 /// pointer-over disabled widget (MAT-25).
 ///
-/// Text fields ([`Md3TextFieldState`]) get the text cursor.
+/// Enabled text fields ([`Md3TextFieldState`]) get the text cursor;
+/// disabled text fields keep the default cursor.
 ///
 /// Scrollbars get the plain arrow.
 ///

@@ -388,7 +388,8 @@ impl Md3TooltipState {
         }
     }
 
-    /// Returns the supporting text of either tooltip variant.
+    /// Returns the main text for plain tooltips and the supporting text for
+    /// rich tooltips.
     #[must_use]
     pub const fn supporting_text(&self) -> &str {
         match &self.content {

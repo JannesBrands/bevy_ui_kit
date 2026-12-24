@@ -13,8 +13,8 @@
 //!   form entity;
 //! * a [`FormGroupState`] resource announces its first error on the
 //!   entity carrying the matching [`FormFieldState::id`] when one
-//!   exists (the bare-form shape; without such an entity there is no
-//!   accessible node to point the announcement at).
+//!   exists, otherwise on the group entity itself (the bare-form
+//!   shape).
 //!
 //! Every delivery goes through the same `supports_announce` gate and
 //! platform delay as the design-crate form syncs and the bare blur

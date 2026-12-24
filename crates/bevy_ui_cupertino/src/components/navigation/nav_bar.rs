@@ -134,7 +134,9 @@ pub struct CupertinoNavBarBackdropBlur {
 
 /// Fluent builder for a Cupertino navigation bar.
 ///
-/// The bar is 44 dp high, filled with the theme's translucent
+/// The toolbar row is 44 dp high. The total height grows with a large title,
+/// bottom slot, safe area, or search section. The bar is filled with the
+/// theme's translucent
 /// [`bar_background_color`](CupertinoThemeData::bar_background_color), and
 /// separated from the content by a 0.5 dp bottom hairline. The middle title is
 /// centred over the whole bar independent of the leading and trailing slots,

@@ -1006,7 +1006,7 @@ const fn sort_label(sorted: bool, ascending: bool) -> Md3BuiltInLabel {
 
 /// Spawns one cell container and its text label.
 ///
-/// `mirror_theme` is `false` for selected rows so their `primary` tint
+/// Selected rows do not bind a theme text colour, so their `primary` tint
 /// survives `sync_theme_colors_system`.
 fn spawn_cell(
     parent: &mut ChildSpawnerCommands<'_>,

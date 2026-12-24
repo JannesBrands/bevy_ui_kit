@@ -162,10 +162,9 @@ pub struct CupertinoTextFormFieldLink {
 #[derive(Component, Debug, Clone, PartialEq, Eq)]
 pub(super) struct CupertinoTextFieldAccessibilityLabel(pub String);
 
-/// Spawns/accessibility label of the clear (x-mark) button.
+/// Default accessibility label of the clear (x-mark) button.
 ///
-/// Cupertino has no localization table, so — like the text-selection
-/// toolbar labels (`Cut`/`Copy`/…) — this is a plain constant string.
+/// The builder or localization sync may override it on the spawned button.
 pub(super) const CLEAR_BUTTON_ACCESSIBILITY_LABEL: &str = "Clear";
 
 /// Builds the initial semantics properties for a text or search field

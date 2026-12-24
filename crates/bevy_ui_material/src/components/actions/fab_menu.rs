@@ -329,10 +329,11 @@ pub(crate) struct Md3FabMenuTabStopSyncRegistered;
 /// Queues the one-time registration of [`reconcile_fab_menu_tab_stops_system`].
 ///
 /// The closed menu's close button is an icon button: its surface spawn inserts
-/// a `TabIndex(0)`, the spawn-time sync below removes it, but the icon-button
-/// `Changed` sync (registered by the same spawn, in `PostUpdate`) re-adds it on
-/// the first frame. Whether the `Changed<Md3FabMenuState>` menu sync runs before
-/// or after it is not ordered, so the stale stop survives.
+/// a `TabIndex(0)`, the spawn-time sync in [`Md3FabMenu::spawn`] removes it,
+/// but the icon-button `Changed` sync (registered by the same spawn, in
+/// `PostUpdate`) re-adds it on the first frame. Whether the
+/// `Changed<Md3FabMenuState>` menu sync runs before or after it is not
+/// ordered, so the stale stop survives.
 ///
 /// The reconciliation system runs in `Last`, after every `PostUpdate` sync, and
 /// removes tab stops the menu state does not want, so the spawn state is

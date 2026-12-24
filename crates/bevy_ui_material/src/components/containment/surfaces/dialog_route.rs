@@ -16,8 +16,8 @@
 //! The outcome carries the last activated dialog action
 //! (`Md3DialogActionActivated` id + label) when an action closed the
 //! dialog — the Bevy-native equivalent of the value a Flutter action
-//! button pops with — and is `None` (Flutter's `null`) for barrier,
-//! Escape, swipe, back, and bare programmatic dismissals.
+//! button pops with. It is `None` (Flutter's `null`) when the route is
+//! dismissed without a recorded action outcome.
 //!
 //! The callback storage is `take()`n on the first dismissal, so a second
 //! dismissal (or a repeated action activation) can never complete the
@@ -275,10 +275,10 @@ where
 /// [`Md3RouteValueReceiver::try_take`]:
 ///
 /// - `Some(Some(value))` after
-///   [`pop_route_with_value`](crate::components::containment::pop_route_with_value)
-///   (or a
+///   [`pop_route_with_value`](crate::components::containment::pop_route_with_value),
+///   which emits a
 ///   [`Md3RouteValuePopped`](crate::components::containment::Md3RouteValuePopped)
-///   event followed by [`Md3Dismissed`] carrying `T`).
+///   event carrying `T` and then dismisses the route.
 /// - `Some(None)` when the dialog is dismissed without a value (barrier,
 ///   Escape, or bare dismissal).
 /// - `None` while pending.

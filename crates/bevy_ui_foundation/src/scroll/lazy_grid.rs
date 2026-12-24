@@ -87,7 +87,7 @@ impl LazyGrid {
     }
 
     /// Sets the pixel cache extent beyond each viewport edge
-    /// (`None` keeps the `0.8 × viewport` default with the `250 px`
+    /// (overrides the `0.8 × viewport` default and the `250 px`
     /// fallback).
     #[must_use]
     pub fn cache_extent_px(mut self, extent_px: f32) -> Self {

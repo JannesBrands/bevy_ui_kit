@@ -909,7 +909,7 @@ pub(crate) const fn sanitize_dimension(dimension_dp: f32) -> f32 {
     non_negative_or(dimension_dp, 0.0)
 }
 
-/// Serde default for the pixel-ratio fields on pre-existing payloads.
+/// Serde default for the pixel-ratio field on pre-existing payloads.
 #[cfg(feature = "serde")]
 const fn default_scale_factor() -> f32 {
     1.0

@@ -379,19 +379,19 @@ impl CupertinoTabBar {
     }
 
     /// Overrides the top border thickness in logical pixels
-    /// (Flutter's `border` top side width; the default `0.0` means
-    /// one physical pixel, which the crate paints as
-    /// [`HAIRLINE_DP`]). A width of `0` here also resolves to the
-    /// hairline. Only the top edge is modelled (the simplified
-    /// border verdict).
+    /// (Flutter's `border` top side width). The builder defaults to
+    /// [`HAIRLINE_DP`]. A non-positive or non-finite value resolves to
+    /// [`HAIRLINE_DP`] at spawn. Only the top edge is modelled (the
+    /// simplified border verdict).
     #[must_use]
     pub const fn border_width(mut self, width_dp: f32) -> Self {
         self.border_width_dp = width_dp;
         self
     }
 
-    /// Returns the configured border thickness in logical pixels
-    /// (`0` resolves to [`HAIRLINE_DP`] at spawn).
+    /// Returns the configured border thickness in logical pixels.
+    /// A non-positive or non-finite value resolves to [`HAIRLINE_DP`]
+    /// at spawn.
     #[must_use]
     pub const fn border_width_dp(&self) -> f32 {
         self.border_width_dp

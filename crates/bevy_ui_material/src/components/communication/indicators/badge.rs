@@ -455,12 +455,13 @@ impl Md3Badge {
 
     /// Spawns the badge as an overlay on `parent`.
     ///
-    /// A small badge is a `6 × 6 dp` [`SemanticToken::Error`] dot anchored at
-    /// the configured corner ([`Md3BadgeAlignment::TopEnd`] by default).
+    /// A small badge is a [`SemanticToken::Error`] dot anchored at the
+    /// configured corner ([`Md3BadgeAlignment::TopEnd`] by default). Its
+    /// default diameter is `6 dp`.
     ///
-    /// A large badge is at least `16 dp` wide and tall (`min_width`/
-    /// `min_height`, so scaled text grows the pill past both), grows with
-    /// its verbatim label, and paints the label in
+    /// A large badge has a minimum edge length (default `16 dp`,
+    /// `min_width`/`min_height`, so scaled text grows the pill past both),
+    /// grows with its verbatim label, and paints the label in
     /// [`SemanticToken::OnError`] unless overridden.
     ///
     /// The placement mirrors Flutter's stacked `AlignmentDirectional` badge

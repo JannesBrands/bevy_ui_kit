@@ -455,7 +455,7 @@ pub struct Md3SegmentItem {
     pub selected: bool,
     /// Whether this segment ignores activation.
     pub disabled: bool,
-    /// The decorative 40 dp surface child.
+    /// The decorative inner surface child.
     pub surface: Entity,
     /// Optional checkmark child.
     pub checkmark: Option<Entity>,

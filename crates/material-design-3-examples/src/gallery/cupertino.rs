@@ -111,7 +111,7 @@ pub(super) fn spawn_cupertino_sections(commands: &mut Commands, grid: Entity, th
 /// It also carries the section's tuned top/bottom padding.
 ///
 /// The eight Cupertino sections differ only in those paddings (tops
-/// 5/0/3/3/5/5/2/5 dp, bottom always 0), so the per-section values are passed
+/// 5/5/3/3/5/5/5/5 dp, bottom always 0), so the per-section values are passed
 /// in and the node shape lives here once.
 pub(super) fn spawn_cupertino_body(
     commands: &mut Commands,

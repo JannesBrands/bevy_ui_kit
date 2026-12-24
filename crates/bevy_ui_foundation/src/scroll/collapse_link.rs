@@ -107,8 +107,8 @@ pub struct CollapseLink {
     /// enforce that side, this generic link asserts the ordering
     /// `collapsed_dp <= expanded_dp`).
     pub collapsed_dp: f32,
-    /// Declared pinning intent (see the module docs; the fraction
-    /// math itself branches on `floating`).
+    /// Declared pinning intent (see the module docs): a pinned header
+    /// stops at the collapsed height instead of scrolling off.
     pub pinned: bool,
     /// Whether the fraction follows scroll *deltas* (Flutter
     /// `floating`: scrolling back up reveals the header in place)

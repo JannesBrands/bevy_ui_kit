@@ -281,9 +281,8 @@ impl Md3Slider {
         let style_properties = self.style_properties(&theme_data);
         // WP-27-1: themed geometry lands on the state.
         theme_methods::stamp_geometry_overrides(&mut state, &theme_data);
-        // The value-indicator bubble is advanced by a lazily registered
-        // `PostUpdate` system, so a slider must trigger the registration even
-        // when no menu or picker is spawned in the same world.
+        // The value-indicator bubble is advanced by
+        // `advance_slider_value_indicators_system` in `PostUpdate`.
 
         let mut a11y = Md3A11yMeta::new(Md3A11yRole::Slider).with_numeric_range(
             f64::from(state.value),

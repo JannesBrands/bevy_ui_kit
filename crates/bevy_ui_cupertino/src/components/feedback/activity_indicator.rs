@@ -86,10 +86,10 @@ impl CupertinoActivityIndicatorState {
 
     /// Creates a non-animating spinner revealing `progress` ticks.
     ///
-    /// Flutter asserts `radius > 0` and `0.0 <= progress <= 1.0`
+    /// Flutter asserts `0.0 <= progress <= 1.0`
     /// (`cupertino/activity_indicator.dart:63-70`); the same
-    /// `debug_assert`s guard this constructor (release builds keep
-    /// the sanitised fraction).
+    /// `debug_assert` guards this constructor (release builds keep the
+    /// sanitised fraction).
     #[must_use]
     pub fn partially_revealed(progress: f32) -> Self {
         debug_assert!(
@@ -201,7 +201,7 @@ impl CupertinoActivityIndicator {
     /// Creates a non-animating spinner that reveals `progress` ticks
     /// (`CupertinoActivityIndicator.partiallyRevealed`).
     ///
-    /// Flutter asserts `radius > 0` and `0.0 <= progress <= 1.0`
+    /// Flutter asserts `0.0 <= progress <= 1.0`
     /// (`cupertino/activity_indicator.dart:63-70`).
     #[must_use]
     pub fn partially_revealed(progress: f32) -> Self {

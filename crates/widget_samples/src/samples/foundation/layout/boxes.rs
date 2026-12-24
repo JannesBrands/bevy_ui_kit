@@ -1,4 +1,4 @@
-//! Layout boxes, tables and intrinsic sizing samples FND-L13..FND-L25.
+//! Layout boxes, tables and intrinsic sizing samples FND-L13..FND-L26.
 
 use bevy::ecs::observer::On;
 use bevy::prelude::*;

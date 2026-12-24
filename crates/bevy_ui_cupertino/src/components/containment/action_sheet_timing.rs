@@ -72,7 +72,7 @@ impl CupertinoActionSheetState {
     ///
     /// Only starts the animation: the settled-dismissed event
     /// ([`CupertinoActionSheetDismissed`](crate::CupertinoActionSheetDismissed))
-    /// fires from the step system once the spring settles at `0`, and
+    /// fires from the step system once the exit settles at `0`, and
     /// picking/tabbing are disabled for the exit.
     ///
     /// The sheet is never auto-despawned.

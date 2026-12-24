@@ -191,7 +191,7 @@ pub(super) fn spawn_dark_log_panel(
     label
 }
 
-/// Spawns a full-width scroll body under `page` and returns its content column.
+/// Returns the page content column; the page shell already owns the scroll view.
 pub(super) fn spawn_scroll_body(_cx: &mut SampleContext<'_, '_, '_>, page: Entity) -> Entity {
     // The shared page shell already owns a vertical ScrollView; sample content
     // simply appends to its body column.

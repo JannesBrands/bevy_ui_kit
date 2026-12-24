@@ -58,10 +58,9 @@ pub struct IconButton {
     /// Explicit painted-height override in logical pixels, mirroring a
     /// Flutter `ButtonStyle.minimumSize`/`fixedSize` height.
     ///
-    /// Applies only to variants with a painted surface
-    /// ([`Md3IconButtonVariant::has_painted_surface`]); the standard variant
-    /// keeps its hit-target box. When unset, the size tier's
-    /// [`Md3ButtonSize::height_dp`] paints.
+    /// Overrides the painted ink surface height for every variant, including
+    /// the standard variant's transparent ripple surface. When unset, the size
+    /// tier's [`Md3ButtonSize::height_dp`] paints.
     ///
     /// Hosts mirroring the Flutter gallery's `_iconButtonStyle`
     /// (`fixedSize: Size(48, hitHeight)`, `actions.dart`) pass the tier's
@@ -458,10 +457,9 @@ impl Md3IconButton {
     /// Flutter `ButtonStyle` whose `minimumSize`/`fixedSize` height is set
     /// explicitly.
     ///
-    /// Unset, filled/tonal/outlined buttons paint at the size tier's
-    /// framework height (`40` dp at Small/Baseline, `32/40/56/96/136`
-    /// dp expressively) inside the padded tap target. The standard
-    /// variant ignores the override (it paints no surface).
+    /// Overrides the painted ink surface for every variant. When unset, the
+    /// size tier's framework height paints (`40` dp at Small/Baseline,
+    /// `32/40/56/96/136` dp expressively) inside the padded tap target.
     #[must_use]
     pub const fn painted_height_dp(mut self, height_dp: f32) -> Self {
         self.spec.painted_height_dp = Some(height_dp);

@@ -36,11 +36,11 @@ use bevy_ui_foundation::{OverlayPortal, TickerGate};
 /// mutations (application code, [`Md3MenuState::close`] called from a host)
 /// never repainted the surface.
 ///
-/// This system keeps the popup in lockstep: opening runs the 500 ms
-/// controller with the panel height curve `Cubic(.3, 0, 0, 1)`, the
-/// `Interval(0, 0.1)` opacity leg, and staggered per-item fades; closing
-/// runs the 150 ms reverse with the flipped emphasized-accelerate height
-/// tween.
+/// This system keeps the popup in lockstep: opening runs the kind's opening
+/// controller (300 ms for popup menus, 500 ms for anchors/dropdowns) with the
+/// panel height curve `Cubic(.3, 0, 0, 1)`, the `Interval(0, 0.1)` opacity
+/// leg, and staggered per-item fades; closing runs the 150 ms reverse with the
+/// flipped emphasized-accelerate height tween.
 ///
 /// The surface stays mounted (`Display::Flex`) for the whole closing run
 /// and only unmounts when the controller settles at `0.0`.

@@ -174,7 +174,8 @@ impl VirtualGridState {
         usize_to_f32(self.row_count()) * self.row_extent_px
     }
 
-    /// Full content width (`column_count * column_extent`).
+    /// Full content width (`column_count * column_extent` on the
+    /// uniform path; the plan's width for a variable layout).
     #[must_use]
     pub fn content_width_px(&self) -> f32 {
         if let Some(layout) = &self.variable_layout {
@@ -405,7 +406,8 @@ pub struct VirtualGridItemPosition {
     pub row: usize,
     /// Column of the cell.
     pub column: usize,
-    /// Uniform row extent in logical pixels.
+    /// Uniform row extent in logical pixels (for variable layouts,
+    /// the cell's own height).
     pub row_extent_px: f32,
     /// Uniform column extent in logical pixels (for variable layouts,
     /// the cell's own width).

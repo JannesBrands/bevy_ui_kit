@@ -304,8 +304,7 @@ pub(super) fn spawn_expansion_tiles(commands: &mut Commands, body: Entity, theme
 /// A data table with a text column, two numeric columns, a sort indicator and a
 /// selected row.
 ///
-/// The rows are listed in the initial sort order (`Dessert` ascending) so the
-/// at-rest rendering matches the Flutter gallery's initial state.
+/// The table starts sorted by the first column in ascending order.
 pub(super) fn spawn_data_table(commands: &mut Commands, body: Entity, theme: &Md3Theme) {
     spawn_heading(
         commands,

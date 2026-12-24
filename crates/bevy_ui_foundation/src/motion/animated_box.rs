@@ -319,10 +319,10 @@ impl AnimatedBoxState {
     /// Retargets the animated width and height in logical pixels.
     ///
     /// Non-finite values are ignored. Missing springs are created settled at the
-    /// requested value, so the first call establishes the start colour or size
-    /// instead of animating from zero. Any timed size curve is cleared —
-    /// unless a timed driver is installed (see [`Self::set_duration_curve`]),
-    /// in which case a timed transition is started instead.
+    /// requested value, so the first call establishes the start size instead of
+    /// animating from zero. Any timed size curve is cleared — unless a timed
+    /// driver is installed (see [`Self::set_duration_curve`]), in which case a
+    /// timed transition is started instead.
     pub fn set_target_size(&mut self, width: f32, height: f32) {
         if !width.is_finite() || !height.is_finite() {
             return;

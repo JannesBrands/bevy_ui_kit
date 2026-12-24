@@ -78,9 +78,6 @@
 //! directions. Reverse-growth headers (before the center) mirror the Flutter
 //! absolute paint offset and pin to their flipped effective-axis leading edge
 //! (SCROLL-33/WP-28-1).
-//!
-//! Remaining boundary: header stretch/snap animations are not modelled (see
-//! `super::sliver_persistent_header`).
 
 use super::config::AxisDirection;
 use super::config::ScrollConfig;
@@ -783,7 +780,7 @@ impl CustomScrollView {
     }
 
     /// Sets the reversed-axis flag on the current axis (Flutter
-    /// `ScrollView.reverse`): `axis_direction(true)` on a vertical
+    /// `ScrollView.reverse`): `reverse(true)` on a vertical
     /// view reads `Up`.
     #[must_use]
     pub const fn reverse(mut self, reverse: bool) -> Self {
@@ -889,8 +886,8 @@ impl CustomScrollView {
     }
 
     /// Sets the pixel cache extent beyond each viewport edge
-    /// (Flutter `cacheExtent`; `None` keeps the `0.8 × viewport`
-    /// default with the `250 px` fallback).
+    /// (Flutter `cacheExtent`; overrides the `0.8 × viewport`
+    /// default and the `250 px` fallback).
     #[must_use]
     pub const fn cache_extent_px(mut self, extent_px: f32) -> Self {
         self.cache_extent_px = Some(extent_px);

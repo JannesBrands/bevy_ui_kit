@@ -6,8 +6,8 @@
 //! They resolve `FloatingActionButtonThemeData`'s constraint family
 //! (`sizeConstraints`/`smallSizeConstraints`/`largeSizeConstraints`/
 //! `extendedSizeConstraints`), the extended padding/label token/icon-label
-//! spacing, and the runtime geometry binding stamped on extended FABs
-//! (`Md3ThemeGeometryBinding`).
+//! spacing, and the runtime geometry binding stamped on standard and
+//! extended FABs (`Md3ThemeGeometryBinding`).
 
 #![allow(
     clippy::redundant_pub_crate,

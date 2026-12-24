@@ -118,9 +118,8 @@ fn spawn_extra_text_field_variants(
         .read_only(true)
         .spawn(parent, theme);
 
-    // The crate shell is deliberately single-line (`insert_char` drops `\n`
-    // and the native mirror sets `allow_newlines = false`). Flutter mirrors
-    // that limitation instead of advertising a variant the crate cannot draw.
+    // The crate supports multiline fields (`max_lines > 1` or `expands`), but
+    // this section does not include a multiline demo.
     spawn_caption_child(parent, theme, "Multiline – single-line shell", 11.0);
 
     // `clear_button(true)` spawns a real `Md3TextFieldClearButton`; the button

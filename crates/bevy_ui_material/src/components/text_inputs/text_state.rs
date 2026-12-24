@@ -69,9 +69,10 @@ pub fn uppercase(text: &str) -> String {
 /// slicing the value never splits a combining sequence, a flag emoji, or a
 /// `ZWJ` emoji sequence, even for multi-byte input.
 ///
-/// Mutating methods return the [`Md3TextChanged`] payload that should be
-/// triggered on the widget entity. Returning the event keeps the state machine
-/// headless and lets the caller trigger it through `Commands` or `World`.
+/// Value-changing mutating methods return an [`Md3TextChanged`] payload when
+/// the value changes. Cursor and selection moves return `()`. Returning the
+/// event keeps the state machine headless and lets the caller trigger it through
+/// `Commands` or `World`.
 ///
 /// Editing delegates to one persistent grapheme-indexed
 /// [`TextEditCore`]: before each operation the core is re-synced from the
@@ -1313,10 +1314,10 @@ pub(super) fn insert_char_in(
 
 /// Shared string insert for both text states (paste / `IME` commit).
 ///
-/// Line breaks are stripped (both widgets are single-line), the
-/// inserted text is truncated to the budget left after a selection
-/// replacement, then the formatter pipeline and the grapheme limit
-/// run over the whole candidate.
+/// Line breaks are stripped for single-line input. When `allow_newlines` is
+/// `true`, `\n` is kept and only `\r` is dropped. The inserted text is
+/// truncated to the budget left after a selection replacement, then the
+/// formatter pipeline and the grapheme limit run over the whole candidate.
 ///
 /// Returns whether the value changed (a selection deletion alone
 /// counts), recording one undo step exactly when the final value

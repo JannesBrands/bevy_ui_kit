@@ -130,9 +130,8 @@ pub const EXPANSION_TILE_BORDER_THICKNESS_DP: f32 = 1.0;
 
 /// Returns the localised semantics hint for an expansion tile state.
 ///
-/// Mirrors Flutter's `expansion_tile.dart:552-554,635-643`: an expanded
-/// tile hints "Expanded" (`collapsedHint`), a collapsed tile hints
-/// "Collapsed" (`expandedHint`).
+/// An expanded tile reports the "Expanded" hint and a collapsed tile reports the
+/// "Collapsed" hint.
 fn expansion_hint(locale: &bevy_ui_foundation::date::Locale, expanded: bool) -> &'static str {
     md3_builtin_label(
         locale,

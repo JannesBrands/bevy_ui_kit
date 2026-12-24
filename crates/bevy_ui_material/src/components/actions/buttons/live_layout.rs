@@ -80,8 +80,8 @@ pub(super) const fn apply_common_fixed_size(
     }
 }
 
-/// Builds the fixed-size geometry hints (`ButtonStyle.fixedSize` axes) for a
-/// common button, if any finite axis is set.
+/// Builds the fixed-size geometry hints (`ButtonStyle.fixedSize`) when a
+/// fixed size is configured. Only finite axes are carried.
 pub(crate) fn fixed_size_hints(fixed_size_dp: Option<[f32; 2]>) -> Option<Md3ThemeGeometryHints> {
     let [width, height] = fixed_size_dp?;
     Some(Md3ThemeGeometryHints {

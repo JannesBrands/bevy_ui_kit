@@ -849,8 +849,8 @@ mod tests {
         assert!(text_matches("", ""));
         assert!(!text_matches("Save file", "Open"));
         assert!(!text_matches("Save file", "save"));
-        // Needles shorter than three characters only match exactly, so a
-        // two-letter needle cannot substring-match a longer label.
+        // Needles shorter than three bytes only match exactly, so a
+        // two-byte needle cannot substring-match a longer label.
         assert!(!text_matches("Save", "av"));
         assert!(text_matches("OK", " OK "));
         assert!(!text_matches("Save", ""));

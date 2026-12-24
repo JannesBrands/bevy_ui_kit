@@ -57,9 +57,8 @@ pub struct UiBackdropFilter {
     /// Gaussian blur sigma in logical pixels (`ImageFilter.blur`
     /// `sigmaX`/`sigmaY`). `0.0` paints no blur.
     pub sigma_dp: f32,
-    /// 4x5 row-major colour matrix applied to the backdrop before
-    /// (Flutter composes) or instead of the blur; identity means no
-    /// colour filtering.
+    /// 4x5 row-major colour matrix applied to the backdrop. Identity
+    /// means no colour filtering.
     pub color_matrix: [f32; 20],
     /// Master enable flag, already folded with the surface's own
     /// conditions by the stamping design system (for example

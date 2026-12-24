@@ -9,8 +9,7 @@
 // as its `build_helpers` module so its unit tests keep running under
 // `cargo test -p material-design-3-examples --examples`. The helper
 // functions themselves are now only called from those tests (the driver
-// crate carries a matching `dead_code` allow). The file carries plain
-// `//` comments only (no inner `//!` attributes) and must not depend on
+// crate carries a matching `dead_code` allow). The file must not depend on
 // anything from the driver.
 
 use std::path::Path;
@@ -126,7 +125,7 @@ mod tests {
         assert!(!is_inner_allow_start("#![deny(clippy::all)]"));
         assert!(!is_inner_allow_start("#![allow]"));
         assert!(!is_inner_allow_start("#[allow(dead_code)]"));
-        // Doc comments and code are classified elsewhere in `build.rs`.
+        // Doc comments and code are not matched by this helper.
         assert!(!is_inner_allow_start("//! leading docs"));
         assert!(!is_inner_allow_start("fn gallery() {}"));
         assert!(!is_inner_allow_start("let x = 1; #![allow(dead_code)]"));

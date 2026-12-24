@@ -1,5 +1,4 @@
-//! Adaptive scaffold samples: navigation, list-detail, supporting pane, feed
-//! (MD3-F23 through MD3-F26).
+//! Adaptive scaffold samples: navigation and list-detail (MD3-F23, MD3-F24).
 
 use bevy::ecs::observer::On;
 use bevy::ecs::system::Query;

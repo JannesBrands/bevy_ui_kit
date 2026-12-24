@@ -1,5 +1,5 @@
-//! Caret positioning and single-line horizontal scrolling for
-//! Cupertino text fields (WP-5, C04/C05/C54 `scroll_padding` wiring).
+//! Caret positioning and scroll reveal for Cupertino text fields
+//! (WP-5, C04/C05/C54 `scroll_padding` wiring).
 //!
 //! The caret is an absolute node inside the field's stack
 //! (`super::text_field_stack`), so its position is fully derived here from
@@ -14,9 +14,10 @@
 //! the editable text and paints the caret into the (empty) text
 //! (`cupertino/text_field.dart:1398-1411,1563-1568`).
 //!
-//! On single-line fields the value lives in a horizontal foundation
-//! `ScrollView`. While the field is focused this system keeps the caret
-//! rect inside the viewport with a minimal-scroll adjustment.
+//! On single-line fields the value scrolls horizontally in a foundation
+//! `ScrollView`; multiline fields scroll vertically. While the field is
+//! focused this system keeps the caret rect inside the viewport with a
+//! minimal-scroll adjustment.
 //!
 //! The caret rect is inflated on both sides by the state's
 //! `scroll_padding_dp` (Flutter `scrollPadding`, default
@@ -36,10 +37,10 @@
 //! Manual host scrolling of a focused field is overridden by the next
 //! reveal pass: the caret must stay visible while editing, as in Flutter.
 //!
-//! The system also maintains the stack's reserved one-line height
-//! (`min_height` from the value insets plus the laid-out line height),
-//! which replaces the height the in-flow placeholder used to give an
-//! empty field before the stacking change (C04).
+//! The system also maintains the stack's reserved height (`min_height`
+//! from the value insets plus the laid-out line height, for one line or
+//! `min_lines` on multiline fields), which replaces the height the in-flow
+//! placeholder used to give an empty field before the stacking change (C04).
 
 use super::text_field::text_justify;
 use super::text_field_handles::{

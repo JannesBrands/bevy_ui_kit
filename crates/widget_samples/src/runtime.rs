@@ -33,7 +33,7 @@ pub struct SampleContext<'a, 'w, 's> {
     pub commands: &'a mut Commands<'w, 's>,
     /// Root entity of the active sample (a full-viewport node).
     pub parent: Entity,
-    /// Host options parsed from the URL.
+    /// Host options for this sample run.
     pub env: &'a SampleEnv,
     /// Active Material 3 theme snapshot (material family builds only).
     #[cfg(feature = "runtime-material")]

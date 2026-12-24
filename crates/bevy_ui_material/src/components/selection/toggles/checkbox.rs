@@ -362,7 +362,7 @@ impl Md3Checkbox {
     ///
     /// The returned entity carries [`Md3CheckboxState`], the widget behaviour,
     /// theme roles, and accessibility metadata. A rendered child node provides
-    /// the 20 dp indicator inside the 48 dp touch target.
+    /// the 18 dp indicator inside the 48 dp touch target.
     #[must_use]
     #[allow(
         clippy::too_many_lines,

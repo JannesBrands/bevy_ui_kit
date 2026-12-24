@@ -314,7 +314,7 @@ mod tests {
         truncate_graphemes,
     };
 
-    /// `a` followed by `a` + combining acute (U+0301) followed by `b`:
+    /// `x` followed by `a` + combining acute (U+0301) followed by `b`:
     /// extended grapheme boundaries at bytes 0, 1, 4, and 5.
     const COMBINING: &str = "xa\u{301}b";
 

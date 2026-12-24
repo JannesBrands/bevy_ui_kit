@@ -232,9 +232,8 @@ impl Locale {
     ///
     /// Limits: this cannot see CLDR likely-subtag maximization.
     ///
-    /// Exotic combinations (e.g. a language whose default script
-    /// differs from the listed one, like `sd-Deva` without a script
-    /// subtag) follow the language list, and unlisted RTL languages
+    /// Without a script subtag, the language list decides, even for
+    /// languages that use more than one script. Unlisted RTL languages
     /// default to LTR.
     ///
     /// Hosts that need exact CLDR behaviour should resolve the script

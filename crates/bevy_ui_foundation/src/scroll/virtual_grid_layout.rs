@@ -12,9 +12,9 @@
 //! non-positive values fall back to the grid's uniform `row_extent_px`).
 //!
 //! A row's height is the maximum resolved extent of its items;
-//! `row_starts` / `row_tops` prefix tables make visible-window range
-//! lookups binary-search fast while the uniform `VirtualGridState` path
-//! keeps O(1) arithmetic without allocating a plan.
+//! `row_item_starts` / `row_tops_px` prefix tables make visible-window
+//! range lookups binary-search fast while the uniform
+//! `VirtualGridState` path keeps O(1) arithmetic without allocating a plan.
 
 use super::virtual_common::sanitized_item_extent_px;
 use crate::numeric::{finite_or, non_negative_or, usize_to_f32};
@@ -185,8 +185,8 @@ impl VirtualGridLayout {
         if !row_items.is_empty() {
             finish_row(&mut layout, &mut row_items, &mut top, item_count);
         }
-        // Every placement's row `top_px` was provisional (the row top
-        // is known before its height, so it is already correct).
+        // Each placement's `top_px` is the row top, which is known
+        // before the row height.
         layout
     }
 

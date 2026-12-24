@@ -85,7 +85,7 @@ pub const BANNER_ACTION_BAR_PADDING_DP: f32 = 8.0;
 
 /// Maximum text scale factor applied to the banner content and actions.
 ///
-/// Flutter wraps the content (and the single-row action bar) in
+/// Flutter wraps the content and the action bar in
 /// `MediaQuery.withClampedTextScaling(maxScaleFactor:
 /// _kMaxContentTextScaleFactor)` with `_kMaxContentTextScaleFactor = 1.5`
 /// (`material/banner.dart:26,404-420`), so larger accessibility scales do

@@ -193,8 +193,8 @@ impl CupertinoContextMenuState {
     /// It uses per-edge `2 * distance / extent` factors, with the
     /// smallest winning, clamped into `1.02..=1.15`.
     ///
-    /// Degenerate geometry (no layout yet) falls back to the
-    /// unclamped open scale.
+    /// Degenerate geometry (no layout yet) falls back to
+    /// [`CUPERTINO_CONTEXT_MENU_OPEN_SCALE`].
     #[must_use]
     pub fn open_scale_for(
         child_center: Vec2,

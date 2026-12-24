@@ -1,5 +1,5 @@
 //! Runtime flex helpers: `MainAxisSize.max` fill, flex-child tightening,
-//! loose-flexible shrink-wrap, and the non-flex shrink pin.
+//! loose-flexible shrink-wrap, the non-flex shrink pin, and baseline alignment.
 //!
 //! Flutter's flex renderer hands every child constraints derived from the
 //! incoming constraints (`rendering/flex.dart`): `_constraintsForFlexChild`
@@ -172,7 +172,7 @@ const MAX_UNBOUNDED_WALK: usize = 64;
 /// `update_overflow_bars_system` (an `Update` registration measures the
 /// previous frame instead).
 ///
-/// The four behaviours, mirroring `rendering/flex.dart`:
+/// The five behaviours, mirroring `rendering/flex.dart`:
 ///
 /// - **`MainAxisSize.max` fill (bounded parents only).** A container whose
 ///   main-axis extent is `auto` or `100%` (the spawn state for a default

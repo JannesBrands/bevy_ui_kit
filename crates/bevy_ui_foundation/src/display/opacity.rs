@@ -21,11 +21,11 @@ use bevy::ui::{BackgroundColor, BorderColor, BoxShadow, Outline, ShadowStyle};
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
-/// Local opacity requested for a node, clamped into `0.0..=1.0`.
+/// Local opacity requested for a node.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 #[require(EffectiveOpacity)]
 pub struct UiOpacity(
-    /// Requested local opacity in `0.0..=1.0`.
+    /// Requested local opacity, clamped to `0.0..=1.0` when applied.
     pub f32,
 );
 

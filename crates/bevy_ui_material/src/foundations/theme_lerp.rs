@@ -171,6 +171,8 @@ impl Md3Theme {
     ///   colours, see the module docs).
     /// - The typography aggregate, slot-wise (`Typography.lerp`,
     ///   `theme_data.dart:1986`).
+    /// - The `text_theme` and `primary_text_theme` slots, slot-wise
+    ///   (`TextTheme.lerp`, `text_theme.dart:673-694`).
     ///
     /// Discrete fields flip at the midpoint (`t < 0.5` keeps this
     /// theme's value), exactly like Flutter's `t < 0.5 ? a : b` fields:
@@ -178,10 +180,11 @@ impl Md3Theme {
     /// - Appearance mode and its system hint.
     /// - The preset contrast enum (the continuous value above is what
     ///   scheme generation reads).
-    /// - Scheme variant, reduced-motion flag, layout direction, locale,
-    ///   and the pointer-profile hint.
+    /// - Scheme variant, platform, reduced-motion flag, layout direction,
+    ///   locale, and the pointer-profile hint.
     /// - `materialTapTargetSize` (`theme_data.dart:1956`).
     /// - `splashFactory` (`theme_data.dart:1960`, WP-28-1/MAT-09).
+    /// - Font family names (`theme_data.dart:1938-1986`).
     ///
     /// Component-theme fields blend through their per-type counterparts
     /// (`theme_data.dart:1989-2070`; WP-24-5, see [`lerp_component_theme`]).

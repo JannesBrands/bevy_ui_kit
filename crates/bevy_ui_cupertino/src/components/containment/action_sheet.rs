@@ -487,7 +487,7 @@ impl ModalDismiss for CupertinoActionSheetState {
 /// Contract: `RequestClose` (barrier tap / Escape) only *starts* the
 /// slide-down — during the exit the barrier is non-pickable and the
 /// modal tab group is dropped, and this event fires from the step
-/// system exactly when the spring settles.
+/// system exactly when the exit settles at zero progress.
 ///
 /// The event is never swallowed on the way in (`RequestClose` still
 /// propagates), and the sheet is not auto-despawned.
@@ -1380,8 +1380,8 @@ pub fn sync_cupertino_action_sheet_geometry_system(
     }
 }
 
-/// Advances every action sheet's standard spring and mirrors it into the
-/// barrier alpha and the layout's slide-up translation.
+/// Advances every action sheet's entry or exit animation and mirrors it
+/// into the barrier alpha and the layout's slide-up translation.
 ///
 /// Also derives the actions scroller's constraint-dependent minimum
 /// height ([`action_sheet_actions_min_height_dp`]) from the laid-out

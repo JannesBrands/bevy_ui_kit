@@ -159,8 +159,7 @@ pub struct Md3CarouselItemOverlay {
 }
 
 impl Md3CarouselItemOverlay {
-    /// Creates an empty overlay (every state falls back to the
-    /// `onSurface` token defaults).
+    /// Creates an empty overlay with no per-state tint set.
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -340,7 +339,7 @@ pub(super) const fn wrapped_index_for(item_count: usize, index: usize, infinite:
 
 /// Logical extent of one full item cycle in dp: every item plus one
 /// gap per item (the gap between the last item and the wrapped first
-/// item). Infinite offsets are normalized into `0..cycle`.
+/// item). Infinite offsets wrap within this range.
 pub(super) const fn cycle_extent_for(state: &Md3CarouselState, viewport_main: f32) -> f32 {
     if state.item_count == 0 {
         0.0
@@ -938,7 +937,7 @@ pub(crate) fn sync_carousel_item_widths_system(
 }
 
 /// Keeps the materialized item entities of a lazy carousel equal to
-/// the ±2 window around the active index.
+/// the configured window around the active index.
 ///
 /// Runs every frame over lazy carousels (registered by
 /// [`super::super::Md3ContainmentPlugin`]) but only touches a

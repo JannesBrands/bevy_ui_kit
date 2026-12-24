@@ -576,7 +576,7 @@ const fn add_inset(base: Val, inset_dp: f32) -> Val {
 /// `extend_height`/`extend_width` only grow a fixed pixel extent:
 /// writing `Px(inset)` over an `Auto` height/width would collapse the
 /// content-sized geometry instead of keeping it (ADAPT-12). Padding
-/// and pixel minimum sizes still fold through `add_inset`.
+/// folds through `split_padding_addition`.
 const fn add_px_extent(base: Val, inset_dp: f32) -> Val {
     match base {
         Val::Px(value) => Val::Px(value + inset_dp),

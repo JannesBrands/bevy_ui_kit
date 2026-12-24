@@ -261,9 +261,8 @@ impl Md3SegmentedStyle {
         }
     }
 
-    /// Resolved fill of a segment in the given selection state: the
-    /// selected override, else `secondaryContainer` while selected and
-    /// transparent while unselected.
+    /// Resolved fill for a selected segment: the selected override, else
+    /// `secondaryContainer`.
     pub(super) fn selected_container(&self, scheme: &Md3ColorScheme) -> Color {
         self.selected_container_color
             .unwrap_or_else(|| scheme.color(SemanticToken::SecondaryContainer))

@@ -2,10 +2,11 @@
 //! WP-12/AC1+AC2).
 //!
 //! The state machine follows Flutter's `RawAutocomplete`: opening
-//! highlights the first option, arrows move without wrapping,
-//! Page keys step four, Ctrl chords jump to the ends, Escape closes
-//! only the pane (text stays), and Enter selects the highlight (or
-//! the first option, or submits the query when nothing matches).
+//! highlights the first option. While open, arrows move without wrapping,
+//! Page keys step four, and Ctrl chords jump to the ends. When closed,
+//! arrow, Page, and Ctrl keys open at the first row. Escape closes only the
+//! pane (text stays), and Enter selects the highlight (or the first option,
+//! or submits the query when nothing matches).
 //! Widget wiring (field, pane, observers) lives in
 //! [`super::autocomplete`].
 

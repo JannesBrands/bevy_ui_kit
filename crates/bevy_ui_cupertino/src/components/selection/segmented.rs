@@ -454,8 +454,8 @@ impl CupertinoSegmentedControlState {
         true
     }
 
-    /// Advances every segment colour fade and reports whether any segment
-    /// is still fading (so callers repaint only while needed).
+    /// Advances every segment colour fade and reports whether any fade
+    /// changed this frame (so callers repaint only while needed).
     #[must_use]
     pub fn advance(&mut self, dt_secs: f32, reduced_motion: bool) -> bool {
         let mut changed = false;

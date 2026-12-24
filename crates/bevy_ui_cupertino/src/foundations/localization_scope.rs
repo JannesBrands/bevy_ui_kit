@@ -342,9 +342,10 @@ pub(crate) struct CupertinoLocalizationInputs<'w, 's> {
 }
 
 impl CupertinoLocalizationInputs<'_, '_> {
-    /// Drains the scope-removal store and reports whether the global
-    /// resource, its presence, any localization scope, or a hierarchy
-    /// parent relation changed since the previous run.
+    /// Drains scope-removal messages and reports whether localization inputs changed.
+    ///
+    /// This includes the first run, global localizations, overrides, theme, scope
+    /// presence or content, removed scopes, and parent changes.
     pub(crate) fn changed(&mut self) -> bool {
         let first_run = self.previous_presence.is_none();
         let present = self.localizations.is_some();

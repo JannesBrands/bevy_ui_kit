@@ -9,7 +9,7 @@ pub(super) use super::super::shared::{
     spawn_text_weighted, wrap_text,
 };
 
-/// Recursively finds the first `Text` descendant of `root` matching `predicate`.
+/// Returns the text of a non-empty `Text` descendant of `root`, if any.
 pub(super) fn find_text_child(
     root: Entity,
     children: &Query<&Children>,
