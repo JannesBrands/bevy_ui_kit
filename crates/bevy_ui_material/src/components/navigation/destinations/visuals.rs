@@ -2,10 +2,10 @@
 
 use super::animation::{Md3DestinationSelectionAnimation, Md3NavigationDrawerTransition};
 use super::model::{
-    Md3NavigationDrawerBarrier, Md3NavigationDrawerEdgeStrip, Md3NavigationIcon,
-    Md3NavigationIndicator, Md3NavigationIndicatorStyle, Md3NavigationItem, Md3NavigationLabel,
-    Md3NavigationLabelBehavior, Md3NavigationRailIndicator, Md3NavigationScrim, Md3NavigationState,
-    NAVIGATION_BAR_LABEL_GAP_DP,
+    Md3NavigationDrawerBarrier, Md3NavigationDrawerEdgeStrip, Md3NavigationDrawerPlacement,
+    Md3NavigationIcon, Md3NavigationIndicator, Md3NavigationIndicatorStyle, Md3NavigationItem,
+    Md3NavigationLabel, Md3NavigationLabelBehavior, Md3NavigationRailIndicator, Md3NavigationScrim,
+    Md3NavigationState, NAVIGATION_BAR_LABEL_GAP_DP,
 };
 use super::spawn::Md3NavigationIconSelection;
 use crate::components::actions::buttons::md3_icon_glyph;
@@ -483,6 +483,17 @@ pub(super) fn drawer_owner_of(
     }
 }
 
+/// Sign of the horizontal drag that opens `owner`'s drawer: `1.0` when it is
+/// docked to the left edge, `-1.0` when it is docked to the right edge.
+fn drawer_open_direction(
+    placements: &Query<&Md3NavigationDrawerPlacement>,
+    owner: Entity,
+    rtl: bool,
+) -> f32 {
+    let placement = placements.get(owner).copied().unwrap_or_default();
+    if placement.docks_left(rtl) { 1.0 } else { -1.0 }
+}
+
 /// Drags a navigation drawer panel (Flutter's panel drag, `drawer.dart:742`).
 ///
 /// The drag moves the settle progress directly; `drawer_open` follows the
@@ -500,6 +511,7 @@ pub(super) fn on_drawer_pointer_drag(
     theme: Option<Res<Md3Theme>>,
     mut states: Query<&mut Md3NavigationState>,
     mut drawers: Query<&mut Md3NavigationDrawerTransition>,
+    placements: Query<&Md3NavigationDrawerPlacement>,
     space: PointerSpace,
 ) {
     let distance = space.to_dp(drag.distance);
@@ -517,7 +529,7 @@ pub(super) fn on_drawer_pointer_drag(
     let rtl = theme
         .as_deref()
         .is_some_and(|theme| theme.direction.is_rtl());
-    let factor = if rtl { -1.0 } else { 1.0 };
+    let factor = drawer_open_direction(&placements, owner, rtl);
     // Md3NavigationDrawerTransition::drag_by converts dp to progress by
     // the configured drawer width and applies the drag-start behaviour
     // (NAV-F6): Down replays the total distance, Start the delta.
@@ -562,8 +574,8 @@ pub(super) fn on_drawer_pointer_drag_end(
 ///
 /// The strip is a sibling of the panel, so the owner comes from its
 /// [`Md3NavigationDrawerEdgeStrip`] link; the progress/fling math is the
-/// panel drag's ([`Md3NavigationDrawerTransition::drag_by`]). Dragging right
-/// in LTR (left in RTL) reveals the panel following the finger — in
+/// panel drag's ([`Md3NavigationDrawerTransition::drag_by`]). Dragging away
+/// from the docked edge reveals the panel following the finger — in
 /// squeeze mode the panel's scaled edge tracks the same travel
 /// (md-nav WP-15, NAV-13).
 pub(super) fn on_drawer_edge_strip_pointer_drag(
@@ -573,6 +585,7 @@ pub(super) fn on_drawer_edge_strip_pointer_drag(
     theme: Option<Res<Md3Theme>>,
     mut states: Query<&mut Md3NavigationState>,
     mut drawers: Query<&mut Md3NavigationDrawerTransition>,
+    placements: Query<&Md3NavigationDrawerPlacement>,
     space: PointerSpace,
 ) {
     let distance = space.to_dp(drag.distance);
@@ -599,7 +612,7 @@ pub(super) fn on_drawer_edge_strip_pointer_drag(
     let rtl = theme
         .as_deref()
         .is_some_and(|theme| theme.direction.is_rtl());
-    let factor = if rtl { -1.0 } else { 1.0 };
+    let factor = drawer_open_direction(&placements, owner, rtl);
     let delta_dp = delta.x * factor;
     let distance_dp = distance.x * factor;
     let dt = time.as_deref().map_or(0.0, Time::delta_secs);

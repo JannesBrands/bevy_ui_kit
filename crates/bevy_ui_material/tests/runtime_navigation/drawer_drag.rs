@@ -19,8 +19,9 @@ use bevy::prelude::Node;
 use bevy::ui::{BackgroundColor, Display, PositionType, UiTransform, Val};
 
 use bevy_ui_material::components::navigation::{
-    Md3NavigationDrawer, Md3NavigationDrawerEdgeStrip, Md3NavigationDrawerRevealMode,
-    Md3NavigationDrawerVariant, Md3NavigationState, NAVIGATION_DRAWER_EDGE_DRAG_WIDTH_DP,
+    Md3NavigationDrawer, Md3NavigationDrawerEdgeStrip, Md3NavigationDrawerPlacement,
+    Md3NavigationDrawerRevealMode, Md3NavigationDrawerVariant, Md3NavigationState,
+    NAVIGATION_DRAWER_EDGE_DRAG_WIDTH_DP,
 };
 
 use bevy_ui_material::foundations::theme::{LayoutDirection, Md3Theme};
@@ -802,4 +803,43 @@ fn children_of_items(app: &App, drawer: Entity) -> Vec<Entity> {
         .collect();
     items.sort_by_key(|(_, index)| *index);
     items.into_iter().map(|(entity, _)| entity).collect()
+}
+
+#[test]
+fn end_drawer_opens_leftwards_from_its_strip_and_closes_rightwards() {
+    let mut app = test_app_with_keyboard();
+    let drawer = spawn_ui(&mut app, |parent, theme| {
+        Md3NavigationDrawer::new(destinations(3))
+            .variant(Md3NavigationDrawerVariant::Modal)
+            .placement(Md3NavigationDrawerPlacement::End)
+            .open(false)
+            .reveal_mode(Md3NavigationDrawerRevealMode::Translation)
+            .spawn(parent, theme)
+    });
+    app.update();
+    let strip = drawer_edge_strips(&mut app)[0];
+    assert_eq!(drawer_translation_x(&app, drawer), 304.0);
+
+    app.world_mut().trigger(PointerDrag {
+        entity: strip,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: bevy::math::Vec2::new(-200.0, 0.0),
+        delta: bevy::math::Vec2::new(-200.0, 0.0),
+    });
+    app.update();
+    let opened = drawer_translation_x(&app, drawer);
+    assert!((opened - 104.0).abs() < 2.0, "got {opened}");
+
+    // The panel drag uses the same direction: rightwards closes it again.
+    app.world_mut().trigger(PointerDrag {
+        entity: drawer,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: bevy::math::Vec2::new(100.0, 0.0),
+        delta: bevy::math::Vec2::new(100.0, 0.0),
+    });
+    app.update();
+    let closing = drawer_translation_x(&app, drawer);
+    assert!((closing - 204.0).abs() < 2.0, "got {closing}");
 }
