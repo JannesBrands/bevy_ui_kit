@@ -682,6 +682,8 @@ pub(crate) fn resolve_target(
         && !object.contains_key("type")
         && !object.contains_key("tooltip")
         && !object.contains_key("within")
+        && !object.contains_key("label")
+        && !object.contains_key("icon")
     {
         let (x, y) = point_pair(spec, window, None)?;
         return Some(TargetHit {
