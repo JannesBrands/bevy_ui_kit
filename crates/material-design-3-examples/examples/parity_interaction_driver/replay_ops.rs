@@ -208,13 +208,8 @@ pub(crate) fn build_phase_ops(
             let press_wait = if phase.timed { 0.016 } else { 0.05 };
             // Flutter semantics (parity_interaction_driver_test.dart):
             // the MAIN frame is always captured after release +
-            // settle; `capture_before_release` only adds the
-            // `<phase>_PressDown` extra frame before release. (An
-            // earlier change made the main frame the before-release
-            // instant — that hid release effects like dialog opening
-            // and diverged from every Flutter main frame.)
-            let main_before_release = false;
-            let mut main_captured = false;
+            // settle; `capture_before_release == true` only adds the
+            // `<phase>_PressDown` extra frame before release.
             for repetition in 0..repetitions {
                 if repetition == 0 {
                     ops.push_back(MicroOp::Move(departure));
@@ -224,15 +219,11 @@ pub(crate) fn build_phase_ops(
                 ops.push_back(MicroOp::Wait(press_wait));
                 ops.push_back(MicroOp::Press);
                 ops.push_back(MicroOp::Wait(phase.delay_ms.max(press_wait)));
-                if main_before_release {
+                if captures_pressdown_before_release(phase.action, phase.capture_before_release) {
                     ops.push_back(MicroOp::Capture {
                         path: pressed_path.clone(),
                         label: format!("{}_PressDown", phase.slug),
                     });
-                    if repetition + 1 == repetitions {
-                        capture_phase(&mut ops);
-                        main_captured = true;
-                    }
                 }
                 ops.push_back(MicroOp::Release);
                 if repetition + 1 < repetitions {
@@ -249,9 +240,7 @@ pub(crate) fn build_phase_ops(
                 settle.max(0.35) + 0.016
             };
             ops.push_back(MicroOp::Wait(click_settle));
-            if !main_captured {
-                capture_phase(&mut ops);
-            }
+            capture_phase(&mut ops);
         }
         Action::LongPress => {
             // Flutter holds 700 ms by default and captures the held
@@ -269,7 +258,7 @@ pub(crate) fn build_phase_ops(
             ops.push_back(MicroOp::Wait(0.05));
             ops.push_back(MicroOp::Press);
             ops.push_back(MicroOp::Wait(hold));
-            if phase.capture_before_release != Some(false) {
+            if captures_pressdown_before_release(Action::LongPress, phase.capture_before_release) {
                 ops.push_back(MicroOp::Capture {
                     path: pressed_path.clone(),
                     label: format!("{}_PressDown", phase.slug),
@@ -402,21 +391,17 @@ pub(crate) fn build_phase_ops(
                 ops.push_back(MicroOp::MoveWait(start.lerp(end, t), step_seconds));
             }
             // Same main-frame semantics as clicks (see above): the
-            // main frame is post-release + settle; the PressDown
-            // extra (mid-drag instant) is kept alongside it.
-            let main_before_release = false;
-            if main_before_release {
+            // main frame is post-release + settle; the PressDown extra
+            // is emitted before release when the Flutter driver would.
+            if captures_pressdown_before_release(Action::Drag, phase.capture_before_release) {
                 ops.push_back(MicroOp::Capture {
                     path: pressed_path.clone(),
                     label: format!("{}_PressDown", phase.slug),
                 });
-                capture_phase(&mut ops);
             }
             ops.push_back(MicroOp::Release);
             ops.push_back(MicroOp::Wait(settle.max(0.05)));
-            if !main_before_release {
-                capture_phase(&mut ops);
-            }
+            capture_phase(&mut ops);
         }
         Action::Wheel => {
             ops.push_back(MicroOp::Move(departure));
@@ -757,12 +742,25 @@ pub(crate) fn observe_cupertino<E>(
     );
 }
 
+/// Whether this action should emit the extra `<phase>_PressDown` frame
+/// before release. Matches the Flutter parity driver:
+/// - click: only when `capture_before_release` is explicitly `true`
+/// - drag/long_press: unless `capture_before_release` is explicitly `false`
+fn captures_pressdown_before_release(action: Action, capture_before_release: Option<bool>) -> bool {
+    match action {
+        Action::Click | Action::DoubleClick => capture_before_release == Some(true),
+        Action::Drag | Action::LongPress => capture_before_release != Some(false),
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
-        CallbackLog, anchor_point, cupertino_slider_thumb_start, offset_from_move_by, push_event,
-        synthetic_keyboard_input,
+        CallbackLog, anchor_point, captures_pressdown_before_release, cupertino_slider_thumb_start,
+        offset_from_move_by, push_event, synthetic_keyboard_input,
     };
+    use crate::scenario::Action;
     use bevy::input::ButtonState;
     use bevy::input::keyboard::{Key, KeyCode};
     use bevy::prelude::*;
@@ -935,5 +933,50 @@ mod tests {
         assert_eq!(event["entity"], format!("{entity:?}"));
         assert_eq!(event["widget"], "Save");
         assert_eq!(event["backend"], "bevy");
+    }
+
+    #[test]
+    fn pressdown_capture_matches_flutter_capture_before_release_rules() {
+        // Click: only when explicitly true (Flutter `== true`).
+        assert!(captures_pressdown_before_release(Action::Click, Some(true)));
+        assert!(!captures_pressdown_before_release(
+            Action::Click,
+            Some(false)
+        ));
+        assert!(!captures_pressdown_before_release(Action::Click, None));
+        assert!(captures_pressdown_before_release(
+            Action::DoubleClick,
+            Some(true)
+        ));
+        assert!(!captures_pressdown_before_release(
+            Action::DoubleClick,
+            None
+        ));
+
+        // Drag: unless explicitly false (Flutter `!= false`, default true).
+        assert!(captures_pressdown_before_release(Action::Drag, Some(true)));
+        assert!(captures_pressdown_before_release(Action::Drag, None));
+        assert!(!captures_pressdown_before_release(
+            Action::Drag,
+            Some(false)
+        ));
+
+        // Long press: same default-true rule.
+        assert!(captures_pressdown_before_release(
+            Action::LongPress,
+            Some(true)
+        ));
+        assert!(captures_pressdown_before_release(Action::LongPress, None));
+        assert!(!captures_pressdown_before_release(
+            Action::LongPress,
+            Some(false)
+        ));
+
+        // Non-press actions never emit a pressdown frame.
+        assert!(!captures_pressdown_before_release(
+            Action::Hover,
+            Some(true)
+        ));
+        assert!(!captures_pressdown_before_release(Action::Wait, Some(true)));
     }
 }
