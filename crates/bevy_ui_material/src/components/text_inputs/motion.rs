@@ -646,13 +646,19 @@ const FINAL_LABEL_SCALE: f32 = 0.75;
 
 /// Height of the floating-label layout row in device-independent pixels.
 ///
-/// Flutter allocates `contentPadding.top + floatingLabelHeight` above the
-/// input line. For the M3 filled field that is `8 + (4 + 0.75 * 16) = 24`.
+/// Flutter has the input line of the M3 filled field, 24 dp high, below
+/// `contentPadding.top + floatingLabelHeight = 8 + (4 + 0.75 * 16) = 24`.
+/// The input line is [`VALUE_ROW_HEIGHT_DP`] here, so the row takes the
+/// upper half of the difference and the value has the same centre, 36 dp.
+/// With the padding and the border the field fits into its 56 dp.
 ///
-/// The gallery's hand-tuned shell uses a 22 dp label row plus its own 7/8
-/// dp top padding, which the crate mirrors so both rasterizers land on the
-/// same rows.
-pub(super) const LABEL_ROW_HEIGHT_DP: f32 = 22.0;
+/// This is also the line height of the floating label
+/// ([`LABEL_LINE_HEIGHT_FACTOR`]).
+pub(super) const LABEL_ROW_HEIGHT_DP: f32 = 18.0;
+
+/// Line height of the label of a filled field, relative to its font size:
+/// `24 / 16` as `bodyLarge` in the M3 type scale.
+pub(super) const LABEL_LINE_HEIGHT_FACTOR: f32 = 1.5;
 
 /// Height of the value/input line in device-independent pixels.
 ///
@@ -673,9 +679,9 @@ pub(super) const FOOTER_HEIGHT_DP: f32 = 15.0;
 
 /// Vertical distance between the inline and the floated label position.
 ///
-/// One label row plus the gap to the input line: the inline label sits on the
-/// value line, the floated label above it.
-pub(super) const INLINE_LABEL_OFFSET_DP: f32 = 22.0;
+/// The inline label is in the centre of the field: its line of 24 dp starts
+/// at 16 dp in the field of 56 dp, 8 dp below the floated one.
+pub(super) const INLINE_LABEL_OFFSET_DP: f32 = 8.0;
 
 /// Resolves the label font size and vertical offset for `progress`.
 pub(super) fn label_visual(progress: f32, font_size: f32) -> (f32, f32) {

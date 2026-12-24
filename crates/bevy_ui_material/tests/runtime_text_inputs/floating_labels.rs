@@ -247,7 +247,7 @@ fn floating_label_scales_and_travels_and_hides_the_inline_hint() {
     );
     assert_eq!(text_content(&app, hint).expect("text content"), "Value");
     assert!((font_px(&app, label) - 16.0).abs() < EPSILON);
-    assert!((translate_y(&app, label) - 22.0).abs() < EPSILON);
+    assert!((translate_y(&app, label) - 8.0).abs() < EPSILON);
     assert!(
         component::<TextColor>(&app, hint).0.alpha() < EPSILON,
         "the inline label suppresses the hint"
@@ -276,7 +276,7 @@ fn floating_label_scales_and_travels_and_hides_the_inline_hint() {
         font_px(&app, label)
     );
     assert!(
-        (translate_y(&app, label) - 5.0).abs() < 0.3,
+        (translate_y(&app, label) - 1.8).abs() < 0.1,
         "label offset follows the eased travel, got {}",
         translate_y(&app, label)
     );
@@ -316,7 +316,7 @@ fn floating_label_scales_and_travels_and_hides_the_inline_hint() {
             < EPSILON
     );
     assert!((font_px(&app, label) - 16.0).abs() < EPSILON);
-    assert!((translate_y(&app, label) - 22.0).abs() < EPSILON);
+    assert!((translate_y(&app, label) - 8.0).abs() < EPSILON);
 }
 
 /// Returns the pixel x translation of a UI node.

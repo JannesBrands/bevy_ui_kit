@@ -519,6 +519,8 @@ pub(super) fn clear_button_node(visible: bool) -> Node {
     Node {
         width: Val::Px(24.0),
         height: Val::Px(24.0),
+        // Higher than the value row, which must not grow with the button.
+        margin: UiRect::vertical(Val::Px(-2.0)),
         display: if visible {
             Display::Flex
         } else {
