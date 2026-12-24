@@ -146,7 +146,6 @@ pub(super) fn spawn_stage(
                 align_items: AlignItems::Stretch,
                 overflow: Overflow::clip(),
                 border: UiRect::all(Val::Px(1.0)),
-                border_radius: BorderRadius::all(Val::Px(12.0)),
                 ..default()
             },
             BorderColor::all(Color::srgb(0.78, 0.78, 0.82)),
