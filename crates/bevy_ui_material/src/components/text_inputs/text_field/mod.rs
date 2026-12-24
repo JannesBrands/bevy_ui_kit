@@ -34,8 +34,8 @@ use super::interaction::{on_clear_action_activate, on_clear_action_click};
 use super::labels::{Md3BuiltInLabel, md3_builtin_label};
 use super::markers::{
     Md3NativeTextInput, Md3TextFieldClearButton, Md3TextFieldCounterText, Md3TextFieldHoverLayer,
-    Md3TextFieldSupportingText, Md3TextFieldValueText, Md3TextFieldVariant, clear_button_node,
-    clear_button_visibility,
+    Md3TextFieldSupportingText, Md3TextFieldValueText, Md3TextFieldVariant, clear_button_icon,
+    clear_button_node, clear_button_visibility,
 };
 use super::motion::{
     FOOTER_HEIGHT_DP, FOOTER_TOP_GAP_DP, Md3TextFieldMotion, hint_target, label_is_floating,
@@ -1246,14 +1246,14 @@ impl Md3TextField {
                                     clear.observe(on_clear_action_click);
                                     clear.observe(on_clear_action_activate);
                                     clear.with_children(|glyph| {
-                                        glyph.spawn((
-                                            Text::new("\u{2715}"),
-                                            TextFont {
-                                                font_size: FontSize::Px(small_font_size),
-                                                ..TextFont::default()
-                                            },
-                                            TextColor(clear_color),
-                                        ));
+                                        let size = if self.is_dense { 18.0 } else { 24.0 };
+                                        let mut icon =
+                                            glyph.spawn(clear_button_icon(size, clear_color));
+                                        if !disabled {
+                                            icon.insert(ThemeTextColor::new(
+                                                SemanticToken::OnSurfaceVariant,
+                                            ));
+                                        }
                                     });
                                 }
                             });

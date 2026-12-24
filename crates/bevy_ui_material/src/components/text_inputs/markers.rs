@@ -1,6 +1,7 @@
 //! Marker components of the text field and search widgets.
 
 use bevy::color::{Alpha, Color};
+use bevy::ecs::bundle::Bundle;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
@@ -8,7 +9,7 @@ use bevy::ecs::system::Commands;
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::prelude::Visibility;
-use bevy::text::{FontSize, Justify, TextColor, TextFont, TextLayout};
+use bevy::text::{FontSize, Justify, LineHeight, TextColor, TextFont, TextLayout};
 use bevy::ui::widget::Text;
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderRadius, Display, JustifyContent, Node, PositionType,
@@ -18,7 +19,8 @@ use bevy_ui_foundation::{
     IntoUiElement, ScrollAxis, ScrollPhysics, ScrollView, ScrollViewState, Styled,
 };
 
-use crate::core::assets::Md3ButtonIcon;
+use crate::components::actions::buttons::md3_icon_glyph;
+use crate::core::assets::{Md3ButtonIcon, Md3IconId};
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::theme::{ThemeBackgroundColor, ThemeColorAlpha, ThemeTextColor};
 
@@ -533,6 +535,23 @@ pub(super) fn clear_button_node(visible: bool) -> Node {
     }
 }
 
+/// The Close icon of a clear action with `size` in dp. As in Flutter, it does
+/// not follow the text scale, because its button does not either.
+pub(super) fn clear_button_icon(size: f32, color: Color) -> impl Bundle {
+    let icon = Md3IconId::Close;
+    (
+        Text::new(md3_icon_glyph(&icon)),
+        Md3ButtonIcon { icon },
+        TextFont {
+            font_size: FontSize::Px(size),
+            ..TextFont::default()
+        },
+        LineHeight::Px(size),
+        TextColor(color),
+        ThemeColorAlpha::new(1.0),
+    )
+}
+
 /// Visibility of a clear action that is visible only while `visible`.
 pub(super) const fn clear_button_visibility(visible: bool) -> Visibility {
     if visible {
@@ -696,7 +715,7 @@ pub(super) fn spawn_text_field_affix(
     is_prefix: bool,
     slot: Option<Entity>,
     affix_text: &str,
-    icon: Option<&crate::core::assets::Md3IconId>,
+    icon: Option<&Md3IconId>,
     font_size: f32,
     color: Color,
     token: Option<SemanticToken>,

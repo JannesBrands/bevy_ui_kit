@@ -4,7 +4,7 @@ use super::common::{
 };
 
 use super::{
-    blur, click_pointer, find_marked, focus, observe_text_changed, press_clear_glyph,
+    blur, click_pointer, descendants, find_marked, focus, observe_text_changed, press_clear_glyph,
     press_select_all, press_with_modifiers, release_clear_glyph, with_field_state,
 };
 
@@ -13,6 +13,7 @@ use std::assert_matches;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::observer::On;
 use bevy::input::keyboard::{Key, KeyCode};
@@ -20,10 +21,12 @@ use bevy::input_focus::{FocusCause, InputFocus};
 
 use bevy::prelude::{Node, Visibility};
 
+use bevy::text::{FontSize, TextFont};
+use bevy::ui::widget::Text;
 use bevy::ui::{BorderColor, BorderRadius, UiRect, Val};
 
 use bevy_ui_material::components::text_inputs::{
-    Md3NativeTextInput, Md3TextField, Md3TextFieldCaret, Md3TextFieldClearButton,
+    Md3NativeTextInput, Md3Search, Md3TextField, Md3TextFieldCaret, Md3TextFieldClearButton,
     Md3TextFieldVariant, Md3TextSelectionAction, Md3TextSelectionActionRequested,
     Md3TextSelectionToolbar, Md3TextSelectionToolbarButton,
 };
@@ -31,8 +34,8 @@ use bevy_ui_material::components::text_inputs::{
 use bevy_ui_material::core::a11y::Md3A11yMeta;
 
 use bevy_ui_material::{
-    ElevationLevel, Md3Theme, SemanticToken, ThemeBackgroundColor, ThemeBorderColor,
-    ThemeElevation, ThemeTextColor,
+    ElevationLevel, Md3ButtonIcon, Md3IconId, Md3Theme, SemanticToken, ThemeBackgroundColor,
+    ThemeBorderColor, ThemeElevation, ThemeTextColor,
 };
 /// An error message replaces the helper text, turns the border/label/message
 /// `error`, keeps the counter `onSurfaceVariant`, and survives focus.
@@ -294,7 +297,7 @@ fn clear_button_survives_the_pointer_focus_steal_of_its_own_press() {
     settle(&mut app);
 
     let button = find_marked::<Md3TextFieldClearButton>(&app, field).expect("clear button");
-    let glyph = find_text(&app, field, "\u{2715}").expect("clear glyph");
+    let glyph = find_text(&app, field, "\u{E5CD}").expect("clear glyph");
     let native = find_marked::<Md3NativeTextInput>(&app, field).expect("native editor");
 
     focus(&mut app, field, FocusCause::Pressed);
@@ -500,4 +503,40 @@ fn outlined_border_lerps_from_outline_to_primary_over_167ms() {
         component::<BorderColor>(&app, field),
         BorderColor::all(scheme.primary)
     );
+}
+
+/// The icon does not follow the text scale, because its button does not.
+#[test]
+fn clear_button_shows_the_close_icon() {
+    let mut app = test_app();
+    app.world_mut().resource_mut::<Md3Theme>().text_scale = 2.0;
+    let field = |app: &mut App, dense| {
+        spawn_ui(app, |parent, theme| {
+            let field = Md3TextField::new("Name").value("A").clear_button(true);
+            field.is_dense(dense).spawn(parent, theme)
+        })
+    };
+    let search = spawn_ui(&mut app, |parent, theme| {
+        let search = Md3Search::new().query("docu").clear_button(true);
+        search.spawn(parent, theme)
+    });
+    for (owner, size) in [
+        (field(&mut app, false), 24.0),
+        (field(&mut app, true), 18.0),
+        (search, 24.0),
+    ] {
+        settle(&mut app);
+        let icon = descendants(&app, owner)
+            .into_iter()
+            .find(|entity| {
+                let icon = app.world().get::<Md3ButtonIcon>(*entity);
+                icon.is_some_and(|icon| icon.icon == Md3IconId::Close)
+            })
+            .expect("clear icon");
+        assert_eq!(
+            component::<TextFont>(&app, icon).font_size,
+            FontSize::Px(size)
+        );
+        assert_eq!(component::<Text>(&app, icon).0, "\u{E5CD}");
+    }
 }
