@@ -213,9 +213,8 @@ pub(super) struct Md3TimeEffectiveTheme {
 pub(super) struct Md3PeriodBadge {
     /// Owning time picker entity.
     pub(super) picker: Entity,
-    /// Segment this text belongs to: `Some(true)` is `PM`, `Some(false)` is
-    /// `AM` in the segmented control.
-    pub(super) segment_pm: Option<bool>,
+    /// Segment this text belongs to: `true` is `PM`, `false` is `AM`.
+    pub(super) segment_pm: bool,
 }
 
 /// Clickable `AM`/`PM` badge of a 12-hour picker.
@@ -768,7 +767,6 @@ impl TimePickerVisuals<'_, '_> {
             }
         }
 
-        let period = if state.is_pm() { "PM" } else { "AM" };
         for (mut text, mut color, mut theme_color, field, badge, _button_icon) in &mut self.texts {
             if let Some(field) = field {
                 // An invalid input keeps the user's typed digits on screen
@@ -814,29 +812,14 @@ impl TimePickerVisuals<'_, '_> {
                 // Segment halves keep their own `AM`/`PM` label, painted
                 // with the selected/unselected day-period label roles
                 // (`time_picker.dart:3700-3725`).
-                if let Some(segment_pm) = badge.segment_pm {
-                    (if segment_pm { "PM" } else { "AM" }).clone_into(&mut text.0);
-                    // WP-31/THEME-03: themed period segment labels,
-                    // resolved with the spawn path.
-                    let text_token = if state.disabled {
-                        SemanticToken::OnSurface
-                    } else {
-                        period_segment_colors(&picker_theme, segment_pm == state.is_pm()).1
-                    };
-                    if let Some(scheme) = scheme {
-                        color.0 = scheme.color(text_token);
-                    }
-                    theme_color.0 = text_token;
-                    continue;
-                }
-                period.clone_into(&mut text.0);
-                // WP-31/THEME-03: themed period badge label.
+                let segment_pm = badge.segment_pm;
+                (if segment_pm { "PM" } else { "AM" }).clone_into(&mut text.0);
+                // WP-31/THEME-03: themed period segment labels,
+                // resolved with the spawn path.
                 let text_token = if state.disabled {
                     SemanticToken::OnSurface
                 } else {
-                    picker_theme
-                        .period_badge_text_color
-                        .unwrap_or(SemanticToken::OnPrimary)
+                    period_segment_colors(&picker_theme, segment_pm == state.is_pm()).1
                 };
                 if let Some(scheme) = scheme {
                     color.0 = scheme.color(text_token);
@@ -900,7 +883,8 @@ impl TimePickerVisuals<'_, '_> {
             }
             interaction.disabled = state.disabled;
             a11y.disabled = state.disabled;
-            period.clone_into(a11y.label.get_or_insert_with(String::new));
+            (if state.is_pm() { "PM" } else { "AM" })
+                .clone_into(a11y.label.get_or_insert_with(String::new));
             // WP-31/THEME-03: themed period badge fill.
             let badge_token = picker_theme
                 .day_period_background_color

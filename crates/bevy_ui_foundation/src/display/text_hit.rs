@@ -127,12 +127,6 @@ pub fn grapheme_hit_from_glyphs(
         // Section bookkeeping does not line up with the painted segments
         // (foreign spans, partial layout): fall back to a global
         // proportional map over all glyphs.
-        if glyphs.is_empty() {
-            return TextGlyphHit {
-                grapheme: 0,
-                affinity: TextAffinity::Downstream,
-            };
-        }
         let fraction = usize_to_f32(ordinal) / usize_to_f32(glyphs.len());
         let grapheme =
             f32_to_usize(fraction.mul_add(usize_to_f32(total_graphemes), 0.5)).min(total_graphemes);

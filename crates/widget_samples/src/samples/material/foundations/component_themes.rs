@@ -409,7 +409,6 @@ fn populate_action_hosts(
     status: Entity,
     theme: &Md3Theme,
 ) {
-    let scheme = theme.color_scheme();
     let height = Md3ButtonSize::Small.hit_target_dp();
     let _ = Md3CommonButton::new("Filled")
         .variant(Md3ButtonVariant::Filled)
@@ -504,7 +503,6 @@ fn populate_action_hosts(
             );
         },
     );
-    let _ = scheme;
 }
 
 // ---------------------------------------------------------------------------
@@ -539,7 +537,6 @@ fn apply_surface_theme(theme: &mut Md3Theme, on: bool) {
         theme.divider_theme = None;
         return;
     }
-    let scheme = theme.color_scheme();
     theme.app_bar_theme = Some(Md3AppBarThemeData {
         background_color: Some(Md3StateProperty::constant(
             SemanticToken::SecondaryContainer,
@@ -591,7 +588,6 @@ fn apply_surface_theme(theme: &mut Md3Theme, on: bool) {
         thickness_dp: Some(2.0),
         ..Md3DividerThemeData::default()
     });
-    let _ = scheme;
 }
 
 /// Returns the Home, Search, and Settings destinations shared by the bar and rail previews.
@@ -612,7 +608,6 @@ fn rebuild_surfaces(
     demo: &SurfaceThemeDemo,
     status: Entity,
 ) -> Entity {
-    let scheme = theme.color_scheme();
     clear_children(commands, children, demo.appbar_host);
     let mut appbar = Md3AppBar::new("Workspace").subtitle("Surface & navigation theme preview");
     if demo.override_on {
@@ -662,13 +657,7 @@ fn rebuild_surfaces(
     commands.entity(demo.nav_host).with_children(|spawner| {
         bar_entity = bar.spawn(spawner, theme);
     });
-    commands.entity(bar_entity).observe(
-        move |event: On<Md3SegmentSelectionChanged>, mut texts: Query<&mut Text>| {
-            let _ = event;
-            helpers::update_status(&mut texts, status, "Navigation bar selection changed");
-        },
-    );
-    // Navigation bars emit Md3SelectionChanged; observe the standard event too.
+    // Navigation bars emit Md3SelectionChanged.
     commands.entity(bar_entity).observe(
         move |event: On<bevy_ui_material::core::events::Md3SelectionChanged>,
               mut texts: Query<&mut Text>| {
@@ -762,7 +751,6 @@ fn rebuild_surfaces(
             );
         },
     );
-    let _ = scheme;
     dialog
 }
 
@@ -865,7 +853,6 @@ pub(super) fn spawn_component_themes_surfaces(cx: &mut SampleContext<'_, '_, '_>
             ChildOf(dialog_section),
         ))
         .id();
-    let _ = dialog_stage;
 
     let mut demo = SurfaceThemeDemo {
         global_on: false,
@@ -882,13 +869,11 @@ pub(super) fn spawn_component_themes_surfaces(cx: &mut SampleContext<'_, '_, '_>
     let initial_dialog = {
         // Initial spawn does not need clearing, but reuse rebuild with an
         // empty-children helper via explicit population below.
-        let mut appbar_entity = Entity::PLACEHOLDER;
         cx.commands.entity(appbar_host).with_children(|spawner| {
-            appbar_entity = Md3AppBar::new("Workspace")
+            let _ = Md3AppBar::new("Workspace")
                 .subtitle("Surface & navigation theme preview")
                 .spawn(spawner, theme);
         });
-        let _ = appbar_entity;
         cx.commands.entity(card_host).with_children(|spawner| {
             let _ = Md3Card::<()>::new()
                 .variant(Md3CardVariant::Elevated)

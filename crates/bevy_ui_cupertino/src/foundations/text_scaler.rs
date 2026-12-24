@@ -123,10 +123,12 @@ pub enum CupertinoTextScaler {
 impl PartialEq for CupertinoTextScaler {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Linear(a), Self::Linear(b)) => a == b,
+            (Self::Linear(a), Self::Linear(b)) => {
+                sanitize_text_scale(*a) == sanitize_text_scale(*b)
+            }
             // Flutter's `noScaling` is literally `linear(1.0)`.
             (Self::Linear(factor), Self::NoScaling) | (Self::NoScaling, Self::Linear(factor)) => {
-                *factor == 1.0
+                sanitize_text_scale(*factor) == 1.0
             }
             (
                 Self::Clamped {
@@ -137,7 +139,10 @@ impl PartialEq for CupertinoTextScaler {
                     min: min_b,
                     max: max_b,
                 },
-            ) => min_a == min_b && max_a == max_b,
+            ) => {
+                sanitize_text_scale_bounds(*min_a, *max_a)
+                    == sanitize_text_scale_bounds(*min_b, *max_b)
+            }
             // Capture-less function pointers compare by address.
             (Self::Custom(a), Self::Custom(b)) => std::ptr::fn_addr_eq(*a, *b),
             (Self::NoScaling, Self::NoScaling) => true,
@@ -357,6 +362,35 @@ mod tests {
             CupertinoTextScaler::NoScaling.resolve(3.0).to_bits(),
             CupertinoTextScaler::Linear(1.0).resolve(3.0).to_bits()
         );
+    }
+
+    #[test]
+    fn text_scaler_partial_eq_canonicalizes_like_resolution() {
+        // NaN sanitizes to 1.0, so Linear(NaN) compares equal to itself
+        // and to NoScaling/Linear(1.0), matching resolve().
+        assert_eq!(
+            CupertinoTextScaler::Linear(f32::NAN),
+            CupertinoTextScaler::Linear(f32::NAN)
+        );
+        assert_eq!(
+            CupertinoTextScaler::Linear(f32::NAN),
+            CupertinoTextScaler::NoScaling
+        );
+
+        // Clamped bounds that sanitize to the same open range compare equal.
+        let inverted = CupertinoTextScaler::Clamped { min: 2.0, max: 1.0 };
+        let open = CupertinoTextScaler::Clamped {
+            min: 0.0,
+            max: f32::INFINITY,
+        };
+        assert_eq!(inverted, open);
+
+        // Bounds with a non-finite minimum also collapse to the open range.
+        let nan_min = CupertinoTextScaler::Clamped {
+            min: f32::NAN,
+            max: 1.0,
+        };
+        assert_eq!(nan_min, open);
     }
 
     #[test]

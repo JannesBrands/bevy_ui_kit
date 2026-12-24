@@ -449,6 +449,5 @@ pub(super) fn spawn_input_decoration_theme(cx: &mut SampleContext<'_, '_, '_>) {
         controls,
         "border_for(disabled, focused, error) selects per-state borders; a standalone resource wins per field over the theme field.",
     );
-    demo.readout = readout;
     cx.commands.entity(page).insert(demo);
 }
