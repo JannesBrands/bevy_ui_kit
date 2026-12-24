@@ -52,7 +52,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     let page = cupertino_page(
         cx,
         "CupertinoTabScaffold",
-        "A tab bar plus three independent content panes with lazy activation. Switch tabs to see each pane's own state persist and watch the built-tab counter update as unvisited tabs spawn on first activation.",
+        "A tab bar plus three independent content panes with lazy mounting. Switch tabs to see each pane's own state persist and watch the built-tab counter update as unvisited tabs mount on first activation.",
     );
     ensure_icon_font(cx);
     ensure_systems(cx);
@@ -118,7 +118,7 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
     spawn_caption(
         cx,
         controls,
-        "Inactive tabs are not spawned until first activation (Flutter's shouldBuildTab latch); eager tabs are available with .lazy_tabs(false). The scaffold observes CupertinoTabChanged, swaps the visible view instantly without an invented fade, and keeps each pane's ECS state alive while hidden.",
+        "Inactive tabs are not mounted until first activation (Flutter's shouldBuildTab latch); eager tabs are available with .lazy_tabs(false). The scaffold observes CupertinoTabChanged, swaps the visible view instantly without an invented fade, and keeps each pane's ECS state alive while hidden.",
     );
 }
 
@@ -160,7 +160,7 @@ fn spawn_home_content(cx: &mut SampleContext<'_, '_, '_>, parent: Entity) -> Ent
     spawn_caption(
         cx,
         root,
-        "Home pane · built lazily on first activation. Its tap counter keeps its value when you switch away and back.",
+        "Home pane · mounted on first activation. Its tap counter keeps its value when you switch away and back.",
     );
     let counter = spawn_text(cx, root, "Home taps: 0", 14.0, CupertinoColors::LABEL);
     let button = CupertinoButton::filled("Add one tap")
