@@ -3,7 +3,7 @@
 //!
 //! [`handle_text_input_keyboard_system`] is the one keyboard entry point
 //! registered by `CupertinoTextInputsPlugin`. It consumes `KeyboardInput`
-//! messages for the entity that owns `InputFocus`, plus `Ime::Commit`
+//! messages for the entity that owns `InputFocus`, plus `Ime`
 //! messages when the host's window plugin publishes them, and it polls a
 //! clipboard paste whose read has not resolved yet (only possible on
 //! wasm32, where clipboard reads are asynchronous).

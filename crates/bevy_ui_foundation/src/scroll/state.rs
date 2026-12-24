@@ -230,7 +230,7 @@ pub(super) struct ScrollAnimation {
 ///
 /// Programmatic [`Self::jump_to`]/[`Self::animate_to`] set the offset
 /// unclamped instead (Flutter `forcePixels`,
-/// `widgets/scroll_position_with_single_context.dart:197-195`); the settle
+/// `widgets/scroll_position_with_single_context.dart:197-207`); the settle
 /// path in [`super::sync::sync_scroll_views_system`] springs/clamps it back.
 #[derive(Component, Debug, Clone, PartialEq)]
 #[allow(

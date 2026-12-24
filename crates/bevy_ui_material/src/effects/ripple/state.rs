@@ -41,7 +41,7 @@ pub const RIPPLE_UNCONFIRMED_RADIUS_SECS: f32 = 1.0;
 ///
 /// This is `0.30` (`ink_ripple.dart:155-158`:
 /// `Tween(begin: _targetRadius * 0.30, end: _targetRadius + 5.0)` chained
-/// through `Curves.ease`): the splash appears at `60 %` of its final
+/// through `Curves.ease`): the splash appears at `30 %` of its final
 /// diameter the instant the press lands and eases the remaining `70 %`
 /// out.
 ///
@@ -374,9 +374,9 @@ pub const DRAGGED_STATE_ALPHA: f32 = DRAGGED_OPACITY;
 /// with this value.
 ///
 /// The press runtime otherwise derives a per-press seed from the entity
-/// and a press counter (see `sparkle_seed_for` in the systems module),
-/// staying inside Flutter's random-seed range
-/// (`Random().nextDouble() * 1000.0`, `ink_sparkle.dart:172`).
+/// and a press counter (see `sparkle_seed_for`), staying inside
+/// Flutter's random-seed range (`Random().nextDouble() * 1000.0`,
+/// `ink_sparkle.dart:172`).
 pub const SPARKLE_CONSTANT_SEED: f32 = 1337.0;
 
 /// Ambient ripple state attached to an MD3 interactive surface.

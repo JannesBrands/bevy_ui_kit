@@ -233,7 +233,7 @@ impl Md3SheetSizing {
         matches!(self, Self::Content)
     }
 
-    /// Resolves the viewport fraction: the configured fraction, or the
+    /// Resolves the sheet extent fraction: the configured fraction, or the
     /// detent's fraction in content mode.
     #[must_use]
     pub const fn resolved_fraction(self, detent: Md3SheetDetent) -> f32 {
@@ -364,7 +364,7 @@ impl Md3SheetMode {
     }
 }
 
-/// Vertical detent of a bottom sheet.
+/// Extent detent of a sheet.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Md3SheetDetent {
@@ -554,9 +554,9 @@ impl Md3SheetState {
     /// toward the nearest side for a side sheet). Outward travel past the
     /// dismiss threshold hides the sheet. Bottom sheets otherwise settle back
     /// open like Flutter's `BottomSheet`; side sheets keep the crate's
-    /// detent stepping (inward travel past [`SHEET_DETENT_DISTANCE_DP`]
-    /// expands a collapsed side sheet, outward travel from Expanded collapses
-    /// it).
+    /// detent stepping (inward travel past [`SHEET_DETENT_DISTANCE_DP`] moves
+    /// the sheet to [`Md3SheetDetent::Expanded`], outward travel from
+    /// [`Md3SheetDetent::Expanded`] collapses it).
     ///
     /// [`Self::settle`] stays the pure dismissal primitive so existing hosts
     /// keep the old contract; pointer input uses this richer variant.

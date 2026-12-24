@@ -152,7 +152,7 @@ impl CupertinoTimerPickerState {
         }
     }
 
-    /// Sets the minute granularity; non-factors of 60 fall back to `1`
+    /// Sets the minute granularity. Non-factors of 60 are ignored
     /// (asserted in debug builds, `date_picker.dart:317-321` — C35).
     #[must_use]
     pub const fn with_minute_interval(mut self, minute_interval: u32) -> Self {
@@ -166,7 +166,7 @@ impl CupertinoTimerPickerState {
         self
     }
 
-    /// Sets the second granularity; non-factors of 60 fall back to `1`
+    /// Sets the second granularity. Non-factors of 60 are ignored
     /// (asserted in debug builds, as for minutes — C35).
     #[must_use]
     pub const fn with_second_interval(mut self, second_interval: u32) -> Self {

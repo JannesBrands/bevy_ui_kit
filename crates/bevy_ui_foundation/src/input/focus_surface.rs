@@ -371,10 +371,10 @@ impl FocusSurface {
         }
     }
 
-    /// Sets whether this surface takes focus on its first sync when the
-    /// scope has no focused child yet (Flutter's `autofocus`, default
-    /// `false`). The first autofocused surface in a frame wins; later ones
-    /// observe an already-focused scope and do nothing
+    /// Sets whether this surface takes focus on its first sync when its
+    /// enclosing scope has no focused child yet (Flutter's `autofocus`,
+    /// default `false`). The first autofocused surface in that scope wins;
+    /// later ones in the same scope do nothing
     /// (`focus_manager.dart:166-178`).
     #[must_use]
     pub const fn autofocus(mut self, autofocus: bool) -> Self {
@@ -1066,7 +1066,7 @@ pub fn sync_focus_rects_system(
         if computed.is_empty() {
             continue;
         }
-        // The sanitized-scale guard above is this caller's fallback
+        // The sanitized-scale guard below is this caller's fallback
         // contract (skip degenerate scales); the rect itself comes
         // from the shared logical-rect helper with that scale.
         let inverse = computed.inverse_scale_factor();

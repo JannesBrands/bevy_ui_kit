@@ -3,8 +3,8 @@
 //! The duration/easing pairs stay available for cross-platform parity, while
 //! the Expressive and Standard spring presets describe motion as physics
 //! (stiffness and damping ratio). [`MotionTokens::effective_secs`] implements
-//! the Reduced Motion rule as an instant (zero-duration) collapse, matching
-//! Flutter's `MediaQuery.disableAnimations`.
+//! the Reduced Motion rule by scaling durations to 5% (Flutter's `Normal`
+//! reduced-motion behaviour).
 //!
 //! [`EasingToken`] holds the six official Material Design 3 curves plus
 //! Flutter's `Easing.linear` and the three deprecated Material 2 `legacy`

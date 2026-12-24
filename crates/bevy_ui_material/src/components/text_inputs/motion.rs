@@ -32,7 +32,7 @@ use super::{Md3SearchState, Md3TextFieldState};
 /// `reverseCurve` (`search_anchor.dart` wraps each `Interval` in
 /// `FlippedCurve` for the pop): at controller progress `p` a closing
 /// element reads `1 - interval(1 - p)`, so the elements that faded in
-/// last disappear first.
+/// first disappear first.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Md3SearchViewMotion {
     /// Linear progress from closed (`0.0`) to fully open (`1.0`).

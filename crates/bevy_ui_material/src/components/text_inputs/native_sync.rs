@@ -53,11 +53,11 @@
 //! Obscured-safety (md-inputs WP-1/T01, WP-23-13/MAT-05) applies to
 //! every push and pull.
 //!
-//! For an obscured field the buffer only ever holds the masked
-//! representation: one mask character per grapheme (Flutter
-//! `obscureText`/`obscuringCharacter`, `text_field.dart:274,330-345`).
-//! `Md3NativeTextInput::synced_value` stores that masked comparison
-//! stand.
+//! For an obscured field the buffer is kept masked: pushes write one mask
+//! character per grapheme (Flutter `obscureText`/`obscuringCharacter`,
+//! `text_field.dart:274,330-345`). A native edit can briefly place real
+//! characters in the buffer; the next pull and remask restore the mask.
+//! `Md3NativeTextInput::synced_value` stores that masked comparison stand.
 //!
 //! A pull computes the grapheme diff (common prefix/suffix) between the
 //! synchronised masked stand and the native buffer, and applies the

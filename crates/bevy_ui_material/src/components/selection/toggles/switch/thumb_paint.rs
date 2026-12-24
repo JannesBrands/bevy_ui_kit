@@ -25,8 +25,9 @@ pub(in crate::components::selection) const fn switch_thumb_icon(
 /// Resolves the M3 thumb-icon colour for the current state.
 ///
 /// `_SwitchConfigM3.iconColor` (`switch_defaults_m3.g.dart:158-188`):
-/// selected uses `onPrimaryContainer`, unselected `surfaceContainerHighest`,
-/// and the disabled branches dim those roles to 38 %.
+/// selected uses `onPrimaryContainer`, unselected `surfaceContainerHighest`.
+/// Disabled uses `onSurface` at 38 % when checked, and
+/// `surfaceContainerHighest` at 38 % when unchecked.
 pub(in crate::components::selection) fn switch_icon_color(
     scheme: &Md3ColorScheme,
     checked: bool,

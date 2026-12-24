@@ -210,8 +210,8 @@ pub enum CupertinoDialogActionOrientation {
     ///
     /// Spawn-time provisional for two actions; the post-layout
     /// measurement in [`step_cupertino_alert_dialogs_system`] flips to
-    /// [`Self::Vertical`] when the laid-out action widths overflow the
-    /// dialog width (Flutter's `_useHorizontalLayout`,
+    /// [`Self::Vertical`] when an action's intrinsic width exceeds its
+    /// half-row slot (Flutter's `_useHorizontalLayout`,
     /// `cupertino/dialog.dart:2562-2585`).
     #[default]
     Horizontal,
@@ -251,8 +251,8 @@ impl CupertinoDialogActionOrientation {
 /// Bevy has no intrinsic widths at spawn. Counts above two start
 /// vertical here. The two-action case starts horizontal until the
 /// post-layout measurement in
-/// [`step_cupertino_alert_dialogs_system`] confirms that the
-/// actions fit the resolved dialog width.
+/// [`step_cupertino_alert_dialogs_system`] confirms that each action
+/// fits its half-row slot.
 #[must_use]
 pub const fn dialog_action_orientation(action_count: usize) -> CupertinoDialogActionOrientation {
     if action_count <= 2 {

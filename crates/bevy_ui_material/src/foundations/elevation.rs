@@ -46,7 +46,7 @@ pub enum ElevationLevel {
     Level2,
     /// FAB / sheet, `6 dp`.
     Level3,
-    /// Dialog, `8 dp`.
+    /// Menu, `8 dp`.
     Level4,
     /// Modal / navigation drawer, `12 dp`.
     Level5,

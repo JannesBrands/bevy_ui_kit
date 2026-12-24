@@ -531,7 +531,7 @@ pub fn sync_clip_corner_materials_system(
 /// rectangular scissor already cuts them exactly.
 ///
 /// Each quad covers one `radius x radius` corner square. The shader
-/// paints the backdrop outside the arc and discards inside it, so
+/// paints the backdrop outside the arc and leaves the inside transparent, so
 /// children bleeding into the corners are cut along the rounded edge.
 ///
 /// The backdrop must match what paints behind the clipped node (a

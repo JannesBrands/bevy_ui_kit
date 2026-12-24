@@ -518,9 +518,9 @@ fn pane_node(visible: bool) -> Node {
     }
 }
 
-/// The grid node of a spawned feed host: `columns` flexible tracks
-/// (the `bevy_ui` grid the resolved [`super::Md3FeedLayout`] describes)
-/// with the resolved spacing as the column gap.
+/// Returns the repeated flexible column track for a feed grid.
+///
+/// Feed layout clamps columns to `1..=3`, so the repetition fits in `u16`.
 fn feed_track(columns: usize) -> RepeatedGridTrack {
     // Feed resolves clamp columns to `1..=3`, so the conversion fits.
     let repetition = u16::try_from(columns.max(1)).unwrap_or(1);
@@ -863,7 +863,6 @@ fn apply_canonical_plans(
 ) {
     // Command buffers keep this borrow-free apart from the deliberate
     // `Node`/`BlockSemanticsNode` writes.
-    // apart from the deliberate `Node`/`BlockSemanticsNode` writes.
     for plan in plans {
         let nested_detail_top = plan.resolved.mode == Md3CanonicalLayoutMode::Nested
             && plan.resolved.visible[Md3PaneRole::Secondary.index()];

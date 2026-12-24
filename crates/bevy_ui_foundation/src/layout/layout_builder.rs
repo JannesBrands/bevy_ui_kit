@@ -186,8 +186,7 @@ impl std::fmt::Debug for RebuildFilter {
 }
 
 /// Whether two constraints are bit-identical on every bound (the
-/// legacy equality gate; `NaN` never reaches it because
-/// [`BoxConstraints::new`] sanitises).
+/// legacy equality gate).
 const fn constraints_bit_eq(previous: &BoxConstraints, current: &BoxConstraints) -> bool {
     previous.min_width.to_bits() == current.min_width.to_bits()
         && previous.max_width.to_bits() == current.max_width.to_bits()

@@ -20,9 +20,9 @@ use super::{
     toggled_bool,
 };
 
-/// The ordered kind table: first hit wins. Names are the component
+/// The ordered kind table: first hit wins. Names are lowercase component
 /// names with `Md3`/`Cupertino` prefixes and `State`/`Marker` suffixes
-/// stripped, kebab-cased (see the module docs).
+/// stripped.
 pub(crate) fn kind_for(
     entity: Entity,
     queries: &SnapshotQueries,
@@ -343,7 +343,7 @@ pub(crate) const fn chip_kind_for(kind: Md3ChipKind) -> &'static str {
     }
 }
 
-/// Whether a descendant within four hierarchy levels satisfies `probe`
+/// Whether a descendant within five hierarchy levels satisfies `probe`
 /// (a tile control sits below its row's slot wrapper, inside that
 /// bound; the same bound as [`sole_descendant_value`]).
 fn has_state_descendant(

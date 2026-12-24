@@ -601,9 +601,9 @@ pub(super) fn measured_deflation_px(
     total
 }
 
-/// Deflates `base` by the ancestor's padding/border. An unresolvable
-/// total (percentage padding against an unknown maximum) makes the
-/// whole interval unknown, per the plan's conservative rule.
+/// Deflates `base` by a resolved edge total. An unresolvable total (for example a
+/// percentage edge against an unknown maximum) makes the whole interval unknown,
+/// per the plan's conservative rule.
 fn deflate_by(base: AxisInterval, total: Option<f32>) -> AxisInterval {
     let Some(total) = total else {
         return AxisInterval::UNKNOWN;

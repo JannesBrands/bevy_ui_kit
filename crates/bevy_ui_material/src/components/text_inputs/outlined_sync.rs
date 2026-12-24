@@ -172,7 +172,7 @@ struct FieldPlan {
 }
 
 /// Builds the container snapshot, or `None` when the container border
-/// is not a px outline (filled, underline, or decoration off).
+/// width is not a positive pixel value.
 fn container_snapshot(
     node: &Node,
     border_color: Color,

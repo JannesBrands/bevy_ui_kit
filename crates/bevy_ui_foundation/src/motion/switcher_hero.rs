@@ -259,7 +259,7 @@ impl AnimatedSwitcher {
 
     /// Sets the identity key of the initial child (Flutter's child `Key`):
     /// a later [`AnimatedSwitcherState::switch_to_keyed`] with the same key
-    /// is a no-op. Only recorded when an initial child is present.
+    /// is a no-op. Ignored when no initial child is present.
     #[must_use]
     pub fn key(mut self, key: impl Into<String>) -> Self {
         self.initial_key = Some(key.into());

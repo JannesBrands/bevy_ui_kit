@@ -152,7 +152,7 @@ pub struct Md3CarouselState {
     pub layout: Md3CarouselLayout,
     /// Index of the item considered active.
     pub active_index: usize,
-    /// Horizontal scroll offset in density-independent pixels.
+    /// Main-axis scroll offset in density-independent pixels.
     pub scroll_offset: f32,
     /// Whether the carousel snaps to item boundaries.
     ///
@@ -431,9 +431,8 @@ impl Md3CarouselState {
             )
     }
 
-    /// Leading item a controller `initialItem` starts from for
-    /// `viewport_width` (Flutter `_getInitialLeadingItem`,
-    /// `carousel.dart:592-599`).
+    /// Leading item a controller `initialItem` starts from
+    /// (Flutter `_getInitialLeadingItem`, `carousel.dart:592-599`).
     ///
     /// Flex sizing deducts the first maximum-weight index; other
     /// sizings lead with the item.
@@ -529,7 +528,7 @@ impl Md3CarouselState {
         }
     }
 
-    /// Horizontal distance from one item's leading edge to the next one.
+    /// Main-axis distance from one item's leading edge to the next one.
     ///
     /// This is the item extent plus the configured gap; snapping, paging, and
     /// parallax all step by this pitch so a gapped carousel stays aligned with
@@ -539,7 +538,8 @@ impl Md3CarouselState {
         self.item_extent(viewport_width) + self.gap_dp.max(0.0)
     }
 
-    /// Total laid-out width of all items including the gaps between them.
+    /// Total laid-out main-axis extent of all items including the gaps between
+    /// them.
     #[must_use]
     pub const fn content_width(&self, viewport_width: f32) -> f32 {
         if self.has_flex_weights() {
@@ -621,9 +621,8 @@ impl Md3CarouselState {
 
     /// Activates `index` and updates the scroll offset for `viewport_width`.
     ///
-    /// The index is clamped into `0..item_count`; an empty carousel always
-    /// resolves to index 0 (an earlier version let `set_active` accept any
-    /// index when `item_count == 0`).
+    /// When infinite, the index wraps into `0..item_count`; otherwise it is
+    /// clamped. An empty carousel always resolves to index 0.
     pub const fn set_active(&mut self, index: usize, viewport_width: f32) {
         self.active_index = wrapped_index_for(self.item_count, index, self.infinite);
         self.scroll_offset = self.offset_for_index(self.active_index, viewport_width);

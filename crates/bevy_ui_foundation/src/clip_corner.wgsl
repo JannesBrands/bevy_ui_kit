@@ -6,8 +6,8 @@
 //!
 //! Each occluder quad covers one corner square `[0, radius]^2` of the clip
 //! rectangle. Fragments inside the quarter circle around `corner_center`
-//! (the arc centre, inset by the radius from both edges) are discarded so
-//! the clipped children show through; fragments outside the arc paint the
+//! (the arc centre, inset by the radius from both edges) become transparent so
+//! the clipped children show through. Fragments outside the arc paint the
 //! backdrop colour, cutting the corner along the rounded edge with a
 //! one-pixel analytic anti-aliased transition.
 //!

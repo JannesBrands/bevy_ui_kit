@@ -100,16 +100,11 @@ pub(super) fn resolve_spawn_config(
     config
 }
 
-/// Injects the builder's physics policy and stamps its direction calls.
+/// Stamps the builder's direction calls onto the resolved config.
 ///
-/// The builder's own [`ScrollPhysicsPolicy`] goes into the resolved config
-/// (winning over a config-carried policy), and its `base` folds into
-/// `config.physics` unless the builder set physics explicitly -- exactly the
-/// fold `resolve_spawn_config` applies to config policies.
-///
-/// Direction (SCROLL-04/WP-3): `reverse()` wins over the config's flag, and
-/// `axis_direction()` stamps the explicit direction (which then outranks the
-/// axis-plus-reverse derivation).
+/// `reverse()` wins over the config's flag, and `axis_direction()` stamps the
+/// explicit direction (which then outranks the axis-plus-reverse derivation,
+/// SCROLL-04/WP-3).
 ///
 /// Shared with `CustomScrollView` since WP-26-8/SCROLL-31 so the main sync's
 /// config materialization cannot clobber a reversed sliver viewport's

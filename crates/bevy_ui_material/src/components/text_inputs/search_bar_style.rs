@@ -38,7 +38,7 @@ impl Md3Search {
     }
 
     /// Sets the bar width constraints in dp (WP-9, N-33; Flutter
-    /// `viewConstraints` 360..800 by default).
+    /// `SearchBar.constraints` 360..800 by default).
     #[must_use]
     pub const fn width_range(mut self, min_dp: f32, max_dp: f32) -> Self {
         if min_dp.is_finite() && max_dp.is_finite() && min_dp >= 0.0 && max_dp >= min_dp {

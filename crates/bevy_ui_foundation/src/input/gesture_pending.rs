@@ -54,7 +54,7 @@ pub struct ButtonPressState {
     pub pointer: Option<PointerId>,
     /// Position where this button went down, in screen pixels.
     pub position: Vec2,
-    /// Furthest distance travelled since the press started, in logical pixels.
+    /// Furthest distance travelled since the press started, in screen pixels.
     pub travel: f32,
     /// `true` while the button is held down.
     pub pressed: bool,
@@ -704,7 +704,7 @@ pub(super) fn apply_gesture_travel(
     state.tap_cancelled
 }
 
-/// Resolves the tap-cancel callback and slop thresholds for one surface.
+/// Resolves the touch and long-press slop thresholds for one surface.
 pub(super) fn gesture_slops(config: Option<&GestureConfig>) -> (f32, f32) {
     config.map_or(
         (

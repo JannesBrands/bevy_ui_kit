@@ -72,7 +72,7 @@ pub struct ScaleGestureState {
     pub accepted: bool,
     /// Whether start/update reporting is active for the current run.
     pub started: bool,
-    /// Most recently computed span ratio (`1.0` before acceptance).
+    /// Most recently computed span ratio (`1.0` after rebase).
     pub scale: f32,
     /// Device kind of the first tracked pointer.
     pub first_kind: GesturePointerKind,
@@ -254,7 +254,7 @@ fn emit_scale_end(
 }
 
 /// Handles a tracked pointer leaving (release or cancel): rebases the
-/// gesture to the remaining pointers, firing `onScaleEnd` first when a
+/// gesture to the remaining pointers, then fires `onScaleEnd` when a
 /// run had started (Flutter's `_reconfigure`).
 fn remove_pointer(
     state: &mut ScaleGestureState,

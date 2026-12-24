@@ -27,9 +27,12 @@ pub const STEPPER_HEADER_PADDING_DP: f32 = 24.0;
 /// `8 + 24 + 8 = 40 dp` tall before the connector lines are added.
 pub const STEPPER_ICON_VERTICAL_PADDING_DP: f32 = 8.0;
 
-/// Height of one vertical step header in density-independent pixels:
+/// Default height of one vertical step header in density-independent pixels:
 /// connector `16` + icon padding `8` + marker `24` + icon padding `8` +
 /// connector `16` (`stepper.dart:480-484, 520-526, 771-778`).
+///
+/// Uses the default marker size; a custom step icon size changes the actual
+/// layout height.
 pub const STEPPER_VERTICAL_HEADER_HEIGHT_DP: f32 = 2.0f32.mul_add(
     STEPPER_CONNECTOR_LENGTH_DP + STEPPER_ICON_VERTICAL_PADDING_DP,
     STEPPER_MARKER_SIZE_DP,

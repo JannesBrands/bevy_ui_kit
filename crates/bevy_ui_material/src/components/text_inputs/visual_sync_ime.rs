@@ -44,8 +44,8 @@ use super::text_state::Md3TextFieldState;
 /// The system mirrors an open preedit into
 /// [`Md3TextFieldState::ime_preedit`], so it appears through
 /// [`Md3TextFieldState::display_text`], and commits
-/// [`Md3ImeState::last_commit`] through [`Md3TextFieldState::commit_ime`] /
-/// [`Md3SearchState::insert_str`], emitting `Md3TextChanged`.
+/// [`Md3ImeState::last_commit`] through `commit_ime_at` on the active
+/// text field or search state, emitting `Md3TextChanged`.
 ///
 /// The bridge is the *headless* IME path only (WP-10/A-04). When the native
 /// `EditableText` pipeline is installed and the widget owns a native mirror,

@@ -1011,9 +1011,8 @@ pub(super) fn menu_opacity_fraction(raw: f32, opening: bool) -> f32 {
     } else {
         // `FlippedCurve(Interval(100/150, 1))` (`menu_anchor.dart:121`):
         // a flipped curve evaluates `1 - curve(1 - t)`, so the panel
-        // stays fully opaque for the first third of the closing run
-        // (raw mirrored above 2/3) and only then fades to 0 as raw
-        // reaches 0. Evaluating the interval at `raw` instead would
+        // stays fully opaque until `raw` drops below 1/3, then fades to 0
+        // as `raw` reaches 0. Evaluating the interval at `raw` instead would
         // invert the fade (opaque at the end of the close).
         1.0 - interval_progress(1.0 - raw.clamp(0.0, 1.0), 100.0 / 150.0, 1.0)
     }

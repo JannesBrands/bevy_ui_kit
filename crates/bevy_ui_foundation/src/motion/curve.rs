@@ -462,7 +462,8 @@ impl EasingCurve {
     /// single cubic (including [`Self::Decelerate`], whose quadratic
     /// `1 - (1 - t)^2` has the exact cubic representation used here, and
     /// [`Self::Flipped`]/[`Self::Interval`], reported as their resulting
-    /// cubic). `None` for split/threshold/three-point curves.
+    /// cubic). `None` for curves that are not a single cubic (for example
+    /// split, threshold, three-point, bounce, elastic, or sawtooth).
     #[must_use]
     pub const fn cubic_points(self) -> Option<[f32; 4]> {
         Some(match self {
@@ -524,9 +525,9 @@ impl EasingCurve {
     /// Cubic-bezier control points `(x1, y1, x2, y2)`.
     ///
     /// Kept from the original API: for curves with no single-cubic form
-    /// (split/threshold/three-point) this returns the linear points
-    /// `(0, 0, 1, 1)` as a placeholder — use [`Self::ease`] for evaluation and
-    /// [`Self::cubic_points`] to test representability.
+    /// this returns the linear points `(0, 0, 1, 1)` as a placeholder.
+    /// Use [`Self::ease`] for evaluation and [`Self::cubic_points`] to
+    /// test representability.
     #[deprecated(note = "use cubic_points; non-cubic curves return the linear placeholder")]
     #[must_use]
     #[allow(

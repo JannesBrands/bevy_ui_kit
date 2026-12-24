@@ -725,7 +725,7 @@ pub(crate) fn enclosing_scope_has_focused_child(
 /// root or the focused native value entity — either may carry the stop).
 ///
 /// Returns the entity focus moved to, or `None` when fewer than two
-/// stops exist or there is no `InputFocus` resource.
+/// stops exist.
 pub fn step_tab_focus(
     focus: &mut bevy::input_focus::InputFocus,
     stops: &[(i32, u32, Entity)],

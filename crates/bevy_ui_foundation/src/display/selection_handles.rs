@@ -95,7 +95,7 @@ pub struct SelectionHandle {
 /// node positions from; see [`selection_handle_insets`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SelectionHandlePosition {
-    /// Physical x of the endpoint's caret boundary.
+    /// Logical x of the endpoint's caret boundary.
     pub x: f32,
     /// Top of the endpoint's line.
     pub y: f32,

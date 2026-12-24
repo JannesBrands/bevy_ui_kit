@@ -794,8 +794,7 @@ pub(super) fn spawn_icons_symbols(cx: &mut SampleContext<'_, '_, '_>) {
         controls,
         "Named icons resolve to Material Symbols glyphs; essential marks have geometric fallbacks; unknown custom names are Missing until registered.",
     );
-    // Update the resolution labels once after the first frame has installed
-    // the default registry.
+    // Ensure the default glyph map is installed when the registry is still empty.
     cx.commands.queue(|world: &mut World| {
         if let Some(mut registry) = world.get_resource_mut::<Md3IconRegistry>() {
             if registry.is_empty() {

@@ -13,9 +13,8 @@
 //! cap the active layout labels *s*) plus the produced `text`.
 //!
 //! So the physical chord stays available as
-//! [`ShortcutActivator::Key`], and the two Flutter families map onto
-//! [`LogicalKeyChord`] and [`CharacterChord`] over the logical key /
-//! text.
+//! [`ShortcutActivator::Key`], and the Flutter families map onto
+//! [`LogicalKeyChord`], [`CharacterChord`], and [`LogicalKeySetChord`].
 //!
 //! On QWERTZ, for example, Ctrl+Z (undo) is the physical `KeyY` cap
 //! producing logical `"z"`: a `LogicalKeyChord::new("z")` with Control

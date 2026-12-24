@@ -1,11 +1,11 @@
 //! Layout-aware visual-line operations of [`TextEditCore`]
 //! (found-text-input WP-7/T13, extended by WP-24-1/TXT-03+05).
 //!
-//! The core itself stays layout-free: every method here takes a
-//! [`TextLayoutMetrics`] snapshot and applies the grapheme target it
-//! computes. When the snapshot carries no lines, the method returns
-//! `false` without touching the caret or value, so layout-free
-//! wrappers keep their paragraph/document fallbacks.
+//! The core itself stays layout-free: the layout-aware methods here take a
+//! [`TextLayoutMetrics`] snapshot and apply the grapheme target it
+//! computes. When the snapshot carries no lines, they return `false`
+//! without touching the caret or value, so layout-free wrappers keep
+//! their paragraph/document fallbacks.
 //!
 //! Home/End ride the `continuesAtWrap` boundaries
 //! ([`TextEditCore::move_to_visual_line_start`] /

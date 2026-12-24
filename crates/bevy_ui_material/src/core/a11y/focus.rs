@@ -111,13 +111,12 @@ impl Default for Md3FocusRing {
 /// Flutter's `FocusHighlightMode.traditional` paints the focus indicator only for keyboard
 /// navigation. Clicking or touching a control still focuses it, but must never draw the ring.
 ///
-/// The plugin sets [`Self::pointer_focus`] from a [`PointerPress`] observer and clears it again
-/// whenever keyboard traversal runs (see [`handle_md3_keyboard_traversal_system`]). That is
-/// exactly the transition Flutter performs when it switches the highlight mode back to
-/// traditional keyboard input.
+/// The plugin sets [`Self::pointer_focus`] from a [`PointerPress`] observer and clears it
+/// again on any key press (see [`handle_md3_keyboard_traversal_system`]). That matches
+/// Flutter switching the highlight mode back to traditional keyboard input.
 #[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Md3FocusRingPolicy {
-    /// `true` after a pointer press until keyboard traversal moves focus.
+    /// `true` after a pointer press until a key press clears it.
     pub pointer_focus: bool,
 }
 
@@ -154,7 +153,7 @@ pub(super) fn on_md3_pointer_press_clears_focus_ring(
     }
 }
 
-/// Clears the pointer-focus suppression when keyboard traversal moves focus.
+/// Clears the pointer-focus suppression after a key press.
 ///
 /// Also restores [`InputFocusVisible`], Bevy's native focus-indicator flag, so
 /// non-MD3 widgets in the same app switch back to keyboard highlight mode
@@ -199,8 +198,8 @@ pub fn sync_focus_interaction_state_system(
 /// Shows the focus ring for the currently focused, enabled control.
 ///
 /// Focus is taken from [`InputFocus`], the [`Md3Focused`] marker, or
-/// [`Md3InteractionState::focused`], in that order of precedence. Disabled
-/// controls never show a ring, matching Material Design 3.
+/// [`Md3InteractionState::focused`]. Disabled controls never show a ring,
+/// matching Material Design 3.
 ///
 /// [`Md3FocusRingPolicy::pointer_focus`] suppresses the ring for focus acquired by a mouse or
 /// touch press. Flutter only paints the indicator for keyboard navigation
@@ -374,9 +373,9 @@ pub const fn resolve_keyboard_action(key: KeyCode, shift: bool, rtl: bool) -> Md
 
 /// Emitted on the focused widget when `Enter` or `Space` activates it.
 ///
-/// The traversal system emits this semantic event together with the native
-/// [`bevy::ui_widgets::Activate`] contract, so accessibility listeners and
-/// widget observers can both react to the same key press.
+/// The traversal system always emits this semantic event. It also emits the
+/// native [`bevy::ui_widgets::Activate`] contract only when native dispatch
+/// does not already own activation for that widget.
 #[derive(EntityEvent, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Md3KeyboardActivated {
     /// The focused widget that was activated.

@@ -126,8 +126,8 @@ pub struct StackChildNode {
 
 /// Effective positioned parent data for one stack child: a [`PositionedNode`]
 /// root (spawned by `Positioned`) or an explicit `StackChildNode` flag wins;
-/// an imperatively attached absolute child with insets counts too, as
-/// Flutter would classify it.
+/// an imperatively attached absolute child with insets or an explicit size
+/// counts too, as Flutter would classify it.
 fn is_positioned(
     child: Entity,
     child_info: &Query<(

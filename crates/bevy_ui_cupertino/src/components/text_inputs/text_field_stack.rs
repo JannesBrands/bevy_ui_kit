@@ -28,9 +28,9 @@
 //!   endpoint, positioned by the same pass
 //!   (`super::text_field_magnifier`).
 //!
-//! The stack reserves one line of height (`min_height` from the
-//! vertical insets plus the line height) so an empty field — whose
-//! value paints nothing and whose placeholder is out of flow — keeps
+//! The stack reserves height (`min_height` from the vertical insets plus
+//! one line height, or `min_lines` on multiline fields) so an empty field
+//! whose value paints nothing and whose placeholder is out of flow keeps
 //! the surface height Flutter's editable text gives it.
 
 use super::native_projection::{CupertinoNativeTextInput, native_editable_text};
@@ -151,9 +151,9 @@ pub struct CupertinoTextFieldUndoController {
     pub owner: Entity,
 }
 
-/// Extracts the logical-pixel value of a [`Val::Px`] inset; any other
-/// variant (the paddings this module reads are always pixel values)
-/// counts as `0`.
+/// Extracts the logical-pixel value of a [`Val::Px`] inset.
+///
+/// Non-`Px` variants and non-finite, zero, or negative values count as `0`.
 #[must_use]
 pub(super) fn val_px(value: Val) -> f32 {
     match value {

@@ -425,7 +425,7 @@ pub struct ScrollConfig {
     /// Explicit platform this config was built for (`None` for a plain
     /// default/host-hand-built config).
     ///
-    /// [`Self::platform`] presets stamp
+    /// [`Self::platform()`] presets stamp
     /// it; the field is carried for the platform-gated consumers (keyboard
     /// modifiers, scrollbar thumb-drag rules) and for the
     /// [`super::behavior::ScrollBehaviorResource`] inheritance of WP-2
@@ -540,8 +540,9 @@ impl Default for ScrollConfig {
 }
 
 impl ScrollConfig {
-    /// Platform preset (`ScrollBehavior.axisDirection`/`physics` by
-    /// platform, `widgets/scroll_configuration.dart:227-257`): iOS gets
+    /// Platform preset (`ScrollBehavior` physics, deceleration rate,
+    /// and multitouch drag strategy by platform,
+    /// `widgets/scroll_configuration.dart:122-138,227-257`): iOS gets
     /// bouncing/normal, macOS bouncing/fast, everything else clamping.
     /// The platform is an explicit parameter — no OS auto-detection in
     /// the foundation.

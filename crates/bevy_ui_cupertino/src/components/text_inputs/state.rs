@@ -841,8 +841,8 @@ impl CupertinoTextFieldState {
         self.clear_button_mode.is_visible(self.has_text())
     }
 
-    /// Whether the field accepts newlines: `max_lines` is not exactly one
-    /// line, or the field expands (Flutter's multiline `EditableText`).
+    /// Whether the field accepts newlines: the field expands, or `max_lines` is
+    /// neither `Some(1)` nor `Some(0)` (Flutter's multiline `EditableText`).
     ///
     /// Enter inserts a newline on a multiline field and submits on a
     /// single-line one (C59); IME commits and pastes keep `\n` only here.

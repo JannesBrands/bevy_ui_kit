@@ -102,8 +102,8 @@ pub struct GridNode {
 /// (`sliver_grid.dart:428-430`); 200px at 150px is two 100px columns,
 /// where a floor would leave one 200px tile violating the maximum.
 ///
-/// Degenerate inputs (non-positive/non-finite extent or spacing,
-/// non-finite width) yield `1`.
+/// Non-positive or non-finite extent, or non-finite width, yields `1`.
+/// Non-positive or non-finite spacing is treated as `0`.
 #[must_use]
 #[allow(
     clippy::cast_possible_truncation,

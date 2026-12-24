@@ -156,9 +156,8 @@ pub struct CupertinoTabTapped {
 /// (`cupertino/nav_bar.dart:1999-2050`): a route that can pop shows
 /// the back chevron (plus label), a fullscreen-dialog route shows a
 /// plain "Cancel" button, and a route that cannot pop (or a bar
-/// with `automaticallyImplyLeading` off) shows nothing. Bevy has
-/// no route stack, so the host resolves its route state into this
-/// enum and passes it with
+/// with `automaticallyImplyLeading` off) shows nothing. The host
+/// resolves its route state into this enum and passes it with
 /// [`CupertinoNavigationBar::leading_kind`](super::CupertinoNavigationBar::leading_kind);
 /// without an explicit kind the bar keeps its legacy
 /// `back_button && implies_leading` behaviour (`Back` when both

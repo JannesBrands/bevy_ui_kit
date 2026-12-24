@@ -321,7 +321,7 @@ impl CupertinoDatePickerState {
         self
     }
 
-    /// Sets the minute granularity; non-factors of 60 fall back to `1`
+    /// Sets the minute granularity. Non-factors of 60 are ignored
     /// (asserted in debug builds, mirroring Flutter's assert,
     /// `date_picker.dart:317-321` — C35).
     #[must_use]
@@ -394,8 +394,8 @@ impl CupertinoDatePickerState {
     }
 
     /// Sets the uniform row extent threaded to every column wheel
-    /// (Flutter `itemExtent`, default 32); non-positive/non-finite
-    /// values fall back to the default.
+    /// (Flutter `itemExtent`, default 32). Non-positive or non-finite
+    /// values are ignored.
     #[must_use]
     pub fn with_item_extent(mut self, item_extent: f32) -> Self {
         debug_assert!(

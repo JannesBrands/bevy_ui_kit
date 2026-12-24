@@ -421,8 +421,7 @@ pub(crate) struct SemanticQueries<'w, 's> {
 /// into the callback log under their canonical Flutter names.
 ///
 /// Covers dropdown open/selection, data-table sort, carousel index, search
-/// view expansion, drawer open, tooltip press-dismiss, date selection and
-/// overlay portals.
+/// view expansion, drawer open, tooltip press-dismiss, and overlay portals.
 #[allow(
     clippy::too_many_arguments,
     reason = "one tracker per widget family; grouping further would hide the per-family queries"

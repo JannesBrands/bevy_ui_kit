@@ -206,7 +206,7 @@ impl Md3SliderSize {
 /// Flutter's M3 slider ships in two generations (`slider.dart:834-837`
 /// `year2023` default): 2023 has a 4 dp track and a round Ø20 thumb;
 /// 2024 has a 16 dp track, a 4×44 handle bar with a 6 dp track gap and
-/// a stop dot at the minimum. Vertical/centered kinds remain
+/// stop dots at uncovered track ends. Vertical/centered kinds remain
 /// documented Bevy extensions in both generations.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]

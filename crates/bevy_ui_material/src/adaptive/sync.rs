@@ -347,8 +347,9 @@ fn clear_pending_focus(plan: &PlannedSwap, commands: &mut Commands) {
 /// stolen.
 ///
 /// Gives up (and clears) when there is no [`InputFocus`] resource,
-/// when the destination list is empty/shrunk past the index, or when
-/// focus moved elsewhere on purpose.
+/// when the destination list is empty, when focus moved elsewhere on
+/// purpose, or when the target destination is missing after the new
+/// surface has flushed. A shrunk list clamps to the last destination.
 fn complete_pending_focus(
     plan: &PlannedSwap,
     input_focus: &mut Option<ResMut<InputFocus>>,

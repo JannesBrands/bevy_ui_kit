@@ -455,7 +455,7 @@ enum EllipsisAdvance {
 /// section strings are rewritten.
 #[derive(Debug, Clone)]
 struct ShapedLine {
-    /// Byte range of the line in the shaped (applied) string.
+    /// End byte offset of the line in the shaped (applied) string.
     range_end: usize,
     /// Full advance of the line including trailing whitespace, in
     /// physical pixels (layout units).

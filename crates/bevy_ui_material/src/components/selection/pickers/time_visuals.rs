@@ -56,7 +56,7 @@ pub struct Md3TimeDial {
 /// Dial geometry attached to a spawned dial root.
 ///
 /// The inline portrait dial uses the 256 dp clock with 100 dp label radius
-/// and 32 dp markers, while Flutter's landscape dialog dial is constrained
+/// and 44 dp markers, while Flutter's landscape dialog dial is constrained
 /// to a 244 dp box with a 94 dp label radius and a 48 dp selected marker
 /// (`time_picker.dart:51,1043-1049,3748`).
 ///
@@ -213,9 +213,8 @@ pub(super) struct Md3TimeEffectiveTheme {
 pub(super) struct Md3PeriodBadge {
     /// Owning time picker entity.
     pub(super) picker: Entity,
-    /// Segment this text belongs to (`Some(true)` is `PM`, `Some(false)` is
-    /// `AM`) in the landscape dialog's segmented control; `None` is the
-    /// inline toggling badge, whose text follows the current period.
+    /// Segment this text belongs to: `Some(true)` is `PM`, `Some(false)` is
+    /// `AM` in the segmented control.
     pub(super) segment_pm: Option<bool>,
 }
 

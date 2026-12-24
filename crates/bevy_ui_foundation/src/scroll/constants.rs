@@ -200,7 +200,7 @@ pub(super) const SCROLL_MOMENTUM_TOTAL_DT_CAP_SECS: f32 = 0.5;
 
 /// Thickness of the built-in scrollbar overlay in logical pixels.
 ///
-/// Matches Flutter's Material [`bevy::ui_widgets::Scrollbar`] default of `8.0` dp
+/// Matches Flutter's Material `Scrollbar` default of `8.0` dp
 /// (`material/scrollbar.dart:12`).
 pub(super) const SCROLLBAR_THICKNESS_PX: f32 = 8.0;
 
@@ -210,7 +210,7 @@ pub(super) const SCROLLBAR_THICKNESS_PX: f32 = 8.0;
 /// Matches `_kScrollbarThicknessWithTrack` (`material/scrollbar.dart:13`).
 /// Flutter's Material `_thickness` resolver only picks this value when the
 /// scrollbar is hovered **and** the track is visible
-/// (`material_ui/scrollbar.dart:326-332`); hover alone keeps the resting
+/// (`material/scrollbar.dart:326-332`); hover alone keeps the resting
 /// thickness.
 pub(super) const SCROLLBAR_HOVER_THICKNESS_PX: f32 = 12.0;
 

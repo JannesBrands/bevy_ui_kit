@@ -7,14 +7,12 @@
 //! * [`handle_focus_keys_system`] is the dispatcher pre-pass: it drains
 //!   `KeyboardInput` messages (and, headlessly, synthesizes events for
 //!   bare `ButtonInput` press edges with no message this frame), resolves
-//!   the focused entity — [`InputFocus`] first, then the
-//!   [`super::FocusEntityMap`] entity of the scope's focused ID as the
-//!   headless fallback (WP-10) — and walks the `ChildOf` chain
+//!   the focused entity from [`InputFocus`] and walks the `ChildOf` chain
 //!   leaf-to-root invoking handlers. The first handler returning
 //!   `Handled` or `SkipRemainingHandlers` stops the walk; `Ignored`
-//!   propagates to the parent. No focused entity means no handler runs
-//!   and nothing is marked — keys are simply not routed (Flutter ignores
-//!   key events without a primary focus, `focus_manager.dart:2331-2334`).
+//!   propagates to the parent. No primary-focus entity means no handler
+//!   runs and nothing is marked for the focus tree (Flutter ignores key
+//!   events without a primary focus, `focus_manager.dart:2331-2334`).
 //!   Global [`EarlyKeyEventHandlers`] still run with the remembered
 //!   scope surface (or root fallback) as their origin; the focus tree,
 //!   shortcuts, and [`LateKeyEventHandlers`] stay ignored (WP-29-1/FOK-14).
@@ -700,18 +698,18 @@ pub(super) fn collect_pressed_key_events_with_state(
 
 /// Focused key-event pre-pass (WP-10/FOK-03).
 ///
-/// Drains pressed key events, walks each one's focused `ChildOf`
-/// chain through [`FocusKeyHandler`]s, and records stopping results
-/// in [`FocusKeyFrameState`] for the shortcut dispatcher and the
-/// overlay escape system that run after it (registered chained, in
-/// that order, by
-/// [`super::AppInteractionUiExt::register_interaction_primitives`]).
+/// Drains key events, walks each one's focused `ChildOf` chain through
+/// [`FocusKeyHandler`]s, and records stopping results in
+/// [`FocusKeyFrameState`] for the shortcut dispatcher and the overlay
+/// escape system that run after it (registered chained, in that order,
+/// by [`super::AppInteractionUiExt::register_interaction_primitives`]).
 ///
-/// Without a focused entity (no [`InputFocus`] target and no
-/// scope-mapped entity) handlers never run and nothing is marked:
-/// the key is ignored, matching Flutter's no-primary-focus case
-/// (`focus_manager.dart:2331-2334`). While [`KeyDispatchSuspended`]
-/// is set, no handler runs and every pressed key is marked stopped.
+/// Without a primary-focus entity, focus-tree handlers never run and
+/// nothing is marked for the focus tree, matching Flutter's
+/// no-primary-focus case (`focus_manager.dart:2331-2334`). Global
+/// [`EarlyKeyEventHandlers`] may still run from an unfocused origin.
+/// While [`KeyDispatchSuspended`] is set, no handler runs and every
+/// pressed key is marked stopped.
 ///
 /// WP-22-5/F-03 dispatch gate: while the
 /// [`super::NativeInputDispatchActive`] probe is on *and* a primary

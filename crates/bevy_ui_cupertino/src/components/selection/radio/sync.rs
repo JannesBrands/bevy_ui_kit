@@ -51,8 +51,8 @@ use bevy_ui_foundation::{ControlledSync, SemanticsProperties, reconcile};
 /// member (the selected enabled member, else the first enabled one; Flutter's
 /// `_SkipUnselectedRadioPolicy`, `radio_group.dart:349-391`).
 ///
-/// The owner carries none, and every other enabled member keeps the roving `TabIndex(-1)` +
-/// halo (present iff the member is enabled).
+/// The owner's auto `TabIndex(0)` is removed, and every other enabled member keeps
+/// the roving `TabIndex(-1)` + halo (present iff the member is enabled).
 #[allow(
     clippy::too_many_lines,
     reason = "cohesive three-way group reconciliation (checked/group/member precedence)"

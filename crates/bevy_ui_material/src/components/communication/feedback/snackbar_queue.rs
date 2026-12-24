@@ -1,4 +1,4 @@
-//! Feedback surfaces: snackbars and tooltips.
+//! Snackbar queue and transition state.
 
 use std::collections::VecDeque;
 
@@ -363,7 +363,7 @@ pub struct Md3SnackbarEntry {
     ///
     /// [`Activate`]: crate::core::events::Activate
     pub action_entity: Option<Entity>,
-    /// Whether the user may swipe or close the snackbar.
+    /// Whether swipe dismiss is enabled.
     pub dismissive: bool,
     /// Visible duration in seconds, or `None` for a snackbar without a
     /// timeout. Independent of [`Self::persist`], mirroring Flutter's

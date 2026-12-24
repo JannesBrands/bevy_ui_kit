@@ -13,7 +13,7 @@ pub(super) const ACCENT2: Color = Color::srgb(0.80, 0.44, 0.28);
 pub(super) const ACCENT3: Color = Color::srgb(0.28, 0.66, 0.46);
 pub(super) const ACCENT4: Color = Color::srgb(0.58, 0.40, 0.80);
 
-/// Spawns a dark rounded demo panel with a fixed size.
+/// Spawns a dark rounded demo panel with a fluid width and a minimum height.
 pub(super) fn panel(
     cx: &mut SampleContext<'_, '_, '_>,
     parent: Entity,

@@ -16,7 +16,7 @@ use bevy_ui_foundation::text::{grapheme_count, truncate_graphemes};
 pub(super) enum CupertinoTextFieldSpanKind {
     /// The selected grapheme range.
     Selection,
-    /// Committed display text after the selection.
+    /// Committed display text after the selection, or after the caret when composing.
     After,
     /// IME composition text at the caret boundary (found-text WP-3).
     Preedit,

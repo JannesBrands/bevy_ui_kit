@@ -5,7 +5,7 @@
 //! stream as the foundation dispatch (`bevy_ui_foundation::a11y`), which
 //! cannot import this crate's states and therefore drops these actions.
 //!
-//! It applies the two textual AccessKit actions to the target's
+//! It applies these textual AccessKit actions to the target's
 //! [`Md3TextFieldState`]/[`Md3SearchState`], mirroring Flutter's
 //! `RenderEditable` semantics configuration
 //! (`rendering/editable.dart:1380-1386`):

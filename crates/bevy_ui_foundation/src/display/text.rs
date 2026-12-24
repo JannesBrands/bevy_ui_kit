@@ -364,8 +364,10 @@ impl UiText {
         }
     }
 
-    /// Sets the font size in logical pixels. Marks the size explicit
-    /// for the default-style inheritance (see the struct docs).
+    /// Sets the font size in logical pixels. Negative values become `0.0`.
+    ///
+    /// Marks the size explicit for the default-style inheritance (see the
+    /// struct docs).
     #[must_use]
     pub const fn size(mut self, font_size: f32) -> Self {
         self.font_size = non_negative(font_size);
@@ -475,6 +477,8 @@ impl UiText {
     }
 
     /// Sets letter spacing in logical pixels (`TextStyle.letterSpacing`).
+    ///
+    /// Non-finite values are ignored.
     #[must_use]
     pub const fn letter_spacing(mut self, px: f32) -> Self {
         if px.is_finite() {

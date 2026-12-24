@@ -108,9 +108,9 @@ pub(super) struct CupertinoScaffoldBottomInset {
 /// (C36/C58).
 ///
 /// Sanitises like the foundation safe-area sync: non-finite or negative
-/// insets read as `0.0`. Registered by `CupertinoNavigationPlugin`; idle when
-/// no `ViewInsets` resource is present (headless hosts without the foundation
-/// plugin).
+/// insets read as `0.0`. Registered by `CupertinoNavigationPlugin`. Without a
+/// `ViewInsets` resource the bottom inset reads as `0.0` (headless hosts
+/// without the foundation plugin).
 pub(super) fn sync_cupertino_scaffold_bottom_inset_system(
     view_insets: Option<Res<ViewInsets>>,
     targets: Query<&CupertinoScaffoldBottomInset>,

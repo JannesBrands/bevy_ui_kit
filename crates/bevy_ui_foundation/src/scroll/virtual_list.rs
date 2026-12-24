@@ -319,7 +319,7 @@ impl VirtualListState {
     /// Out-of-range items despawn immediately unless keep-alive retention
     /// ([`Self::keep_alive_max`]) holds them hidden; a retained item
     /// re-entering the range keeps its entity (and host component state)
-    /// and gets its display restored.
+    /// and gets its visibility restored.
     pub fn reconcile(
         &mut self,
         commands: &mut Commands,

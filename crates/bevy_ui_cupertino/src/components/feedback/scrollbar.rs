@@ -260,7 +260,7 @@ impl Default for CupertinoScrollbarVisibility {
 impl CupertinoScrollbarVisibility {
     /// Creates hidden-at-rest state for `axis`.
     ///
-    /// The idle timer starts past the fade threshold so a freshly spawned bar
+    /// The idle timer starts at the fade threshold so a freshly spawned bar
     /// stays hidden until the first scroll, hover, or drag, matching Flutter's
     /// `RawScrollbar`.
     #[must_use]

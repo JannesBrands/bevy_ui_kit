@@ -143,7 +143,10 @@ fn spawn_error_triangle_marker(
     });
 }
 
-/// Spawns the `24 dp` marker circle of one step.
+/// Spawns the marker for one step.
+///
+/// Error steps without a `marker_text` override render a triangle; other steps
+/// render a circle.
 pub(super) fn spawn_step_marker(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
