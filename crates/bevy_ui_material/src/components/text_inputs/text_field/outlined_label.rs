@@ -20,7 +20,9 @@ use crate::foundations::theme::{ThemeBorderTopTransparent, ThemeTextColor};
 use super::super::markers::{
     Md3TextFieldLabelText, Md3TextFieldNotchCorner, Md3TextFieldNotchSegment,
 };
-use super::super::motion::{LABEL_ROW_HEIGHT_DP, VALUE_ROW_HEIGHT_DP, label_is_floating};
+use super::super::motion::{
+    LABEL_LINE_HEIGHT_FACTOR, LABEL_ROW_HEIGHT_DP, VALUE_ROW_HEIGHT_DP, label_is_floating,
+};
 use super::super::outlined_sync::{
     CornerPiecePaint, corner_piece_paint, outlined_label_geometry, px_of,
 };
@@ -342,8 +344,7 @@ fn spawn_label(
                 ..TextFont::default()
             },
             TextColor(spawn.label_color),
-            // Filled fields keep Flutter's floating-label layout row
-            // (`4 + 0.75 * label font size`, 22 dp in the gallery), so
+            // Filled fields keep a layout row of a fixed height, so
             // value and helper stay on Flutter's raster independently
             // of Bevy's font line metrics. Outlined fields instead
             // size the box to the text line itself — height and line
@@ -361,12 +362,12 @@ fn spawn_label(
             UiTransform::from_translation(translation),
         ))
         .id();
-    if geometry.is_some() {
-        child
-            .commands()
-            .entity(label_entity)
-            .insert(LineHeight::Px(spawn.label_font_size));
-    }
+    let line_height = if geometry.is_some() {
+        LineHeight::Px(spawn.label_font_size)
+    } else {
+        LineHeight::RelativeToFont(LABEL_LINE_HEIGHT_FACTOR)
+    };
+    child.commands().entity(label_entity).insert(line_height);
     if spawn.themed_label.is_none()
         && let Some(token) = spawn.label_token
     {

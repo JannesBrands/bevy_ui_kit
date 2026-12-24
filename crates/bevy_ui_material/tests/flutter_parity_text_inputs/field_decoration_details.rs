@@ -176,14 +176,13 @@ fn find_component<T: Component>(app: &App, root: Entity) -> Option<Entity> {
     None
 }
 
-/// The field lays out the floating label, value line, and footer at Flutter's
-/// measured heights: a 22 dp label row, a 20 dp input line, and a 17 dp
+/// The field lays out the floating label, value line, and footer at fixed
+/// heights: an 18 dp label row, a 20 dp input line, and a 17 dp
 /// helper/counter area.
 ///
-/// Sources: the gallery's hand-tuned shell
-/// (Flutter gallery `text_input.dart`, `padding:
-/// fromLTRB(16, 7, 16, 10)` with a `floatingLabelHeight` of
-/// `4 + 0.75 * 24 = 22`) and Flutter's `_kFinalLabelScale`.
+/// The centres of the rows are those of Flutter's M3 filled field with
+/// `contentPadding` 8, a `floatingLabelHeight` of `4 + 0.75 * 16`, and an
+/// input line of 24 dp (`runtime_text_inputs/filled_layout.rs`).
 #[test]
 fn field_rows_match_the_flutter_floating_label_layout() {
     let mut app = test_app();
@@ -206,7 +205,7 @@ fn field_rows_match_the_flutter_floating_label_layout() {
     )
     .expect("label row");
     match component::<Node>(&app, label).height {
-        Val::Px(height) => assert!((height - 22.0).abs() < EPSILON),
+        Val::Px(height) => assert!((height - 18.0).abs() < EPSILON),
         other => panic!("label height is {other:?}"),
     }
     let value = find_component::<bevy_ui_material::components::text_inputs::Md3TextFieldValueText>(

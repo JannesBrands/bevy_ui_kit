@@ -193,6 +193,8 @@ mod field_focus;
 mod field_ime;
 #[path = "runtime_text_inputs/field_transitions_and_clear.rs"]
 mod field_transitions_and_clear;
+#[path = "runtime_text_inputs/filled_layout.rs"]
+mod filled_layout;
 #[path = "runtime_text_inputs/floating_labels.rs"]
 mod floating_labels;
 #[path = "runtime_text_inputs/found_text_wp8_insert.rs"]

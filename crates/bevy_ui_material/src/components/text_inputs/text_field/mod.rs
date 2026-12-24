@@ -918,7 +918,14 @@ impl Md3TextField {
                         },
                         Node {
                             flex_direction: FlexDirection::Column,
-                            justify_content: JustifyContent::Center,
+                            // Flutter centres the content of outlined
+                            // fields only. The rows of a label keep their
+                            // place when the focus makes the border wider.
+                            justify_content: if outlined || label.is_empty() {
+                                JustifyContent::Center
+                            } else {
+                                JustifyContent::FlexStart
+                            },
                             padding: if decoration {
                                 shell_padding
                             } else {
