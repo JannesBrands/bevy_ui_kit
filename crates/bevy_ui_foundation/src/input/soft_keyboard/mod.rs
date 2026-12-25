@@ -12,6 +12,8 @@
 //! [`EditableText`]: bevy::text::EditableText
 
 #[cfg(any(target_arch = "wasm32", test))]
+mod autofill;
+#[cfg(any(target_arch = "wasm32", test))]
 mod composition;
 #[cfg(target_arch = "wasm32")]
 mod dom;

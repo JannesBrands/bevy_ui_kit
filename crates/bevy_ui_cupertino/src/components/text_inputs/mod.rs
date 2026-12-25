@@ -168,6 +168,7 @@ pub use self::form_field::{
     sync_text_form_fields_system, validate_text,
 };
 pub use self::keyboard::handle_text_input_keyboard_system;
+use self::native_projection::sync_autofill_secrets_system;
 pub use self::native_projection::{
     CupertinoNativeTextInput, project_native_text_edits_system, sync_native_text_input_system,
     veto_secure_clipboard_edits_system,
@@ -393,6 +394,12 @@ impl Plugin for CupertinoTextInputsPlugin {
             .add_systems(
                 PostUpdate,
                 project_native_text_edits_system.after(bevy::text::EditableTextSystems),
+            )
+            .add_systems(
+                PostUpdate,
+                sync_autofill_secrets_system
+                    .in_set(bevy_ui_foundation::AutofillSystems)
+                    .after(project_native_text_edits_system),
             )
             .init_resource::<CupertinoTextInputsRegistered>();
     }

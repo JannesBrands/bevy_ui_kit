@@ -77,7 +77,7 @@
 use bevy::ecs::change_detection::{DetectChanges, Mut};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::query::Changed;
+use bevy::ecs::query::{Changed, Or, With};
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::text::{EditableText, TextEdit, TextReadWriteMode};
@@ -92,7 +92,9 @@ use bevy_ui_foundation::input::soft_keyboard::{
 use bevy_ui_foundation::text::{grapheme_count, truncate_graphemes};
 
 use super::{CupertinoTextChanged, CupertinoTextFieldState};
-use bevy_ui_foundation::NativeTextInputActive;
+use bevy_ui_foundation::{
+    AutofillHints, AutofillSecret, NativeTextInputActive, sync_autofill_secret,
+};
 
 /// Maps the Cupertino text-field state to the hints for the on-screen keyboard.
 pub(super) const fn soft_keyboard_hints(state: &CupertinoTextFieldState) -> SoftKeyboardHints {
@@ -602,6 +604,27 @@ fn project_preedit(editable: &EditableText, state: &mut Mut<'_, CupertinoTextFie
                 state.preedit.clear();
             }
         }
+    }
+}
+
+/// Mirrors the real value of a secure field onto its [`AutofillSecret`].
+pub(super) fn sync_autofill_secrets_system(
+    mut commands: Commands,
+    mut fields: Query<
+        (
+            Entity,
+            &CupertinoTextFieldState,
+            Option<Mut<'_, AutofillSecret>>,
+        ),
+        (
+            With<AutofillHints>,
+            Or<(Changed<CupertinoTextFieldState>, Changed<AutofillHints>)>,
+        ),
+    >,
+) {
+    for (entity, state, current) in &mut fields {
+        let secret = state.secure.then_some(state.value.as_str());
+        sync_autofill_secret(&mut commands, entity, current, secret);
     }
 }
 

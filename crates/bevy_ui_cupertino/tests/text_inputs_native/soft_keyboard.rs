@@ -9,7 +9,7 @@ use bevy_ui_cupertino::components::text_inputs::{
     CupertinoTextFormFieldLink, CupertinoTextFormFieldRow,
 };
 use bevy_ui_foundation::input::soft_keyboard::SoftKeyboardHints;
-use bevy_ui_foundation::{AutofillHint, AutofillHints};
+use bevy_ui_foundation::{AutofillHint, AutofillHints, AutofillSecret};
 
 #[test]
 fn the_keyboard_hints_follow_the_secure_flag() {
@@ -95,4 +95,42 @@ fn autofill_hints_land_on_the_field_root_in_order() {
         .map(|(_, hints)| hints.clone())
         .expect("form row field hints");
     assert_eq!(form_hints, AutofillHints(vec![AutofillHint::Password]));
+}
+
+#[test]
+fn a_secure_field_with_hints_publishes_its_secret() {
+    let mut app = native_app();
+    let field = spawn_field(&mut app, |commands, parent, theme| {
+        CupertinoTextField::new()
+            .secure(true)
+            .value("secret")
+            .autofill_hints([AutofillHint::Password])
+            .spawn(commands, parent, theme)
+    });
+    settle(&mut app, 2);
+    assert_eq!(
+        app.world()
+            .get::<AutofillSecret>(field)
+            .map(AutofillSecret::text),
+        Some("secret")
+    );
+
+    app.world_mut()
+        .get_mut::<CupertinoTextFieldState>(field)
+        .unwrap()
+        .set_value("changed");
+    app.update();
+    assert_eq!(
+        app.world()
+            .get::<AutofillSecret>(field)
+            .map(AutofillSecret::text),
+        Some("changed")
+    );
+
+    app.world_mut()
+        .get_mut::<CupertinoTextFieldState>(field)
+        .unwrap()
+        .secure = false;
+    app.update();
+    assert!(app.world().get::<AutofillSecret>(field).is_none());
 }

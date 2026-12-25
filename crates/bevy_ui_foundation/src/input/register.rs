@@ -1,5 +1,6 @@
 //! Registration of the interaction runtime systems.
 
+use super::autofill::{AutofillSystems, sync_form_field_autofill_secrets};
 use super::dismiss_runtime::{step_dismissibles_system, sync_dismissible_slots_system};
 use super::focus::FocusScopeState;
 use super::focus_directional::{
@@ -627,6 +628,12 @@ impl AppInteractionUiExt for App {
             .add_systems(
                 bevy::app::PostUpdate,
                 project_native_text_edits_system.after(bevy::text::EditableTextSystems),
+            )
+            .add_systems(
+                bevy::app::PostUpdate,
+                sync_form_field_autofill_secrets
+                    .in_set(AutofillSystems)
+                    .after(project_native_text_edits_system),
             )
             // WP-27-2/FOK-02-rest, `PostUpdate` correction phase:
             // re-assert the window-step terminal Tab result after

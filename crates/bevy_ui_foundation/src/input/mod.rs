@@ -207,7 +207,10 @@ pub mod soft_keyboard;
 mod text_ime;
 mod widgets;
 
-pub use autofill::{AutofillGroup, AutofillHint, AutofillHints};
+pub use autofill::{
+    AutofillGroup, AutofillHint, AutofillHints, AutofillSecret, AutofillSystems,
+    sync_autofill_secret,
+};
 pub use dismiss::{
     ConfirmDismissFn, ConfirmDismissRequested, DISMISS_FLING_VELOCITY_SCALE,
     DISMISS_MIN_FLING_VELOCITY, DISMISS_MIN_FLING_VELOCITY_DELTA, DISMISS_THRESHOLD,

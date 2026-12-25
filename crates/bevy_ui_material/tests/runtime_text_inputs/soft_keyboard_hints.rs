@@ -6,7 +6,7 @@ use super::{find_marked, with_field_state};
 use bevy::app::App;
 use bevy::ecs::change_detection::DetectChanges as _;
 use bevy_ui_foundation::input::soft_keyboard::SoftKeyboardHints;
-use bevy_ui_foundation::{AutofillHint, AutofillHints};
+use bevy_ui_foundation::{AutofillHint, AutofillHints, AutofillSecret};
 use bevy_ui_material::components::text_inputs::{
     Md3NativeTextInput, Md3TextField, Md3TextFieldState, Md3TextFormField,
 };
@@ -70,4 +70,38 @@ fn autofill_hints_land_on_the_text_field_root_in_order() {
         app.world().get::<AutofillHints>(form),
         Some(&AutofillHints(vec![AutofillHint::Password]))
     );
+}
+
+#[test]
+fn an_obscured_field_with_hints_publishes_its_secret() {
+    let mut app = native_app();
+    let owner = spawn_ui(&mut app, |parent, theme| {
+        Md3TextField::new("Password")
+            .obscure_text(true)
+            .value("secret")
+            .autofill_hints([AutofillHint::Password])
+            .spawn(parent, theme)
+    });
+    settle(&mut app);
+    assert_eq!(
+        app.world()
+            .get::<AutofillSecret>(owner)
+            .map(AutofillSecret::text),
+        Some("secret")
+    );
+
+    with_field_state(&mut app, owner, |state| {
+        state.value = "changed".to_owned();
+    });
+    app.update();
+    assert_eq!(
+        app.world()
+            .get::<AutofillSecret>(owner)
+            .map(AutofillSecret::text),
+        Some("changed")
+    );
+
+    with_field_state(&mut app, owner, |state| state.obscure_text = false);
+    app.update();
+    assert!(app.world().get::<AutofillSecret>(owner).is_none());
 }
