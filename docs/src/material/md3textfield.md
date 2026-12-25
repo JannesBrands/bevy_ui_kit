@@ -27,6 +27,7 @@ Call `.build()` instead to get an `Md3TextFieldState` for a custom backend.
 | `.max_lines(usize)` / `.min_lines(usize)` | Set the line limits. |
 | `.expands(bool)` | Let the field grow with its content. |
 | `.keyboard_type(Md3KeyboardType)` | Store a keyboard type hint. See limitations. |
+| `.autofill_hints([AutofillHint])` | Say which saved values fit. See behaviour below. |
 | `.text_input_action(Md3TextInputAction)` | Set what Enter does. See behaviour below. |
 | `.input_formatter(...)` | Format the edited text. |
 | `.input_editing_formatter(...)` | Format text while it is being edited. |
@@ -63,6 +64,31 @@ Floating-label, hint, caret, and button transitions snap under `Md3Theme::reduce
 
 The demo covers filled and outlined fields with affixes and supporting text. It shows two error states, a character counter, and a clear action. It shows an obscured password, disabled and read-only states, and live edit and Enter-submission readouts in a status pill.
 
+### Autofill
+
+`.autofill_hints(...)` tells the browser what a field is for, such as a user name, a password, or a one-time code. On the web, the browser can then offer saved values while the user types with an on-screen keyboard. Put an `AutofillGroup` on a parent of fields that belong together. The browser fills these fields together, and offers to save them when the group is despawned. On other platforms, the hints have no effect yet.
+
+```rust
+use bevy::prelude::*;
+use bevy_ui_foundation::{AutofillGroup, AutofillHint};
+use bevy_ui_material::components::text_inputs::Md3TextField;
+use bevy_ui_material::Md3Theme;
+
+fn spawn_login(mut commands: Commands, theme: Res<Md3Theme>, parent: Entity) {
+    commands
+        .spawn((AutofillGroup, Node::default(), ChildOf(parent)))
+        .with_children(|group| {
+            Md3TextField::new("User name")
+                .autofill_hints([AutofillHint::Username])
+                .spawn(group, &theme);
+            Md3TextField::new("Password")
+                .obscure_text(true)
+                .autofill_hints([AutofillHint::Password])
+                .spawn(group, &theme);
+        });
+}
+```
+
 ## Accessibility
 
 Fields expose the text-input accessibility role. The role includes the floating label and the localized clear-button label. It also includes selection policy controls.
@@ -85,6 +111,7 @@ Fields expose the text-input accessibility role. The role includes the floating 
 3. In the **Search term** field, focus the field to reveal the trailing clear action, then press it. It clears without dropping focus.
 4. Compare the error **Email** field and the **Promo code** error-with-counter field with the disabled field. The disabled field ignores edits and focus.
 5. In the read-only **Account ID** field, check that selecting and copying still work.
+6. On a phone, fill in the login under **Autofill** and press **Sign in**. The browser can offer to save it.
 
 ## Minimal example
 

@@ -455,3 +455,50 @@ fn b25_16_standalone_toolbars_shrink_to_their_actions() {
     }
     assert_eq!(checked, 2, "both standalone toolbars must be found");
 }
+
+/// The login of the text field page is one autofill group. Sign in removes
+/// it, and Sign out brings an empty one.
+#[test]
+fn the_login_is_an_autofill_group() {
+    use bevy_ui_foundation::{AutofillGroup, AutofillHint, AutofillHints};
+    use bevy_ui_material::components::actions::CommonButton;
+    use bevy_ui_material::components::text_inputs::Md3TextFieldState;
+    use bevy_ui_material::core::events::Activate;
+
+    let (mut app, root) = spawn_sample("material-md3textfield");
+    let groups = |app: &App| -> Vec<Entity> {
+        (descendants(app, root).into_iter())
+            .filter(|entity| app.world().get::<AutofillGroup>(*entity).is_some())
+            .collect()
+    };
+    let press = |app: &mut App, label: &str| {
+        let mut entity = entities_with_text(app, root, label)[0];
+        // An event on the label would not reach the observer of the button.
+        while app.world().get::<CommonButton>(entity).is_none() {
+            entity = app.world().get::<ChildOf>(entity).expect("button").parent();
+        }
+        app.world_mut().trigger(Activate { entity });
+        app.world_mut().flush();
+        app.update();
+    };
+
+    let login = groups(&app)[0];
+    let mut fields: Vec<_> = (app.world().get::<Children>(login).expect("fields").iter())
+        .filter_map(|field| Some((field, app.world().get::<AutofillHints>(field)?.0.clone())))
+        .collect();
+    let (_, password) = fields.pop().expect("password");
+    let (user, name) = fields.pop().expect("user name");
+    assert_eq!(name, [AutofillHint::Username]);
+    assert_eq!(password, [AutofillHint::Password]);
+
+    (app.world_mut().get_mut::<Md3TextFieldState>(user))
+        .expect("state")
+        .value = "ada".to_owned();
+    press(&mut app, "Sign in");
+    assert_eq!(groups(&app), []);
+    assert_eq!(entities_with_text(&app, root, "Signed in as ada").len(), 1);
+
+    press(&mut app, "Sign out");
+    assert_eq!(groups(&app).len(), 1);
+    assert!(entities_with_text(&app, root, "Signed in as ada").is_empty());
+}

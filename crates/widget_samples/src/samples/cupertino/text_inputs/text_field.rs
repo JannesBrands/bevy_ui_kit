@@ -291,4 +291,6 @@ pub(super) fn spawn(cx: &mut SampleContext<'_, '_, '_>) {
         variants,
         "NotEditing overlays show only while the field is empty; WhenEditing clear appears as soon as text is entered. A visible suffix suppresses the clear fallback. Multiline fields accept newlines instead of submitting, and the custom field overrides fill, 2 dp blue border, radius, minimum height, centered text, and caret colour.",
     );
+
+    super::autofill::spawn_autofill(cx, body, status);
 }

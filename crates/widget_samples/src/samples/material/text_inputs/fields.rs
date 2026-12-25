@@ -127,4 +127,6 @@ pub(super) fn spawn_text_field(cx: &mut SampleContext<'_, '_, '_>) {
             .spawn(parent, theme)
     });
     helpers::observe_text_events(cx, invalid_code, status, "Promo code");
+
+    super::autofill::spawn_autofill(cx, page, status);
 }
