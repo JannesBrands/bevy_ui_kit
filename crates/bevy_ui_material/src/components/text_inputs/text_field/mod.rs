@@ -1123,6 +1123,7 @@ impl Md3TextField {
                                         native_max_chars,
                                         multiline,
                                     ),
+                                    super::native_sync::soft_keyboard_hints_for_field(&self.state),
                                 ));
                                 value_entity = value_text.id();
                                 if !disabled {

@@ -86,10 +86,47 @@ use bevy_ui_foundation::input::native_text::{
     obscured_value_after_pull, queue_selection_edits, record_synced_value,
     sync_text_read_write_mode,
 };
+use bevy_ui_foundation::input::soft_keyboard::{
+    SoftKeyboardEnterKey, SoftKeyboardHints, SoftKeyboardInputMode, sync_soft_keyboard_hints,
+};
 use bevy_ui_foundation::text::{grapheme_count, truncate_graphemes};
 
 use super::{CupertinoTextChanged, CupertinoTextFieldState};
 use bevy_ui_foundation::NativeTextInputActive;
+
+/// Maps the Cupertino text-field state to the hints for the on-screen keyboard.
+pub(super) const fn soft_keyboard_hints(state: &CupertinoTextFieldState) -> SoftKeyboardHints {
+    use super::state::{CupertinoKeyboardType, CupertinoTextInputAction};
+    let input_mode = match state.keyboard_type {
+        CupertinoKeyboardType::Text
+        | CupertinoKeyboardType::Datetime
+        | CupertinoKeyboardType::VisiblePassword => SoftKeyboardInputMode::Text,
+        CupertinoKeyboardType::Multiline => SoftKeyboardInputMode::Multiline,
+        CupertinoKeyboardType::Number => SoftKeyboardInputMode::Number,
+        CupertinoKeyboardType::Phone => SoftKeyboardInputMode::Tel,
+        CupertinoKeyboardType::EmailAddress => SoftKeyboardInputMode::Email,
+        CupertinoKeyboardType::Url => SoftKeyboardInputMode::Url,
+        CupertinoKeyboardType::None => SoftKeyboardInputMode::None,
+    };
+    let enter_key = match state.text_input_action {
+        CupertinoTextInputAction::Submit | CupertinoTextInputAction::Newline => {
+            SoftKeyboardEnterKey::Default
+        }
+        CupertinoTextInputAction::Done => SoftKeyboardEnterKey::Done,
+        CupertinoTextInputAction::Next => SoftKeyboardEnterKey::Next,
+        CupertinoTextInputAction::Previous => SoftKeyboardEnterKey::Previous,
+        CupertinoTextInputAction::Search => SoftKeyboardEnterKey::Search,
+        CupertinoTextInputAction::Go => SoftKeyboardEnterKey::Go,
+        CupertinoTextInputAction::Send => SoftKeyboardEnterKey::Send,
+    };
+    SoftKeyboardHints {
+        obscured: state.secure,
+        autocorrect: state.autocorrect_enabled(),
+        input_mode,
+        enter_key,
+        capitalization: state.text_capitalization,
+    }
+}
 
 /// Native `TextInput` mirror of a text/search field value.
 ///
@@ -185,10 +222,11 @@ pub fn sync_native_text_input_system(
         &mut CupertinoNativeTextInput,
         &mut EditableText,
         Option<&TextReadWriteMode>,
+        Option<&mut SoftKeyboardHints>,
     )>,
 ) {
     let native_active = native_editing.as_deref().is_some_and(|enabled| enabled.0);
-    for (entity, mut mirror, mut editable, mode) in &mut natives {
+    for (entity, mut mirror, mut editable, mode, mut hints) in &mut natives {
         let owner = mirror.owner;
         let Ok(state) = fields.get_mut(owner) else {
             continue;
@@ -196,6 +234,8 @@ pub fn sync_native_text_input_system(
         let read_only = state.read_only || state.disabled;
         sync_text_read_write_mode(&mut commands, entity, read_only, mode);
         sync_native_flags(&mut editable, &state);
+        let desired_hints = soft_keyboard_hints(&state);
+        sync_soft_keyboard_hints(&mut commands, entity, hints.as_mut(), desired_hints);
         if native_active {
             if !state.disabled
                 && let Some(focus) = focus.as_mut().filter(|focus| focus.get() == Some(owner))
