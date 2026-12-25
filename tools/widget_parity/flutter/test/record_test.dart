@@ -1,0 +1,205 @@
+// Renders every case of `../cases.json` and writes
+// `<out>/reference/<case>/<shot>.png`, and every deliberate mistake as
+// `<out>/faults/<case>/<fault>.png`.
+//
+//   flutter test test/record_test.dart
+//
+// `WIDGET_PARITY_OUT` changes the output directory (default `..`).
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:widget_parity/cases.dart';
+import 'package:widget_parity/faults.dart';
+
+const double _pixelRatio = 2;
+const double _inset = 24;
+const Duration _frame = Duration(milliseconds: 10);
+final GlobalKey _canvas = GlobalKey();
+
+void main() {
+  final Directory out = Directory(
+    Platform.environment['WIDGET_PARITY_OUT'] ?? '..',
+  );
+  final List<dynamic> cases =
+      (jsonDecode(File('../cases.json').readAsStringSync())
+              as Map<String, dynamic>)['cases']
+          as List<dynamic>;
+
+  setUpAll(() async {
+    for (final String family in <String>['Inter', 'Roboto']) {
+      await (FontLoader(family)..addFont(
+            Future<ByteData>.value(
+              ByteData.sublistView(
+                File(
+                  '../../md3_gallery_flutter/assets/fonts/Inter-Variable.ttf',
+                ).readAsBytesSync(),
+              ),
+            ),
+          ))
+          .load();
+    }
+    await (FontLoader(
+      'MaterialIcons',
+    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+  });
+
+  test('cases.json and cases.dart name the same cases', () {
+    expect(<String>{
+      for (final dynamic entry in cases)
+        (entry as Map<String, dynamic>)['id'] as String,
+    }, widgetCases.keys.toSet());
+  });
+
+  for (final dynamic entry in cases) {
+    final Map<String, dynamic> spec = entry as Map<String, dynamic>;
+    final String id = spec['id'] as String;
+    _testCase(
+      id,
+      (WidgetTester tester) => _record(
+        tester,
+        spec,
+        widgetCases[id]!,
+        Directory('${out.path}/reference/$id'),
+      ),
+    );
+  }
+
+  for (final MapEntry<String, Fault> fault in faults.entries) {
+    final String caseId = fault.value.caseId;
+    _testCase(
+      'fault ${fault.key}',
+      (WidgetTester tester) => _record(
+        tester,
+        <String, dynamic>{
+          'size': cases.cast<Map<String, dynamic>>().firstWhere(
+            (Map<String, dynamic> entry) => entry['id'] == caseId,
+          )['size'],
+          'steps': <Map<String, dynamic>>[
+            <String, dynamic>{'shot': fault.key},
+          ],
+        },
+        fault.value.build,
+        Directory('${out.path}/faults/$caseId'),
+      ),
+    );
+  }
+}
+
+void _testCase(String name, Future<void> Function(WidgetTester) body) {
+  testWidgets(name, (WidgetTester tester) async {
+    // Tests paint shadows as solid black outlines by default.
+    debugDisableShadows = false;
+    await body(tester);
+    debugDisableShadows = true;
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+}
+
+Future<void> _record(
+  WidgetTester tester,
+  Map<String, dynamic> spec,
+  WidgetBuilder build,
+  Directory out,
+) async {
+  final List<dynamic> size = spec['size'] as List<dynamic>;
+  final Size canvas = Size(
+    (size[0] as num).toDouble(),
+    (size[1] as num).toDouble(),
+  );
+  tester.view.devicePixelRatio = _pixelRatio;
+  tester.view.physicalSize = canvas * _pixelRatio;
+  addTearDown(tester.view.reset);
+
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: _canvas,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(fontFamily: 'Inter'),
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(_inset),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Builder(builder: build),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump(const Duration(seconds: 1));
+
+  TestGesture? mouse;
+  TestGesture? touch;
+  for (final dynamic raw in spec['steps'] as List<dynamic>) {
+    final MapEntry<String, dynamic> step =
+        (raw as Map<String, dynamic>).entries.single;
+    Offset point() {
+      final List<dynamic> at = step.value as List<dynamic>;
+      return Offset((at[0] as num).toDouble(), (at[1] as num).toDouble());
+    }
+
+    switch (step.key) {
+      case 'move':
+        if (mouse == null) {
+          mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+          await mouse.addPointer(location: point());
+          addTearDown(mouse.removePointer);
+        }
+        await mouse.moveTo(point());
+      case 'down':
+        await mouse!.down(point());
+      case 'up':
+        await mouse!.up();
+      case 'touch_down':
+        touch = await tester.startGesture(point());
+      case 'touch_move':
+        await touch!.moveTo(point());
+      case 'touch_up':
+        await touch!.up();
+      case 'key':
+        await tester.sendKeyEvent(
+          <String, LogicalKeyboardKey>{
+            'Tab': LogicalKeyboardKey.tab,
+            'Enter': LogicalKeyboardKey.enter,
+          }[step.value]!,
+        );
+      case 'type':
+        tester.testTextInput.enterText(step.value as String);
+      case 'wait':
+        break;
+      case 'shot':
+        await _write(tester, File('${out.path}/${step.value}.png'));
+        continue;
+      default:
+        fail('unknown step ${step.key}');
+    }
+    // One frame handles the event itself; `wait` then runs at 100 Hz.
+    await tester.pump();
+    if (step.key == 'wait') {
+      for (int ms = 0; ms < (step.value as int); ms += _frame.inMilliseconds) {
+        await tester.pump(_frame);
+      }
+    }
+  }
+}
+
+Future<void> _write(WidgetTester tester, File file) async {
+  final RenderRepaintBoundary boundary =
+      _canvas.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+  await tester.runAsync(() async {
+    final ui.Image image = await boundary.toImage(pixelRatio: _pixelRatio);
+    final ByteData? png = await image.toByteData(
+      format: ui.ImageByteFormat.png,
+    );
+    image.dispose();
+    file.parent.createSync(recursive: true);
+    file.writeAsBytesSync(png!.buffer.asUint8List());
+  });
+}
