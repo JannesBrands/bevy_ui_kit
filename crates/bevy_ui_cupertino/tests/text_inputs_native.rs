@@ -772,6 +772,85 @@ fn search_field_native_typing_projects_the_query() {
     assert!(!editable.allow_newlines, "search stays single-line");
 }
 
+/// Types `hello` while the app sets the focus to the field itself in every
+/// frame, and returns the change log.
+fn type_hello_from_root_focus(app: &mut App, owner: Entity) -> Arc<Mutex<Vec<(Entity, String)>>> {
+    use bevy::ecs::schedule::IntoScheduleConfigs as _;
+
+    settle(app, 2);
+    let changed = observe_changed(app, owner);
+    let mut letters = "hello".chars();
+    app.add_systems(
+        bevy::app::PreUpdate,
+        (move |mut focus: bevy::ecs::system::ResMut<InputFocus>,
+               mut keys: bevy::ecs::message::MessageWriter<KeyboardInput>| {
+            let Some(letter) = letters.next() else {
+                return;
+            };
+            focus.set(owner, FocusCause::Pressed);
+            for state in [ButtonState::Pressed, ButtonState::Released] {
+                keys.write(KeyboardInput {
+                    key_code: KeyCode::KeyA,
+                    logical_key: Key::Character(letter.to_string().into()),
+                    state,
+                    text: Some(letter.to_string().into()),
+                    repeat: false,
+                    window: Entity::PLACEHOLDER,
+                });
+            }
+        })
+        .after(bevy::input_focus::InputFocusSystems::Dispatch),
+    );
+    settle(app, 15);
+    changed
+}
+
+/// The first key that arrives in the same frame as the focus must not go to
+/// both editors.
+#[test]
+fn root_focus_typing_inserts_each_letter_once() {
+    let mut app = native_app();
+    let field = spawn_field(&mut app, |commands, parent, theme| {
+        CupertinoTextField::new().spawn(commands, parent, theme)
+    });
+    let changed = type_hello_from_root_focus(&mut app, field);
+
+    assert_eq!(state_of(&app, field).value, "hello");
+    let native = native_of(&mut app, field);
+    assert_eq!(
+        app.world()
+            .get::<EditableText>(native)
+            .expect("buffer")
+            .value(),
+        "hello"
+    );
+    assert_eq!(
+        *changed.lock().expect("change log"),
+        vec![
+            (field, "h".to_owned()),
+            (field, "he".to_owned()),
+            (field, "hel".to_owned()),
+            (field, "hell".to_owned()),
+            (field, "hello".to_owned()),
+        ],
+        "exactly one CupertinoTextChanged per letter"
+    );
+}
+
+/// Search fields share the text-field stack, so root-focus typing
+/// must not double there either.
+#[test]
+fn root_focus_typing_inserts_each_letter_once_in_search_field() {
+    let mut app = native_app();
+    let search = spawn_field(&mut app, |commands, parent, theme| {
+        CupertinoSearchTextField::new().spawn(commands, parent, theme)
+    });
+    let changed = type_hello_from_root_focus(&mut app, search);
+
+    assert_eq!(state_of(&app, search).value, "hello");
+    assert_eq!(changed.lock().expect("change log").len(), 5);
+}
+
 /// Focus entry points land on the native editor in native mode: a
 /// root focus claim (tab/click/autofocus on the `TabIndex` root) is
 /// redirected onto the value entity, and the owning state still

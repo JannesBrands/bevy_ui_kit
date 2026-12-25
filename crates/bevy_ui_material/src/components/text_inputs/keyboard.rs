@@ -9,17 +9,17 @@ use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::message::MessageReader;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
-use bevy::input::ButtonInput;
-use bevy::input::ButtonState;
 use bevy::input::keyboard::{Key, KeyCode, KeyboardInput};
+use bevy::input::{ButtonInput, ButtonState};
 use bevy::input_focus::InputFocus;
 use bevy::text::ComputedTextBlock;
 use bevy::time::Time;
 use bevy::ui::ComputedNode;
-use bevy_ui_foundation::TextLayoutMetrics;
-use bevy_ui_foundation::edit_now_ms;
-use bevy_ui_foundation::effective_navigation_key_code;
 use bevy_ui_foundation::input::Modifiers;
+use bevy_ui_foundation::{
+    FocusKeyFrameState, NativeTextInputActive, TextLayoutMetrics, edit_now_ms,
+    edit_shortcut_character, effective_navigation_key_code,
+};
 
 use crate::core::states::Md3Disabled;
 
@@ -30,14 +30,13 @@ use crate::components::selection::sliders_menus::{
 use super::autocomplete::{Md3AutocompleteOwner, handle_autocomplete_nav_key};
 use super::autocomplete_state::{AutocompleteNavKey, Md3AutocompleteState};
 use super::caret_paint::{Md3FieldScrolls, apply_mac_scroll, cut_after_clipboard_write};
-use super::keyboard_traits::{TextEditState, is_arrow_key, mark_arrow_stops, resolve_edit_owner};
+use super::keyboard_traits::{
+    TextEditState, is_arrow_key, mark_arrow_stops, resolve_edit_owner, resolve_native_owner,
+};
 use super::markers::Md3NativeTextInput;
 use super::search_state::Md3SearchState;
 use super::selection::{Md3TextSelectionAction, Md3TextSelectionActionRequested};
 use super::text_state::{Md3TextFieldState, Md3TextInputAction};
-use bevy_ui_foundation::FocusKeyFrameState;
-use bevy_ui_foundation::NativeTextInputActive;
-use bevy_ui_foundation::edit_shortcut_character;
 
 /// Optional clipboard access of the keyboard pass (WP-8/T23), bundled
 /// into one system parameter so the keyboard system stays within
@@ -371,7 +370,7 @@ pub fn handle_text_field_keyboard_system(
             bevy_ui_foundation::step_tab_focus(focus, tab_stops, current, forward);
         }
     };
-    let native_owner = natives.get(focused).ok().map(|native| native.owner);
+    let native_owner = resolve_native_owner(focused, &natives);
     let native_editing_active =
         native_owner.is_some() && native_editing.as_deref().is_some_and(|enabled| enabled.0);
     // The owner is resolved by walking ancestors from the focused entity,

@@ -880,6 +880,21 @@ pub(super) fn resolve_edit_owner(
     })
 }
 
+/// Returns the field whose native editor has the focus or is about to get it.
+///
+/// The focus can still sit on the field itself. The sync moves it to the
+/// native editor, which then inserts the same key.
+pub(super) fn resolve_native_owner(
+    focused: Entity,
+    natives: &Query<&Md3NativeTextInput>,
+) -> Option<Entity> {
+    natives
+        .get(focused)
+        .ok()
+        .or_else(|| natives.iter().find(|native| native.owner == focused))
+        .map(|native| native.owner)
+}
+
 /// Whether `key` is one of the four arrow keys a focused text field owns.
 pub(super) const fn is_arrow_key(key: KeyCode) -> bool {
     matches!(
