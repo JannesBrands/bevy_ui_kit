@@ -1,0 +1,23 @@
+{
+  "cases": [
+    {"id": "control_box", "size": [160, 96], "steps": [{"shot": "rest"}]},
+    {"id": "control_text", "size": [240, 96], "steps": [{"shot": "rest"}]},
+    {"id": "control_shadow", "size": [160, 96], "steps": [{"shot": "rest"}]},
+    {"id": "button_filled", "size": [176, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [72, 48]}, {"wait": 500}, {"shot": "hover"},
+      {"down": [72, 48]}, {"wait": 100}, {"shot": "press_100ms"},
+      {"up": [72, 48]}, {"wait": 1000}, {"shot": "released"},
+      {"move": [170, 90]}, {"wait": 500}, {"shot": "left"}
+    ]},
+    {"id": "button_filled_focus", "size": [176, 96], "steps": [
+      {"key": "Tab"}, {"wait": 500}, {"shot": "focus"}
+    ]},
+    {"id": "button_elevated", "size": [176, 96], "steps": [{"shot": "rest"}, {"move": [72, 48]}, {"wait": 500}, {"shot": "hover"}]},
+    {"id": "tabs_primary", "size": [360, 96], "steps": [
+      {"shot": "rest"},
+      {"touch_down": [180, 48]}, {"touch_up": [180, 48]}, {"wait": 100}, {"shot": "slide_100ms"},
+      {"wait": 1000}, {"shot": "selected"}
+    ]}
+  ]
+}

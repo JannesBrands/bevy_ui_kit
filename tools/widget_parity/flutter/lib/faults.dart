@@ -1,0 +1,137 @@
+import 'package:material_ui/material_ui.dart';
+
+/// A case drawn with one deliberate mistake.
+///
+/// The comparison must report every one of them against the reference of
+/// [caseId]. A mistake that it misses means that it would miss the same
+/// mistake in the kit.
+class Fault {
+  const Fault(this.caseId, this.build);
+
+  final String caseId;
+  final WidgetBuilder build;
+}
+
+Widget _filled({ButtonStyle? style, Widget child = const Text('Save')}) =>
+    FilledButton(onPressed: () {}, style: style, child: child);
+
+Widget _elevated(double elevation) => ElevatedButton(
+  onPressed: () {},
+  style: ElevatedButton.styleFrom(elevation: elevation),
+  child: const Text('Save'),
+);
+
+Widget _box({
+  Color color = const Color(0xFF6750A4),
+  double radius = 12,
+  double border = 2,
+}) => Container(
+  width: 80,
+  height: 40,
+  decoration: BoxDecoration(
+    color: color,
+    borderRadius: BorderRadius.circular(radius),
+    border: Border.all(color: const Color(0xFF1D1B20), width: border),
+  ),
+);
+
+/// Every deliberate mistake, by file name.
+final Map<String, Fault> faults = <String, Fault>{
+  'box_shifted_1dp': Fault(
+    'control_box',
+    (_) => Transform.translate(offset: const Offset(0, 1), child: _box()),
+  ),
+  'box_radius_10': Fault('control_box', (_) => _box(radius: 10)),
+  'box_border_1dp': Fault('control_box', (_) => _box(border: 1)),
+  'box_colour_off_by_6': Fault(
+    'control_box',
+    (_) => _box(color: const Color(0xFF6D56AA)),
+  ),
+  'box_opacity_95': Fault(
+    'control_box',
+    (_) => Opacity(opacity: 0.95, child: _box()),
+  ),
+  'text_letter_spacing_0': Fault(
+    'control_text',
+    (BuildContext context) => Text(
+      'Hamburgefonstiv 123',
+      style: Theme.of(context).textTheme.bodyLarge!.copyWith(letterSpacing: 0),
+    ),
+  ),
+  'text_weight_500': Fault(
+    'control_text',
+    (BuildContext context) => Text(
+      'Hamburgefonstiv 123',
+      style: Theme.of(context).textTheme.bodyLarge!
+          .copyWith(fontWeight: FontWeight.w500),
+    ),
+  ),
+  'text_wrong_digit': Fault(
+    'control_text',
+    (BuildContext context) => Text(
+      'Hamburgefonstiv 128',
+      style: Theme.of(context).textTheme.bodyLarge,
+    ),
+  ),
+  'button_radius_12': Fault(
+    'button_filled',
+    (_) => _filled(
+      style: FilledButton.styleFrom(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    ),
+  ),
+  'button_padding_23': Fault(
+    'button_filled',
+    (_) => _filled(
+      style: FilledButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 23),
+      ),
+    ),
+  ),
+  'button_label_weight_400': Fault(
+    'button_filled',
+    (_) => _filled(
+      child: const Text('Save', style: TextStyle(fontWeight: FontWeight.w400)),
+    ),
+  ),
+  'button_label_1dp_low': Fault(
+    'button_filled',
+    (_) => _filled(
+      child: Transform.translate(
+        offset: const Offset(0, 1),
+        child: const Text('Save'),
+      ),
+    ),
+  ),
+  'button_no_shadow': Fault('button_elevated', (_) => _elevated(0)),
+  'button_shadow_level_2': Fault('button_elevated', (_) => _elevated(3)),
+  'tabs_indicator_2dp': Fault(
+    'tabs_primary',
+    (_) => const DefaultTabController(
+      length: 3,
+      child: TabBar(
+        indicatorWeight: 2,
+        tabs: <Widget>[
+          Tab(text: 'One'),
+          Tab(text: 'Two'),
+          Tab(text: 'Three'),
+        ],
+      ),
+    ),
+  ),
+  'tabs_no_divider': Fault(
+    'tabs_primary',
+    (_) => const DefaultTabController(
+      length: 3,
+      child: TabBar(
+        dividerHeight: 0,
+        tabs: <Widget>[
+          Tab(text: 'One'),
+          Tab(text: 'Two'),
+          Tab(text: 'Three'),
+        ],
+      ),
+    ),
+  ),
+};

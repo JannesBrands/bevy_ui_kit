@@ -1,0 +1,57 @@
+# Widget parity
+
+Compares single widgets of the kits with the same stock Flutter widgets, by
+their rendered pixels.
+
+| Path | Content |
+|---|---|
+| `cases.json` | The cases: canvas size and the steps that both sides replay |
+| `flutter/` | Renders the reference. `lib/cases.dart` holds one widget per case, `lib/faults.dart` the deliberate mistakes |
+| `reference/` | Flutter images, `<case>/<shot>.png` |
+| `faults/` | Flutter images with one deliberate mistake each, `<case>/<fault>.png` |
+
+## Rules
+
+- `cases.dart` contains stock widgets with their defaults. Never style a widget
+  until it looks like the kit, that hides the difference.
+- The kit side uses the public builders with their defaults as well.
+- Only painted pixels count. Neither side reports values about itself.
+- The comparison must report every image in `faults/`. Add a fault whenever a
+  mistake in the kit was missed.
+
+## Canvas
+
+Both sides render a case like this:
+
+- Logical size from `cases.json`, device pixel ratio 2.
+- Default light Material theme, font Inter, Android defaults (standard visual
+  density, padded tap targets), animations on.
+- The widget sits at (24, 24) from the top left with loose constraints. The
+  free width is the canvas width minus 48.
+- The background is the `surface` colour.
+- One second passes before the first step.
+
+## Steps
+
+Positions are logical pixels of the canvas. The mouse does not exist before
+the first `move`.
+
+| Step | Meaning |
+|---|---|
+| `{"move": [x, y]}` | Mouse moves |
+| `{"down": [x, y]}`, `{"up": [x, y]}` | Primary mouse button |
+| `{"touch_down": [x, y]}`, `{"touch_move": [x, y]}`, `{"touch_up": [x, y]}` | One finger |
+| `{"key": "Tab"}` | Key pressed and released |
+| `{"type": "text"}` | Text input into the focused field |
+| `{"wait": ms}` | Time passes in frames of 10 ms |
+| `{"shot": "name"}` | Saves `<case>/<name>.png`; no time passes |
+
+## Recording the reference
+
+Needs Flutter 3.50.4. Two runs give identical files.
+
+```bash
+cd tools/widget_parity/flutter
+flutter pub get
+flutter test test/record_test.dart
+```
