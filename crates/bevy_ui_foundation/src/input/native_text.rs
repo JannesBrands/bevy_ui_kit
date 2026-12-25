@@ -77,7 +77,7 @@
 //! `super::text_ime` remain the editor.
 
 use super::forms::FormFieldState;
-use super::text_ime::{NativeTextInputActive, TextEditingDelta, TextEditingDeltaApplied};
+use super::text_ime::{NativeTextInputActive, TextEditingDeltaApplied};
 use crate::numeric::{f32_to_usize, usize_to_f32};
 use crate::text::{grapheme_count, next_grapheme_boundary, truncate_graphemes};
 use bevy::ecs::change_detection::{DetectChanges, Mut};
@@ -567,29 +567,16 @@ fn sanitize_buffer(text: &str, max_length: Option<usize>) -> String {
 
 /// Recovers the real value behind a masked buffer pull.
 ///
-/// Diffs the synced bullet stand against the live buffer over their
-/// common grapheme prefix/suffix and applies the inserted/deleted
-/// middle piece — real typed characters — to the field's cleartext at
-/// the same grapheme span (the masked and raw index spaces agree
-/// one-to-one). The masked string itself is never adopted as value.
-fn masked_pull_value(field: &FormFieldState, stand: &str, buffer: &str) -> String {
-    let (start, removed, inserted) = match super::text_ime::diff_text_editing_delta(stand, buffer) {
-        Some(TextEditingDelta::Insert { start, text }) => (start, 0, text),
-        Some(TextEditingDelta::Delete { start, count }) => (start, count, String::new()),
-        Some(TextEditingDelta::Replace { start, count, text }) => (start, count, text),
-        None => return field.value.clone(),
-    };
-    let prefix = truncate_graphemes(&field.value, start);
-    let suffix_start = truncate_graphemes(&field.value, start + removed).len();
-    let mut value =
-        String::with_capacity(prefix.len() + inserted.len() + (field.value.len() - suffix_start));
-    value.push_str(prefix);
-    value.push_str(&inserted);
-    value.push_str(&field.value[suffix_start..]);
-    match field.max_length {
-        Some(max) => truncate_graphemes(&value, max).to_owned(),
-        None => value,
-    }
+/// A pure deletion of identical masks has no anchor in the diff, so the
+/// native caret grapheme locates it (see [`obscured_value_after_pull`]).
+fn masked_pull_value(
+    field: &FormFieldState,
+    stand: &str,
+    buffer: &str,
+    caret_grapheme: usize,
+) -> String {
+    let candidate = obscured_value_after_pull(&field.value, stand, buffer, caret_grapheme);
+    sanitize_buffer(&candidate, field.max_length)
 }
 
 /// Whether a native-mode push must defer this frame.
@@ -816,7 +803,7 @@ pub fn project_native_text_edits_system(
             }
             let before = field.value.clone();
             let new_value = if field.masked {
-                masked_pull_value(&field, &mirror.synced_value, &buffer)
+                masked_pull_value(&field, &mirror.synced_value, &buffer, cursor)
             } else {
                 sanitize_buffer(&buffer, field.max_length)
             };
@@ -1265,6 +1252,34 @@ pub(super) mod tests {
             "•••",
             "re-masked after the pull"
         );
+    }
+
+    /// All mask characters are equal, so only the caret tells which one is gone.
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "a missing mirror in the native fixture is a test-setup failure"
+    )]
+    fn a_masked_field_deletes_the_character_at_the_caret() {
+        for (edit, value) in [(TextEdit::Backspace, "134"), (TextEdit::Delete, "124")] {
+            let (mut app, entity) = shaped_native_app(
+                FormFieldState::new("pass", "")
+                    .masked(true)
+                    .with_value("1234"),
+            );
+            let mut editable = (app.world_mut().get_mut::<EditableText>(entity)).expect("mirror");
+            for edit in [
+                TextEdit::TextStart(false),
+                TextEdit::Right(false),
+                TextEdit::Right(false),
+                edit,
+            ] {
+                editable.queue_edit(edit);
+            }
+            app.update();
+            let field = app.world().get::<FormFieldState>(entity).expect("field");
+            assert_eq!(field.value, value);
+        }
     }
 
     /// MAT-05: a masked field's transient compose region is rewritten
