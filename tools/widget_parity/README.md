@@ -8,7 +8,7 @@ their rendered pixels.
 | `cases.json` | The cases: canvas size and the steps that both sides replay |
 | `flutter/` | Renders the reference. `lib/cases.dart` holds one widget per case, `lib/faults.dart` the deliberate mistakes |
 | `reference/` | Flutter images, `<case>/<shot>.png` |
-| `faults/` | Flutter images with one deliberate mistake each, `<case>/<fault>.png` |
+| `faults/` | Flutter images with one deliberate mistake each, `<case>/<shot>/<fault>.png` |
 
 ## Rules
 

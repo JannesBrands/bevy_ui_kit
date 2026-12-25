@@ -1,6 +1,6 @@
 // Renders every case of `../cases.json` and writes
 // `<out>/reference/<case>/<shot>.png`, and every deliberate mistake as
-// `<out>/faults/<case>/<fault>.png`.
+// `<out>/faults/<case>/<shot>/<fault>.png`.
 //
 //   flutter test test/record_test.dart
 //
@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -85,10 +86,30 @@ void main() {
           ],
         },
         fault.value.build,
-        Directory('${out.path}/faults/$caseId'),
+        Directory('${out.path}/faults/$caseId/${fault.value.shot}'),
       ),
     );
   }
+
+  tearDownAll(() {
+    for (final MapEntry<String, Fault> fault in faults.entries) {
+      _expectVisible(out, fault.key, fault.value);
+    }
+  });
+}
+
+/// A mistake that draws the same picture as the reference proves nothing.
+void _expectVisible(Directory out, String name, Fault fault) {
+  Uint8List read(String path) =>
+      File('${out.path}/$path.png').readAsBytesSync();
+  expect(
+    listEquals(
+      read('faults/${fault.caseId}/${fault.shot}/$name'),
+      read('reference/${fault.caseId}/${fault.shot}'),
+    ),
+    isFalse,
+    reason: '$name does not change the picture',
+  );
 }
 
 void _testCase(String name, Future<void> Function(WidgetTester) body) {

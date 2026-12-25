@@ -2,13 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 /// A case drawn with one deliberate mistake.
 ///
-/// The comparison must report every one of them against the reference of
-/// [caseId]. A mistake that it misses means that it would miss the same
+/// The comparison must report every one of them against the reference [shot]
+/// of [caseId]. A mistake that it misses means that it would miss the same
 /// mistake in the kit.
 class Fault {
-  const Fault(this.caseId, this.build);
+  const Fault(this.caseId, this.build, {this.shot = 'rest'});
 
   final String caseId;
+  final String shot;
   final WidgetBuilder build;
 }
 
@@ -111,7 +112,10 @@ final Map<String, Fault> faults = <String, Fault>{
     (_) => const DefaultTabController(
       length: 3,
       child: TabBar(
-        indicatorWeight: 2,
+        indicator: UnderlineTabIndicator(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(3)),
+          borderSide: BorderSide(width: 2, color: Color(0xFF6750A4)),
+        ),
         tabs: <Widget>[
           Tab(text: 'One'),
           Tab(text: 'Two'),
@@ -133,5 +137,26 @@ final Map<String, Fault> faults = <String, Fault>{
         ],
       ),
     ),
+  ),
+  // The steps are not replayed, so the state of the shot is missing.
+  'button_hover_missing': Fault(
+    'button_filled',
+    (_) => _filled(),
+    shot: 'hover',
+  ),
+  'button_press_missing': Fault(
+    'button_filled',
+    (_) => _filled(),
+    shot: 'press_100ms',
+  ),
+  'button_focus_missing': Fault(
+    'button_filled_focus',
+    (_) => _filled(),
+    shot: 'focus',
+  ),
+  'button_hover_shadow_missing': Fault(
+    'button_elevated',
+    (_) => _elevated(1),
+    shot: 'hover',
   ),
 };
