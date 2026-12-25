@@ -84,6 +84,8 @@ pub struct Md3TextField {
     /// Spawn the supporting/counter footer even when empty (default
     /// `true`, B25-05); see [`Md3TextField::footer_always_spawned`].
     always_footer: bool,
+    /// Autofill hints for the root, set by `text_field_insert_hints`.
+    pub(super) autofill_hints: Vec<bevy_ui_foundation::AutofillHint>,
 }
 
 // `Color` only implements `PartialEq`, but every stored colour is a finite
@@ -116,6 +118,7 @@ impl Md3TextField {
             selection_handles_enabled: false,
             selection_toolbar_enabled: true,
             always_footer: true,
+            autofill_hints: Vec::new(),
         }
     }
 
@@ -667,6 +670,7 @@ impl Md3TextField {
             BackgroundColor(Color::NONE),
             spawn_border_color,
         ));
+        self.spawn_autofill_hints(&mut entity);
         if !disabled {
             if decoration {
                 entity.insert(ThemeBorderColor::new(border_token));

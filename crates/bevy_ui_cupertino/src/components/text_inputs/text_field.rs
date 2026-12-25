@@ -32,9 +32,9 @@ use crate::components::shared::spawn_icon_text;
 use crate::foundations::icons::CupertinoIconGlyph;
 use accesskit::{Invalid, Role};
 use bevy::text::{FontWeight, LetterSpacing};
-use bevy_ui_foundation::KeyboardScrollExempt;
 use bevy_ui_foundation::TextInputFormatter;
 use bevy_ui_foundation::numeric::positive_or;
+use bevy_ui_foundation::{AutofillHint, AutofillHints, KeyboardScrollExempt};
 
 // ---------------------------------------------------------------------------
 // Text field entity markers
@@ -267,6 +267,7 @@ pub struct CupertinoTextField {
     scroll_padding_rect: Option<UiRect>,
     enable_ime_personalized_learning: bool,
     scribble_enabled: bool,
+    autofill_hints: Vec<AutofillHint>,
 }
 
 impl Default for CupertinoTextField {
@@ -292,6 +293,7 @@ impl CupertinoTextField {
             scroll_padding_rect: None,
             enable_ime_personalized_learning: true,
             scribble_enabled: true,
+            autofill_hints: Vec::new(),
         }
     }
 
@@ -427,6 +429,14 @@ impl CupertinoTextField {
     #[must_use]
     pub const fn autocorrect(mut self, autocorrect: bool) -> Self {
         self.state.autocorrect = autocorrect;
+        self
+    }
+
+    /// Sets the autofill hints inserted as [`AutofillHints`] on the root
+    /// when spawned (Flutter `autofillHints`); the first hint matters most.
+    #[must_use]
+    pub fn autofill_hints(mut self, hints: impl IntoIterator<Item = AutofillHint>) -> Self {
+        self.autofill_hints = hints.into_iter().collect();
         self
     }
 
@@ -899,6 +909,11 @@ impl CupertinoTextField {
                 ChildOf(parent),
             ))
             .id();
+        if !self.autofill_hints.is_empty() {
+            commands
+                .entity(root)
+                .insert(AutofillHints(self.autofill_hints.clone()));
+        }
         if let Some(label) = self
             .accessibility_label
             .as_deref()

@@ -16,7 +16,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy_ui_foundation::{
-    AnnouncementPlatform, AutovalidateMode, MediaQueryData, MediaQueryDataComponent,
+    AnnouncementPlatform, AutofillHint, AutovalidateMode, MediaQueryData, MediaQueryDataComponent,
     PendingAnnouncements, deliver_form_announcement, supports_announce_for,
 };
 
@@ -76,6 +76,15 @@ impl Md3TextFormField {
     pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
         self.field = self.field.placeholder(placeholder);
         self
+    }
+
+    /// Sets the autofill hints forwarded to the inner text field.
+    #[must_use]
+    pub fn autofill_hints(self, hints: impl IntoIterator<Item = AutofillHint>) -> Self {
+        Self {
+            field: self.field.autofill_hints(hints),
+            ..self
+        }
     }
 
     /// Sets the validator: `Some(message)` means invalid.

@@ -169,6 +169,7 @@
 //! in `build` and again in `finish` (gesture surfaces carry their own
 //! activation observers since WP-22-2 and need no plugin for theirs).
 
+mod autofill;
 mod dismiss;
 mod dismiss_runtime;
 mod feedback;
@@ -206,6 +207,7 @@ pub mod soft_keyboard;
 mod text_ime;
 mod widgets;
 
+pub use autofill::{AutofillGroup, AutofillHint, AutofillHints};
 pub use dismiss::{
     ConfirmDismissFn, ConfirmDismissRequested, DISMISS_FLING_VELOCITY_SCALE,
     DISMISS_MIN_FLING_VELOCITY, DISMISS_MIN_FLING_VELOCITY_DELTA, DISMISS_THRESHOLD,

@@ -20,7 +20,7 @@ use bevy::ecs::hierarchy::ChildOf;
 use bevy::text::{FontSize, FontWeight, TextFont};
 use bevy_ui_foundation::text::grapheme_count;
 use bevy_ui_foundation::{
-    AnnouncementPlatform, AutovalidateMode, MediaQueryData, MediaQueryDataComponent,
+    AnnouncementPlatform, AutofillHint, AutovalidateMode, MediaQueryData, MediaQueryDataComponent,
     PendingAnnouncements, TextInputFormatter, deliver_form_announcement, supports_announce_for,
 };
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -216,6 +216,15 @@ impl CupertinoTextFormFieldRow {
     pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
         self.field = self.field.placeholder(placeholder);
         self
+    }
+
+    /// Sets the autofill hints forwarded to the wrapped field.
+    #[must_use]
+    pub fn autofill_hints(self, hints: impl IntoIterator<Item = AutofillHint>) -> Self {
+        Self {
+            field: self.field.autofill_hints(hints),
+            ..self
+        }
     }
 
     /// Sets the initial field value.

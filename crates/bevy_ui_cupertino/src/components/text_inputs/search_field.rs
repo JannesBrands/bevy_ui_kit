@@ -27,8 +27,8 @@ use super::{
 };
 use crate::components::shared::spawn_icon_text;
 use accesskit::Role;
-use bevy_ui_foundation::KeyboardScrollExempt;
 use bevy_ui_foundation::TextInputFormatter;
+use bevy_ui_foundation::{AutofillHint, AutofillHints, KeyboardScrollExempt};
 
 // ---------------------------------------------------------------------------
 // Search field
@@ -92,6 +92,7 @@ pub struct CupertinoSearchTextField {
     background_color: CupertinoDynamicColor,
     border_radius_dp: f32,
     scroll_entity: Option<Entity>,
+    autofill_hints: Vec<AutofillHint>,
 }
 
 impl Default for CupertinoSearchTextField {
@@ -121,6 +122,7 @@ impl CupertinoSearchTextField {
             background_color: CupertinoColors::TERTIARY_SYSTEM_FILL,
             border_radius_dp: SEARCH_FIELD_BORDER_RADIUS_DP,
             scroll_entity: None,
+            autofill_hints: Vec::new(),
         }
     }
 
@@ -160,6 +162,14 @@ impl CupertinoSearchTextField {
     #[must_use]
     pub const fn autocorrect(mut self, autocorrect: bool) -> Self {
         self.state.autocorrect = autocorrect;
+        self
+    }
+
+    /// Sets the autofill hints inserted as [`AutofillHints`] on the root
+    /// when spawned (Flutter `autofillHints`); the first hint matters most.
+    #[must_use]
+    pub fn autofill_hints(mut self, hints: impl IntoIterator<Item = AutofillHint>) -> Self {
+        self.autofill_hints = hints.into_iter().collect();
         self
     }
 
@@ -430,6 +440,11 @@ impl CupertinoSearchTextField {
                 ChildOf(parent),
             ))
             .id();
+        if !self.autofill_hints.is_empty() {
+            commands
+                .entity(root)
+                .insert(AutofillHints(self.autofill_hints.clone()));
+        }
         if let Some(label) = self
             .accessibility_label
             .as_deref()

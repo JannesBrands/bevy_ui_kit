@@ -6,7 +6,10 @@ use super::{find_marked, with_field_state};
 use bevy::app::App;
 use bevy::ecs::change_detection::DetectChanges as _;
 use bevy_ui_foundation::input::soft_keyboard::SoftKeyboardHints;
-use bevy_ui_material::components::text_inputs::{Md3NativeTextInput, Md3TextField};
+use bevy_ui_foundation::{AutofillHint, AutofillHints};
+use bevy_ui_material::components::text_inputs::{
+    Md3NativeTextInput, Md3TextField, Md3TextFieldState, Md3TextFormField,
+};
 
 #[test]
 fn the_keyboard_hints_follow_the_obscure_flag() {
@@ -34,4 +37,37 @@ fn the_keyboard_hints_follow_the_obscure_flag() {
         let (now, after) = read(&app);
         assert_eq!((now, after != before), (obscured, changed));
     }
+}
+
+#[test]
+fn autofill_hints_land_on_the_text_field_root_in_order() {
+    let mut app = native_app();
+    let with_hints = spawn_ui(&mut app, |parent, theme| {
+        Md3TextField::new("User")
+            .autofill_hints([AutofillHint::Username, AutofillHint::Email])
+            .spawn(parent, theme)
+    });
+    let plain = spawn_ui(&mut app, |parent, theme| {
+        Md3TextField::new("Plain").spawn(parent, theme)
+    });
+    let form = spawn_ui(&mut app, |parent, theme| {
+        Md3TextFormField::new("Password")
+            .autofill_hints([AutofillHint::Password])
+            .spawn(parent, theme)
+    });
+
+    assert!(app.world().get::<Md3TextFieldState>(with_hints).is_some());
+    assert_eq!(
+        app.world().get::<AutofillHints>(with_hints),
+        Some(&AutofillHints(vec![
+            AutofillHint::Username,
+            AutofillHint::Email
+        ]))
+    );
+    assert_eq!(app.world().get::<AutofillHints>(plain), None);
+    assert!(app.world().get::<Md3TextFieldState>(form).is_some());
+    assert_eq!(
+        app.world().get::<AutofillHints>(form),
+        Some(&AutofillHints(vec![AutofillHint::Password]))
+    );
 }
