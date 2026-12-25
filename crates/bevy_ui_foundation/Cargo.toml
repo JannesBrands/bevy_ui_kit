@@ -97,6 +97,7 @@ web-sys = { version = "0.3", features = [
     "Event",
     "EventTarget",
     "FocusOptions",
+    "History",
     "HtmlElement",
     "HtmlFormElement",
     "HtmlInputElement",

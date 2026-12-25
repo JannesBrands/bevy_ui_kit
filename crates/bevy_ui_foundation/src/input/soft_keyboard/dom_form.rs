@@ -5,7 +5,7 @@ use super::dom::Shared;
 use super::dom_element::{Listener, Mirror, TextElement, listen};
 use bevy::ecs::entity::Entity;
 use std::rc::Rc;
-use wasm_bindgen::JsCast;
+use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{Document, HtmlFormElement, HtmlInputElement};
 
 /// A field with an element of its own.
@@ -91,8 +91,16 @@ impl DomForm {
     }
 
     /// Sends the form, so that the browser offers to save the values.
+    ///
+    /// The app stays on the page. Chrome only takes this as a login if the
+    /// page also navigates without the form, so the form goes first.
     pub(super) fn submit(&self) {
         self.submit.click();
         self.form.remove();
+        if let Some(history) = web_sys::window().and_then(|window| window.history().ok()) {
+            // The address stays the same.
+            let state = history.state().unwrap_or(JsValue::NULL);
+            let _ = history.replace_state(&state, "");
+        }
     }
 }
