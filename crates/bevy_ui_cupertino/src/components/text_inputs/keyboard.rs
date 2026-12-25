@@ -563,7 +563,14 @@ pub fn handle_text_input_keyboard_system(
     let native_owner = focus
         .as_deref()
         .and_then(InputFocus::get)
-        .and_then(|focused| native_mirrors.get(focused).ok())
+        .and_then(|focused| {
+            // The focus can still sit on the field itself. The sync moves
+            // it to the native editor, which then inserts the same key.
+            native_mirrors
+                .get(focused)
+                .ok()
+                .or_else(|| native_mirrors.iter().find(|mirror| mirror.owner == focused))
+        })
         .map(|mirror| mirror.owner);
     if native_frame
         .native_editing

@@ -16,11 +16,14 @@ use super::common::{component, field_state, search_state, spawn_ui, spawn_widget
 use super::md_inputs_wp1_native_sync::{native_app, type_native_char};
 use super::{find_marked, observe_text_changed, with_field_state, with_search_state};
 
-use bevy::app::App;
+use bevy::app::{App, PreUpdate};
 use bevy::ecs::entity::Entity;
+use bevy::ecs::message::MessageWriter;
+use bevy::ecs::schedule::IntoScheduleConfigs as _;
+use bevy::ecs::system::ResMut;
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{Key, KeyCode, KeyboardInput};
-use bevy::input_focus::{FocusCause, InputFocus};
+use bevy::input_focus::{FocusCause, InputFocus, InputFocusSystems};
 use bevy::text::EditableText;
 use bevy_a11y::AccessibilityNode;
 use bevy_ui_material::components::text_inputs::{
@@ -658,4 +661,49 @@ fn programmatic_set_value_pushes_to_native_buffer_without_change_events() {
         changed.lock().expect("change log").is_empty(),
         "a programmatic set emitted by the host itself produces no Md3TextChanged echo"
     );
+}
+
+/// An app can give the focus to the field itself. The first key that arrives
+/// in the same frame must not go to both editors.
+#[test]
+fn typing_with_the_focus_on_the_field_inserts_each_letter_once() {
+    for search in [false, true] {
+        let mut app = native_app();
+        let field = spawn_ui(&mut app, |parent, theme| {
+            if search {
+                Md3Search::new().spawn(parent, theme)
+            } else {
+                Md3TextField::new("Name").spawn(parent, theme)
+            }
+        });
+        settle_frames(&mut app, 2);
+        let mut letters = "hello".chars();
+        app.add_systems(
+            PreUpdate,
+            (move |mut focus: ResMut<InputFocus>, mut keys: MessageWriter<KeyboardInput>| {
+                let Some(letter) = letters.next() else {
+                    return;
+                };
+                focus.set(field, FocusCause::Pressed);
+                for state in [ButtonState::Pressed, ButtonState::Released] {
+                    keys.write(KeyboardInput {
+                        key_code: KeyCode::KeyA,
+                        logical_key: Key::Character(letter.to_string().into()),
+                        state,
+                        text: Some(letter.to_string().into()),
+                        repeat: false,
+                        window: Entity::PLACEHOLDER,
+                    });
+                }
+            })
+            .after(InputFocusSystems::Dispatch),
+        );
+        settle_frames(&mut app, 10);
+        let value = if search {
+            search_state(&app, field).query
+        } else {
+            field_state(&app, field).value
+        };
+        assert_eq!(value, "hello", "search: {search}");
+    }
 }

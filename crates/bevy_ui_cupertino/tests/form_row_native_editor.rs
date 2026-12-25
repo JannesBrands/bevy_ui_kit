@@ -288,6 +288,55 @@ fn native_row_typing_validation_and_reset_stay_single_editor() {
     );
 }
 
+/// The inner field of a row takes each letter once when the app sets the
+/// focus to the field itself (see `text_inputs_native.rs`).
+#[test]
+fn root_focus_typing_inserts_each_letter_once_in_row() {
+    use bevy::ecs::schedule::IntoScheduleConfigs as _;
+
+    let mut app = native_app();
+    let (_row, field) = spawn_row(&mut app, CupertinoTextFormFieldRow::new("Nickname"));
+    settle(&mut app, 2);
+    let native = native_of(&mut app, field);
+
+    let mut letters = "hello".chars();
+    app.add_systems(
+        bevy::app::PreUpdate,
+        (move |mut focus: bevy::ecs::system::ResMut<InputFocus>,
+               mut keys: bevy::ecs::message::MessageWriter<KeyboardInput>| {
+            let Some(letter) = letters.next() else {
+                return;
+            };
+            focus.set(field, FocusCause::Pressed);
+            for state in [ButtonState::Pressed, ButtonState::Released] {
+                keys.write(KeyboardInput {
+                    key_code: KeyCode::KeyA,
+                    logical_key: Key::Character(letter.to_string().into()),
+                    state,
+                    text: Some(letter.to_string().into()),
+                    repeat: false,
+                    window: Entity::PLACEHOLDER,
+                });
+            }
+        })
+        .after(bevy::input_focus::InputFocusSystems::Dispatch),
+    );
+    settle(&mut app, 15);
+
+    let state = app
+        .world()
+        .get::<CupertinoTextFieldState>(field)
+        .expect("field state");
+    assert_eq!(state.value, "hello");
+    assert_eq!(
+        app.world()
+            .get::<EditableText>(native)
+            .expect("buffer")
+            .value(),
+        "hello"
+    );
+}
+
 /// Guard against over-suppression: a bare foundation field with no
 /// editor of its own is still adopted in the same native app.
 #[test]
