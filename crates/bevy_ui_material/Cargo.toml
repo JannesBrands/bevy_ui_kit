@@ -73,7 +73,7 @@ proptest = { workspace = true }
 bevy_clipboard = "0.20"
 # WGSL parse/validate and serde roundtrip tests only (Wave 5). `naga`
 # matches the lockfile major already pulled in via wgpu (30.0.2).
-naga = { version = "30.0.2", features = ["wgsl-in"] }
+naga = { version = "31.0.1", features = ["wgsl-in"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
