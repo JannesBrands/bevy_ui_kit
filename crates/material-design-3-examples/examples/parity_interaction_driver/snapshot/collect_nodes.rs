@@ -218,6 +218,22 @@ pub(super) fn collect_nodes(queries: &SnapshotQueries) -> Vec<Value> {
         // (the surfaced leaves pair worse than the claiming root
         // they replace — see the commit notes).
         let suppressed_side_sheet = !keyed && kind == "sheet" && queries.sheets.contains(entity);
+        // Scroll hosts built inside a Cupertino dialog for content
+        // overflow are plumbing on the Flutter side
+        // (`parity_snapshot.dart:194-200`): the recorder emits only
+        // the dialog container, whose text already carries the
+        // scrolled content. Mirror that here: an unkeyed
+        // scroll/scrollbar whose nearest snapshot ancestor is the
+        // dialog emits nothing (its content stays claimed by the
+        // dialog, exactly as under the viewport).
+        let suppressed_dialog_scroll = !keyed
+            && matches!(kind.as_str(), "scroll" | "scrollbar")
+            && parent_entity.is_some_and(|parent| {
+                matches!(
+                    kind_for(parent, queries, queries.a11y.get(parent).ok()).as_str(),
+                    "alert-dialog" | "action-sheet"
+                )
+            });
         // Inner unkeyed scroll previews (not the gallery preview
         // scroller, not keyed virtual lists): Flutter wraps the
         // viewport in a non-claiming `Scrollbar`/`CupertinoScrollbar`
@@ -270,6 +286,7 @@ pub(super) fn collect_nodes(queries: &SnapshotQueries) -> Vec<Value> {
             && !suppressed_avatar
             && !suppressed_claimed_text
             && !suppressed_empty_generic
+            && !suppressed_dialog_scroll
         {
             let mut track: Option<Entity> = None;
             if let Ok(children) = queries.children.get(entity) {
@@ -321,6 +338,7 @@ pub(super) fn collect_nodes(queries: &SnapshotQueries) -> Vec<Value> {
             && !suppressed_scrim
             && !suppressed_tile_control
             && !suppressed_side_sheet
+            && !suppressed_dialog_scroll
             && (keyed
                 || Some(entity) == preview_scroller
                 || (kind != "node" && (kind != "tooltip" || tooltip_shown))

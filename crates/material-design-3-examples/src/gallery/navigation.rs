@@ -41,7 +41,7 @@ pub(super) fn spawn_navigation_section(commands: &mut Commands, grid: Entity, th
 /// Three destinations used by the rail variants.
 fn rail_destinations() -> Vec<Md3NavigationDestination> {
     vec![
-        Md3NavigationDestination::new(0, "Documents", Md3IconId::Home),
+        Md3NavigationDestination::new(0, "Fields", Md3IconId::Home),
         Md3NavigationDestination::new(1, "Planning", Md3IconId::CalendarToday),
         Md3NavigationDestination::new(2, "Settings", Md3IconId::Settings),
     ]
@@ -50,7 +50,7 @@ fn rail_destinations() -> Vec<Md3NavigationDestination> {
 /// Five destinations used by the navigation-bar and drawer variants.
 fn five_destinations() -> Vec<Md3NavigationDestination> {
     vec![
-        Md3NavigationDestination::new(0, "Documents", Md3IconId::Home),
+        Md3NavigationDestination::new(0, "Fields", Md3IconId::Home),
         Md3NavigationDestination::new(1, "Planning", Md3IconId::CalendarToday),
         Md3NavigationDestination::new(2, "Tasks", Md3IconId::Check),
         Md3NavigationDestination::new(3, "Reports", Md3IconId::Star),
@@ -140,7 +140,7 @@ fn spawn_navigation_bar(commands: &mut Commands, grid: Entity, theme: &Md3Theme)
     commands.entity(body).with_children(|parent| {
         spawn_caption_child(parent, theme, "3 destinations", 11.0);
         let _bar = Md3NavigationBar::new(vec![
-            Md3NavigationDestination::new(0, "Documents", Md3IconId::Home),
+            Md3NavigationDestination::new(0, "Fields", Md3IconId::Home),
             Md3NavigationDestination::new(1, "Planning", Md3IconId::CalendarToday),
             Md3NavigationDestination::new(2, "Settings", Md3IconId::Settings),
         ])
@@ -154,7 +154,7 @@ fn spawn_navigation_bar(commands: &mut Commands, grid: Entity, theme: &Md3Theme)
 
         spawn_caption_child(parent, theme, "Badge on destination", 11.0);
         let badged = vec![
-            Md3NavigationDestination::new(0, "Documents", Md3IconId::Home).with_badge("3"),
+            Md3NavigationDestination::new(0, "Fields", Md3IconId::Home).with_badge("3"),
             Md3NavigationDestination::new(1, "Planning", Md3IconId::CalendarToday),
             Md3NavigationDestination::new(2, "Tasks", Md3IconId::Check),
             Md3NavigationDestination::new(3, "Settings", Md3IconId::Settings),
@@ -165,7 +165,7 @@ fn spawn_navigation_bar(commands: &mut Commands, grid: Entity, theme: &Md3Theme)
 
         spawn_caption_child(parent, theme, "Labels hidden", 11.0);
         let _bar = Md3NavigationBar::new(vec![
-            Md3NavigationDestination::new(0, "Documents", Md3IconId::Home),
+            Md3NavigationDestination::new(0, "Fields", Md3IconId::Home),
             Md3NavigationDestination::new(1, "Planning", Md3IconId::CalendarToday),
             Md3NavigationDestination::new(2, "Tasks", Md3IconId::Check),
             Md3NavigationDestination::new(3, "Settings", Md3IconId::Settings),
@@ -178,7 +178,7 @@ fn spawn_navigation_bar(commands: &mut Commands, grid: Entity, theme: &Md3Theme)
         // selected destination keeps its label (`navigation_bar.dart`).
         spawn_caption_child(parent, theme, "Only selected labels", 11.0);
         let _bar = Md3NavigationBar::new(vec![
-            Md3NavigationDestination::new(0, "Documents", Md3IconId::Home),
+            Md3NavigationDestination::new(0, "Fields", Md3IconId::Home),
             Md3NavigationDestination::new(1, "Planning", Md3IconId::CalendarToday),
             Md3NavigationDestination::new(2, "Tasks", Md3IconId::Check),
             Md3NavigationDestination::new(3, "Settings", Md3IconId::Settings),
@@ -190,7 +190,7 @@ fn spawn_navigation_bar(commands: &mut Commands, grid: Entity, theme: &Md3Theme)
         // `NavigationDestination(enabled: false)`: dimmed to 38 % and inert.
         spawn_caption_child(parent, theme, "Disabled destination", 11.0);
         let _bar = Md3NavigationBar::new(vec![
-            Md3NavigationDestination::new(0, "Documents", Md3IconId::Home),
+            Md3NavigationDestination::new(0, "Fields", Md3IconId::Home),
             Md3NavigationDestination::new(1, "Planning", Md3IconId::CalendarToday),
             Md3NavigationDestination::new(2, "Tasks", Md3IconId::Check).disabled(true),
             Md3NavigationDestination::new(3, "Settings", Md3IconId::Settings),
