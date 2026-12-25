@@ -58,7 +58,7 @@
 
 use bevy::ecs::change_detection::Mut;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::query::Changed;
+use bevy::ecs::query::{Changed, Or, With};
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::text::EditableText;
 
@@ -73,8 +73,10 @@ use super::native_sync::{
 };
 use super::search_state::Md3SearchState;
 use super::text_state::Md3TextFieldState;
-use bevy_ui_foundation::NativeTextInputActive;
 use bevy_ui_foundation::input::native_text::native_preedit;
+use bevy_ui_foundation::{
+    AutofillHints, AutofillSecret, NativeTextInputActive, sync_autofill_secret,
+};
 
 /// Pulls applied native edits into the owning controller states.
 ///
@@ -251,6 +253,23 @@ fn project_search_preedit(editable: &EditableText, state: &mut Md3SearchState) {
                 state.clear_ime_preedit();
             }
         }
+    }
+}
+
+/// Mirrors the real value of an obscured field onto its [`AutofillSecret`].
+pub(super) fn sync_autofill_secrets_system(
+    mut commands: Commands,
+    mut fields: Query<
+        (Entity, &Md3TextFieldState, Option<Mut<'_, AutofillSecret>>),
+        (
+            With<AutofillHints>,
+            Or<(Changed<Md3TextFieldState>, Changed<AutofillHints>)>,
+        ),
+    >,
+) {
+    for (entity, state, current) in &mut fields {
+        let secret = state.obscure_text.then_some(state.value.as_str());
+        sync_autofill_secret(&mut commands, entity, current, secret);
     }
 }
 

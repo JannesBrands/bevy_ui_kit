@@ -478,7 +478,7 @@ fn apply_dom_events(world: &mut World) {
             for event in events {
                 match event {
                     DomEvent::Changed(text) if text != bridge.agreed => {
-                        apply_dom_change(world, editor, &bridge.agreed, &text);
+                        apply_dom_change(world, editor, &bridge.agreed, &text, false);
                         bridge.agreed = text;
                     }
                     DomEvent::Changed(_) => {}
@@ -563,7 +563,7 @@ fn sync_dom_element(
         bridge.editor = None;
     }
     bridge.write_hints(hints);
-    let text = editor_text(editable);
+    let text = editor_text(editable, None);
     if bridge.editor != Some(entity) {
         bridge.shared.end_composition();
         bridge.write_text(text);

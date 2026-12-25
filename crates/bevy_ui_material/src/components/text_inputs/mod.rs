@@ -150,6 +150,7 @@ pub use markers::{
 };
 pub use motion::{Md3SearchAnchorMotion, Md3SearchViewMotion, Md3TextFieldMotion};
 pub use native_projection::project_native_text_edits_system;
+use native_projection::sync_autofill_secrets_system;
 pub use native_sync::sync_native_text_input_system;
 pub use search_bar::Md3Search;
 pub use search_bar_constraints::{
@@ -352,6 +353,12 @@ impl Plugin for Md3TextInputsPlugin {
             .add_systems(
                 PostUpdate,
                 project_native_text_edits_system.after(bevy::text::EditableTextSystems),
+            )
+            .add_systems(
+                PostUpdate,
+                sync_autofill_secrets_system
+                    .in_set(bevy_ui_foundation::AutofillSystems)
+                    .after(project_native_text_edits_system),
             )
             // md-inputs WP-7/T09: headless single-line fields must
             // not also carry Bevy's native viewport reveal (the

@@ -3,7 +3,93 @@
 //! Mirrors Flutter's `AutofillHints` and `AutofillGroup`: hints describe the
 //! kind of value a field expects, so the platform can offer saved values.
 
+use super::forms::FormFieldState;
+use bevy::ecs::change_detection::Mut;
 use bevy::ecs::component::Component;
+use bevy::ecs::entity::Entity;
+use bevy::ecs::query::{Changed, Or, With};
+use bevy::ecs::schedule::SystemSet;
+use bevy::ecs::system::{Commands, Query};
+use std::fmt;
+
+/// The real text of an obscured field with [`AutofillHints`].
+///
+/// Sits on the same entity as the hints. The native editor holds only mask
+/// characters, but a password manager must save the real text; the kits keep
+/// this component in step with their field states.
+#[derive(Component, Clone, PartialEq, Eq)]
+pub struct AutofillSecret(String);
+
+impl fmt::Debug for AutofillSecret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AutofillSecret").finish_non_exhaustive()
+    }
+}
+
+impl AutofillSecret {
+    /// Creates a secret holding `text`.
+    #[must_use]
+    pub const fn new(text: String) -> Self {
+        Self(text)
+    }
+
+    /// Returns the real text.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.0
+    }
+}
+
+/// The `PostUpdate` systems that write [`AutofillSecret`].
+///
+/// They run after the edits of the native editors reached the state of the
+/// fields.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct AutofillSystems;
+
+/// Inserts, updates or removes [`AutofillSecret`] on `entity`.
+///
+/// Leaves the component unchanged when `secret` equals the current text.
+pub fn sync_autofill_secret(
+    commands: &mut Commands<'_, '_>,
+    entity: Entity,
+    current: Option<Mut<'_, AutofillSecret>>,
+    secret: Option<&str>,
+) {
+    match (current, secret) {
+        (Some(mut current), Some(secret)) => {
+            if current.text() != secret {
+                current.0 = secret.to_owned();
+            }
+        }
+        (None, Some(secret)) => {
+            commands
+                .entity(entity)
+                .insert(AutofillSecret::new(secret.to_owned()));
+        }
+        (Some(_), None) => {
+            commands.entity(entity).remove::<AutofillSecret>();
+        }
+        (None, None) => {}
+    }
+}
+
+/// Keeps [`AutofillSecret`] in step with masked [`FormFieldState`] fields.
+pub(super) fn sync_form_field_autofill_secrets(
+    mut commands: Commands,
+    mut fields: Query<
+        (Entity, &FormFieldState, Option<Mut<'_, AutofillSecret>>),
+        (
+            With<AutofillHints>,
+            Or<(Changed<FormFieldState>, Changed<AutofillHints>)>,
+        ),
+    >,
+) {
+    for (entity, field, current) in &mut fields {
+        let secret = field.masked.then_some(field.value.as_str());
+        sync_autofill_secret(&mut commands, entity, current, secret);
+    }
+}
 
 /// What kind of value an input field expects, for platform autofill.
 ///
@@ -207,7 +293,11 @@ pub struct AutofillGroup;
 
 #[cfg(test)]
 mod tests {
-    use super::AutofillHint;
+    use super::{AutofillHint, AutofillHints, AutofillSecret};
+    use crate::input::{AppInteractionUiExt, FormFieldState};
+    use bevy::app::App;
+    use bevy::ecs::change_detection::DetectChanges as _;
+    use bevy::prelude::MinimalPlugins;
 
     #[test]
     fn html_tokens_match_the_browser_map() {
@@ -220,5 +310,74 @@ mod tests {
         assert_eq!(AutofillHint::JobTitle.html_token(), "organization-title");
         assert_eq!(AutofillHint::CreditCardSecurityCode.html_token(), "cc-csc");
         assert_eq!(AutofillHint::TelephoneNumber.html_token(), "tel");
+    }
+
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "a missing fixture entity is a test-setup failure"
+    )]
+    fn a_masked_field_with_hints_publishes_its_secret() {
+        let mut app = App::new();
+        let _ = app
+            .add_plugins(MinimalPlugins)
+            .register_interaction_primitives();
+        let owner = app
+            .world_mut()
+            .spawn((
+                FormFieldState::new("password", "").masked(true),
+                AutofillHints(vec![AutofillHint::Password]),
+            ))
+            .id();
+        let plain = app
+            .world_mut()
+            .spawn(FormFieldState::new("plain", "").masked(true))
+            .id();
+        app.update();
+        assert_eq!(
+            app.world()
+                .get::<AutofillSecret>(owner)
+                .map(AutofillSecret::text),
+            Some("")
+        );
+        assert!(app.world().get::<AutofillSecret>(plain).is_none());
+
+        app.world_mut()
+            .get_mut::<FormFieldState>(owner)
+            .expect("field")
+            .set_value("hunter2");
+        app.update();
+        let secret = app
+            .world()
+            .entity(owner)
+            .get_ref::<AutofillSecret>()
+            .expect("secret");
+        assert_eq!(secret.text(), "hunter2");
+        assert!(
+            !format!("{secret:?}").contains("hunter2"),
+            "Debug must never print the secret"
+        );
+        let changed = secret.last_changed();
+        app.world_mut()
+            .get_mut::<FormFieldState>(owner)
+            .expect("field")
+            .cursor_char = 0;
+        app.update();
+        assert_eq!(
+            app.world()
+                .entity(owner)
+                .get_ref::<AutofillSecret>()
+                .expect("secret")
+                .last_changed(),
+            changed,
+            "an unchanged value does not mark the component changed"
+        );
+
+        app.world_mut()
+            .get_mut::<FormFieldState>(owner)
+            .expect("field")
+            .masked = false;
+        app.update();
+        assert!(app.world().get::<AutofillSecret>(owner).is_none());
     }
 }
