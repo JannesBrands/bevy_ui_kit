@@ -365,7 +365,7 @@ fn chip_theme_resolves_and_survives_selection_repaint() {
     });
     let themed_paint = children_of(&app, themed)[0];
     assert_eq!(bg_token(&app, themed_paint), SemanticToken::Tertiary);
-    assert_eq!(elevation(&app, themed), ElevationLevel::Level3);
+    assert_eq!(elevation(&app, themed_paint), ElevationLevel::Level3);
     let paint_node = app
         .world()
         .entity(themed_paint)
@@ -416,7 +416,7 @@ fn chip_theme_resolves_and_survives_selection_repaint() {
     });
     let widget_paint = children_of(&app, widget)[0];
     assert_eq!(bg_token(&app, widget_paint), SemanticToken::Primary);
-    assert_eq!(elevation(&app, widget), ElevationLevel::Level0);
+    assert_eq!(elevation(&app, widget_paint), ElevationLevel::Level0);
     let widget_label = find_text(&app, widget, "Choice").expect("chip label");
     assert_eq!(
         app.world()

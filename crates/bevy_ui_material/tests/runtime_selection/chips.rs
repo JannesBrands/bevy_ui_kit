@@ -19,7 +19,10 @@ use std::time::Duration;
 use bevy::color::Alpha as _;
 use bevy::prelude::{Entity, Node, Text};
 
-use bevy::ui::{BackgroundColor, Display, InteractionDisabled, Pressed, UiTransform, Val};
+use bevy::ui::{
+    BackgroundColor, BorderRadius, BoxShadow, Display, InteractionDisabled, Pressed, UiTransform,
+    Val,
+};
 
 use bevy_ui_material::components::selection::{Md3Chip, Md3ChipDeleted, Md3ChipKind};
 
@@ -506,9 +509,10 @@ fn elevated_chip_paints_the_level_one_shadow() {
             .spawn(&mut commands, parent, &theme)
     };
     app.update();
+    let paint = children_of(&app, chip)[0];
     assert_eq!(
         app.world()
-            .entity(chip)
+            .entity(paint)
             .get::<ThemeElevation>()
             .expect("elevated chip elevation")
             .level,
@@ -523,14 +527,92 @@ fn elevated_chip_paints_the_level_one_shadow() {
             .spawn(&mut commands, parent, &theme)
     };
     app.update();
+    let paint = children_of(&app, disabled)[0];
     assert_eq!(
         app.world()
-            .entity(disabled)
+            .entity(paint)
             .get::<ThemeElevation>()
             .expect("disabled chip elevation")
             .level,
         ElevationLevel::Level0
     );
+}
+
+#[test]
+fn elevated_chip_shadow_paints_on_the_painted_surface_not_the_tap_target() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Elevated", Md3ChipKind::Assist)
+            .elevated()
+            .spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+
+    // The 48 dp root is only the tap target; a shadow there paints a
+    // square rectangle taller than the 32 dp chip.
+    assert!(
+        app.world().entity(chip).get::<ThemeElevation>().is_none(),
+        "tap-target root carries no elevation"
+    );
+    assert!(
+        app.world().entity(chip).get::<BoxShadow>().is_none(),
+        "tap-target root paints no shadow"
+    );
+
+    let paint = children_of(&app, chip)[0];
+    assert_eq!(
+        app.world()
+            .entity(paint)
+            .get::<ThemeElevation>()
+            .expect("paint elevation")
+            .level,
+        ElevationLevel::Level1
+    );
+    assert!(
+        app.world().entity(paint).get::<BoxShadow>().is_some(),
+        "painted surface receives the shadow"
+    );
+    assert_eq!(
+        app.world()
+            .entity(paint)
+            .get::<Node>()
+            .expect("paint node")
+            .border_radius,
+        BorderRadius::all(Val::Px(8.0)),
+        "the shadow follows the chip's 8 dp corners"
+    );
+}
+
+#[test]
+fn pressing_a_flat_chip_raises_its_painted_surface() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let theme = current_theme(&app);
+    let chip = {
+        let mut commands = app.world_mut().commands();
+        Md3Chip::new("Flat", Md3ChipKind::Assist).spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    let paint = children_of(&app, chip)[0];
+    let level = |app: &App| {
+        app.world()
+            .get::<ThemeElevation>(paint)
+            .expect("paint elevation")
+            .level
+    };
+    assert_eq!(level(&app), ElevationLevel::Level0);
+
+    app.world_mut().entity_mut(chip).insert(Pressed);
+    app.update();
+    assert_eq!(level(&app), ElevationLevel::Level1);
+    assert!(app.world().get::<BoxShadow>(chip).is_none());
+
+    app.world_mut().entity_mut(chip).remove::<Pressed>();
+    app.update();
+    assert_eq!(level(&app), ElevationLevel::Level0);
 }
 
 // ---------------------------------------------------------------------------

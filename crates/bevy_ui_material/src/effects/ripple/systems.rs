@@ -650,8 +650,18 @@ pub fn update_md3_ripple_materials_system(
         let paint_entity = paint_target.map_or(entity, |target| target.0);
         // Elevation level/shadow paint on the painted inner surface when
         // the owner carries the redirect marker (action roots); every
-        // other rippled surface keeps painting its own elevation.
-        let elevation_entity = painted_surface.map_or(entity, |marker| marker.painted);
+        // other rippled surface keeps painting its own elevation. A chip
+        // has no marker; its elevation lives on the paint target.
+        let has_elevation = |entity| {
+            palette_paints
+                .get(entity)
+                .is_ok_and(|(_, _, _, elevation, _)| elevation.is_some())
+        };
+        let elevation_entity = match (painted_surface, paint_target) {
+            (Some(marker), _) => marker.painted,
+            (None, Some(target)) if !has_elevation(entity) && has_elevation(target.0) => target.0,
+            _ => entity,
+        };
 
         // NoSplash paints no splash feature (`no_splash.dart:57-68`):
         // keep the splash idle at alpha 0 while every other part of this

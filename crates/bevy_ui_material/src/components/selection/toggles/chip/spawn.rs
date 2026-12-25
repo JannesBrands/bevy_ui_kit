@@ -281,7 +281,6 @@ impl Md3Chip {
                 // pressed on a hovered press, `ink_well.dart:1352-1372`,
                 // re-audit A02) at the default fade alphas.
                 Md3StackedHighlights::default(),
-                ThemeElevation::new(resting_elevation),
             ))
             .id();
         if let Some(cursor) = mouse_cursor {
@@ -378,6 +377,9 @@ impl Md3Chip {
                 },
                 BackgroundColor(background_color),
                 BorderColor::all(border_color),
+                // The shadow paints on this surface, not on the taller
+                // square tap-target root, so it follows the chip corners.
+                ThemeElevation::new(resting_elevation),
                 Pickable::IGNORE,
                 ChildOf(entity),
             ))
