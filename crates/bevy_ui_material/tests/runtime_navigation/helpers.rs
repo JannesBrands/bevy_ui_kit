@@ -28,7 +28,11 @@ pub(crate) fn fabricate(app: &mut App, tabs: Entity, tab_widths: &[f32], label_w
             .size = Vec2::new(tab_widths[position], 48.0);
         app.world_mut()
             .entity_mut(*entity)
-            .insert(UiGlobalTransform::from_translation(Vec2::new(x, 0.0)));
+            .insert(UiGlobalTransform::from_translation(Vec2::new(
+                // The translation of a node is its center.
+                x + tab_widths[position] / 2.0,
+                0.0,
+            )));
         x += tab_widths[position];
         if let Some(label) = label_node(app, *entity) {
             app.world_mut()

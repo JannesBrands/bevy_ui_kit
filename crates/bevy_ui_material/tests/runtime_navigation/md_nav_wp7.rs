@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use bevy::ecs::entity::Entity;
 use bevy::text::TextColor;
-use bevy::ui::{Overflow, PositionType, Val};
+use bevy::ui::{IgnoreScroll, Overflow, PositionType, Val};
 
 use bevy_ui_material::SemanticToken;
 use bevy_ui_material::components::navigation::destinations::Md3TabSpec;
@@ -176,6 +176,12 @@ fn wp7_divider_is_bottom_outline_variant_line() {
     assert!(
         app.world().entity(last).get::<Md3TabDivider>().is_some(),
         "divider spawned last in scrollable strips"
+    );
+    assert!(
+        app.world()
+            .get::<IgnoreScroll>(last)
+            .is_some_and(|ignore| ignore.x),
+        "the divider stays in place while the tabs scroll"
     );
 
     // Height 0 removes it.

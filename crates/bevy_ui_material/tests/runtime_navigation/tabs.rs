@@ -1,5 +1,6 @@
 use super::common::{keyboard_input, pointer, settle, spawn_ui, test_app_with_keyboard, tick};
 
+use super::helpers::fabricate;
 use super::{
     finish_tab_indicator, focus, indicator_left_px, indicator_of, observe_selection, tab_items,
     text_entity,
@@ -17,7 +18,7 @@ use bevy::picking::hover::PickingInteraction;
 use bevy::picking::pointer::PointerButton;
 use bevy::prelude::Node;
 
-use bevy::ui::{BackgroundColor, Overflow, ScrollPosition, UiRect, Val};
+use bevy::ui::{BackgroundColor, ComputedNode, Overflow, ScrollPosition, UiRect, Val};
 
 use bevy::ui_widgets::{ScrollArea, SelectedTab, ValueChange};
 use bevy_ui_foundation::ScrollViewState;
@@ -345,6 +346,118 @@ fn scrollable_tabs_expose_a_clamped_viewport_that_survives_selection() {
             .is_none()
     );
     assert!(app.world().entity(fixed).get::<ScrollArea>().is_none());
+}
+
+#[test]
+fn scrollable_tab_slots_keep_intrinsic_width_while_fixed_slots_shrink() {
+    // A scrollable strip gives each tab its intrinsic width (label plus
+    // padding) and scrolls; shrinking slots would clip every label.
+    let mut app = test_app_with_keyboard();
+    spawn_ui(&mut app, |parent, theme| {
+        Md3Tabs::new([
+            "Overview",
+            "Tokens",
+            "Widgets",
+            "Type",
+            "Color",
+            "Elevation",
+            "Motion",
+            "Layout",
+        ])
+        .scrollable(true)
+        .spawn(parent, theme)
+    });
+    app.update();
+    let items = tab_items(&mut app);
+    assert_eq!(items.len(), 8);
+    for (entity, _) in &items {
+        assert_eq!(
+            app.world()
+                .entity(*entity)
+                .get::<Node>()
+                .expect("tab slot")
+                .flex_shrink,
+            0.0,
+            "scrollable tab slot must not shrink below its intrinsic width"
+        );
+    }
+
+    // Fixed (Fill) tabs share the strip width, so they must still shrink.
+    let mut app = test_app_with_keyboard();
+    spawn_ui(&mut app, |parent, theme| {
+        Md3Tabs::new(["Overview", "Tokens", "Widgets"]).spawn(parent, theme)
+    });
+    app.update();
+    for (entity, _) in tab_items(&mut app) {
+        assert_eq!(
+            app.world()
+                .entity(entity)
+                .get::<Node>()
+                .expect("tab slot")
+                .flex_shrink,
+            1.0,
+            "fixed tab slot must shrink to share the strip"
+        );
+    }
+}
+
+#[test]
+fn scrollable_strip_publishes_measured_extent_so_drag_pans() {
+    // No host-declared extents: the measured tab layout must feed the
+    // scroll viewport, or the drag clamp pins the strip at offset 0.
+    let mut app = test_app_with_keyboard();
+    let strip = spawn_ui(&mut app, |parent, theme| {
+        Md3Tabs::new(["One", "Two", "Three", "Four"])
+            .scrollable(true)
+            .spawn(parent, theme)
+    });
+    app.update();
+    fabricate(
+        &mut app,
+        strip,
+        &[150.0, 150.0, 150.0, 150.0],
+        &[80.0, 80.0, 80.0, 80.0],
+    );
+    // A label can change later, for example when its font is loaded.
+    for width in [580.0, 600.0] {
+        app.world_mut()
+            .get_mut::<ComputedNode>(strip)
+            .expect("strip layout node")
+            .content_size
+            .x = width;
+        app.update();
+        assert_eq!(
+            app.world()
+                .get::<Md3ScrollViewport>(strip)
+                .expect("scrollable viewport")
+                .content_size
+                .x,
+            width,
+            "the measured content is the scroll extent"
+        );
+    }
+
+    // A real pointer drag targets the tab slot under the finger; the
+    // strip observer must receive it by propagation and walk up to the
+    // viewport.
+    let slot = tab_items(&mut app)[0].0;
+    app.world_mut().trigger(PointerDrag {
+        entity: slot,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: bevy::math::Vec2::new(-120.0, 0.0),
+        delta: bevy::math::Vec2::new(-120.0, 0.0),
+    });
+    app.update();
+    assert_eq!(
+        app.world()
+            .entity(strip)
+            .get::<Md3ScrollViewport>()
+            .expect("dragged viewport")
+            .offset,
+        bevy::math::Vec2::new(120.0, 0.0),
+        "a horizontal drag pans the strip by the finger travel"
+    );
 }
 
 #[test]

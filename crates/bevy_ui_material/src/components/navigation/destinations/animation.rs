@@ -609,6 +609,8 @@ pub(crate) struct Md3TabStripScroll {
     pub(super) initialized: bool,
     /// Content width seen on the previous frame (resize re-centring).
     pub(super) last_content_width: f32,
+    /// Content width that the layout measured, if the host declared none.
+    pub(super) measured_content_width: f32,
     /// Viewport width seen on the previous frame.
     pub(super) last_viewport_width: f32,
     /// Whether a pointer drag cancelled the selection scroll.
@@ -647,6 +649,7 @@ impl Md3TabStripScroll {
             last_index: selected_index,
             initialized: false,
             last_content_width: 0.0,
+            measured_content_width: 0.0,
             last_viewport_width: 0.0,
             cancelled: false,
             dragging: false,
