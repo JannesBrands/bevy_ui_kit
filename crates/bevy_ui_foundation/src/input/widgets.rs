@@ -939,4 +939,104 @@ mod tests {
         });
         assert_eq!(views(&app), (false, false, false, false));
     }
+
+    /// A touch pointer never hovers: after its press ends (the pointer
+    /// entity is despawned, so Bevy sends no `PointerOut` for it), no
+    /// hover state may survive on the surface it touched. A mouse
+    /// pointer hovering the same surface still hovers, and a touch
+    /// press in flight keeps the pressed state.
+    #[test]
+    #[allow(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        reason = "test assertions on spawned ECS state"
+    )]
+    fn touch_release_leaves_no_hover_but_mouse_still_hovers() {
+        use bevy::ecs::entity::EntityHashMap;
+        use bevy::picking::hover::{HoverMap, PickingInteraction};
+
+        let mut app = App::new();
+        app.add_plugins((bevy::MinimalPlugins, crate::UiFoundationPlugin));
+        let ink_well = {
+            let mut commands = app.world_mut().commands();
+            let entity = InkWell::new().spawn_into(&mut commands, None);
+            app.world_mut().flush();
+            entity
+        };
+        let set_hover_map = |app: &mut App, pointer_id: PointerId| {
+            let mut entities = EntityHashMap::default();
+            entities.insert(ink_well, hit());
+            let mut hover_map = HoverMap::default();
+            hover_map.insert(pointer_id, entities);
+            app.world_mut().insert_resource(hover_map);
+        };
+        let views = |app: &App| {
+            let world_entity = app.world().entity(ink_well);
+            let gesture = *world_entity.get::<GestureState>().expect("gesture state");
+            let ink = *world_entity
+                .get::<InkWellInteraction>()
+                .expect("ink interaction");
+            let picking = *world_entity
+                .get::<PickingInteraction>()
+                .expect("picking interaction");
+            (gesture.hovered, ink.hovered, picking)
+        };
+
+        // Touch-only hover (the state a touch press leaves behind once
+        // Bevy aggregates it): every hover view must clear.
+        set_hover_map(&mut app, PointerId::Touch(7));
+        app.world_mut()
+            .entity_mut(ink_well)
+            .insert(PickingInteraction::Hovered);
+        app.world_mut()
+            .get_mut::<GestureState>(ink_well)
+            .expect("gesture state")
+            .hovered = true;
+        app.world_mut()
+            .get_mut::<InkWellInteraction>(ink_well)
+            .expect("ink interaction")
+            .hovered = true;
+        app.update();
+        app.update();
+        assert_eq!(
+            views(&app),
+            (false, false, PickingInteraction::None),
+            "a touch-only hover leaves no hover state behind"
+        );
+
+        // A touch press still in flight keeps `Pressed`, but never hovers.
+        app.world_mut()
+            .entity_mut(ink_well)
+            .insert(PickingInteraction::Pressed);
+        app.world_mut()
+            .get_mut::<GestureState>(ink_well)
+            .expect("gesture state")
+            .hovered = true;
+        app.update();
+        assert_eq!(
+            views(&app),
+            (false, false, PickingInteraction::Pressed),
+            "touch press keeps pressed, gains no hover"
+        );
+
+        // The same surface under a mouse pointer hovers normally.
+        set_hover_map(&mut app, PointerId::Mouse);
+        app.world_mut()
+            .entity_mut(ink_well)
+            .insert(PickingInteraction::Hovered);
+        app.world_mut()
+            .get_mut::<GestureState>(ink_well)
+            .expect("gesture state")
+            .hovered = true;
+        app.world_mut()
+            .get_mut::<InkWellInteraction>(ink_well)
+            .expect("ink interaction")
+            .hovered = true;
+        app.update();
+        assert_eq!(
+            views(&app),
+            (true, true, PickingInteraction::Hovered),
+            "mouse hover is unchanged"
+        );
+    }
 }

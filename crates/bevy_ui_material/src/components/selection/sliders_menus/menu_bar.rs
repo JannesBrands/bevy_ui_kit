@@ -427,10 +427,15 @@ impl Md3MenuBar {
             let menus_for_hover = section_menus.clone();
             let enabled_for_hover = enabled[index];
             commands.entity(trigger).observe(
-                move |_event: On<PointerOver>,
+                move |event: On<PointerOver>,
                       mut bas: Query<&mut Md3MenuBarState>,
                       mut menus: Query<&mut Md3MenuState>,
                       mut commands: Commands| {
+                    // Hover-switching is mouse behaviour; a finger
+                    // dragging over a trigger switches nothing.
+                    if event.pointer.id.is_touch() {
+                        return;
+                    }
                     // Validate against the panels themselves, not the
                     // recorded section: a close bypassing the triggers
                     // (item selection, Escape, outside click,

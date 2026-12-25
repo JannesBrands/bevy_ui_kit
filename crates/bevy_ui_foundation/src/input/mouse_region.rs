@@ -301,6 +301,11 @@ fn on_mouse_region_over(
     mut regions: Query<(&mut MouseRegionState, &MouseRegionCallbacks)>,
     mut commands: Commands,
 ) {
+    // A `MouseRegion` reacts only to pointers that can hover; a finger
+    // entering the region is a press, never a hover.
+    if over.pointer.id.is_touch() {
+        return;
+    }
     let entity = over.entity;
     let Ok((mut state, callbacks)) = regions.get_mut(entity) else {
         return;
@@ -349,6 +354,9 @@ fn on_mouse_region_move(
     mut regions: Query<(&mut MouseRegionState, &MouseRegionCallbacks)>,
     mut commands: Commands,
 ) {
+    if move_event.pointer.id.is_touch() {
+        return;
+    }
     let entity = move_event.entity;
     let Ok((mut state, callbacks)) = regions.get_mut(entity) else {
         return;

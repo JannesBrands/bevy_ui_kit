@@ -28,7 +28,8 @@ use bevy_ui_material::components::actions::{
 };
 
 use bevy_ui_material::core::a11y::{
-    Md3FocusRing, Md3FocusTraversal, Md3TouchOutcome, Md3TouchThresholds, classify_touch_gesture,
+    Md3FocusRing, Md3FocusRingPolicy, Md3FocusTraversal, Md3TouchOutcome, Md3TouchThresholds,
+    classify_touch_gesture,
 };
 use bevy_ui_material::core::assets::Md3IconId;
 
@@ -691,5 +692,50 @@ fn hovered_and_focused_stacks_on_spawned_surface_and_resolves_hover_on_single_la
         HOVER_STATE_ALPHA,
         1.0e-5,
         "instant path resolves the hover alpha, not the focus alpha",
+    );
+}
+
+/// Focus acquired through a pointer press paints no focused highlight
+/// (Flutter's touch highlight mode, the same policy that suppresses
+/// the focus ring): the mirrored `focused` flag stays true, but the
+/// state-layer alpha stays at zero until keyboard navigation clears
+/// the pointer-focus policy.
+#[test]
+fn pointer_acquired_focus_paints_no_focused_highlight() {
+    let mut app = test_app();
+    let parent = root(&mut app);
+    let button = filled_button(&mut app, parent, "Tap target");
+    app.update();
+
+    app.world_mut()
+        .resource_mut::<InputFocus>()
+        .set(button, FocusCause::Navigated);
+    app.world_mut()
+        .resource_mut::<Md3FocusRingPolicy>()
+        .pointer_focus = true;
+    tick(&mut app, Duration::ZERO);
+    tick(&mut app, Duration::from_secs_f32(HOVER_STATE_FADE_SECS));
+    assert!(
+        interaction(&app, button).focused,
+        "the button still holds focus after a tap"
+    );
+    assert_close(
+        ripple(&app, button).state_alpha,
+        0.0,
+        1.0e-5,
+        "pointer-acquired focus paints no focused highlight",
+    );
+
+    // Keyboard navigation clears the policy: the highlight appears.
+    app.world_mut()
+        .resource_mut::<Md3FocusRingPolicy>()
+        .pointer_focus = false;
+    tick(&mut app, Duration::ZERO);
+    tick(&mut app, Duration::from_secs_f32(HOVER_STATE_FADE_SECS));
+    assert_close(
+        ripple(&app, button).state_alpha,
+        FOCUS_STATE_ALPHA,
+        1.0e-5,
+        "keyboard focus paints the focused highlight again",
     );
 }

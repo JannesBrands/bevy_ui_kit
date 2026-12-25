@@ -600,6 +600,9 @@ fn on_desktop_toolbar_button_over(
     over: On<PointerOver>,
     mut buttons: Query<&mut CupertinoTextSelectionToolbarButtonState>,
 ) {
+    if over.pointer.id.is_touch() {
+        return;
+    }
     if let Ok(mut state) = buttons.get_mut(over.entity) {
         state.hovered = true;
     }

@@ -461,6 +461,231 @@ fn scrollable_strip_publishes_measured_extent_so_drag_pans() {
 }
 
 #[test]
+fn touch_only_hover_paints_no_tab_state_layer() {
+    use bevy::app::App;
+    use bevy::ecs::entity::EntityHashMap;
+    use bevy::picking::backend::HitData;
+    use bevy::picking::hover::HoverMap;
+    use bevy::picking::pointer::PointerId;
+    use bevy_ui_material::core::a11y::Md3FocusRingPolicy;
+    use bevy_ui_material::core::interaction::Md3InteractionState;
+
+    let mut app = test_app_with_keyboard();
+    spawn_ui(&mut app, |parent, theme| {
+        Md3Tabs::new(["Overview", "Projects", "Planning"]).spawn(parent, theme)
+    });
+    app.update();
+    let inactive = tab_items(&mut app)[1].0;
+
+    let set_hover_map = |app: &mut App, pointer_id: PointerId| {
+        let mut entities = EntityHashMap::default();
+        entities.insert(inactive, HitData::new(Entity::PLACEHOLDER, 0.0, None, None));
+        let mut hover_map = HoverMap::default();
+        hover_map.insert(pointer_id, entities);
+        app.world_mut().insert_resource(hover_map);
+    };
+
+    // A touch pointer's aggregated hover (the state Bevy leaves behind
+    // after the finger lifts, when no `PointerOut` ever arrives) must
+    // not paint a hover state layer: Flutter shows no hover for touch.
+    set_hover_map(&mut app, PointerId::Touch(3));
+    app.world_mut()
+        .entity_mut(inactive)
+        .insert(PickingInteraction::Hovered);
+    app.update();
+    app.update();
+    assert!(
+        !app.world()
+            .entity(inactive)
+            .get::<Md3InteractionState>()
+            .expect("tab interaction state")
+            .hovered,
+        "touch-only hover does not hover the tab"
+    );
+    assert_eq!(
+        app.world()
+            .entity(inactive)
+            .get::<BackgroundColor>()
+            .expect("tab background")
+            .0,
+        Color::NONE,
+        "no state layer stays painted after a touch"
+    );
+
+    // Focus acquired by that tap paints no focused layer either while
+    // the pointer-focus policy is active; keyboard focus (policy
+    // cleared) paints it again.
+    app.world_mut()
+        .resource_mut::<bevy::input_focus::InputFocus>()
+        .set(inactive, bevy::input_focus::FocusCause::Navigated);
+    app.world_mut()
+        .resource_mut::<Md3FocusRingPolicy>()
+        .pointer_focus = true;
+    app.update();
+    app.update();
+    assert!(
+        app.world()
+            .entity(inactive)
+            .get::<Md3InteractionState>()
+            .expect("tab interaction state")
+            .focused,
+        "the tapped tab holds focus"
+    );
+    assert_eq!(
+        app.world()
+            .entity(inactive)
+            .get::<BackgroundColor>()
+            .expect("tab background")
+            .0,
+        Color::NONE,
+        "pointer-acquired focus paints no focused layer on the tab"
+    );
+    app.world_mut()
+        .resource_mut::<Md3FocusRingPolicy>()
+        .pointer_focus = false;
+    app.update();
+    assert_ne!(
+        app.world()
+            .entity(inactive)
+            .get::<BackgroundColor>()
+            .expect("tab background")
+            .0,
+        Color::NONE,
+        "keyboard focus paints the focused layer again"
+    );
+
+    // The same aggregated hover from a mouse pointer still paints.
+    set_hover_map(&mut app, PointerId::Mouse);
+    app.world_mut()
+        .entity_mut(inactive)
+        .insert(PickingInteraction::Hovered);
+    app.update();
+    assert!(
+        app.world()
+            .entity(inactive)
+            .get::<Md3InteractionState>()
+            .expect("tab interaction state")
+            .hovered,
+        "mouse hover still hovers the tab"
+    );
+}
+
+/// The real picking path: a touch pointer entity driven through
+/// Bevy's touch input, UI backend hits, press, release, and despawn
+/// must leave no hover state layer on the tab it touched.
+#[test]
+fn real_touch_press_and_release_leaves_no_hover_on_tab() {
+    use bevy::app::App;
+    use bevy::input::touch::{TouchInput, TouchPhase};
+    use bevy::ui::{ComputedNode, UiGlobalTransform};
+    use bevy::window::WindowEvent;
+    use bevy_ui_material::core::interaction::Md3InteractionState;
+
+    let mut app = super::common::test_app_with_ui();
+    // No winit plugin headlessly: register the window-event store the
+    // picking touch path reads.
+    app.add_message::<WindowEvent>();
+    app.add_plugins(bevy::picking::input::PointerInputPlugin);
+    let window = app
+        .world_mut()
+        .spawn((bevy::window::Window::default(), bevy::window::PrimaryWindow))
+        .id();
+    // The UI picking backend only hits nodes for a camera whose render
+    // target matches the pointer's window.
+    app.world_mut().spawn((
+        bevy::camera::Camera::default(),
+        bevy::camera::RenderTarget::Window(bevy::window::WindowRef::Primary),
+        bevy::prelude::UiPickingCamera,
+    ));
+    // Icon-only tabs: their layout does not depend on text
+    // measurement, so the measured centre cannot shift underfoot when
+    // an async font load lands late (feature-unified test builds).
+    spawn_ui(&mut app, |parent, theme| {
+        use bevy_ui_material::components::navigation::destinations::Md3TabSpec;
+        use bevy_ui_material::core::assets::Md3IconId;
+        Md3Tabs::from_specs([
+            Md3TabSpec::icon(Md3IconId::Home),
+            Md3TabSpec::icon(Md3IconId::Star),
+            Md3TabSpec::icon(Md3IconId::Settings),
+        ])
+        .spawn(parent, theme)
+    });
+    let inactive = tab_items(&mut app)[1].0;
+    // Let the real layout settle: text measurement can move the tab
+    // over the first frames (more under parallel test load), so wait
+    // until its rect stops changing before touching it.
+    let rect_of = |app: &App| {
+        let world = app.world();
+        let computed = world.get::<ComputedNode>(inactive).expect("tab laid out");
+        let size = computed.size() * computed.inverse_scale_factor();
+        let centre = world
+            .get::<UiGlobalTransform>(inactive)
+            .expect("tab global transform")
+            .to_scale_angle_translation()
+            .2
+            * computed.inverse_scale_factor();
+        (centre, size)
+    };
+    let (mut centre, mut size) = rect_of(&app);
+    for _ in 0..30 {
+        app.update();
+        let next = rect_of(&app);
+        if next == (centre, size) && size.x > 0.0 {
+            break;
+        }
+        (centre, size) = next;
+    }
+    assert!(
+        size.x > 0.0 && size.y > 0.0,
+        "tab has a laid-out size {size:?}"
+    );
+
+    let touch = |app: &mut App, phase: TouchPhase| {
+        app.world_mut()
+            .resource_mut::<bevy::ecs::message::Messages<WindowEvent>>()
+            .write(WindowEvent::TouchInput(TouchInput {
+                phase,
+                position: centre,
+                window,
+                force: None,
+                id: 42,
+            }));
+    };
+
+    touch(&mut app, TouchPhase::Started);
+    app.update();
+    app.update();
+    assert_eq!(
+        app.world().entity(inactive).get::<PickingInteraction>(),
+        Some(&PickingInteraction::Pressed),
+        "the touch press reaches the tab through the picking backend"
+    );
+
+    // Finger up: Bevy despawns the touch pointer without a
+    // `PointerOut`; no hover may survive on the tab.
+    touch(&mut app, TouchPhase::Ended);
+    for _ in 0..3 {
+        app.update();
+    }
+    assert!(
+        !app.world()
+            .entity(inactive)
+            .get::<Md3InteractionState>()
+            .is_some_and(|state| state.hovered || state.pressed),
+        "no hover or press survives the touch release"
+    );
+    assert_eq!(
+        app.world()
+            .entity(inactive)
+            .get::<BackgroundColor>()
+            .expect("tab background")
+            .0,
+        Color::NONE,
+        "no state layer stays painted after the real touch"
+    );
+}
+
+#[test]
 fn tab_hover_paints_the_primary_or_on_surface_state_layer_without_a_border() {
     let mut app = test_app_with_keyboard();
     let scheme = app.world().resource::<Md3Theme>().color_scheme();

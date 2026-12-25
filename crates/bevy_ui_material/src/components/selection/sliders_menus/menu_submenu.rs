@@ -155,6 +155,11 @@ pub(super) fn on_submenu_row_pointer_over(
     theme: Option<Res<Md3Theme>>,
     mut commands: Commands,
 ) {
+    // Submenu hover-open is mouse behaviour; a finger dragging over
+    // the row must not arm or open anything.
+    if over.pointer.id.is_touch() {
+        return;
+    }
     let row = over.entity;
     let Ok(index) = indices.get(row).map(|marker| marker.0) else {
         return;

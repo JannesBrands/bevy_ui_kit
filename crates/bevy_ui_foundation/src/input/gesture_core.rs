@@ -168,6 +168,11 @@ pub(super) fn on_gesture_pointer_over(
     mut states: Query<&mut GestureState>,
     mut ink_wells: Query<&mut InkWellInteraction>,
 ) {
+    // Flutter hover reacts only to pointers that can hover; a finger
+    // entering a surface is a press, never a hover.
+    if over.pointer.id.is_touch() {
+        return;
+    }
     if let Ok(mut state) = states.get_mut(over.entity) {
         state.hovered = true;
     }

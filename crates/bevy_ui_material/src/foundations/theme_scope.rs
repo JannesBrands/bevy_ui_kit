@@ -234,6 +234,11 @@ pub struct ScopedThemeQueries<'w, 's> {
     pub parents: Query<'w, 's, &'static ChildOf>,
     /// Published transitional theme override, when one runs.
     pub transitional: Option<Res<'w, Md3TransitionalTheme>>,
+    /// Focus-highlight policy, when the a11y plugin runs: `true` while
+    /// focus was acquired by pointer (mouse or touch), suppressing the
+    /// focused state-layer highlight the same way the focus ring is
+    /// suppressed (Flutter's touch highlight mode).
+    pub pointer_focus: Option<Res<'w, crate::core::a11y::Md3FocusRingPolicy>>,
 }
 
 impl ScopedThemeQueries<'_, '_> {

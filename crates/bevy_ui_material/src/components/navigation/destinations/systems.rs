@@ -18,7 +18,7 @@ use super::model::{
 use super::spawn::{Md3TabVariant, spawn_scrim_commands};
 use super::tabs::Md3TabItem;
 use super::visuals::{apply_bar_group_shift, apply_destination_pill_visual, bar_group_shift_dp};
-use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3KeyboardDismissed};
+use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRingPolicy, Md3KeyboardDismissed};
 use crate::core::events::{DismissReason, Md3Dismissed};
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::{Md3Disabled, Md3Selected};
@@ -907,6 +907,7 @@ pub(crate) fn sync_navigation_item_state_layer_system(
     mut scheme_cache: Option<ResMut<Md3SchemeCache>>,
     time: Option<Res<Time>>,
     ticker_gate: TickerGate,
+    policy: Option<Res<Md3FocusRingPolicy>>,
     mut commands: Commands,
     mut items: Query<
         (
@@ -939,6 +940,9 @@ pub(crate) fn sync_navigation_item_state_layer_system(
     };
     let scheme = resolve_scheme(&theme, scheme_cache.as_deref_mut());
     let on_surface = scheme.on_surface.to_srgba();
+    // Pointer-acquired focus paints no focused layer (Flutter's touch
+    // highlight mode), matching the ripple and focus-ring policies.
+    let pointer_focus = policy.as_deref().is_some_and(|policy| policy.pointer_focus);
     let delta_secs = time.as_ref().map_or(0.0, |time| time.delta_secs());
 
     // WP-3 (N-21): bar and collapsed-rail items paint their state layer on
@@ -985,7 +989,13 @@ pub(crate) fn sync_navigation_item_state_layer_system(
         let alpha = if interaction_disabled || disabled {
             0.0
         } else {
-            interaction.map_or(0.0, Md3InteractionState::state_layer_alpha)
+            interaction.map_or(0.0, |state| {
+                let mut state = *state;
+                if pointer_focus {
+                    state.focused = false;
+                }
+                state.state_layer_alpha()
+            })
         };
         if tab.is_some() {
             // Flutter's primary TabBar resolves the overlay to `primary` for

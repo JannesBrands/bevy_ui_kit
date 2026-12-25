@@ -126,7 +126,10 @@ impl Plugin for Md3BevyUiPlugin {
             PreUpdate,
             sync_bevy_ui_interaction_system
                 .after(UiSystems::Focus)
-                .after(PickingSystems::Hover),
+                .after(PickingSystems::Hover)
+                // Foundation clears touch-only hover from the aggregated
+                // picking state; mirror only what survives that pass.
+                .after(bevy_ui_foundation::clear_touch_only_hover_system),
         );
         app.init_resource::<Md3BevyUiRegistered>();
     }
