@@ -85,7 +85,7 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::prelude::*;
 
 use bevy_ui_foundation::AppReactiveUiExt;
-use bevy_ui_material::{Md3Plugin, Md3Theme};
+use bevy_ui_material::{Md3Plugin, Md3Theme, Md3VisualDensity};
 
 #[allow(
     dead_code,
@@ -151,6 +151,10 @@ fn build_driver_app(options: DriverOptions, scenarios: Vec<ScenarioPlan>) -> App
         let mut theme = Md3Theme::default();
         theme.set_seed_color(SEEDS[0]);
         theme.set_reduced_motion(true);
+        // The Flutter baselines were recorded on the test platform, which
+        // uses standard density; on desktop the theme default is compact
+        // and would shrink every button and pill row by 8 dp.
+        theme.set_visual_density(Md3VisualDensity::STANDARD);
         theme
     })
     .insert_resource(options.family)
