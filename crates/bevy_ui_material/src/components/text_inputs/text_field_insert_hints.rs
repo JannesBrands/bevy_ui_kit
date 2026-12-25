@@ -9,9 +9,19 @@
 //! hints (Bevy exposes no such toggles), and capitalization
 //! transforms inserted fragments on the headless insert path.
 
+use bevy::ecs::system::EntityCommands;
+use bevy_ui_foundation::{AutofillHint, AutofillHints};
+
 use super::text_field::Md3TextField;
 
 impl Md3TextField {
+    /// Inserts [`AutofillHints`] on the spawned root when hints are set.
+    pub(super) fn spawn_autofill_hints(&self, entity: &mut EntityCommands<'_>) {
+        if !self.autofill_hints.is_empty() {
+            entity.insert(AutofillHints(self.autofill_hints.clone()));
+        }
+    }
+
     /// Swaps Left/Right under RTL (visual arrows, WP-27-1/TXT-06).
     /// Default `false`: Flutter's arrow intents are logical even in
     /// RTL; set `true` only for the legacy visual behaviour.
@@ -48,6 +58,14 @@ impl Md3TextField {
     #[must_use]
     pub const fn autocorrect(mut self, autocorrect: bool) -> Self {
         self.state.autocorrect = autocorrect;
+        self
+    }
+
+    /// Sets the autofill hints inserted as [`AutofillHints`] on the root
+    /// when spawned (Flutter `autofillHints`); the first hint matters most.
+    #[must_use]
+    pub fn autofill_hints(mut self, hints: impl IntoIterator<Item = AutofillHint>) -> Self {
+        self.autofill_hints = hints.into_iter().collect();
         self
     }
 
