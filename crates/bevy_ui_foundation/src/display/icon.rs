@@ -9,14 +9,16 @@ use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
+use bevy::ecs::lifecycle::HookContext;
 use bevy::ecs::query::{Added, Changed, Or};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Commands, Local, Query, Res};
+use bevy::ecs::world::DeferredWorld;
 use bevy::image::Image;
 use bevy::math::UVec2;
 use bevy::picking::Pickable;
 use bevy::text::{
-    Font, FontSize, FontSource, FontVariationTag, FontVariations, TextColor, TextFont,
+    Font, FontSize, FontSource, FontVariationTag, FontVariations, LineHeight, TextColor, TextFont,
 };
 use bevy::ui::widget::{ImageMeasure, ImageNode, NodeImageMode, Text};
 use bevy::ui::{ComputedUiRenderTargetInfo, ContentSize, Node, NodeMeasure, Val};
@@ -65,8 +67,22 @@ impl UiIconRegistry {
     }
 }
 
+/// Component hook that centers the glyph of an icon in its square node.
+///
+/// Bevy's default line height of `1.2` is taller than the node, so the glyph
+/// would sit too low (Flutter `Icon` uses a height of `1.0`). A line height
+/// other than the default stays.
+pub fn center_icon_glyph(mut world: DeferredWorld, context: HookContext) {
+    if let Some(mut line_height) = world.get_mut::<LineHeight>(context.entity)
+        && *line_height == LineHeight::default()
+    {
+        *line_height = LineHeight::RelativeToFont(1.0);
+    }
+}
+
 /// Marker component linking an icon text entity back to its semantic name.
 #[derive(Component, Debug, Clone, PartialEq, Eq)]
+#[component(on_insert = center_icon_glyph)]
 pub struct UiIconMarker {
     /// Semantic icon name looked up in [`UiIconRegistry`].
     pub name: String,
@@ -609,11 +625,13 @@ pub fn sync_fill_image_content_size_system(
 
 #[cfg(test)]
 mod tests {
-    use super::{FALLBACK_GLYPH, UiIcon, UiIconRegistry, sync_ui_icons_system};
+    use super::{FALLBACK_GLYPH, UiIcon, UiIconMarker, UiIconRegistry, sync_ui_icons_system};
     use crate::core::IntoUiElement as _;
     use bevy::MinimalPlugins;
     use bevy::app::{App, Update};
     use bevy::ecs::entity::Entity;
+    use bevy::ecs::world::World;
+    use bevy::text::LineHeight;
     use bevy::ui::widget::Text;
 
     fn text_of(app: &App, entity: Entity) -> String {
@@ -685,5 +703,28 @@ mod tests {
             .register_glyph("late", "Z");
         app.update();
         assert_eq!(text_of(&app, icon), "Z");
+    }
+
+    #[test]
+    fn icons_get_a_line_as_high_as_the_glyph() {
+        let mut world = World::new();
+        let marker = || UiIconMarker {
+            name: "home".to_owned(),
+        };
+        // The marker can come before the text, after it, or later.
+        let before = world.spawn((marker(), Text::new("a"))).id();
+        let after = world.spawn((Text::new("a"), marker())).id();
+        let later = world.spawn(Text::new("a")).id();
+        world.entity_mut(later).insert(marker());
+        for icon in [before, after, later] {
+            assert_eq!(
+                world.get::<LineHeight>(icon),
+                Some(&LineHeight::RelativeToFont(1.0))
+            );
+        }
+        let own = world
+            .spawn((Text::new("a"), LineHeight::Px(30.0), marker()))
+            .id();
+        assert_eq!(world.get::<LineHeight>(own), Some(&LineHeight::Px(30.0)));
     }
 }

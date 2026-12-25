@@ -73,7 +73,8 @@ pub use default_text_style::{
 };
 pub use icon::{
     FALLBACK_GLYPH, UiIcon, UiIconGlyphOverride, UiIconMarker, UiIconRegistry, UiImage,
-    UiImageFillMarker, UiImageFit, sync_fill_image_content_size_system, sync_ui_icons_system,
+    UiImageFillMarker, UiImageFit, center_icon_glyph, sync_fill_image_content_size_system,
+    sync_ui_icons_system,
 };
 pub use opacity::{
     BaseBackgroundColor, BaseBorderColor, BaseBoxShadow, BaseImageColor, BaseOutlineColor,

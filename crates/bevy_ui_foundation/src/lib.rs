@@ -144,7 +144,7 @@ pub use display::{
     UiImageFillMarker, UiImageFit, UiOpacity, UiPinnedTextFont, UiSelectableText, UiText,
     UiTextAlign, UiTextBaseFontSize, UiTextBaseStyle, UiTextLimits, UiTextLocale, UiTextOverflow,
     UiTextSectionState, UiTextSpan, UiTextTruncationState, UiTextWidthBasis,
-    apply_ui_text_limits_system, compose_text_scale, copy_selectable_selection,
+    apply_ui_text_limits_system, center_icon_glyph, compose_text_scale, copy_selectable_selection,
     effective_opacity_of, grapheme_hit_at_pointer, grapheme_hit_from_glyphs,
     grapheme_index_from_glyphs, is_selection_handle, minimal_caret_scroll_offset_x,
     minimal_caret_scroll_offset_y, nearest_text_scaler, nearest_ui_default_text_style,
@@ -453,8 +453,8 @@ pub mod prelude {
         UnfocusDisposition, ValueNotifier, VelocitySmoother, VerticalDirection, View, ViewAnchor,
         ViewCollection, ViewInsets, VirtualGridItemSpec, VirtualGridView, VirtualListView,
         Visibility, WidgetState, WidgetStates, WidgetStatesConstraint, Wrap, WrapCrossAlignment,
-        apply_ui_text_limits_system, handle_accessibility_action_requests, reconcile,
-        sync_ui_text_scaler_system, sync_ui_text_style_system,
+        apply_ui_text_limits_system, center_icon_glyph, handle_accessibility_action_requests,
+        reconcile, sync_ui_text_scaler_system, sync_ui_text_style_system,
     };
 }
 
