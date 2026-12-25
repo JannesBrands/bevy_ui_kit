@@ -11,6 +11,8 @@
 //!
 //! [`EditableText`]: bevy::text::EditableText
 
+#[cfg(any(target_arch = "wasm32", test))]
+mod composition;
 #[cfg(target_arch = "wasm32")]
 mod dom;
 #[cfg(any(target_arch = "wasm32", test))]
@@ -121,5 +123,8 @@ pub struct SoftKeyboardActive(pub bool);
 pub(super) fn register_soft_keyboard(app: &mut App) {
     app.init_resource::<SoftKeyboardActive>();
     #[cfg(target_arch = "wasm32")]
-    dom::register(app);
+    {
+        composition::register(app);
+        dom::register(app);
+    }
 }

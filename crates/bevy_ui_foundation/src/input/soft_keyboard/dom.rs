@@ -1,5 +1,6 @@
 //! The browser side of the bridge: the hidden elements and their events.
 
+use super::composition::{SoftKeyboardComposition, composed_range};
 use super::editing::{DomText, apply_dom_change, editor_text};
 use super::{SoftKeyboardActive, SoftKeyboardEnterKey, SoftKeyboardHints, SoftKeyboardInputMode};
 use crate::TextCapitalization;
@@ -46,6 +47,8 @@ struct Shared {
     wanted: Cell<bool>,
     multiline: Cell<bool>,
     composing: Cell<bool>,
+    /// The text of the composition.
+    composed: RefCell<String>,
     touch: Cell<bool>,
     touch_start: Cell<Option<(f64, f64)>>,
     /// Center and size of the focused editor in the viewport.
@@ -53,6 +56,11 @@ struct Shared {
 }
 
 impl Shared {
+    fn end_composition(&self) {
+        self.composing.set(false);
+        self.composed.take();
+    }
+
     fn push(&self, event: DomEvent) {
         self.events.borrow_mut().push(event);
         if let Some(wake) = self.wake.get() {
@@ -172,7 +180,7 @@ impl Bridge {
                 let (input, textarea) = (self.input.clone(), self.textarea.clone());
                 listen::<web_sys::Event>(element, event, shared, move |shared, event| {
                     if event.type_() == "compositionend" {
-                        shared.composing.set(false);
+                        shared.end_composition();
                     }
                     push_text(shared, &input, &textarea);
                 });
@@ -180,6 +188,14 @@ impl Bridge {
             listen::<web_sys::Event>(element, "compositionstart", shared, |shared, _| {
                 shared.composing.set(true);
             });
+            listen::<web_sys::CompositionEvent>(
+                element,
+                "compositionupdate",
+                shared,
+                |shared, event| {
+                    shared.composed.replace(event.data().unwrap_or_default());
+                },
+            );
             listen::<web_sys::KeyboardEvent>(element, "keydown", shared, |shared, event| {
                 let (code, key) = match event.key().as_str() {
                     "Enter" => (KeyCode::Enter, Key::Enter),
@@ -298,7 +314,7 @@ impl Bridge {
             focus(&self.canvas);
         }
         self.shared.wanted.set(false);
-        self.shared.composing.set(false);
+        self.shared.end_composition();
         self.shared.events.borrow_mut().clear();
         self.editor = None;
     }
@@ -500,6 +516,7 @@ type EditorData = (
 fn sync_dom_element(
     mut slot: NonSendMut<BridgeSlot>,
     mut active: ResMut<SoftKeyboardActive>,
+    mut composition: ResMut<SoftKeyboardComposition>,
     window: Option<Single<&Window, With<PrimaryWindow>>>,
     input_focus: Res<InputFocus>,
     editors: Query<EditorData>,
@@ -534,6 +551,7 @@ fn sync_dom_element(
                 bridge.close();
             }
         }
+        composition.set_if_neq(SoftKeyboardComposition(None));
         return;
     };
     bridge.missing_frames = 0;
@@ -547,7 +565,7 @@ fn sync_dom_element(
     bridge.write_hints(hints);
     let text = editor_text(editable);
     if bridge.editor != Some(entity) {
-        bridge.shared.composing.set(false);
+        bridge.shared.end_composition();
         bridge.write_text(text);
         if bridge.editor.replace(entity).is_none() {
             bridge.keep_canvas_unfocused();
@@ -560,6 +578,11 @@ fn sync_dom_element(
     {
         bridge.write_text(text);
     }
+    let start = (composition.0.as_ref())
+        .filter(|(editor, _)| *editor == entity)
+        .map(|(_, bytes)| bytes.start);
+    let bytes = composed_range(&bridge.agreed, &bridge.shared.composed.borrow(), start);
+    composition.set_if_neq(SoftKeyboardComposition(bytes.map(|bytes| (entity, bytes))));
     bridge.write_position(&window, node);
     if bridge.has_focus() {
         active.set_if_neq(SoftKeyboardActive(true));

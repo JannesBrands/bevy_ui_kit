@@ -29,7 +29,7 @@ pub(super) fn editor_text(editable: &EditableText) -> DomText {
 }
 
 /// The byte at a UTF-16 offset.
-fn byte_at(text: &str, utf16: usize) -> usize {
+pub(super) fn byte_at(text: &str, utf16: usize) -> usize {
     let mut units = 0;
     text.char_indices()
         .find(|(_, char)| {
