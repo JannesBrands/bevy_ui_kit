@@ -11,8 +11,9 @@ use bevy::input::{ButtonState, InputSystems};
 use bevy::input_focus::{InputFocus, InputFocusSystems};
 use bevy::text::{EditableText, EditableTextSystems, TextReadWriteMode};
 use bevy::ui::{ComputedNode, UiGlobalTransform};
-use bevy::window::{PrimaryWindow, Window};
-use std::cell::{Cell, RefCell};
+use bevy::window::{PrimaryWindow, RequestRedraw, Window};
+use bevy_winit::{EventLoopProxyWrapper, WinitUserEvent};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
@@ -22,6 +23,9 @@ use web_sys::{Document, EventTarget, HtmlElement, HtmlInputElement, HtmlTextArea
 const TAP_SLOP: f64 = 10.0;
 /// The editor of a field gets the focus some frames after the field.
 const FOCUS_HANDOVER_FRAMES: u8 = 3;
+/// The text, its underline and the caret on the screen follow an edit within
+/// so many more frames. An app that waits for events does not start them.
+const SETTLE_FRAMES: u8 = 2;
 /// The smallest touch target of an editor.
 const MIN_TOUCH_TARGET: f64 = 48.0;
 
@@ -35,6 +39,9 @@ enum DomEvent {
 #[derive(Default)]
 struct Shared {
     events: RefCell<Vec<DomEvent>>,
+    /// Starts a frame. An app that waits for events does not see those of
+    /// the hidden element.
+    wake: OnceCell<Box<dyn Fn()>>,
     /// Whether an editor has the focus and the user works by touch.
     wanted: Cell<bool>,
     multiline: Cell<bool>,
@@ -43,6 +50,15 @@ struct Shared {
     touch_start: Cell<Option<(f64, f64)>>,
     /// Center and size of the focused editor in the viewport.
     editor_rect: Cell<Option<[f64; 4]>>,
+}
+
+impl Shared {
+    fn push(&self, event: DomEvent) {
+        self.events.borrow_mut().push(event);
+        if let Some(wake) = self.wake.get() {
+            wake();
+        }
+    }
 }
 
 struct Bridge {
@@ -57,6 +73,7 @@ struct Bridge {
     position: Option<(f64, f64)>,
     editor: Option<Entity>,
     missing_frames: u8,
+    settle_frames: u8,
 }
 
 /// `None` until the document has the canvas.
@@ -141,6 +158,7 @@ impl Bridge {
             position: None,
             editor: None,
             missing_frames: 0,
+            settle_frames: 0,
         };
         bridge.listen_to_text();
         bridge.listen_to_touch(&browser);
@@ -171,7 +189,7 @@ impl Bridge {
                 };
                 if !event.is_composing() {
                     event.prevent_default();
-                    shared.events.borrow_mut().push(DomEvent::Key(code, key));
+                    shared.push(DomEvent::Key(code, key));
                 }
             });
         }
@@ -179,8 +197,7 @@ impl Bridge {
         listen::<web_sys::InputEvent>(&self.input, "beforeinput", shared, |shared, event| {
             if event.input_type() == "insertLineBreak" {
                 event.prevent_default();
-                let enter = DomEvent::Key(KeyCode::Enter, Key::Enter);
-                shared.events.borrow_mut().push(enter);
+                shared.push(DomEvent::Key(KeyCode::Enter, Key::Enter));
             }
         });
         let (document, input, textarea) = (
@@ -380,7 +397,7 @@ fn push_text(shared: &Shared, input: &HtmlInputElement, textarea: &HtmlTextAreaE
     if let (Ok(Some(start)), Ok(Some(end))) = (start, end) {
         let selection = (start as usize, end as usize);
         let text = DomText { text, selection };
-        shared.events.borrow_mut().push(DomEvent::Changed(text));
+        shared.push(DomEvent::Changed(text));
     }
 }
 
@@ -433,7 +450,16 @@ fn apply_dom_events(world: &mut World) {
         let is_active = bridge.is_active(active.0, focused);
         active.set_if_neq(SoftKeyboardActive(is_active));
         if let Some(editor) = bridge.editor {
-            for event in bridge.shared.events.take() {
+            let events = bridge.shared.events.take();
+            bridge.settle_frames = if events.is_empty() {
+                bridge.settle_frames.saturating_sub(1)
+            } else {
+                SETTLE_FRAMES
+            };
+            if bridge.settle_frames > 0 {
+                world.write_message(RequestRedraw);
+            }
+            for event in events {
                 match event {
                     DomEvent::Changed(text) if text != bridge.agreed => {
                         apply_dom_change(world, editor, &bridge.agreed, &text);
@@ -477,12 +503,20 @@ fn sync_dom_element(
     window: Option<Single<&Window, With<PrimaryWindow>>>,
     input_focus: Res<InputFocus>,
     editors: Query<EditorData>,
+    event_loop: Option<Res<EventLoopProxyWrapper>>,
 ) {
     let Some(window) = window else {
         return;
     };
     if slot.0.is_none() {
         slot.0 = Bridge::new(&window);
+        if let (Some(bridge), Some(event_loop)) = (&slot.0, event_loop) {
+            let event_loop = (*event_loop).clone();
+            let _ = bridge.shared.wake.set(Box::new(move || {
+                // This fails only after the end of the app.
+                let _ = event_loop.send_event(WinitUserEvent::WakeUp);
+            }));
+        }
     }
     let Some(bridge) = slot.0.as_mut() else {
         return;
