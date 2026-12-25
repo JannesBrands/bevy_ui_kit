@@ -23,7 +23,6 @@ use bevy_ui_cupertino::{
     CupertinoTimerPickerState,
 };
 use widget_samples::runtime::{SampleContext, SampleEnv};
-use widget_samples::samples::cupertino::pickers;
 
 fn sample_app(route: &str) -> App {
     let mut app = App::new();
@@ -79,7 +78,10 @@ fn sample_app(route: &str) -> App {
             md3_theme: &md3_theme,
             cupertino_theme: &theme,
         };
-        assert!(pickers::spawn(route, &mut cx), "route {route} spawns");
+        assert!(
+            widget_samples::samples::spawn(route, &mut cx),
+            "route {route} spawns"
+        );
     }
     app.world_mut().flush();
     app.update();
@@ -167,4 +169,57 @@ fn audit_p03_sample_timer_pickers_display_their_duration() {
         "sample readout must show the Ms duration {ms_duration} s in `Timer: M:SS (N s)` form"
     );
     let _: Entity = Entity::PLACEHOLDER;
+}
+
+/// The login of the text field page is one autofill group. Sign In removes
+/// it, and Sign Out brings an empty one.
+#[test]
+fn the_login_is_an_autofill_group() {
+    use bevy_ui_cupertino::{CupertinoActivated, CupertinoButton, CupertinoTextFieldState};
+    use bevy_ui_foundation::{AutofillGroup, AutofillHint, AutofillHints};
+
+    let mut app = sample_app("cupertino-cupertinotextfield");
+    let texts = |app: &mut App, content: &str| -> Vec<Entity> {
+        let world = app.world_mut();
+        (world.query::<(Entity, &Text)>().iter(world))
+            .filter(|(_, text)| text.0 == content)
+            .map(|(entity, _)| entity)
+            .collect()
+    };
+    let fields = |app: &mut App| -> Vec<Vec<(Entity, AutofillHint)>> {
+        let world = app.world_mut();
+        (world
+            .query_filtered::<&Children, With<AutofillGroup>>()
+            .iter(world))
+        .map(|group| {
+            (group.iter())
+                .filter_map(|field| Some((field, world.get::<AutofillHints>(field)?.0[0])))
+                .collect()
+        })
+        .collect()
+    };
+    let press = |app: &mut App, label: &str| {
+        let mut entity = texts(app, label)[0];
+        while app.world().get::<CupertinoButton>(entity).is_none() {
+            entity = app.world().get::<ChildOf>(entity).expect("button").parent();
+        }
+        app.world_mut().trigger(CupertinoActivated { entity });
+        app.world_mut().flush();
+        app.update();
+    };
+
+    let login = fields(&mut app).remove(0);
+    let hints: Vec<_> = login.iter().map(|(_, hint)| *hint).collect();
+    assert_eq!(hints, [AutofillHint::Username, AutofillHint::Password]);
+    (app.world_mut()
+        .get_mut::<CupertinoTextFieldState>(login[0].0))
+    .expect("state")
+    .set_value("ada");
+    press(&mut app, "Sign In");
+    assert!(fields(&mut app).is_empty());
+    assert_eq!(texts(&mut app, "Signed in as ada").len(), 1);
+
+    press(&mut app, "Sign Out");
+    assert_eq!(fields(&mut app).len(), 1);
+    assert!(texts(&mut app, "Signed in as ada").is_empty());
 }

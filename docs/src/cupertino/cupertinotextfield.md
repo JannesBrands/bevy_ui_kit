@@ -34,7 +34,7 @@ A lone known icon glyph passed through `prefix` or `suffix` is marked the same w
 
 - Field state: `disabled`, `read_only`, `secure`.
 - Length, lines and layout: `max_chars`, `max_lines`, `min_lines`, `expands`, `flex`.
-- Text handling: `text_align`, `text_direction`, `keyboard_type`, `text_input_action`, `input_formatter(s)`, `text_capitalization`, `smart_dashes`, `smart_quotes`, `error_text`.
+- Text handling: `text_align`, `text_direction`, `keyboard_type`, `text_input_action`, `input_formatter(s)`, `text_capitalization`, `autofill_hints`, `smart_dashes`, `smart_quotes`, `error_text`.
 - Focus and cursor: `select_all_on_focus`, `autofocus`, `show_cursor`, `cursor_*`.
 - Secure display: `obscuring_character`.
 - Clear button and selection: `clear_button_label`, `magnifier_enabled`, `selection_form_factor`.
@@ -57,6 +57,32 @@ Caret and selection indices count grapheme clusters. IME preedit is supported. U
 ### Secure fields
 
 Secure fields render bullets. The default obscuring character is `•`. Secure fields scrub clipboard copy and cut. They never autocorrect.
+
+### Autofill
+
+`autofill_hints` tells the browser what a field is for, such as a user name, a password, or a one-time code. On the web, the browser can then offer saved values while the user types with an on-screen keyboard. Put an `AutofillGroup` on a parent of fields that belong together. The browser fills these fields together, and offers to save them when the group is despawned. On other platforms, the hints have no effect yet.
+
+```rust
+use bevy::prelude::*;
+use bevy_ui_cupertino::components::text_inputs::CupertinoTextField;
+use bevy_ui_cupertino::foundations::theme::CupertinoThemeData;
+use bevy_ui_foundation::{AutofillGroup, AutofillHint};
+
+fn spawn_login(commands: &mut Commands, parent: Entity, theme: &CupertinoThemeData) {
+    let group = commands
+        .spawn((AutofillGroup, Node::default(), ChildOf(parent)))
+        .id();
+    CupertinoTextField::new()
+        .placeholder("User name")
+        .autofill_hints([AutofillHint::Username])
+        .spawn(commands, group, theme);
+    CupertinoTextField::new()
+        .placeholder("Password")
+        .secure(true)
+        .autofill_hints([AutofillHint::Password])
+        .spawn(commands, group, theme);
+}
+```
 
 ### Demo
 
@@ -86,6 +112,7 @@ Host hints such as `keyboard_type`, `autocorrect`, and `dictation` are stored. T
 - Try the `Always` suffix. It suppresses the clear button.
 - Try the centered blue-bordered custom field.
 - Try the multiline notes field. `Enter` inserts a newline instead of submitting.
+- On a phone, fill in the login under `Autofill` and press `Sign In`. The browser can offer to save it.
 
 ## Minimal example
 

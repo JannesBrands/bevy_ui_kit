@@ -2,6 +2,7 @@
 
 use crate::runtime::SampleContext;
 
+mod autofill;
 mod common;
 mod form_field_row;
 mod magnifier;

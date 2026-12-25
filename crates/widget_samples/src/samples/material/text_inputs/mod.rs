@@ -1,6 +1,7 @@
 //! Material Design 3 Text Inputs sample routes (MD3-T01 through MD3-T05).
 
 mod autocomplete_samples;
+mod autofill;
 mod fields;
 mod form_fields;
 mod helpers;
