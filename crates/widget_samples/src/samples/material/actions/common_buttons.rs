@@ -150,10 +150,6 @@ pub(super) fn spawn_icon_button(cx: &mut SampleContext<'_, '_, '_>) {
     ] {
         let button = Md3IconButton::new(icon)
             .variant(variant)
-            .size(Md3ButtonSize::Medium)
-            .painted_height_dp(Md3ButtonSize::Medium.hit_target_dp())
-            .painted_width_dp(48.0)
-            .padding_dp(0.0)
             .label(label)
             .tooltip(label)
             .spawn(cx.commands, row, cx.md3_theme);
@@ -161,10 +157,6 @@ pub(super) fn spawn_icon_button(cx: &mut SampleContext<'_, '_, '_>) {
     }
     let _disabled = Md3IconButton::new(Md3IconId::Favorite)
         .variant(Md3IconButtonVariant::Outlined)
-        .size(Md3ButtonSize::Medium)
-        .painted_height_dp(Md3ButtonSize::Medium.hit_target_dp())
-        .painted_width_dp(48.0)
-        .padding_dp(0.0)
         .label("Favourite disabled")
         .disabled(true)
         .spawn(cx.commands, row, cx.md3_theme);
@@ -181,10 +173,6 @@ pub(super) fn spawn_icon_button(cx: &mut SampleContext<'_, '_, '_>) {
         let button = Md3IconButton::new(Md3IconId::CheckBoxOutlineBlank)
             .selected_icon(Md3IconId::CheckBox)
             .variant(variant)
-            .size(Md3ButtonSize::Medium)
-            .painted_height_dp(Md3ButtonSize::Medium.hit_target_dp())
-            .painted_width_dp(48.0)
-            .padding_dp(0.0)
             .toggle(selected)
             .label(label)
             .tooltip(label)
@@ -202,10 +190,8 @@ pub(super) fn spawn_icon_button(cx: &mut SampleContext<'_, '_, '_>) {
         ("XL", Md3ButtonSize::Xl),
     ] {
         let button = Md3IconButton::new(Md3IconId::Star)
+            .variant(Md3IconButtonVariant::Tonal)
             .size(size)
-            .painted_height_dp(size.hit_target_dp())
-            .painted_width_dp(48.0)
-            .padding_dp(0.0)
             .label(label)
             .tooltip(label)
             .spawn(cx.commands, row, cx.md3_theme);
@@ -218,10 +204,6 @@ pub(super) fn spawn_icon_button(cx: &mut SampleContext<'_, '_, '_>) {
         let button = Md3IconButton::new(Md3IconId::Share)
             .variant(Md3IconButtonVariant::Filled)
             .shape(shape)
-            .size(Md3ButtonSize::Medium)
-            .painted_height_dp(Md3ButtonSize::Medium.hit_target_dp())
-            .painted_width_dp(48.0)
-            .padding_dp(0.0)
             .label(label)
             .tooltip(label)
             .spawn(cx.commands, row, cx.md3_theme);
