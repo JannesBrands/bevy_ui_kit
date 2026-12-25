@@ -94,7 +94,7 @@ pub(super) fn spawn_tab(
     // (icon-only) while cancelling the taller Bevy text line boxes so the
     // glyph rows land on the Flutter pixels.
     let padding_bottom_dp = if icon_and_label {
-        13.0
+        10.6
     } else if has_label {
         11.0
     } else {
@@ -185,10 +185,9 @@ pub(super) fn spawn_tab(
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::Center,
-                // The 4 dp icon/label gap collapses in the icon-and-label
-                // layout: the crate's icon glyph box already contributes
-                // leading that Flutter's fixed 24 dp `Icon` box does not.
-                row_gap: Val::Px(if icon_and_label { 0.0 } else { 4.0 }),
+                // The icon has its own margin above a label. The rest of the
+                // gap belongs to the calibration of `padding_bottom_dp`.
+                row_gap: Val::Px(if icon_and_label { 2.4 } else { 4.0 }),
                 ..Default::default()
             },
         ));

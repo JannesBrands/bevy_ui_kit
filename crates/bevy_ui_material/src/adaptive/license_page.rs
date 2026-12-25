@@ -26,7 +26,7 @@ use crate::components::actions::buttons::{Md3ButtonVariant, Md3CommonButton, md3
 use crate::components::containment::spawn_text;
 use crate::components::containment::surfaces::Md3Dialog;
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
-use crate::core::assets::Md3IconId;
+use crate::core::assets::{Md3ButtonIcon, Md3IconId};
 use crate::core::events::{Activate, DismissReason, Md3Dismissed};
 use crate::core::layout::Md3ScrollViewport;
 use crate::foundations::color::SemanticToken;
@@ -375,6 +375,7 @@ impl Md3LicensePage {
                     theme.color_scheme().color(SemanticToken::OnSurfaceVariant);
                 child.spawn((
                     Text::new(md3_icon_glyph(&icon)),
+                    Md3ButtonIcon { icon },
                     TextFont {
                         font_size: FontSize::Px(theme.scaled_sp(24.0)),
                         ..TextFont::default()

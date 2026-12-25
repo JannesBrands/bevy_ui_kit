@@ -870,6 +870,7 @@ impl CupertinoIconRegistry {
 
 /// Component linking an icon text entity to its semantic [`CupertinoIcon`].
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[component(on_insert = bevy_ui_foundation::center_icon_glyph)]
 pub struct CupertinoIconGlyph(pub CupertinoIcon);
 
 /// Optional `VoiceOver` label for an icon entity (Flutter's

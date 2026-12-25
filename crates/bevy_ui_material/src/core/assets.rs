@@ -458,6 +458,7 @@ impl Md3IconRegistry {
 /// historical `components::actions::Md3ButtonIcon` path is a re-export
 /// shim of this type kept for compatibility.
 #[derive(bevy::prelude::Component, Debug, Clone, PartialEq, Eq)]
+#[component(on_insert = bevy_ui_foundation::center_icon_glyph)]
 pub struct Md3ButtonIcon {
     /// The resolved icon identifier.
     pub icon: Md3IconId,

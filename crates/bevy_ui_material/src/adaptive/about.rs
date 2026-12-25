@@ -28,7 +28,7 @@ use crate::components::actions::buttons::md3_icon_glyph;
 use crate::components::containment::lists::Md3ListItem;
 use crate::components::containment::spawn_text;
 use crate::components::containment::surfaces::{Md3Dialog, Md3DialogAction};
-use crate::core::assets::Md3IconId;
+use crate::core::assets::{Md3ButtonIcon, Md3IconId};
 use crate::core::events::Activate;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::theme::Md3Theme;
@@ -366,6 +366,7 @@ fn spawn_about_content(
         header.with_children(|row| {
             if let Some(icon) = &about.icon {
                 row.spawn((
+                    Md3ButtonIcon { icon: icon.clone() },
                     Text::new(md3_icon_glyph(icon)),
                     TextFont {
                         font_size: FontSize::Px(theme.scaled_sp(24.0)),
