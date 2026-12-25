@@ -9,6 +9,14 @@
 //! The element gets the focus only if the user works by touch. With a mouse
 //! and a real keyboard, the canvas keeps the focus.
 //!
+//! A field with [`AutofillHints`] gets an element of its own, in one HTML form
+//! with the other fields of its [`AutofillGroup`]. The browser then fills and
+//! saves them like those of any login form. For this, the element of a password
+//! holds the real text. All other fields share two elements outside of a form,
+//! and those only get the mask characters of a password.
+//!
+//! [`AutofillGroup`]: crate::input::AutofillGroup
+//! [`AutofillHints`]: crate::input::AutofillHints
 //! [`EditableText`]: bevy::text::EditableText
 
 #[cfg(any(target_arch = "wasm32", test))]
@@ -17,6 +25,10 @@ mod autofill;
 mod composition;
 #[cfg(target_arch = "wasm32")]
 mod dom;
+#[cfg(target_arch = "wasm32")]
+mod dom_element;
+#[cfg(target_arch = "wasm32")]
+mod dom_form;
 #[cfg(any(target_arch = "wasm32", test))]
 mod editing;
 

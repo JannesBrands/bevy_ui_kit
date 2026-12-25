@@ -1,12 +1,17 @@
 //! The browser side of the bridge: the hidden elements and their events.
 
+use super::autofill::{AutofillField, AutofillForm, autofill_form};
 use super::composition::{SoftKeyboardComposition, composed_range};
+use super::dom_element::{Mirror, TextElement, listen};
+use super::dom_form::DomForm;
 use super::editing::{DomText, apply_dom_change, editor_text};
-use super::{SoftKeyboardActive, SoftKeyboardEnterKey, SoftKeyboardHints, SoftKeyboardInputMode};
-use crate::TextCapitalization;
+use super::{SoftKeyboardActive, SoftKeyboardHints};
 use crate::input::forms::FormFieldState;
+use crate::input::{AutofillGroup, AutofillHints, AutofillSecret, AutofillSystems};
 use bevy::app::{App, PostUpdate, PreUpdate};
+use bevy::ecs::entity::Entities;
 use bevy::ecs::prelude::*;
+use bevy::ecs::system::SystemParam;
 use bevy::input::keyboard::{Key, KeyCode, KeyboardInput};
 use bevy::input::{ButtonState, InputSystems};
 use bevy::input_focus::{InputFocus, InputFocusSystems};
@@ -18,7 +23,7 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
-use web_sys::{Document, EventTarget, HtmlElement, HtmlInputElement, HtmlTextAreaElement};
+use web_sys::{Document, HtmlElement};
 
 /// A touch that moves further is a drag.
 const TAP_SLOP: f64 = 10.0;
@@ -30,25 +35,28 @@ const SETTLE_FRAMES: u8 = 2;
 /// The smallest touch target of an editor.
 const MIN_TOUCH_TARGET: f64 = 48.0;
 
-/// What the user did in the hidden element.
-enum DomEvent {
-    Changed(DomText),
+/// What the user or the browser did in a hidden element.
+pub(super) enum DomEvent {
+    /// The entity is the editor of an element in a form.
+    Changed(Option<Entity>, DomText),
     Key(KeyCode, Key),
 }
 
 /// The state that the event listeners share with the systems.
 #[derive(Default)]
-struct Shared {
+pub(super) struct Shared {
     events: RefCell<Vec<DomEvent>>,
     /// Starts a frame. An app that waits for events does not see those of
     /// the hidden element.
     wake: OnceCell<Box<dyn Fn()>>,
     /// Whether an editor has the focus and the user works by touch.
     wanted: Cell<bool>,
-    multiline: Cell<bool>,
-    composing: Cell<bool>,
+    /// The element of the focused editor. The entity is the editor if the
+    /// element is in a form.
+    current: RefCell<Option<(TextElement, Option<Entity>)>>,
+    pub(super) composing: Cell<bool>,
     /// The text of the composition.
-    composed: RefCell<String>,
+    pub(super) composed: RefCell<String>,
     touch: Cell<bool>,
     touch_start: Cell<Option<(f64, f64)>>,
     /// Center and size of the focused editor in the viewport.
@@ -56,29 +64,41 @@ struct Shared {
 }
 
 impl Shared {
-    fn end_composition(&self) {
+    pub(super) fn end_composition(&self) {
         self.composing.set(false);
         self.composed.take();
     }
 
-    fn push(&self, event: DomEvent) {
+    pub(super) fn push(&self, event: DomEvent) {
         self.events.borrow_mut().push(event);
         if let Some(wake) = self.wake.get() {
             wake();
         }
+    }
+
+    /// Reports text and selection of `element`.
+    pub(super) fn push_text(&self, element: &TextElement, editor: Option<Entity>) {
+        if let Some(text) = element.read() {
+            self.push(DomEvent::Changed(editor, text));
+        }
+    }
+
+    /// The current element if it has the focus. The caller can change the
+    /// focus, because this does not keep the cell borrowed.
+    fn focused(&self, document: &Document) -> Option<(TextElement, Option<Entity>)> {
+        let current = self.current.borrow().clone();
+        current.filter(|(element, _)| document.active_element().as_ref() == Some(element.html()))
     }
 }
 
 struct Bridge {
     document: Document,
     canvas: HtmlElement,
-    input: HtmlInputElement,
-    textarea: HtmlTextAreaElement,
+    /// The elements of the fields without autofill hints.
+    input: Mirror,
+    textarea: Mirror,
+    forms: Vec<DomForm>,
     shared: Rc<Shared>,
-    /// The text that the element and the editor last agreed on.
-    agreed: DomText,
-    hints: Option<SoftKeyboardHints>,
-    position: Option<(f64, f64)>,
     editor: Option<Entity>,
     missing_frames: u8,
     settle_frames: u8,
@@ -96,27 +116,12 @@ pub(super) fn register(app: &mut App) {
                 .after(InputSystems)
                 .before(InputFocusSystems::Dispatch),
         )
-        .add_systems(PostUpdate, sync_dom_element.after(EditableTextSystems));
-}
-
-/// Calls `handler` for each `event`, before the listeners of winit.
-fn listen<E: JsCast + 'static>(
-    target: &EventTarget,
-    event: &str,
-    shared: &Rc<Shared>,
-    handler: impl Fn(&Shared, &E) + 'static,
-) {
-    let shared = Rc::clone(shared);
-    let closure = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
-        handler(&shared, event.unchecked_ref());
-    });
-    let _ = target.add_event_listener_with_callback_and_bool(
-        event,
-        closure.as_ref().unchecked_ref(),
-        true,
-    );
-    // The bridge lives as long as the page.
-    closure.forget();
+        .add_systems(
+            PostUpdate,
+            sync_dom_element
+                .after(EditableTextSystems)
+                .after(AutofillSystems),
+        );
 }
 
 fn touch_point(event: &web_sys::TouchEvent) -> Option<(f64, f64)> {
@@ -140,100 +145,42 @@ impl Bridge {
             .as_deref()
             .unwrap_or("canvas[data-raw-handle]");
         let canvas = document.query_selector(selector).ok()??.dyn_into().ok()?;
-        let input: HtmlInputElement = document.create_element("input").ok()?.dyn_into().ok()?;
-        let textarea: HtmlTextAreaElement =
-            document.create_element("textarea").ok()?.dyn_into().ok()?;
-        for element in [input.as_ref() as &HtmlElement, textarea.as_ref()] {
-            // Safari zooms to an input with a smaller font.
-            element.style().set_css_text(
-                "position:fixed;top:0;left:0;width:1px;height:1px;padding:0;margin:0;border:0;\
-                 outline:none;resize:none;overflow:hidden;white-space:pre;opacity:0;\
-                 color:transparent;background:transparent;caret-color:transparent;\
-                 font-size:16px;pointer-events:none;z-index:-1",
-            );
-            element.set_tab_index(-1);
-            let _ = element.set_attribute("autocomplete", "off");
-            body.append_child(element).ok()?;
+        let shared = Rc::<Shared>::default();
+        let input = Mirror::new(&document, &shared, false, None)?;
+        let textarea = Mirror::new(&document, &shared, true, None)?;
+        for mirror in [&input, &textarea] {
+            body.append_child(mirror.element.html()).ok()?;
         }
         let bridge = Self {
             document,
             canvas,
             input,
             textarea,
-            shared: Rc::default(),
-            agreed: DomText::default(),
-            hints: None,
-            position: None,
+            forms: Vec::new(),
+            shared,
             editor: None,
             missing_frames: 0,
             settle_frames: 0,
         };
-        bridge.listen_to_text();
+        bridge.listen_to_selection();
         bridge.listen_to_touch(&browser);
         Some(bridge)
     }
 
-    fn listen_to_text(&self) {
-        let shared = &self.shared;
-        for element in [self.input.as_ref() as &EventTarget, self.textarea.as_ref()] {
-            for event in ["input", "compositionend"] {
-                let (input, textarea) = (self.input.clone(), self.textarea.clone());
-                listen::<web_sys::Event>(element, event, shared, move |shared, event| {
-                    if event.type_() == "compositionend" {
-                        shared.end_composition();
-                    }
-                    push_text(shared, &input, &textarea);
-                });
-            }
-            listen::<web_sys::Event>(element, "compositionstart", shared, |shared, _| {
-                shared.composing.set(true);
-            });
-            listen::<web_sys::CompositionEvent>(
-                element,
-                "compositionupdate",
-                shared,
-                |shared, event| {
-                    shared.composed.replace(event.data().unwrap_or_default());
-                },
-            );
-            listen::<web_sys::KeyboardEvent>(element, "keydown", shared, |shared, event| {
-                let (code, key) = match event.key().as_str() {
-                    "Enter" => (KeyCode::Enter, Key::Enter),
-                    "Tab" => (KeyCode::Tab, Key::Tab),
-                    "Escape" => (KeyCode::Escape, Key::Escape),
-                    _ => return,
-                };
-                if !event.is_composing() {
-                    event.prevent_default();
-                    shared.push(DomEvent::Key(code, key));
-                }
-            });
-        }
-        // Some keyboards report no key for Enter.
-        listen::<web_sys::InputEvent>(&self.input, "beforeinput", shared, |shared, event| {
-            if event.input_type() == "insertLineBreak" {
-                event.prevent_default();
-                shared.push(DomEvent::Key(KeyCode::Enter, Key::Enter));
-            }
-        });
-        let (document, input, textarea) = (
-            self.document.clone(),
-            self.input.clone(),
-            self.textarea.clone(),
-        );
+    fn listen_to_selection(&self) {
+        let document = self.document.clone();
         listen::<web_sys::Event>(
             &self.document,
             "selectionchange",
-            shared,
+            &self.shared,
             move |shared, _| {
-                let active = document.active_element();
-                if active.as_ref() == Some(input.as_ref())
-                    || active.as_ref() == Some(textarea.as_ref())
-                {
-                    push_text(shared, &input, &textarea);
+                if let Some((element, editor)) = shared.focused(&document) {
+                    shared.push_text(&element, editor);
                 }
             },
-        );
+        )
+        // The bridge lives as long as the page.
+        .forget();
     }
 
     /// Browsers open the keyboard reliably only from a touch listener.
@@ -241,25 +188,21 @@ impl Bridge {
         let shared = &self.shared;
         listen::<web_sys::PointerEvent>(browser, "pointerdown", shared, |shared, event| {
             shared.touch.set(event.pointer_type() == "touch");
-        });
+        })
+        .forget();
         listen::<web_sys::TouchEvent>(browser, "touchstart", shared, |shared, event| {
             shared.touch_start.set(touch_point(event));
-        });
-        let (document, input, textarea) = (
-            self.document.clone(),
-            self.input.clone(),
-            self.textarea.clone(),
-        );
+        })
+        .forget();
+        let document = self.document.clone();
         listen::<web_sys::TouchEvent>(browser, "touchend", shared, move |shared, event| {
             if !shared.wanted.get() {
                 return;
             }
-            let element: &HtmlElement = if shared.multiline.get() {
-                textarea.as_ref()
-            } else {
-                input.as_ref()
+            let Some((element, _)) = shared.current.borrow().clone() else {
+                return;
             };
-            if document.active_element().as_ref() == Some(element.as_ref()) {
+            if shared.focused(&document).is_some() {
                 // The user can close the keyboard without a blur. A tap on
                 // the editor opens it again.
                 let (Some((x, y)), Some(start), Some([left, top, width, height])) = (
@@ -274,22 +217,94 @@ impl Bridge {
                 if !tap || !inside || shared.composing.get() {
                     return;
                 }
-                let _ = element.blur();
+                let _ = element.html().blur();
             }
-            focus(element);
-        });
-    }
-
-    fn element(&self) -> &HtmlElement {
-        if self.shared.multiline.get() {
-            self.textarea.as_ref()
-        } else {
-            self.input.as_ref()
-        }
+            focus(element.html());
+        })
+        .forget();
     }
 
     fn has_focus(&self) -> bool {
-        self.document.active_element().as_ref() == Some(self.element().as_ref())
+        self.shared.focused(&self.document).is_some()
+    }
+
+    /// The element in the form of `editor`, or the shared one in use.
+    fn mirror(&mut self, editor: Option<Entity>) -> Option<&mut Mirror> {
+        if editor.is_some() {
+            return (self.forms.iter_mut())
+                .flat_map(|form| &mut form.fields)
+                .find(|own| Some(own.field.editor) == editor)
+                .map(|own| &mut own.mirror);
+        }
+        let multiline = match &*self.shared.current.borrow() {
+            Some((element, None)) => element.is_multiline(),
+            _ => return None,
+        };
+        Some(if multiline {
+            &mut self.textarea
+        } else {
+            &mut self.input
+        })
+    }
+
+    fn field(&self, editor: Entity) -> Option<AutofillField> {
+        (self.forms.iter().flat_map(|form| &form.fields))
+            .find(|own| own.field.editor == editor)
+            .map(|own| own.field)
+    }
+
+    /// Selects the element of `editor`.
+    fn open(&mut self, editor: Entity, multiline: bool, form: Option<&(AutofillForm, Vec<bool>)>) {
+        if let Some((form, multiline)) = form {
+            if !self.forms.iter().any(|own| own.id == form.id) {
+                self.forms
+                    .extend(DomForm::new(&self.document, &self.shared, form.id));
+            }
+            let fields: Vec<_> = (form.fields.iter().copied())
+                .zip(multiline.iter().copied())
+                .collect();
+            for own in &mut self.forms {
+                if own.id == form.id {
+                    own.set_fields(&self.document, &self.shared, &fields);
+                } else {
+                    // The app can move a field to another group.
+                    own.retain(|own| !form.fields.contains(&own.field));
+                }
+            }
+        } else {
+            // The app can remove the hints.
+            for own in &mut self.forms {
+                own.retain(|own| own.field.editor != editor);
+            }
+        }
+        let own = self.field(editor).map(|field| field.editor);
+        let element = match self.mirror(own).filter(|_| own.is_some()) {
+            Some(mirror) => mirror.element.clone(),
+            None if multiline => self.textarea.element.clone(),
+            None => self.input.element.clone(),
+        };
+        self.shared.current.replace(Some((element, own)));
+        self.shared.end_composition();
+    }
+
+    /// Removes the elements of despawned fields and sends the forms of
+    /// despawned groups.
+    fn remove_despawned(&mut self, entities: &Entities) {
+        let had_focus = self.has_focus();
+        self.forms.retain_mut(|form| {
+            if !entities.contains(form.id) {
+                form.submit();
+                return false;
+            }
+            form.retain(|own| entities.contains(own.field.editor));
+            true
+        });
+        if had_focus && !self.has_focus() {
+            // The keyboard stays open until the next field gets the focus.
+            let element = self.input.element.clone();
+            focus(element.html());
+            self.shared.current.replace(Some((element, None)));
+        }
     }
 
     /// Whether the app has the focus although the canvas has not.
@@ -315,139 +330,50 @@ impl Bridge {
         }
         self.shared.wanted.set(false);
         self.shared.end_composition();
-        self.shared.events.borrow_mut().clear();
+        // The browser can still fill the forms.
+        (self.shared.events.borrow_mut())
+            .retain(|event| matches!(event, DomEvent::Changed(Some(_), _)));
         self.editor = None;
     }
 
-    fn write_text(&mut self, text: DomText) {
-        let (start, end) = (to_u32(text.selection.0), to_u32(text.selection.1));
-        // Writing an equal value would also move the caret.
-        if self.shared.multiline.get() {
-            if self.textarea.value() != text.text {
-                self.textarea.set_value(&text.text);
-            }
-            let _ = self.textarea.set_selection_range(start, end);
-        } else {
-            if self.input.value() != text.text {
-                self.input.set_value(&text.text);
-            }
-            let _ = self.input.set_selection_range(start, end);
-        }
-        self.agreed = text;
-    }
-
-    fn write_hints(&mut self, hints: SoftKeyboardHints) {
-        if self.hints.replace(hints) == Some(hints) {
-            return;
-        }
-        let element = self.element();
-        if !self.shared.multiline.get() {
-            self.input
-                .set_type(if hints.obscured { "password" } else { "text" });
-        }
-        for (name, value) in [
-            ("inputmode", input_mode(hints.input_mode)),
-            ("enterkeyhint", enter_key(hints.enter_key)),
-            ("autocapitalize", capitalization(hints.capitalization)),
-            ("autocorrect", if hints.autocorrect { "on" } else { "off" }),
-        ] {
-            let _ = if value.is_empty() {
-                element.remove_attribute(name)
-            } else {
-                element.set_attribute(name, value)
-            };
-        }
-    }
-
-    /// The browser scrolls to the element and shows suggestions next to it.
-    fn write_position(
-        &mut self,
-        window: &Window,
-        node: Option<(&ComputedNode, &UiGlobalTransform)>,
-    ) {
+    /// Moves the elements to their fields, where the browser shows suggestions.
+    /// The shared elements follow the caret.
+    fn write_positions(&mut self, window: &Window, fields: &Fields, focused: NodeData) {
         let canvas = self.canvas.get_bounding_client_rect();
         let scale = f64::from(window.scale_factor());
-        self.shared.editor_rect.set(node.map(|(node, transform)| {
+        // Center and size.
+        let rect = |(node, transform): (&ComputedNode, &UiGlobalTransform)| {
             [
                 f64::from(transform.translation.x) / scale + canvas.left(),
                 f64::from(transform.translation.y) / scale + canvas.top(),
-                (f64::from(node.size().x) / scale).max(MIN_TOUCH_TARGET),
-                (f64::from(node.size().y) / scale).max(MIN_TOUCH_TARGET),
+                f64::from(node.size().x) / scale,
+                f64::from(node.size().y) / scale,
             ]
-        }));
-        let position = (
-            canvas.left() + f64::from(window.ime_position.x),
-            canvas.top() + f64::from(window.ime_position.y),
-        );
-        if self.shared.composing.get() || self.position == Some(position) {
+        };
+        self.shared
+            .editor_rect
+            .set(focused.map(rect).map(|[x, y, width, height]| {
+                [
+                    x,
+                    y,
+                    width.max(MIN_TOUCH_TARGET),
+                    height.max(MIN_TOUCH_TARGET),
+                ]
+            }));
+        if self.shared.composing.get() {
             return;
         }
-        self.position = Some(position);
-        for element in [self.input.as_ref() as &HtmlElement, self.textarea.as_ref()] {
-            let style = element.style();
-            let _ = style.set_property("left", &format!("{}px", position.0));
-            let _ = style.set_property("top", &format!("{}px", position.1));
+        for own in self.forms.iter_mut().flat_map(|form| &mut form.fields) {
+            let node = (fields.editors.get(own.field.editor).ok()).and_then(|editor| editor.node);
+            if let Some([x, y, width, height]) = node.map(rect) {
+                (own.mirror).write_rect([x - width / 2.0, y - height / 2.0, width, height]);
+            }
         }
-    }
-}
-
-fn to_u32(offset: usize) -> u32 {
-    u32::try_from(offset).unwrap_or(u32::MAX)
-}
-
-/// Records text and selection of the element that is in use.
-fn push_text(shared: &Shared, input: &HtmlInputElement, textarea: &HtmlTextAreaElement) {
-    let (text, start, end) = if shared.multiline.get() {
-        (
-            textarea.value(),
-            textarea.selection_start(),
-            textarea.selection_end(),
-        )
-    } else {
-        (
-            input.value(),
-            input.selection_start(),
-            input.selection_end(),
-        )
-    };
-    if let (Ok(Some(start)), Ok(Some(end))) = (start, end) {
-        let selection = (start as usize, end as usize);
-        let text = DomText { text, selection };
-        shared.push(DomEvent::Changed(text));
-    }
-}
-
-const fn input_mode(mode: SoftKeyboardInputMode) -> &'static str {
-    match mode {
-        SoftKeyboardInputMode::Text | SoftKeyboardInputMode::Multiline => "",
-        SoftKeyboardInputMode::None => "none",
-        SoftKeyboardInputMode::Number => "numeric",
-        SoftKeyboardInputMode::Decimal => "decimal",
-        SoftKeyboardInputMode::Tel => "tel",
-        SoftKeyboardInputMode::Email => "email",
-        SoftKeyboardInputMode::Url => "url",
-        SoftKeyboardInputMode::Search => "search",
-    }
-}
-
-const fn enter_key(key: SoftKeyboardEnterKey) -> &'static str {
-    match key {
-        SoftKeyboardEnterKey::Default => "",
-        SoftKeyboardEnterKey::Done => "done",
-        SoftKeyboardEnterKey::Go => "go",
-        SoftKeyboardEnterKey::Next => "next",
-        SoftKeyboardEnterKey::Previous => "previous",
-        SoftKeyboardEnterKey::Search => "search",
-        SoftKeyboardEnterKey::Send => "send",
-    }
-}
-
-const fn capitalization(capitalization: TextCapitalization) -> &'static str {
-    match capitalization {
-        TextCapitalization::None => "off",
-        TextCapitalization::Characters => "characters",
-        TextCapitalization::Words => "words",
-        TextCapitalization::Sentences => "sentences",
+        let left = canvas.left() + f64::from(window.ime_position.x);
+        let top = canvas.top() + f64::from(window.ime_position.y);
+        for mirror in [&mut self.input, &mut self.textarea] {
+            mirror.write_rect([left, top, 1.0, 1.0]);
+        }
     }
 }
 
@@ -465,29 +391,43 @@ fn apply_dom_events(world: &mut World) {
         let mut active = world.resource_mut::<SoftKeyboardActive>();
         let is_active = bridge.is_active(active.0, focused);
         active.set_if_neq(SoftKeyboardActive(is_active));
-        if let Some(editor) = bridge.editor {
-            let events = bridge.shared.events.take();
-            bridge.settle_frames = if events.is_empty() {
-                bridge.settle_frames.saturating_sub(1)
-            } else {
-                SETTLE_FRAMES
-            };
-            if bridge.settle_frames > 0 {
-                world.write_message(RequestRedraw);
-            }
-            for event in events {
-                match event {
-                    DomEvent::Changed(text) if text != bridge.agreed => {
-                        apply_dom_change(world, editor, &bridge.agreed, &text, false);
-                        bridge.agreed = text;
+        let events = bridge.shared.events.take();
+        bridge.settle_frames = if events.is_empty() {
+            bridge.settle_frames.saturating_sub(1)
+        } else {
+            SETTLE_FRAMES
+        };
+        if bridge.settle_frames > 0 {
+            world.write_message(RequestRedraw);
+        }
+        for event in events {
+            match event {
+                DomEvent::Changed(own, text) => {
+                    let secret = own.and_then(|editor| bridge.field(editor)).is_some_and(
+                        |AutofillField { root, .. }| world.get::<AutofillSecret>(root).is_some(),
+                    );
+                    if let Some(editor) = own.or(bridge.editor)
+                        && let Some(mirror) = bridge.mirror(own)
+                        && text != mirror.agreed
+                    {
+                        if is_editable(world, editor) {
+                            apply_dom_change(world, editor, &mirror.agreed, &text, secret);
+                        }
+                        // The element gets the text of the editor back if the
+                        // editor did not take all of it.
+                        mirror.agreed = text;
                     }
-                    DomEvent::Changed(_) => {}
-                    DomEvent::Key(key_code, key) => write_key(world, window, key_code, &key),
                 }
+                DomEvent::Key(key_code, key) => write_key(world, window, key_code, &key),
             }
         }
     }
     world.non_send_mut::<BridgeSlot>().0 = Some(bridge);
+}
+
+fn is_editable(world: &World, editor: Entity) -> bool {
+    world.get::<EditableText>(editor).is_some()
+        && world.get::<TextReadWriteMode>(editor) != Some(&TextReadWriteMode::ReadOnly)
 }
 
 fn write_key(world: &mut World, window: Entity, key_code: KeyCode, key: &Key) {
@@ -503,14 +443,93 @@ fn write_key(world: &mut World, window: Entity, key_code: KeyCode, key: &Key) {
     }
 }
 
-type EditorData = (
-    Entity,
-    &'static EditableText,
-    Option<&'static SoftKeyboardHints>,
-    Option<&'static TextReadWriteMode>,
-    Option<&'static FormFieldState>,
-    Option<(&'static ComputedNode, &'static UiGlobalTransform)>,
-);
+type NodeData<'a> = Option<(&'a ComputedNode, &'a UiGlobalTransform)>;
+
+#[derive(bevy::ecs::query::QueryData)]
+struct Editor {
+    entity: Entity,
+    text: &'static EditableText,
+    hints: Option<&'static SoftKeyboardHints>,
+    mode: Option<&'static TextReadWriteMode>,
+    form_field: Option<&'static FormFieldState>,
+    node: Option<(&'static ComputedNode, &'static UiGlobalTransform)>,
+}
+
+impl EditorItem<'_, '_> {
+    fn hints(&self) -> SoftKeyboardHints {
+        let mut hints = self.hints.copied().unwrap_or_default();
+        hints.obscured |= self.form_field.is_some_and(|field| field.masked);
+        hints
+    }
+}
+
+#[derive(SystemParam)]
+struct Fields<'w, 's> {
+    editors: Query<'w, 's, Editor>,
+    parents: Query<'w, 's, &'static ChildOf>,
+    children: Query<'w, 's, &'static Children>,
+    hints: Query<'w, 's, &'static AutofillHints>,
+    groups: Query<'w, 's, (), With<AutofillGroup>>,
+    texts: Query<'w, 's, (), With<EditableText>>,
+    secrets: Query<'w, 's, &'static AutofillSecret>,
+    entities: &'w Entities,
+}
+
+impl Fields<'_, '_> {
+    fn secret(&self, field: AutofillField) -> Option<&str> {
+        self.secrets.get(field.root).ok().map(AutofillSecret::text)
+    }
+
+    /// The form of `editor`, and which of its fields have more than one line.
+    fn form(&self, editor: Entity) -> Option<(AutofillForm, Vec<bool>)> {
+        let mut form = autofill_form(
+            editor,
+            &self.parents,
+            &self.children,
+            &self.hints,
+            &self.groups,
+            &self.texts,
+        )?;
+        // Without the real text, the browser would save the mask characters.
+        form.fields.retain(|field| {
+            (self.editors.get(field.editor))
+                .is_ok_and(|editor| !editor.hints().obscured || self.secret(*field).is_some())
+        });
+        if form.fields.is_empty() {
+            return None;
+        }
+        let multiline = (form.fields.iter())
+            .map(|field| {
+                (self.editors.get(field.editor)).is_ok_and(|editor| editor.text.allow_newlines)
+            })
+            .collect();
+        Some((form, multiline))
+    }
+
+    /// Brings the elements without the focus in step with their fields.
+    fn sync_forms(&self, bridge: &mut Bridge, focused: Option<Entity>) {
+        for own in bridge.forms.iter_mut().flat_map(|form| &mut form.fields) {
+            let Ok(editor) = self.editors.get(own.field.editor) else {
+                continue;
+            };
+            let secret = self.secret(own.field);
+            if editor.hints().obscured && secret.is_none() {
+                continue;
+            }
+            own.mirror.write_hints(editor.hints());
+            if let Some(hint) = (self.hints.get(own.field.root).ok()).and_then(|own| own.0.first())
+            {
+                own.mirror.write_token(hint.html_token());
+            }
+            if focused != Some(editor.entity) && editor.text.pending_edits.is_empty() {
+                let text = editor_text(editor.text, secret);
+                if text.text != own.mirror.agreed.text {
+                    own.mirror.write_value(text);
+                }
+            }
+        }
+    }
+}
 
 /// Editor to element: follows the focus, the text and the hints.
 fn sync_dom_element(
@@ -519,7 +538,7 @@ fn sync_dom_element(
     mut composition: ResMut<SoftKeyboardComposition>,
     window: Option<Single<&Window, With<PrimaryWindow>>>,
     input_focus: Res<InputFocus>,
-    editors: Query<EditorData>,
+    fields: Fields,
     event_loop: Option<Res<EventLoopProxyWrapper>>,
 ) {
     let Some(window) = window else {
@@ -538,13 +557,13 @@ fn sync_dom_element(
     let Some(bridge) = slot.0.as_mut() else {
         return;
     };
-    let focused = input_focus
-        .get()
-        .and_then(|entity| editors.get(entity).ok())
-        .filter(|(_, _, _, mode, ..)| !matches!(mode, Some(TextReadWriteMode::ReadOnly)));
-    let Some((entity, editable, hints, _, form_field, node)) =
-        focused.filter(|_| bridge.shared.touch.get())
-    else {
+    bridge.remove_despawned(fields.entities);
+    let focused = (input_focus.get())
+        .and_then(|entity| fields.editors.get(entity).ok())
+        .filter(|editor| editor.mode != Some(&TextReadWriteMode::ReadOnly))
+        .filter(|_| bridge.shared.touch.get());
+    let Some(editor) = focused else {
+        fields.sync_forms(bridge, None);
         if bridge.editor.is_some() {
             bridge.missing_frames += 1;
             if !bridge.shared.touch.get() || bridge.missing_frames > FOCUS_HANDOVER_FRAMES {
@@ -556,34 +575,51 @@ fn sync_dom_element(
     };
     bridge.missing_frames = 0;
 
-    let mut hints = hints.copied().unwrap_or_default();
-    hints.obscured |= form_field.is_some_and(|field| field.masked);
-    if bridge.shared.multiline.replace(editable.allow_newlines) != editable.allow_newlines {
-        bridge.hints = None;
-        bridge.editor = None;
+    let entity = editor.entity;
+    let multiline = editor.text.allow_newlines;
+    let is_open = bridge.editor == Some(entity)
+        && (bridge.shared.current.borrow().as_ref())
+            .is_some_and(|(element, _)| element.is_multiline() == multiline);
+    if !is_open {
+        bridge.open(entity, multiline, fields.form(entity).as_ref());
     }
-    bridge.write_hints(hints);
-    let text = editor_text(editable, None);
-    if bridge.editor != Some(entity) {
-        bridge.shared.end_composition();
-        bridge.write_text(text);
+    fields.sync_forms(bridge, Some(entity));
+    let own = bridge.field(entity);
+    let secret = own.and_then(|field| fields.secret(field));
+    let text = editor_text(editor.text, secret);
+    let composing = bridge.shared.composing.get();
+    let Some(mirror) = bridge.mirror(own.map(|field| field.editor)) else {
+        return;
+    };
+    mirror.write_hints(editor.hints());
+    // A password gets its caret back one frame after an edit. A new selection
+    // would end the composition.
+    if !is_open
+        || (editor.text.pending_edits.is_empty()
+            && text != mirror.agreed
+            && (!composing || text.text != mirror.agreed.text))
+    {
+        mirror.write(text);
+    }
+    let agreed = mirror.agreed.clone();
+    if !is_open {
         if bridge.editor.replace(entity).is_none() {
             bridge.keep_canvas_unfocused();
         }
-        focus(bridge.element());
+        if let Some(mirror) = bridge.mirror(own.map(|field| field.editor)) {
+            focus(mirror.element.html());
+        }
         bridge.shared.wanted.set(true);
-    } else if text != bridge.agreed
-        // A new selection would end the composition.
-        && (!bridge.shared.composing.get() || text.text != bridge.agreed.text)
-    {
-        bridge.write_text(text);
     }
     let start = (composition.0.as_ref())
         .filter(|(editor, _)| *editor == entity)
         .map(|(_, bytes)| bytes.start);
-    let bytes = composed_range(&bridge.agreed, &bridge.shared.composed.borrow(), start);
+    // The place of the text is not known between the mask characters.
+    let bytes = (secret.is_none())
+        .then(|| composed_range(&agreed, &bridge.shared.composed.borrow(), start))
+        .flatten();
     composition.set_if_neq(SoftKeyboardComposition(bytes.map(|bytes| (entity, bytes))));
-    bridge.write_position(&window, node);
+    bridge.write_positions(&window, &fields, editor.node);
     if bridge.has_focus() {
         active.set_if_neq(SoftKeyboardActive(true));
     }
