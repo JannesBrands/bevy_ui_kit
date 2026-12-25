@@ -402,9 +402,19 @@ fn spawn_selection_section(
         5.0,
     );
     let row = spawn_row(commands, body);
-    let _ = CupertinoCheckbox::checked().spawn(commands, row, cupertino);
-    let _ = CupertinoCheckbox::indeterminate().spawn(commands, row, cupertino);
+    // 44 dp tap target like the Flutter baselines: the recorder's
+    // test platform gives `CupertinoCheckbox` the 44 dp minimum
+    // interactive dimension (`checkbox.dart` `effectiveSize`), while
+    // the desktop default here is the 14 dp visual size. The visual
+    // box stays 14 dp either way; only the row height follows.
     let _ = CupertinoCheckbox::checked()
+        .tap_target_size(44.0)
+        .spawn(commands, row, cupertino);
+    let _ = CupertinoCheckbox::indeterminate()
+        .tap_target_size(44.0)
+        .spawn(commands, row, cupertino);
+    let _ = CupertinoCheckbox::checked()
+        .tap_target_size(44.0)
         .disabled()
         .spawn(commands, row, cupertino);
     // Flutter nests the two radios in their own `Row(spacing: 4)` inside the
