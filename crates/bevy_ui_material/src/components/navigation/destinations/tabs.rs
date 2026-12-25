@@ -23,11 +23,12 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
 use bevy::ecs::observer::On;
 use bevy::ecs::system::Query;
+use bevy::math::BVec2;
 use bevy::picking::Pickable;
 use bevy::picking::events::{PointerDrag, PointerDragEnd};
 use bevy::ui::{
-    AlignItems, BackgroundColor, FlexDirection, JustifyContent, Node, Overflow, PositionType,
-    RelativeCursorPosition, ScrollPosition, UiRect, Val,
+    AlignItems, BackgroundColor, FlexDirection, IgnoreScroll, JustifyContent, Node, Overflow,
+    PositionType, RelativeCursorPosition, ScrollPosition, UiRect, Val,
 };
 use bevy::ui_widgets::{SelectedTab, TabList, tablist_self_update};
 use bevy_ui_foundation::numeric::finite_or;
@@ -1072,6 +1073,8 @@ impl<A: Bundle> Md3Tabs<A> {
             root.with_children(|strip| {
                 strip.spawn((
                     Md3TabDivider,
+                    // The line spans the strip, not the scrolled content.
+                    IgnoreScroll(BVec2::TRUE),
                     Pickable::IGNORE,
                     Node {
                         position_type: PositionType::Absolute,

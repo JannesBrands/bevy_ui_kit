@@ -127,6 +127,9 @@ pub(super) fn spawn_tab(
             // content-sized basis would let wider labels claim wider
             // slots and shift every following tab centre.
             flex_basis: if fixed { Val::Px(0.0) } else { Val::Auto },
+            // Scrollable slots keep their intrinsic width and the strip
+            // scrolls; fixed slots must shrink to share the strip.
+            flex_shrink: if fixed { 1.0 } else { 0.0 },
             // Md-nav WP-12 (re-audit NAV-08): fixed `Expanded` slots carry
             // no minimum (they shrink below 90 dp on narrow strips);
             // scrollable slots use the resolved builder minimum

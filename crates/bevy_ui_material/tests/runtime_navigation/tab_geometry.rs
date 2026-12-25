@@ -193,7 +193,7 @@ fn tab_geometry_uses_measured_offsets_and_rtl_mirroring() {
     });
     app.update();
     let items = tab_items(&mut app);
-    for ((entity, _), (width, global_x)) in
+    for ((entity, _), (width, left)) in
         items
             .iter()
             .zip([(120.0_f32, 110.0_f32), (200.0, 230.0), (80.0, 500.0)])
@@ -206,7 +206,9 @@ fn tab_geometry_uses_measured_offsets_and_rtl_mirroring() {
         app.world_mut()
             .entity_mut(*entity)
             .insert(UiGlobalTransform::from_translation(bevy::math::Vec2::new(
-                global_x, 0.0,
+                // The translation of a node is its center.
+                left + width / 2.0,
+                0.0,
             )));
     }
     app.world_mut()

@@ -126,6 +126,7 @@ pub(super) const fn indicator_width_dp(
 /// RTL mirrors the rectangles inside the content width.
 pub(super) fn build_tab_layout(
     strip: Entity,
+    strip_node: &ComputedNode,
     children: &Query<&Children>,
     tab_nodes: &Query<(&Md3TabItem, &ComputedNode)>,
     globals: &Query<&UiGlobalTransform>,
@@ -133,10 +134,12 @@ pub(super) fn build_tab_layout(
     rtl: bool,
     content_hint: f32,
 ) -> Option<TabLayout> {
-    let strip_global_x = globals
-        .get(strip)
-        .ok()
-        .map(|global| Affine2::from(*global).translation.x);
+    // The start of the content. The translation of a node is its center.
+    let strip_global_x = globals.get(strip).ok().map(|global| {
+        Affine2::from(*global).translation.x
+            - strip_node.size().x / 2.0
+            - strip_node.scroll_position.x
+    });
     let mut tabs: Vec<(usize, f32, Option<f32>, f32)> = children
         .get(strip)
         .ok()?
@@ -148,7 +151,8 @@ pub(super) fn build_tab_layout(
             let width = (computed.size() * inverse).x;
             let global_left = match (strip_global_x, globals.get(child).ok()) {
                 (Some(strip_x), Some(global)) => {
-                    Some((Affine2::from(*global).translation.x - strip_x) * inverse)
+                    let left = Affine2::from(*global).translation.x - computed.size().x / 2.0;
+                    Some((left - strip_x) * inverse)
                 }
                 _ => None,
             };
@@ -407,6 +411,7 @@ pub(super) const fn tab_label_token(
 /// flip — still rebuilds.
 pub(super) fn tab_layout_fingerprint(
     strip: Entity,
+    strip_node: &ComputedNode,
     children: &Query<&Children>,
     tab_nodes: &Query<(&Md3TabItem, &ComputedNode)>,
     globals: &Query<&UiGlobalTransform>,
@@ -431,6 +436,8 @@ pub(super) fn tab_layout_fingerprint(
         &mut hash,
         strip_global_x.map_or(u64::MAX, |value| u64::from(value.to_bits())),
     );
+    mix(&mut hash, u64::from(strip_node.size().x.to_bits()));
+    mix(&mut hash, u64::from(strip_node.scroll_position.x.to_bits()));
     let children = children.get(strip).ok()?;
     let mut measured = 0_usize;
     for child in children {

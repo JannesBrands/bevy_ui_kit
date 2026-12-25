@@ -523,11 +523,24 @@ pub(crate) fn advance_tab_indicator_animations_system(
     // every `ComputedNode` reader in this crate has; moving this system
     // to a post-layout schedule is a core scheduling decision.
     seen_strips.clear();
-    for (strip, state, style, tracker, viewport, _, _, _) in &mut strips {
+    for (strip, state, style, tracker, viewport, scroll, _, strip_node) in &mut strips {
         seen_strips.push(strip);
+        let mut viewport = viewport;
+        if let (Some(viewport), Some(mut scroll)) = (viewport.as_deref_mut(), scroll) {
+            // The strip can only scroll as far as its viewport knows the
+            // content. An extent that the host declared stays.
+            let measured = strip_node.content_size().x * strip_node.inverse_scale_factor;
+            let declared = viewport.content_size.x;
+            let own = declared <= 0.0 || (declared - scroll.measured_content_width).abs() < 0.01;
+            if own && measured > 0.0 && (measured - declared).abs() > 0.01 {
+                viewport.content_size.x = measured;
+                scroll.measured_content_width = measured;
+            }
+        }
         let content_hint = viewport.as_ref().map_or(0.0, |vp| vp.content_size.x);
         let fingerprint = tab_layout_fingerprint(
             strip,
+            strip_node,
             &visuals.children,
             &visuals.tab_nodes,
             &visuals.globals,
@@ -545,6 +558,7 @@ pub(crate) fn advance_tab_indicator_animations_system(
                 fingerprint,
                 build_tab_layout(
                     strip,
+                    strip_node,
                     &visuals.children,
                     &visuals.tab_nodes,
                     &visuals.globals,
@@ -811,6 +825,7 @@ pub(crate) fn advance_tab_indicator_animations_system(
         }
         let target = tab_layout_fingerprint(
             strip,
+            strip_node,
             &visuals.children,
             &visuals.tab_nodes,
             &visuals.globals,
