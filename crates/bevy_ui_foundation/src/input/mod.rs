@@ -202,6 +202,7 @@ mod scale_gesture;
 mod shortcut_activators;
 mod shortcuts;
 mod shortcuts_dispatch;
+pub mod soft_keyboard;
 mod text_ime;
 mod widgets;
 

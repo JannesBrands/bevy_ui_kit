@@ -241,6 +241,8 @@ mod outlined_notch_geometry;
 mod search_animation_and_clear;
 #[path = "runtime_text_inputs/search_core.rs"]
 mod search_core;
+#[path = "runtime_text_inputs/soft_keyboard_hints.rs"]
+mod soft_keyboard_hints;
 #[path = "runtime_text_inputs/visual_navigation.rs"]
 mod visual_navigation;
 #[path = "runtime_text_inputs/wp10_native_projection.rs"]

@@ -104,6 +104,47 @@ use super::search_state::Md3SearchState;
 use super::text_state::{Md3TextFieldState, grapheme_index_of_byte};
 use bevy_ui_foundation::{NativeTextInputActive, TextLayoutMetrics};
 
+use bevy_ui_foundation::input::soft_keyboard::{
+    SoftKeyboardEnterKey, SoftKeyboardHints, SoftKeyboardInputMode, sync_soft_keyboard_hints,
+};
+
+/// Maps a Material text-field state to the hints for the on-screen keyboard.
+pub(super) const fn soft_keyboard_hints_for_field(state: &Md3TextFieldState) -> SoftKeyboardHints {
+    use super::editing_value::{Md3KeyboardType, Md3TextInputAction};
+    let input_mode = match state.keyboard_type {
+        Md3KeyboardType::Text => SoftKeyboardInputMode::Text,
+        Md3KeyboardType::Multiline => SoftKeyboardInputMode::Multiline,
+        Md3KeyboardType::Number => SoftKeyboardInputMode::Number,
+        Md3KeyboardType::Decimal => SoftKeyboardInputMode::Decimal,
+        Md3KeyboardType::Email => SoftKeyboardInputMode::Email,
+        Md3KeyboardType::Url => SoftKeyboardInputMode::Url,
+    };
+    let enter_key = match state.text_input_action {
+        Md3TextInputAction::Submit | Md3TextInputAction::Newline => SoftKeyboardEnterKey::Default,
+        Md3TextInputAction::Next => SoftKeyboardEnterKey::Next,
+        Md3TextInputAction::Previous => SoftKeyboardEnterKey::Previous,
+        Md3TextInputAction::Done => SoftKeyboardEnterKey::Done,
+        Md3TextInputAction::Go => SoftKeyboardEnterKey::Go,
+        Md3TextInputAction::Search => SoftKeyboardEnterKey::Search,
+    };
+    SoftKeyboardHints {
+        obscured: state.obscure_text,
+        autocorrect: state.autocorrect_enabled(),
+        input_mode,
+        enter_key,
+        capitalization: state.text_capitalization,
+    }
+}
+
+/// Maps a Material search-bar state to the hints for the on-screen keyboard.
+pub(super) fn soft_keyboard_hints_for_search() -> SoftKeyboardHints {
+    SoftKeyboardHints {
+        input_mode: SoftKeyboardInputMode::Search,
+        enter_key: SoftKeyboardEnterKey::Search,
+        ..SoftKeyboardHints::default()
+    }
+}
+
 /// Push/pull synchronisation of every native mirror with its owner state.
 ///
 /// In `Update`, after the keyboard system: headless hosts run the full
@@ -126,11 +167,12 @@ pub fn sync_native_text_input_system(
         &mut Md3NativeTextInput,
         &mut EditableText,
         Option<&TextReadWriteMode>,
+        Option<&mut SoftKeyboardHints>,
     )>,
     blocks: Query<&ComputedTextBlock>,
 ) {
     let native_active = native_editing.as_deref().is_some_and(|enabled| enabled.0);
-    for (native_entity, mut native, mut editable, mode) in &mut natives {
+    for (native_entity, mut native, mut editable, mode, mut hints) in &mut natives {
         let owner = native.owner;
         if native_active
             && (fields
@@ -146,6 +188,8 @@ pub fn sync_native_text_input_system(
         if let Ok((state, disabled)) = fields.get_mut(owner) {
             let read_only = disabled.is_some() || !state.enabled || state.read_only;
             sync_text_read_write_mode(&mut commands, native_entity, read_only, mode);
+            let desired_hints = soft_keyboard_hints_for_field(&state);
+            sync_soft_keyboard_hints(&mut commands, native_entity, hints.as_mut(), desired_hints);
             let visual_lines = blocks.get(native_entity).ok().and_then(|block| {
                 let display = state.display_text();
                 TextLayoutMetrics::from_computed_text_block(block, &display)
@@ -169,6 +213,8 @@ pub fn sync_native_text_input_system(
         } else if let Ok((state, disabled)) = searches.get_mut(owner) {
             let read_only = disabled.is_some() || state.read_only;
             sync_text_read_write_mode(&mut commands, native_entity, read_only, mode);
+            let desired_hints = soft_keyboard_hints_for_search();
+            sync_soft_keyboard_hints(&mut commands, native_entity, hints.as_mut(), desired_hints);
             if native_active {
                 push_native_search(state, &mut native, &mut editable);
             } else {

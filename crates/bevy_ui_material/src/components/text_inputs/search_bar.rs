@@ -651,6 +651,7 @@ impl Md3Search {
                         ChildOf(scroll_view),
                         TextInput,
                         native_editable_text(&native_query, self.state.max_chars, false),
+                        super::native_sync::soft_keyboard_hints_for_search(),
                     ));
                     if !disabled {
                         query_text.insert(ThemeTextColor::new(token));

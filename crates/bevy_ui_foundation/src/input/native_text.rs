@@ -878,7 +878,7 @@ fn project_preedit(field: &mut Mut<'_, FormFieldState>, preedit: Option<String>)
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::{
         FormFieldNativeTextInput, FormFieldNativeTextInputDelegated, form_field_native_mirror,
     };
@@ -935,6 +935,26 @@ mod tests {
         app.init_resource::<bevy::input_focus::InputFocus>();
         let _ = app.register_interaction_primitives();
         let entity = app.world_mut().spawn(field).id();
+        app.update();
+        app.update();
+        (app, entity)
+    }
+
+    /// [`native_app`] with a font: the editor only moves its caret over
+    /// shaped text.
+    pub(in crate::input) fn shaped_native_app(field: FormFieldState) -> (App, Entity) {
+        use bevy::text::{Font, FontSource, TextFont};
+
+        let (mut app, entity) = native_app(field);
+        let font = include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec();
+        let font = app
+            .world_mut()
+            .resource_mut::<bevy::asset::Assets<Font>>()
+            .add(Font::from_bytes(font));
+        app.world_mut().entity_mut(entity).insert(TextFont {
+            font: FontSource::Handle(font),
+            ..TextFont::default()
+        });
         app.update();
         app.update();
         (app, entity)
@@ -1002,21 +1022,8 @@ mod tests {
         reason = "a missing mirror in the native fixture is a test-setup failure"
     )]
     fn a_selection_of_the_field_keeps_its_anchor_in_the_editor() {
-        use bevy::text::{Font, FontSource, TextFont};
-
-        let (mut app, entity) = native_app(FormFieldState::new("name", "").with_value("hello"));
-        // The editor only moves its caret over shaped text.
-        let font = include_bytes!("../../../../assets/fonts/Inter-Variable.ttf").to_vec();
-        let font = app
-            .world_mut()
-            .resource_mut::<bevy::asset::Assets<Font>>()
-            .add(Font::from_bytes(font));
-        app.world_mut().entity_mut(entity).insert(TextFont {
-            font: FontSource::Handle(font),
-            ..TextFont::default()
-        });
-        app.update();
-        app.update();
+        let (mut app, entity) =
+            shaped_native_app(FormFieldState::new("name", "").with_value("hello"));
         for (anchor, cursor) in [(2, 4), (3, 1)] {
             let mut field = app
                 .world_mut()

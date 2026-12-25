@@ -476,6 +476,7 @@ impl AppInteractionUiExt for App {
             .insert_resource(InterleavedKeyDispatchRegistered(true));
         register_form_validation_announcements(self);
         seed_native_probes(self);
+        super::soft_keyboard::register_soft_keyboard(self);
         self.add_observer(on_pop_requested)
             .add_observer(sync_scope_on_focus_gained)
             // WP-22-5/F-03: the dispatch-path keyboard observers.

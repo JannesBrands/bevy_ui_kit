@@ -25,6 +25,8 @@
 
 #[path = "text_inputs_native/pointer.rs"]
 mod pointer;
+#[path = "text_inputs_native/soft_keyboard.rs"]
+mod soft_keyboard;
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

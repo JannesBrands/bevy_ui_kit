@@ -605,6 +605,7 @@ fn spawn_value_text(
         spawn.state.max_chars,
         spawn.state.is_multi_line(),
     );
+    let keyboard_hints = super::native_projection::soft_keyboard_hints(spawn.state);
     commands.entity(value).insert((
         CupertinoTextFieldValueText { owner: spawn.owner },
         CupertinoTextColor(CupertinoColors::LABEL),
@@ -621,6 +622,7 @@ fn spawn_value_text(
         TextInput,
         editable,
         selection_style(Color::NONE),
+        keyboard_hints,
     ));
     if spawn.state.read_only || spawn.state.disabled {
         commands.entity(value).insert(TextReadWriteMode::ReadOnly);

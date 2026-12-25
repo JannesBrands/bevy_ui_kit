@@ -67,6 +67,7 @@ use crate::core::MAX_ANCESTOR_WALK;
 use crate::core::{
     AnyUiElement, IntoUiElement, ParentElement, Styled, UiStyle, self_and_ancestors,
 };
+use crate::input::soft_keyboard::SoftKeyboardActive;
 use crate::media_query::{MAX_MEDIA_QUERY_DEPTH, MediaQueryData, MediaQueryDataComponent};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -725,7 +726,9 @@ pub fn sync_view_wrappers_system(
     view_padding_res: Option<Res<ViewPaddingInsets>>,
     view_insets_res: Option<Res<ViewInsets>>,
     mut input_focus: Option<ResMut<InputFocus>>,
+    soft_keyboard: Option<Res<SoftKeyboardActive>>,
 ) {
+    let soft_keyboard_active = soft_keyboard.is_some_and(|active| active.0);
     let (basis, transient) = crate::media_query::basis_and_transient(
         legacy_insets.as_deref(),
         view_padding_res.as_deref(),
@@ -806,6 +809,9 @@ pub fn sync_view_wrappers_system(
                     node.last_platform_focus = Some(true);
                 }
             }
+            // The hidden input of the on-screen keyboard has the focus of the
+            // browser instead of the canvas: the app still has the focus.
+            Some(false) if soft_keyboard_active => {}
             Some(false) => {
                 if node.last_platform_focus == Some(true) && scope_has_focus {
                     // Platform lost: park focus at the root scope
@@ -839,6 +845,7 @@ mod tests {
         view_of, window_for_spawn_parent,
     };
     use crate::core::{IntoUiElement, ParentElement};
+    use crate::input::soft_keyboard::SoftKeyboardActive;
     use crate::layout::{SizedBox, ViewInsets, ViewPaddingInsets};
     use crate::media_query::{
         MediaQueryData, MediaQueryDataComponent, PlatformBrightness, nearest_media_query,
@@ -1248,6 +1255,35 @@ mod tests {
         set_window_focused(&mut app, primary, false);
         app.update();
         assert_eq!(node_flags(&app, root), Some((Some(false), false, false)));
+        assert_eq!(app.world().resource::<InputFocus>().get(), None);
+    }
+
+    #[test]
+    fn an_open_on_screen_keyboard_keeps_the_focus() {
+        let mut app = view_app();
+        let primary = app
+            .world_mut()
+            .spawn((test_window(800.0, 600.0, 2.0), PrimaryWindow))
+            .id();
+        let root = spawn_builder(&mut app, View::new(primary).child(SizedBox::new()), None);
+        let stop1 = app.world_mut().spawn((TabIndex(0), ChildOf(root))).id();
+        let _stop2 = app.world_mut().spawn((TabIndex(0), ChildOf(root))).id();
+
+        set_window_focused(&mut app, primary, true);
+        app.update();
+        app.world_mut()
+            .resource_mut::<InputFocus>()
+            .set(stop1, FocusCause::Navigated);
+        app.update();
+
+        app.world_mut().insert_resource(SoftKeyboardActive(true));
+        set_window_focused(&mut app, primary, false);
+        app.update();
+        assert_eq!(app.world().resource::<InputFocus>().get(), Some(stop1));
+
+        // Without the keyboard, the app has lost the focus.
+        app.world_mut().insert_resource(SoftKeyboardActive(false));
+        app.update();
         assert_eq!(app.world().resource::<InputFocus>().get(), None);
     }
 

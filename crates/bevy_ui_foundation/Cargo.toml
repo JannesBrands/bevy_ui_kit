@@ -83,5 +83,28 @@ proptest = { workspace = true }
 # `wgsl-in` feature only exposes naga's WGSL frontend to the test.
 naga = { version = "30.0.2", features = ["wgsl-in"] }
 
+# The hidden element for the on-screen keyboard.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = [
+    "CssStyleDeclaration",
+    "Document",
+    "DomRect",
+    "Element",
+    "EventTarget",
+    "FocusOptions",
+    "HtmlElement",
+    "HtmlInputElement",
+    "HtmlTextAreaElement",
+    "InputEvent",
+    "KeyboardEvent",
+    "PointerEvent",
+    "Touch",
+    "TouchEvent",
+    "TouchList",
+    "Window",
+] }
+
 [lints]
 workspace = true
