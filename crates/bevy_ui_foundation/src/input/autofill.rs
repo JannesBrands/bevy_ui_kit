@@ -59,7 +59,7 @@ pub fn sync_autofill_secret(
     match (current, secret) {
         (Some(mut current), Some(secret)) => {
             if current.text() != secret {
-                current.0 = secret.to_owned();
+                secret.clone_into(&mut current.0);
             }
         }
         (None, Some(secret)) => {
@@ -275,9 +275,11 @@ impl AutofillHint {
 /// [`FormFieldState`](super::FormFieldState).
 ///
 /// They tell the platform what kind of value the field expects so it can offer
-/// saved values. The first hint is the most important. On the web this drives
-/// the on-screen keyboard's `autocomplete` attribute; other platforms ignore
-/// it for now (Flutter `AutofillHints`).
+/// saved values. The first hint is the most important. On the web it becomes
+/// the `autocomplete` attribute of a hidden element, so the browser offers
+/// saved values with its on-screen keyboard. This works while the user works
+/// by touch. Other platforms ignore the hints for now (Flutter
+/// `AutofillHints`).
 #[derive(Component, Debug, Default, Clone, PartialEq, Eq)]
 pub struct AutofillHints(
     /// Hints in priority order, most important first.
@@ -286,8 +288,10 @@ pub struct AutofillHints(
 
 /// Groups text fields that belong together, such as user name and password.
 ///
-/// Place it on an ancestor of the fields (Flutter `AutofillGroup`) so the
-/// platform can fill all of them at once. A field belongs to its nearest group.
+/// Place it on an ancestor of the fields (Flutter `AutofillGroup`). On the web,
+/// the browser then fills all fields of the group at once, and offers to save
+/// their values when the group is despawned. A field belongs to its nearest
+/// group; a field without one is a group of its own.
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct AutofillGroup;
 

@@ -1,9 +1,5 @@
 //! Which editors belong together in an HTML autofill form.
 
-// The HTML form builder uses these items in a later step; until then the
-// wasm build has no caller outside these tests.
-#![warn(dead_code)]
-
 use crate::input::{AutofillGroup, AutofillHints};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
