@@ -197,8 +197,8 @@ pub(crate) fn circular_reduced_motion_arc() -> (f32, f32) {
     (TAU * (301.0 / 360.0), TAU * (298.0 / 360.0))
 }
 
-/// Geometry of one painted arc tick, shared by the progress ring, the
-/// loading orb, and the refresh ring spawns.
+/// Geometry of one painted arc tick, shared by the progress ring and the
+/// loading orb spawns.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct ArcTickGeometry {
     /// Tick centre in container coordinates.
@@ -211,29 +211,10 @@ pub(crate) struct ArcTickGeometry {
     pub stroke_dp: f32,
 }
 
-/// Geometry of tick `index` on a uniform circular arc.
-pub(crate) fn uniform_arc_tick_geometry(
-    index: usize,
-    segments: usize,
-    size_dp: f32,
-    stroke_dp: f32,
-    width_dp: f32,
-) -> ArcTickGeometry {
-    arc_tick_geometry_at_centre(
-        index,
-        segments,
-        Vec2::splat(size_dp / 2.0),
-        (size_dp - stroke_dp) / 2.0,
-        stroke_dp,
-        width_dp,
-    )
-}
-
 /// Geometry of tick `index` on an arc with an explicit centre point and
 /// centreline radius.
 ///
-/// This is the `strokeAlign`-aware form of
-/// [`uniform_arc_tick_geometry`]: progress rings place the tick centre at
+/// Progress rings place the tick centre at
 /// `circularTrackPadding + size / 2` (Flutter wraps the ring box in that
 /// padding, `progress_indicator.dart:1183-1185`) and paint at the
 /// alignment-shifted centreline radius (see

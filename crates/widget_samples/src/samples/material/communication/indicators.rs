@@ -5,8 +5,10 @@ use bevy::ecs::hierarchy::Children;
 use bevy::ecs::observer::On;
 use bevy::ecs::system::Query;
 use bevy::picking::Pickable;
+use bevy::picking::events::{PointerDrag, PointerDragEnd, PointerDragStart};
 use bevy::prelude::*;
 use bevy::text::FontSize;
+use bevy_ui_foundation::PointerSpace;
 use bevy_ui_material::components::communication::{
     Md3Badge, Md3BadgeAlignment, Md3BadgeState, Md3LoadingIndicator, Md3LoadingIndicatorState,
     Md3ProgressIndicator, Md3ProgressKind, Md3ProgressState, Md3RefreshIndicator,
@@ -532,7 +534,7 @@ pub(super) fn spawn_refresh_indicator(cx: &mut SampleContext<'_, '_, '_>) {
     let status = helpers::status(
         cx,
         page,
-        "Drive the refresh indicator with Pull, Arm, Release, and Finish.",
+        "Drag down inside the stage to pull, or use the buttons below.",
     );
 
     let section = helpers::section(cx, page, "Refresh indicator");
@@ -556,19 +558,66 @@ pub(super) fn spawn_refresh_indicator(cx: &mut SampleContext<'_, '_, '_>) {
         .spawn((
             Node {
                 width: Val::Percent(100.0),
-                height: Val::Px(110.0),
-                margin: UiRect::top(Val::Px(28.0)),
+                height: Val::Px(160.0),
                 border_radius: BorderRadius::all(Val::Px(12.0)),
                 ..default()
             },
             BackgroundColor(cx.md3_theme.color_scheme().surface_container_low),
+            Pickable::default(),
             ChildOf(visual),
         ))
         .id();
+    // 400 dp extent: the drag extent (25%) is a 100 dp pull.
     let indicator = Md3RefreshIndicator::new()
-        .with_container_extent(200.0)
+        .with_container_extent(400.0)
         .spawn(cx.commands, stage, cx.md3_theme);
-    helpers::caption(cx, visual, "Refresh surface appears while pulling");
+    helpers::caption(cx, visual, "Drag down in the stage to pull");
+    // Dragging in the stage pulls the indicator with the finger; releasing
+    // starts the refresh when armed, otherwise cancels. Propagation stops
+    // so the page does not scroll while the stage is dragged.
+    cx.commands
+        .entity(stage)
+        .observe(move |mut drag: On<PointerDragStart>| {
+            drag.propagate(false);
+        });
+    cx.commands.entity(stage).observe(
+        move |mut drag: On<PointerDrag>,
+              space: PointerSpace,
+              mut states: Query<&mut Md3RefreshIndicatorState>,
+              mut texts: Query<&mut Text>| {
+            drag.propagate(false);
+            let Ok(mut state) = states.get_mut(indicator) else {
+                return;
+            };
+            let distance = space.to_dp(drag.distance).y.max(0.0);
+            state.set_pull_distance(distance);
+            let progress = state.pull_progress();
+            helpers::update_status(
+                &mut texts,
+                status,
+                if state.is_armed() {
+                    "Armed: release to refresh".to_string()
+                } else {
+                    format!("Pulling: {:.0}% of the threshold", progress * 100.0)
+                },
+            );
+        },
+    );
+    cx.commands.entity(stage).observe(
+        move |mut end: On<PointerDragEnd>,
+              mut states: Query<&mut Md3RefreshIndicatorState>,
+              mut texts: Query<&mut Text>| {
+            end.propagate(false);
+            let Ok(mut state) = states.get_mut(indicator) else {
+                return;
+            };
+            if state.is_armed() && state.begin_refresh() {
+                helpers::update_status(&mut texts, status, "Released: refreshing");
+            } else if state.cancel_pull() {
+                helpers::update_status(&mut texts, status, "Pull cancelled");
+            }
+        },
+    );
     cx.commands.entity(indicator).observe(
         move |_: On<Md3RefreshRequested>, mut texts: Query<&mut Text>| {
             helpers::update_status(

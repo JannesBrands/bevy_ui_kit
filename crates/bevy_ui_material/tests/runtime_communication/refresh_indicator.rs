@@ -2,7 +2,7 @@ use super::common::{
     assert_close, current_theme, pump, px, spawn_widget, test_app_with_raised_clamp,
 };
 
-use super::{EPS, visible_arc_ticks};
+use super::EPS;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -12,32 +12,29 @@ use bevy::ecs::hierarchy::Children;
 
 use bevy::ecs::observer::On;
 
+use bevy::ecs::hierarchy::ChildOf;
 use bevy::prelude::{BackgroundColor, Node, Visibility};
-
-use bevy::ui::UiTransform;
+use bevy::ui::Overflow;
 
 use bevy_ui_foundation::UiOpacity;
 
+use bevy_ui_material::Md3CircularArcPaint;
 use bevy_ui_material::components::communication::refresh::{
-    REFRESH_ARROWHEAD_BASE_DP, REFRESH_ARROWHEAD_HEIGHT_DP, refresh_arrowhead_bars,
-    refresh_arrowhead_points, refresh_arrowhead_scale,
+    REFRESH_ARROWHEAD_BASE_DP, REFRESH_ARROWHEAD_HEIGHT_DP, refresh_arrowhead_scale,
+    refresh_circle_top_dp, refresh_clip_height_dp,
 };
 use bevy_ui_material::components::communication::{
-    Md3RefreshArrowNode, Md3RefreshIndicator, Md3RefreshIndicatorState, Md3RefreshPhase,
-    Md3RefreshRequested, REFRESH_CIRCULAR_ROTATION_SECS, REFRESH_DISPLACEMENT_DP,
-    REFRESH_DONE_DURATION_SECS, REFRESH_DRAG_SIZE_FACTOR_LIMIT, REFRESH_SNAP_DURATION_SECS,
-    REFRESH_SPIN_SPEED_RAD_PER_SEC,
+    Md3RefreshIndicator, Md3RefreshIndicatorState, Md3RefreshPhase, Md3RefreshRequested,
+    REFRESH_CIRCULAR_ROTATION_SECS, REFRESH_DISPLACEMENT_DP, REFRESH_DONE_DURATION_SECS,
+    REFRESH_DRAG_SIZE_FACTOR_LIMIT, REFRESH_SNAP_DURATION_SECS, REFRESH_SPIN_SPEED_RAD_PER_SEC,
 };
 
 use bevy_ui_material::{ElevationLevel, ThemeElevation};
 
 #[test]
-fn refresh_arrowhead_is_triangle_at_arc_leading_end() {
-    // Pure geometry, mirroring `_RefreshProgressIndicatorPainter.paintArrowhead`
-    // (`progress_indicator.dart:1252-1278`): arrowheadRadius = 2 * strokeWidth
-    // * arrowheadScale = 5 dp, radial base 2 * arrowheadRadius, apex one
-    // arrowheadRadius tangentially past the arc end. No rear vertex — the
-    // former paint was a 7 dp square node rotated 45°.
+fn refresh_arrowhead_growth_and_paint_node() {
+    // `Interval(0.1, 0.33)` on the determinate value, full arrowhead radius
+    // `2 * strokeWidth = 5 dp` (`progress_indicator.dart:1263,1428-1430`).
     assert_close(REFRESH_ARROWHEAD_BASE_DP, 10.0, EPS, "radial base width");
     assert_close(
         REFRESH_ARROWHEAD_HEIGHT_DP,
@@ -45,12 +42,7 @@ fn refresh_arrowhead_is_triangle_at_arc_leading_end() {
         EPS,
         "tangential apex offset",
     );
-    assert_close(
-        refresh_arrowhead_scale(0.0),
-        0.0,
-        EPS,
-        "no arrowhead at rest",
-    );
+    assert_close(refresh_arrowhead_scale(0.0), 0.0, EPS, "no arrowhead at 0");
     assert_close(
         refresh_arrowhead_scale(0.1),
         0.0,
@@ -69,45 +61,9 @@ fn refresh_arrowhead_is_triangle_at_arc_leading_end() {
         EPS,
         "fully grown at 0.33",
     );
-    assert_close(
-        refresh_arrowhead_scale(0.6),
-        1.0,
-        EPS,
-        "pulled specimen stays grown",
-    );
-    for (index, (offset, length)) in refresh_arrowhead_bars().into_iter().enumerate() {
-        assert_close(
-            offset,
-            index as f32,
-            1e-6,
-            "bar tangential offset from the base",
-        );
-        assert_close(
-            length,
-            2.0f32.mul_add(-(index as f32), 9.0),
-            1e-6,
-            "filled bars narrow from base (9 dp) to apex (1 dp)",
-        );
-    }
-    // Ring-local triangle at the 59° leading end on a 24 dp ring.
-    let end_angle = std::f32::consts::FRAC_PI_2 - 0.541;
-    let [inner, outer, apex] = refresh_arrowhead_points(24.0, end_angle, 1.0);
-    assert_close(inner.0, 14.961, 0.01, "inner base corner x");
-    assert_close(inner.1, 16.929, 0.01, "inner base corner y");
-    assert_close(outer.0, 20.110, 0.01, "outer base corner x");
-    assert_close(outer.1, 25.501, 0.01, "outer base corner y");
-    assert_close(apex.0, 13.250, 0.01, "apex x");
-    assert_close(apex.1, 23.790, 0.01, "apex y");
-    for point in refresh_arrowhead_points(24.0, end_angle, 0.0) {
-        assert!(
-            point.0.is_finite() && point.1.is_finite(),
-            "zero scale keeps every point finite: {point:?}"
-        );
-    }
 
-    // Painted structure: 48 ring ticks with the 270° window visible (36),
-    // and a 10 × 10 dp arrowhead container (not the 7 dp square) rotated to
-    // the clockwise tangent at the leading end.
+    // Painted structure: one 17 dp arc node inside the surface, carrying the
+    // paint values; no tick or arrowhead child nodes.
     let mut app = test_app_with_raised_clamp();
     let refresh = spawn_widget(&mut app, |commands, parent, theme| {
         Md3RefreshIndicator::new()
@@ -119,83 +75,207 @@ fn refresh_arrowhead_is_triangle_at_arc_leading_end() {
         .get::<Children>(refresh)
         .and_then(|children| children.iter().next().copied())
         .expect("refresh ring");
-    assert_eq!(visible_arc_ticks(&app, ring), 36, "270° of 48 ticks");
-    let arrow = {
-        let world = app.world_mut();
-        let mut query =
-            world.query_filtered::<Entity, bevy::ecs::query::With<Md3RefreshArrowNode>>();
-        query.iter(world).next().expect("refresh arrowhead")
-    };
-    let arrow_node = app.world().entity(arrow).get::<Node>().expect("arrow node");
-    assert_close(px(arrow_node.width), 10.0, EPS, "arrowhead container width");
-    assert_close(
-        px(arrow_node.height),
-        10.0,
-        EPS,
-        "arrowhead container height",
+    let ring_node = app.world().entity(ring).get::<Node>().expect("ring node");
+    assert_close(px(ring_node.width), 28.0, EPS, "arc node width");
+    assert_close(px(ring_node.height), 28.0, EPS, "arc node height");
+    assert!(
+        app.world()
+            .get::<Children>(ring)
+            .is_none_or(|c| c.is_empty()),
+        "arc and arrowhead are one shader node, not tick/bar children"
     );
-    let arrow_transform = app
+    let paint = *app
         .world()
-        .entity(arrow)
-        .get::<UiTransform>()
-        .expect("arrow transform");
-    assert_close(
-        arrow_transform.rotation.as_radians(),
-        2.601,
-        0.01,
-        "apex points along the clockwise tangent (59° + 90°)",
-    );
-    assert_close(
-        arrow_transform.scale.x,
-        0.0,
-        EPS,
-        "arrowhead scale is 0 at rest (Interval growth)",
-    );
-    let bars = app
-        .world()
-        .get::<Children>(arrow)
-        .expect("arrowhead bars")
-        .iter()
-        .copied()
-        .collect::<Vec<_>>();
-    assert_eq!(bars.len(), 5, "five filled triangle bars");
-    let first = app.world().entity(bars[0]).get::<Node>().expect("bar node");
-    assert_close(
-        px(first.left),
-        5.0,
-        EPS,
-        "base bar starts on the centreline",
-    );
-    assert_close(
-        px(first.top),
-        0.5,
-        EPS,
-        "base bar is centred on the centreline",
-    );
-    assert_close(px(first.width), 1.0, EPS, "bar tangential thickness");
-    assert_close(px(first.height), 9.0, EPS, "base bar radial length");
-    let last = app.world().entity(bars[4]).get::<Node>().expect("bar node");
-    assert_close(px(last.left), 9.0, EPS, "apex bar at the triangle tip");
-    assert_close(px(last.height), 1.0, EPS, "apex bar shrinks to the tip");
+        .entity(ring)
+        .get::<Md3CircularArcPaint>()
+        .expect("arc paint");
+    assert_close(paint.alpha, 0.0, EPS, "arc invisible at rest");
+    assert_close(paint.arrowhead_radius_dp, 0.0, EPS, "no arrowhead at rest");
 
-    // A held pull at the Interval midpoint grows the painted triangle to 0.5.
+    // Half pull (pos 0.5): the arrowhead is fully grown.
     app.world_mut()
         .entity_mut(refresh)
         .get_mut::<Md3RefreshIndicatorState>()
         .expect("refresh state")
-        .set_pull_distance(21.5);
+        .set_pull_distance(50.0);
     pump(&mut app, 0.0);
-    let arrow_transform = app
+    let paint = *app
         .world()
-        .entity(arrow)
-        .get::<UiTransform>()
-        .expect("arrow transform");
+        .entity(ring)
+        .get::<Md3CircularArcPaint>()
+        .expect("arc paint");
     assert_close(
-        arrow_transform.scale.x,
-        0.5,
+        paint.arrowhead_radius_dp,
+        5.0,
         EPS,
-        "sync scales the arrowhead with the pull",
+        "arrowhead radius at half pull",
     );
+}
+
+#[test]
+fn refresh_circle_top_matches_flutter_clip_formula() {
+    // Circle top = edge_offset + (displacement + 49) * pos * 1.5 - 45.
+    let top = |pos: f32| refresh_circle_top_dp(40.0, 0.0, pos);
+    assert_close(top(0.0), -45.0, EPS, "top at rest position 0");
+    assert_close(top(0.25), -11.625, EPS, "top at pos 0.25");
+    assert_close(top(0.5), 21.75, EPS, "top at pos 0.5");
+    assert_close(top(2.0 / 3.0), 44.0, EPS, "top resting at displacement");
+    assert_close(top(1.0), 88.5, EPS, "top armed");
+    assert_close(
+        refresh_circle_top_dp(40.0, 10.0, 2.0 / 3.0),
+        54.0,
+        EPS,
+        "edge offset 10 at rest",
+    );
+    assert_close(
+        refresh_circle_top_dp(40.0, 10.0, 1.0),
+        98.5,
+        EPS,
+        "edge offset 10 armed",
+    );
+    assert_close(
+        refresh_clip_height_dp(40.0, 0.5),
+        66.75,
+        EPS,
+        "clip box height at pos 0.5",
+    );
+}
+
+#[test]
+fn refresh_arc_paint_at_half_and_full_pull() {
+    // Flutter numbers: value = 0.75 * pos, p = 0.5 * Interval(0.1, 0.33)(value),
+    // r = c * 666.5 / 2222, head x 1.05, plus PI * TweenSequence(value).
+    let mut state = Md3RefreshIndicator::new()
+        .with_container_extent(400.0)
+        .build();
+    state.set_pull_distance(50.0);
+    let paint = state.arc_paint();
+    assert_close(paint.start_radians, 0.798_010, 0.002, "start at pos 0.5");
+    assert_close(paint.sweep_radians, 4.948_008, EPS, "sweep at pos 0.5");
+    assert_close(
+        paint.arrowhead_radius_dp,
+        5.0,
+        EPS,
+        "arrow radius at pos 0.5",
+    );
+    assert_close(paint.alpha, 0.75, EPS, "alpha at pos 0.5");
+    assert_close(paint.radius_dp, 8.5, EPS, "centreline radius");
+    assert_close(paint.stroke_dp, 2.5, EPS, "stroke");
+    assert_close(paint.node_size_dp, 28.0, EPS, "arc node size");
+
+    state.set_pull_distance(100.0);
+    let paint = state.arc_paint();
+    assert_close(paint.start_radians, 3.523_459, 0.002, "start at pos 1");
+    assert_close(paint.sweep_radians, 4.948_008, EPS, "sweep at pos 1");
+    assert_close(paint.arrowhead_radius_dp, 5.0, EPS, "arrow at pos 1");
+    assert_close(paint.alpha, 1.0, EPS, "alpha at pos 1");
+}
+
+#[test]
+fn refresh_no_jump_between_snap_end_and_first_refresh_frame() {
+    // Determinate paint at the resting position (end of the snap)...
+    let mut determinate = Md3RefreshIndicator::new()
+        .with_container_extent(400.0)
+        .build();
+    determinate.set_pull_distance(200.0 / 3.0);
+    let before = determinate.arc_paint();
+    assert_close(before.start_radians, 1.706_493, 0.002, "snap-end start");
+    assert_close(before.sweep_radians, 4.948_008, EPS, "snap-end sweep");
+
+    // ...equals the first indeterminate frame: p = 0.5, r = 0.29995.
+    let mut state = Md3RefreshIndicator::new()
+        .with_container_extent(400.0)
+        .build();
+    state.set_pull_distance(100.0);
+    assert!(state.begin_refresh());
+    state.advance(REFRESH_SNAP_DURATION_SECS, false);
+    assert_eq!(state.phase, Md3RefreshPhase::Refreshing);
+    let after = state.arc_paint();
+    assert_close(
+        after.start_radians,
+        before.start_radians,
+        0.002,
+        "no start jump",
+    );
+    assert_close(
+        after.sweep_radians,
+        before.sweep_radians,
+        0.002,
+        "no sweep jump",
+    );
+    assert_close(state.circular_phase, 0.5, EPS, "p continues at 0.5");
+    assert_close(
+        state.circular_rotation,
+        0.299_955,
+        0.001,
+        "r continues at 0.29995",
+    );
+    assert_close(
+        after.arrowhead_radius_dp,
+        0.0,
+        EPS,
+        "no arrowhead while refreshing",
+    );
+    assert_close(
+        state.arrowhead_scale(),
+        0.0,
+        EPS,
+        "arrow scale 0 refreshing",
+    );
+}
+
+#[test]
+fn refresh_sweep_shrinks_to_zero_and_grows_again() {
+    let mut state = Md3RefreshIndicator::new()
+        .with_container_extent(400.0)
+        .build();
+    state.set_pull_distance(100.0);
+    assert!(state.begin_refresh());
+    state.advance(REFRESH_SNAP_DURATION_SECS, false);
+    // 666.5 ms of spin closes the sweep (p wraps to 0).
+    state.advance(0.6665, false);
+    let closed = state.arc_paint();
+    assert!(
+        closed.sweep_radians < 0.01,
+        "sweep closes near 0: {}",
+        closed.sweep_radians
+    );
+    // A further 333.5 ms (1 s total) opens it again.
+    state.advance(0.3335, false);
+    let opened = state.arc_paint();
+    assert!(
+        opened.sweep_radians > 3.0,
+        "sweep grows again: {}",
+        opened.sweep_radians
+    );
+    assert_close(
+        opened.sweep_radians,
+        3.839_823,
+        0.01,
+        "sweep at 1 s of spin",
+    );
+    assert_close(
+        opened.arrowhead_radius_dp,
+        0.0,
+        EPS,
+        "still no arrowhead while refreshing",
+    );
+}
+
+#[test]
+fn refresh_done_scales_without_fading() {
+    let mut state = Md3RefreshIndicator::new()
+        .with_container_extent(400.0)
+        .build();
+    state.set_pull_distance(100.0);
+    assert!(state.begin_refresh());
+    state.advance(REFRESH_SNAP_DURATION_SECS, false);
+    state.finish_refresh();
+    state.advance(REFRESH_DONE_DURATION_SECS / 2.0, false);
+    assert_close(state.scale_factor, 0.5, EPS, "done midpoint scale");
+    assert_close(state.painted_scale_factor(), 0.5, EPS, "painted scale");
+    assert_close(state.painted_opacity(), 1.0, EPS, "circle does not fade");
+    assert_close(state.arc_alpha(), 1.0, EPS, "arc alpha stays 1 in done");
 }
 
 /// Shared setup for the refresh-indicator phase tests below: a spawned
@@ -282,7 +362,7 @@ fn refresh_indicator_rest_state_and_half_pull() {
         .get::<Node>()
         .expect("refresh node")
         .clone();
-    assert_close(px(node.width), 40.0, EPS, "refresh surface diameter");
+    assert_close(px(node.width), 41.0, EPS, "refresh surface diameter");
     assert_eq!(
         app.world().entity(refresh).get::<Visibility>(),
         Some(&Visibility::Hidden),
@@ -300,8 +380,8 @@ fn refresh_indicator_rest_state_and_half_pull() {
         app.world()
             .entity(refresh)
             .get::<ThemeElevation>()
-            .map(|elevation| elevation.level),
-        Some(ElevationLevel::Level2),
+            .map(|elevation| elevation.dp()),
+        Some(2.0),
         "RefreshProgressIndicator elevation is 2 dp"
     );
 
@@ -325,30 +405,39 @@ fn refresh_indicator_rest_state_and_half_pull() {
         "half travel factor",
     );
     assert!(!state.is_armed());
+    // The circle stays opaque; only the arc fades (alpha 0.75 at pos 0.5).
     assert_close(
         app.world()
             .entity(refresh)
             .get::<UiOpacity>()
             .expect("opacity")
             .0,
-        0.5,
+        1.0,
         EPS,
-        "settle follows the pull",
+        "surface stays opaque while pulling",
     );
-    // Travel follows position_factor (pull progress × 1.5): a half pull is
-    // factor 0.75, i.e. 30 dp of the 40 dp displacement, so the surface sits
-    // 10 dp above the edge. (The old settle-based mapping pinned -20 dp.)
+    assert_close(state.arc_alpha(), 0.75, EPS, "arc alpha at half pull");
+    // The clip box (the surface's parent) is (40 + 49) * 0.75 = 66.75 dp
+    // high; the circle hangs at its bottom edge, top at 21.75 dp.
+    let clip = app
+        .world()
+        .entity(refresh)
+        .get::<ChildOf>()
+        .expect("clip parent")
+        .parent();
+    let clip_node = app.world().entity(clip).get::<Node>().expect("clip node");
+    assert_close(px(clip_node.height), 66.75, EPS, "clip height at half pull");
+    assert_close(px(clip_node.top), 0.0, EPS, "clip top at the edge offset");
+    assert_eq!(
+        clip_node.overflow,
+        Overflow::clip(),
+        "clip box clips content"
+    );
     assert_close(
-        px(app
-            .world()
-            .entity(refresh)
-            .get::<UiTransform>()
-            .expect("transform")
-            .translation
-            .y),
-        -10.0,
+        refresh_circle_top_dp(40.0, 0.0, 0.5),
+        px(clip_node.height) - 45.0,
         EPS,
-        "the surface travels toward its displacement",
+        "circle top hangs 45 dp above the clip bottom",
     );
     assert_eq!(
         app.world().entity(refresh).get::<Visibility>(),
@@ -442,7 +531,19 @@ fn refresh_indicator_snap_phase_reaches_resting_factor() {
         0.005,
         "snap midpoint factor (lerp 1.5 -> 1.0)",
     );
-    assert_close(snapped.spin_radians, 0.0, EPS, "no spin during snap");
+    // The determinate phases already seed the revolution phase r = 0.29995.
+    assert_close(
+        snapped.spin_radians,
+        1.884_864,
+        0.01,
+        "revolution phase seeded during snap",
+    );
+    assert_close(
+        snapped.circular_phase,
+        0.5,
+        EPS,
+        "sweep phase seeded at 0.5",
+    );
     // +1 ms overshoot so the completion branch is not float-boundary sensitive.
     pump(&mut app, REFRESH_SNAP_DURATION_SECS / 2.0 + 0.001);
     let state = app
@@ -483,37 +584,49 @@ fn refresh_indicator_spins_while_refreshing() {
         .expect("refresh state")
         .clone();
     assert!(state.spin_radians > 0.0, "the ring spins while refreshing");
+    // Phases continue from the snap seed (666.5 ms): after 0.5 s the total
+    // is 1166.5 ms, so p = 1166.5 / 1333 and r = 1166.5 / 2222.
     assert_close(
         state.spin_radians,
-        0.5 * REFRESH_SPIN_SPEED_RAD_PER_SEC,
+        3.298_531,
         0.005,
-        "spin angle after 0.5 s at the circular revolution speed",
+        "revolution angle at 0.5 s",
     );
     assert_close(
         state.circular_rotation,
-        0.5 / REFRESH_CIRCULAR_ROTATION_SECS,
+        0.524_977,
         0.005,
-        "2222 ms revolution phase after 0.5 s",
+        "revolution phase after snap + 0.5 s",
     );
     assert_close(
         state.circular_phase,
-        0.5 / 1.333,
+        0.875_094,
         0.005,
-        "1333 ms sweep phase after 0.5 s",
+        "sweep phase after snap + 0.5 s",
     );
     let ring = app
         .world()
         .get::<Children>(refresh)
         .and_then(|children| children.iter().next().copied())
         .expect("refresh ring");
-    let rotation = app
+    let paint = *app
         .world()
         .entity(ring)
-        .get::<UiTransform>()
-        .expect("ring transform")
-        .rotation
-        .as_radians();
-    assert!(rotation > 0.0, "the painted ring follows the spin");
+        .get::<Md3CircularArcPaint>()
+        .expect("arc paint");
+    assert_close(paint.start_radians, 1.947_6, 0.01, "painted start at 0.5 s");
+    assert_close(
+        paint.sweep_radians,
+        0.426_770,
+        0.01,
+        "painted sweep at 0.5 s",
+    );
+    assert_close(
+        paint.arrowhead_radius_dp,
+        0.0,
+        EPS,
+        "no arrowhead while refreshing",
+    );
 }
 
 #[test]
@@ -553,6 +666,12 @@ fn refresh_indicator_done_phase_preserves_spin_and_settles() {
         0.5,
         EPS,
         "done scale at the 100 ms midpoint",
+    );
+    assert_close(
+        done.painted_opacity(),
+        1.0,
+        EPS,
+        "done scales without fading",
     );
     assert_close(
         done.spin_radians,
@@ -632,12 +751,25 @@ fn refresh_reduced_motion_snaps_snap_and_settle_and_freezes_spin() {
         EPS,
         "resting after the RM snap",
     );
-    assert_close(state.spin_radians, 0.0, EPS, "spin frozen at rest");
+    // Frozen at the seeded phase (p = 0.5, fully visible arc), not at 0.
+    assert_close(state.circular_phase, 0.5, EPS, "RM arc fully visible");
+    assert_close(
+        state.spin_radians,
+        1.884_864,
+        0.01,
+        "phase frozen at the seed",
+    );
+    assert_close(
+        state.arc_paint().sweep_radians,
+        4.948_008,
+        EPS,
+        "RM sweep is the full arc",
+    );
     state.advance(1.0, true);
     assert_close(
         state.spin_radians,
-        0.0,
-        EPS,
+        1.884_864,
+        0.01,
         "spin stays frozen under Reduced Motion",
     );
     state.finish_refresh();

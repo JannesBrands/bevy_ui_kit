@@ -47,9 +47,7 @@ use bevy::time::TimeUpdateStrategy;
 
 use bevy_ui_material::components::communication::indicators::Md3ProgressWaveDot;
 
-use bevy_ui_material::components::communication::{
-    Md3RefreshArrowNode, Md3Snackbar, Md3SnackbarQueue,
-};
+use bevy_ui_material::components::communication::{Md3Snackbar, Md3SnackbarQueue};
 
 use bevy_ui_material::{SemanticToken, ThemeTextColor};
 
@@ -83,12 +81,9 @@ fn visible_arc_ticks(app: &App, ring: Entity) -> usize {
         .into_iter()
         .flatten()
         .filter(|child| {
-            // Exclude the refresh arrowhead container (also Inherited).
-            app.world().get::<Md3RefreshArrowNode>(**child).is_none()
-                && app
-                    .world()
-                    .get::<Visibility>(**child)
-                    .is_some_and(|visibility| *visibility == Visibility::Inherited)
+            app.world()
+                .get::<Visibility>(**child)
+                .is_some_and(|visibility| *visibility == Visibility::Inherited)
         })
         .count()
 }

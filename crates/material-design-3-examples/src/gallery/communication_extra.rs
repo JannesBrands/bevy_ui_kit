@@ -6,15 +6,11 @@ use bevy::picking::hover::PickingInteraction;
 use bevy::ui_widgets::Button as UiWidgetButton;
 
 use bevy_ui_foundation::{EasingCurve, UiOpacity};
-use bevy_ui_material::components::communication::refresh::{
-    REFRESH_ARROWHEAD_BARS, REFRESH_ARROWHEAD_BASE_DP, REFRESH_ARROWHEAD_HEIGHT_DP,
-    refresh_arrowhead_bars,
-};
 
+use bevy_ui_material::components::communication::refresh::Md3RefreshRingNode;
 use bevy_ui_material::components::communication::{
-    Md3Banner, Md3BannerActionPressed, Md3RefreshArrowNode, Md3RefreshIndicator,
-    Md3RefreshIndicatorState, Md3Snackbar, Md3SnackbarTransition, Md3TooltipState,
-    REFRESH_RING_STROKE_DP, SNACKBAR_TRANSITION_DURATION_SECS,
+    Md3Banner, Md3BannerActionPressed, Md3RefreshIndicator, Md3RefreshIndicatorState, Md3Snackbar,
+    Md3SnackbarTransition, Md3TooltipState, SNACKBAR_TRANSITION_DURATION_SECS,
 };
 use bevy_ui_material::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
@@ -128,12 +124,11 @@ fn spawn_refresh_item(
             centre_refresh_surface(commands, entity);
         }
         RefreshPreview::Pulled => {
-            // The live settle system drains a released pull back to zero, so the
-            // held 60 % snapshot paints the same 40 dp surface statically. The
-            // surface sits centred in the 56 dp holder (top 8 dp) and the held
-            // pull lifts it a further 16 dp, net -8 dp — the Flutter gallery's
-            // centred `RefreshProgressIndicator` under its -16 dp translate.
-            spawn_static_refresh_surface(commands, holder, theme, -8.0);
+            // A held 60 % pull paints a static 41 dp surface snapshot. It
+            // sits centred in the 56 dp holder (top 7.5 dp) lifted 16 dp,
+            // net -8.5 dp — the Flutter gallery's centred
+            // `RefreshProgressIndicator` under its -16 dp translate.
+            spawn_static_refresh_surface(commands, holder, theme, -8.5);
         }
         RefreshPreview::Refreshing => {
             let entity = Md3RefreshIndicator::new()
@@ -153,22 +148,27 @@ fn spawn_refresh_item(
 
 /// Centres a crate refresh surface in the 56 dp gallery holder.
 ///
-/// `Md3RefreshIndicator::spawn` anchors its 40 dp surface at the holder's top
-/// edge (`top: 0`); the Flutter gallery centres the same surface in its
-/// 56 dp stage, leaving an 8 dp top offset. Without the offset the Bevy
-/// captions land 8 dp lower than Flutter's while the surfaces coincidentally
-/// align, which inflated the section by 7 px.
+/// The surface hangs at the bottom of its 89 dp resting clip box: circle
+/// top = clip_top + 44. A centred circle top is 7.5, so clip_top = -36.5.
 fn centre_refresh_surface(commands: &mut Commands, entity: Entity) {
-    commands
-        .entity(entity)
-        .entry::<Node>()
-        .and_modify(|mut node| node.top = Val::Px(8.0));
+    commands.queue(move |world: &mut World| {
+        let clip = world.get::<ChildOf>(entity).map(ChildOf::parent);
+        if let Some(clip) = clip
+            && let Some(mut node) = world.get_mut::<Node>(clip)
+        {
+            node.top = Val::Px(-36.5);
+        }
+    });
 }
 
-/// Paints the crate's 40 dp refresh surface with a 2.5 dp ring at `top_dp`.
+/// Paints a held 60 % pull snapshot at `top_dp`.
 ///
-/// Used for the held-pull snapshot, whose settle factor would otherwise decay
-/// through the live `advance_refresh_indicators_system`.
+/// Uses the shared arc paint for position 0.6 on a centred 41 dp surface;
+/// with no state ancestor the refresh sync leaves the authored paint alone.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "gallery spawn helper mirroring the other preview spawns"
+)]
 fn spawn_static_refresh_surface(
     commands: &mut Commands,
     parent: Entity,
@@ -176,122 +176,42 @@ fn spawn_static_refresh_surface(
     top_dp: f32,
 ) {
     let scheme = theme.color_scheme();
+    let mut paint_state = Md3RefreshIndicatorState::default();
+    paint_state.set_container_extent(400.0);
+    paint_state.set_pull_distance(60.0);
+    let paint = paint_state.arc_paint();
     let surface = commands
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
                 left: Val::Percent(50.0),
                 top: Val::Px(top_dp),
-                width: Val::Px(40.0),
-                height: Val::Px(40.0),
-                margin: UiRect::left(Val::Px(-20.0)),
+                width: Val::Px(41.0),
+                height: Val::Px(41.0),
+                margin: UiRect::left(Val::Px(-20.5)),
                 justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
-                border_radius: BorderRadius::all(Val::Px(20.0)),
+                border_radius: BorderRadius::all(Val::Px(20.5)),
                 ..default()
             },
             BackgroundColor(scheme.surface),
             ThemeBackgroundColor::new(SemanticToken::Surface),
-            ThemeElevation::new(ElevationLevel::Level2),
+            ThemeElevation::at_dp(2.0),
             ChildOf(parent),
         ))
         .id();
-
-    // Mirror the crate's tick ring + triangle arrowhead (270° open arc,
-    // filled triangle at its clockwise leading end) so the held-pull
-    // snapshot matches the live indicator instead of a closed border ring
-    // with a square arrow. Geometry replicates the crate spawn
-    // (`refresh.rs`): 48 ticks on the centreline radius, window start
-    // 239° clockwise from the top sweeping 270°, arrowhead bars from
-    // `refresh_arrowhead_bars` at full growth (the held 60 % pull is past
-    // Flutter's Interval(0.1, 0.33) growth band, so scale = 1).
-    let ring = 24.0;
-    let ring_entity = commands
-        .spawn((
-            Node {
-                width: Val::Px(ring),
-                height: Val::Px(ring),
-                ..default()
-            },
-            BackgroundColor(Color::NONE),
-            BorderColor::all(Color::NONE),
-            Pickable::IGNORE,
-            ChildOf(surface),
-        ))
-        .id();
-    let centre = ring * 0.5;
-    let centreline = centre - REFRESH_RING_STROKE_DP * 0.5;
-    let tau = core::f32::consts::TAU;
-    let (arc_start, arc_sweep) = (tau * (239.0 / 360.0), tau * (270.0 / 360.0));
-    for index in 0..48_usize {
-        let angle = index as f32 / 48.0 * tau;
-        let (sin, cos) = angle.sin_cos();
-        let tick_centre = (index as f32 + 0.5) / 48.0 * tau;
-        let visible = (tick_centre - arc_start).rem_euclid(tau) <= arc_sweep;
-        commands.spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                left: Val::Px(centre + centreline * sin - 2.0),
-                top: Val::Px(centre - centreline * cos - REFRESH_RING_STROKE_DP * 0.5),
-                width: Val::Px(4.0),
-                height: Val::Px(REFRESH_RING_STROKE_DP),
-                border_radius: BorderRadius::all(Val::Px(2.0)),
-                ..default()
-            },
-            UiTransform::from_rotation(Rot2::radians(angle)),
-            BackgroundColor(scheme.primary),
-            ThemeBackgroundColor::new(SemanticToken::Primary),
-            if visible {
-                bevy::prelude::Visibility::Inherited
-            } else {
-                bevy::prelude::Visibility::Hidden
-            },
-            Pickable::IGNORE,
-            ChildOf(ring_entity),
-        ));
-    }
-    let end_angle = core::f32::consts::FRAC_PI_2 - 0.541;
-    let end_x = centre + centreline * end_angle.cos();
-    let end_y = centre + centreline * end_angle.sin();
-    let tangent_angle = (end_angle + core::f32::consts::FRAC_PI_2).rem_euclid(tau);
-    let arrow_entity = commands
-        .spawn((
-            Md3RefreshArrowNode,
-            Node {
-                position_type: PositionType::Absolute,
-                left: Val::Px(end_x - REFRESH_ARROWHEAD_BASE_DP * 0.5),
-                top: Val::Px(end_y - REFRESH_ARROWHEAD_BASE_DP * 0.5),
-                width: Val::Px(REFRESH_ARROWHEAD_BASE_DP),
-                height: Val::Px(REFRESH_ARROWHEAD_BASE_DP),
-                ..default()
-            },
-            BackgroundColor(Color::NONE),
-            UiTransform {
-                rotation: Rot2::radians(tangent_angle),
-                ..UiTransform::default()
-            },
-            Pickable::IGNORE,
-            ChildOf(ring_entity),
-        ))
-        .id();
-    let half = REFRESH_ARROWHEAD_BASE_DP * 0.5;
-    let thickness = REFRESH_ARROWHEAD_HEIGHT_DP / REFRESH_ARROWHEAD_BARS as f32;
-    for (offset, length) in refresh_arrowhead_bars() {
-        commands.spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                left: Val::Px(half + offset),
-                top: Val::Px(half - length * 0.5),
-                width: Val::Px(thickness),
-                height: Val::Px(length),
-                ..default()
-            },
-            BackgroundColor(scheme.primary),
-            ThemeBackgroundColor::new(SemanticToken::Primary),
-            Pickable::IGNORE,
-            ChildOf(arrow_entity),
-        ));
-    }
+    commands.spawn((
+        Md3RefreshRingNode,
+        paint,
+        Node {
+            width: Val::Px(28.0),
+            height: Val::Px(28.0),
+            ..default()
+        },
+        BackgroundColor(Color::NONE),
+        Pickable::IGNORE,
+        ChildOf(surface),
+    ));
 }
 
 /// Spawns one 96 dp loading indicator cell, contained or uncontained, with a

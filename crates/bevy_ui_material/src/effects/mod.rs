@@ -5,11 +5,17 @@
 //! embedded WGSL shaders are registered into `Assets<Shader>` from
 //! [`crate::Md3CorePlugin`] only when `RenderPlugin` is present.
 
+pub mod circular_arc;
 pub mod highlights;
 pub mod ripple;
 pub mod shape_morph;
 pub mod state_layer;
 
+pub use circular_arc::{
+    MD3_CIRCULAR_ARC_WGSL, Md3CircularArcMaterial, Md3CircularArcPaint, Md3CircularArcShaderHandle,
+    attach_md3_circular_arc_materials_system, register_md3_circular_arc_shader,
+    update_md3_circular_arc_materials_system,
+};
 pub use highlights::{
     Md3HighlightChannel, Md3MaxSplashes, Md3StackedHighlights, cleanup_md3_splash_children_system,
 };
