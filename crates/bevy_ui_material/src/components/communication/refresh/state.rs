@@ -9,12 +9,15 @@ use bevy::prelude::EntityEvent;
 use bevy_ui_foundation::numeric::{fraction_or, lerp, non_negative_or, positive_or};
 
 use super::geometry::{
+    REFRESH_ARC_NODE_DP, REFRESH_ARC_RADIUS_DP, REFRESH_ARROWHEAD_RADIUS_DP,
     REFRESH_CANCEL_DURATION_SECS, REFRESH_CIRCULAR_ROTATION_SECS,
     REFRESH_CIRCULAR_SWEEP_DURATION_SECS, REFRESH_DISPLACEMENT_DP, REFRESH_DONE_DURATION_SECS,
     REFRESH_DRAG_CONTAINER_EXTENT_FRACTION, REFRESH_DRAG_SIZE_FACTOR_LIMIT,
-    REFRESH_REST_POSITION_VALUE, REFRESH_SETTLE_DURATION_SECS, REFRESH_SNAP_DURATION_SECS,
-    refresh_arrowhead_scale,
+    REFRESH_REST_POSITION_VALUE, REFRESH_RING_STROKE_DP, REFRESH_SETTLE_DURATION_SECS,
+    REFRESH_SNAP_DURATION_SECS, refresh_additional_rotation, refresh_arc_window,
+    refresh_arrowhead_scale, refresh_determinate_value,
 };
+use crate::effects::circular_arc::Md3CircularArcPaint;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 
 /// Where a pull may start.
@@ -43,10 +46,10 @@ pub enum Md3RefreshPhase {
     Snap,
     /// Refresh callback running; the ring spins (`refresh`).
     Refreshing,
-    /// Refresh finished; scale+fade out over [`REFRESH_DONE_DURATION_SECS`]
-    /// while the ring keeps its angle (`done`).
+    /// Refresh finished; scale out over [`REFRESH_DONE_DURATION_SECS`] with
+    /// no fade, while the arc keeps spinning (`done`).
     Done,
-    /// Pull cancelled; position+fade out over
+    /// Pull cancelled; position retreats over
     /// [`REFRESH_CANCEL_DURATION_SECS`] (`canceled`).
     Cancelled,
 }
@@ -90,10 +93,10 @@ pub struct Md3RefreshIndicatorState {
     /// During a drag this is the pull progress; during `done` it drains with
     /// the scale factor; during `cancelled` it drains with the position.
     pub settle: f32,
-    /// Accumulated ring rotation in radians, wrapped into `0.0..TAU`.
+    /// Revolution phase (`circular_rotation`) in radians.
     ///
-    /// Preserved across [`Self::finish_refresh`] (the ring keeps turning
-    /// through the `done` scale-out instead of snapping back to zero).
+    /// Preserved across [`Self::finish_refresh`]: the arc keeps turning
+    /// through the `done` scale-out instead of snapping back.
     pub spin_radians: f32,
     /// Whether the ring is painted at all (`RefreshIndicator.noSpinner`).
     pub spinner: bool,
@@ -120,13 +123,21 @@ pub struct Md3RefreshIndicatorState {
     pub cancel_elapsed_secs: f32,
     /// Painted scale in `0.0..=1.0` (`1.0` except during/after `done`).
     pub scale_factor: f32,
-    /// Normalized circular sweep phase in `0.0..1.0` over
-    /// [`REFRESH_CIRCULAR_SWEEP_DURATION_SECS`], advancing while refreshing
-    /// and during the `done` scale-out.
+    /// Normalized circular sweep phase `p` in `0.0..1.0` over
+    /// [`REFRESH_CIRCULAR_SWEEP_DURATION_SECS`]. Seeded from the pull
+    /// (`p = 0.5 * Interval(0.1, 0.33)(value)`) so the snap and the first
+    /// refresh frame share `p = 0.5`, then advancing while refreshing/done.
     pub circular_phase: f32,
-    /// Normalized revolution phase in `0.0..1.0` over
+    /// Normalized revolution phase `r` in `0.0..1.0` over
     /// [`REFRESH_CIRCULAR_ROTATION_SECS`]; `spin_radians` is this times `TAU`.
     pub circular_rotation: f32,
+    /// Last determinate value (`0.75 * pos`) before the indeterminate phase.
+    ///
+    /// Flutter keeps `_lastValue` for the additional rotation while
+    /// refreshing/done; it is `0.5` at the resting displacement.
+    pub last_value: f32,
+    /// Seconds since the indeterminate phase started (snap completion).
+    pub indeterminate_elapsed_secs: f32,
 }
 
 impl Default for Md3RefreshIndicatorState {
@@ -153,6 +164,8 @@ impl Default for Md3RefreshIndicatorState {
             scale_factor: 1.0,
             circular_phase: 0.0,
             circular_rotation: 0.0,
+            last_value: 0.5,
+            indeterminate_elapsed_secs: 0.0,
         }
     }
 }
@@ -238,6 +251,95 @@ impl Md3RefreshIndicatorState {
         self.scale_factor = 1.0;
         self.done_elapsed_secs = 0.0;
         self.cancel_elapsed_secs = 0.0;
+        self.last_value = refresh_determinate_value(progress);
+        self.sync_circular_fields();
+    }
+
+    /// Current `_positionController` value in `0.0..=1.0`.
+    fn controller_value(&self) -> f32 {
+        let value = match self.phase {
+            Md3RefreshPhase::Snap
+            | Md3RefreshPhase::Refreshing
+            | Md3RefreshPhase::Done
+            | Md3RefreshPhase::Cancelled => fraction_or(self.position_value, 0.0),
+            _ if self.refreshing => REFRESH_REST_POSITION_VALUE,
+            _ if self.pull_distance_dp > 0.0 => self.pull_progress(),
+            _ => fraction_or(self.position_value, 0.0),
+        };
+        value.clamp(0.0, 1.0)
+    }
+
+    /// Whether the indeterminate (refresh/done) arc drives the paint.
+    const fn is_indeterminate(&self) -> bool {
+        matches!(
+            self.phase,
+            Md3RefreshPhase::Refreshing | Md3RefreshPhase::Done
+        ) || (self.refreshing && !matches!(self.phase, Md3RefreshPhase::Snap))
+    }
+
+    /// Sweep/revolution phases `(p, r)` for the current paint.
+    fn arc_phases(&self) -> (f32, f32) {
+        let value = if self.is_indeterminate() {
+            fraction_or(self.last_value, 0.0)
+        } else {
+            refresh_determinate_value(self.controller_value())
+        };
+        let mut ms = 666.5 * refresh_arrowhead_scale(value);
+        if self.is_indeterminate()
+            && self.indeterminate_elapsed_secs.is_finite()
+            && self.indeterminate_elapsed_secs > 0.0
+        {
+            ms = f32::mul_add(self.indeterminate_elapsed_secs, 1000.0, ms);
+        }
+        if !ms.is_finite() {
+            return (0.0, 0.0);
+        }
+        (
+            (ms / REFRESH_CIRCULAR_SWEEP_DURATION_SECS / 1000.0).rem_euclid(1.0),
+            (ms / REFRESH_CIRCULAR_ROTATION_SECS / 1000.0).rem_euclid(1.0),
+        )
+    }
+
+    /// Mirrors [`Self::arc_phases`] into the public phase fields.
+    fn sync_circular_fields(&mut self) {
+        let (p, r) = self.arc_phases();
+        self.circular_phase = p;
+        self.circular_rotation = r;
+        self.spin_radians = r * TAU;
+    }
+
+    /// Painted arc values for the current state (headless-readable).
+    ///
+    /// Determinate phases grow the arc and arrowhead with the pull;
+    /// refreshing/done continue the indeterminate cycle from the snap end
+    /// (`p = 0.5`, `r = 0.29995`) with no arrowhead, plus the additional
+    /// rotation of the last determinate value.
+    #[must_use]
+    pub fn arc_paint(&self) -> Md3CircularArcPaint {
+        let indeterminate = self.is_indeterminate();
+        let value = if indeterminate {
+            fraction_or(self.last_value, 0.0)
+        } else {
+            refresh_determinate_value(self.controller_value())
+        };
+        let (p, r) = self.arc_phases();
+        let (arc_start, sweep) = refresh_arc_window(p, r);
+        let start = (arc_start + refresh_additional_rotation(value)).rem_euclid(TAU);
+        let arrowhead_radius_dp = if indeterminate {
+            0.0
+        } else {
+            REFRESH_ARROWHEAD_RADIUS_DP * refresh_arrowhead_scale(value)
+        };
+        Md3CircularArcPaint {
+            start_radians: start,
+            sweep_radians: sweep,
+            arrowhead_radius_dp,
+            alpha: self.arc_alpha(),
+            radius_dp: REFRESH_ARC_RADIUS_DP,
+            stroke_dp: REFRESH_RING_STROKE_DP,
+            node_size_dp: REFRESH_ARC_NODE_DP,
+            background_token: Some(SemanticToken::Surface),
+        }
     }
 
     /// Returns the normalized pull progress in `0.0..=1.0`.
@@ -260,15 +362,8 @@ impl Md3RefreshIndicatorState {
     /// `Idle`, as some hosts set up) rests at the displacement.
     #[must_use]
     pub fn position_factor(&self) -> f32 {
-        let value = match self.phase {
-            Md3RefreshPhase::Snap
-            | Md3RefreshPhase::Refreshing
-            | Md3RefreshPhase::Done
-            | Md3RefreshPhase::Cancelled => fraction_or(self.position_value, 0.0),
-            _ if self.refreshing => REFRESH_REST_POSITION_VALUE,
-            _ => self.pull_progress(),
-        };
-        (value * REFRESH_DRAG_SIZE_FACTOR_LIMIT).clamp(0.0, REFRESH_DRAG_SIZE_FACTOR_LIMIT)
+        (self.controller_value() * REFRESH_DRAG_SIZE_FACTOR_LIMIT)
+            .clamp(0.0, REFRESH_DRAG_SIZE_FACTOR_LIMIT)
     }
 
     /// Returns `true` while the snap animation is running.
@@ -277,33 +372,43 @@ impl Md3RefreshIndicatorState {
         matches!(self.phase, Md3RefreshPhase::Snap)
     }
 
-    /// Returns the painted opacity in `0.0..=1.0`.
+    /// Returns the surface opacity in `0.0..=1.0`.
     ///
-    /// Drag fades with the pull progress, snap/refreshing are fully opaque,
-    /// `done` fades with the scale factor, and `cancelled` fades with the
-    /// draining settle factor.
+    /// Flutter never fades the circle: it stays opaque while painted and is
+    /// hidden by the clip box or the `done` scale. Only the arc fades (see
+    /// [`Self::arc_alpha`]).
     #[must_use]
-    pub const fn painted_opacity(&self) -> f32 {
-        let value = match self.phase {
-            Md3RefreshPhase::Done => fraction_or(self.scale_factor, 0.0),
-            Md3RefreshPhase::Cancelled => fraction_or(self.settle, 0.0),
-            Md3RefreshPhase::Snap | Md3RefreshPhase::Refreshing => 1.0,
-            _ if self.refreshing => 1.0,
-            _ => fraction_or(self.settle, 0.0),
-        };
-        value.clamp(0.0, 1.0)
+    pub fn painted_opacity(&self) -> f32 {
+        if self.is_painted() { 1.0 } else { 0.0 }
+    }
+
+    /// Returns the arc/arrowhead opacity in `0.0..=1.0`:
+    /// `min(pos * 1.5, 1)` while pulling, `1` while refreshing/done.
+    ///
+    /// This is Flutter's `_valueColor` alpha (`Interval(0, 1 / 1.5)` on the
+    /// position controller), applied only to the arc, never the circle.
+    #[must_use]
+    pub fn arc_alpha(&self) -> f32 {
+        if !self.spinner {
+            return 0.0;
+        }
+        if self.is_indeterminate() {
+            return 1.0;
+        }
+        (self.controller_value() * REFRESH_DRAG_SIZE_FACTOR_LIMIT).clamp(0.0, 1.0)
     }
 
     /// Returns the arrowhead growth factor for the current pull.
     ///
-    /// Flutter feeds the determinate value through
-    /// `Interval(0.1, 0.33)` (`progress_indicator.dart:1428-1430`); here the
-    /// effective value is the painted position factor normalized by
-    /// [`REFRESH_DRAG_SIZE_FACTOR_LIMIT`] (the pull progress during a drag,
-    /// `2 / 3` at rest while refreshing).
+    /// Flutter feeds the determinate value (`0.75 * pos`) through
+    /// `Interval(0.1, 0.33)` (`progress_indicator.dart:1428-1430`). There is
+    /// no arrowhead while refreshing/done.
     #[must_use]
     pub fn arrowhead_scale(&self) -> f32 {
-        refresh_arrowhead_scale(self.position_factor() / REFRESH_DRAG_SIZE_FACTOR_LIMIT)
+        if self.is_indeterminate() {
+            return 0.0;
+        }
+        refresh_arrowhead_scale(refresh_determinate_value(self.controller_value()))
     }
 
     /// Returns the painted scale factor: the `done` scale-out value, else `1.0`.
@@ -361,6 +466,9 @@ impl Md3RefreshIndicatorState {
         }
         self.snap_from_position_value = self.pull_progress();
         self.position_value = self.snap_from_position_value;
+        self.last_value = refresh_determinate_value(self.position_value);
+        self.indeterminate_elapsed_secs = 0.0;
+        self.sync_circular_fields();
         self.snap_elapsed_secs = 0.0;
         self.refreshing = true;
         self.phase = Md3RefreshPhase::Snap;
@@ -370,12 +478,12 @@ impl Md3RefreshIndicatorState {
         true
     }
 
-    /// Ends the refresh and starts the `done` scale+fade-out.
+    /// Ends the refresh and starts the `done` scale-out.
     ///
-    /// Over [`REFRESH_DONE_DURATION_SECS`] the surface scales (and fades) from
-    /// `1.0` to `0.0` at the resting displacement — Flutter's `_scaleController`
-    /// `1.0 -> 0.0` tween — while the ring keeps spinning from its current
-    /// angle. The angle is never reset here or by [`Self::advance`].
+    /// Over [`REFRESH_DONE_DURATION_SECS`] the circle scales from `1.0` to
+    /// `0.0` at the resting displacement, without fading — Flutter's
+    /// `_scaleController` `1.0 -> 0.0` tween — while the arc keeps spinning
+    /// from its current phase.
     pub const fn finish_refresh(&mut self) {
         let was_active = self.refreshing
             || matches!(
@@ -425,7 +533,9 @@ impl Md3RefreshIndicatorState {
         self.cancel_from_position_value = from_position;
         self.cancel_from_settle = from_settle;
         self.cancel_elapsed_secs = 0.0;
+        self.last_value = refresh_determinate_value(from_position);
         self.position_value = from_position;
+        self.sync_circular_fields();
         self.settle = from_settle;
         self.scale_factor = 1.0;
         self.pull_distance_dp = 0.0;
@@ -435,14 +545,14 @@ impl Md3RefreshIndicatorState {
 
     /// Advances the snap, spin, done, and cancel animations.
     ///
-    /// Reduced Motion freezes the spin at its current angle *and* snaps every
-    /// running transition (snap, done, cancel, and the legacy idle drain) to
-    /// its end state in this call, even for a zero delta; a held drag pull is
-    /// not a transition and is left alone.
+    /// Reduced Motion freezes the indeterminate phase (at `p = 0.5`, the
+    /// fully visible arc, when the snap completes) *and* snaps every running
+    /// transition (snap, done, cancel, and the legacy idle drain) to its end
+    /// state in this call, even for a zero delta; a held drag pull is not a
+    /// transition and is left alone.
     ///
-    /// The spin angle is preserved across [`Self::finish_refresh`] and keeps
-    /// advancing through the `done` phase: this method never resets it to
-    /// zero.
+    /// The phase is preserved across [`Self::finish_refresh`] and keeps
+    /// advancing through the `done` phase.
     pub fn advance(&mut self, delta_secs: f32, reduced_motion: bool) {
         if reduced_motion {
             self.finish_transitions_for_reduced_motion();
@@ -462,10 +572,14 @@ impl Md3RefreshIndicatorState {
                 );
                 self.settle = 1.0;
                 self.scale_factor = 1.0;
+                self.last_value = refresh_determinate_value(self.position_value);
                 if t >= 1.0 {
                     self.phase = Md3RefreshPhase::Refreshing;
                     self.position_value = REFRESH_REST_POSITION_VALUE;
+                    self.last_value = refresh_determinate_value(REFRESH_REST_POSITION_VALUE);
+                    self.indeterminate_elapsed_secs = 0.0;
                 }
+                self.sync_circular_fields();
             }
             Md3RefreshPhase::Refreshing => {
                 self.settle = 1.0;
@@ -484,6 +598,7 @@ impl Md3RefreshIndicatorState {
                     self.settle = 0.0;
                     self.scale_factor = 0.0;
                     self.position_value = 0.0;
+                    // Keep the frozen phase fields: the angle survives done.
                 }
             }
             Md3RefreshPhase::Cancelled => {
@@ -491,6 +606,8 @@ impl Md3RefreshIndicatorState {
                 let t = (self.cancel_elapsed_secs / REFRESH_CANCEL_DURATION_SECS).clamp(0.0, 1.0);
                 self.settle = fraction_or(self.cancel_from_settle, 0.0) * (1.0 - t);
                 self.position_value = fraction_or(self.cancel_from_position_value, 0.0) * (1.0 - t);
+                self.last_value = refresh_determinate_value(self.position_value);
+                self.sync_circular_fields();
                 if t >= 1.0 {
                     self.phase = Md3RefreshPhase::Idle;
                     self.settle = 0.0;
@@ -503,6 +620,8 @@ impl Md3RefreshIndicatorState {
                 self.settle = progress;
                 self.position_value = progress;
                 self.scale_factor = 1.0;
+                self.last_value = refresh_determinate_value(progress);
+                self.sync_circular_fields();
             }
             // Manually constructed refreshing state (phase never left
             // Idle): adopt the refreshing phase and spin.
@@ -526,6 +645,8 @@ impl Md3RefreshIndicatorState {
                 if drained <= 0.0 {
                     self.position_value = 0.0;
                 }
+                self.last_value = refresh_determinate_value(self.position_value);
+                self.sync_circular_fields();
             }
             Md3RefreshPhase::Idle => {}
         }
@@ -540,8 +661,11 @@ impl Md3RefreshIndicatorState {
                 self.phase = Md3RefreshPhase::Refreshing;
                 self.snap_elapsed_secs = REFRESH_SNAP_DURATION_SECS;
                 self.position_value = REFRESH_REST_POSITION_VALUE;
+                self.last_value = refresh_determinate_value(REFRESH_REST_POSITION_VALUE);
+                self.indeterminate_elapsed_secs = 0.0;
                 self.settle = 1.0;
                 self.scale_factor = 1.0;
+                self.sync_circular_fields();
             }
             Md3RefreshPhase::Done => {
                 self.phase = Md3RefreshPhase::Idle;
@@ -556,44 +680,43 @@ impl Md3RefreshIndicatorState {
                 self.cancel_elapsed_secs = REFRESH_CANCEL_DURATION_SECS;
                 self.settle = 0.0;
                 self.position_value = 0.0;
+                self.last_value = refresh_determinate_value(0.0);
+                self.sync_circular_fields();
             }
             Md3RefreshPhase::Refreshing => {
                 self.settle = 1.0;
                 self.scale_factor = 1.0;
                 self.position_value = REFRESH_REST_POSITION_VALUE;
+                self.sync_circular_fields();
             }
             Md3RefreshPhase::Idle if self.refreshing => {
                 self.settle = 1.0;
                 self.scale_factor = 1.0;
                 self.position_value = REFRESH_REST_POSITION_VALUE;
+                self.sync_circular_fields();
             }
             Md3RefreshPhase::Idle
                 if self.pull_distance_dp <= 0.0 && fraction_or(self.settle, 0.0) > 0.0 =>
             {
                 self.settle = 0.0;
                 self.position_value = 0.0;
+                self.last_value = refresh_determinate_value(0.0);
+                self.sync_circular_fields();
             }
             Md3RefreshPhase::Drag | Md3RefreshPhase::Idle => {}
         }
     }
 
-    /// Advances the circular sweep (1333 ms) and revolution (2222 ms) phases
-    /// and the derived ring angle by `delta_secs`.
+    /// Advances the indeterminate clock by `delta_secs`.
+    ///
+    /// The sweep (1333 ms) and revolution (2222 ms) phases derive from it,
+    /// seeded by the last determinate value so there is no jump at the
+    /// snap-to-refresh boundary.
     fn advance_spin(&mut self, delta_secs: f32) {
-        if !delta_secs.is_finite() || delta_secs <= 0.0 {
-            return;
+        if delta_secs.is_finite() && delta_secs > 0.0 {
+            self.indeterminate_elapsed_secs += delta_secs;
         }
-        let rotation = if self.spin_radians.is_finite() {
-            (self.spin_radians / TAU).rem_euclid(1.0)
-        } else {
-            fraction_or(self.circular_rotation, 0.0)
-        };
-        let next_rotation = rotation + delta_secs / REFRESH_CIRCULAR_ROTATION_SECS;
-        self.circular_rotation = next_rotation.rem_euclid(1.0);
-        let phase = fraction_or(self.circular_phase, 0.0);
-        self.circular_phase =
-            (phase + delta_secs / REFRESH_CIRCULAR_SWEEP_DURATION_SECS).rem_euclid(1.0);
-        self.spin_radians = self.circular_rotation * TAU;
+        self.sync_circular_fields();
     }
 
     /// Resolves the refresh surface fill role.

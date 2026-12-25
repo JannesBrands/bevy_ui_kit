@@ -41,8 +41,6 @@ use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::prelude::Visibility;
 
-use bevy_ui_material::components::communication::Md3RefreshArrowNode;
-
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
 
 /// Counts the visible arc ticks of a determinate circular indicator.
@@ -53,13 +51,9 @@ fn visible_arc_ticks(app: &App, ring: Entity) -> usize {
     children_of(app, ring)
         .into_iter()
         .filter(|child| {
-            // Ticks only: the refresh ring's arrowhead container is also a
-            // ring child with Inherited visibility and must not be counted.
-            app.world().get::<Md3RefreshArrowNode>(*child).is_none()
-                && app
-                    .world()
-                    .get::<Visibility>(*child)
-                    .is_some_and(|visibility| *visibility == Visibility::Inherited)
+            app.world()
+                .get::<Visibility>(*child)
+                .is_some_and(|visibility| *visibility == Visibility::Inherited)
         })
         .count()
 }

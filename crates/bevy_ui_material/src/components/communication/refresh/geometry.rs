@@ -1,12 +1,17 @@
-//! Refresh indicator constants and arrowhead/arc geometry.
+//! Refresh indicator constants and Flutter arc geometry.
+//!
+//! All formulas mirror `refresh_indicator.dart` and the refresh painter in
+//! `progress_indicator.dart`: a clip box of `(displacement + 49) * f` holds
+//! the 41 dp circle at its bottom edge, and the arc follows the indeterminate
+//! head/tail phases seeded by the determinate pull value.
 
 use bevy_ui_foundation::numeric::fraction_or;
-use std::f32::consts::TAU;
+use std::f32::consts::{PI, TAU};
 
 use super::super::indicators::{
     CIRCULAR_INDETERMINATE_DURATION_SECS, CIRCULAR_INDETERMINATE_ROTATION_SECS,
 };
-use crate::usize_to_f32;
+use bevy_ui_foundation::scroll::fast_out_slow_in;
 
 /// Default distance from the leading edge at which the armed indicator rests.
 ///
@@ -25,141 +30,137 @@ pub const REFRESH_DRAG_SIZE_FACTOR_LIMIT: f32 = 1.5;
 
 /// Diameter of the refresh surface in device-independent pixels.
 ///
-/// `RefreshProgressIndicator` uses a `41 dp` indicator plus a `4 dp` margin;
-/// the crate rounds that to a `40 dp` surface.
-pub const REFRESH_INDICATOR_SIZE_DP: f32 = 40.0;
+/// Flutter's `_RefreshProgressIndicatorState._indicatorSize` is `41.0`.
+pub const REFRESH_INDICATOR_SIZE_DP: f32 = 41.0;
+
+/// Margin around the refresh surface in device-independent pixels.
+///
+/// `RefreshProgressIndicator.indicatorMargin` defaults to `4.0` on all sides.
+pub const REFRESH_INDICATOR_MARGIN_DP: f32 = 4.0;
+
+/// Default elevation of the refresh surface in `dp`.
+///
+/// `RefreshProgressIndicator.elevation` defaults to `2.0`.
+pub const REFRESH_ELEVATION_DP: f32 = 2.0;
 
 /// Stroke width of the refresh ring in device-independent pixels.
 ///
 /// `RefreshProgressIndicator.defaultStrokeWidth` is `2.5`.
 pub const REFRESH_RING_STROKE_DP: f32 = 2.5;
 
-/// Tangential width of one refresh arc tick in device-independent pixels
-/// (mirrors the circular progress tick recipe at this stroke width).
-pub(super) const REFRESH_ARC_TICK_WIDTH_DP: f32 = 4.0;
+/// Side of the arc box in device-independent pixels: the 41 dp circle minus
+/// the `12 dp` padding on both sides.
+pub const REFRESH_ARC_BOX_DP: f32 = REFRESH_INDICATOR_SIZE_DP - 24.0;
 
-/// Returns the `(start, sweep)` of the painted refresh arc, clockwise from
-/// the top like the circular progress ticks.
+/// Side of the painted arc node in device-independent pixels.
 ///
-/// The arc sweeps `270°` with its `90°` gap centred just past the bottom: the
-/// leading (arrowhead) end sits at screen `59°` (`90° - 31°`, the former
-/// border-ring leading end), i.e. `149°` clockwise from the top, so the tail
-/// starts at `239°`.
+/// Larger than the 17 dp Flutter paint box: the stroke extends `1.25 dp`
+/// past the box edge and the arrowhead's outer corner sits `13.5 dp` from
+/// the centre, so a 17 dp quad would clip both.
+pub const REFRESH_ARC_NODE_DP: f32 = 28.0;
+
+/// Centreline radius of the refresh arc in device-independent pixels.
 ///
-/// Tick visibility reproduces that window exactly; the former border ring's
-/// rounded corners bled into the open quarter and nearly closed the gap.
-pub(super) fn refresh_ring_arc_window() -> (f32, f32) {
-    (TAU * (239.0 / 360.0), TAU * (270.0 / 360.0))
+/// The stroke is centred on the edge of the 17 dp arc box, so the radius is
+/// half the box.
+pub const REFRESH_ARC_RADIUS_DP: f32 = REFRESH_ARC_BOX_DP * 0.5;
+
+/// Full-size arrowhead radius in device-independent pixels:
+/// `2 * strokeWidth` (`progress_indicator.dart:1263`).
+pub const REFRESH_ARROWHEAD_RADIUS_DP: f32 = 2.0 * REFRESH_RING_STROKE_DP;
+
+/// Radial base width of the full-size arrowhead triangle in `dp`
+/// (`2 * arrowheadRadius`).
+pub const REFRESH_ARROWHEAD_BASE_DP: f32 = 2.0 * REFRESH_ARROWHEAD_RADIUS_DP;
+
+/// Tangential height of the full-size arrowhead triangle in `dp` (one
+/// arrowhead radius past the arc end).
+pub const REFRESH_ARROWHEAD_HEIGHT_DP: f32 = REFRESH_ARROWHEAD_RADIUS_DP;
+
+/// Height of the clip box in `dp` for position-controller value `pos`.
+///
+/// `(displacement + 49) * pos * 1.5`, where `49` is the 41 dp circle plus
+/// its two `4 dp` margins. Flutter's `SizeTransition` sizes its padded
+/// child (displacement padding plus the 49 dp indicator) by the factor.
+#[must_use]
+pub fn refresh_clip_height_dp(displacement_dp: f32, pos: f32) -> f32 {
+    let outer = 2.0f32.mul_add(
+        REFRESH_INDICATOR_MARGIN_DP,
+        displacement_dp + REFRESH_INDICATOR_SIZE_DP,
+    );
+    outer * fraction_or(pos, 0.0) * REFRESH_DRAG_SIZE_FACTOR_LIMIT
 }
 
-/// Legacy side length of the refresh arrowhead *square* in device-independent
-/// pixels.
+/// Top of the painted circle in `dp`, measured from the host's leading edge.
 ///
-/// The crate no longer paints this shape: a square node rotated 45° reads as
-/// a square blob, not the filled triangle Flutter's
-/// `_RefreshProgressIndicatorPainter.paintArrowhead` draws (see
-/// [`REFRESH_ARROWHEAD_BASE_DP`]).
-///
-/// Kept at `7.0` for source compatibility; the gallery's hand-spawned static
-/// preview (`examples/gallery/communication.rs`) still references it and must
-/// migrate to the triangle bars of [`refresh_arrowhead_bars`].
-pub const REFRESH_ARROWHEAD_SIZE_DP: f32 = 7.0;
-
-/// Radial base width of the refresh arrowhead triangle in device-independent
-/// pixels: `2 * arrowheadRadius` with
-/// `arrowheadRadius = 2 * strokeWidth * arrowheadScale`.
-///
-/// (`progress_indicator.dart:1263`, `10 dp` at the `2.5 dp` default stroke
-/// and full `arrowheadScale`).
-pub const REFRESH_ARROWHEAD_BASE_DP: f32 = 4.0 * REFRESH_RING_STROKE_DP;
-
-/// Tangential height of the refresh arrowhead triangle in device-independent
-/// pixels.
-///
-/// The apex is displaced one `arrowheadRadius` (`5 dp` at the defaults)
-/// tangentially past the arc end (`progress_indicator.dart:1261-1262`).
-pub const REFRESH_ARROWHEAD_HEIGHT_DP: f32 = 2.0 * REFRESH_RING_STROKE_DP;
-
-/// Number of filled bars composing the painted arrowhead triangle.
-///
-/// `bevy_ui` has no triangle path, so the filled triangle is stacked from
-/// bars parallel to its radial base, each `BASE / bars` thick tangentially
-/// and narrowing toward the apex (see [`refresh_arrowhead_bars`]).
-pub const REFRESH_ARROWHEAD_BARS: usize = 5;
+/// The circle hangs at the bottom edge of the clip box with its margin, so
+/// its top is `edge_offset + clip_height - (margin + size)`: at rest
+/// (factor 1) that is `44 dp` at the defaults, armed (factor 1.5) `88.5 dp`.
+#[must_use]
+pub fn refresh_circle_top_dp(displacement_dp: f32, edge_offset_dp: f32, pos: f32) -> f32 {
+    refresh_clip_height_dp(displacement_dp, pos) + edge_offset_dp
+        - (REFRESH_INDICATOR_MARGIN_DP + REFRESH_INDICATOR_SIZE_DP)
+}
 
 /// Returns Flutter's arrowhead growth factor for a determinate `value`:
-/// `Interval(0.1, 0.33)` (`progress_indicator.dart:1357,1428-1430`), linear.
-///
-/// The arrowhead is invisible below `0.1`, fully grown from `0.33` on.
+/// `Interval(0.1, 0.33)`, linear.
 #[must_use]
 pub fn refresh_arrowhead_scale(value: f32) -> f32 {
     let clamped = fraction_or(value, 0.0);
     ((clamped - 0.1) / (0.33 - 0.1)).clamp(0.0, 1.0)
 }
 
-/// Returns the `(tangential_offset_dp, radial_length_dp)` of each filled bar
-/// of the refresh arrowhead, base slice first.
-///
-/// Bar `i` covers the tangential slice `[i, i + 1)` dp past the arc end for
-/// the default `5 dp` height; lengths follow the triangle cross-section
-/// `BASE * (1 - (i + 0.5) / bars)` (`9, 7, 5, 3, 1` dp at full scale).
-/// Scaling for a partial [`refresh_arrowhead_scale`] is applied by the
-/// painted container's transform, not here.
+/// The determinate arc value for position-controller value `pos`:
+/// Flutter's `_threeQuarterTween` (`0.75 * pos`).
 #[must_use]
-pub fn refresh_arrowhead_bars() -> [(f32, f32); REFRESH_ARROWHEAD_BARS] {
-    let mut bars = [(0.0, 0.0); REFRESH_ARROWHEAD_BARS];
-    let thickness = REFRESH_ARROWHEAD_HEIGHT_DP / usize_to_f32(REFRESH_ARROWHEAD_BARS);
-    for (index, bar) in bars.iter_mut().enumerate() {
-        let centre = usize_to_f32(index) + 0.5;
-        *bar = (
-            usize_to_f32(index) * thickness,
-            REFRESH_ARROWHEAD_BASE_DP * (1.0 - centre / usize_to_f32(REFRESH_ARROWHEAD_BARS)),
-        );
-    }
-    bars
+pub fn refresh_determinate_value(pos: f32) -> f32 {
+    fraction_or(pos, 0.0) * 0.75
 }
 
-/// Returns the refresh arrowhead triangle's `(inner, outer, apex)` points in
-/// ring-local coordinates, mirroring
-/// `_RefreshProgressIndicatorPainter.paintArrowhead`
-/// (`progress_indicator.dart:1252-1278`).
-///
-/// `end_angle` is the arc end in screen coordinates (from `+x`, `y` down);
-/// `u = (cos, sin)` is its radial unit and `(-sin, cos)` the clockwise
-/// tangent.
-///
-/// The base corners sit one `arrowheadRadius * scale` either side of the
-/// centreline point at `ring_dp / 2 - stroke / 2`; the apex is one
-/// `arrowheadRadius * scale` tangentially past it. There is no rear vertex:
-/// the painted shape is a triangle, unlike the former rotated square node.
+/// Additional canvas rotation in radians for a determinate (or last) value:
+/// `PI * TweenSequence(value)`, from `-0.1` to `-0.2` (weight `0.33`), then
+/// `-0.2` to `1.35`.
 #[must_use]
-pub fn refresh_arrowhead_points(ring_dp: f32, end_angle: f32, scale: f32) -> [(f32, f32); 3] {
-    let scale = fraction_or(scale, 0.0);
-    let radius = ring_dp * 0.5;
-    let centreline = REFRESH_RING_STROKE_DP.mul_add(-0.5, radius);
-    let arrowhead_radius = REFRESH_ARROWHEAD_HEIGHT_DP * scale;
-    let (sin, cos) = end_angle.sin_cos();
-    let inner = (
-        f32::mul_add(cos, centreline - arrowhead_radius, radius),
-        f32::mul_add(sin, centreline - arrowhead_radius, radius),
-    );
-    let outer = (
-        f32::mul_add(cos, centreline + arrowhead_radius, radius),
-        f32::mul_add(sin, centreline + arrowhead_radius, radius),
-    );
-    let apex = (
-        f32::mul_add(
-            sin,
-            -arrowhead_radius,
-            f32::mul_add(cos, centreline, radius),
-        ),
-        f32::mul_add(cos, arrowhead_radius, f32::mul_add(sin, centreline, radius)),
-    );
-    [(inner.0, inner.1), (outer.0, outer.1), (apex.0, apex.1)]
+pub fn refresh_additional_rotation(value: f32) -> f32 {
+    let value = fraction_or(value, 0.0);
+    let turns = if value < 0.33 {
+        -0.1 - 0.1 * value / 0.33
+    } else {
+        -0.2 + 1.55 * (value - 0.33) / 0.67
+    };
+    PI * turns
+}
+
+/// Returns `(start, sweep)` in radians for the indeterminate arc at sweep
+/// phase `p` and revolution phase `r`, with the head lengthened by `1.05`.
+///
+/// `start` excludes the additional rotation; callers add
+/// [`refresh_additional_rotation`]. Mirrors `_CircularProgressIndicatorPainter`
+/// (`progress_indicator.dart:679-687`) with the refresh head factor.
+#[must_use]
+pub fn refresh_arc_window(p: f32, r: f32) -> (f32, f32) {
+    let p = fraction_or(p, 0.0);
+    let r = fraction_or(r, 0.0);
+    let head = 1.05 * fast_out_slow_in(interval(p, 0.0, 0.5));
+    let tail = fast_out_slow_in(interval(p, 0.5, 1.0));
+    let start = (p * 0.5).mul_add(PI, r.mul_add(TAU, (tail * 1.5).mul_add(PI, -PI * 0.5)));
+    let sweep = ((head - tail) * 1.5 * PI).max(0.001);
+    (start, sweep)
+}
+
+/// `Interval(begin, end)` with no curve, clamped to `0..=1`.
+#[must_use]
+pub fn refresh_interval(value: f32, begin: f32, end: f32) -> f32 {
+    interval(value, begin, end)
+}
+
+fn interval(value: f32, begin: f32, end: f32) -> f32 {
+    let value = fraction_or(value, 0.0);
+    ((value - begin) / (end - begin)).clamp(0.0, 1.0)
 }
 
 /// Duration of the circular arc sweep cycle the refresh ring reuses, in
-/// seconds (`1333 ms`, `_kIndeterminateCircularDuration`).
+/// seconds (`1333 ms`, `_kIndeterminateCircularDuration` per path).
 pub const REFRESH_CIRCULAR_SWEEP_DURATION_SECS: f32 = CIRCULAR_INDETERMINATE_DURATION_SECS;
 
 /// Duration of one full revolution of the refreshing ring, in seconds
@@ -167,26 +168,20 @@ pub const REFRESH_CIRCULAR_SWEEP_DURATION_SECS: f32 = CIRCULAR_INDETERMINATE_DUR
 pub const REFRESH_CIRCULAR_ROTATION_SECS: f32 = CIRCULAR_INDETERMINATE_ROTATION_SECS;
 
 /// Angular speed of the refreshing ring in radians per second.
-///
-/// Flutter's `RefreshProgressIndicator` in the `refresh`/`done` statuses is an
-/// indeterminate `CircularProgressIndicator`, so the ring completes one
-/// revolution per [`REFRESH_CIRCULAR_ROTATION_SECS`] while its arc sweep
-/// repeats every [`REFRESH_CIRCULAR_SWEEP_DURATION_SECS`].
-///
-/// The state tracks both phases alongside
-/// `Md3RefreshIndicatorState::spin_radians`.
 pub const REFRESH_SPIN_SPEED_RAD_PER_SEC: f32 = TAU / REFRESH_CIRCULAR_ROTATION_SECS;
 
 /// Duration of the snap animation from the armed drag position to the resting
 /// displacement, in seconds (`_kIndicatorSnapDuration = 150 ms`).
 pub const REFRESH_SNAP_DURATION_SECS: f32 = 0.15;
 
-/// Duration of the scale/fade-out after the refresh completes, in seconds
-/// (`_kIndicatorScaleDuration = 200 ms`, the `done` status).
+/// Duration of the scale-out after the refresh completes, in seconds
+/// (`_kIndicatorScaleDuration = 200 ms`, the `done` status). The circle
+/// scales from 1 to 0 without fading.
 pub const REFRESH_DONE_DURATION_SECS: f32 = 0.2;
 
-/// Duration of the position fade-out after a pull is cancelled, in seconds
-/// (`_kIndicatorScaleDuration = 200 ms`, the `canceled` status).
+/// Duration of the retreat after a pull is cancelled, in seconds
+/// (`_kIndicatorScaleDuration = 200 ms`, the `canceled` status). The
+/// position controller animates back to 0 over this time.
 pub const REFRESH_CANCEL_DURATION_SECS: f32 = 0.2;
 
 /// Duration of the settle-back animation after a cancelled or finished pull.
@@ -197,6 +192,5 @@ pub const REFRESH_SETTLE_DURATION_SECS: f32 = REFRESH_DONE_DURATION_SECS;
 /// Resting value of Flutter's `_positionController` once armed+snapped.
 ///
 /// The snap animates the controller to `1.0 / _kDragSizeFactorLimit` so the
-/// painted position factor (`value × 1.5`) rests at exactly `1.0`, i.e. at
-/// `displacement`.
+/// painted position factor (`value × 1.5`) rests at exactly `1.0`.
 pub const REFRESH_REST_POSITION_VALUE: f32 = 1.0 / REFRESH_DRAG_SIZE_FACTOR_LIMIT;

@@ -19,13 +19,14 @@ use bevy::ui::BorderRadius;
 use bevy_ui_material::components::actions::Md3ButtonIcon;
 use bevy_ui_material::components::communication::{
     DEFAULT_SNACKBAR_DURATION_SECS, DismissReason, Md3Banner, Md3Dismissed, Md3LoadingIndicator,
-    Md3ProgressIndicator, Md3RefreshArrowNode, Md3RefreshIndicator, Md3Snackbar, Md3SnackbarEntry,
-    Md3SnackbarQueue, SNACKBAR_CLOSE_GLYPH,
+    Md3ProgressIndicator, Md3RefreshIndicator, Md3Snackbar, Md3SnackbarEntry, Md3SnackbarQueue,
+    SNACKBAR_CLOSE_GLYPH,
 };
 
 use bevy_ui_material::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3LiveRegion};
 use bevy_ui_material::foundations::elevation::ElevationLevel;
 
+use bevy_ui_material::Md3CircularArcPaint;
 use bevy_ui_material::SemanticToken;
 
 /// Counts dismissed snackbars for the system test.
@@ -327,18 +328,18 @@ fn communication_arcs_icons_and_banner_line_box_match_flutter() {
     let refresh = spawn_widget_frame(&mut app, |commands, parent, theme| {
         Md3RefreshIndicator::new().spawn(commands, parent, theme)
     });
-    // `spawn` returns the painted surface itself; the ring is its child.
+    // `spawn` returns the painted surface itself; the single arc node is
+    // its child (28 dp box, paint values in a component, no tick children).
     let ring = children_of(&app, refresh).first().copied().expect("ring");
-    // Tick arc: 270° of 48 ticks visible; the arrowhead is a 10 × 10 dp
-    // container of five filled bars, not the former 7 dp square node.
-    assert_eq!(visible_arc_ticks(&app, ring), 36);
-    let arrow = children_of(&app, ring)
-        .into_iter()
-        .find(|child| app.world().get::<Md3RefreshArrowNode>(*child).is_some())
-        .expect("refresh arrowhead");
-    assert_px(node(&app, arrow).width, 10.0);
-    assert_px(node(&app, arrow).height, 10.0);
-    assert_eq!(children_of(&app, arrow).len(), 5);
+    assert_px(node(&app, ring).width, 28.0);
+    assert_px(node(&app, ring).height, 28.0);
+    assert!(children_of(&app, ring).is_empty());
+    let paint = app
+        .world()
+        .get::<Md3CircularArcPaint>(ring)
+        .expect("arc paint");
+    assert_eq!(paint.radius_dp, 8.5);
+    assert_eq!(paint.stroke_dp, 2.5);
 
     let progress = spawn_widget_frame(&mut app, |commands, parent, theme| {
         Md3ProgressIndicator::circular()

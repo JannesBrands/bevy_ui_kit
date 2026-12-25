@@ -2,7 +2,7 @@
 //! `Md3RefreshIndicator` must not mark its state or painted nodes
 //! changed on idle frames. A probe in `Last` counts `Changed` for
 //! the state, surface opacity/transform/visibility, and the ring
-//! and arrow transforms; after settling every count must be zero,
+//! paint; after settling every count must be zero,
 //! while pull/snap/spin/done changes still land in the same frame.
 
 use bevy::app::{App, Last};
@@ -13,11 +13,12 @@ use bevy::prelude::{Entity, Visibility};
 use bevy::ui::UiTransform;
 
 use bevy_ui_foundation::UiOpacity;
+use bevy_ui_material::Md3CircularArcPaint;
 use bevy_ui_material::components::communication::refresh::{
     Md3RefreshIndicatorNode, Md3RefreshRingNode,
 };
 use bevy_ui_material::components::communication::{
-    Md3RefreshArrowNode, Md3RefreshIndicator, Md3RefreshIndicatorState, Md3RefreshPhase,
+    Md3RefreshIndicator, Md3RefreshIndicatorState, Md3RefreshPhase,
 };
 
 use super::EPS;
@@ -30,8 +31,7 @@ struct IdleCounts {
     surface_opacity: usize,
     surface_transform: usize,
     surface_visibility: usize,
-    ring_transform: usize,
-    arrow_transform: usize,
+    ring_paint: usize,
 }
 
 /// Per-frame probe results, filled by the probe running in `Last`.
@@ -47,16 +47,14 @@ fn probe_idle(
     surface_opacity: Query<(), (With<Md3RefreshIndicatorNode>, Changed<UiOpacity>)>,
     surface_transform: Query<(), (With<Md3RefreshIndicatorNode>, Changed<UiTransform>)>,
     surface_visibility: Query<(), (With<Md3RefreshIndicatorNode>, Changed<Visibility>)>,
-    ring_transform: Query<(), (With<Md3RefreshRingNode>, Changed<UiTransform>)>,
-    arrow_transform: Query<(), (With<Md3RefreshArrowNode>, Changed<UiTransform>)>,
+    ring_paint: Query<(), (With<Md3RefreshRingNode>, Changed<Md3CircularArcPaint>)>,
 ) {
     probe.frames.push(IdleCounts {
         state: state.iter().count(),
         surface_opacity: surface_opacity.iter().count(),
         surface_transform: surface_transform.iter().count(),
         surface_visibility: surface_visibility.iter().count(),
-        ring_transform: ring_transform.iter().count(),
-        arrow_transform: arrow_transform.iter().count(),
+        ring_paint: ring_paint.iter().count(),
     });
 }
 
@@ -132,7 +130,9 @@ fn held_pull_lands_same_frame_then_marks_nothing() {
     pump(&mut app, 0.0);
     let state = state_of(&app, refresh);
     assert_eq!(state.phase, Md3RefreshPhase::Drag);
-    assert_close(state.painted_opacity(), 0.215, EPS, "drag opacity");
+    // The circle stays opaque; only the arc fades (pos 0.215 * 1.5).
+    assert_close(state.painted_opacity(), 1.0, EPS, "drag surface opacity");
+    assert_close(state.arc_alpha(), 0.3225, EPS, "drag arc alpha");
 
     // Holding the same pull steady must stay silent afterwards.
     clear_probe(&mut app);
