@@ -112,7 +112,11 @@ pub(crate) fn kind_for(
         (queries.searches.contains(entity), "search"),
         (queries.tabs.contains(entity), "tabbar"),
         (queries.cupertino_tab_bars.contains(entity), "tab-bar"),
-        (queries.navigations.contains(entity), "navigation"),
+        // The Flutter recorder names this widget by its type
+        // (`NavigationBar`, normalized `navigationbar`); the bar
+        // kind must match it or the bar and its destinations never
+        // align with their Flutter counterparts.
+        (queries.navigations.contains(entity), "navigation-bar"),
         (queries.nav_drawers.contains(entity), "navigation-drawer"),
         (queries.nav_rails.contains(entity), "navigation-rail"),
         (queries.nav_bars.contains(entity), "navigation-bar"),

@@ -85,7 +85,7 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::prelude::*;
 
 use bevy_ui_foundation::AppReactiveUiExt;
-use bevy_ui_material::{Md3Plugin, Md3Theme, Md3VisualDensity};
+use bevy_ui_material::{Md3MaterialTapTargetSize, Md3Plugin, Md3Theme, Md3VisualDensity};
 
 #[allow(
     dead_code,
@@ -155,6 +155,10 @@ fn build_driver_app(options: DriverOptions, scenarios: Vec<ScenarioPlan>) -> App
         // uses standard density; on desktop the theme default is compact
         // and would shrink every button and pill row by 8 dp.
         theme.set_visual_density(Md3VisualDensity::STANDARD);
+        // The same platform default applies to the tap target: padded
+        // there, shrink-wrapped on desktop, which makes every padded
+        // footprint 8 dp shorter than in the baselines.
+        theme.set_material_tap_target_size(Md3MaterialTapTargetSize::Padded);
         theme
     })
     .insert_resource(options.family)
