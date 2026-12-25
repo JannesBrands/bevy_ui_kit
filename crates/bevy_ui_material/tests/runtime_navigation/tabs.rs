@@ -1,4 +1,6 @@
-use super::common::{keyboard_input, pointer, settle, spawn_ui, test_app_with_keyboard, tick};
+use super::common::{
+    hit_data, keyboard_input, pointer, settle, spawn_ui, test_app_with_keyboard, tick,
+};
 
 use super::helpers::fabricate;
 use super::{
@@ -12,10 +14,10 @@ use bevy::input::keyboard::{Key, KeyCode};
 use bevy::input_focus::FocusedInput;
 use std::time::Duration;
 
-use bevy::picking::events::PointerDrag;
+use bevy::picking::events::{PointerClick, PointerDrag, PointerPress};
 
 use bevy::picking::hover::PickingInteraction;
-use bevy::picking::pointer::PointerButton;
+use bevy::picking::pointer::{PointerButton, PointerId};
 use bevy::prelude::Node;
 
 use bevy::ui::{BackgroundColor, ComputedNode, Overflow, ScrollPosition, UiRect, Val};
@@ -458,6 +460,59 @@ fn scrollable_strip_publishes_measured_extent_so_drag_pans() {
         bevy::math::Vec2::new(120.0, 0.0),
         "a horizontal drag pans the strip by the finger travel"
     );
+}
+
+/// A tab moves along with the finger that drags the strip, so Bevy still
+/// reports a click on release. It must not select the tab; a finger that
+/// only trembles within the touch slop must.
+#[test]
+fn dragging_the_strip_does_not_select_the_tab_under_the_finger() {
+    for (travel, selected) in [(-120.0, 0), (-10.0, 1)] {
+        let mut app = test_app_with_keyboard();
+        let strip = spawn_ui(&mut app, |parent, theme| {
+            Md3Tabs::new(["One", "Two", "Three", "Four"])
+                .scrollable(true)
+                .spawn(parent, theme)
+        });
+        app.update();
+        let slot = tab_items(&mut app)[1].0;
+        let mut touch = pointer();
+        touch.id = PointerId::Touch(1);
+
+        app.world_mut().trigger(PointerPress {
+            entity: slot,
+            pointer: touch.clone(),
+            button: PointerButton::Primary,
+            hit: hit_data(),
+            count: 1,
+        });
+        app.update();
+        app.world_mut().trigger(PointerDrag {
+            entity: slot,
+            pointer: touch.clone(),
+            button: PointerButton::Primary,
+            distance: bevy::math::Vec2::new(travel, 0.0),
+            delta: bevy::math::Vec2::new(travel, 0.0),
+        });
+        app.update();
+        app.world_mut().trigger(PointerClick {
+            entity: slot,
+            pointer: touch,
+            button: PointerButton::Primary,
+            hit: hit_data(),
+            duration: Duration::from_millis(100),
+            count: 1,
+        });
+        app.update();
+        assert_eq!(
+            app.world()
+                .get::<Md3TabsState>(strip)
+                .expect("tabs state")
+                .selected_index,
+            selected,
+            "selection after {travel} dp of travel"
+        );
+    }
 }
 
 #[test]

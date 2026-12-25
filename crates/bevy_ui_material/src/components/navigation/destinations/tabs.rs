@@ -22,19 +22,20 @@ use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
 use bevy::ecs::observer::On;
-use bevy::ecs::system::Query;
+use bevy::ecs::query::With;
+use bevy::ecs::system::{Commands, Query, Res};
 use bevy::math::BVec2;
 use bevy::picking::Pickable;
 use bevy::picking::events::{PointerDrag, PointerDragEnd};
 use bevy::ui::{
     AlignItems, BackgroundColor, FlexDirection, IgnoreScroll, JustifyContent, Node, Overflow,
-    PositionType, RelativeCursorPosition, ScrollPosition, UiRect, Val,
+    PositionType, Pressed, RelativeCursorPosition, ScrollPosition, UiRect, Val,
 };
 use bevy::ui_widgets::{SelectedTab, TabList, tablist_self_update};
 use bevy_ui_foundation::numeric::finite_or;
 use bevy_ui_foundation::{
-    DragStartBehavior, PointerSpace, ScrollAxis, ScrollDecelerationRate, ScrollPhysics,
-    ScrollViewState,
+    DragStartBehavior, GestureConfig, GesturePointerKind, PointerSpace, ScrollAxis,
+    ScrollDecelerationRate, ScrollPhysics, ScrollViewState, compute_slops,
 };
 
 /// Runtime state of a tab strip.
@@ -1020,7 +1021,8 @@ impl<A: Bundle> Md3Tabs<A> {
         }
         let owner = root.id();
         if scrollable {
-            root.observe(on_tabs_pointer_drag)
+            root.observe(cancel_tab_press_on_drag)
+                .observe(on_tabs_pointer_drag)
                 .observe(on_tabs_pointer_drag_end);
         }
         let mut tab_entities = Vec::with_capacity(tabs.len());
@@ -1229,6 +1231,53 @@ pub(super) fn on_tabs_pointer_drag(
     }
 }
 
+/// Cancels the press of the tab under the finger once the strip is dragged.
+///
+/// The tab moves along with the finger, so Bevy still reports a click on
+/// release. Without its [`Pressed`] marker the tab ignores that click, like
+/// a tap that loses against the drag in Flutter. Movement within the hit
+/// slop still counts as a tap.
+fn cancel_tab_press_on_drag(
+    drag: On<PointerDrag>,
+    parents: Query<&ChildOf>,
+    pressed: Query<(), With<Pressed>>,
+    styles: Query<&Md3TabsStyle>,
+    config: Option<Res<GestureConfig>>,
+    space: PointerSpace,
+    mut commands: Commands,
+) {
+    let physics = styles
+        .get(drag.entity)
+        .copied()
+        .unwrap_or_default()
+        .resolved_scroll_physics();
+    if physics == ScrollPhysics::NeverScrollable {
+        return;
+    }
+    let (primary_dp, cross_dp) =
+        crate::components::containment::drag_axes(space.to_dp(drag.distance), true);
+    let default_config = GestureConfig::default();
+    let slop = compute_slops(
+        GesturePointerKind::from_pointer_id(drag.pointer.id),
+        config.as_deref().unwrap_or(&default_config),
+    )
+    .hit;
+    if primary_dp.abs() <= slop
+        || !crate::components::containment::axis_dominant(primary_dp, cross_dp)
+    {
+        return;
+    }
+    let target = drag.original_event_target();
+    for entity in std::iter::once(target).chain(parents.iter_ancestors(target)) {
+        if entity == drag.entity {
+            return;
+        }
+        if pressed.contains(entity) {
+            commands.entity(entity).remove::<Pressed>();
+        }
+    }
+}
+
 /// Releases a strip drag: a bouncing overscroll springs back to its edge.
 ///
 /// Clamping strips settle into the legal range (a host write could have
@@ -1241,7 +1290,7 @@ pub(super) fn on_tabs_pointer_drag(
 pub(super) fn on_tabs_pointer_drag_end(
     drag: On<PointerDragEnd>,
     parents: Query<&ChildOf>,
-    theme: Option<bevy::ecs::system::Res<Md3Theme>>,
+    theme: Option<Res<Md3Theme>>,
     mut viewports: Query<&mut Md3ScrollViewport>,
     styles: Query<&Md3TabsStyle>,
     mut scrolls: Query<&mut Md3TabStripScroll>,
