@@ -205,6 +205,7 @@ mod shortcuts;
 mod shortcuts_dispatch;
 pub mod soft_keyboard;
 mod text_ime;
+mod touch_hover;
 mod widgets;
 
 pub use autofill::{
@@ -345,4 +346,5 @@ pub use text_ime::{
     ime_mirror_composing_range, matches_edit_shortcut, native_text_input_enabled,
     refresh_native_text_input_active, set_ime_preedit_mirror, write_text_editing_delta,
 };
+pub use touch_hover::clear_touch_only_hover_system;
 pub use widgets::{GestureDetector, InkWell, InkWellInteraction};

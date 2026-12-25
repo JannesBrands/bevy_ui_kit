@@ -642,6 +642,12 @@ pub fn update_md3_ripple_materials_system(
         let reduced_motion = effective_theme
             .as_ref()
             .is_some_and(|theme| theme.reduced_motion);
+        // Pointer-acquired focus paints no focused highlight (Flutter's
+        // touch highlight mode), matching the focus-ring suppression.
+        let pointer_focus = scoped_theme
+            .pointer_focus
+            .as_deref()
+            .is_some_and(|policy| policy.pointer_focus);
         let is_disabled = disabled || interaction.is_some_and(|state| state.disabled);
         let is_pressed = has_pressed || interaction.is_some_and(|state| state.pressed);
         let factory = resolve_splash_factory(factory.copied(), effective_theme.as_deref());
@@ -793,7 +799,7 @@ pub fn update_md3_ripple_materials_system(
         let mut stacked_color: Option<bevy::color::Color> = None;
         if let Some(mut stacked) = stacked {
             let hovered = interaction.is_some_and(|state| state.hovered);
-            let focused = interaction.is_some_and(|state| state.focused);
+            let focused = interaction.is_some_and(|state| state.focused) && !pointer_focus;
             let dragged = interaction.is_some_and(|state| state.dragged);
             stacked.advance(
                 hovered,
@@ -846,6 +852,7 @@ pub fn update_md3_ripple_materials_system(
                 effective.disabled = is_disabled;
                 effective.pressed = is_pressed;
                 effective.dragged = is_dragged;
+                effective.focused = effective.focused && !pointer_focus;
                 Some(StateLayerTokens::resolve(
                     &effective,
                     StateLayerAlphas {
@@ -896,6 +903,7 @@ pub fn update_md3_ripple_materials_system(
             let mut effective = *interaction;
             effective.disabled = is_disabled;
             effective.pressed = is_pressed;
+            effective.focused = effective.focused && !pointer_focus;
             let target_alpha = StateLayerTokens::resolve(&effective, StateLayerAlphas::M3);
             if (ripple.state_alpha - target_alpha).abs() > f32::EPSILON {
                 ripple.state_alpha = target_alpha;

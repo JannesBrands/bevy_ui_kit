@@ -48,6 +48,7 @@ use super::shortcuts_dispatch::{
     FocusedInputModifiers, ShortcutWalkInProgress, handle_key_dispatch_system,
 };
 use super::text_ime::{TextEditingDeltaApplied, drain_ime_messages_system};
+use super::touch_hover::clear_touch_only_hover_system;
 use crate::a11y::{
     AnnouncementPlatform, PendingAnnouncements, advance_pending_announcements_system,
 };
@@ -649,6 +650,16 @@ impl AppInteractionUiExt for App {
                 bevy::app::PostUpdate,
                 apply_window_tab_correction_system
                     .after(bevy::input_focus::InputFocusSystems::FocusChangeEvents),
+            )
+            // Touch-only hover can never clear itself: Bevy despawns
+            // the touch pointer on release without a `PointerOut`, and
+            // its interaction aggregation only clears entities of
+            // still-active pointers. Correct the aggregated picking
+            // state (and the foundation hover flags) right after
+            // Bevy's picking `Hover` set writes it.
+            .add_systems(
+                bevy::app::PreUpdate,
+                clear_touch_only_hover_system.after(bevy::picking::PickingSystems::Hover),
             )
     }
 }

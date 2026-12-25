@@ -975,12 +975,15 @@ impl Md3TextField {
                                 Md3TextFieldHoverLayer { owner },
                                 Node {
                                     position_type: PositionType::Absolute,
-                                    // Compensate the container padding so the tint covers
-                                    // the full filled surface, not just the content box.
-                                    left: neg(shell_padding.left),
-                                    right: neg(shell_padding.right),
-                                    top: neg(shell_padding.top),
-                                    bottom: neg(shell_padding.bottom),
+                                    // Absolute offsets are measured from the
+                                    // container's padding box, so compensate
+                                    // only the border: the tint then covers
+                                    // the full filled surface exactly, instead
+                                    // of overshooting it by the padding.
+                                    left: neg(border.left),
+                                    right: neg(border.right),
+                                    top: neg(border.top),
+                                    bottom: neg(border.bottom),
                                     border_radius: BorderRadius::px(4.0, 4.0, 0.0, 0.0),
                                     ..Node::default()
                                 },
