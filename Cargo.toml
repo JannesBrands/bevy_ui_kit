@@ -23,7 +23,7 @@ bevy_a11y = "0.20"
 # Pinned to bevy_a11y 0.20's accesskit 0.24: our AccessibilityNode
 # constructions must use the same accesskit types bevy_a11y carries.
 # Bump together with bevy, never ahead of it.
-accesskit = "0.24"
+accesskit = "0.25"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 jiff = { version = "1", default-features = false, features = ["std"] }
