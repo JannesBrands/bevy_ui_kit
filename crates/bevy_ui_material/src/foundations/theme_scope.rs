@@ -55,8 +55,7 @@ use bevy::ecs::world::World;
 
 use crate::foundations::color::Md3ColorScheme;
 use crate::foundations::theme::{
-    MAX_THEME_CONTEXT_DEPTH, Md3Theme, SchemeCache, cached_color_scheme, nearest_mapped,
-    walk_ancestors,
+    MAX_THEME_CONTEXT_DEPTH, Md3Theme, SchemeCache, cached_color_scheme, walk_ancestors,
 };
 use crate::foundations::theme_transition::{Md3TransitionalScheme, Md3TransitionalTheme};
 
@@ -103,9 +102,7 @@ pub fn nearest_theme_scope(
     scopes: &Query<&ThemeScope>,
     parents: &Query<&ChildOf>,
 ) -> Option<Md3Theme> {
-    nearest_mapped(entity, scopes, parents, MAX_THEME_CONTEXT_DEPTH, |scope| {
-        scope.0.clone()
-    })
+    nearest_theme_scope_ref(entity, scopes, parents).map(|(_, theme)| theme.clone())
 }
 
 /// Like [`nearest_theme_scope`], but borrows the theme and also returns the
@@ -115,6 +112,11 @@ pub(crate) fn nearest_theme_scope_ref<'a>(
     scopes: &'a Query<&ThemeScope>,
     parents: &Query<&ChildOf>,
 ) -> Option<(Entity, &'a Md3Theme)> {
+    // #252: without any scope in the world the answer is always None,
+    // so per-entity frame systems must not walk to the root for it.
+    if scopes.is_empty() {
+        return None;
+    }
     let mut found = None;
     walk_ancestors(entity, parents, MAX_THEME_CONTEXT_DEPTH, |node| {
         found = scopes.get(node).ok().map(|scope| (node, &scope.0));
@@ -133,7 +135,8 @@ pub fn theme_for_entity(
     parents: &Query<&ChildOf>,
     fallback: &Md3Theme,
 ) -> Md3Theme {
-    nearest_theme_scope(entity, scopes, parents).unwrap_or_else(|| fallback.clone())
+    nearest_theme_scope_ref(entity, scopes, parents)
+        .map_or_else(|| fallback.clone(), |(_, theme)| theme.clone())
 }
 
 /// Resolves the effective theme for a foundational sync:
@@ -147,11 +150,11 @@ pub(crate) fn effective_theme_for_entity_opt(
     transitional: Option<&Md3TransitionalTheme>,
     fallback: Option<&Md3Theme>,
 ) -> Option<Md3Theme> {
-    if let Some(scoped) = nearest_theme_scope(entity, scopes, parents) {
-        return Some(scoped);
+    if let Some((_, scoped)) = nearest_theme_scope_ref(entity, scopes, parents) {
+        return Some(scoped.clone());
     }
-    if let Some(theme) = transitional.and_then(Md3TransitionalTheme::theme) {
-        return Some(theme);
+    if let Some(theme) = transitional.and_then(Md3TransitionalTheme::theme_ref) {
+        return Some(theme.clone());
     }
     fallback.cloned()
 }
@@ -257,24 +260,25 @@ impl ScopedThemeQueries<'_, '_> {
         )
     }
 
-    /// Cow form of [`Self::effective`] for per-frame runtimes: the
-    /// common global-fallback case borrows the caller's theme
-    /// instead of cloning it every frame/entity; only a scope or
-    /// transitional hit allocates.
+    /// Cow form of [`Self::effective`] for per-frame runtimes: every
+    /// source (scope, transitional, global fallback) is borrowed, so
+    /// resolving per entity/frame allocates nothing and copies no
+    /// theme (#252); callers that need an owned theme clone once from
+    /// the borrow.
     pub(crate) fn effective_cow<'a>(
         &'a self,
         entity: Entity,
         fallback: Option<&'a Md3Theme>,
     ) -> Option<std::borrow::Cow<'a, Md3Theme>> {
-        if let Some(scoped) = nearest_theme_scope(entity, &self.scopes, &self.parents) {
-            return Some(std::borrow::Cow::Owned(scoped));
+        if let Some((_, scoped)) = nearest_theme_scope_ref(entity, &self.scopes, &self.parents) {
+            return Some(std::borrow::Cow::Borrowed(scoped));
         }
         if let Some(theme) = self
             .transitional
             .as_deref()
-            .and_then(Md3TransitionalTheme::theme)
+            .and_then(Md3TransitionalTheme::theme_ref)
         {
-            return Some(std::borrow::Cow::Owned(theme));
+            return Some(std::borrow::Cow::Borrowed(theme));
         }
         fallback.map(std::borrow::Cow::Borrowed)
     }
@@ -294,8 +298,8 @@ pub(crate) fn effective_scheme_for_entity(
     fallback_scheme: &Md3ColorScheme,
     cache: &mut SchemeCache,
 ) -> Md3ColorScheme {
-    if let Some(scoped) = nearest_theme_scope(entity, scopes, parents) {
-        return cached_color_scheme(&scoped, cache);
+    if let Some((_, scoped)) = nearest_theme_scope_ref(entity, scopes, parents) {
+        return cached_color_scheme(scoped, cache);
     }
     if let Some(scheme) = transitional_scheme.and_then(Md3TransitionalScheme::scheme) {
         return scheme;
@@ -308,15 +312,21 @@ pub(crate) fn effective_scheme_for_entity(
 
 #[cfg(test)]
 mod tests {
+    use std::borrow::Cow;
+
     use bevy::app::{App, Update};
     use bevy::color::Color;
+    use bevy::ecs::component::Component;
     use bevy::ecs::entity::Entity;
     use bevy::ecs::hierarchy::ChildOf;
+    use bevy::ecs::query::With;
+    use bevy::ecs::resource::Resource;
+    use bevy::ecs::system::{Query, Res, ResMut};
     use bevy::prelude::Text;
     use bevy::text::{FontSize, LetterSpacing, TextFont};
     use bevy::ui::{BackgroundColor, BoxShadow};
 
-    use super::{Md3TransitionalTheme, ThemeScope};
+    use super::{Md3TransitionalTheme, ScopedThemeQueries, ThemeScope};
     use crate::core::a11y::enforce_min_touch_target_system;
     use crate::core::interaction::Md3InteractionState;
     use crate::core::layout::Md3LayoutSpec;
@@ -692,5 +702,138 @@ mod tests {
             matches!(actual, Some(FontSize::Px(px)) if (px - expected_size).abs() < 1.0e-4),
             "expected blended BodyMedium {expected_size}px, got {actual:?}"
         );
+    }
+
+    #[derive(Component)]
+    struct CowProbeTarget;
+
+    #[derive(Resource, Default)]
+    struct CowProbeResults {
+        results: Vec<(Entity, bool, Option<Md3Theme>)>,
+    }
+
+    fn cow_probe_system(
+        scoped: ScopedThemeQueries<'_, '_>,
+        fallback: Option<Res<Md3Theme>>,
+        mut out: ResMut<CowProbeResults>,
+        targets: Query<Entity, With<CowProbeTarget>>,
+    ) {
+        for entity in &targets {
+            let cow = scoped.effective_cow(entity, fallback.as_deref());
+            out.results.push((
+                entity,
+                matches!(cow, Some(Cow::Borrowed(_))),
+                cow.as_deref().cloned(),
+            ));
+        }
+    }
+
+    #[test]
+    #[allow(clippy::expect_used, reason = "probe must have seen the target")]
+    fn effective_cow_borrows_for_every_input_without_cloning_the_theme() {
+        // #252: per-entity resolution must not clone an Md3Theme.
+        // A Cow::Borrowed result is the countable proof (zero clones);
+        // an Owned result would mean one full theme copy per entity.
+        // Every input (no scope / transitional / scope / mutation /
+        // removal / nested scope / no fallback) must still resolve to
+        // exactly the theme it resolved to before.
+        let global = seed_theme(Color::srgb_u8(0x67, 0x50, 0xA4));
+        let transitional = seed_theme(Color::srgb_u8(0x00, 0x80, 0x40));
+        let scoped = seed_theme(Color::srgb_u8(0xB0, 0x00, 0x00));
+        let scoped_again = seed_theme(Color::srgb_u8(0x00, 0x00, 0xB0));
+        let inner = seed_theme(Color::srgb_u8(0x80, 0x40, 0x00));
+        let mut app = App::new();
+        app.insert_resource(global.clone())
+            .init_resource::<CowProbeResults>()
+            .add_systems(Update, cow_probe_system);
+        // Deep chain: root -> ... -> mid -> leaf.
+        let root = app.world_mut().spawn_empty().id();
+        let mut mid = root;
+        for _ in 0..8 {
+            mid = app.world_mut().spawn(ChildOf(mid)).id();
+        }
+        let leaf = app.world_mut().spawn((CowProbeTarget, ChildOf(mid))).id();
+        let outer_leaf = app.world_mut().spawn((CowProbeTarget, ChildOf(root))).id();
+
+        let run = |app: &mut App| {
+            app.world_mut()
+                .resource_mut::<CowProbeResults>()
+                .results
+                .clear();
+            app.update();
+            app.world()
+                .resource::<CowProbeResults>()
+                .results
+                .iter()
+                .map(|(entity, borrowed, theme)| (*entity, *borrowed, theme.clone()))
+                .collect::<Vec<_>>()
+        };
+        let expect =
+            |results: &[(Entity, bool, Option<Md3Theme>)], entity: Entity, theme: &Md3Theme| {
+                let (_, borrowed, got) = results
+                    .iter()
+                    .find(|(candidate, _, _)| *candidate == entity)
+                    .expect("probe saw the target");
+                assert!(
+                    borrowed,
+                    "effective theme for {theme:?} must be borrowed, not cloned"
+                );
+                assert_eq!(got.as_ref(), Some(theme));
+            };
+
+        // No ThemeScope anywhere: the global fallback, borrowed.
+        let results = run(&mut app);
+        expect(&results, leaf, &global);
+
+        // Transitional theme published: borrowed, scope still absent.
+        app.world_mut()
+            .insert_resource(Md3TransitionalTheme::new(transitional.clone()));
+        let results = run(&mut app);
+        expect(&results, leaf, &transitional);
+
+        // A scope at the root shadows both, borrowed (no clone).
+        app.world_mut()
+            .entity_mut(root)
+            .insert(ThemeScope::new(scoped.clone()));
+        let results = run(&mut app);
+        expect(&results, leaf, &scoped);
+        expect(&results, outer_leaf, &scoped);
+
+        // Mutating the scope re-resolves to the new theme, borrowed.
+        if let Some(mut scope) = app.world_mut().get_mut::<ThemeScope>(root) {
+            scope.set_theme(scoped_again.clone());
+        }
+        let results = run(&mut app);
+        expect(&results, leaf, &scoped_again);
+
+        // A nearer scope wins for its subtree only.
+        app.world_mut()
+            .entity_mut(mid)
+            .insert(ThemeScope::new(inner.clone()));
+        let results = run(&mut app);
+        expect(&results, leaf, &inner);
+        expect(&results, outer_leaf, &scoped_again);
+
+        // Removing the inner scope falls back to the outer one.
+        app.world_mut().entity_mut(mid).remove::<ThemeScope>();
+        let results = run(&mut app);
+        expect(&results, leaf, &scoped_again);
+
+        // Removing the outer scope falls back to transitional, then global.
+        app.world_mut().entity_mut(root).remove::<ThemeScope>();
+        let results = run(&mut app);
+        expect(&results, leaf, &transitional);
+        app.world_mut().remove_resource::<Md3TransitionalTheme>();
+        let results = run(&mut app);
+        expect(&results, leaf, &global);
+
+        // No fallback at all: None.
+        app.world_mut().remove_resource::<Md3Theme>();
+        let results = run(&mut app);
+        let (_, _, got) = results
+            .iter()
+            .find(|(candidate, _, _)| *candidate == leaf)
+            .expect("probe saw the target");
+        assert_eq!(*got, None);
     }
 }
