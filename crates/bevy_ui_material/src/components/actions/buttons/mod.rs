@@ -57,7 +57,10 @@ pub(crate) use systems::{
     sync_common_button_system, sync_fab_menu_system, sync_fab_menu_tab_stops, sync_fab_system,
     sync_icon_button_system,
 };
-pub use systems::{sync_action_hover_elevations_system, sync_outlined_button_focus_borders_system};
+pub use systems::{
+    OutlinedBorderFingerprint, sync_action_hover_elevations_system,
+    sync_outlined_button_focus_borders_system,
+};
 pub use types::{
     MIN_ACTION_TARGET_DP, Md3ActionShape, Md3ButtonShape, Md3ButtonSize, Md3ButtonVariant,
     Md3HoverElevation, Md3IconAlignment, Md3TapTargetSize, ToggleState, scaled_icon_gap_dp,

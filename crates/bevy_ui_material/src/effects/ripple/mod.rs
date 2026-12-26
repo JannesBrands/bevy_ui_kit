@@ -27,14 +27,18 @@
 //! shader scales Flutter's logical `+5` overshoot by the matching
 //! `scale_factor` uniform ([`ripple_scale_factor`]).
 
+mod attach;
 mod elevation;
+mod idle;
 mod material;
 mod state;
 mod systems;
 
+pub use attach::attach_md3_ripple_materials_system;
 pub use elevation::{
     HOVER_ELEVATION_EASING, HOVER_ELEVATION_TRANSITION_SECS, Md3ElevationTransition,
 };
+pub use idle::RippleUpdateLocals;
 pub use material::{
     MD3_RIPPLE_WGSL, Md3RippleMaterial, Md3RippleShaderHandle, register_md3_ripple_shader,
 };
@@ -52,8 +56,7 @@ pub use state::{
 };
 pub(crate) use systems::advance_md3_touch_long_press;
 pub use systems::{
-    attach_md3_ripple_materials_system, on_md3_ripple_pressed, on_md3_ripple_released,
-    update_md3_ripple_materials_system,
+    on_md3_ripple_pressed, on_md3_ripple_released, update_md3_ripple_materials_system,
 };
 
 #[cfg(test)]

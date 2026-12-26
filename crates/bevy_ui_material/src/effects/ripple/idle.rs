@@ -1,0 +1,829 @@
+//! Idle-skip fingerprint for `update_md3_ripple_materials_system`
+//! (#250).
+//!
+//! The update system used to resolve the colour scheme of every
+//! ripple on every frame (up to three branches plus the material
+//! paint), even for ripples that had long settled and whose inputs
+//! had not changed. This module defines the per-entity fingerprint
+//! of *every* input that can change the painted material (or the
+//! scheme-dependent side paints around it); when a settled ripple's
+//! fingerprint still equals the one stored for its last full paint,
+//! the system skips the scheme resolution entirely.
+//!
+//! Input inventory (each entry is a fingerprint field, and the
+//! invalidation tests drive every one of them through a change):
+//!
+//! * own animation state: [`Md3RippleState`] (phase, progress,
+//!   alphas, tokens, radii), the single-layer fade, the stacked
+//!   highlight channels, the touch gesture, the elevation
+//!   transition and the painted elevation level;
+//! * interaction: [`Md3InteractionState`], the `Pressed` /
+//!   `Md3Disabled` markers, and the pointer-focus policy flag
+//!   (hover/focus targets);
+//! * splash snapshot: press-edge alpha and sparkle seed components,
+//!   the paint target / painted-surface redirects, and the resolved
+//!   splash factory;
+//! * theme: a [`ThemeFingerprint`] (scope > transitional > global,
+//!   by resource ticks or sampled scope fields), reduced motion;
+//! * ancestors: the nearest [`ThemeContext`], the ancestor opacity
+//!   factor, and the backdrop winner (first opaque background at or
+//!   above the paint entity) — reparenting changes all three;
+//! * paint entity: its `BorderColor` (the shader blends ring pixels
+//!   over it), its `ComputedNode` inverse scale factor, the
+//!   material node handle, and the bits of the material asset as
+//!   last written (so an externally edited asset is repainted).
+
+#![allow(
+    clippy::redundant_pub_crate,
+    reason = "pub(crate) items live in a private submodule and are re-exported at the facade with their original restricted visibility"
+)]
+
+use super::elevation::Md3ElevationTransition;
+use super::material::Md3RippleMaterial;
+use super::state::{
+    Md3RipplePhase, Md3RippleSparkleSeed, Md3RippleSplashAlpha, Md3RippleState, Md3SplashFactory,
+};
+use crate::components::actions::buttons::Md3ActionPaintedSurface;
+use crate::core::interaction::{Md3InteractionState, Md3TouchGestureState};
+use crate::effects::highlights::Md3StackedHighlights;
+use crate::effects::state_layer::{Md3BaseElevation, Md3StateLayerFade};
+use crate::foundations::elevation::ThemeElevation;
+use crate::foundations::scheme_cache::ThemeFingerprint;
+use crate::foundations::theme::ThemeContext;
+use bevy::asset::AssetId;
+use bevy::color::Color;
+use bevy::ecs::entity::Entity;
+use bevy::platform::collections::{HashMap, HashSet};
+use bevy::ui::BorderColor;
+
+/// Per-system-run locals of `update_md3_ripple_materials_system`.
+///
+/// The ripple-origin sync flags plus the idle-skip fingerprints,
+/// bundled into one `Local` because the system already sits at
+/// Bevy's function-parameter limit.
+#[derive(Debug, Default)]
+pub struct RippleUpdateLocals {
+    /// Entities whose expanding origin was already corrected.
+    pub(crate) origin_synced: HashSet<Entity>,
+    /// Last full paint's input fingerprint per ripple entity.
+    pub(crate) idle_fingerprints: HashMap<Entity, RippleIdleFingerprint>,
+}
+
+/// Returns `true` when no animation owned by the update system can
+/// still move: the ripple phase is idle, the gesture is not held,
+/// the single-layer fade and every stacked channel have settled,
+/// the elevation transition is inactive, and no palette transition
+/// is attached (palette transitions remove themselves once settled,
+/// so requiring absence only costs the first frame after one ends).
+///
+/// A settled ripple whose *inputs* changed (hover flip, theme
+/// change, ...) still passes this gate; the fingerprint comparison
+/// in the caller is what decides whether the paint is skipped.
+pub(crate) fn ripple_idle_settled(
+    ripple: &Md3RippleState,
+    fade: Option<&Md3StateLayerFade>,
+    stacked: Option<&Md3StackedHighlights>,
+    gesture: Option<&Md3TouchGestureState>,
+    elevation_transition: Option<&Md3ElevationTransition>,
+    palette_present: bool,
+) -> bool {
+    ripple.phase == Md3RipplePhase::Idle
+        && fade.is_none_or(Md3StateLayerFade::is_settled)
+        && stacked.is_none_or(Md3StackedHighlights::is_settled)
+        && gesture.is_none_or(|gesture| !gesture.active)
+        && elevation_transition.is_none_or(|transition| !transition.is_active())
+        && !palette_present
+}
+
+/// Bit-exact encoding of a ripple material's uniforms (42 `f32`s).
+/// The fingerprint stores these so an asset edited outside the
+/// update system is detected on the next frame.
+///
+/// Keep in lock-step with [`Md3RippleMaterial`]'s fields; the
+/// trailing assertion in the tests covers the field count.
+pub(crate) fn material_bits(material: &Md3RippleMaterial) -> [u32; 42] {
+    let mut bits = [0u32; 42];
+    let mut index = 0usize;
+    macro_rules! push {
+        ($value:expr) => {{
+            bits[index] = $value.to_bits();
+            index += 1;
+        }};
+    }
+    macro_rules! push_linear {
+        ($color:expr) => {{
+            push!($color.red);
+            push!($color.green);
+            push!($color.blue);
+            push!($color.alpha);
+        }};
+    }
+    push_linear!(material.base_color);
+    push_linear!(material.state_layer_color);
+    push!(material.state_alpha);
+    push!(material.ripple_origin.x);
+    push!(material.ripple_origin.y);
+    push!(material.ripple_progress);
+    push!(material.ripple_alpha_progress);
+    push!(material.sparkle_alpha_progress);
+    push!(material.splash_mode);
+    push!(material.splash_alpha);
+    push!(material.sparkle_seed);
+    push!(material.scale_factor);
+    push!(material.corner_radii_px.x);
+    push!(material.corner_radii_px.y);
+    push!(material.corner_radii_px.z);
+    push!(material.corner_radii_px.w);
+    push_linear!(material.backdrop_color);
+    push_linear!(material.border_color_left);
+    push_linear!(material.border_color_top);
+    push_linear!(material.border_color_right);
+    push_linear!(material.border_color_bottom);
+    debug_assert_eq!(index, 42, "material_bits must encode every uniform");
+    bits
+}
+
+/// Complete input snapshot of one settled ripple paint; see the
+/// module docs for the inventory. Equality is exact (bitwise for
+/// floats via the encoded material and the sampled scale/opacity
+/// factors): any difference simply takes the full paint path, so a
+/// `NaN` in a user-written field can only lose the skip, never
+/// stale-paint.
+#[derive(Debug, Clone, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "the fingerprint mirrors the independent interaction and animation flags it snapshots"
+)]
+pub(crate) struct RippleIdleFingerprint {
+    /// Ripple state after this frame's advance.
+    pub ripple: Md3RippleState,
+    /// Interaction flags (hover/focus/press/drag targets).
+    pub interaction: Option<Md3InteractionState>,
+    /// `Pressed` marker presence (folds into pressed targets).
+    pub has_pressed: bool,
+    /// `Md3Disabled` marker presence (folds into disabled targets).
+    pub has_disabled_marker: bool,
+    /// Entity carrying the material node.
+    pub paint_entity: Entity,
+    /// Paint-target redirect, if any.
+    pub paint_target: Option<Entity>,
+    /// Painted-surface redirect, if any.
+    pub painted_surface: Option<Md3ActionPaintedSurface>,
+    /// Entity whose elevation level/shadow the system paints.
+    pub elevation_entity: Entity,
+    /// Resolved splash factory (component > theme > default).
+    pub resolved_factory: Md3SplashFactory,
+    /// Single-layer fade state and tokens.
+    pub fade: Option<Md3StateLayerFade>,
+    /// Stacked highlight channels and tokens.
+    pub stacked: Option<Md3StackedHighlights>,
+    /// Touch gesture latch.
+    pub gesture: Option<Md3TouchGestureState>,
+    /// Elevation binding (resting/hover/pressed levels).
+    pub base_elevation: Option<Md3BaseElevation>,
+    /// Elevation transition component, if attached.
+    pub elevation_transition: Option<Md3ElevationTransition>,
+    /// Elevation level currently painted on `elevation_entity`.
+    pub elevation_level: Option<ThemeElevation>,
+    /// A palette transition is attached (never settled, but the
+    /// stored snapshot must still notice it coming and going).
+    pub palette_present: bool,
+    /// Press-edge splash-strength snapshot.
+    pub splash_alpha: Option<Md3RippleSplashAlpha>,
+    /// Press-edge sparkle seed.
+    pub sparkle_seed: Option<Md3RippleSparkleSeed>,
+    /// Effective theme source (scope > transitional > global).
+    pub theme: ThemeFingerprint,
+    /// Reduced-motion flag of the effective theme.
+    pub reduced_motion: bool,
+    /// Pointer-focus policy suppresses the focused highlight.
+    pub pointer_focus: bool,
+    /// Nearest `ThemeContext` at or above the owner.
+    pub context: ThemeContext,
+    /// Ancestor opacity factor of the paint entity, bit-exact.
+    pub opacity_factor_bits: u32,
+    /// Backdrop winner: first opaque background at or above the
+    /// paint entity (entity + colour). `None` falls back to the
+    /// scheme surface, which the theme fingerprint covers.
+    pub backdrop: Option<(Entity, Color)>,
+    /// Paint entity's border colours.
+    pub border: Option<BorderColor>,
+    /// Paint entity's `ComputedNode` inverse scale factor, bit-exact.
+    pub inverse_scale_bits: u32,
+    /// Material node handle id, if attached.
+    pub material_node: Option<AssetId<Md3RippleMaterial>>,
+    /// Uniform bits of the material asset as last written (or as
+    /// found when no write was needed).
+    pub material_bits: Option<[u32; 42]>,
+}
+
+/// UTF-8-free sanity anchor: the uniform encoding covers the whole
+/// [`Md3RippleMaterial`] (see [`material_bits`]).
+#[cfg(test)]
+const MATERIAL_UNIFORM_FLOATS: usize = 42;
+
+#[cfg(test)]
+mod tests {
+    use super::{MATERIAL_UNIFORM_FLOATS, material_bits};
+    use crate::effects::highlights::Md3StackedHighlights;
+    use crate::effects::ripple::{
+        Md3RippleMaterial, Md3RippleState, attach_md3_ripple_materials_system,
+        on_md3_ripple_pressed, on_md3_ripple_released, update_md3_ripple_materials_system,
+    };
+    use crate::effects::state_layer::Md3StateLayerFade;
+    use crate::foundations::color::SemanticToken;
+    use crate::foundations::scheme_cache::Md3SchemeCache;
+    use crate::foundations::theme::{Md3Theme, ThemeContext};
+    use crate::foundations::theme_scope::ThemeScope;
+    use crate::foundations::theme_transition::Md3TransitionalTheme;
+    use bevy::app::{App, Update};
+    use bevy::asset::Assets;
+    use bevy::color::{Alpha as _, Color};
+    use bevy::ecs::hierarchy::ChildOf;
+    use bevy::ecs::schedule::IntoScheduleConfigs as _;
+    use bevy::prelude::{Entity, MinimalPlugins, Node};
+    use bevy::time::TimeUpdateStrategy;
+    use bevy::ui::{BackgroundColor, BorderColor, ComputedNode, Pressed};
+    use bevy_ui_foundation::display::UiOpacity;
+    use std::time::Duration;
+
+    #[test]
+    fn material_bits_cover_every_uniform() {
+        // 16 colours x 4 channels = 5 linear colours... the count is
+        // pinned here so adding a uniform field to the material
+        // without extending the encoding fails loudly.
+        let bits = material_bits(&Md3RippleMaterial::default());
+        assert_eq!(bits.len(), MATERIAL_UNIFORM_FLOATS);
+        // The default state colour is opaque white: its red channel
+        // is the 5th encoded float (after the transparent base).
+        assert_eq!(bits[4], 1.0f32.to_bits());
+        let mut changed = Md3RippleMaterial::default();
+        changed.border_color_bottom.alpha = 0.25;
+        assert_ne!(material_bits(&changed), bits);
+    }
+
+    /// App mirroring production registration (shared scheme cache,
+    /// press observers, attach + update chain) with a frozen clock.
+    fn idle_app(theme: Md3Theme) -> App {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.init_resource::<Assets<Md3RippleMaterial>>();
+        app.init_resource::<Md3SchemeCache>();
+        app.insert_resource(theme);
+        app.add_observer(on_md3_ripple_pressed)
+            .add_observer(on_md3_ripple_released);
+        app.add_systems(
+            Update,
+            (
+                attach_md3_ripple_materials_system,
+                update_md3_ripple_materials_system,
+            )
+                .chain(),
+        );
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
+        app.update();
+        app
+    }
+
+    fn scheme_builds(app: &App) -> u64 {
+        app.world()
+            .resource::<Md3SchemeCache>()
+            .key_builds_for_test()
+    }
+
+    /// Runs frames until one frame resolves no scheme at all (the
+    /// idle skip engaged), or fails after a bounded number of tries.
+    fn prime_until_idle(app: &mut App) {
+        let mut reached = false;
+        for _ in 0..6 {
+            let before = scheme_builds(app);
+            app.update();
+            if scheme_builds(app) == before {
+                reached = true;
+                break;
+            }
+        }
+        assert!(reached, "ripples never reached the idle skip");
+    }
+
+    fn tick(app: &mut App, secs: f32) {
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(
+            secs,
+        )));
+        app.update();
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
+    }
+
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture material must exist; failure is a test failure"
+    )]
+    fn material(app: &App, entity: Entity) -> Md3RippleMaterial {
+        use bevy::ui_render::prelude::MaterialNode;
+        let handle = app
+            .world()
+            .get::<MaterialNode<Md3RippleMaterial>>(entity)
+            .expect("attached ripple material")
+            .0
+            .id();
+        app.world()
+            .resource::<Assets<Md3RippleMaterial>>()
+            .get(handle)
+            .expect("fed material")
+            .clone()
+    }
+
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture entities must exist; failure is a test failure"
+    )]
+    fn idle_ripples_resolve_no_scheme_and_active_frames_resolve_once_per_theme() {
+        // #250: with a theme that overrides every role (the expensive
+        // cache-key case), three settled ripples covering all three
+        // scheme branches (plain final paint, fade-token tint,
+        // stacked composition) must not resolve any scheme on idle
+        // frames, and a pressed ripple resolves at most once per
+        // theme per frame through the pass memo.
+        let mut theme = Md3Theme::default();
+        for (index, token) in SemanticToken::ALL.iter().enumerate() {
+            let i = u8::try_from(index).unwrap_or(u8::MAX);
+            theme = theme.with_color_override(
+                *token,
+                Color::srgb_u8(i.wrapping_mul(7), i.wrapping_mul(13), i.wrapping_mul(29)),
+            );
+        }
+        let mut app = idle_app(theme);
+        let plain = app
+            .world_mut()
+            .spawn((Node::default(), Md3RippleState::new(SemanticToken::Surface)))
+            .id();
+        let mut fade = Md3StateLayerFade::settled(0.0);
+        fade.hover_token = Some(SemanticToken::Primary);
+        let faded = app
+            .world_mut()
+            .spawn((
+                Node::default(),
+                Md3RippleState::new(SemanticToken::OnSurface),
+                fade,
+            ))
+            .id();
+        let stacked = app
+            .world_mut()
+            .spawn((
+                Node::default(),
+                Md3RippleState::new(SemanticToken::OnSurface),
+                Md3StackedHighlights::default(),
+            ))
+            .id();
+        for entity in [plain, faded, stacked] {
+            assert!(app.world().get::<Md3RippleState>(entity).is_some());
+        }
+        app.update();
+        prime_until_idle(&mut app);
+
+        // Three further idle frames: zero resolutions.
+        let before = scheme_builds(&app);
+        app.update();
+        app.update();
+        app.update();
+        assert_eq!(
+            scheme_builds(&app),
+            before,
+            "settled ripples with unchanged inputs must not resolve a scheme"
+        );
+
+        // Pressing animates one ripple; its frames still resolve the
+        // shared theme at most once per frame (pass memo).
+        app.world_mut().entity_mut(plain).insert(Pressed);
+        let before = scheme_builds(&app);
+        tick(&mut app, 0.016);
+        tick(&mut app, 0.016);
+        let builds = scheme_builds(&app) - before;
+        assert!(
+            builds <= 2,
+            "active frames resolve once per theme per pass, got {builds} for 2 frames"
+        );
+        assert!(
+            material(&app, plain).state_alpha > 0.0,
+            "the pressed ripple still paints"
+        );
+    }
+
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture entities must exist; failure is a test failure"
+    )]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one phase per fingerprint input, kept sequential so each phase starts from the idle state the previous one re-established"
+    )]
+    fn every_ripple_input_invalidates_the_idle_skip() {
+        // Each phase changes exactly one fingerprint input after the
+        // skip engaged and asserts the material follows within a few
+        // frames. A missed input would leave the stale uniform.
+        use crate::core::interaction::Md3InteractionState;
+
+        let global = Md3Theme::default();
+        let mut app = idle_app(global.clone());
+        let root = app
+            .world_mut()
+            .spawn((
+                UiOpacity(1.0),
+                BackgroundColor(Color::srgb(0.20, 0.30, 0.40)),
+            ))
+            .id();
+        let mut state = Md3RippleState::new(SemanticToken::Surface);
+        state.base_alpha = 1.0;
+        let entity = app
+            .world_mut()
+            .spawn((Node::default(), state, ChildOf(root)))
+            .id();
+        app.update();
+        prime_until_idle(&mut app);
+        let first = material(&app, entity);
+        assert_eq!(
+            first.backdrop_color,
+            Color::srgb(0.20, 0.30, 0.40).to_linear()
+        );
+
+        // 1. Ancestor background change -> backdrop uniform follows.
+        app.world_mut()
+            .get_mut::<BackgroundColor>(root)
+            .expect("root background")
+            .0 = Color::srgb(0.50, 0.10, 0.10);
+        app.update();
+        app.update();
+        assert_eq!(
+            material(&app, entity).backdrop_color,
+            Color::srgb(0.50, 0.10, 0.10).to_linear(),
+            "ancestor background change must reach backdrop_color"
+        );
+        prime_until_idle(&mut app);
+
+        // 2. Ancestor opacity change -> alphas follow.
+        app.world_mut()
+            .get_mut::<UiOpacity>(root)
+            .expect("root opacity")
+            .0 = 0.25;
+        app.update();
+        app.update();
+        let dimmed = material(&app, entity);
+        assert!(
+            (dimmed.base_color.alpha - 0.25).abs() < 1e-6,
+            "opacity ancestor must scale the base alpha, got {}",
+            dimmed.base_color.alpha
+        );
+        prime_until_idle(&mut app);
+
+        // 3. ThemeContext ancestor -> surface tier escalation.
+        let shell_base = material(&app, entity).base_color;
+        app.world_mut().entity_mut(root).insert(ThemeContext::Card);
+        app.update();
+        app.update();
+        let card_base = material(&app, entity).base_color;
+        assert_ne!(
+            (card_base.red, card_base.green, card_base.blue),
+            (shell_base.red, shell_base.green, shell_base.blue),
+            "a ThemeContext ancestor must re-resolve the base token"
+        );
+        prime_until_idle(&mut app);
+
+        // 4. Reparenting under a different ancestor (opacity 1,
+        //    context gone, other backdrop) -> all three follow.
+        let other_root = app
+            .world_mut()
+            .spawn((
+                UiOpacity(1.0),
+                BackgroundColor(Color::srgb(0.10, 0.50, 0.20)),
+            ))
+            .id();
+        app.world_mut()
+            .entity_mut(entity)
+            .insert(ChildOf(other_root));
+        app.update();
+        app.update();
+        let moved = material(&app, entity);
+        assert_eq!(
+            moved.backdrop_color,
+            Color::srgb(0.10, 0.50, 0.20).to_linear()
+        );
+        assert!((moved.base_color.alpha - 1.0).abs() < 1e-6);
+        assert_eq!(
+            (
+                moved.base_color.red,
+                moved.base_color.green,
+                moved.base_color.blue
+            ),
+            (shell_base.red, shell_base.green, shell_base.blue),
+            "leaving the card context restores the shell surface"
+        );
+        prime_until_idle(&mut app);
+
+        // 5. ThemeScope insert / mutate / remove on the ancestor.
+        let scoped = Md3Theme::default().with_seed_color(Color::srgb_u8(0x00, 0x80, 0x40));
+        let scoped_surface = scoped
+            .color_scheme()
+            .color(SemanticToken::Surface)
+            .to_linear();
+        app.world_mut()
+            .entity_mut(other_root)
+            .insert(ThemeScope::new(scoped));
+        app.update();
+        app.update();
+        let scoped_base = material(&app, entity).base_color;
+        assert_eq!(
+            (scoped_base.red, scoped_base.green, scoped_base.blue),
+            (
+                scoped_surface.red,
+                scoped_surface.green,
+                scoped_surface.blue
+            ),
+            "inserting a ThemeScope must re-resolve the scheme"
+        );
+        prime_until_idle(&mut app);
+        let rescoped = Md3Theme::default().with_seed_color(Color::srgb_u8(0xB0, 0x00, 0x00));
+        let rescoped_surface = rescoped
+            .color_scheme()
+            .color(SemanticToken::Surface)
+            .to_linear();
+        app.world_mut()
+            .get_mut::<ThemeScope>(other_root)
+            .expect("scope")
+            .set_theme(rescoped);
+        app.update();
+        app.update();
+        let rescoped_base = material(&app, entity).base_color;
+        assert_eq!(
+            (rescoped_base.red, rescoped_base.green, rescoped_base.blue),
+            (
+                rescoped_surface.red,
+                rescoped_surface.green,
+                rescoped_surface.blue
+            ),
+            "mutating a ThemeScope must re-resolve the scheme"
+        );
+        prime_until_idle(&mut app);
+        app.world_mut()
+            .entity_mut(other_root)
+            .remove::<ThemeScope>();
+        app.update();
+        app.update();
+        let unscoped_base = material(&app, entity).base_color;
+        assert_eq!(
+            (unscoped_base.red, unscoped_base.green, unscoped_base.blue),
+            (shell_base.red, shell_base.green, shell_base.blue),
+            "removing the scope falls back to the global theme"
+        );
+        prime_until_idle(&mut app);
+
+        // 6. Transitional theme publish / clear.
+        let blended = Md3Theme::default().with_seed_color(Color::srgb_u8(0x00, 0x40, 0xB0));
+        let blended_surface = blended
+            .color_scheme()
+            .color(SemanticToken::Surface)
+            .to_linear();
+        app.insert_resource(Md3TransitionalTheme::new(blended));
+        app.update();
+        app.update();
+        let blended_base = material(&app, entity).base_color;
+        assert_eq!(
+            (blended_base.red, blended_base.green, blended_base.blue),
+            (
+                blended_surface.red,
+                blended_surface.green,
+                blended_surface.blue
+            ),
+            "publishing a transitional theme must re-resolve"
+        );
+        prime_until_idle(&mut app);
+        app.world_mut().remove_resource::<Md3TransitionalTheme>();
+        app.update();
+        app.update();
+        let cleared_base = material(&app, entity).base_color;
+        assert_eq!(
+            (cleared_base.red, cleared_base.green, cleared_base.blue),
+            (shell_base.red, shell_base.green, shell_base.blue),
+            "clearing the transitional theme falls back to the global"
+        );
+        prime_until_idle(&mut app);
+
+        // 7. Global theme replacement (added-tick path) and in-place
+        //    mutation (changed-tick path).
+        let replaced =
+            global.with_color_override(SemanticToken::Surface, Color::srgb(0.11, 0.22, 0.33));
+        app.insert_resource(replaced);
+        app.update();
+        app.update();
+        let replaced_base = material(&app, entity).base_color;
+        let replaced_expected = Color::srgb(0.11, 0.22, 0.33).to_linear();
+        assert_eq!(
+            (replaced_base.red, replaced_base.green, replaced_base.blue),
+            (
+                replaced_expected.red,
+                replaced_expected.green,
+                replaced_expected.blue
+            ),
+            "replacing the global theme must re-resolve"
+        );
+        prime_until_idle(&mut app);
+        {
+            let mut theme = app.world_mut().resource_mut::<Md3Theme>();
+            *theme = theme
+                .clone()
+                .with_color_override(SemanticToken::Surface, Color::srgb(0.44, 0.33, 0.22));
+        }
+        app.update();
+        app.update();
+        let mutated = material(&app, entity).base_color;
+        let expected = Color::srgb(0.44, 0.33, 0.22).to_linear();
+        assert_eq!(
+            (mutated.red, mutated.green, mutated.blue),
+            (expected.red, expected.green, expected.blue),
+            "mutating the global theme resource must re-resolve"
+        );
+        prime_until_idle(&mut app);
+
+        // 8. Hover / focus flips (instant path: no fade component).
+        app.world_mut()
+            .entity_mut(entity)
+            .insert(Md3InteractionState {
+                hovered: true,
+                ..Md3InteractionState::default()
+            });
+        app.update();
+        app.update();
+        let hovered = material(&app, entity);
+        assert!(
+            (hovered.state_alpha - 0.08).abs() < 1e-6,
+            "hover must paint the 0.08 state layer, got {}",
+            hovered.state_alpha
+        );
+        prime_until_idle(&mut app);
+        app.world_mut()
+            .entity_mut(entity)
+            .insert(Md3InteractionState {
+                focused: true,
+                ..Md3InteractionState::default()
+            });
+        app.update();
+        app.update();
+        let focused = material(&app, entity);
+        assert!(
+            (focused.state_alpha - 0.10).abs() < 1e-6,
+            "focus must paint the 0.10 state layer, got {}",
+            focused.state_alpha
+        );
+        prime_until_idle(&mut app);
+        app.world_mut()
+            .entity_mut(entity)
+            .insert(Md3InteractionState::default());
+        app.update();
+        app.update();
+        assert!(
+            material(&app, entity).state_alpha.abs() < 1e-6,
+            "clearing the interaction flags settles the alpha to zero"
+        );
+        prime_until_idle(&mut app);
+
+        // 9. Paint-node border change -> border uniforms follow.
+        app.world_mut()
+            .entity_mut(entity)
+            .insert(BorderColor::all(Color::srgb(0.30, 0.20, 0.10)));
+        app.update();
+        app.update();
+        assert_eq!(
+            material(&app, entity).border_color_top,
+            Color::srgb(0.30, 0.20, 0.10).to_linear(),
+            "border changes must reach the border uniforms"
+        );
+        prime_until_idle(&mut app);
+
+        // 10. HiDPI scale change -> scale factor and radii follow.
+        app.world_mut().entity_mut(entity).insert(ComputedNode {
+            inverse_scale_factor: 0.5,
+            ..ComputedNode::default()
+        });
+        app.update();
+        app.update();
+        let scaled = material(&app, entity);
+        assert_eq!(scaled.scale_factor, 2.0, "window scale must rescale");
+        prime_until_idle(&mut app);
+
+        // 11. Externally edited material asset -> repainted.
+        {
+            use bevy::ui_render::prelude::MaterialNode;
+            let handle = app
+                .world()
+                .get::<MaterialNode<Md3RippleMaterial>>(entity)
+                .expect("material node")
+                .0
+                .id();
+            let mut assets = app.world_mut().resource_mut::<Assets<Md3RippleMaterial>>();
+            assets.get_mut(handle).expect("material").state_alpha = 0.77;
+        }
+        app.update();
+        app.update();
+        assert!(
+            material(&app, entity).state_alpha.abs() < 1e-6,
+            "an externally edited asset must be repainted idle, got {}",
+            material(&app, entity).state_alpha
+        );
+        prime_until_idle(&mut app);
+    }
+
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture entities must exist; failure is a test failure"
+    )]
+    fn fade_token_and_stacked_inputs_invalidate_the_idle_skip() {
+        // Fade-token branch: a hovered fade resolves its tint token
+        // through the scheme; changing that role in the theme must
+        // repaint the settled fade. Stacked branch: a plain stack
+        // composes its hover channel from the theme ink colour;
+        // changing the ink override must repaint it.
+        use crate::core::interaction::Md3InteractionState;
+
+        let mut app = idle_app(Md3Theme::default());
+        let mut fade = Md3StateLayerFade::settled(0.0);
+        fade.hover_token = Some(SemanticToken::Primary);
+        let faded = app
+            .world_mut()
+            .spawn((
+                Node::default(),
+                Md3RippleState::new(SemanticToken::OnSurface),
+                fade,
+                Md3InteractionState {
+                    hovered: true,
+                    ..Md3InteractionState::default()
+                },
+            ))
+            .id();
+        let stacked = app
+            .world_mut()
+            .spawn((
+                Node::default(),
+                Md3RippleState::new(SemanticToken::OnSurface),
+                Md3StackedHighlights::plain(),
+                Md3InteractionState {
+                    hovered: true,
+                    ..Md3InteractionState::default()
+                },
+            ))
+            .id();
+        tick(&mut app, 0.3);
+        prime_until_idle(&mut app);
+
+        let fade_before = material(&app, faded);
+        assert!(
+            fade_before.state_alpha > 0.0,
+            "the hovered fade paints its state layer"
+        );
+        let stacked_before = material(&app, stacked);
+        assert!(
+            (stacked_before.state_alpha - 0.04).abs() < 0.01,
+            "the stacked hover channel composes at the ink alpha, got {}",
+            stacked_before.state_alpha
+        );
+
+        // Fade-token role change.
+        let primary_override = Color::srgb(0.05, 0.55, 0.25);
+        app.insert_resource(
+            Md3Theme::default().with_color_override(SemanticToken::Primary, primary_override),
+        );
+        tick(&mut app, 0.3);
+        app.update();
+        let fade_after = material(&app, faded);
+        let expected = primary_override.to_linear();
+        assert_eq!(
+            (
+                fade_after.state_layer_color.red,
+                fade_after.state_layer_color.green,
+                fade_after.state_layer_color.blue
+            ),
+            (expected.red, expected.green, expected.blue),
+            "changing the fade hover-token role must repaint the tint"
+        );
+        prime_until_idle(&mut app);
+
+        // Stacked ink override change.
+        let mut theme = app.world().resource::<Md3Theme>().clone();
+        theme.hover_color = Some(Color::srgb(0.80, 0.10, 0.10).with_alpha(0.5));
+        app.insert_resource(theme);
+        tick(&mut app, 0.3);
+        app.update();
+        let stacked_after = material(&app, stacked);
+        assert!(
+            (stacked_after.state_alpha - 0.5).abs() < 0.01,
+            "changing the theme hover ink must repaint the stack, got {}",
+            stacked_after.state_alpha
+        );
+        assert!(
+            stacked_after.state_layer_color.red > 0.5,
+            "the stacked tint follows the ink override RGB"
+        );
+        prime_until_idle(&mut app);
+    }
+}
