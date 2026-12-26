@@ -90,10 +90,9 @@ use bevy::ecs::entity::EntityHashMap;
 use bevy::ecs::system::Local;
 use bevy::math::{Rect, Vec2};
 use bevy::picking::events::PointerOver;
-use bevy::ui::{
-    BoxShadow, ComputedNode, GlobalZIndex, Overflow, OverrideClip, ShadowStyle, UiGlobalTransform,
-};
+use bevy::ui::{BoxShadow, ComputedNode, GlobalZIndex, Overflow, OverrideClip, UiGlobalTransform};
 use bevy::ui_widgets::Button;
+use bevy_ui_foundation::flutter_box_shadow;
 use bevy_ui_foundation::numeric::{finite_or, positive_or};
 use bevy_ui_foundation::{
     OverlayPortal, SELECTION_TOOLBAR_Z_INDEX, TextSelectionPolicy, UiBackdropFilter,
@@ -505,13 +504,12 @@ impl CupertinoDesktopTextSelectionToolbar {
                     ),
                     true,
                 ),
-                BoxShadow(vec![ShadowStyle {
-                    color: TEXT_SELECTION_DESKTOP_TOOLBAR_SHADOW_COLOR,
-                    x_offset: Val::Px(0.0),
-                    y_offset: Val::Px(4.0),
-                    spread_radius: Val::Px(0.5),
-                    blur_radius: Val::Px(10.0),
-                }]),
+                BoxShadow(vec![flutter_box_shadow(
+                    TEXT_SELECTION_DESKTOP_TOOLBAR_SHADOW_COLOR,
+                    Vec2::new(0.0, 4.0),
+                    10.0,
+                    0.5,
+                )]),
                 ChildOf(root),
             ))
             .id();
@@ -1785,13 +1783,14 @@ mod tests {
         let shadow = app.world().get::<BoxShadow>(children[0]).unwrap();
         assert_eq!(shadow.0.len(), 1);
         assert_eq!(
-            shadow.0[0].color,
-            TEXT_SELECTION_DESKTOP_TOOLBAR_SHADOW_COLOR
+            shadow.0[0],
+            flutter_box_shadow(
+                TEXT_SELECTION_DESKTOP_TOOLBAR_SHADOW_COLOR,
+                Vec2::new(0.0, 4.0),
+                10.0,
+                0.5
+            )
         );
-        assert_eq!(shadow.0[0].blur_radius, Val::Px(10.0));
-        assert_eq!(shadow.0[0].spread_radius, Val::Px(0.5));
-        assert_eq!(shadow.0[0].x_offset, Val::Px(0.0));
-        assert_eq!(shadow.0[0].y_offset, Val::Px(4.0));
         // Four policy-retained rows (Cut/Copy/Paste/Select All),
         // full width at the Flutter button padding.
         let buttons = find_all::<CupertinoTextSelectionToolbarButton>(&mut app);

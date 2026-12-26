@@ -26,15 +26,17 @@ use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::system::Commands;
+use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::{BackgroundColor, Text, TextColor};
 use bevy::text::{FontSize, Justify, LetterSpacing, LineHeight, TextFont, TextLayout};
 use bevy::ui::{
     AlignItems, BorderRadius, BoxShadow, Checked, FlexDirection, InteractionDisabled,
-    JustifyContent, Node, Outline, Overflow, PositionType, ShadowStyle, UiRect, UiTransform, Val,
+    JustifyContent, Node, Outline, Overflow, PositionType, UiRect, UiTransform, Val,
 };
 use bevy::ui_widgets::{RadioButton as UiRadioButton, RadioGroup as UiRadioGroup};
+use bevy_ui_foundation::flutter_box_shadow;
 
 mod observers;
 mod paint;
@@ -1244,20 +1246,18 @@ impl CupertinoSlidingSegmentedControl {
             // (`:1493-1496`, approximated as the node's `Outline`).
             Outline::new(Val::Px(0.5), Val::Px(0.5), Color::srgba_u8(0, 0, 0, 10)),
             BoxShadow(vec![
-                ShadowStyle {
-                    color: Color::srgba_u8(0, 0, 0, 0x1F),
-                    x_offset: Val::Px(0.0),
-                    y_offset: Val::Px(3.0),
-                    spread_radius: Val::Px(0.0),
-                    blur_radius: Val::Px(8.0),
-                },
-                ShadowStyle {
-                    color: Color::srgba_u8(0, 0, 0, 0x0A),
-                    x_offset: Val::Px(0.0),
-                    y_offset: Val::Px(3.0),
-                    spread_radius: Val::Px(0.0),
-                    blur_radius: Val::Px(1.0),
-                },
+                flutter_box_shadow(
+                    Color::srgba_u8(0, 0, 0, 0x1F),
+                    Vec2::new(0.0, 3.0),
+                    8.0,
+                    0.0,
+                ),
+                flutter_box_shadow(
+                    Color::srgba_u8(0, 0, 0, 0x0A),
+                    Vec2::new(0.0, 3.0),
+                    1.0,
+                    0.0,
+                ),
             ]),
             Pickable::IGNORE,
             ChildOf(root),

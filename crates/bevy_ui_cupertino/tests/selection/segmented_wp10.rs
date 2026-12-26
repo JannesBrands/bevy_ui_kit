@@ -31,10 +31,12 @@ use bevy::ui::{
 use bevy::ui_widgets::{Button, RadioButton, RadioGroup, ValueChange};
 
 use bevy_a11y::AccessibilityNode;
+
 use bevy_ui_cupertino::components::selection::{
     CupertinoControlPart, CupertinoSegmentedChanged, CupertinoSegmentedControlState,
     CupertinoSlidingSegmentedControl, CupertinoSlidingSegmentedControlState,
 };
+use bevy_ui_foundation::flutter_box_shadow;
 
 use bevy_ui_cupertino::foundation::{TextScaler, UiOpacity};
 use bevy_ui_cupertino::foundations::CupertinoBrightness;
@@ -760,12 +762,13 @@ fn sliding_thumb_and_separator_geometry_match_flutter() {
         .get::<BoxShadow>()
         .expect("thumb shadows");
     assert_eq!(shadows.0.len(), 2);
-    assert_eq!(shadows.0[0].color, Color::srgba_u8(0, 0, 0, 0x1F));
-    assert_eq!(shadows.0[0].y_offset, Val::Px(3.0));
-    assert_eq!(shadows.0[0].blur_radius, Val::Px(8.0));
-    assert_eq!(shadows.0[1].color, Color::srgba_u8(0, 0, 0, 0x0A));
-    assert_eq!(shadows.0[1].y_offset, Val::Px(3.0));
-    assert_eq!(shadows.0[1].blur_radius, Val::Px(1.0));
+    for (shadow, (alpha, blur)) in shadows.0.iter().zip([(0x1F, 8.0), (0x0A, 1.0)]) {
+        let color = Color::srgba_u8(0, 0, 0, alpha);
+        assert_eq!(
+            *shadow,
+            flutter_box_shadow(color, Vec2::new(0.0, 3.0), blur, 0.0)
+        );
+    }
     let outline = app
         .world()
         .entity(thumb)

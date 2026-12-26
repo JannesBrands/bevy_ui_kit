@@ -30,6 +30,8 @@ use bevy::ui::{
 };
 use bevy_a11y::AccessibilityNode;
 
+use bevy_ui_foundation::flutter_box_shadow;
+
 use bevy_ui_cupertino::components::actions::{
     CUPERTINO_CONTEXT_MENU_ACTION_HEIGHT_DP, CUPERTINO_CONTEXT_MENU_ANIMATION_OPENS_AT,
     CUPERTINO_CONTEXT_MENU_BARRIER_RGB, CUPERTINO_CONTEXT_MENU_POPUP_SECS,
@@ -537,15 +539,16 @@ fn context_menu_stages_preview_then_popup() {
             .world()
             .get::<BoxShadow>(preview)
             .expect("preview shadow");
-        assert!(
-            f32::mul_add(64.0 / 255.0, -0.125, shadow.0[0].color.alpha()).abs() < 1e-5,
-            "shadow alpha at 100 ms: {}",
-            shadow.0[0].color.alpha()
-        );
-        assert!(
-            matches!(shadow.0[0].blur_radius, Val::Px(blur) if 10.0f32.mul_add(-0.125, blur).abs() < 1e-4),
-            "shadow blur at 100 ms: {:?}",
-            shadow.0[0].blur_radius
+        // An eighth of the end shadow, converted to Bevy.
+        assert_eq!(
+            shadow.0[0],
+            flutter_box_shadow(
+                Color::srgba(0.0, 0.0, 0.0, 64.0 / 255.0 * state.preview_shadow_factor()),
+                Vec2::ZERO,
+                10.0 * state.preview_shadow_factor(),
+                0.5 * state.preview_shadow_factor(),
+            ),
+            "shadow at 100 ms"
         );
     }
 
@@ -883,9 +886,15 @@ fn preview_surface_scrollable_sheet_and_pressed_row_paint() {
     );
     let shadow = world.get::<BoxShadow>(surface).expect("end box shadow");
     assert_eq!(shadow.0.len(), 1);
-    assert_eq!(shadow.0[0].color.alpha(), 64.0 / 255.0);
-    assert_eq!(shadow.0[0].blur_radius, Val::Px(10.0));
-    assert_eq!(shadow.0[0].spread_radius, Val::Px(0.5));
+    assert_eq!(
+        shadow.0[0],
+        flutter_box_shadow(
+            Color::srgba(0.0, 0.0, 0.0, 64.0 / 255.0),
+            Vec2::ZERO,
+            10.0,
+            0.5
+        )
+    );
 
     // The sheet rows scroll inside a foundation ScrollView.
     let mut query = app

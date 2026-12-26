@@ -29,6 +29,7 @@ use bevy::input::ButtonState;
 use bevy::input::keyboard::{KeyCode, KeyboardInput};
 use bevy::input_focus::FocusedInput;
 use bevy::input_focus::tab_navigation::TabIndex;
+use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::picking::events::{
     PointerCancel, PointerDrag, PointerDragStart, PointerPress, PointerRelease,
@@ -39,12 +40,13 @@ use bevy::prelude::BackgroundColor;
 use bevy::time::Time;
 use bevy::ui::{
     AlignItems, BorderRadius, BoxShadow, ComputedNode, InteractionDisabled, Node, PositionType,
-    ShadowStyle, UiGlobalTransform, UiRect, Val,
+    UiGlobalTransform, UiRect, Val,
 };
 use bevy::ui_widgets::{
     Button, Slider, SliderOrientation, SliderRange, SliderStep, SliderThumb, SliderValue,
     TrackClick, ValueChange,
 };
+use bevy_ui_foundation::flutter_box_shadow;
 use bevy_ui_foundation::{ControlledSync, KeyboardScrollExempt};
 
 /// Spawns the slider subtree and returns the root entity.
@@ -248,27 +250,9 @@ pub(super) fn spawn_slider(
         BackgroundColor(theme.resolved_color(&state.thumb_color)),
         CupertinoBgColor(state.thumb_color),
         BoxShadow(vec![
-            ShadowStyle {
-                color: Color::srgba_u8(0, 0, 0, 38),
-                x_offset: Val::Px(0.0),
-                y_offset: Val::Px(3.0),
-                spread_radius: Val::Px(0.0),
-                blur_radius: Val::Px(8.0),
-            },
-            ShadowStyle {
-                color: Color::srgba_u8(0, 0, 0, 41),
-                x_offset: Val::Px(0.0),
-                y_offset: Val::Px(1.0),
-                spread_radius: Val::Px(0.0),
-                blur_radius: Val::Px(1.0),
-            },
-            ShadowStyle {
-                color: Color::srgba_u8(0, 0, 0, 26),
-                x_offset: Val::Px(0.0),
-                y_offset: Val::Px(3.0),
-                spread_radius: Val::Px(0.0),
-                blur_radius: Val::Px(1.0),
-            },
+            flutter_box_shadow(Color::srgba_u8(0, 0, 0, 38), Vec2::new(0.0, 3.0), 8.0, 0.0),
+            flutter_box_shadow(Color::srgba_u8(0, 0, 0, 41), Vec2::new(0.0, 1.0), 1.0, 0.0),
+            flutter_box_shadow(Color::srgba_u8(0, 0, 0, 26), Vec2::new(0.0, 3.0), 1.0, 0.0),
         ]),
         Pickable::IGNORE,
         ChildOf(inner),

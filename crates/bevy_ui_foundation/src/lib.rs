@@ -145,7 +145,7 @@ pub use display::{
     UiTextAlign, UiTextBaseFontSize, UiTextBaseStyle, UiTextLimits, UiTextLocale, UiTextOverflow,
     UiTextSectionState, UiTextSpan, UiTextTruncationState, UiTextWidthBasis,
     apply_ui_text_limits_system, center_icon_glyph, compose_text_scale, copy_selectable_selection,
-    effective_opacity_of, grapheme_hit_at_pointer, grapheme_hit_from_glyphs,
+    effective_opacity_of, flutter_box_shadow, grapheme_hit_at_pointer, grapheme_hit_from_glyphs,
     grapheme_index_from_glyphs, is_selection_handle, minimal_caret_scroll_offset_x,
     minimal_caret_scroll_offset_y, nearest_text_scaler, nearest_ui_default_text_style,
     nearest_ui_directionality, propagate_opacity_system, register_clip_corner_shader,

@@ -29,7 +29,8 @@ use crate::foundations::theme::{CupertinoBgColor, CupertinoIconColor, CupertinoT
 use bevy::ecs::change_detection::{DetectChanges, DetectChangesMut, Mut};
 use bevy::ecs::query::{Added, Changed, With, Without};
 use bevy::text::{FontWeight, LetterSpacing};
-use bevy::ui::{BoxShadow, ShadowStyle};
+use bevy::ui::BoxShadow;
+use bevy_ui_foundation::flutter_box_shadow;
 use bevy_ui_foundation::numeric::positive_or;
 use bevy_ui_foundation::{PointerSpace, SafeAreaInsets, TickerGate};
 
@@ -1082,20 +1083,17 @@ pub fn step_cupertino_context_menu_system(
                 );
             }
             let shadow_factor = state.preview_shadow_factor();
-            let shadow_style = ShadowStyle {
-                color: Color::srgba(
+            let shadow_style = flutter_box_shadow(
+                Color::srgba(
                     0.0,
                     0.0,
                     0.0,
                     CUPERTINO_CONTEXT_MENU_PREVIEW_SHADOW_ALPHA * shadow_factor,
                 ),
-                x_offset: Val::Px(0.0),
-                y_offset: Val::Px(0.0),
-                spread_radius: Val::Px(
-                    CUPERTINO_CONTEXT_MENU_PREVIEW_SHADOW_SPREAD_DP * shadow_factor,
-                ),
-                blur_radius: Val::Px(CUPERTINO_CONTEXT_MENU_PREVIEW_SHADOW_BLUR_DP * shadow_factor),
-            };
+                Vec2::new(0.0, 0.0),
+                CUPERTINO_CONTEXT_MENU_PREVIEW_SHADOW_BLUR_DP * shadow_factor,
+                CUPERTINO_CONTEXT_MENU_PREVIEW_SHADOW_SPREAD_DP * shadow_factor,
+            );
             match shadows.get_mut(surface) {
                 Ok(mut shadow) if shadow.0.first() != Some(&shadow_style) => {
                     match shadow.0.first_mut() {
