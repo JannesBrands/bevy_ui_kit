@@ -3,7 +3,7 @@ use super::common::{
     test_app_with_communication, text_token,
 };
 
-use super::{elevation_level, visible_arc_ticks};
+use super::elevation_level;
 
 use bevy::app::App;
 use bevy::color::Color;
@@ -26,8 +26,8 @@ use bevy_ui_material::components::communication::{
 use bevy_ui_material::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3LiveRegion};
 use bevy_ui_material::foundations::elevation::ElevationLevel;
 
-use bevy_ui_material::Md3CircularArcPaint;
 use bevy_ui_material::SemanticToken;
+use bevy_ui_material::{Md3CircularArcPaint, Md3FilledPolygonPaint};
 
 /// Counts dismissed snackbars for the system test.
 #[derive(Resource, Default)]
@@ -302,8 +302,8 @@ fn find_text_node(app: &App, root: Entity, needle: &str) -> Option<Entity> {
 /// slots must use the Material Symbols font, and the banner message keeps
 /// the SDK `bodyMedium` token line box.
 ///
-/// Sources: `_LoadingArcPainter` (`search_anchor.dart` sibling painters in the
-/// gallery), `SnackBar.showCloseIcon` (`snack_bar.dart`), `MaterialBanner`'s
+/// Sources: the loading indicator paint, `SnackBar.showCloseIcon`
+/// (`snack_bar.dart`), `MaterialBanner`'s
 /// SDK `contentTextStyle` default `bodyMedium` (14 sp / 20 sp,
 /// `banner.dart:518` — not the gallery's `height: 1.25` override), and the
 /// determinate `_CircularProgressIndicatorPainter` stroke.
@@ -314,16 +314,21 @@ fn communication_arcs_icons_and_banner_line_box_match_flutter() {
     let loading = spawn_widget_frame(&mut app, |commands, parent, theme| {
         Md3LoadingIndicator::contained().spawn(commands, parent, theme)
     });
-    let orb = children_of(&app, loading).first().copied().expect("orb");
-    // Tick arc, not a border ring: 48 ticks, the 298° window visible (40),
-    // each tick 4.5 dp wide × 3.5 dp (the orb stroke).
-    assert_eq!(visible_arc_ticks(&app, orb), 40);
-    let orb_tick = children_of(&app, orb)
+    // One filled-polygon paint node filling the 48 dp container, in the
+    // contained content role; no tick children.
+    let paint_node = children_of(&app, loading)
         .first()
         .copied()
-        .expect("loading tick");
-    assert_px(node(&app, orb_tick).width, 4.5);
-    assert_px(node(&app, orb_tick).height, 3.5);
+        .expect("loading paint node");
+    assert_px(node(&app, paint_node).width, 48.0);
+    assert_px(node(&app, paint_node).height, 48.0);
+    assert!(children_of(&app, paint_node).is_empty());
+    let fill = app
+        .world()
+        .get::<Md3FilledPolygonPaint>(paint_node)
+        .expect("filled polygon paint");
+    assert_eq!(fill.fill_token, Some(SemanticToken::OnPrimaryContainer));
+    assert!(fill.bound_radius_dp > 14.0);
 
     let refresh = spawn_widget_frame(&mut app, |commands, parent, theme| {
         Md3RefreshIndicator::new().spawn(commands, parent, theme)

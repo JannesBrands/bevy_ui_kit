@@ -6,6 +6,7 @@
 //! [`crate::Md3CorePlugin`] only when `RenderPlugin` is present.
 
 pub mod circular_arc;
+pub mod filled_polygon;
 pub mod highlights;
 pub mod ripple;
 pub mod shape_morph;
@@ -15,6 +16,12 @@ pub use circular_arc::{
     MD3_CIRCULAR_ARC_WGSL, Md3CircularArcMaterial, Md3CircularArcPaint, Md3CircularArcShaderHandle,
     attach_md3_circular_arc_materials_system, register_md3_circular_arc_shader,
     update_md3_circular_arc_materials_system,
+};
+pub use filled_polygon::{
+    MD3_FILLED_POLYGON_MAX_POINTS, MD3_FILLED_POLYGON_WGSL, Md3FilledPolygonMaterial,
+    Md3FilledPolygonPaint, Md3FilledPolygonShaderHandle,
+    attach_md3_filled_polygon_materials_system, register_md3_filled_polygon_shader,
+    update_md3_filled_polygon_materials_system,
 };
 pub use highlights::{
     Md3HighlightChannel, Md3MaxSplashes, Md3StackedHighlights, cleanup_md3_splash_children_system,

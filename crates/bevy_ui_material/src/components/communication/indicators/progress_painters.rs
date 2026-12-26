@@ -21,14 +21,14 @@ use bevy_ui_foundation::numeric::{fraction_or, positive_or};
 
 use crate::foundations::theme::{Md3SchemeCache, Md3Theme, ThemeBackgroundColor, resolve_scheme};
 
-use super::loading::sync_loading_arc_ticks_system;
-use super::loading_geometry::CIRCULAR_WAVE_DOT_COUNT;
+use super::loading::sync_loading_paint_system;
 use super::progress_nodes::{
     Md3ProgressArcTick, Md3ProgressCircularWaveDot, Md3ProgressRingNode, Md3ProgressWaveDot,
     circular_arc_tick_visible_arc, circular_reduced_motion_arc,
 };
 use super::progress_state::Md3ProgressState;
 use super::wave::{circular_wave_radius_dp, linear_wave_y_dp};
+use super::wave_geometry::CIRCULAR_WAVE_DOT_COUNT;
 
 /// Marker resource that makes the progress-runtime registration idempotent.
 ///
@@ -69,7 +69,7 @@ fn register_progress_runtime(world: &mut World) {
                 sync_progress_wave_nodes_system,
                 sync_circular_wave_dots_system,
                 animate_indeterminate_rings_system,
-                sync_loading_arc_ticks_system,
+                sync_loading_paint_system,
             )
                 .chain()
                 .before(UiSystems::Layout),

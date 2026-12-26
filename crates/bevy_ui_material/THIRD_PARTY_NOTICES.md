@@ -58,6 +58,20 @@ contributors retain copyright in their algorithms and notices. A copy of the
 Apache License 2.0 is included in `LICENSE-APACHE` and
 `assets/fonts/Apache-2.0.txt`.
 
+## AndroidX Graphics Shapes (Apache-2.0)
+
+The rounded-polygon, feature-matching, and morph code in
+`src/foundations/polygon/`, and the seven loading-indicator shapes in
+`src/foundations/polygon/shapes.rs`, are ports of androidx
+graphics-shapes and the Material 3 `MaterialShapes` definitions
+(Apache License 2.0):
+https://github.com/androidx/androidx (graphics-shapes)
+
+This is a Rust port/reimplementation; the upstream project and its
+contributors retain copyright in their algorithms and notices. A copy
+of the Apache License 2.0 is included in `LICENSE-APACHE` and
+`assets/fonts/Apache-2.0.txt`.
+
 ## Bundled fonts
 
 The `default-assets` feature embeds the Roboto and Noto Sans font binaries

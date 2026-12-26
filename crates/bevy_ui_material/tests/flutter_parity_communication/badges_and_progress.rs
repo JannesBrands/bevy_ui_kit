@@ -13,11 +13,10 @@ use bevy::ui::{BackgroundColor, BorderRadius};
 use bevy_ui_material::components::communication::{
     CIRCULAR_PROGRESS_SIZE_2024_DP, CIRCULAR_TRACK_PADDING_2024_DP, DEFAULT_TRACK_HEIGHT_DP,
     INDETERMINATE_DURATION_SECS, LARGE_BADGE_SIZE_DP, LINEAR_TRACK_RADIUS_2024_DP,
-    LOADING_SHAPE_CYCLE, MAX_BADGE_LABEL_CHARS, Md3Badge, Md3BadgeAlignment,
-    Md3BadgePhysicalCorner, Md3BadgeState, Md3LoadingIndicator, Md3ProgressEndStop,
-    Md3ProgressIndicator, Md3ProgressShape, Md3ProgressState, Md3ProgressStrokeAlign,
-    Md3RefreshIndicator, SMALL_BADGE_DIAMETER_DP, WAVE_DURATION_SECS,
-    WAVE_INDETERMINATE_FILL_DURATION_SECS,
+    MAX_BADGE_LABEL_CHARS, Md3Badge, Md3BadgeAlignment, Md3BadgePhysicalCorner, Md3BadgeState,
+    Md3LoadingIndicator, Md3ProgressEndStop, Md3ProgressIndicator, Md3ProgressShape,
+    Md3ProgressState, Md3ProgressStrokeAlign, Md3RefreshIndicator, SMALL_BADGE_DIAMETER_DP,
+    WAVE_DURATION_SECS, WAVE_INDETERMINATE_FILL_DURATION_SECS,
 };
 
 use bevy_ui_material::foundations::elevation::ElevationLevel;
@@ -362,22 +361,22 @@ fn loading_indicator_cycles_shape_morph() {
     let mut spinner = Md3LoadingIndicator::uncontained().build();
     assert!(spinner.is_active());
     assert!(!spinner.is_contained());
-    let initial_index = spinner.shape_index;
+    assert_eq!(spinner.shape_index(), 0);
     spinner.advance(1.0, false);
-    assert_eq!(
-        spinner.shape_index,
-        (initial_index + 1) % LOADING_SHAPE_CYCLE.len()
-    );
-    assert!(spinner.morph.progress.abs() < 1e-3);
+    assert_eq!(spinner.shape_index(), 1, "second morph 1 s in");
+    // Local time 0.35 s into morph 1: the spring is mid-flight.
+    assert!(spinner.spring_progress() > 0.5);
 
     let mut contained = Md3LoadingIndicator::contained().build();
     assert!(contained.is_contained());
     contained.advance(1.0, true);
-    assert!((contained.morph.progress - 1.0).abs() < 1e-3);
+    assert_eq!(contained.shape_index(), 0);
+    assert_eq!(contained.spring_progress(), 0.0);
 
     let mut paused = Md3LoadingIndicator::uncontained().inactive().build();
     paused.advance(1.0, false);
-    assert!(paused.morph.progress.abs() < 1e-3);
+    assert_eq!(paused.morph_elapsed_secs, 0.0);
+    assert_eq!(paused.spring_progress(), 0.0);
 }
 
 /// Ports `test/progress_indicator_test.dart` › `CircularProgressIndicator paint
