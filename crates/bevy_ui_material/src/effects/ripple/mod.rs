@@ -1197,6 +1197,56 @@ mod tests {
     }
 
     #[test]
+    fn inactive_stack_tints_the_splash_disc_with_the_pressed_layer() {
+        use crate::effects::Md3StackedHighlights;
+        use bevy::prelude::*;
+
+        // A tap pressed and released within one frame leaves every
+        // stacked channel at zero while the splash timeline keeps
+        // running. The shader reads the disc colour from the state
+        // layer RGB, and a fully inactive stack composes to
+        // transparent black — the disc must still take the pressed
+        // layer colour (Flutter's `_createSplash` overlay), not black.
+        let mut app = ripple_splash_app();
+        let scheme = crate::foundations::theme::Md3Theme::default().color_scheme();
+        let entity = app
+            .world_mut()
+            .spawn((
+                Node::default(),
+                Md3RippleState {
+                    base_token: SemanticToken::Surface,
+                    base_alpha: 0.0,
+                    state_layer_token: SemanticToken::OnSurface,
+                    ..Md3RippleState::new(SemanticToken::Surface)
+                },
+                Md3StackedHighlights::default()
+                    .with_hover_token(SemanticToken::OnSurface)
+                    .with_pressed_token(SemanticToken::Primary),
+            ))
+            .id();
+        app.update();
+        app.world_mut().entity_mut(entity).insert(bevy::ui::Pressed);
+        app.update();
+        app.world_mut().entity_mut(entity).remove::<bevy::ui::Pressed>();
+        tick_ripple_app(&mut app, 0.1);
+        let material = splash_material(&app, entity);
+        assert!(
+            material.state_alpha.abs() < 1.0e-6,
+            "no channel is active after the tap, got {}",
+            material.state_alpha
+        );
+        let expected = scheme.color(SemanticToken::Primary).to_linear();
+        assert!(
+            (material.state_layer_color.red - expected.red).abs() < 1.0e-6
+                && (material.state_layer_color.green - expected.green).abs() < 1.0e-6
+                && (material.state_layer_color.blue - expected.blue).abs() < 1.0e-6,
+            "disc tint is the pressed layer, got {:?} want {:?}",
+            material.state_layer_color,
+            expected
+        );
+    }
+
+    #[test]
     fn dragged_and_pressed_resolves_to_the_dragged_layer_in_both_paths() {
         use crate::core::interaction::Md3InteractionState;
         use crate::effects::state_layer::Md3StateLayerFade;

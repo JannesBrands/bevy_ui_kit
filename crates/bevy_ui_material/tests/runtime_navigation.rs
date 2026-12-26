@@ -224,6 +224,8 @@ mod tab_indicator_animation;
 mod tabs;
 #[path = "runtime_navigation/tabs_indicator_defaults.rs"]
 mod tabs_indicator_defaults;
+#[path = "runtime_navigation/tabs_touch.rs"]
+mod tabs_touch;
 #[path = "runtime_navigation/toolbar.rs"]
 mod toolbar;
 #[path = "runtime_navigation/tooltips.rs"]

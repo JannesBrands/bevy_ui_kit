@@ -312,6 +312,75 @@ pub(super) fn indicator_rect_at_value(
     }
 }
 
+/// Returns the indicator rect of a tap-initiated elastic slide at
+/// fractional controller `value` between integer tabs `from_index`
+/// (`TabController.previousIndex`) and `to_index` (`TabController.index`).
+///
+/// This is Flutter's `indexIsChanging` branch of
+/// `_IndicatorPainter._applyElasticEffect` (`material/tabs.dart`): the
+/// rect lerps directly between the two endpoint rects — across however
+/// many tabs the jump spans — with the overall change progress
+/// `1 − |to − value| / |to − from|` feeding the decelerating trailing
+/// edge and the accelerating leading edge. A two-tab jump therefore
+/// stretches across the whole distance instead of passing piecewise
+/// through the intermediate tab the way the linear effect (and a pager
+/// drag) does.
+pub(super) fn indicator_rect_elastic_tap(
+    layout: &TabLayout,
+    from_index: usize,
+    to_index: usize,
+    value: f32,
+    variant: Md3TabsVariant,
+    rtl: bool,
+    size: Option<Md3TabIndicatorSize>,
+    label_padding_dp: f32,
+    indicator_padding_x_dp: f32,
+) -> Option<(f32, f32)> {
+    let (a_left, a_width) = layout.indicator_rect_for(
+        from_index,
+        variant,
+        size,
+        label_padding_dp,
+        indicator_padding_x_dp,
+    )?;
+    let (b_left, b_width) = layout.indicator_rect_for(
+        to_index,
+        variant,
+        size,
+        label_padding_dp,
+        indicator_padding_x_dp,
+    )?;
+    if from_index == to_index {
+        return Some((a_left, a_width));
+    }
+    let delta = (usize_to_f32(to_index) - usize_to_f32(from_index)).abs();
+    let progress_left = if delta > 0.0 {
+        ((usize_to_f32(to_index) - value).abs() / delta).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let tab_change_progress = 1.0 - progress_left;
+    // Increasing indices move right in LTR and left in RTL, like the
+    // piecewise elastic branch above.
+    let moving_right = (usize_to_f32(to_index) >= value) != rtl;
+    let (left_fraction, right_fraction) = if moving_right {
+        (
+            elastic_accelerate(tab_change_progress),
+            elastic_decelerate(tab_change_progress),
+        )
+    } else {
+        (
+            elastic_decelerate(tab_change_progress),
+            elastic_accelerate(tab_change_progress),
+        )
+    };
+    let left = f32::mul_add(b_left - a_left, left_fraction, a_left);
+    let a_right = a_left + a_width;
+    let b_right = b_left + b_width;
+    let right = f32::mul_add(b_right - a_right, right_fraction, a_right);
+    Some((left, (right - left).max(0.0)))
+}
+
 /// Writes an in-flight indicator rect into `node`.
 pub(super) fn set_tab_indicator_slide_geometry(
     node: &mut Node,
@@ -377,6 +446,29 @@ pub(super) fn reset_tab_indicator_node(
                 node.width = Val::Auto;
             }
         }
+    }
+}
+
+/// Resolves the state-layer overlay roles of a tab as
+/// `(hover/focus, pressed)` (`_TabsPrimaryDefaultsM3` /
+/// `_TabsSecondaryDefaultsM3.overlayColor`, `material/tabs.dart`):
+/// a primary tab presses with `primary` on every tab and hovers or
+/// focuses with `primary` only while selected (`onSurface`
+/// otherwise); a secondary tab always uses `onSurface`.
+pub(super) const fn tab_overlay_tokens(
+    variant: Md3TabsVariant,
+    selected: bool,
+) -> (SemanticToken, SemanticToken) {
+    match variant {
+        Md3TabsVariant::Primary => (
+            if selected {
+                SemanticToken::Primary
+            } else {
+                SemanticToken::OnSurface
+            },
+            SemanticToken::Primary,
+        ),
+        Md3TabsVariant::Secondary => (SemanticToken::OnSurface, SemanticToken::OnSurface),
     }
 }
 
@@ -516,3 +608,81 @@ pub(super) fn sync_tab_indicator_token(
         commands.entity(entity).try_remove::<ThemeBackgroundColor>();
     }
 }
+
+#[cfg(test)]
+#[allow(clippy::expect_used, reason = "unit-test fixture rect must exist; failure is a test failure")]
+mod tests {
+    use super::{
+        Md3TabIndicatorSize, Md3TabsVariant, TabLayout, TabLayoutRect, indicator_rect_elastic_tap,
+    };
+
+    /// Three 120 dp tabs with 40 dp labels: resting label rects are
+    /// `[40, 80]`, `[160, 200]` and `[280, 320]`.
+    fn layout() -> TabLayout {
+        TabLayout {
+            rects: (0..3)
+                .map(|index| TabLayoutRect {
+                    index,
+                    left: crate::usize_to_f32(index) * 120.0,
+                    width: 120.0,
+                    label_width: 40.0,
+                })
+                .collect(),
+            content_width: 360.0,
+        }
+    }
+
+    fn rect(layout: &TabLayout, from: usize, to: usize, value: f32) -> (f32, f32) {
+        indicator_rect_elastic_tap(
+            layout,
+            from,
+            to,
+            value,
+            Md3TabsVariant::Primary,
+            false,
+            Some(Md3TabIndicatorSize::Label),
+            16.0,
+            0.0,
+        )
+        .expect("rect")
+    }
+
+    #[test]
+    fn elastic_tap_stretches_directly_between_the_endpoint_tabs() {
+        // Flutter at 100 ms of the 300 ms `Curves.ease`: ease(1/3) =
+        // 0.5759, so the fractional value of a 0 -> 2 jump is 1.1518 and
+        // `tabChangeProgress` is the same 0.5759 (tabsDelta = 2).
+        // accelerate(0.5759) = 0.382, decelerate(0.5759) = 0.786.
+        let layout = layout();
+        let (left, width) = rect(&layout, 0, 2, 1.1518);
+        let expected_left = 240.0f32.mul_add(0.382, 40.0);
+        let expected_right = 240.0f32.mul_add(0.786, 80.0);
+        assert!(
+            (left - expected_left).abs() < 0.5,
+            "left {left} vs {expected_left}"
+        );
+        assert!(
+            (width - (expected_right - expected_left)).abs() < 1.0,
+            "width {width} spans both tabs instead of following the middle one"
+        );
+
+        // Backward over two tabs mirrors the edges.
+        let (left, width) = rect(&layout, 2, 0, 0.8482);
+        let expected_left = 240.0f32.mul_add(-0.786, 280.0);
+        let expected_right = 240.0f32.mul_add(-0.382, 320.0);
+        assert!((left - expected_left).abs() < 0.5, "left {left}");
+        assert!(
+            (width - (expected_right - expected_left)).abs() < 1.0,
+            "width {width}"
+        );
+
+        // Ends coincide with the resting rects, and a one-tab jump at
+        // the same progress is the direct lerp's narrower stretch.
+        assert_eq!(rect(&layout, 0, 2, 0.0), (40.0, 40.0));
+        assert_eq!(rect(&layout, 0, 2, 2.0), (280.0, 40.0));
+        let (left, width) = rect(&layout, 0, 1, 0.5759);
+        assert!((left - 120.0f32.mul_add(0.382, 40.0)).abs() < 0.5, "left {left}");
+        assert!((width - 120.0f32.mul_add(0.786 - 0.382, 40.0)).abs() < 1.0);
+    }
+}
+

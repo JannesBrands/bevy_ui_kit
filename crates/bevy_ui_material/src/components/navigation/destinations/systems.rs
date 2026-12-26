@@ -22,6 +22,7 @@ use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRingPolicy, Md3Keyboar
 use crate::core::events::{DismissReason, Md3Dismissed};
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::{Md3Disabled, Md3Selected};
+use crate::effects::Md3RippleState;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::safe_area_sync::Md3SafeAreaPolicy;
 use crate::foundations::theme::{
@@ -934,6 +935,7 @@ pub(crate) fn sync_navigation_item_state_layer_system(
     >,
     parents: Query<&ChildOf>,
     mut tab_texts: Query<(Entity, &mut Md3TabTextAnimation, &mut TextColor)>,
+    ripples: Query<(), With<Md3RippleState>>,
 ) {
     let Some(theme) = theme else {
         return;
@@ -998,6 +1000,19 @@ pub(crate) fn sync_navigation_item_state_layer_system(
             })
         };
         if tab.is_some() {
+            // A tab slot carrying the ripple runtime paints its state
+            // layer and splash through the ripple material — Flutter's
+            // `InkWell` highlight plus ink feature, exactly like every
+            // other InkWell surface in the crate — so the instant
+            // rectangle below must not composite a second layer on
+            // top of it. Hand-built slots without the runtime keep
+            // the rectangle.
+            if ripples.contains(entity) {
+                if background.0 != Color::NONE {
+                    background.0 = Color::NONE;
+                }
+                continue;
+            }
             // Flutter's primary TabBar resolves the overlay to `primary` for
             // the selected tab and `onSurface` for the others; the secondary
             // TabBar always uses `onSurface` (`_TabsPrimaryDefaultsM3` /

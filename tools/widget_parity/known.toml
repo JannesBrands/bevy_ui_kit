@@ -32,18 +32,81 @@ reason = "Below the bottom corners at 12 dp the kit shadow is up to 8/255 too li
 
 [[difference]]
 case = "tabs_primary"
-shot = "slide_100ms"
-area = [101, 25, 205, 73]
-shape = 169
-tone = 124.3
-hue = 50.0
-reason = "The indicator moves differently and the touch paints a grey rectangle instead of a ripple."
-
-[[difference]]
-case = "tabs_primary"
 shot = "rest"
 area = [79, 47, 80, 52]
 shape = 0
 tone = 6.6
 hue = 13.0
 reason = "Rasterization: the stem of the n covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+
+[[difference]]
+case = "tabs_primary"
+shot = "slide_30ms"
+area = [74, 47, 75, 52]
+shape = 1
+tone = 11.4
+hue = 11.0
+reason = "Rasterization: a label stem covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+
+[[difference]]
+case = "tabs_primary"
+shot = "slide_30ms"
+area = [79, 47, 80, 52]
+shape = 1
+tone = 6.9
+hue = 12.7
+reason = "Rasterization: the stem of the n covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+
+[[difference]]
+case = "tabs_primary"
+shot = "selected_three"
+area = [275, 42, 276, 52]
+shape = 0
+tone = 5.6
+hue = 12.7
+reason = "Rasterization: a label stem covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+
+[[difference]]
+case = "tabs_primary"
+shot = "selected_three"
+area = [283, 47, 284, 52]
+shape = 0
+tone = 13.9
+hue = 12.0
+reason = "Rasterization: a label stem covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+
+[[difference]]
+case = "tabs_primary"
+shot = "selected_one"
+area = [79, 47, 80, 52]
+shape = 0
+tone = 6.6
+hue = 13.0
+reason = "Rasterization: the stem of the n covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+
+[[difference]]
+case = "tabs_primary"
+shot = "mouse_hover"
+area = [79, 47, 80, 52]
+shape = 0
+tone = 6.6
+hue = 13.0
+reason = "Rasterization: the stem of the n covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+
+[[difference]]
+case = "tabs_primary"
+shot = "mouse_press_100ms"
+area = [79, 47, 80, 52]
+shape = 0
+tone = 6.6
+hue = 13.0
+reason = "Rasterization: the stem of the n covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+
+[[difference]]
+case = "tabs_primary"
+shot = "mouse_press_100ms"
+area = [160, 30, 198, 67]
+shape = 12
+tone = 7.4
+hue = 4.8
+reason = "The sparkle speckles land on different pixels: the kit seeds each press deterministically (entity and press counter), Flutter seeds randomly in production and to a constant only in tests, so the speckle pattern cannot match pixel-for-pixel; the disc and the stacked highlights match."

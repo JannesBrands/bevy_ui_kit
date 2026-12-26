@@ -8,7 +8,7 @@ use super::{
     text_entity,
 };
 
-use bevy::color::{Alpha, Color};
+use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::input::keyboard::{Key, KeyCode};
 use bevy::input_focus::FocusedInput;
@@ -29,6 +29,8 @@ use bevy_ui_material::SemanticToken;
 use bevy_ui_material::components::navigation::{
     Md3NavigationState, Md3Tabs, Md3TabsState, Md3TabsVariant,
 };
+use bevy_ui_material::Md3RippleState;
+use bevy_ui_material::effects::Md3StackedHighlights;
 
 use bevy_ui_material::core::layout::Md3ScrollViewport;
 use bevy_ui_material::core::states::Md3Selected;
@@ -598,15 +600,25 @@ fn touch_only_hover_paints_no_tab_state_layer() {
     app.world_mut()
         .resource_mut::<Md3FocusRingPolicy>()
         .pointer_focus = false;
-    app.update();
-    assert_ne!(
+    tick(&mut app, Duration::from_millis(60));
+    assert_eq!(
         app.world()
             .entity(inactive)
             .get::<BackgroundColor>()
             .expect("tab background")
             .0,
         Color::NONE,
-        "keyboard focus paints the focused layer again"
+        "the focused layer paints through the ripple material, not a rectangle"
+    );
+    let ripple = app
+        .world()
+        .entity(inactive)
+        .get::<Md3RippleState>()
+        .expect("tab ripple state");
+    assert!(
+        (ripple.state_alpha - 0.10).abs() < 0.01,
+        "keyboard focus settles the focused layer at 10 %, got {}",
+        ripple.state_alpha
     );
 
     // The same aggregated hover from a mouse pointer still paints.
@@ -625,121 +637,6 @@ fn touch_only_hover_paints_no_tab_state_layer() {
     );
 }
 
-/// The real picking path: a touch pointer entity driven through
-/// Bevy's touch input, UI backend hits, press, release, and despawn
-/// must leave no hover state layer on the tab it touched.
-#[test]
-fn real_touch_press_and_release_leaves_no_hover_on_tab() {
-    use bevy::app::App;
-    use bevy::input::touch::{TouchInput, TouchPhase};
-    use bevy::ui::{ComputedNode, UiGlobalTransform};
-    use bevy::window::WindowEvent;
-    use bevy_ui_material::core::interaction::Md3InteractionState;
-
-    let mut app = super::common::test_app_with_ui();
-    // No winit plugin headlessly: register the window-event store the
-    // picking touch path reads.
-    app.add_message::<WindowEvent>();
-    app.add_plugins(bevy::picking::input::PointerInputPlugin);
-    let window = app
-        .world_mut()
-        .spawn((bevy::window::Window::default(), bevy::window::PrimaryWindow))
-        .id();
-    // The UI picking backend only hits nodes for a camera whose render
-    // target matches the pointer's window.
-    app.world_mut().spawn((
-        bevy::camera::Camera::default(),
-        bevy::camera::RenderTarget::Window(bevy::window::WindowRef::Primary),
-        bevy::prelude::UiPickingCamera,
-    ));
-    // Icon-only tabs: their layout does not depend on text
-    // measurement, so the measured centre cannot shift underfoot when
-    // an async font load lands late (feature-unified test builds).
-    spawn_ui(&mut app, |parent, theme| {
-        use bevy_ui_material::components::navigation::destinations::Md3TabSpec;
-        use bevy_ui_material::core::assets::Md3IconId;
-        Md3Tabs::from_specs([
-            Md3TabSpec::icon(Md3IconId::Home),
-            Md3TabSpec::icon(Md3IconId::Star),
-            Md3TabSpec::icon(Md3IconId::Settings),
-        ])
-        .spawn(parent, theme)
-    });
-    let inactive = tab_items(&mut app)[1].0;
-    // Let the real layout settle: text measurement can move the tab
-    // over the first frames (more under parallel test load), so wait
-    // until its rect stops changing before touching it.
-    let rect_of = |app: &App| {
-        let world = app.world();
-        let computed = world.get::<ComputedNode>(inactive).expect("tab laid out");
-        let size = computed.size() * computed.inverse_scale_factor();
-        let centre = world
-            .get::<UiGlobalTransform>(inactive)
-            .expect("tab global transform")
-            .to_scale_angle_translation()
-            .2
-            * computed.inverse_scale_factor();
-        (centre, size)
-    };
-    let (mut centre, mut size) = rect_of(&app);
-    for _ in 0..30 {
-        app.update();
-        let next = rect_of(&app);
-        if next == (centre, size) && size.x > 0.0 {
-            break;
-        }
-        (centre, size) = next;
-    }
-    assert!(
-        size.x > 0.0 && size.y > 0.0,
-        "tab has a laid-out size {size:?}"
-    );
-
-    let touch = |app: &mut App, phase: TouchPhase| {
-        app.world_mut()
-            .resource_mut::<bevy::ecs::message::Messages<WindowEvent>>()
-            .write(WindowEvent::TouchInput(TouchInput {
-                phase,
-                position: centre,
-                window,
-                force: None,
-                id: 42,
-            }));
-    };
-
-    touch(&mut app, TouchPhase::Started);
-    app.update();
-    app.update();
-    assert_eq!(
-        app.world().entity(inactive).get::<PickingInteraction>(),
-        Some(&PickingInteraction::Pressed),
-        "the touch press reaches the tab through the picking backend"
-    );
-
-    // Finger up: Bevy despawns the touch pointer without a
-    // `PointerOut`; no hover may survive on the tab.
-    touch(&mut app, TouchPhase::Ended);
-    for _ in 0..3 {
-        app.update();
-    }
-    assert!(
-        !app.world()
-            .entity(inactive)
-            .get::<Md3InteractionState>()
-            .is_some_and(|state| state.hovered || state.pressed),
-        "no hover or press survives the touch release"
-    );
-    assert_eq!(
-        app.world()
-            .entity(inactive)
-            .get::<BackgroundColor>()
-            .expect("tab background")
-            .0,
-        Color::NONE,
-        "no state layer stays painted after the real touch"
-    );
-}
-
 #[test]
 fn tab_hover_paints_the_primary_or_on_surface_state_layer_without_a_border() {
     let mut app = test_app_with_keyboard();
@@ -754,19 +651,44 @@ fn tab_hover_paints_the_primary_or_on_surface_state_layer_without_a_border() {
 
     // Flutter's `_TabBarDefaultsM3.overlayColor` paints an 8 % `onSurface`
     // hover layer on inactive tabs; the tab area is the full tab rect and has
-    // no border of its own.
+    // no border of its own. Since the slot carries the InkWell ripple
+    // runtime, the layer paints through the ripple material (fading in
+    // over 50 ms) instead of an instant background rectangle.
     app.world_mut()
         .entity_mut(inactive)
         .insert(PickingInteraction::Hovered);
-    app.update();
+    tick(&mut app, Duration::from_millis(60));
     assert_eq!(
         app.world()
             .entity(inactive)
             .get::<BackgroundColor>()
             .expect("inactive hover layer")
             .0,
-        scheme.on_surface.with_alpha(0.08),
-        "inactive tabs hover with 8 % onSurface"
+        Color::NONE,
+        "no rectangle composites under the ripple material"
+    );
+    let ripple = app
+        .world()
+        .entity(inactive)
+        .get::<Md3RippleState>()
+        .expect("tab ripple state");
+    assert!(
+        (ripple.state_alpha - 0.08).abs() < 0.01,
+        "inactive tabs hover with 8 %, got {}",
+        ripple.state_alpha
+    );
+    assert_eq!(
+        ripple.state_layer_token,
+        SemanticToken::OnSurface,
+        "inactive tabs hover with onSurface"
+    );
+    assert_eq!(
+        app.world()
+            .entity(inactive)
+            .get::<Md3StackedHighlights>()
+            .expect("tab stacked highlights")
+            .hover_token,
+        Some(SemanticToken::OnSurface)
     );
     assert_eq!(
         app.world()
@@ -789,16 +711,23 @@ fn tab_hover_paints_the_primary_or_on_surface_state_layer_without_a_border() {
     app.world_mut()
         .entity_mut(selected)
         .insert(PickingInteraction::Hovered);
-    app.update();
-    assert_eq!(
-        app.world()
-            .entity(selected)
-            .get::<BackgroundColor>()
-            .expect("active hover layer")
-            .0,
-        scheme.primary.with_alpha(0.08),
-        "the active tab hovers with 8 % primary"
+    tick(&mut app, Duration::from_millis(60));
+    let ripple = app
+        .world()
+        .entity(selected)
+        .get::<Md3RippleState>()
+        .expect("selected tab ripple state");
+    assert!(
+        (ripple.state_alpha - 0.08).abs() < 0.01,
+        "the active tab hovers with 8 %, got {}",
+        ripple.state_alpha
     );
+    assert_eq!(
+        ripple.state_layer_token,
+        SemanticToken::Primary,
+        "the active tab hovers with primary"
+    );
+    assert_eq!(scheme.primary, scheme.color(SemanticToken::Primary));
 
     // Leaving the tabs clears the layer again.
     app.world_mut()
@@ -807,23 +736,27 @@ fn tab_hover_paints_the_primary_or_on_surface_state_layer_without_a_border() {
     app.world_mut()
         .entity_mut(selected)
         .insert(PickingInteraction::None);
-    app.update();
-    assert_eq!(
-        app.world()
-            .entity(inactive)
-            .get::<BackgroundColor>()
-            .expect("cleared inactive layer")
-            .0,
-        Color::NONE
-    );
-    assert_eq!(
-        app.world()
-            .entity(selected)
-            .get::<BackgroundColor>()
-            .expect("cleared active layer")
-            .0,
-        Color::NONE
-    );
+    tick(&mut app, Duration::from_millis(60));
+    for entity in [inactive, selected] {
+        let ripple = app
+            .world()
+            .entity(entity)
+            .get::<Md3RippleState>()
+            .expect("cleared ripple state");
+        assert!(
+            ripple.state_alpha.abs() < 0.01,
+            "cleared hover layer, got {}",
+            ripple.state_alpha
+        );
+        assert_eq!(
+            app.world()
+                .entity(entity)
+                .get::<BackgroundColor>()
+                .expect("cleared layer")
+                .0,
+            Color::NONE
+        );
+    }
 }
 
 #[test]
@@ -859,32 +792,41 @@ fn tabs_label_color_overrides_and_secondary_hover_match_flutter() {
     );
 
     // The secondary TabBar resolves every overlay to `onSurface`; the primary
-    // TabBar uses `primary` on the selected tab.
+    // TabBar uses `primary` on the selected tab. The layer paints through
+    // the ripple material, so the settled state alpha and token are the
+    // observable contract (no background rectangle).
     let items = tab_items(&mut app);
     app.world_mut()
         .entity_mut(items[0].0)
         .insert(PickingInteraction::Hovered);
-    app.update();
-    assert_eq!(
-        app.world()
-            .entity(items[0].0)
-            .get::<BackgroundColor>()
-            .expect("selected secondary hover")
-            .0,
-        scheme.on_surface.with_alpha(0.08)
+    tick(&mut app, Duration::from_millis(60));
+    let ripple = app
+        .world()
+        .entity(items[0].0)
+        .get::<Md3RippleState>()
+        .expect("selected secondary ripple");
+    assert!(
+        (ripple.state_alpha - 0.08).abs() < 0.01,
+        "{}",
+        ripple.state_alpha
     );
+    assert_eq!(ripple.state_layer_token, SemanticToken::OnSurface);
     app.world_mut()
         .entity_mut(items[1].0)
         .insert(PickingInteraction::Hovered);
-    app.update();
-    assert_eq!(
-        app.world()
-            .entity(items[1].0)
-            .get::<BackgroundColor>()
-            .expect("inactive secondary hover")
-            .0,
-        scheme.on_surface.with_alpha(0.08)
+    tick(&mut app, Duration::from_millis(60));
+    let ripple = app
+        .world()
+        .entity(items[1].0)
+        .get::<Md3RippleState>()
+        .expect("inactive secondary ripple");
+    assert!(
+        (ripple.state_alpha - 0.08).abs() < 0.01,
+        "{}",
+        ripple.state_alpha
     );
+    assert_eq!(ripple.state_layer_token, SemanticToken::OnSurface);
+    assert_eq!(scheme.on_surface, scheme.color(SemanticToken::OnSurface));
 }
 
 #[test]

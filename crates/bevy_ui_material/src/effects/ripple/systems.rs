@@ -870,18 +870,40 @@ pub fn update_md3_ripple_materials_system(
             // tint > per-channel token > the ripple token fallback,
             // resolved here through the cached scheme); plain surfaces
             // keep their theme ink colours and ignore those fields.
-            let composed = match effective_theme.as_deref() {
-                Some(theme) => {
-                    let scheme = resolve_scheme(theme, scheme_cache.as_deref_mut());
-                    let context = nearest_theme_context(entity, &contexts, &scoped_theme.parents);
-                    let fallback = context.resolve(scheme, ripple.state_layer_token);
-                    stacked.composed_with_resolver(Some(theme), fallback, |token| {
-                        context.resolve(scheme, token)
-                    })
+            // The composed alpha drives the state layer, while the
+            // composed RGB also tints the splash disc. The two must
+            // not be conflated when no channel is active (below).
+            let (composed, composed_alpha) = if let Some(theme) = effective_theme.as_deref() {
+                let scheme = resolve_scheme(theme, scheme_cache.as_deref_mut());
+                let context = nearest_theme_context(entity, &contexts, &scoped_theme.parents);
+                let fallback = context.resolve(scheme, ripple.state_layer_token);
+                let resolver = |token| context.resolve(scheme, token);
+                let composed = stacked.composed_with_resolver(Some(theme), fallback, resolver);
+                let alpha = composed.to_srgba().alpha;
+                if alpha <= f32::EPSILON {
+                    // No channel is active, but a splash released
+                    // moments ago still paints its disc for the
+                    // rest of its timeline (a tap's pressed channel
+                    // never leaves zero), and the shader reads the
+                    // disc colour from this colour's RGB. A fully
+                    // inactive stack composes to transparent black,
+                    // which would paint the disc black; Flutter
+                    // paints the pressed overlay colour instead
+                    // (`_createSplash` resolves the overlay at the
+                    // press, `ink_well.dart:1094-1096`).
+                    (
+                        stacked.layers_with_resolver(Some(theme), fallback, resolver)[2].0,
+                        alpha,
+                    )
+                } else {
+                    (composed, alpha)
                 }
-                None => stacked.composed(None, Color::BLACK),
+            } else {
+                let composed = stacked.composed(None, Color::BLACK);
+                let alpha = composed.to_srgba().alpha;
+                (composed, alpha)
             };
-            ripple.state_alpha = composed.to_srgba().alpha;
+            ripple.state_alpha = composed_alpha;
             stacked_color = Some(composed);
         } else if let Some(mut fade) = fade {
             // Per-surface hover target: M3 buttons/FAB fade to the `0.08`
