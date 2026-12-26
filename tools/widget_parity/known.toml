@@ -38,3 +38,12 @@ shape = 169
 tone = 124.3
 hue = 50.0
 reason = "The indicator moves differently and the touch paints a grey rectangle instead of a ripple."
+
+[[difference]]
+case = "tabs_primary"
+shot = "rest"
+area = [79, 47, 80, 52]
+shape = 0
+tone = 6.6
+hue = 13.0
+reason = "Rasterization: the stem of the n covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
