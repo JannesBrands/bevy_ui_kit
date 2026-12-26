@@ -23,7 +23,7 @@ use bevy::ui::BoxShadow;
 use crate::components::actions::fab::Fab;
 use crate::components::actions::fab_menu::{FabMenu, Md3FabMenuState};
 use crate::components::communication::{Md3TooltipContent, Md3TooltipState};
-use crate::core::a11y::sync_tab_stop;
+use crate::core::a11y::{Md3FocusRingPolicy, sync_tab_stop};
 use crate::core::assets::Md3IconId;
 use crate::core::interaction::{Md3InteractionState, Md3MouseCursor};
 use crate::core::states::Md3Disabled;
@@ -894,7 +894,8 @@ pub(crate) fn sync_fab_menu_system(
     }
 }
 
-/// Switches an outlined common button's 1 dp side to `primary` while focused.
+/// Switches an outlined common button's 1 dp side to `primary` while it has
+/// the keyboard focus.
 ///
 /// Flutter's `_OutlinedButtonDefaultsM3.side` resolves
 /// `BorderSide(color: primary)` for `WidgetState.focused` and `outline`
@@ -919,7 +920,10 @@ pub fn sync_outlined_button_focus_borders_system(
         Option<&Md3ActionPaintedSurface>,
     )>,
     mut borders: Query<&mut BorderColor>,
+    policy: Option<Res<Md3FocusRingPolicy>>,
 ) {
+    // Flutter's buttons do not take the focus on a click.
+    let pointer_focus = policy.is_some_and(|policy| policy.pointer_focus);
     for (entity, spec, state, painted) in &mut buttons {
         // WP-26-11/MAT-02+MAT-03: the side colour follows the
         // effective theme per entity (scope > transitional >
@@ -944,7 +948,7 @@ pub fn sync_outlined_button_focus_borders_system(
         {
             continue;
         }
-        let expected = if state.focused {
+        let expected = if state.focused && !pointer_focus {
             scheme.color(SemanticToken::Primary)
         } else {
             scheme.color(SemanticToken::Outline)

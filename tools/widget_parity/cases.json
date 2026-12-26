@@ -14,6 +14,21 @@
       {"key": "Tab"}, {"wait": 500}, {"shot": "focus"}
     ]},
     {"id": "button_elevated", "size": [176, 96], "steps": [{"shot": "rest"}, {"move": [72, 48]}, {"wait": 500}, {"shot": "hover"}]},
+    {"id": "button_tonal", "size": [176, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [60, 48]}, {"wait": 500}, {"shot": "hover"},
+      {"down": [60, 48]}, {"wait": 100}, {"shot": "press_100ms"}
+    ]},
+    {"id": "button_outlined", "size": [176, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [60, 48]}, {"wait": 500}, {"shot": "hover"},
+      {"down": [60, 48]}, {"wait": 100}, {"shot": "press_100ms"}
+    ]},
+    {"id": "button_text", "size": [176, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [60, 48]}, {"wait": 500}, {"shot": "hover"},
+      {"down": [60, 48]}, {"wait": 100}, {"shot": "press_100ms"}
+    ]},
     {"id": "tabs_primary", "size": [360, 96], "steps": [
       {"shot": "rest"},
       {"touch_down": [180, 48]}, {"touch_up": [180, 48]}, {"wait": 100}, {"shot": "slide_100ms"},

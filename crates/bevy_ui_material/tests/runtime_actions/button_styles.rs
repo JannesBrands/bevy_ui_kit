@@ -14,6 +14,8 @@ use bevy_ui_material::components::actions::{
     Md3IconButtonWidth,
 };
 
+use bevy_ui_material::core::a11y::Md3FocusRingPolicy;
+
 use bevy_ui_material::effects::HOVER_ELEVATION_TRANSITION_SECS;
 
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
@@ -293,6 +295,26 @@ fn outlined_button_focus_border_switches_to_primary() {
         scheme.color(SemanticToken::Primary),
         "focused outlined buttons paint a primary 1 dp side"
     );
+
+    // Flutter's buttons do not take the focus on a click, so a focus that
+    // came from the pointer keeps the outline.
+    app.world_mut()
+        .resource_mut::<Md3FocusRingPolicy>()
+        .pointer_focus = true;
+    tick(&mut app, Duration::ZERO);
+    let border = app
+        .world()
+        .get::<BorderColor>(painted_of(&app, button))
+        .expect("border")
+        .top;
+    assert_eq!(
+        border,
+        scheme.color(SemanticToken::Outline),
+        "a click does not change the side"
+    );
+    app.world_mut()
+        .resource_mut::<Md3FocusRingPolicy>()
+        .pointer_focus = false;
 
     app.world_mut().resource_mut::<InputFocus>().clear();
     tick(&mut app, Duration::ZERO);

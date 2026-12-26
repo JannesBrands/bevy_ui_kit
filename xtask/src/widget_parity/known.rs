@@ -33,6 +33,8 @@ pub(super) struct KnownDifference {
     pub(super) shape: u8,
     /// Largest tone distance.
     pub(super) tone: f32,
+    /// Largest hue distance.
+    pub(super) hue: f32,
     /// What differs and why it is accepted for now.
     pub(super) reason: String,
 }
@@ -72,6 +74,7 @@ impl KnownDifference {
             && inside
             && f32::from(finding.shape) <= f32::from(self.shape) + SLACK
             && finding.tone <= self.tone + SLACK
+            && finding.hue <= self.hue + SLACK
     }
 }
 
@@ -93,8 +96,8 @@ pub(super) fn entry(case: &str, shot: &str, finding: &Finding) -> String {
     let _ = writeln!(entry, "area = {:?}", logical_area(finding));
     let _ = writeln!(
         entry,
-        "shape = {}\ntone = {:.1}\nreason = \"\"",
-        finding.shape, finding.tone
+        "shape = {}\ntone = {:.1}\nhue = {:.1}\nreason = \"\"",
+        finding.shape, finding.tone, finding.hue
     );
     entry
 }

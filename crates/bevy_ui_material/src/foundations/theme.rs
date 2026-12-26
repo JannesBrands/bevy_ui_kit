@@ -929,13 +929,18 @@ impl Md3Theme {
 
     /// Returns the splash factory this theme resolves to for a
     /// surface without its own factory component: the theme field
-    /// when set, else Flutter's platform default
-    /// ([`Md3SplashFactory::DEFAULT`]).
+    /// when set, else Flutter's default for the target platform:
+    /// `InkSparkle` on Android outside of the web, `InkRipple` elsewhere.
     #[must_use]
     pub const fn effective_splash_factory(&self) -> Md3SplashFactory {
         match self.splash_factory {
             Some(factory) => factory,
-            None => Md3SplashFactory::DEFAULT,
+            None => match self.effective_target_platform() {
+                Md3TargetPlatform::Android if !cfg!(target_arch = "wasm32") => {
+                    Md3SplashFactory::InkSparkle
+                }
+                _ => Md3SplashFactory::InkRipple,
+            },
         }
     }
 

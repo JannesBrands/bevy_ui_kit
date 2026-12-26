@@ -22,8 +22,10 @@ use bevy::app::App;
 use bevy::asset::Assets;
 use bevy::color::{LinearRgba, Srgba};
 use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::ChildOf;
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::prelude::{Color, Node, Val};
+use bevy::ui::BackgroundColor;
 use bevy::ui_render::prelude::MaterialNode;
 
 use bevy_ui_material::SemanticToken;
@@ -443,5 +445,50 @@ fn icon_button_constraints_set_painted_bounds_and_keep_the_footprint_floor() {
         node.max_width,
         Val::Px(48.0),
         "a maximum below its minimum is raised to the minimum"
+    );
+}
+
+/// The shader blends against the colour behind the surface. A container
+/// between the button and the page, like a snack bar, decides it.
+#[test]
+fn the_ripple_backdrop_is_the_nearest_opaque_background() {
+    let (mut app, button, theme) = outlined_toggle_app();
+    let backdrop = |app: &App| {
+        let handle = app
+            .world()
+            .get::<MaterialNode<Md3RippleMaterial>>(painted_of(app, button))
+            .expect("ripple material")
+            .0
+            .id();
+        app.world()
+            .resource::<Assets<Md3RippleMaterial>>()
+            .get(handle)
+            .expect("fed material")
+            .backdrop_color
+    };
+    tick(&mut app, Duration::ZERO);
+    assert_rgb_close(
+        backdrop(&app),
+        theme.color_scheme().color(SemanticToken::Surface),
+        "no container",
+    );
+
+    let parent = app.world().get::<ChildOf>(button).expect("parent").parent();
+    let dark = Color::srgb(0.2, 0.18, 0.21);
+    app.world_mut()
+        .entity_mut(parent)
+        .insert(BackgroundColor(dark));
+    tick(&mut app, Duration::ZERO);
+    assert_rgb_close(backdrop(&app), dark, "opaque container");
+
+    // A translucent background does not hide what is behind it.
+    app.world_mut()
+        .entity_mut(parent)
+        .insert(BackgroundColor(Color::srgba(0.0, 1.0, 0.0, 0.5)));
+    tick(&mut app, Duration::ZERO);
+    assert_rgb_close(
+        backdrop(&app),
+        theme.color_scheme().color(SemanticToken::Surface),
+        "translucent container",
     );
 }

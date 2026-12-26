@@ -13,7 +13,7 @@
 //!    `InkRipple` the CPU feeds Flutter's justified centre there, see
 //!    below), selected by `splash_mode`: the `InkRipple` filled disc
 //!    (`0.0`, Flutter's `drawCircle`) or the `InkSparkle` soft disc with
-//!    white speckles on its ring (`1.0`, modelled on Flutter's
+//!    white speckles on its ring (`1.0`, ported from Flutter's
 //!    `shaders/ink_sparkle.frag`),
 //! 4. an asymmetric four-corner rounded-rectangle mask with a one-pixel
 //!    analytic anti-aliased edge.
@@ -51,7 +51,8 @@
 //! 72  scale_factor           f32         4 B  (physical px per logical px)
 //! 76  <pad>                              4 B  (vec4 alignment)
 //! 80  corner_radii_px        vec4<f32>  16 B  (tl, tr, br, bl, physical px)
-//! 96  total                             96 B  (multiple of 16, valid uniform)
+//! 96  backdrop_color         vec4<f32>  16 B  (surface behind the widget)
+//! 112 total                            112 B  (multiple of 16, valid uniform)
 //! ```
 //!
 //! Interop note: `corner_radii_px` is a `vec4<f32>` and must be stored as a
@@ -59,6 +60,12 @@
 //! `[f32; 4]` would make `encase` place it at a 4-byte-aligned offset and
 //! silently mismatch this layout; use `Vec4` (or `[f32; 4]` behind an explicit
 //! 16-byte-aligned wrapper).
+
+//!
+//! Blending: Flutter blends in sRGB, the render target of Bevy in linear
+//! space, where the same alpha looks different. The layers are therefore
+//! blended here in sRGB, and what remains for the render target is
+//! converted against `backdrop_color`.
 
 struct UiVertexOutput {
     @location(0) uv: vec2<f32>,
@@ -102,10 +109,41 @@ struct Md3RippleMaterial {
     // (top_left, top_right, bottom_right, bottom_left), in physical
     // pixels: the CPU pre-scales the logical radii by `scale_factor`.
     corner_radii_px: vec4<f32>,
+    // Surface that is assumed behind translucent widgets.
+    backdrop_color: vec4<f32>,
 };
 
 @group(1) @binding(0)
 var<uniform> material: Md3RippleMaterial;
+
+fn to_srgb(linear: vec3<f32>) -> vec3<f32> {
+    let c = clamp(linear, vec3<f32>(0.0), vec3<f32>(1.0));
+    let high = 1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - 0.055;
+    return select(high, c * 12.92, c <= vec3<f32>(0.0031308));
+}
+
+fn to_linear(srgb: vec3<f32>) -> vec3<f32> {
+    let c = clamp(srgb, vec3<f32>(0.0), vec3<f32>(1.0));
+    let high = pow((c + 0.055) / 1.055, vec3<f32>(2.4));
+    return select(high, c / 12.92, c <= vec3<f32>(0.04045));
+}
+
+// Colour and alpha for linear blending that give the same result over the
+// backdrop as blending `srgb` with `alpha` in sRGB. The alpha is the smallest
+// one that can reach the wanted colour in every channel.
+fn for_linear_target(srgb: vec3<f32>, alpha: f32) -> vec4<f32> {
+    if (alpha <= 0.0 || alpha >= 1.0) {
+        return vec4<f32>(to_linear(srgb), alpha);
+    }
+    let backdrop = clamp(material.backdrop_color.rgb, vec3<f32>(0.001), vec3<f32>(0.999));
+    let wanted = to_linear(mix(to_srgb(backdrop), srgb, alpha));
+    let darker = (backdrop - wanted) / backdrop;
+    let lighter = (wanted - backdrop) / (vec3<f32>(1.0) - backdrop);
+    let needed = max(darker, lighter);
+    let linear_alpha = clamp(max(max(needed.r, needed.g), needed.b), 0.001, 1.0);
+    let colour = (wanted - backdrop * (1.0 - linear_alpha)) / linear_alpha;
+    return vec4<f32>(clamp(colour, vec3<f32>(0.0), vec3<f32>(1.0)), linear_alpha);
+}
 
 // CSS-like corner shrink so neighbouring radii never overlap, which would
 // make the signed distance blow up along the shared edge.
@@ -171,7 +209,7 @@ fn sparkle_threshold(v: f32, low: f32, high: f32) -> f32 {
 }
 
 // White speckle pattern, ported from `sparkle()` in `ink_sparkle.frag`.
-// `t` is the radius scale, which shifts the threshold bands over time.
+// `t` shifts the threshold bands per press and over time.
 fn sparkle_noise(uv: vec2<f32>, t: f32) -> f32 {
     let n = triangle_noise(uv);
     var s = sparkle_threshold(n, 0.0, 0.05);
@@ -179,6 +217,44 @@ fn sparkle_noise(uv: vec2<f32>, t: f32) -> f32 {
     s += sparkle_threshold(n + sin(3.14159265 * (t + 0.7)), 0.2, 0.25);
     s += sparkle_threshold(n + sin(3.14159265 * (t + 1.05)), 0.3, 0.35);
     return clamp(s, 0.0, 1.0) * 0.55;
+}
+
+// Remainder that follows the sign of the divisor, like `mod` in GLSL.
+fn floor_mod(x: vec2<f32>, y: vec2<f32>) -> vec2<f32> {
+    return x - y * floor(x / y);
+}
+
+// One rotated grid of soft circles (`circle_grid` in `ink_sparkle.frag`).
+fn circle_grid(uv: vec2<f32>, circle: vec2<f32>, angle: f32, cell: f32) -> f32 {
+    let scale = 0.8;
+    let rotation = vec2<f32>(cos(angle), sin(angle));
+    let offset = circle - uv;
+    let rotated = vec2<f32>(
+        rotation.x * offset.x + rotation.y * offset.y,
+        rotation.x * offset.y - rotation.y * offset.x,
+    ) + circle;
+    let p = floor_mod(rotated, vec2<f32>(cell)) / scale;
+    let centre = cell / scale * 0.5;
+    let radius = 0.65 * centre;
+    let blur_half = radius * 25.0;
+    let distance = length(p - vec2<f32>(centre)) / radius;
+    return 1.0 - smoothstep(1.0 - blur_half, 1.0 + blur_half, distance);
+}
+
+// Slow variation of the speckles (`turbulence` in `ink_sparkle.frag`). The
+// circles and angles are the uniforms of `ink_sparkle.dart`.
+fn sparkle_turbulence(uv: vec2<f32>, phase: f32) -> f32 {
+    let pi = 3.14159265;
+    let scaled = uv * 0.8;
+    let turn = phase * pi * 0.0078125;
+    let circle1 = vec2<f32>(0.75) + phase * 0.01 * vec2<f32>(cos(0.825), sin(0.825));
+    let circle2 = vec2<f32>(0.3) - phase * 0.0066 * vec2<f32>(cos(0.675), sin(0.675));
+    let circle3 = vec2<f32>(1.5) - phase * 0.0066 * vec2<f32>(cos(0.525), sin(0.525));
+    let grid1 = circle_grid(scaled, circle1, turn + 1.7 * pi, 0.17);
+    let grid2 = circle_grid(scaled, circle2, 2.0 * pi - turn, 0.2);
+    let grid3 = circle_grid(scaled, circle3, turn + 2.75 * pi, 0.275);
+    let value = (grid1 * grid1 + grid2 - grid3) * 0.5;
+    return clamp(0.45 + 0.8 * value, 0.0, 1.0);
 }
 
 @fragment
@@ -200,14 +276,14 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
     // transparent base (outlined/text buttons). Mixing toward the layer
     // colour and then also diluting by the same alpha would make the hover
     // wash on transparent surfaces vanish below one byte.
-    let base = material.base_color;
-    let layer = material.state_layer_color;
+    let base = vec4<f32>(to_srgb(material.base_color.rgb), material.base_color.a);
+    let layer = to_srgb(material.state_layer_color.rgb);
     let state = clamp(material.state_alpha, 0.0, 1.0);
     let base_a = clamp(base.a, 0.0, 1.0);
     let state_a = base_a + state * (1.0 - base_a);
     let state_rgb = select(
         base.rgb,
-        (layer.rgb * state + base.rgb * base_a * (1.0 - state)) / max(state_a, 0.0001),
+        (layer * state + base.rgb * base_a * (1.0 - state)) / max(state_a, 0.0001),
         state_a > 0.0001,
     );
     var color = vec4<f32>(state_rgb, state_a);
@@ -226,7 +302,7 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
     // Md3StateLayerFade::pressed_alpha moves the splash with it.
     let splash_alpha = clamp(material.splash_alpha, 0.0, 1.0);
 
-    let ripple_rgb = layer.rgb;
+    let ripple_rgb = layer;
     var ripple_alpha = 0.0;
     // White speckle layer (InkSparkle only); Flutter's sparkles are always
     // white (`ink_sparkle.dart`: "The sparkles are always white").
@@ -257,19 +333,15 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         let inner = 1.0 - smoothstep(0.5, 1.5, inner_ratio);
         let ring = clamp(outer - inner, 0.0, 1.0);
 
-        // Speckles live on a coarse pixel grid (Flutter quantises to
-        // `u_noise_scale` cells); the low-frequency triangle noise is the
-        // stand-in for the frag shader's circle-grid turbulence
-        // (`ink_sparkle.frag:85-92`), whose three rotated grids are not
-        // ported. The per-press `sparkle_seed` uniform offsets this
-        // field so each press speckles differently (Flutter seeds its
-        // turbulence per splash, `ink_sparkle.dart:172`).
-        let cell_px = 4.0;
-        let quantised_px = floor((p + half_size) / cell_px) * cell_px;
-        let density_uv = quantised_px / size;
-        let low_freq = triangle_noise(density_uv * 2.0 + vec2<f32>(material.sparkle_seed));
-        let turbulence = clamp(0.55 + 0.45 * low_freq, 0.0, 1.0);
-        sparkle_alpha = sparkle_noise(density_uv, progress) * ring * turbulence
+        // Lengths in `ink_sparkle.dart` are logical pixels, the noise
+        // density is 2.1 of them per widget size.
+        let logical_size = size / material.scale_factor;
+        let logical_p = (p + half_size) / material.scale_factor;
+        let uv = logical_p / logical_size;
+        let density_uv = uv - floor_mod(logical_p, vec2<f32>(2.1) / logical_size);
+        let phase = material.sparkle_seed + progress;
+        sparkle_alpha = sparkle_noise(density_uv, phase / 1000.0) * ring
+            * sparkle_turbulence(uv, phase)
             * clamp(material.sparkle_alpha_progress, 0.0, 1.0);
     } else {
         // InkRipple: Flutter paints a *filled disc* (`drawCircle`,
@@ -327,6 +399,6 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         color = vec4<f32>(speckled_rgb, speckled_a);
     }
 
-    color = vec4<f32>(color.rgb, color.a * mask);
-    return color;
+    color = for_linear_target(color.rgb, clamp(color.a, 0.0, 1.0));
+    return vec4<f32>(color.rgb, color.a * mask);
 }

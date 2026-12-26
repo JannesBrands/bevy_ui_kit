@@ -37,6 +37,11 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
       FilledButton(onPressed: () {}, child: const Text('Save')),
   'button_elevated': (_) =>
       ElevatedButton(onPressed: () {}, child: const Text('Save')),
+  'button_tonal': (_) =>
+      FilledButton.tonal(onPressed: () {}, child: const Text('Save')),
+  'button_outlined': (_) =>
+      OutlinedButton(onPressed: () {}, child: const Text('Save')),
+  'button_text': (_) => TextButton(onPressed: () {}, child: const Text('Save')),
   'tabs_primary': (_) => const DefaultTabController(
     length: 3,
     child: TabBar(

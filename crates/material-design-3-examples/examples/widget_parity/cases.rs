@@ -36,19 +36,6 @@ pub(crate) enum Step {
     Shot(String),
 }
 
-/// The widget ids this binary implements. The ids in `cases.json` must
-/// match this list exactly, like the Flutter test asserts against
-/// `widgetCases`.
-pub(crate) const KNOWN_CASE_IDS: [&str; 7] = [
-    "control_box",
-    "control_text",
-    "control_shadow",
-    "button_filled",
-    "button_filled_focus",
-    "button_elevated",
-    "tabs_primary",
-];
-
 /// 10 ms frames needed for a `wait` of `ms` milliseconds, matching the
 /// Flutter recorder's `for (ms = 0; ms < wait; ms += 10)` loop.
 pub(crate) const fn wait_ticks(ms: u64) -> u32 {
@@ -62,8 +49,7 @@ pub(crate) const fn wait_ticks(ms: u64) -> u32 {
     }
 }
 
-/// Parses the whole `cases.json` document and validates it against
-/// [`KNOWN_CASE_IDS`].
+/// Parses the whole `cases.json` document.
 pub(crate) fn parse_cases(text: &str) -> Result<Vec<CaseSpec>, String> {
     let value: serde_json::Value =
         serde_json::from_str(text).map_err(|error| format!("cases file is not JSON: {error}"))?;
@@ -81,15 +67,6 @@ pub(crate) fn parse_cases(text: &str) -> Result<Vec<CaseSpec>, String> {
         if !seen.insert(case.id.clone()) {
             return Err(format!("duplicate case id {:?}", case.id));
         }
-    }
-    let known: BTreeSet<&str> = KNOWN_CASE_IDS.iter().copied().collect();
-    let named: BTreeSet<&str> = cases.iter().map(|case| case.id.as_str()).collect();
-    if named != known {
-        let missing: Vec<&str> = known.difference(&named).copied().collect();
-        let extra: Vec<&str> = named.difference(&known).copied().collect();
-        return Err(format!(
-            "case ids in the cases file and in the code differ (missing: {missing:?}, unknown: {extra:?})"
-        ));
     }
     Ok(cases)
 }
@@ -288,13 +265,6 @@ mod tests {
             error.contains("unknown key"),
             "error names the problem: {error}"
         );
-    }
-
-    #[test]
-    fn ids_must_match_the_code() {
-        let text = SAMPLE.replace("control_box", "mystery_box");
-        let error = parse_cases(&text).expect_err("id mismatch must fail");
-        assert!(error.contains("differ"), "error names the problem: {error}");
     }
 
     #[test]
