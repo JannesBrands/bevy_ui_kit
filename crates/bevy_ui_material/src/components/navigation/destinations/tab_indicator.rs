@@ -7,15 +7,17 @@ use super::animation::{
 use super::model::{Md3NavigationIndicator, Md3TabsStyle, Md3TabsVariant};
 use super::tab_layout::{
     TabLayout, build_tab_layout, centered_tab_offset_for_layout, indicator_rect_at_value,
-    reset_tab_indicator_node, set_tab_indicator_slide_geometry, sync_tab_indicator_token,
-    tab_label_token, tab_layout_fingerprint,
+    indicator_rect_elastic_tap, reset_tab_indicator_node, set_tab_indicator_slide_geometry,
+    sync_tab_indicator_token, tab_label_token, tab_layout_fingerprint, tab_overlay_tokens,
 };
 use super::tabs::{Md3TabItem, Md3TabLabel, Md3TabsState};
 use super::visuals::collect_children;
 use crate::core::a11y::Md3A11yMeta;
 use crate::core::events::{Md3SelectionChanged, Md3TabTapped};
+use crate::core::interaction::Md3InteractionState;
 use crate::core::layout::Md3ScrollViewport;
 use crate::core::states::{Md3Disabled, Md3Selected};
+use crate::effects::{Md3RippleState, Md3StackedHighlights};
 use crate::foundations::theme::{
     Md3SchemeCache, Md3Theme, ThemeBackgroundColor, ThemeTextColor, ThemeTextColorAnimated,
     resolve_scheme,
@@ -63,6 +65,13 @@ pub(crate) struct TabVisuals<'w, 's> {
     pub(super) tab_nodes: Query<'w, 's, (&'static Md3TabItem, &'static ComputedNode)>,
     pub(super) globals: Query<'w, 's, &'static UiGlobalTransform>,
     pub(super) label_nodes: Query<'w, 's, (Entity, &'static ComputedNode), With<Md3TabLabel>>,
+    /// Per-tab `InkWell` runtime owned by the slot: the selection sync
+    /// re-resolves its overlay roles and `selected` flag whenever the
+    /// selection moves (Flutter resolves `overlayColor` against the
+    /// live selected state).
+    pub(super) ripples: Query<'w, 's, &'static mut Md3RippleState>,
+    pub(super) stacked: Query<'w, 's, &'static mut Md3StackedHighlights>,
+    pub(super) interactions: Query<'w, 's, &'static mut Md3InteractionState>,
 }
 
 impl TabVisuals<'_, '_> {
@@ -110,11 +119,17 @@ impl TabVisuals<'_, '_> {
         // deferred commands from a same-frame double activation simply fall
         // back to `from_value` (the last index the visuals settled at).
         let mut effective_from = from_value;
+        // Flutter's `previousIndex` for the new slide: the tab the
+        // selection is leaving (the in-flight slide's own target when
+        // interrupting, so a retarget continues from the fractional
+        // position but stretches from the interrupted destination).
+        let mut effective_from_index = f32_to_usize(from_value.round().max(0.0));
         for sibling in &siblings {
             let descendants = collect_children(&self.children, *sibling);
             for descendant in descendants {
                 if let Ok((_, _, _, _, Some(slide), _, _)) = self.backgrounds.get(descendant) {
                     effective_from = slide.current_value();
+                    effective_from_index = slide.to_index;
                 }
             }
         }
@@ -123,6 +138,22 @@ impl TabVisuals<'_, '_> {
                 continue;
             };
             let selected = tab_item.index == active_index;
+            // The slot's InkWell overlay resolves against the live
+            // selection (primary tabs hover/focus with `primary` only
+            // while selected), so re-resolve its fade tokens, ripple
+            // fallback token, and interaction flag with the repaint.
+            let (hover_focus_token, pressed_token) = tab_overlay_tokens(variant, selected);
+            if let Ok(mut ripple) = self.ripples.get_mut(sibling) {
+                ripple.state_layer_token = hover_focus_token;
+            }
+            if let Ok(mut stacked) = self.stacked.get_mut(sibling) {
+                stacked.hover_token = Some(hover_focus_token);
+                stacked.focus_token = Some(hover_focus_token);
+                stacked.pressed_token = Some(pressed_token);
+            }
+            if let Ok(mut interaction) = self.interactions.get_mut(sibling) {
+                interaction.selected = selected;
+            }
             if selected {
                 commands.entity(sibling).insert(Md3Selected);
                 commands.entity(owner).insert(SelectedTab(Some(sibling)));
@@ -195,19 +226,39 @@ impl TabVisuals<'_, '_> {
                             && (effective_from - usize_to_f32(active_index)).abs() > f32::EPSILON
                         {
                             // Apply the from-rect in this same frame so the
-                            // bar never flashes at the resting centre.
+                            // bar never flashes at the resting centre. The
+                            // elastic tap effect starts at the previous
+                            // tab's rect and stretches directly towards
+                            // the destination, even across several tabs.
+                            let rect = layout.and_then(|layout| {
+                                if mode.is_elastic() {
+                                    indicator_rect_elastic_tap(
+                                        layout,
+                                        effective_from_index,
+                                        active_index,
+                                        effective_from,
+                                        variant,
+                                        rtl,
+                                        style.indicator_size,
+                                        style.resolved_label_padding_dp(),
+                                        style.resolved_indicator_padding_x_dp(),
+                                    )
+                                } else {
+                                    indicator_rect_at_value(
+                                        layout,
+                                        effective_from,
+                                        usize_to_f32(active_index),
+                                        variant,
+                                        mode,
+                                        rtl,
+                                        style.indicator_size,
+                                        style.resolved_label_padding_dp(),
+                                        style.resolved_indicator_padding_x_dp(),
+                                    )
+                                }
+                            });
                             if let (Some(node), Some(layout)) = (node.as_deref_mut(), layout)
-                                && let Some((left, width)) = indicator_rect_at_value(
-                                    layout,
-                                    effective_from,
-                                    usize_to_f32(active_index),
-                                    variant,
-                                    mode,
-                                    rtl,
-                                    style.indicator_size,
-                                    style.resolved_label_padding_dp(),
-                                    style.resolved_indicator_padding_x_dp(),
-                                )
+                                && let Some((left, width)) = rect
                                 && let Some(host) = layout.rect_for(active_index)
                             {
                                 let center = f32::mul_add(width, 0.5, left) - host.left;
@@ -215,6 +266,7 @@ impl TabVisuals<'_, '_> {
                             }
                             commands.entity(descendant).insert(Md3TabIndicatorSlide {
                                 from_value: effective_from,
+                                from_index: effective_from_index,
                                 to_index: active_index,
                                 elapsed_secs: 0.0,
                                 duration_secs,
@@ -723,17 +775,34 @@ pub(crate) fn advance_tab_indicator_animations_system(
             } else if let (Some(layout), Some(host)) = (
                 strip_layout,
                 strip_layout.and_then(|layout| layout.rect_for(slide.to_index)),
-            ) && let Some((left, width)) = indicator_rect_at_value(
-                layout,
-                slide.current_value(),
-                usize_to_f32(slide.to_index),
-                slide.variant,
-                slide.mode,
-                slide.rtl,
-                slide.size,
-                slide.label_padding_dp,
-                slide.indicator_padding_x_dp,
-            ) {
+            ) && let Some((left, width)) = if slide.mode.is_elastic() {
+                // Tap-initiated elastic (`indexIsChanging`): stretch
+                // directly between the previous and destination tab
+                // rects, however many tabs the jump spans.
+                indicator_rect_elastic_tap(
+                    layout,
+                    slide.from_index,
+                    slide.to_index,
+                    slide.current_value(),
+                    slide.variant,
+                    slide.rtl,
+                    slide.size,
+                    slide.label_padding_dp,
+                    slide.indicator_padding_x_dp,
+                )
+            } else {
+                indicator_rect_at_value(
+                    layout,
+                    slide.current_value(),
+                    usize_to_f32(slide.to_index),
+                    slide.variant,
+                    slide.mode,
+                    slide.rtl,
+                    slide.size,
+                    slide.label_padding_dp,
+                    slide.indicator_padding_x_dp,
+                )
+            } {
                 let center = f32::mul_add(width, 0.5, left) - host.left;
                 set_tab_indicator_slide_geometry(&mut node, slide.variant, center, width);
             }

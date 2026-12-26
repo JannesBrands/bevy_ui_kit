@@ -139,6 +139,21 @@ final Map<String, Fault> faults = <String, Fault>{
       ),
     ),
   ),
+  // The steps are not replayed, so the slide and its sparkle are missing.
+  'tabs_slide_missing': Fault(
+    'tabs_primary',
+    (_) => const DefaultTabController(
+      length: 3,
+      child: TabBar(
+        tabs: <Widget>[
+          Tab(text: 'One'),
+          Tab(text: 'Two'),
+          Tab(text: 'Three'),
+        ],
+      ),
+    ),
+    shot: 'slide_100ms',
+  ),
   'tabs_no_divider': Fault(
     'tabs_primary',
     (_) => const DefaultTabController(

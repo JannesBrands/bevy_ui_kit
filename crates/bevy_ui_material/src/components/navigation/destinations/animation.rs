@@ -754,8 +754,11 @@ impl Md3TabIndicatorColorAnimation {
 ///
 /// The crate mirrors the fractional model: [`Self::from_value`] is the
 /// fractional position captured when the slide (re)started, so interrupting
-/// A→B with a selection of C continues from the current interpolated position
-/// instead of teleporting back to a tab centre.
+/// A→B with a selection of C continues the controller value from the
+/// current interpolated position. The elastic rect itself re-anchors
+/// on the previous tab's rect exactly like Flutter's
+/// `indexIsChanging` branch (`tab_layout.rs` ›
+/// `indicator_rect_elastic_tap`).
 ///
 /// Each frame re-samples `from_value + (to_index − from_value)·ease(t)` and
 /// lerps between the adjacent tabs around that value, which also makes
@@ -764,6 +767,12 @@ impl Md3TabIndicatorColorAnimation {
 pub(crate) struct Md3TabIndicatorSlide {
     /// Fractional tab position when this slide (re)started.
     pub(super) from_value: f32,
+    /// Previous tab index (`TabController.previousIndex`) when this
+    /// slide (re)started: the tap-initiated elastic effect lerps
+    /// directly between this tab's rect and `to_index`'s rect, across
+    /// however many tabs the jump spans (`material/tabs.dart` ›
+    /// `_IndicatorPainter._applyElasticEffect`).
+    pub(super) from_index: usize,
     /// Index of the tab the indicator is heading towards.
     pub(super) to_index: usize,
     /// Elapsed time of the slide in seconds.

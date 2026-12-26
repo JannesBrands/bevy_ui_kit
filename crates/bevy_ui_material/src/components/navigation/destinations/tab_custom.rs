@@ -12,11 +12,16 @@ use super::model::{
 };
 use super::spawn::{Md3TabVariant, spawn_icon};
 use super::tab_indicator::on_tab_activated;
-use super::tab_layout::tab_label_token;
+use super::tab_layout::{tab_label_token, tab_overlay_tokens};
 use super::tabs::{Md3TabItem, Md3TabLabel, Md3TabSpec};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
-use crate::core::interaction::Md3MouseCursor;
+use crate::core::interaction::{
+    Md3InteractionState, Md3MouseCursor, Md3TouchGestureState, track_md3_pointer_move,
+    track_md3_pointer_press,
+};
 use crate::core::states::Md3Selected;
+use crate::effects::{Md3MaxSplashes, Md3RippleState, Md3StackedHighlights};
+use crate::foundations::color::SemanticToken;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor, ThemeTextColor};
 use crate::foundations::typography::{ThemeTextScaleClamp, ThemeTypography};
 use bevy::color::Color;
@@ -92,6 +97,33 @@ pub(super) fn spawn_tab(
     // indicator weight below the content (`tabs.dart` › `TabBar.build`).
     let padding_bottom_dp = style.resolved_layout_indicator_weight();
 
+    // Flutter wraps every tab in an `InkWell` (`material/tabs.dart:2071`):
+    // the slot therefore carries the ripple runtime (stacked state
+    // layers, splash, touch-gesture origin tracking) exactly like the
+    // other InkWell surfaces. The highlights stack as independent
+    // Flutter features (a held mouse press paints hover *and* pressed
+    // layers), so the slot uses the stacked channels in M3 mode: the
+    // themed overlay roles per channel follow the tab's selection
+    // (`tab_overlay_tokens`), re-resolved by `tab_indicator.rs` when
+    // the selection moves. An explicit `TabBarThemeData.overlayColor`
+    // wins as the stack tint.
+    let (hover_focus_token, pressed_token) = tab_overlay_tokens(variant, selected);
+    let mut tab_stacked = Md3StackedHighlights::default()
+        .with_hover_token(hover_focus_token)
+        .with_focus_token(hover_focus_token)
+        .with_pressed_token(pressed_token);
+    if let Some(overlay) = style.overlay_color {
+        tab_stacked = tab_stacked.with_tint(overlay);
+    }
+    let splash_radius_dp = style.resolved_splash_border_radius_dp();
+    let tab_ripple = Md3RippleState {
+        base_token: SemanticToken::Surface,
+        base_alpha: 0.0,
+        state_layer_token: hover_focus_token,
+        ..Md3RippleState::new(SemanticToken::Surface)
+    }
+    .with_corner_radii_array([splash_radius_dp; 4]);
+
     let mut tab = parent.spawn((
         Tab,
         UiButton,
@@ -105,6 +137,14 @@ pub(super) fn spawn_tab(
         Md3TabVariant(variant),
         TabIndex(0),
         Md3FocusRing::new(),
+        Md3InteractionState {
+            selected,
+            ..Md3InteractionState::new()
+        },
+        Md3TouchGestureState::default(),
+        tab_ripple,
+        tab_stacked,
+        Md3MaxSplashes::DEFAULT,
         // Flutter's TabBar resolves `WidgetStateMouseCursor.clickable` for
         // every tab (`material/tabs.dart:2060-2063`); a themed
         // `mouseCursor` property (WP-31/NAV-01) wins when set.
@@ -132,8 +172,13 @@ pub(super) fn spawn_tab(
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Center,
             justify_content: JustifyContent::Center,
-            // WP-7 (N-20): long labels clip at the tab edge, never wrap.
-            overflow: Overflow::clip(),
+            // The slot itself stays unclipped (`Overflow::visible`, the
+            // `Node` default): the elastic indicator is an absolute
+            // child of the destination slot, and Flutter paints it on
+            // the whole strip, so mid-slide it must escape the slot
+            // into the neighbouring tab instead of stopping at the
+            // slot edge. Long-label clipping (WP-7, N-20) lives on the
+            // content child below, capped to the slot's inner width.
             // WP-31/NAV-01: themed splash clipping radius.
             border_radius: BorderRadius::all(Val::Px(style.resolved_splash_border_radius_dp())),
             ..Default::default()
@@ -141,6 +186,13 @@ pub(super) fn spawn_tab(
         BackgroundColor(Color::NONE),
     ));
     tab.observe(on_tab_activated);
+    // Ripple origin + tap-slop tracking for mouse and touch alike
+    // (the shared InkWell-runtime pattern): without the press origin
+    // the splash would expand from the slot centre instead of the
+    // contact point, and a strip drag starting on the tab could not
+    // cancel the held ripple.
+    tab.observe(track_md3_pointer_press);
+    tab.observe(track_md3_pointer_move);
     if selected {
         tab.insert(Md3Selected);
     }
@@ -174,6 +226,13 @@ pub(super) fn spawn_tab(
             Pickable::IGNORE,
             Node {
                 height: Val::Percent(100.0),
+                // WP-7 (N-20): long labels clip at the slot's inner edge
+                // (the slot's horizontal padding), never wrap and never
+                // paint over the neighbouring tab. The cap only bites
+                // when the content is wider than the slot; ordinary
+                // tabs keep the shrink-wrapped width above.
+                max_width: Val::Percent(100.0),
+                overflow: Overflow::clip(),
                 min_width: Val::Px(content_min_width_dp),
                 padding: UiRect::new(Val::ZERO, Val::ZERO, Val::ZERO, Val::Px(padding_bottom_dp)),
                 flex_direction: FlexDirection::Column,
@@ -228,6 +287,12 @@ pub(super) fn spawn_tab(
                     .unwrap_or_else(|| theme.effective_text_scale());
                 let mut label_node = content.spawn((
                     Md3TabLabel,
+                    // The text node must not block the slot's picking:
+                    // a node without `Pickable` blocks lower entities,
+                    // so a glyph under the pointer would swallow the
+                    // hover and leave the slot's state layer dark
+                    // (presses still bubble to the slot's button).
+                    Pickable::IGNORE,
                     Text::new(label.to_owned()),
                     TextLayout::new(Justify::Center, LineBreak::NoWrap),
                     TextFont {

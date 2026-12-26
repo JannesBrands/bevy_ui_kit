@@ -12,6 +12,7 @@ use super::{finish_tab_indicator, indicator_of, label_node, select_tab, subtree,
 use std::time::Duration;
 
 use bevy::ecs::entity::Entity;
+use bevy::picking::Pickable;
 use bevy::text::TextColor;
 use bevy::ui::{ComputedStackIndex, IgnoreScroll, Overflow, PositionType, Val};
 
@@ -465,6 +466,93 @@ fn wp7_fractional_elastic_stretches_between_tabs() {
         other => panic!("expected px width, got {other:?}"),
     }
     let _ = Overflow::clip();
+}
+
+/// A tap-initiated elastic jump over two tabs stretches directly
+/// between the endpoint rects (`_IndicatorPainter._applyElasticEffect`,
+/// `indexIsChanging` branch), never piecewise through the middle tab:
+/// at 100 ms of the 300 ms `Curves.ease` the progress is
+/// `ease(1/3) = 0.5759`, so with 40 dp labels on 120 dp tabs the
+/// 0 -> 2 indicator spans from `40 + 240*accelerate(0.5759)` to
+/// `80 + 240*decelerate(0.5759)` (about 137 dp wide), where the
+/// piecewise path would only cover about 61 dp around the middle tab.
+#[test]
+fn elastic_tap_stretches_directly_over_two_tabs() {
+    let mut app = test_app_with_keyboard();
+    let tabs = spawn_ui(&mut app, |parent, theme| {
+        Md3Tabs::new(["A", "B", "C"]).spawn(parent, theme)
+    });
+    app.update();
+    fabricate(&mut app, tabs, &[120.0, 120.0, 120.0], &[40.0, 40.0, 40.0]);
+    app.update();
+    app.update();
+
+    // The slot must not clip its indicator child: Flutter paints the
+    // indicator on the whole strip, so mid-slide it escapes the
+    // destination slot. The content child clips long labels instead.
+    let items = tab_items(&mut app);
+    assert_eq!(
+        node(&app, items[2].0).overflow,
+        Overflow::visible(),
+        "the destination slot does not clip the sliding indicator"
+    );
+    let content = children_of(&app, items[2].0)[0];
+    assert_eq!(
+        node(&app, content).overflow,
+        Overflow::clip(),
+        "the content child clips long labels at the slot inner edge"
+    );
+    // A pickable label would block the slot's hover at glyph pixels
+    // (nodes without `Pickable` block lower entities), starving the
+    // slot's hover state layer of real mouse hover.
+    let label = label_node(&app, items[2].0).expect("label");
+    assert_eq!(
+        app.world().entity(label).get::<Pickable>(),
+        Some(&Pickable::IGNORE),
+        "the label text does not block the slot's picking"
+    );
+
+    select_tab(&mut app, tabs, items[2].0);
+    app.update();
+    tick(&mut app, Duration::from_millis(100));
+    let indicator = indicator_of(&app, items[2].0).expect("indicator");
+    let inode = node(&app, indicator);
+    match inode.width {
+        Val::Px(width) => assert!(
+            (width - 137.0).abs() < 2.0,
+            "forward two-tab stretch at 100 ms, got {width}"
+        ),
+        other => panic!("expected px width, got {other:?}"),
+    }
+    match inode.left {
+        Val::Px(left) => assert!(
+            (left + 40.0).abs() < 2.0,
+            "indicator centre sits 40 dp left of the destination tab, got {left}"
+        ),
+        other => panic!("expected px left, got {other:?}"),
+    }
+
+    // Backward over two tabs mirrors the edges.
+    finish_tab_indicator(&mut app);
+    select_tab(&mut app, tabs, items[0].0);
+    app.update();
+    tick(&mut app, Duration::from_millis(100));
+    let indicator = indicator_of(&app, items[0].0).expect("indicator");
+    let inode = node(&app, indicator);
+    match inode.width {
+        Val::Px(width) => assert!(
+            (width - 137.0).abs() < 2.0,
+            "backward two-tab stretch at 100 ms, got {width}"
+        ),
+        other => panic!("expected px width, got {other:?}"),
+    }
+    match inode.left {
+        Val::Px(left) => assert!(
+            (left - 160.0).abs() < 2.0,
+            "indicator centre sits 160 dp right of the first tab, got {left}"
+        ),
+        other => panic!("expected px left, got {other:?}"),
+    }
 }
 
 /// The indicator of the first tab has the width of its label from the start,

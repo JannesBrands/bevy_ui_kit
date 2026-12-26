@@ -434,7 +434,7 @@ fn scrollable_tabs_centre_the_active_tab_over_the_motion_duration() {
 }
 
 #[test]
-fn tab_slide_retargets_continuously_from_the_current_position() {
+fn tab_slide_retarget_starts_at_the_previous_tab_centre_like_flutter() {
     let mut app = test_app_with_keyboard();
     let tabs = spawn_ui(&mut app, |parent, theme| {
         Md3Tabs::new(["A", "B", "C"]).spawn(parent, theme)
@@ -457,24 +457,27 @@ fn tab_slide_retargets_continuously_from_the_current_position() {
         "A→B mid-flight is past halfway toward B, got {mid}"
     );
 
-    // Interrupt with C: the bar continues from the captured fractional
-    // position (≈0.8024) instead of teleporting back to tab 1's centre
-    // (−45 dp in tab 2's space) or tab 0's (−135 dp). In tab 2's space the
-    // captured centre is 117.2 − 180 ≈ −62.8 dp, applied synchronously.
+    // Interrupt with C: Flutter's elastic effect re-anchors on the
+    // endpoints (`previousIndex` = B, `index` = C) with
+    // `tabChangeProgress = 1 − |C − value| / |C − B|`, which is still
+    // clamped at 0 for the captured fractional value (≈0.8024), so the
+    // rect sits exactly on tab 1's resting rect (−45 dp in tab 2's
+    // space, applied synchronously) until the value crosses B.
     select_tab(&mut app, tabs, items[2].0);
     let retargeted = indicator_left_px(&app, indicators[2]).expect("retargeted bar");
     assert!(
-        retargeted < -45.0 && retargeted > -90.0,
-        "retarget starts from the interpolated rect between B and C, not back at a tab centre, got {retargeted}"
+        (retargeted + 45.0).abs() < 1.0,
+        "retarget starts at the previous tab's centre like Flutter, got {retargeted}"
     );
 
     // Another 150 ms: eased value ≈ 0.8024 + (2 − 0.8024)·0.8024 ≈ 1.763, so
-    // the bar has crossed tab 1's centre and sits between B and C.
+    // the stretch from B to C is under way (progress ≈ 0.763) and the
+    // bar's left edge has moved right of B's rect without reaching C's.
     tick(&mut app, Duration::from_millis(150));
     let continued = indicator_left_px(&app, indicators[2]).expect("continuing bar");
     assert!(
-        continued > retargeted && continued > 0.0,
-        "the retargeted slide continues towards C without jumping backwards, retargeted {retargeted} continued {continued}"
+        continued > retargeted && continued < 45.0,
+        "the retargeted slide stretches from B towards C, retargeted {retargeted} continued {continued}"
     );
 
     finish_tab_indicator(&mut app);
