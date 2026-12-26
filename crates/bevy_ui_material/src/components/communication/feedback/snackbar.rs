@@ -27,8 +27,11 @@ use crate::components::text_inputs::labels::{Md3BuiltInLabel, md3_builtin_label}
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing, Md3LiveRegion};
 use crate::core::assets::Md3ButtonIcon;
 use crate::core::assets::Md3IconId;
+use crate::core::interaction::{Md3InteractionState, Md3PointerCursor, Md3TouchGestureState};
 use crate::core::layout::Md3EdgeInsets;
 use crate::core::states::Md3Disabled;
+use crate::effects::ripple::Md3RippleState;
+use crate::effects::state_layer::Md3StateLayerFade;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::component_themes_more::Md3SnackBarThemeData;
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation};
@@ -41,8 +44,8 @@ use crate::core::events::{Activate, DismissReason, Md3Dismissed};
 
 use super::snackbar_queue::{
     Md3SnackbarActionButton, Md3SnackbarBehaviorTag, Md3SnackbarClipContent,
-    Md3SnackbarCloseButton, Md3SnackbarEntry, Md3SnackbarQueue, Md3SnackbarTransition,
-    Md3StandaloneDismissed, Md3StandaloneSnackbar,
+    Md3SnackbarCloseButton, Md3SnackbarEntry, Md3SnackbarQueue, Md3SnackbarTrailingRow,
+    Md3SnackbarTransition, Md3StandaloneDismissed, Md3StandaloneSnackbar,
 };
 use super::tooltip::sanitize_duration;
 
@@ -954,6 +957,28 @@ impl Md3Snackbar {
             }
         }
 
+        // The trailing controls share one sub-row, mirroring Flutter's
+        // `maybeActionAndIcon` row (`snack_bar.dart:745-759,765-787`): it
+        // sits beside the message in the one-line layout, and the overflow
+        // sync end-aligns the whole row under the message when the action
+        // overflows instead of stacking action and close on separate lines.
+        let trailing_row = has_trailing.then(|| {
+            commands
+                .spawn((
+                    Md3SnackbarTrailingRow,
+                    ChildOf(content),
+                    Node {
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        column_gap: Val::Px(8.0),
+                        flex_shrink: 0.0,
+                        ..Node::default()
+                    },
+                    Pickable::IGNORE,
+                ))
+                .id()
+        });
+
         let mut action_entity: Option<Entity> = None;
         if let Some(action) = action {
             let action_enabled = action.enabled;
@@ -965,10 +990,11 @@ impl Md3Snackbar {
             let button = commands
                 .spawn((
                     UiWidgetButton,
+                    Md3PointerCursor,
                     PickingInteraction::default(),
                     Md3SnackbarActionButton,
                     action_a11y,
-                    ChildOf(content),
+                    ChildOf(trailing_row.unwrap_or(content)),
                     Node {
                         min_height: Val::Px(40.0),
                         justify_content: JustifyContent::Center,
@@ -991,9 +1017,35 @@ impl Md3Snackbar {
             action_entity = Some(button);
 
             if action_enabled {
-                commands
-                    .entity(button)
-                    .insert((TabIndex(0), Md3FocusRing::new()));
+                // Flutter's `SnackBarAction` is a `TextButton` whose
+                // `overlayColor` is its resolved foreground colour
+                // (`snack_bar.dart:206-214`, default `inversePrimary`): the
+                // button carries the ripple/state-layer runtime with that
+                // role as the state-layer tint (an explicit foreground
+                // override rides the fade's tint instead), a transparent
+                // base (the ink blends over the snackbar surface, which
+                // `backdrop_color` finds as the first opaque background
+                // under the button), and a 20dp corner radius matching the
+                // 40dp painted height. Without these components the stock
+                // button activated but painted no hover/press feedback.
+                let mut action_fade = Md3StateLayerFade::default();
+                if let Some(color) = foreground_override {
+                    action_fade.tint = Some(color);
+                }
+                let action_ripple = Md3RippleState {
+                    base_alpha: 0.0,
+                    ..Md3RippleState::new(SemanticToken::InverseSurface)
+                        .with_state_layer(SemanticToken::InversePrimary)
+                }
+                .with_corner_radii_array([20.0; 4]);
+                commands.entity(button).insert((
+                    TabIndex(0),
+                    Md3FocusRing::new(),
+                    Md3InteractionState::new(),
+                    Md3TouchGestureState::default(),
+                    action_ripple,
+                    action_fade,
+                ));
                 // M3 expects a snackbar to close once its action is used
                 // (`snack_bar.dart` wires the action to `hideCurrentSnackBar`).
                 // The stock button path only emits `Activate`, so the observer
@@ -1047,13 +1099,28 @@ impl Md3Snackbar {
             let close = commands
                 .spawn((
                     UiWidgetButton,
+                    Md3PointerCursor,
                     PickingInteraction::default(),
                     TabIndex(0),
                     Md3FocusRing::new(),
+                    Md3InteractionState::new(),
+                    Md3TouchGestureState::default(),
+                    // Flutter's close affordance is an `IconButton`
+                    // (`snack_bar.dart:700-707`): same ripple/state-layer
+                    // runtime as the action, tinted by its foreground role
+                    // (`onInverseSurface`, the close glyph colour) over a
+                    // transparent base, clipped to the 40dp circle.
+                    Md3RippleState {
+                        base_alpha: 0.0,
+                        ..Md3RippleState::new(SemanticToken::InverseSurface)
+                            .with_state_layer(SemanticToken::InverseOnSurface)
+                    }
+                    .with_corner_radii_array([20.0; 4]),
+                    Md3StateLayerFade::default(),
                     Md3A11yMeta::new(Md3A11yRole::Button)
                         .with_label(md3_builtin_label(&theme.locale, Md3BuiltInLabel::Close)),
                     Md3SnackbarCloseButton,
-                    ChildOf(content),
+                    ChildOf(trailing_row.unwrap_or(content)),
                     Node {
                         width: Val::Px(40.0),
                         height: Val::Px(40.0),

@@ -20,7 +20,7 @@ use bevy_ui_foundation::UiOpacity;
 use bevy_ui_material::components::communication::{
     DismissReason, Md3Snackbar, Md3SnackbarActionButton, Md3SnackbarBehavior,
     Md3SnackbarBehaviorTag, Md3SnackbarCloseButton, Md3SnackbarDismissDirection,
-    Md3SnackbarTransition, SNACKBAR_TRANSITION_DURATION_SECS,
+    Md3SnackbarTrailingRow, Md3SnackbarTransition, SNACKBAR_TRANSITION_DURATION_SECS,
 };
 
 /// Returns the single action button below `snackbar`.
@@ -29,6 +29,12 @@ fn action_button(app: &mut App, snackbar: Entity) -> Entity {
     let world = app.world_mut();
     let mut query = world.query_filtered::<Entity, With<Md3SnackbarActionButton>>();
     query.iter(world).next().expect("snackbar action button")
+}
+/// Returns the trailing-controls row below `snackbar`.
+fn trailing_row(app: &mut App) -> Entity {
+    let world = app.world_mut();
+    let mut query = world.query_filtered::<Entity, With<Md3SnackbarTrailingRow>>();
+    query.iter(world).next().expect("snackbar trailing row")
 }
 /// Seeds a fake laid-out size on `entity` (the rig's headless layout trick).
 fn seed_computed(app: &mut App, entity: Entity, size: Vec2) {
@@ -104,6 +110,7 @@ fn snackbar_action_overflow_flips_content_to_column() {
     });
     let content = app.world().get::<Children>(snackbar).expect("children")[0];
     let button = action_button(&mut app, snackbar);
+    let trailing = trailing_row(&mut app);
     seed_computed(&mut app, content, Vec2::new(400.0, 48.0));
     seed_computed(&mut app, button, Vec2::new(200.0, 40.0));
     pump(&mut app, 0.0);
@@ -115,8 +122,12 @@ fn snackbar_action_overflow_flips_content_to_column() {
         FlexDirection::Column
     );
     assert_eq!(
-        app.world().get::<Node>(button).expect("button").align_self,
-        AlignSelf::End
+        app.world()
+            .get::<Node>(trailing)
+            .expect("trailing row")
+            .align_self,
+        AlignSelf::End,
+        "the grouped trailing row end-aligns under the message"
     );
 
     seed_computed(&mut app, button, Vec2::new(40.0, 40.0));
@@ -129,15 +140,21 @@ fn snackbar_action_overflow_flips_content_to_column() {
         FlexDirection::Row
     );
     assert_eq!(
-        app.world().get::<Node>(button).expect("button").align_self,
+        app.world()
+            .get::<Node>(trailing)
+            .expect("trailing row")
+            .align_self,
         AlignSelf::Auto
     );
 }
 
 /// Re-audit F12: Flutter's overflow metric combines the action and the
-/// close icon (`actionAndIconWidth`, `snack_bar.dart:714-740`), so a
-/// small action plus a wide close footprint still flips the row and
-/// end-aligns both trailing controls.
+/// close icon (`actionAndIconWidth`, `snack_bar.dart:714-740`), but with
+/// Flutter's own terms — action *text* width + `actionHorizontalMargin`
+/// (`padding.right / 2` = 8dp floating) and the close icon's fixed 24dp
+/// `iconSize` (the `?? 0 + iconHorizontalMargin` term loses by precedence),
+/// NOT the laid-out 40dp close button. Both trailing controls sit in one
+/// grouped row that end-aligns as a unit when flipped.
 #[test]
 fn snackbar_overflow_metric_includes_close_icon() {
     let mut app = test_app_with_raised_clamp();
@@ -155,10 +172,24 @@ fn snackbar_overflow_metric_includes_close_icon() {
         let mut query = world.query_filtered::<Entity, With<Md3SnackbarCloseButton>>();
         query.iter(world).next().expect("close button")
     };
+    let trailing = trailing_row(&mut app);
+    // Action and close share the trailing row under the content.
+    assert_eq!(
+        app.world().get::<bevy::ecs::hierarchy::ChildOf>(button),
+        app.world().get::<bevy::ecs::hierarchy::ChildOf>(close),
+        "action and close are grouped in one trailing row"
+    );
+    assert_eq!(
+        app.world()
+            .get::<bevy::ecs::hierarchy::ChildOf>(button)
+            .expect("action parent")
+            .parent(),
+        trailing
+    );
     seed_computed(&mut app, content, Vec2::new(400.0, 48.0));
-    // Action alone is 40/400 = 10 % (no overflow); action + close is
-    // 120/400 = 30 % > the 0.25 threshold.
-    seed_computed(&mut app, button, Vec2::new(40.0, 40.0));
+    // Flutter numerator: (120 - 16dp button padding) + 8dp margin + 24dp
+    // icon = 136/400 = 34 % > the 0.25 threshold.
+    seed_computed(&mut app, button, Vec2::new(120.0, 40.0));
     seed_computed(&mut app, close, Vec2::new(80.0, 40.0));
     pump(&mut app, 0.0);
     assert_eq!(
@@ -169,18 +200,19 @@ fn snackbar_overflow_metric_includes_close_icon() {
         FlexDirection::Column,
         "action + close together overflow"
     );
-    for trailing in [button, close] {
-        assert_eq!(
-            app.world()
-                .get::<Node>(trailing)
-                .expect("trailing")
-                .align_self,
-            AlignSelf::End,
-            "both trailing controls end-align when flipped"
-        );
-    }
+    assert_eq!(
+        app.world()
+            .get::<Node>(trailing)
+            .expect("trailing row")
+            .align_self,
+        AlignSelf::End,
+        "the grouped trailing row end-aligns when flipped"
+    );
 
-    seed_computed(&mut app, close, Vec2::new(40.0, 40.0));
+    // Shrinking the laid-out close button changes nothing (Flutter counts
+    // the fixed 24dp icon size); shrinking the action text restores the row:
+    // (40 - 16) + 8 + 24 = 56/400 = 14 %.
+    seed_computed(&mut app, button, Vec2::new(40.0, 40.0));
     pump(&mut app, 0.0);
     assert_eq!(
         app.world()
@@ -188,17 +220,157 @@ fn snackbar_overflow_metric_includes_close_icon() {
             .expect("content")
             .flex_direction,
         FlexDirection::Row,
-        "shrinking the close icon restores the one-line row"
+        "a small action restores the one-line row"
     );
-    for trailing in [button, close] {
-        assert_eq!(
-            app.world()
-                .get::<Node>(trailing)
-                .expect("trailing")
-                .align_self,
-            AlignSelf::Auto
+    assert_eq!(
+        app.world()
+            .get::<Node>(trailing)
+            .expect("trailing row")
+            .align_self,
+        AlignSelf::Auto
+    );
+}
+
+/// Regression (browser sample `material-md3snackbar`, 412dp viewport): the
+/// floating "Message archived" + Undo + close bar used to flip into a
+/// column because the sync measured full painted button widths
+/// (52dp action + ~43dp close = ~95/350 = 27 % > 25 %). Flutter's metric
+/// for the same bar is text 36dp + 8dp margin + 24dp icon = 68/350 ≈ 19 %,
+/// so the one-line row must survive.
+#[test]
+fn snackbar_sample_width_keeps_one_line_row() {
+    let mut app = test_app_with_raised_clamp();
+    let snackbar = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Snackbar::new("Message archived")
+            .floating()
+            .with_action("Undo")
+            .with_close_icon()
+            .spawn(commands, parent, theme)
+    });
+    let content = app.world().get::<Children>(snackbar).expect("children")[0];
+    let button = action_button(&mut app, snackbar);
+    let close = {
+        let world = app.world_mut();
+        let mut query = world.query_filtered::<Entity, With<Md3SnackbarCloseButton>>();
+        query.iter(world).next().expect("close button")
+    };
+    seed_computed(&mut app, content, Vec2::new(350.0, 48.0));
+    // Laid-out boxes: action text 36dp + 16dp button padding; close button
+    // 40dp + its horizontal margins.
+    seed_computed(&mut app, button, Vec2::new(52.0, 40.0));
+    seed_computed(&mut app, close, Vec2::new(42.7, 40.0));
+    pump(&mut app, 0.0);
+    assert_eq!(
+        app.world()
+            .get::<Node>(content)
+            .expect("content")
+            .flex_direction,
+        FlexDirection::Row,
+        "Flutter's metric keeps the sample bar on one line"
+    );
+}
+
+/// Regression (browser sample `material-md3snackbar`): the action ("Undo")
+/// and the close button activated but painted no hover/press feedback —
+/// they were spawned without the ripple/state-layer runtime that Flutter's
+/// `TextButton`/`IconButton` carry (`snack_bar.dart:206-214,700-707`). Both
+/// now carry a transparent-base ripple tinted by their foreground role
+/// (action `inversePrimary`, close `onInverseSurface`), a state-layer fade
+/// and an interaction state; a press starts the splash, a hover raises the
+/// state layer, and a disabled action stays inert.
+#[test]
+fn snackbar_action_and_close_carry_ripple_state_layers() {
+    use bevy::ui::Pressed;
+    use bevy_ui_material::core::interaction::Md3InteractionState;
+    use bevy_ui_material::effects::ripple::{Md3RipplePhase, Md3RippleState};
+    use bevy_ui_material::effects::state_layer::Md3StateLayerFade;
+    use bevy_ui_material::foundations::color::SemanticToken;
+
+    let mut app = test_app_with_raised_clamp();
+    let snackbar = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Snackbar::new("Message archived")
+            .floating()
+            .with_action("Undo")
+            .with_close_icon()
+            .spawn(commands, parent, theme)
+    });
+    let button = action_button(&mut app, snackbar);
+    let close = {
+        let world = app.world_mut();
+        let mut query = world.query_filtered::<Entity, With<Md3SnackbarCloseButton>>();
+        query.iter(world).next().expect("close button")
+    };
+    for (entity, token) in [
+        (button, SemanticToken::InversePrimary),
+        (close, SemanticToken::InverseOnSurface),
+    ] {
+        let ripple = app
+            .world()
+            .get::<Md3RippleState>(entity)
+            .expect("trailing control carries ripple state");
+        assert_eq!(ripple.state_layer_token, token);
+        assert_eq!(ripple.base_alpha, 0.0, "ink blends over the bar surface");
+        assert!(
+            app.world().get::<Md3StateLayerFade>(entity).is_some(),
+            "trailing control carries the state-layer fade"
         );
+        assert!(
+            app.world().get::<Md3InteractionState>(entity).is_some(),
+            "trailing control carries the interaction state"
+        );
+
+        // Hover raises the state layer through the fade (driven by the
+        // picking interaction, like a real pointer).
+        app.world_mut()
+            .entity_mut(entity)
+            .insert(bevy::picking::hover::PickingInteraction::Hovered);
+        pump(&mut app, 0.06);
+        let hovered_alpha = app
+            .world()
+            .get::<Md3RippleState>(entity)
+            .expect("ripple state")
+            .state_alpha;
+        assert!(
+            hovered_alpha > 0.01,
+            "hover paints a state layer, got alpha {hovered_alpha}"
+        );
+        app.world_mut()
+            .entity_mut(entity)
+            .insert(bevy::picking::hover::PickingInteraction::default());
+        pump(&mut app, 0.06);
+
+        // Press starts the ripple splash.
+        app.world_mut()
+            .entity_mut(entity)
+            .insert((Pressed, bevy::picking::hover::PickingInteraction::Pressed));
+        pump(&mut app, 0.03);
+        let pressed = app
+            .world()
+            .get::<Md3RippleState>(entity)
+            .expect("ripple state");
+        assert_eq!(pressed.phase, Md3RipplePhase::Expanding);
+        assert!(pressed.state_alpha > 0.0, "press paints the pressed layer");
+        app.world_mut()
+            .entity_mut(entity)
+            .remove::<Pressed>()
+            .insert(bevy::picking::hover::PickingInteraction::default());
+        pump(&mut app, 0.25);
     }
+
+    // A disabled action is inert: no ripple runtime at all.
+    let mut app = test_app_with_raised_clamp();
+    let snackbar = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Snackbar::new("Saved")
+            .floating()
+            .with_action("Undo")
+            .action_enabled(false)
+            .spawn(commands, parent, theme)
+    });
+    let button = action_button(&mut app, snackbar);
+    assert!(
+        app.world().get::<Md3RippleState>(button).is_none(),
+        "disabled action carries no ripple"
+    );
 }
 
 /// Drives one complete swipe of `distance` dp on `snackbar` and pumps the

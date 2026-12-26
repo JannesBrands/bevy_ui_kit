@@ -20,7 +20,7 @@ use bevy_ui_material::components::actions::Md3ButtonIcon;
 use bevy_ui_material::components::communication::{
     DEFAULT_SNACKBAR_DURATION_SECS, DismissReason, Md3Banner, Md3Dismissed, Md3LoadingIndicator,
     Md3ProgressIndicator, Md3RefreshIndicator, Md3Snackbar, Md3SnackbarEntry, Md3SnackbarQueue,
-    SNACKBAR_CLOSE_GLYPH,
+    Md3SnackbarTrailingRow, SNACKBAR_CLOSE_GLYPH,
 };
 
 use bevy_ui_material::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3LiveRegion};
@@ -149,7 +149,13 @@ fn snackbar_spawns_inverse_surface_live_region() {
     assert_px(message_layout.padding.top, 14.0);
     assert_px(message_layout.padding.bottom, 14.0);
 
-    let action = children_of(&app, content)
+    // The action sits in the trailing-controls row under the content
+    // (`maybeActionAndIcon`, `snack_bar.dart:745-759`).
+    let trailing = children_of(&app, content)
+        .into_iter()
+        .find(|child| app.world().get::<Md3SnackbarTrailingRow>(*child).is_some())
+        .expect("trailing row");
+    let action = children_of(&app, trailing)
         .into_iter()
         .find(|child| {
             app.world()

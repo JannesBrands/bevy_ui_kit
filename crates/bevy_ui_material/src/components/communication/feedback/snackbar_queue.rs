@@ -340,6 +340,14 @@ pub struct Md3SnackbarShown {
 #[derive(Component, Debug, Default, Clone, Copy)]
 pub struct Md3SnackbarCloseButton;
 
+/// Marker on the trailing-controls row.
+///
+/// Groups the action and close controls (`maybeActionAndIcon`,
+/// `snack_bar.dart:765-787`): beside the message normally, end-aligned in
+/// its own row when the action overflows.
+#[derive(Component, Debug, Default, Clone, Copy)]
+pub struct Md3SnackbarTrailingRow;
+
 /// One snackbar waiting in, or shown by, a [`Md3SnackbarQueue`].
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct Md3SnackbarEntry {
@@ -781,6 +789,7 @@ pub fn sync_snackbar_transition_nodes_system(
             &mut Node,
             &Children,
             Option<&Md3SnackbarBehaviorTag>,
+            Option<&Md3SnackbarEntry>,
         ),
         (
             Without<Md3SnackbarClipContent>,
@@ -797,15 +806,6 @@ pub fn sync_snackbar_transition_nodes_system(
         ),
     >,
     action_computeds: Query<&ComputedNode, With<Md3SnackbarActionButton>>,
-    mut action_nodes: Query<
-        &mut Node,
-        (
-            With<Md3SnackbarActionButton>,
-            Without<Md3SnackbarTransition>,
-            Without<Md3SnackbarClipContent>,
-            Without<Md3SnackbarCloseButton>,
-        ),
-    >,
     close_computeds: Query<
         &ComputedNode,
         (
@@ -814,18 +814,19 @@ pub fn sync_snackbar_transition_nodes_system(
             Without<Md3SnackbarClipContent>,
         ),
     >,
-    mut close_nodes: Query<
-        &mut Node,
+    mut trailing_rows: Query<
+        (&ComputedNode, &mut Node),
         (
-            With<Md3SnackbarCloseButton>,
+            With<Md3SnackbarTrailingRow>,
             Without<Md3SnackbarTransition>,
             Without<Md3SnackbarClipContent>,
             Without<Md3SnackbarActionButton>,
+            Without<Md3SnackbarCloseButton>,
         ),
     >,
     content_children: Query<&Children>,
 ) {
-    for (transition, mut opacity, transform, mut node, children, tag) in &mut surfaces {
+    for (transition, mut opacity, transform, mut node, children, tag, entry) in &mut surfaces {
         // F23: fixed bars animate height with `fastOutSlowIn` and never fade
         // (opacity 1 on entry and exit alike — Flutter wraps fixed M3 bars
         // in no `FadeTransition` at all, `snack_bar.dart:867-874`); floating
@@ -917,14 +918,28 @@ pub fn sync_snackbar_transition_nodes_system(
                 *visibility = Visibility::Inherited;
             }
             let content_width = content_computed.size().x * content_computed.inverse_scale_factor();
-            let grandchildren = content_children.get(content).ok();
-            let action_entity = grandchildren.and_then(|grandchildren| {
+            // The trailing controls live in one sub-row (`maybeActionAndIcon`,
+            // `snack_bar.dart:765-787`): beside the message normally, or as a
+            // single end-aligned row under it when the action overflows —
+            // never one control per line.
+            let trailing_entity = content_children
+                .get(content)
+                .ok()
+                .and_then(|grandchildren| {
+                    grandchildren
+                        .iter()
+                        .find(|grandchild| trailing_rows.get(**grandchild).is_ok())
+                        .copied()
+                });
+            let trailing_children =
+                trailing_entity.and_then(|trailing| content_children.get(trailing).ok());
+            let action_entity = trailing_children.and_then(|grandchildren| {
                 grandchildren
                     .iter()
                     .find(|grandchild| action_computeds.get(**grandchild).is_ok())
                     .copied()
             });
-            let close_entity = grandchildren.and_then(|grandchildren| {
+            let close_entity = trailing_children.and_then(|grandchildren| {
                 grandchildren
                     .iter()
                     .find(|grandchild| close_computeds.get(**grandchild).is_ok())
@@ -935,12 +950,35 @@ pub fn sync_snackbar_transition_nodes_system(
                 .map_or(0.0, |computed| {
                     computed.size().x * computed.inverse_scale_factor()
                 });
-            let close_width = close_entity
-                .and_then(|close| close_computeds.get(close).ok())
-                .map_or(0.0, |computed| {
-                    computed.size().x * computed.inverse_scale_factor()
-                });
-            let trailing_width = action_width + close_width;
+            // Flutter's overflow metric (`snack_bar.dart:714-740`) is NOT the
+            // laid-out button widths: it is the action *text* width plus
+            // `actionHorizontalMargin` (`padding.right / 2`), plus the close
+            // icon's 24dp size — the `?? 0 + iconHorizontalMargin` term loses
+            // to `iconSize` by operator precedence, so the icon margin never
+            // counts. Measuring the full painted boxes instead (action text
+            // + its button padding, a 40dp close button + margins) overstates
+            // the trailing width by ~24dp and flipped the sample's 412dp-wide
+            // floating bar (real ratio ~0.18, measured ~0.27) into a column.
+            // The action button's own horizontal padding is
+            // `horizontal_padding / 2` per side (see its spawn), so the text
+            // width is the laid-out width minus the behavior's horizontal
+            // padding; the denominator is the bar width, which the 100%-wide
+            // content row spans.
+            let horizontal_padding = tag.map_or_else(
+                || entry.map_or(16.0, |entry| entry.behavior.horizontal_padding_dp()),
+                |tag| tag.behavior.horizontal_padding_dp(),
+            );
+            let margin_padding_right = entry
+                .and_then(|entry| entry.padding_override)
+                .map_or(horizontal_padding, |insets| insets.right.max(0.0));
+            let mut trailing_width = 0.0;
+            if action_entity.is_some() {
+                let text_width = (action_width - horizontal_padding).max(0.0);
+                trailing_width += text_width + margin_padding_right / 2.0;
+            }
+            if close_entity.is_some() {
+                trailing_width += SNACKBAR_CLOSE_OVERFLOW_WIDTH_DP;
+            }
             let overflowed = content_width > 0.0
                 && trailing_width > 0.0
                 && trailing_width / content_width > SNACKBAR_ACTION_OVERFLOW_THRESHOLD;
@@ -957,17 +995,11 @@ pub fn sync_snackbar_transition_nodes_system(
             } else {
                 bevy::ui::AlignSelf::Auto
             };
-            if let Some(action) = action_entity
-                && let Ok(mut action_node) = action_nodes.get_mut(action)
-                && action_node.align_self != next_align
+            if let Some(trailing) = trailing_entity
+                && let Ok((_, mut trailing_node)) = trailing_rows.get_mut(trailing)
+                && trailing_node.align_self != next_align
             {
-                action_node.align_self = next_align;
-            }
-            if let Some(close) = close_entity
-                && let Ok(mut close_node) = close_nodes.get_mut(close)
-                && close_node.align_self != next_align
-            {
-                close_node.align_self = next_align;
+                trailing_node.align_self = next_align;
             }
         }
     }
@@ -982,6 +1014,11 @@ pub fn sync_snackbar_transition_nodes_system(
 /// `snack_bar.dart:735-740`) measures the action and the close icon
 /// combined against the content width.
 pub const SNACKBAR_ACTION_OVERFLOW_THRESHOLD: f32 = 0.25;
+
+/// Close-icon contribution to Flutter's overflow numerator: the icon's
+/// 24dp `iconSize` (`snack_bar.dart:725` — see the precedence note in
+/// [`sync_snackbar_transition_nodes_system`]).
+const SNACKBAR_CLOSE_OVERFLOW_WIDTH_DP: f32 = 24.0;
 
 /// Emits [`Md3SnackbarShown`] once when the entrance transition completes.
 ///

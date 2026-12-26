@@ -9,8 +9,9 @@ use bevy::app::App;
 use bevy::color::Color;
 
 use bevy::ecs::entity::Entity;
-use bevy::ecs::hierarchy::{ChildOf, Children};
+use bevy::ecs::hierarchy::Children;
 use bevy::ecs::observer::On;
+use bevy::ecs::query::With;
 
 use bevy::prelude::{BackgroundColor, Node, Val, Vec2};
 
@@ -20,8 +21,9 @@ use bevy::ui_widgets::Button as UiWidgetButton;
 use bevy_ui_foundation::UiOpacity;
 
 use bevy_ui_material::components::communication::{
-    DismissReason, Md3Snackbar, Md3SnackbarBehavior, Md3SnackbarCloseButton, Md3SnackbarEntry,
-    Md3SnackbarQueue, Md3SnackbarShown, Md3SnackbarTransition, SNACKBAR_TRANSITION_DURATION_SECS,
+    DismissReason, Md3Snackbar, Md3SnackbarActionButton, Md3SnackbarBehavior,
+    Md3SnackbarCloseButton, Md3SnackbarEntry, Md3SnackbarQueue, Md3SnackbarShown,
+    Md3SnackbarTransition, SNACKBAR_TRANSITION_DURATION_SECS,
 };
 
 use bevy_ui_material::{Md3Theme, ThemeBackgroundColor};
@@ -32,16 +34,12 @@ use bevy_ui_material::{Md3Theme, ThemeBackgroundColor};
     reason = "shared with the sibling snackbars_messenger module; pub would exceed the test-module ceiling"
 )]
 pub(super) fn action_button(app: &mut App, snackbar: Entity) -> Entity {
+    let _ = snackbar;
     let world = app.world_mut();
-    // The button sits inside the clip-content wrapper below the surface.
-    let content = world
-        .get::<Children>(snackbar)
-        .and_then(|children| children.first().copied());
-    let mut query = world.query::<(Entity, &ChildOf, &UiWidgetButton)>();
-    query
-        .iter(world)
-        .find_map(|(entity, child_of, _)| (Some(child_of.0) == content).then_some(entity))
-        .expect("snackbar action button")
+    // The button sits in the trailing-controls row inside the clip-content
+    // wrapper below the surface.
+    let mut query = world.query_filtered::<Entity, With<Md3SnackbarActionButton>>();
+    query.iter(world).next().expect("snackbar action button")
 }
 
 #[test]
