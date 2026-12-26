@@ -289,7 +289,7 @@ area = [39, 40, 57, 57]
 shape = 180
 tone = 180.0
 hue = 2.0
-reason = "The kit draws the outline heart glyph; Flutter's Icons.favorite is a filled heart."
+reason = "Flutter paints Icons.favorite from the Material Icons font (filled heart); the kit paints the favourite glyph from Material Symbols, whose standard design is the outline heart. The icon fonts differ."
 
 [[difference]]
 case = "icon_button"
@@ -298,7 +298,7 @@ area = [39, 40, 57, 57]
 shape = 166
 tone = 166.0
 hue = 2.0
-reason = "The kit draws the outline heart glyph; Flutter's Icons.favorite is a filled heart."
+reason = "Flutter paints Icons.favorite from the Material Icons font (filled heart); the kit paints the favourite glyph from Material Symbols, whose standard design is the outline heart. The icon fonts differ."
 
 [[difference]]
 case = "icon_button"
@@ -307,43 +307,7 @@ area = [39, 40, 57, 57]
 shape = 153
 tone = 143.5
 hue = 2.0
-reason = "The kit draws the outline heart glyph; Flutter's Icons.favorite is a filled heart."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "rest"
-area = [188, 36, 275, 56]
-shape = 180
-tone = 110.6
-hue = 2.2
-reason = "The label sits about 4 dp too high."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "rest"
-area = [91, 36, 157, 53]
-shape = 162
-tone = 112.6
-hue = 50.0
-reason = "The label sits about 4 dp too high."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "rest"
-area = [307, 36, 337, 56]
-shape = 180
-tone = 106.3
-hue = 2.2
-reason = "The label sits about 4 dp too high."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "rest"
-area = [91, 68, 157, 73]
-shape = 162
-tone = 124.3
-hue = 50.0
-reason = "The indicator is much narrower than the tab: about 24 dp wide centred under 'Overview' against Flutter's 64 dp."
+reason = "Flutter paints Icons.favorite from the Material Icons font (filled heart); the kit paints the favourite glyph from Material Symbols, whose standard design is the outline heart. The icon fonts differ."
 
 [[difference]]
 case = "tabs_scrollable"
@@ -352,16 +316,7 @@ area = [62, 24, 275, 73]
 shape = 171
 tone = 124.4
 hue = 50.0
-reason = "At 100 ms the kit strip has already scrolled about 30 dp towards 'Components', its indicator is less stretched (about 77 dp against Flutter's 120 dp), no touch ripple is visible behind 'Components', and the labels sit about 4 dp too high."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "slide_100ms"
-area = [278, 36, 338, 56]
-shape = 180
-tone = 110.8
-hue = 2.2
-reason = "The strip has already scrolled, so more of 'Typography' shows than in Flutter at 100 ms, and the label sits about 4 dp too high."
+reason = "At 100 ms the kit strip has already scrolled about 30 dp towards 'Components', its indicator is less stretched (about 77 dp against Flutter's 120 dp), no touch ripple is visible behind 'Components'."
 
 [[difference]]
 case = "tabs_scrollable"
@@ -370,7 +325,7 @@ area = [39, 36, 337, 56]
 shape = 180
 tone = 125.6
 hue = 50.0
-reason = "The strip scrolled less on selection: Flutter keeps 'Overview' starting near x=93 and cuts 'Typography' at the right edge, while the kit starts 'Overview' near x=41 and shows 'Typography' whole; the labels also sit about 4 dp too high."
+reason = "The strip scrolled less on selection: Flutter keeps 'Overview' starting near x=93 and cuts 'Typography' at the right edge, while the kit starts 'Overview' near x=41 and shows 'Typography' whole."
 
 [[difference]]
 case = "tabs_scrollable"
@@ -379,7 +334,7 @@ area = [136, 68, 276, 73]
 shape = 162
 tone = 124.3
 hue = 50.0
-reason = "The indicator sits under 'Components' in both, but in the kit it is thinner and about 52 dp too far left (x 136.5 to 223 against Flutter's 188.5 to 274.5) because its strip scrolled less."
+reason = "The indicator sits under 'Components' in both, but in the kit it is about 52 dp too far left (x 136.5 to 223 against Flutter's 188.5 to 274.5) because its strip scrolled less."
 
 [[difference]]
 case = "tabs_scrollable"
@@ -388,7 +343,7 @@ area = [68, 36, 177, 56]
 shape = 180
 tone = 110.6
 hue = 50.0
-reason = "The kit strip scrolled much further: 'Components' is already mostly off the left edge while Flutter still shows it whole, and the labels sit about 4 dp too high."
+reason = "The kit strip scrolled much further: 'Components' is already mostly off the left edge while Flutter still shows it whole."
 
 [[difference]]
 case = "tabs_scrollable"
@@ -397,16 +352,7 @@ area = [187, 36, 296, 56]
 shape = 180
 tone = 125.8
 hue = 2.1
-reason = "Because the kit strip scrolled further, 'Typography' sits further left than in Flutter, and the label sits about 4 dp too high."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "scrolled"
-area = [68, 68, 156, 73]
-shape = 162
-tone = 124.3
-hue = 50.0
-reason = "Flutter's indicator under 'Components' (x 68.5 to 154.5) is missing here because the kit strip scrolled further left and its indicator has moved off this area."
+reason = "Because the kit strip scrolled further, 'Typography' sits further left than in Flutter."
 
 [[difference]]
 case = "tabs_scrollable"
@@ -428,9 +374,19 @@ reason = "The kit strip scrolled further, so 'Motion' reaches the right edge ins
 
 [[difference]]
 case = "tabs_scrollable"
+shot = "slide_100ms"
+area = [278, 40, 337, 56]
+shape = 180
+tone = 113.3
+hue = 2.2
+reason = "The strip has already scrolled, so more of 'Typography' shows than in Flutter at 100 ms."
+
+
+[[difference]]
+case = "tabs_scrollable"
 shot = "scrolled"
-area = [23, 68, 64, 72]
+area = [23, 68, 156, 73]
 shape = 162
-tone = 92.6
+tone = 124.3
 hue = 50.0
-reason = "The kit's indicator is already half off the left edge (x 24 to 63 visible); Flutter's is still whole at x 68.5 to 154.5 under 'Components'."
+reason = "The kit's indicator is already half off the left edge (x 24 to 63 visible) where Flutter's is still whole at x 68.5 to 154.5 under 'Components', because the kit strip scrolled further left."
