@@ -738,7 +738,7 @@ impl Md3Fab {
         surface.state_layer_focus_tint = spec.focus_color;
         surface.state_layer_pressed_tint = spec.splash_color;
 
-        let parts = spawn_action_parts(commands, parent, theme, surface);
+        let parts = spawn_action_parts(commands, parent, theme, surface, false);
         let root = parts.root;
         // WP-29-1/B18: stamp the runtime density/tap-target geometry
         // binding alongside the per-state elevation override the way the

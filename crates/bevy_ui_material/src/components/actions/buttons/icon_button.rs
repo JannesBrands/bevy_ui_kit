@@ -937,7 +937,7 @@ impl Md3IconButton {
             selected_radii,
         ));
 
-        let parts = spawn_action_parts(commands, parent, theme, surface);
+        let parts = spawn_action_parts(commands, parent, theme, surface, false);
         let root = parts.root;
         let mut geometry_binding = geometry_binding;
         geometry_binding.painted_entity = Some(parts.painted);

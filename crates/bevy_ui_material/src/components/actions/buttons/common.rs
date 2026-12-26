@@ -52,6 +52,11 @@ use super::types::{
 /// [`Md3CommonButton::spawn`]. The convenience helpers
 /// [`md_filled_button`], [`md_tonal_button`], [`md_outlined_button`],
 /// [`md_elevated_button`], and [`md_text_button`] cover the common cases.
+///
+/// The painted surface follows the width of the returned root entity
+/// (stretched parent or host-set `Val::Percent(100.0)`, capped by
+/// `maximum_width_dp`/`fixed_size_dp`); without a width preset it hugs
+/// its content at the Flutter intrinsic size.
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct CommonButton {
     /// Visual emphasis.
@@ -943,7 +948,11 @@ impl Md3CommonButton {
             surface.node.border = UiRect::all(Val::Px(border_dp));
         }
 
-        let parts = spawn_action_parts(commands, parent, theme, surface);
+        // Issue #240: `fill_width` makes the painted surface follow the
+        // root width, mirroring Flutter's tight-width behaviour (a
+        // builder flag would miss the stretched-parent case); no sync
+        // writes `flex_grow`, so later spec mutations keep it.
+        let parts = spawn_action_parts(commands, parent, theme, surface, true);
         let root = parts.root;
         geometry_binding.painted_entity = Some(parts.painted);
         commands.entity(root).insert(geometry_binding);

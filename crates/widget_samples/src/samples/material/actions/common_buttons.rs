@@ -1,5 +1,8 @@
 //! Common button and icon button samples (MD3-A01, MD3-A02).
 
+use bevy::prelude::{
+    AlignItems, BackgroundColor, BorderColor, ChildOf, FlexDirection, Node, UiRect, Val,
+};
 use bevy_ui_material::Md3IconId;
 use bevy_ui_material::components::actions::{
     Md3ButtonShape, Md3ButtonSize, Md3ButtonVariant, Md3CommonButton, Md3IconAlignment,
@@ -124,6 +127,47 @@ pub(super) fn spawn_common_button(cx: &mut SampleContext<'_, '_, '_>) {
             .minimum_height_dp(Md3ButtonSize::Baseline.hit_target_dp())
             .spawn(cx.commands, row, cx.md3_theme);
     }
+
+    // Full width (issue #240): in a stretched panel column the painted
+    // surface fills the root width, like Flutter's `FilledButton` in a
+    // `Column(crossAxisAlignment: stretch)` or a
+    // `SizedBox(width: double.infinity)` — no button-side flag needed.
+    // The icon+label group stays centred in the widened surface.
+    let full_width = helpers::section(cx, page, "Full width");
+    let _caption = helpers::caption(
+        cx,
+        full_width,
+        "The painted surface follows the stretched panel width.",
+    );
+    let scheme = cx.md3_theme.color_scheme();
+    let panel = cx
+        .commands
+        .spawn((
+            Node {
+                width: Val::Px(280.0),
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::Stretch,
+                row_gap: Val::Px(8.0),
+                padding: UiRect::all(Val::Px(12.0)),
+                border: UiRect::all(Val::Px(1.0)),
+                ..Node::default()
+            },
+            BackgroundColor(scheme.surface_container_low),
+            BorderColor::all(scheme.outline_variant),
+            ChildOf(full_width),
+        ))
+        .id();
+    let save = Md3CommonButton::new("Save changes")
+        .variant(Md3ButtonVariant::Filled)
+        .icon(Md3IconId::Add)
+        .minimum_height_dp(Md3ButtonSize::Baseline.hit_target_dp())
+        .spawn(cx.commands, panel, cx.md3_theme);
+    helpers::observe_activate(cx, save, status, "Save changes");
+    let cancel = Md3CommonButton::new("Cancel")
+        .variant(Md3ButtonVariant::Outlined)
+        .minimum_height_dp(Md3ButtonSize::Baseline.hit_target_dp())
+        .spawn(cx.commands, panel, cx.md3_theme);
+    helpers::observe_activate(cx, cancel, status, "Cancel");
 }
 
 /// MD3-A02: Material 3 icon buttons across variants, toggle states, sizes,
