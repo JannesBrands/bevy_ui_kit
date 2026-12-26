@@ -19,7 +19,7 @@ use bevy::camera::visibility::Visibility;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::observer::On;
-use bevy::ecs::query::Without;
+use bevy::ecs::query::{Or, With, Without};
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::math::Vec2;
 use bevy::picking::events::{PointerCancel, PointerDrag, PointerDragEnd, PointerDragStart};
@@ -830,15 +830,22 @@ pub fn step_dismissibles_system(
 /// [`step_dismissibles_system`] (the interaction primitives registration
 /// chains the two).
 pub fn sync_dismissible_slots_system(
-    mut slots: Query<(
-        Entity,
-        &ChildOf,
-        Option<&DismissibleBackground>,
-        Option<&DismissibleSecondaryBackground>,
-        Option<&DismissibleContent>,
-        &mut Node,
-        Option<&mut Visibility>,
-    )>,
+    mut slots: Query<
+        (
+            Entity,
+            &ChildOf,
+            Option<&DismissibleBackground>,
+            Option<&DismissibleSecondaryBackground>,
+            Option<&DismissibleContent>,
+            &mut Node,
+            Option<&mut Visibility>,
+        ),
+        Or<(
+            With<DismissibleBackground>,
+            With<DismissibleSecondaryBackground>,
+            With<DismissibleContent>,
+        )>,
+    >,
     states: Query<&DismissibleState>,
     mut commands: Commands,
 ) {

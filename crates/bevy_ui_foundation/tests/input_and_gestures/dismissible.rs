@@ -17,6 +17,7 @@ use bevy::app::App;
 use bevy::camera::NormalizedRenderTarget;
 use bevy::camera::visibility::Visibility;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::observer::On;
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
@@ -907,6 +908,84 @@ fn dismissible_background_slots_follow_drag_direction() {
     assert_eq!(
         *app.world().entity(background).get::<Visibility>().unwrap(),
         Visibility::Hidden
+    );
+}
+
+#[test]
+fn dismissible_slot_sync_leaves_unmarked_children_alone() {
+    // #249: the slot sync must visit slot-marked entities only. A direct
+    // child of a dismissible row without any slot marker is not a
+    // background slot: the sync must not absolutize, resize, or hide it,
+    // while the real slots still follow drag state.
+    let mut app = gesture_test_app();
+    let row = {
+        let mut commands = app.world_mut().commands();
+        let entity = Dismissible::new()
+            .background(UiText::new("behind"))
+            .secondary_background(UiText::new("behind-secondary"))
+            .child(UiText::new("row"))
+            .spawn_into(&mut commands, None);
+        app.world_mut().flush();
+        set_computed_size(&mut app, entity, Vec2::new(300.0, 80.0));
+        entity
+    };
+    let plain_node = Node {
+        width: Val::Px(42.0),
+        height: Val::Px(17.0),
+        ..Default::default()
+    };
+    let plains: Vec<Entity> = {
+        let mut commands = app.world_mut().commands();
+        (0..16)
+            .map(|index| {
+                let visible = (index % 2 == 0).then_some(Visibility::Inherited);
+                let mut entity = commands.spawn((plain_node.clone(), ChildOf(row)));
+                if let Some(visibility) = visible {
+                    entity.insert(visibility);
+                }
+                entity.id()
+            })
+            .collect()
+    };
+    app.world_mut().flush();
+
+    let mutated = |app: &App| {
+        plains
+            .iter()
+            .filter(|plain| {
+                let entity = app.world().entity(**plain);
+                let node = entity.get::<Node>().expect("plain node kept");
+                node.width != Val::Px(42.0)
+                    || node.height != Val::Px(17.0)
+                    || node.position_type != PositionType::Relative
+                    || entity
+                        .get::<Visibility>()
+                        .is_some_and(|v| *v != Visibility::Inherited)
+            })
+            .count()
+    };
+    app.update();
+    assert_eq!(
+        mutated(&app),
+        0,
+        "unmarked children of a dismissible row must not be rewritten as slots"
+    );
+
+    // Marked slots still react to the row being dragged.
+    let state = app.world().entity(row).get::<DismissibleState>().unwrap();
+    let background = state.background.expect("background slot spawned");
+    begin_drag(&mut app, row);
+    drag_by(&mut app, row, Vec2::new(100.0, 0.0));
+    app.update();
+    assert_eq!(
+        *app.world().entity(background).get::<Visibility>().unwrap(),
+        Visibility::Inherited,
+        "background exposed on startToEnd travel"
+    );
+    assert_eq!(
+        mutated(&app),
+        0,
+        "unmarked children stay untouched while the row moves"
     );
 }
 
