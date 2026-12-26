@@ -9,13 +9,19 @@ use bevy::text::{Font, FontSize, FontSource, LetterSpacing, LineHeight, TextFont
 use bevy::ui::{BorderColor, BorderRadius, BoxShadow, ShadowStyle, UiRect, Val};
 
 use bevy_ui_material::{
-    Md3Card, Md3Theme, TypeScaleToken, components::navigation::Md3Tabs, md_elevated_button,
-    md_filled_button, md_outlined_button, md_text_button, md_tonal_button,
+    Md3Card, Md3CommonButton, Md3IconId, Md3TextField, Md3Theme, TypeScaleToken,
+    components::navigation::Md3Tabs, components::text_inputs::Md3TextFieldVariant,
+    md_elevated_button, md_filled_button, md_icon_button, md_outlined_button, md_text_button,
+    md_tonal_button,
 };
 
 /// Spawns the case widget as a child of the case root.
 ///
 /// Returns `false` for an unknown id.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one match arm per parity case; each arm is a few lines of builder calls"
+)]
 pub(crate) fn spawn_widget(
     commands: &mut Commands<'_, '_>,
     root: Entity,
@@ -122,6 +128,99 @@ pub(crate) fn spawn_widget(
         "tabs_primary" => {
             commands.entity(root).with_children(|parent| {
                 Md3Tabs::new(["One", "Two", "Three"]).spawn(parent, theme);
+            });
+        }
+        // Flutter: TextField with InputDecoration(labelText: 'Name',
+        // filled: true) for the filled field and border:
+        // OutlineInputBorder() for the outlined field. Both cases replay
+        // rest, hover, a click focus (100 ms label animation, then
+        // settled) and typing "Ada".
+        "textfield_filled" => {
+            commands.entity(root).with_children(|parent| {
+                Md3TextField::new("Name")
+                    .variant(Md3TextFieldVariant::Filled)
+                    .spawn(parent, theme);
+            });
+        }
+        "textfield_outlined" => {
+            commands.entity(root).with_children(|parent| {
+                Md3TextField::new("Name")
+                    .variant(Md3TextFieldVariant::Outlined)
+                    .spawn(parent, theme);
+            });
+        }
+        // Flutter: a TextField whose controller starts with 'ada@' and
+        // whose decoration carries errorText 'Enter a valid email'.
+        "textfield_filled_error" => {
+            commands.entity(root).with_children(|parent| {
+                Md3TextField::new("Email")
+                    .variant(Md3TextFieldVariant::Filled)
+                    .value("ada@")
+                    .error_text("Enter a valid email")
+                    .spawn(parent, theme);
+            });
+        }
+        "textfield_outlined_error" => {
+            commands.entity(root).with_children(|parent| {
+                Md3TextField::new("Email")
+                    .variant(Md3TextFieldVariant::Outlined)
+                    .value("ada@")
+                    .error_text("Enter a valid email")
+                    .spawn(parent, theme);
+            });
+        }
+        // Flutter: a disabled TextField (enabled: false) whose controller
+        // starts with 'ada@example.com'.
+        "textfield_filled_disabled" => {
+            commands.entity(root).with_children(|parent| {
+                Md3TextField::new("Email")
+                    .variant(Md3TextFieldVariant::Filled)
+                    .value("ada@example.com")
+                    .disabled(true)
+                    .spawn(parent, theme);
+            });
+        }
+        "textfield_outlined_disabled" => {
+            commands.entity(root).with_children(|parent| {
+                Md3TextField::new("Email")
+                    .variant(Md3TextFieldVariant::Outlined)
+                    .value("ada@example.com")
+                    .disabled(true)
+                    .spawn(parent, theme);
+            });
+        }
+        // Flutter: FilledButton(onPressed: null, child: Text('Save')).
+        "button_filled_disabled" => {
+            let _ = Md3CommonButton::new("Save")
+                .disabled(true)
+                .spawn(commands, root, theme);
+        }
+        // Flutter: FilledButton.icon(onPressed: () {}, icon:
+        // Icon(Icons.add), label: Text('Save')).
+        "button_filled_icon" => {
+            let _ = Md3CommonButton::new("Save")
+                .icon(Md3IconId::Add)
+                .spawn(commands, root, theme);
+        }
+        // Flutter: IconButton(onPressed: () {}, icon:
+        // Icon(Icons.favorite)).
+        "icon_button" => {
+            let _ = md_icon_button(commands, root, theme, Md3IconId::Favorite);
+        }
+        // Flutter: DefaultTabController(length: 5, child: TabBar(
+        // isScrollable: true, tabs: [Overview, Components, Typography,
+        // Accessibility, Motion])).
+        "tabs_scrollable" => {
+            commands.entity(root).with_children(|parent| {
+                Md3Tabs::new([
+                    "Overview",
+                    "Components",
+                    "Typography",
+                    "Accessibility",
+                    "Motion",
+                ])
+                .scrollable(true)
+                .spawn(parent, theme);
             });
         }
         _ => return false,
