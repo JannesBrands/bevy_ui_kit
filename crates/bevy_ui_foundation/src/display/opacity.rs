@@ -1317,6 +1317,11 @@ mod tests {
         // The visit counter is the work metric: before the fix this frame
         // examined every visual entity (~400 here).
         let mut app = opacity_app();
+        // The visit counter is thread-local: with Bevy's multi-threaded
+        // executor the system would count on a worker thread.
+        app.edit_schedule(Update, |schedule| {
+            schedule.set_executor(bevy::ecs::schedule::SingleThreadedExecutor::new());
+        });
         let (root, dimmed_child, animated, static_child) = {
             let mut commands = app.world_mut().commands();
             let root = Opacity::new(0.5).spawn_into(&mut commands, None);
