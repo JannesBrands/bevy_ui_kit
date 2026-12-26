@@ -10,7 +10,7 @@ use super::touch::Md3TouchThresholds;
 use crate::core::interaction::Md3InteractionState;
 use crate::core::layout::Md3LayoutSpec;
 use crate::foundations::theme::{Md3SchemeCache, Md3Theme};
-use crate::foundations::theme_scope::{ThemeScope, nearest_theme_scope};
+use crate::foundations::theme_scope::{ThemeScope, nearest_theme_scope_ref};
 use crate::foundations::theme_transition::Md3TransitionalTheme;
 use bevy::app::{App, Plugin, Update};
 use bevy::ecs::change_detection::Ref;
@@ -57,9 +57,9 @@ pub fn enforce_min_touch_target_system(
         let interactive =
             meta.is_some_and(|meta| meta.role.is_interactive()) || interaction.is_some();
         if interactive {
-            let scoped_theme = nearest_theme_scope(entity, &scopes, &parents);
+            let scoped_theme =
+                nearest_theme_scope_ref(entity, &scopes, &parents).map(|(_, theme)| theme);
             let effective: Option<&Md3Theme> = scoped_theme
-                .as_ref()
                 .or(transitional_theme.as_ref())
                 .or(theme.as_deref());
             let (density, tap_target_size) = effective.map_or(
