@@ -1227,7 +1227,9 @@ mod tests {
         app.update();
         app.world_mut().entity_mut(entity).insert(bevy::ui::Pressed);
         app.update();
-        app.world_mut().entity_mut(entity).remove::<bevy::ui::Pressed>();
+        app.world_mut()
+            .entity_mut(entity)
+            .remove::<bevy::ui::Pressed>();
         tick_ripple_app(&mut app, 0.1);
         let material = splash_material(&app, entity);
         assert!(
