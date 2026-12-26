@@ -93,7 +93,7 @@ pub use feedback::{
     Md3EnterExitCurve, Md3Snackbar, Md3SnackbarAction, Md3SnackbarActionButton,
     Md3SnackbarBehavior, Md3SnackbarBehaviorTag, Md3SnackbarCloseButton,
     Md3SnackbarDismissDirection, Md3SnackbarEntry, Md3SnackbarQueue, Md3SnackbarShown,
-    Md3SnackbarTransition, Md3Tooltip, Md3TooltipAction, Md3TooltipContent,
+    Md3SnackbarTrailingRow, Md3SnackbarTransition, Md3Tooltip, Md3TooltipAction, Md3TooltipContent,
     Md3TooltipFeedbackRequested, Md3TooltipState, Md3TooltipSurface, Md3TooltipTriggerMode,
     Md3TooltipTriggered, Md3TooltipVisibility, SNACKBAR_CLOSE_GLYPH, SNACKBAR_CORNER_RADIUS_DP,
     SNACKBAR_FADE_IN_CURVE, SNACKBAR_FIXED_HORIZONTAL_PADDING_DP,
