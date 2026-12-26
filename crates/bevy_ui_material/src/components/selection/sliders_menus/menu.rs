@@ -354,6 +354,7 @@ impl Md3Menu {
     #[must_use]
     pub const fn max_height(mut self, height_dp: f32) -> Self {
         if height_dp.is_finite() && height_dp > 0.0 {
+            self.state.explicit_max_height = Some(height_dp);
             self.state.max_height = Some(height_dp);
         }
         self
@@ -587,6 +588,7 @@ impl Md3Menu {
                 (usize_to_f32(items.len())).mul_add(row_height_dp, vertical_padding_dp),
             ),
         );
+        let uncapped_height_dp = full_height_dp;
         let full_height_dp = max_height.map_or(full_height_dp, |cap| full_height_dp.min(cap));
 
         let a11y = Md3A11yMeta::new(Md3A11yRole::Menu);
@@ -601,6 +603,8 @@ impl Md3Menu {
                     raw: f32::from(u8::from(open)),
                     muted_elapsed_secs: 0.0,
                     full_height_dp,
+                    uncapped_height_dp,
+                    applied_max_height_dp: max_height,
                     surface_color: crate::foundations::elevation::apply_surface_tint(
                         scheme.color(background_token),
                         anchor_style
