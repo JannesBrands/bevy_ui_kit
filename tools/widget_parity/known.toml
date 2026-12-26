@@ -47,3 +47,346 @@ shape = 0
 tone = 6.6
 hue = 13.0
 reason = "Rasterization: the stem of the n covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+
+[[difference]]
+case = "textfield_filled"
+shot = "rest"
+area = [91, 23, 305, 82]
+shape = 180
+tone = 67.9
+hue = 1.3
+reason = "The kit field is only 68 dp wide (x 24 to 92); Flutter's fills the free width to x=303.5."
+
+[[difference]]
+case = "textfield_filled"
+shot = "rest"
+area = [36, 45, 65, 59]
+shape = 157
+tone = 111.9
+hue = 2.0
+reason = "The label sits about 2 dp too far left."
+
+[[difference]]
+case = "textfield_filled"
+shot = "rest"
+area = [69, 47, 87, 59]
+shape = 157
+tone = 97.0
+hue = 1.9
+reason = "The label sits about 2 dp too far left."
+
+[[difference]]
+case = "textfield_filled"
+shot = "hover"
+area = [25, 23, 305, 82]
+shape = 224
+tone = 104.1
+hue = 2.7
+reason = "The kit field is only 68 dp wide (x 24 to 92); Flutter's fills the free width to x=303.5. The kit fill darkens less on hover than Flutter's."
+
+[[difference]]
+case = "textfield_filled"
+shot = "focus_100ms"
+area = [18, 18, 305, 86]
+shape = 169
+tone = 152.8
+hue = 49.0
+reason = "The kit draws a thick focus ring around the whole narrow field (68 dp wide against Flutter's 280 dp, which only thickens its bottom indicator), and at 100 ms its label is already at the small floated size while Flutter's is still larger and travelling."
+
+[[difference]]
+case = "textfield_filled"
+shot = "focus"
+area = [18, 18, 305, 86]
+shape = 162
+tone = 152.8
+hue = 50.0
+reason = "The kit draws a thick focus ring around the whole narrow field (68 dp wide against Flutter's 280 dp, which only thickens its bottom indicator to 2 dp in the primary colour)."
+
+[[difference]]
+case = "textfield_filled"
+shot = "with_text"
+area = [18, 18, 305, 86]
+shape = 197
+tone = 152.8
+hue = 50.0
+reason = "The kit draws a thick focus ring around the whole narrow field (68 dp wide against Flutter's 280 dp, which only thickens its bottom indicator), and the first letter of the typed 'Ada' is clipped at the left edge."
+
+[[difference]]
+case = "textfield_outlined"
+shot = "rest"
+area = [37, 23, 305, 81]
+shape = 180
+tone = 111.2
+hue = 2.1
+reason = "The kit outline box is only about 26 dp wide (x 24 to 49.5) and the label 'Name' overflows it to the right; Flutter's field runs to x=303.5."
+
+[[difference]]
+case = "textfield_outlined"
+shot = "hover"
+area = [37, 22, 306, 82]
+shape = 224
+tone = 111.2
+hue = 3.0
+reason = "The kit outline box is only about 26 dp wide (x 24 to 49.5) and the label 'Name' overflows it to the right; Flutter's field runs to x=303.5."
+
+[[difference]]
+case = "textfield_outlined"
+shot = "focus_100ms"
+area = [24, 22, 305, 81]
+shape = 169
+tone = 107.0
+hue = 47.0
+reason = "The kit outline box is only about 26 dp wide and the label overflows it; at 100 ms the kit label is already at the small floated size in the notch while Flutter's label is still larger and travelling."
+
+[[difference]]
+case = "textfield_outlined"
+shot = "focus_100ms"
+area = [39, 39, 43, 65]
+shape = 162
+tone = 92.6
+hue = 50.0
+reason = "Flutter's caret stands in this strip at x=40 to 41.5 in the empty field; the kit draws no caret in this strip inside its narrow box."
+
+[[difference]]
+case = "textfield_outlined"
+shot = "focus"
+area = [35, 20, 305, 81]
+shape = 162
+tone = 105.2
+hue = 50.0
+reason = "The kit outline box is only about 26 dp wide and the floated label extends past its right border; Flutter's box runs to x=303.5 with the label sitting in its notch."
+
+[[difference]]
+case = "textfield_outlined"
+shot = "with_text"
+area = [35, 20, 305, 81]
+shape = 224
+tone = 146.8
+hue = 50.1
+reason = "The kit outline box is only about 26 dp wide, the floated label extends past its right border, and the typed 'Ada' is not visible inside it; Flutter shows 'Ada' in a 280 dp field."
+
+[[difference]]
+case = "textfield_outlined"
+shot = "with_text"
+area = [32, 41, 36, 61]
+shape = 162
+tone = 92.6
+hue = 50.0
+reason = "The kit's caret stands at x=33.5 at the left edge of its narrow box and the typed 'Ada' is clipped away entirely; Flutter shows 'Ada' starting at x=41 with the caret after it at x=72."
+
+[[difference]]
+case = "textfield_filled_error"
+shot = "rest"
+area = [24, 23, 305, 98]
+shape = 229
+tone = 121.8
+hue = 133.7
+reason = "The kit field is only about 103 dp wide (x 24 to 127); Flutter's runs to x=303.5."
+
+[[difference]]
+case = "textfield_filled_error"
+shot = "rest"
+area = [36, 53, 85, 71]
+shape = 201
+tone = 98.3
+hue = 3.8
+reason = "The value text sits about 2 dp too far left."
+
+[[difference]]
+case = "textfield_filled_error"
+shot = "rest"
+area = [36, 32, 73, 47]
+shape = 207
+tone = 94.3
+hue = 129.0
+reason = "The floated label sits about 2 dp too far left and too low."
+
+[[difference]]
+case = "textfield_outlined_error"
+shot = "rest"
+area = [24, 22, 306, 98]
+shape = 229
+tone = 121.8
+hue = 133.7
+reason = "The kit outline box is only about 103 dp wide (x 24 to 127); Flutter's runs to x=303.5."
+
+[[difference]]
+case = "textfield_outlined_error"
+shot = "rest"
+area = [37, 45, 85, 63]
+shape = 224
+tone = 106.9
+hue = 3.7
+reason = "The value text sits too far left."
+
+[[difference]]
+case = "textfield_outlined_error"
+shot = "rest"
+area = [36, 18, 80, 31]
+shape = 229
+tone = 103.0
+hue = 129.0
+reason = "The notch label sits about 2.5 dp too far right."
+
+[[difference]]
+case = "textfield_filled_disabled"
+shot = "rest"
+area = [25, 24, 304, 81]
+shape = 91
+tone = 63.0
+hue = 2.0
+reason = "The kit field is only about 54 dp wide (x 24 to 78) and only the tail 'com' of the value is visible inside it with its first letter clipped; Flutter shows the whole 'ada@example.com' in a 280 dp field."
+
+[[difference]]
+case = "textfield_outlined_disabled"
+shot = "rest"
+area = [50, 20, 305, 81]
+shape = 85
+tone = 25.6
+hue = 0.9
+reason = "The kit outline box ends at x=49.5 and its label extends past it into this area; Flutter's field runs to x=303.5."
+
+[[difference]]
+case = "textfield_outlined_disabled"
+shot = "rest"
+area = [40, 46, 192, 63]
+shape = 85
+tone = 55.9
+hue = 1.2
+reason = "The disabled value 'ada@example.com' is not visible at all inside the kit's narrow box; Flutter shows it in full."
+
+[[difference]]
+case = "textfield_outlined_disabled"
+shot = "rest"
+area = [40, 18, 54, 30]
+shape = 85
+tone = 36.9
+hue = 0.9
+reason = "The label starts about 2.5 dp too far right and crosses the kit box's right border at x=49.5 instead of sitting in a notch in a full-width field."
+
+[[difference]]
+case = "button_filled_disabled"
+shot = "rest"
+area = [24, 28, 104, 68]
+shape = 43
+tone = 31.7
+hue = 1.0
+reason = "The kit's disabled container and label are paler than Flutter's disabled colours."
+
+[[difference]]
+case = "button_filled_disabled"
+shot = "hover"
+area = [24, 28, 104, 68]
+shape = 43
+tone = 31.7
+hue = 1.0
+reason = "The kit's disabled container and label are paler than Flutter's disabled colours, and hovering changes neither picture."
+
+[[difference]]
+case = "icon_button"
+shot = "rest"
+area = [39, 40, 57, 57]
+shape = 180
+tone = 180.0
+hue = 2.0
+reason = "Flutter paints Icons.favorite from the Material Icons font (filled heart); the kit paints the favourite glyph from Material Symbols, whose standard design is the outline heart. The icon fonts differ."
+
+[[difference]]
+case = "icon_button"
+shot = "hover"
+area = [39, 40, 57, 57]
+shape = 166
+tone = 166.0
+hue = 2.0
+reason = "Flutter paints Icons.favorite from the Material Icons font (filled heart); the kit paints the favourite glyph from Material Symbols, whose standard design is the outline heart. The icon fonts differ."
+
+[[difference]]
+case = "icon_button"
+shot = "press_100ms"
+area = [39, 40, 57, 57]
+shape = 153
+tone = 143.5
+hue = 2.0
+reason = "Flutter paints Icons.favorite from the Material Icons font (filled heart); the kit paints the favourite glyph from Material Symbols, whose standard design is the outline heart. The icon fonts differ."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "slide_100ms"
+area = [62, 24, 275, 73]
+shape = 171
+tone = 124.4
+hue = 50.0
+reason = "At 100 ms the kit strip has already scrolled about 30 dp towards 'Components', its indicator is less stretched (about 77 dp against Flutter's 120 dp), no touch ripple is visible behind 'Components'."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "selected"
+area = [39, 36, 337, 56]
+shape = 180
+tone = 125.6
+hue = 50.0
+reason = "The strip scrolled less on selection: Flutter keeps 'Overview' starting near x=93 and cuts 'Typography' at the right edge, while the kit starts 'Overview' near x=41 and shows 'Typography' whole."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "selected"
+area = [136, 68, 276, 73]
+shape = 162
+tone = 124.3
+hue = 50.0
+reason = "The indicator sits under 'Components' in both, but in the kit it is about 52 dp too far left (x 136.5 to 223 against Flutter's 188.5 to 274.5) because its strip scrolled less."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "scrolled"
+area = [68, 36, 177, 56]
+shape = 180
+tone = 110.6
+hue = 50.0
+reason = "The kit strip scrolled much further: 'Components' is already mostly off the left edge while Flutter still shows it whole."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "scrolled"
+area = [187, 36, 296, 56]
+shape = 180
+tone = 125.8
+hue = 2.1
+reason = "Because the kit strip scrolled further, 'Typography' sits further left than in Flutter."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "scrolled"
+area = [24, 37, 63, 53]
+shape = 180
+tone = 119.4
+hue = 46.8
+reason = "At the left edge the kit shows the tail of 'Components' where Flutter shows only the last letter of 'Overview': the kit strip is scrolled further."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "scrolled"
+area = [300, 36, 337, 53]
+shape = 180
+tone = 136.1
+hue = 2.0
+reason = "The kit strip scrolled further, so 'Motion' reaches the right edge instead of the cut-off 'Accessibility' Flutter shows there."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "slide_100ms"
+area = [278, 40, 337, 56]
+shape = 180
+tone = 113.3
+hue = 2.2
+reason = "The strip has already scrolled, so more of 'Typography' shows than in Flutter at 100 ms."
+
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "scrolled"
+area = [23, 68, 156, 73]
+shape = 162
+tone = 124.3
+hue = 50.0
+reason = "The kit's indicator is already half off the left edge (x 24 to 63 visible) where Flutter's is still whole at x 68.5 to 154.5 under 'Components', because the kit strip scrolled further left."

@@ -35,6 +35,54 @@
       {"shot": "rest"},
       {"touch_down": [180, 48]}, {"touch_up": [180, 48]}, {"wait": 100}, {"shot": "slide_100ms"},
       {"wait": 1000}, {"shot": "selected"}
+    ]},
+    {"id": "textfield_filled", "size": [328, 176], "steps": [
+      {"shot": "rest"},
+      {"move": [44, 52]}, {"wait": 500}, {"shot": "hover"},
+      {"key": "Tab"}, {"wait": 100}, {"shot": "focus_100ms"},
+      {"wait": 400}, {"shot": "focus"},
+      {"type": "Ada"}, {"wait": 100}, {"shot": "with_text"}
+    ]},
+    {"id": "textfield_outlined", "size": [328, 176], "steps": [
+      {"shot": "rest"},
+      {"move": [44, 52]}, {"wait": 500}, {"shot": "hover"},
+      {"key": "Tab"}, {"wait": 100}, {"shot": "focus_100ms"},
+      {"wait": 400}, {"shot": "focus"},
+      {"type": "Ada"}, {"wait": 100}, {"shot": "with_text"}
+    ]},
+    {"id": "textfield_filled_error", "size": [328, 176], "steps": [
+      {"shot": "rest"}
+    ]},
+    {"id": "textfield_outlined_error", "size": [328, 176], "steps": [
+      {"shot": "rest"}
+    ]},
+    {"id": "textfield_filled_disabled", "size": [328, 176], "steps": [
+      {"shot": "rest"}
+    ]},
+    {"id": "textfield_outlined_disabled", "size": [328, 176], "steps": [
+      {"shot": "rest"}
+    ]},
+    {"id": "button_filled_disabled", "size": [176, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [72, 48]}, {"wait": 500}, {"shot": "hover"}
+    ]},
+    {"id": "button_filled_icon", "size": [200, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [90, 48]}, {"wait": 500}, {"shot": "hover"},
+      {"down": [90, 48]}, {"wait": 100}, {"shot": "press_100ms"}
+    ]},
+    {"id": "icon_button", "size": [120, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [48, 48]}, {"wait": 500}, {"shot": "hover"},
+      {"down": [48, 48]}, {"wait": 100}, {"shot": "press_100ms"}
+    ]},
+    {"id": "tabs_scrollable", "size": [360, 96], "steps": [
+      {"shot": "rest"},
+      {"touch_down": [180, 48]}, {"touch_up": [180, 48]}, {"wait": 100}, {"shot": "slide_100ms"},
+      {"wait": 1000}, {"shot": "selected"},
+      {"touch_down": [260, 48]}, {"touch_move": [220, 48]}, {"wait": 100},
+      {"touch_move": [160, 48]}, {"wait": 100}, {"touch_move": [100, 48]},
+      {"touch_up": [100, 48]}, {"wait": 500}, {"shot": "scrolled"}
     ]}
   ]
 }

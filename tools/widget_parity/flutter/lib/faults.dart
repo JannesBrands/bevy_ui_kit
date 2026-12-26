@@ -174,4 +174,79 @@ final Map<String, Fault> faults = <String, Fault>{
     (_) => _elevated(1),
     shot: 'hover',
   ),
+  'textfield_filled_no_fill': Fault(
+    'textfield_filled',
+    (_) => const TextField(decoration: InputDecoration(labelText: 'Name')),
+  ),
+  'textfield_filled_indicator_2dp': Fault(
+    'textfield_filled',
+    (_) => const TextField(
+      decoration: InputDecoration(
+        labelText: 'Name',
+        filled: true,
+        enabledBorder: UnderlineInputBorder(
+          borderSide: BorderSide(width: 2, color: Color(0xFF49454F)),
+        ),
+      ),
+    ),
+  ),
+  'textfield_outlined_radius_12': Fault(
+    'textfield_outlined',
+    (_) => const TextField(
+      decoration: InputDecoration(
+        labelText: 'Name',
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+        ),
+      ),
+    ),
+  ),
+  'textfield_filled_error_missing': Fault(
+    'textfield_filled_error',
+    (_) => TextField(
+      controller: TextEditingController(text: 'ada@'),
+      decoration: const InputDecoration(labelText: 'Email', filled: true),
+    ),
+  ),
+  'button_filled_disabled_but_enabled': Fault(
+    'button_filled_disabled',
+    (_) => _filled(),
+  ),
+  'button_icon_missing': Fault('button_filled_icon', (_) => _filled()),
+  'icon_button_wrong_glyph': Fault(
+    'icon_button',
+    (_) => IconButton(onPressed: () {}, icon: const Icon(Icons.add)),
+  ),
+  'tabs_scrollable_not_scrollable': Fault(
+    'tabs_scrollable',
+    (_) => const DefaultTabController(
+      length: 5,
+      child: TabBar(
+        tabs: <Widget>[
+          Tab(text: 'Overview'),
+          Tab(text: 'Components'),
+          Tab(text: 'Typography'),
+          Tab(text: 'Accessibility'),
+          Tab(text: 'Motion'),
+        ],
+      ),
+    ),
+  ),
+  'tabs_scrollable_no_divider': Fault(
+    'tabs_scrollable',
+    (_) => const DefaultTabController(
+      length: 5,
+      child: TabBar(
+        isScrollable: true,
+        dividerHeight: 0,
+        tabs: <Widget>[
+          Tab(text: 'Overview'),
+          Tab(text: 'Components'),
+          Tab(text: 'Typography'),
+          Tab(text: 'Accessibility'),
+          Tab(text: 'Motion'),
+        ],
+      ),
+    ),
+  ),
 };
