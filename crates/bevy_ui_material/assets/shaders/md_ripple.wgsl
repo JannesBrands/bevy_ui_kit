@@ -336,7 +336,9 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         // Lengths in `ink_sparkle.dart` are logical pixels, the noise
         // density is 2.1 of them per widget size.
         let logical_size = size / material.scale_factor;
-        let logical_p = (p + half_size) / material.scale_factor;
+        // Exact pixel centres like `FlutterFragCoord`: the noise is so
+        // sensitive that interpolation rounding in `uv` moves every speckle.
+        let logical_p = (floor(p + half_size) + 0.5) / material.scale_factor;
         let uv = logical_p / logical_size;
         let density_uv = uv - floor_mod(logical_p, vec2<f32>(2.1) / logical_size);
         let phase = material.sparkle_seed + progress;
