@@ -33,8 +33,8 @@ use bevy::time::TimeUpdateStrategy;
 use bevy::window::{WindowPlugin, WindowResolution};
 
 use bevy_ui_material::{
-    Md3IconFontOverride, Md3MaterialTapTargetSize, Md3Plugin, Md3TargetPlatform,
-    Md3TextFontOverride, Md3Theme, Md3VisualDensity,
+    Md3IconFontOverride, Md3MaterialTapTargetSize, Md3Plugin, Md3RippleSparkleSeed,
+    Md3TargetPlatform, Md3TextFontOverride, Md3Theme, Md3VisualDensity, SPARKLE_CONSTANT_SEED,
 };
 
 use cases::{CaseSpec, parse_cases};
@@ -178,6 +178,7 @@ fn build_app(cases: Vec<CaseSpec>, out_dir: PathBuf, window_cases: &[CaseSpec]) 
     .add_plugins(Md3Plugin)
     .insert_resource(theme)
     .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO))
+    .add_systems(PostUpdate, constant_sparkle_seed)
     .add_systems(Last, driver::drive);
 
     let (inter, icons) = {
@@ -196,6 +197,19 @@ fn build_app(cases: Vec<CaseSpec>, out_dir: PathBuf, window_cases: &[CaseSpec]) 
     app.world_mut().spawn(Camera2d);
     app.insert_resource(driver::DriverState::new(cases, out_dir));
     app
+}
+
+/// Flutter tests draw every `InkSparkle` with one seed (`ink_sparkle.dart`,
+/// `FLUTTER_TEST`); the kit seeds each press from the entity, so the
+/// speckles of a press picture would not match the reference.
+fn constant_sparkle_seed(
+    mut seeds: Query<&mut Md3RippleSparkleSeed, Changed<Md3RippleSparkleSeed>>,
+) {
+    for mut seed in &mut seeds {
+        if seed.0.to_bits() != SPARKLE_CONSTANT_SEED.to_bits() {
+            seed.0 = SPARKLE_CONSTANT_SEED;
+        }
+    }
 }
 
 /// Entry point: parse, validate, then run the replay app.
