@@ -214,6 +214,14 @@ fn tab_labels_sit_where_flutter_puts_them() {
     ] {
         let mut app = test_app_with_ui();
         install_test_font(&mut app);
+        // An icon only has a size with a font. Which one the glyph comes from
+        // does not matter for the layout.
+        let font = app
+            .world()
+            .resource::<bevy_ui_material::Md3TextFontOverride>()
+            .0
+            .clone();
+        app.insert_resource(bevy_ui_material::Md3IconFontOverride::new(font));
         let strip = spawn_ui(&mut app, |parent, theme| {
             Md3Tabs::from_specs([spec]).spawn(parent, theme)
         });
