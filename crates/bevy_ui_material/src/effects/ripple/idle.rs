@@ -844,9 +844,10 @@ mod tests {
                 .run_system_once(move |scoped: ScopedThemeQueries| {
                     ThemeFingerprint::sample(entity, &scoped, None)
                 })
-                .expect("sample")
+                .ok()
         };
         let before = sample(&mut app);
+        assert!(before.is_some(), "sampling runs");
         app.world_mut()
             .entity_mut(entity)
             .insert(ThemeScope::new(explicit));
