@@ -109,4 +109,4 @@ area = [160, 30, 198, 67]
 shape = 12
 tone = 7.4
 hue = 4.8
-reason = "The sparkle speckles land on different pixels: the kit seeds each press deterministically (entity and press counter), Flutter seeds randomly in production and to a constant only in tests, so the speckle pattern cannot match pixel-for-pixel; the disc and the stacked highlights match."
+reason = "The sparkle speckles land on different pixels although both sides use the seed 1337 (cause not known); the disc and the stacked highlights match."
