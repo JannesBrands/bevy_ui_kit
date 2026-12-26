@@ -50,6 +50,17 @@ fn filter_chip_hold_toggle_and_deselect_colours() {
     let paint = children_of(&app, chip)[0];
     let checkmark = children_of(&app, paint)[0];
     let label = children_of(&app, paint)[1];
+    // The border binds on the foreground overlay, the paint node's last
+    // child (`Md3ChipBorderOverlay`), not on the paint node itself.
+    let overlay = *children_of(&app, paint)
+        .last()
+        .expect("chip border overlay is the paint node's last child");
+    assert!(
+        app.world()
+            .entity(overlay)
+            .contains::<bevy_ui_material::Md3ChipBorderOverlay>(),
+        "border rides the foreground overlay"
+    );
     // Framework default (`filter_chip.dart:332-338`): an unselected filter
     // chip label is `onSurfaceVariant`, not the gallery's `onSurface`.
     assert_eq!(
@@ -78,7 +89,7 @@ fn filter_chip_hold_toggle_and_deselect_colours() {
         Some(SemanticToken::SecondaryContainer)
     );
     assert_eq!(
-        border_token(&app, paint),
+        border_token(&app, overlay),
         None,
         "a selected chip's side is transparent in Flutter"
     );
@@ -109,7 +120,7 @@ fn filter_chip_hold_toggle_and_deselect_colours() {
     assert_eq!(*toggles.lock().expect("toggle log"), vec![true, false]);
     assert_matches!(app.world().entity(chip).get::<Md3Selected>(), None);
     assert_eq!(
-        border_token(&app, paint),
+        border_token(&app, overlay),
         Some(SemanticToken::OutlineVariant)
     );
     assert_eq!(
@@ -246,9 +257,14 @@ fn chip_variants_follow_the_crate_contract() {
             .0,
         bevy::color::Color::NONE
     );
+    // The disabled outline rides the foreground border overlay, the
+    // paint node's last child.
+    let disabled_overlay = *children_of(&app, paint_of(&app, disabled))
+        .last()
+        .expect("chip border overlay is the paint node's last child");
     assert_eq!(
         app.world()
-            .get::<bevy::prelude::BorderColor>(paint_of(&app, disabled))
+            .get::<bevy::prelude::BorderColor>(disabled_overlay)
             .expect("disabled chip border")
             .top,
         scheme.color(SemanticToken::OnSurface).with_alpha(0.12)
@@ -1098,3 +1114,6 @@ fn chip_label_truncates_with_ellipsis_in_narrow_parent() {
         "chip must respect its narrow parent width, laid out {chip_width}px"
     );
 }
+
+#[path = "chips_border.rs"]
+mod chips_border;

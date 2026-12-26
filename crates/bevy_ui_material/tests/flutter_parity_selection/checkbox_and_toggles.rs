@@ -251,7 +251,12 @@ fn disabled_selection_controls_use_m3_tokens() {
         Color::NONE,
         "a disabled flat chip container is transparent (`filter_chip.dart` null)"
     );
-    assert_eq!(border(&app, paint), disabled_container);
+    // The disabled outline rides the foreground border overlay, the
+    // paint node's last child.
+    let overlay = *children_of(&app, paint)
+        .last()
+        .expect("chip border overlay is the paint node's last child");
+    assert_eq!(border(&app, overlay), disabled_container);
     let label = children_of(&app, paint)[1];
     assert_eq!(
         app.world().get::<TextColor>(label).expect("label colour").0,

@@ -44,10 +44,10 @@ pub use sliders_menus::{
     md_slider,
 };
 pub use toggles::{
-    ChipLeading, Md3Checkbox, Md3CheckboxListTile, Md3CheckboxState, Md3Chip, Md3ChipDeleted,
-    Md3ChipKind, Md3ChipState, Md3ListTileControlAffinity, Md3RadioActivation, Md3RadioButton,
-    Md3RadioButtonGroup, Md3RadioButtonState, Md3RadioDeselected, Md3RadioGroupState,
-    Md3RadioListTile, Md3Switch, Md3SwitchListTile, Md3SwitchState, Md3TapTargetSize,
-    SELECTION_INDICATOR_DP, SELECTION_TOUCH_TARGET_DP, md_checkbox, md_chip, md_radio_button,
-    md_switch, sync_checkbox_value,
+    ChipLeading, Md3Checkbox, Md3CheckboxListTile, Md3CheckboxState, Md3Chip, Md3ChipBorderOverlay,
+    Md3ChipDeleted, Md3ChipKind, Md3ChipState, Md3ListTileControlAffinity, Md3RadioActivation,
+    Md3RadioButton, Md3RadioButtonGroup, Md3RadioButtonState, Md3RadioDeselected,
+    Md3RadioGroupState, Md3RadioListTile, Md3Switch, Md3SwitchListTile, Md3SwitchState,
+    Md3TapTargetSize, SELECTION_INDICATOR_DP, SELECTION_TOUCH_TARGET_DP, md_checkbox, md_chip,
+    md_radio_button, md_switch, sync_checkbox_value,
 };

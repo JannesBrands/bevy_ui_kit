@@ -25,7 +25,9 @@ mod switch_drag;
 mod transition;
 
 pub use checkbox::{Md3Checkbox, Md3CheckboxState, md_checkbox, sync_checkbox_value};
-pub use chip::{ChipLeading, Md3Chip, Md3ChipDeleted, Md3ChipKind, Md3ChipState, md_chip};
+pub use chip::{
+    ChipLeading, Md3Chip, Md3ChipBorderOverlay, Md3ChipDeleted, Md3ChipKind, Md3ChipState, md_chip,
+};
 pub use common::{
     Md3TapTargetSize, RADIO_BORDER_DP, RADIO_DOT_DP, RADIO_DOT_GAP_DP, RADIO_INNER_DP,
     RADIO_OUTER_DP, SELECTION_INDICATOR_DP, SELECTION_TOUCH_TARGET_DP,
