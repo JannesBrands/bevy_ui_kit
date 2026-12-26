@@ -411,6 +411,35 @@ fn backdrop_of(
     .to_linear()
 }
 
+/// Per-side border colours of `border`, linearised and scaled by the
+/// ancestor opacity factor, for the shader uniforms that make ring pixels
+/// blend over the node's own border (painted under the material) instead
+/// of over the surface behind the widget.
+fn border_side_uniforms(
+    border: Option<&BorderColor>,
+    opacity_factor: f32,
+) -> (LinearRgba, LinearRgba, LinearRgba, LinearRgba) {
+    let side = |color: Color| {
+        let mut linear = color.to_linear();
+        linear.alpha *= opacity_factor;
+        linear
+    };
+    let none = (
+        LinearRgba::NONE,
+        LinearRgba::NONE,
+        LinearRgba::NONE,
+        LinearRgba::NONE,
+    );
+    border.map_or(none, |border| {
+        (
+            side(border.left),
+            side(border.top),
+            side(border.right),
+            side(border.bottom),
+        )
+    })
+}
+
 /// Attaches a [`MaterialNode<Md3RippleMaterial>`] to every new interactive surface.
 ///
 /// A no-op without `Assets<Md3RippleMaterial>` storage, which keeps headless
@@ -440,6 +469,7 @@ pub fn attach_md3_ripple_materials_system(
     material_nodes: Query<&MaterialNode<Md3RippleMaterial>>,
     computed_nodes: Query<&ComputedNode>,
     backgrounds: Query<&BackgroundColor>,
+    borders: Query<&BorderColor>,
 ) {
     let Some(theme) = theme.as_deref() else {
         return;
@@ -509,6 +539,8 @@ pub fn attach_md3_ripple_materials_system(
         let inverse_scale_factor = computed_nodes
             .get(paint_entity)
             .map_or(1.0, |computed| computed.inverse_scale_factor);
+        let (border_left, border_top, border_right, border_bottom) =
+            border_side_uniforms(borders.get(paint_entity).ok(), opacity_factor);
         let material = Md3RippleMaterial {
             base_color,
             state_layer_color,
@@ -531,6 +563,10 @@ pub fn attach_md3_ripple_materials_system(
                 |cursor| backgrounds.get(cursor).ok().map(|background| background.0),
                 context.resolve(scheme, SemanticToken::Surface),
             ),
+            border_color_left: border_left,
+            border_color_top: border_top,
+            border_color_right: border_right,
+            border_color_bottom: border_bottom,
         };
         commands
             .entity(paint_entity)
@@ -1135,6 +1171,12 @@ pub fn update_md3_ripple_materials_system(
             },
             context.resolve(scheme, SemanticToken::Surface),
         );
+        let paint_border = palette_paints
+            .get(paint_entity)
+            .ok()
+            .and_then(|(_, border, ..)| border.copied());
+        let (border_left, border_top, border_right, border_bottom) =
+            border_side_uniforms(paint_border.as_ref(), opacity_factor);
         let mut base_color = context.resolve(scheme, ripple.base_token).to_linear();
         base_color.alpha = ripple.base_alpha * opacity_factor;
         let state_layer_color = if let Some(composed) = stacked_color {
@@ -1190,6 +1232,10 @@ pub fn update_md3_ripple_materials_system(
             && existing.scale_factor.to_bits() == scale_factor.to_bits()
             && existing.corner_radii_px == physical_radii
             && existing.backdrop_color == backdrop_color
+            && existing.border_color_left == border_left
+            && existing.border_color_top == border_top
+            && existing.border_color_right == border_right
+            && existing.border_color_bottom == border_bottom
         {
             continue;
         }
@@ -1211,5 +1257,9 @@ pub fn update_md3_ripple_materials_system(
         material.scale_factor = scale_factor;
         material.corner_radii_px = physical_radii;
         material.backdrop_color = backdrop_color;
+        material.border_color_left = border_left;
+        material.border_color_top = border_top;
+        material.border_color_right = border_right;
+        material.border_color_bottom = border_bottom;
     }
 }

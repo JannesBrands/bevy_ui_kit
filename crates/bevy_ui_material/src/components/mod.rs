@@ -71,15 +71,16 @@ pub use navigation::{
     BOTTOM_APP_BAR_NOTCH_MARGIN_DP, Md3BottomAppBar, Md3BottomAppBarClipBehavior, md_bottom_app_bar,
 };
 pub use selection::{
-    ChipLeading, Md3Checkbox, Md3CheckboxListTile, Md3CheckboxState, Md3Chip, Md3ChipDeleted,
-    Md3ChipKind, Md3ChipState, Md3DatePicker, Md3DatePickerEntryMode, Md3DatePickerMode,
-    Md3DatePickerState, Md3DropdownMenu, Md3DropdownMenuState, Md3ListTileControlAffinity, Md3Menu,
-    Md3MenuBar, Md3MenuBarSection, Md3MenuBarState, Md3MenuKind, Md3MenuState, Md3PickerCancelled,
-    Md3PopupMenuButton, Md3PopupMenuPosition, Md3RadioButton, Md3RadioButtonGroup,
-    Md3RadioGroupState, Md3RadioListTile, Md3Slider, Md3SliderState, Md3SubmenuButton,
-    Md3SubmenuPanel, Md3Switch, Md3SwitchListTile, Md3SwitchState, Md3TimePicker,
-    Md3TimePickerState, md_chip, md_date_picker, md_dropdown_menu, md_menu, md_popup_menu_button,
-    md_slider, md_time_picker, show_date_picker, show_date_range_picker, show_time_picker,
+    ChipLeading, Md3Checkbox, Md3CheckboxListTile, Md3CheckboxState, Md3Chip, Md3ChipBorderOverlay,
+    Md3ChipDeleted, Md3ChipKind, Md3ChipState, Md3DatePicker, Md3DatePickerEntryMode,
+    Md3DatePickerMode, Md3DatePickerState, Md3DropdownMenu, Md3DropdownMenuState,
+    Md3ListTileControlAffinity, Md3Menu, Md3MenuBar, Md3MenuBarSection, Md3MenuBarState,
+    Md3MenuKind, Md3MenuState, Md3PickerCancelled, Md3PopupMenuButton, Md3PopupMenuPosition,
+    Md3RadioButton, Md3RadioButtonGroup, Md3RadioGroupState, Md3RadioListTile, Md3Slider,
+    Md3SliderState, Md3SubmenuButton, Md3SubmenuPanel, Md3Switch, Md3SwitchListTile,
+    Md3SwitchState, Md3TimePicker, Md3TimePickerState, md_chip, md_date_picker, md_dropdown_menu,
+    md_menu, md_popup_menu_button, md_slider, md_time_picker, show_date_picker,
+    show_date_range_picker, show_time_picker,
 };
 pub use text_inputs::{
     Md3Search, Md3SearchClearButton, Md3SearchState, Md3SearchStyle, Md3SearchViewBarrier,

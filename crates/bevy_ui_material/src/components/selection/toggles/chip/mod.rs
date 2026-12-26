@@ -336,8 +336,22 @@ pub(super) struct Md3ChipDelete;
 /// Marker for the 32 dp painted surface centred in the chip's 48 dp tap
 /// target (the segmented-button pattern): background, border, padding,
 /// and content live here while interaction and ripple live on the root.
+/// [`Md3ChipBorderOverlay`] repaints the same border over the ink.
 #[derive(Component)]
 pub(super) struct Md3ChipPaint;
+
+/// Marker carried by the chip's foreground border overlay child.
+///
+/// Flutter's `RawChip` builds a plain `Material`
+/// (`chip.dart:1404`, no `borderOnForeground` override), so the shape
+/// border paints as the Material's foreground painter *over* the ink
+/// splash and state layer (`material.dart:203,949-953`) — unlike
+/// button-style surfaces, which pass `borderOnForeground: false`. The
+/// kit mirrors that with this absolutely-positioned last child of the
+/// paint surface carrying the 1 dp border; hosts/tests find it through
+/// this marker. It never intercepts picking and takes no part in layout.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Md3ChipBorderOverlay;
 
 /// Marker for the avatar drawer container, whose width the selection
 /// transition animates (150 ms in / 100 ms out, `chip.dart:1876-1888`).
@@ -785,6 +799,7 @@ pub(in crate::components::selection) struct ChipVisuals<'w, 's> {
     >,
     pub(super) children_of: Query<'w, 's, &'static Children>,
     pub(super) paints: Query<'w, 's, (), With<Md3ChipPaint>>,
+    pub(super) border_overlays: Query<'w, 's, (), With<Md3ChipBorderOverlay>>,
     pub(super) labels: Query<'w, 's, (), With<Md3ChipLabel>>,
     pub(super) backgrounds: Query<'w, 's, &'static mut BackgroundColor>,
     pub(super) borders: Query<'w, 's, &'static mut BorderColor>,
@@ -921,6 +936,13 @@ impl ChipVisuals<'_, '_> {
             .iter()
             .copied()
             .find(|child| self.labels.contains(*child));
+        // The border rides the foreground overlay child, not the paint
+        // node (`Md3ChipBorderOverlay`): locate it among the paint
+        // children the same way `paint` itself was resolved above.
+        let border_overlay = paint_children
+            .iter()
+            .copied()
+            .find(|child| self.border_overlays.contains(*child));
 
         if let (Some(paint), Some(scheme)) = (paint, scheme) {
             // Capture the visible palette before repainting so the 195 ms
@@ -980,37 +1002,49 @@ impl ChipVisuals<'_, '_> {
                     to_container
                 };
             }
-            if let Ok(mut border) = self.borders.get_mut(paint) {
+            // The border colour lands only on the foreground overlay:
+            // the paint node's border stays transparent (its width
+            // alone keeps the layout), so the ring blends exactly once.
+            if let Some(overlay) = border_overlay
+                && let Ok(mut border) = self.borders.get_mut(overlay)
+            {
                 *border = BorderColor::all(chip_paint_color(tokens.border, scheme));
             }
         }
         if disabled {
             if let Some(paint) = paint {
-                commands
-                    .entity(paint)
-                    .remove::<(ThemeBackgroundColor, ThemeBorderColor)>();
+                commands.entity(paint).remove::<ThemeBackgroundColor>();
+            }
+            if let Some(overlay) = border_overlay {
+                commands.entity(overlay).remove::<ThemeBorderColor>();
             }
         } else if let Some(paint) = paint {
+            // Background binds on the paint node; the border binds on
+            // the foreground overlay (`Md3ChipBorderOverlay`).
+            let border_target = border_overlay.unwrap_or(paint);
             match (
                 chip_paint_token(tokens.background),
                 chip_paint_token(tokens.border),
             ) {
                 (Some(bg), Some(bd)) => {
                     commands.entity(paint).insert(ThemeBackgroundColor::new(bg));
-                    commands.entity(paint).insert(ThemeBorderColor::new(bd));
+                    commands
+                        .entity(border_target)
+                        .insert(ThemeBorderColor::new(bd));
                 }
                 (Some(bg), None) => {
                     commands.entity(paint).insert(ThemeBackgroundColor::new(bg));
-                    commands.entity(paint).remove::<ThemeBorderColor>();
+                    commands.entity(border_target).remove::<ThemeBorderColor>();
                 }
                 (None, Some(bd)) => {
                     commands.entity(paint).remove::<ThemeBackgroundColor>();
-                    commands.entity(paint).insert(ThemeBorderColor::new(bd));
+                    commands
+                        .entity(border_target)
+                        .insert(ThemeBorderColor::new(bd));
                 }
                 (None, None) => {
-                    commands
-                        .entity(paint)
-                        .remove::<(ThemeBackgroundColor, ThemeBorderColor)>();
+                    commands.entity(paint).remove::<ThemeBackgroundColor>();
+                    commands.entity(border_target).remove::<ThemeBorderColor>();
                 }
             }
         }

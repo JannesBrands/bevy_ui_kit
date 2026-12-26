@@ -52,7 +52,11 @@
 //! 76  <pad>                              4 B  (vec4 alignment)
 //! 80  corner_radii_px        vec4<f32>  16 B  (tl, tr, br, bl, physical px)
 //! 96  backdrop_color         vec4<f32>  16 B  (surface behind the widget)
-//! 112 total                            112 B  (multiple of 16, valid uniform)
+//! 112 border_color_left      vec4<f32>  16 B  (paint node's border, per side)
+//! 128 border_color_top       vec4<f32>  16 B
+//! 144 border_color_right     vec4<f32>  16 B
+//! 160 border_color_bottom    vec4<f32>  16 B
+//! 176 total                            176 B  (multiple of 16, valid uniform)
 //! ```
 //!
 //! Interop note: `corner_radii_px` is a `vec4<f32>` and must be stored as a
@@ -111,6 +115,13 @@ struct Md3RippleMaterial {
     corner_radii_px: vec4<f32>,
     // Surface that is assumed behind translucent widgets.
     backdrop_color: vec4<f32>,
+    // Border colours of the paint node, per side: Bevy paints the border
+    // under this material, so ring pixels blend over these, not over
+    // `backdrop_color` (see `assumed_dst` below).
+    border_color_left: vec4<f32>,
+    border_color_top: vec4<f32>,
+    border_color_right: vec4<f32>,
+    border_color_bottom: vec4<f32>,
 };
 
 @group(1) @binding(0)
@@ -129,13 +140,14 @@ fn to_linear(srgb: vec3<f32>) -> vec3<f32> {
 }
 
 // Colour and alpha for linear blending that give the same result over the
-// backdrop as blending `srgb` with `alpha` in sRGB. The alpha is the smallest
-// one that can reach the wanted colour in every channel.
-fn for_linear_target(srgb: vec3<f32>, alpha: f32) -> vec4<f32> {
+// assumed destination `dst` (linear) as blending `srgb` with `alpha` in
+// sRGB. The alpha is the smallest one that can reach the wanted colour in
+// every channel.
+fn for_linear_target(srgb: vec3<f32>, alpha: f32, dst: vec3<f32>) -> vec4<f32> {
     if (alpha <= 0.0 || alpha >= 1.0) {
         return vec4<f32>(to_linear(srgb), alpha);
     }
-    let backdrop = clamp(material.backdrop_color.rgb, vec3<f32>(0.001), vec3<f32>(0.999));
+    let backdrop = clamp(dst, vec3<f32>(0.001), vec3<f32>(0.999));
     let wanted = to_linear(mix(to_srgb(backdrop), srgb, alpha));
     let darker = (backdrop - wanted) / backdrop;
     let lighter = (wanted - backdrop) / (vec3<f32>(1.0) - backdrop);
@@ -193,6 +205,114 @@ fn sd_rounded_box_asymmetric(
     let q = abs(p) - half_size + vec2<f32>(radius);
     let outside = length(max(q, vec2<f32>(0.0)));
     return min(max(q.x, q.y), 0.0) + outside - radius;
+}
+
+// --- Bevy border coverage (`bevy_ui_render::ui.wesl`, `draw_uinode_border`)
+// Bevy paints the node's border ring under this material, so the framebuffer
+// under a ring pixel holds the border colour (anti-aliased over the
+// backdrop), not `backdrop_color`. Reproducing Bevy's coverage here lets
+// `assumed_dst` pick the destination the linear blend actually lands on —
+// Flutter paints the border behind the ink for buttons
+// (`borderOnForeground: false`) and blends ink over it in sRGB, sparkles
+// included.
+
+// Radius of the corner closest to `point` (per-corner x/y radii).
+fn bevy_select_corner_radius(point: vec2<f32>, radii_x: vec4<f32>, radii_y: vec4<f32>) -> vec2<f32> {
+    let rxs = select(radii_x.xy, radii_x.wz, 0.0 < point.y);
+    let rys = select(radii_y.xy, radii_y.wz, 0.0 < point.y);
+    return vec2<f32>(select(rxs.x, rxs.y, 0.0 < point.x), select(rys.x, rys.y, 0.0 < point.x));
+}
+
+fn bevy_distance_to_ellipse_approx(p: vec2<f32>, inv_radii_sq: vec2<f32>, scale: f32) -> f32 {
+    let p_r = p * inv_radii_sq;
+    let g = dot(p, p_r) - scale;
+    let d_g = (1.0 + scale) * p_r;
+    return g * inverseSqrt(dot(d_g, d_g));
+}
+
+fn bevy_sd_rounded_box(point: vec2<f32>, size: vec2<f32>, radii_x: vec4<f32>, radii_y: vec4<f32>) -> f32 {
+    let radius = bevy_select_corner_radius(point, radii_x, radii_y);
+    let corner_to_point = abs(point) - 0.5 * size;
+    let straight_distance = max(corner_to_point.x, corner_to_point.y);
+    if min(radius.x, radius.y) <= 0.0 {
+        return straight_distance;
+    }
+    let q = corner_to_point + radius;
+    let edge_distance = max(q.x - radius.x, q.y - radius.y);
+    let inv_radii_sq = 1.0 / (radius * radius);
+    let corner_distance = bevy_distance_to_ellipse_approx(q, inv_radii_sq, 1.0);
+    return select(edge_distance, corner_distance, q.x > 0.0 && q.y > 0.0);
+}
+
+fn bevy_sd_inset_rounded_box(
+    point: vec2<f32>,
+    size: vec2<f32>,
+    radii_x: vec4<f32>,
+    radii_y: vec4<f32>,
+    inset: vec4<f32>,
+) -> f32 {
+    let inner_size = size - inset.xy - inset.zw;
+    let inner_center = inset.xy + 0.5 * inner_size - 0.5 * size;
+    let inner_point = point - inner_center;
+    var rx = radii_x;
+    var ry = radii_y;
+    rx.x = rx.x - inset.x;
+    ry.x = ry.x - inset.y;
+    rx.y = rx.y - inset.z;
+    ry.y = ry.y - inset.y;
+    rx.z = rx.z - inset.z;
+    ry.z = ry.z - inset.w;
+    rx.w = rx.w - inset.x;
+    ry.w = ry.w - inset.w;
+    let half_size = inner_size * 0.5;
+    rx = min(max(rx, vec4<f32>(0.0)), vec4<f32>(half_size.x));
+    ry = min(max(ry, vec4<f32>(0.0)), vec4<f32>(half_size.y));
+    let is_zero_radius = min(rx, ry) <= vec4<f32>(0.0);
+    rx = select(rx, vec4<f32>(0.0), is_zero_radius);
+    ry = select(ry, vec4<f32>(0.0), is_zero_radius);
+    return bevy_sd_rounded_box(inner_point, inner_size, rx, ry);
+}
+
+// The linear destination the GPU blend lands on at this pixel: the backdrop,
+// replaced by the node's own border colour inside the border ring (with
+// Bevy's anti-aliased coverage, and the nearest side's colour at corners).
+fn assumed_dst(in: UiVertexOutput, p: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
+    let backdrop = material.backdrop_color.rgb;
+    // Border widths (left, top, right, bottom) in physical px.
+    let widths = in.border_widths;
+    if (max(max(widths.x, widths.y), max(widths.z, widths.w)) <= 0.0) {
+        return backdrop;
+    }
+    let outer_sd = bevy_sd_rounded_box(p, size, in.border_radius_x, in.border_radius_y);
+    let inner_sd = bevy_sd_inset_rounded_box(p, size, in.border_radius_x, in.border_radius_y, widths);
+    let border_distance = max(outer_sd, -inner_sd);
+    let t = select(1.0 - step(0.0, border_distance), clamp(0.5 - border_distance, 0.0, 1.0), outer_sd < inner_sd);
+    if (t <= 0.0) {
+        return backdrop;
+    }
+    // Nearest side wins, mirroring `nearest_border_active`.
+    let uv_point = p + size * 0.5;
+    let dist = vec4<f32>(
+        uv_point.x / max(widths.x, 0.0001),
+        uv_point.y / max(widths.y, 0.0001),
+        (size.x - uv_point.x) / max(widths.z, 0.0001),
+        (size.y - uv_point.y) / max(widths.w, 0.0001),
+    );
+    var border = material.border_color_left;
+    var nearest = dist.x;
+    if (widths.y > 0.0 && dist.y < nearest) {
+        nearest = dist.y;
+        border = material.border_color_top;
+    }
+    if (widths.z > 0.0 && dist.z < nearest) {
+        nearest = dist.z;
+        border = material.border_color_right;
+    }
+    if (widths.w > 0.0 && dist.w < nearest) {
+        border = material.border_color_bottom;
+    }
+    let a = clamp(border.a * t, 0.0, 1.0);
+    return mix(backdrop, border.rgb, a);
 }
 
 // Pseudorandom triangle noise, ported from Flutter's
@@ -401,6 +521,6 @@ fn fragment(in: UiVertexOutput) -> @location(0) vec4<f32> {
         color = vec4<f32>(speckled_rgb, speckled_a);
     }
 
-    color = for_linear_target(color.rgb, clamp(color.a, 0.0, 1.0));
+    color = for_linear_target(color.rgb, clamp(color.a, 0.0, 1.0), assumed_dst(in, p, size));
     return vec4<f32>(color.rgb, color.a * mask);
 }

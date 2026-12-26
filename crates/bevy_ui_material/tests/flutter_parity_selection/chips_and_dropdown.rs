@@ -5,9 +5,9 @@ use bevy::prelude::{Text, TextColor};
 use bevy::ui::Val;
 
 use bevy_ui_material::components::selection::{
-    Md3CheckboxListTile, Md3CheckboxState, Md3Chip, Md3ChipKind, Md3ChipState, Md3DropdownMenu,
-    Md3ListTileControlAffinity, Md3MenuItem, Md3RadioGroupState, Md3RadioListTile,
-    Md3SwitchListTile,
+    Md3CheckboxListTile, Md3CheckboxState, Md3Chip, Md3ChipBorderOverlay, Md3ChipKind,
+    Md3ChipState, Md3DropdownMenu, Md3ListTileControlAffinity, Md3MenuItem, Md3RadioGroupState,
+    Md3RadioListTile, Md3SwitchListTile,
 };
 
 use bevy_ui_material::components::text_inputs::{
@@ -103,13 +103,33 @@ fn chip_unselected_border_is_outline_variant() {
     settle(&mut app);
 
     let paint = children_of(&app, entity)[0];
+    // The border binds on the foreground overlay child that paints it
+    // over the ink (Flutter's chip `Material` paints its shape border
+    // over the ink); the paint node's own border colour stays
+    // transparent so the ring blends exactly once.
+    let overlay = *children_of(&app, paint)
+        .last()
+        .expect("chip border overlay is the paint node's last child");
+    assert!(
+        app.world()
+            .entity(overlay)
+            .contains::<Md3ChipBorderOverlay>(),
+        "border rides the foreground overlay"
+    );
     assert_eq!(
         app.world()
-            .entity(paint)
+            .entity(overlay)
             .get::<ThemeBorderColor>()
             .expect("chip border token")
             .0,
         SemanticToken::OutlineVariant
+    );
+    assert!(
+        app.world()
+            .entity(paint)
+            .get::<ThemeBorderColor>()
+            .is_none(),
+        "the paint node carries no border binding of its own"
     );
 }
 

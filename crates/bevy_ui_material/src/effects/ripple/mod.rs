@@ -873,6 +873,73 @@ mod tests {
         clippy::expect_used,
         reason = "unit-test fixture entities must exist; failure is a test failure"
     )]
+    fn border_colours_feed_the_material_and_follow_border_color_changes() {
+        // Bevy paints the node's border under the ripple material, so the
+        // shader must assume the border colour (not the surface behind the
+        // widget) on ring pixels — otherwise hover/press washes and the
+        // sparkles on an outlined button's ring come out darkened and
+        // blue-shifted. The attach and update systems therefore feed the
+        // paint entity's per-side `BorderColor` into the material.
+        use bevy::color::Color;
+        use bevy::prelude::*;
+        use bevy::ui::BorderColor;
+        use bevy::ui_render::prelude::MaterialNode;
+
+        let mut app = ripple_splash_app();
+        let top = Color::srgb(0.48, 0.46, 0.50);
+        let bottom = Color::srgb(0.20, 0.30, 0.60);
+        let entity = app
+            .world_mut()
+            .spawn((
+                Node::default(),
+                Md3RippleState::new(SemanticToken::OnSurface),
+                BorderColor {
+                    left: top,
+                    top,
+                    right: top,
+                    bottom,
+                },
+            ))
+            .id();
+        app.update();
+        app.update();
+
+        let mut material = splash_material(&app, entity);
+        assert_eq!(material.border_color_top, top.to_linear());
+        assert_eq!(material.border_color_left, top.to_linear());
+        assert_eq!(material.border_color_right, top.to_linear());
+        assert_eq!(
+            material.border_color_bottom,
+            bottom.to_linear(),
+            "each side feeds its own uniform"
+        );
+
+        // A later border repaint (theme sync, palette transition) reaches
+        // the already-attached material through the update system.
+        app.world_mut()
+            .get_mut::<BorderColor>(entity)
+            .expect("border colour")
+            .bottom = top;
+        app.update();
+        app.update();
+        material = splash_material(&app, entity);
+        assert_eq!(
+            material.border_color_bottom,
+            top.to_linear(),
+            "border changes follow into the material"
+        );
+        assert!(
+            app.world()
+                .get::<MaterialNode<Md3RippleMaterial>>(entity)
+                .is_some()
+        );
+    }
+
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture entities must exist; failure is a test failure"
+    )]
     fn hidpi_attach_scales_logical_radii_and_sets_scale_factor_uniform() {
         use super::{Md3RippleMaterial, attach_md3_ripple_materials_system};
         use bevy::app::Update;

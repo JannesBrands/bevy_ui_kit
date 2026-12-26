@@ -9,9 +9,9 @@ use super::tokens::{
     chip_visual_tokens, resolve_chip_background,
 };
 use super::{
-    CHIP_AVATAR_DP, CHIP_ICON_DP, ChipLeading, Md3Chip, Md3ChipAvatar, Md3ChipCheckmark,
-    Md3ChipDelete, Md3ChipKind, Md3ChipLabel, Md3ChipLeadingSlot, Md3ChipPaint, Md3ChipSlotIcon,
-    Md3ChipThemeOverrides, on_chip_activated, on_chip_delete_activated,
+    CHIP_AVATAR_DP, CHIP_ICON_DP, ChipLeading, Md3Chip, Md3ChipAvatar, Md3ChipBorderOverlay,
+    Md3ChipCheckmark, Md3ChipDelete, Md3ChipKind, Md3ChipLabel, Md3ChipLeadingSlot, Md3ChipPaint,
+    Md3ChipSlotIcon, Md3ChipThemeOverrides, on_chip_activated, on_chip_delete_activated,
 };
 use crate::components::containment::shape_to_border_radius;
 use crate::components::text_inputs::labels::{Md3BuiltInLabel, md3_builtin_label};
@@ -44,7 +44,7 @@ use bevy::prelude::{Text, TextColor};
 use bevy::text::{FontSize, TextFont, TextLayout};
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderColor, BorderRadius, Display, InteractionDisabled,
-    JustifyContent, Node, UiRect, UiTransform, Val,
+    JustifyContent, Node, PositionType, UiRect, UiTransform, Val,
 };
 use bevy::ui_widgets::Button as UiWidgetButton;
 use bevy_ui_foundation::{UiTextLimits, UiTextOverflow};
@@ -331,7 +331,13 @@ impl Md3Chip {
         // The 32 dp painted surface centred in the tap target: background,
         // border, padding, and every content child live here (the
         // segmented-button pattern), while interaction/ripple stay on the
-        // root and paint through `Md3RipplePaintTarget`.
+        // root and paint through `Md3RipplePaintTarget`. A foreground
+        // overlay child spawned last repaints the same 1 dp border over
+        // the ink (`Md3ChipBorderOverlay`): Flutter's chip `Material`
+        // paints its shape border over the ink (`borderOnForeground`
+        // defaults to true). The paint node's own border stays in place
+        // (layout, fill inset, and the under-ink ring all keep the
+        // pre-overlay geometry); the overlay only expands over it.
         let paint = commands
             .spawn((
                 Md3ChipPaint,
@@ -376,7 +382,12 @@ impl Md3Chip {
                     ..Node::default()
                 },
                 BackgroundColor(background_color),
-                BorderColor::all(border_color),
+                // The paint border's width keeps the layout and the fill
+                // inset, but it never paints: the foreground overlay is
+                // the only border painter, so the ring's anti-aliased
+                // edge blends exactly once (as it did when the paint
+                // node carried the border alone).
+                BorderColor::all(Color::NONE),
                 // The shadow paints on this surface, not on the taller
                 // square tap-target root, so it follows the chip corners.
                 ThemeElevation::new(resting_elevation),
@@ -420,9 +431,10 @@ impl Md3Chip {
                     .entity(paint)
                     .insert(ThemeBackgroundColor::new(token));
             }
-            if let Some(token) = border_token {
-                commands.entity(paint).insert(ThemeBorderColor::new(token));
-            }
+            // The border token lands only on the foreground overlay
+            // spawned last below (`Md3ChipBorderOverlay`); the paint
+            // node's border colour stays transparent so the ring
+            // blends exactly once.
         }
         // Long-press tracking, like every other action surface: the gesture
         // state must exist for the track observers to record into it.
@@ -751,6 +763,39 @@ impl Md3Chip {
                         .insert(ThemeTextColor::new(delete_token));
                 }
             }
+        }
+
+        // Foreground border overlay (`Md3ChipBorderOverlay`): spawned
+        // last so it stacks over the ripple material and the content,
+        // exactly like Flutter's foreground border painter. Its
+        // containing block is the paint node's padding box, so the
+        // −1 dp offsets grow it back over the node's own 1 dp border
+        // box: the ring lands pixel-identical to the paint border it
+        // repaints, for bordered and borderless (transparent-side)
+        // chips alike — the paint geometry below never changed.
+        let border_overlay = commands
+            .spawn((
+                Md3ChipBorderOverlay,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Px(-1.0),
+                    top: Val::Px(-1.0),
+                    right: Val::Px(-1.0),
+                    bottom: Val::Px(-1.0),
+                    border: UiRect::all(Val::Px(1.0)),
+                    border_radius: paint_border_radius,
+                    ..Node::default()
+                },
+                BackgroundColor(Color::NONE),
+                BorderColor::all(border_color),
+                Pickable::IGNORE,
+                ChildOf(paint),
+            ))
+            .id();
+        if !disabled && let Some(token) = border_token {
+            commands
+                .entity(border_overlay)
+                .insert(ThemeBorderColor::new(token));
         }
 
         if let Some(tooltip) = &self.tooltip {

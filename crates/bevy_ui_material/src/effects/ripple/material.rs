@@ -44,10 +44,11 @@ static MD3_RIPPLE_SHADER: Mutex<Option<Handle<Shader>>> = Mutex::new(None);
 /// Uniform block consumed by `assets/shaders/md_ripple.wgsl`.
 ///
 /// Field order and types must match the shader struct exactly; the automatic
-/// `encase`/`ShaderType` layout produces the documented 112-byte uniform
+/// `encase`/`ShaderType` layout produces the documented 176-byte uniform
 /// (see the byte-offset table in the WGSL header — `scale_factor` occupies
-/// the former padding slot at offset `72`, and `corner_radii_px` stays
-/// 16-byte aligned at offset `80`).
+/// the former padding slot at offset `72`, `corner_radii_px` stays
+/// 16-byte aligned at offset `80`, and the per-side border colours follow
+/// `backdrop_color` at offsets `112`-`160`).
 #[derive(Asset, TypePath, AsBindGroup, Clone, Debug)]
 pub struct Md3RippleMaterial {
     /// Base surface colour of the widget.
@@ -141,6 +142,27 @@ pub struct Md3RippleMaterial {
     /// it to blend like Flutter, see the shader header.
     #[uniform(0)]
     pub backdrop_color: LinearRgba,
+    /// Border colours of the paint node itself, per side.
+    ///
+    /// Bevy paints the node's border *under* this material
+    /// (`stack_z_offsets::BORDER` below `MATERIAL`), and Flutter paints
+    /// button borders behind the ink too (`borderOnForeground: false`,
+    /// `button_style_button.dart:609`), so pixels on the border ring
+    /// blend over the border colour, not over [`Self::backdrop_color`].
+    /// The shader assumes the border colour there when it converts the
+    /// sRGB ink blend to a linear fragment; without it the wash and the
+    /// sparkles on the ring come out darkened and blue-shifted.
+    #[uniform(0)]
+    pub border_color_left: LinearRgba,
+    /// Top border colour (see [`Self::border_color_left`]).
+    #[uniform(0)]
+    pub border_color_top: LinearRgba,
+    /// Right border colour (see [`Self::border_color_left`]).
+    #[uniform(0)]
+    pub border_color_right: LinearRgba,
+    /// Bottom border colour (see [`Self::border_color_left`]).
+    #[uniform(0)]
+    pub border_color_bottom: LinearRgba,
 }
 
 impl Default for Md3RippleMaterial {
@@ -159,6 +181,10 @@ impl Default for Md3RippleMaterial {
             scale_factor: 1.0,
             corner_radii_px: Vec4::splat(DEFAULT_CORNER_RADIUS_PX),
             backdrop_color: LinearRgba::WHITE,
+            border_color_left: LinearRgba::NONE,
+            border_color_top: LinearRgba::NONE,
+            border_color_right: LinearRgba::NONE,
+            border_color_bottom: LinearRgba::NONE,
         }
     }
 }
