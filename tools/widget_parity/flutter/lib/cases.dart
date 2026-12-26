@@ -56,4 +56,64 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
       ],
     ),
   ),
+  'textfield_filled': (_) => const TextField(
+    decoration: InputDecoration(labelText: 'Name', filled: true),
+  ),
+  'textfield_outlined': (_) => const TextField(
+    decoration: InputDecoration(
+      labelText: 'Name',
+      border: OutlineInputBorder(),
+    ),
+  ),
+  'textfield_filled_error': (_) => TextField(
+    controller: TextEditingController(text: 'ada@'),
+    decoration: const InputDecoration(
+      labelText: 'Email',
+      errorText: 'Enter a valid email',
+      filled: true,
+    ),
+  ),
+  'textfield_outlined_error': (_) => TextField(
+    controller: TextEditingController(text: 'ada@'),
+    decoration: const InputDecoration(
+      labelText: 'Email',
+      errorText: 'Enter a valid email',
+      border: OutlineInputBorder(),
+    ),
+  ),
+  'textfield_filled_disabled': (_) => TextField(
+    controller: TextEditingController(text: 'ada@example.com'),
+    enabled: false,
+    decoration: const InputDecoration(labelText: 'Email', filled: true),
+  ),
+  'textfield_outlined_disabled': (_) => TextField(
+    controller: TextEditingController(text: 'ada@example.com'),
+    enabled: false,
+    decoration: const InputDecoration(
+      labelText: 'Email',
+      border: OutlineInputBorder(),
+    ),
+  ),
+  'button_filled_disabled': (_) =>
+      FilledButton(onPressed: null, child: const Text('Save')),
+  'button_filled_icon': (_) => FilledButton.icon(
+    onPressed: () {},
+    icon: const Icon(Icons.add),
+    label: const Text('Save'),
+  ),
+  'icon_button': (_) =>
+      IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
+  'tabs_scrollable': (_) => const DefaultTabController(
+    length: 5,
+    child: TabBar(
+      isScrollable: true,
+      tabs: <Widget>[
+        Tab(text: 'Overview'),
+        Tab(text: 'Components'),
+        Tab(text: 'Typography'),
+        Tab(text: 'Accessibility'),
+        Tab(text: 'Motion'),
+      ],
+    ),
+  ),
 };
