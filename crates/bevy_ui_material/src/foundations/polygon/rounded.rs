@@ -15,7 +15,7 @@ use super::point::convex;
 /// A closed shape made of corner and edge features, flattened into a
 /// single loop of cubics for drawing and measuring.
 #[derive(Debug, Clone, PartialEq)]
-pub struct RoundedPolygon {
+pub(crate) struct RoundedPolygon {
     features: Vec<Feature>,
     center: Vec2,
     cubics: Vec<Cubic>,
@@ -24,7 +24,7 @@ pub struct RoundedPolygon {
 impl RoundedPolygon {
     /// Builds from explicit features and a centre.
     #[must_use]
-    pub fn from_features(features: Vec<Feature>, center: Vec2) -> Self {
+    pub(crate) fn from_features(features: Vec<Feature>, center: Vec2) -> Self {
         let cubics = flatten_cubics(&features, center);
         Self {
             features,
@@ -36,7 +36,7 @@ impl RoundedPolygon {
     /// Builds from vertices, rounding each vertex by `rounding` (or the
     /// matching entry of `per_vertex_rounding`).
     #[must_use]
-    pub fn from_vertices(
+    pub(crate) fn from_vertices(
         vertices: &[Vec2],
         rounding: CornerRounding,
         per_vertex_rounding: Option<&[CornerRounding]>,
@@ -113,7 +113,7 @@ impl RoundedPolygon {
 
     /// Regular polygon: `num_vertices` vertices on a circle of `radius`.
     #[must_use]
-    pub fn from_num_vertices(
+    pub(crate) fn from_num_vertices(
         num_vertices: usize,
         radius: f32,
         center: Vec2,
@@ -131,7 +131,7 @@ impl RoundedPolygon {
 
     /// Star polygon alternating outer and inner radii.
     #[must_use]
-    pub fn star(
+    pub(crate) fn star(
         num_vertices_per_radius: usize,
         radius: f32,
         inner_radius: f32,
@@ -150,7 +150,7 @@ impl RoundedPolygon {
 
     /// Circle approximated by a rounded regular polygon.
     #[must_use]
-    pub fn circle(num_vertices: usize, radius: f32, center: Vec2) -> Self {
+    pub(crate) fn circle(num_vertices: usize, radius: f32, center: Vec2) -> Self {
         let theta = PI / usize_to_f32(num_vertices);
         let polygon_radius = radius / theta.cos();
         Self::from_num_vertices(
@@ -164,25 +164,13 @@ impl RoundedPolygon {
 
     /// Corner and edge features in outline order.
     #[must_use]
-    pub fn features(&self) -> &[Feature] {
+    pub(crate) fn features(&self) -> &[Feature] {
         &self.features
-    }
-
-    /// Flattened closed loop of cubics.
-    #[must_use]
-    pub fn cubics(&self) -> &[Cubic] {
-        &self.cubics
-    }
-
-    /// Shape centre.
-    #[must_use]
-    pub const fn center(&self) -> Vec2 {
-        self.center
     }
 
     /// Applies `f` to all points and the centre.
     #[must_use]
-    pub fn transformed(&self, f: impl Fn(Vec2) -> Vec2) -> Self {
+    pub(crate) fn transformed(&self, f: impl Fn(Vec2) -> Vec2) -> Self {
         let features: Vec<Feature> = self
             .features
             .iter()
@@ -194,7 +182,7 @@ impl RoundedPolygon {
     /// Moves and rescales the shape into the `(0,0)..(1,1)` square,
     /// centred when the bounds are not square.
     #[must_use]
-    pub fn normalized(&self) -> Self {
+    pub(crate) fn normalized(&self) -> Self {
         let bounds = self.calculate_bounds();
         let width = bounds[2] - bounds[0];
         let height = bounds[3] - bounds[1];
@@ -209,7 +197,7 @@ impl RoundedPolygon {
     /// Approximate bounds `[left, top, right, bottom]` over all anchors
     /// and control points of all cubics.
     #[must_use]
-    pub fn calculate_bounds(&self) -> [f32; 4] {
+    pub(crate) fn calculate_bounds(&self) -> [f32; 4] {
         let mut bounds = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
         if self.cubics.is_empty() {
             return [self.center.x, self.center.y, self.center.x, self.center.y];
@@ -227,7 +215,7 @@ impl RoundedPolygon {
     /// Square bounds that hold the shape at any rotation, from the
     /// furthest anchor/midpoint distance from the centre.
     #[must_use]
-    pub fn calculate_max_bounds(&self) -> [f32; 4] {
+    pub(crate) fn calculate_max_bounds(&self) -> [f32; 4] {
         let mut max_dist_sq = 0.0f32;
         for cubic in &self.cubics {
             let anchor_d = (cubic.anchor0() - self.center).length_squared();

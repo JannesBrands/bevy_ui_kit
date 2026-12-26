@@ -12,7 +12,7 @@ use super::rounded::RoundedPolygon;
 /// sequence, in order: `SoftBurst`, `Cookie9Sided`, Pentagon, Pill, Sunny,
 /// `Cookie4Sided`, Oval.
 #[must_use]
-pub fn loading_shapes() -> Vec<RoundedPolygon> {
+pub(crate) fn loading_shapes() -> Vec<RoundedPolygon> {
     vec![
         soft_burst(),
         cookie9(),
@@ -28,7 +28,7 @@ pub fn loading_shapes() -> Vec<RoundedPolygon> {
 /// the minimum, over the shapes, of the larger of the width/height
 /// ratios between normal and max bounds.
 #[must_use]
-pub fn calculate_scale_factor(polygons: &[RoundedPolygon]) -> f32 {
+pub(crate) fn calculate_scale_factor(polygons: &[RoundedPolygon]) -> f32 {
     let mut factor = 1.0f32;
     for polygon in polygons {
         let bounds = polygon.calculate_bounds();

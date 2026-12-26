@@ -9,7 +9,7 @@ use super::cubic::Cubic;
 /// A group of cubics: a straight edge between corners, or a corner
 /// (convex or concave) rounding one vertex.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Feature {
+pub(crate) enum Feature {
     /// A corner rounding `cubics` at a vertex.
     Corner {
         /// Whether the corner is convex.
@@ -27,7 +27,7 @@ pub enum Feature {
 impl Feature {
     /// Curves forming this feature.
     #[must_use]
-    pub fn cubics(&self) -> &[Cubic] {
+    pub(crate) fn cubics(&self) -> &[Cubic] {
         match self {
             Self::Corner { cubics, .. } | Self::Edge { cubics } => cubics,
         }
@@ -35,19 +35,19 @@ impl Feature {
 
     /// Whether this is a corner feature.
     #[must_use]
-    pub const fn is_corner(&self) -> bool {
+    pub(crate) const fn is_corner(&self) -> bool {
         matches!(self, Self::Corner { .. })
     }
 
     /// Convexity for corners (`false` for edges).
     #[must_use]
-    pub const fn is_convex(&self) -> bool {
+    pub(crate) const fn is_convex(&self) -> bool {
         matches!(self, Self::Corner { convex: true, .. })
     }
 
     /// Applies `f` to all curve points.
     #[must_use]
-    pub fn transformed(&self, f: impl Fn(Vec2) -> Vec2) -> Self {
+    pub(crate) fn transformed(&self, f: impl Fn(Vec2) -> Vec2) -> Self {
         let cubics = self.cubics().iter().map(|c| c.transformed(&f)).collect();
         match self {
             Self::Corner { convex, .. } => Self::Corner {
@@ -61,7 +61,7 @@ impl Feature {
     /// Midpoint between the first anchor and the last anchor: the point
     /// used to measure feature distances when matching morphs.
     #[must_use]
-    pub fn representative_point(&self) -> Vec2 {
+    pub(crate) fn representative_point(&self) -> Vec2 {
         let cubics = self.cubics();
         match (cubics.first(), cubics.last()) {
             (Some(first), Some(last)) => (first.anchor0() + last.anchor1()) * 0.5,
