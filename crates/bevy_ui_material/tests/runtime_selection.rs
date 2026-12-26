@@ -111,6 +111,8 @@ mod date_pickers;
 mod date_year_grid;
 #[path = "runtime_selection/disabled_toggles_theme.rs"]
 mod disabled_toggles_theme;
+#[path = "runtime_selection/dropdown_viewport_cap.rs"]
+mod dropdown_viewport_cap;
 #[path = "runtime_selection/helpers.rs"]
 #[allow(clippy::redundant_pub_crate)]
 mod helpers;

@@ -14,6 +14,8 @@ use super::menu_state::{
 };
 use super::menu_submenu::Md3SubmenuPanel;
 use crate::core::events::Md3MenuOpened;
+use crate::core::layout::Md3ScrollViewport;
+use crate::foundations::breakpoints::Md3ViewportContext;
 use crate::foundations::theme::{LayoutDirection, Md3Theme};
 use bevy::color::Alpha;
 use bevy::ecs::entity::Entity;
@@ -28,7 +30,7 @@ use bevy::ui::{
 };
 use bevy::ui_widgets::MenuFocusState;
 use bevy_ui_foundation::numeric::positive_or;
-use bevy_ui_foundation::{OverlayPortal, TickerGate};
+use bevy_ui_foundation::{OverlayPortal, ScrollViewState, TickerGate};
 
 /// Advances menu open/close transitions and mirrors them into the popup.
 ///
@@ -53,6 +55,7 @@ use bevy_ui_foundation::{OverlayPortal, TickerGate};
 pub(crate) fn sync_menu_display_system(
     time: Option<Res<Time>>,
     theme: Option<Res<Md3Theme>>,
+    viewport_context: Option<Res<Md3ViewportContext>>,
     focus: Option<Res<InputFocus>>,
     mut menus: Query<(
         Entity,
@@ -65,6 +68,8 @@ pub(crate) fn sync_menu_display_system(
         Option<&mut OverlayPortal>,
         Option<&mut MenuFocusState>,
         Option<&mut ScrollPosition>,
+        Option<&mut ScrollViewState>,
+        Option<&mut Md3ScrollViewport>,
     )>,
     rows: Query<(&Md3MenuItemIndex, &Md3MenuItemFade, &Children)>,
     mut texts: Query<&mut TextColor>,
@@ -88,6 +93,8 @@ pub(crate) fn sync_menu_display_system(
         mut portal,
         mut menu_focus,
         mut scroll_position,
+        mut scroll_view,
+        mut md3_viewport,
     ) in &mut menus
     {
         // `TickerMode` gate (WP-27-3/C-L16, WP-29-1/ANIM-15): a muted
@@ -110,6 +117,78 @@ pub(crate) fn sync_menu_display_system(
         } else {
             dt_secs
         };
+        // Issue #263: resolve and apply the effective height cap every
+        // frame. A plain menu carries only its explicit cap; a
+        // dropdown panel additionally carries the viewport-derived
+        // margin its builder recorded before spawn (96 dp for a
+        // `DropdownButton`, 0 dp for a `DropdownMenu`), so the cap
+        // re-resolves when the window is resized after spawn. A host
+        // write to `state.max_height` that differs from the last
+        // applied value is adopted as a new explicit cap first.
+        {
+            if state.max_height != transition.applied_max_height_dp {
+                state.explicit_max_height =
+                    Md3MenuState::sanitized_explicit_max_height(state.max_height);
+            }
+            let viewport_height_dp = viewport_context
+                .as_deref()
+                .map_or(0.0, |context| context.height_dp);
+            let effective_cap = state.resolved_max_height_dp(viewport_height_dp);
+            state.max_height = effective_cap;
+            transition.applied_max_height_dp = effective_cap;
+            let capped_full_height = effective_cap.map_or(transition.uncapped_height_dp, |cap| {
+                cap.min(transition.uncapped_height_dp)
+            });
+            if (transition.full_height_dp - capped_full_height).abs() > f32::EPSILON {
+                transition.full_height_dp = capped_full_height;
+            }
+            let desired_max_height = effective_cap.map_or(Val::Auto, Val::Px);
+            if node.max_height != desired_max_height {
+                node.max_height = desired_max_height;
+            }
+            // Keep the foundation scroll extents (and the Md3 viewport
+            // mirror) in step with the cap, following the spawn
+            // convention (viewport = cap bounded by the content
+            // extent), and clamp a now-out-of-range offset into the
+            // shrunken range instead of leaving it past the end.
+            let mut clamped_offset_y: Option<f32> = None;
+            if let Some(scroll) = scroll_view.as_deref_mut() {
+                let content_extent_y = scroll.content_extent.y;
+                let viewport_extent_y = effective_cap
+                    .map_or(content_extent_y, |cap| cap.min(content_extent_y).max(0.0));
+                if (scroll.viewport_extent.y - viewport_extent_y).abs() > f32::EPSILON {
+                    scroll.viewport_extent.y = viewport_extent_y;
+                }
+                let max_offset_y = (content_extent_y - viewport_extent_y).max(0.0);
+                let clamped = scroll.offset.y.clamp(0.0, max_offset_y);
+                if (scroll.offset.y - clamped).abs() > f32::EPSILON {
+                    scroll.offset.y = clamped;
+                    clamped_offset_y = Some(clamped);
+                }
+            }
+            if let Some(viewport) = md3_viewport.as_deref_mut() {
+                let content_extent_y = viewport.content_size.y;
+                let viewport_extent_y = effective_cap
+                    .map_or(content_extent_y, |cap| cap.min(content_extent_y).max(0.0));
+                if (viewport.viewport_size.y - viewport_extent_y).abs() > f32::EPSILON {
+                    viewport.viewport_size.y = viewport_extent_y;
+                    // The viewport-component change re-projects its
+                    // (host-input) offset into `ScrollPosition` this
+                    // frame; seed it with the clamped live offset so
+                    // the projection cannot reset the panel to the top.
+                    if let Some(clamped) = clamped_offset_y {
+                        viewport.offset.y = clamped;
+                    }
+                }
+            }
+            if let Some(clamped) = clamped_offset_y
+                && let Some(scroll_position) = scroll_position.as_deref_mut()
+                && scroll_position.0.y > clamped
+            {
+                scroll_position.0.y = clamped;
+            }
+        }
+
         // WP-A01: mirror the open state into the native focus lifecycle
         // (see `menu_focus::mirror_menu_focus_state`).
         super::menu_focus::mirror_menu_focus_state(

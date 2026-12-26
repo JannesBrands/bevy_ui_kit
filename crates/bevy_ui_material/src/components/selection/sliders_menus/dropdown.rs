@@ -23,7 +23,10 @@ use super::dropdown_controller::{
     handle_dropdown_menu_nav_key,
 };
 use super::menu::Md3Menu;
-use super::menu_state::{ARROW_DROP_DOWN_GLYPH, MENU_DEFAULT_WIDTH_DP, Md3MenuItem, Md3MenuState};
+use super::menu_state::{
+    ARROW_DROP_DOWN_GLYPH, DROPDOWN_MENU_VIEWPORT_MARGIN_DP, MENU_DEFAULT_WIDTH_DP, Md3MenuItem,
+    Md3MenuState,
+};
 use crate::components::text_inputs::Md3TextFieldState;
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
 use crate::core::assets::Md3ButtonIcon;
@@ -470,7 +473,8 @@ impl Md3DropdownMenu {
     }
 
     /// Caps the menu surface height (WP-8/DD2 `menuHeight`); without a
-    /// cap the viewport-derived clamp applies at spawn.
+    /// cap the panel is bounded by the full window height (Flutter's
+    /// `MenuAnchor` overlay bound) and scrolls past it.
     #[must_use]
     pub const fn menu_height(mut self, height_dp: f32) -> Self {
         if height_dp.is_finite() && height_dp > 0.0 {
@@ -794,22 +798,17 @@ impl Md3DropdownMenu {
         if let Some(cap) = menu_height_cap {
             menu = menu.max_height(cap);
         }
+        // Issue #263: record the viewport-derived bound on the state
+        // before spawn. The menu display sync resolves it against the
+        // live viewport height (`min(explicit, window)`), applies it
+        // to the panel node and scroll extents, and re-resolves it on
+        // every later window resize — a post-spawn write to the state
+        // alone (the old queue below) never reached the panel.
+        menu.state.viewport_max_height_margin_dp = Some(DROPDOWN_MENU_VIEWPORT_MARGIN_DP);
         if disabled {
             menu = menu.disabled();
         }
         let menu_entity = menu.spawn(commands, root, theme);
-
-        // Viewport-clamped menu height when no explicit cap was set.
-        if menu_height_cap.is_none() {
-            commands.queue(move |world: &mut bevy::ecs::world::World| {
-                let cap = viewport_menu_height_cap(world);
-                if let Some(mut menu_state) = world.get_mut::<Md3MenuState>(menu_entity)
-                    && menu_state.max_height.is_none()
-                {
-                    menu_state.max_height = Some(cap);
-                }
-            });
-        }
 
         let all_indices: Vec<usize> = (0..items.len()).collect();
         commands.entity(root).insert(Md3DropdownMenuState {
@@ -1265,17 +1264,6 @@ impl Md3DropdownMenu {
         // `sync_dropdown_menu_state_system` below.
         root
     }
-}
-
-/// Resolves the viewport-clamped menu max height (WP-8/DD2): the menu
-/// height capped to the viewport minus the 96 dp dialog margins
-/// (`dropdown_menu.dart` menuHeight vs viewHeight), falling back to
-/// 320 dp when viewport height is missing or 96 dp or less.
-pub(super) fn viewport_menu_height_cap(world: &bevy::ecs::world::World) -> f32 {
-    let height = world
-        .get_resource::<crate::foundations::breakpoints::Md3ViewportContext>()
-        .map_or(0.0, |context| context.height_dp);
-    if height > 96.0 { height - 96.0 } else { 320.0 }
 }
 
 /// Spawns a dropdown menu and returns its entity.

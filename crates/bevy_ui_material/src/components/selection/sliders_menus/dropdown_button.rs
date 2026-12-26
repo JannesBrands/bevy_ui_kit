@@ -11,9 +11,8 @@
     reason = "pub(crate) items live in a private submodule and are re-exported at the facade with their original restricted visibility"
 )]
 
-use super::dropdown::viewport_menu_height_cap;
 use super::menu::Md3Menu;
-use super::menu_state::{Md3MenuItem, Md3MenuState};
+use super::menu_state::{DROPDOWN_BUTTON_VIEWPORT_MARGIN_DP, Md3MenuItem, Md3MenuState};
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing};
 use crate::core::assets::{Md3ButtonIcon, Md3IconId};
 use crate::core::events::{Activate, Md3SelectionChanged};
@@ -402,8 +401,9 @@ impl Md3DropdownButton {
     }
 
     /// Caps the menu height in dp (WP-26-9/MAT-17; Flutter
-    /// `menuMaxHeight`, `dropdown.dart:1285`): an explicit cap wins
-    /// over the viewport-derived clamp at spawn.
+    /// `menuMaxHeight`, `dropdown.dart:1285`): the panel height is
+    /// the smaller of this cap and the viewport-derived bound
+    /// (window height minus 96 dp, `dropdown.dart:409-416`).
     #[must_use]
     pub fn menu_max_height(mut self, height_dp: f32) -> Self {
         if height_dp.is_finite() && height_dp > 0.0 {
@@ -835,6 +835,17 @@ impl Md3DropdownButton {
             menu = menu.shape(ShapeSpec::symmetrical(radius));
         }
         menu.state.selected_index = self.selected_index;
+        // Flutter scrolls the selected row into the capped panel on
+        // open (`dropdown.dart:632-638` centres it over the button;
+        // the display sync's ensure-visible leg is the approximation
+        // here, so a preselection below the fold is not hidden).
+        menu.state.initial_selected_index = self.selected_index;
+        // Issue #263: record Flutter's viewport bound (view height
+        // minus two item heights, `dropdown.dart:409-416`) before
+        // spawn; the display sync resolves `min(explicit, bound)`,
+        // applies it to the panel and scroll extents, and re-resolves
+        // it on every later window resize.
+        menu.state.viewport_max_height_margin_dp = Some(DROPDOWN_BUTTON_VIEWPORT_MARGIN_DP);
         if disabled {
             menu = menu.disabled();
         }
@@ -866,17 +877,6 @@ impl Md3DropdownButton {
             alignment: self.alignment,
             icon: self.icon,
             underline: self.underline,
-        });
-
-        // Viewport-clamped menu height at spawn settle time, unless
-        // the host set an explicit `menuMaxHeight` cap.
-        commands.queue(move |world: &mut bevy::ecs::world::World| {
-            let cap = viewport_menu_height_cap(world);
-            if let Some(mut menu_state) = world.get_mut::<Md3MenuState>(menu_entity)
-                && menu_state.max_height.is_none()
-            {
-                menu_state.max_height = Some(cap);
-            }
         });
 
         // Trigger activation toggles the menu and rotates the caret.

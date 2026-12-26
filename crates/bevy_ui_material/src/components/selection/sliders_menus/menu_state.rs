@@ -284,6 +284,23 @@ pub(super) const fn menu_panel_width_constraints_dp(
 /// Height of a menu row in logical pixels.
 pub const MENU_ITEM_HEIGHT_DP: f32 = 48.0;
 
+/// Viewport-cap margin of a `DropdownButton` panel: Flutter caps the
+/// menu at the view height minus two menu-item heights
+/// (`dropdown.dart:409-416,578-581`), i.e. 96 dp at the 48 dp default.
+pub(super) const DROPDOWN_BUTTON_VIEWPORT_MARGIN_DP: f32 = 96.0;
+
+/// Viewport-cap margin of a `DropdownMenu` panel: zero. Without a
+/// `menuHeight`, Flutter's `MenuAnchor` (with `reservedPadding:
+/// EdgeInsets.zero`) bounds the panel by the full overlay height
+/// (`dropdown_menu.dart:1215-1234`, `menu_anchor.dart:3407-3411`).
+pub(super) const DROPDOWN_MENU_VIEWPORT_MARGIN_DP: f32 = 0.0;
+
+/// Fallback viewport cap when the viewport height is unknown (no
+/// window / headless context at `0` dp): the historical 320 dp bound,
+/// so a context-less host keeps a bounded, scrollable panel instead
+/// of a zero-height one.
+const FALLBACK_VIEWPORT_CAP_DP: f32 = 320.0;
+
 /// Default width of a menu surface in logical pixels.
 pub const MENU_DEFAULT_WIDTH_DP: f32 = 280.0;
 
@@ -622,8 +639,34 @@ pub struct Md3MenuState {
     pub show_dividers: bool,
     /// Index of the selected entry, if any.
     pub selected_index: Option<usize>,
-    /// Maximum surface height in logical pixels, or `None` to size to content.
+    /// Effective maximum surface height in logical pixels, or `None`
+    /// to size to content.
+    ///
+    /// The menu display sync owns this field when the menu carries a
+    /// viewport-derived cap (see the crate-private
+    /// `viewport_max_height_margin_dp` field):
+    /// it writes the resolved cap (`min(explicit, viewport - margin)`)
+    /// here every frame, so a later window resize re-resolves it. A
+    /// host write that differs from the last sync-applied value is
+    /// adopted as a new explicit cap.
     pub max_height: Option<f32>,
+    /// Explicit host cap in logical pixels (`Md3Menu::max_height`,
+    /// `DropdownMenu.menuHeight`, `DropdownButton.menuMaxHeight`), or
+    /// `None` when the host set no cap. Kept separate from
+    /// [`Self::max_height`] (the effective cap) so a viewport-derived
+    /// shrink never destroys the explicit value a later grow needs.
+    pub(crate) explicit_max_height: Option<f32>,
+    /// Viewport-derived cap margin in logical pixels, or `None` for a
+    /// plain menu with no viewport cap.
+    ///
+    /// `Some(96.0)` for a `DropdownButton` (Flutter caps the menu at
+    /// the view height minus two menu-item heights,
+    /// `dropdown.dart:409-416`); `Some(0.0)` for a `DropdownMenu`
+    /// (Flutter's `MenuAnchor` there reserves no padding and sets no
+    /// default maximum size, so the overlay height itself bounds the
+    /// panel, `dropdown_menu.dart:1215-1219,1228-1234` together with
+    /// `menu_anchor.dart:3407-3411,3665-3672`).
+    pub(crate) viewport_max_height_margin_dp: Option<f32>,
     /// Whether the menu ignores user input.
     pub disabled: bool,
     /// Extra placement offset in logical pixels from the anchor
@@ -767,6 +810,8 @@ impl Md3MenuState {
             show_dividers: false,
             selected_index: None,
             max_height: None,
+            explicit_max_height: None,
+            viewport_max_height_margin_dp: None,
             disabled: false,
             offset: Vec2::ZERO,
             cross_axis_unconstrained: true,
@@ -800,6 +845,54 @@ impl Md3MenuState {
         match self.item_height {
             Some(height) if height.is_finite() && height > 0.0 => height,
             _ => MENU_ITEM_HEIGHT_DP,
+        }
+    }
+
+    /// Sanitises an explicit cap value (`None` for non-finite or
+    /// non-positive input, mirroring the builders' `max_height`
+    /// guards).
+    pub(crate) const fn sanitized_explicit_max_height(cap: Option<f32>) -> Option<f32> {
+        match cap {
+            Some(height) if height.is_finite() && height > 0.0 => Some(height),
+            _ => None,
+        }
+    }
+
+    /// Effective panel-height cap for a viewport of
+    /// `viewport_height_dp`: `min(explicit, viewport - margin)` over
+    /// whichever of the two caps the menu carries, or `None` (size to
+    /// content) when it carries neither.
+    ///
+    /// Mirrors Flutter's `DropdownButton` (`dropdown.dart:578-581`:
+    /// `min(available - 2 * itemHeight, menuMaxHeight)`) and
+    /// `DropdownMenu` (overlay height, additionally bounded by a
+    /// `menuHeight` maximum size, `dropdown_menu.dart:1215-1219`).
+    /// An unknown viewport height (`0` or non-finite, e.g. a headless
+    /// host without a window) resolves to the historical 320 dp
+    /// fallback instead of collapsing the panel.
+    #[must_use]
+    pub(crate) fn resolved_max_height_dp(&self, viewport_height_dp: f32) -> Option<f32> {
+        let explicit = Self::sanitized_explicit_max_height(self.explicit_max_height);
+        let viewport_cap = self
+            .viewport_max_height_margin_dp
+            .filter(|margin| margin.is_finite() && *margin >= 0.0)
+            .map(|margin| {
+                if viewport_height_dp.is_finite() && viewport_height_dp > margin {
+                    viewport_height_dp - margin
+                } else if viewport_height_dp.is_finite() && viewport_height_dp > 0.0 {
+                    // A real but tiny viewport: keep the panel inside
+                    // the window instead of Flutter's degenerate
+                    // zero-height bound.
+                    viewport_height_dp
+                } else {
+                    FALLBACK_VIEWPORT_CAP_DP
+                }
+            });
+        match (explicit, viewport_cap) {
+            (Some(explicit), Some(cap)) => Some(explicit.min(cap)),
+            (Some(explicit), None) => Some(explicit),
+            (None, Some(cap)) => Some(cap),
+            (None, None) => None,
         }
     }
 
@@ -944,8 +1037,20 @@ pub(crate) struct Md3MenuTransition {
     /// (WP-27-3/C-L16, WP-29-1/ANIM-15).
     pub(super) muted_elapsed_secs: f32,
     /// Settled surface height in logical pixels (content height, capped by
-    /// `max_height`); the height animation reveals this much of the panel.
+    /// the effective `max_height`); the height animation reveals this
+    /// much of the panel. Recomputed from [`Self::uncapped_height_dp`]
+    /// whenever the effective cap resolves (spawn, host write, window
+    /// resize) so the open/close clip always matches the settled cap.
     pub(super) full_height_dp: f32,
+    /// Settled surface height without any cap, in logical pixels
+    /// (padding, rows, dividers, gaps as estimated at spawn).
+    pub(super) uncapped_height_dp: f32,
+    /// Effective cap the display sync last applied to
+    /// [`Md3MenuState::max_height`], the panel node, and the scroll
+    /// extents. A host write to `max_height` that differs from this
+    /// value is adopted as a new explicit cap; the sync's own writes
+    /// always match it.
+    pub(super) applied_max_height_dp: Option<f32>,
     /// Surface background colour at full opacity.
     pub(super) surface_color: Color,
     /// Surface border colour at full opacity.
