@@ -88,18 +88,9 @@ pub(super) fn spawn_tab(
     // carries the tab accessibility meta at the content width. The
     // indicator is painted by the `TabBar` on top of the strip and never
     // participates in the tab's layout, so the crate's indicator is an
-    // absolute overlay on the slot too. The content bottom padding
-    // reproduces Flutter's `Padding(bottom: 8)` (text tabs),
-    // `Padding(bottom: 6)` (icon + label), and `Padding(bottom: 4)`
-    // (icon-only) while cancelling the taller Bevy text line boxes so the
-    // glyph rows land on the Flutter pixels.
-    let padding_bottom_dp = if icon_and_label {
-        10.6
-    } else if has_label {
-        11.0
-    } else {
-        7.0
-    };
+    // absolute overlay on the slot too. The only vertical padding is the
+    // indicator weight below the content (`tabs.dart` › `TabBar.build`).
+    let padding_bottom_dp = style.resolved_layout_indicator_weight();
 
     let mut tab = parent.spawn((
         Tab,
@@ -188,9 +179,6 @@ pub(super) fn spawn_tab(
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::Center,
-                // The icon has its own margin above a label. The rest of the
-                // gap belongs to the calibration of `padding_bottom_dp`.
-                row_gap: Val::Px(if icon_and_label { 2.4 } else { 4.0 }),
                 ..Default::default()
             },
         ));
