@@ -5,8 +5,8 @@
 //!   carries no inner padding/gap by default, while the
 //!   string-convenience `spawn` keeps its 16 dp / 12 dp layout.
 //! * F30: builder `elevation_dp` setters bind continuous heights
-//!   (2/4/10 dp) exactly, resolved through Flutter's
-//!   `kElevationToShadow` interpolation — never snapped to a rung.
+//!   (2/4/10 dp) exactly, resolved through Flutter's `drawShadow`
+//!   elevation model — never snapped to a rung.
 //! * F32: bottom-sheet direct setters + completed
 //!   `Md3BottomSheetThemeData` (shadow/tint/drag-handle/elevation-dp).
 //! * F36: imperative `show_dialog` / `show_modal_bottom_sheet`
@@ -101,7 +101,7 @@ fn card_spawn_with_content_has_no_inner_padding() {
 fn elevation_dp_setters_bind_the_exact_height() {
     // Flutter `elevation` is a free double (`card.dart:185`,
     // `dialog.dart`, `popup_menu.dart:1813-1838`): 2/10 dp paint the
-    // exact `kElevationToShadow` interpolation at that height.
+    // exact drawShadow model at that height.
     let mut app = test_app();
     let theme = current_theme(&app);
     let shadow_role = theme.color_scheme().color(SemanticToken::Shadow);
@@ -119,7 +119,7 @@ fn elevation_dp_setters_bind_the_exact_height() {
     assert_eq!(
         *shadow,
         ElevationLevel::box_shadow_at_dp(2.0, shadow_role),
-        "the painted shadow is Flutter's exact 2 dp anchor"
+        "the painted shadow is the drawShadow model at exactly 2 dp"
     );
     assert_ne!(
         *shadow,
@@ -145,8 +145,8 @@ fn elevation_dp_setters_bind_the_exact_height() {
     let shadow = app.world().get::<BoxShadow>(dialog).expect("dialog shadow");
     // The dialog's entry fade dims the shadow alpha through the
     // foundation opacity system (UiOpacity starts at 0), so compare
-    // the painted geometry: 10 dp interpolates the 9..12 dp anchors
-    // and must not collapse onto the 12 dp anchor.
+    // the painted geometry: 10 dp paints the model at exactly 10 dp
+    // and must not collapse onto the 12 dp shadow.
     let geometry = |shadow: &BoxShadow| {
         shadow
             .0
@@ -167,7 +167,7 @@ fn elevation_dp_setters_bind_the_exact_height() {
     assert_eq!(
         geometry(shadow),
         geometry(&ElevationLevel::box_shadow_at_dp(10.0, Color::BLACK)),
-        "10 dp interpolates the 9..12 dp anchors"
+        "10 dp paints the model at exactly 10 dp"
     );
     assert_ne!(
         geometry(shadow),

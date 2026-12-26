@@ -13,7 +13,9 @@
     {"id": "button_filled_focus", "size": [176, 96], "steps": [
       {"key": "Tab"}, {"wait": 500}, {"shot": "focus"}
     ]},
-    {"id": "button_elevated", "size": [176, 96], "steps": [{"shot": "rest"}, {"move": [72, 48]}, {"wait": 500}, {"shot": "hover"}]},
+    {"id": "button_elevated", "size": [176, 96], "steps": [{"shot": "rest"}, {"move": [72, 48]}, {"wait": 100}, {"shot": "hover_100ms"}, {"wait": 400}, {"shot": "hover"}]},
+    {"id": "card_elevation_6", "size": [176, 144], "steps": [{"shot": "rest"}]},
+    {"id": "card_elevation_12", "size": [176, 144], "steps": [{"shot": "rest"}]},
     {"id": "button_tonal", "size": [176, 96], "steps": [
       {"shot": "rest"},
       {"move": [60, 48]}, {"wait": 500}, {"shot": "hover"},

@@ -1020,16 +1020,18 @@ fn dialog_m3_shadow_default_is_transparent_and_fullscreen_elevation_zero() {
     // spawn frame, so the authored alphas only read back once settled.
     settle_frames(&mut app, 3);
     // An explicit opaque shadow colour restores the painted shadow at
-    // the 6 dp elevation (umbra alpha 0.20 of `kElevationToShadow`).
+    // the 6 dp elevation (drawShadow ambient + spot; the spot layer's
+    // stored alpha is the linear-space conversion of sRGB 0.25).
     let shadow = app
         .world()
         .get::<BoxShadow>(shadowed)
         .expect("explicit shadow colour paints a BoxShadow");
-    assert_eq!(shadow.0.len(), 3);
+    assert_eq!(shadow.0.len(), 2);
+    let expected_spot_alpha = 1.0 - (1.0_f32 - 0.25).powf(2.2);
     assert!(
-        (shadow.0[0].color.alpha() - 0.20).abs() < 1e-6,
-        "umbra alpha should be 0.20, got {} (layers: {:?})",
-        shadow.0[0].color.alpha(),
+        (shadow.0[1].color.alpha() - expected_spot_alpha).abs() < 1e-6,
+        "spot alpha should be {expected_spot_alpha}, got {} (layers: {:?})",
+        shadow.0[1].color.alpha(),
         shadow.0.iter().map(|l| l.color.alpha()).collect::<Vec<_>>()
     );
 }

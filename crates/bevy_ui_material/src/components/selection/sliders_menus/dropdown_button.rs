@@ -815,12 +815,16 @@ impl Md3DropdownButton {
             .collect();
         // WP-26-9/MAT-17: elevation (default 8 dp), free dropdown
         // colour, explicit height cap, and corner radius forward to
-        // the shared menu engine.
+        // the shared menu engine. Unlike the Material-backed menus,
+        // Flutter's DropdownButton menu paints the `kElevationToShadow`
+        // table (`_DropdownMenuPainter`), so the panel is marked for
+        // the table shadow model.
         let mut menu = Md3Menu::new()
             .items(menu_items)
             .dropdown(root)
             .item_height_option(menu_row_height)
-            .elevation_dp(self.elevation_dp);
+            .elevation_dp(self.elevation_dp)
+            .elevation_table_shadow();
         if let Some(color) = self.dropdown_color {
             menu = menu.background_color(color);
         }

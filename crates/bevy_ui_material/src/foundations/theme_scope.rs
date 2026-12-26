@@ -566,10 +566,18 @@ mod tests {
         };
         let inside_color = first_layer(inside).unwrap_or_default();
         // The scoped shadow override paints the scoped subtree's
-        // elevation with the override's RGB (alpha is layer-scaled).
+        // elevation in the override's hue: `drawShadow`'s tonal
+        // conversion scales the RGB (here the ambient layer of a
+        // saturated red), so the red channel is the override's red
+        // scaled down, never the global (black) role's.
+        let expected = bevy_ui_foundation::flutter_draw_shadow(3.0, red).0[0]
+            .color
+            .to_srgba();
         assert!(
-            (inside_color.to_srgba().red - red.to_srgba().red).abs() < 1.0e-6
-                && (inside_color.to_srgba().green - red.to_srgba().green).abs() < 1.0e-6
+            (inside_color.to_srgba().red - expected.red).abs() < 1.0e-6
+                && (inside_color.to_srgba().green - expected.green).abs() < 1.0e-6
+                && expected.red > 0.0
+                && expected.red < red.to_srgba().red
         );
         let global_shadow = global
             .color_scheme()

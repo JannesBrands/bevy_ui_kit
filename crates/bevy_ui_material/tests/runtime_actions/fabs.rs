@@ -258,8 +258,13 @@ fn fab_pressed_elevation_tweens_to_the_highlight_level() {
             .expect("resting elevation"),
         ThemeElevation::new(ElevationLevel::Level1)
     );
-    // Flutter's 1 dp umbra layer sits at y=2 (spread −1, blur 1).
-    assert_close(shadow_y(&app, fab), 2.0, 1.0e-5, "lowered resting shadow");
+    // Flutter's 1 dp drawShadow spot sits at y≈1.30.
+    assert_close(
+        shadow_y(&app, fab),
+        1.2986,
+        1.0e-5,
+        "lowered resting shadow",
+    );
 
     press_pointer(&mut app, fab);
     assert_eq!(
@@ -271,29 +276,34 @@ fn fab_pressed_elevation_tweens_to_the_highlight_level() {
         "pressed targets the 6 dp highlight elevation"
     );
     tick(&mut app, Duration::from_millis(100));
-    // Half-way through the 200 ms tween the eased elevation is ≈4.9 dp,
-    // bracketed by Flutter's 4 dp and 6 dp anchors (`kElevationToShadow`):
-    // the umbra offset travels y=2 (4 dp) → y=3 (6 dp) and its blur
-    // travels 4 (4 dp) → 5 (6 dp), so both read mid-tween here.
+    // Half-way through the 200 ms tween the eased elevation is ≈4.9 dp:
+    // the drawShadow spot offset travels y≈5.19 (4 dp) → y≈7.79 (6 dp)
+    // and its blur travels σ≈3.89 (4 dp) → σ≈5.92 (6 dp), so both
+    // read mid-tween here.
     let mid_y = shadow_y(&app, fab);
     assert!(
-        mid_y > 2.0 && mid_y < 3.0,
-        "mid-tween umbra offset interpolates the 4→6 dp anchors: {mid_y}"
+        mid_y > 5.1944 && mid_y < 7.7916,
+        "mid-tween spot offset interpolates the 4→6 dp heights: {mid_y}"
     );
     let shadow = app
         .world()
         .get::<BoxShadow>(painted_of(&app, fab))
         .expect("pressed shadow");
-    let Val::Px(mid_blur) = shadow.0[0].blur_radius else {
+    let Val::Px(mid_blur) = shadow.0[1].blur_radius else {
         panic!("shadow blur is not in pixels");
     };
     assert!(
-        mid_blur > 4.0 && mid_blur < 5.0,
-        "pressed shadow blur is mid-tween at 100 ms: {mid_blur}"
+        mid_blur > 3.8861 && mid_blur < 5.9173,
+        "pressed spot blur is mid-tween at 100 ms: {mid_blur}"
     );
     tick(&mut app, Duration::from_millis(100));
-    // Flutter's 6 dp umbra layer also sits at y=3 (spread −1, blur 5).
-    assert_close(shadow_y(&app, fab), 3.0, 1.0e-5, "highlight shadow at 6 dp");
+    // Flutter's 6 dp spot sits at y≈7.79.
+    assert_close(
+        shadow_y(&app, fab),
+        7.7916,
+        1.0e-5,
+        "highlight shadow at 6 dp",
+    );
 
     // Releasing while still hovering lands on the hover elevation (3 dp),
     // and leaving the widget restores the lowered resting elevation.
@@ -309,14 +319,19 @@ fn fab_pressed_elevation_tweens_to_the_highlight_level() {
             .expect("hover elevation"),
         ThemeElevation::new(ElevationLevel::Level2)
     );
-    // Flutter's 3 dp umbra layer sits at y=3 (spread −2, blur 1).
-    assert_close(shadow_y(&app, fab), 3.0, 1.0e-5, "hover shadow at 3 dp");
+    // Flutter's 3 dp spot sits at y≈3.90.
+    assert_close(shadow_y(&app, fab), 3.8958, 1.0e-5, "hover shadow at 3 dp");
     hover(&mut app, fab, false);
     tick(
         &mut app,
         Duration::from_secs_f32(HOVER_ELEVATION_TRANSITION_SECS),
     );
-    assert_close(shadow_y(&app, fab), 2.0, 1.0e-5, "resting shadow restored");
+    assert_close(
+        shadow_y(&app, fab),
+        1.2986,
+        1.0e-5,
+        "resting shadow restored",
+    );
 }
 
 /// A closed fab menu keeps its action items out of the tab ring, and a

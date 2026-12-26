@@ -199,8 +199,13 @@ fn filled_and_tonal_buttons_raise_one_dp_on_hover() {
             &mut app,
             Duration::from_secs_f32(HOVER_ELEVATION_TRANSITION_SECS),
         );
-        // Flutter's 1 dp umbra layer sits at y=2 (spread −1, blur 1).
-        assert_close(shadow_y(&app, entity), 2.0, 1.0e-5, "hovered 1 dp shadow");
+        // Flutter's 1 dp drawShadow spot sits at y≈1.30.
+        assert_close(
+            shadow_y(&app, entity),
+            1.2986,
+            1.0e-5,
+            "hovered 1 dp shadow",
+        );
 
         // Pressing returns to the resting 0 dp, like Flutter's pressed case.
         press_pointer(&mut app, entity);
@@ -218,7 +223,7 @@ fn filled_and_tonal_buttons_raise_one_dp_on_hover() {
         );
         assert_close(
             shadow_y(&app, entity),
-            2.0,
+            1.2986,
             1.0e-5,
             "hover resumes after release",
         );

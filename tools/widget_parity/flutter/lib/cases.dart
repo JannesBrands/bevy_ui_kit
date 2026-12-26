@@ -37,6 +37,10 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
       FilledButton(onPressed: () {}, child: const Text('Save')),
   'button_elevated': (_) =>
       ElevatedButton(onPressed: () {}, child: const Text('Save')),
+  'card_elevation_6': (_) =>
+      const Card(elevation: 6, child: SizedBox(width: 80, height: 40)),
+  'card_elevation_12': (_) =>
+      const Card(elevation: 12, child: SizedBox(width: 80, height: 40)),
   'button_tonal': (_) =>
       FilledButton.tonal(onPressed: () {}, child: const Text('Save')),
   'button_outlined': (_) =>

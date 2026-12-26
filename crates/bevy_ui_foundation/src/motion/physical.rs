@@ -13,7 +13,7 @@ use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::system::Commands;
-use bevy::ui::{BackgroundColor, BorderRadius, BoxShadow, Overflow, ShadowStyle, Val};
+use bevy::ui::{BackgroundColor, BorderRadius, BoxShadow, Overflow, Val};
 
 /// Visual target of an [`AnimatedPhysicalModel`] (Flutter's `PhysicalModel`
 /// properties): elevation, fill and shadow colours, and the uniform corner
@@ -76,10 +76,11 @@ pub enum PhysicalModelShape {
 /// mirroring Flutter's widget: `elevation`, `color`, `shadowColor`, and
 /// `borderRadius` tween together with the state's duration and curve.
 ///
-/// Elevation maps generically onto a single [`BoxShadow`] layer (this crate
-/// is design-system agnostic): vertical offset `elevation * 0.5`, blur
-/// radius `elevation * 1.5`, no spread, coloured with the animated shadow
-/// colour. Elevation `0.0` renders no shadow (empty [`BoxShadow`]), matching
+/// Elevation maps onto Flutter's `PhysicalModel` shadow:
+/// `RenderPhysicalModel` paints it with `Canvas.drawShadow`, so the
+/// shadow is Skia's ambient + spot pair
+/// ([`crate::flutter_draw_shadow`]) in the animated shadow colour.
+/// Elevation `0.0` renders no shadow (empty [`BoxShadow`]), matching
 /// how level-0 elevations paint nothing. When `animate_color` /
 /// `animate_shadow_color` are `false`, the corresponding colour snaps to its
 /// target at retarget time while the other properties keep animating,
@@ -268,17 +269,7 @@ impl AnimatedPhysicalModelState {
     /// for the elevation mapping.
     #[must_use]
     pub fn shadow_value(&self) -> BoxShadow {
-        let elevation = self.elevation_value();
-        if elevation <= 0.0 {
-            return BoxShadow::default();
-        }
-        BoxShadow(vec![ShadowStyle {
-            color: self.shadow_color_value(),
-            x_offset: Val::Px(0.0),
-            y_offset: Val::Px(elevation * 0.5),
-            spread_radius: Val::Px(0.0),
-            blur_radius: Val::Px(elevation * 1.5),
-        }])
+        crate::flutter_draw_shadow(self.elevation_value(), self.shadow_color_value())
     }
 
     /// Advances every timed curve; returns `true` exactly once per group, on
@@ -479,9 +470,11 @@ impl IntoUiElement for AnimatedPhysicalModel {
 #[cfg(test)]
 mod tests {
     use super::{AnimatedPhysicalModelState, PhysicalModelStyle};
+    use crate::flutter_draw_shadow;
     use crate::motion::curve::EasingCurve;
     use crate::motion::spring::ReducedMotionStyle;
     use bevy::color::Color;
+    use bevy::ui::Val;
 
     #[test]
     fn zero_duration_group_reports_on_end_exactly_once() {
@@ -532,5 +525,50 @@ mod tests {
         assert!(!state.step(0.5, false, ReducedMotionStyle::Snap));
         assert_eq!(state.elevation_value(), 100.0);
         assert_eq!(state.border_radius_value(), 200.0);
+    }
+
+    #[test]
+    #[allow(
+        clippy::panic,
+        reason = "unit-test helper extracts pixel geometry; a non-pixel variant must fail the test"
+    )]
+    fn shadow_value_paints_the_draw_shadow_model() {
+        // Flutter's `RenderPhysicalModel` paints elevation with
+        // `Canvas.drawShadow` (ambient + spot), not the former single
+        // generic layer at `elevation * 0.5` / `elevation * 1.5`.
+        let px = |value: &Val| match value {
+            Val::Px(px) => *px,
+            other => panic!("expected pixel geometry, got {other:?}"),
+        };
+        let mut state = AnimatedPhysicalModelState::new(PhysicalModelStyle::new(
+            0.0,
+            Color::WHITE,
+            Color::BLACK,
+            0.0,
+        ));
+        assert_eq!(
+            state.shadow_value().0.len(),
+            0,
+            "elevation 0 paints nothing"
+        );
+        state.set_timed(
+            PhysicalModelStyle::new(6.0, Color::WHITE, Color::BLACK, 0.0),
+            1.0,
+            EasingCurve::Linear,
+        );
+        // Mid-tween (3 dp) the shadow is the drawShadow model at the
+        // interpolated elevation, between the 0 dp and 6 dp endpoints:
+        // intermediate heights are continuous, never snapped.
+        assert!(!state.step(0.5, false, ReducedMotionStyle::Snap));
+        assert_eq!(state.elevation_value(), 3.0);
+        assert_eq!(state.shadow_value(), flutter_draw_shadow(3.0, Color::BLACK));
+        let spot_y = px(&state.shadow_value().0[1].y_offset);
+        assert!(
+            (spot_y - 3.8958).abs() < 1e-3,
+            "mid-tween spot offset: {spot_y}"
+        );
+        assert!(state.step(0.5, false, ReducedMotionStyle::Snap));
+        assert_eq!(state.shadow_value(), flutter_draw_shadow(6.0, Color::BLACK));
+        assert_eq!(state.shadow_value().0.len(), 2, "ambient + spot");
     }
 }

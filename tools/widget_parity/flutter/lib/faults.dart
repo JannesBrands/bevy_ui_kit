@@ -22,6 +22,9 @@ Widget _elevated(double elevation) => ElevatedButton(
   child: const Text('Save'),
 );
 
+Widget _card(double elevation) =>
+    Card(elevation: elevation, child: const SizedBox(width: 80, height: 40));
+
 Widget _box({
   Color color = const Color(0xFF6750A4),
   double radius = 12,
@@ -107,6 +110,8 @@ final Map<String, Fault> faults = <String, Fault>{
   ),
   'button_no_shadow': Fault('button_elevated', (_) => _elevated(0)),
   'button_shadow_level_2': Fault('button_elevated', (_) => _elevated(3)),
+  'card_12_no_shadow': Fault('card_elevation_12', (_) => _card(0)),
+  'card_12_shadow_6': Fault('card_elevation_12', (_) => _card(6)),
   'button_outline_primary': Fault(
     'button_outlined',
     (_) => OutlinedButton(
