@@ -2,8 +2,10 @@
 //! label-size widths, divider, alignment modes, fractional pager
 //! positioning, and label overflow. Flutter refs inline (`tabs.dart`).
 
-use super::common::shared::node;
-use super::common::{children_of, spawn_ui, test_app_with_keyboard, tick};
+use super::common::shared::{laid_out_rect, node};
+use super::common::{
+    children_of, install_test_font, spawn_ui, test_app_with_keyboard, test_app_with_ui, tick,
+};
 use super::helpers::fabricate;
 use super::{finish_tab_indicator, indicator_of, label_node, select_tab, subtree, tab_items};
 
@@ -11,7 +13,7 @@ use std::time::Duration;
 
 use bevy::ecs::entity::Entity;
 use bevy::text::TextColor;
-use bevy::ui::{IgnoreScroll, Overflow, PositionType, Val};
+use bevy::ui::{ComputedStackIndex, IgnoreScroll, Overflow, PositionType, Val};
 
 use bevy_ui_material::SemanticToken;
 use bevy_ui_material::components::navigation::destinations::Md3TabSpec;
@@ -198,6 +200,60 @@ fn wp7_divider_is_bottom_outline_variant_line() {
             .get::<Md3TabDivider>()
             .is_none())
     );
+}
+
+/// `Tab` centres its content in 46 dp (72 dp with icon and label) and the
+/// strip adds only the indicator weight below (`material/tabs.dart` ›
+/// `Tab.build`, `TabBar.build`).
+#[test]
+fn tab_labels_sit_where_flutter_puts_them() {
+    for (spec, expected) in [
+        (Md3TabSpec::label("A"), 23.0),
+        // 24 dp icon, 2 dp margin and 20 dp label, centred in 72 dp.
+        (Md3TabSpec::icon_label(Md3IconId::Home, "A"), 49.0),
+    ] {
+        let mut app = test_app_with_ui();
+        install_test_font(&mut app);
+        let strip = spawn_ui(&mut app, |parent, theme| {
+            Md3Tabs::from_specs([spec]).spawn(parent, theme)
+        });
+        for _ in 0..4 {
+            app.update();
+        }
+        let tab = tab_items(&mut app)[0].0;
+        let label = laid_out_rect(&app, label_node(&app, tab).expect("label"));
+        let centre = label.center().y - laid_out_rect(&app, strip).min.y;
+        assert!(
+            (centre - expected).abs() <= 0.5,
+            "label centre at {centre} dp, expected {expected}"
+        );
+    }
+}
+
+/// Flutter paints the divider first and the indicator over it
+/// (`material/tabs.dart` › `_IndicatorPainter.paint`).
+#[test]
+fn the_indicator_covers_the_divider() {
+    let mut app = test_app_with_ui();
+    let strip = spawn_ui(&mut app, |parent, theme| {
+        Md3Tabs::new(["A", "B"]).spawn(parent, theme)
+    });
+    app.update();
+    app.update();
+    let first_tab = tab_items(&mut app)[0].0;
+    let stack = |entity: Entity| {
+        app.world()
+            .get::<ComputedStackIndex>(entity)
+            .expect("layout")
+            .0
+    };
+    let divider = subtree(&app, strip)
+        .into_iter()
+        .find(|entity| app.world().get::<Md3TabDivider>(*entity).is_some())
+        .expect("divider");
+    let indicator = indicator_of(&app, first_tab).expect("indicator");
+    assert!(stack(strip) < stack(divider));
+    assert!(stack(divider) < stack(indicator));
 }
 
 #[test]

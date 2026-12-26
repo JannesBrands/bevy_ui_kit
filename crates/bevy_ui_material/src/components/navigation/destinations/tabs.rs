@@ -29,7 +29,7 @@ use bevy::picking::Pickable;
 use bevy::picking::events::{PointerDrag, PointerDragEnd};
 use bevy::ui::{
     AlignItems, BackgroundColor, FlexDirection, IgnoreScroll, JustifyContent, Node, Overflow,
-    PositionType, Pressed, RelativeCursorPosition, ScrollPosition, UiRect, Val,
+    PositionType, Pressed, RelativeCursorPosition, ScrollPosition, UiRect, Val, ZIndex,
 };
 use bevy::ui_widgets::{SelectedTab, TabList, tablist_self_update};
 use bevy_ui_foundation::numeric::finite_or;
@@ -1068,13 +1068,14 @@ impl<A: Bundle> Md3Tabs<A> {
             );
         }
         // WP-7 (N-17): the 1 dp outlineVariant divider along the strip's
-        // bottom edge, spawned last so it paints above the tabs (and
-        // stays viewport-fixed in scrollable strips).
+        // bottom edge. It lies behind the tabs, so that the indicator covers
+        // it, and stays viewport-fixed in scrollable strips.
         if style.divider_height_dp > 0.0 {
             let divider_token = style.resolved_divider_token();
             root.with_children(|strip| {
                 strip.spawn((
                     Md3TabDivider,
+                    ZIndex(-1),
                     // The line spans the strip, not the scrolled content.
                     IgnoreScroll(BVec2::TRUE),
                     Pickable::IGNORE,
