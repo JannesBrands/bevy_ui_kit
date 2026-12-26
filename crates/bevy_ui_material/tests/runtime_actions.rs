@@ -99,7 +99,9 @@ fn move_pointer(app: &mut App, entity: Entity, position: Vec2) {
     app.update();
 }
 
-/// Reads the first `BoxShadow` layer's vertical offset in pixels.
+/// Reads the spot layer's vertical offset in pixels (the second,
+/// projected layer of `drawShadow`; the centred ambient layer above
+/// it always sits at y=0).
 ///
 /// The elevation shadow paints on the action's painted inner surface
 /// (md-buttons WP-2), not on the pickable footprint root.
@@ -109,7 +111,7 @@ fn shadow_y(app: &App, entity: Entity) -> f32 {
         .entity(painted_of(app, entity))
         .get::<BoxShadow>()
         .expect("box shadow");
-    let Val::Px(offset) = shadow.0[0].y_offset else {
+    let Val::Px(offset) = shadow.0[1].y_offset else {
         panic!("shadow offset is not in pixels");
     };
     offset

@@ -9,6 +9,8 @@
 //! Flutter's `ElevationOverlay.applySurfaceTint` opacity table without storing
 //! a separate `SurfaceTint` semantic token.
 
+use bevy_ui_foundation::flutter_box_shadow;
+use bevy_ui_foundation::flutter_draw_shadow;
 use bevy_ui_foundation::numeric::{fraction_or, non_negative_or};
 use std::collections::HashSet;
 
@@ -19,8 +21,9 @@ use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::lifecycle::RemovedComponents;
 use bevy::ecs::query::Changed;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
+use bevy::math::Vec2;
 use bevy::prelude::Component;
-use bevy::ui::{BoxShadow, ShadowStyle, Val};
+use bevy::ui::BoxShadow;
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
@@ -167,67 +170,70 @@ impl ElevationLevel {
 
     /// Builds the `bevy_ui` drop shadow for this level.
     ///
-    /// The layers come from the single Flutter `kElevationToShadow` anchor
-    /// table behind [`Self::box_shadow_at_dp`] (`material/shadows.dart`),
-    /// selected at this level's [`Self::dp`] via `anchor_layers`.
+    /// Flutter's `Material` (and with it cards, buttons, dialogs, FABs)
+    /// and `PhysicalModel` paint their elevation with
+    /// `Canvas.drawShadow`, not with `BoxShadow`s: Skia draws a centred
+    /// ambient shadow plus a spot shadow projected from a light above
+    /// the surface. [`Self::box_shadow_at_dp`] therefore delegates to
+    /// `bevy_ui_foundation::flutter_draw_shadow`, which rebuilds that
+    /// ambient + spot model as two Bevy layers (alphas `0.039`/`0.25`
+    /// of `shadow_color`, tonal-adjusted; see that function for the
+    /// calibrated geometry).
     ///
-    /// This keeps a discrete level and the continuous elevation at the same
-    /// `dp` from drifting apart; the former hand-transcribed table carried
-    /// Flutter's 2 dp values on the 3 dp [`Self::Level2`].
+    /// The colour's own alpha scales both layer alphas, so a fully
+    /// transparent colour (`Color::NONE`, Flutter's
+    /// `Colors.transparent` shadow default for M3 dialogs) builds
+    /// invisible layers. [`Self::Level0`] renders no shadow at all,
+    /// which `bevy_ui` expresses as an empty [`BoxShadow`].
     ///
-    /// Each tuple reorders Flutter's `(offset.y, blurRadius, spreadRadius)`
-    /// fields into `(alpha, y_offset, spread, blur)` with the table's
-    /// `_kKeyUmbraOpacity` (`0x33` = 0.20), `_kKeyPenumbraOpacity`
-    /// (`0x24` = 0.14), and `_kAmbientShadowOpacity` (`0x1F` = 0.12) alphas.
-    ///
-    /// Deviation (renderer, not tokens): these numbers are calibrated against
-    /// Flutter's own blur rendering; Bevy's box-shadow shader (4-sample
-    /// integration) fed the same tokens will not composite to byte-identical
-    /// shadow profiles. The exact Flutter tokens stay auditable against
-    /// upstream, accepting the renderer-side difference.
-    ///
-    /// The shadow reuses `shadow_color` and applies the per-level shadow layer
-    /// alpha, vertical offset, spread, and blur values; the colour's own alpha
-    /// scales each layer alpha, so a fully transparent colour (`Color::NONE`,
-    /// Flutter's `Colors.transparent` shadow default for M3 dialogs) builds
-    /// invisible layers.
-    ///
-    /// [`Self::Level0`] renders no shadow at all, which `bevy_ui` expresses as
-    /// an empty [`BoxShadow`].
+    /// Widgets that in Flutter really paint `BoxShadow`s from the
+    /// `kElevationToShadow` table (the `DropdownButton` menu, the
+    /// switch thumb) do not belong here; they use
+    /// [`Self::box_shadow_table_at_dp`] instead.
     #[must_use]
     pub fn box_shadow(self, shadow_color: Color) -> BoxShadow {
-        BoxShadow(
-            anchor_layers(self.dp())
-                .iter()
-                .map(
-                    |(alpha, y_offset, spread_radius, blur_radius)| ShadowStyle {
-                        color: shadow_color.with_alpha(shadow_color.alpha() * *alpha),
-                        x_offset: Val::Px(0.0),
-                        y_offset: Val::Px(*y_offset),
-                        spread_radius: Val::Px(*spread_radius),
-                        blur_radius: Val::Px(*blur_radius),
-                    },
-                )
-                .collect(),
-        )
+        flutter_draw_shadow(self.dp(), shadow_color)
     }
 
     /// Builds the drop shadow for a continuous elevation in `dp`.
     ///
     /// Material animates elevation changes (for example a `1 → 3 dp` hover
-    /// raise on an elevated button) instead of snapping them.
-    ///
-    /// This interpolates the alpha, offset, spread, and blur tokens between the
-    /// two adjacent entries of Flutter's exact `kElevationToShadow` anchor
-    /// table (`material/shadows.dart`: 0/1/2/3/4/6/8/9/12/16/24 dp) so a 200 ms
-    /// hover transition stays smooth and every anchor reproduces Flutter
-    /// bit-for-bit.
+    /// raise on an elevated button) instead of snapping them. The
+    /// `drawShadow` model behind [`Self::box_shadow`] is linear in `dp`
+    /// (see `flutter_draw_shadow`), so every intermediate height of a
+    /// 200 ms hover/press tween paints the shadow Flutter paints at
+    /// that height, with no anchor kinks.
     ///
     /// The discrete M3 [`Self::box_shadow`] levels delegate to the same
-    /// anchors. Values at or below zero return the empty [`BoxShadow`]; values
-    /// above `24 dp` clamp to the 24 dp anchor.
+    /// model at their [`Self::dp`]. Non-finite or non-positive values
+    /// return the empty [`BoxShadow`]; there is no upper clamp, matching
+    /// `drawShadow`'s linear growth with elevation.
     #[must_use]
     pub fn box_shadow_at_dp(dp: f32, shadow_color: Color) -> BoxShadow {
+        flutter_draw_shadow(dp, shadow_color)
+    }
+
+    /// Builds the drop shadow from Flutter's `kElevationToShadow`
+    /// `BoxShadow` table (`material/shadows.dart`) at a continuous
+    /// elevation in `dp`, converted with
+    /// `bevy_ui_foundation::flutter_box_shadow`.
+    ///
+    /// This is **not** the `Material` elevation shadow: only widgets
+    /// that paint real `BoxShadow`s from the table use it — in Flutter
+    /// the `DropdownButton` menu (`dropdown.dart` ›
+    /// `_DropdownMenuPainter`, elevation `8` by default) and the
+    /// switch thumb (`switch.dart` › `thumbShadow`, `kElevationToShadow[0]`
+    /// under M3, `[1]` under M2). Every `Material`/`PhysicalModel`
+    /// elevation goes through [`Self::box_shadow_at_dp`] instead.
+    ///
+    /// Between the table's anchors (0/1/2/3/4/6/8/9/12/16/24 dp) the
+    /// `(alpha, y, spread, blur)` tokens interpolate linearly, like
+    /// Flutter's `BoxShadow.lerpList`; values at or below zero return
+    /// the empty [`BoxShadow`], values above `24 dp` clamp to the
+    /// 24 dp anchor. The colour's own alpha scales each layer alpha
+    /// before the conversion, as a Flutter `BoxShadow` colour would.
+    #[must_use]
+    pub fn box_shadow_table_at_dp(dp: f32, shadow_color: Color) -> BoxShadow {
         if !dp.is_finite() || dp <= 0.0 {
             return BoxShadow::default();
         }
@@ -241,8 +247,8 @@ impl ElevationLevel {
             1.0
         };
 
-        // Interpolate layer by layer, like Flutter's `BoxShadow.lerpList`;
-        // layers missing on one side fade in from a zero token.
+        // Interpolate the Flutter tokens layer by layer, then convert
+        // each resulting BoxShadow to Bevy values.
         let lower_layers = anchor_layers(lower_dp);
         let upper_layers = anchor_layers(upper_dp);
         let count = lower_layers.len().max(upper_layers.len());
@@ -258,14 +264,13 @@ impl ElevationLevel {
                         layer_at(lower_layers, index);
                     let (upper_alpha, upper_y, upper_spread, upper_blur) =
                         layer_at(upper_layers, index);
-                    ShadowStyle {
-                        color: shadow_color
+                    flutter_box_shadow(
+                        shadow_color
                             .with_alpha(shadow_color.alpha() * lerp(lower_alpha, upper_alpha)),
-                        x_offset: Val::Px(0.0),
-                        y_offset: Val::Px(lerp(lower_y, upper_y)),
-                        spread_radius: Val::Px(lerp(lower_spread, upper_spread)),
-                        blur_radius: Val::Px(lerp(lower_blur, upper_blur)),
-                    }
+                        Vec2::new(0.0, lerp(lower_y, upper_y)),
+                        lerp(lower_blur, upper_blur),
+                        lerp(lower_spread, upper_spread),
+                    )
                 })
                 .collect(),
         )
@@ -461,8 +466,10 @@ pub fn apply_surface_tint(surface: Color, surface_tint: Option<Color>, elevation
 /// [`Self::new`] keeps the discrete level (the historical binding);
 /// [`Self::at_dp`] carries the exact height in [`Self::override_dp`] alongside
 /// the nearest level, and the shadow sync resolves the override through
-/// [`ElevationLevel::box_shadow_at_dp`], so every anchor height reproduces
-/// Flutter's `kElevationToShadow` table exactly.
+/// [`ElevationLevel::box_shadow_at_dp`] — Flutter's `drawShadow`
+/// ambient + spot model at exactly that height (or through
+/// [`ElevationLevel::box_shadow_table_at_dp`] on entities carrying
+/// [`ThemeElevationBoxShadowTable`]).
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct ThemeElevation {
@@ -582,12 +589,37 @@ impl ThemeShadowColor {
     }
 }
 
+/// Marks a [`ThemeElevation`] entity whose shadow Flutter paints from
+/// the `kElevationToShadow` `BoxShadow` table instead of `drawShadow`.
+///
+/// Almost every elevation in Flutter goes through `Material` /
+/// `PhysicalModel` and therefore `Canvas.drawShadow` (ambient + spot,
+/// [`ElevationLevel::box_shadow_at_dp`]). The exceptions are widgets
+/// that paint a `BoxDecoration`-style shadow list verbatim:
+///
+/// * the `DropdownButton` menu (`dropdown.dart` ›
+///   `_DropdownMenuPainter`: `boxShadow: kElevationToShadow[elevation]`),
+/// * the switch thumb (`switch.dart` › `thumbShadow`:
+///   `kElevationToShadow[0]` under M3, `[1]` under M2, painted as
+///   `BoxShadow`s in `_paintCupertinoThumbShadowAndBorder` style).
+///
+/// Entities spawn this marker next to their [`ThemeElevation`] for
+/// those cases; [`sync_theme_elevation_shadows_system`] then builds
+/// the shadow through [`ElevationLevel::box_shadow_table_at_dp`].
+/// Popup menus, `MenuAnchor`/`DropdownMenu` panels, cards, dialogs
+/// and buttons do **not** carry it — in Flutter they are `Material`s.
+#[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+pub struct ThemeElevationBoxShadowTable;
+
 /// Keeps [`BoxShadow`] in sync with [`ThemeElevation`] and [`Md3Theme`].
 ///
 /// Entities with a non-zero [`ThemeElevation`] receive a [`BoxShadow`] built by
 /// [`ElevationLevel::box_shadow_at_dp`] at the binding's effective height
-/// (continuous overrides included) using the theme's shadow role. When the
-/// entity also binds a [`ThemeShadowColor`], that override wins instead
+/// (continuous overrides included) using the theme's shadow role — or by
+/// [`ElevationLevel::box_shadow_table_at_dp`] when the entity carries
+/// [`ThemeElevationBoxShadowTable`]. When the entity also binds a
+/// [`ThemeShadowColor`], that override wins instead
 /// (Flutter's per-widget `Material.shadowColor`; M3 dialogs bind a transparent
 /// one, so their elevation paints no shadow).
 ///
@@ -612,6 +644,7 @@ pub fn sync_theme_elevation_shadows_system(
         Entity,
         Ref<ThemeElevation>,
         Option<Ref<ThemeShadowColor>>,
+        Option<Ref<ThemeElevationBoxShadowTable>>,
         Option<&mut BoxShadow>,
     )>,
 ) {
@@ -634,7 +667,7 @@ pub fn sync_theme_elevation_shadows_system(
     let mut theme_shadow_role: Option<Color> = None;
     let mut scoped_cache: SchemeCache = None;
 
-    for (entity, level, shadow_color, shadow) in &mut elevations {
+    for (entity, level, shadow_color, table_shadow, shadow) in &mut elevations {
         let elevation = *level;
         // Zero height — and a fully transparent shadow-colour override —
         // is the absence of a shadow: it must remove any component this
@@ -644,9 +677,11 @@ pub fn sync_theme_elevation_shadows_system(
         let shadow_suppressed = elevation.dp() <= f32::EPSILON
             || shadow_color.as_deref().is_some_and(|c| c.is_transparent());
         let override_changed = shadow_color.as_ref().is_some_and(DetectChanges::is_changed);
+        let table_changed = table_shadow.as_ref().is_some_and(DetectChanges::is_changed);
         let needs_update = theme_changed
             || level.is_changed()
             || override_changed
+            || table_changed
             || ancestor_in_entity_set(entity, &scope_changed, &parents)
             || (shadow.is_none() && !shadow_suppressed)
             || (shadow.is_some() && shadow_suppressed);
@@ -685,7 +720,11 @@ pub fn sync_theme_elevation_shadows_system(
             },
             |override_color| override_color.color(),
         );
-        let expected = ElevationLevel::box_shadow_at_dp(elevation.dp(), shadow_role);
+        let expected = if table_shadow.is_some() {
+            ElevationLevel::box_shadow_table_at_dp(elevation.dp(), shadow_role)
+        } else {
+            ElevationLevel::box_shadow_at_dp(elevation.dp(), shadow_role)
+        };
 
         if shadow.is_none() {
             commands.entity(entity).insert(expected);
@@ -731,7 +770,7 @@ mod tests {
         // Flutter `elevation` is a free double (`card.dart:185`): 2, 4,
         // and 10 dp are exact bindings, not the nearest M3 rung. The
         // level half is the nearest level (ties up); the shadow resolves
-        // at the exact height through the anchor interpolation.
+        // at the exact height through the drawShadow model.
         for (dp, level) in [
             (2.0, ElevationLevel::Level2),
             (4.0, ElevationLevel::Level2),
@@ -743,10 +782,10 @@ mod tests {
             assert!(binding.is_continuous());
             assert_eq!(binding.level, level);
         }
-        // 2 dp reproduces Flutter's exact `kElevationToShadow` 2 dp
-        // anchor (umbra y 3 / blur 1, penumbra y 2 / blur 2, ambient
-        // y 1 / blur 5) — the height the discrete Level2 (3 dp) cannot
-        // express.
+        // 2 dp paints the drawShadow model at exactly 2 dp (centred
+        // ambient, spot projected to y = 1.2986 * 2) — not the discrete
+        // Level2 (3 dp) shadow, which the nearest-level half alone
+        // would produce.
         let shadow =
             ElevationLevel::box_shadow_at_dp(ThemeElevation::at_dp(2.0).dp(), Color::BLACK);
         let ys: Vec<f32> = shadow
@@ -757,7 +796,13 @@ mod tests {
                 other => panic!("expected pixel geometry, got {other:?}"),
             })
             .collect();
-        assert_eq!(ys, vec![3.0, 2.0, 1.0]);
+        assert_eq!(ys.len(), 2, "ambient + spot");
+        assert_eq!(ys[0], 0.0, "ambient is centred");
+        assert!(
+            (ys[1] - 2.5972).abs() < 1e-3,
+            "spot offset at 2 dp: {}",
+            ys[1]
+        );
         assert_ne!(
             shadow,
             ElevationLevel::Level2.box_shadow(Color::BLACK),
@@ -794,13 +839,200 @@ mod tests {
         clippy::panic,
         reason = "unit-test helper extracts pixel geometry; a non-pixel variant must fail the test"
     )]
+    fn continuous_elevation_paints_draw_shadow_layers() {
+        // Flutter `Material` elevation is `Canvas.drawShadow`, not the
+        // `kElevationToShadow` table: a centred ambient layer plus a
+        // spot layer projected down. Pin the calibrated geometry at
+        // the parity-measured heights (1/3/6/12 dp):
+        // (dp, ambient sigma, ambient spread, spot sigma, spot spread,
+        // spot y). The old table model painted three umbra/penumbra/
+        // ambient BoxShadow layers here and fails this pin.
+        let expected: [(f32, f32, f32, f32, f32, f32); 4] = [
+            (1.0, 0.5861, -0.2161, 0.8393, -0.1972, 1.2986),
+            (3.0, 0.9447, 0.4169, 2.8705, -0.5972, 3.8958),
+            (6.0, 1.4826, 1.3664, 5.9173, -1.1972, 7.7916),
+            (12.0, 2.5584, 3.2654, 12.0109, -2.3972, 15.5832),
+        ];
+        let px = |value: &Val| match value {
+            Val::Px(px) => *px,
+            other => panic!("expected pixel geometry, got {other:?}"),
+        };
+        let linear = |alpha: f32| 1.0 - (1.0 - alpha).powf(2.2);
+        for (dp, amb_sigma, amb_spread, spot_sigma, spot_spread, spot_y) in expected {
+            let shadow = ElevationLevel::box_shadow_at_dp(dp, Color::BLACK);
+            assert_eq!(shadow.0.len(), 2, "{dp} dp layer count");
+            let (ambient, spot) = (&shadow.0[0], &shadow.0[1]);
+            assert!(
+                (ambient.color.alpha() - linear(0.039)).abs() < 1e-6,
+                "{dp} dp ambient alpha"
+            );
+            assert!(
+                (spot.color.alpha() - linear(0.25)).abs() < 1e-6,
+                "{dp} dp spot alpha"
+            );
+            assert_eq!(px(&ambient.y_offset), 0.0, "{dp} dp ambient y");
+            assert!(
+                (px(&ambient.blur_radius) - amb_sigma).abs() < 1e-3,
+                "{dp} dp ambient sigma"
+            );
+            assert!(
+                (px(&ambient.spread_radius) - amb_spread).abs() < 1e-3,
+                "{dp} dp ambient spread"
+            );
+            assert!((px(&spot.y_offset) - spot_y).abs() < 1e-3, "{dp} dp spot y");
+            assert!(
+                (px(&spot.spread_radius) - spot_spread).abs() < 1e-3,
+                "{dp} dp spot spread"
+            );
+            assert!(
+                (px(&spot.blur_radius) - spot_sigma).abs() < 1e-3,
+                "{dp} dp spot sigma"
+            );
+            assert_eq!(spot.x_offset, Val::Px(0.0));
+        }
+        assert_eq!(
+            ElevationLevel::box_shadow_at_dp(0.0, Color::BLACK).0.len(),
+            0
+        );
+        // No upper clamp: drawShadow grows linearly past the old table's
+        // 24 dp anchor instead of saturating there.
+        let at_24 = ElevationLevel::box_shadow_at_dp(24.0, Color::BLACK);
+        let at_99 = ElevationLevel::box_shadow_at_dp(99.0, Color::BLACK);
+        assert_ne!(at_99, at_24, "99 dp must not clamp to the 24 dp shadow");
+    }
+
+    #[test]
+    #[allow(
+        clippy::panic,
+        reason = "unit-test helper extracts pixel geometry; a non-pixel variant must fail the test"
+    )]
+    fn continuous_elevation_has_no_anchor_kinks() {
+        // Hover/press tweens sample every intermediate height, so the
+        // painted geometry must move steadily: quarter-dp steps change
+        // every parameter by at most its per-dp slope, and the second
+        // difference vanishes at the old table anchors (1/2/3/4/6 dp),
+        // where the former anchor interpolation kinked.
+        let px = |value: &Val| match value {
+            Val::Px(px) => *px,
+            other => panic!("expected pixel geometry, got {other:?}"),
+        };
+        let spot = |dp: f32| {
+            let shadow = ElevationLevel::box_shadow_at_dp(dp, Color::BLACK);
+            [
+                px(&shadow.0[1].blur_radius),
+                px(&shadow.0[1].spread_radius),
+                px(&shadow.0[1].y_offset),
+            ]
+        };
+        let mut previous = spot(0.5);
+        let mut dp = 0.5;
+        for _ in 1..=46 {
+            dp += 0.25;
+            let current = spot(dp);
+            for (now, before) in current.iter().zip(previous.iter()) {
+                assert!(
+                    (now - before).abs() <= 0.45,
+                    "jump at {dp} dp: {before} -> {now}"
+                );
+            }
+            previous = current;
+        }
+        for anchor in [1.0_f32, 2.0, 3.0, 4.0, 6.0] {
+            let [blur, spread, y] = spot(anchor);
+            let [blur_lo, spread_lo, y_lo] = spot(anchor - 0.25);
+            let [blur_hi, spread_hi, y_hi] = spot(anchor + 0.25);
+            assert!(
+                (2.0_f32.mul_add(-blur, blur_hi) + blur_lo).abs() < 1e-3,
+                "blur kink at {anchor} dp"
+            );
+            assert!(
+                (2.0_f32.mul_add(-spread, spread_hi) + spread_lo).abs() < 1e-3,
+                "spread kink at {anchor} dp"
+            );
+            assert!(
+                (2.0_f32.mul_add(-y, y_hi) + y_lo).abs() < 1e-3,
+                "offset kink at {anchor} dp"
+            );
+        }
+        // Between levels the spot offset interpolates strictly
+        // (the 1 -> 3 dp hover raise passes through 2 dp).
+        let mid_y = px(&ElevationLevel::box_shadow_at_dp(2.0, Color::BLACK).0[1].y_offset);
+        let one_y = px(&ElevationLevel::Level1.box_shadow(Color::BLACK).0[1].y_offset);
+        let two_y = px(&ElevationLevel::Level2.box_shadow(Color::BLACK).0[1].y_offset);
+        assert!(
+            mid_y > one_y && mid_y < two_y,
+            "2 dp spot offset interpolates: {mid_y}"
+        );
+    }
+
+    #[test]
+    fn shadow_colour_alpha_scales_the_layer_alphas() {
+        // Flutter's M3 dialog shadow colour is transparent
+        // (`_DialogDefaultsM3.shadowColor`, `material/dialog.dart`):
+        // the colour's own alpha multiplies each drawShadow factor
+        // (ambient 0.039, spot 0.25), so transparent builds invisible
+        // layers and a half-alpha colour halves the sRGB alphas
+        // (stored alphas are the linear-space conversions) .
+        let transparent = ElevationLevel::Level3.box_shadow(Color::NONE);
+        assert!(transparent.0.iter().all(|layer| layer.color.alpha() == 0.0));
+        let linear = |alpha: f32| 1.0 - (1.0 - alpha).powf(2.2);
+        let half = ElevationLevel::Level3.box_shadow(Color::BLACK.with_alpha(0.5));
+        assert!((half.0[0].color.alpha() - linear(0.039 * 0.5)).abs() < 1e-6);
+        assert!((half.0[1].color.alpha() - linear(0.25 * 0.5)).abs() < 1e-6);
+        assert!(
+            ThemeShadowColor::new(Color::NONE).is_transparent(),
+            "fully transparent counts as shadowless"
+        );
+        assert!(!ThemeShadowColor::new(Color::BLACK).is_transparent());
+    }
+
+    #[test]
+    fn raised_levels_build_their_shadow_layers() {
+        // Every raised level paints Flutter's drawShadow pair
+        // (ambient + spot); only level 0 is shadowless.
+        let expected = [
+            (ElevationLevel::Level1, 2),
+            (ElevationLevel::Level2, 2),
+            (ElevationLevel::Level3, 2),
+            (ElevationLevel::Level4, 2),
+            (ElevationLevel::Level5, 2),
+        ];
+        for (level, layers) in expected {
+            assert_eq!(level.box_shadow(Color::BLACK).0.len(), layers, "{level:?}");
+        }
+    }
+
+    #[test]
+    fn discrete_levels_match_the_continuous_anchors() {
+        // Single source of truth: every discrete level's shadow is
+        // exactly the continuous drawShadow model at the level's dp —
+        // `Level2` (3 dp) included.
+        for level in ElevationLevel::ALL {
+            assert_eq!(
+                level.box_shadow(Color::BLACK),
+                ElevationLevel::box_shadow_at_dp(level.dp(), Color::BLACK),
+                "{level:?} at {} dp",
+                level.dp()
+            );
+        }
+    }
+
+    #[test]
+    #[allow(
+        clippy::panic,
+        reason = "unit-test helper extracts pixel geometry; a non-pixel variant must fail the test"
+    )]
     #[allow(
         clippy::too_many_lines,
-        reason = "the eleven-anchor Flutter table pin is one cohesive transcription check"
+        reason = "the ten-anchor Flutter table pin is one cohesive transcription check"
     )]
-    fn continuous_elevation_interpolates_between_levels() {
-        // Every Flutter `kElevationToShadow` anchor reproduces exactly:
-        // (alpha, y, spread, blur) per layer, umbra/penumbra/ambient.
+    fn elevation_table_converts_k_elevation_to_shadow() {
+        // The genuine BoxShadow widgets (DropdownButton menu, switch
+        // thumb) keep Flutter's exact `kElevationToShadow` tokens
+        // (`material/shadows.dart`): (alpha, y, spread, blur) per
+        // layer, umbra / penumbra / ambient — converted to Bevy values
+        // (linear-space alpha, radius-to-sigma blur), not passed
+        // through raw.
         let anchors: [(f32, [(f32, f32, f32, f32); 3]); 10] = [
             (
                 1.0,
@@ -887,173 +1119,46 @@ mod tests {
             Val::Px(px) => *px,
             other => panic!("expected pixel geometry, got {other:?}"),
         };
+        let linear = |alpha: f32| 1.0 - (1.0 - alpha).powf(2.2);
         for (dp, expected) in anchors {
-            let shadow = ElevationLevel::box_shadow_at_dp(dp, Color::BLACK);
-            assert_eq!(shadow.0.len(), 3, "{dp} dp layer count");
+            let shadow = ElevationLevel::box_shadow_table_at_dp(dp, Color::BLACK);
+            assert_eq!(shadow.0.len(), 3, "{dp} dp table layer count");
             for (style, &(alpha, y, spread, blur)) in shadow.0.iter().zip(expected.iter()) {
-                assert_eq!(style.color.alpha(), alpha, "{dp} dp alpha");
+                assert!(
+                    (style.color.alpha() - linear(alpha)).abs() < 1e-6,
+                    "{dp} dp alpha"
+                );
                 assert_eq!(px(&style.y_offset), y, "{dp} dp y");
                 assert_eq!(px(&style.spread_radius), spread, "{dp} dp spread");
-                assert_eq!(px(&style.blur_radius), blur, "{dp} dp blur");
+                let expected_sigma = blur.mul_add(0.577_35, 0.5);
+                assert!(
+                    (px(&style.blur_radius) - expected_sigma).abs() < 1e-6,
+                    "{dp} dp sigma"
+                );
                 assert_eq!(style.x_offset, Val::Px(0.0));
             }
         }
+        // The table model is a different shadow from drawShadow at the
+        // same height (three converted layers vs ambient + spot).
+        assert_ne!(
+            ElevationLevel::box_shadow_table_at_dp(6.0, Color::BLACK),
+            ElevationLevel::box_shadow_at_dp(6.0, Color::BLACK),
+            "table and drawShadow models must not collapse at 6 dp"
+        );
+        // Between anchors the Flutter tokens interpolate (1.5 dp sits
+        // halfway between the 1 dp and 2 dp umbra offsets).
+        let midpoint = ElevationLevel::box_shadow_table_at_dp(1.5, Color::BLACK);
+        assert_eq!(px(&midpoint.0[0].y_offset), 2.5);
+        // Above 24 dp the table clamps to its last anchor.
         assert_eq!(
-            ElevationLevel::box_shadow_at_dp(0.0, Color::BLACK).0.len(),
-            0
+            ElevationLevel::box_shadow_table_at_dp(99.0, Color::BLACK),
+            ElevationLevel::box_shadow_table_at_dp(24.0, Color::BLACK)
         );
-        // Above 24 dp clamps to the 24 dp anchor (not the discrete level).
         assert_eq!(
-            ElevationLevel::box_shadow_at_dp(99.0, Color::BLACK),
-            ElevationLevel::box_shadow_at_dp(24.0, Color::BLACK)
-        );
-
-        // Between anchors the geometry interpolates (M3 hover animation):
-        // at 1.5 dp the penumbra offset sits between the 1 dp anchor (y 1)
-        // and the 2 dp anchor (y 2); alphas are anchor-invariant.
-        let midpoint = ElevationLevel::box_shadow_at_dp(1.5, Color::BLACK);
-        let level_one = ElevationLevel::Level1.box_shadow(Color::BLACK);
-        let level_two = ElevationLevel::Level2.box_shadow(Color::BLACK);
-        let alpha = midpoint.0[1].color.alpha();
-        assert_eq!(alpha, level_one.0[1].color.alpha());
-        assert_eq!(alpha, level_two.0[1].color.alpha());
-        let Val::Px(mid_y) = midpoint.0[1].y_offset else {
-            panic!("shadow offset is not in pixels");
-        };
-        let Val::Px(one_y) = level_one.0[1].y_offset else {
-            panic!("shadow offset is not in pixels");
-        };
-        let Val::Px(two_y) = level_two.0[1].y_offset else {
-            panic!("shadow offset is not in pixels");
-        };
-        assert!(mid_y > one_y && mid_y < two_y);
-    }
-
-    #[test]
-    fn shadow_colour_alpha_scales_the_layer_alphas() {
-        // Flutter's M3 dialog shadow colour is transparent
-        // (`_DialogDefaultsM3.shadowColor`, `material/dialog.dart`):
-        // the colour's own alpha multiplies each `kElevationToShadow`
-        // layer alpha, so transparent builds invisible layers and a
-        // half-alpha colour halves them (umbra 0.20 -> 0.10).
-        let transparent = ElevationLevel::Level3.box_shadow(Color::NONE);
-        assert!(transparent.0.iter().all(|layer| layer.color.alpha() == 0.0));
-        let half = ElevationLevel::Level3.box_shadow(Color::BLACK.with_alpha(0.5));
-        assert!((half.0[0].color.alpha() - 0.10).abs() < 1e-6);
-        assert!((half.0[1].color.alpha() - 0.07).abs() < 1e-6);
-        assert!(
-            ThemeShadowColor::new(Color::NONE).is_transparent(),
-            "fully transparent counts as shadowless"
-        );
-        assert!(!ThemeShadowColor::new(Color::BLACK).is_transparent());
-    }
-
-    #[test]
-    fn raised_levels_build_their_shadow_layers() {
-        // Every raised level paints Flutter's three layers
-        // (umbra / penumbra / ambient); only level 0 is shadowless.
-        let expected = [
-            (ElevationLevel::Level1, 3),
-            (ElevationLevel::Level2, 3),
-            (ElevationLevel::Level3, 3),
-            (ElevationLevel::Level4, 3),
-            (ElevationLevel::Level5, 3),
-        ];
-        for (level, layers) in expected {
-            assert_eq!(level.box_shadow(Color::BLACK).0.len(), layers, "{level:?}");
-        }
-    }
-
-    #[test]
-    fn discrete_levels_match_the_continuous_anchors() {
-        // Single source of truth (F01): every discrete level's shadow
-        // is exactly the continuous `kElevationToShadow` anchor at the
-        // level's dp (`material/shadows.dart`, 3 dp entry at lines
-        // 72-81) — `Level2` included.
-        for level in ElevationLevel::ALL {
-            assert_eq!(
-                level.box_shadow(Color::BLACK),
-                ElevationLevel::box_shadow_at_dp(level.dp(), Color::BLACK),
-                "{level:?} at {} dp",
-                level.dp()
-            );
-        }
-    }
-
-    #[test]
-    #[allow(
-        clippy::panic,
-        reason = "unit-test helper extracts pixel geometry; a non-pixel variant must fail the test"
-    )]
-    fn flutter_elevation_tables_pin_every_level() {
-        // Exact transcription of Flutter `kElevationToShadow`
-        // (`material/shadows.dart`): (alpha, y_offset, spread, blur) per
-        // layer, umbra / penumbra / ambient. Covers the resting 1 dp and
-        // hovered 3 dp elevated-button elevations plus levels 3-5.
-        let resting = ElevationLevel::Level1.box_shadow(Color::BLACK);
-        let hovered = ElevationLevel::Level2.box_shadow(Color::BLACK);
-        let level_three = ElevationLevel::Level3.box_shadow(Color::BLACK);
-        let level_four = ElevationLevel::Level4.box_shadow(Color::BLACK);
-        let level_five = ElevationLevel::Level5.box_shadow(Color::BLACK);
-        let tokens = |shadow: &bevy::ui::BoxShadow| {
-            shadow
+            ElevationLevel::box_shadow_table_at_dp(0.0, Color::BLACK)
                 .0
-                .iter()
-                .map(|layer| {
-                    let Val::Px(y) = layer.y_offset else {
-                        panic!("shadow offset is not in pixels");
-                    };
-                    let Val::Px(spread) = layer.spread_radius else {
-                        panic!("shadow spread is not in pixels");
-                    };
-                    let Val::Px(blur) = layer.blur_radius else {
-                        panic!("shadow blur is not in pixels");
-                    };
-                    (layer.color.alpha(), y, spread, blur)
-                })
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(
-            tokens(&resting),
-            vec![
-                (0.20, 2.0, -1.0, 1.0),
-                (0.14, 1.0, 0.0, 1.0),
-                (0.12, 1.0, 0.0, 3.0),
-            ]
-        );
-        // Flutter 3 dp (`shadows.dart:72-81`): umbra blur 3, penumbra
-        // y 3 / blur 4, ambient blur 8 — not the 2 dp values.
-        assert_eq!(
-            tokens(&hovered),
-            vec![
-                (0.20, 3.0, -2.0, 3.0),
-                (0.14, 3.0, 0.0, 4.0),
-                (0.12, 1.0, 0.0, 8.0),
-            ]
-        );
-        assert_eq!(
-            tokens(&level_three),
-            vec![
-                (0.20, 3.0, -1.0, 5.0),
-                (0.14, 6.0, 0.0, 10.0),
-                (0.12, 1.0, 0.0, 18.0),
-            ]
-        );
-        assert_eq!(
-            tokens(&level_four),
-            vec![
-                (0.20, 5.0, -3.0, 5.0),
-                (0.14, 8.0, 1.0, 10.0),
-                (0.12, 3.0, 2.0, 14.0),
-            ]
-        );
-        assert_eq!(
-            tokens(&level_five),
-            vec![
-                (0.20, 7.0, -4.0, 8.0),
-                (0.14, 12.0, 2.0, 17.0),
-                (0.12, 5.0, 4.0, 22.0),
-            ]
+                .len(),
+            0
         );
     }
 

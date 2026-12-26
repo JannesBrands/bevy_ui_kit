@@ -9,7 +9,7 @@ use bevy::text::{Font, FontSize, FontSource, LetterSpacing, LineHeight, TextFont
 use bevy::ui::{BorderColor, BorderRadius, BoxShadow, ShadowStyle, UiRect, Val};
 
 use bevy_ui_material::{
-    Md3Theme, TypeScaleToken, components::navigation::Md3Tabs, md_elevated_button,
+    Md3Card, Md3Theme, TypeScaleToken, components::navigation::Md3Tabs, md_elevated_button,
     md_filled_button, md_outlined_button, md_text_button, md_tonal_button,
 };
 
@@ -101,6 +101,10 @@ pub(crate) fn spawn_widget(
         "button_elevated" => {
             let _ = md_elevated_button(commands, root, theme, "Save");
         }
+        // Flutter: Card(elevation: 6|12, child: SizedBox(80x40)). The
+        // elevation is the variable under test on both sides.
+        "card_elevation_6" => spawn_elevation_card(commands, root, theme, 6.0),
+        "card_elevation_12" => spawn_elevation_card(commands, root, theme, 12.0),
         // Flutter: FilledButton.tonal, OutlinedButton and TextButton with
         // (onPressed: () {}, child: Text('Save')).
         "button_tonal" => {
@@ -123,4 +127,25 @@ pub(crate) fn spawn_widget(
         _ => return false,
     }
     true
+}
+
+/// Spawns a `Card(elevation: elevation_dp, child: SizedBox(80x40))`
+/// with the elevation as the only non-default parameter.
+fn spawn_elevation_card(
+    commands: &mut Commands<'_, '_>,
+    root: Entity,
+    theme: &Md3Theme,
+    elevation_dp: f32,
+) {
+    commands.entity(root).with_children(|parent| {
+        let _ = Md3Card::<()>::new()
+            .elevation_dp(elevation_dp)
+            .spawn_with_content(parent, theme, |content, _card| {
+                content.spawn(Node {
+                    width: Val::Px(80.0),
+                    height: Val::Px(40.0),
+                    ..default()
+                });
+            });
+    });
 }

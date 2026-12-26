@@ -24,7 +24,7 @@ use crate::core::interaction::{
 use crate::core::states::{Md3Disabled, Md3Selected};
 use crate::effects::Md3RippleState;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
-use crate::foundations::elevation::{ElevationLevel, ThemeElevation};
+use crate::foundations::elevation::{ElevationLevel, ThemeElevation, ThemeElevationBoxShadowTable};
 use crate::foundations::state_layer::StateLayerTokens;
 use crate::foundations::state_property::{
     Md3StateProperty, Md3SwitchThemeData, resolve_state_property,
@@ -183,7 +183,9 @@ pub(super) const SWITCH_TRACK_HEIGHT_DP: f32 = 32.0;
 /// default elevation 0 (`_SwitchConfigM3.thumbShadow =
 /// kElevationToShadow[0]` = empty, `switch.dart:2373`), bound on the
 /// thumb as a [`ThemeElevation`](crate::foundations::elevation::ThemeElevation)
-/// so a theme/builder slot raises the painted layers.
+/// with the table marker so a theme/builder slot raises the painted
+/// `kElevationToShadow` layers (the thumb shadow is a real
+/// `BoxShadow` list in Flutter, not a `drawShadow` elevation).
 pub(super) const SWITCH_THUMB_SHADOW_DEFAULT_DP: f32 = 0.0;
 
 /// Returns the thumb diameter at eased transition `progress` in `0.0..=1.0`.
@@ -694,14 +696,17 @@ impl Md3Switch {
         };
         // WP-27-1/MAT-16: the thumb carries the elevation binding
         // (M3 default 0 dp; theme/builder slot raises it) next to the
-        // spawn-painted shadow, like the elevated surfaces; the
-        // elevation sync keeps the `BoxShadow` in step with the
-        // theme's shadow role.
+        // spawn-painted shadow; the elevation sync keeps the
+        // `BoxShadow` in step with the theme's shadow role. Unlike
+        // `Material` elevations, Flutter paints the thumb shadow from
+        // the `kElevationToShadow` table (`switch.dart` ›
+        // `thumbShadow`), so the thumb carries the table marker.
         let thumb = commands
             .spawn((
                 Md3SwitchThumb,
                 ThemeElevation::at_dp(thumb_shadow_dp),
-                ElevationLevel::box_shadow_at_dp(
+                ThemeElevationBoxShadowTable,
+                ElevationLevel::box_shadow_table_at_dp(
                     thumb_shadow_dp,
                     scheme.color(SemanticToken::Shadow),
                 ),

@@ -368,7 +368,8 @@ pub use foundations::component_themes_rest::{
     Md3MenuStyleData, Md3ScrollbarThemeData, Md3TextSelectionThemeData,
 };
 pub use foundations::elevation::{
-    ElevationLevel, ThemeElevation, ThemeShadowColor, sync_theme_elevation_shadows_system,
+    ElevationLevel, ThemeElevation, ThemeElevationBoxShadowTable, ThemeShadowColor,
+    sync_theme_elevation_shadows_system,
 };
 pub use foundations::input_decoration_theme::{
     Md3FloatingLabelAlignment, Md3FloatingLabelBehavior, Md3InputBorder, Md3InputBorderSpec,

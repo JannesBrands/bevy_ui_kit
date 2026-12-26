@@ -21,6 +21,7 @@ use bevy::ecs::hierarchy::Children;
 use bevy::text::{FontSize, FontWeight, TextColor, TextFont};
 use bevy::ui::{BorderRadius, BoxShadow, Node, Val};
 use bevy_ui_foundation::TextScaler;
+use bevy_ui_foundation::flutter_draw_shadow;
 use bevy_ui_foundation::motion::{
     AnimatedDefaultTextStyleState, AnimatedPhysicalModelState, AnimatedTextStyle,
     PhysicalModelShape, PhysicalModelStyle,
@@ -490,9 +491,11 @@ fn animated_physical_model_tweens_elevation_color_and_radius() {
     let node = app.world().entity(entity).get::<Node>().unwrap();
     assert_eq!(node.border_radius.top_left, Val::Px(8.0).into());
     let shadow = app.world().entity(entity).get::<BoxShadow>().unwrap();
-    assert_eq!(shadow.0.len(), 1);
-    assert_eq!(shadow.0[0].blur_radius, Val::Px(3.0));
-    assert_eq!(shadow.0[0].y_offset, Val::Px(1.0));
+    // Flutter's PhysicalModel shadow is the drawShadow pair
+    // (ambient + spot), not a single generic layer.
+    assert_eq!(*shadow, flutter_draw_shadow(2.0, Color::BLACK));
+    assert_eq!(shadow.0.len(), 2);
+    assert_eq!(shadow.0[0].y_offset, Val::Px(0.0), "ambient is centred");
 
     app.update(); // baseline: settled, no completion yet
     assert!(app.world().resource::<CompletionLog>().events.is_empty());
@@ -512,8 +515,24 @@ fn animated_physical_model_tweens_elevation_color_and_radius() {
     let node = app.world().entity(entity).get::<Node>().unwrap();
     assert_eq!(node.border_radius.top_left, Val::Px(12.0).into());
     let shadow = app.world().entity(entity).get::<BoxShadow>().unwrap();
-    assert_eq!(shadow.0[0].blur_radius, Val::Px(6.0));
-    assert_eq!(shadow.0[0].y_offset, Val::Px(2.0));
+    // Halfway (elevation 4) the spot layer reads the drawShadow model
+    // at 4 dp: blur σ≈3.89, offset y≈5.19 (the shadow colour is also
+    // mid-tween, so geometry is what pins the elevation here).
+    assert_eq!(shadow.0.len(), 2);
+    let Val::Px(spot_blur) = shadow.0[1].blur_radius else {
+        panic!("shadow blur is not in pixels");
+    };
+    let Val::Px(spot_y) = shadow.0[1].y_offset else {
+        panic!("shadow offset is not in pixels");
+    };
+    assert!(
+        (spot_blur - 3.8861).abs() < 1e-3,
+        "mid-tween spot blur: {spot_blur}"
+    );
+    assert!(
+        (spot_y - 5.1944).abs() < 1e-3,
+        "mid-tween spot offset: {spot_y}"
+    );
     let bg = app
         .world()
         .entity(entity)
@@ -527,7 +546,7 @@ fn animated_physical_model_tweens_elevation_color_and_radius() {
     let node = app.world().entity(entity).get::<Node>().unwrap();
     assert_eq!(node.border_radius.top_left, Val::Px(16.0).into());
     let shadow = app.world().entity(entity).get::<BoxShadow>().unwrap();
-    assert_eq!(shadow.0[0].blur_radius, Val::Px(9.0));
+    assert_eq!(*shadow, flutter_draw_shadow(6.0, Color::WHITE));
     let bg = app
         .world()
         .entity(entity)
@@ -622,8 +641,7 @@ fn animated_physical_model_snaps_under_reduced_motion() {
 
     app.update(); // reduced motion: snaps in a single frame
     let shadow = app.world().entity(entity).get::<BoxShadow>().unwrap();
-    assert_eq!(shadow.0.len(), 1);
-    assert_eq!(shadow.0[0].blur_radius, Val::Px(9.0));
+    assert_eq!(*shadow, flutter_draw_shadow(6.0, Color::BLACK));
     assert!(
         app.world()
             .resource::<CompletionLog>()

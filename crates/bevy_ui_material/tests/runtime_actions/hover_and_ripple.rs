@@ -186,15 +186,15 @@ fn hover_fades_the_state_layer_and_raises_elevation_without_activating() {
         ThemeElevation::new(ElevationLevel::Level0),
         "icon buttons stay flat on hover"
     );
-    // Flutter umbra offsets (`kElevationToShadow`): 3 dp sits at y=3,
-    // 8 dp at y=5.
+    // Flutter `drawShadow` spot offsets: 3 dp projects to y≈3.90,
+    // 8 dp to y≈10.39 (ambient layer stays centred at y=0).
     assert_close(
         shadow_y(&app, elevated),
-        3.0,
+        3.8958,
         1.0e-5,
         "hovered elevated shadow",
     );
-    assert_close(shadow_y(&app, fab), 5.0, 1.0e-5, "hovered FAB shadow");
+    assert_close(shadow_y(&app, fab), 10.3888, 1.0e-5, "hovered FAB shadow");
     assert!(
         app.world()
             .entity(painted_of(&app, icon))
@@ -260,14 +260,14 @@ fn hover_fades_the_state_layer_and_raises_elevation_without_activating() {
         &mut app,
         Duration::from_secs_f32(HOVER_ELEVATION_TRANSITION_SECS),
     );
-    // Resting umbra offsets: 1 dp sits at y=2, 6 dp at y=3.
+    // Resting spot offsets: 1 dp sits at y≈1.30, 6 dp at y≈7.79.
     assert_close(
         shadow_y(&app, elevated),
-        2.0,
+        1.2986,
         1.0e-5,
         "resting elevated shadow",
     );
-    assert_close(shadow_y(&app, fab), 3.0, 1.0e-5, "resting FAB shadow");
+    assert_close(shadow_y(&app, fab), 7.7916, 1.0e-5, "resting FAB shadow");
 
     assert_eq!(elevated_activations.load(Ordering::SeqCst), 0);
     assert!(toggles.lock().expect("toggle log").is_empty());

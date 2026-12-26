@@ -13,22 +13,22 @@ hue = 14.0
 reason = "The kit draws a focus ring, Flutter only a state layer."
 
 [[difference]]
-case = "button_elevated"
-shot = "hover"
-area = [25, 57, 104, 72]
-shape = 26
-tone = 17.9
-hue = 1.2
-reason = "The kit passes Flutter's blur radius and alpha on unchanged, which makes shadows too wide and too weak."
+case = "card_elevation_12"
+shot = "rest"
+area = [38, 69, 54, 75]
+shape = 8
+tone = 8.1
+hue = 0.7
+reason = "Below the bottom corners at 12 dp the kit shadow is up to 8/255 too light: Bevy's separable rounded-box-shadow falloff (4-sample integration, corner radius only scaled by spread) loses coverage there, where Flutter's SDF blur grows the corner radius with the blur. Everywhere else at 12 dp matches within tolerance."
 
 [[difference]]
-case = "button_elevated"
-shot = "hover"
-area = [46, 24, 83, 26]
-shape = 5
-tone = 4.9
-hue = 0.3
-reason = "The kit passes Flutter's blur radius and alpha on unchanged, which makes shadows too wide and too weak."
+case = "card_elevation_12"
+shot = "rest"
+area = [82, 69, 98, 74]
+shape = 8
+tone = 8.1
+hue = 0.7
+reason = "Below the bottom corners at 12 dp the kit shadow is up to 8/255 too light: Bevy's separable rounded-box-shadow falloff (4-sample integration, corner radius only scaled by spread) loses coverage there, where Flutter's SDF blur grows the corner radius with the blur. Everywhere else at 12 dp matches within tolerance."
 
 [[difference]]
 case = "tabs_primary"

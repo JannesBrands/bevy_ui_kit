@@ -27,7 +27,9 @@ use crate::core::states::Md3Disabled;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::component_themes::Md3MenuThemeData;
 use crate::foundations::component_themes_rest::{Md3MenuAnchorThemeData, Md3MenuStyleData};
-use crate::foundations::elevation::{ElevationLevel, ThemeElevation, ThemeShadowColor};
+use crate::foundations::elevation::{
+    ElevationLevel, ThemeElevation, ThemeElevationBoxShadowTable, ThemeShadowColor,
+};
 use crate::foundations::shape::{ShapeSpec, ThemeShape};
 use crate::foundations::state_layer::StateLayerTokens;
 use crate::foundations::state_property::resolve_state_property;
@@ -64,6 +66,7 @@ pub struct Md3Menu {
     pub(super) state: Md3MenuState,
     kind: Md3MenuKind,
     elevation: Option<ThemeElevation>,
+    elevation_table_shadow: bool,
     shape: Option<ShapeSpec>,
     menu_padding: Option<UiRect>,
     background_token: Option<SemanticToken>,
@@ -83,6 +86,7 @@ impl Md3Menu {
             state: Md3MenuState::new(),
             kind: Md3MenuKind::MenuAnchor,
             elevation: None,
+            elevation_table_shadow: false,
             shape: None,
             menu_padding: None,
             background_token: None,
@@ -109,10 +113,12 @@ impl Md3Menu {
     ///
     /// WP-26-1/F30: the height binds continuously through
     /// [`ThemeElevation::at_dp`] — in-between heights such as 2, 4, or
-    /// 10 dp paint their exact `kElevationToShadow` interpolation
-    /// instead of snapping to the nearest M3 rung. Non-finite input
-    /// keeps the M3 menu default (Level2, 3 dp); negative input
-    /// collapses to 0 dp.
+    /// 10 dp paint the exact elevation model at that height (the
+    /// `drawShadow` model for `Material` menus, the
+    /// `kElevationToShadow` interpolation for a marked
+    /// `DropdownButton` menu) instead of snapping to the nearest M3
+    /// rung. Non-finite input keeps the M3 menu default (Level2, 3 dp);
+    /// negative input collapses to 0 dp.
     #[must_use]
     pub const fn elevation_dp(mut self, dp: f32) -> Self {
         self.elevation = Some(if dp.is_finite() {
@@ -128,6 +134,19 @@ impl Md3Menu {
     #[must_use]
     pub(super) const fn elevation_binding(mut self, elevation: ThemeElevation) -> Self {
         self.elevation = Some(elevation);
+        self
+    }
+
+    /// Marks the panel to paint its elevation from the
+    /// `kElevationToShadow` `BoxShadow` table instead of the
+    /// `Material` `drawShadow` model (internal forwarding for the
+    /// `DropdownButton` builder: Flutter's `_DropdownMenuPainter`
+    /// paints `kElevationToShadow[elevation]` verbatim, unlike the
+    /// `Material` surfaces behind popup/menu-anchor/dropdown-menu
+    /// panels).
+    #[must_use]
+    pub(super) const fn elevation_table_shadow(mut self) -> Self {
+        self.elevation_table_shadow = true;
         self
     }
 
@@ -428,6 +447,7 @@ impl Md3Menu {
             .elevation
             .or_else(|| theme_data.elevation_dp.map(ThemeElevation::at_dp))
             .or_else(|| theme_data.elevation.map(ThemeElevation::new));
+        let elevation_table_shadow = self.elevation_table_shadow;
         let shape_override = self.shape.or(theme_data.shape);
         let menu_padding_override = self.menu_padding.or(theme_data.menu_padding);
         let scheme = theme.color_scheme();
@@ -683,6 +703,11 @@ impl Md3Menu {
             commands
                 .entity(entity)
                 .insert(ThemeBackgroundColor::new(background_token));
+        }
+        if elevation_table_shadow {
+            // DropdownButton menu: Flutter paints the
+            // `kElevationToShadow` table here, not a Material shadow.
+            commands.entity(entity).insert(ThemeElevationBoxShadowTable);
         }
 
         // WP-13/SCROLL-17: foundation scroll bundle on the panel root
