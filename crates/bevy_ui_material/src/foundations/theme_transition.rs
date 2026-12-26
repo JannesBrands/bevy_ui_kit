@@ -149,6 +149,14 @@ impl Md3TransitionalTheme {
         self.theme.clone()
     }
 
+    /// Borrowing form of [`Self::theme`] for per-entity resolution
+    /// (#252): callers that only read the theme borrow it instead of
+    /// cloning a whole [`Md3Theme`] per entity.
+    #[must_use]
+    pub(crate) const fn theme_ref(&self) -> Option<&Md3Theme> {
+        self.theme.as_ref()
+    }
+
     /// Returns `true` while a blended theme is published.
     #[must_use]
     pub const fn is_active(&self) -> bool {
