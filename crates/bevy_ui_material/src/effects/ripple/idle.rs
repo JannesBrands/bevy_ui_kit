@@ -232,8 +232,9 @@ mod tests {
     };
     use crate::effects::state_layer::Md3StateLayerFade;
     use crate::foundations::color::SemanticToken;
-    use crate::foundations::scheme_cache::Md3SchemeCache;
+    use crate::foundations::scheme_cache::{Md3SchemeCache, ThemeFingerprint};
     use crate::foundations::theme::{Md3Theme, ThemeContext};
+    use crate::foundations::theme_scope::ScopedThemeQueries;
     use crate::foundations::theme_scope::ThemeScope;
     use crate::foundations::theme_transition::Md3TransitionalTheme;
     use bevy::app::{App, Update};
@@ -241,6 +242,7 @@ mod tests {
     use bevy::color::{Alpha as _, Color};
     use bevy::ecs::hierarchy::ChildOf;
     use bevy::ecs::schedule::IntoScheduleConfigs as _;
+    use bevy::ecs::system::RunSystemOnce as _;
     use bevy::prelude::{Entity, MinimalPlugins, Node};
     use bevy::time::TimeUpdateStrategy;
     use bevy::ui::{BackgroundColor, BorderColor, ComputedNode, Pressed};
@@ -825,5 +827,29 @@ mod tests {
             "the stacked tint follows the ink override RGB"
         );
         prime_until_idle(&mut app);
+    }
+
+    /// Setting an override to the colour the theme resolves anyway keeps
+    /// the ink equal but changes the state-layer alpha.
+    #[test]
+    fn scoped_override_equal_to_the_default_ink_invalidates() {
+        let mut app = App::new();
+        let plain = Md3Theme::default();
+        let mut explicit = Md3Theme::default();
+        explicit.set_hover_color(Some(plain.ink_colors().hover));
+        assert_eq!(plain.ink_colors(), explicit.ink_colors());
+        let entity = app.world_mut().spawn(ThemeScope::new(plain)).id();
+        let sample = |app: &mut App| {
+            app.world_mut()
+                .run_system_once(move |scoped: ScopedThemeQueries| {
+                    ThemeFingerprint::sample(entity, &scoped, None)
+                })
+                .expect("sample")
+        };
+        let before = sample(&mut app);
+        app.world_mut()
+            .entity_mut(entity)
+            .insert(ThemeScope::new(explicit));
+        assert_ne!(sample(&mut app), before);
     }
 }

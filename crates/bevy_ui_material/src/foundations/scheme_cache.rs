@@ -19,6 +19,7 @@ use crate::effects::ripple::Md3SplashFactory;
 use crate::foundations::color::{Md3ColorScheme, SchemeVariant};
 use crate::foundations::theme::{Md3InkColors, Md3Theme};
 use crate::foundations::theme_scope::{ScopedThemeQueries, nearest_theme_scope_ref};
+use bevy::color::Color;
 
 /// Identifies a generated colour scheme so it can be cached across frames.
 ///
@@ -268,6 +269,9 @@ pub enum ThemeFingerprint {
         key: SchemeCacheKey,
         /// Resolved ink colours of the scoped theme.
         ink: Md3InkColors,
+        /// Raw hover/focus overrides: whether they are set decides the
+        /// state-layer alphas, even when the resolved ink is equal.
+        hover_focus: [Option<Color>; 2],
         /// Splash-factory override of the scoped theme.
         splash_factory: Option<Md3SplashFactory>,
         /// Reduced-motion flag of the scoped theme.
@@ -290,6 +294,7 @@ impl ThemeFingerprint {
                 entity: scope_entity,
                 key: theme.scheme_cache_key(),
                 ink: theme.ink_colors(),
+                hover_focus: [theme.hover_color, theme.focus_color],
                 splash_factory: theme.splash_factory,
                 reduced_motion: theme.reduced_motion,
             };
