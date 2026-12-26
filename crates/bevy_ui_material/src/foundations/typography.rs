@@ -31,8 +31,9 @@
 use std::ops::DerefMut;
 
 use bevy::color::Color;
+use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::hierarchy::ChildOf;
-use bevy::ecs::system::{Commands, Query, Res, ResMut, SystemParam};
+use bevy::ecs::system::{Commands, Local, Query, Res, ResMut, SystemParam};
 use bevy::prelude::{Component, Entity, Has, Without};
 use bevy::text::TextColor;
 use bevy::text::{
@@ -48,10 +49,11 @@ use crate::f32_to_usize;
 use crate::foundations::scheme_cache::{Md3SchemeCache, resolve_scheme};
 use crate::foundations::theme::{
     MAX_TEXT_SCALE, MAX_THEME_CONTEXT_DEPTH, MIN_TEXT_SCALE, Md3Theme, ThemeTextColor,
-    nearest_mapped, sanitize_text_scale_range,
+    ancestor_in_entity_set, nearest_mapped, sanitize_text_scale_range,
 };
-use crate::foundations::theme_scope::{ThemeScope, nearest_theme_scope_ref};
+use crate::foundations::theme_scope::nearest_theme_scope_ref;
 use crate::foundations::theme_transition::Md3TransitionalTheme;
+use crate::foundations::typography_gate::{TypographyChangeGate, TypographyResourcePresence};
 use bevy_ui_foundation::numeric::{finite_or, fraction_or, lerp as lerp_f32, positive_or};
 use bevy_ui_foundation::{
     DimmedColors, MediaQueryData, MediaQueryDataComponent, TextScaler, compose_text_scale,
@@ -1141,6 +1143,22 @@ impl TypographySyncContext<'_, '_> {
 /// The system is idempotent: values are written only when they differ, so
 /// idle frames stay write-free.
 ///
+/// The pass is also change-gated, like the colour sync
+/// (`crate::foundations::theme::sync_theme_colors_system`): a text node
+/// is only re-resolved when one of its inputs changed — the global or
+/// transitional theme, the media query (resource or ancestor
+/// component), the font registry or font override, the node's own
+/// font/spacing/line-height/colour components, any ancestor binding
+/// ([`ThemeTypography`], [`ThemeTypographyStyle`],
+/// [`Md3DefaultTextStyle`], [`ThemeTypographyPatch`],
+/// [`ThemeTextScaleClamp`], foundation [`TextScaler`],
+/// [`ThemeScope`](crate::foundations::theme_scope::ThemeScope),
+/// [`MediaQueryDataComponent`]), a reparenting, or the slot-colour
+/// ownership markers. Changed *and removed* components count, as do
+/// resource insertions and removals, so every input re-resolves its
+/// subtree in the same frame it changes; idle frames never walk an
+/// ancestor chain.
+///
 /// Resolution per text node (WP-7/F08, field-wise, lowest first):
 ///
 /// 1. the nearest [`ThemeTypography`] token binding;
@@ -1236,15 +1254,8 @@ pub fn sync_theme_typography_system(
     ),
     mut scheme_cache: Option<ResMut<Md3SchemeCache>>,
     mut commands: Commands,
-    typographies: Query<&ThemeTypography>,
-    custom_styles: Query<&ThemeTypographyStyle>,
-    patches: Query<&ThemeTypographyPatch>,
-    defaults: Query<&Md3DefaultTextStyle>,
-    text_scale_clamps: Query<&ThemeTextScaleClamp>,
-    text_scalers: Query<&TextScaler>,
-    scopes: Query<&ThemeScope>,
-    media_components: Query<&MediaQueryDataComponent>,
-    parents: Query<&ChildOf>,
+    mut resource_presence: Local<TypographyResourcePresence>,
+    mut gate: TypographyChangeGate,
     mut texts: Query<
         (
             Entity,
@@ -1264,6 +1275,42 @@ pub fn sync_theme_typography_system(
         (Without<Md3ButtonIcon>, Without<Md3CoreButtonIcon>),
     >,
 ) {
+    // Change gate (issue #251), mirroring `sync_theme_colors_system`:
+    // a text node re-resolves only when a resource it reads changed,
+    // appeared, or was removed, when the node or an ancestor carries a
+    // component whose change/removal feeds the resolution, or when the
+    // node's own painted components were written externally. Idle
+    // frames collect empty change sets and skip every ancestor walk.
+    // Each operand evaluated separately: `observe` must record the
+    // presence every run, or a later short-circuited frame would lose
+    // the flip (and with it, a resource removal).
+    let mut present_bits = 0u8;
+    if media.is_some() {
+        present_bits |= TypographyResourcePresence::MEDIA;
+    }
+    if font_registry.is_some() {
+        present_bits |= TypographyResourcePresence::FONT_REGISTRY;
+    }
+    if font_override.is_some() {
+        present_bits |= TypographyResourcePresence::FONT_OVERRIDE;
+    }
+    if transitional_theme.is_some() {
+        present_bits |= TypographyResourcePresence::TRANSITIONAL_THEME;
+    }
+    let presence_flipped = resource_presence.observe(present_bits);
+    let global_dirty = theme.is_changed()
+        || presence_flipped
+        || transitional_theme
+            .as_ref()
+            .is_some_and(|theme| theme.is_changed() || theme.is_active())
+        || media.as_ref().is_some_and(DetectChanges::is_changed)
+        || font_registry
+            .as_ref()
+            .is_some_and(DetectChanges::is_changed)
+        || font_override
+            .as_ref()
+            .is_some_and(DetectChanges::is_changed);
+    let (ancestor_changed, self_changed) = gate.collect();
     // WP-7 (A12): one global source per entity — nearest hosted media
     // query scaler (ADAPT-01), else resource, else theme factor fallback.
     let media_text_scale = media
@@ -1289,20 +1336,40 @@ pub fn sync_theme_typography_system(
         dimmed,
     ) in &mut texts
     {
+        // Idle skip: no resource, ancestor binding, hierarchy link, or
+        // painted component changed for this node, so the previous
+        // resolution still stands. A missing `LineHeight` always runs
+        // (it is inserted below), and externally written components
+        // re-resolve exactly as the ungated pass rewrote them.
+        if !global_dirty
+            && !self_changed.contains(&entity)
+            && !ancestor_in_entity_set(entity, &ancestor_changed, &gate.parents)
+            && !font.is_changed()
+            && !spacing.is_changed()
+            && line_height.is_some()
+            && !line_height.as_ref().is_some_and(DetectChanges::is_changed)
+            && !text_color.as_ref().is_some_and(DetectChanges::is_changed)
+            && !applied_text_color
+                .as_ref()
+                .is_some_and(DetectChanges::is_changed)
+        {
+            continue;
+        }
         let Some(binding) = TypographyBinding::find(
             entity,
-            &custom_styles,
-            &typographies,
-            &defaults,
-            &parents,
+            &gate.custom_styles,
+            &gate.typographies,
+            &gate.defaults,
+            &gate.parents,
             None,
         ) else {
             continue;
         };
-        let (scope, effective) = nearest_theme_scope_ref(entity, &scopes, &parents).map_or_else(
-            || (None, transitional.as_ref().unwrap_or(&theme)),
-            |(scope, theme)| (Some(scope), theme),
-        );
+        let (scope, effective) = nearest_theme_scope_ref(entity, &gate.scopes, &gate.parents)
+            .map_or_else(
+                || (None, transitional.as_ref().unwrap_or(&theme)),
+                |(scope, theme)| (Some(scope), theme),
+            );
         let known = localized_themes.iter().position(|(key, _)| *key == scope);
         let index = known.unwrap_or_else(|| {
             let localized = localized_theme_for_sync(effective, scheme_cache.as_deref_mut());
@@ -1310,7 +1377,7 @@ pub fn sync_theme_typography_system(
             localized_themes.len() - 1
         });
         let localized = &localized_themes[index].1;
-        let resolved = resolve_typography(entity, binding, localized, &patches, &parents);
+        let resolved = resolve_typography(entity, binding, localized, &gate.patches, &gate.parents);
         // Slot colour (`TextStyle.color` → `TextColor`): only when
         // a layer sets one; never over a `ThemeTextColor` binding
         // (the colour sync owns that write path) or an explicit
@@ -1351,10 +1418,10 @@ pub fn sync_theme_typography_system(
             &resolved,
             media_text_scale,
             font_registry.as_deref().filter(|_| font_override.is_none()),
-            &text_scale_clamps,
-            &text_scalers,
-            &media_components,
-            &parents,
+            &gate.text_scale_clamps,
+            &gate.text_scalers,
+            &gate.media_components,
+            &gate.parents,
             font,
             spacing,
             line_height,
@@ -1365,7 +1432,57 @@ pub fn sync_theme_typography_system(
 
 #[cfg(test)]
 mod tests {
-    use super::{ThemeTextScaleClamp, TypeScaleToken, TypeStyle};
+    use super::{
+        ThemeTextScaleClamp, ThemeTypography, TypeScaleToken, TypeStyle,
+        sync_theme_typography_system,
+    };
+    use crate::foundations::theme::Md3Theme;
+    use bevy::app::{App, Update};
+    use bevy::ecs::entity::Entity;
+    use bevy::ecs::hierarchy::ChildOf;
+    use bevy::text::{FontSize, LetterSpacing, LineHeight, TextFont};
+
+    /// App running only the gated typography sync on a default theme.
+    fn gated_app() -> App {
+        let mut app = App::new();
+        app.insert_resource(Md3Theme::default())
+            .add_systems(Update, sync_theme_typography_system);
+        app
+    }
+
+    /// Runs four frames so spawn writes and their one echo pass settle.
+    fn settle(app: &mut App) {
+        for _ in 0..4 {
+            app.update();
+        }
+    }
+
+    /// Spawns a bound text node (white `TextColor`, 1.0 line height).
+    fn spawn_bound_text(app: &mut App, parent: Option<Entity>, token: TypeScaleToken) -> Entity {
+        use bevy::text::TextColor;
+        let mut entity = app.world_mut().spawn((
+            TextFont::default(),
+            LetterSpacing::default(),
+            LineHeight::RelativeToFont(1.0),
+            TextColor::default(),
+            ThemeTypography::new(token),
+        ));
+        if let Some(parent) = parent {
+            entity.insert(ChildOf(parent));
+        }
+        entity.id()
+    }
+
+    fn font_px(app: &App, entity: Entity) -> Option<f32> {
+        match app
+            .world()
+            .get::<TextFont>(entity)
+            .map(|font| font.font_size)
+        {
+            Some(FontSize::Px(px)) => Some(px),
+            _ => None,
+        }
+    }
 
     #[test]
     fn all_contains_fifteen_baseline_and_fifteen_emphasized_tokens() {
@@ -1436,25 +1553,13 @@ mod tests {
         // the tracking values untouched.
         let title = TypeScaleToken::TitleMedium.style();
         assert_eq!(title.font_weight(), bevy::text::FontWeight(500));
-        assert_eq!(
-            title.letter_spacing(1.0),
-            bevy::text::LetterSpacing::Px(0.15)
-        );
-        assert_eq!(
-            title.letter_spacing(2.0),
-            bevy::text::LetterSpacing::Px(0.15)
-        );
+        assert_eq!(title.letter_spacing(1.0), LetterSpacing::Px(0.15));
+        assert_eq!(title.letter_spacing(2.0), LetterSpacing::Px(0.15));
 
         let body = TypeScaleToken::BodyMedium.style();
         assert_eq!(body.font_weight(), bevy::text::FontWeight(400));
-        assert_eq!(
-            body.letter_spacing(1.0),
-            bevy::text::LetterSpacing::Px(0.25)
-        );
-        assert_eq!(
-            body.letter_spacing(2.0),
-            bevy::text::LetterSpacing::Px(0.25)
-        );
+        assert_eq!(body.letter_spacing(1.0), LetterSpacing::Px(0.25));
+        assert_eq!(body.letter_spacing(2.0), LetterSpacing::Px(0.25));
     }
 
     #[test]
@@ -1604,20 +1709,19 @@ mod tests {
         app.insert_resource(theme)
             .add_systems(Update, sync_theme_typography_system);
 
-        let spawn_text = |app: &mut bevy::ecs::world::World,
-                          parent: Option<bevy::ecs::entity::Entity>,
-                          token: TypeScaleToken| {
-            let mut entity = app.spawn((
-                TextFont::default(),
-                LetterSpacing::default(),
-                LineHeight::RelativeToFont(1.0),
-                ThemeTypography::new(token),
-            ));
-            if let Some(parent) = parent {
-                entity.insert(ChildOf(parent));
-            }
-            entity.id()
-        };
+        let spawn_text =
+            |app: &mut bevy::ecs::world::World, parent: Option<Entity>, token: TypeScaleToken| {
+                let mut entity = app.spawn((
+                    TextFont::default(),
+                    LetterSpacing::default(),
+                    LineHeight::RelativeToFont(1.0),
+                    ThemeTypography::new(token),
+                ));
+                if let Some(parent) = parent {
+                    entity.insert(ChildOf(parent));
+                }
+                entity.id()
+            };
 
         // No ancestor scaler: the global 2.0 applies to BodyMedium (14sp).
         let plain = spawn_text(app.world_mut(), None, TypeScaleToken::BodyMedium);
@@ -1650,7 +1754,7 @@ mod tests {
 
         app.update();
 
-        let font_size = |app: &App, entity: bevy::ecs::entity::Entity| match app
+        let font_size = |app: &App, entity: Entity| match app
             .world()
             .get::<TextFont>(entity)
             .map(|font| font.font_size)
@@ -1699,20 +1803,19 @@ mod tests {
             .insert_resource(media)
             .add_systems(Update, sync_theme_typography_system);
 
-        let spawn_text = |app: &mut bevy::ecs::world::World,
-                          parent: Option<bevy::ecs::entity::Entity>,
-                          token: TypeScaleToken| {
-            let mut entity = app.spawn((
-                TextFont::default(),
-                LetterSpacing::default(),
-                LineHeight::RelativeToFont(1.0),
-                ThemeTypography::new(token),
-            ));
-            if let Some(parent) = parent {
-                entity.insert(ChildOf(parent));
-            }
-            entity.id()
-        };
+        let spawn_text =
+            |app: &mut bevy::ecs::world::World, parent: Option<Entity>, token: TypeScaleToken| {
+                let mut entity = app.spawn((
+                    TextFont::default(),
+                    LetterSpacing::default(),
+                    LineHeight::RelativeToFont(1.0),
+                    ThemeTypography::new(token),
+                ));
+                if let Some(parent) = parent {
+                    entity.insert(ChildOf(parent));
+                }
+                entity.id()
+            };
 
         // No ancestor scaler: the media-query global 2.0 applies to
         // BodyMedium (14sp → 28px) despite the theme's 1.0.
@@ -1735,7 +1838,7 @@ mod tests {
 
         app.update();
 
-        let font_size = |app: &App, entity: bevy::ecs::entity::Entity| match app
+        let font_size = |app: &App, entity: Entity| match app
             .world()
             .get::<TextFont>(entity)
             .map(|font| font.font_size)
@@ -1978,7 +2081,7 @@ mod tests {
                 MediaQueryData::default().with_text_scaler(TextScaler::linear(2.0)),
             ))
             .id();
-        let text = |app: &mut App, parent: Option<bevy::ecs::entity::Entity>| {
+        let text = |app: &mut App, parent: Option<Entity>| {
             let mut entity = app.world_mut().spawn((
                 TextFont::default(),
                 LetterSpacing::default(),
@@ -1993,7 +2096,7 @@ mod tests {
         let pane_text = text(&mut app, Some(pane));
         let orphan_text = text(&mut app, None);
         app.update();
-        let size_of = |app: &App, entity: bevy::ecs::entity::Entity| {
+        let size_of = |app: &App, entity: Entity| {
             app.world()
                 .get::<TextFont>(entity)
                 .map(|font| font.font_size)
@@ -2094,6 +2197,896 @@ mod tests {
             world.get::<TextFont>(plain_text).map(|font| font.font_size),
             Some(FontSize::Px(18.0)),
             "unbound text outside an ambient subtree stays untouched"
+        );
+    }
+
+    // Issue #251: the sync must not re-resolve settled texts on idle
+    // frames, and must re-resolve in the same frame any single input
+    // changes. The idle proof corrupts the painted components through
+    // `bypass_change_detection`: a re-resolution would overwrite the
+    // corruption, so its survival counts the skipped work exactly
+    // (the ungated pass fails this), and the change ticks prove no
+    // component was marked on idle frames either.
+
+    #[test]
+    fn idle_frames_do_not_reresolve_settled_texts() {
+        use bevy::ecs::change_detection::{DetectChangesMut, Tick};
+        use bevy::text::TextColor;
+
+        let mut app = gated_app();
+        let root = app
+            .world_mut()
+            .spawn(ThemeTypography::new(TypeScaleToken::BodyMedium))
+            .id();
+        let texts: Vec<Entity> = (0..3)
+            .map(|_| {
+                app.world_mut()
+                    .spawn((
+                        TextFont::default(),
+                        LetterSpacing::default(),
+                        LineHeight::RelativeToFont(1.0),
+                        TextColor::default(),
+                        ChildOf(root),
+                    ))
+                    .id()
+            })
+            .collect();
+        settle(&mut app);
+        assert_eq!(font_px(&app, texts[0]), Some(14.0));
+
+        let ticks = |app: &App, entity: Entity| {
+            let entity = app.world().entity(entity);
+            (
+                entity.get_change_ticks::<TextFont>(),
+                entity.get_change_ticks::<LetterSpacing>(),
+                entity.get_change_ticks::<LineHeight>(),
+                entity.get_change_ticks::<TextColor>(),
+            )
+        };
+        let tick_of = |ticks: Option<bevy::ecs::change_detection::ComponentTicks>| {
+            ticks.map(|ticks| ticks.changed)
+        };
+        let settled: Vec<(Option<Tick>, Option<Tick>, Option<Tick>, Option<Tick>)> = texts
+            .iter()
+            .map(|&entity| {
+                let (font, spacing, line, color) = ticks(&app, entity);
+                (
+                    tick_of(font),
+                    tick_of(spacing),
+                    tick_of(line),
+                    tick_of(color),
+                )
+            })
+            .collect();
+
+        // Corrupt every painted component without marking it changed:
+        // any re-resolution on the next frames would restore it.
+        for &entity in &texts {
+            if let Some(mut font) = app.world_mut().get_mut::<TextFont>(entity) {
+                font.bypass_change_detection().font_size = FontSize::Px(999.0);
+            }
+            if let Some(mut spacing) = app.world_mut().get_mut::<LetterSpacing>(entity) {
+                *spacing.bypass_change_detection() = LetterSpacing::Px(9.0);
+            }
+            if let Some(mut line) = app.world_mut().get_mut::<LineHeight>(entity) {
+                *line.bypass_change_detection() = LineHeight::RelativeToFont(9.0);
+            }
+        }
+        for _ in 0..3 {
+            app.update();
+        }
+        for (index, &entity) in texts.iter().enumerate() {
+            assert_eq!(
+                font_px(&app, entity),
+                Some(999.0),
+                "idle frame re-resolved text {index}"
+            );
+            let (font, spacing, line, color) = ticks(&app, entity);
+            assert_eq!(
+                (
+                    tick_of(font),
+                    tick_of(spacing),
+                    tick_of(line),
+                    tick_of(color)
+                ),
+                settled[index],
+                "idle frame marked text {index} changed"
+            );
+        }
+
+        // A newly spawned text still resolves on its first frame.
+        let fresh = spawn_bound_text(&mut app, Some(root), TypeScaleToken::DisplayLarge);
+        app.update();
+        assert_eq!(font_px(&app, fresh), Some(57.0));
+    }
+
+    #[test]
+    fn external_writes_to_painted_components_reresolve() {
+        let mut app = gated_app();
+        let text = spawn_bound_text(&mut app, None, TypeScaleToken::BodyMedium);
+        settle(&mut app);
+
+        if let Some(mut font) = app.world_mut().get_mut::<TextFont>(text) {
+            font.font_size = FontSize::Px(99.0);
+        }
+        app.update();
+        assert_eq!(font_px(&app, text), Some(14.0));
+
+        if let Some(mut spacing) = app.world_mut().get_mut::<LetterSpacing>(text) {
+            *spacing = LetterSpacing::Px(9.0);
+        }
+        app.update();
+        assert_eq!(
+            app.world().get::<LetterSpacing>(text),
+            Some(&LetterSpacing::Px(0.25))
+        );
+
+        if let Some(mut line) = app.world_mut().get_mut::<LineHeight>(text) {
+            *line = LineHeight::RelativeToFont(9.0);
+        }
+        app.update();
+        assert_eq!(
+            app.world().get::<LineHeight>(text),
+            Some(&LineHeight::RelativeToFont(20.0 / 14.0))
+        );
+    }
+
+    #[test]
+    fn binding_change_insertion_and_removal_reresolve() {
+        let mut app = gated_app();
+        let outer = app
+            .world_mut()
+            .spawn(ThemeTypography::new(TypeScaleToken::DisplayLarge))
+            .id();
+        let mid = app
+            .world_mut()
+            .spawn((
+                ThemeTypography::new(TypeScaleToken::BodyMedium),
+                ChildOf(outer),
+            ))
+            .id();
+        let text = spawn_bound_text(&mut app, Some(mid), TypeScaleToken::BodyMedium);
+        // The text's own binding is nearest; drop it so the ancestors drive.
+        app.world_mut().entity_mut(text).remove::<ThemeTypography>();
+        settle(&mut app);
+        assert_eq!(font_px(&app, text), Some(14.0), "nearest mid binding");
+
+        app.world_mut().entity_mut(mid).remove::<ThemeTypography>();
+        app.update();
+        assert_eq!(font_px(&app, text), Some(57.0), "outer after removal");
+
+        app.world_mut()
+            .entity_mut(mid)
+            .insert(ThemeTypography::new(TypeScaleToken::TitleLarge));
+        app.update();
+        assert_eq!(font_px(&app, text), Some(22.0), "mid after reinsertion");
+
+        app.world_mut()
+            .entity_mut(text)
+            .insert(ThemeTypography::new(TypeScaleToken::DisplaySmall));
+        app.update();
+        assert_eq!(font_px(&app, text), Some(36.0), "self binding change");
+    }
+
+    #[test]
+    fn custom_style_change_and_removal_reresolve() {
+        use super::ThemeTypographyStyle;
+        let mut app = gated_app();
+        let root = app.world_mut().spawn_empty().id();
+        let text = spawn_bound_text(&mut app, Some(root), TypeScaleToken::BodyMedium);
+        app.world_mut()
+            .entity_mut(root)
+            .insert(ThemeTypographyStyle::new(
+                TypeScaleToken::BodyMedium.style().with_size_sp(20.0),
+            ));
+        settle(&mut app);
+        assert_eq!(font_px(&app, text), Some(20.0));
+
+        if let Some(mut style) = app.world_mut().get_mut::<ThemeTypographyStyle>(root) {
+            style.0 = TypeScaleToken::BodyMedium.style().with_size_sp(26.0);
+        }
+        app.update();
+        assert_eq!(font_px(&app, text), Some(26.0), "custom style changed");
+
+        app.world_mut()
+            .entity_mut(root)
+            .remove::<ThemeTypographyStyle>();
+        app.update();
+        assert_eq!(font_px(&app, text), Some(14.0), "token after removal");
+    }
+
+    #[test]
+    fn default_text_style_change_and_removal_reresolve() {
+        use crate::foundations::text_theme::{Md3DefaultTextStyle, PartialTypeStyle};
+        let mut app = gated_app();
+        let outer = app
+            .world_mut()
+            .spawn(Md3DefaultTextStyle::new(
+                PartialTypeStyle::new().with_size_sp(18.0),
+            ))
+            .id();
+        let mid = app
+            .world_mut()
+            .spawn((
+                Md3DefaultTextStyle::new(PartialTypeStyle::new().with_size_sp(22.0)),
+                ChildOf(outer),
+            ))
+            .id();
+        let text = app
+            .world_mut()
+            .spawn((
+                TextFont::default(),
+                LetterSpacing::default(),
+                LineHeight::RelativeToFont(1.0),
+                ChildOf(mid),
+            ))
+            .id();
+        settle(&mut app);
+        assert_eq!(font_px(&app, text), Some(22.0), "nearest default");
+
+        app.world_mut()
+            .entity_mut(mid)
+            .remove::<Md3DefaultTextStyle>();
+        app.update();
+        assert_eq!(
+            font_px(&app, text),
+            Some(18.0),
+            "outer default after removal"
+        );
+
+        if let Some(mut style) = app.world_mut().get_mut::<Md3DefaultTextStyle>(outer) {
+            style.0 = PartialTypeStyle::new().with_size_sp(24.0);
+        }
+        app.update();
+        assert_eq!(font_px(&app, text), Some(24.0), "outer default changed");
+    }
+
+    #[test]
+    fn patch_change_and_removal_reresolve() {
+        use crate::foundations::text_theme::{PartialTypeStyle, ThemeTypographyPatch};
+        let mut app = gated_app();
+        let root = app
+            .world_mut()
+            .spawn(ThemeTypographyPatch::new(
+                PartialTypeStyle::new().with_tracking_sp(1.0),
+            ))
+            .id();
+        let text = spawn_bound_text(&mut app, Some(root), TypeScaleToken::BodyMedium);
+        settle(&mut app);
+        assert_eq!(
+            app.world().get::<LetterSpacing>(text),
+            Some(&LetterSpacing::Px(1.0))
+        );
+
+        if let Some(mut patch) = app.world_mut().get_mut::<ThemeTypographyPatch>(root) {
+            *patch = ThemeTypographyPatch::new(PartialTypeStyle::new().with_tracking_sp(2.0));
+        }
+        app.update();
+        assert_eq!(
+            app.world().get::<LetterSpacing>(text),
+            Some(&LetterSpacing::Px(2.0)),
+            "patch changed"
+        );
+
+        app.world_mut()
+            .entity_mut(root)
+            .remove::<ThemeTypographyPatch>();
+        app.update();
+        assert_eq!(
+            app.world().get::<LetterSpacing>(text),
+            Some(&LetterSpacing::Px(0.25)),
+            "token tracking after patch removal"
+        );
+    }
+
+    #[test]
+    fn theme_scope_add_change_and_removal_reresolve() {
+        use crate::foundations::text_theme::{Md3TextTheme, PartialTypeStyle};
+        use crate::foundations::theme_scope::ThemeScope;
+        let scoped = |size: f32| {
+            ThemeScope::new(Md3Theme::default().with_text_theme(
+                Md3TextTheme::new().with_body_medium(PartialTypeStyle::new().with_size_sp(size)),
+            ))
+        };
+        let mut app = gated_app();
+        let root = app.world_mut().spawn_empty().id();
+        let text = spawn_bound_text(&mut app, Some(root), TypeScaleToken::BodyMedium);
+        settle(&mut app);
+        assert_eq!(font_px(&app, text), Some(14.0));
+
+        app.world_mut().entity_mut(root).insert(scoped(20.0));
+        app.update();
+        assert_eq!(font_px(&app, text), Some(20.0), "scope added");
+
+        if let Some(mut scope) = app.world_mut().get_mut::<ThemeScope>(root) {
+            scope.set_theme(scoped(26.0).0);
+        }
+        app.update();
+        assert_eq!(font_px(&app, text), Some(26.0), "scope changed");
+
+        app.world_mut().entity_mut(root).remove::<ThemeScope>();
+        app.update();
+        assert_eq!(
+            font_px(&app, text),
+            Some(14.0),
+            "global after scope removal"
+        );
+    }
+
+    #[test]
+    fn global_theme_scale_change_reresolves() {
+        let mut app = gated_app();
+        let text = spawn_bound_text(&mut app, None, TypeScaleToken::BodyMedium);
+        settle(&mut app);
+        assert_eq!(font_px(&app, text), Some(14.0));
+
+        app.world_mut()
+            .resource_mut::<Md3Theme>()
+            .set_text_scale(2.0);
+        app.update();
+        assert_eq!(font_px(&app, text), Some(28.0), "theme scale changed");
+
+        app.world_mut()
+            .resource_mut::<Md3Theme>()
+            .set_text_scale(1.0);
+        app.update();
+        assert_eq!(font_px(&app, text), Some(14.0), "theme scale restored");
+    }
+
+    #[test]
+    fn locale_change_reresolves_localized_geometry() {
+        use crate::foundations::text_theme::{Md3TextTheme, Md3Typography, PartialTypeStyle};
+        use crate::foundations::typography_aggregate::Md3TargetPlatform;
+        use bevy_ui_foundation::date::Locale;
+
+        let typography = Md3Typography::material_2021_for(Md3TargetPlatform::Android, None)
+            .with_dense(
+                Md3TextTheme::new().with_body_medium(PartialTypeStyle::new().with_size_sp(30.0)),
+            );
+        let theme = Md3Theme::default()
+            .with_typography(typography)
+            .with_locale(Locale::parse("zh-Hans").unwrap_or_default());
+        let mut app = App::new();
+        app.insert_resource(theme)
+            .add_systems(Update, sync_theme_typography_system);
+        let text = spawn_bound_text(&mut app, None, TypeScaleToken::BodyMedium);
+        settle(&mut app);
+        assert_eq!(font_px(&app, text), Some(30.0), "dense zh geometry");
+
+        app.world_mut()
+            .resource_mut::<Md3Theme>()
+            .set_locale(Locale::parse("en-US").unwrap_or_default());
+        app.update();
+        assert_eq!(
+            font_px(&app, text),
+            Some(14.0),
+            "english geometry after locale"
+        );
+    }
+
+    #[test]
+    fn transitional_theme_publish_change_clear_and_removal_reresolve() {
+        use crate::foundations::theme_transition::Md3TransitionalTheme;
+        let scaled = |scale: f32| {
+            let mut theme = Md3Theme::default();
+            theme.set_text_scale(scale);
+            theme
+        };
+        let mut app = gated_app();
+        let text = spawn_bound_text(&mut app, None, TypeScaleToken::BodyMedium);
+        settle(&mut app);
+        assert_eq!(font_px(&app, text), Some(14.0));
+
+        app.insert_resource(Md3TransitionalTheme::new(scaled(2.0)));
+        app.update();
+        assert_eq!(font_px(&app, text), Some(28.0), "transitional published");
+
+        app.world_mut()
+            .resource_mut::<Md3TransitionalTheme>()
+            .set(scaled(3.0));
+        app.update();
+        assert_eq!(font_px(&app, text), Some(42.0), "transitional changed");
+
+        app.world_mut()
+            .resource_mut::<Md3TransitionalTheme>()
+            .clear();
+        app.update();
+        assert_eq!(font_px(&app, text), Some(14.0), "transitional cleared");
+
+        app.world_mut()
+            .insert_resource(Md3TransitionalTheme::new(scaled(2.0)));
+        settle(&mut app);
+        assert_eq!(font_px(&app, text), Some(28.0), "transitional republished");
+
+        app.world_mut().remove_resource::<Md3TransitionalTheme>();
+        app.update();
+        assert_eq!(
+            font_px(&app, text),
+            Some(14.0),
+            "transitional resource removed"
+        );
+    }
+
+    #[test]
+    fn media_query_resource_insert_change_and_removal_reresolve() {
+        use bevy_ui_foundation::{MediaQueryData, TextScaler};
+        let mut app = gated_app();
+        let text = spawn_bound_text(&mut app, None, TypeScaleToken::BodyMedium);
+        settle(&mut app);
+        assert_eq!(font_px(&app, text), Some(14.0), "theme fallback");
+
+        app.world_mut()
+            .insert_resource(MediaQueryData::default().with_text_scaler(TextScaler::linear(2.0)));
+        app.update();
+        assert_eq!(font_px(&app, text), Some(28.0), "media resource inserted");
+
+        app.world_mut().resource_mut::<MediaQueryData>().text_scaler = TextScaler::linear(3.0);
+        app.update();
+        assert_eq!(font_px(&app, text), Some(42.0), "media resource changed");
+
+        app.world_mut().remove_resource::<MediaQueryData>();
+        app.update();
+        assert_eq!(
+            font_px(&app, text),
+            Some(14.0),
+            "theme fallback after media removal"
+        );
+    }
+
+    #[test]
+    fn media_query_component_change_and_removal_reresolve() {
+        use bevy_ui_foundation::{MediaQueryData, MediaQueryDataComponent, TextScaler};
+        let mut app = gated_app();
+        let root = app
+            .world_mut()
+            .spawn(MediaQueryDataComponent(
+                MediaQueryData::default().with_text_scaler(TextScaler::linear(2.0)),
+            ))
+            .id();
+        let text = spawn_bound_text(&mut app, Some(root), TypeScaleToken::BodyMedium);
+        settle(&mut app);
+        assert_eq!(font_px(&app, text), Some(28.0));
+
+        if let Some(mut media) = app.world_mut().get_mut::<MediaQueryDataComponent>(root) {
+            media.0.text_scaler = TextScaler::linear(3.0);
+        }
+        app.update();
+        assert_eq!(font_px(&app, text), Some(42.0), "media component changed");
+
+        app.world_mut()
+            .entity_mut(root)
+            .remove::<MediaQueryDataComponent>();
+        app.update();
+        assert_eq!(font_px(&app, text), Some(14.0), "fallback after removal");
+    }
+
+    #[test]
+    fn text_scaler_ancestor_change_and_removal_reresolve() {
+        use bevy_ui_foundation::TextScaler;
+        let mut app = gated_app();
+        let root = app.world_mut().spawn(TextScaler::linear(2.0)).id();
+        let text = spawn_bound_text(&mut app, Some(root), TypeScaleToken::BodyMedium);
+        settle(&mut app);
+        assert_eq!(font_px(&app, text), Some(28.0));
+
+        if let Some(mut scaler) = app.world_mut().get_mut::<TextScaler>(root) {
+            *scaler = TextScaler::linear(3.0);
+        }
+        app.update();
+        assert_eq!(font_px(&app, text), Some(42.0), "scaler changed");
+
+        app.world_mut().entity_mut(root).remove::<TextScaler>();
+        app.update();
+        assert_eq!(
+            font_px(&app, text),
+            Some(14.0),
+            "global after scaler removal"
+        );
+    }
+
+    #[test]
+    fn text_scale_clamp_change_and_removal_reresolve() {
+        let mut app = gated_app();
+        app.world_mut()
+            .resource_mut::<Md3Theme>()
+            .set_text_scale(2.0);
+        let root = app
+            .world_mut()
+            .spawn(ThemeTextScaleClamp::new(0.5, 1.3))
+            .id();
+        let text = spawn_bound_text(&mut app, Some(root), TypeScaleToken::BodyMedium);
+        settle(&mut app);
+        assert_eq!(font_px(&app, text), Some(14.0 * 1.3));
+
+        if let Some(mut clamp) = app.world_mut().get_mut::<ThemeTextScaleClamp>(root) {
+            clamp.max = 1.5;
+        }
+        app.update();
+        assert_eq!(font_px(&app, text), Some(14.0 * 1.5), "clamp changed");
+
+        app.world_mut()
+            .entity_mut(root)
+            .remove::<ThemeTextScaleClamp>();
+        app.update();
+        assert_eq!(
+            font_px(&app, text),
+            Some(28.0),
+            "global after clamp removal"
+        );
+    }
+
+    #[test]
+    fn reparenting_self_ancestor_and_detach_reresolve() {
+        use bevy_ui_foundation::TextScaler;
+        let mut app = gated_app();
+        let scaled_root = app.world_mut().spawn(TextScaler::linear(2.0)).id();
+        let plain_root = app.world_mut().spawn_empty().id();
+        let mid = app.world_mut().spawn(ChildOf(scaled_root)).id();
+        let text = spawn_bound_text(&mut app, Some(mid), TypeScaleToken::BodyMedium);
+        settle(&mut app);
+        assert_eq!(font_px(&app, text), Some(28.0), "under scaled ancestor");
+
+        app.world_mut().entity_mut(mid).insert(ChildOf(plain_root));
+        app.update();
+        assert_eq!(font_px(&app, text), Some(14.0), "ancestor reparented away");
+
+        app.world_mut()
+            .entity_mut(text)
+            .insert(ChildOf(scaled_root));
+        app.update();
+        assert_eq!(
+            font_px(&app, text),
+            Some(28.0),
+            "text reparented under scaler"
+        );
+
+        app.world_mut().entity_mut(text).remove::<ChildOf>();
+        app.update();
+        assert_eq!(font_px(&app, text), Some(14.0), "detached to the root");
+    }
+
+    #[test]
+    fn font_registry_insert_and_change_reresolve() {
+        use crate::core::assets::{Md3FontFamily, Md3FontRegistry};
+        use bevy::asset::Assets;
+        use bevy::prelude::Font;
+        use bevy::text::FontSource;
+
+        let mut fonts = Assets::<Font>::default();
+        let roboto = fonts.add(Font::from_bytes(Vec::new()));
+        let roboto_v2 = fonts.add(Font::from_bytes(Vec::new()));
+        let theme = Md3Theme::default().with_font_family("Roboto");
+        let mut app = gated_app();
+        app.world_mut().insert_resource(theme);
+        let text = spawn_bound_text(&mut app, None, TypeScaleToken::BodyMedium);
+        settle(&mut app);
+        assert_ne!(
+            app.world()
+                .get::<TextFont>(text)
+                .map(|font| font.font.clone()),
+            Some(FontSource::Handle(roboto.clone())),
+            "no registry yet"
+        );
+
+        let registry = Md3FontRegistry::new().with_named_family(
+            Md3FontFamily::new()
+                .with_family_name("Roboto")
+                .with_regular(roboto.clone()),
+        );
+        app.world_mut().insert_resource(registry);
+        app.update();
+        assert_eq!(
+            app.world()
+                .get::<TextFont>(text)
+                .map(|font| font.font.clone()),
+            Some(FontSource::Handle(roboto)),
+            "registry inserted"
+        );
+
+        {
+            let mut registry = app.world_mut().resource_mut::<Md3FontRegistry>();
+            *registry = registry.clone().with_named_family(
+                Md3FontFamily::new()
+                    .with_family_name("Roboto")
+                    .with_regular(roboto_v2.clone()),
+            );
+        }
+        app.update();
+        assert_eq!(
+            app.world()
+                .get::<TextFont>(text)
+                .map(|font| font.font.clone()),
+            Some(FontSource::Handle(roboto_v2)),
+            "registry changed"
+        );
+    }
+
+    #[test]
+    fn font_override_removal_reresolves_registry_font() {
+        use crate::core::assets::{Md3FontFamily, Md3FontRegistry, Md3TextFontOverride};
+        use bevy::asset::Assets;
+        use bevy::prelude::Font;
+        use bevy::text::FontSource;
+
+        let mut fonts = Assets::<Font>::default();
+        let roboto = fonts.add(Font::from_bytes(Vec::new()));
+        let forced = fonts.add(Font::from_bytes(Vec::new()));
+        let theme = Md3Theme::default().with_font_family("Roboto");
+        let mut app = gated_app();
+        app.world_mut().insert_resource(theme);
+        app.world_mut()
+            .insert_resource(Md3TextFontOverride::new(forced));
+        app.world_mut().insert_resource(
+            Md3FontRegistry::new().with_named_family(
+                Md3FontFamily::new()
+                    .with_family_name("Roboto")
+                    .with_regular(roboto.clone()),
+            ),
+        );
+        let text = spawn_bound_text(&mut app, None, TypeScaleToken::BodyMedium);
+        settle(&mut app);
+        assert_ne!(
+            app.world()
+                .get::<TextFont>(text)
+                .map(|font| font.font.clone()),
+            Some(FontSource::Handle(roboto.clone())),
+            "override suppresses the registry lookup"
+        );
+
+        app.world_mut().remove_resource::<Md3TextFontOverride>();
+        app.update();
+        assert_eq!(
+            app.world()
+                .get::<TextFont>(text)
+                .map(|font| font.font.clone()),
+            Some(FontSource::Handle(roboto)),
+            "registry resolves again after override removal"
+        );
+    }
+
+    #[test]
+    fn line_height_removal_reresolves() {
+        let mut app = gated_app();
+        let text = spawn_bound_text(&mut app, None, TypeScaleToken::BodyMedium);
+        settle(&mut app);
+
+        app.world_mut().entity_mut(text).remove::<LineHeight>();
+        app.update();
+        assert_eq!(
+            app.world().get::<LineHeight>(text),
+            Some(&LineHeight::RelativeToFont(20.0 / 14.0)),
+            "missing line height reinserted"
+        );
+    }
+
+    #[test]
+    fn icon_marker_removal_reresolves() {
+        use crate::core::assets::Md3ButtonIcon as CoreButtonIcon;
+        use crate::core::assets::{Md3ButtonIcon, Md3IconId};
+        let mut app = gated_app();
+        let text = app
+            .world_mut()
+            .spawn((
+                TextFont {
+                    font_size: FontSize::Px(99.0),
+                    ..Default::default()
+                },
+                LetterSpacing::default(),
+                LineHeight::RelativeToFont(1.0),
+                ThemeTypography::new(TypeScaleToken::BodyMedium),
+                Md3ButtonIcon {
+                    icon: Md3IconId::Add,
+                },
+            ))
+            .id();
+        settle(&mut app);
+        assert_eq!(font_px(&app, text), Some(99.0), "icon excluded");
+
+        app.world_mut().entity_mut(text).remove::<Md3ButtonIcon>();
+        app.update();
+        assert_eq!(font_px(&app, text), Some(14.0), "text after icon removal");
+
+        app.world_mut().entity_mut(text).insert(CoreButtonIcon {
+            icon: Md3IconId::Add,
+        });
+        if let Some(mut font) = app.world_mut().get_mut::<TextFont>(text) {
+            font.font_size = FontSize::Px(77.0);
+        }
+        app.update();
+        assert_eq!(font_px(&app, text), Some(77.0), "core icon excluded");
+
+        app.world_mut().entity_mut(text).remove::<CoreButtonIcon>();
+        app.update();
+        assert_eq!(
+            font_px(&app, text),
+            Some(14.0),
+            "text after core icon removal"
+        );
+    }
+
+    #[test]
+    fn explicit_colour_marker_removal_reresolves_slot_colour() {
+        use super::Md3TextColorExplicit;
+        use bevy::text::TextColor;
+        let mut app = gated_app();
+        let text = spawn_bound_text(&mut app, None, TypeScaleToken::BodyMedium);
+        app.world_mut()
+            .entity_mut(text)
+            .insert(Md3TextColorExplicit);
+        settle(&mut app);
+        let white = app.world().get::<TextColor>(text).map(|color| color.0);
+        assert_eq!(
+            white,
+            Some(bevy::color::Color::WHITE),
+            "explicit protects white"
+        );
+
+        app.world_mut()
+            .entity_mut(text)
+            .remove::<Md3TextColorExplicit>();
+        app.update();
+        let applied = app.world().get::<super::Md3AppliedTextColor>(text).copied();
+        assert!(
+            applied.is_some(),
+            "slot colour applied after explicit removal"
+        );
+        assert_eq!(
+            app.world().get::<TextColor>(text).map(|color| color.0),
+            applied.map(|record| record.0),
+            "text colour follows the applied slot colour"
+        );
+    }
+
+    #[test]
+    fn applied_colour_removal_reresolves_slot_colour() {
+        use bevy::ecs::change_detection::DetectChangesMut;
+        use bevy::text::TextColor;
+        let mut app = gated_app();
+        let text = spawn_bound_text(&mut app, None, TypeScaleToken::BodyMedium);
+        settle(&mut app);
+        let applied = app
+            .world()
+            .get::<super::Md3AppliedTextColor>(text)
+            .copied()
+            .unwrap_or(super::Md3AppliedTextColor(bevy::color::Color::WHITE));
+        assert_ne!(
+            applied.0,
+            bevy::color::Color::WHITE,
+            "slot colour recorded at settle"
+        );
+
+        // Bypass back to the white placeholder so only the marker
+        // removal can trigger the re-application.
+        if let Some(mut color) = app.world_mut().get_mut::<TextColor>(text) {
+            color.bypass_change_detection().0 = bevy::color::Color::WHITE;
+        }
+        app.world_mut()
+            .entity_mut(text)
+            .remove::<super::Md3AppliedTextColor>();
+        app.update();
+        assert_eq!(
+            app.world().get::<TextColor>(text).map(|color| color.0),
+            Some(applied.0),
+            "slot colour re-applied after marker removal"
+        );
+        assert_eq!(
+            app.world().get::<super::Md3AppliedTextColor>(text).copied(),
+            Some(applied),
+            "applied marker restored"
+        );
+    }
+
+    #[test]
+    fn theme_text_colour_removal_reresolves_slot_colour() {
+        use crate::foundations::color::SemanticToken;
+        use crate::foundations::theme::ThemeTextColor;
+        use bevy::color::Color;
+        use bevy::ecs::change_detection::DetectChangesMut;
+        use bevy::text::TextColor;
+        let mut app = gated_app();
+        let text = spawn_bound_text(&mut app, None, TypeScaleToken::BodyMedium);
+        settle(&mut app);
+        assert!(
+            app.world()
+                .get::<super::Md3AppliedTextColor>(text)
+                .is_some()
+        );
+
+        app.world_mut()
+            .entity_mut(text)
+            .insert(ThemeTextColor::new(SemanticToken::OnSurface));
+        app.update();
+        if let Some(mut color) = app.world_mut().get_mut::<TextColor>(text) {
+            color.bypass_change_detection().0 = Color::srgb(1.0, 0.0, 0.0);
+        }
+        app.world_mut().entity_mut(text).remove::<ThemeTextColor>();
+        app.update();
+        assert!(
+            app.world()
+                .get::<super::Md3TextColorExplicit>(text)
+                .is_some(),
+            "mismatched colour converts to explicit once the binding is gone"
+        );
+        assert!(
+            app.world()
+                .get::<super::Md3AppliedTextColor>(text)
+                .is_none(),
+            "applied record dropped on conversion"
+        );
+    }
+
+    #[test]
+    fn host_text_colour_edit_converts_to_explicit() {
+        use bevy::color::Color;
+        use bevy::text::TextColor;
+        let mut app = gated_app();
+        let text = spawn_bound_text(&mut app, None, TypeScaleToken::BodyMedium);
+        settle(&mut app);
+
+        if let Some(mut color) = app.world_mut().get_mut::<TextColor>(text) {
+            color.0 = Color::srgb(1.0, 0.0, 0.0);
+        }
+        app.update();
+        assert_eq!(
+            app.world().get::<TextColor>(text).map(|color| color.0),
+            Some(Color::srgb(1.0, 0.0, 0.0)),
+            "host colour kept"
+        );
+        assert!(
+            app.world()
+                .get::<super::Md3TextColorExplicit>(text)
+                .is_some()
+        );
+        assert!(
+            app.world()
+                .get::<super::Md3AppliedTextColor>(text)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn dimmed_capture_change_reresolves_slot_colour_path() {
+        use bevy::color::Alpha as _;
+        use bevy::ecs::change_detection::DetectChangesMut;
+        use bevy::text::TextColor;
+        use bevy_ui_foundation::{BaseTextColor, EffectiveOpacity};
+        let mut app = gated_app();
+        let text = spawn_bound_text(&mut app, None, TypeScaleToken::BodyMedium);
+        settle(&mut app);
+        let applied = app
+            .world()
+            .get::<super::Md3AppliedTextColor>(text)
+            .copied()
+            .unwrap_or(super::Md3AppliedTextColor(bevy::color::Color::WHITE));
+        assert_ne!(
+            applied.0,
+            bevy::color::Color::WHITE,
+            "slot colour recorded at settle"
+        );
+
+        app.world_mut()
+            .entity_mut(text)
+            .insert((BaseTextColor(applied.0), EffectiveOpacity(0.5)));
+        if let Some(mut color) = app.world_mut().get_mut::<TextColor>(text) {
+            color.bypass_change_detection().0 = applied.0.with_alpha(applied.0.alpha() * 0.5);
+        }
+        app.update();
+        assert!(
+            app.world()
+                .get::<super::Md3TextColorExplicit>(text)
+                .is_none(),
+            "dimmed colour still shows the applied record"
+        );
+
+        if let Some(mut opacity) = app.world_mut().get_mut::<EffectiveOpacity>(text) {
+            opacity.0 = 0.8;
+        }
+        app.update();
+        assert!(
+            app.world()
+                .get::<super::Md3TextColorExplicit>(text)
+                .is_some(),
+            "factor change breaks the dimmed match and converts to explicit"
         );
     }
 }

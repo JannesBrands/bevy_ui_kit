@@ -36,6 +36,7 @@ pub mod theme_scope;
 pub mod theme_transition;
 pub mod typography;
 pub mod typography_aggregate;
+pub mod typography_gate;
 pub mod visual_density;
 
 pub use button_style::{Md3ButtonSide, Md3ButtonStyle};
