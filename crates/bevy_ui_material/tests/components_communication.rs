@@ -322,15 +322,21 @@ fn loading_indicator_switches_variant_and_morphs_shapes() {
     assert!(!uncontained.is_contained());
 
     let mut loading = Md3LoadingIndicator::uncontained().build();
-    let initial_target = loading.morph.to_shape;
+    assert_eq!(loading.shape_index(), 0);
     loading.advance(0.5, false);
-    assert!(!loading.morph.is_complete());
-    assert_ne!(loading.morph.to_shape, initial_target);
-    assert_eq!(loading.shape_index, 2);
+    assert_eq!(loading.shape_index(), 0, "still the first morph at 0.5 s");
+    assert!(
+        (loading.spring_progress() - 0.9947).abs() < 0.002,
+        "spring at 0.5 s: {}",
+        loading.spring_progress()
+    );
+    loading.advance(0.2, false);
+    assert_eq!(loading.shape_index(), 1, "second morph after 650 ms");
 
     let mut reduced = Md3LoadingIndicator::contained().build();
     reduced.advance(0.5, true);
-    assert!(reduced.morph.is_complete());
+    assert_eq!(reduced.shape_index(), 0, "first shape under Reduced Motion");
+    assert_eq!(reduced.spring_progress(), 0.0);
 }
 
 #[test]

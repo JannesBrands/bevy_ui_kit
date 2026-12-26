@@ -1,6 +1,6 @@
 # Md3LoadingIndicator
 
-`Md3LoadingIndicator` is the Expressive shape-morph loading spinner. Use it while work is in progress.
+`Md3LoadingIndicator` is the Material 3 Expressive loading indicator: a filled shape morphing through seven shapes while it rotates. Use it while work is in progress.
 
 ## Usage
 
@@ -13,12 +13,11 @@ Use `.inactive()` to spawn it paused. Its `active` state starts as `false`. The 
 ## Behaviour
 
 - The footprint is a fixed `48 × 48 dp` circle.
-- The contained variant fills the circle with `PrimaryContainer`. It paints the centred `28 dp` orb in `OnPrimaryContainer`.
-- The uncontained variant keeps the container transparent. It paints the orb in `Primary`.
-- The orb is a `298°` arc window around a morphing outline. `Md3ShapeMorphState` drives it. The state cycles through `LOADING_SHAPE_CYCLE`.
-- `Md3CommunicationPlugin` advances the morph and rotates the orb each frame.
-- Headless-safe fallbacks still paint the frozen baseline arc.
-- Under Reduced Motion, the morph settles on its target shape. It shows the characteristic bottom gap. It does not rotate through shapes.
+- The contained variant fills the circle with `PrimaryContainer`. It paints the filled shape in `OnPrimaryContainer`.
+- The uncontained variant keeps the container transparent. It paints the shape in `Primary`.
+- The shape morphs through SoftBurst, Cookie9Sided, Pentagon, Pill, Sunny, Cookie4Sided and Oval, starting a new morph every 650 ms with a spring (damping ratio 0.6, stiffness 200) that overshoots. It keeps rotating clockwise.
+- `Md3CommunicationPlugin` advances the morph and rotation clocks each frame.
+- Under Reduced Motion, the first shape is painted without morphing or rotating.
 - The indicator carries a progress-bar accessibility role.
 - The demo shows contained and uncontained loaders, active and paused examples, and `Pause all` and `Resume all` animation controls.
 

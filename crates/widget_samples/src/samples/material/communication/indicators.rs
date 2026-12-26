@@ -458,7 +458,7 @@ pub(super) fn spawn_loading_indicator(cx: &mut SampleContext<'_, '_, '_>) {
     let page = crate::ui::material_page(
         cx,
         "Md3LoadingIndicator",
-        "Contained and uncontained Expressive loading indicators whose shape-morph animation can be paused and resumed.",
+        "Contained and uncontained Expressive loading indicators: a filled shape morphing through seven shapes while it rotates, pausable and resumable.",
     );
     let status = helpers::status(
         cx,

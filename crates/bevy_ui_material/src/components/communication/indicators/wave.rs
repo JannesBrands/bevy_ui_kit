@@ -14,12 +14,12 @@ use bevy::ui::{BackgroundColor, BorderRadius, Node, PositionType, Val};
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor};
 
 use super::constants::{WAVE_DOT_DIAMETER_DP, WAVE_HEAD_DOT_DIAMETER_DP, WAVE_WAVELENGTH_DP};
-use super::loading_geometry::{CIRCULAR_WAVE_DOT_COUNT, CIRCULAR_WAVE_LOBES};
 use super::progress_nodes::{
     Md3ProgressCircularWaveDot, Md3ProgressEndStopNode, Md3ProgressWaveDot,
 };
 use super::progress_painters::ensure_progress_runtime;
 use super::progress_state::Md3ProgressState;
+use super::wave_geometry::{CIRCULAR_WAVE_DOT_COUNT, CIRCULAR_WAVE_LOBES};
 
 /// Vertical offset of a wavy-track sample in device-independent pixels.
 ///

@@ -44,23 +44,21 @@ pub mod refresh;
 
 use bevy_ui_foundation::numeric::positive_or;
 use std::collections::HashMap;
-use std::f32::consts::TAU;
 
 use bevy::app::{App, Plugin, PostUpdate, Update};
 use bevy::color::Alpha as _;
+use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::query::{Has, With};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Local, Query, Res, ResMut};
-use bevy::math::{Rot2, Vec2};
+use bevy::math::Vec2;
 use bevy::picking::hover::{Hovered, PickingInteraction};
 use bevy::prelude::Visibility;
 use bevy::time::Time;
-use bevy::ui::{
-    BackgroundColor, BorderColor, BorderRadius, Node, UiRect, UiSystems, UiTransform, Val,
-};
+use bevy::ui::{BackgroundColor, BorderColor, Node, UiRect, UiSystems, Val};
 use bevy_ui_foundation::UiOpacity;
 use bevy_ui_foundation::display::BaseBackgroundColor;
 use bevy_ui_foundation::input::{
@@ -72,12 +70,11 @@ use crate::core::interaction::Md3InteractionState;
 use crate::foundations::theme::{Md3Theme, ThemeBorderColor};
 
 use indicators::{
-    Md3LoadingOrbNode, Md3ProgressArcTick, Md3ProgressEndStopNode, Md3ProgressFillNode,
-    Md3ProgressRingNode, Md3ProgressRuntimeRegistered, Md3ProgressTrackSegmentNode,
-    Md3ProgressTrackTick, animate_indeterminate_rings_system, circular_arc_border_with_stroke,
-    circular_arc_tick_visible, linear_track_segment_insets, loading_morph_visual,
-    mirror_progress_segment, progress_fill_segment, sync_circular_wave_dots_system,
-    sync_loading_arc_ticks_system, sync_progress_wave_nodes_system,
+    Md3ProgressArcTick, Md3ProgressEndStopNode, Md3ProgressFillNode, Md3ProgressRingNode,
+    Md3ProgressRuntimeRegistered, Md3ProgressTrackSegmentNode, Md3ProgressTrackTick,
+    animate_indeterminate_rings_system, circular_arc_border_with_stroke, circular_arc_tick_visible,
+    linear_track_segment_insets, mirror_progress_segment, progress_fill_segment,
+    sync_circular_wave_dots_system, sync_loading_paint_system, sync_progress_wave_nodes_system,
 };
 
 pub use avatar::{
@@ -112,16 +109,15 @@ pub use indicators::{
     CIRCULAR_PROGRESS_SIZE_2024_DP, CIRCULAR_PROGRESS_SIZE_DP, CIRCULAR_PROGRESS_STROKE_DP,
     CIRCULAR_TRACK_PADDING_2024_DP, DEFAULT_BADGE_MAX_COUNT, DEFAULT_TRACK_GAP_DP,
     DEFAULT_TRACK_HEIGHT_DP, FOUR_COLOR_TOKENS, INDETERMINATE_DURATION_SECS, LARGE_BADGE_SIZE_DP,
-    LINEAR_TRACK_RADIUS_2024_DP, LOADING_ORB_ROTATION_PERIOD_SECS,
-    LOADING_ORB_ROTATION_SPEED_RAD_PER_SEC, LOADING_SHAPE_CYCLE, MAX_BADGE_LABEL_CHARS,
+    LINEAR_TRACK_RADIUS_2024_DP, LOADING_CONTAINER_SIZE_DP, LOADING_GLOBAL_ROTATION_SECS,
+    LOADING_INDICATOR_SIZE_DP, LOADING_MORPH_INTERVAL_SECS, MAX_BADGE_LABEL_CHARS,
     MAX_TRACK_HEIGHT_DP, MIN_TRACK_HEIGHT_DP, Md3Badge, Md3BadgeAlignment, Md3BadgePhysicalCorner,
     Md3BadgeState, Md3LoadingIndicator, Md3LoadingIndicatorState, Md3LoadingIndicatorVariant,
     Md3ProgressCircularWaveDot, Md3ProgressEndStop, Md3ProgressIndicator, Md3ProgressKind,
     Md3ProgressShape, Md3ProgressState, Md3ProgressStrokeAlign, SMALL_BADGE_DIAMETER_DP,
     TRACK_GAP_RAMP_THRESHOLD, WAVE_DURATION_SECS, WAVE_HEAD_DOT_DIAMETER_DP,
     WAVE_INDETERMINATE_FILL_DURATION_SECS, badge_count_label, badge_count_label_with_max,
-    circular_wave_radius_dp, loading_eased_progress, loading_shader_progress,
-    spawn_circular_wave_dots, truncate_badge_label,
+    circular_wave_radius_dp, loading_scale_factor, spawn_circular_wave_dots, truncate_badge_label,
 };
 pub use refresh::{
     Md3RefreshClipNode, Md3RefreshIndicator, Md3RefreshIndicatorState, Md3RefreshPhase,
@@ -175,7 +171,7 @@ impl Plugin for Md3CommunicationPlugin {
                     sync_progress_wave_nodes_system,
                     sync_circular_wave_dots_system,
                     animate_indeterminate_rings_system,
-                    sync_loading_arc_ticks_system,
+                    sync_loading_paint_system,
                 )
                     .chain()
                     .before(UiSystems::Layout),
@@ -199,11 +195,7 @@ impl Plugin for Md3CommunicationPlugin {
                     sync_progress_ring_nodes_system,
                 )
                     .chain(),
-                (
-                    advance_loading_indicators_system,
-                    advance_loading_orb_nodes_system,
-                )
-                    .chain(),
+                advance_loading_indicators_system,
                 (
                     refresh::emit_refresh_requests_system,
                     refresh::advance_refresh_indicators_system,
@@ -352,11 +344,12 @@ pub fn advance_progress_indicators_system(
     }
 }
 
-/// Advances every [`Md3LoadingIndicatorState`] shape morph.
+/// Advances every [`Md3LoadingIndicatorState`] morph/rotation clock.
 ///
-/// Reduced Motion settles the morph on its target shape instead of rotating
-/// through [`LOADING_SHAPE_CYCLE`]. Missing [`Time`] or [`Md3Theme`] resources
-/// are tolerated.
+/// Reduced Motion resets the clocks to the first shape. Missing
+/// [`Time`] or [`Md3Theme`] resources are tolerated. The advance runs
+/// on a copy with `set_if_neq`, so paused or reduced-motion indicators
+/// at rest mark nothing changed.
 pub fn advance_loading_indicators_system(
     time: Option<Res<Time>>,
     theme: Option<Res<Md3Theme>>,
@@ -365,7 +358,10 @@ pub fn advance_loading_indicators_system(
     let delta_secs = time.as_ref().map_or(0.0, |time| time.delta_secs());
     let reduced_motion = theme.as_ref().is_some_and(|theme| theme.reduced_motion);
     for mut indicator in &mut indicators {
-        indicator.advance(delta_secs, reduced_motion);
+        let current: &Md3LoadingIndicatorState = &indicator;
+        let mut next = current.clone();
+        next.advance(delta_secs, reduced_motion);
+        indicator.set_if_neq(next);
     }
 }
 
@@ -665,66 +661,6 @@ fn sync_progress_ring_nodes_system(
         };
         if *visibility != next {
             *visibility = next;
-        }
-    }
-}
-
-/// Rotates the painted ring of every active loading indicator.
-///
-/// The state component only owns the shape morph; the orb angle lives in
-/// [`Md3LoadingOrbNode`] so pausing (`active == false`) holds the current angle
-/// and Reduced Motion freezes it instead of snapping back. A Reduced Motion
-/// capture therefore renders the ring at angle zero, the same rest state the
-/// gallery shows (`examples/gallery.rs::animate_loading_orbs`).
-fn advance_loading_orb_nodes_system(
-    time: Option<Res<Time>>,
-    theme: Option<Res<Md3Theme>>,
-    mut orbs: Query<(
-        &ChildOf,
-        &mut Md3LoadingOrbNode,
-        &mut UiTransform,
-        &mut Node,
-    )>,
-    states: Query<&Md3LoadingIndicatorState>,
-) {
-    let delta_secs = time.as_ref().map_or(0.0, |time| time.delta_secs());
-    let reduced_motion = theme.as_ref().is_some_and(|theme| theme.reduced_motion);
-    for (child, mut orb, mut transform, mut node) in &mut orbs {
-        let Ok(state) = states.get(child.parent()) else {
-            continue;
-        };
-        if state.is_active() && !reduced_motion && delta_secs.is_finite() && delta_secs > 0.0 {
-            let next = f32::mul_add(
-                delta_secs,
-                LOADING_ORB_ROTATION_SPEED_RAD_PER_SEC,
-                orb.angle_radians,
-            );
-            orb.angle_radians = (next / TAU).floor().mul_add(-TAU, next);
-        }
-
-        // A polygon morph is not available in `bevy_ui`; the Expressive shape
-        // rotation is expressed through the painted corner radius only (the
-        // arc diameter and stroke stay constant, as in Flutter). Reduced
-        // Motion freezes the representative circular state Flutter's
-        // `_LoadingArc` paints (`14 dp` radius), so the still snapshot is
-        // the same circle, not whichever morph target the paused state
-        // happened to hold.
-        let (radius, scale, rotation_offset) = if reduced_motion {
-            (14.0, 1.0, 0.0)
-        } else {
-            loading_morph_visual(&state.morph)
-        };
-        let radius = BorderRadius::all(Val::Px(radius));
-        if node.border_radius != radius {
-            node.border_radius = radius;
-        }
-        let scale = Vec2::splat(scale);
-        if transform.scale != scale {
-            transform.scale = scale;
-        }
-        let rotation = Rot2::radians(orb.angle_radians + rotation_offset);
-        if transform.rotation != rotation {
-            transform.rotation = rotation;
         }
     }
 }

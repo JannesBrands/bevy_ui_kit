@@ -1,9 +1,6 @@
 //! Status indicators: badges, progress, and loading.
 
-use std::f32::consts::TAU;
-
 use crate::foundations::color::SemanticToken;
-use crate::foundations::shape::MorphShapeId;
 
 /// Maximum number of user-visible characters in a truncated badge label.
 ///
@@ -161,48 +158,4 @@ pub const FOUR_COLOR_TOKENS: [SemanticToken; 4] = [
     SemanticToken::PrimaryContainer,
     SemanticToken::Tertiary,
     SemanticToken::TertiaryContainer,
-];
-
-/// Revolution period of the Expressive loading orb in seconds.
-///
-/// Flutter has no SDK loading-indicator widget to copy (the Expressive loader
-/// is an internal Material component), so the orb rotation aligns with
-/// the circular indeterminate revolution the crate already reproduces
-/// exactly: one full turn per [`CIRCULAR_INDETERMINATE_ROTATION_SECS`]
-/// (`2222 ms`, `_kIndeterminateCircularDuration / _rotationCount`).
-///
-/// The `450 ms` shape-morph step (`SHAPE_MORPH_DURATION_SECS` in
-/// `crate::effects::shape_morph`) is unchanged; only the continuous orb
-/// rotation adopts the circular period, replacing the previously invented
-/// `2.5 rad/s`. The gallery preview in `examples/gallery.rs` still hardcodes
-/// `2.5 rad/s` and is outside this change's edit scope.
-pub const LOADING_ORB_ROTATION_PERIOD_SECS: f32 = CIRCULAR_INDETERMINATE_ROTATION_SECS;
-
-/// Angular speed of the Expressive loading orb in radians per second:
-/// one revolution per [`LOADING_ORB_ROTATION_PERIOD_SECS`].
-pub const LOADING_ORB_ROTATION_SPEED_RAD_PER_SEC: f32 = TAU / LOADING_ORB_ROTATION_PERIOD_SECS;
-
-/// Outer diameter of the painted loading orb in device-independent pixels.
-///
-/// The Flutter gallery specimen lays the SDK ring out on a `24.5 dp` box with a
-/// `3.5 dp` centred stroke so the outermost edge spans `28 dp`.
-pub const LOADING_ORB_SIZE_DP: f32 = 28.0;
-
-/// Stroke width of the painted loading orb in device-independent pixels
-/// (`_LoadingArc._stroke`).
-pub const LOADING_ORB_STROKE_DP: f32 = 3.5;
-
-/// Centreline radius of the loading orb in device-independent pixels:
-/// `(28 - 3.5) / 2`, matching the tick layout of the circular progress ring.
-pub const LOADING_ORB_CENTRELINE_RADIUS_DP: f32 =
-    (LOADING_ORB_SIZE_DP - LOADING_ORB_STROKE_DP) * 0.5;
-
-/// Cycle of shapes used by an active loading indicator.
-///
-/// The morph retargets to the next entry every time the current morph
-/// completes, which produces the continuous Expressive shape rotation.
-pub const LOADING_SHAPE_CYCLE: [MorphShapeId; 3] = [
-    MorphShapeId::Circle,
-    MorphShapeId::Cookie6Sided,
-    MorphShapeId::Clover4Leaf,
 ];

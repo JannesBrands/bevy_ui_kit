@@ -469,11 +469,8 @@ const fn sanitize_radii(radii: [f32; 4]) -> [f32; 4] {
 
 /// Progress value written into the shape-morph shader uniform.
 ///
-/// Pure SDF morphs (the expressive loading indicator, which leaves
-/// `radii_active` unset) sample `EasingToken::Standard` over the raw
-/// progress — the identical easing the indicator's fallback renderer
-/// paints (`loading_shader_progress` in `components::communication`), so
-/// the GPU and fallback paths cannot drift apart. Radius morphs
+/// Pure SDF morphs (which leave `radii_active` unset) sample
+/// `EasingToken::Standard` over the raw progress. Radius morphs
 /// (action surfaces) keep the raw progress.
 fn shader_progress(morph: &Md3ShapeMorphState) -> f32 {
     let raw = morph.progress.clamp(0.0, 1.0);

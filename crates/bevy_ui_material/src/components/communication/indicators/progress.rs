@@ -26,7 +26,6 @@ use super::constants::{
     CIRCULAR_PROGRESS_STROKE_DP, DEFAULT_TRACK_GAP_DP, DEFAULT_TRACK_HEIGHT_DP,
     WAVE_DOT_DIAMETER_DP, WAVE_WAVELENGTH_DP,
 };
-use super::loading_geometry::{WAVY_LINEAR_NOMINAL_DOT_COUNT, WAVY_LINEAR_NOMINAL_WIDTH_DP};
 use super::progress_nodes::{
     ARC_TICK_WIDTH_DP, CIRCULAR_PROGRESS_SEGMENTS, Md3ProgressArcTick, Md3ProgressEndStopNode,
     Md3ProgressFillNode, Md3ProgressRingNode, Md3ProgressTrackSegmentNode, Md3ProgressTrackTick,
@@ -41,6 +40,7 @@ use super::progress_state::{
     Md3ProgressEndStop, Md3ProgressKind, Md3ProgressShape, Md3ProgressState, Md3ProgressStrokeAlign,
 };
 use super::wave::{spawn_circular_wave_dots, spawn_linear_wave_dots};
+use super::wave_geometry::{WAVY_LINEAR_NOMINAL_DOT_COUNT, WAVY_LINEAR_NOMINAL_WIDTH_DP};
 use bevy_ui_foundation::numeric::{fraction_or, non_negative_or, positive_or};
 
 /// Builder for a [`Md3ProgressState`].

@@ -81,12 +81,13 @@ use bevy::ui_widgets::{
 use bevy::window::{PrimaryWindow, Window, WindowPlugin};
 
 use crate::effects::{
-    attach_md3_circular_arc_materials_system, attach_md3_ripple_materials_system,
-    attach_md3_shape_morph_materials_system, cleanup_md3_splash_children_system,
-    on_md3_ripple_pressed, on_md3_ripple_released, register_md3_circular_arc_shader,
+    attach_md3_circular_arc_materials_system, attach_md3_filled_polygon_materials_system,
+    attach_md3_ripple_materials_system, attach_md3_shape_morph_materials_system,
+    cleanup_md3_splash_children_system, on_md3_ripple_pressed, on_md3_ripple_released,
+    register_md3_circular_arc_shader, register_md3_filled_polygon_shader,
     register_md3_ripple_shader, register_md3_shape_morph_shader,
-    update_md3_circular_arc_materials_system, update_md3_ripple_materials_system,
-    update_md3_shape_morph_materials_system,
+    update_md3_circular_arc_materials_system, update_md3_filled_polygon_materials_system,
+    update_md3_ripple_materials_system, update_md3_shape_morph_materials_system,
 };
 
 pub mod adaptive;
@@ -325,11 +326,12 @@ pub use core::states::{Md3Disabled, Md3Focused, Md3Pressed, Md3Selected};
 pub use effects::{
     DEFAULT_CORNER_RADIUS_PX, DEFAULT_WAVE_AMPLITUDE, DRAGGED_STATE_ALPHA, HOVER_STATE_FADE_SECS,
     INK_WELL_FOCUS_ALPHA, INK_WELL_HOVER_ALPHA, Md3BaseElevation, Md3CircularArcMaterial,
-    Md3CircularArcPaint, Md3HighlightChannel, Md3MaxSplashes, Md3ResolvedStateTint,
-    Md3RippleMaterial, Md3RippleSparkleSeed, Md3RippleSplashAlpha, Md3RippleState,
-    Md3ShapeMorphMaterial, Md3ShapeMorphState, Md3SplashFactory, Md3StackedHighlights,
-    Md3StateLayerFade, PRESSED_STATE_ALPHA, PRESSED_STATE_FADE_SECS, SHAPE_MORPH_DURATION_SECS,
-    SPARKLE_CONSTANT_SEED, morph_shape_shader_id,
+    Md3CircularArcPaint, Md3FilledPolygonMaterial, Md3FilledPolygonPaint, Md3HighlightChannel,
+    Md3MaxSplashes, Md3ResolvedStateTint, Md3RippleMaterial, Md3RippleSparkleSeed,
+    Md3RippleSplashAlpha, Md3RippleState, Md3ShapeMorphMaterial, Md3ShapeMorphState,
+    Md3SplashFactory, Md3StackedHighlights, Md3StateLayerFade, PRESSED_STATE_ALPHA,
+    PRESSED_STATE_FADE_SECS, SHAPE_MORPH_DURATION_SECS, SPARKLE_CONSTANT_SEED,
+    morph_shape_shader_id,
 };
 pub use foundations::breakpoints::{
     DisplayFeature, DisplayFeatureState, DisplayFeatureType, DisplayRect,
@@ -501,9 +503,13 @@ fn register_md3_effect_shaders(app: &mut App) {
     if !app.is_plugin_added::<UiMaterialPlugin<Md3CircularArcMaterial>>() {
         app.add_plugins(UiMaterialPlugin::<Md3CircularArcMaterial>::default());
     }
+    if !app.is_plugin_added::<UiMaterialPlugin<Md3FilledPolygonMaterial>>() {
+        app.add_plugins(UiMaterialPlugin::<Md3FilledPolygonMaterial>::default());
+    }
     let _ = register_md3_ripple_shader(app);
     let _ = register_md3_shape_morph_shader(app);
     let _ = register_md3_circular_arc_shader(app);
+    let _ = register_md3_filled_polygon_shader(app);
 }
 
 /// Registers the ripple observers and the ordered `Update` chain
@@ -599,6 +605,8 @@ fn register_md3_core_update_chain(app: &mut App) {
                 update_md3_shape_morph_materials_system,
                 attach_md3_circular_arc_materials_system,
                 update_md3_circular_arc_materials_system,
+                attach_md3_filled_polygon_materials_system,
+                update_md3_filled_polygon_materials_system,
             )
                 .chain()
                 .after(sync_md3_safe_area_system),
@@ -880,9 +888,13 @@ impl Plugin for Md3CorePlugin {
             if !app.is_plugin_added::<UiMaterialPlugin<Md3CircularArcMaterial>>() {
                 app.add_plugins(UiMaterialPlugin::<Md3CircularArcMaterial>::default());
             }
+            if !app.is_plugin_added::<UiMaterialPlugin<Md3FilledPolygonMaterial>>() {
+                app.add_plugins(UiMaterialPlugin::<Md3FilledPolygonMaterial>::default());
+            }
             let _ = register_md3_ripple_shader(app);
             let _ = register_md3_shape_morph_shader(app);
             let _ = register_md3_circular_arc_shader(app);
+            let _ = register_md3_filled_polygon_shader(app);
         }
         // See `build`: embedded default fonts, retried here because the
         // `AssetPlugin` (and thus the embedded registry) may only have

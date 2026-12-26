@@ -19,6 +19,7 @@ pub mod hct;
 pub mod input_decoration_theme;
 pub mod media_query_sync;
 pub mod motion;
+pub(crate) mod polygon;
 pub mod safe_area_sync;
 pub mod scheme_cache;
 pub mod scrollbar_theme_sync;
