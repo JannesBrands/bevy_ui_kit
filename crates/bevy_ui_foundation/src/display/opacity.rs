@@ -7,7 +7,7 @@ use crate::core::{
 };
 use crate::motion::helpers::spawn_children;
 use bevy::color::Color;
-use bevy::ecs::change_detection::{DetectChanges as _, Ref};
+use bevy::ecs::change_detection::{DetectChanges as _, Mut, Ref};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
@@ -298,6 +298,28 @@ pub struct InsertedBases {
     shadow: Option<BoxShadow>,
 }
 
+// Per-entity visits of the dimming phase, counted for tests (issue #253).
+//
+// Thread-local so parallel tests do not interfere; a no-op outside
+// `cfg(test)`. The structural pass counts every entity it examines, the
+// colour-only pass only the entities a colour/base/effective change
+// actually affected.
+#[cfg(test)]
+thread_local! {
+    static OPACITY_ENTITY_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Counts one dimming-phase entity visit (test-only, see
+/// `OPACITY_ENTITY_VISITS`).
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "the test build accesses a thread-local counter and cannot be const"
+)]
+fn note_opacity_visit() {
+    #[cfg(test)]
+    OPACITY_ENTITY_VISITS.with(|visits| visits.set(visits.get() + 1));
+}
+
 /// Returns `shadow` with every layer colour dimmed by `factor`; geometry is
 /// copied verbatim, so an elevation shadow keeps its offsets and radii.
 fn dim_box_shadow(shadow: &BoxShadow, factor: f32) -> BoxShadow {
@@ -342,13 +364,22 @@ fn dim_box_shadow(shadow: &BoxShadow, factor: f32) -> BoxShadow {
 /// capture already observes the theme-resolved colour rather than a
 /// spawn-time seed.
 ///
-/// The pass is change-gated: it runs only when a [`UiOpacity`] value was
-/// added/changed/removed, a visual or base-color component changed, an
-/// [`EffectiveOpacity`] changed, or the hierarchy changed (spawn/reparent).
+/// The pass is change-gated and two-tiered (issue #253):
 ///
-/// It also runs on the first run and on the transition to having no
-/// [`UiOpacity`] entities. Descendants then reset to `1.0` with their
-/// authored colors restored, exactly as an unconditional pass would do.
+/// * Structural changes -- a [`UiOpacity`] added/changed/removed, the
+///   hierarchy changed (spawn/reparent/detach), the first run, or the
+///   transition to having no [`UiOpacity`] entities -- rebuild every
+///   factor and revisit every visual entity, exactly as before.
+///   Descendants then reset to `1.0` with their authored colors restored
+///   when the last opacity goes away.
+/// * Plain colour changes -- a visual colour, a `Base*` component, or an
+///   [`EffectiveOpacity`] changed with no structural signal -- visit only
+///   the changed entities. The factor comes from the entity's live
+///   [`UiOpacity`] ancestor chain when one exists, else from its stored
+///   [`EffectiveOpacity`]; entities with neither are skipped untouched, so
+///   an unrelated colour animation never rebuilds factors or visits the
+///   rest of the tree. The authored-colour resolution (external rewrite
+///   vs. this system's own dimmed write) is identical on both tiers.
 ///
 /// Ancestor walks and subtree walks are capped at [`MAX_ANCESTOR_WALK`]
 /// steps/depth, so a corrupted hierarchy cycle degrades to a bounded partial
@@ -418,7 +449,7 @@ pub fn propagate_opacity_system(
             )>,
         >,
         Query<
-            (),
+            Entity,
             Or<(
                 Changed<BackgroundColor>,
                 Changed<BorderColor>,
@@ -426,10 +457,11 @@ pub fn propagate_opacity_system(
                 Changed<ImageNode>,
                 Changed<Outline>,
                 Changed<BoxShadow>,
+                Changed<EffectiveOpacity>,
             )>,
         >,
         Query<
-            (),
+            Entity,
             Or<(
                 Changed<BaseBackgroundColor>,
                 Changed<BaseBorderColor>,
@@ -439,21 +471,24 @@ pub fn propagate_opacity_system(
                 Changed<BaseBoxShadow>,
             )>,
         >,
-        Query<(), Or<(Changed<EffectiveOpacity>, Added<ChildOf>, Changed<ChildOf>)>>,
+        Query<(), Or<(Added<ChildOf>, Changed<ChildOf>)>>,
         Query<&ChildOf>,
         Query<&Children>,
     )>,
 ) {
     let removed_any = removed_opacity.read().count() > 0 || removed_parent.read().count() > 0;
     let has_opacity = !queries.p0().is_empty();
-    let dirty = removed_any
-        || queries.p1().iter().next().is_some()
-        || queries.p3().iter().next().is_some()
-        || queries.p4().iter().next().is_some()
-        || queries.p5().iter().next().is_some();
     let (local_buf, effective_buf, resolved_buf, stack, visited, flags, inserted_buf) =
         &mut *buffers;
-    if flags.0 && !dirty && has_opacity == flags.1 {
+    // Structural signals rebuild every factor (see the doc comment); a
+    // plain colour/base/effective change only touches its own entities.
+    let structural = !flags.0
+        || has_opacity != flags.1
+        || removed_any
+        || queries.p1().iter().next().is_some()
+        || queries.p5().iter().next().is_some();
+    let colour_dirty = queries.p3().iter().next().is_some() || queries.p4().iter().next().is_some();
+    if !structural && !colour_dirty {
         return;
     }
     *flags = (true, has_opacity);
@@ -464,273 +499,409 @@ pub fn propagate_opacity_system(
     let inserted = std::mem::take(inserted_buf);
     let mut new_inserted: HashMap<Entity, InsertedBases> = HashMap::new();
 
-    local_buf.clear();
-    effective_buf.clear();
-    resolved_buf.clear();
-    for (entity, opacity) in queries.p0().iter() {
-        local_buf.insert(entity, UiStyle::sanitize_opacity(opacity.0));
-    }
-
-    // The maps are taken out of the buffers so ancestor lookups can borrow
-    // them immutably while the resolved maps are filled; both maps are put
-    // back afterwards so their capacity is reused next pass.
-    let local = std::mem::take(local_buf);
-    resolve_effective_factors(&local, &queries.p6(), effective_buf);
-    *local_buf = local;
-
-    // Walk each opacity subtree down so descendants without their own `UiOpacity`
-    // inherit the resolved factor. Entities that carry their own precomputed value
-    // keep it, which already includes every ancestor. The visited set and the
-    // depth cap keep a cyclic hierarchy finite, and a root already resolved by
-    // an ancestor's walk (with its own effective value) is not re-walked.
-    let effective = std::mem::take(effective_buf);
-    propagate_subtree_factors(&effective, resolved_buf, stack, visited, &queries.p7());
-    *effective_buf = effective;
-
-    for (
-        entity,
-        effective_opacity,
-        background,
-        border,
-        text_color,
-        image,
-        outline,
-        box_shadow,
-        base_background,
-        base_border,
-        base_text,
-        base_image,
-        base_outline,
-        base_shadow,
-    ) in queries.p2().iter_mut()
-    {
-        let computed = resolved_buf.get(&entity).copied();
-        if computed.is_none() && effective_opacity.is_none() {
-            continue;
-        }
-        let factor = computed.unwrap_or(1.0);
-        // The factor this entity was dimmed with last pass: authored-value
-        // resolution compares the live channel against the base dimmed by
-        // it to tell our own write apart from an external rewrite. Snapshotted
-        // before the effective value below is overwritten with `factor`.
-        let previous_factor = effective_opacity.as_deref().map(|current| current.0);
-
-        match effective_opacity {
-            Some(mut current) if current.0.total_cmp(&factor) != Ordering::Equal => {
-                current.0 = factor;
-            }
-            Some(_) => {}
-            None => {
-                commands.entity(entity).insert(EffectiveOpacity(factor));
-            }
+    if structural {
+        local_buf.clear();
+        effective_buf.clear();
+        resolved_buf.clear();
+        for (entity, opacity) in queries.p0().iter() {
+            local_buf.insert(entity, UiStyle::sanitize_opacity(opacity.0));
         }
 
-        if let Some(mut fill) = background {
-            let base_changed = base_background.as_ref().is_some_and(|stored| {
-                stored.is_changed()
-                    && inserted.get(&entity).and_then(|b| b.background) != Some(stored.0)
-            });
-            let authored = resolve_authored_color(
-                fill.0,
-                base_background.as_ref().map(|stored| stored.0),
-                base_changed,
-                previous_factor,
+        // The maps are taken out of the buffers so ancestor lookups can borrow
+        // them immutably while the resolved maps are filled; both maps are put
+        // back afterwards so their capacity is reused next pass.
+        let local = std::mem::take(local_buf);
+        resolve_effective_factors(&local, &queries.p6(), effective_buf);
+        *local_buf = local;
+
+        // Walk each opacity subtree down so descendants without their own `UiOpacity`
+        // inherit the resolved factor. Entities that carry their own precomputed value
+        // keep it, which already includes every ancestor. The visited set and the
+        // depth cap keep a cyclic hierarchy finite, and a root already resolved by
+        // an ancestor's walk (with its own effective value) is not re-walked.
+        let effective = std::mem::take(effective_buf);
+        propagate_subtree_factors(&effective, resolved_buf, stack, visited, &queries.p7());
+        *effective_buf = effective;
+
+        for (
+            entity,
+            effective_opacity,
+            background,
+            border,
+            text_color,
+            image,
+            outline,
+            box_shadow,
+            base_background,
+            base_border,
+            base_text,
+            base_image,
+            base_outline,
+            base_shadow,
+        ) in queries.p2().iter_mut()
+        {
+            note_opacity_visit();
+            let computed = resolved_buf.get(&entity).copied();
+            if computed.is_none() && effective_opacity.is_none() {
+                continue;
+            }
+            let factor = computed.unwrap_or(1.0);
+            dim_entity(
+                &mut commands,
+                entity,
+                factor,
+                effective_opacity,
+                background,
+                border,
+                text_color,
+                image,
+                outline,
+                box_shadow,
+                base_background,
+                base_border,
+                base_text,
+                base_image,
+                base_outline,
+                base_shadow,
+                &inserted,
+                &mut new_inserted,
             );
-            if base_background
-                .as_ref()
-                .is_none_or(|stored| stored.0 != authored)
-            {
-                commands
-                    .entity(entity)
-                    .insert(BaseBackgroundColor(authored));
-                new_inserted.entry(entity).or_default().background = Some(authored);
+        }
+    } else {
+        // Colour-only tier (issue #253): collect exactly the entities whose
+        // colour, base, or effective component changed, resolve each one's
+        // factor from its live `UiOpacity` chain (falling back to the stored
+        // `EffectiveOpacity`), and dim only those. Entities with neither a
+        // chain nor a stored factor are plain nodes this pass must not
+        // touch: capturing or dimming them would be a no-op at factor 1.0,
+        // and a later structural pass (spawn/reparent/opacity change)
+        // captures them if they ever enter an opacity subtree.
+        let mut affected: Vec<Entity> = Vec::new();
+        affected.extend(queries.p3().iter());
+        affected.extend(queries.p4().iter());
+        affected.sort_unstable();
+        affected.dedup();
+        // Live `UiOpacity` chain product per affected entity, if it has
+        // one. The ancestor list is materialised first because the
+        // `ParamSet` lends out only one query at a time; the scratch vec
+        // is reused across entities.
+        let mut chain_factors: HashMap<Entity, f32> = HashMap::new();
+        let mut ancestors: Vec<Entity> = Vec::new();
+        for &entity in &affected {
+            ancestors.clear();
+            ancestors.extend(self_and_ancestors(entity, &queries.p6()));
+            let mut chain: Option<f32> = None;
+            for ancestor in &ancestors {
+                if let Ok((_, local)) = queries.p0().get(*ancestor) {
+                    chain = Some(chain.unwrap_or(1.0) * UiStyle::sanitize_opacity(local.0));
+                }
             }
-            let next = dim_color(authored, factor);
-            if fill.0 != next {
-                fill.0 = next;
+            if let Some(chain) = chain {
+                chain_factors.insert(entity, chain);
             }
         }
-
-        if let Some(mut colors) = border {
-            let base_changed = base_border.as_ref().is_some_and(|stored| {
-                stored.is_changed()
-                    && inserted.get(&entity).and_then(|b| b.border) != Some(stored.0)
-            });
-            let base = base_border.as_ref().map(|stored| stored.0);
-            let authored = BorderColor {
-                top: resolve_authored_color(
-                    colors.top,
-                    base.map(|stored| stored.top),
-                    base_changed,
-                    previous_factor,
-                ),
-                right: resolve_authored_color(
-                    colors.right,
-                    base.map(|stored| stored.right),
-                    base_changed,
-                    previous_factor,
-                ),
-                bottom: resolve_authored_color(
-                    colors.bottom,
-                    base.map(|stored| stored.bottom),
-                    base_changed,
-                    previous_factor,
-                ),
-                left: resolve_authored_color(
-                    colors.left,
-                    base.map(|stored| stored.left),
-                    base_changed,
-                    previous_factor,
-                ),
+        for entity in affected {
+            note_opacity_visit();
+            let chain_factor = chain_factors.get(&entity).copied();
+            let mut visuals = queries.p2();
+            let Ok(item) = visuals.get_mut(entity) else {
+                continue;
             };
-            if base_border
-                .as_ref()
-                .is_none_or(|stored| stored.0 != authored)
-            {
-                commands.entity(entity).insert(BaseBorderColor(authored));
-                new_inserted.entry(entity).or_default().border = Some(authored);
-            }
-            let next = BorderColor {
-                top: dim_color(authored.top, factor),
-                right: dim_color(authored.right, factor),
-                bottom: dim_color(authored.bottom, factor),
-                left: dim_color(authored.left, factor),
+            let (
+                _entity,
+                effective_opacity,
+                background,
+                border,
+                text_color,
+                image,
+                outline,
+                box_shadow,
+                base_background,
+                base_border,
+                base_text,
+                base_image,
+                base_outline,
+                base_shadow,
+            ) = item;
+            let stored = effective_opacity.as_deref().map(|current| current.0);
+            let Some(factor) = chain_factor.or(stored) else {
+                continue;
             };
-            if *colors != next {
-                *colors = next;
-            }
-        }
-
-        if let Some(mut color) = text_color {
-            let base_changed = base_text.as_ref().is_some_and(|stored| {
-                stored.is_changed() && inserted.get(&entity).and_then(|b| b.text) != Some(stored.0)
-            });
-            let authored = resolve_authored_color(
-                color.0,
-                base_text.as_ref().map(|stored| stored.0),
-                base_changed,
-                previous_factor,
+            dim_entity(
+                &mut commands,
+                entity,
+                factor,
+                effective_opacity,
+                background,
+                border,
+                text_color,
+                image,
+                outline,
+                box_shadow,
+                base_background,
+                base_border,
+                base_text,
+                base_image,
+                base_outline,
+                base_shadow,
+                &inserted,
+                &mut new_inserted,
             );
-            if base_text.as_ref().is_none_or(|stored| stored.0 != authored) {
-                commands.entity(entity).insert(BaseTextColor(authored));
-                new_inserted.entry(entity).or_default().text = Some(authored);
-            }
-            let next = dim_color(authored, factor);
-            if color.0 != next {
-                color.0 = next;
-            }
-        }
-
-        if let Some(mut image) = image {
-            let base_changed = base_image.as_ref().is_some_and(|stored| {
-                stored.is_changed() && inserted.get(&entity).and_then(|b| b.image) != Some(stored.0)
-            });
-            let authored = resolve_authored_color(
-                image.color,
-                base_image.as_ref().map(|stored| stored.0),
-                base_changed,
-                previous_factor,
-            );
-            if base_image
-                .as_ref()
-                .is_none_or(|stored| stored.0 != authored)
-            {
-                commands.entity(entity).insert(BaseImageColor(authored));
-                new_inserted.entry(entity).or_default().image = Some(authored);
-            }
-            let next = dim_color(authored, factor);
-            if image.color != next {
-                image.color = next;
-            }
-        }
-
-        if let Some(mut outline) = outline {
-            // Geometry is never dimmed, so the live width/offset are the
-            // authored geometry; only the colour goes through base capture.
-            let base_changed = base_outline.as_ref().is_some_and(|stored| {
-                stored.is_changed()
-                    && inserted.get(&entity).and_then(|b| b.outline) != Some(stored.0)
-            });
-            let authored = Outline::new(
-                outline.width,
-                outline.offset,
-                resolve_authored_color(
-                    outline.color,
-                    base_outline.as_ref().map(|stored| stored.0.color),
-                    base_changed,
-                    previous_factor,
-                ),
-            );
-            if base_outline
-                .as_ref()
-                .is_none_or(|stored| stored.0 != authored)
-            {
-                commands.entity(entity).insert(BaseOutlineColor(authored));
-                new_inserted.entry(entity).or_default().outline = Some(authored);
-            }
-            let next = Outline::new(
-                authored.width,
-                authored.offset,
-                dim_color(authored.color, factor),
-            );
-            if *outline != next {
-                *outline = next;
-            }
-        }
-
-        if let Some(mut shadow) = box_shadow {
-            // Layers resolve element by element (see `resolve_authored_color`):
-            // a writer that rebuilt only one layer must not recapture the
-            // still-dimmed sibling layers as authored. An explicit base
-            // write is authoritative for the whole layer list. Layer colours
-            // are resolved per layer; a diverged layer's live geometry is
-            // its authored geometry, a trusted layer keeps the base geometry.
-            let base_changed = base_shadow.as_ref().is_some_and(|stored| {
-                stored.is_changed()
-                    && inserted.get(&entity).and_then(|b| b.shadow.as_ref()) != Some(&stored.0)
-            });
-            let authored = match base_shadow.as_ref() {
-                Some(stored) if base_changed => stored.0.clone(),
-                Some(stored) => BoxShadow(
-                    shadow
-                        .0
-                        .iter()
-                        .enumerate()
-                        .map(|(index, layer)| {
-                            stored.0.0.get(index).map_or(*layer, |base_layer| {
-                                let diverged = previous_factor.is_some_and(|previous| {
-                                    dim_color(base_layer.color, previous) != layer.color
-                                });
-                                if diverged {
-                                    *layer
-                                } else {
-                                    ShadowStyle {
-                                        color: base_layer.color,
-                                        ..*layer
-                                    }
-                                }
-                            })
-                        })
-                        .collect(),
-                ),
-                None => (*shadow).clone(),
-            };
-            if base_shadow
-                .as_ref()
-                .is_none_or(|stored| stored.0 != authored)
-            {
-                commands
-                    .entity(entity)
-                    .insert(BaseBoxShadow(authored.clone()));
-                new_inserted.entry(entity).or_default().shadow = Some(authored.clone());
-            }
-            let next = dim_box_shadow(&authored, factor);
-            if *shadow != next {
-                *shadow = next;
-            }
         }
     }
     *inserted_buf = new_inserted;
+}
+
+/// Dims one entity's colour channels by `factor`, capturing/refining the
+/// authored `Base*` colours exactly as the structural pass always has.
+///
+/// Shared by the structural tier (every visual entity) and the colour-only
+/// tier (only the changed entities, issue #253). `previous_factor` -- the
+/// factor this entity was last dimmed with -- is snapshotted before the
+/// stored [`EffectiveOpacity`] is overwritten with `factor`, because
+/// authored-value resolution compares the live channel against the base
+/// dimmed by it to tell our own write apart from an external rewrite.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one parameter per query channel of the visuals query; grouping them would hide which channel is which"
+)]
+#[allow(
+    clippy::too_many_lines,
+    reason = "the six per-channel capture-and-dim blocks are one authored-colour decision each and read side by side"
+)]
+fn dim_entity(
+    commands: &mut Commands,
+    entity: Entity,
+    factor: f32,
+    effective_opacity: Option<Mut<'_, EffectiveOpacity>>,
+    background: Option<Mut<'_, BackgroundColor>>,
+    border: Option<Mut<'_, BorderColor>>,
+    text_color: Option<Mut<'_, TextColor>>,
+    image: Option<Mut<'_, ImageNode>>,
+    outline: Option<Mut<'_, Outline>>,
+    box_shadow: Option<Mut<'_, BoxShadow>>,
+    base_background: Option<Ref<'_, BaseBackgroundColor>>,
+    base_border: Option<Ref<'_, BaseBorderColor>>,
+    base_text: Option<Ref<'_, BaseTextColor>>,
+    base_image: Option<Ref<'_, BaseImageColor>>,
+    base_outline: Option<Ref<'_, BaseOutlineColor>>,
+    base_shadow: Option<Ref<'_, BaseBoxShadow>>,
+    inserted: &HashMap<Entity, InsertedBases>,
+    new_inserted: &mut HashMap<Entity, InsertedBases>,
+) {
+    let previous_factor = effective_opacity.as_deref().map(|current| current.0);
+    match effective_opacity {
+        Some(mut current) if current.0.total_cmp(&factor) != Ordering::Equal => {
+            current.0 = factor;
+        }
+        Some(_) => {}
+        None => {
+            commands.entity(entity).insert(EffectiveOpacity(factor));
+        }
+    }
+
+    if let Some(mut fill) = background {
+        let base_changed = base_background.as_ref().is_some_and(|stored| {
+            stored.is_changed()
+                && inserted.get(&entity).and_then(|b| b.background) != Some(stored.0)
+        });
+        let authored = resolve_authored_color(
+            fill.0,
+            base_background.as_ref().map(|stored| stored.0),
+            base_changed,
+            previous_factor,
+        );
+        if base_background
+            .as_ref()
+            .is_none_or(|stored| stored.0 != authored)
+        {
+            commands
+                .entity(entity)
+                .insert(BaseBackgroundColor(authored));
+            new_inserted.entry(entity).or_default().background = Some(authored);
+        }
+        let next = dim_color(authored, factor);
+        if fill.0 != next {
+            fill.0 = next;
+        }
+    }
+
+    if let Some(mut colors) = border {
+        let base_changed = base_border.as_ref().is_some_and(|stored| {
+            stored.is_changed() && inserted.get(&entity).and_then(|b| b.border) != Some(stored.0)
+        });
+        let base = base_border.as_ref().map(|stored| stored.0);
+        let authored = BorderColor {
+            top: resolve_authored_color(
+                colors.top,
+                base.map(|stored| stored.top),
+                base_changed,
+                previous_factor,
+            ),
+            right: resolve_authored_color(
+                colors.right,
+                base.map(|stored| stored.right),
+                base_changed,
+                previous_factor,
+            ),
+            bottom: resolve_authored_color(
+                colors.bottom,
+                base.map(|stored| stored.bottom),
+                base_changed,
+                previous_factor,
+            ),
+            left: resolve_authored_color(
+                colors.left,
+                base.map(|stored| stored.left),
+                base_changed,
+                previous_factor,
+            ),
+        };
+        if base_border
+            .as_ref()
+            .is_none_or(|stored| stored.0 != authored)
+        {
+            commands.entity(entity).insert(BaseBorderColor(authored));
+            new_inserted.entry(entity).or_default().border = Some(authored);
+        }
+        let next = BorderColor {
+            top: dim_color(authored.top, factor),
+            right: dim_color(authored.right, factor),
+            bottom: dim_color(authored.bottom, factor),
+            left: dim_color(authored.left, factor),
+        };
+        if *colors != next {
+            *colors = next;
+        }
+    }
+
+    if let Some(mut color) = text_color {
+        let base_changed = base_text.as_ref().is_some_and(|stored| {
+            stored.is_changed() && inserted.get(&entity).and_then(|b| b.text) != Some(stored.0)
+        });
+        let authored = resolve_authored_color(
+            color.0,
+            base_text.as_ref().map(|stored| stored.0),
+            base_changed,
+            previous_factor,
+        );
+        if base_text.as_ref().is_none_or(|stored| stored.0 != authored) {
+            commands.entity(entity).insert(BaseTextColor(authored));
+            new_inserted.entry(entity).or_default().text = Some(authored);
+        }
+        let next = dim_color(authored, factor);
+        if color.0 != next {
+            color.0 = next;
+        }
+    }
+
+    if let Some(mut image) = image {
+        let base_changed = base_image.as_ref().is_some_and(|stored| {
+            stored.is_changed() && inserted.get(&entity).and_then(|b| b.image) != Some(stored.0)
+        });
+        let authored = resolve_authored_color(
+            image.color,
+            base_image.as_ref().map(|stored| stored.0),
+            base_changed,
+            previous_factor,
+        );
+        if base_image
+            .as_ref()
+            .is_none_or(|stored| stored.0 != authored)
+        {
+            commands.entity(entity).insert(BaseImageColor(authored));
+            new_inserted.entry(entity).or_default().image = Some(authored);
+        }
+        let next = dim_color(authored, factor);
+        if image.color != next {
+            image.color = next;
+        }
+    }
+
+    if let Some(mut outline) = outline {
+        // Geometry is never dimmed, so the live width/offset are the
+        // authored geometry; only the colour goes through base capture.
+        let base_changed = base_outline.as_ref().is_some_and(|stored| {
+            stored.is_changed() && inserted.get(&entity).and_then(|b| b.outline) != Some(stored.0)
+        });
+        let authored = Outline::new(
+            outline.width,
+            outline.offset,
+            resolve_authored_color(
+                outline.color,
+                base_outline.as_ref().map(|stored| stored.0.color),
+                base_changed,
+                previous_factor,
+            ),
+        );
+        if base_outline
+            .as_ref()
+            .is_none_or(|stored| stored.0 != authored)
+        {
+            commands.entity(entity).insert(BaseOutlineColor(authored));
+            new_inserted.entry(entity).or_default().outline = Some(authored);
+        }
+        let next = Outline::new(
+            authored.width,
+            authored.offset,
+            dim_color(authored.color, factor),
+        );
+        if *outline != next {
+            *outline = next;
+        }
+    }
+
+    if let Some(mut shadow) = box_shadow {
+        // Layers resolve element by element (see `resolve_authored_color`):
+        // a writer that rebuilt only one layer must not recapture the
+        // still-dimmed sibling layers as authored. An explicit base
+        // write is authoritative for the whole layer list. Layer colours
+        // are resolved per layer; a diverged layer's live geometry is
+        // its authored geometry, a trusted layer keeps the base geometry.
+        let base_changed = base_shadow.as_ref().is_some_and(|stored| {
+            stored.is_changed()
+                && inserted.get(&entity).and_then(|b| b.shadow.as_ref()) != Some(&stored.0)
+        });
+        let authored = match base_shadow.as_ref() {
+            Some(stored) if base_changed => stored.0.clone(),
+            Some(stored) => BoxShadow(
+                shadow
+                    .0
+                    .iter()
+                    .enumerate()
+                    .map(|(index, layer)| {
+                        stored.0.0.get(index).map_or(*layer, |base_layer| {
+                            let diverged = previous_factor.is_some_and(|previous| {
+                                dim_color(base_layer.color, previous) != layer.color
+                            });
+                            if diverged {
+                                *layer
+                            } else {
+                                ShadowStyle {
+                                    color: base_layer.color,
+                                    ..*layer
+                                }
+                            }
+                        })
+                    })
+                    .collect(),
+            ),
+            None => (*shadow).clone(),
+        };
+        if base_shadow
+            .as_ref()
+            .is_none_or(|stored| stored.0 != authored)
+        {
+            commands
+                .entity(entity)
+                .insert(BaseBoxShadow(authored.clone()));
+            new_inserted.entry(entity).or_default().shadow = Some(authored.clone());
+        }
+        let next = dim_box_shadow(&authored, factor);
+        if *shadow != next {
+            *shadow = next;
+        }
+    }
 }
 
 /// Resolve phase of [`propagate_opacity_system`].
@@ -826,7 +997,7 @@ pub struct OpacityPropagationSet;
 #[cfg(test)]
 mod tests {
     use super::{
-        BaseBoxShadow, BaseOutlineColor, EffectiveOpacity, Opacity, UiOpacity,
+        BaseBackgroundColor, BaseBoxShadow, BaseOutlineColor, EffectiveOpacity, Opacity, UiOpacity,
         effective_opacity_of, propagate_opacity_system,
     };
     use crate::core::IntoUiElement as _;
@@ -836,7 +1007,8 @@ mod tests {
     use bevy::ecs::entity::Entity;
     use bevy::ecs::hierarchy::ChildOf;
     use bevy::ecs::system::Query;
-    use bevy::ui::{BackgroundColor, BoxShadow, Outline, ShadowStyle, Val};
+    use bevy::text::TextColor;
+    use bevy::ui::{BackgroundColor, BorderColor, BoxShadow, Outline, ShadowStyle, Val};
     use std::sync::{Arc, Mutex};
 
     fn opacity_app() -> App {
@@ -859,6 +1031,14 @@ mod tests {
         let mut entity_mut = app.world_mut().entity_mut(entity);
         let mut opacity = entity_mut.get_mut::<UiOpacity>().expect("root opacity");
         opacity.0 = value;
+    }
+
+    fn reset_opacity_visits() {
+        super::OPACITY_ENTITY_VISITS.with(|visits| visits.set(0));
+    }
+
+    fn opacity_visits() -> usize {
+        super::OPACITY_ENTITY_VISITS.with(std::cell::Cell::get)
     }
 
     fn effective(app: &App, entity: Entity) -> f32 {
@@ -892,9 +1072,7 @@ mod tests {
         assert!((background_alpha(&app, child) - 0.5).abs() < 1e-4);
         assert!((effective(&app, child) - 0.5).abs() < 1e-4);
         assert!(
-            app.world()
-                .get::<super::BaseBackgroundColor>(child)
-                .is_some(),
+            app.world().get::<BaseBackgroundColor>(child).is_some(),
             "the authored colour is captured before dimming"
         );
 
@@ -1130,6 +1308,309 @@ mod tests {
         assert!((first.color.to_srgba().alpha - 0.8).abs() < 1e-4);
         let second = shadow.0.get(1).expect("second shadow layer");
         assert!((second.color.to_srgba().alpha - 0.4).abs() < 1e-4);
+    }
+
+    #[test]
+    fn plain_colour_change_visits_only_the_changed_entity() {
+        // Issue #253: a colour change on an entity outside every opacity
+        // subtree must not rebuild factors or visit the rest of the tree.
+        // The visit counter is the work metric: before the fix this frame
+        // examined every visual entity (~400 here).
+        let mut app = opacity_app();
+        let (root, dimmed_child, animated, static_child) = {
+            let mut commands = app.world_mut().commands();
+            let root = Opacity::new(0.5).spawn_into(&mut commands, None);
+            let dimmed_child = commands
+                .spawn((
+                    BackgroundColor(Color::srgba(0.0, 0.0, 1.0, 1.0)),
+                    ChildOf(root),
+                ))
+                .id();
+            let plain_root = commands.spawn_empty().id();
+            let animated = commands
+                .spawn((
+                    BackgroundColor(Color::srgba(0.0, 1.0, 0.0, 1.0)),
+                    ChildOf(plain_root),
+                ))
+                .id();
+            let static_child = commands
+                .spawn((
+                    BackgroundColor(Color::srgba(1.0, 1.0, 0.0, 1.0)),
+                    ChildOf(plain_root),
+                ))
+                .id();
+            for _ in 0..400 {
+                commands.spawn((
+                    BackgroundColor(Color::srgba(0.25, 0.25, 0.25, 1.0)),
+                    ChildOf(plain_root),
+                ));
+            }
+            app.world_mut().flush();
+            (root, dimmed_child, animated, static_child)
+        };
+        let _ = root;
+        for _ in 0..3 {
+            app.update();
+        }
+        assert!((background_alpha(&app, dimmed_child) - 0.5).abs() < 1e-4);
+
+        // One plain colour change: exactly the changed entity is visited,
+        // its colour is left alone (factor 1.0, no base capture), and no
+        // static node is touched.
+        reset_opacity_visits();
+        app.world_mut()
+            .get_mut::<BackgroundColor>(animated)
+            .expect("animated background")
+            .0 = Color::srgba(1.0, 0.0, 0.0, 1.0);
+        app.update();
+        assert_eq!(
+            opacity_visits(),
+            1,
+            "plain colour change must visit only the changed entity"
+        );
+        assert!((background_alpha(&app, animated) - 1.0).abs() < 1e-4);
+        assert!(
+            app.world().get::<BaseBackgroundColor>(animated).is_none(),
+            "plain nodes are never captured"
+        );
+        assert!(
+            app.world()
+                .get::<BaseBackgroundColor>(static_child)
+                .is_none(),
+            "static plain nodes are never captured"
+        );
+        assert!((background_alpha(&app, dimmed_child) - 0.5).abs() < 1e-4);
+
+        // A host rewrite under the opacity subtree still recaptures and
+        // dims, visiting only that entity (plus its one settling frame,
+        // when its own base/effective writes land).
+        app.world_mut()
+            .get_mut::<BackgroundColor>(dimmed_child)
+            .expect("dimmed background")
+            .0 = Color::srgba(1.0, 0.0, 0.0, 1.0);
+        app.update();
+        app.update();
+        assert!(
+            opacity_visits() <= 3,
+            "dimmed rewrite must stay local, visited {} entities",
+            opacity_visits()
+        );
+        let red = app
+            .world()
+            .get::<BackgroundColor>(dimmed_child)
+            .expect("dimmed background")
+            .0
+            .to_srgba();
+        assert!(
+            (red.red - 1.0).abs() < 1e-4 && (red.alpha - 0.5).abs() < 1e-4,
+            "new authored red, dimmed, got {red:?}"
+        );
+        assert_eq!(
+            app.world()
+                .get::<BaseBackgroundColor>(dimmed_child)
+                .expect("recaptured base")
+                .0,
+            Color::srgba(1.0, 0.0, 0.0, 1.0),
+            "the base follows the host rewrite"
+        );
+    }
+
+    #[test]
+    fn colour_components_added_later_to_a_dimmed_entity_are_dimmed() {
+        let mut app = opacity_app();
+        let (root, child, bare_child) = {
+            let mut commands = app.world_mut().commands();
+            let root = Opacity::new(0.5).spawn_into(&mut commands, None);
+            let child = commands
+                .spawn((
+                    BackgroundColor(Color::srgba(0.0, 0.0, 1.0, 1.0)),
+                    ChildOf(root),
+                ))
+                .id();
+            // No visual component at all yet: not even in the visuals
+            // query, so no `EffectiveOpacity` is inserted for it either.
+            let bare_child = commands.spawn(ChildOf(root)).id();
+            app.world_mut().flush();
+            (root, child, bare_child)
+        };
+        let _ = root;
+        for _ in 0..3 {
+            app.update();
+        }
+        assert!((background_alpha(&app, child) - 0.5).abs() < 1e-4);
+
+        // Colour components inserted after settling count as changed and
+        // must be captured and dimmed by the colour-only tier.
+        app.world_mut().entity_mut(child).insert((
+            BorderColor::all(Color::srgba(1.0, 0.0, 0.0, 1.0)),
+            TextColor(Color::srgba(0.0, 1.0, 0.0, 1.0)),
+        ));
+        app.world_mut()
+            .entity_mut(bare_child)
+            .insert(BackgroundColor(Color::srgba(1.0, 1.0, 0.0, 1.0)));
+        for _ in 0..2 {
+            app.update();
+        }
+
+        let border = app
+            .world()
+            .get::<BorderColor>(child)
+            .expect("later border")
+            .top
+            .to_srgba();
+        assert!(
+            (border.red - 1.0).abs() < 1e-4 && (border.alpha - 0.5).abs() < 1e-4,
+            "later-added border dimmed, got {border:?}"
+        );
+        let text = app
+            .world()
+            .get::<TextColor>(child)
+            .expect("later text colour")
+            .0
+            .to_srgba();
+        assert!(
+            (text.green - 1.0).abs() < 1e-4 && (text.alpha - 0.5).abs() < 1e-4,
+            "later-added text colour dimmed, got {text:?}"
+        );
+        assert!(
+            app.world().get::<super::BaseBorderColor>(child).is_some(),
+            "later-added border is captured"
+        );
+        assert!((background_alpha(&app, bare_child) - 0.5).abs() < 1e-4);
+        assert!((effective(&app, bare_child) - 0.5).abs() < 1e-4);
+    }
+
+    #[test]
+    fn reparent_detach_and_despawn_keep_the_dimming_correct() {
+        let mut app = opacity_app();
+        let (root, child, plain_child) = {
+            let mut commands = app.world_mut().commands();
+            let root = Opacity::new(0.5).spawn_into(&mut commands, None);
+            let child = commands
+                .spawn((
+                    BackgroundColor(Color::srgba(0.0, 0.0, 1.0, 1.0)),
+                    ChildOf(root),
+                ))
+                .id();
+            let plain_root = commands.spawn_empty().id();
+            let plain_child = commands
+                .spawn((
+                    BackgroundColor(Color::srgba(1.0, 0.0, 0.0, 1.0)),
+                    ChildOf(plain_root),
+                ))
+                .id();
+            app.world_mut().flush();
+            (root, child, plain_child)
+        };
+        for _ in 0..2 {
+            app.update();
+        }
+        assert!((background_alpha(&app, child) - 0.5).abs() < 1e-4);
+        assert!((background_alpha(&app, plain_child) - 1.0).abs() < 1e-4);
+
+        // Detach: authored colour restored from the captured base.
+        app.world_mut().entity_mut(child).remove::<ChildOf>();
+        app.update();
+        assert!((background_alpha(&app, child) - 1.0).abs() < 1e-4);
+        assert!((effective(&app, child) - 1.0).abs() < 1e-4);
+
+        // Reattach under the same opacity: dimmed again from the base.
+        app.world_mut().entity_mut(child).insert(ChildOf(root));
+        app.update();
+        assert!((background_alpha(&app, child) - 0.5).abs() < 1e-4);
+
+        // A plain node reparented into the subtree is captured and dimmed.
+        app.world_mut()
+            .entity_mut(plain_child)
+            .insert(ChildOf(root));
+        app.update();
+        assert!((background_alpha(&app, plain_child) - 0.5).abs() < 1e-4);
+        assert_eq!(
+            app.world()
+                .get::<BaseBackgroundColor>(plain_child)
+                .expect("captured on reparent")
+                .0,
+            Color::srgba(1.0, 0.0, 0.0, 1.0)
+        );
+
+        // Despawn one dimmed node: the sibling keeps following the root.
+        app.world_mut().despawn(child);
+        set_opacity(&mut app, root, 0.25);
+        app.update();
+        assert!(
+            app.world().get::<BackgroundColor>(child).is_none(),
+            "despawned node is gone"
+        );
+        assert!((background_alpha(&app, plain_child) - 0.25).abs() < 1e-4);
+    }
+
+    #[test]
+    fn host_seeded_base_wins_and_post_removal_rewrites_stay_authored() {
+        let mut app = opacity_app();
+        let (root, child) = {
+            let mut commands = app.world_mut().commands();
+            let root = Opacity::new(0.5).spawn_into(&mut commands, None);
+            let child = commands
+                .spawn((
+                    BackgroundColor(Color::srgba(0.0, 0.0, 1.0, 1.0)),
+                    ChildOf(root),
+                ))
+                .id();
+            app.world_mut().flush();
+            (root, child)
+        };
+        for _ in 0..3 {
+            app.update();
+        }
+
+        // A direct `Base*` write is an explicit host seed: it wins over
+        // the captured base on the colour-only tier too.
+        app.world_mut()
+            .entity_mut(child)
+            .insert(BaseBackgroundColor(Color::srgba(0.0, 1.0, 0.0, 1.0)));
+        app.update();
+        let green = app
+            .world()
+            .get::<BackgroundColor>(child)
+            .expect("seeded background")
+            .0
+            .to_srgba();
+        assert!(
+            (green.green - 1.0).abs() < 1e-4 && (green.alpha - 0.5).abs() < 1e-4,
+            "host-seeded base, dimmed, got {green:?}"
+        );
+
+        // Removing `UiOpacity` restores the seeded colour; a later host
+        // rewrite at the leftover factor 1.0 recaptures as authored, and
+        // re-adding an opacity dims the new colour from that base.
+        app.world_mut().entity_mut(root).remove::<UiOpacity>();
+        app.update();
+        assert!((background_alpha(&app, child) - 1.0).abs() < 1e-4);
+        app.world_mut()
+            .get_mut::<BackgroundColor>(child)
+            .expect("background")
+            .0 = Color::srgba(1.0, 0.0, 0.0, 1.0);
+        app.update();
+        assert_eq!(
+            app.world()
+                .get::<BaseBackgroundColor>(child)
+                .expect("recaptured base")
+                .0,
+            Color::srgba(1.0, 0.0, 0.0, 1.0),
+            "post-removal rewrite becomes the authored base"
+        );
+        app.world_mut().entity_mut(root).insert(UiOpacity(0.5));
+        app.update();
+        let red = app
+            .world()
+            .get::<BackgroundColor>(child)
+            .expect("re-dimmed background")
+            .0
+            .to_srgba();
+        assert!(
+            (red.red - 1.0).abs() < 1e-4 && (red.alpha - 0.5).abs() < 1e-4,
+            "re-added opacity dims the new base, got {red:?}"
+        );
     }
 
     #[test]
