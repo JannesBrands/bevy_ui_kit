@@ -458,3 +458,28 @@ fn wp7_fractional_elastic_stretches_between_tabs() {
     }
     let _ = Overflow::clip();
 }
+
+/// The indicator of the first tab has the width of its label from the start,
+/// not only after a selection (`material/tabs.dart` › `_IndicatorPainter`
+/// measures on every layout).
+#[test]
+fn the_resting_indicator_takes_the_label_width_after_layout() {
+    let mut app = test_app_with_ui();
+    install_test_font(&mut app);
+    let _ = spawn_ui(&mut app, |parent, theme| {
+        Md3Tabs::new(["Longer", "B"]).spawn(parent, theme)
+    });
+    for _ in 0..4 {
+        app.update();
+    }
+    let tab = tab_items(&mut app)[0].0;
+    let label = laid_out_rect(&app, label_node(&app, tab).expect("label"));
+    let indicator = laid_out_rect(&app, indicator_of(&app, tab).expect("indicator"));
+    assert!(label.width() > 40.0, "the label is measured");
+    assert!(
+        (indicator.width() - label.width()).abs() <= 1.0,
+        "indicator {} dp, label {} dp",
+        indicator.width(),
+        label.width()
+    );
+}

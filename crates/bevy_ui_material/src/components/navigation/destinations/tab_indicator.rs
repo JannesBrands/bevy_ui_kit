@@ -23,6 +23,7 @@ use crate::foundations::theme::{
 use crate::{f32_to_usize, usize_to_f32};
 use bevy::color::{Color, Mix};
 use bevy::ecs::change_detection::DetectChanges as _;
+use bevy::ecs::change_detection::DetectChangesMut as _;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::observer::On;
@@ -498,6 +499,7 @@ pub(crate) fn advance_tab_indicator_animations_system(
     )>,
     mut layout_cache: Local<HashMap<Entity, (u64, TabLayout)>>,
     mut seen_strips: Local<Vec<Entity>>,
+    mut measured_strips: Local<Vec<Entity>>,
 ) {
     let Some(theme) = theme else {
         return;
@@ -523,6 +525,8 @@ pub(crate) fn advance_tab_indicator_animations_system(
     // every `ComputedNode` reader in this crate has; moving this system
     // to a post-layout schedule is a core scheduling decision.
     seen_strips.clear();
+    // Strips whose resting indicator has to follow a new measurement.
+    measured_strips.clear();
     for (strip, state, style, tracker, viewport, scroll, _, strip_node) in &mut strips {
         seen_strips.push(strip);
         let mut viewport = viewport;
@@ -569,6 +573,9 @@ pub(crate) fn advance_tab_indicator_animations_system(
             ) {
                 (Some(fp), Some(layout)) => {
                     layout_cache.insert(strip, (fp, layout));
+                    if state.fractional_value.is_none() {
+                        measured_strips.push(strip);
+                    }
                 }
                 _ => {
                     layout_cache.remove(&strip);
@@ -611,6 +618,8 @@ pub(crate) fn advance_tab_indicator_animations_system(
                     &mut commands,
                 );
             }
+            // The repaint above owns the geometry in this frame.
+            measured_strips.retain(|measured| *measured != strip);
             tracker.selected_index = state.selected_index;
             tracker.variant = state.variant;
             tracker.scrollable = state.scrollable;
@@ -626,6 +635,30 @@ pub(crate) fn advance_tab_indicator_animations_system(
             continue;
         };
         let fill = *fill;
+        // The tabs are only measured after their first layout, and again when
+        // a label or the strip changes its size.
+        let mut node = node;
+        if slide.is_none()
+            && let Some(node) = node.as_mut()
+            && let Ok(tab) = parents.get(entity).map(ChildOf::parent)
+            && let Ok(strip) = parents.get(tab).map(ChildOf::parent)
+            && measured_strips.contains(&strip)
+            && let Some((_, layout)) = layout_cache.get(&strip)
+            && let Ok((item, _)) = visuals.tab_nodes.get(tab)
+            && let Ok((_, state, style, ..)) = strips.get(strip)
+        {
+            let style = style.copied().unwrap_or_default();
+            let mut resting = (**node).clone();
+            reset_tab_indicator_node(
+                &mut resting,
+                state.variant,
+                style.indicator_size,
+                layout.rect_for(item.index),
+                style.resolved_label_padding_dp(),
+                style.resolved_indicator_padding_x_dp(),
+            );
+            node.set_if_neq(resting);
+        }
         // `TickerMode` gate (ANIM-15/MOT-01): a muted tab strip keeps its
         // painted indicator geometry/colour while slide and colour clocks
         // accrue wall time; resume jumps to the accrued position. Discrete

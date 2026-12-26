@@ -37,8 +37,8 @@ fn tabs_indicator_geometry_matches_the_flutter_gallery() {
         .entity(indicator)
         .get::<Node>()
         .expect("indicator");
-    // The gallery paints a centred 24 dp bar with 3 dp top corners
-    // (`_PrimaryTabIndicatorPainter`), not a label-width underline.
+    // Without a measured label the bar is the centred 24 dp fallback with
+    // 3 dp top corners.
     assert_eq!(node.width, Val::Px(24.0));
     assert_eq!(node.height, Val::Px(3.0));
     assert_eq!(node.border_radius, BorderRadius::px(3.0, 3.0, 0.0, 0.0));
@@ -52,8 +52,8 @@ fn tabs_indicator_geometry_matches_the_flutter_gallery() {
     assert_eq!(node.bottom, Val::Px(0.0));
     assert_eq!(node.margin.left, Val::Px(-12.0));
 
-    // The indicator is a painted overlay: re-laying out the label to any width
-    // must not resize or reposition it.
+    // Primary indicators have the label size by default
+    // (`_TabsPrimaryDefaultsM3`), so a new measurement resizes the bar.
     app.world_mut()
         .entity_mut(label)
         .get_mut::<ComputedNode>()
@@ -65,7 +65,8 @@ fn tabs_indicator_geometry_matches_the_flutter_gallery() {
         .entity(indicator)
         .get::<Node>()
         .expect("indicator");
-    assert_eq!(node.width, Val::Px(24.0));
+    assert_eq!(node.width, Val::Px(70.0));
+    assert_eq!(node.margin.left, Val::Px(-35.0));
 
     // Secondary tabs keep `TabBarIndicatorSize.tab`: a 2 dp line inset by the
     // tab's 16 dp content padding, also painted above the strip.
