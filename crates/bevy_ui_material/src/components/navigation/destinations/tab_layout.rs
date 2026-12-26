@@ -610,7 +610,10 @@ pub(super) fn sync_tab_indicator_token(
 }
 
 #[cfg(test)]
-#[allow(clippy::expect_used, reason = "unit-test fixture rect must exist; failure is a test failure")]
+#[allow(
+    clippy::expect_used,
+    reason = "unit-test fixture rect must exist; failure is a test failure"
+)]
 mod tests {
     use super::{
         Md3TabIndicatorSize, Md3TabsVariant, TabLayout, TabLayoutRect, indicator_rect_elastic_tap,
@@ -681,8 +684,10 @@ mod tests {
         assert_eq!(rect(&layout, 0, 2, 0.0), (40.0, 40.0));
         assert_eq!(rect(&layout, 0, 2, 2.0), (280.0, 40.0));
         let (left, width) = rect(&layout, 0, 1, 0.5759);
-        assert!((left - 120.0f32.mul_add(0.382, 40.0)).abs() < 0.5, "left {left}");
+        assert!(
+            (left - 120.0f32.mul_add(0.382, 40.0)).abs() < 0.5,
+            "left {left}"
+        );
         assert!((width - 120.0f32.mul_add(0.786 - 0.382, 40.0)).abs() < 1.0);
     }
 }
-

@@ -33,8 +33,7 @@ fn real_touch_press_and_release_leaves_no_hover_on_tab() {
     // The harness primes one update before this plugin lands, so its
     // `Startup` mouse-pointer spawn already ran; spawn it by hand like
     // a running app's `DefaultPlugins` would.
-    app.world_mut()
-        .spawn(PointerId::Mouse);
+    app.world_mut().spawn(PointerId::Mouse);
     let window = app
         .world_mut()
         .spawn((bevy::window::Window::default(), bevy::window::PrimaryWindow))

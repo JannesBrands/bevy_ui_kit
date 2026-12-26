@@ -25,11 +25,11 @@ use bevy::ui::{BackgroundColor, ComputedNode, Overflow, ScrollPosition, UiRect, 
 use bevy::ui_widgets::{ScrollArea, SelectedTab, ValueChange};
 use bevy_ui_foundation::ScrollViewState;
 
+use bevy_ui_material::Md3RippleState;
 use bevy_ui_material::SemanticToken;
 use bevy_ui_material::components::navigation::{
     Md3NavigationState, Md3Tabs, Md3TabsState, Md3TabsVariant,
 };
-use bevy_ui_material::Md3RippleState;
 use bevy_ui_material::effects::Md3StackedHighlights;
 
 use bevy_ui_material::core::layout::Md3ScrollViewport;
