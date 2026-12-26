@@ -11,7 +11,7 @@ use super::point::{DISTANCE_EPSILON, direction, interpolate_point, rotate90};
 /// smoothing amount in `0..=1` extending the round arc into flanking
 /// curves toward the adjacent edges.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct CornerRounding {
+pub(crate) struct CornerRounding {
     /// Radius of the rounding circle.
     pub radius: f32,
     /// Flanking-curve smoothing in `0..=1`.
@@ -20,24 +20,18 @@ pub struct CornerRounding {
 
 impl CornerRounding {
     /// Sharp, unrounded corner.
-    pub const UNROUNDED: Self = Self {
+    pub(crate) const UNROUNDED: Self = Self {
         radius: 0.0,
         smoothing: 0.0,
     };
 
     /// Rounding with no smoothing.
     #[must_use]
-    pub const fn new(radius: f32) -> Self {
+    pub(crate) const fn new(radius: f32) -> Self {
         Self {
             radius,
             smoothing: 0.0,
         }
-    }
-
-    /// Rounding with flanking-curve smoothing.
-    #[must_use]
-    pub const fn with_smoothing(radius: f32, smoothing: f32) -> Self {
-        Self { radius, smoothing }
     }
 }
 

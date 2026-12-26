@@ -9,6 +9,11 @@
 //! smoothing, star/circle constructors, transforms and bounds, cubic
 //! measuring, feature matching, and morph matching by outline progress.
 
+#![allow(
+    clippy::redundant_pub_crate,
+    reason = "the module is private to the crate and the lint `unreachable_pub` forbids plain `pub`"
+)]
+
 mod corner;
 mod cubic;
 mod feature;
@@ -19,9 +24,6 @@ mod point;
 mod rounded;
 mod shapes;
 
-pub use corner::CornerRounding;
-pub use cubic::Cubic;
-pub use feature::Feature;
-pub use morph::Morph;
-pub use rounded::RoundedPolygon;
-pub use shapes::{calculate_scale_factor, loading_shapes};
+pub(crate) use cubic::Cubic;
+pub(crate) use morph::Morph;
+pub(crate) use shapes::{calculate_scale_factor, loading_shapes};

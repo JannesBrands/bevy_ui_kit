@@ -9,7 +9,7 @@ use super::point::{DISTANCE_EPSILON, direction, interpolate, rotate90};
 /// One cubic Bézier curve: anchor, control, control, anchor points,
 /// stored as eight `f32` values `[x0, y0, cx0, cy0, cx1, cy1, x1, y1]`.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Cubic {
+pub(crate) struct Cubic {
     /// The eight point values.
     pub points: [f32; 8],
 }
@@ -17,7 +17,7 @@ pub struct Cubic {
 impl Cubic {
     /// Creates a cubic from its eight point values.
     #[must_use]
-    pub const fn new(
+    pub(crate) const fn new(
         anchor0_x: f32,
         anchor0_y: f32,
         control0_x: f32,
@@ -37,31 +37,31 @@ impl Cubic {
 
     /// First anchor point.
     #[must_use]
-    pub const fn anchor0(self) -> Vec2 {
+    pub(crate) const fn anchor0(self) -> Vec2 {
         Vec2::new(self.points[0], self.points[1])
     }
 
     /// First control point.
     #[must_use]
-    pub const fn control0(self) -> Vec2 {
+    pub(crate) const fn control0(self) -> Vec2 {
         Vec2::new(self.points[2], self.points[3])
     }
 
     /// Second control point.
     #[must_use]
-    pub const fn control1(self) -> Vec2 {
+    pub(crate) const fn control1(self) -> Vec2 {
         Vec2::new(self.points[4], self.points[5])
     }
 
     /// Second anchor point.
     #[must_use]
-    pub const fn anchor1(self) -> Vec2 {
+    pub(crate) const fn anchor1(self) -> Vec2 {
         Vec2::new(self.points[6], self.points[7])
     }
 
     /// Point on the curve at parameter `t`.
     #[must_use]
-    pub const fn point_on_curve(self, t: f32) -> Vec2 {
+    pub(crate) const fn point_on_curve(self, t: f32) -> Vec2 {
         let u = 1.0 - t;
         Vec2::new(
             self.points[6].mul_add(
@@ -83,14 +83,14 @@ impl Cubic {
 
     /// Whether both anchors coincide (within epsilon).
     #[must_use]
-    pub const fn zero_length(self) -> bool {
+    pub(crate) const fn zero_length(self) -> bool {
         (self.points[0] - self.points[6]).abs() < DISTANCE_EPSILON
             && (self.points[1] - self.points[7]).abs() < DISTANCE_EPSILON
     }
 
     /// Splits the curve at parameter `t` (de Casteljau).
     #[must_use]
-    pub fn split(self, t: f32) -> (Self, Self) {
+    pub(crate) fn split(self, t: f32) -> (Self, Self) {
         let u = 1.0 - t;
         let on_curve = self.point_on_curve(t);
         let p = self.points;
@@ -120,15 +120,16 @@ impl Cubic {
 
     /// The same curve traversed backwards.
     #[must_use]
-    pub const fn reverse(self) -> Self {
+    pub(crate) const fn reverse(self) -> Self {
         let p = self.points;
         Self::new(p[6], p[7], p[4], p[5], p[2], p[3], p[0], p[1])
     }
 
+    #[cfg(test)]
     /// Linear interpolation of every point value.
     /// Pointwise linear interpolation toward `other`.
     #[must_use]
-    pub const fn interpolate(self, other: Self, progress: f32) -> Self {
+    pub(crate) const fn interpolate(self, other: Self, progress: f32) -> Self {
         let mut points = [0.0; 8];
         let mut i = 0;
         while i < 8 {
@@ -140,7 +141,7 @@ impl Cubic {
 
     /// Applies `f` to all four points.
     #[must_use]
-    pub fn transformed(self, f: impl Fn(Vec2) -> Vec2) -> Self {
+    pub(crate) fn transformed(self, f: impl Fn(Vec2) -> Vec2) -> Self {
         let pts = [
             f(self.anchor0()),
             f(self.control0()),
@@ -155,7 +156,7 @@ impl Cubic {
     /// Approximate bounds `[left, top, right, bottom]` over all anchors
     /// and control points.
     #[must_use]
-    pub fn bounds_approx(self) -> [f32; 4] {
+    pub(crate) fn bounds_approx(self) -> [f32; 4] {
         let xs = [
             self.points[0],
             self.points[2],
@@ -178,7 +179,7 @@ impl Cubic {
 
     /// Straight line from `(x0, y0)` to `(x1, y1)` as a cubic.
     #[must_use]
-    pub fn straight_line(x0: f32, y0: f32, x1: f32, y1: f32) -> Self {
+    pub(crate) fn straight_line(x0: f32, y0: f32, x1: f32, y1: f32) -> Self {
         Self::new(
             x0,
             y0,
@@ -194,7 +195,14 @@ impl Cubic {
     /// Cubic approximating the smaller circular arc around `(center_x,
     /// center_y)` from `(x0, y0)` to `(x1, y1)`.
     #[must_use]
-    pub fn circular_arc(center_x: f32, center_y: f32, x0: f32, y0: f32, x1: f32, y1: f32) -> Self {
+    pub(crate) fn circular_arc(
+        center_x: f32,
+        center_y: f32,
+        x0: f32,
+        y0: f32,
+        x1: f32,
+        y1: f32,
+    ) -> Self {
         let p0d = direction(Vec2::new(x0 - center_x, y0 - center_y));
         let p1d = direction(Vec2::new(x1 - center_x, y1 - center_y));
         let rotated_p0 = rotate90(p0d);

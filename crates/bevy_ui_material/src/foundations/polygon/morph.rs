@@ -12,14 +12,14 @@ use super::rounded::RoundedPolygon;
 /// both outlines correspond pair by pair. Interpolating a pair at any
 /// progress (including outside `0..=1`) gives the morphed outline.
 #[derive(Debug, Clone)]
-pub struct Morph {
+pub(crate) struct Morph {
     pairs: Vec<(Cubic, Cubic)>,
 }
 
 impl Morph {
     /// Matches the two polygons' cubics pair by pair.
     #[must_use]
-    pub fn new(start: &RoundedPolygon, end: &RoundedPolygon) -> Self {
+    pub(crate) fn new(start: &RoundedPolygon, end: &RoundedPolygon) -> Self {
         Self {
             pairs: match_polygons(start, end),
         }
@@ -27,13 +27,14 @@ impl Morph {
 
     /// Matched `(start, end)` cubic pairs.
     #[must_use]
-    pub fn pairs(&self) -> &[(Cubic, Cubic)] {
+    pub(crate) fn pairs(&self) -> &[(Cubic, Cubic)] {
         &self.pairs
     }
 
+    #[cfg(test)]
     /// Interpolated cubics at `progress`, closed into a loop.
     #[must_use]
-    pub fn as_cubics(&self, progress: f32) -> Vec<Cubic> {
+    pub(crate) fn as_cubics(&self, progress: f32) -> Vec<Cubic> {
         let mut out: Vec<Cubic> = Vec::with_capacity(self.pairs.len());
         let mut first: Option<Cubic> = None;
         let mut last: Option<Cubic> = None;
