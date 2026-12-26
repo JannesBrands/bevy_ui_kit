@@ -7,8 +7,8 @@
 //! around a 40 dp surface were dead click area.
 
 use super::common::{
-    assert_close, children_of, current_theme, hit_data, painted_of, pointer_at, root, test_app,
-    test_app_with_ui,
+    assert_close, children_of, current_theme, hit_data, install_test_font, painted_of, pointer_at,
+    root, test_app, test_app_with_ui,
 };
 
 use super::{hover, observe_activate};
@@ -26,8 +26,8 @@ use bevy::ui_widgets::Button as UiWidgetButton;
 
 use bevy_ui_material::Md3ActionPaintedSurface;
 use bevy_ui_material::components::actions::{
-    ExtendedFab, Md3ButtonIcon, Md3ButtonVariant, Md3CommonButton, Md3ExtendedFab, Md3Fab,
-    Md3FabSize, Md3IconButton, Md3IconButtonVariant, Md3TapTargetSize,
+    CommonButton, ExtendedFab, Md3ButtonIcon, Md3ButtonVariant, Md3CommonButton, Md3ExtendedFab,
+    Md3Fab, Md3FabSize, Md3IconButton, Md3IconButtonVariant, Md3TapTargetSize,
 };
 use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::core::interaction::Md3InteractionState;
@@ -435,4 +435,172 @@ fn wp2_small_explicit_minimum_width_does_not_inflate_the_footprint() {
     // 48 dp footprint with the painted surface centred.
     assert_close(root_size.y, 48.0, 0.01, "footprint height floors at 48");
     assert_close(painted_size.y, 40.0, 0.01, "painted height stays 40");
+}
+
+/// Issue #240: a common button in a stretched column (Flutter's
+/// `Column(crossAxisAlignment: stretch)` / `SizedBox(width: double.infinity)`
+/// around a `FilledButton`) fills the width — the *painted* surface follows
+/// the root width, not just the transparent tap target. Without a width
+/// preset the surface keeps its Flutter intrinsic size (the hug assertions
+/// in the WP-2 layout test above), and the 48 dp footprint still centres
+/// the 40 dp painted height vertically.
+#[test]
+fn common_button_painted_surface_follows_the_root_width() {
+    use bevy::prelude::FlexDirection;
+
+    let mut app = test_app_with_ui();
+    install_test_font(&mut app);
+    let theme = current_theme(&app);
+
+    // A 280 dp panel column that stretches its children, like a Flutter
+    // `Column(crossAxisAlignment: CrossAxisAlignment.stretch)`.
+    let panel = app
+        .world_mut()
+        .spawn(Node {
+            width: Val::Px(280.0),
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Stretch,
+            ..Node::default()
+        })
+        .id();
+    let stretched = {
+        let mut commands = app.world_mut().commands();
+        Md3CommonButton::new("Save")
+            .icon(Md3IconId::Add)
+            .spawn(&mut commands, panel, &theme)
+    };
+    // A non-stretching panel where the host sets the root width itself
+    // (issue #240: `Node.width = Val::Percent(100.0)` on the spawned root).
+    let percent_panel = app
+        .world_mut()
+        .spawn(Node {
+            width: Val::Px(280.0),
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::FlexStart,
+            ..Node::default()
+        })
+        .id();
+    let percent = {
+        let mut commands = app.world_mut().commands();
+        Md3CommonButton::new("Save").spawn(&mut commands, percent_panel, &theme)
+    };
+    let capped = {
+        let mut commands = app.world_mut().commands();
+        Md3CommonButton::new("Capped")
+            .maximum_width_dp(200.0)
+            .spawn(&mut commands, panel, &theme)
+    };
+    app.world_mut().flush();
+    app.world_mut()
+        .get_mut::<Node>(percent)
+        .expect("percent root node")
+        .width = Val::Percent(100.0);
+    app.update();
+    app.update();
+
+    // Stretched column: root and painted surface both span the panel,
+    // the painted height stays the 40 dp tier inside the 48 dp footprint.
+    for (entity, expected_width, name) in [
+        (stretched, 280.0, "stretched"),
+        (percent, 280.0, "percent-100 root"),
+        (capped, 200.0, "maximum-width-capped"),
+    ] {
+        let (root_centre, root_size) = laid_out_rect(&app, entity);
+        let (painted_centre, painted_size) = laid_out_rect(&app, painted_of(&app, entity));
+        assert_close(root_size.x, 280.0, 0.01, &format!("{name} root width"));
+        assert_close(
+            painted_size.x,
+            expected_width,
+            0.01,
+            &format!("{name} painted width"),
+        );
+        assert_close(
+            painted_size.y,
+            40.0,
+            0.01,
+            &format!("{name} painted height"),
+        );
+        assert_close(root_size.y, 48.0, 0.01, &format!("{name} footprint height"));
+        assert_close(
+            painted_centre.x,
+            root_centre.x,
+            0.01,
+            &format!("{name} painted centred (x)"),
+        );
+        assert_close(
+            painted_centre.y,
+            root_centre.y,
+            0.01,
+            &format!("{name} painted centred (y)"),
+        );
+    }
+
+    // The label-only button's label stays centred in the widened surface
+    // (the painted row already centres its content; widening must not
+    // left-anchor it).
+    let percent_painted = painted_of(&app, percent);
+    let (painted_centre, _) = laid_out_rect(&app, percent_painted);
+    let label = children_of(&app, percent_painted)[0];
+    let (label_centre, label_size) = laid_out_rect(&app, label);
+    assert!(
+        label_size.x > 1.0,
+        "label has a real laid-out width, got {}",
+        label_size.x
+    );
+    assert_close(
+        label_centre.x,
+        painted_centre.x,
+        0.01,
+        "label centred in the full-width surface",
+    );
+
+    // A later spec mutation re-runs `sync_common_button_system`, which
+    // rewrites the painted width/min/max — the surface must keep filling
+    // the root afterwards (issue #240: the sync used to undo manual
+    // widening of the painted child).
+    app.world_mut()
+        .get_mut::<CommonButton>(percent)
+        .expect("percent spec")
+        .label = Some("Save changes".to_owned());
+    app.update();
+    app.update();
+    let (_, painted_size) = laid_out_rect(&app, percent_painted);
+    assert_close(
+        painted_size.x,
+        280.0,
+        0.01,
+        "painted surface still fills the root after a spec mutation",
+    );
+    assert_eq!(
+        app.world()
+            .get::<Node>(percent_painted)
+            .expect("painted node")
+            .flex_grow,
+        1.0,
+        "the painted surface grows along the root's row axis"
+    );
+
+    // Without any width preset on the root or its parent (a plain row),
+    // flex-grow has no free space to distribute: the button hugs its
+    // painted surface exactly as before.
+    let parent = root(&mut app);
+    let plain = {
+        let mut commands = app.world_mut().commands();
+        Md3CommonButton::new("Save").spawn(&mut commands, parent, &theme)
+    };
+    app.update();
+    app.update();
+    let (_, root_size) = laid_out_rect(&app, plain);
+    let (_, painted_size) = laid_out_rect(&app, painted_of(&app, plain));
+    assert_close(
+        painted_size.x,
+        root_size.x,
+        0.01,
+        "unconstrained button: painted surface hugs the root as before",
+    );
+    assert!(
+        painted_size.x < 280.0,
+        "unconstrained button does not invent width, got {}",
+        painted_size.x
+    );
 }

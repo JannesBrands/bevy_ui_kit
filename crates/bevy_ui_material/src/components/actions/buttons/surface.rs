@@ -367,6 +367,14 @@ pub(crate) struct SpawnedAction {
 ///
 /// The function only performs Layer-1/2/3 wiring; the caller inserts the
 /// component that describes the concrete widget and attaches any observers.
+///
+/// `fill_width` (common buttons only, issue #240) makes the painted
+/// surface grow along the root row's main axis (`flex_grow`), so a root
+/// stretched by its parent or sized by the host paints at the root
+/// width — Flutter's tight-width behaviour. Without a root width there
+/// is no free space to distribute and the surface hugs its content;
+/// painted maxima still cap growth and the height stays centred. Icon
+/// buttons and FABs pass `false` (fixed-size painted boxes).
 #[must_use]
 #[allow(
     clippy::too_many_lines,
@@ -377,6 +385,7 @@ pub(crate) fn spawn_action_parts(
     parent: Entity,
     theme: &Md3Theme,
     surface: ActionSurface,
+    fill_width: bool,
 ) -> SpawnedAction {
     let colors = surface.colors;
     let corner_radii = surface.corner_radii;
@@ -470,6 +479,12 @@ pub(crate) fn spawn_action_parts(
     // content outgrows that minimum (re-audit B01).
     let (painted_min_width_dp, painted_min_height_dp) = painted_min_extent(&surface.node);
     let mut painted_node = tap_target_inner_node(surface.node);
+    if fill_width {
+        // Fill the root width (see the `fill_width` parameter doc):
+        // growing along the root row's main axis only — the height
+        // keeps the centred footprint inset, never a cross-axis stretch.
+        painted_node.flex_grow = 1.0;
+    }
     painted_node.column_gap = Val::Px(content_gap_dp);
     painted_node.border_radius = BorderRadius::px(
         corner_radii[0],

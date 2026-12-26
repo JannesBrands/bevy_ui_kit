@@ -688,7 +688,7 @@ impl Md3ExtendedFab {
         surface.state_layer_focus_tint = spec.focus_color;
         surface.state_layer_pressed_tint = spec.splash_color;
 
-        let parts = spawn_action_parts(commands, parent, theme, surface);
+        let parts = spawn_action_parts(commands, parent, theme, surface, false);
         spec.label_entity = parts.label.unwrap_or(Entity::PLACEHOLDER);
         let root = parts.root;
         let mut binding =
