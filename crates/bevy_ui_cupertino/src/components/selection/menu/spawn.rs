@@ -34,16 +34,18 @@ use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::observer::On;
 use bevy::ecs::system::{Commands, Query, ResMut};
 use bevy::input_focus::{InputFocus, tab_navigation::TabIndex};
+use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::{BackgroundColor, BorderColor, Text, TextColor};
 use bevy::text::{FontSize, FontWeight, Justify, LetterSpacing, LineHeight, TextFont, TextLayout};
 use bevy::ui::{
     AlignItems, BorderRadius, BoxShadow, Display, FlexDirection, InteractionDisabled, Node,
-    Overflow, PositionType, ShadowStyle, UiRect, UiTransform, Val,
+    Overflow, PositionType, UiRect, UiTransform, Val,
 };
 use bevy::ui_widgets::{Button, MenuEvent, MenuItem as UiMenuItem, MenuPopup};
 use bevy_ui_foundation::SemanticsProperties;
+use bevy_ui_foundation::flutter_box_shadow;
 
 /// Builder for an anchored `iOS` popover menu.
 #[derive(Debug, Clone, PartialEq)]
@@ -362,13 +364,12 @@ impl CupertinoMenuAnchor {
                 SemanticsProperties::new(Role::Menu),
                 BorderColor::all(theme.resolved_color(&CupertinoColors::SEPARATOR)),
                 CupertinoBorderColor(CupertinoColors::SEPARATOR),
-                BoxShadow(vec![ShadowStyle {
-                    color: Color::srgba_u8(0, 0, 0, 31),
-                    x_offset: Val::Px(0.0),
-                    y_offset: Val::Px(8.0),
-                    spread_radius: Val::Px(0.0),
-                    blur_radius: Val::Px(24.0),
-                }]),
+                BoxShadow(vec![flutter_box_shadow(
+                    Color::srgba_u8(0, 0, 0, 31),
+                    Vec2::new(0.0, 8.0),
+                    24.0,
+                    0.0,
+                )]),
                 ChildOf(portal),
             ))
             .id();

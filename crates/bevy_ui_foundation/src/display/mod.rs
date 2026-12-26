@@ -46,6 +46,7 @@ mod icon;
 mod opacity;
 mod selectable_text;
 mod selection_handles;
+mod shadow;
 mod text;
 mod text_align;
 mod text_direction;
@@ -93,6 +94,7 @@ pub use selection_handles::{
     SelectionHandlePosition, SelectionHandleSide, is_selection_handle, selection_handle_insets,
     selection_handle_position, spawn_selection_handles,
 };
+pub use shadow::flutter_box_shadow;
 pub use text::{
     DEFAULT_TEXT_FONT_SIZE, UiPinnedTextFont, UiText, UiTextAlign, UiTextWidthBasis, spawn_text,
 };

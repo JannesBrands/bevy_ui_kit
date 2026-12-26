@@ -76,6 +76,7 @@ use bevy::ecs::system::{Commands, Query, Res};
 use bevy::input_focus::AutoFocus;
 use bevy::input_focus::InputFocus;
 use bevy::input_focus::tab_navigation::TabIndex;
+use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::picking::cursor::EntityCursor;
 use bevy::picking::events::PointerPress;
@@ -85,9 +86,10 @@ use bevy::prelude::{BackgroundColor, BorderColor, EntityEvent};
 use bevy::time::Time;
 use bevy::ui::{
     AlignItems, BorderRadius, BoxShadow, Checked, InteractionDisabled, JustifyContent, Node,
-    PositionType, ShadowStyle, UiRect, Val,
+    PositionType, UiRect, Val,
 };
 use bevy::ui_widgets::{Activate, Checkbox as UiCheckbox, ValueChange};
+use bevy_ui_foundation::flutter_box_shadow;
 use bevy_ui_foundation::{
     ControlledOutcome, ControlledSync, DragStartBehavior, MouseCursor, SemanticsProperties,
     TickerGate, reconcile,
@@ -1011,20 +1013,8 @@ impl CupertinoSwitch {
             CupertinoBgColor(thumb_color),
             BorderColor::all(SWITCH_THUMB_BORDER_COLOR),
             BoxShadow(vec![
-                ShadowStyle {
-                    color: Color::srgba_u8(0, 0, 0, 38),
-                    x_offset: Val::Px(0.0),
-                    y_offset: Val::Px(3.0),
-                    spread_radius: Val::Px(0.0),
-                    blur_radius: Val::Px(8.0),
-                },
-                ShadowStyle {
-                    color: Color::srgba_u8(0, 0, 0, 15),
-                    x_offset: Val::Px(0.0),
-                    y_offset: Val::Px(3.0),
-                    spread_radius: Val::Px(0.0),
-                    blur_radius: Val::Px(1.0),
-                },
+                flutter_box_shadow(Color::srgba_u8(0, 0, 0, 38), Vec2::new(0.0, 3.0), 8.0, 0.0),
+                flutter_box_shadow(Color::srgba_u8(0, 0, 0, 15), Vec2::new(0.0, 3.0), 1.0, 0.0),
             ]),
             Pickable::IGNORE,
             ChildOf(root),
