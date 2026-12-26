@@ -13,9 +13,10 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::query::{Changed, Has, Or, With};
 use bevy::ecs::resource::Resource;
-use bevy::ecs::system::{Commands, Query, Res, ResMut};
+use bevy::ecs::system::{Commands, Local, Query, Res, ResMut};
 use bevy::ecs::world::World;
 use bevy::input_focus::tab_navigation::TabIndex;
+use bevy::platform::collections::HashMap;
 use bevy::prelude::{BorderColor, Color, UiRect, Val};
 use bevy::time::Time;
 use bevy::ui::BoxShadow;
@@ -30,6 +31,7 @@ use crate::core::states::Md3Disabled;
 use crate::effects::ripple::Md3ElevationTransition;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation};
+use crate::foundations::scheme_cache::{SchemeMemo, ThemeFingerprint};
 use crate::foundations::theme::{Md3SchemeCache, Md3Theme, resolve_scheme};
 use crate::foundations::theme_geometry_sync::{Md3ThemeGeometryBinding, Md3ThemeGeometryHints};
 use crate::foundations::theme_scope::{ScopedThemeQueries, ThemeScope};
@@ -894,6 +896,21 @@ pub(crate) fn sync_fab_menu_system(
     }
 }
 
+/// Input snapshot of one outlined-border paint (#250).
+///
+/// The effective-theme source, the focused flag (after the
+/// pointer-focus policy), the painted entity, and the border
+/// currently on it. An unchanged snapshot skips the scheme
+/// resolution entirely; any change (theme/scope edit, focus flip,
+/// repaint) repaints.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OutlinedBorderFingerprint {
+    pub(crate) theme: ThemeFingerprint,
+    pub(crate) focused: bool,
+    pub(crate) painted_entity: Entity,
+    pub(crate) border: Option<BorderColor>,
+}
+
 /// Switches an outlined common button's 1 dp side to `primary` while it has
 /// the keyboard focus.
 ///
@@ -909,8 +926,10 @@ pub fn sync_outlined_button_focus_borders_system(
     // `sync_focus_interaction_state_system` (another plugin's `Update`
     // chain, unordered against this system) and is written only on the
     // transition, so a `Changed` filter can miss it for good when this
-    // system runs first in that frame. The write below already guards
-    // on the painted colour, so repainting every frame is idempotent.
+    // system runs first in that frame. The fingerprint below re-reads
+    // the state and the painted border every frame instead, so a flip
+    // is picked up on the next frame at the latest, while unchanged
+    // buttons resolve no scheme (#250).
     // The border paints on the painted inner surface, resolved through
     // `Md3ActionPaintedSurface` (falling back to the root).
     mut buttons: Query<(
@@ -921,18 +940,13 @@ pub fn sync_outlined_button_focus_borders_system(
     )>,
     mut borders: Query<&mut BorderColor>,
     policy: Option<Res<Md3FocusRingPolicy>>,
+    mut border_fingerprints: Local<HashMap<Entity, OutlinedBorderFingerprint>>,
 ) {
     // Flutter's buttons do not take the focus on a click.
     let pointer_focus = policy.is_some_and(|policy| policy.pointer_focus);
+    // One scheme resolution per distinct theme per pass (#250).
+    let mut scheme_memo = SchemeMemo::new();
     for (entity, spec, state, painted) in &mut buttons {
-        // WP-26-11/MAT-02+MAT-03: the side colour follows the
-        // effective theme per entity (scope > transitional >
-        // global) instead of snapping to the target mid-blend.
-        let effective_theme = scoped_theme.effective_cow(entity, Some(&theme));
-        let Some(theme) = effective_theme.as_deref() else {
-            continue;
-        };
-        let scheme = resolve_scheme(theme, scheme_cache.as_deref_mut());
         if spec.disabled
             || state.disabled
             || spec.variant != Md3ButtonVariant::Outlined
@@ -948,12 +962,30 @@ pub fn sync_outlined_button_focus_borders_system(
         {
             continue;
         }
-        let expected = if state.focused && !pointer_focus {
+        let painted_entity = painted.map_or(entity, |marker| marker.painted);
+        let focused = state.focused && !pointer_focus;
+        let fingerprint = OutlinedBorderFingerprint {
+            theme: ThemeFingerprint::sample(entity, &scoped_theme, Some(&theme)),
+            focused,
+            painted_entity,
+            border: borders.get(painted_entity).ok().copied(),
+        };
+        if border_fingerprints.get(&entity) == Some(&fingerprint) {
+            continue;
+        }
+        // WP-26-11/MAT-02+MAT-03: the side colour follows the
+        // effective theme per entity (scope > transitional >
+        // global) instead of snapping to the target mid-blend.
+        let Some(effective_theme) = scoped_theme.effective_cow(entity, Some(&theme)) else {
+            continue;
+        };
+        let scheme = scheme_memo.scheme(&effective_theme, scheme_cache.as_deref_mut());
+        let expected = if focused {
             scheme.color(SemanticToken::Primary)
         } else {
             scheme.color(SemanticToken::Outline)
         };
-        let painted_entity = painted.map_or(entity, |marker| marker.painted);
+        let mut stored = fingerprint;
         if let Ok(mut border) = borders.get_mut(painted_entity)
             && (border.top != expected
                 || border.right != expected
@@ -961,6 +993,195 @@ pub fn sync_outlined_button_focus_borders_system(
                 || border.left != expected)
         {
             *border = BorderColor::all(expected);
+            stored.border = Some(BorderColor::all(expected));
         }
+        border_fingerprints.insert(entity, stored);
+    }
+    // Drop snapshots of despawned buttons so the map stays bounded
+    // by the live button count.
+    border_fingerprints.retain(|&entity, _| buttons.get(entity).is_ok());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sync_outlined_button_focus_borders_system;
+    use crate::components::actions::buttons::common::CommonButton;
+    use crate::components::actions::buttons::types::Md3ButtonVariant;
+    use crate::core::interaction::Md3InteractionState;
+    use crate::foundations::color::SemanticToken;
+    use crate::foundations::theme::{Md3SchemeCache, Md3Theme};
+    use crate::foundations::theme_scope::ThemeScope;
+    use bevy::app::{App, Update};
+    use bevy::ecs::hierarchy::ChildOf;
+    use bevy::prelude::{BorderColor, Color, Entity, MinimalPlugins};
+
+    fn outlined_app() -> App {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.insert_resource(Md3Theme::default());
+        app.init_resource::<Md3SchemeCache>();
+        app.add_systems(Update, sync_outlined_button_focus_borders_system);
+        app
+    }
+
+    fn builds(app: &App) -> u64 {
+        app.world()
+            .resource::<Md3SchemeCache>()
+            .key_builds_for_test()
+    }
+
+    fn prime(app: &mut App) {
+        app.update();
+        app.update();
+    }
+
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture border must exist; failure is a test failure"
+    )]
+    fn border_top(app: &App, entity: Entity) -> Color {
+        app.world().get::<BorderColor>(entity).expect("border").top
+    }
+
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "unit-test fixture entities must exist; failure is a test failure"
+    )]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one phase per border input, kept sequential so each phase starts from the idle state the previous one re-established"
+    )]
+    fn outlined_focus_borders_skip_idle_resolution_and_track_each_input() {
+        // #250: an unchanged outlined button resolves no scheme;
+        // focus flips, theme/scope changes, pointer-focus policy,
+        // external repaints and explicit style sides all take the
+        // original path.
+        let mut app = outlined_app();
+        let mut spec = CommonButton::new("Focus");
+        spec.variant = Md3ButtonVariant::Outlined;
+        let button = app
+            .world_mut()
+            .spawn((
+                spec,
+                Md3InteractionState::default(),
+                BorderColor::all(Color::BLACK),
+            ))
+            .id();
+        prime(&mut app);
+        let outline = Md3Theme::default()
+            .color_scheme()
+            .color(SemanticToken::Outline);
+        assert_eq!(border_top(&app, button), outline);
+
+        let before = builds(&app);
+        app.update();
+        app.update();
+        assert_eq!(
+            builds(&app),
+            before,
+            "an unchanged outlined button must not resolve a scheme"
+        );
+
+        // Focus flip -> primary.
+        app.world_mut()
+            .get_mut::<Md3InteractionState>(button)
+            .expect("interaction state")
+            .focused = true;
+        prime(&mut app);
+        let primary = Md3Theme::default()
+            .color_scheme()
+            .color(SemanticToken::Primary);
+        assert_eq!(border_top(&app, button), primary);
+        let before = builds(&app);
+        app.update();
+        assert_eq!(builds(&app), before, "focused idle border resolves none");
+
+        // Pointer-focus policy -> back to outline.
+        app.insert_resource(crate::core::a11y::Md3FocusRingPolicy {
+            pointer_focus: true,
+        });
+        prime(&mut app);
+        assert_eq!(
+            border_top(&app, button),
+            outline,
+            "pointer-acquired focus keeps the outline"
+        );
+
+        // Theme replacement while focused (policy off again).
+        app.insert_resource(crate::core::a11y::Md3FocusRingPolicy {
+            pointer_focus: false,
+        });
+        let new_primary = Color::srgb(0.05, 0.55, 0.25);
+        app.insert_resource(
+            Md3Theme::default().with_color_override(SemanticToken::Primary, new_primary),
+        );
+        prime(&mut app);
+        assert_eq!(
+            border_top(&app, button),
+            new_primary,
+            "a theme change repaints the focused border"
+        );
+        let before = builds(&app);
+        app.update();
+        assert_eq!(builds(&app), before);
+
+        // ThemeScope insert / mutate.
+        let scope_root = app.world_mut().spawn_empty().id();
+        app.world_mut()
+            .entity_mut(button)
+            .insert(ChildOf(scope_root));
+        let scoped_primary = Color::srgb(0.60, 0.05, 0.05);
+        app.world_mut()
+            .entity_mut(scope_root)
+            .insert(ThemeScope::new(
+                Md3Theme::default().with_color_override(SemanticToken::Primary, scoped_primary),
+            ));
+        prime(&mut app);
+        assert_eq!(
+            border_top(&app, button),
+            scoped_primary,
+            "entering a scope repaints with the scoped primary"
+        );
+        let rescoped_primary = Color::srgb(0.05, 0.05, 0.60);
+        app.world_mut()
+            .get_mut::<ThemeScope>(scope_root)
+            .expect("scope")
+            .set_theme(
+                Md3Theme::default().with_color_override(SemanticToken::Primary, rescoped_primary),
+            );
+        prime(&mut app);
+        assert_eq!(border_top(&app, button), rescoped_primary);
+        app.world_mut()
+            .entity_mut(scope_root)
+            .remove::<ThemeScope>();
+        prime(&mut app);
+        assert_eq!(
+            border_top(&app, button),
+            new_primary,
+            "leaving the scope restores the global primary"
+        );
+
+        // External repaint of the border is corrected again.
+        *app.world_mut()
+            .get_mut::<BorderColor>(button)
+            .expect("border") = BorderColor::all(Color::srgb(1.0, 0.0, 1.0));
+        prime(&mut app);
+        assert_eq!(border_top(&app, button), new_primary);
+
+        // An explicit style side colour keeps winning: the system
+        // leaves the border untouched (and resolves nothing).
+        app.world_mut()
+            .get_mut::<CommonButton>(button)
+            .expect("button spec")
+            .style
+            .side_color = Some(Color::srgb(1.0, 0.0, 1.0));
+        *app.world_mut()
+            .get_mut::<BorderColor>(button)
+            .expect("border") = BorderColor::all(Color::srgb(1.0, 0.0, 1.0));
+        let before = builds(&app);
+        prime(&mut app);
+        assert_eq!(border_top(&app, button), Color::srgb(1.0, 0.0, 1.0));
+        assert_eq!(builds(&app), before);
     }
 }

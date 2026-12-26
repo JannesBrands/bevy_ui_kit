@@ -8,20 +8,29 @@
 //! `theme` (it reads the theme's generation inputs); this module
 //! owns only the key type, its storage, and the lookup helpers.
 
-use bevy::ecs::resource::Resource;
+use std::borrow::Cow;
 
+use bevy::ecs::change_detection::DetectChanges;
+use bevy::ecs::entity::Entity;
+use bevy::ecs::resource::Resource;
+use bevy::ecs::system::Res;
+
+use crate::effects::ripple::Md3SplashFactory;
 use crate::foundations::color::{Md3ColorScheme, SchemeVariant};
-use crate::foundations::theme::Md3Theme;
+use crate::foundations::theme::{Md3InkColors, Md3Theme};
+use crate::foundations::theme_scope::{ScopedThemeQueries, nearest_theme_scope_ref};
 
 /// Identifies a generated colour scheme so it can be cached across frames.
 ///
-/// Visibility note: crate-private. Public systems resolve schemes through
-/// the public [`Md3SchemeCache`] resource (`Option<ResMut<Md3SchemeCache>>`)
-/// or a fresh [`Md3Theme::color_scheme`] computation instead of exposing a
-/// per-system `Local<SchemeCache>`, so neither this key nor [`SchemeCache`]
-/// needs to appear in any public signature.
+/// Visibility note: the fields stay crate-private even though the
+/// type is public (idle-skip fingerprints in public system
+/// signatures carry it by value). Public systems resolve schemes
+/// through the public [`Md3SchemeCache`] resource
+/// (`Option<ResMut<Md3SchemeCache>>`) or a fresh
+/// [`Md3Theme::color_scheme`] computation instead of exposing a
+/// per-system `Local<SchemeCache>`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct SchemeCacheKey {
+pub struct SchemeCacheKey {
     /// Resolved dark appearance.
     pub(crate) is_dark: bool,
     /// Effective continuous contrast level, quantised to `1e-4`
@@ -69,6 +78,11 @@ pub(crate) type SchemeCache = Option<(SchemeCacheKey, Md3ColorScheme)>;
 #[non_exhaustive]
 pub struct Md3SchemeCache {
     cached: SchemeCache,
+    /// Number of [`Md3SchemeCache::scheme`] calls (each builds a cache
+    /// key). Test-only: lets perf tests count scheme resolutions
+    /// structurally instead of timing them.
+    #[cfg(test)]
+    pub(crate) key_builds: u64,
 }
 
 impl Md3SchemeCache {
@@ -83,7 +97,17 @@ impl Md3SchemeCache {
     /// tint, or resolved appearance changed.
     #[must_use]
     pub fn scheme(&mut self, theme: &Md3Theme) -> Md3ColorScheme {
+        #[cfg(test)]
+        {
+            self.key_builds += 1;
+        }
         cached_color_scheme(theme, &mut self.cached)
+    }
+
+    /// Total scheme-cache lookups served (tests only; see the field).
+    #[cfg(test)]
+    pub(crate) const fn key_builds_for_test(&self) -> u64 {
+        self.key_builds
     }
 
     /// Returns the currently cached scheme, if one has been generated.
@@ -142,4 +166,145 @@ pub(crate) fn cached_color_scheme(theme: &Md3Theme, cache: &mut SchemeCache) -> 
     let scheme = theme.color_scheme();
     *cache = Some((key, scheme));
     scheme
+}
+
+/// Per-pass memo for [`resolve_scheme`]: within one system run, the
+/// scheme of a theme is resolved at most once instead of once per
+/// entity and branch.
+///
+/// Borrowed themes (the global resource, and — when the resolver
+/// borrows them — transitional/scope themes) memoise on the storage
+/// pointer, which is stable for the whole pass because the world
+/// owns the storage: a hit costs one pointer comparison and never
+/// builds a cache key (no override hashing). Owned themes (clones
+/// the resolver allocates per entity) would let the allocator reuse
+/// a freed address for a different theme, so they memoise on the
+/// scheme cache key instead, computed once per distinct theme.
+#[derive(Debug, Default)]
+pub(crate) struct SchemeMemo {
+    borrowed_ptr: usize,
+    borrowed_scheme: Option<Md3ColorScheme>,
+    entries: Vec<(SchemeCacheKey, Md3ColorScheme)>,
+}
+
+impl SchemeMemo {
+    /// Creates an empty memo (one per system run).
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
+
+    /// Returns the scheme for `theme`, resolving it through
+    /// `shared` at most once per distinct theme in this pass.
+    #[allow(
+        clippy::ptr_arg,
+        reason = "the Cow distinction (borrowed storage vs owned clone) is exactly what the memo keys on; a plain &Md3Theme cannot express it"
+    )]
+    pub(crate) fn scheme(
+        &mut self,
+        theme: &Cow<'_, Md3Theme>,
+        shared: Option<&mut Md3SchemeCache>,
+    ) -> Md3ColorScheme {
+        match theme {
+            Cow::Borrowed(inner) => {
+                let ptr = std::ptr::from_ref(*inner) as usize;
+                if self.borrowed_ptr == ptr
+                    && let Some(scheme) = self.borrowed_scheme
+                {
+                    return scheme;
+                }
+                let scheme = resolve_scheme(inner, shared);
+                self.borrowed_ptr = ptr;
+                self.borrowed_scheme = Some(scheme);
+                scheme
+            }
+            Cow::Owned(inner) => {
+                let key = inner.scheme_cache_key();
+                if let Some(&(_, scheme)) = self.entries.iter().find(|(seen, _)| *seen == key) {
+                    return scheme;
+                }
+                let scheme = resolve_scheme(inner, shared);
+                self.entries.push((key, scheme));
+                scheme
+            }
+        }
+    }
+}
+
+/// Cheap fingerprint of the theme an entity resolves to.
+///
+/// For idle-skip snapshots in per-frame systems: sampling it never
+/// builds a scheme cache key for the global/transitional sources
+/// (their resource change ticks stand in for the whole value —
+/// every mutation bumps the tick), and samples only the
+/// scheme-relevant fields for a `ThemeScope` theme (whose tick is
+/// not reachable through a query in Bevy 0.20).
+///
+/// Precedence mirrors `ScopedThemeQueries::effective_cow`:
+/// nearest scope, then an active transitional theme, then the
+/// global resource.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ThemeFingerprint {
+    /// No theme source at all.
+    None,
+    /// The global [`Md3Theme`] resource, by its added/changed ticks.
+    Global {
+        /// Added tick of the resource.
+        added: u32,
+        /// Last-changed tick of the resource.
+        changed: u32,
+    },
+    /// The published transitional theme, by its resource ticks.
+    Transitional {
+        /// Added tick of the resource.
+        added: u32,
+        /// Last-changed tick of the resource.
+        changed: u32,
+    },
+    /// The nearest `ThemeScope` theme, sampled by value.
+    Scope {
+        /// Entity carrying the winning scope.
+        entity: Entity,
+        /// Scheme cache key of the scoped theme.
+        key: SchemeCacheKey,
+        /// Resolved ink colours of the scoped theme.
+        ink: Md3InkColors,
+        /// Splash-factory override of the scoped theme.
+        splash_factory: Option<Md3SplashFactory>,
+        /// Reduced-motion flag of the scoped theme.
+        reduced_motion: bool,
+    },
+}
+
+impl ThemeFingerprint {
+    /// Samples the effective-theme source of `entity`.
+    pub(crate) fn sample(
+        entity: Entity,
+        scoped: &ScopedThemeQueries<'_, '_>,
+        global: Option<&Res<Md3Theme>>,
+    ) -> Self {
+        if !scoped.scopes.is_empty()
+            && let Some((scope_entity, theme)) =
+                nearest_theme_scope_ref(entity, &scoped.scopes, &scoped.parents)
+        {
+            return Self::Scope {
+                entity: scope_entity,
+                key: theme.scheme_cache_key(),
+                ink: theme.ink_colors(),
+                splash_factory: theme.splash_factory,
+                reduced_motion: theme.reduced_motion,
+            };
+        }
+        if let Some(transitional) = scoped.transitional.as_ref()
+            && transitional.is_active()
+        {
+            return Self::Transitional {
+                added: transitional.added().get(),
+                changed: transitional.last_changed().get(),
+            };
+        }
+        global.map_or(Self::None, |theme| Self::Global {
+            added: theme.added().get(),
+            changed: theme.last_changed().get(),
+        })
+    }
 }
