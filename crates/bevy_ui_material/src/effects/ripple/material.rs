@@ -44,7 +44,7 @@ static MD3_RIPPLE_SHADER: Mutex<Option<Handle<Shader>>> = Mutex::new(None);
 /// Uniform block consumed by `assets/shaders/md_ripple.wgsl`.
 ///
 /// Field order and types must match the shader struct exactly; the automatic
-/// `encase`/`ShaderType` layout produces the documented 96-byte uniform
+/// `encase`/`ShaderType` layout produces the documented 112-byte uniform
 /// (see the byte-offset table in the WGSL header — `scale_factor` occupies
 /// the former padding slot at offset `72`, and `corner_radii_px` stays
 /// 16-byte aligned at offset `80`).
@@ -137,6 +137,10 @@ pub struct Md3RippleMaterial {
     /// every window scale.
     #[uniform(0)]
     pub corner_radii_px: Vec4,
+    /// Surface that is assumed behind translucent widgets. The shader needs
+    /// it to blend like Flutter, see the shader header.
+    #[uniform(0)]
+    pub backdrop_color: LinearRgba,
 }
 
 impl Default for Md3RippleMaterial {
@@ -154,6 +158,7 @@ impl Default for Md3RippleMaterial {
             sparkle_seed: SPARKLE_CONSTANT_SEED,
             scale_factor: 1.0,
             corner_radii_px: Vec4::splat(DEFAULT_CORNER_RADIUS_PX),
+            backdrop_color: LinearRgba::WHITE,
         }
     }
 }

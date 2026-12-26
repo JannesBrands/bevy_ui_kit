@@ -240,7 +240,7 @@ mod tests {
                 }
             }
         }
-        assert!(count >= 20, "only {count} deliberate mistakes");
+        assert!(count >= 21, "only {count} deliberate mistakes");
     }
 
     #[test]
@@ -259,6 +259,7 @@ mod tests {
             pixels: 100,
             shape,
             tone: 10.0,
+            hue: 0.0,
         }
     }
 
@@ -270,6 +271,7 @@ mod tests {
                 area,
                 shape: 70,
                 tone: 10.0,
+                hue: 0.0,
                 reason: "test".to_owned(),
             }],
         }

@@ -640,6 +640,7 @@ mod tests {
     #[test]
     fn splash_factory_default_and_shader_modes_match_flutter() {
         use super::{Md3RippleMaterial, Md3SplashFactory};
+        use crate::Md3TargetPlatform;
         // `theme_data.dart:415-420`: InkSparkle is the M3 default on
         // Android (non-web) only; InkRipple everywhere else.
         let expected = if cfg!(all(target_os = "android", not(target_arch = "wasm32"))) {
@@ -648,6 +649,19 @@ mod tests {
             Md3SplashFactory::InkRipple
         };
         assert_eq!(Md3SplashFactory::DEFAULT, expected);
+        // The platform of the theme decides, not the one of the build.
+        let theme = |platform| crate::Md3Theme {
+            platform: Some(platform),
+            ..crate::Md3Theme::default()
+        };
+        assert_eq!(
+            theme(Md3TargetPlatform::Android).effective_splash_factory(),
+            Md3SplashFactory::InkSparkle
+        );
+        assert_eq!(
+            theme(Md3TargetPlatform::Linux).effective_splash_factory(),
+            Md3SplashFactory::InkRipple
+        );
         assert_eq!(Md3SplashFactory::default(), expected);
         assert_eq!(Md3SplashFactory::InkRipple.shader_mode(), 0.0);
         assert_eq!(Md3SplashFactory::InkSparkle.shader_mode(), 1.0);

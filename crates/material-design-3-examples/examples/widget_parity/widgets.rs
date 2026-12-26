@@ -9,13 +9,13 @@ use bevy::text::{Font, FontSize, FontSource, LetterSpacing, LineHeight, TextFont
 use bevy::ui::{BorderColor, BorderRadius, BoxShadow, ShadowStyle, UiRect, Val};
 
 use bevy_ui_material::{
-    Md3Theme, TypeScaleToken, components::navigation::Md3Tabs, md_elevated_button, md_filled_button,
+    Md3Theme, TypeScaleToken, components::navigation::Md3Tabs, md_elevated_button,
+    md_filled_button, md_outlined_button, md_text_button, md_tonal_button,
 };
 
 /// Spawns the case widget as a child of the case root.
 ///
-/// Returns `false` for an unknown id (the case parser already rejects
-/// those, so this is only a defensive guard).
+/// Returns `false` for an unknown id.
 pub(crate) fn spawn_widget(
     commands: &mut Commands<'_, '_>,
     root: Entity,
@@ -100,6 +100,17 @@ pub(crate) fn spawn_widget(
         // Flutter: ElevatedButton(onPressed: () {}, child: Text('Save')).
         "button_elevated" => {
             let _ = md_elevated_button(commands, root, theme, "Save");
+        }
+        // Flutter: FilledButton.tonal, OutlinedButton and TextButton with
+        // (onPressed: () {}, child: Text('Save')).
+        "button_tonal" => {
+            let _ = md_tonal_button(commands, root, theme, "Save");
+        }
+        "button_outlined" => {
+            let _ = md_outlined_button(commands, root, theme, "Save");
+        }
+        "button_text" => {
+            let _ = md_text_button(commands, root, theme, "Save");
         }
         // Flutter: DefaultTabController(length: 3, child: TabBar(
         // tabs: [Tab(text: 'One'), Tab(text: 'Two'), Tab(text: 'Three')])).

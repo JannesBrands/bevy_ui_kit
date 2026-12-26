@@ -1,6 +1,6 @@
 //! Finds the visible differences between two pictures of the same widget.
 //!
-//! Two measures work together, because each one alone misses mistakes:
+//! Three measures work together, because each one alone misses mistakes:
 //!
 //! - **Shape**: a pixel needs a similar colour within one pixel around it in
 //!   the other picture. This forgives the antialiasing of another renderer,
@@ -9,6 +9,9 @@
 //!   but large differences: a state layer, a shadow, opacity. Next to strong
 //!   contrast (text, edges) it allows more, because glyphs are rasterized
 //!   differently.
+//! - **Hue**: like tone, but for the difference between the channels and with
+//!   a small radius. Another rasterization changes how strongly a thin line or
+//!   a glyph is painted, but not its hue, so this finds a wrong line colour.
 //!
 //! The limits separate the `control_*` cases, which draw the same thing in
 //! both renderers, from the deliberate mistakes in `tools/widget_parity/faults`.
@@ -23,6 +26,12 @@ const TONE_LIMIT: f32 = 4.0;
 const TONE_CONTRAST_SHARE: f32 = 0.12;
 /// The mean colour covers this many pixels in each direction.
 const TONE_RADIUS: usize = 3;
+/// Largest distance of the hue on an even surface.
+const HUE_LIMIT: f32 = 4.0;
+/// Share of the local hue contrast that is added to [`HUE_LIMIT`].
+const HUE_CONTRAST_SHARE: f32 = 0.2;
+/// The mean hue covers this many pixels in each direction.
+const HUE_RADIUS: usize = 1;
 /// Differences this close to each other are one finding.
 const MERGE_RADIUS: usize = 8;
 /// Smaller findings are noise of the rasterization.
@@ -40,6 +49,8 @@ pub(super) struct Finding {
     pub(super) shape: u8,
     /// Largest tone distance.
     pub(super) tone: f32,
+    /// Largest hue distance.
+    pub(super) hue: f32,
 }
 
 /// Lists every visible difference, largest first.
@@ -51,19 +62,24 @@ pub(super) fn compare(left: &Picture, right: &Picture) -> Result<Vec<Finding>, S
         ));
     }
     let shape = larger(shape_distances(left, right), &shape_distances(right, left));
-    let (left_tones, right_tones) = (tones(left), tones(right));
-    let tone = larger(
-        tone_distances(left, &left_tones, &right_tones),
-        &tone_distances(left, &right_tones, &left_tones),
+    let tone = mean_distances(left, right, TONE_RADIUS, rgb);
+    let tone_contrast = larger(
+        contrasts(left, TONE_RADIUS, rgb),
+        &contrasts(right, TONE_RADIUS, rgb),
     );
-    let contrast = larger(contrasts(left), &contrasts(right));
+    let hue = mean_distances(left, right, HUE_RADIUS, hue_of);
+    let hue_contrast = larger(
+        contrasts(left, HUE_RADIUS, hue_of),
+        &contrasts(right, HUE_RADIUS, hue_of),
+    );
     let differs: Vec<bool> = (0..left.pixels.len())
         .map(|index| {
-            let tone_limit = TONE_CONTRAST_SHARE.mul_add(f32::from(contrast[index]), TONE_LIMIT);
-            shape[index] > SHAPE_LIMIT || tone[index] > tone_limit
+            shape[index] > SHAPE_LIMIT
+                || tone[index] > TONE_CONTRAST_SHARE.mul_add(tone_contrast[index], TONE_LIMIT)
+                || hue[index] > HUE_CONTRAST_SHARE.mul_add(hue_contrast[index], HUE_LIMIT)
         })
         .collect();
-    Ok(group(left, &differs, &shape, &tone))
+    Ok(group(left, &differs, &shape, &tone, &hue))
 }
 
 /// Keeps the larger value of each pair.
@@ -103,27 +119,67 @@ fn shape_distances(from: &Picture, to: &Picture) -> Vec<u8> {
         .collect()
 }
 
-/// Largest difference between neighbouring colours around every pixel.
-fn contrasts(picture: &Picture) -> Vec<u8> {
+/// The channels of a colour.
+fn rgb(colour: [u8; 3]) -> [f32; 3] {
+    colour.map(f32::from)
+}
+
+/// Red and blue relative to green. Grey is zero, whatever its brightness.
+fn hue_of(colour: [u8; 3]) -> [f32; 2] {
+    let [red, green, blue] = rgb(colour);
+    [red - green, blue - green]
+}
+
+/// Largest range of a value around every pixel.
+fn contrasts<const N: usize>(
+    picture: &Picture,
+    radius: usize,
+    value: fn([u8; 3]) -> [f32; N],
+) -> Vec<f32> {
     (0..picture.pixels.len())
         .map(|index| {
-            range(picture, index, TONE_RADIUS)
+            let mut range = [(f32::MAX, f32::MIN); N];
+            picture.around(index, radius, |near| {
+                for (limits, value) in range.iter_mut().zip(value(picture.pixels[near])) {
+                    *limits = (limits.0.min(value), limits.1.max(value));
+                }
+            });
+            range
                 .iter()
                 .map(|(low, high)| high - low)
-                .max()
-                .unwrap_or(0)
+                .fold(0.0, f32::max)
         })
         .collect()
 }
 
-/// Mean colour around every pixel.
-fn tones(picture: &Picture) -> Vec<[f32; 3]> {
+/// Distance between the mean values of both pictures around every pixel. The
+/// closest mean value within a pixel counts, in both directions.
+fn mean_distances<const N: usize>(
+    left: &Picture,
+    right: &Picture,
+    radius: usize,
+    value: fn([u8; 3]) -> [f32; N],
+) -> Vec<f32> {
+    let left_means = means(left, radius, value);
+    let right_means = means(right, radius, value);
+    larger(
+        closest_distances(left, &left_means, &right_means),
+        &closest_distances(left, &right_means, &left_means),
+    )
+}
+
+/// Mean value around every pixel.
+fn means<const N: usize>(
+    picture: &Picture,
+    radius: usize,
+    value: fn([u8; 3]) -> [f32; N],
+) -> Vec<[f32; N]> {
     (0..picture.pixels.len())
         .map(|index| {
-            let (mut sum, mut count) = ([0.0; 3], 0.0);
-            picture.around(index, TONE_RADIUS, |near| {
-                for (sum, value) in sum.iter_mut().zip(picture.pixels[near]) {
-                    *sum += f32::from(value);
+            let (mut sum, mut count) = ([0.0; N], 0.0);
+            picture.around(index, radius, |near| {
+                for (sum, value) in sum.iter_mut().zip(value(picture.pixels[near])) {
+                    *sum += value;
                 }
                 count += 1.0;
             });
@@ -132,9 +188,13 @@ fn tones(picture: &Picture) -> Vec<[f32; 3]> {
         .collect()
 }
 
-/// Distance of every mean colour of `from` to the closest one within a pixel
-/// in `to`.
-fn tone_distances(size: &Picture, from: &[[f32; 3]], to: &[[f32; 3]]) -> Vec<f32> {
+/// Distance of every value of `from` to the closest one within a pixel in
+/// `to`.
+fn closest_distances<const N: usize>(
+    size: &Picture,
+    from: &[[f32; N]],
+    to: &[[f32; N]],
+) -> Vec<f32> {
     (0..from.len())
         .map(|index| {
             let mut closest = f32::MAX;
@@ -152,7 +212,13 @@ fn tone_distances(size: &Picture, from: &[[f32; 3]], to: &[[f32; 3]]) -> Vec<f32
 }
 
 /// Joins neighbouring differences into findings.
-fn group(size: &Picture, differs: &[bool], shape: &[u8], tone: &[f32]) -> Vec<Finding> {
+fn group(
+    size: &Picture,
+    differs: &[bool],
+    shape: &[u8],
+    tone: &[f32],
+    hue: &[f32],
+) -> Vec<Finding> {
     let mut open: Vec<bool> = differs.to_vec();
     let mut findings = Vec::new();
     for start in 0..open.len() {
@@ -164,6 +230,7 @@ fn group(size: &Picture, differs: &[bool], shape: &[u8], tone: &[f32]) -> Vec<Fi
             pixels: 0,
             shape: 0,
             tone: 0.0,
+            hue: 0.0,
         };
         let mut queue = vec![start];
         while let Some(index) = queue.pop() {
@@ -173,6 +240,7 @@ fn group(size: &Picture, differs: &[bool], shape: &[u8], tone: &[f32]) -> Vec<Fi
             finding.pixels += 1;
             finding.shape = finding.shape.max(shape[index]);
             finding.tone = finding.tone.max(tone[index]);
+            finding.hue = finding.hue.max(hue[index]);
             size.around(index, MERGE_RADIUS, |near| {
                 if std::mem::take(&mut open[near]) {
                     queue.push(near);

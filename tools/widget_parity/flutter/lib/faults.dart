@@ -107,6 +107,16 @@ final Map<String, Fault> faults = <String, Fault>{
   ),
   'button_no_shadow': Fault('button_elevated', (_) => _elevated(0)),
   'button_shadow_level_2': Fault('button_elevated', (_) => _elevated(3)),
+  'button_outline_primary': Fault(
+    'button_outlined',
+    (_) => OutlinedButton(
+      onPressed: () {},
+      style: OutlinedButton.styleFrom(
+        side: const BorderSide(color: Color(0xFF65558F)),
+      ),
+      child: const Text('Save'),
+    ),
+  ),
   'tabs_indicator_2dp': Fault(
     'tabs_primary',
     (_) => const DefaultTabController(

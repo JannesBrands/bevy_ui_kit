@@ -69,6 +69,15 @@ cargo run -p xtask -- widget-parity /tmp/kit --report /tmp/report.html
 
 The report shows both pictures of every shot with the differences marked.
 
+Three measures are compared, and each finding and entry in `known.toml`
+carries the largest value of each:
+
+| Value | Measures | Finds |
+|---|---|---|
+| `shape` | Whether a pixel has a similar colour within one pixel around it in the other picture | Geometry, glyphs, edges, text colour |
+| `tone` | The mean colour of a small area | State layers, shadows, opacity |
+| `hue` | The mean difference between the colour channels in a smaller area, so grey is zero at any brightness | A wrong colour of a thin line or a glyph |
+
 The command fails if a difference is not in `known.toml`, and also if an entry
 there no longer matches. It prints a ready entry for every new difference. Fix
 the kit where possible; otherwise add the entry and write down what differs

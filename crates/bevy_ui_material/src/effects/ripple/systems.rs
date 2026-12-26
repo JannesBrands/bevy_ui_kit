@@ -36,6 +36,7 @@ use crate::foundations::theme_scope::{
 };
 use crate::foundations::theme_transition::Md3TransitionalTheme;
 use bevy::asset::Assets;
+use bevy::color::{Alpha as _, Color, LinearRgba};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::lifecycle::{Add, Remove};
@@ -393,6 +394,23 @@ pub fn on_md3_ripple_released(
     }
 }
 
+/// Colour behind the ripple material of `entity`: the first opaque background
+/// of the entity or its ancestors, else `surface`.
+fn backdrop_of(
+    entity: Entity,
+    parents: &Query<&ChildOf>,
+    background: impl Fn(Entity) -> Option<Color>,
+    surface: Color,
+) -> LinearRgba {
+    std::iter::successors(Some(entity), |&cursor| {
+        parents.get(cursor).ok().map(ChildOf::parent)
+    })
+    .filter_map(background)
+    .find(|color| color.alpha() >= 1.0)
+    .unwrap_or(surface)
+    .to_linear()
+}
+
 /// Attaches a [`MaterialNode<Md3RippleMaterial>`] to every new interactive surface.
 ///
 /// A no-op without `Assets<Md3RippleMaterial>` storage, which keeps headless
@@ -421,6 +439,7 @@ pub fn attach_md3_ripple_materials_system(
     )>,
     material_nodes: Query<&MaterialNode<Md3RippleMaterial>>,
     computed_nodes: Query<&ComputedNode>,
+    backgrounds: Query<&BackgroundColor>,
 ) {
     let Some(theme) = theme.as_deref() else {
         return;
@@ -448,7 +467,7 @@ pub fn attach_md3_ripple_materials_system(
         let effective_theme = scoped_theme
             .effective(entity, Some(theme))
             .unwrap_or_else(|| theme.clone());
-        let theme_factory = effective_theme.splash_factory;
+        let theme_factory = effective_theme.effective_splash_factory();
         let scheme = match &scheme_cell {
             Some((cached_theme, cached_scheme)) if *cached_theme == effective_theme => {
                 *cached_scheme
@@ -459,10 +478,7 @@ pub fn attach_md3_ripple_materials_system(
                 scheme
             }
         };
-        let factory = factory
-            .copied()
-            .or(theme_factory)
-            .unwrap_or(Md3SplashFactory::DEFAULT);
+        let factory = factory.copied().unwrap_or(theme_factory);
         let context = nearest_theme_context(entity, &contexts, &scoped_theme.parents);
         // `MaterialNode` alpha contract (foundation `effective_opacity_of`):
         // the initial uniforms are already scaled by the paint target's
@@ -509,6 +525,12 @@ pub fn attach_md3_ripple_materials_system(
                 .map_or(SPARKLE_CONSTANT_SEED, |seed| sanitized_sparkle_seed(seed.0)),
             scale_factor: ripple_scale_factor(inverse_scale_factor),
             corner_radii_px: physical_corner_radii(ripple.corner_radii_px, inverse_scale_factor),
+            backdrop_color: backdrop_of(
+                paint_entity,
+                &scoped_theme.parents,
+                |cursor| backgrounds.get(cursor).ok().map(|background| background.0),
+                context.resolve(scheme, SemanticToken::Surface),
+            ),
         };
         commands
             .entity(paint_entity)
@@ -776,14 +798,12 @@ pub fn update_md3_ripple_materials_system(
                 match fade_ref.resolve_state_tint(&effective, ripple.state_layer_token) {
                     Md3ResolvedStateTint::Color(color) => color,
                     Md3ResolvedStateTint::Token(token) => {
-                        effective_theme
-                            .as_deref()
-                            .map_or(bevy::color::Color::BLACK, |theme| {
-                                let scheme = resolve_scheme(theme, scheme_cache.as_deref_mut());
-                                let context =
-                                    nearest_theme_context(entity, &contexts, &scoped_theme.parents);
-                                context.resolve(scheme, token)
-                            })
+                        effective_theme.as_deref().map_or(Color::BLACK, |theme| {
+                            let scheme = resolve_scheme(theme, scheme_cache.as_deref_mut());
+                            let context =
+                                nearest_theme_context(entity, &contexts, &scoped_theme.parents);
+                            context.resolve(scheme, token)
+                        })
                     }
                 },
             )
@@ -796,7 +816,7 @@ pub fn update_md3_ripple_materials_system(
         // pair the material consumes. This branch wins over the
         // single-scalar fade below, which stays attached by the builders
         // for back-compat but no longer drives `state_alpha` here.
-        let mut stacked_color: Option<bevy::color::Color> = None;
+        let mut stacked_color: Option<Color> = None;
         if let Some(mut stacked) = stacked {
             let hovered = interaction.is_some_and(|state| state.hovered);
             let focused = interaction.is_some_and(|state| state.focused) && !pointer_focus;
@@ -823,7 +843,7 @@ pub fn update_md3_ripple_materials_system(
                         context.resolve(scheme, token)
                     })
                 }
-                None => stacked.composed(None, bevy::color::Color::BLACK),
+                None => stacked.composed(None, Color::BLACK),
             };
             ripple.state_alpha = composed.to_srgba().alpha;
             stacked_color = Some(composed);
@@ -1106,6 +1126,15 @@ pub fn update_md3_ripple_materials_system(
         // stays unscaled: the splash disc already carries the factor via
         // `splash_alpha`, and scaling both would square it there.
         let opacity_factor = effective_opacity_of(paint_entity, &scoped_theme.parents, &opacities);
+        let backdrop_color = backdrop_of(
+            paint_entity,
+            &scoped_theme.parents,
+            |cursor| {
+                let (background, ..) = palette_paints.get(cursor).ok()?;
+                background.map(|background| background.0)
+            },
+            context.resolve(scheme, SemanticToken::Surface),
+        );
         let mut base_color = context.resolve(scheme, ripple.base_token).to_linear();
         base_color.alpha = ripple.base_alpha * opacity_factor;
         let state_layer_color = if let Some(composed) = stacked_color {
@@ -1160,6 +1189,7 @@ pub fn update_md3_ripple_materials_system(
             && existing.sparkle_seed.to_bits() == sparkle_seed.to_bits()
             && existing.scale_factor.to_bits() == scale_factor.to_bits()
             && existing.corner_radii_px == physical_radii
+            && existing.backdrop_color == backdrop_color
         {
             continue;
         }
@@ -1180,5 +1210,6 @@ pub fn update_md3_ripple_materials_system(
         material.sparkle_seed = sparkle_seed;
         material.scale_factor = scale_factor;
         material.corner_radii_px = physical_radii;
+        material.backdrop_color = backdrop_color;
     }
 }

@@ -52,8 +52,8 @@ pub(super) fn html(shots: &[Shot], reference: &Path, kit: &Path) -> String {
             };
             let _ = write!(
                 page,
-                "<li>{text} (shape {}, tone {:.1}, {} px)",
-                finding.shape, finding.tone, finding.pixels
+                "<li>{text} (shape {}, tone {:.1}, hue {:.1}, {} px)",
+                finding.shape, finding.tone, finding.hue, finding.pixels
             );
         }
         page.push_str("</ul></section>");
