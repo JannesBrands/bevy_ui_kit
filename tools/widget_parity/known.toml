@@ -1,0 +1,140 @@
+# Differences from Flutter that are accepted for now, see README.md.
+#
+# Remove an entry together with the fix. The test fails for entries that no
+# longer match.
+
+[[difference]]
+case = "button_filled"
+shot = "hover"
+area = [25, 29, 104, 67]
+shape = 15
+tone = 15.0
+reason = "Bevy blends in linear space, so the state layer is lighter than in Flutter."
+
+[[difference]]
+case = "button_filled"
+shot = "press_100ms"
+area = [25, 29, 104, 67]
+shape = 32
+tone = 29.0
+reason = "The ripple is a plain disc instead of Flutter's sparkle. Bevy blends in linear space, so the state layer is lighter than in Flutter."
+
+[[difference]]
+case = "button_filled"
+shot = "released"
+area = [25, 29, 104, 67]
+shape = 15
+tone = 15.0
+reason = "Bevy blends in linear space, so the state layer is lighter than in Flutter."
+
+[[difference]]
+case = "button_filled_focus"
+shot = "focus"
+area = [18, 22, 112, 74]
+shape = 156
+tone = 133.7
+reason = "The kit draws a focus ring, Flutter only a state layer. Bevy blends in linear space, so the state layer is lighter than in Flutter."
+
+[[difference]]
+case = "button_elevated"
+shot = "hover"
+area = [25, 57, 104, 72]
+shape = 26
+tone = 17.9
+reason = "The kit passes Flutter's blur radius and alpha on unchanged, which makes shadows too wide and too weak."
+
+[[difference]]
+case = "button_elevated"
+shot = "hover"
+area = [46, 24, 83, 26]
+shape = 5
+tone = 4.9
+reason = "The kit passes Flutter's blur radius and alpha on unchanged, which makes shadows too wide and too weak."
+
+[[difference]]
+case = "tabs_primary"
+shot = "rest"
+area = [264, 36, 304, 53]
+shape = 180
+tone = 106.3
+reason = "The label sits about 4.5 dp too high."
+
+[[difference]]
+case = "tabs_primary"
+shot = "rest"
+area = [61, 36, 90, 53]
+shape = 162
+tone = 92.0
+reason = "The label sits about 4.5 dp too high."
+
+[[difference]]
+case = "tabs_primary"
+shot = "rest"
+area = [166, 36, 195, 53]
+shape = 180
+tone = 119.0
+reason = "The label sits about 4.5 dp too high."
+
+[[difference]]
+case = "tabs_primary"
+shot = "rest"
+area = [61, 69, 91, 72]
+shape = 162
+tone = 47.2
+reason = "The divider covers the bottom of the indicator."
+
+[[difference]]
+case = "tabs_primary"
+shot = "slide_100ms"
+area = [101, 25, 205, 73]
+shape = 169
+tone = 124.3
+reason = "The label sits too high, the indicator moves differently and the touch paints a grey rectangle instead of a ripple."
+
+[[difference]]
+case = "tabs_primary"
+shot = "slide_100ms"
+area = [264, 36, 304, 53]
+shape = 180
+tone = 106.3
+reason = "The label sits about 4.5 dp too high."
+
+[[difference]]
+case = "tabs_primary"
+shot = "slide_100ms"
+area = [61, 36, 90, 53]
+shape = 171
+tone = 97.2
+reason = "The label sits about 4.5 dp too high."
+
+[[difference]]
+case = "tabs_primary"
+shot = "selected"
+area = [264, 36, 304, 53]
+shape = 180
+tone = 106.3
+reason = "The label sits about 4.5 dp too high."
+
+[[difference]]
+case = "tabs_primary"
+shot = "selected"
+area = [61, 36, 90, 53]
+shape = 180
+tone = 102.4
+reason = "The label sits about 4.5 dp too high."
+
+[[difference]]
+case = "tabs_primary"
+shot = "selected"
+area = [166, 36, 195, 53]
+shape = 162
+tone = 107.1
+reason = "The label sits about 4.5 dp too high."
+
+[[difference]]
+case = "tabs_primary"
+shot = "selected"
+area = [166, 70, 194, 72]
+shape = 111
+tone = 31.7
+reason = "The divider covers the bottom of the indicator."

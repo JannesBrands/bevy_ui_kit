@@ -1,14 +1,17 @@
 //! Native Rust workspace tooling for `bevy_ui_kit`.
 //!
-//! Provides four commands:
+//! Provides five commands:
 //!
 //! ```text
 //! cargo run --quiet -p xtask -- loc-check [--summary]
 //! cargo run --quiet -p xtask -- parity-diff <left-dir> <right-dir> [--rect-eps=<f>] [--json=<path>] [--max-report=<n>] [--strict-kind] [--keyed-only] [--budget <path>] [--write-budget <path>]
 //! cargo run --quiet -p xtask -- samples-check [--list-missing]
 //! cargo run --quiet -p xtask -- samples-build (--family <foundation|material|cupertino> [--public-url <url>] [--release] [--dist <dir>] | --all)
+//! cargo run --quiet -p xtask -- widget-parity <kit-dir> [--report <file.html>]
 //! ```
 //!
+//! - `widget-parity` (see `widget_parity`) compares pictures of kit widgets
+//!   with the Flutter pictures in `tools/widget_parity/reference`.
 //! - `parity-diff` (see `parity_diff`) diffs two trees of
 //!   `parity.snapshot/v1` JSON snapshots object-by-object: files by
 //!   relative path, phases by id, and nodes by key or anonymous
@@ -58,6 +61,7 @@ mod loc;
 mod parity_diff;
 mod samples_build;
 mod samples_check;
+mod widget_parity;
 
 use loc::{count_rust_code_lines, is_ascii_whitespace};
 
@@ -68,7 +72,9 @@ const USAGE: &str = "Usage: cargo run --quiet -p xtask -- loc-check [--summary]\
                      cargo run --quiet -p xtask -- samples-check [--list-missing]\n\
                      cargo run --quiet -p xtask -- samples-build \
                      (--family <foundation|material|cupertino> [--public-url <url>] \
-                     [--release] [--dist <dir>] | --all)";
+                     [--release] [--dist <dir>] | --all)\n\
+                     cargo run --quiet -p xtask -- widget-parity <kit-dir> \
+                     [--report <file.html>]";
 
 #[cfg(test)]
 static TEMP_DIR_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -137,6 +143,9 @@ fn run() -> Result<ExitCode, String> {
     // lookup (and before the strict loc-check argument match).
     if args.first().is_some_and(|first| first == "parity-diff") {
         return Ok(parity_diff::run(args.get(1..).unwrap_or_default()));
+    }
+    if args.first().is_some_and(|first| first == "widget-parity") {
+        return Ok(widget_parity::run(args.get(1..).unwrap_or_default()));
     }
     if args.first().is_some_and(|first| first == "samples-check") {
         return Ok(samples_check::run(args.get(1..).unwrap_or_default()));

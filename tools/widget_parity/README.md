@@ -8,6 +8,7 @@ their rendered pixels.
 | `cases.json` | The cases: canvas size and the steps that both sides replay |
 | `flutter/` | Renders the reference. `lib/cases.dart` holds one widget per case, `lib/faults.dart` the deliberate mistakes |
 | `reference/` | Flutter images, `<case>/<shot>.png` |
+| `known.toml` | Differences that are accepted for now, each with its reason |
 | `faults/` | Flutter images with one deliberate mistake each, `<case>/<shot>/<fault>.png` |
 
 ## Rules
@@ -24,8 +25,8 @@ their rendered pixels.
 Both sides render a case like this:
 
 - Logical size from `cases.json`, device pixel ratio 2.
-- Default light Material theme, font Inter, Android defaults (standard visual
-  density, padded tap targets), animations on.
+- Light Material theme generated from the seed `#6750A4`, font Inter, Android
+  defaults (standard visual density, padded tap targets), animations on.
 - The widget sits at (24, 24) from the top left with loose constraints. The
   free width is the canvas width minus 48.
 - The background is the `surface` colour.
@@ -55,3 +56,32 @@ cd tools/widget_parity/flutter
 flutter pub get
 flutter test test/record_test.dart
 ```
+
+## Comparing
+
+Render the kit side, then compare. The first command needs a display and a
+Vulkan driver; `xvfb-run` and lavapipe are enough.
+
+```bash
+cargo run -p material-design-3-examples --example widget_parity -- --out /tmp/kit
+cargo run -p xtask -- widget-parity /tmp/kit --report /tmp/report.html
+```
+
+The report shows both pictures of every shot with the differences marked.
+
+The command fails if a difference is not in `known.toml`, and also if an entry
+there no longer matches. It prints a ready entry for every new difference. Fix
+the kit where possible; otherwise add the entry and write down what differs
+and why. `control_*` cases draw plain shapes and must not have entries: a
+difference there means that the comparison or the renderer changed.
+
+## Limits
+
+- Without any setting, Flutter uses fixed baseline colours (primary `#6750A4`),
+  while the kit generates its default scheme from that colour (primary
+  `#65558F`). Both sides therefore use the generated scheme here, otherwise
+  this one difference would cover the colours of every widget.
+- Shapes are compared with a tolerance of one pixel (0.5 dp), because both
+  renderers smooth edges differently.
+- A text weight that is off by 100 looks like another rasterization in a short
+  word. The `control_text` case and the weight 700 fault mark what is found.

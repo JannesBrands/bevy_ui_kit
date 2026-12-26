@@ -24,7 +24,7 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
       color: Color(0xFFFFFFFF),
       boxShadow: <BoxShadow>[
         BoxShadow(
-          color: Color(0x80000000),
+          color: Color(0x33000000),
           offset: Offset(0, 4),
           blurRadius: 8,
         ),

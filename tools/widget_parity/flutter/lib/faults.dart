@@ -90,10 +90,10 @@ final Map<String, Fault> faults = <String, Fault>{
       ),
     ),
   ),
-  'button_label_weight_400': Fault(
+  'button_label_weight_700': Fault(
     'button_filled',
     (_) => _filled(
-      child: const Text('Save', style: TextStyle(fontWeight: FontWeight.w400)),
+      child: const Text('Save', style: TextStyle(fontWeight: FontWeight.w700)),
     ),
   ),
   'button_label_1dp_low': Fault(

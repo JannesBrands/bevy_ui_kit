@@ -10,6 +10,7 @@ description = "Native Rust workspace tooling for bevy_ui_kit (loc-check)"
 publish = false
 
 [dependencies]
+png = "0.18"
 proc-macro2 = { version = "1", features = ["span-locations"] }
 serde = { workspace = true }
 serde_json = { workspace = true }

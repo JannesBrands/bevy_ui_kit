@@ -21,6 +21,8 @@ const PARKED: Vec2 = Vec2::new(-10_000.0, -10_000.0);
 /// All message writers the input path needs, grouped for the driver.
 pub(crate) struct InputWriters<'a, 'w> {
     pub(crate) window_events: &'a mut MessageWriter<'w, WindowEvent>,
+    pub(crate) cursor_moves: &'a mut MessageWriter<'w, CursorMoved>,
+    pub(crate) cursor_leaves: &'a mut MessageWriter<'w, CursorLeft>,
     pub(crate) mouse_buttons: &'a mut MessageWriter<'w, MouseButtonInput>,
     pub(crate) touches: &'a mut MessageWriter<'w, TouchInput>,
     pub(crate) keyboard: &'a mut MessageWriter<'w, KeyboardInput>,
@@ -89,13 +91,15 @@ fn emit_move(
     window_entity: Entity,
     position: Vec2,
 ) {
+    let moved = CursorMoved {
+        window: window_entity,
+        position,
+        delta: Some(Vec2::ZERO),
+    };
     writers
         .window_events
-        .write(WindowEvent::CursorMoved(CursorMoved {
-            window: window_entity,
-            position,
-            delta: Some(Vec2::ZERO),
-        }));
+        .write(WindowEvent::CursorMoved(moved.clone()));
+    writers.cursor_moves.write(moved);
     set_window_cursor(windows, window_entity, position);
 }
 
@@ -225,11 +229,13 @@ pub(crate) fn clear_inputs(
     emit_mouse_button(writers, ButtonState::Released, window_entity);
     emit_touch(writers, TouchPhase::Canceled, PARKED, window_entity);
     emit_move(writers, windows, window_entity, PARKED);
+    let left = CursorLeft {
+        window: window_entity,
+    };
     writers
         .window_events
-        .write(WindowEvent::CursorLeft(CursorLeft {
-            window: window_entity,
-        }));
+        .write(WindowEvent::CursorLeft(left.clone()));
+    writers.cursor_leaves.write(left);
     if let Ok(mut window) = windows.get_mut(window_entity) {
         window.set_physical_cursor_position(None);
     }

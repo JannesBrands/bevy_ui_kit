@@ -68,16 +68,12 @@ pub(crate) fn spawn_widget(
         "control_shadow" => {
             // Flutter: Container(width: 80, height: 40, decoration:
             // BoxDecoration(color: white, boxShadow: [BoxShadow(
-            // color: 0x80000000, offset: Offset(0, 4), blurRadius: 8)])).
+            // color: 0x33000000, offset: Offset(0, 4), blurRadius: 8)])).
             //
-            // The kit maps a Flutter blur radius 1:1 onto Bevy's
-            // BoxShadow blur_radius: the elevation code copies Flutter's
-            // kElevationToShadow blur values into Val::Px unchanged
-            // (foundations/elevation.rs, box_shadow/box_shadow_at_dp),
-            // with no sigma = blur * 0.57735 + 0.5 conversion. So
-            // blurRadius 8 becomes blur_radius 8 here, and any profile
-            // difference to Flutter's Gaussian is a finding, not
-            // something to tune away.
+            // Bevy's blur radius is the standard deviation of the blur.
+            // Flutter derives that value from its radius
+            // (`Shadow.convertRadiusToSigma`). Bevy also blends in linear
+            // space, where black needs more alpha for the same tone.
             commands.entity(root).with_children(|parent| {
                 parent.spawn((
                     Node {
@@ -87,11 +83,11 @@ pub(crate) fn spawn_widget(
                     },
                     BackgroundColor(Color::WHITE),
                     BoxShadow(vec![ShadowStyle {
-                        color: Color::srgb(0.0, 0.0, 0.0).with_alpha(128.0 / 255.0),
+                        color: Color::BLACK.with_alpha(1.0 - 0.8_f32.powf(2.2)),
                         x_offset: Val::Px(0.0),
                         y_offset: Val::Px(4.0),
                         spread_radius: Val::ZERO,
-                        blur_radius: Val::Px(8.0),
+                        blur_radius: Val::Px(8.0_f32.mul_add(0.577_35, 0.5)),
                     }]),
                 ));
             });

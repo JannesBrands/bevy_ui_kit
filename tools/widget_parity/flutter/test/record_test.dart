@@ -141,7 +141,11 @@ Future<void> _record(
       key: _canvas,
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(fontFamily: 'Inter'),
+        // The default theme of the kit is generated from this seed.
+        theme: ThemeData(
+          fontFamily: 'Inter',
+          colorSchemeSeed: const Color(0xFF6750A4),
+        ),
         home: Scaffold(
           body: Padding(
             padding: const EdgeInsets.all(_inset),
