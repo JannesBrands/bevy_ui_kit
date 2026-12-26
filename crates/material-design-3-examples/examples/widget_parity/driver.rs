@@ -23,7 +23,7 @@ use bevy::input_focus::InputFocus;
 use bevy::prelude::*;
 use bevy::text::Font;
 use bevy::time::TimeUpdateStrategy;
-use bevy::window::{PrimaryWindow, Window, WindowEvent};
+use bevy::window::{CursorLeft, CursorMoved, PrimaryWindow, Window, WindowEvent};
 
 use bevy_ui_material::Md3Theme;
 
@@ -218,6 +218,8 @@ pub(crate) struct DriverWorld<'w, 's> {
     primary: Query<'w, 's, Entity, With<PrimaryWindow>>,
     nodes: Query<'w, 's, &'static ComputedNode>,
     window_events: MessageWriter<'w, WindowEvent>,
+    cursor_moves: MessageWriter<'w, CursorMoved>,
+    cursor_leaves: MessageWriter<'w, CursorLeft>,
     mouse_buttons: MessageWriter<'w, MouseButtonInput>,
     touches: MessageWriter<'w, TouchInput>,
     keyboard: MessageWriter<'w, KeyboardInput>,
@@ -375,6 +377,8 @@ fn begin_case(
     ctx.state.stable_frames = 0;
     let mut writers = InputWriters {
         window_events: &mut world.window_events,
+        cursor_moves: &mut world.cursor_moves,
+        cursor_leaves: &mut world.cursor_leaves,
         mouse_buttons: &mut world.mouse_buttons,
         touches: &mut world.touches,
         keyboard: &mut world.keyboard,
@@ -462,6 +466,8 @@ fn run_step(ctx: &mut Ctx<'_>, world: &mut DriverWorld<'_, '_>) -> bool {
         event_step => {
             let mut writers = InputWriters {
                 window_events: &mut world.window_events,
+                cursor_moves: &mut world.cursor_moves,
+                cursor_leaves: &mut world.cursor_leaves,
                 mouse_buttons: &mut world.mouse_buttons,
                 touches: &mut world.touches,
                 keyboard: &mut world.keyboard,

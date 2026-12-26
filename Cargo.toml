@@ -52,6 +52,10 @@ debug = "line-tables-only"
 opt-level = 3
 debug = false
 
+# The picture comparison in its tests is slow without optimization.
+[profile.dev.package.xtask]
+opt-level = 2
+
 # Favor bundle size for release builds (especially the WASM sample bundles).
 # Thin LTO keeps build memory within GitHub-hosted runner limits while still
 # shrinking the bundles substantially (fat LTO triggered runner shutdowns).

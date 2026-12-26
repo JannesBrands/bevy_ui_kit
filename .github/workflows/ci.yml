@@ -274,6 +274,60 @@ jobs:
       - name: Check non-test LOC limit
         run: cargo run --quiet -p xtask -- loc-check --summary
 
+  widget-parity:
+    name: widget parity (pixels against Flutter)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 1.100
+        with:
+          toolchain: "1.100"
+
+      - name: Install Bevy Linux dependencies and Xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev \
+            libudev-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-0 \
+            libx11-dev \
+            libxcb1-dev \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libdrm-dev \
+            libgbm-dev \
+            libegl1-mesa-dev \
+            mesa-vulkan-drivers \
+            xvfb
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+
+      - name: Test the comparison
+        run: cargo test --quiet -p xtask widget_parity
+
+      - name: Render the kit widgets
+        run: |
+          xvfb-run -a --server-args="-screen 0 1280x1024x24" \
+            cargo run --quiet -p material-design-3-examples \
+              --example widget_parity -- --out "$RUNNER_TEMP/kit"
+
+      - name: Compare with Flutter
+        run: cargo run --quiet -p xtask -- widget-parity "$RUNNER_TEMP/kit"
+
+      - name: Keep the pictures of a failed run
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: widget-parity
+          path: ${{ runner.temp }}/kit
+
   msrv:
     name: msrv (Rust 1.100)
     runs-on: ubuntu-latest
