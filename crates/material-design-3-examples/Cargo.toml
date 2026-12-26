@@ -63,5 +63,8 @@ name = "gallery"
 [[example]]
 name = "parity_interaction_driver"
 
+[[example]]
+name = "widget_parity"
+
 [lints]
 workspace = true

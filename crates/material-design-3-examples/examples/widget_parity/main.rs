@@ -1,0 +1,245 @@
+//! Kit side of the widget-parity test: replays the stock-widget cases
+//! of `tools/widget_parity/cases.json` in a real Bevy window and writes
+//! `<out>/<case>/<shot>.png` at pixel ratio 2, next to the Flutter
+//! reference images.
+//!
+//! ```text
+//! widget_parity [--cases <file>] --out <dir> [--case <id>]...
+//! ```
+
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::redundant_pub_crate,
+    clippy::print_stderr,
+    clippy::print_stdout,
+    reason = "the replay driver is a terminal tool (stdout progress, stderr errors); it converts canvas pixels to logical floats, and its modules are private so pub(crate) reads as redundant to clippy"
+)]
+
+mod capture;
+mod cases;
+mod driver;
+mod input;
+mod widgets;
+
+use std::path::PathBuf;
+use std::time::Duration;
+
+use bevy::asset::{AssetPlugin, Handle};
+use bevy::prelude::*;
+use bevy::render::RenderPlugin;
+use bevy::text::Font;
+use bevy::time::TimeUpdateStrategy;
+use bevy::window::{WindowPlugin, WindowResolution};
+
+use bevy_ui_material::{
+    Md3IconFontOverride, Md3MaterialTapTargetSize, Md3Plugin, Md3TextFontOverride, Md3Theme,
+    Md3VisualDensity,
+};
+
+use cases::{CaseSpec, parse_cases};
+
+/// Font handles the driver polls and the control-text case spawns.
+#[derive(Resource, Debug, Clone)]
+pub(crate) struct FontHandles {
+    /// The embedded Inter variable font the Flutter side also loads.
+    pub(crate) inter: Handle<Font>,
+    /// Material Symbols, for any icon a default widget paints.
+    pub(crate) icons: Handle<Font>,
+}
+
+/// Parsed command line.
+struct Cli {
+    cases_path: PathBuf,
+    out_dir: PathBuf,
+    case_filter: Vec<String>,
+}
+
+const USAGE: &str = "usage: widget_parity [--cases <file>] --out <dir> [--case <id>]...";
+
+/// Repository root derived from this crate's manifest dir
+/// (`crates/material-design-3-examples` → repo root).
+fn workspace_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(std::path::Path::parent)
+        .map_or_else(|| PathBuf::from("."), std::path::Path::to_path_buf)
+}
+
+/// Parses the command line. `Err(None)` means `--help` was asked for.
+fn parse_cli() -> Result<Cli, Option<String>> {
+    let mut cases_path: Option<PathBuf> = None;
+    let mut out_dir: Option<PathBuf> = None;
+    let mut case_filter: Vec<String> = Vec::new();
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        let (name, inline_value) = match arg.split_once('=') {
+            Some((name, value)) => (name.to_owned(), Some(value.to_owned())),
+            None => (arg, None),
+        };
+        let mut take_value = |flag: &str| -> Result<String, Option<String>> {
+            if let Some(value) = inline_value.clone() {
+                return Ok(value);
+            }
+            args.next()
+                .ok_or_else(|| Some(format!("{flag} needs a value\n{USAGE}")))
+        };
+        match name.as_str() {
+            "-h" | "--help" => return Err(None),
+            "--cases" => cases_path = Some(PathBuf::from(take_value("--cases")?)),
+            "--out" => out_dir = Some(PathBuf::from(take_value("--out")?)),
+            "--case" => case_filter.push(take_value("--case")?),
+            other => return Err(Some(format!("unknown argument {other:?}\n{USAGE}"))),
+        }
+    }
+    let Some(out_dir) = out_dir else {
+        return Err(Some(format!("--out <dir> is required\n{USAGE}")));
+    };
+    Ok(Cli {
+        cases_path: cases_path
+            .unwrap_or_else(|| workspace_root().join("tools/widget_parity/cases.json")),
+        out_dir,
+        case_filter,
+    })
+}
+
+/// Filters the parsed cases, failing on unknown `--case` ids.
+fn select_cases(all: Vec<CaseSpec>, filter: &[String]) -> Result<Vec<CaseSpec>, String> {
+    if filter.is_empty() {
+        return Ok(all);
+    }
+    for wanted in filter {
+        if !all.iter().any(|case| &case.id == wanted) {
+            return Err(format!(
+                "unknown case id {wanted:?} (known: {})",
+                all.iter()
+                    .map(|case| case.id.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+    }
+    Ok(all
+        .into_iter()
+        .filter(|case| filter.iter().any(|wanted| wanted == &case.id))
+        .collect())
+}
+
+/// Builds the replay app: one fixed window at pixel ratio 2 sized for
+/// the largest canvas in the whole case file (not just the selected
+/// cases), the default theme at Android density with padded tap
+/// targets, animations on, and the Inter font. The window geometry
+/// must not depend on `--case` selection, or a case rendered alone
+/// can rasterize a text glyph a least-significant bit differently
+/// from the same case in a full run.
+fn build_app(cases: Vec<CaseSpec>, out_dir: PathBuf, window_cases: &[CaseSpec]) -> App {
+    let max_width = window_cases
+        .iter()
+        .map(|case| case.width)
+        .max()
+        .unwrap_or(1);
+    let max_height = window_cases
+        .iter()
+        .map(|case| case.height)
+        .max()
+        .unwrap_or(1);
+    let window = Window {
+        title: "widget_parity".to_owned(),
+        resolution: WindowResolution::new(max_width * 2, max_height * 2)
+            .with_scale_factor_override(2.0),
+        resizable: false,
+        present_mode: bevy::window::PresentMode::AutoNoVsync,
+        ..default()
+    };
+    let mut theme = Md3Theme::default();
+    // The Flutter baselines were recorded on Android: standard density
+    // and padded (48 dp) tap targets, unlike the desktop-compact
+    // theme default. Animations stay on (the default).
+    theme.set_visual_density(Md3VisualDensity::STANDARD);
+    theme.set_material_tap_target_size(Md3MaterialTapTargetSize::Padded);
+
+    let mut app = App::new();
+    app.add_plugins(
+        DefaultPlugins
+            .set(WindowPlugin {
+                primary_window: Some(window),
+                ..default()
+            })
+            .set(RenderPlugin {
+                synchronous_pipeline_compilation: true,
+                ..default()
+            })
+            .set(AssetPlugin {
+                file_path: workspace_root().join("assets").display().to_string(),
+                ..default()
+            }),
+    )
+    .add_plugins(Md3Plugin)
+    .insert_resource(theme)
+    .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO))
+    .add_systems(Last, driver::drive);
+
+    let (inter, icons) = {
+        let asset_server = app.world().resource::<AssetServer>().clone();
+        (
+            asset_server.load("fonts/Inter-Variable.ttf"),
+            asset_server.load("fonts/MaterialSymbolsRounded.ttf"),
+        )
+    };
+    app.world_mut()
+        .insert_resource(Md3TextFontOverride::new(inter.clone()));
+    app.world_mut()
+        .insert_resource(Md3IconFontOverride::new(icons.clone()));
+    app.world_mut()
+        .insert_resource(FontHandles { inter, icons });
+    app.world_mut().spawn(Camera2d);
+    app.insert_resource(driver::DriverState::new(cases, out_dir));
+    app
+}
+
+/// Entry point: parse, validate, then run the replay app.
+fn main() -> AppExit {
+    let cli = match parse_cli() {
+        Ok(cli) => cli,
+        Err(None) => {
+            println!(
+                "{USAGE}\n\nReplays tools/widget_parity/cases.json and writes <out>/<case>/<shot>.png."
+            );
+            return AppExit::Success;
+        }
+        Err(Some(error)) => {
+            eprintln!("widget_parity: {error}");
+            return AppExit::error();
+        }
+    };
+    let text = match std::fs::read_to_string(&cli.cases_path) {
+        Ok(text) => text,
+        Err(error) => {
+            eprintln!(
+                "widget_parity: cannot read {}: {error}",
+                cli.cases_path.display()
+            );
+            return AppExit::error();
+        }
+    };
+    let all = match parse_cases(&text) {
+        Ok(cases) => cases,
+        Err(error) => {
+            eprintln!("widget_parity: {}: {error}", cli.cases_path.display());
+            return AppExit::error();
+        }
+    };
+    let window_cases = all.clone();
+    let selected = match select_cases(all, &cli.case_filter) {
+        Ok(cases) => cases,
+        Err(error) => {
+            eprintln!("widget_parity: {error}");
+            return AppExit::error();
+        }
+    };
+    if selected.is_empty() {
+        eprintln!("widget_parity: no cases selected");
+        return AppExit::error();
+    }
+    build_app(selected, cli.out_dir, &window_cases).run()
+}
