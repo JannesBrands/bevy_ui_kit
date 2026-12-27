@@ -370,7 +370,10 @@ fn navigation_rail_runtime_state_replacement_updates_width_visibility_and_scrim(
             .get::<Node>()
             .expect("rail node")
             .align_items,
-        bevy::ui::AlignItems::FlexStart
+        bevy::ui::AlignItems::Center,
+        "the root cross axis stays centred expanded (Flutter `Column`, \
+         `navigation_rail.dart:559-571`): leading/trailing slots centre \
+         in the rail width instead of gluing to the start edge"
     );
 
     let modal = spawn_ui(&mut app, |parent, theme| {

@@ -221,13 +221,14 @@ pub(crate) fn sync_navigation_surface_state_system(
             // never paint past the rail edge mid-expansion.
             let reveal_row = curved >= 0.5;
             let reveal = progress > 0.0;
-            let align = if reveal_row {
-                AlignItems::FlexStart
-            } else {
-                AlignItems::Center
-            };
-            if node.align_items != align {
-                node.align_items = align;
+            // The root cross axis stays centred at every expansion
+            // progress (Flutter's `Column` centres the leading slot and
+            // a bottom trailing widget in the rail width,
+            // `navigation_rail.dart:559-571`); only the destination rows
+            // inside the group switch to the start edge at the midpoint
+            // (the `reveal_row` item geometry below).
+            if node.align_items != AlignItems::Center {
+                node.align_items = AlignItems::Center;
             }
             let overflow = if progress > 0.0 && progress < 1.0 {
                 bevy::ui::Overflow::clip()
