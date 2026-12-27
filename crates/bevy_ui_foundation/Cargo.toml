@@ -63,7 +63,7 @@ accesskit = { workspace = true }
 # Exact Bevy 0.20 `EditableText` visible-width (`advance('0')`) metric
 # lookup used by the post-measure visible-size restoration pass; both
 # versions match `bevy_text`'s own dependencies.
-parley = { version = "0.11", default-features = false, features = ["std"] }
+parley = { version = "0.14", default-features = false, features = ["std"] }
 swash = "0.2"
 jiff = { workspace = true, optional = true }
 unicode-segmentation = { workspace = true }
@@ -81,7 +81,7 @@ proptest = { workspace = true }
 # WGSL validation test for the embedded clip-corner shader. Version 30 is
 # already in the lockfile transitively via wgpu (same major); the
 # `wgsl-in` feature only exposes naga's WGSL frontend to the test.
-naga = { version = "30.0.2", features = ["wgsl-in"] }
+naga = { version = "31.0.1", features = ["wgsl-in"] }
 
 # The hidden element for the on-screen keyboard.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
