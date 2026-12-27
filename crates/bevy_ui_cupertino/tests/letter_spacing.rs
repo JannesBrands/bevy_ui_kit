@@ -22,7 +22,7 @@
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
-use bevy::text::LetterSpacing;
+use bevy::text::{EditableText, LetterSpacing};
 use bevy::ui::widget::Text;
 
 use bevy_ui_cupertino::components::actions::{
@@ -567,6 +567,22 @@ fn text_field_letter_spacing_follows_text_style() {
     assert_eq!(spacings(&app, &prefixes), vec![LetterSpacing::Px(1.25)]);
     let suffixes = descendants_with::<CupertinoTextFieldSuffixText>(&app, field);
     assert_eq!(spacings(&app, &suffixes), vec![LetterSpacing::Px(1.25)]);
+
+    // The native editor renders through its own style set, which
+    // Bevy syncs from `TextFont` without the tracking component; the
+    // spawn seeds the same bound tracking there, so the
+    // native-pipeline render matches the span pipeline.
+    for value in &values {
+        let mut editable = app
+            .world_mut()
+            .get_mut::<EditableText>(*value)
+            .expect("value carries the native editor buffer");
+        let styles = format!("{:?}", editable.editor_mut().edit_styles());
+        assert!(
+            styles.contains("LetterSpacing(1.25)"),
+            "editor styles carry the bound tracking: {styles}"
+        );
+    }
 }
 
 #[test]

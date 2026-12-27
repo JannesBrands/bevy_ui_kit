@@ -25,9 +25,10 @@ use bevy::prelude::Node;
 use bevy::color::Color;
 use bevy::ui::{BackgroundColor, BorderRadius, Val};
 
+use bevy::text::{EditableText, LetterSpacing};
 use bevy_ui_material::components::text_inputs::{
-    Md3Search, Md3SearchItem, Md3SearchQueryText, Md3SearchStyle, Md3SearchSuggestionButton,
-    Md3SearchViewMotion, Md3SearchViewPanel,
+    Md3Search, Md3SearchItem, Md3SearchPlaceholderText, Md3SearchQueryText, Md3SearchStyle,
+    Md3SearchSuggestionButton, Md3SearchViewMotion, Md3SearchViewPanel,
 };
 
 use bevy_ui_material::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing, Md3FocusTraversal};
@@ -852,5 +853,43 @@ fn search_view_default_background_survives_typed_query_update() {
         component::<ThemeElevation>(&app, panel).level,
         ElevationLevel::Level3,
         "the default contained elevation is unchanged"
+    );
+}
+
+/// The search query and its hint carry the `bodyLarge` tracking
+/// (0.5 sp, `typography.dart:2109`; both styles default to
+/// `bodyLarge`, `search_anchor.dart:1903-1908`), on the spans and
+/// seeded into the native editor buffer, whose style sync never
+/// reads the `LetterSpacing` component (same seam as the text
+/// field's value).
+#[test]
+fn search_query_and_hint_carry_body_large_tracking() {
+    let mut app = test_app();
+    let search = spawn_ui(&mut app, |parent, theme| {
+        Md3Search::new()
+            .query("Ada")
+            .placeholder("Search")
+            .spawn(parent, theme)
+    });
+    settle(&mut app);
+
+    let query = find_marked::<Md3SearchQueryText>(&app, search).expect("query text");
+    assert_eq!(
+        app.world().get::<LetterSpacing>(query),
+        Some(&LetterSpacing::Px(0.5)),
+        "query span tracking"
+    );
+    let placeholder =
+        find_marked::<Md3SearchPlaceholderText>(&app, search).expect("placeholder text");
+    assert_eq!(
+        app.world().get::<LetterSpacing>(placeholder),
+        Some(&LetterSpacing::Px(0.5)),
+        "hint span tracking"
+    );
+    let mut editable = component::<EditableText>(&app, query);
+    let styles = format!("{:?}", editable.editor_mut().edit_styles());
+    assert!(
+        styles.contains("LetterSpacing(0.5)"),
+        "editor styles carry the bodyLarge tracking: {styles}"
     );
 }

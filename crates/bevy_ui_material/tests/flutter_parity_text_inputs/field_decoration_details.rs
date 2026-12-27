@@ -132,7 +132,9 @@ fn empty_error_text_still_enables_error_decoration() {
 }
 
 /// WP-1/T4: an empty error with `error_decoration` reserves the footer
-/// row height at spawn (Flutter `input_decorator.dart:378-386`).
+/// row height at spawn (Flutter `input_decorator.dart:378-386`): the
+/// `bodySmall` line box, `12 * 1.33 = 15.96` dp
+/// (`typography.dart:2111`).
 #[test]
 fn empty_error_reserves_footer_row() {
     let mut app = test_app();
@@ -148,7 +150,7 @@ fn empty_error_reserves_footer_row() {
         let world = app.world();
         if let Some(node) = world.entity(entity).get::<Node>()
             && let Val::Px(height) = node.min_height
-            && (height - 15.0).abs() < EPSILON
+            && (height - 15.96).abs() < EPSILON
         {
             found = true;
         }
@@ -156,7 +158,10 @@ fn empty_error_reserves_footer_row() {
             stack.extend(children.iter().copied());
         }
     }
-    assert!(found, "empty error must reserve the 15 dp footer row");
+    assert!(
+        found,
+        "empty error must reserve the 15.96 dp bodySmall footer row"
+    );
 }
 
 /// Returns the first descendant carrying `T`.
@@ -177,8 +182,8 @@ fn find_component<T: Component>(app: &App, root: Entity) -> Option<Entity> {
 }
 
 /// The field lays out the floating label, value line, and footer at fixed
-/// heights: an 18 dp label row, a 20 dp input line, and a 17 dp
-/// helper/counter area.
+/// heights: an 18 dp label row, a 20 dp input line, and a 19.96 dp
+/// helper/counter area (4 dp `subtextGap` + 15.96 dp `bodySmall` line).
 ///
 /// The centres of the rows are those of Flutter's M3 filled field with
 /// `contentPadding` 8, a `floatingLabelHeight` of `4 + 0.75 * 16`, and an
