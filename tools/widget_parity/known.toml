@@ -970,11 +970,11 @@ reason = "Shadow falloff below the bottom corners at hover elevation: the kit sh
 [[difference]]
 case = "fab_small"
 shot = "press_100ms"
-area = [28, 28, 68, 68]
+area = [28, 28, 68, 70]
 shape = 16
 tone = 7.6
 hue = 9.3
-reason = "Rasterization: at 100 ms both sides show the pressed splash speckle, but the speckles land on different pixels and the FAB mean hue differs by ~10; geometry and settled colour match (rest matches, hover only differs below the bottom corners)."
+reason = "Rasterization: at 100 ms both sides show the pressed splash speckle, but the speckles land on different pixels and the FAB mean hue differs by ~10; geometry and settled colour match (rest matches, hover only differs below the bottom corners). The CI software renderer places speckles 2 dp further down than the local one."
 
 [[difference]]
 case = "fab_large"
