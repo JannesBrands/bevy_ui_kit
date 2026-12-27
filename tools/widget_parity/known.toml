@@ -1979,3 +1979,625 @@ shape = 16
 tone = 18.3
 hue = 5.9
 reason = "Undo hover oval missing in the kit at the case pointer (300,100): the bar itself now sits bottom-flush on both sides (y96..144, Undo text ink identical at x289..323, y115..124) and Flutter paints its hover oval over the painted 40dp action box (measured x264..347, y100..139) while the kit paints none. The pointer is 4dp below the bar top, inside Flutter's 48dp padded tap target but on the top margin edge of the kit action button, whose hit box is its 40dp painted box plus a 4dp margin that does not pick (snackbar.rs spawn of the action button, min_height 40 with 4dp top/bottom margin)."
+
+[[difference]]
+case = "checkbox"
+shot = "press_100ms"
+area = [22, 22, 74, 74]
+shape = 46
+tone = 35.4
+hue = 7.3
+reason = "The press reaction disc differs: the kit paints it over the whole 48 dp tap box (ripple corner radii tap/2 at spawn in checkbox.rs) in a greyer tone, Flutter's radial reaction has radius 20 dp (kRadialReactionRadius; M3 checkbox splashRadius 40/2) in the pressed primary hue. Measured disc centre 220,215,223 against Flutter 238,230,244."
+
+[[difference]]
+case = "checkbox"
+shot = "toggle_50ms"
+area = [23, 23, 73, 73]
+shape = 16
+tone = 16.0
+hue = 5.0
+reason = "The kit press disc is still visible after release and larger than Flutter's (48 dp tap-box ripple against a 20 dp radial reaction radius): the kit pressed state-layer fade runs 200 ms (effects/state_layer.rs PRESSED_STATE_FADE_SECS) against Flutter's 100 ms reaction reverse (kRadialReactionDuration in toggleable.dart)."
+
+[[difference]]
+case = "checkbox"
+shot = "toggle_50ms"
+area = [42, 42, 54, 54]
+shape = 34
+tone = 34.0
+hue = 2.0
+reason = "At 50 ms the kit box interior is still mostly unfilled (centre 196,189,204) against Flutter's grey-primary fill (165,158,174): Flutter lerps the fill over the first 25 percent of the 200 ms run (checkbox.dart _colorAt) and is further along at the same instant; both sides use a 200 ms ease-in run (transition.rs CHECKBOX_TOGGLE_SECS), so the start offset cause is not known."
+
+[[difference]]
+case = "checkbox"
+shot = "toggle_100ms"
+area = [23, 23, 73, 73]
+shape = 16
+tone = 22.2
+hue = 5.0
+reason = "Only the still-visible press disc differs in this box: both fills are solid primary with no check drawn yet at 100 ms, but the kit disc (48 dp tap-box ripple, corner radii tap/2 at spawn in checkbox.rs) extends past Flutter's 40 dp reaction disc (radius 20, kRadialReactionRadius), and the kit pressed fade runs 200 ms (effects/state_layer.rs PRESSED_STATE_FADE_SECS) against Flutter's 100 ms reverse (kRadialReactionDuration)."
+
+[[difference]]
+case = "checkbox"
+shot = "toggle_180ms"
+area = [23, 23, 73, 73]
+shape = 170
+tone = 101.2
+hue = 58.0
+reason = "The check is smaller in the kit and the press disc still shows: the kit scales a font glyph from zero after the midpoint (checkbox_glyph_scale in toggles/common.rs, applied in transition.rs), Flutter grows the painted check strokes over the whole run (checkbox.dart _drawCheck). The kit press disc is still visible after release and larger than Flutter's (48 dp tap-box ripple against a 20 dp radial reaction radius): the kit pressed state-layer fade runs 200 ms (effects/state_layer.rs PRESSED_STATE_FADE_SECS) against Flutter's 100 ms reaction reverse (kRadialReactionDuration in toggleable.dart)."
+
+[[difference]]
+case = "checkbox"
+shot = "press_selected_100ms"
+area = [22, 22, 74, 74]
+shape = 170
+tone = 70.0
+hue = 56.9
+reason = "Only the check glyph differs: the kit paints a 14 dp font glyph (CHECK_GLYPH in toggles/common.rs, the Material Symbols check) and Flutter paints the check as a 2 dp stroke path inside the 18 dp box (checkbox.dart _drawCheck and _markSquare), so the strokes land on different pixels and the kit mark is smaller. The press reaction disc differs: the kit paints it over the whole 48 dp tap box (ripple corner radii tap/2 at spawn in checkbox.rs) in a greyer tone, Flutter's radial reaction has radius 20 dp (kRadialReactionRadius; M3 checkbox splashRadius 40/2) in the pressed primary hue. Measured disc centre 220,215,223 against Flutter 238,230,244."
+
+[[difference]]
+case = "checkbox"
+shot = "untoggle_100ms"
+area = [23, 23, 73, 73]
+shape = 76
+tone = 52.8
+hue = 32.0
+reason = "Border and disc differ on the way back: Flutter's box is solid primary with no visible border at 100 ms (its side lerps from inactive to active over the first half of the run, checkbox.dart) where the kit box still shows the dark inactive border, and the kit press disc (48 dp tap-box ripple) is still fading against Flutter's 40 dp reaction disc. Both runs are nominally 200 ms; the timing offset cause is not known."
+
+[[difference]]
+case = "checkbox_disabled"
+shot = "rest"
+area = [39, 39, 57, 57]
+shape = 37
+tone = 28.4
+hue = 0.1
+reason = "The disabled outline is lighter in the kit (205,200,207 against 168,163,170 at the top edge): both sides paint onSurface at 38 percent over the surface (kit disabled_content_color with_alpha 0.38 in toggles/common.rs; Flutter M3 disabled defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB, which lightens the result. Hovering, pressing and releasing change neither picture, as in Flutter."
+
+[[difference]]
+case = "checkbox_disabled"
+shot = "hover"
+area = [39, 39, 57, 57]
+shape = 37
+tone = 28.4
+hue = 0.1
+reason = "The disabled outline is lighter in the kit (205,200,207 against 168,163,170 at the top edge): both sides paint onSurface at 38 percent over the surface (kit disabled_content_color with_alpha 0.38 in toggles/common.rs; Flutter M3 disabled defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB, which lightens the result. Hovering, pressing and releasing change neither picture, as in Flutter."
+
+[[difference]]
+case = "checkbox_disabled"
+shot = "press_100ms"
+area = [39, 39, 57, 57]
+shape = 37
+tone = 28.4
+hue = 0.1
+reason = "The disabled outline is lighter in the kit (205,200,207 against 168,163,170 at the top edge): both sides paint onSurface at 38 percent over the surface (kit disabled_content_color with_alpha 0.38 in toggles/common.rs; Flutter M3 disabled defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB, which lightens the result. Hovering, pressing and releasing change neither picture, as in Flutter."
+
+[[difference]]
+case = "checkbox_disabled"
+shot = "released"
+area = [39, 39, 57, 57]
+shape = 37
+tone = 28.4
+hue = 0.1
+reason = "The disabled outline is lighter in the kit (205,200,207 against 168,163,170 at the top edge): both sides paint onSurface at 38 percent over the surface (kit disabled_content_color with_alpha 0.38 in toggles/common.rs; Flutter M3 disabled defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB, which lightens the result. Hovering, pressing and releasing change neither picture, as in Flutter."
+
+[[difference]]
+case = "radio"
+shot = "press_100ms"
+area = [22, 22, 74, 74]
+shape = 46
+tone = 30.9
+hue = 7.3
+reason = "The press reaction disc differs: the kit paints it over the whole 48 dp tap box (splash radii tap/2 by default in radio/theme_methods.rs themed_spawn) in a paler grey, Flutter's radial reaction has radius 20 dp (radio.dart splashRadius falls back to kRadialReactionRadius) and is darker here."
+
+[[difference]]
+case = "radio"
+shot = "toggle_50ms"
+area = [23, 23, 73, 73]
+shape = 16
+tone = 16.0
+hue = 5.0
+reason = "The kit press disc is still visible after release and larger than Flutter's (48 dp tap-box ripple against a 20 dp radial reaction radius): the kit pressed state-layer fade runs 200 ms (effects/state_layer.rs PRESSED_STATE_FADE_SECS) against Flutter's 100 ms reaction reverse (kRadialReactionDuration in toggleable.dart)."
+
+[[difference]]
+case = "radio"
+shot = "toggle_100ms"
+area = [23, 23, 73, 73]
+shape = 122
+tone = 54.7
+hue = 11.0
+reason = "The dot is smaller and paler in the kit at 100 ms and the press disc still shows: the kit scales the dot diameter by its eased progress and mixes its colour from transparent (transition.rs radio arm), Flutter's dot is already a visible dark point; both runs are 200 ms (RADIO_TOGGLE_SECS against toggleable.dart), so the start offset cause is not known. The kit press disc is still visible after release and larger than Flutter's (48 dp tap-box ripple against a 20 dp radial reaction radius): the kit pressed state-layer fade runs 200 ms (effects/state_layer.rs PRESSED_STATE_FADE_SECS) against Flutter's 100 ms reaction reverse (kRadialReactionDuration in toggleable.dart)."
+
+[[difference]]
+case = "radio"
+shot = "toggle_180ms"
+area = [23, 23, 73, 73]
+shape = 40
+tone = 40.0
+hue = 15.0
+reason = "The dot is near full size but paler and smaller than Flutter's at 180 ms (kit dot diameter and colour follow its eased progress in transition.rs) and the press disc still shows. The kit press disc is still visible after release and larger than Flutter's (48 dp tap-box ripple against a 20 dp radial reaction radius): the kit pressed state-layer fade runs 200 ms (effects/state_layer.rs PRESSED_STATE_FADE_SECS) against Flutter's 100 ms reaction reverse (kRadialReactionDuration in toggleable.dart)."
+
+[[difference]]
+case = "radio"
+shot = "press_selected_100ms"
+area = [22, 22, 74, 74]
+shape = 18
+tone = 16.9
+hue = 9.0
+reason = "The press reaction disc differs: the kit paints it over the whole 48 dp tap box (splash radii tap/2 by default in radio/theme_methods.rs themed_spawn) in a paler grey, Flutter's radial reaction has radius 20 dp (radio.dart splashRadius falls back to kRadialReactionRadius) and is darker here. Flutter's pressed-on-selected disc is a darker grey (onSurface reaction) where the kit disc is paler."
+
+[[difference]]
+case = "radio_disabled"
+shot = "rest"
+area = [39, 39, 57, 57]
+shape = 37
+tone = 24.3
+hue = 0.3
+reason = "The disabled outline is lighter in the kit (205,200,207 against 168,163,170 at the top edge): both sides paint onSurface at 38 percent over the surface (kit disabled_content_color with_alpha 0.38 in toggles/common.rs; Flutter M3 disabled defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB, which lightens the result. Hovering, pressing and releasing change neither picture, as in Flutter."
+
+[[difference]]
+case = "radio_disabled"
+shot = "hover"
+area = [39, 39, 57, 57]
+shape = 37
+tone = 24.3
+hue = 0.3
+reason = "The disabled outline is lighter in the kit (205,200,207 against 168,163,170 at the top edge): both sides paint onSurface at 38 percent over the surface (kit disabled_content_color with_alpha 0.38 in toggles/common.rs; Flutter M3 disabled defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB, which lightens the result. Hovering, pressing and releasing change neither picture, as in Flutter."
+
+[[difference]]
+case = "radio_disabled"
+shot = "press_100ms"
+area = [39, 39, 57, 57]
+shape = 37
+tone = 24.3
+hue = 0.3
+reason = "The disabled outline is lighter in the kit (205,200,207 against 168,163,170 at the top edge): both sides paint onSurface at 38 percent over the surface (kit disabled_content_color with_alpha 0.38 in toggles/common.rs; Flutter M3 disabled defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB, which lightens the result. Hovering, pressing and releasing change neither picture, as in Flutter."
+
+[[difference]]
+case = "radio_disabled"
+shot = "released"
+area = [39, 39, 57, 57]
+shape = 37
+tone = 24.3
+hue = 0.3
+reason = "The disabled outline is lighter in the kit (205,200,207 against 168,163,170 at the top edge): both sides paint onSurface at 38 percent over the surface (kit disabled_content_color with_alpha 0.38 in toggles/common.rs; Flutter M3 disabled defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB, which lightens the result. Hovering, pressing and releasing change neither picture, as in Flutter."
+
+[[difference]]
+case = "switch"
+shot = "rest"
+area = [33, 41, 40, 56]
+shape = 108
+tone = 46.0
+hue = 1.0
+reason = "The off thumb sits about 2 dp further left in the kit (measured spans at y=48: kit 34-49, Flutter 37-51): the kit off inset is (28-16)/2 = 6 dp from the track edge (SWITCH_THUMB_OFF_INSET_DP in switch/mod.rs), Flutter's thumb offset from the track edge is track radius minus thumb radius = 16-8 = 8 dp (_computeThumbPaintOffset in switch.dart), so both thumb edges land on different pixels."
+
+[[difference]]
+case = "switch"
+shot = "rest"
+area = [47, 41, 53, 55]
+shape = 108
+tone = 46.6
+hue = 1.0
+reason = "The off thumb sits about 2 dp further left in the kit (measured spans at y=48: kit 34-49, Flutter 37-51): the kit off inset is (28-16)/2 = 6 dp from the track edge (SWITCH_THUMB_OFF_INSET_DP in switch/mod.rs), Flutter's thumb offset from the track edge is track radius minus thumb radius = 16-8 = 8 dp (_computeThumbPaintOffset in switch.dart), so both thumb edges land on different pixels."
+
+[[difference]]
+case = "switch"
+shot = "press_100ms"
+area = [22, 22, 86, 74]
+shape = 15
+tone = 14.0
+hue = 0.9
+reason = "The kit shows a light rounded-rectangle halo over the whole 60x48 root while pressed (measured at y=48 from x=24 to 83); Flutter paints its reaction overlay only at the thumb and no halo is visible outside the track in this shot. The kit halo comes from the ripple/state-layer paint on the switch root in its spawn; the exact fade path is not known."
+
+[[difference]]
+case = "switch"
+shot = "toggle_75ms"
+area = [23, 23, 85, 73]
+shape = 109
+tone = 84.0
+hue = 46.0
+reason = "At this instant the kit colours are already at the selected end (solid primary track, lavender thumb) where Flutter is mid-lerp: the kit lerps track and thumb colours by its clamped easeOutBack position progress (transition.rs switch colour channel), Flutter lerps them over a separate easeOut/easeIn colour animation (switch.dart _colorAnimation) while the thumb size follows its own TweenSequence. The kit thumb is also shifted left (see rest) and its press halo still shows."
+
+[[difference]]
+case = "switch"
+shot = "toggle_300ms"
+area = [24, 24, 84, 72]
+shape = 170
+tone = 89.1
+hue = 56.3
+reason = "Thumb colours now match (primaryContainer lavender on both sides); the kit track fill is smaller (48x28 against Flutter's 52x32: the selected outline is transparent and Bevy's background fills only inside the track node's 2 dp border - a 52x32 bordered node in switch/mod.rs spawn - while Flutter fills the full RRect and strokes the outline inset, switch.dart _paintTrackWith) and its root halo shows instead of Flutter's thumb-centred disc. The thumb is also about 2 dp left (inset difference, see rest)."
+
+[[difference]]
+case = "switch_disabled"
+shot = "rest"
+area = [28, 32, 80, 64]
+shape = 83
+tone = 54.7
+hue = 2.2
+reason = "The disabled track and thumb are lighter in the kit (thumb 203,198,205 against 168,163,170; outline 239,234,241 against 223,218,225): both use onSurface at 38 percent for the thumb and 12 percent over the surface for track and outline (M3 disabled switch defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB. Hovering and pressing change neither picture, as in Flutter."
+
+[[difference]]
+case = "switch_disabled"
+shot = "hover"
+area = [28, 32, 80, 64]
+shape = 83
+tone = 54.7
+hue = 2.2
+reason = "The disabled track and thumb are lighter in the kit (thumb 203,198,205 against 168,163,170; outline 239,234,241 against 223,218,225): both use onSurface at 38 percent for the thumb and 12 percent over the surface for track and outline (M3 disabled switch defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB. Hovering and pressing change neither picture, as in Flutter."
+
+[[difference]]
+case = "switch_disabled"
+shot = "press_100ms"
+area = [28, 32, 80, 64]
+shape = 83
+tone = 54.7
+hue = 2.2
+reason = "The disabled track and thumb are lighter in the kit (thumb 203,198,205 against 168,163,170; outline 239,234,241 against 223,218,225): both use onSurface at 38 percent for the thumb and 12 percent over the surface for track and outline (M3 disabled switch defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB. Hovering and pressing change neither picture, as in Flutter."
+
+[[difference]]
+case = "switch_disabled"
+shot = "released"
+area = [28, 32, 80, 64]
+shape = 83
+tone = 54.7
+hue = 2.2
+reason = "The disabled track and thumb are lighter in the kit (thumb 203,198,205 against 168,163,170; outline 239,234,241 against 223,218,225): both use onSurface at 38 percent for the thumb and 12 percent over the surface for track and outline (M3 disabled switch defaults), but Bevy composites in linear space where Flutter alpha-blends in sRGB. Hovering and pressing change neither picture, as in Flutter."
+
+[[difference]]
+case = "slider"
+shot = "rest"
+area = [23, 37, 118, 61]
+shape = 162
+tone = 162.0
+hue = 50.6
+reason = "The track span differs: Flutter insets the track by the overlay radius at both ends (track 48-279, thumb centre 106 at value 0.25; BaseSliderTrackShape.getPreferredRect in slider_parts.dart), the kit spans the full root width (track 24-304, thumb centre about 94; track and thumb percents of the root in sliders_menus/slider/mod.rs), so the track ends and the thumb position differ at the same value."
+
+[[difference]]
+case = "slider"
+shot = "rest"
+area = [279, 45, 305, 51]
+shape = 23
+tone = 23.0
+hue = 1.0
+reason = "The kit track runs to x=304 where Flutter's ends at x=279: Flutter insets the track by the overlay radius (24 dp) at both ends (BaseSliderTrackShape.getPreferredRect in slider_parts.dart), the kit track spans the full root width (track percents of the root in sliders_menus/slider/mod.rs)."
+
+[[difference]]
+case = "slider"
+shot = "hover"
+area = [279, 45, 305, 51]
+shape = 23
+tone = 23.0
+hue = 1.0
+reason = "The kit track runs to x=304 where Flutter's ends at x=279: Flutter insets the track by the overlay radius (24 dp) at both ends (BaseSliderTrackShape.getPreferredRect in slider_parts.dart), the kit track spans the full root width (track percents of the root in sliders_menus/slider/mod.rs)."
+
+[[difference]]
+case = "slider"
+shot = "press_100ms"
+area = [23, 25, 129, 73]
+shape = 162
+tone = 162.0
+hue = 50.0
+reason = "The track span differs: Flutter insets the track by the overlay radius at both ends (track 48-279, thumb centre 106 at value 0.25; BaseSliderTrackShape.getPreferredRect in slider_parts.dart), the kit spans the full root width (track 24-304, thumb centre about 94; track and thumb percents of the root in sliders_menus/slider/mod.rs), so the track ends and the thumb position differ at the same value. The overlay halo at the thumb is also flatter and lighter in the kit while pressed or dragged (Flutter shows a shaded disc under the thumb)."
+
+[[difference]]
+case = "slider"
+shot = "press_100ms"
+area = [279, 45, 305, 51]
+shape = 23
+tone = 23.0
+hue = 1.0
+reason = "The kit track runs to x=304 where Flutter's ends at x=279: Flutter insets the track by the overlay radius (24 dp) at both ends (BaseSliderTrackShape.getPreferredRect in slider_parts.dart), the kit track spans the full root width (track percents of the root in sliders_menus/slider/mod.rs)."
+
+[[difference]]
+case = "slider"
+shot = "drag_100ms"
+area = [23, 25, 187, 73]
+shape = 162
+tone = 162.0
+hue = 50.0
+reason = "The track span differs: Flutter insets the track by the overlay radius at both ends (track 48-279, thumb centre 106 at value 0.25; BaseSliderTrackShape.getPreferredRect in slider_parts.dart), the kit spans the full root width (track 24-304, thumb centre about 94; track and thumb percents of the root in sliders_menus/slider/mod.rs), so the track ends and the thumb position differ at the same value. The overlay halo at the thumb is also flatter and lighter in the kit while pressed or dragged (Flutter shows a shaded disc under the thumb)."
+
+[[difference]]
+case = "slider"
+shot = "drag_100ms"
+area = [279, 45, 305, 51]
+shape = 23
+tone = 23.0
+hue = 1.0
+reason = "The kit track runs to x=304 where Flutter's ends at x=279: Flutter insets the track by the overlay radius (24 dp) at both ends (BaseSliderTrackShape.getPreferredRect in slider_parts.dart), the kit track spans the full root width (track percents of the root in sliders_menus/slider/mod.rs)."
+
+[[difference]]
+case = "slider"
+shot = "drag_200ms"
+area = [23, 25, 245, 73]
+shape = 162
+tone = 162.0
+hue = 50.0
+reason = "The track span differs: Flutter insets the track by the overlay radius at both ends (track 48-279, thumb centre 106 at value 0.25; BaseSliderTrackShape.getPreferredRect in slider_parts.dart), the kit spans the full root width (track 24-304, thumb centre about 94; track and thumb percents of the root in sliders_menus/slider/mod.rs), so the track ends and the thumb position differ at the same value. The overlay halo at the thumb is also flatter and lighter in the kit while pressed or dragged (Flutter shows a shaded disc under the thumb)."
+
+[[difference]]
+case = "slider"
+shot = "drag_200ms"
+area = [279, 45, 305, 51]
+shape = 23
+tone = 23.0
+hue = 1.0
+reason = "The kit track runs to x=304 where Flutter's ends at x=279: Flutter insets the track by the overlay radius (24 dp) at both ends (BaseSliderTrackShape.getPreferredRect in slider_parts.dart), the kit track spans the full root width (track percents of the root in sliders_menus/slider/mod.rs)."
+
+[[difference]]
+case = "slider"
+shot = "dragged"
+area = [23, 24, 246, 72]
+shape = 162
+tone = 162.0
+hue = 50.0
+reason = "The track span differs: Flutter insets the track by the overlay radius at both ends (track 48-279, thumb centre 106 at value 0.25; BaseSliderTrackShape.getPreferredRect in slider_parts.dart), the kit spans the full root width (track 24-304, thumb centre about 94; track and thumb percents of the root in sliders_menus/slider/mod.rs), so the track ends and the thumb position differ at the same value. The overlay halo at the thumb is also flatter and lighter in the kit while pressed or dragged (Flutter shows a shaded disc under the thumb)."
+
+[[difference]]
+case = "slider"
+shot = "dragged"
+area = [279, 45, 305, 51]
+shape = 23
+tone = 23.0
+hue = 1.0
+reason = "The kit track runs to x=304 where Flutter's ends at x=279: Flutter insets the track by the overlay radius (24 dp) at both ends (BaseSliderTrackShape.getPreferredRect in slider_parts.dart), the kit track spans the full root width (track percents of the root in sliders_menus/slider/mod.rs)."
+
+[[difference]]
+case = "slider"
+shot = "left"
+area = [23, 24, 246, 72]
+shape = 162
+tone = 162.0
+hue = 50.0
+reason = "The track span differs: Flutter insets the track by the overlay radius at both ends (track 48-279, thumb centre 106 at value 0.25; BaseSliderTrackShape.getPreferredRect in slider_parts.dart), the kit spans the full root width (track 24-304, thumb centre about 94; track and thumb percents of the root in sliders_menus/slider/mod.rs), so the track ends and the thumb position differ at the same value. The overlay halo at the thumb is also flatter and lighter in the kit while pressed or dragged (Flutter shows a shaded disc under the thumb)."
+
+[[difference]]
+case = "slider"
+shot = "left"
+area = [279, 45, 305, 51]
+shape = 23
+tone = 23.0
+hue = 1.0
+reason = "The kit track runs to x=304 where Flutter's ends at x=279: Flutter insets the track by the overlay radius (24 dp) at both ends (BaseSliderTrackShape.getPreferredRect in slider_parts.dart), the kit track spans the full root width (track percents of the root in sliders_menus/slider/mod.rs)."
+
+[[difference]]
+case = "slider_disabled"
+shot = "rest"
+area = [23, 37, 304, 61]
+shape = 85
+tone = 85.0
+hue = 2.0
+reason = "Both the span and the colours differ: the kit track spans the full width (24-304) with the thumb near x=94 where Flutter insets the track to 48-279 with the thumb at 106 for value 0.25 (slider_parts.dart getPreferredRect against the kit root percents in sliders_menus/slider/mod.rs), and the disabled colours are lighter in the kit (active track 194,190,196 against 168,163,170) because Bevy composites the 38 percent onSurface layer in linear space where Flutter alpha-blends in sRGB (M3 disabled slider defaults in slider.dart)."
+
+[[difference]]
+case = "slider_disabled"
+shot = "hover"
+area = [23, 37, 304, 61]
+shape = 85
+tone = 85.0
+hue = 2.0
+reason = "Both the span and the colours differ: the kit track spans the full width (24-304) with the thumb near x=94 where Flutter insets the track to 48-279 with the thumb at 106 for value 0.25 (slider_parts.dart getPreferredRect against the kit root percents in sliders_menus/slider/mod.rs), and the disabled colours are lighter in the kit (active track 194,190,196 against 168,163,170) because Bevy composites the 38 percent onSurface layer in linear space where Flutter alpha-blends in sRGB (M3 disabled slider defaults in slider.dart)."
+
+[[difference]]
+case = "slider_disabled"
+shot = "press_100ms"
+area = [23, 37, 304, 61]
+shape = 85
+tone = 85.0
+hue = 2.0
+reason = "Both the span and the colours differ: the kit track spans the full width (24-304) with the thumb near x=94 where Flutter insets the track to 48-279 with the thumb at 106 for value 0.25 (slider_parts.dart getPreferredRect against the kit root percents in sliders_menus/slider/mod.rs), and the disabled colours are lighter in the kit (active track 194,190,196 against 168,163,170) because Bevy composites the 38 percent onSurface layer in linear space where Flutter alpha-blends in sRGB (M3 disabled slider defaults in slider.dart)."
+
+[[difference]]
+case = "slider_disabled"
+shot = "released"
+area = [23, 37, 304, 61]
+shape = 85
+tone = 85.0
+hue = 2.0
+reason = "Both the span and the colours differ: the kit track spans the full width (24-304) with the thumb near x=94 where Flutter insets the track to 48-279 with the thumb at 106 for value 0.25 (slider_parts.dart getPreferredRect against the kit root percents in sliders_menus/slider/mod.rs), and the disabled colours are lighter in the kit (active track 194,190,196 against 168,163,170) because Bevy composites the 38 percent onSurface layer in linear space where Flutter alpha-blends in sRGB (M3 disabled slider defaults in slider.dart)."
+
+
+[[difference]]
+case = "checkbox"
+shot = "hover"
+area = [27, 27, 69, 69]
+shape = 46
+tone = 41.7
+hue = 3.7
+reason = "Flutter paints its hover disc (radius 20 dp, measured 235,230,238 at the disc points) around the box; the kit picture is identical to its rest picture here (surface colour at the same points, border unchanged): the kit hover interaction never lands on the toggle root in this replay (hover tracking is the spawn's track_md3_pointer_move observer; why the move does not reach it is not known). Flutter's disc is ToggleableStateMixin's hover highlight (toggleable.dart onShowHoverHighlight) at the M3 splash radius 20 dp."
+
+[[difference]]
+case = "checkbox"
+shot = "selected"
+area = [28, 28, 68, 68]
+shape = 170
+tone = 70.0
+hue = 56.9
+reason = "The check glyph differs (kit 14 dp font glyph CHECK_GLYPH in toggles/common.rs against Flutter's painted 2 dp stroke path, checkbox.dart _drawCheck/_markSquare, so the kit mark is smaller) and Flutter's hover disc (radius 20) around the checked box is missing in the kit (same missing hover interaction as the hover shot)."
+
+[[difference]]
+case = "checkbox"
+shot = "unselected"
+area = [27, 27, 69, 69]
+shape = 18
+tone = 18.0
+hue = 1.0
+reason = "Flutter's hover disc (radius 20) is visible around the unchecked box after the untoggle settles (pointer still over it); the kit shows no disc (its picture matches the rest picture here): the kit hover interaction never lands on the toggle root in this replay (hover tracking is the spawn's track_md3_pointer_move observer; why the move does not reach it is not known)."
+
+[[difference]]
+case = "checkbox"
+shot = "unselected"
+area = [42, 42, 54, 54]
+shape = 18
+tone = 18.0
+hue = 1.0
+reason = "Inside the box Flutter's hover disc shows through the transparent fill (light grey interior) where the kit interior is plain surface: the kit hover interaction never lands on the toggle root in this replay (hover tracking is the spawn's track_md3_pointer_move observer; why the move does not reach it is not known), same as the disc area around the box."
+
+[[difference]]
+case = "radio"
+shot = "hover"
+area = [27, 27, 69, 69]
+shape = 46
+tone = 41.4
+hue = 3.6
+reason = "Flutter paints its hover disc (radius 20 dp, measured 235,230,238) around the ring; the kit picture is identical to its rest picture (surface at the disc points, ring unchanged): the kit hover interaction never lands on the toggle root in this replay (hover tracking is the spawn's track_md3_pointer_move observer; why the move does not reach it is not known). Flutter's disc is ToggleableStateMixin's hover highlight at the M3 splash radius 20 dp."
+
+[[difference]]
+case = "radio"
+shot = "toggle_50ms"
+area = [40, 50, 46, 56]
+shape = 42
+tone = 31.0
+hue = 2.4
+reason = "A ring arc differs at 50 ms: Flutter's ring is already mixing toward primary with a visible dot point, the kit ring is paler and its dot (diameter 9 times eased progress, colour mixed from transparent, transition.rs radio arm) is almost invisible. Both runs are 200 ms ease-in/out (RADIO_TOGGLE_SECS against toggleable.dart); the progress offset cause is not known."
+
+[[difference]]
+case = "radio"
+shot = "toggle_50ms"
+area = [50, 50, 56, 56]
+shape = 42
+tone = 30.9
+hue = 2.4
+reason = "A ring arc differs at 50 ms: Flutter's ring is already mixing toward primary with a visible dot point, the kit ring is paler and its dot (diameter 9 times eased progress, colour mixed from transparent, transition.rs radio arm) is almost invisible. Both runs are 200 ms ease-in/out (RADIO_TOGGLE_SECS against toggleable.dart); the progress offset cause is not known."
+
+[[difference]]
+case = "radio"
+shot = "toggle_50ms"
+area = [41, 40, 46, 45]
+shape = 42
+tone = 30.8
+hue = 2.6
+reason = "A ring arc differs at 50 ms: Flutter's ring is already mixing toward primary with a visible dot point, the kit ring is paler and its dot (diameter 9 times eased progress, colour mixed from transparent, transition.rs radio arm) is almost invisible. Both runs are 200 ms ease-in/out (RADIO_TOGGLE_SECS against toggleable.dart); the progress offset cause is not known."
+
+[[difference]]
+case = "radio"
+shot = "toggle_50ms"
+area = [50, 40, 55, 45]
+shape = 42
+tone = 30.6
+hue = 2.4
+reason = "A ring arc differs at 50 ms: Flutter's ring is already mixing toward primary with a visible dot point, the kit ring is paler and its dot (diameter 9 times eased progress, colour mixed from transparent, transition.rs radio arm) is almost invisible. Both runs are 200 ms ease-in/out (RADIO_TOGGLE_SECS against toggleable.dart); the progress offset cause is not known."
+
+[[difference]]
+case = "radio"
+shot = "toggle_100ms"
+area = [46, 46, 50, 50]
+shape = 151
+tone = 76.2
+hue = 8.0
+reason = "The centre dot differs at 100 ms: Flutter's dot centre measures 52,45,67, the kit centre is 203,196,210 (dot barely started; its diameter and colour follow the eased progress in transition.rs). Both runs are nominally 200 ms; the offset cause is not known."
+
+[[difference]]
+case = "radio"
+shot = "toggle_180ms"
+area = [45, 45, 51, 51]
+shape = 46
+tone = 46.0
+hue = 13.1
+reason = "The dot is still paler and smaller in the kit at 180 ms (centre 132,122,158 against Flutter's 89,76,125): the kit dot diameter and colour follow its clamped eased progress (transition.rs radio arm) and lag Flutter's dot scale at the same instant; the offset cause is not known."
+
+[[difference]]
+case = "radio"
+shot = "selected"
+area = [28, 28, 68, 68]
+shape = 13
+tone = 13.0
+hue = 4.0
+reason = "Only the hover disc area differs: Flutter's disc (radius 20, faint grey) surrounds the selected ring, the kit shows none, while dot and ring match: the kit hover interaction never lands on the toggle root in this replay (hover tracking is the spawn's track_md3_pointer_move observer; why the move does not reach it is not known), same as the hover shot."
+
+[[difference]]
+case = "radio"
+shot = "selected_again"
+area = [28, 28, 68, 68]
+shape = 12
+tone = 12.0
+hue = 3.0
+reason = "Only the hover disc area differs: Flutter's disc (radius 20, faint grey) surrounds the selected ring, the kit shows none, while dot and ring match: the kit hover interaction never lands on the toggle root in this replay (hover tracking is the spawn's track_md3_pointer_move observer; why the move does not reach it is not known), same as the hover shot."
+
+[[difference]]
+case = "switch"
+shot = "hover"
+area = [31, 35, 65, 61]
+shape = 157
+tone = 94.8
+hue = 2.0
+reason = "Thumb and disc differ: Flutter's hovered thumb is onSurfaceVariant dark (73,69,78 at its centre) with its 40 dp hover disc shading the track to its right; the kit thumb stays at the resting outline grey (122,117,127, pixel-identical to its rest picture) and shifted about 2 dp left (off inset 6 in switch/mod.rs SWITCH_THUMB_OFF_INSET_DP against Flutter's 8 from track radius minus thumb radius in switch.dart _computeThumbPaintOffset), and no hover disc shows. The kit resolves thumb colours from the spawn interaction (switch/mod.rs) and the kit hover interaction never lands on the toggle root in this replay (hover tracking is the spawn's track_md3_pointer_move observer; why the move does not reach it is not known); the exact pathway is not known."
+
+[[difference]]
+case = "switch"
+shot = "hover"
+area = [23, 27, 54, 69]
+shape = 18
+tone = 17.5
+hue = 1.0
+reason = "Flutter's hover disc (40 dp, centred on the thumb) extends left of the track (shading measured from x=23); the kit shows no disc here: the kit hover interaction never lands on the toggle root in this replay (hover tracking is the spawn's track_md3_pointer_move observer; why the move does not reach it is not known). Flutter's disc radius is the M3 radial reaction radius 20 dp applied at the thumb."
+
+[[difference]]
+case = "switch"
+shot = "press_100ms"
+area = [29, 33, 67, 63]
+shape = 157
+tone = 75.7
+hue = 2.0
+reason = "Pressed thumb shifted about 2 dp left (inset difference as in rest; measured spans at y=48 kit 34-49 against Flutter 37-51, both thumbs dark while pressed) and Flutter's press disc centred on the thumb shades the track where the kit instead shows its root halo (see the halo entry)."
+
+[[difference]]
+case = "switch"
+shot = "toggle_150ms"
+area = [23, 23, 84, 73]
+shape = 134
+tone = 71.0
+hue = 29.1
+reason = "At 150 ms the kit is already at the selected colours (solid primary track, lavender thumb) where Flutter is mid-lerp (grey-lavender track and thumb): kit colours follow its clamped easeOutBack progress (transition.rs switch colour channel), Flutter's follow the separate easeOut/easeIn colour animation (switch.dart _colorAnimation). Also the kit track fill is smaller (48x28 against Flutter's 52x32: the selected outline is transparent and Bevy's background fills only inside the track node's 2 dp border, a 52x32 bordered node in switch/mod.rs spawn, while Flutter fills the full RRect and strokes the outline inset, switch.dart _paintTrackWith), and the kit root halo still shows."
+
+[[difference]]
+case = "switch"
+shot = "selected"
+area = [27, 28, 84, 68]
+shape = 162
+tone = 79.5
+hue = 50.0
+reason = "Both thumbs are primaryContainer lavender (233,221,255 measured on both sides); the difference is the track size and halo: the kit track fill is smaller (48x28 against Flutter's 52x32: the selected outline is transparent and Bevy's background fills only inside the track node's 2 dp border, a 52x32 bordered node in switch/mod.rs spawn, while Flutter fills the full RRect and strokes the outline inset, switch.dart _paintTrackWith) (measured kit fill x30-77 at y=48 with nothing at y=32 or y=62, Flutter x28-79 with fill at y=32), the thumb about 2 dp left (inset difference), and the kit root halo where Flutter shows only its thumb disc."
+
+[[difference]]
+case = "switch"
+shot = "press_selected_100ms"
+area = [22, 22, 85, 74]
+shape = 156
+tone = 73.7
+hue = 47.1
+reason = "While pressed on the selected switch: the kit track fill is smaller (48x28 against Flutter's 52x32: the selected outline is transparent and Bevy's background fills only inside the track node's 2 dp border, a 52x32 bordered node in switch/mod.rs spawn, while Flutter fills the full RRect and strokes the outline inset, switch.dart _paintTrackWith), the thumb about 2 dp left (inset difference), and the kit root halo against Flutter's thumb-centred press disc. Thumb colour is primaryContainer on both sides."
+
+[[difference]]
+case = "switch"
+shot = "untoggle_150ms"
+area = [21, 23, 85, 73]
+shape = 121
+tone = 83.0
+hue = 41.0
+reason = "On the way back at 150 ms the kit still shows the selected colours (solid primary track, lavender thumb at the right) where Flutter is mid-lerp (grey-lavender track, dark thumb at the left, hover disc visible): kit colours follow the clamped flipped easeOutBack progress (transition.rs), which stays near 1 mid-run, against Flutter's separate colour animation. Also the kit track fill is smaller (48x28 against Flutter's 52x32: the selected outline is transparent and Bevy's background fills only inside the track node's 2 dp border, a 52x32 bordered node in switch/mod.rs spawn, while Flutter fills the full RRect and strokes the outline inset, switch.dart _paintTrackWith) and the kit root halo."
+
+[[difference]]
+case = "switch"
+shot = "unselected"
+area = [31, 35, 65, 61]
+shape = 157
+tone = 75.7
+hue = 2.0
+reason = "Thumb shifted about 2 dp left (inset difference as in rest; measured kit span 34-49 against Flutter 37-51 at y=48, both thumbs now onSurfaceVariant dark 73,69,78) and Flutter's hover disc shades the track inside this area where the kit shows none: the kit hover interaction never lands on the toggle root in this replay (hover tracking is the spawn's track_md3_pointer_move observer; why the move does not reach it is not known)."
+
+[[difference]]
+case = "switch"
+shot = "unselected"
+area = [23, 27, 54, 69]
+shape = 18
+tone = 17.5
+hue = 1.0
+reason = "Flutter's hover disc (40 dp at the thumb) extends left of the track; the kit shows no disc after the untoggle settles: the kit hover interaction never lands on the toggle root in this replay (hover tracking is the spawn's track_md3_pointer_move observer; why the move does not reach it is not known), same as the hover shot."
+
+[[difference]]
+case = "slider"
+shot = "hover"
+area = [23, 24, 130, 74]
+shape = 162
+tone = 162.0
+hue = 50.0
+reason = "Track span as in rest (kit full width 24-304 with thumb centre about 94 at value 0.25, Flutter inset 48-279 with centre 106; slider_parts.dart getPreferredRect against the kit root percents in sliders_menus/slider/mod.rs), and Flutter's hover overlay disc (48 dp at the thumb, measured 241,234,246 at its top) is missing in the kit hover picture (surface colour at the same point); the kit shows its overlay disc only once pressed or dragged."
