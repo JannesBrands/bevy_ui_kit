@@ -838,7 +838,7 @@ pub(crate) fn spawn_action_parts(
 /// the selected square transparent with the check stroked in the foreground
 /// colour — the inverse of Flutter's filled square with the check showing
 /// the container colour through its cut-out.
-pub(super) fn icon_font_variations(filled: bool) -> FontVariations {
+pub(crate) fn icon_font_variations(filled: bool) -> FontVariations {
     FontVariations::builder()
         .set(
             FontVariationTag::new(b"FILL"),

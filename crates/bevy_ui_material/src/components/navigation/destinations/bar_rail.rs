@@ -8,7 +8,7 @@ use super::model::{
     NAVIGATION_BAR_HEIGHT_DP, NAVIGATION_BAR_MAX_DESTINATIONS, NAVIGATION_BAR_MIN_DESTINATIONS,
     NAVIGATION_ITEM_HEIGHT_DP, NAVIGATION_RAIL_COLLAPSED_WIDTH_DP,
     NAVIGATION_RAIL_EXPANDED_WIDTH_DP, NAVIGATION_RAIL_MAX_DESTINATIONS,
-    NAVIGATION_RAIL_MIN_DESTINATIONS,
+    NAVIGATION_RAIL_MIN_DESTINATIONS, NAVIGATION_RAIL_TOP_SPACER_DP,
 };
 use super::nav_theme::{
     RailThemeExplicitness, apply_navigation_bar_theme, apply_navigation_rail_theme,
@@ -970,7 +970,12 @@ impl<A: Bundle> Md3NavigationRail<A> {
                 width: Val::Px(width_dp),
                 height: Val::Percent(100.0),
                 min_height: Val::Px(NAVIGATION_ITEM_HEIGHT_DP),
-                padding: UiRect::all(Val::Px(12.0)),
+                // Flutter's rail column starts below its 8 dp
+                // `_verticalSpacer` (`navigation_rail.dart:561,1179`) and
+                // carries no other root padding: destinations size
+                // themselves (`minWidth` wide when collapsed, full width
+                // when expanded).
+                padding: UiRect::top(Val::Px(NAVIGATION_RAIL_TOP_SPACER_DP)),
                 flex_direction: FlexDirection::Column,
                 // WP-26-6/NAV-01: the root never distributes the group;
                 // the leading slot stays fixed at the top, the
@@ -1056,7 +1061,9 @@ impl<A: Bundle> Md3NavigationRail<A> {
                         } else {
                             AlignItems::Center
                         },
-                        row_gap: Val::Px(12.0),
+                        // Destinations stack gap-free; all spacing lives
+                        // inside each `_RailDestination`.
+                        row_gap: Val::ZERO,
                         ..Default::default()
                     },
                 ));
@@ -1104,9 +1111,9 @@ impl<A: Bundle> Md3NavigationRail<A> {
             // free height by `(a + 1) : (1 - a)`, so the group rides
             // at `(a + 1) / 2` of the free height for every `a` in
             // `-1.0..=1.0` (Taffy resolves the grow factors; no bucket).
-            // The inner group keeps the former root spacing
-            // (`row_gap` 12, cross-axis alignment) between its real
-            // children only — spacers sit outside it, gap-free.
+            // The inner group stacks its destinations gap-free (all
+            // spacing lives inside each `_RailDestination`) — spacers
+            // sit outside it, gap-free.
             let top_grow = group_alignment + 1.0;
             let bottom_grow = 1.0 - group_alignment;
             root.with_children(|rail| {
@@ -1137,7 +1144,7 @@ impl<A: Bundle> Md3NavigationRail<A> {
                         } else {
                             AlignItems::Center
                         },
-                        row_gap: Val::Px(12.0),
+                        row_gap: Val::ZERO,
                         ..Default::default()
                     });
                     let group_id = group.id();

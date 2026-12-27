@@ -19,7 +19,8 @@ use bevy_ui_material::components::navigation::{
     Md3NavigationBar, Md3NavigationDestination, Md3NavigationDrawer, Md3NavigationItem,
     Md3NavigationRail, Md3Tabs, NAVIGATION_BAR_HEIGHT_DP, NAVIGATION_DRAWER_WIDTH_DP,
     NAVIGATION_ITEM_HEIGHT_DP, NAVIGATION_RAIL_COLLAPSED_WIDTH_DP,
-    NAVIGATION_RAIL_EXPANDED_WIDTH_DP, TAB_MIN_WIDTH_DP, TABS_HEIGHT_DP,
+    NAVIGATION_RAIL_DESTINATION_HEIGHT_DP, NAVIGATION_RAIL_EXPANDED_WIDTH_DP, TAB_MIN_WIDTH_DP,
+    TABS_HEIGHT_DP,
 };
 
 use bevy_ui_material::components::selection::{
@@ -337,12 +338,18 @@ fn navigation_destinations_and_tabs_keep_the_minimum_target() {
     assert_eq!(collapsed_items.len(), 4, "every rail destination is nested");
     for item in collapsed_items {
         let item_node = node(&app, item);
+        // Flutter `_RailDestination` (labelType none,
+        // `navigation_rail.dart:740-768`): the destination spans the
+        // full 80 dp `minWidth` and pitches 44 dp (6 + 32 + 6). The
+        // 44 dp height is below the 48 dp guideline, but it is
+        // Flutter's actual destination box — the destinations tile the
+        // rail column, so the guideline floor cannot apply per item
+        // without breaking the pitch.
+        assert_eq!(item_node.width, Val::Px(NAVIGATION_RAIL_COLLAPSED_WIDTH_DP));
         assert_eq!(
-            item_node.width,
-            Val::Px(NAVIGATION_RAIL_COLLAPSED_WIDTH_DP - 24.0)
+            item_node.min_height,
+            Val::Px(NAVIGATION_RAIL_DESTINATION_HEIGHT_DP)
         );
-        assert_eq!(item_node.min_height, Val::Px(NAVIGATION_ITEM_HEIGHT_DP));
-        assert_min_target(&app, item, MIN_TOUCH_TARGET_DP);
     }
 
     assert_eq!(
@@ -355,7 +362,12 @@ fn navigation_destinations_and_tabs_keep_the_minimum_target() {
     for item in expanded_items {
         let item_node = node(&app, item);
         assert_eq!(item_node.width, Val::Percent(100.0));
-        assert_eq!(item_node.min_height, Val::Px(NAVIGATION_ITEM_HEIGHT_DP));
+        // Extended destinations keep the 44 dp icon part height
+        // (`navigation_rail.dart:749-820`).
+        assert_eq!(
+            item_node.min_height,
+            Val::Px(NAVIGATION_RAIL_DESTINATION_HEIGHT_DP)
+        );
     }
 
     assert_eq!(

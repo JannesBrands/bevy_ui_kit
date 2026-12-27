@@ -246,6 +246,7 @@ pub(super) fn spawn_tab(
                     content,
                     icon,
                     TAB_ICON_SIZE_DP,
+                    false,
                     Some(label_token),
                     label_color,
                     theme,
