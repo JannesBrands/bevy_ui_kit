@@ -44,7 +44,9 @@ use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands, Children};
 use bevy::ecs::system::Query;
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
-use bevy::ui::{AlignItems, BorderColor, FlexDirection, Node, PositionType, UiRect, Val, ZIndex};
+use bevy::ui::{
+    AlignItems, BorderColor, Display, FlexDirection, Node, PositionType, UiRect, Val, ZIndex,
+};
 use bevy_ui_foundation::layout::{
     MainAxisAlignment, OverflowBarAlignment, OverflowBarNode, SafeAreaNode, TextDirection,
     VerticalDirection,
@@ -452,6 +454,15 @@ pub(super) fn scaffold_base_media_query(
 /// Flutter's 8 dp padding/spacing (`scaffold.dart:3134-3146`) inside
 /// the requested decoration. Hosts populate it afterwards through
 /// [`super::scaffold::Md3ScaffoldState::footer_entity`].
+///
+/// The slot starts `Display::None`: Flutter only contributes a footer
+/// slot when `persistentFooterButtons != null` (`scaffold.dart:3317`),
+/// so an as-yet unpopulated permanent host must measure 0 dp — with
+/// the 8 dp padding displayed it would reserve 16 dp and lift every
+/// `contentBottom`-anchored widget (snackbar, bottom sheet, FAB) by
+/// that much. The scaffold sync flips the slot back to `Display::Flex`
+/// on the first frame it carries children, and hides it again when
+/// emptied.
 pub(super) fn spawn_footer_slot(
     slots: &mut ChildSpawnerCommands<'_>,
     text_direction: TextDirection,
@@ -473,6 +484,7 @@ pub(super) fn spawn_footer_slot(
             width_is_runtime_fill: false,
         },
         Node {
+            display: Display::None,
             width: Val::Percent(100.0),
             flex_shrink: 0.0,
             flex_direction: FlexDirection::Row,

@@ -57,6 +57,7 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Local, Query, Res, ResMut};
 use bevy::input_focus::InputFocus;
 use bevy::math::Vec2;
+use bevy::picking::Pickable;
 use bevy::prelude::Color;
 use bevy::text::{FontSize, TextColor, TextFont};
 use bevy::ui::widget::Text;
@@ -640,6 +641,12 @@ impl WindowedVelocity {
 }
 
 /// Spawns a themed text child.
+///
+/// The label is decorative: it carries [`Pickable::IGNORE`] so it never
+/// takes the pointer (hover/press) from the interactive container it sits
+/// in (list tile headline, card title, stepper control label, ...).
+/// Every caller spawns plain labels under a container or button; none
+/// attaches picking behaviour to the returned entity.
 pub(crate) fn spawn_text(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
@@ -659,6 +666,7 @@ pub(crate) fn spawn_text(
             TextColor(theme.color_scheme().color(color_token)),
             ThemeTextColor::new(color_token),
             ThemeTypography::new(type_token),
+            Pickable::IGNORE,
         ))
         .id()
 }
@@ -667,7 +675,8 @@ pub(crate) fn spawn_text(
 ///
 /// Disabled content uses this path: M3 paints labels at `onSurface` 38 % and
 /// a [`ThemeTextColor`] mirror would let `sync_theme_colors_system` restore
-/// the opaque enabled colour on the next frame.
+/// the opaque enabled colour on the next frame. Like [`spawn_text`] the
+/// label is decorative and carries [`Pickable::IGNORE`].
 pub(crate) fn spawn_text_tinted(
     parent: &mut ChildSpawnerCommands<'_>,
     theme: &Md3Theme,
@@ -686,6 +695,7 @@ pub(crate) fn spawn_text_tinted(
             },
             TextColor(color),
             ThemeTypography::new(type_token),
+            Pickable::IGNORE,
         ))
         .id()
 }

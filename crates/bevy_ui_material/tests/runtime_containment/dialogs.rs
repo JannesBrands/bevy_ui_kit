@@ -1,6 +1,6 @@
 use super::common::{
-    activate, children_of, current_theme, hit_data, pointer, scrim_for, spawn_ui, spawn_ui_frame,
-    test_app, test_app_with_step,
+    activate, children_of, current_theme, find_text, hit_data, pointer, scrim_for, spawn_ui,
+    spawn_ui_frame, test_app, test_app_with_step, text_token,
 };
 
 use super::{
@@ -20,6 +20,7 @@ use bevy::picking::events::{PointerClick, PointerPress};
 
 use bevy::picking::pointer::PointerButton;
 use bevy::prelude::Node;
+use bevy::text::TextColor;
 
 use bevy::ui::{AlignItems, BoxShadow, Display, JustifyContent, PositionType, UiRect, Val, ZIndex};
 
@@ -39,7 +40,7 @@ use bevy_ui_material::core::layout::{Md3EdgeInsets, Md3ZLayer};
 
 use bevy_ui_material::{
     Dialog, ElevationLevel, Md3CommonButton, Md3InteractionState, Md3Theme, Md3ViewportContext,
-    ModalDialog, ModalDialogBarrier, ThemeElevation, ThemeShadowColor,
+    ModalDialog, ModalDialogBarrier, SemanticToken, ThemeElevation, ThemeShadowColor,
 };
 
 #[test]
@@ -1137,5 +1138,40 @@ fn dialog_surface_pins_spring_and_timed_entry_course() {
     assert!(
         (0.0..1.0).contains(&value),
         "the timed entry is mid-flight after the spawn frame, got {value}"
+    );
+}
+
+#[test]
+fn dialog_supporting_text_paints_on_surface_like_flutter_content_style() {
+    // Flutter's M3 `contentTextStyle` is `textTheme.bodyMedium` with no
+    // colour change (`dialog_defaults_m3.g.dart:42`); the light
+    // typography applies `onSurface` as the body colour
+    // (`typography.dart:231-238`). The supporting section must paint
+    // `onSurface`, not `onSurfaceVariant`.
+    let mut app = test_app_with_step(Duration::from_millis(16));
+    let dialog = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3Dialog::new()
+            .title("Delete this file?")
+            .supporting_text("This action cannot be undone.")
+            .spawn(parent, theme)
+    });
+    // Let the 150 ms entry fade settle so text alpha is back at 1.
+    settle_frames(&mut app, 14);
+    let supporting =
+        find_text(&app, dialog, "This action cannot be undone.").expect("supporting text entity");
+    assert_eq!(
+        text_token(&app, supporting),
+        Some(SemanticToken::OnSurface),
+        "supporting section binds the onSurface token"
+    );
+    let expected = current_theme(&app)
+        .color_scheme()
+        .color(SemanticToken::OnSurface);
+    assert_eq!(
+        app.world()
+            .get::<TextColor>(supporting)
+            .map(|color| color.0),
+        Some(expected),
+        "supporting text paints the onSurface colour"
     );
 }

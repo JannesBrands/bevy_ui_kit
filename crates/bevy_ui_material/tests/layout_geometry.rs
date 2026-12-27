@@ -41,6 +41,8 @@ mod canonical_runtime;
 mod containment_and_navigation_geometry;
 #[path = "layout_geometry/groups_and_text_scale.rs"]
 mod groups_and_text_scale;
+#[path = "layout_geometry/scaffold_footer.rs"]
+mod scaffold_footer;
 #[path = "layout_geometry/theme_and_elevation.rs"]
 mod theme_and_elevation;
 #[path = "layout_geometry/touch_targets.rs"]

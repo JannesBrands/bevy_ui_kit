@@ -67,8 +67,8 @@ use bevy::ecs::system::{Commands, Query, Res};
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::ui::{
-    AlignItems, BackgroundColor, ComputedNode, FlexDirection, JustifyContent, Node, PositionType,
-    UiTransform, Val,
+    AlignItems, BackgroundColor, ComputedNode, Display, FlexDirection, JustifyContent, Node,
+    PositionType, UiTransform, Val,
 };
 use bevy_ui_foundation::layout::{SafeAreaNode, TextDirection};
 use bevy_ui_foundation::motion::AnimatedTransformState;
@@ -1151,8 +1151,20 @@ pub fn sync_md3_scaffold_system(
             measured_height(state.app_bar_entity, &mut nodes, &computed, &children, 0);
         let bottom_bar_height =
             measured_height(state.bottom_bar_entity, &mut nodes, &computed, &children, 0);
-        let footer_height =
-            measured_height(state.footer_entity, &mut nodes, &computed, &children, 0);
+        // An empty footer host contributes nothing: Flutter adds the
+        // slot only for non-null `persistentFooterButtons`
+        // (`scaffold.dart:3317,1153-1167`), so the permanent host's
+        // 16 dp of padding must not count as `contentBottom` while it
+        // carries no children (the slot node is also `Display::None`
+        // in that state, see `spawn_footer_slot`).
+        let footer_has_children = children
+            .get(state.footer_entity)
+            .is_ok_and(|kids| !kids.is_empty());
+        let footer_height = if footer_has_children {
+            measured_height(state.footer_entity, &mut nodes, &computed, &children, 0)
+        } else {
+            0.0
+        };
         let banner_height =
             measured_height(state.banner_entity, &mut nodes, &computed, &children, 0);
         let bottom_sheet_height = measured_height(
@@ -1313,6 +1325,14 @@ pub fn sync_md3_scaffold_system(
             }
         }
         if let Ok(mut node) = nodes.get_mut(state.footer_entity) {
+            let display = if footer_has_children {
+                Display::Flex
+            } else {
+                Display::None
+            };
+            if node.display != display {
+                node.display = display;
+            }
             let (position_type, bottom, left, right) = if state.extend_body {
                 (
                     PositionType::Absolute,
