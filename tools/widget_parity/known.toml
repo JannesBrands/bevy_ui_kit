@@ -1641,3 +1641,597 @@ shape = 85
 tone = 25.4
 hue = 0.7
 reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "navigation_bar"
+shot = "rest"
+area = [66, 47, 86, 64]
+shape = 160
+tone = 160.0
+hue = 6.0
+reason = "Home glyph: same onSecondaryContainer colour on both sides (darkest (74,68,88)), same centre, but Flutter's selected icon is the filled Material Icons home (ink bbox x66.5..85, 690px) against the kit outline Material Symbols home (x68..83.5, 478px) - filled vs outline font design (Md3IconId::Home, core/assets.rs), not a colour or position difference."
+
+[[difference]]
+case = "navigation_bar"
+shot = "hover_label"
+area = [235, 9, 333, 43]
+shape = 143
+tone = 143.0
+hue = 8.0
+reason = "Flutter paints the destination tooltip ('Favorites' dark box above the bar, after its 500ms hover wait) while hovering the label; the kit destination tooltip is accessibility-only (Md3NavigationDestination.tooltip in destinations/model.rs) and paints nothing. The kit hover oval does appear over the label, so labels do not block hover in the kit."
+
+[[difference]]
+case = "navigation_bar"
+shot = "hover_label"
+area = [66, 47, 86, 64]
+shape = 160
+tone = 160.0
+hue = 6.0
+reason = "Home glyph: same onSecondaryContainer colour on both sides (darkest (74,68,88)), same centre, but Flutter's selected icon is the filled Material Icons home (ink bbox x66.5..85, 690px) against the kit outline Material Symbols home (x68..83.5, 478px) - filled vs outline font design (Md3IconId::Home, core/assets.rs), not a colour or position difference."
+
+[[difference]]
+case = "navigation_bar"
+shot = "selected_100ms"
+area = [252, 37, 316, 70]
+shape = 153
+tone = 144.0
+hue = 17.0
+reason = "Indicator pill: at this point of the 500ms selection animation Flutter's pill is still growing from its 40% start scale along easeInOutCubicEmphasized with its 100ms fade (NavigationIndicator, navigation_bar.dart), while the kit pill (destinations/visuals.rs paints width from animation.scale() in destinations/animation.rs) is already near full width and opacity, so the kit pill runs ahead of Flutter's at the same virtual time."
+
+[[difference]]
+case = "navigation_bar"
+shot = "selected_100ms"
+area = [255, 77, 315, 87]
+shape = 213
+tone = 72.1
+hue = 3.4
+reason = "Favorites label 2dp right in the kit at 100ms only: same onSurface colour (darkest (29,27,32) both sides), ink bbox x258.5..313 at 100ms against Flutter x256.5..311, identical again by 250ms and settled. The kit label layout offset from label_eased (destinations/visuals.rs) progresses ahead of Flutter's layout tween at this point."
+
+[[difference]]
+case = "navigation_bar"
+shot = "selected_100ms"
+area = [170, 44, 192, 63]
+shape = 169
+tone = 97.1
+hue = 2.0
+reason = "Search icon shifted right in the kit only during the selection animation: same onSurfaceVariant colour (73,69,78) everywhere; at rest the kit ink bbox measures x174..188 against Flutter x171..187.5, and at 100ms Flutter is unchanged (x171..187.5) while the kit bbox is x174..191. The kit destination layout is recomputed from animation state (destinations/visuals.rs) and moves the untouched middle destination's icon; Flutter leaves it still."
+
+[[difference]]
+case = "navigation_bar"
+shot = "selected_100ms"
+area = [158, 76, 205, 87]
+shape = 169
+tone = 75.6
+hue = 2.0
+reason = "Search label shifted right 3dp in the kit at 100ms only: same onSurfaceVariant colour (73,69,78); kit ink bbox x162.5..203 at 100ms against x159.5..200 at rest and in Flutter at both times. Same animation-layout cause as the search icon entry (destinations/visuals.rs)."
+
+[[difference]]
+case = "navigation_bar"
+shot = "selected_100ms"
+area = [66, 46, 86, 64]
+shape = 169
+tone = 73.8
+hue = 2.0
+reason = "Home glyph at 100ms: Flutter has already swapped to home_outlined when its selection animation starts forwarding (_StatusTransitionWidgetBuilder, navigation_bar.dart); measured same onSurfaceVariant colour (darkest (73,69,78) both sides), Flutter ink bbox x66.5..85 (492px) against the kit outline glyph x69..84.5 (488px) - the kit glyph is about 2.5dp narrower at the left edge, colour and centre match."
+
+[[difference]]
+case = "navigation_bar"
+shot = "selected_100ms"
+area = [59, 77, 60, 86]
+shape = 77
+tone = 11.0
+hue = 0.3
+reason = "Home label rasterization: measured ink colour identical (darkest (73,69,78) = onSurfaceVariant both sides) and ink bbox essentially identical at this animation point (100ms: Flutter x59..91.5, y77.5..85.5 against kit x60..91.5, y77.5..85.5; 250ms: x59..91.5 against x58.5..91.5). Only stem edge coverage differs; no travel offset beyond 1dp was measured."
+
+[[difference]]
+case = "navigation_bar"
+shot = "selected_100ms"
+area = [65, 77, 67, 86]
+shape = 84
+tone = 4.3
+hue = 0.7
+reason = "Home label rasterization: measured ink colour identical (darkest (73,69,78) = onSurfaceVariant both sides) and ink bbox essentially identical at this animation point (100ms: Flutter x59..91.5, y77.5..85.5 against kit x60..91.5, y77.5..85.5; 250ms: x59..91.5 against x58.5..91.5). Only stem edge coverage differs; no travel offset beyond 1dp was measured."
+
+[[difference]]
+case = "navigation_bar"
+shot = "selected_100ms"
+area = [73, 79, 77, 86]
+shape = 77
+tone = 9.7
+hue = 1.0
+reason = "Home label rasterization: measured ink colour identical (darkest (73,69,78) = onSurfaceVariant both sides) and ink bbox essentially identical at this animation point (100ms: Flutter x59..91.5, y77.5..85.5 against kit x60..91.5, y77.5..85.5; 250ms: x59..91.5 against x58.5..91.5). Only stem edge coverage differs; no travel offset beyond 1dp was measured."
+
+[[difference]]
+case = "navigation_bar"
+shot = "selected_100ms"
+area = [84, 81, 89, 86]
+shape = 90
+tone = 13.3
+hue = 0.8
+reason = "Home label rasterization: measured ink colour identical (darkest (73,69,78) = onSurfaceVariant both sides) and ink bbox essentially identical at this animation point (100ms: Flutter x59..91.5, y77.5..85.5 against kit x60..91.5, y77.5..85.5; 250ms: x59..91.5 against x58.5..91.5). Only stem edge coverage differs; no travel offset beyond 1dp was measured."
+
+[[difference]]
+case = "navigation_bar"
+shot = "selected_250ms"
+area = [252, 38, 316, 70]
+shape = 144
+tone = 144.0
+hue = 8.0
+reason = "Indicator pill: at this point of the 500ms selection animation Flutter's pill is still growing from its 40% start scale along easeInOutCubicEmphasized with its 100ms fade (NavigationIndicator, navigation_bar.dart), while the kit pill (destinations/visuals.rs paints width from animation.scale() in destinations/animation.rs) is already near full width and opacity, so the kit pill runs ahead of Flutter's at the same virtual time."
+
+[[difference]]
+case = "navigation_bar"
+shot = "selected_250ms"
+area = [66, 49, 86, 64]
+shape = 169
+tone = 61.1
+hue = 1.6
+reason = "Home glyph: same onSurfaceVariant colour (darkest (73,69,78) both sides); Flutter's home_outlined ink measures x66.5..85 against the kit Material Symbols outline home at x68..83.5 - the kit glyph is about 2.5dp narrower, centres match. Font glyph design, not colour or layout."
+
+[[difference]]
+case = "navigation_bar"
+shot = "selected_250ms"
+area = [58, 77, 70, 86]
+shape = 94
+tone = 11.0
+hue = 0.8
+reason = "Home label rasterization: measured ink colour identical (darkest (73,69,78) = onSurfaceVariant both sides) and ink bbox essentially identical at this animation point (100ms: Flutter x59..91.5, y77.5..85.5 against kit x60..91.5, y77.5..85.5; 250ms: x59..91.5 against x58.5..91.5). Only stem edge coverage differs; no travel offset beyond 1dp was measured."
+
+[[difference]]
+case = "navigation_bar"
+shot = "selected_250ms"
+area = [73, 80, 86, 86]
+shape = 117
+tone = 14.7
+hue = 1.0
+reason = "Home label rasterization: measured ink colour identical (darkest (73,69,78) = onSurfaceVariant both sides) and ink bbox essentially identical at this animation point (100ms: Flutter x59..91.5, y77.5..85.5 against kit x60..91.5, y77.5..85.5; 250ms: x59..91.5 against x58.5..91.5). Only stem edge coverage differs; no travel offset beyond 1dp was measured."
+
+[[difference]]
+case = "navigation_bar"
+shot = "selected"
+area = [253, 39, 315, 69]
+shape = 144
+tone = 144.0
+hue = 3.0
+reason = "Selected heart: same onSecondaryContainer colour (darkest (74,68,88) both sides) and same ink bbox (x274..293.5), but Flutter's selected icon is the filled Material Icons favorite (999 ink px) against the kit outline Material Symbols heart (431px) - filled vs outline font design (Md3IconId::Favorite), not a colour or position difference."
+
+[[difference]]
+case = "navigation_bar"
+shot = "selected"
+area = [66, 51, 86, 63]
+shape = 169
+tone = 61.1
+hue = 1.1
+reason = "Home glyph: same onSurfaceVariant colour (darkest (73,69,78) both sides); Flutter's home_outlined ink measures x66.5..85 against the kit Material Symbols outline home at x68..83.5 - the kit glyph is about 2.5dp narrower, centres match. Font glyph design, not colour or layout."
+
+[[difference]]
+case = "navigation_rail"
+shot = "rest"
+area = [35, 37, 117, 81]
+shape = 179
+tone = 179.0
+hue = 18.0
+reason = "Rail home area measured: same onSecondaryContainer colour (darkest (74,68,88) both sides); Flutter home ink centred at x78.5..97, y45..61.5 on its loose-width rail against kit ink at x56..71.5, y55.5..72.5 on the 80dp collapsed rail (destinations/model.rs NAVIGATION_RAIL_COLLAPSED_WIDTH_DP) at its wider pitch (destinations/spawn.rs). Position and layout only - the glyph is also filled in Flutter against the kit outline glyph."
+
+[[difference]]
+case = "navigation_rail"
+shot = "rest"
+area = [77, 132, 99, 152]
+shape = 180
+tone = 134.0
+hue = 2.0
+reason = "Rail destination pitch and centre: Flutter's collapsed destinations pitch 44dp (6dp spacing, 32dp indicator, 6dp spacing in _RailDestination) centred on the rail width the harness offers loose, while the kit centres them on its 80dp collapsed rail (destinations/model.rs NAVIGATION_RAIL_COLLAPSED_WIDTH_DP) at a wider pitch (56dp item height plus spacing in destinations/spawn.rs), so this glyph sits tens of pixels from Flutter's."
+
+[[difference]]
+case = "navigation_rail"
+shot = "rest"
+area = [53, 189, 75, 209]
+shape = 180
+tone = 128.7
+hue = 2.3
+reason = "Rail destination pitch and centre: Flutter's collapsed destinations pitch 44dp (6dp spacing, 32dp indicator, 6dp spacing in _RailDestination) centred on the rail width the harness offers loose, while the kit centres them on its 80dp collapsed rail (destinations/model.rs NAVIGATION_RAIL_COLLAPSED_WIDTH_DP) at a wider pitch (56dp item height plus spacing in destinations/spawn.rs), so this glyph sits tens of pixels from Flutter's."
+
+[[difference]]
+case = "navigation_rail"
+shot = "rest"
+area = [78, 88, 97, 107]
+shape = 180
+tone = 133.4
+hue = 2.0
+reason = "Rail destination pitch and centre: Flutter's collapsed destinations pitch 44dp (6dp spacing, 32dp indicator, 6dp spacing in _RailDestination) centred on the rail width the harness offers loose, while the kit centres them on its 80dp collapsed rail (destinations/model.rs NAVIGATION_RAIL_COLLAPSED_WIDTH_DP) at a wider pitch (56dp item height plus spacing in destinations/spawn.rs), so this glyph sits tens of pixels from Flutter's."
+
+[[difference]]
+case = "navigation_rail"
+shot = "rest"
+area = [54, 122, 73, 141]
+shape = 180
+tone = 138.1
+hue = 2.2
+reason = "Rail destination pitch and centre: Flutter's collapsed destinations pitch 44dp (6dp spacing, 32dp indicator, 6dp spacing in _RailDestination) centred on the rail width the harness offers loose, while the kit centres them on its 80dp collapsed rail (destinations/model.rs NAVIGATION_RAIL_COLLAPSED_WIDTH_DP) at a wider pitch (56dp item height plus spacing in destinations/spawn.rs), so this glyph sits tens of pixels from Flutter's."
+
+[[difference]]
+case = "navigation_rail"
+shot = "hover"
+area = [35, 37, 117, 152]
+shape = 180
+tone = 179.0
+hue = 18.0
+reason = "Hover area spanning the selected home pill and the hovered Search destination: hover oval and pill are present on both sides, but at the rail layout positions of the rest entries (80dp kit rail centred x64 at the wider pitch, Flutter pill centred near x88), plus the filled-vs-outline home glyph."
+
+[[difference]]
+case = "navigation_rail"
+shot = "hover"
+area = [53, 189, 75, 209]
+shape = 180
+tone = 128.7
+hue = 2.3
+reason = "Rail destination pitch and centre: Flutter's collapsed destinations pitch 44dp (6dp spacing, 32dp indicator, 6dp spacing in _RailDestination) centred on the rail width the harness offers loose, while the kit centres them on its 80dp collapsed rail (destinations/model.rs NAVIGATION_RAIL_COLLAPSED_WIDTH_DP) at a wider pitch (56dp item height plus spacing in destinations/spawn.rs), so this glyph sits tens of pixels from Flutter's."
+
+[[difference]]
+case = "navigation_rail"
+shot = "switch_100ms"
+area = [36, 81, 116, 152]
+shape = 180
+tone = 146.3
+hue = 23.0
+reason = "Switch at 100ms: both pills are mid-crossfade on the 200ms rail controllers (kThemeAnimationDuration), but the kit pill travels between its own wider-pitch, narrower-rail centres while Flutter's travels between its centres near x88, so the pill pixels differ."
+
+[[difference]]
+case = "navigation_rail"
+shot = "switch_100ms"
+area = [54, 54, 74, 75]
+shape = 180
+tone = 142.4
+hue = 2.0
+reason = "Kit home glyph box: ink measures x56..71.5, y55.5..72.5 in the kit (darkest (73,69,78) = onSurfaceVariant) with no ink at Flutter's home position (x78.5..97, y45.5..61.5) - the kit rail centres its 80dp rail at x64 against Flutter's loose-width centre near x88, and its destination pitch puts this glyph lower. Same glyph colour, different centre."
+
+[[difference]]
+case = "navigation_rail"
+shot = "switch_100ms"
+area = [78, 44, 98, 64]
+shape = 180
+tone = 147.4
+hue = 2.0
+reason = "Flutter home glyph box: ink measures x78.5..97, y45.5..61.5 in Flutter (darkest (73,69,78)) with no ink at the kit home position (x56..71.5, y55.5..72.5) - same rail-centre and pitch difference as the kit home glyph entry, seen from the other side."
+
+[[difference]]
+case = "navigation_rail"
+shot = "switch_100ms"
+area = [53, 189, 75, 209]
+shape = 180
+tone = 128.7
+hue = 2.3
+reason = "Rail destination pitch and centre: Flutter's collapsed destinations pitch 44dp (6dp spacing, 32dp indicator, 6dp spacing in _RailDestination) centred on the rail width the harness offers loose, while the kit centres them on its 80dp collapsed rail (destinations/model.rs NAVIGATION_RAIL_COLLAPSED_WIDTH_DP) at a wider pitch (56dp item height plus spacing in destinations/spawn.rs), so this glyph sits tens of pixels from Flutter's."
+
+[[difference]]
+case = "navigation_rail"
+shot = "selected"
+area = [35, 81, 117, 152]
+shape = 180
+tone = 146.3
+hue = 19.0
+reason = "Selected pill on Search: present on both sides but centred lower and on the narrower rail in the kit (80dp centred x64 at the wider destination pitch) against Flutter's pill centred near x88 at its 44dp pitch."
+
+[[difference]]
+case = "navigation_rail"
+shot = "selected"
+area = [54, 54, 74, 75]
+shape = 180
+tone = 142.4
+hue = 2.0
+reason = "Kit home glyph box: ink measures x56..71.5, y55.5..72.5 in the kit (darkest (73,69,78) = onSurfaceVariant) with no ink at Flutter's home position (x78.5..97, y45.5..61.5) - the kit rail centres its 80dp rail at x64 against Flutter's loose-width centre near x88, and its destination pitch puts this glyph lower. Same glyph colour, different centre."
+
+[[difference]]
+case = "navigation_rail"
+shot = "selected"
+area = [78, 44, 98, 64]
+shape = 180
+tone = 147.4
+hue = 2.0
+reason = "Flutter home glyph box: ink measures x78.5..97, y45.5..61.5 in Flutter (darkest (73,69,78)) with no ink at the kit home position (x56..71.5, y55.5..72.5) - same rail-centre and pitch difference as the kit home glyph entry, seen from the other side."
+
+[[difference]]
+case = "navigation_rail"
+shot = "selected"
+area = [53, 189, 75, 209]
+shape = 180
+tone = 128.7
+hue = 2.3
+reason = "Rail destination pitch and centre: Flutter's collapsed destinations pitch 44dp (6dp spacing, 32dp indicator, 6dp spacing in _RailDestination) centred on the rail width the harness offers loose, while the kit centres them on its 80dp collapsed rail (destinations/model.rs NAVIGATION_RAIL_COLLAPSED_WIDTH_DP) at a wider pitch (56dp item height plus spacing in destinations/spawn.rs), so this glyph sits tens of pixels from Flutter's."
+
+[[difference]]
+case = "list_tile"
+shot = "rest"
+area = [80, 37, 210, 81]
+shape = 224
+tone = 137.1
+hue = 3.9
+reason = "Text block higher in the kit by 5-6dp, colours verified identical: headline darkest pixel (29,27,32) = onSurface on both sides, ink bbox y43.5..55 in Flutter against y38..49 in the kit; supporting text darkest (73,69,78) = onSurfaceVariant on both, ink y66..79 against y61..73. The kit aligns the two-line content higher in the 72dp tile (lists/item.rs content alignment against Flutter's centred content with minimum vertical padding, list_tile.dart). Position only, no colour or size difference."
+
+[[difference]]
+case = "list_tile"
+shot = "rest"
+area = [116, 37, 188, 57]
+shape = 224
+tone = 141.5
+hue = 4.0
+reason = "Headline part of the same higher text block: same onSurface colour (darkest (29,27,32) both sides), ink bbox y38..49 in the kit against y43.5..55 in Flutter, same x extent (x80.5..186 against x81..186.5)."
+
+[[difference]]
+case = "list_tile"
+shot = "rest"
+area = [42, 45, 62, 70]
+shape = 180
+tone = 142.2
+hue = 2.1
+reason = "Leading icon sits 6dp higher in the kit, with the text block (see the whole-block entry): same onSurfaceVariant colour (darkest (73,69,78) both sides) and same ink bbox width (x44..59.5), but kit ink at y46..61.5 against Flutter y52..67.5. The person glyphs themselves are near-identical outlines at this size."
+
+[[difference]]
+case = "list_tile"
+shot = "rest"
+area = [296, 48, 305, 67]
+shape = 180
+tone = 133.0
+hue = 2.1
+reason = "Trailing icon sits 6dp higher in the kit, with the text block: same onSurfaceVariant colour (darkest (73,69,78) both sides) and same ink height (10.5dp), but kit ink at y48.5..59 against Flutter y54.5..65. The chevron glyphs themselves match in size."
+
+[[difference]]
+case = "list_tile"
+shot = "hover"
+area = [24, 24, 336, 96]
+shape = 224
+tone = 145.1
+hue = 4.0
+reason = "Hover fill missing in the kit at this pointer position over the headline text: Flutter paints its 4% hover fill over the whole tile, while the kit headline/supporting text spawned through spawn_text (components/containment/mod.rs) carries no Pickable::IGNORE, unlike the slot glyphs (lists/item.rs) and navigation destination labels (destinations/spawn.rs), so the text node takes the hover and the tile hover state never fires. Pressing at the same point still ripples (press_100ms), so only the hover path is blocked by the text."
+
+[[difference]]
+case = "list_tile"
+shot = "press_100ms"
+area = [21, 22, 339, 99]
+shape = 211
+tone = 133.6
+hue = 4.7
+reason = "Press ripple at 100ms: Flutter's splash centred on the press point has spread flat across the tile, while the kit ripple (Md3RippleState on the tile in lists/item.rs) paints a broad gradient strongest toward the right at the same virtual time. Tile geometry itself matches."
+
+[[difference]]
+case = "progress_circular"
+shot = "rest"
+area = [38, 21, 43, 27]
+shape = 162
+tone = 76.0
+hue = 50.0
+reason = "Arc start of the determinate ring: same primary colour (101,85,143) on both sides and identical whole-ring ink bbox (x30.5..61.5, y24..61.5 measured), but Flutter draws one continuous arc stroke from the top while the kit ring is assembled from discrete arc tick segments (indicators/progress_nodes.rs Md3ProgressArcTick), so the topmost tick end differs (16 dark px in Flutter against 46 in the kit inside the entry area)."
+
+[[difference]]
+case = "progress_circular_indeterminate"
+shot = "rest"
+area = [51, 55, 55, 59]
+shape = 162
+tone = 35.7
+hue = 32.1
+reason = "Indeterminate arc tail at 1000ms of virtual time: same primary colour (101,85,143) on both sides; the kit arc ends a few degrees short of Flutter's (measured arc ink bbox kit x52.5..61.5, y37..56 against Flutter x51..61.5, y36.5..57.5), so the kit head/tail sweep (circular_indeterminate_arc in indicators/progress_state.rs, painted in progress_painters.rs) drifts from Flutter's 1333ms sweep in progress_indicator.dart at the same deterministic clock time."
+
+[[difference]]
+case = "progress_circular_indeterminate"
+shot = "at_1500ms"
+area = [27, 25, 33, 31]
+shape = 162
+tone = 113.9
+hue = 50.0
+reason = "Indeterminate arc tail at 1500ms of virtual time: same primary colour (101,85,143) on both sides; the kit arc again ends short of Flutter's (measured kit x22..29, y28.5..48.5 against Flutter x22..32, y26..48.5), same sweep drift as the 1000ms entry."
+
+[[difference]]
+case = "alert_dialog"
+shot = "opening_50ms"
+area = [0, 0, 360, 360]
+shape = 86
+tone = 66.0
+hue = 20.0
+reason = "Opening fade lag: at 50ms Flutter's 150ms easeOut route fade is most of the way while the kit entry fade has barely started (surfaces/dialog_surface.rs entry fade from md3_dialog_fade, surfaces/scrim.rs), although both declare 150ms easeOut. Measured at 50ms: surface centre (x170..190, y170..190) darkest pixel (118,115,121) in Flutter against (202,196,204) in the kit; barrier corner (x10..30, y10..30) (206,201,208) against (221,216,223). By 150ms both sides are settled with identical surface geometry."
+
+[[difference]]
+case = "alert_dialog"
+shot = "opening_150ms"
+area = [0, 0, 360, 360]
+shape = 8
+tone = 8.0
+hue = 1.0
+reason = "Barrier tone: the kit scrim composite measures (179,175,181) at the canvas corners against Flutter's (172,168,173) for black54 over the surface; the dialog surface geometry is identical on both sides (measured bbox x40..320, y86..274) and the button behind the barrier is dimmed the same. The kit barrier colour/alpha (surfaces/scrim.rs) composites slightly lighter."
+
+[[difference]]
+case = "alert_dialog"
+shot = "opening_150ms"
+area = [168, 220, 208, 231]
+shape = 125
+tone = 20.8
+hue = 23.0
+reason = "Cancel label rasterization: same primary colour on both sides (darkest pixel (101,85,143)) and essentially the same label position, but glyph stems land about 1dp apart (kit ink bbox x168..206, y221..230.5 against Flutter x168..207, y220.5..230.5; the C stem measures x161.5..163 in the kit against x162.5..164.5 in Flutter). Edge coverage only."
+
+[[difference]]
+case = "alert_dialog"
+shot = "opening_150ms"
+area = [74, 162, 77, 173]
+shape = 74
+tone = 32.6
+hue = 1.6
+reason = "Supporting-text colour difference, not rasterization: darkest pixel measures (73,69,78) = onSurfaceVariant in the kit against (29,27,32) = onSurface in Flutter over x68..265, y160..180, with identical ink bbox (x68..264.5, y162.5..172.5) on both sides. Flutter's _DialogDefaultsM3.contentTextStyle is textTheme.bodyMedium with no colour change (onSurface); the kit paints the supporting section in SemanticToken::OnSurfaceVariant (spawn_dialog_supporting_section, dialog_sections.rs). Position and size match."
+
+[[difference]]
+case = "alert_dialog"
+shot = "opening_150ms"
+area = [161, 223, 165, 229]
+shape = 116
+tone = 21.9
+hue = 19.9
+reason = "Cancel label rasterization: same primary colour on both sides (darkest pixel (101,85,143)) and essentially the same label position, but glyph stems land about 1dp apart (kit ink bbox x168..206, y221..230.5 against Flutter x168..207, y220.5..230.5; the C stem measures x161.5..163 in the kit against x162.5..164.5 in Flutter). Edge coverage only."
+
+[[difference]]
+case = "alert_dialog"
+shot = "opening_150ms"
+area = [132, 165, 134, 173]
+shape = 72
+tone = 32.6
+hue = 2.0
+reason = "Supporting-text colour difference, not rasterization: darkest pixel measures (73,69,78) = onSurfaceVariant in the kit against (29,27,32) = onSurface in Flutter over x68..265, y160..180, with identical ink bbox (x68..264.5, y162.5..172.5) on both sides. Flutter's _DialogDefaultsM3.contentTextStyle is textTheme.bodyMedium with no colour change (onSurface); the kit paints the supporting section in SemanticToken::OnSurfaceVariant (spawn_dialog_supporting_section, dialog_sections.rs). Position and size match."
+
+[[difference]]
+case = "alert_dialog"
+shot = "opening_150ms"
+area = [196, 162, 197, 173]
+shape = 64
+tone = 21.0
+hue = 1.7
+reason = "Supporting-text colour difference, not rasterization: darkest pixel measures (73,69,78) = onSurfaceVariant in the kit against (29,27,32) = onSurface in Flutter over x68..265, y160..180, with identical ink bbox (x68..264.5, y162.5..172.5) on both sides. Flutter's _DialogDefaultsM3.contentTextStyle is textTheme.bodyMedium with no colour change (onSurface); the kit paints the supporting section in SemanticToken::OnSurfaceVariant (spawn_dialog_supporting_section, dialog_sections.rs). Position and size match."
+
+[[difference]]
+case = "alert_dialog"
+shot = "opening_150ms"
+area = [83, 165, 84, 173]
+shape = 76
+tone = 16.3
+hue = 1.7
+reason = "Supporting-text colour difference, not rasterization: darkest pixel measures (73,69,78) = onSurfaceVariant in the kit against (29,27,32) = onSurface in Flutter over x68..265, y160..180, with identical ink bbox (x68..264.5, y162.5..172.5) on both sides. Flutter's _DialogDefaultsM3.contentTextStyle is textTheme.bodyMedium with no colour change (onSurface); the kit paints the supporting section in SemanticToken::OnSurfaceVariant (spawn_dialog_supporting_section, dialog_sections.rs). Position and size match."
+
+[[difference]]
+case = "alert_dialog"
+shot = "open"
+area = [0, 0, 360, 360]
+shape = 8
+tone = 8.0
+hue = 1.0
+reason = "Barrier tone: the kit scrim composite measures (179,175,181) at the canvas corners against Flutter's (172,168,173) for black54 over the surface; the dialog surface geometry is identical on both sides (measured bbox x40..320, y86..274) and the button behind the barrier is dimmed the same. The kit barrier colour/alpha (surfaces/scrim.rs) composites slightly lighter."
+
+[[difference]]
+case = "alert_dialog"
+shot = "open"
+area = [168, 220, 208, 231]
+shape = 125
+tone = 20.8
+hue = 23.0
+reason = "Cancel label rasterization: same primary colour on both sides (darkest pixel (101,85,143)) and essentially the same label position, but glyph stems land about 1dp apart (kit ink bbox x168..206, y221..230.5 against Flutter x168..207, y220.5..230.5; the C stem measures x161.5..163 in the kit against x162.5..164.5 in Flutter). Edge coverage only."
+
+[[difference]]
+case = "alert_dialog"
+shot = "open"
+area = [74, 162, 77, 173]
+shape = 74
+tone = 32.6
+hue = 1.6
+reason = "Supporting-text colour difference, not rasterization: darkest pixel measures (73,69,78) = onSurfaceVariant in the kit against (29,27,32) = onSurface in Flutter over x68..265, y160..180, with identical ink bbox (x68..264.5, y162.5..172.5) on both sides. Flutter's _DialogDefaultsM3.contentTextStyle is textTheme.bodyMedium with no colour change (onSurface); the kit paints the supporting section in SemanticToken::OnSurfaceVariant (spawn_dialog_supporting_section, dialog_sections.rs). Position and size match."
+
+[[difference]]
+case = "alert_dialog"
+shot = "open"
+area = [161, 223, 165, 229]
+shape = 116
+tone = 21.9
+hue = 19.9
+reason = "Cancel label rasterization: same primary colour on both sides (darkest pixel (101,85,143)) and essentially the same label position, but glyph stems land about 1dp apart (kit ink bbox x168..206, y221..230.5 against Flutter x168..207, y220.5..230.5; the C stem measures x161.5..163 in the kit against x162.5..164.5 in Flutter). Edge coverage only."
+
+[[difference]]
+case = "alert_dialog"
+shot = "open"
+area = [132, 165, 134, 173]
+shape = 72
+tone = 32.6
+hue = 2.0
+reason = "Supporting-text colour difference, not rasterization: darkest pixel measures (73,69,78) = onSurfaceVariant in the kit against (29,27,32) = onSurface in Flutter over x68..265, y160..180, with identical ink bbox (x68..264.5, y162.5..172.5) on both sides. Flutter's _DialogDefaultsM3.contentTextStyle is textTheme.bodyMedium with no colour change (onSurface); the kit paints the supporting section in SemanticToken::OnSurfaceVariant (spawn_dialog_supporting_section, dialog_sections.rs). Position and size match."
+
+[[difference]]
+case = "alert_dialog"
+shot = "open"
+area = [196, 162, 197, 173]
+shape = 64
+tone = 21.0
+hue = 1.7
+reason = "Supporting-text colour difference, not rasterization: darkest pixel measures (73,69,78) = onSurfaceVariant in the kit against (29,27,32) = onSurface in Flutter over x68..265, y160..180, with identical ink bbox (x68..264.5, y162.5..172.5) on both sides. Flutter's _DialogDefaultsM3.contentTextStyle is textTheme.bodyMedium with no colour change (onSurface); the kit paints the supporting section in SemanticToken::OnSurfaceVariant (spawn_dialog_supporting_section, dialog_sections.rs). Position and size match."
+
+[[difference]]
+case = "alert_dialog"
+shot = "open"
+area = [83, 165, 84, 173]
+shape = 76
+tone = 16.3
+hue = 1.7
+reason = "Supporting-text colour difference, not rasterization: darkest pixel measures (73,69,78) = onSurfaceVariant in the kit against (29,27,32) = onSurface in Flutter over x68..265, y160..180, with identical ink bbox (x68..264.5, y162.5..172.5) on both sides. Flutter's _DialogDefaultsM3.contentTextStyle is textTheme.bodyMedium with no colour change (onSurface); the kit paints the supporting section in SemanticToken::OnSurfaceVariant (spawn_dialog_supporting_section, dialog_sections.rs). Position and size match."
+
+[[difference]]
+case = "snackbar_action"
+shot = "rest"
+area = [146, 48, 148, 52]
+shape = 0
+tone = 29.1
+hue = 9.7
+reason = "Rasterization: the Show snackbar label's white ink bbox is identical on both sides (x60..179.5 measured over the button) and the button colour matches exactly (101,85,143); only glyph edge coverage differs (white pixel count 1594 in Flutter against 1384 in the kit over x60..180, y40..58), so this stem covers full pixels in Flutter and two half pixels in the kit."
+
+[[difference]]
+case = "snackbar_action"
+shot = "entering_100ms"
+area = [0, 97, 360, 144]
+shape = 203
+tone = 203.0
+hue = 58.9
+reason = "Snackbar anchored 16dp above the bottom edge in the kit (measured bar bottom at y128, full width) against Flutter's bottom-flush bar (bottom at y144), same host offset cause as the shown entry: the scaffold host bottom is contentBottom, which measures the empty footer slot's 16dp of padding (scaffold_slots.rs spawn_footer_slot against scaffold.rs sync). At 100ms both bars have revealed the same ~29dp of height from their bottoms."
+
+[[difference]]
+case = "snackbar_action"
+shot = "entering_100ms"
+area = [146, 48, 148, 52]
+shape = 1
+tone = 29.0
+hue = 9.6
+reason = "Rasterization: the Show snackbar label's white ink bbox is identical on both sides (x60..179.5 measured over the button) and the button colour matches exactly (101,85,143); only glyph edge coverage differs (white pixel count 1594 in Flutter against 1384 in the kit over x60..180, y40..58), so this stem covers full pixels in Flutter and two half pixels in the kit."
+
+[[difference]]
+case = "snackbar_action"
+shot = "shown"
+area = [0, 78, 360, 144]
+shape = 203
+tone = 203.0
+hue = 58.9
+reason = "Snackbar anchored 16dp above the bottom edge in the kit (measured bar x0..360 full width, y80..128) against Flutter's bottom-flush bar (y96..144): the scaffold snackbar host bottom offset is the greater of contentBottom and the min view padding (components/navigation/scaffold.rs sync), and contentBottom measures the empty persistent-footer slot at 16dp because the slot carries 8dp padding on all sides (spawn_footer_slot in scaffold_slots.rs), while Flutter contributes 0 for an absent footer. Bar contents, width and height match."
+
+[[difference]]
+case = "snackbar_action"
+shot = "shown"
+area = [146, 48, 148, 52]
+shape = 0
+tone = 29.1
+hue = 9.7
+reason = "Rasterization: the Show snackbar label's white ink bbox is identical on both sides (x60..179.5 measured over the button) and the button colour matches exactly (101,85,143); only glyph edge coverage differs (white pixel count 1594 in Flutter against 1384 in the kit over x60..180, y40..58), so this stem covers full pixels in Flutter and two half pixels in the kit."
+
+[[difference]]
+case = "snackbar_action"
+shot = "hover_action"
+area = [0, 78, 360, 144]
+shape = 203
+tone = 203.0
+hue = 55.1
+reason = "Snackbar anchored 16dp above the bottom edge in the kit (measured bar x0..360, y80..128) against Flutter's bottom-flush bar (y96..144), same host offset cause as the shown entry (empty footer slot padding counted as contentBottom, scaffold_slots.rs against scaffold.rs sync). The hover oval over the Undo action is present on both sides at the same pointer position."
+
+[[difference]]
+case = "snackbar_action"
+shot = "hover_action"
+area = [146, 48, 148, 52]
+shape = 0
+tone = 29.1
+hue = 9.7
+reason = "Rasterization: the Show snackbar label's white ink bbox is identical on both sides (x60..179.5 measured over the button) and the button colour matches exactly (101,85,143); only glyph edge coverage differs (white pixel count 1594 in Flutter against 1384 in the kit over x60..180, y40..58), so this stem covers full pixels in Flutter and two half pixels in the kit."
+
+[[difference]]
+case = "snackbar_action"
+shot = "left"
+area = [0, 78, 360, 144]
+shape = 203
+tone = 203.0
+hue = 58.9
+reason = "Snackbar anchored 16dp above the bottom edge in the kit (measured bar x0..360 full width, y80..128) against Flutter's bottom-flush bar (y96..144): the scaffold snackbar host bottom offset is the greater of contentBottom and the min view padding (components/navigation/scaffold.rs sync), and contentBottom measures the empty persistent-footer slot at 16dp because the slot carries 8dp padding on all sides (spawn_footer_slot in scaffold_slots.rs), while Flutter contributes 0 for an absent footer. Bar contents, width and height match."
+
+[[difference]]
+case = "snackbar_action"
+shot = "left"
+area = [146, 48, 148, 52]
+shape = 1
+tone = 26.1
+hue = 8.0
+reason = "Rasterization: the Show snackbar label's white ink bbox is identical on both sides (x60..179.5 measured over the button) and the button colour matches exactly (101,85,143); only glyph edge coverage differs (white pixel count 1594 in Flutter against 1384 in the kit over x60..180, y40..58), so this stem covers full pixels in Flutter and two half pixels in the kit."

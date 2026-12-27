@@ -209,6 +209,55 @@
       {"move": [130, 48]}, {"wait": 500}, {"shot": "hover_week"},
       {"down": [130, 48]}, {"wait": 100}, {"shot": "press_week_100ms"},
       {"up": [130, 48]}, {"wait": 500}, {"shot": "released_week"}
+    ]},
+    {"id": "navigation_bar", "size": [360, 144], "steps": [
+      {"shot": "rest"},
+      {"move": [284, 90]}, {"wait": 500}, {"shot": "hover_label"},
+      {"touch_down": [284, 64]}, {"touch_up": [284, 64]},
+      {"wait": 100}, {"shot": "selected_100ms"},
+      {"wait": 150}, {"shot": "selected_250ms"},
+      {"wait": 1000}, {"shot": "selected"}
+    ]},
+    {"id": "navigation_rail", "size": [176, 312], "steps": [
+      {"shot": "rest"},
+      {"move": [64, 118]}, {"wait": 500}, {"shot": "hover"},
+      {"touch_down": [64, 118]}, {"touch_up": [64, 118]},
+      {"wait": 100}, {"shot": "switch_100ms"},
+      {"wait": 500}, {"shot": "selected"}
+    ]},
+    {"id": "list_tile", "size": [360, 168], "steps": [
+      {"shot": "rest"},
+      {"move": [140, 48]}, {"wait": 500}, {"shot": "hover"},
+      {"down": [140, 48]}, {"wait": 100}, {"shot": "press_100ms"}
+    ]},
+    {"id": "alert_dialog", "size": [360, 360], "steps": [
+      {"shot": "rest"},
+      {"touch_down": [90, 44]}, {"touch_up": [90, 44]},
+      {"wait": 50}, {"shot": "opening_50ms"},
+      {"wait": 100}, {"shot": "opening_150ms"},
+      {"wait": 500}, {"shot": "open"}
+    ]},
+    {"id": "snackbar_action", "size": [360, 144], "steps": [
+      {"shot": "rest"},
+      {"touch_down": [88, 44]}, {"touch_up": [88, 44]},
+      {"wait": 100}, {"shot": "entering_100ms"},
+      {"wait": 900}, {"shot": "shown"},
+      {"move": [300, 100]}, {"wait": 500}, {"shot": "hover_action"},
+      {"move": [30, 30]}, {"wait": 500}, {"shot": "left"}
+    ]},
+    {"id": "progress_linear", "size": [360, 96], "steps": [
+      {"shot": "rest"}
+    ]},
+    {"id": "progress_circular", "size": [144, 144], "steps": [
+      {"shot": "rest"}
+    ]},
+    {"id": "progress_linear_indeterminate", "size": [360, 96], "steps": [
+      {"shot": "rest"},
+      {"wait": 500}, {"shot": "at_1500ms"}
+    ]},
+    {"id": "progress_circular_indeterminate", "size": [144, 144], "steps": [
+      {"shot": "rest"},
+      {"wait": 500}, {"shot": "at_1500ms"}
     ]}
   ]
 }
