@@ -22,12 +22,11 @@ use super::super::text_state::{native_editable_text, seed_editor_letter_tracking
 /// Padding of the content row in physical sides (left, right).
 ///
 /// Flutter's `inputGap` (4 dp past the 12 dp `contentPadding`):
-/// without a prefix affix the input starts at
-/// `contentPadding.start + inputGap` (`input_decorator.dart:1513,
-/// 2636-2640`); a prefix text already starts there and the row gap
-/// lands the input at the same x, while a prefix icon replaces the
-/// inset with `prefixToInputGap` (`input_decorator.dart:738,
-/// 1508-1511`). The trailing inset mirrors the end side
+/// the input, or a prefix text before it, starts at
+/// `contentPadding.start + inputGap` (`input_decorator.dart:1508-1527,
+/// 2636-2640`); a prefix icon or widget slot replaces the inset
+/// (`input_decorator.dart:738, 1509-1511`).
+/// The trailing inset mirrors the end side
 /// (`input_decorator.dart:1531-1540`), except for a suffix icon,
 /// whose box ends at the container edge. Physical sides swap under
 /// RTL, where the row runs in reverse.
@@ -46,7 +45,7 @@ pub(super) fn content_row_padding(
     filled: bool,
     border_type: Md3InputBorder,
     border: UiRect,
-    prefix_present: bool,
+    prefix_box_present: bool,
     suffix_icon_present: bool,
     rtl: bool,
 ) -> UiRect {
@@ -59,7 +58,7 @@ pub(super) fn content_row_padding(
         Val::Px(px) => px,
         _ => 0.0,
     };
-    let start_inset = if prefix_present {
+    let start_inset = if prefix_box_present {
         0.0
     } else {
         (input_gap - border_px(border.left)).max(0.0)
