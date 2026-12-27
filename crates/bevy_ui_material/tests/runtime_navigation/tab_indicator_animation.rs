@@ -1,3 +1,4 @@
+use super::common::shared::seed_rect;
 use super::common::shared::text_color;
 use super::common::{pointer, settle, spawn_ui, test_app_with_keyboard, tick};
 
@@ -816,4 +817,69 @@ fn tab_strip_recentres_on_resize_and_drag_cancels_the_scroll() {
     finish_tab_indicator(&mut app);
     tick(&mut app, Duration::from_millis(100));
     assert_eq!(offset(&app), 112.5);
+}
+
+/// The strip's 52 dp start offset is not part of the centring target
+/// (`material/tabs.dart:1798-1818`). A middle tab, so that neither scroll
+/// bound hides the inset. The harness runs no layout, so the test seeds
+/// the measured rects the way the layout would place them.
+#[test]
+fn a_middle_tab_centres_without_the_start_offset() {
+    let mut app = test_app_with_keyboard();
+    let strip = spawn_ui(&mut app, |parent, theme| {
+        Md3Tabs::new([
+            "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight",
+        ])
+        .scrollable(true)
+        .spawn(parent, theme)
+    });
+    app.update();
+    let items = tab_items(&mut app);
+    let size = bevy::math::Vec2::new(90.0, 48.0);
+    seed_rect(
+        &mut app,
+        strip,
+        bevy::math::Vec2::new(135.0, 24.0),
+        bevy::math::Vec2::new(270.0, 48.0),
+    );
+    let mut left = 52.0;
+    for (entity, _) in &items {
+        seed_rect(
+            &mut app,
+            *entity,
+            bevy::math::Vec2::new(left + 45.0, 24.0),
+            size,
+        );
+        left += 90.0;
+    }
+    {
+        let mut viewport = app
+            .world_mut()
+            .get_mut::<Md3ScrollViewport>(strip)
+            .expect("strip viewport");
+        viewport.content_size = bevy::math::Vec2::new(824.0, 48.0);
+        viewport.viewport_size = bevy::math::Vec2::new(270.0, 48.0);
+    }
+    app.update();
+
+    app.world_mut().trigger(ValueChange::<Option<Entity>> {
+        source: strip,
+        value: Some(items[3].0),
+        is_final: true,
+    });
+    app.update();
+    finish_tab_indicator(&mut app);
+    tick(&mut app, Duration::from_millis(100));
+
+    let offset = app
+        .world()
+        .get::<Md3ScrollViewport>(strip)
+        .expect("viewport")
+        .offset
+        .x;
+    // Tab 3 spans 270..360 without the inset: 315 - 270 / 2.
+    assert!(
+        (offset - 180.0).abs() < 1.0,
+        "tab 3 centres at 180, got {offset}"
+    );
 }
