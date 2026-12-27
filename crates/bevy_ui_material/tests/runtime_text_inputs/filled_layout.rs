@@ -10,7 +10,7 @@ use bevy::input_focus::FocusCause;
 use bevy::math::Vec2;
 use bevy::picking::events::PointerPress;
 use bevy::picking::pointer::PointerButton;
-use bevy::text::{LetterSpacing, TextLayoutInfo};
+use bevy::text::{LetterSpacing, LineHeight, TextLayoutInfo};
 use bevy::ui::{AlignItems, AlignSelf, FlexDirection, Node, Val};
 use bevy_ui_material::Md3Theme;
 use bevy_ui_material::components::text_inputs::{
@@ -534,7 +534,11 @@ fn value_hint_and_prefix_at_flutter_content_start() {
 /// (`input_decorator.dart:1432-1443`, RTL mirror `:1445-1455`) — and
 /// both carry the `bodySmall` tracking (0.4 sp,
 /// `typography.dart:2111`; counter merges the helper style,
-/// `input_decorator.dart:2559-2562`).
+/// `input_decorator.dart:2559-2562`). Vertically the footer line box
+/// starts at Flutter's M3 `subtextGap` of 4 dp below the container
+/// (`input_decorator.dart:737,943-946,1424-1436`) with the `bodySmall`
+/// line height `1.33` (`typography.dart:2111`), so the glyphs sit at
+/// the baseline offset Flutter paints.
 #[test]
 fn supporting_and_counter_at_flutter_subtext_insets() {
     let field = Md3TextField::new("Email")
@@ -566,6 +570,18 @@ fn supporting_and_counter_at_flutter_subtext_insets() {
         (tracking - 0.4).abs() < 1.0e-4,
         "counter tracking {tracking}, expected 0.4"
     );
+    for (entity, name) in [(supporting, "supporting"), (counter, "counter")] {
+        let top_gap = rect_of(&app, entity).min.y - container.max.y;
+        assert!(
+            (top_gap - 4.0).abs() < 0.6,
+            "{name} line box starts {top_gap} below the container, expected the 4 dp subtextGap"
+        );
+        assert_eq!(
+            app.world().get::<LineHeight>(entity),
+            Some(&LineHeight::RelativeToFont(1.33)),
+            "{name} carries the bodySmall line height"
+        );
+    }
 }
 
 /// Under RTL the insets mirror: the value and the supporting text end

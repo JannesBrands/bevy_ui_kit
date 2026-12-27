@@ -13,7 +13,9 @@ use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::picking::events::PointerClick;
 use bevy::picking::hover::PickingInteraction;
-use bevy::text::{FontSize, LineBreak, TextColor, TextFont, TextLayout, TextReadWriteMode};
+use bevy::text::{
+    FontSize, LetterSpacing, LineBreak, TextColor, TextFont, TextLayout, TextReadWriteMode,
+};
 use bevy::ui::widget::Text;
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderColor, BorderRadius, FlexDirection, GlobalZIndex, Node,
@@ -48,7 +50,7 @@ use super::markers::{
     Md3SearchViewIcon, Md3TextClickLatch, clear_button_icon, clear_button_node,
     clear_button_visibility,
 };
-use super::motion::{Md3SearchAnchorMotion, Md3SearchViewMotion};
+use super::motion::{Md3SearchAnchorMotion, Md3SearchViewMotion, body_large_letter_spacing};
 // The panel spawn lives in `search_panel` (line-limit split); the
 // re-export keeps the animation sync's `search_bar::` import path.
 use super::search_bar_constraints::Md3SearchBarWidthConstraints;
@@ -65,7 +67,7 @@ use super::text_field_pointer::{
     on_text_field_pointer_click_place, on_text_field_pointer_drag_select,
     on_text_field_pointer_press,
 };
-use super::text_state::native_editable_text;
+use super::text_state::{native_editable_text, seed_editor_letter_tracking};
 use super::visual_sync_a11y::init_a11y_text_geometry;
 
 /// Builder for a Material Design 3 search surface.
@@ -632,6 +634,17 @@ impl Md3Search {
                     )
                 };
                 {
+                    // Query and hint styles default to `bodyLarge`
+                    // (`search_anchor.dart:1903-1908`), tracking 0.5 sp
+                    // (`typography.dart:2109`): the span carries it as a
+                    // component and the native editor buffer gets the
+                    // same value seeded (Bevy's editor style sync never
+                    // reads the component; see
+                    // `seed_editor_letter_tracking`).
+                    let tracking = body_large_letter_spacing(font_size);
+                    let mut editable =
+                        native_editable_text(&native_query, self.state.max_chars, false);
+                    seed_editor_letter_tracking(&mut editable, tracking);
                     let mut query_commands = bar_child.commands();
                     let mut query_text = query_commands.spawn((
                         Md3SearchQueryText,
@@ -641,6 +654,7 @@ impl Md3Search {
                             font_size: FontSize::Px(font_size),
                             ..TextFont::default()
                         },
+                        LetterSpacing::Px(tracking),
                         TextColor(color),
                         Node {
                             width: Val::Percent(100.0),
@@ -650,7 +664,7 @@ impl Md3Search {
                         TextLayout::linebreak(LineBreak::NoWrap),
                         ChildOf(scroll_view),
                         TextInput,
-                        native_editable_text(&native_query, self.state.max_chars, false),
+                        editable,
                         super::native_sync::soft_keyboard_hints_for_search(),
                     ));
                     if !disabled {
@@ -675,6 +689,9 @@ impl Md3Search {
                         font_size: FontSize::Px(font_size),
                         ..TextFont::default()
                     },
+                    // Hint style defaults to `bodyLarge` too
+                    // (`search_anchor.dart:1907-1908`).
+                    LetterSpacing::Px(body_large_letter_spacing(font_size)),
                     TextColor(placeholder_content),
                     Node {
                         position_type: PositionType::Absolute,

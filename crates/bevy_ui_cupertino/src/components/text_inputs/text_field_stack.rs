@@ -33,7 +33,7 @@
 //! whose value paints nothing and whose placeholder is out of flow keeps
 //! the surface height Flutter's editable text gives it.
 
-use super::native_projection::{CupertinoNativeTextInput, native_editable_text};
+use super::native_projection::{CupertinoNativeTextInput, tracked_native_editable_text};
 use super::text_field::spawn_caret;
 use super::text_field_handles::spawn_selection_handles;
 use super::text_field_magnifier::spawn_text_magnifier;
@@ -600,10 +600,16 @@ fn spawn_value_text(
     // caret rests at the end (the spawn caret of a prefilled field);
     // the mirror baseline records the controller caret on the first
     // sync instead of pulling that transient native selection back.
-    let editable = native_editable_text(
+    // The value style is the theme `text` style (tracking -0.41,
+    // `cupertino/text_theme.dart:23`), carried by the span as a
+    // `LetterSpacing` component (`spawn_text_node`) and seeded into
+    // the native editor here, whose style sync never reads that
+    // component.
+    let editable = tracked_native_editable_text(
         &representation,
         spawn.state.max_chars,
         spawn.state.is_multi_line(),
+        spawn.theme.text_theme.text.letter_spacing,
     );
     let keyboard_hints = super::native_projection::soft_keyboard_hints(spawn.state);
     commands.entity(value).insert((

@@ -5,7 +5,7 @@
 
 use bevy::color::Color;
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
-use bevy::text::{EditableText, FontSize, LetterSpacing, TextColor, TextFont};
+use bevy::text::{EditableText, FontSize, LetterSpacing, LineHeight, TextColor, TextFont};
 use bevy::ui::widget::Text;
 use bevy::ui::{AlignItems, Display, FlexDirection, JustifyContent, Node, UiRect, Val};
 
@@ -16,7 +16,7 @@ use super::super::decoration::{Md3InputBorder, input_gap_dp};
 use super::super::markers::{
     Md3TextFieldCounterText, Md3TextFieldFooterRow, Md3TextFieldSupportingText,
 };
-use super::super::motion::body_small_letter_spacing;
+use super::super::motion::{BODY_SMALL_LINE_HEIGHT_FACTOR, body_small_letter_spacing};
 use super::super::text_state::{native_editable_text, seed_editor_letter_tracking};
 
 /// Padding of the content row in physical sides (left, right).
@@ -181,7 +181,10 @@ pub(super) fn spawn_footer(wrap: &mut ChildSpawnerCommands<'_>, inputs: FooterIn
     .with_children(|row| {
         if let Some(supporting) = supporting {
             // Helper/error style is `bodySmall`
-            // (`input_decorator.dart:6085-6097`).
+            // (`input_decorator.dart:6085-6097`), whose line box is
+            // `12 * 1.33` (`typography.dart:2111`): the explicit line
+            // height puts the glyphs at Flutter's baseline offset
+            // inside the footer row instead of Bevy's default 1.2.
             let entity = row
                 .spawn((
                     Md3TextFieldSupportingText,
@@ -190,6 +193,7 @@ pub(super) fn spawn_footer(wrap: &mut ChildSpawnerCommands<'_>, inputs: FooterIn
                         font_size: FontSize::Px(supporting_font_size),
                         ..TextFont::default()
                     },
+                    LineHeight::RelativeToFont(BODY_SMALL_LINE_HEIGHT_FACTOR),
                     LetterSpacing::Px(body_small_letter_spacing(supporting_font_size)),
                     TextColor(supporting_color),
                 ))
@@ -202,7 +206,7 @@ pub(super) fn spawn_footer(wrap: &mut ChildSpawnerCommands<'_>, inputs: FooterIn
         }
         if let Some(counter) = counter {
             // The counter merges the helper (`bodySmall`) style
-            // (`input_decorator.dart:2559-2562`).
+            // (`input_decorator.dart:2559-2562`), line height included.
             let entity = row
                 .spawn((
                     Md3TextFieldCounterText,
@@ -211,6 +215,7 @@ pub(super) fn spawn_footer(wrap: &mut ChildSpawnerCommands<'_>, inputs: FooterIn
                         font_size: FontSize::Px(counter_font_size),
                         ..TextFont::default()
                     },
+                    LineHeight::RelativeToFont(BODY_SMALL_LINE_HEIGHT_FACTOR),
                     LetterSpacing::Px(body_small_letter_spacing(counter_font_size)),
                     TextColor(counter_color),
                 ))

@@ -677,13 +677,30 @@ pub(super) const VALUE_ROW_HEIGHT_DP: f32 = 20.0;
 /// Top gap of the supporting-text / counter footer in device-independent
 /// pixels.
 ///
-/// Flutter's `subtextGap` is `4` for M3; the gallery splits it into 2 dp of
-/// padding plus the 15 dp bodySmall line the crate's raster uses.
-pub(super) const FOOTER_TOP_GAP_DP: f32 = 2.0;
+/// Flutter's `subtextGap` is `4` for M3 (`input_decorator.dart:737`):
+/// `_computeSubtextSizes` adds it to the larger child baseline
+/// (`:943-944`) and `performLayout` places helper/error (and the
+/// counter, which merges the helper style, `:2559-2562`) at
+/// `subtextBaseline - ownBaseline` (`:1424, 1434-1443`), so with both
+/// children in `bodySmall` the footer line box starts exactly 4 dp
+/// below the container bottom. The footer row's top margin is that
+/// gap — no raster compensation: the `bodySmall` line height below
+/// reproduces Flutter's leading distribution, so the glyphs land at
+/// the same offset inside the line box (measured parity: error text
+/// 87.5 dp from the canvas top on both sides for the stock cases).
+pub(super) const FOOTER_TOP_GAP_DP: f32 = 4.0;
+
+/// Line-height factor of `bodySmall` (`height: 1.33`,
+/// `typography.dart:2111`); the helper/error styles are `bodySmall`
+/// copies (`input_decorator.dart:6085-6097`) and the counter merges
+/// the helper style (`:2559-2562`).
+pub(super) const BODY_SMALL_LINE_HEIGHT_FACTOR: f32 = 1.33;
 
 /// Height of the supporting-text / counter footer line in device-independent
-/// pixels.
-pub(super) const FOOTER_HEIGHT_DP: f32 = 15.0;
+/// pixels: the `bodySmall` line box at the default 12 sp size
+/// (`12 * 1.33`; the footer height is `max(child heights) + subtextGap`
+/// in Flutter, `input_decorator.dart:946`).
+pub(super) const FOOTER_HEIGHT_DP: f32 = 12.0 * BODY_SMALL_LINE_HEIGHT_FACTOR;
 
 /// Vertical distance between the inline and the floated label position.
 ///

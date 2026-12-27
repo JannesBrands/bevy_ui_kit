@@ -173,6 +173,26 @@ pub fn native_editable_text(field: &FormFieldState) -> EditableText {
     editable
 }
 
+/// Seeds the native editor's letter tracking (logical pixels) into
+/// its style set.
+///
+/// Bevy's editor layout (`update_editable_text_styles` in `bevy_ui`)
+/// syncs the editor styles from `TextFont`/`LineHeight`/`TextLayout`
+/// only — it never reads the `LetterSpacing` component, so a field
+/// rendered through the native editor (the full `TextInputPlugin`
+/// pipeline) would lose the tracking the span pipeline applies.
+/// Seeding the editor style set once at spawn survives: the style
+/// sync inserts the other properties into the same set without
+/// removing this one. Design-system crates whose text styles carry
+/// tracking (Material `bodyLarge`, Cupertino's `text` style) seed
+/// their native buffers through this helper at spawn.
+pub fn seed_editor_letter_tracking(editable: &mut EditableText, tracking_px: f32) {
+    editable
+        .editor_mut()
+        .edit_styles()
+        .insert(parley::StyleProperty::LetterSpacing(tracking_px));
+}
+
 /// Builds the full same-entity mirror bundle for `field`:
 /// `(TextInput, EditableText, FormFieldNativeTextInput, TabIndex(-1))`.
 ///

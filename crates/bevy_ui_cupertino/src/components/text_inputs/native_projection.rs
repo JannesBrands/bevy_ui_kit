@@ -84,7 +84,7 @@ use bevy::text::{EditableText, TextEdit, TextReadWriteMode};
 use bevy_ui_foundation::input::native_text::{
     grapheme_index_of_byte, native_preedit, native_push_deferred, native_selection_key,
     obscured_value_after_pull, queue_selection_edits, record_synced_value,
-    sync_text_read_write_mode,
+    seed_editor_letter_tracking, sync_text_read_write_mode,
 };
 use bevy_ui_foundation::input::soft_keyboard::{
     SoftKeyboardEnterKey, SoftKeyboardHints, SoftKeyboardInputMode, sync_soft_keyboard_hints,
@@ -200,6 +200,23 @@ pub(super) fn native_editable_text(
     // default step, pinned here so the native viewport keeps the
     // caret off the edges the way the headless 20px reveal does.
     editable.cursor_margin = bevy::math::Vec2::splat(0.2);
+    editable
+}
+
+/// The native editor buffer for the value, with the bound text
+/// style's tracking seeded into the editor style set: Bevy syncs the
+/// editor styles from `TextFont`/`LineHeight`/`TextLayout` without
+/// the `LetterSpacing` component, so the native-pipeline render would
+/// otherwise lose it (see
+/// [`seed_editor_letter_tracking`] in the foundation).
+pub(super) fn tracked_native_editable_text(
+    value: &str,
+    max_chars: Option<usize>,
+    allow_newlines: bool,
+    tracking_px: f32,
+) -> EditableText {
+    let mut editable = native_editable_text(value, max_chars, allow_newlines);
+    seed_editor_letter_tracking(&mut editable, tracking_px);
     editable
 }
 
