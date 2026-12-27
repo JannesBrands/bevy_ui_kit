@@ -28,6 +28,9 @@ use crate::core::a11y::{Md3A11yMeta, Md3A11yRole, Md3FocusRing, Md3FocusRingSupp
 use crate::core::interaction::{Md3InteractionState, Md3PointerCursor, Md3TouchGestureState};
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::SemanticToken;
+use crate::foundations::state_layer::{
+    DISABLED_CONTAINER_OPACITY, DISABLED_CONTENT_OPACITY, disabled_color,
+};
 use crate::foundations::theme::{
     Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeColorAlpha, ThemeTextColor,
 };
@@ -500,9 +503,9 @@ impl Md3TextField {
         // (`input_decorator.dart` › `_InputDecoratorDefaultsM3` fillColor,
         // activeIndicatorBorder, outlineBorder, labelStyle, hintStyle,
         // helperStyle, prefixIconColor, suffixIconColor).
-        let disabled_content = scheme.on_surface.with_alpha(0.38);
+        let disabled_content = disabled_color(&scheme, DISABLED_CONTENT_OPACITY);
         let disabled_border = if outlined {
-            scheme.on_surface.with_alpha(0.12)
+            disabled_color(&scheme, DISABLED_CONTAINER_OPACITY)
         } else {
             disabled_content
         };
@@ -510,7 +513,7 @@ impl Md3TextField {
             Color::NONE
         } else if disabled {
             if filled {
-                scheme.on_surface.with_alpha(0.04)
+                disabled_color(&scheme, 0.04)
             } else {
                 Color::NONE
             }

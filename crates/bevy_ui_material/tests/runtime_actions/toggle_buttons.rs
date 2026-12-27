@@ -27,6 +27,7 @@ use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::core::events::Md3Toggled;
 use bevy_ui_material::core::states::Md3Disabled;
 use bevy_ui_material::effects::Md3StateLayerFade;
+use bevy_ui_material::foundations::state_layer::disabled_color;
 use bevy_ui_material::{LayoutDirection, Md3Theme, SemanticToken};
 
 /// Observes `Md3Toggled` on one cell.
@@ -98,7 +99,7 @@ fn toggle_buttons_spawn_paints_flutter_defaults() {
     let parent = root(&mut app);
     let theme = current_theme(&app);
     let scheme = theme.color_scheme();
-    let border = scheme.color(SemanticToken::OnSurface).with_alpha(0.12);
+    let border = disabled_color(&scheme, 0.12);
     let primary = scheme.color(SemanticToken::Primary);
 
     let group = spawn_three(&mut app, parent, &theme, 1);
@@ -378,7 +379,7 @@ fn toggle_buttons_changed_sync_repaints_without_events() {
     assert_eq!(surface_background(&app, items[2]), Color::NONE);
     assert_eq!(
         label_color(&app, items[2]),
-        scheme.color(SemanticToken::OnSurface).with_alpha(0.38),
+        disabled_color(&scheme, 0.38),
         "disabled content is onSurface at 38 % (toggle_buttons.dart:756)"
     );
     let a11y = app
@@ -436,10 +437,7 @@ fn toggle_buttons_disabled_spawn_paints_disabled_palette() {
 
     // Group-disabled selected cell.
     assert_eq!(surface_background(&app, items[0]), Color::NONE);
-    assert_eq!(
-        label_color(&app, items[0]),
-        scheme.color(SemanticToken::OnSurface).with_alpha(0.38)
-    );
+    assert_eq!(label_color(&app, items[0]), disabled_color(&scheme, 0.38));
     let a11y = app
         .world()
         .entity(items[0])
@@ -450,7 +448,7 @@ fn toggle_buttons_disabled_spawn_paints_disabled_palette() {
     assert!(app.world().entity(items[0]).get::<TabIndex>().is_none());
 
     // Borders keep the 12 % colour even while disabled.
-    let border = scheme.color(SemanticToken::OnSurface).with_alpha(0.12);
+    let border = disabled_color(&scheme, 0.12);
     assert_eq!(
         app.world()
             .entity(group)

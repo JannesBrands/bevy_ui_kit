@@ -18,6 +18,9 @@ use crate::core::a11y::Md3A11yMeta;
 use crate::core::interaction::Md3InteractionState;
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
+use crate::foundations::state_layer::{
+    DISABLED_CONTAINER_OPACITY, DISABLED_CONTENT_OPACITY, disabled_color, srgb_matched_alpha,
+};
 use crate::foundations::theme::{
     Md3SchemeCache, Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeColorAlpha,
     ThemeTextColor, resolve_scheme,
@@ -433,9 +436,14 @@ pub fn sync_text_field_visuals_system(
             let expected_border_color = BorderColor::all(if !decoration {
                 Color::NONE
             } else if disabled {
-                scheme
-                    .on_surface
-                    .with_alpha(if border_kind.is_outline() { 0.12 } else { 0.38 })
+                disabled_color(
+                    &scheme,
+                    if border_kind.is_outline() {
+                        DISABLED_CONTAINER_OPACITY
+                    } else {
+                        DISABLED_CONTENT_OPACITY
+                    },
+                )
             } else {
                 scheme.color(border_token)
             });
@@ -454,7 +462,7 @@ pub fn sync_text_field_visuals_system(
                 Color::NONE
             } else if disabled {
                 if filled {
-                    scheme.on_surface.with_alpha(0.04)
+                    disabled_color(&scheme, 0.04)
                 } else {
                     Color::NONE
                 }
@@ -483,7 +491,14 @@ pub fn sync_text_field_visuals_system(
                     },
                 },
             ));
-            let content_alpha = if disabled { 0.38 } else { 1.0 };
+            // Disabled contentAlpha is re-solved against the scheme surface
+            // (`srgb_matched_alpha`): the nominal 0.38 would paint paler
+            // than Flutter's sRGB blend over the field's surface/backdrop.
+            let content_alpha = if disabled {
+                srgb_matched_alpha(scheme.on_surface, scheme.surface, DISABLED_CONTENT_OPACITY)
+            } else {
+                1.0
+            };
 
             let display_token = if disabled {
                 SemanticToken::OnSurface
@@ -790,7 +805,15 @@ pub fn sync_text_field_visuals_system(
                         &display,
                         display_token,
                         &scheme,
-                        if disabled { 0.38 } else { 1.0 },
+                        if disabled {
+                            srgb_matched_alpha(
+                                scheme.on_surface,
+                                scheme.surface,
+                                DISABLED_CONTENT_OPACITY,
+                            )
+                        } else {
+                            1.0
+                        },
                         None,
                         false,
                     );
@@ -808,7 +831,15 @@ pub fn sync_text_field_visuals_system(
                             SemanticToken::OnSurfaceVariant
                         },
                         &scheme,
-                        if disabled { 0.38 } else { 1.0 },
+                        if disabled {
+                            srgb_matched_alpha(
+                                scheme.on_surface,
+                                scheme.surface,
+                                DISABLED_CONTENT_OPACITY,
+                            )
+                        } else {
+                            1.0
+                        },
                         None,
                         false,
                     );

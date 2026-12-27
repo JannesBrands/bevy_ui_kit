@@ -39,7 +39,9 @@ use crate::effects::state_layer::{Md3BaseElevation, Md3StateLayerFade};
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::elevation::{ElevationLevel, ThemeElevation};
 use crate::foundations::shape::MorphShapeId;
-use crate::foundations::state_layer::{DISABLED_CONTAINER_OPACITY, DISABLED_CONTENT_OPACITY};
+use crate::foundations::state_layer::{
+    DISABLED_CONTAINER_OPACITY, DISABLED_CONTENT_OPACITY, disabled_color,
+};
 use crate::foundations::theme::Md3Theme;
 use crate::foundations::theme_geometry_sync::{
     Md3ThemeGeometryBinding, Md3ThemeGeometryCrossAxis, Md3ThemeGeometryHints,
@@ -84,7 +86,7 @@ fn toggle_border_color(
     } else {
         theme.border_color
     };
-    themed.unwrap_or_else(|| scheme.on_surface.with_alpha(DISABLED_CONTAINER_OPACITY))
+    themed.unwrap_or_else(|| disabled_color(scheme, DISABLED_CONTAINER_OPACITY))
 }
 
 /// Sanitised theme border width: finite non-negative wins, else the
@@ -171,7 +173,7 @@ fn toggle_content_color(
     if disabled {
         theme
             .disabled_color
-            .unwrap_or_else(|| scheme.on_surface.with_alpha(DISABLED_CONTENT_OPACITY))
+            .unwrap_or_else(|| disabled_color(scheme, DISABLED_CONTENT_OPACITY))
     } else if selected {
         theme
             .selected_color
@@ -230,7 +232,7 @@ pub(super) fn spawn_toggle_cell(
     let border_color = toggle_border_color(&scheme, selected, disabled, toggle_theme);
     let fill_color = toggle_fill_color(&scheme, selected, disabled, toggle_theme);
     let content_color = toggle_content_color(&scheme, selected, disabled, toggle_theme);
-    let disabled_content = scheme.on_surface.with_alpha(DISABLED_CONTENT_OPACITY);
+    let disabled_content = disabled_color(&scheme, DISABLED_CONTENT_OPACITY);
     let overlay_token = if selected && !disabled {
         SemanticToken::Primary
     } else {

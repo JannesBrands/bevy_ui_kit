@@ -9,14 +9,13 @@
 //! `Copy` spec data — no `WidgetStateProperty` resolvers — matching the
 //! crate's `Md3ButtonStyle` convention.
 
-use bevy::color::Alpha;
 use bevy::prelude::{Color, UiRect, Val};
 use bevy_ui_foundation::numeric::non_negative_or;
 
 use crate::core::interaction::Md3InteractionState;
 use crate::foundations::button_style::Md3ButtonStyle;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
-use crate::foundations::state_layer::DISABLED_CONTAINER_OPACITY;
+use crate::foundations::state_layer::{DISABLED_CONTAINER_OPACITY, disabled_color};
 use crate::foundations::state_property::Md3StateProperty;
 use crate::foundations::typography::TypeScaleToken;
 
@@ -311,7 +310,7 @@ impl Md3SegmentedStyle {
     /// normally, the disabled `onSurface` 12 % tint for a disabled group.
     pub(super) fn group_border(&self, scheme: &Md3ColorScheme, disabled: bool) -> Color {
         if disabled {
-            scheme.on_surface.with_alpha(DISABLED_CONTAINER_OPACITY)
+            disabled_color(scheme, DISABLED_CONTAINER_OPACITY)
         } else {
             self.enabled_border(scheme)
         }

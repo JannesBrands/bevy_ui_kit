@@ -23,6 +23,7 @@ use bevy_ui_material::core::assets::Md3IconId;
 
 use bevy_ui_material::core::states::{Md3Disabled, Md3Selected};
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
+use bevy_ui_material::foundations::state_layer::srgb_matched_alpha;
 use bevy_ui_material::foundations::theme::{ThemeBorderColor, ThemeTextColor};
 use bevy_ui_material::foundations::typography::{ThemeTypography, TypeScaleToken};
 use bevy_ui_material::{Md3RippleState, SemanticToken};
@@ -288,7 +289,11 @@ fn disabled_actions_paint_m3_opacity_tokens() {
             .get::<BackgroundColor>()
             .expect("background")
             .0;
-        assert!((background.alpha() - 0.12).abs() < 1e-3);
+        assert!(
+            (background.alpha() - srgb_matched_alpha(scheme.on_surface, scheme.surface, 0.12))
+                .abs()
+                < 1e-3
+        );
         assert_eq!(background.to_srgba().red, scheme.on_surface.to_srgba().red);
         assert!(
             background_token(&app, entity).is_none(),
@@ -299,7 +304,10 @@ fn disabled_actions_paint_m3_opacity_tokens() {
     // Labels and icons are `onSurface` at 38 % with no opaque theme mirror.
     let label = label_child(&app, filled);
     let label_color = app.world().get::<TextColor>(label).expect("label color").0;
-    assert!((label_color.alpha() - 0.38).abs() < 1e-3);
+    assert!(
+        (label_color.alpha() - srgb_matched_alpha(scheme.on_surface, scheme.surface, 0.38)).abs()
+            < 1e-3
+    );
     assert_eq!(label_color.to_srgba().red, scheme.on_surface.to_srgba().red);
     assert!(
         app.world().get::<ThemeTextColor>(label).is_none(),
@@ -320,7 +328,9 @@ fn disabled_actions_paint_m3_opacity_tokens() {
         .get::<BorderColor>()
         .expect("border colour")
         .top;
-    assert!((border.alpha() - 0.12).abs() < 1e-3);
+    assert!(
+        (border.alpha() - srgb_matched_alpha(scheme.on_surface, scheme.surface, 0.12)).abs() < 1e-3
+    );
     assert_eq!(border.to_srgba().red, scheme.on_surface.to_srgba().red);
     assert!(
         app.world()
@@ -377,7 +387,11 @@ fn disabled_groups_use_m3_opacity_tokens() {
             .get::<BackgroundColor>()
             .expect("background")
             .0;
-        assert!((background.alpha() - 0.12).abs() < 1e-3);
+        assert!(
+            (background.alpha() - srgb_matched_alpha(scheme.on_surface, scheme.surface, 0.12))
+                .abs()
+                < 1e-3
+        );
         assert_eq!(background.to_srgba().red, scheme.on_surface.to_srgba().red);
     }
 
@@ -412,7 +426,10 @@ fn disabled_groups_use_m3_opacity_tokens() {
             .get::<BorderColor>()
             .expect("segment border")
             .top;
-        assert!((border.alpha() - 0.12).abs() < 1e-3);
+        assert!(
+            (border.alpha() - srgb_matched_alpha(scheme.on_surface, scheme.surface, 0.12)).abs()
+                < 1e-3
+        );
         assert_eq!(border.to_srgba().red, scheme.on_surface.to_srgba().red);
         assert!(
             app.world().get::<ThemeBorderColor>(surface).is_none(),
@@ -434,7 +451,10 @@ fn disabled_groups_use_m3_opacity_tokens() {
         })
         .expect("segment label");
     let label_color = app.world().get::<TextColor>(label).expect("label color").0;
-    assert!((label_color.alpha() - 0.38).abs() < 1e-3);
+    assert!(
+        (label_color.alpha() - srgb_matched_alpha(scheme.on_surface, scheme.surface, 0.38)).abs()
+            < 1e-3
+    );
 }
 
 #[test]

@@ -12,7 +12,11 @@
 //! The dragged layer (`0.16`) outranks pressed, matching Flutter's
 //! `WidgetState.dragged` (`widget_state.dart:187-191`).
 
+use bevy::color::Alpha as _;
+use bevy::prelude::Color;
+
 use crate::core::interaction::Md3InteractionState;
+use crate::foundations::color::Md3ColorScheme;
 
 /// State-layer opacity while a pointer hovers the widget.
 pub const HOVER_OPACITY: f32 = 0.08;
@@ -26,6 +30,87 @@ pub const DRAGGED_OPACITY: f32 = 0.16;
 pub const DISABLED_CONTENT_OPACITY: f32 = 0.38;
 /// Container opacity of a disabled widget.
 pub const DISABLED_CONTAINER_OPACITY: f32 = 0.12;
+
+/// Returns the alpha that makes Bevy's linear-space blend of `fg` over
+/// `backdrop` land on Flutter's sRGB blend of `fg` at `nominal_alpha`.
+///
+/// Flutter composites translucent colours in encoded sRGB space
+/// (`Color.alphaBlend`, `withOpacity` paints), while Bevy composites
+/// in linear space, where the same alpha of a dark tint over a light
+/// surface barely darkens (light scheme: `onSurface` at `0.38` over
+/// `surface` paints about 37/255 too pale) and a light tint over a
+/// dark surface overshoots in the other direction. The returned
+/// alpha is the least-squares fit of `fg` over `backdrop` in linear
+/// space against the wanted sRGB result — the CPU analogue of
+/// `hover_layer_color` (text inputs) and of the ripple shader's
+/// `for_linear_target`, both of which re-solve per backdrop. Keeping
+/// `fg`'s RGB and moving only the alpha stays well-behaved when the
+/// real backdrop differs from the assumed one (no recoloured hue to
+/// drag across an edge).
+///
+/// The match is exact (within a byte) only over the assumed
+/// `backdrop`; over other backdrops the error grows smoothly, which
+/// callers accept by solving against the scheme `surface` (see
+/// [`disabled_color`]). At glyph edges (coverage below 1) no single
+/// alpha can match every coverage — the core-solved alpha still
+/// reduces the error at every coverage level, just not to zero.
+#[must_use]
+pub fn srgb_matched_alpha(fg: Color, backdrop: Color, nominal_alpha: f32) -> f32 {
+    let nominal = nominal_alpha.clamp(0.0, 1.0);
+    if nominal <= 0.0 || nominal >= 1.0 {
+        return nominal;
+    }
+    let fg_srgb = fg.to_srgba();
+    let bg_srgb = backdrop.to_srgba();
+    let desired = Color::Srgba(bevy::color::Srgba::new(
+        nominal.mul_add(fg_srgb.red - bg_srgb.red, bg_srgb.red),
+        nominal.mul_add(fg_srgb.green - bg_srgb.green, bg_srgb.green),
+        nominal.mul_add(fg_srgb.blue - bg_srgb.blue, bg_srgb.blue),
+        1.0,
+    ))
+    .to_linear();
+    let fg_linear = fg.to_linear();
+    let bg_linear = backdrop.to_linear();
+    let mut numerator = 0.0_f32;
+    let mut denominator = 0.0_f32;
+    for (fg_c, bg_c, desired_c) in [
+        (fg_linear.red, bg_linear.red, desired.red),
+        (fg_linear.green, bg_linear.green, desired.green),
+        (fg_linear.blue, bg_linear.blue, desired.blue),
+    ] {
+        let delta = fg_c - bg_c;
+        numerator = delta.mul_add(desired_c - bg_c, numerator);
+        denominator = delta.mul_add(delta, denominator);
+    }
+    if denominator <= f32::EPSILON {
+        // Foreground and backdrop coincide in linear space: every
+        // alpha paints the same colour, so keep Flutter's nominal.
+        return nominal;
+    }
+    (numerator / denominator).clamp(0.0, 1.0)
+}
+
+/// Returns the disabled `onSurface` tint at Flutter's nominal
+/// `nominal_alpha`, re-solved so Bevy's linear blend over the scheme
+/// `surface` equals Flutter's sRGB blend over that surface.
+///
+/// This is the disabled-paint counterpart of the ripple shader's
+/// per-backdrop solve: the scheme surface is the backdrop a widget
+/// on a plain scaffold actually sits on, and solving at resolution
+/// time (spawn, state sync, theme sync) keeps idle frames free of
+/// any recomputation. Host backdrops far from `surface` (a coloured
+/// card, a photo) shift the painted result by single-digit bytes —
+/// far less than the 13–51/255 error of the nominal alpha — but a
+/// widget that must track a changing backdrop exactly belongs on a
+/// per-backdrop paint path (the ripple material) instead.
+#[must_use]
+pub fn disabled_color(scheme: &Md3ColorScheme, nominal_alpha: f32) -> Color {
+    scheme.on_surface.with_alpha(srgb_matched_alpha(
+        scheme.on_surface,
+        scheme.surface,
+        nominal_alpha,
+    ))
+}
 
 /// Per-surface state-layer alphas fed into [`StateLayerTokens::resolve`].
 ///
@@ -135,6 +220,8 @@ impl StateLayerTokens {
 
 #[cfg(test)]
 mod tests {
+    use bevy::prelude::Color;
+
     use super::{StateLayerAlphas, StateLayerTokens};
     use crate::core::interaction::Md3InteractionState;
 
@@ -152,6 +239,118 @@ mod tests {
             StateLayerTokens::DISABLED_CONTAINER.to_bits(),
             0.12f32.to_bits()
         );
+    }
+
+    /// Linear-space blend of `fg` at `alpha` over `bg`, back in sRGB
+    /// bytes — what Bevy paints where Flutter paints the sRGB blend.
+    #[allow(clippy::cast_possible_truncation, reason = "byte rounding helper")]
+    fn painted(fg: Color, alpha: f32, bg: Color) -> [i32; 3] {
+        let fg = fg.to_linear();
+        let bg = bg.to_linear();
+        let mix = |f: f32, b: f32| {
+            let linear = alpha.mul_add(f - b, b);
+            let srgb = if linear <= 0.003_130_8 {
+                linear * 12.92
+            } else {
+                1.055f32.mul_add(linear.powf(1.0 / 2.4), -0.055)
+            };
+            (srgb.clamp(0.0, 1.0) * 255.0).round() as i32
+        };
+        [
+            mix(fg.red, bg.red),
+            mix(fg.green, bg.green),
+            mix(fg.blue, bg.blue),
+        ]
+    }
+
+    /// Flutter's sRGB blend of `fg` at `alpha` over `bg`, in bytes.
+    #[allow(clippy::cast_possible_truncation, reason = "byte rounding helper")]
+    fn flutter_painted(fg: Color, alpha: f32, bg: Color) -> [i32; 3] {
+        let fg = fg.to_srgba();
+        let bg = bg.to_srgba();
+        let mix = |f: f32, b: f32| (alpha.mul_add(f - b, b) * 255.0).round() as i32;
+        [
+            mix(fg.red, bg.red),
+            mix(fg.green, bg.green),
+            mix(fg.blue, bg.blue),
+        ]
+    }
+
+    #[test]
+    fn srgb_matched_alpha_reproduces_flutter_blends_light_and_dark() {
+        use bevy::color::Alpha as _;
+
+        use super::{disabled_color, srgb_matched_alpha};
+        use crate::foundations::color::Md3ColorScheme;
+
+        // The parity scheme pair (seed #6750A4): light `onSurface`
+        // #1D1B20 over near-white `surface`, and its dark inverse.
+        let pairs = [
+            (
+                Color::srgb_u8(0x1D, 0x1B, 0x20),
+                Color::srgb_u8(0xFE, 0xF7, 0xFF),
+            ),
+            (
+                Color::srgb_u8(0xE8, 0xE3, 0xEB),
+                Color::srgb_u8(0x14, 0x13, 0x17),
+            ),
+        ];
+        for (fg, bg) in pairs {
+            for nominal in [0.04, 0.12, 0.38] {
+                let solved = srgb_matched_alpha(fg, bg, nominal);
+                let got = painted(fg, solved, bg);
+                let want = flutter_painted(fg, nominal, bg);
+                for (g, w) in got.iter().zip(want) {
+                    assert!(
+                        (g - w).abs() <= 1,
+                        "nominal {nominal}: solved alpha {solved} paints {got:?}, Flutter {want:?}"
+                    );
+                }
+                // The nominal alpha itself must miss by a wide margin,
+                // or this test would pass on the old behaviour too.
+                let naive = painted(fg, nominal, bg);
+                let miss = naive
+                    .iter()
+                    .zip(want)
+                    .map(|(g, w)| (g - w).abs())
+                    .max()
+                    .unwrap_or(0);
+                assert!(miss >= 4, "nominal {nominal} unexpectedly matches Flutter");
+            }
+        }
+
+        // `disabled_color` solves against the scheme surface and keeps
+        // the foreground RGB: a light scheme raises the alpha above
+        // nominal, a dark scheme lowers it below.
+        let light = Md3ColorScheme::default_light();
+        let raised = disabled_color(&light, 0.38);
+        assert!(
+            raised.alpha() > 0.38,
+            "light disabled alpha rises: {raised:?}"
+        );
+        let dark = Md3ColorScheme::default_dark();
+        let lowered = disabled_color(&dark, 0.38);
+        assert!(
+            lowered.alpha() < 0.38,
+            "dark disabled alpha falls: {lowered:?}"
+        );
+        assert_eq!(
+            raised.to_srgba().red,
+            light.on_surface.to_srgba().red,
+            "foreground RGB is kept"
+        );
+    }
+
+    #[test]
+    fn srgb_matched_alpha_keeps_nominal_at_the_edges() {
+        use super::srgb_matched_alpha;
+
+        let fg = Color::srgb_u8(0x1D, 0x1B, 0x20);
+        let bg = Color::srgb_u8(0xFE, 0xF7, 0xFF);
+        assert_eq!(srgb_matched_alpha(fg, bg, 0.0), 0.0);
+        assert_eq!(srgb_matched_alpha(fg, bg, 1.0), 1.0);
+        // Identical colours: every alpha paints the same byte.
+        assert_eq!(srgb_matched_alpha(fg, fg, 0.38), 0.38);
     }
 
     #[test]

@@ -17,6 +17,7 @@ use bevy_ui_material::components::text_inputs::{
 };
 
 use bevy_ui_material::core::a11y::{Md3A11yMeta, Md3A11yRole};
+use bevy_ui_material::foundations::state_layer::srgb_matched_alpha;
 
 use bevy_ui_material::{
     ElevationLevel, Md3Theme, SemanticToken, ThemeBackgroundColor, ThemeBorderColor,
@@ -203,10 +204,16 @@ fn disabled_field_and_search_use_m3_opacity_tokens() {
     // Filled: `onSurface` 4 % fill, 38 % bottom indicator. The fill
     // paints on the decorated container child (B25-01).
     let fill = component::<BackgroundColor>(&app, text_field_container(&app, filled)).0;
-    assert!((fill.alpha() - 0.04).abs() < EPSILON);
+    assert!(
+        (fill.alpha() - srgb_matched_alpha(scheme.on_surface, scheme.surface, 0.04)).abs()
+            < EPSILON
+    );
     assert_eq!(fill.to_srgba().red, scheme.on_surface.to_srgba().red);
     let filled_border = component::<BorderColor>(&app, filled).top;
-    assert!((filled_border.alpha() - 0.38).abs() < EPSILON);
+    assert!(
+        (filled_border.alpha() - srgb_matched_alpha(scheme.on_surface, scheme.surface, 0.38)).abs()
+            < EPSILON
+    );
     assert_eq!(
         filled_border.to_srgba().red,
         scheme.on_surface.to_srgba().red
@@ -218,7 +225,11 @@ fn disabled_field_and_search_use_m3_opacity_tokens() {
 
     // Outlined: `onSurface` 12 % outline, transparent container.
     let outlined_border = component::<BorderColor>(&app, outlined).top;
-    assert!((outlined_border.alpha() - 0.12).abs() < EPSILON);
+    assert!(
+        (outlined_border.alpha() - srgb_matched_alpha(scheme.on_surface, scheme.surface, 0.12))
+            .abs()
+            < EPSILON
+    );
     assert_eq!(
         outlined_border.to_srgba().red,
         scheme.on_surface.to_srgba().red
@@ -228,7 +239,11 @@ fn disabled_field_and_search_use_m3_opacity_tokens() {
     for (root, needle) in [(filled, "Locked"), (filled, "Ada"), (outlined, "Outlined")] {
         let text = find_text(&app, root, needle).expect("disabled label/value");
         let color = component::<TextColor>(&app, text).0;
-        assert!((color.alpha() - 0.38).abs() < EPSILON, "{needle}");
+        assert!(
+            (color.alpha() - srgb_matched_alpha(scheme.on_surface, scheme.surface, 0.38)).abs()
+                < EPSILON,
+            "{needle}"
+        );
         assert!(
             app.world().get::<ThemeTextColor>(text).is_none(),
             "disabled content must not carry the opaque theme mirror"
@@ -241,12 +256,22 @@ fn disabled_field_and_search_use_m3_opacity_tokens() {
         .copied()
         .expect("search bar");
     let bar_background = component::<BackgroundColor>(&app, bar).0;
-    assert!((bar_background.alpha() - 0.12).abs() < EPSILON);
+    assert!(
+        (bar_background.alpha() - srgb_matched_alpha(scheme.on_surface, scheme.surface, 0.12))
+            .abs()
+            < EPSILON
+    );
     let bar_border = component::<BorderColor>(&app, bar).top;
-    assert!((bar_border.alpha() - 0.12).abs() < EPSILON);
+    assert!(
+        (bar_border.alpha() - srgb_matched_alpha(scheme.on_surface, scheme.surface, 0.12)).abs()
+            < EPSILON
+    );
     let query = find_text(&app, search, "Search").expect("search placeholder");
     let query_color = component::<TextColor>(&app, query).0;
-    assert!((query_color.alpha() - 0.38).abs() < EPSILON);
+    assert!(
+        (query_color.alpha() - srgb_matched_alpha(scheme.on_surface, scheme.surface, 0.38)).abs()
+            < EPSILON
+    );
 }
 
 /// The default Autocomplete option list is capped at 200 dp.

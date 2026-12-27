@@ -220,51 +220,6 @@ hue = 44.0
 reason = "Rasterization: parts of the floated label in the notch are covered differently by the two renderers at the same place."
 
 [[difference]]
-case = "textfield_filled_disabled"
-shot = "rest"
-area = [25, 25, 303, 79]
-shape = 74
-tone = 27.0
-hue = 1.0
-reason = "The kit's disabled label and value are paler than Flutter's disabled colours in the same full-width field: Bevy blends the 38% on-surface tint in linear space, Flutter in sRGB."
-
-[[difference]]
-case = "textfield_outlined_disabled"
-shot = "rest"
-area = [40, 44, 192, 64]
-shape = 71
-tone = 23.4
-hue = 0.4
-reason = "The kit's disabled value is paler than Flutter's disabled colour in the same full-width field: Bevy blends the 38% on-surface tint in linear space, Flutter in sRGB."
-
-[[difference]]
-case = "textfield_outlined_disabled"
-shot = "rest"
-area = [61, 24, 63, 28]
-shape = 0
-tone = 17.2
-hue = 0.1
-reason = "Rasterization: a segment of the disabled floated label is covered paler by the kit than by Flutter at the same place."
-
-[[difference]]
-case = "button_filled_disabled"
-shot = "rest"
-area = [24, 28, 104, 68]
-shape = 43
-tone = 31.7
-hue = 1.0
-reason = "The kit's disabled container and label are paler than Flutter's disabled colours."
-
-[[difference]]
-case = "button_filled_disabled"
-shot = "hover"
-area = [24, 28, 104, 68]
-shape = 43
-tone = 31.7
-hue = 1.0
-reason = "The kit's disabled container and label are paler than Flutter's disabled colours, and hovering changes neither picture."
-
-[[difference]]
 case = "icon_button"
 shot = "rest"
 area = [39, 40, 57, 57]
@@ -479,7 +434,7 @@ area = [23, 28, 120, 68]
 shape = 51
 tone = 18.1
 hue = 1.0
-reason = "Disabled outline (`onSurface` at 12 %, toggles/common.rs:192-199) is composited in linear space by the kit renderer and renders lighter than Flutter's sRGB composite, and the border sits on the kit's 32 dp chip (chip/spawn.rs:353-358) instead of Flutter's 38 dp chip, ~3 dp inside at top and bottom."
+reason = "The border sits on the kit's 32 dp chip (chip/spawn.rs:353-358) instead of Flutter's 38 dp chip, ~3 dp inside at top and bottom; the disabled outline colour itself matches Flutter's sRGB composite ((226,221,228) against (226,220,228))."
 
 [[difference]]
 case = "chip_assist_disabled"
@@ -488,7 +443,7 @@ area = [41, 42, 102, 54]
 shape = 86
 tone = 39.4
 hue = 1.2
-reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer (disabled_content_color, toggles/common.rs:182-189): the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(167,162,169), and the label sits in the shorter 32 dp chip (chip/spawn.rs:353-358 against Flutter's 38 dp)."
+reason = "Disabled label ink colour now matches Flutter's sRGB composite (darkest (168,164,170) against (167,162,169)); the label sits in the shorter 32 dp chip (chip/spawn.rs:353-358 against Flutter's 38 dp), so its position differs."
 
 [[difference]]
 case = "chip_assist_disabled"
@@ -497,7 +452,7 @@ area = [23, 28, 120, 68]
 shape = 51
 tone = 18.1
 hue = 1.0
-reason = "Disabled outline (`onSurface` at 12 %, toggles/common.rs:192-199) is composited in linear space by the kit renderer and renders lighter than Flutter's sRGB composite, and the border sits on the kit's 32 dp chip (chip/spawn.rs:353-358) instead of Flutter's 38 dp chip, ~3 dp inside at top and bottom."
+reason = "The border sits on the kit's 32 dp chip (chip/spawn.rs:353-358) instead of Flutter's 38 dp chip, ~3 dp inside at top and bottom; the disabled outline colour itself matches Flutter's sRGB composite ((226,221,228) against (226,220,228))."
 
 [[difference]]
 case = "chip_assist_disabled"
@@ -506,7 +461,7 @@ area = [41, 42, 102, 54]
 shape = 86
 tone = 39.4
 hue = 1.2
-reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer (disabled_content_color, toggles/common.rs:182-189): the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(167,162,169), and the label sits in the shorter 32 dp chip (chip/spawn.rs:353-358 against Flutter's 38 dp)."
+reason = "Disabled label ink colour now matches Flutter's sRGB composite (darkest (168,164,170) against (167,162,169)); the label sits in the shorter 32 dp chip (chip/spawn.rs:353-358 against Flutter's 38 dp), so its position differs."
 
 [[difference]]
 case = "chip_filter"
@@ -668,7 +623,7 @@ area = [23, 28, 122, 68]
 shape = 89
 tone = 61.3
 hue = 2.0
-reason = "Disabled selected container and ink are `onSurface` at 12 % / 38 % composited in linear space (chip/tokens.rs:75-77; toggles/common.rs:182-199): the container measures ~(239,234,241) against Flutter's sRGB composite ~(226,220,228) and the darkest label pixel ~(194,190,196) against ~(150,146,152); the chip is also 32 dp high against Flutter's 38 dp (chip/spawn.rs:353-358)."
+reason = "Disabled selected container and ink now match Flutter's sRGB composites (container (226,221,228) against (226,220,228); darkest label pixel (150,146,151) against (150,146,152)); the chip is also 32 dp high against Flutter's 38 dp (chip/spawn.rs:353-358) and narrower, so the container edges and label position differ."
 
 [[difference]]
 case = "chip_filter_disabled"
@@ -677,7 +632,7 @@ area = [23, 28, 122, 68]
 shape = 89
 tone = 61.3
 hue = 2.0
-reason = "Disabled selected container and ink are `onSurface` at 12 % / 38 % composited in linear space (chip/tokens.rs:75-77; toggles/common.rs:182-199): the container measures ~(239,234,241) against Flutter's sRGB composite ~(226,220,228) and the darkest label pixel ~(194,190,196) against ~(150,146,152); the chip is also 32 dp high against Flutter's 38 dp (chip/spawn.rs:353-358)."
+reason = "Disabled selected container and ink now match Flutter's sRGB composites (container (226,221,228) against (226,220,228); darkest label pixel (150,146,151) against (150,146,152)); the chip is also 32 dp high against Flutter's 38 dp (chip/spawn.rs:353-358) and narrower, so the container edges and label position differ."
 
 [[difference]]
 case = "chip_input"
@@ -1366,11 +1321,38 @@ reason = "Checkmark/label rasterization in the selected segment: the kit leading
 [[difference]]
 case = "segmented_button_disabled"
 shot = "rest"
+area = [176, 30, 186, 66]
+shape = 27
+tone = 7.9
+hue = 0.7
+reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); this strip is the segment edge at the kit's uniform-width boundary, left of Flutter's intrinsic-width edge (group 230.5 dp against Flutter's 264.5 dp outer width, segmented.rs:301-338)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "rest"
+area = [100, 30, 106, 66]
+shape = 27
+tone = 7.7
+hue = 0.7
+reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); this strip is the segment edge at the kit's uniform-width boundary, left of Flutter's intrinsic-width edge (group 230.5 dp against Flutter's 264.5 dp outer width, segmented.rs:301-338)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "rest"
+area = [194, 41, 216, 54]
+shape = 85
+tone = 67.4
+hue = 2.1
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "rest"
 area = [194, 41, 246, 54]
 shape = 85
 tone = 50.8
 hue = 1.2
-reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1379,7 +1361,7 @@ area = [120, 42, 163, 54]
 shape = 85
 tone = 66.6
 hue = 1.2
-reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1388,25 +1370,7 @@ area = [242, 27, 266, 69]
 shape = 27
 tone = 10.4
 hue = 0.4
-reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "rest"
-area = [183, 29, 186, 67]
-shape = 27
-tone = 11.4
-hue = 0.3
-reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "rest"
-area = [103, 29, 106, 67]
-shape = 27
-tone = 11.4
-hue = 0.1
-reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1415,7 +1379,7 @@ area = [62, 42, 87, 55]
 shape = 63
 tone = 26.6
 hue = 0.4
-reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1424,7 +1388,34 @@ area = [38, 45, 50, 53]
 shape = 85
 tone = 25.4
 hue = 0.7
-reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "hover_week"
+area = [176, 30, 186, 66]
+shape = 27
+tone = 7.9
+hue = 0.7
+reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); this strip is the segment edge at the kit's uniform-width boundary, left of Flutter's intrinsic-width edge (group 230.5 dp against Flutter's 264.5 dp outer width, segmented.rs:301-338)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "hover_week"
+area = [100, 30, 106, 66]
+shape = 27
+tone = 7.7
+hue = 0.7
+reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); this strip is the segment edge at the kit's uniform-width boundary, left of Flutter's intrinsic-width edge (group 230.5 dp against Flutter's 264.5 dp outer width, segmented.rs:301-338)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "hover_week"
+area = [194, 41, 216, 54]
+shape = 85
+tone = 67.4
+hue = 2.1
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1433,7 +1424,7 @@ area = [194, 41, 246, 54]
 shape = 85
 tone = 50.8
 hue = 1.2
-reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1442,7 +1433,7 @@ area = [120, 42, 163, 54]
 shape = 85
 tone = 66.6
 hue = 1.2
-reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1451,25 +1442,7 @@ area = [242, 27, 266, 69]
 shape = 27
 tone = 10.4
 hue = 0.4
-reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "hover_week"
-area = [183, 29, 186, 67]
-shape = 27
-tone = 11.4
-hue = 0.3
-reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "hover_week"
-area = [103, 29, 106, 67]
-shape = 27
-tone = 11.4
-hue = 0.1
-reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1478,7 +1451,7 @@ area = [62, 42, 87, 55]
 shape = 63
 tone = 26.6
 hue = 0.4
-reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1487,7 +1460,34 @@ area = [38, 45, 50, 53]
 shape = 85
 tone = 25.4
 hue = 0.7
-reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "press_week_100ms"
+area = [176, 30, 186, 66]
+shape = 27
+tone = 7.9
+hue = 0.7
+reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); this strip is the segment edge at the kit's uniform-width boundary, left of Flutter's intrinsic-width edge (group 230.5 dp against Flutter's 264.5 dp outer width, segmented.rs:301-338)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "press_week_100ms"
+area = [100, 30, 106, 66]
+shape = 27
+tone = 7.7
+hue = 0.7
+reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); this strip is the segment edge at the kit's uniform-width boundary, left of Flutter's intrinsic-width edge (group 230.5 dp against Flutter's 264.5 dp outer width, segmented.rs:301-338)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "press_week_100ms"
+area = [194, 41, 216, 54]
+shape = 85
+tone = 67.4
+hue = 2.1
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1496,7 +1496,7 @@ area = [194, 41, 246, 54]
 shape = 85
 tone = 50.8
 hue = 1.2
-reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1505,7 +1505,7 @@ area = [120, 42, 163, 54]
 shape = 85
 tone = 66.6
 hue = 1.2
-reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1514,25 +1514,7 @@ area = [242, 27, 266, 69]
 shape = 27
 tone = 10.4
 hue = 0.4
-reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "press_week_100ms"
-area = [183, 29, 186, 67]
-shape = 27
-tone = 11.4
-hue = 0.3
-reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "press_week_100ms"
-area = [103, 29, 106, 67]
-shape = 27
-tone = 11.4
-hue = 0.1
-reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1541,7 +1523,7 @@ area = [62, 42, 87, 55]
 shape = 63
 tone = 26.6
 hue = 0.4
-reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1550,7 +1532,34 @@ area = [38, 45, 50, 53]
 shape = 85
 tone = 25.4
 hue = 0.7
-reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "released_week"
+area = [176, 30, 186, 66]
+shape = 27
+tone = 7.9
+hue = 0.7
+reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); this strip is the segment edge at the kit's uniform-width boundary, left of Flutter's intrinsic-width edge (group 230.5 dp against Flutter's 264.5 dp outer width, segmented.rs:301-338)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "released_week"
+area = [100, 30, 106, 66]
+shape = 27
+tone = 7.7
+hue = 0.7
+reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); this strip is the segment edge at the kit's uniform-width boundary, left of Flutter's intrinsic-width edge (group 230.5 dp against Flutter's 264.5 dp outer width, segmented.rs:301-338)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "released_week"
+area = [194, 41, 216, 54]
+shape = 85
+tone = 67.4
+hue = 2.1
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1559,7 +1568,7 @@ area = [194, 41, 246, 54]
 shape = 85
 tone = 50.8
 hue = 1.2
-reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1568,7 +1577,7 @@ area = [120, 42, 163, 54]
 shape = 85
 tone = 66.6
 hue = 1.2
-reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1577,25 +1586,7 @@ area = [242, 27, 266, 69]
 shape = 27
 tone = 10.4
 hue = 0.4
-reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "released_week"
-area = [183, 29, 186, 67]
-shape = 27
-tone = 11.4
-hue = 0.3
-reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
-
-[[difference]]
-case = "segmented_button_disabled"
-shot = "released_week"
-area = [103, 29, 106, 67]
-shape = 27
-tone = 11.4
-hue = 0.1
-reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+reason = "Disabled outline colour now matches Flutter's sRGB composite ((226,221,228) against (226,220,228)); the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1604,7 +1595,7 @@ area = [62, 42, 87, 55]
 shape = 63
 tone = 26.6
 hue = 0.4
-reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
 
 [[difference]]
 case = "segmented_button_disabled"
@@ -1613,7 +1604,7 @@ area = [38, 45, 50, 53]
 shape = 85
 tone = 25.4
 hue = 0.7
-reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+reason = "Disabled label ink now matches Flutter's sRGB composite (darkest (168,164,170) against (168,163,170)); the label is shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
 
 [[difference]]
 case = "navigation_bar"

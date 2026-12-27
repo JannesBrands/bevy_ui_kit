@@ -1,7 +1,7 @@
 use super::common::{activate, children_of, current_theme, node, px, root, settle, test_app};
 use super::{background, border};
 
-use bevy::color::{Alpha, Color};
+use bevy::color::Color;
 use bevy::prelude::TextColor;
 
 use bevy_ui_material::components::selection::{
@@ -11,6 +11,7 @@ use bevy_ui_material::components::selection::{
 
 use bevy_ui_material::core::states::{Md3Disabled, Md3Selected};
 use bevy_ui_material::foundations::color::SemanticToken;
+use bevy_ui_material::foundations::state_layer::disabled_color;
 
 use bevy_ui_material::foundations::theme::{ThemeBackgroundColor, ThemeTextColor};
 
@@ -182,8 +183,8 @@ fn disabled_selection_controls_use_m3_tokens() {
     let mut app = test_app();
     let theme = current_theme(&app);
     let scheme = theme.color_scheme();
-    let disabled_content = scheme.on_surface.with_alpha(0.38);
-    let disabled_container = scheme.on_surface.with_alpha(0.12);
+    let disabled_content = disabled_color(&scheme, 0.38);
+    let disabled_container = disabled_color(&scheme, 0.12);
 
     let unchecked_parent = root(&mut app);
     let checked_parent = root(&mut app);

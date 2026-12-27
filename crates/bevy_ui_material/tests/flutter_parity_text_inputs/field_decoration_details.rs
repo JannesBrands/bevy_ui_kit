@@ -13,6 +13,7 @@ use bevy::ui::{BackgroundColor, BorderColor, FlexDirection, Node, UiRect, Val};
 
 use bevy_ui_material::components::text_inputs::{Md3TextField, Md3TextFieldVariant};
 
+use bevy_ui_material::foundations::state_layer::srgb_matched_alpha;
 use bevy_ui_material::{Md3Theme, SemanticToken, ThemeBorderColor, ThemeTextColor};
 
 /// The floating label turns `primary` while focused, as the M3 defaults resolve
@@ -103,7 +104,11 @@ fn disabled_field_uses_disabled_colors() {
 
     // B25-01: the fill paints on the decorated container child.
     let fill = component::<BackgroundColor>(&app, text_field_container(&app, field)).0;
-    assert!((fill.alpha() - 0.04).abs() < EPSILON, "fill alpha");
+    assert!(
+        (fill.alpha() - srgb_matched_alpha(scheme.on_surface, scheme.surface, 0.04)).abs()
+            < EPSILON,
+        "fill alpha"
+    );
     assert_eq!(
         fill.to_srgba().red,
         scheme.on_surface.to_srgba().red,
@@ -111,7 +116,8 @@ fn disabled_field_uses_disabled_colors() {
     );
     let border = component::<BorderColor>(&app, field).top;
     assert!(
-        (border.alpha() - 0.38).abs() < EPSILON,
+        (border.alpha() - srgb_matched_alpha(scheme.on_surface, scheme.surface, 0.38)).abs()
+            < EPSILON,
         "disabled indicator is onSurface at 38 %"
     );
     assert_eq!(border.to_srgba().red, scheme.on_surface.to_srgba().red);
