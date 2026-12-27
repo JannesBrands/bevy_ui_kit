@@ -357,15 +357,21 @@ fn caret_paint_is_glyph_accurate_across_lines_and_selection_pools() {
     settle(&mut app);
     let caret = marked::<Md3TextFieldCaret>(&app, field);
     let caret_node = app.world().get::<Node>(caret).expect("caret node");
-    assert_eq!(
-        caret_node.top,
-        Val::Px(line1_top),
-        "caret sits on its shaped line's top"
-    );
+    // Flutter's caret height is the style's preferred line height
+    // (`bodyLarge` 24 dp at 16 sp), centred on the shaped line
+    // (`rendering/editable.dart:1098,1843-1852`) — not the shaped
+    // line's natural font height.
+    let line1_height = metrics.lines()[1].height;
+    let expected_top = (line1_height - 24.0).mul_add(0.5, line1_top);
     assert!(
-        matches!(caret_node.height, Val::Px(height) if (height - metrics.lines()[1].height).abs() < 0.01),
-        "caret height follows the shaped line height, got {:?}",
-        caret_node.height
+        matches!(caret_node.top, Val::Px(top) if (top - expected_top).abs() < 0.01),
+        "caret centres on its shaped line: top {:?} vs {expected_top}",
+        caret_node.top
+    );
+    assert_eq!(
+        caret_node.height,
+        Val::Px(24.0),
+        "caret height is the bodyLarge preferred line height"
     );
 
     // Cross-line selection: from mid line 0 into line 1.
@@ -458,6 +464,170 @@ fn caret_blink_resets_on_edit_and_reduced_motion_stays_visible() {
             Some(bevy::prelude::Visibility::Inherited)
         ),
         "reduced-motion caret stays visible (pinned WP-7 deviation)"
+    );
+}
+
+#[test]
+fn empty_field_caret_has_preferred_height_and_blinks_from_focus() {
+    // The parity case `textfield_*` at 100 ms after Tab: Flutter's
+    // caret stands 2 dp wide and 24 dp tall in the empty field
+    // (Android: hard 500 ms toggle, starts visible on focus —
+    // `editable_text.dart:111,4904-4945`, `text_field.dart:1612`
+    // `cursorOpacityAnimates: false` on Android). The kit caret
+    // took the empty line's synthetic 0 height, so it never
+    // painted in an empty field at any blink phase.
+    use bevy_ui_material::components::text_inputs::Md3TextFieldCaret;
+    use std::time::Duration;
+
+    let mut app = test_app_with_ui();
+    let field = shaped_field(&mut app, 1, "");
+    let caret = marked::<Md3TextFieldCaret>(&app, field);
+    focus(&mut app, field, FocusCause::Navigated);
+    settle(&mut app);
+
+    let caret_node = app.world().get::<Node>(caret).expect("caret node");
+    assert_eq!(
+        caret_node.height,
+        Val::Px(24.0),
+        "empty-field caret takes the bodyLarge preferred line height"
+    );
+    assert_eq!(
+        caret_node.width,
+        Val::Px(2.0),
+        "caret width is Flutter's default 2 dp"
+    );
+    let visible = |app: &App| {
+        matches!(
+            app.world().get::<bevy::prelude::Visibility>(caret),
+            Some(bevy::prelude::Visibility::Inherited)
+        )
+    };
+    assert!(visible(&app), "caret visible right after focus gain");
+    // Tick in 10 ms frames, exactly like the parity driver: summing
+    // fifty 10 ms `f32` deltas lands just below 0.5 s, so the
+    // 500 ms boundary pins the phase rounding in the blink pass.
+    let frames = |app: &mut App, count: u32| {
+        for _ in 0..count {
+            super::common::tick(app, Duration::from_millis(10));
+        }
+    };
+    // 100 ms after focus (the parity shot): still visible.
+    frames(&mut app, 10);
+    assert!(visible(&app), "caret still visible 100 ms after focus");
+    // Exactly at the 500 ms half-period boundary Flutter's timer
+    // has toggled the caret off (the parity `focus` shot).
+    frames(&mut app, 40);
+    assert!(!visible(&app), "caret hidden exactly 500 ms after focus");
+    // And back on at the full 1 s period.
+    frames(&mut app, 50);
+    assert!(visible(&app), "caret visible again exactly 1 s after focus");
+}
+
+#[test]
+fn empty_line_caret_top_matches_with_text_top() {
+    // Regression (parity `textfield_*` focus_100ms after the rebase):
+    // the caret centres its 24 dp preferred height on the shaped
+    // line's natural height (19.2 dp here), so its top sits 2.4 dp
+    // above the line top. A line reporting no height (an empty
+    // field's synthetic line) skipped the centring and painted
+    // 2.5 dp lower than Flutter's — and lower than its own
+    // with-text top. The empty-line top must match the with-text
+    // top on every path through the caret paint: single-line,
+    // multiline (empty trailing line), and search.
+    use bevy_ui_material::components::text_inputs::{
+        Md3Search, Md3SearchQueryText, Md3SearchState, Md3TextFieldCaret,
+    };
+
+    fn caret_top(app: &App, caret: Entity) -> f32 {
+        match app.world().get::<Node>(caret).expect("caret node").top {
+            Val::Px(top) => top,
+            other => panic!("caret top must be px, got {other:?}"),
+        }
+    }
+    fn caret_visible(app: &App, caret: Entity) -> bool {
+        matches!(
+            app.world().get::<bevy::prelude::Visibility>(caret),
+            Some(bevy::prelude::Visibility::Inherited)
+        )
+    }
+
+    // Single-line field: empty vs one character.
+    let mut app = test_app_with_ui();
+    let field = shaped_field(&mut app, 1, "");
+    let caret = marked::<Md3TextFieldCaret>(&app, field);
+    focus(&mut app, field, FocusCause::Navigated);
+    settle(&mut app);
+    assert!(caret_visible(&app, caret), "empty-field caret paints");
+    let empty_top = caret_top(&app, caret);
+    let _ = app
+        .world_mut()
+        .get_mut::<Md3TextFieldState>(field)
+        .expect("field state")
+        .set_value(field, "x");
+    settle(&mut app);
+    let text_top = caret_top(&app, caret);
+    assert!(
+        (empty_top - text_top).abs() < 0.01,
+        "empty caret top {empty_top} must equal with-text top {text_top}"
+    );
+
+    // Multiline: caret on the empty trailing line vs on a filled
+    // second line.
+    let mut app = test_app_with_ui();
+    let field = shaped_field(&mut app, 4, "ab\n");
+    let caret = marked::<Md3TextFieldCaret>(&app, field);
+    focus(&mut app, field, FocusCause::Navigated);
+    settle(&mut app);
+    assert!(caret_visible(&app, caret), "trailing-line caret paints");
+    let empty_top = caret_top(&app, caret);
+    let _ = app
+        .world_mut()
+        .get_mut::<Md3TextFieldState>(field)
+        .expect("field state")
+        .set_value(field, "ab\ncd");
+    set_cursor_byte(&mut app, field, 3);
+    settle(&mut app);
+    let text_top = caret_top(&app, caret);
+    assert!(
+        (empty_top - text_top).abs() < 0.01,
+        "empty trailing-line caret top {empty_top} must equal filled-line top {text_top}"
+    );
+
+    // Search bar: empty query vs one character (same caret paint).
+    let mut app = test_app_with_ui();
+    let font = app
+        .world_mut()
+        .resource_mut::<bevy::asset::Assets<bevy::text::Font>>()
+        .add(bevy::text::Font::from_bytes(
+            include_bytes!("../../../../assets/fonts/Roboto-Regular.ttf").to_vec(),
+        ));
+    let search = spawn_ui(&mut app, |parent, theme| {
+        Md3Search::new().spawn(parent, theme)
+    });
+    let query_entity = marked::<Md3SearchQueryText>(&app, search);
+    let mut text_font = app
+        .world()
+        .get::<TextFont>(query_entity)
+        .expect("query font")
+        .clone();
+    text_font.font = bevy::text::FontSource::Handle(font);
+    app.world_mut().entity_mut(query_entity).insert(text_font);
+    settle(&mut app);
+    let caret = marked::<Md3TextFieldCaret>(&app, search);
+    focus(&mut app, query_entity, FocusCause::Pressed);
+    settle(&mut app);
+    assert!(caret_visible(&app, caret), "empty-search caret paints");
+    let empty_top = caret_top(&app, caret);
+    let _ = app
+        .world_mut()
+        .get_mut::<Md3SearchState>(search)
+        .expect("search state")
+        .set_query(search, "x");
+    settle(&mut app);
+    let text_top = caret_top(&app, caret);
+    assert!(
+        (empty_top - text_top).abs() < 0.01,
+        "empty-search caret top {empty_top} must equal with-text top {text_top}"
     );
 }
 

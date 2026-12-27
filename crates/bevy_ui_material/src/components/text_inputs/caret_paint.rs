@@ -82,7 +82,7 @@ use bevy::ecs::query::Without;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::math::Vec2;
 use bevy::prelude::Visibility;
-use bevy::text::{ComputedTextBlock, EditableText, TextLayoutInfo};
+use bevy::text::{ComputedTextBlock, EditableText, LineHeight, TextLayoutInfo};
 use bevy::time::Time;
 use bevy::ui::{BackgroundColor, ComputedNode, Node, ScrollPosition, UiGlobalTransform, Val};
 use bevy_ui_foundation::{
@@ -97,6 +97,7 @@ use crate::core::events::Md3TextChanged;
 use crate::core::states::Md3Disabled;
 use crate::foundations::color::SemanticToken;
 use crate::foundations::theme::{Md3Theme, ThemeBackgroundColor};
+use crate::foundations::typography::TypeScaleToken;
 use crate::usize_to_f32;
 
 use super::decoration::affix_visible;
@@ -119,6 +120,12 @@ use helpers::{
 /// Flutter's default `scrollPadding` around the caret (20px,
 /// `editable_text.dart:1751-1763`).
 const CARET_SCROLL_PADDING_DP: f32 = 20.0;
+
+/// Bevy's default text line-height factor (`LineHeight::default()`
+/// is `RelativeToFont(1.2)`): the shaped line height of a value text
+/// that carries no explicit `LineHeight`, used to centre the caret
+/// on a line that reports no height of its own.
+const DEFAULT_NATURAL_LINE_HEIGHT_FACTOR: f32 = 1.2;
 
 /// Per-owner paint snapshot, built once per frame from the read-only
 /// state queries so the caret, selection-pool, and scroll passes
@@ -146,6 +153,12 @@ struct CaretSnapshot {
     /// (TXT-29 runtime shape sync); `None` unbounded/expands.
     max_height_dp: Option<f32>,
     explicit_height: Option<f32>,
+    /// The value text's own line-height factor resolved to dp (its
+    /// `LineHeight`, or Bevy's 1.2 default): the shaped line height
+    /// the caret centres on when the caret's line itself reports
+    /// none (an empty field's synthetic line, an empty trailing
+    /// line), so the caret tops match the with-text case.
+    natural_line_height: Option<f32>,
     /// Display text (value/masked, IME preedit spliced in) the
     /// shaped block was laid out from; metrics grapheme indices
     /// address this text, hence the `display_*` coordinates below
@@ -190,6 +203,26 @@ pub(super) fn blink_signature(
     hasher.finish()
 }
 
+/// Top of the caret centred on its line: the shaped line height
+/// when the line reports one, else the value text's natural line
+/// height (an empty field's synthetic line reports 0), else the
+/// line top unchanged. Centring on a missing height would paint
+/// the empty-field caret half the preferred/natural difference
+/// below its with-text top (parity `textfield_*` `focus_100ms`).
+fn caret_line_top(
+    line_top: f32,
+    shaped_height: Option<f32>,
+    natural_height: Option<f32>,
+    caret_height: f32,
+) -> f32 {
+    let line_height = shaped_height
+        .filter(|height| *height > 0.0)
+        .or(natural_height);
+    line_height.map_or(line_top, |line_height| {
+        (line_height - caret_height).mul_add(0.5, line_top)
+    })
+}
+
 /// Blinks the caret of every focused text field and search bar and
 /// paints caret/selection geometry (see the module docs).
 #[allow(
@@ -232,6 +265,7 @@ pub(super) fn blink_text_field_caret_system(
         Option<&TextLayoutInfo>,
         Option<&ComputedTextBlock>,
         Option<&ComputedNode>,
+        Option<&LineHeight>,
     )>,
     mut scrolls: Query<
         (
@@ -292,8 +326,22 @@ pub(super) fn blink_text_field_caret_system(
         native_active
             && values
                 .iter()
-                .any(|(native, _layout, _block, _computed)| native.owner == owner)
+                .any(|(native, _layout, _block, _computed, _line_height)| native.owner == owner)
     };
+
+    // Natural line height per owner from its value text's own
+    // `LineHeight` (Bevy's 1.2 default when absent): the centring
+    // reference for lines that report no height (empty field,
+    // empty trailing line), whose synthetic height is 0.
+    let mut natural_line_heights: HashMap<Entity, f32> = HashMap::new();
+    for (native, _layout, _block, _computed, line_height) in &values {
+        let natural = match line_height {
+            Some(LineHeight::Px(px)) if *px > 0.0 => *px,
+            Some(LineHeight::RelativeToFont(factor)) if *factor > 0.0 => font_size * factor,
+            _ => font_size * DEFAULT_NATURAL_LINE_HEIGHT_FACTOR,
+        };
+        natural_line_heights.insert(native.owner, natural);
+    }
 
     let mut measured_prefix_widths: HashMap<Entity, f32> = HashMap::new();
     for (slot, computed) in &prefix_slots {
@@ -359,6 +407,7 @@ pub(super) fn blink_text_field_caret_system(
                 single_line,
                 max_height_dp,
                 explicit_height: state.cursor_height,
+                natural_line_height: natural_line_heights.get(&entity).copied(),
                 metrics_text: state.display_text(),
                 display_cursor_grapheme: display_cursor,
                 display_total_graphemes: display_total,
@@ -400,6 +449,7 @@ pub(super) fn blink_text_field_caret_system(
                 single_line: true,
                 max_height_dp: None,
                 explicit_height: None,
+                natural_line_height: natural_line_heights.get(&entity).copied(),
                 metrics_text: state.display_text(),
                 display_cursor_grapheme: display_cursor,
                 display_total_graphemes: display_total,
@@ -421,7 +471,7 @@ pub(super) fn blink_text_field_caret_system(
         let text = &snapshot.metrics_text;
         if let Some(entry) = values
             .iter()
-            .find(|(native, _layout, _block, _computed)| native.owner == *owner)
+            .find(|(native, _layout, _block, _computed, _line_height)| native.owner == *owner)
             && let (Some(layout), Some(block)) = (entry.1, entry.2)
             && let Some(metrics) = TextLayoutMetrics::from_computed_text_block(block, text)
         {
@@ -432,8 +482,8 @@ pub(super) fn blink_text_field_caret_system(
     let layout_for = |owner: Entity| {
         values
             .iter()
-            .find(|(native, _layout, _block, _computed)| native.owner == owner)
-            .and_then(|(_, layout, _block, _computed)| layout)
+            .find(|(native, _layout, _block, _computed, _line_height)| native.owner == owner)
+            .and_then(|(_, layout, _block, _computed, _line_height)| layout)
     };
 
     // Internal viewport reveal pass (T29 + md-inputs WP-7/T09 +
@@ -729,8 +779,15 @@ pub(super) fn blink_text_field_caret_system(
         }
         // Reduced Motion keeps the caret steadily visible (the
         // documented WP-7 accessibility deviation from Flutter's
-        // stopped-ticker invisibility).
-        let blink_on = reduced_motion || (caret.blink_elapsed_secs % 1.0) < 0.5;
+        // stopped-ticker invisibility). The phase is rounded to
+        // whole milliseconds before the half-period compare:
+        // accumulating frame deltas in `f32` lands a hair below the
+        // exact 500 ms boundary (50 x 10 ms = 0.49999979 s) — and a
+        // hair either side of the 1 s wrap — which would keep the
+        // caret on/off for one extra frame where Flutter's 500 ms
+        // timer has already toggled it (`editable_text.dart:4913`).
+        let phase_ms = (caret.blink_elapsed_secs * 1_000.0).round() % 1_000.0;
+        let blink_on = reduced_motion || phase_ms < 500.0;
         let point = insertion_point(
             caret.owner,
             snapshot,
@@ -771,11 +828,32 @@ pub(super) fn blink_text_field_caret_system(
                 .remove::<ThemeBackgroundColor>();
         }
 
-        set_insets(&mut node, point.mirrored, point.x, point.top);
-        if let Some(height) = snapshot.explicit_height.or(point.height)
-            && node.height != Val::Px(height)
-        {
-            node.height = Val::Px(height);
+        // Caret height: an explicit `cursorHeight` wins; otherwise
+        // Flutter paints the style's preferred line height
+        // (`RenderEditable.cursorHeight` falls back to
+        // `preferredLineHeight`, `rendering/editable.dart:1098`), which
+        // for the `bodyLarge` input style is its 24 dp line box — not
+        // the shaped line's natural font height (19 dp for Inter at
+        // 16 sp). The caret centres on its line (Android branch of
+        // `getLocalRectForCaret`, `editable.dart:1843-1852`); a line
+        // that reports no height (an empty field's synthetic line, an
+        // empty trailing line) centres on the value text's own
+        // natural line height, so its caret top matches the
+        // with-text case instead of sitting half the difference lower.
+        let caret_height = snapshot
+            .explicit_height
+            .unwrap_or_else(|| font_size * TypeScaleToken::BodyLarge.style().line_height_ratio());
+        let caret_top = point.top.map(|top| {
+            caret_line_top(
+                top,
+                point.height,
+                snapshot.natural_line_height,
+                caret_height,
+            )
+        });
+        set_insets(&mut node, point.mirrored, point.x, caret_top);
+        if node.height != Val::Px(caret_height) {
+            node.height = Val::Px(caret_height);
         }
     }
 
@@ -1010,9 +1088,9 @@ pub(super) fn cut_after_clipboard_write<S: TextEditState>(
 
 #[cfg(test)]
 mod tests {
-    use super::blink_signature;
     use super::helpers::display_geometry;
     use super::measure_grapheme_x;
+    use super::{blink_signature, caret_line_top};
 
     #[test]
     fn blink_signature_changes_on_value_and_selection_moves() {
@@ -1033,6 +1111,26 @@ mod tests {
             blink_signature("abcd", 2, None, Some("x")),
             "preedit change"
         );
+    }
+
+    #[test]
+    fn empty_line_caret_top_matches_with_text_top() {
+        // Parity regression: at the preferred caret height (24 dp)
+        // on a natural 19.2 dp line, the centred top sits 2.4 dp
+        // above the line top. A line reporting no height (empty
+        // field, empty trailing line) must centre on the natural
+        // height and land on the same top — not on the line top.
+        let with_text = caret_line_top(50.0, Some(19.2), Some(19.2), 24.0);
+        assert!((with_text - 47.6).abs() < 0.001, "centred: {with_text}");
+        for shaped in [Some(0.0), None] {
+            let empty = caret_line_top(50.0, shaped, Some(19.2), 24.0);
+            assert!(
+                (empty - with_text).abs() < 0.001,
+                "empty-line top {empty} must equal with-text top {with_text}"
+            );
+        }
+        // No height information at all: the line top stands.
+        assert_eq!(caret_line_top(50.0, Some(0.0), None, 24.0), 50.0);
     }
 
     #[test]
