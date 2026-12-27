@@ -231,15 +231,6 @@ reason = "The kit field is only about 103 dp wide (x 24 to 127); Flutter's runs 
 [[difference]]
 case = "textfield_filled_error"
 shot = "rest"
-area = [36, 53, 85, 71]
-shape = 201
-tone = 98.3
-hue = 3.8
-reason = "The value text sits about 2 dp too far left."
-
-[[difference]]
-case = "textfield_filled_error"
-shot = "rest"
 area = [36, 32, 73, 47]
 shape = 207
 tone = 94.3
@@ -254,15 +245,6 @@ shape = 229
 tone = 121.8
 hue = 133.7
 reason = "The kit outline box is only about 103 dp wide (x 24 to 127); Flutter's runs to x=303.5."
-
-[[difference]]
-case = "textfield_outlined_error"
-shot = "rest"
-area = [37, 45, 85, 63]
-shape = 224
-tone = 106.9
-hue = 3.7
-reason = "The value text sits too far left."
 
 [[difference]]
 case = "textfield_outlined_error"

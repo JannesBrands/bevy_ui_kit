@@ -1067,6 +1067,23 @@ pub(crate) fn native_editable_text(
     editable
 }
 
+/// Seeds the native editor's letter tracking (logical pixels).
+///
+/// Bevy's editor layout (`update_editable_text_styles` in `bevy_ui`)
+/// syncs the editor styles from `TextFont`/`LineHeight`/`TextLayout`
+/// only — it never reads the [`LetterSpacing`] component, so a field
+/// rendered through the native editor (the full `TextInputPlugin`
+/// pipeline) would lose the `bodyLarge` tracking the span pipeline
+/// applies. Seeding the editor style set once at spawn survives:
+/// the style sync inserts the other properties into the same set
+/// without removing this one.
+pub(crate) fn seed_editor_letter_tracking(editable: &mut EditableText, tracking_px: f32) {
+    editable
+        .editor_mut()
+        .edit_styles()
+        .insert(parley::StyleProperty::LetterSpacing(tracking_px));
+}
+
 /// Returns the grapheme-cluster index of `byte` in `value`, snapped
 /// down exactly like [`TextEditCore::grapheme_index_of_byte`]: a byte
 /// inside a cluster maps to that cluster's start index, a byte past

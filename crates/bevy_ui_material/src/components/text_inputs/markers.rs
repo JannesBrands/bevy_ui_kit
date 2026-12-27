@@ -9,7 +9,7 @@ use bevy::ecs::system::Commands;
 use bevy::math::Vec2;
 use bevy::picking::Pickable;
 use bevy::prelude::Visibility;
-use bevy::text::{FontSize, Justify, LineHeight, TextColor, TextFont, TextLayout};
+use bevy::text::{FontSize, Justify, LetterSpacing, LineHeight, TextColor, TextFont, TextLayout};
 use bevy::ui::widget::Text;
 use bevy::ui::{
     AlignItems, BackgroundColor, BorderRadius, Display, JustifyContent, Node, PositionType,
@@ -773,6 +773,14 @@ pub(super) fn spawn_text_field_affix(
     } else {
         entity_commands.insert(Md3TextFieldSuffixText);
     }
+    // Text affixes carry the hint style (`input_decorator.dart:2420, 2431`
+    // falls back to the inline hint style, `bodyLarge` merged at
+    // `:2194-2205`); icon glyphs are not text and get no tracking.
+    if icon.is_none() {
+        entity_commands.insert(LetterSpacing::Px(super::motion::body_large_letter_spacing(
+            font_size,
+        )));
+    }
     if let Some(icon) = icon {
         entity_commands.insert(Md3ButtonIcon { icon });
     }
@@ -814,6 +822,10 @@ pub(super) fn spawn_text_field_placeholder(
             font_size: FontSize::Px(font_size),
             ..TextFont::default()
         },
+        // The inline hint style merges `bodyLarge` under the colour-only
+        // default (`input_decorator.dart:2194-2205, 5950-5955`), keeping
+        // its 0.5 sp tracking (`typography.dart:2109`).
+        LetterSpacing::Px(super::motion::body_large_letter_spacing(font_size)),
         TextColor(color),
         Node {
             display: Display::Flex,

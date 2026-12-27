@@ -24,6 +24,7 @@ use bevy::app::App;
 use bevy::camera::visibility::Visibility;
 use bevy::color::Alpha as _;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::ChildOf;
 use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
 use bevy::input::touch::TouchPhase;
 use bevy::input_focus::FocusCause;
@@ -159,6 +160,31 @@ fn set_cursor(app: &mut App, field: Entity, byte: usize) {
         .get_mut::<Md3TextFieldState>(field)
         .expect("field state")
         .set_cursor(byte);
+}
+
+/// X of the value scroll view within the content row the caret node
+/// is inset from: Flutter's `inputGap` row padding (4 dp past the
+/// 12 dp container padding) shifts the scroll view, and caret insets
+/// are measured from the row's padding box, so metrics-relative
+/// caret positions gain this origin.
+fn caret_row_origin_x(app: &App, field: Entity) -> f32 {
+    let scroll = marked::<Md3TextFieldValueScrollView>(app, field);
+    let caret = marked::<Md3TextFieldCaret>(app, field);
+    let row = app
+        .world()
+        .get::<ChildOf>(caret)
+        .expect("caret parent")
+        .parent();
+    let left_edge = |app: &App, entity: Entity| {
+        let node = app.world().get::<ComputedNode>(entity).expect("node");
+        let transform = app
+            .world()
+            .get::<UiGlobalTransform>(entity)
+            .expect("transform");
+        let inverse = node.inverse_scale_factor;
+        (node.size().x * 0.5).mul_add(-inverse, transform.translation.x * inverse)
+    };
+    left_edge(app, scroll) - left_edge(app, row)
 }
 
 fn native_editable(app: &App, field: Entity) -> (Vec2, Vec2, Vec2) {
@@ -588,7 +614,7 @@ fn ime_preedit_reveals_the_composing_caret_headless() {
     let node = app.world().get::<Node>(caret_entity).expect("caret node");
     assert_eq!(
         node.left,
-        Val::Px(screen),
+        Val::Px(caret_row_origin_x(&app, field) + screen),
         "caret node follows the preedit end"
     );
     assert_eq!(native_editable(&app, field).0, Vec2::ZERO);
@@ -683,7 +709,7 @@ fn native_fields_paint_their_caret_and_selection() {
         let (_, caret_x) = metrics_caret(&app, field, value.len());
         assert_eq!(
             app.world().get::<Node>(caret).expect("node").left,
-            Val::Px(caret_x - offset),
+            Val::Px(caret_row_origin_x(&app, field) + caret_x - offset),
             "{value}: the caret follows the native viewport"
         );
 
@@ -701,7 +727,11 @@ fn native_fields_paint_their_caret_and_selection() {
             "{value}"
         );
         let node = app.world().get::<Node>(selection).expect("node");
-        assert_eq!(node.left, Val::Px(0.0), "{value}: clipped to the field");
+        assert_eq!(
+            node.left,
+            Val::Px(caret_row_origin_x(&app, field)),
+            "{value}: clipped to the field"
+        );
         let offset = native_editable(&app, field).0.x;
         assert_eq!(
             node.width,

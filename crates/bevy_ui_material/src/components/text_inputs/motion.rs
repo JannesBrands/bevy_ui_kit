@@ -693,7 +693,27 @@ pub(super) const INLINE_LABEL_OFFSET_DP: f32 = 8.0;
 /// scales with the font: `0.5 * font_size / 16` (0.5 dp inline,
 /// 0.375 dp floated at text scale 1).
 pub(super) const fn label_letter_spacing(font_size: f32) -> f32 {
+    body_large_letter_spacing(font_size)
+}
+
+/// Letter tracking of `bodyLarge` text in pixels for a font size:
+/// Flutter's `bodyLarge` is 16 sp with letter-spacing 0.5 sp
+/// (`typography.dart:2109`), and the input, the hint, and the
+/// prefix/suffix affixes all carry that style (`text_field.dart:1892`;
+/// `input_decorator.dart:2194-2205, 2420, 2431`), so the tracking
+/// scales with the font: `0.5 * font_size / 16`.
+pub(super) const fn body_large_letter_spacing(font_size: f32) -> f32 {
     font_size * (0.5 / 16.0)
+}
+
+/// Letter tracking of `bodySmall` text in pixels for a font size:
+/// Flutter's `bodySmall` is 12 sp with letter-spacing 0.4 sp
+/// (`typography.dart:2111`), and the helper/error styles are
+/// `bodySmall` copies while the counter merges the helper style
+/// (`input_decorator.dart:6085-6097, 2559-2562`), so the tracking
+/// scales with the font: `0.4 * font_size / 12`.
+pub(super) const fn body_small_letter_spacing(font_size: f32) -> f32 {
+    font_size * (0.4 / 12.0)
 }
 
 /// Resolves the label font size and vertical offset for `progress`.
