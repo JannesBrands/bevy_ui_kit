@@ -10,24 +10,30 @@
 //!   `_RailDestination`, `navigation_rail.dart:740-768`) on the full 80 dp
 //!   `minWidth`, below Flutter's 8 dp top spacer;
 //! * a destination `selected_icon` paints the filled Material Symbols
-//!   design (`FILL 1`), like `IconButton.selectedIcon`.
+//!   design (`FILL 1`), like `IconButton.selectedIcon`;
+//! * rail leading/trailing slots sit where Flutter's column puts them
+//!   (centred on the cross axis, 8 dp `_verticalSpacer` between leading
+//!   and group, `navigation_rail.dart:559-571`), collapsed and expanded.
 
 use super::common::shared::icon_fill_variations;
-use super::common::{activate, children_of, spawn_ui, test_app_with_keyboard, tick};
-use super::{destinations, indicator_of, navigation_items, subtree};
+use super::common::{
+    activate, children_of, current_theme, spawn_ui, test_app_with_keyboard, test_app_with_ui, tick,
+};
+use super::{destinations, indicator_of, items_of, navigation_items, subtree};
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
-use bevy::prelude::Node;
+use bevy::prelude::{ComputedNode, Node, UiGlobalTransform};
 use bevy::text::TextFont;
-use bevy::ui::Val;
+use bevy::ui::{FlexDirection, Val};
 use std::time::Duration;
 
 use bevy_ui_material::components::navigation::{
-    Md3NavigationBar, Md3NavigationDestination, Md3NavigationIcon, Md3NavigationRail,
-    Md3NavigationRailGroup,
+    Md3NavigationBar, Md3NavigationDestination, Md3NavigationIcon, Md3NavigationIndicator,
+    Md3NavigationRail, Md3NavigationRailGroup, Md3NavigationRailIndicator,
 };
 use bevy_ui_material::core::assets::Md3IconId;
+use bevy_ui_material::foundations::theme::LayoutDirection;
 
 fn px(value: Val) -> f32 {
     match value {
@@ -248,4 +254,213 @@ fn destination_selected_icon_paints_the_filled_design() {
         "a destination without selected_icon never fills on selection"
     );
     let _ = children_of(&app, items[0].0);
+}
+
+/// Measured `(left, top, right, bottom)` of `entity` under real UI layout.
+fn rect_of(app: &App, entity: Entity) -> (f32, f32, f32, f32) {
+    let size = app
+        .world()
+        .get::<ComputedNode>(entity)
+        .expect("computed node")
+        .size();
+    let center = app
+        .world()
+        .get::<UiGlobalTransform>(entity)
+        .expect("global transform")
+        .translation;
+    (
+        center.x - size.x / 2.0,
+        center.y - size.y / 2.0,
+        center.x + size.x / 2.0,
+        center.y + size.y / 2.0,
+    )
+}
+
+fn assert_rect(app: &App, entity: Entity, want: (f32, f32, f32, f32), what: &str) {
+    let got = rect_of(app, entity);
+    let near = |a: f32, b: f32| (a - b).abs() < 0.6;
+    assert!(
+        near(got.0, want.0) && near(got.1, want.1) && near(got.2, want.2) && near(got.3, want.3),
+        "{what}: expected {want:?}, got {got:?}"
+    );
+}
+
+/// Spawns a rail under an 800x600 row host with a 56 dp leading slot and a
+/// 40 dp trailing slot; returns `(rail, leading, trailing, first pill)`.
+fn spawn_rail_with_slots(
+    app: &mut App,
+    expanded: bool,
+    leading_at_top: bool,
+    trailing_at_bottom: bool,
+) -> (Entity, Entity, Entity, Entity) {
+    let theme = current_theme(app);
+    let mut ids = (
+        Entity::PLACEHOLDER,
+        Entity::PLACEHOLDER,
+        Entity::PLACEHOLDER,
+        Entity::PLACEHOLDER,
+    );
+    {
+        let mut commands = app.world_mut().commands();
+        let root = commands
+            .spawn(Node {
+                width: Val::Px(800.0),
+                height: Val::Px(600.0),
+                flex_direction: FlexDirection::Row,
+                ..Default::default()
+            })
+            .id();
+        commands.entity(root).with_children(|row| {
+            let leading = row
+                .spawn(Node {
+                    width: Val::Px(56.0),
+                    height: Val::Px(56.0),
+                    ..Default::default()
+                })
+                .id();
+            let trailing = row
+                .spawn(Node {
+                    width: Val::Px(40.0),
+                    height: Val::Px(40.0),
+                    ..Default::default()
+                })
+                .id();
+            let rail = Md3NavigationRail::new(destinations(3))
+                .expanded(expanded)
+                .leading_at_top(leading_at_top)
+                .trailing_at_bottom(trailing_at_bottom)
+                .leading(leading)
+                .trailing(trailing)
+                .selected_index(0)
+                .spawn(row, &theme);
+            ids = (rail, leading, trailing, Entity::PLACEHOLDER);
+        });
+    }
+    app.world_mut().flush();
+    app.update();
+    app.update();
+    let (rail, leading, trailing, _) = ids;
+    let items = items_of(app, rail);
+    let pill = subtree(app, items[0].0)
+        .into_iter()
+        .find(|entity| {
+            app.world()
+                .get::<Md3NavigationRailIndicator>(*entity)
+                .is_some()
+                || app.world().get::<Md3NavigationIndicator>(*entity).is_some()
+        })
+        .expect("first destination pill");
+    (rail, leading, trailing, pill)
+}
+
+#[test]
+fn expanded_rail_slots_center_and_space_like_flutter() {
+    // Flutter coordinates (measured with a widget test): in the 256 dp
+    // expanded rail the 56 dp leading slot centres at x100..156 (never
+    // glued to the start edge), the in-group trailing centres at
+    // x108..148, the selected pill sits at x12..68 (icon part slot), and
+    // the first destination starts at y72 (8 spacer + 56 leading + 8
+    // spacer), so its pill spans y78..110 and the trailing follows the
+    // three 44 dp destinations at y204..244.
+    // (`navigation_rail.dart:559-571`, `_verticalSpacer` at `:1179`.)
+    let mut app = test_app_with_ui();
+    let (rail, leading, trailing, pill) = spawn_rail_with_slots(&mut app, true, true, false);
+    assert_rect(&app, rail, (0.0, 0.0, 256.0, 600.0), "expanded rail");
+    assert_rect(&app, leading, (100.0, 8.0, 156.0, 64.0), "expanded leading");
+    assert_rect(&app, pill, (12.0, 78.0, 68.0, 110.0), "expanded first pill");
+    assert_rect(
+        &app,
+        trailing,
+        (108.0, 204.0, 148.0, 244.0),
+        "expanded in-group trailing",
+    );
+    let _ = indicator_of(&app, items_of(&app, rail)[0].0);
+}
+
+#[test]
+fn expanded_rail_bottom_trailing_and_in_group_leading_match_flutter() {
+    // `trailingAtBottom`: centred x108..148, bottom-flush y560..600.
+    // `leadingAtTop: false`: the leading slot is the group's first
+    // child, still centred and still followed by the 8 dp spacer, so
+    // the first pill keeps y78..110 (Flutter `mainGroup`,
+    // `navigation_rail.dart:504-507,539`).
+    let mut app = test_app_with_ui();
+    let (_rail, leading, trailing, _pill) = spawn_rail_with_slots(&mut app, true, true, true);
+    assert_rect(
+        &app,
+        leading,
+        (100.0, 8.0, 156.0, 64.0),
+        "expanded leading (bottom trailing variant)",
+    );
+    assert_rect(
+        &app,
+        trailing,
+        (108.0, 560.0, 148.0, 600.0),
+        "expanded bottom trailing",
+    );
+
+    let mut app = test_app_with_ui();
+    let (_rail, leading, trailing, pill) = spawn_rail_with_slots(&mut app, true, false, false);
+    assert_rect(
+        &app,
+        leading,
+        (100.0, 8.0, 156.0, 64.0),
+        "expanded in-group leading",
+    );
+    assert_rect(
+        &app,
+        pill,
+        (12.0, 78.0, 68.0, 110.0),
+        "pill after in-group leading",
+    );
+    assert_rect(
+        &app,
+        trailing,
+        (108.0, 204.0, 148.0, 244.0),
+        "expanded trailing after in-group leading",
+    );
+}
+
+#[test]
+fn collapsed_rail_slots_match_flutter() {
+    // Collapsed (80 dp): leading centres at x12..68, y8..64; group top
+    // at y72 (8 + 56 + 8), first pill y78..110, in-group trailing
+    // centred x20..60 at y204..244. Before the fix the group rode 4 dp
+    // lower (12 dp root gap instead of Flutter's second 8 dp spacer).
+    let mut app = test_app_with_ui();
+    let (rail, leading, trailing, pill) = spawn_rail_with_slots(&mut app, false, true, false);
+    assert_rect(&app, rail, (0.0, 0.0, 80.0, 600.0), "collapsed rail");
+    assert_rect(&app, leading, (12.0, 8.0, 68.0, 64.0), "collapsed leading");
+    assert_rect(
+        &app,
+        pill,
+        (12.0, 78.0, 68.0, 110.0),
+        "collapsed first pill",
+    );
+    assert_rect(
+        &app,
+        trailing,
+        (20.0, 204.0, 60.0, 244.0),
+        "collapsed in-group trailing",
+    );
+}
+
+#[test]
+fn expanded_rail_rtl_mirrors_the_icon_part() {
+    // RTL (Flutter measured): the icon part — and with it the pill —
+    // hugs the right edge (pill x188..244 within the 256 dp rail) while
+    // the leading slot stays centred (x100..156). The collapsed column
+    // is direction-neutral.
+    let mut app = test_app_with_ui();
+    let mut rtl_theme = current_theme(&app);
+    rtl_theme.direction = LayoutDirection::Rtl;
+    app.world_mut().insert_resource(rtl_theme);
+    let (_rail, leading, _trailing, pill) = spawn_rail_with_slots(&mut app, true, true, false);
+    assert_rect(
+        &app,
+        leading,
+        (100.0, 8.0, 156.0, 64.0),
+        "RTL expanded leading",
+    );
+    assert_rect(&app, pill, (188.0, 78.0, 244.0, 110.0), "RTL expanded pill");
 }

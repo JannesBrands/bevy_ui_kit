@@ -983,12 +983,19 @@ impl<A: Bundle> Md3NavigationRail<A> {
                 // height, and `trailingAtBottom` pins to the bottom
                 // edge (Flutter's column at `navigation_rail.dart:556-571`).
                 justify_content: JustifyContent::FlexStart,
-                align_items: if expanded {
-                    AlignItems::FlexStart
-                } else {
-                    AlignItems::Center
-                },
-                row_gap: Val::Px(12.0),
+                // Flutter's rail column centres its children on the
+                // cross axis (`navigation_rail.dart:559-571`, `Column`
+                // default): the leading slot and a bottom trailing
+                // widget sit centred in the rail width (256 dp expanded:
+                // a 56 dp leading widget at x100..156), never glued to
+                // the start edge. The group wrapper stretches full width
+                // either way (`align_self` below).
+                align_items: AlignItems::Center,
+                // No root gap: Flutter separates leading and group with
+                // its 8 dp `_verticalSpacer` (the leading slot's bottom
+                // margin below) and puts nothing between the group and
+                // a bottom trailing widget.
+                row_gap: Val::ZERO,
                 ..Default::default()
             },
             BackgroundColor(scheme.color(style.background)),
@@ -1027,6 +1034,15 @@ impl<A: Bundle> Md3NavigationRail<A> {
         };
         if let Some(fab) = fab_top {
             root.add_child(fab);
+            // Flutter `_verticalSpacer` (8 dp) between the leading slot
+            // and the destination group (`navigation_rail.dart:562-565`);
+            // the root's own 8 dp top padding is the spacer above it.
+            root.commands()
+                .queue(move |world: &mut bevy::ecs::world::World| {
+                    if let Some(mut node) = world.get_mut::<Node>(fab) {
+                        node.margin.bottom = Val::Px(NAVIGATION_RAIL_TOP_SPACER_DP);
+                    }
+                });
         }
         let trailing_in_group = trailing.filter(|_| !trailing_at_bottom);
         let trailing_at_bottom_entity = trailing.filter(|_| trailing_at_bottom);
@@ -1150,6 +1166,19 @@ impl<A: Bundle> Md3NavigationRail<A> {
                     let group_id = group.id();
                     if let Some(fab) = fab_after {
                         group.add_child(fab);
+                        // In-group leading (Flutter `mainGroup`,
+                        // `navigation_rail.dart:504-507`): centred on the
+                        // cross axis like every `Column` child there, with
+                        // the 8 dp `_verticalSpacer` below it before the
+                        // destinations (`:506`).
+                        group
+                            .commands()
+                            .queue(move |world: &mut bevy::ecs::world::World| {
+                                if let Some(mut node) = world.get_mut::<Node>(fab) {
+                                    node.align_self = AlignSelf::Center;
+                                    node.margin.bottom = Val::Px(NAVIGATION_RAIL_TOP_SPACER_DP);
+                                }
+                            });
                     }
                     group.with_children(|rail| {
                         for (index, destination) in destinations.iter().enumerate() {
@@ -1176,6 +1205,17 @@ impl<A: Bundle> Md3NavigationRail<A> {
                             rail.commands()
                                 .entity(trailing)
                                 .insert(bevy::ecs::hierarchy::ChildOf(group_id));
+                            // The in-group trailing is a centred `Column`
+                            // child in Flutter's `mainGroup`
+                            // (`navigation_rail.dart:539`), also when the
+                            // expanded group aligns its destination rows
+                            // to the start edge.
+                            rail.commands()
+                                .queue(move |world: &mut bevy::ecs::world::World| {
+                                    if let Some(mut node) = world.get_mut::<Node>(trailing) {
+                                        node.align_self = AlignSelf::Center;
+                                    }
+                                });
                         }
                     });
                     flex_children.spawn(Node {
