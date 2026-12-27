@@ -122,15 +122,6 @@ reason = "The kit draws a thick focus ring around the whole field; Flutter only 
 
 [[difference]]
 case = "textfield_filled"
-shot = "focus_100ms"
-area = [39, 47, 43, 73]
-shape = 131
-tone = 75.3
-hue = 49.0
-reason = "At 100 ms Flutter's caret is blinked on at the field start (x=40 to 42); the kit caret is in its off phase there."
-
-[[difference]]
-case = "textfield_filled"
 shot = "focus"
 area = [18, 18, 310, 86]
 shape = 156
@@ -148,15 +139,6 @@ hue = 14.0
 reason = "The kit draws a thick focus ring around the whole field; Flutter only thickens its bottom indicator to 2 dp in the primary colour."
 
 [[difference]]
-case = "textfield_filled"
-shot = "with_text"
-area = [70, 47, 75, 73]
-shape = 131
-tone = 58.3
-hue = 49.0
-reason = "Rasterization: Flutter's caret after 'Ada' (x=71.5 to 73) extends about 2 dp higher and 3 dp lower than the kit's at the same x."
-
-[[difference]]
 case = "textfield_outlined"
 shot = "focus_100ms"
 area = [25, 22, 303, 34]
@@ -164,15 +146,6 @@ shape = 164
 tone = 32.0
 hue = 19.0
 reason = "At 100 ms Flutter's outline and travelling label are still mid-transition between the resting and focused values, while the kit's border colour and floated label are already at the focused end values."
-
-[[difference]]
-case = "textfield_outlined"
-shot = "focus_100ms"
-area = [39, 39, 43, 65]
-shape = 162
-tone = 92.6
-hue = 50.0
-reason = "At 100 ms Flutter's caret is blinked on at the field start (x=40 to 41.5); the kit caret is in its off phase there."
 
 [[difference]]
 case = "textfield_outlined"

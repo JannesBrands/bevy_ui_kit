@@ -814,9 +814,20 @@ fn carets_and_selections_are_at_the_text() {
         );
         let (text, caret) = (edges(value), edges(caret));
         assert_close(caret.0.x, text.0.x + end, &format!("{case:?}: caret x"));
+        // The caret is the style's preferred line height (24 dp for
+        // bodyLarge, `rendering/editable.dart:1098`) centred on the
+        // shaped line, so it can stand proud of the font's natural
+        // line box (20 dp for Roboto here) — Flutter's line box is
+        // the preferred height itself.
+        let caret_height = caret.1.y - caret.0.y;
         assert!(
-            caret.0.y >= text.0.y - EPS && caret.1.y <= text.1.y + EPS,
-            "{case:?}: caret {caret:?} in the line {text:?}"
+            (caret_height - 24.0).abs() < EPS,
+            "{case:?}: caret height {caret_height} is the preferred line height"
+        );
+        assert_close(
+            f32::midpoint(caret.0.y, caret.1.y),
+            f32::midpoint(text.0.y, text.1.y),
+            &format!("{case:?}: caret centred on the line"),
         );
 
         if let Some(mut state) = app.world_mut().get_mut::<Md3SearchState>(owner) {
