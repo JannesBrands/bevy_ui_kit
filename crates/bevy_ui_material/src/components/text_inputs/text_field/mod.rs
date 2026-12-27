@@ -1022,9 +1022,10 @@ impl Md3TextField {
                         );
                         // Flutter's `inputGap` row padding (see
                         // `content_insets::content_row_padding`).
-                        let prefix_present = self.prefix_entity.is_some()
-                            || !prefix.is_empty()
-                            || self.prefix_icon.is_some();
+                        // Prefix *text* starts at the input inset too
+                        // (`input_decorator.dart:1508-1527`).
+                        let prefix_box_present =
+                            self.prefix_entity.is_some() || self.prefix_icon.is_some();
                         let suffix_icon_present =
                             self.suffix_entity.is_some() || self.suffix_icon.is_some();
                         let content_row = child
@@ -1041,7 +1042,7 @@ impl Md3TextField {
                                     filled,
                                     border_type,
                                     border,
-                                    prefix_present,
+                                    prefix_box_present,
                                     suffix_icon_present,
                                     rtl,
                                 ),

@@ -298,6 +298,11 @@ fn value_hint_and_prefix_at_flutter_content_start() {
         (gap - 4.0).abs() < 0.6,
         "value after prefix text at gap {gap}, expected 4"
     );
+    let inset = inset_of(&app, root, prefix);
+    assert!(
+        (inset - 16.0).abs() < 0.6,
+        "prefix text at {inset}, expected 16 from the container edge"
+    );
     let tracking = tracking_of(&app, prefix);
     assert!(
         (tracking - 0.5).abs() < 1.0e-4,
