@@ -247,7 +247,7 @@ fn floating_label_scales_and_travels_and_hides_the_inline_hint() {
     );
     assert_eq!(text_content(&app, hint).expect("text content"), "Value");
     assert!((font_px(&app, label) - 16.0).abs() < EPSILON);
-    assert!((translate_y(&app, label) - 8.0).abs() < EPSILON);
+    assert!((translate_y(&app, label) - 12.0).abs() < EPSILON);
     assert!(
         component::<TextColor>(&app, hint).0.alpha() < EPSILON,
         "the inline label suppresses the hint"
@@ -259,8 +259,8 @@ fn floating_label_scales_and_travels_and_hides_the_inline_hint() {
 
     // Half of the 167 ms controller travel (83 ms): the linear controller is
     // at ~0.497, but the eased `fastOutSlowIn(0.5) ≈ 0.775` drives the scale
-    // and travel — the font is already ~12.9 sp and only ~5 dp of the inline
-    // offset remains.
+    // and travel — the font is already ~12.9 sp and only ~2.7 dp of the
+    // 12 dp inline travel offset remains.
     focus(&mut app, field, FocusCause::Pressed);
     tick(&mut app, Duration::from_millis(83));
     let motion = component::<Md3TextFieldMotion>(&app, field);
@@ -276,7 +276,7 @@ fn floating_label_scales_and_travels_and_hides_the_inline_hint() {
         font_px(&app, label)
     );
     assert!(
-        (translate_y(&app, label) - 1.8).abs() < 0.1,
+        (translate_y(&app, label) - 2.7).abs() < 0.1,
         "label offset follows the eased travel, got {}",
         translate_y(&app, label)
     );
@@ -316,7 +316,7 @@ fn floating_label_scales_and_travels_and_hides_the_inline_hint() {
             < EPSILON
     );
     assert!((font_px(&app, label) - 16.0).abs() < EPSILON);
-    assert!((translate_y(&app, label) - 8.0).abs() < EPSILON);
+    assert!((translate_y(&app, label) - 12.0).abs() < EPSILON);
 }
 
 /// Returns the pixel x translation of a UI node.

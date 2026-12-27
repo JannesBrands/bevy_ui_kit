@@ -1076,6 +1076,7 @@ impl Md3TextField {
                                         prefix_icon_min_width,
                                         affix_display,
                                         disabled,
+                                        rtl,
                                     );
                                 }
                                 // Found-text WP-7/T29 + WP-28-1/TXT-04 rest: every
@@ -1248,6 +1249,7 @@ impl Md3TextField {
                                         suffix_icon_min_width,
                                         affix_display,
                                         disabled,
+                                        rtl,
                                     );
                                 }
                                 if self.clear_button {

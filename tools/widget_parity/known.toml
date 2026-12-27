@@ -229,15 +229,6 @@ hue = 133.7
 reason = "The kit field is only about 103 dp wide (x 24 to 127); Flutter's runs to x=303.5."
 
 [[difference]]
-case = "textfield_filled_error"
-shot = "rest"
-area = [36, 32, 73, 47]
-shape = 207
-tone = 94.3
-hue = 129.0
-reason = "The floated label sits too low."
-
-[[difference]]
 case = "textfield_outlined_error"
 shot = "rest"
 area = [24, 22, 306, 98]
