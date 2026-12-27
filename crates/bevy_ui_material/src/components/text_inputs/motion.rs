@@ -683,6 +683,19 @@ pub(super) const FOOTER_HEIGHT_DP: f32 = 15.0;
 /// at 16 dp in the field of 56 dp, 8 dp below the floated one.
 pub(super) const INLINE_LABEL_OFFSET_DP: f32 = 8.0;
 
+/// Letter tracking of the floating label in pixels for an animated
+/// label font size.
+///
+/// Flutter's label style is `bodyLarge` (16 sp, weight 400,
+/// letter-spacing 0.5 sp, `typography.dart:2109`); the floated label
+/// is that laid-out box scaled by `_kFinalLabelScale`
+/// (`input_decorator.dart:42, 1620`), so the effective tracking
+/// scales with the font: `0.5 * font_size / 16` (0.5 dp inline,
+/// 0.375 dp floated at text scale 1).
+pub(super) const fn label_letter_spacing(font_size: f32) -> f32 {
+    font_size * (0.5 / 16.0)
+}
+
 /// Resolves the label font size and vertical offset for `progress`.
 pub(super) fn label_visual(progress: f32, font_size: f32) -> (f32, f32) {
     let progress = progress.clamp(0.0, 1.0);

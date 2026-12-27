@@ -95,10 +95,45 @@ fn hover_tints_filled_field_and_darkens_the_indicator() {
         (progress - 2.0 / 3.0).abs() < 0.05,
         "the 15 ms tint is two thirds done after 10 ms, got {progress}"
     );
-    let alpha = component::<BackgroundColor>(&app, layer).0.alpha();
+    // Flutter paints the tint with `Color.alphaBlend` in sRGB space
+    // (`input_decorator.dart:137`); Bevy blends the layer in linear
+    // space, where a plain 4 % alpha would barely darken the light
+    // fill. The layer alpha is re-solved so the painted result (the
+    // layer blended over the container fill in linear space, read
+    // back in sRGB) lands on the sRGB blend within an 8-bit step.
+    fn painted_hover_matches(
+        app: &App,
+        layer: Entity,
+        container: Entity,
+        hover: Color,
+        progress: f32,
+    ) -> bool {
+        let layer = component::<BackgroundColor>(app, layer).0;
+        let fill = component::<BackgroundColor>(app, container).0;
+        let (layer_lin, fill_lin) = (layer.to_linear(), fill.to_linear());
+        let alpha = layer.alpha();
+        let painted = bevy::color::Srgba::from(bevy::color::LinearRgba::new(
+            alpha.mul_add(layer_lin.red, (1.0 - alpha) * fill_lin.red),
+            alpha.mul_add(layer_lin.green, (1.0 - alpha) * fill_lin.green),
+            alpha.mul_add(layer_lin.blue, (1.0 - alpha) * fill_lin.blue),
+            1.0,
+        ));
+        let (hover_srgb, fill_srgb) = (hover.to_srgba(), fill.to_srgba());
+        let expected =
+            |hover_c: f32, fill_c: f32| (0.04 * progress).mul_add(hover_c - fill_c, fill_c);
+        (painted.red - expected(hover_srgb.red, fill_srgb.red)).abs() < 0.005
+            && (painted.green - expected(hover_srgb.green, fill_srgb.green)).abs() < 0.005
+            && (painted.blue - expected(hover_srgb.blue, fill_srgb.blue)).abs() < 0.005
+    }
     assert!(
-        0.04f32.mul_add(-progress, alpha).abs() < EPSILON,
-        "the tint reaches 4 % at the end of the fade"
+        painted_hover_matches(
+            &app,
+            layer,
+            text_field_container(&app, filled),
+            scheme.on_surface,
+            progress,
+        ),
+        "the painted hover tint matches Flutter's sRGB alphaBlend mid-fade"
     );
     assert_eq!(
         component::<ThemeBorderColor>(&app, filled).0,
@@ -106,8 +141,14 @@ fn hover_tints_filled_field_and_darkens_the_indicator() {
     );
     tick(&mut app, Duration::from_millis(10));
     assert!(
-        (component::<BackgroundColor>(&app, layer).0.alpha() - 0.04).abs() < EPSILON,
-        "the tint settles at 4 %"
+        painted_hover_matches(
+            &app,
+            layer,
+            text_field_container(&app, filled),
+            scheme.on_surface,
+            1.0,
+        ),
+        "the settled tint paints Flutter's 4 % sRGB blend, not a linear 4 %"
     );
     assert_eq!(
         component::<BorderColor>(&app, filled),

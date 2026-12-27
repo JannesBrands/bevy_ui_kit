@@ -8,7 +8,7 @@
 use bevy::color::Color;
 use bevy::ecs::hierarchy::ChildSpawnerCommands;
 use bevy::picking::Pickable;
-use bevy::text::{FontSize, LineHeight, TextColor, TextFont};
+use bevy::text::{FontSize, LetterSpacing, LineHeight, TextColor, TextFont};
 use bevy::ui::widget::Text;
 use bevy::ui::{
     BorderColor, BorderRadius, Node, Overflow, PositionType, UiRect, UiTransform, Val, Val2,
@@ -59,6 +59,11 @@ pub(super) struct Inputs<'a> {
     pub(super) label_color: Color,
     /// Spawn-time vertical travel offset of the label (filled fields).
     pub(super) label_offset: f32,
+    /// Flutter's `inputGap` past the container padding for the
+    /// in-flow (filled) label (`input_decorator.dart:1513-1519,
+    /// 2636-2640`), signed for direction in `spawn_label`. Unused by
+    /// the absolute outlined label, whose geometry carries the inset.
+    pub(super) input_gap: f32,
     /// Effective text scale.
     pub(super) text_scale: f32,
     /// Theme token bound to the label when no themed colour wins;
@@ -314,7 +319,14 @@ fn spawn_label(
                 Val::Auto,
                 Val::Auto,
                 Val::Auto,
-                Val2::px(0.0, spawn.label_offset),
+                Val2::px(
+                    if spawn.rtl {
+                        -spawn.input_gap
+                    } else {
+                        spawn.input_gap
+                    },
+                    spawn.label_offset,
+                ),
             )
         },
         |geometry| {
@@ -368,6 +380,18 @@ fn spawn_label(
         LineHeight::RelativeToFont(LABEL_LINE_HEIGHT_FACTOR)
     };
     child.commands().entity(label_entity).insert(line_height);
+    // The label style is `bodyLarge` (16 sp, tracking 0.5 sp,
+    // `typography.dart:2109`); Flutter lays the label out at that
+    // tracking and scales the whole box when floated, so the
+    // effective spacing scales with the animated font size
+    // (`0.5 * font_size / 16`, driven per frame by the animation
+    // system from this spawn value).
+    child
+        .commands()
+        .entity(label_entity)
+        .insert(LetterSpacing::Px(
+            super::super::motion::label_letter_spacing(spawn.label_font_size),
+        ));
     if spawn.themed_label.is_none()
         && let Some(token) = spawn.label_token
     {

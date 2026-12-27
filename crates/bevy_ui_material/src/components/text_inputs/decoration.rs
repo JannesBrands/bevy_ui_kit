@@ -425,6 +425,27 @@ pub(super) fn styled_font_size(
     }
 }
 
+/// Flutter's `_kInputExtraPadding` (4 dp, `input_decorator.dart:49`):
+/// the extra inset between the container edge and the content on top
+/// of `contentPadding` in Material 3.
+pub(super) const INPUT_GAP_DP: f32 = 4.0;
+
+/// Returns Flutter's `inputGap` for a field (M3): the outline border's
+/// `gapPadding` (default 4 dp, `input_border.dart:334`) for outlined
+/// borders, [`INPUT_GAP_DP`] for filled ones, and `0.0` otherwise
+/// (`input_decorator.dart:2636-2640`). The label, the input, and the
+/// hint all start at `contentPadding.start + inputGap`, so an inline
+/// or floated label of a filled/outlined field sits 16 dp from the
+/// container's outer start edge with the default 12 dp padding.
+#[must_use]
+pub(super) const fn input_gap_dp(filled: bool, border: Md3InputBorder) -> f32 {
+    if border.is_outline() || filled {
+        INPUT_GAP_DP
+    } else {
+        0.0
+    }
+}
+
 /// Resolves the effective `filled` flag at spawn (WP-27-1): the
 /// widget override wins, then the themed `filled`, then the legacy
 /// variant derivation.
@@ -1153,8 +1174,8 @@ pub(super) fn sync_text_field_decoration_system(
 mod tests {
     use super::{
         Md3CounterMode, Md3FloatingLabelBehavior, Md3InputBorder, affix_token, affix_visible,
-        counter_live_region, counter_token, decoration_padding, label_token, semantic_counter_text,
-        state_border_for,
+        counter_live_region, counter_token, decoration_padding, input_gap_dp, label_token,
+        semantic_counter_text, state_border_for,
     };
     use crate::components::text_inputs::markers::Md3TextFieldVariant;
     use crate::components::text_inputs::text_state::Md3TextFieldState;
@@ -1223,6 +1244,20 @@ mod tests {
             UiRect::ZERO,
             "collapsed zeroes the padding"
         );
+    }
+
+    #[test]
+    fn input_gap_matches_flutter_m3_defaults() {
+        // `_kInputExtraPadding = 4` for filled fields and the outline
+        // border's default `gapPadding = 4`; unfilled underline and
+        // borderless fields get no extra inset
+        // (`input_decorator.dart:49, 2636-2640`; `input_border.dart:334`).
+        assert_eq!(input_gap_dp(true, Md3InputBorder::Underline), 4.0);
+        assert_eq!(input_gap_dp(true, Md3InputBorder::None), 4.0);
+        assert_eq!(input_gap_dp(false, Md3InputBorder::Outline), 4.0);
+        assert_eq!(input_gap_dp(true, Md3InputBorder::Outline), 4.0);
+        assert_eq!(input_gap_dp(false, Md3InputBorder::Underline), 0.0);
+        assert_eq!(input_gap_dp(false, Md3InputBorder::None), 0.0);
     }
 
     #[test]
