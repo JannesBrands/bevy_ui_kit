@@ -656,9 +656,17 @@ const FINAL_LABEL_SCALE: f32 = 0.75;
 /// ([`LABEL_LINE_HEIGHT_FACTOR`]).
 pub(super) const LABEL_ROW_HEIGHT_DP: f32 = 18.0;
 
-/// Line height of the label of a filled field, relative to its font size:
-/// `24 / 16` as `bodyLarge` in the M3 type scale.
-pub(super) const LABEL_LINE_HEIGHT_FACTOR: f32 = 1.5;
+/// Line height of the label of a filled field, relative to its font size.
+///
+/// Flutter pins both label styles to `height: 1`
+/// (`input_decorator.dart:2236` inline, `:2275` floating), so the label
+/// line box is exactly the font size and the floated box is that box
+/// scaled by `_kFinalLabelScale` in the paint transform
+/// (`input_decorator.dart:1661-1688`). The kit instead animates the
+/// font size itself (16 → 12), so a factor of 1 reproduces the same
+/// glyph box: with the old `bodyLarge` factor of 1.5 the floated
+/// glyphs sat about 2.5 dp too deep (measured against stock Flutter).
+pub(super) const LABEL_LINE_HEIGHT_FACTOR: f32 = 1.0;
 
 /// Height of the value/input line in device-independent pixels.
 ///
@@ -679,9 +687,14 @@ pub(super) const FOOTER_HEIGHT_DP: f32 = 15.0;
 
 /// Vertical distance between the inline and the floated label position.
 ///
-/// The inline label is in the centre of the field: its line of 24 dp starts
-/// at 16 dp in the field of 56 dp, 8 dp below the floated one.
-pub(super) const INLINE_LABEL_OFFSET_DP: f32 = 8.0;
+/// The inline label's line box is 16 dp high (`height: 1`, see
+/// [`LABEL_LINE_HEIGHT_FACTOR`]) and centred in the 56 dp field, so it
+/// starts 20 dp from the container top (`input_decorator.dart:1446-1449`
+/// centre layout). The label node starts below the 8 dp top
+/// `contentPadding`, leaving a 12 dp travel offset; floated, the box
+/// top is `contentPadding.top` itself (`floatingY`,
+/// `input_decorator.dart:1661-1663`), so the offset ends at 0.
+pub(super) const INLINE_LABEL_OFFSET_DP: f32 = 12.0;
 
 /// Letter tracking of the floating label in pixels for an animated
 /// label font size.

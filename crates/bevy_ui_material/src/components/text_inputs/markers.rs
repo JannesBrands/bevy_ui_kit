@@ -693,6 +693,30 @@ pub(super) fn spawn_text_field_caret(
     }
 }
 
+/// Margin that reproduces Flutter's affix-to-input spacing inside the
+/// kit's content row.
+///
+/// The row carries one uniform 4 dp `column_gap`, but Flutter lays a
+/// prefix *text* directly against the input and the input directly
+/// against a suffix *text* (`input_decorator.dart:1566-1571` prefix →
+/// input and `:1582-1584` input → suffix in LTR, mirrored at
+/// `:1529-1534` and `:1545-1547` in RTL), while icon affixes keep
+/// `prefixToInputGap` / `inputToSuffixGap` (4 dp in Material 3,
+/// `input_decorator.dart:743-744`). A text affix therefore cancels
+/// the row gap with a −4 dp margin on its input-facing side; an icon
+/// affix keeps the gap untouched.
+const fn affix_input_gap_margin(is_prefix: bool, is_icon: bool, rtl: bool) -> UiRect {
+    if is_icon {
+        return UiRect::ZERO;
+    }
+    // Physical input-facing side: right of a prefix / left of a suffix
+    // in LTR, mirrored under RTL (the row runs in reverse there).
+    match (is_prefix, rtl) {
+        (true, false) | (false, true) => UiRect::right(Val::Px(-4.0)),
+        (true, true) | (false, false) => UiRect::left(Val::Px(-4.0)),
+    }
+}
+
 /// Spawns one text-field affix into the content row (extracted
 /// from the field spawn for the line limit): a pre-spawned slot
 /// entity wins over the string/icon affix (md-inputs
@@ -722,6 +746,7 @@ pub(super) fn spawn_text_field_affix(
     icon_min_width: f32,
     display: Display,
     disabled: bool,
+    rtl: bool,
 ) {
     if let Some(slot) = slot {
         let mut commands = content.commands();
@@ -762,6 +787,7 @@ pub(super) fn spawn_text_field_affix(
                 } else {
                     Val::Auto
                 },
+                margin: affix_input_gap_margin(is_prefix, icon.is_some(), rtl),
                 ..Node::default()
             },
         ))

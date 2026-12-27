@@ -15,7 +15,7 @@ use bevy::ui::{AlignItems, FlexDirection, Node, Val};
 use bevy_ui_material::Md3Theme;
 use bevy_ui_material::components::text_inputs::{
     Md3TextField, Md3TextFieldCaret, Md3TextFieldCounterText, Md3TextFieldLabelText,
-    Md3TextFieldPlaceholderText, Md3TextFieldPrefixText, Md3TextFieldState,
+    Md3TextFieldPlaceholderText, Md3TextFieldPrefixText, Md3TextFieldState, Md3TextFieldSuffixText,
     Md3TextFieldSupportingText, Md3TextFieldValueText, Md3TextFieldVariant,
 };
 use bevy_ui_material::core::assets::Md3IconId;
@@ -128,10 +128,15 @@ fn the_label_and_the_value_of_a_filled_field_are_where_flutter_has_them() {
 
     focus(&mut app, root, FocusCause::Navigated);
     settle(&mut app);
+    // Flutter's floated label box is the 16 dp `height: 1` line scaled
+    // by 0.75 at `contentPadding.top` (8 dp): a 12 dp box from 8 to
+    // 20 dp, centred at 14 dp (`input_decorator.dart:2236, 2275,
+    // 1661-1688`). With the kit's old 1.5 line-height factor the
+    // centre sat 3 dp lower and the glyphs about 2.5 dp too deep.
     let floating = line_center(&app, root, label);
     assert!(
-        (floating - 17.0).abs() < 1.0,
-        "floating label at {floating}"
+        (floating - 14.0).abs() < 1.0,
+        "floating label at {floating}, expected 14"
     );
     blur(&mut app);
     settle(&mut app);
@@ -234,10 +239,12 @@ fn tracking_of(app: &App, text: Entity) -> f32 {
 /// multiline fields, and carries the `bodyLarge` tracking
 /// (0.5 sp, `typography.dart:2109`; input style
 /// `text_field.dart:1892`, hint merge `input_decorator.dart:2194-2205`).
-/// With a prefix text the input follows the prefix after the row gap,
-/// which lands it at the same x Flutter computes
-/// (`input_decorator.dart:1513, 1522-1527`); with a prefix icon the
-/// row adds no start inset on top of the icon (`:1508-1511`).
+/// With a prefix text the input follows the prefix with no gap at
+/// all, and a suffix text follows the input with no gap either
+/// (`input_decorator.dart:1566-1571, 1582-1584`); with a prefix icon
+/// the row adds no start inset on top of the icon (`:1508-1511`) and
+/// the icon keeps its 4 dp `prefixToInputGap` / `inputToSuffixGap`
+/// (`:743-744`).
 #[test]
 fn value_hint_and_prefix_at_flutter_content_start() {
     let inset_of = |app: &App, root: Entity, text: Entity| {
@@ -295,8 +302,8 @@ fn value_hint_and_prefix_at_flutter_content_start() {
     let value = find_marked::<Md3TextFieldValueText>(&app, root).expect("value");
     let gap = rect_of(&app, value).min.x - rect_of(&app, prefix).max.x;
     assert!(
-        (gap - 4.0).abs() < 0.6,
-        "value after prefix text at gap {gap}, expected 4"
+        gap.abs() < 0.6,
+        "value after prefix text at gap {gap}, expected 0"
     );
     let inset = inset_of(&app, root, prefix);
     assert!(
@@ -308,15 +315,36 @@ fn value_hint_and_prefix_at_flutter_content_start() {
         (tracking - 0.5).abs() < 1.0e-4,
         "prefix text tracking {tracking}, expected 0.5"
     );
+    // The suffix text sits directly behind the input box: its left
+    // edge is the value viewport's right edge.
+    let suffix = find_marked::<Md3TextFieldSuffixText>(&app, root).expect("suffix");
+    let suffix_gap = rect_of(&app, suffix).min.x - rect_of(&app, value).max.x;
+    assert!(
+        suffix_gap.abs() < 0.6,
+        "suffix text after value at gap {suffix_gap}, expected 0"
+    );
 
     let icon = Md3IconId::Search;
-    let (app, root) = spawn(&Md3TextField::new("Email").value("Ada").prefix_icon(icon));
+    let (app, root) = spawn(
+        &Md3TextField::new("Email")
+            .value("Ada")
+            .prefix_icon(icon.clone()),
+    );
     let prefix = find_marked::<Md3TextFieldPrefixText>(&app, root).expect("prefix icon");
     let value = find_marked::<Md3TextFieldValueText>(&app, root).expect("value");
     let gap = rect_of(&app, value).min.x - rect_of(&app, prefix).max.x;
     assert!(
         (gap - 4.0).abs() < 0.6,
         "value after prefix icon at gap {gap}, expected 4 (no extra start inset)"
+    );
+
+    let (app, root) = spawn(&Md3TextField::new("Email").value("Ada").suffix_icon(icon));
+    let suffix = find_marked::<Md3TextFieldSuffixText>(&app, root).expect("suffix icon");
+    let value = find_marked::<Md3TextFieldValueText>(&app, root).expect("value");
+    let suffix_gap = rect_of(&app, suffix).min.x - rect_of(&app, value).max.x;
+    assert!(
+        (suffix_gap - 4.0).abs() < 0.6,
+        "suffix icon after value at gap {suffix_gap}, expected 4"
     );
 }
 
@@ -445,5 +473,104 @@ fn caret_and_click_at_flutter_value_start() {
     assert_eq!(
         state.cursor, 0,
         "press 3 dp into the first glyph places the caret at grapheme 0"
+    );
+}
+
+/// With a prefix text the value starts right behind the prefix
+/// (`input_decorator.dart:1566-1571`), and the caret and click
+/// placement follow that start: the caret rests after the tracked
+/// value at prefix-end + value width, and a press 3 dp into the
+/// first glyph — measured from the container edge, not from the
+/// laid-out value node — lands at grapheme 0 inside the value.
+#[test]
+fn caret_and_click_after_prefix_text() {
+    let (mut app, root) = spawn(&Md3TextField::new("Email").value("Ada").prefix("Dr."));
+    let prefix = find_marked::<Md3TextFieldPrefixText>(&app, root).expect("prefix");
+    let value = find_marked::<Md3TextFieldValueText>(&app, root).expect("value");
+    let container = rect_of(&app, text_field_container(&app, root));
+    // Flutter's value start: content start (16 dp) + prefix width.
+    let value_start = rect_of(&app, prefix).max.x - container.min.x;
+    assert!(
+        (value_start - 16.0).abs() > 1.0,
+        "prefix occupies the content start, value start at {value_start}"
+    );
+    let gap = rect_of(&app, value).min.x - rect_of(&app, prefix).max.x;
+    assert!(
+        gap.abs() < 0.6,
+        "value after prefix text at gap {gap}, expected 0"
+    );
+
+    focus(&mut app, root, FocusCause::Navigated);
+    settle(&mut app);
+    let caret = find_marked::<Md3TextFieldCaret>(&app, root).expect("caret");
+    let layout_width = app
+        .world()
+        .get::<TextLayoutInfo>(value)
+        .expect("value layout")
+        .size
+        .x;
+    let caret_at = rect_of(&app, caret).min.x - container.min.x;
+    let expected = value_start + layout_width;
+    assert!(
+        (caret_at - expected).abs() < 1.5,
+        "caret at {caret_at}, expected {expected} (prefix end + tracked width {layout_width})"
+    );
+
+    // A press 3 dp into the first glyph, from the fixed Flutter
+    // position, must land inside the laid-out value node and place
+    // the caret at grapheme 0.
+    let press_x = container.min.x + value_start + 3.0;
+    let value_rect = rect_of(&app, value);
+    assert!(
+        press_x >= value_rect.min.x,
+        "press at {press_x} is left of the value node at {}",
+        value_rect.min.x
+    );
+    app.world_mut().trigger(PointerPress {
+        entity: root,
+        pointer: pointer_at(Vec2::new(press_x, value_rect.center().y)),
+        button: PointerButton::Primary,
+        hit: hit_data(),
+        count: 1,
+    });
+    settle(&mut app);
+    let state = component::<Md3TextFieldState>(&app, root);
+    assert_eq!(
+        state.cursor, 0,
+        "press 3 dp into the first glyph after the prefix places the caret at grapheme 0"
+    );
+}
+
+/// Under RTL the same contiguity mirrors (`input_decorator.dart:
+/// 1529-1547`): the prefix text ends 16 dp from the container's
+/// right edge with the input directly behind it, and the suffix
+/// text sits directly behind the input at the left.
+#[test]
+fn rtl_prefix_and_suffix_text_touch_the_input() {
+    let field = Md3TextField::new("Email")
+        .value("Ada")
+        .prefix("Dr.")
+        .suffix(".");
+    let (app, root) = spawn_dir(&field, true);
+    let container = rect_of(&app, text_field_container(&app, root));
+    let prefix = find_marked::<Md3TextFieldPrefixText>(&app, root).expect("prefix");
+    let suffix = find_marked::<Md3TextFieldSuffixText>(&app, root).expect("suffix");
+    let value = find_marked::<Md3TextFieldValueText>(&app, root).expect("value");
+    let value_rect = rect_of(&app, value);
+
+    let prefix_inset = container.max.x - rect_of(&app, prefix).max.x;
+    assert!(
+        (prefix_inset - 16.0).abs() < 0.6,
+        "rtl prefix text ends {prefix_inset} from the right edge, expected 16"
+    );
+    let prefix_gap = rect_of(&app, prefix).min.x - value_rect.max.x;
+    assert!(
+        prefix_gap.abs() < 0.6,
+        "rtl value behind prefix text at gap {prefix_gap}, expected 0"
+    );
+    let suffix_gap = value_rect.min.x - rect_of(&app, suffix).max.x;
+    assert!(
+        suffix_gap.abs() < 0.6,
+        "rtl suffix text behind value at gap {suffix_gap}, expected 0"
     );
 }
