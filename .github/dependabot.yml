@@ -15,3 +15,13 @@ updates:
     groups:
       cargo:
         patterns: ["*"]
+    # Pinned to the versions Bevy itself depends on: the kit passes their
+    # types to and from Bevy, so a newer release does not compile. Raise
+    # them together with Bevy.
+    ignore:
+      - dependency-name: "accesskit"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "parley"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "naga"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
