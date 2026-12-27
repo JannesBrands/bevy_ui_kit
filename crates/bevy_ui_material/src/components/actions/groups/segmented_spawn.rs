@@ -7,7 +7,6 @@
     reason = "pub(crate) items live in a private submodule and are re-exported at the facade with their original restricted visibility"
 )]
 
-use bevy::color::Alpha;
 use bevy::ecs::change_detection::{DetectChanges, Ref};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, Children};
@@ -44,7 +43,9 @@ use crate::effects::state_layer::{
 use crate::foundations::color::SemanticToken;
 use crate::foundations::elevation::ThemeElevation;
 use crate::foundations::shape::MorphShapeId;
-use crate::foundations::state_layer::{DISABLED_CONTAINER_OPACITY, DISABLED_CONTENT_OPACITY};
+use crate::foundations::state_layer::{
+    DISABLED_CONTAINER_OPACITY, DISABLED_CONTENT_OPACITY, disabled_color,
+};
 use crate::foundations::theme::{
     Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeIconColor, ThemeTextColor,
 };
@@ -107,8 +108,8 @@ pub(super) fn spawn_segment(
 ) -> Entity {
     let disabled = group_disabled || segment.disabled;
     let scheme = theme.color_scheme();
-    let disabled_content = scheme.on_surface.with_alpha(DISABLED_CONTENT_OPACITY);
-    let disabled_container = scheme.on_surface.with_alpha(DISABLED_CONTAINER_OPACITY);
+    let disabled_content = disabled_color(&scheme, DISABLED_CONTENT_OPACITY);
+    let disabled_container = disabled_color(&scheme, DISABLED_CONTAINER_OPACITY);
     let first = index == 0;
     let last = index + 1 == len;
     // Inner-surface radii (see `SEGMENTED_SEGMENT_RADIUS_DP`): outer

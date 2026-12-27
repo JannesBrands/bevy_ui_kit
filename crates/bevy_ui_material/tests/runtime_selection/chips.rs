@@ -25,6 +25,7 @@ use bevy::ui::{
 };
 
 use bevy_ui_material::components::selection::{Md3Chip, Md3ChipDeleted, Md3ChipKind};
+use bevy_ui_material::foundations::state_layer::disabled_color;
 
 use bevy_ui_material::core::assets::{Md3IconId, material_symbol_glyph};
 
@@ -267,7 +268,7 @@ fn chip_variants_follow_the_crate_contract() {
             .get::<bevy::prelude::BorderColor>(disabled_overlay)
             .expect("disabled chip border")
             .top,
-        scheme.color(SemanticToken::OnSurface).with_alpha(0.12)
+        disabled_color(&scheme, 0.12)
     );
     // The input chip asserted `secondaryContainer` above, before its
     // click deselected it; flat unselected it now paints transparent.

@@ -19,7 +19,6 @@ use super::background_color;
 use std::time::Duration;
 
 use bevy::app::App;
-use bevy::color::Alpha;
 use bevy::ecs::entity::Entity;
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::prelude::{Color, Text};
@@ -36,6 +35,7 @@ use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::core::states::Md3Disabled;
 use bevy_ui_material::effects::ACTION_PALETTE_TRANSITION_SECS;
 use bevy_ui_material::foundations::elevation::{ElevationLevel, ThemeElevation};
+use bevy_ui_material::foundations::state_layer::disabled_color;
 use bevy_ui_material::foundations::theme::{ThemeBackgroundColor, ThemeBorderColor};
 
 /// Advances one full 200 ms palette blend (`Material` rebuild animation,
@@ -92,8 +92,8 @@ fn common_button_disabled_mutation_repaints_disabled_palette_and_back() {
     app.update();
     settle_palette(&mut app);
 
-    let disabled_container = scheme.on_surface.with_alpha(0.12);
-    let disabled_content = scheme.on_surface.with_alpha(0.38);
+    let disabled_container = disabled_color(&scheme, 0.12);
+    let disabled_content = disabled_color(&scheme, 0.38);
     assert_eq!(
         background_color(&app, filled),
         disabled_container,

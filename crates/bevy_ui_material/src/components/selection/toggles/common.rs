@@ -9,10 +9,10 @@ use crate::core::states::Md3Disabled;
 use crate::effects::Md3RippleState;
 use crate::effects::state_layer::Md3StateLayerFade;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
-use crate::foundations::state_layer::StateLayerTokens;
+use crate::foundations::state_layer::{StateLayerTokens, disabled_color};
 use crate::foundations::theme::{Md3Theme, ThemeTextColor};
 use crate::foundations::visual_density::{Md3MaterialTapTargetSize, Md3VisualDensity};
-use bevy::color::{Alpha, Color};
+use bevy::color::Color;
 use bevy::ecs::bundle::Bundle;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -180,9 +180,9 @@ pub(super) const SWITCH_CHECK_GLYPH: &str = CHECK_GLYPH;
 /// opacity (`checkbox_defaults_m3.g.dart:20-54`,
 /// `switch_defaults_m3.g.dart:18-57`, `radio_defaults_m3.g.dart:20-40`).
 pub(super) fn disabled_content_color(scheme: &Md3ColorScheme) -> Color {
-    scheme
-        .color(SemanticToken::OnSurface)
-        .with_alpha(StateLayerTokens::DISABLED_CONTENT)
+    // Re-solved against the scheme surface (`disabled_color`): the nominal
+    // 38 % would paint paler than Flutter's sRGB blend in the light scheme.
+    disabled_color(scheme, StateLayerTokens::DISABLED_CONTENT)
 }
 
 /// Returns the disabled container/outline colour, `onSurface` at 12 %.
@@ -190,9 +190,7 @@ pub(super) fn disabled_content_color(scheme: &Md3ColorScheme) -> Color {
 /// Disabled containers and outlines use the `onSurface` role at 12 % opacity
 /// (`switch_defaults_m3.g.dart:58-79`, `chip_defaults_m3.g.dart:42-47`).
 pub(super) fn disabled_container_color(scheme: &Md3ColorScheme) -> Color {
-    scheme
-        .color(SemanticToken::OnSurface)
-        .with_alpha(StateLayerTokens::DISABLED_CONTAINER)
+    disabled_color(scheme, StateLayerTokens::DISABLED_CONTAINER)
 }
 
 /// Horizontal gap between a selection control and its visible label,

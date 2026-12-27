@@ -17,6 +17,9 @@ use crate::core::states::Md3Disabled;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::elevation::ThemeElevation;
 use crate::foundations::motion::{DurationToken, MotionTokens};
+use crate::foundations::state_layer::{
+    DISABLED_CONTAINER_OPACITY, DISABLED_CONTENT_OPACITY, disabled_color, srgb_matched_alpha,
+};
 use crate::foundations::theme::{
     Md3SchemeCache, Md3Theme, ThemeBackgroundColor, ThemeColorAlpha, ThemeTextColor, resolve_scheme,
 };
@@ -894,7 +897,11 @@ pub fn animate_text_field_visuals_system(
         let shake_offset = motion.shake_offset_dp();
         let hint_visible = state.value.is_empty() && !state.label.is_empty();
         let hint_scale = motion.hint_eased_progress();
-        let base_alpha = if disabled.is_some() { 0.38 } else { 1.0 };
+        let base_alpha = if disabled.is_some() {
+            srgb_matched_alpha(scheme.on_surface, scheme.surface, DISABLED_CONTENT_OPACITY)
+        } else {
+            1.0
+        };
 
         visit_descendants(entity, &children, &mut descendant_stack, |child| {
             let Ok((
@@ -1060,13 +1067,14 @@ fn text_field_border_endpoints(
     hovered: bool,
 ) -> (Color, Color) {
     if disabled {
-        let dimmed = scheme
-            .on_surface
-            .with_alpha(if state.effective_border().is_outline() {
-                0.12
+        let dimmed = disabled_color(
+            scheme,
+            if state.effective_border().is_outline() {
+                DISABLED_CONTAINER_OPACITY
             } else {
-                0.38
-            });
+                DISABLED_CONTENT_OPACITY
+            },
+        );
         return (dimmed, dimmed);
     }
     if state.is_error() {

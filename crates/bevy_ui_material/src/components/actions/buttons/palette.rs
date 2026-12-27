@@ -2,7 +2,6 @@
 //! and blending every colour binding (container, border, content, elevation,
 //! ripple) to the new selection colours over 200 ms.
 
-use bevy::color::Alpha;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::Children;
 use bevy::ecs::observer::On;
@@ -22,7 +21,7 @@ use crate::foundations::elevation::{
     ElevationLevel, ThemeElevation, ThemeShadowColor, apply_surface_tint,
 };
 use crate::foundations::state_layer::{
-    DISABLED_CONTAINER_OPACITY, DISABLED_CONTENT_OPACITY, FOCUS_OPACITY,
+    DISABLED_CONTAINER_OPACITY, DISABLED_CONTENT_OPACITY, FOCUS_OPACITY, disabled_color,
 };
 use crate::foundations::theme::{
     Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeIconColor, ThemeTextColor,
@@ -157,21 +156,24 @@ pub(super) fn disabled_action_colors(
     // The per-state style properties resolve on the disabled state
     // (their disabled slot, then the legacy flat fields — WP-24-6).
     let disabled_state = Md3ButtonStyle::spawn_state(true, false);
+    // The default tints re-solve against the scheme surface exactly
+    // like the spawn path (`disabled_color` in `surface.rs`), so a
+    // runtime disable paints the colour a disabled spawn painted.
     DisabledActionColors {
         container: style.background_for(disabled_state).or_else(|| {
             colors
                 .container
-                .map(|_| scheme.on_surface.with_alpha(DISABLED_CONTAINER_OPACITY))
+                .map(|_| disabled_color(&scheme, DISABLED_CONTAINER_OPACITY))
         }),
         content: style
             .foreground_for(disabled_state)
-            .unwrap_or_else(|| scheme.on_surface.with_alpha(DISABLED_CONTENT_OPACITY)),
+            .unwrap_or_else(|| disabled_color(&scheme, DISABLED_CONTENT_OPACITY)),
         // WP-31/BTN-02: the per-state side's disabled slot wins over
         // the legacy flat colour inside the resolver.
         border: style.side_color_for(disabled_state).or_else(|| {
             colors
                 .border
-                .map(|_| scheme.on_surface.with_alpha(DISABLED_CONTAINER_OPACITY))
+                .map(|_| disabled_color(&scheme, DISABLED_CONTAINER_OPACITY))
         }),
     }
 }

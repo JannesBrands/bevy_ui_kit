@@ -1,7 +1,6 @@
 //! Segmented-button surface paint helpers shared by spawn and repaint
 //! (WP-30-1/B30 disabled transition stop + WP-29 surface restyle).
 
-use bevy::color::Alpha;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::system::Commands;
 use bevy::prelude::{BackgroundColor, Color, TextColor};
@@ -10,7 +9,7 @@ use crate::components::actions::buttons::ActionColors;
 use crate::effects::ripple::Md3RippleState;
 use crate::effects::state_layer::Md3ActionPaletteTransition;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
-use crate::foundations::state_layer::DISABLED_CONTENT_OPACITY;
+use crate::foundations::state_layer::{DISABLED_CONTENT_OPACITY, disabled_color};
 use crate::foundations::theme::{ThemeBackgroundColor, ThemeIconColor, ThemeTextColor};
 
 /// Applies the selected or unselected background to a segment surface.
@@ -61,7 +60,7 @@ pub(super) fn paint_disabled_segment(
     commands
         .entity(child)
         .remove::<Md3ActionPaletteTransition>();
-    let disabled_content = scheme.on_surface.with_alpha(DISABLED_CONTENT_OPACITY);
+    let disabled_content = disabled_color(scheme, DISABLED_CONTENT_OPACITY);
     commands
         .entity(surface)
         .remove::<(ThemeBackgroundColor, ThemeTextColor, ThemeIconColor)>();

@@ -21,6 +21,7 @@ use bevy_ui_material::components::actions::{
 use bevy_ui_foundation::display::BaseBackgroundColor;
 use bevy_ui_material::components::communication::{Md3TooltipState, Md3TooltipSurface};
 use bevy_ui_material::core::assets::Md3IconId;
+use bevy_ui_material::foundations::state_layer::srgb_matched_alpha;
 
 use bevy_ui_material::effects::{ACTION_PALETTE_TRANSITION_SECS, Md3ActionPaletteTransition};
 
@@ -123,7 +124,11 @@ fn icon_button_swaps_its_selected_glyph_and_keeps_the_disabled_selected_tint() {
         .get::<BackgroundColor>(painted_of(&app, disabled))
         .expect("disabled container")
         .0;
-    assert!((background.alpha() - 0.12).abs() < 1.0e-3);
+    let scheme = theme.color_scheme();
+    assert!(
+        (background.alpha() - srgb_matched_alpha(scheme.on_surface, scheme.surface, 0.12)).abs()
+            < 1.0e-3
+    );
     assert_eq!(super::common::node(&app, disabled).border, UiRect::ZERO);
 }
 

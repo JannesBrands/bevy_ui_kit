@@ -25,6 +25,7 @@ use bevy_ui_material::core::events::Md3MultiSelectionChanged;
 
 use bevy_ui_material::core::interaction::Md3InteractionState;
 use bevy_ui_material::core::states::Md3Selected;
+use bevy_ui_material::foundations::state_layer::srgb_matched_alpha;
 
 use bevy_ui_material::foundations::theme::ThemeBorderColor;
 
@@ -345,7 +346,11 @@ fn segmented_group_outline_and_equal_widths_match_m3() {
         .get::<BorderColor>(disabled_pill)
         .expect("disabled group border")
         .top;
-    assert!((disabled_border.alpha() - 0.12).abs() < 1e-3);
+    assert!(
+        (disabled_border.alpha() - srgb_matched_alpha(scheme.on_surface, scheme.surface, 0.12))
+            .abs()
+            < 1e-3
+    );
     assert_eq!(
         disabled_border.to_srgba().red,
         scheme.on_surface.to_srgba().red

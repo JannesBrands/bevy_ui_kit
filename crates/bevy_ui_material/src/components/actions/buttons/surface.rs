@@ -7,7 +7,6 @@
     reason = "pub(crate) items live in a private submodule and are re-exported at the facade with their original restricted visibility"
 )]
 
-use bevy::color::Alpha;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -45,7 +44,9 @@ use crate::foundations::elevation::{
     ElevationLevel, ThemeElevation, ThemeShadowColor, apply_surface_tint,
 };
 use crate::foundations::shape::{MorphShapeId, ShapeToken, ThemeShape};
-use crate::foundations::state_layer::{DISABLED_CONTAINER_OPACITY, DISABLED_CONTENT_OPACITY};
+use crate::foundations::state_layer::{
+    DISABLED_CONTAINER_OPACITY, DISABLED_CONTENT_OPACITY, disabled_color,
+};
 use crate::foundations::state_property::Md3StateProperty;
 use crate::foundations::theme::{
     Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeIconColor, ThemeTextColor,
@@ -416,10 +417,15 @@ pub(crate) fn spawn_action_parts(
     // `icon_button.dart` › `_IconButtonDefaultsM3`, `text_button.dart` and
     // `outlined_button.dart` for the borderless/1 dp-outline variants;
     // m3.material.io/components/buttons/specs › Disabled).
+    // The default tints re-solve their alpha against the scheme surface
+    // (`disabled_color`): Bevy's linear blend of the nominal 38 %/12 %
+    // would paint paler than Flutter's sRGB blend (see
+    // `state_layer::srgb_matched_alpha`). An explicit host foreground
+    // keeps its own alpha verbatim.
     let disabled_content = surface
         .disabled_foreground_color
-        .unwrap_or_else(|| scheme.on_surface.with_alpha(DISABLED_CONTENT_OPACITY));
-    let disabled_container = scheme.on_surface.with_alpha(DISABLED_CONTAINER_OPACITY);
+        .unwrap_or_else(|| disabled_color(&scheme, DISABLED_CONTENT_OPACITY));
+    let disabled_container = disabled_color(&scheme, DISABLED_CONTAINER_OPACITY);
     let icon_color_override = surface.icon_color;
     let border_color_override = surface.border_color_override;
     let state_layer_tint = surface.state_layer_tint;
@@ -721,9 +727,12 @@ pub(crate) fn spawn_action_parts(
             // A disabled outline is `onSurface` at 12 %; keep it off the theme
             // token path so `sync_theme_colors_system` cannot restore the
             // opaque enabled outline.
-            commands.entity(painted_entity).insert(BorderColor::all(
-                scheme.on_surface.with_alpha(DISABLED_CONTAINER_OPACITY),
-            ));
+            commands
+                .entity(painted_entity)
+                .insert(BorderColor::all(disabled_color(
+                    &scheme,
+                    DISABLED_CONTAINER_OPACITY,
+                )));
         } else {
             commands
                 .entity(painted_entity)

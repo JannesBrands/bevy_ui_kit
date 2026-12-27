@@ -1,6 +1,6 @@
 //! Builder, visual shell, and view panel of a Material Design 3 search surface.
 
-use bevy::color::{Alpha, Color};
+use bevy::color::Color;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::{ChildOf, ChildSpawnerCommands};
@@ -34,6 +34,9 @@ use crate::core::states::Md3Disabled;
 use crate::foundations::color::{Md3ColorScheme, SemanticToken};
 use crate::foundations::elevation::{
     ElevationLevel, ThemeElevation, ThemeShadowColor, apply_surface_tint,
+};
+use crate::foundations::state_layer::{
+    DISABLED_CONTAINER_OPACITY, DISABLED_CONTENT_OPACITY, disabled_color,
 };
 use crate::foundations::theme::{
     Md3Theme, ThemeBackgroundColor, ThemeBorderColor, ThemeColorAlpha, ThemeTextColor,
@@ -465,8 +468,8 @@ impl Md3Search {
         // query/placeholder content at 38 % (search bars use the same disabled
         // token family as M3 buttons; Flutter's `SearchBar` has no disabled
         // flag, so the crate follows the M3 component specs › Disabled).
-        let disabled_content = scheme.on_surface.with_alpha(0.38);
-        let disabled_container = scheme.on_surface.with_alpha(0.12);
+        let disabled_content = disabled_color(&scheme, DISABLED_CONTENT_OPACITY);
+        let disabled_container = disabled_color(&scheme, DISABLED_CONTAINER_OPACITY);
         let bar_background = if disabled {
             disabled_container
         } else if let Some(tint) = resolved_surface_tint {

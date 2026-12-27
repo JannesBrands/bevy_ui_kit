@@ -40,7 +40,6 @@
 //!   48 dp, lines 765-775);
 //! * `checked` semantics per cell, never `selected` (lines 835-841).
 
-use bevy::color::Alpha;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -55,7 +54,7 @@ use bevy_ui_foundation::numeric::non_negative_or;
 use crate::core::a11y::{Md3A11yMeta, Md3A11yRole};
 use crate::core::assets::Md3IconId;
 use crate::core::states::Md3Disabled;
-use crate::foundations::state_layer::DISABLED_CONTAINER_OPACITY;
+use crate::foundations::state_layer::{DISABLED_CONTAINER_OPACITY, disabled_color};
 use crate::foundations::theme::Md3Theme;
 
 use crate::components::actions::buttons::{
@@ -510,7 +509,7 @@ impl Md3ToggleButtons {
         } else {
             effective_theme.border_color
         })
-        .unwrap_or_else(|| scheme.on_surface.with_alpha(DISABLED_CONTAINER_OPACITY));
+        .unwrap_or_else(|| disabled_color(&scheme, DISABLED_CONTAINER_OPACITY));
         let flex_direction = if vertical {
             if reversed {
                 FlexDirection::ColumnReverse

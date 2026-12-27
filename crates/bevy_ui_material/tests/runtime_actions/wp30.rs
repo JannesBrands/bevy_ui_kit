@@ -9,7 +9,7 @@ use super::hover;
 use std::time::Duration;
 
 use bevy::app::App;
-use bevy::color::{Alpha as _, Color};
+use bevy::color::Color;
 use bevy::ecs::entity::Entity;
 use bevy::picking::hover::PickingInteraction;
 use bevy::prelude::{Node, Text, TextColor, Val};
@@ -30,6 +30,7 @@ use bevy_ui_material::core::assets::Md3IconId;
 use bevy_ui_material::core::interaction::{Md3InteractionState, Md3MouseCursor};
 use bevy_ui_material::effects::state_layer::Md3ActionPaletteTransition;
 use bevy_ui_material::foundations::color::SemanticToken;
+use bevy_ui_material::foundations::state_layer::disabled_color;
 use bevy_ui_material::foundations::state_property::Md3StateProperty as StateProperty;
 use bevy_ui_material::foundations::text_theme::{PartialTypeStyle, ThemeTypographyPatch};
 use bevy_ui_material::foundations::theme::{LayoutDirection, Md3Theme};
@@ -114,8 +115,8 @@ fn wp30_chip_disable_stops_running_palette_transition() {
         "disabling removes the running chip transition"
     );
     let scheme = current_theme(&app).color_scheme();
-    let disabled_container = scheme.on_surface.with_alpha(0.12);
-    let disabled_content = scheme.on_surface.with_alpha(0.38);
+    let disabled_container = disabled_color(&scheme, 0.12);
+    let disabled_content = disabled_color(&scheme, 0.38);
     assert_eq!(
         app.world()
             .get::<BackgroundColor>(paint)
@@ -201,7 +202,7 @@ fn wp30_segmented_disable_stops_running_palette_transition() {
         );
     }
     let scheme = current_theme(&app).color_scheme();
-    let disabled_content = scheme.on_surface.with_alpha(0.38);
+    let disabled_content = disabled_color(&scheme, 0.38);
     assert_eq!(
         app.world()
             .get::<BackgroundColor>(surface)
@@ -346,14 +347,14 @@ fn wp30_global_theme_replacement_repaints_concrete_disabled_colors() {
             .get::<BackgroundColor>(painted_of(&app, button))
             .expect("disabled background")
             .0,
-        scheme.on_surface.with_alpha(0.12)
+        disabled_color(&scheme, 0.12)
     );
     assert_eq!(
         app.world()
             .get::<TextColor>(label)
             .expect("disabled label")
             .0,
-        scheme.on_surface.with_alpha(0.38)
+        disabled_color(&scheme, 0.38)
     );
 }
 
