@@ -326,6 +326,21 @@ fn drag_strip(app: &mut bevy::app::App, strip: Entity, distance_x: f32, delta_x:
     app.update();
 }
 
+/// Touch variant of [`drag_strip`]: the touch hit slop is 18 dp where
+/// the shared mouse pointer's precise slop is ~1 dp.
+fn drag_strip_touch(app: &mut bevy::app::App, strip: Entity, distance_x: f32, delta_x: f32) {
+    let mut touch = pointer();
+    touch.id = bevy::picking::pointer::PointerId::Touch(1);
+    app.world_mut().trigger(PointerDrag {
+        entity: strip,
+        pointer: touch,
+        button: PointerButton::Primary,
+        distance: bevy::math::Vec2::new(distance_x, 0.0),
+        delta: bevy::math::Vec2::new(delta_x, 0.0),
+    });
+    app.update();
+}
+
 fn viewport_offset_x(app: &bevy::app::App, strip: Entity) -> f32 {
     app.world()
         .entity(strip)
@@ -368,8 +383,11 @@ fn wp12_bouncing_drag_overshoots_and_springs_back_on_release() {
 
     // Finger right from offset 0 rubber-bands past the leading edge
     // (`BouncingScrollPhysics.applyPhysicsToUserOffset`,
-    // `widgets/scroll_physics.dart`).
+    // `widgets/scroll_physics.dart`). The first sample is the
+    // pre-acceptance travel `DragStartBehavior.start` discards
+    // (`gestures/monodrag.dart:801-812`); the second applies.
     drag_strip(&mut app, strip, 300.0, 300.0);
+    drag_strip(&mut app, strip, 600.0, 300.0);
     let overshot = viewport_offset_x(&app, strip);
     assert!(
         overshot < 0.0,
@@ -451,7 +469,10 @@ fn wp12_wheel_offset_is_the_drag_base() {
         .insert(ScrollPosition(bevy::math::Vec2::new(100.0, 0.0)));
     app.update();
 
+    // First sample crosses the slop and is discarded under the default
+    // `DragStartBehavior.start`; the incremental sample applies.
     drag_strip(&mut app, strip, -60.0, -60.0);
+    drag_strip(&mut app, strip, -120.0, -60.0);
     assert_eq!(
         viewport_offset_x(&app, strip),
         160.0,
@@ -499,4 +520,49 @@ fn wp12_drag_start_behavior_down_replays_total_travel_once() {
     // A fresh gesture replays its total travel again.
     drag_strip(&mut app, strip, -30.0, -5.0);
     assert_eq!(viewport_offset_x(&app, strip), 100.0);
+}
+
+#[test]
+fn wp12_drag_start_behavior_start_discards_pre_acceptance_travel() {
+    // Flutter's default `DragStartBehavior.start`
+    // (`TabBar.dragStartBehavior`, `material/tabs.dart:1031`): the drag
+    // recognizer accumulates travel while the gesture is possible and
+    // `_checkDrag` discards the pending offset on acceptance
+    // (`gestures/monodrag.dart:801-812`). Bevy's first `PointerDrag`
+    // delta is that pending travel (measured from the press), so the
+    // strip must apply nothing until the slop break, nothing on the
+    // breaking sample, and incremental deltas afterwards.
+    let mut app = test_app_with_keyboard();
+    let strip = spawn_ui(&mut app, |parent, theme| {
+        Md3Tabs::new(["One", "Two", "Three", "Four"])
+            .scrollable(true)
+            .spawn(parent, theme)
+    });
+    app.update();
+    {
+        let mut viewport = app
+            .world_mut()
+            .get_mut::<Md3ScrollViewport>(strip)
+            .expect("viewport");
+        viewport.content_size = bevy::math::Vec2::new(900.0, 48.0);
+        viewport.viewport_size = bevy::math::Vec2::new(300.0, 48.0);
+    }
+    app.update();
+    assert_eq!(viewport_offset_x(&app, strip), 0.0);
+
+    // Sub-slop travel applies nothing (touch hit slop 18 dp).
+    drag_strip_touch(&mut app, strip, -10.0, -10.0);
+    assert_eq!(viewport_offset_x(&app, strip), 0.0);
+    // The breaking sample's pending travel is discarded.
+    drag_strip_touch(&mut app, strip, -40.0, -30.0);
+    assert_eq!(
+        viewport_offset_x(&app, strip),
+        0.0,
+        "start discards the pre-acceptance travel"
+    );
+    // Later samples apply their incremental deltas only.
+    drag_strip_touch(&mut app, strip, -100.0, -60.0);
+    assert_eq!(viewport_offset_x(&app, strip), 60.0);
+    drag_strip_touch(&mut app, strip, -160.0, -60.0);
+    assert_eq!(viewport_offset_x(&app, strip), 120.0);
 }

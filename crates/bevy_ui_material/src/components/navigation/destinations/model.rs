@@ -206,6 +206,16 @@ pub const TAB_ICON_MARGIN_SECONDARY_DP: f32 = 10.0;
 /// and for back-compat.
 pub const TAB_MIN_WIDTH_DP: f32 = 90.0;
 
+/// Leading inset of a scrollable strip with
+/// [`Md3TabAlignment::StartOffset`] in density-independent pixels
+/// (Flutter's `_kStartOffset`, `material/tabs.dart:32`).
+///
+/// Flutter adds this to the scroll view's padding (`tabs.dart:2141-2144`)
+/// but *not* to the centred scroll target: `_tabScrollOffset`
+/// (`tabs.dart:1802-1818`) adds only `TabBar.padding`'s start inset, so
+/// the active tab rests half this inset right of the viewport centre.
+pub(super) const TAB_START_OFFSET_DP: f32 = 52.0;
+
 /// Maximum number of characters displayed in a destination badge.
 pub const MD3_BADGE_MAX_CHARS: usize = 4;
 

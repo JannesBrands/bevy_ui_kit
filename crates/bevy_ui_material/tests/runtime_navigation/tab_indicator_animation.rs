@@ -421,12 +421,23 @@ fn scrollable_tabs_centre_the_active_tab_over_the_motion_duration() {
     tick(&mut app, Duration::from_millis(100));
     assert_eq!(offset(&app), 0.0);
 
-    // A drag keeps owning the offset while no selection animates.
+    // A drag keeps owning the offset while no selection animates. The
+    // first sample is the pre-acceptance travel discarded by the
+    // default `DragStartBehavior.start` (`gestures/monodrag.dart:801-812`);
+    // the incremental sample pans.
     app.world_mut().trigger(PointerDrag {
         entity: strip,
         pointer: pointer(),
         button: PointerButton::Primary,
         distance: bevy::math::Vec2::new(-90.0, 0.0),
+        delta: bevy::math::Vec2::new(-90.0, 0.0),
+    });
+    app.update();
+    app.world_mut().trigger(PointerDrag {
+        entity: strip,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: bevy::math::Vec2::new(-180.0, 0.0),
         delta: bevy::math::Vec2::new(-90.0, 0.0),
     });
     app.update();
@@ -768,11 +779,21 @@ fn tab_strip_recentres_on_resize_and_drag_cancels_the_scroll() {
     tick(&mut app, Duration::from_millis(75));
     let before_drag = offset(&app);
     assert!(before_drag < 360.0 && before_drag > 0.0);
+    // The first sample is pre-acceptance travel discarded by the
+    // default `DragStartBehavior.start`; the incremental sample pans.
     app.world_mut().trigger(PointerDrag {
         entity: strip,
         pointer: pointer(),
         button: PointerButton::Primary,
         distance: bevy::math::Vec2::new(-90.0, 0.0),
+        delta: bevy::math::Vec2::new(-90.0, 0.0),
+    });
+    app.update();
+    app.world_mut().trigger(PointerDrag {
+        entity: strip,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: bevy::math::Vec2::new(-180.0, 0.0),
         delta: bevy::math::Vec2::new(-90.0, 0.0),
     });
     app.update();
