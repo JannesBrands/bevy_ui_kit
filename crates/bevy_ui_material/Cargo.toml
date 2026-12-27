@@ -64,6 +64,10 @@ bevy_a11y = { workspace = true }
 serde = { workspace = true, optional = true }
 material-colors = { workspace = true }
 nucleo-matcher = { workspace = true }
+# Editor letter-tracking seed for native text fields; the version
+# matches the `parley` already pulled in via `bevy_text` (and used by
+# bevy_ui_foundation for the same EditableText surface).
+parley = { version = "0.11", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 bevy_ui_foundation = { workspace = true, features = ["test-support"] }

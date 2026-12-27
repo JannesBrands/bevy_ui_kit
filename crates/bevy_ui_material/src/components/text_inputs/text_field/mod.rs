@@ -1,5 +1,6 @@
 //! Builder and visual shell of a Material Design 3 text field.
 
+mod content_insets;
 mod outlined_label;
 mod theme_methods;
 
@@ -11,7 +12,7 @@ use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::picking::Pickable;
 use bevy::picking::hover::PickingInteraction;
 use bevy::text::{
-    FontSize, Justify, LineBreak, TextColor, TextFont, TextLayout, TextReadWriteMode,
+    FontSize, Justify, LetterSpacing, LineBreak, TextColor, TextFont, TextLayout, TextReadWriteMode,
 };
 use bevy::ui::widget::Text;
 use bevy::ui::{
@@ -33,15 +34,14 @@ use crate::foundations::theme::{
 use super::interaction::{on_clear_action_activate, on_clear_action_click};
 use super::labels::{Md3BuiltInLabel, md3_builtin_label};
 use super::markers::{
-    Md3NativeTextInput, Md3TextFieldClearButton, Md3TextFieldCounterText, Md3TextFieldHoverLayer,
-    Md3TextFieldSupportingText, Md3TextFieldValueText, Md3TextFieldVariant, clear_button_icon,
-    clear_button_node, clear_button_visibility,
+    Md3NativeTextInput, Md3TextFieldClearButton, Md3TextFieldHoverLayer, Md3TextFieldValueText,
+    Md3TextFieldVariant, clear_button_icon, clear_button_node, clear_button_visibility,
 };
 use super::motion::{
     FOOTER_HEIGHT_DP, FOOTER_TOP_GAP_DP, Md3TextFieldMotion, hint_target, label_is_floating,
     label_visual,
 };
-use super::text_state::{Md3TextFieldState, Md3TextFormatter, native_editable_text};
+use super::text_state::{Md3TextFieldState, Md3TextFormatter};
 use super::visual_sync_a11y::init_a11y_text_geometry;
 
 /// Builder for a Material Design 3 text field.
@@ -1020,6 +1020,13 @@ impl Md3TextField {
                                 rtl,
                             },
                         );
+                        // Flutter's `inputGap` row padding (see
+                        // `content_insets::content_row_padding`).
+                        let prefix_present = self.prefix_entity.is_some()
+                            || !prefix.is_empty()
+                            || self.prefix_icon.is_some();
+                        let suffix_icon_present =
+                            self.suffix_entity.is_some() || self.suffix_icon.is_some();
                         let content_row = child
                             .spawn(Node {
                                 flex_direction: if rtl {
@@ -1029,6 +1036,15 @@ impl Md3TextField {
                                 },
                                 align_items: AlignItems::Center,
                                 column_gap: Val::Px(4.0),
+                                padding: content_insets::content_row_padding(
+                                    decoration,
+                                    filled,
+                                    border_type,
+                                    border,
+                                    prefix_present,
+                                    suffix_icon_present,
+                                    rtl,
+                                ),
                                 min_height: Val::Px(value_row_min_height),
                                 ..Node::default()
                             })
@@ -1122,14 +1138,21 @@ impl Md3TextField {
                                         font_size: FontSize::Px(font_size),
                                         ..TextFont::default()
                                     },
+                                    // The input style is `bodyLarge`
+                                    // (`text_field.dart:1892`), tracking
+                                    // 0.5 sp (`typography.dart:2109`).
+                                    LetterSpacing::Px(super::motion::body_large_letter_spacing(
+                                        font_size,
+                                    )),
                                     TextColor(content_color),
                                     value_node,
                                     ChildOf(value_parent),
                                     TextInput,
-                                    native_editable_text(
+                                    content_insets::tracked_native_editable_text(
                                         &native_value,
                                         native_max_chars,
                                         multiline,
+                                        super::motion::body_large_letter_spacing(font_size),
                                     ),
                                     super::native_sync::soft_keyboard_hints_for_field(&self.state),
                                 ));
@@ -1268,69 +1291,31 @@ impl Md3TextField {
                             });
                     });
                     if spawn_footer {
-                        wrap.spawn((
-                            super::markers::Md3TextFieldFooterRow,
-                            Node {
-                                // Hidden until supporting/error/counter
-                                // text exists (B25-05 always-spawn seam);
-                                // the decoration sync owns the toggle.
-                                display: if footer_present {
-                                    Display::Flex
-                                } else {
-                                    Display::None
-                                },
-                                width: Val::Percent(100.0),
-                                flex_direction: if rtl {
-                                    FlexDirection::RowReverse
-                                } else {
-                                    FlexDirection::Row
-                                },
-                                align_items: AlignItems::Center,
-                                justify_content: supporting_justify,
-                                column_gap: Val::Px(8.0),
-                                margin: UiRect::top(Val::Px(FOOTER_TOP_GAP_DP * text_scale)),
-                                min_height: Val::Px(FOOTER_HEIGHT_DP * text_scale),
-                                ..Node::default()
+                        content_insets::spawn_footer(
+                            wrap,
+                            content_insets::FooterInputs {
+                                present: footer_present,
+                                rtl,
+                                justify: supporting_justify,
+                                padding: content_insets::footer_padding(
+                                    shell_padding,
+                                    filled,
+                                    border_type,
+                                ),
+                                margin_top: FOOTER_TOP_GAP_DP * text_scale,
+                                min_height: FOOTER_HEIGHT_DP * text_scale,
+                                supporting: spawn_supporting.then_some(supporting.as_str()),
+                                supporting_font_size,
+                                supporting_color,
+                                supporting_token: (!disabled && themed_colors.supporting.is_none())
+                                    .then_some(supporting_token),
+                                counter: counter.as_deref(),
+                                counter_font_size,
+                                counter_color,
+                                counter_token: (!disabled && themed_colors.counter.is_none())
+                                    .then_some(counter_token),
                             },
-                        ))
-                        .with_children(|row| {
-                            if spawn_supporting {
-                                let supporting_entity = row
-                                    .spawn((
-                                        Md3TextFieldSupportingText,
-                                        Text::new(supporting),
-                                        TextFont {
-                                            font_size: FontSize::Px(supporting_font_size),
-                                            ..TextFont::default()
-                                        },
-                                        TextColor(supporting_color),
-                                    ))
-                                    .id();
-                                if !disabled && themed_colors.supporting.is_none() {
-                                    row.commands()
-                                        .entity(supporting_entity)
-                                        .insert(ThemeTextColor::new(supporting_token));
-                                }
-                            }
-                            if let Some(counter) = counter {
-                                let counter_entity = row
-                                    .spawn((
-                                        Md3TextFieldCounterText,
-                                        Text::new(counter),
-                                        TextFont {
-                                            font_size: FontSize::Px(counter_font_size),
-                                            ..TextFont::default()
-                                        },
-                                        TextColor(counter_color),
-                                    ))
-                                    .id();
-                                if !disabled && themed_colors.counter.is_none() {
-                                    row.commands()
-                                        .entity(counter_entity)
-                                        .insert(ThemeTextColor::new(counter_token));
-                                }
-                            }
-                        });
+                        );
                     }
                 });
         });

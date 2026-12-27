@@ -1,17 +1,22 @@
 //! Layout of the text field with a label, compared with Flutter's
 //! `InputDecorator` (`test/material/input_decorator_test.dart`).
 
-use super::common::{component, text_field_container, tick};
+use super::common::{component, hit_data, pointer_at, text_field_container, tick};
 use super::helpers::{install_bundled_font, notch_segments, rect_of};
 use super::{blur, find_marked, focus};
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::input_focus::FocusCause;
+use bevy::math::Vec2;
+use bevy::picking::events::PointerPress;
+use bevy::picking::pointer::PointerButton;
 use bevy::text::{LetterSpacing, TextLayoutInfo};
 use bevy::ui::{AlignItems, FlexDirection, Node, Val};
 use bevy_ui_material::Md3Theme;
 use bevy_ui_material::components::text_inputs::{
-    Md3TextField, Md3TextFieldLabelText, Md3TextFieldValueText, Md3TextFieldVariant,
+    Md3TextField, Md3TextFieldCaret, Md3TextFieldCounterText, Md3TextFieldLabelText,
+    Md3TextFieldPlaceholderText, Md3TextFieldPrefixText, Md3TextFieldState,
+    Md3TextFieldSupportingText, Md3TextFieldValueText, Md3TextFieldVariant,
 };
 use bevy_ui_material::core::assets::Md3IconId;
 use std::time::Duration;
@@ -21,6 +26,31 @@ fn spawn(field: &Md3TextField) -> (App, Entity) {
     let mut app = super::common::test_app_with_ui();
     install_bundled_font(&mut app);
     app.update();
+    let theme = app.world().resource::<Md3Theme>().clone();
+    let mut root = Entity::PLACEHOLDER;
+    let mut commands = app.world_mut().commands();
+    commands
+        .spawn(Node {
+            width: Val::Px(400.0),
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Stretch,
+            ..Node::default()
+        })
+        .with_children(|parent| root = field.spawn(parent, &theme));
+    settle(&mut app);
+    (app, root)
+}
+
+/// Like [`spawn`], with the theme direction preset.
+fn spawn_dir(field: &Md3TextField, rtl: bool) -> (App, Entity) {
+    let mut app = super::common::test_app_with_ui();
+    install_bundled_font(&mut app);
+    app.update();
+    if rtl {
+        app.world_mut()
+            .resource_mut::<Md3Theme>()
+            .set_direction(bevy_ui_material::LayoutDirection::Rtl);
+    }
     let theme = app.world().resource::<Md3Theme>().clone();
     let mut root = Entity::PLACEHOLDER;
     let mut commands = app.world_mut().commands();
@@ -187,5 +217,228 @@ fn the_label_sits_at_flutter_content_start() {
     assert!(
         (gap_x - 12.0).abs() < 0.6,
         "notch gap at {gap_x}, expected 12 from the container edge"
+    );
+}
+
+/// The tracking component of `text`, as px (the suite runs at scale 1).
+fn tracking_of(app: &App, text: Entity) -> f32 {
+    match component::<LetterSpacing>(app, text) {
+        LetterSpacing::Px(px) => px,
+        rem @ LetterSpacing::Rem(_) => panic!("expected px letter spacing, got {rem:?}"),
+    }
+}
+
+/// The value (and the hint in its place) starts at Flutter's content
+/// start — `contentPadding.start` (12 dp) plus the M3 `inputGap`
+/// (4 dp), 16 dp from the container edge — for filled, outlined, and
+/// multiline fields, and carries the `bodyLarge` tracking
+/// (0.5 sp, `typography.dart:2109`; input style
+/// `text_field.dart:1892`, hint merge `input_decorator.dart:2194-2205`).
+/// With a prefix text the input follows the prefix after the row gap,
+/// which lands it at the same x Flutter computes
+/// (`input_decorator.dart:1513, 1522-1527`); with a prefix icon the
+/// row adds no start inset on top of the icon (`:1508-1511`).
+#[test]
+fn value_hint_and_prefix_at_flutter_content_start() {
+    let inset_of = |app: &App, root: Entity, text: Entity| {
+        rect_of(app, text).min.x - rect_of(app, text_field_container(app, root)).min.x
+    };
+    for (name, field) in [
+        ("filled", Md3TextField::new("Email").value("Ada")),
+        (
+            "outlined",
+            Md3TextField::new("Email")
+                .variant(Md3TextFieldVariant::Outlined)
+                .value("Ada"),
+        ),
+        (
+            "multiline",
+            Md3TextField::new("Email")
+                .value("Ada\nLovelace")
+                .max_lines(3),
+        ),
+    ] {
+        let (app, root) = spawn(&field);
+        let value = find_marked::<Md3TextFieldValueText>(&app, root).expect("value");
+        let inset = inset_of(&app, root, value);
+        assert!(
+            (inset - 16.0).abs() < 0.6,
+            "{name} value at {inset}, expected 16 from the container edge"
+        );
+        let tracking = tracking_of(&app, value);
+        assert!(
+            (tracking - 0.5).abs() < 1.0e-4,
+            "{name} value tracking {tracking}, expected 0.5"
+        );
+    }
+
+    let (app, root) = spawn(&Md3TextField::new("Email").placeholder("Your email"));
+    let hint = find_marked::<Md3TextFieldPlaceholderText>(&app, root).expect("hint");
+    let inset = inset_of(&app, root, hint);
+    assert!(
+        (inset - 16.0).abs() < 0.6,
+        "hint at {inset}, expected 16 from the container edge"
+    );
+    let tracking = tracking_of(&app, hint);
+    assert!(
+        (tracking - 0.5).abs() < 1.0e-4,
+        "hint tracking {tracking}, expected 0.5"
+    );
+
+    let (app, root) = spawn(
+        &Md3TextField::new("Email")
+            .value("Ada")
+            .prefix("Dr.")
+            .suffix("."),
+    );
+    let prefix = find_marked::<Md3TextFieldPrefixText>(&app, root).expect("prefix");
+    let value = find_marked::<Md3TextFieldValueText>(&app, root).expect("value");
+    let gap = rect_of(&app, value).min.x - rect_of(&app, prefix).max.x;
+    assert!(
+        (gap - 4.0).abs() < 0.6,
+        "value after prefix text at gap {gap}, expected 4"
+    );
+    let tracking = tracking_of(&app, prefix);
+    assert!(
+        (tracking - 0.5).abs() < 1.0e-4,
+        "prefix text tracking {tracking}, expected 0.5"
+    );
+
+    let icon = Md3IconId::Search;
+    let (app, root) = spawn(&Md3TextField::new("Email").value("Ada").prefix_icon(icon));
+    let prefix = find_marked::<Md3TextFieldPrefixText>(&app, root).expect("prefix icon");
+    let value = find_marked::<Md3TextFieldValueText>(&app, root).expect("value");
+    let gap = rect_of(&app, value).min.x - rect_of(&app, prefix).max.x;
+    assert!(
+        (gap - 4.0).abs() < 0.6,
+        "value after prefix icon at gap {gap}, expected 4 (no extra start inset)"
+    );
+}
+
+/// The supporting text starts at `contentPadding.start + inputGap`
+/// and the counter ends at the mirrored end inset — 16 dp from each
+/// container edge with the default 12 dp padding
+/// (`input_decorator.dart:1432-1443`, RTL mirror `:1445-1455`) — and
+/// both carry the `bodySmall` tracking (0.4 sp,
+/// `typography.dart:2111`; counter merges the helper style,
+/// `input_decorator.dart:2559-2562`).
+#[test]
+fn supporting_and_counter_at_flutter_subtext_insets() {
+    let field = Md3TextField::new("Email")
+        .value("Ada")
+        .supporting_text("Required")
+        .max_chars(10);
+    let (app, root) = spawn(&field);
+    let container = rect_of(&app, text_field_container(&app, root));
+    let supporting =
+        find_marked::<Md3TextFieldSupportingText>(&app, root).expect("supporting text");
+    let left = rect_of(&app, supporting).min.x - container.min.x;
+    assert!(
+        (left - 16.0).abs() < 0.6,
+        "supporting text at {left}, expected 16 from the container edge"
+    );
+    let tracking = tracking_of(&app, supporting);
+    assert!(
+        (tracking - 0.4).abs() < 1.0e-4,
+        "supporting tracking {tracking}, expected 0.4"
+    );
+    let counter = find_marked::<Md3TextFieldCounterText>(&app, root).expect("counter");
+    let right = container.max.x - rect_of(&app, counter).max.x;
+    assert!(
+        (right - 16.0).abs() < 0.6,
+        "counter ends {right} from the container edge, expected 16"
+    );
+    let tracking = tracking_of(&app, counter);
+    assert!(
+        (tracking - 0.4).abs() < 1.0e-4,
+        "counter tracking {tracking}, expected 0.4"
+    );
+}
+
+/// Under RTL the insets mirror: the value and the supporting text end
+/// 16 dp from the container's right edge, the counter starts 16 dp
+/// from its left edge (`input_decorator.dart:1445-1455` and the RTL
+/// input layout at `:1469-1504`).
+#[test]
+fn rtl_value_and_supporting_at_flutter_subtext_insets() {
+    let field = Md3TextField::new("Email")
+        .value("Ada")
+        .supporting_text("Required")
+        .max_chars(10);
+    let (app, root) = spawn_dir(&field, true);
+    let container = rect_of(&app, text_field_container(&app, root));
+    let value = find_marked::<Md3TextFieldValueText>(&app, root).expect("value");
+    let right = container.max.x - rect_of(&app, value).max.x;
+    assert!(
+        (right - 16.0).abs() < 0.6,
+        "rtl value ends {right} from the container right edge, expected 16"
+    );
+    let supporting =
+        find_marked::<Md3TextFieldSupportingText>(&app, root).expect("supporting text");
+    let right = container.max.x - rect_of(&app, supporting).max.x;
+    assert!(
+        (right - 16.0).abs() < 0.6,
+        "rtl supporting text ends {right} from the right edge, expected 16"
+    );
+    let counter = find_marked::<Md3TextFieldCounterText>(&app, root).expect("counter");
+    let left = rect_of(&app, counter).min.x - container.min.x;
+    assert!(
+        (left - 16.0).abs() < 0.6,
+        "rtl counter at {left}, expected 16 from the left edge"
+    );
+}
+
+/// The caret paints after the tracked text at the shifted value
+/// start, and a press 3 dp into the first glyph (right of the true
+/// content start, left of the glyph midpoint) lands at grapheme 0 —
+/// hit-testing reads the same laid-out value node the caret paints
+/// from, so both follow the `inputGap` shift.
+#[test]
+fn caret_and_click_at_flutter_value_start() {
+    let (mut app, root) = spawn(&Md3TextField::new("Email").value("Ada"));
+    let value = find_marked::<Md3TextFieldValueText>(&app, root).expect("value");
+    let container = rect_of(&app, text_field_container(&app, root));
+    focus(&mut app, root, FocusCause::Navigated);
+    settle(&mut app);
+    let caret = find_marked::<Md3TextFieldCaret>(&app, root).expect("caret");
+    let layout_width = app
+        .world()
+        .get::<TextLayoutInfo>(value)
+        .expect("value layout")
+        .size
+        .x;
+    let caret_at = rect_of(&app, caret).min.x - container.min.x;
+    // The layout width includes the trailing tracking after the last
+    // glyph; the caret rests at the glyph end, up to that tracking
+    // (0.5 dp here) plus rounding before it.
+    let expected = 16.0 + layout_width;
+    assert!(
+        (caret_at - expected).abs() < 1.5,
+        "caret at {caret_at}, expected {expected} (16 + tracked text width {layout_width})"
+    );
+
+    // The native editor renders through its own style set, which
+    // Bevy syncs from `TextFont` without letter tracking; the spawn
+    // seeds the same tracking there.
+    let mut editable = component::<bevy::text::EditableText>(&app, value);
+    let styles = format!("{:?}", editable.editor_mut().edit_styles());
+    assert!(
+        styles.contains("LetterSpacing(0.5)"),
+        "editor styles carry the bodyLarge tracking: {styles}"
+    );
+
+    let value_rect = rect_of(&app, value);
+    app.world_mut().trigger(PointerPress {
+        entity: root,
+        pointer: pointer_at(Vec2::new(container.min.x + 19.0, value_rect.center().y)),
+        button: PointerButton::Primary,
+        hit: hit_data(),
+        count: 1,
+    });
+    settle(&mut app);
+    let state = component::<Md3TextFieldState>(&app, root);
+    assert_eq!(
+        state.cursor, 0,
+        "press 3 dp into the first glyph places the caret at grapheme 0"
     );
 }
