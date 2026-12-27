@@ -11,7 +11,7 @@ use bevy::math::Vec2;
 use bevy::picking::events::PointerPress;
 use bevy::picking::pointer::PointerButton;
 use bevy::text::{LetterSpacing, TextLayoutInfo};
-use bevy::ui::{AlignItems, FlexDirection, Node, Val};
+use bevy::ui::{AlignItems, AlignSelf, FlexDirection, Node, Val};
 use bevy_ui_material::Md3Theme;
 use bevy_ui_material::components::text_inputs::{
     Md3TextField, Md3TextFieldCaret, Md3TextFieldCounterText, Md3TextFieldLabelText,
@@ -66,6 +66,34 @@ fn spawn_dir(field: &Md3TextField, rtl: bool) -> (App, Entity) {
     (app, root)
 }
 
+/// Spawns `field` under a caller-shaped panel (optionally followed by a
+/// 40 dp sibling box) with a real font.
+fn spawn_panel(field: &Md3TextField, panel: Node, sibling: bool) -> (App, Entity, Option<Entity>) {
+    let mut app = super::common::test_app_with_ui();
+    install_bundled_font(&mut app);
+    app.update();
+    let theme = app.world().resource::<Md3Theme>().clone();
+    let mut root = Entity::PLACEHOLDER;
+    let mut box_entity = None;
+    let mut commands = app.world_mut().commands();
+    commands.spawn(panel).with_children(|parent| {
+        root = field.spawn(parent, &theme);
+        if sibling {
+            box_entity = Some(
+                parent
+                    .spawn(Node {
+                        width: Val::Px(40.0),
+                        height: Val::Px(40.0),
+                        ..Node::default()
+                    })
+                    .id(),
+            );
+        }
+    });
+    settle(&mut app);
+    (app, root, box_entity)
+}
+
 /// Finishes the animation of the label and the layout after it.
 fn settle(app: &mut App) {
     tick(app, Duration::from_millis(400));
@@ -80,6 +108,158 @@ fn line_center(app: &App, field: Entity, text: Entity) -> f32 {
     assert!(line.size.y > 0.0, "the text is shaped");
     let top = rect_of(app, text_field_container(app, field)).min.y;
     line.size.y.mul_add(0.5, rect_of(app, text).min.y - top)
+}
+
+/// Flutter's `_RenderDecoration` sizes to `constraints.maxWidth`
+/// (`input_decorator.dart` `_layout` return), so a field in a bounded
+/// column fills the width even when the column does not stretch its
+/// children; `align_self: FlexStart` on the returned root is the Bevy
+/// opt-out back to the hug width, and explicit host widths and the
+/// builder min/max bounds still win. In a row the field keeps its hug
+/// width (Flutter asserts on an unbounded row child instead): it must
+/// neither collapse to zero nor push its sibling out.
+#[test]
+fn text_field_fills_column_width_like_flutter() {
+    let loose_column = || Node {
+        width: Val::Px(280.0),
+        flex_direction: FlexDirection::Column,
+        align_items: AlignItems::FlexStart,
+        ..Node::default()
+    };
+    for (name, field) in [
+        ("filled", Md3TextField::new("Name")),
+        (
+            "outlined",
+            Md3TextField::new("Name").variant(Md3TextFieldVariant::Outlined),
+        ),
+    ] {
+        let (app, root, _) = spawn_panel(&field, loose_column(), false);
+        let root_rect = rect_of(&app, root);
+        assert!(
+            (root_rect.width() - 280.0).abs() < 0.1,
+            "{name}: root fills the loose column, got {}",
+            root_rect.width()
+        );
+        let container_width = rect_of(&app, text_field_container(&app, root)).width();
+        assert!(
+            (container_width - 280.0).abs() < 0.1,
+            "{name}: painted container fills the root, got {container_width}"
+        );
+        assert_eq!(
+            component::<Node>(&app, root).align_self,
+            AlignSelf::Stretch,
+            "{name}: the root carries the stretch"
+        );
+
+        // The builder maximum caps the fill.
+        let capped = field.clone().max_width(200.0);
+        let (app, root, _) = spawn_panel(&capped, loose_column(), false);
+        let width = rect_of(&app, root).width();
+        assert!(
+            (width - 200.0).abs() < 0.1,
+            "{name}: max_width caps the fill at 200, got {width}"
+        );
+
+        // An explicit host width beats the fill.
+        let (mut app, root, _) = spawn_panel(&field, loose_column(), false);
+        app.world_mut()
+            .get_mut::<Node>(root)
+            .expect("field root node")
+            .width = Val::Px(180.0);
+        settle(&mut app);
+        let width = rect_of(&app, root).width();
+        assert!(
+            (width - 180.0).abs() < 0.1,
+            "{name}: host width wins at 180, got {width}"
+        );
+
+        // `align_self: FlexStart` on the root restores the hug width,
+        // floored by the builder minimum.
+        let (mut app, root, _) = spawn_panel(&field, loose_column(), false);
+        {
+            let mut node = app
+                .world_mut()
+                .get_mut::<Node>(root)
+                .expect("field root node");
+            node.align_self = AlignSelf::FlexStart;
+        }
+        settle(&mut app);
+        let width = rect_of(&app, root).width();
+        assert!(
+            width > 0.0 && width < 280.0,
+            "{name}: FlexStart root hugs instead of filling, got {width}"
+        );
+        let floored = field.min_width(120.0);
+        let (mut app, root, _) = spawn_panel(&floored, loose_column(), false);
+        app.world_mut()
+            .get_mut::<Node>(root)
+            .expect("field root node")
+            .align_self = AlignSelf::FlexStart;
+        settle(&mut app);
+        let width = rect_of(&app, root).width();
+        assert!(
+            (width - 120.0).abs() < 0.1,
+            "{name}: min_width floors the hug at 120, got {width}"
+        );
+    }
+
+    // Bounded row: the field hugs its content width on the main axis
+    // and the sibling sits directly behind it inside the row.
+    let outlined = Md3TextField::new("Name").variant(Md3TextFieldVariant::Outlined);
+    let (app, root, sibling) = spawn_panel(
+        &outlined,
+        Node {
+            width: Val::Px(280.0),
+            flex_direction: FlexDirection::Row,
+            ..Node::default()
+        },
+        true,
+    );
+    let sibling = sibling.expect("sibling box");
+    assert_eq!(
+        component::<Node>(&app, root).align_self,
+        AlignSelf::Auto,
+        "a row parent gets no stretch: the field keeps hugging on both axes"
+    );
+    let field_rect = rect_of(&app, root);
+    let sibling_rect = rect_of(&app, sibling);
+    assert!(
+        field_rect.width() > 0.0 && field_rect.width() < 240.0,
+        "row field hugs without claiming the row, got {}",
+        field_rect.width()
+    );
+    assert!(
+        (sibling_rect.min.x - field_rect.max.x).abs() < 0.1,
+        "sibling sits directly behind the field (field ends {}, sibling starts {})",
+        field_rect.max.x,
+        sibling_rect.min.x
+    );
+    assert!(
+        sibling_rect.max.x <= 280.1,
+        "sibling stays inside the row, ends at {}",
+        sibling_rect.max.x
+    );
+
+    // Unbounded row (the row itself hugs): the field keeps a real
+    // width instead of collapsing to zero.
+    let (app, root, sibling) = spawn_panel(
+        &outlined,
+        Node {
+            flex_direction: FlexDirection::Row,
+            ..Node::default()
+        },
+        true,
+    );
+    let sibling = sibling.expect("sibling box");
+    let field_width = rect_of(&app, root).width();
+    assert!(
+        field_width > 0.0,
+        "unbounded row field does not collapse, got {field_width}"
+    );
+    assert!(
+        rect_of(&app, sibling).max.x > field_width,
+        "sibling still follows the field in an unbounded row"
+    );
 }
 
 #[test]

@@ -1,5 +1,6 @@
 //! Builder and visual shell of a Material Design 3 text field.
 
+mod column_width;
 mod content_insets;
 mod outlined_label;
 mod theme_methods;
@@ -429,11 +430,17 @@ impl Md3TextField {
     /// The state can be edited directly; use the state's mutating methods to
     /// receive the semantic change events. The value child additionally mirrors
     /// the text into a native [`TextInput`] buffer (see [`Md3NativeTextInput`]).
+    ///
+    /// The returned root fills a bounded column's width (Flutter's
+    /// `TextField` takes the maximum width); `align_self: FlexStart`
+    /// on it restores the hug width, and in a row it hugs instead.
     #[allow(
         clippy::too_many_lines,
         reason = "cohesive spawn of the widget subtree and its observers"
     )]
     pub fn spawn(&self, parent: &mut ChildSpawnerCommands<'_>, theme: &Md3Theme) -> Entity {
+        // Captured for the deferred column-width stretch below.
+        let parent_entity = parent.target_entity();
         // WP-13/X3 spawn snapshot: RTL mirrors the content/footer rows
         // and right-justifies the value text (entity order is kept;
         // RowReverse produces the mirrored visual order).
@@ -689,6 +696,17 @@ impl Md3TextField {
         if disabled {
             entity.insert(Md3Disabled);
         }
+        // Full width in columns (Flutter parity): `_RenderDecoration`
+        // sizes to `constraints.maxWidth` and asserts on an unbounded
+        // width. The parent direction is only known at flush time, so
+        // this queue stretches the root across a column parent; a
+        // host `FlexStart` override, a definite host width and the
+        // builder min/max bounds still win. A row (or Node-less)
+        // parent keeps the hug size on both axes — no collapse to
+        // zero, no claiming siblings' space; widen with
+        // `flex_grow`/a width (Flutter's `Expanded` case).
+        let root_entity = entity.id();
+        column_width::stretch_root_in_column(entity.commands(), root_entity, parent_entity);
         // WP-5/T10: autofocus moves InputFocus once the spawn lands.
         if self.autofocus && !disabled {
             let focus_entity = entity.id();
