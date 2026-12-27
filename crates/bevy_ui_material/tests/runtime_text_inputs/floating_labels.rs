@@ -382,7 +382,14 @@ fn error_text_shakes_the_floating_label_for_167ms() {
     });
     settle(&mut app);
     let label = find_marked::<Md3TextFieldLabelText>(&app, field).expect("label");
-    assert!(translate_x(&app, label).abs() < EPSILON);
+    // The filled label transform carries Flutter's 4 dp `inputGap`
+    // past the container padding at rest (`input_decorator.dart:49,
+    // 1513-1519`); the shake offsets from that base.
+    assert!(
+        (translate_x(&app, label) - 4.0).abs() < EPSILON,
+        "resting label x is the input gap, got {}",
+        translate_x(&app, label)
+    );
 
     with_field_state(&mut app, field, |state| {
         state.error_text = "Required".to_owned();
@@ -405,8 +412,8 @@ fn error_text_shakes_the_floating_label_for_167ms() {
         motion.shake_offset_dp()
     );
     assert!(
-        translate_x(&app, label).abs() > 0.5,
-        "the label node carries the shake offset, got {}",
+        ((translate_x(&app, label) - 4.0) - motion.shake_offset_dp()).abs() < 1.0e-4,
+        "the label node carries the shake offset on its input-gap base, got {}",
         translate_x(&app, label)
     );
 
@@ -414,7 +421,7 @@ fn error_text_shakes_the_floating_label_for_167ms() {
     let motion = component::<Md3TextFieldMotion>(&app, field);
     assert!(!motion.is_shaking(), "the shake finishes after 167 ms");
     assert!(motion.shake_offset_dp().abs() < EPSILON);
-    assert!(translate_x(&app, label).abs() < EPSILON);
+    assert!((translate_x(&app, label) - 4.0).abs() < EPSILON);
 }
 
 /// Issue #20: the floated label of an outlined field must sit centred on the

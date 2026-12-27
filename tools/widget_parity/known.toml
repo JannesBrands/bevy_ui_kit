@@ -122,30 +122,12 @@ reason = "The kit field is only 68 dp wide (x 24 to 92); Flutter's fills the fre
 
 [[difference]]
 case = "textfield_filled"
-shot = "rest"
-area = [36, 45, 65, 59]
-shape = 157
-tone = 111.9
-hue = 2.0
-reason = "The label sits about 2 dp too far left."
-
-[[difference]]
-case = "textfield_filled"
-shot = "rest"
-area = [69, 47, 87, 59]
-shape = 157
-tone = 97.0
-hue = 1.9
-reason = "The label sits about 2 dp too far left."
-
-[[difference]]
-case = "textfield_filled"
 shot = "hover"
 area = [25, 23, 305, 82]
 shape = 224
 tone = 104.1
 hue = 2.7
-reason = "The kit field is only 68 dp wide (x 24 to 92); Flutter's fills the free width to x=303.5. The kit fill darkens less on hover than Flutter's."
+reason = "The kit field is only 68 dp wide (x 24 to 92); Flutter's fills the free width to x=303.5."
 
 [[difference]]
 case = "textfield_filled"
@@ -154,7 +136,7 @@ area = [18, 18, 305, 86]
 shape = 169
 tone = 152.8
 hue = 49.0
-reason = "The kit draws a thick focus ring around the whole narrow field (68 dp wide against Flutter's 280 dp, which only thickens its bottom indicator), and at 100 ms its label is already at the small floated size while Flutter's is still larger and travelling."
+reason = "The kit draws a thick focus ring around the whole narrow field (68 dp wide against Flutter's 280 dp, which only thickens its bottom indicator)."
 
 [[difference]]
 case = "textfield_filled"
@@ -199,7 +181,7 @@ area = [24, 22, 305, 81]
 shape = 169
 tone = 107.0
 hue = 47.0
-reason = "The kit outline box is only about 26 dp wide and the label overflows it; at 100 ms the kit label is already at the small floated size in the notch while Flutter's label is still larger and travelling."
+reason = "The kit outline box is only about 26 dp wide and the label overflows it."
 
 [[difference]]
 case = "textfield_outlined"
@@ -262,7 +244,7 @@ area = [36, 32, 73, 47]
 shape = 207
 tone = 94.3
 hue = 129.0
-reason = "The floated label sits about 2 dp too far left and too low."
+reason = "The floated label sits too low."
 
 [[difference]]
 case = "textfield_outlined_error"
@@ -289,7 +271,7 @@ area = [36, 18, 80, 31]
 shape = 229
 tone = 103.0
 hue = 129.0
-reason = "The notch label sits about 2.5 dp too far right."
+reason = "The floated label in the notch does not match Flutter's inside the kit's 103 dp wide box."
 
 [[difference]]
 case = "textfield_filled_disabled"
@@ -317,15 +299,6 @@ shape = 85
 tone = 55.9
 hue = 1.2
 reason = "The disabled value 'ada@example.com' is not visible at all inside the kit's narrow box; Flutter shows it in full."
-
-[[difference]]
-case = "textfield_outlined_disabled"
-shot = "rest"
-area = [40, 18, 54, 30]
-shape = 85
-tone = 36.9
-hue = 0.9
-reason = "The label starts about 2.5 dp too far right and crosses the kit box's right border at x=49.5 instead of sitting in a notch in a full-width field."
 
 [[difference]]
 case = "button_filled_disabled"

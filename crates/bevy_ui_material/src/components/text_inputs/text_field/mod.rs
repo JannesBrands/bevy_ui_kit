@@ -1013,6 +1013,7 @@ impl Md3TextField {
                                 label_font_size,
                                 label_color,
                                 label_offset,
+                                input_gap: super::decoration::input_gap_dp(filled, border_type),
                                 text_scale,
                                 label_token: (!disabled).then_some(label_token),
                                 themed_label: themed_colors.label,

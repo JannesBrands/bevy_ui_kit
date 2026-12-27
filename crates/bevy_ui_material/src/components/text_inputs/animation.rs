@@ -6,7 +6,7 @@ use bevy::ecs::hierarchy::{ChildOf, Children};
 use bevy::ecs::query::{Changed, Has, Or, With, Without};
 use bevy::ecs::system::{Commands, Local, Query, Res, ResMut};
 use bevy::ecs::world::World;
-use bevy::text::{FontSize, TextColor, TextFont};
+use bevy::text::{FontSize, LetterSpacing, TextColor, TextFont};
 use bevy::time::Time;
 use bevy::ui::widget::Text;
 use bevy::ui::{BackgroundColor, BorderColor, Node, UiRect, UiTransform, Val, Val2};
@@ -29,7 +29,7 @@ use super::markers::{
 };
 use super::motion::{
     LABEL_TRANSITION_SECS, Md3SearchAnchorMotion, Md3SearchViewMotion, Md3TextFieldMotion,
-    hint_target, label_is_floating, label_visual,
+    hint_target, label_is_floating, label_letter_spacing, label_visual,
 };
 use super::search_bar::{
     Md3SearchViewContent, Md3SearchViewRendered, Md3SearchViewRowFocus, Md3SearchViewSlot,
@@ -675,6 +675,7 @@ pub fn animate_text_field_visuals_system(
         (
             &mut TextColor,
             &mut TextFont,
+            Option<&mut LetterSpacing>,
             Option<&mut UiTransform>,
             Option<&mut ThemeColorAlpha>,
             Has<Md3TextFieldLabelText>,
@@ -693,6 +694,9 @@ pub fn animate_text_field_visuals_system(
     mut descendant_stack: Local<Vec<Entity>>,
 ) {
     let reduced_motion = theme.as_deref().is_some_and(|theme| theme.reduced_motion);
+    let rtl = theme
+        .as_deref()
+        .is_some_and(|theme| theme.direction.is_rtl());
     let scheme = theme.as_deref().map_or_else(
         || Md3Theme::default().color_scheme(),
         |theme| resolve_scheme(theme, scheme_cache.as_deref_mut()),
@@ -870,6 +874,22 @@ pub fn animate_text_field_visuals_system(
             }
         }
         let animate_label = disabled.is_none() && !state.is_error();
+        // Flutter lays the in-flow (filled) label out at
+        // `contentPadding.start + inputGap` and floats it from the
+        // same x (`input_decorator.dart:1513-1519, 1634`), so the
+        // transform carries the gap at every progress. The outlined
+        // label is absolute instead: `outlined_sync` owns its x from
+        // the shared geometry, so its base stays zero here.
+        let label_border = super::decoration::resolve_border_type(state, input_theme_data.as_ref());
+        let label_input_gap = if label_border.is_outline() {
+            0.0
+        } else {
+            let gap = super::decoration::input_gap_dp(
+                super::decoration::resolve_filled(state, input_theme_data.as_ref()),
+                label_border,
+            );
+            if rtl { -gap } else { gap }
+        };
         let (label_font_size, label_offset) = label_visual(motion.label_progress(), base_font_size);
         let shake_offset = motion.shake_offset_dp();
         let hint_visible = state.value.is_empty() && !state.label.is_empty();
@@ -880,6 +900,7 @@ pub fn animate_text_field_visuals_system(
             let Ok((
                 mut color,
                 mut font,
+                letter_spacing,
                 transform,
                 theme_alpha,
                 is_label,
@@ -901,11 +922,17 @@ pub fn animate_text_field_visuals_system(
                 if font.font_size != FontSize::Px(label_font_size) {
                     font.font_size = FontSize::Px(label_font_size);
                 }
+                if let Some(mut spacing) = letter_spacing {
+                    let desired = LetterSpacing::Px(label_letter_spacing(label_font_size));
+                    if *spacing != desired {
+                        *spacing = desired;
+                    }
+                }
                 if let Some(mut transform) = transform {
                     // The error shake translates the floating label
                     // horizontally (`_shakingLabelController`'s matrix
                     // transition) while the eased travel moves it vertically.
-                    let translation = Val2::px(shake_offset, label_offset);
+                    let translation = Val2::px(shake_offset + label_input_gap, label_offset);
                     if transform.translation != translation {
                         transform.translation = translation;
                     }
@@ -938,7 +965,25 @@ pub fn animate_text_field_visuals_system(
         // The filled-container hover tint is a black/white 4 % blend in
         // Flutter (`themeData.hoverColor`, `theme_data.dart:468`); in the
         // crate the scheme's `onSurface` is the same near-black/near-white.
-        let hover_color = scheme.on_surface.with_alpha(0.04 * motion.hover_progress);
+        // Flutter paints `alphaBlend(hover, fill)` in sRGB space
+        // (`input_decorator.dart:137`); Bevy blends the layer in linear
+        // space, where the same alpha darkens much less, so the layer
+        // alpha is re-solved per fill (see `hover_layer_color`).
+        let hover_base = input_theme_data
+            .as_ref()
+            .and_then(|theme_data| theme_data.hover_color)
+            .unwrap_or_else(|| scheme.on_surface.with_alpha(0.04));
+        let hover_fill = if state.decoration_enabled && disabled.is_none() {
+            super::decoration::input_fill_token_from(
+                input_theme_data.as_ref(),
+                state.is_error(),
+                super::decoration::resolve_filled(state, input_theme_data.as_ref()),
+            )
+            .map(|token| scheme.color(token))
+        } else {
+            None
+        };
+        let hover_color = hover_layer_color(hover_base, hover_fill, motion.hover_progress);
         visit_descendants(entity, &children, &mut descendant_stack, |child| {
             let Ok(mut background) = hover_layers.get_mut(child) else {
                 return;
@@ -1043,6 +1088,65 @@ fn text_field_border_endpoints(
         scheme.color(unfocused),
         scheme.color(SemanticToken::Primary),
     )
+}
+
+/// Resolves the hover-layer colour whose linear-space blend over
+/// `fill` equals Flutter's sRGB `alphaBlend` of the hover tint.
+///
+/// Flutter paints `Color.alphaBlend(hover, fill)` in sRGB space
+/// (`input_decorator.dart:137`), with the hover alpha tweening
+/// linearly from `0` to the hover colour's alpha over 15 ms
+/// (`input_decorator.dart:205-232`). Bevy composites the layer over
+/// the fill in linear space, where the same alpha of a near-black
+/// tint barely darkens a light fill, so the layer alpha that lands
+/// on the same painted colour is solved from the two endpoint
+/// colours: the least-squares alpha of `hover` over `fill` in linear
+/// space whose blend matches the sRGB blend. Without a fill (the
+/// field is not filled, or the decoration is off) Flutter's hover
+/// colour is transparent (`input_decorator.dart:2137-2142`).
+fn hover_layer_color(hover: Color, fill: Option<Color>, progress: f32) -> Color {
+    let hover_srgb = hover.to_srgba();
+    let alpha = (hover_srgb.alpha * progress.clamp(0.0, 1.0)).clamp(0.0, 1.0);
+    let Some(fill) = fill.filter(|_| alpha > 0.0) else {
+        return Color::Srgba(bevy::color::Srgba::new(
+            hover_srgb.red,
+            hover_srgb.green,
+            hover_srgb.blue,
+            0.0,
+        ));
+    };
+    let fill_srgb = fill.to_srgba();
+    let desired = Color::Srgba(bevy::color::Srgba::new(
+        alpha.mul_add(hover_srgb.red - fill_srgb.red, fill_srgb.red),
+        alpha.mul_add(hover_srgb.green - fill_srgb.green, fill_srgb.green),
+        alpha.mul_add(hover_srgb.blue - fill_srgb.blue, fill_srgb.blue),
+        1.0,
+    ))
+    .to_linear();
+    let hover_linear = hover.to_linear();
+    let fill_linear = fill.to_linear();
+    let mut numerator = 0.0_f32;
+    let mut denominator = 0.0_f32;
+    for (hover_c, fill_c, desired_c) in [
+        (hover_linear.red, fill_linear.red, desired.red),
+        (hover_linear.green, fill_linear.green, desired.green),
+        (hover_linear.blue, fill_linear.blue, desired.blue),
+    ] {
+        let delta = hover_c - fill_c;
+        numerator = delta.mul_add(desired_c - fill_c, numerator);
+        denominator = delta.mul_add(delta, denominator);
+    }
+    let layer_alpha = if denominator > f32::EPSILON {
+        (numerator / denominator).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    Color::Srgba(bevy::color::Srgba::new(
+        hover_srgb.red,
+        hover_srgb.green,
+        hover_srgb.blue,
+        layer_alpha,
+    ))
 }
 
 /// Linearly mixes two colours in the linear sRGB space.

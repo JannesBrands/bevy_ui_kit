@@ -1,13 +1,13 @@
 //! Layout of the text field with a label, compared with Flutter's
 //! `InputDecorator` (`test/material/input_decorator_test.dart`).
 
-use super::common::{text_field_container, tick};
-use super::helpers::{install_bundled_font, rect_of};
+use super::common::{component, text_field_container, tick};
+use super::helpers::{install_bundled_font, notch_segments, rect_of};
 use super::{blur, find_marked, focus};
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::input_focus::FocusCause;
-use bevy::text::TextLayoutInfo;
+use bevy::text::{LetterSpacing, TextLayoutInfo};
 use bevy::ui::{AlignItems, FlexDirection, Node, Val};
 use bevy_ui_material::Md3Theme;
 use bevy_ui_material::components::text_inputs::{
@@ -116,4 +116,76 @@ fn the_label_and_the_value_of_a_filled_field_are_where_flutter_has_them() {
         focus(&mut app, root, FocusCause::Navigated);
         settle(&mut app);
     }
+}
+
+/// The label starts at Flutter's content start — `contentPadding.start`
+/// (12 dp) plus the M3 `inputGap` (4 dp) — inline and floated, for
+/// both the filled and the outlined field, and the outlined notch gap
+/// opens `gapPadding` (4 dp) before it at 12 dp from the outer edge.
+///
+/// Sources: `_RenderDecoration` label layout
+/// (`input_decorator.dart:1513-1519`), the floated label keeping the
+/// inline x (`input_decorator.dart:1634`), `_kInputExtraPadding`
+/// (`input_decorator.dart:49`), and `borderGap.start`
+/// (`input_decorator.dart:1574-1578`).
+#[test]
+fn the_label_sits_at_flutter_content_start() {
+    let label_x = |app: &App, root: Entity| {
+        let label = find_marked::<Md3TextFieldLabelText>(app, root).expect("label");
+        rect_of(app, label).min.x - rect_of(app, text_field_container(app, root)).min.x
+    };
+
+    let (mut app, root) = spawn(&Md3TextField::new("Email"));
+    let inline = label_x(&app, root);
+    assert!(
+        (inline - 16.0).abs() < 0.6,
+        "filled inline label at {inline}, expected 16 from the container edge"
+    );
+    // `bodyLarge` tracking (0.5 sp, `typography.dart:2109`) scales
+    // with the animated font size: 0.5 dp inline, 0.375 dp floated.
+    let label = find_marked::<Md3TextFieldLabelText>(&app, root).expect("label");
+    let spacing = |app: &App| match component::<LetterSpacing>(app, label) {
+        LetterSpacing::Px(px) => px,
+        rem @ LetterSpacing::Rem(_) => {
+            panic!("expected px letter spacing, got {rem:?}")
+        }
+    };
+    assert!(
+        (spacing(&app) - 0.5).abs() < 1.0e-4,
+        "inline label tracking {}, expected 0.5",
+        spacing(&app)
+    );
+    focus(&mut app, root, FocusCause::Navigated);
+    settle(&mut app);
+    let floated = label_x(&app, root);
+    assert!(
+        (floated - 16.0).abs() < 0.6,
+        "filled floated label at {floated}, expected 16 from the container edge"
+    );
+    assert!(
+        (spacing(&app) - 0.375).abs() < 1.0e-4,
+        "floated label tracking {}, expected 0.375",
+        spacing(&app)
+    );
+
+    let (mut app, root) = spawn(&Md3TextField::new("Email").variant(Md3TextFieldVariant::Outlined));
+    let inline = label_x(&app, root);
+    assert!(
+        (inline - 16.0).abs() < 0.6,
+        "outlined inline label at {inline}, expected 16 from the container edge"
+    );
+    focus(&mut app, root, FocusCause::Navigated);
+    settle(&mut app);
+    let floated = label_x(&app, root);
+    assert!(
+        (floated - 16.0).abs() < 0.6,
+        "outlined floated label at {floated}, expected 16 from the container edge"
+    );
+    let container_x = rect_of(&app, text_field_container(&app, root)).min.x;
+    let segments = notch_segments(&app, root);
+    let gap_x = segments[1].1.min.x - container_x;
+    assert!(
+        (gap_x - 12.0).abs() < 0.6,
+        "notch gap at {gap_x}, expected 12 from the container edge"
+    );
 }

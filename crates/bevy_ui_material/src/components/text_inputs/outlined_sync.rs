@@ -75,11 +75,20 @@ pub(super) struct OutlinedLabelGeometry {
 
 /// Pure shared geometry for spawn and the runtime sync.
 ///
-/// Inline the label sits at the value start (`pad_start`), vertically
-/// centred in the shell. Floated it is centred on the top border
+/// Inline the label sits at the value start, vertically centred in
+/// the shell. Floated it is centred on the top border
 /// (`border_width / 2` from the outer edge, i.e. `-border_width / 2`
-/// from the padding-box top) and inset 4 dp into the gap
-/// (`pad_start + 4`, mirroring Flutter's 4 dp gap padding).
+/// from the padding-box top).
+///
+/// Horizontally the label does not travel: Flutter lays it out at
+/// `contentPadding.start + inputGap` from the container's outer start
+/// edge (`input_decorator.dart:1513-1519`) and floats it from that
+/// same x (`floatStartX = startX`, `input_decorator.dart:1634`), so
+/// in padding-box coordinates both positions are
+/// `pad_start + gap - border_width` (the padding box starts inside
+/// the border). The notch gap opens `gapPadding` (4 dp) before the
+/// label (`borderGap.start`, `input_decorator.dart:1574-1578`), i.e.
+/// at `pad_start - border_width` in the same coordinates.
 ///
 /// `label_height` is the text line height (the outlined label box
 /// equals its line box), `shell_height` the container's border-box
@@ -103,9 +112,9 @@ pub(super) const fn outlined_label_geometry(
     let floated_top = -(border_width + label_height) * 0.5;
     let top_delta = floated_top - inline_top;
     OutlinedLabelGeometry {
-        start: 8.0_f32.mul_add(progress, pad_start),
+        start: pad_start + super::decoration::INPUT_GAP_DP - border_width,
         top: top_delta.mul_add(progress, inline_top),
-        gap_start: pad_start + 4.0,
+        gap_start: pad_start - border_width,
         gap_width: full_gap_width * progress,
     }
 }
