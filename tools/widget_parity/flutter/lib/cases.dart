@@ -126,4 +126,82 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
       ],
     ),
   ),
+  'chip_assist': (_) =>
+      ActionChip(label: const Text('Calendar'), onPressed: () {}),
+  'chip_assist_disabled': (_) =>
+      ActionChip(label: const Text('Calendar'), onPressed: null),
+  'chip_filter': (_) {
+    bool selected = false;
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) => FilterChip(
+        label: const Text('Extras'),
+        selected: selected,
+        onSelected: (bool value) => setState(() => selected = value),
+      ),
+    );
+  },
+  'chip_filter_disabled': (_) =>
+      const FilterChip(label: Text('Extras'), selected: true, onSelected: null),
+  'chip_input': (_) {
+    bool selected = false;
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) => InputChip(
+        label: const Text('Ada'),
+        selected: selected,
+        onSelected: (bool value) => setState(() => selected = value),
+      ),
+    );
+  },
+  'chip_choice': (_) {
+    bool selected = true;
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) => ChoiceChip(
+        label: const Text('Sharks'),
+        selected: selected,
+        onSelected: (bool value) => setState(() => selected = value),
+      ),
+    );
+  },
+  'fab': (_) =>
+      FloatingActionButton(onPressed: () {}, child: const Icon(Icons.add)),
+  'fab_small': (_) => FloatingActionButton.small(
+    onPressed: () {},
+    child: const Icon(Icons.add),
+  ),
+  'fab_large': (_) => FloatingActionButton.large(
+    onPressed: () {},
+    child: const Icon(Icons.add),
+  ),
+  'fab_extended': (_) => FloatingActionButton.extended(
+    onPressed: () {},
+    icon: const Icon(Icons.add),
+    label: const Text('Create'),
+  ),
+  'fab_disabled': (_) =>
+      FloatingActionButton(onPressed: null, child: const Icon(Icons.add)),
+  'segmented_button': (_) {
+    Set<String> selected = <String>{'day'};
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) =>
+          SegmentedButton<String>(
+            segments: const <ButtonSegment<String>>[
+              ButtonSegment<String>(value: 'day', label: Text('Day')),
+              ButtonSegment<String>(value: 'week', label: Text('Week')),
+              ButtonSegment<String>(value: 'month', label: Text('Month')),
+            ],
+            selected: selected,
+            onSelectionChanged: (Set<String> value) =>
+                setState(() => selected = value),
+          ),
+    );
+  },
+  'segmented_button_disabled': (_) => SegmentedButton<String>(
+    segments: const <ButtonSegment<String>>[
+      ButtonSegment<String>(value: 'day', label: Text('Day')),
+      ButtonSegment<String>(value: 'week', label: Text('Week')),
+      ButtonSegment<String>(value: 'month', label: Text('Month')),
+    ],
+    selected: <String>{'day'},
+    onSelectionChanged: null,
+  ),
 };

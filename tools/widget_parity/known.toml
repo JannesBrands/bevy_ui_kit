@@ -435,3 +435,1209 @@ shape = 84
 tone = 14.8
 hue = 1.3
 reason = "Rasterization: label stems land about a pixel apart between the two renderers, so the covered pixels differ."
+
+[[difference]]
+case = "chip_assist"
+shot = "rest"
+area = [24, 28, 121, 68]
+shape = 51
+tone = 20.7
+hue = 2.7
+reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
+
+[[difference]]
+case = "chip_assist"
+shot = "rest"
+area = [41, 42, 102, 54]
+shape = 224
+tone = 93.0
+hue = 3.8
+reason = "Label rasterization: the kit sets the chip label at font weight 400 (TextFont default, chip/spawn.rs:628-631) where Flutter's labelLarge is 500, so the glyphs are thinner and cover fewer pixels; the darkest ink matches, the coverage does not."
+
+[[difference]]
+case = "chip_assist"
+shot = "hover"
+area = [24, 28, 121, 68]
+shape = 214
+tone = 81.7
+hue = 3.7
+reason = "Hover wash and chip height: at the same interior point the kit hover measures ~(235,229,237) against Flutter's ~(243,237,245), about twice the effective alpha, and the kit chip is 32 dp high against Flutter's 38 dp (chip/spawn.rs:353-358). The chip root carries both Md3RippleState and Md3StackedHighlights at the 0.08 hover token (chip/spawn.rs:256-283; foundations/state_layer.rs:18), so one wash appears to paint twice; the exact sync step is not identified here."
+
+[[difference]]
+case = "chip_assist"
+shot = "press_100ms"
+area = [24, 28, 121, 68]
+shape = 190
+tone = 107.0
+hue = 5.4
+reason = "Pressed wash: the kit assist chip darkens to ~(151,148,154) at its centre against Flutter's ~(221,218,222), an effective linear alpha near 0.5, far above the 0.10 pressed token (foundations/state_layer.rs:22) on the Md3RippleState plus Md3StackedHighlights stack the chip root carries (chip/spawn.rs:256-283); the input chip on the same stack matches Flutter, so the extra darkening is assist-specific and its exact sync step is not identified here. The chip is also 32 dp high against Flutter's 38 dp (chip/spawn.rs:353-358)."
+
+[[difference]]
+case = "chip_assist"
+shot = "released"
+area = [24, 28, 121, 68]
+shape = 214
+tone = 81.7
+hue = 3.7
+reason = "Hover wash and chip height: at the same interior point the kit hover measures ~(235,229,237) against Flutter's ~(243,237,245), about twice the effective alpha, and the kit chip is 32 dp high against Flutter's 38 dp (chip/spawn.rs:353-358). The chip root carries both Md3RippleState and Md3StackedHighlights at the 0.08 hover token (chip/spawn.rs:256-283; foundations/state_layer.rs:18), so one wash appears to paint twice; the exact sync step is not identified here."
+
+[[difference]]
+case = "chip_assist"
+shot = "left"
+area = [24, 28, 121, 68]
+shape = 51
+tone = 20.7
+hue = 2.7
+reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
+
+[[difference]]
+case = "chip_assist"
+shot = "left"
+area = [41, 42, 102, 54]
+shape = 224
+tone = 93.0
+hue = 3.8
+reason = "Label rasterization: the kit sets the chip label at font weight 400 (TextFont default, chip/spawn.rs:628-631) where Flutter's labelLarge is 500, so the glyphs are thinner and cover fewer pixels; the darkest ink matches, the coverage does not."
+
+[[difference]]
+case = "chip_assist_disabled"
+shot = "rest"
+area = [23, 28, 120, 68]
+shape = 51
+tone = 18.1
+hue = 1.0
+reason = "Disabled outline (`onSurface` at 12 %, toggles/common.rs:192-199) is composited in linear space by the kit renderer and renders lighter than Flutter's sRGB composite, and the border sits on the kit's 32 dp chip (chip/spawn.rs:353-358) instead of Flutter's 38 dp chip, ~3 dp inside at top and bottom."
+
+[[difference]]
+case = "chip_assist_disabled"
+shot = "rest"
+area = [41, 42, 102, 54]
+shape = 86
+tone = 39.4
+hue = 1.2
+reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer (disabled_content_color, toggles/common.rs:182-189): the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(167,162,169), and the label sits in the shorter 32 dp chip (chip/spawn.rs:353-358 against Flutter's 38 dp)."
+
+[[difference]]
+case = "chip_assist_disabled"
+shot = "hover"
+area = [23, 28, 120, 68]
+shape = 51
+tone = 18.1
+hue = 1.0
+reason = "Disabled outline (`onSurface` at 12 %, toggles/common.rs:192-199) is composited in linear space by the kit renderer and renders lighter than Flutter's sRGB composite, and the border sits on the kit's 32 dp chip (chip/spawn.rs:353-358) instead of Flutter's 38 dp chip, ~3 dp inside at top and bottom."
+
+[[difference]]
+case = "chip_assist_disabled"
+shot = "hover"
+area = [41, 42, 102, 54]
+shape = 86
+tone = 39.4
+hue = 1.2
+reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer (disabled_content_color, toggles/common.rs:182-189): the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(167,162,169), and the label sits in the shorter 32 dp chip (chip/spawn.rs:353-358 against Flutter's 38 dp)."
+
+[[difference]]
+case = "chip_filter"
+shot = "rest"
+area = [24, 28, 102, 68]
+shape = 51
+tone = 20.7
+hue = 2.8
+reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
+
+[[difference]]
+case = "chip_filter"
+shot = "rest"
+area = [41, 42, 84, 54]
+shape = 180
+tone = 77.0
+hue = 2.0
+reason = "Label rasterization: the kit sets the chip label at font weight 400 (TextFont default, chip/spawn.rs:628-631) where Flutter's labelLarge is 500, so the glyphs are thinner and cover fewer pixels; the darkest ink matches, the coverage does not."
+
+[[difference]]
+case = "chip_filter"
+shot = "select_30ms"
+area = [23, 28, 122, 68]
+shape = 180
+tone = 132.2
+hue = 19.6
+reason = "Selection animation colour/phase: the kit cross-fades the chip background over its 195 ms Md3SelectionTransition in linear space (toggles/transition.rs:59) and at 30 ms measures ~(245,240,247) at the sampled interior point where Flutter's fastOutSlowIn tween (chip.dart:1194-1199) already shows ~(232,222,248); the checkmark drawer (Interval tail, chip.dart:1062-1070) also lands at a different draw width."
+
+[[difference]]
+case = "chip_filter"
+shot = "select_100ms"
+area = [23, 28, 124, 68]
+shape = 162
+tone = 95.5
+hue = 18.7
+reason = "Selection animation colour/phase: at 100 ms the kit's linear-space cross-fade (Md3SelectionTransition, toggles/transition.rs:59) measures ~(219,211,231) at the sampled interior point, darker than the settled ~(232,222,248) both sides reach, where Flutter's fastOutSlowIn tween (chip.dart:1194-1199) is already near its end; the checkmark drawer width also differs (chip.dart:1062-1070)."
+
+[[difference]]
+case = "chip_filter"
+shot = "select_195ms"
+area = [23, 28, 124, 68]
+shape = 146
+tone = 92.1
+hue = 15.1
+reason = "Selection animation tail: at 195 ms the kit colour transition has settled but the checkmark/label position still differs from Flutter's (the drawer Interval ends at 195 ms, chip.dart:1062-1070; kit slot in chip/spawn.rs:456-491), over the area of the shorter 32 dp chip (chip/spawn.rs:353-358 against Flutter's 38 dp)."
+
+[[difference]]
+case = "chip_filter"
+shot = "selected"
+area = [23, 28, 124, 68]
+shape = 25
+tone = 25.0
+hue = 18.0
+reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
+
+[[difference]]
+case = "chip_filter"
+shot = "selected"
+area = [61, 41, 108, 54]
+shape = 160
+tone = 101.1
+hue = 6.0
+reason = "Label rasterization plus position: the kit label is weight 400 against Flutter's labelLarge 500 (chip/spawn.rs:628-631) and itstarts ~6 dp right, behind the kit checkmark slot whose glyph ink begins at x~43.5 against Flutter's x~37.5 (chip/spawn.rs:456-491)."
+
+[[difference]]
+case = "chip_filter"
+shot = "selected"
+area = [36, 43, 56, 53]
+shape = 160
+tone = 102.4
+hue = 6.2
+reason = "The kit checkmark glyph starts ~6 dp farther right than Flutter's (ink from x~43.5 against x~37.5 in the reference) and the label follows it; the kit draws the check as an 18 dp text glyph in the leading slot (chip/spawn.rs:456-491) whose advance and slot gap do not match Flutter's checkmark layout in chip.dart, and the exact inset constant is not isolated here."
+
+[[difference]]
+case = "chip_filter"
+shot = "hover_selected"
+area = [23, 28, 124, 68]
+shape = 37
+tone = 30.4
+hue = 17.3
+reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
+
+[[difference]]
+case = "chip_filter"
+shot = "hover_selected"
+area = [61, 40, 108, 54]
+shape = 150
+tone = 90.8
+hue = 5.6
+reason = "Label rasterization plus position: the kit label is weight 400 against Flutter's labelLarge 500 (chip/spawn.rs:628-631) and itstarts ~6 dp right, behind the kit checkmark slot whose glyph ink begins at x~43.5 against Flutter's x~37.5 (chip/spawn.rs:456-491)."
+
+[[difference]]
+case = "chip_filter"
+shot = "hover_selected"
+area = [37, 43, 56, 53]
+shape = 150
+tone = 91.9
+hue = 5.2
+reason = "The kit checkmark glyph starts ~6 dp farther right than Flutter's (ink from x~43.5 against x~37.5 in the reference) and the label follows it; the kit draws the check as an 18 dp text glyph in the leading slot (chip/spawn.rs:456-491) whose advance and slot gap do not match Flutter's checkmark layout in chip.dart, and the exact inset constant is not isolated here."
+
+[[difference]]
+case = "chip_filter"
+shot = "press_selected_100ms"
+area = [23, 28, 125, 70]
+shape = 142
+tone = 87.6
+hue = 15.7
+reason = "Pressed wash on the selected colour plus chip height: at the sampled interior point the kit measures ~(201,192,215) against Flutter's ~(210,205,218), and the kit chip is 32 dp high against Flutter's 38 dp (chip/spawn.rs:353-358), so borders and wash differ over the whole chip area."
+
+[[difference]]
+case = "chip_filter"
+shot = "deselect_30ms"
+area = [23, 28, 125, 69]
+shape = 152
+tone = 99.4
+hue = 51.2
+reason = "Deselection animation colour/phase: at 30 ms the kit cross-fade still measures ~(194,185,207) at the sampled interior point where Flutter's reverse tween (chip.dart:1194-1199) is already back at ~(232,227,233) (surface with border), and the checkmark drawer reverse (chip.dart:1062-1070) is at a different width."
+
+[[difference]]
+case = "chip_filter"
+shot = "deselect_100ms"
+area = [24, 28, 125, 68]
+shape = 180
+tone = 145.9
+hue = 48.9
+reason = "Deselection animation colour/phase: at 100 ms the kit chip has darkened to ~(146,141,149) at the sampled interior point with the checkmark still fully drawn, where Flutter's reverse tween (chip.dart:1194-1199) is already back at ~(226,222,227); the kit cross-fades the background over its 195 ms Md3SelectionTransition in linear space (toggles/transition.rs:59) and darkens mid-transition instead of fading straight to transparent/surface, and the checkmark drawer reverse lands differently (chip.dart:1062-1070)."
+
+[[difference]]
+case = "chip_filter"
+shot = "deselect_195ms"
+area = [24, 28, 102, 68]
+shape = 155
+tone = 62.3
+hue = 2.6
+reason = "Deselection animation tail: at 195 ms the kit colour has settled back but the checkmark/label geometry still differs (drawer reverse ends at 195 ms, chip.dart:1062-1070; kit slot chip/spawn.rs:456-491), over the shorter 32 dp chip (chip/spawn.rs:353-358 against Flutter's 38 dp)."
+
+[[difference]]
+case = "chip_filter"
+shot = "deselected"
+area = [24, 28, 102, 68]
+shape = 51
+tone = 24.9
+hue = 2.6
+reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
+
+[[difference]]
+case = "chip_filter"
+shot = "deselected"
+area = [39, 40, 84, 54]
+shape = 170
+tone = 68.7
+hue = 1.9
+reason = "Label rasterization: the kit sets the chip label at font weight 400 (TextFont default, chip/spawn.rs:628-631) where Flutter's labelLarge is 500, so the glyphs are thinner and cover fewer pixels; the darkest ink matches, the coverage does not."
+
+[[difference]]
+case = "chip_filter_disabled"
+shot = "rest"
+area = [23, 28, 122, 68]
+shape = 89
+tone = 61.3
+hue = 2.0
+reason = "Disabled selected container and ink are `onSurface` at 12 % / 38 % composited in linear space (chip/tokens.rs:75-77; toggles/common.rs:182-199): the container measures ~(239,234,241) against Flutter's sRGB composite ~(226,220,228) and the darkest label pixel ~(194,190,196) against ~(150,146,152); the chip is also 32 dp high against Flutter's 38 dp (chip/spawn.rs:353-358)."
+
+[[difference]]
+case = "chip_filter_disabled"
+shot = "hover"
+area = [23, 28, 122, 68]
+shape = 89
+tone = 61.3
+hue = 2.0
+reason = "Disabled selected container and ink are `onSurface` at 12 % / 38 % composited in linear space (chip/tokens.rs:75-77; toggles/common.rs:182-199): the container measures ~(239,234,241) against Flutter's sRGB composite ~(226,220,228) and the darkest label pixel ~(194,190,196) against ~(150,146,152); the chip is also 32 dp high against Flutter's 38 dp (chip/spawn.rs:353-358)."
+
+[[difference]]
+case = "chip_input"
+shot = "rest"
+area = [24, 28, 86, 68]
+shape = 51
+tone = 20.4
+hue = 2.7
+reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
+
+[[difference]]
+case = "chip_input"
+shot = "rest"
+area = [40, 42, 68, 53]
+shape = 180
+tone = 64.7
+hue = 1.7
+reason = "Label rasterization: the kit sets the chip label at font weight 400 (TextFont default, chip/spawn.rs:628-631) where Flutter's labelLarge is 500, so the glyphs are thinner and cover fewer pixels; the darkest ink matches, the coverage does not."
+
+[[difference]]
+case = "chip_input"
+shot = "hover"
+area = [24, 28, 86, 68]
+shape = 51
+tone = 24.1
+hue = 2.4
+reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
+
+[[difference]]
+case = "chip_input"
+shot = "hover"
+area = [40, 42, 68, 53]
+shape = 166
+tone = 57.3
+hue = 1.6
+reason = "Label rasterization: the kit sets the chip label at font weight 400 (TextFont default, chip/spawn.rs:628-631) where Flutter's labelLarge is 500, so the glyphs are thinner and cover fewer pixels; the darkest ink matches, the coverage does not."
+
+[[difference]]
+case = "chip_input"
+shot = "press_100ms"
+area = [24, 28, 86, 68]
+shape = 52
+tone = 28.5
+hue = 2.8
+reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
+
+[[difference]]
+case = "chip_input"
+shot = "press_100ms"
+area = [40, 39, 68, 58]
+shape = 154
+tone = 49.3
+hue = 4.6
+reason = "Label rasterization: the kit sets the chip label at font weight 400 (TextFont default, chip/spawn.rs:628-631) where Flutter's labelLarge is 500, so the glyphs are thinner and cover fewer pixels; the darkest ink matches, the coverage does not."
+
+[[difference]]
+case = "chip_input"
+shot = "select_30ms"
+area = [23, 28, 109, 68]
+shape = 180
+tone = 107.3
+hue = 12.9
+reason = "Selection animation colour/phase: at 30 ms the kit cross-fade (Md3SelectionTransition, toggles/transition.rs:59) measures ~(210,205,213) at the sampled interior point against Flutter's ~(217,210,225) from its fastOutSlowIn tween (chip.dart:1194-1199), and the checkmark drawer (Interval tail, chip.dart:1062-1070) is at a different draw width."
+
+[[difference]]
+case = "chip_input"
+shot = "select_100ms"
+area = [24, 28, 110, 68]
+shape = 140
+tone = 84.8
+hue = 37.3
+reason = "Selection animation colour/phase: at 100 ms the kit's linear-space cross-fade (Md3SelectionTransition, toggles/transition.rs:59) measures ~(192,184,203) at the sampled interior point, darker than Flutter's ~(214,208,223) and darker than the settled selected colour both sides reach; the checkmark drawer width also differs (chip.dart:1062-1070)."
+
+[[difference]]
+case = "chip_input"
+shot = "selected"
+area = [23, 28, 109, 68]
+shape = 37
+tone = 30.4
+hue = 17.3
+reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
+
+[[difference]]
+case = "chip_input"
+shot = "selected"
+area = [61, 41, 93, 54]
+shape = 150
+tone = 103.5
+hue = 5.6
+reason = "Label rasterization plus position: the kit label is weight 400 against Flutter's labelLarge 500 (chip/spawn.rs:628-631) and itstarts ~6 dp right, behind the kit checkmark slot whose glyph ink begins at x~43.5 against Flutter's x~37.5 (chip/spawn.rs:456-491)."
+
+[[difference]]
+case = "chip_input"
+shot = "selected"
+area = [37, 43, 56, 53]
+shape = 128
+tone = 78.8
+hue = 33.2
+reason = "The kit checkmark glyph starts ~6 dp farther right than Flutter's (ink from x~43.5 against x~37.5 in the reference) and the label follows it; the kit draws the check as an 18 dp text glyph in the leading slot (chip/spawn.rs:456-491) whose advance and slot gap do not match Flutter's checkmark layout in chip.dart, and the exact inset constant is not isolated here. The input checkmark colour role matches Flutter's (primary when selected, input_chip.dart:320-324 on both sides); only the glyph position/coverage differs."
+
+[[difference]]
+case = "chip_input"
+shot = "deselect_100ms"
+area = [24, 28, 110, 68]
+shape = 180
+tone = 113.6
+hue = 5.7
+reason = "Deselection animation colour/phase: at 100 ms the kit cross-fade (Md3SelectionTransition, toggles/transition.rs:59) measures ~(207,201,210) at the sampled interior point where Flutter's reverse tween (chip.dart:1194-1199) is already back at ~(235,230,237); the checkmark drawer reverse also lands differently (chip.dart:1062-1070)."
+
+[[difference]]
+case = "chip_input"
+shot = "deselected"
+area = [24, 28, 86, 68]
+shape = 51
+tone = 24.1
+hue = 2.4
+reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
+
+[[difference]]
+case = "chip_input"
+shot = "deselected"
+area = [40, 42, 68, 53]
+shape = 166
+tone = 57.3
+hue = 1.6
+reason = "Label rasterization: the kit sets the chip label at font weight 400 (TextFont default, chip/spawn.rs:628-631) where Flutter's labelLarge is 500, so the glyphs are thinner and cover fewer pixels; the darkest ink matches, the coverage does not."
+
+[[difference]]
+case = "chip_choice"
+shot = "rest"
+area = [23, 28, 126, 68]
+shape = 25
+tone = 25.0
+hue = 18.0
+reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
+
+[[difference]]
+case = "chip_choice"
+shot = "rest"
+area = [58, 41, 108, 54]
+shape = 160
+tone = 111.7
+hue = 6.1
+reason = "Label rasterization plus position: the kit label is weight 400 against Flutter's labelLarge 500 (chip/spawn.rs:628-631) and itstarts ~6 dp right, behind the kit checkmark slot whose glyph ink begins at x~43.5 against Flutter's x~37.5 (chip/spawn.rs:456-491)."
+
+[[difference]]
+case = "chip_choice"
+shot = "rest"
+area = [34, 43, 50, 53]
+shape = 160
+tone = 44.8
+hue = 5.6
+reason = "The kit checkmark glyph starts ~6 dp farther right than Flutter's (ink from x~43.5 against x~37.5 in the reference) and the label follows it; the kit draws the check as an 18 dp text glyph in the leading slot (chip/spawn.rs:456-491) whose advance and slot gap do not match Flutter's checkmark layout in chip.dart, and the exact inset constant is not isolated here."
+
+[[difference]]
+case = "chip_choice"
+shot = "hover"
+area = [23, 28, 126, 68]
+shape = 34
+tone = 34.0
+hue = 17.0
+reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows."
+
+[[difference]]
+case = "chip_choice"
+shot = "hover"
+area = [58, 41, 108, 54]
+shape = 150
+tone = 101.9
+hue = 6.0
+reason = "Label rasterization plus position: the kit label is weight 400 against Flutter's labelLarge 500 (chip/spawn.rs:628-631) and itstarts ~6 dp right, behind the kit checkmark slot whose glyph ink begins at x~43.5 against Flutter's x~37.5 (chip/spawn.rs:456-491)."
+
+[[difference]]
+case = "chip_choice"
+shot = "hover"
+area = [34, 43, 49, 53]
+shape = 150
+tone = 41.3
+hue = 5.2
+reason = "The kit checkmark glyph starts ~6 dp farther right than Flutter's (ink from x~43.5 against x~37.5 in the reference) and the label follows it; the kit draws the check as an 18 dp text glyph in the leading slot (chip/spawn.rs:456-491) whose advance and slot gap do not match Flutter's checkmark layout in chip.dart, and the exact inset constant is not isolated here."
+
+[[difference]]
+case = "chip_choice"
+shot = "press_100ms"
+area = [23, 28, 127, 70]
+shape = 142
+tone = 90.3
+hue = 13.3
+reason = "Pressed wash on the selected colour plus chip height: at the sampled interior point the kit measures ~(201,192,215) against Flutter's ~(210,205,218), and the kit chip is 32 dp high against Flutter's 38 dp (chip/spawn.rs:353-358), so borders and wash differ over the whole chip area."
+
+[[difference]]
+case = "chip_choice"
+shot = "deselect_30ms"
+area = [23, 28, 124, 69]
+shape = 149
+tone = 64.7
+hue = 32.4
+reason = "Deselection animation colour/phase: at 30 ms the kit cross-fade still measures ~(194,185,207) at the sampled interior point where Flutter's reverse tween (chip.dart:1194-1199) is already back at ~(232,227,233) (surface with border), and the checkmark drawer reverse (chip.dart:1062-1070) is at a different width."
+
+[[difference]]
+case = "chip_choice"
+shot = "deselect_100ms"
+area = [24, 28, 121, 68]
+shape = 153
+tone = 129.2
+hue = 51.0
+reason = "Deselection animation colour/phase: at 100 ms the kit chip has darkened to ~(146,141,152) at the sampled interior point with the checkmark still fully drawn, where Flutter's reverse tween (chip.dart:1194-1199) is already back at ~(226,222,227); the kit cross-fades the background over its 195 ms Md3SelectionTransition in linear space (toggles/transition.rs:59) and darkens mid-transition instead of fading straight to transparent/surface, and the checkmark drawer reverse lands differently (chip.dart:1062-1070)."
+
+[[difference]]
+case = "chip_choice"
+shot = "deselected"
+area = [24, 28, 106, 68]
+shape = 170
+tone = 101.8
+hue = 2.6
+reason = "The kit paints the chip 32 dp high (chip/spawn.rs:353-358, the fixed `_kChipHeight` floor) while Flutter's painted chip measures 38 dp high in the reference (y 29..67: vertical padding plus label height over the 32 dp floor, chip.dart:1837-1841), so the borders sit ~3 dp inside Flutter's at top and bottom; the kit chip is also ~3 dp narrower because its label is set at weight 400 (TextFont default, chip/spawn.rs:628-631) instead of labelLarge 500, narrowing the glyph run the width follows. The label in this area is also weight 400 against Flutter's 500 (chip/spawn.rs:628-631)."
+
+[[difference]]
+case = "fab"
+shot = "hover"
+area = [34, 81, 40, 82]
+shape = 5
+tone = 7.5
+hue = 0.4
+reason = "Shadow falloff below the bottom corners at hover elevation: the kit shadow is up to ~8/255 too light there, Bevy's separable rounded-box-shadow losing coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries above)."
+
+[[difference]]
+case = "fab"
+shot = "hover"
+area = [64, 81, 70, 82]
+shape = 5
+tone = 7.5
+hue = 0.4
+reason = "Shadow falloff below the bottom corners at hover elevation: the kit shadow is up to ~8/255 too light there, Bevy's separable rounded-box-shadow losing coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries above)."
+
+[[difference]]
+case = "fab"
+shot = "press_100ms"
+area = [24, 24, 80, 80]
+shape = 19
+tone = 7.1
+hue = 11.8
+reason = "Rasterization: at 100 ms both sides show the pressed splash speckle, but the speckles land on different pixels and the FAB mean hue differs by ~10; geometry and settled colour match (rest matches, hover only differs below the bottom corners)."
+
+[[difference]]
+case = "fab"
+shot = "released"
+area = [34, 81, 40, 82]
+shape = 5
+tone = 7.5
+hue = 0.4
+reason = "Shadow falloff below the bottom corners at hover elevation: the kit shadow is up to ~8/255 too light there, Bevy's separable rounded-box-shadow losing coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries above)."
+
+[[difference]]
+case = "fab"
+shot = "released"
+area = [64, 81, 70, 82]
+shape = 5
+tone = 7.5
+hue = 0.4
+reason = "Shadow falloff below the bottom corners at hover elevation: the kit shadow is up to ~8/255 too light there, Bevy's separable rounded-box-shadow losing coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries above)."
+
+[[difference]]
+case = "fab_small"
+shot = "press_100ms"
+area = [28, 28, 68, 68]
+shape = 16
+tone = 7.6
+hue = 9.3
+reason = "Rasterization: at 100 ms both sides show the pressed splash speckle, but the speckles land on different pixels and the FAB mean hue differs by ~10; geometry and settled colour match (rest matches, hover only differs below the bottom corners)."
+
+[[difference]]
+case = "fab_large"
+shot = "press_100ms"
+area = [24, 24, 120, 120]
+shape = 19
+tone = 8.9
+hue = 10.2
+reason = "Rasterization: at 100 ms both sides show the pressed splash speckle, but the speckles land on different pixels and the FAB mean hue differs by ~10; geometry and settled colour match (rest matches, hover only differs below the bottom corners)."
+
+[[difference]]
+case = "fab_extended"
+shot = "hover"
+area = [34, 81, 40, 82]
+shape = 5
+tone = 7.4
+hue = 0.6
+reason = "Shadow falloff below the bottom corners at hover elevation: the kit shadow is up to ~8/255 too light there, Bevy's separable rounded-box-shadow losing coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries above)."
+
+[[difference]]
+case = "fab_extended"
+shot = "press_100ms"
+area = [24, 24, 137, 80]
+shape = 18
+tone = 10.4
+hue = 11.9
+reason = "Rasterization: at 100 ms both sides show the pressed splash speckle, but the speckles land on different pixels and the FAB mean hue differs by ~10; geometry and settled colour match (rest matches, hover only differs below the bottom corners)."
+
+[[difference]]
+case = "fab_extended"
+shot = "released"
+area = [34, 81, 40, 82]
+shape = 5
+tone = 7.4
+hue = 0.6
+reason = "Shadow falloff below the bottom corners at hover elevation: the kit shadow is up to ~8/255 too light there, Bevy's separable rounded-box-shadow losing coverage below the bottom corners where Flutter's SDF blur grows the corner radius with the blur (same mechanism as the card_elevation_12 entries above)."
+
+[[difference]]
+case = "segmented_button"
+shot = "rest"
+area = [240, 27, 266, 69]
+shape = 131
+tone = 50.2
+hue = 1.7
+reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+
+[[difference]]
+case = "segmented_button"
+shot = "rest"
+area = [194, 41, 247, 54]
+shape = 224
+tone = 164.2
+hue = 4.0
+reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
+
+[[difference]]
+case = "segmented_button"
+shot = "rest"
+area = [176, 29, 186, 67]
+shape = 131
+tone = 37.4
+hue = 1.7
+reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+
+[[difference]]
+case = "segmented_button"
+shot = "rest"
+area = [120, 42, 163, 54]
+shape = 224
+tone = 173.3
+hue = 4.0
+reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
+
+[[difference]]
+case = "segmented_button"
+shot = "rest"
+area = [100, 29, 106, 67]
+shape = 131
+tone = 45.6
+hue = 17.3
+reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+
+[[difference]]
+case = "segmented_button"
+shot = "rest"
+area = [62, 42, 89, 56]
+shape = 135
+tone = 24.6
+hue = 2.7
+reason = "Checkmark/label rasterization in the selected segment: the kit leading-slot check glyph (segmented_spawn.rs) and label sit ~1-2 dp right of Flutter's check icon and label (segmented_button.dart:562-566) and cover different pixels; segment fill and ink colours match."
+
+[[difference]]
+case = "segmented_button"
+shot = "rest"
+area = [38, 47, 43, 53]
+shape = 160
+tone = 32.0
+hue = 4.3
+reason = "Checkmark/label rasterization in the selected segment: the kit leading-slot check glyph (segmented_spawn.rs) and label sit ~1-2 dp right of Flutter's check icon and label (segmented_button.dart:562-566) and cover different pixels; segment fill and ink colours match."
+
+[[difference]]
+case = "segmented_button"
+shot = "hover_week"
+area = [240, 27, 266, 69]
+shape = 131
+tone = 50.2
+hue = 1.7
+reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+
+[[difference]]
+case = "segmented_button"
+shot = "hover_week"
+area = [176, 28, 186, 68]
+shape = 131
+tone = 49.6
+hue = 1.3
+reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+
+[[difference]]
+case = "segmented_button"
+shot = "hover_week"
+area = [194, 41, 247, 54]
+shape = 224
+tone = 164.2
+hue = 4.0
+reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
+
+[[difference]]
+case = "segmented_button"
+shot = "hover_week"
+area = [120, 42, 163, 54]
+shape = 206
+tone = 159.3
+hue = 4.0
+reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
+
+[[difference]]
+case = "segmented_button"
+shot = "hover_week"
+area = [100, 29, 106, 67]
+shape = 121
+tone = 37.3
+hue = 17.3
+reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+
+[[difference]]
+case = "segmented_button"
+shot = "hover_week"
+area = [62, 42, 89, 56]
+shape = 135
+tone = 24.6
+hue = 2.7
+reason = "Checkmark/label rasterization in the selected segment: the kit leading-slot check glyph (segmented_spawn.rs) and label sit ~1-2 dp right of Flutter's check icon and label (segmented_button.dart:562-566) and cover different pixels; segment fill and ink colours match."
+
+[[difference]]
+case = "segmented_button"
+shot = "hover_week"
+area = [38, 47, 43, 53]
+shape = 160
+tone = 32.0
+hue = 4.3
+reason = "Checkmark/label rasterization in the selected segment: the kit leading-slot check glyph (segmented_spawn.rs) and label sit ~1-2 dp right of Flutter's check icon and label (segmented_button.dart:562-566) and cover different pixels; segment fill and ink colours match."
+
+[[difference]]
+case = "segmented_button"
+shot = "press_week_100ms"
+area = [240, 27, 266, 69]
+shape = 131
+tone = 50.2
+hue = 1.7
+reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+
+[[difference]]
+case = "segmented_button"
+shot = "press_week_100ms"
+area = [176, 28, 186, 68]
+shape = 131
+tone = 57.1
+hue = 2.3
+reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+
+[[difference]]
+case = "segmented_button"
+shot = "press_week_100ms"
+area = [194, 41, 247, 54]
+shape = 224
+tone = 164.2
+hue = 4.0
+reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
+
+[[difference]]
+case = "segmented_button"
+shot = "press_week_100ms"
+area = [100, 29, 106, 67]
+shape = 121
+tone = 39.9
+hue = 17.3
+reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+
+[[difference]]
+case = "segmented_button"
+shot = "press_week_100ms"
+area = [120, 42, 163, 54]
+shape = 196
+tone = 152.0
+hue = 3.9
+reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
+
+[[difference]]
+case = "segmented_button"
+shot = "press_week_100ms"
+area = [62, 42, 89, 56]
+shape = 135
+tone = 24.6
+hue = 2.7
+reason = "Checkmark/label rasterization in the selected segment: the kit leading-slot check glyph (segmented_spawn.rs) and label sit ~1-2 dp right of Flutter's check icon and label (segmented_button.dart:562-566) and cover different pixels; segment fill and ink colours match."
+
+[[difference]]
+case = "segmented_button"
+shot = "press_week_100ms"
+area = [38, 47, 43, 53]
+shape = 160
+tone = 32.0
+hue = 4.3
+reason = "Checkmark/label rasterization in the selected segment: the kit leading-slot check glyph (segmented_spawn.rs) and label sit ~1-2 dp right of Flutter's check icon and label (segmented_button.dart:562-566) and cover different pixels; segment fill and ink colours match."
+
+[[difference]]
+case = "segmented_button"
+shot = "select_week_30ms"
+area = [25, 27, 273, 69]
+shape = 224
+tone = 164.2
+hue = 17.9
+reason = "Selection switch animation: the kit cross-fades segment colours (Md3ActionPaletteTransition, segmented_spawn.rs:763-785) — at 30 ms the Day segment still measures ~(217,208,231) where Flutter has already switched it to the unselected surface ~(249,243,251), and Flutter's Week segment already shows its wrapped label (segmented_button.dart:592-605) while the kit keeps one line."
+
+[[difference]]
+case = "segmented_button"
+shot = "select_week_100ms"
+area = [26, 27, 273, 69]
+shape = 224
+tone = 164.2
+hue = 15.0
+reason = "Selection switch animation: the kit cross-fades segment colours (Md3ActionPaletteTransition, segmented_spawn.rs:763-785) — at 30 ms the Day segment still measures ~(217,208,231) where Flutter has already switched it to the unselected surface ~(249,243,251), and Flutter's Week segment already shows its wrapped label (segmented_button.dart:592-605) while the kit keeps one line."
+
+[[difference]]
+case = "segmented_button"
+shot = "selected_week"
+area = [139, 27, 273, 69]
+shape = 224
+tone = 164.2
+hue = 17.0
+reason = "Flutter wraps the selected segment's label onto two lines ('We'/'ek'): the check icon and a Flexible label share the segment width (segmented_button.dart:592-605), squeezing the label once the check appears, while the kit reserves the checkmark slot in its uniform segment width (segmented.rs:332-334) and keeps 'Week' on one line; the group also stays at the kit's uniform 230.5 dp instead of Flutter's widened 248 dp. The area also covers the widened Flutter group against the kit's uniform width (segmented.rs:301-338)."
+
+[[difference]]
+case = "segmented_button"
+shot = "selected_week"
+area = [100, 28, 109, 68]
+shape = 131
+tone = 64.0
+hue = 18.0
+reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+
+[[difference]]
+case = "segmented_button"
+shot = "selected_week"
+area = [50, 41, 79, 61]
+shape = 224
+tone = 139.2
+hue = 4.0
+reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
+
+[[difference]]
+case = "segmented_button"
+shot = "selected_week"
+area = [116, 43, 135, 58]
+shape = 147
+tone = 84.8
+hue = 5.9
+reason = "Flutter wraps the selected segment's label onto two lines ('We'/'ek'): the check icon and a Flexible label share the segment width (segmented_button.dart:592-605), squeezing the label once the check appears, while the kit reserves the checkmark slot in its uniform segment width (segmented.rs:332-334) and keeps 'Week' on one line; the group also stays at the kit's uniform 230.5 dp instead of Flutter's widened 248 dp."
+
+[[difference]]
+case = "segmented_button"
+shot = "hover_day"
+area = [139, 27, 273, 69]
+shape = 224
+tone = 164.2
+hue = 18.0
+reason = "Flutter wraps the selected segment's label onto two lines ('We'/'ek'): the check icon and a Flexible label share the segment width (segmented_button.dart:592-605), squeezing the label once the check appears, while the kit reserves the checkmark slot in its uniform segment width (segmented.rs:332-334) and keeps 'Week' on one line; the group also stays at the kit's uniform 230.5 dp instead of Flutter's widened 248 dp. The area also covers the widened Flutter group against the kit's uniform width (segmented.rs:301-338)."
+
+[[difference]]
+case = "segmented_button"
+shot = "hover_day"
+area = [100, 29, 109, 67]
+shape = 121
+tone = 40.7
+hue = 18.0
+reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+
+[[difference]]
+case = "segmented_button"
+shot = "hover_day"
+area = [50, 41, 79, 61]
+shape = 206
+tone = 128.0
+hue = 4.0
+reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
+
+[[difference]]
+case = "segmented_button"
+shot = "hover_day"
+area = [116, 43, 135, 58]
+shape = 160
+tone = 92.4
+hue = 6.0
+reason = "Flutter wraps the selected segment's label onto two lines ('We'/'ek'): the check icon and a Flexible label share the segment width (segmented_button.dart:592-605), squeezing the label once the check appears, while the kit reserves the checkmark slot in its uniform segment width (segmented.rs:332-334) and keeps 'Week' on one line; the group also stays at the kit's uniform 230.5 dp instead of Flutter's widened 248 dp."
+
+[[difference]]
+case = "segmented_button"
+shot = "press_day_100ms"
+area = [139, 27, 273, 69]
+shape = 224
+tone = 164.2
+hue = 18.0
+reason = "Flutter wraps the selected segment's label onto two lines ('We'/'ek'): the check icon and a Flexible label share the segment width (segmented_button.dart:592-605), squeezing the label once the check appears, while the kit reserves the checkmark slot in its uniform segment width (segmented.rs:332-334) and keeps 'Week' on one line; the group also stays at the kit's uniform 230.5 dp instead of Flutter's widened 248 dp. The area also covers the widened Flutter group against the kit's uniform width (segmented.rs:301-338)."
+
+[[difference]]
+case = "segmented_button"
+shot = "press_day_100ms"
+area = [50, 41, 86, 66]
+shape = 183
+tone = 112.3
+hue = 3.4
+reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
+
+[[difference]]
+case = "segmented_button"
+shot = "press_day_100ms"
+area = [100, 29, 109, 67]
+shape = 121
+tone = 47.6
+hue = 19.0
+reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+
+[[difference]]
+case = "segmented_button"
+shot = "press_day_100ms"
+area = [116, 43, 135, 58]
+shape = 160
+tone = 92.4
+hue = 6.0
+reason = "Flutter wraps the selected segment's label onto two lines ('We'/'ek'): the check icon and a Flexible label share the segment width (segmented_button.dart:592-605), squeezing the label once the check appears, while the kit reserves the checkmark slot in its uniform segment width (segmented.rs:332-334) and keeps 'Week' on one line; the group also stays at the kit's uniform 230.5 dp instead of Flutter's widened 248 dp."
+
+[[difference]]
+case = "segmented_button"
+shot = "selected_day"
+area = [240, 27, 266, 69]
+shape = 131
+tone = 50.2
+hue = 1.7
+reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+
+[[difference]]
+case = "segmented_button"
+shot = "selected_day"
+area = [194, 41, 247, 54]
+shape = 224
+tone = 164.2
+hue = 4.0
+reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
+
+[[difference]]
+case = "segmented_button"
+shot = "selected_day"
+area = [176, 29, 186, 67]
+shape = 131
+tone = 37.4
+hue = 1.7
+reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+
+[[difference]]
+case = "segmented_button"
+shot = "selected_day"
+area = [120, 42, 163, 54]
+shape = 224
+tone = 173.3
+hue = 4.0
+reason = "Label position: the centred label sits left of Flutter's because the kit uses one uniform segment width for all segments (segmented.rs:301-338) while Flutter widens the selected segment and shrinks the others; the ink colour matches (darkest label pixel (74,68,88) on both sides in the enabled rest), only the position differs."
+
+[[difference]]
+case = "segmented_button"
+shot = "selected_day"
+area = [100, 28, 106, 68]
+shape = 131
+tone = 49.7
+hue = 16.3
+reason = "Segment geometry: the kit sizes every segment to one uniform width (the widest segment intrinsic, segmented.rs:301-338, applied at segmented_group_spawn.rs:223-239) where Flutter sizes each segment to its own intrinsic width, the selected segment wider; the kit group measures 230.5 dp against Flutter's 241 dp, so this divider/edge and everything after it sit several dp left."
+
+[[difference]]
+case = "segmented_button"
+shot = "selected_day"
+area = [62, 42, 89, 56]
+shape = 123
+tone = 22.4
+hue = 2.3
+reason = "Checkmark/label rasterization in the selected segment: the kit leading-slot check glyph (segmented_spawn.rs) and label sit ~1-2 dp right of Flutter's check icon and label (segmented_button.dart:562-566) and cover different pixels; segment fill and ink colours match."
+
+[[difference]]
+case = "segmented_button"
+shot = "selected_day"
+area = [38, 47, 43, 53]
+shape = 147
+tone = 29.3
+hue = 3.9
+reason = "Checkmark/label rasterization in the selected segment: the kit leading-slot check glyph (segmented_spawn.rs) and label sit ~1-2 dp right of Flutter's check icon and label (segmented_button.dart:562-566) and cover different pixels; segment fill and ink colours match."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "rest"
+area = [194, 41, 246, 54]
+shape = 85
+tone = 50.8
+hue = 1.2
+reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "rest"
+area = [120, 42, 163, 54]
+shape = 85
+tone = 66.6
+hue = 1.2
+reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "rest"
+area = [242, 27, 266, 69]
+shape = 27
+tone = 10.4
+hue = 0.4
+reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "rest"
+area = [183, 29, 186, 67]
+shape = 27
+tone = 11.4
+hue = 0.3
+reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "rest"
+area = [103, 29, 106, 67]
+shape = 27
+tone = 11.4
+hue = 0.1
+reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "rest"
+area = [62, 42, 87, 55]
+shape = 63
+tone = 26.6
+hue = 0.4
+reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "rest"
+area = [38, 45, 50, 53]
+shape = 85
+tone = 25.4
+hue = 0.7
+reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "hover_week"
+area = [194, 41, 246, 54]
+shape = 85
+tone = 50.8
+hue = 1.2
+reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "hover_week"
+area = [120, 42, 163, 54]
+shape = 85
+tone = 66.6
+hue = 1.2
+reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "hover_week"
+area = [242, 27, 266, 69]
+shape = 27
+tone = 10.4
+hue = 0.4
+reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "hover_week"
+area = [183, 29, 186, 67]
+shape = 27
+tone = 11.4
+hue = 0.3
+reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "hover_week"
+area = [103, 29, 106, 67]
+shape = 27
+tone = 11.4
+hue = 0.1
+reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "hover_week"
+area = [62, 42, 87, 55]
+shape = 63
+tone = 26.6
+hue = 0.4
+reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "hover_week"
+area = [38, 45, 50, 53]
+shape = 85
+tone = 25.4
+hue = 0.7
+reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "press_week_100ms"
+area = [194, 41, 246, 54]
+shape = 85
+tone = 50.8
+hue = 1.2
+reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "press_week_100ms"
+area = [120, 42, 163, 54]
+shape = 85
+tone = 66.6
+hue = 1.2
+reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "press_week_100ms"
+area = [242, 27, 266, 69]
+shape = 27
+tone = 10.4
+hue = 0.4
+reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "press_week_100ms"
+area = [183, 29, 186, 67]
+shape = 27
+tone = 11.4
+hue = 0.3
+reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "press_week_100ms"
+area = [103, 29, 106, 67]
+shape = 27
+tone = 11.4
+hue = 0.1
+reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "press_week_100ms"
+area = [62, 42, 87, 55]
+shape = 63
+tone = 26.6
+hue = 0.4
+reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "press_week_100ms"
+area = [38, 45, 50, 53]
+shape = 85
+tone = 25.4
+hue = 0.7
+reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "released_week"
+area = [194, 41, 246, 54]
+shape = 85
+tone = 50.8
+hue = 1.2
+reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "released_week"
+area = [120, 42, 163, 54]
+shape = 85
+tone = 66.6
+hue = 1.2
+reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "released_week"
+area = [242, 27, 266, 69]
+shape = 27
+tone = 10.4
+hue = 0.4
+reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "released_week"
+area = [183, 29, 186, 67]
+shape = 27
+tone = 11.4
+hue = 0.3
+reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "released_week"
+area = [103, 29, 106, 67]
+shape = 27
+tone = 11.4
+hue = 0.1
+reason = "Disabled 12 % outline composited in linear space renders lighter than Flutter's sRGB composite, and the edge sits left of Flutter's because the kit sizes all segments to one uniform width (segmented.rs:301-338) instead of per-segment intrinsic widths; the group measures 230.5 dp against Flutter's 264.5 dp outer width."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "released_week"
+area = [62, 42, 87, 55]
+shape = 63
+tone = 26.6
+hue = 0.4
+reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
+
+[[difference]]
+case = "segmented_button_disabled"
+shot = "released_week"
+area = [38, 45, 50, 53]
+shape = 85
+tone = 25.4
+hue = 0.7
+reason = "Disabled label ink is `onSurface` at 38 % composited in linear space by the kit renderer: the darkest label pixel measures ~(205,200,207) against Flutter's sRGB composite ~(168,163,170); the label is also shifted by the kit's uniform segment width (segmented.rs:301-338 against per-segment intrinsic widths in Flutter)."
