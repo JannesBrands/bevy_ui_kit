@@ -10,9 +10,9 @@ use bevy::ui::{BorderColor, BorderRadius, BoxShadow, ShadowStyle, UiRect, Val};
 
 use bevy_ui_material::{
     Md3Card, Md3CommonButton, Md3IconId, Md3TextField, Md3Theme, TypeScaleToken,
-    components::navigation::Md3Tabs, components::text_inputs::Md3TextFieldVariant,
-    md_elevated_button, md_filled_button, md_icon_button, md_outlined_button, md_text_button,
-    md_tonal_button,
+    components::navigation::Md3Tabs, components::navigation::destinations::Md3TabSpec,
+    components::text_inputs::Md3TextFieldVariant, md_elevated_button, md_filled_button,
+    md_icon_button, md_outlined_button, md_text_button, md_tonal_button,
 };
 
 /// Spawns the case widget as a child of the case root.
@@ -210,6 +210,20 @@ pub(crate) fn spawn_widget(
         // Flutter: DefaultTabController(length: 5, child: TabBar(
         // isScrollable: true, tabs: [Overview, Components, Typography,
         // Accessibility, Motion])).
+        // Flutter: DefaultTabController(length: 3, child: TabBar(
+        // tabs: [Tab(icon: Icon(Icons.add)),
+        // Tab(icon: Icon(Icons.star_border)),
+        // Tab(icon: Icon(Icons.favorite_border))])).
+        "tabs_primary_icon" => {
+            commands.entity(root).with_children(|parent| {
+                Md3Tabs::from_specs([
+                    Md3TabSpec::icon(Md3IconId::Add),
+                    Md3TabSpec::icon(Md3IconId::Star),
+                    Md3TabSpec::icon(Md3IconId::Favorite),
+                ])
+                .spawn(parent, theme);
+            });
+        }
         "tabs_scrollable" => {
             commands.entity(root).with_children(|parent| {
                 Md3Tabs::new([

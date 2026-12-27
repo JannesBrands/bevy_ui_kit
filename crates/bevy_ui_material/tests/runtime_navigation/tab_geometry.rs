@@ -127,10 +127,16 @@ fn tab_labels_spawn_at_the_title_small_w500_weight() {
 }
 
 #[test]
-fn tabs_icon_only_strips_paint_no_active_indicator() {
+fn tabs_icon_only_draw_label_and_tab_indicators_like_flutter() {
+    // Stock Flutter has no icon exception in `_getIndicator`
+    // (`material/tabs.dart:1588-1647`): primary defaults to label size
+    // (`:2798`), where the `Tab` widget is its 24 dp icon (`:610-618`,
+    // `:199-214`); secondary defaults to tab size (`:2877`).
+    use bevy_ui_material::components::navigation::Md3TabIndicatorSize;
     use bevy_ui_material::components::navigation::destinations::Md3TabSpec;
 
     let mut app = test_app_with_keyboard();
+    let scheme = app.world().resource::<Md3Theme>().color_scheme();
     let tabs = spawn_ui(&mut app, |parent, theme| {
         Md3Tabs::from_specs([
             Md3TabSpec::icon(Md3IconId::Home),
@@ -140,19 +146,137 @@ fn tabs_icon_only_strips_paint_no_active_indicator() {
     });
     app.update();
 
-    let item = tab_items(&mut app)
+    let items = tab_items(&mut app);
+    let indicator = indicator_of(&app, items[0].0).expect("primary icon indicator");
+    let node = app
+        .world()
+        .entity(indicator)
+        .get::<Node>()
+        .expect("primary icon indicator node");
+    assert_eq!(node.width, Val::Px(24.0), "label size = the 24 dp icon");
+    assert_eq!(node.height, Val::Px(3.0));
+    assert_eq!(node.border_radius, BorderRadius::px(3.0, 3.0, 0.0, 0.0));
+    assert_eq!(node.left, Val::Percent(50.0));
+    assert_eq!(node.margin.left, Val::Px(-12.0));
+    assert_eq!(node.bottom, Val::Px(0.0));
+    assert_eq!(
+        app.world()
+            .entity(indicator)
+            .get::<bevy::ui::BackgroundColor>()
+            .expect("selected icon indicator fill")
+            .0,
+        scheme.primary
+    );
+    let other = indicator_of(&app, items[1].0).expect("unselected icon indicator");
+    assert_eq!(
+        app.world()
+            .entity(other)
+            .get::<bevy::ui::BackgroundColor>()
+            .expect("unselected icon indicator fill")
+            .0,
+        bevy::color::Color::NONE
+    );
+
+    // The indicator animates between icon tabs like between text tabs:
+    // it starts on the outgoing tab's side and settles centred on the new
+    // tab at the icon width.
+    select_tab(&mut app, tabs, items[1].0);
+    let mut start_left = None;
+    for _ in 0..3 {
+        app.update();
+        start_left = indicator_left_px(
+            &app,
+            indicator_of(&app, items[1].0).expect("icon indicator"),
+        );
+        if start_left.is_some() {
+            break;
+        }
+    }
+    assert!(
+        start_left.expect("sliding icon indicator") < 0.0,
+        "the bar starts on the outgoing icon tab"
+    );
+    finish_tab_indicator(&mut app);
+    tick(&mut app, Duration::from_millis(100));
+    let settled = indicator_of(&app, items[1].0).expect("settled icon indicator");
+    let node = app
+        .world()
+        .entity(settled)
+        .get::<Node>()
+        .expect("settled icon indicator node");
+    assert_eq!(node.left, Val::Percent(50.0));
+    assert_eq!(node.width, Val::Px(24.0));
+
+    // Secondary defaults to tab size: the 2 dp line inset by the 16 dp
+    // label padding, square corners.
+    let secondary = spawn_ui(&mut app, |parent, theme| {
+        Md3Tabs::from_specs([
+            Md3TabSpec::icon(Md3IconId::Home),
+            Md3TabSpec::icon(Md3IconId::Star),
+        ])
+        .variant(Md3TabsVariant::Secondary)
+        .spawn(parent, theme)
+    });
+    app.update();
+    let secondary_items = tab_items(&mut app)
         .into_iter()
-        .find(|(entity, _)| {
+        .filter(|(entity, _)| {
             app.world()
                 .get::<ChildOf>(*entity)
-                .is_some_and(|parent| parent.parent() == tabs)
+                .is_some_and(|parent| parent.parent() == secondary)
         })
-        .expect("icon-only tab")
-        .0;
-    assert!(
-        indicator_of(&app, item).is_none(),
-        "the gallery's icon-only tabs use `BoxDecoration()` and paint no bar"
+        .collect::<Vec<_>>();
+    let secondary_indicator =
+        indicator_of(&app, secondary_items[0].0).expect("secondary icon indicator");
+    let node = app
+        .world()
+        .entity(secondary_indicator)
+        .get::<Node>()
+        .expect("secondary icon indicator node");
+    assert_eq!(node.left, Val::Px(16.0));
+    assert_eq!(node.right, Val::Px(16.0));
+    assert_eq!(node.width, Val::Auto);
+    assert_eq!(node.height, Val::Px(2.0));
+    assert_eq!(node.bottom, Val::Px(0.0));
+    assert_eq!(
+        app.world()
+            .entity(secondary_indicator)
+            .get::<bevy::ui::BackgroundColor>()
+            .expect("selected secondary icon fill")
+            .0,
+        scheme.primary
     );
+
+    // Explicit label size on a secondary icon strip narrows the line to
+    // the icon width instead of the tab width.
+    let secondary_label = spawn_ui(&mut app, |parent, theme| {
+        Md3Tabs::from_specs([
+            Md3TabSpec::icon(Md3IconId::Home),
+            Md3TabSpec::icon(Md3IconId::Star),
+        ])
+        .variant(Md3TabsVariant::Secondary)
+        .indicator_size(Md3TabIndicatorSize::Label)
+        .spawn(parent, theme)
+    });
+    app.update();
+    app.update();
+    let label_items = tab_items(&mut app)
+        .into_iter()
+        .filter(|(entity, _)| {
+            app.world()
+                .get::<ChildOf>(*entity)
+                .is_some_and(|parent| parent.parent() == secondary_label)
+        })
+        .collect::<Vec<_>>();
+    let label_indicator =
+        indicator_of(&app, label_items[0].0).expect("secondary label-size icon indicator");
+    let node = app
+        .world()
+        .entity(label_indicator)
+        .get::<Node>()
+        .expect("secondary label-size icon indicator node");
+    assert_eq!(node.width, Val::Px(24.0), "label size = the 24 dp icon");
+    assert_eq!(node.right, Val::Auto);
 }
 
 #[test]

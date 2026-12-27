@@ -89,6 +89,18 @@
       {"move": [48, 48]}, {"wait": 500}, {"shot": "hover"},
       {"down": [48, 48]}, {"wait": 100}, {"shot": "press_100ms"}
     ]},
+    {"id": "tabs_primary_icon", "size": [360, 96], "steps": [
+      {"shot": "rest"},
+      {"touch_down": [180, 48]}, {"touch_up": [180, 48]},
+      {"wait": 30}, {"shot": "slide_30ms"},
+      {"wait": 70}, {"shot": "slide_100ms"},
+      {"wait": 1000}, {"shot": "selected"},
+      {"touch_down": [284, 48]}, {"touch_up": [284, 48]},
+      {"wait": 100}, {"shot": "slide2_100ms"},
+      {"wait": 1000}, {"shot": "selected_three"},
+      {"touch_down": [76, 48]}, {"touch_up": [76, 48]},
+      {"wait": 1000}, {"shot": "selected_one"}
+    ]},
     {"id": "tabs_scrollable", "size": [360, 96], "steps": [
       {"shot": "rest"},
       {"touch_down": [180, 48]}, {"touch_up": [180, 48]}, {"wait": 100}, {"shot": "slide_100ms"},

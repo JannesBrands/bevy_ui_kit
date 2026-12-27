@@ -1272,7 +1272,8 @@ class _NavigationSectionState extends State<_NavigationSection> {
       for (var index = 0; index < labels.length; index++)
         if (withIcons && !showLabels)
           // The Rust icon-only tab centres its 24 dp icon 2 dp above the strip
-          // centre and draws no indicator at all.
+          // centre and draws the primary indicator below it, like stock
+          // Flutter's `_getIndicator` (no icon exception).
           Tab(
             height: 48,
             child: Padding(
@@ -1332,9 +1333,7 @@ class _NavigationSectionState extends State<_NavigationSection> {
     // The Rust primary indicator is a 24 dp bar with 3 dp top corners, the
     // secondary indicator is the full tab width (minus its 16 dp padding)
     // and square. They sit above the tab's own 8 dp bottom padding.
-    final Decoration indicator = withIcons && !showLabels
-        ? const BoxDecoration()
-        : secondary
+    final Decoration indicator = secondary
         ? UnderlineTabIndicator(
             borderSide: BorderSide(width: 2, color: scheme.primary),
             insets: const EdgeInsets.symmetric(horizontal: 16),

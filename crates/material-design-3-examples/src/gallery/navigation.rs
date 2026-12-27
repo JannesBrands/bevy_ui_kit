@@ -669,6 +669,7 @@ fn spawn_tabs(commands: &mut Commands, grid: Entity, theme: &Md3Theme) {
         .variant(Md3TabsVariant::Primary)
         .selected_index(0)
         .tab_height_dp(48.0)
+        .indicator_bottom_dp(12.0)
         .indicator_weight_dp(0.0)
         .divider_height_dp(0.0)
         .spawn(parent, theme);
