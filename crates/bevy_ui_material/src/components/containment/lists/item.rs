@@ -187,6 +187,11 @@ impl<A: Bundle<Effect: NoBundleEffect>> Md3ListItem<A> {
     }
 
     /// Sets the supporting text below the headline.
+    ///
+    /// Present supporting text raises a one-line spec to the two-line
+    /// height tier (72 dp, dense 64 dp), mirroring Flutter's
+    /// `(isThreeLine, subtitle != null)` tier switch
+    /// (`list_tile.dart:1499-1507`).
     #[must_use]
     pub fn supporting_text(mut self, supporting: impl Into<String>) -> Self {
         self.supporting = Some(supporting.into());
@@ -357,7 +362,7 @@ impl<A: Bundle<Effect: NoBundleEffect>> Md3ListItem<A> {
     )]
     pub fn spawn(self, parent: &mut ChildSpawnerCommands<'_>, theme: &Md3Theme) -> Entity {
         let Self {
-            spec,
+            mut spec,
             headline,
             supporting,
             leading,
@@ -376,6 +381,19 @@ impl<A: Bundle<Effect: NoBundleEffect>> Md3ListItem<A> {
             index,
             action,
         } = self;
+
+        // Flutter derives the height tier from the subtitle's presence, not
+        // from an explicit line count: `_defaultTileHeight` switches on
+        // `(isThreeLine, subtitle != null)` to 72 dp (dense 64 dp) for a
+        // two-line tile (`list_tile.dart:1499-1507`), and the baseline
+        // targets/compact check (`:1635-1662`) run against that target.
+        // A one-line spec carrying supporting text therefore resolves as
+        // two-line here; an explicit three-line spec or `minTileHeight`
+        // still wins (the tier switch keeps three-line first, and
+        // `target_height_dp` prefers the explicit minimum).
+        if supporting.is_some() && matches!(spec.lines, Md3ListItemLines::OneLine) {
+            spec.lines = Md3ListItemLines::TwoLine;
+        }
 
         let scheme = theme.color_scheme();
         // Selection never repaints the tile background: Flutter's M3
@@ -806,14 +824,21 @@ fn spawn_list_item_children(
         // (`2 * minVerticalPadding + titleHeight + subtitleHeight`,
         // `:1653-1655`) when that exceeds the tier minimum.
         let (align_self, margin, row_gap) = content_placement(text_offsets);
-        let mut content = child.spawn(Node {
-            flex_direction: FlexDirection::Column,
-            flex_grow: 1.0,
-            align_self,
-            margin,
-            row_gap,
-            ..Node::default()
-        });
+        // `Pickable::IGNORE`: a node without `Pickable` blocks lower
+        // entities in Bevy's picking backend, so the column must not
+        // take hover/press from the tile row (its texts already carry
+        // `Pickable::IGNORE` through `spawn_text`).
+        let mut content = child.spawn((
+            Node {
+                flex_direction: FlexDirection::Column,
+                flex_grow: 1.0,
+                align_self,
+                margin,
+                row_gap,
+                ..Node::default()
+            },
+            Pickable::IGNORE,
+        ));
         let content_entity = content.id();
         let mut headline_entity: Option<Entity> = None;
         let mut supporting_entity: Option<Entity> = None;

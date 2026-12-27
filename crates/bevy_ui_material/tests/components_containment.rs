@@ -369,9 +369,17 @@ fn list_items_enforce_height_tiers_and_slot_layout() {
     for (item, lines) in items.iter().copied().zip(Md3ListItemLines::ALL) {
         let node = app.world().get::<Node>(item).expect("item node");
         // The tier is a minimum height, not a tight height: content taller
-        // than the tier grows the tile (`list_tile.dart:1620`).
+        // than the tier grows the tile (`list_tile.dart:1620`). Flutter
+        // derives the tier from `(isThreeLine, subtitle != null)`
+        // (`list_tile.dart:1502-1506`), so a one-line spec carrying
+        // supporting text resolves to the two-line tier (72 dp).
+        let expected = if matches!(lines, Md3ListItemLines::OneLine) {
+            Md3ListItemLines::TwoLine.height_dp()
+        } else {
+            lines.height_dp()
+        };
         assert_eq!(node.height, Val::Auto);
-        assert_eq!(node.min_height, Val::Px(lines.height_dp()));
+        assert_eq!(node.min_height, Val::Px(expected));
         assert_eq!(children_of(&app, item).len(), 3);
         assert_eq!(
             app.world().get::<Md3ListItemIndex>(item),

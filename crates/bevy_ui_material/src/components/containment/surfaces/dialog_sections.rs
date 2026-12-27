@@ -375,11 +375,15 @@ pub(crate) fn spawn_dialog_supporting_section(
                 ..Node::default()
             })
             .with_children(|child| {
+                // Flutter's M3 `contentTextStyle` is `textTheme.bodyMedium`
+                // with no colour change (`dialog_defaults_m3.g.dart:42`);
+                // the light typography's body colour is `onSurface`
+                // (`typography.dart:231-238`), not `onSurfaceVariant`.
                 spawn_text(
                     child,
                     theme,
                     supporting,
-                    SemanticToken::OnSurfaceVariant,
+                    SemanticToken::OnSurface,
                     TypeScaleToken::BodyMedium,
                 );
             });

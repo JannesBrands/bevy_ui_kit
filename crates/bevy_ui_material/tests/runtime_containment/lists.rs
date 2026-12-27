@@ -1,5 +1,6 @@
 use super::common::{
-    children_of, close_enough, observe_selection, spawn_ui, spawn_ui_frame, test_app, tick,
+    children_of, close_enough, find_text, observe_selection, spawn_ui, spawn_ui_frame, test_app,
+    tick,
 };
 
 use super::{background_alpha, click_pointer, observe_activate, settle_frames, subtree};
@@ -12,6 +13,7 @@ use std::time::Duration;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::input_focus::tab_navigation::TabIndex;
+use bevy::picking::Pickable;
 
 use bevy::prelude::Node;
 
@@ -632,4 +634,73 @@ fn list_item_title_alignment_places_the_slots() {
     let bottom_slot = node_of(&app, leading_slot_of(&app, bottom));
     assert_eq!(bottom_slot.align_self, AlignSelf::FlexEnd);
     assert_eq!(bottom_slot.margin.bottom, Val::Px(8.0));
+}
+
+#[test]
+fn list_item_with_supporting_text_resolves_two_line_tier_and_passes_pointer_through_text() {
+    // Flutter derives the tile tier from `subtitle != null`: two-line
+    // tiles target 72 dp (dense 64 dp) with baselines at 32/52 dp
+    // (`list_tile.dart:1499-1507,1635-1645`), even when the builder did
+    // not pick a line count. The headline/supporting labels and their
+    // column must also stay out of picking (`Pickable::IGNORE`), or a
+    // pointer over the text takes hover from the tile row.
+    let mut app = test_app();
+    let item = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3ListItem::<()>::new()
+            .headline("Ada Lovelace")
+            .supporting_text("ada@example.com")
+            .spawn(parent, theme)
+    });
+
+    let tile_node = app.world().get::<Node>(item).expect("tile node");
+    assert_eq!(
+        tile_node.min_height,
+        Val::Px(72.0),
+        "supporting text raises the one-line default to the two-line tier"
+    );
+
+    // Direct children: [content column] (no slots spawned here).
+    let content = children_of(&app, item)
+        .into_iter()
+        .next()
+        .expect("content column");
+    assert_eq!(
+        app.world().get::<Pickable>(content),
+        Some(&Pickable::IGNORE),
+        "content column must not block tile picking"
+    );
+    assert_eq!(
+        app.world()
+            .get::<Node>(content)
+            .expect("content node")
+            .margin
+            .top,
+        Val::Px(13.5),
+        "non-compact two-line baseline offsets (targets 32/52 dp)"
+    );
+
+    for label in ["Ada Lovelace", "ada@example.com"] {
+        let text = find_text(&app, item, label).expect("label text entity");
+        assert_eq!(
+            app.world().get::<Pickable>(text),
+            Some(&Pickable::IGNORE),
+            "{label} must not take hover from the tile row"
+        );
+    }
+
+    let dense = spawn_ui_frame(&mut app, |parent, theme| {
+        Md3ListItem::<()>::new()
+            .headline("Dense item")
+            .supporting_text("Compact height tier")
+            .dense(true)
+            .spawn(parent, theme)
+    });
+    assert_eq!(
+        app.world()
+            .get::<Node>(dense)
+            .expect("dense tile node")
+            .min_height,
+        Val::Px(64.0),
+        "dense supporting text resolves the dense two-line tier"
+    );
 }
