@@ -9,10 +9,14 @@ use bevy::text::{Font, FontSize, FontSource, LetterSpacing, LineHeight, TextFont
 use bevy::ui::{BorderColor, BorderRadius, BoxShadow, ShadowStyle, UiRect, Val};
 
 use bevy_ui_material::{
-    Md3Card, Md3CommonButton, Md3IconId, Md3TextField, Md3Theme, TypeScaleToken,
-    components::navigation::Md3Tabs, components::navigation::destinations::Md3TabSpec,
-    components::text_inputs::Md3TextFieldVariant, md_elevated_button, md_filled_button,
-    md_icon_button, md_outlined_button, md_text_button, md_tonal_button,
+    Md3Card, Md3Chip, Md3ChipKind, Md3CommonButton, Md3ExtendedFab, Md3Fab, Md3IconId,
+    Md3SegmentedButton, Md3TextField, Md3Theme, TypeScaleToken,
+    components::actions::{Md3FabSize, Md3SegmentedButtonState},
+    components::navigation::Md3Tabs,
+    components::navigation::destinations::Md3TabSpec,
+    components::text_inputs::Md3TextFieldVariant,
+    md_elevated_button, md_filled_button, md_icon_button, md_outlined_button, md_text_button,
+    md_tonal_button,
 };
 
 /// Spawns the case widget as a child of the case root.
@@ -236,6 +240,86 @@ pub(crate) fn spawn_widget(
                 .scrollable(true)
                 .spawn(parent, theme);
             });
+        }
+        // Flutter: ActionChip(label: Text('Calendar'), onPressed: () {}),
+        // disabled with onPressed: null.
+        "chip_assist" => {
+            let _ = Md3Chip::new("Calendar", Md3ChipKind::Assist).spawn(commands, root, theme);
+        }
+        "chip_assist_disabled" => {
+            let _ = Md3Chip::new("Calendar", Md3ChipKind::Assist)
+                .disabled()
+                .spawn(commands, root, theme);
+        }
+        // Flutter: FilterChip(label: Text('Extras'), selected: <host state>,
+        // onSelected: <setState>); the host state starts unselected and the
+        // tap flips it, which runs the 195 ms select animation. The disabled
+        // case is selected: true with onSelected: null.
+        "chip_filter" => {
+            let _ = Md3Chip::new("Extras", Md3ChipKind::Filter).spawn(commands, root, theme);
+        }
+        "chip_filter_disabled" => {
+            let _ = Md3Chip::new("Extras", Md3ChipKind::Filter)
+                .selected(true)
+                .disabled()
+                .spawn(commands, root, theme);
+        }
+        // Flutter: InputChip(label: Text('Ada'), selected: <host state>,
+        // onSelected: <setState>), starting unselected.
+        "chip_input" => {
+            let _ = Md3Chip::new("Ada", Md3ChipKind::Input).spawn(commands, root, theme);
+        }
+        // Flutter: ChoiceChip(label: Text('Sharks'), selected: <host state>,
+        // onSelected: <setState>), starting selected.
+        "chip_choice" => {
+            let _ = Md3Chip::new("Sharks", Md3ChipKind::Choice)
+                .selected(true)
+                .spawn(commands, root, theme);
+        }
+        // Flutter: FloatingActionButton(onPressed: () {}, child:
+        // Icon(Icons.add)) in its standard, small and large sizes, the
+        // extended form with an add icon and a 'Create' label, and the
+        // disabled form with onPressed: null.
+        "fab" => {
+            let _ = Md3Fab::new(Md3IconId::Add).spawn(commands, root, theme);
+        }
+        "fab_small" => {
+            let _ = Md3Fab::new(Md3IconId::Add)
+                .size(Md3FabSize::Small)
+                .spawn(commands, root, theme);
+        }
+        "fab_large" => {
+            let _ = Md3Fab::new(Md3IconId::Add)
+                .size(Md3FabSize::Large)
+                .spawn(commands, root, theme);
+        }
+        "fab_extended" => {
+            let _ = Md3ExtendedFab::new(Md3IconId::Add, "Create").spawn(commands, root, theme);
+        }
+        "fab_disabled" => {
+            let _ = Md3Fab::new(Md3IconId::Add)
+                .disabled(true)
+                .spawn(commands, root, theme);
+        }
+        // Flutter: SegmentedButton<String> with Day/Week/Month segments and
+        // {'day'} selected; the host state flips on tap. The disabled case
+        // passes onSelectionChanged: null with the same selection.
+        "segmented_button" => {
+            let _ = Md3SegmentedButton::new(Md3SegmentedButtonState::Single)
+                .segment("Day")
+                .segment_selected(true)
+                .segment("Week")
+                .segment("Month")
+                .spawn(commands, root, theme);
+        }
+        "segmented_button_disabled" => {
+            let _ = Md3SegmentedButton::new(Md3SegmentedButtonState::Single)
+                .segment("Day")
+                .segment_selected(true)
+                .segment("Week")
+                .segment("Month")
+                .disabled(true)
+                .spawn(commands, root, theme);
         }
         _ => return false,
     }
