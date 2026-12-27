@@ -852,7 +852,7 @@ pub(crate) fn advance_tab_indicator_animations_system(
         }
     }
 
-    for (strip, state, _, _, viewport, scroll, mut scroll_position, strip_node) in &mut strips {
+    for (strip, state, style, _, viewport, scroll, mut scroll_position, strip_node) in &mut strips {
         let (Some(mut viewport), Some(mut scroll)) = (viewport, scroll) else {
             continue;
         };
@@ -945,6 +945,12 @@ pub(crate) fn advance_tab_indicator_animations_system(
                         effective_index,
                         declared_viewport,
                         strip_width,
+                        // Flutter's `_tabScrollOffset` adds only
+                        // `TabBar.padding`'s start inset
+                        // (`tabs.dart:1802-1818`); the layout's leading
+                        // excess over it (the `_kStartOffset` spacer) is
+                        // subtracted inside.
+                        style.map_or(0.0, |style| style.resolved_padding_horizontal_dp()),
                     )
                 })
         });

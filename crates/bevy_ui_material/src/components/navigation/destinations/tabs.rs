@@ -4,7 +4,7 @@
 use super::animation::{Md3TabStripScroll, Md3TabsVisualSync, TAB_INDICATOR_DURATION};
 use super::model::{
     Md3TabAlignment, Md3TabDivider, Md3TabIndicatorAnimation, Md3TabIndicatorSize, Md3TabsMarker,
-    Md3TabsStyle, Md3TabsVariant, TAB_HEIGHT_DP, TABS_ICON_LABEL_HEIGHT_DP,
+    Md3TabsStyle, Md3TabsVariant, TAB_HEIGHT_DP, TAB_START_OFFSET_DP, TABS_ICON_LABEL_HEIGHT_DP,
 };
 use super::spawn::clamp_index;
 use super::tab_indicator::on_md3_tablist_value_changed;
@@ -1034,7 +1034,7 @@ impl<A: Bundle> Md3Tabs<A> {
                 strip.spawn((
                     Pickable::IGNORE,
                     Node {
-                        width: Val::Px(52.0),
+                        width: Val::Px(TAB_START_OFFSET_DP),
                         flex_shrink: 0.0,
                         ..Default::default()
                     },
@@ -1130,6 +1130,7 @@ pub(super) fn on_tabs_pointer_drag(
     mut scrolls: Query<&mut Md3TabStripScroll>,
     mut scroll_views: Query<&mut ScrollViewState>,
     mut scroll_positions: Query<&mut ScrollPosition>,
+    config: Option<Res<GestureConfig>>,
     space: PointerSpace,
 ) {
     let distance = space.to_dp(drag.distance);
@@ -1171,16 +1172,42 @@ pub(super) fn on_tabs_pointer_drag(
             } else {
                 state_viewport_x
             };
-            // `DragStartBehavior` (md-nav WP-12, NAV-11): `Down` replays
-            // the total travel on the first event of a gesture, `Start`
-            // (Flutter's default) only ever applies incremental deltas.
-            let first_event = scrolls.get(current).is_ok_and(|scroll| !scroll.dragging);
-            let finger_delta_x =
-                if first_event && style.resolved_drag_start_behavior() == DragStartBehavior::Down {
+            // `DragStartBehavior` (md-nav WP-12, NAV-11): Flutter's drag
+            // recognizer accumulates the pointer travel while the gesture
+            // is still possible and hands it to `_checkDrag` on acceptance
+            // (`gestures/monodrag.dart:801-812`): `down` replays the
+            // pending total as the first update, while `start` (Flutter's
+            // default, `TabBar.dragStartBehavior`
+            // `material/tabs.dart:1031`) *discards* it and later updates
+            // apply their incremental deltas only. Bevy's first
+            // `PointerDrag` delta is measured from the press, so it is
+            // exactly that pending travel — applying it under `start`
+            // scrolled the strip by the whole pre-acceptance jump.
+            // `scroll.dragging` is the accepted latch: sub-slop samples
+            // of a gesture apply nothing, the crossing sample applies
+            // the `down` replay or nothing, later samples their delta.
+            // Hand-built roots without the scroll component keep the
+            // historical always-incremental behaviour.
+            let accepted = scrolls.get(current).is_ok_and(|scroll| scroll.dragging);
+            let has_scroll = scrolls.get(current).is_ok();
+            let finger_delta_x = if has_scroll && !accepted {
+                let default_config = GestureConfig::default();
+                let slop = compute_slops(
+                    GesturePointerKind::from_pointer_id(drag.pointer.id),
+                    config.as_deref().unwrap_or(&default_config),
+                )
+                .hit;
+                if primary_dp.abs() <= slop {
+                    return;
+                }
+                if style.resolved_drag_start_behavior() == DragStartBehavior::Down {
                     distance.x
                 } else {
-                    delta.x
-                };
+                    0.0
+                }
+            } else {
+                delta.x
+            };
             let applied = physics.apply_physics_to_user_offset(
                 current_x,
                 0.0,

@@ -224,12 +224,33 @@ fn scrollable_tabs_expose_a_clamped_viewport_that_survives_selection() {
 
     // A horizontal pointer drag pans the strip (Flutter backs scrollable
     // `TabBar` with a `Scrollable`, `material/tabs.dart:1830-1833`); dragging
-    // left increases the offset and clamps at `maxScrollExtent`.
+    // left increases the offset and clamps at `maxScrollExtent`. The
+    // default `DragStartBehavior.start` (`tabs.dart:1031`) discards the
+    // pre-acceptance travel of the first sample
+    // (`gestures/monodrag.dart:801-812`), so it applies nothing; the
+    // incremental sample after it pans by its delta.
     app.world_mut().trigger(PointerDrag {
         entity: scrollable,
         pointer: pointer(),
         button: PointerButton::Primary,
         distance: bevy::math::Vec2::new(-120.0, 0.0),
+        delta: bevy::math::Vec2::new(-120.0, 0.0),
+    });
+    app.update();
+    assert_eq!(
+        app.world()
+            .entity(scrollable)
+            .get::<Md3ScrollViewport>()
+            .expect("dragged viewport")
+            .offset,
+        bevy::math::Vec2::ZERO,
+        "start discards the pre-acceptance travel"
+    );
+    app.world_mut().trigger(PointerDrag {
+        entity: scrollable,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: bevy::math::Vec2::new(-240.0, 0.0),
         delta: bevy::math::Vec2::new(-120.0, 0.0),
     });
     app.update();
@@ -443,13 +464,23 @@ fn scrollable_strip_publishes_measured_extent_so_drag_pans() {
 
     // A real pointer drag targets the tab slot under the finger; the
     // strip observer must receive it by propagation and walk up to the
-    // viewport.
+    // viewport. The first sample is discarded as pre-acceptance travel
+    // under the default `DragStartBehavior.start`
+    // (`gestures/monodrag.dart:801-812`); the incremental sample pans.
     let slot = tab_items(&mut app)[0].0;
     app.world_mut().trigger(PointerDrag {
         entity: slot,
         pointer: pointer(),
         button: PointerButton::Primary,
         distance: bevy::math::Vec2::new(-120.0, 0.0),
+        delta: bevy::math::Vec2::new(-120.0, 0.0),
+    });
+    app.update();
+    app.world_mut().trigger(PointerDrag {
+        entity: slot,
+        pointer: pointer(),
+        button: PointerButton::Primary,
+        distance: bevy::math::Vec2::new(-240.0, 0.0),
         delta: bevy::math::Vec2::new(-120.0, 0.0),
     });
     app.update();

@@ -345,83 +345,120 @@ tone = 143.5
 hue = 2.0
 reason = "Flutter paints Icons.favorite from the Material Icons font (filled heart); the kit paints the favourite glyph from Material Symbols, whose standard design is the outline heart. The icon fonts differ."
 
-[[difference]]
-case = "tabs_scrollable"
-shot = "slide_100ms"
-area = [62, 24, 275, 73]
-shape = 171
-tone = 124.4
-hue = 50.0
-reason = "At 100 ms the kit strip has already scrolled about 30 dp towards 'Components' (its indicator, about 120 dp wide like Flutter's stretched one, sits at x 99.5 to 220 instead of 129 to 249), and its touch ripple is smaller and fainter than Flutter's."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "selected"
-area = [39, 36, 337, 56]
-shape = 180
-tone = 125.6
-hue = 50.0
-reason = "The strip scrolled less on selection: Flutter keeps 'Overview' starting near x=93 and cuts 'Typography' at the right edge, while the kit starts 'Overview' near x=41 and shows 'Typography' whole."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "selected"
-area = [136, 68, 276, 73]
-shape = 162
-tone = 124.3
-hue = 50.0
-reason = "The indicator sits under 'Components' in both, but in the kit it is about 52 dp too far left (x 136.5 to 223 against Flutter's 188.5 to 274.5) because its strip scrolled less."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "scrolled"
-area = [68, 36, 177, 56]
-shape = 180
-tone = 110.6
-hue = 50.0
-reason = "The kit strip scrolled much further: 'Components' is already mostly off the left edge while Flutter still shows it whole."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "scrolled"
-area = [187, 36, 296, 56]
-shape = 180
-tone = 125.8
-hue = 2.1
-reason = "Because the kit strip scrolled further, 'Typography' sits further left than in Flutter."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "scrolled"
-area = [24, 37, 63, 53]
-shape = 180
-tone = 119.4
-hue = 46.8
-reason = "At the left edge the kit shows the tail of 'Components' where Flutter shows only the last letter of 'Overview': the kit strip is scrolled further."
-
-[[difference]]
-case = "tabs_scrollable"
-shot = "scrolled"
-area = [300, 36, 337, 53]
-shape = 180
-tone = 136.1
-hue = 2.0
-reason = "The kit strip scrolled further, so 'Motion' reaches the right edge instead of the cut-off 'Accessibility' Flutter shows there."
 
 [[difference]]
 case = "tabs_scrollable"
 shot = "slide_100ms"
-area = [278, 40, 337, 56]
-shape = 180
-tone = 113.3
-hue = 2.2
-reason = "The strip has already scrolled, so more of 'Typography' shows than in Flutter at 100 ms."
+area = [243, 47, 244, 52]
+shape = 0
+tone = 9.3
+hue = 10.0
+reason = "Rasterization: a label stem covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "slide_100ms"
+area = [260, 47, 261, 52]
+shape = 0
+tone = 10.4
+hue = 7.3
+reason = "Rasterization: a label stem covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "selected"
+area = [273, 69, 276, 72]
+shape = 139
+tone = 25.8
+hue = 13.7
+reason = "Rasterization: the kit indicator's rounded right corner ends about 1 dp further right than Flutter's (x 275 against 274 at the bottom row, 2 dp at the top row), so its corner pixels differ."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "selected"
+area = [243, 46, 244, 52]
+shape = 0
+tone = 8.1
+hue = 15.0
+reason = "Rasterization: a label stem covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "selected"
+area = [260, 47, 261, 52]
+shape = 0
+tone = 9.3
+hue = 10.0
+reason = "Rasterization: a label stem covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
 
 [[difference]]
 case = "tabs_scrollable"
 shot = "scrolled"
-area = [23, 68, 156, 73]
-shape = 162
-tone = 124.3
-hue = 50.0
-reason = "The kit's indicator is already half off the left edge (x 24 to 63 visible) where Flutter's is still whole at x 68.5 to 154.5 under 'Components', because the kit strip scrolled further left."
+area = [252, 41, 254, 52]
+shape = 72
+tone = 11.3
+hue = 0.3
+reason = "Rasterization: label stems land about a pixel apart between the two renderers, so the covered pixels differ."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "scrolled"
+area = [300, 41, 312, 52]
+shape = 107
+tone = 15.5
+hue = 0.9
+reason = "Rasterization: label stems land about a pixel apart between the two renderers, so the covered pixels differ."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "scrolled"
+area = [257, 44, 261, 52]
+shape = 68
+tone = 10.7
+hue = 0.7
+reason = "Rasterization: label stems land about a pixel apart between the two renderers, so the covered pixels differ."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "scrolled"
+area = [153, 69, 156, 72]
+shape = 139
+tone = 25.8
+hue = 13.7
+reason = "Rasterization: the kit indicator's rounded right corner ends about 1 dp further right than Flutter's (x 155 against 154 at the bottom row, 2 dp at the top row), so its corner pixels differ."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "scrolled"
+area = [327, 45, 329, 50]
+shape = 103
+tone = 21.8
+hue = 0.9
+reason = "Rasterization: label stems land about a pixel apart between the two renderers, so the covered pixels differ."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "scrolled"
+area = [123, 46, 124, 52]
+shape = 0
+tone = 8.1
+hue = 15.0
+reason = "Rasterization: a label stem covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "scrolled"
+area = [140, 47, 141, 52]
+shape = 0
+tone = 9.3
+hue = 10.0
+reason = "Rasterization: a label stem covers full pixels in Flutter and two half pixels in the kit, whose blended edge is greyer."
+
+[[difference]]
+case = "tabs_scrollable"
+shot = "scrolled"
+area = [316, 46, 320, 50]
+shape = 84
+tone = 14.8
+hue = 1.3
+reason = "Rasterization: label stems land about a pixel apart between the two renderers, so the covered pixels differ."

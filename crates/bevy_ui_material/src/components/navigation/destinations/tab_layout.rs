@@ -36,6 +36,12 @@ pub(crate) struct TabLayout {
     pub(super) rects: Vec<TabLayoutRect>,
     /// Total content width the rectangles live in.
     pub(super) content_width: f32,
+    /// Leading inset of the first tab inside the content: the measured
+    /// distance from the content's leading edge to tab 0's leading
+    /// edge (scroll padding plus any start-offset spacer), or `0.0`
+    /// for the unmeasured fallback whose rectangles accumulate from
+    /// the content origin.
+    pub(super) leading_offset_dp: f32,
 }
 
 impl TabLayout {
@@ -111,6 +117,20 @@ pub(super) const fn indicator_width_dp(
     // Flutter deflates the indicator rect by `indicatorPadding` on both
     // sides (`material/tabs.dart:619-629`; md-nav WP-12, NAV-14).
     2.0f32.mul_add(-pad, base).max(0.0)
+}
+
+/// Leading inset of tab 0 inside the content (see
+/// [`TabLayout::leading_offset_dp`]): in RTL the rectangles are
+/// mirrored, so the inset is measured back from the content's end edge.
+fn leading_offset_dp(rects: &[TabLayoutRect], content_width: f32, rtl: bool) -> f32 {
+    rects.first().map_or(0.0, |first| {
+        let raw = if rtl {
+            content_width - (first.left + first.width)
+        } else {
+            first.left
+        };
+        raw.max(0.0)
+    })
 }
 
 /// Builds the measured tab layout of `strip`.
@@ -225,9 +245,11 @@ pub(super) fn build_tab_layout(
             label_width,
         }
     });
+    let leading_offset_dp = leading_offset_dp(&rects, content_width, rtl);
     Some(TabLayout {
         rects,
         content_width,
+        leading_offset_dp,
     })
 }
 
@@ -579,6 +601,7 @@ pub(super) fn centered_tab_offset_for_layout(
     selected: usize,
     declared_viewport: f32,
     strip_width: f32,
+    padding_start_dp: f32,
 ) -> Option<f32> {
     let viewport_width = if declared_viewport > 0.0 {
         declared_viewport
@@ -589,7 +612,26 @@ pub(super) fn centered_tab_offset_for_layout(
         return None;
     }
     let rect = layout.rect_for(selected)?;
-    let center = f32::mul_add(rect.width, 0.5, rect.left);
+    // Flutter's `_tabScrollOffset` (`material/tabs.dart:1802-1818`) centres
+    // on `centerOf(tab) + paddingStart`, where `centerOf` is measured
+    // inside the tab strip and `paddingStart` is only `TabBar.padding`'s
+    // start inset. The measured centre here lives in scroll-content
+    // coordinates, which additionally carry the strip's whole leading
+    // inset (`layout.leading_offset_dp`: the `TabBar.padding` inset plus
+    // the `_kStartOffset` 52 dp of a `startOffset` strip,
+    // `tabs.dart:32,2141-2144`). Only the part of that inset beyond
+    // `paddingStart` is therefore subtracted again; without this the
+    // strip scrolls exactly 52 dp further than Flutter on every
+    // selection of a start-offset strip. The unmeasured fallback layout
+    // accumulates from the content origin (`leading_offset_dp == 0`),
+    // so it keeps the plain centre.
+    let padding_start = if padding_start_dp.is_finite() && padding_start_dp > 0.0 {
+        padding_start_dp
+    } else {
+        0.0
+    };
+    let leading_excess = (layout.leading_offset_dp - padding_start).max(0.0);
+    let center = f32::mul_add(rect.width, 0.5, rect.left) - leading_excess;
     Some((center - viewport_width / 2.0).clamp(0.0, layout.content_width - viewport_width))
 }
 
@@ -616,7 +658,8 @@ pub(super) fn sync_tab_indicator_token(
 )]
 mod tests {
     use super::{
-        Md3TabIndicatorSize, Md3TabsVariant, TabLayout, TabLayoutRect, indicator_rect_elastic_tap,
+        Md3TabIndicatorSize, Md3TabsVariant, TabLayout, TabLayoutRect,
+        centered_tab_offset_for_layout, indicator_rect_elastic_tap,
     };
 
     /// Three 120 dp tabs with 40 dp labels: resting label rects are
@@ -632,6 +675,7 @@ mod tests {
                 })
                 .collect(),
             content_width: 360.0,
+            leading_offset_dp: 0.0,
         }
     }
 
@@ -689,5 +733,45 @@ mod tests {
             "left {left}"
         );
         assert!((width - 120.0f32.mul_add(0.786 - 0.382, 40.0)).abs() < 1.0);
+    }
+
+    #[test]
+    fn centered_offset_excludes_the_start_offset_inset() {
+        // Flutter `_tabScrollOffset` (`material/tabs.dart:1802-1818`): the
+        // 52 dp `_kStartOffset` inset (`tabs.dart:32,2141-2144`) is scroll
+        // content, not part of the target, so the measured centre loses
+        // the leading inset beyond `TabBar.padding` again. Five 100 dp
+        // tabs behind a 52 dp leading inset, 312 dp viewport: tab 2's
+        // measured centre is 52 + 250 = 302, Flutter's target is
+        // 302 - 52 - 156 = 94, not 146.
+        let layout = TabLayout {
+            rects: (0..5)
+                .map(|index| TabLayoutRect {
+                    index,
+                    left: crate::usize_to_f32(index).mul_add(100.0, 52.0),
+                    width: 100.0,
+                    label_width: 0.0,
+                })
+                .collect(),
+            content_width: 552.0,
+            leading_offset_dp: 52.0,
+        };
+        assert_eq!(
+            centered_tab_offset_for_layout(&layout, 2, 312.0, 312.0, 0.0),
+            Some(94.0),
+            "startOffset strips must not scroll the extra 52 dp"
+        );
+        // When the whole leading inset is `TabBar.padding`, Flutter adds
+        // it back (`paddingStart`), so the same geometry centres on the
+        // plain centre.
+        assert_eq!(
+            centered_tab_offset_for_layout(&layout, 2, 312.0, 312.0, 52.0),
+            Some(146.0)
+        );
+        // Tab 1 clamps to the leading edge like Flutter's first-tab target.
+        assert_eq!(
+            centered_tab_offset_for_layout(&layout, 1, 312.0, 312.0, 0.0),
+            Some(0.0)
+        );
     }
 }
