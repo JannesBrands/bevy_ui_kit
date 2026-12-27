@@ -253,6 +253,20 @@ mod tests {
         }
     }
 
+    /// CI compares committed pictures and never compiles the Dart side, so
+    /// this is what notices a builder that is missing from the recorder.
+    #[test]
+    fn every_case_has_a_flutter_builder() {
+        let data = data_dir();
+        let recorder = fs::read_to_string(data.join("flutter/lib/cases.dart")).unwrap();
+        for (case, _) in shot_names(&data.join("cases.json")).unwrap() {
+            assert!(
+                recorder.contains(&format!("'{case}':")),
+                "cases.dart has no builder for {case}"
+            );
+        }
+    }
+
     fn finding(shape: u8) -> Finding {
         Finding {
             area: [40, 40, 80, 60],
