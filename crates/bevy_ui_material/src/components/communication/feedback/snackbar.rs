@@ -154,6 +154,14 @@ pub const SNACKBAR_FLOATING_HORIZONTAL_PADDING_DP: f32 = 16.0;
 /// present.
 pub const SNACKBAR_VERTICAL_PADDING_DP: f32 = 14.0;
 
+/// Minimum width of the snackbar action button in device-independent pixels.
+///
+/// The action is a stock `TextButton` (`material/snack_bar.dart:206-213`),
+/// whose M3 defaults carry `minimumSize: Size(64.0, 40.0)` (`material/
+/// text_button.dart:554-555`): a short label still paints (and is hit-tested)
+/// 64 dp wide, however narrow its text plus padding would be.
+pub const SNACKBAR_ACTION_MIN_WIDTH_DP: f32 = 64.0;
+
 /// Default floating-snackbar inset `(left, right, top, bottom)` in `dp`.
 ///
 /// `SnackbarDefaultsM3.insetPadding` is `EdgeInsets.fromLTRB(15, 5, 15, 10)`.
@@ -982,6 +990,10 @@ impl Md3Snackbar {
         let mut action_entity: Option<Entity> = None;
         if let Some(action) = action {
             let action_enabled = action.enabled;
+            // `actionHorizontalMargin` (`snack_bar.dart:695-696`): half of a
+            // custom padding's right edge, else half the behavior padding.
+            let action_horizontal_margin =
+                padding_override.map_or(horizontal_padding, |insets| insets.right.max(0.0)) / 2.0;
             let mut action_a11y =
                 Md3A11yMeta::new(Md3A11yRole::Button).with_label(action.label.clone());
             if !action_enabled {
@@ -996,6 +1008,12 @@ impl Md3Snackbar {
                     action_a11y,
                     ChildOf(trailing_row.unwrap_or(content)),
                     Node {
+                        // The action is a stock `TextButton`
+                        // (`snack_bar.dart:206-213`) with the M3
+                        // `minimumSize` of 64x40 dp (`text_button.dart:554-555`):
+                        // the minimum width grows the painted/ripple box and
+                        // the hit area together, like the 40 dp height below.
+                        min_width: Val::Px(SNACKBAR_ACTION_MIN_WIDTH_DP),
                         min_height: Val::Px(40.0),
                         justify_content: JustifyContent::Center,
                         align_items: AlignItems::Center,
@@ -1006,10 +1024,19 @@ impl Md3Snackbar {
                         // inside a 48 dp `_InputPadding` footprint) as
                         // symmetric margin — the same footprint trick as
                         // `action_node` for common buttons.
-                        margin: UiRect::vertical(Val::Px(4.0)),
-                        // Flutter uses half of the content's start padding as
-                        // the action's horizontal margin (`actionHorizontalMargin`).
-                        padding: UiRect::horizontal(Val::Px(horizontal_padding / 2.0)),
+                        margin: UiRect::new(
+                            Val::Px(action_horizontal_margin),
+                            Val::Px(action_horizontal_margin),
+                            Val::Px(4.0),
+                            Val::Px(4.0),
+                        ),
+                        // Flutter wraps the action in a `Padding` of
+                        // `actionHorizontalMargin` (`snack_bar.dart:695-696,
+                        // 744-745`: half the content padding, or half of a
+                        // custom `SnackBar.padding`'s right edge) and gives
+                        // the `TextButton` a theme padding of the full
+                        // horizontal padding per side (`snack_bar.dart:746-751`).
+                        padding: UiRect::horizontal(Val::Px(horizontal_padding)),
                         ..Node::default()
                     },
                 ))

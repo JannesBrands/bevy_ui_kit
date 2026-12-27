@@ -959,11 +959,12 @@ pub fn sync_snackbar_transition_nodes_system(
             // + its button padding, a 40dp close button + margins) overstates
             // the trailing width by ~24dp and flipped the sample's 412dp-wide
             // floating bar (real ratio ~0.18, measured ~0.27) into a column.
-            // The action button's own horizontal padding is
-            // `horizontal_padding / 2` per side (see its spawn), so the text
-            // width is the laid-out width minus the behavior's horizontal
-            // padding; the denominator is the bar width, which the 100%-wide
-            // content row spans.
+            // The action button's own horizontal padding is the full
+            // `horizontal_padding` per side (see its spawn; the
+            // `actionHorizontalMargin` sits outside the laid-out box), so
+            // the text width is the laid-out width minus twice the
+            // behavior's horizontal padding; the denominator is the bar
+            // width, which the 100%-wide content row spans.
             let horizontal_padding = tag.map_or_else(
                 || entry.map_or(16.0, |entry| entry.behavior.horizontal_padding_dp()),
                 |tag| tag.behavior.horizontal_padding_dp(),
@@ -973,7 +974,7 @@ pub fn sync_snackbar_transition_nodes_system(
                 .map_or(horizontal_padding, |insets| insets.right.max(0.0));
             let mut trailing_width = 0.0;
             if action_entity.is_some() {
-                let text_width = (action_width - horizontal_padding).max(0.0);
+                let text_width = 2.0f32.mul_add(-horizontal_padding, action_width).max(0.0);
                 trailing_width += text_width + margin_padding_right / 2.0;
             }
             if close_entity.is_some() {

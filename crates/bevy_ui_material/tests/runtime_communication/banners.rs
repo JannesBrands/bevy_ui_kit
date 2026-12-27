@@ -422,6 +422,29 @@ fn banner_actions_report_index_and_label() {
     );
 }
 
+/// Banner actions are stock `TextButton`s, whose M3 `minimumSize` is
+/// 64x40 dp (`material/text_button.dart:554-555`): even a short label such
+/// as "OK" paints and hit-tests 64 dp wide inside the 12 dp padding.
+#[test]
+fn banner_action_buttons_carry_text_button_minimum_width() {
+    let mut app = test_app_with_raised_clamp();
+    let _banner = spawn_widget(&mut app, |commands, parent, theme| {
+        Md3Banner::new("Update available")
+            .with_action("OK")
+            .spawn(commands, parent, theme)
+    });
+    let buttons: Vec<Entity> = {
+        let world = app.world_mut();
+        let mut query = world.query::<(Entity, &Md3BannerActionButton)>();
+        query.iter(world).map(|(entity, _)| entity).collect()
+    };
+    assert_eq!(buttons.len(), 1, "one banner action button");
+    let node = app.world().get::<Node>(buttons[0]).expect("action node");
+    assert_eq!(node.min_width, Val::Px(64.0));
+    assert_eq!(node.min_height, Val::Px(40.0));
+    assert_eq!(node.padding, UiRect::horizontal(Val::Px(12.0)));
+}
+
 #[test]
 fn banner_color_overrides_replace_theme_bindings() {
     let mut app = test_app_with_raised_clamp();

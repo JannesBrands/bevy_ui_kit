@@ -130,7 +130,7 @@ fn snackbar_action_overflow_flips_content_to_column() {
         "the grouped trailing row end-aligns under the message"
     );
 
-    seed_computed(&mut app, button, Vec2::new(40.0, 40.0));
+    seed_computed(&mut app, button, Vec2::new(64.0, 40.0));
     pump(&mut app, 0.0);
     assert_eq!(
         app.world()
@@ -187,8 +187,8 @@ fn snackbar_overflow_metric_includes_close_icon() {
         trailing
     );
     seed_computed(&mut app, content, Vec2::new(400.0, 48.0));
-    // Flutter numerator: (120 - 16dp button padding) + 8dp margin + 24dp
-    // icon = 136/400 = 34 % > the 0.25 threshold.
+    // Flutter numerator: (120 - 32dp button padding) + 8dp margin + 24dp
+    // icon = 120/400 = 30 % > the 0.25 threshold.
     seed_computed(&mut app, button, Vec2::new(120.0, 40.0));
     seed_computed(&mut app, close, Vec2::new(80.0, 40.0));
     pump(&mut app, 0.0);
@@ -211,8 +211,8 @@ fn snackbar_overflow_metric_includes_close_icon() {
 
     // Shrinking the laid-out close button changes nothing (Flutter counts
     // the fixed 24dp icon size); shrinking the action text restores the row:
-    // (40 - 16) + 8 + 24 = 56/400 = 14 %.
-    seed_computed(&mut app, button, Vec2::new(40.0, 40.0));
+    // (64 - 32) + 8 + 24 = 64/400 = 16 %.
+    seed_computed(&mut app, button, Vec2::new(64.0, 40.0));
     pump(&mut app, 0.0);
     assert_eq!(
         app.world()
@@ -255,9 +255,9 @@ fn snackbar_sample_width_keeps_one_line_row() {
         query.iter(world).next().expect("close button")
     };
     seed_computed(&mut app, content, Vec2::new(350.0, 48.0));
-    // Laid-out boxes: action text 36dp + 16dp button padding; close button
-    // 40dp + its horizontal margins.
-    seed_computed(&mut app, button, Vec2::new(52.0, 40.0));
+    // Laid-out boxes: action text 36dp + 32dp button padding (16dp per side,
+    // floating); close button 40dp + its horizontal margins.
+    seed_computed(&mut app, button, Vec2::new(68.0, 40.0));
     seed_computed(&mut app, close, Vec2::new(42.7, 40.0));
     pump(&mut app, 0.0);
     assert_eq!(
@@ -268,6 +268,58 @@ fn snackbar_sample_width_keeps_one_line_row() {
         FlexDirection::Row,
         "Flutter's metric keeps the sample bar on one line"
     );
+}
+
+/// The action is a stock `TextButton` (`snack_bar.dart:206-213`) under a
+/// theme padding of the full horizontal padding per side
+/// (`snack_bar.dart:746-751`), wrapped in an outer `Padding` of half that
+/// (`actionHorizontalMargin`, `snack_bar.dart:695-696,744-745`), with the M3
+/// `minimumSize` of 64x40 dp (`text_button.dart:554-555`). The minimum width
+/// and the padding sit on the button node itself, so the ripple/hover paint
+/// and the hit area grow with them; the margin stays outside the painted box.
+#[test]
+fn snackbar_action_button_matches_text_button_geometry() {
+    use bevy_ui_material::effects::ripple::Md3RippleState;
+
+    for (floating, padding_dp, margin_dp) in [(false, 24.0, 12.0), (true, 16.0, 8.0)] {
+        let mut app = test_app_with_raised_clamp();
+        let snackbar = spawn_widget(&mut app, |commands, parent, theme| {
+            let builder = Md3Snackbar::new("Saved").with_action("Undo");
+            let builder = if floating {
+                builder.floating()
+            } else {
+                builder
+            };
+            builder.spawn(commands, parent, theme)
+        });
+        let button = action_button(&mut app, snackbar);
+        let node = app.world().get::<Node>(button).expect("action node");
+        assert_eq!(
+            node.min_width,
+            Val::Px(64.0),
+            "TextButton minimumSize width (floating={floating})"
+        );
+        assert_eq!(node.min_height, Val::Px(40.0));
+        assert_eq!(
+            node.padding,
+            UiRect::horizontal(Val::Px(padding_dp)),
+            "TextButtonTheme padding (floating={floating})"
+        );
+        assert_eq!(
+            node.margin.left,
+            Val::Px(margin_dp),
+            "actionHorizontalMargin (floating={floating})"
+        );
+        assert_eq!(node.margin.right, Val::Px(margin_dp));
+        assert_eq!(node.margin.top, Val::Px(4.0), "48dp tap footprint");
+        assert_eq!(node.margin.bottom, Val::Px(4.0));
+        // The ripple paints on this same node, so its hover/press area is
+        // the grown minimum-width box, not the old text+padding box.
+        assert!(
+            app.world().get::<Md3RippleState>(button).is_some(),
+            "ripple paint target is the action button itself"
+        );
+    }
 }
 
 /// Regression (browser sample `material-md3snackbar`): the action ("Undo")
