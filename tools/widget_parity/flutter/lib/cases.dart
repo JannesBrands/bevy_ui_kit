@@ -250,6 +250,52 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
   'progress_circular': (_) => const CircularProgressIndicator(value: 0.6),
   'progress_linear_indeterminate': (_) => const LinearProgressIndicator(),
   'progress_circular_indeterminate': (_) => const CircularProgressIndicator(),
+  'checkbox': (_) {
+    bool value = false;
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) => Checkbox(
+        value: value,
+        onChanged: (bool? newValue) =>
+            setState(() => value = newValue ?? false),
+      ),
+    );
+  },
+  'checkbox_disabled': (_) => const Checkbox(value: false, onChanged: null),
+  'radio': (_) {
+    int? selected;
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) => RadioGroup<int>(
+        groupValue: selected,
+        onChanged: (int? newValue) => setState(() => selected = newValue),
+        child: const Radio<int>(value: 0),
+      ),
+    );
+  },
+  'radio_disabled': (_) => RadioGroup<int>(
+    groupValue: null,
+    onChanged: (int? _) {},
+    child: const Radio<int>(value: 0, enabled: false),
+  ),
+  'switch': (_) {
+    bool value = false;
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) => Switch(
+        value: value,
+        onChanged: (bool newValue) => setState(() => value = newValue),
+      ),
+    );
+  },
+  'switch_disabled': (_) => const Switch(value: false, onChanged: null),
+  'slider': (_) {
+    double value = 0.25;
+    return StatefulBuilder(
+      builder: (BuildContext context, StateSetter setState) => Slider(
+        value: value,
+        onChanged: (double newValue) => setState(() => value = newValue),
+      ),
+    );
+  },
+  'slider_disabled': (_) => const Slider(value: 0.25, onChanged: null),
 };
 
 /// A [NavigationBar] whose selection follows the taps, like an app would

@@ -258,6 +258,79 @@
     {"id": "progress_circular_indeterminate", "size": [144, 144], "steps": [
       {"shot": "rest"},
       {"wait": 500}, {"shot": "at_1500ms"}
+    ]},
+    {"id": "checkbox", "size": [120, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [48, 48]}, {"wait": 500}, {"shot": "hover"},
+      {"down": [48, 48]}, {"wait": 100}, {"shot": "press_100ms"},
+      {"up": [48, 48]},
+      {"wait": 50}, {"shot": "toggle_50ms"},
+      {"wait": 50}, {"shot": "toggle_100ms"},
+      {"wait": 80}, {"shot": "toggle_180ms"},
+      {"wait": 500}, {"shot": "selected"},
+      {"down": [48, 48]}, {"wait": 100}, {"shot": "press_selected_100ms"},
+      {"up": [48, 48]},
+      {"wait": 100}, {"shot": "untoggle_100ms"},
+      {"wait": 500}, {"shot": "unselected"}
+    ]},
+    {"id": "checkbox_disabled", "size": [120, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [48, 48]}, {"wait": 500}, {"shot": "hover"},
+      {"down": [48, 48]}, {"wait": 100}, {"shot": "press_100ms"},
+      {"up": [48, 48]}, {"wait": 500}, {"shot": "released"}
+    ]},
+    {"id": "radio", "size": [120, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [48, 48]}, {"wait": 500}, {"shot": "hover"},
+      {"down": [48, 48]}, {"wait": 100}, {"shot": "press_100ms"},
+      {"up": [48, 48]},
+      {"wait": 50}, {"shot": "toggle_50ms"},
+      {"wait": 50}, {"shot": "toggle_100ms"},
+      {"wait": 80}, {"shot": "toggle_180ms"},
+      {"wait": 500}, {"shot": "selected"},
+      {"down": [48, 48]}, {"wait": 100}, {"shot": "press_selected_100ms"},
+      {"up": [48, 48]}, {"wait": 500}, {"shot": "selected_again"}
+    ]},
+    {"id": "radio_disabled", "size": [120, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [48, 48]}, {"wait": 500}, {"shot": "hover"},
+      {"down": [48, 48]}, {"wait": 100}, {"shot": "press_100ms"},
+      {"up": [48, 48]}, {"wait": 500}, {"shot": "released"}
+    ]},
+    {"id": "switch", "size": [144, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [54, 48]}, {"wait": 500}, {"shot": "hover"},
+      {"down": [54, 48]}, {"wait": 100}, {"shot": "press_100ms"},
+      {"up": [54, 48]},
+      {"wait": 75}, {"shot": "toggle_75ms"},
+      {"wait": 75}, {"shot": "toggle_150ms"},
+      {"wait": 150}, {"shot": "toggle_300ms"},
+      {"wait": 500}, {"shot": "selected"},
+      {"down": [54, 48]}, {"wait": 100}, {"shot": "press_selected_100ms"},
+      {"up": [54, 48]},
+      {"wait": 150}, {"shot": "untoggle_150ms"},
+      {"wait": 500}, {"shot": "unselected"}
+    ]},
+    {"id": "switch_disabled", "size": [144, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [54, 48]}, {"wait": 500}, {"shot": "hover"},
+      {"down": [54, 48]}, {"wait": 100}, {"shot": "press_100ms"},
+      {"up": [54, 48]}, {"wait": 500}, {"shot": "released"}
+    ]},
+    {"id": "slider", "size": [328, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [106, 48]}, {"wait": 500}, {"shot": "hover"},
+      {"down": [106, 48]}, {"wait": 100}, {"shot": "press_100ms"},
+      {"move": [164, 48]}, {"wait": 100}, {"shot": "drag_100ms"},
+      {"move": [222, 48]}, {"wait": 100}, {"shot": "drag_200ms"},
+      {"up": [222, 48]}, {"wait": 500}, {"shot": "dragged"},
+      {"move": [170, 90]}, {"wait": 500}, {"shot": "left"}
+    ]},
+    {"id": "slider_disabled", "size": [328, 96], "steps": [
+      {"shot": "rest"},
+      {"move": [106, 48]}, {"wait": 500}, {"shot": "hover"},
+      {"down": [106, 48]}, {"wait": 100}, {"shot": "press_100ms"},
+      {"up": [106, 48]}, {"wait": 500}, {"shot": "released"}
     ]}
   ]
 }

@@ -11,13 +11,14 @@ use bevy::text::{Font, FontSize, FontSource, LetterSpacing, LineHeight, TextFont
 use bevy::ui::{BorderColor, BorderRadius, BoxShadow, PositionType, ShadowStyle, UiRect, Val};
 
 use bevy_ui_material::{
-    Md3Card, Md3Chip, Md3ChipKind, Md3CommonButton, Md3Dialog, Md3DialogAction, Md3ExtendedFab,
-    Md3Fab, Md3IconId, Md3ListItem, Md3NavigationBar, Md3NavigationRail, Md3ProgressIndicator,
-    Md3Scaffold, Md3ScaffoldMessenger, Md3ScaffoldNoFabSlot, Md3SegmentedButton, Md3Snackbar,
-    Md3TextField, Md3Theme, TypeScaleToken,
+    Md3Card, Md3Checkbox, Md3Chip, Md3ChipKind, Md3CommonButton, Md3Dialog, Md3DialogAction,
+    Md3ExtendedFab, Md3Fab, Md3IconId, Md3ListItem, Md3NavigationBar, Md3NavigationRail,
+    Md3ProgressIndicator, Md3RadioButton, Md3Scaffold, Md3ScaffoldMessenger, Md3ScaffoldNoFabSlot,
+    Md3SegmentedButton, Md3Slider, Md3Snackbar, Md3Switch, Md3TextField, Md3Theme, TypeScaleToken,
     components::actions::{Md3FabSize, Md3SegmentedButtonState},
     components::navigation::destinations::Md3TabSpec,
     components::navigation::{Md3NavigationDestination, Md3Tabs},
+    components::selection::Md3RadioGroupState,
     components::text_inputs::Md3TextFieldVariant,
     core::events::Activate,
     md_elevated_button, md_filled_button, md_icon_button, md_outlined_button, md_text_button,
@@ -451,6 +452,61 @@ pub(crate) fn spawn_widget(
         }
         "progress_circular_indeterminate" => {
             let _ = Md3ProgressIndicator::circular().spawn(commands, root, theme);
+        }
+        // Flutter: Checkbox(value: false, onChanged:) held by a
+        // StatefulBuilder, so a click toggles it. The kit checkbox
+        // toggles its own state on click.
+        "checkbox" => {
+            let _ = Md3Checkbox::new().spawn(commands, root, theme);
+        }
+        // Flutter: Checkbox(value: false, onChanged: null).
+        "checkbox_disabled" => {
+            let _ = Md3Checkbox::new().disabled().spawn(commands, root, theme);
+        }
+        // Flutter: RadioGroup<int>(groupValue: null, child:
+        // Radio<int>(value: 0)) held by a StatefulBuilder, so a click
+        // selects it. The kit button needs a group entity carrying
+        // Md3RadioGroupState, like Flutter's RadioGroup ancestor.
+        "radio" => {
+            let group = commands
+                .spawn((Node::default(), Md3RadioGroupState::new(1), ChildOf(root)))
+                .id();
+            let _ = Md3RadioButton::new(0)
+                .group(group)
+                .spawn(commands, group, theme);
+        }
+        // Flutter: Radio<int>(value: 0, enabled: false) in a RadioGroup.
+        "radio_disabled" => {
+            let group = commands
+                .spawn((Node::default(), Md3RadioGroupState::new(1), ChildOf(root)))
+                .id();
+            let _ = Md3RadioButton::new(0)
+                .group(group)
+                .disabled()
+                .spawn(commands, group, theme);
+        }
+        // Flutter: Switch(value: false, onChanged:) held by a
+        // StatefulBuilder.
+        "switch" => {
+            let _ = Md3Switch::new(false).spawn(commands, root, theme);
+        }
+        // Flutter: Switch(value: false, onChanged: null).
+        "switch_disabled" => {
+            let _ = Md3Switch::new(false)
+                .disabled()
+                .spawn(commands, root, theme);
+        }
+        // Flutter: Slider(value: 0.25, onChanged:) held by a
+        // StatefulBuilder (0.0..=1.0 defaults).
+        "slider" => {
+            let _ = Md3Slider::new().value(0.25).spawn(commands, root, theme);
+        }
+        // Flutter: Slider(value: 0.25, onChanged: null).
+        "slider_disabled" => {
+            let _ = Md3Slider::new()
+                .value(0.25)
+                .disabled()
+                .spawn(commands, root, theme);
         }
         _ => return false,
     }

@@ -116,6 +116,17 @@ void _testCase(String name, Future<void> Function(WidgetTester) body) {
   testWidgets(name, (WidgetTester tester) async {
     // Tests paint shadows as solid black outlines by default.
     debugDisableShadows = false;
+    // On Android the focus highlight mode starts in touch mode and mouse
+    // events never switch it, which suppresses hover highlights that a
+    // desktop widget would show. Force the traditional strategy so the
+    // recorded mouse hover matches a real desktop/web app.
+    final FocusHighlightStrategy previousStrategy =
+        FocusManager.instance.highlightStrategy;
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() {
+      FocusManager.instance.highlightStrategy = previousStrategy;
+    });
     await body(tester);
     debugDisableShadows = true;
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
