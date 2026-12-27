@@ -264,4 +264,134 @@ final Map<String, Fault> faults = <String, Fault>{
       ),
     ),
   ),
+  'navigation_bar_selected_two': Fault(
+    'navigation_bar',
+    (_) => NavigationBar(
+      selectedIndex: 1,
+      destinations: <Widget>[
+        NavigationDestination(
+          icon: Icon(Icons.home_outlined),
+          selectedIcon: Icon(Icons.home),
+          label: 'Home',
+        ),
+        NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
+        NavigationDestination(
+          icon: Icon(Icons.favorite_border),
+          selectedIcon: Icon(Icons.favorite),
+          label: 'Favorites',
+        ),
+      ],
+    ),
+  ),
+  'navigation_rail_selected_two': Fault(
+    'navigation_rail',
+    (_) => NavigationRail(
+      selectedIndex: 1,
+      destinations: <NavigationRailDestination>[
+        NavigationRailDestination(
+          icon: Icon(Icons.home_outlined),
+          selectedIcon: Icon(Icons.home),
+          label: Text('Home'),
+        ),
+        NavigationRailDestination(
+          icon: Icon(Icons.search),
+          label: Text('Search'),
+        ),
+        NavigationRailDestination(
+          icon: Icon(Icons.favorite_border),
+          selectedIcon: Icon(Icons.favorite),
+          label: Text('Favorites'),
+        ),
+      ],
+    ),
+  ),
+  'list_tile_wrong_title': Fault(
+    'list_tile',
+    (_) => ListTile(
+      leading: const Icon(Icons.person_outline),
+      title: const Text('Grace Hopper'),
+      subtitle: const Text('ada@example.com'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () {},
+    ),
+  ),
+  'alert_dialog_wrong_title': Fault(
+    'alert_dialog',
+    (_) => const _WrongTitleDialog(),
+    shot: 'open',
+  ),
+  'snackbar_action_missing': Fault(
+    'snackbar_action',
+    (_) => const _NoActionSnackbar(),
+    shot: 'shown',
+  ),
+  'progress_linear_value_90': Fault(
+    'progress_linear',
+    (_) => const LinearProgressIndicator(value: 0.9),
+  ),
+  'progress_circular_value_20': Fault(
+    'progress_circular',
+    (_) => const CircularProgressIndicator(value: 0.2),
+  ),
 };
+
+/// Shows a [SnackBar] without an action on the first frame, through
+/// the same `ScaffoldMessenger` route as the `snackbar_action` case.
+class _NoActionSnackbar extends StatefulWidget {
+  const _NoActionSnackbar();
+
+  @override
+  State<_NoActionSnackbar> createState() => _NoActionSnackbarState();
+}
+
+class _NoActionSnackbarState extends State<_NoActionSnackbar> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('File deleted')));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// Opens an [AlertDialog] with a different title on the first frame,
+/// through the same `showDialog` route as the `alert_dialog` case.
+class _WrongTitleDialog extends StatefulWidget {
+  const _WrongTitleDialog();
+
+  @override
+  State<_WrongTitleDialog> createState() => _WrongTitleDialogState();
+}
+
+class _WrongTitleDialogState extends State<_WrongTitleDialog> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      showDialog<void>(
+        context: context,
+        builder: (BuildContext dialogContext) => AlertDialog(
+          title: const Text('Keep this file?'),
+          content: const Text('This action cannot be undone.'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}

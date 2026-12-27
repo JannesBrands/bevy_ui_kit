@@ -4,19 +4,24 @@
 
 use bevy::asset::Handle;
 use bevy::color::Color;
+use bevy::ecs::observer::On;
+use bevy::picking::Pickable;
 use bevy::prelude::*;
 use bevy::text::{Font, FontSize, FontSource, LetterSpacing, LineHeight, TextFont};
-use bevy::ui::{BorderColor, BorderRadius, BoxShadow, ShadowStyle, UiRect, Val};
+use bevy::ui::{BorderColor, BorderRadius, BoxShadow, PositionType, ShadowStyle, UiRect, Val};
 
 use bevy_ui_material::{
-    Md3Card, Md3Chip, Md3ChipKind, Md3CommonButton, Md3ExtendedFab, Md3Fab, Md3IconId,
-    Md3SegmentedButton, Md3TextField, Md3Theme, TypeScaleToken,
+    Md3Card, Md3Chip, Md3ChipKind, Md3CommonButton, Md3Dialog, Md3DialogAction, Md3ExtendedFab,
+    Md3Fab, Md3IconId, Md3ListItem, Md3NavigationBar, Md3NavigationRail, Md3ProgressIndicator,
+    Md3Scaffold, Md3ScaffoldMessenger, Md3ScaffoldNoFabSlot, Md3SegmentedButton, Md3Snackbar,
+    Md3TextField, Md3Theme, TypeScaleToken,
     components::actions::{Md3FabSize, Md3SegmentedButtonState},
-    components::navigation::Md3Tabs,
     components::navigation::destinations::Md3TabSpec,
+    components::navigation::{Md3NavigationDestination, Md3Tabs},
     components::text_inputs::Md3TextFieldVariant,
+    core::events::Activate,
     md_elevated_button, md_filled_button, md_icon_button, md_outlined_button, md_text_button,
-    md_tonal_button,
+    md_tonal_button, show_dialog,
 };
 
 /// Spawns the case widget as a child of the case root.
@@ -321,9 +326,168 @@ pub(crate) fn spawn_widget(
                 .disabled(true)
                 .spawn(commands, root, theme);
         }
+        // Flutter: NavigationBar(selectedIndex: 0, onDestinationSelected:
+        // setState, destinations: [home/home_outlined 'Home',
+        // search 'Search', favorite/favorite_border 'Favorites']).
+        // The bar starts on the first destination and follows the taps;
+        // the steps move over the third label, then tap its icon and
+        // shoot the 500 ms selection animation at 100 ms and 250 ms.
+        "navigation_bar" => {
+            commands.entity(root).with_children(|parent| {
+                Md3NavigationBar::new(vec![
+                    Md3NavigationDestination::new(0, "Home", Md3IconId::Home)
+                        .selected_icon(Md3IconId::Home),
+                    Md3NavigationDestination::new(1, "Search", Md3IconId::Search),
+                    Md3NavigationDestination::new(2, "Favorites", Md3IconId::Favorite)
+                        .selected_icon(Md3IconId::Favorite),
+                ])
+                .selected_index(0)
+                .spawn(parent, theme);
+            });
+        }
+        // Flutter: NavigationRail(selectedIndex: 0,
+        // onDestinationSelected: setState, destinations: the same three
+        // icon/label pairs as the bar, default labelType none).
+        "navigation_rail" => {
+            commands.entity(root).with_children(|parent| {
+                Md3NavigationRail::new(vec![
+                    Md3NavigationDestination::new(0, "Home", Md3IconId::Home)
+                        .selected_icon(Md3IconId::Home),
+                    Md3NavigationDestination::new(1, "Search", Md3IconId::Search),
+                    Md3NavigationDestination::new(2, "Favorites", Md3IconId::Favorite)
+                        .selected_icon(Md3IconId::Favorite),
+                ])
+                .selected_index(0)
+                .spawn(parent, theme);
+            });
+        }
+        // Flutter: ListTile(leading: Icon(Icons.person_outline),
+        // title: Text('Ada Lovelace'), subtitle:
+        // Text('ada@example.com'), trailing:
+        // Icon(Icons.chevron_right), onTap: () {}).
+        "list_tile" => {
+            commands.entity(root).with_children(|parent| {
+                let _ = Md3ListItem::<()>::new()
+                    .headline("Ada Lovelace")
+                    .supporting_text("ada@example.com")
+                    .leading_icon(Md3IconId::Person)
+                    .trailing_icon(Md3IconId::ChevronRight)
+                    .spawn(parent, theme);
+            });
+        }
+        // Flutter: a FilledButton 'Show dialog' that calls
+        // showDialog with an AlertDialog(title: 'Delete this file?',
+        // content: 'This action cannot be undone.', actions: [Cancel,
+        // Delete]). The route lives on the Navigator overlay over the
+        // whole window, so the kit side shows it through show_dialog
+        // under a window-level host (see spawn_window_host), while the
+        // button itself sits in the padded case root like Flutter's.
+        "alert_dialog" => {
+            // The button spawns before the window host so the dialog
+            // scrim paints over it (the barrier dims the button, like
+            // Flutter's route over the page).
+            let button = md_filled_button(commands, root, theme, "Show dialog");
+            let window_host = spawn_window_host(commands, root);
+            commands.entity(button).observe(
+                move |_: On<Activate>, mut commands: Commands, theme: Res<Md3Theme>| {
+                    let _ = show_dialog(
+                        &mut commands,
+                        window_host,
+                        &theme,
+                        Md3Dialog::new()
+                            .title("Delete this file?")
+                            .supporting_text("This action cannot be undone.")
+                            .actions([
+                                Md3DialogAction::new("Cancel"),
+                                Md3DialogAction::new("Delete"),
+                            ]),
+                        |_| {},
+                    );
+                },
+            );
+        }
+        // Flutter: a FilledButton 'Show snackbar' that calls
+        // ScaffoldMessenger.showSnackBar(SnackBar(content:
+        // Text('File deleted'), action: SnackBarAction(label: 'Undo',
+        // onPressed: () {}))). The snackbar is anchored by the Scaffold
+        // over the whole window, so the kit side hosts an Md3Scaffold
+        // at window level (see spawn_window_host) and shows the
+        // snackbar through an Md3ScaffoldMessenger, like a host app
+        // would; the button stays in the padded case root.
+        "snackbar_action" => {
+            let window_host = spawn_window_host(commands, root);
+            commands.entity(window_host).with_children(|parent| {
+                Md3Scaffold::new().spawn(
+                    parent,
+                    theme,
+                    |_| {},
+                    |_| {},
+                    |_| {},
+                    None::<Md3ScaffoldNoFabSlot>,
+                );
+            });
+            let button = md_filled_button(commands, root, theme, "Show snackbar");
+            commands.entity(button).observe(
+                move |_: On<Activate>, mut messenger: ResMut<Md3ScaffoldMessenger>| {
+                    let _ = messenger.show(Md3Snackbar::new("File deleted").with_action("Undo"));
+                },
+            );
+        }
+        // Flutter: LinearProgressIndicator(value: 0.6) and
+        // CircularProgressIndicator(value: 0.6), plus the indeterminate
+        // forms with no value.
+        "progress_linear" => {
+            let _ = Md3ProgressIndicator::linear()
+                .determinate(0.6)
+                .spawn(commands, root, theme);
+        }
+        "progress_circular" => {
+            let _ = Md3ProgressIndicator::circular()
+                .determinate(0.6)
+                .spawn(commands, root, theme);
+        }
+        "progress_linear_indeterminate" => {
+            let _ = Md3ProgressIndicator::linear().spawn(commands, root, theme);
+        }
+        "progress_circular_indeterminate" => {
+            let _ = Md3ProgressIndicator::circular().spawn(commands, root, theme);
+        }
         _ => return false,
     }
     true
+}
+
+/// Spawns an unpadded full-canvas host under the padded case root.
+///
+/// The case root carries the harness's 24 dp padding (`driver.rs`
+/// `spawn_case`), but a dialog route and a scaffold live at window
+/// level in a real app: Flutter's Navigator overlay and Scaffold cover
+/// the whole window. The host replicates that window root — absolutely
+/// positioned at the root's border-box origin (the explicit insets
+/// override the static position at the padding edge) at 100% of the
+/// padding box — so window-level hosts spawned under it (a dialog
+/// scrim, a scaffold) span the canvas instead of the padded content
+/// box.
+fn spawn_window_host(commands: &mut Commands<'_, '_>, root: Entity) -> Entity {
+    let mut host = Entity::PLACEHOLDER;
+    commands.entity(root).with_children(|parent| {
+        host = parent
+            .spawn((
+                // The host is a pure container: it must not block
+                // picking to the case button underneath it.
+                Pickable::IGNORE,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Px(0.0),
+                    top: Val::Px(0.0),
+                    width: Val::Percent(100.0),
+                    height: Val::Percent(100.0),
+                    ..default()
+                },
+            ))
+            .id();
+    });
+    host
 }
 
 /// Spawns a `Card(elevation: elevation_dp, child: SizedBox(80x40))`
