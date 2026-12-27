@@ -80,7 +80,6 @@ pub(super) fn spawn_tab(
     // Flutter's `Tab.build` treats a custom `child` exactly like text
     // (`tabs.dart:199-214`): icon-plus-child is the 72 dp column with an
     // icon margin, alone it is a 46 dp tab.
-    let icon_only = has_icon && !has_label && !has_custom;
     let icon_and_label = has_icon && (has_label || has_custom);
     // Flutter lays a tab out as an expanded (fixed) or intrinsic-width
     // (scrollable) slot holding an `InkWell`, inside which the tab
@@ -325,9 +324,15 @@ pub(super) fn spawn_tab(
         // top corners; explicit tab size keeps the centred 24 dp bar square
         // (`material/tabs.dart:1619-1635`, `:2798`). Secondary tabs draw a
         // full-tab-width 2 dp line inset by the tab's 16 dp content padding
-        // (`UnderlineTabIndicator`). Icon-only tabs draw no indicator at all
-        // (the gallery's `BoxDecoration()`), so no node is spawned.
-        if !icon_only {
+        // (`UnderlineTabIndicator`). Icon-only tabs draw one too: stock
+        // Flutter's `_getIndicator` has no icon exception
+        // (`material/tabs.dart:1588-1647`), and at label size the `Tab`
+        // widget is exactly its 24 dp icon (`tabs.dart:199-214`, `:610-618`),
+        // which is the centred 24 dp fallback above; at tab size it is the
+        // full slot (primary) or the secondary inset line. The old empty
+        // indicator only mirrored this crate's own gallery, not stock
+        // Flutter.
+        {
             // WP-7 (N-15) / md-nav WP-1 (NAV-01/02): weight, radius, and
             // bottom resolve from the strip style and variant.
             let bottom_dp = style.resolved_indicator_bottom();

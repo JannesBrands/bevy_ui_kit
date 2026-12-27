@@ -1578,36 +1578,38 @@ void main() {
     expect(DefaultTabController.of(tester.element(scrollable)).index, 1);
   });
 
-  testWidgets('icon-only tabs have no labels or indicator but still switch', (
-    WidgetTester tester,
-  ) async {
-    await _pumpSection(tester, 'Tabs');
+  testWidgets(
+    'icon-only tabs have no labels but draw an indicator and switch',
+    (WidgetTester tester) async {
+      await _pumpSection(tester, 'Tabs');
 
-    // Fifth TabBar: primary icon-only, initial index 0
-    // (lib/sections/navigation.dart:869-875).
-    final Finder iconTabs = find.byType(TabBar).at(4);
-    final TabBar iconBar = tester.widget<TabBar>(iconTabs);
-    // The gallery replaces the indicator with an empty BoxDecoration, so
-    // nothing is painted, matching the crate's icon-only tab.
-    expect(iconBar.indicator, isA<BoxDecoration>());
-    expect(iconBar.indicator, isNot(isA<UnderlineTabIndicator>()));
-    expect(
-      find.descendant(of: iconTabs, matching: find.byType(Text)),
-      findsNothing,
-    );
+      // Fifth TabBar: primary icon-only, initial index 0
+      // (lib/sections/navigation.dart:869-875).
+      final Finder iconTabs = find.byType(TabBar).at(4);
+      final TabBar iconBar = tester.widget<TabBar>(iconTabs);
+      // Like stock Flutter, icon-only tabs keep the primary indicator (the
+      // gallery's centred 24 dp bar); only the labels are gone.
+      expect(iconBar.indicator, isNotNull);
+      expect(iconBar.indicator, isNot(isA<BoxDecoration>()));
+      expect(iconBar.indicator, isNot(isA<UnderlineTabIndicator>()));
+      expect(
+        find.descendant(of: iconTabs, matching: find.byType(Text)),
+        findsNothing,
+      );
 
-    final Element iconElement = tester.element(iconTabs);
-    expect(DefaultTabController.of(iconElement).index, 0);
+      final Element iconElement = tester.element(iconTabs);
+      expect(DefaultTabController.of(iconElement).index, 0);
 
-    final Finder settings = find.descendant(
-      of: iconTabs,
-      matching: find.byIcon(Icons.settings_outlined),
-    );
-    await _reveal(tester, settings);
-    await tester.tap(settings);
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(DefaultTabController.of(iconElement).index, 2);
-  });
+      final Finder settings = find.descendant(
+        of: iconTabs,
+        matching: find.byIcon(Icons.settings_outlined),
+      );
+      await _reveal(tester, settings);
+      await tester.tap(settings);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(DefaultTabController.of(iconElement).index, 2);
+    },
+  );
 
   testWidgets('secondary tabs use the 2 dp underline and switch on tap', (
     WidgetTester tester,

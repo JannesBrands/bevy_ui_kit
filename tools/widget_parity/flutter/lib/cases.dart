@@ -103,6 +103,16 @@ final Map<String, WidgetBuilder> widgetCases = <String, WidgetBuilder>{
   ),
   'icon_button': (_) =>
       IconButton(onPressed: () {}, icon: const Icon(Icons.favorite)),
+  'tabs_primary_icon': (_) => const DefaultTabController(
+    length: 3,
+    child: TabBar(
+      tabs: <Widget>[
+        Tab(icon: Icon(Icons.add)),
+        Tab(icon: Icon(Icons.star_border)),
+        Tab(icon: Icon(Icons.favorite_border)),
+      ],
+    ),
+  ),
   'tabs_scrollable': (_) => const DefaultTabController(
     length: 5,
     child: TabBar(

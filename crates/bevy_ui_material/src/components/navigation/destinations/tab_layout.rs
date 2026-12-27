@@ -2,8 +2,8 @@
 
 use super::animation::{elastic_accelerate, elastic_decelerate};
 use super::model::{
-    Md3TabIndicatorAnimation, Md3TabIndicatorSize, Md3TabsStyle, Md3TabsVariant, TAB_MIN_WIDTH_DP,
-    TABS_PRIMARY_INDICATOR_MIN_WIDTH_DP,
+    Md3TabIndicatorAnimation, Md3TabIndicatorSize, Md3TabsStyle, Md3TabsVariant, TAB_ICON_SIZE_DP,
+    TAB_MIN_WIDTH_DP, TABS_PRIMARY_INDICATOR_MIN_WIDTH_DP,
 };
 use super::tabs::{Md3TabItem, Md3TabLabel};
 use crate::foundations::color::SemanticToken;
@@ -177,7 +177,16 @@ pub(super) fn build_tab_layout(
                 _ => None,
             };
             // WP-7 (N-16): measured label width via the content child.
-            let mut label_width = 0.0f32;
+            // An icon-only tab has no text node to measure, but Flutter's
+            // label-size rect is the `Tab` widget itself
+            // (`material/tabs.dart:610-618`), i.e. its 24 dp icon, so the
+            // icon width stands in as the label width (primary's fallback
+            // already assumed 24 dp; secondary label size needs it too).
+            let mut label_width = if item.icon.is_some() {
+                TAB_ICON_SIZE_DP
+            } else {
+                0.0f32
+            };
             if let Ok(content_children) = children.get(child) {
                 for content in content_children.iter().copied() {
                     if let Ok(text_children) = children.get(content) {
