@@ -971,6 +971,11 @@ fn spawn_actions(
             Md3FocusRing::new(),
             Md3A11yMeta::new(Md3A11yRole::Button).with_label(label.clone()),
             Node {
+                // Banner actions are stock `TextButton`s: the M3
+                // `minimumSize` is 64x40 dp (`material/text_button.dart:
+                // 554-555`), so a short label still paints and hit-tests
+                // 64 dp wide inside its 12 dp horizontal padding.
+                min_width: Val::Px(64.0),
                 min_height: Val::Px(40.0),
                 justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
