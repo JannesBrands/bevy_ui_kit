@@ -97,6 +97,7 @@ pub(super) struct NavigationVisuals<'w, 's> {
             Option<&'static Md3NavigationIconSelection>,
             Option<&'static mut Md3ButtonIcon>,
             Option<&'static mut Text>,
+            Option<&'static mut bevy::text::TextFont>,
         ),
     >,
     pub(super) label_behaviors: Query<'w, 's, &'static Md3NavigationLabelBehavior>,
@@ -230,8 +231,17 @@ impl NavigationVisuals<'_, '_> {
         scheme: Option<&Md3ColorScheme>,
         disabled: bool,
     ) {
-        let Ok((mut color, mut theme_color, icon, label, node, icon_selection, button_icon, text)) =
-            self.texts.get_mut(entity)
+        let Ok((
+            mut color,
+            mut theme_color,
+            icon,
+            label,
+            node,
+            icon_selection,
+            button_icon,
+            text,
+            font,
+        )) = self.texts.get_mut(entity)
         else {
             return;
         };
@@ -248,7 +258,13 @@ impl NavigationVisuals<'_, '_> {
             node.display = Display::Flex;
         }
         // Swap the glyph of a destination that declares a distinct
-        // `selectedIcon` (`NavigationDestination.selectedIcon`).
+        // `selectedIcon` (`NavigationDestination.selectedIcon`), together
+        // with its fill: Flutter's selected codepoint is the filled
+        // design, which Material Symbols paints at `FILL 1` of the same
+        // codepoint (the `IconButton.selectedIcon` rule). The fill must
+        // follow the swap even when both glyphs share one codepoint
+        // (e.g. `Home` → `Home`), so the comparison covers the
+        // variations as well as the marker.
         if let (Some(selection), Some(mut marker), Some(mut text)) =
             (icon_selection, button_icon, text)
         {
@@ -257,9 +273,18 @@ impl NavigationVisuals<'_, '_> {
             } else {
                 &selection.unselected
             };
-            if &marker.icon != icon {
+            let filled = selected && selection.selected.is_some();
+            let variations =
+                crate::components::actions::buttons::surface::icon_font_variations(filled);
+            let fill_stale = font
+                .as_deref()
+                .is_some_and(|font| font.font_variations != variations);
+            if &marker.icon != icon || fill_stale {
                 marker.icon = icon.clone();
-                text.0 = md3_icon_glyph(icon).to_owned();
+                md3_icon_glyph(icon).clone_into(&mut text.0);
+                if let Some(mut font) = font {
+                    font.font_variations = variations;
+                }
             }
         }
         // WP-29-1 (NAV-12): disabled content keeps its bound disabled role

@@ -12,8 +12,9 @@ use super::model::{
     Md3NavigationLabel, Md3NavigationLabelBehavior, Md3NavigationRailIndicator,
     Md3NavigationRailLabelType, Md3NavigationRailMarker, Md3NavigationRailMode,
     Md3NavigationRailStyle, Md3NavigationScrim, Md3NavigationState, Md3TabsVariant,
-    NAVIGATION_DRAWER_SCRIM_OPACITY, NAVIGATION_DRAWER_WIDTH_DP, NAVIGATION_ITEM_HEIGHT_DP,
-    NAVIGATION_SCRIM_OPACITY, TABS_ICON_LABEL_HEIGHT_DP,
+    NAVIGATION_DRAWER_SCRIM_OPACITY, NAVIGATION_DRAWER_WIDTH_DP,
+    NAVIGATION_RAIL_COLLAPSED_LABEL_DESTINATION_HEIGHT_DP, NAVIGATION_RAIL_DESTINATION_HEIGHT_DP,
+    NAVIGATION_SCRIM_OPACITY,
 };
 use super::spawn::{Md3TabVariant, spawn_scrim_commands};
 use super::tabs::Md3TabItem;
@@ -275,13 +276,14 @@ pub(crate) fn sync_navigation_surface_state_system(
                     // frames must not dirty every item node.
                     // WP-10 (N-14): width/gaps/padding/min-height lerp by
                     // `curved`; settled ends keep their exact geometry.
-                    // Flutter grows a labelled rail destination to fit
-                    // the icon + label stack (`_RailDestination`), while
-                    // the icon-only row stays at the 56 dp item height.
+                    // Flutter `_RailDestination` (`navigation_rail.dart):
+                    // the icon-only destination pitches 44 dp (6 + 32 + 6),
+                    // a labelled one the icon + gap + label + bottom
+                    // spacing stack (64 dp at the default label size).
                     let collapsed_min_height = if show_collapsed_label {
-                        TABS_ICON_LABEL_HEIGHT_DP
+                        NAVIGATION_RAIL_COLLAPSED_LABEL_DESTINATION_HEIGHT_DP
                     } else {
-                        NAVIGATION_ITEM_HEIGHT_DP
+                        NAVIGATION_RAIL_DESTINATION_HEIGHT_DP
                     };
                     let expanded_direction = if is_rtl {
                         FlexDirection::RowReverse
@@ -297,11 +299,11 @@ pub(crate) fn sync_navigation_surface_state_system(
                                 Val::Px(12.0),
                                 Val::ZERO,
                                 UiRect::axes(Val::Px(12.0), Val::Px(4.0)),
-                                Val::Px(NAVIGATION_ITEM_HEIGHT_DP),
+                                Val::Px(NAVIGATION_RAIL_DESTINATION_HEIGHT_DP),
                             )
                         } else if progress <= 0.0 {
                             (
-                                Val::Px(style.min_width_dp - 24.0),
+                                Val::Px(style.min_width_dp),
                                 FlexDirection::Column,
                                 JustifyContent::Center,
                                 Val::ZERO,
@@ -311,12 +313,12 @@ pub(crate) fn sync_navigation_surface_state_system(
                             )
                         } else {
                             let item_width = f32::mul_add(
-                                (width_dp - 24.0) - (style.min_width_dp - 24.0),
+                                width_dp - style.min_width_dp,
                                 curved,
-                                style.min_width_dp - 24.0,
+                                style.min_width_dp,
                             );
                             let item_height = f32::mul_add(
-                                NAVIGATION_ITEM_HEIGHT_DP - collapsed_min_height,
+                                NAVIGATION_RAIL_DESTINATION_HEIGHT_DP - collapsed_min_height,
                                 curved,
                                 collapsed_min_height,
                             );

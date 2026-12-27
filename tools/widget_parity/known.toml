@@ -1613,7 +1613,7 @@ area = [66, 47, 86, 64]
 shape = 160
 tone = 160.0
 hue = 6.0
-reason = "Home glyph: same onSecondaryContainer colour on both sides (darkest (74,68,88)), same centre, but Flutter's selected icon is the filled Material Icons home (ink bbox x66.5..85, 690px) against the kit outline Material Symbols home (x68..83.5, 478px) - filled vs outline font design (Md3IconId::Home, core/assets.rs), not a colour or position difference."
+reason = "Home glyph: same onSecondaryContainer colour (darkest (74,68,88)), same centre and y-band, and filled on both sides now (the kit paints FILL 1 while a destination selected_icon is on show). Remaining is font design only: Material Symbols filled home ink bbox x68..83.5 (829 dark px) against Material Icons home x66.5..85 (708 px)."
 
 [[difference]]
 case = "navigation_bar"
@@ -1631,7 +1631,7 @@ area = [66, 47, 86, 64]
 shape = 160
 tone = 160.0
 hue = 6.0
-reason = "Home glyph: same onSecondaryContainer colour on both sides (darkest (74,68,88)), same centre, but Flutter's selected icon is the filled Material Icons home (ink bbox x66.5..85, 690px) against the kit outline Material Symbols home (x68..83.5, 478px) - filled vs outline font design (Md3IconId::Home, core/assets.rs), not a colour or position difference."
+reason = "Home glyph: same onSecondaryContainer colour (darkest (74,68,88)), same centre and y-band, and filled on both sides now (the kit paints FILL 1 while a destination selected_icon is on show). Remaining is font design only: Material Symbols filled home ink bbox x68..83.5 (829 dark px) against Material Icons home x66.5..85 (708 px)."
 
 [[difference]]
 case = "navigation_bar"
@@ -1640,34 +1640,7 @@ area = [252, 37, 316, 70]
 shape = 153
 tone = 144.0
 hue = 17.0
-reason = "Indicator pill: at this point of the 500ms selection animation Flutter's pill is still growing from its 40% start scale along easeInOutCubicEmphasized with its 100ms fade (NavigationIndicator, navigation_bar.dart), while the kit pill (destinations/visuals.rs paints width from animation.scale() in destinations/animation.rs) is already near full width and opacity, so the kit pill runs ahead of Flutter's at the same virtual time."
-
-[[difference]]
-case = "navigation_bar"
-shot = "selected_100ms"
-area = [255, 77, 315, 87]
-shape = 213
-tone = 72.1
-hue = 3.4
-reason = "Favorites label 2dp right in the kit at 100ms only: same onSurface colour (darkest (29,27,32) both sides), ink bbox x258.5..313 at 100ms against Flutter x256.5..311, identical again by 250ms and settled. The kit label layout offset from label_eased (destinations/visuals.rs) progresses ahead of Flutter's layout tween at this point."
-
-[[difference]]
-case = "navigation_bar"
-shot = "selected_100ms"
-area = [170, 44, 192, 63]
-shape = 169
-tone = 97.1
-hue = 2.0
-reason = "Search icon shifted right in the kit only during the selection animation: same onSurfaceVariant colour (73,69,78) everywhere; at rest the kit ink bbox measures x174..188 against Flutter x171..187.5, and at 100ms Flutter is unchanged (x171..187.5) while the kit bbox is x174..191. The kit destination layout is recomputed from animation state (destinations/visuals.rs) and moves the untouched middle destination's icon; Flutter leaves it still."
-
-[[difference]]
-case = "navigation_bar"
-shot = "selected_100ms"
-area = [158, 76, 205, 87]
-shape = 169
-tone = 75.6
-hue = 2.0
-reason = "Search label shifted right 3dp in the kit at 100ms only: same onSurfaceVariant colour (73,69,78); kit ink bbox x162.5..203 at 100ms against x159.5..200 at rest and in Flutter at both times. Same animation-layout cause as the search icon entry (destinations/visuals.rs)."
+reason = "Indicator pill overlay tint at 100 ms: pill geometry matches (measured scaled pill x259..308.5 in the kit against x259.5..308 in Flutter, both centred 283.75 — the 0.4 start scale along easeInOutCubicEmphasized over the 500 ms controller, navigation_bar.dart:845-858). Inside the pill area Flutter paints (223,213,238) with a (233,227,234) hover ring out to the full 64 dp stadium (its InkResponse overlays), while the kit paints a uniform (218,209,232) (pill colour with its onSurface state-layer blend and no outer ring). Colour only, no shape offset."
 
 [[difference]]
 case = "navigation_bar"
@@ -1676,43 +1649,7 @@ area = [66, 46, 86, 64]
 shape = 169
 tone = 73.8
 hue = 2.0
-reason = "Home glyph at 100ms: Flutter has already swapped to home_outlined when its selection animation starts forwarding (_StatusTransitionWidgetBuilder, navigation_bar.dart); measured same onSurfaceVariant colour (darkest (73,69,78) both sides), Flutter ink bbox x66.5..85 (492px) against the kit outline glyph x69..84.5 (488px) - the kit glyph is about 2.5dp narrower at the left edge, colour and centre match."
-
-[[difference]]
-case = "navigation_bar"
-shot = "selected_100ms"
-area = [59, 77, 60, 86]
-shape = 77
-tone = 11.0
-hue = 0.3
-reason = "Home label rasterization: measured ink colour identical (darkest (73,69,78) = onSurfaceVariant both sides) and ink bbox essentially identical at this animation point (100ms: Flutter x59..91.5, y77.5..85.5 against kit x60..91.5, y77.5..85.5; 250ms: x59..91.5 against x58.5..91.5). Only stem edge coverage differs; no travel offset beyond 1dp was measured."
-
-[[difference]]
-case = "navigation_bar"
-shot = "selected_100ms"
-area = [65, 77, 67, 86]
-shape = 84
-tone = 4.3
-hue = 0.7
-reason = "Home label rasterization: measured ink colour identical (darkest (73,69,78) = onSurfaceVariant both sides) and ink bbox essentially identical at this animation point (100ms: Flutter x59..91.5, y77.5..85.5 against kit x60..91.5, y77.5..85.5; 250ms: x59..91.5 against x58.5..91.5). Only stem edge coverage differs; no travel offset beyond 1dp was measured."
-
-[[difference]]
-case = "navigation_bar"
-shot = "selected_100ms"
-area = [73, 79, 77, 86]
-shape = 77
-tone = 9.7
-hue = 1.0
-reason = "Home label rasterization: measured ink colour identical (darkest (73,69,78) = onSurfaceVariant both sides) and ink bbox essentially identical at this animation point (100ms: Flutter x59..91.5, y77.5..85.5 against kit x60..91.5, y77.5..85.5; 250ms: x59..91.5 against x58.5..91.5). Only stem edge coverage differs; no travel offset beyond 1dp was measured."
-
-[[difference]]
-case = "navigation_bar"
-shot = "selected_100ms"
-area = [84, 81, 89, 86]
-shape = 90
-tone = 13.3
-hue = 0.8
-reason = "Home label rasterization: measured ink colour identical (darkest (73,69,78) = onSurfaceVariant both sides) and ink bbox essentially identical at this animation point (100ms: Flutter x59..91.5, y77.5..85.5 against kit x60..91.5, y77.5..85.5; 250ms: x59..91.5 against x58.5..91.5). Only stem edge coverage differs; no travel offset beyond 1dp was measured."
+reason = "Home glyph at 100 ms: outline on both sides (Flutter swaps to home_outlined when its selection animation reverses, navigation_bar.dart:473-477; the kit swaps the selected_icon off at the flip and paints FILL 0). Measured same onSurfaceVariant colour (darkest (73,69,78) both sides); Flutter ink bbox x66.5..85 (492 px) against the kit Material Symbols outline x68..83.5 (488 px) - font design only, about 2.5 dp narrower at the edges, centres match."
 
 [[difference]]
 case = "navigation_bar"
@@ -1721,7 +1658,7 @@ area = [252, 38, 316, 70]
 shape = 144
 tone = 144.0
 hue = 8.0
-reason = "Indicator pill: at this point of the 500ms selection animation Flutter's pill is still growing from its 40% start scale along easeInOutCubicEmphasized with its 100ms fade (NavigationIndicator, navigation_bar.dart), while the kit pill (destinations/visuals.rs paints width from animation.scale() in destinations/animation.rs) is already near full width and opacity, so the kit pill runs ahead of Flutter's at the same virtual time."
+reason = "Indicator pill overlay tint at 250 ms: pill geometry matches (measured pill x253..314.5 on both sides, centred 283.75). Inside the pill area Flutter paints (214,208,223) (indicator plus its fading tap/hover overlays), the kit a uniform (218,209,232) (pill colour with its onSurface state-layer blend). Colour only, no shape offset."
 
 [[difference]]
 case = "navigation_bar"
@@ -1734,30 +1671,12 @@ reason = "Home glyph: same onSurfaceVariant colour (darkest (73,69,78) both side
 
 [[difference]]
 case = "navigation_bar"
-shot = "selected_250ms"
-area = [58, 77, 70, 86]
-shape = 94
-tone = 11.0
-hue = 0.8
-reason = "Home label rasterization: measured ink colour identical (darkest (73,69,78) = onSurfaceVariant both sides) and ink bbox essentially identical at this animation point (100ms: Flutter x59..91.5, y77.5..85.5 against kit x60..91.5, y77.5..85.5; 250ms: x59..91.5 against x58.5..91.5). Only stem edge coverage differs; no travel offset beyond 1dp was measured."
-
-[[difference]]
-case = "navigation_bar"
-shot = "selected_250ms"
-area = [73, 80, 86, 86]
-shape = 117
-tone = 14.7
-hue = 1.0
-reason = "Home label rasterization: measured ink colour identical (darkest (73,69,78) = onSurfaceVariant both sides) and ink bbox essentially identical at this animation point (100ms: Flutter x59..91.5, y77.5..85.5 against kit x60..91.5, y77.5..85.5; 250ms: x59..91.5 against x58.5..91.5). Only stem edge coverage differs; no travel offset beyond 1dp was measured."
-
-[[difference]]
-case = "navigation_bar"
 shot = "selected"
 area = [253, 39, 315, 69]
 shape = 144
 tone = 144.0
 hue = 3.0
-reason = "Selected heart: same onSecondaryContainer colour (darkest (74,68,88) both sides) and same ink bbox (x274..293.5), but Flutter's selected icon is the filled Material Icons favorite (999 ink px) against the kit outline Material Symbols heart (431px) - filled vs outline font design (Md3IconId::Favorite), not a colour or position difference."
+reason = "Selected pill area: the heart ink now matches (filled on both sides: identical 994 dark px, same bbox x274..293.5, same onSecondaryContainer). What remains in this area is pill overlay tint while the pointer rests on the label (hover state layer over secondaryContainer, blended differently by the two renderers)."
 
 [[difference]]
 case = "navigation_bar"
@@ -1775,25 +1694,7 @@ area = [35, 37, 117, 81]
 shape = 179
 tone = 179.0
 hue = 18.0
-reason = "Rail home area measured: same onSecondaryContainer colour (darkest (74,68,88) both sides); Flutter home ink centred at x78.5..97, y45..61.5 on its loose-width rail against kit ink at x56..71.5, y55.5..72.5 on the 80dp collapsed rail (destinations/model.rs NAVIGATION_RAIL_COLLAPSED_WIDTH_DP) at its wider pitch (destinations/spawn.rs). Position and layout only - the glyph is also filled in Flutter against the kit outline glyph."
-
-[[difference]]
-case = "navigation_rail"
-shot = "rest"
-area = [77, 132, 99, 152]
-shape = 180
-tone = 134.0
-hue = 2.0
-reason = "Rail destination pitch and centre: Flutter's collapsed destinations pitch 44dp (6dp spacing, 32dp indicator, 6dp spacing in _RailDestination) centred on the rail width the harness offers loose, while the kit centres them on its 80dp collapsed rail (destinations/model.rs NAVIGATION_RAIL_COLLAPSED_WIDTH_DP) at a wider pitch (56dp item height plus spacing in destinations/spawn.rs), so this glyph sits tens of pixels from Flutter's."
-
-[[difference]]
-case = "navigation_rail"
-shot = "rest"
-area = [53, 189, 75, 209]
-shape = 180
-tone = 128.7
-hue = 2.3
-reason = "Rail destination pitch and centre: Flutter's collapsed destinations pitch 44dp (6dp spacing, 32dp indicator, 6dp spacing in _RailDestination) centred on the rail width the harness offers loose, while the kit centres them on its 80dp collapsed rail (destinations/model.rs NAVIGATION_RAIL_COLLAPSED_WIDTH_DP) at a wider pitch (56dp item height plus spacing in destinations/spawn.rs), so this glyph sits tens of pixels from Flutter's."
+reason = "Rail home area: Rail x-centre only: Flutter centres its 80 dp destination group in the loose width the harness offers (Align(0, groupAlignment), navigation_rail.dart:566-568; measured group centre x88 within the 128 dp available), while the kit rail root is a fixed 80 dp wide at the left (centre x64) — the 24 dp harness-centring offset. Destination pitch, width and y-bands now match Flutter's _RailDestination (44 dp pitch: 6 + 32 + 6, navigation_rail.dart:740-768). Measured glyph y-bands match (kit y45.5..62.5, Flutter y45.5..61.5); the selected home glyph is filled on both sides now, with only the font design differing (Material Symbols filled home ink x56..71.5, 829 dark px, against Material Icons home x78.5..97, 708 px, at the offset centres)."
 
 [[difference]]
 case = "navigation_rail"
@@ -1802,16 +1703,7 @@ area = [78, 88, 97, 107]
 shape = 180
 tone = 133.4
 hue = 2.0
-reason = "Rail destination pitch and centre: Flutter's collapsed destinations pitch 44dp (6dp spacing, 32dp indicator, 6dp spacing in _RailDestination) centred on the rail width the harness offers loose, while the kit centres them on its 80dp collapsed rail (destinations/model.rs NAVIGATION_RAIL_COLLAPSED_WIDTH_DP) at a wider pitch (56dp item height plus spacing in destinations/spawn.rs), so this glyph sits tens of pixels from Flutter's."
-
-[[difference]]
-case = "navigation_rail"
-shot = "rest"
-area = [54, 122, 73, 141]
-shape = 180
-tone = 138.1
-hue = 2.2
-reason = "Rail destination pitch and centre: Flutter's collapsed destinations pitch 44dp (6dp spacing, 32dp indicator, 6dp spacing in _RailDestination) centred on the rail width the harness offers loose, while the kit centres them on its 80dp collapsed rail (destinations/model.rs NAVIGATION_RAIL_COLLAPSED_WIDTH_DP) at a wider pitch (56dp item height plus spacing in destinations/spawn.rs), so this glyph sits tens of pixels from Flutter's."
+reason = "Flutter search glyph box: ink measures x79..95.5, y89..105.5 in Flutter (onSurfaceVariant); the kit search glyph sits at x55..72 with the same y-band (y89..106). Rail x-centre only: Flutter centres its 80 dp destination group in the loose width the harness offers (Align(0, groupAlignment), navigation_rail.dart:566-568; measured group centre x88 within the 128 dp available), while the kit rail root is a fixed 80 dp wide at the left (centre x64) — the 24 dp harness-centring offset. Destination pitch, width and y-bands now match Flutter's _RailDestination (44 dp pitch: 6 + 32 + 6, navigation_rail.dart:740-768)."
 
 [[difference]]
 case = "navigation_rail"
@@ -1820,16 +1712,7 @@ area = [35, 37, 117, 152]
 shape = 180
 tone = 179.0
 hue = 18.0
-reason = "Hover area spanning the selected home pill and the hovered Search destination: hover oval and pill are present on both sides, but at the rail layout positions of the rest entries (80dp kit rail centred x64 at the wider pitch, Flutter pill centred near x88), plus the filled-vs-outline home glyph."
-
-[[difference]]
-case = "navigation_rail"
-shot = "hover"
-area = [53, 189, 75, 209]
-shape = 180
-tone = 128.7
-hue = 2.3
-reason = "Rail destination pitch and centre: Flutter's collapsed destinations pitch 44dp (6dp spacing, 32dp indicator, 6dp spacing in _RailDestination) centred on the rail width the harness offers loose, while the kit centres them on its 80dp collapsed rail (destinations/model.rs NAVIGATION_RAIL_COLLAPSED_WIDTH_DP) at a wider pitch (56dp item height plus spacing in destinations/spawn.rs), so this glyph sits tens of pixels from Flutter's."
+reason = "Hover area spanning the selected home pill and the hovered Search destination: hover oval and pill are present on both sides at matching y (44 dp pitch). Rail x-centre only: Flutter centres its 80 dp destination group in the loose width the harness offers (Align(0, groupAlignment), navigation_rail.dart:566-568; measured group centre x88 within the 128 dp available), while the kit rail root is a fixed 80 dp wide at the left (centre x64) — the 24 dp harness-centring offset. Destination pitch, width and y-bands now match Flutter's _RailDestination (44 dp pitch: 6 + 32 + 6, navigation_rail.dart:740-768). The home glyph is filled on both sides now (font design differs, see the rest entry)."
 
 [[difference]]
 case = "navigation_rail"
@@ -1838,16 +1721,7 @@ area = [36, 81, 116, 152]
 shape = 180
 tone = 146.3
 hue = 23.0
-reason = "Switch at 100ms: both pills are mid-crossfade on the 200ms rail controllers (kThemeAnimationDuration), but the kit pill travels between its own wider-pitch, narrower-rail centres while Flutter's travels between its centres near x88, so the pill pixels differ."
-
-[[difference]]
-case = "navigation_rail"
-shot = "switch_100ms"
-area = [54, 54, 74, 75]
-shape = 180
-tone = 142.4
-hue = 2.0
-reason = "Kit home glyph box: ink measures x56..71.5, y55.5..72.5 in the kit (darkest (73,69,78) = onSurfaceVariant) with no ink at Flutter's home position (x78.5..97, y45.5..61.5) - the kit rail centres its 80dp rail at x64 against Flutter's loose-width centre near x88, and its destination pitch puts this glyph lower. Same glyph colour, different centre."
+reason = "Switch at 100 ms: both pills are mid-crossfade on the 200 ms rail controllers (kThemeAnimationDuration), travelling between their destination centres at the now-matching 44 dp pitch. Rail x-centre only: Flutter centres its 80 dp destination group in the loose width the harness offers (Align(0, groupAlignment), navigation_rail.dart:566-568; measured group centre x88 within the 128 dp available), while the kit rail root is a fixed 80 dp wide at the left (centre x64) — the 24 dp harness-centring offset. Destination pitch, width and y-bands now match Flutter's _RailDestination (44 dp pitch: 6 + 32 + 6, navigation_rail.dart:740-768)."
 
 [[difference]]
 case = "navigation_rail"
@@ -1856,16 +1730,7 @@ area = [78, 44, 98, 64]
 shape = 180
 tone = 147.4
 hue = 2.0
-reason = "Flutter home glyph box: ink measures x78.5..97, y45.5..61.5 in Flutter (darkest (73,69,78)) with no ink at the kit home position (x56..71.5, y55.5..72.5) - same rail-centre and pitch difference as the kit home glyph entry, seen from the other side."
-
-[[difference]]
-case = "navigation_rail"
-shot = "switch_100ms"
-area = [53, 189, 75, 209]
-shape = 180
-tone = 128.7
-hue = 2.3
-reason = "Rail destination pitch and centre: Flutter's collapsed destinations pitch 44dp (6dp spacing, 32dp indicator, 6dp spacing in _RailDestination) centred on the rail width the harness offers loose, while the kit centres them on its 80dp collapsed rail (destinations/model.rs NAVIGATION_RAIL_COLLAPSED_WIDTH_DP) at a wider pitch (56dp item height plus spacing in destinations/spawn.rs), so this glyph sits tens of pixels from Flutter's."
+reason = "Flutter home glyph box: ink measures x78.5..97, y45.5..61.5 in Flutter (onSurfaceVariant, outline after the flip); the kit outline glyph sits at x56..71.5 with the matching y-band (y45.5..62.5). Rail x-centre only: Flutter centres its 80 dp destination group in the loose width the harness offers (Align(0, groupAlignment), navigation_rail.dart:566-568; measured group centre x88 within the 128 dp available), while the kit rail root is a fixed 80 dp wide at the left (centre x64) — the 24 dp harness-centring offset. Destination pitch, width and y-bands now match Flutter's _RailDestination (44 dp pitch: 6 + 32 + 6, navigation_rail.dart:740-768)."
 
 [[difference]]
 case = "navigation_rail"
@@ -1874,16 +1739,7 @@ area = [35, 81, 117, 152]
 shape = 180
 tone = 146.3
 hue = 19.0
-reason = "Selected pill on Search: present on both sides but centred lower and on the narrower rail in the kit (80dp centred x64 at the wider destination pitch) against Flutter's pill centred near x88 at its 44dp pitch."
-
-[[difference]]
-case = "navigation_rail"
-shot = "selected"
-area = [54, 54, 74, 75]
-shape = 180
-tone = 142.4
-hue = 2.0
-reason = "Kit home glyph box: ink measures x56..71.5, y55.5..72.5 in the kit (darkest (73,69,78) = onSurfaceVariant) with no ink at Flutter's home position (x78.5..97, y45.5..61.5) - the kit rail centres its 80dp rail at x64 against Flutter's loose-width centre near x88, and its destination pitch puts this glyph lower. Same glyph colour, different centre."
+reason = "Selected pill on Search: present on both sides at matching y (44 dp pitch; search glyph band y89..106 in the kit against y89..105.5 in Flutter). Rail x-centre only: Flutter centres its 80 dp destination group in the loose width the harness offers (Align(0, groupAlignment), navigation_rail.dart:566-568; measured group centre x88 within the 128 dp available), while the kit rail root is a fixed 80 dp wide at the left (centre x64) — the 24 dp harness-centring offset. Destination pitch, width and y-bands now match Flutter's _RailDestination (44 dp pitch: 6 + 32 + 6, navigation_rail.dart:740-768)."
 
 [[difference]]
 case = "navigation_rail"
@@ -1892,17 +1748,40 @@ area = [78, 44, 98, 64]
 shape = 180
 tone = 147.4
 hue = 2.0
-reason = "Flutter home glyph box: ink measures x78.5..97, y45.5..61.5 in Flutter (darkest (73,69,78)) with no ink at the kit home position (x56..71.5, y55.5..72.5) - same rail-centre and pitch difference as the kit home glyph entry, seen from the other side."
+reason = "Flutter home glyph box: ink measures x78.5..97, y45.5..61.5 in Flutter (onSurfaceVariant, outline home_outlined); the kit outline glyph sits at x56..71.5 with the matching y-band (y45.5..62.5). Rail x-centre only: Flutter centres its 80 dp destination group in the loose width the harness offers (Align(0, groupAlignment), navigation_rail.dart:566-568; measured group centre x88 within the 128 dp available), while the kit rail root is a fixed 80 dp wide at the left (centre x64) — the 24 dp harness-centring offset. Destination pitch, width and y-bands now match Flutter's _RailDestination (44 dp pitch: 6 + 32 + 6, navigation_rail.dart:740-768)."
 
 [[difference]]
 case = "navigation_rail"
-shot = "selected"
-area = [53, 189, 75, 209]
+shot = "rest"
+area = [53, 131, 99, 152]
 shape = 180
-tone = 128.7
+tone = 134.0
 hue = 2.3
-reason = "Rail destination pitch and centre: Flutter's collapsed destinations pitch 44dp (6dp spacing, 32dp indicator, 6dp spacing in _RailDestination) centred on the rail width the harness offers loose, while the kit centres them on its 80dp collapsed rail (destinations/model.rs NAVIGATION_RAIL_COLLAPSED_WIDTH_DP) at a wider pitch (56dp item height plus spacing in destinations/spawn.rs), so this glyph sits tens of pixels from Flutter's."
-
+reason = "Favorites row: kit glyph ink x54..73.5, y133..149.5 against Flutter x78..97.5, y133..150.5. Y pitch matches (44 dp); x differs by the 24 dp harness centring. Rail x-centre only: Flutter centres its 80 dp destination group in the loose width the harness offers (Align(0, groupAlignment), navigation_rail.dart:566-568; measured group centre x88 within the 128 dp available), while the kit rail root is a fixed 80 dp wide at the left (centre x64) — the 24 dp harness-centring offset. Destination pitch, width and y-bands now match Flutter's _RailDestination (44 dp pitch: 6 + 32 + 6, navigation_rail.dart:740-768). Outline glyph designs also differ slightly (kit 393 dark px against Flutter 422)."
+[[difference]]
+case = "navigation_rail"
+shot = "rest"
+area = [54, 88, 73, 107]
+shape = 180
+tone = 138.1
+hue = 2.2
+reason = "Kit search glyph box: ink measures x55..72, y89..106 in the kit (onSurfaceVariant) with no ink at Flutter's search position x79..95.5, y89..105.5. Y bands match; x differs by the 24 dp harness centring. Rail x-centre only: Flutter centres its 80 dp destination group in the loose width the harness offers (Align(0, groupAlignment), navigation_rail.dart:566-568; measured group centre x88 within the 128 dp available), while the kit rail root is a fixed 80 dp wide at the left (centre x64) — the 24 dp harness-centring offset. Destination pitch, width and y-bands now match Flutter's _RailDestination (44 dp pitch: 6 + 32 + 6, navigation_rail.dart:740-768)."
+[[difference]]
+case = "navigation_rail"
+shot = "switch_100ms"
+area = [54, 44, 74, 65]
+shape = 180
+tone = 142.4
+hue = 2.0
+reason = "Kit home glyph box at the corrected pitch: ink measures x56..71.5, y45.5..62.5 in the kit (onSurfaceVariant, outline after the flip) with no ink at Flutter's home position x78.5..97, y45.5..61.5. Y bands match; x differs by the 24 dp harness centring. Rail x-centre only: Flutter centres its 80 dp destination group in the loose width the harness offers (Align(0, groupAlignment), navigation_rail.dart:566-568; measured group centre x88 within the 128 dp available), while the kit rail root is a fixed 80 dp wide at the left (centre x64) — the 24 dp harness-centring offset. Destination pitch, width and y-bands now match Flutter's _RailDestination (44 dp pitch: 6 + 32 + 6, navigation_rail.dart:740-768)."
+[[difference]]
+case = "navigation_rail"
+shot = "selected"
+area = [54, 44, 74, 65]
+shape = 180
+tone = 142.4
+hue = 2.0
+reason = "Kit home glyph box at the corrected pitch: ink measures x56..71.5, y45.5..62.5 in the kit (onSurfaceVariant, outline home) with no ink at Flutter's home position x78.5..97, y45.5..61.5. Y bands match; x differs by the 24 dp harness centring. Rail x-centre only: Flutter centres its 80 dp destination group in the loose width the harness offers (Align(0, groupAlignment), navigation_rail.dart:566-568; measured group centre x88 within the 128 dp available), while the kit rail root is a fixed 80 dp wide at the left (centre x64) — the 24 dp harness-centring offset. Destination pitch, width and y-bands now match Flutter's _RailDestination (44 dp pitch: 6 + 32 + 6, navigation_rail.dart:740-768)."
 [[difference]]
 case = "list_tile"
 shot = "press_100ms"

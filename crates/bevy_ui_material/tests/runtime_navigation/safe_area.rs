@@ -119,11 +119,14 @@ fn safe_area_insets_grow_bars_and_pad_content() {
     assert_eq!(px(node.padding.bottom), 16.0);
     assert_eq!(px(node.padding.top), 0.0);
 
-    // Rail: start padding grows inside the 80 dp width.
+    // Rail: start padding grows inside the 80 dp width. The rail root
+    // carries no inline base padding (Flutter's column has only the
+    // 8 dp top spacer, `navigation_rail.dart:561`), so the start inset
+    // lands on a zero base.
     let node = node_component(&app, rail);
     assert_eq!(px(node.width), 80.0, "rail width is not extended");
-    assert_eq!(px(node.padding.left), 24.0, "12 dp base + 12 dp start");
-    assert_eq!(px(node.padding.right), 12.0);
+    assert_eq!(px(node.padding.left), 12.0, "0 dp base + 12 dp start");
+    assert_eq!(px(node.padding.right), 0.0);
 
     // DrawerHeader: 161 + status-bar 24, top padding 16 + 24
     // (`material/drawer_header.dart:84-90`).
@@ -189,7 +192,12 @@ fn zero_insets_leave_the_spawn_geometry_unchanged() {
     assert_eq!(px(node.padding.bottom), 0.0);
 
     let node = node_component(&app, rail);
-    assert_eq!(px(node.padding.left), 12.0);
+    assert_eq!(
+        px(node.padding.left),
+        0.0,
+        "rail root has no inline base padding"
+    );
+    assert_eq!(px(node.padding.top), 8.0, "Flutter's 8 dp top spacer");
     assert_eq!(px(node.width), 80.0);
 
     let node = node_component(&app, header);

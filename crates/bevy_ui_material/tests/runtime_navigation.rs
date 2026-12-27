@@ -204,6 +204,8 @@ mod md_nav_wp5;
 mod md_nav_wp7;
 #[path = "runtime_navigation/md_nav_wp8.rs"]
 mod md_nav_wp8;
+#[path = "runtime_navigation/nav_parity_h.rs"]
+mod nav_parity_h;
 #[path = "runtime_navigation/navigation_bar.rs"]
 mod navigation_bar;
 #[path = "runtime_navigation/navigation_drawer.rs"]

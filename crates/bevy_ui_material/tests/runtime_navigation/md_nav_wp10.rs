@@ -38,8 +38,8 @@ fn wp10_rail_expansion_lerps_item_geometry_and_clips_root() {
     let first_item = items[0].0;
     assert_eq!(
         px(node(&app, first_item).width),
-        56.0,
-        "collapsed item width"
+        80.0,
+        "collapsed item spans the full minWidth (`navigation_rail.dart:740-768`)"
     );
     assert_eq!(node(&app, rail).overflow, Overflow::visible());
 
@@ -51,7 +51,7 @@ fn wp10_rail_expansion_lerps_item_geometry_and_clips_root() {
     app.update();
     let mid_width = px(node(&app, first_item).width);
     assert!(
-        mid_width > 56.0 && mid_width < 232.0,
+        mid_width > 80.0 && mid_width < 256.0,
         "mid-expansion width strictly between ends, got {mid_width}"
     );
     assert_eq!(

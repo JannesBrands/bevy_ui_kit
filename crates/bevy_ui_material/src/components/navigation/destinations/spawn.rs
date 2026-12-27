@@ -8,8 +8,9 @@ use super::model::{
     Md3NavigationBadge, Md3NavigationDestination, Md3NavigationDrawerEdgeStrip, Md3NavigationIcon,
     Md3NavigationIndicator, Md3NavigationIndicatorStyle, Md3NavigationItem, Md3NavigationLabel,
     Md3NavigationLabelBehavior, Md3NavigationRailIndicator, Md3NavigationScrim, Md3TabsVariant,
-    NAVIGATION_BAR_LABEL_GAP_DP, NAVIGATION_ITEM_HEIGHT_DP, NAVIGATION_RAIL_COLLAPSED_WIDTH_DP,
-    tab_position_description,
+    NAVIGATION_BAR_LABEL_GAP_DP, NAVIGATION_ITEM_HEIGHT_DP,
+    NAVIGATION_RAIL_COLLAPSED_LABEL_DESTINATION_HEIGHT_DP, NAVIGATION_RAIL_COLLAPSED_WIDTH_DP,
+    NAVIGATION_RAIL_DESTINATION_HEIGHT_DP, tab_position_description,
 };
 use super::systems::on_navigation_item_dismissed;
 use super::visuals::{
@@ -246,7 +247,15 @@ pub(super) fn spawn_destination_item(
     let show_label = options.label_behavior != Md3NavigationLabelBehavior::AlwaysHide;
     let node = match layout {
         Md3DestinationLayout::Bar => Node {
+            // Flutter `Expanded` (`navigation_bar.dart:301-329`): a tight
+            // equal share of the bar width. The zero basis (and zero
+            // minimum width) keeps the share independent of the animated
+            // pill's layout width — in Flutter the pill scale is a
+            // paint-time `Transform` (`navigation_bar.dart:851-856`), so
+            // a growing/shrinking pill never reflows its siblings.
             flex_grow: 1.0,
+            flex_basis: Val::Percent(0.0),
+            min_width: Val::Px(0.0),
             min_height: Val::Px(72.0),
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Center,
@@ -255,8 +264,16 @@ pub(super) fn spawn_destination_item(
             ..Default::default()
         },
         Md3DestinationLayout::RailCollapsed => Node {
-            width: Val::Px(NAVIGATION_RAIL_COLLAPSED_WIDTH_DP - 24.0),
-            min_height: Val::Px(NAVIGATION_ITEM_HEIGHT_DP),
+            // Flutter `_RailDestination` (`navigation_rail.dart:740-768`):
+            // the destination spans the full `minWidth` (80 dp); without
+            // a visible label it pitches 44 dp (6 + 32 + 6), with one it
+            // grows to the icon + gap + label + bottom-spacing stack.
+            width: Val::Px(NAVIGATION_RAIL_COLLAPSED_WIDTH_DP),
+            min_height: Val::Px(if options.rail_label_type.shows_label(selected) {
+                NAVIGATION_RAIL_COLLAPSED_LABEL_DESTINATION_HEIGHT_DP
+            } else {
+                NAVIGATION_RAIL_DESTINATION_HEIGHT_DP
+            }),
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Center,
             justify_content: JustifyContent::Center,
@@ -265,7 +282,9 @@ pub(super) fn spawn_destination_item(
         },
         Md3DestinationLayout::RailExpanded => Node {
             width: Val::Percent(100.0),
-            min_height: Val::Px(NAVIGATION_ITEM_HEIGHT_DP),
+            // Flutter's extended destination is the same 44 dp icon part
+            // (`navigation_rail.dart:749-768`) with the label beside it.
+            min_height: Val::Px(NAVIGATION_RAIL_DESTINATION_HEIGHT_DP),
             // WP-3 (N-09): the expanded row mirrors in RTL (label on the
             // start side of the icon); the symmetric 12 dp padding is its
             // own mirror image.
@@ -779,7 +798,13 @@ pub(super) fn spawn_destination_icon(
     let icon_size_dp = theme
         .icon_theme
         .map_or(24.0, |icon_theme| icon_theme.size_dp_or(24.0));
-    let entity = spawn_icon(parent, icon, icon_size_dp, token, color, theme);
+    // Flutter's `selectedIcon` is the filled counterpart codepoint
+    // (`Icons.home` vs `Icons.home_outlined`); Material Symbols carries
+    // both designs in one codepoint, so the filled design is `FILL 1`
+    // exactly while the explicit `selected_icon` is on show — the same
+    // rule `IconButton` applies (`shows_filled_selected_icon`).
+    let filled = selected && destination.selected_icon.is_some();
+    let entity = spawn_icon(parent, icon, icon_size_dp, filled, token, color, theme);
     if destination.disabled {
         parent
             .commands()
@@ -817,6 +842,7 @@ pub(super) fn spawn_icon(
     parent: &mut ChildSpawnerCommands<'_>,
     icon: &Md3IconId,
     size_sp: f32,
+    filled: bool,
     token: Option<SemanticToken>,
     color: Color,
     _theme: &Md3Theme,
@@ -830,6 +856,11 @@ pub(super) fn spawn_icon(
             // Icons never scale with the text scale (fixed 24 dp glyph
             // box); labels clamp instead — see the label spawn above.
             font_size: FontSize::Px(size_sp),
+            // `FILL 1` paints the filled Material Symbols design,
+            // `FILL 0` the outline (see `spawn_destination_icon`).
+            font_variations: crate::components::actions::buttons::surface::icon_font_variations(
+                filled,
+            ),
             ..Default::default()
         },
         TextColor(color),

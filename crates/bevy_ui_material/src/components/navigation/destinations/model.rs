@@ -33,6 +33,30 @@ pub const NAVIGATION_RAIL_COLLAPSED_WIDTH_DP: f32 = 80.0;
 /// Width of an expanded navigation rail in density-independent pixels.
 pub const NAVIGATION_RAIL_EXPANDED_WIDTH_DP: f32 = 256.0;
 
+/// Top spacer above a rail's destination group in density-independent
+/// pixels (Flutter's `_verticalSpacer = SizedBox(height: 8.0)`,
+/// `navigation_rail.dart:1179`, applied at `:561`).
+pub const NAVIGATION_RAIL_TOP_SPACER_DP: f32 = 8.0;
+
+/// Height of one rail destination without a visible label, in dp.
+///
+/// Flutter's `_RailDestination` with `labelType: none` stacks a 6 dp
+/// spacer, the 32 dp indicator, and a 6 dp spacer
+/// (`navigation_rail.dart:740-768`, spacing constant at `:1181`), so
+/// destinations pitch 44 dp with no extra group gap. An extended
+/// destination is the same 44 dp icon part with the label beside it
+/// (`:787-820`).
+pub const NAVIGATION_RAIL_DESTINATION_HEIGHT_DP: f32 = 44.0;
+
+/// Height of a collapsed rail destination whose label is shown, in dp.
+///
+/// The 32 dp indicator, the 4 dp M3 icon/label gap
+/// (`_verticalIconLabelSpacingM3`, `:1180`), the 16 dp `labelMedium`
+/// line, and the 12 dp bottom spacing (`_verticalDestinationSpacingM3`,
+/// `:1181`) of the `selected`/`all` branches
+/// (`navigation_rail.dart:822-938`).
+pub const NAVIGATION_RAIL_COLLAPSED_LABEL_DESTINATION_HEIGHT_DP: f32 = 64.0;
+
 /// Width of a navigation drawer in density-independent pixels.
 ///
 /// Flutter's `Drawer` renders at 304 dp (`Drawer._kWidth`).
@@ -273,6 +297,12 @@ pub struct Md3NavigationDestination {
     ///
     /// Mirrors Flutter's `NavigationDestination.selectedIcon`: when set, the
     /// destination swaps from [`Self::icon`] to this glyph on selection.
+    /// Flutter's selected codepoint is the *filled* counterpart of the
+    /// outline resting glyph (`Icons.home` vs `Icons.home_outlined`);
+    /// Material Symbols carries both designs in one codepoint, so while
+    /// this glyph is on show the destination paints it at `FILL 1` — the
+    /// same rule `IconButton.selectedIcon` applies. Passing the same id
+    /// as [`Self::icon`] therefore gives the outline→filled swap.
     pub selected_icon: Option<Md3IconId>,
     /// Optional badge text, truncated to [`MD3_BADGE_MAX_CHARS`].
     pub badge: Option<String>,
